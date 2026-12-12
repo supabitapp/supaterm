@@ -1,8 +1,8 @@
 ---
-import { ArrowUpRight, Download } from "@supaterm/icons/nodes";
-import { getImage, Image } from "astro:assets";
+import { ArrowDown, ArrowUpRight } from "@supaterm/icons/nodes";
+import { BOLT } from "@supaterm/shared/boltFace";
+import { getImage } from "astro:assets";
 import Icon from "../components/Icon.astro";
-import appIcon from "../assets/icon.webp";
 import socialCard from "../assets/social-card.webp";
 import dmSansLatinUrl from "../assets/fonts/dm-sans-latin.woff2?url";
 import "../styles/fonts.css";
@@ -12,6 +12,11 @@ interface Props {
   title?: string;
   description?: string;
 }
+
+const bolt = BOLT.map((row, y) => {
+  const x = row.indexOf("#");
+  return `M${x} ${y}H${row.lastIndexOf("#") + 1}v1H${x}Z`;
+}).join("");
 
 const {
   title = "Supaterm",
@@ -35,7 +40,7 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#090e27" />
+    <meta name="theme-color" content="#ff4728" />
     <meta name="description" content={description} />
     <link rel="canonical" href={canonicalUrl} />
     <meta property="og:type" content="website" />
@@ -68,20 +73,22 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
   <body>
     <div class="page">
       <a class="skip" href="#main">Skip to content</a>
-      <nav class="container nav" aria-label="Main">
-        <a href="/" class="brand" aria-label="Supaterm home">
-          <Image src={appIcon} alt="" width={46} height={46} densities={[1, 2, 3]} loading="eager" />
-          Supaterm
-        </a>
-        <a href="/docs">Docs</a>
-        <a class="studio-link" href="/studio">Studio</a>
-        <a href={GITHUB_REPOSITORY_URL} target="_blank" rel="noopener noreferrer">
-          GitHub <Icon icon={ArrowUpRight} size={15} />
-        </a>
-        <a href="/download" class="nav-download" aria-label="Download Supaterm">
-          <span>Download</span><Icon icon={Download} />
-        </a>
-      </nav>
+      <header class="masthead">
+        <nav class="container nav" aria-label="Main">
+          <a href="/" class="brand" aria-label="Supaterm home">
+            <svg width="21" height="34" viewBox="0 0 14 23" aria-hidden="true" fill="currentColor" shape-rendering="crispEdges"><path d={bolt} /></svg>
+            Supaterm
+          </a>
+          <a href="/docs">Docs</a>
+          <a href="/studio">Studio</a>
+          <a href={GITHUB_REPOSITORY_URL} target="_blank" rel="noopener noreferrer">
+            GitHub <Icon icon={ArrowUpRight} size={15} />
+          </a>
+          <a href="/download" class="nav-download" aria-label="Download Supaterm">
+            <span>Download</span><Icon icon={ArrowDown} size={19} />
+          </a>
+        </nav>
+      </header>
 
       <main id="main">
         <slot />
@@ -91,7 +98,7 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
         <div class="container footer-inner">
           <div class="credits">
             <a class="brand" href="/">
-              <Image src={appIcon} alt="" width={46} height={46} densities={[1, 2]} />
+              <svg width="21" height="34" viewBox="0 0 14 23" aria-hidden="true" fill="currentColor" shape-rendering="crispEdges"><path d={bolt} /></svg>
               Supaterm
             </a>
             <p>&copy; {new Date().getFullYear()} Supaterm Limited</p>
@@ -121,19 +128,20 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
 
 <style is:global>
   :root {
-    color-scheme: dark;
-    --bg: #070a17;
-    --fg: #faf9f4;
-    --fg-muted: #c3c9dc;
-    --fg-dim: #a0a9c2;
-    --fg-faint: #8791ac;
-    --border: rgb(194 205 255 / 14%);
-    --border-strong: rgb(194 205 255 / 28%);
-    --accent: #ffeb78;
-    --font-sans: "DM Sans", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    color-scheme: light;
+    --vermilion: #ff4728;
+    --bg: #fff8e7;
+    --fg: #14130f;
+    --fg-muted: #403e36;
+    --fg-dim: #56534a;
+    --fg-faint: #676358;
+    --border: rgb(20 19 15 / 24%);
+    --border-strong: rgb(20 19 15 / 60%);
+    --accent: #ad2711;
+    --font-sans: "DM Sans", "Helvetica Neue", Arial, sans-serif;
     --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, monospace;
-    --nav-height: 88px;
-    --gutter: clamp(20px, 7vw, 96px);
+    --nav-height: clamp(74px, 6vw, 94px);
+    --gutter: clamp(20px, 3.8vw, 76px);
   }
 
   * {
@@ -147,6 +155,7 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
     color: var(--fg);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
+    font-synthesis: none;
     line-height: 1.5;
   }
 
@@ -185,7 +194,7 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
   }
 
   .display {
-    font-weight: 600;
+    font-weight: 700;
     letter-spacing: -0.035em;
     line-height: 1.06;
   }
@@ -193,12 +202,12 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
   .page-title {
     font-size: clamp(42px, 6vw, 76px);
     line-height: 1.06;
-    font-weight: 600;
+    font-weight: 700;
     letter-spacing: -0.035em;
   }
 
   .container {
-    width: min(1120px, 100% - 2 * var(--gutter));
+    width: min(1660px, 100% - 2 * var(--gutter));
     margin-inline: auto;
   }
 
@@ -211,12 +220,12 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
     font-weight: 600;
     font-size: 14px;
     padding: 10px 16px;
-    border-radius: 9px;
+    border-radius: 4px;
     transition: transform 150ms ease-out, background-color 150ms ease-out;
   }
 
   .btn-primary {
-    background: var(--accent);
+    background: var(--fg);
     color: var(--bg);
   }
 
@@ -230,16 +239,16 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
   }
 
   @media (hover: hover) {
-    .btn-primary:hover { background: color-mix(in oklch, var(--accent) 76%, white); }
+    .btn-primary:hover { background: var(--fg-muted); }
     .btn-ghost:hover { background: var(--border); }
   }
 
   .btn:active { transform: scale(0.97); }
-  :focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
-  ::selection { background: var(--accent); color: var(--bg); }
+  :focus-visible { outline: 3px solid var(--fg); outline-offset: 4px; }
+  ::selection { background: var(--fg); color: var(--bg); }
 
   @media (max-width: 720px) {
-    :root { --nav-height: 72px; --gutter: 22px; }
+    :root { --nav-height: 66px; --gutter: 5vw; }
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -266,49 +275,51 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
   }
   .skip:not(:focus) { clip-path: inset(50%); }
 
+  .masthead {
+    background: var(--vermilion);
+  }
+
   .nav, .nav a, .brand {
     display: flex;
     align-items: center;
   }
+
   .nav {
-    position: relative;
-    z-index: 1;
     height: var(--nav-height);
-    gap: clamp(22px, 2.6vw, 38px);
-    font-weight: 500;
-    font-size: 15px;
+    gap: clamp(24px, 3vw, 56px);
+    border-bottom: 2px solid;
+    font-weight: 650;
+    font-size: 1.0625rem;
+    letter-spacing: -0.025em;
   }
 
   .nav a { gap: 4px; min-height: 44px; }
-
-  .brand, .nav .brand {
-    gap: 7px;
-    margin-left: -5px;
+  .nav .brand, .brand {
+    gap: 9px;
     margin-right: auto;
     width: fit-content;
-    color: var(--fg);
-    font-size: 24px;
-    letter-spacing: -0.045em;
-    font-weight: 600;
+    font-size: 1.625rem;
+    letter-spacing: -0.035em;
+    font-weight: 800;
   }
 
   .nav .nav-download {
-    gap: 9px;
-    padding-inline: 16px;
-    border-radius: 9px;
-    border: 1px solid rgb(255 255 255 / 32%);
-    background: rgb(7 10 23 / 26%);
-    transition: background-color 150ms ease-out;
+    gap: 14px;
+    border: 1.5px solid;
+    padding-inline: 18px;
+    border-radius: 100px;
+    transition: background-color 150ms ease-out, color 150ms ease-out;
   }
 
   footer {
-    border-top: 1px solid var(--border);
-    color: var(--fg-dim);
-    font-size: 14px;
+    background: var(--fg);
+    color: var(--bg);
+    font-size: 0.9375rem;
   }
 
+  footer :focus-visible { outline-color: var(--bg); }
   .footer-inner {
-    padding-block: 54px max(32px, env(safe-area-inset-bottom));
+    padding-block: 56px max(32px, env(safe-area-inset-bottom));
     display: grid;
     grid-template-columns: 2fr 1fr 1fr;
     gap: 36px;
@@ -316,35 +327,38 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
 
   .credits .brand { margin-bottom: 16px; }
   .credits p + p { margin-top: 4px; }
-  .credits p a { color: var(--fg); }
-  footer nav { display: grid; justify-items: start; color: var(--fg-muted); }
-  footer nav a { padding-block: 6px; }
-  .trademarks { grid-column: 1 / -1; font-size: 12px; }
+  .credits p a { text-decoration: underline; }
+  footer nav { display: grid; justify-items: start; font-weight: 600; }
+  footer nav a { padding-block: 8px; }
+  .trademarks { grid-column: 1 / -1; font-size: 0.8125rem; color: #cdc7b9; }
 
   @media (hover: hover) {
-    .nav a:not(.brand, .nav-download):hover, footer a:hover { color: var(--accent); }
-    .nav-download:hover { background: var(--border); }
+    .nav a:not(.brand, .nav-download):hover, footer a:hover {
+      text-decoration: underline;
+      text-underline-offset: 4px;
+    }
+    .nav .nav-download:hover { color: var(--bg); background: var(--fg); border-color: var(--fg); }
   }
 
   @media (max-width: 720px) {
-    .nav .studio-link { display: none; }
-    .nav { gap: 18px; font-size: 14px; }
-    .brand, .nav .brand { font-size: 20px; gap: 4px; }
-    .brand img { width: 39px; height: 39px; }
+    .nav { gap: 18px; font-size: 0.9375rem; }
+    .nav .brand { font-size: 1.375rem; gap: 6px; }
+    .nav .brand svg { width: 17px; height: 28px; }
+    .nav .nav-download { width: 44px; justify-content: center; padding: 0; }
+    .nav-download span { display: none; }
     .footer-inner { grid-template-columns: 1fr 1fr; gap: 24px; padding-top: 36px; }
     .credits { grid-column: 1 / -1; }
     footer nav a { padding-block: 11px; }
   }
 
-  @media (max-width: 540px) {
-    .nav .nav-download { width: 44px; justify-content: center; padding: 0; }
-    .nav-download span { display: none; }
+  @media (max-width: 520px) {
+    .nav { gap: 16px; }
+    .nav .brand { min-width: 36px; font-size: 0; gap: 0; }
+    .nav .brand svg { width: 21px; height: 34px; }
   }
 
-  @media (max-width: 370px) {
-    .nav { gap: 14px; }
+  @media (max-width: 360px) {
+    .nav { gap: 12px; }
     .nav a[target="_blank"] :global(svg) { display: none; }
-    .nav .brand { font-size: 17px; }
-    .nav .brand img { width: 32px; height: 32px; }
   }
 </style>

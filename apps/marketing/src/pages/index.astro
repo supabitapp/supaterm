@@ -1,5 +1,5 @@
 ---
-import { ArrowRight, Download, Plus } from "@supaterm/icons/nodes";
+import { ArrowRight, ArrowUpRight, Download, Plus, RotateCw } from "@supaterm/icons/nodes";
 import { Image } from "astro:assets";
 import desktop from "../assets/app-desktop.webp";
 import appIcon from "../assets/icon.webp";
@@ -26,35 +26,40 @@ const agents = [
 ---
 
 <Layout title="Supaterm · Your coding agents, from anywhere">
-  <section class="container hero">
-    <div class="intro">
-      <h1 class="display">Your coding agents,<br />from anywhere</h1>
-      <p>Run Claude Code, Codex, and more in one open‑source workspace. Start on desktop, review on the web, or reply from your phone.</p>
-      <div class="actions">
-        <a id="download-btn" class="btn btn-primary btn-lg" href="/download">
-          <Icon icon={Download} size={21} />
-          <span id="download-label">Download</span>
-        </a>
-        <a class="text-link" href="/download">All platforms <Icon icon={ArrowRight} /></a>
+  <section class="poster">
+    <div class="container hero">
+      <h1>Supaterm</h1>
+      <button class="bolt-computer" type="button" aria-label="Spin the Supaterm computer" disabled>
+        <Image src={appIcon} alt="" width={540} height={540} densities={[1, 2]} quality={90} loading="eager" />
+        <span class="spin" aria-hidden="true">
+          <svg viewBox="0 0 100 100" fill="currentColor">
+            <defs>
+              <path id="spin-ring" d="M50 50m-36 0a36 36 0 1 1 72 0a36 36 0 1 1-72 0" />
+            </defs>
+            <text>
+              {[0, 1, 2].map((index) => (
+                <textPath href="#spin-ring" startOffset={`${(index * 100) / 3}%`} textLength="68">Spin me&nbsp;•</textPath>
+              ))}
+            </text>
+          </svg>
+          <Icon icon={RotateCw} size={48} />
+        </span>
+      </button>
+      <div class="intro">
+        <h2 class="display">Your coding agents,<br />from anywhere.</h2>
+        <p>Run agents in one open-source workspace. Pick up any thread on desktop, web, or mobile.</p>
+        <div class="actions">
+          <a id="download-btn" class="btn btn-primary btn-lg" href="/download">
+            <Icon icon={Download} size={22} />
+            <span id="download-label">Download</span>
+          </a>
+          <a class="text-link" href="/download">All platforms <Icon icon={ArrowRight} size={20} /></a>
+        </div>
       </div>
     </div>
-    <button class="bolt-computer" type="button" aria-label="Spin the Supaterm computer" disabled>
-      <Image src={appIcon} alt="" width={420} height={420} densities={[1, 2]} quality={90} loading="eager" />
-    </button>
   </section>
 
   <div class="container">
-    <a class="preview" href={desktop.src} target="_blank" rel="noopener" aria-label="Open the full-size Supaterm desktop screenshot in a new tab">
-      <Image
-        src={desktop}
-        widths={[680, 1120, 1680, 2240]}
-        sizes="(max-width: 720px) calc(100vw - 44px), min(86vw, 1120px)"
-        quality={92}
-        loading="eager"
-        alt="Supaterm showing parallel agent threads, a pull request, and the code diff for the latest turn"
-      />
-    </a>
-
     <nav class="agents" aria-label="Agent setup guides">
       {agents.map(([name, icon, slug]) => (
         <a href={`/docs/${slug}`}>
@@ -64,8 +69,26 @@ const agents = [
       ))}
     </nav>
 
+    <section class="workspace">
+      <div class="section-head">
+        <span class="index">01 / Workspace</span>
+        <h2 class="display">Run agents in parallel.</h2>
+        <a class="text-link" href="/docs">Read the docs <Icon icon={ArrowUpRight} size={20} /></a>
+      </div>
+      <a class="preview" href={desktop.src} target="_blank" rel="noopener" aria-label="Open the full-size Supaterm desktop screenshot in a new tab">
+        <Image
+          src={desktop}
+          widths={[680, 1120, 1680, 2240]}
+          sizes="min(93vw, 1660px)"
+          quality={92}
+          alt="Supaterm showing parallel agent threads, a pull request, and the code diff for the latest turn"
+        />
+      </a>
+    </section>
+
     <section id="relay" class="remote">
       <div>
+        <span class="index">02 / Remote access</span>
         <h2 class="display">Step away from your desk.</h2>
         <StoreBadges />
       </div>
@@ -77,7 +100,10 @@ const agents = [
     </section>
 
     <section class="questions">
-      <h2 class="display">Common questions</h2>
+      <div>
+        <span class="index">03 / FAQ</span>
+        <h2 class="display">Common questions</h2>
+      </div>
       <div>
         <details>
           <summary>Is Supaterm free? <Icon icon={Plus} size={22} /></summary>
@@ -136,125 +162,160 @@ const agents = [
 </script>
 
 <style>
+  .poster {
+    overflow: clip;
+    background: var(--vermilion);
+  }
+
   .hero {
+    position: relative;
+    container-type: inline-size;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 39%;
-    align-items: center;
-    padding-block: clamp(32px, 3vw, 52px) clamp(58px, 5vw, 88px);
-  }
-
-  .bolt-computer {
-    width: min(100%, 420px);
-    justify-self: center;
-    border-radius: 24%;
-    isolation: isolate;
-  }
-
-  .bolt-computer:disabled { cursor: default; }
-
-  .bolt-computer::before {
-    content: "";
-    position: absolute;
-    inset: -19%;
-    z-index: -1;
-    pointer-events: none;
-    background: radial-gradient(circle, rgb(203 209 246 / 32%) 1px, transparent 1.5px) center / 12px 12px;
-    mask-image: radial-gradient(ellipse, black 20%, transparent 69%);
+    grid-template-columns: 49% 1fr;
   }
 
   h1 {
-    font-size: clamp(42px, 5.3vw, 82px);
-    line-height: 1.03;
-    letter-spacing: -0.035em;
+    grid-column: 1 / -1;
+    margin: 0.028em 0 0 -0.028em;
+    font-size: 23.95cqw;
+    font-weight: 780;
+    line-height: 1;
+    letter-spacing: -0.034em;
+    color: var(--bg);
+    white-space: nowrap;
   }
 
-  h1::after {
-    content: "";
-    display: inline-block;
-    margin-left: 0.09em;
-    width: 0.49em;
-    height: 0.105em;
-    background: var(--accent);
+  .hero .bolt-computer {
+    position: absolute;
+    top: 13cqw;
+    right: 5.6cqw;
+    width: 40cqw;
+    border-radius: 24%;
   }
 
+  .bolt-computer:disabled { cursor: default; }
+  .bolt-computer:disabled .spin { display: none; }
+  .spin {
+    position: absolute;
+    z-index: 1;
+    bottom: 6%;
+    right: -7%;
+    width: 24%;
+    aspect-ratio: 1;
+    display: grid;
+    place-items: center;
+    color: var(--bg);
+    background: var(--fg);
+    border-radius: 50%;
+    font-weight: 750;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    rotate: -15deg;
+    transition: rotate 300ms ease-out;
+  }
+  .spin :global(svg) { grid-area: 1 / 1; width: 100%; }
+  .spin :global(svg:last-child) { width: 45%; height: auto; }
+  @media (hover: hover) {
+    .bolt-computer:hover .spin { rotate: 10deg; }
+  }
+  .bolt-computer:active .spin { rotate: 30deg; }
+
+  .intro { min-height: 33cqw; padding-block: 3.9cqw 5.9cqw; }
+  .intro h2 {
+    font-size: 4.8cqw;
+    word-spacing: 0.035em;
+    line-height: 0.99;
+  }
   .intro p {
-    max-width: min(470px, 45vw);
-    font-size: clamp(17px, 1.4vw, 20px);
-    margin-block: 24px 32px;
-    color: #e0e4f3;
-    letter-spacing: -0.01em;
+    max-width: 37ch;
+    font-size: clamp(1.0625rem, 1.56cqw, 1.5rem);
+    font-weight: 500;
+    letter-spacing: -0.02em;
+    line-height: 1.36;
+    margin-block: 1.1em 1.55em;
   }
 
   .actions, .text-link {
     display: flex;
     align-items: center;
   }
-  .actions { gap: 26px; }
-  #download-btn { min-width: 240px; }
+  .actions { gap: clamp(18px, 2.25cqw, 40px); flex-wrap: wrap; }
+  #download-btn {
+    min-height: 60px;
+    padding: 14px 24px;
+    font-size: 1.125rem;
+    gap: 12px;
+    letter-spacing: -0.02em;
+  }
+
   .text-link {
     width: fit-content;
     min-height: 44px;
     gap: 8px;
-    font-size: 15px;
-    font-weight: 500;
+    font-size: 1.0625rem;
+    letter-spacing: -0.02em;
+    font-weight: 650;
   }
-  .text-link:hover, summary:hover { color: var(--accent); }
-
-  .preview {
-    position: relative;
-    display: block;
-    cursor: zoom-in;
-    border-radius: 15px;
-    box-shadow: 0 0 0 1px var(--border-strong), 0 0 0 7px rgb(178 189 255 / 8%);
-  }
-
-  .preview img {
-    width: 100%;
-    height: auto;
-    border-radius: inherit;
-  }
+  .text-link:hover, .agents a:hover { text-decoration: underline; text-underline-offset: 4px; }
 
   .agents {
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
-    column-gap: 20px;
-    padding-block: clamp(40px, 5vw, 68px);
+    gap: 6px 20px;
+    padding-block: clamp(24px, 2.2vw, 38px);
   }
   .agents a {
     display: flex;
     align-items: center;
     gap: 9px;
     min-height: 44px;
-    font-size: 16px;
-    font-weight: 500;
-    color: var(--fg-muted);
+    font-size: clamp(1rem, 1.38vw, 1.375rem);
+    letter-spacing: -0.035em;
+    font-weight: 650;
   }
-  .agents img { object-fit: contain; }
-  .agents a:hover { color: var(--fg); }
+  .agents img { object-fit: contain; filter: brightness(0); }
+  .agents img[src*="opencode"], .agents img[src*="cursor"] { filter: grayscale(1) invert(1); }
 
-  .remote, .questions {
+  .workspace, .remote, .questions {
+    padding-block: clamp(56px, 6vw, 108px);
+    border-top: 2px solid;
+  }
+
+  .section-head, .remote, .questions {
     display: grid;
-    grid-template-columns: 2fr 3fr;
+    grid-template-columns: 1fr 1fr;
     align-items: start;
-    gap: clamp(40px, 7vw, 108px);
-    padding-block: clamp(76px, 8vw, 120px);
-    border-top: 1px solid var(--border);
+    gap: 32px;
+  }
+  .section-head {
+    grid-template-columns: 1fr 3fr auto;
+    margin-bottom: 3.5vw;
+    align-items: center;
   }
 
-  h2 { font-size: clamp(40px, 4vw, 58px); }
-  .remote h2 { max-width: 13ch; margin-bottom: 32px; }
+  .index {
+    display: block;
+    font: 500 0.8125rem/1.5 var(--font-mono);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+  h2 { font-size: clamp(2.5rem, 4.5vw, 5rem); }
+  .preview { display: block; cursor: zoom-in; }
+  .preview img { width: 100%; height: auto; border-radius: 12px; }
+  .remote h2, .questions h2 { max-width: 13ch; margin-top: 24px; }
+  .remote h2 { margin-bottom: 32px; }
   .remote p, details p {
     color: var(--fg-muted);
-    font-size: 17px;
-    line-height: 1.6;
+    font-size: 1.125rem;
+    line-height: 1.55;
     margin-top: 16px;
-    max-width: 52ch;
+    max-width: 50ch;
   }
+  .remote p { font-size: clamp(1.125rem, 1.6vw, 1.5rem); letter-spacing: -0.02em; }
   .remote p:first-child { margin-top: 0; }
   .remote .text-link, details .text-link { margin-top: 16px; }
-
-  .questions h2 { font-size: clamp(34px, 3vw, 44px); }
   details { border-bottom: 1px solid var(--border); }
   details:first-child { margin-top: -18px; }
   details[open] { padding-bottom: 26px; }
@@ -265,10 +326,11 @@ const agents = [
     align-items: center;
     gap: 16px;
     min-height: 68px;
-    font-size: 19px;
-    font-weight: 500;
+    font-size: clamp(1.125rem, 1.7vw, 1.75rem);
+    font-weight: 600;
     letter-spacing: -0.02em;
   }
+  summary:hover { color: var(--accent); }
   summary::-webkit-details-marker { display: none; }
   summary :global(svg) { flex: none; }
   details[open] :global(summary svg) { transform: rotate(45deg); }
@@ -277,35 +339,44 @@ const agents = [
   details p a:hover { color: var(--accent); }
   details :global(.command-line) { width: fit-content; margin-top: 14px; }
 
-  @media (max-width: 1120px) {
+  @media (max-width: 1100px) {
     .agents { justify-content: center; column-gap: 30px; }
+    #download-btn { font-size: 1rem; padding-inline: 18px; min-height: 54px; }
+    .text-link { font-size: 1rem; }
+    .hero .bolt-computer { width: 43cqw; right: 4cqw; }
+    .intro { min-height: 36cqw; }
   }
 
-  @media (max-width: 820px) {
-    .remote, .questions { grid-template-columns: 1fr; gap: 32px; padding-block: 58px; }
-
-    .actions { gap: 16px; flex-wrap: wrap; }
-    #download-btn { min-width: 0; }
-    .intro p { max-width: 52vw; }
+  @media (max-width: 850px) {
+    .section-head, .remote, .questions { grid-template-columns: 1fr; }
+    .section-head { gap: 12px; }
+    .remote h2, .questions h2 { max-width: none; margin-top: 12px; }
+    .actions { gap: 6px 16px; }
+    .intro { grid-column: 1 / -1; min-height: 39cqw; max-width: 50%; }
+    .intro h2 { font-size: 5.2cqw; }
+    .intro p { max-width: 34ch; }
+    .hero .bolt-computer { width: 46cqw; }
+    .intro .text-link { font-size: 0.9375rem; }
   }
 
   @media (max-width: 720px) {
-    .hero {
-      grid-template-columns: 1fr;
-      padding-block: 44px;
-      gap: 28px;
+    .hero { grid-template-columns: 1fr; }
+    h1 { margin-top: 0.12em; }
+    .hero .bolt-computer {
+      position: relative;
+      top: auto;
+      right: auto;
+      width: min(87cqw, 386px);
+      margin: -9cqw auto 0;
     }
-    .bolt-computer { width: min(67vw, 290px); }
-    h1 { font-size: clamp(32px, 10vw, 62px); }
-    .intro p { max-width: 44ch; margin-block: 18px 24px; }
-    .actions { gap: 4px 18px; }
-    .actions a { font-size: 14px; }
-    #download-btn { padding: 13px 16px; }
-    .preview { border-radius: 8px; box-shadow: 0 0 0 1px var(--border-strong), 0 0 0 4px var(--border); }
-    .agents { gap: 2px 22px; padding-block: 32px; }
-    .agents a { font-size: 14px; gap: 7px; }
-    .agents img { width: 20px; height: 20px; }
-    .remote p, details p { font-size: 16px; }
-    summary { font-size: 17px; }
+    .spin { right: -4%; width: 30%; }
+    .intro { min-height: auto; max-width: none; padding-block: 10cqw 13cqw; }
+    .intro h2 { font-size: min(10.9cqw, 3.25rem); }
+    .intro p { margin-block: 18px 26px; max-width: 44ch; }
+    .actions { gap: 6px 22px; }
+    .agents { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 12px; }
+    .agents img { width: 21px; height: 21px; }
+    .remote p, details p { font-size: 1.0625rem; }
+    .preview img { border-radius: 5px; }
   }
 </style>

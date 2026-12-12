@@ -20,19 +20,21 @@ import { RELEASES_URL } from "../lib/releases";
         page.dataset.installer = "false";
       }
     </script>
-    <header class="download-head container">
-      <h1 class="page-title">Download Supaterm</h1>
-      <div class="channel-toggle" role="tablist" aria-label="Release channel">
-        <button type="button" role="tab" aria-controls="platforms" data-channel="stable" aria-selected="true">
-          <Image src={iconStable} alt="" width={30} height={30} densities={[1, 2]} loading="eager" />Stable
-        </button>
-        <button type="button" role="tab" aria-controls="platforms" data-channel="nightly" aria-selected="false">
-          <Image src={iconNightly} alt="" width={30} height={30} densities={[1, 2]} loading="eager" />Nightly
-        </button>
+    <header>
+      <div class="download-head container">
+        <h1 class="page-title">Download Supaterm</h1>
+        <div class="channel-toggle" role="tablist" aria-label="Release channel">
+          <button type="button" role="tab" aria-controls="platforms" data-channel="stable" aria-selected="true">
+            <Image src={iconStable} alt="" width={30} height={30} densities={[1, 2]} loading="eager" />Stable
+          </button>
+          <button type="button" role="tab" aria-controls="platforms" data-channel="nightly" aria-selected="false">
+            <Image src={iconNightly} alt="" width={30} height={30} densities={[1, 2]} loading="eager" />Nightly
+          </button>
+        </div>
+        <a id="changelog-link" href={RELEASES_URL} target="_blank" rel="noopener noreferrer">
+          <span id="version-label">Releases</span><span aria-hidden="true"> &#8599;</span>
+        </a>
       </div>
-      <a id="changelog-link" href={RELEASES_URL} target="_blank" rel="noopener noreferrer">
-        <span id="version-label">Releases</span><span aria-hidden="true"> &#8599;</span>
-      </a>
     </header>
 
     <div class="container" id="platforms" role="tabpanel" aria-label="Available downloads">
@@ -230,58 +232,57 @@ import { RELEASES_URL } from "../lib/releases";
 </script>
 
 <style>
-  .download-page[data-channel="nightly"] { --accent: #e99bff; }
+  header { background: var(--vermilion); }
 
   .download-head {
-    padding-block: clamp(52px, 7vw, 100px) 48px;
+    padding-block: clamp(36px, 4vw, 72px);
     display: flex;
     align-items: center;
     flex-wrap: wrap;
     gap: 20px;
   }
 
-  .download-page[data-channel="nightly"] .download-head::before {
-    content: "";
-    position: absolute;
-    inset: 0 0 auto;
-    z-index: -1;
-    height: clamp(390px, 33vw, 510px);
-    background: url("/nightly-sky.svg") center / cover;
-    mask-image: linear-gradient(black, transparent);
+  h1 {
+    width: 100%;
+    margin: 0 0 0.16em -0.03em;
+    color: var(--bg);
+    font-size: min(10.2vw, 11.5rem);
+    font-weight: 780;
+    line-height: 0.96;
+    letter-spacing: -0.04em;
+    word-spacing: 0.05em;
   }
-
-  h1 { width: 100%; }
 
   .channel-toggle {
     display: flex;
-    padding: 4px;
-    border: 1px solid var(--border-strong);
-    border-radius: 12px;
-    background: var(--bg);
+    border: 2px solid;
+    border-radius: 4px;
   }
 
   .channel-toggle button {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 6px;
-    padding: 7px 14px 7px 9px;
-    border-radius: 8px;
-    color: var(--fg-muted);
-    font-weight: 500;
+    gap: 8px;
+    min-height: 48px;
+    padding-inline: 12px 18px;
+    font-weight: 650;
+    transition: background-color 150ms ease-out;
   }
 
-  .channel-toggle button:hover { color: var(--fg); }
+  .channel-toggle button:hover { background: rgb(255 248 231 / 25%); }
   .download-page[data-channel="stable"] button[data-channel="stable"],
   .download-page[data-channel="nightly"] button[data-channel="nightly"] {
-    background: var(--border);
-    color: var(--accent);
+    background: var(--fg);
+    color: var(--bg);
   }
 
   #changelog-link {
-    font: 13px/1.5 var(--font-mono);
+    font: 500 0.875rem/1.5 var(--font-mono);
     padding-block: 12px;
+    margin-left: auto;
   }
+  #changelog-link:hover { text-decoration: underline; text-underline-offset: 4px; }
 
   .download-page[data-installer="true"] .without-installer,
   .download-page:not([data-installer="true"]) .with-installer,
@@ -292,11 +293,13 @@ import { RELEASES_URL } from "../lib/releases";
 
   .platform-section {
     display: grid;
-    grid-template-columns: 30% minmax(0, 1fr);
+    grid-template-columns: 36% minmax(0, 1fr);
     gap: 12px 24px;
-    border-top: 1px solid var(--border);
+    border-top: 2px solid var(--fg);
     padding-block: 36px;
   }
+
+  .platform-section:first-child { border: 0; }
 
   .platform-section > :not(.platform-header) {
     grid-column: 2;
@@ -312,7 +315,7 @@ import { RELEASES_URL } from "../lib/releases";
   }
 
   .platform-icon { width: 24px; height: 24px; }
-  .platform-name { font-size: 24px; font-weight: 500; letter-spacing: -0.025em; }
+  .platform-name { font-size: clamp(1.75rem, 3vw, 3rem); font-weight: 700; letter-spacing: -0.035em; }
 
   .cli-note, .intel-note, .releases-link {
     font-size: 15px;
@@ -332,37 +335,36 @@ import { RELEASES_URL } from "../lib/releases";
     display: flex;
     justify-content: space-between;
     align-items: center;
-    color: var(--accent);
     padding: 16px 20px;
-    border-radius: 10px;
-    background: rgb(184 197 255 / 7%);
+    border: 1.5px solid;
+    border-radius: 4px;
     transition: background-color 150ms ease-out;
   }
 
-  .download-card:hover { background: var(--border); }
-  .download-card:active { background: var(--border-strong); }
+  .download-card:hover { background: var(--vermilion); }
+  .download-card:active { background: color-mix(in oklch, var(--vermilion) 80%, var(--bg)); }
   .card-text { display: grid; gap: 2px; }
-  .card-arch { color: var(--fg); font-weight: 500; }
-  .card-format { color: var(--fg-dim); font-size: 14px; }
+  .card-arch { font-size: 1.125rem; font-weight: 650; }
+  .card-format { font: 0.875rem/1.5 var(--font-mono); }
 
   .intel-note a, .releases-link a {
     color: var(--fg);
     text-decoration: underline;
     text-underline-offset: 4px;
   }
-  .intel-note a:hover, .releases-link a:hover, #changelog-link:hover { color: var(--accent); }
+  .intel-note a:hover, .releases-link a:hover { color: var(--accent); }
 
   .releases-link {
     padding-block: 26px 72px;
-    border-top: 1px solid var(--border);
+    border-top: 2px solid var(--fg);
   }
 
   @media (max-width: 760px) {
     .download-head { padding-block: 44px 32px; gap: 8px 16px; }
-    .download-page[data-channel="nightly"] .download-head::before { background-position: 75% center; opacity: 0.52; }
-    h1 { margin-bottom: 14px; }
+    h1 { font-size: 17vw; margin-bottom: 16px; }
+    #changelog-link { margin-left: 0; }
     .platform-section { grid-template-columns: minmax(0, 1fr); padding-block: 24px; }
     .platform-section > :not(.platform-header) { grid-column: 1; }
-    .platform-name { font-size: 22px; }
+    .platform-name { font-size: 1.75rem; }
   }
 </style>
