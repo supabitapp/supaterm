@@ -9,11 +9,7 @@ import CommandLine from "../components/CommandLine.astro";
 import StoreBadges from "../components/StoreBadges.astro";
 import Layout from "../layouts/Layout.astro";
 import "../styles/boltComputer.css";
-import {
-  GITHUB_REPOSITORY_URL,
-  RELAY_REPOSITORY_URL,
-  TELEMETRY_DOCS_URL,
-} from "../lib/site";
+import { GITHUB_REPOSITORY_URL, TELEMETRY_DOCS_URL } from "../lib/site";
 
 const colors = {
   "--bg": theme.canvas,
@@ -156,15 +152,15 @@ const screenshot = await getImage({
   <section id="relay" class="sec-relay">
     <div class="container">
       <div class="section-head">
-        <div class="eyebrow">Relay</div>
+        <div class="eyebrow">Remote access</div>
         <h2 class="display">End-to-end encrypted. No account needed.</h2>
-        <p>No Tailscale/VPN setup required (although encouraged so I don't have to pay a large server bill for the relay).</p>
+        <p>Your phone and desktop can connect directly over the internet. When a direct connection isn’t possible, Iroh automatically uses a relay that can’t read your messages.</p>
       </div>
 
       <div
         class="relay-path"
         role="img"
-        aria-label="A prompt is encrypted on your phone, crosses the relay as ciphertext, and is decrypted on your desktop."
+        aria-label="Your phone encrypts the prompt. It travels directly or through a relay, and your desktop decrypts it."
       >
         <div class="relay-node">
           <div class="relay-node-head">
@@ -172,33 +168,30 @@ const screenshot = await getImage({
             <span>Your phone</span>
           </div>
           <code class="relay-payload">fix the flaky login test</code>
-          <span class="relay-node-tag relay-node-tag--key">
+          <span class="relay-node-tag">
             <svg fill="currentColor" stroke="none" width="13" height="13" viewBox="0 0 24 24" aria-hidden="true" set:html={iconSvgElements(Lock)}></svg>
             Encrypted on your phone
           </span>
         </div>
 
-        <div class="relay-node">
-          <span class="relay-hop"><svg fill="currentColor" stroke="none" width="12" height="12" viewBox="0 0 24 24" aria-hidden="true" set:html={iconSvgElements(ArrowRight)}></svg></span>
-          <div class="relay-node-head">
-            <svg fill="currentColor" stroke="none" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" set:html={iconSvgElements(Server)}></svg>
-            <span class="relay-host">relay.supaterm.com</span>
-          </div>
-          <code class="relay-payload relay-payload--sealed">9f3ac1e0 7b44d21f 08e2</code>
-          <span class="relay-node-tag">
-            <svg fill="currentColor" stroke="none" width="13" height="13" viewBox="0 0 24 24" aria-hidden="true" set:html={iconSvgElements(EyeOff)}></svg>
-            Never holds the keys or stores any data
+        <div class="relay-routes">
+          <span class="relay-route">
+            <svg fill="currentColor" stroke="none" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" set:html={iconSvgElements(Lock)}></svg>
+            Direct
+          </span>
+          <span class="relay-route relay-route--fallback">
+            <svg fill="currentColor" stroke="none" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" set:html={iconSvgElements(Server)}></svg>
+            Relay fallback
           </span>
         </div>
 
         <div class="relay-node">
-          <span class="relay-hop"><svg fill="currentColor" stroke="none" width="12" height="12" viewBox="0 0 24 24" aria-hidden="true" set:html={iconSvgElements(ArrowRight)}></svg></span>
           <div class="relay-node-head">
             <svg fill="currentColor" stroke="none" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" set:html={iconSvgElements(Monitor)}></svg>
             <span>Your desktop</span>
           </div>
           <code class="relay-payload">fix the flaky login test</code>
-          <span class="relay-node-tag relay-node-tag--key">
+          <span class="relay-node-tag">
             <svg fill="currentColor" stroke="none" width="13" height="13" viewBox="0 0 24 24" aria-hidden="true" set:html={iconSvgElements(LockOpen)}></svg>
             Decrypted on your desktop
           </span>
@@ -206,14 +199,13 @@ const screenshot = await getImage({
       </div>
 
       <div class="relay-footer">
-        {[
-          "Pairs with a one-time code. No sign-up.",
-          "No open ports on your machine.",
-          <Fragment><a href={RELAY_REPOSITORY_URL} target="_blank" rel="noopener noreferrer">Deploy your own relay</a>, or go direct over Tailscale or SSH.</Fragment>,
-        ].map((point) => (
+        {["Scan a QR code or enter four words", "No VPN required", "No port forwarding"].map((point) => (
           <div class="relay-footer-item"><svg fill="currentColor" stroke="none" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" set:html={iconSvgElements(Check)}></svg> <span>{point}</span></div>
         ))}
-        <span class="relay-spec">X25519 · ChaCha20-Poly1305</span>
+        <a href="/docs/remote-access/">
+          Set up remote access
+          <svg fill="currentColor" stroke="none" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" set:html={iconSvgElements(ArrowRight)}></svg>
+        </a>
       </div>
     </div>
   </section>
@@ -624,24 +616,19 @@ const screenshot = await getImage({
 
   .relay-path {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    overflow: hidden;
+    grid-template-columns: 1fr minmax(210px, 0.8fr) 1fr;
+    align-items: center;
   }
 
   .relay-node {
-    position: relative;
+    border: 1px solid var(--border);
+    border-radius: 12px;
     display: flex;
     flex-direction: column;
     gap: 16px;
     min-width: 0;
     padding: 24px;
     background: var(--surface);
-  }
-
-  .relay-node + .relay-node {
-    border-left: 1px solid var(--border);
   }
 
   .relay-node-head {
@@ -659,13 +646,6 @@ const screenshot = await getImage({
     color: var(--fg-muted);
   }
 
-  .relay-host {
-    font-family: var(--font-mono);
-    font-size: 13px;
-    font-weight: 400;
-    letter-spacing: 0;
-  }
-
   .relay-payload {
     padding: 10px 12px;
     border: 1px solid var(--border);
@@ -678,47 +658,48 @@ const screenshot = await getImage({
     text-overflow: ellipsis;
   }
 
-  .relay-payload--sealed {
-    color: var(--fg-dim);
-    letter-spacing: 0.04em;
-  }
-
   .relay-node-tag {
     display: inline-flex;
     align-items: center;
     gap: 8px;
     font-size: 13px;
-    color: var(--fg-dim);
-    text-wrap: balance;
+    color: var(--fg-muted);
   }
 
   .relay-node-tag svg {
     flex-shrink: 0;
-  }
-
-  .relay-node-tag--key {
-    color: var(--fg-muted);
-  }
-
-  .relay-node-tag--key svg {
     color: var(--accent);
   }
 
-  /* Sits on the border it shares with the previous node. */
-  .relay-hop {
-    position: absolute;
-    top: 50%;
-    left: 0;
-    z-index: 1;
+  .relay-routes {
     display: grid;
-    place-items: center;
-    width: 24px;
-    height: 24px;
-    translate: -50% -50%;
-    border: 1px solid var(--border-strong);
-    border-radius: 999px;
-    background: var(--bg);
+    gap: 28px;
+  }
+
+  .relay-route {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--accent);
+  }
+
+  .relay-route::before,
+  .relay-route::after {
+    content: "";
+    flex: 1;
+    border-style: solid;
+    border-width: 1px 0 0;
+  }
+
+  .relay-route--fallback {
     color: var(--fg-dim);
+  }
+
+  .relay-route--fallback::before,
+  .relay-route--fallback::after {
+    border-style: dashed;
   }
 
   .relay-footer {
@@ -733,7 +714,8 @@ const screenshot = await getImage({
     color: var(--fg-muted);
   }
 
-  .relay-footer-item {
+  .relay-footer-item,
+  .relay-footer a {
     display: inline-flex;
     align-items: center;
     gap: 8px;
@@ -744,30 +726,24 @@ const screenshot = await getImage({
     color: var(--accent);
   }
 
-  .relay-footer-item a {
-    text-decoration: underline;
-    text-decoration-color: var(--fg-dim);
-    text-underline-offset: 3px;
-    transition: color 0.3s ease, text-decoration-color 0.3s ease;
-  }
-
-  .relay-footer-item a:hover {
-    color: var(--fg);
-    text-decoration-color: var(--fg);
-  }
-
-  .relay-spec {
+  .relay-footer a {
     margin-left: auto;
-    font-family: var(--font-mono);
-    font-size: 11px;
-    color: var(--fg-dim);
+    color: var(--fg);
   }
 
-  @media (max-width: 960px) {
+  .relay-footer a:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  @media (max-width: 860px) {
     .relay-path { grid-template-columns: 1fr; }
-    .relay-node + .relay-node { border-left: 0; border-top: 1px solid var(--border); }
-    .relay-hop { top: 0; left: 50%; rotate: 90deg; }
-    .relay-spec { margin-left: 0; }
+    .relay-routes { grid-template-columns: 1fr 1fr; gap: 0; }
+    .relay-route { flex-direction: column; gap: 4px; height: 104px; }
+    .relay-route::before,
+    .relay-route::after { border-width: 0 0 0 1px; }
+    .relay-footer { flex-direction: column; align-items: flex-start; }
+    .relay-footer a { margin-left: 0; }
   }
 
   @media (max-width: 820px) {
