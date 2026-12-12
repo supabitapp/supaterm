@@ -4,10 +4,10 @@ set -euo pipefail
 mode="${1:-apply}"
 files="$(cd "$(dirname "$0")" && pwd)/files"
 
-iroh_version=v1.6.0
+iroh_version=v1.7.0
 iroh_archive="iroh-relay-$iroh_version-x86_64-unknown-linux-musl.tar.gz"
-iroh_archive_sha256=273c04f3d7c1d6367276b6b08c84fc573c519233d3bfd6ae826d4b03e8d61167
-iroh_binary_sha256=7faa5928087ea7e4502f5ac68ef2927cc3e572d2495741d5109c43f4181fbeb9
+iroh_archive_sha256=5bae9cb4a5cc08a727d2dc8cb1572908daf1311db60daff863b60cb021f53704
+iroh_binary_sha256=5465f4ec019f1d6feb0dcf5d0f311d9ed4660034f834d6c1f36a0f9974109149
 iroh_binary=/usr/local/bin/iroh-relay
 relay_unit=iroh-relay.service
 relay_inputs=("$iroh_binary" /etc/iroh-relay/config.toml "/etc/systemd/system/$relay_unit")
