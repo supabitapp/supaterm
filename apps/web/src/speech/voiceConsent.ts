@@ -1,6 +1,6 @@
 import * as Schema from "effect/Schema";
 import { useSyncExternalStore } from "react";
-import type { VoiceTranscriptionDestination } from "@supaterm/contracts";
+import type { EnvironmentId, VoiceTranscriptionDestination } from "@supaterm/contracts";
 import { randomUUID } from "../lib/utils";
 import { AudioDestination } from "./audioDestination";
 import {
@@ -65,6 +65,13 @@ function replaceChoice(choice: AudioChoice, previous = readChoice()) {
 
 export function chooseAudioDestination(destination: AudioDestination | null) {
   replaceChoice(destination ? { id: randomUUID(), destination } : "off");
+}
+
+export function chooseFirstLocalDestination(environmentId: EnvironmentId) {
+  if (readChoice() !== null) return null;
+  const id = randomUUID();
+  replaceChoice({ id, destination: { kind: "environment", environmentId } }, null);
+  return id;
 }
 
 export function pendingCloudAudioChoice(

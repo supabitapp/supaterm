@@ -36,7 +36,7 @@ const mocks = vi.hoisted(() => ({
   cloudVoiceCapable: new Set<string>(),
   canDictate: new Set<string>(),
   prepared: new Map<string, unknown>(),
-  primaryEnvironmentId: "primary-env",
+  clientHostId: null as string | null,
   statusRequests: [] as string[],
   statusUnavailable: false,
   statusTier: "accelerated" as "cpu" | "accelerated",
@@ -78,7 +78,7 @@ vi.mock("../state/session", () => ({
   },
 }));
 vi.mock("../state/environments", () => ({
-  usePrimaryEnvironmentId: () => mocks.primaryEnvironmentId,
+  useClientHostEnvironmentId: () => mocks.clientHostId,
   useEnvironment: (environmentId: string | null) =>
     environmentId && mocks.connected.has(environmentId)
       ? {
@@ -228,7 +228,7 @@ function setup(options: { readonly destination?: string | null } = {}) {
   setDestination(options.destination ?? null);
   if (!options.destination) localStorage.removeItem("supaterm:voice-audio-grant:v1");
   chooseTranscriptCleanup(false);
-  mocks.primaryEnvironmentId = "primary-env";
+  mocks.clientHostId = null;
   mocks.connected = new Set(["primary-env", THREAD_ENV, "env-a", "env-b"]);
   mocks.voiceCapable = new Set(["primary-env", THREAD_ENV, "env-a", "env-b"]);
   mocks.cloudVoiceCapable.clear();
@@ -338,6 +338,40 @@ it.each([["nothing is configured", {}]])(
     expect(localStorage.getItem("supaterm:voice-audio-grant:v1")).toBeNull();
   },
 );
+
+it("sets up the client host from a remote draft without opening the microphone during download", async () => {
+  setup();
+  mocks.clientHostId = "primary-env";
+  mocks.modelState = "missing-model";
+  mocks.models = [catalogModel("test-model", ["en"], true)];
+  mocks.download.mockImplementation(async () => {
+    mocks.models = [{ ...mocks.models[0]!, state: "installed", active: true }];
+    mocks.modelState = "ready";
+  });
+  await using _screen = await render(<Probe />);
+  expectNoAudioSent();
+  await act(() => mocks.voice.start());
+  expect(mocks.voice.transcriptionEnvironmentId).toBe("primary-env");
+  expect(mocks.download).toHaveBeenCalledExactlyOnceWith("test-model");
+  expect(mocks.microphoneRequests).toEqual([]);
+  expect(mocks.voice.setup.step).toBe(1);
+  await act(() => mocks.voice.setup.startRecording());
+  await act(() => mocks.voice.stop());
+  expect(mocks.transcribeCalls).toEqual(["primary-env"]);
+});
+
+it("starts and stops the first held shortcut on a ready local host", async () => {
+  setup();
+  mocks.clientHostId = "primary-env";
+  await using _screen = await render(<Probe />);
+  await act(async () => {
+    const starting = mocks.voice.start();
+    const recording = mocks.voice.bindRecording();
+    await starting;
+    await recording.stop();
+  });
+  expect(mocks.transcribeCalls).toEqual(["primary-env"]);
+});
 
 it.each([true])(
   "sends audio with silence filtering %s only to the chosen environment",
