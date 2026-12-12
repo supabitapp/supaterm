@@ -3249,7 +3249,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const disclosureSettleSecondFrameRef = useRef<number | null>(null);
   const disclosureAnchorKeyRef = useRef<string | null>(null);
   const reflowAnchorRef = useRef<
-    (ThreadFeedReflowAnchor & { readonly rowTopOffset: number }) | null
+    (ThreadFeedReflowAnchor & { readonly rowTopOffset: number; targetOffset?: number }) | null
   >(null);
   const reflowFrameRef = useRef<number | null>(null);
   const [interactionState, setInteractionState] = useState<{
@@ -3937,11 +3937,9 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   };
   const keyboardDismissDragOriginRef = useRef<number | null>(null);
   const isDraggingRef = useRef(false);
-  const reflowScrollPendingRef = useRef(false);
   const handleScrollBeginDrag = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     isDraggingRef.current = true;
     reflowAnchorRef.current = null;
-    reflowScrollPendingRef.current = false;
     keyboardDismissDragOriginRef.current =
       Platform.OS === "ios" && KeyboardController.isVisible()
         ? event.nativeEvent.contentOffset.y
@@ -4133,10 +4131,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
       contentSize,
       timestampMs: nowTimestampMs(),
       suppressed:
-        historyAutoLoadSuppressed ||
-        props.freeze.value ||
-        reflowAnchorRef.current !== null ||
-        reflowScrollPendingRef.current,
+        historyAutoLoadSuppressed || props.freeze.value || reflowAnchorRef.current !== null,
     };
     const gaps: ThreadHistoryAutoLoadGap[] = [];
     if (gapSeamsByRow.size > 0 && props.historyControls?.onLoadGap) {
@@ -4204,14 +4199,17 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
       keyboardDismissDragOriginRef.current = null;
       void KeyboardController.dismiss();
     }
-    if (props.historyControls !== undefined || historyAutoLoadRef.current.phase !== "idle") {
+    const target = reflowAnchorRef.current?.targetOffset;
+    if (target !== undefined && Math.abs(nativeEvent.contentOffset.y - target) <= 1) {
+      reflowAnchorRef.current = null;
+      dispatchHistoryAutoLoad("sync", nativeEvent);
+    } else if (props.historyControls !== undefined || historyAutoLoadRef.current.phase !== "idle") {
       const normalizedOffset = nativeEvent.contentOffset.y + contentTopInsetOffset;
       dispatchHistoryAutoLoad(
         isDraggingRef.current && normalizedOffset < -1 ? "intent-up" : "scroll",
         nativeEvent,
       );
     }
-    reflowScrollPendingRef.current = false;
   };
   const handleHeaderSizeChange = (size: number) => {
     if (Number.isFinite(size)) {
@@ -4255,7 +4253,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
       if (autoLoadThreadKeyRef.current !== snapshot.threadKey) {
         autoLoadThreadKeyRef.current = snapshot.threadKey;
         isDraggingRef.current = false;
-        reflowScrollPendingRef.current = false;
+        reflowAnchorRef.current = null;
         if (autoLoadSettleFrameRef.current !== null) {
           cancelAnimationFrame(autoLoadSettleFrameRef.current);
           autoLoadSettleFrameRef.current = null;
@@ -4339,6 +4337,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
       if (disclosureSettleSecondFrameRef.current !== null) {
         cancelAnimationFrame(disclosureSettleSecondFrameRef.current);
       }
+      reflowAnchorRef.current = null;
       if (reflowFrameRef.current !== null) cancelAnimationFrame(reflowFrameRef.current);
     },
     [],
@@ -4392,25 +4391,25 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
       settleDisclosureAfterLayout();
     }
     const reflowAnchor = reflowAnchorRef.current;
-    if (reflowAnchor?.key !== info.itemKey) return;
+    if (reflowAnchor?.key !== info.itemKey || reflowAnchor.targetOffset !== undefined) return;
     // Positions update after this callback; correct once the batch has settled.
     if (reflowFrameRef.current !== null) cancelAnimationFrame(reflowFrameRef.current);
     reflowFrameRef.current = requestAnimationFrame(() => {
       reflowFrameRef.current = null;
       const list = listRef.current;
       if (reflowAnchorRef.current !== reflowAnchor || !list) return;
-      reflowAnchorRef.current = null;
       const state = list.getState();
       const position = state.positionByKey(reflowAnchor.key);
       const size = state.sizes.get(reflowAnchor.key);
-      if (position === undefined || size === undefined) return;
-      reflowScrollPendingRef.current = true;
+      if (position === undefined || size === undefined) {
+        reflowAnchorRef.current = null;
+        return;
+      }
+      const offset =
+        position + reflowAnchor.rowTopOffset + reflowAnchor.ratio * (size - reflowAnchor.size);
+      reflowAnchor.targetOffset = offset;
       dispatchHistoryAutoLoad("sync");
-      void list.scrollToOffset({
-        offset:
-          position + reflowAnchor.rowTopOffset + reflowAnchor.ratio * (size - reflowAnchor.size),
-        animated: false,
-      });
+      void list.scrollToOffset({ offset, animated: false });
     });
   };
 
@@ -4672,9 +4671,10 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
       if (position !== undefined) {
         const anchor = { ...reflowAnchor, rowTopOffset: state.scroll - position };
         reflowAnchorRef.current = anchor;
-        // A row whose height did not change never reports; don't let a later change use this anchor.
         setTimeout(() => {
-          if (reflowAnchorRef.current === anchor) reflowAnchorRef.current = null;
+          if (reflowAnchorRef.current !== anchor) return;
+          reflowAnchorRef.current = null;
+          dispatchHistoryAutoLoadEvent("sync");
         }, REFLOW_ANCHOR_TTL_MS);
       }
     }

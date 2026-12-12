@@ -3,7 +3,7 @@ export interface PerfProbe {
   readonly touchEnd: () => void;
   readonly menuAction: () => void;
   readonly key: () => void;
-  readonly contentShown: (thread: string) => void;
+  readonly contentShown: (thread: string) => () => void;
 }
 
 export const perfProbe: PerfProbe | null =

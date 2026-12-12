@@ -56,7 +56,7 @@ interface PerfWindow {
   readonly keys: number[];
 }
 let perf: PerfWindow | null = null;
-let shownThread: string | null = null;
+const shownFeeds = new Set<{ readonly thread: string }>();
 const perfInput = (kind: string) => perf?.inputs.push({ kind, at: performance.now() });
 
 Object.assign(globalThis, {
@@ -74,10 +74,14 @@ Object.assign(globalThis, {
     contentShown: (thread: string) => {
       const entry = { thread, at: performance.now(), frameAt: null as number | null };
       perf?.content.push(entry);
-      requestAnimationFrame(() => {
+      const frame = requestAnimationFrame(() => {
         entry.frameAt = performance.now();
-        shownThread = thread;
+        shownFeeds.add(entry);
       });
+      return () => {
+        cancelAnimationFrame(frame);
+        shownFeeds.delete(entry);
+      };
     },
   },
 });
@@ -231,7 +235,7 @@ function snapshot() {
     ),
     route: at,
     feed: feed
-      ? { ...feedState(feed), shown: threadKey !== null && shownThread === threadKey }
+      ? { ...feedState(feed), shown: [...shownFeeds].some((entry) => entry.thread === threadKey) }
       : null,
     composer: {
       key: threadKey,
