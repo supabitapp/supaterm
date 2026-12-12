@@ -275,6 +275,7 @@ export function AppearanceSettingsPanel() {
           }
           control={
             <Switch
+              hitArea="comfortable"
               checked={settings.mathRenderingEnabled}
               onCheckedChange={(checked) =>
                 updateSettings({ mathRenderingEnabled: Boolean(checked) })
