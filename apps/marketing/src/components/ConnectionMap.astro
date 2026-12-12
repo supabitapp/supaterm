@@ -1,0 +1,322 @@
+---
+import { ArrowUpRight, Globe, RotateCw, Smartphone, Terminal } from "@supaterm/icons/nodes";
+import { Image } from "astro:assets";
+import appIcon from "../assets/icon.webp";
+import "../styles/boltComputer.css";
+import Icon from "./Icon.astro";
+
+const clients = [
+  {
+    id: "phone",
+    name: "Phone",
+    icon: Smartphone,
+    instructions: "Scan your computer’s QR code with the mobile app. The connection is end‑to‑end encrypted.",
+    guide: "pair-through-the-encrypted-relay",
+  },
+  {
+    id: "browser",
+    name: "Browser",
+    icon: Globe,
+    instructions: "Enable network access on your computer, then open a pairing link in a browser on the same private network.",
+    guide: "pair-over-a-lan-or-private-network",
+  },
+];
+---
+
+<div class="schematic" data-client="phone">
+  <div class="plot">
+    <svg class="routes" viewBox="0 0 700 540" fill="none" aria-hidden="true">
+      <g class="guides">
+        <path d="M16 264H686M248 22V505" stroke-dasharray="8 6 2 6" />
+        <circle cx="248" cy="264" r="209" />
+        <circle cx="248" cy="264" r="174" stroke-dasharray="4 6" />
+        <circle cx="248" cy="264" r="192" />
+        <path d="M86 102l324 324M86 426l324-324" stroke-dasharray="3 7" />
+      </g>
+      <g class="ticks">
+        <circle cx="248" cy="264" r="206" pathLength="120" stroke-dasharray=".09 .91" stroke-width="6" />
+        <circle cx="248" cy="264" r="201.5" pathLength="24" stroke-dasharray=".02 .98" stroke-width="15" />
+      </g>
+      <g class="datum">
+        <path d="M248 42v32m0 380v32M26 264h32m380 0h32" />
+        <path d="M14 87h78l19 19" />
+        <circle cx="111" cy="106" r="4" fill="currentColor" />
+        <path d="M48 447h16m-8-8v16M421 79h16m-8-8v16M608 264h16m-8-8v16" />
+      </g>
+      <g class="trace phone">
+        <path d="M356 218h96q16 0 16-16v-62q0-16 16-16h100" />
+        <circle cx="468" cy="177" r="5" />
+        <circle cx="563" cy="124" r="5" />
+      </g>
+      <g class="trace browser">
+        <path d="M356 310h96q16 0 16 16v53q0 16 16 16h76" />
+        <circle cx="468" cy="351" r="5" />
+        <circle cx="536" cy="395" r="5" />
+      </g>
+    </svg>
+    <span class="host">01 / Host</span>
+    <button class="bolt-computer" type="button" aria-label="Spin the Supaterm computer" disabled>
+      <Image src={appIcon} alt="" width={420} height={420} densities={[1, 2]} quality={90} loading="eager" />
+      <span class="spin"><Icon icon={RotateCw} size={15} /> <span>Click to spin</span></span>
+    </button>
+    {clients.map(({ id, name }, index) => (
+      <button type="button" class:list={["device", id]} data-route={id} aria-pressed={index === 0} aria-label={`Show how to connect a ${name.toLowerCase()}`}>
+        <span class="screen" aria-hidden="true">
+          <span class="chrome"></span>
+          <Icon icon={Terminal} size={20} />
+          <span class="code"></span>
+        </span>
+        <span class="caption">0{index + 2} / {name}</span>
+      </button>
+    ))}
+  </div>
+  <div class="controls">
+    <div class="switcher" role="group" aria-label="Choose a connection path">
+      {clients.map(({ id, name, icon }, index) => (
+        <button type="button" data-route={id} aria-pressed={index === 0}>
+          <Icon icon={icon} size={20} /> {name}
+        </button>
+      ))}
+    </div>
+    <div class="instructions" aria-live="polite">
+      {clients.map(({ id, instructions, guide }, index) => (
+        <div data-panel={id} hidden={index !== 0}>
+          <p>{instructions}</p>
+          <a href={`/docs/remote-access#${guide}`}>Setup guide <Icon icon={ArrowUpRight} size={18} /></a>
+        </div>
+      ))}
+    </div>
+  </div>
+</div>
+
+<script>
+  const map = document.querySelector<HTMLElement>(".schematic")!;
+  const computer = map.querySelector<HTMLButtonElement>(".bolt-computer")!;
+  void import("../lib/boltComputer/mount").then(({ mountBoltComputer }) => {
+    const model = mountBoltComputer(computer);
+    computer.disabled = !model || matchMedia("(prefers-reduced-motion: reduce)").matches;
+  });
+
+  const routes = map.querySelectorAll<HTMLButtonElement>("[data-route]");
+  const panels = map.querySelectorAll<HTMLElement>("[data-panel]");
+  routes.forEach((button) => {
+    button.addEventListener("click", () => {
+      const selected = button.dataset.route;
+      map.dataset.client = selected;
+      routes.forEach((route) => route.setAttribute("aria-pressed", String(route.dataset.route === selected)));
+      panels.forEach((panel) => {
+        panel.hidden = panel.dataset.panel !== selected;
+      });
+    });
+  });
+</script>
+
+<style>
+  .schematic { display: contents; }
+
+  .plot {
+    position: relative;
+    aspect-ratio: 700 / 540;
+    width: 100%;
+    container-type: inline-size;
+    font: 500 clamp(10px, 0.86vw, 13px)/1.4 var(--font-mono);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+
+  .routes { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .guides, .ticks, .datum { stroke: currentColor; }
+  .guides { opacity: 0.46; }
+  .ticks { opacity: 0.76; }
+  .datum { stroke-width: 1.4; }
+  .trace {
+    color: var(--fg-dim);
+    stroke: currentColor;
+    stroke-width: 2;
+    transition: color 180ms ease-out;
+  }
+  .trace circle { fill: var(--blueprint); }
+  .trace path { stroke-dasharray: 6 6; }
+
+  [data-client="phone"] .trace.phone, [data-client="browser"] .trace.browser {
+    color: var(--accent);
+    stroke-width: 3;
+    path { stroke-dasharray: none; }
+    circle { fill: currentColor; }
+  }
+
+  .host { position: absolute; top: 11.4%; left: 2%; }
+  .bolt-computer, .device {
+    position: absolute;
+    translate: -50% -50%;
+    display: grid;
+    place-items: center;
+  }
+
+  .bolt-computer {
+    left: 35.43%;
+    top: 48.89%;
+    width: 51%;
+    border-radius: 28%;
+  }
+  .bolt-computer:disabled { cursor: default; }
+  .bolt-computer:disabled .spin { display: none; }
+  .spin {
+    position: absolute;
+    top: 116%;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    color: var(--fg-muted);
+    font-size: max(11px, 1.7cqw);
+  }
+
+  .device {
+    left: 88%;
+    width: 22%;
+    height: 30%;
+    letter-spacing: inherit;
+    text-transform: inherit;
+    border-radius: 5px;
+    transition: color 150ms ease-out, transform 150ms ease-out;
+  }
+  .device.phone { top: 22.96%; }
+  .device.browser { top: 73.15%; }
+  .device[aria-pressed="true"] { color: var(--accent); }
+  .screen {
+    position: relative;
+    display: grid;
+    align-content: center;
+    justify-items: start;
+    gap: 0.8cqw;
+    padding: 1.4cqw;
+    background: var(--blueprint);
+    border: max(1.5px, 0.3cqw) solid;
+    box-shadow: 0.65cqw 0.65cqw 0 -1px var(--blueprint), 0.65cqw 0.65cqw 0 0 currentColor;
+  }
+  .phone .screen { width: 9.4cqw; height: 16.8cqw; border-radius: 1.65cqw; }
+  .browser .screen { width: 16.5cqw; height: 11.2cqw; border-radius: 0.85cqw; padding-top: 3.3cqw; }
+  .screen :global(svg) { width: 3.1cqw; height: 3.1cqw; }
+  .chrome { position: absolute; }
+  .phone .chrome, .phone .screen::after {
+    content: "";
+    width: 2.7cqw;
+    height: max(1px, 0.32cqw);
+    top: 1.1cqw;
+    left: 50%;
+    translate: -50%;
+    border-radius: 100px;
+    background: currentColor;
+  }
+  .phone .screen::after { position: absolute; top: auto; bottom: 0.95cqw; width: 3.6cqw; }
+  .browser .chrome { inset: 0 0 auto; height: 2.4cqw; border-bottom: max(1px, 0.24cqw) solid; }
+  .browser .chrome::before {
+    content: "";
+    position: absolute;
+    left: 1cqw;
+    top: 0.77cqw;
+    width: 0.54cqw;
+    height: 0.54cqw;
+    background: currentColor;
+    border-radius: 50%;
+    box-shadow: 1.1cqw 0, 2.2cqw 0;
+  }
+  .code {
+    width: 92%;
+    height: 1.5cqw;
+    background: linear-gradient(currentColor 0 0) top left / 100% max(1px, 0.23cqw) no-repeat,
+      linear-gradient(currentColor 0 0) bottom left / 62% max(1px, 0.23cqw) no-repeat;
+  }
+  .caption { position: absolute; white-space: nowrap; top: 96%; }
+  .browser .caption { top: 85%; }
+
+  .controls {
+    grid-column: 1 / -1;
+    border-block: 1px solid var(--border-strong);
+    display: flex;
+    align-items: center;
+    gap: clamp(26px, 4vw, 66px);
+    padding: 28px 2.6%;
+    background: rgb(4 31 125 / 28%);
+    position: relative;
+  }
+
+  .controls::before, .controls::after {
+    content: "";
+    position: absolute;
+    width: 13px;
+    height: 13px;
+    top: -7px;
+    left: -6px;
+    background: linear-gradient(var(--fg) 0 0) center / 1px 100% no-repeat,
+      linear-gradient(var(--fg) 0 0) center / 100% 1px no-repeat;
+  }
+  .controls::after { left: auto; right: -6px; }
+
+  .switcher {
+    display: flex;
+    padding: 4px;
+    border: 1px solid var(--border-strong);
+    border-radius: 6px;
+  }
+  .switcher button, .instructions a {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    min-height: 44px;
+    font-weight: 500;
+    white-space: nowrap;
+    font-size: 15px;
+  }
+  .switcher button {
+    padding-inline: clamp(14px, 1.75vw, 28px);
+    border-radius: 3px;
+    transition: transform 150ms ease-out;
+  }
+  .switcher button[aria-pressed="true"] { background: var(--fg); color: var(--ink); }
+  .instructions { flex: 1; }
+  .instructions > div:not([hidden]) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+  }
+  .instructions p { color: var(--fg-muted); max-width: 48ch; text-wrap: pretty; }
+  .instructions a { gap: 6px; flex: none; }
+  .device:active, .switcher button:active { transform: scale(0.97); }
+
+  @media (hover: hover) and (pointer: fine) {
+    .instructions a:hover, .bolt-computer:hover .spin { color: var(--accent); }
+    .device:hover { transform: translateY(-3px); }
+    .switcher button[aria-pressed="false"]:hover { background: var(--border); }
+  }
+
+  @media (pointer: coarse) {
+    .spin span { display: none; }
+    .spin::after { content: "Tap to spin"; }
+  }
+
+  @media (max-width: 1000px) {
+    .instructions > div:not([hidden]) { flex-wrap: wrap; gap: 2px; }
+    .instructions p { font-size: 15px; }
+    .controls { padding: 20px 18px; }
+  }
+
+  @media (max-width: 820px) {
+    .plot { width: min(100%, 560px); justify-self: center; }
+    .controls { flex-direction: column; gap: 12px; align-items: stretch; padding: 14px 0 8px; background: none; }
+    .switcher button { width: 50%; }
+    .instructions p { max-width: none; font-size: 14px; }
+  }
+
+  @container (max-width: 500px) {
+    .trace { stroke-width: 3; }
+    .guides { stroke-width: 1.5; }
+    .host { top: 8%; }
+    .spin { top: 115%; gap: 4px; }
+    .device { letter-spacing: 0.02em; }
+    .caption { top: 99%; }
+    .browser .caption { top: 90%; }
+  }
+</style>
