@@ -1,11 +1,7 @@
 import { useSyncExternalStore } from "react";
 
-import {
-  completeConfirmDialogClose,
-  readConfirmDialogState,
-  respondToConfirmDialog,
-  subscribeConfirmDialogHost,
-} from "../confirmDialog";
+import { confirmDialogsFor } from "../confirmDialog";
+import { useOwnerWindow } from "../lib/ownerWindow";
 import {
   AlertDialog,
   AlertDialogClose,
@@ -55,17 +51,14 @@ function resolveConfirmDialogCopy(message: string, resolve: MessageResolver): Co
 
 export function ConfirmDialogHost() {
   const m = useMessages();
-  const state = useSyncExternalStore(
-    subscribeConfirmDialogHost,
-    readConfirmDialogState,
-    readConfirmDialogState,
-  );
+  const queue = confirmDialogsFor(useOwnerWindow());
+  const state = useSyncExternalStore(queue.subscribe, queue.read, queue.read);
 
   const copy = resolveConfirmDialogCopy(state.status === "idle" ? "" : state.message, m);
   const confirmVariant = state.status === "idle" ? "default" : state.variant;
   const focusConfirm = state.status !== "idle" && state.initialFocus === "confirm";
-  const onCancel = () => respondToConfirmDialog(false);
-  const onConfirm = () => respondToConfirmDialog(true);
+  const onCancel = () => queue.respond(state, false);
+  const onConfirm = () => queue.respond(state, true);
 
   return (
     <AlertDialog
@@ -74,7 +67,7 @@ export function ConfirmDialogHost() {
         if (!open) onCancel();
       }}
       onOpenChangeComplete={(open) => {
-        if (!open) completeConfirmDialogClose();
+        if (!open) queue.completeClose(state);
       }}
     >
       <AlertDialogPopup>

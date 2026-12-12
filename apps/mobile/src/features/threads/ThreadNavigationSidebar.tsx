@@ -197,7 +197,11 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
   const { confirmDeletePendingTask } = usePendingTaskListActions((params) =>
     selectDetail({ name: "Thread", params }),
   );
-  const environments = homeListFilterEnvironments(workspaceEnvironments);
+  const listEnvironments = useAtomValue(threadListEnvironmentsAtom);
+  const environments = homeListFilterEnvironments(
+    workspaceEnvironments,
+    listEnvironments.machineByEnvironmentId,
+  );
   const availableEnvironmentIds = new Set(
     environments.map((environment) => environment.environmentId),
   );
@@ -324,7 +328,6 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     toggleGroup,
   } = useThreadListV2ShelfPreferences();
   const now = useThreadListNow(threads);
-  const listEnvironments = useAtomValue(threadListEnvironmentsAtom);
   const {
     providersByEnvironmentId,
     machineByEnvironmentId,

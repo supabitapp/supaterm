@@ -5,40 +5,45 @@ import {
 } from "@supaterm/client-runtime/side-thread";
 import type { LinkedThreadTarget } from "@supaterm/client-runtime/linked-thread";
 import type { OrchestrationV2ThreadHandoff, ScopedThreadRef } from "@supaterm/contracts";
-import type { useNavigate } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 
+import { useOwnerWindow } from "./ownerWindow";
 import { openSideChatBeside, openThreadBeside } from "../chatPanes/actions";
 import { getClientSettings } from "../hooks/useSettings";
 import { readEnvironment } from "../state/environments";
 import { useRightPanelStore } from "../rightPanelStore";
+import { isThreadPoppedOut } from "../threadPopoutStore";
 import { buildThreadRouteParams, threadRouteLocation } from "../threadRoutes";
 
-export function openSideThread(input: {
-  readonly threadRef: ScopedThreadRef;
-  readonly intent: SideThreadOpenIntent;
-  readonly navigate: ReturnType<typeof useNavigate>;
-  readonly pair: SideThreadPair | null;
-}) {
-  const { threadRef, pair } = input;
-  const place = resolveSideThreadOpenTarget({
-    preference: getClientSettings().sideThreadOpenTarget,
-    intent: input.intent,
-    panelAvailable: true,
-  });
-  const target = { kind: "server", threadRef } as const;
-  if (place === "panel") {
-    const opened = pair
-      ? openSideChatBeside(target, {
-          parentRef: pair.parentRef,
-          sideChat: { kind: "server", threadRef: pair.childRef },
-        })
-      : openThreadBeside(target, "right");
-    if (opened) return;
-  }
-  void input.navigate({
-    to: "/$environmentId/$threadId",
-    params: buildThreadRouteParams(threadRef),
-  });
+export function useOpenSideThread() {
+  const navigate = useNavigate();
+  const view = useOwnerWindow();
+  return (input: {
+    readonly threadRef: ScopedThreadRef;
+    readonly intent: SideThreadOpenIntent;
+    readonly pair: SideThreadPair | null;
+  }) => {
+    const { threadRef, pair } = input;
+    const place = resolveSideThreadOpenTarget({
+      preference: getClientSettings().sideThreadOpenTarget,
+      intent: input.intent,
+      panelAvailable: view === window,
+    });
+    const target = { kind: "server", threadRef } as const;
+    if (place === "panel") {
+      const opened = pair
+        ? openSideChatBeside(target, {
+            parentRef: pair.parentRef,
+            sideChat: { kind: "server", threadRef: pair.childRef },
+          })
+        : openThreadBeside(target, "right");
+      if (opened) return;
+    }
+    void navigate({
+      to: "/$environmentId/$threadId",
+      params: buildThreadRouteParams(threadRef),
+    });
+  };
 }
 
 export function openLinkedThreadRead(input: {
@@ -52,7 +57,7 @@ export function openLinkedThreadRead(input: {
   const place = resolveSideThreadOpenTarget({
     preference: getClientSettings().sideThreadOpenTarget,
     intent: input.intent,
-    panelAvailable: panelRef !== null,
+    panelAvailable: panelRef !== null && !isThreadPoppedOut(panelRef),
   });
   const paneTarget = { kind: "linked", target } as const;
   if (place === "panel" && panelRef !== null) {

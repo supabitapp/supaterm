@@ -6,7 +6,12 @@ import type {
   ScopedThreadRef,
   ThreadId,
 } from "@supaterm/contracts";
-import { useRouter, type AnyRouter, type ParsedLocation } from "@tanstack/react-router";
+import {
+  useRouter,
+  type AnyRouter,
+  type ParsedLocation,
+  type useNavigate,
+} from "@tanstack/react-router";
 import {
   formatAssistantCitationHref,
   MAX_CITATION_HREF_LENGTH,
@@ -19,6 +24,11 @@ import { useEffect } from "react";
 import type { PaneLayoutSize } from "../chatPanes/layout";
 import { workspaceSize } from "../chatPanes/paneDrop";
 import { useChatPaneStore } from "../chatPanes/store";
+import {
+  isThreadPoppedOut,
+  revealThreadPopout,
+  showThreadPopoutCitation,
+} from "../threadPopoutStore";
 import { useQuietThreadShell } from "~/state/entities";
 import { randomUUID } from "./utils";
 
@@ -87,11 +97,15 @@ function sideChatParentId(sourceThread: SourceThread) {
 
 /** Side chat quotes open on their parent thread, with the side chat beside it. */
 export function assistantCitationRoute(citation: AssistantCitation, sourceThread: SourceThread) {
+  const parentThreadId = sideChatParentId(sourceThread);
+  const besideParent =
+    parentThreadId !== null &&
+    !isThreadPoppedOut(scopeThreadRef(citation.environmentId, parentThreadId));
   return {
     to: "/$environmentId/$threadId" as const,
     params: {
       environmentId: citation.environmentId,
-      threadId: sideChatParentId(sourceThread) ?? citation.threadId,
+      threadId: besideParent ? parentThreadId : citation.threadId,
     },
     hash: assistantCitationHash(citation),
     resetScroll: false,
@@ -107,6 +121,19 @@ export function assistantCitationNavigation(
     ...assistantCitationRoute(citation, sourceThread),
     state: { assistantCitationActivation: randomUUID() },
   };
+}
+
+export function openAssistantCitation(
+  navigate: ReturnType<typeof useNavigate>,
+  citation: AssistantCitation,
+  sourceThread: SourceThread,
+) {
+  const threadRef = scopeThreadRef(citation.environmentId, citation.threadId);
+  if (revealThreadPopout(threadRef)) {
+    showThreadPopoutCitation(threadRef, { citation, activation: randomUUID() });
+    return;
+  }
+  void navigate(assistantCitationNavigation(citation, sourceThread));
 }
 
 /**
@@ -131,16 +158,18 @@ export function revealSideChatCitation(
   ) {
     return;
   }
-  const shown = useChatPaneStore.getState().showSideChatBesideParent(
-    {
-      parent: { kind: "server", threadRef: routeThreadRef },
-      sideChat: {
-        kind: "server",
-        threadRef: scopeThreadRef(citation.environmentId, citation.threadId),
+  const shown =
+    !isThreadPoppedOut(routeThreadRef) &&
+    useChatPaneStore.getState().showSideChatBesideParent(
+      {
+        parent: { kind: "server", threadRef: routeThreadRef },
+        sideChat: {
+          kind: "server",
+          threadRef: scopeThreadRef(citation.environmentId, citation.threadId),
+        },
       },
-    },
-    workspace,
-  );
+      workspace,
+    );
   if (shown) return;
   return router.navigate({
     to: "/$environmentId/$threadId",

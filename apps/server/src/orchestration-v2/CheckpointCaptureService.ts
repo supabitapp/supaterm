@@ -1,6 +1,7 @@
 import {
   CheckpointScopeId,
   CommandId,
+  isOrchestrationV2RunSettled,
   type OrchestrationV2Checkpoint,
   type OrchestrationV2CheckpointScope,
   type OrchestrationV2ExecutionNode,
@@ -80,8 +81,7 @@ export const layer: Layer.Layer<
       const { run, rootNode, scope, providerThread, preservedCheckpointOrdinals, sideChat } =
         context;
       // Runs settle before capture; `waiting` is a run persisted before captures ran after settling.
-      const settled =
-        run?.status === "completed" || run?.status === "interrupted" || run?.status === "cancelled";
+      const settled = isOrchestrationV2RunSettled(run?.status);
 
       // A checkpoint on a settled run proves this at-least-once effect already committed.
       if (run !== undefined && run.checkpointId !== null && settled) {
@@ -256,10 +256,8 @@ export const layer: Layer.Layer<
           }
           const legacyWaiting = currentRun.status === "waiting";
           if (
-            !legacyWaiting &&
-            currentRun.status !== "completed" &&
-            currentRun.status !== "interrupted" &&
-            currentRun.status !== "cancelled"
+            currentRun.status === "rolled_back" ||
+            (!legacyWaiting && !isOrchestrationV2RunSettled(currentRun.status))
           ) {
             return;
           }

@@ -3,6 +3,8 @@ import type {
   NativeReviewDiffStyle,
   NativeReviewDiffToken,
 } from "../diffs/nativeReviewDiffSurface";
+import type { NativeReviewDiffCommentTarget } from "../review/nativeReviewDiffAdapter";
+import type { ReviewRenderableLineRow } from "../review/reviewModel";
 import type { ResolvedMobileCodeSurface } from "../../lib/appearancePreferences";
 import type { HighlightedLines } from "../../lib/highlights";
 
@@ -35,8 +37,10 @@ function expandTabs(value: string): string {
   return value.replace(/\t/g, "    ");
 }
 
+const SOURCE_ROW_PREFIX = "source-line:";
+
 export function nativeSourceRowId(index: number): string {
-  return `source-line:${index}`;
+  return `${SOURCE_ROW_PREFIX}${index}`;
 }
 
 export function buildNativeSourceRows(
@@ -69,4 +73,30 @@ export function buildNativeSourceTokens(
       })),
     ]),
   );
+}
+
+export function createSourceCommentTargetLookup(
+  filePath: string,
+  readLines: () => ReadonlyArray<string>,
+) {
+  let lines: ReadonlyArray<ReviewRenderableLineRow> | undefined;
+  return (rowId: string): NativeReviewDiffCommentTarget | undefined => {
+    const lineIndex = Number(rowId.slice(SOURCE_ROW_PREFIX.length));
+    if (nativeSourceRowId(lineIndex) !== rowId || !Number.isSafeInteger(lineIndex)) return;
+    lines ??= readLines().map((content, index) => ({
+      kind: "line",
+      id: nativeSourceRowId(index),
+      change: "context",
+      oldLineNumber: index + 1,
+      newLineNumber: index + 1,
+      oldPosition: index + 1,
+      newPosition: index + 1,
+      content,
+      additionTokenIndex: null,
+      deletionTokenIndex: null,
+      comparison: null,
+    }));
+    if (lineIndex < 0 || lineIndex >= lines.length) return;
+    return { filePath, lines, lineIndex };
+  };
 }

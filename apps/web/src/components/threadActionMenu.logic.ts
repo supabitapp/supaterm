@@ -110,7 +110,7 @@ export interface ThreadActionMenuState {
   readonly canTriage?: boolean;
   readonly canFind?: boolean;
   readonly shortcutLabel?: (command: KeybindingCommand) => string | null;
-  /** Labs pop-out windows are on and this surface can open one. */
+  /** Labs pop-out windows are on, or the thread has a window to return from. */
   readonly canPopout?: boolean;
   readonly isPoppedOut?: boolean;
   readonly grouped?: boolean;
@@ -233,6 +233,7 @@ export function buildGroupMenuItems(
 }
 
 export const THREAD_ACTION_SHORTCUTS: Partial<Record<ThreadActionMenuId, KeybindingCommand>> = {
+  popout: "thread.popout",
   "mark-done": "thread.mark-done",
   reopen: "thread.mark-done",
   pin: "thread.pin",
@@ -517,25 +518,28 @@ export function buildThreadActionMenuItems(
   resolve: MessageResolver = m,
 ): ReadonlyArray<ContextMenuItem<ThreadActionMenuId>> {
   const menuItems: ReadonlyArray<ContextMenuItem<ThreadActionMenuId>> = [
+    ...(state.canPopout && state.isPoppedOut
+      ? [
+          {
+            id: "popout" as const,
+            label: resolve(msg("Return to main window")),
+            icon: "square-arrow-down-left",
+          },
+        ]
+      : []),
     ...(state.canFind
       ? [{ id: "find" as const, label: resolve(msg("Find in thread")), icon: "text-search" }]
       : []),
     ...(state.canOpenBeside
       ? [{ id: "open-beside" as const, label: resolve(msg("Open to the side")), icon: "columns-2" }]
       : []),
-    ...(state.canPopout
+    ...(state.canPopout && !state.isPoppedOut
       ? [
-          state.isPoppedOut
-            ? {
-                id: "popout" as const,
-                label: resolve(msg("Return to main window")),
-                icon: "square-arrow-down-left",
-              }
-            : {
-                id: "popout" as const,
-                label: resolve(msg("Pop out into window")),
-                icon: "square-arrow-out-up-right",
-              },
+          {
+            id: "popout" as const,
+            label: resolve(msg("Pop out into window")),
+            icon: "square-arrow-out-up-right",
+          },
         ]
       : []),
     ...(state.branch

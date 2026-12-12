@@ -214,12 +214,8 @@ import {
   isThreadTriageAction,
   threadActionRequiresOperate,
 } from "./threadActionMenu.logic";
-import {
-  closeThreadPopout,
-  isThreadPoppedOut,
-  openThreadPopout,
-  threadPopoutsSupported,
-} from "../threadPopoutStore";
+import { closeThreadPopout, isThreadPoppedOut, threadPopoutsSupported } from "../threadPopoutStore";
+import { popOutThread } from "../threadPopoutActions";
 import {
   draftRowKey,
   orderSidebarRows,
@@ -2062,6 +2058,15 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             dragSensorRef.current = null;
             setActionSweep(null);
           },
+          onMove: (point) => {
+            if (!pointerOutsideThreadList(point)) return false;
+            if (targetKey === null) return true;
+            targetKey = null;
+            sweptKeys = [];
+            setActionSweep(null);
+            return true;
+          },
+          onDrop: pointerOutsideThreadList,
         },
         onPending: () => {},
         onStart: () => sweepTo(originKey),
@@ -3156,7 +3161,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 snoozePresets,
                 canOpenBeside:
                   routeTarget !== null && routeThreadKey !== scopedThreadKey(threadRef),
-                canPopout: threadPopoutWindowsEnabled && threadPopoutsSupported,
+                canPopout: threadPopoutsSupported && (threadPopoutWindowsEnabled || wasPoppedOut),
                 isPoppedOut: wasPoppedOut,
               },
               messages,
@@ -3220,7 +3225,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             return;
           case "popout":
             if (wasPoppedOut) closeThreadPopout(threadRef);
-            else void openThreadPopout(threadRef);
+            else popOutThread(threadRef);
             return;
           case "mark-done":
             attemptMarkDone(threadRef);

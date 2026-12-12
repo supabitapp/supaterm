@@ -55,6 +55,7 @@ export type VoiceRecordingContext = {
   readonly clientSettings: ClientSettings;
   readonly cleanup: boolean;
   readonly cleanupPrepared: PreparedConnection | null;
+  readonly partialText: boolean;
 };
 
 export type VoiceInputTarget = {
@@ -148,6 +149,7 @@ export class VoiceInputSession {
       getStreamingEnabled: () =>
         this.target?.readContext().clientSettings.speechStreaming ??
         DEFAULT_CLIENT_SETTINGS.speechStreaming,
+      getPartialText: () => this.target?.readContext().partialText ?? true,
       getTranscriptionOptions: (): SpeechTranscriptionOptions => {
         const context = this.target?.readContext();
         if (!context) throw new Error(m(msg("Voice input has no draft to record into.")));

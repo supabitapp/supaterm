@@ -225,7 +225,7 @@ export function sliceThoughtPreviewSource(text: string): string {
 }
 
 /** Compact reasoning keeps formulas while flattening other Markdown into label text. */
-export function remarkThoughtPreview(fallback: string) {
+export function remarkThoughtPreview(fallback: string, html?: "text") {
   return (tree: Root) => {
     const children: RootContent[] = [];
     let remaining = THOUGHT_PREVIEW_MAX_LENGTH;
@@ -245,7 +245,12 @@ export function remarkThoughtPreview(fallback: string) {
       fragments.push(take(value));
     };
     const visit = (node: Root | RootContent) => {
-      if (remaining === 0 || node.type === "html" || node.type === "definition") return;
+      if (
+        remaining === 0 ||
+        (node.type === "html" && html !== "text") ||
+        node.type === "definition"
+      )
+        return;
       if (node.type === "math" || node.type === "inlineMath") {
         flush();
         const value = take(node.value);
@@ -303,11 +308,12 @@ export function escapeAsterisksOutsideMath(text: string): string {
 
 const thoughtPreviews = new Map<string, PluggableList>();
 
-export function thoughtPreviewPlugins(fallback: string): PluggableList {
-  let plugins = thoughtPreviews.get(fallback);
+export function thoughtPreviewPlugins(fallback: string, html?: "text"): PluggableList {
+  const key = `${html ?? ""}:${fallback}`;
+  let plugins = thoughtPreviews.get(key);
   if (!plugins) {
-    plugins = [[remarkThoughtPreview, fallback]];
-    thoughtPreviews.set(fallback, plugins);
+    plugins = [[remarkThoughtPreview, fallback, html]];
+    thoughtPreviews.set(key, plugins);
   }
   return plugins;
 }

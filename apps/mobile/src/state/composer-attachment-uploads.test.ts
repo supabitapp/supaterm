@@ -100,7 +100,6 @@ vi.mock("../lib/expoFileSystem", () => ({
 }));
 vi.mock("../lib/uuid", () => ({
   uuidv4: () => `upload-${++native.nextUuid}`,
-  randomHex: () => "abcd",
 }));
 vi.mock("../features/sharing/incoming-share-storage", () => ({
   loadIncomingShareDrafts: async () => [],

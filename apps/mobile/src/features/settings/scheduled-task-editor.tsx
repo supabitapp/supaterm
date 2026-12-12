@@ -107,6 +107,7 @@ export function useScheduledTaskEditor() {
   const readEditor = () => readScheduledTaskEditor(voiceOwnerKey, defaultEditor);
   return {
     editor,
+    savedThreadId: initial?.draft.threadId ?? null,
     voiceOwnerKey,
     readEditor,
     setEditor,

@@ -195,14 +195,11 @@ export function hasSpecificPierreIconForFileName(fileName: string): boolean {
   return resolvePierreIconForEntry(fileName, "file")?.token !== "default";
 }
 
-export function ensurePierreIconSprite(): void {
-  if (
-    typeof document === "undefined" ||
-    !document.body ||
-    document.getElementById(PIERRE_ICON_SPRITE_ID)
-  )
-    return;
-  const container = document.createElement("div");
+export function ensurePierreIconSprite(
+  target = typeof document === "undefined" ? undefined : document,
+): void {
+  if (!target?.body || target.getElementById(PIERRE_ICON_SPRITE_ID)) return;
+  const container = target.createElement("div");
   container.id = PIERRE_ICON_SPRITE_ID;
   container.setAttribute("aria-hidden", "true");
   container.style.position = "absolute";
@@ -211,5 +208,5 @@ export function ensurePierreIconSprite(): void {
   container.style.overflow = "hidden";
   container.style.pointerEvents = "none";
   container.innerHTML = `${getBuiltInSpriteSheet("complete")}${SUPATERM_FILE_ICON_SPRITE}`;
-  document.body.append(container);
+  target.body.append(container);
 }

@@ -11,6 +11,8 @@ On web and desktop, open the Diff pane in the right panel and choose what to com
 - **Latest turn** or **Turn**: the files one turn edited, committed, or fixed a conflict in. Files brought in by a pull, merge, or rebase during the turn are left out. Restoring a turn still returns the complete saved workspace.
 - **Commits**: one of the newest 100 local commits on the branch. A merge commit shows its changes against its first parent.
 
+Supaterm remembers your last choice of **Changes**, **Uncommitted**, or **Latest turn** on this device. A thread with its own selection keeps it. On web and desktop, right-click a file link in chat to open that file in the thread’s diff.
+
 The pane's toolbar switches between stacked and split views, wraps long lines, hides whitespace changes or test files, and shows a file tree. Click into a diff and press `mod+f` to [search every file in it](./keybindings.md#find-in-a-diff).
 
 In a [project with several repositories](./multi-repo-projects.md), use the repository picker next to the source picker to narrow the diff to one repository.
@@ -21,6 +23,7 @@ A commit link from a supported code host opens in the Diff pane when the thread'
 
 Open a file from an agent's file link, the file picker, or the Diff pane to read or edit it beside the conversation. Saving edits over a remote connection requires the `filesystem:write` scope.
 
+- Select lines in a source file and choose **Quote** to include that excerpt and its location in your next message.
 - Code and JSON use syntax highlighting. Markdown, HTML, CSV, and TSV offer rendered and raw views. PDFs render as pages, and ZIP files open as a folder list.
 - When a file is larger than the preview limit, select **Load anyway** to load it in full.
 - Files outside the workspace open read-only.

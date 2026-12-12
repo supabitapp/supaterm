@@ -1,8 +1,9 @@
 import type { KeybindingCommand, ResolvedKeybindingsConfig } from "@supaterm/contracts";
-import { useEffect, useEffectEvent } from "react";
+import { useEffect, useEffectEvent, useRef } from "react";
 import { isCommandPaletteOpen } from "../../commandPaletteBus";
 import { resolveShortcutCommand, type ShortcutMatchContext } from "../../keybindings";
 import { useOwnerWindow } from "../../lib/ownerWindow";
+import { useThreadSelectionStore } from "../../threadSelectionStore";
 import { isTerminalCloseConfirmPending } from "../../lib/terminalCloseConfirm";
 import {
   preventRepeatedTerminalCloseShortcut,
@@ -17,6 +18,8 @@ import {
   TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR,
 } from "./composerFocusRedirect";
 import { composerShortcutCommands, type ComposerShortcutAvailability } from "./composerShortcuts";
+
+const ESCAPE_LAYER = `${TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR},[data-composer-stash-drawer="true"],[data-mcp-app-fullscreen]`;
 
 /**
  * Runs a command. Returning false lets the key event through untouched. Menu and
@@ -58,8 +61,9 @@ interface ChatShortcutsInput {
  */
 export function useChatShortcuts(input: ChatShortcutsInput) {
   const view = useOwnerWindow();
+  const pendingStops = useRef(new WeakSet<KeyboardEvent>());
   const isLive = useEffectEvent(
-    () => input.isInputOwner() && input.enabled && !isCommandPaletteOpen(),
+    () => input.isInputOwner() && input.enabled && !isCommandPaletteOpen(view),
   );
   const isInputOwner = useEffectEvent(() => input.isInputOwner());
   const guardTerminalClose = useEffectEvent((event: KeyboardEvent) => {
@@ -68,7 +72,7 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
       event.stopPropagation();
       return true;
     }
-    if (isTerminalCloseConfirmPending() && preventTerminalCloseShortcut(event, keybindings)) {
+    if (isTerminalCloseConfirmPending(view) && preventTerminalCloseShortcut(event, keybindings)) {
       event.stopPropagation();
       return true;
     }
@@ -91,15 +95,22 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
     return true;
   });
   const runCommand = useEffectEvent((command: KeybindingCommand, invocation: CommandInvocation) => {
-    // Escape belongs to thread find while it is open, whatever else it is bound to.
-    if (input.threadFindActive && invocation.event?.key === "Escape") return false;
-    // Escape dismisses any open layer, the narrow right panel sheet included, before it stops.
-    if (
-      command === "thread.stop" &&
-      invocation.event?.key === "Escape" &&
-      view.document.querySelector(TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR) !== null
-    )
-      return false;
+    const { event } = invocation;
+    if (event?.key === "Escape") {
+      if (input.threadFindActive) return false;
+      if (command === "thread.stop") {
+        if (
+          view.document.querySelector(ESCAPE_LAYER) ||
+          input.getShortcutContext(event.target).modelPickerOpen
+        )
+          return false;
+        if (!event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey) {
+          if (view === window && useThreadSelectionStore.getState().hasSelection()) return false;
+          pendingStops.current.add(event);
+          return false;
+        }
+      }
+    }
     const run =
       input.commands[command] ??
       composerShortcutCommands(
@@ -109,7 +120,7 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
       )[command] ??
       input.fallback(command);
     if (!run) return false;
-    const terminalFocusOwner = getTerminalFocusOwner();
+    const terminalFocusOwner = getTerminalFocusOwner(view.document.activeElement);
     const handled = run({ repeat: invocation.repeat, event: invocation.event, terminalFocusOwner });
     if (terminalFocusOwner && (command === "terminal.previous" || command === "terminal.next"))
       return true;
@@ -120,19 +131,22 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
   );
   const readKeybindings = useEffectEvent(() => input.keybindings);
   const readScriptKeybindings = useEffectEvent(() => input.scriptKeybindings);
-  const dismissFind = useEffectEvent((event: KeyboardEvent) => {
-    if (
-      event.key !== "Escape" ||
-      !input.threadFindActive ||
-      event.isComposing ||
-      event.keyCode === 229 ||
-      isCommandPaletteOpen()
-    )
-      return false;
-    const context = input.getShortcutContext(event.target);
-    if (context.terminalFocus || context.previewFocus || context.modelPickerOpen) return false;
+  const handleEscape = useEffectEvent((event: KeyboardEvent) => {
+    if (event.key !== "Escape" || event.isComposing || event.keyCode === 229) return false;
+    if (input.threadFindActive) {
+      const context = input.getShortcutContext(event.target);
+      if (context.terminalFocus || context.previewFocus || context.modelPickerOpen) return false;
+      input.closeThreadFind();
+    } else {
+      if (!pendingStops.current.delete(event) || view.document.querySelector(ESCAPE_LAYER))
+        return false;
+      const stop = input.commands["thread.stop"];
+      const terminalFocusOwner = getTerminalFocusOwner(view.document.activeElement);
+      if (!stop || stop({ event, repeat: event.repeat, terminalFocusOwner }) === false)
+        return false;
+    }
     event.preventDefault();
-    input.closeThreadFind();
+    event.stopPropagation();
   });
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- registers the chat's command scopes with the dispatcher for the component's lifetime
   useEffect(() => {
@@ -158,7 +172,7 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
       ),
       registerCommands(
         {},
-        { view, when: () => isInputOwner(), onKeyDown: (event) => dismissFind(event) },
+        { view, when: () => isLive(), onKeyDown: (event) => handleEscape(event) },
       ),
     ];
     return () => {

@@ -57,7 +57,6 @@ import {
   NativePrimaryColumnContext,
   NativeWorkspaceTabActivityContext,
 } from "../../native/v5-workspace-context";
-import { nativeHeaderScrollEdgeEffects } from "../../native/scrollEdgeEffects";
 import {
   useNativeColumnLayoutMetrics,
   useNativeLayoutMetrics,
@@ -223,14 +222,7 @@ function HomeScrollView(props: ComponentProps<typeof ScrollView>) {
   if (Platform.OS !== "ios") return <ScrollView {...props} />;
 
   return (
-    <ScrollViewMarker
-      style={{ flex: 1 }}
-      scrollEdgeEffects={{
-        ...nativeHeaderScrollEdgeEffects(Platform.OS, Platform.Version),
-
-        top: Number.parseInt(String(Platform.Version), 10) >= 27 ? "automatic" : "soft",
-      }}
-    >
+    <ScrollViewMarker style={{ flex: 1 }}>
       <ScrollView
         {...props}
         className={cn(props.className, sidebarSurface ? "bg-drawer" : "bg-screen")}

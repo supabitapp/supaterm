@@ -1,12 +1,15 @@
 import { useAtomValue } from "@effect/atom-react";
+import { voiceLevelDisplay } from "@supaterm/client-runtime/voice-input";
 import type { EnvironmentId, ProjectId } from "@supaterm/contracts";
+import { XIcon } from "@supaterm/icons";
+import { useGT } from "gt-react";
 import { useEffect, useRef, type ReactNode, type RefObject } from "react";
 
-import {
-  ComposerSpeechButton,
-  ComposerSpeechRecordingPill,
-} from "~/components/chat/ComposerSpeechButton";
+import { Button } from "~/components/ui/button";
+import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
+import { ComposerSpeechButton, VoiceLevelMeter } from "~/components/chat/ComposerSpeechButton";
 import { VoiceInputSetup } from "~/components/chat/VoiceInputSetup";
+import { cn } from "~/lib/utils";
 import { primaryServerKeybindingsAtom } from "~/state/server";
 import { useDictationShortcut } from "./useDictationShortcut";
 import {
@@ -40,6 +43,7 @@ export function useTextFieldSpeech(input: {
     persistentDraft: input.persistentDraft,
     disabled: input.disabled,
     offerSetup: false,
+    partialText: false,
     readDraft: () => {
       const field = latest.current.textareaRef.current;
       const cursor = field?.selectionStart ?? latest.current.text.length;
@@ -49,10 +53,11 @@ export function useTextFieldSpeech(input: {
       };
     },
     commitDraft: (text, selection) => {
-      latest.current.onTextChange(text);
-      window.requestAnimationFrame(() => {
-        const field = latest.current.textareaRef.current;
-        if (!field || !field.isConnected) return;
+      const { ownerKey, textareaRef, onTextChange } = latest.current;
+      onTextChange(text);
+      textareaRef.current?.ownerDocument.defaultView?.requestAnimationFrame(() => {
+        const field = textareaRef.current;
+        if (!field?.isConnected || latest.current.ownerKey !== ownerKey) return;
         field.focus({ preventScroll: true });
         field.setSelectionRange(selection.start, selection.end);
       });
@@ -66,7 +71,7 @@ export function useTextFieldSpeech(input: {
     modelPickerOpen: false,
     targetRef: input.textareaRef,
   });
-  return { ...speech, shortcutLabel };
+  return { ...speech, hasText: input.text.length > 0, shortcutLabel };
 }
 
 export type TextFieldSpeech = ReturnType<typeof useTextFieldSpeech>;
@@ -78,41 +83,60 @@ export function TextFieldSpeechControls({
   speech: TextFieldSpeech;
   disabled?: boolean;
 }) {
+  const gt = useGT();
   const { phase, error } = speech.state;
+  const cancelLabel =
+    phase === "recording"
+      ? gt({ context: "verb, discards the voice recording" })`Discard`
+      : gt({ context: "verb, stops voice input" })`Cancel`;
   return (
     <>
-      {phase === "idle" || phase === "error" ? (
-        speech.available || speech.unavailable ? (
-          <span className="flex min-w-0 items-center gap-1.5">
-            <ComposerSpeechButton
-              state={speech.state}
-              size="compact"
-              destinationLabel={speech.transcriptionEnvironmentLabel}
-              unavailable={speech.unavailable}
-              shortcutLabel={speech.shortcutLabel}
-              disabled={disabled}
-              onStart={() => void speech.start()}
-            />
-            {error ? (
-              <span role="status" className="truncate text-destructive text-xs">
-                {error}
-              </span>
-            ) : null}
-          </span>
-        ) : null
-      ) : (
-        <ComposerSpeechRecordingPill
-          size="compact"
-          state={speech.state}
-          activity={speech.activity}
-          recordingStartedAt={speech.recordingStartedAt}
-          finishShortcutLabel={speech.shortcutLabel}
-          onStart={() => void speech.start()}
-          onStop={() => void speech.stop()}
-          onCancel={speech.cancel}
-          onSkipPostProcessing={speech.skipPostProcessing}
-        />
-      )}
+      {speech.available || speech.unavailable || phase !== "idle" ? (
+        <span className="flex min-w-0 items-center gap-1.5">
+          {phase === "post-processing" ? (
+            <Button
+              size="xs"
+              variant="ghost"
+              onPointerDown={(event) => event.preventDefault()}
+              onClick={speech.skipPostProcessing}
+            >
+              {gt({ context: "verb, skips cleaning up the transcript" })`Skip`}
+            </Button>
+          ) : null}
+          {speech.blocksSubmission ? (
+            <SharedTooltipTrigger
+              label={cancelLabel}
+              render={
+                <Button
+                  size="icon-xs"
+                  variant="ghost-muted"
+                  aria-label={cancelLabel}
+                  onPointerDown={(event) => event.preventDefault()}
+                  onClick={speech.cancel}
+                />
+              }
+            >
+              <XIcon />
+            </SharedTooltipTrigger>
+          ) : null}
+          <ComposerSpeechButton
+            state={speech.state}
+            size="compact"
+            destinationLabel={speech.transcriptionEnvironmentLabel}
+            unavailable={speech.unavailable}
+            shortcutLabel={speech.shortcutLabel}
+            disabled={disabled}
+            onStart={() => void speech.start()}
+            onPrewarm={speech.prewarm}
+            onStop={() => void speech.stop()}
+          />
+          {error ? (
+            <span role="status" className="truncate text-destructive text-xs">
+              {error}
+            </span>
+          ) : null}
+        </span>
+      ) : null}
       <VoiceInputSetup
         environmentId={speech.transcriptionEnvironmentId}
         open={speech.setup.open}
@@ -129,6 +153,49 @@ export function TextFieldSpeechControls({
         onStartRecording={() => void speech.setup.startRecording()}
       />
     </>
+  );
+}
+
+export function TextFieldDictationCover({
+  speech,
+  inset = "field",
+  children,
+}: {
+  speech: TextFieldSpeech | undefined;
+  inset?: "field" | "flush";
+  children: ReactNode;
+}) {
+  const phase = speech?.state.phase;
+  const display = speech ? voiceLevelDisplay(speech.state.phase, speech.hasText) : null;
+  const covers = display === "inline";
+  const levelFloats = inset === "field" && display === "floating";
+  return (
+    <div
+      className={cn(
+        "relative",
+        covers &&
+          "[&_textarea]:text-transparent [&_textarea]:caret-transparent [&_textarea]:placeholder:text-transparent",
+      )}
+    >
+      {children}
+      {speech && covers ? (
+        <div
+          className={cn(
+            "pointer-events-none absolute inset-0 flex items-center",
+            inset === "field" ? "px-3" : "px-1",
+          )}
+        >
+          <VoiceLevelMeter size="row" activity={speech.activity} live={phase === "recording"} />
+        </div>
+      ) : null}
+      {speech && levelFloats ? (
+        <div className="pointer-events-none absolute inset-x-0 bottom-full z-20 mb-1 flex justify-center">
+          <div className="rounded-full bg-popover px-3 py-1.5 shadow-lg ring-1 ring-border">
+            <VoiceLevelMeter activity={speech.activity} live={phase === "recording"} />
+          </div>
+        </div>
+      ) : null}
+    </div>
   );
 }
 

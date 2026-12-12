@@ -17,6 +17,7 @@ import {
   PullRequestListFilters,
   PullRequestListState,
   PullRequestMergeMethod,
+  ScopedProjectRef,
   type SidebarProjectGroupingMode,
 } from "@supaterm/contracts";
 import { ToolCallVisibility } from "@supaterm/contracts/settings";
@@ -24,6 +25,7 @@ import type { AndroidNavigationStyle } from "../lib/androidNavigationStyle";
 import type { MobileFontId, MobileMonoFontId } from "../lib/fontFamilies";
 import type { ComposerEnterBehavior } from "../lib/composerEnterBehavior";
 import type { FollowUpBehavior } from "../lib/followUpBehavior";
+import type { ReviewDefaultSection } from "../features/review/reviewModel";
 import { isMicrophoneKind, type MicrophoneEntry } from "../lib/microphonePriority";
 import { MOBILE_THEME_IDS, type MobileThemeId, type MobileThemeMode } from "../lib/mobileTheme";
 import * as MobileDatabase from "./mobile-database";
@@ -44,6 +46,7 @@ export const PullRequestListControls = Schema.Struct({
 });
 export type PullRequestListControls = typeof PullRequestListControls.Type;
 
+const isIssueProjectFilter = Schema.is(Schema.NullOr(ScopedProjectRef));
 const isHostPressureDismissal = Schema.is(HostPressureDismissal);
 
 const ThreadListFilters = Schema.Struct({
@@ -139,11 +142,14 @@ export interface Preferences {
   readonly composerEnterBehavior?: ComposerEnterBehavior;
   readonly showSkillsInSlashMenu?: boolean;
   readonly followUpBehavior?: FollowUpBehavior;
+  readonly reviewDefaultSection?: ReviewDefaultSection;
   /** Unset means off: haptic ticks stay silent until opted in. */
   readonly streamingHapticsEnabled?: boolean;
+  readonly resizeImageAttachments?: boolean;
   /** The client `language` setting: a locale code or "system". Unset means English. */
   readonly language?: string;
   readonly microphones?: ReadonlyArray<MicrophoneEntry>;
+  readonly dictationEnabled?: boolean;
   readonly toolCallVisibility?: ToolCallVisibility;
   /** Thread list card layout, stored like the web client's `sidebarRowLayout`. */
   readonly threadRowLayout?: Readonly<Record<string, ReadonlyArray<string>>>;
@@ -163,6 +169,7 @@ export interface Preferences {
   readonly threadSearchHistory?: ReadonlyArray<string>;
   readonly pullRequestListFilters?: PullRequestListPreferences;
   readonly workspaceSelections?: WorkspaceSelections;
+  readonly issueProjectFilter?: ScopedProjectRef | null;
 }
 
 export class MobilePreferencesLoadError extends Schema.TaggedError<MobilePreferencesLoadError>()(
@@ -235,9 +242,12 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     composerEnterBehavior?: ComposerEnterBehavior;
     showSkillsInSlashMenu?: boolean;
     followUpBehavior?: FollowUpBehavior;
+    reviewDefaultSection?: ReviewDefaultSection;
     streamingHapticsEnabled?: boolean;
+    resizeImageAttachments?: boolean;
     language?: string;
     microphones?: ReadonlyArray<MicrophoneEntry>;
+    dictationEnabled?: boolean;
     toolCallVisibility?: ToolCallVisibility;
     threadRowLayout?: Readonly<Record<string, ReadonlyArray<string>>>;
     projectGroupingMode?: SidebarProjectGroupingMode;
@@ -255,6 +265,7 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     threadSearchHistory?: ReadonlyArray<string>;
     pullRequestListFilters?: PullRequestListPreferences;
     workspaceSelections?: WorkspaceSelections;
+    issueProjectFilter?: ScopedProjectRef | null;
   } = {};
 
   if (Array.isArray(parsed.hiddenNavigationTabs)) {
@@ -350,10 +361,23 @@ function sanitizePreferences(parsed: Preferences): Preferences {
   if (parsed.followUpBehavior === "queue" || parsed.followUpBehavior === "steer") {
     preferences.followUpBehavior = parsed.followUpBehavior;
   }
+  if (
+    parsed.reviewDefaultSection === "branch-range" ||
+    parsed.reviewDefaultSection === "working-tree" ||
+    parsed.reviewDefaultSection === "latest-turn"
+  ) {
+    preferences.reviewDefaultSection = parsed.reviewDefaultSection;
+  }
   if (typeof parsed.streamingHapticsEnabled === "boolean") {
     preferences.streamingHapticsEnabled = parsed.streamingHapticsEnabled;
   }
+  if (typeof parsed.resizeImageAttachments === "boolean") {
+    preferences.resizeImageAttachments = parsed.resizeImageAttachments;
+  }
   if (typeof parsed.language === "string") preferences.language = parsed.language;
+  if (typeof parsed.dictationEnabled === "boolean") {
+    preferences.dictationEnabled = parsed.dictationEnabled;
+  }
   if (Array.isArray(parsed.microphones)) {
     preferences.microphones = parsed.microphones.flatMap((entry): MicrophoneEntry[] => {
       if (typeof entry !== "object" || entry === null || !isMicrophoneKind(entry.kind)) return [];
@@ -427,6 +451,9 @@ function sanitizePreferences(parsed: Preferences): Preferences {
   }
   if (isWorkspaceSelections(parsed.workspaceSelections)) {
     preferences.workspaceSelections = parsed.workspaceSelections;
+  }
+  if (isIssueProjectFilter(parsed.issueProjectFilter)) {
+    preferences.issueProjectFilter = parsed.issueProjectFilter;
   }
   return preferences;
 }

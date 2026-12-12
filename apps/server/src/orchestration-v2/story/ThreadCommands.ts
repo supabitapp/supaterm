@@ -4,6 +4,7 @@ import {
   type MessageId,
   type ModelSelection,
   type OrchestrationV2Command,
+  type OrchestrationV2LinkedSender,
   type OrchestrationV2Notification,
   type OrchestrationV2StoredEvent,
   type OrchestrationV2ThreadProjection,
@@ -94,6 +95,8 @@ interface SendOptions {
   readonly createdBy?: "user" | "agent";
   readonly creationSource?: "web" | "mcp" | "provider" | "server";
   readonly senderThreadId?: ThreadId;
+  readonly linkedSender?: OrchestrationV2LinkedSender;
+  readonly deliveryIntent?: "auto" | "steer" | "restart";
   readonly freshContext?: boolean;
   readonly scheduledTaskId?: ScheduledTaskId;
   readonly notification?: OrchestrationV2Notification;
@@ -118,6 +121,8 @@ const dispatchMessage = (
   attachments: [...(options.attachments ?? [])],
   ...(options.modelSelection === undefined ? {} : { modelSelection: options.modelSelection }),
   ...(options.senderThreadId === undefined ? {} : { senderThreadId: options.senderThreadId }),
+  ...(options.linkedSender === undefined ? {} : { linkedSender: options.linkedSender }),
+  ...(options.deliveryIntent === undefined ? {} : { deliveryIntent: options.deliveryIntent }),
   ...(options.freshContext === undefined ? {} : { freshContext: options.freshContext }),
   ...(options.scheduledTaskId === undefined ? {} : { scheduledTaskId: options.scheduledTaskId }),
   ...(options.notification === undefined ? {} : { notification: options.notification }),

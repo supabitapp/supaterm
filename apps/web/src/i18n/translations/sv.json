@@ -50,6 +50,17 @@
     " tillåter inte projekts layoutkommandon för worktrees."
   ],
   "8c98e3bc48894bde": ["Policyn för ", ["organization"], " tillåter inte länkade miljöer."],
+  "b24be965174bad03": [
+    "Förbered kontexten medan agenten arbetar med ",
+    ["codex"],
+    ", ",
+    ["claude"],
+    " eller ",
+    ["pi"],
+    ". ",
+    ["codex"],
+    " kräver fjärrkomprimering v2 och tillämpar ändringar i nästa tur."
+  ],
   "d7bdf02787f3c1b2": ["Din organisations policy tillåter inte leverantören ", ["label"], "."],
   "d97bd583d69dc5a9": [
     "Policyn för ",
@@ -2631,8 +2642,8 @@
   "59430e4405eec7ab": "Enhetsstyrningen tog för lång tid. Dess position är okänd.",
   "2b41a424f788328f": "Enheten är frånkopplad.",
   "45c06d42b030924a": "Enhetsstyrningen misslyckades. Dess position är okänd.",
-  "8bf1ca24166bd111": ["Enhetslånet upphörde: ", ["reason"]],
   "e76a38e390ab5ba8": "avslutat",
+  "8bf1ca24166bd111": ["Enhetslånet upphörde: ", ["reason"]],
   "6c373bba6ca49e44": "Ingen video togs emot från enheten. Återanslut för att försöka igen.",
   "e52ff92016010426": "Kunde inte ta emot enhetens ström. Återanslut för att försöka igen.",
   "e742d2efbebae9a4": "Kunde inte visa enhetens ström. Återanslut för att försöka igen.",
@@ -3379,33 +3390,14 @@
   "8d962e28492f3fd6": [["minutes"], " min"],
   "410d2dafa1c24692": [["hours"], " h"],
   "82e06f1c9780e8ed": [["days"], " d"],
-  "435de8cfdaf4f8f6": [
-    [
-      "total",
-      "plural",
-      {
-        "one": [["live"], " av ", ["total"], " agent arbetar"],
-        "other": [["live"], " av ", ["total"], " agenter arbetar"]
-      }
-    ]
-  ],
-  "ad6b5423bbb6cb6e": [["count"], " klara"],
-  "c43922e0a902aa45": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " agent klar"],
-        "other": [["count"], " agenter klara"]
-      }
-    ]
-  ],
   "714fc58594f960e9": [["seconds"], " s"],
   "87bf9917a9349f91": [["hours"], " h ", ["minutes"], " min"],
   "e45dcf348dd8213e": "Den här anslutningen kan inte ändra trådar.",
   "5469a6d5a9a022fa": "Tillgängligt när huvudtråden är inaktiv.",
   "b5693089aafc77a2": "Tillgängligt efter ett avslutat svar.",
   "7ac271fd763812bc": "Köat meddelande",
+  "d01cbbcbbb3545c6": "Flytta upp",
+  "020d18c320e5dd3f": "Flytta ned",
   "45fefda8ed839d5d": "Kunde inte synkronisera tråden.",
   "da591440b6b0d949": "Kunde inte läsa in tidigare aktivitet.",
   "716d2957c562c136": "Arbetshistoriken ändrades. Försök läsa in den igen.",
@@ -5190,6 +5182,7 @@
       }
     ]
   ],
+  "eaf3beb8101eccd9": "Inget valt",
   "49b406b255637447": "Förhandsvisning är begränsad till filer under 50 MB.",
   "ad271893f311ae30": "Det här arkivet innehåller fler än 2 048 poster.",
   "81cddad25a0e45f4": "En sökväg i arkivet är för lång för att förhandsvisas.",
@@ -5674,6 +5667,7 @@
   "6218c3fb8624cbcd": "Bara aviseringar",
   "763ad513af5fa9d2": "Bara ljud",
   "9dd3469b2a5a9163": "Aviseringar med ljud",
+  "1fc9a5b50f2757e7": "Det gick inte att öppna trådfönstret",
   "19b2e495ea84d16a": "Läser in meddelanden...",
   "4998b32b94fbd13b": "Synkar meddelanden...",
   "b93a0fc300745519": "Det gick inte att synkronisera meddelanden",
@@ -5713,6 +5707,8 @@
   "39616a09efe97827": "Standard",
   "46869d51bf04342d": "Lås proportioner",
   "7dbe0ec516217751": "Lås upp proportioner",
+  "9bcd5d376f71671d": "Den här webbläsarfliken finns i huvudfönstret",
+  "8d5cae422ef84b98": "Återgå till huvudfönstret för att visa webbläsaren",
   "ccb938b1de43bad1": [["label"], ". Använd piltangenterna för att ändra storlek."],
   "8fef72f17b8b2003": "Ändra storlek på webbläsarens visningsyta från vänsterkanten",
   "4273d02029fb65eb": "Ändra storlek på webbläsarens visningsyta från högerkanten",
@@ -5765,9 +5761,7 @@
   "20c069b809e4e583": "Dela åt vänster",
   "fd3cae74f96bbb15": "Flytta åt höger",
   "d51abfdfc9026b8f": "Dela åt höger",
-  "d01cbbcbbb3545c6": "Flytta upp",
   "7229c72a37c48641": "Dela uppåt",
-  "020d18c320e5dd3f": "Flytta ned",
   "53bdab274d4436c8": "Dela nedåt",
   "4dab407e4b5bb516": "Välj en mapp på den andra datorn.",
   "36ece9a6a959f73c": "Kunde inte starta kloningen.",
@@ -6016,6 +6010,7 @@
   "01988d83c978dcb0": "Försök citera markeringen när anslutningen eller den väntande inmatningen är löst.",
   "b10f802fa3f8a882": "Försök svara när anslutningen eller den väntande inmatningen är löst.",
   "8199deb7ae65312b": "Överordnad tråd",
+  "7ce4baaec52762dd": "Återgå till huvudfönstret för att starta en sidochatt.",
   "687716a9a272fdbc": ["Kunde inte ladda ned ", ["name"]],
   "42c2b330d1501e1d": "Bilagan är inte tillgänglig.",
   "e4213495c52a2956": "Det gick inte att avbryta den aktuella omgången.",
@@ -6417,6 +6412,9 @@
   "4d1054ac404cc03d": "Linux/WSL",
   "3dfb6a8ee0838fb4": "Skrivbord",
   "b787aa9ced655c64": "Bärbar dator",
+  "de15a761c845d969": "Föregående träff",
+  "0a64b8e3c2f85eed": "Nästa träff",
+  "a5c773ea160bd33a": "Stäng sökningen",
   "02f954df6654aca8": "Pullar de senaste ändringarna...",
   "d200c02e56cb9211": "Startar versionshanteringsåtgärd...",
   "ee305820609daa52": [
@@ -7685,6 +7683,7 @@
   "0f1b6a056664b5d9": "Det gick inte att öppna sökvägen",
   "6a3e1703658aff72": "Det gick inte att initiera libghostty-vt",
   "8b9207fb5f694c45": [["message"], ". Stäng och öppna terminalen igen för att försöka igen."],
+  "75564189a4660dd1": "Sök i terminalen",
   "7ddf4a6c388df5f9": "Enkel",
   "8439849a7c713585": "Staplade",
   "bceed73aed25e9b6": "Sida vid sida",
@@ -7787,6 +7786,7 @@
       }
     ]
   ],
+  "d5fee41d56b41893": "Filutdrag",
   "ebabfd5ade14ab44": "Granskningskommentar",
   "293377eb25ebdf48": "Anteckning i förhandsvisning",
   "2015dc02d7941a79": "Skärmbilden är inte tillgänglig",
@@ -8589,6 +8589,9 @@
   "6b712eeea877dde7": "Ett annat utkast spelar in.",
   "18a0b76975f05aaa": "Röstinmatning är inte tillgänglig förrän dess miljö ansluts igen.",
   "1b2183fa95a0b204": [["provider"], " via ", ["environment"]],
+  "1c6bacb8eb166975": "Kasta",
+  "cbb72ab204e23056": "Avbryt",
+  "6d1165b931746846": "Hoppa över",
   "f9aca37d9d1c0ab4": "Röstinmatningen har inget utkast att spela in i.",
   "1b97c33e42a717f1": "Utkastets miljö är inte tillgänglig för att städa transkriptionen.",
   "1db011556ef33d67": "Den ursprungliga transkriptionen lades till.",
@@ -8991,6 +8994,9 @@
   "3f14c9a413fb5094": "Korta ned markeringen",
   "db215e875a3d7fa6": "Lägg till anteckning",
   "b6b373dd217d8ca9": "Fråga i sidochatt",
+  "e1a0ce2e00552177": "Bevakar",
+  "c40dd083ef2241c1": "Visa färre",
+  "97979066245a093e": ["Visa ", ["count"], " till"],
   "9b96f37594f6f6e0": ["Utdata: ", ["label"]],
   "94f9f58bf337dba5": "Kommando",
   "38369af24a10ca6c": "Inga utdata än.",
@@ -9231,12 +9237,9 @@
   "585857f7135962ae": "Tillåt mikrofonåtkomst för den här webbplatsen i webbläsaren och försök sedan igen.",
   "a9c009ddc444e832": "Stäng",
   "ed7434ecdbb51112": "Röstinmatning är inte tillgänglig",
+  "241217c99694f08d": "Stoppa och infoga",
   "d7c2500eea49518d": "Röstinmatning",
   "a03810c80324f240": ["Transkriberat med ", ["model"]],
-  "1c6bacb8eb166975": "Kasta",
-  "cbb72ab204e23056": "Avbryt",
-  "6d1165b931746846": "Hoppa över",
-  "241217c99694f08d": "Stoppa och infoga",
   "ab01fb721831edac": "Skicka röstmeddelande",
   "db8a2360c73f55e0": "Transkribera och skicka",
   "14b71c533ed66f62": "Stoppa och granska",
@@ -9349,6 +9352,9 @@
   "9d2eace234ca45ef": ["Kontexten för ", ["model"], " komprimeras automatiskt vid behov."],
   "6aa6204471bcf63b": "Kontexten komprimeras automatiskt vid behov.",
   "dc603f5047028d44": "Användning av kontextfönstret",
+  "f706aecb14cff5d5": ["Indata: ", ["tokens"], ", ", ["cached"], " cachade"],
+  "4dfea773d58f15a8": ["Indata: ", ["tokens"]],
+  "a9de1f058a7e1f55": ["Utdata: ", ["tokens"]],
   "b732cd7f92f30f56": "Kontextfönster",
   "20ead14b9cbf54ea": "Totalt bearbetat",
   "ead1689d8911f342": "Kostnad",
@@ -9534,6 +9540,7 @@
   "e302f2ff8b95e12b": "Det gick inte att kopiera den relativa sökvägen",
   "62464c2e857ca14f": "Det gick inte att kopiera den fullständiga sökvägen",
   "c0da2587fc795ced": "Förhandsvisa media",
+  "0a669d9783403000": "Öppna diff",
   "ca22903258f8a238": "Öppna i den integrerade webbläsaren",
   "46377bad527326ed": "Ladda ned",
   "ca2745d6d9c14356": ["Filalternativ för ", ["label"]],
@@ -9907,7 +9914,6 @@
   "41959ee2eb6f7be3": "Bekräfta borttagning",
   "c868b348e6b2f4b0": "Ta bort från kön",
   "e0ee7a25814fd1b1": "Klicka igen för att ta bort från kön och kasta meddelandet",
-  "c40dd083ef2241c1": "Visa färre",
   "a65ef296dab81f1b": [
     [
       "count",
@@ -10374,9 +10380,6 @@
   "eb14f029220a1981": "Stäng fel",
   "e2dd1df33d37f171": "Användningsgränsen för ChatGPT har nåtts",
   "847d9f569fae7112": "Kopiera begäran till administratören",
-  "de15a761c845d969": "Föregående träff",
-  "0a64b8e3c2f85eed": "Nästa träff",
-  "a5c773ea160bd33a": "Stäng sökningen",
   "4a4f474fd09e90fd": ["Flyttas till ", ["machine"]],
   "735861fe5a3126ac": ["Fortsätter på ", ["machine"]],
   "54636ba8f7b5d514": "Den här tråden flyttades hit via en begränsad länk",
@@ -10511,7 +10514,6 @@
   "b4f7b1026cc9d789": "Läser in repon...",
   "649cf2b56d20bc6c": "Repon visas här när den här tråden ändrar dem.",
   "712008dc3d24f18f": "Den här tråden har inga repo-worktrees än.",
-  "97979066245a093e": ["Visa ", ["count"], " till"],
   "04abeda4a56d909d": "Andra repon...",
   "320889a026aa8c2a": ["Lägger till en worktree av ", ["name"], "..."],
   "dc702d4d869058ac": ["Det gick inte att lägga till ", ["name"]],
@@ -10716,6 +10718,16 @@
   "3a02a2fef4bc8115": "Aktivitet",
   "2e3883e61e916493": "bild",
   "ba2e438fdf4bed98": "Verktygsanrop",
+  "63765670d612e2c0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " aktiv agent"],
+        "other": [["count"], " aktiva agenter"]
+      }
+    ]
+  ],
   "f4863adc6ba72b82": "Konfigurationsskript",
   "573cc24c455d486e": [
     "Konfigurationen i bakgrunden körs fortfarande: ",
@@ -10723,6 +10735,7 @@
     ". Visa förloppet."
   ],
   "ff6edf13509031be": "Konfigurerar worktree…",
+  "ff1728d6a7065373": "Arbetar",
   "6f4b0e797341e214": "Konfiguration i bakgrunden",
   "e40f19fcbd08711c": [
     "Komprimerar i",
@@ -11614,6 +11627,7 @@
   "ea2c2eef08b6ce84": "Inga händelser än.",
   "3c36a7c887389a2b": "Det gick inte att ta en skärmbild. Försök igen.",
   "d42b8c628ac8a27d": "Oväntat vikningssvar från Android.",
+  "1d693f240f41851d": "Citera",
   "f3722f25e8b86480": "Ta bort kommentar",
   "af7899e312a4e8a6": "Lägg till en kommentar…",
   "2460963f1dc69e20": ["Kommentera raderna ", ["rangeLabel"]],
@@ -11828,6 +11842,9 @@
     },
     ". Kontrollera länkens sökväg eller leta upp filen i Filer."
   ],
+  "dcb66ca96253d444": "Citera markering i inmatningsfältet",
+  "d1e9fedec3944e77": "Kommentera markering",
+  "742ebcf8df19d4d8": "Kommentera",
   "a88409ec4e4a99a3": "Teckensnittet kunde inte läsas in.",
   "e57f07999371a29c": "Förhandsvisningar av teckensnitt är begränsade till 10 MB.",
   "2e6b284aee404f34": "Teckensnittet är inte tillgängligt.",
@@ -12587,6 +12604,8 @@
   "c71e7fb0ff3ce84d": "Anslut datorn du vill arbeta på.",
   "354737c4fb2ad54c": "Dator",
   "a840fd2c23913882": "Parkoppla",
+  "98045d469f0a9baa": "Var får jag en inbjudan?",
+  "3ba2e728cc415e4f": "Öppna Inställningar → Delning och åtkomst → Lägg till enhet på den andra datorn.",
   "4f5fd40a778ea875": [
     "Starta Supaterm eller kör ",
     {
@@ -14529,7 +14548,6 @@
   "3b86a20ad2f01d95": "Hittad i stacken",
   "edd5611a96a67013": "Avfärdad",
   "3d6039f3e56f6448": "Väntar på värdens status",
-  "e1a0ce2e00552177": "Bevakar",
   "ec8cd2e1f02440f1": [
     ["host"],
     "-stack med ",
@@ -14925,10 +14943,8 @@
   "1ccb63be368ad475": [["environment"], " har nu ytterligare ett sätt att ansluta."],
   "ae5c66e687051e93": "Miljön är sparad och återansluter när appen startar. Välj en nivå under dess Behörigheter för att låta agenter på dina andra datorer arbeta där.",
   "51b74d20061e5f02": "PARKOPPLINGSKOD",
-  "26f1c8878ff5e122": "Lägger till…",
-  "b7839c9072cf0aa7": "Lägg till rutt",
-  "151bdbc3fd1566aa": "Lägg till miljö",
   "f4a7346fa861118f": "Sök värdar eller skriv devbox",
+  "151bdbc3fd1566aa": "Lägg till miljö",
   "c1870c996d00a8f9": ["Lägg till en rutt till ", ["environment"]],
   "5cfe84c84ebab779": ["Anslut till ", ["environment"]],
   "57523972fdd8efe5": "Parkoppla den här datorn igen via en annan adress, till exempel dess Tailscale-namn. Den ansluter till de befintliga rutterna i stället för att lägga till en andra dator.",
@@ -14937,8 +14953,13 @@
     ["environment"],
     ", i dess Inställningar → Delning och åtkomst eller med `supaterm auth pairing create`, och ange den här."
   ],
-  "6376c778fad07067": "Ange en backend-värd och en parkopplingskod.",
   "b9ef8b708adba03c": "Använd lokal SSH-konfiguration, agent och tunnlar för backenden.",
+  "6376c778fad07067": "Ange en backend-värd och en parkopplingskod.",
+  "b2c08337cc79bfa1": "Öppna Inställningar → Delning och åtkomst → Lägg till enhet på den andra datorn.",
+  "ac795452ef59bd82": "Klistra in en inbjudan från Supaterm eller välj Avancerat för att ange adress och kod.",
+  "60adb9ac8a8e147c": "Anslutningsmetod",
+  "26f1c8878ff5e122": "Lägger till…",
+  "b7839c9072cf0aa7": "Lägg till rutt",
   "e147ee6a5a38e6cd": "Värd",
   "5cb52026e1ff75f1": "SSH-värd eller alias",
   "41f365a84e96f8ec": "Läser in värdar…",
@@ -14953,6 +14974,8 @@
   "6498bf7f6fb1554a": "Användarnamn",
   "f625bc5e4ff61842": "Port",
   "c062521c475d6cf9": "Lägg till miljö",
+  "a0b1adbda94aa7f0": "Adress och kod",
+  "bbf9afbf758968c0": "Tillbaka till parkoppling",
   "1b623443ebf74d30": "Leverantör",
   "f52bb55b43d2db0c": "Identitet",
   "13b83d289879b6f2": "Konfiguration",
@@ -15764,6 +15787,8 @@
   "82af9c66caf2f40c": "HTTPS-slutpunkt",
   "3f48a92617b7e6ce": "Fästa",
   "f505b62311ba6476": "Andra miljöer",
+  "99d7d51e63091519": "Supaterm-inbjudan",
+  "8b6efc9b815ad78e": "Kopiera för Supaterm",
   "e175cf83f903f71c": "Använd kommandot Kopiera i det markerade fältet för att kopiera hela inbjudan. Klistra sedan in den i Supaterm.",
   "21f49b92132f8898": "Kör agenter, arbeta med filer, använd terminaler och hantera enhetsåtkomst med de behörigheter du kan dela.",
   "f18b239c8a8d0ffb": "Följ trådar, bläddra bland filer och visa terminalutdata utan att göra ändringar.",
@@ -16670,6 +16695,7 @@
   "9f03dc19434de293": "Tråd: sidochatt",
   "e00cbf1841f27ac5": "Tråd: markera som klar",
   "81af34b9e2bb4ed7": "Tråd: fäst",
+  "33f48a29f21532b7": "Tråd: öppna i eget fönster",
   "8298dd9ebe225f36": "Tråd: generera om titel",
   "e1fd2948276c18e3": "Tråd: ångra",
   "e46793481487d3cf": "Ruta: dela åt höger",
@@ -16744,7 +16770,8 @@
   "9d32746c0e493ffb": "Beta",
   "b5d010f1503a61cd": "Håll den här datorns relaterade trådar samlade i sidofältet, med trådar från andra projekt och datorer. Dess agenter kan läsa och ändra grupper. Varje dator har en egen inställning. När det är av behåller trådarna sina grupper, men inget visar dem.",
   "2f50aa20dc2b1bf0": "Trådgrupper",
-  "3c308ae0ad70a2b1": "Högerklicka på en tråd för att öppna den i ett eget fönster.",
+  "bfe8496c33b2169d": "Komprimering i bakgrunden",
+  "4d8fc9313e363b2d": "Öppna en tråd i ett eget fönster från titelmenyn eller högerklicksmenyn.",
   "d5955ff43dc976f4": "Fristående trådfönster",
   "a9a30551ce8c448f": "Simlock-enhetsvärdar",
   "da9db194207b7c4d": [
@@ -16957,22 +16984,25 @@
   "c25215fb0fe7b236": "Meddelanden om öppen källkod är inte tillgängliga",
   "dfabc4c20ab78d41": "Inga licenser matchar sökningen.",
   "a6f0345697704afa": "Läser in meddelanden om öppen källkod…",
+  "09e893de521446bf": "Klistra in en fullständig inbjudan.",
+  "7db205f8d1527235": "Parkopplingsord",
+  "c829a5cb9effd26d": "Inbjudan",
+  "50744e2d57042599": "Ange fyra ord eller klistra in en inbjudan",
+  "879aa89fe1457bb9": "Klistra in en inbjudan",
+  "9d887241386e15b2": "Rensa inbjudan",
   "e904402d645fb1c7": "Enheten är parkopplad",
   "9961ffec99147957": "Urklipps-API:t är inte tillgängligt vid kopiering av parkopplingslänken eller -koden.",
   "4619a4a9763abe5b": "Kunde inte kopiera parkopplingslänken eller -koden till urklipp.",
-  "376bf9d73ad033aa": "Inbjudan stängd",
-  "afd9fb58fc7351b1": "Anslut en enhet",
-  "4baad988bce35cbd": "QR-kod för parkoppling",
-  "7db205f8d1527235": "Parkopplingsord",
   "a648ff3ea5ccb1f3": "Kunde inte kopiera",
   "517c97a25807d0b8": "Markera och kopiera värdet som visas ovan.",
-  "695e56ab621c3ec7": "Kopiera ord",
-  "99d7d51e63091519": "Supaterm-inbjudan",
-  "8b6efc9b815ad78e": "Kopiera för Supaterm",
   "f78ac1888fec8caa": "Den här inbjudan har använts eller stängts.",
   "d643ce1d5d203975": "Under Lägg till miljö kan du skanna QR-koden, klistra in länken eller ange de fyra orden.",
   "daf1f3a32596162e": "Öppna Lägg till miljö i Supaterm och skanna QR-koden eller klistra in inbjudan.",
   "693b6c261a2241cf": "Använd den här engångslänken eller koden på en enhet som kan nå den här miljön.",
+  "376bf9d73ad033aa": "Inbjudan stängd",
+  "afd9fb58fc7351b1": "Anslut en enhet",
+  "4baad988bce35cbd": "QR-kod för parkoppling",
+  "695e56ab621c3ec7": "Kopiera ord",
   "696821bb16fc19a2": "Klar",
   "1ecf552066a9867c": ["Skicka ", ["signal"]],
   "bb02a2efe4698dae": ["Bekräfta ", ["signal"]],
@@ -17997,6 +18027,7 @@
   "086390aaf8ac8864": "Visa färdigheter i snedstrecksmenyn",
   "a8b9148b7c375981": "Inmatningsfält med formaterad text",
   "707775b217e0ff0b": "Kortkommando för att skicka",
+  "291741e84bb0c0fd": "Ändra storlek på bifogade bilder",
   "606a5e428d8689d7": "Beteende för uppföljningar",
   "a31a6194d7041928": "Öppna subagenter och sidochattar i",
   "9ef3a733ac26bb62": "Verktygsanrop i chatten",
@@ -18049,6 +18080,8 @@
   "1c1ab7ec5097e10c": ["Alltid ", ["modifierLabel"], " + Enter"],
   "1504b1db99124a93": "inmatningsfält med formaterad text",
   "288bb84d7fe992e4": "kortkommando för att skicka",
+  "f748eb6eb1ca48d8": "Skala bifogade bilder till högst 2000px på den längsta sidan. Stäng av för att behålla originalmåtten upp till 10 MB; vissa leverantörer avvisar för stora bilder i långa trådar. Sparas på den här enheten.",
+  "a3d76ed5d68935b0": "ändra storlek på bifogade bilder",
   "37f88ce424c0a010": "Färdigheter visas alltid när du skriver $.",
   "0c875d4a822dd992": "färdigheter i snedstrecksmenyn",
   "35e215c75ee4d42c": "Uppföljningar",
@@ -19451,6 +19484,8 @@
   "6aa85bf2d9d5f5e1": "enter retur command ctrl flera rader prompt ny rad inmatningsfält",
   "f4746c09bca05263": "kö styr om pågående omgång skicka standardbeteende inmatningsfält",
   "6f260bda07e34519": "inmatningsfält formaterad text tiptap fet kursiv markdown formaterad wysiwyg",
+  "299583213d216715": "skala förminska 2000px original full upplösning foto skärmdump uppladdning redigerare",
+  "eb25c2618dd8a4f0": "beta komprimera komprimering kontext kontextfönster sammanfatta paus codex claude pi",
   "cb6e8342b756a092": "beta grupp relaterade trådar sidofält datorer",
   "6c09c8eca7fa5da8": "Simlock-enhetsvärdar (alfa)",
   "f64cfb78d6194173": "beta alpha simlock callstack simulator emulator ios android pool lån gateway",
@@ -19619,9 +19654,6 @@
   "b069ded57ef01684": "Granska introduktionstexterna",
   "01f591cca48d38b4": "Uppgradera redigeraren till nya API:et",
   "10205cfa484b5416": "Ta reda på varför sidofältet hoppar när fönstret ändrar storlek i delad vy",
-  "848e3a957d60d93d": "Ge värden en etikett.",
-  "86b5603ea9b67297": "Ange gatewayens ursprung, till exempel https://gateway.example.ts.net:4700.",
-  "95cd621651262be3": "Håll gränserna inom de visade intervallen.",
   "af80860428ffb6be": [
     [
       "count",
@@ -19644,6 +19676,9 @@
       }
     ]
   ],
+  "848e3a957d60d93d": "Ge värden en etikett.",
+  "86b5603ea9b67297": "Ange gatewayens ursprung, till exempel https://gateway.example.ts.net:4700.",
+  "95cd621651262be3": "Håll gränserna inom de visade intervallen.",
   "9ca6dc8dd0127c29": "Uppdateringsspåret ändrades inte.",
   "62a91a077eb715c2": [
     "Appen hittade ",
@@ -20257,6 +20292,26 @@
       {
         "one": [["servers"], " server"],
         "other": [["servers"], " servrar"]
+      }
+    ]
+  ],
+  "44f4b38d4af447bd": [
+    "Uppdatera ",
+    [
+      "providers",
+      "plural",
+      {
+        "one": [["providers"], " leverantör"],
+        "other": [["providers"], " leverantörer"]
+      }
+    ],
+    " på ",
+    [
+      "machines",
+      "plural",
+      {
+        "one": [["machines"], " dator"],
+        "other": [["machines"], " datorer"]
       }
     ]
   ],
@@ -20960,17 +21015,5 @@
   "33bc21c4c92a87c9": "Aktivera SidePulse",
   "3c58c176a397f977": "Justerar ljusstyrkan för alla SidePulse-animationer",
   "bf5a60ebd7d8b29d": "Lampor",
-  "796a410d89b46def": "Visas nu",
-  "98045d469f0a9baa": "Var får jag en inbjudan?",
-  "3ba2e728cc415e4f": "Öppna Inställningar → Delning och åtkomst → Lägg till enhet på den andra datorn.",
-  "09e893de521446bf": "Klistra in en fullständig inbjudan.",
-  "b2c08337cc79bfa1": "Öppna Inställningar → Delning och åtkomst → Lägg till enhet på den andra datorn.",
-  "ac795452ef59bd82": "Klistra in en inbjudan från Supaterm eller välj Avancerat för att ange adress och kod.",
-  "60adb9ac8a8e147c": "Anslutningsmetod",
-  "a0b1adbda94aa7f0": "Adress och kod",
-  "bbf9afbf758968c0": "Tillbaka till parkoppling",
-  "c829a5cb9effd26d": "Inbjudan",
-  "50744e2d57042599": "Ange fyra ord eller klistra in en inbjudan",
-  "879aa89fe1457bb9": "Klistra in en inbjudan",
-  "9d887241386e15b2": "Rensa inbjudan"
+  "796a410d89b46def": "Visas nu"
 }

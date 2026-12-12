@@ -305,10 +305,17 @@ const run = Effect.fn("Story.runSteps")(function* (
           .pipe(
             Effect.mapError((cause) => new StepFailed({ message: cause.message, label: threadId })),
           );
-        if (shell === null)
-          return yield* new StepFailed({ message: `no thread shell for ${threadId}` });
+        if (shell === null) {
+          return yield* new StepFailed({ message: `no shell for ${threadId}`, label: threadId });
+        }
+        const index = yield* orchestrator
+          .listActiveShellIndex()
+          .pipe(
+            Effect.mapError((cause) => new StepFailed({ message: cause.message, label: threadId })),
+          );
+        const entry = index.find((candidate) => candidate.id === threadId);
         return yield* Effect.try({
-          try: () => step.check(shell),
+          try: () => step.check(shell, entry ?? null),
           catch: (cause) =>
             new StepFailed({
               message: cause instanceof Error ? cause.message : String(cause),

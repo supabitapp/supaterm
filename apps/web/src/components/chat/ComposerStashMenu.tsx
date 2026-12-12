@@ -37,7 +37,7 @@ function suppressHeldKey(
       heldKey.abort();
       return;
     }
-    if (!(event.target instanceof Node && composerForm?.contains(event.target))) return;
+    if (!isElementOfAnyWindow(event.target) || !composerForm?.contains(event.target)) return;
     event.preventDefault();
     event.stopPropagation();
   };
@@ -132,7 +132,8 @@ export const ComposerStashMenu = memo(function ComposerStashMenu(props: {
     const drawer = drawerRef.current;
     if (
       (drawer && event.composedPath().includes(drawer)) ||
-      (event.target instanceof Element && event.target.closest('[data-prompt-stash-badge="true"]'))
+      (isElementOfAnyWindow(event.target) &&
+        event.target.closest('[data-prompt-stash-badge="true"]'))
     ) {
       return;
     }
@@ -147,7 +148,7 @@ export const ComposerStashMenu = memo(function ComposerStashMenu(props: {
     if (
       !isElementOfAnyWindow(target) ||
       (target !== view.document.body &&
-        !(target instanceof Element && target.closest('[data-prompt-stash-badge="true"]')) &&
+        !target.closest('[data-prompt-stash-badge="true"]') &&
         !drawer.contains(target) &&
         !composerFormRef.current?.querySelector(COMPOSER_TEXTBOX_SELECTOR)?.contains(target))
     ) {
@@ -183,11 +184,7 @@ export const ComposerStashMenu = memo(function ComposerStashMenu(props: {
     if (event.key === "Enter") {
       if (event.shiftKey || event.altKey || event.metaKey || event.ctrlKey) {
         // A focused restore button would otherwise fire its native click.
-        if (
-          target instanceof Element &&
-          drawer.contains(target) &&
-          target.closest("[data-stash-restore]")
-        ) {
+        if (drawer.contains(target) && target.closest("[data-stash-restore]")) {
           event.preventDefault();
         }
         return;
@@ -195,7 +192,6 @@ export const ComposerStashMenu = memo(function ComposerStashMenu(props: {
       // Enter on a restore button follows the highlight, which can move without focus.
       if (
         drawer.contains(target) &&
-        target instanceof Element &&
         target.closest("button[aria-label]:not([data-stash-restore])")
       ) {
         return;
@@ -348,7 +344,8 @@ export const ComposerStashMenu = memo(function ComposerStashMenu(props: {
                 data-highlighted={highlightedEntry?.id === entry.id || undefined}
                 className={cn(
                   "relative rounded-sm",
-                  highlightedEntry?.id === entry.id && "bg-accent text-accent-foreground",
+                  highlightedEntry?.id === entry.id &&
+                    "bg-accent text-accent-foreground forced-colors:outline-2 forced-colors:outline-solid forced-colors:-outline-offset-2",
                 )}
                 onMouseMove={() => {
                   if (highlightedId !== entry.id) setHighlightedId(entry.id);

@@ -3,7 +3,7 @@ import { EnvironmentId, ThreadId } from "@supaterm/contracts";
 import { expect, it } from "vite-plus/test";
 
 import { appAtomRegistry } from "~/rpc/atomRegistry";
-import { openThreadHandoffDialog, threadHandoffDialogThreadAtom } from "~/state/threadHandoff";
+import { openThreadHandoffDialog, threadHandoffDialog } from "~/state/threadHandoff";
 import { retainThreadOverlays } from "./threadOverlayRetention";
 
 it("closes the handoff dialog when no shown thread is its thread", () => {
@@ -17,8 +17,8 @@ it("closes the handoff dialog when no shown thread is its thread", () => {
   openThreadHandoffDialog(threadA);
 
   retainThreadOverlays(new Set([scopedThreadKey(threadB), scopedThreadKey(threadA)]));
-  expect(appAtomRegistry.get(threadHandoffDialogThreadAtom)).toEqual(threadA);
+  expect(appAtomRegistry.get(threadHandoffDialog.atom)?.threadRef).toEqual(threadA);
 
   retainThreadOverlays(new Set([scopedThreadKey(threadB)]));
-  expect(appAtomRegistry.get(threadHandoffDialogThreadAtom)).toBeNull();
+  expect(appAtomRegistry.get(threadHandoffDialog.atom)).toBeNull();
 });

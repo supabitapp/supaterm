@@ -151,6 +151,7 @@ const RELEASED_KEYBINDING_COMMANDS: ReadonlyArray<string> = [
   "thread.mark-done",
   "thread.next",
   "thread.pin",
+  "thread.popout",
   "thread.previous",
   "thread.regenerateTitle",
   "thread.settle",

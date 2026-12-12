@@ -33,6 +33,7 @@ import { formatProviderSkillDisplayName } from "@supaterm/shared/inlineSkills";
 
 import { basenameOfPath } from "../../pierre-icons";
 import {
+  dedupeSlashMenuItems,
   getProviderSkillsForSlashMenu,
   getProviderSlashCommandsForSlashMenu,
 } from "@supaterm/client-runtime/providerSkills";
@@ -325,6 +326,8 @@ export function useComposerMenuItems({
       const providerSlashCommandItems = getProviderSlashCommandsForSlashMenu(
         selectedProviderSlashCommands,
         selectedProviderSkills,
+        selectedProvider,
+        showSkillsInSlashMenu,
       ).map((command) => ({
         id: `provider-slash-command:${selectedProvider}:${command.name}`,
         type: "provider-slash-command" as const,
@@ -351,9 +354,11 @@ export function useComposerMenuItems({
           (item.command.name !== "compact" || compactSlashCommandAvailable) &&
           (item.command.name !== "clear" || !freshSessionAvailable),
       );
-      return searchSlashCommandItems(
-        [...builtInSlashCommandItems, ...visibleProviderSlashCommandItems, ...skillItems],
-        query,
+      return dedupeSlashMenuItems(
+        searchSlashCommandItems(
+          [...builtInSlashCommandItems, ...visibleProviderSlashCommandItems, ...skillItems],
+          query,
+        ),
       );
     }
     if (

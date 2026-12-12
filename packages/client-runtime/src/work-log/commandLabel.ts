@@ -567,6 +567,13 @@ function tokenizeShellCommand(
         index += byteRun[0].length - 1;
         continue;
       }
+      const unicode = /^\\(?:u([\dA-Fa-f]{1,4})|U([\dA-Fa-f]{1,8}))/u.exec(input.slice(index));
+      const codePoint = unicode ? Number.parseInt(unicode[1] ?? unicode[2]!, 16) : -1;
+      if (unicode && codePoint <= 0x10ffff && (codePoint < 0xd800 || codePoint > 0xdfff)) {
+        current += String.fromCodePoint(codePoint);
+        index += unicode[0].length - 1;
+        continue;
+      }
       const nextCharacter = input[index + 1];
       if (nextCharacter === undefined) return null;
       current += ANSI_C_ESCAPES[nextCharacter] ?? `\\${nextCharacter}`;

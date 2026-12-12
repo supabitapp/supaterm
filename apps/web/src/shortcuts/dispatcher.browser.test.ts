@@ -7,6 +7,7 @@ import {
   dispatchMenuAction,
   hasCommandForKeyDown,
   registerCommands,
+  runMainWindowCommand,
   registerMenuAction,
   runCommand,
 } from "./dispatcher";
@@ -258,6 +259,30 @@ describe("command dispatcher", () => {
     expect(runCommand("chat.new", "menu")).toBe(true);
     expect(main).toHaveBeenCalledTimes(2);
     expect(other).toHaveBeenCalledOnce();
+  });
+
+  it("runs only the named main-window command for a key pressed in a pop-out", () => {
+    const frame = document.createElement("iframe");
+    document.body.append(frame);
+    const popout = frame.contentWindow as Window & typeof globalThis;
+    const main = vi.fn();
+    const mainThread = vi.fn();
+    const inPopout = vi.fn();
+    using stack = new DisposableStack();
+    stack.defer(() => frame.remove());
+    stack.defer(
+      registerCommands({ "chat.new": main, "thread.mark-done": mainThread }, { keybindings }),
+    );
+    stack.defer(registerCommands({ "chat.new": inPopout }, { keybindings, view: popout }));
+    const event = new popout.KeyboardEvent("keydown", { key: "k", cancelable: true });
+
+    const invocation = { source: "keyboard", event, repeat: false } as const;
+    expect(runMainWindowCommand("chat.new", invocation)).toBe(true);
+    expect(main).toHaveBeenCalledOnce();
+    // Not the pop-out's own scope, and not a command of the main window's thread.
+    expect(inPopout).not.toHaveBeenCalled();
+    expect(mainThread).not.toHaveBeenCalled();
+    expect(runMainWindowCommand("commandPalette.toggle", invocation)).toBe(false);
   });
 
   it("routes a menu action to its newest handler", () => {

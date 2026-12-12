@@ -1,10 +1,14 @@
 import { THREAD_GROUPING_OPTIONS } from "@supaterm/client-runtime/state/thread-grouping";
 import { orderPinnedEnvironmentsFirst } from "@supaterm/client-runtime/state/presentation";
-import type { SidebarThreadGrouping } from "@supaterm/contracts";
-import type { EnvironmentId } from "@supaterm/contracts";
+import type {
+  SidebarThreadGrouping,
+  EnvironmentId,
+  EnvironmentMachineKind,
+} from "@supaterm/contracts";
 import * as Arr from "effect/Array";
 import * as Order from "effect/Order";
 
+import { ENVIRONMENT_MACHINE_SYMBOLS } from "../../components/environmentMachineSymbols";
 import type { AppBarMenuItem } from "../../components/ui/AppBar.types";
 import type { WorkspaceEnvironment } from "../../state/workspaceModel";
 import { msg } from "gt-react-native";
@@ -13,9 +17,13 @@ import { m, type MessageResolver } from "../../i18n/messages";
 export interface HomeListFilterMenuEnvironment {
   readonly environmentId: EnvironmentId;
   readonly label: string;
+  readonly icon: (typeof ENVIRONMENT_MACHINE_SYMBOLS)[EnvironmentMachineKind];
 }
 
-export function homeListFilterEnvironments(environments: ReadonlyArray<WorkspaceEnvironment>) {
+export function homeListFilterEnvironments(
+  environments: ReadonlyArray<WorkspaceEnvironment>,
+  machineByEnvironmentId: ReadonlyMap<EnvironmentId, EnvironmentMachineKind>,
+) {
   return orderPinnedEnvironmentsFirst(
     Arr.sort(
       environments.flatMap((environment) =>
@@ -24,6 +32,9 @@ export function homeListFilterEnvironments(environments: ReadonlyArray<Workspace
               {
                 environmentId: environment.environmentId,
                 label: environment.environmentLabel,
+                icon: ENVIRONMENT_MACHINE_SYMBOLS[
+                  machineByEnvironmentId.get(environment.environmentId) ?? "server"
+                ],
                 connectionState: environment.connectionState,
                 isPinned: environment.isPinned,
               },
@@ -113,7 +124,6 @@ export function buildHomeListFilterMenu(
         type: "action",
         id: "all-environments",
         title: resolve(msg("All environments")),
-        subtitle: resolve(msg("Show threads from every environment")),
         state: props.selectedEnvironmentId === null ? "on" : "off",
         onPress: () => props.onEnvironmentChange(null),
       },
@@ -121,6 +131,7 @@ export function buildHomeListFilterMenu(
         type: "action" as const,
         id: `environment:${environment.environmentId}`,
         title: environment.label,
+        icon: environment.icon,
         state:
           props.selectedEnvironmentId === environment.environmentId
             ? ("on" as const)
@@ -146,7 +157,6 @@ export function buildHomeListFilterMenu(
           type: "action",
           id: "project:all",
           title: resolve(msg("All projects")),
-          subtitle: resolve(msg("Show threads from every project")),
           state: props.selectedProjectKey === null ? "on" : "off",
           onPress: () => props.onProjectChange(null),
         },
@@ -190,6 +200,7 @@ export function buildHomeListFilterMenuItems(
             id: action.id,
             title: action.title,
             subtitle: action.subtitle,
+            icon: action.icon,
             selected: action.state === "on",
             onPress: action.onPress,
           })),

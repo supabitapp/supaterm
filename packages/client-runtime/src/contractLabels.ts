@@ -186,6 +186,8 @@ export function managedCapabilityDenial(
     : undefined;
 }
 
+export const backgroundCompactionDescription = msg`Prepare context while the agent works with ${{ codex: "Codex" }}, ${{ claude: "Claude" }} or ${{ pi: "Pi" }}. ${{ codex: "Codex" }} requires remote compaction v2 and applies changes on the next turn.`;
+
 /** The contracts `disallowedProviderMessage` English, as translatable sentences. */
 export function disallowedProviderMessage(
   organization: string | undefined,

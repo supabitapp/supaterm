@@ -5,6 +5,7 @@ import type { AnyRouter } from "@tanstack/react-router";
 import type { AtomRegistry } from "effect/reactivity";
 
 import { readShownThreadKeys } from "../chatPanes/shownThreads";
+import { useThreadPopoutStore } from "../threadPopoutStore";
 import { useChatPaneStore } from "../chatPanes/store";
 import { useComposerDraftStore } from "../composerDraftStore";
 import { createLiveRegion } from "../hooks/useLiveRegion";
@@ -68,6 +69,9 @@ export function startBackgroundThreadAnnouncements(
     router.subscribe("onResolved", updateOpenThreads),
     useComposerDraftStore.subscribe(updateOpenThreads),
     useChatPaneStore.subscribe(updateOpenThreads),
+    useThreadPopoutStore.subscribe((next, previous) => {
+      if (next.popouts !== previous.popouts) updateOpenThreads();
+    }),
   ];
   update();
   return () => {

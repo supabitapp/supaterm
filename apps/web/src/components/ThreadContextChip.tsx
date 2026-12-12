@@ -1,10 +1,10 @@
 import { textDirection } from "~/textDirection";
 import { scopeProjectRef, scopeThreadRef } from "@supaterm/client-runtime/environment";
 import type { ThreadContextRecord, ProjectId } from "@supaterm/contracts";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import { MessagesSquareIcon } from "@supaterm/icons";
 
-import { openSideThread } from "~/lib/sideThreadNavigation";
+import { useOpenSideThread } from "~/lib/sideThreadNavigation";
 import { useSideThreadTrigger } from "~/hooks/useSideThreadTrigger";
 import { sideThreadKindOf, sideThreadPairOf } from "@supaterm/client-runtime/side-thread";
 import {
@@ -31,7 +31,7 @@ export function ThreadContextChip(props: {
   const gt = useGT();
   const { environmentId, threadId } = props.record;
   const shell = useThreadShell({ environmentId, threadId });
-  const navigate = useNavigate();
+  const openSideThread = useOpenSideThread();
   const trigger = useSideThreadTrigger();
   const canLookUp = useThreadLinkMetadataSupported(environmentId);
   const lookup = useEnvironmentQuery(
@@ -66,7 +66,6 @@ export function ThreadContextChip(props: {
                     const threadRef = scopeThreadRef(environmentId, threadId);
                     openSideThread({
                       threadRef,
-                      navigate,
                       intent,
                       pair: sideThreadPairOf(threadRef, shell),
                     });

@@ -1,6 +1,7 @@
 import {
   NodeId,
   CommandId,
+  isOrchestrationV2WorkActive,
   OrchestrationV2DomainEvent,
   OrchestrationV2StoredEvent,
   type OrchestrationV2PlanArtifact,
@@ -455,6 +456,52 @@ export const layer: Layer.Layer<
         );
       },
     );
+
+    const reopenResumedSubagentThread = Effect.fn(
+      "ProviderEventIngestor.reopenResumedSubagentThread",
+    )(function* (input: ProviderEventIngestInput, subagent: OrchestrationV2Subagent) {
+      const { childThreadId, startedAt } = subagent;
+      if (
+        subagent.origin !== "provider_native" ||
+        childThreadId === null ||
+        startedAt === null ||
+        !isOrchestrationV2WorkActive(subagent.status)
+      ) {
+        return [];
+      }
+      const doneThread = projections.getThread(childThreadId).pipe(
+        Effect.map((thread) =>
+          thread.doneOverride === "done" &&
+          thread.doneAt !== null &&
+          DateTime.isLessThanOrEqualTo(thread.doneAt, startedAt)
+            ? thread
+            : null,
+        ),
+        Effect.catchTags({ ProjectionStoreThreadNotFoundError: () => Effect.succeed(null) }),
+      );
+      if ((yield* doneThread) === null) return [];
+      return yield* threadCommands.withLock(
+        childThreadId,
+        Effect.gen(function* () {
+          const thread = yield* doneThread;
+          if (thread === null) return [];
+          const now = yield* DateTime.now;
+          const event = yield* makeDomainEvent(input, {
+            type: "thread.reopened",
+            threadId: thread.id,
+            payload: {
+              ...thread,
+              doneOverride: null,
+              doneAt: null,
+              reopenedAt: now,
+              updatedAt: now,
+            },
+            occurredAt: now,
+          });
+          return yield* eventSink.write({ events: [event] }).pipe(retryLockTimeout);
+        }),
+      );
+    });
 
     const rollBackRewoundRuns = Effect.fn("ProviderEventIngestor.rollBackRewoundRuns")(function* (
       input: ProviderEventIngestInput,
@@ -924,8 +971,11 @@ export const layer: Layer.Layer<
               Effect.flatMap((storedEvents) =>
                 storedEvents.length === 0 || input.event.type !== "subagent.updated"
                   ? Effect.succeed(storedEvents)
-                  : syncSubagentThreadModel(input, input.event.subagent).pipe(
-                      Effect.map((synced) => [...storedEvents, ...synced]),
+                  : Effect.all([
+                      syncSubagentThreadModel(input, input.event.subagent),
+                      reopenResumedSubagentThread(input, input.event.subagent),
+                    ]).pipe(
+                      Effect.map((written) => [...storedEvents, ...written.flat()]),
                       Effect.mapError(
                         (cause) =>
                           new ProviderEventPublishError({

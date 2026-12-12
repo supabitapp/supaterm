@@ -41,6 +41,12 @@ vi.mock("../../components/ui/AppSymbol", () => ({ SymbolView: () => null }));
 vi.mock("../../components/ui/AppText", () => ({
   AppText: ({ children }: Children) => <span>{children}</span>,
 }));
+vi.mock("../../components/ui/Chip", () => ({
+  Chip: ({ label }: { label: string }) => <span>{label}</span>,
+}));
+vi.mock("../../components/ui/useControlTheme", () => ({
+  useControlTheme: () => ({ colorScheme: "light" }),
+}));
 vi.mock("../../components/ui/ControlPill", () => ({ ControlPill: () => null }));
 vi.mock("../../components/ui/Button", () => ({ Button: () => null }));
 vi.mock("./QuestionAttachments", () => ({ QuestionAttachments: () => null }));

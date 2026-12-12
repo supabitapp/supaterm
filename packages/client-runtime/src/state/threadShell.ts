@@ -1,6 +1,7 @@
 import type {
   EnvironmentId,
   OrchestrationV2ShellSnapshot,
+  OrchestrationV2ThreadFamily,
   ProjectId,
   ScopedProjectRef,
   ScopedThreadRef,
@@ -13,7 +14,7 @@ import {
 } from "@supaterm/contracts";
 import { backgroundWorkNeedsUserAction } from "@supaterm/shared/orchestrationV2PendingBackgroundWork";
 import * as DateTime from "effect/DateTime";
-import { Atom } from "effect/reactivity";
+import { AsyncResult, Atom } from "effect/reactivity";
 import { sameData } from "./sameData.ts";
 
 import type { EnvironmentThreadShell, PendingSubagentRequest } from "./models.ts";
@@ -21,6 +22,7 @@ import { delegatedChildIsWorking, presentThreadShell, threadRuntimeIsUnsettled }
 import { hiddenThreadKeys, NO_HIDDEN_THREADS } from "./threadTagFilter.ts";
 import { type EnvironmentCatalogState, enabledEnvironmentIds } from "./connections.ts";
 import type { EnvironmentConnectionPhase } from "../connection/presentation.ts";
+import type { EnvironmentShellState } from "./shell.ts";
 import {
   arrayElementsEqual,
   parseProjectRefCollectionKey,
@@ -378,6 +380,13 @@ export function createEnvironmentThreadShellAtoms(input: {
   readonly snapshotAtom: (
     environmentId: EnvironmentId,
   ) => Atom.Atom<OrchestrationV2ShellSnapshot | null>;
+  readonly shellStateAtom: (
+    environmentId: EnvironmentId,
+  ) => Atom.Atom<Pick<EnvironmentShellState, "status" | "removedAt">>;
+  readonly threadFamilyAtom: (
+    environmentId: EnvironmentId,
+    threadId: ThreadId,
+  ) => Atom.Atom<AsyncResult.AsyncResult<OrchestrationV2ThreadFamily, unknown>>;
   /** Tags whose threads display lists leave out; null while the filter is off. */
   readonly hiddenThreadTagsAtom: (
     environmentId: EnvironmentId,
@@ -889,17 +898,64 @@ export function createEnvironmentThreadShellAtoms(input: {
     return next;
   }).pipe(Atom.withLabel("environment-hidden-thread-keys"));
 
+  const continuationGoneAtom = Atom.family((key: string) => {
+    const { environmentId, threadId } = parseThreadKey(key);
+    return Atom.make((get) => {
+      const shell = get(input.shellStateAtom(environmentId));
+      if (shell.status !== "live") return false;
+      if (shell.removedAt.has(threadId)) return true;
+      const family = get(input.threadFamilyAtom(environmentId, threadId));
+      return (
+        !family.waiting &&
+        AsyncResult.isSuccess(family) &&
+        !family.value.threads.some((thread) => thread.id === threadId)
+      );
+    });
+  });
+  let previousHiddenListKeys: ReadonlySet<string> = NO_HIDDEN_THREADS;
+  const hiddenListKeysAtom = Atom.make((get) => {
+    const hidden = get(hiddenThreadKeysAtom);
+    let next: Set<string> | undefined;
+    const enabled = new Set(enabledEnvironmentIds(get(input.catalogValueAtom)));
+    for (const environmentId of enabled) {
+      for (const thread of get(environmentThreadsAtom(environmentId))) {
+        const handoff = thread.handoff;
+        if (
+          handoff?.state === "departed" &&
+          enabled.has(handoff.environmentId) &&
+          !get(environmentThreadIndexAtom(handoff.environmentId)).has(handoff.threadId) &&
+          get(
+            continuationGoneAtom(
+              threadKey({ environmentId: handoff.environmentId, threadId: handoff.threadId }),
+            ),
+          )
+        ) {
+          next ??= new Set(hidden);
+          next.add(threadKey({ environmentId, threadId: thread.id }));
+        }
+      }
+    }
+    if (!next) return hidden;
+    if (
+      next.size === previousHiddenListKeys.size &&
+      [...next].every((key) => previousHiddenListKeys.has(key))
+    ) {
+      return previousHiddenListKeys;
+    }
+    previousHiddenListKeys = next;
+    return next;
+  }).pipe(Atom.withLabel("environment-hidden-list-keys"));
+
   const anyEnvironmentHidingAtom = Atom.make((get) =>
     Array.from(enabledEnvironmentIds(get(input.catalogValueAtom))).some(
       (environmentId) => get(input.hiddenThreadTagsAtom(environmentId)) !== null,
     ),
   ).pipe(Atom.withLabel("environment-any-hiding-thread-tags"));
 
-  /** threadShellsAtom without the threads the tag filter hides, for pickers and palettes. */
   let previousVisibleThreadShells: ReadonlyArray<EnvironmentThreadShell> = [];
   const visibleThreadShellsAtom = Atom.make((get) => {
     const threads = get(threadShellsAtom);
-    const hidden = get(hiddenThreadKeysAtom);
+    const hidden = get(hiddenListKeysAtom);
     if (hidden.size === 0) return threads;
     const next = threads.filter(
       (thread) =>
@@ -915,10 +971,11 @@ export function createEnvironmentThreadShellAtoms(input: {
   let previousQuietThreadShells: ReadonlyArray<EnvironmentThreadShell> = [];
   const quietThreadShellsAtom = Atom.make((get) => {
     const next: EnvironmentThreadShell[] = [];
-    const hidden = get(hiddenThreadKeysAtom);
+    const hidden = get(hiddenListKeysAtom);
     for (const ref of get(threadRefsAtom)) {
-      if (hidden.has(threadKey(ref))) continue;
-      const shell = get(quietThreadShellAtomFamily(threadKey(ref)));
+      const key = threadKey(ref);
+      if (hidden.has(key)) continue;
+      const shell = get(quietThreadShellAtomFamily(key));
       if (shell !== null) next.push(shell);
     }
     if (arrayElementsEqual(previousQuietThreadShells, next)) return previousQuietThreadShells;
@@ -960,7 +1017,7 @@ export function createEnvironmentThreadShellAtoms(input: {
   const liveNavigationThreadShellsAtom = Atom.make((get) => {
     const next: EnvironmentThreadShell[] = [];
     const underParent = get(delegatedUnderParentAtom);
-    const hidden = get(hiddenThreadKeysAtom);
+    const hidden = get(hiddenListKeysAtom);
     const remote = get(remoteWorkAtom);
     for (const environmentId of enabledEnvironmentIds(get(input.catalogValueAtom))) {
       const subagentRequests = get(pendingSubagentRequestsAtom(environmentId));

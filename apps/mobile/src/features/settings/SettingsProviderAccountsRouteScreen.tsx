@@ -7,6 +7,7 @@ import {
 import {
   AuthProvidersManageScope,
   isManagedDriverAllowed,
+  PROVIDER_DISPLAY_NAMES,
   type ProviderAuthResponse,
   type ServerProvider,
 } from "@supaterm/contracts";
@@ -122,7 +123,7 @@ function EnvironmentProviders({
           isLast={index === accounts.length - 1}
         />
       ))}
-      {accounts.length === 0 ? (
+      {accounts.length === 0 && claudeAccounts.length === 0 ? (
         <View className="gap-1 p-4">
           <Text className="text-base font-supaterm-medium text-foreground">
             <T>No accounts to connect</T>
@@ -132,8 +133,13 @@ function EnvironmentProviders({
           </Text>
         </View>
       ) : null}
-      {claudeAccounts.map((provider) => (
-        <ClaudeAccount key={provider.instanceId} environment={environment} provider={provider} />
+      {claudeAccounts.map((provider, index) => (
+        <ClaudeAccount
+          divider={accounts.length + index > 0}
+          key={provider.instanceId}
+          environment={environment}
+          provider={provider}
+        />
       ))}
       <AddClaudeAccount environment={environment} />
     </>
@@ -172,7 +178,8 @@ function ProviderAccount({
   const canRemoveMethod = useAtomValue(
     serverEnvironment.removeProviderAuthMethod.permissionAtom(environmentId),
   );
-  const name = provider.displayName ?? provider.driver;
+  const providerName = PROVIDER_DISPLAY_NAMES[provider.driver] ?? provider.driver;
+  const name = provider.displayName ?? providerName;
   // Matches ListRowLayout: large text moves the action below the status instead of squeezing the name.
   const stacked = useWindowDimensions().fontScale >= 1.5;
   const [pending, setPending] = useState(false);
@@ -345,7 +352,10 @@ function ProviderAccount({
       onPress={auth.refresh}
     />
   ) : null;
-  const status = accountDescription();
+  const status =
+    name === providerName || provider.driver === "acpRegistry"
+      ? accountDescription()
+      : [providerName, accountDescription()].filter(Boolean).join(" · ");
   return (
     <View className={isLast ? undefined : "border-b border-border-subtle"}>
       <View className="gap-2 p-4">

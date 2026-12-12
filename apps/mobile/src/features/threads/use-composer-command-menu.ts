@@ -53,6 +53,7 @@ import {
 } from "@supaterm/shared/searchRanking";
 import {
   dedupeProviderSkillsByName,
+  dedupeSlashMenuItems,
   getProviderSkillsForSlashMenu,
   getProviderSlashCommandsForSlashMenu,
   isProviderSkillUserInvocable,
@@ -400,23 +401,28 @@ export function useComposerCommandMenu({
     if (trigger.kind === "slash-command") {
       const q = trigger.query.toLowerCase();
       const visibleSkills = getProviderSkillsForSlashMenu(skills, showSkillsInSlashMenu);
-      const commandItems = buildComposerSlashCommandItems({
-        query: q,
-        hasThread,
-        hasCompactableConversation,
-        offersUsageLimits,
-        offersSideChat,
-        offersFreshSession: onFreshSession !== undefined,
-        selectedProviderStatus: selectedProviderStatus
-          ? {
-              ...selectedProviderStatus,
-              slashCommands: getProviderSlashCommandsForSlashMenu(
-                resolveProviderSlashCommandsForCwd(selectedProviderStatus, projectCwd),
-                visibleSkills,
-              ),
-            }
-          : null,
-      });
+      const commandItems = buildComposerSlashCommandItems(
+        {
+          query: q,
+          hasThread,
+          hasCompactableConversation,
+          offersUsageLimits,
+          offersSideChat,
+          offersFreshSession: onFreshSession !== undefined,
+          selectedProviderStatus: selectedProviderStatus
+            ? {
+                ...selectedProviderStatus,
+                slashCommands: getProviderSlashCommandsForSlashMenu(
+                  resolveProviderSlashCommandsForCwd(selectedProviderStatus, projectCwd),
+                  skills,
+                  selectedProviderStatus.driver,
+                  showSkillsInSlashMenu,
+                ),
+              }
+            : null,
+        },
+        messages,
+      );
 
       const skillItems = visibleSkills
         .flatMap((skill) => {
@@ -432,7 +438,7 @@ export function useComposerCommandMenu({
           description: skill.shortDescription ?? skill.description ?? "",
         }));
 
-      return [...commandItems, ...skillItems];
+      return dedupeSlashMenuItems([...commandItems, ...skillItems]);
     }
 
     if (trigger.kind === "skill" || (trigger.kind === "slash-skill" && showSkillsInSlashMenu)) {

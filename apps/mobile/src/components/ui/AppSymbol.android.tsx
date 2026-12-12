@@ -151,6 +151,7 @@ const ANDROID_ICON_BY_SF_SYMBOL = {
   terminal: IconNodes.SquareTerminal,
   "text.alignleft": IconNodes.Text,
   "text.bubble": IconNodes.MessageSquareText,
+  "quote.bubble": IconNodes.Quote,
   "questionmark.bubble": IconNodes.MessageCircleQuestion,
   "exclamationmark.shield": IconNodes.ShieldAlert,
   "bubble.left.and.bubble.right": IconNodes.MessageSquareText,

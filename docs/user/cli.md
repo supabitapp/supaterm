@@ -27,10 +27,10 @@ See [Remote access](./remote-access.md) for pairing, the Encrypted Relay, and Ta
 
 ## Threads and projects
 
-| Command            | Description                                                                                                                                                                              |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `supaterm thread`  | Script threads on the host (`start`, `send`, `show`, `list`; supports `--wait`, `--json`, `--worktree`, `--provider`, `--model`, `--option`). See [Outside agents](./outside-agents.md). |
-| `supaterm project` | Manage projects on the host (`add <path> [--title] [--track <folder>]`, `remove`, `rename`).                                                                                             |
+| Command            | Description                                                                                                                                                                                           |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `supaterm thread`  | Script threads on the host (`start`, `send`, `show`, `configure`, `list`; supports `--wait`, `--json`, `--worktree`, `--provider`, `--model`, `--option`). See [Outside agents](./outside-agents.md). |
+| `supaterm project` | Manage projects on the host (`add <path> [--title] [--track <folder>]`, `remove`, `rename`).                                                                                                          |
 
 ## Environments, auth, settings, themes, and policy
 

@@ -3,11 +3,13 @@ import { msg } from "gt-i18n";
 import { translatableError } from "../errors/translatable.ts";
 import {
   SPEECH_STREAM_MAX_CHUNK_BYTES,
+  type SpeechAudioEncoding,
   SpeechStreamEvent,
   type SpeechStreamText,
   type SpeechTranscriptionOptions,
 } from "@supaterm/contracts";
 import * as Schema from "effect/Schema";
+import { encodeSpeechPcm16 } from "@supaterm/shared/speech";
 
 const decodeEvent = Schema.decodeUnknownSync(Schema.fromJsonString(SpeechStreamEvent));
 
@@ -15,6 +17,8 @@ const decodeEvent = Schema.decodeUnknownSync(Schema.fromJsonString(SpeechStreamE
 export function openSpeechStream(input: {
   readonly url: string;
   readonly options: SpeechTranscriptionOptions;
+  readonly audioEncoding?: SpeechAudioEncoding;
+  readonly partialText?: boolean;
   readonly signal: AbortSignal;
   readonly canSend: () => boolean;
   readonly onText: (text: SpeechStreamText) => void;
@@ -69,7 +73,7 @@ export function openSpeechStream(input: {
       socket.send(chunk);
       armTimeout();
     }
-    if (finishing && !queue.length && !inFlight.length) {
+    if (finishing && !queue.length) {
       finishSent = true;
       socket.send(JSON.stringify({ type: "finish" }));
       armTimeout();
@@ -77,7 +81,15 @@ export function openSpeechStream(input: {
   };
   socket.addEventListener("open", () => {
     if (!input.canSend()) return fail(translatableError(msg("Voice consent was revoked.")));
-    if (!closed) socket.send(JSON.stringify({ type: "start", options: input.options }));
+    if (!closed)
+      socket.send(
+        JSON.stringify({
+          type: "start",
+          options: input.options,
+          ...(input.audioEncoding === "pcm16" ? { audioEncoding: "pcm16" } : {}),
+          ...(input.partialText === false ? { partialText: false } : {}),
+        }),
+      );
   });
   socket.addEventListener("message", (event) => {
     if (closed) return;
@@ -99,7 +111,7 @@ export function openSpeechStream(input: {
           clearTimeout(timer);
           if (message.text) input.onText(message.text);
           pump();
-          if (inFlight.length) armTimeout();
+          if (inFlight.length || finishSent) armTimeout();
           break;
         case "finished":
           if (!finishSent) throw translatableError(msg("Unexpected speech stream response."));
@@ -129,7 +141,10 @@ export function openSpeechStream(input: {
   return {
     feed: (pcm: Float32Array) => {
       if (closed || finishing) return;
-      const bytes = new Uint8Array(pcm.buffer, pcm.byteOffset, pcm.byteLength);
+      const bytes =
+        input.audioEncoding === "pcm16"
+          ? encodeSpeechPcm16(pcm)
+          : new Uint8Array(pcm.buffer, pcm.byteOffset, pcm.byteLength);
       let offset = 0;
       while (offset < bytes.length) {
         const tail = queue.at(-1);

@@ -15,10 +15,9 @@ import { ComposerActionButton, ComposerInlineControl } from "../../components/Co
 import { AppText as Text } from "../../components/ui/AppText";
 import {
   ComposerDictationError,
-  ComposerDictationSessionRow,
-  ComposerDictationStartAction,
-  ComposerDictationToolbar,
-  useDictationAccessibilityFocus,
+  ComposerDictationButton,
+  ComposerDictationLevelPill,
+  VoiceWaveform,
 } from "../voice-input/ComposerDictationControl";
 import { useVoiceInputController } from "../voice-input/useVoiceInputController";
 import { resolveVoiceComposerPresentation } from "../voice-input/voiceInputPresentation";
@@ -67,13 +66,7 @@ export function IssueCommentComposer(props: {
     voice.elapsedSeconds,
     messages,
   );
-  const showsDictation = presentation.statusKind === "active";
-  const {
-    startRef: dictationStartRef,
-    finishRef: dictationFinishRef,
-    focusStart,
-    focusFinish,
-  } = useDictationAccessibilityFocus();
+  const coverDraft = voice.levelDisplay === "inline";
   const canSend =
     props.blocked === null && !posting && !voice.blocksSubmission && draft.trim().length > 0;
 
@@ -128,12 +121,25 @@ export function IssueCommentComposer(props: {
       className="px-[12px]"
       style={{ paddingTop: 6, paddingBottom: props.bottomInset + COMPOSER_BOTTOM_GUTTER }}
     >
+      {props.blocked === null && voice.state.phase === "error" ? (
+        <View className="w-full self-center pb-2" style={{ maxWidth: props.contentMaxWidth }}>
+          <ComposerDictationError
+            floating
+            error={voice.state.error}
+            code={voice.state.errorCode}
+            onDismiss={voice.cancel}
+          />
+        </View>
+      ) : null}
       <View
         className="w-full gap-2 self-center rounded-[24px] border border-border-subtle bg-card px-3 py-1.5"
-        style={
-          props.contentMaxWidth === undefined ? undefined : { maxWidth: props.contentMaxWidth }
-        }
+        style={{ maxWidth: props.contentMaxWidth }}
       >
+        {voice.levelDisplay === "floating" ? (
+          <View pointerEvents="none" className="absolute inset-x-0 bottom-full z-10 pb-2">
+            <ComposerDictationLevelPill audioLevels={voice.audioLevels} />
+          </View>
+        ) : null}
         {audienceMenu}
         {props.blocked !== null ? (
           <Text selectable className="px-1 py-2.5 text-sm text-foreground-muted">
@@ -141,32 +147,41 @@ export function IssueCommentComposer(props: {
           </Text>
         ) : (
           <View className="flex-row items-end">
-            <TextInput
-              accessibilityLabel={gt`Add a comment`}
-              value={draft}
-              onChangeText={changeDraft}
-              selection={selection}
-              onSelectionChange={({ nativeEvent }) => setSelection(nativeEvent.selection)}
-              onFocus={() => props.onFocusChange(true)}
-              onBlur={() => props.onFocusChange(false)}
-              readOnly={posting || voice.freezesEditor}
-              multiline
-              scrollEnabled
-              textAlignVertical="top"
-              placeholder={gt`Leave a comment`}
-              placeholderTextColorClassName="accent-foreground-muted"
-              className="max-h-40 min-h-11 min-w-0 flex-1 py-2.5 font-sans text-base text-foreground"
-            />
-            {voice.isAvailable && !showsDictation ? (
-              <ComposerDictationStartAction
-                ref={dictationStartRef}
-                state={voice.state}
-                isAvailable={voice.isAvailable}
-                disabled={posting}
-                onStart={voice.start}
-                onCancel={voice.cancel}
+            <View className="min-w-0 flex-1">
+              <TextInput
+                accessibilityElementsHidden={coverDraft}
+                importantForAccessibility={coverDraft ? "no-hide-descendants" : "auto"}
+                style={{ opacity: coverDraft ? 0 : 1 }}
+                accessibilityLabel={gt`Add a comment`}
+                value={draft}
+                onChangeText={changeDraft}
+                selection={selection}
+                onSelectionChange={({ nativeEvent }) => setSelection(nativeEvent.selection)}
+                onFocus={() => props.onFocusChange(true)}
+                onBlur={() => props.onFocusChange(false)}
+                readOnly={posting || voice.freezesEditor}
+                multiline
+                scrollEnabled
+                textAlignVertical="top"
+                placeholder={gt`Leave a comment`}
+                placeholderTextColorClassName="accent-foreground-muted"
+                className="max-h-40 min-h-11 py-2.5 font-sans text-base text-foreground"
               />
-            ) : null}
+              {coverDraft ? (
+                <View pointerEvents="none" className="absolute inset-0 flex-row items-center">
+                  <VoiceWaveform audioLevels={voice.audioLevels} />
+                </View>
+              ) : null}
+            </View>
+            <ComposerDictationButton
+              state={voice.state}
+              statusLabel={presentation.statusLabel}
+              isAvailable={voice.isAvailable}
+              disabled={posting || voice.blocksSubmission}
+              onStart={voice.start}
+              onStop={voice.stop}
+              onCancel={voice.cancel}
+            />
             <ComposerActionButton
               accessibilityLabel={posting ? gt`Posting comment` : gt`Post comment`}
               icon="arrow.up"
@@ -176,22 +191,6 @@ export function IssueCommentComposer(props: {
             />
           </View>
         )}
-        {props.blocked === null ? (
-          <ComposerDictationError
-            error={voice.state.phase === "error" ? voice.state.error : null}
-            onDismiss={voice.cancel}
-          />
-        ) : null}
-        {showsDictation ? (
-          <ComposerDictationToolbar showsDictation onShown={focusFinish} onHidden={focusStart}>
-            <ComposerDictationSessionRow
-              finishRef={dictationFinishRef}
-              presentation={presentation}
-              disabled={props.blocked !== null}
-              voice={voice}
-            />
-          </ComposerDictationToolbar>
-        ) : null}
       </View>
     </View>
   );

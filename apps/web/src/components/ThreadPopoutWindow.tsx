@@ -1,36 +1,109 @@
 import { useAtomValue } from "@effect/atom-react";
 import { threadKey } from "@supaterm/client-runtime/state/entities";
-import { useNavigate } from "@tanstack/react-router";
-import { useEffect } from "react";
+import type { EnvironmentId, KeybindingCommand } from "@supaterm/contracts";
+import { type NavigateOptions, RouterContextProvider, useRouter } from "@tanstack/react-router";
+import { type CSSProperties, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { ComposerHandleContext } from "../composerHandleContext";
-import { useStableCallback } from "../hooks/useStableCallback";
 import { OwnerWindowContext } from "../lib/ownerWindow";
-import { useRightPanelStore } from "../rightPanelStore";
+import { moveWorkspaceFocus, startWorkspaceFocusIn } from "../lib/workspaceFocus";
+import { usePanelAnimationSettings } from "../panelAnimations";
+import { previewSurfaceCommands } from "../shortcuts/chatRouteCommands";
+import type { AppRouter } from "../router";
+import {
+  type CommandHandlers,
+  type CommandInvocation,
+  registerCommands,
+  runMainWindowCommand,
+} from "../shortcuts/dispatcher";
 import { useQuietThreadShell, useThreadState } from "../state/entities";
 import { useEnvironmentShellStatus } from "../state/shell";
 import { environmentThreadShells } from "../state/threads";
-import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../terminalUiStateStore";
 import {
-  closeThreadPopout,
-  returnThreadToMainWindow,
-  type ThreadPopout,
-} from "../threadPopoutStore";
-import {
-  buildThreadRouteParams,
+  isThreadRoutePathname,
   isThreadRouteSnapshotAuthoritative,
   resolveThreadRouteRenderState,
 } from "../threadRoutes";
+import {
+  type ThreadPopout,
+  closeThreadPopout,
+  revealThreadPopout,
+  useThreadPopoutStore,
+} from "../threadPopoutStore";
+import { registerOpenFavoriteEditorCommand } from "./chat/OpenInPickerShortcut";
+import { LinkPullRequestDialogHost } from "./pullRequest/LinkPullRequestDialog";
+import { ConfirmDialogHost } from "./ConfirmDialogHost";
 import ChatView from "./ChatView";
 import { useOpenThreadFamily } from "./ThreadRouteView";
+import { dispatchPreviewAction } from "./preview/previewActionBus";
 import { PortalContainerContext } from "./ui/portal-container";
 import { SharedTooltipProvider } from "./ui/shared-tooltip";
 
-/** Draws a popped-out thread's chat into its window. */
+function createPopoutRouter(router: AppRouter): AppRouter {
+  const navigate = (options: NavigateOptions) => {
+    const location = router.buildLocation(options);
+    const target = useThreadPopoutStore
+      .getState()
+      .popouts.find((popout) => isThreadRoutePathname(location.pathname, popout.threadRef));
+    if (target === undefined) {
+      void window.desktopBridge?.revealWindow();
+      return router.navigate(options);
+    }
+    revealThreadPopout(target.threadRef);
+    return Promise.resolve();
+  };
+  return Object.create(router, { navigate: { value: navigate } });
+}
+
+// The app-wide commands a pop-out has no place for. Their keys bring the main window forward.
+const MAIN_WINDOW_COMMANDS = [
+  "commandPalette.toggle",
+  "filePicker.toggle",
+  "projectSearch.toggle",
+  "projectPicker.toggle",
+  "chat.new",
+  "chat.newLocal",
+  "chat.newWithoutProject",
+  "usage.open",
+] as const satisfies ReadonlyArray<KeybindingCommand>;
+
+function startPopoutWindow(view: Window, environmentId: EnvironmentId): () => void {
+  const commands: CommandHandlers = previewSurfaceCommands(view, () => environmentId);
+  for (const command of MAIN_WINDOW_COMMANDS) {
+    commands[command] = (invocation) => {
+      if (!runMainWindowCommand(command, invocation)) return false;
+      void window.desktopBridge?.revealWindow();
+    };
+  }
+  commands["preview.toggle"] = () => {
+    dispatchPreviewAction("toggle-panel", view);
+  };
+  const moveFocus =
+    (direction: 1 | -1) =>
+    ({ event }: CommandInvocation) => {
+      if (event?.isComposing) return false;
+      moveWorkspaceFocus(direction, undefined, view.document);
+    };
+  const stops = [
+    startWorkspaceFocusIn(view.document),
+    registerOpenFavoriteEditorCommand(view),
+    registerCommands(commands, { view }),
+    // Capture phase, so the key also leaves widgets that swallow keys, such as the terminal.
+    registerCommands(
+      { "workspace.focusNext": moveFocus(1), "workspace.focusPrevious": moveFocus(-1) },
+      { view, capture: true },
+    ),
+  ];
+  return () => {
+    for (const stop of stops) stop();
+  };
+}
+
 export function ThreadPopoutWindow({ popout }: { readonly popout: ThreadPopout }) {
-  const navigate = useNavigate();
-  const { key, threadRef } = popout;
+  const { threadRef } = popout;
+  const router = useRouter();
+  const [popoutRouter] = useState(() => createPopoutRouter(router));
   const shell = useQuietThreadShell(threadRef);
   const bootstrapComplete = isThreadRouteSnapshotAuthoritative(
     useEnvironmentShellStatus(threadRef.environmentId),
@@ -54,51 +127,39 @@ export function ThreadPopoutWindow({ popout }: { readonly popout: ThreadPopout }
   useEffect(() => {
     if (gone) closeThreadPopout(threadRef);
   }, [gone, threadRef]);
-
-  const returnToMainWindow = useStableCallback(() => {
-    returnThreadToMainWindow(threadRef);
-    void navigate({ to: "/$environmentId/$threadId", params: buildThreadRouteParams(threadRef) });
-  });
-  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- returns the thread to the main window when the pop-out opens the right panel or the terminal, which only the main window draws
-  useEffect(() => {
-    const stopPanel = useRightPanelStore.subscribe((state, previous) => {
-      if (
-        state.byThreadKey[key]?.isOpen === true &&
-        state.userActionRevisionByThreadKey[key] !== previous.userActionRevisionByThreadKey[key]
-      )
-        returnToMainWindow();
-    });
-    const stopTerminal = useTerminalUiStateStore.subscribe((state, previous) => {
-      if (
-        selectThreadTerminalUiState(state.terminalUiStateByThreadKey, threadRef).terminalOpen &&
-        !selectThreadTerminalUiState(previous.terminalUiStateByThreadKey, threadRef).terminalOpen
-      )
-        returnToMainWindow();
-    });
-    return () => {
-      stopPanel();
-      stopTerminal();
-    };
-  }, [key, returnToMainWindow, threadRef]);
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- starts the pop-out window's key scopes and area focus, and stops them when it closes
+  useEffect(
+    () => startPopoutWindow(popout.window, threadRef.environmentId),
+    [popout.window, threadRef.environmentId],
+  );
+  const panelAnimations = usePanelAnimationSettings();
 
   if (gone) return null;
   return createPortal(
-    <div className="flex h-dvh min-h-0 flex-col bg-background text-foreground">
+    <div
+      className="flex h-dvh min-h-0 flex-col bg-background text-foreground"
+      data-panel-animations={panelAnimations.active ? "true" : "false"}
+      style={{ "--panel-animation-duration": `${panelAnimations.durationMs}ms` } as CSSProperties}
+    >
       {/* React moves a title to the head of the document it is drawn in: the native window's name. */}
       <title>{shell?.title}</title>
-      <OwnerWindowContext value={popout.window}>
-        <PortalContainerContext value={popout.popups}>
-          <SharedTooltipProvider>
-            <ComposerHandleContext value={null}>
-              <ChatView
-                environmentId={threadRef.environmentId}
-                threadId={threadRef.threadId}
-                routeKind="server"
-              />
-            </ComposerHandleContext>
-          </SharedTooltipProvider>
-        </PortalContainerContext>
-      </OwnerWindowContext>
+      <RouterContextProvider router={popoutRouter}>
+        <OwnerWindowContext value={popout.window}>
+          <PortalContainerContext value={popout.popups}>
+            <ConfirmDialogHost />
+            <LinkPullRequestDialogHost />
+            <SharedTooltipProvider>
+              <ComposerHandleContext value={null}>
+                <ChatView
+                  environmentId={threadRef.environmentId}
+                  threadId={threadRef.threadId}
+                  routeKind="server"
+                />
+              </ComposerHandleContext>
+            </SharedTooltipProvider>
+          </PortalContainerContext>
+        </OwnerWindowContext>
+      </RouterContextProvider>
     </div>,
     popout.chat,
   );

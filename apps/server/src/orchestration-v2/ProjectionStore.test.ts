@@ -12,6 +12,7 @@ import {
   EnvironmentId,
   MessageId,
   type ModelSelection,
+  type OrchestrationV2DelegatedFrom,
   type OrchestrationV2Run,
   type OrchestrationV2TurnItem,
   type OrchestrationV2ThreadHistoryPage,
@@ -30,6 +31,7 @@ import {
   ThreadId,
   TurnItemId,
   type ThreadPullRequestLink,
+  isListedThreadLineage,
   isLiveSubagentShell,
 } from "@supaterm/contracts";
 import * as DateTime from "effect/DateTime";
@@ -3155,6 +3157,7 @@ it.effect("SQL shells read a subagent family and a worktree's threads", () =>
     const payloadOf = (input: {
       readonly name: string;
       readonly parent?: string;
+      readonly sideChat?: boolean;
       readonly root?: string;
       readonly worktreePath?: string;
       readonly archived?: boolean;
@@ -3174,7 +3177,9 @@ it.effect("SQL shells read a subagent family and a worktree's threads", () =>
         activeProviderThreadId: null,
         lineage: {
           parentThreadId: input.parent === undefined ? null : id(input.parent),
-          relationshipToParent: input.parent === undefined ? null : "subagent",
+          relationshipToParent:
+            input.parent === undefined ? null : input.sideChat ? "fork" : "subagent",
+          sideChat: input.sideChat,
           rootThreadId: id(input.root ?? input.name),
         },
         forkedFrom: null,
@@ -3220,6 +3225,21 @@ it.effect("SQL shells read a subagent family and a worktree's threads", () =>
     assert.sameMembers([...(yield* family(id("root")))], tree);
     assert.sameMembers([...(yield* family(id("grandchild")))], tree);
     assert.deepEqual([...(yield* family(id("missing")))], []);
+
+    yield* createThread({ name: "side", parent: "other", root: "other", sideChat: true });
+    const discovery = yield* store.getPullRequestSnapshot({});
+    const sweep = yield* store.getPullRequestSnapshot({
+      listedOnly: true,
+      openOnly: true,
+    });
+    assert.deepEqual(
+      sweep.threads,
+      discovery.threads.filter((thread) => isListedThreadLineage(thread.lineage)),
+    );
+    const child = discovery.threads.find((thread) => thread.id === id("child"));
+    assert.isDefined(child);
+    const direct = yield* store.getPullRequestSnapshot({ threadId: id("child") });
+    assert.deepEqual(direct.threads, [child]);
 
     // Includes another root's idle child on the same path, which a shell may leave out, under any
     // spelling of that path. POSIX paths keep their case.
@@ -3286,6 +3306,7 @@ it.effect("SQL list older done threads below a cursor", () =>
       readonly doneDay: number | null;
       readonly project?: string;
       readonly subagent?: boolean;
+      readonly delegatedFrom?: OrchestrationV2DelegatedFrom;
       readonly archived?: boolean;
       readonly snoozedUntilDay?: number;
     }) =>
@@ -3312,6 +3333,7 @@ it.effect("SQL list older done threads below a cursor", () =>
             relationshipToParent: input.subagent === true ? "subagent" : null,
             rootThreadId: input.subagent === true ? id("b") : id(input.name),
           },
+          delegatedFrom: input.delegatedFrom,
           forkedFrom: null,
           createdAt: now,
           updatedAt: now,
@@ -3331,6 +3353,12 @@ it.effect("SQL list older done threads below a cursor", () =>
     yield* createThread({ name: "recent", doneDay: 20 });
     yield* createThread({ name: "unsettled", doneDay: null });
     yield* createThread({ name: "child", doneDay: 1, subagent: true });
+    yield* createThread({
+      name: "remote",
+      project: "project:b",
+      doneDay: 3,
+      delegatedFrom: { environmentId: EnvironmentId.make("remote"), threadId: id("b"), title: "b" },
+    });
     yield* createThread({ name: "archived", doneDay: 1, archived: true });
 
     const list = (

@@ -55,6 +55,7 @@ function mentionSearchQueries(query: string): ReadonlyArray<string> {
 function searchable(candidate: ComposerModelCandidate) {
   return {
     name: candidate.name,
+    slug: candidate.model,
     ...(candidate.shortName ? { shortName: candidate.shortName } : {}),
     ...(candidate.subProvider ? { subProvider: candidate.subProvider } : {}),
     driverKind: candidate.driver,

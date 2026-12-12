@@ -27,6 +27,7 @@ import serverPackageJson from "../apps/server/package.json" with { type: "json" 
 import {
   createStagePatchedDependencies,
   createStageWorkspaceConfig,
+  pruneOnnxBindings,
   resolveFffNativeDependencies,
   resolveRustTargets,
   STAGE_INSTALL_ARGS,
@@ -219,6 +220,7 @@ const stageRuntimeExternals = Effect.fn("stageRuntimeExternals")(function* (inpu
     "vp install --prod (cli archive runtime externals)",
   );
 
+  yield* pruneOnnxBindings(input.stageDir, input.platform, input.arch);
   const platformKey = cliArchivePlatformKey(input.platform, input.arch);
   const prebuildsDir = "node_modules/node-pty/prebuilds";
   const foreignPrebuilds = (yield* fs

@@ -42,7 +42,10 @@ import { scopeThreadRef } from "@supaterm/client-runtime/environment";
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
 import { usePaginatedBranches, useThreadSearch } from "../../state/queries";
 import { useEnvironmentQuery } from "../../state/query";
-import { scheduleTimeZoneLabel } from "@supaterm/client-runtime/scheduled-task-time-zone";
+import {
+  nextLocalHour,
+  scheduleTimeZoneLabel,
+} from "@supaterm/client-runtime/scheduled-task-time-zone";
 import { scheduledTaskWorktreeBaseRef } from "@supaterm/client-runtime/scheduled-task-worktree";
 import { scheduledTaskDestinationRows } from "@supaterm/client-runtime/scheduled-task-destination";
 import { EMPTY_SERVER_PROVIDERS, serverEnvironment } from "../../state/server";
@@ -378,7 +381,9 @@ function ScheduledTaskDestination({
             className="w-full justify-between"
           >
             <MessageSquareIcon className="size-3.5 shrink-0 text-muted-foreground" />
-            <span className="min-w-0 flex-1 truncate text-left">{currentLabel}</span>
+            <span className="min-w-0 flex-1 truncate text-start" dir={textDirection(currentLabel)}>
+              {currentLabel}
+            </span>
             <ChevronDownIcon className="size-3.5 shrink-0 text-muted-foreground" />
           </ComboboxTrigger>
           <ComboboxPopup align="start" side="bottom" className="w-80">
@@ -394,7 +399,9 @@ function ScheduledTaskDestination({
             <ComboboxList scrollAreaClassName="max-h-72">
               {rows.map((row, index) => (
                 <ComboboxItem key={row.id ?? ""} index={index} value={row}>
-                  <span className="block truncate">{row.title}</span>
+                  <span className="block truncate" dir={textDirection(row.title)}>
+                    {row.title}
+                  </span>
                 </ComboboxItem>
               ))}
             </ComboboxList>
@@ -757,6 +764,7 @@ export function AutomationEditorDialog({
             <Field label={gt`Name`} htmlFor="scheduled-task-title">
               <Input
                 id="scheduled-task-title"
+                dir={textDirection(draft.title)}
                 placeholder={gt`e.g. Check for Sentry issues`}
                 value={draft.title}
                 onChange={(event) =>
@@ -812,7 +820,9 @@ export function AutomationEditorDialog({
                   <SelectPopup>
                     {projects.map((project) => (
                       <SelectItem key={project.id} value={project.id} label={project.title}>
-                        <span className="block truncate">{project.title}</span>
+                        <span className="block truncate" dir={textDirection(project.title)}>
+                          {project.title}
+                        </span>
                         {allProjects.some(
                           (other) =>
                             other.title === project.title &&
@@ -972,9 +982,7 @@ export function AutomationEditorDialog({
                     if (mode === "fixed" || mode === "once" || mode === "interval")
                       setDraft((current) => {
                         const suggested =
-                          mode === "once" && !current.runAt
-                            ? new Date(Math.ceil(Date.now() / 3_600_000) * 3_600_000)
-                            : null;
+                          mode === "once" && !current.runAt ? nextLocalHour(Date.now()) : null;
                         return {
                           ...current,
                           scheduleMode: mode,

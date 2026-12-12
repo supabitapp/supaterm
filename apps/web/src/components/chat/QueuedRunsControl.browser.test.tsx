@@ -90,6 +90,7 @@ function setup() {
 }
 
 const baseProps = {
+  canOperateThread: true,
   environmentId: "environment:test" as never,
   threadId: "thread:test" as never,
   deferredSteering: false,
@@ -389,7 +390,6 @@ it("does not re-render while assistant text streams into the thread", async () =
   state.workflow = {
     activeRun: { id: "run:active" },
     canPromoteToSteer: true,
-    canReorder: true,
     queuedRuns: [
       {
         run: { id: "run:queued", userMessageId: "message:queued" },
@@ -478,6 +478,19 @@ it("keeps the send shortcut without sending while editing the first queued messa
     expect(ref.current?.steerNext(false)).toBe(true);
   });
   expect(state.commands).toHaveLength(1);
+  const moveDown = page.getByRole("button", { name: "Move down" });
+  await expect.element(moveDown).toBeEnabled();
+  state.commandResult = { _tag: "Success" };
+  await moveDown.click();
+  expect(state.commands.at(-1)).toEqual({
+    command: threadEnvironment.reorderQueuedRun,
+    input: {
+      environmentId: "environment:test",
+      input: { threadId: "thread:test", runId: firstRunId, beforeRunId: null },
+    },
+  });
+  await screen.rerender(<QueuedRunsControl {...baseProps} canOperateThread={false} />);
+  await expect.element(moveDown).not.toBeInTheDocument();
 });
 
 it("shares the hover tooltip between Send now and Edit and keeps it when Edit is disabled", async () => {

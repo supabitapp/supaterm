@@ -72,7 +72,7 @@ export function composerMathRanges(
   });
   // A `$` after emphasis markers opens a skill (`*$review*`), so a formula closing on it is prose.
   const markedSkills = new Set(
-    [...text.matchAll(SKILL_TOKEN_REGEX)].flatMap((match) => {
+    [...text.matchAll(SKILL_MENTION_PATTERN)].flatMap((match) => {
       const prefix = match[1] ?? "";
       return /[*~]$/.test(prefix) ? [match.index + prefix.length] : [];
     }),

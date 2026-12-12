@@ -91,14 +91,29 @@ function environment(
 
 it("offers only switched-on environments, sorted by label", () => {
   expect(
-    homeListFilterEnvironments([
-      environment("env-studio", "Studio", true),
-      environment("env-laptop", "Laptop", false),
-      environment("env-desk", "Desk", true),
-    ]),
+    homeListFilterEnvironments(
+      [
+        environment("env-studio", "Studio", true),
+        environment("env-laptop", "Laptop", false),
+        environment("env-desk", "Desk", true),
+      ],
+      new Map([["env-desk" as EnvironmentId, "desktop"]]),
+    ),
   ).toEqual([
-    { environmentId: "env-desk", label: "Desk", connectionState: "connected", isPinned: false },
-    { environmentId: "env-studio", label: "Studio", connectionState: "connected", isPinned: false },
+    {
+      environmentId: "env-desk",
+      label: "Desk",
+      icon: "desktopcomputer",
+      connectionState: "connected",
+      isPinned: false,
+    },
+    {
+      environmentId: "env-studio",
+      label: "Studio",
+      icon: "server.rack",
+      connectionState: "connected",
+      isPinned: false,
+    },
   ]);
 });
 
@@ -107,7 +122,9 @@ it("filters to an environment whose ID is all instead of resetting on Android", 
   const items = buildHomeListFilterMenuItems({
     grouping: "status",
     onGroupingChange: () => {},
-    environments: [{ environmentId: "all" as EnvironmentId, label: "Alpha" }],
+    environments: [
+      { environmentId: "all" as EnvironmentId, label: "Alpha", icon: "laptopcomputer" },
+    ],
     projects: [],
     selectedEnvironmentId: null,
     selectedProjectKey: null,

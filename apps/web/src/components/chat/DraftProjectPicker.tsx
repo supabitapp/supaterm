@@ -1,3 +1,4 @@
+import { textDirection } from "~/textDirection";
 import { T, useGT } from "gt-react";
 import type { DraftId } from "~/composerDraftStore";
 import {
@@ -443,7 +444,9 @@ export function DraftProjectPicker({
                   ) : (
                     <FolderPlusIcon className="size-4 shrink-0" />
                   )}
-                  <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                  <span className="min-w-0 flex-1 truncate" dir={textDirection(item.label)}>
+                    {item.label}
+                  </span>
                   {entry && canPinProjectGroup(entry.group) ? (
                     <ProjectPinButton
                       name={entry.group.displayName}

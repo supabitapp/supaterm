@@ -32,8 +32,8 @@ export function usePasteToFocusComposer(
       }
     };
     const handler = (event: ClipboardEvent) => {
-      if (!activeThreadId || isCommandPaletteOpen() || !isPaneInputOwner()) return;
-      if (getTerminalFocusOwner() !== null) return;
+      if (!activeThreadId || isCommandPaletteOpen(view) || !isPaneInputOwner()) return;
+      if (getTerminalFocusOwner(view.document.activeElement) !== null) return;
       if (composerRef.current?.isModelPickerOpen()) return;
       const text = pasteTextToFocusComposer(event);
       const clipboardData = event.clipboardData;

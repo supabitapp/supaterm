@@ -1,0 +1,409 @@
+import type {
+  OrchestrationV2DomainEvent,
+  ProviderSessionId,
+  ProviderThreadId,
+  RunAttemptId,
+  RunId,
+  ThreadId,
+} from "@supaterm/contracts";
+import type * as ProviderAdapter from "@supaterm/provider-core/server/ProviderAdapter";
+import * as Cause from "effect/Cause";
+import * as Context from "effect/Context";
+import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as Fiber from "effect/Fiber";
+import * as FiberMap from "effect/FiberMap";
+import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as Stream from "effect/Stream";
+
+import { forkParked } from "../serverActivation.ts";
+import * as ServerSettings from "../serverSettings.ts";
+import {
+  invalidatesBackgroundCompaction,
+  shouldPrepareBackgroundCompaction,
+  type BackgroundCompactionSource,
+  type BackgroundCompactionStart,
+  type PreparedBackgroundCompaction,
+} from "./BackgroundCompaction.ts";
+import * as Orchestrator from "./Orchestrator.ts";
+import * as ProjectionStore from "./ProjectionStore.ts";
+import * as ProviderSessionManager from "./ProviderSessionManager.ts";
+
+type Owner = Pick<
+  ProviderAdapter.ProviderAdapterV2SessionRuntime,
+  "discardPreparedCompaction" | "applyPreparedCompaction"
+>;
+type Copy = PreparedBackgroundCompaction & { readonly owner: Owner };
+type Entry =
+  | { readonly state: "starting"; readonly source: BackgroundCompactionStart }
+  | { readonly state: "preparing"; readonly source: BackgroundCompactionSource }
+  | ({ readonly state: "ready" | "applying" } & Copy);
+
+export class BackgroundCompactions extends Context.Service<
+  BackgroundCompactions,
+  {
+    readonly ready: (providerThreadId: ProviderThreadId) => Effect.Effect<Copy | undefined>;
+    readonly take: (compaction: PreparedBackgroundCompaction) => Effect.Effect<boolean>;
+    readonly release: (compaction: PreparedBackgroundCompaction) => Effect.Effect<boolean>;
+    readonly reserve: (start: BackgroundCompactionStart) => Effect.Effect<boolean>;
+    readonly begin: (
+      start: BackgroundCompactionStart,
+      source: BackgroundCompactionSource,
+    ) => Effect.Effect<boolean>;
+    readonly finish: (
+      source: BackgroundCompactionSource,
+      prepared: ProviderAdapter.ProviderAdapterV2PreparedCompaction,
+      owner: Owner,
+    ) => Effect.Effect<boolean>;
+    readonly has: (providerThreadId: ProviderThreadId) => Effect.Effect<boolean>;
+    readonly dropWhere: (
+      predicate: (source: BackgroundCompactionSource | BackgroundCompactionStart) => boolean,
+    ) => Effect.Effect<ReadonlyArray<Entry>>;
+  }
+>()("supaterm/orchestration-v2/BackgroundCompactionService/BackgroundCompactions") {}
+
+const sourceOf = (entry: Entry): BackgroundCompactionSource | BackgroundCompactionStart =>
+  entry.state === "starting" || entry.state === "preparing" ? entry.source : entry;
+
+export const layer = Layer.sync(BackgroundCompactions, () => {
+  const entries = new Map<ProviderThreadId, Entry>();
+  return BackgroundCompactions.of({
+    ready: Effect.fn("BackgroundCompactions.ready")((id) =>
+      Effect.sync(() => {
+        const entry = entries.get(id);
+        return entry?.state === "ready" ? entry : undefined;
+      }),
+    ),
+    take: Effect.fn("BackgroundCompactions.take")((copy) =>
+      Effect.sync(() => {
+        const entry = entries.get(copy.providerThreadId);
+        if (entry?.state !== "ready" || entry !== copy) return false;
+        entries.set(copy.providerThreadId, { ...entry, state: "applying" });
+        return true;
+      }),
+    ),
+    release: Effect.fn("BackgroundCompactions.release")((copy) =>
+      Effect.sync(() => {
+        const entry = entries.get(copy.providerThreadId);
+        return (
+          entry?.state === "applying" &&
+          entry.prepared === copy.prepared &&
+          entries.delete(copy.providerThreadId)
+        );
+      }),
+    ),
+    reserve: Effect.fn("BackgroundCompactions.reserve")((source) =>
+      Effect.sync(() => {
+        if (entries.has(source.providerThreadId)) return false;
+        entries.set(source.providerThreadId, { state: "starting", source });
+        return true;
+      }),
+    ),
+    begin: Effect.fn("BackgroundCompactions.begin")((start, source) =>
+      Effect.sync(() => {
+        const entry = entries.get(start.providerThreadId);
+        if (entry?.state !== "starting" || entry.source !== start) return false;
+        entries.set(source.providerThreadId, { state: "preparing", source });
+        return true;
+      }),
+    ),
+    finish: Effect.fn("BackgroundCompactions.finish")((source, prepared, owner) =>
+      Effect.sync(() => {
+        const entry = entries.get(source.providerThreadId);
+        if (entry?.state !== "preparing" || entry.source !== source) return false;
+        entries.set(source.providerThreadId, { state: "ready", ...source, prepared, owner });
+        return true;
+      }),
+    ),
+    // Untraced because these lookups run on every provider event.
+    has: Effect.fnUntraced(function* (id) {
+      return yield* Effect.sync(() => {
+        const entry = entries.get(id);
+        if (entry?.state === "ready" && entry.prepared.isInstalled?.() === false) {
+          entries.delete(id);
+          return false;
+        }
+        return entry !== undefined;
+      });
+    }),
+    dropWhere: Effect.fnUntraced(function* (predicate) {
+      return yield* Effect.sync(() => {
+        const dropped: Entry[] = [];
+        for (const [id, entry] of entries) {
+          if (!predicate(sourceOf(entry))) continue;
+          entries.delete(id);
+          dropped.push(entry);
+        }
+        return dropped;
+      });
+    }),
+  });
+});
+
+export const make = Effect.gen(function* () {
+  const orchestrator = yield* Orchestrator.OrchestratorV2;
+  const projections = yield* ProjectionStore.ProjectionStoreV2;
+  const providerSessions = yield* ProviderSessionManager.ProviderSessionManagerV2;
+  const compactions = yield* BackgroundCompactions;
+  const settings = yield* ServerSettings.ServerSettingsService;
+  const enabled = settings.getSettings.pipe(
+    Effect.map((current) => current.backgroundCompactionEnabled),
+    Effect.orElseSucceed(() => false),
+  );
+
+  const prepare = Effect.fn("BackgroundCompactionService.prepare")(
+    function* (input: {
+      readonly start: BackgroundCompactionStart;
+      readonly threadId: ThreadId;
+      readonly runId: RunId | undefined;
+      readonly runAttemptId: RunAttemptId;
+      readonly providerThreadId: ProviderThreadId;
+      readonly usedTokens: number;
+      readonly unsupported: Set<ProviderThreadId>;
+      readonly failed: Map<ProviderThreadId, RunAttemptId>;
+    }) {
+      if (!(yield* enabled)) return;
+      const runId =
+        input.runId ??
+        (yield* projections.getThreadRecords(input.threadId, ["attempts"], {
+          attemptIds: [input.runAttemptId],
+        })).attempts.find((attempt) => attempt.id === input.runAttemptId)?.runId;
+      const run =
+        runId === undefined ? undefined : yield* projections.getRun(input.threadId, runId);
+      if (
+        run?.status !== "running" ||
+        run.activeAttemptId !== input.runAttemptId ||
+        run.providerThreadId !== input.providerThreadId
+      )
+        return;
+      const { providerThreads } = yield* projections.getThreadRecords(
+        input.threadId,
+        ["providerThreads"],
+        { providerThreadIds: [input.providerThreadId] },
+      );
+      const providerThread = providerThreads.find(
+        (candidate) => candidate.id === input.providerThreadId,
+      );
+      const sourceNativeThreadId = providerThread?.nativeThreadRef?.nativeId;
+      if (
+        providerThread === undefined ||
+        providerThread.providerSessionId === null ||
+        sourceNativeThreadId == null
+      )
+        return;
+      const session = yield* providerSessions.get(providerThread.providerSessionId);
+      const prepareCompaction = Option.isSome(session)
+        ? session.value.prepareCompaction
+        : undefined;
+      if (Option.isNone(session) || prepareCompaction === undefined) {
+        input.unsupported.add(input.providerThreadId);
+        return;
+      }
+      const source: BackgroundCompactionSource = {
+        appThreadId: input.threadId,
+        providerThreadId: providerThread.id,
+        providerSessionId: providerThread.providerSessionId,
+        providerInstanceId: run.providerInstanceId,
+        sourceNativeThreadId,
+        modelSelection: run.modelSelection,
+        requiresUnpinnedHead: session.value.compactionRequiresUnpinnedHead === true,
+        usedTokensAtCut: input.usedTokens,
+      };
+      if (source.requiresUnpinnedHead && providerThread.nativeConversationHeadRef !== null) return;
+      if (!(yield* compactions.begin(input.start, source))) return;
+      yield* Effect.logInfo("background compaction started", {
+        threadId: input.threadId,
+        providerThreadId: providerThread.id,
+      });
+      const owner = session.value;
+      yield* Effect.uninterruptibleMask((restore) =>
+        Effect.gen(function* () {
+          const result = yield* Effect.exit(
+            Effect.scoped(
+              restore(prepareCompaction({ providerThread, modelSelection: run.modelSelection })),
+            ),
+          );
+          if (Exit.isFailure(result)) {
+            if (!Cause.hasInterruptsOnly(result.cause)) {
+              input.failed.set(providerThread.id, input.runAttemptId);
+              yield* Effect.logWarning("background compaction failed", {
+                threadId: input.threadId,
+                cause: Cause.pretty(result.cause),
+              });
+            }
+            yield* compactions.dropWhere((candidate) => candidate === source);
+            return;
+          }
+          if (yield* compactions.finish(source, result.value, owner)) {
+            yield* Effect.logInfo("background compaction ready", {
+              threadId: input.threadId,
+              providerThreadId: providerThread.id,
+            });
+          } else {
+            yield* owner.discardPreparedCompaction?.(result.value) ?? Effect.void;
+          }
+        }),
+      );
+    },
+    (effect, input) =>
+      effect.pipe(
+        Effect.catchCauseIf(
+          (cause) => !Cause.hasInterruptsOnly(cause),
+          (cause) => Effect.logWarning("background compaction skipped", { cause }),
+        ),
+        Effect.ensuring(compactions.dropWhere((candidate) => candidate === input.start)),
+      ),
+  );
+
+  const start = Effect.fn("BackgroundCompactionService.start")(function* () {
+    const scope = yield* Effect.scope;
+    yield* Effect.addFinalizer(() =>
+      Effect.flatMap(
+        compactions.dropWhere(() => true),
+        (entries) =>
+          Effect.forEach(
+            entries,
+            (entry) =>
+              entry.state === "ready"
+                ? (entry.owner.discardPreparedCompaction?.(entry.prepared) ?? Effect.void)
+                : Effect.void,
+            { concurrency: "unbounded", discard: true },
+          ),
+      ),
+    );
+    const preparing = yield* FiberMap.make<ProviderThreadId>();
+    const unsupported = new Set<ProviderThreadId>();
+    const failed = new Map<ProviderThreadId, RunAttemptId>();
+    const sessions = new Map<
+      ProviderThreadId,
+      { readonly providerSessionId: ProviderSessionId; readonly nativeThreadId: string }
+    >();
+    // Untraced because the watcher handles every event from every thread.
+    const sessionThreshold = Effect.fnUntraced(function* (
+      threadId: ThreadId,
+      providerThreadId: ProviderThreadId,
+    ) {
+      let target = sessions.get(providerThreadId);
+      if (target === undefined) {
+        const { providerThreads } = yield* projections.getThreadRecords(
+          threadId,
+          ["providerThreads"],
+          { providerThreadIds: [providerThreadId] },
+        );
+        const providerThread = providerThreads.find(
+          (candidate) => candidate.id === providerThreadId,
+        );
+        const nativeThreadId = providerThread?.nativeThreadRef?.nativeId;
+        if (providerThread?.providerSessionId == null || nativeThreadId == null) return undefined;
+        target = { providerSessionId: providerThread.providerSessionId, nativeThreadId };
+        sessions.set(providerThreadId, target);
+      }
+      const session = yield* providerSessions.get(target.providerSessionId);
+      if (Option.isNone(session) || session.value.prepareCompaction === undefined) {
+        unsupported.add(providerThreadId);
+        return undefined;
+      }
+      return yield* session.value.compactionThreshold?.(target.nativeThreadId) ?? Effect.undefined;
+    });
+    const drop = Effect.fnUntraced(function* (
+      predicate: (source: BackgroundCompactionSource | BackgroundCompactionStart) => boolean,
+      reason: string,
+      event?: OrchestrationV2DomainEvent,
+    ) {
+      for (const entry of yield* compactions.dropWhere(predicate)) {
+        const { appThreadId, providerThreadId } = sourceOf(entry);
+        const fiber = yield* FiberMap.get(preparing, providerThreadId);
+        if (Option.isSome(fiber)) yield* Effect.forkIn(Fiber.interrupt(fiber.value), scope);
+        if (entry.state === "ready" && entry.owner.discardPreparedCompaction !== undefined) {
+          const consumed =
+            event?.type === "turn-item.updated" &&
+            event.payload.type === "compaction" &&
+            entry.owner.applyPreparedCompaction === undefined;
+          if (!consumed) {
+            yield* Effect.forkIn(entry.owner.discardPreparedCompaction(entry.prepared), scope, {
+              uninterruptible: true,
+            });
+          }
+        }
+        yield* Effect.logInfo("background compaction dropped", {
+          threadId: appThreadId,
+          providerThreadId,
+          reason,
+        });
+      }
+    });
+    const onEvent = Effect.fnUntraced(function* (event: OrchestrationV2DomainEvent) {
+      yield* drop((source) => invalidatesBackgroundCompaction(source, event), event.type, event);
+      if (
+        event.type === "provider-session.attached" ||
+        event.type === "provider-session.updated" ||
+        event.type === "provider-session.detached"
+      ) {
+        unsupported.clear();
+        sessions.clear();
+        return;
+      }
+      if (event.type === "provider-thread.updated") {
+        sessions.delete(event.payload.id);
+        return;
+      }
+      if (
+        event.type !== "provider-turn.updated" ||
+        event.payload.runAttemptId === null ||
+        event.payload.status !== "running" ||
+        event.payload.tokenUsage === undefined ||
+        unsupported.has(event.payload.providerThreadId) ||
+        (yield* compactions.has(event.payload.providerThreadId)) ||
+        !(yield* enabled)
+      )
+        return;
+      const usage = event.payload.tokenUsage;
+      if (
+        !shouldPrepareBackgroundCompaction(
+          usage,
+          usage.autoCompactThreshold === undefined
+            ? yield* sessionThreshold(event.threadId, event.payload.providerThreadId).pipe(
+                Effect.orElseSucceed(() => undefined),
+              )
+            : undefined,
+        )
+      )
+        return;
+      const start = {
+        appThreadId: event.threadId,
+        providerThreadId: event.payload.providerThreadId,
+      };
+      if (yield* FiberMap.has(preparing, event.payload.providerThreadId)) return;
+      if (failed.get(start.providerThreadId) === event.payload.runAttemptId) return;
+      if (!(yield* compactions.reserve(start))) return;
+      failed.delete(start.providerThreadId);
+      yield* FiberMap.run(
+        preparing,
+        event.payload.providerThreadId,
+        prepare({
+          start,
+          threadId: event.threadId,
+          runId: event.runId,
+          runAttemptId: event.payload.runAttemptId,
+          providerThreadId: event.payload.providerThreadId,
+          usedTokens: usage.usedTokens,
+          unsupported,
+          failed,
+        }),
+        { onlyIfMissing: true },
+      );
+    });
+    yield* forkParked(Stream.runForEach(orchestrator.streamDomainEvents, onEvent));
+    yield* forkParked(
+      settings.streamChanges.pipe(
+        Stream.map((current) => current.backgroundCompactionEnabled),
+        Stream.changes,
+        Stream.filter((on) => !on),
+        Stream.runForEach(() => drop(() => true, "turned off")),
+      ),
+    );
+  });
+
+  return { start };
+});

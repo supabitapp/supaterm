@@ -1,4 +1,6 @@
-import { useSyncExternalStore } from "react";
+import { use, useSyncExternalStore } from "react";
+
+import { OwnerWindowContext } from "../lib/ownerWindow";
 
 const BREAKPOINTS = {
   "2xl": 1536,
@@ -62,18 +64,16 @@ export type MediaQueryInput = {
 
 export function useMediaQuery(query: BreakpointQuery | MediaQueryInput | (string & {})): boolean {
   const mediaQuery = parseQuery(query);
+  const view = use(OwnerWindowContext) ?? (typeof window === "undefined" ? null : window);
 
   const subscribe = (callback: () => void) => {
-    if (typeof window === "undefined") return () => {};
-    const mql = window.matchMedia(mediaQuery);
+    if (view === null) return () => {};
+    const mql = view.matchMedia(mediaQuery);
     mql.addEventListener("change", callback);
     return () => mql.removeEventListener("change", callback);
   };
 
-  const getSnapshot = () => {
-    if (typeof window === "undefined") return false;
-    return window.matchMedia(mediaQuery).matches;
-  };
+  const getSnapshot = () => view?.matchMedia(mediaQuery).matches ?? false;
 
   return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 }

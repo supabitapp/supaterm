@@ -554,6 +554,7 @@ const COMMAND_LABELS: Partial<Record<KeybindingCommand, string>> = {
   "thread.sideChat": msg("Thread: Side Chat"),
   "thread.mark-done": msg("Thread: Mark Done"),
   "thread.pin": msg("Thread: Pin"),
+  "thread.popout": msg("Thread: Pop Out into Window"),
   "thread.regenerateTitle": msg("Thread: Regenerate Title"),
   "thread.undo": msg("Thread: Undo"),
   "pane.splitRight": msg("Pane: Split Right"),

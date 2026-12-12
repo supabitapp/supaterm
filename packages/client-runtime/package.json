@@ -3,6 +3,10 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./state/thread-history-merge": {
+      "types": "./src/state/threadHistoryMerge.ts",
+      "default": "./src/state/threadHistoryMerge.ts"
+    },
     "./thread-history-prefetch": {
       "types": "./src/threadHistoryPrefetch.ts",
       "default": "./src/threadHistoryPrefetch.ts"

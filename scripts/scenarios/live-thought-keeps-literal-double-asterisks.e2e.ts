@@ -22,7 +22,7 @@ const recording = [
           sessionUpdate: "agent_thought_chunk",
           content: {
             type: "text",
-            text: "Compare **/*.ts, **/foo/**, and dist/**, then verify **bold**/path and (a+b)**2 = 4.",
+            text: "Compare **/*.ts, **/foo/**, and dist/**, then verify **bold**/path, `<Button>`, `Promise<void>` and (a+b)**2 = 4.",
           },
         },
       },
@@ -57,7 +57,7 @@ const recording = [
   .join("\n");
 
 test(
-  "A live thought keeps the double asterisks of globs and exponents",
+  "A live thought keeps the double asterisks of globs and exponents, and code in angle brackets",
   WEB,
   async ({ supaterm, app, browser, screen }) => {
     await browser.addInitScript(() => {
@@ -122,14 +122,11 @@ test(
 
     await screen.getByText("Which glob should I use?").waitFor();
     await app.screenshot("live-thought");
-    // The working shimmer draws the line a second time over itself.
     await expect(
-      screen
-        .getByText(
-          "Compare **/*.ts, **/foo/**, and dist/**, then verify bold/path and (a+b)**2 = 4.",
-          { exact: true },
-        )
-        .first(),
+      screen.getByText(
+        "Compare **/*.ts, **/foo/**, and dist/**, then verify bold/path, <Button>, Promise<void> and (a+b)**2 = 4.",
+        { exact: true },
+      ),
     ).toBeVisible();
   },
 );

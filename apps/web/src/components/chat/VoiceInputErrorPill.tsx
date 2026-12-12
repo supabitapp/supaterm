@@ -32,7 +32,6 @@ export function VoiceInputErrorPill(props: {
   errorCode?: VoiceInputErrorCode | undefined;
   disabled?: boolean;
   cancelShortcutLabel?: string | null;
-  size?: "default" | "compact" | undefined;
   onRetry(): void;
   onDismiss(): void;
 }) {
@@ -41,7 +40,6 @@ export function VoiceInputErrorPill(props: {
   const navigate = useNavigate();
   const message = props.error ?? gt`Voice input failed`;
   const openSettings = props.errorAction === "settings";
-  const compact = props.size === "compact";
   const errorLabel = props.errorCode ? VOICE_ERROR_LABELS[props.errorCode] : undefined;
   const action = openSettings
     ? { label: gt`Open voice settings`, text: gt`Settings` }
@@ -52,12 +50,12 @@ export function VoiceInputErrorPill(props: {
         }
       : { label: gt`Record again`, text: gt`Record again` };
   return (
-    <VoiceInputPill tone="error" size={props.size}>
+    <VoiceInputPill tone="error">
       <SharedTooltipTrigger
         render={
           <Button
             type="button"
-            size={compact ? "icon-xs-pill" : "icon-sm-pill"}
+            size="icon-sm-pill"
             variant="ghost"
             aria-label={gt`Dismiss voice input error`}
             onPointerDown={(event) => event.preventDefault()}
@@ -90,7 +88,7 @@ export function VoiceInputErrorPill(props: {
       {props.errorAction ? (
         <Button
           type="button"
-          size={compact ? "xs-pill" : "sm-pill"}
+          size="sm-pill"
           variant="outline"
           aria-label={action.label}
           disabled={props.disabled}

@@ -279,37 +279,37 @@ it.layer(NodeServices.layer)("supaterm update launcher", (it) => {
   );
 
   it.effect.skipIf(HostProcess.Platform.defaultValue() === "win32")(
-    "repoints a Windows launcher written through the physical path of a linked home",
+    "repoints a Windows launcher when the shim or home names a directory link",
     () =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
         const root = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
-        const physicalHome = path.join(root, "physical");
-        const linkedHome = path.join(root, "linked");
-        const physicalVersions = path.join(physicalHome, "runtime", "versions");
-        yield* fs.makeDirectory(physicalVersions, { recursive: true });
-        yield* fs.symlink(physicalHome, linkedHome);
-        const launchedAs = path.join(physicalVersions, "1.0.0", "supaterm.exe");
-        const targetEntryPath = path.join(
-          linkedHome,
-          "runtime",
-          "versions",
-          "2.0.0",
-          "supaterm.exe",
-        );
+        const home = path.join(root, "physical");
+        const alias = path.join(root, "linked");
+        const exe = (dir: string, version: string) =>
+          path.join(dir, "runtime", "versions", version, "supaterm.exe");
+        yield* fs.makeDirectory(path.dirname(exe(home, "1.0.0")), { recursive: true });
+        yield* fs.symlink(home, alias);
         const shim = path.join(root, "bin", "supaterm.cmd");
         yield* fs.makeDirectory(path.dirname(shim), { recursive: true });
-        yield* fs.writeFileString(shim, `@echo off\r\n"${launchedAs}" %*`);
 
-        const repointed = yield* repointLauncher({
-          launchedAs,
-          baseDir: linkedHome,
-          targetEntryPath,
-        }).pipe(Effect.provideService(HostProcess.Environment, { PATH: path.dirname(shim) }));
+        for (const [baseDir, shimHome] of [
+          [alias, home],
+          [home, alias],
+        ] as const) {
+          const launchedAs = exe(shimHome, "1.0.0");
+          if (shimHome === alias) yield* fs.writeFileString(launchedAs, "");
+          const targetEntryPath = exe(baseDir, "2.0.0");
+          yield* fs.writeFileString(shim, `@echo off\r\n"${launchedAs}" %*`);
 
-        assert.equal(Option.getOrUndefined(repointed), shim);
-        assert.equal(yield* fs.readFileString(shim), `@echo off\r\n"${targetEntryPath}" %*`);
+          const repointed = yield* repointLauncher({ launchedAs, baseDir, targetEntryPath }).pipe(
+            Effect.provideService(HostProcess.Environment, { PATH: path.dirname(shim) }),
+          );
+
+          assert.equal(Option.getOrUndefined(repointed), shim);
+          assert.equal(yield* fs.readFileString(shim), `@echo off\r\n"${targetEntryPath}" %*`);
+        }
       }).pipe(Effect.scoped, Effect.provideService(HostProcess.Platform, "win32")),
   );
 

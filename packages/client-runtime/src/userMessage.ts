@@ -1,18 +1,66 @@
 import {
   type ChatAttachment,
   type ChatFileAttachment,
+  type ComposerContextRecord,
   type OrchestrationMessageContext,
   type OrchestrationV2Actor,
   type OrchestrationV2CreationSource,
+  type ReviewCommentContextRecord,
   type ScheduledTaskId,
 } from "@supaterm/contracts";
 import {
+  collectComposerContextReferences,
   isAttachmentOnlyBootstrapPrompt,
   replaceComposerContextReferences,
 } from "@supaterm/shared/composerContextReferences";
 import { filePreviewKind } from "@supaterm/shared/filePreview";
 import { imageMimeType } from "@supaterm/shared/image";
+import { isFileQuoteReviewComment } from "@supaterm/shared/reviewCommentFormat";
 import { videoMimeType } from "@supaterm/shared/video";
+
+export function fileQuotePreview(record: ReviewCommentContextRecord) {
+  // A selection within an excerpt can have a zero-based index relative to that excerpt.
+  const firstLine = Number(/^L(\d+)/u.exec(record.rangeLabel)?.[1]) || record.startIndex + 1;
+  const lines = record.diff.split(/\r?\n/, 2).map((text, offset) => ({
+    number: firstLine + offset,
+    text,
+  }));
+  return {
+    lines,
+    code: lines.some((line) => line.text.length > 1_000)
+      ? null
+      : lines.map((line) => line.text).join("\n"),
+  };
+}
+
+export function splitUserMessageFileQuotes(
+  source: string,
+  records?: readonly ComposerContextRecord[],
+) {
+  const quotes: { record: ReviewCommentContextRecord; start: number }[] = [];
+  if (!records?.some((record) => record.kind === "review-comment")) {
+    return { text: source, quotes };
+  }
+  let text = "";
+  let cursor = 0;
+  for (const ref of collectComposerContextReferences(source)) {
+    if (ref.kind !== "review-comment") continue;
+    const record = records.find((item) => item.contextId === ref.contextId);
+    if (
+      record?.kind !== "review-comment" ||
+      !("sectionId" in record) ||
+      record.pullRequest ||
+      !isFileQuoteReviewComment(record)
+    ) {
+      continue;
+    }
+    quotes.push({ record, start: ref.start });
+    text += source.slice(cursor, ref.start);
+    cursor = ref.end;
+    if (source[cursor] === " " && (!text || text.endsWith(" "))) cursor++;
+  }
+  return { text: text + source.slice(cursor), quotes };
+}
 
 export function resolveUserMessageFileCards(message: {
   readonly text: string;

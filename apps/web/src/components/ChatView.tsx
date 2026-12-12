@@ -35,6 +35,7 @@ import {
 } from "@supaterm/client-runtime/state/thread-activity-announcement";
 import {
   deriveAvailableRevertTurnCounts,
+  hasThreadStartCheckpoint,
   deriveThreadPendingBackgroundTasks,
   presentThreadShellFromProjection,
   type LocalThreadErrorEntry,
@@ -223,7 +224,6 @@ import {
   resolveThreadWorkingStartedAt,
   threadRuntimeIsUnsettled,
 } from "@supaterm/client-runtime/state/models";
-import { findRevertCheckpoint } from "@supaterm/client-runtime/state/thread-checkpoints";
 import { type LegendListRef } from "@legendapp/list/react";
 import { useWorkspaceRevision } from "../hooks/useWorkspaceRevision";
 import { DEFAULT_INTERACTION_MODE, type ChatMessage } from "../types";
@@ -236,8 +236,7 @@ import { FileMetadataThreadProvider } from "../hooks/FileMetadataThreadProvider"
 import { useRightPanelSheetLayout } from "../hooks/useRightPanelSheetLayout";
 import { PopoverCreateHandle } from "./ui/popover";
 import {
-  selectActiveRightPanel,
-  selectActiveRightPanelSurface,
+  withoutConversationSurfaces,
   selectThreadPanelPopoverOpen,
   selectThreadRightPanelState,
   type RightPanelSurface,
@@ -278,6 +277,7 @@ import { toastManager } from "./ui/toast";
 import { projectScriptIdFromCommand } from "~/projectScripts";
 import { newMessageId } from "~/lib/utils";
 import { useOwnerWindow } from "~/lib/ownerWindow";
+import { useThreadPopoutStore } from "~/threadPopoutStore";
 import {
   NO_PROVIDER_MODEL_SELECTION,
   providerInstanceEntriesFor,
@@ -339,7 +339,6 @@ import {
   usePrimaryEnvironment,
 } from "../state/environments";
 import { buildThreadRouteParams } from "../threadRoutes";
-import { returnThreadToMainWindow } from "../threadPopoutStore";
 import {
   resolveThreadDetailRef,
   useEnvironmentSupportsServerBrowser,
@@ -477,6 +476,17 @@ import {
 import { ChatPaneActionsMenu } from "./chatPanes/ChatPaneActionsMenu";
 import { ChatPaneHeaderControls } from "./chatPanes/ChatPaneHeaderControls";
 
+const PANE_NAVIGATION_COMMANDS = {
+  "pane.splitRight": () => openThreadPickerBeside("right"),
+  "pane.splitDown": () => openThreadPickerBeside("bottom"),
+  "pane.focusNext": () => focusAdjacentPaneFromKeyboard(1),
+  "pane.focusPrevious": () => focusAdjacentPaneFromKeyboard(-1),
+  "pane.focus.1": () => focusPaneIndexFromKeyboard(0),
+  "pane.focus.2": () => focusPaneIndexFromKeyboard(1),
+  "pane.focus.3": () => focusPaneIndexFromKeyboard(2),
+  "pane.focus.4": () => focusPaneIndexFromKeyboard(3),
+};
+
 const EMPTY_PROVIDERS: ServerProvider[] = [];
 const EMPTY_PROVIDER_MODELS: ServerProvider["models"] = [];
 import type { CodexArtifactTemplate } from "@supaterm/shared/codexArtifactTemplates";
@@ -598,7 +608,9 @@ export default function ChatView(props: ChatViewProps) {
   const ownerDocument = ownerWindow.document;
   const poppedOut = ownerWindow !== window;
   const conversationArea = workspaceAreaProps("conversation", 1, gt`Conversation`);
-  const paneSplit = useChatPaneStore((state) => (state.layout?.cells.length ?? 1) > 1);
+  const paneSplit = useChatPaneStore(
+    (state) => !poppedOut && (state.layout?.cells.length ?? 1) > 1,
+  );
   const ownsPaneInput = useIsPaneInputOwner();
   const canQueueMessage = useAtomValue(canQueueComposerMessageAtom(environmentId));
   const canOperateTerminal = useEnvironmentScope(environmentId, AuthTerminalOperateScope);
@@ -838,11 +850,18 @@ export default function ChatView(props: ChatViewProps) {
   const navigate = useNavigate();
   // Selects a quote link's location only: any other navigation would render the outgoing
   // thread once more before the route's params change.
-  const citationHref = useLocation({ select: selectAssistantCitationHref });
-  const citationKey = useLocation({ select: selectAssistantCitationKey });
-  const locationCitation =
-    citationHref === null ? null : assistantCitationFromLocation(citationHref);
-  const citationActivation = citationKey ?? citationHref ?? "";
+  const routeCitationHref = useLocation({ select: selectAssistantCitationHref });
+  const routeCitationKey = useLocation({ select: selectAssistantCitationKey });
+  // A pop-out's quote is its own: the URL belongs to the main window.
+  const popoutCitation = useThreadPopoutStore((state) =>
+    poppedOut ? state.citations[routeThreadKey] : undefined,
+  );
+  const routeCitation =
+    routeCitationHref === null ? null : assistantCitationFromLocation(routeCitationHref);
+  const locationCitation = poppedOut ? (popoutCitation?.citation ?? null) : routeCitation;
+  const citationActivation = poppedOut
+    ? (popoutCitation?.activation ?? "")
+    : (routeCitationKey ?? routeCitationHref ?? "");
   const citationRequest: AssistantCitationRequest | null =
     locationCitation &&
     locationCitation.environmentId === environmentId &&
@@ -850,7 +869,7 @@ export default function ChatView(props: ChatViewProps) {
       ? { citation: locationCitation, key: citationActivation }
       : null;
   useSideChatCitationReveal(
-    ownsPaneInput ? routeThreadRef : null,
+    ownsPaneInput && !poppedOut ? routeThreadRef : null,
     locationCitation,
     citationActivation,
   );
@@ -1337,17 +1356,18 @@ export default function ChatView(props: ChatViewProps) {
   if (anchorRunSettled) {
     setTimelineAnchor({ threadKey: activeThreadKey, messageId: null });
   }
-  const activeRightPanelKind = useRightPanelStore((state) =>
-    selectActiveRightPanel(state.byThreadKey, activeThreadRef),
-  );
-  const diffOpen = activeRightPanelKind === "diff";
-  const rightPanelState = useRightPanelStore((state) =>
+  const storedRightPanelState = useRightPanelStore((state) =>
     selectThreadRightPanelState(state.byThreadKey, activeThreadRef),
   );
+  const rightPanelState = poppedOut
+    ? withoutConversationSurfaces(storedRightPanelState)
+    : storedRightPanelState;
   const shouldUsePlanSidebarSheet = prefersPlanSidebarSheet && rightPanelState.maximized !== true;
-  const activeRightPanelSurface = useRightPanelStore((state) =>
-    selectActiveRightPanelSurface(state.byThreadKey, activeThreadRef),
-  );
+  const activeRightPanelSurface = rightPanelState.isOpen
+    ? (rightPanelState.surfaces.find((surface) => surface.id === rightPanelState.activeSurfaceId) ??
+      null)
+    : null;
+  const diffOpen = activeRightPanelSurface?.kind === "diff";
   const activePreviewState = useThreadPreviewState(activeThreadRef);
   const activePreviewServerEpoch = activePreviewState.serverEpoch;
   const resolvePreviewRuntimeTabId = activeThreadRef
@@ -1362,17 +1382,15 @@ export default function ChatView(props: ChatViewProps) {
     ),
   );
   const canReuseTerminal = activeThreadKnownSessionsRaw !== null;
-  const previewPanelOpen = activeRightPanelKind === "preview" && browserAvailable;
-  const rightPanelOpen = rightPanelState.isOpen && !poppedOut;
+  const previewPanelOpen = activeRightPanelSurface?.kind === "preview" && browserAvailable;
+  const rightPanelOpen = rightPanelState.isOpen;
   const { active: panelAnimationsActive, durationMs: panelAnimationDurationMs } =
     usePanelAnimationSettings();
-  const rightPanelPresenceValue = {
-    activeSurface: activeRightPanelSurface,
-    surfaces: rightPanelState.surfaces,
-  };
+  // `usePanelPresence` keeps the last open value and compares it by identity, so it takes the
+  // store's own object. An object built in this render is new each time, and renders forever.
   const rightPanelPresence = usePanelPresence(
     rightPanelOpen && activeThreadRef !== null,
-    rightPanelPresenceValue,
+    storedRightPanelState,
     panelAnimationsActive,
     activeThreadKey,
     panelAnimationDurationMs,
@@ -1381,8 +1399,16 @@ export default function ChatView(props: ChatViewProps) {
   const rightPanelControlsInPanel =
     shouldUsePlanSidebarSheet && rightPanelPresent && rightPanelOpen;
   const rightPanelControlsAtRoot = rightPanelPresent && !shouldUsePlanSidebarSheet;
-  const renderedRightPanelSurface = rightPanelPresence.value?.activeSurface ?? null;
-  const renderedRightPanelSurfaces = rightPanelPresence.value?.surfaces ?? [];
+  // What the panel draws, which outlives `rightPanelState` while the panel animates closed.
+  const renderedRightPanelState =
+    rightPanelPresence.value !== null && poppedOut
+      ? withoutConversationSurfaces(rightPanelPresence.value)
+      : rightPanelPresence.value;
+  const renderedRightPanelSurfaces = renderedRightPanelState?.surfaces ?? [];
+  const renderedRightPanelSurface =
+    renderedRightPanelSurfaces.find(
+      (surface) => surface.id === renderedRightPanelState?.activeSurfaceId,
+    ) ?? null;
   const previewMiniPlayerVisible = shouldRenderPreviewMiniPlayer(
     activePreviewMiniPlayer?.source ?? null,
     renderedRightPanelSurface,
@@ -1691,11 +1717,14 @@ export default function ChatView(props: ChatViewProps) {
     setLocalDraftErrorsByDraftId,
   });
   // Main-thread surfaces show this reason; `/side` sent anyway gets it as a toast.
-  const sideChatDisabledReason = useSideChatBlockedReason({
+  const sideChatBlockedReason = useSideChatBlockedReason({
     environmentId,
     thread: serverThread,
     sideChatDraft: isSideChat,
   });
+  const sideChatDisabledReason = poppedOut
+    ? gt`Return to the main window to start a side chat.`
+    : sideChatBlockedReason;
   const sideChat = useSideChat({
     parent: sideChatDisabledReason === null ? serverThread : null,
     readSettings: () => ({
@@ -1846,7 +1875,7 @@ export default function ChatView(props: ChatViewProps) {
         httpBaseUrl: connection.httpBaseUrl,
         createAssetUrl: createAttachmentAssetUrl,
       });
-      const anchor = document.createElement("a");
+      const anchor = ownerDocument.createElement("a");
       anchor.href = url;
       anchor.download = attachment.name;
       anchor.click();
@@ -1964,9 +1993,10 @@ export default function ChatView(props: ChatViewProps) {
   );
   const turnDiffSummaries = useThreadCheckpointSummaries(routeThreadDetailRef);
   const availableRevertTurnCounts = deriveAvailableRevertTurnCounts(serverProjection);
-  // A paged history window cannot identify the first loaded run as the thread start.
-  const threadStartCheckpointAvailable =
-    !serverThreadHistory.hasMoreHistory && findRevertCheckpoint(serverProjection, 0) !== undefined;
+  const threadStartCheckpointAvailable = hasThreadStartCheckpoint(
+    serverProjection,
+    serverThreadHistory.hasMoreHistory,
+  );
 
   const workspaceMutationId = deriveWorkspaceMutationId(
     serverVisibleTurnItems,
@@ -2248,15 +2278,6 @@ export default function ChatView(props: ChatViewProps) {
   const steerNextQueuedMessage = (repeat = false) =>
     routeKind !== "draft" && queuedRunsControlRef.current?.steerNext(repeat) === true;
   const steerNextQueuedMessageStable = useStableCallback(steerNextQueuedMessage);
-  const returnToMainWindowStable = useStableCallback(() => {
-    if (activeThreadRef === null) return;
-    returnThreadToMainWindow(activeThreadRef);
-    void navigate({
-      to: "/$environmentId/$threadId",
-      params: buildThreadRouteParams(activeThreadRef),
-    });
-  });
-
   const {
     shortcuts: terminalShortcuts,
     activatePanelTerminalStable,
@@ -2328,7 +2349,6 @@ export default function ChatView(props: ChatViewProps) {
   );
   const shownPreviewMiniPlayer =
     activeThreadRef &&
-    !poppedOut &&
     activePreviewMiniPlayer &&
     previewMiniPlayerVisible &&
     (activePreviewMiniPlayer.source.kind === "device" || canOperatePreview)
@@ -2400,22 +2420,18 @@ export default function ChatView(props: ChatViewProps) {
         projection: serverProjection,
         shells: childSubagentShells,
       }));
-  const childSubagentPendingRequest = childSubagentShells.reduce<"approval" | "user_input" | null>(
-    (acc, shell) => {
-      if (acc === "approval") return acc;
-      const kind = subagentRequest(shell);
-      return kind === "approval" ? "approval" : (acc ?? kind);
-    },
-    null,
-  );
-  const subagentsTabStatus =
-    childSubagentPendingRequest === "approval"
-      ? ("approval" as const)
-      : childSubagentPendingRequest === "user_input"
-        ? ("user_input" as const)
-        : hasActiveSubagents
-          ? ("running" as const)
-          : null;
+  const subagentRequests = new Map<ThreadId, "approval" | "user_input">();
+  for (const shell of childSubagentShells) {
+    const request = subagentRequest(shell);
+    if (request) subagentRequests.set(shell.id, request);
+  }
+  const subagentsTabStatus = [...subagentRequests.values()].includes("approval")
+    ? ("approval" as const)
+    : subagentRequests.size > 0
+      ? ("user_input" as const)
+      : hasActiveSubagents
+        ? ("running" as const)
+        : null;
   const proactiveSubagents = isServerThread
     ? deriveProactiveSubagentsKey({
         subagents: projectedSubagents,
@@ -2452,8 +2468,8 @@ export default function ChatView(props: ChatViewProps) {
     : linkedThreadPullRequestKey;
   const activeRunningTurnId = activeRuntime?.activeRunId ?? null;
   useProactivePanels({
-    threadRef: isServerThread && !poppedOut ? activeThreadRef : null,
-    enabled: settings.proactivePanelsEnabled && !shouldUsePlanSidebarSheet && !poppedOut,
+    threadRef: isServerThread ? activeThreadRef : null,
+    enabled: settings.proactivePanelsEnabled && !shouldUsePlanSidebarSheet,
     settingsHydrated: clientSettingsHydrated,
     threadDetailLoading,
     runningTurnId: activeRunningTurnId,
@@ -3278,15 +3294,13 @@ export default function ChatView(props: ChatViewProps) {
   });
 
   const getShortcutContext = (target?: EventTarget | null) => {
-    // A thread pop-out has its own window and focus. The terminal and the preview are in the
-    // main window, and keep their focus there while it is in the back.
-    const inMainWindow = ownerDocument === document;
+    // Each window has its own focus: a thread pop-out's terminal and panel are in its window.
     const activeElement = ownerDocument.activeElement;
     const eventTarget = target === undefined ? activeElement : target;
     return {
-      terminalFocus: inMainWindow && getTerminalFocusOwner() !== null,
+      terminalFocus: getTerminalFocusOwner(activeElement) !== null,
       terminalOpen: Boolean(terminalUiState.terminalOpen),
-      previewFocus: inMainWindow && isPreviewFocused(),
+      previewFocus: isPreviewFocused(ownerDocument),
       previewOpen: previewPanelOpen,
       rightPanelOpen,
       editableFocus: isEditableFocused(eventTarget),
@@ -3370,14 +3384,7 @@ export default function ChatView(props: ChatViewProps) {
         if (!paneScope || !paneSplit) return false;
         useChatPaneStore.getState().closeOthers(paneScope.paneId);
       },
-      "pane.splitRight": () => openThreadPickerBeside("right"),
-      "pane.splitDown": () => openThreadPickerBeside("bottom"),
-      "pane.focusNext": () => focusAdjacentPaneFromKeyboard(1),
-      "pane.focusPrevious": () => focusAdjacentPaneFromKeyboard(-1),
-      "pane.focus.1": () => focusPaneIndexFromKeyboard(0),
-      "pane.focus.2": () => focusPaneIndexFromKeyboard(1),
-      "pane.focus.3": () => focusPaneIndexFromKeyboard(2),
-      "pane.focus.4": () => focusPaneIndexFromKeyboard(3),
+      ...(poppedOut ? {} : PANE_NAVIGATION_COMMANDS),
       "chat.citeSelection": ({ event }) =>
         timelineShortcutsRef.current?.citeSelection(event) ?? false,
       "conversation.previousTurn": ({ repeat }) =>
@@ -3430,8 +3437,13 @@ export default function ChatView(props: ChatViewProps) {
       },
       "thread.editQueuedMessage": ({ repeat }) =>
         composerRef.current?.isCaretAtStart() === true && editLatestQueuedMessage(repeat),
-      "thread.stop": ({ repeat }) => {
+      "thread.stop": ({ repeat, event }) => {
         if (!canInterruptRunningThread) return false;
+        if (
+          event?.key === "Escape" &&
+          (composerRef.current?.isVoiceInputActive() || hasPresentedActiveVoiceInput())
+        )
+          return false;
         if (!repeat) void onInterruptStable();
       },
       "thread.approve": ({ repeat }) => respondToActiveApproval("accept", repeat),
@@ -3665,6 +3677,7 @@ export default function ChatView(props: ChatViewProps) {
       <QueuedRunsControl
         key={`queue:${routeThreadKey}`}
         ref={queuedRunsControlRef}
+        canOperateThread={canOperateThread}
         steerShortcut={steerShortcut}
         editShortcutLabel={shortcutLabelForCommand(keybindings, "thread.editQueuedMessage", {
           context: { composerFocus: true },
@@ -3817,6 +3830,7 @@ export default function ChatView(props: ChatViewProps) {
       surface={renderedRightPanelSurface}
       activeSurfaceId={activeRightPanelSurface?.id ?? null}
       threadRef={activeThreadRef}
+      serverThreadRef={routeKind === "server" ? routeThreadRef : null}
       environmentId={activeThread.environmentId}
       visible={rightPanelOpen}
       composerDraftTarget={composerDraftTarget}
@@ -4082,9 +4096,7 @@ export default function ChatView(props: ChatViewProps) {
                   className="pointer-events-none fixed top-[var(--workspace-controls-top)] right-[var(--workspace-controls-right)] h-[var(--workspace-topbar-height)] w-28 [-webkit-app-region:no-drag]"
                 />
               ) : null}
-              {!poppedOut && !rightPanelControlsAtRoot && !rightPanelControlsInPanel
-                ? panelLayoutControls
-                : null}
+              {!rightPanelControlsAtRoot && !rightPanelControlsInPanel ? panelLayoutControls : null}
               {inlineRightPanelOwnsTitleBar && splitPaneId === null
                 ? threadPanelHeaderControl
                 : null}
@@ -4107,7 +4119,9 @@ export default function ChatView(props: ChatViewProps) {
                   pinnedMessages={pinnedMessages}
                   onJumpToPinnedMessage={jumpToPinnedMessageStable}
                   {...(canOperateThread ? { onUnpinMessage: unpinMessageStable } : {})}
-                  onNewThreadInProject={handleNewThreadInActiveProjectStable}
+                  onNewThreadInProject={
+                    poppedOut ? undefined : handleNewThreadInActiveProjectStable
+                  }
                   {...(activeDraftLogicalProjectKey
                     ? { onOpenProjectSettings: handleOpenDraftProjectSettingsStable }
                     : {})}
@@ -4203,9 +4217,7 @@ export default function ChatView(props: ChatViewProps) {
                       onReplyToResponse={replyToResponseStable}
                       {...(activeProject
                         ? {
-                            onRunShellCommand: poppedOut
-                              ? returnToMainWindowStable
-                              : runShellCommandStable,
+                            onRunShellCommand: runShellCommandStable,
                           }
                         : {})}
                       isWorking={isWorking}
@@ -4274,6 +4286,7 @@ export default function ChatView(props: ChatViewProps) {
                       workflowOpening={workflowOpening}
                       // Forking a side chat would drop its parent's history on portable providers.
                       {...(isSideChat ? {} : { onForkFromRun: onForkFromRunStable })}
+                      subagentRequests={subagentRequests}
                       supportsConversationRollback={supportsConversationRollback}
                       threadStartCheckpointAvailable={threadStartCheckpointAvailable}
                       availableRevertTurnCounts={availableRevertTurnCounts}
@@ -4628,10 +4641,7 @@ export default function ChatView(props: ChatViewProps) {
                   </div>
                 </div>
 
-                {canOperatePreview &&
-                activeThreadRef &&
-                activeEnvironmentServerBrowser &&
-                !poppedOut ? (
+                {canOperatePreview && activeThreadRef && activeEnvironmentServerBrowser ? (
                   <PreviewSessionSync threadRef={activeThreadRef} />
                 ) : null}
                 {activeThreadRef && shownPreviewMiniPlayer ? (
@@ -4738,20 +4748,18 @@ export default function ChatView(props: ChatViewProps) {
               </ThreadFindCanvas>
             </div>
 
-            {poppedOut ? null : (
-              <ChatTerminalDrawers
-                activeThreadKey={activeThreadKey}
-                activeTerminalOpen={Boolean(terminalUiState.terminalOpen)}
-                composerHeight={composerReservedHeight}
-                launchContext={activeTerminalLaunchContext ?? null}
-                splitShortcutLabel={splitTerminalShortcutLabel ?? undefined}
-                splitVerticalShortcutLabel={splitTerminalVerticalShortcutLabel ?? undefined}
-                newShortcutLabel={newTerminalShortcutLabel ?? undefined}
-                closeShortcutLabel={closeTerminalShortcutLabel ?? undefined}
-                keybindings={keybindings}
-                onAddTerminalContext={addTerminalContextToDraftStable}
-              />
-            )}
+            <ChatTerminalDrawers
+              activeThreadKey={activeThreadKey}
+              activeTerminalOpen={Boolean(terminalUiState.terminalOpen)}
+              composerHeight={composerReservedHeight}
+              launchContext={activeTerminalLaunchContext ?? null}
+              splitShortcutLabel={splitTerminalShortcutLabel ?? undefined}
+              splitVerticalShortcutLabel={splitTerminalVerticalShortcutLabel ?? undefined}
+              newShortcutLabel={newTerminalShortcutLabel ?? undefined}
+              closeShortcutLabel={closeTerminalShortcutLabel ?? undefined}
+              keybindings={keybindings}
+              onAddTerminalContext={addTerminalContextToDraftStable}
+            />
             {activeThreadRef ? <RightPanelTerminalReconciler threadRef={activeThreadRef} /> : null}
           </div>
         </PreviewPanelSibling>

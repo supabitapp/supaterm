@@ -1,3 +1,4 @@
+import { useOwnerWindow } from "~/lib/ownerWindow";
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import { scopeProjectRef, scopeThreadRef } from "@supaterm/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shell";
@@ -51,14 +52,9 @@ import { usePrimaryEnvironmentId } from "../state/environments";
 import { readLocalApi } from "../localApi";
 import { markDoneAndAdvance, snoozeAndAdvance } from "../markDoneAndAdvance";
 import { threadDeleteConfirmation } from "../lib/threadDeleteConfirmation";
-import {
-  closeThreadPopout,
-  isThreadPopoutFocused,
-  isThreadPoppedOut,
-  openThreadPopout,
-  returnThreadToMainWindow,
-  threadPopoutsSupported,
-} from "../threadPopoutStore";
+import { popOutThread } from "../threadPopoutActions";
+import { buildThreadRouteParams } from "../threadRoutes";
+import { closeThreadPopout, isThreadPoppedOut, threadPopoutsSupported } from "../threadPopoutStore";
 import {
   deriveLogicalProjectKeyFromSettings,
   derivePhysicalProjectKey,
@@ -86,11 +82,6 @@ function failureToast(title: string, error: unknown) {
   );
 }
 
-/**
- * The thread action menu for surfaces other than the sidebar row, using the sidebar's mutations.
- * Unlike the sidebar, marking done and snoozing never navigate away: the caller is reading the
- * thread, and ChatView's parked-thread banner already offers the way back.
- */
 export function useThreadActionMenu(input: {
   readonly threadRef: ScopedThreadRef | null;
   readonly shortcutLabel?: ThreadActionMenuState["shortcutLabel"];
@@ -98,6 +89,7 @@ export function useThreadActionMenu(input: {
   readonly onFind?: ((threadRef: ScopedThreadRef) => void) | undefined;
 }) {
   const { threadRef, onStartRename, onFind } = input;
+  const fromPopout = useOwnerWindow() !== window;
   const router = useRouter();
   const projects = useProjects();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
@@ -178,7 +170,7 @@ export function useThreadActionMenu(input: {
               timestampFormat,
               threadRef.environmentId,
             );
-      if (!preset || snoozeAndAdvance(threadRef, preset)) return;
+      if (!preset || (!fromPopout && snoozeAndAdvance(threadRef, preset))) return;
       const result = await snoozeThread(threadRef, preset.snoozedUntil);
       if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
         failureToast(m(msg("Failed to snooze thread")), squashAtomCommandFailure(result));
@@ -238,7 +230,7 @@ export function useThreadActionMenu(input: {
         return;
       }
       case "mark-done":
-        if (markDoneAndAdvance(threadRef)) return;
+        if (!fromPopout && markDoneAndAdvance(threadRef)) return;
         await reportFailure(m(msg("Failed to mark thread as Done")), () =>
           markThreadDone(threadRef),
         );
@@ -284,11 +276,9 @@ export function useThreadActionMenu(input: {
         return;
       }
       case "move-workspace":
-        if (isThreadPopoutFocused(threadRef)) returnThreadToMainWindow(threadRef);
         openThreadWorkspaceDialog(threadRef, "project");
         return;
       case "continue-elsewhere":
-        if (isThreadPopoutFocused(threadRef)) returnThreadToMainWindow(threadRef);
         openThreadHandoffDialog(threadRef);
         return;
       case "mark-unread":
@@ -404,7 +394,7 @@ export function useThreadActionMenu(input: {
           canTriage: threadTriagePermitted(thread.environmentId),
           canFind: onFind !== undefined,
           ...(shortcutLabel ? { shortcutLabel } : {}),
-          canPopout: threadPopoutWindowsEnabled && threadPopoutsSupported,
+          canPopout: threadPopoutsSupported && (threadPopoutWindowsEnabled || poppedOut),
           isPoppedOut: poppedOut,
           ...(groups ? { grouped: !!thread.group, groups } : {}),
           branch: thread.branch ?? null,
@@ -428,8 +418,12 @@ export function useThreadActionMenu(input: {
       ),
       run: async (action: ThreadActionMenuId) => {
         if (action !== "popout") return runAction(thread, action, snoozePresets);
-        if (poppedOut) closeThreadPopout(threadRef);
-        else await openThreadPopout(threadRef);
+        if (!poppedOut) return popOutThread(threadRef);
+        closeThreadPopout(threadRef);
+        void router.navigate({
+          to: "/$environmentId/$threadId",
+          params: buildThreadRouteParams(threadRef),
+        });
       },
     };
   };

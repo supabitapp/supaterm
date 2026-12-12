@@ -1,6 +1,7 @@
 import type { DesktopBridge } from "@supaterm/contracts";
 
 import { registerMenuAction } from "../shortcuts/dispatcher";
+import { focusedThreadPopout } from "../threadPopoutStore";
 
 export const DESKTOP_PASTE_AS_TEXT_EVENT = "supaterm:paste-as-text";
 
@@ -10,7 +11,11 @@ export function installDesktopPasteAsText(
   target: EventTarget,
 ): () => void {
   return registerMenuAction("paste-as-text", () => {
-    target.dispatchEvent(new Event(DESKTOP_PASTE_AS_TEXT_EVENT));
-    void bridge?.pasteAsText();
+    const popout = focusedThreadPopout();
+    const focused = popout
+      ? (popout.window.document.activeElement ?? popout.window)
+      : (document.activeElement ?? target);
+    focused.dispatchEvent(new Event(DESKTOP_PASTE_AS_TEXT_EVENT, { bubbles: true }));
+    void bridge?.pasteAsText(popout?.name);
   });
 }

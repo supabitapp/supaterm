@@ -18,7 +18,7 @@ const CITATION_HIGHLIGHT_TOTAL_MS =
 const CITATION_HIGHLIGHT_OPACITY = "--assistant-citation-highlight-opacity";
 const CITATION_HIGHLIGHT_PEAK = 0.45;
 const COMMENT_HIGHLIGHT_NAME = "supaterm-assistant-citation-comment";
-/** On the root while a comment quote is painted; its `::highlight` rule matches only under it. */
+/** The body belongs to this window. A pop-out mirrors the main window's root attributes. */
 const COMMENT_HIGHLIGHT_MARKER = "data-citation-comment-highlights";
 
 export function observeAssistantCitationCommentSource({
@@ -31,7 +31,9 @@ export function observeAssistantCitationCommentSource({
   onUnavailable: () => void;
 }): () => void {
   const { source, range, viewport } = anchor;
-  const registry = typeof CSS !== "undefined" ? CSS.highlights : undefined;
+  const view = source.ownerDocument.defaultView;
+  const registry = view?.CSS?.highlights;
+  const body = source.ownerDocument.body;
   let highlight: Highlight | null = null;
   let stopped = false;
   const observer = new MutationObserver((records) => {
@@ -47,7 +49,7 @@ export function observeAssistantCitationCommentSource({
     highlight.delete(range);
     if (highlight.size === 0 && registry?.get(COMMENT_HIGHLIGHT_NAME) === highlight) {
       registry.delete(COMMENT_HIGHLIGHT_NAME);
-      document.documentElement.removeAttribute(COMMENT_HIGHLIGHT_MARKER);
+      body.removeAttribute(COMMENT_HIGHLIGHT_MARKER);
     }
   };
   const unavailable = () => {
@@ -78,13 +80,13 @@ export function observeAssistantCitationCommentSource({
   };
 
   if (!validate(false)) return dispose;
-  if (typeof Highlight !== "undefined" && registry) {
+  if (view?.Highlight && registry) {
     const existing = registry.get(COMMENT_HIGHLIGHT_NAME);
-    highlight = existing ?? new Highlight();
+    highlight = existing ?? new view.Highlight();
     highlight.add(range);
     if (!existing) {
       registry.set(COMMENT_HIGHLIGHT_NAME, highlight);
-      document.documentElement.setAttribute(COMMENT_HIGHLIGHT_MARKER, "");
+      body.setAttribute(COMMENT_HIGHLIGHT_MARKER, "");
     }
   }
   observer.observe(viewport, { childList: true, subtree: true, characterData: true });
@@ -124,7 +126,9 @@ function observeAssistantCitationSource({
   if (activation.dismissed) return;
   const scrollNode = list.getScrollableNode();
   if (!(scrollNode instanceof HTMLElement)) return;
-  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const view = root.ownerDocument.defaultView ?? window;
+  const reducedMotion = view.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const registry = view.CSS?.highlights;
   let highlighted: Highlight | null = null;
   let ownedRange: Range | null = null;
   let selected: { range: Range; snapshot: Range } | null = null;
@@ -142,8 +146,8 @@ function observeAssistantCitationSource({
     selected.range.endContainer === selected.snapshot.endContainer &&
     selected.range.endOffset === selected.snapshot.endOffset;
   const clear = () => {
-    if (highlighted && CSS.highlights.get("supaterm-assistant-citation") === highlighted) {
-      CSS.highlights.delete("supaterm-assistant-citation");
+    if (highlighted && registry?.get("supaterm-assistant-citation") === highlighted) {
+      registry.delete("supaterm-assistant-citation");
     }
     highlighted = null;
     ownedRange = null;
@@ -234,9 +238,9 @@ function observeAssistantCitationSource({
       finishHighlight();
       return;
     }
-    if (typeof Highlight !== "undefined" && typeof CSS !== "undefined" && CSS.highlights) {
-      highlighted = new Highlight(range);
-      CSS.highlights.set("supaterm-assistant-citation", highlighted);
+    if (view.Highlight && registry) {
+      highlighted = new view.Highlight(range);
+      registry.set("supaterm-assistant-citation", highlighted);
       ownedRange = range;
       root.dataset.citationHighlighted = "true";
     } else {
@@ -289,8 +293,8 @@ function observeAssistantCitationSource({
     }
   };
   const schedule = () => {
-    if (frame !== null) cancelAnimationFrame(frame);
-    frame = requestAnimationFrame(highlight);
+    if (frame !== null) view.cancelAnimationFrame(frame);
+    frame = view.requestAnimationFrame(highlight);
   };
   const observer = new MutationObserver((records) => {
     const rangeMoved =
@@ -340,7 +344,7 @@ function observeAssistantCitationSource({
     stopped = true;
     cancelScroll();
     pulseAnimation?.cancel();
-    if (frame !== null) cancelAnimationFrame(frame);
+    if (frame !== null) view.cancelAnimationFrame(frame);
     observer.disconnect();
     stopObservingResize();
     for (const stop of unsubscribe) stop();

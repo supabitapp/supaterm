@@ -7,6 +7,8 @@ import { foldSearchText } from "@supaterm/shared/path";
 import { T, useGT } from "gt-react";
 import { SearchIcon, TriangleAlertIcon } from "@supaterm/icons";
 import { useRef, useState } from "react";
+import { useOwnerWindow } from "~/lib/ownerWindow";
+import { textDirection } from "~/textDirection";
 
 import { m } from "../../i18n/messages";
 import { useProject, useProjects, useThreadShell } from "../../state/entities";
@@ -18,6 +20,7 @@ import {
   type ThreadWorkspaceDialogRequest,
 } from "../../state/threadWorkspace";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { DialogWindow } from "../DialogWindow";
 import { Button } from "../ui/button";
 import {
   Dialog,
@@ -49,6 +52,7 @@ export function MissingWorkspaceWarning({
   readonly onCheck: () => void;
 }) {
   const gt = useGT();
+  const view = useOwnerWindow();
   return (
     <div className="chat-content-lane py-3">
       <Alert variant="warning" size="compact" controlAlignment="first-line">
@@ -63,12 +67,13 @@ export function MissingWorkspaceWarning({
               <>
                 <Button
                   size="xs"
-                  onClick={() =>
+                  onClick={() => {
+                    if (view !== window) void window.desktopBridge?.revealWindow();
                     openThreadWorkspaceDialog(
                       thread,
                       changeProject ? "project-directory" : "directory",
-                    )
-                  }
+                    );
+                  }}
                 >
                   {changeProject ? <T>Change project folder</T> : <T>Choose folder</T>}
                 </Button>
@@ -94,15 +99,9 @@ export function MissingWorkspaceWarning({
 export function ThreadWorkspaceDialogHost() {
   const request = useAtomValue(threadWorkspaceDialogAtom);
   return request === null ? null : (
-    <ThreadWorkspaceDialog
-      key={JSON.stringify([
-        request.thread.environmentId,
-        request.thread.threadId,
-        request.mode,
-        request.projectId,
-      ])}
-      request={request}
-    />
+    <DialogWindow key={request.id} onWindowClosed={() => closeThreadWorkspaceDialog(request)}>
+      <ThreadWorkspaceDialog request={request} />
+    </DialogWindow>
   );
 }
 
@@ -250,7 +249,12 @@ function ThreadWorkspaceDialog({ request }: { readonly request: ThreadWorkspaceD
                   >
                     <Radio value={project.id} />
                     <span className="min-w-0">
-                      <span className="block text-sm font-medium">{project.title}</span>
+                      <span
+                        className="block text-sm font-medium"
+                        dir={textDirection(project.title)}
+                      >
+                        {project.title}
+                      </span>
                       <span className="block break-all font-mono text-xs text-muted-foreground">
                         {project.workspaceRoot}
                       </span>

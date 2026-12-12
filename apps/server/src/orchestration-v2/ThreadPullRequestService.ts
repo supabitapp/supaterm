@@ -1,6 +1,5 @@
 import {
   CommandId,
-  isListedThreadLineage,
   type OrchestrationProjectShell,
   type OrchestrationV2DomainEvent,
   type OrchestrationV2ThreadShell,
@@ -146,15 +145,11 @@ export const make = Effect.gen(function* () {
     }
   };
 
-  /**
-   * A sweep for one thread reads only that thread, not every thread.
-   * Finished runs and checkpoints queue one of these each. A sweep over all
-   * threads reads only active, open ones, since discovery skips the rest;
-   * backfill looks up done threads, so its passes read every active thread.
-   */
   const readThreadSnapshot = ({ threadId, backfill }: RefreshRequest) =>
     orchestrator.getPullRequestSnapshot(
-      threadId === null ? { openOnly: !(backfill || pendingBackfill.size > 0) } : { threadId },
+      threadId === null
+        ? { listedOnly: true, openOnly: !(backfill || pendingBackfill.size > 0) }
+        : { threadId },
     );
 
   // The tracked repositories a thread changed each have their own branch, so an open pull
@@ -234,16 +229,10 @@ export const make = Effect.gen(function* () {
   const synchronize = Effect.fn("ThreadPullRequestServiceV2.synchronize")(function* (
     request: RefreshRequest,
   ) {
-    const [threadSnapshot, projectShells] = yield* Effect.all([
+    const [{ threads: snapshotThreads, snapshotSequence }, projectShells] = yield* Effect.all([
       readThreadSnapshot(request),
       projectStore.listShells(),
     ]);
-    // Subagents refresh after their own runs, and side chats share their parent's links;
-    // sweeping either costs a lookup each per minute.
-    const snapshotThreads =
-      request.threadId === null
-        ? threadSnapshot.threads.filter((thread) => isListedThreadLineage(thread.lineage))
-        : threadSnapshot.threads;
     const projects = new Map(projectShells.map((project) => [project.id, project]));
     const nowMs = DateTime.toEpochMillis(yield* DateTime.now);
     if (request.backfill) {
@@ -474,7 +463,7 @@ export const make = Effect.gen(function* () {
                   commandId: CommandId.make(`server:thread-pull-request:${thread.id}:${uuid}`),
                   threadId: thread.id,
                   projectId: project.id,
-                  snapshotSequence: threadSnapshot.snapshotSequence,
+                  snapshotSequence,
                   expected: {
                     workspaceRoot: project.workspaceRoot,
                     branch: thread.branch,

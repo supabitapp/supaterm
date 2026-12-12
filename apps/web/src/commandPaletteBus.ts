@@ -6,6 +6,7 @@ import {
   isCommandPaletteMounted,
   isCommandPalettePopupMounted,
 } from "./commandPaletteStore";
+import { focusedThreadPopout } from "./threadPopoutStore";
 
 export interface CommandPaletteLinkedThreads {
   readonly environmentId: EnvironmentId;
@@ -24,6 +25,7 @@ export function openCommandPalette(detail: CommandPaletteOpenDetail = {}): void 
   // With no palette on screen (e.g. /pair) the request is dropped; kept in the
   // store, it would pop a stale palette once the app shell mounts.
   if (!isCommandPaletteMounted()) return;
+  if (focusedThreadPopout()) void window.desktopBridge?.revealWindow();
   if (detail.open === "new-thread-in") {
     dispatchCommandPalette({ _tag: "OpenNewThreadIn" });
   } else if (detail.open === "add-project") {
@@ -43,6 +45,6 @@ export function openCommandPalette(detail: CommandPaletteOpenDetail = {}): void 
 }
 
 /** True while the palette popup is on screen, including its closing animation. */
-export function isCommandPaletteOpen(): boolean {
-  return isCommandPalettePopupMounted();
+export function isCommandPaletteOpen(view?: Window): boolean {
+  return (view === undefined || view === window) && isCommandPalettePopupMounted();
 }

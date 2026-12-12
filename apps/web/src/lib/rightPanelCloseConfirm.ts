@@ -54,17 +54,19 @@ export function agentControlledBrowserCloseConfirmation(
 export async function confirmRightPanelSurfacesClose(
   surfaces: readonly RightPanelSurface[],
   context: {
+    readonly view: Window;
     readonly desktopByTabId: BrowserControllersByTabId;
     readonly terminalCloseTarget: (terminalId: string) => TerminalCloseTarget;
   },
 ) {
   const browserMessage = agentControlledBrowserCloseConfirmation(surfaces, context.desktopByTabId);
-  if (browserMessage && !(await confirmClose(browserMessage))) return false;
+  if (browserMessage && !(await confirmClose(browserMessage, context.view))) return false;
   return confirmTerminalClose(
     surfaces.flatMap((surface) =>
       surface.kind === "terminal"
         ? surface.terminalIds.map((terminalId) => context.terminalCloseTarget(terminalId))
         : [],
     ),
+    context.view,
   );
 }

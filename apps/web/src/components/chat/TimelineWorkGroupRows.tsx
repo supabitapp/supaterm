@@ -56,7 +56,7 @@ import { type LegendListRef, LegendList } from "@legendapp/list/react";
 import { workEntryDisplayIndicatesToolFailure } from "../../session-logic";
 import ChatMarkdown from "../ChatMarkdown";
 import { assetMediaActionsSource } from "./ChatMarkdownMedia";
-import { ShrinkIcon, XIcon } from "@supaterm/icons";
+import { ChevronDownIcon, ChevronRightIcon, ShrinkIcon, XIcon } from "@supaterm/icons";
 import { Button } from "../ui/button";
 import { getVirtualizedScrollFadeClassName } from "../ui/scroll-area";
 import { Popover, PopoverTrigger, PopoverPopup } from "../ui/popover";
@@ -66,7 +66,7 @@ import { WorktreeSetupCard } from "./WorktreeSetupCard";
 import { cn } from "~/lib/utils";
 import type { TimestampFormat } from "@supaterm/contracts/settings";
 import { WORK_GROUP_CLOSE_MS, WORK_GROUP_OPEN_MS } from "./workGroupDisclosure";
-import { T, useGT, useMessages } from "gt-react";
+import { T, useGT, useMessages, plural, part } from "gt-react";
 
 export const WorkGroupSection = memo(function WorkGroupSection({
   anchorKey,
@@ -116,8 +116,8 @@ export const WorkGroupSection = memo(function WorkGroupSection({
   );
 });
 
-const compactWorkEntryHeight = 24;
-const workGroupOverflowAllowance = 2 * compactWorkEntryHeight;
+const groupedWorkEntryHeight = 28;
+const workGroupOverflowAllowance = 2 * groupedWorkEntryHeight;
 const workGroupOverflowAllowanceVar = "--work-group-overflow-allowance";
 
 // Outlasts the collapsible panel's 150ms close.
@@ -215,7 +215,7 @@ function ExpandedWorkGroupEntries({
         ? 0
         : Math.max(
             0,
-            (state.sizes.get(entryId) ?? compactWorkEntryHeight) - compactWorkEntryHeight,
+            (state.sizes.get(entryId) ?? groupedWorkEntryHeight) - groupedWorkEntryHeight,
           );
     let height = 0;
     for (const entryId of viewState.expandedEntries) height += roomFor(entryId);
@@ -313,7 +313,9 @@ function ExpandedWorkGroupEntries({
   }, [updateScrollFades]);
 
   const renderEntry = ({ item }: { item: TimelineWorkEntry }) => (
-    <SimpleWorkEntryRow key={item.id} workEntry={item} workspaceRoot={workspaceRoot} />
+    <div className="min-h-7">
+      <SimpleWorkEntryRow key={item.id} workEntry={item} workspaceRoot={workspaceRoot} />
+    </div>
   );
 
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- reads expanded row sizes from LegendList's measured state after layout
@@ -328,7 +330,7 @@ function ExpandedWorkGroupEntries({
           extraData={workspaceRoot}
           keyExtractor={workEntryKey}
           renderItem={renderEntry}
-          estimatedItemSize={compactWorkEntryHeight}
+          estimatedItemSize={groupedWorkEntryHeight}
           drawDistance={240}
           recycleItems
           {...(initialScrollIndex ? { initialScrollIndex } : {})}
@@ -365,21 +367,76 @@ function ExpandedWorkGroupEntries({
 
 const workEntryKey = (entry: TimelineWorkEntry) => entry.id;
 
-export function WorkingTimelineRow() {
+export function WorkDisclosure({
+  expanded,
+  loading,
+  onToggle,
+  agents,
+  label,
+}: {
+  expanded: boolean;
+  loading?: boolean;
+  onToggle: () => void;
+  agents: Extract<TimelineRow, { kind: "turn-fold" }>["agents"];
+  label: ReactNode;
+}) {
+  const gt = useGT();
+  const count = agents?.running ?? 0;
+  const Chevron = expanded ? ChevronDownIcon : ChevronRightIcon;
+  return (
+    <button
+      type="button"
+      aria-expanded={expanded}
+      onClick={onToggle}
+      aria-busy={loading}
+      className="flex min-w-0 cursor-pointer select-none items-center gap-1 rounded-md px-1 text-sm leading-relaxed text-muted-foreground tabular-nums transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
+    >
+      <span>
+        {label}
+        {!expanded && count > 0 ? (
+          <>
+            {" "}
+            ·{" "}
+            {gt`${plural({ count }, { one: part`${{ count }} active agent`, other: part`${{ count }} active agents` })}`}
+          </>
+        ) : null}
+      </span>
+      <Chevron className="size-3.5 shrink-0" />
+    </button>
+  );
+}
+
+export function WorkingTimelineRow({ row }: { row?: Extract<TimelineRow, { kind: "working" }> }) {
+  const { onToggleWorkGroup } = use(TimelineRowCtx);
+  const agents = row?.agents;
   const { isCompacting, compactionStartedAt, worktreeSetupLabel, backgroundWorktreeSetup } =
     use(TimelineRowActivityCtx);
   const label = worktreeSetupLabel ? (
     <T>Setting up worktree…</T>
   ) : isCompacting ? (
     <CompactingLabel startedAt={compactionStartedAt} />
+  ) : agents ? (
+    <T>Working</T>
   ) : null;
   if (!label && !backgroundWorktreeSetup) return null;
   return (
     <TimelineRowExit exiting={worktreeSetupLabel === "exiting"}>
       <div className="pb-1.5">
         <div className="border-b border-border/60 pb-2 pt-1">
-          <div className="flex h-6 min-w-0 items-baseline gap-2 px-1 text-sm leading-relaxed text-muted-foreground">
-            {label ? (
+          <div
+            className={cn(
+              "flex min-w-0 gap-2 text-sm leading-relaxed text-muted-foreground",
+              agents ? "min-h-6 items-center" : "h-6 items-baseline px-1",
+            )}
+          >
+            {agents ? (
+              <WorkDisclosure
+                label={label}
+                expanded={agents.expanded}
+                agents={agents}
+                onToggle={() => onToggleWorkGroup(agents.groupId, row.id)}
+              />
+            ) : label ? (
               <span
                 ref={observeVisibleAnimation}
                 className="relative shrink-0 overflow-hidden whitespace-nowrap"
@@ -714,7 +771,7 @@ export function LiveWorkEntryTimelineRow({
                     text={escapeAsterisksOutsideMath(thoughtLine)}
                     cwd={ctx.markdownCwd}
                     parseRawHtml={false}
-                    extraRemarkPlugins={thoughtPreviewPlugins(gt`Thought`)}
+                    extraRemarkPlugins={thoughtPreviewPlugins(gt`Thought`, "text")}
                   />
                 </span>
               }

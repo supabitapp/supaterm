@@ -9,6 +9,7 @@ import {
   type ShortcutMatchContext,
 } from "../keybindings";
 import { isEditableFocused } from "../lib/editableFocus";
+import { eventDocument } from "../lib/ownerWindow";
 import { isPreviewFocused } from "../lib/previewFocus";
 import { isTerminalFocused } from "../lib/terminalFocus";
 import { isModelPickerOpen } from "../modelPickerVisibility";
@@ -80,11 +81,12 @@ const hears = (scope: { readonly options: Pick<CommandScopeOptions, "view"> }, v
 const isKeybindingCommand = Schema.is(KeybindingCommand);
 
 function readFocusContext(event: KeyboardEvent): Partial<ShortcutMatchContext> {
+  const doc = eventDocument(event);
   return {
-    terminalFocus: isTerminalFocused(),
-    previewFocus: isPreviewFocused(),
+    terminalFocus: isTerminalFocused(doc),
+    previewFocus: isPreviewFocused(doc),
     editableFocus: isEditableFocused(event.target),
-    modelPickerOpen: isModelPickerOpen(),
+    modelPickerOpen: isModelPickerOpen(doc),
   };
 }
 
@@ -123,6 +125,7 @@ const BLOCKED_BY_OPEN_LAYER: ReadonlySet<KeybindingCommand> = new Set([
   "terminal.toggle",
   "thread.mark-done",
   "thread.pin",
+  "thread.popout",
   "thread.regenerateTitle",
 ]);
 // The narrow right panel renders as a sheet-popup, so it must not block closing or toggling itself.
@@ -301,6 +304,19 @@ export function registerCommands(
     },
     options.view,
   );
+}
+
+export function runMainWindowCommand(
+  command: KeybindingCommand,
+  invocation: CommandInvocation,
+): boolean {
+  for (let index = globalScopes.length - 1; index >= 0; index -= 1) {
+    const scope = globalScopes[index];
+    if (!scope || scope.options.view !== undefined || !scope.owns(command) || !isLive(scope))
+      continue;
+    if (scope.run(command, invocation) !== false) return true;
+  }
+  return false;
 }
 
 /**

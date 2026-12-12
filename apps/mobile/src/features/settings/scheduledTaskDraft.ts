@@ -1,3 +1,4 @@
+import * as Equal from "effect/Equal";
 import { scheduledTaskThreadMode } from "@supaterm/contracts";
 import type {
   ModelSelection,
@@ -257,5 +258,70 @@ export function editDraft(task: ScheduledTask): ScheduledTaskDraft {
     enabled: task.enabled,
     runtimeMode: task.runtimeMode,
     gateScript: task.gateScript ?? "",
+  };
+}
+
+const DESTINATION_FIELDS = ["projectId", "threadId", "threadMode"] as const;
+const WORKSPACE_FIELDS = [
+  "workspace",
+  "baseRef",
+  "repositories",
+  "checkoutPath",
+  "startFromOrigin",
+] as const;
+
+function rebaseFields<T extends object>(
+  initial: T,
+  current: T,
+  remote: T,
+  groups: ReadonlyArray<ReadonlyArray<keyof T>>,
+) {
+  const nextInitial = { ...initial };
+  const nextCurrent = { ...current };
+  for (const group of groups) {
+    if (group.some((key) => !Equal.equals(initial[key], current[key]))) continue;
+    for (const key of group) {
+      nextInitial[key] = remote[key];
+      nextCurrent[key] = remote[key];
+    }
+  }
+  return { initial: nextInitial, current: nextCurrent };
+}
+
+export function rebaseScheduledTaskDraft(
+  initial: ScheduledTaskDraft,
+  current: ScheduledTaskDraft,
+  task: ScheduledTask,
+) {
+  const remote = editDraft(task);
+  const sameProject =
+    initial.projectId === current.projectId && initial.projectId === remote.projectId;
+  const fields = rebaseFields(initial, current, remote, [
+    ["title"],
+    ["prompt"],
+    ["enabled"],
+    ["runtimeMode"],
+    ["gateScript"],
+    ["modelSelection", "modelSelectionIsExplicit"],
+    ...(sameProject
+      ? [DESTINATION_FIELDS, WORKSPACE_FIELDS]
+      : [[...DESTINATION_FIELDS, ...WORKSPACE_FIELDS]]),
+  ]);
+  const sameMode =
+    initial.schedule.mode === current.schedule.mode &&
+    initial.schedule.mode === remote.schedule.mode;
+  const schedule = sameMode
+    ? rebaseFields(initial.schedule, current.schedule, remote.schedule, [
+        ["timeOfDay"],
+        ["runAt"],
+        ["weekdays"],
+        ["intervalMinutes"],
+      ])
+    : Equal.equals(initial.schedule, current.schedule)
+      ? { initial: remote.schedule, current: remote.schedule }
+      : { initial: initial.schedule, current: current.schedule };
+  return {
+    initial: { ...fields.initial, task, schedule: schedule.initial },
+    current: { ...fields.current, task, schedule: schedule.current },
   };
 }

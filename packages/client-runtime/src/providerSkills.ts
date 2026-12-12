@@ -11,6 +11,7 @@ import {
 import { Atom } from "effect/reactivity";
 
 import { deadlineStore } from "./clock.ts";
+import { getProviderClient } from "./providerClients.ts";
 import { type AtomCommand, runAtomCommand } from "./state/runtime.ts";
 
 export type ProviderSkillSourceKind = "app" | "repo" | "project" | "personal" | "system" | "other";
@@ -61,13 +62,35 @@ export function getProviderSkillsForSlashMenu(
 export function getProviderSlashCommandsForSlashMenu(
   slashCommands: ReadonlyArray<ServerProviderSlashCommand>,
   skills: ReadonlyArray<ServerProviderSkill>,
-): ServerProviderSlashCommand[] {
+  driver: ServerProvider["driver"],
+  showSkillsInSlashMenu = true,
+): ReadonlyArray<ServerProviderSlashCommand> {
+  if (showSkillsInSlashMenu && getProviderClient(driver)?.nativeCommandsShadowSkills) {
+    return slashCommands;
+  }
+
   const skillNames = new Set(
     skills.flatMap((skill) =>
       isProviderSkillUserInvocable(skill) ? [skill.name.trim().toLowerCase()] : [],
     ),
   );
   return slashCommands.filter((command) => !skillNames.has(command.name.trim().toLowerCase()));
+}
+
+export function dedupeSlashMenuItems<
+  T extends {
+    readonly type: string;
+    readonly command?: string | ServerProviderSlashCommand;
+    readonly skill?: ServerProviderSkill;
+  },
+>(items: T[]): T[] {
+  const commands = new Set<string>();
+  for (const item of items) {
+    if (item.type === "provider-slash-command" && typeof item.command === "object") {
+      commands.add(item.command.name.trim().toLowerCase());
+    }
+  }
+  return items.filter((item) => !item.skill || !commands.has(item.skill.name.trim().toLowerCase()));
 }
 
 export function resolveProviderSkillSourceKind(

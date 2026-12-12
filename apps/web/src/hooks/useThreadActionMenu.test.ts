@@ -35,6 +35,7 @@ function recordEffect(action: string) {
   state.completed.resolve();
 }
 
+vi.mock("~/lib/ownerWindow", () => ({ useOwnerWindow: () => window }));
 vi.mock("../components/customSnoozeDialogStore", () => ({
   requestCustomSnooze: async () => ({ snoozedUntil: "2099-01-02T00:00:00Z" }),
 }));
@@ -43,10 +44,6 @@ vi.mock("../components/ThreadGroupDialog", () => ({
   openThreadGroupDialog: vi.fn(),
   ungrouped: vi.fn(),
   useSetThreadGroups: () => vi.fn(),
-}));
-vi.mock("react", () => ({
-  useCallback: (callback: unknown) => callback,
-  useMemo: (factory: () => unknown) => factory(),
 }));
 vi.mock("@tanstack/react-router", () => ({
   useRouter: () => ({ navigate: async () => recordEffect("project-settings") }),
@@ -183,6 +180,7 @@ const createMenu = (options: { readonly onFind?: (threadRef: typeof target) => v
   });
 
 beforeEach(() => {
+  vi.stubGlobal("window", globalThis);
   state.granted = new Set(["primary"]);
   state.effects = [];
   state.latestRun = null;

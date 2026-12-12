@@ -4,14 +4,15 @@ import { TextInput, View } from "react-native";
 import { AppText as Text } from "../../../components/ui/AppText";
 import type { ComposerEditorSelection } from "../../../components/ComposerEditor";
 import {
+  ComposerDictationButton,
   ComposerDictationError,
-  ComposerDictationSessionRow,
-  ComposerDictationStartAction,
-  ComposerDictationToolbar,
-  useDictationAccessibilityFocus,
+  ComposerDictationLevelPill,
+  VoiceWaveform,
 } from "../../voice-input/ComposerDictationControl";
 import type { useVoiceInputController } from "../../voice-input/useVoiceInputController";
 import { resolveVoiceComposerPresentation } from "../../voice-input/voiceInputPresentation";
+
+const FIRST_LINE_HEIGHT = 24;
 
 export function ScheduledTaskPromptField(props: {
   readonly value: string;
@@ -25,14 +26,8 @@ export function ScheduledTaskPromptField(props: {
   const m = useMessages();
   const voice = props.voiceInput;
   const presentation = resolveVoiceComposerPresentation(voice.state, voice.elapsedSeconds, m);
-  const showsDictation = presentation.statusKind === "active";
-  const showsIdleTrigger = voice.isAvailable && !showsDictation;
-  const {
-    startRef: dictationStartRef,
-    finishRef: dictationFinishRef,
-    focusStart,
-    focusFinish,
-  } = useDictationAccessibilityFocus();
+  const phase = voice.state.phase;
+  const dictationCoversDraft = voice.levelDisplay === "inline";
 
   return (
     <View className="gap-2 border-t border-border-subtle px-4 py-3">
@@ -40,45 +35,56 @@ export function ScheduledTaskPromptField(props: {
         <T>Prompt</T>
       </Text>
       <View className="flex-row items-end">
-        <TextInput
-          accessibilityLabel={gt`Prompt`}
-          value={props.value}
-          onChangeText={props.onChange}
-          selection={props.selection}
-          onSelectionChange={({ nativeEvent }) => props.onChangeSelection(nativeEvent.selection)}
-          readOnly={props.disabled || voice.freezesEditor}
-          multiline
-          scrollEnabled
-          textAlignVertical="top"
-          placeholder={gt`What should the agent do each time?`}
-          placeholderTextColorClassName="accent-foreground-muted"
-          className="max-h-40 min-h-24 min-w-0 flex-1 font-sans text-base text-foreground"
-        />
-        {showsIdleTrigger ? (
-          <ComposerDictationStartAction
-            ref={dictationStartRef}
-            state={voice.state}
-            isAvailable={voice.isAvailable}
-            disabled={props.disabled}
-            onStart={voice.start}
-            onCancel={voice.cancel}
-          />
+        {voice.levelDisplay === "floating" ? (
+          <View pointerEvents="none" className="absolute inset-x-0 bottom-full z-10 pb-1">
+            <ComposerDictationLevelPill audioLevels={voice.audioLevels} />
+          </View>
         ) : null}
+        <View className="min-w-0 flex-1">
+          <TextInput
+            accessibilityLabel={gt`Prompt`}
+            accessibilityElementsHidden={dictationCoversDraft}
+            importantForAccessibility={dictationCoversDraft ? "no-hide-descendants" : "auto"}
+            value={props.value}
+            onChangeText={props.onChange}
+            selection={props.selection}
+            onSelectionChange={({ nativeEvent }) => props.onChangeSelection(nativeEvent.selection)}
+            readOnly={props.disabled || voice.freezesEditor}
+            multiline
+            scrollEnabled
+            textAlignVertical="top"
+            placeholder={gt`What should the agent do each time?`}
+            placeholderTextColorClassName="accent-foreground-muted"
+            className="max-h-40 min-h-24 min-w-0 font-sans text-base text-foreground"
+            style={{ opacity: dictationCoversDraft ? 0 : 1 }}
+          />
+          {dictationCoversDraft ? (
+            <View
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+              pointerEvents="none"
+              className="absolute inset-x-0 top-0 flex-row items-center"
+              style={{ height: FIRST_LINE_HEIGHT }}
+            >
+              <VoiceWaveform audioLevels={voice.audioLevels} height={FIRST_LINE_HEIGHT} />
+            </View>
+          ) : null}
+        </View>
+        <ComposerDictationButton
+          state={voice.state}
+          statusLabel={presentation.statusLabel}
+          isAvailable={voice.isAvailable}
+          disabled={props.disabled}
+          onStart={voice.start}
+          onStop={voice.stop}
+          onCancel={voice.cancel}
+        />
       </View>
       <ComposerDictationError
-        error={voice.state.phase === "error" ? voice.state.error : null}
+        error={phase === "error" ? voice.state.error : null}
+        code={voice.state.errorCode}
         onDismiss={voice.cancel}
       />
-      {showsDictation ? (
-        <ComposerDictationToolbar showsDictation onShown={focusFinish} onHidden={focusStart}>
-          <ComposerDictationSessionRow
-            finishRef={dictationFinishRef}
-            presentation={presentation}
-            disabled={props.disabled}
-            voice={voice}
-          />
-        </ComposerDictationToolbar>
-      ) : null}
     </View>
   );
 }

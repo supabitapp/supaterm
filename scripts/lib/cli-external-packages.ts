@@ -29,6 +29,8 @@ const CLI_RUNTIME_EXTERNAL_PREFIXES = [
   "@transcribe-cpp/",
   "koffi",
   "@koromix/",
+  "onnxruntime-node",
+  "onnxruntime-common",
   "@napi-rs/keyring",
   "node-gyp-build",
   "node-addon-api",

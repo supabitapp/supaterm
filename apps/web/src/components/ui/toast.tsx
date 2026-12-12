@@ -37,6 +37,8 @@ import { useThreadRouteTarget } from "~/hooks/useThreadRouteTarget";
 import { useShallow } from "zustand/react/shallow";
 import { useChatPaneStore } from "~/chatPanes/store";
 import { msg, useGT } from "gt-react";
+import { useWorkingThreadPopout } from "~/threadPopoutStore";
+import { PortalContainerContext } from "./portal-container";
 import { SharedTooltipTrigger } from "./shared-tooltip";
 
 export type ThreadToastData = {
@@ -480,8 +482,9 @@ function useActiveThreadRefFromRoute(): ScopedThreadRef | null {
   return null;
 }
 
-/** Threads on screen: the route's, plus the server threads in the other chat panes. */
-function useVisibleThreadRefs(): ReadonlyArray<ScopedThreadRef> {
+function useVisibleThreadRefs(
+  popoutThread: ScopedThreadRef | undefined,
+): ReadonlyArray<ScopedThreadRef> {
   const activeThreadRef = useActiveThreadRefFromRoute();
   const paneThreadRefs = useChatPaneStore(
     useShallow((state) =>
@@ -490,6 +493,7 @@ function useVisibleThreadRefs(): ReadonlyArray<ScopedThreadRef> {
       ),
     ),
   );
+  if (popoutThread) return [popoutThread];
   return activeThreadRef ? [activeThreadRef, ...paneThreadRefs] : paneThreadRefs;
 }
 
@@ -500,10 +504,13 @@ function ThreadToastVisibleAutoDismiss({
   toastId: ToastId;
   dismissAfterVisibleMs: number | undefined;
 }) {
+  const workingWindow = useWorkingThreadPopout()?.window;
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- dismiss timer that pauses on visibilitychange, focus and blur so it only counts visible time
   useEffect(() => {
     if (!dismissAfterVisibleMs || dismissAfterVisibleMs <= 0) return;
     if (typeof window === "undefined" || typeof document === "undefined") return;
+    const view = workingWindow ?? window;
+    const doc = view.document;
 
     let remainingMs = threadToastVisibleTimeoutRemainingMs.get(toastId) ?? dismissAfterVisibleMs;
     let startedAtMs: number | null = null;
@@ -547,7 +554,7 @@ function ThreadToastVisibleAutoDismiss({
     };
 
     const syncTimer = () => {
-      const shouldRun = document.visibilityState === "visible" && document.hasFocus();
+      const shouldRun = doc.visibilityState === "visible" && doc.hasFocus();
       if (shouldRun) {
         start();
         return;
@@ -556,24 +563,28 @@ function ThreadToastVisibleAutoDismiss({
     };
 
     syncTimer();
-    document.addEventListener("visibilitychange", syncTimer);
-    window.addEventListener("focus", syncTimer);
-    window.addEventListener("blur", syncTimer);
+    doc.addEventListener("visibilitychange", syncTimer);
+    view.addEventListener("focus", syncTimer);
+    view.addEventListener("blur", syncTimer);
 
     return () => {
-      document.removeEventListener("visibilitychange", syncTimer);
-      window.removeEventListener("focus", syncTimer);
-      window.removeEventListener("blur", syncTimer);
+      doc.removeEventListener("visibilitychange", syncTimer);
+      view.removeEventListener("focus", syncTimer);
+      view.removeEventListener("blur", syncTimer);
       pause();
       clearTimer();
     };
-  }, [dismissAfterVisibleMs, toastId]);
+  }, [dismissAfterVisibleMs, toastId, workingWindow]);
 
   return null;
 }
 
 const consumeToastEscape: NonNullable<Toast.Root.Props["onKeyDown"]> = (event) => {
-  if (event.key !== "Escape" || !event.currentTarget.contains(document.activeElement)) return;
+  if (
+    event.key !== "Escape" ||
+    !event.currentTarget.contains(event.currentTarget.ownerDocument.activeElement)
+  )
+    return;
   if (event.defaultPrevented || event.nativeEvent.isComposing || event.keyCode === 229)
     return event.preventBaseUIHandler();
   event.preventDefault();
@@ -589,10 +600,22 @@ function ToastProvider({ children, position = "top-right", ...props }: ToastProv
   );
 }
 
+function ToastWindowPortal({
+  container,
+  ...props
+}: Omit<Toast.Portal.Props, "container"> & { container: HTMLElement | undefined }) {
+  return (
+    <PortalContainerContext value={container}>
+      <Toast.Portal container={container} {...props} />
+    </PortalContainerContext>
+  );
+}
+
 function Toasts({ position }: { position: ToastPosition }) {
+  const workingPopout = useWorkingThreadPopout();
   const gt = useGT();
   const { toasts } = Toast.useToastManager<ThreadToastData>();
-  const visibleThreadRefs = useVisibleThreadRefs();
+  const visibleThreadRefs = useVisibleThreadRefs(workingPopout?.threadRef);
   const isTop = position.startsWith("top");
   const visibleToasts = toasts.filter((toast) =>
     shouldRenderThreadScopedToast(toast.data, visibleThreadRefs),
@@ -610,7 +633,7 @@ function Toasts({ position }: { position: ToastPosition }) {
   }, [toasts]);
 
   return (
-    <Toast.Portal data-slot="toast-portal">
+    <ToastWindowPortal data-slot="toast-portal" container={workingPopout?.popups}>
       <Toast.Viewport
         aria-label={gt({ context: "screen reader name of the toast area" })`Notifications`}
         className={cn(
@@ -740,7 +763,7 @@ function Toasts({ position }: { position: ToastPosition }) {
           );
         })}
       </Toast.Viewport>
-    </Toast.Portal>
+    </ToastWindowPortal>
   );
 }
 
@@ -754,12 +777,13 @@ function AnchoredToastProvider({ children, ...props }: Toast.Provider.Props) {
 }
 
 function AnchoredToasts() {
+  const workingPopout = useWorkingThreadPopout();
   const gt = useGT();
   const { toasts } = Toast.useToastManager<ThreadToastData>();
-  const visibleThreadRefs = useVisibleThreadRefs();
+  const visibleThreadRefs = useVisibleThreadRefs(workingPopout?.threadRef);
 
   return (
-    <Toast.Portal data-slot="toast-portal-anchored">
+    <ToastWindowPortal data-slot="toast-portal-anchored" container={workingPopout?.popups}>
       <Toast.Viewport
         aria-label={undefined}
         className="outline-none"
@@ -774,7 +798,10 @@ function AnchoredToasts() {
             const bodyDescriptor = deriveToastBodyDescriptor(toast);
             const { stackedActionLayout, inlineContentEndPad } = bodyDescriptor;
 
-            if (!positionerProps?.anchor) {
+            if (
+              positionerProps?.anchor?.ownerDocument !==
+              (workingPopout?.window.document ?? document)
+            ) {
               return null;
             }
 
@@ -846,7 +873,7 @@ function AnchoredToasts() {
             );
           })}
       </Toast.Viewport>
-    </Toast.Portal>
+    </ToastWindowPortal>
   );
 }
 

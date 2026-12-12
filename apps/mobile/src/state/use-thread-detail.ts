@@ -1,7 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { PendingThreadRequests } from "@supaterm/client-runtime/state/thread-requests";
 import { deriveReportedModelSelection } from "@supaterm/client-runtime/state/thread-execution";
-import type { ThreadTurnSubagents } from "@supaterm/client-runtime/state/thread-subagents";
 import type { EnvironmentThreadStructure } from "@supaterm/client-runtime/state/models";
 import type { EnvironmentThread } from "@supaterm/client-runtime/state/shell";
 import type {
@@ -69,7 +68,6 @@ export function useSelectedThreadProjection(): EnvironmentThread | null {
 const selectReportedModelSelection = (thread: EnvironmentThread | null) =>
   thread === null ? null : deriveReportedModelSelection(thread.projection);
 const EMPTY_QUEUED_COUNT_ATOM = Atom.make(0);
-const EMPTY_TURN_SUBAGENTS_ATOM = Atom.make<ThreadTurnSubagents | null>(null);
 
 export function useThreadReportedModelSelection(ref: ScopedThreadRef | null) {
   return useAtomValue(
@@ -86,12 +84,7 @@ export function useSelectedThreadComposerMetadata() {
       ? EMPTY_QUEUED_COUNT_ATOM
       : environmentThreadDetails.queuedCountAtom(selectedThreadRef),
   );
-  const turnSubagents = useAtomValue(
-    selectedThreadRef === null
-      ? EMPTY_TURN_SUBAGENTS_ATOM
-      : environmentThreadDetails.turnSubagentsAtom(selectedThreadRef),
-  );
-  return { reportedModelSelection, queuedCount, turnSubagents };
+  return { reportedModelSelection, queuedCount };
 }
 
 function useThreadVisibleTurnItems(

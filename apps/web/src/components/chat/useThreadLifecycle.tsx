@@ -52,6 +52,10 @@ import { isInOpenProjectList } from "../ProjectPinButton";
 import { titleRegenerationToast } from "../threadTitleRegenerationToast";
 import { newMessageId } from "~/lib/utils";
 import { buildThreadRouteParams } from "../../threadRoutes";
+import { getClientSettings } from "../../hooks/useSettings";
+import { useOwnerWindow } from "../../lib/ownerWindow";
+import { popOutThread, useReturnToMainWindow } from "../../threadPopoutActions";
+import { threadPopoutsSupported } from "../../threadPopoutStore";
 import { composerDraftHasUserContent, useComposerDraftStore } from "../../composerDraftStore";
 import { useEnvironmentScope, useEnvironmentScopeDenied } from "~/state/session";
 import { threadEnvironment } from "../../state/threads";
@@ -87,7 +91,7 @@ import { useForceStopThread } from "./useForceStopThread";
 import { useAtomValue } from "@effect/atom-react";
 import { Atom } from "effect/reactivity";
 import { environmentThreadDetails } from "../../state/threads";
-import { openSideThread } from "../../lib/sideThreadNavigation";
+import { useOpenSideThread } from "../../lib/sideThreadNavigation";
 import { sideThreadPairOf, type SideThreadOpenIntent } from "@supaterm/client-runtime/side-thread";
 import { msg, useGT, useMessages } from "gt-react";
 import { m } from "~/i18n/messages";
@@ -186,6 +190,9 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
     scrollToEnd,
   } = input;
   const navigate = useNavigate();
+  const view = useOwnerWindow();
+  const openSideThread = useOpenSideThread();
+  const returnToMainWindow = useReturnToMainWindow();
   const router = useRouter();
   const canWriteSourceControl = useEnvironmentScope(environmentId, AuthSourceControlWriteScope);
   const canTriageThread = !useEnvironmentScopeDenied(environmentId, AuthOrchestrationOperateScope);
@@ -489,7 +496,7 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
       if (
         generation !== openRelatedThreadGenerationRef.current ||
         currentRouteThreadKeyRef.current !== routeThreadKey ||
-        router.latestLocation !== location
+        (view === window && router.latestLocation !== location)
       ) {
         return;
       }
@@ -508,7 +515,6 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
         threadRef,
         pair: { parentRef: threadRef, childRef: scopeThreadRef(environmentId, activeThread.id) },
         intent: intent ?? "primary",
-        navigate,
       });
       return;
     }
@@ -520,7 +526,11 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
         : null,
     );
     if (intent || pair) {
-      openSideThread({ threadRef, pair, intent: intent ?? "primary", navigate });
+      openSideThread({
+        threadRef,
+        pair,
+        intent: intent ?? "primary",
+      });
       return;
     }
     void navigate({
@@ -705,7 +715,7 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
         void handleReopenActiveThread();
         return;
       }
-      if (markDoneAndAdvance(activeThreadRef)) return;
+      if (view === window && markDoneAndAdvance(activeThreadRef)) return;
       void markThreadDone(activeThreadRef).then(
         toastThreadActionFailure(gt`Failed to mark thread as Done`),
       );
@@ -722,6 +732,16 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
           activeThreadPinned ? m(msg("Failed to unpin thread")) : m(msg("Failed to pin thread")),
         ),
       );
+    },
+    // In the main window it opens the thread's own window; in that window it is the way back.
+    "thread.popout": ({ repeat }) => {
+      // An unsent draft has no thread to move.
+      if (!threadPopoutsSupported || !activeThreadShell || !activeThreadRef) return false;
+      if (returnToMainWindow === null && !getClientSettings().threadPopoutWindowsEnabled)
+        return false;
+      if (repeat) return;
+      if (returnToMainWindow) returnToMainWindow();
+      else popOutThread(activeThreadRef);
     },
     "thread.regenerateTitle": ({ repeat }) => {
       if (!readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)) return false;

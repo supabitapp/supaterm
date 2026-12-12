@@ -51,6 +51,17 @@
     " não permite comandos de layout de worktree de projetos."
   ],
   "8c98e3bc48894bde": ["A política de ", ["organization"], " não permite ambientes vinculados."],
+  "b24be965174bad03": [
+    "Preparar o contexto enquanto o agente trabalha com ",
+    ["codex"],
+    ", ",
+    ["claude"],
+    " ou ",
+    ["pi"],
+    ". ",
+    ["codex"],
+    " requer compactação remota v2 e aplica as mudanças no próximo turno."
+  ],
   "d7bdf02787f3c1b2": ["A política da sua organização não permite o provedor ", ["label"], "."],
   "d97bd583d69dc5a9": [
     "A política de ",
@@ -2620,8 +2631,8 @@
   "59430e4405eec7ab": "O controle do dispositivo expirou. A posição é desconhecida.",
   "2b41a424f788328f": "O dispositivo está desconectado.",
   "45c06d42b030924a": "O controle do dispositivo falhou. A posição é desconhecida.",
-  "8bf1ca24166bd111": ["Concessão do dispositivo encerrada: ", ["reason"]],
   "e76a38e390ab5ba8": "encerrada",
+  "8bf1ca24166bd111": ["Concessão do dispositivo encerrada: ", ["reason"]],
   "6c373bba6ca49e44": "Nenhum vídeo recebido do dispositivo. Reconecte para tentar novamente.",
   "e52ff92016010426": "Não foi possível receber o stream do dispositivo. Reconecte para tentar novamente.",
   "e742d2efbebae9a4": "Não foi possível exibir o stream do dispositivo. Reconecte para tentar novamente.",
@@ -3396,33 +3407,14 @@
   "8d962e28492f3fd6": [["minutes"], " min"],
   "410d2dafa1c24692": [["hours"], "h"],
   "82e06f1c9780e8ed": [["days"], "d"],
-  "435de8cfdaf4f8f6": [
-    [
-      "total",
-      "plural",
-      {
-        "one": [["live"], " de ", ["total"], " agente trabalhando"],
-        "other": [["live"], " de ", ["total"], " agentes trabalhando"]
-      }
-    ]
-  ],
-  "ad6b5423bbb6cb6e": [["count"], " concluídas"],
-  "c43922e0a902aa45": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " agente concluído"],
-        "other": [["count"], " agentes concluídos"]
-      }
-    ]
-  ],
   "714fc58594f960e9": [["seconds"], "s"],
   "87bf9917a9349f91": [["hours"], " h ", ["minutes"], " min"],
   "e45dcf348dd8213e": "Esta conexão não pode alterar threads.",
   "5469a6d5a9a022fa": "Disponível quando a thread principal estiver ociosa.",
   "b5693089aafc77a2": "Disponível após uma resposta concluída.",
   "7ac271fd763812bc": "Mensagem na fila",
+  "d01cbbcbbb3545c6": "Mover para cima",
+  "020d18c320e5dd3f": "Mover para baixo",
   "45fefda8ed839d5d": "Não foi possível sincronizar a thread.",
   "da591440b6b0d949": "Não foi possível carregar a atividade anterior.",
   "716d2957c562c136": "O histórico de trabalho mudou. Tente carregá-lo novamente.",
@@ -5207,6 +5199,7 @@
       }
     ]
   ],
+  "eaf3beb8101eccd9": "Nenhuma opção selecionada",
   "49b406b255637447": "Pré-visualização limitada a arquivos com menos de 50 MB.",
   "ad271893f311ae30": "Este arquivo compactado contém mais de 2.048 entradas.",
   "81cddad25a0e45f4": "Um caminho do arquivo compactado é longo demais para pré-visualizar.",
@@ -5695,6 +5688,7 @@
   "6218c3fb8624cbcd": "Só notificações",
   "763ad513af5fa9d2": "Só som",
   "9dd3469b2a5a9163": "Notificações com som",
+  "1fc9a5b50f2757e7": "Não foi possível abrir a janela da thread",
   "19b2e495ea84d16a": "Carregando mensagens...",
   "4998b32b94fbd13b": "Sincronizando mensagens...",
   "b93a0fc300745519": "Não foi possível sincronizar as mensagens",
@@ -5734,6 +5728,8 @@
   "39616a09efe97827": "Padrão",
   "46869d51bf04342d": "Travar proporção",
   "7dbe0ec516217751": "Destravar proporção",
+  "9bcd5d376f71671d": "Esta aba do navegador está na janela principal",
+  "8d5cae422ef84b98": "Voltar para a janela principal para ver o navegador",
   "ccb938b1de43bad1": [["label"], ". Use as setas para redimensionar."],
   "8fef72f17b8b2003": "Redimensionar a viewport do navegador pela borda esquerda",
   "4273d02029fb65eb": "Redimensionar a viewport do navegador pela borda direita",
@@ -5786,9 +5782,7 @@
   "20c069b809e4e583": "Dividir à esquerda",
   "fd3cae74f96bbb15": "Mover para a direita",
   "d51abfdfc9026b8f": "Dividir à direita",
-  "d01cbbcbbb3545c6": "Mover para cima",
   "7229c72a37c48641": "Dividir para cima",
-  "020d18c320e5dd3f": "Mover para baixo",
   "53bdab274d4436c8": "Dividir para baixo",
   "4dab407e4b5bb516": "Escolha uma pasta na outra máquina.",
   "36ece9a6a959f73c": "Não foi possível iniciar o clone.",
@@ -6047,6 +6041,7 @@
   "01988d83c978dcb0": "Tente citar a seleção depois que a conexão ou a resposta pendente for resolvida.",
   "b10f802fa3f8a882": "Tente responder depois que a conexão ou a resposta pendente for resolvida.",
   "8199deb7ae65312b": "Thread principal",
+  "7ce4baaec52762dd": "Volte para a janela principal para iniciar um chat paralelo.",
   "687716a9a272fdbc": ["Não foi possível baixar ", ["name"]],
   "42c2b330d1501e1d": "O anexo não está disponível.",
   "e4213495c52a2956": "Falha ao interromper o turno atual.",
@@ -6448,6 +6443,9 @@
   "4d1054ac404cc03d": "Linux/WSL",
   "3dfb6a8ee0838fb4": "App para desktop",
   "b787aa9ced655c64": "Notebook",
+  "de15a761c845d969": "Resultado anterior",
+  "0a64b8e3c2f85eed": "Próximo resultado",
+  "a5c773ea160bd33a": "Fechar a localização",
   "02f954df6654aca8": "Fazendo pull das alterações mais recentes...",
   "d200c02e56cb9211": "Iniciando ação de controle de versão...",
   "ee305820609daa52": [
@@ -7751,6 +7749,7 @@
   "0f1b6a056664b5d9": "Não foi possível abrir o caminho",
   "6a3e1703658aff72": "Não foi possível inicializar o libghostty-vt",
   "8b9207fb5f694c45": [["message"], ". Feche e reabra o terminal para tentar novamente."],
+  "75564189a4660dd1": "Localizar no terminal",
   "7ddf4a6c388df5f9": "Único",
   "8439849a7c713585": "Empilhados",
   "bceed73aed25e9b6": "Lado a lado",
@@ -7853,6 +7852,7 @@
       }
     ]
   ],
+  "d5fee41d56b41893": "Trecho do arquivo",
   "ebabfd5ade14ab44": "Comentário de revisão",
   "293377eb25ebdf48": "Anotação da pré-visualização",
   "2015dc02d7941a79": "Captura de tela indisponível",
@@ -8649,6 +8649,9 @@
   "6b712eeea877dde7": "Outro rascunho está gravando.",
   "18a0b76975f05aaa": "A entrada de voz fica indisponível até o ambiente se reconectar.",
   "1b2183fa95a0b204": [["provider"], " via ", ["environment"]],
+  "1c6bacb8eb166975": "Descartar",
+  "cbb72ab204e23056": "Cancelar",
+  "6d1165b931746846": "Pular",
   "f9aca37d9d1c0ab4": "A entrada de voz não tem um rascunho onde gravar.",
   "1b97c33e42a717f1": "O ambiente do rascunho não está disponível para limpar a transcrição.",
   "1db011556ef33d67": "A transcrição original foi adicionada.",
@@ -9051,6 +9054,9 @@
   "3f14c9a413fb5094": "Encurtar seleção",
   "db215e875a3d7fa6": "Adicionar anotação",
   "b6b373dd217d8ca9": "Perguntar no chat paralelo",
+  "e1a0ce2e00552177": "Acompanhando",
+  "c40dd083ef2241c1": "Mostrar menos",
+  "97979066245a093e": ["Mostrar mais ", ["count"]],
   "9b96f37594f6f6e0": ["Saída: ", ["label"]],
   "94f9f58bf337dba5": "Comando",
   "38369af24a10ca6c": "Nenhuma saída ainda.",
@@ -9291,12 +9297,9 @@
   "585857f7135962ae": "Permita o acesso ao microfone para este site no navegador e tente novamente.",
   "a9c009ddc444e832": "Dispensar",
   "ed7434ecdbb51112": "Entrada de voz indisponível",
+  "241217c99694f08d": "Parar e inserir",
   "d7c2500eea49518d": "Entrada de voz",
   "a03810c80324f240": ["Transcrito com ", ["model"]],
-  "1c6bacb8eb166975": "Descartar",
-  "cbb72ab204e23056": "Cancelar",
-  "6d1165b931746846": "Pular",
-  "241217c99694f08d": "Parar e inserir",
   "ab01fb721831edac": "Enviar mensagem de voz",
   "db8a2360c73f55e0": "Transcrever e enviar",
   "14b71c533ed66f62": "Parar e revisar",
@@ -9413,6 +9416,9 @@
   ],
   "6aa6204471bcf63b": "O contexto é compactado automaticamente quando necessário.",
   "dc603f5047028d44": "Uso da janela de contexto",
+  "f706aecb14cff5d5": ["Entrada: ", ["tokens"], ", ", ["cached"], " em cache"],
+  "4dfea773d58f15a8": ["Entrada: ", ["tokens"]],
+  "a9de1f058a7e1f55": ["Saída: ", ["tokens"]],
   "b732cd7f92f30f56": "Janela de contexto",
   "20ead14b9cbf54ea": "Total processado",
   "ead1689d8911f342": "Custo",
@@ -9594,6 +9600,7 @@
   "e302f2ff8b95e12b": "Falha ao copiar o caminho relativo",
   "62464c2e857ca14f": "Falha ao copiar o caminho completo",
   "c0da2587fc795ced": "Pré-visualizar mídia",
+  "0a669d9783403000": "Abrir diff",
   "ca22903258f8a238": "Abrir no navegador integrado",
   "46377bad527326ed": "Baixar",
   "ca2745d6d9c14356": ["Opções do arquivo ", ["label"]],
@@ -9967,7 +9974,6 @@
   "41959ee2eb6f7be3": "Confirmar remoção",
   "c868b348e6b2f4b0": "Remover da fila",
   "e0ee7a25814fd1b1": "Clique novamente para remover da fila e descartar a mensagem",
-  "c40dd083ef2241c1": "Mostrar menos",
   "a65ef296dab81f1b": [
     [
       "count",
@@ -10432,9 +10438,6 @@
   "eb14f029220a1981": "Dispensar erro",
   "e2dd1df33d37f171": "Limite de uso do ChatGPT atingido",
   "847d9f569fae7112": "Copiar pedido para o administrador",
-  "de15a761c845d969": "Resultado anterior",
-  "0a64b8e3c2f85eed": "Próximo resultado",
-  "a5c773ea160bd33a": "Fechar a localização",
   "4a4f474fd09e90fd": ["Movendo para ", ["machine"]],
   "735861fe5a3126ac": ["Continua em ", ["machine"]],
   "54636ba8f7b5d514": "Esta conversa foi movida para cá por um vínculo limitado",
@@ -10569,7 +10572,6 @@
   "b4f7b1026cc9d789": "Carregando repositórios...",
   "649cf2b56d20bc6c": "Os repositórios aparecem aqui quando esta thread os altera.",
   "712008dc3d24f18f": "Esta thread ainda não tem worktrees de repositório.",
-  "97979066245a093e": ["Mostrar mais ", ["count"]],
   "04abeda4a56d909d": "Outros repositórios...",
   "320889a026aa8c2a": ["Adicionando um worktree de ", ["name"], "..."],
   "dc702d4d869058ac": ["Não foi possível adicionar ", ["name"]],
@@ -10774,6 +10776,16 @@
   "3a02a2fef4bc8115": "Atividade",
   "2e3883e61e916493": "imagem",
   "ba2e438fdf4bed98": "Chamadas de ferramenta",
+  "63765670d612e2c0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " agente ativo"],
+        "other": [["count"], " agentes ativos"]
+      }
+    ]
+  ],
   "f4863adc6ba72b82": "Script de configuração",
   "573cc24c455d486e": [
     "A configuração em segundo plano ainda está em execução: ",
@@ -10781,6 +10793,7 @@
     ". Mostrar o progresso."
   ],
   "ff6edf13509031be": "Configurando o worktree…",
+  "ff1728d6a7065373": "Trabalhando",
   "6f4b0e797341e214": "Configuração em segundo plano",
   "e40f19fcbd08711c": [
     "Compactando para",
@@ -11681,6 +11694,7 @@
   "ea2c2eef08b6ce84": "Nenhum evento ainda.",
   "3c36a7c887389a2b": "Falha na captura de tela. Tente novamente.",
   "d42b8c628ac8a27d": "Resposta inesperada da dobra do Android.",
+  "1d693f240f41851d": "Citar",
   "f3722f25e8b86480": "Excluir comentário",
   "af7899e312a4e8a6": "Adicione um comentário…",
   "2460963f1dc69e20": ["Comentar as linhas ", ["rangeLabel"]],
@@ -11895,6 +11909,9 @@
     },
     ". Verifique o caminho do link ou localize o arquivo em Arquivos."
   ],
+  "dcb66ca96253d444": "Citar seleção no editor de mensagens",
+  "d1e9fedec3944e77": "Comentar seleção",
+  "742ebcf8df19d4d8": "Comentar",
   "a88409ec4e4a99a3": "Não foi possível carregar a fonte.",
   "e57f07999371a29c": "As pré-visualizações de fontes são limitadas a 10 MB.",
   "2e6b284aee404f34": "A fonte não está disponível.",
@@ -12661,6 +12678,8 @@
   "c71e7fb0ff3ce84d": "Conecte o computador em que você quer trabalhar.",
   "354737c4fb2ad54c": "Computador",
   "a840fd2c23913882": "Parear",
+  "98045d469f0a9baa": "Onde consigo um convite?",
+  "3ba2e728cc415e4f": "No outro computador, abra Configurações → Compartilhamento e acesso → Adicionar dispositivo.",
   "4f5fd40a778ea875": [
     "Primeiro, inicie o Supaterm ou execute ",
     {
@@ -14599,7 +14618,6 @@
   "3b86a20ad2f01d95": "Encontrado na pilha",
   "edd5611a96a67013": "Dispensado",
   "3d6039f3e56f6448": "Aguardando o estado do host",
-  "e1a0ce2e00552177": "Acompanhando",
   "ec8cd2e1f02440f1": [
     "Pilha de ",
     ["size"],
@@ -14997,10 +15015,8 @@
   "1ccb63be368ad475": [["environment"], " agora tem outra forma de conexão."],
   "ae5c66e687051e93": "O ambiente foi salvo e se reconectará ao iniciar o app. Para que agentes nas suas outras máquinas trabalhem nele, escolha um nível em Permissões.",
   "51b74d20061e5f02": "CODIGO",
-  "26f1c8878ff5e122": "Adicionando…",
-  "b7839c9072cf0aa7": "Adicionar rota",
-  "151bdbc3fd1566aa": "Adicionar ambiente",
   "f4a7346fa861118f": "Pesquise hosts ou digite devbox",
+  "151bdbc3fd1566aa": "Adicionar ambiente",
   "c1870c996d00a8f9": ["Adicionar uma rota para ", ["environment"]],
   "5cfe84c84ebab779": ["Conectar a ", ["environment"]],
   "57523972fdd8efe5": "Pareie esta máquina novamente por outro endereço, como o nome dela no Tailscale. Ele se junta às rotas existentes em vez de adicionar uma segunda máquina.",
@@ -15009,8 +15025,13 @@
     ["environment"],
     ", em Configurações → Compartilhamento e acesso ou com `supaterm auth pairing create`, e insira-o aqui."
   ],
-  "6376c778fad07067": "Informe o host do backend e um código de pareamento.",
   "b9ef8b708adba03c": "Usa a configuração SSH local, o agent e túneis para o backend.",
+  "6376c778fad07067": "Informe o host do backend e um código de pareamento.",
+  "b2c08337cc79bfa1": "No outro computador, abra Configurações → Compartilhamento e acesso → Adicionar dispositivo.",
+  "ac795452ef59bd82": "Cole um convite do Supaterm ou use as opções avançadas para digitar um endereço e um código.",
+  "60adb9ac8a8e147c": "Método de conexão",
+  "26f1c8878ff5e122": "Adicionando…",
+  "b7839c9072cf0aa7": "Adicionar rota",
   "e147ee6a5a38e6cd": "Host",
   "5cb52026e1ff75f1": "Host ou alias SSH",
   "41f365a84e96f8ec": "Carregando hosts…",
@@ -15025,6 +15046,8 @@
   "6498bf7f6fb1554a": "Nome de usuário",
   "f625bc5e4ff61842": "Porta",
   "c062521c475d6cf9": "Adicionar ambiente",
+  "a0b1adbda94aa7f0": "Endereço e código",
+  "bbf9afbf758968c0": "Voltar ao pareamento",
   "1b623443ebf74d30": "Provedor",
   "f52bb55b43d2db0c": "Identidade",
   "13b83d289879b6f2": "Configuração",
@@ -15840,6 +15863,8 @@
   "82af9c66caf2f40c": "Endpoint HTTPS",
   "3f48a92617b7e6ce": "Fixados",
   "f505b62311ba6476": "Outros ambientes",
+  "99d7d51e63091519": "Convite do Supaterm",
+  "8b6efc9b815ad78e": "Copiar para o Supaterm",
   "e175cf83f903f71c": "Use o comando Copiar no campo selecionado para copiar o convite completo. Depois, cole-o no Supaterm.",
   "21f49b92132f8898": "Executar agentes, trabalhar com arquivos, usar terminais e gerenciar o acesso de dispositivos com as permissões que você pode compartilhar.",
   "f18b239c8a8d0ffb": "Acompanhar threads, navegar por arquivos e ver a saída do terminal sem fazer alterações.",
@@ -16759,6 +16784,7 @@
   "9f03dc19434de293": "Thread: chat paralelo",
   "e00cbf1841f27ac5": "Thread: marcar como Concluída",
   "81af34b9e2bb4ed7": "Thread: fixar",
+  "33f48a29f21532b7": "Thread: abrir em janela separada",
   "8298dd9ebe225f36": "Thread: gerar título novamente",
   "e1fd2948276c18e3": "Thread: desfazer",
   "e46793481487d3cf": "Painel: dividir à direita",
@@ -16833,7 +16859,8 @@
   "9d32746c0e493ffb": "Beta",
   "b5d010f1503a61cd": "Mantém threads relacionadas desta máquina juntas na barra lateral, com threads de outros projetos e máquinas. Os agentes dela podem ler e alterar grupos. Cada máquina tem sua própria configuração. Enquanto estiver desativado, as threads mantêm seus grupos, mas nada os mostra.",
   "2f50aa20dc2b1bf0": "Grupos de threads",
-  "3c308ae0ad70a2b1": "Clique com o botão direito em uma thread para abri-la em sua própria janela.",
+  "bfe8496c33b2169d": "Compactação em segundo plano",
+  "4d8fc9313e363b2d": "Abra uma thread em sua própria janela pelo menu do título ou pelo menu do botão direito.",
   "d5955ff43dc976f4": "Janelas destacadas de thread",
   "a9a30551ce8c448f": "Hosts de dispositivos Simlock",
   "da9db194207b7c4d": [
@@ -17056,22 +17083,25 @@
   "c25215fb0fe7b236": "Os avisos de código aberto não estão disponíveis",
   "dfabc4c20ab78d41": "Nenhuma licença corresponde a essa pesquisa.",
   "a6f0345697704afa": "Carregando avisos de código aberto…",
+  "09e893de521446bf": "Cole um convite completo.",
+  "7db205f8d1527235": "Palavras de pareamento",
+  "c829a5cb9effd26d": "Convite",
+  "50744e2d57042599": "Digite quatro palavras ou cole um convite",
+  "879aa89fe1457bb9": "Cole um convite",
+  "9d887241386e15b2": "Limpar convite",
   "e904402d645fb1c7": "Dispositivo pareado",
   "9961ffec99147957": "A API da área de transferência não está disponível ao copiar o link ou o código de pareamento.",
   "4619a4a9763abe5b": "Falha ao copiar o link ou o código de pareamento para a área de transferência.",
-  "376bf9d73ad033aa": "Convite encerrado",
-  "afd9fb58fc7351b1": "Conectar um dispositivo",
-  "4baad988bce35cbd": "Código QR de pareamento",
-  "7db205f8d1527235": "Palavras de pareamento",
   "a648ff3ea5ccb1f3": "Não foi possível copiar",
   "517c97a25807d0b8": "Selecione e copie o valor mostrado acima.",
-  "695e56ab621c3ec7": "Copiar palavras",
-  "99d7d51e63091519": "Convite do Supaterm",
-  "8b6efc9b815ad78e": "Copiar para o Supaterm",
   "f78ac1888fec8caa": "Este convite já foi usado ou encerrado.",
   "d643ce1d5d203975": "Em Adicionar ambiente, leia o código QR, cole o link ou digite as quatro palavras.",
   "daf1f3a32596162e": "No Supaterm, abra Adicionar ambiente e leia o código QR ou cole o convite.",
   "693b6c261a2241cf": "Use este link ou código de uso único em um dispositivo que consiga acessar este ambiente.",
+  "376bf9d73ad033aa": "Convite encerrado",
+  "afd9fb58fc7351b1": "Conectar um dispositivo",
+  "4baad988bce35cbd": "Código QR de pareamento",
+  "695e56ab621c3ec7": "Copiar palavras",
   "696821bb16fc19a2": "Concluído",
   "1ecf552066a9867c": ["Enviar ", ["signal"]],
   "bb02a2efe4698dae": ["Confirmar ", ["signal"]],
@@ -18097,6 +18127,7 @@
   "086390aaf8ac8864": "Mostrar skills no menu de barra",
   "a8b9148b7c375981": "Editor de texto formatado",
   "707775b217e0ff0b": "Atalho de envio",
+  "291741e84bb0c0fd": "Redimensionar imagens anexadas",
   "606a5e428d8689d7": "Comportamento de mensagens de acompanhamento",
   "a31a6194d7041928": "Abrir subagentes e chats paralelos em",
   "9ef3a733ac26bb62": "Chamadas de ferramentas no chat",
@@ -18149,6 +18180,8 @@
   "1c1ab7ec5097e10c": [["modifierLabel"], " + Enter sempre"],
   "1504b1db99124a93": "editor de mensagens com texto formatado",
   "288bb84d7fe992e4": "atalho de envio",
+  "f748eb6eb1ca48d8": "Redimensiona imagens anexadas para no máximo 2000px no lado maior. Desative para manter as dimensões originais até 10 MB; alguns provedores rejeitam imagens grandes em threads longas. Salvo neste dispositivo.",
+  "a3d76ed5d68935b0": "redimensionamento de imagens anexadas",
   "37f88ce424c0a010": "As skills sempre aparecem quando você digita $.",
   "0c875d4a822dd992": "skills no menu de barra",
   "35e215c75ee4d42c": "Mensagens de acompanhamento",
@@ -19552,6 +19585,8 @@
   "6aa85bf2d9d5f5e1": "enter return command ctrl várias linhas prompt nova linha editor de mensagens",
   "f4746c09bca05263": "fila enfileirar direcionar turno em execução enviar comportamento padrão editor de mensagens",
   "6f260bda07e34519": "editor de mensagens rich text tiptap negrito itálico markdown estilizado wysiwyg",
+  "299583213d216715": "redimensionar reduzir 2000px original resolução total foto captura envio compositor",
+  "eb25c2618dd8a4f0": "beta compactar compactação contexto janela de contexto resumir pausa codex claude pi",
   "cb6e8342b756a092": "beta grupo threads relacionadas barra lateral máquinas",
   "6c09c8eca7fa5da8": "Hosts de dispositivos Simlock (alfa)",
   "f64cfb78d6194173": "beta alpha simlock callstack simulador emulador ios android pool lease gateway",
@@ -19720,9 +19755,6 @@
   "b069ded57ef01684": "Revisar os textos de boas-vindas",
   "01f591cca48d38b4": "Atualizar o editor para a nova API",
   "10205cfa484b5416": "Descobrir por que a barra lateral pula ao redimensionar a janela na tela dividida",
-  "848e3a957d60d93d": "Dê um rótulo ao host.",
-  "86b5603ea9b67297": "Informe a origem do gateway, como https://gateway.example.ts.net:4700.",
-  "95cd621651262be3": "Mantenha os limites dentro dos intervalos mostrados.",
   "af80860428ffb6be": [
     [
       "count",
@@ -19739,6 +19771,9 @@
       }
     ]
   ],
+  "848e3a957d60d93d": "Dê um rótulo ao host.",
+  "86b5603ea9b67297": "Informe a origem do gateway, como https://gateway.example.ts.net:4700.",
+  "95cd621651262be3": "Mantenha os limites dentro dos intervalos mostrados.",
   "9ca6dc8dd0127c29": "O canal de atualização não mudou.",
   "62a91a077eb715c2": [
     "Este app encontrou ",
@@ -20365,6 +20400,26 @@
       {
         "one": [["servers"], " servidor atualizado"],
         "other": [["servers"], " servidores atualizados"]
+      }
+    ]
+  ],
+  "44f4b38d4af447bd": [
+    "Atualizar ",
+    [
+      "providers",
+      "plural",
+      {
+        "one": [["providers"], " provedor"],
+        "other": [["providers"], " provedores"]
+      }
+    ],
+    " em ",
+    [
+      "machines",
+      "plural",
+      {
+        "one": [["machines"], " máquina"],
+        "other": [["machines"], " máquinas"]
       }
     ]
   ],
@@ -21093,17 +21148,5 @@
   "33bc21c4c92a87c9": "Ativar o SidePulse",
   "3c58c176a397f977": "Ajusta o brilho de todas as animações do SidePulse",
   "bf5a60ebd7d8b29d": "Luzes",
-  "796a410d89b46def": "Exibindo agora",
-  "98045d469f0a9baa": "Onde consigo um convite?",
-  "3ba2e728cc415e4f": "No outro computador, abra Configurações → Compartilhamento e acesso → Adicionar dispositivo.",
-  "09e893de521446bf": "Cole um convite completo.",
-  "b2c08337cc79bfa1": "No outro computador, abra Configurações → Compartilhamento e acesso → Adicionar dispositivo.",
-  "ac795452ef59bd82": "Cole um convite do Supaterm ou use as opções avançadas para digitar um endereço e um código.",
-  "60adb9ac8a8e147c": "Método de conexão",
-  "a0b1adbda94aa7f0": "Endereço e código",
-  "bbf9afbf758968c0": "Voltar ao pareamento",
-  "c829a5cb9effd26d": "Convite",
-  "50744e2d57042599": "Digite quatro palavras ou cole um convite",
-  "879aa89fe1457bb9": "Cole um convite",
-  "9d887241386e15b2": "Limpar convite"
+  "796a410d89b46def": "Exibindo agora"
 }

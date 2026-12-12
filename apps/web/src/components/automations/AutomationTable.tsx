@@ -1,3 +1,4 @@
+import { textDirection } from "~/textDirection";
 import {
   CircleAlertIcon,
   EllipsisIcon,
@@ -225,15 +226,21 @@ function AutomationRow({
             <button
               type="button"
               onClick={edit}
+              dir={textDirection(task.title)}
               className={cn(
-                "block max-w-full cursor-pointer truncate rounded-sm text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                "block max-w-full cursor-pointer truncate rounded-sm text-start text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
                 titleTone,
               )}
             >
               {task.title}
             </button>
           ) : (
-            <span className={cn("block truncate text-sm", titleTone)}>{task.title}</span>
+            <span
+              className={cn("block truncate text-sm", titleTone)}
+              dir={textDirection(task.title)}
+            >
+              {task.title}
+            </span>
           )}
           <span className="block truncate text-muted-foreground @4xl/automations:hidden">
             {details.join(" · ")}

@@ -27,6 +27,7 @@ export function ContextWindowDetails(props: {
   const formattingLocale = useFormattingLocale();
   const usedPercentage = formatContextWindowPercentage(usage.usedPercentage);
   const normalizedPercentage = Math.max(0, Math.min(100, usage.usedPercentage ?? 0));
+  const { inputTokens, cachedInputTokens, outputTokens } = usage;
   const totalProcessedTokens = usage.totalProcessedTokens ?? null;
   const showTotalProcessed = totalProcessedTokens !== null && totalProcessedTokens > 0;
   const usageColor = usageFillColor(normalizedPercentage);
@@ -70,6 +71,18 @@ export function ContextWindowDetails(props: {
           />
         </div>
       ) : null}
+      {inputTokens != null ? (
+        <div className="text-secondary-label text-2xs tabular-nums">
+          {cachedInputTokens != null && cachedInputTokens > 0
+            ? gt`Input: ${{ tokens: inputTokens.toLocaleString(formattingLocale) }}, ${{ cached: cachedInputTokens.toLocaleString(formattingLocale) }} cached`
+            : gt`Input: ${{ tokens: inputTokens.toLocaleString(formattingLocale) }}`}
+        </div>
+      ) : null}
+      {outputTokens != null ? (
+        <div className="text-secondary-label text-2xs tabular-nums">
+          {gt`Output: ${{ tokens: outputTokens.toLocaleString(formattingLocale) }}`}
+        </div>
+      ) : null}
       {showTotalProcessed ? (
         <div className="flex items-center justify-between gap-3 text-2xs leading-4">
           <span className="text-secondary-label">
@@ -92,7 +105,12 @@ export function ContextWindowDetails(props: {
       ) : null}
       {usage.compactsAutomatically ? (
         <div className="mt-1 text-pretty text-secondary-label text-2xs font-medium">
-          {formatContextWindowCompactionMessage(modelDisplayName, usage.autoCompactThreshold, m)}
+          {formatContextWindowCompactionMessage(
+            modelDisplayName,
+            usage.autoCompactThreshold,
+            m,
+            formattingLocale,
+          )}
         </div>
       ) : null}
       {onCompact ? (

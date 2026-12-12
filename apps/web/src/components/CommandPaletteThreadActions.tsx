@@ -15,6 +15,7 @@ import {
   MessageSquarePlusIcon,
   PencilIcon,
   MonitorIcon,
+  PictureInPictureIcon,
   PinIcon,
   PinOffIcon,
   RefreshCwIcon,
@@ -59,7 +60,10 @@ const THREAD_PALETTE_COMMANDS: Record<
   organize: null,
   find: null,
   "open-beside": null,
-  popout: { icon: ExternalLinkIcon, searchTerms: ["pop out", "window", "main window", "thread"] },
+  popout: {
+    icon: ExternalLinkIcon,
+    searchTerms: ["popout", "pop out", "detach", "window", "new window", "main window", "thread"],
+  },
   "filter-by-project": null,
   "project-settings": null,
   "pin-project": null,
@@ -171,7 +175,7 @@ export function buildThreadPaletteItems(
     if (command === null)
       return item.children ? buildThreadPaletteItems(item.children, run, resolve) : [];
     const shortcutCommand = THREAD_ACTION_SHORTCUTS[item.id];
-    const Icon = command.icon;
+    const Icon = item.icon === "square-arrow-down-left" ? PictureInPictureIcon : command.icon;
     const title = command.title === undefined ? item.label : resolve(command.title);
     const shared = {
       value: `action:thread:${item.id}`,

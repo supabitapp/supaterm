@@ -1,9 +1,9 @@
 import { ensureClientSettingsHydrated, getClientSettings } from "~/hooks/useSettings";
-import { readLocalApi } from "~/localApi";
+import { requestConfirmDialog } from "~/confirmDialog";
 import { msg, plural, part } from "gt-react";
 import { m } from "~/i18n/messages";
 
-let pendingConfirmations = 0;
+const pendingConfirmations = new WeakMap<Window, number>();
 
 export interface TerminalCloseTarget {
   readonly label: string;
@@ -11,33 +11,28 @@ export interface TerminalCloseTarget {
 }
 
 /** Whether a terminal-close action is waiting on settings or user confirmation. */
-export function isTerminalCloseConfirmPending(): boolean {
-  return pendingConfirmations > 0;
+export function isTerminalCloseConfirmPending(view: Window): boolean {
+  return pendingConfirmations.has(view);
 }
 
-export async function confirmClose(message: string) {
-  const localApi = readLocalApi();
-  if (!localApi) return true;
-  pendingConfirmations += 1;
+export async function confirmClose(message: string, view: Window, checkTerminalSettings = false) {
+  pendingConfirmations.set(view, (pendingConfirmations.get(view) ?? 0) + 1);
   try {
-    return await localApi.dialogs.confirm(message, { variant: "destructive" });
+    if (checkTerminalSettings) {
+      const shouldConfirm = await ensureClientSettingsHydrated().then(
+        () => getClientSettings().confirmTerminalClose,
+        () => true,
+      );
+      if (view.closed) return false;
+      if (!shouldConfirm) return true;
+    }
+    return (await requestConfirmDialog(message, { variant: "destructive" }, view)) ?? false;
   } catch {
     return false;
   } finally {
-    pendingConfirmations -= 1;
-  }
-}
-
-async function terminalCloseConfirmationEnabled(): Promise<boolean> {
-  pendingConfirmations += 1;
-  try {
-    await ensureClientSettingsHydrated();
-    return getClientSettings().confirmTerminalClose;
-  } catch {
-    // If saved settings cannot be read, keep the destructive confirmation.
-    return true;
-  } finally {
-    pendingConfirmations -= 1;
+    const remaining = pendingConfirmations.get(view)! - 1;
+    if (remaining === 0) pendingConfirmations.delete(view);
+    else pendingConfirmations.set(view, remaining);
   }
 }
 
@@ -49,10 +44,10 @@ async function terminalCloseConfirmationEnabled(): Promise<boolean> {
  */
 export async function confirmTerminalClose(
   targets: readonly TerminalCloseTarget[],
+  view: Window,
 ): Promise<boolean> {
   const runningTargets = targets.filter((target) => target.hasRunningSubprocess);
   if (runningTargets.length === 0) return true;
-  if (!(await terminalCloseConfirmationEnabled())) return true;
 
   return confirmClose(
     runningTargets.length === 1
@@ -68,5 +63,7 @@ export async function confirmTerminalClose(
             msg`This stops their running processes and clears their histories: ${{ labels: runningTargets.map((target) => `"${target.label}"`).join(", ") }}.`,
           ),
         ].join("\n"),
+    view,
+    true,
   );
 }

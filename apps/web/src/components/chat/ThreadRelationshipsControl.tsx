@@ -52,7 +52,7 @@ import {
 } from "@supaterm/icons";
 import { useId, useRef, useState, type ComponentProps, type ReactNode } from "react";
 
-import { openSideThread } from "../../lib/sideThreadNavigation";
+import { useOpenSideThread } from "../../lib/sideThreadNavigation";
 import { reconcileProjectedSubagent } from "./threadSubagentsPanel.logic";
 import { useSideThreadTrigger } from "../../hooks/useSideThreadTrigger";
 import { sideThreadPairOf, type SideThreadOpenIntent } from "@supaterm/client-runtime/side-thread";
@@ -521,7 +521,7 @@ export function ThreadRelationshipsPanel(props: {
       ? scopeThreadRef(props.environmentId, parentShell.id)
       : null;
   const parentProjection = useQuietThreadProjection(parentRef)?.projection;
-  const navigate = useNavigate();
+  const openSideThread = useOpenSideThread();
   const trigger = useSideThreadTrigger();
   const mergeBack = useAtomCommand(threadEnvironment.mergeBack);
   const interruptTurn = useOrchestrationCommand(threadEnvironment.interruptTurn);
@@ -757,7 +757,6 @@ export function ThreadRelationshipsPanel(props: {
     openSideThread({
       threadRef,
       intent,
-      navigate,
       pair: sideThreadPairOf(
         threadRef,
         graph.nodes.get(threadId)?.thread,

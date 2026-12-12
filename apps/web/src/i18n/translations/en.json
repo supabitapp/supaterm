@@ -41,6 +41,17 @@
     "'s policy does not allow project worktree layout commands."
   ],
   "8c98e3bc48894bde": [["organization"], "'s policy does not allow linked environments."],
+  "b24be965174bad03": [
+    "Prepare context while the agent works with ",
+    ["codex"],
+    ", ",
+    ["claude"],
+    " or ",
+    ["pi"],
+    ". ",
+    ["codex"],
+    " requires remote compaction v2 and applies changes on the next turn."
+  ],
   "d7bdf02787f3c1b2": ["Your organization policy does not allow the ", ["label"], " provider."],
   "d97bd583d69dc5a9": [["organization"], "'s policy does not allow the ", ["label"], " provider."],
   "173fdc5b4643db9d": "Not installed on this machine.",
@@ -2588,8 +2599,8 @@
   "59430e4405eec7ab": "Device control timed out. Its position is unknown.",
   "2b41a424f788328f": "Device is disconnected.",
   "45c06d42b030924a": "Device control failed. Its position is unknown.",
-  "8bf1ca24166bd111": ["Device lease ended: ", ["reason"]],
   "e76a38e390ab5ba8": "ended",
+  "8bf1ca24166bd111": ["Device lease ended: ", ["reason"]],
   "6c373bba6ca49e44": "No video received from the device. Reconnect to try again.",
   "e52ff92016010426": "Could not receive the device stream. Reconnect to try again.",
   "e742d2efbebae9a4": "Could not display the device stream. Reconnect to try again.",
@@ -3325,33 +3336,14 @@
   "8d962e28492f3fd6": [["minutes"], "m"],
   "410d2dafa1c24692": [["hours"], "h"],
   "82e06f1c9780e8ed": [["days"], "d"],
-  "435de8cfdaf4f8f6": [
-    [
-      "total",
-      "plural",
-      {
-        "one": [["live"], " of ", ["total"], " agent working"],
-        "other": [["live"], " of ", ["total"], " agents working"]
-      }
-    ]
-  ],
-  "ad6b5423bbb6cb6e": [["count"], " Done"],
-  "c43922e0a902aa45": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " agent Done"],
-        "other": [["count"], " agents Done"]
-      }
-    ]
-  ],
   "714fc58594f960e9": [["seconds"], "s"],
   "87bf9917a9349f91": [["hours"], "h ", ["minutes"], "m"],
   "e45dcf348dd8213e": "This connection cannot change threads.",
   "5469a6d5a9a022fa": "Available when the main thread is idle.",
   "b5693089aafc77a2": "Available after a finished reply.",
   "7ac271fd763812bc": "Queued message",
+  "d01cbbcbbb3545c6": "Move up",
+  "020d18c320e5dd3f": "Move down",
   "45fefda8ed839d5d": "Could not synchronize the thread.",
   "da591440b6b0d949": "Could not load earlier activity.",
   "716d2957c562c136": "Work history changed. Retry loading it.",
@@ -5136,6 +5128,7 @@
       }
     ]
   ],
+  "eaf3beb8101eccd9": "None selected",
   "49b406b255637447": "Preview limited to files under 50 MB.",
   "ad271893f311ae30": "This archive contains more than 2,048 entries.",
   "81cddad25a0e45f4": "An archive path is too long to preview.",
@@ -5617,6 +5610,7 @@
   "6218c3fb8624cbcd": "Notifications only",
   "763ad513af5fa9d2": "Sound only",
   "9dd3469b2a5a9163": "Notifications with sound",
+  "1fc9a5b50f2757e7": "Could not open the thread window",
   "19b2e495ea84d16a": "Loading messages...",
   "4998b32b94fbd13b": "Syncing messages...",
   "b93a0fc300745519": "Could not sync messages",
@@ -5656,6 +5650,8 @@
   "39616a09efe97827": "Standard",
   "46869d51bf04342d": "Lock aspect ratio",
   "7dbe0ec516217751": "Unlock aspect ratio",
+  "9bcd5d376f71671d": "This browser tab is in the main window",
+  "8d5cae422ef84b98": "Return to main window to view browser",
   "ccb938b1de43bad1": [["label"], ". Use arrow keys to resize."],
   "8fef72f17b8b2003": "Resize browser viewport from left edge",
   "4273d02029fb65eb": "Resize browser viewport from right edge",
@@ -5708,9 +5704,7 @@
   "20c069b809e4e583": "Split left",
   "fd3cae74f96bbb15": "Move right",
   "d51abfdfc9026b8f": "Split right",
-  "d01cbbcbbb3545c6": "Move up",
   "7229c72a37c48641": "Split up",
-  "020d18c320e5dd3f": "Move down",
   "53bdab274d4436c8": "Split down",
   "4dab407e4b5bb516": "Choose a folder on the other machine.",
   "36ece9a6a959f73c": "Could not start the clone.",
@@ -5959,6 +5953,7 @@
   "01988d83c978dcb0": "Try citing the selection after the connection or pending input is resolved.",
   "b10f802fa3f8a882": "Try replying after the connection or pending input is resolved.",
   "8199deb7ae65312b": "Parent thread",
+  "7ce4baaec52762dd": "Return to the main window to start a side chat.",
   "687716a9a272fdbc": ["Could not download ", ["name"]],
   "42c2b330d1501e1d": "The attachment is unavailable.",
   "e4213495c52a2956": "Failed to interrupt the current turn.",
@@ -6356,6 +6351,9 @@
   "4d1054ac404cc03d": "Linux/WSL",
   "3dfb6a8ee0838fb4": "Desktop",
   "b787aa9ced655c64": "Laptop",
+  "de15a761c845d969": "Previous match",
+  "0a64b8e3c2f85eed": "Next match",
+  "a5c773ea160bd33a": "Close find",
   "02f954df6654aca8": "Pulling latest changes...",
   "d200c02e56cb9211": "Starting source control action...",
   "ee305820609daa52": [
@@ -7616,6 +7614,7 @@
   "0f1b6a056664b5d9": "Unable to open path",
   "6a3e1703658aff72": "Unable to initialize libghostty-vt",
   "8b9207fb5f694c45": [["message"], ". Close and reopen the terminal to retry."],
+  "75564189a4660dd1": "Find in terminal",
   "7ddf4a6c388df5f9": "Single",
   "8439849a7c713585": "Stacked",
   "bceed73aed25e9b6": "Side by side",
@@ -7715,6 +7714,7 @@
       }
     ]
   ],
+  "d5fee41d56b41893": "File excerpt",
   "ebabfd5ade14ab44": "Review comment",
   "293377eb25ebdf48": "Preview annotation",
   "2015dc02d7941a79": "Screenshot unavailable",
@@ -8499,6 +8499,9 @@
   "6b712eeea877dde7": "Another draft is recording.",
   "18a0b76975f05aaa": "Voice input is unavailable until its environment reconnects.",
   "1b2183fa95a0b204": [["provider"], " via ", ["environment"]],
+  "1c6bacb8eb166975": "Discard",
+  "cbb72ab204e23056": "Cancel",
+  "6d1165b931746846": "Skip",
   "f9aca37d9d1c0ab4": "Voice input has no draft to record into.",
   "1b97c33e42a717f1": "The draft's environment is unavailable for transcript cleanup.",
   "1db011556ef33d67": "The original transcript was added.",
@@ -8901,6 +8904,9 @@
   "3f14c9a413fb5094": "Shorten selection",
   "db215e875a3d7fa6": "Add annotation",
   "b6b373dd217d8ca9": "Ask in side chat",
+  "e1a0ce2e00552177": "Watching",
+  "c40dd083ef2241c1": "Show fewer",
+  "97979066245a093e": ["Show ", ["count"], " more"],
   "9b96f37594f6f6e0": ["Output: ", ["label"]],
   "94f9f58bf337dba5": "Command",
   "38369af24a10ca6c": "No output yet.",
@@ -9141,12 +9147,9 @@
   "585857f7135962ae": "Allow microphone access for this site in your browser, then try again.",
   "a9c009ddc444e832": "Dismiss",
   "ed7434ecdbb51112": "Voice input unavailable",
+  "241217c99694f08d": "Stop and insert",
   "d7c2500eea49518d": "Voice input",
   "a03810c80324f240": ["Transcribed with ", ["model"]],
-  "1c6bacb8eb166975": "Discard",
-  "cbb72ab204e23056": "Cancel",
-  "6d1165b931746846": "Skip",
-  "241217c99694f08d": "Stop and insert",
   "ab01fb721831edac": "Send voice message",
   "db8a2360c73f55e0": "Transcribe and send",
   "14b71c533ed66f62": "Stop and review",
@@ -9259,6 +9262,9 @@
   "9d2eace234ca45ef": ["Context for ", ["model"], " compacts automatically when needed."],
   "6aa6204471bcf63b": "Context compacts automatically when needed.",
   "dc603f5047028d44": "Context window usage",
+  "f706aecb14cff5d5": ["Input: ", ["tokens"], ", ", ["cached"], " cached"],
+  "4dfea773d58f15a8": ["Input: ", ["tokens"]],
+  "a9de1f058a7e1f55": ["Output: ", ["tokens"]],
   "b732cd7f92f30f56": "Context Window",
   "20ead14b9cbf54ea": "Total processed",
   "ead1689d8911f342": "Cost",
@@ -9440,6 +9446,7 @@
   "e302f2ff8b95e12b": "Failed to copy relative path",
   "62464c2e857ca14f": "Failed to copy full path",
   "c0da2587fc795ced": "Preview media",
+  "0a669d9783403000": "Open diff",
   "ca22903258f8a238": "Open in integrated browser",
   "46377bad527326ed": "Download",
   "ca2745d6d9c14356": ["File options for ", ["label"]],
@@ -9810,7 +9817,6 @@
   "41959ee2eb6f7be3": "Confirm remove",
   "c868b348e6b2f4b0": "Remove from queue",
   "e0ee7a25814fd1b1": "Click again to remove from the queue and discard the message",
-  "c40dd083ef2241c1": "Show fewer",
   "a65ef296dab81f1b": [
     [
       "count",
@@ -10277,9 +10283,6 @@
   "eb14f029220a1981": "Dismiss error",
   "e2dd1df33d37f171": "ChatGPT usage limit reached",
   "847d9f569fae7112": "Copy request for admin",
-  "de15a761c845d969": "Previous match",
-  "0a64b8e3c2f85eed": "Next match",
-  "a5c773ea160bd33a": "Close find",
   "4a4f474fd09e90fd": ["Moving to ", ["machine"]],
   "735861fe5a3126ac": ["Continues on ", ["machine"]],
   "54636ba8f7b5d514": "This thread was moved here over a limited link",
@@ -10410,7 +10413,6 @@
   "b4f7b1026cc9d789": "Loading repositories...",
   "649cf2b56d20bc6c": "Repositories appear here once this thread changes them.",
   "712008dc3d24f18f": "This thread has no repository worktrees yet.",
-  "97979066245a093e": ["Show ", ["count"], " more"],
   "04abeda4a56d909d": "Other repositories...",
   "320889a026aa8c2a": ["Adding a worktree of ", ["name"], "..."],
   "dc702d4d869058ac": ["Could not add ", ["name"]],
@@ -10615,6 +10617,16 @@
   "3a02a2fef4bc8115": "Activity",
   "2e3883e61e916493": "image",
   "ba2e438fdf4bed98": "Tool calls",
+  "63765670d612e2c0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " active agent"],
+        "other": [["count"], " active agents"]
+      }
+    ]
+  ],
   "f4863adc6ba72b82": "Setup script",
   "573cc24c455d486e": [
     "Background setup is still running: ",
@@ -10622,6 +10634,7 @@
     ". Show setup progress."
   ],
   "ff6edf13509031be": "Setting up worktree…",
+  "ff1728d6a7065373": "Working",
   "6f4b0e797341e214": "Background setup",
   "e40f19fcbd08711c": [
     "Compacting for",
@@ -11500,6 +11513,7 @@
   "ea2c2eef08b6ce84": "No events yet.",
   "3c36a7c887389a2b": "Screenshot capture failed. Try again.",
   "d42b8c628ac8a27d": "Unexpected Android fold response.",
+  "1d693f240f41851d": "Quote",
   "f3722f25e8b86480": "Delete comment",
   "af7899e312a4e8a6": "Add a comment…",
   "2460963f1dc69e20": ["Comment on lines ", ["rangeLabel"]],
@@ -11706,6 +11720,9 @@
     },
     ". Check the link's path or locate the file in Files."
   ],
+  "dcb66ca96253d444": "Quote selection in composer",
+  "d1e9fedec3944e77": "Comment on selection",
+  "742ebcf8df19d4d8": "Comment",
   "a88409ec4e4a99a3": "The font could not be loaded.",
   "e57f07999371a29c": "Font previews are limited to 10 MB.",
   "2e6b284aee404f34": "The font is unavailable.",
@@ -12465,6 +12482,8 @@
   "c71e7fb0ff3ce84d": "Connect the computer you want to work on.",
   "354737c4fb2ad54c": "Computer",
   "a840fd2c23913882": "Pair",
+  "98045d469f0a9baa": "Where do I get an invitation?",
+  "3ba2e728cc415e4f": "On the other computer, open Settings → Sharing & access → Add device.",
   "4f5fd40a778ea875": [
     "Start Supaterm or run ",
     {
@@ -14426,7 +14445,6 @@
   "3b86a20ad2f01d95": "Found in the stack",
   "edd5611a96a67013": "Dismissed",
   "3d6039f3e56f6448": "Waiting for host state",
-  "e1a0ce2e00552177": "Watching",
   "ec8cd2e1f02440f1": [
     ["host"],
     " stack of ",
@@ -14822,10 +14840,8 @@
   "1ccb63be368ad475": [["environment"], " now has another way to connect."],
   "ae5c66e687051e93": "The environment is saved and will reconnect on app startup. To let agents on your other machines work there, pick a level in its Permissions.",
   "51b74d20061e5f02": "PAIRCODE",
-  "26f1c8878ff5e122": "Adding…",
-  "b7839c9072cf0aa7": "Add route",
-  "151bdbc3fd1566aa": "Add environment",
   "f4a7346fa861118f": "Search hosts or type devbox",
+  "151bdbc3fd1566aa": "Add environment",
   "c1870c996d00a8f9": ["Add a route to ", ["environment"]],
   "5cfe84c84ebab779": ["Connect to ", ["environment"]],
   "57523972fdd8efe5": "Pair this machine again over another address, such as its Tailscale name. It joins the existing routes instead of adding a second machine.",
@@ -14834,8 +14850,13 @@
     ["environment"],
     ", in its Settings → Sharing & access or with `supaterm auth pairing create`, and enter it here."
   ],
-  "6376c778fad07067": "Enter a backend host and pairing code.",
   "b9ef8b708adba03c": "Use local SSH config, agent, and tunnels for the backend.",
+  "6376c778fad07067": "Enter a backend host and pairing code.",
+  "b2c08337cc79bfa1": "On the other computer, open Settings → Sharing & access → Add device.",
+  "ac795452ef59bd82": "Paste an invitation from Supaterm or use Advanced to enter an address and code.",
+  "60adb9ac8a8e147c": "Connection method",
+  "26f1c8878ff5e122": "Adding…",
+  "b7839c9072cf0aa7": "Add route",
   "e147ee6a5a38e6cd": "Host",
   "5cb52026e1ff75f1": "SSH host or alias",
   "41f365a84e96f8ec": "Loading hosts…",
@@ -14850,6 +14871,8 @@
   "6498bf7f6fb1554a": "Username",
   "f625bc5e4ff61842": "Port",
   "c062521c475d6cf9": "Add environment",
+  "a0b1adbda94aa7f0": "Address and code",
+  "bbf9afbf758968c0": "Back to pairing",
   "1b623443ebf74d30": "Provider",
   "f52bb55b43d2db0c": "Identity",
   "13b83d289879b6f2": "Config",
@@ -15657,6 +15680,8 @@
   "82af9c66caf2f40c": "HTTPS endpoint",
   "3f48a92617b7e6ce": "Pinned",
   "f505b62311ba6476": "Other environments",
+  "99d7d51e63091519": "Supaterm invitation",
+  "8b6efc9b815ad78e": "Copy for Supaterm",
   "e175cf83f903f71c": "Use the Copy command on the selected field to copy the full invitation. Then paste it in Supaterm.",
   "21f49b92132f8898": "Run agents, work with files, use terminals, and manage device access with the permissions you can share.",
   "f18b239c8a8d0ffb": "Follow threads, browse files, and view terminal output without making changes.",
@@ -16568,6 +16593,7 @@
   "9f03dc19434de293": "Thread: Side Chat",
   "e00cbf1841f27ac5": "Thread: Mark Done",
   "81af34b9e2bb4ed7": "Thread: Pin",
+  "33f48a29f21532b7": "Thread: Pop Out into Window",
   "8298dd9ebe225f36": "Thread: Regenerate Title",
   "e1fd2948276c18e3": "Thread: Undo",
   "e46793481487d3cf": "Pane: Split Right",
@@ -16642,7 +16668,8 @@
   "9d32746c0e493ffb": "Beta",
   "b5d010f1503a61cd": "Keep this machine's related threads together in the sidebar, with threads from other projects and machines. Its agents can read and change groups. Each machine has its own setting. While off, its threads keep their groups but nothing shows them.",
   "2f50aa20dc2b1bf0": "Thread groups",
-  "3c308ae0ad70a2b1": "Right-click a thread to open it in its own window.",
+  "bfe8496c33b2169d": "Background compaction",
+  "4d8fc9313e363b2d": "Open a thread in its own window, from its title or right-click menu.",
   "d5955ff43dc976f4": "Thread pop-out windows",
   "a9a30551ce8c448f": "Simlock device hosts",
   "da9db194207b7c4d": [
@@ -16855,22 +16882,25 @@
   "c25215fb0fe7b236": "Open-source notices are unavailable",
   "dfabc4c20ab78d41": "No licenses match that search.",
   "a6f0345697704afa": "Loading open-source notices…",
+  "09e893de521446bf": "Paste a complete invitation.",
+  "7db205f8d1527235": "Pairing words",
+  "c829a5cb9effd26d": "Invitation",
+  "50744e2d57042599": "Enter four words or paste an invitation",
+  "879aa89fe1457bb9": "Paste an invitation",
+  "9d887241386e15b2": "Clear invitation",
   "e904402d645fb1c7": "Device paired",
   "9961ffec99147957": "Clipboard API is unavailable while copying pairing link or code.",
   "4619a4a9763abe5b": "Failed to copy pairing link or code to the clipboard.",
-  "376bf9d73ad033aa": "Invitation closed",
-  "afd9fb58fc7351b1": "Connect a device",
-  "4baad988bce35cbd": "Pairing QR code",
-  "7db205f8d1527235": "Pairing words",
   "a648ff3ea5ccb1f3": "Could not copy",
   "517c97a25807d0b8": "Select and copy the value shown above.",
-  "695e56ab621c3ec7": "Copy words",
-  "99d7d51e63091519": "Supaterm invitation",
-  "8b6efc9b815ad78e": "Copy for Supaterm",
   "f78ac1888fec8caa": "This invitation has been used or closed.",
   "d643ce1d5d203975": "In Add environment, scan the QR code, paste the link, or enter the four words.",
   "daf1f3a32596162e": "In Supaterm, open Add environment and scan the QR code or paste the invitation.",
   "693b6c261a2241cf": "Use this one-time link or code on a device that can reach this environment.",
+  "376bf9d73ad033aa": "Invitation closed",
+  "afd9fb58fc7351b1": "Connect a device",
+  "4baad988bce35cbd": "Pairing QR code",
+  "695e56ab621c3ec7": "Copy words",
   "696821bb16fc19a2": "Done",
   "1ecf552066a9867c": ["Send ", ["signal"]],
   "bb02a2efe4698dae": ["Confirm ", ["signal"]],
@@ -17895,6 +17925,7 @@
   "086390aaf8ac8864": "Show skills in slash menu",
   "a8b9148b7c375981": "Rich text composer",
   "707775b217e0ff0b": "Send shortcut",
+  "291741e84bb0c0fd": "Resize image attachments",
   "606a5e428d8689d7": "Follow-up behavior",
   "a31a6194d7041928": "Open subagents and side chats in",
   "9ef3a733ac26bb62": "Tool calls in chat",
@@ -17947,6 +17978,8 @@
   "1c1ab7ec5097e10c": [["modifierLabel"], " + Enter always"],
   "1504b1db99124a93": "rich text composer",
   "288bb84d7fe992e4": "send shortcut",
+  "f748eb6eb1ca48d8": "Scale attached images to at most 2000px on the longest edge. Turn off to keep original dimensions up to 10 MB. Some providers reject oversized images in long threads. Saved on this device.",
+  "a3d76ed5d68935b0": "image attachment resizing",
   "37f88ce424c0a010": "Skills always appear when you type $.",
   "0c875d4a822dd992": "skills in slash menu",
   "35e215c75ee4d42c": "Follow-ups",
@@ -19318,6 +19351,8 @@
   "6aa85bf2d9d5f5e1": "enter return command ctrl multiline prompt new line composer",
   "f4746c09bca05263": "queue steer running turn send default behavior composer",
   "6f260bda07e34519": "composer rich text tiptap bold italic markdown styled wysiwyg",
+  "299583213d216715": "downscale scale 2000px original full resolution photo screenshot upload composer",
+  "eb25c2618dd8a4f0": "beta compact compaction context window summarize pause codex claude pi",
   "cb6e8342b756a092": "beta group related threads sidebar machines",
   "6c09c8eca7fa5da8": "Simlock device hosts (alpha)",
   "f64cfb78d6194173": "beta alpha simlock callstack simulator emulator ios android pool lease gateway",
@@ -19486,9 +19521,6 @@
   "b069ded57ef01684": "Review the onboarding copy",
   "01f591cca48d38b4": "Upgrade the editor to the new API",
   "10205cfa484b5416": "Find out why the sidebar jumps when the window is resized in split view",
-  "848e3a957d60d93d": "Give the host a label.",
-  "86b5603ea9b67297": "Enter the gateway's origin, such as https://gateway.example.ts.net:4700.",
-  "95cd621651262be3": "Keep the limits within the ranges shown.",
   "af80860428ffb6be": [
     [
       "count",
@@ -19505,6 +19537,9 @@
       }
     ]
   ],
+  "848e3a957d60d93d": "Give the host a label.",
+  "86b5603ea9b67297": "Enter the gateway's origin, such as https://gateway.example.ts.net:4700.",
+  "95cd621651262be3": "Keep the limits within the ranges shown.",
   "9ca6dc8dd0127c29": "The update track did not change.",
   "62a91a077eb715c2": [
     "This app found ",
@@ -20117,6 +20152,26 @@
       {
         "one": [["servers"], " server"],
         "other": [["servers"], " servers"]
+      }
+    ]
+  ],
+  "44f4b38d4af447bd": [
+    "Update ",
+    [
+      "providers",
+      "plural",
+      {
+        "one": [["providers"], " provider"],
+        "other": [["providers"], " providers"]
+      }
+    ],
+    " on ",
+    [
+      "machines",
+      "plural",
+      {
+        "one": [["machines"], " machine"],
+        "other": [["machines"], " machines"]
       }
     ]
   ],
@@ -20838,17 +20893,5 @@
   "33bc21c4c92a87c9": "Enable SidePulse",
   "3c58c176a397f977": "Adjusts the brightness of every SidePulse animation",
   "bf5a60ebd7d8b29d": "Lights",
-  "796a410d89b46def": "Showing now",
-  "98045d469f0a9baa": "Where do I get an invitation?",
-  "3ba2e728cc415e4f": "On the other computer, open Settings → Sharing & access → Add device.",
-  "09e893de521446bf": "Paste a complete invitation.",
-  "b2c08337cc79bfa1": "On the other computer, open Settings → Sharing & access → Add device.",
-  "ac795452ef59bd82": "Paste an invitation from Supaterm or use Advanced to enter an address and code.",
-  "60adb9ac8a8e147c": "Connection method",
-  "a0b1adbda94aa7f0": "Address and code",
-  "bbf9afbf758968c0": "Back to pairing",
-  "c829a5cb9effd26d": "Invitation",
-  "50744e2d57042599": "Enter four words or paste an invitation",
-  "879aa89fe1457bb9": "Paste an invitation",
-  "9d887241386e15b2": "Clear invitation"
+  "796a410d89b46def": "Showing now"
 }

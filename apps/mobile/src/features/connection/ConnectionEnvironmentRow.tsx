@@ -210,6 +210,7 @@ export function ConnectionEnvironmentRow(props: {
           </Pressable>
         ) : null}
 
+        {props.opensDetails ? <View className="h-6 w-px bg-border-subtle" /> : null}
         <ThemedSwitch
           accessibilityLabel={gt`Enable ${{ environment: props.environment.environmentLabel }}`}
           style={{ alignSelf: "center" }}
@@ -217,28 +218,26 @@ export function ConnectionEnvironmentRow(props: {
           onValueChange={(next) => props.onSetEnabled(props.environment.environmentId, next)}
           value={enabled}
         />
-        <Pressable
-          accessible={false}
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-          onPress={props.onToggle}
-          style={{
-            minWidth: 44,
-            minHeight: 44,
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-        >
-          {props.opensDetails ? (
-            <SymbolView name="chevron.right" size={12} tintColorClassName="accent-icon-subtle" />
-          ) : (
+        {!props.opensDetails ? (
+          <Pressable
+            accessible={false}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+            onPress={props.onToggle}
+            style={{
+              minWidth: 44,
+              minHeight: 44,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
             <DisclosureChevron
               expanded={props.expanded}
               size={12}
               tintColorClassName="accent-icon-subtle"
             />
-          )}
-        </Pressable>
+          </Pressable>
+        ) : null}
       </View>
 
       {/* Opens in place without a resize or fade: those animations held the details back for

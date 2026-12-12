@@ -244,29 +244,35 @@ parent.postMessage({ jsonrpc: "2.0", id: "init", method: "ui/initialize", params
 });
 
 describe("McpApp document link", () => {
-  it("closes a port with the wrong document proof", () => {
+  it("rejects a wrong document proof only in the frame's own window", () => {
+    const host = document.createElement("iframe");
+    document.body.append(host);
+    const view = host.contentWindow!;
     const frame = document.createElement("iframe");
-    document.body.append(frame);
+    frame.setAttribute("sandbox", "");
+    view.document.body.append(frame);
     const channel = new MessageChannel();
     const close = vi.spyOn(channel.port1, "close");
     const stop = vi.fn();
     const deliver = vi.fn();
     const link = attachMcpAppDocumentLink(frame, DOCUMENT_PROOF, deliver, stop);
     try {
-      window.dispatchEvent(
-        new MessageEvent("message", {
-          source: frame.contentWindow,
-          data: { supaterm: MCP_APP_DOCUMENT_MESSAGE, proof: "other-document" },
-          ports: [channel.port1],
-        }),
-      );
+      const message = new MessageEvent("message", {
+        source: frame.contentWindow,
+        data: { supaterm: MCP_APP_DOCUMENT_MESSAGE, proof: "other-document" },
+        ports: [channel.port1],
+      });
+      window.dispatchEvent(message);
+      expect(stop).not.toHaveBeenCalled();
+      expect(close).not.toHaveBeenCalled();
+      view.dispatchEvent(message);
       expect(stop).toHaveBeenCalledExactlyOnceWith("missing");
       expect(close).toHaveBeenCalledOnce();
       expect(deliver).not.toHaveBeenCalled();
     } finally {
       link.dispose();
       channel.port2.close();
-      frame.remove();
+      host.remove();
     }
   });
 

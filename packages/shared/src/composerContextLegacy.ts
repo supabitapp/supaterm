@@ -8,7 +8,10 @@ import {
 } from "@supaterm/contracts";
 import * as Schema from "effect/Schema";
 
-import { formatComposerContextReference } from "./composerContextReferences.ts";
+import {
+  formatComposerContextReference,
+  sanitizeComposerContextLabel,
+} from "./composerContextReferences.ts";
 
 /**
  * Event history is never rewritten; this runs in memory on read.
@@ -249,7 +252,7 @@ function reviewRecord(
     version: 1,
     contextId: legacyId("review-comment", index),
     kind: "review-comment",
-    label: `${basename} ${rangeLabel}`,
+    label: sanitizeComposerContextLabel(`${basename} ${rangeLabel}`, "review-comment"),
     sectionId,
     sectionTitle: attributes.sectionTitle?.trim() || "Review",
     filePath,

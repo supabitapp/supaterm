@@ -1,10 +1,12 @@
 import { runAtomCommand } from "@supaterm/client-runtime/state/runtime";
+import { useFocusEffect } from "@react-navigation/native";
+import { appAtomRegistry } from "../../state/atom-registry";
 import { useAtomValue } from "@effect/atom-react";
 import { AudioModule, RecordingPresets, type RecordingStatus } from "expo-audio";
 import { File } from "expo-file-system";
 import * as Haptics from "expo-haptics";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
-import { useSyncExternalStore } from "react";
+import { useCallback, useSyncExternalStore } from "react";
 import { Platform } from "react-native";
 import * as Effect from "effect/Effect";
 import { Atom, AtomRegistry, AsyncResult } from "effect/reactivity";
@@ -29,7 +31,17 @@ import { VOICE_WAVEFORM_SAMPLE_COUNT } from "./voiceInputMetering";
 import { playVoiceInputCue } from "./voiceInputCues";
 import { VoiceInputSession } from "./voiceInputSession";
 import { createVoiceRecordingPermission } from "./voiceRecordingPermission";
-import { dictationActiveAtom, localVoiceTranscriberAtom, voiceRouteAtom } from "./voiceDestination";
+import { subscribeAppActive } from "../../lib/appState";
+import {
+  cloudVoiceKeysAtom,
+  dictationActiveAtom,
+  localVoiceTranscriberAtom,
+  voiceGrantAtom,
+  voiceRouteAtom,
+  voiceSpeechStatusAtom,
+  voicePrewarmConnectionAtom,
+  prewarmVoiceDestination,
+} from "./voiceDestination";
 import {
   acquireAudioSession,
   activateAudioSession,
@@ -58,7 +70,31 @@ function keepScreenAwake(tag: string): () => void {
 export const deviceMicrophoneOrder = (saved?: ReadonlyArray<MicrophoneEntry>) =>
   microphoneOrder(saved, Platform.OS === "android" ? "android" : "ios");
 
+const dictationEnabledAtom = Atom.make((get) => {
+  const preferences = get(mobilePreferencesAtom);
+  if (!AsyncResult.isSuccess(preferences) || preferences.value.dictationEnabled === false)
+    return false;
+  const destination = get(voiceGrantAtom)?.destination;
+  if (!destination) return true;
+  if (destination.kind === "cloud") {
+    const keysAtom = cloudVoiceKeysAtom(destination.environmentId);
+    const keys = get(keysAtom);
+    if (!AsyncResult.isSuccess(keys) || !keys.value || keys.value[destination.provider])
+      return true;
+    if (!keys.waiting) get.addFinalizer(subscribeAppActive(() => get.refresh(keysAtom)));
+    return false;
+  }
+  const statusAtom = voiceSpeechStatusAtom(destination.environmentId);
+  const result = get(statusAtom);
+  const status = AsyncResult.getOrElse(result, () => null);
+  if (!status?.supported || status.state !== "missing-model") return status?.supported ?? true;
+  if (!result.waiting) get.addFinalizer(subscribeAppActive(() => get.refresh(statusAtom)));
+  return false;
+});
+
 const voiceInputAvailableAtom = Atom.make((get) => {
+  if (!get(dictationEnabledAtom)) return false;
+  if (getNativeShowcaseScene() !== null) return true;
   const route = get(voiceRouteAtom);
   if (route) return route.transcriber !== null;
   const transcriber = get(localVoiceTranscriberAtom);
@@ -69,7 +105,7 @@ const voiceInputAvailableAtom = Atom.make((get) => {
  * The app has one microphone and one dictation at a time, so the session
  * lives for the registry's lifetime rather than any screen's.
  */
-const voiceInputAtom = Atom.make((get) => {
+export const voiceInputAtom = Atom.make((get) => {
   const registry = get.registry;
   // Mounted so the recorder can read known microphones synchronously.
   get.mount(mobilePreferencesAtom);
@@ -113,6 +149,7 @@ const voiceInputAtom = Atom.make((get) => {
   });
   const session: VoiceInputSession = new VoiceInputSession({
     recorder,
+    canStart: () => registry.get(voiceInputAvailableAtom),
     getTranscriber: () => {
       const route = registry.get(voiceRouteAtom);
       if (route) return route.transcriber;
@@ -165,8 +202,8 @@ const voiceInputAtom = Atom.make((get) => {
   get.subscribe(voiceRouteAtom, () => session.controller.cancel());
   let phase = session.getSnapshot().state.phase;
   const finishSubscription = session.subscribe(() => {
-    const next = session.getSnapshot().state.phase;
-    const cue = voiceInputCue(phase, next);
+    const { phase: next, errorCode } = session.getSnapshot().state;
+    const cue = errorCode === "no-speech" ? null : voiceInputCue(phase, next);
     if (cue === "error") void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
     else if (cue === "stop" || cue === "discard") {
       void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -175,6 +212,11 @@ const voiceInputAtom = Atom.make((get) => {
     else if (cue && audioToken) cueAfterRecording = cue;
     phase = next;
     registry.set(dictationActiveAtom, next !== "idle" && next !== "error");
+  });
+  get.subscribe(voiceInputAvailableAtom, (available) => {
+    if (!available && session.controller.currentState.phase === "preparing") {
+      session.controller.cancel();
+    }
   });
   get.addFinalizer(() => {
     finishSubscription();
@@ -185,17 +227,33 @@ const voiceInputAtom = Atom.make((get) => {
   return { session, audioLevels };
 }).pipe(Atom.keepAlive, Atom.withLabel("mobile:voice-input"));
 
+export function useVoicePrewarm(micVisible: boolean) {
+  const connection = useAtomValue(voicePrewarmConnectionAtom);
+  useFocusEffect(
+    useCallback(() => {
+      if (micVisible && connection) {
+        prewarmVoiceDestination(connection, () => appAtomRegistry.get(voiceInputAvailableAtom));
+      }
+    }, [micVisible, connection]),
+  );
+}
+
 export function useGlobalVoiceInput() {
   const { session, audioLevels } = useAtomValue(voiceInputAtom);
   const isTranscriberAvailable = useAtomValue(voiceInputAvailableAtom);
   const snapshot = useSyncExternalStore(session.subscribe, session.getSnapshot);
   return {
     ...snapshot,
-    isAvailable: isTranscriberAvailable || getNativeShowcaseScene() !== null,
+    ownerFocused: snapshot.ownerKey !== null && snapshot.focusedOwners.has(snapshot.ownerKey),
+    isAvailable: isTranscriberAvailable,
     audioLevels,
     isBusy: voiceInputBlocksSubmission(snapshot.state),
     session,
     stop: () => session.controller.stop(),
-    cancel: () => session.controller.cancel(),
+    cancel: useCallback(() => {
+      if (snapshot.state.phase === "error" && session.getSnapshot().state !== snapshot.state)
+        return;
+      session.cancel(snapshot.ownerKey);
+    }, [session, snapshot.ownerKey, snapshot.state]),
   };
 }

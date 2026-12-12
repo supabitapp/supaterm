@@ -117,7 +117,7 @@ import {
   ComposerDictationDraftContent,
   ComposerDictationError,
   ComposerDictationLeadingAction,
-  ComposerDictationStartAction,
+  ComposerDictationButton,
   ComposerDictationStatus,
   ComposerDictationToolbar,
   composerDictationToolbarHeight,
@@ -589,6 +589,16 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
       ? composerMenu.trigger
       : null;
   const isCommandMenuOpen = commandMenuTrigger !== null;
+  const dictationError =
+    voiceInput.state.phase === "error" &&
+    (!isCommandMenuOpen || voiceInput.state.errorCode !== "no-speech") ? (
+      <ComposerDictationError
+        floating={!isCommandMenuOpen}
+        error={voiceInput.state.error}
+        code={voiceInput.state.errorCode}
+        onDismiss={voiceInput.cancel}
+      />
+    ) : null;
   const { onCommandMenuOpenChange } = props;
   // Report closed on unmount too, so the host never keeps its chrome hidden.
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- reports the command menu open to the host and closed again on close or unmount
@@ -760,7 +770,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
       className="shrink-0 flex-row items-center justify-end"
       style={isExpanded && voiceInput.isAvailable ? { minWidth: 88 } : undefined}
     >
-      <ComposerDictationStartAction
+      <ComposerDictationButton
         ref={dictationStartRef}
         size={rowControlSize}
         state={voiceInput.state}
@@ -872,6 +882,11 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
             {selectedProviderStatus.compatibilityAdvisory.message}
           </Text>
         ) : null}
+        {dictationError && !isCommandMenuOpen ? (
+          <ComposerPopoverAnchor passthrough={voiceInput.state.errorCode === "no-speech"}>
+            {dictationError}
+          </ComposerPopoverAnchor>
+        ) : null}
         {modelUnavailable ? (
           <Button
             label={gt`Model unavailable. Open model settings.`}
@@ -900,10 +915,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                 }
           }
         >
-          <ComposerDictationError
-            error={voiceInput.state.phase === "error" ? voiceInput.state.error : null}
-            onDismiss={voiceInput.cancel}
-          />
+          {isCommandMenuOpen ? dictationError : null}
           {attachmentBlockReason !== null ? (
             <View className="flex-row items-center gap-1.5 px-4 py-1.5">
               <SymbolView

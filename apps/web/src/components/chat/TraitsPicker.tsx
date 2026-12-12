@@ -593,6 +593,11 @@ function SpeedToggleControl({
       size={size}
       iconOnly
       activeBackground={false}
+      className={
+        speedOn
+          ? "forced-colors:outline-2 forced-colors:outline-solid forced-colors:-outline-offset-2"
+          : undefined
+      }
       disabled={disabled}
       {...(choices
         ? { "aria-label": messages(SPEED_TOGGLE_LABELS[speedToggle.level]) }

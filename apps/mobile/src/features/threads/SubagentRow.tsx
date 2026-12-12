@@ -7,7 +7,7 @@ import { View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
-import { ProviderIcon } from "../../components/ProviderIcon";
+import { ProviderIcon, ProviderInstanceIcon } from "../../components/ProviderIcon";
 import { cn } from "../../lib/cn";
 import { useEnvironmentServerConfig, useProject, useThreadShell } from "../../state/entities";
 import { SUBAGENT_TONE_TEXT_CLASS, SubagentStatusDot } from "./SubagentStatusDot";
@@ -146,20 +146,36 @@ export function useSubagentProvider(
 
 export type SubagentProvider = ReturnType<typeof useSubagentProvider>;
 
-/** The provider's icon, then the given labels, naming the instance only when ambiguous. */
+export function SubagentProviderMark(props: {
+  readonly provider: SubagentProvider;
+  readonly size: number;
+}) {
+  const { provider, instance, driver } = props.provider;
+  return instance?.showBadge && provider ? (
+    <ProviderInstanceIcon
+      provider={provider.driver}
+      iconUrl={provider.iconUrl}
+      size={props.size}
+      displayName={instance.displayName}
+      accentColor={provider.accentColor}
+      showBadge
+    />
+  ) : driver === undefined ? (
+    <SymbolView name="robot" size={props.size - 1} tintColorClassName="accent-icon-muted" />
+  ) : (
+    <ProviderIcon provider={driver} iconUrl={provider?.iconUrl} size={props.size} />
+  );
+}
+
 export function SubagentProviderSegment(props: {
   readonly provider: SubagentProvider;
   readonly labels: ReadonlyArray<string>;
 }) {
-  const { provider, instance, driver } = props.provider;
+  const { instance } = props.provider;
   const text = props.labels.join(" · ");
   return (
     <View className="min-w-0 shrink flex-row items-center gap-1.5">
-      {driver === undefined ? (
-        <SymbolView name="robot" size={11} tintColorClassName="accent-icon-muted" />
-      ) : (
-        <ProviderIcon provider={driver} iconUrl={provider?.iconUrl} size={12} />
-      )}
+      <SubagentProviderMark provider={props.provider} size={12} />
       <Text
         // The provider icon is unlabeled, so spoken output always names the instance.
         accessibilityLabel={instance ? `${text}, ${instance.displayName}` : text}

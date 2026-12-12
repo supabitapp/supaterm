@@ -27,13 +27,14 @@ import { flushSync } from "react-dom";
 
 import { useLongLivedAssetUrl } from "~/assets/longLivedAssetUrls";
 import { APP_BASE_NAME, APP_VERSION } from "~/branding";
-import { isConfirmDialogActive, requestConfirmDialog } from "~/confirmDialog";
+import { confirmDialogsFor, requestConfirmDialog } from "~/confirmDialog";
 import { useHtmlRenderTheme } from "~/hooks/useHtmlRenderTheme";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { Button } from "~/components/ui/button";
 import { isElectron } from "~/env";
 import { cn, randomUUID } from "~/lib/utils";
-import { openSideThread } from "~/lib/sideThreadNavigation";
+import { useOwnerWindow } from "~/lib/ownerWindow";
+import { useOpenSideThread } from "~/lib/sideThreadNavigation";
 import { readThreadShell } from "~/state/entities";
 import { useEnvironmentQuery } from "~/state/query";
 import { useTurnItemDetail } from "~/state/queries";
@@ -52,20 +53,23 @@ const PAGE_ACTIVATION_MS = 5_000;
 
 // Frame input does not bubble here. An app can refocus itself, so focus
 // alone cannot exclude activation from input elsewhere in Supaterm.
-let lastPageInputAt = Number.NEGATIVE_INFINITY;
-if (typeof window !== "undefined") {
-  const note = () => {
-    lastPageInputAt = performance.now();
-  };
-  if (navigator.userActivation?.isActive) note();
+const lastPageInputAt = new WeakMap<Window, number>();
+
+function trackPageInput(view: Window) {
+  if (lastPageInputAt.has(view)) return;
+  const note = () => lastPageInputAt.set(view, performance.now());
+  lastPageInputAt.set(
+    view,
+    view.navigator.userActivation?.isActive ? performance.now() : Number.NEGATIVE_INFINITY,
+  );
   for (const type of ["pointerdown", "pointerup", "touchend", "keydown"] as const) {
-    window.addEventListener(type, note, true);
+    view.addEventListener(type, note, true);
   }
 }
 
-function saveBlob(blob: Blob, name: string) {
+function saveBlob(doc: Document, blob: Blob, name: string) {
   const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
+  const link = doc.createElement("a");
   link.href = url;
   link.download = name;
   link.click();
@@ -172,9 +176,12 @@ export function McpAppFrame(props: {
   });
 
   const navigate = useNavigate();
+  const openSideThread = useOpenSideThread();
+  const view = useOwnerWindow();
   // Read live values without rebuilding the host and losing the app session.
   const readLive = useStableCallback(() => ({
     navigate,
+    openSideThread,
     theme,
     width,
     props,
@@ -222,6 +229,7 @@ export function McpAppFrame(props: {
 
   const attachFrame = useStableCallback((frame: HTMLIFrameElement) => {
     if (appDocument === null) return;
+    trackPageInput(view);
     frameRef.current = frame;
     const hostContext = (): McpAppHostContext => {
       const current = readLive();
@@ -233,8 +241,8 @@ export function McpAppFrame(props: {
         containerDimensions:
           current.displayMode === "fullscreen"
             ? {
-                width: frameRef.current?.clientWidth || window.innerWidth,
-                height: frameRef.current?.clientHeight || window.innerHeight,
+                width: frameRef.current?.clientWidth || view.innerWidth,
+                height: frameRef.current?.clientHeight || view.innerHeight,
               }
             : { width: current.width, maxHeight: MCP_APP_MAX_HEIGHT },
         platform: isElectron ? "desktop" : "web",
@@ -242,8 +250,8 @@ export function McpAppFrame(props: {
         timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         userAgent: `supaterm/${APP_VERSION}`,
         deviceCapabilities: {
-          touch: window.matchMedia("(pointer: coarse)").matches,
-          hover: window.matchMedia("(hover: hover)").matches,
+          touch: view.matchMedia("(pointer: coarse)").matches,
+          hover: view.matchMedia("(hover: hover)").matches,
         },
         safeAreaInsets: { top: 0, right: 0, bottom: 0, left: 0 },
         ...(current.toolDefinition === undefined
@@ -254,7 +262,7 @@ export function McpAppFrame(props: {
 
     const ask = async (message: string) => {
       flushSync(() => setDisplayMode("inline"));
-      const approved = await requestConfirmDialog(message);
+      const approved = await requestConfirmDialog(message, undefined, view);
 
       if (approved === undefined) {
         throw new McpAppHostRefusal({ message: "Supaterm could not ask for approval here." });
@@ -311,7 +319,7 @@ ${{ input: JSON.stringify(args, null, 2) }}`,
         )) === true,
       saveFile: ({ name, mimeType, bytes }) => {
         requireCurrentDocument();
-        saveBlob(new Blob([bytes.slice()], { type: mimeType }), name);
+        saveBlob(view.document, new Blob([bytes.slice()], { type: mimeType }), name);
       },
     });
     const host = makeMcpAppHost({
@@ -322,7 +330,10 @@ ${{ input: JSON.stringify(args, null, 2) }}`,
       hostContext,
       ...requests,
       openLink: async (url) => {
-        if (document.activeElement !== frameRef.current || !navigator.userActivation?.isActive) {
+        if (
+          view.document.activeElement !== frameRef.current ||
+          !view.navigator.userActivation?.isActive
+        ) {
           throw new McpAppHostRefusal({ message: "Links open only from a click in the app." });
         }
         const { environmentId } = readLive().props;
@@ -331,7 +342,7 @@ ${{ input: JSON.stringify(args, null, 2) }}`,
           const candidates = threadLinkCandidates(link, environmentId);
           const threadRef =
             candidates.find((ref) => readThreadShell(ref) !== null) ?? candidates[0]!;
-          const { navigate } = readLive();
+          const { navigate, openSideThread } = readLive();
           const pair = sideThreadPairOf(threadRef, readThreadShell(threadRef));
           if (pair === null) {
             void navigate({
@@ -339,7 +350,7 @@ ${{ input: JSON.stringify(args, null, 2) }}`,
               params: buildThreadRouteParams(threadRef),
             });
           } else {
-            openSideThread({ threadRef, intent: "primary", navigate, pair });
+            openSideThread({ threadRef, intent: "primary", pair });
           }
           return;
         }
@@ -358,15 +369,15 @@ ${{ text }}`,
         await send(text);
       },
       requestDisplayMode: async (mode) => {
-        const otherFullscreen = document.querySelector("[data-mcp-app-fullscreen]");
+        const otherFullscreen = view.document.querySelector("[data-mcp-app-fullscreen]");
         if (
           mode === "fullscreen" &&
           (!fullscreenSupported ||
-            document.activeElement !== frameRef.current ||
-            !navigator.userActivation?.isActive ||
-            performance.now() - lastPageInputAt < PAGE_ACTIVATION_MS ||
+            view.document.activeElement !== frameRef.current ||
+            !view.navigator.userActivation?.isActive ||
+            performance.now() - (lastPageInputAt.get(view) ?? 0) < PAGE_ACTIVATION_MS ||
             readLive().props.awaitingUser === true ||
-            isConfirmDialogActive() ||
+            confirmDialogsFor(view).read().status !== "idle" ||
             (otherFullscreen !== null && otherFullscreen !== boxRef.current))
         ) {
           return readLive().displayMode;

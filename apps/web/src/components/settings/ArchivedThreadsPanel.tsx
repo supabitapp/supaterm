@@ -1,3 +1,4 @@
+import { textDirection } from "~/textDirection";
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import type { ContextMenuSource } from "@supaterm/contracts";
 import { contextMenuSourceOf } from "../../contextMenuSource";
@@ -330,7 +331,9 @@ export function ArchivedThreadsPanel() {
           </span>
         </TableCell>
         <TableCell>
-          <span className="block truncate text-sm text-foreground">{row.title}</span>
+          <span className="block truncate text-sm text-foreground" dir={textDirection(row.title)}>
+            {row.title}
+          </span>
           {showProject || hasMultipleEnvironments ? (
             <span className="block truncate text-muted-foreground sm:hidden">
               {[
@@ -346,7 +349,9 @@ export function ArchivedThreadsPanel() {
           <TableCell className="hidden sm:table-cell">
             <span className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
               <ProjectFavicon project={row.project} />
-              <span className="truncate">{row.projectTitle}</span>
+              <span className="truncate" dir={textDirection(row.projectTitle)}>
+                {row.projectTitle}
+              </span>
             </span>
           </TableCell>
         ) : null}

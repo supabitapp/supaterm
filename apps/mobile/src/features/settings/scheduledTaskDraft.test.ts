@@ -11,6 +11,7 @@ import {
 import {
   changeDraftProject,
   editDraft,
+  rebaseScheduledTaskDraft,
   scheduledTaskDefaultModel,
   DEFAULT_SCHEDULE,
   scheduleFromDraft,
@@ -131,6 +132,13 @@ describe("scheduled task worktree base", () => {
     const moved = changeDraftProject(draft, ProjectId.make("other-project"));
     expect(moved.repositories).toBeUndefined();
     expect(changeDraftProject(moved, rootTask.projectId).repositories).toEqual(["/work/api"]);
+    const { current } = rebaseScheduledTaskDraft(draft, moved, {
+      ...rootTask,
+      workspaceStrategy: { ...workspaceStrategy, repositories: [{ path: "/work/web" }] },
+    });
+    expect(current.projectId).toBe("other-project");
+    expect(current.repositories).toBeUndefined();
+    expect(changeDraftProject(current, rootTask.projectId).repositories).toEqual(["/work/web"]);
   });
 
   it("clears the old project's base branch and checkout when the project changes", () => {

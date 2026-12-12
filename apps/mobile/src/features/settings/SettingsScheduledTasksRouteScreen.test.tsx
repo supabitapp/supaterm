@@ -229,6 +229,24 @@ function button(label: string) {
   return element;
 }
 describe("scheduled task batched edits", () => {
+  it("saves local edits alongside the latest untouched fields from another device", async () => {
+    act(() => button("Toggle enabled").click());
+    const task = mocks.tasks[0]!;
+    for (const enabled of [false, true]) {
+      mocks.tasks = [{ ...task, enabled, title: "Review tickets", prompt: "Find open tickets" }];
+      act(() => button(enabled ? "At a time" : "Every interval").click());
+    }
+    await act(async () => button("Save changes").click());
+    expect(mocks.upsert).toHaveBeenCalledExactlyOnceWith({
+      environmentId: "environment",
+      input: expect.objectContaining({
+        id: "task",
+        enabled: false,
+        title: "Review tickets",
+        prompt: "Find open tickets",
+      }),
+    });
+  });
   it("submits the selected interval when saved before React commits", async () => {
     await act(async () => {
       button("Every interval").click();

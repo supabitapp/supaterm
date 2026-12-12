@@ -690,7 +690,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(supaterm
       transparent
     );
   }
-  :root[data-citation-comment-highlights] ::highlight(supaterm-assistant-citation-comment) {
+  body[data-citation-comment-highlights] ::highlight(supaterm-assistant-citation-comment) {
     background-color: color-mix(in oklab, var(--primary) 45%, transparent);
   }
   * {

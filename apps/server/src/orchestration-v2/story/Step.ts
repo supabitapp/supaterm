@@ -11,6 +11,7 @@ import type * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 
 import type * as Orchestrator from "../Orchestrator.ts";
+import type { ActiveShellIndexEntry } from "../ProjectionStore.ts";
 import type { CallMatcher, CallOutcome, Calls } from "./Calls.ts";
 import { summarize } from "./Match.ts";
 import { type ProviderEventBuilder, ProviderEvents } from "./ProviderEvents.ts";
@@ -48,7 +49,7 @@ export type Step =
   | {
       readonly _tag: "Shell";
       readonly threadId: ThreadId;
-      readonly check: (shell: OrchestrationV2ThreadShell) => void;
+      readonly check: ShellCheck;
     }
   | {
       readonly _tag: "Events";
@@ -128,10 +129,13 @@ export const projection = (
   check: (projection: OrchestrationV2ThreadProjection) => void,
 ): Step => ({ _tag: "Projection", threadId, check });
 
-export const shell = (
-  threadId: ThreadId,
-  check: (shell: OrchestrationV2ThreadShell) => void,
-): Step => ({ _tag: "Shell", threadId, check });
+type ShellCheck = (shell: OrchestrationV2ThreadShell, index: ActiveShellIndexEntry | null) => void;
+
+export const shell = (threadId: ThreadId, check: ShellCheck): Step => ({
+  _tag: "Shell",
+  threadId,
+  check,
+});
 
 export const events = (
   threadId: ThreadId,
