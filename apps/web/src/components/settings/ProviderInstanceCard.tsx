@@ -21,6 +21,7 @@ import { useState, type ReactElement, type ReactNode } from "react";
 import {
   isManagedDriverAllowed,
   isProviderDriverKind,
+  isProviderUsageAllowed,
   resolveProviderInstanceEnabled,
   type ProviderInstanceConfig,
   type ProviderInstanceEnvironmentVariable,
@@ -1478,7 +1479,7 @@ export function ProviderInstanceCard({
             description={<UsageAccessReads driver={instance.driver} />}
             control={
               <Switch
-                checked={instance.usageAccess === "allowed"}
+                checked={isProviderUsageAllowed(instance)}
                 disabled={readOnly}
                 onCheckedChange={(checked) => updateUsageAccess(Boolean(checked))}
                 aria-label={gt`Usage access for ${{ provider: displayName }}`}

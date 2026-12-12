@@ -4,7 +4,7 @@ import {
   defaultInstanceIdForDriver,
   ProviderInstanceId,
   resolveProviderInstanceEnabled,
-  type UsageAccessRequest,
+  isProviderUsageAllowed,
   USAGE_CONTRACT_VERSION,
   type ServerSettings as ServerSettingsValue,
   type UsageProviderKind,
@@ -661,11 +661,9 @@ export const make = Effect.gen(function* () {
     ),
   );
 
-  // Only enabled instances, and only those the user allowed; the rest are never read.
   const usageInstances = Effect.fn("UsageService.usageInstances")(function* <Config>(
     driver: ProviderDriver<Config, unknown, unknown>,
     settings: ServerSettingsValue,
-    access: "allowed" | "unasked" = "allowed",
   ) {
     const entries = Object.entries(settings.providerInstances).filter(
       ([, instance]) => instance.driver === driver.driverKind,
@@ -681,10 +679,7 @@ export const make = Effect.gen(function* () {
     return yield* Effect.forEach(
       entries.filter(
         ([, instance]) =>
-          resolveProviderInstanceEnabled(instance) &&
-          (access === "allowed"
-            ? instance.usageAccess === "allowed"
-            : instance.usageAccess === undefined),
+          resolveProviderInstanceEnabled(instance) && isProviderUsageAllowed(instance),
       ),
       Effect.fnUntraced(function* ([id, instance]) {
         const instanceConfig: ProviderUsageInstance<Config> = {
@@ -699,32 +694,6 @@ export const make = Effect.gen(function* () {
         return instanceConfig;
       }),
     );
-  });
-
-  // Enabled instances nobody has answered for yet. Finding a transcript folder only resolves paths.
-  const accessRequests = Effect.fn("UsageService.accessRequests")(function* (
-    settings: ServerSettingsValue,
-  ) {
-    const requests: Array<UsageAccessRequest> = [];
-    for (const driver of BUILT_IN_USAGE_DRIVERS) {
-      const reader = driver.usage;
-      if (reader === undefined) continue;
-      for (const instance of yield* usageInstances(driver, settings, "unasked")) {
-        const paths =
-          reader.kind === "transcripts"
-            ? (yield* reader.directories(instance, { awaitRefresh: false })).flatMap((entry) =>
-                entry.refreshing ? [] : [entry.dir],
-              )
-            : [];
-        requests.push({
-          instanceId: instance.instanceId,
-          driver: driver.driverKind,
-          provider: reader.provider,
-          paths,
-        });
-      }
-    }
-    return requests;
   });
 
   const resolveTranscriptDirs = Effect.fn("UsageService.resolveTranscriptDirs")(function* (
@@ -917,7 +886,7 @@ export const make = Effect.gen(function* () {
           id,
           instance.driver,
           resolveProviderInstanceEnabled(instance),
-          instance.usageAccess ?? null,
+          isProviderUsageAllowed(instance),
           typeof instanceConfig?.["setupMode"] === "string" ? instanceConfig["setupMode"] : null,
           typeof instanceConfig?.["homePath"] === "string" ? instanceConfig["homePath"] : null,
           typeof instanceConfig?.["binaryPath"] === "string" ? instanceConfig["binaryPath"] : null,
@@ -2213,9 +2182,6 @@ export const make = Effect.gen(function* () {
         ? DateTime.makeUnsafe(effectiveScannedAtMs)
         : yield* DateTime.now;
     const finishedAtMs = yield* Clock.currentTimeMillis;
-    const pendingAccessRequests = yield* accessRequests(settings).pipe(
-      Effect.provideContext(readerContext),
-    );
     const revision = computeUsageSummaryRevision(input, aggregated.buckets);
 
     const summary = {
@@ -2229,7 +2195,6 @@ export const make = Effect.gen(function* () {
       pricing: summaryPricing,
       scanDurationMs: Math.max(0, finishedAtMs - startedAtMs),
       ...(input.modelFilter === undefined ? {} : { modelFilter: input.modelFilter }),
-      accessRequests: pendingAccessRequests,
       revision,
     } satisfies UsageSummary;
 
@@ -2237,7 +2202,6 @@ export const make = Effect.gen(function* () {
       !fromMemory &&
       !staleFileSnapshot &&
       scanFileCacheVersion === fileCacheVersion &&
-      pendingAccessRequests.length === 0 &&
       !sources.some(
         (source) =>
           source.refreshing === true || source.status === "partial" || source.status === "failed",
