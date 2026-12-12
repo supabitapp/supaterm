@@ -156,31 +156,44 @@ export function PairingLinkCreatedDialog({
           <Button size="comfortable" variant="outline" onClick={onClose}>
             <T context="closes the pairing dialog">Done</T>
           </Button>
-          {!ended && kind === "words" ? (
-            <CopyRelayInvitation value={result.qrUrl} size="comfortable" alongsideWords />
-          ) : null}
           {ended ? null : kind === "relay" ? (
-            <CopyRelayInvitation ref={copyButtonRef} value={value} size="comfortable" />
-          ) : (
-            <Button
+            <CopyRelayInvitation
               ref={copyButtonRef}
+              value={value}
               size="comfortable"
-              className="w-full sm:w-auto"
-              onClick={() =>
-                copyToClipboard(kind === "words" ? value.replaceAll("-", " ") : value, undefined)
-              }
-            >
-              {isCopied ? <CheckIcon aria-hidden /> : <CopyIcon aria-hidden />}
-              <span aria-live="polite">
-                {isCopied
-                  ? gt`Copied`
-                  : kind === "words"
-                    ? gt`Copy words`
-                    : kind === "code"
-                      ? gt`Copy code`
-                      : gt`Copy link`}
-              </span>
-            </Button>
+              variant="default"
+              label={gt`Copy for Supaterm`}
+            />
+          ) : (
+            <>
+              {kind === "words" ? (
+                <CopyRelayInvitation
+                  value={result.qrUrl}
+                  size="comfortable"
+                  variant="outline"
+                  label={gt`Copy link`}
+                />
+              ) : null}
+              <Button
+                ref={copyButtonRef}
+                size="comfortable"
+                className="w-full sm:w-auto"
+                onClick={() =>
+                  copyToClipboard(kind === "words" ? value.replaceAll("-", " ") : value, undefined)
+                }
+              >
+                {isCopied ? <CheckIcon aria-hidden /> : <CopyIcon aria-hidden />}
+                <span aria-live="polite">
+                  {isCopied
+                    ? gt`Copied`
+                    : kind === "words"
+                      ? gt`Copy words`
+                      : kind === "code"
+                        ? gt`Copy code`
+                        : gt`Copy link`}
+                </span>
+              </Button>
+            </>
           )}
         </DialogFooter>
       </DialogPopup>

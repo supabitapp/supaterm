@@ -365,7 +365,14 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
               <T>Share</T>
             </Button>
           ) : null}
-          {words ? <CopyRelayInvitation value={words.qrUrl} size="xs" /> : null}
+          {words ? (
+            <CopyRelayInvitation
+              value={words.qrUrl}
+              size="xs"
+              variant="outline"
+              label={gt`Copy for Supaterm`}
+            />
+          ) : null}
           {qrPairingUrl && (canCopyToClipboard || relayInvitation) ? (
             <Button
               size="xs"

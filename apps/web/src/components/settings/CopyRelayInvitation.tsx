@@ -17,25 +17,27 @@ import { Input } from "../ui/input";
 export function CopyRelayInvitation({
   value,
   size,
-  alongsideWords = false,
+  variant,
+  label,
   ref,
 }: {
   readonly value: string;
   readonly size: "xs" | "comfortable";
-  readonly alongsideWords?: boolean;
+  readonly variant: "outline" | "default";
+  readonly label: string;
   readonly ref?: Ref<HTMLButtonElement>;
 }) {
   const gt = useGT();
   const [manual, setManual] = useState(false);
   const field = useRef<HTMLInputElement>(null);
   const { copyToClipboard, isCopied } = useCopyToClipboard({ onError: () => setManual(true) });
-  const label = gt`Supaterm invitation`;
+  const fieldLabel = gt`Supaterm invitation`;
   return (
     <>
       <Button
         ref={ref}
         size={size}
-        variant={size === "xs" || alongsideWords ? "outline" : "default"}
+        variant={variant}
         onClick={() => copyToClipboard(value, undefined)}
       >
         {isCopied ? (
@@ -43,9 +45,7 @@ export function CopyRelayInvitation({
         ) : size === "comfortable" ? (
           <CopyIcon aria-hidden />
         ) : null}
-        <span aria-live="polite">
-          {isCopied ? gt`Copied` : alongsideWords ? gt`Copy link` : gt`Copy for Supaterm`}
-        </span>
+        <span aria-live="polite">{isCopied ? gt`Copied` : label}</span>
       </Button>
       <Dialog open={manual} onOpenChange={setManual}>
         <DialogPopup className="max-w-md" initialFocus={field}>
@@ -61,9 +61,9 @@ export function CopyRelayInvitation({
           <DialogPanel>
             <Input
               ref={field}
-              aria-label={label}
+              aria-label={fieldLabel}
               readOnly
-              value={label}
+              value={fieldLabel}
               onFocus={(event) => event.currentTarget.select()}
               onClick={(event) => event.currentTarget.select()}
               onCopy={(event) => {

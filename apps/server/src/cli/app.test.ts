@@ -242,7 +242,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")(
             "--base-dir",
             baseDir,
           ]).pipe(Effect.flip);
-          expect(error).toMatchObject({ _tag: "DesktopAppPairingLinkInvalidError" });
+          expect(error).toMatchObject({ _tag: "DesktopAppInvitationInvalidError" });
           expect(JSON.stringify(error)).not.toContain("secret-pairing-token");
           expect(desktop.received).toHaveLength(0);
         }).pipe(Effect.scoped),

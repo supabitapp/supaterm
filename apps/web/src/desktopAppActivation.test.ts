@@ -74,6 +74,26 @@ describe("desktop connection registration", () => {
     pairingUrl: "https://remote.example/pair#token=secret-token",
   } as const;
 
+  it("registers only the link unlocked by the words and keeps both out of the response", async () => {
+    const { pairingUrl, ...request } = connectionRequest;
+    const pairingWords = "violin garden tiger lamp";
+    const register = vi.fn(async () => AsyncResult.success(environmentId));
+    const response = await handleDesktopAppConnectionRequest(
+      { ...request, pairingWords },
+      register,
+      {
+        joinPairingWords: async (words) => {
+          expect(words).toBe("violin-garden-tiger-lamp");
+          return { _tag: "Joined", pairingUrl };
+        },
+      },
+    );
+    expect(register).toHaveBeenCalledExactlyOnceWith({ pairingUrl });
+    expect(response).toMatchObject({ ok: true, environmentId });
+    expect(JSON.stringify(response)).not.toContain(pairingWords);
+    expect(JSON.stringify(response)).not.toContain("secret-token");
+  });
+
   it("acknowledges only after registration finishes", async () => {
     let finishRegistration = (_environmentId: EnvironmentId) => {};
     const registration = new Promise<EnvironmentId>((resolve) => {

@@ -811,6 +811,14 @@ class EnvironmentPeerLinkHttpApi extends HttpApiGroup.make("peerLink").add(
   }),
 ) {}
 
+const isRelayPreparationError = Schema.is(RelayPreparationError);
+const isEnvironmentInternalError = Schema.is(EnvironmentInternalError);
+
+export const canFallBackToPairingLink = (error: unknown) =>
+  (isRelayPreparationError(error) &&
+    (error.reason === "unavailable" || error.reason === "timeout")) ||
+  (isEnvironmentInternalError(error) && error.reason === "pairing_words_offer_failed");
+
 class EnvironmentRelayHttpApi extends HttpApiGroup.make("relay")
   .add(
     HttpApiEndpoint.post("prepare", "/api/relay/prepare", {

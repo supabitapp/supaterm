@@ -7,6 +7,7 @@ import {
   type AuthEnvironmentScope,
   AuthStandardClientScopes,
   AuthAccessWriteScope,
+  canFallBackToPairingLink,
   EnvironmentHttpApi,
   ExecutionEnvironmentDescriptor,
   type IrohRelayUrls,
@@ -234,6 +235,8 @@ const resolveTailscaleLocalTarget = (
 const relayNote = (address: string) =>
   `Paired clients show this host as Relay · ${relayName(address)}.`;
 
+const pairingWordsLine = (words: string) => `Pairing words: ${words.replaceAll("-", " ")}`;
+
 const formatPairOutput = (input: {
   readonly serverLabel: string;
   readonly origin: string;
@@ -248,7 +251,7 @@ const formatPairOutput = (input: {
     "",
     renderTerminalQrCode(input.pairingUrl),
     "",
-    ...(input.words ? [`Pairing words: ${input.words.replaceAll("-", " ")}`] : []),
+    ...(input.words ? [pairingWordsLine(input.words)] : []),
     `Pairing URL: ${input.pairingUrl}`,
     `App link: ${buildPairingAppLink(input.pairingUrl)}`,
     `Token: ${input.token}`,
@@ -266,7 +269,7 @@ const formatPairWordsOutput = (input: {
   [
     `Pairing with ${input.serverLabel} (${input.origin}).`,
     "",
-    `Pairing words: ${input.words.replaceAll("-", " ")}`,
+    pairingWordsLine(input.words),
     `Expires: ${DateTime.formatIso(input.expiresAt)}`,
     "",
     "Type these words in Add environment on the other device.",
@@ -549,29 +552,55 @@ const mintPairingLink = Effect.fn("pair.mintPairingLink")(function* (input: {
   );
 });
 
-const askServer = Effect.fn("pair.askServer")(function* <A, E, R>(
+const prepareRelayInvitation = Effect.fn("pair.askServer")(function* (
   target: DiscoveredPairTarget,
   config: ServerConfig.ServerConfig["Service"],
-  session: {
-    readonly scopes: ReadonlyArray<AuthEnvironmentScope>;
-    readonly ttl: Duration.Duration;
-    readonly label: string;
-  },
-  ask: (
-    client: HttpApiClient.ForApi<typeof EnvironmentHttpApi>,
-    headers: { readonly authorization: string },
-  ) => Effect.Effect<A, E, R>,
+  mode: "words" | "shared" | "link",
+  payload: { readonly scopes: ReadonlyArray<AuthEnvironmentScope>; readonly label: string },
 ) {
+  const delegated = mode === "link" ? [] : payload.scopes;
   return yield* Effect.gen(function* () {
     const auth = yield* EnvironmentAuth.EnvironmentAuth;
     const client = yield* HttpApiClient.make(EnvironmentHttpApi, { baseUrl: target.state.origin });
-    return yield* Effect.acquireUseRelease(
-      auth.issueSession(session),
-      ({ token }) => ask(client, { authorization: `Bearer ${token}` }),
+    const { token } = yield* Effect.acquireRelease(
+      auth.issueSession({
+        scopes: [...new Set([AuthAccessWriteScope, ...delegated])],
+        ttl: Duration.seconds(60),
+        label: "supaterm pair relay preparation",
+      }),
       ({ sessionId }) => auth.revokeSession(sessionId).pipe(Effect.ignore),
     );
+    const headers = { authorization: `Bearer ${token}` };
+    if (mode !== "link") {
+      const offer = yield* client.relay.pairingWords({ headers, payload }).pipe(
+        Effect.catchIf(
+          (error) => mode === "shared" && canFallBackToPairingLink(error),
+          () => Effect.succeed(null),
+        ),
+      );
+      if (offer) {
+        if (mode === "words") return { words: offer.words, expiresAt: offer.expiresAt };
+        if (offer.pairingUrl) return { ...offer, pairingUrl: offer.pairingUrl };
+        yield* client.auth.revokePairingLink({ headers, payload: { id: offer.id } });
+      }
+    }
+    return yield* client.relay.prepare({ headers });
   }).pipe(
+    Effect.scoped,
     Effect.provide(EnvironmentAuth.layerRuntime.pipe(Layer.provide(ServerConfig.layer(config)))),
+    Effect.catchTags({
+      RelayPreparationError: (error) =>
+        error.reason === "off"
+          ? Effect.fail(new PublicRelayOffError({ settingsPath: config.settingsPath }))
+          : Effect.fail(error),
+    }),
+    Effect.tapError(() =>
+      Console.error(
+        mode === "words"
+          ? "Run `supaterm pair` to try a link instead."
+          : "Pass --no-relay to pair directly instead.",
+      ),
+    ),
   );
 });
 
@@ -643,87 +672,32 @@ export const pairCommand = Command.make("pair", {
           flag: flags.tailscale ? "--tailscale" : flags.noRelay ? "--no-relay" : "--ttl",
         });
       }
-      if (useRelay && Option.isNone(flags.ttl)) {
-        // The running server owns the host endpoint, so it publishes the words; this
-        // process only asks. The asking session holds every scope it hands on.
-        const offered = yield* askServer(
-          target,
-          config,
-          {
-            scopes: [...new Set([AuthAccessWriteScope, ...flags.scopes])],
-            ttl: Duration.seconds(60),
-            label: "supaterm pair words",
-          },
-          (client, headers) =>
-            client.relay.pairingWords({
-              headers,
-              payload: {
-                scopes: flags.scopes,
-                label: Option.getOrElse(flags.label, () => "supaterm pair"),
-              },
-            }),
-        ).pipe(
-          Effect.catchTags({
-            RelayPreparationError: (error) => {
-              if (error.reason === "off")
-                return Effect.fail(new PublicRelayOffError({ settingsPath: config.settingsPath }));
-              if (!flags.words && (error.reason === "unavailable" || error.reason === "timeout"))
-                return Effect.succeed(null);
-              return Effect.fail(error);
-            },
-            EnvironmentInternalError: (error) =>
-              !flags.words && error.reason === "pairing_words_offer_failed"
-                ? Effect.succeed(null)
-                : Effect.fail(error),
-          }),
-          Effect.tapError(() => Console.error("Pass --no-relay to pair directly instead.")),
-        );
-        if (offered) {
-          const invitation = {
-            serverLabel: target.descriptor.label,
-            origin: target.state.origin,
-            words: offered.words,
-            expiresAt: offered.expiresAt,
-          };
-          if (flags.words || !offered.pairingUrl)
-            return yield* Console.log(formatPairWordsOutput(invitation));
-          const { credential, httpBaseUrl } = resolveRemotePairingTarget({
-            pairingUrl: offered.pairingUrl,
-          });
-          return yield* Console.log(
-            formatPairOutput({
-              ...invitation,
-              pairingUrl: offered.pairingUrl,
-              token: credential,
-              notes: [relayNote(httpBaseUrl)],
-            }),
-          );
-        }
-      }
-
+      const header = { serverLabel: target.descriptor.label, origin: target.state.origin };
       const notes: Array<string> = [];
       let relayUrl = target.descriptor.relayUrl;
       let irohRelayUrls: IrohRelayUrls | undefined;
       let pairingBaseUrl: string;
       if (useRelay) {
-        const prepared = yield* askServer(
-          target,
-          config,
-          {
-            scopes: [AuthAccessWriteScope],
-            ttl: Duration.seconds(30),
-            label: "supaterm pair relay preparation",
-          },
-          (client, headers) => client.relay.prepare({ headers }),
-        ).pipe(
-          Effect.catchTags({
-            RelayPreparationError: (error) =>
-              error.reason === "off"
-                ? Effect.fail(new PublicRelayOffError({ settingsPath: config.settingsPath }))
-                : Effect.fail(error),
-          }),
-          Effect.tapError(() => Console.error("Pass --no-relay to pair directly instead.")),
-        );
+        const mode = flags.words ? "words" : Option.isSome(flags.ttl) ? "link" : "shared";
+        const prepared = yield* prepareRelayInvitation(target, config, mode, {
+          scopes: flags.scopes,
+          label: Option.getOrElse(flags.label, () => "supaterm pair"),
+        });
+        if ("words" in prepared) {
+          if (!("pairingUrl" in prepared))
+            return yield* Console.log(formatPairWordsOutput({ ...header, ...prepared }));
+          const { credential, httpBaseUrl } = resolveRemotePairingTarget({
+            pairingUrl: prepared.pairingUrl,
+          });
+          return yield* Console.log(
+            formatPairOutput({
+              ...header,
+              ...prepared,
+              token: credential,
+              notes: [relayNote(httpBaseUrl)],
+            }),
+          );
+        }
         const { relayEndpoint } = prepared;
         relayUrl = prepared.relayUrl;
         irohRelayUrls = prepared.irohRelayUrls;
@@ -778,8 +752,7 @@ export const pairCommand = Command.make("pair", {
 
       yield* Console.log(
         formatPairOutput({
-          serverLabel: target.descriptor.label,
-          origin: target.state.origin,
+          ...header,
           pairingUrl,
           token: issued.credential,
           expiresAt: issued.expiresAt,

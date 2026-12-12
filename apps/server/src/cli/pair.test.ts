@@ -97,12 +97,16 @@ const withDescriptorServer = <A, E, R>(
       }
     | RelayPreparationError,
   host = "127.0.0.1",
-  wordsRequests: Array<unknown> = [],
+  wordsRequests: Array<unknown> | "publication-failed" = [],
 ) =>
   Effect.acquireUseRelease(
     Effect.callback<NodeHttp.Server>((resume) => {
       const server = NodeHttp.createServer((request, response) => {
-        if (request.url === "/api/relay/prepare" && relay) {
+        if (
+          relay &&
+          (request.url === "/api/relay/prepare" ||
+            (request.url === "/api/relay/pairing-words" && isRelayPreparationError(relay)))
+        ) {
           expect(request.headers.authorization).toMatch(/^Bearer /);
           response.writeHead(isRelayPreparationError(relay) ? 503 : 200, {
             "content-type": "application/json",
@@ -122,13 +126,7 @@ const withDescriptorServer = <A, E, R>(
             body += chunk.toString("utf8");
           });
           request.on("end", () => {
-            wordsRequests.push(JSON.parse(body));
-            if (relay && isRelayPreparationError(relay)) {
-              response.writeHead(503, { "content-type": "application/json" });
-              response.end(JSON.stringify(relay));
-              return;
-            }
-            if (relay) {
+            if (wordsRequests === "publication-failed") {
               response.writeHead(500, { "content-type": "application/json" });
               response.end(
                 JSON.stringify({
@@ -140,6 +138,7 @@ const withDescriptorServer = <A, E, R>(
               );
               return;
             }
+            wordsRequests.push(JSON.parse(body));
             response.writeHead(200, { "content-type": "application/json" });
             response.end(
               JSON.stringify({
@@ -271,6 +270,8 @@ describe("supaterm pair", () => {
           expect(JSON.parse(sessions)).toEqual([]);
         }),
       relay,
+      "127.0.0.1",
+      "publication-failed",
     ).pipe(Effect.provide(NodeServices.layer));
   });
   it.effect("shares one scoped invitation across the QR code, link and words", () => {

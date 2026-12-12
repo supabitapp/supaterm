@@ -117,8 +117,8 @@ export class DesktopAppConnectionFailedError extends Schema.TaggedError<DesktopA
   }
 }
 
-export class DesktopAppPairingLinkInvalidError extends Schema.TaggedError<DesktopAppPairingLinkInvalidError>()(
-  "DesktopAppPairingLinkInvalidError",
+export class DesktopAppInvitationInvalidError extends Schema.TaggedError<DesktopAppInvitationInvalidError>()(
+  "DesktopAppInvitationInvalidError",
   {},
 ) {
   override get message(): string {
@@ -382,7 +382,7 @@ const addConnectionCommand = Command.make("add", {
           resolveRemotePairingTarget({ pairingUrl: invitation });
           return { pairingUrl: invitation };
         },
-        catch: () => new DesktopAppPairingLinkInvalidError({}),
+        catch: () => new DesktopAppInvitationInvalidError({}),
       });
       const platform = yield* HostProcess.Platform;
       if (platform === "win32") return yield* new DesktopAppConnectionPlatformUnsupportedError({});
