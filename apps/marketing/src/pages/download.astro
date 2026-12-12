@@ -240,15 +240,14 @@ import { RELEASES_URL } from "../lib/releases";
     gap: 20px;
   }
 
-  .download-head::before {
+  .download-page[data-channel="nightly"] .download-head::before {
     content: "";
     position: absolute;
     inset: 0 0 auto;
     z-index: -1;
     height: clamp(390px, 33vw, 510px);
-    background: linear-gradient(90deg, #080b21 12%, transparent 77%),
-      url("../assets/outpost.webp") center 28% / cover;
-    mask-image: linear-gradient(#0005, black 40%, transparent);
+    background: url("/nightly-sky.svg") center / cover;
+    mask-image: linear-gradient(black, transparent);
   }
 
   h1 { width: 100%; }
@@ -360,7 +359,7 @@ import { RELEASES_URL } from "../lib/releases";
 
   @media (max-width: 760px) {
     .download-head { padding-block: 44px 32px; gap: 8px 16px; }
-    .download-head::before { background-position: 75% center; opacity: 0.52; }
+    .download-page[data-channel="nightly"] .download-head::before { background-position: 75% center; opacity: 0.52; }
     h1 { margin-bottom: 14px; }
     .platform-section { grid-template-columns: minmax(0, 1fr); padding-block: 24px; }
     .platform-section > :not(.platform-header) { grid-column: 1; }
