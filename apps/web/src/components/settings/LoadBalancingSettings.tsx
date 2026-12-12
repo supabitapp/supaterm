@@ -77,8 +77,14 @@ export function LoadBalancingSettings({
           ? summarizeLoadPreferences(environments, settings.loadBalancingWeights, m)
           : gt({ context: "load balancing is turned off" })`Off`
       }
+      expandedDescription={
+        <T>
+          Route new threads in shared projects based on available CPU, memory, and your preferences.
+        </T>
+      }
       control={
         <Switch
+          hitArea="comfortable"
           aria-label={gt`Automatically balance load`}
           checked={settings.loadBalancingEnabled}
           disabled={!settingsHydrated}
@@ -86,15 +92,10 @@ export function LoadBalancingSettings({
         />
       }
     >
-      <p className="px-3 py-2.5 text-xs text-muted-foreground sm:px-4">
-        <T>
-          New threads in shared projects start on the machine with the most free CPU and memory,
-          weighted by each machine's preference.
-        </T>
-      </p>
       {environments.map((environment) => (
         <EnvironmentRow
           key={environment.environmentId}
+          className="gap-x-2 py-1"
           kind={resolveEnvironmentMachineKind(environment.serverConfig)}
           label={environment.label}
           status={
@@ -121,8 +122,9 @@ export function LoadBalancingSettings({
             }}
           >
             <SelectTrigger
-              size="xs"
-              className="w-32"
+              variant="ghost"
+              size="comfortable"
+              className="-me-2"
               aria-label={gt`${{ environment: environment.label }} load preference`}
             >
               <SelectValue />
