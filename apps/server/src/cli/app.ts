@@ -14,6 +14,7 @@ import {
   type DesktopAppActivationPlatform,
   type DesktopAppActivationRequest,
 } from "@supaterm/contracts";
+import { looksLikePairingWords } from "@supaterm/shared/iroh/protocol";
 import { resolveRemotePairingTarget } from "@supaterm/shared/remote";
 import { resolveDesktopAppControlAddress } from "@supaterm/shared/desktopAppControl";
 import * as HostProcess from "@supaterm/shared/HostProcess";
@@ -109,7 +110,7 @@ export class DesktopAppConnectionFailedError extends Schema.TaggedError<DesktopA
       case "connection-save-failed":
         return "Supaterm could not save the connection. Check secure storage and try pairing again.";
       case "pairing-failed":
-        return "Supaterm could not pair with the environment. Check its address and use a fresh pairing link.";
+        return "Supaterm could not pair with the environment. Use a fresh pairing link or four new words.";
       default:
         return "Supaterm could not complete the connection request. Check Settings → Environments before retrying.";
     }
@@ -121,7 +122,7 @@ export class DesktopAppPairingLinkInvalidError extends Schema.TaggedError<Deskto
   {},
 ) {
   override get message(): string {
-    return "The pairing link is invalid. Use the full URL from Settings → Sharing & access or `supaterm pair`.";
+    return "Use the full pairing URL or four words in quotes from Settings → Sharing & access or `supaterm pair`.";
   }
 }
 
@@ -365,18 +366,22 @@ const runAppCommand = Effect.fn("cli.app")(function* (flags: {
 
 const addConnectionCommand = Command.make("add", {
   baseDir: baseDirFlag,
-  pairingUrl: Argument.String("pairing-link").pipe(
+  invitation: Argument.String("invitation").pipe(
     Argument.withDescription(
-      "Full pairing URL from Settings → Sharing & access or `supaterm pair`.",
+      "Full pairing URL or four words in quotes from Settings → Sharing & access or `supaterm pair`.",
     ),
   ),
 }).pipe(
   Command.withDescription("Pair and save a connection in the running local desktop app."),
   Command.withHandler(
     Effect.fn("cli.app.connection.add")(function* (flags) {
-      const pairingUrl = flags.pairingUrl.trim();
-      yield* Effect.try({
-        try: () => resolveRemotePairingTarget({ pairingUrl }),
+      const invitation = flags.invitation.trim();
+      const payload = yield* Effect.try({
+        try: () => {
+          if (looksLikePairingWords(invitation)) return { pairingWords: invitation };
+          resolveRemotePairingTarget({ pairingUrl: invitation });
+          return { pairingUrl: invitation };
+        },
         catch: () => new DesktopAppPairingLinkInvalidError({}),
       });
       const platform = yield* HostProcess.Platform;
@@ -394,7 +399,7 @@ const addConnectionCommand = Command.make("add", {
               version: DESKTOP_APP_ACTIVATION_PROTOCOL_VERSION,
               requestId: desktop.requestId,
               type: "add-connection",
-              pairingUrl,
+              ...payload,
             },
           }),
         catch: (cause) =>

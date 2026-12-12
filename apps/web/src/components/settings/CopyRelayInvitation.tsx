@@ -17,10 +17,12 @@ import { Input } from "../ui/input";
 export function CopyRelayInvitation({
   value,
   size,
+  alongsideWords = false,
   ref,
 }: {
   readonly value: string;
   readonly size: "xs" | "comfortable";
+  readonly alongsideWords?: boolean;
   readonly ref?: Ref<HTMLButtonElement>;
 }) {
   const gt = useGT();
@@ -33,7 +35,7 @@ export function CopyRelayInvitation({
       <Button
         ref={ref}
         size={size}
-        variant={size === "xs" ? "outline" : "default"}
+        variant={size === "xs" || alongsideWords ? "outline" : "default"}
         onClick={() => copyToClipboard(value, undefined)}
       >
         {isCopied ? (
@@ -41,7 +43,9 @@ export function CopyRelayInvitation({
         ) : size === "comfortable" ? (
           <CopyIcon aria-hidden />
         ) : null}
-        <span aria-live="polite">{isCopied ? gt`Copied` : gt`Copy for Supaterm`}</span>
+        <span aria-live="polite">
+          {isCopied ? gt`Copied` : alongsideWords ? gt`Copy link` : gt`Copy for Supaterm`}
+        </span>
       </Button>
       <Dialog open={manual} onOpenChange={setManual}>
         <DialogPopup className="max-w-md" initialFocus={field}>

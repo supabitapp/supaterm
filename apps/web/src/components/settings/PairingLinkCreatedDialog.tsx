@@ -81,7 +81,7 @@ export function PairingLinkCreatedDialog({
   const instructions = () => {
     if (ended) return gt`This invitation has been used or closed.`;
     if (kind === "words") {
-      return gt`In Supaterm, open Add environment. Scan the QR code with your phone or enter the four words.`;
+      return gt`In Add environment, scan the QR code, paste the link, or enter the four words.`;
     }
     if (kind === "relay")
       return gt`In Supaterm, open Add environment and scan the QR code or paste the invitation.`;
@@ -156,6 +156,9 @@ export function PairingLinkCreatedDialog({
           <Button size="comfortable" variant="outline" onClick={onClose}>
             <T context="closes the pairing dialog">Done</T>
           </Button>
+          {!ended && kind === "words" ? (
+            <CopyRelayInvitation value={result.qrUrl} size="comfortable" alongsideWords />
+          ) : null}
           {ended ? null : kind === "relay" ? (
             <CopyRelayInvitation ref={copyButtonRef} value={value} size="comfortable" />
           ) : (

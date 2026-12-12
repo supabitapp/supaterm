@@ -194,7 +194,13 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")(
   () => {
     const pairingUrl = "https://remote.example/pair#token=secret-pairing-token";
 
-    it.effect("sends pairing to the desktop and keeps credentials out of output", () =>
+    it.effect.each([
+      { invitation: pairingUrl, payload: { pairingUrl } },
+      {
+        invitation: "violin garden tiger lamp",
+        payload: { pairingWords: "violin garden tiger lamp" },
+      },
+    ])("sends invitation #%# privately to desktop", ({ invitation, payload }) =>
       withTempDirectory("supaterm-app-pair-", (baseDir) =>
         Effect.gen(function* () {
           const desktop = yield* fakeDesktop({
@@ -207,18 +213,19 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")(
               environmentId: "remote-environment",
             }),
           });
-          yield* runCli(["app", "connection", "add", pairingUrl, "--base-dir", baseDir]);
+          yield* runCli(["app", "connection", "add", invitation, "--base-dir", baseDir]);
           expect(desktop.received).toEqual([
             {
               version: 1,
               requestId: expect.any(String),
               type: "add-connection",
-              pairingUrl,
+              ...payload,
             },
           ]);
           const output = (yield* TestConsole.logLines).join("\n");
           expect(output).toContain("Connection is available in Supaterm (remote-environment).");
           expect(output).not.toContain("secret-pairing-token");
+          expect(output).not.toContain(invitation);
         }).pipe(Effect.scoped),
       ),
     );

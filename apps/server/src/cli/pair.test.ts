@@ -47,6 +47,7 @@ import { ServePortOccupiedError } from "./pair.ts";
 import { CliServerVersionMismatchError } from "./config.ts";
 
 import packageJson from "../../package.json" with { type: "json" };
+import { renderTerminalQrCode } from "../startupAccess.ts";
 import { buildPairingAppLink } from "@supaterm/shared/remote";
 
 const baseState = {
@@ -83,6 +84,7 @@ const testDescriptor = {
   capabilities: {},
 };
 
+const offeredUrl = `https://${"11".repeat(16)}.${"22".repeat(16)}.relay.supaterm.alt/pair#token=PAIRCODE&iroh=`;
 const isRelayPreparationError = Schema.is(RelayPreparationError);
 
 const withDescriptorServer = <A, E, R>(
@@ -121,10 +123,28 @@ const withDescriptorServer = <A, E, R>(
           });
           request.on("end", () => {
             wordsRequests.push(JSON.parse(body));
+            if (relay && isRelayPreparationError(relay)) {
+              response.writeHead(503, { "content-type": "application/json" });
+              response.end(JSON.stringify(relay));
+              return;
+            }
+            if (relay) {
+              response.writeHead(500, { "content-type": "application/json" });
+              response.end(
+                JSON.stringify({
+                  _tag: "EnvironmentInternalError",
+                  code: "internal_error",
+                  traceId: "test",
+                  reason: "pairing_words_offer_failed",
+                }),
+              );
+              return;
+            }
             response.writeHead(200, { "content-type": "application/json" });
             response.end(
               JSON.stringify({
                 id: "link-1",
+                pairingUrl: offeredUrl,
                 words: "violin-garden-tiger-lamp",
                 expiresAt: "2026-01-01T00:05:00.000Z",
               }),
@@ -221,7 +241,7 @@ describe("supaterm pair", () => {
     ).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
   );
 
-  it.effect("activates an idle relay by default before printing its first pairing URL", () => {
+  it.effect("prints a relay link when word publication fails", () => {
     const relay = {
       relayEndpoint: `https://${"11".repeat(16)}.${"22".repeat(16)}.relay.supaterm.alt/`,
       relayUrl: "wss://custom-relay.invalid",
@@ -241,6 +261,7 @@ describe("supaterm pair", () => {
             }),
           });
           const output = yield* captureStdout(runCli(["pair", "--base-dir", baseDir]));
+          assert.notInclude(output, "Pairing words:");
           assert.include(output, `Pairing URL: ${relay.relayEndpoint}pair#token=`);
           assert.include(output, `relay=${encodeURIComponent(relay.relayUrl)}`);
           assert.include(output, "&iroh=&env=");
@@ -252,7 +273,7 @@ describe("supaterm pair", () => {
       relay,
     ).pipe(Effect.provide(NodeServices.layer));
   });
-  it.effect("asks the running server for pairing words and prints them instead of a link", () => {
+  it.effect("shares one scoped invitation across the QR code, link and words", () => {
     const requests: Array<unknown> = [];
     return withDescriptorServer(
       (origin) =>
@@ -280,13 +301,29 @@ describe("supaterm pair", () => {
             assert.include(output, "Pairing words: violin garden tiger lamp");
             assert.notInclude(output, "Pairing URL:");
             expect(requests).toEqual([{ scopes: ["orchestration:read"], label: "supaterm pair" }]);
+            const combined = yield* captureStdout(
+              runCli([
+                "pair",
+                "--scope",
+                "orchestration:read",
+                "--label",
+                "tablet",
+                "--base-dir",
+                baseDir,
+              ]),
+            );
+            assert.include(combined, renderTerminalQrCode(offeredUrl));
+            assert.include(combined, `Pairing URL: ${offeredUrl}`);
+            assert.include(combined, "Pairing words: violin garden tiger lamp");
+            assert.include(combined, "Token: PAIRCODE");
+            expect(requests[1]).toEqual({ scopes: ["orchestration:read"], label: "tablet" });
             for (const flag of ["--no-relay", "--tailscale"]) {
               const error = yield* runCli(["pair", "--words", flag, "--base-dir", baseDir]).pipe(
                 Effect.flip,
               );
               expect(error).toMatchObject({ _tag: "PairWordsFlagError", flag });
             }
-            expect(requests).toHaveLength(1);
+            expect(requests).toHaveLength(2);
             const sessions = yield* captureStdout(
               runCli(["auth", "session", "list", "--base-dir", baseDir, "--json"]),
             );

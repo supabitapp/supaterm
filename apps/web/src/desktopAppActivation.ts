@@ -1,3 +1,4 @@
+import { joinPairingWords, pairingWordsIn } from "./connection/pairingWords";
 import type { ConnectionAttemptError } from "@supaterm/client-runtime/connection";
 import type { ConnectionPersistenceError } from "@supaterm/client-runtime/platform";
 import type { AtomCommandResult } from "@supaterm/client-runtime/state/runtime";
@@ -134,7 +135,19 @@ export async function handleDesktopAppConnectionRequest(
     AtomCommandResult<EnvironmentId, ConnectionAttemptError | ConnectionPersistenceError>
   >,
 ): Promise<DesktopAppActivationResponse> {
-  const result = await registerPairing({ pairingUrl: request.pairingUrl });
+  let pairingUrl: string;
+  if ("pairingWords" in request) {
+    const bridge = window.desktopBridge;
+    const words = pairingWordsIn(request.pairingWords, bridge);
+    const joined = bridge && words ? await joinPairingWords(bridge, words) : null;
+    if (joined?._tag !== "Joined") {
+      return failure(request.requestId, "pairing-failed", "Could not pair using these words.");
+    }
+    pairingUrl = joined.pairingUrl;
+  } else {
+    pairingUrl = request.pairingUrl;
+  }
+  const result = await registerPairing({ pairingUrl });
   if (result._tag === "Success") {
     return {
       version: 1,

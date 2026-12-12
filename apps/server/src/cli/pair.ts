@@ -12,13 +12,16 @@ import {
   type IrohRelayUrls,
   PortSchema,
 } from "@supaterm/contracts";
-import { buildPairingUrl } from "@supaterm/shared/remote";
+import {
+  buildPairingUrl,
+  buildPairingAppLink,
+  resolveRemotePairingTarget,
+} from "@supaterm/shared/remote";
 import { relayName } from "@supaterm/shared/relay/name";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import * as NodeOS from "node:os";
 import { formatHostForUrl, isWildcardHost } from "@supaterm/shared/hostClassification";
 import { DEFAULT_SIGNAL_EXPORT } from "@supaterm/shared/observability";
-import { buildPairingAppLink } from "@supaterm/shared/remote";
 import * as OtelEnvironment from "@supaterm/shared/otelEnvironment";
 import {
   buildTailscaleHttpsBaseUrl,
@@ -228,11 +231,15 @@ const resolveTailscaleLocalTarget = (
   return { localPort: state.port };
 };
 
+const relayNote = (address: string) =>
+  `Paired clients show this host as Relay · ${relayName(address)}.`;
+
 const formatPairOutput = (input: {
   readonly serverLabel: string;
   readonly origin: string;
   readonly pairingUrl: string;
   readonly token: string;
+  readonly words?: string;
   readonly expiresAt: DateTime.Utc;
   readonly notes: ReadonlyArray<string>;
 }): string =>
@@ -241,6 +248,7 @@ const formatPairOutput = (input: {
     "",
     renderTerminalQrCode(input.pairingUrl),
     "",
+    ...(input.words ? [`Pairing words: ${input.words.replaceAll("-", " ")}`] : []),
     `Pairing URL: ${input.pairingUrl}`,
     `App link: ${buildPairingAppLink(input.pairingUrl)}`,
     `Token: ${input.token}`,
@@ -618,7 +626,7 @@ export const pairCommand = Command.make("pair", {
   words: wordsFlag,
 }).pipe(
   Command.withDescription(
-    "Mint a pairing token for a running Supaterm server and print it as a QR code.",
+    "Show a one-time QR code, link, and four words when available. A custom --ttl skips words.",
   ),
   Command.withHandler((flags) =>
     Effect.gen(function* () {
@@ -630,12 +638,12 @@ export const pairCommand = Command.make("pair", {
       yield* requireMatchingServerVersion(target.state);
       const config = yield* makePairServerConfig({ target, logLevel });
 
-      if (flags.words) {
-        if (!useRelay || Option.isSome(flags.ttl)) {
-          return yield* new PairWordsFlagError({
-            flag: flags.tailscale ? "--tailscale" : flags.noRelay ? "--no-relay" : "--ttl",
-          });
-        }
+      if (flags.words && (!useRelay || Option.isSome(flags.ttl))) {
+        return yield* new PairWordsFlagError({
+          flag: flags.tailscale ? "--tailscale" : flags.noRelay ? "--no-relay" : "--ttl",
+        });
+      }
+      if (useRelay && Option.isNone(flags.ttl)) {
         // The running server owns the host endpoint, so it publishes the words; this
         // process only asks. The asking session holds every scope it hands on.
         const offered = yield* askServer(
@@ -656,20 +664,41 @@ export const pairCommand = Command.make("pair", {
             }),
         ).pipe(
           Effect.catchTags({
-            RelayPreparationError: (error) =>
-              error.reason === "off"
-                ? Effect.fail(new PublicRelayOffError({ settingsPath: config.settingsPath }))
+            RelayPreparationError: (error) => {
+              if (error.reason === "off")
+                return Effect.fail(new PublicRelayOffError({ settingsPath: config.settingsPath }));
+              if (!flags.words && (error.reason === "unavailable" || error.reason === "timeout"))
+                return Effect.succeed(null);
+              return Effect.fail(error);
+            },
+            EnvironmentInternalError: (error) =>
+              !flags.words && error.reason === "pairing_words_offer_failed"
+                ? Effect.succeed(null)
                 : Effect.fail(error),
           }),
+          Effect.tapError(() => Console.error("Pass --no-relay to pair directly instead.")),
         );
-        return yield* Console.log(
-          formatPairWordsOutput({
+        if (offered) {
+          const invitation = {
             serverLabel: target.descriptor.label,
             origin: target.state.origin,
             words: offered.words,
             expiresAt: offered.expiresAt,
-          }),
-        );
+          };
+          if (flags.words || !offered.pairingUrl)
+            return yield* Console.log(formatPairWordsOutput(invitation));
+          const { credential, httpBaseUrl } = resolveRemotePairingTarget({
+            pairingUrl: offered.pairingUrl,
+          });
+          return yield* Console.log(
+            formatPairOutput({
+              ...invitation,
+              pairingUrl: offered.pairingUrl,
+              token: credential,
+              notes: [relayNote(httpBaseUrl)],
+            }),
+          );
+        }
       }
 
       const notes: Array<string> = [];
@@ -699,7 +728,7 @@ export const pairCommand = Command.make("pair", {
         relayUrl = prepared.relayUrl;
         irohRelayUrls = prepared.irohRelayUrls;
         pairingBaseUrl = relayEndpoint;
-        notes.push(`Paired clients show this host as Relay · ${relayName(relayEndpoint)}.`);
+        notes.push(relayNote(relayEndpoint));
       } else if (flags.tailscale) {
         // Serve stays on after this command exits, so refuse before turning it on.
         const policy = yield* ManagedPolicy.ManagedPolicy.pipe(Effect.provide(ManagedPolicy.layer));
