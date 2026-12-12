@@ -1,3 +1,4 @@
+import { deviceHostTraits } from "@supaterm/client-runtime/device/hub-access";
 import * as Schema from "effect/Schema";
 import type { DeviceHostSummary, DeviceSummary, EnvironmentId } from "@supaterm/contracts";
 import { useRef, useState } from "react";
@@ -35,7 +36,7 @@ export function DeviceWorkspace(props: {
   // A capture always finishes, even if the panel hides or closes meanwhile; the user asked for it.
   const capturing = useRef(false);
   const access = useDeviceHubAccess(props.environmentId, props.device.hostId);
-  const runsHostCommands = props.hostKind === "local" || props.hostKind === "ssh";
+  const { pooled, runsHostCommands } = deviceHostTraits(props.hostKind);
   const controls = useDeviceControls({
     ...props,
     access,
@@ -91,7 +92,7 @@ export function DeviceWorkspace(props: {
             deviceId={props.device.id}
             hostId={props.device.hostId}
             visible={props.visible}
-            serveSimOnly={props.hostKind === "simlock"}
+            pooled={pooled}
             axOverlay={axOverlay}
             allowPhoneView
             renderControls={(view) => (

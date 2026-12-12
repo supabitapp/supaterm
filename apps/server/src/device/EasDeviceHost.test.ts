@@ -302,6 +302,7 @@ describe("Expo Simulators host", () => {
       expect(yield* ready.devices.agentEndpoint!("session-1")).toEqual({
         baseUrl: "https://agent.test",
         token: "agent-token",
+        kind: "daemon",
         agentDeviceId: "UDID-1",
       });
 

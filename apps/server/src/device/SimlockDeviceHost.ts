@@ -5,7 +5,8 @@ import {
   DeviceOperationError,
   type DevicePlatform,
   type DevicePlatformAvailability,
-  type ServerSettingsError,
+  DeviceSimlockIdentityError,
+  type DeviceSimlockIdentityInput,
   type SettingsSecretValue,
   type SimlockDeviceHostConfig,
   SimlockGatewayUrl,
@@ -20,7 +21,6 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Random from "effect/Random";
 import * as Schema from "effect/Schema";
-import * as Semaphore from "effect/Semaphore";
 import { HttpClient, HttpClientError, HttpClientRequest, HttpClientResponse } from "effect/http";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import { truncate } from "@supaterm/shared/String";
@@ -28,6 +28,7 @@ import type { NodeRuntimeUnavailableError } from "@supaterm/shared/nodeRuntime";
 
 import * as SecretResolver from "@supaterm/secret-provider-core/server/SecretResolver";
 import * as ServerConfig from "../config.ts";
+import type * as ServerSettings from "../serverSettings.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import { requireSettingsSecret } from "../secrets/settingsSecretValue.ts";
 import { writeAgentDeviceConfig } from "./AgentDeviceTarget.ts";
@@ -137,15 +138,14 @@ const platformVersion = (platform: DevicePlatform, runtime: string | undefined) 
   `${platform === "ios" ? "iOS" : "Android"}${runtime ? ` ${runtime}` : ""}`;
 
 const AGENT_DEVICE_PATH = "/v1/agent-device";
-const isSimlockGatewayUrl = Schema.is(SimlockGatewayUrl);
-const sameOrigin = (left: string, right: string) => new URL(left).origin === new URL(right).origin;
+const decodeGateway = Schema.decodeUnknownOption(SimlockGatewayUrl);
 
-export const machineSimlockToken = (environment: NodeJS.ProcessEnv) => {
+const machineSimlockToken = (environment: NodeJS.ProcessEnv) => {
   const base = environment.AGENT_DEVICE_DAEMON_BASE_URL?.trim().replace(/\/+$/, "");
   const agentToken = environment.AGENT_DEVICE_DAEMON_AUTH_TOKEN?.trim();
   if (!base?.endsWith(AGENT_DEVICE_PATH) || !agentToken) return null;
-  const gatewayUrl = base.slice(0, -AGENT_DEVICE_PATH.length);
-  return isSimlockGatewayUrl(gatewayUrl) ? { gatewayUrl, agentToken } : null;
+  const gatewayUrl = Option.getOrNull(decodeGateway(base.slice(0, -AGENT_DEVICE_PATH.length)));
+  return gatewayUrl ? { gatewayUrl, agentToken } : null;
 };
 
 export const resolveSimlockToken = Effect.fn("SimlockDeviceHost.resolveToken")(function* (
@@ -154,18 +154,18 @@ export const resolveSimlockToken = Effect.fn("SimlockDeviceHost.resolveToken")(f
   saved: { readonly gatewayUrl: string; readonly agentToken: SettingsSecretValue } | undefined,
   environment: NodeJS.ProcessEnv,
 ) {
-  if (saved?.agentToken && sameOrigin(saved.gatewayUrl, gatewayUrl))
+  if (saved?.agentToken && saved.gatewayUrl === gatewayUrl)
     return {
       agentToken: yield* requireSettingsSecret(secrets, saved.agentToken),
       source: "settings" as const,
     };
   const machine = machineSimlockToken(environment);
-  return machine && sameOrigin(machine.gatewayUrl, gatewayUrl)
+  return machine && machine.gatewayUrl === gatewayUrl
     ? { agentToken: machine.agentToken, source: "env" as const }
     : null;
 });
 
-export const describeGatewayFailure = (cause: unknown, gatewayUrl: string, tokenOwner: string) => {
+const describeGatewayFailure = (cause: unknown, gatewayUrl: string, tokenOwner: string) => {
   if (Cause.isTimeoutError(cause)) return `Could not reach the Simlock gateway at ${gatewayUrl}.`;
   if (!HttpClientError.isHttpClientError(cause))
     return `The Simlock gateway at ${gatewayUrl} sent an answer Supaterm could not read.`;
@@ -184,25 +184,91 @@ const decodeIdentity = Schema.decodeUnknownEffect(
   Schema.Struct({ name: Schema.String, role: Schema.String }),
 );
 
-export const simlockIdentity = Effect.fn("SimlockDeviceHost.identity")(function* (
-  gatewayUrl: string,
+const gatewayRequest = (
+  http: HttpClient.HttpClient,
+  gateway: string,
   agentToken: string,
-) {
-  const http = yield* HttpClient.HttpClient;
-  return yield* http
-    .execute(
-      HttpClientRequest.get(`${gatewayUrl.replace(/\/$/, "")}/v1/identity`).pipe(
-        HttpClientRequest.bearerToken(agentToken),
-      ),
-    )
+  method: "GET" | "POST" | "DELETE",
+  route: string,
+) => {
+  const request = HttpClientRequest.make(method)(`${gateway}${route}`).pipe(
+    HttpClientRequest.bearerToken(agentToken),
+  );
+  return http
+    .execute(method === "POST" ? HttpClientRequest.bodyJsonUnsafe(request, {}) : request)
     .pipe(
       Effect.flatMap(HttpClientResponse.filterStatusOk),
       Effect.flatMap((response) => response.json),
-      Effect.flatMap(decodeIdentity),
       Effect.scoped,
       Effect.timeout(REQUEST_TIMEOUT),
     );
-});
+};
+
+export const checkIdentity = Effect.fn("SimlockDeviceHost.checkIdentity")(
+  function* (
+    settings: ServerSettings.ServerSettingsService["Service"],
+    input: DeviceSimlockIdentityInput,
+  ) {
+    const secrets = yield* SecretResolver.SecretResolver;
+    const current = yield* settings.getSettings;
+    if (!current.simlockDeviceHostsEnabled)
+      return yield* new DeviceSimlockIdentityError({
+        reason: "Simlock device hosts are disabled.",
+      });
+    const environment = yield* HostProcess.Environment;
+    const gatewayUrl = input.gatewayUrl || machineSimlockToken(environment)?.gatewayUrl;
+    if (!gatewayUrl)
+      return yield* new DeviceSimlockIdentityError({
+        reason: "This machine's agent-device does not point at a Simlock gateway.",
+      });
+    const savedHost =
+      input.hostId === undefined
+        ? undefined
+        : current.simlockDeviceHosts.find((host) => host.id === input.hostId);
+    const token = input.agentToken
+      ? {
+          agentToken: yield* requireSettingsSecret(secrets, input.agentToken),
+          source: "entered" as const,
+        }
+      : yield* resolveSimlockToken(secrets, gatewayUrl, savedHost, environment);
+    if (!token)
+      return yield* new DeviceSimlockIdentityError({
+        reason: savedHost?.agentToken
+          ? "The saved token is for another gateway. Enter one for this gateway."
+          : "No agent token for this gateway on this machine.",
+      });
+    const identity = yield* gatewayRequest(
+      yield* HttpClient.HttpClient,
+      gatewayUrl,
+      token.agentToken,
+      "GET",
+      "/v1/identity",
+    ).pipe(
+      Effect.flatMap(decodeIdentity),
+      Effect.mapError(
+        (cause) =>
+          new DeviceSimlockIdentityError({
+            reason: describeGatewayFailure(
+              cause,
+              gatewayUrl,
+              token.source === "env" ? "this machine" : "this environment",
+            ),
+          }),
+      ),
+    );
+    if (identity.role !== "agent")
+      return yield* new DeviceSimlockIdentityError({
+        reason: `That is a ${identity.role} token. Create one with --role agent.`,
+      });
+    return { gatewayUrl, signedInAs: identity.name, tokenSource: token.source };
+  },
+  Effect.catchTags({
+    ServerSettingsError: () =>
+      Effect.fail(new DeviceSimlockIdentityError({ reason: "Could not read the saved token." })),
+    SettingsSecretUnresolvedError: (error) =>
+      Effect.fail(new DeviceSimlockIdentityError({ reason: error.message })),
+  }),
+);
 
 type AgentDeviceCli = Effect.Effect<
   { readonly nodePath: string; readonly entryPath: string },
@@ -212,7 +278,6 @@ type AgentDeviceCli = Effect.Effect<
 export const make = Effect.fn("SimlockDeviceHost.make")(function* (
   config: SimlockDeviceHostConfig,
   agentDeviceCli: AgentDeviceCli,
-  savedConfig: Effect.Effect<SimlockDeviceHostConfig | undefined, ServerSettingsError>,
   onLeaseEnded: Effect.Effect<void>,
 ) {
   const http = yield* HttpClient.HttpClient;
@@ -224,13 +289,12 @@ export const make = Effect.fn("SimlockDeviceHost.make")(function* (
   const environment = yield* HostProcess.Environment;
   const secrets = yield* SecretResolver.SecretResolver;
   const hostId = config.id;
-  const gateway = config.gatewayUrl.replace(/\/$/, "");
+  const gateway = config.gatewayUrl;
   const agentDeviceUrl = `${gateway}/v1/agent-device`;
   const hostDir = path.join(server.stateDir, "device", "simlock", hostId);
   const leases = new Map<string, Lease>();
   let starting = 0;
   let stops = 0;
-  const slotLock = yield* Semaphore.make(1);
   const keepAlive = yield* FiberMap.make<string>();
   let catalog: {
     readonly at: number;
@@ -248,8 +312,7 @@ export const make = Effect.fn("SimlockDeviceHost.make")(function* (
       ...(cause === undefined ? {} : { cause }),
     });
 
-  const currentToken = savedConfig.pipe(
-    Effect.flatMap((saved) => resolveSimlockToken(secrets, config.gatewayUrl, saved, environment)),
+  const currentToken = resolveSimlockToken(secrets, gateway, config, environment).pipe(
     Effect.mapError((error) => unavailable(error.message, error)),
     Effect.flatMap((token) =>
       token
@@ -259,23 +322,7 @@ export const make = Effect.fn("SimlockDeviceHost.make")(function* (
   );
 
   const request = (agentToken: string, method: "GET" | "POST" | "DELETE", route: string) =>
-    http
-      .execute(
-        (method === "GET"
-          ? HttpClientRequest.get(`${gateway}${route}`)
-          : method === "POST"
-            ? HttpClientRequest.post(`${gateway}${route}`).pipe(
-                HttpClientRequest.bodyJsonUnsafe({}),
-              )
-            : HttpClientRequest.delete(`${gateway}${route}`)
-        ).pipe(HttpClientRequest.bearerToken(agentToken)),
-      )
-      .pipe(
-        Effect.flatMap(HttpClientResponse.filterStatusOk),
-        Effect.flatMap((response) => response.json),
-        Effect.scoped,
-        Effect.timeout(REQUEST_TIMEOUT),
-      );
+    gatewayRequest(http, gateway, agentToken, method, route);
 
   const agentEnvironment: NodeJS.ProcessEnv = Object.fromEntries(
     Object.entries({
@@ -480,19 +527,17 @@ export const make = Effect.fn("SimlockDeviceHost.make")(function* (
     yield* onLeaseEnded;
   });
 
-  const reserveSlot = slotLock.withPermit(
-    Effect.suspend(() => {
-      if (leases.size + starting >= config.maxLeases) {
-        return Effect.fail(
-          unavailable(
-            `${config.label} is limited to ${config.maxLeases} ${config.maxLeases === 1 ? "device" : "devices"} at once. Close one in the Device panel first.`,
-          ),
-        );
-      }
-      starting++;
-      return Effect.void;
-    }),
-  );
+  const reserveSlot = Effect.suspend(() => {
+    if (leases.size + starting >= config.maxLeases) {
+      return Effect.fail(
+        unavailable(
+          `${config.label} is limited to ${config.maxLeases} ${config.maxLeases === 1 ? "device" : "devices"} at once. Close one in the Device panel first.`,
+        ),
+      );
+    }
+    starting++;
+    return Effect.void;
+  });
 
   const openLease = Effect.fn("SimlockDeviceHost.openLease")(function* (
     device: DeviceHost.HostDevice,
@@ -647,7 +692,7 @@ export const make = Effect.fn("SimlockDeviceHost.make")(function* (
         onNone: () => Effect.fail(unavailable("This Simlock lease has ended.")),
         onSome: (lease) =>
           Effect.succeed({
-            agentDeviceId: null,
+            kind: "lease" as const,
             session: lease.session,
             configPath: lease.configPath,
             installDirectory: lease.installDirectory,

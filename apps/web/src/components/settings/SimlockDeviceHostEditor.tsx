@@ -1,4 +1,4 @@
-import { useAtomValue } from "@effect/atom-react";
+import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { useId, useState, type ReactNode } from "react";
 import {
   isSecretReference,
@@ -257,6 +257,7 @@ function SimlockTokenField(props: {
   const id = useId();
   const sources = useSecretSources(props.environmentId);
   const [inputKey, setInputKey] = useState(0);
+  const [checking, setChecking] = useState(props.token.kind === "saved");
   const savedLiteral = typeof props.saved === "string" && props.saved !== "";
   const entered =
     props.token.kind !== "new"
@@ -266,6 +267,7 @@ function SimlockTokenField(props: {
         : props.token.value;
   const change = (value: SettingsSecretValue | undefined) => {
     if (!props.gatewayUrl) return;
+    setChecking(false);
     props.onChange(
       value
         ? { kind: "new", value, origin: props.gatewayUrl }
@@ -274,8 +276,8 @@ function SimlockTokenField(props: {
           : { kind: "cleared" },
     );
   };
-  const check = useAtomValue(
-    props.gatewayUrl === null
+  const identityAtom =
+    !checking || props.gatewayUrl === null
       ? NO_CHECK
       : deviceSimlockIdentityCheck({
           environmentId: props.environmentId,
@@ -287,11 +289,12 @@ function SimlockTokenField(props: {
                 ? { hostId: props.hostId }
                 : {}),
           },
-        }),
-  );
+        });
+  const check = useAtomValue(identityAtom);
+  const refresh = useAtomRefresh(identityAtom);
   const identity = AsyncResult.isSuccess(check) ? check.value : null;
   const status =
-    props.gatewayUrl === null ? null : check._tag === "Initial" || check.waiting ? (
+    !checking || props.gatewayUrl === null ? null : check._tag === "Initial" || check.waiting ? (
       <span className="text-muted-foreground">
         <T>Checking…</T>
       </span>
@@ -342,6 +345,7 @@ function SimlockTokenField(props: {
             aria-label={gt`Clear agent token`}
             disabled={props.busy}
             onClick={() => {
+              setChecking(false);
               props.onChange({ kind: "cleared" });
               props.onValidityChange(true);
               setInputKey((key) => key + 1);
@@ -350,6 +354,15 @@ function SimlockTokenField(props: {
             <XIcon className="size-3.5" />
           </Button>
         ) : null}
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={props.busy || !props.gatewayUrl || (checking && check.waiting)}
+          onClick={() => (checking ? refresh() : setChecking(true))}
+        >
+          <T>Test connection</T>
+        </Button>
       </div>
       {status ? <p className="text-xs">{status}</p> : null}
     </div>

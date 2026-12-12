@@ -989,7 +989,7 @@ it.effect.each(["shutdown", "close"] as const)(
       });
       const bind = Effect.fnUntraced(function* (open: typeof input) {
         yield* service.open(open);
-        yield* service.agentLauncher({ ...target(open.threadId), targetArgs: [] });
+        yield* service.agentLauncher({ ...target(open.threadId), kind: "daemon", targetArgs: [] });
         return yield* agentDeviceSession(open.threadId, LOCAL_DEVICE_HOST_ID, deviceId);
       }, Effect.provide(NodeCrypto.layer));
       const session = yield* bind(input);
@@ -1021,9 +1021,9 @@ it.effect.each(["shutdown", "close"] as const)(
       // agent-device can close the session's app only while the device is on.
       expect(releasedWhileBooted).toEqual([true, true]);
       // A device_open that was still preparing when the close landed.
-      expect(yield* service.agentLauncher({ ...target(threadId), targetArgs: [] })).toEqual(
-        Option.none(),
-      );
+      expect(
+        yield* service.agentLauncher({ ...target(threadId), kind: "daemon", targetArgs: [] }),
+      ).toEqual(Option.none());
       expect(launchers).toEqual(new Set());
       expect(yield* bind(input)).toBe(session);
       // Reopening the same device ends nothing.
@@ -1038,7 +1038,7 @@ it.effect.each(["shutdown", "close"] as const)(
       // A caller interrupted after retirement committed, while a bind holds the launcher lock.
       pauseBind = { entered: yield* Deferred.make<void>(), proceed: yield* Deferred.make<void>() };
       const binding = yield* Effect.forkChild(
-        service.agentLauncher({ ...target(threadId), targetArgs: [] }),
+        service.agentLauncher({ ...target(threadId), kind: "daemon", targetArgs: [] }),
       );
       yield* Deferred.await(pauseBind.entered);
       const updates = yield* service.subscribe;

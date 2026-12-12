@@ -45,7 +45,7 @@ export interface DeviceStreamKey {
   readonly platform: DevicePlatform;
   readonly deviceId: string;
   readonly access: DeviceHubAccess;
-  readonly serveSimOnly: boolean;
+  readonly pooled: boolean;
   /** Each mounted view owns its own client: one canvas cannot be in two places. */
   readonly viewId: string;
 }
@@ -84,7 +84,7 @@ export const deviceStreamSessionAtom = Atom.family((key: DeviceStreamKey) =>
         platform: key.platform,
         deviceId: key.deviceId,
         access: key.access,
-        serveSimOnly: key.serveSimOnly,
+        pooled: key.pooled,
       },
       createCanvasFrameSink(canvas, () => frameListener?.()),
       {

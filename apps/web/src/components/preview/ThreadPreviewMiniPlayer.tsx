@@ -1,3 +1,4 @@
+import { deviceHostTraits } from "@supaterm/client-runtime/device/hub-access";
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import { m } from "~/i18n/messages";
 import type { ScopedThreadRef } from "@supaterm/contracts";
@@ -312,7 +313,7 @@ function DeviceMiniPlayer({
             deviceDescription={`${hostLabel} · ${device?.version ?? source.platform}`}
             visible
             viewId={viewId}
-            serveSimOnly={host?.kind === "simlock"}
+            pooled={deviceHostTraits(host?.kind).pooled}
           />
         </div>
       )}

@@ -163,12 +163,17 @@ export function DevicePanel(props: {
     if (result._tag === "Failure") settleOperation(formatEnvironmentQueryError(result.cause));
     else {
       if (!pickerClosed) {
-        useRightPanelStore.getState().openDevice(props.threadRef, {
-          hostId: result.value.hostId,
-          deviceId: result.value.deviceId,
-          platform: device.platform,
-          name: device.name,
-        });
+        useRightPanelStore.getState().openDevice(
+          props.threadRef,
+          {
+            hostId: result.value.hostId,
+            deviceId: result.value.deviceId,
+            platform: device.platform,
+            name: device.name,
+          },
+          "user",
+          props.surface.id,
+        );
       }
       settleOperation(null);
     }

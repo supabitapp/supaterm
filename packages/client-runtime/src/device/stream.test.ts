@@ -44,7 +44,7 @@ describe("native device stream transport", () => {
     vi.unstubAllGlobals();
   });
 
-  function setup(platform: "ios" | "android", serveSimOnly = false) {
+  function setup(platform: "ios" | "android", pooled = false) {
     vi.useFakeTimers();
     vi.stubGlobal("VideoDecoder", vi.fn());
     vi.stubGlobal("EncodedVideoChunk", vi.fn());
@@ -82,7 +82,7 @@ describe("native device stream transport", () => {
     const client = createDeviceStreamClient(
       {
         platform,
-        serveSimOnly,
+        pooled,
         deviceId: "test device",
         preferMjpeg: platform === "ios",
         access: {

@@ -5,14 +5,15 @@ import {
   type SettingsSecretValue,
 } from "@supaterm/contracts";
 import * as Schema from "effect/Schema";
+import * as Option from "effect/Option";
 import { msg, plural, part } from "gt-react";
 
 import { m, type MessageResolver } from "../../i18n/messages";
 
 const isSimlockDeviceHost = Schema.is(SimlockDeviceHostConfig);
-const isGateway = Schema.is(SimlockGatewayUrl);
+const decodeGateway = Schema.decodeUnknownOption(SimlockGatewayUrl);
 
-export const simlockGatewayOrigin = (url: string) => (isGateway(url) ? new URL(url).origin : null);
+export const simlockGatewayOrigin = (url: string) => Option.getOrNull(decodeGateway(url));
 
 export const newSimlockDeviceHost = (id: string): SimlockDeviceHostConfig => ({
   kind: "simlock",
@@ -63,7 +64,7 @@ export function simlockTokenForGateway(
   entry: SimlockTokenEntry | undefined,
 ): { saved: SettingsSecretValue; token: SimlockTokenEntry } {
   const host = environment.hosts.find((candidate) => candidate.id === hostId);
-  const saved = host && new URL(host.gatewayUrl).origin === origin ? host.agentToken : "";
+  const saved = host && host.gatewayUrl === origin ? host.agentToken : "";
   if (entry?.kind === "cleared" || (entry?.kind === "new" && entry.origin === origin)) {
     return { saved, token: entry };
   }
@@ -106,7 +107,7 @@ export function planSimlockDeviceHostSave(
             : entry.value;
     patches.push({
       environmentId: environment.environmentId,
-      hosts: upsertHost(environment.hosts, { ...draft, agentToken }),
+      hosts: upsertHost(environment.hosts, { ...draft, gatewayUrl: origin, agentToken }),
     });
   }
   return { patches };

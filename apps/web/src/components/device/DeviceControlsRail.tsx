@@ -1,3 +1,4 @@
+import { deviceHostTraits } from "@supaterm/client-runtime/device/hub-access";
 import type { DeviceHostSummary, DevicePlatform } from "@supaterm/contracts";
 import {
   BoxIcon,
@@ -56,11 +57,10 @@ export function DeviceControlsRail(props: {
   const gt = useGT();
   const { view, handle, controls } = props;
   const confirm = useInlineConfirm<"power-off">();
-  const pooled = props.hostKind === "simlock";
   const popupSide = "left";
   const settings = controls.detail?.settings;
   const inputDisabled = !handle?.inputConnected;
-  const runsHostCommands = props.hostKind === "local" || props.hostKind === "ssh";
+  const { pooled, runsHostCommands } = deviceHostTraits(props.hostKind);
   const nextAppearance = settings?.appearance === "dark" ? "light" : "dark";
   const Icon = settings?.appearance === "dark" ? SunIcon : MoonIcon;
   return (

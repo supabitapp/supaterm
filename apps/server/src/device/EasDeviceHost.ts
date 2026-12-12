@@ -811,7 +811,11 @@ export const make = Effect.fn("EasDeviceHost.make")(function* (config: EasDevice
       Option.match(sessionFor(deviceId), {
         onNone: () => Effect.fail(unavailable("This Expo Simulator is no longer running.")),
         onSome: (session) =>
-          Effect.succeed({ ...session.agent, agentDeviceId: session.remoteDeviceId }),
+          Effect.succeed({
+            ...session.agent,
+            kind: "daemon" as const,
+            agentDeviceId: session.remoteDeviceId,
+          }),
       }),
     endsDevices: true,
   };

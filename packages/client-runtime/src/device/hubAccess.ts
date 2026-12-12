@@ -1,3 +1,10 @@
+import type { DeviceHostSummary } from "@supaterm/contracts";
+
+export const deviceHostTraits = (kind: DeviceHostSummary["kind"] | undefined) => ({
+  pooled: kind === "simlock",
+  runsHostCommands: kind === "local" || kind === "ssh",
+});
+
 /** Credentials for media requests that cannot set bearer headers. */
 export interface DeviceHubAccess {
   readonly httpBase: string;

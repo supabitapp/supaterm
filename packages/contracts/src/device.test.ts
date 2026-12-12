@@ -23,9 +23,9 @@ const decodeOlderState = Schema.decodeUnknownSync(
 describe("configured device hosts", () => {
   it("accepts only gateway origins for saved pools and identity checks", () => {
     const host = { kind: "simlock", id: "pool", label: "Pool" };
-    for (const gatewayUrl of ["https://gateway.example:4700/", "http://[::1]:4700"]) {
+    for (const gatewayUrl of ["https://GATEWAY.example:4700/", "http://[::1]:4700"]) {
       expect(decodePool({ ...host, gatewayUrl })).toMatchObject({
-        gatewayUrl,
+        gatewayUrl: new URL(gatewayUrl).origin,
         maxLeases: 2,
         maxLeaseMinutes: 60,
         agentToken: "",

@@ -176,7 +176,12 @@ interface RightPanelStoreState {
     ref: ScopedThreadRef,
     kind: Exclude<RightPanelKind, "file" | "terminal" | "pull-request" | "issue" | "linked-thread">,
   ) => void;
-  openDevice: (ref: ScopedThreadRef, target: DeviceTabTarget, origin?: PanelOpenOrigin) => void;
+  openDevice: (
+    ref: ScopedThreadRef,
+    target: DeviceTabTarget,
+    origin?: PanelOpenOrigin,
+    pickerId?: Extract<RightPanelSurface, { kind: "device" }>["id"],
+  ) => void;
   /** Records that the user closed a device's view outside the panel, so agents leave it closed. */
   dismissDevice: (
     ref: ScopedThreadRef,
@@ -780,7 +785,7 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
                 };
           }),
         ),
-      openDevice: (ref, target, origin = "user") =>
+      openDevice: (ref, target, origin = "user", pickerId = "device") =>
         set((state) =>
           updateFrom(origin)(state, scopedThreadKey(ref), (current) => {
             const id = deviceSurfaceId(target);
@@ -792,8 +797,8 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
               return existing ? current : { ...current, surfaces: [...current.surfaces, surface] };
             }
             const surfaces = existing
-              ? current.surfaces.filter((entry) => entry.id !== "device")
-              : current.surfaces.map((entry) => (entry.id === "device" ? surface : entry));
+              ? current.surfaces.filter((entry) => entry.id !== pickerId || entry.id === id)
+              : current.surfaces.map((entry) => (entry.id === pickerId ? surface : entry));
             return upsertSurface(
               {
                 ...current,

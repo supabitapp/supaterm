@@ -143,6 +143,7 @@ const layerDeviceServiceMock = Layer.mock(DeviceService.DeviceService)({
   // As for an Expo device, agent-device knows the device by a different id than Supaterm.
   agentTarget: () =>
     Effect.succeed({
+      kind: "daemon" as const,
       agentDeviceId: "SIM-UDID",
       session: "thread-device",
       args: ["--config", "/host.json", "--session", "thread-device"],
@@ -394,6 +395,7 @@ describe("device targeting across hosts", () => {
         }),
       agentTarget: () =>
         Effect.succeed({
+          kind: "daemon" as const,
           agentDeviceId: "MAC-UDID",
           session: "thread-device",
           args: ["--config", "/mac.json", "--session", "thread-device"],
@@ -566,7 +568,12 @@ describe("device targeting across hosts", () => {
         agentTarget: (target) =>
           Effect.sync(() => {
             targets.push(target.deviceId);
-            return { agentDeviceId: target.deviceId, session: "thread-device", args: [] };
+            return {
+              kind: "daemon" as const,
+              agentDeviceId: target.deviceId,
+              session: "thread-device",
+              args: [],
+            };
           }),
         agentLauncher: (target) =>
           Effect.sync(() => {

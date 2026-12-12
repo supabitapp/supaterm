@@ -97,7 +97,7 @@ export function DeviceStreamView(props: {
   readonly axOverlay?: boolean;
   /** Lets a parent read this view's own stream state, such as its screen size. */
   readonly viewId?: string;
-  readonly serveSimOnly?: boolean;
+  readonly pooled?: boolean;
 }) {
   const gt = useGT();
   const model = deviceModel(props.platform, props.deviceName ?? "");
@@ -125,7 +125,7 @@ export function DeviceStreamView(props: {
           platform: props.platform,
           deviceId: props.deviceId,
           access,
-          serveSimOnly: props.serveSimOnly === true,
+          pooled: props.pooled === true,
           viewId,
         })
       : NO_SESSION_ATOM,
@@ -242,11 +242,11 @@ export function DeviceStreamView(props: {
             ? gt`Turn off accessibility frames to use 3D`
             : null;
 
-  const keyboardSource = props.serveSimOnly
+  const keyboardSource = props.pooled
     ? null
     : deviceKeyboard(props.platform, props.deviceName ?? "");
   const resetView = () => {
-    if (!isDuo && !props.serveSimOnly) {
+    if (!isDuo && !props.pooled) {
       const orientation = keyboardAttached ? "landscape_right" : "portrait";
       if (screen?.orientation !== orientation) client?.setOrientation(orientation);
     }
@@ -273,7 +273,7 @@ export function DeviceStreamView(props: {
             streaming: status === "streaming",
             phoneUnavailableReason,
             foldingControls:
-              props.platform === "android" && access && !props.serveSimOnly ? (
+              props.platform === "android" && access && !props.pooled ? (
                 <DeviceAndroidFoldControls
                   key={`${props.hostId}:${props.deviceId}`}
                   access={access}

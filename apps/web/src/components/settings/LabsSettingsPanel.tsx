@@ -59,7 +59,13 @@ export function LabsSettingsPanel() {
             }
           />
         ) : null}
-        <SimlockHostsRow />
+        {connectedEnvironments.length > 0 &&
+        connectedEnvironments.every(
+          (environment) =>
+            environment.serverConfig?.environment.capabilities.simlockDeviceHosts === true,
+        ) ? (
+          <SimlockHostsRow />
+        ) : null}
       </SettingsSection>
     </SettingsPageContainer>
   );

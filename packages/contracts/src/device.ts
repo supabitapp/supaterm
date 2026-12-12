@@ -72,9 +72,19 @@ export const EasDeviceHostConfig = Schema.Struct(easDeviceHostFields).check(
 );
 export type EasDeviceHostConfig = typeof EasDeviceHostConfig.Type;
 
-export const SimlockGatewayUrl = TrimmedNonEmptyString.check(
+const GatewayOrigin = TrimmedNonEmptyString.check(
   Schema.isPattern(/^https?:\/\/[^\s\\/@?#]+\/?$/i),
   Schema.makeFilter((url: string) => URL.canParse(url), { expected: "an HTTP or HTTPS origin" }),
+);
+
+export const SimlockGatewayUrl = GatewayOrigin.pipe(
+  Schema.decodeTo(
+    GatewayOrigin,
+    SchemaTransformation.transform<string, string>({
+      decode: (value) => new URL(value).origin,
+      encode: (value) => value,
+    }),
+  ),
 );
 
 export const SimlockDeviceHostConfig = Schema.Struct({
@@ -283,7 +293,6 @@ const deviceServiceStateFields = {
   supportsToolInspection: Schema.optional(Schema.Boolean),
   /** Servers from before Expo hosts ignore `easDeviceHosts`, so clients offer them only when set. */
   supportsEasHosts: Schema.optional(Schema.Boolean),
-  supportsSimlockHosts: Schema.optional(Schema.Boolean),
   hostStatus: DeviceHostStatus,
   hostStatusDetail: Schema.optional(Schema.String),
   hostStatuses: DeviceHostStatuses,

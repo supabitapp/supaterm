@@ -75,12 +75,10 @@ import { readDeviceDetail, runDeviceAction } from "./DeviceActions.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import * as SecretResolver from "@supaterm/secret-provider-core/server/SecretResolver";
 import * as SecretResolverLayer from "../secrets/SecretResolver.ts";
-import { requireSettingsSecret } from "../secrets/settingsSecretValue.ts";
 import * as DeviceHost from "./DeviceHost.ts";
 import * as SshDeviceHost from "./SshDeviceHost.ts";
 import * as EasDeviceHost from "./EasDeviceHost.ts";
 import * as SimlockDeviceHost from "./SimlockDeviceHost.ts";
-import * as HostProcess from "@supaterm/shared/HostProcess";
 import { makeExpoApi } from "./ExpoApi.ts";
 import * as Exit from "effect/Exit";
 import * as LocalDeviceHost from "./LocalDeviceHost.ts";
@@ -211,11 +209,12 @@ export class DeviceService extends Context.Service<
       deviceId: DeviceId;
     }) => Effect.Effect<
       {
-        readonly agentDeviceId: string | null;
         readonly session: string;
         readonly args: ReadonlyArray<string>;
-        readonly installDirectory?: string | undefined;
-      },
+      } & (
+        | { readonly kind: "daemon"; readonly agentDeviceId: string }
+        | { readonly kind: "lease"; readonly installDirectory: string }
+      ),
       DeviceError
     >;
     /**
@@ -227,6 +226,7 @@ export class DeviceService extends Context.Service<
       readonly hostId: DeviceHostId;
       readonly deviceId: DeviceId;
       readonly targetArgs: ReadonlyArray<string>;
+      readonly kind: "daemon" | "lease";
     }) => Effect.Effect<Option.Option<string>, DeviceError>;
     readonly state: Effect.Effect<DeviceServiceState>;
     readonly subscribe: Effect.Effect<PubSub.Subscription<DeviceServiceState>, never, Scope.Scope>;
@@ -375,7 +375,6 @@ export const makeWithHosts = Effect.fn("DeviceService.makeWithHosts")(function* 
       supportsToolUpdate: installTool !== undefined,
       supportsToolInspection: true,
       supportsEasHosts: true,
-      supportsSimlockHosts: true,
       hosts: initialHosts,
       hostStatus: initialSettings.enabled ? "idle" : "disabled",
       hostStatuses: {},
@@ -1434,8 +1433,9 @@ export const makeWithHosts = Effect.fn("DeviceService.makeWithHosts")(function* 
               });
             if (ready.devices.agentEndpoint) {
               const endpoint = yield* ready.devices.agentEndpoint(input.deviceId);
-              if (endpoint.agentDeviceId === null) return endpoint;
+              if (endpoint.kind === "lease") return endpoint;
               return {
+                kind: "daemon" as const,
                 configPath: yield* configureAgent(input.hostId, endpoint, input.deviceId),
                 agentDeviceId: endpoint.agentDeviceId,
               };
@@ -1447,23 +1447,20 @@ export const makeWithHosts = Effect.fn("DeviceService.makeWithHosts")(function* 
                 reason: "This host has no agent-device daemon.",
               });
             return {
+              kind: "daemon" as const,
               configPath: yield* configureAgent(input.hostId, ready.agentDevice),
               agentDeviceId: input.deviceId,
             };
           }),
         );
+        const { configPath, ...binding } = target;
         const session =
-          target.agentDeviceId === null
-            ? target.session
+          binding.kind === "lease"
+            ? binding.session
             : yield* agentDeviceSession(input.threadId, input.hostId, input.deviceId).pipe(
                 Effect.provideService(Digest.Digest, digest),
               );
-        return {
-          agentDeviceId: target.agentDeviceId,
-          session,
-          args: ["--config", target.configPath, "--session", session],
-          ...(target.agentDeviceId === null ? { installDirectory: target.installDirectory } : {}),
-        };
+        return { ...binding, session, args: ["--config", configPath, "--session", session] };
       }),
       agentLauncher: Effect.fn("DeviceService.agentLauncher")(function* ({
         targetArgs,
@@ -1492,8 +1489,7 @@ export const makeWithHosts = Effect.fn("DeviceService.makeWithHosts")(function* 
             )
               return Option.none();
             const launcher = yield* launchers.bind({ session, targetArgs });
-            if (state.hosts.find((host) => host.id === target.hostId)?.kind !== "simlock")
-              threadLaunchers.set(session, launcher);
+            if (target.kind === "daemon") threadLaunchers.set(session, launcher);
             return Option.some(launcher);
           }),
         );
@@ -1551,7 +1547,6 @@ export const makeWithHosts = Effect.fn("DeviceService.makeWithHosts")(function* 
 });
 
 /** @public */
-/** @public */
 export const make = Effect.gen(function* () {
   const localHost = yield* DeviceHost.DeviceHost;
   const config = yield* ServerConfig.ServerConfig;
@@ -1590,11 +1585,16 @@ export const make = Effect.gen(function* () {
         }),
     ),
   );
-  const agentCli = resolveNodeExecutable("Device automation").pipe(
-    Effect.andThen(ensureAgentDevice(config.baseDir)),
+  const installedAgentCli = resolveNodeExecutable("Device automation").pipe(
+    Effect.zipWith(ensureAgentDevice(config.baseDir), (nodePath, { entryPath }) => ({
+      nodePath,
+      entryPath,
+    })),
     Effect.provideService(FileSystem.FileSystem, fs),
     Effect.provideService(Path.Path, path),
     Effect.provideService(ProcessRunner.ProcessRunner, runner),
+  );
+  const agentCli = installedAgentCli.pipe(
     Effect.map((tool) => tool.entryPath),
     Effect.mapError((error) =>
       error._tag === "NodeRuntimeUnavailableError"
@@ -1734,21 +1734,14 @@ export const make = Effect.gen(function* () {
     yield* Effect.context<Effect.Services<ReturnType<typeof EasDeviceHost.make>>>();
   const simlockContext =
     yield* Effect.context<Effect.Services<ReturnType<typeof SimlockDeviceHost.make>>>();
-  const simlockAgentCli = Effect.fn("DeviceService.simlockAgentCli")(
-    function* (hostId: string) {
-      const nodePath = yield* resolveNodeExecutable("Device automation");
-      const tool = yield* ensureAgentDevice(config.baseDir).pipe(
-        Effect.mapError(
-          (cause) =>
-            new DeviceHost.DeviceHostError({ hostId, step: "installing agent tools", cause }),
-        ),
-      );
-      return { nodePath, entryPath: tool.entryPath };
-    },
-    Effect.provideService(FileSystem.FileSystem, fs),
-    Effect.provideService(Path.Path, path),
-    Effect.provideService(ProcessRunner.ProcessRunner, runner),
-  );
+  const simlockAgentCli = (hostId: string) =>
+    installedAgentCli.pipe(
+      Effect.mapError((cause) =>
+        cause._tag === "NodeRuntimeUnavailableError"
+          ? cause
+          : new DeviceHost.DeviceHostError({ hostId, step: "installing agent tools", cause }),
+      ),
+    );
   const configured = new Map<string, { config: DeviceHostConfig; scope: Scope.Closeable }>();
   const unchanged = (current: DeviceHostConfig, previous: DeviceHostConfig) =>
     current.kind === "ssh" && previous.kind === "ssh"
@@ -1797,11 +1790,6 @@ export const make = Effect.gen(function* () {
             const instance = yield* SimlockDeviceHost.make(
               host,
               simlockAgentCli(host.id),
-              settings.getSettings.pipe(
-                Effect.map((current) =>
-                  current.simlockDeviceHosts.find((saved) => saved.id === host.id),
-                ),
-              ),
               service.retryHost(host.id).pipe(Effect.ignore),
             ).pipe(Effect.provideService(Scope.Scope, hostScope), Effect.provide(simlockContext));
             hosts.set(host.id, instance);
@@ -1914,70 +1902,11 @@ export const make = Effect.gen(function* () {
     ),
   );
 
-  const simlockIdentity: DeviceService["Service"]["simlockIdentity"] = Effect.fn(
-    "DeviceService.simlockIdentity",
-  )(
-    function* (input) {
-      const current = yield* settings.getSettings;
-      if (!current.simlockDeviceHostsEnabled)
-        return yield* new DeviceSimlockIdentityError({
-          reason: "Simlock device hosts are disabled.",
-        });
-      const environment = yield* HostProcess.Environment;
-      const gatewayUrl = (
-        input.gatewayUrl || SimlockDeviceHost.machineSimlockToken(environment)?.gatewayUrl
-      )?.replace(/\/$/, "");
-      if (!gatewayUrl)
-        return yield* new DeviceSimlockIdentityError({
-          reason: "This machine's agent-device does not point at a Simlock gateway.",
-        });
-      const savedHost =
-        input.hostId === undefined
-          ? undefined
-          : current.simlockDeviceHosts.find((host) => host.id === input.hostId);
-      const token = input.agentToken
-        ? {
-            agentToken: yield* requireSettingsSecret(secrets, input.agentToken),
-            source: "entered" as const,
-          }
-        : yield* SimlockDeviceHost.resolveSimlockToken(secrets, gatewayUrl, savedHost, environment);
-      if (!token)
-        return yield* new DeviceSimlockIdentityError({
-          reason: savedHost?.agentToken
-            ? "The saved token is for another gateway. Enter one for this gateway."
-            : "No agent token for this gateway on this machine.",
-        });
-      const identity = yield* SimlockDeviceHost.simlockIdentity(gatewayUrl, token.agentToken).pipe(
-        Effect.mapError(
-          (cause) =>
-            new DeviceSimlockIdentityError({
-              reason: SimlockDeviceHost.describeGatewayFailure(
-                cause,
-                gatewayUrl,
-                token.source === "env" ? "this machine" : "this environment",
-              ),
-            }),
-        ),
-      );
-      if (identity.role !== "agent")
-        return yield* new DeviceSimlockIdentityError({
-          reason: `That is a ${identity.role} token. Create one with --role agent.`,
-        });
-      return { gatewayUrl, signedInAs: identity.name, tokenSource: token.source };
-    },
-    Effect.catchTags({
-      ServerSettingsError: () =>
-        Effect.fail(new DeviceSimlockIdentityError({ reason: "Could not read the saved token." })),
-      SettingsSecretUnresolvedError: (error) =>
-        Effect.fail(new DeviceSimlockIdentityError({ reason: error.message })),
-    }),
-    Effect.provide(simlockContext),
-  );
-
   return {
     ...service,
     easAccount,
-    simlockIdentity,
+    simlockIdentity: (input: DeviceSimlockIdentityInput) =>
+      SimlockDeviceHost.checkIdentity(settings, input).pipe(Effect.provide(simlockContext)),
   };
 });
 

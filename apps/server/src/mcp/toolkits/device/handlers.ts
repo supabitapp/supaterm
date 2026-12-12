@@ -46,7 +46,7 @@ function agentDeviceQuickStart(
   command = "agent-device",
   host:
     | { readonly kind: "eas" }
-    | { readonly kind: "simlock"; readonly installDirectory?: string }
+    | { readonly kind: "simlock"; readonly installDirectory: string }
     | undefined,
   platform: NodeJS.Platform,
 ): string {
@@ -376,12 +376,12 @@ const handlers = {
       const agent = yield* devices.agentTarget(opened);
       const hostKind = after.hosts.find((host) => host.id === device.hostId)?.kind;
       const targetArgs = [
-        ...(agent.agentDeviceId === null
+        ...(agent.kind === "lease"
           ? []
           : agentDeviceTargetArgs({ ...device, id: agent.agentDeviceId })),
         ...agent.args,
       ];
-      const launcher = yield* devices.agentLauncher({ ...opened, targetArgs });
+      const launcher = yield* devices.agentLauncher({ ...opened, kind: agent.kind, targetArgs });
       if (Option.isNone(launcher)) {
         return yield* new DeviceToolUnavailableError({
           reason:
@@ -404,11 +404,8 @@ const handlers = {
             device,
             [],
             command,
-            hostKind === "simlock"
-              ? {
-                  kind: "simlock",
-                  ...(agent.installDirectory ? { installDirectory: agent.installDirectory } : {}),
-                }
+            agent.kind === "lease"
+              ? { kind: "simlock", installDirectory: agent.installDirectory }
               : hostKind === "eas"
                 ? { kind: "eas" }
                 : undefined,

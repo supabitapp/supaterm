@@ -148,7 +148,7 @@ export function DevicePreviewScreen({
     }).finally(() => setShuttingDown(false));
     if (result._tag === "Failure") {
       Dialog.alert(
-        preview.serveSimOnly
+        preview.pooled
           ? gt`Could not return device to the pool`
           : m(msg("Could not shut down device")),
         String(Cause.squash(result.cause)),
@@ -235,7 +235,7 @@ export function DevicePreviewScreen({
       disabled: !inputConnected,
       onPress: () => streamRef.current?.appSwitcher(),
     },
-    ...(preview?.session.platform === "ios" && !preview.serveSimOnly
+    ...(preview?.session.platform === "ios" && !preview.pooled
       ? [
           {
             id: "rotate",
@@ -248,7 +248,7 @@ export function DevicePreviewScreen({
       : []),
     {
       id: "shutdown",
-      title: preview?.serveSimOnly
+      title: preview?.pooled
         ? gt`Return device to the pool`
         : shuttingDown
           ? gt`Shutting down…`
@@ -423,7 +423,7 @@ function OpenDevicePreview({
       access={access}
       platform={session.platform}
       deviceId={session.deviceId}
-      serveSimOnly={preview.serveSimOnly}
+      pooled={preview.pooled}
       colors={{
         background: themeVariables["--color-sheet-solid"],
         foreground: themeVariables["--color-foreground"],

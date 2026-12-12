@@ -124,7 +124,7 @@ export interface DeviceStreamTarget {
   readonly preferMjpeg?: boolean;
   readonly panelId?: 1 | 3;
   readonly videoOnly?: boolean;
-  readonly serveSimOnly?: boolean;
+  readonly pooled?: boolean;
 }
 
 export type DeviceHardwareButton = "home" | "back" | "recents" | "power" | "appSwitcher";
@@ -417,15 +417,15 @@ export function createDeviceStreamClient(
 ): DeviceStreamClient {
   const { access, platform, deviceId } = target;
   const sink = "present" in output ? output : createCanvasFrameSink(output);
-  const serveSimOnly = target.serveSimOnly === true;
-  const avcc = platform === "ios" || serveSimOnly;
+  const pooled = target.pooled === true;
+  const avcc = platform === "ios" || pooled;
   const vendor = avcc ? "/vendor/serve-sim" : "/vendor/serve-emu";
   const device = encodeURIComponent(deviceId);
   const httpUrl = (path: string) =>
     withDeviceHubQuery(`${access.httpBase}${vendor}${path}`, access);
   const wsUrl = (path: string) => withDeviceHubQuery(`${access.wsBase}${vendor}${path}`, access);
   const useWebCodecs =
-    isWebCodecsSupported() && !(platform === "ios" && target.preferMjpeg && !serveSimOnly);
+    isWebCodecsSupported() && !(platform === "ios" && target.preferMjpeg && !pooled);
 
   let stopped = true;
   let lastHomePress = -Infinity;
@@ -617,7 +617,7 @@ export function createDeviceStreamClient(
   };
 
   const recoverDecoder = () => {
-    if (serveSimOnly) {
+    if (pooled) {
       closeDecoder();
       controller?.abort();
     } else if (platform === "ios") fallBackToMjpeg();
@@ -748,7 +748,7 @@ export function createDeviceStreamClient(
         return;
       }
       if (response.status === 401 || response.status === 403) return handleUnauthorized();
-      if (!serveSimOnly && response.status === 409 && !target.panelId) {
+      if (!pooled && response.status === 409 && !target.panelId) {
         const locked = decodeTransportLocked(await response.json().catch(() => null));
         if (Option.isSome(locked)) {
           if (!isCurrent()) return;
@@ -760,7 +760,7 @@ export function createDeviceStreamClient(
           return;
         }
       }
-      if (serveSimOnly && response.status === 404)
+      if (pooled && response.status === 404)
         return fail(resolve(msg("This device is no longer available. Open it again to continue.")));
       if (target.panelId && [400, 404, 405, 410].includes(response.status)) {
         await response.body?.cancel();
@@ -818,7 +818,7 @@ export function createDeviceStreamClient(
               if (!configured) {
                 await reader.cancel().catch(() => {});
                 if (!isCurrent()) return;
-                if (serveSimOnly)
+                if (pooled)
                   return fail(
                     resolve(
                       msg`This browser cannot decode this device's ${{ codec: avcCodecString(chunk.payload) }} stream.`,
@@ -841,7 +841,7 @@ export function createDeviceStreamClient(
               decode(chunk.type === "keyframe", chunk.payload);
               break;
             case "end": {
-              if (!serveSimOnly) break;
+              if (!pooled) break;
               const end = decodeLeaseEnd(decoder.decode(chunk.payload));
               return leaseEnded(Option.getOrUndefined(end)?.reason);
             }
@@ -1183,7 +1183,7 @@ export function createDeviceStreamClient(
   const connectIosInput = async () => {
     if (stopped) return;
     const session = generation;
-    if (!serveSimOnly) await primeIosHelper(session);
+    if (!pooled) await primeIosHelper(session);
     if (stopped || generation !== session) return;
     const ws = new WebSocket(wsUrl(`/helper/ws?device=${device}`));
     let opened = false;
@@ -1254,7 +1254,7 @@ export function createDeviceStreamClient(
       duoControl.clear();
       rotationCursor = null;
       if (stopped) return;
-      if (serveSimOnly && event.code === 4001) return leaseEnded(event.reason);
+      if (pooled && event.code === 4001) return leaseEnded(event.reason);
       events.onInputConnected(
         false,
         event.reason || (event.code === 1006 ? "input socket refused" : `closed ${event.code}`),
@@ -1375,7 +1375,7 @@ export function createDeviceStreamClient(
     iosInputAdmitted = false;
     iosInputUnavailable = false;
     connecting();
-    if (serveSimOnly && !useWebCodecs)
+    if (pooled && !useWebCodecs)
       return fail(
         resolve(msg("This browser cannot decode this device's stream (WebCodecs unavailable).")),
       );

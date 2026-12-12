@@ -127,9 +127,9 @@ export interface DeviceOperations {
    * it differs from the host's device id.
    */
   readonly agentEndpoint?: (deviceId: string) => Effect.Effect<
-    | (AgentDaemonEndpoint & { readonly agentDeviceId: string })
+    | (AgentDaemonEndpoint & { readonly kind: "daemon"; readonly agentDeviceId: string })
     | {
-        readonly agentDeviceId: null;
+        readonly kind: "lease";
         readonly session: string;
         readonly configPath: string;
         readonly installDirectory: string;

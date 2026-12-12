@@ -1153,7 +1153,7 @@ function DeviceIntegrationControls({
       ) : null}
       <DeviceHostsSettings environmentId={environmentId} />
       {state.supportsEasHosts ? <EasDeviceHostsSettings environmentId={environmentId} /> : null}
-      {state.supportsSimlockHosts ? <SimlockDeviceHostsSettings /> : null}
+      <SimlockDeviceHostsSettings />
     </>
   );
 }
