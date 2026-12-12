@@ -136,7 +136,7 @@ export class MobileDatabaseError extends Schema.TaggedError<MobileDatabaseError>
 
 function databaseError(operation: typeof MobileDatabaseOperation.Type) {
   return (cause: unknown) => {
-    logDiagnostic("storage.failed");
+    if (operation !== "close") logDiagnostic("storage.failed");
     return new MobileDatabaseError({ operation, cause });
   };
 }

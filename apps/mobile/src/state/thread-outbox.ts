@@ -20,7 +20,11 @@ export async function flushThreadOutbox(): Promise<void> {
 }
 
 export function enqueueThreadOutboxMessage(message: QueuedThreadMessage): Promise<void> {
-  return threadOutboxManager.enqueue(message).then(() => logDiagnostic("message.queued"));
+  logDiagnostic("message.queued");
+  return threadOutboxManager.enqueue(message).catch((error) => {
+    logDiagnostic("storage.failed");
+    throw error;
+  });
 }
 
 export function confirmThreadOutboxMessageQueued(message: QueuedThreadMessage): Promise<boolean> {

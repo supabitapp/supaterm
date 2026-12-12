@@ -10,8 +10,10 @@ import * as Option from "effect/Option";
 import { levels, type Logger } from "react-native-nitro-loggerkit";
 
 export const logLevels = ["error", "warn", "info", "debug", "trace"] as const;
-export type DiagnosticLevel = (typeof logLevels)[number];
-export type LogSettings = { readonly enabled: boolean; readonly level: DiagnosticLevel };
+const DiagnosticLevel = Schema.Literals(logLevels);
+type DiagnosticLevel = typeof DiagnosticLevel.Type;
+export const LogSettings = Schema.Struct({ enabled: Schema.Boolean, level: DiagnosticLevel });
+export type LogSettings = typeof LogSettings.Type;
 
 export function defaultLogSettings(variant: unknown): LogSettings {
   return {
@@ -33,7 +35,7 @@ const events = {
   "socket.open": "debug",
   "socket.close": "info",
   "socket.error": "warn",
-  "relay.open": "debug",
+  "relay.path": "info",
   "rpc.slow": "warn",
   "rpc.completed": "trace",
   "sync.interrupted": "warn",
@@ -85,7 +87,7 @@ const DiagnosticFields = Schema.Struct({
   hop: Schema.optional(ConnectionHop),
   route: Schema.optional(Schema.Literals(["relay", "direct", "iroh-relay", "iroh-direct"])),
   method: Schema.optional(DiagnosticMethod),
-  threshold: Schema.optional(Schema.Literals(logLevels)),
+  threshold: Schema.optional(DiagnosticLevel),
 });
 const decodeFields = Schema.decodeUnknownOption(DiagnosticFields);
 

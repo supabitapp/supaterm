@@ -8,7 +8,10 @@ const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 const folder = new Directory(Paths.cache, "diagnostic-logs");
 const exportsFolder = new Directory(Paths.cache, "diagnostic-exports");
 const listeners = new Set<() => void>();
-let bytes: number | null = null;
+type LogSize = number | "loading" | "failed";
+let bytes: LogSize = "loading";
+let expiresAt = 0;
+let exportExpiresAt = 0;
 let pending = Promise.resolve();
 let active: File | undefined;
 
@@ -18,7 +21,8 @@ export function subscribeLogSize(listener: () => void) {
   return () => listeners.delete(listener);
 }
 
-function setSize(size: number | null) {
+function setSize(size: LogSize) {
+  if (bytes === size) return;
   bytes = size;
   for (const listener of listeners) listener();
 }
@@ -29,7 +33,7 @@ function serialized<A>(operation: () => Promise<A>) {
     () => {},
     () => {
       active = undefined;
-      setSize(null);
+      setSize("failed");
     },
   );
   return result;
@@ -45,6 +49,7 @@ function segments() {
 }
 
 function prune(now: number, reserve = 0) {
+  if (now >= exportExpiresAt && exportsFolder.exists) exportsFolder.delete();
   const files = segments();
   let size = files.reduce((sum, file) => sum + file.size, 0);
   while (
@@ -55,16 +60,29 @@ function prune(now: number, reserve = 0) {
     size -= file.size;
     file.delete();
   }
-  active = files.at(-1);
+  expiresAt = files.length ? Number.parseInt(files[0]!.name, 10) + WEEK_MS : now + WEEK_MS;
   setSize(size);
   return files;
 }
 
-export function refreshLogs(cleanExports = false) {
+export function refreshLogs() {
   return serialized(async () => {
-    if (cleanExports && exportsFolder.exists) exportsFolder.delete();
-    prune(Date.now());
+    active = prune(Date.now()).at(-1);
   });
+}
+
+function destination(now: number, incoming: number) {
+  if (
+    active?.exists &&
+    now < expiresAt &&
+    typeof bytes === "number" &&
+    bytes + incoming <= LOG_BUDGET &&
+    active.size + incoming <= SEGMENT_BYTES
+  )
+    return active;
+  folder.create({ idempotent: true, intermediates: true });
+  const last = prune(now, incoming).at(-1);
+  return last && last.size + incoming <= SEGMENT_BYTES ? last : new File(folder, `${now}.log`);
 }
 
 export function writeLogs(records: readonly LogRecord[]) {
@@ -75,21 +93,9 @@ export function writeLogs(records: readonly LogRecord[]) {
           `${new Date(record.timestampMs).toISOString()} ${record.level.toUpperCase()} ${record.message} ${JSON.stringify(record.attributes)}\n`,
       )
       .join("");
-    const now = Date.now();
-    if (
-      !active ||
-      !active.exists ||
-      active.size + text.length > SEGMENT_BYTES ||
-      Number.parseInt(active.name, 10) <= now - WEEK_MS ||
-      (bytes ?? 0) + text.length > LOG_BUDGET
-    ) {
-      folder.create({ idempotent: true, intermediates: true });
-      prune(now, text.length);
-      if (!active || active.size + text.length > SEGMENT_BYTES)
-        active = new File(folder, `${now}.log`);
-    }
+    active = destination(Date.now(), text.length);
     await active.write(text, { append: true });
-    setSize((bytes ?? 0) + text.length);
+    setSize((typeof bytes === "number" ? bytes : 0) + text.length);
   });
 }
 
@@ -105,12 +111,13 @@ export function clearLogs() {
 export async function exportLogs() {
   const report = await serialized(async () => {
     const files = prune(Date.now());
-    if (!files.length) throw new Error("No diagnostic logs");
+    if (!files.length) return undefined;
     if (exportsFolder.exists) exportsFolder.delete();
     exportsFolder.create({ intermediates: true });
     const report = new File(exportsFolder, `Supaterm-logs-${Date.now()}.txt`);
     for (const file of files) await report.write(await file.text(), { append: true });
+    exportExpiresAt = expiresAt;
     return report;
   });
-  await shareAsync(report.uri, { mimeType: "text/plain", UTI: "public.plain-text" });
+  if (report) await shareAsync(report.uri, { mimeType: "text/plain", UTI: "public.plain-text" });
 }

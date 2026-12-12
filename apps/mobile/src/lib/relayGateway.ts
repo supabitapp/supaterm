@@ -17,13 +17,15 @@ export const layer = RelayGateway.layer({
   usesIroh: irohClient !== undefined,
   fetch: (input, init) => globalThis.fetch(input, init),
   open: async (address, relayUrl, directUrls, onPath, iroh) => {
-    const started = performance.now();
+    let started: number | undefined = performance.now();
     const report: RelayGateway.RelayReport = (path) => {
-      if (path)
-        logDiagnostic("relay.open", {
+      if (path) {
+        logDiagnostic("relay.path", {
           route: path.via,
-          durationMs: Math.round(performance.now() - started),
+          durationMs: started === undefined ? undefined : Math.round(performance.now() - started),
         });
+        started = undefined;
+      }
       onPath(path);
     };
     const { default: NativeRelay } = await import("../../modules/supaterm-relay-tunnel");

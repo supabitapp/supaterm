@@ -24,7 +24,7 @@ import { ToolCallVisibility } from "@supaterm/contracts/settings";
 import type { AndroidNavigationStyle } from "../lib/androidNavigationStyle";
 import type { MobileFontId, MobileMonoFontId } from "../lib/fontFamilies";
 import type { ComposerEnterBehavior } from "../lib/composerEnterBehavior";
-import { logLevels, type LogSettings } from "../lib/diagnosticLog";
+import { LogSettings } from "../lib/diagnosticLog";
 import type { FollowUpBehavior } from "../lib/followUpBehavior";
 import type { ReviewDefaultSection } from "../features/review/reviewModel";
 import { isMicrophoneKind, type MicrophoneEntry } from "../lib/microphonePriority";
@@ -215,9 +215,7 @@ export class MobilePreferencesStore extends Context.Service<
 
 const isEnvironmentId = Schema.is(EnvironmentId);
 const isPullRequestMergeMethod = Schema.is(PullRequestMergeMethod);
-const isLogSettings = Schema.is(
-  Schema.Struct({ enabled: Schema.Boolean, level: Schema.Literals(logLevels) }),
-);
+const isLogSettings = Schema.is(LogSettings);
 const isToolCallVisibility = Schema.is(ToolCallVisibility);
 
 function sanitizePreferences(parsed: Preferences): Preferences {

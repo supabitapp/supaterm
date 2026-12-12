@@ -1,4 +1,4 @@
-import { logDiagnostic } from "../lib/diagnosticLog";
+import { logDiagnostic } from "./diagnosticLog";
 import { loadExpoFileSystem } from "./expoFileSystem";
 import type { ChatFileAttachment } from "@supaterm/contracts";
 import type { Directory } from "expo-file-system";

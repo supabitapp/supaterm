@@ -160,7 +160,7 @@ function logThreadOutboxDeliveryFailure(input: {
     error: input.error,
     interrupted: input.interrupted,
   });
-  logDiagnostic(action === "retry" ? "message.retry" : "message.failed");
+  if (action === "restore") logDiagnostic("message.failed");
   const details = { ...input.context, stage: input.stage, action };
   if (action === "retry" && !isRpcClientDecodeDefect(input.error)) {
     threadOutboxDebug.log("queued message delivery failed", details);
@@ -355,6 +355,7 @@ export const completeQueuedMessageDelivery = Effect.fn("ThreadOutbox.completeDel
   deliveryRevision: number,
   sequence?: number,
 ) {
+  logDiagnostic("message.acknowledged");
   clearThreadComposerError(
     scopedThreadKey(queuedMessage.environmentId, queuedMessage.threadId),
     queuedMessage.messageId,
@@ -945,10 +946,9 @@ export function createThreadOutboxDelivery(): {
   const scheduleRetry = (messageId: MessageId): void => {
     if (disposed) return;
     const attempt = (retries.get(messageId)?.attempt ?? 0) + 1;
-    retries.set(messageId, {
-      attempt,
-      notBefore: Date.now() + threadOutboxRetryDelayMs(attempt),
-    });
+    const retryMs = threadOutboxRetryDelayMs(attempt);
+    logDiagnostic("message.retry", { attempt, retryMs });
+    retries.set(messageId, { attempt, notBefore: Date.now() + retryMs });
     setQueuedMessageRetrying(messageId, true);
   };
 
@@ -1151,7 +1151,6 @@ export function createThreadOutboxDelivery(): {
     if (failure?.action === "restore") {
       return yield* restoreQueuedMessage(persistedMessage, failure.message);
     }
-    logDiagnostic("message.acknowledged");
     acknowledgedExistingThreadMessageIds.add(persistedMessage.messageId);
     const outcome = yield* completeQueuedMessageDelivery(
       persistedMessage,
@@ -1354,7 +1353,6 @@ export function createThreadOutboxDelivery(): {
     if (failure?.action === "restore") {
       return yield* restoreQueuedMessage(persistedMessage, failure.message);
     }
-    logDiagnostic("message.acknowledged");
     recordPendingThreadCreationOutcome({ kind: "delivered", message: persistedMessage });
     const outcome = yield* completeQueuedMessageDelivery(
       persistedMessage,

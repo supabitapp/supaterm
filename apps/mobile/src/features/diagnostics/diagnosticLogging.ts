@@ -1,20 +1,18 @@
-import { enabledEnvironmentIds } from "@supaterm/client-runtime/state/connections";
-import type { EnvironmentId } from "@supaterm/contracts";
 import { AsyncResult } from "effect/reactivity";
 import * as Application from "expo-application";
 import Constants from "expo-constants";
 import { AppState, Platform } from "react-native";
-import { createLogger, type Logger } from "react-native-nitro-loggerkit";
+import { createLogger } from "react-native-nitro-loggerkit";
 import { createSystemTransport } from "react-native-nitro-loggerkit/system";
-import { environmentCatalog } from "../../connection/catalog";
+import { observeConnections } from "../../connection/diagnosticState";
 import { configureDiagnosticLog, defaultLogSettings, logDiagnostic } from "../../lib/diagnosticLog";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { mobilePreferencesAtom } from "../../state/preferences";
-import { environmentShell } from "../../state/shell";
 import { refreshLogs, writeLogs } from "./logFiles";
 
 export const defaults = defaultLogSettings(Constants.expoConfig?.extra?.appVariant);
-let logger: Logger | undefined;
+let session: ReturnType<typeof startSession> | undefined;
+let closing = Promise.resolve();
 
 function makeLogger() {
   const transports = [{ transport: { name: "files", write: writeLogs } }];
@@ -32,81 +30,22 @@ function makeLogger() {
 }
 
 export async function flushLogs() {
-  await logger?.flush();
+  await Promise.all([closing, session?.logger.flush()]);
 }
 
-function observeConnections() {
-  const subscriptions = new Map<EnvironmentId, () => void>();
-  let nextId = 0;
-  const stop = appAtomRegistry.subscribe(
-    environmentCatalog.catalogValueAtom,
-    (catalog) => {
-      const ids = new Set(enabledEnvironmentIds(catalog));
-      for (const [id, dispose] of subscriptions) {
-        if (!ids.has(id)) {
-          dispose();
-          subscriptions.delete(id);
-        }
-      }
-      for (const id of ids) {
-        if (subscriptions.has(id)) continue;
-        const environment = ++nextId;
-        let started: number | undefined;
-        const connection = appAtomRegistry.subscribe(
-          environmentCatalog.stateAtom(id),
-          (result) => {
-            if (!AsyncResult.isSuccess(result)) return;
-            const { phase, stage, network, attempt, generation, retryAt, lastFailure } =
-              result.value;
-            const now = Date.now();
-            if (phase === "connecting") started ??= now;
-            const durationMs = started === undefined ? undefined : now - started;
-            if (phase !== "connecting") started = undefined;
-            const failure = phase === "blocked" || phase === "backoff" ? lastFailure : null;
-            const event =
-              phase === "blocked"
-                ? "connection.blocked"
-                : phase === "backoff"
-                  ? "connection.failed"
-                  : stage && stage !== "preparing"
-                    ? "connection.stage"
-                    : "connection.state";
-            logDiagnostic(event, {
-              environment,
-              phase,
-              stage,
-              network,
-              attempt,
-              generation,
-              durationMs,
-              retryMs: retryAt === null ? undefined : Math.max(0, retryAt - now),
-              reason: failure?.reason,
-              cause: failure?.failureCause,
-              hop: failure?.hop,
-              route: failure?.via,
-              code: failure?.httpStatus,
-            });
-          },
-          { immediate: true },
-        );
-        const sync = appAtomRegistry.subscribe(
-          environmentShell.statusAtom(id),
-          (status) => {
-            if (status === "live") logDiagnostic("sync.subscribed", { environment });
-          },
-          { immediate: true },
-        );
-        subscriptions.set(id, () => {
-          connection();
-          sync();
-        });
-      }
+function startSession(settings: typeof defaults) {
+  const logger = makeLogger();
+  configureDiagnosticLog(logger, settings.level);
+  const removeErrors = installErrorDiagnostics();
+  const stopConnections = observeConnections();
+  return {
+    logger,
+    stop() {
+      configureDiagnosticLog(undefined, settings.level);
+      removeErrors();
+      stopConnections();
+      closing = Promise.all([closing, logger.close()]).then(() => {});
     },
-    { immediate: true },
-  );
-  return () => {
-    stop();
-    for (const dispose of subscriptions.values()) dispose();
   };
 }
 
@@ -143,15 +82,13 @@ function installErrorDiagnostics() {
 }
 
 export function installDiagnosticLogging() {
-  let removeErrors: (() => void) | undefined;
   let backgrounded: number | undefined;
   const { rnStartupTiming } = performance as Performance & {
     rnStartupTiming?: { startTime: number | null };
   };
   const started = rnStartupTiming?.startTime ?? performance.now();
   let current: typeof defaults | undefined;
-  let stopConnections: (() => void) | undefined;
-  void refreshLogs(true).catch(() => {});
+  void refreshLogs().catch(() => {});
   const stopPreferences = appAtomRegistry.subscribe(
     mobilePreferencesAtom,
     (result) => {
@@ -160,16 +97,13 @@ export function installDiagnosticLogging() {
       if (current?.enabled === next.enabled && current.level === next.level) return;
       const previous = current;
       current = next;
-      if (next.enabled) logger ??= makeLogger();
-      configureDiagnosticLog(next.enabled ? logger : undefined, next.level);
       if (!next.enabled) {
-        removeErrors?.();
-        removeErrors = undefined;
-        stopConnections?.();
-        stopConnections = undefined;
+        session?.stop();
+        session = undefined;
         return;
       }
-      removeErrors ??= installErrorDiagnostics();
+      if (session) configureDiagnosticLog(session.logger, next.level);
+      else session = startSession(next);
       if (!previous) {
         logDiagnostic("app.started", {
           platform: Platform.OS === "ios" ? "ios" : "android",
@@ -182,7 +116,6 @@ export function installDiagnosticLogging() {
           threshold: next.level,
         });
       }
-      stopConnections ??= observeConnections();
     },
     { immediate: true },
   );
@@ -200,12 +133,9 @@ export function installDiagnosticLogging() {
     }
   });
   return () => {
-    removeErrors?.();
     lifecycle.remove();
     stopPreferences();
-    stopConnections?.();
-    configureDiagnosticLog(undefined, "info");
-    void logger?.close();
-    logger = undefined;
+    session?.stop();
+    session = undefined;
   };
 }

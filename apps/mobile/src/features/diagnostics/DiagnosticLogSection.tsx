@@ -54,7 +54,7 @@ export function DiagnosticLogSection() {
     <SettingsSection
       title={gt`Diagnostic logs`}
       footer={
-        failed || bytes === null
+        failed || bytes === "failed"
           ? gt`Could not access diagnostic logs. Try again.`
           : gt`Logs stay on this device for up to 7 days or 5 MB. Review the file before sharing.`
       }
@@ -91,8 +91,8 @@ export function DiagnosticLogSection() {
       <ListActionRow
         icon="square.and.arrow.up"
         label={gt`Export logs`}
-        detail={bytes === null ? undefined : formatBytes(bytes)}
-        disabled={!bytes || busy !== null}
+        detail={typeof bytes === "number" ? formatBytes(bytes) : undefined}
+        disabled={bytes === "loading" || bytes === 0 || busy !== null}
         loading={busy === "export"}
         onPress={() => void manage("export")}
       />
@@ -100,7 +100,7 @@ export function DiagnosticLogSection() {
         icon="trash"
         tone="danger"
         label={confirm.armed === "logs" ? gt`Confirm clearing logs` : gt`Clear logs`}
-        disabled={bytes === 0 || busy !== null}
+        disabled={bytes === "loading" || bytes === 0 || busy !== null}
         loading={busy === "clear"}
         {...confirm.bind("logs", () => void manage("clear"))}
       />
