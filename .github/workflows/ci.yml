@@ -375,6 +375,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup Rust
+        id: rust
         uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
         with:
           components: rustfmt
@@ -384,10 +385,19 @@ jobs:
           cargo fmt --manifest-path native/resource-monitor/Cargo.toml -- --check
           cargo fmt --manifest-path native/iroh/Cargo.toml -- --check
 
+      - name: Cache Rust test builds
+        uses: jdx/mr-boxington-action@3f106fb3da31d787c9c05b5b3fdb3f9b4ffca0b6 # v1.10.0
+        with:
+          version: "1.29.2"
+          github-cache-mode: objects
+          cache-key: rust-tests-${{ steps.rust.outputs.cachekey }}-${{ hashFiles('.cargo/config.toml', 'native/*/Cargo.*', 'native/*/build.rs', 'native/*/src/**', 'native/*/tests/**') }}
+          restore-keys: rust-tests-${{ steps.rust.outputs.cachekey }}-
+          save-on-pull-request: true
+
       - name: Test Rust crates
         run: |
-          cargo test --locked --manifest-path native/resource-monitor/Cargo.toml
-          cargo test --locked --lib --test stdio --manifest-path native/iroh/Cargo.toml
+          mbx test --locked --manifest-path native/resource-monitor/Cargo.toml
+          mbx test --locked --lib --test stdio --manifest-path native/iroh/Cargo.toml
 
   # The static analysis below needs a macOS runner, so gate it on the native
   # sources it actually lints instead of holding one on every push. Detection is
