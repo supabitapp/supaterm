@@ -262,6 +262,7 @@ catalogs:
       version: 11.0.5
 
 overrides:
+  '@e2e-dev/mobile@0.12.6>agent-device': 0.22.0
   react-native-image-viewing: 0.2.2
   '@react-native/normalize-colors': 0.88.1
   '@exodus/bytes': 1.15.1
@@ -344,7 +345,7 @@ patchedDependencies:
   '@exodus/bytes@1.15.1': ceab67463db8cb74dcb2ced48eff4cc8ae9de925ae4cd2173a59a0dfba667bd8
   '@expo/ui@58.0.29': 2346ac02073363a401e85357e541055e9737bcbc1cdcb63e056cda9368fa79f6
   '@ff-labs/fff-node@0.11.0': 8a1ff3d69daa64466383ee05cd54015ee4ee7613f132d270f4d560d710d9bb4b
-  '@legendapp/list@3.9.0': 5d456ac26b85642871db80a0422cb458dc5a651a93b678ebe2c003092d45483f
+  '@legendapp/list@3.9.0': abcd79746b3559170a3a2bcfa1ad5d2258ad8e46336968be4a494ae7faa5286b
   '@pierre/diffs@1.7.0-beta.4': 4a3b0ade235b33e36d889a3839aa1e844b443e9e3f4b51aa585d4b9824460f30
   '@react-native-menu/menu@2.0.0': 5fe73349bcdcb7f023e0d284da7e70ecdcc556288e847d4d3698451a0dc0846c
   '@react-native/normalize-colors@0.88.1': 0c038b393348a4a113ca2e152d982c76f09f0cf5e46b19383c6232032b1e0928
@@ -370,7 +371,7 @@ patchedDependencies:
   react-native-enriched-markdown@1.2.0-supacode.23: 08695fb827aa6cbf67b5765dfcaa0a1f8c02aeff76cf9ecf88b5bce3c39339de
   react-native-gesture-handler@3.5.0: 171379dd378f8f11e9187876dec2116e5cbf5f21cef6576cdde6956518324f98
   react-native-image-viewing@0.2.2: 33fa15c27a8814179b75b49b54004c7d2575e1a76db3988815d5c1253e04905a
-  react-native-keyboard-controller@1.23.0: 0db7c798d4e0bfb4cb11acf97e30b462417cf9762b5a836809a3fed2363d7a53
+  react-native-keyboard-controller@1.23.0: 5f1ceaf11e2c0d5dac5d0489cc3b8100bbce43a4d855333d6cae07338698be14
   react-native-pdf-jsi@6.1.0: 2e980978f88618be428bd6a0db6d191b9105f18bf78815525012d6ad580dc22c
   react-native-reanimated@4.8.0: db905565fb5bd6f0fa7196d5bc417466556aba0abcd81487e84e8e1d1a2f68f7
   react-native-svg@15.16.1: d6600acbd890779b5f68c3436ba1a2183dd7753a9376bee4b2ce8c289f146697
@@ -547,7 +548,7 @@ importers:
         version: 5.4.6
       '@legendapp/list':
         specifier: 3.9.0
-        version: 3.9.0(patch_hash=5d456ac26b85642871db80a0422cb458dc5a651a93b678ebe2c003092d45483f)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
+        version: 3.9.0(patch_hash=abcd79746b3559170a3a2bcfa1ad5d2258ad8e46336968be4a494ae7faa5286b)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
       '@material/material-color-utilities':
         specifier: 0.3.0
         version: 0.3.0
@@ -739,7 +740,7 @@ importers:
         version: 0.2.2(patch_hash=33fa15c27a8814179b75b49b54004c7d2575e1a76db3988815d5c1253e04905a)(@types/react-native@0.72.8(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1)))(@types/react@19.3.0)(expo-image@58.0.18(@types/react@19.3.0)(expo@58.0.26)(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
       react-native-keyboard-controller:
         specifier: 1.23.0
-        version: 1.23.0(patch_hash=0db7c798d4e0bfb4cb11acf97e30b462417cf9762b5a836809a3fed2363d7a53)(957778cc1d58c1681bae0721ec87c354)
+        version: 1.23.0(patch_hash=5f1ceaf11e2c0d5dac5d0489cc3b8100bbce43a4d855333d6cae07338698be14)(957778cc1d58c1681bae0721ec87c354)
       react-native-nitro-modules:
         specifier: 0.37.2
         version: 0.37.2(@types/react@19.3.0)(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
@@ -1065,7 +1066,7 @@ importers:
         version: 5.3.0
       '@legendapp/list':
         specifier: 3.9.0
-        version: 3.9.0(patch_hash=5d456ac26b85642871db80a0422cb458dc5a651a93b678ebe2c003092d45483f)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
+        version: 3.9.0(patch_hash=abcd79746b3559170a3a2bcfa1ad5d2258ad8e46336968be4a494ae7faa5286b)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
       '@noble/ciphers':
         specifier: 2.4.0
         version: 2.4.0
@@ -1334,6 +1335,25 @@ importers:
       vite:
         specifier: npm:@voidzero-dev/vite-plus-core@8.4.0
         version: '@voidzero-dev/vite-plus-core@8.4.0(@types/node@24.12.4)(@volar/typescript@2.4.28(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(terser@5.48.0)(tsrs@7.1.0-beta.tsrs7)(typescript@6.0.3)(yaml@2.9.0)'
+      vite-plus:
+        specifier: 1.9.0
+        version: 1.9.0(@astrojs/compiler-rs@0.5.1)(@types/jsdom@30.0.0)(@types/node@24.12.4)(@vitest/browser-playwright@5.1.2)(@vitest/ui@5.1.2)(@volar/typescript@2.4.28(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(jsdom@30.1.0(@noble/hashes@1.8.0))(playwright@1.64.1)(terser@5.48.0)(typescript@6.0.3)(yaml@2.9.0)
+
+  evals:
+    dependencies:
+      '@supaterm/contracts':
+        specifier: workspace:*
+        version: link:../packages/contracts
+      '@supaterm/provider-core':
+        specifier: workspace:*
+        version: link:../packages/provider-core
+      effect:
+        specifier: 4.2.0
+        version: 4.2.0(patch_hash=15c9b2ba13f36064f7632ed935b162b6be2d9ac11b85ad81bcd5cef3b667e8ca)
+    devDependencies:
+      '@types/node':
+        specifier: 24.12.4
+        version: 24.12.4
       vite-plus:
         specifier: 1.9.0
         version: 1.9.0(@astrojs/compiler-rs@0.5.1)(@types/jsdom@30.0.0)(@types/node@24.12.4)(@vitest/browser-playwright@5.1.2)(@vitest/ui@5.1.2)(@volar/typescript@2.4.28(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(jsdom@30.1.0(@noble/hashes@1.8.0))(playwright@1.64.1)(terser@5.48.0)(typescript@6.0.3)(yaml@2.9.0)
@@ -7562,16 +7582,6 @@ packages:
     engines: {node: '>=18.18'}
     hasBin: true
 
-  agent-device@0.21.36:
-    resolution: {integrity: sha512-aG88WlEHjFc/OEBQC7AJg+2LfNoVT/ogxnnzIUYUEgafdiTvBaA+X6uQ2wNmpp2ZrHLy8QIXoEOyc3NEZgJCpQ==}
-    engines: {node: '>=22.12'}
-    hasBin: true
-    peerDependencies:
-      ai: ^6.0.0 || ^7.0.0
-    peerDependenciesMeta:
-      ai:
-        optional: true
-
   agent-device@0.22.0:
     resolution: {integrity: sha512-NFcWfsypSHlH1uZ7AejwtC5RLzmYTHyvPoqNezdgr5ONB/tie5ZeFni8Di5ZXkKSMf0EegM8BnjkcUercghngg==}
     engines: {node: '>=22.12'}
@@ -13537,7 +13547,7 @@ snapshots:
   '@e2e-dev/mobile@0.12.6(e2e@0.24.0)':
     dependencies:
       '@types/pngjs': 6.0.5
-      agent-device: 0.21.36
+      agent-device: 0.22.0
       e2e: 0.24.0
       pngjs: 7.0.0
       zod: 4.6.7
@@ -14840,7 +14850,7 @@ snapshots:
   '@koromix/koffi-win32-x64@3.3.8':
     optional: true
 
-  '@legendapp/list@3.9.0(patch_hash=5d456ac26b85642871db80a0422cb458dc5a651a93b678ebe2c003092d45483f)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)':
+  '@legendapp/list@3.9.0(patch_hash=abcd79746b3559170a3a2bcfa1ad5d2258ad8e46336968be4a494ae7faa5286b)(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)':
     dependencies:
       '@types/react': 19.3.0
       react: 19.3.0
@@ -17296,8 +17306,6 @@ snapshots:
   agent-base@7.1.4: {}
 
   agent-cli-detector@0.1.7: {}
-
-  agent-device@0.21.36: {}
 
   agent-device@0.22.0: {}
 
@@ -21874,7 +21882,7 @@ snapshots:
       react: 19.3.0
       react-native: 0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1)
 
-  react-native-keyboard-controller@1.23.0(patch_hash=0db7c798d4e0bfb4cb11acf97e30b462417cf9762b5a836809a3fed2363d7a53)(957778cc1d58c1681bae0721ec87c354):
+  react-native-keyboard-controller@1.23.0(patch_hash=5f1ceaf11e2c0d5dac5d0489cc3b8100bbce43a4d855333d6cae07338698be14)(957778cc1d58c1681bae0721ec87c354):
     dependencies:
       '@types/react': 19.3.0
       react: 19.3.0

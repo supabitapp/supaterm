@@ -1,9 +1,11 @@
 import { EnvironmentId } from "@supaterm/contracts";
+import { buildPairingAppLink } from "@supaterm/shared/remote";
 import { CameraView } from "expo-camera";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { ConnectionsNewRouteScreen } from "./ConnectionsNewRouteScreen";
+import { linkedEnvironmentPrefillAtom } from "./linkedEnvironmentPrefill";
 import type { DevAutoConnectAttempt } from "./devAutoConnect";
 
 type PairingOutcome = { readonly ok: boolean; readonly error: string | null };
@@ -11,6 +13,7 @@ const PAIRED: PairingOutcome = { ok: true, error: null };
 
 const state = vi.hoisted(() => ({
   connectionPairingUrl: "",
+  linked: null as { environmentId: EnvironmentId; label: string; host: string } | null,
   connectionPairingUrlListeners: new Set<() => void>(),
   // The app-wide error slot that composer sends and git refreshes also write to.
   pendingConnectionError: null as string | null,
@@ -80,8 +83,10 @@ vi.mock("../settings/components/SettingsScreen", () => ({ SettingsScreen: "Setti
 vi.mock("../../components/ui/AppText", () => ({ AppText: "Text", AppTextInput: "TextInput" }));
 vi.mock("../../components/ui/FrostedCutout", () => ({ FrostedCutout: "FrostedCutout" }));
 vi.mock("../../components/ui/AppSymbol", () => ({ SymbolView: "SymbolView" }));
-vi.mock("@effect/atom-react", () => ({ useAtomValue: () => state.autoConnectAttempt }));
-vi.mock("../../components/ui/SegmentedControl", () => ({ SegmentedControl: "SegmentedControl" }));
+vi.mock("@effect/atom-react", () => ({
+  useAtomValue: (atom: unknown) =>
+    atom === linkedEnvironmentPrefillAtom ? state.linked : state.autoConnectAttempt,
+}));
 vi.mock("../../lib/irohClient", () => ({
   get irohClient() {
     return state.irohClient;
@@ -133,6 +138,7 @@ beforeEach(() => {
   state.connectionPairingUrl = "";
   state.pendingConnectionError = null;
   state.autoConnectAttempt = null;
+  state.linked = null;
   state.canGoBack = true;
   state.focused = true;
   state.irohClient = undefined;
@@ -344,6 +350,45 @@ describe("pairing words", () => {
     expect(fieldValue("Code")).toBe("code");
   });
 
+  it.each(["words", "linked", "app link"] as const)(
+    "shows a pasted relay invitation by name and preserves its routes from %s",
+    async (source) => {
+      state.irohClient = () => "client";
+      state.onConnectPress.mockResolvedValue(PAIRED);
+      const linked =
+        source === "linked"
+          ? { environmentId: EnvironmentId.make("vm"), label: "VM", host: "https://vm.test" }
+          : null;
+      state.linked = linked;
+      await act(() => {
+        renderer = create(
+          <ConnectionsNewRouteScreen route={{ params: { linked: linked?.environmentId } }} />,
+        );
+      });
+      const url = `https://${"11".repeat(16)}.${"22".repeat(16)}.relay.supaterm.alt/pair#token=code&env=vm&routes=https%3A%2F%2Fvm.test`;
+      await act(() =>
+        renderer!.root
+          .findByProps({ accessibilityLabel: linked ? "Address" : "Words" })
+          .props.onChangeText(source === "app link" ? buildPairingAppLink(url) : url),
+      );
+      expect(shown("cello-owl-wind")).toBe(true);
+      expect(renderer!.root.findAllByProps({ accessibilityLabel: "Address" })).toHaveLength(0);
+      if (linked) {
+        await act(() =>
+          renderer!.root.findByProps({ accessibilityLabel: "Clear" }).props.onPress(),
+        );
+        expect(fieldValue("Address")).toBe(linked.host);
+        expect(fieldValue("Code")).toBe("");
+        state.onConnectPress.mockResolvedValueOnce({ ok: false, error: "Pairing failed" });
+        await act(() => scanner()({ data: url }));
+        expect(shown("cello-owl-wind")).toBe(true);
+        expect(shown("Pairing failed")).toBe(true);
+      }
+      await act(() => connectAction().onPress());
+      expect(state.onConnectPress).toHaveBeenLastCalledWith(url, linked?.environmentId);
+    },
+  );
+
   it("drops a lookup's result once the words entry is left", async () => {
     state.irohClient = () => "client";
     const lookup = Promise.withResolvers<{ _tag: "Joined"; pairingUrl: string }>();
@@ -353,9 +398,12 @@ describe("pairing words", () => {
     await act(() => connectAction().onPress());
     expect(connectAction().loading).toBe(true);
 
-    await act(() =>
-      renderer!.root.findByType("SegmentedControl" as never).props.onSelect("address"),
-    );
+    const advanced = () => renderer!.root.findByProps({ accessibilityLabel: "Advanced" });
+    await act(() => advanced().props.onPress());
+    expect(wordsField()).toHaveLength(0);
+    expect(fieldValue("Address")).toBe("");
+    await act(() => advanced().props.onPress());
+    expect(wordsField()[0]!.props.value).toBe("best estate rare flavor");
     expect(connectAction().loading).toBe(false);
     await act(async () => {
       lookup.resolve({ _tag: "Joined", pairingUrl });

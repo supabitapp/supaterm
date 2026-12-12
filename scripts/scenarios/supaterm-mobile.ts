@@ -5,7 +5,7 @@ import * as Effect from "effect/Effect";
 
 import { APP_DIR, NATIVE_APP_ID, NATIVE_APPS } from "../e2e.config.ts";
 import { ScenarioError } from "./shell.ts";
-import { prepareDevClient } from "./start-app.ts";
+import { prepareDevClient } from "../mobile-behavior/target.ts";
 import { makeState, runPromise, type SupatermState } from "./supaterm.ts";
 
 const SCHEME = "supaterm-dev";
@@ -53,7 +53,7 @@ export const test = base.extend<{ supaterm: MobileSupaterm }>({
         if (!installed.has(platform)) {
           // Saved environments live in the iOS keychain, which outlives the app.
           if (platform === "ios") await device.clearKeychain();
-          await device.installApp(await runPromise(prepareDevClient(APP_DIR, platform)));
+          await device.installApp(await runPromise(prepareDevClient(platform, APP_DIR)));
           await app.clearState();
           installed.add(platform);
         }

@@ -6508,8 +6508,6 @@
   "b7839c9072cf0aa7": "Add route",
   "151bdbc3fd1566aa": "Add environment",
   "9f6b439458af058c": "Connecting",
-  "7db205f8d1527235": "Pairing words",
-  "516af95b9d8c63b1": "Address and code",
   "103ab94470ba427c": "Words",
   "85a52700c61c0ced": "Address",
   "0c883e0c85fa0dc2": "Code",
@@ -6519,16 +6517,8 @@
     ["environment"],
     ", in its Settings → Sharing & access or with `supaterm auth pairing create`, and enter it here."
   ],
-  "176da8257193fbf7": [
-    "Get four words on the other machine, in its Settings → Sharing & access → Add device or with ",
-    ["command"],
-    "."
-  ],
   "db241d2806290873": "For machines on your local network or tailnet. The machine keeps its own provider credentials.",
   "7faad0b047fe4aa9": "Scan QR code",
-  "8249a5452ab51c95": ["Scan the code from ", ["command"], " or desktop Sharing & access settings"],
-  "b39cfcc77695cca9": "Or enter it",
-  "5aecefdf7630f733": "Tap to scan",
   "5883004554464d02": "Close environments",
   "3f48a92617b7e6ce": "Pinned",
   "f505b62311ba6476": "Other environments",
@@ -12128,5 +12118,11 @@
   "729aee320c60dae6": "Hide all",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Tool calls in chat",
-  "8d545d54c0a9e950": "Hide the commands, edits, and searches agents run. Hide successful keeps failures. Zen shows only final answers. Approvals, questions, and errors always show."
+  "8d545d54c0a9e950": "Hide the commands, edits, and searches agents run. Hide successful keeps failures. Zen shows only final answers. Approvals, questions, and errors always show.",
+  "50744e2d57042599": "Enter four words or paste an invitation",
+  "b2c08337cc79bfa1": "On the other computer, open Settings → Sharing & access → Add device.",
+  "caba0d2991f8a230": "Advanced",
+  "4f113bb0bc732b3d": "Clear",
+  "27b770d3402abfa2": "Advanced",
+  "45538c0de7470cea": "Scan QR code"
 }

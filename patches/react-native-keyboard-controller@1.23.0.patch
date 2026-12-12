@@ -131,7 +131,7 @@ index ae97d61..2ea1d2d 100644
    @objc public init(
      handler: @escaping (NSString, NSNumber, NSNumber, NSNumber, NSNumber) -> Void,
 diff --git a/lib/commonjs/components/KeyboardChatScrollView/index.js b/lib/commonjs/components/KeyboardChatScrollView/index.js
-index 0b78ff3..bae1534 100644
+index 0b78ff38d8f0a2360632df3d9988c0c32bd56b99..9600d6c8ac857a3f56753f49b5a52e3eb830eaba 100644
 --- a/lib/commonjs/components/KeyboardChatScrollView/index.js
 +++ b/lib/commonjs/components/KeyboardChatScrollView/index.js
 @@ -28,9 +28,12 @@ const KeyboardChatScrollView = /*#__PURE__*/(0, _react.forwardRef)(({
@@ -147,7 +147,7 @@ index 0b78ff3..bae1534 100644
    onEndVisible,
    ...rest
  }, ref) => {
-@@ -54,13 +57,25 @@ const KeyboardChatScrollView = /*#__PURE__*/(0, _react.forwardRef)(({
+@@ -54,6 +57,8 @@ const KeyboardChatScrollView = /*#__PURE__*/(0, _react.forwardRef)(({
      offset,
      blankSpace,
      extraContentPadding,
@@ -155,16 +155,8 @@ index 0b78ff3..bae1534 100644
 +    adjustedStartInsetCompensation,
      initialContentOffsetY: (_rest$contentOffset = rest.contentOffset) === null || _rest$contentOffset === void 0 ? void 0 : _rest$contentOffset.y
    });
-+  (0, _reanimated.useAnimatedReaction)(() => contentOffsetY?.value, (current, previous) => {
-+    if (current === undefined || previous === null || current === previous) {
-+      return;
-+    }
-+    requestAnimationFrame(() => {
-+      (0, _reactNativeReanimated.scrollTo)(scrollViewRef, 0, current, false);
-+    });
-+  }, [contentOffsetY, scrollViewRef]);
    (0, _useExtraContentPadding.useExtraContentPadding)({
-     scrollViewRef,
+@@ -61,6 +66,8 @@ const KeyboardChatScrollView = /*#__PURE__*/(0, _react.forwardRef)(({
      extraContentPadding,
      keyboardPadding: padding,
      blankSpace,
@@ -173,7 +165,7 @@ index 0b78ff3..bae1534 100644
      scroll,
      layout,
      size,
-@@ -72,7 +87,8 @@ const KeyboardChatScrollView = /*#__PURE__*/(0, _react.forwardRef)(({
+@@ -72,7 +79,8 @@ const KeyboardChatScrollView = /*#__PURE__*/(0, _react.forwardRef)(({
    (0, _useFrozenPadding.useFrozenPadding)({
      freeze: freezeSV,
      offset,
@@ -183,7 +175,7 @@ index 0b78ff3..bae1534 100644
    });
    (0, _useEndVisible.useEndVisible)({
      scroll,
-@@ -91,10 +107,26 @@ const KeyboardChatScrollView = /*#__PURE__*/(0, _react.forwardRef)(({
+@@ -91,10 +99,26 @@ const KeyboardChatScrollView = /*#__PURE__*/(0, _react.forwardRef)(({
    // a bug for you, please open an issue.
    const totalPadding = (0, _reanimated.useDerivedValue)(() => Math.min(layout.value.height, Math.max(blankSpace.value, padding.value + extraContentPadding.value)));
  
@@ -211,14 +203,6 @@ index 0b78ff3..bae1534 100644
    const onLayout = (0, _react.useCallback)(e => {
      onLayoutInternal(e);
      onLayoutProp === null || onLayoutProp === void 0 || onLayoutProp(e);
-@@ -119,7 +151,6 @@ const KeyboardChatScrollView = /*#__PURE__*/(0, _react.forwardRef)(({
-   }, rest, {
-     applyWorkaroundForContentInsetHitTestBug: applyWorkaroundForContentInsetHitTestBug,
-     bottomPadding: totalPadding,
--    contentOffsetY: contentOffsetY,
-     inverted: inverted,
-     scrollIndicatorPadding: indicatorPadding,
-     ScrollViewComponent: ScrollViewComponent,
 diff --git a/lib/commonjs/components/KeyboardChatScrollView/useChatKeyboard/helpers.js b/lib/commonjs/components/KeyboardChatScrollView/useChatKeyboard/helpers.js
 index 4d33b3f..6a787d3 100644
 --- a/lib/commonjs/components/KeyboardChatScrollView/useChatKeyboard/helpers.js
@@ -465,7 +449,7 @@ index f27c5a0..3c2f756 100644
    const keepFocus = (options === null || options === void 0 ? void 0 : options.keepFocus) ?? false;
    const animated = (options === null || options === void 0 ? void 0 : options.animated) ?? true;
 diff --git a/lib/module/components/KeyboardChatScrollView/index.js b/lib/module/components/KeyboardChatScrollView/index.js
-index e0c8391..6a27a77 100644
+index e0c83918d9569e2ff541e45d31460121c73ec225..724c62e2892f75f6bb53844b84c1ade1bf87c7ec 100644
 --- a/lib/module/components/KeyboardChatScrollView/index.js
 +++ b/lib/module/components/KeyboardChatScrollView/index.js
 @@ -1,9 +1,9 @@
@@ -474,7 +458,7 @@ index e0c8391..6a27a77 100644
 -import { StyleSheet } from "react-native";
 -import { makeMutable, useAnimatedRef } from "react-native-reanimated";
 +import { Platform, StyleSheet } from "react-native";
-+import { makeMutable, runOnJS, scrollTo, useAnimatedRef } from "react-native-reanimated";
++import { makeMutable, runOnJS, useAnimatedRef } from "react-native-reanimated";
  import Reanimated from "react-native-reanimated";
 -import { useAnimatedStyle, useDerivedValue } from "../../reanimated";
 +import { useAnimatedReaction, useAnimatedStyle, useDerivedValue } from "../../reanimated";
@@ -494,7 +478,7 @@ index e0c8391..6a27a77 100644
    onEndVisible,
    ...rest
  }, ref) => {
-@@ -47,13 +50,25 @@ const KeyboardChatScrollView = /*#__PURE__*/forwardRef(({
+@@ -47,6 +50,8 @@ const KeyboardChatScrollView = /*#__PURE__*/forwardRef(({
      offset,
      blankSpace,
      extraContentPadding,
@@ -502,16 +486,8 @@ index e0c8391..6a27a77 100644
 +    adjustedStartInsetCompensation,
      initialContentOffsetY: (_rest$contentOffset = rest.contentOffset) === null || _rest$contentOffset === void 0 ? void 0 : _rest$contentOffset.y
    });
-+  useAnimatedReaction(() => contentOffsetY?.value, (current, previous) => {
-+    if (current === undefined || previous === null || current === previous) {
-+      return;
-+    }
-+    requestAnimationFrame(() => {
-+      scrollTo(scrollViewRef, 0, current, false);
-+    });
-+  }, [contentOffsetY, scrollViewRef]);
    useExtraContentPadding({
-     scrollViewRef,
+@@ -54,6 +59,8 @@ const KeyboardChatScrollView = /*#__PURE__*/forwardRef(({
      extraContentPadding,
      keyboardPadding: padding,
      blankSpace,
@@ -520,7 +496,7 @@ index e0c8391..6a27a77 100644
      scroll,
      layout,
      size,
-@@ -65,7 +80,8 @@ const KeyboardChatScrollView = /*#__PURE__*/forwardRef(({
+@@ -65,7 +72,8 @@ const KeyboardChatScrollView = /*#__PURE__*/forwardRef(({
    useFrozenPadding({
      freeze: freezeSV,
      offset,
@@ -530,7 +506,7 @@ index e0c8391..6a27a77 100644
    });
    useEndVisible({
      scroll,
-@@ -84,10 +100,26 @@ const KeyboardChatScrollView = /*#__PURE__*/forwardRef(({
+@@ -84,10 +92,26 @@ const KeyboardChatScrollView = /*#__PURE__*/forwardRef(({
    // a bug for you, please open an issue.
    const totalPadding = useDerivedValue(() => Math.min(layout.value.height, Math.max(blankSpace.value, padding.value + extraContentPadding.value)));
  
@@ -558,14 +534,6 @@ index e0c8391..6a27a77 100644
    const onLayout = useCallback(e => {
      onLayoutInternal(e);
      onLayoutProp === null || onLayoutProp === void 0 || onLayoutProp(e);
-@@ -112,7 +144,6 @@ const KeyboardChatScrollView = /*#__PURE__*/forwardRef(({
-   }, rest, {
-     applyWorkaroundForContentInsetHitTestBug: applyWorkaroundForContentInsetHitTestBug,
-     bottomPadding: totalPadding,
--    contentOffsetY: contentOffsetY,
-     inverted: inverted,
-     scrollIndicatorPadding: indicatorPadding,
-     ScrollViewComponent: ScrollViewComponent,
 diff --git a/lib/module/components/KeyboardChatScrollView/useChatKeyboard/helpers.js b/lib/module/components/KeyboardChatScrollView/useChatKeyboard/helpers.js
 index 295e221..2f7b87e 100644
 --- a/lib/module/components/KeyboardChatScrollView/useChatKeyboard/helpers.js
@@ -886,7 +854,7 @@ index 5c92b38..01d3101 100644
 +declare function useFrozenPadding({ freeze, offset, padding, currentHeight, }: UseFrozenPaddingOptions): void;
  export { useFrozenPadding };
 diff --git a/src/components/KeyboardChatScrollView/index.tsx b/src/components/KeyboardChatScrollView/index.tsx
-index 935bc71..286a53a 100644
+index 935bc71dabad6cd5c82bab77f64b5b6e1e5dc9b6..5306506e791c64e6c64abc91499c8974ac318301 100644
 --- a/src/components/KeyboardChatScrollView/index.tsx
 +++ b/src/components/KeyboardChatScrollView/index.tsx
 @@ -1,9 +1,13 @@
@@ -894,7 +862,7 @@ index 935bc71..286a53a 100644
 -import { StyleSheet } from "react-native";
 -import { makeMutable, useAnimatedRef } from "react-native-reanimated";
 +import { Platform, StyleSheet } from "react-native";
-+import { makeMutable, runOnJS, scrollTo, useAnimatedRef } from "react-native-reanimated";
++import { makeMutable, runOnJS, useAnimatedRef } from "react-native-reanimated";
  import Reanimated from "react-native-reanimated";
  
 -import { useAnimatedStyle, useDerivedValue } from "../../reanimated";
@@ -919,7 +887,7 @@ index 935bc71..286a53a 100644
        onEndVisible,
        ...rest
      },
-@@ -64,14 +71,31 @@ const KeyboardChatScrollView: React.ForwardRefExoticComponent<
+@@ -64,6 +71,8 @@ const KeyboardChatScrollView: React.ForwardRefExoticComponent<
        offset,
        blankSpace,
        extraContentPadding,
@@ -928,21 +896,7 @@ index 935bc71..286a53a 100644
        initialContentOffsetY: rest.contentOffset?.y,
      });
  
-+    useAnimatedReaction(
-+      () => contentOffsetY?.value,
-+      (current, previous) => {
-+        if (current === undefined || previous === null || current === previous) {
-+          return;
-+        }
-+        requestAnimationFrame(() => {
-+          scrollTo(scrollViewRef, 0, current, false);
-+        });
-+      },
-+      [contentOffsetY, scrollViewRef],
-+    );
-+
-     useExtraContentPadding({
-       scrollViewRef,
+@@ -72,6 +81,8 @@ const KeyboardChatScrollView: React.ForwardRefExoticComponent<
        extraContentPadding,
        keyboardPadding: padding,
        blankSpace,
@@ -951,7 +905,7 @@ index 935bc71..286a53a 100644
        scroll,
        layout,
        size,
-@@ -85,6 +109,7 @@ const KeyboardChatScrollView: React.ForwardRefExoticComponent<
+@@ -85,6 +96,7 @@ const KeyboardChatScrollView: React.ForwardRefExoticComponent<
        freeze: freezeSV,
        offset,
        padding,
@@ -959,7 +913,7 @@ index 935bc71..286a53a 100644
      });
  
      useEndVisible({
-@@ -109,13 +134,40 @@ const KeyboardChatScrollView: React.ForwardRefExoticComponent<
+@@ -109,13 +121,40 @@ const KeyboardChatScrollView: React.ForwardRefExoticComponent<
        ),
      );
  
@@ -1005,14 +959,6 @@ index 935bc71..286a53a 100644
      const onLayout = useCallback(
        (e: LayoutChangeEvent) => {
          onLayoutInternal(e);
-@@ -156,7 +208,6 @@ const KeyboardChatScrollView: React.ForwardRefExoticComponent<
-             applyWorkaroundForContentInsetHitTestBug
-           }
-           bottomPadding={totalPadding}
--          contentOffsetY={contentOffsetY}
-           inverted={inverted}
-           scrollIndicatorPadding={indicatorPadding}
-           ScrollViewComponent={ScrollViewComponent}
 diff --git a/src/components/KeyboardChatScrollView/types.ts b/src/components/KeyboardChatScrollView/types.ts
 index b7c98c8..e1012a8 100644
 --- a/src/components/KeyboardChatScrollView/types.ts

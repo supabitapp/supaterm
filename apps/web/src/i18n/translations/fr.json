@@ -12683,11 +12683,6 @@
   "c71e7fb0ff3ce84d": "Connectez l’ordinateur sur lequel vous voulez travailler.",
   "354737c4fb2ad54c": "Ordinateur",
   "a840fd2c23913882": "Appairer",
-  "c62c93927b4ae035": "Lien ou mots d’appairage",
-  "840e06ffdd3fa9cf": "Lien d’appairage",
-  "0bc77209d53691ba": "Besoin d’un lien ou de mots d’appairage ?",
-  "2967736a89b0b62a": "Besoin d’un lien d’appairage ?",
-  "e4e356c9ab4b3206": "Sur l’ordinateur qui contient votre code :",
   "4f5fd40a778ea875": [
     "Lancez d’abord Supaterm ou exécutez ",
     {
@@ -12709,7 +12704,6 @@
     },
     "."
   ],
-  "9074355f65ff8d5a": "Pour obtenir les quatre mots à saisir ici, ouvrez Réglages → Partage et accès sur l’autre ordinateur. Activez le relais chiffré et choisissez Ajouter un appareil.",
   "7f5a37821edc1814": "Autorisé",
   "86a2917f997a6e61": "Autoriser",
   "7293917d0331ceb3": "Impossible de vérifier les autorisations. Nous réessaierons automatiquement.",
@@ -15038,19 +15032,15 @@
   "f4a7346fa861118f": "Rechercher des hôtes ou saisir devbox",
   "c1870c996d00a8f9": ["Ajouter une route vers ", ["environment"]],
   "5cfe84c84ebab779": ["Se connecter à ", ["environment"]],
-  "92d06a062c5b5236": "Ajouter un environnement",
   "57523972fdd8efe5": "Appairez à nouveau cette machine via une autre adresse, comme son nom Tailscale. Elle rejoint les routes existantes au lieu d’ajouter une deuxième machine.",
   "992762e796535e13": [
     "Créez un code d’appairage sur ",
     ["environment"],
     ", dans ses Paramètres → Partage et accès ou avec `supaterm auth pairing create`, puis saisissez-le ici."
   ],
-  "b8202934a70c3f04": "Appairez un autre environnement à ce client.",
   "6376c778fad07067": "Saisissez un hôte de backend et un code d’appairage.",
   "b9ef8b708adba03c": "Utiliser la configuration SSH locale, l’agent et les tunnels pour le backend.",
   "e147ee6a5a38e6cd": "Hôte",
-  "31d8a3bd25320964": "Collez ici une URL d’appairage complète pour remplir automatiquement les deux champs, ou saisissez les quatre mots d’appairage affichés sur l’autre ordinateur.",
-  "5e11277c0af743da": "Collez ici une URL d’appairage complète pour remplir automatiquement les deux champs.",
   "5cb52026e1ff75f1": "Hôte ou alias SSH",
   "41f365a84e96f8ec": "Chargement des hôtes…",
   "1c39480bc32ff60c": [
@@ -21195,5 +21185,17 @@
   "33bc21c4c92a87c9": "Activer SidePulse",
   "3c58c176a397f977": "Règle la luminosité de toutes les animations SidePulse",
   "bf5a60ebd7d8b29d": "Éclairages",
-  "796a410d89b46def": "Affiché en ce moment"
+  "796a410d89b46def": "Affiché en ce moment",
+  "98045d469f0a9baa": "Où obtenir une invitation ?",
+  "3ba2e728cc415e4f": "Sur l’autre ordinateur, ouvrez Réglages → Partage et accès → Ajouter un appareil.",
+  "09e893de521446bf": "Collez une invitation complète.",
+  "b2c08337cc79bfa1": "Sur l’autre ordinateur, ouvrez Réglages → Partage et accès → Ajouter un appareil.",
+  "ac795452ef59bd82": "Collez une invitation Supaterm ou utilisez les options avancées pour saisir une adresse et un code.",
+  "60adb9ac8a8e147c": "Méthode de connexion",
+  "a0b1adbda94aa7f0": "Adresse et code",
+  "bbf9afbf758968c0": "Retour au jumelage",
+  "c829a5cb9effd26d": "Invitation",
+  "50744e2d57042599": "Saisissez quatre mots ou collez une invitation",
+  "879aa89fe1457bb9": "Collez une invitation",
+  "9d887241386e15b2": "Effacer l’invitation"
 }

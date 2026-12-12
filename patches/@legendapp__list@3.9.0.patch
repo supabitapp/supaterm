@@ -1,5 +1,5 @@
 diff --git a/react-native.js b/react-native.js
-index 785118ab1ac204e831ea6167331a6e8dbc34ed98..6ec0bad741cfbaf196234fb77520830c0b2d7a2f 100644
+index 785118ab1ac204e831ea6167331a6e8dbc34ed98..6716f967020436c59ed4626c3096e73d1ef217fd 100644
 --- a/react-native.js
 +++ b/react-native.js
 @@ -1344,7 +1344,8 @@ function checkAtBottom(ctx, allowedEdge, allowGateCreatedInCurrentCheck) {
@@ -24,7 +24,17 @@ index 785118ab1ac204e831ea6167331a6e8dbc34ed98..6ec0bad741cfbaf196234fb77520830c
      finishBootstrapInitialScrollWithoutScroll(ctx, resolvedOffset);
    } else {
      clearBootstrapInitialScrollSession(state);
-@@ -7486,6 +7490,10 @@ function handleLayout(ctx, layoutParam, setCanRender) {
+@@ -3813,7 +3817,8 @@ function updateItemPositions(ctx, dataChanged, {
+       maxSizeInRow = 0;
+     }
+     const knownSize = sizesKnown.get(id);
+-    const size = knownSize !== void 0 ? knownSize : getItemSize(ctx, id, i, data[i], useAverageSize, preferCachedSize, notifyTotalSizeWhileCachingSizes);
++    const staleEstimate = dataChanged && doMVCP && state.props.maintainVisibleContentPosition.data && knownSize === void 0 && state.sizes.get(id) === state.props.estimatedItemSize + ctx.scrollAxisGap;
++    const size = knownSize !== void 0 ? knownSize : getItemSize(ctx, id, i, data[i], useAverageSize, preferCachedSize && !staleEstimate, notifyTotalSizeWhileCachingSizes);
+     if (IS_DEV && needsIndexByKey) {
+       if (indexByKeyForChecking.has(id)) {
+         console.error(
+@@ -7486,6 +7491,10 @@ function handleLayout(ctx, layoutParam, setCanRender) {
      if (state) {
        const crossAxisPadding = state.props.horizontal ? (state.props.stylePaddingTop || 0) + (state.props.stylePaddingBottom || 0) : (state.props.stylePaddingLeft || 0) + (state.props.stylePaddingRight || 0);
        state.needsOtherAxisSize = otherAxisSize - crossAxisPadding < 10;
@@ -35,7 +45,7 @@ index 785118ab1ac204e831ea6167331a6e8dbc34ed98..6ec0bad741cfbaf196234fb77520830c
      }
      if (IS_DEV && measuredLength === 0) {
        warnDevOnce(
-@@ -8288,7 +8296,10 @@ function createImperativeHandle(ctx, scheduleImperativeScrollCommit) {
+@@ -8288,7 +8297,10 @@ function createImperativeHandle(ctx, scheduleImperativeScrollCommit) {
        contentLength: getContentSize(ctx),
        data: state.props.data,
        dataKey: state.props.dataKey,
@@ -48,7 +58,7 @@ index 785118ab1ac204e831ea6167331a6e8dbc34ed98..6ec0bad741cfbaf196234fb77520830c
          var _a3;
          return (_a3 = ctx.viewRefs.get(findContainerId(ctx, getId(state, index)))) == null ? void 0 : _a3.current;
 diff --git a/react-native.mjs b/react-native.mjs
-index 8aae009e1fcd890150e5f216c488ef8ee1747940..21b81702182ad00baa3b8b274af1bb9d6f794316 100644
+index 8aae009e1fcd890150e5f216c488ef8ee1747940..ab32020e23a18cddeb06730786cd6d4ada6bb3cb 100644
 --- a/react-native.mjs
 +++ b/react-native.mjs
 @@ -1323,7 +1323,8 @@ function checkAtBottom(ctx, allowedEdge, allowGateCreatedInCurrentCheck) {
@@ -73,7 +83,17 @@ index 8aae009e1fcd890150e5f216c488ef8ee1747940..21b81702182ad00baa3b8b274af1bb9d
      finishBootstrapInitialScrollWithoutScroll(ctx, resolvedOffset);
    } else {
      clearBootstrapInitialScrollSession(state);
-@@ -7465,6 +7469,10 @@ function handleLayout(ctx, layoutParam, setCanRender) {
+@@ -3792,7 +3796,8 @@ function updateItemPositions(ctx, dataChanged, {
+       maxSizeInRow = 0;
+     }
+     const knownSize = sizesKnown.get(id);
+-    const size = knownSize !== void 0 ? knownSize : getItemSize(ctx, id, i, data[i], useAverageSize, preferCachedSize, notifyTotalSizeWhileCachingSizes);
++    const staleEstimate = dataChanged && doMVCP && state.props.maintainVisibleContentPosition.data && knownSize === void 0 && state.sizes.get(id) === state.props.estimatedItemSize + ctx.scrollAxisGap;
++    const size = knownSize !== void 0 ? knownSize : getItemSize(ctx, id, i, data[i], useAverageSize, preferCachedSize && !staleEstimate, notifyTotalSizeWhileCachingSizes);
+     if (IS_DEV && needsIndexByKey) {
+       if (indexByKeyForChecking.has(id)) {
+         console.error(
+@@ -7465,6 +7470,10 @@ function handleLayout(ctx, layoutParam, setCanRender) {
      if (state) {
        const crossAxisPadding = state.props.horizontal ? (state.props.stylePaddingTop || 0) + (state.props.stylePaddingBottom || 0) : (state.props.stylePaddingLeft || 0) + (state.props.stylePaddingRight || 0);
        state.needsOtherAxisSize = otherAxisSize - crossAxisPadding < 10;
@@ -84,7 +104,7 @@ index 8aae009e1fcd890150e5f216c488ef8ee1747940..21b81702182ad00baa3b8b274af1bb9d
      }
      if (IS_DEV && measuredLength === 0) {
        warnDevOnce(
-@@ -8267,7 +8275,10 @@ function createImperativeHandle(ctx, scheduleImperativeScrollCommit) {
+@@ -8267,7 +8276,10 @@ function createImperativeHandle(ctx, scheduleImperativeScrollCommit) {
        contentLength: getContentSize(ctx),
        data: state.props.data,
        dataKey: state.props.dataKey,

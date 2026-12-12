@@ -12466,11 +12466,6 @@
   "c71e7fb0ff3ce84d": "Connect the computer you want to work on.",
   "354737c4fb2ad54c": "Computer",
   "a840fd2c23913882": "Pair",
-  "c62c93927b4ae035": "Pairing link or pairing words",
-  "840e06ffdd3fa9cf": "Pairing link",
-  "0bc77209d53691ba": "Need a pairing link or pairing words?",
-  "2967736a89b0b62a": "Need a pairing link?",
-  "e4e356c9ab4b3206": "On the computer with your code:",
   "4f5fd40a778ea875": [
     "Start Supaterm or run ",
     {
@@ -12493,7 +12488,6 @@
     },
     "."
   ],
-  "9074355f65ff8d5a": "For four words to enter here, open Settings → Sharing & access on the other computer. Enable Encrypted Relay and choose Add device.",
   "7f5a37821edc1814": "Allowed",
   "86a2917f997a6e61": "Allow",
   "7293917d0331ceb3": "Could not check permissions. We'll try again automatically.",
@@ -14835,19 +14829,15 @@
   "f4a7346fa861118f": "Search hosts or type devbox",
   "c1870c996d00a8f9": ["Add a route to ", ["environment"]],
   "5cfe84c84ebab779": ["Connect to ", ["environment"]],
-  "92d06a062c5b5236": "Add Environment",
   "57523972fdd8efe5": "Pair this machine again over another address, such as its Tailscale name. It joins the existing routes instead of adding a second machine.",
   "992762e796535e13": [
     "Create a pairing code on ",
     ["environment"],
     ", in its Settings → Sharing & access or with `supaterm auth pairing create`, and enter it here."
   ],
-  "b8202934a70c3f04": "Pair another environment to this client.",
   "6376c778fad07067": "Enter a backend host and pairing code.",
   "b9ef8b708adba03c": "Use local SSH config, agent, and tunnels for the backend.",
   "e147ee6a5a38e6cd": "Host",
-  "31d8a3bd25320964": "Paste a full pairing URL here to fill both fields automatically, or enter the four pairing words shown on the other computer.",
-  "5e11277c0af743da": "Paste a full pairing URL here to fill both fields automatically.",
   "5cb52026e1ff75f1": "SSH host or alias",
   "41f365a84e96f8ec": "Loading hosts…",
   "1c39480bc32ff60c": [
@@ -20868,5 +20858,17 @@
   "33bc21c4c92a87c9": "Enable SidePulse",
   "3c58c176a397f977": "Adjusts the brightness of every SidePulse animation",
   "bf5a60ebd7d8b29d": "Lights",
-  "796a410d89b46def": "Showing now"
+  "796a410d89b46def": "Showing now",
+  "98045d469f0a9baa": "Where do I get an invitation?",
+  "3ba2e728cc415e4f": "On the other computer, open Settings → Sharing & access → Add device.",
+  "09e893de521446bf": "Paste a complete invitation.",
+  "b2c08337cc79bfa1": "On the other computer, open Settings → Sharing & access → Add device.",
+  "ac795452ef59bd82": "Paste an invitation from Supaterm or use Advanced to enter an address and code.",
+  "60adb9ac8a8e147c": "Connection method",
+  "a0b1adbda94aa7f0": "Address and code",
+  "bbf9afbf758968c0": "Back to pairing",
+  "c829a5cb9effd26d": "Invitation",
+  "50744e2d57042599": "Enter four words or paste an invitation",
+  "879aa89fe1457bb9": "Paste an invitation",
+  "9d887241386e15b2": "Clear invitation"
 }

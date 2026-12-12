@@ -6605,8 +6605,6 @@
   "b7839c9072cf0aa7": "Añadir ruta",
   "151bdbc3fd1566aa": "Añadir entorno",
   "9f6b439458af058c": "Conectando",
-  "7db205f8d1527235": "Palabras",
-  "516af95b9d8c63b1": "Dirección y código",
   "103ab94470ba427c": "Palabras",
   "85a52700c61c0ced": "Dirección",
   "0c883e0c85fa0dc2": "Código",
@@ -6616,20 +6614,8 @@
     ["environment"],
     ", en sus Ajustes → Compartir y acceso o con `supaterm auth pairing create`, e introdúcelo aquí."
   ],
-  "176da8257193fbf7": [
-    "Obtén cuatro palabras en el otro equipo, en sus Ajustes → Compartir y acceso → Añadir dispositivo o con ",
-    ["command"],
-    "."
-  ],
   "db241d2806290873": "Para máquinas de tu red local o tailnet. La máquina conserva sus propias credenciales de proveedores.",
   "7faad0b047fe4aa9": "Escanear código QR",
-  "8249a5452ab51c95": [
-    "Escanea el código de ",
-    ["command"],
-    " o de los ajustes de Compartir y acceso del escritorio"
-  ],
-  "b39cfcc77695cca9": "O introdúcelo",
-  "5aecefdf7630f733": "Toca para escanear",
   "5883004554464d02": "Cerrar entornos",
   "3f48a92617b7e6ce": "Fijados",
   "f505b62311ba6476": "Otros entornos",
@@ -12272,5 +12258,11 @@
   "729aee320c60dae6": "Ocultar todo",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Llamadas a herramientas en el chat",
-  "8d545d54c0a9e950": "Oculta los comandos, ediciones y búsquedas que ejecutan los agentes. Ocultar las correctas mantiene los fallos. Zen solo muestra las respuestas finales. Las aprobaciones, preguntas y errores siempre se muestran."
+  "8d545d54c0a9e950": "Oculta los comandos, ediciones y búsquedas que ejecutan los agentes. Ocultar las correctas mantiene los fallos. Zen solo muestra las respuestas finales. Las aprobaciones, preguntas y errores siempre se muestran.",
+  "50744e2d57042599": "Escribe cuatro palabras o pega una invitación",
+  "b2c08337cc79bfa1": "En el otro equipo, abre Ajustes → Uso compartido y acceso → Añadir dispositivo.",
+  "caba0d2991f8a230": "Opciones avanzadas",
+  "4f113bb0bc732b3d": "Borrar",
+  "27b770d3402abfa2": "Opciones avanzadas",
+  "45538c0de7470cea": "Escanear código QR"
 }
