@@ -790,14 +790,17 @@ function joinWithAnd(parts: ReadonlyArray<string>, resolve: M): string {
   return resolve(msg`${{ items: parts.slice(0, -1).join(", ") }} and ${{ last: parts.at(-1)! }}`);
 }
 
-/** The PR link behind the background work's one PR watch, if it holds exactly one. */
-export function soleWatchedPullRequest<
+export function watchedPullRequests<
   Link extends { readonly host: string; readonly repository: string; readonly number: number },
->(items: ReadonlyArray<PendingBackgroundWorkItem>, links: ReadonlyArray<Link>): Link | null {
-  const [watched, ...others] = links.filter((link) =>
-    items.some((item) => item.taskId === pullRequestWatchTaskId(link)),
-  );
-  return watched !== undefined && others.length === 0 ? watched : null;
+>(items: ReadonlyArray<Pick<PendingBackgroundWorkItem, "taskId">>, links: ReadonlyArray<Link>) {
+  const watches = new Map<string, Link>();
+  if (!items.some(isPullRequestWatchTask)) return watches;
+  const byTask = new Map(links.map((link) => [pullRequestWatchTaskId(link), link]));
+  for (const { taskId } of items) {
+    const link = byTask.get(taskId);
+    if (link) watches.set(taskId, link);
+  }
+  return watches;
 }
 
 export function compactBackgroundWorkLabels<Label>(

@@ -28,7 +28,7 @@ import {
   deriveThreadRuntime,
   isBackgroundWorkStopPending,
   presentPendingBackgroundWork,
-  soleWatchedPullRequest,
+  watchedPullRequests,
   presentRunStop,
   threadRuntimeHasInterruptibleRun,
   deriveProviderSubagentStatus,
@@ -636,7 +636,7 @@ describe("presentPendingBackgroundWork", () => {
   });
 });
 
-describe("soleWatchedPullRequest", () => {
+describe("watchedPullRequests", () => {
   const link = (number: number) => ({ host: "GitHub.com", repository: "Acme/App", number });
   const watches = (...numbers: ReadonlyArray<number>) =>
     presentPendingBackgroundWork([
@@ -649,14 +649,16 @@ describe("soleWatchedPullRequest", () => {
     ])?.items ?? [];
 
   it.each([
-    { watched: [12], links: [link(7), link(12)], expected: 12 },
-    { watched: [12], links: [link(7)], expected: null },
-    { watched: [7, 12], links: [link(7), link(12)], expected: null },
-    { watched: [], links: [link(7)], expected: null },
+    { watched: [12], links: [link(7), link(12)], expected: [12] },
+    { watched: [12], links: [link(7)], expected: [] },
+    { watched: [7, 12], links: [link(7), link(12)], expected: [7, 12] },
+    { watched: [], links: [link(7)], expected: [] },
   ])(
     "watching $watched among $links.length links finds $expected",
     ({ watched, links, expected }) => {
-      expect(soleWatchedPullRequest(watches(...watched), links)?.number ?? null).toBe(expected);
+      expect(
+        [...watchedPullRequests(watches(...watched), links).values()].map((link) => link.number),
+      ).toEqual(expected);
     },
   );
 });

@@ -21,9 +21,8 @@ import {
   presentProviderGoal,
   providerGoalControls,
   type RunStopPresentation,
-  soleWatchedPullRequest,
+  watchedPullRequests,
 } from "@supaterm/client-runtime/state/thread-execution";
-import { linkedPullRequestMenuTitle } from "@supaterm/client-runtime/thread-pull-requests";
 import { childThreadInputsTitle } from "@supaterm/client-runtime/state/threads";
 import * as DateTime from "effect/DateTime";
 import {
@@ -47,11 +46,10 @@ import {
   type BackgroundTaskOutputHandle,
   BackgroundTaskOutputPopover,
   type BackgroundTaskOutputTarget,
-  WatchedPullRequestChecks,
+  BackgroundWorkChips,
   BackgroundWorkTitle,
   type BackgroundWorkTitleAction,
   RemoteSubagentOpenButton,
-  type WatchedPullRequest,
 } from "./BackgroundWork";
 import type { ComposerBannerStackItem } from "./ComposerBannerStack";
 import type { ThreadNowItem } from "./ThreadNow";
@@ -255,8 +253,8 @@ export function backgroundWorkNowItem(
   resolve: MessageResolver = m,
 ): ThreadNowItem | null {
   const { onOpenThread, stop } = input;
-  const presentation = presentPendingBackgroundWork(input.tasks, resolve);
-  if (presentation === null) return null;
+  const work = presentPendingBackgroundWork(input.tasks, resolve);
+  if (work === null) return null;
   const outputTarget = (item: PendingBackgroundWorkItem): BackgroundTaskOutputTarget => {
     const task = input.tasks.find((candidate) => candidate.taskId === item.taskId);
     return {
@@ -268,7 +266,21 @@ export function backgroundWorkNowItem(
       awaited: task?.awaited === true,
     };
   };
-  const rows = presentation.items.map((task) => {
+  const watches = watchedPullRequests(work.items, input.pullRequests);
+  const commands = watches.size
+    ? work.items.filter((item) => item.hasOutput).map(outputTarget)
+    : [];
+  const presentation = watches.size
+    ? presentPendingBackgroundWork(
+        input.tasks.filter(
+          (task) =>
+            !watches.has(task.taskId) &&
+            !commands.some((command) => command.taskId === task.taskId),
+        ),
+        resolve,
+      )
+    : work;
+  const rows = (presentation?.items ?? []).map((task) => {
     const itemKey =
       input.tasks.find((pending) => pending.taskId === task.taskId)?.nativeItemId ?? task.taskId;
     // Same key derivePendingBackgroundWork gives turn-item tasks; subagent items carry progress.
@@ -297,42 +309,26 @@ export function backgroundWorkNowItem(
   const titleAction: BackgroundWorkTitleAction | null = only?.task.hasOutput
     ? { kind: "output", handle: input.outputHandle, target: outputTarget(only.task) }
     : null;
-  const watchedLink = soleWatchedPullRequest(presentation.items, input.pullRequests);
-  const watchedPullRequest: WatchedPullRequest | null =
-    watchedLink !== null
-      ? {
-          threadRef: { environmentId: input.environmentId, threadId: input.threadId },
-          reference: {
-            projectId: input.projectId,
-            host: watchedLink.host,
-            repository: watchedLink.repository,
-            number: watchedLink.number,
-          },
-        }
-      : null;
-  const watchLabel = only && watchedLink ? linkedPullRequestMenuTitle(watchedLink) : null;
-  const icon = presentation.items.every((item) => item.kind !== "subagent") ? (
-    <TerminalIcon />
-  ) : (
-    <CircleDashedIcon />
-  );
   return {
     id: `background-work:${input.threadId}`,
-    icon:
-      watchedPullRequest === null ? (
-        icon
-      ) : (
-        <WatchedPullRequestChecks
-          watched={watchedPullRequest}
-          fallback={icon}
-          watchLabel={watchLabel}
+    chips:
+      watches.size > 0 ? (
+        <BackgroundWorkChips
+          threadRef={{ environmentId: input.environmentId, threadId: input.threadId }}
+          projectId={input.projectId}
+          watches={watches}
+          commands={commands}
+          outputHandle={input.outputHandle}
         />
-      ),
-    iconInteractive: watchedPullRequest !== null,
-    title:
-      watchLabel === null ? (
-        <BackgroundWorkTitle title={presentation.title} action={titleAction} />
       ) : null,
+    icon: rows.some(({ task }) => task.kind === "subagent") ? (
+      <CircleDashedIcon />
+    ) : (
+      <TerminalIcon />
+    ),
+    title: presentation ? (
+      <BackgroundWorkTitle title={presentation.title} action={titleAction} />
+    ) : null,
     description: only
       ? only.activity
       : described.map(({ taskId, label: row }, index) => {

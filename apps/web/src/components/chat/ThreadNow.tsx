@@ -10,8 +10,7 @@ import { useMessages } from "gt-react";
 export interface ThreadNowItem {
   readonly id: string;
   readonly icon: ReactNode;
-  /** The icon holds a control, such as a watched pull request's checks, so it stays focusable. */
-  readonly iconInteractive?: boolean;
+  readonly chips?: ReactNode;
   readonly title: ReactNode;
   readonly description?: ReactNode;
   readonly actions?: ReactNode;
@@ -34,38 +33,51 @@ function ThreadNowLine({
   /** Announces the line when it appears; only for something that needs the user. */
   readonly announce?: boolean;
 }) {
-  return (
-    <div
-      role={announce ? "alert" : undefined}
-      className={cn(lineClassName, item.title !== null && "items-baseline")}
-      data-thread-now-line="true"
+  const actions = item.actions ? (
+    <span
+      className={cn(
+        "ms-1.5 flex shrink-0 gap-2.5 empty:hidden",
+        item.title === null ? "h-6 items-center" : "items-baseline",
+      )}
     >
-      <span
-        aria-hidden={item.iconInteractive ? undefined : true}
-        className={cn(
-          "flex self-center items-center justify-center",
-          item.title === null ? "min-w-0" : "size-3.5 shrink-0",
-        )}
-      >
-        {item.icon}
-      </span>
-      <span className="min-w-0 truncate empty:hidden">
-        {item.title}
-        {item.description ? (
-          <>
-            {" "}
-            <span className="ms-0.5 text-muted-foreground/60 light:text-muted-foreground/80">
-              {item.description}
-            </span>
-          </>
-        ) : null}
-      </span>
-      {item.actions ? (
-        <span className="ms-1.5 flex shrink-0 items-baseline gap-2.5 empty:hidden">
-          {item.actions}
-        </span>
+      {item.actions}
+    </span>
+  ) : null;
+  return (
+    <>
+      {item.title !== null ? (
+        <div
+          role={announce ? "alert" : undefined}
+          className={cn(lineClassName, "items-baseline")}
+          data-thread-now-line="true"
+        >
+          <span
+            aria-hidden
+            className="flex size-3.5 shrink-0 self-center items-center justify-center"
+          >
+            {item.icon}
+          </span>
+          <span className="min-w-0 truncate">
+            {item.title}
+            {item.description ? (
+              <>
+                {" "}
+                <span className="ms-0.5 text-muted-foreground/60 light:text-muted-foreground/80">
+                  {item.description}
+                </span>
+              </>
+            ) : null}
+          </span>
+          {actions}
+        </div>
       ) : null}
-    </div>
+      {item.chips ? (
+        <div className={cn(lineClassName, "items-start")} data-thread-now-line="true">
+          {item.chips}
+          {item.title === null ? actions : null}
+        </div>
+      ) : null}
+    </>
   );
 }
 
