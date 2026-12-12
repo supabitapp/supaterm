@@ -6,7 +6,6 @@ import {
   ConnectionHop,
 } from "@supaterm/client-runtime/connection";
 import * as Schema from "effect/Schema";
-import * as Option from "effect/Option";
 import { levels, type Logger } from "react-native-nitro-loggerkit";
 
 export const logLevels = ["error", "warn", "info", "debug", "trace"] as const;
@@ -89,7 +88,9 @@ const DiagnosticFields = Schema.Struct({
   method: Schema.optional(DiagnosticMethod),
   threshold: Schema.optional(DiagnosticLevel),
 });
-const decodeFields = Schema.decodeUnknownOption(DiagnosticFields);
+const fieldChecks = Object.entries(DiagnosticFields.fields).map(
+  ([key, schema]) => [key, Schema.is(schema)] as const,
+);
 
 let sink: Logger | undefined;
 let threshold: DiagnosticLevel = "info";
@@ -110,11 +111,10 @@ export function logDiagnostic(event: DiagnosticEvent, fields?: typeof Diagnostic
     sink.log(level, event);
     return;
   }
-  const decoded = decodeFields(fields);
-  if (Option.isSome(decoded))
-    sink.log(
-      level,
-      event,
-      Object.fromEntries(Object.entries(decoded.value).filter(([, value]) => value != null)),
-    );
+  const attributes: Record<string, unknown> = {};
+  for (const [key, valid] of fieldChecks) {
+    const value = fields[key as keyof typeof fields];
+    if (value != null && valid(value)) attributes[key] = value;
+  }
+  sink.log(level, event, attributes);
 }

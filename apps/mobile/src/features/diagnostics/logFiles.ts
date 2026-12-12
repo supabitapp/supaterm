@@ -1,10 +1,14 @@
+import * as Application from "expo-application";
 import { Directory, File, Paths } from "expo-file-system";
 import { shareAsync } from "expo-sharing";
+import { Platform } from "react-native";
+import type { LogSettings } from "../../lib/diagnosticLog";
 import type { LogRecord } from "react-native-nitro-loggerkit";
 
 const LOG_BUDGET = 5 * 1024 * 1024;
 const SEGMENT_BYTES = LOG_BUDGET / 10;
-const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const WEEK_MS = 7 * DAY_MS;
 const folder = new Directory(Paths.cache, "diagnostic-logs");
 const exportsFolder = new Directory(Paths.cache, "diagnostic-exports");
 const listeners = new Set<() => void>();
@@ -71,18 +75,22 @@ export function refreshLogs() {
   });
 }
 
+function canAppend(file: File, now: number, incoming: number) {
+  return now - Number.parseInt(file.name, 10) < DAY_MS && file.size + incoming <= SEGMENT_BYTES;
+}
+
 function destination(now: number, incoming: number) {
   if (
     active?.exists &&
     now < expiresAt &&
     typeof bytes === "number" &&
     bytes + incoming <= LOG_BUDGET &&
-    active.size + incoming <= SEGMENT_BYTES
+    canAppend(active, now, incoming)
   )
     return active;
   folder.create({ idempotent: true, intermediates: true });
   const last = prune(now, incoming).at(-1);
-  return last && last.size + incoming <= SEGMENT_BYTES ? last : new File(folder, `${now}.log`);
+  return last && canAppend(last, now, incoming) ? last : new File(folder, `${now}.log`);
 }
 
 export function writeLogs(records: readonly LogRecord[]) {
@@ -108,13 +116,22 @@ export function clearLogs() {
   });
 }
 
-export async function exportLogs() {
+export async function exportLogs(settings: LogSettings) {
   const report = await serialized(async () => {
     const files = prune(Date.now());
     if (!files.length) return undefined;
     if (exportsFolder.exists) exportsFolder.delete();
     exportsFolder.create({ intermediates: true });
     const report = new File(exportsFolder, `Supaterm-logs-${Date.now()}.txt`);
+    const context = {
+      appVersion: Application.nativeApplicationVersion,
+      build: Application.nativeBuildVersion,
+      platform: Platform.OS,
+      osVersion: Platform.OS === "android" ? Platform.constants.Release : Platform.Version,
+      levelAtExport: settings.level,
+      loggingEnabledAtExport: settings.enabled,
+    };
+    await report.write(`Supaterm diagnostic logs ${JSON.stringify(context)}\n`);
     for (const file of files) await report.write(await file.text(), { append: true });
     exportExpiresAt = expiresAt;
     return report;

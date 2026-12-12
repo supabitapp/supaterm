@@ -44,7 +44,7 @@ export function DiagnosticLogSection() {
     try {
       await flushLogs();
       if (action === "clear") await clearLogs();
-      else await exportLogs();
+      else await exportLogs(settings);
     } catch {
       setFailed(true);
     }

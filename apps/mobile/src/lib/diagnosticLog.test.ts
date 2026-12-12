@@ -13,6 +13,7 @@ it("keeps production and unknown builds opt-in and limits diagnostic fields at e
   const failure = { attempt: 2, detail: "private server address", token: "private credential" };
   try {
     configureDiagnosticLog(logger, nightly.level);
+    logDiagnostic("app.started", { build: Number.NaN, platform: "ios" });
     logDiagnostic("socket.open");
     logDiagnostic("connection.failed", failure);
     configureDiagnosticLog(logger, "error");
@@ -24,6 +25,7 @@ it("keeps production and unknown builds opt-in and limits diagnostic fields at e
     logDiagnostic("message.failed");
     await logger.flush();
     expect(transport.getRecords().map(({ message, attributes }) => [message, attributes])).toEqual([
+      ["app.started", { platform: "ios" }],
       ["connection.failed", { attempt: 2 }],
       ["message.failed", {}],
       ["rpc.completed", { durationMs: 9 }],

@@ -107,7 +107,9 @@ export function installDiagnosticLogging() {
       if (!previous) {
         logDiagnostic("app.started", {
           platform: Platform.OS === "ios" ? "ios" : "android",
-          build: Number(Application.nativeBuildVersion),
+          build: Application.nativeBuildVersion
+            ? Number(Application.nativeBuildVersion)
+            : undefined,
           threshold: next.level,
           durationMs: Math.round(performance.now() - started),
         });
