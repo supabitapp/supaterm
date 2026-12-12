@@ -1,3 +1,25 @@
+import { ANDROID_PLAY_STORE_URL, IOS_APP_STORE_URL } from "./site";
+
+export function deviceDownload(userAgent: string, maxTouchPoints: number) {
+  if (/iPhone|iPad|iPod/i.test(userAgent) || (/Mac/i.test(userAgent) && maxTouchPoints > 1)) {
+    return { label: "Get for iOS", store: IOS_APP_STORE_URL };
+  }
+  if (/Android/i.test(userAgent)) {
+    return { label: "Get for Android", store: ANDROID_PLAY_STORE_URL };
+  }
+  if (/Win/i.test(userAgent)) {
+    return { label: "Download for Windows", suffixes: ["-x64.exe"] };
+  }
+  if (/Mac/i.test(userAgent)) {
+    return { label: "Download for macOS", suffixes: ["-installer.dmg", "-arm64.dmg"] };
+  }
+  if (/Linux/i.test(userAgent)) {
+    const arch = /aarch64|arm64/i.test(userAgent) ? "arm64" : "x86_64";
+    return { label: "Download for Linux", suffixes: [`-${arch}.AppImage`] };
+  }
+  return null;
+}
+
 const REPO = "supabitapp/supaterm";
 
 export const RELEASES_URL = `https://github.com/${REPO}/releases`;

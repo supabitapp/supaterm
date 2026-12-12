@@ -1,0 +1,12 @@
+---
+import { iconSvgElements, type IconNode } from "@supaterm/icons/nodes";
+
+interface Props {
+  icon: IconNode;
+  size?: number;
+}
+
+const { icon, size = 18 } = Astro.props;
+---
+
+<svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" set:html={iconSvgElements(icon)}></svg>

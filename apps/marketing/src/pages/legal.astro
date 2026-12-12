@@ -26,12 +26,11 @@ const documents = [
 <Layout
   title="Legal | Supaterm"
   description="Privacy, terms, and security documents for Supaterm."
-  pageClass="legal-document-page"
 >
   <div class="legal-index">
     <header class="legal-index-hero">
       <p class="eyebrow">Supaterm Limited / Legal</p>
-      <h1>Legal</h1>
+      <h1 class="page-title">Legal</h1>
       <p>Policies and terms for Supaterm, collected in one place.</p>
     </header>
 
@@ -52,22 +51,17 @@ const documents = [
 
 <style>
   .legal-index {
-    width: min(960px, calc(100% - 64px));
+    width: min(1120px, 100% - 2 * var(--gutter));
     margin: 0 auto;
-    padding: clamp(72px, 10vw, 132px) 0 112px;
+    padding: clamp(56px, 7vw, 96px) 0 112px;
   }
 
   .legal-index-hero {
     max-width: 680px;
-    animation: fade-in 0.7s ease-out both;
   }
 
   .legal-index h1 {
     margin-top: 18px;
-    font-size: clamp(4rem, 10vw, 7.4rem);
-    font-weight: 500;
-    letter-spacing: -0.04em;
-    line-height: 0.9;
   }
 
   .legal-index-hero > p:last-child {
@@ -155,10 +149,6 @@ const documents = [
     .legal-index {
       width: calc(100% - 32px);
       padding-top: 42px;
-    }
-
-    .legal-index h1 {
-      font-size: 4.4rem;
     }
 
     .document-copy strong {

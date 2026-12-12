@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { createLatestReleaseLoader, fetchLatestRelease } from "./releases";
+import { createLatestReleaseLoader, deviceDownload, fetchLatestRelease } from "./releases";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -40,5 +40,21 @@ describe("createLatestReleaseLoader", () => {
     responses[0]!.resolve(new Response("", { status: 503 }));
 
     await expect(first).resolves.toBeUndefined();
+  });
+});
+
+describe("deviceDownload", () => {
+  it("sends mobile browsers with desktop OS identifiers to their app store", () => {
+    expect(deviceDownload("Macintosh; Intel Mac OS X", 5)?.store).toContain("apps.apple.com");
+    expect(deviceDownload("Linux; Android 14", 5)?.store).toContain("play.google.com");
+  });
+
+  it("prefers the universal installer on Macs and uses the reported Linux architecture", () => {
+    expect(deviceDownload("Macintosh; Intel Mac OS X", 0)?.suffixes).toEqual([
+      "-installer.dmg",
+      "-arm64.dmg",
+    ]);
+    expect(deviceDownload("X11; Linux aarch64", 0)?.suffixes).toEqual(["-arm64.AppImage"]);
+    expect(deviceDownload("X11; Linux x86_64", 0)?.suffixes).toEqual(["-x86_64.AppImage"]);
   });
 });

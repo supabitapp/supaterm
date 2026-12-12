@@ -14,12 +14,12 @@ interface Props {
 const { title, description, heading, lede, effectiveDate, lastUpdated, sections } = Astro.props;
 ---
 
-<Layout title={title} description={description} pageClass="legal-document-page">
+<Layout title={title} description={description}>
   <div class="legal-page">
     <a class="legal-index-link" href="/legal"><span aria-hidden="true">&#8592;</span> All legal documents</a>
     <header class="legal-hero">
       <p class="eyebrow">Supaterm Limited / Legal</p>
-      <h1>{heading}</h1>
+      <h1 class="page-title">{heading}</h1>
       <p class="legal-lede">{lede}</p>
       <dl class="legal-dates" aria-label="Document dates">
         <div>
@@ -110,9 +110,9 @@ const { title, description, heading, lede, effectiveDate, lastUpdated, sections 
 
 <style is:global>
   .legal-page {
-    width: min(1120px, calc(100% - 64px));
+    width: min(1120px, 100% - 2 * var(--gutter));
     margin: 0 auto;
-    padding: clamp(72px, 10vw, 132px) 0 112px;
+    padding: clamp(56px, 7vw, 96px) 0 112px;
   }
 
   .legal-index-link {
@@ -121,15 +121,10 @@ const { title, description, heading, lede, effectiveDate, lastUpdated, sections 
 
   .legal-hero {
     max-width: 820px;
-    animation: fade-in 0.8s ease-out both;
   }
 
   .legal-hero h1 {
     margin-top: 18px;
-    font-size: clamp(3.4rem, 8vw, 7.4rem);
-    font-weight: 500;
-    letter-spacing: -0.02em;
-    line-height: 0.9;
   }
 
   .legal-lede {
@@ -366,10 +361,6 @@ const { title, description, heading, lede, effectiveDate, lastUpdated, sections 
       width: min(100% - 40px, 720px);
       padding-top: 56px;
       padding-bottom: 80px;
-    }
-
-    .legal-hero h1 {
-      font-size: clamp(3.1rem, 16vw, 5rem);
     }
 
     .legal-rule {

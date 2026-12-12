@@ -7,18 +7,16 @@ import "../styles/boltComputer.css";
 
 <Layout title="Page not found | Supaterm" description="This page doesn't exist on supaterm.com.">
   <section class="not-found">
-    <div class="not-found-grid" aria-hidden="true"></div>
-
     <div class="container not-found-inner">
       <div class="not-found-crt bolt-computer">
         <Image src={appIcon} alt="" width={280} height={280} densities={[1, 2]} format="webp" quality={90} loading="eager" />
       </div>
-      <p class="eyebrow" data-rise>Error 404</p>
-      <h1 class="not-found-title display" data-rise style="--d:90ms">This page has been severed.</h1>
-      <p class="not-found-sub" data-rise style="--d:180ms">
+      <p class="eyebrow">Error 404</p>
+      <h1 class="not-found-title display">Page not found.</h1>
+      <p class="not-found-sub">
         <span class="not-found-path" hidden>Nothing lives at <code></code>. </span>The link may be out of date, or the page has moved.
       </p>
-      <div class="not-found-actions" data-rise style="--d:270ms">
+      <div class="not-found-actions">
         <a class="btn btn-primary btn-lg" href="/">Back to home</a>
         <a class="btn btn-ghost btn-lg" href="/download">Download Supaterm</a>
       </div>
@@ -53,18 +51,6 @@ import "../styles/boltComputer.css";
     padding: 56px 0 88px;
     position: relative;
     overflow: hidden;
-  }
-
-  .not-found-grid {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    background-image:
-      linear-gradient(to right, rgba(255, 255, 255, 0.035) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
-    background-size: 48px 48px;
-    mask-image: radial-gradient(ellipse 70% 60% at 50% 40%, black 30%, transparent 100%);
-    -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 40%, black 30%, transparent 100%);
   }
 
   .not-found-inner {
