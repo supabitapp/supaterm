@@ -32,6 +32,9 @@ on:
     branches: [main]
     paths:
       - apps/mobile/**
+      - native/iroh/src/**
+      - native/iroh/Cargo.*
+      - .github/actions/setup-mobile-iroh/**
       - packages/client-runtime/**
       - packages/contracts/**
       - packages/shared/**

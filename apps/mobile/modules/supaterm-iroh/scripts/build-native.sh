@@ -1,12 +1,9 @@
 #!/usr/bin/env bash
-# Builds native/iroh for the phone and replaces the libraries under Vendor/.
-# Usage: build-native.sh [ios] [android]   (both when no platform is named)
-
 set -euo pipefail
 
 module_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 crate_dir="$(cd "${module_dir}/../../../../native/iroh" && pwd)"
-vendor_dir="${module_dir}/Vendor"
+vendor_dir="${2:?output directory required}"
 target_dir="${crate_dir}/target"
 library=libsupaterm_iroh
 profile=mobile
@@ -38,7 +35,7 @@ build() {
     rustup target add "${target}" >/dev/null
   fi
   log "building ${target}"
-  cargo rustc --manifest-path "${crate_dir}/Cargo.toml" --target-dir "${target_dir}" --locked \
+  "${cargo}" rustc --manifest-path "${crate_dir}/Cargo.toml" --target-dir "${target_dir}" --locked \
     --profile "${profile}" --lib --target "${target}" --crate-type "${crate_type}" "$@"
 }
 
@@ -48,49 +45,25 @@ build_ios() {
   local slices=()
   for target in "${ios_targets[@]}"; do
     IPHONEOS_DEPLOYMENT_TARGET="${ios_deployment_target}" build "${target}" staticlib
-    archive="${target_dir}/${target}/${profile}/${library}.a"
+    mkdir -p "${vendor_dir}/${target}"
+    archive="${vendor_dir}/${target}/${library}.a"
     # Debug info and local symbols double the archive and change nothing in the linked app.
     # -D keeps the build time and the builder's user id out of it, so a rebuild is identical.
-    xcrun strip -D -S -x "${archive}"
+    xcrun strip -D -S -x -o "${archive}" "${target_dir}/${target}/${profile}/${library}.a"
     slices+=(-library "${archive}" -headers "${module_dir}/Sources/SupatermIrohFFI")
   done
-  rm -rf "${framework}"
   xcodebuild -create-xcframework "${slices[@]}" -output "${framework}" >/dev/null
-  # xcodebuild lists the slices in no fixed order, and the list is part of the native fingerprint.
-  xcrun python3 -I - "${framework}/Info.plist" <<'PY'
-import plistlib
-import sys
-
-path = sys.argv[1]
-with open(path, "rb") as handle:
-    info = plistlib.load(handle)
-info["AvailableLibraries"].sort(key=lambda library: library["LibraryIdentifier"])
-with open(path, "wb") as handle:
-    plistlib.dump(info, handle)
-PY
-}
-
-find_ndk() {
-  if [[ -n "${ANDROID_NDK_HOME:-}" ]]; then
-    printf '%s\n' "${ANDROID_NDK_HOME}"
-    return
-  fi
-  local sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
-  if [[ -z "${sdk}" ]]; then
-    for sdk in "${HOME}/Library/Android/sdk" "${HOME}/Android/Sdk"; do
-      [[ -d "${sdk}/ndk" ]] && break
-    done
-  fi
-  find "${sdk}/ndk" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | sort -V | tail -n 1
 }
 
 build_android() {
   local ndk toolchain entry abi target clang variable output
-  ndk="$(find_ndk)"
+  ndk="${ANDROID_NDK_HOME}"
   [[ -d "${ndk}" ]] || die "Android NDK not found; set ANDROID_NDK_HOME"
   toolchain="$(find "${ndk}/toolchains/llvm/prebuilt" -mindepth 2 -maxdepth 2 -name bin -print -quit)"
   [[ -x "${toolchain}/llvm-readelf" ]] || die "no LLVM toolchain under ${ndk}"
   log "using NDK ${ndk}"
+  # cc-rs infers the Android target from the NDK clang filename, which a compiler shim hides.
+  export MBX_CC=0
   for entry in "${android_targets[@]}"; do
     IFS=: read -r abi target clang <<<"${entry}"
     variable="${target//-/_}"
@@ -111,21 +84,17 @@ build_android() {
   done
 }
 
-command -v cargo >/dev/null 2>&1 || die "cargo is required"
+cargo=cargo
+if command -v mbx >/dev/null 2>&1 && mbx --version >/dev/null 2>&1; then
+  cargo=mbx
+fi
 
 # Keeps the builder's home directory out of the panic messages compiled into the libraries.
 cargo_home="${CARGO_HOME:-${HOME}/.cargo}"
 export CARGO_ENCODED_RUSTFLAGS="--remap-path-prefix=${cargo_home}=/cargo"$'\x1f'"--remap-path-prefix=${crate_dir}=/supaterm-iroh"
 
-platforms=("$@")
-[[ ${#platforms[@]} -gt 0 ]] || platforms=(ios android)
-for platform in "${platforms[@]}"; do
-  case "${platform}" in
-    ios) build_ios ;;
-    android) build_android ;;
-    *) die "unknown platform: ${platform}" ;;
-  esac
-done
-
-log "done"
-find "${vendor_dir}" -type f \( -name '*.a' -o -name '*.so' \) -exec ls -l {} +
+case "$1" in
+  ios) build_ios ;;
+  android) build_android ;;
+  *) die "unknown platform: $1" ;;
+esac

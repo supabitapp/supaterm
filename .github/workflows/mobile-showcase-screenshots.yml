@@ -118,6 +118,10 @@ jobs:
           path: ${{ runner.temp }}/ios-showcase-app.tar
           key: ios-showcase-app-${{ runner.arch }}-xcode-27.1-${{ steps.fingerprint.outputs.hash }}
 
+      - uses: ./.github/actions/setup-mobile-iroh
+        if: steps.cached-app.outputs.cache-hit != 'true' && hashFiles('.github/actions/setup-mobile-iroh/action.yml') != ''
+        with:
+          platform: ios
       - name: Build iOS showcase app
         if: steps.cached-app.outputs.cache-hit != 'true'
         working-directory: apps/mobile
@@ -348,6 +352,10 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      - uses: ./.github/actions/setup-mobile-iroh
+        if: steps.cached-apk.outputs.cache-hit != 'true' && hashFiles('.github/actions/setup-mobile-iroh/action.yml') != ''
+        with:
+          platform: android
       - name: Build Android showcase APK
         if: steps.cached-apk.outputs.cache-hit != 'true'
         working-directory: apps/mobile

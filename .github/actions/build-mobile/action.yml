@@ -34,6 +34,11 @@ runs:
         echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
         command -v fastlane || brew install fastlane
         command -v pod || brew install cocoapods
+    - uses: ./.github/actions/setup-mobile-iroh
+      with:
+        platform: ${{ inputs.platform }}
+        # Depot allows other branches to write caches consumed by signing jobs.
+        cache: ${{ runner.environment == 'github-hosted' }}
     - id: build
       shell: bash
       working-directory: apps/mobile

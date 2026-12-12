@@ -1,0 +1,42 @@
+name: Prepare mobile Iroh
+description: Set up cross compilation and cache the libraries used by Expo prebuild
+inputs:
+  platform:
+    description: ios or android
+    required: true
+  cache:
+    description: Allow shared caches on this runner
+    default: "true"
+runs:
+  using: composite
+  steps:
+    - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
+    - if: inputs.platform == 'android'
+      shell: bash
+      run: |
+        ndk="$ANDROID_HOME/ndk/27.1.12297006"
+        if [[ ! -d "$ndk" ]]; then
+          sdkmanager "ndk;27.1.12297006"
+        fi
+        echo "ANDROID_NDK_HOME=$ndk" >> "$GITHUB_ENV"
+    - id: inputs
+      if: inputs.cache == 'true'
+      shell: bash
+      env:
+        PLATFORM: ${{ inputs.platform }}
+      run: |
+        key=$(node apps/mobile/modules/supaterm-iroh/scripts/native.cjs "$PLATFORM" --key)
+        echo "key=$key" >> "$GITHUB_OUTPUT"
+    - id: libraries
+      if: inputs.cache == 'true'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/supaterm/iroh/${{ inputs.platform }}/${{ steps.inputs.outputs.key }}
+        key: mobile-iroh-${{ inputs.platform }}-${{ steps.inputs.outputs.key }}
+    - if: inputs.cache == 'true' && steps.libraries.outputs.cache-hit != 'true'
+      uses: jdx/mr-boxington-action@3f106fb3da31d787c9c05b5b3fdb3f9b4ffca0b6 # v1.10.0
+      with:
+        version: "1.29.2"
+        working-directory: native/iroh
+        github-cache-mode: objects
+        cache-key-suffix: mobile-${{ inputs.platform }}

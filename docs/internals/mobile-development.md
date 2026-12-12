@@ -31,14 +31,14 @@ directly. A JavaScript change that "has no effect" on device is usually this.
 
 ## Transport libraries
 
-The phone links prebuilt copies of [`native/iroh`](../../native/iroh), committed under
-`apps/mobile/modules/supaterm-iroh/Vendor`. Neither CocoaPods nor Gradle runs cargo, so a change
-under `native/iroh` (source, `Cargo.lock`, or the `mobile` profile) reaches the app only once
-[`build-native.sh`](../../apps/mobile/modules/supaterm-iroh/scripts/build-native.sh) is rerun and
-its output is committed with that change. Rerun it as well when the iOS deployment target or the
-Android `minSdkVersion` moves; the script pins both. It needs the Rust toolchain, Xcode, and an
-Android NDK, and takes `ios` or `android` to build one platform. The libraries are part of the
-native fingerprint, so a rebuild starts a new runtime version.
+Expo prebuild builds [Iroh](../../native/iroh) for the selected platform on demand. Install
+Rust with rustup and either Xcode or an Android NDK. Set `ANDROID_NDK_HOME` to select a specific
+NDK. Mise supplies `mbx` for Rust dependency caching. Cargo also works on its own.
+
+Worktrees reuse finished libraries from `~/.cache/supaterm/iroh` when the sources, headers,
+build script and toolchain match. The generated `Vendor/` directory stays out of Git and the
+Expo fingerprint. The fingerprint includes the native inputs directly so a Rust change requires
+a new mobile build even on a machine that has never compiled Iroh.
 
 ## Measuring renders
 
