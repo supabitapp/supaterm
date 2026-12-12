@@ -4,6 +4,8 @@ The Pulumi stack in `apps/infra` manages one iroh relay per region in [relays.js
 
 ## How it runs
 
+**Only apply production Pulumi changes through GitHub Actions after the pull request merges into `main`.** Use `pulumi preview` locally. Never run `pulumi up` against `prod` from a local checkout.
+
 - State lives in `s3://supaterm-pulumi-state-477013660939` (eu-north-1). The stack holds no secrets, so it uses the passphrase provider with an empty passphrase.
 - `.github/workflows/infra.yml` previews on pull requests, deploys on merge to `main` through the `infra` environment, and checks for drift every morning in the `infra-drift` environment.
 - Each GitHub environment has its own `CLOUDFLARE_API_TOKEN` for the `supaterm.com` zone. Grant DNS Write to `infra` and DNS Read to `infra-drift`. Pull request previews use the saved stack state without either token.
@@ -23,7 +25,7 @@ mise x pulumi@3.280.0 -- pulumi preview --stack prod
 
 `converge.sh check` checks every relay against `apps/infra/box`. Set both `AWS_REGION` and `IROH_INSTANCE` to check one host. Use `apply` to reconcile the same hosts. A Pulumi refresh needs a Cloudflare DNS read token in `CLOUDFLARE_API_TOKEN`. A DNS change needs write access.
 
-When adding a region, update [relays.json](../../apps/infra/relays.json) and rerun [bootstrap.sh](../../apps/infra/scripts/bootstrap.sh) to update the GitHub roles. Provision the instance with an operator account before merging. Verify TLS and an iroh connection before adding its URL to [the client defaults](../../packages/contracts/src/relay.ts). Keep `iroh.supaterm.com` working for clients that know only that address.
+When adding a region, include the [relays.json](../../apps/infra/relays.json) change and any required deployment permissions in the infrastructure PR. If the workflow cannot provision the instance, resolve that through review before deploying. Verify TLS and an iroh connection before adding its URL to [the client defaults](../../packages/contracts/src/relay.ts). Keep `iroh.supaterm.com` working for clients that know only that address.
 
 ## The box
 
