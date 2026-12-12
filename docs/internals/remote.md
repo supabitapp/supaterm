@@ -149,15 +149,12 @@ both for the same identity.
   and address lookup.
 - **The relay token is public.** Every endpoint sends
   [`RELAY_TOKEN`](../../native/iroh/src/node.rs) to each relay it uses, so a
-  relay can turn other iroh apps away with `access.shared_token`. The token is
-  in the source and in every build: it keeps strangers' traffic off a relay
-  and authenticates nobody. iroh sends a token only to relays in the
-  endpoint's own list, so a client lists a host's relays before it dials them.
-  A relay must not require the token while a build without it is still in
-  use. That host never reaches the relay and stops advertising the new
-  transport, and that client waits out its try before it falls back to the
-  legacy relay. To change the token, the relay accepts both until the old
-  builds are gone.
+  relay can turn other iroh apps away with `access.shared_token`. It ships in
+  every build and authenticates nobody. A relay must not require it while a
+  build without it is in use. A host on such a build never reaches the relay
+  and stops advertising the new transport, a client on one waits out its try
+  before it falls back to the legacy relay, and pairing words fail for both,
+  because they have no legacy path.
 - **Pairing words unlock a pairing link.**
   [`PairingWords`](../../apps/server/src/relay/PairingWords.ts) issues an
   ordinary link, hands it to the device that proves the words, and revokes it

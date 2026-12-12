@@ -19,7 +19,7 @@ pub const PAIR_ALPN: &[u8] = b"supaterm/pair/1";
 pub const PROBE_ALPN: &[u8] = b"supaterm/probe/1";
 
 /// Public by design: it keeps other iroh apps off a relay, and ships in every build.
-pub const RELAY_TOKEN: &str = "supaterm-4d69b1efe67a705f8bcf91dda7649bcd";
+pub const RELAY_TOKEN: &str = "supaterm-relay-1";
 
 pub const CLOSE_OK: u32 = 0;
 pub const CLOSE_PROTOCOL: u32 = 1;
@@ -88,7 +88,7 @@ pub fn parse_secret_key(value: &str) -> Result<SecretKey, NodeError> {
         .ok_or(NodeError::InvalidSecretKey)
 }
 
-fn tokened(relay: RelayUrl) -> RelayConfig {
+fn relay_config(relay: RelayUrl) -> RelayConfig {
     RelayConfig::from(relay).with_auth_token(RELAY_TOKEN)
 }
 
@@ -108,7 +108,7 @@ impl Dialer {
         for relay in relays.iter() {
             if listed.insert(relay.clone()) {
                 self.endpoint
-                    .insert_relay(relay.clone(), Arc::new(tokened(relay.clone())))
+                    .insert_relay(relay.clone(), Arc::new(relay_config(relay.clone())))
                     .await;
             }
         }
@@ -134,7 +134,9 @@ fn transport() -> QuicTransportConfig {
 
 fn builder(relays: impl IntoIterator<Item = RelayUrl>) -> iroh::endpoint::Builder {
     let builder = Endpoint::builder(presets::Minimal)
-        .relay_mode(RelayMode::Custom(relays.into_iter().map(tokened).collect()))
+        .relay_mode(RelayMode::Custom(
+            relays.into_iter().map(relay_config).collect(),
+        ))
         .transport_config(transport());
     #[cfg(test)]
     let builder = builder.ca_tls_config(iroh::tls::CaTlsConfig::insecure_skip_verify());

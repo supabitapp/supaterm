@@ -11,7 +11,7 @@ use std::{
 };
 
 use iroh::{
-    Endpoint, EndpointId,
+    Endpoint, EndpointAddr,
     endpoint::{ApplicationClose, Connection, ConnectionError},
 };
 use thiserror::Error;
@@ -214,20 +214,17 @@ fn closed_as(conn: &Connection) -> Option<u32> {
 }
 
 async fn attempt(
-    dialer: &Dialer,
+    endpoint: &Endpoint,
     words: &PairingWords,
     lookup: &EndpointKey,
-    host: EndpointId,
-    relays: &Relays,
+    host: EndpointAddr,
 ) -> Result<String, Attempt> {
-    let endpoint = &dialer.endpoint;
-    let addr = dialer.addr(host, relays, &[]).await;
-    let conn = match tokio::time::timeout(DIAL_TIMEOUT, endpoint.connect(addr, PAIR_ALPN)).await {
+    let remote = *host.id.as_bytes();
+    let conn = match tokio::time::timeout(DIAL_TIMEOUT, endpoint.connect(host, PAIR_ALPN)).await {
         Ok(Ok(conn)) => conn,
         _ => return Err(Attempt::Failed(JoinFailure::Unreachable)),
     };
     let local = *endpoint.id().as_bytes();
-    let remote = *host.as_bytes();
     let exchange = async {
         let transcript = proof::transcript(&remote, &local, &exporter(&conn)?);
         let (mut send, mut recv) = conn.open_bi().await.map_err(std::io::Error::from)?;
@@ -291,7 +288,8 @@ pub async fn join(dialer: &Dialer, text: &str, lookup_url: &str) -> Result<Strin
         }
         match found {
             Some((lookup, Record::Waiting { id, relays })) => {
-                match attempt(dialer, &words, &lookup, id, &relays).await {
+                let host = dialer.addr(id, &relays, &[]).await;
+                match attempt(&dialer.endpoint, &words, &lookup, host).await {
                     Ok(payload) => return Ok(payload),
                     Err(Attempt::Busy) if Instant::now() < deadline => {
                         tokio::time::sleep(BUSY_RETRY).await;

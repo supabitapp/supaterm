@@ -262,21 +262,21 @@ async fn a_host_is_reached_on_whichever_named_relay_it_made_its_home() {
     }
 }
 
-#[derive(Debug)]
-struct SupatermOnly;
-
-impl AccessControl for SupatermOnly {
-    async fn on_connect(&self, request: &ClientRequest) -> Access {
-        if request.auth_token().as_deref() == Some(crate::node::RELAY_TOKEN) {
-            Access::Allow
-        } else {
-            Access::Deny { reason: None }
-        }
-    }
-}
-
 #[tokio::test(flavor = "multi_thread")]
 async fn a_relay_that_admits_only_supaterm_carries_a_dial_whichever_relay_the_client_started_on() {
+    #[derive(Debug)]
+    struct SupatermOnly;
+
+    impl AccessControl for SupatermOnly {
+        async fn on_connect(&self, request: &ClientRequest) -> Access {
+            if request.auth_token().as_deref() == Some(crate::node::RELAY_TOKEN) {
+                Access::Allow
+            } else {
+                Access::Deny { reason: None }
+            }
+        }
+    }
+
     let (_map, elsewhere, _first) = iroh::test_utils::run_relay_server().await.unwrap();
     let (_map, guarded, _second) =
         iroh::test_utils::run_relay_server_with_access(true, Arc::new(SupatermOnly))
