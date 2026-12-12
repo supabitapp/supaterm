@@ -66,16 +66,20 @@ describe("buildThreadActionMenuItems", () => {
   );
 
   it("offers auto-mark-done as a submenu with the current option checked", () => {
-    const find = (state: ThreadActionMenuState) =>
-      buildThreadActionMenuItems(state).find((item) => item.id === "auto-mark-done");
-    const on = find(baseState);
-    expect(on?.label).toBe("Automatic completion");
-    expect(on?.children?.map((child) => [child.id, child.checked])).toEqual([
-      ["auto-mark-done:enabled", true],
-      ["auto-mark-done:disabled", false],
-    ]);
-    const off = find({ ...baseState, autoMarkDoneEnabled: false });
-    expect(off?.children?.map((child) => child.checked)).toEqual([false, true]);
+    for (const build of [buildThreadActionMenuItems, buildSidebarThreadMenuItems]) {
+      const choices = (autoMarkDoneEnabled: boolean) =>
+        build({ ...baseState, autoMarkDoneEnabled, confirmsDelete: true })
+          .find((item) => item.id === "auto-mark-done")
+          ?.children?.map((child) => [child.id, child.checked]);
+      expect(choices(true), build.name).toEqual([
+        ["auto-mark-done:enabled", true],
+        ["auto-mark-done:disabled", false],
+      ]);
+      expect(choices(false), build.name).toEqual([
+        ["auto-mark-done:enabled", false],
+        ["auto-mark-done:disabled", true],
+      ]);
+    }
     const items = buildThreadActionMenuItems(baseState);
     expect(items[items.findIndex((item) => item.id === "mark-unread") + 1]?.id).toBe(
       "auto-mark-done",
@@ -147,6 +151,9 @@ describe("buildSidebarThreadMenuItems", () => {
       ]);
     expect(disabled(items)).toEqual([
       "pin",
+      "auto-mark-done",
+      "auto-mark-done:enabled",
+      "auto-mark-done:disabled",
       "rename",
       "regenerate-title",
       "group",

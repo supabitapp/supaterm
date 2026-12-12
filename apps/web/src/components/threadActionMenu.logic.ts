@@ -144,10 +144,7 @@ export interface ThreadActionMenuState {
   readonly projectPinned?: boolean | null;
 }
 
-export type SidebarThreadMenuState = Omit<
-  ThreadActionMenuState,
-  "canFind" | "autoMarkDoneEnabled" | "groups"
-> & {
+export type SidebarThreadMenuState = Omit<ThreadActionMenuState, "canFind" | "groups"> & {
   readonly confirmsDelete: boolean;
 };
 
@@ -273,6 +270,28 @@ function snoozeChildren(
   ];
 }
 
+function automaticCompletionMenu(
+  enabled: boolean,
+  resolve: MessageResolver,
+): ContextMenuItem<ThreadActionMenuId> {
+  return {
+    id: "auto-mark-done",
+    label: resolve(msg("Automatic completion")),
+    children: [
+      {
+        id: "auto-mark-done:enabled",
+        label: resolve(msg("Follow settings")),
+        checked: enabled,
+      },
+      {
+        id: "auto-mark-done:disabled",
+        label: resolve(msg({ context: "auto-mark-done never" })`Never`),
+        checked: !enabled,
+      },
+    ],
+  };
+}
+
 function copyChildren(
   branch: string | null,
   resolve: MessageResolver,
@@ -368,6 +387,7 @@ export function buildSidebarThreadMenuItems(
       : state.runBlocksDone
         ? { id: "stop-and-mark-done", label: resolve(msg("Stop and mark thread as Done")) }
         : { id: "mark-done", label: resolve(msg("Mark thread as Done")) },
+    automaticCompletionMenu(state.autoMarkDoneEnabled, resolve),
     ...(state.hasCompletedRun && !state.isRunning
       ? [{ id: "mark-unread" as const, label: resolve(msg("Mark unread")) }]
       : []),
@@ -608,27 +628,7 @@ export function buildThreadActionMenuItems(
           },
         ]
       : []),
-    // A submenu with the current option checked, not a one-shot action:
-    // this is a setting, and it sits with the other per-thread settings
-    // rather than the lifecycle verbs above. Never keeps long-running
-    // threads out of the done shelf no matter how quiet they get.
-    {
-      id: "auto-mark-done",
-      label: resolve(msg("Automatic completion")),
-      icon: "timer",
-      children: [
-        {
-          id: "auto-mark-done:enabled",
-          label: resolve(msg("Follow settings")),
-          checked: state.autoMarkDoneEnabled,
-        },
-        {
-          id: "auto-mark-done:disabled",
-          label: resolve(msg({ context: "auto-mark-done never" })`Never`),
-          checked: !state.autoMarkDoneEnabled,
-        },
-      ],
-    },
+    { ...automaticCompletionMenu(state.autoMarkDoneEnabled, resolve), icon: "timer" },
     {
       id: "copy",
       label: resolve(msg({ context: "submenu of things to copy" })`Copy`),
