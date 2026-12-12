@@ -87,38 +87,42 @@ function LicenseNoticeRow({
   return (
     <Collapsible open={open} onOpenChange={onOpenChange}>
       <article>
-        <div className="flex min-h-10 items-center hover:bg-muted/35 sm:min-h-9">
-          <CollapsibleTrigger className="group flex min-h-10 min-w-0 flex-1 items-center gap-2.5 px-3 text-left sm:min-h-9 sm:px-4">
+        <div className="flex items-center hover:bg-muted/35">
+          <CollapsibleTrigger className="group flex min-h-10 min-w-0 flex-1 items-center gap-2.5 rounded-md py-2 ps-3 pe-2 text-start outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:min-h-9 sm:ps-4">
             <ChevronRightIcon
               aria-hidden
               className="size-3.5 shrink-0 text-muted-foreground transition-transform duration-200 group-data-panel-open:rotate-90"
             />
-            <span className="flex min-w-0 flex-1 items-baseline gap-2">
-              <span className="truncate font-medium text-foreground">{entry.name}</span>
-              {entry.version ? (
-                <code className="shrink-0 text-xs text-muted-foreground">{entry.version}</code>
-              ) : null}
-            </span>
-            <span className="max-w-[42%] shrink-0 truncate text-xs text-muted-foreground">
-              {entry.license} · {formatLicenseBundles(entry.bundles, messages)}
+            <span className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 wrap-anywhere">
+              <span className="@max-lg:basis-full">
+                <span className="font-medium text-foreground">{entry.name}</span>{" "}
+                {entry.version ? (
+                  <code className="inline-block max-w-full text-xs text-muted-foreground sm:ms-1">
+                    {entry.version}
+                  </code>
+                ) : null}
+              </span>
+              <span className="text-xs text-muted-foreground">
+                {entry.license} · {formatLicenseBundles(entry.bundles, messages)}
+              </span>
             </span>
           </CollapsibleTrigger>
           {entry.sourceUrl ? (
             <Button
               aria-label={gt`View project source for ${{ name: entry.name }}`}
-              className="me-3 shrink-0 sm:me-4"
+              className="me-1.5 sm:me-3"
               render={<a href={entry.sourceUrl} rel="noreferrer noopener" target="_blank" />}
-              size="icon-micro"
+              size="icon-sm"
               title={gt`Project source`}
               variant="ghost-muted"
             >
-              <ExternalLinkIcon aria-hidden className="size-3" />
+              <ExternalLinkIcon aria-hidden className="size-3.5" />
             </Button>
           ) : null}
         </div>
         <CollapsiblePanel>
           {open ? (
-            <div className="px-9 pt-1 pb-4 sm:px-10">
+            <div className="pt-1 pe-3 pb-4 ps-9 sm:px-10">
               <pre className="max-w-[76ch] whitespace-pre-wrap break-words font-mono text-xs/5 text-foreground/80">
                 {entry.noticeText}
               </pre>
@@ -171,18 +175,18 @@ function LicenseHeaderAction({
   const gt = useGT();
   if (!searchOpen) {
     return (
-      <div className="flex items-center gap-1.5">
+      <div className="-me-2 flex items-center sm:-me-1 sm:gap-1">
         <LicenseCount filteredCount={filteredCount} totalCount={totalCount} />
         <SharedTooltipTrigger
           render={
             <Button
               aria-label={gt`Search open-source licenses`}
               onClick={() => onSearchOpenChange(true)}
-              size="icon-micro"
+              size="icon-sm"
               type="button"
               variant="ghost-muted"
             >
-              <SearchIcon className="size-3" />
+              <SearchIcon aria-hidden />
             </Button>
           }
           label={
@@ -200,7 +204,7 @@ function LicenseHeaderAction({
       <div className="hidden sm:block">
         <LicenseCount filteredCount={filteredCount} totalCount={totalCount} />
       </div>
-      <InputGroup className="w-36 sm:w-44">
+      <InputGroup className="w-44 sm:w-56">
         <InputGroupAddon>
           <SearchIcon aria-hidden className="size-3" />
         </InputGroupAddon>
@@ -286,7 +290,7 @@ export function OpenSourceLicensesPanel() {
         }
       >
         {manifest ? (
-          <div className="text-base sm:text-sm">
+          <div className="@container text-sm">
             {filteredEntries.length > 0 ? (
               filteredEntries.map((entry) => {
                 const entryKey = thirdPartyLicenseEntryKey(entry);
