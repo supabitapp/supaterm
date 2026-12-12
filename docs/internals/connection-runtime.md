@@ -31,8 +31,8 @@ another shell snapshot. On mobile, a passed probe also keeps shell and thread
 subscriptions as they are: a socket that answers it has delivered every earlier
 update.
 
-On an Encrypted Relay route, an unanswered request or a mobile resume after
-less than 10 seconds in the background waits for the WebSocket probe itself.
+On an Encrypted Relay route, an unanswered request or a mobile resume waits
+for the WebSocket probe itself. A long resume still has a 3-second deadline.
 Even on direct Wi-Fi, the tunnel can answer HTTP on a separate stream while
 WebSocket replies are delayed. Web and desktop foreground probes also skip the
 HTTP check because a busy host can answer it before a queued probe.
@@ -43,9 +43,10 @@ descriptor on the session's own origin, retrying each second until it answers.
 On resume the first 500 ms can contain frames queued before suspension.
 If the host answers while the socket stays silent after that window, the
 supervisor replaces the socket even while the network reports offline. It acts
-immediately on loopback, on LAN and after a long resume. Elsewhere it waits
-until 2.5 seconds from the start of the check because one lost packet can
-stall a live socket. The reconnect then skips that route's reachability check.
+immediately on loopback, on LAN and for host checks during a long resume.
+Elsewhere it waits 2.5 seconds from the start of the check because one lost
+packet can stall a live socket. The reconnect then skips that route's
+reachability check.
 
 Without that evidence the probe deadline decides. Unanswered requests get
 15 seconds on every route. Resume probes get 3 seconds on loopback and LAN

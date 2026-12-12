@@ -62,6 +62,7 @@ const synchronizationTimeout = Duration.millis(ConnectionDriver.ROUTE_SNAPSHOT_T
 const QUICK_PROBE = { timeout: "3 seconds", checksHost: true } as const;
 const STANDARD_PROBE = { timeout: "15 seconds", checksHost: true } as const;
 const SOCKET_ONLY_PROBE = { timeout: STANDARD_PROBE.timeout, checksHost: false } as const;
+const QUICK_SOCKET_ONLY_PROBE = { timeout: QUICK_PROBE.timeout, checksHost: false } as const;
 const SILENT_SOCKET_CHECK_AFTER = "500 millis";
 const SILENT_SOCKET_RECHECK_EVERY = "1 second";
 const FRAME_CHECK_EVERY = "100 millis";
@@ -902,9 +903,10 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
         // answer reconnects as quickly as a missing one, even on a remote
         // route where a reconnect takes longer than the wait it replaces.
         // A socket from before a sleep is suspect in the same way.
-        if (next.afterLongBackground === true || next.reason === "system-resumed") {
-          return QUICK_PROBE;
+        if (next.afterLongBackground === true) {
+          return routeKind === "relay" ? QUICK_SOCKET_ONLY_PROBE : QUICK_PROBE;
         }
+        if (next.reason === "system-resumed") return QUICK_PROBE;
         if (next.reason !== "application-resumed" && next.reason !== "network-changed") {
           return undefined;
         }
