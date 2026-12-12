@@ -2,7 +2,6 @@
 // Maps changed paths to the workspace packages they affect, plus those
 // packages' dependents from package.json. A path this file does not recognize
 // affects every package, so a new root file or directory can only cost minutes.
-// Only scripts/check-changed.ts reads this; CI runs every job on every push.
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 
@@ -22,6 +21,7 @@ const INERT = [
 const AFFECTS_EVERYTHING = [
   /^packages\/shared\/src\/(HostProcess|testing\/(longTempDir|providerEnv|gitEnv|gitRepositoryEnv))\.ts$/,
   /^apps\/mobile\/deps\//,
+  /^scripts\/lib\/changed-packages\.ts$/,
 ];
 
 // Paths outside a package, or files inside one that other packages read
@@ -32,6 +32,8 @@ const EXTRA_OWNERS: ReadonlyArray<readonly [RegExp, ReadonlyArray<string>]> = [
   [/^native\/browser-secret\//, ["@supaterm/desktop"]],
   [/^native\/libghostty-vt\//, ["@supaterm/web", "@supaterm/mobile"]],
 ];
+const MOBILE_NATIVE =
+  /^apps\/mobile\/.*\.(swift|kt|kts)$|^apps\/mobile\/(\.swiftlint\.yml|detekt\.yml|\.editorconfig|Brewfile)$|^scripts\/mobile-native-static-check\.ts$|^package\.json$|^\.github\/workflows\/ci\.yml$/s;
 const RUST = /^native\/(resource-monitor|iroh)\//;
 
 // Tests that read another package's files without declaring it. The scripts
@@ -61,12 +63,13 @@ export interface WorkspacePackage {
 
 interface PackageManifest {
   readonly name: string;
+  readonly scripts?: { readonly test?: string };
   readonly dependencies?: Record<string, string>;
   readonly devDependencies?: Record<string, string>;
   readonly peerDependencies?: Record<string, string>;
 }
 
-export function readWorkspace(root = ROOT): Array<WorkspacePackage> {
+export function readWorkspace(root = ROOT) {
   const patterns: Array<string> = [];
   let inPackages = false;
   for (const line of NodeFS.readFileSync(NodePath.join(root, "pnpm-workspace.yaml"), "utf8").split(
@@ -83,7 +86,7 @@ export function readWorkspace(root = ROOT): Array<WorkspacePackage> {
     return NodeFS.readdirSync(NodePath.join(root, parent)).map((name) => `${parent}/${name}`);
   });
 
-  const packages: Array<WorkspacePackage> = [];
+  const packages: Array<WorkspacePackage & { readonly hasTest: boolean }> = [];
   for (const dir of dirs) {
     const manifestPath = NodePath.join(root, dir, "package.json");
     if (!NodeFS.existsSync(manifestPath)) continue;
@@ -95,6 +98,7 @@ export function readWorkspace(root = ROOT): Array<WorkspacePackage> {
     };
     packages.push({
       name: manifest.name,
+      hasTest: Boolean(manifest.scripts?.test),
       dir,
       deps: Object.keys(deps).filter(
         (dep) =>
@@ -138,7 +142,7 @@ export function affectedPackages(
     const owners = ownersOf(file, packages);
     if (owners === null) {
       everything = true;
-      console.error(`Affects every package: ${file}`);
+      console.error(`Affects every package: ${JSON.stringify(file)}`);
     } else {
       for (const owner of owners) affected.add(owner);
     }
@@ -164,4 +168,38 @@ export function affectedPackages(
   }
 
   return { affected: [...affected].toSorted(), everything };
+}
+
+export function affectedChecks(
+  files: ReadonlyArray<string>,
+  packages: ReturnType<typeof readWorkspace>,
+) {
+  const { affected, everything } = affectedPackages(files, packages);
+  const separate = ["supaterm", "@supaterm/web", "@supaterm/mobile"];
+  const scripts = packages.find((pkg) => pkg.name === "@supaterm/scripts");
+  const names = new Set(packages.map((pkg) => pkg.name));
+  const full =
+    everything ||
+    files.length === 0 ||
+    !scripts ||
+    separate.some((name) => !names.has(name)) ||
+    packages.some((pkg) => pkg.deps.some((dep) => !names.has(dep)));
+  const tested = packages
+    .filter((pkg) => pkg.hasTest && !separate.includes(pkg.name) && affected.includes(pkg.name))
+    .map((pkg) => pkg.name);
+  const jobs = {
+    test: full || tested.length > 0,
+    test_packages: full ? "" : tested.join(" "),
+    test_server: full || affected.includes("supaterm"),
+    test_web: full || affected.includes("@supaterm/web"),
+    test_mobile: full || affected.includes("@supaterm/mobile"),
+    docs: full || files.some((file) => /^(apps\/)?docs\//.test(file)),
+    rust: full || files.some((file) => RUST.test(file)),
+    mobile_native_static_analysis: full || files.some((file) => MOBILE_NATIVE.test(file)),
+    release_smoke:
+      full ||
+      files.some((file) => file.startsWith("scripts/")) ||
+      scripts.deps.some((dep) => affected.includes(dep)),
+  };
+  return { affected, everything, jobs };
 }

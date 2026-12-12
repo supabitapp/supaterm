@@ -14,6 +14,55 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  changes:
+    name: Changes
+    runs-on: depot-ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      test: ${{ steps.detect.outputs.test }}
+      test_packages: ${{ steps.detect.outputs.test_packages }}
+      test_mobile: ${{ steps.detect.outputs.test_mobile }}
+      test_web: ${{ steps.detect.outputs.test_web }}
+      test_server: ${{ steps.detect.outputs.test_server }}
+      docs: ${{ steps.detect.outputs.docs }}
+      rust: ${{ steps.detect.outputs.rust }}
+      mobile_native_static_analysis: ${{ steps.detect.outputs.mobile_native_static_analysis }}
+      release_smoke: ${{ steps.detect.outputs.release_smoke }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /mise.toml
+            /mise.lock
+            /pnpm-workspace.yaml
+            /.github/scripts/ci-changes.mjs
+            /scripts/lib/changed-packages.ts
+            /*/package.json
+            /*/*/package.json
+
+      - name: Setup Node
+        if: github.event_name == 'pull_request'
+        uses: jdx/mise-action@6be3c7ed4c21d4f76b208d351d95aac273ebb76d # v5.2.4
+        with:
+          install_args: --locked node
+
+      - name: Detect affected jobs
+        id: detect
+        if: github.event_name == 'pull_request'
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if selection=$(git diff --name-only --no-renames -z "$BASE_SHA" HEAD -- | node .github/scripts/ci-changes.mjs); then
+            echo "$selection" | tee -a "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Could not resolve changes. Running all CI jobs."
+          fi
+
   lint:
     name: Lint and typecheck
     runs-on: depot-ubuntu-24.04-8
@@ -158,6 +207,8 @@ jobs:
 
   test:
     name: Test ${{ matrix.shard }}
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.test != 'false' }}
     runs-on: depot-ubuntu-24.04-16
     timeout-minutes: 10
     strategy:
@@ -215,10 +266,21 @@ jobs:
           command -v cc
 
       - name: Test
-        run: vp run --parallel --concurrency-limit 8 --filter '!supaterm' --filter '!@supaterm/monorepo' --filter '!@supaterm/web' --filter '!@supaterm/mobile' test --shard ${{ matrix.shard }}/${{ strategy.job-total }} --passWithNoTests --maxWorkers 4
+        env:
+          TEST_PACKAGES: ${{ needs.changes.outputs.test_packages }}
+        run: |
+          filters=(--filter '!supaterm' --filter '!@supaterm/monorepo' --filter '!@supaterm/web' --filter '!@supaterm/mobile')
+          if [[ -n "$TEST_PACKAGES" ]]; then
+            read -ra packages <<< "$TEST_PACKAGES"
+            filters=()
+            for package in "${packages[@]}"; do filters+=(--filter "$package"); done
+          fi
+          vp run --parallel --concurrency-limit 8 "${filters[@]}" test --shard ${{ matrix.shard }}/${{ strategy.job-total }} --passWithNoTests --maxWorkers 4
 
   test_mobile:
     name: Test Mobile ${{ matrix.shard }}
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.test_mobile != 'false' }}
     runs-on: depot-ubuntu-24.04-16
     timeout-minutes: 10
     strategy:
@@ -241,6 +303,8 @@ jobs:
 
   test_web:
     name: Test Web ${{ matrix.shard }}
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.test_web != 'false' }}
     runs-on: depot-ubuntu-24.04-16
     timeout-minutes: 10
     strategy:
@@ -268,6 +332,8 @@ jobs:
 
   test_server:
     name: Test Server ${{ matrix.shard }}
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.test_server != 'false' }}
     runs-on: depot-ubuntu-24.04-8
     timeout-minutes: 10
     strategy:
@@ -333,6 +399,8 @@ jobs:
 
   docs:
     name: Docs
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs != 'false' }}
     runs-on: depot-ubuntu-24.04-8
     timeout-minutes: 10
     steps:
@@ -366,6 +434,8 @@ jobs:
   # not otherwise use, on the critical path of every PR.
   rust:
     name: Rust
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.rust != 'false' }}
     runs-on: depot-ubuntu-24.04-8
     timeout-minutes: 10
     steps:
@@ -389,90 +459,10 @@ jobs:
           cargo test --locked --manifest-path native/resource-monitor/Cargo.toml
           cargo test --locked --lib --test stdio --manifest-path native/iroh/Cargo.toml
 
-  # The static analysis below needs a macOS runner, so gate it on the native
-  # sources it actually lints instead of holding one on every push. Detection is
-  # API-only (no checkout) and fails open: if the diff cannot be resolved, the
-  # lint runs.
-  mobile_native_changes:
-    name: Mobile Native Changes
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      pull-requests: read
-    outputs:
-      changed: ${{ steps.detect.outputs.changed }}
-    steps:
-      - name: Detect mobile native changes
-        id: detect
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          BEFORE_SHA: ${{ github.event.before }}
-        run: |
-          set -uo pipefail
-
-          fail_open() {
-            echo "$* Running native static analysis."
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          }
-
-          count_rows() {
-            printf '%s\n' "$1" | grep -c . || true
-          }
-
-          # One row per changed file, holding the new path and, for a rename,
-          # the path it replaced: renaming a matched file out of the matched
-          # paths removes a lint input just like editing it.
-          row='[.filename, (.previous_filename // empty)] | @tsv'
-
-          if [[ -n "${PR_NUMBER}" ]]; then
-            # The PR files endpoint stops at 3000 files and pagination cannot
-            # extend it, so cross-check against the count the PR itself reports.
-            expected=$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}" --jq '.changed_files') \
-              || fail_open "Could not read the pull request."
-            rows=$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/files" --paginate --jq ".[] | ${row}") \
-              || fail_open "Could not resolve changed files."
-
-            listed=$(count_rows "$rows")
-            if [[ "$listed" -lt "$expected" ]]; then
-              fail_open "GitHub listed only ${listed} of ${expected} changed files."
-            fi
-          else
-            rows=$(gh api "repos/${GITHUB_REPOSITORY}/compare/${BEFORE_SHA}...${GITHUB_SHA}" --jq ".files[]? | ${row}") \
-              || fail_open "Could not resolve changed files."
-
-            # The compare endpoint reports at most 300 files and pagination does
-            # not extend that list, so a full list may be hiding native changes.
-            listed=$(count_rows "$rows")
-            if [[ "$listed" -ge 300 ]]; then
-              fail_open "GitHub listed ${listed} changed files, the compare endpoint maximum."
-            fi
-          fi
-
-          paths=$(tr '\t' '\n' <<< "$rows")
-
-          # Sources scripts/mobile-native-static-check.ts lints, plus the tool
-          # and rule configuration that decides how it lints them, plus the
-          # root package.json that defines the lint:mobile command.
-          pattern='^apps/mobile/.*\.(swift|kt|kts)$|^apps/mobile/(\.swiftlint\.yml|detekt\.yml|\.editorconfig|Brewfile)$|^scripts/mobile-native-static-check\.ts$|^package\.json$|^\.github/workflows/ci\.yml$'
-
-          if grep -qE "$pattern" <<< "$paths"; then
-            echo "Native sources or lint configuration changed:"
-            grep -E "$pattern" <<< "$paths"
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "No mobile native sources or lint configuration changed."
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-          fi
-
   mobile_native_static_analysis:
     name: Mobile Native Static Analysis
-    needs: mobile_native_changes
-    # Skip only on an explicit "no": a gate job that failed or errored leaves the
-    # output empty, and that must run the lint rather than silently skip it.
-    if: ${{ !cancelled() && needs.mobile_native_changes.outputs.changed != 'false' }}
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.mobile_native_static_analysis != 'false' }}
     runs-on: macos-26
     timeout-minutes: 10
     steps:
@@ -507,6 +497,8 @@ jobs:
 
   release_smoke:
     name: Release Smoke
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.release_smoke != 'false' }}
     runs-on: depot-ubuntu-24.04-16
     timeout-minutes: 15
     steps:
@@ -537,6 +529,7 @@ jobs:
     if: ${{ always() }}
     needs:
       [
+        changes,
         lint,
         build,
         test,
@@ -545,7 +538,6 @@ jobs:
         test_server,
         docs,
         rust,
-        mobile_native_changes,
         mobile_native_static_analysis,
         release_smoke,
       ]
@@ -557,12 +549,13 @@ jobs:
           RESULTS: ${{ toJSON(needs) }}
         run: |
           echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
-          # Only the macOS lint skips on purpose, when no native mobile code changed.
-          echo "$RESULTS" | jq -e 'all(to_entries[];
-            .value.result == "success"
-            or (.key == "mobile_native_static_analysis" and .value.result == "skipped"))' > /dev/null
+          echo "$RESULTS" | jq -e '.changes.outputs as $gates
+            | all(to_entries[];
+                .value.result == "success"
+                or (.value.result == "skipped" and $gates[.key] == "false"))' > /dev/null
 
       - name: Require transfer measurements
+        if: needs.test_server.result == 'success' && needs.changes.outputs.test_server != 'false'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: thread-transfer-results
