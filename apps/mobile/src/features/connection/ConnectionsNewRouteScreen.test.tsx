@@ -4,6 +4,7 @@ import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { ConnectionsNewRouteScreen } from "./ConnectionsNewRouteScreen";
+import { linkedEnvironmentPrefillAtom } from "./linkedEnvironmentPrefill";
 import type { DevAutoConnectAttempt } from "./devAutoConnect";
 
 type PairingOutcome = { readonly ok: boolean; readonly error: string | null };
@@ -11,6 +12,7 @@ const PAIRED: PairingOutcome = { ok: true, error: null };
 
 const state = vi.hoisted(() => ({
   connectionPairingUrl: "",
+  linked: null as { environmentId: EnvironmentId; label: string; host: string } | null,
   connectionPairingUrlListeners: new Set<() => void>(),
   // The app-wide error slot that composer sends and git refreshes also write to.
   pendingConnectionError: null as string | null,
@@ -80,7 +82,10 @@ vi.mock("../settings/components/SettingsScreen", () => ({ SettingsScreen: "Setti
 vi.mock("../../components/ui/AppText", () => ({ AppText: "Text", AppTextInput: "TextInput" }));
 vi.mock("../../components/ui/FrostedCutout", () => ({ FrostedCutout: "FrostedCutout" }));
 vi.mock("../../components/ui/AppSymbol", () => ({ SymbolView: "SymbolView" }));
-vi.mock("@effect/atom-react", () => ({ useAtomValue: () => state.autoConnectAttempt }));
+vi.mock("@effect/atom-react", () => ({
+  useAtomValue: (atom: unknown) =>
+    atom === linkedEnvironmentPrefillAtom ? state.linked : state.autoConnectAttempt,
+}));
 vi.mock("../../lib/irohClient", () => ({
   get irohClient() {
     return state.irohClient;
@@ -132,6 +137,7 @@ beforeEach(() => {
   state.connectionPairingUrl = "";
   state.pendingConnectionError = null;
   state.autoConnectAttempt = null;
+  state.linked = null;
   state.canGoBack = true;
   state.focused = true;
   state.irohClient = undefined;
@@ -343,17 +349,44 @@ describe("pairing words", () => {
     expect(fieldValue("Code")).toBe("code");
   });
 
-  it("shows a relay invitation by name and preserves its routes when connecting", async () => {
-    state.irohClient = () => "client";
-    state.onConnectPress.mockResolvedValue(PAIRED);
-    await mount();
-    const url = `https://${"11".repeat(16)}.${"22".repeat(16)}.relay.supaterm.alt/pair#token=code&routes=https%3A%2F%2Fvm.test`;
-    await act(() => wordsField()[0]!.props.onChangeText(url));
-    expect(shown("cello-owl-wind")).toBe(true);
-    expect(renderer!.root.findAllByProps({ accessibilityLabel: "Address" })).toHaveLength(0);
-    await act(() => connectAction().onPress());
-    expect(state.onConnectPress).toHaveBeenCalledWith(url, undefined);
-  });
+  it.each(["words", "linked"] as const)(
+    "shows a pasted relay invitation by name and preserves its routes from %s",
+    async (source) => {
+      state.irohClient = () => "client";
+      state.onConnectPress.mockResolvedValue(PAIRED);
+      const linked =
+        source === "linked"
+          ? { environmentId: EnvironmentId.make("vm"), label: "VM", host: "https://vm.test" }
+          : null;
+      state.linked = linked;
+      await act(() => {
+        renderer = create(
+          <ConnectionsNewRouteScreen route={{ params: { linked: linked?.environmentId } }} />,
+        );
+      });
+      const url = `https://${"11".repeat(16)}.${"22".repeat(16)}.relay.supaterm.alt/pair#token=code&env=vm&routes=https%3A%2F%2Fvm.test`;
+      await act(() =>
+        renderer!.root
+          .findByProps({ accessibilityLabel: linked ? "Address" : "Words" })
+          .props.onChangeText(url),
+      );
+      expect(shown("cello-owl-wind")).toBe(true);
+      expect(renderer!.root.findAllByProps({ accessibilityLabel: "Address" })).toHaveLength(0);
+      if (linked) {
+        await act(() =>
+          renderer!.root.findByProps({ accessibilityLabel: "Clear" }).props.onPress(),
+        );
+        expect(fieldValue("Address")).toBe(linked.host);
+        expect(fieldValue("Code")).toBe("");
+        state.onConnectPress.mockResolvedValueOnce({ ok: false, error: "Pairing failed" });
+        await act(() => scanner()({ data: url }));
+        expect(shown("cello-owl-wind")).toBe(true);
+        expect(shown("Pairing failed")).toBe(true);
+      }
+      await act(() => connectAction().onPress());
+      expect(state.onConnectPress).toHaveBeenLastCalledWith(url, linked?.environmentId);
+    },
+  );
 
   it("drops a lookup's result once the words entry is left", async () => {
     state.irohClient = () => "client";

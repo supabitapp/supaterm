@@ -65,6 +65,14 @@ export function ConnectionsNewRouteScreen({
   );
 }
 
+function pairingAddress(url: string) {
+  const { host, code } = parsePairingUrl(url);
+  const name = code && relayName(host);
+  return name
+    ? { kind: "relay" as const, name, url }
+    : { kind: "manual" as const, host, code, url };
+}
+
 function PairingForm({
   routePairingUrl,
   routeFor,
@@ -83,22 +91,17 @@ function PairingForm({
     useRemoteConnections();
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
-  const [originalPairingUrl, setOriginalPairingUrl] = useState(
-    () => routePairingUrl || connectionPairingUrl,
+  const emptyAddress = { kind: "manual" as const, host: linked?.host ?? "", code: "", url: "" };
+  const [address, setAddress] = useState(() =>
+    linked ? emptyAddress : pairingAddress(routePairingUrl || connectionPairingUrl),
   );
-  const [hostInput, setHostInput] = useState(
-    () => linked?.host ?? parsePairingUrl(originalPairingUrl).host,
-  );
-  const [codeInput, setCodeInput] = useState(() => parsePairingUrl(originalPairingUrl).code);
   const [wordsInput, setWordsInput] = useState("");
   // Only a binary with the transport built in can find a host from its words.
   const wordsOffered = irohClient !== undefined && linked === null;
   const [entry, setEntry] = useState<"words" | "address">(() =>
-    wordsOffered && !routeFor && hostInput === "" && codeInput === "" ? "words" : "address",
+    wordsOffered && !routeFor && !address.url ? "words" : "address",
   );
   const usingWords = wordsOffered && entry === "words";
-  const invitationName =
-    !usingWords && codeInput && originalPairingUrl && !linked ? relayName(hostInput) : null;
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   // The user's own edit or submit dismisses the dev auto-connect report.
@@ -118,7 +121,9 @@ function PairingForm({
 
   const headerIconColor = useUniwindTheme()["--color-icon"];
 
-  const connectDisabled = connecting || (usingWords ? wordsInput : hostInput).trim().length === 0;
+  const connectDisabled =
+    connecting ||
+    (usingWords ? !wordsInput.trim() : address.kind === "manual" && !address.host.trim());
 
   const currentAttemptRef = useRef<object | null>(null);
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- disowns the pairing still in flight when the form goes away
@@ -144,33 +149,15 @@ function PairingForm({
     clearError();
   };
 
-  /** A whole pairing link pasted into a field fills the address and code it carries. */
-  const fillFromLink = (value: string) => {
-    const parsed = parsePairingUrl(value);
-    if (!parsed.code) return false;
-    setOriginalPairingUrl(value.trim());
-    setHostInput(parsed.host);
-    setCodeInput(parsed.code);
-    changeEntry("address");
-    return true;
-  };
-
-  const handleHostChange = (value: string) => {
-    if (fillFromLink(value)) return;
-    setOriginalPairingUrl("");
-    setHostInput(value);
-    clearError();
-  };
-
-  const handleWordsChange = (value: string) => {
-    if (fillFromLink(value)) return;
-    setWordsInput(value);
-    clearError();
-  };
-
-  const handleCodeChange = (value: string) => {
-    setOriginalPairingUrl("");
-    setCodeInput(value);
+  const handlePairingChange = (value: string) => {
+    const next = pairingAddress(value.trim());
+    if (next.kind === "relay" || next.code) {
+      setAddress(next);
+      changeEntry("address");
+      return;
+    }
+    if (usingWords) setWordsInput(value);
+    else if (address.kind === "manual") setAddress({ ...address, host: value, url: "" });
     clearError();
   };
 
@@ -233,10 +220,7 @@ function PairingForm({
 
     try {
       const pairingUrl = extractPairingUrlFromQrPayload(data);
-      const { host, code } = parsePairingUrl(pairingUrl);
-      setOriginalPairingUrl(pairingUrl);
-      setHostInput(host);
-      setCodeInput(code);
+      setAddress(pairingAddress(pairingUrl));
       setEntry("address");
       void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       setScanComplete(true);
@@ -282,12 +266,14 @@ function PairingForm({
       return;
     }
     await connectAndClose(
-      pairingUrlForFields(
-        hostInput,
-        codeInput,
-        originalPairingUrl,
-        linked?.host === hostInput.trim() ? linked.relayUrl : undefined,
-      ),
+      address.kind === "relay"
+        ? address.url
+        : pairingUrlForFields(
+            address.host,
+            address.code,
+            address.url,
+            linked?.host === address.host.trim() ? linked.relayUrl : undefined,
+          ),
     );
   };
 
@@ -351,20 +337,19 @@ function PairingForm({
                 pairingConnectionError ? "border-danger-foreground" : "border-transparent",
               )}
             >
-              {invitationName ? (
+              {address.kind === "relay" ? (
                 <View className="flex-row items-center gap-3 px-4">
-                  <Text className="flex-1 text-base">{invitationName}</Text>
+                  <Text className="flex-1 text-base">{address.name}</Text>
                   <Pressable
                     accessibilityRole="button"
+                    accessibilityLabel={gt`Clear`}
                     disabled={connecting}
                     className="min-h-[52px] min-w-[48px] items-center justify-center"
                     onPress={() => {
                       onChangeConnectionPairingUrl("");
-                      setOriginalPairingUrl("");
-                      setHostInput("");
-                      setCodeInput("");
+                      setAddress(emptyAddress);
                       setWordsInput("");
-                      changeEntry(wordsOffered ? "words" : "address");
+                      changeEntry(wordsOffered && !routeFor ? "words" : "address");
                     }}
                   >
                     <Text className="text-base text-foreground-muted">
@@ -379,7 +364,7 @@ function PairingForm({
                   hideLabel
                   returnKeyType="go"
                   value={wordsInput}
-                  onChangeText={handleWordsChange}
+                  onChangeText={handlePairingChange}
                   onSubmitEditing={submitFromKeyboard}
                 />
               ) : (
@@ -388,22 +373,26 @@ function PairingForm({
                     label={gt`Address`}
                     keyboardType="url"
                     placeholder="192.168.1.100:7007"
-                    value={hostInput}
-                    onChangeText={handleHostChange}
+                    value={address.host}
+                    onChangeText={handlePairingChange}
                   />
                   <View className="ml-4 border-t border-border-subtle" />
                   <PairingInputRow
                     label={gt({ context: "pairing code field" })`Code`}
                     placeholder={gt`Pairing code`}
                     returnKeyType="go"
-                    value={codeInput}
-                    onChangeText={handleCodeChange}
+                    value={address.code}
+                    onChangeText={(code) => {
+                      setAddress({ ...address, code, url: "" });
+                      clearError();
+                    }}
                     onSubmitEditing={submitFromKeyboard}
                   />
                 </>
               )}
             </View>
-            {pairingConnectionError || usingWords || !wordsOffered ? (
+            {pairingConnectionError ||
+            (address.kind === "manual" && (usingWords || !wordsOffered)) ? (
               <Text
                 accessibilityLiveRegion="polite"
                 className={cn(
@@ -419,7 +408,7 @@ function PairingForm({
                       : gt`For machines on your local network or tailnet. The machine keeps its own provider credentials.`)}
               </Text>
             ) : null}
-            {wordsOffered && !invitationName ? (
+            {wordsOffered && address.kind === "manual" ? (
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={gt`Advanced`}
