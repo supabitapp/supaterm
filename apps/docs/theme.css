@@ -1,2 +1,27 @@
 /* .blume/ is gitignored, which makes Tailwind scan through its node_modules link and add unused utilities. */
 @source not "./.blume/node_modules";
+
+:root[data-theme] {
+  --blume-muted: color-mix(in oklab, var(--blume-foreground) 6%, var(--blume-background));
+  --blume-border: color-mix(in oklab, var(--blume-foreground) 11%, var(--blume-background));
+  --blume-code-background: color-mix(in oklab, var(--blume-foreground) 3%, var(--blume-background));
+}
+
+:root[data-theme="dark"] {
+  --blume-foreground: color-mix(in oklab, white 90%, var(--blume-background));
+  --blume-muted-foreground: color-mix(in oklab, white 68%, var(--blume-background));
+}
+
+.prose :where(p, li, td, blockquote) a,
+a[aria-current="page"],
+a[aria-current="location"] {
+  color: var(--blume-accent);
+}
+
+[data-blume-nav-drawer] a[aria-current="page"] {
+  background: color-mix(in srgb, var(--blume-accent) 12%, var(--blume-background));
+}
+
+.prose pre.astro-code {
+  background: var(--blume-code-background) !important;
+}
