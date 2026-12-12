@@ -283,53 +283,55 @@ interface StagedRuntime {
   readonly clientPath: string;
 }
 
+const wslRuntimeReadyCheck = (safeRuntimeId: string, supatermHome: string | null) => [
+  "set -eu",
+  runtimeParentAssignment(supatermHome),
+  `runtime_root="$runtime_parent/${safeRuntimeId}"`,
+  `ready_marker="$runtime_root/${WSL_RUNTIME_READY_MARKER}"`,
+  "runtime_entry_runs() {",
+  '  [ -x "$1/supaterm" ] && "$1/supaterm" --version >/dev/null',
+  "}",
+  // Hash the entry to detect a swapped or partially written executable, even if it still runs.
+  "runtime_server_entry_digest() {",
+  `  sha256sum "$1/supaterm" 2>/dev/null | cut -d ' ' -f 1`,
+  "}",
+  "runtime_is_ready() {",
+  '  [ -f "$ready_marker" ] &&',
+  '    [ -f "$runtime_root/client/index.html" ] &&',
+  '    runtime_entry_runs "$runtime_root" 2>/dev/null &&',
+  `    recorded_entry_digest=$(tr -d '[:space:]' < "$ready_marker" 2>/dev/null) &&`,
+  '    [ -n "$recorded_entry_digest" ] &&',
+  '    [ "$recorded_entry_digest" = "$(runtime_server_entry_digest "$runtime_root")" ]',
+  "}",
+  'mkdir -p "$runtime_parent"',
+  `runtime_lock="$runtime_parent/.${safeRuntimeId}.install.lock"`,
+  "trap 'exit 1' HUP INT TERM",
+  'exec 9> "$runtime_lock"',
+  "flock -x 9",
+  "if runtime_is_ready; then",
+  `  touch "$runtime_root/${WSL_RUNTIME_SELECTED_MARKER}"`,
+  `  printf 'runtimeRoot:%s\\n' "$runtime_root"`,
+  "  exit 0",
+  "fi",
+];
+
+const buildWslRuntimeStageScript = (runtimeId: string, supatermHome: string | null) => {
+  const safeRuntimeId = sanitizeWslRuntimeId(runtimeId);
+  return [
+    ...wslRuntimeReadyCheck(safeRuntimeId, supatermHome),
+    `archive_stage=$(mktemp -d "$runtime_parent/.${safeRuntimeId}.tmp.XXXXXX")`,
+    `printf 'archiveStage:%s\\n' "$archive_stage"`,
+  ].join("\n");
+};
+
 export const buildWslRuntimeInstallScript = (
-  staged: StagedRuntime | null,
+  staged: StagedRuntime,
   archive: Pick<WslRuntimeArchive, "runtimeId" | "sha256" | "clientSha256">,
   supatermHome: string | null,
 ): string => {
   const safeRuntimeId = sanitizeWslRuntimeId(archive.runtimeId);
-  const readyCheck = [
-    "set -eu",
-    runtimeParentAssignment(supatermHome),
-    `runtime_root="$runtime_parent/${safeRuntimeId}"`,
-    `ready_marker="$runtime_root/${WSL_RUNTIME_READY_MARKER}"`,
-    "runtime_entry_runs() {",
-    '  [ -x "$1/supaterm" ] && "$1/supaterm" --version >/dev/null',
-    "}",
-    // Hash the entry to detect a swapped or partially written executable, even if it still runs.
-    "runtime_server_entry_digest() {",
-    `  sha256sum "$1/supaterm" 2>/dev/null | cut -d ' ' -f 1`,
-    "}",
-    "runtime_is_ready() {",
-    '  [ -f "$ready_marker" ] &&',
-    '    [ -f "$runtime_root/client/index.html" ] &&',
-    '    runtime_entry_runs "$runtime_root" 2>/dev/null &&',
-    `    recorded_entry_digest=$(tr -d '[:space:]' < "$ready_marker" 2>/dev/null) &&`,
-    '    [ -n "$recorded_entry_digest" ] &&',
-    '    [ "$recorded_entry_digest" = "$(runtime_server_entry_digest "$runtime_root")" ]',
-    "}",
-    'mkdir -p "$runtime_parent"',
-    `runtime_lock="$runtime_parent/.${safeRuntimeId}.install.lock"`,
-    "trap 'exit 1' HUP INT TERM",
-    'exec 9> "$runtime_lock"',
-    "flock -x 9",
-    "if runtime_is_ready; then",
-    `  touch "$runtime_root/${WSL_RUNTIME_SELECTED_MARKER}"`,
-    `  printf 'runtimeRoot:%s\\n' "$runtime_root"`,
-    "  exit 0",
-    "fi",
-  ];
-  if (staged === null) {
-    return [
-      ...readyCheck,
-      // The .tmp. name lets pruning collect a stage orphaned by a crash.
-      `archive_stage=$(mktemp -d "$runtime_parent/.${safeRuntimeId}.tmp.XXXXXX")`,
-      `printf 'archiveStage:%s\\n' "$archive_stage"`,
-    ].join("\n");
-  }
   return [
-    ...readyCheck,
+    ...wslRuntimeReadyCheck(safeRuntimeId, supatermHome),
     "verify_sha() {",
     `  actual=$(sha256sum < "$1" | cut -d ' ' -f 1)`,
     '  if [ "$actual" != "$2" ]; then',
@@ -343,7 +345,7 @@ export const buildWslRuntimeInstallScript = (
     'cleanup_runtime_install() { rm -rf "$runtime_tmp"; }',
     "trap cleanup_runtime_install EXIT",
     `tar -xzf ${shellQuote(staged.archivePath)} -C "$runtime_tmp" --strip-components=1`,
-    `tar -xf ${shellQuote(staged.clientPath)} -C "$runtime_tmp/client"`,
+    `tar -xmf ${shellQuote(staged.clientPath)} -C "$runtime_tmp/client"`,
     'test -f "$runtime_tmp/client/index.html"',
     'if ! runtime_entry_runs "$runtime_tmp"; then',
     "  printf 'WSL runtime archive does not contain a working supaterm executable\\n' >&2",
@@ -815,16 +817,11 @@ type WslRuntimeInstallOutcome =
 
 const runWslRuntimeInstall = Effect.fn("desktop.wsl.runRuntimeInstall")(function* (
   distro: string | null,
-  archive: WslRuntimeArchive,
-  supatermHome: string | null,
-  staged: StagedRuntime | null,
+  script: string,
 ): Effect.fn.Return<WslRuntimeInstallOutcome, never, ChildProcessSpawner.ChildProcessSpawner> {
-  const install = yield* runWslShell(
-    distro,
-    buildWslRuntimeInstallScript(staged, archive, supatermHome),
-    RUNTIME_INSTALL_TIMEOUT,
-    { resolveNode: false },
-  );
+  const install = yield* runWslShell(distro, script, RUNTIME_INSTALL_TIMEOUT, {
+    resolveNode: false,
+  });
   if (install.transportFailure !== null) {
     return {
       ok: false,
@@ -891,11 +888,14 @@ const prepareWslRuntimeImpl = Effect.fn("desktop.wsl.prepareRuntimeImpl")(functi
   never,
   ChildProcessSpawner.ChildProcessSpawner | FileSystem.FileSystem
 > {
-  const staged = yield* runWslRuntimeInstall(distro, archive, supatermHome, null);
-  if (!staged.ok || parseWslRuntimeRoot(staged.stdout) !== null) {
-    return toPrepareWslRuntimeResult(staged);
+  const probe = yield* runWslRuntimeInstall(
+    distro,
+    buildWslRuntimeStageScript(archive.runtimeId, supatermHome),
+  );
+  if (!probe.ok || parseWslRuntimeRoot(probe.stdout) !== null) {
+    return toPrepareWslRuntimeResult(probe);
   }
-  const stage = parseAbsolutePathField(staged.stdout, "archiveStage");
+  const stage = parseAbsolutePathField(probe.stdout, "archiveStage");
   if (stage === null) {
     return { ok: false, reason: "WSL did not provide a runtime staging directory." };
   }
@@ -912,7 +912,10 @@ const prepareWslRuntimeImpl = Effect.fn("desktop.wsl.prepareRuntimeImpl")(functi
     );
     yield* copyRuntimeFile(distro, clientPath, client);
     return toPrepareWslRuntimeResult(
-      yield* runWslRuntimeInstall(distro, archive, supatermHome, { archivePath, clientPath }),
+      yield* runWslRuntimeInstall(
+        distro,
+        buildWslRuntimeInstallScript({ archivePath, clientPath }, archive, supatermHome),
+      ),
     );
   }).pipe(
     Effect.catch((reason) => Effect.succeed({ ok: false, reason } as const)),

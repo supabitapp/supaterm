@@ -12,6 +12,7 @@ import { afterAll, expect } from "vite-plus/test";
 import * as NodeChildProcess from "node:child_process";
 
 import { ManagedPolicyFileError } from "@supaterm/shared/managedPolicyFile";
+import { wslClientTar } from "../../../../scripts/lib/wsl-client.ts";
 import * as DesktopManagedPolicy from "../app/DesktopManagedPolicy.ts";
 import {
   resolveAvailability,
@@ -117,6 +118,9 @@ describe.skipIf(posixShellRunner === null)("WSL runtime install script (executed
   });
 
   const createFixture = (serverEntry = SERVER_ENTRY_SOURCE) => {
+    const shared = wslClientTar(["index.html", "assets/bundle.js"], (file) =>
+      Effect.succeed(Buffer.from(file === "index.html" ? "web\n" : "js\n")),
+    ).pipe(Stream.runCollect, Effect.runSync);
     const result = runShell(
       [
         "set -eu",
@@ -126,11 +130,9 @@ describe.skipIf(posixShellRunner === null)("WSL runtime install script (executed
         `printf '%s' ${sh(serverEntry)} > "$stage/supaterm"`,
         'chmod +x "$stage/supaterm"',
         `printf '%s' 'pty-native-payload' > "$stage/node_modules/node-pty/build/Release/pty.node"`,
-        'mkdir -p "$stage/client" "$work/shared/assets"',
+        'mkdir -p "$stage/client"',
         'echo linux > "$stage/client/icon.png"',
-        'echo web > "$work/shared/index.html"',
-        'echo js > "$work/shared/assets/bundle.js"',
-        'tar -cf "$work/client.tar" -C "$work/shared" index.html assets/bundle.js',
+        `printf '%s' ${sh(Buffer.concat(shared).toString("base64"))} | base64 -d > "$work/client.tar"`,
         `printf 'clientSha:%s\\n' "$(sha256sum "$work/client.tar" | cut -d ' ' -f 1)"`,
         `tar -czf "$work/wsl-runtime.tar.gz" -C "$work/stage" supaterm-0.0.0-linux-x64`,
         `printf 'work:%s\\n' "$work"`,
@@ -226,6 +228,8 @@ describe.skipIf(posixShellRunner === null)("WSL runtime install script (executed
       `set -eu\nrm ${sh(fixture.archivePath)} ${sh(fixture.clientPath)}\ncat ${client}/index.html ${client}/assets/bundle.js ${client}/icon.png`,
     );
     expect(contents.stdout).toBe("web\njs\nlinux\n");
+    const modified = runShell(`stat -c %Y ${client}/assets/bundle.js`);
+    expect(Number(modified.stdout)).toBeGreaterThan(0);
 
     const warm = fixture.install();
 

@@ -10,7 +10,7 @@ import {
   WSL_RUNTIME_ARCHIVE_NAME,
   WSL_RUNTIME_MANIFEST_NAME,
 } from "./lib/wsl-client.ts";
-import { packWslRuntime, sharedClientDigest, WslRuntimePackError } from "./lib/wsl-runtime.ts";
+import { packWslRuntime, sharedClientDigest } from "./lib/wsl-runtime.ts";
 import { prepareMacTouchIdSigning } from "./lib/mac-touch-id-signing.ts";
 
 import {
@@ -1106,7 +1106,6 @@ export const WINDOWS_SERVER_EXTRA_RESOURCES = [
     filter: [WINDOWS_SERVER_ASAR_RESOURCE, `${WINDOWS_SERVER_ASAR_RESOURCE}.unpacked/**/*`],
   },
 ] as const;
-export { WSL_RUNTIME_ARCHIVE_NAME, WSL_RUNTIME_MANIFEST_NAME };
 export const WSL_RUNTIME_ARCHIVE_EXTRA_RESOURCE = {
   from: `apps/desktop/prod-resources/${WSL_RUNTIME_ARCHIVE_NAME}`,
   to: WSL_RUNTIME_ARCHIVE_NAME,
@@ -2762,10 +2761,7 @@ export const stageWslRuntimeArchive = Effect.fn("stageWslRuntimeArchive")(functi
     return yield* new WslRuntimeArchiveMissingError({ archivePath: input.sourceArchivePath });
   }
   yield* fs.makeDirectory(path.dirname(input.archivePath), { recursive: true });
-  const files = yield* Effect.try({
-    try: () => packWslRuntime(input.sourceArchivePath, input.archivePath, input.asarPath),
-    catch: (cause) => new WslRuntimePackError({ cause }),
-  });
+  const files = yield* packWslRuntime(input.sourceArchivePath, input.archivePath, input.asarPath);
   const clientSha256 = yield* sharedClientDigest(input.asarPath, files);
   const hash = NodeCrypto.createHash("sha256");
   yield* fs

@@ -1,6 +1,5 @@
 // oxlint-disable effecttsgo/node-builtin-import -- Tests use Node's glob matcher to verify electron-builder exclusions.
 import * as Tar from "tar";
-import { decodeWslRuntimeManifest, wslClientTar } from "./lib/wsl-client.ts";
 import * as NodePath from "node:path";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -48,8 +47,6 @@ import {
   WINDOWS_SERVER_ASAR_IGNORE_GLOBS,
   WINDOWS_SERVER_EXTRA_RESOURCES,
   WINDOWS_SERVER_ASAR_RESOURCE,
-  WSL_RUNTIME_MANIFEST_NAME,
-  WSL_RUNTIME_ARCHIVE_NAME,
   WSL_RUNTIME_EXTRA_RESOURCES,
   wslRuntimeArchiveStem,
 } from "./build-desktop-artifact.ts";
@@ -57,6 +54,12 @@ import {
   ReleasePackageManifestError,
   releasePackageFiles,
 } from "./update-release-package-versions.ts";
+import {
+  decodeWslRuntimeManifest,
+  wslClientTar,
+  WSL_RUNTIME_MANIFEST_NAME,
+  WSL_RUNTIME_ARCHIVE_NAME,
+} from "./lib/wsl-client.ts";
 import { RUST_HELPERS } from "./lib/rust-helpers.ts";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import { symlinksSupported } from "@supaterm/shared/testing/symlinks";
