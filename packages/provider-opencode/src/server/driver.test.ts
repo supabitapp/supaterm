@@ -77,7 +77,7 @@ const create = (config: Partial<OpenCodeSettings>, http: HttpClient.HttpClient, 
     displayName: undefined,
     environment: [],
     enabled,
-    usageAccess: Effect.succeed(true),
+    usageAccess: Effect.succeed(enabled),
     config: { ...OpenCodeDriver.defaultConfig(), ...config },
   }).pipe(Effect.provideService(HttpClient.HttpClient, http));
 
@@ -165,6 +165,14 @@ const makeOpenCode2ProjectInstance = (
   });
 
 it.layer(layer)("OpenCodeDriver", (it) => {
+  it.effect("does not request usage access for a disabled instance", () =>
+    Effect.gen(function* () {
+      const instance = yield* create({}, noHttp, false);
+      const snapshot = yield* instance.snapshot.refresh;
+      assert.isUndefined(snapshot.usageLimits);
+    }).pipe(Effect.scoped),
+  );
+
   it.effect.each(["1.18.32", "opencode v2.2.4", "opencode v2.2.5"])(
     "advertises native goal support only for supported OpenCode versions: %s",
     (version) =>

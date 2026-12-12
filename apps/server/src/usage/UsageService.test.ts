@@ -1677,6 +1677,21 @@ describe("UsageService", () => {
         assert.strictEqual(totalOutputTokens(initial), 5);
         assert.isUndefined(initial.accessRequests);
 
+        yield* service.awaitPersisted;
+        const restricted = yield* UsageService.make.pipe(
+          Effect.provide(
+            ServerSettings.layerTest(enableTestInstances(settings), {
+              organization: "Example",
+              lockedSettings: [],
+              limits: { providers: { allowedDrivers: [ProviderDriverKind.make("codex")] } },
+            }),
+          ),
+        );
+        const cached = yield* restricted.readSummary({ ...WINDOW, provisional: true });
+        assert.strictEqual(totalOutputTokens(cached), 0);
+        const scanned = yield* restricted.readSummary(WINDOW);
+        assert.isFalse(scanned.sources.some((source) => source.fingerprint.provider === "claude"));
+
         yield* setAccess("denied");
         const denied = yield* service.readSummary(WINDOW);
         assert.isFalse(denied.buckets.some((bucket) => bucket.provider === "claude"));

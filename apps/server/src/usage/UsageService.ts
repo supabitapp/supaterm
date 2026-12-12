@@ -2,9 +2,10 @@
 import * as NodeCrypto from "node:crypto";
 import {
   defaultInstanceIdForDriver,
+  isManagedDriverAllowed,
+  isProviderUsageAllowed,
   ProviderInstanceId,
   resolveProviderInstanceEnabled,
-  isProviderUsageAllowed,
   USAGE_CONTRACT_VERSION,
   type ServerSettings as ServerSettingsValue,
   type UsageProviderKind,
@@ -665,6 +666,7 @@ export const make = Effect.gen(function* () {
     driver: ProviderDriver<Config, unknown, unknown>,
     settings: ServerSettingsValue,
   ) {
+    if (!isManagedDriverAllowed(settingsService.managedPolicy, driver.driverKind)) return [];
     const entries = Object.entries(settings.providerInstances).filter(
       ([, instance]) => instance.driver === driver.driverKind,
     );
@@ -838,6 +840,7 @@ export const make = Effect.gen(function* () {
   ]);
 
   const persistedSummarySettings = (settings: ServerSettingsValue) => ({
+    allowedDrivers: settingsService.managedPolicy?.limits?.providers?.allowedDrivers,
     usageHistoryRetentionDays: settings.usageHistoryRetentionDays,
     usagePriceOverrides: settings.usagePriceOverrides,
     usageModelAliases: settings.usageModelAliases,
