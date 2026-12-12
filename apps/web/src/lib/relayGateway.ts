@@ -2,7 +2,11 @@ import { createRelayCompanionControl, isRelayCompanion } from "./relayCompanion"
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as RelayGateway from "@supaterm/client-runtime/relay";
-import type { TransportChoice } from "@supaterm/shared/relay/loopbackPool";
+import {
+  relayEndpointKey,
+  relayPath,
+  type TransportChoice,
+} from "@supaterm/shared/relay/loopbackPool";
 import { canonicalRelayAddress } from "@supaterm/shared/relay/protocol";
 import { directTunnelUrls } from "@supaterm/shared/relay/tunnel";
 
@@ -18,10 +22,12 @@ export const layer = Layer.unwrap(
       open: async (address, relayUrl, directUrls, report, iroh) => {
         if (desktop) {
           const { startRelay, stopRelay } = desktop;
-          const identity = canonicalRelayAddress(address);
+          const identity = canonicalRelayAddress(address) ?? address;
+          const endpointKey = relayEndpointKey(identity, relayUrl, iroh());
           const unsubscribe = desktop.onRelayViaChanged((change) => {
-            if (canonicalRelayAddress(change.address) === identity)
-              report(change.via ?? undefined, change.peerIp);
+            if (canonicalRelayAddress(change.address) !== identity) return;
+            if (change.endpointKey !== undefined && change.endpointKey !== endpointKey) return;
+            report(relayPath(change.via ?? undefined, change.peerIp));
           });
           let closed = false;
           let started:

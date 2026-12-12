@@ -115,6 +115,7 @@ it.effect("reports the desktop tunnel's pushed transport for its own address unt
     push({ address: `${address}/`, via: "iroh-direct", peerIp: "192.168.1.50" });
     expect(gateway.path(address)).toEqual({ via: "iroh-direct", peerIp: "192.168.1.50" });
     push({ address: otherAddress, via: "relay" });
+    push({ address, endpointKey: "another doorway", via: "iroh-direct", peerIp: "100.88.14.7" });
     expect(gateway.path(address)).toEqual({ via: "iroh-direct", peerIp: "192.168.1.50" });
     expect(gateway.path(otherAddress)).toBeUndefined();
     push({ address, via: "relay" });

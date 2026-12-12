@@ -3,7 +3,7 @@ import { expect, it, vi } from "vite-plus/test";
 import {
   createLoopbackRelayPool,
   type LoopbackRelay,
-  type RelayVia,
+  type RelayReport,
   type TransportChoice,
 } from "./loopbackPool.ts";
 
@@ -133,48 +133,41 @@ it("updates direct candidates for the next dial without reopening the endpoint",
   }
 });
 
-it("publishes each address's transport until its endpoint closes", async () => {
-  const reports = new Map<string, (via: RelayVia | undefined) => void>();
-  const published: Array<[string, RelayVia | undefined]> = [];
+it("reports only the path of the acquired doorway, including changes of direct IP", async () => {
+  const reports = new Map<string, RelayReport>();
   const pool = createLoopbackRelayPool({
     limit: 4,
-    open: async (identity, _relayUrl, _directUrls, report) => {
-      reports.set(identity, report);
+    open: async (_identity, url, _directUrls, report) => {
+      reports.set(url, report);
       return { origin: "http://127.0.0.1:40000", close: async () => {} };
     },
-    onVia: (identity, path) => published.push([identity, path?.via]),
   });
+  const first = vi.fn();
+  const second = vi.fn();
   try {
-    await pool.acquire(address, "desktop", relayA);
-    await pool.acquire(otherAddress, "desktop", relayA);
-    const report = reports.get(address)!;
-    report("direct");
-    const seen: Array<RelayVia | undefined> = [];
-    await pool.acquire(address, "browser", relayA, undefined, undefined, {
-      onVia: (via) => seen.push(via),
-    });
-    report("direct");
-    reports.get(otherAddress)!("relay");
-    expect(pool.path(address + "/")?.via).toBe("direct");
-    report(undefined);
-    report("relay");
-    await pool.release(address, "browser");
+    await pool.acquire(address, "desktop", relayA, undefined, undefined, { onVia: first });
+    reports.get(relayA)!({ via: "iroh-direct", peerIp: "192.168.1.8" });
+    await pool.acquire(address, "desktop", relayB, undefined, undefined, { onVia: second });
+    const report = reports.get(relayB)!;
+    report({ via: "iroh-direct", peerIp: "100.88.14.7" });
+    report({ via: "iroh-direct", peerIp: "100.88.14.7" });
+    report({ via: "iroh-direct", peerIp: "192.168.1.9" });
+    report({ via: "iroh-relay" });
     await pool.release(address, "desktop");
-    report("direct");
-    expect(seen).toEqual(["direct", undefined, "relay"]);
-    expect(published).toEqual([
-      [address, "direct"],
-      [otherAddress, "relay"],
-      [address, undefined],
-      [address, "relay"],
-      [address, undefined],
+    report({ via: "direct" });
+    expect(first.mock.calls).toEqual([
+      [undefined],
+      [{ via: "iroh-direct", peerIp: "192.168.1.8" }],
     ]);
-    expect(pool.path(address)).toBeUndefined();
-    expect(pool.path(otherAddress)?.via).toBe("relay");
+    expect(second.mock.calls).toEqual([
+      [undefined],
+      [{ via: "iroh-direct", peerIp: "100.88.14.7" }],
+      [{ via: "iroh-direct", peerIp: "192.168.1.9" }],
+      [{ via: "iroh-relay" }],
+    ]);
   } finally {
     await pool.dispose();
   }
-  expect(published.at(-1)).toEqual([otherAddress, undefined]);
 });
 
 it("keeps one doorway per relay list for the new transport, which chooses again only when asked", async () => {

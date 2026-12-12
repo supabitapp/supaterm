@@ -31,9 +31,10 @@ window.addEventListener("resize", syncNativeChromeZoom);
 
 function isRelayViaChange(value: unknown): value is DesktopRelayViaChange {
   if (typeof value !== "object" || value === null) return false;
-  const { address, via, peerIp } = value as Partial<DesktopRelayViaChange>;
+  const { address, via, peerIp, endpointKey } = value as Partial<DesktopRelayViaChange>;
   return (
     typeof address === "string" &&
+    (endpointKey === undefined || typeof endpointKey === "string") &&
     (peerIp === undefined || typeof peerIp === "string") &&
     (via === null ||
       via === "relay" ||

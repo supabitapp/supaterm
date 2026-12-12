@@ -95,8 +95,8 @@ it("reports path changes only for the current open and clears the path on discon
   path(id, "iroh-direct", "192.168.1.50");
   socket.close();
   expect(report.mock.calls).toEqual([
-    ["iroh-relay", undefined],
-    ["iroh-direct", "192.168.1.50"],
+    [{ via: "iroh-relay" }],
+    [{ via: "iroh-direct", peerIp: "192.168.1.50" }],
     [undefined],
   ]);
 });

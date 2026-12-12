@@ -8,7 +8,7 @@ import { runAtomCommand } from "@supaterm/client-runtime/state/runtime";
 
 import { useConnectionController } from "../features/connection/useConnectionController";
 import { useRetryEnvironment } from "../features/connection/useRetryEnvironment";
-import { environmentPresentations, relayLabelsAtom } from "./presentation";
+import { environmentPresentations, environmentActionLabelsAtom } from "./presentation";
 import { useWorkspaceConnectionState, useWorkspaceEnvironments } from "./workspace";
 import type { SavedRemoteConnection } from "../lib/connection";
 import { appAtomRegistry } from "./atom-registry";
@@ -186,7 +186,8 @@ export function useRemoteConnections() {
       return;
     }
     const name =
-      appAtomRegistry.get(relayLabelsAtom).get(environmentId) ?? environment.environmentLabel;
+      appAtomRegistry.get(environmentActionLabelsAtom).get(environmentId) ??
+      environment.environmentLabel;
     Dialog.alert(
       m(msg("Remove from this device?")),
       m(

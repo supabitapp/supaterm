@@ -4,7 +4,11 @@ import {
   canonicalRelayAddress,
 } from "@supaterm/shared/relay/protocol";
 import { RelayCompanionReply, type RelayCompanionRequest } from "@supaterm/contracts";
-import type { RelayReport, TransportChoice } from "@supaterm/shared/relay/loopbackPool";
+import {
+  relayPath,
+  type RelayReport,
+  type TransportChoice,
+} from "@supaterm/shared/relay/loopbackPool";
 import { after } from "@supaterm/shared/relay/timer";
 import * as Schema from "effect/Schema";
 
@@ -80,7 +84,8 @@ export function createRelayCompanionControl() {
           const reply = decodeReply(String(event.data));
           if ("via" in reply) {
             const active = origins.get(reply.address);
-            if (active?.id === reply.id) active.report?.(reply.via ?? undefined, reply.peerIp);
+            if (active?.id === reply.id)
+              active.report?.(relayPath(reply.via ?? undefined, reply.peerIp));
             return;
           }
           const request = pending.get(reply.id);

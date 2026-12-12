@@ -1,7 +1,7 @@
 import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import { relayHttpBaseUrl, relayPublicKey } from "@supaterm/shared/relay/protocol";
-import { layer, RelayGateway, type RelayIrohRoute, type RelayTransport } from "./gateway.ts";
+import { layer, RelayGateway, type RelayIrohRoute, type RelayReport } from "./gateway.ts";
 
 const address = relayHttpBaseUrl(relayPublicKey(new Uint8Array(32).fill(19)));
 it.effect("reuses one endpoint, refreshes preparation and closes on runtime disposal", () =>
@@ -402,7 +402,7 @@ it.effect("does not open an abandoned lease waiting behind an old endpoint closi
 
 it.effect("publishes each endpoint's reported transport and clears it on release", () =>
   Effect.gen(function* () {
-    const reports: Array<(via: RelayTransport | undefined) => void> = [];
+    const reports: Array<RelayReport> = [];
     let notified = 0;
     yield* Effect.gen(function* () {
       const gateway = yield* RelayGateway;
@@ -412,25 +412,25 @@ it.effect("publishes each endpoint's reported transport and clears it on release
       yield* Effect.promise(() => gateway.resolve(address));
       expect(gateway.path(address)).toBeUndefined();
       const report = reports[0]!;
-      report("direct");
-      report("direct");
+      report({ via: "direct" });
+      report({ via: "direct" });
       expect(gateway.path(address + "/")?.via).toBe("direct");
       expect(notified).toBe(1);
-      report("relay");
+      report({ via: "relay" });
       expect(gateway.path(address)?.via).toBe("relay");
       expect(notified).toBe(2);
 
       yield* Effect.promise(() => gateway.release(address));
       expect(gateway.path(address)).toBeUndefined();
       expect(notified).toBe(3);
-      report("direct");
+      report({ via: "direct" });
       expect(gateway.path(address)).toBeUndefined();
 
       yield* Effect.promise(() => gateway.resolve(address));
-      reports[1]!("direct");
+      reports[1]!({ via: "direct" });
       expect(notified).toBe(4);
       unsubscribe();
-      reports[1]!("relay");
+      reports[1]!({ via: "relay" });
       expect(gateway.path(address)?.via).toBe("relay");
       expect(notified).toBe(4);
     }).pipe(

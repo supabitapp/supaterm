@@ -7,7 +7,8 @@ import { openPreferredDoorway } from "@supaterm/shared/iroh/doorway";
 import {
   createLoopbackRelayPool,
   type LoopbackRelayOptions,
-  type RelayPath,
+  relayEndpointKey,
+  relayPath,
 } from "@supaterm/shared/relay/loopbackPool";
 import { canonicalRelayAddress } from "@supaterm/shared/relay/protocol";
 import type { TunnelVia } from "@supaterm/shared/relay/tunnel";
@@ -54,8 +55,8 @@ export const make = Effect.fn("DesktopRelayGateway.make")(function* (
   const runPromise = Effect.runPromiseWith(context);
   const helper = yield* DesktopIrohHelper;
   const listeners = new Set<(change: DesktopRelayViaChange) => Effect.Effect<void>>();
-  const publish = (address: string, path: RelayPath | undefined) => {
-    for (const listener of listeners) runFork(listener({ address, via: null, ...path }));
+  const publish = (change: DesktopRelayViaChange) => {
+    for (const listener of listeners) runFork(listener(change));
   };
   const dial = async (
     address: string,
@@ -75,7 +76,7 @@ export const make = Effect.fn("DesktopRelayGateway.make")(function* (
         });
       const route = iroh();
       return route === undefined || !helper.available
-        ? legacy(report)
+        ? legacy((via) => report(relayPath(via)))
         : openPreferredDoorway({
             iroh: (onVia) => dial(address, iroh() ?? route, onVia),
             legacy,
@@ -83,7 +84,6 @@ export const make = Effect.fn("DesktopRelayGateway.make")(function* (
             report,
           });
     },
-    onVia: publish,
   });
   yield* Effect.addFinalizer(() => Effect.promise(pool.dispose));
   const start = Effect.fn("DesktopRelayGateway.start")(
@@ -94,19 +94,25 @@ export const make = Effect.fn("DesktopRelayGateway.make")(function* (
       options?: LoopbackRelayOptions,
     ) =>
       Effect.tryPromise({
-        try: () => pool.acquire(address, OWNER, relayUrl, directUrls, undefined, options),
+        try: () => {
+          const identity = canonicalRelayAddress(address) ?? address;
+          const endpointKey = relayEndpointKey(identity, relayUrl, options?.iroh);
+          return pool.acquire(identity, OWNER, relayUrl, directUrls, undefined, {
+            ...options,
+            onVia: (path) => publish({ address: identity, endpointKey, via: null, ...path }),
+          });
+        },
         catch: (cause) => new DesktopRelayError({ operation: "start", cause }),
-      }).pipe(
-        // Every window shares one tunnel, so a window that starts one already up
-        // (another window's, or its own before a reload) would otherwise never learn its transport.
-        Effect.tap(() =>
-          Effect.sync(() => publish(canonicalRelayAddress(address) ?? address, pool.path(address))),
-        ),
-      ),
+      }),
   );
   const stop = Effect.fn("DesktopRelayGateway.stop")((address: string) =>
     Effect.tryPromise({
-      try: () => pool.release(address, OWNER),
+      try: async () => {
+        const identity = canonicalRelayAddress(address) ?? address;
+        const released = pool.release(identity, OWNER);
+        publish({ address: identity, via: null });
+        await released;
+      },
       catch: (cause) => new DesktopRelayError({ operation: "stop", cause }),
     }),
   );

@@ -95,7 +95,7 @@ describe("openUpgradingToIroh", () => {
     let legacyPath!: (via: "direct" | "relay") => void;
     const paths: Array<string | undefined> = [];
     const doorway = await openUpgradingToIroh({
-      report: (via) => paths.push(via),
+      report: (path) => paths.push(path?.via),
       legacy: async (report) => {
         legacyPath = report;
         return relay("legacy", closed);
@@ -107,7 +107,7 @@ describe("openUpgradingToIroh", () => {
           report(undefined);
           throw new Error("replacement failed");
         }
-        report("iroh-direct");
+        report({ via: "iroh-direct" });
         return {
           ...relay("preferred", closed),
           refresh: async () => {

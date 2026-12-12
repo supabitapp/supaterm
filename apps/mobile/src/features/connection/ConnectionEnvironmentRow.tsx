@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import { relayLabelsAtom } from "../../state/presentation";
+import { environmentActionLabelsAtom, relayLabelsAtom } from "../../state/presentation";
 import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
 import * as Dialog from "../../components/ui/Dialog";
 import { ConnectionTraceId } from "./ConnectionTraceId";
@@ -114,11 +114,13 @@ export function ConnectionEnvironmentRow(props: {
   const displayLabel =
     useAtomValue(relayLabelsAtom).get(props.environment.environmentId) ??
     props.environment.environmentLabel;
+  const actionLabel =
+    useAtomValue(environmentActionLabelsAtom).get(props.environment.environmentId) ?? displayLabel;
   const toggleLabel = props.opensDetails
-    ? gt`Manage ${{ environment: displayLabel }}`
+    ? gt`Manage ${{ environment: actionLabel }}`
     : props.expanded
-      ? gt`Collapse details for ${{ environment: displayLabel }}`
-      : gt`Expand details for ${{ environment: displayLabel }}`;
+      ? gt`Collapse details for ${{ environment: actionLabel }}`
+      : gt`Expand details for ${{ environment: actionLabel }}`;
 
   return (
     <View className="bg-grouped-card">
@@ -200,14 +202,14 @@ export function ConnectionEnvironmentRow(props: {
             accessibilityRole="button"
             accessibilityLabel={
               props.environment.isPinned
-                ? gt`Unpin ${{ environment: displayLabel }}`
-                : gt`Pin ${{ environment: displayLabel }}`
+                ? gt`Unpin ${{ environment: actionLabel }}`
+                : gt`Pin ${{ environment: actionLabel }}`
             }
             accessibilityState={{ selected: props.environment.isPinned }}
             onPress={() =>
               props.onSetPinned?.(props.environment.environmentId, !props.environment.isPinned)
             }
-            className="min-h-10 min-w-10 items-center justify-center rounded-xl active:opacity-65"
+            className="min-h-[44px] min-w-[44px] items-center justify-center rounded-xl active:opacity-65"
           >
             <SymbolView
               name="pin"
@@ -223,7 +225,7 @@ export function ConnectionEnvironmentRow(props: {
 
         {props.opensDetails ? <View className="h-6 w-px bg-border-subtle" /> : null}
         <ThemedSwitch
-          accessibilityLabel={gt`Enable ${{ environment: displayLabel }}`}
+          accessibilityLabel={gt`Enable ${{ environment: actionLabel }}`}
           style={{ alignSelf: "center" }}
           disabled={unsupported && !canRetry}
           onValueChange={(next) => props.onSetEnabled(props.environment.environmentId, next)}

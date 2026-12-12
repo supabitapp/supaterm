@@ -8,6 +8,7 @@ publish = false
 [dependencies]
 argon2 = { version = "0.6", default-features = false, features = ["alloc", "zeroize"] }
 data-encoding = "2.11.1"
+futures-lite = "2.7"
 getrandom = "0.4"
 hmac = "0.13.0"
 iroh = { version = "=1.6.0", default-features = false, features = ["tls-ring"] }

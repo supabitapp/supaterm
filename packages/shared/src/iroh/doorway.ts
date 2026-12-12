@@ -40,7 +40,7 @@ export async function openPreferredDoorway(input: {
     let path: RelayPath | undefined;
     const relay: IrohDoorway = await input[transport]((via, peerIp) => {
       path = relayPath(transport === "iroh" && via ? `iroh-${via}` : via, peerIp);
-      if (door && current === door) input.report(path?.via, path?.peerIp);
+      if (door && current === door) input.report(path);
     });
     let closing: Promise<void> | undefined;
     door = {
@@ -68,8 +68,7 @@ export async function openPreferredDoorway(input: {
       current = next;
       origin = next.origin;
       unused = previous !== next;
-      const path = next.path();
-      input.report(path?.via, path?.peerIp);
+      input.report(next.path());
       if (previous !== next) await previous?.close().catch(() => {});
       if (closed) await next.close();
     } catch (error) {

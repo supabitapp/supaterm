@@ -166,8 +166,8 @@ it.effect("answers failed opens and drops a tab that sends malformed control mes
             notify = options?.onVia;
             if (notify) {
               for (let i = 0; i < RELAY_COMPANION_REQUEST_LIMIT * 2; i++)
-                notify(i % 2 === 0 ? "relay" : "direct");
-              notify("iroh-relay");
+                notify({ via: i % 2 === 0 ? "relay" : "direct" });
+              notify({ via: "iroh-relay" });
             }
             return address === failedIdentity
               ? Effect.fail(new RelayCompanionError({ operation: "open", cause: "Bind failed" }))
@@ -225,7 +225,7 @@ it.effect("answers failed opens and drops a tab that sends malformed control mes
     yield* Effect.promise(() => messages.return!());
     expect(notify).toBeDefined();
     const change = NodeEvents.EventEmitter.once(socket, "message");
-    notify!("iroh-direct", "192.168.1.50");
+    notify!({ via: "iroh-direct", peerIp: "192.168.1.50" });
     expect(JSON.parse(String((yield* Effect.promise(() => change))[0]))).toEqual({
       id: "6",
       address,

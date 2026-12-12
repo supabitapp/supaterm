@@ -86,13 +86,13 @@ export function layer(staticDir: string) {
                         iroh: input.iroh,
                         choosing: transportChoice(input),
                         onVia: input.watchVia
-                          ? (via, peerIp) => {
+                          ? (path) => {
                               const schedule = paths.size === 0;
                               paths.set(input.id, {
                                 id: input.id,
                                 address: input.address,
-                                via: via ?? null,
-                                ...(peerIp ? { peerIp } : {}),
+                                via: null,
+                                ...path,
                               });
                               if (schedule) Queue.offerUnsafe(commands, flushPaths);
                             }

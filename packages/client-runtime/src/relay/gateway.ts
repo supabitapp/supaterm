@@ -1,10 +1,8 @@
 import { DEFAULT_PUBLIC_RELAY_URL, type IrohRelayUrls, type IrohRoute } from "@supaterm/contracts";
 import {
-  type RelayVia,
   type RelayPath,
   type RelayReport,
   type TransportChoice,
-  relayPath,
   sameRelayPath,
 } from "@supaterm/shared/relay/loopbackPool";
 import { canonicalRelayAddress } from "@supaterm/shared/relay/protocol";
@@ -15,7 +13,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import { ConnectionTransientError } from "../connection/model.ts";
 
-export type RelayTransport = RelayVia;
+export type { RelayReport };
 
 export interface RelayClientEndpoint {
   /**
@@ -168,9 +166,8 @@ export function layer(input: {
               identity,
               relayUrl,
               () => directUrls.get(identity) ?? [],
-              (via, peerIp) => {
-                if (endpoints.get(identity) === created)
-                  setTransport(identity, relayPath(via, peerIp));
+              (path) => {
+                if (endpoints.get(identity) === created) setTransport(identity, path);
               },
               () => irohRoutes.get(identity) ?? undefined,
             );

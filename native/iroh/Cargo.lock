@@ -3145,6 +3145,7 @@ dependencies = [
  "argon2",
  "blake3",
  "data-encoding",
+ "futures-lite",
  "getrandom 0.4.4",
  "hmac",
  "iroh",
