@@ -26,7 +26,7 @@ import { useAppearancePreferences } from "../settings/appearance/AppearancePrefe
 import { SettingsScreen } from "../settings/components/SettingsScreen";
 import { AppText as Text, AppTextInput, type AppTextInputProps } from "../../components/ui/AppText";
 import { FrostedCutout } from "../../components/ui/FrostedCutout";
-import { SegmentedControl } from "../../components/ui/SegmentedControl";
+import { relayName } from "@supaterm/shared/relay/name";
 import { pairingUrlForFields, extractPairingUrlFromQrPayload, parsePairingUrl } from "./pairing";
 import { irohClient } from "../../lib/irohClient";
 import { useRemoteConnections } from "../../state/use-remote-environment-registry";
@@ -94,9 +94,11 @@ function PairingForm({
   // Only a binary with the transport built in can find a host from its words.
   const wordsOffered = irohClient !== undefined && linked === null;
   const [entry, setEntry] = useState<"words" | "address">(() =>
-    wordsOffered && hostInput === "" && codeInput === "" ? "words" : "address",
+    wordsOffered && !routeFor && hostInput === "" && codeInput === "" ? "words" : "address",
   );
   const usingWords = wordsOffered && entry === "words";
+  const invitationName =
+    !usingWords && codeInput && originalPairingUrl && !linked ? relayName(hostInput) : null;
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   // The user's own edit or submit dismisses the dev auto-connect report.
@@ -155,6 +157,7 @@ function PairingForm({
 
   const handleHostChange = (value: string) => {
     if (fillFromLink(value)) return;
+    setOriginalPairingUrl("");
     setHostInput(value);
     clearError();
   };
@@ -166,6 +169,7 @@ function PairingForm({
   };
 
   const handleCodeChange = (value: string) => {
+    setOriginalPairingUrl("");
     setCodeInput(value);
     clearError();
   };
@@ -328,7 +332,7 @@ function PairingForm({
           paddingBottom: Math.max(insets.bottom, 18) + 18,
         }}
       >
-        <View collapsable={false} className="gap-6.5">
+        <View collapsable={false} className="gap-4">
           <PairingScanCard
             cameraActive={
               cameraPermission?.granted === true && screenFocused && !scanComplete && !connecting
@@ -340,20 +344,6 @@ function PairingForm({
           />
 
           <View collapsable={false} className="gap-2">
-            <Text className="px-4 text-sm font-supaterm-medium text-foreground-muted">
-              <T>Or enter it</T>
-            </Text>
-            {wordsOffered ? (
-              <SegmentedControl
-                role="tab"
-                options={[
-                  { value: "words", label: gt`Pairing words` },
-                  { value: "address", label: gt`Address and code` },
-                ]}
-                selected={entry}
-                onSelect={changeEntry}
-              />
-            ) : null}
             <View
               collapsable={false}
               className={cn(
@@ -361,11 +351,32 @@ function PairingForm({
                 pairingConnectionError ? "border-danger-foreground" : "border-transparent",
               )}
             >
-              {usingWords ? (
+              {invitationName ? (
+                <View className="flex-row items-center gap-3 px-4">
+                  <Text className="flex-1 text-base">{invitationName}</Text>
+                  <Pressable
+                    accessibilityRole="button"
+                    disabled={connecting}
+                    className="min-h-[52px] min-w-[48px] items-center justify-center"
+                    onPress={() => {
+                      onChangeConnectionPairingUrl("");
+                      setOriginalPairingUrl("");
+                      setHostInput("");
+                      setCodeInput("");
+                      setWordsInput("");
+                      changeEntry(wordsOffered ? "words" : "address");
+                    }}
+                  >
+                    <Text className="text-base text-foreground-muted">
+                      <T>Clear</T>
+                    </Text>
+                  </Pressable>
+                </View>
+              ) : usingWords ? (
                 <PairingInputRow
                   label={gt({ context: "pairing words field" })`Words`}
-                  // oxlint-disable-next-line supaterm/no-untranslated-copy -- pairing words are English in every locale
-                  placeholder="best estate rare flavor"
+                  placeholder={gt`Enter four words or paste an invitation`}
+                  hideLabel
                   returnKeyType="go"
                   value={wordsInput}
                   onChangeText={handleWordsChange}
@@ -392,20 +403,40 @@ function PairingForm({
                 </>
               )}
             </View>
-            <Text
-              accessibilityLiveRegion="polite"
-              className={cn(
-                "px-4 text-sm leading-normal",
-                pairingConnectionError ? "text-danger-foreground" : "text-foreground-muted",
-              )}
-            >
-              {pairingConnectionError ??
-                (linked
-                  ? gt`Create a pairing code on ${{ environment: linked.label }}, in its Settings → Sharing & access or with \`supaterm auth pairing create\`, and enter it here.`
-                  : usingWords
-                    ? gt`Get four words on the other machine, in its Settings → Sharing & access → Add device or with ${{ command: "supaterm\u00a0pair\u00a0--words" }}.`
-                    : gt`For machines on your local network or tailnet. The machine keeps its own provider credentials.`)}
-            </Text>
+            {pairingConnectionError || usingWords || !wordsOffered ? (
+              <Text
+                accessibilityLiveRegion="polite"
+                className={cn(
+                  "px-4 text-sm leading-normal",
+                  pairingConnectionError ? "text-danger-foreground" : "text-foreground-muted",
+                )}
+              >
+                {pairingConnectionError ??
+                  (linked
+                    ? gt`Create a pairing code on ${{ environment: linked.label }}, in its Settings → Sharing & access or with \`supaterm auth pairing create\`, and enter it here.`
+                    : usingWords
+                      ? gt`On the other computer, open Settings → Sharing & access → Add device.`
+                      : gt`For machines on your local network or tailnet. The machine keeps its own provider credentials.`)}
+              </Text>
+            ) : null}
+            {wordsOffered && !invitationName ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={gt`Advanced`}
+                accessibilityState={{ expanded: !usingWords }}
+                className="min-h-[52px] flex-row items-center justify-center gap-1.5"
+                onPress={() => changeEntry(usingWords ? "address" : "words")}
+              >
+                <Text className="text-base font-supaterm-medium">
+                  <T>Advanced</T>
+                </Text>
+                <SymbolView
+                  name={usingWords ? "chevron.down" : "chevron.up"}
+                  size={13}
+                  weight="medium"
+                />
+              </Pressable>
+            ) : null}
           </View>
         </View>
       </ScrollView>
@@ -413,9 +444,9 @@ function PairingForm({
   );
 }
 
-const SCAN_CARD_HEIGHT = 250;
+const SCAN_CARD_HEIGHT = 192;
 const SCAN_RETICLE_SIZE = 150;
-const SCAN_RETICLE_TOP = 36;
+const SCAN_RETICLE_TOP = (SCAN_CARD_HEIGHT - SCAN_RETICLE_SIZE) / 2;
 const SCAN_RETICLE_RADIUS = 28;
 
 function PairingScanCard(props: {
@@ -496,14 +527,11 @@ function PairingScanCard(props: {
                   light ? "text-black/70" : "text-white/80",
                 )}
               >
-                <T>Tap to scan</T>
+                <T>Scan QR code</T>
               </Text>
             </>
           )}
         </View>
-        <Text className={cn("text-center text-sm", light ? "text-black/70" : "text-white/80")}>
-          {gt`Scan the code from ${{ command: "supaterm pair" }} or desktop Sharing & access settings`}
-        </Text>
       </View>
     </Pressable>
   );
@@ -511,19 +539,23 @@ function PairingScanCard(props: {
 
 function PairingInputRow({
   label,
+  hideLabel,
   ...inputProps
 }: Omit<AppTextInputProps, "accessibilityLabel" | "className"> & {
   readonly label: string;
+  readonly hideLabel?: boolean;
 }) {
   return (
     <View collapsable={false} className="min-h-[48px] flex-row items-center gap-3 px-4">
-      <Text
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-        className="w-20 text-base leading-[23px] text-foreground-muted"
-      >
-        {label}
-      </Text>
+      {hideLabel ? null : (
+        <Text
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          className="w-20 text-base leading-[23px] text-foreground-muted"
+        >
+          {label}
+        </Text>
+      )}
       <AppTextInput
         {...inputProps}
         accessibilityLabel={label}
@@ -531,7 +563,7 @@ function PairingInputRow({
         autoCorrect={false}
         lineBreakModeIOS="middle"
         textAlignVertical="center"
-        className="min-h-[48px] flex-1 self-stretch rounded-none border-0 bg-transparent p-0 text-base leading-[23px]"
+        className="min-h-[50px] flex-1 self-stretch rounded-none border-0 bg-transparent p-0 text-base leading-[23px]"
       />
     </View>
   );

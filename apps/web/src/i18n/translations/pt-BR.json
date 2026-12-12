@@ -12662,11 +12662,6 @@
   "c71e7fb0ff3ce84d": "Conecte o computador em que você quer trabalhar.",
   "354737c4fb2ad54c": "Computador",
   "a840fd2c23913882": "Parear",
-  "c62c93927b4ae035": "Link ou palavras de pareamento",
-  "840e06ffdd3fa9cf": "Link de pareamento",
-  "0bc77209d53691ba": "Precisa de um link ou de palavras de pareamento?",
-  "2967736a89b0b62a": "Precisa de um link de pareamento?",
-  "e4e356c9ab4b3206": "No computador com o seu código:",
   "4f5fd40a778ea875": [
     "Primeiro, inicie o Supaterm ou execute ",
     {
@@ -12688,7 +12683,6 @@
     },
     "."
   ],
-  "9074355f65ff8d5a": "Para obter as quatro palavras, abra Configurações → Compartilhamento e acesso no outro computador. Ative o Encrypted Relay e selecione Adicionar dispositivo.",
   "7f5a37821edc1814": "Permitido",
   "86a2917f997a6e61": "Permitir",
   "7293917d0331ceb3": "Não foi possível verificar as permissões. Vamos tentar novamente automaticamente.",
@@ -15010,19 +15004,15 @@
   "f4a7346fa861118f": "Pesquise hosts ou digite devbox",
   "c1870c996d00a8f9": ["Adicionar uma rota para ", ["environment"]],
   "5cfe84c84ebab779": ["Conectar a ", ["environment"]],
-  "92d06a062c5b5236": "Adicionar ambiente",
   "57523972fdd8efe5": "Pareie esta máquina novamente por outro endereço, como o nome dela no Tailscale. Ele se junta às rotas existentes em vez de adicionar uma segunda máquina.",
   "992762e796535e13": [
     "Crie um código de pareamento em ",
     ["environment"],
     ", em Configurações → Compartilhamento e acesso ou com `supaterm auth pairing create`, e insira-o aqui."
   ],
-  "b8202934a70c3f04": "Parear outro ambiente com este cliente.",
   "6376c778fad07067": "Informe o host do backend e um código de pareamento.",
   "b9ef8b708adba03c": "Usa a configuração SSH local, o agent e túneis para o backend.",
   "e147ee6a5a38e6cd": "Host",
-  "31d8a3bd25320964": "Cole uma URL de pareamento completa aqui para preencher os dois campos automaticamente, ou digite as quatro palavras de pareamento exibidas no outro computador.",
-  "5e11277c0af743da": "Cole uma URL de pareamento completa aqui para preencher os dois campos automaticamente.",
   "5cb52026e1ff75f1": "Host ou alias SSH",
   "41f365a84e96f8ec": "Carregando hosts…",
   "1c39480bc32ff60c": [
@@ -21123,5 +21113,17 @@
   "33bc21c4c92a87c9": "Ativar o SidePulse",
   "3c58c176a397f977": "Ajusta o brilho de todas as animações do SidePulse",
   "bf5a60ebd7d8b29d": "Luzes",
-  "796a410d89b46def": "Exibindo agora"
+  "796a410d89b46def": "Exibindo agora",
+  "98045d469f0a9baa": "Onde consigo um convite?",
+  "3ba2e728cc415e4f": "No outro computador, abra Configurações → Compartilhamento e acesso → Adicionar dispositivo.",
+  "09e893de521446bf": "Cole um convite completo.",
+  "b2c08337cc79bfa1": "No outro computador, abra Configurações → Compartilhamento e acesso → Adicionar dispositivo.",
+  "ac795452ef59bd82": "Cole um convite do Supaterm ou use as opções avançadas para digitar um endereço e um código.",
+  "60adb9ac8a8e147c": "Método de conexão",
+  "a0b1adbda94aa7f0": "Endereço e código",
+  "bbf9afbf758968c0": "Voltar ao pareamento",
+  "c829a5cb9effd26d": "Convite",
+  "50744e2d57042599": "Digite quatro palavras ou cole um convite",
+  "879aa89fe1457bb9": "Cole um convite",
+  "9d887241386e15b2": "Limpar convite"
 }

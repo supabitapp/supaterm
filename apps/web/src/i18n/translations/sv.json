@@ -12588,11 +12588,6 @@
   "c71e7fb0ff3ce84d": "Anslut datorn du vill arbeta på.",
   "354737c4fb2ad54c": "Dator",
   "a840fd2c23913882": "Parkoppla",
-  "c62c93927b4ae035": "Parkopplingslänk eller parkopplingsord",
-  "840e06ffdd3fa9cf": "Parkopplingslänk",
-  "0bc77209d53691ba": "Behöver du en parkopplingslänk eller parkopplingsord?",
-  "2967736a89b0b62a": "Behöver du en parkopplingslänk?",
-  "e4e356c9ab4b3206": "På datorn med din kod:",
   "4f5fd40a778ea875": [
     "Starta Supaterm eller kör ",
     {
@@ -12614,7 +12609,6 @@
     },
     " för andra sätt att parkoppla."
   ],
-  "9074355f65ff8d5a": "Öppna Inställningar → Delning och åtkomst på den andra datorn för att få de fyra orden. Aktivera Encrypted Relay och välj Lägg till enhet.",
   "7f5a37821edc1814": "Tillåten",
   "86a2917f997a6e61": "Tillåt",
   "7293917d0331ceb3": "Kunde inte kontrollera behörigheter. Vi försöker igen automatiskt.",
@@ -14938,19 +14932,15 @@
   "f4a7346fa861118f": "Sök värdar eller skriv devbox",
   "c1870c996d00a8f9": ["Lägg till en rutt till ", ["environment"]],
   "5cfe84c84ebab779": ["Anslut till ", ["environment"]],
-  "92d06a062c5b5236": "Lägg till miljö",
   "57523972fdd8efe5": "Parkoppla den här datorn igen via en annan adress, till exempel dess Tailscale-namn. Den ansluter till de befintliga rutterna i stället för att lägga till en andra dator.",
   "992762e796535e13": [
     "Skapa en parkopplingskod på ",
     ["environment"],
     ", i dess Inställningar → Delning och åtkomst eller med `supaterm auth pairing create`, och ange den här."
   ],
-  "b8202934a70c3f04": "Parkoppla en annan miljö med den här klienten.",
   "6376c778fad07067": "Ange en backend-värd och en parkopplingskod.",
   "b9ef8b708adba03c": "Använd lokal SSH-konfiguration, agent och tunnlar för backenden.",
   "e147ee6a5a38e6cd": "Värd",
-  "31d8a3bd25320964": "Klistra in en fullständig parkopplings-URL här för att fylla i båda fälten automatiskt, eller ange de fyra parkopplingsord som visas på den andra datorn.",
-  "5e11277c0af743da": "Klistra in en fullständig parkopplings-URL här för att fylla i båda fälten automatiskt.",
   "5cb52026e1ff75f1": "SSH-värd eller alias",
   "41f365a84e96f8ec": "Läser in värdar…",
   "1c39480bc32ff60c": [
@@ -20990,5 +20980,17 @@
   "33bc21c4c92a87c9": "Aktivera SidePulse",
   "3c58c176a397f977": "Justerar ljusstyrkan för alla SidePulse-animationer",
   "bf5a60ebd7d8b29d": "Lampor",
-  "796a410d89b46def": "Visas nu"
+  "796a410d89b46def": "Visas nu",
+  "98045d469f0a9baa": "Var får jag en inbjudan?",
+  "3ba2e728cc415e4f": "Öppna Inställningar → Delning och åtkomst → Lägg till enhet på den andra datorn.",
+  "09e893de521446bf": "Klistra in en fullständig inbjudan.",
+  "b2c08337cc79bfa1": "Öppna Inställningar → Delning och åtkomst → Lägg till enhet på den andra datorn.",
+  "ac795452ef59bd82": "Klistra in en inbjudan från Supaterm eller välj Avancerat för att ange adress och kod.",
+  "60adb9ac8a8e147c": "Anslutningsmetod",
+  "a0b1adbda94aa7f0": "Adress och kod",
+  "bbf9afbf758968c0": "Tillbaka till parkoppling",
+  "c829a5cb9effd26d": "Inbjudan",
+  "50744e2d57042599": "Ange fyra ord eller klistra in en inbjudan",
+  "879aa89fe1457bb9": "Klistra in en inbjudan",
+  "9d887241386e15b2": "Rensa inbjudan"
 }

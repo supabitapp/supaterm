@@ -81,7 +81,6 @@ vi.mock("../../components/ui/AppText", () => ({ AppText: "Text", AppTextInput: "
 vi.mock("../../components/ui/FrostedCutout", () => ({ FrostedCutout: "FrostedCutout" }));
 vi.mock("../../components/ui/AppSymbol", () => ({ SymbolView: "SymbolView" }));
 vi.mock("@effect/atom-react", () => ({ useAtomValue: () => state.autoConnectAttempt }));
-vi.mock("../../components/ui/SegmentedControl", () => ({ SegmentedControl: "SegmentedControl" }));
 vi.mock("../../lib/irohClient", () => ({
   get irohClient() {
     return state.irohClient;
@@ -344,6 +343,18 @@ describe("pairing words", () => {
     expect(fieldValue("Code")).toBe("code");
   });
 
+  it("shows a relay invitation by name and preserves its routes when connecting", async () => {
+    state.irohClient = () => "client";
+    state.onConnectPress.mockResolvedValue(PAIRED);
+    await mount();
+    const url = `https://${"11".repeat(16)}.${"22".repeat(16)}.relay.supaterm.alt/pair#token=code&routes=https%3A%2F%2Fvm.test`;
+    await act(() => wordsField()[0]!.props.onChangeText(url));
+    expect(shown("cello-owl-wind")).toBe(true);
+    expect(renderer!.root.findAllByProps({ accessibilityLabel: "Address" })).toHaveLength(0);
+    await act(() => connectAction().onPress());
+    expect(state.onConnectPress).toHaveBeenCalledWith(url, undefined);
+  });
+
   it("drops a lookup's result once the words entry is left", async () => {
     state.irohClient = () => "client";
     const lookup = Promise.withResolvers<{ _tag: "Joined"; pairingUrl: string }>();
@@ -353,9 +364,12 @@ describe("pairing words", () => {
     await act(() => connectAction().onPress());
     expect(connectAction().loading).toBe(true);
 
-    await act(() =>
-      renderer!.root.findByType("SegmentedControl" as never).props.onSelect("address"),
-    );
+    const advanced = () => renderer!.root.findByProps({ accessibilityLabel: "Advanced" });
+    await act(() => advanced().props.onPress());
+    expect(wordsField()).toHaveLength(0);
+    expect(fieldValue("Address")).toBe("");
+    await act(() => advanced().props.onPress());
+    expect(wordsField()[0]!.props.value).toBe("best estate rare flavor");
     expect(connectAction().loading).toBe(false);
     await act(async () => {
       lookup.resolve({ _tag: "Joined", pairingUrl });

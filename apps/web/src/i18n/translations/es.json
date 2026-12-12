@@ -12631,11 +12631,6 @@
   "c71e7fb0ff3ce84d": "Conecta el ordenador en el que quieres trabajar.",
   "354737c4fb2ad54c": "Ordenador",
   "a840fd2c23913882": "Emparejar",
-  "c62c93927b4ae035": "Enlace o palabras de emparejamiento",
-  "840e06ffdd3fa9cf": "Enlace de emparejamiento",
-  "0bc77209d53691ba": "¿Necesitas un enlace o palabras de emparejamiento?",
-  "2967736a89b0b62a": "¿Necesitas un enlace de emparejamiento?",
-  "e4e356c9ab4b3206": "En el ordenador con tu código:",
   "4f5fd40a778ea875": [
     "Primero inicia Supaterm o ejecuta ",
     {
@@ -12657,7 +12652,6 @@
     },
     "."
   ],
-  "9074355f65ff8d5a": "Para obtener las cuatro palabras, abre Ajustes → Compartir y acceso en el otro ordenador. Activa Relay cifrado y elige Añadir dispositivo.",
   "7f5a37821edc1814": "Permitido",
   "86a2917f997a6e61": "Permitir",
   "7293917d0331ceb3": "No se pudieron comprobar los permisos. Lo volveremos a intentar automáticamente.",
@@ -14978,19 +14972,15 @@
   "f4a7346fa861118f": "Busca hosts o escribe devbox",
   "c1870c996d00a8f9": ["Añadir una ruta a ", ["environment"]],
   "5cfe84c84ebab779": ["Conectar con ", ["environment"]],
-  "92d06a062c5b5236": "Añadir entorno",
   "57523972fdd8efe5": "Vuelve a emparejar esta máquina con otra dirección, como su nombre de Tailscale. Se une a las rutas existentes en lugar de añadir una segunda máquina.",
   "992762e796535e13": [
     "Crea un código de emparejamiento en ",
     ["environment"],
     ", en sus Ajustes → Compartir y acceso o con `supaterm auth pairing create`, e introdúcelo aquí."
   ],
-  "b8202934a70c3f04": "Empareja otro entorno con este cliente.",
   "6376c778fad07067": "Introduce un host de backend y un código de emparejamiento.",
   "b9ef8b708adba03c": "Usa la configuración SSH local, el agente y los túneles para el backend.",
   "e147ee6a5a38e6cd": "Host",
-  "31d8a3bd25320964": "Pega aquí una URL de emparejamiento completa para rellenar ambos campos automáticamente, o escribe las cuatro palabras de emparejamiento que muestra el otro ordenador.",
-  "5e11277c0af743da": "Pega aquí una URL de emparejamiento completa para rellenar ambos campos automáticamente.",
   "5cb52026e1ff75f1": "Host o alias SSH",
   "41f365a84e96f8ec": "Cargando hosts…",
   "1c39480bc32ff60c": [
@@ -21124,5 +21114,17 @@
   "33bc21c4c92a87c9": "Activar SidePulse",
   "3c58c176a397f977": "Ajusta el brillo de todas las animaciones de SidePulse",
   "bf5a60ebd7d8b29d": "Luces",
-  "796a410d89b46def": "Mostrando ahora"
+  "796a410d89b46def": "Mostrando ahora",
+  "98045d469f0a9baa": "¿Dónde consigo una invitación?",
+  "3ba2e728cc415e4f": "En el otro equipo, abre Ajustes → Uso compartido y acceso → Añadir dispositivo.",
+  "09e893de521446bf": "Pega una invitación completa.",
+  "b2c08337cc79bfa1": "En el otro equipo, abre Ajustes → Uso compartido y acceso → Añadir dispositivo.",
+  "ac795452ef59bd82": "Pega una invitación de Supaterm o usa las opciones avanzadas para introducir una dirección y un código.",
+  "60adb9ac8a8e147c": "Método de conexión",
+  "a0b1adbda94aa7f0": "Dirección y código",
+  "bbf9afbf758968c0": "Volver a la vinculación",
+  "c829a5cb9effd26d": "Invitación",
+  "50744e2d57042599": "Escribe cuatro palabras o pega una invitación",
+  "879aa89fe1457bb9": "Pega una invitación",
+  "9d887241386e15b2": "Borrar invitación"
 }

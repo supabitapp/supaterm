@@ -16,7 +16,7 @@ export const emptyRemotePairingForm: RemotePairingForm = {
   pairingUrl: "",
 };
 
-function parsePairingUrlFields(input: string, baseUrl: string): RemotePairingForm | null {
+export function parsePairingUrlFields(input: string, baseUrl: string): RemotePairingForm | null {
   const trimmed = input.trim();
   if (!trimmed) return null;
   try {

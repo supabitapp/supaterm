@@ -196,6 +196,7 @@ test(
       await supaterm.open("/settings/connections");
       await screen.getByRole("button", "Add environment").tap();
       const dialog = screen.getByRole("dialog");
+      await dialog.getByRole("button", "Advanced", { exact: true }).tap();
       await dialog.getByRole("textbox", "Host", { exact: true }).fill(origin);
       await dialog.getByPlaceholder("PAIRCODE").fill(token);
       await dialog.getByRole("button", "Add environment").tap();

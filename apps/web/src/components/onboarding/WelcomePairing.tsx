@@ -18,7 +18,8 @@ import { InstallSupatermCommands } from "../InstallSupatermCommands";
 import { Alert, AlertDescription } from "../ui/alert";
 import { Button } from "../ui/button";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
-import { Input } from "../ui/input";
+import { PairingInvitationField } from "../settings/PairingInvitationField";
+import { parsePairingUrlFields } from "../settings/remotePairingForm";
 import { WelcomeShell } from "./WelcomePage";
 import { WelcomeSection } from "./WelcomeSection";
 
@@ -36,12 +37,13 @@ export function WelcomePairing({
   const [isPairing, setIsPairing] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
 
+  const pasted = parsePairingUrlFields(pairingUrl, window.location.origin);
   const submit = async () => {
     if (isPairing || pairingUrl.trim().length === 0) return;
     setIsPairing(true);
     setErrorMessage("");
     const pairedFrom = router.state.location.href;
-    let link = pairingUrl.trim();
+    let link = pasted?.pairingUrl ?? pairingUrl.trim();
     const words = pairingWordsIn(link, desktopBridge);
     if (words !== null && desktopBridge) {
       const joined = await joinPairingWords(desktopBridge, words);
@@ -75,36 +77,21 @@ export function WelcomePairing({
               void submit();
             }}
           >
-            <div>
-              <label
-                className="block text-sm text-muted-foreground"
-                htmlFor="onboarding-pairing-url"
-              >
-                {desktopBridge ? <T>Pairing link or pairing words</T> : <T>Pairing link</T>}
-              </label>
-              <Input
-                id="onboarding-pairing-url"
-                autoFocus
-                aria-invalid={errorMessage.length > 0}
-                aria-describedby={errorMessage ? "onboarding-pairing-error" : undefined}
-                className="mt-2"
-                size="lg"
-                autoCapitalize="none"
-                autoComplete="off"
-                autoCorrect="off"
-                spellCheck={false}
-                nativeInput
-                readOnly={isPairing}
-                placeholder="https://your-server:5230/pair#token=…"
-                value={pairingUrl}
-                onChange={(event) => setPairingUrl(event.currentTarget.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" && isImeComposing(event)) {
-                    event.preventDefault();
-                  }
-                }}
-              />
-            </div>
+            <PairingInvitationField
+              value={pairingUrl}
+              wordsSupported={Boolean(desktopBridge)}
+              pasted={pasted}
+              invalid={Boolean(errorMessage)}
+              describedBy={errorMessage ? "onboarding-pairing-error" : undefined}
+              disabled={isPairing}
+              onChange={(value) => {
+                setErrorMessage("");
+                setPairingUrl(value);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && isImeComposing(event)) event.preventDefault();
+              }}
+            />
             {errorMessage ? (
               <Alert id="onboarding-pairing-error" variant="error">
                 <AlertDescription>{errorMessage}</AlertDescription>
@@ -117,11 +104,7 @@ export function WelcomePairing({
                   className="group flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
                 >
                   <ChevronRightIcon className="size-3.5 group-data-panel-open:rotate-90" />
-                  {desktopBridge ? (
-                    <T>Need a pairing link or pairing words?</T>
-                  ) : (
-                    <T>Need a pairing link?</T>
-                  )}
+                  <T>Where do I get an invitation?</T>
                 </CollapsibleTrigger>
                 <Button type="submit" disabled={isPairing || pairingUrl.trim().length === 0}>
                   {isPairing
@@ -131,7 +114,7 @@ export function WelcomePairing({
               </div>
               <CollapsiblePanel>
                 <p className="pt-3 text-sm text-muted-foreground">
-                  <T>On the computer with your code:</T>
+                  <T>On the other computer, open Settings → Sharing & access → Add device.</T>
                 </p>
                 <InstallSupatermCommands command="supaterm pair --tailscale" className="mt-2" />
                 <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
@@ -142,14 +125,6 @@ export function WelcomePairing({
                     <code className="font-mono">supaterm pair --help</code>.
                   </T>
                 </p>
-                {desktopBridge ? (
-                  <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-                    <T>
-                      For four words to enter here, open Settings → Sharing & access on the other
-                      computer. Enable Encrypted Relay and choose Add device.
-                    </T>
-                  </p>
-                ) : null}
               </CollapsiblePanel>
             </Collapsible>
           </form>
