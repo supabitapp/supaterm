@@ -124,7 +124,12 @@ function EffectSelect({
         if (next !== null) onChange(next);
       }}
     >
-      <SelectTrigger size="sm" className="w-full sm:w-36" aria-label={label}>
+      <SelectTrigger
+        variant="ghost"
+        size="comfortable"
+        className="min-w-0 flex-1 @min-[32rem]/settings-row:w-40 @min-[32rem]/settings-row:flex-none"
+        aria-label={label}
+      >
         <SelectValue>{messages(EFFECT_LABELS[effect])}</SelectValue>
       </SelectTrigger>
       <SelectPopup align="end" alignItemWithTrigger={false}>
@@ -174,7 +179,16 @@ function SidePulseLightRow({
 
   return (
     <SettingsRow
-      title={title}
+      title={
+        <span className="flex flex-wrap items-baseline gap-x-2">
+          {title}
+          {showing ? (
+            <span className="text-xs font-normal text-muted-foreground">
+              <T>Showing now</T>
+            </span>
+          ) : null}
+        </span>
+      }
       description={messages(light.description)}
       resetAction={
         customized ? (
@@ -187,34 +201,31 @@ function SidePulseLightRow({
         ) : null
       }
       control={
-        <>
-          {showing ? (
-            <span className="text-xs text-muted-foreground">
-              <T>Showing now</T>
-            </span>
-          ) : null}
+        <div className="flex w-full flex-wrap items-center gap-2 @min-[32rem]/settings-row:w-auto">
           <SidePulseLedPreview ledState={light.state} settings={shown} fallbackColor={color} />
-          {sidePulseEffectUsesColor(effect) ? (
-            <SidePulseColorPicker
-              label={gt`${{ name: title }} color`}
-              color={color}
-              custom={settings.colors[light.state] !== null}
-              onPreview={setDraftColor}
-              onCommit={saveColor}
-              onClose={() => {
-                if (draftColor !== null) saveColor(draftColor);
-              }}
-              onReset={() => save({ color: null })}
+          <div className="flex min-w-0 grow basis-44 items-center gap-1 @min-[32rem]/settings-row:basis-auto">
+            {sidePulseEffectUsesColor(effect) ? (
+              <SidePulseColorPicker
+                label={gt`${{ name: title }} color`}
+                color={color}
+                custom={settings.colors[light.state] !== null}
+                onPreview={setDraftColor}
+                onCommit={saveColor}
+                onClose={() => {
+                  if (draftColor !== null) saveColor(draftColor);
+                }}
+                onReset={() => save({ color: null })}
+              />
+            ) : (
+              <span aria-hidden className="size-11 shrink-0 sm:size-10" />
+            )}
+            <EffectSelect
+              label={gt`${{ name: title }} effect`}
+              effect={effect}
+              onChange={(next) => save({ effect: next })}
             />
-          ) : (
-            <span aria-hidden className="size-8 shrink-0 sm:size-7" />
-          )}
-          <EffectSelect
-            label={gt`${{ name: title }} effect`}
-            effect={effect}
-            onChange={(next) => save({ effect: next })}
-          />
-        </>
+          </div>
+        </div>
       }
     />
   );
@@ -349,7 +360,7 @@ function SidePulseEjectGuardRow({ bridge }: { readonly bridge: DesktopSidePulseB
             </span>
           ) : null}
           <Button
-            size="sm"
+            size="comfortable"
             variant={installed ? "ghost-muted" : "outline"}
             disabled={pending}
             onClick={toggle}
@@ -374,6 +385,7 @@ function SidePulseSettingsPage({ bridge }: { readonly bridge: DesktopSidePulseBr
   const messages = useMessages();
   const settings = useClientSettings((current) => current.sidePulse);
   const state = useDesktopDeviceState(bridge);
+  const connection = searchableSetting("sidepulse-enabled");
   const summary = connectionSummary(settings.enabled, state, messages);
   const devices = settings.enabled && state?.enabled ? state.devices : [];
   const showing = devices.length > 0 ? (state?.preview ?? state?.ledState ?? null) : null;
@@ -382,9 +394,11 @@ function SidePulseSettingsPage({ bridge }: { readonly bridge: DesktopSidePulseBr
     <SettingsPageContainer>
       <SettingsSection id="sidepulse-connection" title={gt`Connection`}>
         <SettingsRow
-          {...searchableSetting("sidepulse-enabled")}
+          id={connection.id}
+          title={
+            devices.length > 0 ? devices.map((device) => device.name).join(", ") : connection.title
+          }
           description={summary.description}
-          status={devices.length > 0 ? devices.map((device) => device.name).join(", ") : null}
           control={
             <>
               {summary.label ? (
@@ -393,6 +407,7 @@ function SidePulseSettingsPage({ bridge }: { readonly bridge: DesktopSidePulseBr
                 </span>
               ) : null}
               <Switch
+                hitArea="comfortable"
                 checked={settings.enabled}
                 aria-label={gt`Enable SidePulse`}
                 onCheckedChange={(checked) => void updateSidePulseSettings({ enabled: checked })}
