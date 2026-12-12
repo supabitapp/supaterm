@@ -37,7 +37,12 @@ import {
 import { SettingsDisclosure } from "./SettingsDisclosure";
 import { isPinnedSectionBoundary, useSetEnvironmentPinned } from "../../hooks/useEnvironmentPin";
 import { isLocalEnvironmentDisabled } from "../../localEnvironment";
-import { resolvePairingShareValue, type DeviceInvitation, type PairingShare } from "./pairingUrls";
+import {
+  pairingMode,
+  resolvePairingShareValue,
+  type DeviceInvitation,
+  type PairingShare,
+} from "./pairingUrls";
 import { PairingLinkCreatedDialog } from "./PairingLinkCreatedDialog";
 import {
   applyWslEnableSelection,
@@ -796,7 +801,9 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
     irohRelayUrls: relayStatus?.irohRelayUrls,
     routes: [
       ...visibleDesktopAdvertisedEndpoints.flatMap((endpoint) =>
-        endpoint.status === "unavailable" ? [] : [endpoint.httpBaseUrl],
+        endpoint.status === "unavailable" || endpoint.id === "public-relay"
+          ? []
+          : [endpoint.httpBaseUrl],
       ),
       ...(accessServerConfig?.directEndpoints ?? []).map((endpoint) => endpoint.httpBaseUrl),
     ],
@@ -817,15 +824,13 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
   const defaultDesktopAdvertisedEndpointKey = defaultDesktopAdvertisedEndpoint
     ? endpointDefaultPreferenceKey(defaultDesktopAdvertisedEndpoint)
     : null;
-  const createdPairingClientConnected =
+  const createdPairingRedeemed =
     invitation?.subject !== undefined &&
-    desktopClientSessions.some(
-      (session) => session.connected && session.subject === invitation.subject,
-    );
+    desktopClientSessions.some((session) => session.subject === invitation.subject);
   const createdPairingShare = ((): PairingShare | null => {
     if (!invitation) return null;
-    if ("words" in invitation) {
-      return { kind: "words", value: invitation.words, qrUrl: invitation.pairingUrl };
+    if (invitation.kind === "words") {
+      return { kind: "words", value: invitation.words, qrUrl: invitation.qrUrl };
     }
     const routes = resolvePairingLinkRoutes(
       visibleDesktopAdvertisedEndpoints,
@@ -1459,7 +1464,7 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
                   <AuthorizedClientsHeaderAction
                     environmentId={accessEnvironmentId}
                     triggerRef={pairingLinkTriggerRef}
-                    relayEnabled={relayActive}
+                    mode={pairingMode(relayActive, relayStatus)}
                     delegatableScopes={currentSessionScopes ?? []}
                     mcpEnvironment={
                       accessServerConfig?.environment.capabilities.mcpApprovalCodes === true
@@ -1509,7 +1514,7 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
               }
               finalFocus={pairingLinkTriggerRef}
               result={createdPairingShare}
-              connected={createdPairingClientConnected}
+              redeemed={createdPairingRedeemed}
               onClose={() => setInvitationId(null)}
             />
           ) : null}

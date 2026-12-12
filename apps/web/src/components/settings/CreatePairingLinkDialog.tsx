@@ -42,7 +42,7 @@ import { Input } from "../ui/input";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Spinner } from "../ui/spinner";
 import { stackedThreadToast, toastManager } from "../ui/toast";
-import type { DeviceInvitation } from "./pairingUrls";
+import { invitationFromWords, type DeviceInvitation, type PairingMode } from "./pairingUrls";
 import { togglePairingScopeSelection } from "./ConnectionsSettings.logic";
 import { isImeComposing } from "~/lib/imeComposition";
 import { msg, T, useGT, useMessages } from "gt-react";
@@ -82,13 +82,13 @@ const PERMISSION_PRESETS = [
 export function CreatePairingLinkDialog({
   environmentId,
   triggerRef,
-  relayEnabled,
+  mode,
   delegatableScopes,
   onCreated,
 }: {
   readonly environmentId: EnvironmentId;
   readonly triggerRef: RefObject<HTMLButtonElement | null>;
-  readonly relayEnabled: boolean;
+  readonly mode: PairingMode;
   readonly delegatableScopes: ReadonlyArray<AuthEnvironmentScope>;
   readonly onCreated: (invitation: DeviceInvitation) => void;
 }) {
@@ -106,6 +106,7 @@ export function CreatePairingLinkDialog({
   const createPairingWords = useAtomCommand(authEnvironment.createPairingWords, {
     reportFailure: false,
   });
+  const revoke = useAtomCommand(authEnvironment.revokePairingLink);
   const canPrepareRelay = useAtomValue(
     serverEnvironment.prepareRelay.permissionAtom(environmentId),
   );
@@ -115,11 +116,17 @@ export function CreatePairingLinkDialog({
   const [label, setLabel] = useState("");
   const [preset, setPreset] = useState<(typeof PERMISSION_PRESETS)[number]["value"]>("standard");
   const [customScopes, setCustomScopes] = useState<ReadonlyArray<AuthGrantScope>>([]);
-  const [pending, setPending] = useState(false);
+  const [requestInFlight, setRequestInFlight] = useState<AbortController | null>(null);
+  const pending = requestInFlight !== null;
+  const close = () => {
+    requestInFlight?.abort();
+    setRequestInFlight(null);
+    setOpen(false);
+  };
   const selectedScopes = (preset === "custom" ? customScopes : PERMISSION_SCOPES[preset]).filter(
     (scope) => delegatableScopes.includes(scope),
   );
-  const canCreate = selectedScopes.length > 0 && (!relayEnabled || canPrepareRelay);
+  const canCreate = selectedScopes.length > 0 && (mode === "direct" || canPrepareRelay);
   const mayCreate = () =>
     !pending &&
     canCreate &&
@@ -132,37 +139,53 @@ export function CreatePairingLinkDialog({
 
   const createInvitation = async () => {
     if (!mayCreate()) return;
-    setPending(true);
+    const controller = new AbortController();
+    const { signal } = controller;
+    setRequestInFlight(controller);
     const request = { environmentId, input: access() };
     const result = await settlePromise(async () => {
       let relay: RelayConnectionInfo | undefined;
-      if (relayEnabled) {
+      if (mode === "words") {
         const words = await createPairingWords(request);
         if (words._tag === "Failure") {
           if (isAtomCommandInterrupted(words)) return;
           throw squashAtomCommandFailure(words);
         }
         if (words.value) {
-          setOpen(false);
-          onCreated(words.value);
-          return;
+          const invitation = invitationFromWords(words.value);
+          if (invitation && !signal.aborted) {
+            setOpen(false);
+            onCreated(invitation);
+            return;
+          }
+          const revoked = await revoke({ environmentId, input: { id: words.value.id } });
+          if (revoked._tag === "Failure") return;
         }
-        const prepared = await prepareRelay({ environmentId, input: {} });
+      }
+      if (signal.aborted) return;
+      if (mode !== "direct") {
+        const prepared = await prepareRelay({ environmentId, input: {} }, { signal });
         if (prepared._tag === "Failure") {
           if (isAtomCommandInterrupted(prepared)) return;
           throw squashAtomCommandFailure(prepared);
         }
         relay = prepared.value;
       }
+      if (signal.aborted) return;
       const created = await createPairingCredential(request);
       if (created._tag === "Failure") {
         if (isAtomCommandInterrupted(created)) return;
         throw squashAtomCommandFailure(created);
       }
+      if (signal.aborted) {
+        await revoke({ environmentId, input: { id: created.value.id } });
+        return;
+      }
       setOpen(false);
-      onCreated(relay ? { ...created.value, relay } : created.value);
+      onCreated({ ...created.value, kind: "credential", ...(relay ? { relay } : {}) });
     });
-    setPending(false);
+    if (signal.aborted) return;
+    setRequestInFlight(null);
     if (result._tag === "Failure") {
       const error = squashAtomCommandFailure(result);
       toastManager.add(
@@ -182,13 +205,11 @@ export function CreatePairingLinkDialog({
     <Dialog
       open={open}
       onOpenChange={(nextOpen) => {
-        if (pending) return;
-        if (nextOpen) {
-          setLabel("");
-          setPreset("standard");
-          setCustomScopes([]);
-        }
-        setOpen(nextOpen);
+        if (!nextOpen) return close();
+        setLabel("");
+        setPreset("standard");
+        setCustomScopes([]);
+        setOpen(true);
       }}
     >
       <DialogTrigger
@@ -199,17 +220,17 @@ export function CreatePairingLinkDialog({
           </Button>
         }
       />
-      <DialogPopup
-        className="max-w-md"
-        showCloseButton={!pending}
-        initialFocus={canCreate ? createButtonRef : undefined}
-      >
+      <DialogPopup className="max-w-md" initialFocus={canCreate ? createButtonRef : undefined}>
         <DialogHeader>
           <DialogTitle>
             <T>Add a device</T>
           </DialogTitle>
           <DialogDescription>
-            <T>Choose what this device can access. The invitation works once.</T>
+            {mode === "words" ? (
+              <T>This one-time invitation replaces the previous QR code and four words.</T>
+            ) : (
+              <T>Choose what this device can access. The invitation works once.</T>
+            )}
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>
@@ -316,12 +337,7 @@ export function CreatePairingLinkDialog({
           </div>
         </DialogPanel>
         <DialogFooter variant="bare">
-          <Button
-            size="comfortable"
-            variant="outline"
-            disabled={pending}
-            onClick={() => setOpen(false)}
-          >
+          <Button size="comfortable" variant="outline" onClick={close}>
             <T>Cancel</T>
           </Button>
           <Button

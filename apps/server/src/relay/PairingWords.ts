@@ -8,11 +8,13 @@ import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
 import * as PairingGrantStore from "../auth/PairingGrantStore.ts";
+import * as DirectEndpoints from "../environment/DirectEndpoints.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as IrohHost from "../iroh/IrohHost.ts";
 import type * as ManagedLimits from "../policy/managedLimits.ts";
@@ -46,6 +48,7 @@ const make = Effect.gen(function* () {
   const auth = yield* EnvironmentAuth.EnvironmentAuth;
   const links = yield* PairingGrantStore.PairingGrantStore;
   const environment = yield* ServerEnvironment.ServerEnvironment;
+  const endpoints = yield* DirectEndpoints.DirectEndpoints;
   const host = yield* IrohHost.IrohHost;
   const relay = yield* RelayAccess.RelayAccess;
   const runFork = Effect.runForkWith(yield* Effect.context<never>());
@@ -54,12 +57,14 @@ const make = Effect.gen(function* () {
     function* (input) {
       yield* relay.prepareIroh;
       const environmentId = yield* environment.getEnvironmentId;
+      const routes = yield* endpoints.resolveAvailable();
       const issued = yield* auth.issuePairingCredential(input);
       const revoke = auth.revokePairingLink(issued.id).pipe(Effect.ignore);
       const now = yield* DateTime.now;
       const prepared = yield* relay.irohConnection.pipe(Effect.tapError(() => revoke));
       const pairingUrl = buildPairingUrl(prepared.relayEndpoint, issued.credential, {
         environmentId,
+        routes: routes.map((route) => route.httpBaseUrl),
         relayUrl: prepared.relayUrl,
         irohRelayUrls: prepared.irohRelayUrls,
       });
@@ -72,15 +77,27 @@ const make = Effect.gen(function* () {
           Effect.tapError(() => revoke),
           Effect.mapError((cause) => new PairingWordsOfferError({ cause })),
         );
-      const ended = Effect.promise(() => offer.outcome).pipe(
-        Effect.flatMap((outcome) => (outcome === "paired" ? Effect.void : revoke)),
-      );
-      const linkGone = links.streamChanges.pipe(
+      const watcher = yield* links.streamChanges.pipe(
         Stream.filter((change) => change.type === "pairingLinkRemoved" && change.id === issued.id),
         Stream.runHead,
         Effect.andThen(Effect.sync(offer.cancel)),
+        Effect.forkDetach({ startImmediately: true }),
       );
-      runFork(Effect.raceFirst(ended, linkGone));
+      runFork(
+        Effect.promise(() => offer.outcome).pipe(
+          Effect.flatMap((outcome) => (outcome === "paired" ? Effect.void : revoke)),
+          Effect.ensuring(Fiber.interrupt(watcher)),
+        ),
+      );
+      const active = yield* auth
+        .listPairingLinks()
+        .pipe(Effect.tapError(() => Effect.sync(offer.cancel)));
+      if (!active.some((link) => link.id === issued.id)) {
+        offer.cancel();
+        return yield* new EnvironmentAuth.ServerAuthPairingLinkCreationError({
+          cause: "Pairing link was removed during publication",
+        });
+      }
       return {
         id: issued.id,
         words: offer.words,

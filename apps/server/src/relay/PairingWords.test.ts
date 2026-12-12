@@ -10,6 +10,7 @@ import * as PubSub from "effect/PubSub";
 import * as Stream from "effect/Stream";
 import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
 import * as PairingGrantStore from "../auth/PairingGrantStore.ts";
+import * as DirectEndpoints from "../environment/DirectEndpoints.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as IrohHelper from "../iroh/IrohHelper.ts";
 import * as IrohHost from "../iroh/IrohHost.ts";
@@ -20,7 +21,7 @@ const relayEndpoint = `https://${"ab".repeat(16)}.${"cd".repeat(16)}.relay.supat
 const environmentId = EnvironmentId.make("5ac8b8ea-d13c-4aff-9fe3-19fec293989d");
 
 const makeFixture = Effect.fn("PairingWordsTest.fixture")(function* (
-  failure?: "offer" | "disconnected",
+  failure?: "offer" | "disconnected" | "revoked",
 ) {
   const offered: Array<{ readonly payload: string; readonly ttlMs: number }> = [];
   const revoked = yield* Deferred.make<string>();
@@ -29,7 +30,12 @@ const makeFixture = Effect.fn("PairingWordsTest.fixture")(function* (
   const watching = yield* Deferred.make<void>();
   const outcome = Promise.withResolvers<IrohOfferOutcome>();
   const now = yield* DateTime.now;
+  const resolve = () =>
+    Effect.succeed([{ kind: "lan" as const, httpBaseUrl: "http://192.168.0.5:3773/" }]);
   const layer = PairingWords.layer.pipe(
+    Layer.provide(
+      Layer.succeed(DirectEndpoints.DirectEndpoints, { resolve, resolveAvailable: resolve }),
+    ),
     Layer.provide(
       Layer.mock(RelayAccess.RelayAccess, {
         prepareIroh: Effect.void,
@@ -52,6 +58,20 @@ const makeFixture = Effect.fn("PairingWordsTest.fixture")(function* (
             subject: "one-time-token:link-1",
             expiresAt: DateTime.add(now, { minutes: 5 }),
           }),
+        listPairingLinks: () =>
+          Effect.succeed(
+            failure === "revoked"
+              ? []
+              : [
+                  {
+                    id: "link-1",
+                    subject: "one-time-token:link-1",
+                    scopes: [],
+                    createdAt: now,
+                    expiresAt: DateTime.add(now, { minutes: 5 }),
+                  },
+                ],
+          ),
         revokePairingLink: (id) => Deferred.succeed(revoked, id),
       }),
     ),
@@ -107,6 +127,7 @@ it.effect("returns the same one-time link for scanning and for proving the words
     expect(resolveRemotePairingTarget({ pairingUrl: test.offered[0]!.payload })).toMatchObject({
       credential: "3FQYDZX6DL98",
       httpBaseUrl: relayEndpoint,
+      routes: ["http://192.168.0.5:3773/"],
       environmentId,
       irohRelayUrls: ["https://iroh.supaterm.com/"],
     });
@@ -161,4 +182,17 @@ it.effect.each(["offer", "disconnected"] as const)(
       );
       expect(yield* Deferred.await(test.revoked)).toBe("link-1");
     }),
+);
+
+it.effect("cancels an offer if its grant was revoked during publication", () =>
+  Effect.gen(function* () {
+    const test = yield* makeFixture("revoked");
+    const result = yield* PairingWords.PairingWords.pipe(
+      Effect.flatMap((service) => service.create({})),
+      Effect.provide(test.layer),
+      Effect.result,
+    );
+    expect(result._tag).toBe("Failure");
+    expect(yield* Deferred.isDone(test.cancelled)).toBe(true);
+  }),
 );

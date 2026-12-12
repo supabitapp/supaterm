@@ -45,12 +45,8 @@ import { Button } from "../ui/button";
 import { InlineConfirmTooltip } from "../InlineConfirm";
 import { Textarea } from "../ui/textarea";
 import { parseRelayAddress } from "@supaterm/shared/relay/protocol";
-import type { DeviceInvitation } from "./pairingUrls";
-import {
-  buildPairingUrl,
-  getPairingTokenFromUrl,
-  type PairingRouteHints,
-} from "@supaterm/shared/remote";
+import type { DeviceInvitation, PairingMode } from "./pairingUrls";
+import { buildPairingUrl, type PairingRouteHints } from "@supaterm/shared/remote";
 import {
   type ServerClientSessionRecord,
   type ServerPairingLinkRecord,
@@ -203,17 +199,12 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
 }: PairingLinkListRowProps) {
   const messages = useMessages();
   const gt = useGT();
-  const words = invitation && "words" in invitation ? invitation : undefined;
-  const credential =
-    invitation && "credential" in invitation
-      ? invitation.credential
-      : words?.pairingUrl
-        ? getPairingTokenFromUrl(new URL(words.pairingUrl))
-        : undefined;
+  const words = invitation?.kind === "words" ? invitation : undefined;
+  const credential = invitation?.credential;
   const { endpoints, pairingHints } = resolvePairingLinkRoutes(
     advertisedEndpoints,
     currentPairingHints,
-    invitation && "relay" in invitation ? invitation.relay : undefined,
+    invitation?.kind === "credential" ? invitation.relay : undefined,
     relaySettings,
   );
   const nowMs = useNowSecond();
@@ -284,12 +275,16 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
   const [copiedValue, setCopiedValue] = useState<string | null>(null);
   const { copyToClipboard, isCopied } = useCopyToClipboard<{
     value: string;
-    kind: "code" | "link";
+    kind: "code" | "link" | "relay";
   }>({
     onCopy: ({ value }) => setCopiedValue(value),
     onError: (error, { value, kind }) => {
       // Captured per attempt so concurrent copies cannot make the dialog
       // reveal a different value than the one that failed.
+      if (kind === "relay") {
+        toastManager.add({ type: "error", title: gt`Clipboard copy unavailable` });
+        return;
+      }
       setFailedCopyValue(value);
       setIsRevealDialogOpen(true);
       toastManager.add(
@@ -306,7 +301,7 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
     },
   });
 
-  const copyPairingValue = (value: string, kind: "code" | "link") => {
+  const copyPairingValue = (value: string, kind: "code" | "link" | "relay") => {
     copyToClipboard(value, { value, kind });
   };
 
@@ -366,11 +361,20 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
             </p>
           ) : null}
         </div>
-        <div className="flex w-full shrink-0 items-center gap-2 sm:w-auto sm:justify-end">
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
           {relayInvitation ? (
             <Button size="xs" variant="outline" onClick={() => onShowInvitation(pairingLink.id)}>
               <QrCodeIcon aria-hidden />
               <T>Share</T>
+            </Button>
+          ) : null}
+          {words && canCopyToClipboard ? (
+            <Button
+              size="xs"
+              variant="outline"
+              onClick={() => copyPairingValue(words.qrUrl, "relay")}
+            >
+              {isCopied && copiedValue === words.qrUrl ? gt`Copied` : gt`Copy for Supaterm`}
             </Button>
           ) : null}
           {qrPairingUrl && (canCopyToClipboard || relayInvitation) ? (
@@ -650,7 +654,7 @@ const ConnectedClientListRow = memo(function ConnectedClientListRow({
 type AuthorizedClientsHeaderActionProps = {
   environmentId: EnvironmentId;
   triggerRef: RefObject<HTMLButtonElement | null>;
-  relayEnabled: boolean;
+  mode: PairingMode;
   onCreated: (invitation: DeviceInvitation) => void;
   clientSessions: ReadonlyArray<ServerClientSessionRecord> | null;
   isRevokingOtherClients: boolean;
@@ -663,7 +667,7 @@ type AuthorizedClientsHeaderActionProps = {
 export const AuthorizedClientsHeaderAction = memo(function AuthorizedClientsHeaderAction({
   environmentId,
   triggerRef,
-  relayEnabled,
+  mode,
   onCreated,
   clientSessions,
   isRevokingOtherClients,
@@ -705,7 +709,7 @@ export const AuthorizedClientsHeaderAction = memo(function AuthorizedClientsHead
         <CreatePairingLinkDialog
           environmentId={environmentId}
           triggerRef={triggerRef}
-          relayEnabled={relayEnabled}
+          mode={mode}
           delegatableScopes={delegatableScopes}
           onCreated={onCreated}
         />

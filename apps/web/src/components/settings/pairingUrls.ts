@@ -1,22 +1,42 @@
 import type {
   AuthPairingCredentialResult,
   RelayConnectionInfo,
+  RelayHostStatus,
   RelayPairingWords,
 } from "@supaterm/contracts";
 import { parseRelayAddress } from "@supaterm/shared/relay/protocol";
-import { buildPairingUrl, type PairingRouteHints } from "@supaterm/shared/remote";
+import {
+  buildPairingUrl,
+  resolveRemotePairingTarget,
+  type PairingRouteHints,
+} from "@supaterm/shared/remote";
 import { isLoopbackHostname } from "../../environments/primary/target";
 
-export type DeviceInvitation =
-  | RelayPairingWords
-  | (AuthPairingCredentialResult & { readonly relay?: RelayConnectionInfo });
+export type DeviceInvitation = AuthPairingCredentialResult &
+  (
+    | { readonly kind: "words"; readonly words: string; readonly qrUrl: string }
+    | { readonly kind: "credential"; readonly relay?: RelayConnectionInfo }
+  );
+
+export function pairingMode(enabled: boolean, status: RelayHostStatus | null) {
+  if (!enabled) return "direct";
+  return status?.state === "registered" && !status.irohRelayUrls ? "relay" : "words";
+}
+
+export type PairingMode = ReturnType<typeof pairingMode>;
+
+export function invitationFromWords(offer: RelayPairingWords): DeviceInvitation | null {
+  if (!offer.pairingUrl) return null;
+  const { credential } = resolveRemotePairingTarget({ pairingUrl: offer.pairingUrl });
+  return { ...offer, kind: "words", credential, qrUrl: offer.pairingUrl };
+}
 
 export type PairingShare =
   | ReturnType<typeof resolvePairingShareValue>
   | {
       readonly kind: "words";
       readonly value: string;
-      readonly qrUrl: string | undefined;
+      readonly qrUrl: string;
     };
 
 export function resolvePairingShareValue(

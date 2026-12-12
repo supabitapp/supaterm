@@ -24,7 +24,7 @@ it("creates the link when Enter is pressed in the device name field", async () =
     <CreatePairingLinkDialog
       environmentId={EnvironmentId.make("local")}
       triggerRef={createRef()}
-      relayEnabled={false}
+      mode="direct"
       delegatableScopes={[...AuthStandardClientScopes]}
       onCreated={() => {}}
     />,

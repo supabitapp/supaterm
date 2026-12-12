@@ -35,14 +35,14 @@ export function PairingLinkCreatedDialog({
   result,
   expiresAt,
   listed,
-  connected,
+  redeemed,
   onClose,
   finalFocus,
 }: {
   readonly result: PairingShare;
   readonly expiresAt: DateTime.Utc;
   readonly listed: boolean | undefined;
-  readonly connected: boolean;
+  readonly redeemed: boolean;
   readonly onClose: () => void;
   readonly finalFocus: RefObject<HTMLButtonElement | null>;
 }) {
@@ -56,13 +56,13 @@ export function PairingLinkCreatedDialog({
   const ended = expired || (seen && listed === false);
   const copyButtonRef = useRef<HTMLButtonElement | null>(null);
   const notifiedRef = useRef(false);
-  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- closes the dialog and shows the success toast once, when the server reports the paired device connected
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- closes the dialog and shows the success toast once, when the server issues the paired device a session
   useEffect(() => {
-    if (!connected || notifiedRef.current) return;
+    if (!redeemed || notifiedRef.current) return;
     notifiedRef.current = true;
     onClose();
-    toastManager.add({ type: "success", title: m(msg("Device connected successfully")) });
-  }, [connected, onClose]);
+    toastManager.add({ type: "success", title: m(msg("Device paired")) });
+  }, [redeemed, onClose]);
   const { copyToClipboard, isCopied } = useCopyToClipboard({
     target: {
       target: "pairing link or code",
@@ -87,11 +87,9 @@ export function PairingLinkCreatedDialog({
     relay: gt`Copy for Supaterm`,
   }[kind];
   const instructions = () => {
-    if (ended) return gt`Create a new invitation to connect this device.`;
+    if (ended) return gt`This invitation has been used or closed.`;
     if (kind === "words") {
-      return qrUrl
-        ? gt`In Supaterm, open Add environment. Scan the QR code with your phone or enter the four words.`
-        : gt`In the Supaterm desktop or mobile app on your other device, open Add environment and enter these words.`;
+      return gt`In Supaterm, open Add environment. Scan the QR code with your phone or enter the four words.`;
     }
     if (kind === "relay")
       return gt`In Supaterm, open Add environment and scan the QR code or paste the invitation.`;
@@ -108,7 +106,7 @@ export function PairingLinkCreatedDialog({
       <DialogPopup className="max-w-md" finalFocus={finalFocus} initialFocus={copyButtonRef}>
         <DialogHeader>
           <DialogTitle>
-            {expired ? gt`Expired` : ended ? gt`Unavailable` : gt`Connect a device`}
+            {expired ? gt`Expired` : ended ? gt`Invitation closed` : gt`Connect a device`}
           </DialogTitle>
           <DialogDescription>{instructions()}</DialogDescription>
         </DialogHeader>
