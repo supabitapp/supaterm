@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-mode="${1:-apply}"
+mode="${1:?missing mode}"
 files="$(cd "$(dirname "$0")" && pwd)/files"
 
 hostname="${2:?missing relay hostname}"
-[[ "$hostname" =~ ^[a-z0-9.-]+$ ]] || exit 2
 sed -i "s/@HOSTNAME@/$hostname/g" "$files/etc/iroh-relay/config.toml"
 
 iroh_version=v1.7.0

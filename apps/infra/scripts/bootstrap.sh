@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-region=eu-north-1
+state_region=eu-north-1
 relay_regions="$(jq -c 'keys' "$(dirname "$0")/../relays.json")"
 repo=supabitapp/supaterm
 account="$(aws sts get-caller-identity --query Account --output text)"
@@ -11,11 +11,11 @@ oidc_arn="arn:aws:iam::$account:oidc-provider/$oidc_host"
 subject_prefix="$(gh api "repos/$repo/actions/oidc/customization/sub" --jq '.sub_claim_prefix // empty')"
 subject_prefix="${subject_prefix:-repo:$repo}"
 
-if ! aws s3api head-bucket --bucket "$bucket" --region "$region" >/dev/null 2>&1; then
-  aws s3api create-bucket --bucket "$bucket" --region "$region" \
-    --create-bucket-configuration "LocationConstraint=$region" >/dev/null
+if ! aws s3api head-bucket --bucket "$bucket" --region "$state_region" >/dev/null 2>&1; then
+  aws s3api create-bucket --bucket "$bucket" --region "$state_region" \
+    --create-bucket-configuration "LocationConstraint=$state_region" >/dev/null
 fi
-aws s3api put-bucket-versioning --bucket "$bucket" --region "$region" \
+aws s3api put-bucket-versioning --bucket "$bucket" --region "$state_region" \
   --versioning-configuration Status=Enabled
 
 if ! aws iam get-open-id-connect-provider --open-id-connect-provider-arn "$oidc_arn" >/dev/null 2>&1; then
@@ -109,4 +109,4 @@ ensure_role supaterm-infra-github "GitHub Actions deploys apps/infra" "$deploy_p
   environment:infra environment:infra-drift
 ensure_role supaterm-infra-github-preview "GitHub Actions previews apps/infra" "$preview_permissions" \
   pull_request
-echo "state:  s3://$bucket?region=$region"
+echo "state:  s3://$bucket?region=$state_region"

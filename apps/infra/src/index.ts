@@ -30,7 +30,7 @@ const boxHash = (): string => {
 
 const revision = boxHash();
 
-function createRelay(region: string, hostname: string) {
+function createRelay(region: string, hostname: string, previous?: command.local.Command) {
   const id = `iroh-${region}`;
   const instance = new aws.lightsail.Instance(
     id,
@@ -75,7 +75,7 @@ function createRelay(region: string, hostname: string) {
       environment: { IROH_INSTANCE: instance.name, AWS_REGION: region },
       triggers: [revision, instance.arn],
     },
-    { dependsOn: [attachment, ports] },
+    { dependsOn: [attachment, ports, ...(previous ? [previous] : [])] },
   );
 
   const ipv6 = instance.ipv6Addresses.apply(([address]) => {
@@ -90,12 +90,19 @@ function createRelay(region: string, hostname: string) {
     );
 
   return {
-    region,
-    ipv4: record("A", attachment.ipAddress).content,
-    ipv6: record("AAAA", ipv6).content,
+    converge,
+    address: {
+      region,
+      ipv4: record("A", attachment.ipAddress).content,
+      ipv6: record("AAAA", ipv6).content,
+    },
   };
 }
 
-export const addresses = Object.fromEntries(
-  Object.entries(relays).map(([region, hostname]) => [hostname, createRelay(region, hostname)]),
-);
+export const addresses: Record<string, ReturnType<typeof createRelay>["address"]> = {};
+let previous: command.local.Command | undefined;
+for (const [region, hostname] of Object.entries(relays)) {
+  const relay = createRelay(region, hostname, previous);
+  addresses[hostname] = relay.address;
+  previous = relay.converge;
+}

@@ -2,16 +2,27 @@
 set -euo pipefail
 
 mode="${1:-check}"
-case "$mode" in apply | check) ;; *) echo "usage: converge.sh [apply|check]" >&2; exit 2 ;; esac
-relays="$(dirname "$0")/../relays.json"
-if [ -z "${IROH_INSTANCE:-}" ]; then
-  jq -er 'to_entries[] | [.key, .value] | @tsv' "$relays" | while read -r region instance; do
-    AWS_REGION="$region" IROH_INSTANCE="$instance" "$0" "$mode" </dev/null
-  done
-  exit 0
+if [[ "$mode" != check && "$mode" != apply ]] || [ "$#" -gt 2 ]; then
+  echo "usage: converge.sh [check|apply] [hostname]" >&2
+  exit 2
 fi
-instance="$IROH_INSTANCE"
-[[ "$instance" =~ ^[a-z0-9.-]+$ ]] || exit 2
+relays="$(dirname "$0")/../relays.json"
+if [ "$#" -lt 2 ] && [ -z "${IROH_INSTANCE:-}" ]; then
+  hosts="$(jq -er '.[]' "$relays")"
+  status=0
+  while read -r host; do
+    "$0" "$mode" "$host" </dev/null || status=$?
+    [ "$status" = 0 ] || [ "$mode" = check ] || exit "$status"
+  done <<<"$hosts"
+  exit "$status"
+fi
+instance="${2-${IROH_INSTANCE:-}}"
+if ! [[ "$instance" =~ ^[a-z0-9.-]+$ ]] ||
+  ! AWS_REGION="$(jq -er --arg host "$instance" 'to_entries[] | select(.value == $host) | .key' "$relays")"; then
+  echo "Unknown relay hostname: $instance" >&2
+  exit 2
+fi
+export AWS_REGION
 echo "$AWS_REGION $instance"
 box="$(cd "$(dirname "$0")/../box" && pwd)"
 export COPYFILE_DISABLE=1
