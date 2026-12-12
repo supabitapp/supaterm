@@ -1,4 +1,5 @@
 import {
+  isProviderUsageAllowed,
   providerInstanceConfigEnabledFlag,
   ProviderInstanceId,
   type ProviderInstanceConfig,
@@ -374,7 +375,7 @@ const buildEntry = Effect.fn("ProviderInstanceRegistry.buildEntry")(function* <R
   }
 
   const childScope = yield* Scope.fork(parentScope);
-  let usageAccess = entry.usageAccess === "allowed";
+  let usageAccess = isProviderUsageAllowed(entry);
 
   const createResult = yield* driver
     .create({
@@ -383,7 +384,7 @@ const buildEntry = Effect.fn("ProviderInstanceRegistry.buildEntry")(function* <R
       accentColor: entry.accentColor,
       environment: secrets.environment,
       enabled,
-      usageAccess: Effect.sync(() => usageAccess),
+      usageAccess: Effect.sync(() => enabled && usageAccess),
       config:
         secrets.config.length === 0
           ? typedConfig
@@ -424,7 +425,7 @@ const buildEntry = Effect.fn("ProviderInstanceRegistry.buildEntry")(function* <R
   );
   const setLiveEntry = (next: ProviderInstanceConfig) => {
     setPresentation(next);
-    usageAccess = next.usageAccess === "allowed";
+    usageAccess = isProviderUsageAllowed(next);
   };
   return {
     kind: "live" as const,
@@ -527,7 +528,7 @@ const makeReconcile = <R>(input: {
             existing.setPresentation(entry);
             builtEntries.set(instanceId, { ...existing, entry });
             presentationChanged = true;
-            if (existing.entry.usageAccess !== entry.usageAccess) {
+            if (isProviderUsageAllowed(existing.entry) !== isProviderUsageAllowed(entry)) {
               const { snapshot } = existing.instance;
               // The user changed access, so read now instead of waiting out a provider's interval.
               yield* (snapshot.refreshUsage?.({ fresh: true }) ?? snapshot.refresh).pipe(

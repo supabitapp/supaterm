@@ -623,7 +623,7 @@ describe("ProviderInstanceRegistry — multi-instance codex slice", () => {
 
   const makeClaudeResetRegistry = (
     claim: { result: string; usageFailsAfterClaim: boolean },
-    usageAccess: "allowed" | undefined,
+    usageAccess?: "denied",
   ) =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -687,7 +687,7 @@ describe("ProviderInstanceRegistry — multi-instance codex slice", () => {
 
   const redeemClaudeReset = (claim: { result: string; usageFailsAfterClaim: boolean }) =>
     Effect.gen(function* () {
-      const { registry, instanceId } = yield* makeClaudeResetRegistry(claim, "allowed");
+      const { registry, instanceId } = yield* makeClaudeResetRegistry(claim);
       const instance = yield* registry.getInstance(instanceId);
       expect(instance).toBeDefined();
       const before = yield* instance!.snapshot.refresh;
@@ -702,12 +702,12 @@ describe("ProviderInstanceRegistry — multi-instance codex slice", () => {
     );
 
   it.live.skipIf(windowsHost)(
-    "reads Claude's sign-in for its organization and reset credits only once usage access is allowed",
+    "respects denied Claude usage access until restored to the default",
     () =>
       Effect.gen(function* () {
         const { registry, mutator, instanceId, entry, usageReads } = yield* makeClaudeResetRegistry(
           { result: "reset", usageFailsAfterClaim: false },
-          undefined,
+          "denied",
         );
         const instance = yield* registry.getInstance(instanceId);
         const before = yield* instance!.snapshot.refresh;
@@ -723,7 +723,8 @@ describe("ProviderInstanceRegistry — multi-instance codex slice", () => {
         expect(limitsOnly.auth.workspaceId).toBeUndefined();
         expect(usageReads()).toBe(0);
 
-        yield* mutator.reconcile({ [instanceId]: { ...entry, usageAccess: "allowed" } });
+        const { usageAccess: _access, ...restored } = entry;
+        yield* mutator.reconcile({ [instanceId]: restored });
         // Granting access keeps the running instance, so its sessions survive.
         expect(yield* registry.getInstance(instanceId)).toBe(instance);
         const after = yield* instance!.snapshot.refresh;

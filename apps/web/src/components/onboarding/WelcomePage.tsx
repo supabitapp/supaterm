@@ -24,7 +24,6 @@ import {
   isManagedDriverAllowed,
   ProviderDriverKind,
   ThreadId,
-  withProviderUsageAccess,
 } from "@supaterm/contracts";
 import { Link, useBlocker } from "@tanstack/react-router";
 import * as Schema from "effect/Schema";
@@ -849,7 +848,6 @@ function AgentLogoStack({
   );
 }
 
-/** Asks before reading agent history: one click finds projects and can also allow usage stats. */
 function FindProjectsSection({
   environmentId,
   disabled,
@@ -862,32 +860,6 @@ function FindProjectsSection({
   const gt = useGT();
   const { label: importSourcesLabel, count: importSourceCount } =
     useImportSourcesLabel(environmentId);
-  const { providers, serverConfig } = useWelcomeAgents(environmentId);
-  const persistProviderInstance = usePersistEnvironmentProviderInstanceMutation(environmentId);
-  const [includeUsage, setIncludeUsage] = useState(true);
-  const usageCheckboxId = `welcome-usage-access-${environmentId}`;
-  const find = async () => {
-    onFind();
-    if (!includeUsage || !serverConfig) return;
-    const results = await Promise.all(
-      (providers ?? []).flatMap((provider) => {
-        if (!provider.enabled || !isImportSource(provider.driver)) return [];
-        const instance = serverConfig.settings.providerInstances[provider.instanceId];
-        if (instance?.usageAccess !== undefined) return [];
-        return [
-          persistProviderInstance({
-            operation: "upsert",
-            instanceId: provider.instanceId,
-            instance: withProviderUsageAccess(instance, provider.driver, "allowed"),
-          }),
-        ];
-      }),
-    );
-    // Discovery goes ahead either way; Usage asks again for any agent that did not save.
-    if (results.some((result) => result._tag === "Failure" && !isAtomCommandInterrupted(result))) {
-      toastManager.add({ type: "error", title: gt`Could not save usage access` });
-    }
-  };
   if (importSourceCount === 0) return null;
   return (
     <WelcomeSection title={gt`Projects`}>
@@ -906,25 +878,10 @@ function FindProjectsSection({
             </T>
           </span>
         </span>
-        <Button size="sm" variant="outline" disabled={disabled} onClick={() => void find()}>
+        <Button size="sm" variant="outline" disabled={disabled} onClick={onFind}>
           <T>Find my projects</T>
         </Button>
       </div>
-      <label htmlFor={usageCheckboxId} className="flex items-center gap-3 py-1 ps-8 text-xs">
-        <RowIcon>
-          <Checkbox
-            id={usageCheckboxId}
-            checked={includeUsage}
-            disabled={disabled}
-            onCheckedChange={(checked) => setIncludeUsage(Boolean(checked))}
-          />
-        </RowIcon>
-        <span className="text-muted-foreground">
-          <T>
-            Also show my usage stats from these agents, which can read their sign-in to check limits
-          </T>
-        </span>
-      </label>
     </WelcomeSection>
   );
 }

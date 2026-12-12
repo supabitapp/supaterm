@@ -37,7 +37,7 @@ Once projects open, **Extras** offers optional features you can turn off later i
 
 ## Projects and conversation import
 
-Select **Find my projects** to scan directories used by Claude Code, Codex, and Pi (turn on Pi under **Add more agents** to include Pi sessions). Leave **Also show my usage stats from these agents** checked to include them in [Usage](./usage.md).
+Select **Find my projects** to scan directories used by Claude Code, Codex, and Pi (turn on Pi under **Add more agents** to include Pi sessions).
 
 - Git repositories active in the last 30 days with at least three conversations are pre-selected (excluding already-added projects, Codex scratch directories, and `Downloads`). Use **Review all** to customize the selection.
 - Conversations active in the last 30 days are imported so you can continue them in Supaterm. A Pi conversation imports the branch Pi reopens.

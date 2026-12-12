@@ -204,8 +204,7 @@ const makeWithCursor = (read: CursorAccountReader.CursorAccountReader["Service"]
     };
   });
 
-// Usage reads only enabled instances the user allowed; most cases test reading, so they grant both.
-const grantUsageAccess = (
+const enableTestInstances = (
   settings: Parameters<typeof ServerSettings.layerTest>[0],
 ): Parameters<typeof ServerSettings.layerTest>[0] =>
   settings?.providerInstances === undefined
@@ -215,12 +214,11 @@ const grantUsageAccess = (
         providerInstances: Object.fromEntries(
           Object.entries(settings.providerInstances).map(([id, instance]) => [
             id,
-            { enabled: true, usageAccess: "allowed", ...instance },
+            { enabled: true, ...instance },
           ]),
         ),
       };
 
-// Usage never reads an unconfigured default instance, so cases that read one add it explicitly.
 const withDefaultInstances = <S extends { readonly providerInstances: object }>(
   settings: S,
   ...drivers: ReadonlyArray<string>
@@ -271,7 +269,7 @@ const layerService = (input: {
     Layer.provideMerge(Layer.succeed(HostProcess.Platform, input.platform ?? "linux")),
     Layer.provideMerge(Layer.succeed(HostProcess.Hostname, input.hostname ?? "usage-test-host")),
     Layer.provideMerge(Layer.succeed(HostProcess.HomeDirectory, input.home)),
-    Layer.provideMerge(ServerSettings.layerTest(grantUsageAccess(input.settings))),
+    Layer.provideMerge(ServerSettings.layerTest(enableTestInstances(input.settings))),
     Layer.provideMerge(
       Layer.succeed(
         HttpClient.HttpClient,
@@ -1624,14 +1622,12 @@ describe("UsageService", () => {
         ),
       );
       const summary = yield* service.readSummary(WINDOW);
-      // claude-work is disabled, so its 7 tokens are neither read nor offered for access.
       assert.strictEqual(totalOutputTokens(summary), 52);
       assert.isFalse(
         summary.sources.some(
           (source) => source.fingerprint.resolvedHomePath === NodePath.join(claudeHome, "projects"),
         ),
       );
-      assert.deepStrictEqual(summary.accessRequests, []);
       yield* Effect.promise(() =>
         NodeFSP.rename(
           NodePath.join(codexHome, "sessions", "rollout.jsonl"),
@@ -1659,55 +1655,60 @@ describe("UsageService", () => {
     }),
   );
 
-  it.effect("asks before reading an enabled instance's history and reads it once allowed", () =>
+  it.effect("includes enabled history by default and honors usage access changes", () =>
     Effect.gen(function* () {
       const { transcript, settings, home } = yield* setup;
       yield* Effect.promise(() => NodeFSP.writeFile(transcript, claudeLine(1, 5)));
-      const claude = {
-        driver: ProviderDriverKind.make("claudeAgent"),
-        config: { homePath: NodePath.join(home, "claude") },
-      };
       yield* Effect.gen(function* () {
         const settingsService = yield* ServerSettings.ServerSettingsService;
-        const setClaude = (instance: ProviderInstanceConfig) =>
-          Effect.flatMap(settingsService.getSettings, (current) =>
-            settingsService.updateSettings({
-              providerInstances: {
-                ...current.providerInstances,
-                [ProviderInstanceId.make("claudeAgent")]: instance,
-              },
-            }),
-          );
-        // layerService grants every initial instance, so the grant is withdrawn here.
-        yield* setClaude({ ...claude, enabled: true });
-        const service = yield* UsageService.make;
-        const asked = yield* service.readSummary(WINDOW);
-        assert.isFalse(asked.buckets.some((bucket) => bucket.provider === "claude"));
-        assert.isFalse(asked.sources.some((source) => source.fingerprint.provider === "claude"));
-        assert.deepStrictEqual(asked.accessRequests, [
-          {
+        const updateClaude = (
+          changes: Pick<ProviderInstanceConfig, "usageAccess" | "displayName">,
+        ) =>
+          settingsService.updateProviderInstance({
+            operation: "upsert",
             instanceId: ProviderInstanceId.make("claudeAgent"),
-            driver: ProviderDriverKind.make("claudeAgent"),
-            provider: "claude",
-            paths: [NodePath.join(home, "claude", "projects")],
-          },
-        ]);
+            instance: {
+              driver: ProviderDriverKind.make("claudeAgent"),
+              config: { homePath: NodePath.join(home, "claude") },
+              ...changes,
+            },
+          });
+        const service = yield* UsageService.make;
+        const initial = yield* service.readSummary(WINDOW);
+        assert.strictEqual(totalOutputTokens(initial), 5);
+        assert.isUndefined(initial.accessRequests);
 
-        yield* setClaude({ ...claude, enabled: true, usageAccess: "allowed" });
-        const allowed = yield* service.readSummary(WINDOW);
-        assert.strictEqual(totalOutputTokens(allowed), 5);
-        assert.deepStrictEqual(allowed.accessRequests, []);
+        yield* service.awaitPersisted;
+        const restricted = yield* UsageService.make.pipe(
+          Effect.provide(
+            ServerSettings.layerTest(enableTestInstances(settings), {
+              organization: "Example",
+              lockedSettings: [],
+              limits: { providers: { allowedDrivers: [ProviderDriverKind.make("codex")] } },
+            }),
+          ),
+        );
+        const cached = yield* restricted.readSummary({ ...WINDOW, provisional: true });
+        assert.strictEqual(totalOutputTokens(cached), 0);
+        const scanned = yield* restricted.readSummary(WINDOW);
+        assert.isFalse(scanned.sources.some((source) => source.fingerprint.provider === "claude"));
 
-        // Denying stops counting history already scanned, and a denied agent is not asked again.
-        yield* setClaude({ ...claude, enabled: true, usageAccess: "denied" });
+        yield* updateClaude({ usageAccess: "denied" });
         const denied = yield* service.readSummary(WINDOW);
         assert.isFalse(denied.buckets.some((bucket) => bucket.provider === "claude"));
-        assert.deepStrictEqual(denied.accessRequests, []);
+        assert.isUndefined(denied.accessRequests);
+
+        yield* updateClaude({ displayName: "Work" });
+        assert.strictEqual(totalOutputTokens(yield* service.readSummary(WINDOW)), 0);
+
+        yield* updateClaude({ usageAccess: "allowed" });
+        const allowed = yield* service.readSummary(WINDOW);
+        assert.strictEqual(totalOutputTokens(allowed), 5);
       }).pipe(
         Effect.scoped,
         Effect.provide(
           layerService({
-            prefix: "usage-service-access-request-test",
+            prefix: "usage-service-access-test",
             home,
             settings,
           }),
