@@ -230,7 +230,7 @@ import { RELEASES_URL } from "../lib/releases";
 </script>
 
 <style>
-  .download-page[data-channel="nightly"] { --accent: #e99bff; }
+  .download-page { max-width: 1100px; margin-inline: auto; }
 
   .download-head {
     padding-block: clamp(52px, 7vw, 100px) 48px;
@@ -240,24 +240,13 @@ import { RELEASES_URL } from "../lib/releases";
     gap: 20px;
   }
 
-  .download-page[data-channel="nightly"] .download-head::before {
-    content: "";
-    position: absolute;
-    inset: 0 0 auto;
-    z-index: -1;
-    height: clamp(390px, 33vw, 510px);
-    background: url("/nightly-sky.svg") center / cover;
-    mask-image: linear-gradient(black, transparent);
-  }
-
-  h1 { width: 100%; }
+  h1 { width: 100%; margin-bottom: 16px; }
 
   .channel-toggle {
     display: flex;
     padding: 4px;
-    border: 1px solid var(--border-strong);
-    border-radius: 12px;
-    background: var(--bg);
+    border-radius: 999px;
+    background: var(--surface);
   }
 
   .channel-toggle button {
@@ -266,7 +255,7 @@ import { RELEASES_URL } from "../lib/releases";
     justify-content: center;
     gap: 6px;
     padding: 7px 14px 7px 9px;
-    border-radius: 8px;
+    border-radius: 999px;
     color: var(--fg-muted);
     font-weight: 500;
   }
@@ -274,11 +263,13 @@ import { RELEASES_URL } from "../lib/releases";
   .channel-toggle button:hover { color: var(--fg); }
   .download-page[data-channel="stable"] button[data-channel="stable"],
   .download-page[data-channel="nightly"] button[data-channel="nightly"] {
-    background: var(--border);
-    color: var(--accent);
+    background: var(--bg);
+    box-shadow: 0 1px 4px var(--border), inset 0 0 0 1px var(--border);
+    color: var(--fg);
   }
 
   #changelog-link {
+    color: var(--fg-muted);
     font: 13px/1.5 var(--font-mono);
     padding-block: 12px;
   }
@@ -295,7 +286,7 @@ import { RELEASES_URL } from "../lib/releases";
     grid-template-columns: 30% minmax(0, 1fr);
     gap: 12px 24px;
     border-top: 1px solid var(--border);
-    padding-block: 36px;
+    padding-block: 44px;
   }
 
   .platform-section > :not(.platform-header) {
@@ -333,9 +324,9 @@ import { RELEASES_URL } from "../lib/releases";
     justify-content: space-between;
     align-items: center;
     color: var(--accent);
-    padding: 16px 20px;
-    border-radius: 10px;
-    background: rgb(184 197 255 / 7%);
+    padding: 20px 24px;
+    border-radius: 16px;
+    background: var(--surface);
     transition: background-color 150ms ease-out;
   }
 
@@ -359,7 +350,6 @@ import { RELEASES_URL } from "../lib/releases";
 
   @media (max-width: 760px) {
     .download-head { padding-block: 44px 32px; gap: 8px 16px; }
-    .download-page[data-channel="nightly"] .download-head::before { background-position: 75% center; opacity: 0.52; }
     h1 { margin-bottom: 14px; }
     .platform-section { grid-template-columns: minmax(0, 1fr); padding-block: 24px; }
     .platform-section > :not(.platform-header) { grid-column: 1; }

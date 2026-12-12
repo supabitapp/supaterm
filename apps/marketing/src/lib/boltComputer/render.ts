@@ -139,10 +139,10 @@ function viewFor(frame: Frame, dpr: number, pose: Pose): View {
 function drawFloorShadow(ctx: CanvasRenderingContext2D, view: View, pose: Pose) {
   const up = Math.max(0, pose.lift);
   const radius = view.U * OUTER.hx * (1 - up * 0.9) * pose.sx;
-  const alpha = 0.55 * Math.max(0, 1 - up * 1.6);
+  const alpha = 0.23 * Math.max(0, 1 - up * 1.6);
   ctx.save();
-  ctx.translate(view.cx, view.rest + (OUTER.hy + 0.11) * view.U);
-  ctx.scale(1, 0.16);
+  ctx.translate(view.cx, view.rest + (OUTER.hy + 0.065) * view.U);
+  ctx.scale(1, 0.18);
   const floor = ctx.createRadialGradient(0, 0, 0, 0, 0, radius);
   floor.addColorStop(0, `rgba(0,0,0,${alpha})`);
   floor.addColorStop(0.55, `rgba(0,0,0,${alpha * 0.45})`);

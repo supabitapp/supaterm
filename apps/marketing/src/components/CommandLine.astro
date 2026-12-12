@@ -68,8 +68,8 @@ const { command, class: className, ...rest } = Astro.props;
     max-width: 100%;
     padding: 0.25rem 0.25rem 0.25rem 0.9rem;
     border-radius: 10px;
-    border: 1px solid var(--border-strong);
-    background: rgb(184 197 255 / 5%);
+    border: 1px solid var(--border);
+    background: var(--surface);
   }
 
   .command-text {
@@ -81,7 +81,7 @@ const { command, class: className, ...rest } = Astro.props;
     line-height: 1.5;
     color: var(--fg);
     scrollbar-width: thin;
-    scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+    scrollbar-color: var(--border-strong) transparent;
   }
 
   .command-text::-webkit-scrollbar {
@@ -89,7 +89,7 @@ const { command, class: className, ...rest } = Astro.props;
   }
 
   .command-text::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.2);
+    background: var(--border-strong);
     border-radius: 4px;
   }
 
@@ -116,7 +116,7 @@ const { command, class: className, ...rest } = Astro.props;
   .command-copy:hover,
   .command-copy[data-copied] {
     color: var(--fg);
-    background-color: rgba(255, 255, 255, 0.08);
+    background-color: var(--border);
   }
 
   .command-copy:active {

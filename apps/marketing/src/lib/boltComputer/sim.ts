@@ -61,7 +61,7 @@ export function restPose(state: BoltComputerState): Pose {
   const base = { yaw: 0, pitch: 0, roll: 0, lift: 0, sx: 1, sy: 1 };
   switch (state) {
     case "idle":
-      return { ...base, yaw: -0.18, pitch: 0.04, roll: 0.03 };
+      return { ...base, yaw: -0.34, pitch: -0.15, roll: 0.085 };
     case "thinking":
       return { ...base, yaw: -0.24, pitch: -0.17, roll: 0.13 };
     case "working":
