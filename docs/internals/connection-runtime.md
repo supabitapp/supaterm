@@ -50,12 +50,12 @@ stall a live socket. The reconnect then skips that route's reachability check.
 Without that evidence the probe deadline decides. Unanswered requests get
 15 seconds on every route. Resume probes get 3 seconds on loopback and LAN
 routes and after at least 10 seconds in the background, when the data on
-screen is stale. Other resumes allow 15 seconds because a tailnet over DERP
-or a VPN can take that long to answer. A failed resume probe permits one
-immediate connection attempt even while the network reports offline. Returning
-to mobile also restarts an in-flight connection attempt, whose routes may
-belong to the previous network. Desktop foregrounding leaves ordinary in-flight
-attempts alone.
+screen is stale. Other resumes allow 15 seconds because a live socket on a
+tailnet over DERP, a VPN or the relay can take longer than 3 seconds to answer.
+A failed resume probe permits one immediate connection attempt even while the
+network reports offline. Returning to mobile also restarts an in-flight
+connection attempt, whose routes may belong to the previous network. Desktop
+foregrounding leaves ordinary in-flight attempts alone.
 
 A desktop wake from sleep or unlock comes from Electron's power monitor, once per
 sleep or lock. It gets the 3 second probe and restarts an in-flight attempt. The
