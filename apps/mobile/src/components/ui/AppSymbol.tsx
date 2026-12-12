@@ -19,6 +19,7 @@ const CUSTOM_ICONS = {
   "git.commit": IconNodes.GitCommit,
   "git.issue": IconNodes.CircleDot,
   robot: IconNodes.Bot,
+  scribble: IconNodes.ScribbleLoop,
 };
 
 function AppSymbolView(props: AppSymbolViewProps) {

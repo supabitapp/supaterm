@@ -537,7 +537,7 @@ export function ThinkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind:
   const activity = (
     <LiveActivityRow
       label={providerStartingLabel ?? row.label ?? liveAnswerPreview ?? gt`Thinking`}
-      iconName="brain"
+      iconName="thinking"
       iconNode={
         providerStarting === null ? undefined : (
           <ProviderStartingIcon
@@ -758,7 +758,7 @@ export function LiveWorkEntryTimelineRow({
                 <span className="flex size-4 items-center justify-center text-icon-muted">
                   <ToolActivityIconView
                     icon={undefined}
-                    fallbackName="brain"
+                    fallbackName="thinking"
                     className="block size-4 shrink-0 stroke-2"
                     muted
                   />
