@@ -195,8 +195,8 @@ const toggles = [
     gap: 20px;
     padding: 72px 24px 24px;
     border: 1px solid var(--border);
-    border-radius: 15px;
-    background: linear-gradient(to bottom, transparent, var(--bg) 76%), url("/nightly-sky.svg") center top / cover;
+    border-radius: 3px;
+    background: rgb(33 30 22 / 4%);
   }
 
   .stage-computer {
@@ -250,7 +250,7 @@ const toggles = [
 
   .screen[aria-pressed="true"] {
     border-color: var(--accent);
-    background: rgba(255, 255, 255, 0.04);
+    background: color-mix(in srgb, var(--accent) 6%, transparent);
     color: var(--fg);
   }
 
@@ -363,7 +363,7 @@ const toggles = [
   .segment:hover { color: var(--fg); }
 
   .segment[aria-pressed="true"] {
-    background: rgba(255, 255, 255, 0.1);
+    background: var(--border);
     color: var(--fg);
   }
 

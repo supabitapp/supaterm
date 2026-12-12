@@ -21,6 +21,7 @@ import { RELEASES_URL } from "../lib/releases";
       }
     </script>
     <header class="download-head container">
+      <p class="eyebrow">Software releases</p>
       <h1 class="page-title">Download Supaterm</h1>
       <div class="channel-toggle" role="tablist" aria-label="Release channel">
         <button type="button" role="tab" aria-controls="platforms" data-channel="stable" aria-selected="true">
@@ -230,33 +231,22 @@ import { RELEASES_URL } from "../lib/releases";
 </script>
 
 <style>
-  .download-page[data-channel="nightly"] { --accent: #e99bff; }
+  .download-page[data-channel="nightly"] { --accent: #5a3a95; }
 
   .download-head {
-    padding-block: clamp(52px, 7vw, 100px) 48px;
+    padding-block: clamp(42px, 4.6vw, 72px) 32px;
     display: flex;
     align-items: center;
     flex-wrap: wrap;
     gap: 20px;
   }
 
-  .download-page[data-channel="nightly"] .download-head::before {
-    content: "";
-    position: absolute;
-    inset: 0 0 auto;
-    z-index: -1;
-    height: clamp(390px, 33vw, 510px);
-    background: url("/nightly-sky.svg") center / cover;
-    mask-image: linear-gradient(black, transparent);
-  }
-
-  h1 { width: 100%; }
+  .download-head .eyebrow, h1 { width: 100%; }
 
   .channel-toggle {
     display: flex;
-    padding: 4px;
-    border: 1px solid var(--border-strong);
-    border-radius: 12px;
+    border: 1px solid var(--fg);
+    border-radius: 3px;
     background: var(--bg);
   }
 
@@ -266,7 +256,6 @@ import { RELEASES_URL } from "../lib/releases";
     justify-content: center;
     gap: 6px;
     padding: 7px 14px 7px 9px;
-    border-radius: 8px;
     color: var(--fg-muted);
     font-weight: 500;
   }
@@ -274,8 +263,8 @@ import { RELEASES_URL } from "../lib/releases";
   .channel-toggle button:hover { color: var(--fg); }
   .download-page[data-channel="stable"] button[data-channel="stable"],
   .download-page[data-channel="nightly"] button[data-channel="nightly"] {
-    background: var(--border);
-    color: var(--accent);
+    background: var(--fg);
+    color: var(--bg);
   }
 
   #changelog-link {
@@ -290,11 +279,13 @@ import { RELEASES_URL } from "../lib/releases";
     display: none;
   }
 
+  .platform-section:first-child { border-top: 3px solid var(--fg); }
+
   .platform-section {
     display: grid;
     grid-template-columns: 30% minmax(0, 1fr);
     gap: 12px 24px;
-    border-top: 1px solid var(--border);
+    border-top: 1px solid var(--border-strong);
     padding-block: 36px;
   }
 
@@ -312,7 +303,7 @@ import { RELEASES_URL } from "../lib/releases";
   }
 
   .platform-icon { width: 24px; height: 24px; }
-  .platform-name { font-size: 24px; font-weight: 500; letter-spacing: -0.025em; }
+  .platform-name { font: 520 clamp(32px, 3vw, 42px)/1 var(--font-serif); letter-spacing: -0.035em; padding-top: 0.15em; }
 
   .cli-note, .intel-note, .releases-link {
     font-size: 15px;
@@ -334,13 +325,13 @@ import { RELEASES_URL } from "../lib/releases";
     align-items: center;
     color: var(--accent);
     padding: 16px 20px;
-    border-radius: 10px;
-    background: rgb(184 197 255 / 7%);
+    border: 1px solid var(--border-strong);
+    border-radius: 3px;
     transition: background-color 150ms ease-out;
   }
 
-  .download-card:hover { background: var(--border); }
-  .download-card:active { background: var(--border-strong); }
+  .download-card:hover { background: color-mix(in srgb, var(--accent) 6%, transparent); border-color: var(--accent); }
+  .download-card:active { background: var(--border); }
   .card-text { display: grid; gap: 2px; }
   .card-arch { color: var(--fg); font-weight: 500; }
   .card-format { color: var(--fg-dim); font-size: 14px; }
@@ -354,15 +345,14 @@ import { RELEASES_URL } from "../lib/releases";
 
   .releases-link {
     padding-block: 26px 72px;
-    border-top: 1px solid var(--border);
+    border-top: 1px solid var(--border-strong);
   }
 
   @media (max-width: 760px) {
     .download-head { padding-block: 44px 32px; gap: 8px 16px; }
-    .download-page[data-channel="nightly"] .download-head::before { background-position: 75% center; opacity: 0.52; }
-    h1 { margin-bottom: 14px; }
+    h1 { margin-block: 8px 14px; }
     .platform-section { grid-template-columns: minmax(0, 1fr); padding-block: 24px; }
     .platform-section > :not(.platform-header) { grid-column: 1; }
-    .platform-name { font-size: 22px; }
+    .platform-name { font-size: 32px; }
   }
 </style>
