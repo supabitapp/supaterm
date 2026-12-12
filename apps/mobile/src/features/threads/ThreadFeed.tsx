@@ -4906,6 +4906,10 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
               ) {
                 return "message:assistant-progress";
               }
+              if (entry.message.role === "assistant" && !entry.message.streaming) {
+                const sizeClass = Math.floor(Math.log2(Math.max(64, entry.message.text.length)));
+                return `message:assistant:${sizeClass}`;
+              }
               const { attribution } = resolveUserMessagePresentation(entry.message);
               return attribution === "automation" || attribution === "agent"
                 ? `message:${attribution}`
@@ -5091,24 +5095,20 @@ function ThreadFeedLoadEarlierControl(props: ThreadFeedHistoryControls) {
   const messages = useMessages();
   const theme = useUniwindTheme();
   const mutedColor = theme["--color-icon-subtle"];
-  if (!props.loading && props.error === null) {
-    return null;
-  }
+  if (!props.hasMoreHistory && !props.loading && props.error === null) return null;
+  const retry = props.error !== null;
+  const label = retry ? gt`Retry loading earlier activity` : gt`Load earlier`;
   return (
     <View className="mb-3 items-center gap-1.5 px-2">
       {props.hasMoreHistory || props.loading ? (
         <View className="self-center">
           <Button
-            label={
-              props.loading ? gt`Loading earlier activity…` : gt`Retry loading earlier activity`
-            }
+            label={props.loading ? gt`Loading earlier activity…` : label}
             tone="secondary"
-            accessibilityLabel={
-              props.loading ? gt`Loading earlier activity` : gt`Retry loading earlier activity`
-            }
+            accessibilityLabel={props.loading ? gt`Loading earlier activity` : label}
             disabled={props.loading}
-            onPress={props.onLoadEarlier}
-            icon="arrow.clockwise"
+            onPress={() => props.onLoadEarlier()}
+            icon={retry ? "arrow.clockwise" : "chevron.up"}
             loading={props.loading}
           />
         </View>
