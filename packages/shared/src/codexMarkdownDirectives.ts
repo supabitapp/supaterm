@@ -40,7 +40,7 @@ export function leadingVisualization(markdown: string) {
   const end = markdown.indexOf("\uE201");
   if (end < 0) return /[\r\n]/.test(markdown) ? undefined : "pending";
   const rest = markdown.slice(end + 1);
-  const separator = /^[ \t]*(?:(?:\r?\n)+|$)/.exec(rest);
+  const separator = /^[ \t]*(?:[\r\n]+|$)/.exec(rest);
   if (!separator) return undefined;
   const ref = decodeVisualization(markdown.slice(VISUALIZE_PREFIX.length, end));
   if (Option.isNone(ref)) return undefined;

@@ -382,7 +382,7 @@ describe("thread history through exact row replacements", () => {
     const displayed = project(shown)[1];
     expect(displayed?.item).toMatchObject({ text: "**Result**" });
     expect(project(updated(shown, assistantItem(2)))[1]).toBe(displayed);
-    for (const text of [marker.slice(0, 3), marker.slice(0, -1), marker]) {
+    for (const text of [marker.slice(0, 3), marker.slice(0, -1), marker, marker + "\r"]) {
       expect(project(updated(shown, { ...reply, text }))[1]?.item).toMatchObject({ text: "" });
     }
     expect(project(updated(shown, { ...reply, streaming: false, text: marker }))).toHaveLength(1);
