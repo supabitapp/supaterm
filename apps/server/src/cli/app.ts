@@ -110,7 +110,7 @@ export class DesktopAppConnectionFailedError extends Schema.TaggedError<DesktopA
       case "connection-save-failed":
         return "Supaterm could not save the connection. Check secure storage and try pairing again.";
       case "pairing-failed":
-        return "Supaterm could not pair with the environment. Use a fresh pairing link or four new words.";
+        return "Supaterm could not pair with the environment. Check the link or four words and try again. If the invitation expired or was used, create a new one.";
       default:
         return "Supaterm could not complete the connection request. Check Settings → Environments before retrying.";
     }

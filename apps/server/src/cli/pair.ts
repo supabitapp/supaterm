@@ -572,6 +572,10 @@ const prepareRelayInvitation = Effect.fn("pair.askServer")(function* (
     );
     const headers = { authorization: `Bearer ${token}` };
     if (mode !== "link") {
+      yield* Console.error("Preparing the pairing invitation over Encrypted Relay…").pipe(
+        Effect.delay("2 seconds"),
+        Effect.forkScoped,
+      );
       const offer = yield* client.relay.pairingWords({ headers, payload }).pipe(
         Effect.catchIf(
           (error) => mode === "shared" && canFallBackToPairingLink(error),
