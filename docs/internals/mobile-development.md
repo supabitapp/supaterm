@@ -29,17 +29,6 @@ so an edit to a module's TypeScript is invisible to a running dev client until
 `mise exec -- vp i` re-syncs it, while Gradle and CocoaPods compile the worktree directory
 directly. A JavaScript change that "has no effect" on device is usually this.
 
-## Transport libraries
-
-Expo prebuild builds [Iroh](../../native/iroh) for the selected platform on demand. Install
-Rust with rustup and either Xcode or an Android NDK. Set `ANDROID_NDK_HOME` to select a specific
-NDK. Mise supplies `mbx` for Rust dependency caching. Cargo also works on its own.
-
-Worktrees reuse finished libraries from `~/.cache/supaterm/iroh` when the sources, headers,
-build script and toolchain match. The generated `Vendor/` directory stays out of Git and the
-Expo fingerprint. The fingerprint includes the native inputs directly so a Rust change requires
-a new mobile build even on a machine that has never compiled Iroh.
-
 ## Measuring renders
 
 [`render-counter.ts`](../../apps/mobile/src/features/development/render-counter.ts) counts the

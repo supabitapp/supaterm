@@ -11,14 +11,13 @@ runs:
   using: composite
   steps:
     - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
+    - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+      if: inputs.platform == 'android'
+      with:
+        packages: platform-tools ndk;27.1.12297006
     - if: inputs.platform == 'android'
       shell: bash
-      run: |
-        ndk="$ANDROID_HOME/ndk/27.1.12297006"
-        if [[ ! -d "$ndk" ]]; then
-          sdkmanager "ndk;27.1.12297006"
-        fi
-        echo "ANDROID_NDK_HOME=$ndk" >> "$GITHUB_ENV"
+      run: echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.1.12297006" >> "$GITHUB_ENV"
     - id: inputs
       if: inputs.cache == 'true'
       shell: bash
