@@ -325,7 +325,7 @@ it.effect("fails preparation when disabled and ignores callbacks from the old tr
   }),
 );
 
-it.effect("times out registration and permits a later retry", () =>
+it.effect("times out registration and permits a later retry over either transport", () =>
   Effect.gen(function* () {
     const test = yield* fixture;
     const transport = yield* openTransport;
@@ -336,9 +336,18 @@ it.effect("times out registration and permits a later retry", () =>
       const input = yield* transport.opened;
       yield* TestClock.adjust("20 seconds");
       expect((yield* Fiber.join(pending)).reason).toBe("timeout");
+      const run = yield* Queue.take(test.irohRuns);
+      yield* run.report({ _tag: "Relay", connected: true });
+      expect(Option.getOrThrow(yield* Stream.runHead(service.status)).state).toBe("registered");
+      const words = yield* service.prepareIroh;
+      expect(words.irohRelayUrls).toEqual(DEFAULT_IROH_RELAY_URLS);
+      expect(yield* service.prepare).toEqual(words);
+
+      yield* run.report({ _tag: "Stopped" });
       input.onStatus?.("registered");
       yield* awaitState(service, "registered");
-      expect(yield* service.prepare).toHaveProperty("relayEndpoint");
+      expect(yield* service.prepare).toHaveProperty("relayEndpoint", words.relayEndpoint);
+      expect((yield* service.prepareIroh.pipe(Effect.flip)).reason).toBe("unavailable");
       expect(startRelayTransport).toHaveBeenCalledTimes(1);
     }).pipe(Effect.provide(test.layer));
   }),
