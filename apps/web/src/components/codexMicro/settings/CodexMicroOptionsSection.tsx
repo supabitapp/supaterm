@@ -24,9 +24,11 @@ const selectOptionSettings = (settings: ClientSettings) => ({
 
 function OptionLabel({ label, description }: { label: string; description: string }) {
   return (
-    <span className="flex min-w-0 flex-col py-0.5">
+    <span className="flex min-w-0 max-w-sm flex-col gap-0.5 py-0.5">
       <span>{label}</span>
-      <span className="text-xs text-muted-foreground">{description}</span>
+      <span className="text-pretty text-xs leading-normal text-muted-foreground">
+        {description}
+      </span>
     </span>
   );
 }
@@ -54,8 +56,12 @@ export function CodexMicroOptionsSection() {
               }
             }}
           >
-            <SelectTrigger size="sm" className="w-full sm:w-52" aria-label={gt`Agent keys`}>
-              <SelectValue>{m(agentSource?.label)}</SelectValue>
+            <SelectTrigger
+              size="comfortable"
+              className="w-full @min-[32rem]/settings-row:w-72"
+              aria-label={gt`Agent keys`}
+            >
+              <SelectValue className="whitespace-normal">{m(agentSource?.label)}</SelectValue>
             </SelectTrigger>
             <SelectPopup align="end" alignItemWithTrigger={false}>
               {CODEX_MICRO_AGENT_SOURCE_OPTIONS.map((option) => (
@@ -81,8 +87,12 @@ export function CodexMicroOptionsSection() {
               }
             }}
           >
-            <SelectTrigger size="sm" className="w-full sm:w-52" aria-label={gt`Knob`}>
-              <SelectValue>
+            <SelectTrigger
+              size="comfortable"
+              className="w-full @min-[32rem]/settings-row:w-72"
+              aria-label={gt`Knob`}
+            >
+              <SelectValue className="whitespace-normal">
                 {m(codexMicroEncoderModeOption(settings.layout.encoderMode).label)}
               </SelectValue>
             </SelectTrigger>
@@ -101,6 +111,7 @@ export function CodexMicroOptionsSection() {
         description={gt`Map the two switches beneath the wide key separately`}
         control={
           <Switch
+            hitArea="comfortable"
             checked={settings.layout.separateMicrophoneKeys}
             aria-label={gt`Use separate microphone keys`}
             onCheckedChange={(checked) =>
@@ -116,6 +127,7 @@ export function CodexMicroOptionsSection() {
         description={gt`Open the assigned thread and bring Supaterm to the front with a single tap instead of a double tap`}
         control={
           <Switch
+            hitArea="comfortable"
             checked={settings.singleTapFocus}
             aria-label={gt`Focus Supaterm with a single tap`}
             onCheckedChange={(checked) =>
