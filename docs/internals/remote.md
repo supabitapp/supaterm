@@ -151,7 +151,8 @@ both for the same identity.
   [`RELAY_TOKEN`](../../native/iroh/src/node.rs) to each relay it uses.
   `iroh.supaterm.com` requires it to discourage unrelated apps from using
   the relay. Anyone can copy the token, so it authenticates nobody.
-  A host without the token cannot register there and stops advertising Iroh.
+  A host without the token cannot register there. It can still advertise Iroh
+  if another configured relay accepts it.
   A client without it can fall back to the legacy relay. Pairing words require
   Iroh on both ends.
 - **Pairing words unlock a pairing link.**
