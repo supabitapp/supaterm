@@ -2,6 +2,7 @@
 // which keeps only the last few thousand characters, so each progress line also marks a running upgrade.
 import type { DatabaseMigrationProgress } from "@supaterm/contracts";
 
+export const DATABASE_MIGRATION_HEADER = "x-supaterm-database-migration";
 export const compactSteps = ["prune-events", "vacuum", "rebuild-search", "checkpoint"] as const;
 
 export const DATABASE_MIGRATIONS_STARTED_MESSAGE = "Running database migrations";

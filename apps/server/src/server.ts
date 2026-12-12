@@ -1052,9 +1052,13 @@ const layerMakeServer = Layer.unwrap(
       Layer.provide(layerActivation),
       // Cleanup needs the startup HTTP listener but must finish before any layer opens the database.
       Layer.provide(
-        Layer.effectDiscard(DatabaseMaintenance.runStartupReclaim(config.dbPath)).pipe(
-          Layer.provide(DatabaseMaintenance.layer),
-        ),
+        Layer.effectDiscard(
+          Effect.gen(function* () {
+            const launcher = yield* ServiceLauncherClient.ServiceLauncherClient;
+            if (!launcher.isUpdateTrial)
+              yield* DatabaseMaintenance.runStartupReclaim(config.dbPath);
+          }),
+        ).pipe(Layer.provide([DatabaseMaintenance.layer, layerLauncher])),
       ),
       Layer.provideMerge(layerHttpServer),
       Layer.provide(DatabaseMigrationProgress.layer),

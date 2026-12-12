@@ -2,6 +2,7 @@
 // oxlint-disable effecttsgo/node-builtin-import
 import type * as NodeHttp from "node:http";
 import type * as NodeStream from "node:stream";
+import { DATABASE_MIGRATION_HEADER } from "@supaterm/shared/databaseMigrationLog";
 import type { DatabaseMigrationProgress, ServerStartupStatus } from "@supaterm/contracts";
 
 export function guardHttpResponseWriteErrors<T extends NodeHttp.Server>(
@@ -109,6 +110,7 @@ export function rejectRequestsUntilServing<T extends NodeHttp.Server>(
     response
       .writeHead(503, {
         "retry-after": "1",
+        ...(migration && { [DATABASE_MIGRATION_HEADER]: "1" }),
         connection: "close",
         "cache-control": "no-store",
         "content-type": html ? "text/html; charset=utf-8" : "application/json; charset=utf-8",

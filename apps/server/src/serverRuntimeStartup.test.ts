@@ -204,6 +204,7 @@ it.effect.each([
       }),
       Layer.mock(ServiceLauncherClient.ServiceLauncherClient)({
         managed: false,
+        isUpdateTrial: false,
         protocol: undefined,
         prepareTrial: () => Effect.undefined,
       }),

@@ -147,6 +147,7 @@ it.effect("parks automatic pull until activation without delaying command readin
       Layer.mock(ThreadLaunch.ThreadLaunchService)({}),
       Layer.mock(ServiceLauncherClient.ServiceLauncherClient)({
         managed: true,
+        isUpdateTrial: true,
         protocol: SERVICE_LAUNCHER_PROTOCOL,
         prepareTrial: () =>
           Deferred.succeed(prepared, undefined).pipe(

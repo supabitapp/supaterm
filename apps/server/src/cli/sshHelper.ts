@@ -5,6 +5,7 @@ import * as NodeFS from "node:fs";
 import * as NodeHttp from "node:http";
 import * as NodeNet from "node:net";
 
+import { DATABASE_MIGRATION_HEADER } from "@supaterm/shared/databaseMigrationLog";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -63,13 +64,16 @@ const pickPort = Command.make("pick-port", {
 );
 
 export const probe = (port: number, probeTimeoutMs: number, host = "127.0.0.1") =>
-  new Promise<"ready" | "refused" | "not-ready">((resolve) => {
+  new Promise<"ready" | "refused" | "not-ready" | "migrating">((resolve) => {
     const request = NodeHttp.get(
       { hostname: host, port, path: "/", timeout: probeTimeoutMs },
       (response) => {
         response.resume();
         response.once("end", () => {
           const status = response.statusCode ?? 0;
+          if (status === 503 && response.headers[DATABASE_MIGRATION_HEADER] === "1") {
+            return resolve("migrating");
+          }
           resolve(status >= 200 && status < 300 ? "ready" : "not-ready");
         });
         response.once("close", () => resolve("not-ready"));
@@ -92,11 +96,12 @@ const waitReady = Command.make("wait-ready", {
 }).pipe(
   Command.withHandler(({ port, timeoutMs, probeTimeoutMs, host }) =>
     Effect.promise(async () => {
-      const deadline = Date.now() + timeoutMs;
+      let deadline = Date.now() + timeoutMs;
       let refusedOnly = true;
       while (Date.now() < deadline) {
         const result = await probe(port, probeTimeoutMs, host);
         if (result === "ready") return;
+        if (result === "migrating") deadline = Date.now() + timeoutMs;
         refusedOnly &&= result === "refused";
         await new Promise((resolve) => setTimeout(resolve, 100));
       }

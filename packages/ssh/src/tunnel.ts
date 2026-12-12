@@ -7,6 +7,7 @@ import type {
   DesktopSshEnvironmentEnsureOptions,
   DesktopSshEnvironmentTarget,
 } from "@supaterm/contracts";
+import { DATABASE_MIGRATION_HEADER } from "@supaterm/shared/databaseMigrationLog";
 import { waitForHttpReady as waitForHttpReadyShared } from "@supaterm/shared/httpReadiness";
 import { cliReleaseDownloadBaseUrl } from "@supaterm/shared/cliRelease";
 import { redactConfiguredUrl } from "@supaterm/shared/observability";
@@ -339,7 +340,7 @@ const host = process.argv[5] || "127.0.0.1";
 if (!Number.isInteger(port) || !Number.isInteger(timeoutMs) || !Number.isInteger(probeTimeoutMs)) {
   process.exit(1);
 }
-const deadline = Date.now() + timeoutMs;
+let deadline = Date.now() + timeoutMs;
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -357,6 +358,9 @@ function probe() {
       (response) => {
         response.resume();
         response.once("end", () => {
+          if (response.statusCode === 503 && response.headers["${DATABASE_MIGRATION_HEADER}"] === "1") {
+            return resolve("migrating");
+          }
           resolve(response.statusCode >= 200 && response.statusCode < 300 ? "ready" : "not-ready");
         });
       },
@@ -376,6 +380,7 @@ function probe() {
     if (result === "ready") {
       process.exit(0);
     }
+    if (result === "migrating") deadline = Date.now() + timeoutMs;
     refusedOnly &&= result === "refused";
     await sleep(100);
   }

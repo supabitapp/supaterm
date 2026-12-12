@@ -127,6 +127,7 @@ it.effect.each([
       const client = yield* makeClient(host, "1.1.0").pipe(
         Effect.provideService(HostProcess.Platform, "linux"),
       );
+      expect(client.isUpdateTrial).toBe(true);
       const prepared = yield* Effect.forkChild(client.prepareTrial({ baseDir }), {
         startImmediately: true,
       });
@@ -158,6 +159,7 @@ it.effect.each([
       });
       restarted.env["HOME"] = root;
       const restartedClient = yield* makeClient(restarted, "1.1.0");
+      expect(restartedClient.isUpdateTrial).toBe(false);
       expect(yield* restartedClient.prepareTrial({ baseDir })).toEqual(committed);
       assert.equal(yield* fs.readLink(installed), exe("1.0.0"));
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
