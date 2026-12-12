@@ -109,48 +109,6 @@ const MAX_WIRE_BUCKETS = 20;
 const MAX_WIRE_SCENARIOS_PER_BUCKET = 50;
 const MAX_CLIENT_WIRE_METRICS = 50;
 
-function resultShaMarker(sha) {
-  return `<!-- supaterm-thread-transfer-result-sha:${sha} -->`;
-}
-
-function resultCoverageMarker(sha, coverage) {
-  return `<!-- supaterm-thread-transfer-coverage:${sha}:${coverage.thread ? 1 : 0}${coverage.wire ? 1 : 0}${coverage.client ? 1 : 0} -->`;
-}
-
-function parseCoverageFromBody(body, sha) {
-  if (!body) return null;
-  const escapedSha = sha.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const match = new RegExp(
-    `<!-- supaterm-thread-transfer-coverage:${escapedSha}:([01])([01])([01]) -->`,
-  ).exec(body);
-  if (match) {
-    return { thread: match[1] === "1", wire: match[2] === "1", client: match[3] === "1" };
-  }
-  if (body.includes(resultShaMarker(sha))) {
-    return { thread: true, wire: false, client: false };
-  }
-  return null;
-}
-
-function countCoverageSuites(coverage) {
-  return Number(coverage.thread) + Number(coverage.wire) + Number(coverage.client);
-}
-
-function dropsCoverageSuite(incoming, existing) {
-  return (
-    (existing.thread && !incoming.thread) ||
-    (existing.wire && !incoming.wire) ||
-    (existing.client && !incoming.client)
-  );
-}
-
-function shouldPreserveExistingSameShaCoverage(incoming, existing, incomingConclusion) {
-  const incomingCount = countCoverageSuites(incoming);
-  const existingCount = countCoverageSuites(existing);
-  if (incomingCount < existingCount) return true;
-  return dropsCoverageSuite(incoming, existing) && incomingConclusion !== "success";
-}
-
 function assertObject(value, label) {
   if (value === null || typeof value !== "object" || Array.isArray(value)) {
     throw new Error(`${label} must be an object`);
@@ -941,8 +899,6 @@ function renderComment(input) {
 
   const body = [
     COMMENT_MARKER,
-    resultShaMarker(input.currentRun.sha),
-    resultCoverageMarker(input.currentRun.sha, coverage),
     heading,
     "",
     statusLine,
@@ -1160,7 +1116,7 @@ async function resolve({ github, context, core }) {
   );
 }
 
-async function upsertComment(github, context, pullNumber, body, options = {}) {
+async function upsertComment(github, context, pullNumber, body) {
   const { owner, repo } = context.repo;
   const comments = await github.paginate(github.rest.issues.listComments, {
     owner,
@@ -1172,25 +1128,6 @@ async function upsertComment(github, context, pullNumber, body, options = {}) {
     (comment) =>
       comment.user?.login === "github-actions[bot]" && comment.body?.includes(COMMENT_MARKER),
   );
-  if (
-    options.preserveResultSha &&
-    existing?.body?.includes(resultShaMarker(options.preserveResultSha))
-  ) {
-    return;
-  }
-  if (options.incomingCoverage && options.incomingSha && existing?.body) {
-    const existingCoverage = parseCoverageFromBody(existing.body, options.incomingSha);
-    if (
-      existingCoverage &&
-      shouldPreserveExistingSameShaCoverage(
-        options.incomingCoverage,
-        existingCoverage,
-        options.incomingConclusion,
-      )
-    ) {
-      return;
-    }
-  }
   if (existing) {
     await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
   } else {
@@ -1198,15 +1135,7 @@ async function upsertComment(github, context, pullNumber, body, options = {}) {
   }
 }
 
-async function upsertCommentForCurrentHead(
-  github,
-  context,
-  core,
-  pullNumber,
-  expectedSha,
-  body,
-  options,
-) {
+async function upsertCommentForCurrentHead(github, context, core, pullNumber, expectedSha, body) {
   const { owner, repo } = context.repo;
   const { data: pull } = await github.rest.pulls.get({
     owner,
@@ -1218,7 +1147,7 @@ async function upsertCommentForCurrentHead(
     return false;
   }
 
-  await upsertComment(github, context, pullNumber, body, options);
+  await upsertComment(github, context, pullNumber, body);
   return true;
 }
 
@@ -1260,7 +1189,6 @@ async function publish({ github, context, core }) {
         "",
         "_This comment will update automatically after the next completed run._",
       ].join("\n"),
-      { preserveResultSha: currentRun.sha },
     );
     return;
   }
@@ -1314,15 +1242,6 @@ async function publish({ github, context, core }) {
     pullNumber,
     currentRun.sha,
     body,
-    {
-      incomingSha: currentRun.sha,
-      incomingConclusion: currentRun.conclusion,
-      incomingCoverage: {
-        thread: Boolean(current),
-        wire: Boolean(currentWire),
-        client: Boolean(currentClientWire),
-      },
-    },
   );
   if (published) {
     core.info(`Updated thread transfer report on PR #${pullNumber}.`);
