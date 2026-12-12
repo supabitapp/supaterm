@@ -317,6 +317,7 @@ export function createWorkspaceFocusController(doc: Document) {
     if (!(lost instanceof HTMLElement) || event.relatedTarget) return;
     const dialog = lost.closest<HTMLElement>(DIALOG_SELECTOR);
     const lostArea = workspaceArea(lost);
+    const pane = lost.closest(PANE_SELECTOR);
     const recoveryArea = lostArea
       ? areaKey(
           lostArea,
@@ -338,6 +339,7 @@ export function createWorkspaceFocusController(doc: Document) {
         return;
       const remounted = Array.from(doc.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).find(
         (element) =>
+          element.closest(PANE_SELECTOR) === pane &&
           element.tagName === lost.tagName &&
           ((lost.id && element.id === lost.id) ||
             (label && element.getAttribute("aria-label") === label)) &&
@@ -351,6 +353,7 @@ export function createWorkspaceFocusController(doc: Document) {
           ? Array.from(list.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR))
               .filter(
                 (element) =>
+                  element.closest(PANE_SELECTOR) === pane &&
                   element.tabIndex >= 0 &&
                   isWorkspaceElementVisible(element) &&
                   isInScrollView(element),

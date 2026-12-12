@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - realpathSync.native resolves Windows 8.3 short names, which the Effect realPath does not.
+// oxlint-disable effecttsgo/node-builtin-import -- realpathSync.native resolves Windows 8.3 short names, which the Effect realPath does not.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeNet from "node:net";
@@ -49,6 +49,7 @@ import { isNonRepositoryGitStderr, makeGitVcsDriverCore } from "./GitVcsDriverCo
 import * as GitVcsDriver from "./GitVcsDriver.ts";
 import { VcsAutomaticFetchInterval } from "./VcsAutomaticFetchInterval.ts";
 import { unsetInheritedRepositoryEnv } from "./VcsProcess.ts";
+import { removeWorktreeContents } from "./worktreeContentsWorker.ts";
 
 const encodeGitCommandError = Schema.encodeEffect(Schema.fromJsonString(GitCommandError));
 const decodeReviewDiffPreviewInput = Schema.decodeEffect(ReviewDiffPreviewInput);
@@ -149,6 +150,9 @@ describe("isNonRepositoryGitStderr", () => {
   });
 });
 
+// macOS resolves git on disk before spawning, which the test clock does not wait for.
+const withoutGitExecutableLookup = Effect.provideService(HostProcess.Platform, "linux");
+
 it.effect("runs background Git in its own lane so user commands never queue behind it", () =>
   Effect.gen(function* () {
     const gate = yield* Deferred.make<void>();
@@ -169,11 +173,10 @@ it.effect("runs background Git in its own lane so user commands never queue behi
       Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
       Effect.provide(layerServerConfig),
     );
-    // macOS resolves git on disk before spawning, which the test clock does not wait for.
     const run = (args: ReadonlyArray<string>) =>
       driver
         .execute({ operation: "test.gitLane", cwd: "/repo", args: [...args] })
-        .pipe(Effect.provideService(HostProcess.Platform, "linux"));
+        .pipe(withoutGitExecutableLookup);
     const background = yield* Effect.forEach(
       Array.from({ length: 12 }),
       () => run(["background"]),
@@ -1866,7 +1869,7 @@ it.effect.each([
     const cwd = yield* makeTmpDir();
     const fetching = yield* driver
       .fetchRemote({ cwd, remoteName: "origin" })
-      .pipe(Effect.flip, Effect.forkChild({ startImmediately: true }));
+      .pipe(withoutGitExecutableLookup, Effect.flip, Effect.forkChild({ startImmediately: true }));
     yield* Deferred.await(started);
     yield* TestClock.adjust("300 millis");
     const error = yield* Fiber.join(fetching);
@@ -7848,6 +7851,95 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
       }),
     );
 
+    // A read-only folder stops the delete partway, as a dev server writing into it does.
+    it.effect.skipIf(HostProcess.Platform.defaultValue() === "win32" || process.getuid?.() === 0)(
+      "loses nothing in a worktree whose folder cannot be fully deleted",
+      () =>
+        Effect.gen(function* () {
+          const cwd = yield* makeTmpDir();
+          const { initialBranch } = yield* initRepoWithCommit(cwd);
+          yield* writeTextFile(cwd, ".gitignore", ".env.local\nnode_modules/\nbuild/\n");
+          yield* git(cwd, ["add", ".gitignore"]);
+          yield* git(cwd, ["commit", "-m", "ignore local data"]);
+          const pathService = yield* Path.Path;
+          const worktreePath = pathService.join(yield* makeTmpDir("git-worktrees-"), "busy");
+          const driver = yield* GitVcsDriver.GitVcsDriver;
+          yield* driver.createWorktree({
+            cwd,
+            path: worktreePath,
+            refName: initialBranch,
+            newRefName: "feature/busy",
+          });
+          yield* writeTextFile(worktreePath, ".env.local", "SECRET=1\n");
+          yield* writeTextFile(worktreePath, "node_modules/pkg/index.js", "x\n");
+          // Many siblings, so some are listed before the blocked folder whatever the order.
+          for (let index = 0; index < 32; index++)
+            yield* writeTextFile(worktreePath, `node_modules/pkg${index}/index.js`, "x\n");
+          const blocked = pathService.join(worktreePath, "build");
+          yield* writeTextFile(worktreePath, "build/out.txt", "output\n");
+          NodeFS.chmodSync(blocked, 0o555);
+          const before = NodeFS.readdirSync(worktreePath).toSorted();
+          const nodeModulesBefore = NodeFS.readdirSync(
+            pathService.join(worktreePath, "node_modules"),
+          ).toSorted();
+
+          // Storage cleanup's default: ignored files do not count as local changes.
+          const result = yield* Effect.result(driver.removeWorktree({ cwd, path: worktreePath }));
+          NodeFS.chmodSync(blocked, 0o755);
+
+          assert.isTrue(Result.isFailure(result));
+          assert.deepEqual(NodeFS.readdirSync(worktreePath).toSorted(), before);
+          assert.deepEqual(
+            NodeFS.readdirSync(pathService.join(worktreePath, "node_modules")).toSorted(),
+            nodeModulesBefore,
+          );
+          assert.equal(
+            NodeFS.readFileSync(pathService.join(worktreePath, ".env.local"), "utf8"),
+            "SECRET=1\n",
+          );
+          assert.equal(yield* git(worktreePath, ["status", "--porcelain"]), "");
+        }),
+    );
+
+    it.effect(
+      "keeps both copies when another process recreates a file during worktree removal",
+      () =>
+        Effect.gen(function* () {
+          const root = yield* makeTmpDir();
+          const worktree = NodePath.join(root, "checkout");
+          yield* writeTextFile(worktree, ".git", "gitdir: ../admin");
+          yield* writeTextFile(worktree, ".env", "original");
+          const file = NodePath.join(worktree, ".env");
+          const fs = process.getBuiltinModule("node:fs");
+          const link = NodePath.join(worktree, "link");
+          if (symlinksSupported) fs.symlinkSync(".env", link);
+          const junction = NodePath.join(worktree, "packages");
+          fs.symlinkSync(root, junction, "junction");
+          using _noLinks = vi.spyOn(fs, "linkSync").mockImplementation(() => {
+            throw Object.assign(new Error("Links unavailable"), { code: "ENOTSUP" });
+          });
+          const remove = fs.rmdirSync;
+          using _writer = vi.spyOn(fs, "rmdirSync").mockImplementation((directory) => {
+            if (directory === worktree) fs.writeFileSync(file, "recreated");
+            remove(directory);
+          });
+          assert.throws(() => removeWorktreeContents(worktree));
+          assert.equal(fs.readFileSync(file, "utf8"), "recreated");
+          if (symlinksSupported) assert.equal(fs.readlinkSync(link), ".env");
+          assert.equal(fs.realpathSync(junction), fs.realpathSync(root));
+          assert.equal(
+            fs.readFileSync(NodePath.join(worktree, ".git"), "utf8"),
+            "gitdir: ../admin",
+          );
+          const recovered = fs.readdirSync(root).filter((entry) => entry !== "checkout");
+          assert.lengthOf(recovered, 1);
+          assert.equal(
+            fs.readFileSync(NodePath.join(root, recovered[0]!, ".env"), "utf8"),
+            "original",
+          );
+        }),
+    );
+
     it.effect("removes a worktree when called from inside it", () =>
       Effect.gen(function* () {
         const cwd = yield* makeTmpDir();
@@ -8915,7 +9007,7 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
           method === "background"
             ? driver.statusDetailsRemote(cwd)
             : driver.fetchRemote({ cwd, remoteName: "origin", refName: initialBranch });
-        const fetching = yield* fetch.pipe(Effect.forkChild);
+        const fetching = yield* fetch.pipe(withoutGitExecutableLookup, Effect.forkChild);
         yield* Deferred.await(started);
         yield* TestClock.adjust("300 millis");
         yield* Fiber.join(fetching);
@@ -9389,6 +9481,15 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
         yield* (yield* GitVcsDriver.GitVcsDriver).commit(cwd, "Add feature", "");
 
         yield* (yield* GitVcsDriver.GitVcsDriver).pushCurrentBranch(cwd, null);
+
+        yield* git(remote, ["--git-dir=.", "update-ref", "-d", "refs/heads/feature/push"]);
+        const head = yield* git(cwd, ["rev-parse", "HEAD"]);
+        assert.equal(yield* git(cwd, ["rev-parse", "@{upstream}"]), head);
+        yield* (yield* GitVcsDriver.GitVcsDriver).pushCurrentBranch(cwd, null);
+        assert.equal(
+          yield* git(remote, ["--git-dir=.", "rev-parse", "refs/heads/feature/push"]),
+          head,
+        );
 
         yield* git(cwd, ["push", "origin", "--delete", "feature/push"]);
         yield* writeTextFile(cwd, "followup.txt", "followup\n");

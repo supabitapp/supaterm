@@ -1,14 +1,28 @@
 import { useAtomValue } from "@effect/atom-react";
 import { connectionStatusTitle } from "@supaterm/client-runtime/connection";
 import { AsyncResult, Atom } from "effect/reactivity";
-import { CircleAlertIcon, Clock3Icon, PlusIcon } from "@supaterm/icons";
-import { T, useGT, useMessages } from "gt-react";
-import { type ReactNode, useState } from "react";
+import {
+  AlarmClockIcon,
+  ArrowRightIcon,
+  CalendarClockIcon,
+  CircleAlertIcon,
+  Clock3Icon,
+  FlaskIcon,
+  GitBranchIcon,
+  ListChecksIcon,
+  MessageSquareIcon,
+  PackageIcon,
+  PlusIcon,
+} from "@supaterm/icons";
+import { msg, T, useGT, useMessages } from "gt-react";
+import { useState } from "react";
 import { getRouteApi } from "@tanstack/react-router";
 import type { EnvironmentId, ScheduledTask } from "@supaterm/contracts";
 import { AuthOrchestrationOperateScope } from "@supaterm/contracts";
 
 import { isElectron } from "../../env";
+import { useClientSettings } from "../../hooks/useSettings";
+import { PageEmptyState, PageEmptyTile, PageEmptyTiles } from "../PageEmptyState";
 import { projectGroupMemberKeys, type SidebarProjectSnapshot } from "../../sidebarProjectGrouping";
 import {
   useEnvironments,
@@ -27,13 +41,19 @@ import { resolveSettingsScope, type ResolvedSettingsScope } from "../settings/se
 import { SettingsGroup } from "../settings/SettingsGroup";
 import { settingsScopeEnvironmentLabel } from "../settings/settingsScopeAxis";
 import { useSettingsProjectGroups } from "../settings/useSettingsProjectGroups";
+import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "../ui/empty";
 import { SidebarInset } from "../ui/sidebar";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { AutomationEditorDialog } from "./AutomationEditorDialog";
 import { AutomationTable, AutomationTableSkeleton } from "./AutomationTable";
-import { automationsScopeSearch, matchesAutomationScope } from "./automations.logic";
+import {
+  automationsScopeSearch,
+  matchesAutomationScope,
+  scheduleSummary,
+  type AutomationTemplate,
+} from "./automations.logic";
 
 const route = getRouteApi("/_chat/automations");
 
@@ -73,13 +93,14 @@ export function AutomationsPage() {
   const [editor, setEditor] = useState<{
     environmentId: EnvironmentId;
     task: ScheduledTask | null;
+    template?: AutomationTemplate | undefined;
   } | null>(null);
   const openForEdit = (environmentId: EnvironmentId, task: ScheduledTask) => {
     setEditor({ environmentId, task });
   };
-  const openForCreate = (environmentId: EnvironmentId) => {
+  const openForCreate = (environmentId: EnvironmentId, template?: AutomationTemplate) => {
     if (readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)) {
-      setEditor({ environmentId, task: null });
+      setEditor({ environmentId, task: null, template });
     }
   };
   const hasTaskLink = search.environmentId !== undefined || search.taskId !== undefined;
@@ -91,6 +112,9 @@ export function AutomationsPage() {
   const showProject = scope.kind !== "project" && scope.kind !== "checkout";
   const linkEnvironmentId = search.environmentId ?? defaultEnvironment?.environmentId;
   const states = useAutomationEnvironmentStates(environments, scope);
+  const empty =
+    states.some((state) => state.tasks?.length === 0) &&
+    states.every((state) => !state.connected || state.error !== null || state.tasks?.length === 0);
   const linkedState = states.find((state) => state.environment.environmentId === linkEnvironmentId);
   const linkedTask =
     search.taskId === undefined
@@ -144,6 +168,11 @@ export function AutomationsPage() {
               environments={availableEnvironments}
               onChange={(next) => void navigate({ search: automationsScopeSearch(next) })}
             />
+            {linkUnavailable ? (
+              <SettingsGroup>
+                <AutomationUnavailableNotice />
+              </SettingsGroup>
+            ) : null}
             {scope.kind === "unavailable" ? (
               <p className="text-sm text-muted-foreground">{scope.message}</p>
             ) : states.length > 1 ? (
@@ -151,9 +180,6 @@ export function AutomationsPage() {
                 states={states}
                 projectByKey={projectByKey}
                 showProject={showProject}
-                linkUnavailable={linkUnavailable}
-                creationEnvironment={creationEnvironment}
-                onCreate={openForCreate}
                 onEdit={openForEdit}
               />
             ) : states[0] ? (
@@ -161,9 +187,6 @@ export function AutomationsPage() {
                 state={states[0]}
                 projectByKey={projectByKey}
                 showProject={showProject}
-                linkUnavailable={linkUnavailable}
-                creationEnvironment={creationEnvironment}
-                onCreate={openForCreate}
                 onEdit={openForEdit}
               />
             ) : (
@@ -181,6 +204,13 @@ export function AutomationsPage() {
                 </EmptyHeader>
               </Empty>
             )}
+            {empty ? (
+              <NoAutomationsNotice
+                filtered={states.some((state) => state.hasAnyTask)}
+                creationEnvironment={creationEnvironment}
+                onCreate={openForCreate}
+              />
+            ) : null}
           </WorkspacePageContainer>
         </div>
       </div>
@@ -189,6 +219,7 @@ export function AutomationsPage() {
           key={`${editor.environmentId}:${editor.task?.id ?? "new"}`}
           initialEnvironmentId={editor.environmentId}
           task={editor.task}
+          template={editor.template}
           scope={scope}
           connectedEnvironments={writableEnvironments}
           onClose={closeEditor}
@@ -202,6 +233,7 @@ interface AutomationEnvironmentState {
   readonly environment: EnvironmentPresentation;
   readonly connected: boolean;
   readonly tasks: readonly ScheduledTask[] | undefined;
+  readonly hasAnyTask: boolean;
   readonly timeZone: string | undefined;
   readonly error: string | null;
 }
@@ -228,6 +260,7 @@ function useAutomationEnvironmentStates(
         return {
           environment,
           connected,
+          hasAnyTask: (data?.tasks.length ?? 0) > 0,
           tasks: data?.tasks.filter((task) =>
             matchesAutomationScope(scope, environment.environmentId, task.projectId),
           ),
@@ -242,10 +275,6 @@ function useAutomationEnvironmentStates(
 interface AutomationListProps {
   readonly projectByKey: ReadonlyMap<string, SidebarProjectSnapshot>;
   readonly showProject: boolean;
-  /** A linked automation that its loaded environment does not have. */
-  readonly linkUnavailable: boolean;
-  readonly creationEnvironment: EnvironmentPresentation | undefined;
-  readonly onCreate: (environmentId: EnvironmentId) => void;
   readonly onEdit: (environmentId: EnvironmentId, task: ScheduledTask) => void;
 }
 
@@ -258,9 +287,6 @@ function AutomationEnvironmentList({
   states,
   projectByKey,
   showProject,
-  linkUnavailable,
-  creationEnvironment,
-  onCreate,
   onEdit,
 }: AutomationListProps & { readonly states: readonly AutomationEnvironmentState[] }) {
   const messages = useMessages();
@@ -303,11 +329,6 @@ function AutomationEnvironmentList({
 
   return (
     <>
-      {linkUnavailable ? (
-        <SettingsGroup>
-          <AutomationUnavailableNotice />
-        </SettingsGroup>
-      ) : null}
       {entries.length > 0 ? (
         <SettingsGroup>
           <AutomationTable
@@ -315,14 +336,6 @@ function AutomationEnvironmentList({
             showProject={showProject}
             showEnvironment
             onEdit={onEdit}
-          />
-        </SettingsGroup>
-      ) : loaded.length > 0 ? (
-        <SettingsGroup>
-          <NoAutomationsNotice
-            description={gt`Schedule a prompt to keep work moving.`}
-            creationEnvironment={creationEnvironment}
-            onCreate={onCreate}
           />
         </SettingsGroup>
       ) : null}
@@ -347,20 +360,13 @@ function AutomationEnvironmentSection({
   state: { environment, connected, tasks, timeZone, error },
   projectByKey,
   showProject,
-  linkUnavailable,
-  creationEnvironment,
-  onCreate,
   onEdit,
 }: AutomationListProps & { readonly state: AutomationEnvironmentState }) {
   const gt = useGT();
+  if (tasks?.length === 0) return null;
   return (
     <section className="flex min-w-0 flex-col gap-3" aria-label={environment.label}>
       <h2 className="sr-only">{environment.label}</h2>
-      {linkUnavailable ? (
-        <SettingsGroup>
-          <AutomationUnavailableNotice />
-        </SettingsGroup>
-      ) : null}
       <SettingsGroup>
         {!connected ? (
           <AutomationNotice
@@ -376,12 +382,6 @@ function AutomationEnvironmentSection({
             </span>
             <AutomationTableSkeleton />
           </div>
-        ) : tasks.length === 0 ? (
-          <NoAutomationsNotice
-            description={gt`Schedule a prompt to keep work moving in this environment.`}
-            creationEnvironment={creationEnvironment}
-            onCreate={onCreate}
-          />
         ) : (
           <AutomationTable
             entries={tasks.map((task) => ({
@@ -412,21 +412,28 @@ function AutomationUnavailableNotice() {
 }
 
 function NoAutomationsNotice({
-  description,
+  filtered,
   creationEnvironment,
   onCreate,
 }: {
-  readonly description: string;
+  readonly filtered: boolean;
   readonly creationEnvironment: EnvironmentPresentation | undefined;
-  readonly onCreate: (environmentId: EnvironmentId) => void;
+  readonly onCreate: (environmentId: EnvironmentId, template?: AutomationTemplate) => void;
 }) {
   const gt = useGT();
   return (
-    <AutomationNotice
-      title={gt`No automations yet`}
-      description={description}
-      action={
-        creationEnvironment ? (
+    <>
+      <PageEmptyState
+        className="py-8"
+        icon={<CalendarClockIcon />}
+        title={filtered ? gt`No automations` : gt`No automations yet`}
+        description={
+          filtered
+            ? gt`No automations match this environment and project selection.`
+            : gt`An automation runs a prompt on a schedule, in a project checkout or a new worktree, and shows up in the sidebar as a thread when it runs.`
+        }
+      >
+        {creationEnvironment ? (
           <Button
             variant="outline"
             aria-label={gt`Create automation on ${{ environment: creationEnvironment.label }}`}
@@ -435,21 +442,101 @@ function NoAutomationsNotice({
             <PlusIcon />
             <T>Create automation</T>
           </Button>
-        ) : null
-      }
-    />
+        ) : null}
+      </PageEmptyState>
+      {!filtered && creationEnvironment ? (
+        <AutomationTemplates
+          onUse={(template) => onCreate(creationEnvironment.environmentId, template)}
+        />
+      ) : null}
+      {!filtered ? (
+        <PageEmptyTiles title={gt`How a run works`} wide>
+          <PageEmptyTile
+            icon={<AlarmClockIcon />}
+            title={gt`On schedule`}
+            description={gt`The automation starts at its scheduled time as long as the environment is running.`}
+          />
+          <PageEmptyTile
+            icon={<GitBranchIcon />}
+            title={gt`In its workspace`}
+            description={gt`A project checkout or a fresh worktree, with the model you chose.`}
+          />
+          <PageEmptyTile
+            icon={<MessageSquareIcon />}
+            title={gt`As a thread`}
+            description={gt`It lands in the sidebar as a thread, like any other run.`}
+          />
+        </PageEmptyTiles>
+      ) : null}
+    </>
+  );
+}
+
+const AUTOMATION_TEMPLATES = [
+  {
+    icon: PackageIcon,
+    title: msg("Nightly dependency check"),
+    prompt: msg("Update outdated dependencies and open a PR if tests pass."),
+    schedule: { type: "fixed_time", timeOfDay: "02:00" },
+  },
+  {
+    icon: ListChecksIcon,
+    title: msg("Triage new issues"),
+    prompt: msg("Label and summarize issues opened since yesterday."),
+    schedule: { type: "fixed_time", timeOfDay: "09:30", weekdays: [1, 2, 3, 4, 5] },
+  },
+  {
+    icon: FlaskIcon,
+    title: msg("Watch flaky tests"),
+    prompt: msg("Rerun the flaky suite and report tests that failed twice."),
+    schedule: { type: "interval", everyMs: 6 * 60 * 60_000 },
+  },
+] satisfies Array<AutomationTemplate & { icon: typeof PackageIcon }>;
+
+function AutomationTemplates({
+  onUse,
+}: {
+  readonly onUse: (template: AutomationTemplate) => void;
+}) {
+  const gt = useGT();
+  const messages = useMessages();
+  const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
+
+  return (
+    <PageEmptyTiles title={gt`Start from an example`} wide>
+      {AUTOMATION_TEMPLATES.map(({ icon: Icon, ...template }) => (
+        <PageEmptyTile
+          key={template.title}
+          icon={<Icon />}
+          title={messages(template.title)}
+          description={messages(template.prompt)}
+          aside={
+            <Badge variant="secondary">
+              {scheduleSummary(template.schedule, timestampFormat, undefined, undefined, messages)}
+            </Badge>
+          }
+        >
+          <Button
+            size="xs"
+            variant="ghost"
+            onClick={() => onUse({ ...template, title: messages(template.title) })}
+          >
+            <T>Use template</T>
+            <ArrowRightIcon />
+          </Button>
+        </PageEmptyTile>
+      ))}
+    </PageEmptyTiles>
   );
 }
 
 function AutomationNotice({
   title,
   description,
-  action,
   error = false,
 }: {
   readonly title: string;
   readonly description: string;
-  readonly action?: ReactNode;
   readonly error?: boolean;
 }) {
   const Icon = error ? CircleAlertIcon : Clock3Icon;
@@ -467,7 +554,6 @@ function AutomationNotice({
           </p>
         </div>
       </div>
-      {action}
     </div>
   );
 }

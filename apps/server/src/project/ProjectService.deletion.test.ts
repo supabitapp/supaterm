@@ -71,6 +71,7 @@ const layerServices = Layer.mergeAll(
       ),
     ),
   ),
+  Layer.provideMerge(NodeCrypto.layerSecureRandom),
 );
 const layerServicesTest = Layer.merge(layerServices, ServerSettings.layerTest());
 const layerDatabase = SqlitePersistence.layerMemory.pipe(

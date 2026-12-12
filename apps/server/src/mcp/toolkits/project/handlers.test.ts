@@ -1,6 +1,6 @@
+// oxlint-disable effecttsgo/node-builtin-import -- a directory junction needs no privilege on Windows.
 import { ACP_SESSION_MODE_OPTION_ID } from "@supaterm/provider-acp/server/sessionConfig";
 import * as McpPendingUploads from "../../McpPendingUploads.ts";
-// @effect-diagnostics nodeBuiltinImport:off - a directory junction needs no privilege on Windows.
 import * as NodeFSP from "node:fs/promises";
 import * as ProviderRegistry from "../../../provider/ProviderRegistry.ts";
 import { expect, it } from "@effect/vitest";

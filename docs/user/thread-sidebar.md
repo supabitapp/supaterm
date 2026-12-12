@@ -47,7 +47,7 @@ If a turn fails because its workspace folder is missing, Supaterm pauses sending
 
 ### Group the thread list
 
-Use **Thread list options → Grouping** to choose **Default** or **Project**. **Project** groups active and working threads into collapsible project folders, most recent activity first; Pinned, Snoozed, and Done stay shared. On web and desktop, drag a project's header to reorder projects. **Thread list options** also filters the list to one environment or project.
+Use **Thread list options → Grouping** to choose **Default** or **Project**. **Project** groups active and working threads into collapsible project folders, most recent activity first; Pinned, Snoozed, and Done stay shared. On web and desktop, drag a project's header to reorder projects. To move an idle thread, drop it on another project folder on the same machine and confirm **Move to project**. **Thread list options** also filters the list to one environment or project.
 
 ### Working threads
 
@@ -57,13 +57,14 @@ In **Default** grouping, threads that are running, or waiting on subagents, watc
 
 Thread groups are on by default; turn them off per machine in **Settings → Labs → Thread groups**. The setting belongs to the machine, so web, desktop, and mobile all follow it. A group keeps threads with a shared goal together in the sidebar, even across projects and machines.
 
-- **Add threads** (web/desktop): Choose **Add to group** in a thread's menu and pick a group, or **New group…** to name one. Select several threads first to add them together. **Move to group** and **Remove from group** change a grouped thread.
+- **Add threads** (web/desktop): Choose **Add to group…** in the thread menu or its **Organize** submenu. Pick a group or enter a name to create one. Select several threads first to add them together. **Move to group** and **Remove from group** change a grouped thread.
 - **Start a thread in a group** (web/desktop): Choose **New thread in group** in the group's **⋯** menu. It opens a draft that joins the group when you send it. When the group spans projects or machines, pick where the thread starts.
-- **Drag** (web/desktop): In **Pinned** and **Active**, drop a thread on a group's heading or between its threads to add it, or drag it out to remove it. Drag the heading to move the whole group.
+- **Drag** (web/desktop): In **Pinned** and **Active**, drop a thread on a group's heading or between its threads to add it, or drag it out to remove it. Drag the heading to move the whole group. Groups appear above ungrouped threads in **Active**.
 - **Act on the group** (web/desktop): Right-click the heading or open its **⋯** menu to pin, mark Done, reopen, snooze, wake, rename, or ungroup. Group actions apply to the threads under that heading. A group with threads in several sections has a heading in each.
 - **Threads an agent starts**: A thread started by another thread joins its group; if the first thread has no group, both join a new group named after it. A fork joins the group of the thread you forked. Subagents, side chats, and delegated tasks do not join groups. A thread you take out of a group stays out.
 - **Ask an agent**: Agents can read each thread's group and add or remove threads, on this machine and on linked machines.
-- **What each row shows**: Only the details that differ between the group's threads: machine, model, pull request, or project.
+- On web and desktop, grouped rows follow your sidebar row settings. Mobile shows the details that differ between threads.
+- If all open threads in a group on this machine are snoozed, a thread you add inherits the latest wake time. Threads waiting for your input stay awake.
 
 While the setting is off for a machine, its threads list as normal and its agents cannot see or change groups; the groups return when you turn it back on. Mobile shows groups; create and edit them on web or desktop. Threads on a machine with an older server cannot join a group until you update it.
 
@@ -82,7 +83,7 @@ On web and desktop, `Cmd/Ctrl+Shift+D` marks the open thread Done, or reopens it
 ### Automatic completion
 
 - **Rules**: By default, environments mark threads Done after 7 days of inactivity or when their linked PR merges or closes, even while your apps are closed. Work in progress, pending questions or approvals, monitors, PR watches, and background work the agent is waiting on prevent it. Configure the rules in **Settings → Threads** (per environment or **All environments**), including **Keep threads with an open PR**.
-- **Per-thread override**: Open a thread's menu → **Automatic completion → Never** to exempt a single thread. **Follow settings** returns it to the rules.
+- **Per-thread override**: Select the thread title above the chat, then choose **Automatic completion → Never** to exempt a single thread. **Follow settings** returns it to the rules.
 - **Drag to mark Done** (web/desktop): Press and drag up or down from a thread's **Done**, **Reopen**, or **Wake** button to act on a contiguous range (`Esc` cancels).
 - **Offline**: Marking Done or snoozing while the environment is offline queues the change (**Pending**, or **Waiting to sync** on mobile) and sends it on reconnect. If the thread changed there in the meantime, the environment's state wins.
 - **Worktree cleanup**: Turn on **Run in the thread's worktree when the thread is marked Done** for a project action (or `"runOnDone": true` in `supaterm.json`), such as `cargo clean`, to reclaim disk space from worktree threads.
@@ -98,7 +99,7 @@ The server automatically links the open PR for each thread's branch, even while 
 ## Find and reference work
 
 - **Command palette** (`Cmd/Ctrl+K`): Searches threads across connected environments by title, branch, PR, and project. Threads whose messages contain your words appear under **In messages** and open at the match (use `"exact phrase"` for exact matches). On mobile, use the thread list search (or `Cmd+K` on iPad with a keyboard).
-- **Copy reference**: Copies the linked PR URL if one exists, otherwise a thread link that pastes into any composer as a thread chip. Use **Copy → Thread** (or **Copy thread** on mobile) to force a thread link, or **Copy → Thread ID** for scripts and the `supaterm` CLI.
+- **Copy reference**: Copies the linked PR URL if one exists, otherwise a thread link that pastes into any composer as a thread chip. Use **Copy → Thread link** (or **Copy thread** on mobile) to force a thread link, or **Copy → Thread ID** for scripts and the `supaterm` CLI.
 
 ## Pin messages
 

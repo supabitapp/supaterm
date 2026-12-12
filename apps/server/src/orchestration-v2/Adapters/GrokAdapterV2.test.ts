@@ -53,6 +53,12 @@ import {
 
 import { makeAcpReplayRuntime, type AcpReplayTranscript } from "./AcpAdapterV2.testkit.ts";
 
+const layerTest = Layer.mergeAll(
+  IdAllocator.layer,
+  McpProviderSessions.layer,
+  TestProviderHost.layer(),
+).pipe(Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)));
+
 const LAUNCH_TEST_GROK_SETTINGS = Schema.decodeSync(GrokSettings)({
   binaryPath: "grok-launch-test",
 });
@@ -262,17 +268,6 @@ describe("Grok permission prompts", () => {
 });
 
 describe("Grok launch permission mode", () => {
-  const layerHost = TestProviderHost.layer().pipe(
-    Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
-  );
-  const layerTest = Layer.mergeAll(
-    NodeServices.layer,
-    NodeCrypto.layer,
-    IdAllocator.layer,
-    McpProviderSessions.layer,
-    layerHost,
-  );
-
   const launchArgs = (runtimePolicy: ProviderAdapter.ProviderAdapterV2RuntimePolicy) =>
     Effect.gen(function* () {
       const launches: Array<ReadonlyArray<string>> = [];
@@ -399,17 +394,6 @@ describe("Grok launch permission mode", () => {
 });
 
 describe("Grok native questions", () => {
-  const layerHost = TestProviderHost.layer().pipe(
-    Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
-  );
-  const layerTest = Layer.mergeAll(
-    NodeServices.layer,
-    NodeCrypto.layer,
-    IdAllocator.layer,
-    McpProviderSessions.layer,
-    layerHost,
-  );
-
   it.live("projects Grok ACP context metadata into the provider thread", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;

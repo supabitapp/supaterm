@@ -1,7 +1,7 @@
 import type { KeybindingCommand, ResolvedKeybindingsConfig } from "@supaterm/contracts";
 import { useEffect, useEffectEvent } from "react";
 import { isCommandPaletteOpen } from "../../commandPaletteBus";
-import type { ShortcutMatchContext } from "../../keybindings";
+import { resolveShortcutCommand, type ShortcutMatchContext } from "../../keybindings";
 import { useOwnerWindow } from "../../lib/ownerWindow";
 import { isTerminalCloseConfirmPending } from "../../lib/terminalCloseConfirm";
 import {
@@ -78,6 +78,8 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
     if (!shouldTypeToFocusComposer(event)) return false;
     const context = input.getShortcutContext(event.target);
     if (
+      (resolveShortcutCommand(event, input.keybindings, { context }) === "chat.citeSelection" &&
+        view.document.querySelector('[data-assistant-cite-action="enabled"]') !== null) ||
       context.terminalFocus ||
       context.modelPickerOpen ||
       input.composerRef.current?.insertTextAtEnd(event.key) !== true

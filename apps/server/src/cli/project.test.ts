@@ -1,6 +1,6 @@
 import * as OtelEnvironment from "@supaterm/shared/otelEnvironment";
 import { DEFAULT_SIGNAL_EXPORT } from "@supaterm/shared/observability";
-// @effect-diagnostics nodeBuiltinImport:off - CLI integration uses temporary Node paths.
+// oxlint-disable effecttsgo/node-builtin-import -- CLI integration uses temporary Node paths.
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
@@ -17,7 +17,6 @@ import {
   type ProjectId,
 } from "@supaterm/contracts";
 import * as HostProcess from "@supaterm/shared/HostProcess";
-import * as NetService from "@supaterm/shared/Net";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -28,7 +27,7 @@ import { Command } from "effect/cli";
 import { FetchHttpClient } from "effect/http";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
-import { cli } from "../binCli.ts";
+import { cli, layerCliRuntime } from "../binCli.ts";
 import * as ServerConfig from "../config.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as EventStore from "../orchestration-v2/EventStore.ts";
@@ -49,7 +48,6 @@ import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as WorkspacePaths from "../workspace/WorkspacePaths.ts";
 import { ProjectHasThreadsError } from "./project.ts";
 
-const layerCliRuntime = Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer);
 const runCli = (args: ReadonlyArray<string>) =>
   Command.runWith(cli, { version: "0.0.0" })(args).pipe(Effect.provide(layerCliRuntime));
 

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - spawns and reads the native transport helper.
+// oxlint-disable effecttsgo/node-builtin-import -- spawns and reads the native transport helper.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeCrypto from "node:crypto";
 import * as NodeReadline from "node:readline";

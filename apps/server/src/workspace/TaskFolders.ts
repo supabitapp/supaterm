@@ -21,7 +21,7 @@ import {
   type WorktreeLayoutCommandKind,
   SUPATERM_PROJECT_FILE_NAME,
 } from "@supaterm/contracts";
-import { isSameOrInsideProjectPath, isWslSharePath } from "@supaterm/shared/path";
+import { isNetworkPath, isSameOrInsideProjectPath, isWslSharePath } from "@supaterm/shared/path";
 import { resolveProjectSettings } from "@supaterm/shared/projectSettings";
 import {
   flattenTemporaryWorktreeBranchName,
@@ -242,6 +242,9 @@ export class TaskFolders extends Context.Service<
       input: VcsRemoveWorktreeInput,
       options: { readonly projectCommands: ProjectCommandsNow },
     ) => Effect.Effect<void, GitCommandError>;
+    readonly worktreeThreadIds: (
+      worktreePath: string,
+    ) => Effect.Effect<ReadonlyArray<ThreadId>, TaskFolderError>;
     /** Renames the branch in every checkout to one name free in all of them. */
     readonly renameBranch: (input: {
       readonly root: string;
@@ -328,6 +331,35 @@ interface ClearedLayoutCommand {
 
 const layoutRefusedDetail = (refusal: string) =>
   `This project lays out its worktrees with its own command (worktreeLayout in ${SUPATERM_PROJECT_FILE_NAME}), ${refusal}`;
+
+/**
+ * The bindings whose path is `worktreePath` or inside it, as written or once both sides are
+ * resolved: a thread can store the worktree through a symbolic link.
+ */
+export const findWorktreeThreadIds = Effect.fn("TaskFolders.findWorktreeThreadIds")(function* (
+  bindings: ReadonlyArray<{ readonly threadId: ThreadId; readonly worktreePath: string }>,
+  worktreePath: string,
+) {
+  const fileSystem = yield* FileSystem.FileSystem;
+  // Touching a network path from Windows signs in to its host, so those stay as written.
+  const realPath = (target: string) =>
+    isNetworkPath(target)
+      ? Effect.succeed(target)
+      : fileSystem.realPath(target).pipe(Effect.orElseSucceed(() => target));
+  const worktreeRealPath = yield* realPath(worktreePath);
+  const storedPaths = [...new Set(bindings.map((binding) => binding.worktreePath))];
+  const realPaths = new Map(
+    yield* Effect.forEach(storedPaths, (storedPath) =>
+      realPath(storedPath).pipe(Effect.map((real) => [storedPath, real] as const)),
+    ),
+  );
+  return bindings.flatMap(({ threadId, worktreePath: storedPath }) =>
+    isSameOrInsideProjectPath(worktreePath, storedPath) ||
+    isSameOrInsideProjectPath(worktreeRealPath, realPaths.get(storedPath) ?? storedPath)
+      ? [threadId]
+      : [],
+  );
+});
 
 const failureDetail = (cause: unknown) =>
   typeof cause === "object" &&
@@ -1678,6 +1710,17 @@ const make = Effect.gen(function* () {
           Effect.orElseSucceed(() => [value]),
         );
 
+  const worktreeThreadIds: TaskFolders["Service"]["worktreeThreadIds"] = Effect.fn(
+    "TaskFolders.worktreeThreadIds",
+  )(function* (worktreePath) {
+    const bindings = yield* projections
+      .getThreadWorktreePaths({ includeArchived: true })
+      .pipe(Effect.mapError(fail("read", "Could not list the threads' worktrees")));
+    return yield* findWorktreeThreadIds(bindings, worktreePath).pipe(
+      Effect.provideService(FileSystem.FileSystem, fileSystem),
+    );
+  });
+
   const removeWorktree: TaskFolders["Service"]["removeWorktree"] = Effect.fn(
     "TaskFolders.removeWorktree",
   )(
@@ -1933,6 +1976,7 @@ const make = Effect.gen(function* () {
     addRepository,
     find: store.findContaining,
     remove,
+    worktreeThreadIds,
     renameBranch,
     restore,
     layoutCommands,

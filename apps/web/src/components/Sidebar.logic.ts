@@ -448,6 +448,22 @@ export function resolveSidebarDropTarget(
             (inThreadGroup(after, before.threadGroup) || before.threadGroup === own)
           ? before.threadGroup
           : null;
+  const loose = (item: SidebarListItem | undefined) =>
+    item?.kind === "thread" && item.threadGroup === undefined;
+  const below = moved
+    .slice(at + block.length)
+    .find((item, index, rest) =>
+      item.kind === "marker"
+        ? !item.marker.endsWith("-placeholder")
+        : item.kind === "thread" ||
+          (item.kind === "thread-group" && inThreadGroup(rest[index + 1], item.threadGroup)),
+    );
+  // Active lists groups before ungrouped threads, so a row cannot land on the other side of that line.
+  const crosses =
+    threadGroup === null
+      ? below?.kind === "thread-group" || (below?.kind === "thread" && !loose(below))
+      : loose(before);
+  if (section === "active" && crosses) return null;
   // The first member of a row's unit: the row itself, or the first member of its group.
   const lead = (index: number, step: 1 | -1): string | null => {
     const item = moved[index];
@@ -460,6 +476,8 @@ export function resolveSidebarDropTarget(
         : null;
     }
     if (item.kind === "group") return lead(index + step, step);
+    if (section === "active" && loose(item) === (threadGroup !== null))
+      return lead(index + step, step);
     if (item.kind === "thread" && item.threadGroup === undefined) return item.key;
     const group = item.threadGroup!;
     let first = index;

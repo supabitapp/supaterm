@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Store packaging runs on the CI host.
+// oxlint-disable effecttsgo/node-builtin-import -- Store packaging runs on the CI host.
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";

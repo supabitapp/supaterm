@@ -1,4 +1,4 @@
-// @effect-diagnostics globalDate:off -- Tests exercise local calendar snooze boundaries.
+// oxlint-disable effecttsgo/global-date -- Tests exercise local calendar snooze boundaries.
 import * as DateTime from "effect/DateTime";
 import { RunId, RuntimeRequestId } from "@supaterm/contracts";
 import { ThreadId } from "@supaterm/contracts";

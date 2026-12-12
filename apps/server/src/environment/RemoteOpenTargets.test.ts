@@ -1,4 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off -- replace the native OS lookup and sync its ESM bindings.
 import * as NodeModule from "node:module";
 import { it } from "@effect/vitest";
 import * as HostProcess from "@supaterm/shared/HostProcess";

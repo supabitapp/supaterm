@@ -1,5 +1,5 @@
 import * as McpPendingUploads from "../../mcp/McpPendingUploads.ts";
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- the test routes relay sockets into the peer HTTP server
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- the test routes relay sockets into the peer HTTP server
 import * as NodeHttp from "node:http";
 import { NodeHttpServer } from "@effect/platform-node";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
@@ -706,13 +706,21 @@ it.live("a thread whose subagents were stopped moves with their task and their w
         .pipe(Effect.flip);
       expect(refused.message).toContain("subagents are still working");
 
-      yield* a.threads.stopDelegatedTasks({
+      const child = (yield* a.orchestrator.getThreadProjection(threadId)).subagents[0]!
+        .childThreadId!;
+      yield* until(a.orchestrator, child, (projection) =>
+        projection.providerTurns.some((turn) => turn.status === "running"),
+      );
+      yield* a.threads.dispatch({
+        type: "thread.stop",
         threadId,
         commandId: CommandId.make("command:delegate:laptop-login:stop"),
       });
-      // The subagent worked in a checkout of its own, and left a file there.
-      const child = (yield* a.orchestrator.getThreadProjection(threadId)).subagents[0]!
-        .childThreadId!;
+      const [stopped] = (yield* until(a.orchestrator, threadId, (projection) =>
+        ["cancelled", "interrupted"].includes(projection.subagents[0]?.status ?? ""),
+      )).subagents;
+      expect(stopped!.completionDelivery?.state).toBe("disposed");
+      yield* idle(a.orchestrator, child);
       const own = path.join(root, "laptop-subagent");
       yield* git(laptopRepo, ["worktree", "add", "--quiet", "-b", "sub/bisect", own]);
       // Only the subagent branch uses LFS.
@@ -730,16 +738,6 @@ it.live("a thread whose subagents were stopped moves with their task and their w
         threadId: child,
         branch: "sub/bisect",
         worktreePath: own,
-      });
-      const [stopped] = (yield* until(a.orchestrator, threadId, (projection) =>
-        ["cancelled", "interrupted"].includes(projection.subagents[0]?.status ?? ""),
-      )).subagents;
-      // Nothing here delivers the stop note to the thread, which is what clears the task.
-      yield* a.orchestrator.dispatch({
-        type: "delegated_task.completion-delivery.dispose",
-        commandId: CommandId.make("command:delegate:laptop-login:dispose"),
-        parentThreadId: threadId,
-        taskId: stopped!.id,
       });
       // The newest result alone exceeds one report chunk. Older reports exhaust both budgets.
       const newest = "結果".repeat(3900) + " NEWEST_RESULT";

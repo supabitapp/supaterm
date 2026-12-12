@@ -10,6 +10,7 @@ import {
   remarkKeepWindowsPathDestinations,
   UNFINISHED_DRIVE_PATH,
 } from "./markdownWindowsPaths.ts";
+import { parseUrl } from "./url.ts";
 
 export const THREAD_LINK_PROTOCOL = "supaterm-thread";
 const V1_PREFIX = `${THREAD_LINK_PROTOCOL}://v1/`;
@@ -160,8 +161,41 @@ export interface ThreadLink {
   readonly threadId: ThreadId;
 }
 
-/** The ids as written. Thread ids can hold percent escapes of their own, so they are not decoded. */
-export function parseThreadLinkHref(href: string): ThreadLink | null {
+const NON_THREAD_SEGMENTS = new Set([
+  ".well-known",
+  "api",
+  "assets",
+  "attachments",
+  "draft",
+  "linked",
+  "mcp",
+  "oauth",
+  "projects",
+  "settings",
+]);
+
+function parseAppThreadLink(href: string, appOrigins: ReadonlyArray<string>): ThreadLink | null {
+  const url = parseUrl(href);
+  if (!url || url.origin === "null" || url.search || url.hash) return null;
+  if (!appOrigins.some((origin) => parseUrl(origin)?.origin === url.origin)) return null;
+  const match = /^\/([^/]+)\/([^/]+)\/?$/.exec(url.pathname);
+  if (!match) return null;
+  try {
+    const environmentId = Option.getOrNull(decodeEnvironmentId(decodeURIComponent(match[1]!)));
+    const threadId = Option.getOrNull(decodeThreadId(decodeURIComponent(match[2]!)));
+    return environmentId === null || threadId === null || NON_THREAD_SEGMENTS.has(environmentId)
+      ? null
+      : { environmentId, threadId };
+  } catch {
+    return null;
+  }
+}
+
+export function parseThreadLinkHref(
+  href: string,
+  appOrigins: ReadonlyArray<string> = [],
+): ThreadLink | null {
+  if (appOrigins.length > 0 && /^https?:/i.test(href)) return parseAppThreadLink(href, appOrigins);
   if (href.startsWith(V1_PREFIX)) {
     const threadId = Option.getOrNull(decodeThreadId(href.slice(V1_PREFIX.length)));
     return threadId === null ? null : { environmentId: null, threadId };

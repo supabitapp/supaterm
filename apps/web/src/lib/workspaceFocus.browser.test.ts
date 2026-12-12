@@ -150,22 +150,32 @@ describe("workspace area focus", () => {
     await vi.waitFor(() => expect(document.activeElement).toBe(expected));
   });
 
-  it("returns a finished timeline prompt's focus to the composer of its own pane", async () => {
+  it.each([
+    ["side chat prompt", "removed"],
+    ["main prompt", "disabled"],
+    ["side chat Send button", "disabled"],
+    ["main Send button", "disabled"],
+  ])("keeps recovery from a %s that is %s in its own chat", async (source, change) => {
     using fixture = setup();
-    const pane = (id: string, focused: boolean) =>
-      fixture.append(`<div data-chat-pane="${id}" data-focused="${focused}"></div>`);
-    const left = pane("left", false);
-    const right = pane("right", true);
-    const leftConversation = fixture.area("conversation", 1, left);
-    const leftComposer = fixture.area("composer", 2, left);
-    fixture.area("conversation", 1, right);
-    fixture.area("composer", 2, right);
-    const control = document.createElement("button");
-    control.textContent = "Submit";
-    leftConversation.element.append(control);
+    const chat = (parent: HTMLElement) => {
+      const conversation = fixture.area("conversation", 1, parent);
+      const composer = fixture.area("composer", 2, parent);
+      const send = document.createElement("button");
+      send.setAttribute("aria-label", "Send message");
+      composer.element.append(send);
+      return { conversation, composer, send };
+    };
+    const main = chat(fixture.append('<div data-chat-pane="main" data-focused="false"></div>'));
+    const pane = fixture.append('<div data-chat-pane="side" data-focused="true"></div>');
+    const side = chat(pane);
+    const own = source.startsWith("main") ? main : side;
+    const control = source.endsWith("prompt")
+      ? own.conversation.element.appendChild(document.createElement("button"))
+      : own.send;
     control.focus();
-    control.disabled = true;
-    await vi.waitFor(() => expect(document.activeElement).toBe(leftComposer.button));
+    if (change === "disabled") control.disabled = true;
+    else control.remove();
+    await vi.waitFor(() => expect(document.activeElement).toBe(own.composer.button));
   });
 
   it("falls back to the main content when the whole area disappears", async () => {

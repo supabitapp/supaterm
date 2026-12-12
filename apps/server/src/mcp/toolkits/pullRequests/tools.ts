@@ -628,6 +628,7 @@ export type RespondToPullRequestResult = typeof RespondToPullRequestResult.Type;
 
 export const MergePullRequestResult = Schema.Struct({
   ...PullRequestIdentity,
+  stackNumbers: Schema.optional(Schema.Array(PositiveInt)),
   state: Schema.NullOr(PullRequestState).annotate({
     description:
       "open while auto-merge or a merge queue waits for checks. null: done, but not read back.",

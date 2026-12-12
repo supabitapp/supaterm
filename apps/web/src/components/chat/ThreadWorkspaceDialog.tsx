@@ -94,7 +94,15 @@ export function MissingWorkspaceWarning({
 export function ThreadWorkspaceDialogHost() {
   const request = useAtomValue(threadWorkspaceDialogAtom);
   return request === null ? null : (
-    <ThreadWorkspaceDialog key={request.thread.threadId + request.mode} request={request} />
+    <ThreadWorkspaceDialog
+      key={JSON.stringify([
+        request.thread.environmentId,
+        request.thread.threadId,
+        request.mode,
+        request.projectId,
+      ])}
+      request={request}
+    />
   );
 }
 
@@ -117,7 +125,9 @@ function ThreadWorkspaceDialog({ request }: { readonly request: ThreadWorkspaceD
         foldSearchText(project.workspaceRoot).includes(query)),
   );
   const move = useAtomCommand(projectEnvironment.moveThreadWorkspace, { reportFailure: false });
-  const [selection, setSelection] = useState<ProjectId | "scratch" | null>(null);
+  const [selection, setSelection] = useState<ProjectId | "scratch" | null>(
+    request.projectId ?? null,
+  );
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const source = shell?.worktreePath ?? current?.workspaceRoot;

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - relay WebSocket adapter owns native socket events.
+// oxlint-disable effecttsgo/node-builtin-import -- relay WebSocket adapter owns native socket events.
 import * as NodeCrypto from "node:crypto";
 import WebSocket from "ws";
 import * as Schema from "effect/Schema";

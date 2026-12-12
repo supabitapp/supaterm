@@ -98,7 +98,7 @@ const NATIVE_RESUME_DRIVERS: ReadonlySet<string> = new Set([
 const DEFAULT_MAX_IDLE_PIN_MS = 4 * 60 * 60 * 1000;
 const RELEASE_SCOPE_CLOSE_TIMEOUT_MS = 30 * 1000;
 /** Past adapters' own 10 s stop fallbacks, so they settle first when the provider answers at all. */
-export const PROVIDER_INTERRUPT_TIMEOUT_MS = 15 * 1000;
+const PROVIDER_INTERRUPT_TIMEOUT_MS = 15 * 1000;
 
 const busyTurnPrefix = (providerThreadId: ProviderThreadId) => `${providerThreadId}#`;
 const busyTurnKey = (providerThreadId: ProviderThreadId, runOrdinal: number) =>
@@ -376,7 +376,6 @@ type ProviderSessionEventSignal =
 export interface ProviderSessionManagerV2LayerOptions {
   readonly idleTimeoutMs?: number;
   readonly maxIdlePinMs?: number;
-  readonly configureMcp?: boolean;
 }
 
 function releaseStatusFor(
@@ -410,8 +409,7 @@ function sessionScopedArtifactThreadId(
         ? event.node.threadId
         : undefined;
     case "turn_item.updated":
-      if (event.turnItem.type === "command_execution")
-        return event.sessionScoped === true ? event.turnItem.threadId : undefined;
+      if (event.sessionScoped === true) return event.turnItem.threadId;
       return event.turnItem.runId === null &&
         (event.turnItem.type === "approval_request" || event.turnItem.type === "user_input_request")
         ? event.turnItem.threadId
@@ -699,94 +697,93 @@ export const layerWithOptions = (
         threadId: ThreadId,
         providerInstanceId: ProviderInstanceId,
       ): Effect.Effect<PreparedMcpCredential> =>
-        options.configureMcp === false
-          ? mcpSessions
-              .clear(threadId)
-              .pipe(Effect.as<PreparedMcpCredential>({ mcpCredentialId: undefined, issued: false }))
-          : mcpPrepareLock.withLock(
-              threadId,
-              Effect.gen(function* () {
-                // Reuse a still-valid credential instead of rotating: codex app-server builds
-                // its MCP client once per conversation, so a thread re-attaching after a
-                // workspace handoff must get the same token or its tool calls fail auth.
-                const {
-                  browser: browserToolsAvailable,
-                  device: deviceToolsAvailable,
-                  tools,
-                } = yield* agentAccessSettings(threadId);
-                const capabilities = new Set<
-                  import("../mcp/McpInvocationContext.ts").McpCapability
-                >(["orchestration", "worktree", "pull-requests", "issues"]);
-                if (browserToolsAvailable) capabilities.add("preview");
-                if (deviceToolsAvailable) capabilities.add("device");
-                const backgroundWait = yield* registry.get(providerInstanceId).pipe(
-                  Effect.flatMap((adapter) => adapter.getCapabilities()),
-                  Effect.map((adapter) => adapter.tools.supportsBackgroundWait === true),
-                  Effect.option,
-                );
-                if (Option.getOrElse(backgroundWait, () => false)) {
-                  capabilities.add("background-wait");
-                }
-                const subagent = yield* projectionStore.getThread(threadId).pipe(
-                  Effect.map((thread) => thread.lineage.relationshipToParent === "subagent"),
-                  Effect.orElseSucceed(() => false),
-                );
-                const existing = yield* mcpSessions.read(threadId);
-                if (existing !== undefined) {
-                  // Reserve before the async resolve so a release cannot
-                  // revoke the credential between validation and reservation.
-                  reserveMcpCredential(threadId, existing.providerSessionId);
-                  const rawToken = existing.authorizationHeader.replace(/^Bearer\s+/, "");
-                  // The caller only learns of the reservation once this returns,
-                  // so a stop while resolving must drop it here.
-                  const resolved = yield* mcpSessionRegistry
-                    .resolve(rawToken)
-                    .pipe(
-                      Effect.onInterrupt(() =>
-                        Effect.sync(() =>
-                          dropMcpCredentialReservation(threadId, existing.providerSessionId),
-                        ),
-                      ),
-                    );
-                  if (
-                    resolved !== undefined &&
-                    resolved.thread.threadId === threadId &&
-                    resolved.thread.providerInstanceId === providerInstanceId &&
-                    resolved.capabilities.has("preview") === browserToolsAvailable &&
-                    resolved.capabilities.has("device") === deviceToolsAvailable &&
-                    // A failed capability read cannot tell that the live credential is wrong.
-                    (Option.isNone(backgroundWait) ||
-                      resolved.capabilities.has("background-wait") === backgroundWait.value) &&
-                    // A credential issued while the lineage read failed is replaced once it works.
-                    (resolved.thread.subagent === true) === subagent
-                  ) {
-                    yield* mcpSessions.set({ ...existing, tools });
-                    return { mcpCredentialId: existing.providerSessionId, issued: false };
-                  }
-                  dropMcpCredentialReservation(threadId, existing.providerSessionId);
-                }
-                yield* mcpSessionRegistry.revokeThread(threadId);
-                const credential = yield* mcpSessionRegistry.issue({
-                  threadId,
-                  providerInstanceId,
-                  browserToolsAvailable,
-                  capabilities,
-                  subagent,
-                });
-                yield* mcpSessions.set({
-                  ...credential.config,
-                  tools,
-                  hasPendingWake: projectionStore
-                    .getThreadRecords(threadId, ["runs", "subagents"])
-                    .pipe(
-                      Effect.map(delegatedTaskWillWake),
-                      Effect.orElseSucceed(() => false),
-                    ),
-                });
-                reserveMcpCredential(threadId, credential.config.providerSessionId);
-                return { mcpCredentialId: credential.config.providerSessionId, issued: true };
-              }),
+        mcpPrepareLock.withLock(
+          threadId,
+          Effect.gen(function* () {
+            // Reuse a still-valid credential instead of rotating: codex app-server builds
+            // its MCP client once per conversation, so a thread re-attaching after a
+            // workspace handoff must get the same token or its tool calls fail auth.
+            const {
+              browser: browserToolsAvailable,
+              device: deviceToolsAvailable,
+              tools,
+            } = yield* agentAccessSettings(threadId);
+            const capabilities = new Set<import("../mcp/McpInvocationContext.ts").McpCapability>([
+              "orchestration",
+              "worktree",
+              "pull-requests",
+              "issues",
+            ]);
+            if (browserToolsAvailable) capabilities.add("preview");
+            if (deviceToolsAvailable) capabilities.add("device");
+            const backgroundWait = yield* registry.get(providerInstanceId).pipe(
+              Effect.flatMap((adapter) => adapter.getCapabilities()),
+              Effect.map((adapter) => adapter.tools.supportsBackgroundWait === true),
+              Effect.option,
             );
+            if (Option.getOrElse(backgroundWait, () => false)) {
+              capabilities.add("background-wait");
+            }
+            const subagent = yield* projectionStore.getThread(threadId).pipe(
+              Effect.map((thread) => thread.lineage.relationshipToParent === "subagent"),
+              Effect.orElseSucceed(() => false),
+            );
+            const existing = yield* mcpSessions.read(threadId);
+            if (existing !== undefined) {
+              // Reserve before the async resolve so a release cannot
+              // revoke the credential between validation and reservation.
+              reserveMcpCredential(threadId, existing.providerSessionId);
+              const rawToken = existing.authorizationHeader.replace(/^Bearer\s+/, "");
+              // The caller only learns of the reservation once this returns,
+              // so a stop while resolving must drop it here.
+              const resolved = yield* mcpSessionRegistry
+                .resolve(rawToken)
+                .pipe(
+                  Effect.onInterrupt(() =>
+                    Effect.sync(() =>
+                      dropMcpCredentialReservation(threadId, existing.providerSessionId),
+                    ),
+                  ),
+                );
+              if (
+                resolved !== undefined &&
+                resolved.thread.threadId === threadId &&
+                resolved.thread.providerInstanceId === providerInstanceId &&
+                resolved.capabilities.has("preview") === browserToolsAvailable &&
+                resolved.capabilities.has("device") === deviceToolsAvailable &&
+                // A failed capability read cannot tell that the live credential is wrong.
+                (Option.isNone(backgroundWait) ||
+                  resolved.capabilities.has("background-wait") === backgroundWait.value) &&
+                // A credential issued while the lineage read failed is replaced once it works.
+                (resolved.thread.subagent === true) === subagent
+              ) {
+                yield* mcpSessions.set({ ...existing, tools });
+                return { mcpCredentialId: existing.providerSessionId, issued: false };
+              }
+              dropMcpCredentialReservation(threadId, existing.providerSessionId);
+            }
+            yield* mcpSessionRegistry.revokeThread(threadId);
+            const credential = yield* mcpSessionRegistry.issue({
+              threadId,
+              providerInstanceId,
+              browserToolsAvailable,
+              capabilities,
+              subagent,
+            });
+            yield* mcpSessions.set({
+              ...credential.config,
+              tools,
+              hasPendingWake: projectionStore
+                .getThreadRecords(threadId, ["runs", "subagents"])
+                .pipe(
+                  Effect.map(delegatedTaskWillWake),
+                  Effect.orElseSucceed(() => false),
+                ),
+            });
+            reserveMcpCredential(threadId, credential.config.providerSessionId);
+            return { mcpCredentialId: credential.config.providerSessionId, issued: true };
+          }),
+        );
       const clearMcpSession = (threadId: ThreadId, mcpCredentialId?: string) =>
         mcpCredentialId === undefined
           ? mcpSessionRegistry
@@ -3239,8 +3236,7 @@ export const layerWithOptions = (
                       if (
                         current?.runtime !== entry.runtime ||
                         ((event.type === "provider_thread.updated" ||
-                          (event.type === "turn_item.updated" &&
-                            event.turnItem.type === "command_execution")) &&
+                          (event.type === "turn_item.updated" && event.sessionScoped === true)) &&
                           !current.attachedThreadIds.has(threadId))
                       )
                         return;

@@ -1,4 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off - marks the Node sockets a tunnel ingress hands to the HTTP server.
 import * as NodeNet from "node:net";
 import type { TunnelPeer } from "@supaterm/shared/relay/tunnelNode";
 

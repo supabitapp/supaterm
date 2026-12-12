@@ -14,6 +14,7 @@ import {
   CHAT_MARKDOWN_REMARK_PLUGINS,
 } from "@supaterm/shared/markdownPipeline";
 import type { Nodes } from "hast";
+import { parseFragment, type DefaultTreeAdapterMap } from "parse5";
 import type { FootnoteDefinition, FootnoteReference, Nodes as MarkdownNodes, Root } from "mdast";
 import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
@@ -319,6 +320,7 @@ const commentPreviewProcessor = (plugins: PluggableList) =>
 const commentPreview = commentPreviewProcessor(NO_PLUGINS);
 const githubCommentPreview = commentPreviewProcessor([remarkGithubEmoji]);
 
+/** Tags whose text a one-line preview keeps apart from its neighbours. */
 const PREVIEW_BLOCK_TAGS = new Set([
   "blockquote",
   "br",
@@ -346,10 +348,30 @@ const PREVIEW_BLOCK_TAGS = new Set([
   "ul",
 ]);
 
+export function rawHtmlExcerpt(html: string, githubEmoji: boolean): string {
+  const words: string[] = [];
+  const pending: Array<DefaultTreeAdapterMap["childNode"] | " "> =
+    parseFragment(html).childNodes.reverse();
+  for (let node = pending.pop(); node !== undefined; node = pending.pop()) {
+    if (node === " ") words.push(node);
+    else if ("value" in node)
+      words.push(githubEmoji ? expandGithubEmojiAliases(node.value) : node.value);
+    else if ("tagName" in node) {
+      const block = PREVIEW_BLOCK_TAGS.has(node.tagName);
+      if (block || node.tagName === "img") words.push(" ");
+      if (node.tagName === "pre" || node.tagName === "script" || node.tagName === "style") continue;
+      if (block) pending.push(" ");
+      for (let i = node.childNodes.length - 1; i >= 0; i--) pending.push(node.childNodes[i]!);
+    }
+  }
+  return words.join("");
+}
+
 function commentPreviewText(node: Nodes): string {
   if (node.type === "text") return node.value;
   if (node.type === "element" && node.tagName === "img") {
-    return typeof node.properties.alt === "string" ? node.properties.alt : "";
+    // An inline image separates the words around it.
+    return typeof node.properties.alt === "string" ? ` ${node.properties.alt} ` : " ";
   }
   if (!("children" in node)) return "";
   // Footnote markers and the footnote list are not part of the comment's prose.

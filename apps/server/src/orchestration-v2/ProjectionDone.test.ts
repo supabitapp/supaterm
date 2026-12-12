@@ -26,7 +26,7 @@ import * as Tracer from "effect/Tracer";
 
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
-import { isAutoMarkDoneCandidate, isSnoozed, resolveAutoMarkDoneAt } from "./ThreadDoneService.ts";
+import { isAutoMarkDoneCandidate, resolveAutoMarkDoneAt } from "./ThreadDoneService.ts";
 
 const layerSql = ProjectionStore.layer.pipe(
   Layer.provide(NodeCrypto.layerDigest),
@@ -192,7 +192,10 @@ it.effect.each([["sql", layerSql]] as const)(
           const projection = yield* store.getThreadProjection(threadId);
           for (const candidate of [shell, ProjectionStore.threadShellFromProjection(projection)]) {
             assert.equal(candidate.pendingRuntimeRequest?.id, expected);
-            assert.equal(isSnoozed(candidate, DateTime.toEpochMillis(now)), snoozed);
+            assert.equal(
+              ProjectionStore.isSnoozed(candidate, DateTime.toEpochMillis(now)),
+              snoozed,
+            );
           }
         });
       yield* setRequest({

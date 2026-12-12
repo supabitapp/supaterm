@@ -59,6 +59,10 @@ interface CompactToolOutput {
   unlinkedCount?: number;
   created?: boolean;
   state?: "open" | "closed" | "merged";
+  host?: string;
+  repository?: string;
+  number?: number;
+  stackNumbers?: number[];
   guides?: Array<{ outcome: "started" | "running" | "failed" }>;
   checks?: Array<{ rerun: boolean }>;
   sentMessage?: string;
@@ -151,7 +155,8 @@ export function compactDynamicToolOutput(
   value: unknown,
   toolName?: string | null,
 ): CompactToolOutput | undefined {
-  const readsThread = resolveSupatermMcpToolId(toolName) === "supaterm_thread_read";
+  const tool = resolveSupatermMcpToolId(toolName);
+  const readsThread = tool === "supaterm_thread_read";
   const budget: ResultReadBudget = {
     // Thread-read pages can exceed the generic envelope budget before JSON escaping.
     remainingBytes: readsThread ? 128 * 1024 : MAX_PARSED_BYTES,
@@ -174,6 +179,24 @@ export function compactDynamicToolOutput(
     if (typeof data.created === "boolean") output.created = data.created;
     if (data.state === "open" || data.state === "closed" || data.state === "merged") {
       output.state = data.state;
+    }
+    if (tool === "pull_request_merge" && !result.failed && data.state === "merged") {
+      const host = boundedId(data.host);
+      const repository = boundedId(data.repository);
+      const positiveNumber = (value: unknown): value is number =>
+        typeof value === "number" && Number.isSafeInteger(value) && value > 0;
+      if (host !== undefined && repository !== undefined && positiveNumber(data.number)) {
+        output.host = host;
+        output.repository = repository;
+        output.number = data.number;
+        if (
+          Array.isArray(data.stackNumbers) &&
+          data.stackNumbers.length <= MAX_PULL_REQUEST_ITEMS &&
+          data.stackNumbers.every(positiveNumber)
+        ) {
+          output.stackNumbers = data.stackNumbers.slice();
+        }
+      }
     }
     const guides = readEntries(data.guides, (entry) =>
       entry.outcome === "started" || entry.outcome === "running" || entry.outcome === "failed"

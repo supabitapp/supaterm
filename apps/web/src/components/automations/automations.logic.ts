@@ -12,13 +12,7 @@ import {
   type RuntimeMode,
   type ProviderInteractionMode,
   type ServerSettings,
-  type ThreadId,
 } from "@supaterm/contracts";
-import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/models";
-import {
-  filterSearchableThreads,
-  threadTitleMatchesQuery,
-} from "@supaterm/client-runtime/state/thread-search";
 import { scheduleTimeZoneLabel } from "@supaterm/client-runtime/scheduled-task-time-zone";
 import type { TimestampFormat } from "@supaterm/contracts/settings";
 import { msg, plural, part } from "gt-react";
@@ -312,17 +306,27 @@ export function scheduleFromDraft(draft: DraftState): ScheduledTaskSchedule | nu
   };
 }
 
-export function taskToDraft(task: ScheduledTask): DraftState {
-  const schedule = task.schedule;
+function workspaceDraft(strategy: ScheduledTask["workspaceStrategy"]) {
+  return {
+    workspaceMode: strategy.type,
+    baseRef: strategy.type === "worktree" ? strategy.baseRef : "",
+    startFromOrigin: strategy.type === "worktree" ? (strategy.startFromOrigin ?? false) : true,
+    repositories:
+      strategy.type === "worktree"
+        ? strategy.repositories?.map((repository) => repository.path)
+        : undefined,
+    existingWorktreePath: strategy.type === "existing_worktree" ? strategy.worktreePath : "",
+  } satisfies Partial<DraftState>;
+}
+
+export type AutomationTemplate = Pick<ScheduledTask, "title" | "prompt" | "schedule">;
+
+export function scheduleDraft(schedule: ScheduledTaskSchedule) {
   const weekdays =
     schedule.type === "fixed_time" && schedule.weekdays && schedule.weekdays.length > 0
       ? new Set(schedule.weekdays)
       : new Set([0, 1, 2, 3, 4, 5, 6]);
   return {
-    editingId: task.id,
-    title: task.title,
-    prompt: task.prompt,
-    enabled: task.enabled,
     scheduleMode: schedule.type === "fixed_time" ? "fixed" : schedule.type,
     intervalMinutes:
       schedule.type === "interval" ? String(Math.max(1, schedule.everyMs / 60_000)) : "15",
@@ -331,40 +335,25 @@ export function taskToDraft(task: ScheduledTask): DraftState {
     runAt: schedule.type === "once" ? toDateTimeLocalValue(new Date(schedule.runAt)) : "",
     savedRunAt: schedule.type === "once" ? schedule.runAt : "",
     weekdays,
+  } satisfies Partial<DraftState>;
+}
+
+export function taskToDraft(task: ScheduledTask): DraftState {
+  return {
+    editingId: task.id,
+    title: task.title,
+    prompt: task.prompt,
+    enabled: task.enabled,
+    ...scheduleDraft(task.schedule),
     projectId: task.projectId,
     threadId: task.threadId ?? "",
     savedThreadId: task.threadId ?? "",
     threadMode: scheduledTaskThreadMode(task),
-    workspaceMode: task.workspaceStrategy.type,
-    baseRef: task.workspaceStrategy.type === "worktree" ? task.workspaceStrategy.baseRef : "",
-    startFromOrigin:
-      task.workspaceStrategy.type === "worktree"
-        ? (task.workspaceStrategy.startFromOrigin ?? false)
-        : true,
-    repositories:
-      task.workspaceStrategy.type === "worktree"
-        ? task.workspaceStrategy.repositories?.map((repository) => repository.path)
-        : undefined,
-    existingWorktreePath:
-      task.workspaceStrategy.type === "existing_worktree"
-        ? task.workspaceStrategy.worktreePath
-        : "",
+    ...workspaceDraft(task.workspaceStrategy),
     modelSelection: task.modelSelection,
     runtimeMode: task.runtimeMode,
     interactionMode: task.interactionMode,
     gateScript: task.gateScript ?? "",
-  };
-}
-
-export function moveDraftToThread(
-  draft: DraftState,
-  thread: { readonly id: ThreadId; readonly projectId: ProjectId },
-): DraftState {
-  return {
-    ...draft,
-    threadId: thread.id,
-    projectId: thread.projectId,
-    threadMode: draft.threadMode === "new_thread" ? "continue" : draft.threadMode,
   };
 }
 
@@ -380,8 +369,21 @@ export function unbindDraftFromThread(draft: DraftState): DraftState {
   };
 }
 
-export function changeDraftProject(draft: DraftState, projectId: string): DraftState {
+export function changeDraftProject(
+  draft: DraftState,
+  projectId: string,
+  saved: Pick<ScheduledTask, "projectId" | "threadId" | "workspaceStrategy"> | null = null,
+): DraftState {
   if (projectId === draft.projectId) return draft;
+  if (saved && projectId === saved.projectId) {
+    const restored = {
+      ...draft,
+      ...workspaceDraft(saved.workspaceStrategy),
+      projectId,
+      threadId: saved.threadId ?? "",
+    };
+    return draft.threadMode === "new_thread" ? unbindDraftFromThread(restored) : restored;
+  }
   return {
     ...unbindDraftFromThread(draft),
     projectId,
@@ -389,27 +391,6 @@ export function changeDraftProject(draft: DraftState, projectId: string): DraftS
     baseRef: "",
     existingWorktreePath: "",
   };
-}
-
-/** Threads a task can move to. The current one is left out; the picker always shows it. */
-export function scheduledTaskDestinationThreads(
-  threads: ReadonlyArray<EnvironmentThreadShell>,
-  target: {
-    readonly environmentId: EnvironmentId;
-    readonly projectId: string;
-    readonly currentThreadId: ThreadId | null;
-    readonly query: string;
-  },
-): ReadonlyArray<EnvironmentThreadShell> {
-  return filterSearchableThreads(threads)
-    .filter(
-      (thread) =>
-        thread.environmentId === target.environmentId &&
-        thread.projectId === target.projectId &&
-        thread.id !== target.currentThreadId &&
-        threadTitleMatchesQuery(thread.title, target.query),
-    )
-    .toSorted((left, right) => right.updatedAt.localeCompare(left.updatedAt));
 }
 
 export function scheduledTaskDefaultModel(

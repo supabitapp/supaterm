@@ -455,6 +455,14 @@ const CHAT_MARKDOWN_LITERAL_HTML_REHYPE_PLUGINS = [
   rehypeChipPunctuation,
 ] satisfies NonNullable<ReactMarkdownOptions["rehypePlugins"]>;
 
+function parseChatThreadLinkHref(href: string, environmentId: EnvironmentId | null) {
+  if (!/^https?:/i.test(href)) return parseThreadLinkHref(href);
+  const origins = [window.location.origin];
+  const server = environmentId && readPreparedConnection(environmentId)?.httpBaseUrl;
+  if (server) origins.push(server);
+  return parseThreadLinkHref(href, origins);
+}
+
 function markdownUrlTransform(href: string) {
   if (parseAssistantCitationHref(href)) return href;
   if (parseComposerContextHref(href)) return href;
@@ -520,7 +528,7 @@ function fileLinkSourcesKey(
   cwd: string | undefined,
   imageBaseDir: string | undefined,
 ): string {
-  const hrefs = extractMarkdownLinkHrefs(renderCodexInlineDirectivesAsMarkdown(text))
+  const hrefs = extractMarkdownLinkHrefs(renderCodexInlineDirectivesAsMarkdown(text, { gfm: true }))
     .filter((href) => !parseComposerContextHref(href))
     .map((href) => encodeMarkdownLinkBoundaryWhitespace(decodeMarkdownLinkEscapes(href), true))
     .map(normalizeMarkdownLinkHrefKey)
@@ -794,7 +802,7 @@ function useChatMarkdownState({
   const mathEnabled = useClientSettings((settings) => settings.mathRenderingEnabled) && math;
   // Keyed by the file links found, not the text, so streamed text that adds none keeps the
   // renderer context, and every block reading it, unchanged.
-  // A template literal marks the key as a string, so the compiler memoizes the maps on its value.
+  // oxlint-disable-next-line typescript/no-unnecessary-template-expression -- The React Compiler memoizes these maps on a primitive key.
   const fileLinksKey = `${fileLinkSourcesKey(text, cwd, imageBaseDir)}`;
   const { markdownFileLinkMetaByHref, inlineCodeFileLinkMetaByText, fileLinkParentSuffixByPath } =
     resolveFileLinkSources(fileLinksKey, cwd, imageBaseDir);
@@ -986,6 +994,7 @@ function useChatMarkdownState({
     fileLinkMeta: MarkdownFileLinkMeta,
     copyMarkdown: string,
     mediaSource?: string,
+    linkLabel?: ReactNode,
   ) => {
     const resolveHostPath = () =>
       resolveMarkdownFileHostPath({
@@ -1082,7 +1091,9 @@ function useChatMarkdownState({
             ? () => openMarkdownFileInPreview(fileLinkMeta.filePath)
             : undefined
         }
-      />
+      >
+        {linkLabel}
+      </MarkdownFileLink>
     );
   };
 
@@ -1346,11 +1357,12 @@ const CHAT_MARKDOWN_COMPONENTS = {
     const citation = href ? parseAssistantCitationHref(href) : null;
     if (citation) return <AssistantCitationChip citation={citation} />;
 
-    const threadLink = href ? parseThreadLinkHref(href) : null;
+    const threadLink = href ? parseChatThreadLinkHref(href, environmentId) : null;
     if (threadLink) {
       const written = hastPlainTextDeep(node);
       // An autolink's text is its own URL, which is no label.
-      const label = written && parseThreadLinkHref(written) === null ? written : null;
+      const label =
+        written && parseChatThreadLinkHref(written, environmentId) === null ? written : null;
       return environmentId ? (
         <MarkdownThreadLink
           environmentId={environmentId}
@@ -1680,19 +1692,13 @@ const CHAT_MARKDOWN_COMPONENTS = {
         ? source
         : // Drive paths keep backslash escapes literally, so character references stand in.
           `[${(label || fileLinkMeta.basename).replace(/[\\[\]]/g, (char) => `&#${char.charCodeAt(0)};`)}](${markdownDestination(normalizedHref)})`;
+    const labelledWithFile = isMarkdownFileLinkLabel(label, normalizedHref);
     // Media previews resolve the parsed host path; they do not understand the sandbox: scheme.
-    const chip = fileLinkChip(
+    return fileLinkChip(
       fileLinkMeta,
       copyMarkdown,
       parseMarkdownSandboxFileLink(normalizedHref) ? undefined : normalizedHref,
-    );
-    return isMarkdownFileLinkLabel(label, normalizedHref) ? (
-      chip
-    ) : (
-      <span data-markdown-copy={copyMarkdown}>
-        <span className="whitespace-normal">{children} </span>
-        {chip}
-      </span>
+      labelledWithFile ? undefined : children,
     );
   },
   code: MarkdownCode,
@@ -1711,7 +1717,8 @@ const CHAT_MARKDOWN_COMPONENTS = {
       fileLinkChip,
       resolvedTheme,
     } = use(ChatMarkdownRendererContext);
-    const imageExpand = use(MarkdownLinkContext) ? undefined : expandMedia;
+    const insideLink = use(MarkdownLinkContext);
+    const imageExpand = insideLink ? undefined : expandMedia;
     const contextReference = typeof src === "string" ? parseComposerContextHref(src) : null;
     if (contextReference) {
       const label = alt || contextReference.contextId;
@@ -1769,6 +1776,10 @@ const CHAT_MARKDOWN_COMPONENTS = {
     }
     if (shouldRenderMarkdownImageAsFileLink(imageSource, mediaKind)) {
       const fileLinkMeta = resolveMarkdownFileLinkMeta(srcString, cwd, imageBaseDir ?? cwd);
+      // A file chip is a link, and a link inside a link is invalid HTML.
+      if (fileLinkMeta && insideLink) {
+        return <span data-markdown-copy={copyMarkdown}>{altText || fileLinkMeta.basename}</span>;
+      }
       if (fileLinkMeta) return fileLinkChip(fileLinkMeta, copyMarkdown, srcString);
     }
     const kind = mediaKind ?? "image";

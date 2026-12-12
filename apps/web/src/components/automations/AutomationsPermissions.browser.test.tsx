@@ -65,6 +65,16 @@ vi.mock(import("../../state/entities"), async (original) => ({
   ...(await original()),
   useProjects: (() => state.projects) as never,
   useThreadShell: () => null,
+  useThreadShells: (() => [
+    {
+      id: ThreadId.make("another-thread"),
+      title: "Release notes",
+      projectId: primaryProjectId,
+      environmentId: primaryId,
+      archivedAt: null,
+      lineage: { kind: "root" },
+    },
+  ]) as never,
 }));
 vi.mock(import("../../state/threads"), async (original) => {
   const actual = await original();
@@ -89,7 +99,9 @@ vi.mock(import("../../state/server"), async (original) => {
     ...actual,
     serverEnvironment: {
       ...actual.serverEnvironment,
-      providersValueAtom: () => "providers",
+      providersValueAtom: () => ({
+        read: () => [{ instanceId, driver: "codex", enabled: true, models: [] }],
+      }),
       scheduledTasksLive: ({ environmentId }: { environmentId: string }) => ({ environmentId }),
       upsertScheduledTask: "upsert",
       setScheduledTaskEnabled: "toggle",
@@ -306,13 +318,26 @@ describe("automation permissions", () => {
 
     expect(byLabel("Create automation on Local")).toHaveLength(0);
     const createButton = byLabel("Create automation on Remote")[0]!;
+    const useTemplate = page.getByRole("button", { name: "Use template" }).first();
     state.permissions.delete(remoteId);
     await click(createButton);
+    await useTemplate.click();
     expect(environmentSelect()).toBeNull();
+    await renderPage();
+    await expect.element(useTemplate).not.toBeInTheDocument();
 
     state.permissions.add(remoteId);
-    await click(createButton);
+    await renderPage();
+    await useTemplate.click();
     expect(environmentSelect()?.textContent).toContain("Remote");
+    await expect
+      .element(page.getByRole("textbox", { name: "Name" }))
+      .toHaveValue("Nightly dependency check");
+    await expect
+      .element(page.getByRole("textbox", { name: "Prompt" }))
+      .toHaveValue("Update outdated dependencies and open a PR if tests pass.");
+    await expect.element(page.getByLabelText("Run at")).toHaveValue("02:00");
+    expect(state.upsert).not.toHaveBeenCalled();
   });
 
   it("opens a read-only editor for a deep-linked task without enabling edits", async () => {
@@ -354,16 +379,33 @@ describe("automation permissions", () => {
     await expect.element(name).toHaveValue("Review stale changes");
   });
 
-  it("offers no model choice for an automation bound to a thread, whose runs use the thread's model", async () => {
-    await using _test = await setupTest();
-    state.tasks.set(primaryId, [{ ...task(primaryProjectId), threadId: boundThreadId }]);
-    state.search = { environmentId: primaryId, taskId };
-    await renderPage();
-    await expect.element(page.getByRole("dialog").getByText("Fix login bug")).toBeVisible();
-    await expect
-      .element(page.getByRole("dialog").getByRole("button", { name: "gpt-5.5", exact: true }))
-      .toBeDisabled();
-  });
+  it.each([null, ThreadId.make("another-thread")])(
+    "lets older environments change the thread that controls the model to %s",
+    async (nextThreadId) => {
+      await using _test = await setupTest();
+      state.tasks.set(primaryId, [{ ...task(primaryProjectId), threadId: boundThreadId }]);
+      state.search = { environmentId: primaryId, taskId };
+      await renderPage();
+      await expect.element(page.getByRole("dialog").getByText("Fix login bug")).toBeVisible();
+      await expect
+        .element(page.getByRole("dialog").getByRole("button", { name: "gpt-5.5", exact: true }))
+        .toBeDisabled();
+      const destination = page.getByLabelText("Destination", { exact: true });
+      await destination.click();
+      await page.getByRole("option", { name: "New thread each run" }).click();
+      await expect.element(destination).toHaveTextContent("New thread each run");
+      if (nextThreadId !== null) {
+        await destination.click();
+        await page.getByRole("option", { name: "Release notes" }).click();
+      }
+      await page.getByRole("button", { name: "Save automation" }).click();
+      expect(state.upsert).toHaveBeenCalledOnce();
+      const { input } = state.upsert.mock.calls[0]![0];
+      expect(input.threadId).toBe(nextThreadId);
+      expect(input.unbindThread).toBe(nextThreadId === null ? true : undefined);
+      expect(input).not.toHaveProperty("threadMode");
+    },
+  );
 
   it("keeps an editor the user opened when the linked automation loads later", async () => {
     await using _test = await setupTest();

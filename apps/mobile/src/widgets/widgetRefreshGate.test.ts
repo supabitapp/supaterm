@@ -8,47 +8,6 @@ import {
 } from "./widgetRefreshGate";
 
 describe("resolveWidgetInstalled", () => {
-  it("returns false when ExpoWidgets is unavailable", async () => {
-    expect(
-      await resolveWidgetInstalled({
-        hasExpoWidgets: false,
-        platform: "ios",
-        checkIos: async () => true,
-      }),
-    ).toBe(false);
-  });
-
-  it("uses native Android and iOS widget queries when present", async () => {
-    expect(
-      await resolveWidgetInstalled({
-        hasExpoWidgets: true,
-        platform: "android",
-        checkAndroid: () => false,
-      }),
-    ).toBe(false);
-    expect(
-      await resolveWidgetInstalled({
-        hasExpoWidgets: true,
-        platform: "android",
-        checkAndroid: () => true,
-      }),
-    ).toBe(true);
-    expect(
-      await resolveWidgetInstalled({
-        hasExpoWidgets: true,
-        platform: "ios",
-        checkIos: async () => false,
-      }),
-    ).toBe(false);
-    expect(
-      await resolveWidgetInstalled({
-        hasExpoWidgets: true,
-        platform: "ios",
-        checkIos: async () => true,
-      }),
-    ).toBe(true);
-  });
-
   it("falls back to true on older native binaries without hasInstalledWidget or on probe failure", async () => {
     expect(
       await resolveWidgetInstalled({

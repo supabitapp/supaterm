@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - This standalone release helper writes one file.
+// oxlint-disable effecttsgo/node-builtin-import -- This standalone release helper writes one file.
 import * as NodeFS from "node:fs";
 import { PNG } from "pngjs";
 import { QrCode } from "@supaterm/shared/qrCode";

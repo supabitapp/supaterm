@@ -1,4 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off - OS file-open events carry paths that Node converts to file URLs.
 import * as NodeURL from "node:url";
 import { promptLinkAppPath } from "@supaterm/shared/promptLinks";
 import { readPairingAppLink } from "@supaterm/shared/remote";

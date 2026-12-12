@@ -8,6 +8,7 @@ import {
   type OrchestrationV2Subagent,
   type OrchestrationV2ThreadProjection,
   type ModelSelection,
+  OrchestrationV2ProviderTurn,
   ProviderInstanceId,
   ProviderSessionId,
   ProviderThreadId,
@@ -230,6 +231,13 @@ function compactUndefined<T extends Record<string, unknown>>(record: T): T {
 }
 
 const decodeDomainEvent = Schema.decodeUnknownEffect(OrchestrationV2DomainEvent);
+const sameProviderTurn = Schema.toEquivalence(OrchestrationV2ProviderTurn);
+
+const isEndedProviderTurn = (status: OrchestrationV2ProviderTurn["status"]) =>
+  status === "completed" ||
+  status === "interrupted" ||
+  status === "failed" ||
+  status === "cancelled";
 
 /**
  * A live question a running turn starts to wait on. Session-scoped requests (no turn) arrive
@@ -350,12 +358,60 @@ export const layer: Layer.Layer<
       },
     );
 
-    /**
-     * A native subagent's thread starts on the parent's model when the provider
-     * names the real one later (a Claude agent file's model arrives with the
-     * subagent's first reply). Thread commands rewrite the whole thread row
-     * under the thread's lock, so this read and write take it too.
-     */
+    const storedProviderTurn = (threadId: ThreadId, providerTurnId: ProviderTurnId) =>
+      projections
+        .getThreadRecords(threadId, ["providerTurns"], { providerTurnIds: [providerTurnId] })
+        .pipe(
+          Effect.map(({ providerTurns }) => providerTurns[0]),
+          Effect.catchTags({ ProjectionStoreThreadNotFoundError: () => Effect.undefined }),
+        );
+
+    const endRootProviderTurn = Effect.fn("ProviderEventIngestor.endRootProviderTurn")(function* (
+      input: ProviderEventIngestInput,
+      terminal: Extract<ProviderAdapter.ProviderAdapterV2Event, { type: "turn.terminal" }>,
+    ) {
+      const stored = yield* storedProviderTurn(input.threadId, terminal.providerTurnId);
+      const promptDropped = terminal.promptDropped === true || stored?.promptDropped === true;
+      if (
+        stored === undefined ||
+        (stored.status === terminal.status &&
+          stored.completedAt !== null &&
+          promptDropped === (stored.promptDropped === true))
+      ) {
+        return [];
+      }
+      return [
+        yield* makeDomainEvent(input, {
+          type: "provider-turn.updated",
+          nodeId: stored.nodeId,
+          payload: {
+            ...stored,
+            status: terminal.status,
+            completedAt: stored.completedAt ?? (yield* DateTime.now),
+            ...(promptDropped ? { promptDropped: true } : {}),
+          },
+        }),
+      ];
+    });
+
+    const repeatsEndedRootTurn = Effect.fn("ProviderEventIngestor.repeatsEndedRootTurn")(function* (
+      input: ProviderEventIngestInput,
+      event: Extract<ProviderAdapter.ProviderAdapterV2Event, { type: "provider_turn.updated" }>,
+    ) {
+      const incoming = event.providerTurn;
+      if (incoming.runAttemptId === null || !isEndedProviderTurn(incoming.status)) return false;
+      const stored = yield* storedProviderTurn(event.threadId ?? input.threadId, incoming.id);
+      if (stored === undefined || stored.status !== incoming.status) return false;
+      return sameProviderTurn(stored, {
+        ...incoming,
+        completedAt: stored.completedAt,
+        ...(incoming.tokenUsage === undefined && stored.tokenUsage !== undefined
+          ? { tokenUsage: stored.tokenUsage }
+          : {}),
+      });
+    });
+
+    /** Providers may reveal native subagent models late; lock full-row updates against concurrent thread commands. */
     const syncSubagentThreadModel = Effect.fn("ProviderEventIngestor.syncSubagentThreadModel")(
       function* (input: ProviderEventIngestInput, subagent: OrchestrationV2Subagent) {
         const { childThreadId, model } = subagent;
@@ -562,10 +618,9 @@ export const layer: Layer.Layer<
                   ];
             }
             case "provider_turn.updated":
+              if (yield* repeatsEndedRootTurn(input, input.event)) return [];
               return [
-                ...(["completed", "interrupted", "failed", "cancelled"].includes(
-                  input.event.providerTurn.status,
-                )
+                ...(isEndedProviderTurn(input.event.providerTurn.status)
                   ? yield* dismissNativeUserInputs(
                       input,
                       input.event.providerTurn.id,
@@ -699,21 +754,24 @@ export const layer: Layer.Layer<
               // Routed to the prompt suggestion hub before ingestion; a suggestion is never stored.
               return [];
             case "turn.terminal":
-              const dismissed = yield* dismissNativeUserInputs(
-                input,
-                input.event.providerTurnId,
-                undefined,
-                input.event.retainedRuntimeRequestIds,
-              );
+              const ended = [
+                ...(yield* dismissNativeUserInputs(
+                  input,
+                  input.event.providerTurnId,
+                  undefined,
+                  input.event.retainedRuntimeRequestIds,
+                )),
+                ...(yield* endRootProviderTurn(input, input.event)),
+              ];
               if (input.event.status !== "failed") {
-                return dismissed;
+                return ended;
               }
               const occurredAt = yield* DateTime.now;
               const failure = (yield* agentScope.oomKilled(input.threadId, input.providerSessionId))
                 ? { ...input.event.failure, message: "Killed: out of memory.", code: "oom_kill" }
                 : input.event.failure;
               return [
-                ...dismissed,
+                ...ended,
                 yield* makeDomainEvent(input, {
                   type: "turn-item.updated",
                   payload: makeProviderFailureTurnItem({
@@ -862,7 +920,7 @@ export const layer: Layer.Layer<
                   ),
                 ),
               ),
-              // @effect-diagnostics-next-line flatMapConditionalToFilterOrFail:off - The predicate narrows the captured event for the subagent update.
+              // oxlint-disable-next-line effecttsgo/flat-map-conditional-to-filter-or-fail -- The predicate narrows the captured event for the subagent update.
               Effect.flatMap((storedEvents) =>
                 storedEvents.length === 0 || input.event.type !== "subagent.updated"
                   ? Effect.succeed(storedEvents)

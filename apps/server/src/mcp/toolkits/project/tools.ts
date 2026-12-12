@@ -170,6 +170,12 @@ const ThreadLaunchTool = Tool.make("supaterm_thread_launch", {
       }),
     ),
     clientRequestId: Schema.optional(OrchestratorMcpClientRequestId),
+    notifyOnCompletion: Schema.optional(
+      Schema.Boolean.annotate({
+        description:
+          "Wake you once when its first run ends, only to act on its result. Best effort.",
+      }),
+    ),
     /** Set by a linked environment launching its agent's delegated task here; ignored otherwise. */
     delegatedFrom: Schema.optional(OrchestrationV2DelegatedFrom),
     /** Set by a linked environment asking which thread an earlier launch started; starts nothing. */

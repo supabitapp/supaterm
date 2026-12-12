@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - verifies real browser control upgrades.
+// oxlint-disable effecttsgo/node-builtin-import -- verifies real browser control upgrades.
 import * as NodeEvents from "node:events";
 import * as NodeHttp from "node:http";
 import * as NodeHttpPlatform from "@effect/platform-node/NodeHttpPlatform";

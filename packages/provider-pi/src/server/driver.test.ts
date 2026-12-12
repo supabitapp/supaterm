@@ -1,9 +1,12 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import { DEFAULT_SERVER_SETTINGS, ProviderInstanceId } from "@supaterm/contracts";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Path from "effect/Path";
 import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Sink from "effect/Sink";
@@ -12,6 +15,7 @@ import * as HttpClient from "effect/http/HttpClient";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
+import * as HostProcess from "@supaterm/shared/HostProcess";
 import * as ProviderLatestVersions from "@supaterm/provider-core/server/ProviderLatestVersions";
 import * as IdAllocator from "@supaterm/provider-core/server/IdAllocator";
 import * as McpProviderSessions from "@supaterm/provider-core/server/McpProviderSessions";
@@ -32,7 +36,7 @@ const layerTest = Layer.mergeAll(
     HttpClient.HttpClient,
     HttpClient.make(() => Effect.die("Unexpected HTTP")),
   ),
-).pipe(Layer.provideMerge(NodeServices.layer));
+).pipe(Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)));
 
 const decodeRequest = Schema.decodeSync(
   Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown)),
@@ -120,7 +124,11 @@ const create = (config: Partial<PiSettings> = {}, enabled = true) =>
     instanceId: ProviderInstanceId.make("pi-workspace-test"),
     displayName: "My Pi",
     accentColor: "#abcdef",
-    environment: [{ name: "PI_CODING_AGENT_DIR", value: "/isolated-pi", sensitive: false }],
+    environment: [
+      { name: "PI_CODING_AGENT_DIR", value: "/isolated-pi", sensitive: false },
+      { name: "PI_SELF_UPDATE_COMMAND", value: "", sensitive: false },
+      { name: "PATH", value: "", sensitive: false },
+    ],
     enabled,
     config: { ...PiDriver.defaultConfig(), binaryPath: "custom-pi", ...config },
   });
@@ -226,5 +234,39 @@ it.layer(layerTest)("PiDriver workspace discovery", (it) => {
           ],
         );
       }),
+  );
+});
+
+it.layer(layerTest)("PiDriver maintenance", (it) => {
+  // Arch-style packages ship Pi's standalone release under /usr/lib and launch it from a
+  // /usr/bin wrapper script; that build refuses `pi update --self`.
+  it.effect.skipIf(HostProcess.Platform.defaultValue() === "win32")(
+    "does not offer `pi update --self` for a package-managed standalone release behind a wrapper",
+    () =>
+      Effect.gen(function* () {
+        const fileSystem = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const root = yield* fileSystem.makeTempDirectoryScoped({ prefix: "supaterm-pi-package-" });
+        const releaseDir = path.join(root, "usr", "lib", "pi-coding-agent");
+        const releaseBinary = path.join(releaseDir, "pi");
+        yield* fileSystem.makeDirectory(path.join(releaseDir, "export-html"), { recursive: true });
+        yield* fileSystem.writeFileString(releaseBinary, "#!/bin/sh\n");
+        yield* fileSystem.chmod(releaseBinary, 0o755);
+        const wrapper = path.join(root, "usr", "bin", "pi");
+        yield* fileSystem.makeDirectory(path.dirname(wrapper), { recursive: true });
+        yield* fileSystem.writeFileString(
+          wrapper,
+          `#!/bin/sh\nexport PI_SKIP_VERSION_CHECK=1\nexec ${releaseBinary} "$@"\n`,
+        );
+        yield* fileSystem.chmod(wrapper, 0o755);
+        const { spawner } = yield* makePiSpawner();
+        const instance = yield* create({ binaryPath: wrapper }).pipe(
+          Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+        );
+
+        const capabilities = yield* instance.snapshot.resolveMaintenance();
+
+        assert.isNull(capabilities.update);
+      }).pipe(Effect.scoped),
   );
 });

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - checks actual listener ownership and isolation.
+// oxlint-disable effecttsgo/node-builtin-import -- checks actual listener ownership and isolation.
 import * as NodeCrypto from "node:crypto";
 import * as NodeNet from "node:net";
 import { expect, it } from "@effect/vitest";

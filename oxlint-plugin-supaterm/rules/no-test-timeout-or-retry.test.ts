@@ -8,7 +8,7 @@ const rule = createOxlintRuleHarness(RULE, { filename: "fixture.test.ts" });
 const assertTimeoutMessage = (output: string) =>
   assert.match(output, /project timeout is the ceiling/);
 
-describe(RULE, () => {
+describe("supaterm/no-test-timeout-or-retry", () => {
   rule.valid(
     "allows tests without overrides, conditional skips, and waitFor timeouts",
     `

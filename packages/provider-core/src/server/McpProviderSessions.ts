@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Pure synchronous hashing keeps page matching bounded without a runtime dependency.
+// oxlint-disable effecttsgo/node-builtin-import -- Pure synchronous hashing keeps page matching bounded without a runtime dependency.
 import * as NodeCrypto from "node:crypto";
 import type { ProviderApprovalPushHooks, ProviderInstanceId, ThreadId } from "@supaterm/contracts";
 import type { HtmlRenderReference } from "@supaterm/shared/htmlRender";

@@ -38,13 +38,8 @@
       "icon": "test"
     },
     {
-      "name": "Lint",
-      "command": "vp run lint",
-      "icon": "lint"
-    },
-    {
-      "name": "Typecheck",
-      "command": "vp run typecheck",
+      "name": "Check",
+      "command": "vp run check",
       "icon": "configure"
     },
     {

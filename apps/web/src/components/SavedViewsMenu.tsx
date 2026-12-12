@@ -1,3 +1,4 @@
+import { textDirection } from "~/textDirection";
 import { BookmarkIcon, CheckIcon, ChevronDownIcon, PlusIcon } from "@supaterm/icons";
 import { useId, useState } from "react";
 import type * as Schema from "effect/Schema";
@@ -141,7 +142,10 @@ export function SavedViewsMenu<Preferences extends Stored, Stored, Encoded>({
           label={selectedView?.name ?? savedViewsLabel}
         >
           <BookmarkIcon aria-hidden className="size-4" />
-          <span className="max-w-40 truncate">
+          <span
+            className="max-w-40 truncate"
+            dir={selectedView ? textDirection(selectedView.name) : undefined}
+          >
             {selectedView?.name ?? gt({ context: "saved filter views menu" })`Views`}
           </span>
           {modified ? <span aria-label={gt`Modified view`}>*</span> : null}

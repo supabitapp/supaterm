@@ -1,3 +1,4 @@
+import { textDirection } from "~/textDirection";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { cn } from "~/lib/utils";
@@ -29,10 +30,11 @@ export function SidebarGroupHeader({
   return (
     <li
       ref={setNodeRef}
+      data-project-folder={item.projectKey ?? undefined}
       data-thread-selection-safe
       data-testid={`sidebar-group-${item.key}`}
       className={cn(
-        "mx-0.5 h-8 list-none",
+        "mx-0.5 h-8 list-none rounded-md data-thread-move-over:bg-sidebar-row-hover data-thread-move-over:ring-1 data-thread-move-over:ring-inset data-thread-move-over:ring-primary/70",
         isDragging &&
           "relative z-10 rounded-md bg-sidebar bg-linear-to-b from-sidebar-row-active to-sidebar-row-active shadow-lg",
       )}
@@ -55,7 +57,7 @@ export function SidebarGroupHeader({
         data-testid={`sidebar-group-toggle-${item.key}`}
         count={item.collapsed ? item.count : undefined}
       >
-        {item.label}
+        <span dir={textDirection(item.label)}>{item.label}</span>
       </CollapsibleSectionHeader>
     </li>
   );

@@ -256,10 +256,7 @@ jobs:
         run: vp run --filter @supaterm/desktop ensure:electron
 
       - name: Check
-        run: vp check
-
-      - name: Typecheck
-        run: vp run typecheck
+        run: vp run check
 
   test:
     name: Release tests

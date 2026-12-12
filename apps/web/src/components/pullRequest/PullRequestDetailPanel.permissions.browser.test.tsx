@@ -28,7 +28,11 @@ const { command, executeQuery, newThread, permissions, prepareThread, reads, sho
     permissions: { checkout: true, operate: true },
     prepareThread: vi.fn(),
     reads: { diff: [] as unknown[] },
-    shown: { detail: null as PullRequestDetailView | null, stack: null as PullRequestStack | null },
+    shown: {
+      activity: false,
+      detail: null as PullRequestDetailView | null,
+      stack: null as PullRequestStack | null,
+    },
   }),
 );
 
@@ -61,7 +65,7 @@ vi.mock(import("./usePullRequestDetail"), async (original) => ({
     canWriteSourceControl: permissions.checkout,
     detailQuery: { isPending: false, refresh: vi.fn() },
     activityQuery: { isPending: false, refresh: vi.fn(), error: null, dataUpdatedAt: 100 },
-    activity: null,
+    activity: shown.activity ? shown.detail : null,
     sharedSummary: shown.detail,
     coreDetail: shown.detail,
     detail: shown.detail,
@@ -194,6 +198,7 @@ function setup() {
   permissions.operate = true;
   reads.diff = [];
   shown.detail = detail;
+  shown.activity = false;
   shown.stack = null;
   command.mockReset();
   executeQuery.mockReset();
@@ -272,6 +277,25 @@ it("keeps a merge and a review on the head the reader was shown", async () => {
   expect(sentHeads("action")).toEqual(["shown-head"]);
 });
 
+it("allows a header approval only with write access and pins it to the reviewed head", async () => {
+  setup();
+  command.mockResolvedValue({ _tag: "Success", value: undefined });
+  shown.detail = { ...atHead("shown-head"), viewer: "reviewer" };
+  shown.activity = true;
+  permissions.checkout = false;
+  await using screen = await render(panel());
+  const approve = screen.getByRole("button", { name: "Approve", exact: true });
+  await expect.element(approve).not.toBeInTheDocument();
+  permissions.checkout = true;
+  await screen.rerender(panel());
+  await approve.click();
+  shown.detail = { ...shown.detail, headSha: "pushed-head" };
+  await screen.rerender(panel());
+  await pressAgain(screen.getByRole("button", { name: "Confirm approve?" }).element());
+  await vi.waitFor(() => expect(sentHeads("verdict")).toEqual(["shown-head"]));
+  await expect.element(screen.getByRole("img", { name: "Approved" })).toBeVisible();
+});
+
 it("moves the pin to new commits once the host has loaded them, not at the click", async () => {
   setup();
   let resolveReload: (value: { _tag: "Success"; value: undefined }) => void = () => {};
@@ -294,40 +318,46 @@ it("moves the pin to new commits once the host has loaded them, not at the click
   await vi.waitFor(() => expect(sentHeads("action")).toEqual(["shown-head", "pushed-head"]));
 });
 
-it("cancels an armed stack's auto-merge for the whole stack from the header", async () => {
-  setup();
-  command.mockResolvedValue({ _tag: "Success", value: undefined });
-  shown.detail = {
-    ...detail,
-    mergeability: "mergeable",
-    autoMergeEnabled: true,
-    capabilities: {
-      ...detail.capabilities,
-      stacks: true,
-      stackActions: true,
-      stackAutoMerge: true,
-      actions: ["disable-auto-merge"],
-    },
-    viewerPermissions: { ...detail.viewerPermissions, actions: ["disable-auto-merge"] },
-  };
-  shown.stack = {
-    id: "stack",
-    number: 7,
-    url: "https://github.com/owner/repo/stack/7",
-    base: "main",
-    layers: [{ number: 1, headBranch: "feature", headSha: "abc123", state: "open" }],
-  };
-  await using screen = await render(panel());
-  await expect.element(screen.getByRole("button", { name: /^Stack 7/ })).toBeVisible();
-  await screen.getByRole("button", { name: "Disable auto-merge" }).click();
-  await vi.waitFor(() =>
-    expect(command).toHaveBeenCalledWith(
-      expect.objectContaining({
-        input: expect.objectContaining({ action: "disable-auto-merge", stackNumber: 7 }),
-      }),
-    ),
-  );
-});
+it.each([false, true])(
+  "cancels only the queued layer of an armed stack when queued is %s",
+  async (queued) => {
+    setup();
+    command.mockResolvedValue({ _tag: "Success", value: undefined });
+    shown.detail = {
+      ...detail,
+      mergeability: "mergeable",
+      autoMergeEnabled: true,
+      ...(queued ? { mergeQueue: { state: "queued" as const, position: 1 } } : {}),
+      capabilities: {
+        ...detail.capabilities,
+        stacks: true,
+        stackActions: true,
+        stackAutoMerge: true,
+        actions: ["disable-auto-merge"],
+      },
+      viewerPermissions: { ...detail.viewerPermissions, actions: ["disable-auto-merge"] },
+    };
+    shown.stack = {
+      id: "stack",
+      number: 7,
+      url: "https://github.com/owner/repo/stack/7",
+      base: "main",
+      layers: [{ number: 1, headBranch: "feature", headSha: "abc123", state: "open" }],
+    };
+    await using screen = await render(panel());
+    await expect.element(screen.getByRole("button", { name: /^Stack 7/ })).toBeVisible();
+    await screen
+      .getByRole("button", { name: queued ? "Remove from queue" : "Disable auto-merge" })
+      .click();
+    await vi.waitFor(() =>
+      expect(
+        command.mock.calls
+          .filter(([call]) => call?.input?.action === "disable-auto-merge")
+          .map(([call]) => call.input.stackNumber),
+      ).toEqual([queued ? undefined : 7]),
+    );
+  },
+);
 
 it("stops a detail-panel checkout handoff when its loading toast is dismissed", async () => {
   setup();

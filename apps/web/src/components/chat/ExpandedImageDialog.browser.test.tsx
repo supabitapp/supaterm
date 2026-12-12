@@ -6,6 +6,25 @@ import { render } from "../../../test/render";
 import { ExpandedImageDialog } from "./ExpandedImageDialog";
 
 describe("ExpandedImageDialog", () => {
+  it("disables Draw on image when the image fails to load", async () => {
+    const file = new File(["not an image"], "shot.png", { type: "image/png" });
+    const edit = { file, name: "shot.png", mimeType: "image/png", save: vi.fn() };
+    await using screen = await render(
+      <ExpandedImageDialog
+        preview={{
+          images: [
+            { src: "data:image/png;base64,AAAA", name: "shot.png", mimeType: "image/png", edit },
+          ],
+          index: 0,
+        }}
+        onClose={vi.fn()}
+      />,
+    );
+
+    await expect.element(screen.getByText(/could not be loaded|Image unavailable/)).toBeVisible();
+    await expect.element(screen.getByRole("button", { name: "Draw on image" })).toBeDisabled();
+  });
+
   it("Enter saves after using the canvas following a toolbar click", async () => {
     const src =
       "data:image/gif;base64,R0lGODlheABQAPAAAAAAAAAAACH5BAAAAAAALAAAAAB4AFAAAAJxhI+py+0Po5y02ouz3rz7D4biSJbmiabqyrbuC8fyTNf2jef6zvf+DwwKh8Si8YhMKpfMpvMJjUqn1Kr1is1qt9yu9wsOi8fksvmMTqvX7Lb7DY/L5/S6/Y7P6/f8vv8PGCg4SFhoeIiYqLjI2OjYUAAAOw==";

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - dials real direct tunnels on the host's HTTP port.
+// oxlint-disable effecttsgo/node-builtin-import -- dials real direct tunnels on the host's HTTP port.
 import * as NodeCrypto from "node:crypto";
 import * as NodeHttp from "node:http";
 import * as NodeNet from "node:net";

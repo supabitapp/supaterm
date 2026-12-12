@@ -349,6 +349,15 @@ it("marks the most preferred available model as default", () => {
     ],
   );
 
+  for (const slug of ["gpt-6.3-astra", "openai.gpt-6.3-astra"]) {
+    const astra = { slug, name: "GPT-6.3 Astra", isCustom: false, capabilities: null };
+    const preferred = applyPreferredCodexDefaultModel([...models, astra]);
+    assert.deepStrictEqual(
+      preferred.filter((model) => model.isDefault).map((model) => model.slug),
+      [slug],
+    );
+  }
+
   const withoutSol = applyPreferredCodexDefaultModel([
     { slug: "gpt-5.6-sol", name: "GPT-5.6-Sol", isCustom: false, capabilities: null },
     { slug: "gpt-6-astra", name: "GPT-6-Astra", isCustom: false, capabilities: null },

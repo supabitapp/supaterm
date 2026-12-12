@@ -97,9 +97,17 @@ const browserTestProject = {
     include: [
       "vite-plus/test/browser",
       "@base-ui/react/autocomplete",
+      "@base-ui/react/toolbar",
       "@effect/vitest",
       "@pierre/diffs/ssr",
+      "effect/Latch",
+      "effect/observability",
       "effect/testing",
+      "html-url-attributes",
+      "katex",
+      "micromark-util-combine-extensions",
+      "react-markdown",
+      "vfile",
       "saxes",
       "@noble/ciphers/aes.js",
       "@noble/hashes/hmac.js",
@@ -342,15 +350,6 @@ export default defineConfig(({ command, mode }) => {
       ? resolveTaggedSourceVersion(`${import.meta.dirname}/../..`, pkg.version)
       : pkg.version);
   return {
-    run: {
-      tasks: {
-        // A local tsbuildinfo is leftover build state, not a typecheck input.
-        typecheck: {
-          command: "effect-tsgo tsrs --noEmit",
-          cache: { input: [{ auto: true }, "!*.tsbuildinfo"] },
-        },
-      },
-    },
     assetsInclude: ["**/*.wasm"],
     plugins: [
       devCompressionPlugin(),

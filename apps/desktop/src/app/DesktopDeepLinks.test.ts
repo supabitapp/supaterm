@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalFetchInEffect:off - Hosted handoff test uses a real localhost listener without an OpenAI account.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-fetch-in-effect -- Hosted handoff test uses a real localhost listener without an OpenAI account.
 import * as NodeHttp from "node:http";
 import { codexAuthHandoffUrl, readCodexAuthDelivery } from "@supaterm/shared/codexAuthHandoff";
 import { EnvironmentId, ProviderInstanceId } from "@supaterm/contracts";

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - runs before `vp i`, so only Node built-ins exist.
+// oxlint-disable effecttsgo/node-builtin-import -- runs before `vp i`, so only Node built-ins exist.
 /**
  * Run by the supaterm.json "Setup Worktree" action. Plain Node keeps one command working in every
  * shell Supaterm spawns (zsh, bash, fish, PowerShell).

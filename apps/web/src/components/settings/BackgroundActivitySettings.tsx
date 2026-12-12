@@ -34,7 +34,7 @@ import {
 import { IntervalSecondsField } from "./IntervalSecondsField";
 import { PolicyTooltip, SettingResetButton, SettingsRow } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
-import { msg, T, useGT, useMessages, type Msg } from "gt-react";
+import { msg, plural, T, useGT, useMessages, type Msg } from "gt-react";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 const BACKGROUND_ACTIVITY_PROFILE_LABELS: Record<BackgroundActivityProfile, string> = {
@@ -206,7 +206,7 @@ function BackgroundActivityAdvancedDialog({
                   }
                 />
                 <span className="text-xs text-muted-foreground">
-                  <T>seconds</T>
+                  {gt`${plural({ count: automaticGitFetchIntervalSeconds }, { one: "second", other: "seconds" })}`}
                 </span>
               </div>
             </div>
@@ -243,7 +243,7 @@ function BackgroundActivityAdvancedDialog({
                   }
                 />
                 <span className="text-xs text-muted-foreground">
-                  <T>seconds</T>
+                  {gt`${plural({ count: providerHealthRefreshIntervalSeconds }, { one: "second", other: "seconds" })}`}
                 </span>
               </div>
             </div>
@@ -277,7 +277,7 @@ function BackgroundActivityAdvancedDialog({
                   }
                 />
                 <span className="text-xs text-muted-foreground">
-                  <T>seconds</T>
+                  {gt`${plural({ count: hostPowerMonitorActiveIntervalSeconds }, { one: "second", other: "seconds" })}`}
                 </span>
               </div>
             </div>
@@ -311,7 +311,7 @@ function BackgroundActivityAdvancedDialog({
                   }
                 />
                 <span className="text-xs text-muted-foreground">
-                  <T>seconds</T>
+                  {gt`${plural({ count: hostPowerMonitorIdleIntervalSeconds }, { one: "second", other: "seconds" })}`}
                 </span>
               </div>
             </div>

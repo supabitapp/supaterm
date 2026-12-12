@@ -4,6 +4,7 @@ import { appAtomRegistry } from "../../state/atom-registry";
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shell";
 import { effectiveSnoozed } from "@supaterm/client-runtime/state/thread-snooze";
+import { adjacentGroupMembers } from "@supaterm/client-runtime/state/thread-groups";
 import { sortInboxThreadsByReturn } from "@supaterm/client-runtime/state/thread-inbox";
 import {
   type ReactNode,
@@ -233,8 +234,14 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
     return {
       pinned,
       // The inbox is ordered by time; show that order here too.
-      active: sortInboxThreadsByReturn(active, threadListInboxReturns.returnedAt, threads),
-      snoozed: parked.filter((thread) => effectiveSnoozed(thread, { now })),
+      active: adjacentGroupMembers(
+        sortInboxThreadsByReturn(active, threadListInboxReturns.returnedAt, threads),
+        true,
+      ),
+      snoozed: adjacentGroupMembers(
+        parked.filter((thread) => effectiveSnoozed(thread, { now })),
+        true,
+      ),
       done: sortDoneThreads(parked.filter((thread) => !effectiveSnoozed(thread, { now }))),
     };
   }, [threads, now, queuedThreadKeys, pendingOrder]);

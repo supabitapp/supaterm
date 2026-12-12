@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - a one-off maintenance script with no
+// oxlint-disable effecttsgo/node-builtin-import -- a one-off maintenance script with no
 // Effect runtime; it only calls the GitHub CLI and writes one file.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
@@ -9,7 +9,8 @@ const MIN_RECORDED_SECONDS = 0.5;
 const SERVER_SHARD_JOB = /^Test Server \d+$/;
 // Runner timestamp, then Vitest's default reporter line for the run start or a finished file.
 const RUN_START = /^(\S+Z)\s+RUN\s+v/;
-const FILE_RESULT = /^(\S+Z)\s+[✓❯×]\s+(\S+\.test\.\w+) \(\d+ tests?[^)]*\)\s+\d+ms$/;
+const FILE_RESULT =
+  /^(\S+Z)\s+[✓❯×]\s+(\S+\.(?:test|spec|story)\.\w+) \(\d+ tests?[^)]*\)\s+\d+ms$/;
 
 const gh = (...args: ReadonlyArray<string>) =>
   NodeChildProcess.execFileSync("gh", args, { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });

@@ -1,4 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off -- A loopback socket observes a stand-in shell's death.
 import * as NodeNet from "node:net";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";

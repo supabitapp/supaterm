@@ -703,6 +703,9 @@ function TaskForm({
     config?.environment.capabilities.oneTimeSchedules === true ||
     draft.task?.schedule.type === "once";
   const offersThreadModes = config?.environment.capabilities.scheduledTaskThreadModes === true;
+  const threadMode = offersThreadModes
+    ? draft.threadMode
+    : scheduledTaskThreadMode({ threadId: draft.threadId });
   const offersGateScripts = config?.environment.capabilities.scheduledTaskGateScripts === true;
   const save = async () => {
     const current = readEditor();
@@ -899,9 +902,9 @@ function TaskForm({
         <SettingsSection
           title={gt`Destination`}
           footer={
-            draft.threadMode === "new_thread"
+            threadMode === "new_thread"
               ? gt`Each run starts a new thread.`
-              : draft.threadMode === "continue"
+              : threadMode === "continue"
                 ? draft.threadId === null
                   ? gt`Runs continue one conversation. The first run starts the thread. Deleting it also deletes this task.`
                   : gt`Runs continue one conversation. Deleting it also deletes this task.`
@@ -913,12 +916,12 @@ function TaskForm({
           {offersThreadModes ? (
             <SelectRow
               label={gt`Runs go to`}
-              value={m(THREAD_MODE_LABELS[draft.threadMode])}
+              value={m(THREAD_MODE_LABELS[threadMode])}
               actions={(Object.keys(THREAD_MODE_LABELS) as ScheduledTaskThreadMode[]).map(
                 (mode) => ({
                   id: mode,
                   title: m(THREAD_MODE_LABELS[mode]),
-                  state: draft.threadMode === mode ? "on" : undefined,
+                  state: threadMode === mode ? "on" : undefined,
                 }),
               )}
               onSelect={(id) => {
@@ -929,14 +932,12 @@ function TaskForm({
               }}
             />
           ) : null}
-          {!offersThreadModes || draft.threadMode !== "new_thread" ? (
+          {!offersThreadModes || threadMode !== "new_thread" ? (
             <PickerRow
               label={gt`Thread`}
               borderTop={offersThreadModes}
               value={
-                draft.threadId === null && draft.threadMode !== "new_thread"
-                  ? gt`Started by the first run`
-                  : destinationLabel
+                threadMode === "new_thread" ? m(THREAD_MODE_LABELS.new_thread) : destinationLabel
               }
               onPress={() => navigation.navigate("SettingsScheduledTaskThread")}
               disabled={!draft.projectId || saving || dictationPending || environmentUnavailable}

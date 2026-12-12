@@ -1226,7 +1226,7 @@ export function ProviderInstanceCard({
         className={cn(
           "group relative flex min-h-18 items-center gap-3 px-3 py-3 transition-colors sm:px-4",
           selected
-            ? "bg-foreground/[0.07] forced-colors:outline forced-colors:-outline-offset-2"
+            ? "bg-foreground/[0.07] forced-colors:outline-2 forced-colors:outline-solid forced-colors:-outline-offset-2"
             : "hover:bg-foreground/[0.04]",
         )}
       >

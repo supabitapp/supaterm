@@ -1,0 +1,333 @@
+import { assert, describe, it } from "@effect/vitest";
+
+import { Provider, Story, Thread } from "../Story.ts";
+
+describe("Spec: Thread Fork, Side Chats & Merge Back", () => {
+  const story = Story.make({ name: "thread-fork", threadGroupsEnabled: true });
+
+  it.effect(
+    "resolves an idle fork with native Provider.forkThread on first dispatch and groups both threads",
+    () => {
+      const parent = Thread.ref("native-fork-parent");
+      const child = Thread.ref("native-fork-child");
+      return story(
+        Story.runningTurn(parent, "initial exploration"),
+        Story.emit(Provider.assistantMessage(parent, "Explored the repo")),
+        Story.emit(Provider.turnCompleted(parent)),
+
+        Story.when(Thread.fork(parent, child, { title: "Branch experiment" })),
+        Story.projection(parent, (p) => {
+          assert.isNotNull(p.thread.group);
+        }),
+        Story.projection(child, (p) => {
+          assert.isNotNull(p.thread.group);
+        }),
+
+        Story.when(Thread.send(child, "try alternative approach")),
+        Story.call(Provider.forkThread, { threadId: child }),
+        Story.succeed(Provider.forkThread),
+        Story.turnStarts(child, "try alternative approach"),
+        Story.emit(Provider.turnCompleted(child)),
+        Story.runs(child, ["completed"]),
+      );
+    },
+  );
+
+  it.effect.each(["completed", "interrupted"] as const)(
+    "forks an earlier %s Codex turn without later context",
+    (status) => {
+      const parent = Thread.ref("selected-source");
+      const child = Thread.ref("selected-fork");
+      return story(
+        Story.runningTurn(parent, "SELECTED_REQUEST"),
+        Story.emit(Provider.assistantMessage(parent, "SELECTED_RESULT")),
+        Story.emit(
+          status === "completed"
+            ? Provider.turnCompleted(parent)
+            : Provider.turnInterrupted(parent),
+        ),
+        Story.when(Thread.send(parent, "LATER_REQUEST")),
+        Story.turnStarts(parent, /LATER_REQUEST$/),
+        Story.emit(Provider.assistantMessage(parent, "LATER_RESULT")),
+        Story.emit(Provider.turnCompleted(parent)),
+        Story.when(Thread.fork(parent, child, { sourceRunIndex: 0 })),
+        Story.when(Thread.send(child, "continue here")),
+        ...(status === "completed"
+          ? [
+              Story.call(Provider.forkThread, { threadId: child, sourceTurnOrdinal: 1 }),
+              Story.succeed(Provider.forkThread),
+              ...Story.turnStarts(child, "continue here"),
+            ]
+          : Story.turnStarts(
+              child,
+              /^(?![\s\S]*LATER_)[\s\S]*SELECTED_REQUEST[\s\S]*continue here$/,
+            )),
+        Story.emit(Provider.turnCompleted(child)),
+        Story.projection(child, ({ contextTransfers, contextHandoffs }) => {
+          assert.equal(
+            contextTransfers[0]?.resolution?.strategy,
+            status === "completed" ? "native_fork" : "portable_context",
+          );
+          assert.lengthOf(contextHandoffs, status === "completed" ? 0 : 1);
+        }),
+      );
+    },
+  );
+
+  it.effect(
+    "uses fork support negotiated by the ACP session even when the adapter defaults to no forks",
+    () => {
+      const negotiated = Story.make({
+        name: "negotiated-fork",
+        providers: {
+          antigravity: {
+            capabilities: { threads: { canForkThread: false, canForkFromTurn: false } },
+            sessionCapabilities: { threads: { canForkThread: true } },
+          },
+        },
+      });
+      const parent = Thread.ref("negotiated-source");
+      const child = Thread.ref("negotiated-child");
+      return negotiated(
+        Story.runningTurn(parent, "inspect repository"),
+        Story.emit(Provider.turnCompleted(parent)),
+        Story.when(Thread.fork(parent, child, { sourceRunIndex: 0 })),
+        Story.when(Thread.send(child, "continue from the head")),
+        Story.call(Provider.forkThread, { threadId: child }),
+        Story.succeed(Provider.forkThread),
+        Story.turnStarts(child, "continue from the head"),
+        Story.emit(Provider.turnCompleted(child)),
+        Story.projection(child, ({ providerThreads, contextHandoffs }) => {
+          assert.exists(providerThreads[0]?.forkedFrom?.providerThreadId);
+          assert.isEmpty(contextHandoffs);
+        }),
+      );
+    },
+  );
+
+  it.effect(
+    "continues a portable fork with source history when the provider cannot fork natively",
+    () => {
+      const portableStory = Story.make({
+        name: "portable-fork",
+        providers: {
+          codex: {
+            driver: "codex",
+            capabilities: {
+              threads: { canForkThread: false, canForkFromTurn: false },
+            },
+          },
+        },
+      });
+      const parent = Thread.ref("portable-parent");
+      const child = Thread.ref("portable-child");
+      return portableStory(
+        Story.runningTurn(parent, "base context"),
+        Story.emit(Provider.assistantMessage(parent, "PARENT_DISCOVERY_42")),
+        Story.emit(Provider.turnCompleted(parent)),
+
+        Story.when(Thread.fork(parent, child, { title: "Portable fork" })),
+        Story.when(Thread.send(child, "build on discovery")),
+
+        Story.turnStarts(child, /PARENT_DISCOVERY_42[\s\S]*build on discovery/),
+        Story.emit(Provider.turnCompleted(child)),
+        Story.runs(child, ["completed"]),
+      );
+    },
+  );
+
+  it.effect("leaves PR watching on the parent when a thread is forked", () => {
+    const parent = Thread.ref("fork-pr-parent");
+    const child = Thread.ref("fork-pr-child");
+    return story(
+      Story.when(Thread.create(parent)),
+      Story.when(Thread.watchPr(parent, 99)),
+      Story.when(Thread.send(parent, "work on PR")),
+      Story.turnStarts(parent, "work on PR"),
+      Story.emit(Provider.turnCompleted(parent)),
+
+      Story.when(Thread.fork(parent, child, { title: "Fork without watch" })),
+      Story.shell(parent, ({ pullRequests, pendingBackgroundTasks }) => {
+        assert.equal(pullRequests?.[0]?.number, 99);
+        assert.isDefined(pullRequests?.[0]?.watch);
+        assert.lengthOf(pendingBackgroundTasks ?? [], 1);
+      }),
+      Story.shell(child, ({ pullRequests, pendingBackgroundTasks }) => {
+        assert.lengthOf(pullRequests ?? [], 1);
+        assert.equal(pullRequests?.[0]?.url, "https://github.com/supabitapp/supaterm/pull/99");
+        assert.equal(pullRequests?.[0]?.number, 99);
+        assert.isUndefined(pullRequests?.[0]?.watch);
+        assert.isEmpty(pendingBackgroundTasks ?? []);
+      }),
+    );
+  });
+
+  it.effect.each(["preparing", "failed", "interrupted"] as const)(
+    "blocks a side chat when the parent's worktree setup is %s",
+    (status) => {
+      const parent = Thread.ref(`worktree-parent-${status}`);
+      const child = Thread.ref(`worktree-child-${status}`);
+      return story(
+        Story.when(Thread.create(parent), Thread.prepareWorktree(parent, "main")),
+        ...(status === "preparing"
+          ? []
+          : [
+              Story.when(
+                status === "failed" ? Thread.failPreparation(parent) : Thread.stop(parent),
+              ),
+            ]),
+        Story.runs(parent, [status]),
+        Story.when(Thread.fork(parent, child, { sideChat: true })),
+        Story.rejected("OrchestratorDispatchError", /has no worktree yet/),
+        Story.absent(child),
+      );
+    },
+  );
+
+  it.effect(
+    "a side chat owns its runtime mode and survives parent deletion after promotion",
+    () => {
+      const parent = Thread.ref("promotion-parent");
+      const side = Thread.ref("promotion-side");
+      return story(
+        Story.runningTurn(parent, "parent work"),
+        Story.emit(Provider.turnCompleted(parent)),
+        Story.when(Thread.fork(parent, side, { sideChat: true })),
+        Story.when(
+          Thread.setRuntimeMode(side, "auto"),
+          Thread.setRuntimeMode(parent, "approval-required"),
+        ),
+        Story.projection(side, ({ thread }) => assert.equal(thread.runtimeMode, "auto")),
+        Story.when(Thread.fork(side, Thread.ref("early-fork"))),
+        Story.rejected("OrchestratorDispatchError", /Promote it to a full thread/),
+        Story.when(Thread.promoteSideChat(side)),
+        Story.projection(side, ({ thread }) => {
+          assert.isUndefined(thread.lineage.sideChat);
+          assert.equal(thread.lineage.parentThreadId, parent);
+          assert.exists(thread.sideChatPromotedAt);
+        }),
+        Story.when(Thread.promoteSideChat(side)),
+        Story.rejected("OrchestratorDispatchError", /not a side chat/),
+        Story.when(Thread.setRuntimeMode(side, "full-access"), Thread.delete(parent)),
+        Story.call(Provider.unloadThread, { threadId: parent }),
+        Story.succeed(Provider.unloadThread),
+        Story.projection(side, ({ thread }) => {
+          assert.isNull(thread.deletedAt);
+          assert.equal(thread.runtimeMode, "full-access");
+        }),
+      );
+    },
+  );
+
+  it.effect("deletes used and unused side chats with their parent and refuses new forks", () => {
+    const parent = Thread.ref("side-chat-parent");
+    const unused = Thread.ref("side-chat-unused");
+    const used = Thread.ref("side-chat-used");
+    const orphan = Thread.ref("side-chat-orphan");
+    return story(
+      Story.runningTurn(parent, "parent work"),
+      Story.emit(Provider.turnCompleted(parent)),
+
+      Story.when(Thread.fork(parent, unused, { sideChat: true })),
+      Story.when(Thread.fork(parent, used, { sideChat: true })),
+      Story.when(Thread.send(used, "quick side question")),
+      Story.call(Provider.forkThread, { threadId: used }),
+      Story.succeed(Provider.forkThread),
+      Story.turnStarts(used, /quick side question/),
+      Story.emit(Provider.turnCompleted(used)),
+
+      Story.when(Thread.delete(parent)),
+      Story.call(Provider.unloadThread, { threadId: parent }),
+      Story.succeed(Provider.unloadThread),
+      Story.call(Provider.unloadThread, { threadId: used }),
+      Story.succeed(Provider.unloadThread),
+      Story.projection(unused, (p) => assert.isNotNull(p.thread.deletedAt)),
+      Story.projection(used, (p) => assert.isNotNull(p.thread.deletedAt)),
+      Story.when(Thread.fork(parent, orphan, { sideChat: true })),
+      Story.rejected("OrchestratorDispatchError", /was deleted/),
+    );
+  });
+
+  it.effect(
+    "archives and stops side chats when the parent archives, and restores only those on unarchive",
+    () => {
+      const parent = Thread.ref("archive-parent");
+      const side = Thread.ref("archive-side");
+      const archivedEarlier = Thread.ref("archive-earlier");
+      return story(
+        Story.runningTurn(parent, "parent work"),
+        Story.emit(Provider.turnCompleted(parent)),
+
+        Story.when(Thread.fork(parent, side, { sideChat: true })),
+        Story.when(Thread.fork(parent, archivedEarlier, { sideChat: true })),
+        Story.when(Thread.archive(archivedEarlier)),
+        Story.advance("1 second"),
+
+        Story.when(Thread.send(side, "long side run")),
+        Story.call(Provider.forkThread, { threadId: side }),
+        Story.succeed(Provider.forkThread),
+        Story.turnStarts(side, /long side run/),
+        Story.when(Thread.queue(side, "queued side follow-up")),
+
+        Story.when(Thread.archive(parent)),
+        Story.call(Provider.interruptTurn, { threadId: side }),
+        Story.succeed(Provider.interruptTurn),
+        Story.call(Provider.unloadThread, { threadId: parent }),
+        Story.succeed(Provider.unloadThread),
+        Story.call(Provider.unloadThread, { threadId: side }),
+        Story.succeed(Provider.unloadThread),
+        Story.projection(side, (p) => {
+          assert.isNotNull(p.thread.archivedAt);
+          assert.equal(p.runs[1]?.status, "cancelled");
+          assert.isEmpty(p.providerSessions);
+        }),
+
+        Story.when(Thread.unarchive(parent)),
+        Story.projection(side, (p) => assert.isNull(p.thread.archivedAt)),
+        Story.projection(archivedEarlier, (p) => assert.isNotNull(p.thread.archivedAt)),
+      );
+    },
+  );
+
+  it.effect(
+    "merges a fork's delta back into the parent's next turn and refuses conflicting pending merges",
+    () => {
+      const parent = Thread.ref("merge-parent");
+      const fork = Thread.ref("merge-fork");
+      const sibling = Thread.ref("merge-sibling");
+      return story(
+        Story.runningTurn(parent, "start feature"),
+        Story.emit(Provider.assistantMessage(parent, "Base implementation")),
+        Story.emit(Provider.turnCompleted(parent)),
+
+        Story.when(Thread.fork(parent, fork, { title: "Spike A" })),
+        Story.when(Thread.fork(parent, sibling, { title: "Spike B" })),
+        Story.when(Thread.send(fork, "prototype optimization")),
+        Story.call(Provider.forkThread, { threadId: fork }),
+        Story.succeed(Provider.forkThread),
+        Story.turnStarts(fork, "prototype optimization"),
+        Story.emit(Provider.assistantMessage(fork, "FORK_BENCHMARK_2X_FASTER")),
+        Story.emit(Provider.turnCompleted(fork)),
+
+        Story.when(Thread.send(sibling, "second prototype")),
+        Story.call(Provider.forkThread, { threadId: sibling }),
+        Story.succeed(Provider.forkThread),
+        Story.turnStarts(sibling, "second prototype"),
+        Story.emit(Provider.assistantMessage(sibling, "SIBLING_RESULT")),
+        Story.emit(Provider.turnCompleted(sibling)),
+
+        Story.when(Thread.mergeBack(fork, parent)),
+        Story.when(Thread.mergeBack(sibling, parent)),
+        Story.rejected("OrchestratorDispatchError", /already has pending context/),
+
+        Story.when(Thread.send(parent, "apply merged findings")),
+        Story.turnStarts(parent, /FORK_BENCHMARK_2X_FASTER[\s\S]*apply merged findings/),
+        Story.emit(Provider.turnCompleted(parent)),
+
+        Story.when(Thread.send(parent, "follow up without re-merge")),
+        Story.turnStarts(parent, "follow up without re-merge"),
+        Story.emit(Provider.turnCompleted(parent)),
+      );
+    },
+  );
+});

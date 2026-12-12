@@ -1,4 +1,4 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off - The relay ingress receives connections on the fixture HTTP server.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- The relay ingress receives connections on the fixture HTTP server.
 import * as NodeHttp from "node:http";
 import { NodeHttpServer } from "@effect/platform-node";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";

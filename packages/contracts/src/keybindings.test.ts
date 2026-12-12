@@ -35,6 +35,7 @@ const RELEASED_KEYBINDING_COMMANDS: ReadonlyArray<string> = [
   "branchPicker.jump.7",
   "branchPicker.jump.8",
   "branchPicker.jump.9",
+  "chat.citeSelection",
   "chat.find",
   "chat.new",
   "chat.newLocal",

@@ -33,6 +33,7 @@ export function useComposerAttachmentActions(props: {
   readonly draftKey: string | null;
   readonly serverConfig: ServerConfig | null | undefined;
   readonly locked?: boolean;
+  readonly existingAttachmentNames?: ReadonlyArray<string>;
 }) {
   const gt = useGT();
   const reservedNames = useRef(new Map<string, Set<string>>());
@@ -185,8 +186,11 @@ export function useComposerAttachmentActions(props: {
     if (!key || props.locked || maxUploadBytes === undefined) return;
     const names = reservedNames.current.get(key) ?? new Set<string>();
     reservedNames.current.set(key, names);
-    for (const attachment of getComposerDraftSnapshot(key).attachments) names.add(attachment.name);
-    const name = nextPastedTextFileName([...names]);
+    const name = nextPastedTextFileName([
+      ...names,
+      ...(props.existingAttachmentNames ?? []),
+      ...getComposerDraftSnapshot(key).attachments.map((attachment) => attachment.name),
+    ]);
     names.add(name);
     await withDraftOperation(key, async (signal) => {
       try {
@@ -207,7 +211,7 @@ export function useComposerAttachmentActions(props: {
           error instanceof Error ? error.message : m(msg("Try again.")),
         );
       }
-    });
+    }).finally(() => names.delete(name));
   };
   return {
     onPickDraftMedia,

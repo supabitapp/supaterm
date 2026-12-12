@@ -8,9 +8,6 @@
       "import": "./src/registry.ts"
     }
   },
-  "scripts": {
-    "typecheck": "effect-tsgo tsrs --noEmit"
-  },
   "dependencies": {
     "@supaterm/source-control-azure-devops": "workspace:*",
     "@supaterm/source-control-bitbucket": "workspace:*",

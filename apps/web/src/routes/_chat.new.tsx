@@ -1,15 +1,15 @@
 import { parseNewThreadLink } from "@supaterm/client-runtime/prompt-links";
-import { createFileRoute, useLocation } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { NewThreadLinkView } from "../components/promptLinks/NewThreadLinkView";
+import { useRawLocationSearch } from "../components/promptLinks/useRawLocationSearch";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../components/ui/empty";
 import { SidebarInset } from "../components/ui/sidebar";
 import { T, useMessages } from "gt-react";
 import { useFormattingLocale } from "../i18n/I18nProvider";
 
-// The query is read raw: the router's own search parsing turns `prompt=123` into a number.
 function NewThreadLinkRoute() {
+  const search = useRawLocationSearch();
   const resolve = useMessages();
-  const search = useLocation({ select: (location) => location.searchStr });
   const locale = useFormattingLocale();
   const parsed = parseNewThreadLink(search, resolve, { locale });
   if (!parsed.ok) {

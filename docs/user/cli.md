@@ -18,11 +18,12 @@ See [Remote access](./remote-access.md) for pairing, the Encrypted Relay, and Ta
 
 ## Background service and updates
 
-| Command                                   | Description                                                                                                                                         |
-| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `supaterm service`                        | Manage the background service (`install`, `status`, `restart`, `uninstall`, `protect [--undo]`). See [Background service](./background-service.md). |
-| `supaterm update [version]`               | Update `supaterm` and the service (`--channel nightly`, `--allow-downgrade`, `--yes`).                                                              |
-| `supaterm install` / `supaterm uninstall` | Install this version as the `supaterm` command, or remove the launcher, background service, and downloaded versions (keeps `~/.supaterm/userdata`). |
+| Command                     | Description                                                                                                                                         |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `supaterm service`          | Manage the background service (`install`, `status`, `restart`, `uninstall`, `protect [--undo]`). See [Background service](./background-service.md). |
+| `supaterm update [version]` | Update `supaterm` and the service (`--channel nightly`, `--allow-downgrade`, `--yes`).                                                              |
+| `supaterm install`          | Install this version as the `supaterm` command. Run `supaterm service install` separately to install the background service.                        |
+| `supaterm uninstall`        | Remove the launcher, background service, and downloaded versions. Keeps `~/.supaterm/userdata`.                                                     |
 
 ## Threads and projects
 

@@ -1526,7 +1526,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
   }, Effect.ensuring(clearLease));
 
   const waitForRetrySignal = Effect.fnUntraced(function* (delayMs: number) {
-    // @effect-diagnostics-next-line raceFirstWithSleepToTimeout:off -- The sleep is the retry delay, not a timeout around the signal loop.
+    // oxlint-disable-next-line effecttsgo/race-first-with-sleep-to-timeout -- The sleep is the retry delay, not a timeout around the signal loop.
     return yield* Effect.raceFirst(
       Effect.sleep(delayMs).pipe(Effect.as(null)),
       Effect.gen(function* () {

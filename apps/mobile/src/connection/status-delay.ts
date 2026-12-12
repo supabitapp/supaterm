@@ -1,5 +1,3 @@
-// @effect-diagnostics globalTimers:off -- React connection status uses display timers outside the Effect runtime.
-
 export const CONNECTION_STATUS_DELAY_MS = 1_500;
 
 export function createConnectionStatusDelay(onChange: (key: string | null) => void) {

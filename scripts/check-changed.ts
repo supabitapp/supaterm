@@ -1,12 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalConsole:off globalTimers:off
-// Runs CI's fast checks for this branch's changes: format and lint of the
-// changed files, knip, generated GraphQL operations, rendered icon inputs, i18n
-// catalogs, typecheck of the affected packages and their dependents, the test
-// files beside the changed files, and the cross-file checks those miss (agent
-// context budget, React Compiler coverage of the changed client files). A
-// dependency change also gets the unused-patch install check below. CI still
-// runs the full test suites and the jobs listed in the summary.
-//
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-console, effecttsgo/global-timers -- Standalone CLI supervises check processes and prints their output.
 //   vp run check:changed                  compare against the merge base with origin/main
 //   vp run check:changed <ref>            compare against the merge base with <ref>
 //   vp run check:changed --concurrency 1  run the steps one at a time
@@ -221,8 +213,14 @@ const { affected, everything } = affectedPackages(files, packages);
 // (foo.ts -> foo.test.ts, foo.browser.test.tsx). Vitest's import-graph
 // `related` reaches most of a package: one leaf server file pulled in 252 of
 // 406 server test files and took 7 minutes. CI runs the rest.
-const TEST = /\.test\.[cm]?[jt]sx?$/;
+const TEST = /\.(?:test|spec|story)\.[cm]?[jt]sx?$/;
 const tests = new Set(code.filter((file) => TEST.test(file)));
+const storyRoot = "apps/server/src/orchestration-v2/story";
+if (code.some((file) => file.startsWith(`${storyRoot}/`) && !TEST.test(file))) {
+  for (const story of NodeFS.globSync(`${storyRoot}/**/*.story.ts`, { cwd: root })) {
+    tests.add(story.replaceAll("\\", "/"));
+  }
+}
 for (const file of code) {
   const dir = NodePath.dirname(file);
   const prefix = `${NodePath.basename(file).replace(CODE, "")}.`;
@@ -410,8 +408,13 @@ const runI18n = ["@supaterm/desktop", "@supaterm/mobile", "@supaterm/web"].some(
   affected.includes(app),
 );
 
-const filters = (names: ReadonlyArray<string>) => names.flatMap((name) => ["--filter", name]);
-const typecheckWorkers = Math.min(concurrency, affected.length);
+const affectedDirs = packages.filter((pkg) => affected.includes(pkg.name)).map((pkg) => pkg.dir);
+const checkPaths = everything
+  ? []
+  : [
+      ...affectedDirs,
+      ...code.filter((file) => !affectedDirs.some((dir) => file.startsWith(`${dir}/`))),
+    ];
 const steps = [
   // Runs first; it takes about a second.
   runPatchCheck && { name: "unused patches", run: checkPatches },
@@ -419,7 +422,23 @@ const steps = [
     name: "format",
     args: ["fmt", "--check", "--no-error-on-unmatched-pattern", ...present],
   },
-  code.length > 0 && { name: "lint", args: ["lint", "--no-error-on-unmatched-pattern", ...code] },
+  (code.length > 0 || affected.length > 0) && {
+    name: "check",
+    args: [
+      "exec",
+      "effect-tsgo",
+      "vp",
+      "check",
+      "--no-fmt",
+      "--no-error-on-unmatched-pattern",
+      ...checkPaths,
+    ],
+    weight: concurrency,
+  },
+  (everything || code.some((file) => /^apps\/(?:docs|infra)\//.test(file))) && {
+    name: "lint standalone apps",
+    args: ["run", "lint:standalone"],
+  },
   runKnip && { name: "knip", args: ["run", "knip:check"] },
   ...graphql.map((dir) => ({
     name: `graphql (${dir})`,
@@ -427,21 +446,9 @@ const steps = [
   })),
   iconInputs && { name: "icon inputs", args: ["run", "icons:check-inputs"] },
   runI18n && { name: "i18n", args: ["run", "i18n:check"] },
-  affected.length > 0 && {
-    name: `typecheck (${affected.length} packages${everything ? ", all" : ""})`,
-    // `effect-tsgo tsrs --noEmit` writes nothing another package reads, so dependency order
-    // only made dependents wait: --parallel cut a contracts change from 13 s to 9 s.
-    args: [
-      "run",
-      "--cache",
-      "--parallel",
-      "--concurrency-limit",
-      String(typecheckWorkers),
-      ...filters(affected),
-      "typecheck",
-    ],
-    // Budget slots the step holds: one per worker it runs in parallel.
-    weight: typecheckWorkers,
+  affected.includes("@supaterm/marketing") && {
+    name: "astro check",
+    args: ["run", "--filter", "@supaterm/marketing", "typecheck"],
   },
   // From the repo root, the root vite.config.ts hands each file to its package's config.
   vitestTests.length > 0 && {

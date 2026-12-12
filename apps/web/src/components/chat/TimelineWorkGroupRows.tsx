@@ -118,6 +118,7 @@ export const WorkGroupSection = memo(function WorkGroupSection({
 
 const compactWorkEntryHeight = 24;
 const workGroupOverflowAllowance = 2 * compactWorkEntryHeight;
+const workGroupOverflowAllowanceVar = "--work-group-overflow-allowance";
 
 // Outlasts the collapsible panel's 150ms close.
 const closingWorkEntryRoomMs = 300;
@@ -186,7 +187,6 @@ function ExpandedWorkGroupEntries({
   const [restoringPosition, setRestoringPosition] = useState(initialScrollIndex !== undefined);
   const listRef = useRef<LegendListRef>(null);
   const [expandedContentHeight, setExpandedContentHeight] = useState(0);
-  const [fitsWithAllowance, setFitsWithAllowance] = useState(true);
   const [fades, setFades] = useState({ top: false, bottom: false, viewportHeight: 0 });
   const [appendState, setAppendState] = useState({ entries, follow: false });
   // Capture the pre-change edge once per incoming array, before new layout
@@ -292,16 +292,19 @@ function ExpandedWorkGroupEntries({
   useLayoutEffect(() => {
     const element = listRef.current?.getScrollableNode();
     if (!element) return;
-    const updateLayout = () => {
-      // A row sliding open can overflow a list that is below either cap, so the content is
-      // measured against the cap, not the list's box. Fractional zoom can round scrollHeight
-      // 1px above content that fits.
-      const maxHeight = Number.parseFloat(getComputedStyle(element).maxHeight);
-      setFitsWithAllowance(
-        (previous) =>
-          element.scrollHeight <=
-          maxHeight - (previous ? workGroupOverflowAllowance : 0) + workGroupOverflowAllowance + 1,
+    let hasAllowance = false;
+    const setAllowance = (allowed: boolean) => {
+      hasAllowance = allowed;
+      element.style.setProperty(
+        workGroupOverflowAllowanceVar,
+        `${allowed ? workGroupOverflowAllowance : 0}px`,
       );
+    };
+    const overflow = () =>
+      element.scrollHeight - Number.parseFloat(getComputedStyle(element).maxHeight);
+    const updateLayout = () => {
+      if (!hasAllowance && overflow() <= workGroupOverflowAllowance - 1) setAllowance(true);
+      if (hasAllowance && overflow() > 1) setAllowance(false);
       updateScrollFades();
     };
     updateLayout();
@@ -348,9 +351,7 @@ function ExpandedWorkGroupEntries({
           aria-label={gt`Tool calls`}
           data-tool-group-scroll
           style={{
-            maxHeight: `calc(min(18rem, 50dvh) + ${
-              expandedContentHeight + (fitsWithAllowance ? workGroupOverflowAllowance : 0)
-            }px)`,
+            maxHeight: `calc(min(18rem, 50dvh) + ${expandedContentHeight}px + var(${workGroupOverflowAllowanceVar}, 0px))`,
           }}
           className={cn(
             "scrollbar-gutter-stable scroll-py-6 overflow-x-hidden rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70",

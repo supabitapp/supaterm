@@ -594,13 +594,15 @@ export function useQueuedRunEdit(input: {
       draftChanged,
     });
     const changedAfterSave = error === null && draftChanged();
-    setThreadError(
-      editing.threadId,
-      changedAfterSave
-        ? m(msg("The earlier edit was saved. Review your newer changes and save again."))
-        : error,
-    );
     const current = finishSave(error === null && !changedAfterSave);
+    if (current || !changedAfterSave) {
+      setThreadError(
+        editing.threadId,
+        changedAfterSave
+          ? m(msg("The earlier edit was saved. Review your newer changes and save again."))
+          : error,
+      );
+    }
     if (!current) {
       // A failed save can recover into the thread draft; a newer edit can also retain resources.
       const drafts = Object.values(useComposerDraftStore.getState().draftsByThreadKey);

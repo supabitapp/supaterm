@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - identifies the synthetic Node HTTP socket.
+// oxlint-disable effecttsgo/node-builtin-import -- identifies the synthetic Node HTTP socket.
 import type * as NodeHttp from "node:http";
 import type { TunnelStream } from "@supaterm/shared/relay/tunnel";
 import { type TunnelPeer, TunnelSocket } from "@supaterm/shared/relay/tunnelNode";

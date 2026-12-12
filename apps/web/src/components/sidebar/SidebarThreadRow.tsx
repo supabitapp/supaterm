@@ -410,7 +410,10 @@ function SidebarThreadTooltip({
               className="mt-0.5 size-3 shrink-0"
             />
           ) : null}
-          <div dir="auto" className="min-w-0 text-foreground/75 wrap-anywhere">
+          <div
+            dir={textDirection(projectDisplayName)}
+            className="min-w-0 text-foreground/75 wrap-anywhere"
+          >
             {projectDisplayName}
           </div>
         </div>
@@ -651,10 +654,8 @@ const dropVerbBadge: Record<SidebarDropVerb, ReactNode> = {
 
 type SidebarThreadRowProps = {
   layout: SidebarRowLayout;
-  /** The row lists under a thread group heading. Its layout holds only what differs in the group. */
+  /** The row lists under a thread group heading. */
   inThreadGroup?: boolean | undefined;
-  /** Grouped rows: the group names its model when members use different ones. */
-  showsModelName?: boolean | undefined;
   /** Grouped rows: the last row ends the group's connector line. */
   lastInGroup?: boolean | undefined;
   /** The heading of this row's group is being dragged, and the row moves with it. */
@@ -1190,7 +1191,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       !props.inOtherPane &&
       "[&:not(:hover):not(:focus-within)_*:not(.live-activity-focus_*)]:text-secondary-label/70",
     props.isActive
-      ? "bg-sidebar-row-active text-sidebar-foreground"
+      ? "bg-sidebar-row-active text-sidebar-foreground forced-colors:outline-2 forced-colors:outline-solid forced-colors:-outline-offset-2"
       : props.inOtherPane
         ? "bg-sidebar-row-active/50 text-sidebar-foreground hover:bg-sidebar-row-hover"
         : isSelected || props.sweepAction !== null
@@ -1396,8 +1397,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   ) : null;
 
   const grouped = props.inThreadGroup === true;
-  const shows = (id: SidebarRowToken["id"]) =>
-    !props.layout.hidden.some((token) => token.id === id);
   // content-visibility clips a box's contents to that box, and a grouped row's connector crosses
   // the 1px gap above the row. So a grouped row skips its surface, not the whole item.
   const skipOffscreenClassName = isParked
@@ -1408,7 +1407,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   const rowItemClassName = cn(
     "list-none",
     !grouped && skipOffscreenClassName,
-    sortable?.isDragging && "relative z-20",
+    sortable?.isDragging && "pointer-events-none relative z-20 **:pointer-events-none",
     props.followsGroupDrag && "z-20 bg-sidebar",
     // A dragged row sits at the depth the drop gives it.
     (props.dragInGroup ?? grouped) && "ps-5",
@@ -1486,7 +1485,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                 "opacity-40 grayscale group-focus-within/sidebar-row:opacity-100 group-focus-within/sidebar-row:grayscale-0 group-hover/sidebar-row:opacity-100 group-hover/sidebar-row:grayscale-0",
             )}
           >
-            {props.project && (!grouped || shows("projectIcon")) ? (
+            {props.project ? (
               <ProjectFavicon
                 project={props.project}
                 fallbackProjects={projectIconFallbacks}
@@ -1777,7 +1776,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         ) : null;
       case "projectName":
         return (
-          props.projectDisplayName && <span className="truncate">{props.projectDisplayName}</span>
+          props.projectDisplayName && (
+            <span dir={textDirection(props.projectDisplayName)} className="truncate">
+              {props.projectDisplayName}
+            </span>
+          )
         );
       case "terminals":
         return runningTerminalIds.length ? terminalStatusIcon : null;
@@ -1786,15 +1789,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       case "issues":
         return issueBadge;
       case "agents":
-        return props.showsModelName ? (
-          <span className="inline-flex min-w-0 items-center gap-1">
-            <SidebarProviderStack
-              thread={thread}
-              providerEntryByInstanceId={props.providerEntryByInstanceId}
-            />
-            <span className="truncate">{modelLabel}</span>
-          </span>
-        ) : (
+        return (
           <SidebarProviderStack
             thread={thread}
             providerEntryByInstanceId={props.providerEntryByInstanceId}
@@ -1919,13 +1914,12 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                         key={token.key}
                         className={cn(
                           "inline-flex min-w-0 items-center",
-                          token.id === "agents" && props.showsModelName
-                            ? "min-w-0 max-w-max basis-0 grow-[100]"
-                            : sidebarRowItemFlexClassName(
-                                token,
-                                token.id === "title" &&
-                                  !lines[line]?.some((item) => item.id === "spacer"),
-                              ),
+                          sidebarRowItemFlexClassName(
+                            token,
+                            token.id === "title" &&
+                              (isRenaming || !lines[line]?.some((item) => item.id === "spacer")),
+                          ),
+                          token.id === "spacer" && "-ml-1.5",
                         )}
                       >
                         {node}

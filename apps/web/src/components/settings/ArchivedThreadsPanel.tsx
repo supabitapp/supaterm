@@ -31,6 +31,7 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
+import { PageEmptyState, PageEmptyTile, PageEmptyTiles } from "../PageEmptyState";
 import { ProjectFavicon } from "../ProjectFavicon";
 import {
   EMPTY_ROW_SELECTION,
@@ -408,6 +409,34 @@ export function ArchivedThreadsPanel() {
     );
   };
 
+  if (rows.length === 0 && !isLoadingArchive && !archiveError) {
+    return (
+      <SettingsPageContainer className="min-h-full">
+        <SettingsSection
+          id={searchableSetting("archive").id}
+          title={searchableSetting("archive").title}
+          hideTitle
+          variant="plain"
+          className="flex flex-1 flex-col justify-center"
+        >
+          <PageEmptyState
+            icon={<ArchiveIcon />}
+            title={gt`No archived threads`}
+            description={gt`Threads you archive stay here and can be restored at any time.`}
+          >
+            <PageEmptyTiles>
+              <PageEmptyTile
+                icon={<ArchiveIcon />}
+                title={gt`Archive a thread`}
+                description={gt`From its menu in the sidebar.`}
+              />
+            </PageEmptyTiles>
+          </PageEmptyState>
+        </SettingsSection>
+      </SettingsPageContainer>
+    );
+  }
+
   if (rows.length === 0) {
     return (
       <SettingsPageContainer>
@@ -425,16 +454,10 @@ export function ArchivedThreadsPanel() {
                 )}
                 {isLoadingArchive
                   ? gt`Loading archived threads`
-                  : archiveError
-                    ? gt`Could not load archived threads`
-                    : gt`No archived threads`}
+                  : gt`Could not load archived threads`}
               </span>
             }
-            description={
-              isLoadingArchive
-                ? gt`Checking connected environments.`
-                : (archiveError ?? gt`Archived threads will appear here.`)
-            }
+            description={isLoadingArchive ? gt`Checking connected environments.` : archiveError}
           />
         </SettingsSection>
       </SettingsPageContainer>

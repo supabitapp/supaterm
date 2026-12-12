@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - drives the host tunnel over a real WebSocket pair.
+// oxlint-disable effecttsgo/node-builtin-import -- drives the host tunnel over a real WebSocket pair.
 import * as NodeCrypto from "node:crypto";
 import * as NodeEvents from "node:events";
 import { expect, it } from "vite-plus/test";

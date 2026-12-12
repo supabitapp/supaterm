@@ -267,9 +267,37 @@ describe("readMedia", () => {
   it.effect("reads http(s) media only for the main window", () =>
     Effect.gen(function* () {
       const mib = new Uint8Array(1024 * 1024);
-      const fetch = vi.fn(async (url: string) => {
+      let pulls = 0;
+      let cancelled = false;
+      const fetch = vi.fn(async (url: string, { signal }: { signal?: AbortSignal } = {}) => {
+        if (url.endsWith("/declared.mp4")) {
+          const body = new ReadableStream<Uint8Array>(
+            {
+              pull: (controller) => {
+                pulls++;
+                controller.enqueue(mib);
+              },
+              cancel: () => {
+                cancelled = signal?.aborted === true;
+              },
+            },
+            { highWaterMark: 0 },
+          );
+          return new Response(body, { headers: { "content-length": String(1024 * 1024 * 1024) } });
+        }
         if (url.endsWith("/missing.png")) return new Response("Not Found", { status: 404 });
-        if (url.endsWith("/small.png")) return new Response(new Uint8Array([1, 2]));
+        const { pathname, searchParams } = new URL(url);
+        if (pathname === "/small.png") {
+          const length = searchParams.get("length");
+          const body = new ReadableStream<Uint8Array>({
+            start(controller) {
+              controller.enqueue(new Uint8Array([1]));
+              controller.enqueue(new Uint8Array([2]));
+              controller.close();
+            },
+          });
+          return new Response(body, { headers: length ? { "content-length": length } : {} });
+        }
         let sent = 0;
         // 257 MiB from one reused chunk: over the cap without allocating it.
         const huge = new ReadableStream<Uint8Array>({
@@ -292,16 +320,25 @@ describe("readMedia", () => {
       assert.strictEqual(yield* read("https://example.com/a.png", 2), null);
       assert.strictEqual(yield* read("file:///etc/passwd", 1), null);
       assert.strictEqual(fetch.mock.calls.length, 0);
-      assert.deepEqual(yield* read("https://example.com/small.png", 1), {
-        status: 200,
-        mimeType: "",
-        data: Buffer.from([1, 2]),
-      });
+      for (const query of ["", "?length=1", "?length=2", "?length=3"]) {
+        assert.deepEqual(yield* read(`https://example.com/small.png${query}`, 1), {
+          status: 200,
+          mimeType: "",
+          data: Buffer.from([1, 2]),
+        });
+      }
       assert.deepEqual(yield* read("https://example.com/missing.png", 1), {
         status: 404,
         mimeType: "text/plain;charset=UTF-8",
         data: new Uint8Array(),
       });
+      assert.deepEqual(yield* read("https://example.com/declared.mp4", 1), {
+        status: 413,
+        mimeType: "",
+        data: new Uint8Array(),
+      });
+      assert.isTrue(cancelled);
+      assert.equal(pulls, 0);
       assert.deepEqual(yield* read("https://example.com/huge.mp4", 1), {
         status: 413,
         mimeType: "",

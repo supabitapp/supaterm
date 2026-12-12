@@ -932,14 +932,13 @@ export const layer = Layer.effect(
         }
         // A thread that stays busy would otherwise collect one copy of the
         // prompt per interval. A failed read falls through to the normal send.
-        if (
-          trigger === "scheduled" &&
-          active.schedule.type !== "once" &&
-          active.threadId !== null
-        ) {
+        const recurringThreadId =
+          trigger === "scheduled" && active.schedule.type !== "once" ? active.threadId : null;
+        const gateScript = trigger === "scheduled" ? active.gateScript : undefined;
+        if (recurringThreadId !== null) {
           const occurrence = yield* unfinishedOccurrence(
             active.id,
-            ThreadId.make(active.threadId),
+            ThreadId.make(recurringThreadId),
             scheduledTaskThreadMode(active) === "fresh_session",
           ).pipe(Effect.orElseSucceed(() => null));
           if (occurrence !== null) {
@@ -955,8 +954,8 @@ export const layer = Layer.effect(
           }
         }
         // Run now is an explicit request, so only timed runs check first.
-        if (trigger === "scheduled" && active.gateScript !== undefined) {
-          const gate = yield* checkGate(active, active.gateScript);
+        if (gateScript !== undefined) {
+          const gate = yield* checkGate(active, gateScript);
           if (gate !== "passed") {
             yield* rescheduleMissedRun(
               active,
@@ -966,10 +965,12 @@ export const layer = Layer.effect(
             );
             return { task: active, threadId: null };
           }
-          // An edit while the script ran wins; the next poll checks the saved task.
-          if ((yield* findTask(active.id))?.updatedAt !== active.updatedAt) {
-            return { task: active, threadId: null };
-          }
+        }
+        if (
+          (recurringThreadId !== null || gateScript !== undefined) &&
+          (yield* findTask(active.id))?.updatedAt !== active.updatedAt
+        ) {
+          return { task: active, threadId: null };
         }
 
         yield* markRunning(active.id, startedAtIso);

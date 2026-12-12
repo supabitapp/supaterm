@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - isolated native interoperability fixture.
+// oxlint-disable effecttsgo/node-builtin-import -- isolated native interoperability fixture.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeCrypto from "node:crypto";
 import * as NodeHttp from "node:http";

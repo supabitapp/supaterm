@@ -26,12 +26,10 @@ describe("intl-polyfills", () => {
     await import("./intl-polyfills");
   });
   afterAll(() => {
-    /* eslint-disable no-extend-native -- Restore the natives the polyfill replaced. */
     String.prototype.localeCompare = native.localeCompare;
     Date.prototype.toLocaleString = native.toLocaleString;
     Date.prototype.toLocaleDateString = native.toLocaleDateString;
     Date.prototype.toLocaleTimeString = native.toLocaleTimeString;
-    /* eslint-enable no-extend-native */
     restoreIntlProperty("DisplayNames", native.displayNames);
     restoreIntlProperty("PluralRules", native.pluralRules);
     if (timeZone === undefined) delete process.env.TZ;

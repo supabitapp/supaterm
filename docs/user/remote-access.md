@@ -119,9 +119,10 @@ Choose **Continue on another machine** from an idle thread's menu or the command
 The destination continues in a new worktree with your unpushed commits, uncommitted edits, and new files. The copy here becomes read-only and links to the destination thread.
 
 - Ignored files such as `.env` stay behind, and scheduled tasks that send to the thread turn off; create them again on the destination. A long conversation arrives with its most recent messages.
-- If the bundle exceeds 50 MiB, push the branch and retry. The move stops if the destination branch has diverged or the folder is not a Git repository with at least one commit.
+- If the bundle exceeds 50 MiB, push the branch and retry. The folder must be a Git repository with at least one commit.
+- If the branch is already checked out on the destination, the new worktree starts at the incoming commit with a detached HEAD. The existing checkout stays intact. A diverged branch that is free to check out blocks the move.
 - Commit and push changes inside submodules first; the destination checks them out from their remotes. Stage renames or deletions of Git LFS files and push new LFS content first; LFS files arrive as pointers.
-- Let subagents finish or stop them first. Unpushed subagent work travels as `supaterm/moved/…` branches.
+- Let subagents finish or stop them first. Unpushed subagent work travels as `supaterm/moved/…` branches. If the destination has one of those branches checked out at a different commit, switch that checkout to another branch before retrying.
 - Over a link with less than full access, open the moved thread on the destination and choose **Make it a normal thread** to continue.
 
 ## Manage or revoke access

@@ -74,6 +74,7 @@ import type { DesktopPreviewOverlay } from "~/previewStateStore";
 import { linkedThreadTitle } from "~/linkedThreadSurface";
 import { isPreviewFileSurface, type RightPanelSurface } from "~/rightPanelStore";
 import { cn } from "~/lib/utils";
+import { textDirection } from "~/textDirection";
 import { issueStatePresentation } from "~/components/issue/issuePresentation";
 import { issueEnvironment } from "~/state/issues";
 import {
@@ -1157,7 +1158,12 @@ function RightPanelTab(
               {surface.kind === "file" ? (
                 <MiddleTruncate value={title} showTitle={false} />
               ) : (
-                <span className="truncate">{title}</span>
+                <span
+                  className="truncate"
+                  dir={surface.kind === "linked-thread" ? textDirection(title) : undefined}
+                >
+                  {title}
+                </span>
               )}
             </button>
           }

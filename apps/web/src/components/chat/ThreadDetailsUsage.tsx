@@ -67,10 +67,10 @@ export function ThreadDetailsUsage({
                     {percentage !== null ? (
                       <span
                         aria-hidden
-                        className="h-1 w-8 overflow-hidden rounded-full bg-muted-foreground/24"
+                        className="h-1 w-8 overflow-hidden rounded-full bg-muted-foreground/24 forced-colors:outline"
                       >
                         <span
-                          className="block h-full rounded-full"
+                          className="block h-full rounded-full forced-colors:bg-[Highlight]!"
                           style={{
                             translate: `${usedPercentage - 100}% 0`,
                             backgroundColor: usageFillColor(usedPercentage),

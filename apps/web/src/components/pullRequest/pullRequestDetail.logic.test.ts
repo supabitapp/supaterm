@@ -40,6 +40,7 @@ import {
   threadPullRequestPanelTarget,
   visibleBody,
   latestPullRequestReviewOutcomes,
+  resolvePullRequestViewerReview,
   mergePullRequestThreadComments,
   orderPullRequestComments,
   pullRequestCheckoutCommand,
@@ -171,17 +172,36 @@ describe("review verdicts", () => {
       reviewState,
     });
 
-    expect(
-      latestPullRequestReviewOutcomes([
-        review("r3", "bilal", "APPROVED", "2026-07-03T00:00:00Z"),
-        review("r1", "bilal", "CHANGES_REQUESTED", "2026-07-01T00:00:00Z"),
-        review("r2", "octocat", "CHANGES_REQUESTED", "2026-07-02T00:00:00Z"),
-        review("r4", "octocat", "COMMENTED", "2026-07-04T00:00:00Z"),
-      ]).map((entry) => [entry.actor?.login, entry.outcome]),
-    ).toEqual([
+    const outcomes = latestPullRequestReviewOutcomes([
+      review("r3", "bilal", "APPROVED", "2026-07-03T00:00:00Z"),
+      review("r1", "bilal", "CHANGES_REQUESTED", "2026-07-01T00:00:00Z"),
+      review("r2", "octocat", "CHANGES_REQUESTED", "2026-07-02T00:00:00Z"),
+      review("r4", "octocat", "COMMENTED", "2026-07-04T00:00:00Z"),
+    ]);
+    expect(outcomes.map((entry) => [entry.actor?.login, entry.outcome])).toEqual([
       ["bilal", "approved"],
       ["octocat", "changes-requested"],
     ]);
+    const input = {
+      viewer: "Bilal",
+      author: null,
+      state: "open",
+      isDraft: false,
+      canApprove: true,
+      outcomes,
+    } as const;
+    expect(resolvePullRequestViewerReview(input)).toBe("approved");
+    expect(
+      resolvePullRequestViewerReview({
+        ...input,
+        outcomes: outcomes.map((entry) => ({ ...entry, stale: true })),
+      }),
+    ).toBe("approve");
+    expect(resolvePullRequestViewerReview({ ...input, viewer: "octocat" })).toBe("approve");
+    expect(resolvePullRequestViewerReview({ ...input, author: outcomes[0]!.actor })).toBeNull();
+    expect(resolvePullRequestViewerReview({ ...input, canApprove: false })).toBeNull();
+    expect(resolvePullRequestViewerReview({ ...input, isDraft: true })).toBeNull();
+    expect(resolvePullRequestViewerReview({ ...input, viewer: undefined })).toBeNull();
   });
 });
 
@@ -1049,6 +1069,14 @@ describe("pull request menu actions", () => {
       showsAutoMerge: false,
       showsDisableAutoMerge: true,
     });
+    const queued = detail({ autoMergeEnabled: true, mergeQueue: { state: "queued", position: 2 } });
+    expect(resolveThreadPanelPullRequestAction(queued, true)).toBeNull();
+    expect(menu(queued, null)).toMatchObject({
+      showsMergeNow: false,
+      showsMergeMethods: false,
+      showsAutoMerge: false,
+      showsDisableAutoMerge: true,
+    });
   });
 
   it("offers no merge on a conflicting draft, only the draft toggle", () => {
@@ -1362,5 +1390,36 @@ describe("pullRequestLinkSubject", () => {
       kind: "comment",
       excerpt: "Looks good 🎉 but keep :tada: in code.",
     });
+  });
+
+  it("keeps raw HTML breaks, images and blocks between words in a linked comment's excerpt", () => {
+    const url = "https://github.com/acme/app/pull/7#issuecomment-5";
+    const excerpt = (body: string) =>
+      pullRequestLinkSubject(url, {
+        comments: [
+          {
+            id: "c5",
+            kind: "issue-comment",
+            author: null,
+            body,
+            createdAt: "2026-12-01T00:00:00Z",
+            url,
+            path: null,
+            reviewState: null,
+          },
+        ],
+        reviewThreads: [],
+        commits: [],
+      });
+    expect(excerpt("Patch looks fine.<br>Needs a rebase.")).toMatchObject({
+      excerpt: "Patch looks fine. Needs a rebase.",
+    });
+    expect(excerpt('Linux<img src="https://example.com/linux.svg">Windows')).toMatchObject({
+      excerpt: "Linux Windows",
+    });
+    expect(excerpt("<details><summary>Logs</summary>Build failed</details>")).toMatchObject({
+      excerpt: "Logs Build failed",
+    });
+    expect(excerpt(`${"<div>".repeat(10_000)}deep`)).toMatchObject({ excerpt: "deep" });
   });
 });

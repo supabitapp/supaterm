@@ -218,21 +218,19 @@ those names. Commit the manifest with the regenerated `src/generated/` files.
 
 ## Checks
 
-`vp run check:changed` runs CI's fast checks for your branch's changes: format and lint of the
-changed files, `knip:check` when code or a manifest changes, the generated GraphQL checks, the i18n
-catalogs when web, desktop, or mobile is affected, typecheck of the affected packages and their
-dependents, and the test files beside the changed files. It also runs the checks that read other
-files: the agent context budget when the server is affected, and React Compiler coverage for only
-the changed web and mobile files. It maps files to packages with
+`vp run check:changed` checks formatting on changed files, lints and typechecks the affected
+packages and their dependents, and runs test files beside the changes. It also runs `knip:check`
+when code or a manifest changes, checks generated GraphQL operations, and checks i18n catalogs
+when web, desktop, or mobile is affected. It checks the agent context budget when the server is
+affected and React Compiler coverage for changed web and mobile files. It maps files to packages with
 [changed-packages.ts](../../scripts/lib/changed-packages.ts) and compares against the merge base
 with `origin/main`, or with a ref you pass. A changed `package.json` or a path the mapping does not
 recognize affects every package. CI still runs the full test suites and the jobs the summary lists,
 so a local pass does not promise a green CI run.
 
 The steps run side by side, as many at once as the machine allows: one per two cores and per 6 GiB
-of available memory. On a large machine a run takes about as long as its slowest step, usually
-knip at about 10 s. Pass `--concurrency <n>` or set `CHECK_CHANGED_CONCURRENCY` to
-change the limit (`1` runs the steps one by one). A step that runs past `--timeout <seconds>` or
+of available memory. The combined lint and type check reserves the full budget.
+Pass `--concurrency <n>` or set `CHECK_CHANGED_CONCURRENCY` to change the limit (`1` runs the steps one by one). A step that runs past `--timeout <seconds>` or
 `CHECK_CHANGED_TIMEOUT` (default 900) is killed with every process it started and reported as
 `TIMEOUT`, not as a failing check. When the files are exactly those of the last passing run, it prints that
 run's summary instead of running again. Any change to a file, the install, or a generated file runs
@@ -242,8 +240,7 @@ While you iterate, run single checks:
 
 ```sh
 vp test run <files>
-vp lint <files>
-vp run --filter <package> typecheck
+vp run check <paths>
 ```
 
 In `apps/web`, a test that renders React or touches the DOM is named `*.browser.test.{ts,tsx}`
@@ -251,11 +248,13 @@ and runs in headless Chromium with the React Compiler on, like the app. There is
 `*.test.ts` files run in Node. Install the browser once with
 `node apps/web/node_modules/playwright/cli.js install --only-shell chromium`.
 
-TypeScript workspaces typecheck with `effect-tsgo tsrs --noEmit` from `@effect/tsgo`: the
-[tsrs](https://github.com/oxc-project/tsrs) checker with Effect diagnostics, quick fixes, and
-refactors built in. Only `apps/marketing` installs `typescript`, for Astro. VS Code's TypeScript 7
-extension starts the same checker through `.vscode/tsdk/tsgo` (`js/ts.tsdk.path`), a POSIX
-script, so on Windows open the workspace through WSL. Marketing keeps `astro check` for Astro files.
+`vp run check <paths>` uses the Effect build of Oxlint to check formatting, lint rules and
+TypeScript diagnostics together. Plain `vp lint` and `vp check` cannot load the `effecttsgo`
+plugin. Marketing keeps `astro check` for Astro files. The docs and infrastructure apps install
+their dependencies separately, so `vp run lint:standalone` lints those apps without type information.
+
+VS Code's TypeScript 7 extension starts the Effect checker through `.vscode/tsdk/tsgo`
+(`js/ts.tsdk.path`). This launcher uses a POSIX shell, so open the workspace through WSL on Windows.
 
 Use `vp run lint:mobile` for native mobile changes. CI owns the full suite; see
 [ci.yml](../../.github/workflows/ci.yml) for its current jobs.

@@ -50,7 +50,6 @@ Intl.PluralRules.prototype.select = function (this: Intl.PluralRules, value: num
 if (Platform.OS === "android") {
   const collator = new Intl.Collator();
   const localeCompare = String.prototype.localeCompare;
-  // eslint-disable-next-line no-extend-native -- Polyfill: one shared collator replaces Hermes's per-call JNI collator.
   String.prototype.localeCompare = function (
     this: string,
     that: string,
@@ -122,7 +121,6 @@ if (Platform.OS === "android") {
         local ? new Date(this.getTime() - this.getTimezoneOffset() * 60_000) : this,
       );
     };
-  /* eslint-disable no-extend-native -- Polyfill: cached formatters replace Hermes's per-call JNI formatter. */
   Date.prototype.toLocaleString = cachedDateMethod(Date.prototype.toLocaleString, "any", "all");
   Date.prototype.toLocaleDateString = cachedDateMethod(
     Date.prototype.toLocaleDateString,
@@ -134,5 +132,4 @@ if (Platform.OS === "android") {
     "time",
     "time",
   );
-  /* eslint-enable no-extend-native */
 }

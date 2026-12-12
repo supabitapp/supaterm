@@ -1,5 +1,6 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- the rule builders below need a sync hash.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- the rule builders below need a sync hash.
 import * as NodeCrypto from "node:crypto";
+import * as NodePlatformCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import {
@@ -551,7 +552,14 @@ describe("OpenCode 2 through the orchestrator", () => {
         row.item.type === "assistant_message" ? [row.item.text] : [],
       );
       assert.deepEqual(visible, ["ONE", "ONE"]);
-    }).pipe(Effect.scoped, Effect.provide(Layer.merge(NodeServices.layer, IdAllocator.layer))),
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(
+        IdAllocator.layer.pipe(
+          Layer.provideMerge(Layer.merge(NodeServices.layer, NodePlatformCrypto.layerSecureRandom)),
+        ),
+      ),
+    ),
   );
 
   it.effect("never sends OpenCode a queued message that was cancelled", () =>
@@ -634,7 +642,14 @@ describe("OpenCode 2 through the orchestrator", () => {
         projection.runs.map((candidate) => candidate.status),
         ["completed", "cancelled", "completed"],
       );
-    }).pipe(Effect.scoped, Effect.provide(Layer.merge(NodeServices.layer, IdAllocator.layer))),
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(
+        IdAllocator.layer.pipe(
+          Layer.provideMerge(Layer.merge(NodeServices.layer, NodePlatformCrypto.layerSecureRandom)),
+        ),
+      ),
+    ),
   );
 
   const backgroundReconnect = Effect.fn("backgroundReconnect")(function* (input: {
@@ -688,8 +703,6 @@ describe("OpenCode 2 through the orchestrator", () => {
         steps: input.steps(thread, run),
       },
       OpenCode2OrchestratorReplayHarness,
-
-      { runContinuationWorker: true },
     ).pipe(provideDeterministicTestRuntime);
     const projection = result.projections.get(thread.threadId);
     assert.isDefined(projection);
@@ -794,7 +807,16 @@ describe("OpenCode 2 through the orchestrator", () => {
         );
         const shell = result.shellSnapshot.threads.find((row) => row.id === projection.thread.id);
         assert.deepEqual(shell?.pendingBackgroundTasks ?? [], []);
-      }).pipe(Effect.scoped, Effect.provide(Layer.merge(NodeServices.layer, IdAllocator.layer))),
+      }).pipe(
+        Effect.scoped,
+        Effect.provide(
+          IdAllocator.layer.pipe(
+            Layer.provideMerge(
+              Layer.merge(NodeServices.layer, NodePlatformCrypto.layerSecureRandom),
+            ),
+          ),
+        ),
+      ),
   );
 
   it.effect(
@@ -863,7 +885,6 @@ describe("OpenCode 2 through the orchestrator", () => {
             ],
           },
           OpenCode2OrchestratorReplayHarness,
-          { runContinuationWorker: true },
         ).pipe(provideDeterministicTestRuntime);
         const projection = result.projections.get(thread.threadId);
         assert.isDefined(projection);
@@ -888,6 +909,15 @@ describe("OpenCode 2 through the orchestrator", () => {
         );
         const shell = result.shellSnapshot.threads.find((row) => row.id === projection!.thread.id);
         assert.deepEqual(shell?.pendingBackgroundTasks ?? [], []);
-      }).pipe(Effect.scoped, Effect.provide(Layer.merge(NodeServices.layer, IdAllocator.layer))),
+      }).pipe(
+        Effect.scoped,
+        Effect.provide(
+          IdAllocator.layer.pipe(
+            Layer.provideMerge(
+              Layer.merge(NodeServices.layer, NodePlatformCrypto.layerSecureRandom),
+            ),
+          ),
+        ),
+      ),
   );
 });

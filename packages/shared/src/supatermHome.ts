@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- Resolves the home path synchronously before the runtime starts.
 import * as NodePath from "node:path";
 
 export function resolveDefaultSupatermHome(

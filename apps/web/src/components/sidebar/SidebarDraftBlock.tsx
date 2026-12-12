@@ -20,7 +20,7 @@ import type { EnvironmentProject } from "@supaterm/client-runtime/state/shell";
 import type { EnvironmentId, ThreadId } from "@supaterm/contracts";
 import { terminalContextDisplayLabels } from "~/lib/terminalContext";
 import { cn } from "~/lib/utils";
-import { markdownProseDirection } from "~/textDirection";
+import { markdownProseDirection, textDirection } from "~/textDirection";
 import { useTerminalLabelsByThreadKey } from "~/state/terminalSessions";
 import { isInSidebarScope, type SidebarScope } from "~/sidebarProjectGrouping";
 import { resolveSidebarRowAccessibility } from "../Sidebar.logic";
@@ -248,7 +248,14 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
               {props.branch ? (
                 <MiddleTruncate value={props.branch} />
               ) : (
-                <span className="min-w-0 truncate">{props.projectDisplayName}</span>
+                <span
+                  dir={
+                    props.projectDisplayName ? textDirection(props.projectDisplayName) : undefined
+                  }
+                  className="min-w-0 truncate"
+                >
+                  {props.projectDisplayName}
+                </span>
               )}
             </div>
           </div>
@@ -257,7 +264,9 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
         <ThreadHoverCardPopup side="right" align="start" sideOffset={4}>
           <ThreadHoverCard title={preview}>
             <div>{gt`Unsent draft`}</div>
-            {props.projectDisplayName ? <div>{props.projectDisplayName}</div> : null}
+            {props.projectDisplayName ? (
+              <div dir={textDirection(props.projectDisplayName)}>{props.projectDisplayName}</div>
+            ) : null}
           </ThreadHoverCard>
         </ThreadHoverCardPopup>
       </Tooltip>

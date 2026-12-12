@@ -3378,6 +3378,8 @@ export default function ChatView(props: ChatViewProps) {
       "pane.focus.2": () => focusPaneIndexFromKeyboard(1),
       "pane.focus.3": () => focusPaneIndexFromKeyboard(2),
       "pane.focus.4": () => focusPaneIndexFromKeyboard(3),
+      "chat.citeSelection": ({ event }) =>
+        timelineShortcutsRef.current?.citeSelection(event) ?? false,
       "conversation.previousTurn": ({ repeat }) =>
         timelineShortcutsRef.current?.step(-1, repeat) ?? false,
       "conversation.nextTurn": ({ repeat }) =>

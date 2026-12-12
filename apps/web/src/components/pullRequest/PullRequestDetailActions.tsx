@@ -2,13 +2,30 @@ import type {
   EnvironmentId,
   PullRequestAction,
   PullRequestMergeMethod,
+  PullRequestRef,
   PullRequestUpdateMethod,
 } from "@supaterm/contracts";
-import { ChevronDownIcon, FolderGitIcon, GitBranchIcon, PlayIcon } from "@supaterm/icons";
-import type { ReactNode } from "react";
+import { squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
+import { m } from "~/i18n/messages";
+import {
+  pullRequestReviewKey,
+  usePendingReviewComments,
+  usePullRequestReviewStore,
+} from "./pullRequestReviewStore";
+import {
+  CheckIcon,
+  MessageSquareIcon,
+  ChevronDownIcon,
+  FolderGitIcon,
+  GitBranchIcon,
+  PlayIcon,
+} from "@supaterm/icons";
+import { useState, type ReactNode } from "react";
 
 import { useInlineConfirm } from "~/hooks/useInlineConfirm";
 import { cn } from "~/lib/utils";
+import { pullRequestEnvironment } from "~/state/pullRequests";
+import { useAtomCommand } from "~/state/use-atom-command";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { InlineConfirmIcon, InlineConfirmLabel, InlineConfirmTooltip } from "../InlineConfirm";
 import { Badge } from "../ui/badge";
@@ -23,12 +40,13 @@ import {
   MenuTrigger,
 } from "../ui/menu";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
-import type { resolvePullRequestPrimaryControl } from "./pullRequestDetail.logic";
+import { toastManager } from "../ui/toast";
+import { readableFailure, type resolvePullRequestPrimaryControl } from "./pullRequestDetail.logic";
 import { PullRequestGlyph } from "./pullRequestIcons";
 import type { resolvePullRequestState } from "./pullRequestPresentation";
 import type { PickableEnvironment } from "./pullRequestProjectAssignment.logic";
-import { T, useGT, plural, part, n, Select } from "gt-react";
-import { changeRequestTermKind } from "./changeRequestTerm";
+import { msg, select, T, useGT, plural, part, n, Select } from "gt-react";
+import { changeRequestTermKind, type ChangeRequestTermKind } from "./changeRequestTerm";
 
 export type PerformPullRequestAction = (
   action: PullRequestAction,
@@ -208,7 +226,7 @@ export function PullRequestPrimaryAction({
   baseBranch,
   primaryAction,
   mergeBlockedReason,
-  autoMergeArmed,
+  armedMerge,
   canDisableAutoMerge,
   armedAutoMergeLabel,
   pendingAutoMergeLabel,
@@ -223,7 +241,7 @@ export function PullRequestPrimaryAction({
   baseBranch: string;
   primaryAction: ReturnType<typeof resolvePullRequestPrimaryControl> | null;
   mergeBlockedReason: string | null;
-  autoMergeArmed: boolean;
+  armedMerge: "auto-merge" | "queued" | null;
   canDisableAutoMerge: boolean;
   armedAutoMergeLabel: string;
   pendingAutoMergeLabel: string;
@@ -237,16 +255,23 @@ export function PullRequestPrimaryAction({
   const gt = useGT();
   const confirm = useInlineConfirm<"merge" | "enable-auto-merge">();
   const actionPending = pendingAction !== null;
+  const queued = armedMerge === "queued";
   const disableAutoMergeLabel =
-    pendingAction === "disable-auto-merge" ? gt`Disabling...` : gt`Disable auto-merge`;
+    pendingAction === "disable-auto-merge"
+      ? gt`Disabling...`
+      : queued
+        ? gt`Remove from queue`
+        : gt`Disable auto-merge`;
   // The off switch doubles as the indicator, as on the host.
-  const armedAutoMergeStatus = gt`${{ label: armedAutoMergeLabel }} is enabled: the host will merge this on its own once its requirements are met`;
+  const armedAutoMergeStatus = queued
+    ? armedAutoMergeLabel
+    : gt`${{ label: armedAutoMergeLabel }} is enabled: the host will merge this on its own once its requirements are met`;
   return (
     <>
       {/* Said where the Merge button is, because it is the answer to why nobody has
           pressed it: the merge is already asked for, and the host is holding it. It
           stays beside conflicts and drafts, which take the slot without disarming it. */}
-      {autoMergeArmed ? (
+      {armedMerge ? (
         <SharedTooltipTrigger
           render={
             canDisableAutoMerge ? (
@@ -267,17 +292,19 @@ export function PullRequestPrimaryAction({
                 size="control"
                 variant="info"
                 role="img"
-                aria-label={gt`${{ label: armedAutoMergeLabel }} enabled`}
+                aria-label={
+                  queued ? armedAutoMergeLabel : gt`${{ label: armedAutoMergeLabel }} enabled`
+                }
               >
                 <PullRequestGlyph.merged aria-hidden className="size-3.5" />
                 <span className="@max-[30rem]/pr-header:hidden">
-                  <T>Auto-merge enabled</T>
+                  {queued ? armedAutoMergeLabel : <T>Auto-merge enabled</T>}
                 </span>
               </Badge>
             )
           }
           label={
-            !canDisableAutoMerge
+            !canDisableAutoMerge || queued
               ? armedAutoMergeStatus
               : pendingAction === "disable-auto-merge"
                 ? gt`Disabling...`
@@ -452,6 +479,150 @@ export function PullRequestApproveWorkflowsButton({
           }
           confirm={gt`Confirm approval`}
         />
+      </Button>
+    </InlineConfirmTooltip>
+  );
+}
+
+export function PullRequestApproveAction({
+  environmentId,
+  reference,
+  headSha,
+  term,
+  viewerReview,
+  reviewsReadAt,
+  emphasized,
+  onFinishReview,
+  onApproved,
+}: {
+  environmentId: EnvironmentId;
+  reference: PullRequestRef;
+  headSha: string | undefined;
+  term: ChangeRequestTermKind;
+  viewerReview: "approve" | "approved";
+  reviewsReadAt: number;
+  emphasized: boolean;
+  onFinishReview: () => void;
+  onApproved: () => void;
+}) {
+  const gt = useGT();
+  const confirm = useInlineConfirm<"approve-review">();
+  const [pending, setPending] = useState(false);
+  const [approvedAt, setApprovedAt] = useState<number | "submitted" | null>(null);
+  if (approvedAt === "submitted") setApprovedAt(reviewsReadAt);
+  else if (approvedAt !== null && (viewerReview === "approved" || approvedAt !== reviewsReadAt)) {
+    setApprovedAt(null);
+  }
+  const pendingComments = usePendingReviewComments(reference);
+  const reviewKey = pullRequestReviewKey(reference);
+  const summaryStarted = usePullRequestReviewStore(
+    (store) => (store.summaries[reviewKey] ?? "").trim().length > 0,
+  );
+  const submitReview = useAtomCommand(pullRequestEnvironment.submitReview, {
+    reportFailure: false,
+  });
+  const variant = emphasized ? "default" : "outline";
+
+  if (pendingComments.length > 0 || summaryStarted) {
+    return (
+      <SharedTooltipTrigger
+        render={
+          <span className="inline-flex shrink-0">
+            <Button size="xs" variant={variant} onClick={onFinishReview}>
+              <MessageSquareIcon aria-hidden className="size-3.5" />
+              <span className="@max-[30rem]/pr-header:sr-only">
+                <T>Finish review</T>
+              </span>
+            </Button>
+          </span>
+        }
+        label={
+          <>
+            <T>Finish review</T>
+          </>
+        }
+      />
+    );
+  }
+
+  if (viewerReview === "approved" || approvedAt !== null) {
+    const approvedLabel = gt({ context: "review outcome" })`Approved`;
+    return (
+      <SharedTooltipTrigger
+        render={
+          <Badge size="control" variant="success" role="img" aria-label={approvedLabel}>
+            <CheckIcon aria-hidden className="size-3.5" />
+            <span className="@max-[30rem]/pr-header:hidden">{approvedLabel}</span>
+          </Badge>
+        }
+        label={approvedLabel}
+      />
+    );
+  }
+
+  const approve = async () => {
+    if (pending) return;
+    setPending(true);
+    const result = await submitReview({
+      environmentId,
+      input: {
+        ...reference,
+        ...(headSha === undefined ? {} : { expectedHeadSha: headSha }),
+        verdict: "approve",
+        body: "",
+        comments: [],
+      },
+    });
+    setPending(false);
+    if (result._tag === "Failure") {
+      toastManager.add({
+        type: "error",
+        title: m(msg("The review could not be submitted")),
+        description: readableFailure(
+          squashAtomCommandFailure(result),
+          m(msg("Something went wrong. Try again.")),
+        ),
+      });
+    } else {
+      setApprovedAt("submitted");
+      toastManager.add({
+        type: "success",
+        title: m(
+          msg`${select(
+            { term },
+            {
+              mr: "Merge request",
+              cr: "Change request",
+              other: "Pull request",
+            },
+          )} approved`,
+        ),
+      });
+    }
+    onApproved();
+  };
+
+  const armed = confirm.armed === "approve-review";
+  const approveLabel = pending ? gt`Approving...` : gt({ context: "review verdict" })`Approve`;
+  const confirmLabel = gt`Confirm approve?`;
+  return (
+    <InlineConfirmTooltip
+      armed={armed}
+      render={<span className="inline-flex shrink-0" />}
+      tip={approveLabel}
+      armedTip={confirmLabel}
+    >
+      <Button
+        size="xs"
+        variant={variant}
+        disabled={pending}
+        {...confirm.bind("approve-review", () => void approve())}
+        aria-label={armed ? confirmLabel : approveLabel}
+      >
+        <CheckIcon aria-hidden className="size-3.5" />
+        <span className={cn(!armed && !pending && "@max-[30rem]/pr-header:hidden")}>
+          <InlineConfirmLabel armed={armed} idle={approveLabel} confirm={confirmLabel} />
+        </span>
       </Button>
     </InlineConfirmTooltip>
   );

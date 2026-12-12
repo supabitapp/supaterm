@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - the transport helper hands client streams over a private loopback listener.
+// oxlint-disable effecttsgo/node-builtin-import -- the transport helper hands client streams over a private loopback listener.
 import * as NodeCrypto from "node:crypto";
 import type * as NodeHttp from "node:http";
 import * as NodeNet from "node:net";

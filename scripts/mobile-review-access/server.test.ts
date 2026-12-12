@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalFetch:off - These tests exercise the standalone review access service over HTTP.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-fetch -- These tests exercise the standalone review access service over HTTP.
 import * as NodeCrypto from "node:crypto";
 import * as NodeHttp from "node:http";
 import { afterEach, describe, expect, it } from "vite-plus/test";

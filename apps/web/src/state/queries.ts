@@ -23,10 +23,10 @@ import {
 import {
   ProjectSearchContentsError,
   PROJECT_SEARCH_CONTENTS_QUERY_MAX_LENGTH,
-  THREAD_SEARCH_QUERY_MAX_LENGTH,
   trimAsciiWhitespace,
 } from "@supaterm/contracts";
 import { messageSearchTokens } from "@supaterm/shared/paletteSearch";
+import { normalizeThreadSearchQuery } from "@supaterm/shared/String";
 import type {
   EnvironmentId,
   OrchestrationV2GetTurnItemResult,
@@ -134,7 +134,7 @@ export function useThreadSearch(
   readonly failed: boolean;
 } {
   // A pasted wall of text searches by its start rather than failing the request.
-  const normalizedQuery = query.trim().slice(0, THREAD_SEARCH_QUERY_MAX_LENGTH).trim();
+  const normalizedQuery = normalizeThreadSearchQuery(query);
   const scopedEnvironmentIds =
     scope.projectIdsByEnvironment === undefined
       ? environmentIds

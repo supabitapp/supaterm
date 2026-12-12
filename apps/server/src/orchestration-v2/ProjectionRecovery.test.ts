@@ -55,6 +55,7 @@ const layerRecoveryTest = ProviderRuntimeRecovery.layer.pipe(
     ),
   ),
   Layer.provide(ServerSettings.layerTest()),
+  Layer.provide(NodeCrypto.layerSecureRandom),
 );
 const providerInstanceId = ProviderInstanceId.make("codex");
 const modelSelection = { instanceId: providerInstanceId, model: "gpt-5.4" };
@@ -1364,5 +1365,72 @@ it.effect("startup ends the provider turn of a native child root it cancels", ()
       { root: "cancelled", providerTurn: "cancelled" },
       "a root startup recovery cancelled left its provider turn running",
     );
+  }).pipe(Effect.provide(layerRecoveryTest)),
+);
+
+it.effect("startup cancels a pending secret but keeps a link request and an unread steer", () =>
+  Effect.gen(function* () {
+    const projections = yield* ProjectionStore.ProjectionStoreV2;
+    const recovery = yield* ProviderRuntimeRecovery.ProviderRuntimeRecoveryService;
+    const now = yield* DateTime.now;
+    const threadId = yield* createThread("pending-input");
+    const runId = yield* createRun(threadId, "running");
+    const items = [
+      {
+        type: "secret_request",
+        status: "waiting",
+        secretStatus: "pending",
+        label: "Test credential",
+        reason: "Authenticate",
+      },
+      {
+        type: "link_request",
+        status: "waiting",
+        linkStatus: "pending",
+        reason: "Pair a machine",
+      },
+      {
+        type: "user_message",
+        status: "pending",
+        inputIntent: "steer",
+        messageId: MessageId.make("message:pending-steer"),
+        text: "Check the logs",
+        createdBy: "user",
+        creationSource: "web",
+        attachments: [],
+      },
+    ] as const;
+    for (const [ordinal, item] of items.entries()) {
+      yield* projections.apply({
+        id: EventId.make(`event:${threadId}:${item.type}`),
+        type: "turn-item.updated",
+        threadId,
+        runId,
+        occurredAt: now,
+        payload: {
+          id: TurnItemId.make(`item:${threadId}:${item.type}`),
+          threadId,
+          runId,
+          nodeId: null,
+          providerThreadId: null,
+          providerTurnId: null,
+          nativeItemRef: null,
+          parentItemId: null,
+          ordinal,
+          title: null,
+          startedAt: now,
+          completedAt: null,
+          updatedAt: now,
+          ...item,
+        },
+      });
+    }
+    yield* recovery.reconcile("startup");
+    const { turnItems } = yield* projections.getThreadProjection(threadId);
+    const secret = turnItems.find((item) => item.type === "secret_request");
+    assert.equal(secret?.status, "cancelled");
+    assert.equal(secret?.secretStatus, "cancelled");
+    assert.equal(turnItems.find((item) => item.type === "link_request")?.status, "waiting");
+    assert.equal(turnItems.find((item) => item.type === "user_message")?.status, "pending");
   }).pipe(Effect.provide(layerRecoveryTest)),
 );

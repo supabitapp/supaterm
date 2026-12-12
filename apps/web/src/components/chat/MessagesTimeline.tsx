@@ -96,6 +96,7 @@ import {
   useLayoutEffect,
   use,
 } from "react";
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "../ui/empty";
 import { Skeleton } from "../ui/skeleton";
 import {
   type MaintainScrollAtEndOptions,
@@ -109,6 +110,7 @@ import {
   ArrowRightIcon,
   BotIcon,
   CircleAlertIcon,
+  MessageSquareIcon,
   MessagesSquareIcon,
   ShrinkIcon,
   ChevronDownIcon,
@@ -404,6 +406,7 @@ interface MessagesTimelineProps {
 export interface TimelineShortcuts {
   /** Returns `false` when the thread has no user messages to step between. */
   readonly step: (delta: -1 | 1, repeat: boolean) => boolean;
+  readonly citeSelection: (event: KeyboardEvent | null) => boolean;
   /** The pending approval shown highest: inline rows first, then the footer. */
   readonly firstPendingApproval: () => PendingApproval | null;
 }
@@ -1664,6 +1667,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
       scrollToMinimapTurn(item, !repeat);
       return true;
     },
+    citeSelection: (event) => selectionToolbarRef.current?.citeSelection(event) ?? false,
     firstPendingApproval: () => {
       for (const requestId of matchedApprovalRequestIds) {
         const approval = pendingApprovals.find(
@@ -1700,9 +1704,19 @@ const ConversationTimeline = memo(function ConversationTimeline({
             </div>
           )}
           {hideEmptyPlaceholder ? null : (
-            <p className="text-sm text-muted-foreground">
-              <T>Send a message to start the conversation.</T>
-            </p>
+            <Empty size="compact">
+              <EmptyMedia variant="icon">
+                <MessageSquareIcon />
+              </EmptyMedia>
+              <EmptyHeader>
+                <EmptyTitle>
+                  <T>No messages yet</T>
+                </EmptyTitle>
+                <EmptyDescription>
+                  <T>Send a message to start the conversation.</T>
+                </EmptyDescription>
+              </EmptyHeader>
+            </Empty>
           )}
         </div>
       </>
