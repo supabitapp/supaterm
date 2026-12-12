@@ -80,7 +80,8 @@ import {
   DESKTOP_RENDERER_ORIGINS,
   MCP_HTTP_PATH,
 } from "./httpCors.ts";
-import { matchesConditionalHeaders, matchesIfNoneMatch, weakFileEtag } from "./httpConditional.ts";
+import { webAssetResponse, loadWebAssets, type WebAssets } from "./webAssets.ts";
+import { matchesIfNoneMatch, weakFileEtag } from "./httpConditional.ts";
 import { allowLongUpload } from "./httpResponseErrorGuard.ts";
 import { requestUrl } from "./requestUrl.ts";
 
@@ -844,78 +845,8 @@ export const layerAttachmentUploadRoute = HttpRouter.add(
   SIGNED_URL_ROUTE_OPTIONS,
 );
 
-const decodeBuildManifest = Schema.decodeUnknownEffect(
-  Schema.fromJsonString(
-    Schema.Record(
-      Schema.String,
-      Schema.Struct({
-        file: Schema.String,
-        css: Schema.optional(Schema.Array(Schema.String)),
-        assets: Schema.optional(Schema.Array(Schema.String)),
-      }),
-    ),
-  ),
-);
-
-const loadImmutableBuildAssets = Effect.gen(function* () {
-  const config = yield* ServerConfig.ServerConfig;
-  const staticDir =
-    config.staticDir ?? (config.devUrl ? yield* ServerConfig.resolveStaticDir() : undefined);
-  if (!staticDir) return new Set<string>();
-  const fileSystem = yield* FileSystem.FileSystem;
-  const path = yield* Path.Path;
-  return yield* fileSystem.readFileString(path.join(staticDir, ".vite", "manifest.json")).pipe(
-    Effect.flatMap(decodeBuildManifest),
-    Effect.map(
-      (manifest) =>
-        new Set(
-          Object.values(manifest).flatMap((entry) => [
-            entry.file,
-            ...(entry.css ?? []),
-            ...(entry.assets ?? []),
-          ]),
-        ),
-    ),
-    Effect.orElseSucceed(() => new Set<string>()),
-  );
-});
-
-const openStaticFile = Effect.fn("openStaticFile")(function* (filePath: string) {
-  const fileSystem = yield* FileSystem.FileSystem;
-  const pathInfo = yield* fileSystem.stat(filePath).pipe(Effect.orElseSucceed(() => null));
-  if (pathInfo?.type !== "File") return null;
-  const file = yield* fileSystem.open(filePath, { flag: "r" }).pipe(
-    Effect.catchTags({
-      PlatformError: (error) =>
-        error.reason._tag === "NotFound" ? Effect.succeed(null) : Effect.fail(error),
-    }),
-  );
-  // Electron asar can stat and read files even when opening a handle returns NotFound.
-  // Refresh path metadata because the file may have been replaced since the first stat.
-  const info = yield* file === null ? fileSystem.stat(filePath) : file.stat;
-  return info.type === "File" ? { file, info } : null;
-});
-
-const streamStaticFile = (file: FileSystem.File, size: bigint) =>
-  Stream.unfold(
-    0n,
-    Effect.fnUntraced(function* (offset: bigint) {
-      if (offset >= size) return;
-      const remaining = size - offset;
-      const bytes = yield* file.readAlloc(Number(remaining < 65_536n ? remaining : 65_536n));
-      if (Option.isNone(bytes)) return;
-      return [bytes.value, offset + BigInt(bytes.value.byteLength)] as const;
-    }),
-  );
-
-// The app can approve agents and start threads in one click, so no other site may frame it.
-const SPA_FRAME_HEADERS = {
-  "Content-Security-Policy": "frame-ancestors 'none'",
-  "X-Frame-Options": "DENY",
-};
-
 const handleStaticAndDevRequest = Effect.fn("handleStaticAndDevRequest")(
-  function* (immutableBuildAssets: ReadonlySet<string>) {
+  function* (assets: WebAssets) {
     const request = yield* HttpServerRequest.HttpServerRequest;
     const url = requestUrl(request);
 
@@ -983,82 +914,11 @@ const handleStaticAndDevRequest = Effect.fn("handleStaticAndDevRequest")(
       }
     }
 
-    let opened = yield* openStaticFile(filePath);
-    if (!opened) {
-      filePath = path.resolve(staticRoot, "index.html");
-      opened = yield* openStaticFile(filePath);
-      if (!opened) {
-        return HttpServerResponse.text("Not Found", { status: 404 });
-      }
-    }
-    const fileInfo = opened.info;
-    const mimeType = Option.getOrElse(Mime.getType(filePath), () => "application/octet-stream");
-    const isHtml = mimeType === "text/html";
-
-    // A hash-like name is not enough: custom static files can use the same naming pattern.
-    const relativePath = path.relative(staticRoot, filePath).replaceAll("\\", "/");
-    const immutable =
-      !isHtml &&
-      /^assets\/.+-[\w-]{8}\.[^/]+$/.test(relativePath) &&
-      immutableBuildAssets.has(relativePath);
-    const cacheControl = immutable ? "public, max-age=31536000, immutable" : "no-cache";
-    const validators = (info: FileSystem.File.Info) => {
-      // Deployments can preserve HTML size and mtime while changing its bundle URLs.
-      const modifiedAt = isHtml ? undefined : Option.getOrUndefined(info.mtime);
-      return modifiedAt
-        ? {
-            ETag: weakFileEtag(info.size, modifiedAt.getTime()),
-            "Last-Modified": modifiedAt.toUTCString(),
-          }
-        : {};
-    };
-    const headers: Record<string, string> = {
-      "Cache-Control": cacheControl,
-      ...(isHtml ? SPA_FRAME_HEADERS : {}),
-      ...validators(fileInfo),
-    };
-    const etag = headers.ETag;
-    const lastModified = headers["Last-Modified"];
-
-    // If-None-Match takes precedence over dates and uses weak comparison for
-    // GET/HEAD, including when compression changes the transferred bytes.
-    const unchanged = matchesConditionalHeaders({
-      ifNoneMatch: request.headers["if-none-match"],
-      ifModifiedSince: request.headers["if-modified-since"],
-      etag,
-      lastModified,
-    });
-    if (!isHtml && unchanged) {
-      return HttpServerResponse.empty({
-        status: 304,
-        headers: { ...headers, Vary: "Accept-Encoding" },
-      });
-    }
-
-    const contentType = isHtml ? "text/html; charset=utf-8" : mimeType;
-    if (opened.file === null && request.method !== "HEAD") {
-      const fileSystem = yield* FileSystem.FileSystem;
-      // Complete fallback reads before success headers; stream errors arrive too late for a 500.
-      const bytes = yield* fileSystem.readFile(filePath);
-      const info = yield* fileSystem.stat(filePath);
-      return HttpServerResponse.uint8Array(bytes, {
-        headers: {
-          "Cache-Control": cacheControl,
-          ...(isHtml ? SPA_FRAME_HEADERS : {}),
-          ...validators({ ...info, size: ByteSize.bytes(bytes.byteLength) }),
-        },
-        contentType,
-      });
-    }
-    // The request scope closes the handle for GET, HEAD, 304, errors, and cancellation.
-    // HEAD still passes through compression, which selects headers without reading the stream.
-    return HttpServerResponse.stream(
-      opened.file === null ? Stream.empty : streamStaticFile(opened.file, fileInfo.size),
-      {
-        headers,
-        contentType,
-        contentLength: Number(fileInfo.size),
-      },
+    const response = yield* webAssetResponse(assets, staticRoot, filePath);
+    if (response) return response;
+    return (
+      (yield* webAssetResponse(assets, staticRoot, path.join(staticRoot, "index.html"))) ??
+      HttpServerResponse.text("Not Found", { status: 404 })
     );
   },
   Effect.catchTags({
@@ -1068,7 +928,11 @@ const handleStaticAndDevRequest = Effect.fn("handleStaticAndDevRequest")(
 );
 
 export const layerStaticAndDevRoute = Layer.unwrap(
-  loadImmutableBuildAssets.pipe(
-    Effect.map((assets) => HttpRouter.add("GET", "*", handleStaticAndDevRequest(assets))),
-  ),
+  Effect.gen(function* () {
+    const config = yield* ServerConfig.ServerConfig;
+    const staticDir =
+      config.staticDir ?? (config.devUrl ? yield* ServerConfig.resolveStaticDir() : undefined);
+    const assets = yield* loadWebAssets(staticDir);
+    return HttpRouter.add("GET", "*", handleStaticAndDevRequest(assets));
+  }),
 );

@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import * as NodeZlib from "node:zlib";
+import { brotliIndex, decodeBuildManifest, encodeBrotliSizes } from "@supaterm/shared/webAssets";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Effect from "effect/Effect";
@@ -68,6 +70,40 @@ const applyDevelopmentIconOverrides = Effect.fn("applyDevelopmentIconOverrides")
   yield* Effect.log("[cli] Applied development icon overrides to dist/client");
 });
 
+const precompressWebAssets = Effect.fn("precompressWebAssets")(function* (root: string) {
+  const path = yield* Path.Path;
+  const fs = yield* FileSystem.FileSystem;
+  const manifest = yield* decodeBuildManifest(
+    yield* fs.readFileString(path.join(root, ".vite", "manifest.json")),
+  );
+  const startup = new Set<string>();
+  function include(key: string) {
+    const chunk = manifest[key];
+    if (!chunk || startup.has(chunk.file)) return;
+    startup.add(chunk.file);
+    for (const dependency of chunk.imports ?? []) include(dependency);
+  }
+  include("index.html");
+  for (const entry of manifest["index.html"]?.dynamicImports ?? []) include(entry);
+
+  const files = yield* fs.readDirectory(path.join(root, "assets"), { recursive: true });
+  const sizes: Record<string, number> = {};
+  for (const name of files) {
+    if (!/\.m?js$/.test(name) && !/^(?:docx|pptx|xlsx)_.*\.wasm$/.test(name)) continue;
+    const relative = `assets/${name.replaceAll("\\", "/")}`;
+    if (startup.has(relative)) continue;
+    const file = path.join(root, relative);
+    const bytes = yield* fs.readFile(file);
+    const compressed = NodeZlib.brotliCompressSync(bytes, {
+      params: { [NodeZlib.constants.BROTLI_PARAM_QUALITY]: 5 },
+    });
+    yield* fs.writeFile(`${file}.br`, compressed);
+    yield* fs.remove(file);
+    sizes[relative] = bytes.byteLength;
+  }
+  yield* fs.writeFileString(path.join(root, brotliIndex), yield* encodeBrotliSizes(sizes));
+});
+
 const buildCmd = Command.make(
   "build",
   {
@@ -95,6 +131,7 @@ const buildCmd = Command.make(
 
       if (yield* fs.exists(webDist)) {
         yield* fs.copy(webDist, clientTarget);
+        yield* precompressWebAssets(clientTarget);
         yield* applyDevelopmentIconOverrides(repoRoot, serverDir);
         yield* Effect.log("[cli] Bundled web app into dist/client");
       } else {

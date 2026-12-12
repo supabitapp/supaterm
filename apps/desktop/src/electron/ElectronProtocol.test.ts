@@ -1,3 +1,4 @@
+import * as NodeZlib from "node:zlib";
 import { assert, describe, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -33,6 +34,11 @@ describe("ElectronProtocol", () => {
       const directory = yield* fileSystem.makeTempDirectoryScoped();
       yield* fileSystem.writeFileString(`${directory}/index.html`, "<html>app</html>");
       yield* fileSystem.writeFileString(`${directory}/app.js`, "export default 1;");
+      yield* fileSystem.writeFileString(`${directory}/brotli.json`, '{"worker.mjs":17}');
+      yield* fileSystem.writeFile(
+        `${directory}/worker.mjs.br`,
+        NodeZlib.brotliCompressSync("export default 2;"),
+      );
       let handler: ((request: Request) => Promise<Response>) | undefined;
       handleMock.mockImplementation((_scheme, nextHandler) => {
         handler = nextHandler;
@@ -56,6 +62,14 @@ describe("ElectronProtocol", () => {
       const script = yield* request("/app.js?v=1");
       assert.equal(yield* Effect.promise(() => script.text()), "export default 1;");
       assert.include(script.headers.get("content-type") ?? "", "javascript");
+
+      const worker = yield* request("/worker.mjs?v=1", { headers: { "accept-encoding": "br" } });
+      assert.equal(yield* Effect.promise(() => worker.text()), "export default 2;");
+      assert.include(worker.headers.get("content-type") ?? "", "javascript");
+      assert.isNull(worker.headers.get("content-encoding"));
+      const head = yield* request("/worker.mjs", { method: "HEAD" });
+      assert.isNull(head.body);
+      assert.equal(head.headers.get("content-length"), "17");
 
       assert.equal((yield* request("/missing.js")).status, 404);
       assert.equal((yield* request("/%2e%2e%2fsecret.txt")).status, 404);

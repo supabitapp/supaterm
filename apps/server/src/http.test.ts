@@ -559,6 +559,65 @@ it.layer(
     Layer.provideMerge(NodeServices.layer),
   ),
 )("static HTTP responses", (it) => {
+  it.effect("negotiates precompressed assets at their manifest URLs", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const root = yield* fs.makeTempDirectoryScoped();
+      yield* fs.makeDirectory(`${root}/assets`);
+      yield* fs.makeDirectory(`${root}/.vite`);
+      const wasm = "assets/docx_edit_bg-1234abcd.wasm";
+      const worker = "assets/worker-1234abcd.mjs";
+      const content = "export default 'client';\n".repeat(8192);
+      const stored = NodeZlib.brotliCompressSync(content);
+      yield* fs.writeFile(`${root}/${wasm}.br`, stored);
+      yield* fs.writeFile(`${root}/${worker}.br`, stored);
+      yield* fs.writeFileString(
+        `${root}/brotli.json`,
+        `{"${wasm}":${content.length},"${worker}":${content.length}}`,
+      );
+      yield* fs.writeFileString(
+        `${root}/.vite/manifest.json`,
+        `{"entry":{"file":"app.js","assets":["${wasm}"]}}`,
+      );
+      const request = yield* makeStaticRequest(root);
+      for (const [accept, encoding, length] of [
+        ["gzip, BR, zstd", "br", stored.length],
+        ["*", "br", stored.length],
+        ["br;q=0, *;q=0.5, identity;q=1", undefined, content.length],
+        ["identity", undefined, content.length],
+        ["br;q=0, *", "zstd", undefined],
+        ["gzip", "gzip", undefined],
+        ["br;q=0.2, gzip;q=0.9", "gzip", undefined],
+      ] as const) {
+        const headers = { "accept-encoding": accept };
+        const get = yield* request(`/${wasm}?v=1`, { headers });
+        expect(get.status).toBe(200);
+        expect(get.headers["content-type"]).toBe("application/wasm");
+        expect(get.headers["cache-control"]).toContain("immutable");
+        expect(get.headers.vary).toBe("Accept-Encoding");
+        expect(get.headers["content-encoding"]).toBe(encoding);
+        expect(yield* get.text).toBe(content);
+        const head = yield* request(`/${wasm}`, { method: "HEAD", headers });
+        expect(head.headers["content-length"]).toBe(length?.toString());
+        expect(head.headers["content-encoding"]).toBe(encoding);
+        expect(head.headers.etag).toBe(get.headers.etag);
+        expect(yield* head.text).toBe("");
+      }
+      const script = yield* request(`/${worker}`, { headers: { "accept-encoding": "br" } });
+      expect(script.headers["content-type"]).toContain("javascript");
+      expect(script.headers["cache-control"]).toBe("no-cache");
+      const unchanged = yield* request(`/${worker}`, {
+        headers: { "accept-encoding": "identity", "if-none-match": script.headers.etag! },
+      });
+      expect(unchanged.status).toBe(304);
+      expect(unchanged.headers.vary).toBe("Accept-Encoding");
+      expect(yield* unchanged.text).toBe("");
+      expect((yield* request(`/${wasm}`, { headers: { "accept-encoding": "*;q=0" } })).status).toBe(
+        406,
+      );
+    }),
+  );
+
   it.effect("revalidates non-HTML files and returns changed contents", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -602,55 +661,65 @@ it.layer(
     }),
   );
 
-  it.effect("serves static files without handles and skips fallback reads for HEAD and 304", () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const staticDir = yield* fs.makeTempDirectoryScoped({ prefix: "supaterm-static-no-open-" });
-      const filePath = path.join(staticDir, "app.txt");
-      const body = "packaged asset";
-      yield* fs.writeFileString(filePath, body);
-      let reads = 0;
-      // Electron asar files can be statted and read even when opening a handle fails.
-      const fileSystem = FileSystem.FileSystem.of({
-        ...fs,
-        open: (candidate, options) =>
-          candidate === filePath
-            ? Effect.fail(
-                PlatformError.systemError({
-                  _tag: "NotFound",
-                  module: "FileSystem",
-                  method: "open",
-                  pathOrDescriptor: candidate,
-                }),
-              )
-            : fs.open(candidate, options),
-        readFile: (candidate) =>
-          Effect.gen(function* () {
-            if (candidate === filePath) reads += 1;
-            return yield* fs.readFile(candidate);
-          }),
-      });
-      const request = yield* makeStaticRequest(staticDir).pipe(
-        Effect.provideService(FileSystem.FileSystem, fileSystem),
-      );
+  it.effect.each(["raw", "brotli"])(
+    "serves %s files without handles and skips fallback reads for HEAD and 304",
+    (storage) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const staticDir = yield* fs.makeTempDirectoryScoped({ prefix: "supaterm-static-no-open-" });
+        const filePath = path.join(staticDir, storage === "raw" ? "app.js" : "app.js.br");
+        const body = "packaged asset";
+        if (storage === "raw") {
+          yield* fs.writeFileString(filePath, body);
+        } else {
+          yield* fs.writeFileString(
+            path.join(staticDir, "brotli.json"),
+            `{"app.js":${body.length}}`,
+          );
+          yield* fs.writeFile(filePath, NodeZlib.brotliCompressSync(body));
+        }
+        let reads = 0;
+        // Electron asar files can be statted and read even when opening a handle fails.
+        const fileSystem = FileSystem.FileSystem.of({
+          ...fs,
+          open: (candidate, options) =>
+            candidate === filePath
+              ? Effect.fail(
+                  PlatformError.systemError({
+                    _tag: "NotFound",
+                    module: "FileSystem",
+                    method: "open",
+                    pathOrDescriptor: candidate,
+                  }),
+                )
+              : fs.open(candidate, options),
+          readFile: (candidate) =>
+            Effect.gen(function* () {
+              if (candidate === filePath) reads += 1;
+              return yield* fs.readFile(candidate);
+            }),
+        });
+        const request = yield* makeStaticRequest(staticDir).pipe(
+          Effect.provideService(FileSystem.FileSystem, fileSystem),
+        );
 
-      const get = yield* request("/app.txt");
-      expect(get.status).toBe(200);
-      expect(yield* get.text).toBe(body);
-      expect(reads).toBeGreaterThan(0);
-      const readsAfterGet = reads;
-      const head = yield* request("/app.txt", { method: "HEAD" });
-      expect(head.status).toBe(200);
-      expect(yield* head.text).toBe("");
-      expect(reads).toBe(readsAfterGet);
-      const unchanged = yield* request("/app.txt", {
-        headers: { "if-none-match": get.headers["etag"]! },
-      });
-      expect(unchanged.status).toBe(304);
-      expect(yield* unchanged.text).toBe("");
-      expect(reads).toBe(readsAfterGet);
-    }),
+        const get = yield* request("/app.js", { headers: { "accept-encoding": "identity" } });
+        expect(get.status).toBe(200);
+        expect(yield* get.text).toBe(body);
+        expect(reads).toBeGreaterThan(0);
+        const readsAfterGet = reads;
+        const head = yield* request("/app.js", { method: "HEAD" });
+        expect(head.status).toBe(200);
+        expect(yield* head.text).toBe("");
+        expect(reads).toBe(readsAfterGet);
+        const unchanged = yield* request("/app.js", {
+          headers: { "if-none-match": get.headers["etag"]! },
+        });
+        expect(unchanged.status).toBe(304);
+        expect(yield* unchanged.text).toBe("");
+        expect(reads).toBe(readsAfterGet);
+      }),
   );
 
   it.effect("serves changed HTML when deployments preserve its size and timestamp", () =>

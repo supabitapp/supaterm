@@ -1,4 +1,5 @@
 // oxlint-disable effecttsgo/node-builtin-import -- verifies real browser control upgrades.
+import * as NodeZlib from "node:zlib";
 import * as NodeEvents from "node:events";
 import * as NodeHttp from "node:http";
 import * as NodeHttpPlatform from "@effect/platform-node/NodeHttpPlatform";
@@ -54,6 +55,9 @@ it.effect("serves the standalone shell while rejecting foreign Hosts and escapin
       "<html><head></head><body>client</body></html>",
     );
     yield* fs.writeFileString(`${shell}/app.js`, "console.log('client')");
+    yield* fs.writeFileString(`${shell}/brotli.json`, '{"worker.js":17,"escape.js":7}');
+    yield* fs.writeFile(`${shell}/worker.js.br`, NodeZlib.brotliCompressSync("export default 2;"));
+    yield* fs.symlink(`${root}/secret`, `${shell}/escape.js.br`);
     yield* fs.writeFileString(`${root}/secret`, "private");
     yield* fs.symlink(`${root}/secret`, `${shell}/escape`);
     const services = yield* Layer.build(
@@ -69,6 +73,14 @@ it.effect("serves the standalone shell while rejecting foreign Hosts and escapin
     expect(response.headers["cache-control"]).toBe("no-store");
     expect(yield* response.text).toContain('name="supaterm-relay-companion"');
     expect((yield* client.get("/app.js")).status).toBe(200);
+    for (const encoding of ["identity", "br"]) {
+      const worker = yield* client.get("/worker.js", { headers: { "accept-encoding": encoding } });
+      expect(worker.headers["content-type"]).toContain("javascript");
+      expect(worker.headers["content-encoding"]).toBe(encoding === "br" ? "br" : undefined);
+      expect(worker.headers["x-content-type-options"]).toBe("nosniff");
+      expect(yield* worker.text).toBe("export default 2;");
+    }
+    expect((yield* client.get("/escape.js")).status).toBe(404);
     expect((yield* client.get("/escape")).status).toBe(404);
     const server = Context.get(services, HttpServer.HttpServer);
     expect(

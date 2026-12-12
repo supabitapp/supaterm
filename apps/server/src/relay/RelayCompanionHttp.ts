@@ -9,6 +9,7 @@ import * as Path from "effect/Path";
 import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import { HttpRouter, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http";
+import { loadWebAssets, webAssetResponse } from "../webAssets.ts";
 import { RelayCompanion } from "./RelayCompanion.ts";
 import { RelayCompanionRequest, RelayCompanionReply } from "@supaterm/contracts";
 import { transportChoice } from "@supaterm/shared/relay/loopbackPool";
@@ -86,46 +87,61 @@ export function layer(staticDir: string) {
       );
     }),
   );
-  const shell = HttpRouter.add(
-    "GET",
-    "/*",
+  const shell = Layer.effectDiscard(
     Effect.gen(function* () {
-      const request = yield* HttpServerRequest.HttpServerRequest;
-      const server = yield* HttpServer.HttpServer;
-      if (
-        !("port" in server.address) ||
-        request.headers.host !== `127.0.0.1:${server.address.port}`
-      )
-        return HttpServerResponse.empty({ status: 421 });
+      const router = yield* HttpRouter.HttpRouter;
       const path = yield* Path.Path;
       const fs = yield* FileSystem.FileSystem;
       const root = yield* fs.realPath(staticDir);
-      const pathname = new URL(request.url, "http://companion").pathname;
-      const decoded = yield* Effect.try({
-        try: () => decodeURIComponent(pathname),
-        catch: () => new CompanionControlError({ reason: "The request path is not valid." }),
-      });
-      const candidate = path.resolve(root, `.${decoded}`);
-      const real = yield* fs
-        .realPath(candidate)
-        .pipe(Effect.orElseSucceed(() => path.join(root, "index.html")));
-      if (real !== root && !real.startsWith(root + path.sep))
-        return HttpServerResponse.empty({ status: 404 });
-      const entry = real === root ? path.join(root, "index.html") : real;
-      if (entry === path.join(root, "index.html")) {
-        const html = yield* fs.readFileString(entry);
-        return HttpServerResponse.text(
-          html.replace("<head>", `<head><meta name="${RELAY_COMPANION_META_NAME}" content="1">`),
-          {
-            contentType: "text/html",
-            headers: { "cache-control": "no-store", "x-content-type-options": "nosniff" },
-          },
-        );
-      }
-      return yield* HttpServerResponse.file(entry, {
-        headers: { "x-content-type-options": "nosniff" },
-      });
-    }).pipe(Effect.orElseSucceed(() => HttpServerResponse.empty({ status: 404 }))),
+      const assets = yield* loadWebAssets(root);
+      yield* router.add(
+        "GET",
+        "/*",
+        Effect.gen(function* () {
+          const request = yield* HttpServerRequest.HttpServerRequest;
+          const server = yield* HttpServer.HttpServer;
+          if (
+            !("port" in server.address) ||
+            request.headers.host !== `127.0.0.1:${server.address.port}`
+          )
+            return HttpServerResponse.empty({ status: 421 });
+          const pathname = new URL(request.url, "http://companion").pathname;
+          const decoded = yield* Effect.try({
+            try: () => decodeURIComponent(pathname),
+            catch: () => new CompanionControlError({ reason: "The request path is not valid." }),
+          });
+          const candidate = path.resolve(root, `.${decoded}`);
+          if (assets.brotli.has(path.relative(root, candidate).replaceAll("\\", "/"))) {
+            return (
+              (yield* webAssetResponse(assets, root, candidate, true)) ??
+              HttpServerResponse.empty({ status: 404 })
+            );
+          }
+          const real = yield* fs
+            .realPath(candidate)
+            .pipe(Effect.orElseSucceed(() => path.join(root, "index.html")));
+          if (real !== root && !real.startsWith(root + path.sep))
+            return HttpServerResponse.empty({ status: 404 });
+          const entry = real === root ? path.join(root, "index.html") : real;
+          if (entry === path.join(root, "index.html")) {
+            const html = yield* fs.readFileString(entry);
+            return HttpServerResponse.text(
+              html.replace(
+                "<head>",
+                `<head><meta name="${RELAY_COMPANION_META_NAME}" content="1">`,
+              ),
+              {
+                contentType: "text/html",
+                headers: { "cache-control": "no-store", "x-content-type-options": "nosniff" },
+              },
+            );
+          }
+          return yield* HttpServerResponse.file(entry, {
+            headers: { "x-content-type-options": "nosniff" },
+          });
+        }).pipe(Effect.orElseSucceed(() => HttpServerResponse.empty({ status: 404 }))),
+      );
+    }),
   );
   return Layer.merge(controls, shell);
 }
