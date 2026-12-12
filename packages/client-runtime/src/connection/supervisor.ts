@@ -59,8 +59,6 @@ const CONNECTION_ESTABLISHMENT_TIMEOUT = "15 seconds";
 const synchronizationTimeout = Duration.millis(ConnectionDriver.ROUTE_SNAPSHOT_TIMEOUT_MS);
 const CONNECTION_PROBE_TIMEOUT = "15 seconds";
 const QUICK_CONNECTION_PROBE_TIMEOUT = "3 seconds";
-// A probe still unanswered this long checks the host with a fresh request. If
-// the host answers while the socket stays silent, the socket is dead.
 const SILENT_SOCKET_CHECK_AFTER = "500 millis";
 const SILENT_SOCKET_RECHECK_EVERY = "1 second";
 const FRAME_CHECK_EVERY = "100 millis";
@@ -120,7 +118,9 @@ type SupervisorSignal =
 
 // What a connected lease reacts to: a queued signal, or its own check finding
 // a request that the socket never answered.
-type ConnectedLeaseSignal = SupervisorSignal | { readonly _tag: "RequestUnanswered" };
+type ConnectedLeaseSignal =
+  | SupervisorSignal
+  | { readonly _tag: "RequestUnanswered"; readonly frames: number };
 
 /**
  * A live session's doorway trying the new transport, one try at a time. A doorway that
@@ -910,8 +910,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
           return undefined;
         }
         // Only loopback and LAN answer within 3 seconds reliably. A tailnet
-        // over DERP, a VPN, or the relay can spike past it on a live socket;
-        // a dead one is still caught early by the silent socket check.
+        // over DERP, a VPN, or the relay can spike past it on a live socket.
         return answersQuickly(routeKind)
           ? QUICK_CONNECTION_PROBE_TIMEOUT
           : CONNECTION_PROBE_TIMEOUT;
@@ -927,6 +926,20 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
   const isForegroundProbe = (next: ConnectedLeaseSignal) =>
     next._tag === "Wakeup" && next.reason === "application-active";
 
+  const reliesOnProbeAlone = (
+    signal: ConnectedLeaseSignal,
+    routeKind: ConnectionRouteKind | undefined,
+  ) => {
+    // A busy host can answer HTTP before a queued web or desktop foreground probe.
+    if (isForegroundProbe(signal)) return true;
+    // A tunnel carries HTTP and WebSocket replies on separate streams, even over direct Wi-Fi.
+    if (routeKind !== "relay") return false;
+    return (
+      signal._tag === "RequestUnanswered" ||
+      (signal._tag === "Wakeup" && signal.reason === "application-resumed" && !isLongResume(signal))
+    );
+  };
+
   // Ends "silent" when the host answers a fresh request while the socket
   // delivers nothing, as when iOS kills a suspended socket without a close
   // event, and "alive" once the socket delivers a frame. A slow or
@@ -935,12 +948,13 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
     lease: ConnectionDriver.EnvironmentConnectionLease,
     routeKind: ConnectionRouteKind | undefined,
     longResume: boolean,
+    framesAtRequest?: number,
   ) {
     const startedAt = yield* Clock.monotonicTimeNanos;
     yield* Effect.sleep(SILENT_SOCKET_CHECK_AFTER);
-    // Frames that queued while the app was suspended have drained by now, so
-    // a later frame shows the path still works.
+    // Resumes can drain stale frames. A foreground request can count every frame since it stalled.
     const framesBefore = yield* lease.session.inboundFrames;
+    if (framesAtRequest !== undefined && framesBefore !== framesAtRequest) return "alive" as const;
     const socketSilent = lease.session.inboundFrames.pipe(
       Effect.map((frames) => frames === framesBefore),
     );
@@ -989,7 +1003,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
         yield* Effect.sleep(UNANSWERED_REQUEST_CHECK_EVERY);
         const frames = yield* lease.session.inboundFrames;
         if (awaitingAtFrames === frames) {
-          return { _tag: "RequestUnanswered" } as const;
+          return { _tag: "RequestUnanswered", frames } as const;
         }
         awaitingAtFrames = (yield* lease.session.awaitingReply) ? frames : undefined;
       }
@@ -1036,21 +1050,19 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
       let silentSocket: Fiber.Fiber<"silent" | "alive"> | undefined;
       // A signal during a running check, such as a network change that kills
       // the socket, needs a fresh check only if the running one sees a frame.
-      let recheck = false;
+      let recheck: ConnectedLeaseSignal | undefined;
       let longResume = isLongResume(next);
-      const startSilentSocketCheck = Effect.gen(function* () {
-        silentSocket = yield* Effect.forkChild(awaitSilentSocket(lease, routeKind, longResume));
-        recheck = false;
-      });
-      // The web and desktop foreground probe allows a busy host 15 seconds,
-      // and a busy host can answer a fresh request before a queued probe.
       const armSilentSocketCheck = Effect.fnUntraced(function* (signal: ConnectedLeaseSignal) {
-        if (isForegroundProbe(signal)) return;
+        if (reliesOnProbeAlone(signal, routeKind)) return;
         if (silentSocket !== undefined) {
-          recheck = true;
+          recheck = signal;
           return;
         }
-        yield* startSilentSocketCheck;
+        const frames = signal._tag === "RequestUnanswered" ? signal.frames : undefined;
+        silentSocket = yield* Effect.forkChild(
+          awaitSilentSocket(lease, routeKind, longResume, frames),
+        );
+        recheck = undefined;
       });
       yield* armSilentSocketCheck(next);
       const stopSilentSocketCheck = Effect.suspend(() =>
@@ -1103,7 +1115,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
               longResumeStartedAt + Duration.toNanosUnsafe(QUICK_CONNECTION_PROBE_TIMEOUT);
             if (aliveDeadline > deadline) deadline = aliveDeadline;
           }
-          if (recheck) yield* startSilentSocketCheck;
+          if (recheck) yield* armSilentSocketCheck(recheck);
           continue;
         }
         if (probeEvent._tag === "SocketSilent") {

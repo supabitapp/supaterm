@@ -21,30 +21,41 @@ only paces failures that may clear on their own.
 
 Foregrounding, a network change, an explicit retry, an offline report, and a
 request the socket leaves unanswered probe the established session. A request
-that sees no frame for about 2 seconds starts that probe, so a socket that stalls
-while connected is replaced within seconds by the silent socket check below
-instead of waiting for the ping timeout. A failed probe reconnects, and so does a
-replacement session that connects first after a long mobile resume (below).
+that sees no frame for about 2 seconds starts that probe. Any frame received
+since the stall was detected gives the probe its full deadline. A failed probe
+reconnects, and so does a replacement session that connects first after a long
+mobile resume (below).
 Offline reports are often wrong, for example for a loopback server. Mobile resume
 preserves a healthy session so its subscriptions can resume without downloading
 another shell snapshot. On mobile, a passed probe also keeps shell and thread
 subscriptions as they are: a socket that answers it has delivered every earlier
-update. The OS can kill a suspended socket without a close event, so a
-probe still unanswered after 500 ms asks the host for its public descriptor over
-a fresh request on the session's own origin, again each second until it answers.
-If the host answers while the socket delivers no frame, the socket is dead and is
-replaced, even while the network reports offline: at once on loopback and LAN,
-and 2.5 seconds after the check starts elsewhere, where one lost packet can stall
-a live socket. The reconnect then skips that route's reachability check. Without
-that evidence the probe deadline decides: 3 seconds on loopback and LAN routes
-and after at least 10 seconds in the background, when the data on screen is
-stale; 15 seconds elsewhere, because a tailnet over DERP or a VPN can be slower
-than that on a live socket. A failed resume probe permits one immediate
-connection attempt even while the network reports offline. The web and desktop
-foreground probe skips the fresh request, because a busy host can answer it
-before a queued probe. Returning to mobile also restarts an in-flight connection
-attempt, whose routes may belong to the previous network. Desktop foregrounding
-leaves ordinary in-flight attempts alone.
+update.
+
+On an Encrypted Relay route, an unanswered request or a mobile resume after
+less than 10 seconds in the background waits for the WebSocket probe itself.
+Even on direct Wi-Fi, the tunnel can answer HTTP on a separate stream while
+WebSocket replies are delayed. Web and desktop foreground probes also skip the
+HTTP check because a busy host can answer it before a queued probe.
+
+The OS can kill a suspended socket without a close event. For other probes
+still unanswered after 500 ms, the supervisor requests the host's public
+descriptor on the session's own origin, retrying each second until it answers.
+On resume the first 500 ms can contain frames queued before suspension.
+If the host answers while the socket stays silent after that window, the
+supervisor replaces the socket even while the network reports offline. It acts
+immediately on loopback, on LAN and after a long resume. Elsewhere it waits
+until 2.5 seconds from the start of the check because one lost packet can
+stall a live socket. The reconnect then skips that route's reachability check.
+
+Without that evidence the probe deadline decides. Unanswered requests get
+15 seconds on every route. Resume probes get 3 seconds on loopback and LAN
+routes and after at least 10 seconds in the background, when the data on
+screen is stale. Other resumes allow 15 seconds because a tailnet over DERP
+or a VPN can take that long to answer. A failed resume probe permits one
+immediate connection attempt even while the network reports offline. Returning
+to mobile also restarts an in-flight connection attempt, whose routes may
+belong to the previous network. Desktop foregrounding leaves ordinary in-flight
+attempts alone.
 
 A desktop wake from sleep or unlock comes from Electron's power monitor, once per
 sleep or lock. It gets the 3 second probe and restarts an in-flight attempt. The
