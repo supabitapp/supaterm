@@ -663,6 +663,7 @@ export const DeviceToolListResult = Schema.Struct({
   hosts: Schema.Array(DeviceHostSummary),
   devices: Schema.Array(DeviceSummary),
   open: Schema.Array(Schema.Struct({ hostId: DeviceHostId, deviceId: DeviceId })),
+  selectionHint: Schema.optional(Schema.String),
 });
 export type DeviceToolListResult = typeof DeviceToolListResult.Type;
 

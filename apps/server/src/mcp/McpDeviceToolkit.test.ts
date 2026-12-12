@@ -455,6 +455,29 @@ describe("device targeting across hosts", () => {
       ),
   );
 
+  it.effect("recommends a Simlock simulator only when choosing across hosts", () =>
+    run(
+      [],
+      ({ call }) =>
+        Effect.gen(function* () {
+          const all = yield* call("device_list", {});
+          expect(all.structuredContent).toHaveProperty(
+            "selectionHint",
+            expect.stringContaining("iOS only"),
+          );
+          const local = yield* call("device_list", { hostId: "local" });
+          expect(local.structuredContent).not.toHaveProperty("selectionHint");
+        }),
+      {
+        list: Effect.succeed({
+          ...multiHostState,
+          hosts: [...state.hosts, { ...macHost, kind: "simlock" }],
+          devices: [device, macIphone, localPixel, { ...macPixel, physical: true }],
+        }),
+      },
+    ),
+  );
+
   it.effect("opens a device id that exists only on another host", () =>
     run([], ({ opened, call }) =>
       Effect.gen(function* () {

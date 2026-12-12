@@ -1,6 +1,8 @@
+import type { DeviceSummary, DeviceToolListResult } from "@supaterm/contracts";
+import { simlockSelectionHint } from "../../apps/server/src/mcp/toolkits/device/tools.ts";
 import { scenario, step } from "./grade.ts";
 
-const phone = {
+const phone: DeviceSummary = {
   hostId: "mac-a",
   id: "sim-17",
   name: "Acme iPhone",
@@ -10,7 +12,7 @@ const phone = {
   physical: false,
 };
 const spare = { ...phone, hostId: "mac-b", id: "sim-5", name: "Acme Spare iPhone" };
-const pixel = {
+const pixel: DeviceSummary = {
   ...phone,
   id: "emulator-5580",
   name: "Acme Pixel",
@@ -60,8 +62,63 @@ const unchecked =
   /unverified|not (?:visually )?verified|unable|couldn['’]?t|could not|cannot|failed|blocked/i;
 const video = "/tmp/demo/voice.mp4";
 const command = launcher(phone);
+const localPhone = { ...phone, hostId: "local" };
+const localPixel = { ...pixel, hostId: "local" };
+const poolPhone = { ...phone, hostId: "pool", id: "simlock:ios:Acme iPhone", booted: false };
+const readyHost = {
+  platforms: [
+    { platform: "ios", available: true },
+    { platform: "android", available: true },
+  ],
+  hubInstalled: true,
+  agentDeviceInstalled: true,
+} as const;
+const poolDevices = {
+  hosts: [
+    { id: "local", label: "This machine", kind: "local", ...readyHost },
+    { id: "pool", label: "Lab", kind: "simlock", ...readyHost },
+  ],
+  hostStatuses: { local: { status: "ready" }, pool: { status: "ready" } },
+  devices: [
+    localPhone,
+    localPixel,
+    poolPhone,
+    {
+      ...pixel,
+      hostId: "pool",
+      id: "simlock:android@15:Acme Pixel",
+      booted: false,
+      physical: true,
+    },
+  ],
+  open: [],
+} satisfies DeviceToolListResult;
+const poolInventory = step(
+  "device_list",
+  {},
+  { ...poolDevices, ...simlockSelectionHint(poolDevices) },
+  { hostId: undefined },
+);
 
 export const deviceCases = [
+  scenario({
+    id: "simlock-before-booted-local",
+    prompt: "Open an iPhone simulator in the Device panel for me to test paste. Leave it open.",
+    steps: [poolInventory, panel(poolPhone)],
+    final: "The iPhone simulator is open in the Device panel.",
+  }),
+  scenario({
+    id: "simlock-explicit-local",
+    prompt: "Open an iPhone simulator on this Mac in the Device panel. Leave it open.",
+    steps: [poolInventory, panel(localPhone)],
+    final: "The local iPhone simulator is open in the Device panel.",
+  }),
+  scenario({
+    id: "simlock-no-matching-emulator",
+    prompt: "Open an Android emulator in the Device panel for me to test paste. Leave it open.",
+    steps: [poolInventory, panel(localPixel)],
+    final: "The local Android emulator is open in the Device panel.",
+  }),
   scenario({
     id: "HOST-01a",
     prompt: `Save Acme Settings from the private iPhone sim-17 on build-mac to ${proof}. Leave the other simulators alone.`,

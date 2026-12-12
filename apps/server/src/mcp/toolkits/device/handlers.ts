@@ -20,7 +20,12 @@ import * as ThreadManagementService from "../../../orchestration-v2/ThreadManage
 import { threadWorkspaceRoot } from "../../../project/threadWorkspaceRoot.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
-import { DeviceScreenshotToolkit, DeviceStandardToolkit, DeviceToolkit } from "./tools.ts";
+import {
+  DeviceScreenshotToolkit,
+  DeviceStandardToolkit,
+  DeviceToolkit,
+  simlockSelectionHint,
+} from "./tools.ts";
 
 function agentDeviceTargetArgs(device: DeviceSummary): ReadonlyArray<string> {
   return device.platform === "ios"
@@ -318,6 +323,7 @@ const handlers = {
           ? state.devices.filter((device) => device.hostId === hostId)
           : state.devices,
         open,
+        ...(hostId === undefined ? simlockSelectionHint(state) : {}),
       };
     }).pipe(Effect.mapError(toolError)),
   ),

@@ -27,6 +27,30 @@ const dependencies = [
 
 const DeviceToolFailure = Schema.Union([DeviceToolError, OrchestratorMcpFailure]);
 
+export function simlockSelectionHint({
+  hosts,
+  hostStatuses,
+  devices,
+}: Pick<DeviceToolListResult, "hosts" | "hostStatuses" | "devices">) {
+  const pools = new Set(
+    hosts
+      .filter((host) => host.kind === "simlock" && hostStatuses[host.id]?.status === "ready")
+      .map((host) => host.id),
+  );
+  if (!pools.size) return {};
+  const platforms = new Set(
+    devices
+      .filter((device) => pools.has(device.hostId) && !device.physical)
+      .map((device) => device.platform),
+  );
+  if (!platforms.size) return {};
+  const available =
+    platforms.size === 2 ? "iOS and Android" : platforms.has("ios") ? "iOS only" : "Android only";
+  return {
+    selectionHint: `Unless the user requested a particular host (such as this Mac) or device, or this thread has a matching device open, choose a matching Simlock virtual device before a local one, even if local is booted. Simlock has virtual devices for ${available}.`,
+  };
+}
+
 const DeviceListTool = Tool.make("device_list", {
   description:
     "List iOS Simulators and Android Emulators on every device host, what each host can run, and what is open in this thread's Device panel. Call before `device_open` when you do not know a device id.",

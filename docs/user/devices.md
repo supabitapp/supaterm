@@ -25,6 +25,8 @@ Restart the environment server after installing SDK tools or changing `PATH` or 
 
 **Agent device access** in **Settings → Devices** lets agents drive devices through `agent-device`. Restart existing agent sessions after enabling it or the device hub. The first iOS tap builds a small test runner, which takes a couple of minutes once per server. Turning agent access off hides the device tools from agents started afterward and leaves your own Device panel alone.
 
+Agents reuse a matching device already open in the thread. For a new simulator or emulator, they prefer a [Simlock pool](#simlock-pools-alpha) when one has a match, then a local device. Ask for a specific host or device to override that preference.
+
 When an agent opens a device, it floats over the chat. Set **Settings → Browser → Show agent browsers and devices in** to **Right panel** or **In the background** to change that. In the mobile app, tap the device button above the composer to watch and control the agent's device.
 
 ## Remote connections

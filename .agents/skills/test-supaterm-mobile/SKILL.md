@@ -7,7 +7,12 @@ description: Test Supaterm's native iOS and Android app through its Device panel
 
 ## Open the device
 
-Call `device_list`, then `device_open` with the selected host and device IDs.
+Call `device_list`. Honor a requested host or device. Otherwise reuse a matching
+device open in this thread. For a new simulator or emulator, prefer a ready
+Simlock pool with a match, then an existing local device. Before taking a lease,
+run `vp run mobile:install <ios|android> --prepare` to keep build time off the lease.
+
+Call `device_open` with the selected host and device IDs.
 Supaterm boots the device and shows its live stream in the Device panel. Follow its
 returned `quickStart`, using the exact `agentDevice.command` and all `targetArgs`
 on every operation. Use `device_screenshot` to inspect the screen.
@@ -15,8 +20,8 @@ on every operation. Use `device_screenshot` to inspect the screen.
 If Supaterm device tools or the selected device are unavailable, report the blocker
 and stop verification. Do not install or switch to another automation system.
 
-Prefer an existing simulator or emulator. Each one you create costs gigabytes, so
-end its name with `__<worktree directory name>`, for example
+If you need to create a local simulator or emulator, end its name with
+`__<worktree directory name>`, for example
 `xcrun simctl create "relay__$(basename "$(git rev-parse --show-toplevel)")" <device-type>`.
 When the thread is marked Done, the Clean Worktree action deletes those iOS
 simulators and Android AVDs on its own machine. It skips a running Android
@@ -53,9 +58,7 @@ When the opened device is on a cloud or remote host, run
 this checkout instead. It installs this machine's cached build through that
 session, building it here first on a cache miss (`--abi arm64-v8a` for an ARM
 Android device; `--metro <url>` also opens it against Metro). iOS builds need a
-Mac with Xcode. `vp run mobile:install <ios|android> --prepare` (with `--abi`
-for Android) reuses or builds the client without a device, so the build can
-finish before you open one.
+Mac with Xcode. Use the same Android ABI for preparation and installation.
 
 Start `vp run dev:client` from `apps/mobile`, or reuse a healthy Metro belonging
 to this checkout. Open its printed development-client URL with AgentDevice
@@ -84,8 +87,9 @@ on Android. For a remote backend, use its reachable origin.
 
 Confirm the intended projects appear, exercise the affected flow, and capture
 evidence. Retain the app and environment while iterating. At teardown, remove
-the disposable connection, close the AgentDevice session, call `device_close`,
-and stop only your backend and Metro processes.
+the disposable connection, close the AgentDevice session, call `device_close`
+(with `shutdown: true` to release a Simlock lease), and stop only your backend
+and Metro processes.
 
 ## Accessibility audit
 
