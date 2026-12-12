@@ -29,8 +29,8 @@ function setup() {
 }
 
 async function pair(screen: Awaited<ReturnType<typeof render>>) {
-  await userEvent.fill(
-    screen.getByLabelText("Pairing link"),
+  await userEvent.type(
+    screen.getByLabelText("Invitation"),
     "https://example.test:5230/pair#token=abc",
   );
   await userEvent.click(screen.getByRole("button", { name: "Pair" }));
@@ -44,11 +44,23 @@ it("hands off the paired computer only while the page is still open", async () =
   });
 
   await pair(screen);
+  expect(state.connectPairing).toHaveBeenCalledWith({
+    pairingUrl: "https://example.test:5230/pair#token=abc",
+  });
   await act(() => screen.router!.navigate({ to: "/settings/providers" }));
   await pairing.settle();
   expect(onPaired).not.toHaveBeenCalled();
 
   await act(() => screen.router!.navigate({ to: "/welcome" }));
+  const clipboardData = new DataTransfer();
+  clipboardData.setData("text/plain", "https://other.test/pair#token=");
+  screen
+    .getByLabelText("Invitation")
+    .element()
+    .dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
+  await expect.element(screen.getByRole("button", { name: "Pair" })).toBeDisabled();
+  await expect.element(screen.getByLabelText("Invitation")).toHaveValue("");
+  await expect.element(screen.getByRole("alert")).toBeInTheDocument();
   await pair(screen);
   await pairing.settle();
   expect(onPaired).toHaveBeenCalledWith(pairedId);

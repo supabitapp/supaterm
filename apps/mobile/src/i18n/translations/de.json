@@ -6644,8 +6644,6 @@
   "b7839c9072cf0aa7": "Route hinzufügen",
   "151bdbc3fd1566aa": "Umgebung hinzufügen",
   "9f6b439458af058c": "Wird verbunden",
-  "7db205f8d1527235": "Kopplungswörter",
-  "516af95b9d8c63b1": "Adresse und Code",
   "103ab94470ba427c": "Wörter",
   "85a52700c61c0ced": "Adresse",
   "0c883e0c85fa0dc2": "Code",
@@ -6655,20 +6653,8 @@
     ["environment"],
     " einen Kopplungscode, in dessen Einstellungen → Freigabe & Zugriff oder mit `supaterm auth pairing create`, und gib ihn hier ein."
   ],
-  "176da8257193fbf7": [
-    "Hol dir auf dem anderen Rechner vier Wörter, in dessen Einstellungen → Freigabe & Zugriff → Gerät hinzufügen oder mit ",
-    ["command"],
-    "."
-  ],
   "db241d2806290873": "Für Rechner in deinem lokalen Netzwerk oder Tailnet. Der Rechner behält seine eigenen Anbieter-Anmeldedaten.",
   "7faad0b047fe4aa9": "QR-Code scannen",
-  "8249a5452ab51c95": [
-    "Scanne den Code aus ",
-    ["command"],
-    " oder aus den Desktop-Einstellungen unter Freigabe & Zugriff"
-  ],
-  "b39cfcc77695cca9": "Oder gib ihn ein",
-  "5aecefdf7630f733": "Zum Scannen tippen",
   "5883004554464d02": "Umgebungen schließen",
   "3f48a92617b7e6ce": "Angeheftet",
   "f505b62311ba6476": "Andere Umgebungen",
@@ -12287,5 +12273,11 @@
   "729aee320c60dae6": "Alle ausblenden",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Tool-Aufrufe im Chat",
-  "8d545d54c0a9e950": "Die Befehle, Bearbeitungen und Suchen ausblenden, die Agenten ausführen. „Erfolgreiche ausblenden“ behält Fehler. „Zen“ zeigt nur endgültige Antworten. Genehmigungen, Fragen und Fehler werden immer angezeigt."
+  "8d545d54c0a9e950": "Die Befehle, Bearbeitungen und Suchen ausblenden, die Agenten ausführen. „Erfolgreiche ausblenden“ behält Fehler. „Zen“ zeigt nur endgültige Antworten. Genehmigungen, Fragen und Fehler werden immer angezeigt.",
+  "50744e2d57042599": "Vier Wörter eingeben oder Einladung einfügen",
+  "b2c08337cc79bfa1": "Öffne auf dem anderen Computer Einstellungen → Freigabe & Zugriff → Gerät hinzufügen.",
+  "caba0d2991f8a230": "Erweitert",
+  "4f113bb0bc732b3d": "Löschen",
+  "27b770d3402abfa2": "Erweitert",
+  "45538c0de7470cea": "QR-Code scannen"
 }

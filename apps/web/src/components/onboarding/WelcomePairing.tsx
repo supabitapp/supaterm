@@ -9,16 +9,13 @@ import { T, useGT } from "gt-react";
 import { useState } from "react";
 
 import { connectPairing } from "../../connection/onboarding";
-import { joinPairingWords, pairingWordsIn } from "../../connection/pairingWords";
-import { PAIRING_WORDS_FAILURE_MESSAGES } from "@supaterm/client-runtime/pairingWords";
-import { m } from "../../i18n/messages";
 import { isImeComposing } from "../../lib/imeComposition";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { InstallSupatermCommands } from "../InstallSupatermCommands";
 import { Alert, AlertDescription } from "../ui/alert";
 import { Button } from "../ui/button";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
-import { Input } from "../ui/input";
+import { PairingInvitationField, usePairingInvitation } from "../settings/PairingInvitationField";
 import { WelcomeShell } from "./WelcomePage";
 import { WelcomeSection } from "./WelcomeSection";
 
@@ -32,27 +29,23 @@ export function WelcomePairing({
   const router = useRouter();
   const desktopBridge = window.desktopBridge;
   const connectPairingEnvironment = useAtomCommand(connectPairing, { reportFailure: false });
-  const [pairingUrl, setPairingUrl] = useState("");
+  const invitation = usePairingInvitation(desktopBridge);
   const [isPairing, setIsPairing] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
 
+  const submitDisabled = isPairing || invitation.empty;
   const submit = async () => {
-    if (isPairing || pairingUrl.trim().length === 0) return;
+    if (submitDisabled) return;
     setIsPairing(true);
     setErrorMessage("");
     const pairedFrom = router.state.location.href;
-    let link = pairingUrl.trim();
-    const words = pairingWordsIn(link, desktopBridge);
-    if (words !== null && desktopBridge) {
-      const joined = await joinPairingWords(desktopBridge, words);
-      if (joined._tag === "Failed") {
-        setIsPairing(false);
-        setErrorMessage(m(PAIRING_WORDS_FAILURE_MESSAGES[joined.reason]));
-        return;
-      }
-      link = joined.pairingUrl;
+    const resolved = await invitation.resolve();
+    if (resolved.error !== undefined) {
+      setIsPairing(false);
+      setErrorMessage(resolved.error);
+      return;
     }
-    const result = await connectPairingEnvironment({ pairingUrl: link });
+    const result = await connectPairingEnvironment({ pairingUrl: resolved.pairingUrl });
     setIsPairing(false);
     if (result._tag === "Success") {
       // Setup may be left mid-pairing, now that Settings opens during first run.
@@ -75,36 +68,20 @@ export function WelcomePairing({
               void submit();
             }}
           >
-            <div>
-              <label
-                className="block text-sm text-muted-foreground"
-                htmlFor="onboarding-pairing-url"
-              >
-                {desktopBridge ? <T>Pairing link or pairing words</T> : <T>Pairing link</T>}
-              </label>
-              <Input
-                id="onboarding-pairing-url"
-                autoFocus
-                aria-invalid={errorMessage.length > 0}
-                aria-describedby={errorMessage ? "onboarding-pairing-error" : undefined}
-                className="mt-2"
-                size="lg"
-                autoCapitalize="none"
-                autoComplete="off"
-                autoCorrect="off"
-                spellCheck={false}
-                nativeInput
-                readOnly={isPairing}
-                placeholder="https://your-server:5230/pair#token=…"
-                value={pairingUrl}
-                onChange={(event) => setPairingUrl(event.currentTarget.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" && isImeComposing(event)) {
-                    event.preventDefault();
-                  }
-                }}
-              />
-            </div>
+            <PairingInvitationField
+              value={invitation.value}
+              wordsSupported={Boolean(desktopBridge)}
+              invalid={Boolean(errorMessage)}
+              describedBy={errorMessage ? "onboarding-pairing-error" : undefined}
+              disabled={isPairing}
+              onChange={(value, message) => {
+                setErrorMessage(message ?? "");
+                invitation.setValue(value);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && isImeComposing(event)) event.preventDefault();
+              }}
+            />
             {errorMessage ? (
               <Alert id="onboarding-pairing-error" variant="error">
                 <AlertDescription>{errorMessage}</AlertDescription>
@@ -117,13 +94,9 @@ export function WelcomePairing({
                   className="group flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
                 >
                   <ChevronRightIcon className="size-3.5 group-data-panel-open:rotate-90" />
-                  {desktopBridge ? (
-                    <T>Need a pairing link or pairing words?</T>
-                  ) : (
-                    <T>Need a pairing link?</T>
-                  )}
+                  <T>Where do I get an invitation?</T>
                 </CollapsibleTrigger>
-                <Button type="submit" disabled={isPairing || pairingUrl.trim().length === 0}>
+                <Button type="submit" disabled={submitDisabled}>
                   {isPairing
                     ? gt`Pairing...`
                     : gt({ context: "verb, pairs with a computer" })`Pair`}
@@ -131,8 +104,9 @@ export function WelcomePairing({
               </div>
               <CollapsiblePanel>
                 <p className="pt-3 text-sm text-muted-foreground">
-                  <T>On the computer with your code:</T>
+                  <T>On the other computer, open Settings → Sharing & access → Add device.</T>
                 </p>
+                <p className="mt-3 text-sm font-medium">{gt`Terminal`}</p>
                 <InstallSupatermCommands command="supaterm pair --tailscale" className="mt-2" />
                 <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
                   <T>
@@ -142,14 +116,6 @@ export function WelcomePairing({
                     <code className="font-mono">supaterm pair --help</code>.
                   </T>
                 </p>
-                {desktopBridge ? (
-                  <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-                    <T>
-                      For four words to enter here, open Settings → Sharing & access on the other
-                      computer. Enable Encrypted Relay and choose Add device.
-                    </T>
-                  </p>
-                ) : null}
               </CollapsiblePanel>
             </Collapsible>
           </form>

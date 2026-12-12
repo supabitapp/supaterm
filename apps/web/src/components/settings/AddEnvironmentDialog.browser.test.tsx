@@ -1,3 +1,4 @@
+import "~/index.css";
 import { Atom, AsyncResult } from "effect/reactivity";
 import type { AtomCommandResult } from "@supaterm/client-runtime/state/runtime";
 import { useState } from "react";
@@ -45,18 +46,25 @@ import {
   type DesktopBridge,
   type DesktopPairingWordsResult,
 } from "@supaterm/contracts";
+import { buildPairingAppLink } from "@supaterm/shared/remote";
 import type { AddEnvironmentPrefill } from "~/state/linkedThreadView";
 import { AddEnvironmentDialog } from "./AddEnvironmentDialog";
 
-function Owner({ prefill = null }: { readonly prefill?: AddEnvironmentPrefill | null }) {
-  const [open, setOpen] = useState(prefill !== null);
+function Owner({
+  prefill = null,
+  routeTarget = null,
+}: {
+  readonly prefill?: AddEnvironmentPrefill | null;
+  readonly routeTarget?: Pick<AddEnvironmentPrefill, "environmentId" | "label"> | null;
+}) {
+  const [open, setOpen] = useState(prefill !== null || routeTarget !== null);
   const [error, setError] = useState<string | null>(null);
   return (
     <AppAtomRegistryProvider>
       <AddEnvironmentDialog
         open={open}
         prefill={prefill}
-        routeTarget={null}
+        routeTarget={routeTarget}
         error={error}
         savedEnvironments={[]}
         onOpenChange={setOpen}
@@ -72,11 +80,12 @@ function setup(bridge: Partial<DesktopBridge> = {}) {
   return stubGlobal("desktopBridge", bridge);
 }
 
-const remoteCard = () => page.getByRole("button", { name: /Remote link/ });
+const advanced = () => page.getByRole("button", { name: "Advanced" });
 const sshCard = () => page.getByRole("button", { name: /^SSH/ });
 
 async function openDialogOnSsh() {
   await userEvent.click(page.getByRole("button", { name: "Add environment" }));
+  await userEvent.click(advanced());
   await userEvent.click(sshCard());
   await expect.element(sshCard()).toHaveAttribute("aria-pressed", "true");
 }
@@ -84,9 +93,9 @@ async function openDialogOnSsh() {
 async function expectDefaultModeAfterReopen() {
   await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
   await userEvent.click(page.getByRole("button", { name: "Add environment" }));
-  await expect.element(remoteCard()).toHaveAttribute("aria-pressed", "true");
-  await expect.element(sshCard()).toHaveAttribute("aria-pressed", "false");
-  await expect.element(page.getByPlaceholder("http://192.168.1.100:7007")).toBeInTheDocument();
+  await expect.element(page.getByRole("textbox", { name: "Pairing words" })).toBeInTheDocument();
+  await expect.element(sshCard()).not.toBeInTheDocument();
+  await expect.element(page.getByPlaceholder("PAIRCODE")).not.toBeInTheDocument();
 }
 
 describe("AddEnvironmentDialog", () => {
@@ -137,11 +146,11 @@ describe("AddEnvironmentDialog", () => {
     );
     const add = page.getByRole("dialog").getByRole("button", { name: "Add environment" });
 
+    await userEvent.click(page.getByRole("button", { name: "Back to pairing" }));
     await userEvent.fill(
-      page.getByPlaceholder("http://192.168.1.100:7007"),
+      page.getByRole("textbox", { name: "Pairing words" }),
       "Amber lake fern moss",
     );
-    await expect.element(page.getByPlaceholder("PAIRCODE")).toBeDisabled();
     await userEvent.click(add);
     await expect
       .element(page.getByRole("dialog").getByText(/These words were already used/))
@@ -160,7 +169,67 @@ describe("AddEnvironmentDialog", () => {
     });
   });
 
-  it("reopens on Remote link after adding an SSH environment", async () => {
+  it.each(["new", "linked", "route"])(
+    "replaces a pasted invitation and submits it intact for a %s machine",
+    async (target) => {
+      using _bridge = setup();
+      const vm = { environmentId: EnvironmentId.make("vm"), label: "VM", host: "https://vm.test" };
+      await using _screen = await render(
+        <Owner
+          prefill={target === "linked" ? vm : null}
+          routeTarget={target === "route" ? vm : null}
+        />,
+      );
+      if (target === "new") {
+        await userEvent.click(page.getByRole("button", { name: "Add environment" }));
+      } else {
+        await expect.element(page.getByPlaceholder("PAIRCODE")).toBeInTheDocument();
+        await userEvent.click(page.getByRole("button", { name: "Back to pairing" }));
+      }
+      const value = `https://${"11".repeat(16)}.${"22".repeat(16)}.relay.supaterm.alt/pair#token=PAIRCODE&env=vm&iroh=`;
+      const input = page.getByRole("dialog").getByRole("textbox");
+      const paste = (text: string) => {
+        const clipboardData = new DataTransfer();
+        clipboardData.setData("text/plain", text);
+        input
+          .element()
+          .dispatchEvent(
+            new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }),
+          );
+      };
+      paste("https://old.test/pair#token=old");
+      await expect.element(input).toHaveValue("https://old.test");
+      paste(buildPairingAppLink(value));
+      await expect
+        .element(page.getByRole("textbox", { name: "Invitation" }))
+        .toHaveValue("cello-owl-wind");
+      if (target === "new") {
+        await userEvent.click(page.getByRole("button", { name: "Clear invitation" }));
+        await expect.element(input).toHaveValue("");
+        await userEvent.click(advanced());
+        await userEvent.fill(page.getByPlaceholder("PAIRCODE"), "OLD");
+        await userEvent.fill(page.getByPlaceholder("http://192.168.1.100:7007"), value);
+        await expect.element(input).toHaveValue("cello-owl-wind");
+        await expect.element(advanced()).not.toBeInTheDocument();
+      } else {
+        await userEvent.type(input, "x");
+        await expect.element(input).toHaveValue("cello-owl-wind");
+      }
+      await userEvent.click(
+        page
+          .getByRole("dialog")
+          .getByRole("button", { name: target === "route" ? "Add route" : "Add environment" }),
+      );
+      await vi.waitFor(() =>
+        expect(mocks.connectPairing).toHaveBeenCalledExactlyOnceWith({
+          pairingUrl: value,
+          ...(target === "new" ? {} : { expectedEnvironmentId: vm.environmentId }),
+        }),
+      );
+    },
+  );
+
+  it("reopens on pairing words after adding an SSH environment", async () => {
     using _bridge = setup();
     await using _screen = await render(<Owner />);
 

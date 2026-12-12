@@ -6573,8 +6573,6 @@
   "b7839c9072cf0aa7": "Lägg till rutt",
   "151bdbc3fd1566aa": "Lägg till miljö",
   "9f6b439458af058c": "Ansluter",
-  "7db205f8d1527235": "Parkopplingsord",
-  "516af95b9d8c63b1": "Adress och kod",
   "103ab94470ba427c": "Ord",
   "85a52700c61c0ced": "Adress",
   "0c883e0c85fa0dc2": "Kod",
@@ -6584,20 +6582,8 @@
     ["environment"],
     ", i dess Inställningar → Delning och åtkomst eller med `supaterm auth pairing create`, och ange den här."
   ],
-  "176da8257193fbf7": [
-    "Hämta fyra ord på den andra datorn, i dess Inställningar → Delning och åtkomst → Lägg till enhet eller med ",
-    ["command"],
-    "."
-  ],
   "db241d2806290873": "För datorer i ditt lokala nätverk eller tailnet. Datorn behåller sina egna leverantörsuppgifter.",
   "7faad0b047fe4aa9": "Skanna QR-kod",
-  "8249a5452ab51c95": [
-    "Skanna koden från ",
-    ["command"],
-    " eller inställningarna för Delning och åtkomst på skrivbordet"
-  ],
-  "b39cfcc77695cca9": "Eller ange den",
-  "5aecefdf7630f733": "Tryck för att skanna",
   "5883004554464d02": "Stäng miljöer",
   "3f48a92617b7e6ce": "Fästa",
   "f505b62311ba6476": "Andra miljöer",
@@ -12163,5 +12149,11 @@
   "729aee320c60dae6": "Dölj alla",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Verktygsanrop i chatten",
-  "8d545d54c0a9e950": "Dölj kommandon, redigeringar och sökningar som agenter kör. Dölj lyckade behåller misslyckanden. Zen visar bara slutliga svar. Godkännanden, frågor och fel visas alltid."
+  "8d545d54c0a9e950": "Dölj kommandon, redigeringar och sökningar som agenter kör. Dölj lyckade behåller misslyckanden. Zen visar bara slutliga svar. Godkännanden, frågor och fel visas alltid.",
+  "50744e2d57042599": "Ange fyra ord eller klistra in en inbjudan",
+  "b2c08337cc79bfa1": "Öppna Inställningar → Delning och åtkomst → Lägg till enhet på den andra datorn.",
+  "caba0d2991f8a230": "Avancerat",
+  "4f113bb0bc732b3d": "Rensa",
+  "27b770d3402abfa2": "Avancerat",
+  "45538c0de7470cea": "Skanna QR-kod"
 }
