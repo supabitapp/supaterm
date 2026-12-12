@@ -17,11 +17,10 @@ import {
 import {
   compactBackgroundWorkLabels,
   type PendingBackgroundWorkItem,
-  presentPendingBackgroundWork,
+  presentTimelineBackgroundWork,
   presentProviderGoal,
   providerGoalControls,
   type RunStopPresentation,
-  watchedPullRequests,
 } from "@supaterm/client-runtime/state/thread-execution";
 import { childThreadInputsTitle } from "@supaterm/client-runtime/state/threads";
 import * as DateTime from "effect/DateTime";
@@ -253,8 +252,12 @@ export function backgroundWorkNowItem(
   resolve: MessageResolver = m,
 ): ThreadNowItem | null {
   const { onOpenThread, stop } = input;
-  const work = presentPendingBackgroundWork(input.tasks, resolve);
-  if (work === null) return null;
+  if (!input.tasks.length) return null;
+  const { watches, commands, line } = presentTimelineBackgroundWork(
+    input.tasks,
+    input.pullRequests,
+    resolve,
+  );
   const outputTarget = (item: PendingBackgroundWorkItem): BackgroundTaskOutputTarget => {
     const task = input.tasks.find((candidate) => candidate.taskId === item.taskId);
     return {
@@ -266,21 +269,30 @@ export function backgroundWorkNowItem(
       awaited: task?.awaited === true,
     };
   };
-  const watches = watchedPullRequests(work.items, input.pullRequests);
-  const commands = watches.size
-    ? work.items.filter((item) => item.hasOutput).map(outputTarget)
-    : [];
-  const presentation = watches.size
-    ? presentPendingBackgroundWork(
-        input.tasks.filter(
-          (task) =>
-            !watches.has(task.taskId) &&
-            !commands.some((command) => command.taskId === task.taskId),
-        ),
-        resolve,
-      )
-    : work;
-  const rows = (presentation?.items ?? []).map((task) => {
+  const id = `background-work:${input.threadId}`;
+  const popover = <BackgroundTaskOutputPopover handle={input.outputHandle} />;
+  const stopAction =
+    stop === null ? null : (
+      <InlineButton disabled={stop.status !== "ready"} onClick={() => void stop.onStop()}>
+        {stop.status === "stopping" ? (
+          <T>Stopping...</T>
+        ) : (
+          <T context="verb, stops background work">Stop</T>
+        )}
+      </InlineButton>
+    );
+  const chips =
+    watches.length > 0 ? (
+      <BackgroundWorkChips
+        threadRef={{ environmentId: input.environmentId, threadId: input.threadId }}
+        projectId={input.projectId}
+        watches={watches}
+        commands={commands.map(outputTarget)}
+        outputHandle={input.outputHandle}
+      />
+    ) : null;
+  if (line === null) return chips ? { id, chips, popover, actions: stopAction } : null;
+  const rows = line.items.map((task) => {
     const itemKey =
       input.tasks.find((pending) => pending.taskId === task.taskId)?.nativeItemId ?? task.taskId;
     // Same key derivePendingBackgroundWork gives turn-item tasks; subagent items carry progress.
@@ -310,25 +322,15 @@ export function backgroundWorkNowItem(
     ? { kind: "output", handle: input.outputHandle, target: outputTarget(only.task) }
     : null;
   return {
-    id: `background-work:${input.threadId}`,
-    chips:
-      watches.size > 0 ? (
-        <BackgroundWorkChips
-          threadRef={{ environmentId: input.environmentId, threadId: input.threadId }}
-          projectId={input.projectId}
-          watches={watches}
-          commands={commands}
-          outputHandle={input.outputHandle}
-        />
-      ) : null,
+    id,
+    chips,
+    popover,
     icon: rows.some(({ task }) => task.kind === "subagent") ? (
       <CircleDashedIcon />
     ) : (
       <TerminalIcon />
     ),
-    title: presentation ? (
-      <BackgroundWorkTitle title={presentation.title} action={titleAction} />
-    ) : null,
+    title: <BackgroundWorkTitle title={line.title} action={titleAction} />,
     description: only
       ? only.activity
       : described.map(({ taskId, label: row }, index) => {
@@ -394,7 +396,6 @@ export function backgroundWorkNowItem(
             </Fragment>
           );
         }),
-    popover: <BackgroundTaskOutputPopover handle={input.outputHandle} />,
     actions: (
       <>
         {startedAtMs === null ? null : (
@@ -426,15 +427,7 @@ export function backgroundWorkNowItem(
             title={only.task.label}
           />
         ) : null}
-        {stop === null ? null : (
-          <InlineButton disabled={stop.status !== "ready"} onClick={() => void stop.onStop()}>
-            {stop.status === "stopping" ? (
-              <T>Stopping...</T>
-            ) : (
-              <T context="verb, stops background work">Stop</T>
-            )}
-          </InlineButton>
-        )}
+        {stopAction}
       </>
     ),
   };

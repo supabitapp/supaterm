@@ -790,17 +790,48 @@ function joinWithAnd(parts: ReadonlyArray<string>, resolve: M): string {
   return resolve(msg`${{ items: parts.slice(0, -1).join(", ") }} and ${{ last: parts.at(-1)! }}`);
 }
 
-export function watchedPullRequests<
+export interface BackgroundWorkWatch<Link> {
+  readonly taskId: string;
+  readonly link: Link;
+  readonly qualifier: string | null;
+}
+
+export function presentTimelineBackgroundWork<
   Link extends { readonly host: string; readonly repository: string; readonly number: number },
->(items: ReadonlyArray<Pick<PendingBackgroundWorkItem, "taskId">>, links: ReadonlyArray<Link>) {
-  const watches = new Map<string, Link>();
-  if (!items.some(isPullRequestWatchTask)) return watches;
+>(
+  tasks: readonly OrchestrationV2PendingBackgroundTask[],
+  links: readonly Link[],
+  resolve: M = mFallback,
+) {
   const byTask = new Map(links.map((link) => [pullRequestWatchTaskId(link), link]));
-  for (const { taskId } of items) {
+  const watched = tasks.flatMap(({ taskId }) => {
     const link = byTask.get(taskId);
-    if (link) watches.set(taskId, link);
+    return link ? [{ taskId, link }] : [];
+  });
+  const watches: BackgroundWorkWatch<Link>[] = watched.map(({ taskId, link }) => {
+    const duplicates = watched.filter(
+      (other) => other.taskId !== taskId && other.link.number === link.number,
+    );
+    const qualifier =
+      duplicates.length === 0
+        ? null
+        : duplicates.some((other) => other.link.repository === link.repository)
+          ? `${link.host}/${link.repository}`
+          : link.repository;
+    return { taskId, link, qualifier };
+  });
+  const commands: OrchestrationV2PendingBackgroundTask[] = [];
+  const remaining: OrchestrationV2PendingBackgroundTask[] = [];
+  for (const task of tasks) {
+    if (byTask.has(task.taskId)) continue;
+    if (watches.length && hasBackgroundOutput(task)) commands.push(task);
+    else remaining.push(task);
   }
-  return watches;
+  return {
+    watches,
+    commands: backgroundWorkItems(commands, resolve),
+    line: presentPendingBackgroundWork(remaining, resolve),
+  };
 }
 
 export function compactBackgroundWorkLabels<Label>(
@@ -855,12 +886,11 @@ export function isBackgroundWorkStopPending(
   return request.retryAt === null || tasks.some((task) => request.taskIds.includes(task.taskId));
 }
 
-export function presentPendingBackgroundWork(
-  tasks: ReadonlyArray<OrchestrationV2PendingBackgroundTask>,
-  resolve: M = mFallback,
-): PendingBackgroundWorkPresentation | null {
-  if (tasks.length === 0) return null;
-  const waiting = backgroundWorkHoldsCompletion(tasks);
+function hasBackgroundOutput(task: OrchestrationV2PendingBackgroundTask) {
+  return (task.kind === "command" || task.kind === "monitor") && !isWatchTaskId(task.taskId);
+}
+
+function backgroundWorkItems(tasks: readonly OrchestrationV2PendingBackgroundTask[], resolve: M) {
   const items = tasks
     .map((task): PendingBackgroundWorkItem => {
       const description = task.description?.trim();
@@ -880,8 +910,7 @@ export function presentPendingBackgroundWork(
             ? resolve(BACKGROUND_WORK_KINDS[task.kind].singular)
             : label,
         childThreadId: task.kind === "subagent" ? task.childThreadId : undefined,
-        hasOutput:
-          (task.kind === "command" || task.kind === "monitor") && !isWatchTaskId(task.taskId),
+        hasOutput: hasBackgroundOutput(task),
       };
     })
     // `map` returned a new array; Hermes has no `toSorted`.
@@ -889,6 +918,16 @@ export function presentPendingBackgroundWork(
       (left, right) =>
         BACKGROUND_WORK_KINDS[left.kind].order - BACKGROUND_WORK_KINDS[right.kind].order,
     );
+  return items;
+}
+
+export function presentPendingBackgroundWork(
+  tasks: ReadonlyArray<OrchestrationV2PendingBackgroundTask>,
+  resolve: M = mFallback,
+): PendingBackgroundWorkPresentation | null {
+  if (tasks.length === 0) return null;
+  const waiting = backgroundWorkHoldsCompletion(tasks);
+  const items = backgroundWorkItems(tasks, resolve);
   const [only] = items;
   if (items.length === 1 && only !== undefined) {
     const noun = resolve(BACKGROUND_WORK_KINDS[only.kind].singular);

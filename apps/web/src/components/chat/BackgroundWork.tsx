@@ -1,4 +1,5 @@
 import { T, useGT } from "gt-react";
+import type { BackgroundWorkWatch } from "@supaterm/client-runtime/state/thread-execution";
 import { selectEnvironmentQueryData } from "@supaterm/client-runtime/state/runtime";
 import { commandDisplayText } from "@supaterm/client-runtime/work-log/command-label";
 import type {
@@ -96,29 +97,18 @@ export function BackgroundWorkChips({
 }: {
   threadRef: ScopedThreadRef;
   projectId: ProjectId;
-  watches: ReadonlyMap<string, ThreadPullRequestLink>;
+  watches: readonly BackgroundWorkWatch<ThreadPullRequestLink>[];
   commands: readonly BackgroundTaskOutputTarget[];
   outputHandle: BackgroundTaskOutputHandle;
 }) {
   const gt = useGT();
-  const links = [...watches.values()];
   const chips = [
-    ...Array.from(watches, ([id, link]) => {
+    ...watches.map(({ taskId: id, link, qualifier }) => {
       const { host, repository, number } = link;
-      const duplicates = links.filter((other) => other !== link && other.number === number);
       const label = (
         <>
-          {watches.size === 1 ? <span className="truncate">{gt`Watching`}</span> : null}
-          {duplicates.length > 0 ? (
-            <MiddleTruncate
-              className="max-w-36"
-              value={
-                duplicates.some((other) => other.repository === repository)
-                  ? `${host}/${repository}`
-                  : repository
-              }
-            />
-          ) : null}
+          {watches.length === 1 ? <span className="truncate">{gt`Watching`}</span> : null}
+          {qualifier ? <MiddleTruncate className="max-w-36" value={qualifier} /> : null}
           <span className="shrink-0 font-medium text-foreground tabular-nums">
             {linkedPullRequestMenuTitle(link)}
           </span>
@@ -157,12 +147,16 @@ export function BackgroundWorkChips({
   ];
   return (
     <>
-      {watches.size > 1 ? (
+      {watches.length > 1 ? (
         <span className="flex h-6 max-w-[30%] items-center">
           <span className="truncate">{gt`Watching`}</span>
         </span>
       ) : null}
-      {chips.length === 1 ? chips[0]?.control : <CollapsibleWorkChips chips={chips} />}
+      {chips.length === 1 ? (
+        <span className="flex min-w-0 flex-1">{chips[0]?.control}</span>
+      ) : (
+        <CollapsibleWorkChips chips={chips} />
+      )}
     </>
   );
 }
@@ -182,14 +176,14 @@ function CollapsibleWorkChips({
     if (!more) return;
     const fit = () => {
       const gap = Number.parseFloat(getComputedStyle(lane).columnGap);
-      const available = lane.clientWidth;
+      const available = lane.getBoundingClientRect().width;
       const reserve = more.getBoundingClientRect().width + gap;
       let used = 0;
       let count = 0;
-      for (const size of sizes) {
-        used += size.getBoundingClientRect().width + (count ? gap : 0);
-        if (used + (count === sizes.length - 1 ? 0 : reserve) > available) break;
-        count++;
+      for (const [index, size] of sizes.entries()) {
+        used += size.getBoundingClientRect().width + (index ? gap : 0);
+        if (used > available) break;
+        if (index === sizes.length - 1 || used + reserve <= available) count = index + 1;
       }
       setCapacity(Math.max(1, count));
     };
