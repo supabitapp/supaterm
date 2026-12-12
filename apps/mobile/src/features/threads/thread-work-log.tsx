@@ -1073,7 +1073,7 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
     !isSystemNotice && !isUsageLimit && (row.icon === "alert" || row.icon === "warning");
   const failed = row.status === "failure";
   const toolIcon = row.workEntry.toolIcon ?? row.workEntry.toolSource?.icon;
-  const icon = reasoning ? "brain" : (toolPresentation?.icon ?? workRowSymbolName(row.icon));
+  const icon = reasoning ? "scribble" : (toolPresentation?.icon ?? workRowSymbolName(row.icon));
 
   return (
     <Animated.View
@@ -1291,7 +1291,7 @@ export function ThreadWorkGroupToggle(props: {
   readonly iconSubtleColor: import("react-native").ColorValue;
   readonly summary: string;
   readonly summaryKind: ToolGroupSummaryKind;
-  readonly summaryToolIcon?: "browser" | "device" | "supaterm" | "pull-request" | "brain";
+  readonly summaryToolIcon?: "browser" | "device" | "supaterm" | "pull-request";
   readonly themeAppearance: "light" | "dark";
   readonly toolSurface?: import("@supaterm/contracts").ToolActivitySurface;
   readonly toolIcon?: ToolActivityIcon;
@@ -1320,7 +1320,7 @@ export function ThreadWorkGroupToggle(props: {
           className="flex-row items-start gap-1.5 rounded-md px-0.5 active:bg-subtle"
         >
           <WorkLogIconSlot>
-            <WorkLogIcon icon="brain" color={props.iconSubtleColor} />
+            <WorkLogIcon icon="scribble" color={props.iconSubtleColor} />
           </WorkLogIconSlot>
           <Text
             selectable={false}
@@ -1417,7 +1417,7 @@ export function ThreadThinkingRow(props: {
       style={{ minHeight: props.rowSizing.estimatedRowHeight }}
     >
       <ShimmeringWorkContent
-        icon="brain"
+        icon="scribble"
         iconNode={
           driver === undefined ? undefined : (
             <ProviderIcon provider={driver} size={14} color={props.iconSubtleColor} />
@@ -1568,7 +1568,7 @@ function toolGroupSummarySymbolName(kind: ToolGroupSummaryKind): AppSymbolName {
     case "other":
       return { ios: "wrench", android: "build" };
     case "reasoning":
-      return { ios: "brain", android: "psychology" };
+      return "scribble";
     case "agent-tool":
       return "robot";
     case "tone-tool":
