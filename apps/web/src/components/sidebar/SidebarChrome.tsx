@@ -6,7 +6,6 @@ import {
   ClockIcon,
   GlobeIcon,
   MessageSquareTextIcon,
-  SearchIcon,
   SettingsIcon,
 } from "@supaterm/icons";
 import type { ComponentProps, ReactNode } from "react";
@@ -16,7 +15,6 @@ import { parseKeybindingShortcut } from "@supaterm/shared/keybindings";
 import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
 
 import { SOURCE_CODE_URL, WEBSITE_URL } from "../../branding";
-import { openCommandPalette } from "../../commandPaletteBus";
 import { isElectron } from "../../env";
 import { useHiddenNavigationEntries } from "../../hooks/useHiddenNavigationEntries";
 import { useStartTriage, useTriageEnvironmentId } from "../../hooks/useStartTriage";
@@ -47,6 +45,7 @@ import { readPullRequestListPreferences } from "../pullRequest/pullRequestListPr
 import { readIssueListPreferences } from "../issue/issueListPreferences";
 import { IssueGlyph } from "../issue/issuePresentation";
 import { isSidebarUtilityPage, useNavigateToMainApp } from "./mainAppLocation";
+import { SidebarSearchButton } from "./SidebarThreadHeader";
 import { SidebarThreadUndoNotice } from "./SidebarThreadUndoNotice";
 import { SidebarHostPressureWarning } from "./SidebarHostPressureWarning";
 import { SidebarProviderUpdatePill } from "./SidebarProviderUpdatePill";
@@ -59,9 +58,9 @@ import { msg, T, useGT, useMessages } from "gt-react";
 const GitHubIcon = sourceControlIcon(sourceControlClients.get("github"));
 
 export const SidebarChromeHeader = memo(function SidebarChromeHeader({
-  isElectron,
+  showSearch,
 }: {
-  isElectron: boolean;
+  showSearch: boolean;
 }) {
   const gt = useGT();
   return (
@@ -74,7 +73,7 @@ export const SidebarChromeHeader = memo(function SidebarChromeHeader({
       {/* From md up, the window-corner toggle sits where the in-flow trigger would be. */}
       <div className="relative top-[calc(var(--workspace-controls-top)-env(safe-area-inset-top))] ml-[calc(var(--workspace-controls-left)-env(safe-area-inset-left))] flex min-w-0 flex-1 items-center md:ml-[calc(var(--workspace-controls-left)+var(--workspace-titlebar-control-size))]">
         <SidebarTrigger className="md:hidden" aria-label={gt`Toggle main sidebar`} />
-        <SidebarSearchButton />
+        {showSearch ? <SidebarSearchButton /> : null}
         {isElectron ? (
           <div className="ml-auto hidden md:flex">
             <HistoryNavigationButton direction="back" />
@@ -126,35 +125,6 @@ export function MainSidebarToggle({ className }: { className?: string }) {
       />
       <TooltipPopup side="bottom" shortcut={shortcut}>
         {gt`Toggle main sidebar`}
-      </TooltipPopup>
-    </Tooltip>
-  );
-}
-
-function SidebarSearchButton() {
-  const gt = useGT();
-  const { isMobile, setOpenMobile } = useSidebarMobile();
-  const shortcut = useShortcutLabel("commandPalette.toggle");
-  return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <Button
-            aria-label={gt`Search`}
-            onClick={() => {
-              // The palette is a dialog over the whole app, so the sidebar sheet closes first.
-              if (isMobile) setOpenMobile(false);
-              openCommandPalette();
-            }}
-            size="icon-sm"
-            variant="ghost"
-          />
-        }
-      >
-        <SearchIcon />
-      </TooltipTrigger>
-      <TooltipPopup side="bottom" shortcut={shortcut}>
-        <T>Search</T>
       </TooltipPopup>
     </Tooltip>
   );

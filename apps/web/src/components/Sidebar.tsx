@@ -111,7 +111,6 @@ import {
   squashAtomCommandFailure,
   type AtomCommandResult,
 } from "@supaterm/client-runtime/state/runtime";
-import { isElectron } from "../env";
 import {
   shortcutLabelForCommand,
   threadJumpCommandForIndex,
@@ -3445,14 +3444,16 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       )
     : null;
 
+  const showThreadHeader = projectGroups.length > 0;
+
   return (
     <SidebarFolderDrop>
-      <SidebarChromeHeader isElectron={isElectron} />
+      <SidebarChromeHeader showSearch={!showThreadHeader} />
       <SidebarContent
         ref={sidebarContentRef}
         className="min-h-full"
         fixedHeader={
-          projectGroups.length > 0 ? (
+          showThreadHeader ? (
             <SidebarGroup>
               <SidebarThreadHeader
                 onNewThread={(event) => {

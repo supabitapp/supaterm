@@ -1,11 +1,12 @@
-import { FolderPlusIcon, SquarePenIcon } from "@supaterm/icons";
-import { useGT } from "gt-react";
+import { FolderPlusIcon, SearchIcon, SquarePenIcon } from "@supaterm/icons";
+import { T, useGT } from "gt-react";
 import { type ComponentProps, type MouseEvent, type ReactNode } from "react";
 
+import { openCommandPalette } from "../../commandPaletteBus";
 import { useShortcutLabel } from "../../hooks/useShortcutLabel";
 import { TooltipShortcutLabel } from "../ui/tooltip";
 import { cn } from "~/lib/utils";
-import { SidebarMenuButton } from "../ui/sidebar";
+import { SidebarMenuButton, useSidebarMobile } from "../ui/sidebar";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 export interface SidebarThreadHeaderProps {
@@ -38,6 +39,7 @@ export function SidebarThreadHeader({
       {/* Unfilled: the buttons carry their own hover states, and a background
           well reads far louder on themed palettes than on the base ones. */}
       <div className="isolate flex shrink-0 items-center">
+        <SidebarSearchButton />
         {optionsMenu}
         <SidebarHeaderIconButton label={gt`Add project`} onClick={onNewProject}>
           <FolderPlusIcon />
@@ -56,6 +58,28 @@ export function SidebarThreadHeader({
         </SidebarHeaderIconButton>
       </div>
     </div>
+  );
+}
+
+export function SidebarSearchButton() {
+  const gt = useGT();
+  const { isMobile, setOpenMobile } = useSidebarMobile();
+  const shortcut = useShortcutLabel("commandPalette.toggle");
+  return (
+    <SidebarHeaderIconButton
+      label={gt`Search`}
+      tooltip={
+        <TooltipShortcutLabel shortcut={shortcut}>
+          <T>Search</T>
+        </TooltipShortcutLabel>
+      }
+      onClick={() => {
+        if (isMobile) setOpenMobile(false);
+        openCommandPalette();
+      }}
+    >
+      <SearchIcon />
+    </SidebarHeaderIconButton>
   );
 }
 
