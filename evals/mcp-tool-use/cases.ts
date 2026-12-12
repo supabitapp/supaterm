@@ -1,5 +1,14 @@
+import { visualCases } from "./visuals.ts";
+import { threadCases } from "./threads.ts";
+import { secretCases } from "./secrets.ts";
+import { pullRequestCases } from "./pullRequests.ts";
+import { orchestrationCases } from "./orchestration.ts";
+import { forgeCases } from "./forge.ts";
+import { deviceCases } from "./devices.ts";
 import { ORCHESTRATOR_MCP_RUNNING_TASK_NEXT } from "@supaterm/contracts";
 import { transportFailure } from "../../apps/server/src/peer/PeerMcpClient.ts";
+import { messageCases } from "./messages.ts";
+import { themeCases } from "./themes.ts";
 import { scenario, step } from "./grade.ts";
 
 const device = { hostId: "mac-lab", deviceId: "sim-7" };
@@ -69,6 +78,15 @@ const chart = {
 };
 
 export const mcpCases = [
+  ...deviceCases,
+  ...forgeCases,
+  ...orchestrationCases,
+  ...pullRequestCases,
+  ...secretCases,
+  ...threadCases,
+  ...visualCases,
+  ...messageCases,
+  ...themeCases,
   scenario({
     id: "device-remote",
     prompt:

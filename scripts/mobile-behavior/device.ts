@@ -29,6 +29,7 @@ export const APP_ID = "com.supaterm.mobile.dev";
 export const SCHEME = "supaterm-dev";
 
 export interface ProbeState {
+  readonly deviceType: "phone" | "duo-folded" | "duo-unfolded" | "pad";
   readonly route: {
     readonly name: string | null;
     readonly params: Record<string, unknown>;
@@ -75,6 +76,7 @@ export interface Recording {
 }
 
 export interface AxNode {
+  readonly ref?: string;
   readonly type?: string;
   readonly label?: string;
   readonly value?: string;

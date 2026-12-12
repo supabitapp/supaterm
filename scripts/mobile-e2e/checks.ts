@@ -255,6 +255,15 @@ export function findLabel(snapshot: Snapshot, pattern: RegExp) {
   );
 }
 
+export const pullRequestsHeading = (snapshot: Snapshot) =>
+  snapshot.nodes.find(
+    (node) =>
+      visible(node, snapshot) &&
+      node.label === "Pull requests" &&
+      node.kind !== "button" &&
+      !node.type?.endsWith("Button"),
+  );
+
 const isInput = (node: SnapshotNode) =>
   node.editable === true ||
   node.kind === "text-field" ||

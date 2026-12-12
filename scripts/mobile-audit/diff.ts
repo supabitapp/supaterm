@@ -30,7 +30,7 @@ const AmbiguousNameDetailSchema = Schema.Struct({
 });
 
 const AuditFindingSchema = Schema.Struct({
-  ref: Schema.String,
+  ref: Schema.optional(Schema.String),
   kind: Schema.String,
   severity: Schema.optional(Schema.String),
   role: Schema.String,
@@ -72,8 +72,15 @@ export const RawSnapshotDataSchema = Schema.Struct({
 });
 export type RawSnapshotData = typeof RawSnapshotDataSchema.Type;
 
+const NativeFinding = Schema.Struct({
+  kind: Schema.Literal("native"),
+  severity: Schema.optional(Schema.String),
+  role: Schema.String,
+  label: Schema.String,
+}).pipe(Schema.encodeKeys({ role: "auditType", label: "description" }));
+
 export const AuditPayloadSchema = Schema.Struct({
-  findings: Schema.optional(Schema.Array(AuditFindingSchema)),
+  findings: Schema.optional(Schema.Array(Schema.Union([NativeFinding, AuditFindingSchema]))),
   guidance: Schema.optional(Schema.Record(Schema.String, Schema.String)),
   limitations: Schema.optional(Schema.Array(Schema.String)),
 });

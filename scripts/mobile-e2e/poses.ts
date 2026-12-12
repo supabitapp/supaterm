@@ -10,13 +10,153 @@ const sizes = [
   { id: "short", description: "landscape with height under 600" },
 ] as const;
 
-export const POSES = (["ios", "android"] as const).flatMap((platform) =>
+export interface Profile {
+  readonly id: string;
+  readonly platform: AuditPlatform;
+  readonly device: string;
+  readonly form: "phone" | "tablet";
+  readonly appearance: "light" | "dark";
+  readonly landscape?: boolean;
+  readonly fold?: "closed" | "open";
+  readonly textSize?: "accessibility-large";
+}
+
+const profiles: readonly Profile[] = [
+  {
+    id: "iphone-se",
+    platform: "ios",
+    device: "iPhone SE (3rd generation)",
+    form: "phone",
+    appearance: "light",
+  },
+  {
+    id: "iphone-18-pro-dark",
+    platform: "ios",
+    device: "iPhone 18 Pro",
+    form: "phone",
+    appearance: "dark",
+  },
+  {
+    id: "iphone-duo-folded",
+    platform: "ios",
+    device: "iPhone Duo",
+    form: "phone",
+    appearance: "light",
+    fold: "closed",
+  },
+  {
+    id: "iphone-duo-unfolded",
+    platform: "ios",
+    device: "iPhone Duo",
+    form: "tablet",
+    appearance: "dark",
+    fold: "open",
+  },
+  {
+    id: "ipad-13-portrait",
+    platform: "ios",
+    device: "iPad Pro 13-inch (M5)",
+    form: "tablet",
+    appearance: "light",
+  },
+  {
+    id: "ipad-13-landscape-large-text",
+    platform: "ios",
+    device: "iPad Pro 13-inch (M5)",
+    form: "tablet",
+    appearance: "dark",
+    landscape: true,
+    textSize: "accessibility-large",
+  },
+  {
+    id: "pixel-10-pro-large-text",
+    platform: "android",
+    device: "Pixel 10 Pro",
+    form: "phone",
+    appearance: "light",
+    textSize: "accessibility-large",
+  },
+  {
+    id: "pixel-fold-folded-dark",
+    platform: "android",
+    device: "Pixel 10 Pro Fold",
+    form: "phone",
+    appearance: "dark",
+    fold: "closed",
+  },
+  {
+    id: "pixel-fold-unfolded",
+    platform: "android",
+    device: "Pixel 10 Pro Fold",
+    form: "tablet",
+    appearance: "light",
+    fold: "open",
+  },
+  {
+    id: "pixel-fold-unfolded-landscape",
+    platform: "android",
+    device: "Pixel 10 Pro Fold",
+    form: "tablet",
+    appearance: "dark",
+    fold: "open",
+    landscape: true,
+  },
+  {
+    id: "pixel-tablet-portrait",
+    platform: "android",
+    device: "Pixel Tablet",
+    form: "tablet",
+    appearance: "dark",
+  },
+  {
+    id: "pixel-tablet-landscape",
+    platform: "android",
+    device: "Pixel Tablet",
+    form: "tablet",
+    appearance: "light",
+    landscape: true,
+  },
+];
+
+export function matchesDevice(name: string, expected: string) {
+  const normalize = (value: string) => value.toLowerCase().replaceAll(/[^a-z0-9]/g, "");
+  const model = name.replace(/(?:api[ _-]*\d+.*|\d+gb\)?)$/i, "");
+  return normalize(model).endsWith(normalize(expected));
+}
+
+export interface Pose {
+  readonly id: string;
+  readonly platform: AuditPlatform;
+  readonly description: string;
+  readonly profile?: Profile;
+}
+
+const viewports = (["ios", "android"] as const).flatMap((platform) =>
   sizes.map((size) => ({
     id: `${platform}-${size.id}`,
     platform,
     description: `${size.description} ${unitForPlatform(platform)}`,
   })),
 );
+
+export const POSES: readonly Pose[] = [
+  ...viewports,
+  ...profiles.map((profile) => ({
+    id: profile.id,
+    platform: profile.platform,
+    profile,
+    description: [
+      profile.device,
+      profile.appearance,
+      profile.landscape ? "landscape" : "portrait",
+      profile.textSize,
+      profile.fold,
+      "(requires --seed)",
+    ]
+      .filter(Boolean)
+      .join(" · "),
+  })),
+];
 
 export function measure(snapshot: Snapshot, platform: AuditPlatform) {
   const scale = density(snapshot, platform);

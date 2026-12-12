@@ -1,12 +1,13 @@
 import { describe, expect, it } from "@effect/vitest";
 
-import { measure } from "./poses.ts";
+import { matchesDevice, measure } from "./poses.ts";
 import {
   composerChecks,
   decodeSnapshot,
   settingsChecks,
   environmentChecks,
   pairingChecks,
+  pullRequestsHeading,
   layoutChecks,
   type Snapshot,
   type SnapshotNode,
@@ -99,6 +100,16 @@ const control = (index: number, label: string, y: number, x = 16, width = 358) =
   node(index, { label, rect: { x, y, width, height: 44 } });
 
 describe("workspace and connection layout", () => {
+  it("requires the Pull requests screen heading even when a tab has the same label", () => {
+    const tab = control(1, "Pull requests", 770);
+    const heading = { ...control(2, "Pull requests", 80), kind: "text" };
+    expect(pullRequestsHeading({ viewport, nodes: [tab] })).toBeUndefined();
+    expect(
+      pullRequestsHeading({ viewport, nodes: [tab, { ...heading, visibleToUser: false }] }),
+    ).toBeUndefined();
+    expect(pullRequestsHeading({ viewport, nodes: [tab, heading] })).toEqual(heading);
+  });
+
   it("distinguishes a visible settings list from a shifted row or one behind another pane", () => {
     const rows = [
       control(1, "Environments, 3", 110),
@@ -130,6 +141,13 @@ describe("workspace and connection layout", () => {
     expect(checkRow(control(3, label, 148, 282, 63))).toBe(false);
     expect(checkRow(control(3, label, 244, 292, 63))).toBe(false);
     expect(checkRow(control(3, "Enable Basement Tower", 148, 292, 63))).toBe(false);
+  });
+
+  it("distinguishes a phone profile from a foldable with the same model prefix", () => {
+    expect(matchesDevice("Pixel_10_Pro_API_36", "Pixel 10 Pro")).toBe(true);
+    expect(matchesDevice("Pixel_10_Pro_Fold_API_36", "Pixel 10 Pro")).toBe(false);
+    expect(matchesDevice("Pixel_10_Pro_Fold_API_36", "Pixel 10 Pro Fold")).toBe(true);
+    expect(matchesDevice("iPad Pro 13-inch (M5) (16GB)", "iPad Pro 13-inch (M5)")).toBe(true);
   });
 
   it("uses Android content descriptions for editable pairing fields and checks density", () => {
@@ -172,7 +190,7 @@ describe("workspace and connection layout", () => {
     expect(typing(460)).toBe(false);
   });
 
-  it("ignores keyboard buttons and reports only app controls obscured by system bars", () => {
+  it("detects a visible error screen and ignores keyboard buttons under system bars", () => {
     const snapshot = {
       viewport,
       nodes: [
@@ -180,9 +198,12 @@ describe("workspace and connection layout", () => {
         control(2, "Open settings", 5),
         { ...control(3, "Next", 5), keyboardOwned: true },
         { ...control(4, "Scrolled message", 0), kind: "group", clickable: false },
+        { ...control(5, "Render Error", 90), kind: "text" },
+        { ...control(6, "Syntax Error", 150), kind: "text", visibleToUser: false },
       ],
     };
     expect(failing(snapshot)).toEqual({
+      "no error screen": "Render Error",
       "no control under a system bar": '"Open settings" at 16,5 358×44',
     });
   });

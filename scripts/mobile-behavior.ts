@@ -50,8 +50,10 @@ const command = Command.make(
     ),
     deviceTarget: deviceTargetFlag.pipe(Flag.optional),
     label: Flag.String("label").pipe(
-      Flag.withDescription("Device label for baseline comparisons."),
-      Flag.withDefault("ios"),
+      Flag.withDescription(
+        "Device label for baseline comparisons. Defaults to the detected device type.",
+      ),
+      Flag.optional,
     ),
     longTurns: Flag.Int("long-turns").pipe(Flag.withSchema(PositiveInt), Flag.withDefault(60)),
     cases: Flag.String("case").pipe(
@@ -70,9 +72,8 @@ const command = Command.make(
       for (const test of CASES) yield* Console.log(`${test.id}\t${test.kind}\t${test.experience}`);
       return;
     }
-    const label = flags.label;
     const wanted = Option.map(flags.cases, (ids) => new Set(ids.split(",").map((id) => id.trim())));
-    const selected = CASES.filter((testCase) =>
+    const requested = CASES.filter((testCase) =>
       Option.match(wanted, { onNone: () => true, onSome: (ids) => ids.has(testCase.id) }),
     );
     const unknown = Option.match(wanted, {
@@ -81,7 +82,7 @@ const command = Command.make(
     });
     if (unknown.length > 0)
       return yield* new DeviceError({ message: `Unknown case id(s): ${unknown.join(", ")}.` });
-    if (selected.length === 0) return yield* new DeviceError({ message: "No cases match." });
+    if (requested.length === 0) return yield* new DeviceError({ message: "No cases match." });
     if (Option.isNone(flags.deviceTarget))
       return yield* new DeviceError({
         message: "Supply --device-target <file> from device_open, or use --list.",
@@ -102,6 +103,15 @@ const command = Command.make(
       target,
       longTurns: flags.longTurns,
     });
+    const { deviceType } = yield* device.state;
+    const label = Option.getOrElse(flags.label, () => deviceType);
+    const selected = requested.filter((test) => !test.deviceType || test.deviceType === deviceType);
+    if (Option.isSome(wanted) && selected.length !== requested.length) {
+      const unavailable = requested.filter((test) => !selected.includes(test));
+      return yield* new DeviceError({
+        message: `Cannot run on ${deviceType}: ${unavailable.map((test) => `${test.id} requires ${test.deviceType}`).join(", ")}.`,
+      });
+    }
     const ctx: ScenarioContext = {
       env,
       device,

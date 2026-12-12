@@ -21,8 +21,10 @@ vp run mobile:e2e --list [--platform ios|android]
 
 Save device_open's agentDevice object (command and targetArgs) outside the repo.
 Use --seed with a dedicated device, or start Supaterm Dev on Threads in a
-prepared environment. Use English and a software keyboard. Tests use the current
-size, rotation, appearance and text scale. Repeat --device-target and --pose
+prepared environment. Use English and a software keyboard. Generic viewport poses
+keep existing settings. Named device profiles require --seed and change the
+simulator or emulator's appearance, text size, orientation and fold state.
+Use a dedicated device for these runs. Repeat --device-target and --pose
 in matching order for multiple prepared devices. Platform defaults to the
 target's --platform, or to the named pose. A mismatched size fails the run.
 
@@ -85,6 +87,10 @@ async function main() {
       if (poses.length && !pose) throw new Error("Unknown pose. See --list.");
       if (pose && values.platform && pose.platform !== values.platform)
         throw new Error("Pose does not match --platform");
+      if (pose?.profile && !values.seed)
+        throw new Error(
+          "Named device profiles require --seed on a dedicated simulator or emulator",
+        );
       const device = await readTarget(file, pose?.platform ?? values.platform);
       return { id: `${i + 1}-${pose?.id ?? device.platform}`, device, pose };
     }),
@@ -126,7 +132,7 @@ async function main() {
           {
             title: thread,
             alreadyOpen: !!values.seed || !!values["already-open"],
-            ...(pose ? { pose: pose.id } : {}),
+            ...(pose ? { pose } : {}),
             ...(metro ? { metro } : {}),
             ...(pairingUrl ? { pairingUrl } : {}),
             record: !!values.record,
@@ -135,6 +141,7 @@ async function main() {
           result.steps,
         );
       if (values.seed) {
+        if (pose?.profile) await device.prepare(pose.profile);
         await Effect.gen(function* () {
           const fs = yield* FileSystem.FileSystem;
           const out = yield* fs.makeTempDirectoryScoped();

@@ -36,10 +36,14 @@ const cases = suite === "all" && dry ? [...suites.values()].flat() : suites.get(
 const samples = Number(values.samples);
 if (!suite || !cases || positionals.length !== 1 || dry === Boolean(values.live))
   throw new Error("Choose one suite and exactly one of --dry-run or --live.");
+const ids = new Set<string>();
+for (const test of cases) {
+  if (ids.has(test.id)) throw new Error(`Duplicate case ID: ${test.id}`);
+  ids.add(test.id);
+}
 if (!Number.isSafeInteger(samples) || samples < 1 || samples > 10)
   throw new Error("Use 1 to 10 samples.");
-for (const id of values.case ?? [])
-  if (!cases.some((c) => c.id === id)) throw new Error(`Unknown case ${id}`);
+for (const id of values.case ?? []) if (!ids.has(id)) throw new Error(`Unknown case ${id}`);
 const selected = cases.filter((c) => !values.case || values.case.includes(c.id));
 
 const { out, baseline } = values;

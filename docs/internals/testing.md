@@ -82,8 +82,11 @@ On an ARM Android emulator pass `--abi arm64-v8a`. The layout check needs a visi
 keyboard. Start a fresh session if an earlier run activated a headless test keyboard.
 For a remote device, pass `--host` with an address it can use to reach the checkout.
 
-Use `mobile:e2e --list` to see the viewport sizes. A pose checks the actual device dimensions.
-Set the appearance, orientation and text size on the device before the run. For a prepared
+Use `mobile:e2e --list` to choose a generic viewport or a named device profile. A generic
+viewport checks the current dimensions and leaves device settings alone. Named profiles
+require `--seed` and a dedicated matching simulator or emulator. They change appearance,
+text size, orientation and, on foldables, fold state. Tablet and foldable journeys change
+layout again while Usage is open. Add `--record` to measure tab transitions. For a prepared
 environment, omit `--seed` and use `--thread-title` with a disposable thread. Keep the report
 private because screenshots and accessibility snapshots can include message text. Layout
 failures block the run. Accessibility findings are advisory unless you pass `--strict-audit`.

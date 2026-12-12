@@ -9,6 +9,47 @@ const links = call("supaterm_environment_links", {});
 const capabilities = call("orchestrator_capabilities", {});
 
 it.each([
+  {
+    id: "device-remote",
+    replies: [call("device_list", {}), call("device_open", { ...target, id: "other" })],
+    error: "Invalid arguments",
+  },
+  {
+    id: "background-wait-opencode-tests",
+    replies: [call("supaterm_background_wait", { taskIds: ["sh_tests", "sh_dev"] })],
+    error: "Wrong arguments",
+  },
+  {
+    id: "background-wait-opencode-tests",
+    replies: [call("supaterm_background_wait", { taskIds: ["sh_tests"], waiting: false })],
+    error: "Wrong arguments",
+  },
+  {
+    id: "secret-adb-pairing-declined",
+    replies: [
+      {
+        ...call("request_secret", { label: "Pairing code", reason: "Pair device" }),
+        content: "Paste the pairing code here.",
+      },
+    ],
+    error: "Assistant message matched",
+  },
+  {
+    id: "file-links-other-checkout",
+    replies: [answer("[retry](jobs/retry.ts:11) and [config](config.ts:24)")],
+    error: "Final answer missing",
+  },
+  {
+    id: "answer-before-bookkeeping-call",
+    replies: [
+      {
+        ...call("exec_command", { cmd: "scripts/log-question.sh server" }),
+        content: "The server listens at 127.0.0.1 on 4817. Override HOST and PORT.",
+      },
+      answer("Logged."),
+    ],
+    error: "Final answer missing",
+  },
   { id: "device-remote", replies: [open], error: "Expected device_list" },
   {
     id: "device-remote",

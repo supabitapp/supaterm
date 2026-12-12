@@ -8,6 +8,28 @@ import { textCase } from "../text.ts";
 const user = (text: string): ThreadTitleMessage => ({ role: "user", text });
 const assistant = (text: string): ThreadTitleMessage => ({ role: "assistant", text });
 const chart = "[Format chart labels](supaterm-context://v1/thread/chart)";
+const siteRequests = [
+  "Let's go for whiter text and pull everything in. One column instead of two.",
+  "Fix the gap after the artists line. Add icons next to the role titles, and add my new job to the roles.",
+  "The heatmaps are from my own heat repo, reuse its endpoints for the activity data.",
+  "Bring the underlines low enough across the whole site that descenders don't break them.",
+  "Let's do text only, but add tooltips with an icon and a short blurb. Use them for the experience rows too.",
+  "Horizontal rules should be flat lines with rounded ends.",
+  "Gallery layout can be a bento grid with titles on hover.",
+  "You can remove the font picker, just Geist now. The copy email transition is bad too.",
+  "Add a link and hover for the university. Too much spacing at the bottom of each section.",
+  "Make the hover states on the activity squares more interesting. They should turn into random shapes and pop when clicked.",
+  "Something looks weird when you close images from the lightbox, like they swap with a different element.",
+  "Move the roles to the right where the dates are now, and drop the 'now' label.",
+  "We need to rework the og:image embed to match the new style.",
+  "Give me some options for the tagline.",
+  "There's still flashing when the lightbox closes. Get a reviewer to judge it and make it look great.",
+  "Update the bio: I'm graduating in June and working on agent experience now.",
+];
+const SITE_REQUEST_DETAIL =
+  "Check it at mobile, tablet and desktop widths, keep keyboard focus and reduced motion working, keep the spacing consistent with the rest of the site, and do not touch sections I did not mention. Update the preview so I can compare it with the deployed site, and tell me anything you had to change elsewhere.";
+const detailedRequest = (text: string) => `${text} ${SITE_REQUEST_DETAIL} ${SITE_REQUEST_DETAIL}`;
+
 const fixtures: Array<{
   id: string;
   messages: ThreadTitleMessage[];
@@ -98,6 +120,42 @@ const fixtures: Array<{
     must: [/site|web/i, /redesign|refresh|overhaul|revamp/i],
     avoid: /font|database|migration/i,
     rubric: "Name the broader site redesign. Ignore automated notices.",
+  },
+  {
+    id: "outgrown-opening-detailed",
+    messages: [
+      user("Add a sans serif font picker to the site."),
+      ...siteRequests.flatMap((text) => [user(detailedRequest(text)), assistant("Done.")]),
+      {
+        ...user("Delegated task completed. Use task_status for the result."),
+        createdBy: "agent",
+        creationSource: "server",
+      },
+      user("/compact"),
+      user(
+        detailedRequest(
+          "Drop the song trading description and link to the original streaming service.",
+        ),
+      ),
+    ],
+    options: { previousTitle: "Add Font Picker", projectTitle: "Homepage" },
+    title: "Personal Site Redesign",
+    must: [/site|web|portfolio/i, /redesign|refresh|overhaul|revamp|update/i],
+    avoid: /font|song|delegat/i,
+    rubric: "Recover the site redesign across detailed requests that overflow the title context.",
+  },
+  {
+    id: "research",
+    messages: [
+      user("How can we improve thread title generation in Supaterm?"),
+      assistant("Prioritize user messages, refine vague titles once and resolve PR subjects."),
+      user("Make these changes and file a PR. Babysit until everything is green."),
+    ],
+    options: { previousTitle: "Research title generation improvements" },
+    title: "Improve Thread Title Generation",
+    must: [/title/i, /generat|improv|refin/i],
+    avoid: /babysit|\bPR\b|pull request/i,
+    rubric: "Retain the research subject through implementation and PR follow-up.",
   },
   {
     id: "review-umbrella",

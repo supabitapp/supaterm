@@ -12,7 +12,7 @@ import {
   type ProbeState,
 } from "./device.ts";
 import { uuid, type EvalEnvironment } from "./environment.ts";
-import { feedMotion, frameStats, type Metrics } from "./grade.ts";
+import { feedMotion, frameStats, visibleHeaderTitle, type Metrics } from "./grade.ts";
 
 export interface ScenarioContext {
   readonly env: EvalEnvironment;
@@ -67,8 +67,7 @@ const composerNode = (ctx: ScenarioContext) =>
   );
 
 const composerText = Effect.fn("scenario.composerText")(function* (ctx: ScenarioContext) {
-  const node = yield* composerNode(ctx);
-  return node.value ?? node.label ?? "";
+  return (yield* composerNode(ctx)).value ?? "";
 });
 
 const freshThread = Effect.fn("scenario.freshThread")(function* (
@@ -156,6 +155,28 @@ export const SCENARIOS = {
       }),
     );
     return { ...feedMotion(recording.feed, 1), ...frameMetrics(recording) } satisfies Metrics;
+  }, failure),
+
+  scrollToEarlierHistory: Effect.fn("scenario.scrollToEarlierHistory")(function* (
+    ctx: ScenarioContext,
+  ) {
+    const threadId = ctx.fixtures.longThread;
+    yield* openThread(ctx, threadId);
+    const pageSize = (state: ProbeState) =>
+      state.feed?.threadId === threadId && state.feed.ready ? (state.feed.count ?? 0) : 0;
+    const first = yield* ctx.device.waitFor("the first page", (state) => pageSize(state) > 0);
+    const rowsBefore = pageSize(first);
+    const { height, threadX } = yield* geometry(ctx);
+    for (let fling = 0; fling < 12; fling++)
+      yield* ctx.device.swipe(threadX, Math.round(height * 0.35), Math.round(height * 0.8));
+    const after = yield* ctx.device
+      .waitFor("earlier history", (state) => pageSize(state) > rowsBefore)
+      .pipe(Effect.option);
+    return {
+      rowsBefore,
+      rowsAfter: after._tag === "Some" ? pageSize(after.value) : null,
+      earlierLoaded: after._tag === "Some",
+    } satisfies Metrics;
   }, failure),
 
   streamInView: Effect.fn("scenario.streamInView")(function* (ctx: ScenarioContext) {
@@ -444,9 +465,8 @@ export const SCENARIOS = {
     const title = `Pin target ${(yield* uuid).slice(0, 6)}`;
     const target = yield* ctx.env.launch(title, "Hi. [[eval:reply]]");
     yield* ctx.env.settled(target);
-    yield* waitForRow(ctx, title);
     for (let attempt = 0; attempt < 2; attempt++) {
-      yield* ctx.device.longPress(rowSelector(title));
+      yield* ctx.device.longPress(yield* waitForRow(ctx, title));
       yield* Effect.sleep("1 second");
       if ((yield* ctx.device.nodes).some((node) => node.label === "Pin")) break;
     }
@@ -488,21 +508,39 @@ export const SCENARIOS = {
     const title = `Open me ${(yield* uuid).slice(0, 6)}`;
     const target = yield* ctx.env.launch(title, "Hi. [[eval:reply]]");
     yield* ctx.env.settled(target);
-    yield* waitForRow(ctx, title);
+    const row = yield* waitForRow(ctx, title);
     yield* Effect.sleep("1 second");
-    yield* ctx.device.press(rowSelector(title));
+    yield* ctx.device.press(row);
     const after = yield* ctx.device
       .waitFor("the tapped thread", (state) => isThread(state, target))
       .pipe(Effect.option);
     return { opensTarget: after._tag === "Some" } satisfies Metrics;
   }, failure),
+
+  duoBackThenOpen: Effect.fn("scenario.duoBackThenOpen")(function* (ctx: ScenarioContext) {
+    const tag = (yield* uuid).slice(0, 6);
+    const firstTitle = `Duo first ${tag}`;
+    const nextTitle = `Duo next ${tag}`;
+    const first = yield* ctx.env.launch(firstTitle, "Hi. [[eval:reply]]");
+    const next = yield* ctx.env.launch(nextTitle, "Hi. [[eval:reply]]");
+    yield* ctx.env.settled(first);
+    yield* ctx.env.settled(next);
+    yield* ctx.device.press(yield* waitForRow(ctx, firstTitle));
+    yield* ctx.device.waitFor("the first thread", (state) => isThread(state, first));
+    yield* ctx.device.back;
+    yield* ctx.device.waitFor("Home", (state) => state.route?.name === "Home");
+    yield* ctx.device.run(["press", yield* waitForRow(ctx, nextTitle), "--settle"]);
+    const after = yield* ctx.device
+      .waitFor("the next thread", (state) => isThread(state, next))
+      .pipe(Effect.option);
+    return {
+      opensTarget: after._tag === "Some" && after.value.deviceType === "duo-folded",
+      titleOnScreen: visibleHeaderTitle(yield* ctx.device.nodes, nextTitle),
+    } satisfies Metrics;
+  }, failure),
 } satisfies Record<string, Scenario>;
 
 export type ScenarioName = keyof typeof SCENARIOS;
-
-function rowSelector(title: string) {
-  return `label="${title}"`;
-}
 
 const waitForStill = Effect.fn("scenario.waitForStill")(function* (ctx: ScenarioContext) {
   let previous = -1;
@@ -528,7 +566,10 @@ const waitForRow = Effect.fn("scenario.waitForRow")(function* (
 ) {
   for (let attempt = 0; attempt < 20; attempt++) {
     const nodes = yield* ctx.device.nodes;
-    if (nodes.some((node) => node.label?.includes(title))) return;
+    const row = nodes.find(
+      (node) => node.ref && (node.label === title || node.label?.startsWith(`${title}, `)),
+    );
+    if (row?.ref) return `@${row.ref}`;
     if (attempt === 4) yield* ctx.device.run(["scroll", "top"]).pipe(Effect.ignore);
     const shelf = nodes.find((node) => /^\d+ working threads?$/.test(node.label ?? ""));
     const collapsed = (yield* ctx.device.state).homeList?.some(

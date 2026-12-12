@@ -120,7 +120,7 @@ function scanTree() {
       editors.push({ value: props.value, expanded: props.chipsInert === false });
     if ("status" in props && "showScrollToEnd" in props) {
       const status = props.status as { kind?: string } | null;
-      floatingStatus = status?.kind ?? null;
+      floatingStatus = status?.kind ?? (props.agents ? "agents" : null);
     }
     if (homeList === null && Array.isArray(props.data) && "renderItem" in props) {
       const data = props.data as ReadonlyArray<{
@@ -190,6 +190,11 @@ function route() {
 }
 
 function snapshot() {
+  const { Platform } = require("react-native") as typeof import("react-native");
+  const { deriveDeviceType } =
+    require("../../lib/device-type") as typeof import("../../lib/device-type");
+  const { currentNativeLayoutMetrics } =
+    require("../../native/native-layout-metrics") as typeof import("../../native/native-layout-metrics");
   const scan = scanTree();
   const at = route();
   const threadId = typeof at?.params.threadId === "string" ? at.params.threadId : null;
@@ -216,6 +221,10 @@ function snapshot() {
   const shells = appAtomRegistry.get(environmentThreadShells.threadShellsAtom);
   const feed = visibleFeed(scan.feeds);
   return {
+    deviceType: deriveDeviceType({
+      isPad: Platform.OS === "ios" && Platform.isPad,
+      metrics: currentNativeLayoutMetrics(),
+    }),
     catalogReady: catalog.isReady,
     environments: [...catalog.entries.keys()],
     threads: Object.fromEntries(

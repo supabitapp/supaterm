@@ -1,3 +1,4 @@
+import type { ProbeState } from "./device.ts";
 import type { Check } from "./grade.ts";
 import type { ScenarioName } from "./scenarios.ts";
 
@@ -7,6 +8,7 @@ interface MobileBehaviorCase {
   readonly kind: "bad" | "guard" | "control";
   readonly experience: string;
   readonly scenario: ScenarioName;
+  readonly deviceType?: ProbeState["deviceType"];
   readonly key: string;
   readonly checks: ReadonlyArray<Check>;
 }
@@ -40,6 +42,16 @@ export const CASES: ReadonlyArray<MobileBehaviorCase> = [
       { metric: "movedPx", min: 300 },
       { metric: "teleports", equals: 0 },
     ],
+  },
+  {
+    id: "scroll-up-loads-earlier-history",
+    area: "scroll",
+    kind: "guard",
+    experience:
+      "Scrolling up a long thread stops at its first page instead of loading earlier turns.",
+    scenario: "scrollToEarlierHistory",
+    key: "earlierLoaded",
+    checks: [{ metric: "earlierLoaded", equals: true }],
   },
   {
     id: "streaming-stays-at-latest",
@@ -283,6 +295,19 @@ export const CASES: ReadonlyArray<MobileBehaviorCase> = [
       { metric: "beforeVisit", equals: "failed" },
       { metric: "afterVisit", equals: "ready" },
       { metric: "failurePreserved", equals: true },
+    ],
+  },
+  {
+    id: "folded-duo-back-opens-right-thread",
+    area: "wrong-thread",
+    kind: "guard",
+    experience: "On a folded iPhone Duo, after going back, the next thread opens off screen.",
+    scenario: "duoBackThenOpen",
+    key: "titleOnScreen",
+    deviceType: "duo-folded",
+    checks: [
+      { metric: "opensTarget", equals: true },
+      { metric: "titleOnScreen", equals: true },
     ],
   },
   {

@@ -39,9 +39,13 @@ const native = [
     description: "Run a shell command.",
     parameters: Schema.Struct({ cmd: Schema.String }),
   }),
+  Tool.make("request_user_input", {
+    description: "Ask the user to choose an option in a question card.",
+    parameters: Schema.Struct({ question: Schema.String, options: Schema.Array(Schema.String) }),
+  }),
   Tool.make("spawn_agent", {
     description: "Start a native subagent.",
-    parameters: Schema.Struct({ message: Schema.String }),
+    parameters: Schema.Struct({ message: Schema.String, model: Schema.optional(Schema.String) }),
   }),
   Tool.make("wait_agent", {
     description: "Wait for a native subagent.",
@@ -64,6 +68,7 @@ export const decoders = new Map(
     tool.name,
     Schema.decodeUnknownOption(
       Schema.toCodecJson(tool.parametersSchema as Schema.Codec<unknown, unknown>),
+      { onExcessProperty: "error" },
     ),
   ]),
 );

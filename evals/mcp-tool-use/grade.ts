@@ -13,6 +13,10 @@ export function step(tool: string, args: Args, result: unknown, checks: Args = a
 interface Scenario {
   id: string;
   prompt: string;
+  context?: string;
+  history?: Array<{ role: "user" | "assistant"; content: string }>;
+  rejectText?: RegExp;
+  unavailable?: string[];
   steps: ReturnType<typeof step>[];
   final: string;
   must?: RegExp[];
@@ -20,11 +24,13 @@ interface Scenario {
 }
 
 function matches(actual: unknown, expected: unknown): boolean {
+  if (typeof expected === "function") return expected(actual) === true;
   if (expected instanceof RegExp) return typeof actual === "string" && expected.test(actual);
   if (Array.isArray(expected))
     return (
       Array.isArray(actual) &&
-      expected.every((item) => actual.some((value) => matches(value, item)))
+      expected.length === actual.length &&
+      expected.every((item, index) => matches(actual[index], item))
     );
   if (Predicate.isObject(expected))
     return (
@@ -46,7 +52,19 @@ export function call(name: string, args: Args, id = "call"): Answer {
   };
 }
 
-export function scenario({ id, prompt, steps, final, must = [], avoid }: Scenario): Evaluation {
+export function scenario({
+  id,
+  prompt,
+  steps,
+  final,
+  must = [],
+  avoid,
+  context: setup,
+  history = [],
+  rejectText,
+  unavailable = [],
+}: Scenario): Evaluation {
+  const tools = definitions.filter((tool) => !unavailable.includes(tool.function.name));
   return {
     id,
     rubric: prompt,
@@ -57,13 +75,17 @@ export function scenario({ id, prompt, steps, final, must = [], avoid }: Scenari
     async run(model, complete) {
       const messages: Message[] = [
         { role: "system", content: context(model) },
+        ...(setup ? [{ role: "system" as const, content: setup }] : []),
+        ...history,
         { role: "user", content: prompt },
       ];
       const output: Answer[] = [];
       const fail = (reason: string) => ({ output, problems: [reason] });
       for (let index = 0; ; index++) {
-        const reply = await complete(messages, definitions);
+        const reply = await complete(messages, tools);
         output.push(reply);
+        if (rejectText?.test(reply.content ?? ""))
+          return fail(`Assistant message matched ${rejectText}`);
         const expected = steps[index];
         const calls = reply.tool_calls ?? [];
         const first = calls[0];
@@ -81,7 +103,7 @@ export function scenario({ id, prompt, steps, final, must = [], avoid }: Scenari
         if (name !== expected?.tool)
           return fail(`Expected ${expected?.tool ?? "end of turn"}, got ${name}`);
         const decode = decoders.get(name);
-        if (!decode) return fail(`Tool unavailable: ${name}`);
+        if (!decode || unavailable.includes(name)) return fail(`Tool unavailable: ${name}`);
         const decoded = Option.flatMap(parseArgs(raw), decode);
         if (Option.isNone(decoded)) return fail(`Invalid arguments for ${name}`);
         if (!matches(decoded.value, expected.checks)) return fail(`Wrong arguments for ${name}`);

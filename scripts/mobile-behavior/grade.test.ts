@@ -6,6 +6,7 @@ import {
   feedMotion,
   resultsFor,
   summarize,
+  visibleHeaderTitle,
   type SampleRow,
 } from "./grade.ts";
 
@@ -80,4 +81,15 @@ it("blocks incomplete guards and reports diagnostic failures alongside their bas
   const table = summarize({ cases, results, baseline, header: "Results" });
   expect(table).toContain("incomplete 0/1 (-) was pass 1/1 (ready)");
   expect(table).toContain("FAIL 0/1 (240)");
+});
+
+it("requires the selected thread title inside a visible navigation bar", () => {
+  const screen = { rect: { x: 0, y: 0, width: 390, height: 840 } };
+  const bar = { kind: "navigation-bar", rect: { x: 0, y: 48, width: 390, height: 44 } };
+  const title = { label: "Next", rect: { x: 40, y: 56, width: 80, height: 24 } };
+  const row = { ...title, rect: { ...title.rect, y: 122 } };
+  const hidden = { ...title, rect: { ...title.rect, x: 430 } };
+  const hiddenBar = { ...bar, rect: { ...bar.rect, x: 390 } };
+  expect(visibleHeaderTitle([screen, bar, row, hiddenBar, hidden], "Next")).toBe(false);
+  expect(visibleHeaderTitle([screen, bar, row, title], "Next")).toBe(true);
 });

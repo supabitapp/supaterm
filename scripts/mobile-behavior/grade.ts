@@ -1,4 +1,4 @@
-import type { FeedSample } from "./device.ts";
+import type { AxNode, FeedSample } from "./device.ts";
 
 export type Metrics = Readonly<Record<string, number | boolean | string | null>>;
 
@@ -42,6 +42,24 @@ export function frameStats(
     [`${prefix}MaxMs`]: round(sorted.at(-1)!),
     [`${prefix}DroppedPct`]: round((100 * dropped) / (gaps.length + dropped)),
   };
+}
+
+export function visibleHeaderTitle(nodes: ReadonlyArray<AxNode>, title: string) {
+  const screen = nodes[0]?.rect;
+  if (!screen) return false;
+  return nodes.some((node) => {
+    const rect = node.rect;
+    if (node.label !== title || !rect || rect.width <= 0 || rect.height <= 0) return false;
+    const inside = (bounds: NonNullable<AxNode["rect"]>) =>
+      rect.x >= bounds.x &&
+      rect.y >= bounds.y &&
+      rect.x + rect.width <= bounds.x + bounds.width &&
+      rect.y + rect.height <= bounds.y + bounds.height;
+    return (
+      inside(screen) &&
+      nodes.some((bar) => bar.kind === "navigation-bar" && bar.rect && inside(bar.rect))
+    );
+  });
 }
 
 const TELEPORT_PX = 400;

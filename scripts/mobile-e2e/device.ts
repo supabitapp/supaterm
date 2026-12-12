@@ -12,6 +12,18 @@ import {
   type AuditPlatform,
 } from "../mobile-audit/diff.ts";
 import { APP_ID, decodeSnapshot, type Snapshot, type SnapshotNode } from "./checks.ts";
+import { matchesDevice, type Profile } from "./poses.ts";
+
+const decodeCapabilities = Schema.decodeUnknownSync(
+  Schema.Struct({
+    device: Schema.Struct({
+      name: Schema.String,
+      kind: Schema.String,
+      model: Schema.optional(Schema.String),
+    }),
+  }),
+);
+const decodeTextSize = Schema.decodeUnknownSync(Schema.Struct({ category: Schema.String }));
 
 const decodeTarget = Schema.decodeOption(DeviceTarget);
 
@@ -76,6 +88,40 @@ export class Device {
       throw new Error(`${operation} failed (${code}). ${reason}`);
     }
     return response;
+  }
+
+  async prepare(profile: Profile) {
+    const { device } = decodeCapabilities((await this.agent("capabilities")).data);
+    if (
+      !["simulator", "emulator"].includes(device.kind) ||
+      ![device.name, device.model ?? ""].some((name) => matchesDevice(name, profile.device))
+    ) {
+      throw new Error(
+        `Expected a dedicated ${profile.device} simulator or emulator, got ${device.name} (${device.kind})`,
+      );
+    }
+    const textSize = profile.textSize ?? "large";
+    await this.agent("settings", "appearance", profile.appearance);
+    await this.agent("settings", "text-size", textSize);
+    const actual = decodeTextSize((await this.agent("settings", "text-size")).data);
+    if (actual.category !== textSize)
+      throw new Error(`Expected ${textSize} text, got ${actual.category}`);
+    if (profile.fold) await this.agent("fold", profile.fold);
+  }
+
+  async orient(landscape: boolean) {
+    let current = await this.snapshot();
+    for (const orientation of ["landscape-left", "portrait", "landscape-right"]) {
+      const { width, height } = current.snapshot.viewport;
+      if (width > height === landscape) return current;
+      await this.agent("orientation", orientation);
+      await this.agent("wait", "stable", "1000", "30000");
+      current = await this.snapshot();
+    }
+    const { width, height } = current.snapshot.viewport;
+    if (width > height !== landscape)
+      throw new Error(`Device did not rotate to ${landscape ? "landscape" : "portrait"}`);
+    return current;
   }
 
   async open(url?: string) {
