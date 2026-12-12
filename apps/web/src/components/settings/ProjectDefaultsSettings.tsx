@@ -573,6 +573,7 @@ export function AgentBrowserAccessRow() {
       }
       control={
         <Switch
+          hitArea="comfortable"
           aria-label={gt`Agent browser access`}
           mixed={mixed}
           checked={mixed ? false : settings.enableAgentBrowserAccess}
