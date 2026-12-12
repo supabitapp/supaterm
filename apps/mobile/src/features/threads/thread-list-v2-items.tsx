@@ -10,6 +10,7 @@ import {
   THREAD_LIST_V2_ROW_DIVIDER_CLASS_NAME,
   THREAD_LIST_V2_ROW_DIVIDERS,
   THREAD_LIST_V2_SCREEN_INSET_CLASS_NAME,
+  THREAD_LIST_V2_SIDEBAR_INSET_CLASS_NAME,
   selectedThreadRowColors,
   getThreadListV2NewBranchMenuTitle,
   getThreadListV2RowAppearance,
@@ -324,7 +325,7 @@ function ThreadListV2Section(props: {
   readonly label: string;
   readonly count?: number;
   readonly icon?: ReactNode;
-  readonly pane?: "screen" | "sidebar";
+  readonly pane: "screen" | "sidebar";
   readonly disclosure?: {
     readonly expanded: boolean;
     readonly disabled?: boolean;
@@ -340,7 +341,7 @@ function ThreadListV2Section(props: {
   const className = cn(
     "flex-row items-center gap-2.5",
     !props.disclosure && "mb-1.5 mt-4",
-    props.pane === "sidebar" ? "px-3" : THREAD_LIST_V2_SCREEN_INSET_CLASS_NAME,
+    sidebarPane ? THREAD_LIST_V2_SIDEBAR_INSET_CLASS_NAME : THREAD_LIST_V2_SCREEN_INSET_CLASS_NAME,
   );
   const content = (
     <>
@@ -393,7 +394,7 @@ function ThreadListV2Section(props: {
 
 const ThreadListV2SectionDivider = memo(function ThreadListV2SectionDivider(props: {
   readonly label: string;
-  readonly pane?: "screen" | "sidebar";
+  readonly pane: "screen" | "sidebar";
 }) {
   return <ThreadListV2Section {...props} />;
 });
@@ -403,7 +404,7 @@ type ThreadListV2ShelfHeaderProps = {
   readonly disabled?: boolean;
   readonly expanded: boolean;
   readonly onToggle: () => void;
-  readonly pane?: "screen" | "sidebar";
+  readonly pane: "screen" | "sidebar";
 };
 
 const TRIAGE_MENU_ACTION_IDS = new Set(["select", "mark-done", "snooze", "reopen", "unsnooze"]);
@@ -476,7 +477,7 @@ export const ThreadListV2GroupHeader = memo(function ThreadListV2GroupHeader(pro
   readonly expanded: boolean;
   readonly disabled?: boolean;
   readonly onToggle: (groupKey: string) => void;
-  readonly pane?: "screen" | "sidebar";
+  readonly pane: "screen" | "sidebar";
 }) {
   const gt = useGT();
   const { groupKey, onToggle, project } = props;
@@ -541,7 +542,7 @@ export const ThreadListV2DoneShelfHeader = memo(function ThreadListV2DoneShelfHe
 });
 
 export const ThreadListV2ShowMoreRow = memo(function ThreadListV2ShowMoreRow(props: {
-  readonly pane?: "screen" | "sidebar";
+  readonly pane: "screen" | "sidebar";
   readonly hiddenCount: number;
   /** Older done threads are loading, or their last read failed. */
   readonly state?: "loading" | "failed";
@@ -618,7 +619,7 @@ export const ThreadListV2PendingRow = memo(function ThreadListV2PendingRow(props
   readonly projectIconFallbacks: ReadonlyArray<EnvironmentProject> | undefined;
   readonly environmentLabel: string | null;
   readonly environmentMachine?: EnvironmentMachineKind;
-  readonly pane?: "screen" | "sidebar";
+  readonly pane: "screen" | "sidebar";
   readonly showPendingDivider: boolean;
   readonly showTrailingDivider?: boolean;
   readonly onSelectPendingTask: (pendingTask: PendingNewTask) => void;
@@ -931,7 +932,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
   readonly providerInstance: ThreadRowProviderInstance | null;
   readonly environmentLabel: string | null;
   readonly environmentMachine?: EnvironmentMachineKind;
-  readonly pane?: "screen" | "sidebar";
+  readonly pane: "screen" | "sidebar";
   readonly showTrailingDivider?: boolean;
   readonly selected?: boolean;
   readonly selectionMode?: boolean;
@@ -1934,7 +1935,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
           className={cn(
             THREAD_LIST_V2_ROW_CONTENT_CLASS_NAME,
             "min-h-[44px] flex-row items-center gap-2 py-2",
-            sidebarPane && "px-3",
+            sidebarPane && THREAD_LIST_V2_SIDEBAR_INSET_CLASS_NAME,
             !environmentConnected && "opacity-50",
           )}
         >
