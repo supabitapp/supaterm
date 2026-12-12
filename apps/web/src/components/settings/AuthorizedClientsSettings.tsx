@@ -14,6 +14,7 @@ import { useInlineConfirm } from "../../hooks/useInlineConfirm";
 import { useClientSettings } from "../../hooks/useSettings";
 import { cn } from "../../lib/utils";
 import { formatElapsedDurationLabel, formatExpiresInLabel } from "../../timestampFormat";
+import { CopyRelayInvitation } from "./CopyRelayInvitation";
 import { CreatePairingLinkDialog } from "./CreatePairingLinkDialog";
 import {
   canRevokeOtherClients,
@@ -275,16 +276,12 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
   const [copiedValue, setCopiedValue] = useState<string | null>(null);
   const { copyToClipboard, isCopied } = useCopyToClipboard<{
     value: string;
-    kind: "code" | "link" | "relay";
+    kind: "code" | "link";
   }>({
     onCopy: ({ value }) => setCopiedValue(value),
     onError: (error, { value, kind }) => {
       // Captured per attempt so concurrent copies cannot make the dialog
       // reveal a different value than the one that failed.
-      if (kind === "relay") {
-        toastManager.add({ type: "error", title: gt`Clipboard copy unavailable` });
-        return;
-      }
       setFailedCopyValue(value);
       setIsRevealDialogOpen(true);
       toastManager.add(
@@ -301,7 +298,7 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
     },
   });
 
-  const copyPairingValue = (value: string, kind: "code" | "link" | "relay") => {
+  const copyPairingValue = (value: string, kind: "code" | "link") => {
     copyToClipboard(value, { value, kind });
   };
 
@@ -368,15 +365,7 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
               <T>Share</T>
             </Button>
           ) : null}
-          {words && canCopyToClipboard ? (
-            <Button
-              size="xs"
-              variant="outline"
-              onClick={() => copyPairingValue(words.qrUrl, "relay")}
-            >
-              {isCopied && copiedValue === words.qrUrl ? gt`Copied` : gt`Copy for Supaterm`}
-            </Button>
-          ) : null}
+          {words ? <CopyRelayInvitation value={words.qrUrl} size="xs" /> : null}
           {qrPairingUrl && (canCopyToClipboard || relayInvitation) ? (
             <Button
               size="xs"

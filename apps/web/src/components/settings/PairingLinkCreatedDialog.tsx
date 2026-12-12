@@ -14,6 +14,7 @@ import {
 import { QRCodeSvg } from "../ui/qr-code";
 import { Textarea } from "../ui/textarea";
 import { toastManager } from "../ui/toast";
+import { CopyRelayInvitation } from "./CopyRelayInvitation";
 import type { PairingShare } from "./pairingUrls";
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { msg, T, useGT, useMessages } from "gt-react";
@@ -73,19 +74,10 @@ export function PairingLinkCreatedDialog({
       toastManager.add({
         type: "error",
         title: gt`Could not copy`,
-        description:
-          kind === "relay"
-            ? gt`Clipboard copy unavailable`
-            : gt`Select and copy the value shown above.`,
+        description: gt`Select and copy the value shown above.`,
       }),
   });
   const qrUrl = kind === "words" ? result.qrUrl : result.qrShareable ? value : undefined;
-  const copyLabel = {
-    words: gt`Copy words`,
-    code: gt`Copy code`,
-    link: gt`Copy link`,
-    relay: gt`Copy for Supaterm`,
-  }[kind];
   const instructions = () => {
     if (ended) return gt`This invitation has been used or closed.`;
     if (kind === "words") {
@@ -164,7 +156,9 @@ export function PairingLinkCreatedDialog({
           <Button size="comfortable" variant="outline" onClick={onClose}>
             <T context="closes the pairing dialog">Done</T>
           </Button>
-          {!ended ? (
+          {ended ? null : kind === "relay" ? (
+            <CopyRelayInvitation ref={copyButtonRef} value={value} size="comfortable" />
+          ) : (
             <Button
               ref={copyButtonRef}
               size="comfortable"
@@ -174,9 +168,17 @@ export function PairingLinkCreatedDialog({
               }
             >
               {isCopied ? <CheckIcon aria-hidden /> : <CopyIcon aria-hidden />}
-              <span aria-live="polite">{isCopied ? gt`Copied` : copyLabel}</span>
+              <span aria-live="polite">
+                {isCopied
+                  ? gt`Copied`
+                  : kind === "words"
+                    ? gt`Copy words`
+                    : kind === "code"
+                      ? gt`Copy code`
+                      : gt`Copy link`}
+              </span>
             </Button>
-          ) : null}
+          )}
         </DialogFooter>
       </DialogPopup>
     </Dialog>
