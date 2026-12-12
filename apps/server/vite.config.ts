@@ -33,8 +33,7 @@ if (!TELEMETRY_CHANNELS.includes(telemetryChannel)) {
 
 // tsdown's exe step refuses multi-chunk output (sourcemaps count), so build:exe packs separately.
 // "bundle" emits the embedded CLI. "1" builds dist-exe/supaterm from the bootstrap.
-// TEMPORARY one-time Node fix. Remove when fixed: https://github.com/nodejs/node/issues/67048
-// "bootstrap" stops at bin.mjs for scripts/cli.ts to inject (linux-arm64).
+// "bootstrap" stops at bin.mjs for Linux ARM64 injection with postject.
 const packMode = process.env.SUPATERM_PACK_EXE;
 const packBootstrap = packMode === "1" || packMode === "bootstrap";
 const packExecutable = packBootstrap || packMode === "bundle";
@@ -127,6 +126,9 @@ export default mergeConfig(
               // Node's SEA docs: `import()` does not work when useCodeCache is
               // true, and the server reaches several modules that way.
               seaConfig: {
+                ...(process.env.SUPATERM_SEA_EXECUTABLE
+                  ? { executable: process.env.SUPATERM_SEA_EXECUTABLE }
+                  : {}),
                 useCodeCache: false,
                 // The bootstrap loads the embedded CLI with require(esm).
                 execArgv: ["--require-module"],

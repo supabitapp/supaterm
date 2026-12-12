@@ -1,6 +1,5 @@
-// TEMPORARY one-time Node fix. Remove when fixed: https://github.com/nodejs/node/issues/67048
 import { describe, expect, it } from "@effect/vitest";
-import { assertLinuxArm64PageCompatibility } from "./linux-arm64-sea.ts";
+import { assertLinuxPageCompatibility } from "./linux-sea.ts";
 
 function elf(loads: Array<{ offset: bigint; address: bigint; size: bigint }>) {
   const bytes = new Uint8Array(64 + loads.length * 56);
@@ -24,30 +23,33 @@ function elf(loads: Array<{ offset: bigint; address: bigint; size: bigint }>) {
 describe("Linux ARM64 SEA page compatibility", () => {
   it("rejects the relocated SEA note from nightly 3512", () => {
     expect(() =>
-      assertLinuxArm64PageCompatibility(
+      assertLinuxPageCompatibility(
         elf([{ offset: 0x8faf000n, address: 0x1015d000n, size: 0x1003000n }]),
+        "arm64",
       ),
     ).toThrow(/64 KiB/);
   });
 
   it("accepts congruent offsets even with a smaller declared alignment", () => {
     expect(() =>
-      assertLinuxArm64PageCompatibility(
+      assertLinuxPageCompatibility(
         elf([
           { offset: 0n, address: 0x400000n, size: 0x10000n },
           { offset: 0x20000n, address: 0x420000n, size: 0x10000n },
         ]),
+        "arm64",
       ),
     ).not.toThrow();
   });
 
   it("rejects segments that share a 64 KiB page", () => {
     expect(() =>
-      assertLinuxArm64PageCompatibility(
+      assertLinuxPageCompatibility(
         elf([
           { offset: 0n, address: 0x400000n, size: 0x11000n },
           { offset: 0x11000n, address: 0x411000n, size: 0x1000n },
         ]),
+        "arm64",
       ),
     ).toThrow(/overlap/);
   });

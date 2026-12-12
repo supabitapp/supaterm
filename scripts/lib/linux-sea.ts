@@ -1,6 +1,3 @@
-// TEMPORARY one-time workaround for a Node --build-sea bug on Linux arm64.
-// It breaks kernels with 16 KiB or 64 KiB pages. Revert when Node ships a fix.
-// Node issue: https://github.com/nodejs/node/issues/67048
 import * as NodeModule from "node:module";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -34,8 +31,9 @@ const run = Effect.fn("LinuxArm64Sea.run")(function* (
   }
 });
 
-// Builds the SEA blob with `nodePath` and injects it into a copy of that Node with postject.
+// Node --build-sea breaks 16/64 KiB page kernels on ARM64. https://github.com/nodejs/node/issues/67048
 export const injectLinuxArm64Sea = Effect.fn("LinuxArm64Sea.inject")(function* (input: {
+  runtimePath: string;
   bundlePath: string;
   cliAssetDir: string;
   outputPath: string;
@@ -62,7 +60,7 @@ export const injectLinuxArm64Sea = Effect.fn("LinuxArm64Sea.inject")(function* (
     }),
   );
   yield* run(input.nodePath, ["--experimental-sea-config", configPath], input.verbose);
-  yield* fs.copyFile(input.nodePath, input.outputPath);
+  yield* fs.copyFile(input.runtimePath, input.outputPath);
   yield* fs.chmod(input.outputPath, 0o755);
   const require = NodeModule.createRequire(import.meta.url);
   yield* run(
@@ -79,17 +77,17 @@ export const injectLinuxArm64Sea = Effect.fn("LinuxArm64Sea.inject")(function* (
   );
 }, Effect.scoped);
 
-// Kernels map LOAD segments in whole pages. Checking at 64 KiB covers 4, 16, and 64 KiB kernels.
-export function assertLinuxArm64PageCompatibility(bytes: Uint8Array) {
+// Kernels map LOAD segments in whole pages. Checking ARM64 at 64 KiB covers 4, 16, and 64 KiB kernels.
+export function assertLinuxPageCompatibility(bytes: Uint8Array, arch: "arm64" | "x64") {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   if (
     bytes.length < 64 ||
     view.getUint32(0, false) !== 0x7f454c46 ||
     bytes[4] !== 2 ||
     bytes[5] !== 1 ||
-    view.getUint16(18, true) !== 183
+    view.getUint16(18, true) !== (arch === "arm64" ? 183 : 62)
   ) {
-    throw new Error("Expected a little-endian ELF64 ARM64 executable.");
+    throw new Error(`Expected a little-endian ELF64 ${arch} executable.`);
   }
   const tableOffset = Number(view.getBigUint64(32, true));
   const entrySize = view.getUint16(54, true);
@@ -102,7 +100,8 @@ export function assertLinuxArm64PageCompatibility(bytes: Uint8Array) {
   ) {
     throw new Error("Invalid ELF program header table.");
   }
-  const pageSize = 0x10000n;
+  const pageSize = arch === "arm64" ? 0x10000n : 0x1000n;
+  const pageLabel = `${pageSize / 1024n} KiB`;
   const ranges: Array<{ start: bigint; end: bigint }> = [];
   for (let index = 0; index < count; index++) {
     const header = tableOffset + index * entrySize;
@@ -111,13 +110,13 @@ export function assertLinuxArm64PageCompatibility(bytes: Uint8Array) {
     const address = view.getBigUint64(header + 16, true);
     const size = view.getBigUint64(header + 40, true);
     if (offset % pageSize !== address % pageSize) {
-      throw new Error(`ARM64 LOAD segment ${index} is incompatible with 64 KiB pages.`);
+      throw new Error(`${arch} LOAD segment ${index} is incompatible with ${pageLabel} pages.`);
     }
     if (size === 0n) continue;
     const start = address / pageSize;
     const end = (address + size + pageSize - 1n) / pageSize;
     if (ranges.some((range) => start < range.end && range.start < end)) {
-      throw new Error(`ARM64 LOAD segments overlap on a 64 KiB page (segment ${index}).`);
+      throw new Error(`${arch} LOAD segments overlap on a ${pageLabel} page (segment ${index}).`);
     }
     ranges.push({ start, end });
   }
