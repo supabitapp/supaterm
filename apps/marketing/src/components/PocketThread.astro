@@ -1,0 +1,187 @@
+---
+import { ArrowLeft, ArrowRight, Battery, CircleCheck, FileCode, GitBranch, Laptop, Wifi } from "@supaterm/icons/nodes";
+import Icon from "./Icon.astro";
+---
+
+<section class="phone" aria-label="Interactive example of a Supaterm mobile thread">
+  <div class="screen">
+    <div class="status" aria-hidden="true">
+      9:41 <span class="camera"></span>
+      <span><Icon icon={Wifi} /><Icon icon={Battery} /></span>
+    </div>
+    <header>
+      <div class="machine"><Icon icon={Laptop} /> Studio Mac <i></i></div>
+      <div class="project"><Icon icon={GitBranch} /> storefront / main</div>
+    </header>
+    <div id="example-thread">
+      <div class="conversation">
+        <p class="prompt">Make the checkout button mint green with rounder corners.</p>
+        <div class="author">
+          <img src="/harnesses/claude-ai-icon.svg" alt="" width="24" height="24" />
+          Claude Code
+        </div>
+        <p>Updated the color and set the corner radius to 24px.</p>
+        <div class="result"><Icon icon={CircleCheck} /> 12 tests passed</div>
+      </div>
+      <div class="patch">
+        <div class="filename"><Icon icon={FileCode} /> Button.css <span>+2</span><span>−2</span></div>
+        <div class="code">
+          <div class="context">.checkout &#123;</div>
+          <div class="remove">− background: #ffb78e;</div>
+          <div class="remove full">− border-radius: 6px;</div>
+          <div class="add">+ background: #adf0c8;</div>
+          <div class="add full">+ border-radius: 24px;</div>
+          <div class="context">  color: #182b23;</div>
+          <div class="context">&#125;</div>
+        </div>
+      </div>
+    </div>
+    <button type="button" aria-controls="example-thread" aria-expanded="false">
+      <span>View diff <Icon icon={ArrowRight} /></span>
+      <span><Icon icon={ArrowLeft} /> Back to thread</span>
+    </button>
+  </div>
+</section>
+
+<script>
+  const toggle = document.querySelector<HTMLButtonElement>(".phone button")!;
+  toggle.addEventListener("click", () => {
+    toggle.setAttribute("aria-expanded", String(toggle.getAttribute("aria-expanded") !== "true"));
+  });
+</script>
+
+<style>
+  .phone {
+    position: absolute;
+    container-type: inline-size;
+    width: 51%;
+    aspect-ratio: 0.51;
+    right: 6.8%;
+    top: 4%;
+    transform: rotate(7deg);
+    border-radius: 16% / 8.2%;
+    background: linear-gradient(120deg, #17211e, #84908a 11%, #343b38 25%, #121513 73%, #717e76 92%, #242b27);
+    box-shadow: inset 0 0 0 1px #18201c, inset 0 0 0 3px #ffffff40, 0 1px 0 1px #373f3a,
+      2px 4px 0 1px #18201c, 3px 8px 8px #133a2924, 10px 28px 34px -12px #133a2942, 20px 56px 70px -28px #103d2b3d;
+  }
+  .phone::before, .phone::after {
+    content: "";
+    position: absolute;
+    background: #39403b;
+    width: 1.3%;
+    height: 10%;
+    top: 29%;
+    right: -1%;
+    border-radius: 0 2px 2px 0;
+  }
+  .phone::before {
+    left: -1%;
+    height: 6.5%;
+    top: 23%;
+    border-radius: 2px 0 0 2px;
+    box-shadow: 0 16cqw #39403b;
+  }
+  .screen {
+    position: absolute;
+    inset: 1.9% 3.7%;
+    border-radius: 12.5cqw;
+    display: flex;
+    flex-direction: column;
+    background: #191a1d;
+    box-shadow: 0 0 0 2.25cqw #050606;
+    font-size: 4.65cqw;
+    line-height: 1.42;
+    letter-spacing: -0.012em;
+    color: #fafafa;
+    padding: 0 5.6cqw;
+    -webkit-font-smoothing: antialiased;
+  }
+  .screen::after {
+    content: "";
+    width: 36%;
+    border-radius: 20px;
+    height: 1.2cqw;
+    background: #f7f7fa;
+    margin: 5.4cqw auto 2.5cqw;
+  }
+  .screen :global(svg), .author img { width: 1.32em; height: 1.32em; }
+  .status, .status span, .machine, .project, .author, .result, .filename, button span {
+    display: flex;
+    align-items: center;
+    gap: 0.45em;
+  }
+  .status {
+    font-weight: 600;
+    padding-inline: 3cqw 1.7cqw;
+    font-size: 0.9em;
+    height: 12.5cqw;
+    justify-content: space-between;
+  }
+  .status span { gap: 0.24em; }
+  .camera {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #050606;
+    border-radius: 99px;
+    height: 7.5cqw;
+    width: 28cqw;
+  }
+  header {
+    padding-block: 3.6cqw 4.8cqw;
+    border-bottom: 1px solid #ffffff1c;
+  }
+  .machine { font-size: 1.13em; font-weight: 600; }
+  i { background: #80e4a2; width: 0.45em; height: 0.45em; border-radius: 50%; }
+  .project, .filename, .code { font: 400 0.8em/1.5 var(--font-mono); }
+  .project { margin-top: 1.3cqw; color: #bbbdc3; }
+  #example-thread { flex: 1; display: flex; flex-direction: column; justify-content: space-evenly; }
+  .prompt {
+    width: 90%;
+    margin-left: auto;
+    padding: 3.7cqw 4.2cqw;
+    border-radius: 5.5cqw 5.5cqw 1.5cqw 5.5cqw;
+    background: #33363a;
+  }
+  .author { font-weight: 600; margin: 7cqw 0 2.5cqw; }
+  .result { font-size: 0.88em; color: #93e6b8; margin-top: 3.3cqw; }
+  .patch { border: 1px solid #ffffff21; border-radius: 3.8cqw; overflow: hidden; }
+  .filename { background: #252629; padding: 3.4cqw; }
+  .filename span:first-of-type { margin-left: auto; color: #93e6b8; }
+  .filename span:last-child { color: #ffa299; }
+  .code { padding: 1.8cqw 0; font-size: 0.79em; }
+  .code div { padding: 0.8cqw 3.4cqw; white-space: pre; }
+  .remove { color: #ffb4ad; background: #472c30; }
+  .add { color: #a8edc1; background: #203e32; }
+  .context { color: #c1c4ca; }
+  button {
+    background: #adf0c8;
+    color: #122e20;
+    font-weight: 600;
+    border-radius: 99px;
+    min-height: max(44px, 13.8cqw);
+    transition: transform 150ms ease-out, background-color 150ms ease-out;
+  }
+  button span { justify-content: center; }
+  button:active { transform: scale(0.97); }
+  button:focus-visible { outline-color: white; }
+  @media (hover: hover) { button:hover { background: #ccfbdc; } }
+  button[aria-expanded="false"] span:last-child,
+  button[aria-expanded="true"] span:first-child,
+  .screen:has([aria-expanded="true"]) .conversation,
+  .screen:has([aria-expanded="false"]) :is(.context, .full) {
+    display: none;
+  }
+  .screen:has([aria-expanded="true"]) .code { font-size: 4.3cqw; line-height: 2.1; }
+  @media (max-width: 780px) {
+    .phone { right: 4.5%; width: 56%; }
+  }
+  @container (max-width: 265px) {
+    .screen { font-size: 5.45cqw; line-height: 1.32; }
+    .code { font-size: 4.3cqw; }
+    .prompt { width: 94%; }
+    .author { margin-top: 4cqw; }
+    .status { font-size: 4.5cqw; }
+    button { font-size: 6.1cqw; }
+  }
+</style>

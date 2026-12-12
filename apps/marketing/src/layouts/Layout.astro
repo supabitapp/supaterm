@@ -35,7 +35,7 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#090e27" />
+    <meta name="theme-color" content="#f1f8ee" />
     <meta name="description" content={description} />
     <link rel="canonical" href={canonicalUrl} />
     <meta property="og:type" content="website" />
@@ -73,13 +73,14 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
           <Image src={appIcon} alt="" width={46} height={46} densities={[1, 2, 3]} loading="eager" />
           Supaterm
         </a>
+        <a href="/#relay" class="pair-link">How it works</a>
         <a href="/docs">Docs</a>
         <a class="studio-link" href="/studio">Studio</a>
         <a href={GITHUB_REPOSITORY_URL} target="_blank" rel="noopener noreferrer">
           GitHub <Icon icon={ArrowUpRight} size={15} />
         </a>
         <a href="/download" class="nav-download" aria-label="Download Supaterm">
-          <span>Download</span><Icon icon={Download} />
+          <Icon icon={Download} /><span>Download</span>
         </a>
       </nav>
 
@@ -121,19 +122,22 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
 
 <style is:global>
   :root {
-    color-scheme: dark;
-    --bg: #070a17;
-    --fg: #faf9f4;
-    --fg-muted: #c3c9dc;
-    --fg-dim: #a0a9c2;
-    --fg-faint: #8791ac;
-    --border: rgb(194 205 255 / 14%);
-    --border-strong: rgb(194 205 255 / 28%);
-    --accent: #ffeb78;
+    color-scheme: light;
+    --bg: #f1f8ee;
+    --paper: #fcfdf7;
+    --fg: #102f25;
+    --fg-muted: #3f5c50;
+    --fg-dim: #50685d;
+    --fg-faint: #596f64;
+    --border: rgb(17 64 42 / 14%);
+    --border-strong: rgb(17 64 42 / 28%);
+    --accent: #067653;
+    --mint: #c9efda;
+    --font-serif: Georgia, "Times New Roman", serif;
     --font-sans: "DM Sans", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
     --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, monospace;
     --nav-height: 88px;
-    --gutter: clamp(20px, 7vw, 96px);
+    --gutter: clamp(20px, 6.6vw, 112px);
   }
 
   * {
@@ -186,7 +190,7 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
 
   .display {
     font-weight: 600;
-    letter-spacing: -0.035em;
+    letter-spacing: -0.038em;
     line-height: 1.06;
   }
 
@@ -194,11 +198,11 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
     font-size: clamp(42px, 6vw, 76px);
     line-height: 1.06;
     font-weight: 600;
-    letter-spacing: -0.035em;
+    letter-spacing: -0.038em;
   }
 
   .container {
-    width: min(1120px, 100% - 2 * var(--gutter));
+    width: min(1240px, 100% - 2 * var(--gutter));
     margin-inline: auto;
   }
 
@@ -211,13 +215,13 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
     font-weight: 600;
     font-size: 14px;
     padding: 10px 16px;
-    border-radius: 9px;
+    border-radius: 100px;
     transition: transform 150ms ease-out, background-color 150ms ease-out;
   }
 
   .btn-primary {
-    background: var(--accent);
-    color: var(--bg);
+    background: var(--fg);
+    color: white;
   }
 
   .btn-ghost {
@@ -225,12 +229,12 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
   }
 
   .btn-lg {
-    padding: 14px 21px;
+    padding: 16px 25px;
     font-size: 16px;
   }
 
   @media (hover: hover) {
-    .btn-primary:hover { background: color-mix(in oklch, var(--accent) 76%, white); }
+    .btn-primary:hover { background: var(--accent); }
     .btn-ghost:hover { background: var(--border); }
   }
 
@@ -274,6 +278,7 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
     position: relative;
     z-index: 1;
     height: var(--nav-height);
+    border-bottom: 1px solid var(--border);
     gap: clamp(22px, 2.6vw, 38px);
     font-weight: 500;
     font-size: 15px;
@@ -294,14 +299,14 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
 
   .nav .nav-download {
     gap: 9px;
-    padding-inline: 16px;
-    border-radius: 9px;
-    border: 1px solid rgb(255 255 255 / 32%);
-    background: rgb(7 10 23 / 26%);
+    padding-inline: 20px;
+    border-radius: 100px;
+    border: 1px solid var(--border-strong);
     transition: background-color 150ms ease-out;
   }
 
   footer {
+    background: #e1f2e5;
     border-top: 1px solid var(--border);
     color: var(--fg-dim);
     font-size: 14px;
@@ -327,7 +332,7 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
   }
 
   @media (max-width: 720px) {
-    .nav .studio-link { display: none; }
+    .nav .studio-link, .nav .pair-link { display: none; }
     .nav { gap: 18px; font-size: 14px; }
     .brand, .nav .brand { font-size: 20px; gap: 4px; }
     .brand img { width: 39px; height: 39px; }
@@ -337,7 +342,7 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
   }
 
   @media (max-width: 540px) {
-    .nav .nav-download { width: 44px; justify-content: center; padding: 0; }
+    .nav .nav-download { width: 44px; justify-content: center; padding: 0; background: var(--fg); color: white; }
     .nav-download span { display: none; }
   }
 

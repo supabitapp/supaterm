@@ -21,7 +21,13 @@ import { RELEASES_URL } from "../lib/releases";
       }
     </script>
     <header class="download-head container">
-      <h1 class="page-title">Download Supaterm</h1>
+      <h1 class="page-title">Download <em>Supaterm.</em></h1>
+      <div class="mobile-install" id="mobile">
+        <h2><Icon icon={Smartphone} size={22} /> iOS and Android</h2>
+        <StoreBadges />
+        <a href="/docs/remote-access">How to pair your phone</a>
+      </div>
+      <p>Choose a release for the computer running your agents.</p>
       <div class="channel-toggle" role="tablist" aria-label="Release channel">
         <button type="button" role="tab" aria-controls="platforms" data-channel="stable" aria-selected="true">
           <Image src={iconStable} alt="" width={30} height={30} densities={[1, 2]} loading="eager" />Stable
@@ -103,14 +109,6 @@ import { RELEASES_URL } from "../lib/releases";
           On ARM? Download the arm64 <a data-asset="arm64.deb" href={RELEASES_URL}>.deb</a> or{" "}
           <a data-asset="arm64.AppImage" href={RELEASES_URL}>AppImage</a>.
         </p>
-      </section>
-
-      <section class="platform-section">
-        <div class="platform-header">
-          <Icon icon={Smartphone} size={24} />
-          <h2 class="platform-name">iOS and Android</h2>
-        </div>
-        <StoreBadges />
       </section>
 
       <section class="platform-section">
@@ -230,33 +228,43 @@ import { RELEASES_URL } from "../lib/releases";
 </script>
 
 <style>
-  .download-page[data-channel="nightly"] { --accent: #e99bff; }
+  .download-page[data-channel="nightly"] { --accent: #754590; --mint: #efdefb; }
 
   .download-head {
-    padding-block: clamp(52px, 7vw, 100px) 48px;
-    display: flex;
+    padding-block: clamp(48px, 5vw, 80px) 42px;
+    display: grid;
+    grid-template-columns: auto 1fr auto;
     align-items: center;
-    flex-wrap: wrap;
     gap: 20px;
   }
 
-  .download-page[data-channel="nightly"] .download-head::before {
-    content: "";
-    position: absolute;
-    inset: 0 0 auto;
-    z-index: -1;
-    height: clamp(390px, 33vw, 510px);
-    background: url("/nightly-sky.svg") center / cover;
-    mask-image: linear-gradient(black, transparent);
+  h1, .download-head p { grid-column: 1 / 3; }
+  h1 em { font-family: var(--font-serif); font-weight: 400; color: var(--accent); }
+  .download-head p { color: var(--fg-muted); font-size: 18px; margin-bottom: 12px; }
+  .mobile-install {
+    display: grid;
+    justify-items: start;
+    grid-area: 1 / 3 / 4;
+    gap: 18px;
+    padding: 28px 32px;
+    background: var(--mint);
+    border-radius: 24px;
+    scroll-margin-top: 20px;
   }
-
-  h1 { width: 100%; }
+  .mobile-install h2 { display: flex; align-items: center; gap: 8px; font-size: 20px; letter-spacing: -0.02em; }
+  .mobile-install a { font-size: 15px; text-decoration: underline; text-underline-offset: 4px; }
+  #changelog-link { justify-self: start; }
+  @media (max-width: 1020px) {
+    .download-head { display: flex; flex-wrap: wrap; }
+    .download-head p, h1 { width: 100%; }
+    .mobile-install { display: flex; flex-wrap: wrap; align-items: center; width: 100%; padding: 20px; margin-block: 6px 18px; }
+  }
 
   .channel-toggle {
     display: flex;
     padding: 4px;
     border: 1px solid var(--border-strong);
-    border-radius: 12px;
+    border-radius: 30px;
     background: var(--bg);
   }
 
@@ -266,7 +274,7 @@ import { RELEASES_URL } from "../lib/releases";
     justify-content: center;
     gap: 6px;
     padding: 7px 14px 7px 9px;
-    border-radius: 8px;
+    border-radius: 25px;
     color: var(--fg-muted);
     font-weight: 500;
   }
@@ -274,8 +282,8 @@ import { RELEASES_URL } from "../lib/releases";
   .channel-toggle button:hover { color: var(--fg); }
   .download-page[data-channel="stable"] button[data-channel="stable"],
   .download-page[data-channel="nightly"] button[data-channel="nightly"] {
-    background: var(--border);
-    color: var(--accent);
+    background: var(--mint);
+    color: var(--fg);
   }
 
   #changelog-link {
@@ -335,11 +343,12 @@ import { RELEASES_URL } from "../lib/releases";
     color: var(--accent);
     padding: 16px 20px;
     border-radius: 10px;
-    background: rgb(184 197 255 / 7%);
+    background: var(--paper);
+    box-shadow: 0 0 0 1px var(--border), 0 3px 5px rgb(15 62 40 / 4%);
     transition: background-color 150ms ease-out;
   }
 
-  .download-card:hover { background: var(--border); }
+  .download-card:hover { background: var(--mint); }
   .download-card:active { background: var(--border-strong); }
   .card-text { display: grid; gap: 2px; }
   .card-arch { color: var(--fg); font-weight: 500; }
@@ -359,7 +368,6 @@ import { RELEASES_URL } from "../lib/releases";
 
   @media (max-width: 760px) {
     .download-head { padding-block: 44px 32px; gap: 8px 16px; }
-    .download-page[data-channel="nightly"] .download-head::before { background-position: 75% center; opacity: 0.52; }
     h1 { margin-bottom: 14px; }
     .platform-section { grid-template-columns: minmax(0, 1fr); padding-block: 24px; }
     .platform-section > :not(.platform-header) { grid-column: 1; }
