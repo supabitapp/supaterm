@@ -1151,7 +1151,10 @@ describe("RpcSessionFactory", () => {
     "suppresses client Ping frames during active traffic while preserving idle pings and timeout",
     () =>
       Effect.gen(function* () {
-        const { factory, sockets } = yield* makeFactory();
+        const diagnostics: RpcSession.SocketDiagnostic[] = [];
+        const { factory, sockets } = yield* makeFactory({
+          observeSocket: () => (event) => diagnostics.push(event),
+        });
         const session = yield* factory.connect(PREPARED);
         const readyFiber = yield* Effect.forkChild(session.ready);
         const closedFiber = yield* Effect.forkChild(Effect.flip(session.closed));
@@ -1168,6 +1171,7 @@ describe("RpcSessionFactory", () => {
           yield* TestClock.adjust(0);
         }
         expect(sentPings()).toHaveLength(0);
+        expect(diagnostics).toEqual([]);
 
         yield* TestClock.adjust("5 seconds");
         expect(sentPings()).toHaveLength(1);
@@ -1182,6 +1186,7 @@ describe("RpcSessionFactory", () => {
           detail:
             "Test environment stopped responding for 15s. It may be overloaded, asleep, or off the network.",
         });
+        expect(diagnostics.map((event) => event.type)).toEqual(["ping", "ping", "ping-timeout"]);
       }),
   );
 

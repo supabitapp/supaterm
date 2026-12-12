@@ -7,14 +7,21 @@ import { IrohEvent } from "@supaterm/shared/iroh/protocol";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { requireOptionalNativeModule } from "expo";
+import { logDiagnostic } from "./diagnosticLog";
 
 interface IrohNativeEvents {
+  readonly onNetworkChange: (event: {
+    readonly session: number;
+    readonly source: "path" | "foreground";
+    readonly sentAtMs: number;
+  }) => void;
   readonly onEvent: (event: { readonly session: number; readonly json: string }) => void;
   /** The native side ended the session: the app stayed in the background, or a newer session replaced it. */
   readonly onExit: (event: { readonly session: number }) => void;
 }
 
 export interface IrohNativeModule {
+  readonly reportsNetworkChanges?: boolean;
   addListener<Name extends keyof IrohNativeEvents>(
     event: Name,
     listener: IrohNativeEvents[Name],
@@ -24,6 +31,9 @@ export interface IrohNativeModule {
   send(session: number, command: string): boolean;
   stop(session: number): void;
 }
+
+let activeSession: number | undefined;
+export const currentIrohSession = () => activeSession;
 
 const decodeEvent = Schema.decodeUnknownOption(Schema.fromJsonString(IrohEvent));
 
@@ -36,6 +46,7 @@ const connectIrohNative =
     const exit = () => {
       if (!open) return;
       open = false;
+      if (session === activeSession) activeSession = undefined;
       for (const subscription of subscriptions) subscription.remove();
       onExit();
     };
@@ -45,11 +56,29 @@ const connectIrohNative =
         if (event.session === session) Option.map(decodeEvent(event.json), onEvent);
       }),
       native.addListener("onExit", (event) => {
-        if (event.session === session) exit();
+        if (event.session !== session) return;
+        logDiagnostic("iroh.exited", { transport: session });
+        exit();
       }),
     ];
+    if (native.reportsNetworkChanges) {
+      subscriptions.push(
+        native.addListener("onNetworkChange", (event) => {
+          if (event.session !== session) return;
+          logDiagnostic("iroh.networkChange", {
+            transport: session,
+            source: event.source,
+            dispatchMs: Math.max(0, Math.round(Date.now() - event.sentAtMs)),
+          });
+        }),
+      );
+    }
     session = native.start();
     if (session === 0) exit();
+    else {
+      activeSession = session;
+      logDiagnostic("iroh.started", { transport: session });
+    }
     return {
       send: (command) => {
         if (open) native.send(session, JSON.stringify(command));

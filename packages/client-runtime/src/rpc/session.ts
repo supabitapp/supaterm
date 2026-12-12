@@ -8,6 +8,7 @@ import {
   WsSubscribeServerConfigRpc,
   WS_METHODS,
 } from "@supaterm/contracts";
+import type { RelayVia } from "@supaterm/shared/relay/loopbackPool";
 import { KEYBINDINGS_DEFAULTS_DIGEST } from "@supaterm/shared/keybindings";
 import {
   DEFAULT_SOCKET_ACK_WINDOW,
@@ -40,6 +41,7 @@ import * as Socket from "effect/socket/Socket";
 import { msg } from "gt-i18n";
 
 import { makeWsRpcProtocolClient, PING_TIMEOUT, type WsRpcProtocolClient } from "./protocol.ts";
+import type { ConnectionRouteKind } from "../connection/routes.ts";
 import { UNRESPONSIVE_HOST_HINT } from "../errors/network.ts";
 import { translatableDetail } from "../errors/translatable.ts";
 import type {
@@ -79,6 +81,7 @@ function withIdleOnlyClientPings(
   options: {
     readonly pingInterval: Duration.Duration;
     readonly pingTimeout: Duration.Duration;
+    readonly onPing: () => void;
     readonly onPingTimeout: () => void;
   },
 ): Socket.Socket {
@@ -135,6 +138,7 @@ function withIdleOnlyClientPings(
             yield* Effect.sleep(Duration.nanos(nextPingAt - now));
             continue;
           }
+          options.onPing();
           firstPingSentNanos = now;
           lastPingSentNanos = now;
           yield* writer.write(CLIENT_PING_FRAME).pipe(Effect.ignore);
@@ -161,7 +165,35 @@ function withIdleOnlyClientPings(
   });
 }
 
+export type SocketDiagnostic =
+  | {
+      readonly type: "probe" | "escalation";
+      readonly trigger: string;
+      readonly generation: number;
+      readonly routeKind: ConnectionRouteKind | undefined;
+      readonly route: RelayVia | undefined;
+      readonly budgetMs: number;
+      readonly checksHost: boolean;
+    }
+  | { readonly type: "ping" | "ping-timeout" | "probe-sent" | "host-check" }
+  | { readonly type: "probe-reply"; readonly serverTimeMs: number }
+  | { readonly type: "host-result"; readonly result: "answered" | "silent" | "unchecked" }
+  | {
+      readonly type: "finished";
+      readonly outcome:
+        | "answered"
+        | "failed"
+        | "timeout"
+        | "silent"
+        | "replaced"
+        | "interrupted"
+        | "background";
+    };
+
+type SocketObserver = (event: SocketDiagnostic) => void;
+
 export interface RpcSession {
+  readonly diagnose?: SocketObserver | undefined;
   readonly client: WsRpcProtocolClient;
   readonly initialConfig: Effect.Effect<ServerConfig, ConnectionAttemptError>;
   readonly configChanges: Stream.Stream<ServerConfig>;
@@ -180,6 +212,7 @@ export interface RpcSession {
 }
 
 export interface RpcSessionOptions {
+  readonly observeSocket?: (environmentId: string, socket: Socket.WebSocketLike) => SocketObserver;
   readonly omitKeybindings?: boolean;
   readonly keybindingsOverridesOnly?: boolean;
   readonly sparseSettings?: boolean;
@@ -398,8 +431,10 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
     // from this session's one socket.
     let inboundFrames = 0;
     let awaitingReply = false;
-    const countingWebSocketConstructor: typeof webSocketConstructor = (url, options) => {
-      const socket = webSocketConstructor(url, options);
+    let diagnose: SocketObserver | undefined;
+    const countingWebSocketConstructor: typeof webSocketConstructor = (url, config) => {
+      const socket = webSocketConstructor(url, config);
+      diagnose = options.observeSocket?.(connection.environmentId, socket);
       socket.addEventListener("message", () => {
         inboundFrames += 1;
         awaitingReply = false;
@@ -417,8 +452,10 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
         return withIdleOnlyClientPings(socket, clock, {
           pingInterval,
           pingTimeout: PING_TIMEOUT_DURATION,
+          onPing: () => diagnose?.({ type: "ping" }),
           onPingTimeout: () => {
             pingTimedOut = true;
+            diagnose?.({ type: "ping-timeout" });
           },
         });
       }),
@@ -472,7 +509,7 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
                 if (SOCKET_BYTE_WINDOWED_STREAMS.has(request.tag)) {
                   byteWindowedRequests.add(id);
                 }
-                return protocol.send(clientId, request, transferables).pipe(
+                const send = protocol.send(clientId, request, transferables).pipe(
                   Effect.onError(() =>
                     Effect.sync(() => {
                       byteWindowedRequests.delete(id);
@@ -480,6 +517,11 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
                     }),
                   ),
                 );
+                return diagnose && request.tag === WS_METHODS.serverProbe
+                  ? send.pipe(
+                      Effect.tap(() => Effect.sync(() => diagnose?.({ type: "probe-sent" }))),
+                    )
+                  : send;
               }
               if (request._tag === "Interrupt") {
                 const id = String(request.requestId);
@@ -855,8 +897,10 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
             Effect.mapError(mapRpcError),
           );
           if (result.serverTime !== undefined) {
+            const serverTimeMs = Date.parse(result.serverTime);
+            diagnose?.({ type: "probe-reply", serverTimeMs });
             recordServerClock(connection.environmentId, {
-              serverTimeMs: Date.parse(result.serverTime),
+              serverTimeMs,
               requestedAtMs,
               receivedAtMs: yield* Clock.currentTimeMillis,
             });
@@ -868,6 +912,7 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
 
     const opened = Deferred.await(connected).pipe(Effect.raceFirst(Deferred.await(disconnected)));
     return {
+      diagnose: options.observeSocket ? (event) => diagnose?.(event) : undefined,
       client: protocolClient,
       initialConfig,
       configChanges,

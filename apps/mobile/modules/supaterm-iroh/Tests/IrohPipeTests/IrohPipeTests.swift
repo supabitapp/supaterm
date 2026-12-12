@@ -72,7 +72,7 @@ final class IrohPipeTests: XCTestCase {
 
     XCTAssertFalse(pipe.send(session: session, command: "not json"))
     XCTAssertFalse(pipe.send(session: session + 1, command: #"{"type":"network.change"}"#))
-    pipe.networkChanged()
+    XCTAssertEqual(pipe.networkChanged(), session)
 
     pipe.stop(session: session)
     XCTAssertFalse(pipe.send(session: session, command: #"{"type":"network.change"}"#))
@@ -105,7 +105,7 @@ final class IrohPipeTests: XCTestCase {
     XCTAssertEqual(pipe.start(), 0)
     XCTAssertFalse(pipe.send(session: session, command: #"{"type":"network.change"}"#))
 
-    pipe.resume()
+    XCTAssertNil(pipe.resume())
     let resumed = pipe.start()
     XCTAssertGreaterThan(resumed, session)
     wait(for: [recorder.expect("hello", from: resumed)], timeout: 10)

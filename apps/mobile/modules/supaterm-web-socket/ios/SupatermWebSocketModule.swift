@@ -109,10 +109,10 @@ public final class SupatermWebSocketModule: Module {
       guard let self else { return }
       switch result {
       case .success(.string(let text)):
-        self.sendEvent("message", ["id": connection.id, "text": text])
+        self.sendEvent("message", ["id": connection.id, "text": text, "receivedAtMs": Date().timeIntervalSince1970 * 1000])
         self.receive(on: connection, task: task)
       case .success(.data(let data)):
-        self.sendEvent("message", ["id": connection.id, "data": data])
+        self.sendEvent("message", ["id": connection.id, "data": data, "receivedAtMs": Date().timeIntervalSince1970 * 1000])
         self.receive(on: connection, task: task)
       case .success:
         self.receive(on: connection, task: task)

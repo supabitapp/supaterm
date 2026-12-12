@@ -1,6 +1,10 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Socket from "effect/socket/Socket";
+import { createLogger } from "react-native-nitro-loggerkit";
+import { createMemoryTransport } from "react-native-nitro-loggerkit/memory";
+import { observeSocket } from "../connection/diagnostics";
+import { configureDiagnosticLog } from "../lib/diagnosticLog";
 import { vi } from "vite-plus/test";
 
 vi.mock("expo", () => ({ requireOptionalNativeModule: () => null }));
@@ -32,6 +36,61 @@ function setup() {
 }
 
 describe("NativeWebSocket", () => {
+  it("exports one bounded probe summary without frame, host or close text", async () => {
+    const transport = createMemoryTransport();
+    const logger = createLogger({ level: "trace", transports: [{ transport }] });
+    const { socket, emit, id } = setup();
+    const observe = observeSocket("private environment", socket);
+    const clock = vi.spyOn(Date, "now").mockReturnValue(1000);
+    try {
+      configureDiagnosticLog(logger, "info");
+      emit("open", { id });
+      observe({
+        type: "probe",
+        generation: 4,
+        routeKind: "relay",
+        route: "iroh-direct",
+        trigger: "short-resume",
+        budgetMs: 15000,
+        checksHost: false,
+      });
+      observe({ type: "probe-sent" });
+      emit("message", { id, text: "private message", receivedAtMs: 500 });
+      emit("message", { id, data: new Uint8Array([42]), receivedAtMs: 1000 });
+      observe({ type: "finished", outcome: "answered" });
+      emit("close", { id, code: 1000, reason: "private reason", wasClean: true });
+      await logger.flush();
+      const records = transport
+        .getRecords()
+        .map(({ message, attributes }) => [message, attributes]);
+      expect(records).toEqual([
+        [
+          "probe.finished",
+          {
+            environment: 1,
+            socket: expect.any(Number),
+            generation: 4,
+            routeKind: "relay",
+            route: "iroh-direct",
+            trigger: "short-resume",
+            outcome: "answered",
+            hostCheck: "skipped",
+            budgetMs: 15000,
+            sentMs: expect.any(Number),
+            durationMs: expect.any(Number),
+            frames: 2,
+            maxDispatchMs: 500,
+          },
+        ],
+        ["socket.close", { environment: 1, socket: expect.any(Number), code: 1000 }],
+      ]);
+    } finally {
+      clock.mockRestore();
+      configureDiagnosticLog(undefined, "info");
+      await logger.close();
+    }
+  });
+
   it("opens, then delivers text and binary frames as string and ArrayBuffer", () => {
     const { native, emit, socket, events, id } = setup();
     expect(native.connect).toHaveBeenCalledWith("ws://host/ws", ["supaterm"]);
