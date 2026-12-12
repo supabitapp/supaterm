@@ -124,10 +124,10 @@ export function LoadBalancingSettings({
             <SelectTrigger
               variant="ghost"
               size="comfortable"
-              className="-me-2 w-36 sm:w-44"
+              className="-me-2"
               aria-label={gt`${{ environment: environment.label }} load preference`}
             >
-              <SelectValue className="ms-auto flex-initial" />
+              <SelectValue />
             </SelectTrigger>
             <SelectPopup align="end" alignItemWithTrigger={false}>
               {items.map(({ value, label }) => (
