@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import {
   environmentConnectionAddress,
+  distinctRelayLabels,
   type EnvironmentPresentation,
 } from "@supaterm/client-runtime/connection";
 import {
@@ -55,6 +56,10 @@ export function installOfflineEnvironmentMemory(): () => void {
 export const threadListEnvironmentsAtom = createThreadListEnvironmentsAtom(
   environmentServerConfigsAtom,
   connectedEnvironmentIdsAtom,
+);
+
+export const relayLabelsAtom = Atom.make((get) =>
+  distinctRelayLabels(get(environmentCatalog.catalogValueAtom).entries.values()),
 );
 
 export const environmentConnectionAddressAtom = Atom.family((environmentId: EnvironmentId) =>

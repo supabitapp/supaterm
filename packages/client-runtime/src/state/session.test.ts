@@ -71,6 +71,7 @@ function directRoute(id: string): ConnectionRoute {
 const makeHarness = Effect.fn("RouteLatencyTest.makeHarness")(function* (options?: {
   readonly reply?: (url: string) => Effect.Effect<Response, "connection reset">;
   readonly activeRoute?: ConnectionRoute;
+  readonly relay?: Layer.Layer<RelayGateway>;
 }) {
   const session: RpcSession = {
     client: {} as WsRpcProtocolClient,
@@ -124,6 +125,7 @@ const makeHarness = Effect.fn("RouteLatencyTest.makeHarness")(function* (options
       Layer.succeed(EnvironmentRegistry.EnvironmentRegistry, environments),
       Layer.succeed(HttpClient.HttpClient, httpClient),
       Layer.succeed(Clock.Clock, yield* Clock.Clock),
+      options?.relay ?? Layer.empty,
     ),
   );
   const atoms = createEnvironmentSessionAtoms(runtime);
@@ -154,6 +156,42 @@ function prepared(route: ConnectionRoute): PreparedConnection {
 }
 
 describe("route latency state", () => {
+  it.effect("remeasures the active relay when its path changes", () =>
+    Effect.gen(function* () {
+      const address = relayHttpBaseUrl(relayPublicKey(new Uint8Array(32).fill(7)));
+      const route = routeTo("relay", address);
+      const reports: Array<(via: RelayTransport | undefined) => void> = [];
+      const relay = layerRelayGateway({
+        fetch,
+        open: async (_address, _relayUrl, _directUrls, report) => {
+          reports.push(report);
+          report("iroh-relay");
+          return { prepare: async () => "http://127.0.0.1:3000", close: async () => {} };
+        },
+      });
+      const gateway = Context.get(yield* Layer.build(relay), RelayGateway);
+      yield* Effect.promise(() => gateway.resolve(address));
+      let requests = 0;
+      const { atoms, registry } = yield* makeHarness({
+        activeRoute: route,
+        relay: Layer.succeed(RelayGateway, gateway),
+        reply: () =>
+          Effect.sync(() => {
+            requests++;
+            return Response.json(descriptor);
+          }),
+      });
+      const latency = atoms.routeLatencyAtoms(route);
+      registry.mount(latency.latencyAtom);
+      yield* AtomRegistry.getResult(registry, latency.resultAtom, { suspendOnWaiting: true });
+      const baseline = requests;
+      expect(baseline).toBeGreaterThan(0);
+      reports[0]!("iroh-direct");
+      yield* AtomRegistry.getResult(registry, latency.resultAtom, { suspendOnWaiting: true });
+      expect(requests).toBe(baseline + 1);
+    }),
+  );
+
   it.effect("shows each result without waiting on a slower route", () =>
     Effect.gen(function* () {
       const slowStarted = yield* Deferred.make<void>();

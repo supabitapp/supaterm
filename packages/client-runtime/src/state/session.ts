@@ -275,6 +275,15 @@ function makeEnvironmentSessionAtoms<R, E>(
   const routeLatencyAtoms = Atom.family((route: ConnectionRoute) => {
     const resultAtom = runtime
       .atom((get) => {
+        if (relayRouteIdentity(route) !== null) {
+          const active = get(preparedConnectionValueAtom(route.target.environmentId));
+          if (
+            Option.isSome(active) &&
+            connectionRouteId(active.value.target) === connectionRouteId(route.target)
+          ) {
+            get(relayRouteTransportAtom(route));
+          }
+        }
         if (route.target._tag !== "SshConnectionTarget") {
           return Effect.gen(function* () {
             const client = yield* Effect.serviceOption(HttpClient.HttpClient);

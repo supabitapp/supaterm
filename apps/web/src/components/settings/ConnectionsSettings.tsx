@@ -1,3 +1,4 @@
+import { distinctRelayLabels } from "@supaterm/client-runtime/connection";
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import { EnvironmentsMap } from "./EnvironmentsMap";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
@@ -302,6 +303,7 @@ function ConnectionsSettingsContent({
   const savedEnvironments = environments.filter(
     (environment) => environment.entry.target._tag !== "PrimaryConnectionTarget",
   );
+  const relayLabels = distinctRelayLabels(savedEnvironments.map((item) => item.entry));
   const listedEnvironments = savedEnvironments.filter(
     (environment) => !isDesktopLocalConnectionTarget(environment.entry.target),
   );
@@ -767,7 +769,7 @@ function ConnectionsSettingsContent({
 
   const handleRemoveSavedBackend = async (environment: EnvironmentPresentation) => {
     const confirmed = await requestConfirmDialog(
-      gt`Remove ${{ environment: environment.label }} from this device?
+      gt`Remove ${{ environment: relayLabels.get(environment.environmentId) ?? environment.label }} from this device?
 This forgets its pairing, credentials, and cached threads here. Switch it off instead to keep it saved.`,
       { variant: "destructive" },
     );
@@ -1823,6 +1825,7 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
     <SavedBackendListRow
       key={environment.environmentId}
       environment={environment}
+      displayLabel={relayLabels.get(environment.environmentId) ?? environment.label}
       removingEnvironmentId={removingSavedEnvironmentId}
       onSetEnabled={handleSetSavedBackendEnabled}
       onSetPinned={handleSetEnvironmentPinned}

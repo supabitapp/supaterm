@@ -67,6 +67,7 @@ import { useGT, msg, T, useMessages, type Msg } from "gt-react";
 
 type SavedBackendListRowProps = {
   environment: EnvironmentPresentation;
+  displayLabel: string;
   removingEnvironmentId: EnvironmentId | null;
   onSetEnabled: (environmentId: EnvironmentId, enabled: boolean) => void;
   onSetPinned: (environmentId: EnvironmentId, pinned: boolean) => void;
@@ -134,6 +135,7 @@ function RelayPath({ route }: { readonly route: ConnectionRoute }) {
 
 export function SavedBackendListRow({
   environment,
+  displayLabel,
   removingEnvironmentId,
   onSetEnabled,
   onSetPinned,
@@ -188,7 +190,8 @@ export function SavedBackendListRow({
   } = useConnectionDiagnosis(environment);
   const diagnosis = resumingServerUpdate ? null : currentDiagnosis;
   const prepared = usePreparedConnection(environmentId);
-  const connectedTarget = isConnected && prepared._tag === "Some" ? prepared.value.target : null;
+  const connectedTarget =
+    enabled && isConnected && prepared._tag === "Some" ? prepared.value.target : null;
   const mcpUrl = environmentMcpUrl({ entry: environment.entry, connectedTarget });
   const activeRoute = routeForTarget(connectionRoutes(environment.entry), connectedTarget);
   const route = activeRoute ?? environment.entry;
@@ -219,7 +222,7 @@ export function SavedBackendListRow({
   return (
     <EnvironmentRow
       kind={machineKind}
-      label={environment.label}
+      label={displayLabel}
       dimmed={!enabled}
       status={
         <Popover>
@@ -360,8 +363,8 @@ export function SavedBackendListRow({
                   aria-pressed={environment.pinned}
                   aria-label={
                     environment.pinned
-                      ? gt`Unpin ${{ label: environment.label }}`
-                      : gt`Pin ${{ label: environment.label }}`
+                      ? gt`Unpin ${{ label: displayLabel }}`
+                      : gt`Pin ${{ label: displayLabel }}`
                   }
                   onClick={() => onSetPinned(environmentId, !environment.pinned)}
                 />
@@ -390,8 +393,8 @@ export function SavedBackendListRow({
                 disabled={isRemoving || blocked}
                 aria-label={
                   enabled
-                    ? gt`Switch off ${{ label: environment.label }}`
-                    : gt`Switch on ${{ label: environment.label }}`
+                    ? gt`Switch off ${{ label: displayLabel }}`
+                    : gt`Switch on ${{ label: displayLabel }}`
                 }
                 onCheckedChange={(checked) => onSetEnabled(environmentId, checked)}
               />
@@ -406,7 +409,7 @@ export function SavedBackendListRow({
                   variant="ghost-muted"
                   size="icon-xs"
                   disabled={isRemoving}
-                  aria-label={gt`More actions for ${{ label: environment.label }}`}
+                  aria-label={gt`More actions for ${{ label: displayLabel }}`}
                 />
               }
             >

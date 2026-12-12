@@ -1,4 +1,4 @@
-import type { ServerConfig } from "@supaterm/contracts";
+import type { EnvironmentId, ServerConfig } from "@supaterm/contracts";
 import type { RelayVia } from "@supaterm/shared/relay/loopbackPool";
 import { relayName } from "@supaterm/shared/relay/name";
 import { isLocalLoopbackHost } from "@supaterm/shared/hostClassification";
@@ -205,16 +205,37 @@ export function connectionAddressLabel(url: string, resolve: M = mFallback): str
   return name === null ? url : resolve(msg`Relay · ${{ name }}`);
 }
 
+export function distinctRelayLabels(entries: Iterable<ConnectionCatalogEntry>) {
+  const first = new Map<string, ConnectionCatalogEntry>();
+  const labels = new Map<EnvironmentId, string>();
+  for (const entry of entries) {
+    if (connectionRouteKind(entry) !== "relay") continue;
+    const { label } = entry.target;
+    const other = first.get(label);
+    if (!other) {
+      first.set(label, entry);
+      continue;
+    }
+    for (const candidate of [other, entry]) {
+      const name = relayName(routeHttpBaseUrl(candidate) ?? "");
+      if (name) labels.set(candidate.target.environmentId, `${label} · ${name}`);
+    }
+  }
+  return labels;
+}
+
 export function relayPathLabel(
   route: ConnectionRoute,
   via: RelayVia | undefined,
   latency: ConnectionRouteLatency | null,
   resolve: M = mFallback,
 ): string {
-  if (via === undefined) return connectionRouteLabelText(route, resolve);
-  const path = relayPathIsDirect(via)
-    ? resolve(msg({ context: "route connects straight to the host" })`Direct`)
-    : resolve(msg({ context: "connection goes through a relay server" })`Relayed`);
+  const path =
+    via === undefined
+      ? connectionRouteLabelText(route, resolve)
+      : relayPathIsDirect(via)
+        ? resolve(msg({ context: "route connects straight to the host" })`Direct`)
+        : resolve(msg({ context: "connection goes through a relay server" })`Relayed`);
   return latency?.status === "reachable"
     ? `${path} · ${connectionRouteLatencyLabel(latency, resolve)}`
     : path;

@@ -14,6 +14,7 @@ import {
 } from "./model.ts";
 import {
   connectionCatalogDisplayUrl,
+  distinctRelayLabels,
   environmentConnectionAddress,
   environmentMcpUrl,
   presentConnectionState,
@@ -68,7 +69,7 @@ describe("connection presentation", () => {
     ),
   };
   const relayTarget = new BearerConnectionTarget({ ...TARGET, connectionId: "relay" });
-  const relay: ConnectionRoute = {
+  const relay = {
     target: relayTarget,
     profile: Option.some(
       new BearerConnectionProfile({
@@ -82,6 +83,28 @@ describe("connection presentation", () => {
   };
   const routedEntry: ConnectionCatalogEntry = { ...lan, enabled: true, alternateRoutes: [relay] };
 
+  it("distinguishes relay machines only when their display names collide", () => {
+    const first = { ...relay, enabled: true };
+    expect(distinctRelayLabels([first, ENTRY]).size).toBe(0);
+    const environmentId = EnvironmentId.make("another");
+    const second = {
+      ...first,
+      target: new BearerConnectionTarget({ ...relayTarget, environmentId }),
+      profile: Option.some(
+        new BearerConnectionProfile({
+          ...Option.getOrThrow(relay.profile),
+          environmentId,
+          httpBaseUrl: `https://${"33".repeat(16)}.${"22".repeat(16)}.relay.supaterm.alt/`,
+        }),
+      ),
+    };
+    const labels = distinctRelayLabels([first, second]);
+    expect(labels.size).toBe(2);
+    expect(labels.get(first.target.environmentId)).not.toEqual(
+      labels.get(second.target.environmentId),
+    );
+  });
+
   it("shows the active fallback route without changing the saved address", () => {
     expect(
       environmentConnectionAddress({
@@ -90,6 +113,14 @@ describe("connection presentation", () => {
         connectedTarget: relayTarget,
       }),
     ).toBe("Encrypted Relay");
+    expect(
+      environmentConnectionAddress({
+        entry: routedEntry,
+        connectionState: "connected",
+        connectedTarget: relayTarget,
+        relayLatency: () => ({ status: "reachable", latencyMs: 25 }),
+      }),
+    ).toBe("Encrypted Relay · 25 ms");
     expect(
       environmentConnectionAddress({
         entry: routedEntry,

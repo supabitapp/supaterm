@@ -569,14 +569,14 @@ function learnAdvertisedRoutes(
     }
     return [withNetwork(route, tailscaleOrigins.has(key))];
   });
-  const paired = credentialRoute(kept, sharedCredential);
-  const pairedProfile = paired && Option.getOrNull(paired.profile);
-  const preferIroh =
-    relay === undefined
-      ? pairedProfile?._tag === "BearerConnectionProfile" && pairedProfile.iroh !== undefined
-      : relay?.irohRelayUrls !== undefined &&
-        paired !== undefined &&
-        relayRouteIdentity(paired) === relay.relayEndpoint;
+  const preferIroh = kept.some((route) => {
+    const profile = Option.getOrNull(route.profile);
+    return (
+      profile?._tag === "BearerConnectionProfile" &&
+      !profile.learned &&
+      irohRelaysFor(profile, relay) !== undefined
+    );
+  });
   let next: ReadonlyArray<ConnectionRoute> = kept;
   for (const { url, relayUrl } of reported.values()) {
     if (known.has(url.origin)) continue;
@@ -645,6 +645,14 @@ function withDirectTunnelUrls(
   };
 }
 
+function irohRelaysFor(profile: BearerConnectionProfile, relay: ValidatedRelayAdvertisement) {
+  if (relay === undefined) return profile.iroh?.relayUrls;
+  return relay?.irohRelayUrls !== undefined &&
+    relay.relayEndpoint === relayIdentity(profile.httpBaseUrl)
+    ? relay.irohRelayUrls
+    : undefined;
+}
+
 /**
  * The connected host is the authority on whether its relay routes speak the new
  * transport: it sets the marker, moves it, and clears it. An advertisement that
@@ -660,12 +668,7 @@ function withIrohRoute(
   const identity = relayIdentity(profile.httpBaseUrl);
   if (identity === null) return route;
   const { iroh: saved, ...fields } = profile;
-  const relayUrls =
-    relay === undefined
-      ? saved?.relayUrls
-      : relay !== null && relay.relayEndpoint === identity
-        ? relay.irohRelayUrls
-        : undefined;
+  const relayUrls = irohRelaysFor(profile, relay);
   const savedAddrs = saved?.directAddrs ?? [];
   const directAddrs =
     relayUrls === undefined || endpoints === null

@@ -708,6 +708,20 @@ describe("new transport marker", () => {
     expect(routes.map(connectionRouteKind)).toEqual(["relay", "tailnet"]);
     const saved = entryWithRoutes(baseEntry, [routes[0]!]);
     expect(learnRelay({ ...input, entry: saved, relayAdvertisement: undefined })).toEqual(routes);
+    const fallback = route("https://backup.example.test/", "backup");
+    const multi = entryWithRoutes(baseEntry, [PAIRED, fallback]);
+    for (const activeRoute of [PAIRED, fallback]) {
+      const learned = learnRelay({
+        ...input,
+        entry: multi,
+        activeRoute,
+        relayAdvertisement: speaksIroh,
+      })!;
+      expect(learned.map(connectionRouteKind)).toEqual(["relay", "public", "tailnet"]);
+      expect(credentialConnectionId(connectionRouteId(learned[2]!.target))).toBe(
+        connectionRouteId(activeRoute.target),
+      );
+    }
     const reordered = entryWithRoutes(baseEntry, routes.toReversed());
     expect(learnRelay({ ...input, entry: reordered, relayAdvertisement: speaksIroh })).toBeNull();
     expect(learnRelay(input)!.map(connectionRouteKind)).toEqual(["tailnet", "relay"]);

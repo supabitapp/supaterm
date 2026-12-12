@@ -14,6 +14,7 @@ import { Pressable, View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
 
+import { relayLabelsAtom } from "../../state/presentation";
 import { environmentCatalog } from "../../connection/catalog";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { SettingsSection } from "../settings/components/SettingsSection";
@@ -56,25 +57,17 @@ export function PullRequestRoutingSettings() {
   const update = useAtomCommand(environmentCatalog.setPullRequestRoutingPermission);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const entries = [...catalog.entries.values()];
-  if (entries.length === 0) return null;
+  const relayLabels = useAtomValue(relayLabelsAtom);
+  if (catalog.entries.size === 0) return null;
 
   return (
     <View className="mt-5 gap-3">
       <SettingsSection title={gt`Pull request routing`}>
-        {entries.map((entry) => {
+        {[...catalog.entries.values()].map((entry) => {
           const environmentId = entry.target.environmentId;
           const selected = pullRequestRoutingPermissionFor(entry, permissions);
           const disabled =
             !catalog.isReady || saving || pullRequestRoutingConnectionKey(entry) === null;
-          const showAddress =
-            connectionRouteKind(entry) !== "relay" ||
-            entries.some(
-              (other) =>
-                other !== entry &&
-                other.target.label === entry.target.label &&
-                connectionRouteKind(other) === "relay",
-            );
           const displayUrl =
             (SHOWCASE_ENABLED ? showcaseEnvironmentDisplayUrl(entry.target.label) : undefined) ??
             connectionCatalogDisplayUrl(entry);
@@ -89,9 +82,9 @@ export function PullRequestRoutingSettings() {
               >
                 <View className="min-w-0 flex-1 gap-0.5">
                   <Text className="text-base font-supaterm-bold text-foreground">
-                    {entry.target.label}
+                    {relayLabels.get(environmentId) ?? entry.target.label}
                   </Text>
-                  {showAddress && displayUrl ? (
+                  {connectionRouteKind(entry) !== "relay" && displayUrl ? (
                     <Text className="text-xs text-foreground-muted" numberOfLines={1}>
                       {connectionAddressLabel(displayUrl, m)}
                     </Text>
