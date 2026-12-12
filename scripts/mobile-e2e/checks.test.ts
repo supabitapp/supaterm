@@ -179,6 +179,7 @@ describe("workspace and connection layout", () => {
         { ...control(1, "Status", 0), systemBar: "status" },
         control(2, "Open settings", 5),
         { ...control(3, "Next", 5), keyboardOwned: true },
+        { ...control(4, "Scrolled message", 0), kind: "group", clickable: false },
       ],
     };
     expect(failing(snapshot)).toEqual({

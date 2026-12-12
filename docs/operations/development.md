@@ -225,8 +225,9 @@ when web, desktop, or mobile is affected. It checks the agent context budget whe
 affected and React Compiler coverage for changed web and mobile files. It maps files to packages with
 [changed-packages.ts](../../scripts/lib/changed-packages.ts) and compares against the merge base
 with `origin/main`, or with a ref you pass. A changed `package.json` or a path the mapping does not
-recognize affects every package. CI still runs the full test suites and the jobs the summary lists,
-so a local pass does not promise a green CI run.
+recognize affects every package. PR CI runs the full suites selected by that same mapping.
+Lint, the desktop launch check and the built web boot check run on every PR. Pushes to `main`
+run all CI jobs. If CI cannot read the diff, it runs all jobs as well.
 
 The steps run side by side, as many at once as the machine allows: one per two cores and per 6 GiB
 of available memory. The combined lint and type check reserves the full budget.

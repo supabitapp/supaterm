@@ -87,7 +87,7 @@ An empty database is a bad test. Seed your worktree's `.supaterm` with a copy of
 ## Verifying
 
 - While you iterate, run `vp test run <files>` (add `-t "<name>"` for large files) and `vp run check <paths>` from the repo root. The script checks formatting, lint, types and Effect rules. Plain `vp lint` and `vp check` cannot load the `effecttsgo` plugin.
-- Before you push, run `vp run check:changed`. It checks formatting on changed files, lints and typechecks affected packages and their dependents, runs Knip when relevant and runs tests beside changes. A changed manifest or unrecognized path can select every package. CI still runs the full test suites.
+- Before you push, run `vp run check:changed`. It checks formatting on changed files, lints and typechecks affected packages and their dependents, runs Knip when relevant and runs tests beside changes. A changed manifest or unrecognized path can select every package. PR CI runs the affected suites. Pushes to `main` run every suite in the CI workflow.
 - Run `node -e` snippets from `apps/server` or the owning package. The repo root resolves only its own few devDependencies.
 - Test behavior that can break, such as orchestration and event-sourcing, provider protocol translation, auth and permission guards, persistence and migrations, external-format parsing, race fixes, and the logic a bug fix changed. Leave out tests for what types already guarantee, trivial logic, copy text, smoke runs, mock-call mirrors, callback wiring, and props rendered to static markup.
 - Extend before you add. When an existing test or table covers the behavior, add a row or an assertion there. Write a new `it` only when no case fits.

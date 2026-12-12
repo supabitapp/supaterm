@@ -100,8 +100,8 @@ const toHome = Effect.fn("metrics.toHome")(function* (ctx: CaseContext) {
     yield* ctx.device.back.pipe(Effect.ignore);
     yield* Effect.sleep("800 millis");
   }
-  yield* ctx.device.waitFor("Home", (state) => state.route?.name === "Home", 5_000);
-  yield* ctx.device.press('role=button label="Threads"').pipe(Effect.ignore);
+  const home = yield* ctx.device.waitFor("Home", (state) => state.route?.name === "Home", 5_000);
+  if (!home.homeList) yield* ctx.device.press('label="Threads"');
 });
 
 const findNode = Effect.fn("metrics.findNode")(function* (

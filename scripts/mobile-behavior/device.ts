@@ -92,19 +92,26 @@ export interface AxNode {
 interface DeviceOptions {
   readonly target: DeviceTarget;
   readonly metro: string;
+  readonly deviceMetro: URL;
+  readonly platform: "ios" | "android";
 }
 
 export function makeDevice(options: DeviceOptions) {
+  const keyboardArgs = options.platform === "android" ? ["--no-test-ime"] : [];
   const run = (args: ReadonlyArray<string>, timeoutMs = 90_000) =>
     Effect.tryPromise({
       try: async (signal) =>
         (
-          await execFile(options.target.command, [...args, ...options.target.targetArgs], {
-            encoding: "utf8",
-            timeout: timeoutMs,
-            maxBuffer: 16 * 1024 * 1024,
-            signal,
-          })
+          await execFile(
+            options.target.command,
+            [...args, ...(args[0] === "open" ? keyboardArgs : []), ...options.target.targetArgs],
+            {
+              encoding: "utf8",
+              timeout: timeoutMs,
+              maxBuffer: 16 * 1024 * 1024,
+              signal,
+            },
+          )
         ).stdout,
       catch: (cause) => {
         const output = cause as { readonly stdout?: string; readonly stderr?: string };
@@ -132,7 +139,7 @@ export function makeDevice(options: DeviceOptions) {
           message: `Expected one app on Metro, found ${matches.length}.`,
         });
       const socket = yield* Socket.makeWebSocket(target.webSocketDebuggerUrl, {
-        headers: { origin: new URL(options.metro).origin },
+        headers: { host: options.deviceMetro.host, origin: options.deviceMetro.origin },
         openTimeout: "10 seconds",
       });
       const writer = yield* socket.writer;

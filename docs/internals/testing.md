@@ -62,3 +62,38 @@ vp run scenarios:prove scripts/scenarios/<name>.e2e.ts --base main --target andr
 - The `ios` and `android` targets exist only when `SUPATERM_SCENARIO_IOS_DEVICE` or `SUPATERM_SCENARIO_ANDROID_DEVICE` names a device (simulator UDID or name, emulator serial). A run reinstalls the dev app there and resets the iOS simulator's keychain, so give scenarios a simulator and an emulator of their own. The first run builds the dev client if `vp run mobile:install` has not cached it.
 - `scenarios:prove` exits `0` only when the test fails on base and passes on head (`1` did not prove, `2` the app did not start, `3` the scenario stopped before its assertion). `--upload-command` takes any command that prints one URL per line for the captures it is given.
 - Scenarios cannot cover the desktop shell and IPC, provider-specific protocol behavior (replay speaks generic ACP), or timing and performance regressions.
+
+## Mobile device checks
+
+Use a dedicated simulator or emulator. Open it in Supaterm's Device
+panel and save the returned `agentDevice` object, including `command` and `targetArgs`, to a
+private JSON file outside the repository. The file belongs to that open session. Keep the
+session open until the command finishes.
+
+```sh
+vp run mobile:e2e --device-target <file> --seed
+vp run mobile:behavior --device-target <file> --case control-send-reaches-server --samples 1
+```
+
+The seeded layout run and the iOS behavior suite start an isolated server, Metro and a scripted
+provider. Test bundles use separate storage for connections and drafts. They remove their test
+connection on exit. Run one command per device at a time from the same checkout.
+On an ARM Android emulator pass `--abi arm64-v8a`. The layout check needs a visible software
+keyboard. Start a fresh session if an earlier run activated a headless test keyboard.
+For a remote device, pass `--host` with an address it can use to reach the checkout.
+
+Use `mobile:e2e --list` to see the viewport sizes. A pose checks the actual device dimensions.
+Set the appearance, orientation and text size on the device before the run. For a prepared
+environment, omit `--seed` and use `--thread-title` with a disposable thread. Keep the report
+private because screenshots and accessibility snapshots can include message text. Layout
+failures block the run. Accessibility findings are advisory unless you pass `--strict-audit`.
+
+Use `mobile:behavior --list` for the available cases. A control or regression guard that fails
+or produces insufficient samples fails the run. Cases marked `bad` track known problems.
+Use [mobile measurements](performance-regressions.md#mobile-measurements) to compare builds.
+
+## Agent evaluations
+
+When changing agent instructions or tool definitions, run `pnpm dry-run` from
+[`evals`](../../evals/README.md) to check the fixtures and graders offline. Live runs use model
+quota and require explicit configuration. CI runs the grader tests only.

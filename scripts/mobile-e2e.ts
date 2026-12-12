@@ -3,6 +3,13 @@
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
 import * as NodeUtil from "node:util";
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import { DeviceError } from "./mobile-behavior/device.ts";
+import { startSession } from "./mobile-behavior/session.ts";
+import { defaultHost } from "./mobile-behavior/target.ts";
 import { readTarget } from "./mobile-e2e/device.ts";
 import { runJourney } from "./mobile-e2e/journey.ts";
 import { POSES } from "./mobile-e2e/poses.ts";
@@ -13,12 +20,15 @@ const usage = `vp run mobile:e2e --device-target <file> [--platform ios|android]
 vp run mobile:e2e --list [--platform ios|android]
 
 Save device_open's agentDevice object (command and targetArgs) outside the repo.
-Start Supaterm Dev in English on Threads with an isolated showcase environment
-and a software keyboard. The journey never sends a message. It uses the current
+Use --seed with a dedicated device, or start Supaterm Dev on Threads in a
+prepared environment. Use English and a software keyboard. Tests use the current
 size, rotation, appearance and text scale. Repeat --device-target and --pose
 in matching order for multiple prepared devices. Platform defaults to the
 target's --platform, or to the named pose. A mismatched size fails the run.
 
+  --seed                     Install, launch and pair a temporary scripted environment
+  --host <address>           Address of this machine from a remote device with --seed
+  --abi <abi>                Android emulator ABI with --seed (x86_64 or arm64-v8a)
   --already-open             Use a launched, paired session without issuing open
   --thread-title <title>     Use another disposable thread instead of the showcase thread
   --metro-url <url>          Open a running, device-reachable development bundle
@@ -47,6 +57,9 @@ async function main() {
       "pairing-url-file": { type: "string" },
       out: { type: "string" },
       record: { type: "boolean" },
+      seed: { type: "boolean" },
+      host: { type: "string" },
+      abi: { type: "string" },
       "already-open": { type: "boolean" },
       "strict-audit": { type: "boolean" },
       "review-command": { type: "string" },
@@ -80,6 +93,12 @@ async function main() {
   if (metro && !/^https?:$/.test(new URL(metro).protocol))
     throw new Error("Expected an HTTP Metro origin");
   const pairingFile = values["pairing-url-file"];
+  const abi = values.abi ?? "x86_64";
+  if (abi !== "x86_64" && abi !== "arm64-v8a") throw new Error("Unsupported Android ABI");
+  if (!values.seed && (values.host || values.abi))
+    throw new Error("--host and --abi require --seed");
+  if (values.seed && (values["already-open"] || metro || pairingFile || values["thread-title"]))
+    throw new Error("--seed supplies its own app, Metro, pairing link and thread");
   if (values["already-open"] && (metro || pairingFile))
     throw new Error("--already-open cannot be combined with --metro-url or --pairing-url-file");
   if (pairingFile && files.length > 1) throw new Error("A pairing link can only be used once");
@@ -100,23 +119,52 @@ async function main() {
     const result: Result = { id, steps: [] };
     results.push(result);
     try {
-      await runJourney(
-        device,
-        path,
-        {
-          title,
-          alreadyOpen: !!values["already-open"],
-          ...(pose ? { pose: pose.id } : {}),
-          ...(metro ? { metro } : {}),
-          ...(pairingUrl ? { pairingUrl } : {}),
-          record: !!values.record,
-          strictAudit: !!values["strict-audit"],
-        },
-        result.steps,
-      );
+      const run = (thread: string) =>
+        runJourney(
+          device,
+          path,
+          {
+            title: thread,
+            alreadyOpen: !!values.seed || !!values["already-open"],
+            ...(pose ? { pose: pose.id } : {}),
+            ...(metro ? { metro } : {}),
+            ...(pairingUrl ? { pairingUrl } : {}),
+            record: !!values.record,
+            strictAudit: !!values["strict-audit"],
+          },
+          result.steps,
+        );
+      if (values.seed) {
+        await Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const out = yield* fs.makeTempDirectoryScoped();
+          const session = yield* startSession({
+            out,
+            platform: device.platform,
+            host: values.host ?? defaultHost(device.platform),
+            target: device,
+            longTurns: 8,
+            abi,
+          });
+          yield* Effect.tryPromise({
+            try: () => run(session.longTitle),
+            catch: (cause) =>
+              new DeviceError({
+                message: cause instanceof Error ? cause.message : "Device journey failed",
+                cause,
+              }),
+          });
+        }).pipe(
+          Effect.scoped,
+          Effect.provide([NodeServices.layer, NodeCrypto.layer]),
+          Effect.runPromise,
+        );
+      } else {
+        await run(title);
+      }
     } catch (error) {
       result.error = error instanceof Error ? error.message : "Device journey failed";
-      if (result.steps.length || !pairingUrl) {
+      if (result.steps.length || (!pairingUrl && !values.seed)) {
         const stopped = NodePath.join(path, "stopped.png");
         if (
           await device.screenshot(stopped).then(

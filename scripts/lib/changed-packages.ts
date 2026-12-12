@@ -40,6 +40,7 @@ const RUST = /^native\/(resource-monitor|iroh)\//;
 // tests read app manifests, assets, and sources (cursor-sdk-packaging,
 // third-party-licenses, brand-assets, build-desktop-artifact).
 const TEST_ONLY_DEPS: Readonly<Record<string, ReadonlyArray<string>>> = {
+  "@supaterm/evals": ["supaterm"],
   "@supaterm/provider-pi": ["@supaterm/client-runtime"],
   "@supaterm/scripts": [
     "@supaterm/desktop",
@@ -162,8 +163,8 @@ export function affectedPackages(
         }
       }
     }
-    for (const [name, deps] of Object.entries(TEST_ONLY_DEPS)) {
-      if (deps.some((dep) => affected.has(dep))) affected.add(name);
+    for (const { name } of packages) {
+      if (TEST_ONLY_DEPS[name]?.some((dep) => affected.has(dep))) affected.add(name);
     }
   }
 

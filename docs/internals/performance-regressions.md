@@ -2,24 +2,32 @@
 
 One benchmark per surface, a CI gate on wire size, and a startup profiler:
 
-| Checks                 | Run                               | Source                                                                       |
-| :--------------------- | :-------------------------------- | :--------------------------------------------------------------------------- |
-| Server process         | `vp run report:server`            | [`scripts/metrics/server`](../../scripts/metrics/server)                     |
-| Web client             | `vp run report:client`            | [`scripts/metrics/web`](../../scripts/metrics/web)                           |
-| Thread payload budgets | CI (`thread-transfer-report.yml`) | [`apps/server/integration`](../../apps/server/integration) `TransferBudget*` |
-| Cold start             | `vp run profile:startup`          | [`scripts/profile-startup.mjs`](../../scripts/profile-startup.mjs)           |
+| Checks                     | Run                               | Source                                                                       |
+| :------------------------- | :-------------------------------- | :--------------------------------------------------------------------------- |
+| Server process             | `vp run report:server`            | [`scripts/metrics/server`](../../scripts/metrics/server)                     |
+| Web client                 | `vp run report:client`            | [`scripts/metrics/web`](../../scripts/metrics/web)                           |
+| Mobile client              | `vp run mobile:metrics`           | [`scripts/metrics/mobile`](../../scripts/metrics/mobile)                     |
+| Traffic in both directions | `vp run report:wire`              | [`scripts/metrics/wire`](../../scripts/metrics/wire)                         |
+| Thread payload budgets     | CI (`thread-transfer-report.yml`) | [`apps/server/integration`](../../apps/server/integration) `TransferBudget*` |
+| Cold start                 | `vp run profile:startup`          | [`scripts/profile-startup.mjs`](../../scripts/profile-startup.mjs)           |
 
-Each benchmark takes `run`, `ab <checkoutA> <checkoutB>` and `compare`, and `--help` says what
+The server, web and mobile benchmarks take `run`, `ab <checkoutA> <checkoutB>` and `compare`, and `--help` says what
 each case measures. Isolated runs on a loaded machine say nothing: compare refs with `ab` on one
 machine, which alternates them (A B, then B A) so drift lands on both sides.
 
 [`scripts/metrics/core`](../../scripts/metrics/core) is what the benchmarks share: the alternating
 rounds, the machine watcher that warns when other processes competed with a run, the bootstrap
-comparison and A/A noise floors, the fake GitHub, and the 40-file branch the web runs seed. A
+comparison and A/A noise floors, the fake GitHub, and the 40-file branch the web and mobile runs seed. A
 benchmark imports shared code from `core`, never from another benchmark. Mobile render counts
 come from [`measure-renders.mts`](mobile-development.md#measuring-renders).
 
 ## Wire and payload budgets
+
+Run `vp run report:wire run --out <path>` before and after changing RPCs, compression or
+subscription behavior. Use `vp run report:wire compare <before> <after>` to see where traffic
+changed. The server measures bytes sent and received through real handlers. The client measures
+how often it subscribes, prefetches, acknowledges and refetches. CI enforces each set of limits
+when its suite runs and includes the available measurements in the PR transfer report.
 
 The v2 checks pin these invariants:
 
@@ -197,6 +205,17 @@ so read its long tasks, not its input task.
 `noise <ab dirs of one checkout against itself> --out floors.json` measures each metric's A/A
 spread and writes a floor per metric, and which are too noisy to gate on; pass it to `compare` or
 `ab` with `--floors`. Calibrate per machine; without floors, defaults apply.
+
+## Mobile measurements
+
+Use a dedicated [device session](testing.md#mobile-device-checks) and the same model and
+native fingerprint for both checkouts. Start with `vp run mobile:metrics run --device-target
+<file> --cases switch-short,thread-row-settings`. Add `--platform android` for an emulator.
+Use `ab` for comparisons and `noise` to
+calibrate the variation between identical builds. Use `--renders` only when comparing two
+instrumented development bundles. For heap growth, run `--build release --soak <count>` on iOS.
+This runs optimized Hermes bytecode in the development client. Development tools retain objects
+and can distort heap growth.
 
 ## Event store and startup
 

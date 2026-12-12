@@ -232,7 +232,9 @@ export async function runJourney(
       "back",
       async () => {
         const button = back((await device.snapshot()).snapshot);
-        if (button) await device.press(button, "back");
+        if (platform === "android" && button?.label === "Navigate up")
+          await device.agent("press", 'role=button label="Navigate up"', "--settle");
+        else if (button) await device.press(button, "back");
         else await device.agent("back");
       },
       (s) => !!thread(s) && !composer(s),

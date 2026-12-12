@@ -9,11 +9,11 @@ import { DeviceError } from "./device.ts";
 
 export const deviceTargetFlag = Flag.String("device-target").pipe(
   Flag.withDescription(
-    "Path to a JSON file containing command and targetArgs from device_open. Use a dev client without saved connections.",
+    "Path to a JSON file containing command and targetArgs from device_open. Use a dedicated test device.",
   ),
 );
 
-const DeviceTarget = Schema.fromJsonString(
+export const DeviceTarget = Schema.fromJsonString(
   Schema.Struct({
     command: Schema.NonEmptyString,
     targetArgs: Schema.Array(Schema.String),
@@ -51,6 +51,11 @@ export const hostFlag = Flag.String("host").pipe(
 
 export const defaultHost = (platform: "ios" | "android") =>
   platform === "android" ? "10.0.2.2" : "127.0.0.1";
+
+export function boundPlatform(target: DeviceTarget) {
+  const index = target.targetArgs.indexOf("--platform");
+  return index === -1 ? undefined : target.targetArgs[index + 1];
+}
 
 export const shellArg = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
 

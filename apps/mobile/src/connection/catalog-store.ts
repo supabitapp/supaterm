@@ -12,7 +12,10 @@ import * as Semaphore from "effect/Semaphore";
 
 import * as MobileSecureStorage from "../persistence/mobile-secure-storage";
 
-const CONNECTION_CATALOG_KEY = "supaterm.connection-catalog.v1";
+const CONNECTION_CATALOG_KEY =
+  process.env.EXPO_PUBLIC_SUPATERM_BEHAVIOR_PROBE === "1"
+    ? "supaterm.behavior.connection-catalog.v1"
+    : "supaterm.connection-catalog.v1";
 
 function catalogError(operation: string, cause: unknown) {
   return new ConnectionTransientError({

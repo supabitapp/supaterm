@@ -21,6 +21,7 @@ const NodeSchema = Schema.Struct({
   kind: Schema.optional(Schema.String),
   bundleId: Schema.optional(Schema.String),
   editable: Schema.optional(Schema.Boolean),
+  clickable: Schema.optional(Schema.Boolean),
   scrollable: Schema.optional(Schema.Boolean),
   focused: Schema.optional(Schema.Boolean),
   value: Schema.optional(Schema.String),
@@ -115,7 +116,10 @@ const appOwned = (node: SnapshotNode, snapshot: Snapshot) =>
   (!node.bundleId || node.bundleId === (snapshot.appBundleId ?? APP_ID));
 
 const isControl = (node: SnapshotNode, snapshot: Snapshot) =>
-  node.hittable === true && !NOT_CONTROLS.has(node.kind ?? "") && visible(node, snapshot);
+  node.hittable === true &&
+  !(node.kind === "group" && node.clickable === false) &&
+  !NOT_CONTROLS.has(node.kind ?? "") &&
+  visible(node, snapshot);
 
 function ancestors(node: SnapshotNode, byIndex: ReadonlyMap<number, SnapshotNode>): SnapshotNode[] {
   const chain: SnapshotNode[] = [];

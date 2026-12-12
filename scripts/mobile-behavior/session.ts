@@ -8,7 +8,7 @@ import { FetchHttpClient, HttpClient } from "effect/http";
 import { ChildProcess } from "effect/process";
 
 import { freePort } from "../metrics/core/run.ts";
-import { installClient, type DeviceTarget } from "./target.ts";
+import { boundPlatform, installClient, type DeviceTarget } from "./target.ts";
 import { APP_ID, DeviceError, makeDevice, SCHEME, type ProbeState } from "./device.ts";
 import {
   bindHost,
@@ -109,6 +109,11 @@ interface SessionOptions {
 }
 
 export const startSession = Effect.fn("session.start")(function* (options: SessionOptions) {
+  const platform = boundPlatform(options.target);
+  if (platform && platform !== options.platform)
+    return yield* new DeviceError({
+      message: `Device platform mismatch. Expected ${options.platform}, received ${platform}.`,
+    });
   yield* installClient(
     options.checkout ?? REPO_ROOT,
     options.platform,
@@ -135,9 +140,14 @@ export const startSession = Effect.fn("session.start")(function* (options: Sessi
     ...(options.metroEnv ? { env: options.metroEnv } : {}),
     ...(options.build ? { build: options.build } : {}),
   });
-  const device = makeDevice({ target: options.target, metro });
   const metroUrl = new URL(metro);
   metroUrl.hostname = options.host;
+  const device = makeDevice({
+    target: options.target,
+    metro,
+    deviceMetro: metroUrl,
+    platform: options.platform,
+  });
   yield* Console.error(`Opening the dev client against ${metroUrl.origin}...`);
   const launchUrl = `${SCHEME}://expo-development-client/?url=${encodeURIComponent(metroUrl.origin)}&disableOnboarding=1&disableFab=1&disableAutoLaunch=1`;
   yield* device.run(
@@ -177,7 +187,7 @@ export const startSession = Effect.fn("session.start")(function* (options: Sessi
   if (initial.environments.length)
     return yield* new DeviceError({
       message:
-        "Use a dev client with no saved environments. Existing connections were left intact.",
+        "The test catalog already contains a connection. Use a dedicated device with an empty test catalog.",
     });
   yield* Effect.addFinalizer(() =>
     device.removeEnvironment(env.environmentId).pipe(

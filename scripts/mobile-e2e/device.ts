@@ -5,6 +5,7 @@ import * as NodeTimersPromises from "node:timers/promises";
 import * as NodeUtil from "node:util";
 import * as Schema from "effect/Schema";
 
+import { boundPlatform, DeviceTarget } from "../mobile-behavior/target.ts";
 import {
   AgentDeviceEnvelopeSchema,
   AuditPlatformSchema,
@@ -12,11 +13,7 @@ import {
 } from "../mobile-audit/diff.ts";
 import { APP_ID, decodeSnapshot, type Snapshot, type SnapshotNode } from "./checks.ts";
 
-const targetSchema = Schema.Struct({
-  command: Schema.NonEmptyString,
-  targetArgs: Schema.Array(Schema.String),
-});
-const decodeTarget = Schema.decodeOption(Schema.fromJsonString(targetSchema));
+const decodeTarget = Schema.decodeOption(DeviceTarget);
 
 const isPlatform = Schema.is(AuditPlatformSchema);
 
@@ -33,8 +30,7 @@ export async function readTarget(file: string, requested?: string) {
   if (target._tag === "None")
     throw new Error("Expected a device_open agentDevice object with command and targetArgs");
   const { command, targetArgs } = target.value;
-  const index = targetArgs.indexOf("--platform");
-  const bound = index === -1 ? undefined : targetArgs[index + 1];
+  const bound = boundPlatform(target.value);
   if (requested && bound && requested !== bound)
     throw new Error("Device platform does not match the requested platform");
   const platform = requested ?? bound;
