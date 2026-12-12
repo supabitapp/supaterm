@@ -11,6 +11,7 @@ import type {
   ProviderRequestKind,
   RuntimeRequestId,
 } from "@supaterm/contracts";
+import { projectRenderedReply } from "@supaterm/shared/codexMarkdownDirectives";
 import { Atom } from "effect/reactivity";
 import { parseThreadKey, threadKey } from "./entities.ts";
 import { getProjectionArrayReplacementIndex } from "./orchestrationV2Projection.ts";
@@ -532,49 +533,60 @@ export function derivePendingThreadRequests(
   return { approvals, userInputs };
 }
 
-export function createQuestionHistoryProjector<
-  Row extends ThreadStructureVisibleTurnItem =
-    OrchestrationV2ThreadProjection["visibleTurnItems"][number],
->() {
+export function createVisibleTurnItemsProjector() {
+  return createQuestionHistoryProjector(projectRenderedReply);
+}
+
+export function createQuestionHistoryProjector<Row extends ThreadStructureVisibleTurnItem>(
+  projectReply?: (row: Row, previous: Row) => Row | null,
+) {
   type Rows = ReadonlyArray<Row>;
   type Requests = OrchestrationV2ThreadProjection["runtimeRequests"];
   let previousRows: Rows | undefined;
   let previousRequests: Requests | undefined;
   let previousResult: Rows | undefined;
   let byId = new Map<RuntimeRequestId, Requests[number]>();
-  const cache = new WeakMap<Row, { request: Requests[number]; row: Row }>();
-  const projectRow = (row: Row): Row => {
+  const cache = new WeakMap<Row, { dependency: Row | Requests[number]; result: Row | null }>();
+  const projectRow = (rows: Rows, index: number): Row | null => {
+    const row = rows[index]!;
     const item = row.item;
+    if (item.type === "assistant_message" && projectReply) {
+      const previous = rows[index - 1];
+      if (previous?.item.type !== "dynamic_tool") return row;
+      const cached = cache.get(row);
+      if (cached?.dependency === previous) return cached.result;
+      const result = projectReply(row, previous);
+      if (result !== row) cache.set(row, { dependency: previous, result });
+      return result;
+    }
     if (item.type !== "user_input_request" || item.questionAnswer) return row;
     const request = byId.get(item.requestId);
     if (request?.status !== "resolved" || request.answers === undefined) return row;
     const cached = cache.get(row);
-    const next: Row =
-      cached?.request === request
-        ? cached.row
-        : {
-            ...row,
-            item: {
-              ...item,
-              questionAnswer: {
-                requestId: request.id,
-                answers: request.answers,
-                attachmentsByQuestionId: {},
-                questionTextById: Object.fromEntries(
-                  item.questions.map((question) => [question.id, question.question]),
-                ),
-              },
-            },
-          };
-    cache.set(row, { request, row: next });
-    return next;
+    if (cached?.dependency === request) return cached.result;
+    const result = {
+      ...row,
+      item: {
+        ...item,
+        questionAnswer: {
+          requestId: request.id,
+          answers: request.answers,
+          attachmentsByQuestionId: {},
+          questionTextById: Object.fromEntries(
+            item.questions.map((question) => [question.id, question.question]),
+          ),
+        },
+      },
+    };
+    cache.set(row, { dependency: request, result });
+    return result;
   };
   const projectRows = (rows: Rows): Rows => {
     let result: Row[] | undefined;
     for (const [index, row] of rows.entries()) {
-      const next = projectRow(row);
+      const next = projectRow(rows, index);
       if (next !== row) result ??= rows.slice(0, index);
-      result?.push(next);
+      if (next !== null) result?.push(next);
     }
     return result ?? rows;
   };
@@ -586,13 +598,14 @@ export function createQuestionHistoryProjector<
     const sameRequests = requests === previousRequests;
     if (rows === previousRows && sameRequests && previousResult) return previousResult;
     if (!sameRequests) byId = new Map(requests.map((request) => [request.id, request]));
-    // Nothing was overlaid and requests are unchanged, so only an exactly replaced row can differ.
     const replacedIndex =
       sameRequests && previousRows !== undefined && previousResult === previousRows
         ? getProjectionArrayReplacementIndex(previousRows, rows)
         : undefined;
+    const unchangedAt = (index: number) =>
+      index >= rows.length || projectRow(rows, index) === rows[index];
     const unchanged =
-      replacedIndex !== undefined && projectRow(rows[replacedIndex]!) === rows[replacedIndex];
+      replacedIndex !== undefined && unchangedAt(replacedIndex) && unchangedAt(replacedIndex + 1);
     previousRows = rows;
     previousRequests = requests;
     previousResult = unchanged ? rows : projectRows(rows);

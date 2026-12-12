@@ -4,6 +4,7 @@ import {
   EnvironmentId,
   EventId,
   MessageId,
+  RunId,
   ThreadId,
   type ScopedThreadRef,
   NodeId,
@@ -19,7 +20,7 @@ import * as Cause from "effect/Cause";
 import { applyOrchestrationV2ProjectionEvent } from "./orchestrationV2Projection.ts";
 import { v2Now, v2Projection, v2ThreadShell } from "./orchestrationV2TestFixtures.ts";
 import {
-  createQuestionHistoryProjector,
+  createVisibleTurnItemsProjector,
   createChildThreadApprovalsAtom,
   type PendingThreadRequests,
   derivePendingThreadRequests,
@@ -312,7 +313,7 @@ type QuestionItem = Extract<
   { readonly type: "user_input_request" }
 >;
 
-describe("question history through exact row replacements", () => {
+describe("thread history through exact row replacements", () => {
   const baseItem = {
     threadId: v2Projection.thread.id,
     runId: null,
@@ -358,6 +359,50 @@ describe("question history through exact row replacements", () => {
       payload: item,
     })!;
 
+  it("keeps the reply and hides a duplicate visualization only after a successful render", () => {
+    const runId = RunId.make("chart");
+    const marker = '\uE200visualize\uE202{"path":"/tmp/chart.html","mode":"wide"}\uE201';
+    const reply = { ...assistantItem(1, `${marker}\n\n**Result**`), runId };
+    const render = {
+      ...baseItem,
+      id: TurnItemId.make("render"),
+      ordinal: 0,
+      runId,
+      type: "dynamic_tool" as const,
+      toolName: "supaterm.html_render",
+      input: {},
+      status: "completed" as const,
+      output: { htmlRender: { attachmentId: "chart", title: "Chart", height: 300 } },
+    };
+    const project = createVisibleTurnItemsProjector();
+    const turnItems = [{ ...render, status: "running" as const }, reply];
+    const pending = { ...v2Projection, turnItems, visibleTurnItems: turnItems.map(localRow) };
+    expect(project(pending)[1]?.item).toBe(reply);
+    const shown = updated(pending, render);
+    const displayed = project(shown)[1];
+    expect(displayed?.item).toMatchObject({ text: "**Result**" });
+    expect(project(updated(shown, assistantItem(2)))[1]).toBe(displayed);
+    for (const text of [marker.slice(0, 3), marker.slice(0, -1), marker, marker + "\r"]) {
+      expect(project(updated(shown, { ...reply, text }))[1]?.item).toMatchObject({ text: "" });
+    }
+    expect(project(updated(shown, { ...reply, streaming: false, text: marker }))).toHaveLength(1);
+    const attachments = [
+      {
+        type: "image" as const,
+        id: "chart",
+        name: "chart.png",
+        mimeType: "image/png",
+        sizeBytes: 64,
+      },
+    ];
+    const attached = { ...reply, streaming: false, text: marker, attachments };
+    expect(project(updated(shown, attached))[1]?.item).toMatchObject({ text: "", attachments });
+    const other = { ...render, input: { path: "/tmp/other.html" } };
+    expect(project(updated(shown, other))[1]?.item).toBe(reply);
+    expect(project(updated(shown, { ...render, status: "failed" }))[1]?.item).toBe(reply);
+    expect(project(updated(shown, { ...render, runId: RunId.make("other") }))[1]?.item).toBe(reply);
+  });
+
   it("matches a full projection through streamed rows, request changes and answers", () => {
     const question = projection.turnItems[0] as QuestionItem;
     const resolved = (answers: Record<string, string>) => ({
@@ -396,11 +441,11 @@ describe("question history through exact row replacements", () => {
       visibleTurnItems: [...turnItems.map(localRow), inherited],
       runtimeRequests: [projection.runtimeRequests[0]!, explicitRequest],
     };
-    const project = createQuestionHistoryProjector();
+    const project = createVisibleTurnItemsProjector();
     const step = (next: OrchestrationV2ThreadProjection) => {
       current = next;
       const result = project(next);
-      expect(result).toEqual(createQuestionHistoryProjector()(next));
+      expect(result).toEqual(createVisibleTurnItemsProjector()(next));
       return result;
     };
     const answerOf = (rows: ReadonlyArray<{ readonly item: unknown }>, index: number) =>

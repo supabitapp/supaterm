@@ -1,3 +1,7 @@
+import type { OrchestrationV2ProjectedTurnItem } from "@supaterm/contracts";
+import * as Option from "effect/Option";
+import * as Predicate from "effect/Predicate";
+import * as Schema from "effect/Schema";
 import { directiveFromMarkdown } from "mdast-util-directive";
 import { directive } from "micromark-extension-directive";
 import {
@@ -17,6 +21,7 @@ import {
 } from "./codexArtifactTemplates.ts";
 import { codexFileCitationMarkdown, resolveCodexFileCitationLink } from "./codexFileCitations.ts";
 import { remarkEndAutolinksAtScriptPunctuation } from "./markdownScriptPunctuationAutolinks.ts";
+import { htmlRenderFromToolItem } from "./toolOutput.ts";
 
 const COLON = 58;
 const DASH = 45;
@@ -26,6 +31,55 @@ const CODEX_FOLLOW_UP_NAME = "codex-followup";
 const CODEX_ARTIFACT_TEMPLATE_NAME = "artifact-template";
 const CODEX_BROWSER_COMPLETE_NAME = "browser-complete";
 const CODEX_BROWSER_COMPLETE_START = /^\s*::browser-complete/;
+const VISUALIZE_PREFIX = "\uE200visualize\uE202";
+const decodeVisualization = Schema.decodeOption(
+  Schema.fromJsonString(Schema.Struct({ path: Schema.NonEmptyString })),
+);
+
+function leadingVisualization(markdown: string) {
+  if (!markdown.startsWith(VISUALIZE_PREFIX)) {
+    return markdown && VISUALIZE_PREFIX.startsWith(markdown) ? "pending" : undefined;
+  }
+  const end = markdown.indexOf("\uE201");
+  if (end < 0) return /[\r\n]/.test(markdown) ? undefined : "pending";
+  const rest = markdown.slice(end + 1);
+  const separator = /^[ \t]*(?:[\r\n]+|$)/.exec(rest);
+  if (!separator) return undefined;
+  const ref = decodeVisualization(markdown.slice(VISUALIZE_PREFIX.length, end));
+  if (Option.isNone(ref)) return undefined;
+  return { path: ref.value.path, text: rest.slice(separator[0].length) };
+}
+
+export function projectRenderedReply(
+  row: OrchestrationV2ProjectedTurnItem,
+  previous: OrchestrationV2ProjectedTurnItem,
+): OrchestrationV2ProjectedTurnItem | null {
+  const item = row.item;
+  if (
+    item.type !== "assistant_message" ||
+    item.runId === null ||
+    previous.sourceThreadId !== row.sourceThreadId ||
+    previous.item.runId !== item.runId ||
+    previous.item.type !== "dynamic_tool" ||
+    previous.item.status !== "completed"
+  )
+    return row;
+  const reference = leadingVisualization(item.text);
+  if (reference === undefined || !htmlRenderFromToolItem(previous.item)) return row;
+  if (reference === "pending" && !item.streaming) return row;
+  const input = previous.item.input;
+  if (
+    reference !== "pending" &&
+    Predicate.isObject(input) &&
+    typeof input.path === "string" &&
+    input.path !== reference.path
+  )
+    return row;
+  const text = reference === "pending" ? "" : reference.text;
+  return text || item.streaming || item.attachments?.length
+    ? { ...row, item: { ...item, text } }
+    : null;
+}
 
 export const CODEX_ARTIFACT_TEMPLATE_HAST_PROPERTIES = [
   "dataCodexArtifactTemplate",

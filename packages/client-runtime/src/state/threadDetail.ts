@@ -37,6 +37,7 @@ import type {
 import { EMPTY_ENVIRONMENT_THREAD_STATE, type EnvironmentThreadState } from "./threadState.ts";
 import {
   createQuestionHistoryProjector,
+  createVisibleTurnItemsProjector,
   derivePendingThreadRequests,
   type PendingThreadRequests,
 } from "./threadRequests.ts";
@@ -363,14 +364,14 @@ export function createEnvironmentThreadDetailAtoms<E>(
 
   // Presentation only: the projection keeps every row for other readers.
   const visibleTurnItemsAtomFamily = Atom.family((key: string) => {
-    const projectQuestionHistory = createQuestionHistoryProjector();
+    const projectVisibleTurnItems = createVisibleTurnItemsProjector();
     let previousRows: OrchestrationV2ThreadProjection["visibleTurnItems"] | null = null;
     let previousNotice: UsageLimitNoticeRows | null = null;
     let previous = EMPTY_VISIBLE_TURN_ITEMS;
     return Atom.make((get): OrchestrationV2ThreadProjection["visibleTurnItems"] => {
       const projection = Option.getOrNull(get(threadStateValueAtomFamily(key)).data);
       if (projection === null) return EMPTY_VISIBLE_TURN_ITEMS;
-      const rows = projectQuestionHistory(projection);
+      const rows = projectVisibleTurnItems(projection);
       const notice = get(usageLimitNoticeRowsAtomFamily(key));
       if (rows !== previousRows || notice !== previousNotice) {
         previousRows = rows;

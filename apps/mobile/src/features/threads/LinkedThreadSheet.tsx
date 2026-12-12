@@ -10,6 +10,7 @@ import {
   type LinkedThreadFailure,
   type LinkedThreadTarget,
 } from "@supaterm/client-runtime/linked-thread";
+import { createVisibleTurnItemsProjector } from "@supaterm/client-runtime/state/thread-requests";
 import {
   toolCallLines,
   turnItemDetailRevision,
@@ -275,11 +276,12 @@ export function LinkedThreadView(props: {
   const projection = view?.thread.projection ?? null;
   const label = target.label;
   const failure = error === null ? null : linkedThreadFailure(error, { via, label }, m);
+  const [projectVisibleTurnItems] = useState(createVisibleTurnItemsProjector);
   const [feedCache] = useState(() => createThreadFeedCache());
   const feed =
     projection === null
       ? []
-      : buildThreadFeed(projection.visibleTurnItems, {
+      : buildThreadFeed(projectVisibleTurnItems(projection), {
           attempts: projection.attempts,
           nodes: projection.nodes,
           cache: feedCache,
