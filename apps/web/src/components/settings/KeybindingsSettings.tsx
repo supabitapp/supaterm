@@ -109,9 +109,11 @@ import { T, useGT, useMessages } from "gt-react";
 function KeybindingPill({ shortcut }: { shortcut: KeybindingShortcut }) {
   const parts = formatShortcutKeyParts(shortcut);
   return (
-    <KbdGroup>
+    <KbdGroup className="flex-wrap justify-end">
       {parts.map((part, index) => (
-        <Kbd key={index === parts.length - 1 ? "key" : part}>{part}</Kbd>
+        <Kbd key={index === parts.length - 1 ? "key" : part} variant="raised">
+          {part}
+        </Kbd>
       ))}
     </KbdGroup>
   );
@@ -128,7 +130,7 @@ function KeybindingsSearchInput({
 }) {
   const gt = useGT();
   return (
-    <InputGroup className="min-w-0 basis-full **:[input]:h-9 sm:basis-0 sm:flex-1 sm:**:[input]:h-8">
+    <InputGroup className="min-w-0 basis-full sm:basis-0 sm:flex-1">
       <InputGroupAddon>
         <SearchIcon aria-hidden className="size-3.5" />
       </InputGroupAddon>
@@ -151,7 +153,6 @@ function KeybindingsSearchInput({
         }}
         placeholder={gt`Search keybindings`}
         aria-label={gt`Search keybindings`}
-        size="sm"
       />
     </InputGroup>
   );
@@ -632,13 +633,11 @@ function WhenExpressionBuilder({
 
   return (
     <div className="w-[min(34rem,calc(100vw-2rem))] space-y-3">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="text-sm font-medium text-foreground">
-            {gt({ context: "heading for keybinding conditions" })`When`}
-          </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="text-sm font-medium text-foreground">
+          {gt({ context: "heading for keybinding conditions" })`When`}
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             type="button"
             variant="outline"
@@ -687,36 +686,23 @@ function WhenExpressionBuilder({
         ) : null}
       </div>
 
-      <div className="relative">
-        <div inert={hasParseError}>
-          {value ? (
+      {value ? (
+        <div className="relative">
+          <div inert={hasParseError}>
             <WhenExpressionNodeEditor
               node={value}
               variables={variables}
               onChange={updateExpressionValue}
               onRemove={() => updateExpressionValue(undefined)}
             />
-          ) : (
-            <div className="rounded-md border border-dashed border-border/80 bg-muted/15 p-3">
-              <div className="flex flex-wrap gap-2">
-                <Button type="button" size="compact" onClick={addRootCondition}>
-                  <PlusIcon className="size-3.5" />
-                  {gt({ context: "button, adds a when-clause condition" })`Condition`}
-                </Button>
-                <Button type="button" variant="outline" size="compact" onClick={addRootGroup}>
-                  <PlusIcon className="size-3.5" />
-                  {gt({ context: "button, adds a group of when-clause conditions" })`Group`}
-                </Button>
-              </div>
-            </div>
-          )}
-        </div>
-        {parseError ? (
-          <div className="pointer-events-none absolute inset-0 flex items-center justify-center rounded-lg border border-destructive/30 bg-background/75 p-4 text-center text-xs text-destructive backdrop-blur-xs">
-            <T>Fix the expression above to continue editing visually.</T>
           </div>
-        ) : null}
-      </div>
+          {parseError ? (
+            <div className="pointer-events-none absolute inset-0 flex items-center justify-center rounded-lg border border-destructive/30 bg-background/75 p-4 text-center text-xs text-destructive backdrop-blur-xs">
+              <T>Fix the expression above to continue editing visually.</T>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -863,12 +849,10 @@ function KeybindingKeyControl({
   row,
   editor,
   isSaving,
-  pillClassName,
 }: {
   row: KeybindingRow;
   editor: KeybindingRowEditor;
   isSaving: boolean;
-  pillClassName?: string | undefined;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -906,10 +890,7 @@ function KeybindingKeyControl({
               ? gt({ context: "keyboard shortcut with no key assigned" })`Unassigned`
               : formatShortcutLabel(row.binding.shortcut),
           }}`}
-          className={cn(
-            "inline-flex h-8 cursor-pointer items-center rounded-md border border-transparent px-1.5 sm:h-7 outline-none transition-colors hover:border-border/70 hover:bg-accent focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/24",
-            pillClassName,
-          )}
+          className="-me-1.5 inline-flex min-h-10 min-w-10 max-w-full cursor-pointer items-center justify-end rounded-md border border-transparent px-1.5 outline-none transition-colors hover:border-border/70 hover:bg-accent focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/24 pointer-coarse:min-h-11"
         >
           {row.isUnassigned ? (
             <span className="text-sm text-muted-foreground">
@@ -928,7 +909,7 @@ function KeybindingKeyControl({
           placeholder={isRecording ? gt`Press shortcut` : gt`Unassigned`}
           size="sm"
           font="mono"
-          className="w-44"
+          className="w-60 max-w-full"
           onFocus={() => setDraft({ isRecording: true })}
           onBlur={() => setDraft({ isRecording: false })}
           onChange={(event) => setKeyDraft(event.currentTarget.value)}
@@ -964,16 +945,12 @@ function WhenClauseControl({
   return (
     <Popover onOpenChange={handleOpenChange}>
       <PopoverTrigger
-        render={
-          <Button
-            variant={expression ? "ghost" : "ghost-muted"}
-            size="micro"
-            className="min-w-0 shrink"
-          />
-        }
+        render={<Button variant="ghost-muted" size="xs" className="min-w-0 shrink" />}
         aria-label={editLabel}
       >
-        <span className="truncate font-mono">{expression || gt`Always`}</span>
+        <span className={cn("truncate", expression && "font-mono")}>
+          {expression || gt`Always`}
+        </span>
         <ChevronDownIcon className="size-3.5 shrink-0 opacity-60" />
       </PopoverTrigger>
       <PopoverContent align="start" sideOffset={6}>
@@ -1077,7 +1054,7 @@ function KeybindingRowWhen({
   const gt = useGT();
   const m = useMessages();
   return (
-    <span className="flex h-6 items-center gap-1.5">
+    <span className="flex items-center gap-0.5">
       <span className="shrink-0 text-xs leading-none text-muted-foreground">
         {gt({ context: "heading for keybinding conditions" })`When`}
       </span>
@@ -1101,7 +1078,7 @@ function KeybindingHoverRowMenu(props: {
   onRemove: (row: KeybindingRow) => void;
 }) {
   return (
-    <span className="flex items-center opacity-0 transition-opacity group-focus-within/row:opacity-100 group-hover/row:opacity-100 has-data-popup-open:opacity-100 pointer-coarse:opacity-100">
+    <span className="flex items-center opacity-0 transition-opacity @max-[32rem]/settings-row:opacity-100 group-focus-within/row:opacity-100 group-hover/row:opacity-100 has-data-popup-open:opacity-100 pointer-coarse:opacity-100">
       <KeybindingRowMenu {...props} />
     </span>
   );
@@ -1115,7 +1092,7 @@ function KeybindingSettingsRow(props: KeybindingRowProps) {
   return (
     <SettingsRow
       id={anchorId}
-      className="group/row rounded-none"
+      className="group/row py-2"
       title={<KeybindingRowTitle row={row} />}
       description={
         row.isUnassigned && !editor.isDirty ? (
@@ -1125,7 +1102,7 @@ function KeybindingSettingsRow(props: KeybindingRowProps) {
         )
       }
       control={
-        <div className="flex flex-wrap items-center justify-end gap-1.5">
+        <div className="flex w-full min-w-0 flex-wrap items-center justify-end gap-1.5">
           <KeybindingConflictWarning labels={editor.conflictLabels} />
           <KeybindingHoverRowMenu
             row={row}
@@ -1134,12 +1111,7 @@ function KeybindingSettingsRow(props: KeybindingRowProps) {
             onUnassign={onUnassign}
             onRemove={onRemove}
           />
-          <KeybindingKeyControl
-            row={row}
-            editor={editor}
-            isSaving={isSaving}
-            pillClassName="-mr-1.5"
-          />
+          <KeybindingKeyControl row={row} editor={editor} isSaving={isSaving} />
         </div>
       }
     />
@@ -1298,20 +1270,11 @@ function NewKeybindingCommandSelect({
   );
 }
 
-function NewKeybindingKeyInput({
-  draft,
-  autoFocus = false,
-  className,
-}: {
-  draft: NewKeybindingDraft;
-  autoFocus?: boolean;
-  className?: string | undefined;
-}) {
+function NewKeybindingKeyInput({ draft }: { draft: NewKeybindingDraft }) {
   const gt = useGT();
   return (
     <Input
       data-keybinding-capture=""
-      autoFocus={autoFocus}
       aria-label={
         draft.commandLabelText === null
           ? gt`Keybinding for new keybinding`
@@ -1321,7 +1284,6 @@ function NewKeybindingKeyInput({
       placeholder={draft.isRecording ? gt`Press shortcut` : gt`Unassigned`}
       size="sm"
       font="mono"
-      className={className}
       onFocus={() => draft.setDraft({ isRecording: true })}
       onBlur={() => draft.setDraft({ isRecording: false })}
       onChange={(event) => draft.setDraft({ keyDraft: event.currentTarget.value })}
@@ -1395,7 +1357,7 @@ function NewKeybindingSettingsRow(props: NewKeybindingProps) {
       className="bg-muted/15"
       title={gt`New keybinding`}
       description={
-        <span className="flex h-6 items-center gap-1.5">
+        <span className="flex items-center gap-0.5">
           <span className="shrink-0 text-xs leading-none text-muted-foreground">
             {gt({ context: "heading for keybinding conditions" })`When`}
           </span>
@@ -1403,19 +1365,23 @@ function NewKeybindingSettingsRow(props: NewKeybindingProps) {
         </span>
       }
       control={
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex w-full flex-wrap items-center justify-end gap-2 @min-[32rem]/settings-row:w-[70cqw]">
           <NewKeybindingCommandSelect
             draft={draft}
             commandOptions={commandOptions}
             allRows={allRows}
-            className="w-56"
+            className="grow basis-48"
           />
-          <KeybindingConflictWarning labels={draft.conflictLabels} />
-          <NewKeybindingKeyInput draft={draft} className="w-44" />
-          <Button size="sm" disabled={isSaving || !draft.canSave} onClick={draft.save}>
-            {isSaving ? gt`Saving` : gt({ context: "verb" })`Save`}
-          </Button>
-          <NewKeybindingCancelIcon isSaving={isSaving} onCancel={onCancel} />
+          <div className="flex min-w-0 grow basis-60 items-center gap-2">
+            <KeybindingConflictWarning labels={draft.conflictLabels} />
+            <NewKeybindingKeyInput draft={draft} />
+          </div>
+          <div className="flex items-center gap-2">
+            <Button size="sm" disabled={isSaving || !draft.canSave} onClick={draft.save}>
+              {isSaving ? gt`Saving` : gt({ context: "verb" })`Save`}
+            </Button>
+            <NewKeybindingCancelIcon isSaving={isSaving} onCancel={onCancel} />
+          </div>
         </div>
       }
     />
@@ -1469,7 +1435,7 @@ function BrowserKeybindingNotice() {
       <TooltipTrigger
         delay={200}
         render={
-          <Button size="icon-micro" variant="ghost-muted" aria-label={message}>
+          <Button size="icon" variant="ghost-muted" aria-label={message}>
             <TriangleAlertIcon className="size-3.5 text-warning" />
           </Button>
         }
@@ -1685,12 +1651,7 @@ export function KeybindingsSettingsPanel() {
 
   return (
     <SettingsPageContainer>
-      <SettingsSection
-        {...searchableSetting("keybindings")}
-        variant="plain"
-        hideTitle={isElectron}
-        headerAction={!isElectron ? <BrowserKeybindingNotice /> : null}
-      >
+      <SettingsSection {...searchableSetting("keybindings")} variant="plain" hideTitle>
         <div className="flex flex-wrap items-center gap-2">
           <KeybindingsSearchInput query={query} onChange={setQuery} inputRef={searchInputRef} />
           <Button
@@ -1721,6 +1682,7 @@ export function KeybindingsSettingsPanel() {
               </>
             }
           />
+          {!isElectron ? <BrowserKeybindingNotice /> : null}
         </div>
       </SettingsSection>
 
