@@ -526,6 +526,12 @@ export class VoiceInputController {
     return this.finishRecording(false, null, deliver);
   }
 
+  dismissErrorAfterSend(stateAtSend: VoiceInputState): void {
+    if (this.state === stateAtSend && this.state.phase === "error" && !this.retryRecording) {
+      this.cancel();
+    }
+  }
+
   cancel(): void {
     switch (this.state.phase) {
       case "idle":

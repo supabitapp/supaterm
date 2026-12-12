@@ -84,6 +84,24 @@ function createHarness(
 describe("environment voice input", () => {
   beforeEach(() => resetVoiceInputGlobalsForTests());
 
+  it("dismisses silence on send without interrupting newer dictation", async () => {
+    const { controller } = createHarness({
+      getTranscriber: () => ({ prepare: async () => preparedTranscription(async () => "") }),
+    });
+    await controller.start();
+    await controller.stop();
+    const silence = controller.currentState;
+    expect(silence.errorCode).toBe("no-speech");
+    controller.dismissErrorAfterSend(silence);
+    expect(controller.currentState.phase).toBe("idle");
+    await controller.start();
+    controller.dismissErrorAfterSend(silence);
+    expect(controller.currentState.phase).toBe("recording");
+    await controller.stop();
+    controller.dismissErrorAfterSend(silence);
+    expect(controller.currentState.errorCode).toBe("no-speech");
+  });
+
   it("retries failed batch audio without recording again, then deletes it", async () => {
     const transcribe = vi
       .fn<PreparedVoiceTranscription["transcribe"]>()
@@ -96,6 +114,7 @@ describe("environment voice input", () => {
     await harness.controller.start();
     await harness.controller.stop();
     expect(harness.controller.currentState.phase).toBe("error");
+    harness.controller.dismissErrorAfterSend(harness.controller.currentState);
     expect(harness.deleted).toEqual([]);
 
     harness.setDraft(draft({ text: "updated ", selection: { start: 8, end: 8 } }));

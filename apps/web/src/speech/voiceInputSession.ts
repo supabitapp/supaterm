@@ -381,6 +381,10 @@ export class VoiceInputSession {
     });
   }
 
+  dismissErrorAfterSend(stateAtSend: VoiceInputState): void {
+    this.controller.dismissErrorAfterSend(stateAtSend);
+  }
+
   cancel(): void {
     this.pendingSubmission = null;
     this.controller.cancel();

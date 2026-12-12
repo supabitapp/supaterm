@@ -206,6 +206,7 @@ export function useVoiceInputController(input: {
     start,
     stop,
     stopAndSubmit,
+    dismissErrorAfterSend: () => session.controller.dismissErrorAfterSend(state),
     cancel: global.cancel,
     discard: useCallback(() => session.cancel(input.ownerKey), [session, input.ownerKey]),
   };

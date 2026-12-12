@@ -615,6 +615,7 @@ export function useEnvironmentSpeechInput(input: HookInput) {
       prewarmEnvironmentSpeech(prepared, runEnvironmentSpeech, bindAudioGrant(grantId));
     }),
     submitAfterDictation,
+    dismissErrorAfterSend: () => session?.dismissErrorAfterSend(state),
     send: useStableCallback((deliver: (message: OutboxVoice) => Promise<void>) => {
       const audioDestination = destination.audioDestination;
       if (!owns || !session || !audioDestination) return Promise.resolve();
