@@ -1,0 +1,282 @@
+---
+import { Check, ChevronDown, CircleCheck, FileCode, FolderOpen, GitBranch, Monitor, PanelLeft, Terminal, ZapFilled } from "@supaterm/icons/nodes";
+import Icon from "./Icon.astro";
+
+const projects = [
+  {
+    name: "atlas-api",
+    threads: [
+      {
+        title: "Add retry logic",
+        branch: "feat/retries",
+        prompt: "Retry failed API requests with exponential backoff.",
+        response: "Added up to three retries for transient errors.",
+        file: "src/client.ts",
+        line: 24,
+        before: "retries: 0,",
+        after: ["retries: 3,", "retryDelay: exponentialBackoff,"],
+        result: "Retry tests passed",
+      },
+      {
+        title: "Fix token refresh",
+        branch: "fix/refresh",
+        prompt: "Refresh the access token before it expires.",
+        response: "The client now renews the token one minute early.",
+        file: "src/auth.ts",
+        line: 46,
+        before: "return now >= expiresAt;",
+        after: ["const buffer = 60_000;", "return now >= expiresAt - buffer;"],
+        result: "Session tests passed",
+      },
+    ],
+  },
+  {
+    name: "atlas-web",
+    threads: [
+      {
+        title: "System theme",
+        branch: "feat/system-theme",
+        prompt: "Match the system theme on the first visit.",
+        response: "The app uses the system theme until you choose one.",
+        file: "src/theme.ts",
+        line: 12,
+        before: 'const theme = saved ?? "light";',
+        after: ['const fallback = dark ? "dark" : "light";', "const theme = saved ?? fallback;"],
+        result: "Theme tests passed",
+      },
+      {
+        title: "Search label",
+        branch: "fix/search-label",
+        prompt: "Give the search field a screen reader label.",
+        response: "Added an accessible name and kept the placeholder.",
+        file: "src/Search.tsx",
+        line: 18,
+        before: 'placeholder="Search..."',
+        after: ['aria-label="Search projects"', 'placeholder="Search"'],
+        result: "Accessibility checks passed",
+      },
+    ],
+  },
+];
+const examples = projects.flatMap(({ threads }) => threads);
+---
+
+<section class="workspace" aria-label="Example workspace">
+  <div class="sidebar">
+    <h2><Icon icon={PanelLeft} size={17} /> Projects</h2>
+    <div class="projects" role="radiogroup" aria-label="Example threads">
+      {projects.map(({ name, threads }) => (
+        <div>
+          <h3><Icon icon={ChevronDown} size={14} /><Icon icon={FolderOpen} size={17} />{name}</h3>
+          {threads.map(({ title, branch }) => (
+            <label>
+              <input type="radio" name="thread" value={branch} checked={branch === examples[0].branch} />
+              <Icon icon={CircleCheck} size={15} />
+              {title}
+            </label>
+          ))}
+        </div>
+      ))}
+    </div>
+    <select aria-label="Example thread">
+      {projects.map(({ name, threads }) => (
+        <optgroup label={name}>
+          {threads.map(({ title, branch }) => <option value={branch}>{name} / {title}</option>)}
+        </optgroup>
+      ))}
+    </select>
+  </div>
+  <div class="output" aria-live="polite" aria-atomic="true">
+    <h2><Icon icon={Terminal} size={18} /> Agent output <span>Example session</span></h2>
+    {examples.map(({ branch, prompt, response, file, line, before, after, result }, index) => (
+      <div class="thread" data-branch={branch} hidden={index !== 0}>
+        <div class="transcript">
+          <p class="prompt"><span aria-hidden="true">❯</span>{prompt}</p>
+          <p class="reply"><Icon icon={ZapFilled} size={16} />{response}</p>
+          <div class="diff">
+            <div class="filename"><Icon icon={FileCode} />{file} <span>+{after.length}</span> <span>−1</span></div>
+            <div class="removed"><span>{line}</span>− <code>{before}</code></div>
+            {after.map((code, i) => <div class="added"><span>{line + i}</span>+ <code>{code}</code></div>)}
+          </div>
+          <p class="result"><Icon icon={Check} size={16} />{result}</p>
+        </div>
+        <div class="status">
+          <strong><Icon icon={Terminal} /> supaterm</strong>
+          <span><Icon icon={GitBranch} size={15} />{branch}</span>
+          <span class="hint" aria-hidden="true"><kbd>↑</kbd><kbd>↓</kbd> Switch thread</span>
+          <span class="host"><Icon icon={Monitor} size={15} /> local</span>
+        </div>
+      </div>
+    ))}
+  </div>
+</section>
+
+<script>
+  const workspace = document.querySelector(".workspace")!;
+  const dropdown = workspace.querySelector("select")!;
+  const options = workspace.querySelectorAll<HTMLInputElement>("input");
+  const panels = workspace.querySelectorAll<HTMLElement>("[data-branch]");
+
+  function selectThread(branch: string) {
+    dropdown.value = branch;
+    for (const option of options) option.checked = option.value === branch;
+    for (const panel of panels) panel.hidden = panel.dataset.branch !== branch;
+  }
+
+  workspace.addEventListener("change", ({ target }) => {
+    if (target instanceof HTMLInputElement || target instanceof HTMLSelectElement) {
+      selectThread(target.value);
+    }
+  });
+</script>
+
+<style>
+  .workspace {
+    --rule: #2a3b52;
+    --rail: 28%;
+    --status: 35px;
+    display: grid;
+    grid-template-columns: var(--rail) minmax(0, 1fr);
+    position: relative;
+    background: #0d182a;
+    border: 1px solid #344861;
+    border-radius: 9px;
+    overflow: hidden;
+    font-size: 14px;
+    letter-spacing: -0.02em;
+    padding-bottom: var(--status);
+  }
+
+  .sidebar { border-right: 1px solid var(--rule); background: #0f1c2f; }
+  select { display: none; }
+  h2, h3, label, p, .filename, .status, .status > * {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  h2 {
+    height: 46px;
+    padding: 0 22px;
+    border-bottom: 1px solid var(--rule);
+    font-size: 13px;
+    font-weight: 500;
+    background: #122035;
+  }
+
+  h2 :global(svg), .prompt span, .reply :global(svg) { color: var(--accent); }
+  h2 span { margin-left: auto; color: var(--fg-dim); font-size: 12px; }
+
+  .projects { padding: 19px 12px; display: grid; gap: 17px; }
+  h3 { font-size: 14px; font-weight: 500; gap: 8px; height: 32px; padding-left: 7px; }
+  h3 :global(svg) { color: #92afce; }
+
+  label {
+    cursor: pointer;
+    color: var(--fg-muted);
+    min-height: 37px;
+    margin-top: 2px;
+    padding: 5px 6px 5px 38px;
+    border-radius: 4px;
+    position: relative;
+  }
+
+  label:hover { background: #192c42; }
+  label:has(:checked) { background: #11383f; color: var(--accent); }
+  label:has(:focus-visible) { outline: 2px solid var(--accent); }
+  input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+
+  .transcript { padding: 24px 28px 22px; }
+  p { align-items: baseline; gap: 12px; }
+  p :global(svg), p span { align-self: start; flex-shrink: 0; width: 16px; text-align: center; }
+  p :global(svg) { margin-top: 2px; }
+  .prompt { font-weight: 500; }
+  .reply { margin-top: 14px; color: #bdcadb; }
+
+  .diff {
+    margin: 18px 0 16px 28px;
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+    overflow: hidden;
+    font-size: 13px;
+  }
+
+  .filename { background: #142339; padding: 9px 14px; color: #cadaee; }
+  .filename span:first-of-type { margin-left: auto; color: #63ebba; }
+  .filename span:last-of-type { color: #ff96a4; }
+  .added, .removed {
+    display: flex;
+    gap: 12px;
+    padding: 4px 12px;
+    line-height: 20px;
+    background: #0f302e;
+    color: #91efbd;
+  }
+
+  .removed { color: #ffadb5; background: #301f30; }
+  .diff code { font: inherit; overflow-wrap: anywhere; }
+  .added span, .removed span { color: var(--fg-dim); margin-right: 5px; }
+  .result { color: var(--accent); font-size: 13px; }
+  .status {
+    position: absolute;
+    inset: auto 0 0;
+    height: var(--status);
+    background: #172c43;
+    color: #c4d4e8;
+    font-size: 12px;
+    gap: 20px;
+  }
+
+  .status > * { gap: 7px; white-space: nowrap; }
+  strong {
+    background: var(--accent);
+    color: var(--bg);
+    height: 100%;
+    padding: 0 26px 0 18px;
+    clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 0 100%);
+  }
+
+  .hint { margin-left: auto; }
+  kbd { font: inherit; color: var(--accent); }
+  .host { padding: 0 18px; border-left: 1px solid #375069; }
+
+  @media (max-width: 950px) {
+    .workspace { --rail: 240px; font-size: 13px; }
+    .transcript { padding: 20px; }
+    label { padding-left: 23px; }
+    .diff { margin-left: 0; }
+  }
+
+  @media (max-width: 780px) {
+    .workspace { grid-template-columns: minmax(0, 1fr); }
+    .sidebar { border: 0; padding: 10px; min-width: 0; }
+    .sidebar h2, .projects, .status .hint { display: none; }
+    select {
+      display: block;
+      width: 100%;
+      background: #13293b;
+      border: 1px solid #2a5360;
+      border-radius: 4px;
+      color: var(--accent);
+      font: inherit;
+      padding: 10px;
+      min-height: 44px;
+    }
+
+    h2 { padding: 0 16px; height: 40px; border-top: 1px solid var(--rule); }
+    h2 span { font-size: 11px; }
+    .transcript { padding: 16px 15px; }
+    .status { gap: 10px; font-size: 11px; }
+    .host { margin-left: auto; padding: 0 10px; }
+    strong { padding: 0 18px 0 10px; }
+    .diff { font-size: 12px; margin-block: 14px; }
+    .added, .removed { padding: 4px 8px; gap: 7px; }
+    .filename { padding: 8px; }
+    p { gap: 8px; }
+  }
+
+  @media (max-width: 389px) {
+    select { font-size: 12px; padding-inline: 5px; }
+    .status .host { display: none; }
+  }
+</style>
