@@ -1,5 +1,6 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
+import type { DatabaseMigrationProgress as Progress } from "@supaterm/contracts";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import * as NodeSqliteClient from "@supaterm/shared/nodeSqliteClient";
 import * as Clock from "effect/Clock";
@@ -8,15 +9,67 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
+import * as Ref from "effect/Ref";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Statement from "effect/sql/Statement";
 
 import * as DatabaseMaintenance from "./DatabaseMaintenance.ts";
+import * as DatabaseMigrationProgress from "./DatabaseMigrationProgress.ts";
 import * as Sqlite from "./Sqlite.ts";
 
 it.layer(DatabaseMaintenance.layer.pipe(Layer.provideMerge(NodeServices.layer)))(
   "DatabaseMaintenance",
   (it) => {
+    it.effect(
+      "upgrades a legacy database on startup once and leaves a failed attempt to doctor",
+      () =>
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          const home = yield* fs.makeTempDirectoryScoped();
+          const dbPath = path.join(home, "statev2.sqlite");
+          const maintenance = yield* DatabaseMaintenance.DatabaseMaintenance;
+          const progress = yield* Ref.make<Progress | null>(null);
+          const startup = DatabaseMaintenance.runStartupReclaim(dbPath).pipe(
+            Effect.provideService(DatabaseMigrationProgress.DatabaseMigrationProgress, {
+              current: progress,
+            }),
+          );
+          yield* startup;
+          assert.isFalse(yield* fs.exists(dbPath));
+          yield* Effect.void.pipe(Effect.provide(Sqlite.layerFromPath(dbPath)));
+          const legacy = Effect.gen(function* () {
+            const sql = yield* SqlClient.SqlClient;
+            yield* sql`PRAGMA auto_vacuum = NONE`;
+            yield* sql`VACUUM`;
+          }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: dbPath })));
+          yield* legacy;
+          const steps: number[] = [];
+          const record: Statement.Transformer = (statement) =>
+            Effect.gen(function* () {
+              const step = (yield* Ref.get(progress))?.current;
+              if (step !== undefined && steps.at(-1) !== step) steps.push(step);
+              return statement;
+            });
+          const start = startup.pipe(Effect.provideService(Statement.CurrentTransformer, record));
+          yield* start;
+          assert.deepEqual(steps, [1, 2, 3, 4]);
+          assert.isNull(yield* Ref.get(progress));
+          assert.isTrue((yield* maintenance.inspect(dbPath)).incrementalVacuumEnabled);
+          yield* start;
+          assert.deepEqual(steps, [1, 2, 3, 4]);
+          yield* legacy;
+          yield* Effect.gen(function* () {
+            const sql = yield* SqlClient.SqlClient;
+            yield* sql`SELECT * FROM sqlite_schema`;
+            yield* start;
+          }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: dbPath })));
+          yield* start;
+          assert.isFalse((yield* maintenance.inspect(dbPath)).incrementalVacuumEnabled);
+          assert.isNull(yield* Ref.get(progress));
+        }),
+    );
+
     it.effect("runs a repair requested from Settings once and keeps its failure for Settings", () =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;

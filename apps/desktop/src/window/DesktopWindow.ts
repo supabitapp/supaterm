@@ -11,7 +11,10 @@ import * as Semaphore from "effect/Semaphore";
 
 import * as Electron from "electron";
 
-import type { DatabaseMigrationProgress } from "@supaterm/contracts";
+import type {
+  DatabaseMigrationProgress,
+  DesktopDatabaseMigrationProgress,
+} from "@supaterm/contracts";
 
 import * as DesktopAssets from "../app/DesktopAssets.ts";
 import * as DesktopLaunchIcon from "../app/DesktopLaunchIcon.ts";
@@ -258,6 +261,32 @@ export function resolveInitialMainWindowBounds(
   return DesktopAppSettings.DEFAULT_MAIN_WINDOW_SIZE;
 }
 
+export function describeDatabaseUpgrade(
+  progress: DatabaseMigrationProgress,
+): DesktopDatabaseMigrationProgress {
+  if (progress.reclaimStartedAt === undefined) return progress;
+  const stages = [
+    msg("Cleaning up old data…"),
+    msg("Rebuilding the database…"),
+    msg("Rebuilding the search index…"),
+    msg("Finishing up…"),
+  ];
+  const stage = stages[progress.current - 1];
+  if (!stage || progress.total !== stages.length) return progress;
+  return {
+    ...progress,
+    cleanup: {
+      title: m(msg("Freeing up disk space")),
+      description: m(msg("This one-time update lets Supaterm reclaim unused space automatically.")),
+      stage: m(stage),
+      counter: m(
+        msg`Step ${{ step: String(progress.current) }} of ${{ total: String(progress.total) }}`,
+      ),
+      hint: m(msg("Keep Supaterm open")),
+    },
+  };
+}
+
 function buildConnectingSplashDataUrl(
   shouldUseDarkColors: boolean,
   progress: DatabaseMigrationProgress | null,
@@ -266,9 +295,12 @@ function buildConnectingSplashDataUrl(
   const label = shouldUseDarkColors ? "#9ca3af" : "#6b7280";
   const accent = shouldUseDarkColors ? "#f8fafc" : "#1f2937";
   const track = shouldUseDarkColors ? "rgba(248,250,252,0.18)" : "rgba(31,41,55,0.18)";
-  const message = progress
-    ? `Upgrading database (${progress.current} of ${progress.total})`
-    : "Connecting to WSL…";
+  const cleanup = progress && describeDatabaseUpgrade(progress).cleanup;
+  const message = cleanup
+    ? `${cleanup.stage} (${cleanup.counter})`
+    : progress
+      ? `Upgrading database (${progress.current} of ${progress.total})`
+      : "Connecting to WSL…";
   const html = `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><style>html,body{margin:0;height:100%}body{background:${background};color:${label};font-family:system-ui,-apple-system,'Segoe UI',sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;-webkit-user-select:none;user-select:none;-webkit-app-region:drag}.spinner{width:26px;height:26px;border:3px solid ${track};border-top-color:${accent};border-radius:50%;animation:spin .8s linear infinite}.label{font-size:13px}@keyframes spin{to{transform:rotate(360deg)}}</style></head><body><div class="spinner"></div><div class="label">${message}</div></body></html>`;
   return `data:text/html;charset=utf-8,${encodeURIComponent(html)}`;
 }

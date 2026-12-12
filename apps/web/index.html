@@ -552,6 +552,70 @@
         overflow-y: auto;
       }
 
+      #boot-shell-card:has(#boot-cleanup:not([hidden])) {
+        flex-direction: column;
+        width: min(340px, 88vw);
+        height: auto;
+        text-align: center;
+      }
+
+      #boot-cleanup {
+        width: 100%;
+        font-size: 13px;
+        line-height: 1.5;
+        text-wrap: balance;
+      }
+
+      #boot-cleanup strong {
+        display: block;
+        margin-top: 20px;
+        font-size: 18px;
+        font-weight: 600;
+      }
+
+      #boot-cleanup p {
+        margin: 6px 0 0;
+        opacity: 0.7;
+      }
+
+      #boot-cleanup-status {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+        margin-top: 24px;
+        font-size: 12px;
+        text-align: left;
+      }
+
+      #boot-cleanup-counter,
+      #boot-cleanup-time {
+        font-size: 12px;
+        font-variant-numeric: tabular-nums;
+        opacity: 0.7;
+      }
+
+      #boot-cleanup-bar {
+        display: flex;
+        gap: 4px;
+        margin: 8px 0 14px;
+      }
+
+      #boot-cleanup-bar span {
+        height: 4px;
+        flex: 1;
+        border-radius: 4px;
+        background: currentColor;
+        opacity: 0.15;
+      }
+
+      #boot-cleanup-bar .complete {
+        opacity: 1;
+      }
+      #boot-cleanup-bar .active {
+        opacity: 0.6;
+        background: repeating-linear-gradient(115deg, currentColor 0 3px, transparent 3px 5px);
+      }
+
       #boot-error {
         --boot-error-fg: #262626;
         --boot-error-bg: #ffffff;
@@ -782,20 +846,57 @@
         <div id="boot-shell-card" aria-label="Supaterm splash screen">
           <img id="boot-shell-logo" src="/apple-touch-icon.png" alt="Supaterm" />
           <p id="boot-shell-progress" role="status" aria-live="polite"></p>
+          <div id="boot-cleanup" hidden>
+            <strong></strong>
+            <p></p>
+            <div id="boot-cleanup-status" role="status">
+              <span id="boot-cleanup-stage"></span>
+              <span id="boot-cleanup-counter"></span>
+            </div>
+            <div id="boot-cleanup-bar" aria-hidden="true"></div>
+            <div id="boot-cleanup-time"></div>
+          </div>
         </div>
       </div>
     </div>
     <script>
       const migrationLabel = document.getElementById("boot-shell-progress");
       const readMigrationProgress = window.desktopBridge?.getDatabaseMigrationProgress;
+      const cleanup = document.getElementById("boot-cleanup");
+      let lastStage;
       if (readMigrationProgress && migrationLabel) {
         const updateMigrationProgress = async () => {
           if (!migrationLabel.isConnected) return;
           try {
             const progress = await readMigrationProgress();
-            migrationLabel.textContent = progress
-              ? `Upgrading database (${progress.current} of ${progress.total})`
-              : "";
+            cleanup.hidden = !progress?.cleanup;
+            if (progress?.cleanup) {
+              const { current, total, reclaimStartedAt, cleanup: copy } = progress;
+              if (lastStage !== current) {
+                migrationLabel.textContent = "";
+                cleanup.querySelector("strong").textContent = copy.title;
+                cleanup.querySelector("p").textContent = copy.description;
+                document.getElementById("boot-cleanup-stage").textContent = copy.stage;
+                document.getElementById("boot-cleanup-counter").textContent = copy.counter;
+                document.getElementById("boot-cleanup-bar").replaceChildren(
+                  ...Array.from({ length: total }, (_, index) => {
+                    const segment = document.createElement("span");
+                    segment.className =
+                      index + 1 < current ? "complete" : index + 1 === current ? "active" : "";
+                    return segment;
+                  }),
+                );
+                lastStage = current;
+              }
+              const seconds = Math.max(0, Math.floor((Date.now() - reclaimStartedAt) / 1000));
+              const elapsed = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+              document.getElementById("boot-cleanup-time").textContent =
+                `${elapsed} · ${copy.hint}`;
+            } else {
+              migrationLabel.textContent = progress
+                ? `Upgrading database (${progress.current} of ${progress.total})`
+                : "";
+            }
           } catch {
             migrationLabel.textContent = "";
           }

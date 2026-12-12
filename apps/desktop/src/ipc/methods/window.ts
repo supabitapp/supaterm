@@ -2,7 +2,7 @@ import {
   ContextMenuItemSchema,
   ContextMenuSource,
   DesktopAppBrandingSchema,
-  DatabaseMigrationProgress,
+  DesktopDatabaseMigrationProgress,
   DesktopEnvironmentMachineIconsSchema,
   DesktopEnvironmentBootstrapSchema,
   DesktopMediaReadSchema,
@@ -82,10 +82,11 @@ function toWebSocketBaseUrl(httpBaseUrl: URL): string {
 export const getDatabaseMigrationProgress = DesktopIpc.makeIpcMethod({
   channel: IpcChannels.GET_DATABASE_MIGRATION_PROGRESS_CHANNEL,
   payload: Schema.Void,
-  result: Schema.NullOr(DatabaseMigrationProgress),
+  result: Schema.NullOr(DesktopDatabaseMigrationProgress),
   handler: Effect.fn("desktop.ipc.window.getDatabaseMigrationProgress")(function* () {
     const state = yield* DesktopState.DesktopState;
-    return yield* Ref.get(state.databaseMigrationProgress);
+    const progress = yield* Ref.get(state.databaseMigrationProgress);
+    return progress && DesktopWindow.describeDatabaseUpgrade(progress);
   }),
 });
 
