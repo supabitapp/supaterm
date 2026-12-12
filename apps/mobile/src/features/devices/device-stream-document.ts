@@ -7,6 +7,7 @@ export interface DeviceStreamConfiguration {
   readonly access: DeviceHubAccess;
   readonly platform: DevicePlatform;
   readonly deviceId: string;
+  readonly serveSimOnly?: boolean;
   readonly colors: {
     readonly background: string;
     readonly foreground: string;
@@ -24,13 +25,12 @@ export interface DeviceStreamConfiguration {
 
 export function deviceStreamBaseUrl(
   viewerPlatform: PlatformOSType,
-  devicePlatform: DevicePlatform,
-  httpBase: string,
+  target: Pick<DeviceStreamConfiguration, "platform" | "access" | "serveSimOnly">,
 ) {
   if (viewerPlatform !== "android") return "file:///";
 
-  if (devicePlatform === "android") return "https://localhost/";
-  return `${new URL(httpBase).origin}/`;
+  if (target.platform === "android" || target.serveSimOnly) return "https://localhost/";
+  return `${new URL(target.access.httpBase).origin}/`;
 }
 
 export function deviceStreamDocument(configuration: string, script: string, stoppedDetail: string) {

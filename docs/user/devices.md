@@ -13,7 +13,7 @@ Open the right panel in a project thread and choose **Device**. First-time setup
 
 ## Host prerequisites
 
-Devices run on the machine that hosts the environment server, or on an [SSH device host](#ssh-device-hosts).
+For local and [SSH devices](#ssh-device-hosts), install the tools on the machine that runs the devices. [Simlock pools](#simlock-pools-alpha) and [Expo Simulators](#expo-simulators) provide their own device infrastructure.
 
 - **iOS Simulators**: macOS with Xcode.
 - **Android Emulators**: Android SDK Platform-Tools, Android Emulator, Command-line Tools (latest), a virtual device created in Android Studio, and `ffmpeg` with libx264 on `PATH` (or an executable set by `SERVE_EMU_FFMPEG`). Set `ANDROID_HOME` for a custom SDK location.
@@ -44,6 +44,18 @@ Supaterm provides discovery, streaming, and control. A simulator on another mach
 ## Expo Simulators
 
 When the environment supports it, **Settings → Devices → Expo Simulators** runs iOS Simulators in Expo's cloud. Choose **Add Expo host** and sign in with an Expo access token, `EXPO_TOKEN` on the server, or the server's `eas login`. Sessions bill the Expo account until they stop, so each host caps how many sessions run and for how long. Editing or removing a host stops its sessions.
+
+## Simlock pools (alpha)
+
+Use a [Simlock](https://incubator.callstack.com/simlock/) pool to borrow a simulator, emulator, or enrolled phone or tablet for a thread. You need Simlock 0.9.0 or later with `capabilities.stream.enabled` and `capabilities.input.enabled` turned on.
+
+1. Turn on **Simlock device hosts** in **Settings → Labs** and **Device hub** in **Settings → Devices**.
+2. Under **Simlock pool (alpha)**, choose **Add Simlock host**. Enter the gateway's HTTPS origin and an agent token. Create a separate token for each environment with `simlock --gateway token create --role agent`. Treat the token like shell access to the worker.
+3. Open **Device** in a thread and choose a device from the pool. The lease ends at the configured time limit even if you're still using the device. Choose **Return device to the pool** to release it early.
+
+Simlock wipes virtual devices when you return them. **Physical devices keep personal data**, including accounts, files, settings, and keychain items. Simlock removes apps added after enrollment, except App Store and TestFlight apps on iPhones. Use a dedicated test device and sign out before returning it.
+
+Pool video needs a browser with WebCodecs and H.264 support over HTTPS or localhost. The panel has no rotation, screenshot, or device tools for pool devices. Agents can use `agent-device` for supported actions. A physical iPhone requires iOS 27 and Xcode 27 or later for video. Only agents can control it.
 
 ## Device tool updates
 

@@ -4,24 +4,34 @@ import {
   type DeviceHubAccess,
   resolveDeviceHubAccess,
 } from "@supaterm/client-runtime/state/deviceHubAccess";
-import { createEnvironmentRpcQueryAtomFamily } from "@supaterm/client-runtime/state/runtime";
+import {
+  createEnvironmentRpcCommand,
+  createEnvironmentRpcQueryAtomFamily,
+} from "@supaterm/client-runtime/state/runtime";
 import {
   type DeviceDetail,
   type DeviceServiceState,
+  type DeviceSimlockIdentityInput,
   type EnvironmentId,
   WS_METHODS,
 } from "@supaterm/contracts";
+import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 
 import { connectionAtomRuntime } from "../connection/runtime";
 import { appAtomRegistry } from "../rpc/atomRegistry";
+import { environmentAtomList } from "./environmentAtomList";
 import { environmentSession } from "./session";
 import { formatEnvironmentQueryError, useEnvironmentQuery } from "./query";
 import { useMessages } from "gt-react";
 
 export const deviceEnvironment = createDeviceEnvironmentAtoms(connectionAtomRuntime);
+
+export const deviceHostStatesAtom = environmentAtomList("web-device-host-states", (environmentId) =>
+  deviceEnvironment.state({ environmentId, input: {} }),
+);
 
 const EMPTY_DEVICE_STATE: DeviceServiceState = {
   hosts: [],
@@ -179,3 +189,29 @@ export const deviceEasAccountCheck = createEnvironmentRpcQueryAtomFamily(connect
   staleTimeMs: 0,
   idleTtlMs: 0,
 });
+
+const simlockIdentity = createEnvironmentRpcCommand(connectionAtomRuntime, {
+  label: "environment-data:device:simlock-identity-check",
+  tag: WS_METHODS.deviceSimlockIdentity,
+});
+
+class SimlockIdentityKey extends Data.Class<
+  DeviceSimlockIdentityInput & {
+    readonly environmentId: EnvironmentId;
+  }
+> {}
+
+const simlockIdentityChecks = Atom.family(({ environmentId, ...input }: SimlockIdentityKey) =>
+  Atom.make((get) => {
+    get(simlockIdentity.permissionAtom(environmentId, input));
+    return simlockIdentity.run(get.registry, { environmentId, input });
+  }).pipe(Atom.setIdleTTL(0), Atom.withLabel(`device-simlock-identity:${environmentId}`)),
+);
+
+export const deviceSimlockIdentityCheck = (target: {
+  readonly environmentId: EnvironmentId;
+  readonly input: DeviceSimlockIdentityInput;
+}) =>
+  simlockIdentityChecks(
+    new SimlockIdentityKey({ ...target.input, environmentId: target.environmentId }),
+  );

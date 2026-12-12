@@ -240,6 +240,7 @@
   "b6bcd5a674924f68": "Pull Requests",
   "b1b6544a2908aef6": "Issues",
   "883cb1fd1467ce6f": "Nutzung",
+  "78807d2cfb173b59": "Automatisierungen",
   "a93be6d0bcad47aa": "Das sind keine Kopplungswörter. Prüfe jedes Wort und versuche es erneut.",
   "cb023bef342d3eea": "Kein Computer wartet auf diese Wörter. Prüfe sie oder hole dir auf dem anderen Computer neue Wörter.",
   "ffa42fd7886b93b3": "Diese Wörter wurden bereits verwendet. Hole dir auf dem anderen Computer neue Wörter.",
@@ -2660,6 +2661,8 @@
   "59430e4405eec7ab": "Zeitüberschreitung bei der Gerätesteuerung. Seine Position ist unbekannt.",
   "2b41a424f788328f": "Gerät ist getrennt.",
   "45c06d42b030924a": "Gerätesteuerung fehlgeschlagen. Seine Position ist unbekannt.",
+  "8bf1ca24166bd111": ["Gerätereservierung beendet: ", ["reason"]],
+  "e76a38e390ab5ba8": "beendet",
   "6c373bba6ca49e44": "Kein Video vom Gerät empfangen. Verbinde neu, um es erneut zu versuchen.",
   "e52ff92016010426": "Der Gerätestream konnte nicht empfangen werden. Verbinde neu, um es erneut zu versuchen.",
   "e742d2efbebae9a4": "Der Gerätestream konnte nicht angezeigt werden. Verbinde neu, um es erneut zu versuchen.",
@@ -2667,8 +2670,14 @@
   "52b4d993806cfd39": ["Dieser Browser kann ", ["codec"], " nicht decodieren."],
   "76db937530aeb1a3": ["Videodecoder: ", ["message"]],
   "9689a1f05388dacc": "Dieser Browser kann den WebRTC-Stream dieses Geräts nicht abspielen.",
+  "fb333d76045b519b": "Dieses Gerät ist nicht mehr verfügbar. Öffne es erneut, um fortzufahren.",
   "a39d28427152ff07": "Dieser Device Hub stellt keine festen Duo-Display-Feeds bereit.",
   "f87190afbed03e8a": "Der Gerätestream empfängt kein Video mehr. Verbinde neu…",
+  "734a300760368b8c": [
+    "Dieser Browser kann den ",
+    ["codec"],
+    "-Stream dieses Geräts nicht decodieren."
+  ],
   "385b362d0b1d06ed": [
     "Dieser Browser kann den ",
     ["codec"],
@@ -2688,6 +2697,7 @@
   "725e0b814b03df29": "Simulatoreingabe ist nicht verfügbar",
   "4f334daae8d6f5fd": "Dieser Browser kann den WebRTC-Stream des Geräts nicht empfangen.",
   "f1b60a28c714227b": "Dieser Browser kann den Android-Stream nicht decodieren (WebCodecs nicht verfügbar).",
+  "65dacd78e64ee408": "Dieser Browser kann den Stream dieses Geräts nicht decodieren (WebCodecs nicht verfügbar).",
   "6fe2a1d2cdd2b639": "Er ist möglicherweise überlastet, im Ruhezustand oder nicht im Netzwerk.",
   "94bf1f38fc8b649e": [["host"], " hat die Nachricht nicht innerhalb von 60 Sekunden bestätigt."],
   "669668ea8e247f9b": [
@@ -7265,10 +7275,9 @@
   "0dd9c50df357f591": ["Als ungelesen markieren (", ["count"], ")"],
   "fc5b2a4b55f5fcc0": ["Löschen (", ["count"], ")"],
   "2f1902bea5d4da3c": "Threads konnten nicht gelöscht werden",
-  "d8110806b37e275e": "Thread konnte nicht erstellt werden",
+  "856ce94f943bece6": "Automatisches Erledigen konnte nicht aktualisiert werden",
   "d83ad0e030e11756": "Projekt erstellt",
   "34a59f5a86403a52": "Thread konnte nicht in ein Projekt umgewandelt werden",
-  "856ce94f943bece6": "Automatisches Erledigen konnte nicht aktualisiert werden",
   "d496164500ab1b6d": "Pfad nicht verfügbar",
   "aed3c03f29d8a756": "Dieser Thread hat keinen Arbeitsbereichspfad zum Kopieren.",
   "4bc62b1c19ddcfc8": ["Thread „", ["title"], "“ archivieren?"],
@@ -7960,6 +7969,9 @@
   "acddde18cffaf642": "In Gruppe verschieben",
   "f5abe37d221769d7": "Neue Gruppe…",
   "78b96e6088c4cb45": "Aus Gruppe entfernen",
+  "b7d0e73a3e333844": "Automatisches Erledigen",
+  "b342eb56e62beedd": "Einstellungen folgen",
+  "9c65636f7c7e7e69": "Nie",
   "53f81ff92ff07943": "Thread-ID",
   "5d17cc8341b19ee1": "Thread-Link",
   "f9849d33b5718e2e": "Loslösen",
@@ -7990,9 +8002,6 @@
   "2d8ddf92810b7fc5": "Thread anheften",
   "b4ed06cfd051c3f4": "Thread wecken",
   "8b6b79702f5776bd": "Thread umbenennen",
-  "b7d0e73a3e333844": "Automatisches Erledigen",
-  "b342eb56e62beedd": "Einstellungen folgen",
-  "9c65636f7c7e7e69": "Nie",
   "875235e18aff9e7e": "Thread archivieren",
   "6ac6617c5cc58099": "Titelerzeugung fehlgeschlagen.",
   "9c3335ce1b33fac4": "Thread-Titel konnte nicht neu erzeugt werden",
@@ -8280,6 +8289,7 @@
   "5b3e95d69395915d": "Supaterm konnte keinen neuen Thread öffnen.",
   "6e01e12de3f3f856": "Dieser Rechner kann keine Threads ohne Projekt starten.",
   "2154e532c4f5d9e7": "Einordnung wird gestartet…",
+  "d8110806b37e275e": "Thread konnte nicht erstellt werden",
   "73a5d7d37a9886ae": "Thread-Aktionen nicht verfügbar",
   "26510fdbb3f18bcb": "Dieser Thread wurde noch nicht geladen.",
   "bc7f37aa902e403d": "Archivieren ist nicht möglich, während der Anbieter aktiv ist.",
@@ -8914,7 +8924,6 @@
   "aec521ad03f9c881": "Pausierte Automatisierungen laufen nicht automatisch. „Jetzt ausführen“ funktioniert weiterhin.",
   "ac25d21a9043084d": "Automatisierung speichern",
   "d1141fb888d0b4c6": "Automatisierung erstellen",
-  "78807d2cfb173b59": "Automatisierungen",
   "b2ca78e944d7f42b": "Automatisierung konnte nicht aktualisiert werden",
   "a369b1c32e34affb": "Projekt entfernt",
   "f5c63577e3b049cb": [["title"], " pausieren"],
@@ -11516,6 +11525,8 @@
   "ec276002288a2245": "Screenshot wird erstellt",
   "c19d0973a245b148": "Screenshot speichern",
   "2f0da542d4c7e9dc": "Weitere Geräteaktionen",
+  "f4a3eedc8a8fa3ce": "Rückgabe an den Pool bestätigen",
+  "b84fcf0d52765fd5": "Gerät an den Pool zurückgeben",
   "a4c446c09c3af3dd": "Ausschalten bestätigen",
   "0dcdd0840deb51ab": "Gerät ausschalten",
   "20ca5cb3825b5d89": "3D-Ansicht",
@@ -16870,6 +16881,25 @@
   "2f50aa20dc2b1bf0": "Thread-Gruppen",
   "3c308ae0ad70a2b1": "Klicke mit der rechten Maustaste auf einen Thread, um ihn in einem eigenen Fenster zu öffnen.",
   "d5955ff43dc976f4": "Thread-Pop-out-Fenster",
+  "a9a30551ce8c448f": "Simlock-Geräte-Hosts",
+  "da9db194207b7c4d": [
+    "Lass den Gerätebereich Simulatoren und Emulatoren aus deinem eigenen",
+    " ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "Simlock"
+    },
+    "-",
+    "Pool leihen, hinzugefügt unter",
+    " ",
+    {
+      "t": "Link",
+      "i": 2,
+      "c": "Geräte"
+    },
+    ". Eine Alpha-Version, die sich ändern oder kaputtgehen kann. Supaterm installiert Simlock nie."
+  ],
   "3836976622328d61": "Was Agenten von hier dort tun dürfen",
   "b20c269e7ad96f42": "Ein Agent bekommt dort nie mehr Zugriff als sein eigener Modus hier. Unterhalb von Vollzugriff kann er nur Threads ändern, die diese Verknüpfung gestartet hat, nicht die eigenen Threads, Projekte oder Einstellungen dieses Rechners.",
   "3aea27773d2ebc38": "Andere Adresse…",
@@ -18330,6 +18360,81 @@
   "fa7abddc6635a0c7": "Vorschau",
   "25432b92f63341de": "Zufällig",
   "819b8358f449c6c2": "Zeilenhöhe",
+  "ab997b43212e2afa": "Dieser Geräte-Host existiert nicht mehr.",
+  "c29d5f2a4c4e6870": "Simlock-Host hinzufügen",
+  "7e36fa960692e061": "Simlock-Host bearbeiten",
+  "f605747d4ffbc063": "Der Server jeder ausgewählten Umgebung leiht Geräte mit seinem eigenen Agent-Token von deinem Simlock-Gateway und gibt sie beim Schließen frei.",
+  "7f192f48583b5dd5": "Der Server der Umgebung leiht Geräte von deinem Simlock-Gateway und gibt sie beim Schließen frei.",
+  "911b93b1f5237e0a": ["Agent-Token · ", ["label"]],
+  "497919553714c876": "Agent-Token",
+  "884e8ccb9b7453fb": "Gleichzeitige Geräte",
+  "39c1d8fd019489ba": "Leihminuten",
+  "52b2b7d96f633199": "Eine Leihe endet nach den Leihminuten, auch während der Nutzung.",
+  "42da61ecf8b5e15a": "Eine Leihe endet nach den Leihminuten, auch während der Nutzung. Speichern startet diesen Host neu und gibt seine Geräte frei.",
+  "4ec0de91eee41e29": [
+    "Das agent-device-Token dieses Rechners wird verwendet (",
+    ["signedInAs"],
+    ")."
+  ],
+  "589fd089a068b764": ["Akzeptiert als ", ["signedInAs"], "."],
+  "b4490fea03b670c8": "Agent-Token entfernen",
+  "5e2462b7cffbb1ec": "Gateway-URL",
+  "421783b2de6419f4": [
+    "Leiht, steuert und streamt Geräte. Erstelle eines pro Umgebung mit",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "simlock --gateway token create --role agent"
+    },
+    " oder lass es leer, um es später hinzuzufügen. Ein leeres Token verwendet das",
+    " ",
+    {
+      "t": "code",
+      "i": 2,
+      "c": "AGENT_DEVICE_DAEMON_AUTH_TOKEN"
+    },
+    " des Rechners, wenn dessen",
+    " ",
+    {
+      "t": "code",
+      "i": 3,
+      "c": "AGENT_DEVICE_DAEMON_BASE_URL"
+    },
+    " dieses Gateway ist."
+  ],
+  "74f3dd9df612bf6b": [
+    "Leiht, steuert und streamt Geräte. Erstelle eines mit",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "simlock --gateway token create --role agent"
+    },
+    " oder lass es leer, um es später hinzuzufügen. Ein leeres Token verwendet das",
+    " ",
+    {
+      "t": "code",
+      "i": 2,
+      "c": "AGENT_DEVICE_DAEMON_AUTH_TOKEN"
+    },
+    " des Rechners, wenn dessen",
+    " ",
+    {
+      "t": "code",
+      "i": 3,
+      "c": "AGENT_DEVICE_DAEMON_BASE_URL"
+    },
+    " dieses Gateway ist."
+  ],
+  "ad7f012e7aa29f5f": [
+    "Diese Verbindung kann keine Einstellungen auf ",
+    ["environments"],
+    " ändern."
+  ],
+  "45d907abe3f0b2b6": "Simlock-Host nicht überall entfernt",
+  "5ddd836e07594051": "Simlock-Pool (Alpha)",
+  "45a0bc211c695e67": "Simlock-Host nicht überall gespeichert",
   "693ea2b78c273b2a": "Installiert",
   "fd75e79dc12ef8db": "Wird deinstalliert…",
   "07b773573e17e28a": "Deinstallieren",
@@ -19392,7 +19497,6 @@
     ["choiceId"],
     "“ wird doppelt verwendet."
   ],
-  "ab997b43212e2afa": "Dieser Geräte-Host existiert nicht mehr.",
   "7d2a93d7aab29b08": [
     "Bis zu ",
     [
@@ -19518,6 +19622,8 @@
   "f4746c09bca05263": "warteschlange einreihen umlenken laufende runde senden standardverhalten eingabefeld",
   "6f260bda07e34519": "eingabefeld rich text tiptap fett kursiv markdown formatiert wysiwyg",
   "cb6e8342b756a092": "beta gruppe zusammengehörige threads seitenleiste rechner",
+  "6c09c8eca7fa5da8": "Simlock-Geräte-Hosts (Alpha)",
+  "f64cfb78d6194173": "beta alpha simlock callstack simulator emulator ios android pool lease gateway",
   "0419a86dcbff1088": "beta popout ablösen schwebend eigenständig thread fenster",
   "87826b0c9c56666e": "tool-aufrufe ausblenden befehle bearbeitungen suchen arbeitsprotokoll aktivität ruhiger chat zen nur endgültige antworten",
   "c5fe746ec731243f": "barrierefreiheit a11y screenreader nvda jaws voiceover orca sprachausgabe ansagen vorlesen nachrichten aktivität schritte",
@@ -19683,6 +19789,31 @@
   "b069ded57ef01684": "Die Onboarding-Texte prüfen",
   "01f591cca48d38b4": "Den Editor auf die neue API umstellen",
   "10205cfa484b5416": "Herausfinden, warum die Seitenleiste springt, wenn das Fenster in der geteilten Ansicht skaliert wird",
+  "848e3a957d60d93d": "Gib dem Host eine Bezeichnung.",
+  "86b5603ea9b67297": "Gib den Origin des Gateways ein, etwa https://gateway.example.ts.net:4700.",
+  "95cd621651262be3": "Halte die Limits innerhalb der angezeigten Bereiche.",
+  "af80860428ffb6be": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Bis zu ",
+          ["count"],
+          " Gerät gleichzeitig, jeweils freigegeben nach ",
+          ["minutes"],
+          " Min."
+        ],
+        "other": [
+          "Bis zu ",
+          ["count"],
+          " Geräte gleichzeitig, jeweils freigegeben nach ",
+          ["minutes"],
+          " Min."
+        ]
+      }
+    ]
+  ],
   "9ca6dc8dd0127c29": "Der Update-Kanal hat sich nicht geändert.",
   "62a91a077eb715c2": [
     "Diese App hat ",

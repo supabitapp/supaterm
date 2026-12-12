@@ -11,8 +11,8 @@ import type { EnvironmentId, SshDeviceHostConfig } from "@supaterm/contracts";
 import { randomUUID } from "../../lib/utils";
 import { useInlineConfirm } from "../../hooks/useInlineConfirm";
 import { useState } from "react";
-import { deviceEnvironment } from "../../state/device";
-import { environmentAtomList, environmentIdsKey } from "../../state/environmentAtomList";
+import { deviceEnvironment, deviceHostStatesAtom } from "../../state/device";
+import { environmentIdsKey } from "../../state/environmentAtomList";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { Button, InlineButton } from "../ui/button";
@@ -231,10 +231,6 @@ export function DeviceHostsSettings(props: { environmentId: EnvironmentId | null
     </SettingsRow>
   );
 }
-
-const deviceHostStatesAtom = environmentAtomList("web-device-host-states", (environmentId) =>
-  deviceEnvironment.state({ environmentId, input: {} }),
-);
 
 function DeviceHostList({
   environments,

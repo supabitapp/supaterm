@@ -194,6 +194,7 @@
   "b6bcd5a674924f68": "Pull requests",
   "b1b6544a2908aef6": "Issues",
   "883cb1fd1467ce6f": "Usage",
+  "78807d2cfb173b59": "Automations",
   "a93be6d0bcad47aa": "Those are not pairing words. Check each word and try again.",
   "cb023bef342d3eea": "No computer is waiting for these words. Check them, or get new words on the other computer.",
   "ffa42fd7886b93b3": "These words were already used. Get new words on the other computer.",
@@ -2587,6 +2588,8 @@
   "59430e4405eec7ab": "Device control timed out. Its position is unknown.",
   "2b41a424f788328f": "Device is disconnected.",
   "45c06d42b030924a": "Device control failed. Its position is unknown.",
+  "8bf1ca24166bd111": ["Device lease ended: ", ["reason"]],
+  "e76a38e390ab5ba8": "ended",
   "6c373bba6ca49e44": "No video received from the device. Reconnect to try again.",
   "e52ff92016010426": "Could not receive the device stream. Reconnect to try again.",
   "e742d2efbebae9a4": "Could not display the device stream. Reconnect to try again.",
@@ -2594,8 +2597,10 @@
   "52b4d993806cfd39": ["This browser cannot decode ", ["codec"], "."],
   "76db937530aeb1a3": ["Video decoder: ", ["message"]],
   "9689a1f05388dacc": "This browser cannot play this device's WebRTC stream.",
+  "fb333d76045b519b": "This device is no longer available. Open it again to continue.",
   "a39d28427152ff07": "This Device Hub does not provide fixed Duo display feeds.",
   "f87190afbed03e8a": "Device stream stopped receiving video. Reconnecting…",
+  "734a300760368b8c": ["This browser cannot decode this device's ", ["codec"], " stream."],
   "385b362d0b1d06ed": ["This browser cannot decode the Duo panel's ", ["codec"], " stream."],
   "657347e47cac502f": "Video decoder fell behind. Reconnecting…",
   "3701c1824a7a9640": "Device stream stalled. Reconnecting…",
@@ -2607,6 +2612,7 @@
   "725e0b814b03df29": "Simulator input is unavailable",
   "4f334daae8d6f5fd": "This browser cannot receive the device's WebRTC stream.",
   "f1b60a28c714227b": "This browser cannot decode the Android stream (WebCodecs unavailable).",
+  "65dacd78e64ee408": "This browser cannot decode this device's stream (WebCodecs unavailable).",
   "6fe2a1d2cdd2b639": "It may be overloaded, asleep, or off the network.",
   "94bf1f38fc8b649e": [["host"], " did not confirm the message within 60 seconds."],
   "669668ea8e247f9b": [
@@ -7117,10 +7123,9 @@
   "0dd9c50df357f591": ["Mark unread (", ["count"], ")"],
   "fc5b2a4b55f5fcc0": ["Delete (", ["count"], ")"],
   "2f1902bea5d4da3c": "Failed to delete threads",
-  "d8110806b37e275e": "Could not create thread",
+  "856ce94f943bece6": "Failed to update automatic completion",
   "d83ad0e030e11756": "Project created",
   "34a59f5a86403a52": "Could not turn thread into a project",
-  "856ce94f943bece6": "Failed to update automatic completion",
   "d496164500ab1b6d": "Path unavailable",
   "aed3c03f29d8a756": "This thread does not have a workspace path to copy.",
   "4bc62b1c19ddcfc8": ["Archive thread \"", ["title"], "\"?"],
@@ -7805,6 +7810,9 @@
   "acddde18cffaf642": "Move to group",
   "f5abe37d221769d7": "New group…",
   "78b96e6088c4cb45": "Remove from group",
+  "b7d0e73a3e333844": "Automatic completion",
+  "b342eb56e62beedd": "Follow settings",
+  "9c65636f7c7e7e69": "Never",
   "53f81ff92ff07943": "Thread ID",
   "5d17cc8341b19ee1": "Thread link",
   "f9849d33b5718e2e": "Unpin",
@@ -7835,9 +7843,6 @@
   "2d8ddf92810b7fc5": "Pin thread",
   "b4ed06cfd051c3f4": "Wake thread",
   "8b6b79702f5776bd": "Rename thread",
-  "b7d0e73a3e333844": "Automatic completion",
-  "b342eb56e62beedd": "Follow settings",
-  "9c65636f7c7e7e69": "Never",
   "875235e18aff9e7e": "Archive thread",
   "6ac6617c5cc58099": "Title generation failed.",
   "9c3335ce1b33fac4": "Failed to regenerate thread title",
@@ -8097,6 +8102,7 @@
   "5b3e95d69395915d": "Supaterm could not open a new thread.",
   "6e01e12de3f3f856": "This machine cannot start threads without a project.",
   "2154e532c4f5d9e7": "Starting triage…",
+  "d8110806b37e275e": "Could not create thread",
   "73a5d7d37a9886ae": "Thread actions unavailable",
   "26510fdbb3f18bcb": "This thread has not loaded yet.",
   "bc7f37aa902e403d": "Cannot archive while the provider is active.",
@@ -8739,7 +8745,6 @@
   "aec521ad03f9c881": "Paused automations do not run automatically. Run now still works.",
   "ac25d21a9043084d": "Save automation",
   "d1141fb888d0b4c6": "Create automation",
-  "78807d2cfb173b59": "Automations",
   "b2ca78e944d7f42b": "Could not update automation",
   "a369b1c32e34affb": "Project removed",
   "f5c63577e3b049cb": ["Pause ", ["title"]],
@@ -11273,6 +11278,8 @@
   "ec276002288a2245": "Capturing screenshot",
   "c19d0973a245b148": "Save screenshot",
   "2f0da542d4c7e9dc": "More device actions",
+  "f4a3eedc8a8fa3ce": "Confirm return to pool",
+  "b84fcf0d52765fd5": "Return device to the pool",
   "a4c446c09c3af3dd": "Confirm power off",
   "0dcdd0840deb51ab": "Power off device",
   "20ca5cb3825b5d89": "3D view",
@@ -16650,6 +16657,25 @@
   "2f50aa20dc2b1bf0": "Thread groups",
   "3c308ae0ad70a2b1": "Right-click a thread to open it in its own window.",
   "d5955ff43dc976f4": "Thread pop-out windows",
+  "a9a30551ce8c448f": "Simlock device hosts",
+  "da9db194207b7c4d": [
+    "Let the Device panel lease simulators and emulators from your own",
+    " ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "Simlock"
+    },
+    " ",
+    "pool, added in",
+    " ",
+    {
+      "t": "Link",
+      "i": 2,
+      "c": "Devices"
+    },
+    ". An alpha that may change or break. Supaterm never installs Simlock."
+  ],
   "3836976622328d61": "What agents here may do there",
   "b20c269e7ad96f42": "An agent never gets more access there than its own mode here. Below full access, it can change only threads this link started, not that machine's own threads, projects or settings.",
   "3aea27773d2ebc38": "Another address…",
@@ -18111,6 +18137,73 @@
   "fa7abddc6635a0c7": "Preview",
   "25432b92f63341de": "Randomize",
   "819b8358f449c6c2": "Row height",
+  "ab997b43212e2afa": "This device host no longer exists.",
+  "c29d5f2a4c4e6870": "Add Simlock host",
+  "7e36fa960692e061": "Edit Simlock host",
+  "f605747d4ffbc063": "Each selected environment's server leases devices from your Simlock gateway with its own agent token, and releases them when they close.",
+  "7f192f48583b5dd5": "The environment's server leases devices from your Simlock gateway and releases them when they close.",
+  "911b93b1f5237e0a": ["Agent token · ", ["label"]],
+  "497919553714c876": "Agent token",
+  "884e8ccb9b7453fb": "Devices at once",
+  "39c1d8fd019489ba": "Lease minutes",
+  "52b2b7d96f633199": "A lease ends after the lease minutes even while in use.",
+  "42da61ecf8b5e15a": "A lease ends after the lease minutes even while in use. Saving restarts this host, which releases its devices.",
+  "4ec0de91eee41e29": ["Using this machine's agent-device token (", ["signedInAs"], ")."],
+  "589fd089a068b764": ["Accepted as ", ["signedInAs"], "."],
+  "b4490fea03b670c8": "Clear agent token",
+  "5e2462b7cffbb1ec": "Gateway URL",
+  "421783b2de6419f4": [
+    "Leases, drives, and streams devices. Create one per environment with",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "simlock --gateway token create --role agent"
+    },
+    ", or leave it blank to add it later. A blank token uses the machine's",
+    " ",
+    {
+      "t": "code",
+      "i": 2,
+      "c": "AGENT_DEVICE_DAEMON_AUTH_TOKEN"
+    },
+    " when its",
+    " ",
+    {
+      "t": "code",
+      "i": 3,
+      "c": "AGENT_DEVICE_DAEMON_BASE_URL"
+    },
+    " is this gateway."
+  ],
+  "74f3dd9df612bf6b": [
+    "Leases, drives, and streams devices. Create one with",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "simlock --gateway token create --role agent"
+    },
+    ", or leave it blank to add it later. A blank token uses the machine's",
+    " ",
+    {
+      "t": "code",
+      "i": 2,
+      "c": "AGENT_DEVICE_DAEMON_AUTH_TOKEN"
+    },
+    " when its",
+    " ",
+    {
+      "t": "code",
+      "i": 3,
+      "c": "AGENT_DEVICE_DAEMON_BASE_URL"
+    },
+    " is this gateway."
+  ],
+  "ad7f012e7aa29f5f": ["This connection cannot change settings on ", ["environments"], "."],
+  "45d907abe3f0b2b6": "Simlock host not removed everywhere",
+  "5ddd836e07594051": "Simlock pool (alpha)",
+  "45a0bc211c695e67": "Simlock host not saved everywhere",
   "693ea2b78c273b2a": "Installed",
   "fd75e79dc12ef8db": "Uninstalling…",
   "07b773573e17e28a": "Uninstall",
@@ -19131,7 +19224,6 @@
   "d2093947a3362732": ["Option ", ["position"], " needs at least one choice."],
   "34a4998e4c2bc901": ["Option ", ["position"], " has a choice without a value."],
   "57566b470456f551": ["Option ", ["position"], ": choice \"", ["choiceId"], "\" is used twice."],
-  "ab997b43212e2afa": "This device host no longer exists.",
   "7d2a93d7aab29b08": [
     "Up to ",
     [
@@ -19257,6 +19349,8 @@
   "f4746c09bca05263": "queue steer running turn send default behavior composer",
   "6f260bda07e34519": "composer rich text tiptap bold italic markdown styled wysiwyg",
   "cb6e8342b756a092": "beta group related threads sidebar machines",
+  "6c09c8eca7fa5da8": "Simlock device hosts (alpha)",
+  "f64cfb78d6194173": "beta alpha simlock callstack simulator emulator ios android pool lease gateway",
   "0419a86dcbff1088": "beta popout pop out detach floating standalone thread window",
   "87826b0c9c56666e": "hide tool calls commands edits searches work log activity quiet chat zen final answers only",
   "c5fe746ec731243f": "accessibility a11y screen reader nvda jaws voiceover orca narrator speech announce read aloud messages activity steps",
@@ -19422,6 +19516,25 @@
   "b069ded57ef01684": "Review the onboarding copy",
   "01f591cca48d38b4": "Upgrade the editor to the new API",
   "10205cfa484b5416": "Find out why the sidebar jumps when the window is resized in split view",
+  "848e3a957d60d93d": "Give the host a label.",
+  "86b5603ea9b67297": "Enter the gateway's origin, such as https://gateway.example.ts.net:4700.",
+  "95cd621651262be3": "Keep the limits within the ranges shown.",
+  "af80860428ffb6be": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Up to ", ["count"], " device at once, each released after ", ["minutes"], " min"],
+        "other": [
+          "Up to ",
+          ["count"],
+          " devices at once, each released after ",
+          ["minutes"],
+          " min"
+        ]
+      }
+    ]
+  ],
   "9ca6dc8dd0127c29": "The update track did not change.",
   "62a91a077eb715c2": [
     "This app found ",

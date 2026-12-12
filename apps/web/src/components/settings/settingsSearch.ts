@@ -511,6 +511,15 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("beta group related threads sidebar machines")],
   },
   {
+    id: "simlock-hosts",
+    title: msg("Simlock device hosts (alpha)"),
+    to: "/settings/labs",
+    scope: "environment-defaults",
+    searchTerms: [
+      msg("beta alpha simlock callstack simulator emulator ios android pool lease gateway"),
+    ],
+  },
+  {
     id: "thread-popout-windows",
     title: msg("Thread pop-out windows"),
     to: "/settings/labs",

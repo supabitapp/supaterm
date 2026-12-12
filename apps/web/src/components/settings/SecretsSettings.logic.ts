@@ -2,6 +2,7 @@ import {
   CLOUD_SPEECH_LABELS,
   CloudSpeechProvider,
   EasDeviceHostConfig,
+  SimlockDeviceHostConfig,
   isSecretReference,
   secretReferencesInSettings,
   type ServerSettings,
@@ -16,7 +17,11 @@ import { deriveProviderSettingsFields, type SettingsFormDefinition } from "./Pro
 
 type SecretUseSettings = Pick<
   ServerSettings,
-  "providerInstances" | "sourceControlHosts" | "easDeviceHosts" | "cloudSpeechCredentials"
+  | "providerInstances"
+  | "sourceControlHosts"
+  | "easDeviceHosts"
+  | "simlockDeviceHosts"
+  | "cloudSpeechCredentials"
 >;
 
 interface SecretProviderUse {
@@ -82,6 +87,9 @@ export function secretProviderUses(
     ),
     ...settings.easDeviceHosts.flatMap((host) =>
       uses({ settingsSchema: EasDeviceHostConfig }, `eas:${host.id}`, host.label, host),
+    ),
+    ...settings.simlockDeviceHosts.flatMap((host) =>
+      uses({ settingsSchema: SimlockDeviceHostConfig }, `simlock:${host.id}`, host.label, host),
     ),
     ...CloudSpeechProvider.literals.flatMap((provider) => {
       const credential = settings.cloudSpeechCredentials[provider];

@@ -126,10 +126,14 @@ export interface DeviceOperations {
    * host. `agentDeviceId` is the id agent-device selects the device by, when
    * it differs from the host's device id.
    */
-  readonly agentEndpoint?: (
-    deviceId: string,
-  ) => Effect.Effect<
-    AgentDaemonEndpoint & { readonly agentDeviceId: string },
+  readonly agentEndpoint?: (deviceId: string) => Effect.Effect<
+    | (AgentDaemonEndpoint & { readonly agentDeviceId: string })
+    | {
+        readonly agentDeviceId: null;
+        readonly session: string;
+        readonly configPath: string;
+        readonly installDirectory: string;
+      },
     DeviceHostUnavailableError
   >;
   /**

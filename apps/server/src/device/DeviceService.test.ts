@@ -1304,7 +1304,7 @@ it.effect(
     }),
 );
 
-it.effect("reconciles SSH host settings without publishing no-op changes", () =>
+it.effect("reconciles SSH and opt-in Simlock hosts without publishing no-op changes", () =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "supaterm-device-reconcile-" });
@@ -1357,7 +1357,13 @@ it.effect("reconciles SSH host settings without publishing no-op changes", () =>
       }),
       Effect.provideService(
         HttpClient.HttpClient,
-        HttpClient.make(() => Effect.die("Unexpected HTTP request")),
+        HttpClient.make((request) => {
+          expect(request.url).toBe("https://pool.example/v1/identity");
+          expect(request.headers.authorization).toBe("Bearer saved-token");
+          return Effect.succeed(
+            HttpClientResponse.fromWeb(request, Response.json({ role: "agent", name: "worker" })),
+          );
+        }),
       ),
       Effect.provideService(
         ChildProcessSpawner.ChildProcessSpawner,
@@ -1388,8 +1394,10 @@ it.effect("reconciles SSH host settings without publishing no-op changes", () =>
         ),
       ),
     );
-    const update = Effect.fnUntraced(function* (deviceHosts: ReadonlyArray<SshDeviceHostConfig>) {
-      const value = yield* settings.updateSettings({ deviceHosts: [...deviceHosts] });
+    const update = Effect.fnUntraced(function* (
+      patch: Parameters<typeof settings.updateSettings>[0],
+    ) {
+      const value = yield* settings.updateSettings(patch);
       const done = yield* Deferred.make<void>();
       yield* Queue.offer(changes, { value, done });
       yield* Deferred.await(done);
@@ -1397,7 +1405,7 @@ it.effect("reconciles SSH host settings without publishing no-op changes", () =>
     });
 
     const initial = yield* service.state;
-    expect(yield* update([])).toEqual(initial);
+    expect(yield* update({ deviceHosts: [] })).toEqual(initial);
 
     const host: SshDeviceHostConfig = {
       kind: "ssh",
@@ -1405,15 +1413,37 @@ it.effect("reconciles SSH host settings without publishing no-op changes", () =>
       label: "Remote",
       target: "remote-fixture",
     };
-    const added = yield* update([host]);
+    const added = yield* update({ deviceHosts: [host] });
     expect(added.hosts.map((entry) => entry.id)).toEqual([LOCAL_DEVICE_HOST_ID, host.id]);
-    expect(yield* update([{ ...host }])).toEqual(added);
+    expect(yield* update({ deviceHosts: [{ ...host }] })).toEqual(added);
 
     yield* service.setHostStatus(host.id, { status: "failed", detail: "stale" });
-    const removed = yield* update([]);
+    const removed = yield* update({ deviceHosts: [] });
     expect(removed.hosts.map((entry) => entry.id)).toEqual([LOCAL_DEVICE_HOST_ID]);
     expect(removed.hostStatuses[host.id]).toBeUndefined();
     expect(removedFiles).toHaveLength(1);
+
+    const pool = {
+      id: "pool",
+      kind: "simlock",
+      label: "Pool",
+      gatewayUrl: "https://pool.example",
+      agentToken: "saved-token",
+      maxLeases: 2,
+      maxLeaseMinutes: 60,
+    } as const;
+    const identity = service.simlockIdentity({ gatewayUrl: pool.gatewayUrl, hostId: pool.id });
+    expect(yield* update({ simlockDeviceHosts: [pool] })).toEqual(removed);
+    expect((yield* identity.pipe(Effect.flip)).reason).toContain("disabled");
+    const enabled = yield* update({ simlockDeviceHostsEnabled: true });
+    expect(enabled.hosts.map((entry) => entry.kind)).toEqual(["local", "simlock"]);
+    expect(yield* identity).toEqual({
+      gatewayUrl: pool.gatewayUrl,
+      signedInAs: "worker",
+      tokenSource: "settings",
+    });
+    const disabled = yield* update({ simlockDeviceHostsEnabled: false });
+    expect(disabled.hosts.map((entry) => entry.kind)).toEqual(["local"]);
   }).pipe(
     Effect.scoped,
     Effect.provide(

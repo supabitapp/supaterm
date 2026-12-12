@@ -196,6 +196,7 @@ describe("command permissions", () => {
     { method: WS_METHODS.issuesUpdate, scope: AuthSourceControlWriteScope },
     { method: WS_METHODS.issuesSetState, scope: AuthSourceControlWriteScope },
     { method: WS_METHODS.issuesReact, scope: AuthSourceControlWriteScope },
+    { method: WS_METHODS.deviceSimlockIdentity, scope: AuthSettingsWriteScope },
     { method: WS_METHODS.issueTrackersConnect, scope: AuthSettingsWriteScope },
     { method: WS_METHODS.issueTrackersBindProject, scope: AuthSettingsWriteScope },
   ])("requires the destination $scope grant for $method", ({ method, scope }) =>
@@ -221,6 +222,15 @@ describe("command permissions", () => {
       scopes: [AuthSettingsWriteScope, AuthProvidersManageScope],
       settingsWriteSuffices: false,
       input: undefined,
+    },
+    {
+      method: WS_METHODS.deviceSimlockIdentity,
+      scopes: [AuthSettingsWriteScope, AuthProvidersManageScope],
+      settingsWriteSuffices: false,
+      input: {
+        gatewayUrl: "https://pool.test",
+        agentToken: { provider: "work", reference: "op://Work/Simlock/token" },
+      },
     },
     {
       method: WS_METHODS.issueTrackersConnect,

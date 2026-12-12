@@ -56,6 +56,7 @@ export function DeviceControlsRail(props: {
   const gt = useGT();
   const { view, handle, controls } = props;
   const confirm = useInlineConfirm<"power-off">();
+  const pooled = props.hostKind === "simlock";
   const popupSide = "left";
   const settings = controls.detail?.settings;
   const inputDisabled = !handle?.inputConnected;
@@ -126,7 +127,7 @@ export function DeviceControlsRail(props: {
               </Menu>
             ) : null}
           </>
-        ) : (
+        ) : pooled ? null : (
           <RailButton
             tooltipSide={popupSide}
             label={gt`Rotate device`}
@@ -206,14 +207,16 @@ export function DeviceControlsRail(props: {
             </RailButton>
           </>
         ) : null}
-        <RailButton
-          tooltipSide={popupSide}
-          label={props.screenshotPending ? gt`Capturing screenshot` : gt`Save screenshot`}
-          disabled={!view.streaming || props.screenshotPending}
-          onClick={props.onScreenshot}
-        >
-          <CameraIcon />
-        </RailButton>
+        {pooled ? null : (
+          <RailButton
+            tooltipSide={popupSide}
+            label={props.screenshotPending ? gt`Capturing screenshot` : gt`Save screenshot`}
+            disabled={!view.streaming || props.screenshotPending}
+            onClick={props.onScreenshot}
+          >
+            <CameraIcon />
+          </RailButton>
+        )}
         <Menu>
           <MenuTrigger
             render={
@@ -243,7 +246,13 @@ export function DeviceControlsRail(props: {
             <MenuSeparator />
             <MenuItem variant="destructive" {...confirm.bind("power-off", props.onPowerOff)}>
               <PowerIcon />
-              {confirm.armed === "power-off" ? gt`Confirm power off` : gt`Power off device`}
+              {pooled
+                ? confirm.armed === "power-off"
+                  ? gt`Confirm return to pool`
+                  : gt`Return device to the pool`
+                : confirm.armed === "power-off"
+                  ? gt`Confirm power off`
+                  : gt`Power off device`}
             </MenuItem>
           </MenuPopup>
         </Menu>

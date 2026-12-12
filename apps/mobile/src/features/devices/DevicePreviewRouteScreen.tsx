@@ -147,7 +147,12 @@ export function DevicePreviewScreen({
       },
     }).finally(() => setShuttingDown(false));
     if (result._tag === "Failure") {
-      Dialog.alert(m(msg("Could not shut down device")), String(Cause.squash(result.cause)));
+      Dialog.alert(
+        preview.serveSimOnly
+          ? gt`Could not return device to the pool`
+          : m(msg("Could not shut down device")),
+        String(Cause.squash(result.cause)),
+      );
     }
   };
 
@@ -230,7 +235,7 @@ export function DevicePreviewScreen({
       disabled: !inputConnected,
       onPress: () => streamRef.current?.appSwitcher(),
     },
-    ...(preview?.session.platform === "ios"
+    ...(preview?.session.platform === "ios" && !preview.serveSimOnly
       ? [
           {
             id: "rotate",
@@ -243,7 +248,11 @@ export function DevicePreviewScreen({
       : []),
     {
       id: "shutdown",
-      title: shuttingDown ? gt`Shutting down…` : gt`Shut down device`,
+      title: preview?.serveSimOnly
+        ? gt`Return device to the pool`
+        : shuttingDown
+          ? gt`Shutting down…`
+          : gt`Shut down device`,
       icon: "power",
       disabled: !preview || shuttingDown,
       onPress: () => void shutDownDevice(),
@@ -414,6 +423,7 @@ function OpenDevicePreview({
       access={access}
       platform={session.platform}
       deviceId={session.deviceId}
+      serveSimOnly={preview.serveSimOnly}
       colors={{
         background: themeVariables["--color-sheet-solid"],
         foreground: themeVariables["--color-foreground"],
