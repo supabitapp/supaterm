@@ -450,31 +450,23 @@ export const make = Effect.fn("SimlockDeviceHost.make")(function* (
     return devices;
   });
 
-  const loadCatalog = fetchCatalog.pipe(
-    Effect.tap((devices) =>
-      Effect.sync(() => {
-        platforms = (["ios", "android"] as const).map((platform) =>
-          devices.some((device) => device.platform === platform) ||
-          [...leases.values()].some((lease) => lease.platform === platform)
-            ? { platform, available: true }
-            : {
-                platform,
-                available: false,
-                reason: `The pool has no ${platform === "ios" ? "iOS" : "Android"} devices.`,
-              },
-        );
-      }),
-    ),
-    Effect.tapError((error) =>
-      Effect.sync(() => {
-        platforms = (["ios", "android"] as const).map((platform) => ({
-          platform,
-          available: false,
-          reason: error.reason,
-        }));
-      }),
-    ),
-  );
+  const loadCatalog = Effect.gen(function* () {
+    const result = yield* fetchCatalog.pipe(Effect.result);
+    const available = result._tag === "Success" ? result.success : [];
+    const detail = result._tag === "Failure" ? result.failure.reason : undefined;
+    platforms = (["ios", "android"] as const).map((platform) =>
+      available.some((device) => device.platform === platform) ||
+      [...leases.values()].some((lease) => lease.platform === platform)
+        ? { platform, available: true }
+        : {
+            platform,
+            available: false,
+            reason: detail ?? `The pool has no ${platform === "ios" ? "iOS" : "Android"} devices.`,
+          },
+    );
+    if (result._tag === "Failure" && leases.size === 0) return yield* result.failure;
+    return { available, detail };
+  });
 
   const forget = (lease: Lease) =>
     Effect.suspend(() => {
@@ -483,6 +475,7 @@ export const make = Effect.fn("SimlockDeviceHost.make")(function* (
     });
 
   const release = Effect.fn("SimlockDeviceHost.release")(function* (lease: Lease) {
+    if (leases.get(lease.leaseId) !== lease) return;
     yield* agentDevice(lease, ["close"]).pipe(
       Effect.catch(() =>
         request(lease.token, "DELETE", `/v1/leases/${encodeURIComponent(lease.leaseId)}`),
@@ -523,7 +516,7 @@ export const make = Effect.fn("SimlockDeviceHost.make")(function* (
     yield* Effect.logInfo("Releasing Simlock lease at its maximum age", {
       leaseId: lease.leaseId,
     });
-    yield* release(lease);
+    yield* Effect.uninterruptible(release(lease));
     yield* onLeaseEnded;
   });
 
@@ -651,7 +644,7 @@ export const make = Effect.fn("SimlockDeviceHost.make")(function* (
   const devices: DeviceHost.DeviceOperations = {
     list: loadCatalog.pipe(
       Effect.mapError(operationError("list")),
-      Effect.map((available) => ({
+      Effect.map(({ available, detail }) => ({
         devices: [
           ...available,
           ...[...leases.values()].map((lease): DeviceHost.HostDevice => ({
@@ -663,7 +656,7 @@ export const make = Effect.fn("SimlockDeviceHost.make")(function* (
             physical: lease.physical,
           })),
         ],
-        detail: undefined,
+        detail,
       })),
     ),
     boot: (device, context) =>
@@ -679,7 +672,10 @@ export const make = Effect.fn("SimlockDeviceHost.make")(function* (
       Option.match(leaseFor(device.id), {
         onNone: () => Effect.void,
         onSome: (lease) =>
-          FiberMap.remove(keepAlive, lease.leaseId).pipe(Effect.andThen(release(lease))),
+          FiberMap.remove(keepAlive, lease.leaseId).pipe(
+            Effect.andThen(release(lease)),
+            Effect.uninterruptible,
+          ),
       }),
     screenshot: (device) =>
       Option.match(leaseFor(device.id), {

@@ -168,6 +168,29 @@ exec '${process.execPath.replaceAll("'", "'\"'\"'")}' "$@"
         expect(yield* Effect.promise(() => launch(bound, args))).toEqual(args);
         expect(yield* Effect.promise(() => launch(shared, args))).toEqual(args);
       }
+      const lease = path.dirname(
+        yield* bindAgentDeviceLauncher({
+          entryPath,
+          stateDir: dir,
+          session: "pool",
+          targetArgs: target.slice(4),
+          kind: "lease",
+        }),
+      );
+      yield* Effect.promise(() =>
+        expect(launch(lease, ["--json", "close"])).rejects.toThrow("device_close"),
+      );
+      expect(yield* Effect.promise(() => launch(bound, ["close"]))).toEqual(["close", ...target]);
+      yield* fs.writeFileString(
+        entryPath,
+        "console.log(JSON.stringify(process.env.AGENT_DEVICE_STATE_DIR ?? null));",
+      );
+      const result = yield* Effect.promise(() =>
+        exec(process.execPath, [path.join(lease, "agent-device-launcher.mjs"), "snapshot"], {
+          env: { AGENT_DEVICE_STATE_DIR: "/unrelated" },
+        }),
+      );
+      expect(result.stdout.trim()).toBe("null");
       yield* fs.remove(entryPath);
       yield* Effect.promise(() =>
         expect(launch(bound, ["snapshot"])).rejects.toThrow("Call device_open again"),

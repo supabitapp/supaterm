@@ -50,7 +50,7 @@ When the environment supports it, **Settings → Devices → Expo Simulators** r
 Use a [Simlock](https://incubator.callstack.com/simlock/) pool to borrow a simulator, emulator, or enrolled phone or tablet for a thread. You need Simlock 0.9.0 or later with `capabilities.stream.enabled` and `capabilities.input.enabled` turned on.
 
 1. Turn on **Simlock device hosts** in **Settings → Labs** and **Device hub** in **Settings → Devices**.
-2. Under **Simlock pool (alpha)**, choose **Add Simlock host**. Enter the gateway's HTTPS origin and an agent token. Create a separate token for each environment with `simlock --gateway token create --role agent`. Treat the token like shell access to the worker.
+2. Under **Simlock pool (alpha)**, choose **Add Simlock host**. Enter the gateway's HTTPS origin and an agent token. Create a separate token for each environment with `simlock --gateway token create --role agent`. Treat the token like shell access to the worker. During a lease, agent-device reads it from a private file on the environment server. Agents running under the same account can read it, even when a secret provider supplied it.
 3. Open **Device** in a thread and choose a device from the pool. The lease ends at the configured time limit even if you're still using the device. Choose **Return device to the pool** to release it early.
 
 Simlock wipes virtual devices when you return them. **Physical devices keep personal data**, including accounts, files, settings, and keychain items. Simlock removes apps added after enrollment, except App Store and TestFlight apps on iPhones. Use a dedicated test device and sign out before returning it.

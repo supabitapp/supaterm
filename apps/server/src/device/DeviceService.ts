@@ -317,6 +317,7 @@ interface ServiceState {
 
 export interface AgentDeviceLaunchers {
   readonly bind: (input: {
+    readonly kind: "daemon" | "lease";
     readonly session: string;
     readonly targetArgs: ReadonlyArray<string>;
   }) => Effect.Effect<string, DeviceError>;
@@ -1488,7 +1489,7 @@ export const makeWithHosts = Effect.fn("DeviceService.makeWithHosts")(function* 
               )
             )
               return Option.none();
-            const launcher = yield* launchers.bind({ session, targetArgs });
+            const launcher = yield* launchers.bind({ kind: target.kind, session, targetArgs });
             if (target.kind === "daemon") threadLaunchers.set(session, launcher);
             return Option.some(launcher);
           }),

@@ -59,6 +59,10 @@ const CATALOG = {
 const fakePool = (
   options: {
     readonly failOpen?: unknown;
+    readonly holdClose?: {
+      readonly entered: Deferred.Deferred<void>;
+      readonly proceed: Deferred.Deferred<void>;
+    };
     readonly holdOpen?: {
       readonly entered: Deferred.Deferred<void>;
       readonly proceed: Deferred.Deferred<void>;
@@ -74,6 +78,7 @@ const fakePool = (
     let leases = 0;
     let renewStatus = 200;
     let statusCode = 200;
+    let catalogCode = 200;
     const http = HttpClient.make((request) =>
       Effect.sync(() => {
         const url = new URL(request.url);
@@ -82,7 +87,7 @@ const fakePool = (
           HttpClientResponse.fromWeb(request, Response.json(body, { status }));
         if (request.headers.authorization !== "Bearer agent-token")
           return json({ error: { code: "UNAUTHENTICATED", message: "Unknown bearer token" } }, 401);
-        if (url.pathname === "/v1/catalog") return json(CATALOG);
+        if (url.pathname === "/v1/catalog") return json(CATALOG, catalogCode);
         if (url.pathname === "/v1/status") return json(options.status ?? {}, statusCode);
         if (url.pathname.endsWith("/renew")) return json({}, renewStatus);
         if (request.method === "DELETE") return json({}, 202);
@@ -100,6 +105,10 @@ const fakePool = (
           const stateDir = (
             JSON.parse(yield* fs.readFileString(configFile)) as { stateDir: string }
           ).stateDir;
+          if (command === "close" && options.holdClose) {
+            yield* Deferred.succeed(options.holdClose.entered, undefined);
+            yield* Deferred.await(options.holdClose.proceed);
+          }
           if (command === "open") {
             if (options.failOpen) {
               return {
@@ -145,6 +154,9 @@ const fakePool = (
       ran,
       endLeases: () => {
         renewStatus = 404;
+      },
+      setCatalogCode: (next: number) => {
+        catalogCode = next;
       },
       setStatusCode: (next: number) => {
         statusCode = next;
@@ -261,7 +273,9 @@ describe("Simlock device host", () => {
         1, 2, 3,
       ]);
 
-      yield* ready.devices.shutdown({ id: leaseId, platform: "android" });
+      const giveBack = ready.devices.shutdown({ id: leaseId, platform: "android" });
+      yield* giveBack;
+      yield* giveBack;
       expect(pool.ran("close")).toHaveLength(1);
       expect((yield* ready.devices.list).devices.some((device) => device.booted)).toBe(false);
       yield* Scope.close(scope, Exit.void);
@@ -433,6 +447,29 @@ describe("Simlock device host", () => {
     }).pipe(Effect.scoped, Effect.provide(layer)),
   );
 
+  it.effect("finishes a started return even when its caller leaves", () =>
+    Effect.gen(function* () {
+      const holdClose = {
+        entered: yield* Deferred.make<void>(),
+        proceed: yield* Deferred.make<void>(),
+      };
+      const pool = yield* fakePool({ holdClose });
+      const scope = yield* Scope.make();
+      const host = yield* makeHost(pool, config(), scope);
+      const ready = yield* host.ensureReady(() => Effect.void);
+      const [phone] = (yield* ready.devices.list).devices;
+      const id = yield* ready.devices.boot(phone!);
+      const closing = yield* Effect.forkChild(ready.devices.shutdown({ id, platform: "ios" }));
+      yield* Deferred.await(holdClose.entered);
+      closing.interruptUnsafe();
+      yield* Deferred.succeed(holdClose.proceed, undefined);
+      yield* Fiber.await(closing);
+      expect((yield* ready.devices.list).devices.some((device) => device.id === id)).toBe(false);
+      yield* Scope.close(scope, Exit.void);
+      expect(pool.ran("close")).toHaveLength(1);
+    }).pipe(Effect.scoped, Effect.provide(layer)),
+  );
+
   it.effect("keeps a watched lease renewed and stops listing it once Simlock ends it", () =>
     Effect.gen(function* () {
       const pool = yield* fakePool();
@@ -444,6 +481,12 @@ describe("Simlock device host", () => {
 
       yield* TestClock.adjust("2 minutes");
       expect(pool.requests).toContain(`POST /v1/leases/${leaseId}/renew`);
+      pool.setCatalogCode(503);
+      const offline = yield* ready.devices.list;
+      expect(offline.devices.map((device) => device.id)).toEqual([leaseId]);
+      expect(offline.detail).toContain("503");
+      expect((yield* host.platformAvailability("ios")).available).toBe(true);
+      pool.setCatalogCode(200);
       expect((yield* ready.devices.list).devices.some((device) => device.id === leaseId)).toBe(
         true,
       );
