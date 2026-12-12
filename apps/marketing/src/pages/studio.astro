@@ -77,7 +77,7 @@ const toggles = [
         <aside class="controls" aria-label="Controls">
           {
             colourControls.map(({ key, label, swatches }) => (
-              <div class="control">
+              <div class="control" id={key}>
                 <div class="control-head">
                   <span class="control-label">{label}</span>
                   <span class="control-value" data-value-of={key}>
@@ -195,8 +195,8 @@ const toggles = [
     gap: 20px;
     padding: 72px 24px 24px;
     border: 1px solid var(--border);
-    border-radius: 15px;
-    background: linear-gradient(to bottom, transparent, var(--bg) 76%), url("/nightly-sky.svg") center top / cover;
+    border-radius: 3px;
+    background: radial-gradient(circle, var(--border) 0.7px, transparent 0.9px) center / 16px 16px;
   }
 
   .stage-computer {
@@ -237,7 +237,8 @@ const toggles = [
     gap: 8px;
     padding: 12px 8px 8px;
     border: 1px solid var(--border);
-    border-radius: 12px;
+    border-radius: 3px;
+    background: var(--bg);
     color: var(--fg-muted);
     font-size: 13px;
     transition: border-color 0.18s ease, color 0.18s ease, background 0.18s ease;
@@ -250,7 +251,7 @@ const toggles = [
 
   .screen[aria-pressed="true"] {
     border-color: var(--accent);
-    background: rgba(255, 255, 255, 0.04);
+    background: color-mix(in srgb, var(--orange) 12%, var(--bg));
     color: var(--fg);
   }
 
@@ -266,8 +267,11 @@ const toggles = [
     gap: 22px;
     padding: 24px;
     border: 1px solid var(--border);
-    border-radius: 15px;
+    border-radius: 3px;
   }
+
+  .control { scroll-margin-top: 32px; }
+  .control:target .control-label { color: var(--accent); }
 
   .control-head {
     display: flex;
@@ -348,13 +352,13 @@ const toggles = [
     grid-auto-flow: column;
     padding: 3px;
     border: 1px solid var(--border);
-    border-radius: 10px;
-    background: rgba(255, 255, 255, 0.03);
+    border-radius: 3px;
+    background: var(--tint);
   }
 
   .segment {
     padding: 7px 0;
-    border-radius: 7px;
+    border-radius: 2px;
     color: var(--fg-muted);
     font-size: 13px;
     transition: background 0.15s ease, color 0.15s ease;
@@ -363,8 +367,8 @@ const toggles = [
   .segment:hover { color: var(--fg); }
 
   .segment[aria-pressed="true"] {
-    background: rgba(255, 255, 255, 0.1);
-    color: var(--fg);
+    background: var(--fg);
+    color: var(--bg);
   }
 
   .text-button {
