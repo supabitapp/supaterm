@@ -8,6 +8,7 @@ import {
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
 import { formatBytes } from "../../lib/formatBytes";
+import { cn } from "../../lib/utils";
 import { environmentAtomList, environmentIdsKey } from "../../state/environmentAtomList";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -28,12 +29,16 @@ import {
   NumberFieldIncrement,
   NumberFieldInput,
 } from "../ui/number-field";
-import { SettingResetButton, SettingsRow, SettingsSection } from "./settingsLayout";
+import {
+  SettingResetButton,
+  SettingsRow,
+  SettingsSearchTarget,
+  SettingsSection,
+} from "./settingsLayout";
 import { DatabaseStorageNotice } from "./DatabaseStorageNotice";
 import { SettingsScopeNotice } from "./SettingsScopeNotice";
 import { FoldedSettingsSection } from "./FoldedSettingsSection";
 import { CleanupResults } from "./StorageCleanupResults";
-import { SettingsGroup } from "./SettingsGroup";
 import type { ScopedSettingsTarget } from "./scopedSettings";
 import { useSettingsScope } from "./SettingsScopeContext";
 import { useSearchableSetting } from "./settingsSearch";
@@ -109,11 +114,13 @@ function RetentionControl({
   value,
   onChange,
   minimum = 1,
+  comfortable = false,
 }: {
   label: string;
   value: number | null;
   onChange: (value: number | null, onFailed: () => void) => void;
   minimum?: number;
+  comfortable?: boolean;
 }) {
   const gt = useGT();
   const [draft, setDraft] = useState(value);
@@ -169,7 +176,10 @@ function RetentionControl({
   return (
     <div
       ref={row}
-      className="flex items-center gap-2"
+      className={cn(
+        "flex items-center gap-2",
+        comfortable && "ms-auto min-h-8 min-w-0 sm:min-h-7 sm:gap-3",
+      )}
       onBlur={(event) => {
         if (event.currentTarget.contains(event.relatedTarget)) return;
         if (held && draft !== null) commit(draft);
@@ -205,7 +215,7 @@ function RetentionControl({
           max={3650}
           step={1}
           size="sm"
-          className="w-auto"
+          className={cn("w-auto", comfortable && "min-w-0")}
           onValueChange={(next, { reason }) => {
             setDraft(next);
             if (reason === "input-paste") setEdited(true);
@@ -273,6 +283,7 @@ function RetentionControl({
       ) : null}
       <Switch
         aria-label={label}
+        hitArea={comfortable ? "comfortable" : "default"}
         checked={on}
         // Keeps focus in the age field, so switching off never commits an edited age first.
         onMouseDown={(event) => event.preventDefault()}
@@ -420,41 +431,40 @@ function CleanupSection() {
     ).finally(() => setPending(false));
   };
   return (
-    <SettingsSection id="storage-cleanup" title={gt`Cleanup`} variant="plain">
-      <SettingsGroup>
-        <SettingsRow
-          {...searchableSetting("storage-delete-now")}
-          description={
-            <span>
-              {!hasRules
-                ? gt`Turn on a cleanup rule to use this.`
-                : summaries.map(({ environment, label, description }) => (
-                    <span key={environment.environmentId} className="block">
-                      {supported.length > 1 ? `${label}: ` : ""}
-                      {description}
-                    </span>
-                  ))}
-            </span>
-          }
-          control={
-            <InlineConfirmButton
-              size="sm"
-              variant="outline"
-              disabled={pending || !hasRules || !state.some((entry) => entry.allowed)}
-              label={pending ? gt`Deleting…` : gt`Delete now`}
-              confirmLabel={gt`Confirm delete`}
-              tooltip={gt`Run the cleanup rules now`}
-              confirmTooltip={gt`Click again to delete everything the cleanup rules match. Removed worktrees and files can't be restored.`}
-              onConfirm={() => void deleteNow()}
-            />
-          }
-        />
-      </SettingsGroup>
+    <SettingsSection
+      id="storage-cleanup"
+      title={gt`Cleanup`}
+      variant="plain"
+      className="tabular-nums"
+      headerAction={
+        <SettingsSearchTarget id={searchableSetting("storage-delete-now").id}>
+          <InlineConfirmButton
+            size="sm"
+            variant="outline"
+            disabled={pending || !hasRules || !state.some((entry) => entry.allowed)}
+            label={pending ? gt`Deleting…` : gt`Delete now`}
+            confirmLabel={gt`Confirm delete`}
+            tooltip={gt`Run the cleanup rules now`}
+            confirmTooltip={gt`Click again to delete everything the cleanup rules match. Removed worktrees and files can't be restored.`}
+            onConfirm={() => void deleteNow()}
+          />
+        </SettingsSearchTarget>
+      }
+      description={
+        !hasRules
+          ? gt`Turn on a cleanup rule to use this.`
+          : summaries.map(({ environment, label, description }) => (
+              <span key={environment.environmentId} className="block wrap-anywhere">
+                {supported.length > 1 ? `${label}: ` : ""}
+                {description}
+              </span>
+            ))
+      }
+    >
       {lastRuns.length > 0 && (
         <FoldedSettingsSection
           id="storage-cleanup-last-run"
           title={gt`Last run`}
-          headerPlacement="inside"
           summary={lastRunSummary(lastRuns, connectedEnvironments.length, messages)}
         >
           <CleanupResults reports={lastRuns} />
@@ -774,6 +784,7 @@ export function StorageCleanupSections() {
             serverScoped
             control={
               <RetentionControl
+                comfortable
                 label={gt`Delete old browser artifacts`}
                 value={settings.browserArtifactsAfterDays}
                 onChange={(browserArtifactsAfterDays, onFailed) =>
@@ -792,6 +803,7 @@ export function StorageCleanupSections() {
             serverScoped
             control={
               <RetentionControl
+                comfortable
                 label={gt`Delete old rotated logs`}
                 value={settings.logsAfterDays}
                 onChange={(logsAfterDays, onFailed) => update({ logsAfterDays }, { onFailed })}

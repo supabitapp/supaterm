@@ -392,7 +392,7 @@ export function BackgroundActivitySettingsRow() {
       id={searchableSetting("background-activity").id}
       title={
         <span className="inline-flex items-center gap-1.5">
-          {searchableSetting("background-activity").title}
+          <T>Shared policy</T>
           <PolicyTooltip>
             {gt`This shared policy gates background work such as Git refreshes and provider health probes after their individual intervals elapse.`}
           </PolicyTooltip>
@@ -423,11 +423,12 @@ export function BackgroundActivitySettingsRow() {
           >
             <SelectTrigger
               ref={profileTriggerRef}
-              size="sm"
-              className="w-full sm:w-40"
+              variant="ghost"
+              size="comfortable"
+              className="-mx-2 flex-1 @min-[32rem]/settings-row:w-44 @min-[32rem]/settings-row:flex-initial"
               aria-label={gt`Background activity profile`}
             >
-              <SelectValue>
+              <SelectValue className="@min-[32rem]/settings-row:ms-auto @min-[32rem]/settings-row:flex-initial">
                 {(value: BackgroundActivityProfileOption | null) =>
                   value === null
                     ? gt({ context: "settings differ between environments" })`Mixed`
