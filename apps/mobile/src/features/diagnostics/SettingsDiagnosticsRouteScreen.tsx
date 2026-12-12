@@ -1,3 +1,4 @@
+import { DiagnosticLogSection } from "./DiagnosticLogSection";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import * as Application from "expo-application";
@@ -97,6 +98,7 @@ export function SettingsDiagnosticsRouteScreen() {
         contentContainerClassName="gap-6 px-5 pt-4"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
+        <DiagnosticLogSection />
         <SettingsSection title={gt`Startup crashes`}>
           {state.status === "loading" ? (
             <View className="items-center gap-3 px-6 py-8">

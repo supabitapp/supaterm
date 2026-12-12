@@ -1,3 +1,4 @@
+import { logDiagnostic } from "../../lib/diagnosticLog";
 import { runAtomCommand } from "@supaterm/client-runtime/state/runtime";
 import { useFocusEffect } from "@react-navigation/native";
 import { appAtomRegistry } from "../../state/atom-registry";
@@ -204,8 +205,10 @@ export const voiceInputAtom = Atom.make((get) => {
   const finishSubscription = session.subscribe(() => {
     const { phase: next, errorCode } = session.getSnapshot().state;
     const cue = errorCode === "no-speech" ? null : voiceInputCue(phase, next);
-    if (cue === "error") void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-    else if (cue === "stop" || cue === "discard") {
+    if (cue === "error") {
+      logDiagnostic("voice.failed");
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+    } else if (cue === "stop" || cue === "discard") {
       void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     }
     if (cue === "start" && audioToken) void playVoiceInputCue(cue, audioToken);

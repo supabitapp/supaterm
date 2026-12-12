@@ -1,3 +1,4 @@
+import { logDiagnostic } from "../lib/diagnosticLog";
 import * as Dialog from "../components/ui/Dialog";
 import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
 import { useAtomValue } from "@effect/atom-react";
@@ -55,6 +56,7 @@ export async function pairEnvironment(
     { pairingUrl, ...(expectedEnvironmentId === undefined ? {} : { expectedEnvironmentId }) },
     { reportFailure: false },
   );
+  logDiagnostic(AsyncResult.isSuccess(result) ? "pairing.connected" : "pairing.failed");
   if (AsyncResult.isSuccess(result)) {
     appAtomRegistry.set(connectionPairingUrlAtom, "");
     return { ok: true, error: null };

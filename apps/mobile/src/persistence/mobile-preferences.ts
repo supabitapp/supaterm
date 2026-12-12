@@ -24,6 +24,7 @@ import { ToolCallVisibility } from "@supaterm/contracts/settings";
 import type { AndroidNavigationStyle } from "../lib/androidNavigationStyle";
 import type { MobileFontId, MobileMonoFontId } from "../lib/fontFamilies";
 import type { ComposerEnterBehavior } from "../lib/composerEnterBehavior";
+import { logLevels, type LogSettings } from "../lib/diagnosticLog";
 import type { FollowUpBehavior } from "../lib/followUpBehavior";
 import type { ReviewDefaultSection } from "../features/review/reviewModel";
 import { isMicrophoneKind, type MicrophoneEntry } from "../lib/microphonePriority";
@@ -125,6 +126,7 @@ export interface Preferences {
   readonly pullRequestMergeMethod?: PullRequestMergeMethod;
   readonly lightThemeId?: MobileThemeId;
   readonly darkThemeId?: MobileThemeId;
+  readonly diagnosticLogging?: LogSettings;
   readonly themeMode?: MobileThemeMode;
   readonly androidNavigationStyle?: AndroidNavigationStyle;
   readonly baseFontSize?: number;
@@ -213,6 +215,9 @@ export class MobilePreferencesStore extends Context.Service<
 
 const isEnvironmentId = Schema.is(EnvironmentId);
 const isPullRequestMergeMethod = Schema.is(PullRequestMergeMethod);
+const isLogSettings = Schema.is(
+  Schema.Struct({ enabled: Schema.Boolean, level: Schema.Literals(logLevels) }),
+);
 const isToolCallVisibility = Schema.is(ToolCallVisibility);
 
 function sanitizePreferences(parsed: Preferences): Preferences {
@@ -226,6 +231,7 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     pullRequestMergeMethod?: PullRequestMergeMethod;
     lightThemeId?: MobileThemeId;
     darkThemeId?: MobileThemeId;
+    diagnosticLogging?: LogSettings;
     themeMode?: MobileThemeMode;
     androidNavigationStyle?: AndroidNavigationStyle;
     baseFontSize?: number;
@@ -312,6 +318,8 @@ function sanitizePreferences(parsed: Preferences): Preferences {
   ) {
     preferences.darkThemeId = parsed.darkThemeId as MobileThemeId;
   }
+  if (isLogSettings(parsed.diagnosticLogging))
+    preferences.diagnosticLogging = parsed.diagnosticLogging;
   if (
     parsed.themeMode === "system" ||
     parsed.themeMode === "light" ||

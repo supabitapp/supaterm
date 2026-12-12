@@ -1,3 +1,4 @@
+import { logDiagnostic } from "./diagnosticLog";
 import * as RelayGateway from "@supaterm/client-runtime/relay";
 import { answersDescriptor } from "@supaterm/shared/iroh/chooser";
 import { dialIrohDoorway } from "@supaterm/shared/iroh/dial";
@@ -15,7 +16,16 @@ const answers = answersDescriptor((input, init) => globalThis.fetch(input, init)
 export const layer = RelayGateway.layer({
   usesIroh: irohClient !== undefined,
   fetch: (input, init) => globalThis.fetch(input, init),
-  open: async (address, relayUrl, directUrls, report, iroh) => {
+  open: async (address, relayUrl, directUrls, onPath, iroh) => {
+    const started = performance.now();
+    const report: RelayGateway.RelayReport = (path) => {
+      if (path)
+        logDiagnostic("relay.open", {
+          route: path.via,
+          durationMs: Math.round(performance.now() - started),
+        });
+      onPath(path);
+    };
     const { default: NativeRelay } = await import("../../modules/supaterm-relay-tunnel");
     const identity = canonicalRelayAddress(address);
     const watchLegacy = (onVia: Report) => {
