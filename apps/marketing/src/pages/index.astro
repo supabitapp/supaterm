@@ -28,6 +28,7 @@ const colors = {
   "--accent": theme.updateForeground,
   "--accent-surface": theme.updateSurface,
   "--warn": theme.warningForeground,
+  "--action-fg": theme.messageActionForeground,
   "--action-hover": theme.messageActionHover,
 };
 
@@ -371,9 +372,6 @@ const screenshot = await getImage({
     justify-content: center;
     gap: 10px;
   }
-
-  .hero-buttons .btn-primary { color: var(--sidebar); }
-  .hero-buttons .btn-primary:hover { background: var(--action-hover); }
 
   .hero-actions .hero-brew {
     align-self: center;

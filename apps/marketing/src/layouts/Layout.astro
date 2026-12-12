@@ -18,6 +18,7 @@ const {
   title = "Supaterm",
   description = "Supaterm. Your Lumon Terminal Pro for coding agents.",
   pageClass,
+  colors,
 } = Astro.props;
 
 // Link unfurlers require a 1200x630 JPG/PNG at an absolute URL.
@@ -34,7 +35,7 @@ const socialImageAlt =
 const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
 ---
 
-<html lang="en" style={Astro.props.colors}>
+<html lang="en" style={colors}>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -257,13 +258,13 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
 
   .btn-primary {
     background: var(--fg);
-    color: #09090b;
+    color: var(--action-fg, var(--bg));
     font-weight: 600;
   }
 
   .btn-primary:hover {
     transform: translateY(-1px);
-    background: #fff;
+    background: var(--action-hover, #fff);
   }
 
   .btn-primary:active {
