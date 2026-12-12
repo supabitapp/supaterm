@@ -17047,7 +17047,7 @@
   "cba32673d613be50": "Aus",
   "7cbf6648fc51999c": "Last automatisch verteilen",
   "0437f14dc850d81d": ["Lastpräferenz für ", ["environment"]],
-  "a49a651079f9664d": "Neue Threads in gemeinsamen Projekten starten auf dem Rechner mit der meisten freien CPU und dem meisten freien Speicher, gewichtet nach der Präferenz jedes Rechners.",
+  "b842c3ba60a9a66c": "Neue Threads in gemeinsamen Projekten nach freier CPU-Kapazität, verfügbarem Arbeitsspeicher und deinen Präferenzen verteilen.",
   "eee9cceb562f819c": "Diese Einstellung konnte nicht geändert werden.",
   "4127d8f60763a260": "Agenten auf diesem Computer ausführen. Ausschalten, um Supaterm nur mit Remote-Umgebungen zu nutzen.",
   "6dae9abc78e31699": "Ausgeschaltet. Agenten laufen nur in Remote-Umgebungen.",

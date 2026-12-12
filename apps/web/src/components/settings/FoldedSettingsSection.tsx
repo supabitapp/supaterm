@@ -10,6 +10,7 @@ export function FoldedSettingsSection({
   id,
   title,
   summary,
+  expandedDescription,
   control,
   headerPlacement = "inside",
   children,
@@ -17,6 +18,7 @@ export function FoldedSettingsSection({
   readonly id: string;
   readonly title: ReactNode;
   readonly summary?: string | null;
+  readonly expandedDescription?: ReactNode;
   readonly control?: ReactNode;
   readonly headerPlacement?: "inside" | "outside";
   readonly children: ReactNode;
@@ -78,7 +80,7 @@ export function FoldedSettingsSection({
               )}
             />
             <span className="shrink-0 text-sm font-medium">{title}</span>
-            {summary ? (
+            {summary && (!open || !expandedDescription) ? (
               <span className="min-w-0 truncate text-xs text-muted-foreground">{summary}</span>
             ) : null}
           </CollapsibleTrigger>
@@ -87,6 +89,11 @@ export function FoldedSettingsSection({
           ) : null}
         </div>
         <CollapsiblePanel>
+          {expandedDescription ? (
+            <p className="pe-3 pb-3 ps-9 text-pretty text-xs leading-normal text-muted-foreground sm:pe-4 sm:ps-10">
+              {expandedDescription}
+            </p>
+          ) : null}
           <div className="border-t border-border/50 *:not-first:border-t *:not-first:border-border/50">
             {children}
           </div>
