@@ -1,4 +1,4 @@
-import { RegistryContext, useAtomValue } from "@effect/atom-react";
+import { useAtomValue } from "@effect/atom-react";
 import {
   type ConnectionRouteKind,
   connectionRouteId,
@@ -15,7 +15,7 @@ import {
 } from "@supaterm/client-runtime/link-request";
 
 import type { PeerLinkHealth } from "@supaterm/client-runtime/state/peerLinks";
-import { AuthAccessReadScope, AuthAccessWriteScope, type EnvironmentId } from "@supaterm/contracts";
+import { AuthAccessWriteScope, type EnvironmentId } from "@supaterm/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import { useGT, useMessages, plural, part, n } from "gt-react";
@@ -41,7 +41,6 @@ import {
   type MouseEvent,
   type PointerEvent,
   type ReactNode,
-  useContext,
   useEffect,
   useEffectEvent,
   useRef,
@@ -49,15 +48,13 @@ import {
 } from "react";
 
 import { isElectron } from "~/env";
-import { useLiveRefresh } from "~/hooks/useLiveRefresh";
 import { useNowMinute } from "~/hooks/useNowMinute";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { observeResize } from "~/lib/observeResize";
 import { cn } from "~/lib/utils";
 import { type EnvironmentPresentation, useEnvironments } from "~/state/environments";
 import { environmentIdsKey } from "~/state/environmentAtomList";
-import { peerLinkEnvironment, peerLinkListsAtom, usePeerLinkHosts } from "~/state/peerLinks";
-import { formatEnvironmentQueryError } from "~/state/query";
+import { usePeerLinkLists } from "~/state/peerLinks";
 
 import { preparedConnectionsAtom, useEnvironmentsWithScope } from "~/state/session";
 
@@ -120,10 +117,8 @@ import {
   accessLevel,
   FleetDetails,
   type FleetDetailsProps,
-  HealthGlyph,
-  healthLabel,
-  healthTone,
 } from "./EnvironmentsMapDetails";
+import { HealthGlyph, healthLabel, healthTone } from "./PeerLinkStatus";
 import { LinkEnvironmentDialog, type LinkEnvironmentPrefill } from "./LinkedEnvironmentsSettings";
 import { LinkSeveralEnvironmentsDialog } from "./LinkSeveralEnvironments";
 import { savedBackendStatus } from "./SavedEnvironmentRows";
@@ -226,22 +221,8 @@ function useFleetGraph() {
   const gt = useGT();
   const m = useMessages();
   const { environments } = useEnvironments();
-  const connectedHosts = usePeerLinkHosts();
-  const readable = useEnvironmentsWithScope(connectedHosts, AuthAccessReadScope);
-  const hosts = connectedHosts.filter((host) => readable.has(host.environmentId));
+  const { listByHost } = usePeerLinkLists();
   const nowMinute = useNowMinute();
-  const hostsKey = environmentIdsKey(hosts.map((host) => host.environmentId));
-  const lists = useAtomValue(peerLinkListsAtom(hostsKey));
-  const registry = useContext(RegistryContext);
-  useLiveRefresh(
-    () => {
-      for (const host of hosts) {
-        const list = peerLinkEnvironment.list({ environmentId: host.environmentId, input: {} });
-        if (!registry.get(list).waiting) registry.refresh(list);
-      }
-    },
-    { key: `environments-map:${hostsKey}`, intervalMs: null, refreshOnShow: true },
-  );
   const prepared = useAtomValue(
     preparedConnectionsAtom(
       environmentIdsKey(environments.map((environment) => environment.environmentId)),
@@ -254,7 +235,6 @@ function useFleetGraph() {
     links: [],
   });
   const machineById = new Map(machines.map((machine) => [machine.environmentId, machine]));
-  const listByHost = new Map(hosts.map((host, index) => [host.environmentId, lists[index]]));
   const inputs = environments.map((environment, index): FleetEnvironmentInput => {
     const list = listByHost.get(environment.environmentId);
     const connected = environment.connection.phase === "connected";
@@ -280,14 +260,7 @@ function useFleetGraph() {
       offersLinkPairing: supportsLinkPairingForLink(environment.serverConfig),
       canWriteAccess: writable.has(environment.environmentId),
       hasLinkAddress: (machineById.get(environment.environmentId)?.urls.length ?? 0) > 0,
-      outgoing:
-        list === undefined
-          ? { state: connected && !offersLinks ? "off" : "unknown" }
-          : list._tag === "Success"
-            ? { state: "loaded", links: list.value.links }
-            : list._tag === "Failure"
-              ? { state: "error", message: formatEnvironmentQueryError(list.cause, m) }
-              : { state: "loading" },
+      outgoing: list ?? { state: connected && !offersLinks ? "off" : "unknown" },
     };
   });
   const graph = buildFleetGraph({
@@ -892,7 +865,7 @@ function FleetCanvas({
                 {sources.map((node) => (
                   <MenuItem key={node.id} onClick={() => onLinkSeveral(node.id)}>
                     {gt({
-                      context: "menu item: link several machines from this environment",
+                      context: "menu item: choose the source of an environment link",
                     })`From ${{ source: node.label }}`}
                   </MenuItem>
                 ))}

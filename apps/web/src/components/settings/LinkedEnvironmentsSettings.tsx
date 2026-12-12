@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import * as Result from "effect/Result";
 import {
   linkBackBlockLabel,
@@ -6,19 +5,17 @@ import {
   linkWithMintedCode,
 } from "@supaterm/client-runtime/link-batch";
 import { Checkbox } from "../ui/checkbox";
-import { LinkSeveralEnvironmentsAction } from "./LinkSeveralEnvironments";
+import { LinkSeveralEnvironmentsDialog } from "./LinkSeveralEnvironments";
 import { mintPairingCodeOn } from "~/state/peerPairingCode";
 import { useAtomValue } from "@effect/atom-react";
 import {
   ANOTHER_ADDRESS,
   type LinkPairingInput,
-  linkLabels,
   linkPairing,
   linkRequestFailureMessage,
   staleLinkChoices,
 } from "@supaterm/client-runtime/link-request";
 import {
-  AuthAccessReadScope,
   AuthAccessWriteScope,
   type AuthMcpClientAccess,
   type EnvironmentId,
@@ -29,35 +26,35 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
-import {
-  incomingLinkNames,
-  peerLinkHealth,
-  peerLinkHealthText,
-} from "@supaterm/client-runtime/state/peerLinks";
+import { peerLinkHealth, peerLinkHealthText } from "@supaterm/client-runtime/state/peerLinks";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
-import { AsyncResult } from "effect/reactivity";
-import { useId, useRef, useState } from "react";
+import { type ReactNode, useId, useRef, useState } from "react";
 
 import { requestConfirmDialog } from "~/confirmDialog";
 import {
   peerLinkEnvironment,
   useLinkableMachines,
-  usePeerLinkHosts,
+  usePeerLinkLists,
+  usePeerLinkSources,
   useLinkBackOffers,
   useLinkThroughRoutes,
 } from "~/state/peerLinks";
-import { useEnvironment, useEnvironments, useEnvironmentIdentities } from "~/state/environments";
-import { useEnvironmentQuery } from "~/state/query";
+import {
+  type EnvironmentPresentation,
+  useEnvironment,
+  useEnvironments,
+} from "~/state/environments";
 import {
   useEnvironmentScope,
-  useEnvironmentsWithScope,
   useEnvironmentScopeDenied,
   usePreparedConnection,
 } from "~/state/session";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { accessConfig } from "../auth/ConnectAgentSurface";
-import { ConnectionStatusDot } from "../ConnectionStatusDot";
+import { HealthGlyph, healthLabel, healthTone } from "./PeerLinkStatus";
+import { linkNeedsAttention } from "./environmentsMap.logic";
+import { cn } from "~/lib/utils";
 import { Button } from "../ui/button";
 import {
   Dialog,
@@ -68,22 +65,19 @@ import {
   DialogPanel,
   DialogPopup,
   DialogTitle,
-  DialogTrigger,
 } from "../ui/dialog";
 import { Input } from "../ui/input";
-import { cn } from "../../lib/utils";
+import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { stackedThreadToast, toastManager } from "../ui/toast";
-import { ITEM_ROW_CLASSNAME, ITEM_ROW_INNER_CLASSNAME } from "./itemRows";
 import { LinkAccessPicker } from "./LinkAccessPicker";
 import { LinkAddressWarning, LinkMachineSelect, LinkPairingWait } from "./LinkMachineSelect";
 import { SettingsRow, SettingsSection } from "./settingsLayout";
-import { useLiveRefresh } from "../../hooks/useLiveRefresh";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { useSearchableSetting } from "./settingsSearch";
 import { T, useGT, Var, useMessages } from "gt-react";
 
 // Console log labels for the atom commands.
-export const UNLINK_COMMAND_LABEL = "unlink environment";
+const UNLINK_COMMAND_LABEL = "unlink environment";
 const LINK_COMMAND_LABEL = "link environment";
 
 export const failureToast = (title: string, failure: unknown, fullDescription?: boolean) =>
@@ -109,223 +103,244 @@ const linkFailureToast = (title: string, failure: unknown) =>
   );
 
 export function LinkedEnvironmentsSections() {
+  const gt = useGT();
   const searchableSetting = useSearchableSetting();
-  const hosts = usePeerLinkHosts();
   const search = searchableSetting("linked-environments");
-  const incoming = useIncomingLinkNames(hosts);
+  const { hosts, listByHost } = usePeerLinkLists();
+  const sources = usePeerLinkSources(hosts);
+  const { presentationById } = useEnvironments();
   if (hosts.length === 0) return null;
-  return (
-    <SettingsSection id={search.id} title={search.title}>
-      {hosts.map((environment) => (
-        <LinkedEnvironmentHost
-          key={environment.environmentId}
-          environmentId={environment.environmentId}
-          environmentLabel={hosts.length > 1 ? environment.label : null}
-          incoming={incoming.get(environment.environmentId) ?? []}
+  const rows = hosts.flatMap((source) => {
+    const list = listByHost.get(source.environmentId);
+    return list?.state === "loaded"
+      ? list.links.map((link) => (
+          <LinkedEnvironmentRow
+            key={`${source.environmentId}:${link.environmentId}`}
+            source={source}
+            link={link}
+            target={presentationById.get(link.environmentId)?.entry.target.label ?? link.label}
+          />
+        ))
+      : [];
+  });
+  const pending = hosts.some((host) => listByHost.get(host.environmentId)?.state === "loading");
+  const notices = hosts.flatMap(({ environmentId, label }) => {
+    const list = listByHost.get(environmentId);
+    if (list?.state === "unknown")
+      return (
+        <SettingsRow
+          key={environmentId}
+          title={gt`This app may not read the links ${{ label }} holds.`}
         />
-      ))}
+      );
+    return list?.state === "error" ? (
+      <SettingsRow
+        key={environmentId}
+        title={gt`Could not load links from ${{ source: label }}`}
+        description={list.message}
+      />
+    ) : (
+      []
+    );
+  });
+  return (
+    <SettingsSection
+      id={search.id}
+      title={search.title}
+      headerAction={
+        sources.length > 0 ? (
+          <LinkActions sources={sources} showSeveral={presentationById.size > 2} />
+        ) : null
+      }
+    >
+      {rows.length > 0 ? <LinkedEnvironmentsTable>{rows}</LinkedEnvironmentsTable> : null}
+      {notices}
+      {pending ? (
+        <SettingsRow title={gt`Loading linked environments…`} role="status" />
+      ) : rows.length === 0 && notices.length === 0 ? (
+        <SettingsRow
+          title={gt`No linked environments`}
+          description={gt`Link two machines so agents on one can work on the other.`}
+        />
+      ) : null}
     </SettingsSection>
   );
 }
 
-/** Reads each readable source's links once, for every host row to share. */
-function useIncomingLinkNames(
-  sources: ReadonlyArray<{ readonly environmentId: EnvironmentId; readonly label: string }>,
-) {
-  const readable = useEnvironmentsWithScope(sources, AuthAccessReadScope);
-  const permitted = sources.filter((source) => readable.has(source.environmentId));
-  const results = useAtomValue(
-    peerLinkEnvironment.lists(permitted.map((source) => source.environmentId)),
-  );
-  const nowMinute = useNowMinute();
-  return incomingLinkNames({
-    sources: permitted.flatMap((source, index) => {
-      const result = results[index];
-      return result !== undefined && AsyncResult.isSuccess(result)
-        ? [{ label: source.label, links: result.value.links }]
-        : [];
-    }),
-    now: DateTime.makeUnsafe(nowMinute),
-  });
-}
-
-function LinkedEnvironmentHost({
-  environmentId,
-  environmentLabel,
-  incoming,
-}: {
-  readonly environmentId: EnvironmentId;
-  readonly environmentLabel: string | null;
-  /** The other connected machines whose links reach this one. */
-  readonly incoming: ReadonlyArray<string>;
-}) {
+function LinkedEnvironmentsTable({ children }: { readonly children: ReactNode }) {
   const gt = useGT();
-  const otherMachines = useEnvironments().environments.length - 1;
-  const canLink = useAtomValue(peerLinkEnvironment.link.permissionAtom(environmentId));
-  const canList = useEnvironmentScope(environmentId, AuthAccessReadScope);
   return (
-    <>
-      <SettingsRow
-        title={environmentLabel ?? gt`Let agents here work on your other machines`}
-        description={
-          <>
-            <T>Agents here can work on machines you link. Each link goes one way.</T>
-            {incoming.length > 0 ? (
-              <span className="block">
-                <T>
-                  Linked from <Var>{incoming.join(", ")}</Var>.
-                </T>
-              </span>
-            ) : null}
-          </>
-        }
-        control={
-          canLink ? (
-            <div className="flex items-center gap-2">
-              {otherMachines > 1 ? (
-                <LinkSeveralEnvironmentsAction environmentId={environmentId} />
-              ) : null}
-              <LinkEnvironmentAction
-                environmentId={environmentId}
-                environmentLabel={environmentLabel}
-              />
-            </div>
-          ) : null
-        }
-      />
-      {canList ? <LinkedEnvironmentsList environmentId={environmentId} /> : null}
-    </>
-  );
-}
-
-function LinkedEnvironmentsList({ environmentId }: { readonly environmentId: EnvironmentId }) {
-  const gt = useGT();
-  const links = useEnvironmentQuery(peerLinkEnvironment.list({ environmentId, input: {} }));
-  const identities = useEnvironmentIdentities();
-  // Links made outside this client bump nothing the shared list reads, so showing the panel
-  // asks again. Listing probes every linked environment, too costly for a timer nobody asked for.
-  // A list still loading counts as read now, so the next return to the window asks again.
-  useLiveRefresh(
-    () => {
-      if (!links.isPending) links.refresh();
-    },
-    {
-      key: `linked-environments:${environmentId}`,
-      intervalMs: null,
-      refreshOnShow: true,
-    },
-  );
-  if (links.error) {
-    return <SettingsRow title={gt`Could not load linked environments`} description={links.error} />;
-  }
-  if (!links.data) return <SettingsRow title={gt`Loading linked environments…`} role="status" />;
-  if (links.data.links.length === 0) return null;
-  const labels = linkLabels({ links: links.data.links, environments: identities });
-  return links.data.links.map((link) => (
-    <LinkedEnvironmentRow
-      key={link.environmentId}
-      environmentId={environmentId}
-      link={link}
-      label={labels.get(link.environmentId) ?? link.label}
-    />
-  ));
-}
-
-function LinkedEnvironmentRow({
-  environmentId,
-  link,
-  label,
-}: {
-  readonly environmentId: EnvironmentId;
-  readonly link: PeerLinkSummary;
-  /** What this client calls the linked environment. */
-  readonly label: string;
-}) {
-  const messages = useMessages();
-  const gt = useGT();
-  const nowMinute = useNowMinute();
-  const health = peerLinkHealth(link, DateTime.makeUnsafe(nowMinute));
-  const canUnlink = useAtomValue(peerLinkEnvironment.unlink.permissionAtom(environmentId));
-  const { busy, forget } = useForgetPeerLink(environmentId, link, label);
-  const status = peerLinkHealthText(health, messages);
-  return (
-    <div className={cn(ITEM_ROW_CLASSNAME, "pl-8 sm:pl-10")}>
-      <div className={ITEM_ROW_INNER_CLASSNAME}>
-        <div className="min-w-0 flex-1 space-y-1">
-          <div className="flex min-h-5 items-center gap-1.5">
-            <ConnectionStatusDot
-              tooltipText={status}
-              dotClassName={
-                health.kind === "reachable"
-                  ? health.expiresInDays === null
-                    ? "bg-success"
-                    : "bg-warning"
-                  : health.kind === "expired" || health.kind === "failing"
-                    ? "bg-destructive"
-                    : "bg-muted-foreground/30"
-              }
-              pingClassName={null}
-            />
-            <ArrowRightIcon aria-hidden className="size-3.5 text-muted-foreground" />
-            <h3 className="text-sm font-medium text-foreground">{label}</h3>
-          </div>
-          <p className="text-xs text-muted-foreground">
-            {messages(accessConfig[link.access].label)} · {status}
-          </p>
-          {health.kind === "reachable" && health.expiresInDays === null ? null : (
-            <p className="truncate text-xs text-muted-foreground/80">{link.urls.join(", ")}</p>
-          )}
+    <div className="@container/links">
+      <p className="px-3 pt-3 text-xs text-pretty text-muted-foreground @2xl/links:hidden">
+        <T>Agents on the left can work on the machine on the right.</T>
+      </p>
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] @2xl/links:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_minmax(0,0.8fr)_minmax(0,0.8fr)_auto]">
+        <div className="col-span-full hidden grid-cols-subgrid items-center gap-x-3 border-b border-border/50 px-4 py-2 text-xs font-medium text-muted-foreground @2xl/links:grid">
+          <span>
+            <T>Agents on</T>
+          </span>
+          <span />
+          <span>
+            <T>Can work on</T>
+          </span>
+          <span>{gt({ context: "access level" })`Access`}</span>
+          <span>{gt({ context: "state of a link between two machines" })`Status`}</span>
         </div>
-        {canUnlink ? (
-          <div className="flex w-full shrink-0 items-center gap-2 sm:w-auto sm:justify-end">
-            <Button
-              size="xs"
-              variant="destructive-outline"
-              disabled={busy}
-              onClick={() => void forget()}
-            >
-              {busy ? gt`Forgetting…` : gt`Forget`}
-            </Button>
-          </div>
-        ) : null}
+        <ul className="col-span-full grid grid-cols-subgrid divide-y divide-border/50">
+          {children}
+        </ul>
       </div>
     </div>
   );
 }
 
-function LinkEnvironmentAction({
-  environmentId,
-  environmentLabel,
+function LinkedEnvironmentRow({
+  source,
+  link,
+  target,
 }: {
-  readonly environmentId: EnvironmentId;
-  readonly environmentLabel: string | null;
+  readonly source: EnvironmentPresentation;
+  readonly link: PeerLinkSummary;
+  readonly target: string;
+}) {
+  const messages = useMessages();
+  const gt = useGT();
+  const nowMinute = useNowMinute();
+  const health = peerLinkHealth(link, DateTime.makeUnsafe(nowMinute));
+  const canUnlink = useAtomValue(peerLinkEnvironment.unlink.permissionAtom(source.environmentId));
+  const { busy, forget } = useForgetPeerLink(source, {
+    environmentId: link.environmentId,
+    label: target,
+  });
+  const attention = linkNeedsAttention(health);
+  return (
+    <li className="col-span-full grid grid-cols-subgrid items-center gap-x-3 gap-y-1 px-3 py-3 text-xs @2xl/links:px-4 @2xl/links:py-2.5">
+      <h3 className="flex min-w-0 items-center gap-1.5 text-sm font-medium wrap-anywhere @2xl/links:col-span-3 @2xl/links:grid @2xl/links:grid-cols-subgrid @2xl/links:gap-x-3">
+        <span>{source.label}</span>
+        <ArrowRightIcon
+          role="img"
+          aria-label={gt({ context: "between two machine names: A links to B" })`links to`}
+          className="size-3.5 shrink-0 text-muted-foreground"
+        />
+        <span>{target}</span>
+      </h3>
+      <div className="col-start-1 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground @2xl/links:col-span-2 @2xl/links:col-start-4 @2xl/links:grid @2xl/links:grid-cols-subgrid">
+        <span>{messages(accessConfig[link.access].label)}</span>
+        <span
+          className={cn("flex items-center gap-1.5 wrap-anywhere", attention && healthTone(health))}
+        >
+          <HealthGlyph health={health} />
+          {healthLabel(health, gt)}
+        </span>
+      </div>
+      {canUnlink ? (
+        <div className="col-start-2 row-span-2 row-start-1 justify-self-end @2xl/links:col-start-6 @2xl/links:row-span-1">
+          <Button
+            size="xs"
+            variant="ghost-destructive"
+            aria-label={gt`Forget link from ${{ source: source.label }} to ${{ target }}`}
+            disabled={busy}
+            onClick={() => void forget()}
+          >
+            {busy ? gt`Forgetting…` : gt`Forget`}
+          </Button>
+        </div>
+      ) : null}
+      {attention ? (
+        <div className="col-span-full min-w-0 text-muted-foreground">
+          <p className="wrap-anywhere">{peerLinkHealthText(health, messages)}</p>
+          <p className="wrap-anywhere">{link.urls.join(", ")}</p>
+        </div>
+      ) : null}
+    </li>
+  );
+}
+
+function LinkActions({
+  sources,
+  showSeveral,
+}: {
+  readonly sources: ReadonlyArray<EnvironmentPresentation>;
+  readonly showSeveral: boolean;
 }) {
   const gt = useGT();
-  const [open, setOpen] = useState(false);
+  const [request, setRequest] = useState<{
+    kind: "single" | "several";
+    environmentId: EnvironmentId;
+    open: boolean;
+  } | null>(null);
+  if (request && !sources.some((source) => source.environmentId === request.environmentId)) {
+    setRequest(null);
+  }
+  const LinkDialog =
+    request?.kind === "several" ? LinkSeveralEnvironmentsDialog : LinkEnvironmentDialog;
   return (
-    <LinkEnvironmentDialog
-      environmentId={environmentId}
-      open={open}
-      onOpenChange={setOpen}
-      trigger={
-        <DialogTrigger
-          render={
-            <Button
-              size="xs"
-              variant="default"
-              aria-label={
-                environmentLabel === null
-                  ? undefined
-                  : gt`Link ${{ label: environmentLabel }} to another machine`
-              }
-            >
-              <PlusIcon className="size-3" />
-              {gt({ context: "verb, links an environment" })`Link`}
-            </Button>
-          }
+    <div className="flex items-center gap-2">
+      {showSeveral ? (
+        <LinkFromButton
+          sources={sources}
+          variant="outline"
+          onPick={(environmentId) => setRequest({ kind: "several", environmentId, open: true })}
+        >
+          {gt`Link several…`}
+        </LinkFromButton>
+      ) : null}
+      <LinkFromButton
+        sources={sources}
+        variant="default"
+        onPick={(environmentId) => setRequest({ kind: "single", environmentId, open: true })}
+      >
+        <PlusIcon className="size-3" />
+        {gt({ context: "verb, links an environment" })`Link`}
+      </LinkFromButton>
+      {request ? (
+        <LinkDialog
+          key={request.environmentId}
+          environmentId={request.environmentId}
+          open={request.open}
+          onOpenChange={(open) => setRequest({ ...request, open })}
         />
-      }
-    />
+      ) : null}
+    </div>
+  );
+}
+
+function LinkFromButton({
+  sources,
+  variant,
+  onPick,
+  children,
+}: {
+  readonly sources: ReadonlyArray<EnvironmentPresentation>;
+  readonly variant: "default" | "outline";
+  readonly onPick: (environmentId: EnvironmentId) => void;
+  readonly children: ReactNode;
+}) {
+  const gt = useGT();
+  const only = sources.length === 1 ? sources[0] : undefined;
+  const button = (
+    <Button
+      size="xs"
+      variant={variant}
+      onClick={only ? () => onPick(only.environmentId) : undefined}
+    >
+      {children}
+    </Button>
+  );
+  if (only) return button;
+  return (
+    <Menu>
+      <MenuTrigger render={button} />
+      <MenuPopup align="end">
+        {sources.map((source) => (
+          <MenuItem key={source.environmentId} onClick={() => onPick(source.environmentId)}>
+            {gt({
+              context: "menu item: choose the source of an environment link",
+            })`From ${{ source: source.label }}`}
+          </MenuItem>
+        ))}
+      </MenuPopup>
+    </Menu>
   );
 }
 
@@ -349,13 +364,11 @@ export function LinkEnvironmentDialog({
   environmentId,
   open,
   onOpenChange,
-  trigger = null,
   prefill,
 }: {
   readonly environmentId: EnvironmentId;
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
-  readonly trigger?: ReactNode;
   readonly prefill?: LinkEnvironmentPrefill;
 }) {
   const gt = useGT();
@@ -618,7 +631,6 @@ export function LinkEnvironmentDialog({
         handleOpenChange(next);
       }}
     >
-      {trigger}
       <DialogPopup className="max-w-md">
         <DialogHeader>
           <DialogTitle>
@@ -784,35 +796,37 @@ export function LinkEnvironmentDialog({
   );
 }
 
-export function useForgetPeerLink(
-  environmentId: EnvironmentId,
-  link: PeerLinkSummary,
-  displayLabel?: string,
-) {
-  const label = displayLabel ?? link.label;
+type LinkEndpoint = Pick<EnvironmentPresentation, "environmentId" | "label">;
+
+export function useForgetPeerLink(source: LinkEndpoint, target: LinkEndpoint) {
   const gt = useGT();
   const unlink = useAtomCommand(peerLinkEnvironment.unlink, { label: UNLINK_COMMAND_LABEL });
   const [busy, setBusy] = useState(false);
-  const forget = async () => {
-    const confirmed = await (requestConfirmDialog(
-      gt`Forget ${{ label }}? Agents here stop working there, and their session on ${{ label }} ends too if it answers.`,
-      { variant: "destructive" },
-    ) ?? Promise.resolve(false));
-    if (!confirmed) return;
+  const unlinkTarget = async () => {
     setBusy(true);
-    const result = await unlink({ environmentId, input: { environmentId: link.environmentId } });
+    const result = await unlink({
+      environmentId: source.environmentId,
+      input: { environmentId: target.environmentId },
+    });
     setBusy(false);
     if (result._tag === "Success") {
       if (result.value.removed && result.value.endedThere !== true) {
         toastManager.add({
           type: "warning",
-          title: gt`${{ label }} did not answer`,
-          description: gt`Revoke "Supaterm · …" in ${{ label }}'s Sharing & access to end the session there too.`,
+          title: gt`${{ label: target.label }} did not answer`,
+          description: gt`Revoke "Supaterm · …" in ${{ label: target.label }}'s Sharing & access to end the session there too.`,
         });
       }
     } else if (!isAtomCommandInterrupted(result)) {
-      failureToast(gt`Could not forget the link`, String(squashAtomCommandFailure(result)));
+      failureToast(gt`Could not forget the link`, squashAtomCommandFailure(result));
     }
   };
-  return { busy, forget };
+  const forget = async () => {
+    const confirmed = await (requestConfirmDialog(
+      gt`Stop agents on ${{ source: source.label }} from working on ${{ target: target.label }}? ${{ source: source.label }} forgets the link, and its session on ${{ target: target.label }} ends too if it answers.`,
+      { variant: "destructive" },
+    ) ?? Promise.resolve(false));
+    if (confirmed) await unlinkTarget();
+  };
+  return { busy, forget, forgetExpired: unlinkTarget };
 }

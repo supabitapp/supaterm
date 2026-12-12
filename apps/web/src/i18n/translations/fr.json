@@ -16238,11 +16238,9 @@
   ],
   "0e731b3862330fb5": "Impossible d’associer l’environnement",
   "0c2beb684fd0c722": [["label"], " n’a pas répondu"],
-  "03b46b514d7a989c": [
-    "Révoquez « Supaterm · ",
-    ["source"],
-    " » dans Partage et accès sur ",
-    ["target"],
+  "8e8484ee04af60dc": [
+    "Révoquez « Supaterm · … » dans Partage et accès sur ",
+    ["label"],
     " pour y fermer aussi la session."
   ],
   "135dc50eb50cd920": "Impossible d’oublier l’association",
@@ -16332,7 +16330,7 @@
   ],
   "9e5076c1053ab874": "Effacer",
   "cbe87b0ff0470f8e": "Lier plusieurs…",
-  "41a2829acf1b4b06": ["Depuis ", ["source"]],
+  "ab5c60589dac7af4": ["Depuis ", ["source"]],
   "e4646a16c0d24ef2": "Comment utiliser la carte",
   "e53a08b8508be90d": "Sélectionnez une machine pour la gérer.",
   "ab83e8515a739c23": "Faites glisser un plus sur une machine pour les associer.",
@@ -16987,14 +16985,18 @@
       }
     ]
   ],
-  "8e3378b526d615f4": "Associer plusieurs…",
   "b550d04490078bda": "Les agents d’ici pourront alors lancer des fils sur chaque machine choisie, leur envoyer des messages et les attendre. Chaque association apparaît sous Clients autorisés dans Partage et accès de la machine concernée, où elle peut être révoquée.",
   "e1c2c3bd84d7bcd7": "Cette app n’est connectée à aucune des machines choisies.",
   "c2553b323479499a": "Cette app ne connaît aucune autre machine. Ajoutez-les d’abord dans Environnements.",
   "18b1d4d42b945b34": "Machines",
   "03860d65c4052ab5": "Vérification des machines déjà associées…",
-  "4c5c3401ca374258": "Permettre aux agents d’ici de travailler sur vos autres machines",
-  "6ae265d3fb660da8": "Impossible de charger les environnements associés",
+  "a038d8260417dab9": ["Impossible de charger les liens depuis ", ["source"]],
+  "0b6c86f601844b68": "Aucun environnement lié",
+  "bfb1bb1181bcf5fe": "Liez deux machines pour que les agents de l’une puissent travailler sur l’autre.",
+  "9426460c8884b2c5": ["Oublier le lien de ", ["source"], " vers ", ["target"]],
+  "03592c81d5ca3922": "Les agents de la machine de gauche peuvent travailler sur celle de droite.",
+  "8c1c9c2e21ee461c": "Agents sur",
+  "21dc8d3db9e0d82c": "Peuvent travailler sur",
   "193ef0f7d070bed2": [["via"], " n’a pas pu obtenir de code d’appairage auprès de ", ["target"]],
   "bd3cdefd7c725f7f": "Saisissez plutôt son adresse et un code d’appairage fourni par cette machine.",
   "97f7b4eb0cb13847": [["source"], " et ", ["target"], " associés dans les deux sens"],
@@ -17014,27 +17016,6 @@
     ["target"],
     " pourront alors aussi travailler sur ",
     ["source"],
-    "."
-  ],
-  "390b19792f7b1601": [
-    "Oublier ",
-    ["label"],
-    " ? Les agents d’ici cessent d’y travailler, et leur session sur ",
-    ["label"],
-    " prend fin aussi s’il répond."
-  ],
-  "8e8484ee04af60dc": [
-    "Révoquez « Supaterm · … » dans Partage et accès sur ",
-    ["label"],
-    " pour y fermer aussi la session."
-  ],
-  "8d2aa0d93fbca2d5": "Les agents d’ici peuvent travailler sur les machines que vous associez. Chaque association fonctionne dans un seul sens.",
-  "a8452b6cce06a0b5": [
-    "Associé depuis ",
-    {
-      "i": 1,
-      "v": "v"
-    },
     "."
   ],
   "130e51beb6cf5aad": "Associer un environnement",

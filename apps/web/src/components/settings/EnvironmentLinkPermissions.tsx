@@ -5,10 +5,6 @@ import {
   supportsPeerLinks,
 } from "@supaterm/client-runtime/link-request";
 import {
-  isAtomCommandInterrupted,
-  squashAtomCommandFailure,
-} from "@supaterm/client-runtime/state/runtime";
-import {
   AuthAccessReadScope,
   AuthAccessWriteScope,
   AuthMcpClientAccess,
@@ -28,15 +24,13 @@ import {
 } from "~/state/peerLinks";
 import { useEnvironmentQuery } from "~/state/query";
 import { useEnvironmentScope } from "~/state/session";
-import { useAtomCommand } from "~/state/use-atom-command";
 import { useLiveRefresh } from "../../hooks/useLiveRefresh";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { accessConfig } from "../auth/ConnectAgentSurface";
 import { Button } from "../ui/button";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { type LinkChoice, LINK_OFF, linkPermissionRow } from "./EnvironmentLinkPermissions.logic";
-import { failureToast, UNLINK_COMMAND_LABEL } from "./LinkedEnvironmentsSettings";
-import { toastManager } from "../ui/toast";
+import { failureToast, useForgetPeerLink } from "./LinkedEnvironmentsSettings";
 import { T, useGT, useMessages, Var } from "gt-react";
 
 /** What agents on each of the user's other connected machines may do on `target`. */
@@ -114,8 +108,9 @@ function SourceLinkRow({
     { key: `link-permissions:${source.environmentId}`, intervalMs: null, refreshOnShow: true },
   );
   const nowMinute = useNowMinute();
-  const unlink = useAtomCommand(peerLinkEnvironment.unlink, { label: UNLINK_COMMAND_LABEL });
-  const [busy, setBusy] = useState(false);
+  const { busy: forgetting, forget, forgetExpired } = useForgetPeerLink(source, target);
+  const [linking, setLinking] = useState(false);
+  const busy = linking || forgetting;
   const row = linkPermissionRow({
     links: links.data?.links ?? null,
     listError: links.error,
@@ -133,54 +128,29 @@ function SourceLinkRow({
   });
   const linkAt = async (access: AuthMcpClientAccess) => {
     if (row.grant === null) return;
-    setBusy(true);
+    setLinking(true);
     const result = await linkKnownMachine({
       sourceId: source.environmentId,
       machine,
       access,
       route: row.grant,
     });
-    setBusy(false);
+    setLinking(false);
     if (result._tag === "MintFailed" || result._tag === "LinkFailed") {
       failureToast(gt`Could not link the environment`, result.failure);
     }
   };
-  const forget = async () => {
-    setBusy(true);
-    const result = await unlink({
-      environmentId: source.environmentId,
-      input: { environmentId: target.environmentId },
-    });
-    setBusy(false);
-    if (result._tag === "Success") {
-      if (result.value.removed && result.value.endedThere !== true) {
-        toastManager.add({
-          type: "warning",
-          title: gt`${{ label: target.label }} did not answer`,
-          description: gt`Revoke "Supaterm · ${{ source: source.label }}" in ${{ target: target.label }}'s Sharing & access to end the session there too.`,
-        });
-      }
-    } else if (!isAtomCommandInterrupted(result)) {
-      failureToast(gt`Could not forget the link`, squashAtomCommandFailure(result));
-    }
-  };
   const choose = async (next: LinkChoice) => {
     if (busy || next === row.value) return;
-    const confirmation =
-      next === LINK_OFF
-        ? gt`Stop agents on ${{ source: source.label }} from working on ${{ target: target.label }}? ${{ source: source.label }} forgets the link, and its session on ${{ target: target.label }} ends too if it answers.`
-        : row.linked
-          ? gt`Let agents on ${{ source: source.label }} work on ${{ target: target.label }} at ${{ access: messages(accessConfig[next].label) }}? ${{ source: source.label }} links again with a new code. Its old session stays in ${{ target: target.label }}'s Sharing & access until you revoke it there, and a task starting over the old link right now may need starting again.`
-          : null;
-    if (
-      confirmation !== null &&
-      !(await (requestConfirmDialog(confirmation, {
-        variant: next === LINK_OFF ? "destructive" : "default",
-      }) ?? Promise.resolve(false)))
-    ) {
-      return;
+    if (next === LINK_OFF) return forget();
+    if (row.linked) {
+      const confirmed = await (requestConfirmDialog(
+        gt`Let agents on ${{ source: source.label }} work on ${{ target: target.label }} at ${{ access: messages(accessConfig[next].label) }}? ${{ source: source.label }} links again with a new code. Its old session stays in ${{ target: target.label }}'s Sharing & access until you revoke it there, and a task starting over the old link right now may need starting again.`,
+        { variant: "default" },
+      ) ?? Promise.resolve(false));
+      if (!confirmed) return;
     }
-    await (next === LINK_OFF ? forget() : linkAt(next));
+    await linkAt(next);
   };
   if (!canList) return null;
   const relinkAccess =
@@ -201,7 +171,7 @@ function SourceLinkRow({
             size="xs"
             variant="outline"
             disabled={busy || links.isPending}
-            onClick={() => void forget()}
+            onClick={() => void forgetExpired()}
           >
             <T>Forget</T>
           </Button>

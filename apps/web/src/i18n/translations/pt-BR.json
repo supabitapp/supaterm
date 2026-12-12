@@ -16189,11 +16189,9 @@
   ],
   "0e731b3862330fb5": "Não foi possível vincular o ambiente",
   "0c2beb684fd0c722": [["label"], " não respondeu"],
-  "03b46b514d7a989c": [
-    "Revogue \"Supaterm · ",
-    ["source"],
-    "\" em Compartilhamento e acesso de ",
-    ["target"],
+  "8e8484ee04af60dc": [
+    "Revogue \"Supaterm · …\" em Compartilhamento e acesso de ",
+    ["label"],
     " para encerrar a sessão lá também."
   ],
   "135dc50eb50cd920": "Não foi possível esquecer o vínculo",
@@ -16283,7 +16281,7 @@
   ],
   "9e5076c1053ab874": "Limpar",
   "cbe87b0ff0470f8e": "Vincular várias…",
-  "41a2829acf1b4b06": ["A partir de ", ["source"]],
+  "ab5c60589dac7af4": ["A partir de ", ["source"]],
   "e4646a16c0d24ef2": "Como usar o mapa",
   "e53a08b8508be90d": "Selecione uma máquina para gerenciá-la.",
   "ab83e8515a739c23": "Arraste um mais sobre uma máquina para vinculá-las.",
@@ -16934,14 +16932,18 @@
       }
     ]
   ],
-  "8e3378b526d615f4": "Vincular vários…",
   "b550d04490078bda": "Os agentes daqui poderão então iniciar threads em cada máquina escolhida, enviar mensagens e aguardá-las. Cada vínculo aparece em Clientes autorizados em Compartilhamento e acesso da respectiva máquina, onde pode ser revogado.",
   "e1c2c3bd84d7bcd7": "Este app não está conectado a nenhuma das máquinas que você escolheu.",
   "c2553b323479499a": "Este app não conhece outras máquinas. Adicione-as primeiro em Ambientes.",
   "18b1d4d42b945b34": "Máquinas",
   "03860d65c4052ab5": "Verificando quais máquinas já estão vinculadas…",
-  "4c5c3401ca374258": "Permitir que os agentes daqui trabalhem nas suas outras máquinas",
-  "6ae265d3fb660da8": "Não foi possível carregar os ambientes vinculados",
+  "a038d8260417dab9": ["Não foi possível carregar os vínculos de ", ["source"]],
+  "0b6c86f601844b68": "Nenhum ambiente vinculado",
+  "bfb1bb1181bcf5fe": "Vincule duas máquinas para que os agentes de uma possam trabalhar na outra.",
+  "9426460c8884b2c5": ["Esquecer vínculo de ", ["source"], " para ", ["target"]],
+  "03592c81d5ca3922": "Os agentes da máquina à esquerda podem trabalhar na máquina à direita.",
+  "8c1c9c2e21ee461c": "Agentes em",
+  "21dc8d3db9e0d82c": "Podem trabalhar em",
   "193ef0f7d070bed2": [["via"], " não conseguiu obter um código de pareamento de ", ["target"]],
   "bd3cdefd7c725f7f": "Informe o endereço e um código de pareamento dessa máquina.",
   "97f7b4eb0cb13847": [["source"], " e ", ["target"], " vinculados nos dois sentidos"],
@@ -16961,27 +16963,6 @@
     ["target"],
     " poderão trabalhar também em ",
     ["source"],
-    "."
-  ],
-  "390b19792f7b1601": [
-    "Esquecer ",
-    ["label"],
-    "? Os agentes daqui param de trabalhar lá, e a sessão deles em ",
-    ["label"],
-    " também termina se ele responder."
-  ],
-  "8e8484ee04af60dc": [
-    "Revogue \"Supaterm · …\" em Compartilhamento e acesso de ",
-    ["label"],
-    " para encerrar a sessão lá também."
-  ],
-  "8d2aa0d93fbca2d5": "Os agentes daqui podem trabalhar nas máquinas que você vincular. Cada vínculo vale em uma direção.",
-  "a8452b6cce06a0b5": [
-    "Vinculado a partir de ",
-    {
-      "i": 1,
-      "v": "v"
-    },
     "."
   ],
   "130e51beb6cf5aad": "Vincular um ambiente",

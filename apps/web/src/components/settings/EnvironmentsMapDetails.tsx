@@ -1,16 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
 import { connectionStatusTitle } from "@supaterm/client-runtime/connection";
-import type { PeerLinkHealth } from "@supaterm/client-runtime/state/peerLinks";
 import { AuthMcpClientAccess, resolveEnvironmentMachineKind } from "@supaterm/contracts";
 import * as DateTime from "effect/DateTime";
 import { useGT, useMessages, plural, part, n } from "gt-react";
-import {
-  ArrowRightIcon,
-  AlarmClockIcon,
-  PlusIcon,
-  TriangleAlertIcon,
-  XIcon,
-} from "@supaterm/icons";
+import { ArrowRightIcon, PlusIcon } from "@supaterm/icons";
 import { LegendList } from "@legendapp/list/react";
 import { type ReactNode, useRef, useState } from "react";
 
@@ -42,6 +35,7 @@ import {
   linkTroubleRank,
 } from "./environmentsMap.logic";
 import { peerLinkHealthText } from "@supaterm/client-runtime/state/peerLinks";
+import { HealthGlyph, healthLabel, healthTone } from "./PeerLinkStatus";
 import { useForgetPeerLink } from "./LinkedEnvironmentsSettings";
 import { savedBackendStatus } from "./SavedEnvironmentRows";
 
@@ -49,33 +43,6 @@ type GT = ReturnType<typeof useGT>;
 
 const ACCESS_LEVELS = AuthMcpClientAccess.literals;
 export const accessLevel = (access: AuthMcpClientAccess) => ACCESS_LEVELS.indexOf(access);
-
-export function healthTone(health: PeerLinkHealth): string {
-  if (health.kind === "expired" || health.kind === "failing") return "text-destructive";
-  if (health.kind === "unreachable") return "text-muted-foreground";
-  return health.expiresInDays === null ? "text-foreground/70" : "text-warning";
-}
-
-export function healthLabel(health: PeerLinkHealth, gt: GT): string {
-  switch (health.kind) {
-    case "expired":
-      return gt({ context: "status of a link between two machines" })`Expired`;
-    case "unreachable":
-      return gt`Not answering`;
-    case "failing":
-      return gt({ context: "status of a link between two machines" })`Failing`;
-    case "reachable":
-      return health.expiresInDays === null
-        ? gt`Reachable`
-        : gt`${plural(
-            { days: health.expiresInDays },
-            {
-              one: part`Expires in ${{ days: health.expiresInDays }} day`,
-              other: part`Expires in ${{ days: health.expiresInDays }} days`,
-            },
-          )}`;
-  }
-}
 
 export function AccessMeter({
   access,
@@ -100,22 +67,6 @@ export function AccessMeter({
         />
       ))}
     </svg>
-  );
-}
-
-export function HealthGlyph({ health }: { health: PeerLinkHealth }) {
-  const tone = healthTone(health);
-  if (health.kind === "expired") return <XIcon aria-hidden className={cn("size-3", tone)} />;
-  if (health.kind === "failing") {
-    return <TriangleAlertIcon aria-hidden className={cn("size-3", tone)} />;
-  }
-  if (health.kind === "unreachable") {
-    return <span aria-hidden className="size-2 rounded-full border border-muted-foreground" />;
-  }
-  return health.expiresInDays === null ? (
-    <span aria-hidden className="size-2 rounded-full bg-success forced-colors:border-4" />
-  ) : (
-    <AlarmClockIcon aria-hidden className={cn("size-3", tone)} />
   );
 }
 
@@ -803,7 +754,10 @@ function LinkDetails({
   const canUnlink = useAtomValue(
     peerLinkEnvironment.unlink.permissionAtom(edge.sourceEnvironmentId),
   );
-  const { busy, forget } = useForgetPeerLink(edge.sourceEnvironmentId, link);
+  const { busy, forget } = useForgetPeerLink(
+    { environmentId: edge.sourceEnvironmentId, label: sourceLabel },
+    { environmentId: link.environmentId, label: targetLabel },
+  );
   const access = accessConfig[link.access];
   const when = (value: DateTime.Utc) =>
     formatDateTimeTimestamp(DateTime.formatIso(value), timestampFormat);

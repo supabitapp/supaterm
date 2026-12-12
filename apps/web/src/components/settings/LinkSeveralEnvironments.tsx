@@ -42,26 +42,6 @@ import { LinkAccessPicker } from "./LinkAccessPicker";
 const NO_MACHINES: ReadonlySet<EnvironmentId> = new Set();
 const NO_OUTCOMES: ReadonlyMap<EnvironmentId, LinkBatchOutcome> = new Map();
 
-export function LinkSeveralEnvironmentsAction({
-  environmentId,
-}: {
-  readonly environmentId: EnvironmentId;
-}) {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <Button size="xs" variant="outline" onClick={() => setOpen(true)}>
-        <T>Link several…</T>
-      </Button>
-      <LinkSeveralEnvironmentsDialog
-        environmentId={environmentId}
-        open={open}
-        onOpenChange={setOpen}
-      />
-    </>
-  );
-}
-
 export function LinkSeveralEnvironmentsDialog({
   environmentId,
   open,

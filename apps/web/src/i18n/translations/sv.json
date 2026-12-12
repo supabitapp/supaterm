@@ -16107,11 +16107,9 @@
   ],
   "0e731b3862330fb5": "Kunde inte länka miljön",
   "0c2beb684fd0c722": [["label"], " svarade inte"],
-  "03b46b514d7a989c": [
-    "Återkalla ”Supaterm · ",
-    ["source"],
-    "” under Delning och åtkomst på ",
-    ["target"],
+  "8e8484ee04af60dc": [
+    "Återkalla ”Supaterm · …” under Delning och åtkomst på ",
+    ["label"],
     " för att avsluta sessionen där också."
   ],
   "135dc50eb50cd920": "Kunde inte glömma länken",
@@ -16201,7 +16199,7 @@
   ],
   "9e5076c1053ab874": "Rensa",
   "cbe87b0ff0470f8e": "Länka flera…",
-  "41a2829acf1b4b06": ["Från ", ["source"]],
+  "ab5c60589dac7af4": ["Från ", ["source"]],
   "e4646a16c0d24ef2": "Så använder du kartan",
   "e53a08b8508be90d": "Välj en maskin för att hantera den.",
   "ab83e8515a739c23": "Dra ett plus till en maskin för att länka dem.",
@@ -16845,14 +16843,18 @@
       }
     ]
   ],
-  "8e3378b526d615f4": "Länka flera…",
   "b550d04490078bda": "Agenter här kan sedan starta, skicka meddelanden till och vänta på trådar på varje dator du väljer. Varje länk visas under Auktoriserade klienter i den datorns Delning och åtkomst, där den kan återkallas.",
   "e1c2c3bd84d7bcd7": "Den här appen är inte ansluten till någon av datorerna du valde.",
   "c2553b323479499a": "Den här appen känner inte till några andra datorer. Lägg först till dem under Miljöer.",
   "18b1d4d42b945b34": "Datorer",
   "03860d65c4052ab5": "Kontrollerar vilka datorer som redan är länkade…",
-  "4c5c3401ca374258": "Låt agenter här arbeta på dina andra datorer",
-  "6ae265d3fb660da8": "Kunde inte läsa in länkade miljöer",
+  "a038d8260417dab9": ["Det gick inte att läsa in länkar från ", ["source"]],
+  "0b6c86f601844b68": "Inga länkade miljöer",
+  "bfb1bb1181bcf5fe": "Länka två datorer så att agenter på den ena kan arbeta på den andra.",
+  "9426460c8884b2c5": ["Glöm länken från ", ["source"], " till ", ["target"]],
+  "03592c81d5ca3922": "Agenter på datorn till vänster kan arbeta på datorn till höger.",
+  "8c1c9c2e21ee461c": "Agenter på",
+  "21dc8d3db9e0d82c": "Kan arbeta på",
   "193ef0f7d070bed2": [["via"], " kunde inte hämta en parkopplingskod från ", ["target"]],
   "bd3cdefd7c725f7f": "Ange dess adress och en parkopplingskod därifrån i stället.",
   "97f7b4eb0cb13847": ["Länkade ", ["source"], " och ", ["target"], " åt båda håll"],
@@ -16868,27 +16870,6 @@
   "7347c069d99391c8": "Från Delning och åtkomst där, eller supaterm pair",
   "6cb06b0b48367329": ["Länka även ", ["target"], " tillbaka till ", ["source"]],
   "0af6c0790a164197": ["Agenter på ", ["target"], " kan då också arbeta på ", ["source"], "."],
-  "390b19792f7b1601": [
-    "Glöm ",
-    ["label"],
-    "? Agenter här slutar arbeta där, och deras session på ",
-    ["label"],
-    " avslutas också om den svarar."
-  ],
-  "8e8484ee04af60dc": [
-    "Återkalla ”Supaterm · …” under Delning och åtkomst på ",
-    ["label"],
-    " för att avsluta sessionen där också."
-  ],
-  "8d2aa0d93fbca2d5": "Agenter här kan arbeta på datorer du länkar. Varje länk går åt ett håll.",
-  "a8452b6cce06a0b5": [
-    "Länkad från ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "."
-  ],
   "130e51beb6cf5aad": "Länka en miljö",
   "122c3e355699e69d": "Agenter här kan sedan starta, skicka meddelanden till och vänta på trådar där. Den visas under Auktoriserade klienter i miljöns Delning och åtkomst, där den kan återkallas.",
   "dc9a0b68d101e904": "Redan länkad. Om du länkar igen förnyas den med den åtkomst du väljer.",
