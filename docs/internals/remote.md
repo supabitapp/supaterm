@@ -148,13 +148,14 @@ both for the same identity.
   with one explicit relay. Its default preset adds another operator's relays
   and address lookup.
 - **The relay token is public.** Every endpoint sends
-  [`RELAY_TOKEN`](../../native/iroh/src/node.rs) to each relay it uses, so a
-  relay can turn other iroh apps away with `access.shared_token`. It ships in
-  every build and authenticates nobody. A relay must not require it while a
-  build without it is in use. A host on such a build never reaches the relay
-  and stops advertising the new transport, a client on one waits out its try
-  before it falls back to the legacy relay, and pairing words fail for both,
-  because they have no legacy path.
+  [`RELAY_TOKEN`](../../native/iroh/src/node.rs) to each relay it uses.
+  `iroh.supaterm.com` requires it to discourage unrelated apps from using
+  the relay. Anyone can copy the token, so it authenticates nobody.
+  A host without the token cannot register there. If Iroh selects that relay
+  as its home, the host stops advertising Iroh after the grace period, even
+  if another configured relay would accept it. A client without the token
+  waits for its Iroh attempt to fail before falling back to the legacy relay.
+  Pairing words require Iroh on both ends.
 - **Pairing words unlock a pairing link.**
   [`PairingWords`](../../apps/server/src/relay/PairingWords.ts) issues an
   ordinary link, hands it to the device that proves the words, and revokes it
