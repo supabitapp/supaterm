@@ -50,6 +50,7 @@ import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ManagedLimits from "../policy/managedLimits.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import {
+  isPairingLinkSubject,
   MCP_APPROVAL_SUBJECT_PREFIX,
   PEER_LINK_PAIRING_SUBJECT_PREFIX,
 } from "../persistence/AuthPairingLinks.ts";
@@ -1378,7 +1379,7 @@ const mcpApprovalLevel = (subject: string): AuthMcpClientAccess | undefined => {
 
 /** Codes that let a client elsewhere pair: plain pairing links, agent approval codes, and peer links. */
 const linkPairedSubject = (subject: string) =>
-  subject === "one-time-token" ||
+  isPairingLinkSubject(subject) ||
   subject.startsWith(MCP_APPROVAL_SUBJECT_PREFIX) ||
   subject.startsWith(PEER_LINK_PAIRING_SUBJECT_PREFIX);
 
