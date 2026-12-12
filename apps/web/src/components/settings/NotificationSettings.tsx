@@ -7,7 +7,8 @@ import {
   NOTIFICATION_MODE_LABELS,
   unlockNotificationAudio,
 } from "../../threadNotifications";
-import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
+import { Select, SelectItem, SelectPopup } from "../ui/select";
+import { GeneralSettingsSelectTrigger } from "./GeneralSettingsSelectTrigger";
 import { SettingsRow } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 import { useScopedSettings, useUpdateScopedSettings } from "./useScopedSettings";
@@ -69,9 +70,9 @@ export function NotificationSettings() {
             updateSettings({ notificationMode: value });
           }}
         >
-          <SelectTrigger size="sm" className="w-full sm:w-56" aria-label={gt`Thread notifications`}>
-            <SelectValue>{m(NOTIFICATION_MODE_LABELS[mode])}</SelectValue>
-          </SelectTrigger>
+          <GeneralSettingsSelectTrigger label={gt`Thread notifications`}>
+            {m(NOTIFICATION_MODE_LABELS[mode])}
+          </GeneralSettingsSelectTrigger>
           <SelectPopup align="end" alignItemWithTrigger={false}>
             {Object.entries(NOTIFICATION_MODE_LABELS).map(([value, label]) => (
               <SelectItem key={value} hideIndicator value={value}>

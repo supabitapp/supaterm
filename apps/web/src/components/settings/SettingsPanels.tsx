@@ -2,6 +2,7 @@ import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import { m as resolveMessage } from "~/i18n/messages";
 import { useAtomValue } from "@effect/atom-react";
 import { THREAD_GROUPING_OPTIONS } from "@supaterm/client-runtime/state/thread-grouping";
+import { GeneralSettingsSelectTrigger } from "./GeneralSettingsSelectTrigger";
 import { NotificationSettings } from "./NotificationSettings";
 import { SidebarNavigationSettings } from "./SidebarNavigationSettings";
 import { useHiddenNavigationEntries } from "../../hooks/useHiddenNavigationEntries";
@@ -755,6 +756,7 @@ export function GeneralSettingsPanel() {
           description={gt`Show toasts for other threads while Supaterm is focused.`}
           control={
             <Switch
+              hitArea="comfortable"
               checked={settings.inAppNotificationsEnabled}
               onCheckedChange={(checked) => updateSettings({ inAppNotificationsEnabled: checked })}
               aria-label={gt`In-app notifications`}
@@ -787,15 +789,13 @@ export function GeneralSettingsPanel() {
                 if (option) updateSettings({ sidebarThreadGrouping: option.value });
               }}
             >
-              <SelectTrigger size="sm" className="w-full sm:w-44" aria-label={gt`Thread grouping`}>
-                <SelectValue>
-                  {m(
-                    THREAD_GROUPING_OPTIONS.find(
-                      (option) => option.value === settings.sidebarThreadGrouping,
-                    )?.label ?? "",
-                  )}
-                </SelectValue>
-              </SelectTrigger>
+              <GeneralSettingsSelectTrigger label={gt`Thread grouping`}>
+                {m(
+                  THREAD_GROUPING_OPTIONS.find(
+                    (option) => option.value === settings.sidebarThreadGrouping,
+                  )?.label ?? "",
+                )}
+              </GeneralSettingsSelectTrigger>
               <SelectPopup align="end" alignItemWithTrigger={false}>
                 {THREAD_GROUPING_OPTIONS.map((option) => (
                   <SelectItem hideIndicator key={option.value} value={option.value}>
@@ -824,6 +824,7 @@ export function GeneralSettingsPanel() {
           }
           control={
             <Switch
+              hitArea="comfortable"
               checked={isProjectGroupingEnabled(settings.sidebarProjectGroupingMode)}
               onCheckedChange={(checked) => {
                 if (!checked && settings.sidebarProjectGroupingMode !== "separate") {
@@ -865,11 +866,9 @@ export function GeneralSettingsPanel() {
                 }
               }}
             >
-              <SelectTrigger size="sm" className="w-full sm:w-44" aria-label={gt`Project order`}>
-                <SelectValue>
-                  {m(SIDEBAR_PROJECT_SORT_ORDER_LABELS[settings.sidebarProjectSortOrder])}
-                </SelectValue>
-              </SelectTrigger>
+              <GeneralSettingsSelectTrigger label={gt`Project order`}>
+                {m(SIDEBAR_PROJECT_SORT_ORDER_LABELS[settings.sidebarProjectSortOrder])}
+              </GeneralSettingsSelectTrigger>
               <SelectPopup align="end" alignItemWithTrigger={false}>
                 {SidebarProjectSortOrder.literals.map((sortOrder) => (
                   <SelectItem hideIndicator key={sortOrder} value={sortOrder}>
@@ -899,6 +898,7 @@ export function GeneralSettingsPanel() {
           }
           control={
             <Switch
+              hitArea="comfortable"
               checked={settings.confirmThreadUnpin}
               onCheckedChange={(checked) =>
                 updateSettings({ confirmThreadUnpin: Boolean(checked) })
@@ -925,6 +925,7 @@ export function GeneralSettingsPanel() {
           }
           control={
             <Switch
+              hitArea="comfortable"
               checked={settings.confirmThreadArchive}
               onCheckedChange={(checked) =>
                 updateSettings({ confirmThreadArchive: Boolean(checked) })
@@ -949,6 +950,7 @@ export function GeneralSettingsPanel() {
           }
           control={
             <Switch
+              hitArea="comfortable"
               checked={settings.confirmThreadDelete}
               onCheckedChange={(checked) =>
                 updateSettings({ confirmThreadDelete: Boolean(checked) })
@@ -976,6 +978,7 @@ export function GeneralSettingsPanel() {
           }
           control={
             <Switch
+              hitArea="comfortable"
               checked={settings.confirmTerminalClose}
               onCheckedChange={(checked) =>
                 updateSettings({ confirmTerminalClose: Boolean(checked) })
@@ -1011,6 +1014,7 @@ export function GeneralSettingsPanel() {
           }
           control={
             <Switch
+              hitArea="comfortable"
               checked={settings.usageLimitsShowUsed}
               onCheckedChange={(checked) =>
                 updateSettings({ usageLimitsShowUsed: Boolean(checked) })
@@ -1043,13 +1047,11 @@ export function GeneralSettingsPanel() {
                 }
               }}
             >
-              <SelectTrigger size="sm" className="w-full sm:w-40" aria-label={gt`Language`}>
-                <SelectValue>
-                  {languageValue === SYSTEM_LANGUAGE
-                    ? gt`System default`
-                    : nativeLanguageName(languageValue)}
-                </SelectValue>
-              </SelectTrigger>
+              <GeneralSettingsSelectTrigger label={gt`Language`}>
+                {languageValue === SYSTEM_LANGUAGE
+                  ? gt`System default`
+                  : nativeLanguageName(languageValue)}
+              </GeneralSettingsSelectTrigger>
               <SelectPopup align="end" alignItemWithTrigger={false}>
                 <SelectItem hideIndicator value={SYSTEM_LANGUAGE}>
                   {gt`System default`}
@@ -1086,9 +1088,9 @@ export function GeneralSettingsPanel() {
                 }
               }}
             >
-              <SelectTrigger size="sm" className="w-full sm:w-40" aria-label={gt`Timestamp format`}>
-                <SelectValue>{m(TIMESTAMP_FORMAT_LABELS[settings.timestampFormat])}</SelectValue>
-              </SelectTrigger>
+              <GeneralSettingsSelectTrigger label={gt`Timestamp format`}>
+                {m(TIMESTAMP_FORMAT_LABELS[settings.timestampFormat])}
+              </GeneralSettingsSelectTrigger>
               <SelectPopup align="end" alignItemWithTrigger={false}>
                 <SelectItem hideIndicator value="locale">
                   {m(TIMESTAMP_FORMAT_LABELS.locale)}
