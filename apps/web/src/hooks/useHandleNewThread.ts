@@ -19,7 +19,12 @@ import {
   useComposerDraftStore,
 } from "../composerDraftStore";
 import { newDraftId, newThreadId } from "../lib/utils";
-import { orderItemsByPreferredIds } from "../components/Sidebar.logic";
+import {
+  orderItemsByPreferredIds,
+  resolveScopedNewThreadProjectRef,
+} from "../components/Sidebar.logic";
+import { openCommandPalette } from "../commandPaletteBus";
+import type { SidebarProjectSnapshot } from "../sidebarProjectGrouping";
 import {
   deriveLogicalProjectKeyFromSettings,
   getProjectOrderKey,
@@ -427,17 +432,25 @@ export function readRouteThreadContext(router: AnyRouter) {
   };
 }
 
-/**
- * Starts a thread in the project being viewed, reading the route and projects when called.
- * Resolves false when there is no current or open project, such as when every project is archived.
- */
-export function startNewThreadInCurrentProject(
+export async function startNewThread(
   router: AnyRouter,
   handleNewThread: NewThreadHandler,
+  scopedProjectGroups: readonly SidebarProjectSnapshot[] = [],
+  shiftKey = false,
 ) {
+  const context = readRouteThreadContext(router);
+  const projectRef = resolveScopedNewThreadProjectRef({
+    shiftKey,
+    scopedProjectGroups,
+    viewed: context.activeThread ?? context.activeDraftThread,
+  });
+  if (projectRef) {
+    await handleNewThread(projectRef);
+    return;
+  }
   const lastUsedProjectKey = readLastUsedProjectKey();
-  return startNewThreadFromContext({
-    ...readRouteThreadContext(router),
+  const started = await startNewThreadFromContext({
+    ...context,
     defaultProjectRef: resolveDefaultProjectRef(
       readProjects(),
       useUiStateStore.getState().projectOrder,
@@ -447,6 +460,7 @@ export function startNewThreadInCurrentProject(
     ),
     handleNewThread,
   });
+  if (!started) openCommandPalette({ open: "new-thread-in" });
 }
 
 export function useHandleNewThread() {

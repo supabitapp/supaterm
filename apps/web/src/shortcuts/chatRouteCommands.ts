@@ -7,13 +7,12 @@ import { isPreviewAvailableFor } from "../browser/previewRuntime";
 import { isCommandPaletteOpen, openCommandPalette } from "../commandPaletteBus";
 import { useComposerDraftStore } from "../composerDraftStore";
 import { dispatchPreviewAction, type PreviewAction } from "../components/preview/previewActionBus";
-import { resolveScopedNewThreadProjectRef } from "../components/Sidebar.logic";
 import { isAppModalPage } from "../components/sidebar/mainAppLocation";
 import { isBrowserSurfaceFocused, isPanelFindAvailable } from "../lib/previewFocus";
 import {
   createNewThreadHandler,
   readRouteThreadContext,
-  startNewThreadInCurrentProject,
+  startNewThread,
 } from "../hooks/useHandleNewThread";
 import { createScratchProjectActions } from "../hooks/useScratchProject";
 import { getClientSettings } from "../hooks/useSettings";
@@ -83,12 +82,7 @@ export function installChatRouteCommands(router: AnyRouter): () => void {
   const canOperatePreview = (environmentId: EnvironmentId) =>
     readEnvironmentScope(environmentId, AuthPreviewOperateScope);
 
-  const startNewThread = () => {
-    void startNewThreadInCurrentProject(router, handleNewThread).then((started) => {
-      if (!started) openCommandPalette({ open: "new-thread-in" });
-    });
-  };
-  const readSidebarScopedProjectRef = () => {
+  const readScopedProjectGroups = () => {
     const settings = selectProjectGroupingSettings(getClientSettings());
     const { sidebarProjectScopeKeys, sidebarEnvironmentScopeId } = useUiStateStore.getState();
     const { groups } = resolveSidebarScope({
@@ -103,12 +97,7 @@ export function installChatRouteCommands(router: AnyRouter): () => void {
       environmentId: sidebarEnvironmentScopeId,
       settings,
     });
-    const { activeThread, activeDraftThread } = readRouteThreadContext(router);
-    return resolveScopedNewThreadProjectRef({
-      shiftKey: false,
-      scopedProjectGroups: groups,
-      viewed: activeThread ?? activeDraftThread,
-    });
+    return groups;
   };
 
   const previewCommand =
@@ -120,12 +109,8 @@ export function installChatRouteCommands(router: AnyRouter): () => void {
     };
 
   const commands: CommandHandlers = {
-    "chat.new": () => {
-      const scopedProjectRef = readSidebarScopedProjectRef();
-      if (scopedProjectRef) void handleNewThread(scopedProjectRef);
-      else startNewThread();
-    },
-    "chat.newLocal": startNewThread,
+    "chat.new": () => void startNewThread(router, handleNewThread, readScopedProjectGroups()),
+    "chat.newLocal": () => void startNewThread(router, handleNewThread),
     "chat.newWithoutProject": () => {
       const { activeThread, activeDraftThread } = readRouteThreadContext(router);
       const environmentId = scratch.scratchEnvironmentId(

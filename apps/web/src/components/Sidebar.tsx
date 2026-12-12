@@ -151,11 +151,7 @@ import {
   useThreadActions,
 } from "../hooks/useThreadActions";
 import { useThreadUndoNotice } from "../hooks/showThreadUndoNotice";
-import {
-  readRouteThreadContext,
-  startNewThreadInCurrentProject,
-  useNewThreadHandler,
-} from "../hooks/useHandleNewThread";
+import { startNewThread, useNewThreadHandler } from "../hooks/useHandleNewThread";
 import { useOrderWhileOpen } from "../hooks/useOrderWhileOpen";
 import { useProjectPin } from "../hooks/useProjectGroupUpdate";
 import { useSidebarProjectGroups } from "../hooks/useSidebarProjectGroups";
@@ -239,7 +235,6 @@ import {
   planSidebarThreadDrop,
   threadGroupDestinations,
   resolveAdjacentThreadId,
-  resolveScopedNewThreadProjectRef,
   resolveSidebarSweepKeys,
   resolveSidebarDropTarget,
   resolveSidebarDropVerb,
@@ -1411,20 +1406,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     ]
       .filter((label) => label !== "")
       .join(" · ") || null;
-  const startSidebarThread = async (event: ReactMouseEvent) => {
-    if (isMobile) setOpenMobile(false);
-    const { activeThread, activeDraftThread } = readRouteThreadContext(router);
-    const projectRef = resolveScopedNewThreadProjectRef({
-      shiftKey: event.shiftKey,
-      scopedProjectGroups,
-      viewed: activeThread ?? activeDraftThread,
-    });
-    if (projectRef) {
-      await handleNewThread(projectRef);
-    } else if (!(await startNewThreadInCurrentProject(router, handleNewThread))) {
-      openCommandPalette({ open: "new-thread-in" });
-    }
-  };
   const toggleProjectScopeKey = (key: string) =>
     setProjectScopeKeys(
       projectScopeKeys.includes(key)
@@ -3460,7 +3441,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           projectGroups.length > 0 ? (
             <SidebarGroup>
               <SidebarThreadHeader
-                onNewThread={startSidebarThread}
+                onNewThread={(event) => {
+                  if (isMobile) setOpenMobile(false);
+                  void startNewThread(router, handleNewThread, scopedProjectGroups, event.shiftKey);
+                }}
                 newThreadActive={routeTarget?.kind === "draft"}
                 scopeLabel={scopeLabel}
                 onNewProject={openAddProjectCommandPalette}
