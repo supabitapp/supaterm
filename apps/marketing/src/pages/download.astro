@@ -20,20 +20,22 @@ import { RELEASES_URL } from "../lib/releases";
         page.dataset.installer = "false";
       }
     </script>
-    <header class="download-head container">
-      <h1 class="page-title">Download Supaterm</h1>
-      <div class="channel-toggle" role="tablist" aria-label="Release channel">
-        <button type="button" role="tab" aria-controls="platforms" data-channel="stable" aria-selected="true">
-          <Image src={iconStable} alt="" width={30} height={30} densities={[1, 2]} loading="eager" />Stable
-        </button>
-        <button type="button" role="tab" aria-controls="platforms" data-channel="nightly" aria-selected="false">
-          <Image src={iconNightly} alt="" width={30} height={30} densities={[1, 2]} loading="eager" />Nightly
-        </button>
-      </div>
-      <a id="changelog-link" href={RELEASES_URL} target="_blank" rel="noopener noreferrer">
-        <span id="version-label">Releases</span><span aria-hidden="true"> &#8599;</span>
-      </a>
-    </header>
+    <div class="panorama">
+      <header class="download-head container">
+        <h1 class="page-title">Download Supaterm</h1>
+        <div class="channel-toggle" role="tablist" aria-label="Release channel">
+          <button type="button" role="tab" aria-controls="platforms" data-channel="stable" aria-selected="true">
+            <Image src={iconStable} alt="" width={30} height={30} densities={[1, 2]} loading="eager" />Stable
+          </button>
+          <button type="button" role="tab" aria-controls="platforms" data-channel="nightly" aria-selected="false">
+            <Image src={iconNightly} alt="" width={30} height={30} densities={[1, 2]} loading="eager" />Nightly
+          </button>
+        </div>
+        <a id="changelog-link" href={RELEASES_URL} target="_blank" rel="noopener noreferrer">
+          <span id="version-label">Releases</span><span aria-hidden="true"> &#8599;</span>
+        </a>
+      </header>
+    </div>
 
     <div class="container" id="platforms" role="tabpanel" aria-label="Available downloads">
       <!-- macOS -->
@@ -230,33 +232,30 @@ import { RELEASES_URL } from "../lib/releases";
 </script>
 
 <style>
-  .download-page[data-channel="nightly"] { --accent: #e99bff; }
+  .download-page[data-channel="nightly"] {
+    --accent: #edbaff;
+    --horizon: #7b4a90;
+  }
 
   .download-head {
-    padding-block: clamp(52px, 7vw, 100px) 48px;
+    padding-block: clamp(40px, 4.5vw, 76px);
     display: flex;
     align-items: center;
     flex-wrap: wrap;
     gap: 20px;
   }
 
-  .download-page[data-channel="nightly"] .download-head::before {
-    content: "";
-    position: absolute;
-    inset: 0 0 auto;
-    z-index: -1;
-    height: clamp(390px, 33vw, 510px);
-    background: url("/nightly-sky.svg") center / cover;
-    mask-image: linear-gradient(black, transparent);
+  h1 {
+    width: 100%;
+    font-size: clamp(38px, 4.25vw, 66px);
+    margin-bottom: 8px;
   }
-
-  h1 { width: 100%; }
 
   .channel-toggle {
     display: flex;
     padding: 4px;
     border: 1px solid var(--border-strong);
-    border-radius: 12px;
+    border-radius: 40px;
     background: var(--bg);
   }
 
@@ -266,16 +265,15 @@ import { RELEASES_URL } from "../lib/releases";
     justify-content: center;
     gap: 6px;
     padding: 7px 14px 7px 9px;
-    border-radius: 8px;
+    border-radius: 32px;
     color: var(--fg-muted);
     font-weight: 500;
   }
 
-  .channel-toggle button:hover { color: var(--fg); }
   .download-page[data-channel="stable"] button[data-channel="stable"],
   .download-page[data-channel="nightly"] button[data-channel="nightly"] {
-    background: var(--border);
-    color: var(--accent);
+    background: var(--accent);
+    color: var(--bg);
   }
 
   #changelog-link {
@@ -334,12 +332,12 @@ import { RELEASES_URL } from "../lib/releases";
     align-items: center;
     color: var(--accent);
     padding: 16px 20px;
-    border-radius: 10px;
-    background: rgb(184 197 255 / 7%);
+    border-radius: 14px;
+    border: 1px solid var(--border);
+    background: var(--surface);
     transition: background-color 150ms ease-out;
   }
 
-  .download-card:hover { background: var(--border); }
   .download-card:active { background: var(--border-strong); }
   .card-text { display: grid; gap: 2px; }
   .card-arch { color: var(--fg); font-weight: 500; }
@@ -350,7 +348,11 @@ import { RELEASES_URL } from "../lib/releases";
     text-decoration: underline;
     text-underline-offset: 4px;
   }
-  .intel-note a:hover, .releases-link a:hover, #changelog-link:hover { color: var(--accent); }
+  @media (hover: hover) and (pointer: fine) {
+    .channel-toggle button:hover { color: var(--fg); }
+    .download-card:hover { background: var(--border); }
+    .intel-note a:hover, .releases-link a:hover, #changelog-link:hover { color: var(--accent); }
+  }
 
   .releases-link {
     padding-block: 26px 72px;
@@ -359,7 +361,6 @@ import { RELEASES_URL } from "../lib/releases";
 
   @media (max-width: 760px) {
     .download-head { padding-block: 44px 32px; gap: 8px 16px; }
-    .download-page[data-channel="nightly"] .download-head::before { background-position: 75% center; opacity: 0.52; }
     h1 { margin-bottom: 14px; }
     .platform-section { grid-template-columns: minmax(0, 1fr); padding-block: 24px; }
     .platform-section > :not(.platform-header) { grid-column: 1; }
