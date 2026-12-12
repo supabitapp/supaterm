@@ -4,6 +4,7 @@ import { useAtomValue } from "@effect/atom-react";
 import {
   connectionAddressLabel,
   connectionCatalogDisplayUrl,
+  connectionRouteKind,
   pullRequestRoutingConnectionKey,
   pullRequestRoutingPermissionFor,
   type PullRequestRoutingPermission,
@@ -13,6 +14,7 @@ import { Pressable, View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
 
+import { environmentActionLabelsAtom, relayLabelsAtom } from "../../state/presentation";
 import { environmentCatalog } from "../../connection/catalog";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { SettingsSection } from "../settings/components/SettingsSection";
@@ -55,6 +57,8 @@ export function PullRequestRoutingSettings() {
   const update = useAtomCommand(environmentCatalog.setPullRequestRoutingPermission);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const relayLabels = useAtomValue(relayLabelsAtom);
+  const actionLabels = useAtomValue(environmentActionLabelsAtom);
   if (catalog.entries.size === 0) return null;
 
   return (
@@ -72,16 +76,16 @@ export function PullRequestRoutingSettings() {
             <View key={environmentId}>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={gt`${{ environment: entry.target.label }} pull request routing`}
+                accessibilityLabel={gt`${{ environment: actionLabels.get(environmentId) ?? entry.target.label }} pull request routing`}
                 accessibilityState={{ expanded: expanded === environmentId }}
                 className="flex-row items-center gap-3 p-4"
                 onPress={() => setExpanded(expanded === environmentId ? null : environmentId)}
               >
                 <View className="min-w-0 flex-1 gap-0.5">
                   <Text className="text-base font-supaterm-bold text-foreground">
-                    {entry.target.label}
+                    {relayLabels.get(environmentId) ?? entry.target.label}
                   </Text>
-                  {displayUrl ? (
+                  {connectionRouteKind(entry) !== "relay" && displayUrl ? (
                     <Text className="text-xs text-foreground-muted" numberOfLines={1}>
                       {connectionAddressLabel(displayUrl, m)}
                     </Text>

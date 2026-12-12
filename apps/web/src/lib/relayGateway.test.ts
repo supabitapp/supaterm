@@ -110,17 +110,18 @@ it.effect("reports the desktop tunnel's pushed transport for its own address unt
       notified++;
     });
     yield* Effect.promise(() => gateway.resolve(address, relayUrl, [LAN]));
-    expect(gateway.via(address)).toBeUndefined();
+    expect(gateway.path(address)).toBeUndefined();
 
-    push({ address: `${address}/`, via: "direct" });
-    expect(gateway.via(address)).toBe("direct");
+    push({ address: `${address}/`, via: "iroh-direct", peerIp: "192.168.1.50" });
+    expect(gateway.path(address)).toEqual({ via: "iroh-direct", peerIp: "192.168.1.50" });
     push({ address: otherAddress, via: "relay" });
-    expect(gateway.via(address)).toBe("direct");
-    expect(gateway.via(otherAddress)).toBeUndefined();
+    push({ address, endpointKey: "another doorway", via: "iroh-direct", peerIp: "100.88.14.7" });
+    expect(gateway.path(address)).toEqual({ via: "iroh-direct", peerIp: "192.168.1.50" });
+    expect(gateway.path(otherAddress)).toBeUndefined();
     push({ address, via: "relay" });
-    expect(gateway.via(address)).toBe("relay");
+    expect(gateway.path(address)).toEqual({ via: "relay" });
     push({ address, via: null });
-    expect(gateway.via(address)).toBeUndefined();
+    expect(gateway.path(address)).toBeUndefined();
     push({ address, via: "direct" });
     expect(notified).toBe(4);
     expect(bridge.onRelayViaChanged).toHaveBeenCalledOnce();
@@ -128,7 +129,7 @@ it.effect("reports the desktop tunnel's pushed transport for its own address unt
 
     yield* Effect.promise(() => gateway.release(address));
     expect(listeners.size).toBe(0);
-    expect(gateway.via(address)).toBeUndefined();
+    expect(gateway.path(address)).toBeUndefined();
     expect(notified).toBe(5);
     unsubscribe();
   }).pipe(Effect.provide(layer));

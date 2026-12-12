@@ -1,9 +1,10 @@
 use std::{
-    net::Ipv4Addr,
+    net::{IpAddr, Ipv4Addr},
     sync::{Arc, Mutex as StdMutex},
     time::{Duration, Instant},
 };
 
+use futures_lite::StreamExt;
 use iroh::{
     Endpoint, EndpointAddr,
     endpoint::{Connection, RecvStream, SendStream},
@@ -52,11 +53,11 @@ impl Failure {
     }
 }
 
-type PathListener = Arc<dyn Fn(Option<Via>) + Send + Sync>;
+type PathListener = Arc<dyn Fn(Option<Via>, Option<IpAddr>) + Send + Sync>;
 
 #[derive(Default)]
 struct Session {
-    conn: Option<Connection>,
+    conn: Option<(Connection, JoinHandle<()>)>,
     failed: Option<(Failure, Instant)>,
 }
 
@@ -80,7 +81,7 @@ impl Drop for Doorway {
     fn drop(&mut self) {
         self.accept.abort();
         if let Ok(mut session) = self.shared.session.try_lock()
-            && let Some(conn) = session.conn.take()
+            && let Some((conn, _)) = session.conn.take()
         {
             crate::node::close(&conn, crate::node::CLOSE_OK, b"closed");
         }
@@ -91,7 +92,7 @@ pub async fn open(
     endpoint: Endpoint,
     target: EndpointAddr,
     preferred_port: Option<u16>,
-    on_path: impl Fn(Option<Via>) + Send + Sync + 'static,
+    on_path: impl Fn(Option<Via>, Option<IpAddr>) + Send + Sync + 'static,
 ) -> std::io::Result<Doorway> {
     let bind = |port| TcpListener::bind((Ipv4Addr::LOCALHOST, port));
     let listener = match bind(preferred_port.unwrap_or(0)).await {
@@ -138,10 +139,11 @@ impl Shared {
     /// briefly, so a burst of requests to an offline host does not dial once each.
     async fn connection(&self) -> Result<Connection, Failure> {
         let mut session = self.session.lock().await;
-        if let Some(conn) = &session.conn {
+        if let Some((conn, watcher)) = &mut session.conn {
             if conn.close_reason().is_none() {
                 return Ok(conn.clone());
             }
+            let _ = watcher.await;
             session.conn = None;
         }
         if let Some((failure, at)) = session.failed {
@@ -153,8 +155,8 @@ impl Shared {
         let dial = self.endpoint.connect(self.target.clone(), TUNNEL_ALPN);
         match tokio::time::timeout(CONNECT_TIMEOUT, dial).await {
             Ok(Ok(conn)) => {
-                session.conn = Some(conn.clone());
-                tokio::spawn(watch_path(conn.clone(), self.on_path.clone()));
+                let watcher = tokio::spawn(watch_path(conn.clone(), self.on_path.clone()));
+                session.conn = Some((conn.clone(), watcher));
                 Ok(conn)
             }
             _ => {
@@ -184,17 +186,21 @@ impl Shared {
 
 async fn watch_path(conn: Connection, on_path: PathListener) {
     let mut paths = conn.paths_stream();
-    let mut reported = None;
-    while let Some(path) = paths
-        .wait_any(|path| {
-            path.is_selected() && path_via(path).0.is_some_and(|via| Some(via) != reported)
-        })
-        .await
-    {
-        reported = path_via(&path).0;
-        on_path(reported);
+    let mut reported = (None, None);
+    while let Some(snapshot) = paths.next().await {
+        let (via, addr) = snapshot
+            .iter()
+            .find(|path| path.is_selected())
+            .map_or((None, None), |path| path_via(&path));
+        let next = (via, addr.map(|addr| addr.ip().to_canonical()));
+        if next != reported {
+            reported = next;
+            on_path(next.0, next.1);
+        }
     }
-    on_path(None);
+    if reported.0.is_some() {
+        on_path(None, None);
+    }
 }
 
 async fn handle(mut socket: TcpStream, shared: Arc<Shared>) {

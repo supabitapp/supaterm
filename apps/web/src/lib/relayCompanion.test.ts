@@ -77,6 +77,30 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+it("reports path changes only for the current open and clears the path on disconnect", async () => {
+  const { control, socket } = await connectedControl();
+  const report = vi.fn();
+  const address = identity(2);
+  const sent = socket.nextRequest();
+  const opening = control.request("open", address, undefined, [], { report });
+  const { id } = await sent;
+  socket.reply(id, "http://127.0.0.1:40002");
+  await opening;
+  const path = (id: string, via: string, peerIp?: string) =>
+    socket.dispatchEvent(
+      new MessageEvent("message", { data: JSON.stringify({ id, address, via, peerIp }) }),
+    );
+  path(id, "iroh-relay");
+  path("stale", "direct");
+  path(id, "iroh-direct", "192.168.1.50");
+  socket.close();
+  expect(report.mock.calls).toEqual([
+    [{ via: "iroh-relay" }],
+    [{ via: "iroh-direct", peerIp: "192.168.1.50" }],
+    [undefined],
+  ]);
+});
+
 it("keeps prepared environments connected when an unrelated request times out", async () => {
   const { control, socket } = await connectedControl();
   const stalled = socket.nextRequest();

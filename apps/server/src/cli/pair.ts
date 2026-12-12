@@ -18,7 +18,6 @@ import {
   buildPairingAppLink,
   resolveRemotePairingTarget,
 } from "@supaterm/shared/remote";
-import { relayName } from "@supaterm/shared/relay/name";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import * as NodeOS from "node:os";
 import { formatHostForUrl, isWildcardHost } from "@supaterm/shared/hostClassification";
@@ -231,9 +230,6 @@ const resolveTailscaleLocalTarget = (
   }
   return { localPort: state.port };
 };
-
-const relayNote = (address: string) =>
-  `Paired clients show this host as Relay · ${relayName(address)}.`;
 
 const pairingWordsLine = (words: string) => `Pairing words: ${words.replaceAll("-", " ")}`;
 
@@ -689,7 +685,7 @@ export const pairCommand = Command.make("pair", {
         if ("words" in prepared) {
           if (!("pairingUrl" in prepared))
             return yield* Console.log(formatPairWordsOutput({ ...header, ...prepared }));
-          const { credential, httpBaseUrl } = resolveRemotePairingTarget({
+          const { credential } = resolveRemotePairingTarget({
             pairingUrl: prepared.pairingUrl,
           });
           return yield* Console.log(
@@ -697,7 +693,7 @@ export const pairCommand = Command.make("pair", {
               ...header,
               ...prepared,
               token: credential,
-              notes: [relayNote(httpBaseUrl)],
+              notes,
             }),
           );
         }
@@ -705,7 +701,6 @@ export const pairCommand = Command.make("pair", {
         relayUrl = prepared.relayUrl;
         irohRelayUrls = prepared.irohRelayUrls;
         pairingBaseUrl = relayEndpoint;
-        notes.push(relayNote(relayEndpoint));
       } else if (flags.tailscale) {
         // Serve stays on after this command exits, so refuse before turning it on.
         const policy = yield* ManagedPolicy.ManagedPolicy.pipe(Effect.provide(ManagedPolicy.layer));

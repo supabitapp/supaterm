@@ -1,4 +1,4 @@
-import { DEFAULT_PUBLIC_RELAY_URL, EnvironmentId } from "@supaterm/contracts";
+import { EnvironmentId } from "@supaterm/contracts";
 import { describe, expect, it } from "@effect/vitest";
 import * as Option from "effect/Option";
 
@@ -14,10 +14,14 @@ import {
 } from "./model.ts";
 import {
   connectionCatalogDisplayUrl,
-  environmentConnectionAddress,
+  distinctRelayLabels,
+  environmentConnectionDetails,
   environmentMcpUrl,
   presentConnectionState,
 } from "./presentation.ts";
+
+const environmentConnectionAddress = (input: Parameters<typeof environmentConnectionDetails>[0]) =>
+  environmentConnectionDetails(input).address;
 
 const TARGET = new BearerConnectionTarget({
   environmentId: EnvironmentId.make("environment-1"),
@@ -68,7 +72,7 @@ describe("connection presentation", () => {
     ),
   };
   const relayTarget = new BearerConnectionTarget({ ...TARGET, connectionId: "relay" });
-  const relay: ConnectionRoute = {
+  const relay = {
     target: relayTarget,
     profile: Option.some(
       new BearerConnectionProfile({
@@ -82,6 +86,29 @@ describe("connection presentation", () => {
   };
   const routedEntry: ConnectionCatalogEntry = { ...lan, enabled: true, alternateRoutes: [relay] };
 
+  it("distinguishes relay machines only when their display names collide", () => {
+    const first = { ...relay, enabled: true };
+    expect(distinctRelayLabels([first, ENTRY]).size).toBe(0);
+    const environmentId = EnvironmentId.make("another");
+    const second = {
+      ...first,
+      target: new BearerConnectionTarget({ ...relayTarget, environmentId }),
+      profile: Option.some(
+        new BearerConnectionProfile({
+          ...Option.getOrThrow(relay.profile),
+          environmentId,
+          httpBaseUrl: `https://${"33".repeat(16)}.${"22".repeat(16)}.relay.supaterm.alt/`,
+        }),
+      ),
+    };
+    const labels = distinctRelayLabels([first, second]);
+    expect(labels.size).toBe(2);
+    expect(distinctRelayLabels([routedEntry, second])).toEqual(labels);
+    expect(labels.get(first.target.environmentId)).not.toEqual(
+      labels.get(second.target.environmentId),
+    );
+  });
+
   it("shows the active fallback route without changing the saved address", () => {
     expect(
       environmentConnectionAddress({
@@ -89,7 +116,15 @@ describe("connection presentation", () => {
         connectionState: "connected",
         connectedTarget: relayTarget,
       }),
-    ).toBe(`Encrypted Relay · ${DEFAULT_PUBLIC_RELAY_URL}`);
+    ).toBe("Encrypted Relay");
+    expect(
+      environmentConnectionAddress({
+        entry: routedEntry,
+        connectionState: "connected",
+        connectedTarget: relayTarget,
+        relayLatency: () => ({ status: "reachable", latencyMs: 25 }),
+      }),
+    ).toBe("Encrypted Relay · 25 ms");
     expect(
       environmentConnectionAddress({
         entry: routedEntry,
@@ -100,29 +135,46 @@ describe("connection presentation", () => {
     expect(connectionCatalogDisplayUrl(routedEntry)).toBe("http://192.168.4.53:7373/");
   });
 
-  it("uses the custom relay server address instead of the host identity", () => {
-    const profile = Option.getOrThrow(relay.profile);
-    if (profile._tag !== "BearerConnectionProfile") throw new Error("Expected bearer profile");
+  it.each([
+    ["192.168.1.8", "Direct · LAN"],
+    ["100.88.14.7", "Direct · Tailscale"],
+    ["100.88.14.8", "Direct"],
+    ["fd7a:115c:a1e0::42", "Direct · Tailscale"],
+    ["203.0.113.4", "Direct"],
+  ])("identifies the active direct path to %s", (peerIp, expected) => {
     expect(
       environmentConnectionAddress({
-        entry: {
-          ...routedEntry,
-          alternateRoutes: [
-            {
-              ...relay,
-              profile: Option.some(
-                new BearerConnectionProfile({
-                  ...profile,
-                  relayUrl: "wss://custom-relay.example.test/relay",
-                }),
-              ),
-            },
-          ],
-        },
-        connectionState: "connected",
+        entry: { ...relay, enabled: true },
         connectedTarget: relayTarget,
+        connectionState: "connected",
+        relayPath: () => ({ via: "iroh-direct", peerIp }),
+        tailscaleIps: ["100.88.14.7"],
       }),
-    ).toBe("Encrypted Relay · wss://custom-relay.example.test/relay");
+    ).toBe(expected);
+  });
+
+  it.each([
+    ["iroh-direct", "Direct"],
+    ["iroh-relay", "Relayed"],
+    ["direct", "Direct"],
+    ["relay", "Relayed"],
+  ] as const)("shows %s only while the relay route is in use", (via, path) => {
+    const input = {
+      entry: { ...relay, enabled: true },
+      connectedTarget: relayTarget,
+      relayPath: () => ({ via }),
+      connectionState: "connected",
+    } as const;
+    expect(environmentConnectionDetails(input)).toEqual({ address: path, relayPath: { via } });
+    expect(
+      environmentConnectionAddress({
+        ...input,
+        relayLatency: () => ({ status: "reachable", latencyMs: 14 }),
+      }),
+    ).toBe(`${path} · 14 ms`);
+    expect(environmentConnectionDetails({ ...input, connectionState: "offline" })).toEqual({
+      address: "Encrypted Relay",
+    });
   });
 
   it.each(["available", "offline", "connecting", "reconnecting", "error", "unsupported"] as const)(

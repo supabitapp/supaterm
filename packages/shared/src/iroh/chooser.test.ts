@@ -92,11 +92,22 @@ describe("openUpgradingToIroh", () => {
     const refreshed: Array<string> = [];
     let advertises = false;
     let opened = 0;
+    let legacyPath!: (via: "direct" | "relay") => void;
+    const paths: Array<string | undefined> = [];
     const doorway = await openUpgradingToIroh({
-      legacy: async () => relay("legacy", closed),
+      report: (path) => paths.push(path?.via),
+      legacy: async (report) => {
+        legacyPath = report;
+        return relay("legacy", closed);
+      },
       advertised: async () => (advertises ? route : undefined),
-      preferred: async () => {
+      preferred: async (_, report) => {
         opened += 1;
+        if (opened === 1) {
+          report(undefined);
+          throw new Error("replacement failed");
+        }
+        report({ via: "iroh-direct" });
         return {
           ...relay("preferred", closed),
           refresh: async () => {
@@ -108,12 +119,17 @@ describe("openUpgradingToIroh", () => {
     await doorway.refresh?.();
     expect(doorway.origin).toBe("legacy");
     advertises = true;
+    await doorway.refresh?.();
+    legacyPath("direct");
+    expect(paths).toEqual(["direct"]);
     await Promise.all([doorway.refresh?.(), doorway.refresh?.()]);
     expect({ origin: doorway.origin, opened, closed }).toEqual({
       origin: "preferred",
-      opened: 1,
+      opened: 2,
       closed: ["legacy"],
     });
+    legacyPath("relay");
+    expect(paths).toEqual(["direct", "iroh-direct"]);
     await doorway.refresh?.();
     expect(refreshed).toEqual(["preferred"]);
     await doorway.close();

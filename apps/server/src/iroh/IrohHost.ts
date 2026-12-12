@@ -5,9 +5,19 @@ import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as NodeOS from "node:os";
+import { advertisedTailscaleIps } from "../environment/DirectEndpoints.ts";
 import * as ServerConfig from "../config.ts";
 import * as IrohHelper from "./IrohHelper.ts";
 import * as IrohIngress from "./IrohIngress.ts";
+
+function networkInterfaces() {
+  try {
+    return NodeOS.networkInterfaces();
+  } catch {
+    return {};
+  }
+}
 
 const MAX_RESTART_DELAY_MS = 60_000;
 
@@ -16,7 +26,11 @@ const restartDelay = (attempt: number) =>
 
 export type IrohHostEvent =
   | { readonly _tag: "Relay"; readonly connected: boolean }
-  | { readonly _tag: "DirectAddrs"; readonly addrs: ReadonlyArray<string> }
+  | {
+      readonly _tag: "DirectAddrs";
+      readonly addrs: ReadonlyArray<string>;
+      readonly tailscaleIps?: ReadonlyArray<string>;
+    }
   | { readonly _tag: "Duplicate" }
   | { readonly _tag: "Stopped" };
 
@@ -70,7 +84,10 @@ const make = Effect.gen(function* () {
           {
             onRelay: (state) =>
               runFork(input.report({ _tag: "Relay", connected: state === "connected" })),
-            onAddrs: (addrs) => runFork(input.report({ _tag: "DirectAddrs", addrs })),
+            onAddrs: (addrs) => {
+              const tailscaleIps = advertisedTailscaleIps(addrs, networkInterfaces());
+              runFork(input.report({ _tag: "DirectAddrs", addrs, tailscaleIps }));
+            },
             onDuplicate: () => runFork(Deferred.succeed(duplicate, undefined)),
           },
         ),

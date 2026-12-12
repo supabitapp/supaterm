@@ -8,7 +8,7 @@ import { runAtomCommand } from "@supaterm/client-runtime/state/runtime";
 
 import { useConnectionController } from "../features/connection/useConnectionController";
 import { useRetryEnvironment } from "../features/connection/useRetryEnvironment";
-import { environmentPresentations } from "./presentation";
+import { environmentPresentations, environmentActionLabelsAtom } from "./presentation";
 import { useWorkspaceConnectionState, useWorkspaceEnvironments } from "./workspace";
 import type { SavedRemoteConnection } from "../lib/connection";
 import { appAtomRegistry } from "./atom-registry";
@@ -185,10 +185,13 @@ export function useRemoteConnections() {
     if (!environment) {
       return;
     }
+    const name =
+      appAtomRegistry.get(environmentActionLabelsAtom).get(environmentId) ??
+      environment.environmentLabel;
     Dialog.alert(
       m(msg("Remove from this device?")),
       m(
-        msg`Forget ${{ name: environment.environmentLabel }} and its cached threads on this device. Switch it off instead to keep it saved.`,
+        msg`Forget ${{ name }} and its cached threads on this device. Switch it off instead to keep it saved.`,
       ),
       [
         { text: m(msg("Cancel")), style: "cancel" },

@@ -417,7 +417,7 @@ describe("connection onboarding", () => {
           ),
           Effect.provideService(RelayGateway, {
             available: true,
-            via: () => undefined,
+            path: () => undefined,
             subscribe: () => () => {},
             resolve: async (address) => address,
             upgrade: async () => false,
@@ -516,7 +516,7 @@ describe("connection onboarding", () => {
         Effect.provide(Layer.mergeAll(layerClientPresentation, layerRoutedHttp(calls, {}))),
         Effect.provideService(RelayGateway, {
           available: true,
-          via: () => undefined,
+          path: () => undefined,
           subscribe: () => () => {},
           resolve: async (address) => address,
           upgrade: async () => false,

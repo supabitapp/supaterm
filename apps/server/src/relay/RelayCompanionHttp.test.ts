@@ -151,6 +151,7 @@ it.effect("answers failed opens and drops a tab that sends malformed control mes
     const fs = yield* FileSystem.FileSystem;
     const root = yield* fs.makeTempDirectoryScoped();
     const released = yield* Deferred.make<void>();
+    let notify: LoopbackRelayOptions["onVia"];
     const failedIdentity = `https://${"55".repeat(16)}.${"66".repeat(16)}.relay.supaterm.alt`;
     const service = Layer.mock(RelayCompanion, {
       session: Effect.gen(function* () {
@@ -161,12 +162,19 @@ it.effect("answers failed opens and drops a tab that sends malformed control mes
             relayUrl?: string,
             directUrls?: ReadonlyArray<string>,
             options?: LoopbackRelayOptions,
-          ) =>
-            address === failedIdentity
+          ) => {
+            notify = options?.onVia;
+            if (notify) {
+              for (let i = 0; i < RELAY_COMPANION_REQUEST_LIMIT * 2; i++)
+                notify({ via: i % 2 === 0 ? "relay" : "direct" });
+              notify({ via: "iroh-relay" });
+            }
+            return address === failedIdentity
               ? Effect.fail(new RelayCompanionError({ operation: "open", cause: "Bind failed" }))
               : Effect.succeed(
                   `http://127.0.0.1:4321/${relayUrl ?? "default"}${directUrls ? `#${directUrls}` : ""}${options?.iroh ? `?${JSON.stringify(options)}` : ""}`,
-                ),
+                );
+          },
           close: () => Effect.void,
         };
       }),
@@ -208,6 +216,22 @@ it.effect("answers failed opens and drops a tab that sends malformed control mes
         origin: `http://127.0.0.1:4321/default?${JSON.stringify({ iroh, choosing })}`,
       });
     }
+    const messages = NodeEvents.EventEmitter.on(socket, "message");
+    socket.send(JSON.stringify({ id: "6", action: "open", address, watchVia: true }));
+    const next = () =>
+      Effect.promise(async () => JSON.parse(String((await messages.next()).value![0])));
+    expect(yield* next()).toMatchObject({ id: "6", origin: "http://127.0.0.1:4321/default" });
+    expect(yield* next()).toEqual({ id: "6", address, via: "iroh-relay" });
+    yield* Effect.promise(() => messages.return!());
+    expect(notify).toBeDefined();
+    const change = NodeEvents.EventEmitter.once(socket, "message");
+    notify!({ via: "iroh-direct", peerIp: "192.168.1.50" });
+    expect(JSON.parse(String((yield* Effect.promise(() => change))[0]))).toEqual({
+      id: "6",
+      address,
+      via: "iroh-direct",
+      peerIp: "192.168.1.50",
+    });
     const closed = NodeEvents.EventEmitter.once(socket, "close");
     socket.send("x".repeat(5000));
     yield* Effect.promise(() => closed);

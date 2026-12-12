@@ -1,7 +1,13 @@
 import { ExecutionEnvironmentDescriptor, type IrohRoute } from "@supaterm/contracts";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import type { LoopbackRelay } from "../relay/loopbackPool.ts";
+import type { TunnelVia } from "../relay/tunnel.ts";
+import {
+  relayPath,
+  type LoopbackRelay,
+  type RelayReport,
+  type RelayPath,
+} from "../relay/loopbackPool.ts";
 
 /**
  * Opens the doorway to a host over the new transport when the host is known
@@ -29,22 +35,33 @@ export async function openPreferringIroh<A extends LoopbackRelay = LoopbackRelay
  * connection that proved its key, starts an attempt.
  */
 export async function openUpgradingToIroh(input: {
-  readonly legacy: () => Promise<LoopbackRelay>;
+  readonly legacy: (report: (via: TunnelVia | undefined) => void) => Promise<LoopbackRelay>;
   readonly advertised: (origin: string) => Promise<IrohRoute | undefined>;
-  readonly preferred: (route: IrohRoute) => Promise<LoopbackRelay>;
+  readonly preferred: (route: IrohRoute, report: RelayReport) => Promise<LoopbackRelay>;
+  readonly report?: RelayReport;
 }): Promise<LoopbackRelay> {
-  let current = await input.legacy();
   let upgraded = false;
+  let current = await input.legacy((via) => {
+    if (!upgraded) input.report?.(relayPath(via));
+  });
   let closed = false;
   let asking: Promise<void> | undefined;
   const ask = async () => {
     const route = await input.advertised(current.origin).catch(() => undefined);
-    const next = route && (await input.preferred(route).catch(() => undefined));
+    if (!route) return;
+    let path: RelayPath | undefined;
+    const next = await input
+      .preferred(route, (next) => {
+        if (upgraded) input.report?.(next);
+        else path = next;
+      })
+      .catch(() => undefined);
     if (next === undefined) return;
     if (closed) return next.close();
     await current.close().catch(() => {});
     current = next;
     upgraded = true;
+    input.report?.(path);
   };
   const refresh = () =>
     upgraded

@@ -1007,6 +1007,9 @@ export type ServerTunnelEndpoints = typeof ServerTunnelEndpoints.Type;
  * shared network or tailnet even when neither side can reach the relay.
  */
 export const ServerIrohEndpoints = Schema.Struct({
+  tailscaleIps: Schema.optionalKey(
+    ForwardCompatibleArray(Schema.String.check(Schema.isMaxLength(64))),
+  ),
   address: TrimmedNonEmptyString,
   addrs: ForwardCompatibleArray(Schema.String.check(Schema.isMaxLength(64))),
 });

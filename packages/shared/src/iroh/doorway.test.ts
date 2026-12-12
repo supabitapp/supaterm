@@ -38,7 +38,7 @@ function harness(initial: { readonly irohAnswers: boolean; readonly irohOpens?: 
         checked.push(origin);
         return host.irohAnswers;
       },
-      report: (via) => shown.push(via),
+      report: (path) => shown.push(path?.via),
     });
   return { host, opened, closed, checked, shown, reporters, open };
 }

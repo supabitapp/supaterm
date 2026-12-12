@@ -18,7 +18,7 @@ export async function dialIrohDoorway(
   running: IrohHelperClient,
   address: string,
   route: IrohRoute,
-  report?: (via: TunnelVia | undefined) => void,
+  report?: (via: TunnelVia | undefined, peerIp?: string) => void,
   port?: number,
 ): Promise<IrohDoorway> {
   const endpointId = irohEndpointIdOfRelayAddress(address);

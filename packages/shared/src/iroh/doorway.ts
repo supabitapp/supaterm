@@ -1,19 +1,21 @@
-import type { LoopbackRelay, RelayVia } from "../relay/loopbackPool.ts";
+import {
+  relayPath,
+  type LoopbackRelay,
+  type RelayReport,
+  type RelayPath,
+} from "../relay/loopbackPool.ts";
 import type { TunnelVia } from "../relay/tunnel.ts";
 import { openPreferringIroh } from "./chooser.ts";
 import type { IrohDoorway } from "./dial.ts";
 
 type Transport = "iroh" | "legacy";
-type Report = (via: TunnelVia | undefined) => void;
+type Report = (via: TunnelVia | undefined, peerIp?: string) => void;
 
 interface Door extends LoopbackRelay {
   readonly transport: Transport;
   readonly alive: () => boolean;
-  via: TunnelVia | undefined;
+  readonly path: () => RelayPath | undefined;
 }
-
-const pathOf = (door: Door): RelayVia | undefined =>
-  door.via === undefined || door.transport === "legacy" ? door.via : `iroh-${door.via}`;
 
 /**
  * A doorway outlives many connections, so each choice of transport serves one:
@@ -25,7 +27,7 @@ export async function openPreferredDoorway(input: {
   readonly legacy: (report: Report) => Promise<LoopbackRelay>;
   readonly answers: (origin: string) => Promise<boolean>;
   /** Hears the path of the doorway in use, which names its transport. */
-  readonly report: (via: RelayVia | undefined) => void;
+  readonly report: RelayReport;
 }) {
   let current: Door | undefined;
   let choosing: Promise<void> | undefined;
@@ -35,20 +37,17 @@ export async function openPreferredDoorway(input: {
 
   const open = async (transport: Transport): Promise<Door> => {
     let door: Door | undefined;
-    let early: TunnelVia | undefined;
-    const relay: IrohDoorway = await input[transport]((via) => {
-      if (door === undefined) early = via;
-      else {
-        door.via = via;
-        if (current === door) input.report(pathOf(door));
-      }
+    let path: RelayPath | undefined;
+    const relay: IrohDoorway = await input[transport]((via, peerIp) => {
+      path = relayPath(transport === "iroh" && via ? `iroh-${via}` : via, peerIp);
+      if (door && current === door) input.report(path);
     });
     let closing: Promise<void> | undefined;
     door = {
       transport,
       origin: relay.origin,
       alive: relay.alive ?? (() => true),
-      via: early,
+      path: () => path,
       close: () => (closing ??= relay.close()),
     };
     return door;
@@ -69,7 +68,7 @@ export async function openPreferredDoorway(input: {
       current = next;
       origin = next.origin;
       unused = previous !== next;
-      input.report(pathOf(next));
+      input.report(next.path());
       if (previous !== next) await previous?.close().catch(() => {});
       if (closed) await next.close();
     } catch (error) {

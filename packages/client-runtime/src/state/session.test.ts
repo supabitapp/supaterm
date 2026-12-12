@@ -30,7 +30,7 @@ import {
 } from "../connection/model.ts";
 import * as EnvironmentRegistry from "../connection/registry.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
-import { layer as layerRelayGateway, RelayGateway, type RelayTransport } from "../relay/gateway.ts";
+import { layer as layerRelayGateway, RelayGateway, type RelayReport } from "../relay/gateway.ts";
 import type { WsRpcProtocolClient } from "../rpc/protocol.ts";
 import {
   RemoteEnvironmentAuthFetchError,
@@ -71,6 +71,7 @@ function directRoute(id: string): ConnectionRoute {
 const makeHarness = Effect.fn("RouteLatencyTest.makeHarness")(function* (options?: {
   readonly reply?: (url: string) => Effect.Effect<Response, "connection reset">;
   readonly activeRoute?: ConnectionRoute;
+  readonly relay?: Layer.Layer<RelayGateway>;
 }) {
   const session: RpcSession = {
     client: {} as WsRpcProtocolClient,
@@ -124,6 +125,7 @@ const makeHarness = Effect.fn("RouteLatencyTest.makeHarness")(function* (options
       Layer.succeed(EnvironmentRegistry.EnvironmentRegistry, environments),
       Layer.succeed(HttpClient.HttpClient, httpClient),
       Layer.succeed(Clock.Clock, yield* Clock.Clock),
+      options?.relay ?? Layer.empty,
     ),
   );
   const atoms = createEnvironmentSessionAtoms(runtime);
@@ -154,6 +156,49 @@ function prepared(route: ConnectionRoute): PreparedConnection {
 }
 
 describe("route latency state", () => {
+  it.effect("remeasures the active relay when its path changes", () =>
+    Effect.gen(function* () {
+      const address = relayHttpBaseUrl(relayPublicKey(new Uint8Array(32).fill(7)));
+      const route = routeTo("relay", address);
+      const reports: Array<RelayReport> = [];
+      const relay = layerRelayGateway({
+        fetch,
+        open: async (_address, _relayUrl, _directUrls, report) => {
+          reports.push(report);
+          if (reports.length < 5) report({ via: "iroh-relay" });
+          return { prepare: async () => "http://127.0.0.1:3000", close: async () => {} };
+        },
+      });
+      const gateway = Context.get(yield* Layer.build(relay), RelayGateway);
+      yield* Effect.promise(() => gateway.resolve(address));
+      const requests: string[] = [];
+      const { atoms, registry } = yield* makeHarness({
+        activeRoute: route,
+        relay: Layer.succeed(RelayGateway, gateway),
+        reply: (url) =>
+          Effect.sync(() => {
+            requests.push(url);
+            return Response.json(descriptor);
+          }),
+      });
+      const latency = atoms.routeLatencyAtoms(route, true);
+      registry.mount(latency.latencyAtom);
+      yield* AtomRegistry.getResult(registry, latency.resultAtom, { suspendOnWaiting: true });
+      const baseline = requests.length;
+      expect(baseline).toBeGreaterThan(0);
+      reports[0]!({ via: "iroh-direct", peerIp: "192.168.1.8" });
+      yield* AtomRegistry.getResult(registry, latency.resultAtom, { suspendOnWaiting: true });
+      expect(requests).toHaveLength(baseline + 1);
+      reports[0]!({ via: "iroh-direct", peerIp: "100.88.14.7" });
+      yield* AtomRegistry.getResult(registry, latency.resultAtom, { suspendOnWaiting: true });
+      expect(requests).toHaveLength(baseline + 2);
+      yield* Effect.promise(() => gateway.release(address));
+      yield* AtomRegistry.getResult(registry, latency.resultAtom, { suspendOnWaiting: true });
+      expect(reports).toHaveLength(1);
+      expect(new URL(requests.at(-1)!).origin).toBe("http://127.0.0.1:4389");
+    }),
+  );
+
   it.effect("shows each result without waiting on a slower route", () =>
     Effect.gen(function* () {
       const slowStarted = yield* Deferred.make<void>();
@@ -426,7 +471,7 @@ describe("session state", () => {
 describe("relay transport", () => {
   it.effect("follows the gateway's reports for a relay route until unmounted", () =>
     Effect.gen(function* () {
-      const reports: Array<(via: RelayTransport | undefined) => void> = [];
+      const reports: Array<RelayReport> = [];
       const gateway = Context.get(
         yield* Layer.build(
           layerRelayGateway({
@@ -474,16 +519,16 @@ describe("relay transport", () => {
       );
       const relayAddress = relayHttpBaseUrl(relayPublicKey(new Uint8Array(32).fill(7)));
       const transport = atoms.relayRouteTransportAtom(routeTo("relay", relayAddress));
-      const seen: Array<RelayTransport | undefined> = [];
-      const unmount = registry.subscribe(transport, (value) => seen.push(value), {
+      const seen: Array<string | undefined> = [];
+      const unmount = registry.subscribe(transport, (value) => seen.push(value?.via), {
         immediate: true,
       });
       registry.mount(atoms.relayRouteTransportAtom(directRoute("lan")));
       expect(subscriptions).toBe(1);
 
       yield* Effect.promise(() => gateway.resolve(relayAddress));
-      reports[0]!("direct");
-      reports[0]!("relay");
+      reports[0]!({ via: "direct" });
+      reports[0]!({ via: "relay" });
       yield* Effect.promise(() => gateway.release(relayAddress));
       expect(seen).toEqual([undefined, "direct", "relay", undefined]);
 

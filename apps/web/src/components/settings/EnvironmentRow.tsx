@@ -1,7 +1,9 @@
 import {
   type ConnectionTarget,
   connectionAddressLabel,
-  connectionRouteId,
+  connectionRouteKind,
+  routeForTarget,
+  routeHttpBaseUrl,
   connectionRouteLabelText,
   connectionRoutes,
 } from "@supaterm/client-runtime/connection";
@@ -58,11 +60,16 @@ export function environmentTransportLabel(
   if (thisMachine !== null) return thisMachine;
   const { entry } = environment;
   const routes = connectionRoutes(entry);
-  if (routes.length > 1 && activeTarget !== null) {
-    const activeId = connectionRouteId(activeTarget);
-    const active = routes.find((route) => connectionRouteId(route.target) === activeId);
-    if (active !== undefined)
-      return resolve(msg`via ${{ route: connectionRouteLabelText(active, resolve) }}`);
+  if (activeTarget !== null) {
+    const active = routeForTarget(routes, activeTarget);
+    if (active && connectionRouteKind(active) === "relay")
+      return connectionRouteLabelText(active, resolve);
+    if (active !== undefined && routes.length > 1) {
+      const address = routeHttpBaseUrl(active);
+      return address === null
+        ? resolve(msg`via ${{ route: connectionRouteLabelText(active, resolve) }}`)
+        : connectionAddressLabel(address, resolve);
+    }
   }
   if (isDesktopLocalConnectionTarget(entry.target)) return "WSL";
   if (

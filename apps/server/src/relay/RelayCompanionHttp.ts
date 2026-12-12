@@ -10,7 +10,11 @@ import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import { HttpRouter, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { RelayCompanion } from "./RelayCompanion.ts";
-import { RelayCompanionRequest, RelayCompanionReply } from "@supaterm/contracts";
+import {
+  RelayCompanionRequest,
+  RelayCompanionReply,
+  type RelayCompanionPath,
+} from "@supaterm/contracts";
 import { transportChoice } from "@supaterm/shared/relay/loopbackPool";
 
 const decodeInput = Schema.decodeUnknownEffect(Schema.fromJsonString(RelayCompanionRequest));
@@ -41,7 +45,10 @@ export function layer(staticDir: string) {
           const reader = yield* socket.reader;
           const writer = yield* socket.writer;
           const decoder = new TextDecoder("utf-8", { fatal: true });
-          const commands = yield* Queue.dropping<string>(RELAY_COMPANION_REQUEST_LIMIT * 2);
+          const limit = RELAY_COMPANION_REQUEST_LIMIT * 2;
+          const flushPaths = Symbol();
+          const commands = yield* Queue.dropping<string | typeof flushPaths>(limit + 1);
+          const paths = new Map<string, typeof RelayCompanionPath.Type>();
           const read = Effect.forever(
             Effect.gen(function* () {
               for (const bytes of yield* reader.pull) {
@@ -54,20 +61,42 @@ export function layer(staticDir: string) {
                       });
                 if (raw.length > 4096)
                   return yield* new CompanionControlError({ reason: "message-too-large" });
-                if (!(yield* Queue.offer(commands, raw)))
+                if (
+                  (paths.size === 0 && Queue.sizeUnsafe(commands) >= limit) ||
+                  !Queue.offerUnsafe(commands, raw)
+                )
                   return yield* new CompanionControlError({ reason: "too-many-commands" });
               }
             }),
           );
           const process = Effect.forever(
             Effect.gen(function* () {
-              const input = yield* decodeInput(yield* Queue.take(commands));
+              const command = yield* Queue.take(commands);
+              if (command === flushPaths) {
+                const updates = [...paths.values()];
+                paths.clear();
+                for (const update of updates) yield* writer.write(yield* encodeReply(update));
+                return;
+              }
+              const input = yield* decodeInput(command);
               const response = yield* (
                 input.action === "open"
                   ? session
                       .open(input.address, input.relayUrl, input.directUrls, {
                         iroh: input.iroh,
                         choosing: transportChoice(input),
+                        onVia: input.watchVia
+                          ? (path) => {
+                              const schedule = paths.size === 0;
+                              paths.set(input.id, {
+                                id: input.id,
+                                address: input.address,
+                                via: null,
+                                ...path,
+                              });
+                              if (schedule) Queue.offerUnsafe(commands, flushPaths);
+                            }
+                          : undefined,
                       })
                       .pipe(Effect.map((origin) => ({ id: input.id, origin })))
                   : session.close(input.address).pipe(Effect.as({ id: input.id }))

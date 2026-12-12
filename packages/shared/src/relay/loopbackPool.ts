@@ -34,13 +34,31 @@ export const transportChoice = (flags: {
 /** The path a doorway is on. The unprefixed pair is the legacy transport's and goes when it does. */
 export type RelayVia = TunnelVia | `iroh-${TunnelVia}`;
 
+export type RelayPath =
+  | { readonly via: "iroh-direct"; readonly peerIp?: string }
+  | { readonly via: Exclude<RelayVia, "iroh-direct">; readonly peerIp?: never };
+export type RelayReport = (path: RelayPath | undefined) => void;
+
+export function relayPath(via: RelayVia | undefined, peerIp?: string): RelayPath | undefined {
+  if (!via) return undefined;
+  return via === "iroh-direct" && peerIp ? { via, peerIp } : { via };
+}
+
+export const sameRelayPath = (a: RelayPath | undefined, b: RelayPath | undefined) =>
+  a?.via === b?.via && a?.peerIp === b?.peerIp;
+
+export const relayEndpointKey = (identity: string, relayUrl: string, iroh?: IrohRoute) =>
+  JSON.stringify([identity, relayUrl, iroh?.relayUrls ?? null]);
+
 export interface LoopbackRelayOptions {
   /** How the host is reached on the new transport. Only set for a host known to speak it. */
   readonly iroh?: IrohRoute | undefined;
   readonly choosing?: TransportChoice | undefined;
+  readonly onVia?: RelayReport | undefined;
 }
 
 interface Lease {
+  onVia?: LoopbackRelayOptions["onVia"];
   pending: number;
   retained: boolean;
 }
@@ -51,7 +69,7 @@ interface Endpoint {
   readonly owners: Map<string, Lease>;
   directUrls: ReadonlyArray<string>;
   iroh: IrohRoute | undefined;
-  via: RelayVia | undefined;
+  path: RelayPath | undefined;
   closing?: Promise<void>;
 }
 
@@ -60,33 +78,18 @@ export function createLoopbackRelayPool(input: {
     address: string,
     relayUrl: string,
     directUrls: () => ReadonlyArray<string>,
-    report: (via: RelayVia | undefined) => void,
+    report: RelayReport,
     iroh: () => IrohRoute | undefined,
   ) => Promise<LoopbackRelay>;
   readonly limit: number;
-  readonly onVia?: (address: string, via: RelayVia | undefined) => void;
 }) {
   const endpoints = new Map<string, Endpoint>();
   const closing = new Set<Promise<void>>();
-  const published = new Map<string, RelayVia>();
   let disposed = false;
   const canonical = (address: string) => {
     const identity = canonicalRelayAddress(address);
     if (!identity) throw new Error("Not a relay address");
     return identity;
-  };
-  const via = (identity: string) => {
-    for (const endpoint of endpoints.values()) {
-      if (endpoint.address === identity && !endpoint.closing && endpoint.via) return endpoint.via;
-    }
-    return undefined;
-  };
-  const publish = (identity: string) => {
-    const current = via(identity);
-    if (published.get(identity) === current) return;
-    if (current === undefined) published.delete(identity);
-    else published.set(identity, current);
-    input.onVia?.(identity, current);
   };
   const closeResource = (key: string, endpoint: Endpoint) => {
     if (!endpoint.closing) {
@@ -101,7 +104,6 @@ export function createLoopbackRelayPool(input: {
         });
       endpoint.closing = closed;
       closing.add(closed);
-      publish(endpoint.address);
     }
     return endpoint.closing;
   };
@@ -126,7 +128,7 @@ export function createLoopbackRelayPool(input: {
     signal?.throwIfAborted();
     if (disposed) throw new Error("Relay gateway is closed");
     // A doorway dials the relays it opened with, so other relays are another doorway.
-    const key = JSON.stringify([identity, relayUrl, options.iroh?.relayUrls ?? null]);
+    const key = relayEndpointKey(identity, relayUrl, options.iroh);
     const saved = endpoints.get(key);
     let endpoint = saved;
     if (!endpoint || endpoint.closing) {
@@ -144,23 +146,21 @@ export function createLoopbackRelayPool(input: {
               () => created.directUrls,
               (next) => {
                 if (created.closing || endpoints.get(key) !== created) return;
-                created.via = next;
-                publish(identity);
+                if (sameRelayPath(created.path, next)) return;
+                created.path = next;
+                for (const lease of created.owners.values()) lease.onVia?.(next);
               },
               () => created.iroh,
             );
           })
           .catch((error) => {
-            if (endpoints.get(key) === created) {
-              endpoints.delete(key);
-              publish(identity);
-            }
+            if (endpoints.get(key) === created) endpoints.delete(key);
             throw error;
           }),
         owners: new Map(),
         directUrls: [],
         iroh: options.iroh,
-        via: undefined,
+        path: undefined,
       };
       endpoints.set(key, created);
       endpoint = created;
@@ -197,6 +197,8 @@ export function createLoopbackRelayPool(input: {
       )
         throw new Error("Relay endpoint was closed during preparation");
       finish(true);
+      lease.onVia = options.onVia;
+      lease.onVia?.(selected.path);
       return resource.origin;
     } finally {
       signal?.removeEventListener("abort", cancel);
@@ -205,7 +207,6 @@ export function createLoopbackRelayPool(input: {
   };
   return {
     acquire,
-    via: (address: string) => via(canonical(address)),
     release: (address: string, owner: string) => releaseOwned(owner, canonical(address)),
     releaseOwner: (owner: string) => releaseOwned(owner),
     dispose: async () => {

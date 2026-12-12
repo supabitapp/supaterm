@@ -1,6 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
 import {
-  environmentConnectionAddress,
+  environmentConnectionDetails,
+  connectionCatalogDisplayUrl,
+  connectionRouteKind,
+  distinctRelayLabels,
   type EnvironmentPresentation,
 } from "@supaterm/client-runtime/connection";
 import {
@@ -57,19 +60,48 @@ export const threadListEnvironmentsAtom = createThreadListEnvironmentsAtom(
   connectedEnvironmentIdsAtom,
 );
 
-export const environmentConnectionAddressAtom = Atom.family((environmentId: EnvironmentId) =>
+export const relayLabelsAtom = Atom.make((get) =>
+  distinctRelayLabels(get(environmentCatalog.catalogValueAtom).entries.values()),
+);
+
+export const environmentActionLabelsAtom = Atom.make((get) => {
+  const entries = get(environmentCatalog.catalogValueAtom).entries;
+  const seen = new Set<string>();
+  const duplicates = new Set<string>();
+  for (const { target } of entries.values()) {
+    if (seen.has(target.label)) duplicates.add(target.label);
+    seen.add(target.label);
+  }
+  const labels = new Map(get(relayLabelsAtom));
+  for (const entry of entries.values()) {
+    const { label, environmentId } = entry.target;
+    if (
+      !duplicates.has(label) ||
+      labels.has(environmentId) ||
+      connectionRouteKind(entry) === "relay"
+    )
+      continue;
+    const url = connectionCatalogDisplayUrl(entry);
+    if (url) labels.set(environmentId, `${label} · ${url}`);
+  }
+  return labels;
+});
+
+export const environmentConnectionDetailsAtom = Atom.family((environmentId: EnvironmentId) =>
   Atom.make((get) => {
     const presentation = get(environmentPresentations.presentationAtom(environmentId));
     if (presentation === null) return null;
     const prepared = Option.getOrNull(
       get(environmentSession.preparedConnectionValueAtom(environmentId)),
     );
-    return environmentConnectionAddress(
+    return environmentConnectionDetails(
       {
         entry: presentation.entry,
         connectionState: presentation.connection.phase,
         connectedTarget: prepared?.target,
-        relayVia: (route) => get(environmentSession.relayRouteTransportAtom(route)),
+        tailscaleIps: presentation.serverConfig?.irohEndpoints?.tailscaleIps,
+        relayPath: (route) => get(environmentSession.relayRouteTransportAtom(route)),
+        relayLatency: (route) => get(environmentSession.routeLatencyAtoms(route, true).latencyAtom),
       },
       m,
     );

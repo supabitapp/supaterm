@@ -62,6 +62,15 @@ export function connectionRoutes(entry: ConnectionCatalogEntry): ReadonlyArray<C
   return [{ target: entry.target, profile: entry.profile }, ...(entry.alternateRoutes ?? [])];
 }
 
+export function routeForTarget(
+  routes: ReadonlyArray<ConnectionRoute>,
+  target: ConnectionTarget | null | undefined,
+): ConnectionRoute | undefined {
+  if (!target) return undefined;
+  const id = connectionRouteId(target);
+  return routes.find((route) => connectionRouteId(route.target) === id);
+}
+
 export function entryWithRoutes(
   entry: ConnectionCatalogEntry,
   routes: ReadonlyArray<ConnectionRoute>,
@@ -210,7 +219,7 @@ function labelledTailscale(route: ConnectionRoute): boolean {
   return profile?._tag === "BearerConnectionProfile" && profile.network === "tailscale";
 }
 
-function directAddressKind(hostname: string, tailscale = false): ConnectionRouteKind {
+export function directAddressKind(hostname: string, tailscale = false): ConnectionRouteKind {
   if (isLocalLoopbackHost(hostname)) return "loopback";
   if (isTailnetHost(hostname) || (tailscale && isTailnetAddress(hostname))) return "tailnet";
   if (isSharedAddressSpaceHost(hostname)) return "vpn";

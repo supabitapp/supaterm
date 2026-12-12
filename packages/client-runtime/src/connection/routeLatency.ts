@@ -19,6 +19,7 @@ export type ConnectionRouteLatency =
 export const measureConnectionRouteLatency = Effect.fn("connection.measureRouteLatency")(
   function* (input: {
     readonly route: ConnectionRoute;
+    readonly preparedOrigin?: string | undefined;
     readonly sshProbe?: Effect.Effect<void, ConnectionAttemptError>;
   }) {
     const httpBaseUrl = routeHttpBaseUrl(input.route);
@@ -31,7 +32,10 @@ export const measureConnectionRouteLatency = Effect.fn("connection.measureRouteL
             Effect.as(true),
             Effect.orElseSucceed(() => false),
           )
-        : leaseRouteOrigin(input.route, httpBaseUrl).pipe(
+        : (input.preparedOrigin === undefined
+            ? leaseRouteOrigin(input.route, httpBaseUrl)
+            : Effect.succeed(input.preparedOrigin)
+          ).pipe(
             Effect.flatMap((origin) =>
               fetchRemoteEnvironmentDescriptor({
                 httpBaseUrl: origin,

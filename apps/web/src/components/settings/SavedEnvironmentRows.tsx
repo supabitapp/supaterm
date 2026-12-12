@@ -1,4 +1,4 @@
-import { usePreparedConnection } from "../../state/session";
+import { environmentSession, usePreparedConnection } from "../../state/session";
 import { EnvironmentLinkPermissions } from "./EnvironmentLinkPermissions";
 import { SessionPermissions } from "./SessionPermissions";
 import {
@@ -15,6 +15,11 @@ import { useState } from "react";
 import { type EnvironmentId, resolveEnvironmentMachineKind } from "@supaterm/contracts";
 import {
   connectionRoutes,
+  routeForTarget,
+  connectionRouteKind,
+  connectionRouteLabelText,
+  relayPathLabel,
+  type ConnectionRoute,
   hasSavedBearerRoute,
   connectionErrorText,
   connectionStatusText,
@@ -35,11 +40,10 @@ import {
   useConnectionDiagnosis,
 } from "./ConnectionDiagnosisDetails";
 import { EnvironmentRow, environmentTransportLabel } from "./EnvironmentRow";
-import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
+import { Popover, PopoverCreateHandle, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "../ui/menu";
 import { Switch } from "../ui/switch";
 import { stackedThreadToast, toastManager } from "../ui/toast";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Button, InlineButton } from "../ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "../ui/empty";
@@ -59,11 +63,11 @@ import {
   ServerUpdateAction,
   ServerUpdateProgress,
 } from "../ServerUpdateAction";
-import { useGT, msg, T, useMessages, plural, part, type Msg } from "gt-react";
+import { useGT, msg, T, useMessages, type Msg } from "gt-react";
 
 type SavedBackendListRowProps = {
-  readonly initialRoutesOpen?: boolean;
   environment: EnvironmentPresentation;
+  displayLabel: string;
   removingEnvironmentId: EnvironmentId | null;
   onSetEnabled: (environmentId: EnvironmentId, enabled: boolean) => void;
   onSetPinned: (environmentId: EnvironmentId, pinned: boolean) => void;
@@ -123,9 +127,30 @@ function useCopyMcpUrl() {
   });
 }
 
+function RelayPath({
+  route,
+  tailscaleIps,
+  details,
+}: {
+  readonly route: ConnectionRoute;
+  readonly tailscaleIps: ReadonlyArray<string> | undefined;
+  readonly details?: boolean;
+}) {
+  const path = useAtomValue(environmentSession.relayRouteTransportAtom(route));
+  const latency = useAtomValue(environmentSession.routeLatencyAtoms(route, true).latencyAtom);
+  const label = relayPathLabel(route, path, latency, useMessages(), tailscaleIps);
+  if (!details || !path?.peerIp) return label;
+  return (
+    <>
+      {label}
+      <span className="block font-mono select-text">{path.peerIp}</span>
+    </>
+  );
+}
+
 export function SavedBackendListRow({
-  initialRoutesOpen = false,
   environment,
+  displayLabel,
   removingEnvironmentId,
   onSetEnabled,
   onSetPinned,
@@ -134,9 +159,9 @@ export function SavedBackendListRow({
 }: SavedBackendListRowProps) {
   const messages = useMessages();
   const gt = useGT();
-  const m = useMessages();
+  const [statusPopover] = useState(PopoverCreateHandle);
   const [renameOpen, setRenameOpen] = useState(false);
-  const [routesOpen, setRoutesOpen] = useState(initialRoutesOpen);
+  const [routesOpen, setRoutesOpen] = useState(false);
   const [permissionsOpen, setPermissionsOpen] = useState(false);
   const [diagnosisOpen, setDiagnosisOpen] = useState(false);
   const environmentId = environment.environmentId;
@@ -181,17 +206,15 @@ export function SavedBackendListRow({
   } = useConnectionDiagnosis(environment);
   const diagnosis = resumingServerUpdate ? null : currentDiagnosis;
   const prepared = usePreparedConnection(environmentId);
-  const connectedTarget = isConnected && prepared._tag === "Some" ? prepared.value.target : null;
+  const connectedTarget =
+    enabled && isConnected && prepared._tag === "Some" ? prepared.value.target : null;
   const mcpUrl = environmentMcpUrl({ entry: environment.entry, connectedTarget });
-  const routeCount = connectionRoutes(environment.entry).length;
-  const subtitleText = [
-    environmentTransportLabel(environment, undefined, m),
-    // The headline below names the failure in full.
-    diagnosis ? null : resumingServerUpdate ? gt`Restarting` : m(status.text),
-    enabled && versionMismatch ? serverVersion : null,
-  ]
-    .filter((value): value is string => value !== null)
-    .join(" · ");
+  const activeRoute = routeForTarget(connectionRoutes(environment.entry), connectedTarget);
+  const route = activeRoute ?? environment.entry;
+  const relay = connectionRouteKind(route) === "relay";
+  const transport = relay
+    ? connectionRouteLabelText(route, messages)
+    : environmentTransportLabel(environment, connectedTarget, messages);
 
   const showUpdateAction =
     enabled &&
@@ -199,7 +222,11 @@ export function SavedBackendListRow({
     versionMismatch !== null &&
     (serverUpdateState.status === "idle" || serverUpdateState.status === "failed");
 
-  const statusTooltip = `${environmentTransportLabel(environment, undefined, m)}\n${
+  const path =
+    relay && activeRoute
+      ? { route: activeRoute, tailscaleIps: environment.serverConfig?.irohEndpoints?.tailscaleIps }
+      : null;
+  const statusTooltip = `${
     unsupported
       ? (connectionErrorText(environment.connection, messages) ??
         connectionStatusText(environment.connection, messages))
@@ -215,10 +242,10 @@ export function SavedBackendListRow({
   return (
     <EnvironmentRow
       kind={machineKind}
-      label={environment.label}
+      label={displayLabel}
       dimmed={!enabled}
       status={
-        <Popover>
+        <Popover handle={statusPopover}>
           <PopoverTrigger render={<InlineButton tone="muted" />}>
             <span
               className={cn(
@@ -227,38 +254,36 @@ export function SavedBackendListRow({
                 !resumingServerUpdate && status.tone === "warning" && "text-warning-foreground",
               )}
             >
-              {resumingServerUpdate ? gt`Restarting` : m(status.text)}
+              {resumingServerUpdate ? gt`Restarting` : messages(status.text)}
             </span>
           </PopoverTrigger>
           <PopoverPopup side="bottom" align="start">
-            <p className="max-w-80 text-xs wrap-anywhere whitespace-pre-wrap">{statusTooltip}</p>
+            <div className="max-w-80 text-xs wrap-anywhere">
+              {path ? <RelayPath {...path} details /> : transport}
+              <p className="text-muted-foreground whitespace-pre-wrap">{statusTooltip}</p>
+            </div>
           </PopoverPopup>
         </Popover>
       }
       subtitle={
         <span className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5">
-          <Tooltip>
-            {/* The status can change while the tooltip is open, and base-ui only
-                re-measures the popup when the trigger's payload changes. */}
-            <TooltipTrigger
-              payload={statusTooltip}
-              render={
-                <span
-                  className={cn(
-                    "min-w-0 truncate",
-                    enabled &&
-                      status.tone === "error" &&
-                      !resumingServerUpdate &&
-                      !diagnosis &&
-                      "text-destructive",
-                  )}
-                />
-              }
-            >
-              {subtitleText}
-            </TooltipTrigger>
-            <TooltipPopup side="top">{statusTooltip}</TooltipPopup>
-          </Tooltip>
+          <span className="min-w-0 truncate">
+            {path ? (
+              <PopoverTrigger
+                handle={statusPopover}
+                openOnHover
+                tabIndex={-1}
+                className="max-w-full"
+                render={<InlineButton tone="muted" />}
+              >
+                <span className="truncate font-normal">
+                  <RelayPath {...path} />
+                </span>
+              </PopoverTrigger>
+            ) : (
+              transport
+            )}
+          </span>
           {enabled && versionMismatch ? (
             <span className="max-w-full truncate font-mono text-2xs">{serverVersion}</span>
           ) : null}
@@ -354,23 +379,6 @@ export function SavedBackendListRow({
           <Button
             size="micro"
             variant="ghost-muted"
-            aria-expanded={routesOpen}
-            onClick={() => setRoutesOpen((open) => !open)}
-          >
-            {routeCount === 1
-              ? gt`Routes`
-              : gt`${plural(
-                  { count: routeCount },
-                  {
-                    one: part`${{ count: routeCount }} route`,
-                    other: part`${{ count: routeCount }} routes`,
-                  },
-                )}`}
-            <ChevronRightIcon aria-hidden className={cn("size-3", routesOpen && "rotate-90")} />
-          </Button>
-          <Button
-            size="micro"
-            variant="ghost-muted"
             aria-expanded={permissionsOpen}
             aria-controls={`remote-permissions-${environmentId}`}
             onClick={() => setPermissionsOpen((open) => !open)}
@@ -392,8 +400,8 @@ export function SavedBackendListRow({
                   aria-pressed={environment.pinned}
                   aria-label={
                     environment.pinned
-                      ? gt`Unpin ${{ label: environment.label }}`
-                      : gt`Pin ${{ label: environment.label }}`
+                      ? gt`Unpin ${{ label: displayLabel }}`
+                      : gt`Pin ${{ label: displayLabel }}`
                   }
                   onClick={() => onSetPinned(environmentId, !environment.pinned)}
                 />
@@ -422,8 +430,8 @@ export function SavedBackendListRow({
                 disabled={isRemoving || blocked}
                 aria-label={
                   enabled
-                    ? gt`Switch off ${{ label: environment.label }}`
-                    : gt`Switch on ${{ label: environment.label }}`
+                    ? gt`Switch off ${{ label: displayLabel }}`
+                    : gt`Switch on ${{ label: displayLabel }}`
                 }
                 onCheckedChange={(checked) => onSetEnabled(environmentId, checked)}
               />
@@ -438,7 +446,7 @@ export function SavedBackendListRow({
                   variant="ghost-muted"
                   size="icon-xs"
                   disabled={isRemoving}
-                  aria-label={gt`More actions for ${{ label: environment.label }}`}
+                  aria-label={gt`More actions for ${{ label: displayLabel }}`}
                 />
               }
             >

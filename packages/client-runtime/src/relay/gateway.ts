@@ -1,5 +1,10 @@
 import { DEFAULT_PUBLIC_RELAY_URL, type IrohRelayUrls, type IrohRoute } from "@supaterm/contracts";
-import type { RelayVia, TransportChoice } from "@supaterm/shared/relay/loopbackPool";
+import {
+  type RelayPath,
+  type RelayReport,
+  type TransportChoice,
+  sameRelayPath,
+} from "@supaterm/shared/relay/loopbackPool";
 import { canonicalRelayAddress } from "@supaterm/shared/relay/protocol";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -8,7 +13,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import { ConnectionTransientError } from "../connection/model.ts";
 
-export type RelayTransport = RelayVia;
+export type { RelayReport };
 
 export interface RelayClientEndpoint {
   /**
@@ -60,7 +65,7 @@ export class RelayGateway extends Context.Service<
       iroh?: RelayIrohRoute,
     ) => Promise<boolean>;
     readonly release: (address: string) => Promise<void>;
-    readonly via: (address: string) => RelayTransport | undefined;
+    readonly path: (address: string) => RelayPath | undefined;
     readonly subscribe: (listener: () => void) => () => void;
     readonly fetch: typeof globalThis.fetch;
   }
@@ -85,7 +90,7 @@ export function layer(input: {
     address: string,
     relayUrl: string,
     directUrls: () => ReadonlyArray<string>,
-    report: (via: RelayTransport | undefined) => void,
+    report: RelayReport,
     /** Set only for a host known to speak the new transport, which the doorway then tries first. */
     iroh: () => IrohRoute | undefined,
   ) => Promise<RelayClientEndpoint>;
@@ -109,14 +114,14 @@ export function layer(input: {
         if (iroh !== undefined && input.usesIroh) irohRoutes.set(identity, iroh);
       };
       const closing = new Map<string, Promise<void>>();
-      const transports = new Map<string, RelayTransport>();
+      const transports = new Map<string, RelayPath>();
       const listeners = new Set<() => void>();
       let disposed = false;
       const key = canonicalRelayAddress;
-      const setTransport = (identity: string, via: RelayTransport | undefined) => {
-        if (transports.get(identity) === via) return;
-        if (via === undefined) transports.delete(identity);
-        else transports.set(identity, via);
+      const setTransport = (identity: string, path: RelayPath | undefined) => {
+        if (sameRelayPath(transports.get(identity), path)) return;
+        if (path === undefined) transports.delete(identity);
+        else transports.set(identity, path);
         for (const listener of listeners) listener();
       };
       const forget = (identity: string, owned: OwnedEndpoint) => {
@@ -161,8 +166,8 @@ export function layer(input: {
               identity,
               relayUrl,
               () => directUrls.get(identity) ?? [],
-              (via) => {
-                if (endpoints.get(identity) === created) setTransport(identity, via);
+              (path) => {
+                if (endpoints.get(identity) === created) setTransport(identity, path);
               },
               () => irohRoutes.get(identity) ?? undefined,
             );
@@ -248,7 +253,7 @@ export function layer(input: {
           return origin !== connection.origin || endpoints.get(identity) !== connected;
         },
         release,
-        via: (address) => {
+        path: (address) => {
           const identity = key(address);
           return identity ? transports.get(identity) : undefined;
         },

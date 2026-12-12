@@ -81,6 +81,21 @@ const isTailscaleInterface = (
   /^tailscale/i.test(name) ||
   entries.some((entry) => entry.family === "IPv6" && isTailnetHost(entry.address));
 
+const tailscaleAddressesOf = (interfaces: NetworkInterfacesMap) =>
+  new Set(
+    Object.entries(interfaces).flatMap(([name, entries = []]) =>
+      isTailscaleInterface(name, entries) ? entries.map((entry) => entry.address) : [],
+    ),
+  );
+
+export function advertisedTailscaleIps(
+  addrs: ReadonlyArray<string>,
+  interfaces: NetworkInterfacesMap,
+) {
+  const ips = tailscaleAddressesOf(interfaces);
+  return [...ips].filter((ip) => addrs.some((addr) => addr.startsWith(formatHostForUrl(ip) + ":")));
+}
+
 // Windows adapter names are mutable; Linux bridges can inherit these MACs.
 const WINDOWS_HOST_ADAPTER_MAC = /^(0a:00:27|00:50:56:c0:00):/i;
 
@@ -92,11 +107,7 @@ export function resolveBoundEndpoints(input: {
   readonly isolatedBridges?: ReadonlySet<string>;
 }): ReadonlyArray<ServerDirectEndpoint> {
   if (isLoopbackHost(input.host)) return [];
-  const tailscaleAddresses = new Set(
-    Object.entries(input.interfaces).flatMap(([name, entries = []]) =>
-      isTailscaleInterface(name, entries) ? entries.map((entry) => entry.address) : [],
-    ),
-  );
+  const tailscaleAddresses = tailscaleAddressesOf(input.interfaces);
   const addresses = isWildcardHost(input.host)
     ? Object.entries(input.interfaces)
         .flatMap(([name, entries]) =>

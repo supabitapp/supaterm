@@ -3,6 +3,7 @@ import { answersDescriptor } from "@supaterm/shared/iroh/chooser";
 import { dialIrohDoorway } from "@supaterm/shared/iroh/dial";
 import { openPreferredDoorway } from "@supaterm/shared/iroh/doorway";
 import { relayStableLoopbackPort } from "@supaterm/shared/iroh/protocol";
+import { relayPath } from "@supaterm/shared/relay/loopbackPool";
 import { canonicalRelayAddress } from "@supaterm/shared/relay/protocol";
 import { directTunnelUrls, type TunnelVia } from "@supaterm/shared/relay/tunnel";
 import { irohClient } from "./irohClient";
@@ -37,7 +38,7 @@ export const layer = RelayGateway.layer({
     const route = iroh();
     const client = irohClient;
     if (route === undefined || client === undefined) {
-      const subscription = watchLegacy(report);
+      const subscription = watchLegacy((via) => report(relayPath(via)));
       return {
         prepare: startLegacy,
         close: async () => {

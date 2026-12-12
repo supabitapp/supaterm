@@ -228,7 +228,7 @@ it.effect("pushes the tunnel's transport as it changes and on each start, until 
     yield* gateway.start(address, RELAY_URL);
     yield* gateway.stop(address);
     report("direct");
-    expect(changes).toEqual([
+    expect(changes.map(({ address, via }) => ({ address, via }))).toEqual([
       { address: identity, via: null },
       { address: identity, via: "direct" },
       { address: identity, via: "relay" },
@@ -251,8 +251,19 @@ it.effect("dials a host known to speak the new transport through the helper firs
       ...IROH,
     });
     expect(openLoopbackRelay).not.toHaveBeenCalled();
-    dial.mock.calls[0]![1]!("direct");
-    expect(changes.at(-1)).toEqual({ address: address.slice(0, -1), via: "iroh-direct" });
+    dial.mock.calls[0]![1]!("direct", "192.168.1.8");
+    expect(changes.at(-1)).toMatchObject({
+      address: address.slice(0, -1),
+      via: "iroh-direct",
+      peerIp: "192.168.1.8",
+    });
+    const original = changes.at(-1)?.endpointKey;
+    yield* gateway.start(address, RELAY_URL, [], {
+      iroh: { relayUrls: ["https://other.example/"] },
+    });
+    dial.mock.calls[1]![1]!("direct", "100.88.14.7");
+    expect(changes.at(-1)?.endpointKey).not.toEqual(original);
+    expect(changes.at(-1)?.peerIp).toBe("100.88.14.7");
   }).pipe(Effect.provide(layer));
 });
 

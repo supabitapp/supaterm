@@ -2623,6 +2623,8 @@
   "9dbe8b76006179c9": "Anslutningen misslyckades",
   "1519e7e4a83d00bb": "Det gick inte att ansluta. Återansluter...",
   "ca966291dfe0de61": ["Relä · ", ["name"]],
+  "93abc30e73aba4af": "Direkt",
+  "69533e20b6a348d0": "Via relä",
   "279a88b41264b2ee": "Inställningar för routning av pull requests är inte tillgängliga i den här klienten.",
   "6321741d2a855181": "Den här miljön har ingen sparad anslutningsslutpunkt.",
   "d1e6755c9ba29266": [

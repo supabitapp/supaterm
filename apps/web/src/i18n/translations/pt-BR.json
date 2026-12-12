@@ -2612,6 +2612,8 @@
   "9dbe8b76006179c9": "Falha na conexão",
   "1519e7e4a83d00bb": "Falha ao conectar. Reconectando...",
   "ca966291dfe0de61": ["Relay · ", ["name"]],
+  "93abc30e73aba4af": "Direta",
+  "69533e20b6a348d0": "Via relay",
   "279a88b41264b2ee": "As preferências de roteamento de pull requests não estão disponíveis neste cliente.",
   "6321741d2a855181": "Este ambiente não tem um endpoint de conexão salvo.",
   "d1e6755c9ba29266": [
@@ -16271,7 +16273,7 @@
   "7b7075fbefa09a51": ["Remover a rota ", ["route"]],
   "ead3fcfb887f845b": "Adicionar rota",
   "cc0b642bad761dcd": "Em uso",
-  "e71f4f867d1210b2": "Imediato",
+  "e71f4f867d1210b2": "Direta",
   "c94df945f74a8534": "Conexão criptografada direta com o host, sem passar pelo servidor relay",
   "9270e2da9105b813": "Login recusado",
   "d4ac73492d9e033e": "Não usado",
@@ -17679,11 +17681,6 @@
   "d8fc7dc8a42d15c4": "Pronto para conectar. Selecione Adicionar dispositivo para criar um convite.",
   "970392f91a87732b": "Preparando sua conexão…",
   "6151cc7a298e94ad": "Conectado. Clientes pareados podem acessar este host de qualquer lugar.",
-  "341703e7704e4a15": [
-    "Conectado como ",
-    ["name"],
-    ". Clientes pareados podem acessar este host de qualquer lugar."
-  ],
   "3ab018121968dcd9": "Outro host está usando esta identidade de relay. Desative e ative o Encrypted Relay para reconectar aqui.",
   "68bbf18417755d14": "A URL do servidor relay é inválida.",
   "00190f0fb2325882": "Conecte seus outros dispositivos de qualquer lugar com criptografia de ponta a ponta. Ative e use Adicionar dispositivo abaixo.",
@@ -17889,16 +17886,6 @@
   "9d9a2dbc8c0ad072": ["Atualização disponível: ", ["serverVersion"], " → ", ["clientVersion"]],
   "7c16da895b8f6c2a": "Atualizar",
   "7f209eb6bb209579": "Rotas",
-  "079b2bbb90b80932": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " rota"],
-        "other": [["count"], " rotas"]
-      }
-    ]
-  ],
   "36fe056f9e13d36f": ["Desafixar ", ["label"]],
   "b71568956ab7ff02": ["Fixar ", ["label"]],
   "b0c86b3130480d20": ["Desligar ", ["label"]],

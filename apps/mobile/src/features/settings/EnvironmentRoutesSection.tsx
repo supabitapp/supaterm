@@ -162,7 +162,12 @@ export function EnvironmentRoutesSection({
             tone="text"
             onPress={() => {
               for (const route of routes) {
-                registry.refresh(environmentSession.routeLatencyAtoms(route).resultAtom);
+                registry.refresh(
+                  environmentSession.routeLatencyAtoms(
+                    route,
+                    connectionRouteId(route.target) === activeRouteId,
+                  ).resultAtom,
+                );
               }
             }}
           />
@@ -291,11 +296,13 @@ function RouteRow(props: {
   const gt = useGT();
   const { route, lifted, offset } = props;
   const label = connectionRouteLabelText(route, messages);
-  const via = useAtomValue(environmentSession.relayRouteTransportAtom(route));
+  const via = useAtomValue(environmentSession.relayRouteTransportAtom(route))?.via;
   const address = connectionRouteAddress(route, via);
   // A route a connect skips has no speed worth measuring.
   const measured = useAtomValue(
-    props.unused ? NO_LATENCY : environmentSession.routeLatencyAtoms(route).latencyAtom,
+    props.unused
+      ? NO_LATENCY
+      : environmentSession.routeLatencyAtoms(route, props.inUse).latencyAtom,
   );
   const latency = props.unused ? "" : connectionRouteLatencyLabel(measured, messages);
   const direct = relayPathIsDirect(via);
