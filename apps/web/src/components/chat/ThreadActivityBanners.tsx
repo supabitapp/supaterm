@@ -394,9 +394,9 @@ export function backgroundWorkNowItem(
             </Fragment>
           );
         }),
+    popover: <BackgroundTaskOutputPopover handle={input.outputHandle} />,
     actions: (
       <>
-        <BackgroundTaskOutputPopover handle={input.outputHandle} />
         {startedAtMs === null ? null : (
           <span
             ref={tickTextContent(

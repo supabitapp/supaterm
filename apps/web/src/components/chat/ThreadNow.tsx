@@ -14,6 +14,7 @@ export interface ThreadNowItem {
   readonly title: ReactNode;
   readonly description?: ReactNode;
   readonly actions?: ReactNode;
+  readonly popover?: ReactNode;
 }
 
 /** Matches ThreadStatusLine, so every line at the end of the timeline reads as one family. */
@@ -77,6 +78,7 @@ function ThreadNowLine({
           {item.title === null ? actions : null}
         </div>
       ) : null}
+      {item.popover}
     </>
   );
 }

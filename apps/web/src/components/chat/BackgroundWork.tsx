@@ -27,6 +27,7 @@ import { useEnvironmentQueryRefresh, useEnvironmentQuerySelector } from "~/state
 import { PullRequestChecksPopover } from "../pullRequest/PullRequestChecksPopover";
 import { pullRequestChecksState } from "../pullRequest/pullRequestPresentation";
 import { InlineButton } from "../ui/button";
+import { MiddleTruncate } from "../ui/middle-truncate";
 import { Popover, type PopoverCreateHandle, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { CommandOutputPanel } from "./CommandOutputPanel";
 import { ShellCommandBlock } from "./ShellCommandBlock";
@@ -109,11 +110,14 @@ export function BackgroundWorkChips({
         <>
           {watches.size === 1 ? <span className="truncate">{gt`Watching`}</span> : null}
           {duplicates.length > 0 ? (
-            <span className="max-w-36 truncate">
-              {duplicates.some((other) => other.repository === repository)
-                ? `${host}/${repository}`
-                : repository}
-            </span>
+            <MiddleTruncate
+              className="max-w-36"
+              value={
+                duplicates.some((other) => other.repository === repository)
+                  ? `${host}/${repository}`
+                  : repository
+              }
+            />
           ) : null}
           <span className="shrink-0 font-medium text-foreground tabular-nums">
             {linkedPullRequestMenuTitle(link)}
