@@ -8,7 +8,7 @@ import { AppText as Text } from "./AppText";
 export const CompactListContext = createContext(false);
 
 export function ListRowSeparator(props: { readonly hasLeading?: boolean }) {
-  return <View className={cn("h-px bg-separator", props.hasLeading ? "ms-13" : "ms-4")} />;
+  return <View className={cn("h-px bg-separator", props.hasLeading ? "ml-13" : "ml-4")} />;
 }
 
 export function ListSection(props: {

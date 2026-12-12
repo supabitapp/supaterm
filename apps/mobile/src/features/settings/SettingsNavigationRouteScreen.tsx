@@ -81,7 +81,7 @@ export function SettingsNavigationRouteScreen() {
               return (
                 <View key={tab}>
                   {index > 0 ? <ListRowSeparator hasLeading /> : null}
-                  <View className="min-h-16 flex-row items-center gap-3 ps-4 pe-2 py-1.5">
+                  <View className="min-h-16 flex-row items-center gap-3 pl-4 pr-2 py-1.5">
                     <View className="size-6 items-center justify-center">
                       <SymbolView
                         name={NAVIGATION_TAB_ICONS[tab]}

@@ -93,7 +93,7 @@ export function ListRowLayout({
       ) : null}
       {accessory}
       {descriptionBelow && hint ? (
-        <View className={cn("w-full", Boolean(icon || leading) && "ps-9")}>{hint}</View>
+        <View className={cn("w-full", Boolean(icon || leading) && "pl-9")}>{hint}</View>
       ) : null}
     </View>
   );
