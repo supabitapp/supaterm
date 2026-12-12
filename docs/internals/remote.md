@@ -158,8 +158,9 @@ both for the same identity.
   Pairing words require Iroh on both ends.
 - **Pairing words unlock a pairing link.**
   [`PairingWords`](../../apps/server/src/relay/PairingWords.ts) issues an
-  ordinary link, hands it to the device that proves the words, and revokes it
-  when the words end any other way. The first wrong proof ends the words, which
+  ordinary link for the QR code and hands that same link to the device that
+  proves the words. Consuming or revoking the link ends the words. If the words
+  end without a successful proof, the host revokes the link. The first wrong proof ends the words, which
   is why four suffice. The lookup record names the host's endpoint and relay,
   never an address.
 - **A copied identity is found by asking the relay.** The relay routes an

@@ -29,28 +29,36 @@ const PAIRING_WORDS_TIMEOUT_MS = 45_000;
 
 const isRelayPreparationError = Schema.is(RelayPreparationError);
 
-/**
- * Asks an environment for pairing words. When it has none to give, such as with
- * its relay off, the failure is its own reason and not a failed request.
- */
 export const fetchEnvironmentPairingWords = Effect.fn(
   "clientRuntime.state.fetchEnvironmentPairingWords",
-)(function* (input: {
-  readonly prepared: PreparedConnection;
-  readonly payload: AuthCreatePairingCredentialInput;
-}) {
-  const answer = yield* executeAuthenticatedEnvironmentHttpRequest({
-    prepared: input.prepared,
-    group: "relay",
-    url: (urls) => urls.pairingWords(),
-    timeoutMs: PAIRING_WORDS_TIMEOUT_MS,
-    request: ({ client, headers }) =>
-      client
-        .pairingWords({ headers, payload: input.payload })
-        .pipe(Effect.catchTags({ RelayPreparationError: (error) => Effect.succeed(error) })),
-  });
-  return isRelayPreparationError(answer) ? yield* answer : answer;
-});
+)(
+  function* (input: {
+    readonly prepared: PreparedConnection;
+    readonly payload: AuthCreatePairingCredentialInput;
+  }) {
+    const answer = yield* executeAuthenticatedEnvironmentHttpRequest({
+      prepared: input.prepared,
+      group: "relay",
+      url: (urls) => urls.pairingWords(),
+      timeoutMs: PAIRING_WORDS_TIMEOUT_MS,
+      request: ({ client, headers }) =>
+        client
+          .pairingWords({ headers, payload: input.payload })
+          .pipe(Effect.catchTags({ RelayPreparationError: (error) => Effect.succeed(error) })),
+    });
+    return isRelayPreparationError(answer) ? yield* answer : answer;
+  },
+  Effect.catchTags({
+    RelayPreparationError: (error) =>
+      error.reason === "unavailable" || error.reason === "timeout"
+        ? Effect.succeed(null)
+        : Effect.fail(error),
+    EnvironmentInternalError: (error) =>
+      error.reason === "pairing_words_offer_failed" ? Effect.succeed(null) : Effect.fail(error),
+    RemoteEnvironmentAuthUndeclaredStatusError: (error) =>
+      error.status === 404 ? Effect.succeed(null) : Effect.fail(error),
+  }),
+);
 
 export const EMPTY_AUTH_ACCESS_SNAPSHOT: AuthAccessSnapshot = {
   pairingLinks: [],

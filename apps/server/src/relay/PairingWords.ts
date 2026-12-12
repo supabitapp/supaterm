@@ -30,12 +30,6 @@ export class PairingWordsOfferError extends Schema.TaggedError<PairingWordsOffer
 export class PairingWords extends Context.Service<
   PairingWords,
   {
-    /**
-     * Issues a pairing link and shows it to nobody: the host hands it to the
-     * device that proves the returned words. The link is revoked as soon as
-     * the words end any other way, so a guess never leaves a usable token, and
-     * the words stop as soon as the link is revoked.
-     */
     readonly create: (
       input: AuthCreatePairingCredentialInput,
     ) => Effect.Effect<
@@ -64,13 +58,14 @@ const make = Effect.gen(function* () {
       const revoke = auth.revokePairingLink(issued.id).pipe(Effect.ignore);
       const now = yield* DateTime.now;
       const prepared = yield* relay.irohConnection.pipe(Effect.tapError(() => revoke));
+      const pairingUrl = buildPairingUrl(prepared.relayEndpoint, issued.credential, {
+        environmentId,
+        relayUrl: prepared.relayUrl,
+        irohRelayUrls: prepared.irohRelayUrls,
+      });
       const offer = yield* host
         .offerPairing({
-          payload: buildPairingUrl(prepared.relayEndpoint, issued.credential, {
-            environmentId,
-            relayUrl: prepared.relayUrl,
-            irohRelayUrls: prepared.irohRelayUrls,
-          }),
+          payload: pairingUrl,
           ttlMs: Math.max(1, Duration.toMillis(DateTime.distance(now, issued.expiresAt))),
         })
         .pipe(
@@ -89,6 +84,7 @@ const make = Effect.gen(function* () {
       return {
         id: issued.id,
         words: offer.words,
+        pairingUrl,
         expiresAt: issued.expiresAt,
         ...(issued.subject === undefined ? {} : { subject: issued.subject }),
       };

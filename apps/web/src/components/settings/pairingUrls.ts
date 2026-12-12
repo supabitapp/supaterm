@@ -1,14 +1,22 @@
-import type { RelayPairingWords } from "@supaterm/contracts";
+import type {
+  AuthPairingCredentialResult,
+  RelayConnectionInfo,
+  RelayPairingWords,
+} from "@supaterm/contracts";
+import { parseRelayAddress } from "@supaterm/shared/relay/protocol";
 import { buildPairingUrl, type PairingRouteHints } from "@supaterm/shared/remote";
 import { isLoopbackHostname } from "../../environments/primary/target";
 
-/** What a host hands to a new device: a link or code to send it, or words to read to it. */
+export type DeviceInvitation =
+  | RelayPairingWords
+  | (AuthPairingCredentialResult & { readonly relay?: RelayConnectionInfo });
+
 export type PairingShare =
   | ReturnType<typeof resolvePairingShareValue>
   | {
       readonly kind: "words";
       readonly value: string;
-      readonly expiresAt: RelayPairingWords["expiresAt"];
+      readonly qrUrl: string | undefined;
     };
 
 export function resolvePairingShareValue(
@@ -22,7 +30,7 @@ export function resolvePairingShareValue(
     return { value: credential, kind: "code" as const, qrShareable: false };
   return {
     value: buildPairingUrl(endpointUrl, credential, hints),
-    kind: "link" as const,
+    kind: parseRelayAddress(endpoint.origin) ? ("relay" as const) : ("link" as const),
     qrShareable: !isLoopbackHostname(endpoint.hostname),
   };
 }

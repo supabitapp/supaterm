@@ -89,7 +89,7 @@ const makeFixture = Effect.fn("PairingWordsTest.fixture")(function* (
   return { layer, offered, revoked, cancelled, links, watching, outcome };
 });
 
-it.effect("offers the pairing link behind the words and keeps it when they pair", () =>
+it.effect("returns the same one-time link for scanning and for proving the words", () =>
   Effect.gen(function* () {
     const test = yield* makeFixture();
     const created = yield* PairingWords.PairingWords.pipe(
@@ -102,6 +102,7 @@ it.effect("offers the pairing link behind the words and keeps it when they pair"
       subject: "one-time-token:link-1",
     });
     expect(test.offered).toHaveLength(1);
+    expect(created.pairingUrl).toBe(test.offered[0]!.payload);
     expect(test.offered[0]!.ttlMs).toBe(5 * 60_000);
     expect(resolveRemotePairingTarget({ pairingUrl: test.offered[0]!.payload })).toMatchObject({
       credential: "3FQYDZX6DL98",
