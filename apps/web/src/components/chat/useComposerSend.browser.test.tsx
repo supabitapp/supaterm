@@ -73,7 +73,7 @@ const approvalId = RuntimeRequestId.make("approval");
 const prompt = "Use the other approach";
 
 const sendContext: ReturnType<ChatComposerHandle["getSendContext"]> = {
-  dismissVoiceErrorAfterSend: () => {},
+  dismissShownVoiceError: () => {},
   answeringPendingUserInput: false,
   shownPendingApprovalIds: [approvalId],
   prompt,

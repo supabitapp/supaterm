@@ -675,7 +675,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         carriesContent ? { attachments: draft.attachments, context: draft.context } : undefined,
       );
       if (!sent) return;
-      voiceInput.dismissErrorAfterSend();
+      voiceInput.dismissShownError();
       // The parent keeps its draft until the outbox holds the message; edits made since stay.
       if (sameComposerDraftContent(getComposerDraftSnapshot(composerDraftKey), draft)) {
         clearComposerDraftContent(composerDraftKey);
@@ -703,7 +703,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
       inFlightThreadIdsRef.current.delete(threadKey);
     });
     if (sent === null) return;
-    voiceInput.dismissErrorAfterSend();
+    voiceInput.dismissShownError();
     if (!isSkillReloadCommand(draftAtSend.text) || !props.projectCwd) return;
     void refreshProviders({
       environmentId: props.environmentId,

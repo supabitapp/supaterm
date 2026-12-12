@@ -83,7 +83,7 @@ const entry: PendingThreadTurn = {
 };
 
 const sendContext: ReturnType<ChatComposerHandle["getSendContext"]> = {
-  dismissVoiceErrorAfterSend: () => {},
+  dismissShownVoiceError: () => {},
   answeringPendingUserInput: false,
   shownPendingApprovalIds: [],
   prompt: "Edited message",

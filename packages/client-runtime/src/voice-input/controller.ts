@@ -526,8 +526,8 @@ export class VoiceInputController {
     return this.finishRecording(false, null, deliver);
   }
 
-  dismissErrorAfterSend(stateAtSend: VoiceInputState): void {
-    if (this.state === stateAtSend && this.state.phase === "error" && !this.retryRecording) {
+  dismissTransientError(shown: VoiceInputState): void {
+    if (this.state === shown && this.state.phase === "error" && !this.retryRecording) {
       this.cancel();
     }
   }

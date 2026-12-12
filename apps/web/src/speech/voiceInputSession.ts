@@ -381,8 +381,8 @@ export class VoiceInputSession {
     });
   }
 
-  dismissErrorAfterSend(stateAtSend: VoiceInputState): void {
-    this.controller.dismissErrorAfterSend(stateAtSend);
+  dismissTransientError(shown: VoiceInputState): void {
+    this.controller.dismissTransientError(shown);
   }
 
   cancel(): void {

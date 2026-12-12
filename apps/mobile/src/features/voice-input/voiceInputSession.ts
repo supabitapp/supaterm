@@ -153,9 +153,10 @@ export class VoiceInputSession {
   showSilenceNote(): boolean {
     const { state } = this.snapshot;
     if (state.errorCode !== "no-speech" || this.silenceTimer !== undefined) return false;
-    this.silenceTimer = setTimeout(() => {
-      if (this.snapshot.state === state) this.controller.cancel();
-    }, NO_SPEECH_NOTE_MS);
+    this.silenceTimer = setTimeout(
+      () => this.controller.dismissTransientError(state),
+      NO_SPEECH_NOTE_MS,
+    );
     return true;
   }
 
