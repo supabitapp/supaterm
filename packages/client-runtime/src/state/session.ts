@@ -272,23 +272,25 @@ function makeEnvironmentSessionAtoms<R, E>(
   );
 
   // Structural keys keep a reorder or a newly allocated route wrapper from rechecking it.
-  const routeLatencyAtoms = Atom.family((route: ConnectionRoute) => {
+  const makeLatencyAtoms = (route: ConnectionRoute, activeRelay: boolean) => {
     const resultAtom = runtime
       .atom((get) => {
-        if (relayRouteIdentity(route) !== null) {
-          const active = get(preparedConnectionValueAtom(route.target.environmentId));
-          if (
-            Option.isSome(active) &&
-            connectionRouteId(active.value.target) === connectionRouteId(route.target)
-          ) {
-            get(relayRouteTransportAtom(route));
-          }
-        }
         if (route.target._tag !== "SshConnectionTarget") {
+          let preparedOrigin: string | undefined;
+          if (activeRelay) {
+            const active = get(preparedConnectionValueAtom(route.target.environmentId));
+            if (
+              Option.isNone(active) ||
+              connectionRouteId(active.value.target) !== connectionRouteId(route.target)
+            )
+              return Effect.succeed<ConnectionRouteLatency>({ status: "unmeasured" });
+            get(relayRouteTransportAtom(route));
+            preparedOrigin = active.value.httpBaseUrl;
+          }
           return Effect.gen(function* () {
             const client = yield* Effect.serviceOption(HttpClient.HttpClient);
             if (Option.isNone(client)) return yield* new SessionHttpClientUnavailable();
-            return yield* measureConnectionRouteLatency({ route }).pipe(
+            return yield* measureConnectionRouteLatency({ route, preparedOrigin }).pipe(
               Effect.provideService(HttpClient.HttpClient, client.value),
             );
           });
@@ -343,7 +345,11 @@ function makeEnvironmentSessionAtoms<R, E>(
         : AsyncResult.getOrElse(result, (): ConnectionRouteLatency => ({ status: "unreachable" }));
     });
     return { resultAtom, latencyAtom };
-  });
+  };
+  const activeRelayLatency = Atom.family((route: ConnectionRoute) => makeLatencyAtoms(route, true));
+  const probeLatency = Atom.family((route: ConnectionRoute) => makeLatencyAtoms(route, false));
+  const routeLatencyAtoms = (route: ConnectionRoute, inUse = false) =>
+    inUse && relayRouteIdentity(route) !== null ? activeRelayLatency(route) : probeLatency(route);
 
   const relayGatewayAtom = runtime.atom(Effect.serviceOption(RelayGateway));
   const relayTransportAtom = Atom.family((identity: string) =>

@@ -79,29 +79,18 @@ export function layer(defaultRelayUrl = DEFAULT_PUBLIC_RELAY_URL) {
               randomBytes: NodeCrypto.randomBytes,
               createSocket: (url) => new WebSocket(url),
             });
-          let upgraded = false;
-          const preferred = (route: IrohRoute) =>
+          const preferred = (route: IrohRoute, onVia: typeof report) =>
             openPreferredDoorway({
               iroh: async (onVia) =>
                 dialIrohDoorway(await runPromise(helper.client), address, iroh() ?? route, onVia),
               legacy,
               answers,
-              report: (via) => {
-                upgraded = true;
-                report(via);
-              },
+              report: onVia,
             });
           const known = iroh();
           return known === undefined
-            ? openUpgradingToIroh({
-                legacy: () =>
-                  legacy((via) => {
-                    if (!upgraded) report(via);
-                  }),
-                advertised,
-                preferred,
-              })
-            : preferred(known);
+            ? openUpgradingToIroh({ legacy, advertised, preferred, report })
+            : preferred(known, report);
         },
       });
       yield* Effect.addFinalizer(() => Effect.promise(pool.dispose));

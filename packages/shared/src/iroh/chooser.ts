@@ -1,7 +1,7 @@
 import { ExecutionEnvironmentDescriptor, type IrohRoute } from "@supaterm/contracts";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import type { LoopbackRelay } from "../relay/loopbackPool.ts";
+import type { LoopbackRelay, RelayVia } from "../relay/loopbackPool.ts";
 
 /**
  * Opens the doorway to a host over the new transport when the host is known
@@ -29,22 +29,36 @@ export async function openPreferringIroh<A extends LoopbackRelay = LoopbackRelay
  * connection that proved its key, starts an attempt.
  */
 export async function openUpgradingToIroh(input: {
-  readonly legacy: () => Promise<LoopbackRelay>;
+  readonly legacy: (report: (via: RelayVia | undefined) => void) => Promise<LoopbackRelay>;
   readonly advertised: (origin: string) => Promise<IrohRoute | undefined>;
-  readonly preferred: (route: IrohRoute) => Promise<LoopbackRelay>;
+  readonly preferred: (
+    route: IrohRoute,
+    report: (via: RelayVia | undefined) => void,
+  ) => Promise<LoopbackRelay>;
+  readonly report?: (via: RelayVia | undefined) => void;
 }): Promise<LoopbackRelay> {
-  let current = await input.legacy();
   let upgraded = false;
+  let current = await input.legacy((via) => {
+    if (!upgraded) input.report?.(via);
+  });
   let closed = false;
   let asking: Promise<void> | undefined;
   const ask = async () => {
     const route = await input.advertised(current.origin).catch(() => undefined);
-    const next = route && (await input.preferred(route).catch(() => undefined));
+    if (!route) return;
+    let path: RelayVia | undefined;
+    const next = await input
+      .preferred(route, (via) => {
+        if (upgraded) input.report?.(via);
+        else path = via;
+      })
+      .catch(() => undefined);
     if (next === undefined) return;
     if (closed) return next.close();
     await current.close().catch(() => {});
     current = next;
     upgraded = true;
+    input.report?.(path);
   };
   const refresh = () =>
     upgraded

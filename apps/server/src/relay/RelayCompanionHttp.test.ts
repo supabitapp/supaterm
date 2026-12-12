@@ -164,6 +164,11 @@ it.effect("answers failed opens and drops a tab that sends malformed control mes
             options?: LoopbackRelayOptions,
           ) => {
             notify = options?.onVia;
+            if (notify) {
+              for (let i = 0; i < RELAY_COMPANION_REQUEST_LIMIT * 2; i++)
+                notify(i % 2 === 0 ? "relay" : "direct");
+              notify("iroh-relay");
+            }
             return address === failedIdentity
               ? Effect.fail(new RelayCompanionError({ operation: "open", cause: "Bind failed" }))
               : Effect.succeed(
@@ -211,7 +216,13 @@ it.effect("answers failed opens and drops a tab that sends malformed control mes
         origin: `http://127.0.0.1:4321/default?${JSON.stringify({ iroh, choosing })}`,
       });
     }
-    yield* exchange({ id: "6", action: "open", address, watchVia: true });
+    const messages = NodeEvents.EventEmitter.on(socket, "message");
+    socket.send(JSON.stringify({ id: "6", action: "open", address, watchVia: true }));
+    const next = () =>
+      Effect.promise(async () => JSON.parse(String((await messages.next()).value![0])));
+    expect(yield* next()).toMatchObject({ id: "6", origin: "http://127.0.0.1:4321/default" });
+    expect(yield* next()).toEqual({ id: "6", address, via: "iroh-relay" });
+    yield* Effect.promise(() => messages.return!());
     expect(notify).toBeDefined();
     const change = NodeEvents.EventEmitter.once(socket, "message");
     notify!("iroh-direct");

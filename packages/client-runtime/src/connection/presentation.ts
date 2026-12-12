@@ -11,6 +11,7 @@ import {
   connectionRouteAddress,
   connectionRouteKind,
   relayPathIsDirect,
+  relayRouteIdentity,
   routeForTarget,
   connectionRouteLabelText,
   connectionRoutes,
@@ -206,19 +207,23 @@ export function connectionAddressLabel(url: string, resolve: M = mFallback): str
 }
 
 export function distinctRelayLabels(entries: Iterable<ConnectionCatalogEntry>) {
-  const first = new Map<string, ConnectionCatalogEntry>();
+  const first = new Map<string, { id: EnvironmentId; address: string }>();
   const labels = new Map<EnvironmentId, string>();
   for (const entry of entries) {
-    if (connectionRouteKind(entry) !== "relay") continue;
-    const { label } = entry.target;
+    const address = connectionRoutes(entry)
+      .map(relayRouteIdentity)
+      .find((identity) => identity !== null);
+    if (!address) continue;
+    const { label, environmentId: id } = entry.target;
     const other = first.get(label);
     if (!other) {
-      first.set(label, entry);
+      first.set(label, { id, address });
       continue;
     }
-    for (const candidate of [other, entry]) {
-      const name = relayName(routeHttpBaseUrl(candidate) ?? "");
-      if (name) labels.set(candidate.target.environmentId, `${label} · ${name}`);
+    for (const candidate of [other, { id, address }]) {
+      if (labels.has(candidate.id)) continue;
+      const name = relayName(candidate.address);
+      if (name) labels.set(candidate.id, `${label} · ${name}`);
     }
   }
   return labels;

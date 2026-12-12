@@ -100,6 +100,7 @@ describe("connection presentation", () => {
     };
     const labels = distinctRelayLabels([first, second]);
     expect(labels.size).toBe(2);
+    expect(distinctRelayLabels([routedEntry, second])).toEqual(labels);
     expect(labels.get(first.target.environmentId)).not.toEqual(
       labels.get(second.target.environmentId),
     );

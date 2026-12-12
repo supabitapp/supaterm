@@ -129,7 +129,7 @@ function useCopyMcpUrl() {
 
 function RelayPath({ route }: { readonly route: ConnectionRoute }) {
   const via = useAtomValue(environmentSession.relayRouteTransportAtom(route));
-  const latency = useAtomValue(environmentSession.routeLatencyAtoms(route).latencyAtom);
+  const latency = useAtomValue(environmentSession.routeLatencyAtoms(route, true).latencyAtom);
   return relayPathLabel(route, via, latency, useMessages());
 }
 

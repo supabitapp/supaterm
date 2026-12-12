@@ -45,9 +45,10 @@ export function layer(staticDir: string) {
           const reader = yield* socket.reader;
           const writer = yield* socket.writer;
           const decoder = new TextDecoder("utf-8", { fatal: true });
-          const commands = yield* Queue.dropping<string | typeof RelayCompanionPath.Type>(
-            RELAY_COMPANION_REQUEST_LIMIT * 2,
-          );
+          const limit = RELAY_COMPANION_REQUEST_LIMIT * 2;
+          const flushPaths = Symbol();
+          const commands = yield* Queue.dropping<string | typeof flushPaths>(limit + 1);
+          const paths = new Map<string, typeof RelayCompanionPath.Type>();
           const read = Effect.forever(
             Effect.gen(function* () {
               for (const bytes of yield* reader.pull) {
@@ -60,7 +61,10 @@ export function layer(staticDir: string) {
                       });
                 if (raw.length > 4096)
                   return yield* new CompanionControlError({ reason: "message-too-large" });
-                if (!(yield* Queue.offer(commands, raw)))
+                if (
+                  (paths.size === 0 && Queue.sizeUnsafe(commands) >= limit) ||
+                  !Queue.offerUnsafe(commands, raw)
+                )
                   return yield* new CompanionControlError({ reason: "too-many-commands" });
               }
             }),
@@ -68,8 +72,10 @@ export function layer(staticDir: string) {
           const process = Effect.forever(
             Effect.gen(function* () {
               const command = yield* Queue.take(commands);
-              if (typeof command !== "string") {
-                yield* writer.write(yield* encodeReply(command));
+              if (command === flushPaths) {
+                const updates = [...paths.values()];
+                paths.clear();
+                for (const update of updates) yield* writer.write(yield* encodeReply(update));
                 return;
               }
               const input = yield* decodeInput(command);
@@ -81,11 +87,13 @@ export function layer(staticDir: string) {
                         choosing: transportChoice(input),
                         onVia: input.watchVia
                           ? (via) => {
-                              Queue.offerUnsafe(commands, {
+                              const schedule = paths.size === 0;
+                              paths.set(input.id, {
                                 id: input.id,
                                 address: input.address,
                                 via: via ?? null,
                               });
+                              if (schedule) Queue.offerUnsafe(commands, flushPaths);
                             }
                           : undefined,
                       })

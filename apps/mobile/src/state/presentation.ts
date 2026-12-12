@@ -75,7 +75,7 @@ export const environmentConnectionAddressAtom = Atom.family((environmentId: Envi
         connectionState: presentation.connection.phase,
         connectedTarget: prepared?.target,
         relayVia: (route) => get(environmentSession.relayRouteTransportAtom(route)),
-        relayLatency: (route) => get(environmentSession.routeLatencyAtoms(route).latencyAtom),
+        relayLatency: (route) => get(environmentSession.routeLatencyAtoms(route, true).latencyAtom),
       },
       m,
     );

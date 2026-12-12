@@ -154,7 +154,12 @@ ${{ address }}`,
           aria-label={gt`Refresh route latency`}
           onClick={() => {
             for (const route of routes) {
-              registry.refresh(environmentSession.routeLatencyAtoms(route).resultAtom);
+              registry.refresh(
+                environmentSession.routeLatencyAtoms(
+                  route,
+                  connectionRouteId(route.target) === activeRouteId,
+                ).resultAtom,
+              );
             }
           }}
         >
@@ -193,7 +198,7 @@ function SortableRouteRow({
   const address = connectionRouteAddress(route, transport);
   // A route a connect skips has no speed worth measuring.
   const measured = useAtomValue(
-    unused ? NO_LATENCY : environmentSession.routeLatencyAtoms(route).latencyAtom,
+    unused ? NO_LATENCY : environmentSession.routeLatencyAtoms(route, inUse).latencyAtom,
   );
   const latency = unused ? "" : connectionRouteLatencyLabel(measured, messages);
   const {

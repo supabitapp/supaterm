@@ -165,30 +165,34 @@ describe("route latency state", () => {
         fetch,
         open: async (_address, _relayUrl, _directUrls, report) => {
           reports.push(report);
-          report("iroh-relay");
+          if (reports.length < 5) report("iroh-relay");
           return { prepare: async () => "http://127.0.0.1:3000", close: async () => {} };
         },
       });
       const gateway = Context.get(yield* Layer.build(relay), RelayGateway);
       yield* Effect.promise(() => gateway.resolve(address));
-      let requests = 0;
+      const requests: string[] = [];
       const { atoms, registry } = yield* makeHarness({
         activeRoute: route,
         relay: Layer.succeed(RelayGateway, gateway),
-        reply: () =>
+        reply: (url) =>
           Effect.sync(() => {
-            requests++;
+            requests.push(url);
             return Response.json(descriptor);
           }),
       });
-      const latency = atoms.routeLatencyAtoms(route);
+      const latency = atoms.routeLatencyAtoms(route, true);
       registry.mount(latency.latencyAtom);
       yield* AtomRegistry.getResult(registry, latency.resultAtom, { suspendOnWaiting: true });
-      const baseline = requests;
+      const baseline = requests.length;
       expect(baseline).toBeGreaterThan(0);
       reports[0]!("iroh-direct");
       yield* AtomRegistry.getResult(registry, latency.resultAtom, { suspendOnWaiting: true });
-      expect(requests).toBe(baseline + 1);
+      expect(requests).toHaveLength(baseline + 1);
+      yield* Effect.promise(() => gateway.release(address));
+      yield* AtomRegistry.getResult(registry, latency.resultAtom, { suspendOnWaiting: true });
+      expect(reports).toHaveLength(1);
+      expect(new URL(requests.at(-1)!).origin).toBe("http://127.0.0.1:4389");
     }),
   );
 
