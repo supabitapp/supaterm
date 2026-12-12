@@ -16,8 +16,10 @@ import * as Schema from "effect/Schema";
 import { Argument, Command, Flag } from "effect/cli";
 import { ChildProcessSpawner } from "effect/process";
 
+import { leaseDevice, poolHost, requirePool } from "../../mobile-behavior/pool.ts";
 import {
   abiFlag,
+  prepareDevClient,
   defaultHost,
   deviceTargetFlag,
   hostFlag,
@@ -50,6 +52,7 @@ import { compareSeries, Floors, noiseOfSeries } from "../core/report.ts";
 import { machineLoad, MetricsError, output, runAbRounds } from "../core/run.ts";
 
 const REPO_ROOT = NodePath.resolve(import.meta.dirname, "../../..");
+const DEFAULT_DEVICE = "iPhone 18 Pro";
 const PositiveInt = Schema.Int.check(Schema.isGreaterThanOrEqualTo(1));
 const decodeMetrics = Schema.decodeUnknownEffect(Schema.fromJsonString(MobileMetrics));
 const encodeMetrics = Schema.encodeEffect(fromJsonStringPretty(MobileMetrics));
@@ -379,17 +382,6 @@ const report = Effect.fn("mobileMetrics.report")(function* (
   });
 });
 
-const checkBuild = Effect.fn("mobileMetrics.checkBuild")(function* (input: {
-  readonly renders: boolean;
-  readonly build: Build;
-  readonly platform: Platform;
-}) {
-  if (input.renders && input.build === "release")
-    return yield* new MetricsError({ message: "--renders needs --build dev" });
-  if (input.platform === "android" && input.build !== "dev")
-    return yield* new MetricsError({ message: "Android needs --device-target and --build dev." });
-});
-
 const casesOf = (list: string) => {
   const named = list
     .split(",")
@@ -415,11 +407,13 @@ const measureFlags = {
     ),
     Flag.withDefault<Platform>("ios"),
   ),
-  deviceTarget: deviceTargetFlag,
+  deviceTarget: deviceTargetFlag.pipe(Flag.optional),
   abi: abiFlag,
   device: Flag.String("device").pipe(
-    Flag.withDescription("Model label for comparing runs on the same device."),
-    Flag.withDefault("attached"),
+    Flag.withDescription(
+      `Simlock iOS model to lease (default ${DEFAULT_DEVICE}) or model label for an attached device.`,
+    ),
+    Flag.optional,
   ),
   rounds: Flag.Int("rounds").pipe(
     Flag.withSchema(PositiveInt),
@@ -460,6 +454,36 @@ const measureFlags = {
   ),
   host: hostFlag,
 };
+
+const acquireBenchmarkDevice = Effect.fn("mobileMetrics.acquireBenchmarkDevice")(function* (
+  input: Command.Command.Config.Infer<typeof measureFlags>,
+  checkouts: readonly string[],
+) {
+  const cases = yield* casesOf(input.cases || (input.platform === "android" ? "fling-home" : ""));
+  if (input.renders && input.build === "release")
+    return yield* new MetricsError({ message: "--renders needs --build dev" });
+  if (input.platform === "android" && (Option.isNone(input.deviceTarget) || input.build !== "dev"))
+    return yield* new MetricsError({ message: "Android needs --device-target and --build dev." });
+  if (Option.isSome(input.deviceTarget))
+    return {
+      ...input,
+      cases,
+      device: Option.getOrElse(input.device, () => "attached"),
+      target: yield* readTarget(input.deviceTarget.value),
+      host: Option.getOrElse(input.host, () => defaultHost(input.platform)),
+    };
+  yield* requirePool;
+  for (const checkout of new Set(checkouts)) yield* prepareDevClient("ios", checkout);
+  const device = Option.getOrElse(input.device, () => DEFAULT_DEVICE);
+  return {
+    ...input,
+    cases,
+    device,
+    target: yield* leaseDevice(input.platform, device),
+    host: Option.getOrElse(input.host, () => poolHost(input.platform)),
+  };
+});
+
 const thresholdFlag = Flag.Int("threshold").pipe(
   Flag.withDescription("Percent a metric must move, past its floor, to count."),
   Flag.withDefault(10),
@@ -485,18 +509,13 @@ const runCommand = Command.make(
   Effect.fn("mobileMetrics.run")(function* (input) {
     const checkout = NodePath.resolve(input.checkout);
     const out = NodePath.resolve(input.out);
-    const cases = yield* casesOf(input.cases || (input.platform === "android" ? "fling-home" : ""));
-    yield* checkBuild(input);
-    const meta = yield* metaFor(checkout, { ...input, cases });
+    const options = yield* acquireBenchmarkDevice(input, [checkout]);
+    const meta = yield* metaFor(checkout, options);
     const artifacts = `${out.replace(/\.json$/, "")}-artifacts`;
-    const target = yield* readTarget(input.deviceTarget);
     const measured = yield* measureOnce({
-      ...input,
+      ...options,
       checkout,
-      target,
-      cases,
       out: NodePath.join(artifacts, "run-1"),
-      host: Option.getOrElse(input.host, () => defaultHost(input.platform)),
     });
     const metrics: MobileMetrics = {
       meta: { ...meta, loadAfter: yield* machineLoad },
@@ -505,10 +524,10 @@ const runCommand = Command.make(
     yield* writeMetrics(out, metrics);
     yield* Console.log(summaryTable(metrics));
     if (measured.skipped?.length) process.exitCode = 1;
-  }),
+  }, Effect.scoped),
 ).pipe(
   Command.withDescription(
-    "Install the checkout’s dev client, seed scripted threads and a local pull request, and measure each interaction.",
+    "Lease an iOS simulator from Simlock or use an attached device, install the checkout’s dev client and measure each interaction.",
   ),
 );
 
@@ -531,19 +550,16 @@ const abCommand = Command.make(
   },
   Effect.fn("mobileMetrics.ab")(function* (input) {
     const outDir = NodePath.resolve(input.outDir);
-    const cases = yield* casesOf(input.cases || (input.platform === "android" ? "fling-home" : ""));
-    yield* checkBuild(input);
     const floors = yield* readFloors(input.floors);
     const checkouts = [
       NodePath.resolve(input.checkoutA),
       NodePath.resolve(input.checkoutB),
     ] as const;
+    const options = yield* acquireBenchmarkDevice(input, checkouts);
     const metas = [
-      yield* metaFor(checkouts[0], { ...input, cases }),
-      yield* metaFor(checkouts[1], { ...input, cases }),
+      yield* metaFor(checkouts[0], options),
+      yield* metaFor(checkouts[1], options),
     ] as const;
-    const host = Option.getOrElse(input.host, () => defaultHost(input.platform));
-    const target = yield* readTarget(input.deviceTarget);
     yield* (yield* FileSystem.FileSystem).makeDirectory(outDir, { recursive: true });
     let launches = 0;
     const saved = yield* runAbRounds({
@@ -551,10 +567,7 @@ const abCommand = Command.make(
       outDir,
       runSide: Effect.fn("mobileMetrics.abSide")(function* (side: 0 | 1) {
         return yield* measureOnce({
-          ...input,
-          cases,
-          host,
-          target,
+          ...options,
           checkout: checkouts[side],
           out: NodePath.join(outDir, `${side === 0 ? "a" : "b"}-${++launches}`),
         });
@@ -569,7 +582,7 @@ const abCommand = Command.make(
       }),
     });
     yield* report(saved[0], saved[1], input.threshold, floors);
-  }),
+  }, Effect.scoped),
 ).pipe(
   Command.withDescription(
     "Run two checkouts alternately (A B, then B A) on one device and compare them. The harness, server and seed come from this script; each side's Metro serves its own app.",
@@ -661,7 +674,7 @@ const summaryCommand = Command.make(
 
 const command = Command.make("mobile-metrics").pipe(
   Command.withDescription(
-    `Measure an attached simulator or emulator with scripted turns and the mobile behavior probe.
+    `Measure a Simlock iOS simulator or an attached device with scripted turns and the mobile behavior probe.
 Cases: ${CASE_NAMES.join(", ")}.
 Use run for a single checkout or ab for alternating launches. Both checkouts need the probe.
 The release bundle uses optimized iOS Hermes bytecode in the dev client. Use dev for render counts.`,

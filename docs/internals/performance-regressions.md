@@ -209,15 +209,15 @@ spread and writes a floor per metric, and which are too noisy to gate on; pass i
 ## Mobile switch metrics
 
 `mobile:metrics` is the mobile counterpart of `report:client`, built on [mobile:behavior](../../scripts/mobile-behavior/README.md)'s stack: a
-dedicated iOS simulator or Android emulator, a server whose only provider is the scripted `evalbot`, a Metro serving the
+Simlock iOS simulator, a server whose only provider is the scripted `evalbot`, a Metro serving the
 checkout with the behavior probe, and the shared 40-file branch with its pull request on the
 fake GitHub. Every step is a real tap, swipe or typed string through agent-device inside a
 probe window that records the app's touches, React commits, the commit that first shows the target
 thread's rows, composer keys, and JS and UI frames.
 
-Start with `vp run mobile:metrics run --device-target <file> --cases switch-short,thread-row-settings`.
+Start with `vp run mobile:metrics run --cases switch-short,thread-row-settings` on a [Simlock pool](testing.md#mobile-device-checks).
 
-- `--build dev` (default) runs the development bundle:
+- The pool installs only the dev client. `--build dev` (default) runs the development bundle:
   commit and render counts (`--renders`) and A/B differences are representative, absolute times
   are not. `--build release` runs the production bundle as `hermesc -O` bytecode on that same
   client ([release-bytecode.ts](../../scripts/mobile-behavior/release-bytecode.ts)), with the

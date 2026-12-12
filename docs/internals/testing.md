@@ -50,9 +50,10 @@ Rules for writing tests, and for asking for them in review.
 
 ## Scenarios
 
-Scenarios are [e2e](https://e2e.com/docs) tests in [`scripts/scenarios`](../../scripts/scenarios) (`*.e2e.ts`) that drive the real app (server, HTTP/WS, web browser, iOS simulator or Android emulator) using the free `Replay (dev)` agent. Use one as real-app proof for a user-reproducible bug fix:
+Scenarios are [e2e](https://e2e.com/docs) tests in [`scripts/scenarios`](../../scripts/scenarios) (`*.e2e.ts`) that drive the real app (server, HTTP/WS, web browser, pooled iOS simulator or Android emulator) using the free `Replay (dev)` agent. Use one as real-app proof for a user-reproducible bug fix:
 
 ```sh
+vp run scenarios                                                  # run all configured targets
 vp run scenarios --target web                                     # every web scenario
 vp run scenarios:prove scripts/scenarios/<name>.e2e.ts --base main
 vp run scenarios:prove scripts/scenarios/<name>.e2e.ts --base main --target android   # a native scenario on Android
@@ -62,13 +63,25 @@ vp run scenarios:prove scripts/scenarios/<name>.e2e.ts --base main --target andr
 - In web scenarios, navigate directly with `supaterm.open(thread)` or `supaterm.open("/settings/...")` unless the scenario exercises sidebar navigation.
 - Put `expect` assertions only on the behavior the bug breaks, and take `app.screenshot("label")` where the bug shows so `scenarios:prove` pairs base and head captures. Never call `agent.act` or `agent.assert` (no model is configured).
 - The app starts with a minimal environment (`PATH`, `HOME`, temp directory). Pass more with `SUPATERM_SCENARIO_INHERIT_ENV='VAR,PREFIX_*'`. Run one scenario run at a time per checkout, and never edit `scripts/e2e.config.ts` during a run: its workers reload it and stop.
-- The `ios` and `android` targets exist only when `SUPATERM_SCENARIO_IOS_DEVICE` or `SUPATERM_SCENARIO_ANDROID_DEVICE` names a device (simulator UDID or name, emulator serial). A run reinstalls the dev app there and resets the iOS simulator's keychain, so give scenarios a simulator and an emulator of their own. The first run builds the dev client if `vp run mobile:install` has not cached it.
+- The `ios` and `android` targets lease an iPhone 18 Pro and a Pixel 10 Pro from [Simlock](#mobile-device-checks). Without a pool, only explicitly configured native targets run. To use a dedicated device instead, set `SUPATERM_SCENARIO_IOS_DEVICE` (simulator UDID or name) or `SUPATERM_SCENARIO_ANDROID_DEVICE` (emulator serial). A run reinstalls the dev app there and resets the iOS simulator's keychain, so give scenarios a simulator and an emulator of their own. The first run builds the dev client if `vp run mobile:install` has not cached it.
 - `scenarios:prove` exits `0` only when the test fails on base and passes on head (`1` did not prove, `2` the app did not start, `3` the scenario stopped before its assertion). `--upload-command` takes any command that prints one URL per line for the captures it is given.
 - Scenarios cannot cover desktop shell/IPC, provider-specific protocol behavior (replay speaks generic ACP), or timing/perf regressions.
 
 ## Mobile device checks
 
-Use a dedicated simulator or emulator. Open it in Supaterm's Device
+With a local Simlock worker, run `simlock daemon start`. The runners read
+`~/.simlock/agent-device-profile.json`. For a remote pool, set `SIMLOCK_AGENT_DEVICE_URL`
+(`<gateway>/v1/agent-device`), `AGENT_DEVICE_DAEMON_AUTH_TOKEN` and
+`SUPATERM_SIMLOCK_HOST` (the address the devices use to reach this checkout).
+
+```sh
+vp run mobile:e2e                    # layout on each device profile except pending ones
+vp run mobile:e2e --pose ipad-13-portrait
+vp run mobile:behavior               # iPhone and iPad in parallel
+vp run mobile:metrics run            # benchmark interactions on an iPhone
+```
+
+To use a dedicated simulator or emulator instead, open it in Supaterm's Device
 panel and save the returned `agentDevice` object, including `command` and `targetArgs`, to a
 private JSON file outside the repository. The file belongs to that open session. Keep the
 session open until the command finishes.
@@ -81,12 +94,12 @@ vp run mobile:behavior --device-target <file> --case control-send-reaches-server
 The seeded layout run and the iOS behavior suite start an isolated server, Metro and a scripted
 provider. Test bundles use separate storage for connections and drafts. They remove their test
 connection on exit. Run one command per device at a time from the same checkout.
-On an ARM Android emulator pass `--abi arm64-v8a`. The layout check needs a visible software
+On an attached ARM Android emulator pass `--abi arm64-v8a`. The layout check needs a visible software
 keyboard. Start a fresh session if an earlier run activated a headless test keyboard.
 For a remote device, pass `--host` with an address it can use to reach the checkout.
 
 Use `mobile:e2e --list` to choose a generic viewport or a named device profile. A generic
-viewport checks the current dimensions and leaves device settings alone. Named profiles
+viewport checks the current dimensions and leaves device settings alone. Pooled runs seed each profile. With `--device-target`, named profiles
 require `--seed` and a dedicated matching simulator or emulator. They change appearance,
 text size, orientation and, on foldables, fold state. Tablet and foldable journeys change
 layout again while Usage is open. Add `--record` to measure tab transitions. For a prepared

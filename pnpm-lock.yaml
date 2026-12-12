@@ -262,6 +262,7 @@ catalogs:
       version: 11.0.5
 
 overrides:
+  '@e2e-dev/mobile@0.12.6>agent-device': 0.22.0
   react-native-image-viewing: 0.2.2
   '@react-native/normalize-colors': 0.88.1
   '@exodus/bytes': 1.15.1
@@ -7581,16 +7582,6 @@ packages:
     engines: {node: '>=18.18'}
     hasBin: true
 
-  agent-device@0.21.36:
-    resolution: {integrity: sha512-aG88WlEHjFc/OEBQC7AJg+2LfNoVT/ogxnnzIUYUEgafdiTvBaA+X6uQ2wNmpp2ZrHLy8QIXoEOyc3NEZgJCpQ==}
-    engines: {node: '>=22.12'}
-    hasBin: true
-    peerDependencies:
-      ai: ^6.0.0 || ^7.0.0
-    peerDependenciesMeta:
-      ai:
-        optional: true
-
   agent-device@0.22.0:
     resolution: {integrity: sha512-NFcWfsypSHlH1uZ7AejwtC5RLzmYTHyvPoqNezdgr5ONB/tie5ZeFni8Di5ZXkKSMf0EegM8BnjkcUercghngg==}
     engines: {node: '>=22.12'}
@@ -13556,7 +13547,7 @@ snapshots:
   '@e2e-dev/mobile@0.12.6(e2e@0.24.0)':
     dependencies:
       '@types/pngjs': 6.0.5
-      agent-device: 0.21.36
+      agent-device: 0.22.0
       e2e: 0.24.0
       pngjs: 7.0.0
       zod: 4.6.7
@@ -17315,8 +17306,6 @@ snapshots:
   agent-base@7.1.4: {}
 
   agent-cli-detector@0.1.7: {}
-
-  agent-device@0.21.36: {}
 
   agent-device@0.22.0: {}
 

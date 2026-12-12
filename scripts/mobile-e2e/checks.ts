@@ -112,6 +112,7 @@ export const APP_ID = "com.supaterm.mobile.dev";
 const appOwned = (node: SnapshotNode, snapshot: Snapshot) =>
   !node.systemBar &&
   !node.keyboardOwned &&
+  node.role !== "UIAccessibilityElementKBKey" &&
   node.visibleToUser !== false &&
   (!node.bundleId || node.bundleId === (snapshot.appBundleId ?? APP_ID));
 

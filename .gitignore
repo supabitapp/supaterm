@@ -37,6 +37,8 @@ artifacts/app-store/captures/
 artifacts/app-store/screenshots/
 artifacts/app-store/fastlane/
 scripts/.e2e/
+scripts/recording-*.gesture-telemetry.json
+scripts/video.part-*.mp4
 apps/mobile/vendor/bundle/
 apps/mobile/.bundle/
 apps/mobile/fastlane/report.xml

@@ -5,7 +5,7 @@ import * as Schema from "effect/Schema";
 import { Flag } from "effect/cli";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import { run } from "../scenarios/shell.ts";
-import { DeviceError } from "./device.ts";
+import { APP_ID, DeviceError } from "./device.ts";
 
 export const deviceTargetFlag = Flag.String("device-target").pipe(
   Flag.withDescription(
@@ -59,12 +59,85 @@ export function boundPlatform(target: DeviceTarget) {
 
 export const shellArg = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
 
+export const androidAbi = Effect.map(HostProcess.Architecture, (arch) =>
+  arch === "arm64" ? ("arm64-v8a" as const) : ("x86_64" as const),
+);
+
+export function deviceEnvAllowed(name: string) {
+  if (name.startsWith("E2E_AGENT_DEVICE_POOL_")) return false;
+  return ![
+    "AGENT_DEVICE_DAEMON_AUTH_TOKEN",
+    "SIMLOCK_AGENT_DEVICE_URL",
+    "E2E_AGENT_DEVICE_POOL_",
+  ].some((key) => (name.endsWith("*") ? key.startsWith(name.slice(0, -1)) : key === name));
+}
+
+const preparedClients = new Map<string, string>();
+const clientKey = (checkout: string, platform: "ios" | "android", abi: string) =>
+  `${checkout}/${platform === "ios" ? platform : `android-${abi}`}`;
+
+const decodePrepared = Schema.decodeUnknownEffect(
+  Schema.fromJsonString(Schema.Struct({ fingerprint: Schema.String })),
+);
+
+/** Builds the dev client for the checkout's native code on a cache miss and returns its path. */
+export const prepareDevClient = Effect.fn("mobileBehavior.prepareDevClient")(function* (
+  platform: "ios" | "android",
+  checkout?: string,
+  requestedAbi?: string,
+) {
+  const path = yield* Path.Path;
+  const abi = requestedAbi ?? (yield* androidAbi);
+  const cwd = path.resolve(
+    checkout ?? (yield* path.fromFileUrl(new URL("../../", import.meta.url))),
+  );
+  const environment = yield* HostProcess.Environment;
+  const prepared = yield* run(
+    yield* HostProcess.ExecutablePath,
+    [
+      "scripts/mobile-native-client.ts",
+      "ensure",
+      platform,
+      "--prepare",
+      ...(platform === "android" ? ["--abi", abi] : []),
+    ],
+    {
+      cwd,
+      echo: true,
+      env: Object.fromEntries(
+        Object.entries(environment).filter(([name]) => deviceEnvAllowed(name)),
+      ),
+    },
+  );
+  const { fingerprint } = yield* decodePrepared(prepared.stdout.trim().split("\n").at(-1) ?? "");
+  const artifacts = path.join(
+    yield* HostProcess.HomeDirectory,
+    ".cache/supaterm/native-clients/artifacts",
+  );
+  const client =
+    platform === "ios"
+      ? path.join(artifacts, "ios/development", fingerprint, "SupatermDev.app")
+      : path.join(artifacts, `android/development-${abi}`, fingerprint, "app-debug.apk");
+  preparedClients.set(clientKey(cwd, platform, abi), client);
+  return client;
+});
+
 export const installClient = Effect.fn("mobileBehavior.installClient")(function* (
   checkout: string,
   platform: "ios" | "android",
   abi: "x86_64" | "arm64-v8a",
   target: DeviceTarget,
 ) {
+  const client = preparedClients.get(clientKey(checkout, platform, abi));
+  if (client) {
+    yield* run(target.command, ["install", APP_ID, client, ...target.targetArgs]).pipe(
+      Effect.mapError(
+        (cause) =>
+          new DeviceError({ message: `Failed to install the prepared ${platform} client.`, cause }),
+      ),
+    );
+    return;
+  }
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const dir = yield* fs.makeTempDirectoryScoped();

@@ -19,7 +19,11 @@ export interface Profile {
   readonly landscape?: boolean;
   readonly fold?: "closed" | "open";
   readonly textSize?: "accessibility-large";
+  readonly pending?: string;
 }
+
+const duoPending =
+  "agent-device alert accept cannot see the iOS open-link prompt on the iPhone Duo, so the app never launches";
 
 const profiles: readonly Profile[] = [
   {
@@ -43,6 +47,7 @@ const profiles: readonly Profile[] = [
     form: "phone",
     appearance: "light",
     fold: "closed",
+    pending: duoPending,
   },
   {
     id: "iphone-duo-unfolded",
@@ -51,6 +56,7 @@ const profiles: readonly Profile[] = [
     form: "tablet",
     appearance: "dark",
     fold: "open",
+    pending: duoPending,
   },
   {
     id: "ipad-13-portrait",
@@ -135,7 +141,7 @@ const viewports = (["ios", "android"] as const).flatMap((platform) =>
   sizes.map((size) => ({
     id: `${platform}-${size.id}`,
     platform,
-    description: `${size.description} ${unitForPlatform(platform)}`,
+    description: `${size.description} ${unitForPlatform(platform)} (requires --device-target)`,
   })),
 );
 
@@ -151,7 +157,7 @@ export const POSES: readonly Pose[] = [
       profile.landscape ? "landscape" : "portrait",
       profile.textSize,
       profile.fold,
-      "(requires --seed)",
+      profile.pending && `(pending: ${profile.pending})`,
     ]
       .filter(Boolean)
       .join(" · "),

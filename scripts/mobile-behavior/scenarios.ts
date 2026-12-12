@@ -527,9 +527,7 @@ export const SCENARIOS = {
     const title = `Open me ${(yield* uuid).slice(0, 6)}`;
     const target = yield* ctx.env.launch(title, "Hi. [[eval:reply]]");
     yield* ctx.env.settled(target);
-    const row = yield* waitForRow(ctx, title);
-    yield* Effect.sleep("1 second");
-    yield* ctx.device.press(row);
+    yield* ctx.device.press(yield* waitForRow(ctx, title));
     const after = yield* ctx.device
       .waitFor("the tapped thread", (state) => isThread(state, target))
       .pipe(Effect.option);
@@ -583,12 +581,19 @@ const waitForRow = Effect.fn("scenario.waitForRow")(function* (
   ctx: ScenarioContext,
   title: string,
 ) {
+  let settled = false;
   for (let attempt = 0; attempt < 20; attempt++) {
     const nodes = yield* ctx.device.nodes;
     const row = nodes.find(
       (node) => node.ref && (node.label === title || node.label?.startsWith(`${title}, `)),
     );
-    if (row?.ref) return `@${row.ref}`;
+    if (row?.ref) {
+      if (settled) return `@${row.ref}`;
+      yield* ctx.device.run(["wait", "stable", "500", "10000"]);
+      settled = true;
+      continue;
+    }
+    settled = false;
     if (attempt === 4) yield* ctx.device.run(["scroll", "top"]).pipe(Effect.ignore);
     const shelf = nodes.find((node) => /^\d+ working threads?$/.test(node.label ?? ""));
     const collapsed = (yield* ctx.device.state).homeList?.some(

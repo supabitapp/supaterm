@@ -204,7 +204,7 @@ export async function runJourney(
   await transition(
     "thread",
     () => tap(thread, "fixture thread"),
-    (s) => !!composer(s) && !!thread(s),
+    (s) => !!composer(s) && !!thread(s) && (!compact || !findLabel(s, /^Filter threads$/)),
     (s) => [
       ...composerChecks(s),
       ...(compact

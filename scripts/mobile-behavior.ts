@@ -6,7 +6,7 @@ import * as NodePath from "node:path";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import * as Clock from "effect/Clock";
+import * as Cause from "effect/Cause";
 import * as Console from "effect/Console";
 import * as Schema from "effect/Schema";
 import * as DateTime from "effect/DateTime";
@@ -16,17 +16,21 @@ import { Command, Flag } from "effect/cli";
 
 import { CASES } from "./mobile-behavior/cases.ts";
 import { DeviceError } from "./mobile-behavior/device.ts";
+import { blockingResults, resultsFor, summarize, type SampleRow } from "./mobile-behavior/grade.ts";
+import { leaseDevice, poolHost, requirePool } from "./mobile-behavior/pool.ts";
+import { runCases } from "./mobile-behavior/run.ts";
 import {
-  blockingResults,
-  checkFails,
-  resultsFor,
-  summarize,
-  type SampleRow,
-} from "./mobile-behavior/grade.ts";
-import { SCENARIOS, type ScenarioContext } from "./mobile-behavior/scenarios.ts";
-import { startSession } from "./mobile-behavior/session.ts";
+  defaultHost,
+  deviceTargetFlag,
+  hostFlag,
+  readTarget,
+  prepareDevClient,
+} from "./mobile-behavior/target.ts";
 
-import { defaultHost, deviceTargetFlag, hostFlag, readTarget } from "./mobile-behavior/target.ts";
+const TARGETS = [
+  { id: "iphone-18-pro", device: "iPhone 18 Pro" },
+  { id: "ipad-pro-13", device: "iPad Pro 13-inch (M5)" },
+] as const;
 
 const PositiveInt = Schema.Int.check(Schema.isGreaterThanOrEqualTo(1));
 const decodeRows = (file: string): ReadonlyArray<SampleRow> =>
@@ -39,7 +43,7 @@ const command = Command.make(
   "mobile-behavior",
   {
     list: Flag.Boolean("list").pipe(
-      Flag.withDescription("List behavior cases without a device."),
+      Flag.withDescription("List devices and behavior cases without a pool."),
       Flag.withDefault(false),
     ),
     out: Flag.String("out").pipe(
@@ -48,10 +52,19 @@ const command = Command.make(
       ),
       Flag.optional,
     ),
+    devices: Flag.Literals(
+      "device",
+      TARGETS.map((target) => target.id),
+    ).pipe(
+      Flag.withDescription(
+        "Simlock device to lease. Repeat to select multiple devices. Defaults to both.",
+      ),
+      Flag.atLeast(0),
+    ),
     deviceTarget: deviceTargetFlag.pipe(Flag.optional),
     label: Flag.String("label").pipe(
       Flag.withDescription(
-        "Device label for baseline comparisons. Defaults to the detected device type.",
+        "Baseline label for one device. Defaults to its pool id or the detected device type.",
       ),
       Flag.optional,
     ),
@@ -62,13 +75,14 @@ const command = Command.make(
     ),
     samples: Flag.Int("samples").pipe(Flag.withSchema(PositiveInt), Flag.withDefault(3)),
     baseline: Flag.String("baseline").pipe(
-      Flag.withDescription("results.jsonl from an earlier run to compare against."),
+      Flag.withDescription("Earlier results.jsonl or a pooled run directory to compare against."),
       Flag.optional,
     ),
     host: hostFlag,
   },
   Effect.fn("mobileBehavior.main")(function* (flags) {
     if (flags.list) {
+      for (const target of TARGETS) yield* Console.log(`${target.id}\t${target.device}`);
       for (const test of CASES) yield* Console.log(`${test.id}\t${test.kind}\t${test.experience}`);
       return;
     }
@@ -83,92 +97,138 @@ const command = Command.make(
     if (unknown.length > 0)
       return yield* new DeviceError({ message: `Unknown case id(s): ${unknown.join(", ")}.` });
     if (requested.length === 0) return yield* new DeviceError({ message: "No cases match." });
-    if (Option.isNone(flags.deviceTarget))
-      return yield* new DeviceError({
-        message: "Supply --device-target <file> from device_open, or use --list.",
-      });
-    const target = yield* readTarget(flags.deviceTarget.value);
+    if (Option.isSome(flags.deviceTarget) && flags.devices.length > 0)
+      return yield* new DeviceError({ message: "Use either --device or --device-target." });
+    const targets = TARGETS.filter(
+      (target) => flags.devices.length === 0 || flags.devices.includes(target.id),
+    );
+    if (Option.isNone(flags.deviceTarget) && targets.length > 1 && Option.isSome(flags.label))
+      return yield* new DeviceError({ message: "Select one --device to use --label." });
     const stamp = DateTime.formatIso(yield* DateTime.now).replaceAll(/[:.]/g, "-");
     const out = NodePath.resolve(
       Option.getOrElse(flags.out, () => `.generated/mobile-behavior/${stamp}`),
     );
-    const baseline = Option.map(flags.baseline, (file) => resultsFor(decodeRows(file), CASES));
-    NodeFS.mkdirSync(out, { recursive: true });
-    const startedAt = yield* Clock.currentTimeMillis;
-    const { env, device, longThread, seeded } = yield* startSession({
-      out,
-      host: Option.getOrElse(flags.host, () => defaultHost("ios")),
-      platform: "ios",
-      abi: "x86_64",
-      target,
-      longTurns: flags.longTurns,
+    const baseline = Option.match(flags.baseline, {
+      onNone: () => undefined,
+      onSome: (file) => {
+        const rows = NodeFS.statSync(file).isDirectory()
+          ? targets.flatMap(({ id }) => decodeRows(NodePath.join(file, id, "results.jsonl")))
+          : decodeRows(file);
+        return resultsFor(rows, CASES);
+      },
     });
-    const { deviceType } = yield* device.state;
-    const label = Option.getOrElse(flags.label, () => deviceType);
-    const selected = requested.filter((test) => !test.deviceType || test.deviceType === deviceType);
-    if (Option.isSome(wanted) && selected.length !== requested.length) {
-      const unavailable = requested.filter((test) => !selected.includes(test));
-      return yield* new DeviceError({
-        message: `Cannot run on ${deviceType}: ${unavailable.map((test) => `${test.id} requires ${test.deviceType}`).join(", ")}.`,
-      });
-    }
-    const ctx: ScenarioContext = {
-      env,
-      device,
-      fixtures: { longThread },
-    };
-    const scenarios = [...new Set(selected.map((testCase) => testCase.scenario))];
-    const rows: SampleRow[] = [];
-    const resultsFile = NodeFS.openSync(NodePath.join(out, "results.jsonl"), "w");
-    for (const scenario of scenarios) {
-      const cases = selected.filter((testCase) => testCase.scenario === scenario);
-      for (let sample = 1; sample <= flags.samples; sample++) {
-        const outcome = yield* env.interruptAll().pipe(
-          Effect.andThen(env.archiveAllExcept(longThread)),
-          Effect.andThen(device.reload(seeded)),
-          Effect.andThen(SCENARIOS[scenario](ctx)),
-          Effect.map((metrics) => ({ metrics, error: undefined })),
-          Effect.catch((error) => Effect.succeed({ metrics: {}, error: error.message })),
-          Effect.catchDefect((defect) => Effect.succeed({ metrics: {}, error: String(defect) })),
-        );
-        for (const testCase of cases) {
-          const failures = outcome.error
-            ? []
-            : testCase.checks.flatMap((check) => checkFails(check, outcome.metrics) ?? []);
-          const row: SampleRow = {
-            id: testCase.id,
-            device: label,
-            sample,
-            pass: outcome.error ? null : failures.length === 0,
-            failures,
-            metrics: outcome.metrics,
-            ...(outcome.error ? { error: outcome.error } : {}),
-          };
-          rows.push(row);
-          NodeFS.writeSync(resultsFile, `${JSON.stringify(row)}\n`);
-          yield* Console.error(
-            `${testCase.id} #${sample}: ${row.pass === null ? row.error : row.pass ? "pass" : `FAIL ${failures.join("; ")}`}`,
-          );
-        }
+    if (Option.isNone(flags.deviceTarget) && baseline) {
+      for (const { id } of targets) {
+        const label = Option.getOrElse(flags.label, () => id);
+        if (!baseline.some((row) => row.device === label))
+          return yield* new DeviceError({
+            message: `No baseline for ${label}. Select one --device and use --label to match an earlier run.`,
+          });
       }
     }
-    NodeFS.closeSync(resultsFile);
-    const minutes = Math.round(((yield* Clock.currentTimeMillis) - startedAt) / 60_000);
-    const results = resultsFor(rows, CASES);
-    const summary = summarize({
-      cases: selected,
-      results,
-      ...Option.match(baseline, { onNone: () => ({}), onSome: (rows) => ({ baseline: rows }) }),
-      header: `# Mobile behavior: ${label}\n\n${label}, ${flags.samples} samples per case, ${minutes} min. Cells show pass or FAIL and the key metric's median.`,
+    NodeFS.mkdirSync(out, { recursive: true });
+    const logger = yield* Console.Console;
+    const options = {
+      requested,
+      explicitCases: Option.isSome(wanted),
+      longTurns: flags.longTurns,
+      samples: flags.samples,
+      ...(baseline ? { baseline } : {}),
+    };
+    if (Option.isSome(flags.deviceTarget)) {
+      const results = yield* runCases({
+        ...options,
+        target: yield* readTarget(flags.deviceTarget.value),
+        directory: out,
+        host: Option.getOrElse(flags.host, () => defaultHost("ios")),
+        label: Option.getOrUndefined(flags.label),
+        onSample: (line) => logger.error(line),
+      });
+      yield* Console.log(out);
+      if (blockingResults(results, CASES).length > 0) process.exitCode = 1;
+      return;
+    }
+
+    yield* requirePool;
+    yield* prepareDevClient("ios");
+
+    const runTarget = Effect.fn("mobileBehavior.runTarget")(function* ({
+      id,
+      device,
+    }: (typeof TARGETS)[number]) {
+      const directory = NodePath.join(out, id);
+      NodeFS.mkdirSync(directory, { recursive: true });
+      const transcript = NodePath.join(directory, "run.log");
+      NodeFS.writeFileSync(transcript, "");
+      const write = (line: string) => NodeFS.appendFileSync(transcript, `${line}\n`);
+      return yield* leaseDevice("ios", device).pipe(
+        Effect.flatMap((target) =>
+          runCases({
+            ...options,
+            target,
+            directory,
+            host: Option.getOrElse(flags.host, () => poolHost("ios")),
+            label: Option.getOrElse(flags.label, () => id),
+            onSample: (line) => {
+              write(line);
+              logger.error(`[${id}] ${line}`);
+            },
+          }),
+        ),
+        Effect.scoped,
+        Effect.provideService(Console.Console, {
+          ...logger,
+          log: write,
+          error: write,
+        }),
+        Effect.matchCause({
+          onSuccess: (results) => ({ results, stopped: [] }),
+          onFailure: (cause) => {
+            write(Cause.pretty(cause));
+            const error = Cause.squash(cause);
+            return {
+              results: [],
+              stopped: [{ id, error: error instanceof Error ? error.message : String(error) }],
+            };
+          },
+        }),
+      );
     });
-    NodeFS.writeFileSync(NodePath.join(out, "summary.md"), summary);
-    yield* Console.log(summary);
-    yield* Console.log(out);
-    if (blockingResults(results, CASES).length > 0) process.exitCode = 1;
+    const runs = yield* Effect.forEach(targets, runTarget, { concurrency: "unbounded" });
+    const results = runs.flatMap((entry) => entry.results);
+    const stopped = runs.flatMap((entry) => entry.stopped);
+    const summary = summarize({
+      cases: CASES,
+      results,
+      ...(baseline ? { baseline } : {}),
+      header: [
+        `# Mobile behavior · ${stamp}`,
+        "",
+        "Cells show pass or FAIL, passed/samples, and the key metric's median. `bad` cases reproduce known bugs and are expected to fail until they are fixed.",
+        ...stopped.map((entry) => `\n**${entry.id} did not finish:** ${entry.error}`),
+      ].join("\n"),
+    });
+    const summaryFile = NodePath.join(out, "summary.md");
+    NodeFS.writeFileSync(summaryFile, summary);
+    const blocking = blockingResults(results, CASES);
+    for (const result of blocking)
+      yield* Console.error(
+        `[${result.device}] ${result.id}: ${result.pass === null ? "incomplete" : "FAIL"}`,
+      );
+    for (const entry of stopped) yield* Console.error(`[${entry.id}] ${entry.error}`);
+    yield* Console.log(
+      JSON.stringify({
+        summary: summaryFile,
+        cases: results.length,
+        blocking: blocking.length,
+        stopped: stopped.length,
+      }),
+    );
+    if (blocking.length || stopped.length) process.exitCode = 1;
   }, Effect.scoped),
 ).pipe(
   Command.withDescription(
-    "Check mobile behavior on an iOS simulator with scripted, no-cost turns.",
+    "Check mobile behavior on Simlock iOS simulators or one attached device with scripted, no-cost turns.",
   ),
 );
 

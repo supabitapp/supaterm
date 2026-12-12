@@ -55,7 +55,14 @@ export class Device {
   readonly command: string;
   readonly targetArgs: readonly string[];
   readonly platform: AuditPlatform;
-  constructor(command: string, targetArgs: readonly string[], platform: AuditPlatform) {
+  readonly leasedModel: string | undefined;
+  constructor(
+    command: string,
+    targetArgs: readonly string[],
+    platform: AuditPlatform,
+    leasedModel?: string,
+  ) {
+    this.leasedModel = leasedModel;
     this.command = command;
     this.targetArgs = targetArgs;
     this.platform = platform;
@@ -94,7 +101,9 @@ export class Device {
     const { device } = decodeCapabilities((await this.agent("capabilities")).data);
     if (
       !["simulator", "emulator"].includes(device.kind) ||
-      ![device.name, device.model ?? ""].some((name) => matchesDevice(name, profile.device))
+      !(this.leasedModel ? [this.leasedModel] : [device.name, device.model ?? ""]).some((name) =>
+        matchesDevice(name, profile.device),
+      )
     ) {
       throw new Error(
         `Expected a dedicated ${profile.device} simulator or emulator, got ${device.name} (${device.kind})`,
