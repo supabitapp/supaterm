@@ -36,6 +36,7 @@ const mocks = vi.hoisted(() => ({
   cloudVoiceCapable: new Set<string>(),
   canDictate: new Set<string>(),
   canManage: true,
+  pendingAccess: false,
   prepared: new Map<string, unknown>(),
   clientHostId: null as string | null,
   statusRequests: [] as string[],
@@ -67,6 +68,7 @@ vi.mock("../components/sidebar/mainAppLocation", () => ({
   useCloseAppModal: () => () => Promise.resolve(),
 }));
 vi.mock("../state/session", () => ({
+  useEnvironmentScopeDenied: (id: string) => !mocks.pendingAccess && !mocks.canDictate.has(id),
   useEnvironmentScope: (id: string, scope: string) =>
     scope === "settings:write" ? mocks.canManage : mocks.canDictate.has(id),
   readEnvironmentScope: (id: string, scope: string) =>
@@ -234,6 +236,7 @@ function setup(options: { readonly destination?: string | null } = {}) {
   chooseTranscriptCleanup(false);
   mocks.clientHostId = "primary-env";
   mocks.canManage = true;
+  mocks.pendingAccess = false;
   mocks.connected = new Set(["primary-env", THREAD_ENV, "env-a", "env-b"]);
   mocks.voiceCapable = new Set(["primary-env", THREAD_ENV, "env-a", "env-b"]);
   mocks.cloudVoiceCapable.clear();
@@ -390,6 +393,34 @@ it("leaves model installation to an admin without settings access", async () => 
     .element(page.getByRole("button", { name: "Needs an admin to download" }))
     .toBeDisabled();
 });
+
+it.each(["allowed", "denied"])(
+  "waits for local access before offering first use (%s)",
+  async (access) => {
+    setup();
+    mocks.pendingAccess = true;
+    mocks.canDictate.delete("primary-env");
+    await using screen = await render(<Probe />);
+    expect(mocks.voice.available).toBe(false);
+    await act(() => mocks.voice.start());
+    expect(screen.router?.state.location.pathname).toBe("/");
+    expectNoAudioSent();
+
+    mocks.pendingAccess = false;
+    if (access === "allowed") mocks.canDictate.add("primary-env");
+    await screen.rerender(<Probe />);
+    expect(mocks.voice.available).toBe(true);
+    await act(() => mocks.voice.start());
+    if (access === "denied") {
+      expect(screen.router?.state.location.pathname).toBe("/settings/voice");
+      expectNoAudioSent();
+    } else {
+      expect(mocks.voice.state.phase).toBe("recording");
+      await act(() => mocks.voice.stop());
+      expect(mocks.transcribeCalls).toEqual(["primary-env"]);
+    }
+  },
+);
 
 it("starts and stops the first held shortcut on a ready local host", async () => {
   setup();

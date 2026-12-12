@@ -39,7 +39,12 @@ import {
   useEnvironmentSettings,
 } from "../hooks/useSettings";
 import { useClientHostEnvironmentId, useEnvironment } from "../state/environments";
-import { readEnvironmentScope, useEnvironmentScope, usePreparedConnection } from "../state/session";
+import {
+  readEnvironmentScope,
+  useEnvironmentScope,
+  useEnvironmentScopeDenied,
+  usePreparedConnection,
+} from "../state/session";
 import type { OutboxVoice } from "../state/threadOutboxSchema";
 import { useAppleSpeechLocales } from "./appleSpeech";
 import { preferredSpeechLanguages } from "./preferredSpeechLanguages";
@@ -150,6 +155,7 @@ export function useVoiceTranscriptionDestination() {
   const environment = useEnvironment(candidateId);
   const connection = Option.getOrNull(usePreparedConnection(candidateId));
   const canDictate = useEnvironmentScope(candidateId, AuthOrchestrationOperateScope);
+  const localDenied = useEnvironmentScopeDenied(localHost, AuthOrchestrationOperateScope);
   const cloud = grant?.destination.kind === "cloud" ? grant.destination : undefined;
   const provider = cloud?.provider;
   const model = cloud?.provider === "openrouter" ? cloud.model : undefined;
@@ -158,9 +164,14 @@ export function useVoiceTranscriptionDestination() {
       provider ? "cloudVoiceTranscription" : "voiceTranscription"
     ] === true;
   const prepared = supported && canDictate ? connection : null;
+  const firstRunSetup =
+    localHost && connection && supported && !localDenied
+      ? canDictate
+        ? ({ kind: "local", host: localHost } as const)
+        : ({ kind: "pending" } as const)
+      : ({ kind: "settings" } as const);
   return {
-    ...(hydrated && choice === null ? { offerFirstRunSetup: true } : {}),
-    ...(prepared && localHost ? { localDefault: localHost } : {}),
+    ...(hydrated && choice === null ? { firstRunSetup } : {}),
     ...(hydrated && grant ? { audioDestination: grant.destination } : {}),
     environmentId,
     ...(device ? { device: true, onDevice: appleSpeechAvailable } : {}),
@@ -182,7 +193,8 @@ export function useEnvironmentSpeechInput(input: HookInput) {
   const navigate = useNavigate();
   const destination = useVoiceTranscriptionDestination();
   const prepared = destination.prepared;
-  const canOpenSettings = destination.offerFirstRunSetup && input.canNavigateToSettings !== false;
+  const firstRun = destination.firstRunSetup;
+  const canOpenSettings = firstRun?.kind === "settings" && input.canNavigateToSettings !== false;
   const onDevice = destination.onDevice === true;
   const grantId = destination.grantId;
   const cloudProvider = destination.cloudProvider;
@@ -541,9 +553,8 @@ export function useEnvironmentSpeechInput(input: HookInput) {
     // The start cue plays after the microphone opens, outside this gesture.
     void unlock();
     if (grantId) return startGranted();
-    const host = destination.localDefault;
-    if (host) {
-      const id = flushSync(() => chooseFirstLocalDestination(host));
+    if (firstRun?.kind === "local") {
+      const id = flushSync(() => chooseFirstLocalDestination(firstRun.host));
       if (id) return startGranted(id);
     }
     if (canOpenSettings)
@@ -566,7 +577,7 @@ export function useEnvironmentSpeechInput(input: HookInput) {
 
   const destinationReady =
     grantId === null
-      ? Boolean(destination.localDefault || canOpenSettings)
+      ? firstRun?.kind === "local" || canOpenSettings
       : onDevice ||
         (prepared !== null &&
           (cloudProvider !== undefined ||
