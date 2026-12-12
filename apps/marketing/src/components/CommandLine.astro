@@ -60,6 +60,16 @@ const { command, class: className, ...rest } = Astro.props;
 </script>
 
 <style>
+  .command-line[hidden] { display: none; }
+
+  .command-line::before {
+    content: "$";
+    font: 500 14px var(--font-mono);
+    color: var(--accent);
+    margin-right: 6px;
+    user-select: none;
+  }
+
   .command-line {
     align-self: flex-start;
     display: flex;
@@ -67,17 +77,18 @@ const { command, class: className, ...rest } = Astro.props;
     gap: 0.25rem;
     max-width: 100%;
     padding: 0.25rem 0.25rem 0.25rem 0.9rem;
-    border-radius: 10px;
+    border-radius: 5px;
     border: 1px solid var(--border-strong);
-    background: rgb(184 197 255 / 5%);
+    background: var(--panel);
   }
 
   .command-text {
     min-width: 0;
     overflow-x: auto;
-    white-space: pre;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
     font-family: var(--font-mono);
-    font-size: 0.85rem;
+    font-size: clamp(12px, 1vw, 15px);
     line-height: 1.5;
     color: var(--fg);
     scrollbar-width: thin;
@@ -98,8 +109,9 @@ const { command, class: className, ...rest } = Astro.props;
     display: grid;
     place-items: center;
     flex-shrink: 0;
-    width: 34px;
-    height: 34px;
+    margin-left: auto;
+    width: 44px;
+    height: 44px;
     border-radius: 6px;
     color: var(--fg-dim);
     transition-property: color, background-color, transform;
@@ -107,13 +119,10 @@ const { command, class: className, ...rest } = Astro.props;
     transition-timing-function: ease-out;
   }
 
-  .command-copy::before {
-    content: "";
-    position: absolute;
-    inset: -5px;
+  @media (hover: hover) and (pointer: fine) {
+    .command-copy:hover { background: var(--border); color: var(--accent); }
   }
 
-  .command-copy:hover,
   .command-copy[data-copied] {
     color: var(--fg);
     background-color: rgba(255, 255, 255, 0.08);
@@ -129,8 +138,8 @@ const { command, class: className, ...rest } = Astro.props;
 
   .command-icon {
     grid-area: 1 / 1;
-    width: 15px;
-    height: 15px;
+    width: 18px;
+    height: 18px;
     transition-property: opacity, transform;
     transition-duration: 150ms;
     transition-timing-function: ease-out;
