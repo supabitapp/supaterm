@@ -214,6 +214,7 @@ function FontSmoothingRow() {
       }
       control={
         <Switch
+          hitArea="comfortable"
           checked={settings.fontSmoothing}
           onCheckedChange={(checked) => updateSettings({ fontSmoothing: Boolean(checked) })}
           aria-label={gt`Font smoothing`}
@@ -242,6 +243,7 @@ function WordWrapRow() {
       }
       control={
         <Switch
+          hitArea="comfortable"
           checked={settings.wordWrap}
           onCheckedChange={(checked) => updateSettings({ wordWrap: Boolean(checked) })}
           aria-label={gt`Wrap code, diffs, and file previews by default`}
@@ -319,6 +321,7 @@ export function TypographySection() {
         <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-muted-foreground">
           <T>Advanced</T>
           <Switch
+            hitArea="comfortable"
             checked={showAdvanced}
             onCheckedChange={(checked) => setAdvanced(Boolean(checked))}
             aria-label={gt`Show advanced typography settings`}
@@ -441,12 +444,11 @@ function FontFamilySettingsRow({
       />
     ) : (
       <Input
-        size="sm"
+        size="comfortable"
         aria-label={`${title} family`}
         aria-invalid={draftPending || undefined}
         autoCapitalize="off"
         autoComplete="off"
-        className="min-w-0 flex-1"
         maxLength={200}
         onFocus={() => {
           setInputFocused(true);
@@ -493,8 +495,8 @@ function FontFamilySettingsRow({
       />
     );
   const control = (
-    <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto @min-[32rem]/settings-row:flex-nowrap">
-      <div className="min-w-36 flex-1 sm:w-44 sm:flex-none">{familyControl}</div>
+    <div className="grid w-full grid-cols-[minmax(0,1fr)_5.5rem] gap-2 tabular-nums @max-[13rem]/settings-row:grid-cols-1 @min-[32rem]/settings-row:w-72">
+      {familyControl}
       <Select
         value={String(size.value)}
         onValueChange={(next) => {
@@ -505,7 +507,7 @@ function FontFamilySettingsRow({
           }
         }}
       >
-        <SelectTrigger size="sm" className="w-22 shrink-0" aria-label={size.label}>
+        <SelectTrigger size="comfortable" className="min-w-0!" aria-label={size.label}>
           <SelectValue>{size.value} px</SelectValue>
         </SelectTrigger>
         <SelectPopup align="end" alignItemWithTrigger={false}>

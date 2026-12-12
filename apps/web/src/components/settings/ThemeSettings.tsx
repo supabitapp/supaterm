@@ -256,7 +256,7 @@ export function ThemeLibrary({
 
   const renderWireframe = (mode: ThemeMode) => (
     <ThemeWireframe
-      className="h-24"
+      className="h-[clamp(3rem,15cqw,6rem)]"
       panes={
         mode === "system"
           ? [
@@ -269,7 +269,11 @@ export function ThemeLibrary({
   );
 
   const renderModeTiles = () => (
-    <div aria-label={gt`Appearance mode`} className="grid w-full grid-cols-3 gap-2" role="group">
+    <div
+      aria-label={gt`Appearance mode`}
+      className="@container/modes grid w-full grid-cols-3 gap-2"
+      role="group"
+    >
       {(["system", "light", "dark"] as const).map((mode) => {
         const isActive = appearanceMode === mode;
         return (
@@ -283,24 +287,29 @@ export function ThemeLibrary({
             }
             aria-pressed={isActive}
             className={cn(
-              "flex cursor-pointer flex-col items-stretch gap-1.5 rounded-xl border p-2 outline-none transition-colors focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-ring",
+              "flex min-w-0 cursor-pointer flex-col items-stretch gap-1.5 rounded-xl border p-2 outline-none transition-colors focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-4 focus-visible:outline-ring @max-[24rem]/modes:px-1",
               isActive
-                ? "border-transparent bg-accent/30 forced-colors:bg-[Highlight]"
-                : "border-border/70 bg-card/60 hover:bg-accent/10",
+                ? "border-ring bg-accent/30 forced-colors:bg-[Highlight]"
+                : "border-border/70 bg-card/60 hover:border-ring/60 hover:bg-accent/30",
             )}
             key={mode}
-            style={isActive ? { boxShadow: "inset 0 0 0 1px var(--ring)" } : undefined}
             onClick={() => setMode(mode)}
             type="button"
           >
             {renderWireframe(mode)}
             <span
               className={cn(
-                "flex items-center justify-center text-xs font-medium",
+                "relative text-center text-xs font-medium wrap-anywhere @min-[24rem]/modes:px-4",
                 isActive ? "text-foreground" : "text-muted-foreground",
               )}
             >
               {mode === "system" ? gt`System` : mode === "light" ? gt`Light` : gt`Dark`}
+              {isActive ? (
+                <CheckIcon
+                  aria-hidden
+                  className="absolute end-0 top-1/2 size-3.5 -translate-y-1/2 @max-[24rem]/modes:hidden"
+                />
+              ) : null}
             </span>
           </button>
         );
@@ -324,8 +333,11 @@ export function ThemeLibrary({
     ];
     const selectedIsCustom = selected !== null && isCustomTheme(selected.id);
     return (
-      <div className="flex min-w-0 items-center gap-2 px-3 py-2.5 sm:px-4">
-        <label className="w-9 shrink-0 text-sm font-medium" htmlFor={`${pickerId}-${appearance}`}>
+      <div className="col-span-full grid min-w-0 grid-cols-subgrid items-center gap-2 px-3 py-2.5 sm:px-4 @max-[20rem]/theme-pickers:gap-1 @max-[20rem]/theme-pickers:px-2 @min-[40rem]/theme-pickers:col-span-1 @min-[40rem]/theme-pickers:flex">
+        <label
+          className="min-w-9 shrink-0 text-sm font-medium"
+          htmlFor={`${pickerId}-${appearance}`}
+        >
           {appearanceLabel}
           <span className="sr-only">
             {" "}
@@ -472,7 +484,7 @@ export function ThemeLibrary({
           </div>
         </div>
         <SettingsGroup divided={false} className="@container/theme-pickers">
-          <div className="grid divide-y divide-border/50 @min-[40rem]/theme-pickers:grid-cols-2 @min-[40rem]/theme-pickers:divide-x @min-[40rem]/theme-pickers:divide-y-0">
+          <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] divide-y divide-border/50 @min-[40rem]/theme-pickers:grid-cols-2 @min-[40rem]/theme-pickers:divide-x @min-[40rem]/theme-pickers:divide-y-0">
             {renderThemePicker("light")}
             {renderThemePicker("dark")}
           </div>
