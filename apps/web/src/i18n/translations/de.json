@@ -16218,11 +16218,9 @@
   ],
   "0e731b3862330fb5": "Umgebung konnte nicht verknüpft werden",
   "0c2beb684fd0c722": [["label"], " hat nicht geantwortet"],
-  "03b46b514d7a989c": [
-    "Widerrufe „Supaterm · ",
-    ["source"],
-    "“ unter Freigabe & Zugriff von ",
-    ["target"],
+  "8e8484ee04af60dc": [
+    "Widerrufe „Supaterm · …“ unter „Freigabe & Zugriff“ auf ",
+    ["label"],
     ", um die Sitzung auch dort zu beenden."
   ],
   "135dc50eb50cd920": "Verknüpfung konnte nicht vergessen werden",
@@ -16312,7 +16310,7 @@
   ],
   "9e5076c1053ab874": "Auswahl aufheben",
   "cbe87b0ff0470f8e": "Mehrere verknüpfen…",
-  "41a2829acf1b4b06": ["Von ", ["source"]],
+  "ab5c60589dac7af4": ["Von ", ["source"]],
   "e4646a16c0d24ef2": "So funktioniert die Karte",
   "e53a08b8508be90d": "Wähle einen Rechner aus, um ihn zu verwalten.",
   "ab83e8515a739c23": "Ziehe ein Plus auf einen Rechner, um beide zu verknüpfen.",
@@ -16966,14 +16964,18 @@
       }
     ]
   ],
-  "8e3378b526d615f4": "Mehrere verknüpfen…",
   "b550d04490078bda": "Agenten hier können dann auf jedem ausgewählten Rechner Threads starten, ihnen Nachrichten senden und auf sie warten. Jede Verknüpfung erscheint unter „Autorisierte Clients“ in „Freigabe & Zugriff“ des jeweiligen Rechners und kann dort widerrufen werden.",
   "e1c2c3bd84d7bcd7": "Diese App ist mit keinem der ausgewählten Rechner verbunden.",
   "c2553b323479499a": "Diese App kennt keine anderen Rechner. Füge sie zuerst unter „Umgebungen“ hinzu.",
   "18b1d4d42b945b34": "Rechner",
   "03860d65c4052ab5": "Es wird geprüft, welche Rechner bereits verknüpft sind…",
-  "4c5c3401ca374258": "Agenten hier auf deinen anderen Rechnern arbeiten lassen",
-  "6ae265d3fb660da8": "Verknüpfte Umgebungen konnten nicht geladen werden",
+  "a038d8260417dab9": ["Verknüpfungen von ", ["source"], " konnten nicht geladen werden"],
+  "0b6c86f601844b68": "Keine verknüpften Umgebungen",
+  "bfb1bb1181bcf5fe": "Verknüpfe zwei Rechner, damit Agenten auf dem einen auch auf dem anderen arbeiten können.",
+  "9426460c8884b2c5": ["Verknüpfung von ", ["source"], " zu ", ["target"], " vergessen"],
+  "03592c81d5ca3922": "Agenten auf dem linken Rechner können auf dem rechten arbeiten.",
+  "8c1c9c2e21ee461c": "Agenten auf",
+  "21dc8d3db9e0d82c": "Können arbeiten auf",
   "193ef0f7d070bed2": [["via"], " konnte keinen Kopplungscode von ", ["target"], " abrufen"],
   "bd3cdefd7c725f7f": "Gib stattdessen die Adresse und einen Kopplungscode von dort ein.",
   "97f7b4eb0cb13847": [["source"], " und ", ["target"], " in beide Richtungen verknüpft"],
@@ -16994,26 +16996,6 @@
     " können dann auch auf ",
     ["source"],
     " arbeiten."
-  ],
-  "390b19792f7b1601": [
-    ["label"],
-    " vergessen? Agenten hier arbeiten dort nicht mehr, und ihre Sitzung auf ",
-    ["label"],
-    " endet ebenfalls, wenn es antwortet."
-  ],
-  "8e8484ee04af60dc": [
-    "Widerrufe „Supaterm · …“ unter „Freigabe & Zugriff“ auf ",
-    ["label"],
-    ", um die Sitzung auch dort zu beenden."
-  ],
-  "8d2aa0d93fbca2d5": "Agenten hier können auf Rechnern arbeiten, die du verknüpfst. Jede Verknüpfung gilt in eine Richtung.",
-  "a8452b6cce06a0b5": [
-    "Verknüpft von ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "."
   ],
   "130e51beb6cf5aad": "Umgebung verknüpfen",
   "122c3e355699e69d": "Agenten hier können dort dann Threads starten, ihnen Nachrichten senden und auf sie warten. Sie erscheint unter „Autorisierte Clients“ in „Freigabe & Zugriff“ dieser Umgebung und kann dort widerrufen werden.",

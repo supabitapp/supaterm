@@ -1,4 +1,5 @@
 import { linkBackOffer, type LinkBackOffer } from "@supaterm/client-runtime/link-batch";
+import { useLiveRefresh } from "../hooks/useLiveRefresh";
 import { useNowMinute } from "../hooks/useNowMinute";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import {
@@ -33,6 +34,7 @@ import * as DateTime from "effect/DateTime";
 import * as Result from "effect/Result";
 import { Atom } from "effect/reactivity";
 import { useContext, useEffect } from "react";
+import { useMessages } from "gt-react";
 
 import { connectionAtomRuntime } from "../connection/runtime";
 import { appAtomRegistry } from "../rpc/atomRegistry";
@@ -40,7 +42,7 @@ import { environmentAtomList, environmentIdsKey } from "./environmentAtomList";
 import { useEnvironmentIdentities, useEnvironments, usePrimaryEnvironmentId } from "./environments";
 import { mintPairingCodeOn } from "./peerPairingCode";
 import { environmentPresentations } from "./presentation";
-import { useEnvironmentQuery } from "./query";
+import { formatEnvironmentQueryError, useEnvironmentQuery } from "./query";
 import { useEnvironmentsWithScope } from "./session";
 
 export const peerLinkEnvironment = createPeerLinkEnvironmentAtoms(connectionAtomRuntime);
@@ -254,9 +256,54 @@ export async function linkKnownMachine(input: {
     : { _tag: "LinkFailed", failure: squashAtomCommandFailure(result) };
 }
 
-export const peerLinkListsAtom = environmentAtomList("peer-links:lists", (environmentId) =>
+const peerLinkListsAtom = environmentAtomList("peer-links:lists", (environmentId) =>
   peerLinkEnvironment.list({ environmentId, input: {} }),
 );
+
+const linkPermissionsAtom = environmentAtomList(
+  "peer-links:link-permissions",
+  peerLinkEnvironment.link.permissionAtom,
+);
+
+export function usePeerLinkSources(hosts: ReturnType<typeof usePeerLinkHosts>) {
+  const permissions = useAtomValue(
+    linkPermissionsAtom(environmentIdsKey(hosts.map((host) => host.environmentId))),
+  );
+  return hosts.filter((_, index) => permissions[index]);
+}
+
+export function usePeerLinkLists() {
+  const messages = useMessages();
+  const hosts = usePeerLinkHosts();
+  const readable = useEnvironmentsWithScope(hosts, AuthAccessReadScope);
+  const ids = hosts
+    .filter((host) => readable.has(host.environmentId))
+    .map((host) => host.environmentId);
+  const lists = useAtomValue(peerLinkListsAtom(environmentIdsKey(ids)));
+  const registry = useContext(RegistryContext);
+  useLiveRefresh(
+    () => {
+      for (const environmentId of ids) {
+        const list = peerLinkEnvironment.list({ environmentId, input: {} });
+        if (!registry.get(list).waiting) registry.refresh(list);
+      }
+    },
+    { key: "linked-environments", enabled: ids.length > 0, intervalMs: null, refreshOnShow: true },
+  );
+  const outgoing = (index: number) => {
+    const list = lists[index];
+    if (list?._tag === "Success") return { state: "loaded", links: list.value.links } as const;
+    if (list?._tag === "Failure") {
+      return {
+        state: "error",
+        message: formatEnvironmentQueryError(list.cause, messages),
+      } as const;
+    }
+    return { state: "loading" } as const;
+  };
+  const listByHost = new Map(ids.map((id, index) => [id, outgoing(index)]));
+  return { hosts, listByHost };
+}
 
 export function useLinkThroughRoutes(sourceId: EnvironmentId, enabled: boolean) {
   const { environments } = useEnvironments();

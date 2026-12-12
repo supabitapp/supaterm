@@ -15999,11 +15999,9 @@
   ],
   "0e731b3862330fb5": "Could not link the environment",
   "0c2beb684fd0c722": [["label"], " did not answer"],
-  "03b46b514d7a989c": [
-    "Revoke \"Supaterm · ",
-    ["source"],
-    "\" in ",
-    ["target"],
+  "8e8484ee04af60dc": [
+    "Revoke \"Supaterm · …\" in ",
+    ["label"],
     "'s Sharing & access to end the session there too."
   ],
   "135dc50eb50cd920": "Could not forget the link",
@@ -16093,7 +16091,7 @@
   ],
   "9e5076c1053ab874": "Clear",
   "cbe87b0ff0470f8e": "Link several…",
-  "41a2829acf1b4b06": ["From ", ["source"]],
+  "ab5c60589dac7af4": ["From ", ["source"]],
   "e4646a16c0d24ef2": "How to use the map",
   "e53a08b8508be90d": "Select a machine to manage it.",
   "ab83e8515a739c23": "Drag a plus onto a machine to link them.",
@@ -16743,14 +16741,18 @@
       }
     ]
   ],
-  "8e3378b526d615f4": "Link several…",
   "b550d04490078bda": "Agents here can then launch, message and wait on threads on each machine you pick. Each appears under Authorized clients in that machine's Sharing & access, where it can be revoked.",
   "e1c2c3bd84d7bcd7": "This app is not connected to any of the machines you picked.",
   "c2553b323479499a": "This app knows no other machines. Add them under Environments first.",
   "18b1d4d42b945b34": "Machines",
   "03860d65c4052ab5": "Checking which machines are already linked…",
-  "4c5c3401ca374258": "Let agents here work on your other machines",
-  "6ae265d3fb660da8": "Could not load linked environments",
+  "a038d8260417dab9": ["Could not load links from ", ["source"]],
+  "0b6c86f601844b68": "No linked environments",
+  "bfb1bb1181bcf5fe": "Link two machines so agents on one can work on the other.",
+  "9426460c8884b2c5": ["Forget link from ", ["source"], " to ", ["target"]],
+  "03592c81d5ca3922": "Agents on the left can work on the machine on the right.",
+  "8c1c9c2e21ee461c": "Agents on",
+  "21dc8d3db9e0d82c": "Can work on",
   "193ef0f7d070bed2": [["via"], " could not get a pairing code from ", ["target"]],
   "bd3cdefd7c725f7f": "Enter its address and a pairing code from it instead.",
   "97f7b4eb0cb13847": ["Linked ", ["source"], " and ", ["target"], " both ways"],
@@ -16766,27 +16768,6 @@
   "7347c069d99391c8": "From Sharing & access there, or supaterm pair",
   "6cb06b0b48367329": ["Also link ", ["target"], " back to ", ["source"]],
   "0af6c0790a164197": ["Agents on ", ["target"], " can then work on ", ["source"], " too."],
-  "390b19792f7b1601": [
-    "Forget ",
-    ["label"],
-    "? Agents here stop working there, and their session on ",
-    ["label"],
-    " ends too if it answers."
-  ],
-  "8e8484ee04af60dc": [
-    "Revoke \"Supaterm · …\" in ",
-    ["label"],
-    "'s Sharing & access to end the session there too."
-  ],
-  "8d2aa0d93fbca2d5": "Agents here can work on machines you link. Each link goes one way.",
-  "a8452b6cce06a0b5": [
-    "Linked from ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "."
-  ],
   "130e51beb6cf5aad": "Link an environment",
   "122c3e355699e69d": "Agents here can then launch, message and wait on threads there. It appears under Authorized clients in that environment's Sharing & access, where it can be revoked.",
   "dc9a0b68d101e904": "Already linked. Linking again renews it with the access you pick.",
