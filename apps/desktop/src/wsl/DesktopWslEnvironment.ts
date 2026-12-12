@@ -877,12 +877,12 @@ const copyRuntimeFile = Effect.fn("desktop.wsl.copyRuntimeFile")(function* (
   }
 });
 
-const prepareWslRuntimeImpl = Effect.fn("desktop.wsl.prepareRuntimeImpl")(function* (
+export const prepareWslRuntimeImpl = Effect.fn("desktop.wsl.prepareRuntimeImpl")(function* (
   distro: string | null,
   archive: WslRuntimeArchive,
   supatermHome: string | null,
   windowsToWslPath: DesktopWslEnvironment["Service"]["windowsToWslPath"],
-  environment: DesktopEnvironment.DesktopEnvironment["Service"],
+  environment: Pick<DesktopEnvironment.DesktopEnvironment["Service"], "path" | "clientAssetsDir">,
 ): Effect.fn.Return<
   PrepareWslRuntimeResult,
   never,

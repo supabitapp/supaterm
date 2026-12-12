@@ -1,4 +1,5 @@
 // oxlint-disable effecttsgo/node-builtin-import -- the executed suite runs the generated install script through a real POSIX shell.
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -19,6 +20,7 @@ import {
   buildWslRuntimeInstallScript,
   buildWslRuntimePruneScript,
   buildWslRuntimeProbeScript,
+  prepareWslRuntimeImpl,
   parseResolvedPath,
   parseWslRuntimeRoot,
   windowsToWslPathImpl,
@@ -168,6 +170,7 @@ describe.skipIf(posixShellRunner === null)("WSL runtime install script (executed
       archivePath,
       clientPath,
       archiveSha,
+      clientSha256,
       runtimeId,
       runtimeParent: `${work}/home/.supaterm/wsl-runtime`,
       runtimeRoot: `${work}/home/.supaterm/wsl-runtime/${runtimeId}`,
@@ -177,6 +180,71 @@ describe.skipIf(posixShellRunner === null)("WSL runtime install script (executed
         runShell(installScript(archive, sha, supatermHome)),
     };
   };
+
+  it.live.each(["mounted", "unmounted", "missing client asset"] as const)(
+    "prepares the runtime and removes staging files (%s)",
+    (mode) =>
+      Effect.gen(function* () {
+        const runner = posixShellRunner;
+        assert.isNotNull(runner);
+        const fixture = createFixture();
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const clientAssetsDir = yield* fs.makeTempDirectoryScoped();
+        const windowsPath = path.join(clientAssetsDir, "runtime.tar.gz");
+        if (mode === "unmounted") {
+          const archive = runShell(`base64 < ${sh(fixture.archivePath)}`);
+          assert.strictEqual(archive.status, 0, archive.stderr);
+          yield* fs.writeFile(windowsPath, Buffer.from(archive.stdout, "base64"));
+        }
+        yield* fs.writeFileString(path.join(clientAssetsDir, "index.html"), "web\n");
+        if (mode !== "missing client asset") {
+          yield* fs.makeDirectory(path.join(clientAssetsDir, "assets"));
+          yield* fs.writeFileString(path.join(clientAssetsDir, "assets/bundle.js"), "js\n");
+        }
+
+        const host = yield* ChildProcessSpawner.ChildProcessSpawner;
+        const distro = ChildProcessSpawner.make((command) => {
+          assert(command._tag === "StandardCommand" && command.args[0] === "--exec");
+          return host.spawn(
+            ChildProcess.make(
+              runner.file,
+              [...runner.args, "-c", 'exec "$@"', "wsl", ...command.args.slice(1)],
+              command.options,
+            ),
+          );
+        });
+        const result = yield* prepareWslRuntimeImpl(
+          null,
+          {
+            windowsPath,
+            runtimeId: fixture.runtimeId,
+            files: ["index.html", "assets/bundle.js"],
+            sha256: fixture.archiveSha,
+            clientSha256: fixture.clientSha256,
+          },
+          `${fixture.work}/home/.supaterm`,
+          () =>
+            Effect.succeed(mode === "unmounted" ? Option.none() : Option.some(fixture.archivePath)),
+          { path, clientAssetsDir },
+        ).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, distro));
+
+        if (mode === "missing client asset") {
+          assert(!result.ok);
+          assert.include(result.reason, "bundle.js");
+          assert.strictEqual(runShell(`test ! -e ${sh(fixture.runtimeRoot)}`).status, 0);
+        } else {
+          assert.deepEqual(result, { ok: true, linuxAppRoot: fixture.runtimeRoot });
+          assert.strictEqual(
+            runShell(`cat ${sh(fixture.runtimeRoot)}/client/assets/bundle.js`).stdout,
+            "js\n",
+          );
+        }
+        const stages = runShell(`find ${sh(fixture.runtimeParent)} -name '*.tmp.*'`);
+        assert.strictEqual(stages.status, 0, stages.stderr);
+        assert.strictEqual(stages.stdout, "");
+      }).pipe(Effect.provide(NodeServices.layer)),
+  );
 
   const probeFixture = (fixture: ReturnType<typeof createFixture>) =>
     runShell(
