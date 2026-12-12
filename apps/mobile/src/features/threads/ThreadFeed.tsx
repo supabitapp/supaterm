@@ -2101,6 +2101,7 @@ function renderFeedEntry(
   props: Pick<
     ThreadFeedProps,
     | "environmentId"
+    | "listRef"
     | "onOpenAgents"
     | "onUseArtifactTemplate"
     | "onAnnotateAssistantText"
@@ -2366,6 +2367,13 @@ function renderFeedEntry(
   if (entry.type === "activity-group" && isSecretRequestActivityGroup(entry)) {
     return (
       <SecretRequestCard
+        holdPosition={() => {
+          const list = props.listRef.current;
+          if (!list) return;
+          list.cancelScroll();
+          list.anchorVisibleContent({ key: entry.id });
+          return () => list.cancelScroll();
+        }}
         environmentId={props.environmentId}
         projectedItem={entry.activities[0]!.projectedItem}
         iconColor={iconSubtleColor}
@@ -4859,6 +4867,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             />
           ) : null}
           {renderFeedEntry(info, {
+            listRef,
             userMessageGrouping: info.item.userMessageGrouping,
             formatMessageTime,
             environmentId: props.environmentId,

@@ -25,7 +25,7 @@ import {
   type SecretProviderId,
 } from "@supaterm/contracts";
 import { useRef, useState } from "react";
-import { View, type ColorValue } from "react-native";
+import { Platform, TextInput, View, type ColorValue } from "react-native";
 
 import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
 import { AppText as Text, AppTextInput } from "../../components/ui/AppText";
@@ -47,6 +47,7 @@ export function SecretRequestCard(props: {
   readonly environmentId: EnvironmentId;
   readonly projectedItem: OrchestrationV2ProjectedTurnItem;
   readonly iconColor: ColorValue;
+  readonly holdPosition: () => (() => void) | undefined;
 }) {
   const messages = useMessages();
   const { item, visibility } = props.projectedItem;
@@ -57,6 +58,7 @@ export function SecretRequestCard(props: {
       <PendingSecretRequestForm
         environmentId={props.environmentId}
         item={item}
+        holdPosition={props.holdPosition}
         iconColor={props.iconColor}
       />
     );
@@ -101,6 +103,7 @@ function PendingSecretRequestForm(props: {
   readonly environmentId: EnvironmentId;
   readonly item: SecretRequestItem;
   readonly iconColor: ColorValue;
+  readonly holdPosition: () => (() => void) | undefined;
 }) {
   const messages = useMessages();
   const gt = useGT();
@@ -132,10 +135,16 @@ function PendingSecretRequestForm(props: {
   const [error, setError] = useState<string | null>(null);
   // Submit then a tap can both run before a re-render; this guard is synchronous.
   const inFlight = useRef(false);
+  const releasePosition = useRef<(() => void) | undefined>(undefined);
+  const endSelection = () => {
+    releasePosition.current?.();
+    releasePosition.current = undefined;
+  };
 
   const send = async (reply: SecretRequestReply) => {
     const input = secretRequestAnswerInput(item, reply);
     if (input === null || inFlight.current || !canAnswer) return;
+    endSelection();
     inFlight.current = true;
     setSubmitting(true);
     setError(null);
@@ -174,7 +183,15 @@ function PendingSecretRequestForm(props: {
   const link = secretRequestLink(item);
 
   return (
-    <View className="mb-3 gap-3 rounded-[20px] border border-border bg-card-alt p-4">
+    <View
+      className="mb-3 gap-3 rounded-[20px] border border-border bg-card-alt p-4"
+      onTouchStart={(event) => {
+        if (Platform.OS === "ios" && event.target === TextInput.State.currentlyFocusedInput()) {
+          releasePosition.current = props.holdPosition();
+        }
+      }}
+      onBlur={endSelection}
+    >
       <View className="gap-1">
         <Text className="font-supaterm-bold text-base text-foreground">{item.label}</Text>
         {item.reason.trim() ? (
@@ -260,6 +277,7 @@ function PendingSecretRequestForm(props: {
             )}
             {input.masked ? (
               <SecretTextInput
+                showPasteButton
                 accessibilityLabel={input.label}
                 placeholder={input.placeholder}
                 value={value}
