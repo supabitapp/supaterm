@@ -126,14 +126,14 @@ export function LinkedEnvironmentsSections() {
   const pending = hosts.some((host) => listByHost.get(host.environmentId)?.state === "loading");
   const notices = hosts.flatMap(({ environmentId, label }) => {
     const list = listByHost.get(environmentId);
-    if (!list)
+    if (list?.state === "unknown")
       return (
         <SettingsRow
           key={environmentId}
           title={gt`This app may not read the links ${{ label }} holds.`}
         />
       );
-    return list.state === "error" ? (
+    return list?.state === "error" ? (
       <SettingsRow
         key={environmentId}
         title={gt`Could not load links from ${{ source: label }}`}

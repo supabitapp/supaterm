@@ -19,6 +19,7 @@ import {
   linkThroughRoutes,
   type LinkPairingRoute,
 } from "@supaterm/client-runtime/state/peerLinks";
+import { sessionDeniesScope } from "@supaterm/client-runtime/state/session";
 import {
   isAtomCommandInterrupted,
   runAtomCommand,
@@ -43,7 +44,7 @@ import { useEnvironmentIdentities, useEnvironments, usePrimaryEnvironmentId } fr
 import { mintPairingCodeOn } from "./peerPairingCode";
 import { environmentPresentations } from "./presentation";
 import { formatEnvironmentQueryError, useEnvironmentQuery } from "./query";
-import { useEnvironmentsWithScope } from "./session";
+import { environmentSessionStatesAtom, sessionHasScope, useEnvironmentsWithScope } from "./session";
 
 export const peerLinkEnvironment = createPeerLinkEnvironmentAtoms(connectionAtomRuntime);
 
@@ -275,10 +276,9 @@ export function usePeerLinkSources(hosts: ReturnType<typeof usePeerLinkHosts>) {
 export function usePeerLinkLists() {
   const messages = useMessages();
   const hosts = usePeerLinkHosts();
-  const readable = useEnvironmentsWithScope(hosts, AuthAccessReadScope);
-  const ids = hosts
-    .filter((host) => readable.has(host.environmentId))
-    .map((host) => host.environmentId);
+  const hostIds = hosts.map((host) => host.environmentId);
+  const sessions = useAtomValue(environmentSessionStatesAtom(environmentIdsKey(hostIds)));
+  const ids = hostIds.filter((_, index) => sessionHasScope(sessions[index]!, AuthAccessReadScope));
   const lists = useAtomValue(peerLinkListsAtom(environmentIdsKey(ids)));
   const registry = useContext(RegistryContext);
   useLiveRefresh(
@@ -290,8 +290,11 @@ export function usePeerLinkLists() {
     },
     { key: "linked-environments", enabled: ids.length > 0, intervalMs: null, refreshOnShow: true },
   );
-  const outgoing = (index: number) => {
-    const list = lists[index];
+  const results = new Map(ids.map((id, index) => [id, lists[index]]));
+  const outgoing = (id: EnvironmentId, index: number) => {
+    const session = sessions[index]!;
+    if (sessionDeniesScope(session, AuthAccessReadScope)) return { state: "unknown" } as const;
+    const list = session._tag === "Failure" ? session : results.get(id);
     if (list?._tag === "Success") return { state: "loaded", links: list.value.links } as const;
     if (list?._tag === "Failure") {
       return {
@@ -301,7 +304,7 @@ export function usePeerLinkLists() {
     }
     return { state: "loading" } as const;
   };
-  const listByHost = new Map(ids.map((id, index) => [id, outgoing(index)]));
+  const listByHost = new Map(hostIds.map((id, index) => [id, outgoing(id, index)]));
   return { hosts, listByHost };
 }
 
