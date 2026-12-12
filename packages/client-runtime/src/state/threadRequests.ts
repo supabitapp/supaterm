@@ -11,10 +11,10 @@ import type {
   ProviderRequestKind,
   RuntimeRequestId,
 } from "@supaterm/contracts";
+import { projectRenderedReply } from "@supaterm/shared/codexMarkdownDirectives";
 import { Atom } from "effect/reactivity";
 import { parseThreadKey, threadKey } from "./entities.ts";
 import { getProjectionArrayReplacementIndex } from "./orchestrationV2Projection.ts";
-import { projectRenderedReply } from "./turnItemPresentation.ts";
 import type { EnvironmentThreadShell } from "./models.ts";
 import * as DateTime from "effect/DateTime";
 import { canAutoDismissUserInput, userInputAutoDismissAt } from "@supaterm/contracts";

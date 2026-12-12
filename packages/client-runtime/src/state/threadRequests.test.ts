@@ -386,6 +386,19 @@ describe("thread history through exact row replacements", () => {
       expect(project(updated(shown, { ...reply, text }))[1]?.item).toMatchObject({ text: "" });
     }
     expect(project(updated(shown, { ...reply, streaming: false, text: marker }))).toHaveLength(1);
+    const attachments = [
+      {
+        type: "image" as const,
+        id: "chart",
+        name: "chart.png",
+        mimeType: "image/png",
+        sizeBytes: 64,
+      },
+    ];
+    const attached = { ...reply, streaming: false, text: marker, attachments };
+    expect(project(updated(shown, attached))[1]?.item).toMatchObject({ text: "", attachments });
+    const other = { ...render, input: { path: "/tmp/other.html" } };
+    expect(project(updated(shown, other))[1]?.item).toBe(reply);
     expect(project(updated(shown, { ...render, status: "failed" }))[1]?.item).toBe(reply);
     expect(project(updated(shown, { ...render, runId: RunId.make("other") }))[1]?.item).toBe(reply);
   });

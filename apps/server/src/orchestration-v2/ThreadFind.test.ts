@@ -344,6 +344,31 @@ describe("V2 thread find", () => {
     }).pipe(Effect.provide(layerTest)),
   );
 
+  it.effect("counts only visible visualization references and the prose after a render", () =>
+    Effect.gen(function* () {
+      const projection = yield* setup;
+      const marker = '\uE200visualize\uE202{"path":"/tmp/push-privacy.html"}\uE201';
+      const render = {
+        ...item("render", 1, ""),
+        type: "dynamic_tool" as const,
+        toolName: "supaterm.html_render",
+        input: {},
+        output: { htmlRender: { attachmentId: "chart", title: "Chart", height: 300 } },
+      };
+      yield* putItems([
+        render,
+        item("reply", 2, marker + "\n\nPush notifications"),
+        item("fallback", 3, marker),
+      ]);
+      const result = yield* projection.searchThread({ threadId, query: "push" });
+      assert.equal(result.totalMatches, 2);
+      assert.deepEqual(result.match, { entryId: "reply", runId, occurrence: 0 });
+      const path = yield* projection.searchThread({ threadId, query: "privacy" });
+      assert.equal(path.totalMatches, 1);
+      assert.equal(path.match?.entryId, "fallback");
+    }).pipe(Effect.provide(layerTest)),
+  );
+
   it.effect("starts at the reading position and wraps when no later match exists", () =>
     Effect.gen(function* () {
       const projection = yield* setup;

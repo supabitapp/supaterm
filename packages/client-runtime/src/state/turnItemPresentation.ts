@@ -1,51 +1,14 @@
 import {
   ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE,
-  type OrchestrationV2ProjectedTurnItem,
   type OrchestrationV2Run,
   type OrchestrationV2TurnItem,
 } from "@supaterm/contracts";
 
-import {
-  isCodexMarkerOnlyMarkdown,
-  leadingVisualization,
-} from "@supaterm/shared/codexMarkdownDirectives";
-import { htmlRenderFromToolItem } from "@supaterm/shared/toolOutput";
+import { isCodexMarkerOnlyMarkdown } from "@supaterm/shared/codexMarkdownDirectives";
 
-import * as Predicate from "effect/Predicate";
 import type { ThreadStructureTurnItem } from "./models.ts";
 
 const WORKSPACE_PREPARATION_INPUT = "Preparing workspace";
-
-export function projectRenderedReply(
-  row: OrchestrationV2ProjectedTurnItem,
-  previous: OrchestrationV2ProjectedTurnItem,
-): OrchestrationV2ProjectedTurnItem | null {
-  const item = row.item;
-  if (
-    item.type !== "assistant_message" ||
-    item.runId === null ||
-    previous.sourceThreadId !== row.sourceThreadId ||
-    previous.item.runId !== item.runId ||
-    previous.item.type !== "dynamic_tool" ||
-    previous.item.status !== "completed"
-  )
-    return row;
-  const reference = leadingVisualization(item.text);
-  if (reference === undefined || !htmlRenderFromToolItem(previous.item)) return row;
-  if (reference === "pending" && !item.streaming) return row;
-  const input = previous.item.input;
-  if (
-    reference !== "pending" &&
-    Predicate.isObject(input) &&
-    typeof input.path === "string" &&
-    input.path !== reference.path
-  )
-    return row;
-  const text = reference === "pending" ? "" : reference.text;
-  return text || item.streaming || item.attachments?.length
-    ? { ...row, item: { ...item, text } }
-    : null;
-}
 
 export function turnItemIsWorkspacePreparation(item: OrchestrationV2TurnItem): boolean {
   return (
