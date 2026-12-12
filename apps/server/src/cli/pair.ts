@@ -598,13 +598,12 @@ const prepareRelayInvitation = Effect.fn("pair.askServer")(function* (
           ? Effect.fail(new PublicRelayOffError({ settingsPath: config.settingsPath }))
           : Effect.fail(error),
     }),
-    Effect.tapError(() =>
-      Console.error(
-        mode === "words"
-          ? "Run `supaterm pair` to try a link instead."
-          : "Pass --no-relay to pair directly instead.",
-      ),
-    ),
+    Effect.tapError((error) => {
+      if (mode !== "words") return Console.error("Pass --no-relay to pair directly instead.");
+      return canFallBackToPairingLink(error)
+        ? Console.error("Omit --words to try a pairing link instead.")
+        : Effect.void;
+    }),
   );
 });
 

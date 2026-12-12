@@ -336,8 +336,15 @@ describe("supaterm pair", () => {
       requests,
     ).pipe(Effect.provide(NodeServices.layer));
   });
-  it.effect.each(["off", "invalid-url", "superseded", "timeout", "unavailable"] as const)(
-    "suggests direct pairing when relay preparation fails: %s",
+  it.effect.each([
+    "off",
+    "invalid-url",
+    "superseded",
+    "timeout",
+    "unavailable",
+    "managed-policy",
+  ] as const)(
+    "suggests only applicable pairing alternatives when relay preparation fails: %s",
     (reason) =>
       withDescriptorServer(
         (origin) =>
@@ -354,8 +361,14 @@ describe("supaterm pair", () => {
                 }),
               });
 
-              const error = yield* runCli(["pair", "--base-dir", baseDir]).pipe(Effect.flip);
+              yield* runCli(["pair", "--words", "--base-dir", baseDir]).pipe(Effect.flip);
+              expect(yield* TestConsole.errorLines).toEqual(
+                reason === "timeout" || reason === "unavailable"
+                  ? ["Omit --words to try a pairing link instead."]
+                  : [],
+              );
 
+              const error = yield* runCli(["pair", "--base-dir", baseDir]).pipe(Effect.flip);
               expect(error).toMatchObject({
                 _tag: reason === "off" ? "PublicRelayOffError" : "RelayPreparationError",
               });
