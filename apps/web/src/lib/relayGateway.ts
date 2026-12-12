@@ -82,6 +82,7 @@ export const layer = Layer.unwrap(
             relayUrl,
             directTunnelUrls(directUrls(), relayUrl),
             {
+              report,
               ...(route === undefined ? {} : { iroh: route }),
               ...(choosing ? { choosing } : {}),
             },

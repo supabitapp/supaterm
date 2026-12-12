@@ -149,13 +149,19 @@ it("publishes each address's transport until its endpoint closes", async () => {
     await pool.acquire(otherAddress, "desktop", relayA);
     const report = reports.get(address)!;
     report("direct");
+    const seen: Array<RelayVia | undefined> = [];
+    await pool.acquire(address, "browser", relayA, undefined, undefined, {
+      onVia: (via) => seen.push(via),
+    });
     report("direct");
     reports.get(otherAddress)!("relay");
     expect(pool.via(address + "/")).toBe("direct");
     report(undefined);
     report("relay");
+    await pool.release(address, "browser");
     await pool.release(address, "desktop");
     report("direct");
+    expect(seen).toEqual(["direct", undefined, "relay"]);
     expect(published).toEqual([
       [address, "direct"],
       [otherAddress, "relay"],

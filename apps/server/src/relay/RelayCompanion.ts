@@ -18,6 +18,7 @@ import {
   createLoopbackRelayPool,
   type LoopbackRelayOptions,
 } from "@supaterm/shared/relay/loopbackPool";
+import type { TunnelVia } from "@supaterm/shared/relay/tunnel";
 import { openLoopbackRelay } from "@supaterm/shared/relay/tunnelNode";
 import * as IrohHelper from "../iroh/IrohHelper.ts";
 
@@ -70,24 +71,36 @@ export function layer(defaultRelayUrl = DEFAULT_PUBLIC_RELAY_URL) {
       const pool = createLoopbackRelayPool({
         limit: 64,
         open: (address, relayUrl, directUrls, report, iroh) => {
-          const legacy = () =>
+          const legacy = (onVia: (via: TunnelVia | undefined) => void) =>
             openLoopbackRelay(address, {
               relayUrl,
               directUrls,
+              onVia,
               randomBytes: NodeCrypto.randomBytes,
               createSocket: (url) => new WebSocket(url),
             });
+          let upgraded = false;
           const preferred = (route: IrohRoute) =>
             openPreferredDoorway({
-              iroh: async () =>
-                dialIrohDoorway(await runPromise(helper.client), address, iroh() ?? route),
+              iroh: async (onVia) =>
+                dialIrohDoorway(await runPromise(helper.client), address, iroh() ?? route, onVia),
               legacy,
               answers,
-              report,
+              report: (via) => {
+                upgraded = true;
+                report(via);
+              },
             });
           const known = iroh();
           return known === undefined
-            ? openUpgradingToIroh({ legacy, advertised, preferred })
+            ? openUpgradingToIroh({
+                legacy: () =>
+                  legacy((via) => {
+                    if (!upgraded) report(via);
+                  }),
+                advertised,
+                preferred,
+              })
             : preferred(known);
         },
       });

@@ -213,6 +213,7 @@ export const DirectTunnelUrls = Schema.Array(RelayServerUrl).check(
 export const RelayCompanionRequest = Schema.Struct({
   id: Schema.String.check(Schema.isMaxLength(64)),
   action: Schema.Literals(["open", "close"]),
+  watchVia: Schema.optionalKey(Schema.Boolean),
   address: Schema.String.check(Schema.isMaxLength(256)),
   relayUrl: Schema.optionalKey(RelayServerUrl),
   directUrls: Schema.optionalKey(DirectTunnelUrls),
@@ -223,8 +224,17 @@ export const RelayCompanionRequest = Schema.Struct({
   upgrading: Schema.optionalKey(Schema.Boolean),
 });
 
-export const RelayCompanionReply = Schema.Struct({
+export const RelayCompanionPath = Schema.Struct({
   id: Schema.String,
-  origin: Schema.optionalKey(Schema.String),
-  error: Schema.optionalKey(Schema.String),
+  address: Schema.String,
+  via: Schema.NullOr(Schema.Literals(["relay", "direct", "iroh-relay", "iroh-direct"])),
 });
+
+export const RelayCompanionReply = Schema.Union([
+  RelayCompanionPath,
+  Schema.Struct({
+    id: Schema.String,
+    origin: Schema.optionalKey(Schema.String),
+    error: Schema.optionalKey(Schema.String),
+  }),
+]);

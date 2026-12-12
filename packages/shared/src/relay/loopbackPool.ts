@@ -38,9 +38,11 @@ export interface LoopbackRelayOptions {
   /** How the host is reached on the new transport. Only set for a host known to speak it. */
   readonly iroh?: IrohRoute | undefined;
   readonly choosing?: TransportChoice | undefined;
+  readonly onVia?: ((via: RelayVia | undefined) => void) | undefined;
 }
 
 interface Lease {
+  onVia?: LoopbackRelayOptions["onVia"];
   pending: number;
   retained: boolean;
 }
@@ -144,7 +146,9 @@ export function createLoopbackRelayPool(input: {
               () => created.directUrls,
               (next) => {
                 if (created.closing || endpoints.get(key) !== created) return;
+                if (created.via === next) return;
                 created.via = next;
+                for (const lease of created.owners.values()) lease.onVia?.(next);
                 publish(identity);
               },
               () => created.iroh,
@@ -197,6 +201,8 @@ export function createLoopbackRelayPool(input: {
       )
         throw new Error("Relay endpoint was closed during preparation");
       finish(true);
+      lease.onVia = options.onVia;
+      lease.onVia?.(selected.via);
       return resource.origin;
     } finally {
       signal?.removeEventListener("abort", cancel);
