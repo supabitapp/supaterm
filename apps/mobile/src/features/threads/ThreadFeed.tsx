@@ -3938,15 +3938,10 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const keyboardDismissDragOriginRef = useRef<number | null>(null);
   const isDraggingRef = useRef(false);
   const reflowScrollPendingRef = useRef(false);
-  const reflowSettleFrameRef = useRef<number | null>(null);
   const handleScrollBeginDrag = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     isDraggingRef.current = true;
     reflowAnchorRef.current = null;
     reflowScrollPendingRef.current = false;
-    if (reflowSettleFrameRef.current !== null) {
-      cancelAnimationFrame(reflowSettleFrameRef.current);
-      reflowSettleFrameRef.current = null;
-    }
     keyboardDismissDragOriginRef.current =
       Platform.OS === "ios" && KeyboardController.isVisible()
         ? event.nativeEvent.contentOffset.y
@@ -4058,12 +4053,11 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const autoLoadThreadKeyRef = useRef(feedThreadKey);
   const autoLoadSettleFrameRef = useRef<number | null>(null);
   const headerSizeRef = useRef(usesNativeAutomaticInsets ? 0 : topContentInset);
-  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- cancels pending history auto-load and reflow frames when the feed unmounts
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- cancels the pending history auto-load frame when the feed unmounts
   useEffect(
     () => () => {
       if (autoLoadSettleFrameRef.current !== null)
         cancelAnimationFrame(autoLoadSettleFrameRef.current);
-      if (reflowSettleFrameRef.current !== null) cancelAnimationFrame(reflowSettleFrameRef.current);
     },
     [],
   );
@@ -4217,6 +4211,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
         nativeEvent,
       );
     }
+    reflowScrollPendingRef.current = false;
   };
   const handleHeaderSizeChange = (size: number) => {
     if (Number.isFinite(size)) {
@@ -4264,10 +4259,6 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
         if (autoLoadSettleFrameRef.current !== null) {
           cancelAnimationFrame(autoLoadSettleFrameRef.current);
           autoLoadSettleFrameRef.current = null;
-        }
-        if (reflowSettleFrameRef.current !== null) {
-          cancelAnimationFrame(reflowSettleFrameRef.current);
-          reflowSettleFrameRef.current = null;
         }
         historyAutoLoadRef.current = transitionThreadHistoryAutoLoad(historyAutoLoadRef.current, {
           type: "reset",
@@ -4415,26 +4406,10 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
       if (position === undefined || size === undefined) return;
       reflowScrollPendingRef.current = true;
       dispatchHistoryAutoLoad("sync");
-      if (reflowSettleFrameRef.current !== null) {
-        cancelAnimationFrame(reflowSettleFrameRef.current);
-        reflowSettleFrameRef.current = null;
-      }
-      void Promise.resolve(
-        list.scrollToOffset({
-          offset:
-            position + reflowAnchor.rowTopOffset + reflowAnchor.ratio * (size - reflowAnchor.size),
-          animated: false,
-        }),
-      ).finally(() => {
-        if (!reflowScrollPendingRef.current) return;
-        reflowSettleFrameRef.current = requestAnimationFrame(() => {
-          reflowSettleFrameRef.current = null;
-          if (!reflowScrollPendingRef.current) return;
-          reflowScrollPendingRef.current = false;
-          if (historyAutoLoadRef.current.phase === "idle") {
-            dispatchHistoryAutoLoad("sync");
-          }
-        });
+      void list.scrollToOffset({
+        offset:
+          position + reflowAnchor.rowTopOffset + reflowAnchor.ratio * (size - reflowAnchor.size),
+        animated: false,
       });
     });
   };
