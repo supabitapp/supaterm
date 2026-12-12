@@ -3,7 +3,7 @@ import {
   OPTIONAL_NAVIGATION_ENTRIES,
 } from "@supaterm/client-runtime/navigation-entries";
 import { T, useGT, useMessages, Var } from "gt-react";
-import { ChartColumnIcon, ChevronDownIcon } from "@supaterm/icons";
+import { ChartColumnIcon, ChevronDownIcon, ClockIcon } from "@supaterm/icons";
 import { useHiddenNavigationEntries } from "../../hooks/useHiddenNavigationEntries";
 import { IssueGlyph } from "../issue/issuePresentation";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
@@ -16,6 +16,7 @@ const NAVIGATION_ENTRY_ICONS = {
   pullRequests: PullRequestGlyph.pullRequest,
   issues: IssueGlyph.issue,
   usage: ChartColumnIcon,
+  automations: ClockIcon,
 } as const;
 
 export function SidebarNavigationSettings() {
