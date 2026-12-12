@@ -4,6 +4,7 @@ import type * as NodeNet from "node:net";
 
 import { assert, it } from "@effect/vitest";
 
+import { rejectRequestsUntilServing } from "../httpResponseErrorGuard.ts";
 import { keepsRunningServer, probe } from "./sshHelper.ts";
 
 const runtime = (fields: Record<string, unknown>) =>
@@ -24,14 +25,21 @@ it("keeps a same-or-newer server and replaces an older or unidentified one", () 
   assert.isFalse(keepsRunningServer("", 42, "0.1.6"));
 });
 
-it("treats a response cut off mid-body as not ready", async () => {
-  const server = NodeHttp.createServer((_request, response) => {
-    response.writeHead(200);
-    response.write("partial", () => response.socket?.destroy());
-  });
+it("extends the SSH wait only while the startup listener reports a database upgrade", async () => {
+  let migrating = true;
+  const server = rejectRequestsUntilServing(NodeHttp.createServer(), () =>
+    migrating ? { current: 2, total: 4, reclaimStartedAt: 100 } : null,
+  );
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   try {
     const { port } = server.address() as NodeNet.AddressInfo;
+    assert.strictEqual(await probe(port, 500), "migrating");
+    migrating = false;
+    assert.strictEqual(await probe(port, 500), "not-ready");
+    server.on("request", (_request, response) => {
+      response.writeHead(200);
+      response.write("partial", () => response.socket?.destroy());
+    });
     assert.strictEqual(await probe(port, 500), "not-ready");
   } finally {
     server.close();

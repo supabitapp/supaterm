@@ -2,6 +2,7 @@
 // oxlint-disable effecttsgo/node-builtin-import
 import type * as NodeHttp from "node:http";
 import type * as NodeStream from "node:stream";
+import { DATABASE_MIGRATION_HEADER } from "@supaterm/shared/databaseMigrationLog";
 import type { DatabaseMigrationProgress, ServerStartupStatus } from "@supaterm/contracts";
 
 export function guardHttpResponseWriteErrors<T extends NodeHttp.Server>(
@@ -98,8 +99,10 @@ export function rejectRequestsUntilServing<T extends NodeHttp.Server>(
     const migration = migrationProgress();
     const html = request.headers.accept?.includes("text/html") === true;
     const status: ServerStartupStatus = { status: "starting", migration };
+    const activity =
+      migration?.reclaimStartedAt === undefined ? "Upgrading database" : "Freeing up disk space";
     const message = migration
-      ? `Upgrading database (${migration.current} of ${migration.total})`
+      ? `${activity} (${migration.current} of ${migration.total})`
       : "Starting Supaterm…";
     const body = html
       ? `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="1"><title>Starting Supaterm</title><style>:root{color-scheme:light dark}body{margin:0;min-height:100vh;display:grid;place-content:center;text-align:center;font:16px system-ui}h1{font-size:20px}p{opacity:.7}</style></head><body><h1>${message}</h1><p>The app will open when startup finishes.</p></body></html>`
@@ -107,6 +110,7 @@ export function rejectRequestsUntilServing<T extends NodeHttp.Server>(
     response
       .writeHead(503, {
         "retry-after": "1",
+        ...(migration && { [DATABASE_MIGRATION_HEADER]: "1" }),
         connection: "close",
         "cache-control": "no-store",
         "content-type": html ? "text/html; charset=utf-8" : "application/json; charset=utf-8",

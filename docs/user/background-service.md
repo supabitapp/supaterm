@@ -86,7 +86,11 @@ Without administrator access on Linux, run `supaterm serve` in a terminal and ke
 
 Supaterm removes old internal history on its own while it runs; conversations, diffs, and checkpoints are kept. Once history has been removed, an older Supaterm cannot use the database, so do not downgrade past that point.
 
-Older databases keep the freed space on disk until a one-time repair. **Settings → Maintenance** shows a **Reclaim** button when at least 1 GiB is reclaimable on a machine where the desktop app or background service runs Supaterm. The repair stops the server and running agents, then starts it again.
+Supaterm automatically rebuilds older databases once so they can return unused space to disk. This happens the next time the server starts. If the background service is testing an update, cleanup waits until the next regular start. Keep Supaterm open while it shows progress. Opening another window or reconnecting to a running server won’t interrupt your agents.
+
+If there isn’t enough free space, Supaterm skips the update and starts normally. If the database was rebuilt but search didn’t finish indexing, Supaterm retries indexing once at the next start. Use `supaterm doctor` to retry a failed repair.
+
+**Settings → Maintenance** also offers **Reclaim** when at least 1 GiB is reclaimable on a machine managed by the desktop app or background service. Wait until your agents are idle before using it because a manual repair restarts the server.
 
 For a server you started by hand, quit it (or the desktop app) and run on the host:
 

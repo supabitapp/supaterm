@@ -1,5 +1,6 @@
 import * as OrchestrationSkills from "./provider/OrchestrationSkills.ts";
 import * as ProviderEventLoggers from "@supaterm/provider-core/server/ProviderEventLoggers";
+import * as DatabaseMaintenance from "./persistence/DatabaseMaintenance.ts";
 import * as DatabaseMigrationProgress from "./persistence/DatabaseMigrationProgress.ts";
 import * as AssetSigner from "./assets/AssetSigner.ts";
 import * as WorkspacePreviewRevisions from "./assets/WorkspacePreviewRevisions.ts";
@@ -1049,6 +1050,16 @@ const layerMakeServer = Layer.unwrap(
         ),
       ),
       Layer.provide(layerActivation),
+      // Cleanup needs the startup HTTP listener but must finish before any layer opens the database.
+      Layer.provide(
+        Layer.effectDiscard(
+          Effect.gen(function* () {
+            const launcher = yield* ServiceLauncherClient.ServiceLauncherClient;
+            if (!launcher.isUpdateTrial)
+              yield* DatabaseMaintenance.runStartupReclaim(config.dbPath);
+          }),
+        ).pipe(Layer.provide([DatabaseMaintenance.layer, layerLauncher])),
+      ),
       Layer.provideMerge(layerHttpServer),
       Layer.provide(DatabaseMigrationProgress.layer),
       Layer.provide(layerApplicationObservability),

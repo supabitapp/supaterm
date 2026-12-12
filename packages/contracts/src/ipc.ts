@@ -1,5 +1,5 @@
 import * as Schema from "effect/Schema";
-import type { DatabaseMigrationProgress } from "./server.ts";
+import type { DesktopDatabaseMigrationProgress } from "./server.ts";
 import type { PreviewCaptureFailureEncoded } from "./previewCapture.ts";
 
 import { EnvironmentId, PortSchema, TrimmedNonEmptyString } from "./baseSchemas.ts";
@@ -1014,7 +1014,7 @@ export interface DesktopBridge {
     onOpen: (listener: (url: string) => void) => () => void;
   };
   getAppBranding: () => DesktopAppBranding | null;
-  getDatabaseMigrationProgress?: () => Promise<DatabaseMigrationProgress | null>;
+  getDatabaseMigrationProgress?: () => Promise<DesktopDatabaseMigrationProgress | null>;
   getPathForFile: (file: File) => string;
   getClientPlatform: () => string;
   /** Native macOS symbol PNGs; missing symbols use the client's SVG fallback. */

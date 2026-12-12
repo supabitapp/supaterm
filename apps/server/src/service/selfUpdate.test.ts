@@ -151,6 +151,7 @@ const makeHarness = Effect.fn("test.make_self_update_harness")(function* (
   const managed = options.managed ?? true;
   const launcher = ServiceLauncherClient.ServiceLauncherClient.of({
     managed,
+    isUpdateTrial: false,
     protocol: managed ? (options.launcherProtocol ?? SERVICE_LAUNCHER_PROTOCOL) : undefined,
     requestUpdate:
       options.requestUpdate ??

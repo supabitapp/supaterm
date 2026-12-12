@@ -1,11 +1,18 @@
+import {
+  compactSteps,
+  DATABASE_MIGRATION_PROGRESS_MESSAGE,
+  DATABASE_RECLAIM_FINISHED_MESSAGE,
+} from "@supaterm/shared/databaseMigrationLog";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import * as NodeSqliteClient from "@supaterm/shared/nodeSqliteClient";
+import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
+import * as Ref from "effect/Ref";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- Effect has no free-space query.
@@ -16,6 +23,8 @@ import { isSqlError } from "effect/sql/SqlError";
 
 import * as ProjectionMaintenance from "../orchestration-v2/ProjectionMaintenance.ts";
 import { rebuildMessageSearch } from "../orchestration-v2/messageSearchIndex.ts";
+import * as DatabaseMigrationProgress from "./DatabaseMigrationProgress.ts";
+import * as Sqlite from "./Sqlite.ts";
 
 export class DatabaseMissingError extends Schema.TaggedError<DatabaseMissingError>()(
   "DatabaseMissingError",
@@ -95,7 +104,9 @@ export class DatabaseInsufficientSpaceError extends Schema.TaggedError<DatabaseI
   }
 }
 
-export type DatabaseCompactStep = "prune-events" | "vacuum" | "rebuild-search" | "checkpoint";
+export type DatabaseCompactStep = (typeof compactSteps)[number];
+type CompactMode = "manual" | "automatic" | "resume-search";
+const interruptedCleanup = "Automatic database cleanup did not finish.";
 
 /** Offline inspection and repair of a Supaterm state database, for `supaterm doctor`. */
 export class DatabaseMaintenance extends Context.Service<
@@ -105,7 +116,8 @@ export class DatabaseMaintenance extends Context.Service<
       {
         readonly databaseBytes: number;
         readonly reclaimableBytes: number;
-        readonly incrementalVacuumEnabled: boolean;
+        readonly autoVacuum: number | undefined;
+        readonly reclaimFailure?: string | undefined;
       },
       DatabaseMissingError | DatabaseInspectError
     >;
@@ -116,6 +128,7 @@ export class DatabaseMaintenance extends Context.Service<
     readonly compact: (
       databasePath: string,
       onStep?: (step: DatabaseCompactStep) => Effect.Effect<void>,
+      mode?: CompactMode,
     ) => Effect.Effect<
       {
         readonly beforeBytes: number;
@@ -139,12 +152,13 @@ const readStorage = Effect.gen(function* () {
   return {
     databaseBytes: (pages[0]?.page_count ?? 0) * pageSize,
     reclaimableBytes: (free[0]?.freelist_count ?? 0) * pageSize,
-    incrementalVacuumEnabled: mode[0]?.auto_vacuum === 2,
+    autoVacuum: mode[0]?.auto_vacuum,
   };
 });
 
 const make = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
 
   const locate = Effect.fn("DatabaseMaintenance.locate")(function* (databasePath: string) {
     if (!(yield* fs.exists(databasePath))) {
@@ -155,9 +169,12 @@ const make = Effect.gen(function* () {
   const inspect = Effect.fn("DatabaseMaintenance.inspect")(
     function* (databasePath: string) {
       yield* locate(databasePath);
-      return yield* readStorage.pipe(
+      const storage = yield* readStorage.pipe(
         Effect.provide(NodeSqliteClient.layer({ filename: databasePath, readonly: true })),
       );
+      const { failure } = reclaimFiles(path, databasePath);
+      const reclaimFailure = yield* fs.readFileString(failure).pipe(Effect.option);
+      return { ...storage, reclaimFailure: Option.getOrUndefined(reclaimFailure) };
     },
     (effect, databasePath) =>
       effect.pipe(
@@ -171,10 +188,11 @@ const make = Effect.gen(function* () {
     function* (
       databasePath: string,
       onStep: (step: DatabaseCompactStep) => Effect.Effect<void> = () => Effect.void,
+      mode: CompactMode = "manual",
     ) {
       yield* locate(databasePath);
       const beforeBytes = Number((yield* fs.stat(databasePath)).size);
-      const result = yield* Effect.gen(function* () {
+      const deletedEventCount = yield* Effect.gen(function* () {
         const sql = yield* SqlClient.SqlClient;
         // Hold an exclusive lock through compaction and VACUUM. In WAL mode this
         // is refused while any other connection has the file open, even an idle
@@ -192,23 +210,41 @@ const make = Effect.gen(function* () {
           ),
         );
         yield* sql`COMMIT`;
-        const maintenance = yield* ProjectionMaintenance.ProjectionMaintenanceV2;
-        yield* onStep("prune-events");
-        const summary = yield* maintenance.pruneEventStore();
-        yield* onStep("vacuum");
-        // VACUUM rebuilds the file, which is the only way to switch an existing
-        // database to incremental auto_vacuum; the server reclaims online after.
-        yield* sql`PRAGMA auto_vacuum = INCREMENTAL`;
-        yield* sql`VACUUM`;
-        yield* onStep("rebuild-search");
-        yield* rebuildMessageSearch(sql);
+        const { failure } = reclaimFiles(path, databasePath);
+        let deleted = 0;
+        if (mode !== "resume-search") {
+          if (mode === "automatic") yield* fs.writeFileString(failure, interruptedCleanup);
+          const maintenance = yield* ProjectionMaintenance.ProjectionMaintenanceV2;
+          yield* onStep("prune-events");
+          deleted = (yield* maintenance.pruneEventStore()).deletedEventCount;
+          yield* onStep("vacuum");
+          yield* sql`PRAGMA auto_vacuum = INCREMENTAL`;
+        }
+        // VACUUM can renumber the rowids used by search. Finish rebuilding the index before honoring shutdown.
+        yield* Effect.gen(function* () {
+          if (mode === "resume-search") {
+            // Record the one retry after locking, so even a process crash leaves the next start to doctor.
+            yield* fs.writeFileString(failure, "Rebuilding message search did not finish.");
+          } else {
+            yield* sql`VACUUM`;
+          }
+          yield* onStep("rebuild-search");
+          yield* rebuildMessageSearch(sql);
+          yield* fs.remove(failure, { force: true });
+        }).pipe(Effect.uninterruptible);
         yield* onStep("checkpoint");
         yield* sql`PRAGMA wal_checkpoint(TRUNCATE)`;
-        return summary;
+        return deleted;
       }).pipe(
         Effect.provide(
           ProjectionMaintenance.layer.pipe(
-            Layer.provideMerge(NodeSqliteClient.layer({ filename: databasePath })),
+            Layer.provideMerge(
+              NodeSqliteClient.layer({
+                filename: databasePath,
+                writerWorker: true,
+                checkpointWorker: false,
+              }),
+            ),
           ),
         ),
       );
@@ -216,7 +252,7 @@ const make = Effect.gen(function* () {
       return {
         beforeBytes,
         afterBytes,
-        deletedEventCount: result.deletedEventCount,
+        deletedEventCount,
       };
     },
     (effect, databasePath) =>
@@ -232,11 +268,56 @@ const make = Effect.gen(function* () {
 
 export const layer = Layer.effect(DatabaseMaintenance, make);
 
-/** Settings' Reclaim writes the request; the failure stays for Settings until the next request. */
 export const reclaimFiles = (path: Path.Path, databasePath: string) => ({
   request: path.join(path.dirname(databasePath), "reclaim-requested"),
   failure: path.join(path.dirname(databasePath), "reclaim-failed"),
 });
+
+export const runStartupReclaim = Effect.fn("DatabaseMaintenance.runStartupReclaim")(
+  function* (databasePath: string) {
+    const maintenance = yield* DatabaseMaintenance;
+    const status = yield* maintenance
+      .inspect(databasePath)
+      .pipe(Effect.catchTags({ DatabaseMissingError: () => Effect.succeed(null) }));
+    if (!status || status.databaseBytes === 0) return;
+    const resumeSearch = status.autoVacuum === 2 && status.reclaimFailure === interruptedCleanup;
+    if (!resumeSearch) {
+      if (status.autoVacuum !== 0 || status.reclaimFailure !== undefined) return;
+      const shortfall = yield* reclaimSpaceShortfall(
+        databasePath,
+        status.databaseBytes - status.reclaimableBytes,
+      );
+      if (shortfall) {
+        return yield* Effect.logWarning(
+          "Not enough free space for automatic database cleanup",
+          shortfall,
+        );
+      }
+    }
+
+    // Pruning and search need the current schema. Release the normal database workers before taking the exclusive lock.
+    yield* Effect.void.pipe(Effect.provide(Sqlite.layerFromPath(databasePath)));
+    const progress = yield* DatabaseMigrationProgress.DatabaseMigrationProgress;
+    const reclaimStartedAt = yield* Clock.currentTimeMillis;
+    const report = Effect.fn("DatabaseMaintenance.reportReclaim")(function* (
+      step: DatabaseCompactStep,
+    ) {
+      const current = compactSteps.indexOf(step) + 1;
+      const total = compactSteps.length;
+      yield* Ref.set(progress.current, { current, total, reclaimStartedAt });
+      yield* Effect.log(
+        `${DATABASE_MIGRATION_PROGRESS_MESSAGE} (${current} of ${total}) reclaim=${reclaimStartedAt} ${step}`,
+      );
+    });
+    const finish = Ref.set(progress.current, null).pipe(
+      Effect.andThen(Effect.log(DATABASE_RECLAIM_FINISHED_MESSAGE)),
+    );
+    yield* maintenance
+      .compact(databasePath, report, resumeSearch ? "resume-search" : "automatic")
+      .pipe(Effect.ensuring(finish));
+  },
+  Effect.catch((error) => Effect.logWarning("Automatic database cleanup skipped", { error })),
+);
 
 /** Runs a repair that Settings requested. The server calls this on exit, once its database is closed. */
 export const runRequestedReclaim = Effect.fn("DatabaseMaintenance.runRequestedReclaim")(
@@ -256,10 +337,7 @@ export const runRequestedReclaim = Effect.fn("DatabaseMaintenance.runRequestedRe
         schedule: Schedule.spaced("1 second"),
       }),
       Effect.matchEffect({
-        onSuccess: (result) =>
-          fs
-            .remove(files.failure, { force: true })
-            .pipe(Effect.andThen(Effect.logInfo("Reclaimed database space", result))),
+        onSuccess: (result) => Effect.logInfo("Reclaimed database space", result),
         onFailure: (error) =>
           fs
             .writeFileString(

@@ -37,6 +37,8 @@ export interface SqliteClientConfig {
   readonly readerWorker?: boolean | undefined;
   /** Runs the writer and WAL checkpoints off the event loop. Ignored for in-memory databases. */
   readonly writerWorker?: boolean | undefined;
+  /** Offline maintenance holds an exclusive lock and checkpoints on the writer. */
+  readonly checkpointWorker?: boolean | undefined;
 }
 
 // SqlClient masks transaction acquisition, so readOnly carries the caller's interruption policy.
@@ -943,7 +945,7 @@ const make = Effect.fn("makeWithDatabase")(function* (
   // Opening now fails the layer for a file that is not a database, not its first query.
   const opened = yield* writerConnection;
   // Started after the writer, so it stops first and the writer's close can checkpoint.
-  if (writerWorker && options.readonly !== true) {
+  if (writerWorker && options.readonly !== true && options.checkpointWorker !== false) {
     checkpointAfterWrite = yield* startCheckpointWorker(options.filename);
     if (checkpointAfterWrite !== undefined) {
       yield* opened.executeUnprepared(

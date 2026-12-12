@@ -1470,10 +1470,25 @@ export class ServerProviderUpdateError extends Schema.TaggedError<ServerProvider
 }
 
 export const DatabaseMigrationProgress = Schema.Struct({
+  reclaimStartedAt: Schema.optionalKey(Schema.Number),
   current: Schema.Int.check(Schema.isGreaterThan(0)),
   total: Schema.Int.check(Schema.isGreaterThan(0)),
 });
 export type DatabaseMigrationProgress = typeof DatabaseMigrationProgress.Type;
+
+export const DesktopDatabaseMigrationProgress = Schema.Struct({
+  ...DatabaseMigrationProgress.fields,
+  cleanup: Schema.optionalKey(
+    Schema.Struct({
+      title: Schema.String,
+      description: Schema.String,
+      stage: Schema.String,
+      counter: Schema.String,
+      hint: Schema.String,
+    }),
+  ),
+});
+export type DesktopDatabaseMigrationProgress = typeof DesktopDatabaseMigrationProgress.Type;
 
 export const ServerStartupStatus = Schema.Struct({
   status: Schema.Literal("starting"),
