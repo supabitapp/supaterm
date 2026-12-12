@@ -856,6 +856,7 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
   };
   const renderNetworkAccessToggle = () => (
     <Switch
+      hitArea="comfortable"
       checked={desktopServerExposureState?.mode === "network-accessible"}
       disabled={!desktopServerExposureState || isUpdatingDesktopServerExposure}
       onCheckedChange={(checked) => {
@@ -1126,6 +1127,7 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
             className="bg-muted/20 pl-7 sm:pl-8"
             control={
               <Switch
+                hitArea="comfortable"
                 checked={desktopWslState.wslOnly}
                 disabled={isUpdatingWslBackend}
                 onCheckedChange={(checked) => handleToggleWslOnly(checked)}
@@ -1155,6 +1157,7 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
         status={row.status ? <span className="block text-destructive">{row.status}</span> : null}
         control={
           <Switch
+            hitArea="comfortable"
             checked={serveEnabled}
             disabled={!desktopServerExposureState || isUpdatingTailscaleServe}
             onCheckedChange={(checked) => {
@@ -1246,24 +1249,21 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
       control={
         !desktopBridge &&
         (currentAuthPolicy === "remote-reachable" || currentAuthPolicy === "loopback-browser") ? (
-          <SharedTooltipTrigger
-            render={
-              <span className="inline-flex">
-                <Switch
-                  checked={isLocalBackendNetworkAccessible}
-                  disabled
-                  aria-label={gt`Enable network access`}
-                />
-              </span>
-            }
-            label={
-              <>
-                <T>
-                  Network exposure changes restart the backend and must be controlled where the
-                  server process is launched.
-                </T>
-              </>
-            }
+          <Switch
+            checked={isLocalBackendNetworkAccessible}
+            disabled
+            aria-label={gt`Enable network access`}
+            render={(props) => (
+              <SharedTooltipTrigger
+                render={<span {...props} />}
+                label={
+                  <T>
+                    Network exposure changes restart the backend and must be controlled where the
+                    server process is launched.
+                  </T>
+                }
+              />
+            )}
           />
         ) : undefined
       }
@@ -1440,6 +1440,7 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
                 managed={previewTunnelDenial}
                 control={
                   <Switch
+                    hitArea="comfortable"
                     checked={allowsPreviewTunnel(accessServerConfig)}
                     disabled={!canWriteAccess}
                     aria-label={gt`Allow the preview tunnel`}

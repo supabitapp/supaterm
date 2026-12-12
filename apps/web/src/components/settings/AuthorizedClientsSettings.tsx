@@ -87,7 +87,7 @@ function AccessScopeSummary({
           <button
             type="button"
             aria-label={gt`${{ label }}: show ${{ scopes: scopeCountLabel }}`}
-            className="cursor-help underline decoration-border underline-offset-2 focus-visible:outline-hidden hover:text-foreground focus-visible:text-foreground"
+            className="-mx-0.5 cursor-help rounded-sm px-0.5 whitespace-nowrap underline decoration-border underline-offset-2 outline-none hover:text-foreground focus-visible:text-foreground focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
           />
         }
       >
@@ -148,7 +148,7 @@ function RevokeButton({
         <span className="inline-flex max-w-full">
           <Button
             size="xs-multiline"
-            className="max-w-full"
+            className="w-full"
             variant="destructive-outline"
             disabled={pending || disabled}
             {...confirm.bind("revoke", onRevoke)}
@@ -328,37 +328,37 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
   return (
     <div className={ITEM_ROW_CLASSNAME}>
       <div className={ITEM_ROW_INNER_CLASSNAME}>
-        <div className="min-w-0 flex-1 space-y-1">
-          <div className="flex min-h-5 items-center gap-1.5">
+        <div className="flex min-w-0 flex-1 gap-3">
+          <div className="flex h-5 items-center">
             <ConnectionStatusDot
               tooltipText={gt`Link created at ${{ time: formatAccessTimestamp(pairingLink.createdAt, timestampFormat) }}`}
               dotClassName="bg-warning"
             />
-            <h3 className="min-w-0 text-sm font-medium text-foreground wrap-anywhere">
-              {primaryLabel}
-            </h3>
           </div>
-          <p className="text-xs text-muted-foreground">
-            <SharedTooltipTrigger render={<span />} label={expiresAbsolute}>
-              {formatExpiresInLabel(pairingLink.expiresAt, nowMs, messages)}
-            </SharedTooltipTrigger>
-            <span aria-hidden> · </span>
-            <AccessScopeSummary scopes={pairingLink.scopes} label={gt`Pairing link scopes`} />
-          </p>
-          {!invitation ? (
-            <p className="text-2xs text-muted-foreground/70">
-              <T>Create a new link to share from this client.</T>
+          <div className="min-w-0 space-y-1">
+            <h3 className="text-sm font-medium text-foreground wrap-anywhere">{primaryLabel}</h3>
+            <p className="text-xs text-muted-foreground tabular-nums">
+              <SharedTooltipTrigger render={<span />} label={expiresAbsolute}>
+                {formatExpiresInLabel(pairingLink.expiresAt, nowMs, messages)}
+              </SharedTooltipTrigger>
+              <span aria-hidden> · </span>
+              <AccessScopeSummary scopes={pairingLink.scopes} label={gt`Pairing link scopes`} />
             </p>
-          ) : !words && shareablePairingUrl === null ? (
-            <p className="text-2xs text-muted-foreground/70">
-              <T>
-                Copy the token and pair from another client using this backend&apos;s reachable
-                host.
-              </T>
-            </p>
-          ) : null}
+            {!invitation ? (
+              <p className="text-2xs text-muted-foreground/70">
+                <T>Create a new link to share from this client.</T>
+              </p>
+            ) : !words && shareablePairingUrl === null ? (
+              <p className="text-2xs text-muted-foreground/70">
+                <T>
+                  Copy the token and pair from another client using this backend&apos;s reachable
+                  host.
+                </T>
+              </p>
+            ) : null}
+          </div>
         </div>
-        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
+        <div className="flex w-full flex-wrap items-center gap-2 ps-6 sm:w-auto sm:justify-end sm:ps-0">
           {relayInvitation ? (
             <Button size="xs" variant="outline" onClick={() => onShowInvitation(pairingLink.id)}>
               <QrCodeIcon aria-hidden />
@@ -589,49 +589,50 @@ const ConnectedClientListRow = memo(function ConnectedClientListRow({
     : lastConnectedAt
       ? gt`Last connected at ${{ time: formatAccessTimestamp(lastConnectedAt, timestampFormat) }}`
       : gt`Not connected yet.`;
-  const { deviceType } = clientSession.client;
+  const { deviceType, label, os, browser, ipAddress } = clientSession.client;
+  const platform = [os, browser].filter(Boolean).join(" · ");
+  const primaryLabel = label ?? (platform || clientSession.subject);
   const deviceInfoBits = [
     deviceType !== "unknown" ? m(DEVICE_TYPE_LABELS[deviceType]) : null,
-    clientSession.client.os ?? null,
-    clientSession.client.browser ?? null,
-    clientSession.client.ipAddress ?? null,
-  ].filter((value): value is string => value !== null);
-  const primaryLabel =
-    clientSession.client.label ??
-    ([clientSession.client.os, clientSession.client.browser].filter(Boolean).join(" · ") ||
-      clientSession.subject);
+    label ? platform : null,
+    ipAddress,
+  ].filter(Boolean);
 
   return (
     <div className={ITEM_ROW_CLASSNAME}>
       <div className={ITEM_ROW_INNER_CLASSNAME}>
-        <div className="min-w-0 flex-1 space-y-1">
-          <div className="flex min-h-5 items-center gap-1.5">
+        <div className="flex min-w-0 flex-1 gap-3">
+          <div className="flex h-5 items-center">
             <ConnectionStatusDot
               tooltipText={statusTooltip}
               dotClassName={isLive ? "bg-success" : "bg-muted-foreground/30"}
               pingClassName={isLive ? "bg-success/60 duration-2000" : null}
             />
-            <h3 className="min-w-0 text-sm font-medium text-foreground wrap-anywhere">
-              {primaryLabel}
-            </h3>
-            {clientSession.current ? (
-              <span className="shrink-0 whitespace-nowrap text-3xs text-muted-foreground/80 rounded-md border border-border/50 bg-muted/50 px-1 py-0.5">
-                <T>This device</T>
-              </span>
-            ) : null}
           </div>
-          <p className="text-xs text-muted-foreground">
-            {deviceInfoBits.length > 0 ? (
-              <>
-                {deviceInfoBits.join(" · ")}
-                <span aria-hidden> · </span>
-              </>
-            ) : null}
-            <AccessScopeSummary scopes={clientSession.scopes} label={gt`Client scopes`} />
-          </p>
+          <div className="min-w-0 space-y-1">
+            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+              <h3 className="min-w-0 text-sm font-medium text-foreground wrap-anywhere">
+                {primaryLabel}
+              </h3>
+              {clientSession.current ? (
+                <span className="shrink-0 whitespace-nowrap text-3xs text-muted-foreground/80 rounded-md border border-border/50 bg-muted/50 px-1 py-0.5">
+                  <T>This device</T>
+                </span>
+              ) : null}
+            </div>
+            <p className="text-xs text-muted-foreground wrap-anywhere">
+              {deviceInfoBits.length > 0 ? (
+                <>
+                  {deviceInfoBits.join(" · ")}
+                  <span aria-hidden> · </span>
+                </>
+              ) : null}
+              <AccessScopeSummary scopes={clientSession.scopes} label={gt`Client scopes`} />
+            </p>
+          </div>
         </div>
-        <div className="flex w-full shrink-0 items-center gap-2 sm:w-auto sm:justify-end">
-          {!clientSession.current ? (
+        {!clientSession.current ? (
+          <div className="shrink-0 ps-6 sm:ps-0">
             <RevokeButton
               label={gt`Revoke`}
               disabled={!canRevoke}
@@ -640,8 +641,8 @@ const ConnectedClientListRow = memo(function ConnectedClientListRow({
               armedTooltip={gt`Click again to revoke ${{ client: primaryLabel }}. It will need a new pairing link to reconnect.`}
               onRevoke={() => onRevokeSession(clientSession.sessionId)}
             />
-          ) : null}
-        </div>
+          </div>
+        ) : null}
       </div>
     </div>
   );
@@ -680,7 +681,7 @@ export const AuthorizedClientsHeaderAction = memo(function AuthorizedClientsHead
     messages,
   );
   return (
-    <div className="flex flex-wrap items-center justify-end gap-2">
+    <div className="flex flex-wrap items-center justify-end gap-2 max-sm:*:grow">
       {mcpEnvironment ? <UseInAnotherAppDialog environment={mcpEnvironment} /> : null}
       <RevokeButton
         label={gt`Revoke others`}

@@ -85,6 +85,7 @@ export function PublicRelaySettings({
       managed={relayDenial ?? managedSettingDenial([policy], ["publicRelayEnabled"], m)}
       control={
         <Switch
+          hitArea="comfortable"
           aria-label={gt`Enable Encrypted Relay`}
           disabled={disabled}
           checked={enabled}
