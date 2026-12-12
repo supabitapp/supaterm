@@ -533,53 +533,53 @@ export function derivePendingThreadRequests(
   return { approvals, userInputs };
 }
 
-export function createThreadHistoryProjector<
-  Row extends ThreadStructureVisibleTurnItem =
-    OrchestrationV2ThreadProjection["visibleTurnItems"][number],
->() {
+export function createVisibleTurnItemsProjector() {
+  return createQuestionHistoryProjector(projectRenderedReply);
+}
+
+export function createQuestionHistoryProjector<Row extends ThreadStructureVisibleTurnItem>(
+  projectReply?: (row: Row, previous: Row) => Row | null,
+) {
   type Rows = ReadonlyArray<Row>;
   type Requests = OrchestrationV2ThreadProjection["runtimeRequests"];
   let previousRows: Rows | undefined;
   let previousRequests: Requests | undefined;
   let previousResult: Rows | undefined;
   let byId = new Map<RuntimeRequestId, Requests[number]>();
-  const cache = new WeakMap<Row, { request: Requests[number]; row: Row }>();
-  const replies = new WeakMap<Row, { render: Row; reply: Row | null }>();
+  const cache = new WeakMap<Row, { dependency: Row | Requests[number]; result: Row | null }>();
   const projectRow = (rows: Rows, index: number): Row | null => {
     const row = rows[index]!;
     const item = row.item;
-    if (item.type === "assistant_message") {
+    if (item.type === "assistant_message" && projectReply) {
       const previous = rows[index - 1];
       if (previous?.item.type !== "dynamic_tool") return row;
-      const cached = replies.get(row);
-      if (cached?.render === previous) return cached.reply;
-      const reply = projectRenderedReply(row, previous);
-      if (reply !== row) replies.set(row, { render: previous, reply });
-      return reply;
+      const cached = cache.get(row);
+      if (cached?.dependency === previous) return cached.result;
+      const result = projectReply(row, previous);
+      if (result !== row) cache.set(row, { dependency: previous, result });
+      return result;
     }
     if (item.type !== "user_input_request" || item.questionAnswer) return row;
     const request = byId.get(item.requestId);
     if (request?.status !== "resolved" || request.answers === undefined) return row;
     const cached = cache.get(row);
-    const next: Row =
-      cached?.request === request
-        ? cached.row
-        : {
-            ...row,
-            item: {
-              ...item,
-              questionAnswer: {
-                requestId: request.id,
-                answers: request.answers,
-                attachmentsByQuestionId: {},
-                questionTextById: Object.fromEntries(
-                  item.questions.map((question) => [question.id, question.question]),
-                ),
-              },
-            },
-          };
-    cache.set(row, { request, row: next });
-    return next;
+    if (cached?.dependency === request) return cached.result;
+    const result = {
+      ...row,
+      item: {
+        ...item,
+        questionAnswer: {
+          requestId: request.id,
+          answers: request.answers,
+          attachmentsByQuestionId: {},
+          questionTextById: Object.fromEntries(
+            item.questions.map((question) => [question.id, question.question]),
+          ),
+        },
+      },
+    };
+    cache.set(row, { dependency: request, result });
+    return result;
   };
   const projectRows = (rows: Rows): Rows => {
     let result: Row[] | undefined;
@@ -602,11 +602,10 @@ export function createThreadHistoryProjector<
       sameRequests && previousRows !== undefined && previousResult === previousRows
         ? getProjectionArrayReplacementIndex(previousRows, rows)
         : undefined;
+    const unchangedAt = (index: number) =>
+      index >= rows.length || projectRow(rows, index) === rows[index];
     const unchanged =
-      replacedIndex !== undefined &&
-      projectRow(rows, replacedIndex) === rows[replacedIndex] &&
-      (replacedIndex + 1 === rows.length ||
-        projectRow(rows, replacedIndex + 1) === rows[replacedIndex + 1]);
+      replacedIndex !== undefined && unchangedAt(replacedIndex) && unchangedAt(replacedIndex + 1);
     previousRows = rows;
     previousRequests = requests;
     previousResult = unchanged ? rows : projectRows(rows);

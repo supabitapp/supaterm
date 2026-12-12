@@ -1,27 +1,28 @@
 import {
   ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE,
+  type OrchestrationV2ProjectedTurnItem,
   type OrchestrationV2Run,
   type OrchestrationV2TurnItem,
 } from "@supaterm/contracts";
 
-import { isCodexMarkerOnlyMarkdown } from "@supaterm/shared/codexMarkdownDirectives";
+import {
+  isCodexMarkerOnlyMarkdown,
+  leadingVisualization,
+} from "@supaterm/shared/codexMarkdownDirectives";
 import { htmlRenderFromToolItem } from "@supaterm/shared/toolOutput";
 
-import type { ThreadStructureTurnItem, ThreadStructureVisibleTurnItem } from "./models.ts";
+import * as Predicate from "effect/Predicate";
+import type { ThreadStructureTurnItem } from "./models.ts";
 
 const WORKSPACE_PREPARATION_INPUT = "Preparing workspace";
 
-const VISUALIZE_REFERENCE = /^\uE200visualize\uE202([^\r\n\uE201]+)\uE201[ \t]*(?:(?:\r?\n)+|$)/;
-
-export function projectRenderedReply<Row extends ThreadStructureVisibleTurnItem>(
-  row: Row,
-  previous: Row,
-): Row | null {
+export function projectRenderedReply(
+  row: OrchestrationV2ProjectedTurnItem,
+  previous: OrchestrationV2ProjectedTurnItem,
+): OrchestrationV2ProjectedTurnItem | null {
   const item = row.item;
   if (
     item.type !== "assistant_message" ||
-    !("text" in item) ||
-    typeof item.text !== "string" ||
     item.runId === null ||
     previous.sourceThreadId !== row.sourceThreadId ||
     previous.item.runId !== item.runId ||
@@ -29,23 +30,21 @@ export function projectRenderedReply<Row extends ThreadStructureVisibleTurnItem>
     previous.item.status !== "completed"
   )
     return row;
-  const marker = VISUALIZE_REFERENCE.exec(item.text);
-  if (!marker || !htmlRenderFromToolItem(previous.item)) return row;
-  try {
-    const ref: unknown = JSON.parse(marker[1]!);
-    if (
-      !ref ||
-      typeof ref !== "object" ||
-      !("path" in ref) ||
-      typeof ref.path !== "string" ||
-      !ref.path.endsWith(".html")
-    )
-      return row;
-  } catch {
+  const reference = leadingVisualization(item.text);
+  if (reference === undefined || !htmlRenderFromToolItem(previous.item)) return row;
+  if (reference === "pending" && !item.streaming) return row;
+  const input = previous.item.input;
+  if (
+    reference !== "pending" &&
+    Predicate.isObject(input) &&
+    typeof input.path === "string" &&
+    input.path !== reference.path
+  )
     return row;
-  }
-  const text = item.text.slice(marker[0].length);
-  return text || item.attachments?.length ? { ...row, item: { ...item, text } } : null;
+  const text = reference === "pending" ? "" : reference.text;
+  return text || item.streaming || item.attachments?.length
+    ? { ...row, item: { ...item, text } }
+    : null;
 }
 
 export function turnItemIsWorkspacePreparation(item: OrchestrationV2TurnItem): boolean {

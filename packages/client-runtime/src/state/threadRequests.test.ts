@@ -20,7 +20,7 @@ import * as Cause from "effect/Cause";
 import { applyOrchestrationV2ProjectionEvent } from "./orchestrationV2Projection.ts";
 import { v2Now, v2Projection, v2ThreadShell } from "./orchestrationV2TestFixtures.ts";
 import {
-  createThreadHistoryProjector,
+  createVisibleTurnItemsProjector,
   createChildThreadApprovalsAtom,
   type PendingThreadRequests,
   derivePendingThreadRequests,
@@ -374,13 +374,18 @@ describe("thread history through exact row replacements", () => {
       status: "completed" as const,
       output: { htmlRender: { attachmentId: "chart", title: "Chart", height: 300 } },
     };
-    const project = createThreadHistoryProjector();
+    const project = createVisibleTurnItemsProjector();
     const turnItems = [{ ...render, status: "running" as const }, reply];
     const pending = { ...v2Projection, turnItems, visibleTurnItems: turnItems.map(localRow) };
     expect(project(pending)[1]?.item).toBe(reply);
     const shown = updated(pending, render);
-    expect(project(shown)[1]?.item).toMatchObject({ text: "**Result**" });
-    expect(project(updated(shown, { ...reply, text: marker }))).toHaveLength(1);
+    const displayed = project(shown)[1];
+    expect(displayed?.item).toMatchObject({ text: "**Result**" });
+    expect(project(updated(shown, assistantItem(2)))[1]).toBe(displayed);
+    for (const text of [marker.slice(0, 3), marker.slice(0, -1), marker]) {
+      expect(project(updated(shown, { ...reply, text }))[1]?.item).toMatchObject({ text: "" });
+    }
+    expect(project(updated(shown, { ...reply, streaming: false, text: marker }))).toHaveLength(1);
     expect(project(updated(shown, { ...render, status: "failed" }))[1]?.item).toBe(reply);
     expect(project(updated(shown, { ...render, runId: RunId.make("other") }))[1]?.item).toBe(reply);
   });
@@ -423,11 +428,11 @@ describe("thread history through exact row replacements", () => {
       visibleTurnItems: [...turnItems.map(localRow), inherited],
       runtimeRequests: [projection.runtimeRequests[0]!, explicitRequest],
     };
-    const project = createThreadHistoryProjector();
+    const project = createVisibleTurnItemsProjector();
     const step = (next: OrchestrationV2ThreadProjection) => {
       current = next;
       const result = project(next);
-      expect(result).toEqual(createThreadHistoryProjector()(next));
+      expect(result).toEqual(createVisibleTurnItemsProjector()(next));
       return result;
     };
     const answerOf = (rows: ReadonlyArray<{ readonly item: unknown }>, index: number) =>

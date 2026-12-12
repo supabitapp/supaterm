@@ -1,3 +1,5 @@
+import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 import { directiveFromMarkdown } from "mdast-util-directive";
 import { directive } from "micromark-extension-directive";
 import {
@@ -26,6 +28,24 @@ const CODEX_FOLLOW_UP_NAME = "codex-followup";
 const CODEX_ARTIFACT_TEMPLATE_NAME = "artifact-template";
 const CODEX_BROWSER_COMPLETE_NAME = "browser-complete";
 const CODEX_BROWSER_COMPLETE_START = /^\s*::browser-complete/;
+const VISUALIZE_PREFIX = "\uE200visualize\uE202";
+const decodeVisualization = Schema.decodeOption(
+  Schema.fromJsonString(Schema.Struct({ path: Schema.NonEmptyString })),
+);
+
+export function leadingVisualization(markdown: string) {
+  if (!markdown.startsWith(VISUALIZE_PREFIX)) {
+    return markdown && VISUALIZE_PREFIX.startsWith(markdown) ? "pending" : undefined;
+  }
+  const end = markdown.indexOf("\uE201");
+  if (end < 0) return /[\r\n]/.test(markdown) ? undefined : "pending";
+  const rest = markdown.slice(end + 1);
+  const separator = /^[ \t]*(?:(?:\r?\n)+|$)/.exec(rest);
+  if (!separator) return undefined;
+  const ref = decodeVisualization(markdown.slice(VISUALIZE_PREFIX.length, end));
+  if (Option.isNone(ref)) return undefined;
+  return { path: ref.value.path, text: rest.slice(separator[0].length) };
+}
 
 export const CODEX_ARTIFACT_TEMPLATE_HAST_PROPERTIES = [
   "dataCodexArtifactTemplate",
