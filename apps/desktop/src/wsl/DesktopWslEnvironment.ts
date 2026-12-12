@@ -15,6 +15,7 @@ import * as HostProcess from "@supaterm/shared/HostProcess";
 import { buildRemoteNodeEnvScript } from "@supaterm/ssh/tunnel";
 import { satisfiesSemverRange } from "@supaterm/shared/semver";
 
+import { wslClientTar, type WslRuntimeManifest } from "../../../../scripts/lib/wsl-client.ts";
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
 import * as DesktopManagedPolicy from "../app/DesktopManagedPolicy.ts";
 import { parseWslDistroList, type WslDistro } from "./wslPathParsing.ts";
@@ -39,11 +40,10 @@ export interface EnsureWslNodePtyOptions {
   readonly nodeEngineRange?: string | null;
 }
 
-export interface WslRuntimeArchive {
+export type WslRuntimeArchive = WslRuntimeManifest & {
   readonly windowsPath: string;
   readonly runtimeId: string;
-  readonly sha256: string;
-}
+};
 
 export type PrepareWslRuntimeResult =
   | {
@@ -278,14 +278,17 @@ const runtimeParentAssignment = (supatermHome: string | null): string =>
     ? 'runtime_parent="$HOME/.supaterm/wsl-runtime"'
     : `runtime_parent=${shellQuote(`${supatermHome}/wsl-runtime`)}`;
 
-// A null archive path asks for a staging directory to copy the archive into, unless the cache is ready.
+interface StagedRuntime {
+  readonly archivePath: string;
+  readonly clientPath: string;
+}
+
 export const buildWslRuntimeInstallScript = (
-  linuxArchivePath: string | null,
-  runtimeId: string,
-  archiveSha256: string,
+  staged: StagedRuntime | null,
+  archive: Pick<WslRuntimeArchive, "runtimeId" | "sha256" | "clientSha256">,
   supatermHome: string | null,
 ): string => {
-  const safeRuntimeId = sanitizeWslRuntimeId(runtimeId);
+  const safeRuntimeId = sanitizeWslRuntimeId(archive.runtimeId);
   const readyCheck = [
     "set -eu",
     runtimeParentAssignment(supatermHome),
@@ -300,6 +303,7 @@ export const buildWslRuntimeInstallScript = (
     "}",
     "runtime_is_ready() {",
     '  [ -f "$ready_marker" ] &&',
+    '    [ -f "$runtime_root/client/index.html" ] &&',
     '    runtime_entry_runs "$runtime_root" 2>/dev/null &&',
     `    recorded_entry_digest=$(tr -d '[:space:]' < "$ready_marker" 2>/dev/null) &&`,
     '    [ -n "$recorded_entry_digest" ] &&',
@@ -316,7 +320,7 @@ export const buildWslRuntimeInstallScript = (
     "  exit 0",
     "fi",
   ];
-  if (linuxArchivePath === null) {
+  if (staged === null) {
     return [
       ...readyCheck,
       // The .tmp. name lets pruning collect a stage orphaned by a crash.
@@ -326,11 +330,31 @@ export const buildWslRuntimeInstallScript = (
   }
   return [
     ...readyCheck,
-    `archive_sha=$(sha256sum ${shellQuote(linuxArchivePath)} | cut -d ' ' -f 1)`,
-    `if [ "$archive_sha" != ${shellQuote(archiveSha256)} ]; then`,
-    `  printf 'WSL runtime archive does not match its recorded SHA-256 (expected %s, got %s)\\n' ${shellQuote(archiveSha256)} "$archive_sha" >&2`,
+    "verify_sha() {",
+    `  actual=$(sha256sum < "$1" | cut -d ' ' -f 1)`,
+    '  if [ "$actual" != "$2" ]; then',
+    `    printf 'WSL %s does not match its recorded SHA-256 (expected %s, got %s)\\n' "$3" "$2" "$actual" >&2`,
+    "    exit 1",
+    "  fi",
+    "}",
+    `verify_sha ${shellQuote(staged.archivePath)} ${shellQuote(archive.sha256)} 'runtime archive'`,
+    `verify_sha ${shellQuote(staged.clientPath)} ${shellQuote(archive.clientSha256)} 'shared client'`,
+    `runtime_tmp=$(mktemp -d "$runtime_parent/.${safeRuntimeId}.tmp.XXXXXX")`,
+    'cleanup_runtime_install() { rm -rf "$runtime_tmp"; }',
+    "trap cleanup_runtime_install EXIT",
+    `tar -xzf ${shellQuote(staged.archivePath)} -C "$runtime_tmp" --strip-components=1`,
+    `tar -xf ${shellQuote(staged.clientPath)} -C "$runtime_tmp/client"`,
+    'test -f "$runtime_tmp/client/index.html"',
+    'if ! runtime_entry_runs "$runtime_tmp"; then',
+    "  printf 'WSL runtime archive does not contain a working supaterm executable\\n' >&2",
     "  exit 1",
     "fi",
+    'installed_entry_digest=$(runtime_server_entry_digest "$runtime_tmp")',
+    'if [ -z "$installed_entry_digest" ]; then',
+    "  printf 'Could not hash the WSL runtime server entry\\n' >&2",
+    "  exit 1",
+    "fi",
+    `printf '%s\\n' "$installed_entry_digest" > "$runtime_tmp/${WSL_RUNTIME_READY_MARKER}"`,
     // Deletion can remove a live backend's lazy imports; check cmdline before rename preserves its old path.
     "runtime_in_use() {",
     // Without /proc, assume the runtime may still be in use.
@@ -354,20 +378,6 @@ export const buildWslRuntimeInstallScript = (
     "    fi",
     "  fi",
     "fi",
-    `runtime_tmp=$(mktemp -d "$runtime_parent/.${safeRuntimeId}.tmp.XXXXXX")`,
-    'cleanup_runtime_install() { rm -rf "$runtime_tmp"; }',
-    "trap cleanup_runtime_install EXIT",
-    `tar -xzf ${shellQuote(linuxArchivePath)} -C "$runtime_tmp" --strip-components=1`,
-    'if ! runtime_entry_runs "$runtime_tmp"; then',
-    "  printf 'WSL runtime archive does not contain a working supaterm executable\\n' >&2",
-    "  exit 1",
-    "fi",
-    'installed_entry_digest=$(runtime_server_entry_digest "$runtime_tmp")',
-    'if [ -z "$installed_entry_digest" ]; then',
-    "  printf 'Could not hash the WSL runtime server entry\\n' >&2",
-    "  exit 1",
-    "fi",
-    `printf '%s\\n' "$installed_entry_digest" > "$runtime_tmp/${WSL_RUNTIME_READY_MARKER}"`,
     'if mv -T "$runtime_tmp" "$runtime_root" 2>/dev/null; then',
     "  :",
     "elif runtime_is_ready; then",
@@ -807,11 +817,11 @@ const runWslRuntimeInstall = Effect.fn("desktop.wsl.runRuntimeInstall")(function
   distro: string | null,
   archive: WslRuntimeArchive,
   supatermHome: string | null,
-  linuxArchivePath: string | null,
+  staged: StagedRuntime | null,
 ): Effect.fn.Return<WslRuntimeInstallOutcome, never, ChildProcessSpawner.ChildProcessSpawner> {
   const install = yield* runWslShell(
     distro,
-    buildWslRuntimeInstallScript(linuxArchivePath, archive.runtimeId, archive.sha256, supatermHome),
+    buildWslRuntimeInstallScript(staged, archive, supatermHome),
     RUNTIME_INSTALL_TIMEOUT,
     { resolveNode: false },
   );
@@ -845,94 +855,72 @@ const toPrepareWslRuntimeResult = (outcome: WslRuntimeInstallOutcome): PrepareWs
     : { ok: true, linuxAppRoot };
 };
 
-// Without drive mounts (`[automount] enabled=false`) wslpath cannot reach the archive, so copy it in over stdin.
-const installWslRuntimeFromHostCopy = Effect.fn("desktop.wsl.installRuntimeFromHostCopy")(
-  function* (
-    distro: string | null,
-    archive: WslRuntimeArchive,
-    supatermHome: string | null,
-    archiveBytes: Stream.Stream<Uint8Array, PlatformError.PlatformError>,
-  ): Effect.fn.Return<PrepareWslRuntimeResult, never, ChildProcessSpawner.ChildProcessSpawner> {
-    const staged = yield* runWslRuntimeInstall(distro, archive, supatermHome, null);
-    if (!staged.ok || parseWslRuntimeRoot(staged.stdout) !== null) {
-      return toPrepareWslRuntimeResult(staged);
-    }
-    const stage = parseAbsolutePathField(staged.stdout, "archiveStage");
-    if (stage === null) {
-      return {
-        ok: false,
-        reason: `wslpath conversion failed for ${archive.windowsPath}, and the distro did not provide a directory to copy the runtime archive into.`,
-      } as const;
-    }
-    const linuxArchivePath = `${stage}/runtime.tar.gz`;
-
-    const copyAndInstall = Effect.gen(function* () {
-      const readError = yield* Ref.make(Option.none<PlatformError.PlatformError>());
-      // dd reads fd 0 itself; reopening /dev/stdin fails when WSL relays stdin as a socket.
-      const copy = yield* runWslProcess(
-        [...buildDistroArgs(distro), "--exec", "dd", `of=${linuxArchivePath}`, "bs=65536"],
-        archiveBytes.pipe(
-          // Ending stdin on a read error lets dd exit instead of waiting out the timeout.
-          Stream.catch((error) =>
-            Stream.drain(Stream.fromEffect(Ref.set(readError, Option.some(error)))),
-          ),
-        ),
-        RUNTIME_INSTALL_TIMEOUT,
-      );
-      const failedRead = yield* Ref.get(readError);
-      if (Option.isSome(failedRead)) {
-        return {
-          ok: false,
-          reason: `Could not read the WSL runtime archive at ${archive.windowsPath}: ${failedRead.value.message}`,
-        } as const;
-      }
-      if (copy.transportFailure !== null || copy.exitCode !== 0) {
-        const trimmedTail = copy.stderr.trim().slice(-500);
-        return {
-          ok: false,
-          reason: `Could not copy the WSL runtime archive into the distro (exit ${copy.exitCode})${trimmedTail ? `: ${trimmedTail}` : ""}`,
-        } as const;
-      }
-      return toPrepareWslRuntimeResult(
-        yield* runWslRuntimeInstall(distro, archive, supatermHome, linuxArchivePath),
-      );
-    });
-
-    return yield* copyAndInstall.pipe(
-      Effect.ensuring(
-        runWslShell(distro, `rm -rf ${shellQuote(stage)}`, RUNTIME_INVALIDATE_TIMEOUT, {
-          resolveNode: false,
-        }),
+const copyRuntimeFile = Effect.fn("desktop.wsl.copyRuntimeFile")(function* (
+  distro: string | null,
+  destination: string,
+  bytes: Stream.Stream<Uint8Array, PlatformError.PlatformError>,
+) {
+  const readError = yield* Ref.make(Option.none<PlatformError.PlatformError>());
+  // dd reads fd 0 itself; reopening /dev/stdin fails when WSL relays stdin as a socket.
+  const copy = yield* runWslProcess(
+    [...buildDistroArgs(distro), "--exec", "dd", `of=${destination}`, "bs=65536"],
+    bytes.pipe(
+      Stream.catch((error) =>
+        Stream.drain(Stream.fromEffect(Ref.set(readError, Option.some(error)))),
       ),
+    ),
+    RUNTIME_INSTALL_TIMEOUT,
+  );
+  const failedRead = yield* Ref.get(readError);
+  if (Option.isSome(failedRead)) return yield* Effect.fail(failedRead.value.message);
+  if (copy.transportFailure !== null || copy.exitCode !== 0) {
+    return yield* Effect.fail(
+      `Could not copy ${destination} into WSL (exit ${copy.exitCode}): ${copy.stderr.trim().slice(-500)}`,
     );
-  },
-);
+  }
+});
 
 const prepareWslRuntimeImpl = Effect.fn("desktop.wsl.prepareRuntimeImpl")(function* (
   distro: string | null,
   archive: WslRuntimeArchive,
   supatermHome: string | null,
-  windowsToWslPath: (
-    distro: string | null,
-    windowsPath: string,
-  ) => Effect.Effect<Option.Option<string>>,
+  windowsToWslPath: DesktopWslEnvironment["Service"]["windowsToWslPath"],
+  environment: DesktopEnvironment.DesktopEnvironment["Service"],
 ): Effect.fn.Return<
   PrepareWslRuntimeResult,
   never,
   ChildProcessSpawner.ChildProcessSpawner | FileSystem.FileSystem
 > {
-  const linuxArchivePath = yield* windowsToWslPath(distro, archive.windowsPath);
-  if (Option.isNone(linuxArchivePath)) {
-    const fileSystem = yield* FileSystem.FileSystem;
-    return yield* installWslRuntimeFromHostCopy(
-      distro,
-      archive,
-      supatermHome,
-      fileSystem.stream(archive.windowsPath),
-    );
+  const staged = yield* runWslRuntimeInstall(distro, archive, supatermHome, null);
+  if (!staged.ok || parseWslRuntimeRoot(staged.stdout) !== null) {
+    return toPrepareWslRuntimeResult(staged);
   }
-  return toPrepareWslRuntimeResult(
-    yield* runWslRuntimeInstall(distro, archive, supatermHome, linuxArchivePath.value),
+  const stage = parseAbsolutePathField(staged.stdout, "archiveStage");
+  if (stage === null) {
+    return { ok: false, reason: "WSL did not provide a runtime staging directory." };
+  }
+  const fs = yield* FileSystem.FileSystem;
+  return yield* Effect.gen(function* () {
+    const mounted = yield* windowsToWslPath(distro, archive.windowsPath);
+    const archivePath = Option.getOrElse(mounted, () => `${stage}/runtime.tar.gz`);
+    if (Option.isNone(mounted)) {
+      yield* copyRuntimeFile(distro, archivePath, fs.stream(archive.windowsPath));
+    }
+    const clientPath = `${stage}/client.tar`;
+    const client = wslClientTar(archive.files, (file) =>
+      fs.readFile(environment.path.join(environment.clientAssetsDir, file)),
+    );
+    yield* copyRuntimeFile(distro, clientPath, client);
+    return toPrepareWslRuntimeResult(
+      yield* runWslRuntimeInstall(distro, archive, supatermHome, { archivePath, clientPath }),
+    );
+  }).pipe(
+    Effect.catch((reason) => Effect.succeed({ ok: false, reason } as const)),
+    Effect.ensuring(
+      runWslShell(distro, `rm -rf ${shellQuote(stage)}`, RUNTIME_INVALIDATE_TIMEOUT, {
+        resolveNode: false,
+      }),
+    ),
   );
 });
 
@@ -1364,9 +1352,13 @@ export const layer = Layer.effect(
       prepareRuntime: Effect.fn("desktop.wsl.prepareRuntime")(
         function (distro, archive, supatermHome) {
           return provideSpawner(
-            prepareWslRuntimeImpl(distro, archive, supatermHome, windowsToWslPath).pipe(
-              Effect.provideService(FileSystem.FileSystem, fileSystem),
-            ),
+            prepareWslRuntimeImpl(
+              distro,
+              archive,
+              supatermHome,
+              windowsToWslPath,
+              environment,
+            ).pipe(Effect.provideService(FileSystem.FileSystem, fileSystem)),
           );
         },
       ),

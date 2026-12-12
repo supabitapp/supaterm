@@ -88,9 +88,11 @@ const SERVER_ENTRY_SOURCE = '#!/bin/sh\necho "supaterm wsl runtime test server 0
 describe("WSL runtime cache", () => {
   it("treats a runtime whose executable no longer runs as a cache miss", () => {
     const script = buildWslRuntimeInstallScript(
-      "/mnt/c/Program Files/supaterm/wsl-runtime.tar.gz",
-      "1.2.3-x64",
-      "b".repeat(64),
+      {
+        archivePath: "/mnt/c/Program Files/supaterm/wsl-runtime.tar.gz",
+        clientPath: "/tmp/client.tar",
+      },
+      { runtimeId: "1.2.3-x64", sha256: "b".repeat(64), clientSha256: "c".repeat(64) },
       null,
     );
 
@@ -124,6 +126,12 @@ describe.skipIf(posixShellRunner === null)("WSL runtime install script (executed
         `printf '%s' ${sh(serverEntry)} > "$stage/supaterm"`,
         'chmod +x "$stage/supaterm"',
         `printf '%s' 'pty-native-payload' > "$stage/node_modules/node-pty/build/Release/pty.node"`,
+        'mkdir -p "$stage/client" "$work/shared/assets"',
+        'echo linux > "$stage/client/icon.png"',
+        'echo web > "$work/shared/index.html"',
+        'echo js > "$work/shared/assets/bundle.js"',
+        'tar -cf "$work/client.tar" -C "$work/shared" index.html assets/bundle.js',
+        `printf 'clientSha:%s\\n' "$(sha256sum "$work/client.tar" | cut -d ' ' -f 1)"`,
         `tar -czf "$work/wsl-runtime.tar.gz" -C "$work/stage" supaterm-0.0.0-linux-x64`,
         `printf 'work:%s\\n' "$work"`,
         `printf 'archiveSha:%s\\n' "$(sha256sum "$work/wsl-runtime.tar.gz" | cut -d ' ' -f 1)"`,
@@ -135,7 +143,9 @@ describe.skipIf(posixShellRunner === null)("WSL runtime install script (executed
     fixtures.push(work);
     const archivePath = `${work}/wsl-runtime.tar.gz`;
     const archiveSha = readField(result.stdout, "archiveSha");
-    const runtimeId = `sha256-${archiveSha}`;
+    const clientSha256 = readField(result.stdout, "clientSha");
+    const clientPath = `${work}/client.tar`;
+    const runtimeId = `sha256-${archiveSha}-${clientSha256}`;
     // WSL does not inherit HOME; embed the fixture's override in the script.
     const installScript = (
       archive = archivePath,
@@ -145,11 +155,16 @@ describe.skipIf(posixShellRunner === null)("WSL runtime install script (executed
       [
         `HOME=${sh(`${work}/home`)}`,
         "export HOME",
-        buildWslRuntimeInstallScript(archive, runtimeId, sha, supatermHome),
+        buildWslRuntimeInstallScript(
+          { archivePath: archive, clientPath },
+          { runtimeId, sha256: sha, clientSha256 },
+          supatermHome,
+        ),
       ].join("\n");
     return {
       work,
       archivePath,
+      clientPath,
       archiveSha,
       runtimeId,
       runtimeParent: `${work}/home/.supaterm/wsl-runtime`,
@@ -206,12 +221,27 @@ describe.skipIf(posixShellRunner === null)("WSL runtime install script (executed
   it("reuses a warm cache without touching the archive", () => {
     const fixture = createFixture();
     expect(fixture.install().status).toBe(0);
-    expect(runShell(`set -eu\nrm ${sh(fixture.archivePath)}`).status).toBe(0);
+    const client = sh(`${fixture.runtimeRoot}/client`);
+    const contents = runShell(
+      `set -eu\nrm ${sh(fixture.archivePath)} ${sh(fixture.clientPath)}\ncat ${client}/index.html ${client}/assets/bundle.js ${client}/icon.png`,
+    );
+    expect(contents.stdout).toBe("web\njs\nlinux\n");
 
     const warm = fixture.install();
 
     expect(warm.status, warm.stderr).toBe(0);
     expect(parseWslRuntimeRoot(warm.stdout)).toBe(fixture.runtimeRoot);
+  });
+
+  it("does not publish a runtime with a missing or mismatched shared client", () => {
+    const fixture = createFixture();
+    for (const command of [": >", "rm"]) {
+      expect(runShell(`${command} ${sh(fixture.clientPath)}`).status).toBe(0);
+      const refused = fixture.install();
+      expect(refused.status).not.toBe(0);
+      expect(refused.stderr).toContain("shared client does not match");
+      expect(runShell(`test ! -e ${sh(fixture.runtimeRoot)}`).status).toBe(0);
+    }
   });
 
   it("reinstalls a cache whose executable was truncated", () => {

@@ -4,6 +4,13 @@
 import * as NodeFSP from "node:fs/promises";
 import * as NodeCrypto from "node:crypto";
 import * as NodeModule from "node:module";
+import {
+  decodeWslRuntimeManifest,
+  encodeWslRuntimeManifest,
+  WSL_RUNTIME_ARCHIVE_NAME,
+  WSL_RUNTIME_MANIFEST_NAME,
+} from "./lib/wsl-client.ts";
+import { packWslRuntime, sharedClientDigest, WslRuntimePackError } from "./lib/wsl-runtime.ts";
 import { prepareMacTouchIdSigning } from "./lib/mac-touch-id-signing.ts";
 
 import {
@@ -733,7 +740,7 @@ export class WindowsPackagedPayloadValidationError extends Schema.TaggedError<Wi
       return `Windows packaged payload is missing ${(this.missingFiles ?? []).join(", ")}.`;
     }
     if (this.reason === "wsl-runtime-missing") {
-      return "Windows packaged payload is missing the WSL runtime archive or SHA-256 sidecar.";
+      return "Windows packaged payload is missing the WSL runtime archive or SHA-256 manifest.";
     }
     if (this.reason === "wsl-runtime-invalid") {
       return "Windows packaged payload contains an invalid WSL runtime archive.";
@@ -973,7 +980,7 @@ export const DESKTOP_FILE_EXCLUSIONS = [
   "!apps/desktop/prod-resources/windows-server",
   "!apps/desktop/prod-resources/windows-server/**/*",
   "!apps/desktop/prod-resources/wsl-runtime.tar.gz",
-  "!apps/desktop/prod-resources/wsl-runtime.tar.gz.sha256",
+  "!apps/desktop/prod-resources/wsl-runtime.json",
 ] as const;
 // Windows terminal helpers cannot run on macOS and slow signing and notarization.
 const NODE_PTY_WINDOWS_EXCLUSIONS = [
@@ -1099,15 +1106,14 @@ export const WINDOWS_SERVER_EXTRA_RESOURCES = [
     filter: [WINDOWS_SERVER_ASAR_RESOURCE, `${WINDOWS_SERVER_ASAR_RESOURCE}.unpacked/**/*`],
   },
 ] as const;
-export const WSL_RUNTIME_ARCHIVE_NAME = "wsl-runtime.tar.gz";
-export const WSL_RUNTIME_ARCHIVE_HASH_NAME = `${WSL_RUNTIME_ARCHIVE_NAME}.sha256`;
+export { WSL_RUNTIME_ARCHIVE_NAME, WSL_RUNTIME_MANIFEST_NAME };
 export const WSL_RUNTIME_ARCHIVE_EXTRA_RESOURCE = {
   from: `apps/desktop/prod-resources/${WSL_RUNTIME_ARCHIVE_NAME}`,
   to: WSL_RUNTIME_ARCHIVE_NAME,
 } as const;
-export const WSL_RUNTIME_ARCHIVE_HASH_EXTRA_RESOURCE = {
-  from: `apps/desktop/prod-resources/${WSL_RUNTIME_ARCHIVE_HASH_NAME}`,
-  to: WSL_RUNTIME_ARCHIVE_HASH_NAME,
+export const WSL_RUNTIME_MANIFEST_EXTRA_RESOURCE = {
+  from: `apps/desktop/prod-resources/${WSL_RUNTIME_MANIFEST_NAME}`,
+  to: WSL_RUNTIME_MANIFEST_NAME,
 } as const;
 
 export const bundlesWslRuntime = (input: {
@@ -1117,7 +1123,7 @@ export const bundlesWslRuntime = (input: {
 
 export const WSL_RUNTIME_EXTRA_RESOURCES = [
   WSL_RUNTIME_ARCHIVE_EXTRA_RESOURCE,
-  WSL_RUNTIME_ARCHIVE_HASH_EXTRA_RESOURCE,
+  WSL_RUNTIME_MANIFEST_EXTRA_RESOURCE,
 ] as const;
 export const DESKTOP_EXTRA_RESOURCES = [
   {
@@ -2741,13 +2747,11 @@ const assertPlatformBuildResources = Effect.fn("assertPlatformBuildResources")(f
   }
 });
 
-// The desktop app verifies the digest inside the distro before extracting, and
-// the digest also names the extracted runtime's cache directory, so it must be
-// computed from the exact bytes that ship.
 export const stageWslRuntimeArchive = Effect.fn("stageWslRuntimeArchive")(function* (input: {
   readonly sourceArchivePath: string;
   readonly archivePath: string;
-  readonly hashPath: string;
+  readonly manifestPath: string;
+  readonly asarPath: string;
 }) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -2758,15 +2762,22 @@ export const stageWslRuntimeArchive = Effect.fn("stageWslRuntimeArchive")(functi
     return yield* new WslRuntimeArchiveMissingError({ archivePath: input.sourceArchivePath });
   }
   yield* fs.makeDirectory(path.dirname(input.archivePath), { recursive: true });
-  yield* fs.copyFile(input.sourceArchivePath, input.archivePath);
+  const files = yield* Effect.try({
+    try: () => packWslRuntime(input.sourceArchivePath, input.archivePath, input.asarPath),
+    catch: (cause) => new WslRuntimePackError({ cause }),
+  });
+  const clientSha256 = yield* sharedClientDigest(input.asarPath, files);
   const hash = NodeCrypto.createHash("sha256");
   yield* fs
     .stream(input.archivePath)
     .pipe(Stream.runForEach((chunk) => Effect.sync(() => hash.update(chunk))));
   const digest = hash.digest("hex");
-  yield* fs.writeFileString(input.hashPath, `${digest}\n`);
+  yield* fs.writeFileString(
+    input.manifestPath,
+    yield* encodeWslRuntimeManifest({ sha256: digest, clientSha256, files }),
+  );
   yield* Effect.log(
-    `[desktop-artifact] Staged WSL runtime archive at ${input.archivePath} (${digest}).`,
+    `[desktop-artifact] Staged WSL runtime archive at ${input.archivePath} (${digest}, ${String(files.length)} shared files).`,
   );
 });
 
@@ -3187,41 +3198,37 @@ export const validateWindowsPackagedPayload = Effect.fn(
   }
 
   const wslArchivePath = path.join(resourcesDir, WSL_RUNTIME_ARCHIVE_NAME);
-  const wslArchiveHashPath = path.join(resourcesDir, WSL_RUNTIME_ARCHIVE_HASH_NAME);
-  const [hasWslArchive, hasWslArchiveHash] = yield* Effect.all([
+  const wslManifestPath = path.join(resourcesDir, WSL_RUNTIME_MANIFEST_NAME);
+  const [hasWslArchive, hasWslManifest] = yield* Effect.all([
     isFile(wslArchivePath),
-    isFile(wslArchiveHashPath),
+    isFile(wslManifestPath),
   ]);
-  if (input.expectWslRuntime === true && (!hasWslArchive || !hasWslArchiveHash)) {
+  if (hasWslArchive !== hasWslManifest || (input.expectWslRuntime && !hasWslArchive)) {
     return yield* new WindowsPackagedPayloadValidationError({
       reason: "wsl-runtime-missing",
       packagedAppDir,
       missingFiles: [
         ...(hasWslArchive ? [] : [WSL_RUNTIME_ARCHIVE_NAME]),
-        ...(hasWslArchiveHash ? [] : [WSL_RUNTIME_ARCHIVE_HASH_NAME]),
+        ...(hasWslManifest ? [] : [WSL_RUNTIME_MANIFEST_NAME]),
       ],
     });
   }
-  if (hasWslArchive !== hasWslArchiveHash) {
-    return yield* new WindowsPackagedPayloadValidationError({
-      reason: "wsl-runtime-missing",
-      packagedAppDir,
-      missingFiles: [hasWslArchive ? WSL_RUNTIME_ARCHIVE_HASH_NAME : WSL_RUNTIME_ARCHIVE_NAME],
-    });
-  }
-  if (hasWslArchive && hasWslArchiveHash) {
+  if (hasWslArchive) {
     const invalidWslRuntime = (cause: unknown) =>
       new WindowsPackagedPayloadValidationError({
         reason: "wsl-runtime-invalid",
         packagedAppDir,
         cause,
       });
-    const recordedHash = yield* fs
-      .readFileString(wslArchiveHashPath)
-      .pipe(Effect.mapError(invalidWslRuntime));
-    const expectedHash = recordedHash.trim().toLowerCase();
-    if (!/^[0-9a-f]{64}$/.test(expectedHash)) {
-      return yield* invalidWslRuntime(new Error("invalid WSL runtime SHA-256 sidecar"));
+    const manifest = yield* fs
+      .readFileString(wslManifestPath)
+      .pipe(Effect.flatMap(decodeWslRuntimeManifest), Effect.mapError(invalidWslRuntime));
+    const expectedHash = manifest.sha256;
+    const clientHash = yield* sharedClientDigest(asarPath, manifest.files).pipe(
+      Effect.mapError(invalidWslRuntime),
+    );
+    if (clientHash !== manifest.clientSha256) {
+      return yield* invalidWslRuntime(new Error("WSL client SHA-256 mismatch"));
     }
     const archiveHash = NodeCrypto.createHash("sha256");
     yield* fs.stream(wslArchivePath).pipe(
@@ -3262,6 +3269,9 @@ export const validateWindowsPackagedPayload = Effect.fn(
     }
     const requiredMembers = [`${stem}/supaterm`, `${stem}/client`, `${stem}/node_modules`];
     const missingMembers = requiredMembers.filter((member) => !members.includes(member));
+    if (!manifest.files.includes("index.html") && !members.includes(`${stem}/client/index.html`)) {
+      missingMembers.push(`${stem}/client/index.html`);
+    }
     const ptyCandidates = [
       `${stem}/node_modules/node-pty/build/Release/pty.node`,
       `${stem}/node_modules/node-pty/prebuilds/linux-${input.targetArch}/pty.node`,
@@ -3856,13 +3866,15 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
     path.join(stageProdResourcesDir, "cursor-sdk"),
   );
   if (
+    windowsServerAsarPath &&
     options.wslRuntime !== undefined &&
     bundlesWslRuntime({ platform: options.platform, runtimeArchivePath: options.wslRuntime })
   ) {
     yield* stageWslRuntimeArchive({
       sourceArchivePath: options.wslRuntime,
       archivePath: path.join(stageAppDir, WSL_RUNTIME_ARCHIVE_EXTRA_RESOURCE.from),
-      hashPath: path.join(stageAppDir, WSL_RUNTIME_ARCHIVE_HASH_EXTRA_RESOURCE.from),
+      manifestPath: path.join(stageAppDir, WSL_RUNTIME_MANIFEST_EXTRA_RESOURCE.from),
+      asarPath: windowsServerAsarPath,
     });
   }
 
@@ -4105,7 +4117,7 @@ const buildDesktopArtifactCli = Command.make("build-desktop-artifact", {
   ),
   wslRuntime: Flag.String("wsl-runtime").pipe(
     Flag.withDescription(
-      "Path to the Linux CLI release archive (supaterm-<version>-linux-x64.tar.gz) to embed as the WSL runtime of a Windows build (env: SUPATERM_DESKTOP_WSL_RUNTIME).",
+      "Path to the matching Linux CLI release archive used to build the Windows WSL runtime (env: SUPATERM_DESKTOP_WSL_RUNTIME).",
     ),
     Flag.optional,
   ),

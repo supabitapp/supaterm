@@ -134,10 +134,14 @@ const withHarness = <A, E, R>(
     );
   }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)));
 
+const clientHash = "c".repeat(64);
+const runtimeManifest = (sha256: string, clientSha256 = clientHash) =>
+  JSON.stringify({ sha256, clientSha256, files: ["index.html"] });
+
 interface PackagedWslHarnessContext {
   readonly baseDir: string;
   readonly archivePath: string;
-  readonly hashPath: string;
+  readonly manifestPath: string;
   readonly archiveHash: string;
   readonly mountedAppRoot: string;
   readonly mountedEntryPath: string;
@@ -168,18 +172,18 @@ const withPackagedWslHarness = <A, E, R>(
       prefix: "supaterm-desktop-backend-config-test-",
     });
     const archivePath = path.join(baseDir, "wsl-runtime.tar.gz");
-    const hashPath = `${archivePath}.sha256`;
+    const manifestPath = path.join(baseDir, "wsl-runtime.json");
     const mountedAppRoot = "/mnt/c/app.asar.unpacked";
     const mountedEntryPath = path.join(baseDir, "app.asar.unpacked/apps/server/dist/bin.mjs");
     yield* fileSystem.makeDirectory(path.dirname(mountedEntryPath), { recursive: true });
     yield* fileSystem.writeFileString(mountedEntryPath, "");
     yield* fileSystem.writeFileString(archivePath, "archive");
-    yield* fileSystem.writeFileString(hashPath, `${input.archiveHash}\n`);
+    yield* fileSystem.writeFileString(manifestPath, runtimeManifest(input.archiveHash));
 
     const context = {
       baseDir,
       archivePath,
-      hashPath,
+      manifestPath,
       archiveHash: input.archiveHash,
       mountedAppRoot,
       mountedEntryPath,
@@ -391,7 +395,7 @@ describe("DesktopBackendConfiguration", () => {
           assert.deepEqual(observedArchives, [
             {
               windowsArchivePath: archivePath,
-              runtimeId: `sha256-${archiveHash}`,
+              runtimeId: `sha256-${archiveHash}-${clientHash}`,
               sha256: archiveHash,
               supatermHome,
             },
@@ -415,7 +419,7 @@ describe("DesktopBackendConfiguration", () => {
             "0",
           ]);
           assert.notInclude(config.args, "/usr/bin/node");
-          assert.equal(config.wslRuntimeId, `sha256-${archiveHash}`);
+          assert.equal(config.wslRuntimeId, `sha256-${archiveHash}-${clientHash}`);
           assert.equal(config.wslSupatermHome, supatermHome);
           assert.equal(legacyCleanupCount, 1);
           assert.isTrue(Option.isNone(config.preflightFailure));
@@ -423,7 +427,7 @@ describe("DesktopBackendConfiguration", () => {
     );
   });
 
-  it.effect("resolveWsl changes the cache id when the packaged archive changes", () => {
+  it.effect("resolveWsl keys the cache by both runtime and client", () => {
     const firstHash = "a".repeat(64);
     const secondHash = "b".repeat(64);
     const observedRuntimeIds: string[] = [];
@@ -443,21 +447,31 @@ describe("DesktopBackendConfiguration", () => {
           }),
         }),
       },
-      ({ hashPath, mountedAppRoot }) =>
+      ({ manifestPath, mountedAppRoot }) =>
         Effect.gen(function* () {
           const fileSystem = yield* FileSystem.FileSystem;
           const configuration = yield* DesktopBackendConfiguration.DesktopBackendConfiguration;
           const first = yield* configuration.resolveWsl({ port: 5000, distro: "Ubuntu" });
-          yield* fileSystem.writeFileString(hashPath, secondHash);
+          yield* fileSystem.writeFileString(manifestPath, runtimeManifest(secondHash));
           const second = yield* configuration.resolveWsl({ port: 5000, distro: "Ubuntu" });
-          yield* fileSystem.writeFileString(hashPath, "not-a-sha256");
-          const invalidIdentity = yield* configuration.resolveWsl({ port: 5000, distro: "Ubuntu" });
+          yield* fileSystem.writeFileString(manifestPath, runtimeManifest(secondHash, firstHash));
+          const third = yield* configuration.resolveWsl({ port: 5000, distro: "Ubuntu" });
+          yield* fileSystem.writeFileString(manifestPath, runtimeManifest(secondHash, "bad"));
+          const invalidIdentity = yield* configuration.resolveWsl({
+            port: 5000,
+            distro: "Ubuntu",
+          });
 
-          assert.deepEqual(observedRuntimeIds, [`sha256-${firstHash}`, `sha256-${secondHash}`]);
+          assert.deepEqual(observedRuntimeIds, [
+            `sha256-${firstHash}-${clientHash}`,
+            `sha256-${secondHash}-${clientHash}`,
+            `sha256-${secondHash}-${firstHash}`,
+          ]);
+          assert.equal(third.wslRuntimeId, observedRuntimeIds[2]);
           assert.equal(first.wslRuntimeId, observedRuntimeIds[0]);
-          assert.include(first.args, `/runtime/sha256-${firstHash}/supaterm`);
+          assert.include(first.args, `/runtime/sha256-${firstHash}-${clientHash}/supaterm`);
           assert.equal(second.wslRuntimeId, observedRuntimeIds[1]);
-          assert.include(second.args, `/runtime/sha256-${secondHash}/supaterm`);
+          assert.include(second.args, `/runtime/sha256-${secondHash}-${clientHash}/supaterm`);
           assert.isUndefined(invalidIdentity.wslRuntimeId);
           assert.include(invalidIdentity.args, "/usr/bin/node");
           assert.include(invalidIdentity.args, `${mountedAppRoot}/apps/server/dist/bin.mjs`);

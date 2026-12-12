@@ -1,5 +1,6 @@
 // oxlint-disable effecttsgo/node-builtin-import -- Tests use Node's glob matcher to verify electron-builder exclusions.
-import * as NodeCrypto from "node:crypto";
+import * as Tar from "tar";
+import { decodeWslRuntimeManifest, wslClientTar } from "./lib/wsl-client.ts";
 import * as NodePath from "node:path";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -47,9 +48,7 @@ import {
   WINDOWS_SERVER_ASAR_IGNORE_GLOBS,
   WINDOWS_SERVER_EXTRA_RESOURCES,
   WINDOWS_SERVER_ASAR_RESOURCE,
-  WSL_RUNTIME_ARCHIVE_EXTRA_RESOURCE,
-  WSL_RUNTIME_ARCHIVE_HASH_EXTRA_RESOURCE,
-  WSL_RUNTIME_ARCHIVE_HASH_NAME,
+  WSL_RUNTIME_MANIFEST_NAME,
   WSL_RUNTIME_ARCHIVE_NAME,
   WSL_RUNTIME_EXTRA_RESOURCES,
   wslRuntimeArchiveStem,
@@ -121,7 +120,7 @@ const WINDOWS_PAYLOAD_FIXTURE_VERSION = "1.2.3";
 const makeWindowsPayloadFixture = Effect.fn("test.makeWindowsPayloadFixture")(function* (input: {
   readonly copyUnpackedNatives: boolean;
   readonly serverEntrySource?: string;
-  readonly wslRuntime?: "valid" | "loose-server-tree" | "missing-pty" | "bad-digest";
+  readonly wslRuntime?: "valid" | "missing-pty";
   readonly targetArch?: "x64" | "arm64";
   readonly ptyPrebuildArch?: "x64" | "arm64";
 }) {
@@ -138,6 +137,12 @@ const makeWindowsPayloadFixture = Effect.fn("test.makeWindowsPayloadFixture")(fu
   yield* fs.writeFileString(serverEntryPath, input.serverEntrySource ?? "console.log('server');\n");
   yield* fs.writeFileString(nativePath, "MZ native-binary");
 
+  const stem = wslRuntimeArchiveStem(WINDOWS_PAYLOAD_FIXTURE_VERSION, input.targetArch ?? "x64");
+  const client = path.join(sourceDir, "apps/server/dist/client");
+  yield* fs.makeDirectory(client);
+  yield* fs.writeFileString(path.join(client, "index.html"), `${stem}/client/index.html`);
+  yield* fs.writeFileString(path.join(client, "icon.png"), "windows");
+  yield* fs.writeFileString(path.join(client, "desktop-only"), "desktop");
   const generatedAsarPath = path.join(tempDir, WINDOWS_SERVER_ASAR_RESOURCE);
   yield* packWindowsServerAsar({ sourceDir, asarPath: generatedAsarPath, arch: "x64" });
 
@@ -164,35 +169,28 @@ const makeWindowsPayloadFixture = Effect.fn("test.makeWindowsPayloadFixture")(fu
   yield* fs.writeFileString(path.join(packagedAppDir, "chrome_crashpad_handler.exe"), "crashpad");
 
   if (input.wslRuntime !== undefined) {
-    const stem = wslRuntimeArchiveStem(WINDOWS_PAYLOAD_FIXTURE_VERSION, input.targetArch ?? "x64");
-    const sourceArchivePath =
-      input.wslRuntime === "loose-server-tree"
-        ? yield* makeLinuxCliArchiveFixture({
-            root: path.join(tempDir, "wsl-runtime"),
-            stem: "apps",
-            omitMembers: ["apps/supaterm", "apps/client/index.html"],
-            extraMembers: ["apps/server/dist/bin.mjs", "node_modules/node-pty/package.json"],
-          })
-        : yield* makeLinuxCliArchiveFixture({
-            root: path.join(tempDir, "wsl-runtime"),
-            stem,
-            ...(input.wslRuntime === "missing-pty" || input.ptyPrebuildArch !== undefined
-              ? { omitMembers: [`${stem}/node_modules/node-pty/build/Release/pty.node`] }
-              : {}),
-            ...(input.ptyPrebuildArch !== undefined
-              ? {
-                  extraMembers: [
-                    `${stem}/node_modules/node-pty/prebuilds/linux-${input.ptyPrebuildArch}/pty.node`,
-                  ],
-                }
-              : {}),
-          });
+    const sourceArchivePath = yield* makeLinuxCliArchiveFixture({
+      root: path.join(tempDir, "wsl-runtime"),
+      stem,
+      ...(input.wslRuntime === "missing-pty" || input.ptyPrebuildArch !== undefined
+        ? { omitMembers: [`${stem}/node_modules/node-pty/build/Release/pty.node`] }
+        : {}),
+      extraMembers: [
+        `${stem}/client/icon.png`,
+        `${stem}/client/linux-only`,
+        ...(input.ptyPrebuildArch
+          ? [`${stem}/node_modules/node-pty/prebuilds/linux-${input.ptyPrebuildArch}/pty.node`]
+          : []),
+      ],
+    });
     const archivePath = path.join(resourcesDir, WSL_RUNTIME_ARCHIVE_NAME);
-    const hashPath = path.join(resourcesDir, WSL_RUNTIME_ARCHIVE_HASH_NAME);
-    yield* stageWslRuntimeArchive({ sourceArchivePath, archivePath, hashPath });
-    if (input.wslRuntime === "bad-digest") {
-      yield* fs.writeFileString(hashPath, `${"0".repeat(64)}\n`);
-    }
+    const manifestPath = path.join(resourcesDir, WSL_RUNTIME_MANIFEST_NAME);
+    yield* stageWslRuntimeArchive({
+      sourceArchivePath,
+      archivePath,
+      manifestPath,
+      asarPath: generatedAsarPath,
+    });
   }
 
   return {
@@ -809,7 +807,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
     ).pipe(Effect.provideService(HostProcess.Platform, "linux")),
   );
 
-  it.effect.each(["x64"] as const)(
+  it.effect.each(["x64", "arm64"] as const)(
     "accepts an embedded archive with the Linux %s node-pty prebuild",
     (targetArch) =>
       Effect.scoped(
@@ -833,7 +831,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
       ).pipe(Effect.provideService(HostProcess.Platform, "linux")),
   );
 
-  it.effect.each(["x64"] as const)(
+  it.effect.each(["x64", "arm64"] as const)(
     "rejects a node-pty prebuild for the wrong architecture in a Linux %s archive",
     (targetArch) =>
       Effect.scoped(
@@ -1046,31 +1044,73 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
     ),
   );
 
-  it.effect("stages the Linux CLI archive verbatim with its SHA-256 sidecar", () =>
+  it.effect("reconstructs the Linux client from shared and Linux-specific files", () =>
     Effect.scoped(
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
-        const root = yield* fs.makeTempDirectoryScoped({ prefix: "supaterm-wsl-runtime-stage-" });
-        const sourceArchivePath = yield* makeLinuxCliArchiveFixture({
-          root,
-          stem: "supaterm-1.2.3-linux-x64",
+        const fixture = yield* makeWindowsPayloadFixture({
+          copyUnpackedNatives: true,
+          wslRuntime: "valid",
         });
-        const stageAppDir = path.join(root, "app");
-        const archivePath = path.join(stageAppDir, WSL_RUNTIME_ARCHIVE_EXTRA_RESOURCE.from);
-        const hashPath = path.join(stageAppDir, WSL_RUNTIME_ARCHIVE_HASH_EXTRA_RESOURCE.from);
-
-        yield* stageWslRuntimeArchive({ sourceArchivePath, archivePath, hashPath });
-
-        const [source, staged] = yield* Effect.all([
-          fs.readFile(sourceArchivePath),
-          fs.readFile(archivePath),
-        ]);
-        assert.deepStrictEqual(staged, source);
-        const hash = yield* fs.readFileString(hashPath);
-        assert.equal(hash, `${NodeCrypto.createHash("sha256").update(source).digest("hex")}\n`);
+        const resources = path.join(fixture.packagedAppDir, "resources");
+        const manifest = yield* fs
+          .readFileString(path.join(resources, WSL_RUNTIME_MANIFEST_NAME))
+          .pipe(Effect.flatMap(decodeWslRuntimeManifest));
+        assert.deepStrictEqual(manifest.files, ["index.html"]);
+        const stem = wslRuntimeArchiveStem(WINDOWS_PAYLOAD_FIXTURE_VERSION, "x64");
+        const root = yield* fs.makeTempDirectoryScoped();
+        yield* Effect.promise(() =>
+          Tar.extract({ file: path.join(resources, WSL_RUNTIME_ARCHIVE_NAME), cwd: root }),
+        );
+        const client = path.join(root, stem, "client");
+        assert.isFalse(yield* fs.exists(path.join(client, "index.html")));
+        const shared = path.join(root, "client.tar");
+        yield* wslClientTar(manifest.files, (file) =>
+          Effect.sync(() =>
+            extractFile(fixture.generatedAsarPath, path.join("apps/server/dist/client", file)),
+          ),
+        ).pipe(Stream.run(fs.sink(shared)));
+        yield* Effect.promise(() => Tar.extract({ file: shared, cwd: client }));
+        const files = yield* fs.readDirectory(client);
+        assert.deepStrictEqual(files.sort(), ["icon.png", "index.html", "linux-only"]);
+        for (const file of files) {
+          assert.equal(yield* fs.readFileString(path.join(client, file)), `${stem}/client/${file}`);
+        }
       }),
     ),
+  );
+
+  it.effect.each(["missing", "mismatched"])(
+    "rejects a %s shared asset in the packaged server",
+    (defect) =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          const fixture = yield* makeWindowsPayloadFixture({
+            copyUnpackedNatives: true,
+            wslRuntime: "valid",
+          });
+          const asset = path.join(fixture.sourceDir, "apps/server/dist/client/index.html");
+          if (defect === "missing") yield* fs.remove(asset);
+          else yield* fs.writeFileString(asset, "changed");
+          yield* packWindowsServerAsar({
+            sourceDir: fixture.sourceDir,
+            asarPath: path.join(fixture.packagedAppDir, "resources", WINDOWS_SERVER_ASAR_RESOURCE),
+            arch: "x64",
+          });
+          const error = yield* validateWindowsPackagedPayload({
+            stageDistDir: fixture.stageDistDir,
+            appExecutableName: fixture.appExecutableName,
+            targetArch: "x64",
+            appVersion: WINDOWS_PAYLOAD_FIXTURE_VERSION,
+            expectWslRuntime: true,
+          }).pipe(Effect.flip);
+          assert.instanceOf(error, WindowsPackagedPayloadValidationError);
+          assert.equal(error.reason, "wsl-runtime-invalid");
+        }),
+      ),
   );
 
   it.effect("resolves default platform and architecture from host references", () =>
