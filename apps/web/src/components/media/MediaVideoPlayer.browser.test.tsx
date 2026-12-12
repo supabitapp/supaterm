@@ -1,6 +1,6 @@
 import { StrictMode } from "react";
-import { describe, expect, it, vi } from "vite-plus/test";
-import { cdp } from "vite-plus/test/browser";
+import { describe, expect, it } from "vite-plus/test";
+import { pauseMediaRequest } from "../../../test/pauseMediaRequest";
 
 import { act, render, stubGlobal, type Screen } from "../../../test/render";
 import { MediaVideoPlayer } from "./MediaVideoPlayer";
@@ -24,33 +24,17 @@ async function loadMetadata(screen: Screen) {
 
 describe("MediaVideoPlayer", () => {
   it("cancels the metadata request when the player closes", async () => {
-    const session = cdp();
-    const paused = vi.fn<(event: { networkId?: string }) => void>();
-    const failed = vi.fn();
-    session.on("Fetch.requestPaused", paused);
-    session.on("Network.loadingFailed", failed);
-    await session.send("Network.enable");
-    try {
-      await session.send("Fetch.enable", { patterns: [{ urlPattern: "*/pending-video.mp4" }] });
-      await using screen = await render(
-        <StrictMode>
-          <MediaVideoPlayer src="/pending-video.mp4" label="clip" preload="metadata" />
-        </StrictMode>,
-      );
-      await vi.waitFor(() => expect(paused).toHaveBeenCalledTimes(1));
-      const requestId = paused.mock.calls[0]![0].networkId;
-      expect(requestId).toBeDefined();
-      await expectVideoSrc(screen, "/pending-video.mp4");
-      await screen.unmount();
-      await vi.waitFor(() =>
-        expect(failed).toHaveBeenCalledWith(expect.objectContaining({ requestId, canceled: true })),
-      );
-    } finally {
-      session.off("Fetch.requestPaused", paused);
-      session.off("Network.loadingFailed", failed);
-      await session.send("Fetch.disable");
-      await session.send("Network.disable");
-    }
+    await using request = await pauseMediaRequest("/pending-video.mp4");
+    await using screen = await render(
+      <StrictMode>
+        <MediaVideoPlayer src="/pending-video.mp4" label="clip" preload="metadata" />
+      </StrictMode>,
+    );
+    await request.started;
+    await expectVideoSrc(screen, "/pending-video.mp4");
+    await screen.unmount();
+    expect(await request.canceled).toBe(true);
+    expect(request.count).toBe(1);
   });
 
   it("keeps a loaded paused video when only its URL is re-signed", async () => {
