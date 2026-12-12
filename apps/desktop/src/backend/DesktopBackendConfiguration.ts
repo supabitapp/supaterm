@@ -24,6 +24,11 @@ import * as SynchronizedRef from "effect/SynchronizedRef";
 
 import serverPackageJson from "../../../server/package.json" with { type: "json" };
 
+import {
+  decodeWslRuntimeManifest,
+  WSL_RUNTIME_ARCHIVE_NAME,
+  WSL_RUNTIME_MANIFEST_NAME,
+} from "../../../../scripts/lib/wsl-client.ts";
 import * as DesktopBackendManager from "./DesktopBackendManager.ts";
 import * as DesktopCliShim from "../app/DesktopCliShim.ts";
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
@@ -308,15 +313,6 @@ interface WslPreflightFailure {
 }
 
 const WSL_TRANSIENT_PREFLIGHT_RETRY_LIMIT = 12;
-const WSL_RUNTIME_ARCHIVE_NAME = "wsl-runtime.tar.gz";
-const WSL_RUNTIME_ARCHIVE_HASH_NAME = `${WSL_RUNTIME_ARCHIVE_NAME}.sha256`;
-const SHA256_HEX_PATTERN = /^[0-9a-f]{64}$/i;
-
-const parseWslRuntimeArchiveHash = (value: string): string | null => {
-  const trimmed = value.trim();
-  return SHA256_HEX_PATTERN.test(trimmed) ? trimmed.toLowerCase() : null;
-};
-
 type FailedNodePtyResult = Extract<
   DesktopWslEnvironment.EnsureWslNodePtyResult,
   { readonly ok: false }
@@ -633,36 +629,33 @@ const resolveWslStartConfig = Effect.fn("desktop.backendConfiguration.resolveWsl
   };
 
   const archivePath = environment.path.join(environment.resourcesPath, WSL_RUNTIME_ARCHIVE_NAME);
-  const archiveHashPath = environment.path.join(
-    environment.resourcesPath,
-    WSL_RUNTIME_ARCHIVE_HASH_NAME,
-  );
+  const manifestPath = environment.path.join(environment.resourcesPath, WSL_RUNTIME_MANIFEST_NAME);
 
   const hasArchive = environment.isPackaged
     ? yield* fileSystem.exists(archivePath).pipe(Effect.orElseSucceed(() => false))
     : false;
-  const archiveHash = hasArchive
-    ? yield* fileSystem.readFileString(archiveHashPath).pipe(
-        Effect.map(parseWslRuntimeArchiveHash),
+  const manifest = hasArchive
+    ? yield* fileSystem.readFileString(manifestPath).pipe(
+        Effect.flatMap(decodeWslRuntimeManifest),
         Effect.orElseSucceed(() => null),
       )
     : null;
-  if (hasArchive && archiveHash === null) {
+  if (hasArchive && manifest === null) {
     yield* Effect.logWarning(
       "Ignoring the WSL runtime archive because its SHA-256 identity is missing or invalid; launching from the mounted server tree instead.",
-      { hashPath: archiveHashPath },
+      { manifestPath },
     );
   }
 
   const preflight = yield* runWslPreflight({
     distro: input.distro,
     runtimeArchive:
-      archiveHash === null
+      manifest === null
         ? null
         : {
             windowsPath: archivePath,
-            runtimeId: `sha256-${archiveHash}`,
-            sha256: archiveHash,
+            ...manifest,
+            runtimeId: `sha256-${manifest.sha256}-${manifest.clientSha256}`,
           },
     allowBuild: !environment.isPackaged,
   });

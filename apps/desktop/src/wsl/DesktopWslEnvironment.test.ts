@@ -1,4 +1,5 @@
 // oxlint-disable effecttsgo/node-builtin-import -- the executed suite runs the generated install script through a real POSIX shell.
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -12,12 +13,14 @@ import { afterAll, expect } from "vite-plus/test";
 import * as NodeChildProcess from "node:child_process";
 
 import { ManagedPolicyFileError } from "@supaterm/shared/managedPolicyFile";
+import { wslClientTar } from "../../../../scripts/lib/wsl-client.ts";
 import * as DesktopManagedPolicy from "../app/DesktopManagedPolicy.ts";
 import {
   resolveAvailability,
   buildWslRuntimeInstallScript,
   buildWslRuntimePruneScript,
   buildWslRuntimeProbeScript,
+  prepareWslRuntimeImpl,
   parseResolvedPath,
   parseWslRuntimeRoot,
   windowsToWslPathImpl,
@@ -88,9 +91,11 @@ const SERVER_ENTRY_SOURCE = '#!/bin/sh\necho "supaterm wsl runtime test server 0
 describe("WSL runtime cache", () => {
   it("treats a runtime whose executable no longer runs as a cache miss", () => {
     const script = buildWslRuntimeInstallScript(
-      "/mnt/c/Program Files/supaterm/wsl-runtime.tar.gz",
-      "1.2.3-x64",
-      "b".repeat(64),
+      {
+        archivePath: "/mnt/c/Program Files/supaterm/wsl-runtime.tar.gz",
+        clientPath: "/tmp/client.tar",
+      },
+      { runtimeId: "1.2.3-x64", sha256: "b".repeat(64), clientSha256: "c".repeat(64) },
       null,
     );
 
@@ -115,6 +120,9 @@ describe.skipIf(posixShellRunner === null)("WSL runtime install script (executed
   });
 
   const createFixture = (serverEntry = SERVER_ENTRY_SOURCE) => {
+    const shared = wslClientTar(["index.html", "assets/bundle.js"], (file) =>
+      Effect.succeed(Buffer.from(file === "index.html" ? "web\n" : "js\n")),
+    ).pipe(Stream.runCollect, Effect.runSync);
     const result = runShell(
       [
         "set -eu",
@@ -124,6 +132,10 @@ describe.skipIf(posixShellRunner === null)("WSL runtime install script (executed
         `printf '%s' ${sh(serverEntry)} > "$stage/supaterm"`,
         'chmod +x "$stage/supaterm"',
         `printf '%s' 'pty-native-payload' > "$stage/node_modules/node-pty/build/Release/pty.node"`,
+        'mkdir -p "$stage/client"',
+        'echo linux > "$stage/client/icon.png"',
+        `printf '%s' ${sh(Buffer.concat(shared).toString("base64"))} | base64 -d > "$work/client.tar"`,
+        `printf 'clientSha:%s\\n' "$(sha256sum "$work/client.tar" | cut -d ' ' -f 1)"`,
         `tar -czf "$work/wsl-runtime.tar.gz" -C "$work/stage" supaterm-0.0.0-linux-x64`,
         `printf 'work:%s\\n' "$work"`,
         `printf 'archiveSha:%s\\n' "$(sha256sum "$work/wsl-runtime.tar.gz" | cut -d ' ' -f 1)"`,
@@ -135,7 +147,9 @@ describe.skipIf(posixShellRunner === null)("WSL runtime install script (executed
     fixtures.push(work);
     const archivePath = `${work}/wsl-runtime.tar.gz`;
     const archiveSha = readField(result.stdout, "archiveSha");
-    const runtimeId = `sha256-${archiveSha}`;
+    const clientSha256 = readField(result.stdout, "clientSha");
+    const clientPath = `${work}/client.tar`;
+    const runtimeId = `sha256-${archiveSha}-${clientSha256}`;
     // WSL does not inherit HOME; embed the fixture's override in the script.
     const installScript = (
       archive = archivePath,
@@ -145,12 +159,18 @@ describe.skipIf(posixShellRunner === null)("WSL runtime install script (executed
       [
         `HOME=${sh(`${work}/home`)}`,
         "export HOME",
-        buildWslRuntimeInstallScript(archive, runtimeId, sha, supatermHome),
+        buildWslRuntimeInstallScript(
+          { archivePath: archive, clientPath },
+          { runtimeId, sha256: sha, clientSha256 },
+          supatermHome,
+        ),
       ].join("\n");
     return {
       work,
       archivePath,
+      clientPath,
       archiveSha,
+      clientSha256,
       runtimeId,
       runtimeParent: `${work}/home/.supaterm/wsl-runtime`,
       runtimeRoot: `${work}/home/.supaterm/wsl-runtime/${runtimeId}`,
@@ -160,6 +180,71 @@ describe.skipIf(posixShellRunner === null)("WSL runtime install script (executed
         runShell(installScript(archive, sha, supatermHome)),
     };
   };
+
+  it.live.each(["mounted", "unmounted", "missing client asset"] as const)(
+    "prepares the runtime and removes staging files (%s)",
+    (mode) =>
+      Effect.gen(function* () {
+        const runner = posixShellRunner;
+        assert.isNotNull(runner);
+        const fixture = createFixture();
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const clientAssetsDir = yield* fs.makeTempDirectoryScoped();
+        const windowsPath = path.join(clientAssetsDir, "runtime.tar.gz");
+        if (mode === "unmounted") {
+          const archive = runShell(`base64 < ${sh(fixture.archivePath)}`);
+          assert.strictEqual(archive.status, 0, archive.stderr);
+          yield* fs.writeFile(windowsPath, Buffer.from(archive.stdout, "base64"));
+        }
+        yield* fs.writeFileString(path.join(clientAssetsDir, "index.html"), "web\n");
+        if (mode !== "missing client asset") {
+          yield* fs.makeDirectory(path.join(clientAssetsDir, "assets"));
+          yield* fs.writeFileString(path.join(clientAssetsDir, "assets/bundle.js"), "js\n");
+        }
+
+        const host = yield* ChildProcessSpawner.ChildProcessSpawner;
+        const distro = ChildProcessSpawner.make((command) => {
+          assert(command._tag === "StandardCommand" && command.args[0] === "--exec");
+          return host.spawn(
+            ChildProcess.make(
+              runner.file,
+              [...runner.args, "-c", 'exec "$@"', "wsl", ...command.args.slice(1)],
+              command.options,
+            ),
+          );
+        });
+        const result = yield* prepareWslRuntimeImpl(
+          null,
+          {
+            windowsPath,
+            runtimeId: fixture.runtimeId,
+            files: ["index.html", "assets/bundle.js"],
+            sha256: fixture.archiveSha,
+            clientSha256: fixture.clientSha256,
+          },
+          `${fixture.work}/home/.supaterm`,
+          () =>
+            Effect.succeed(mode === "unmounted" ? Option.none() : Option.some(fixture.archivePath)),
+          { path, clientAssetsDir },
+        ).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, distro));
+
+        if (mode === "missing client asset") {
+          assert(!result.ok);
+          assert.include(result.reason, "bundle.js");
+          assert.strictEqual(runShell(`test ! -e ${sh(fixture.runtimeRoot)}`).status, 0);
+        } else {
+          assert.deepEqual(result, { ok: true, linuxAppRoot: fixture.runtimeRoot });
+          assert.strictEqual(
+            runShell(`cat ${sh(fixture.runtimeRoot)}/client/assets/bundle.js`).stdout,
+            "js\n",
+          );
+        }
+        const stages = runShell(`find ${sh(fixture.runtimeParent)} -name '*.tmp.*'`);
+        assert.strictEqual(stages.status, 0, stages.stderr);
+        assert.strictEqual(stages.stdout, "");
+      }).pipe(Effect.provide(NodeServices.layer)),
+  );
 
   const probeFixture = (fixture: ReturnType<typeof createFixture>) =>
     runShell(
@@ -206,12 +291,29 @@ describe.skipIf(posixShellRunner === null)("WSL runtime install script (executed
   it("reuses a warm cache without touching the archive", () => {
     const fixture = createFixture();
     expect(fixture.install().status).toBe(0);
-    expect(runShell(`set -eu\nrm ${sh(fixture.archivePath)}`).status).toBe(0);
+    const client = sh(`${fixture.runtimeRoot}/client`);
+    const contents = runShell(
+      `set -eu\nrm ${sh(fixture.archivePath)} ${sh(fixture.clientPath)}\ncat ${client}/index.html ${client}/assets/bundle.js ${client}/icon.png`,
+    );
+    expect(contents.stdout).toBe("web\njs\nlinux\n");
+    const modified = runShell(`stat -c %Y ${client}/assets/bundle.js`);
+    expect(Number(modified.stdout)).toBeGreaterThan(0);
 
     const warm = fixture.install();
 
     expect(warm.status, warm.stderr).toBe(0);
     expect(parseWslRuntimeRoot(warm.stdout)).toBe(fixture.runtimeRoot);
+  });
+
+  it("does not publish a runtime with a missing or mismatched shared client", () => {
+    const fixture = createFixture();
+    for (const command of [": >", "rm"]) {
+      expect(runShell(`${command} ${sh(fixture.clientPath)}`).status).toBe(0);
+      const refused = fixture.install();
+      expect(refused.status).not.toBe(0);
+      expect(refused.stderr).toContain("shared client does not match");
+      expect(runShell(`test ! -e ${sh(fixture.runtimeRoot)}`).status).toBe(0);
+    }
   });
 
   it("reinstalls a cache whose executable was truncated", () => {
