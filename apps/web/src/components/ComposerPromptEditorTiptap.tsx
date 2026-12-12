@@ -1513,13 +1513,14 @@ function ComposerPromptEditorTiptapInner(
           // preventDefault, so a bound app command still runs.
           keydown: (_view, event) => {
             lastKeydownCodeRef.current = event.code;
-            if (!isRichTextFormattingShortcut(event)) return false;
+            const escape = event.key === "Escape" && !event.isComposing && event.keyCode !== 229;
+            if (!escape && !isRichTextFormattingShortcut(event)) return false;
             if (readCallbacks().onCommandKeyDown?.(event.key, event)) {
               event.preventDefault();
               event.stopPropagation();
               return true;
             }
-            return hasCommandForKeyDown(event);
+            return escape || hasCommandForKeyDown(event);
           },
         },
         handleKeyDown: (view, event) => {

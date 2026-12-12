@@ -247,6 +247,25 @@ it.each([
   expect(seen.at(-1)).toBe(code);
 });
 
+it("lets Escape reach the chat only after the composer declines it", async () => {
+  const onEscape = vi.fn(() => true);
+  using _commands = {
+    [Symbol.dispose]: registerCommands(
+      {},
+      {
+        onKeyDown: (event) => event.key === "Escape" && onEscape(),
+      },
+    ),
+  };
+  const composerCommand = vi.fn(() => false).mockReturnValueOnce(true);
+  await using screen = await mountEditor("", true, [], undefined, composerCommand);
+  screen.editor.view.focus();
+  await userEvent.keyboard("{Escape}");
+  expect(onEscape).not.toHaveBeenCalled();
+  await userEvent.keyboard("{Escape}");
+  expect(onEscape).toHaveBeenCalledOnce();
+});
+
 it.each([["e", false, false]])(
   "leaves Mod+%s to an app command bound to it instead of formatting (composer command: %s, declined capture command: %s)",
   async (key, composerClaimsKey, declinedCapture) => {
