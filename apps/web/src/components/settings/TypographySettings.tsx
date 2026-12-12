@@ -29,7 +29,7 @@ import {
 import { CodeFontPreview, PromptFontPreview, TerminalFontPreview } from "./SettingsFontPreviews";
 import { discoverInstalledFonts, FontFamilyPicker, useFontEnumeration } from "./FontFamilyPicker";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
-import { Switch } from "../ui/switch";
+import { SettingsSwitch } from "./SettingsSwitch";
 import {
   SettingResetButton,
   SettingsRow,
@@ -213,8 +213,7 @@ function FontSmoothingRow() {
         ) : null
       }
       control={
-        <Switch
-          hitArea="comfortable"
+        <SettingsSwitch
           checked={settings.fontSmoothing}
           onCheckedChange={(checked) => updateSettings({ fontSmoothing: Boolean(checked) })}
           aria-label={gt`Font smoothing`}
@@ -242,8 +241,7 @@ function WordWrapRow() {
         ) : null
       }
       control={
-        <Switch
-          hitArea="comfortable"
+        <SettingsSwitch
           checked={settings.wordWrap}
           onCheckedChange={(checked) => updateSettings({ wordWrap: Boolean(checked) })}
           aria-label={gt`Wrap code, diffs, and file previews by default`}
@@ -320,8 +318,7 @@ export function TypographySection() {
       headerAction={
         <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-muted-foreground">
           <T>Advanced</T>
-          <Switch
-            hitArea="comfortable"
+          <SettingsSwitch
             checked={showAdvanced}
             onCheckedChange={(checked) => setAdvanced(Boolean(checked))}
             aria-label={gt`Show advanced typography settings`}
@@ -507,7 +504,7 @@ function FontFamilySettingsRow({
           }
         }}
       >
-        <SelectTrigger size="comfortable" className="min-w-0!" aria-label={size.label}>
+        <SelectTrigger size="comfortable" className="min-w-0" aria-label={size.label}>
           <SelectValue>{size.value} px</SelectValue>
         </SelectTrigger>
         <SelectPopup align="end" alignItemWithTrigger={false}>

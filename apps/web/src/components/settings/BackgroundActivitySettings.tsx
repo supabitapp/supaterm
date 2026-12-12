@@ -1,3 +1,4 @@
+import { SettingsSelectTrigger } from "./SettingsSelectTrigger";
 import { useScopedSettingsWriteAllowed } from "./useScopedSettings";
 import {
   useScopedSettings,
@@ -421,21 +422,11 @@ export function BackgroundActivitySettingsRow() {
               }
             }}
           >
-            <SelectTrigger
-              ref={profileTriggerRef}
-              variant="ghost"
-              size="comfortable"
-              className="-mx-2 flex-1 @min-[32rem]/settings-row:w-44 @min-[32rem]/settings-row:flex-initial"
-              aria-label={gt`Background activity profile`}
-            >
-              <SelectValue className="@min-[32rem]/settings-row:ms-auto @min-[32rem]/settings-row:flex-initial">
-                {(value: BackgroundActivityProfileOption | null) =>
-                  value === null
-                    ? gt({ context: "settings differ between environments" })`Mixed`
-                    : m(BACKGROUND_ACTIVITY_PROFILE_OPTION_LABELS[value])
-                }
-              </SelectValue>
-            </SelectTrigger>
+            <SettingsSelectTrigger ref={profileTriggerRef} label={gt`Background activity profile`}>
+              {mixedBackgroundActivity
+                ? gt({ context: "settings differ between environments" })`Mixed`
+                : m(BACKGROUND_ACTIVITY_PROFILE_OPTION_LABELS[backgroundActivityProfileOption])}
+            </SettingsSelectTrigger>
             <SelectPopup align="end" alignItemWithTrigger={false}>
               <SelectItem hideIndicator value="balanced">
                 {m(BACKGROUND_ACTIVITY_PROFILE_LABELS.balanced)}

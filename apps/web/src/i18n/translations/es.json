@@ -16841,6 +16841,7 @@
   "4d8fc9313e363b2d": "Abre un hilo en su propia ventana desde el menú de su título o con clic derecho.",
   "d5955ff43dc976f4": "Ventanas emergentes de hilos",
   "a11364b9bfeff82d": "Alfa",
+  "efeecf1a7af9dd5a": "Aquí no hay funciones experimentales disponibles.",
   "a9a30551ce8c448f": "Hosts de dispositivos Simlock",
   "8a9138b7038c4bf7": [
     "Añade tu propio pool de ",
@@ -18522,7 +18523,6 @@
   ],
   "6eb9c6a93023568a": "Esta conexión no puede cambiar los ajustes del host.",
   "00d2c8feec6306fc": ["Alternar detalles de ", ["label"]],
-  "bf07f3070ea72578": ["Disponibilidad de ", ["label"]],
   "2d3f68dde4951abc": "Este intervalo solo se aplica a Git. La política compartida de Actividad en segundo plano sigue decidiendo si las actualizaciones de Git pueden ejecutarse cuando salta el temporizador. Los intervalos personalizados aparecen como Avanzado en los ajustes de Mantenimiento.",
   "6355ed67a5728afb": "intervalo de fetch",
   "77dbc1e05552d14c": "Reducir el intervalo de fetch",
@@ -19546,7 +19546,6 @@
   "299583213d216715": "redimensionar escalar reducir 2000px original resolución completa foto captura subir editor",
   "eb25c2618dd8a4f0": "beta compactar compactación contexto ventana de contexto resumir pausa codex claude pi",
   "cb6e8342b756a092": "beta grupo hilos relacionados barra lateral máquinas",
-  "6c09c8eca7fa5da8": "Hosts de dispositivos Simlock (alfa)",
   "f64cfb78d6194173": "beta alfa simlock callstack simulador emulador ios android grupo préstamo gateway",
   "0419a86dcbff1088": "beta popout emergente separar flotante independiente hilo ventana",
   "87826b0c9c56666e": "ocultar llamadas a herramientas comandos ediciones búsquedas registro de trabajo actividad chat silencioso zen solo respuestas finales",

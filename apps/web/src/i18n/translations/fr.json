@@ -16914,6 +16914,7 @@
   "4d8fc9313e363b2d": "Ouvrez un fil dans sa propre fenêtre, depuis le menu de son titre ou par un clic droit.",
   "d5955ff43dc976f4": "Fenêtres de fil détachées",
   "a11364b9bfeff82d": "Alpha",
+  "efeecf1a7af9dd5a": "Aucune fonctionnalité expérimentale n’est disponible ici.",
   "a9a30551ce8c448f": "Hôtes d’appareils Simlock",
   "8a9138b7038c4bf7": [
     "Ajoutez votre propre pool ",
@@ -18605,7 +18606,6 @@
   ],
   "6eb9c6a93023568a": "Cette connexion ne peut pas modifier les paramètres de l’hôte.",
   "00d2c8feec6306fc": ["Afficher ou masquer les détails de ", ["label"]],
-  "bf07f3070ea72578": ["Disponibilité de ", ["label"]],
   "2d3f68dde4951abc": "Cet intervalle ne s’applique qu’à Git. La règle commune d’activité en arrière-plan décide toujours si les actualisations Git peuvent s’exécuter au déclenchement du minuteur. Les intervalles personnalisés apparaissent comme Avancé dans les paramètres de maintenance.",
   "6355ed67a5728afb": "l’intervalle de fetch",
   "77dbc1e05552d14c": "Réduire l’intervalle de fetch",
@@ -19637,7 +19637,6 @@
   "299583213d216715": "redimensionner réduire 2000px original pleine résolution photo capture envoi éditeur",
   "eb25c2618dd8a4f0": "bêta compacter compactage contexte fenêtre de contexte résumer pause codex claude pi",
   "cb6e8342b756a092": "bêta groupe fils liés barre latérale machines",
-  "6c09c8eca7fa5da8": "Hôtes d’appareils Simlock (alpha)",
   "f64cfb78d6194173": "bêta alpha simlock callstack simulateur émulateur ios android pool bail passerelle",
   "0419a86dcbff1088": "beta popout détacher flottante indépendante fil fenêtre",
   "87826b0c9c56666e": "masquer appels d’outils commandes modifications recherches journal de travail activité discussion silencieuse zen réponses finales uniquement",

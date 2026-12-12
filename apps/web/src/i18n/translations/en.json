@@ -16674,6 +16674,7 @@
   "4d8fc9313e363b2d": "Open a thread in its own window, from its title or right-click menu.",
   "d5955ff43dc976f4": "Thread pop-out windows",
   "a11364b9bfeff82d": "Alpha",
+  "efeecf1a7af9dd5a": "No experimental features are available here.",
   "a9a30551ce8c448f": "Simlock device hosts",
   "8a9138b7038c4bf7": [
     "Add your own",
@@ -18337,7 +18338,6 @@
   "7811ca07c9c61a1d": ["Click again to remove the saved ", ["host"], " settings and credentials."],
   "6eb9c6a93023568a": "This connection cannot change host settings.",
   "00d2c8feec6306fc": ["Toggle ", ["label"], " details"],
-  "bf07f3070ea72578": [["label"], " availability"],
   "2d3f68dde4951abc": "This interval is configured for Git only. The shared Background activity policy still decides whether Git refreshes may run when the timer fires. Custom intervals appear as Advanced in Maintenance settings.",
   "6355ed67a5728afb": "fetch interval",
   "77dbc1e05552d14c": "Decrease fetch interval",
@@ -19339,7 +19339,6 @@
   "299583213d216715": "downscale scale 2000px original full resolution photo screenshot upload composer",
   "eb25c2618dd8a4f0": "beta compact compaction context window summarize pause codex claude pi",
   "cb6e8342b756a092": "beta group related threads sidebar machines",
-  "6c09c8eca7fa5da8": "Simlock device hosts (alpha)",
   "f64cfb78d6194173": "beta alpha simlock callstack simulator emulator ios android pool lease gateway",
   "0419a86dcbff1088": "beta popout pop out detach floating standalone thread window",
   "87826b0c9c56666e": "hide tool calls commands edits searches work log activity quiet chat zen final answers only",

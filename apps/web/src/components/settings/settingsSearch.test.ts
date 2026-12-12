@@ -56,6 +56,16 @@ describe("searchSettings", () => {
     }
   });
 
+  it("finds automatic panels by the current and previous setting names", () => {
+    for (const query of ["Open panels automatically", "changes panels proactively"]) {
+      expect(searchSettings(query)[0]).toMatchObject({
+        id: "proactive-panels",
+        title: "Open panels automatically",
+        to: "/settings/diffs",
+      });
+    }
+  });
+
   it("finds settings by the section heading they sit under", () => {
     const ids = (query: string) => searchSettings(query).map((item) => item.id);
     expect(ids("creation")).toEqual(

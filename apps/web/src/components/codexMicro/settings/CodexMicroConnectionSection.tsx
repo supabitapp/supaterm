@@ -10,7 +10,7 @@ import { readLocalApi } from "../../../localApi";
 import { cn, isMacPlatform } from "../../../lib/utils";
 import { Button } from "../../ui/button";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../../ui/select";
-import { Switch } from "../../ui/switch";
+import { SettingsSwitch } from "../../settings/SettingsSwitch";
 import { BrightnessSlider } from "../../settings/BrightnessSlider";
 import { toastManager } from "../../ui/toast";
 import { SettingsRow, SettingsSection } from "../../settings/settingsLayout";
@@ -117,8 +117,7 @@ export function CodexMicroConnectionSection({ state }: { state: CodexMicroDevice
         }
         status={summary.description ? details : null}
         control={
-          <Switch
-            hitArea="comfortable"
+          <SettingsSwitch
             checked={settings.enabled}
             aria-label={gt`Enable Codex Micro`}
             onCheckedChange={(checked) => void updateCodexMicroSettings({ enabled: checked })}

@@ -1,6 +1,6 @@
 import { sourceControlInstallHintText } from "@supaterm/client-runtime/contract-labels";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
-import { ChevronDownIcon } from "@supaterm/icons";
+import { SourceControlStatusRow } from "./SourceControlStatusRow";
 import * as Duration from "effect/Duration";
 import * as Option from "effect/Option";
 import { useState, type ReactNode } from "react";
@@ -180,32 +180,6 @@ function itemMark(item: VcsDiscoveryItem | SourceControlProviderDiscoveryItem) {
   return host ? { Icon: sourceControlIcon(host) } : null;
 }
 
-function SourceControlItemMark({
-  item,
-}: {
-  readonly item: VcsDiscoveryItem | SourceControlProviderDiscoveryItem;
-}) {
-  const dotClassName = itemStatusDot(item);
-  const mark = itemMark(item);
-
-  if (!mark) {
-    return <span className={cn("size-2 shrink-0 rounded-full", dotClassName)} aria-hidden />;
-  }
-
-  return (
-    <span className="relative inline-flex size-5 shrink-0 items-center justify-center">
-      <mark.Icon className="size-4.5 text-foreground/80" aria-hidden />
-      <span
-        className={cn(
-          "pointer-events-none absolute -left-0.5 -top-0.5 size-2 rounded-full ring-2 ring-background",
-          dotClassName,
-        )}
-        aria-hidden
-      />
-    </span>
-  );
-}
-
 function itemSummary({
   item,
   auth,
@@ -331,50 +305,33 @@ function DiscoveryItemRow({
     if (searchTargetIdToExpand !== null) setIsExpanded(true);
   }
 
+  const mark = itemMark(item);
   return (
     <div>
-      <div
-        role="group"
-        aria-label={gt`${{ label: item.label }} availability`}
-        className="flex items-start gap-2 px-3 py-2.5 sm:px-4"
+      <SourceControlStatusRow
+        label={item.label}
+        icon={mark ? <mark.Icon className="size-4.5 text-foreground/80" /> : null}
+        dotClassName={itemStatusDot(item)}
+        summary={itemSummary({ item, auth, authAccount, resolve: messages })}
+        toggle={
+          hasDetails
+            ? {
+                label: gt`Toggle ${{ label: item.label }} details`,
+                expanded: isExpanded,
+                onClick: () => setIsExpanded((open) => !open),
+              }
+            : null
+        }
       >
-        <SourceControlItemMark item={item} />
-        <div className="min-w-0 flex-1 space-y-0.5">
-          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
-            <span className="truncate text-sm font-medium text-foreground">{item.label}</span>
-            {version ? (
-              <code className="text-xs text-muted-foreground wrap-anywhere">{version}</code>
-            ) : null}
-            {authStatus?.badge ? (
-              <Badge variant={authStatus.badge} size="sm">
-                {messages(authStatus.label)}
-              </Badge>
-            ) : null}
-          </div>
-          <p className="flex min-w-0 flex-wrap items-center gap-x-1 text-xs leading-normal text-muted-foreground wrap-anywhere">
-            {itemSummary({ item, auth, authAccount, resolve: messages })}
-          </p>
-        </div>
-        {hasDetails ? (
-          <div className="self-center">
-            <Button
-              size="icon-xl"
-              variant="ghost-muted"
-              onClick={() => setIsExpanded((open) => !open)}
-              aria-expanded={isExpanded}
-              aria-label={gt`Toggle ${{ label: item.label }} details`}
-            >
-              <ChevronDownIcon
-                className={cn(
-                  "size-4 transition-transform motion-reduce:transition-none",
-                  isExpanded && "rotate-180",
-                )}
-              />
-            </Button>
-          </div>
+        {version ? (
+          <code className="text-xs text-muted-foreground wrap-anywhere">{version}</code>
         ) : null}
-      </div>
-
+        {authStatus?.badge ? (
+          <Badge variant={authStatus.badge} size="sm">
+            {messages(authStatus.label)}
+          </Badge>
+        ) : null}
+      </SourceControlStatusRow>
       {hasDetails ? (
         <Collapsible open={isExpanded} onOpenChange={setIsExpanded}>
           <CollapsibleContent>

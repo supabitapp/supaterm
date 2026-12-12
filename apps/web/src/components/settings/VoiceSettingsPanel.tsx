@@ -131,7 +131,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../ui/select";
-import { Switch } from "../ui/switch";
+import { SettingsSwitch } from "./SettingsSwitch";
 import { Textarea } from "../ui/textarea";
 import { toastManager } from "../ui/toast";
 import { MicrophoneOrderList } from "./MicrophoneOrderList";
@@ -661,7 +661,7 @@ function CleanupModelRow() {
                 />
               </>
             ) : null}
-            <Switch
+            <SettingsSwitch
               checked={dedicated}
               disabled={!dedicated && !hasProvider}
               onCheckedChange={(checked) =>
@@ -889,7 +889,7 @@ function AdvancedSpeechSettings({
             : gt`This model doesn’t support native streaming.`
         }
         control={
-          <Switch
+          <SettingsSwitch
             aria-label={gt`Streaming transcription`}
             disabled={!supported.supportsStreaming}
             checked={settings.speechStreaming}
@@ -1820,7 +1820,7 @@ export function VoiceSettingsPanel() {
             title={gt`Translate to English`}
             description={gt`Speak any language and get English text.`}
             control={
-              <Switch
+              <SettingsSwitch
                 aria-label={gt`Translate to English`}
                 checked={settings.speechTranslateToEnglish}
                 onCheckedChange={(checked) =>
@@ -1841,7 +1841,7 @@ export function VoiceSettingsPanel() {
                 : gt`Skip silence and background noise before transcribing.`
           }
           control={
-            <Switch
+            <SettingsSwitch
               aria-label={gt`Silence filtering`}
               disabled={destination.device || destination.cloudProvider === "openai"}
               checked={settings.speechSilenceFiltering}
@@ -1860,7 +1860,7 @@ export function VoiceSettingsPanel() {
               : gt`Drop “um” and “uh” from transcripts.`
           }
           control={
-            <Switch
+            <SettingsSwitch
               aria-label={gt`Remove filler words`}
               disabled={destination.device}
               checked={settings.speechRemoveFillerWords}
@@ -1907,7 +1907,7 @@ export function VoiceSettingsPanel() {
           title={gt`Clean up transcripts`}
           description={gt`Off by default. Sends the transcript and nearby draft text, never audio, to the cleanup model.`}
           control={
-            <Switch
+            <SettingsSwitch
               aria-label={gt`Clean up transcripts`}
               checked={cleanupEnabled}
               onCheckedChange={chooseTranscriptCleanup}

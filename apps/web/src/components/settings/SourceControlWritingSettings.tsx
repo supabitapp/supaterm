@@ -30,7 +30,7 @@ import { EMPTY_SERVER_PROVIDERS } from "../../state/server";
 import { ProviderModelPicker } from "../chat/ProviderModelPicker";
 import { TraitsPicker } from "../chat/TraitsPicker";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
-import { Switch } from "../ui/switch";
+import { SettingsSwitch } from "./SettingsSwitch";
 import { Textarea } from "../ui/textarea";
 import { toastManager } from "../ui/toast";
 import { Button } from "../ui/button";
@@ -342,7 +342,7 @@ export function SourceControlWritingSettingsSection() {
           ) : null
         }
         control={
-          <Switch
+          <SettingsSwitch
             mixed={templatesMixed}
             checked={templatesMixed ? false : style.followChangeRequestTemplates}
             onCheckedChange={(checked) =>
@@ -438,7 +438,7 @@ export function SourceControlWritingSettingsSection() {
                   }
                 />
               ) : null}
-              <Switch
+              <SettingsSwitch
                 mixed={mixedWriterModel}
                 checked={mixedWriterModel ? false : usesDedicatedModel}
                 disabled={(mixedWriterModel || !usesDedicatedModel) && !canEnableDedicatedModel}
@@ -481,7 +481,7 @@ export function SourceControlWritingSettingsSection() {
         {...searchableSetting("review-guides")}
         description={gt`Add a Guide tab to pull requests. An agent explains the changes and points out decisions that need review.`}
         control={
-          <Switch
+          <SettingsSwitch
             mixed={mixedReviewGuidesEnabled}
             checked={mixedReviewGuidesEnabled ? false : settings.reviewGuidesEnabled}
             onCheckedChange={(checked) => updateSettings({ reviewGuidesEnabled: Boolean(checked) })}
@@ -563,7 +563,7 @@ export function SourceControlWritingSettingsSection() {
                       }
                     />
                   ) : null}
-                  <Switch
+                  <SettingsSwitch
                     mixed={mixedReviewGuideModel}
                     checked={mixedReviewGuideModel ? false : usesReviewGuideModel}
                     disabled={!usesReviewGuideModel && !canEnableReviewGuideModel}

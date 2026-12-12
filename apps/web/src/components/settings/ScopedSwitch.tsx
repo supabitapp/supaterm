@@ -1,14 +1,14 @@
 import type { ServerSettings } from "@supaterm/contracts";
 import type { ComponentProps } from "react";
 
-import { Switch } from "../ui/switch";
+import { SettingsSwitch } from "./SettingsSwitch";
 import { useScopedSettingsMixed } from "./useScopedSettings";
 
 export function ScopedSwitch({
   settingKeys,
   checked,
   ...props
-}: ComponentProps<typeof Switch> & { settingKeys: readonly (keyof ServerSettings)[] }) {
+}: ComponentProps<typeof SettingsSwitch> & { settingKeys: readonly (keyof ServerSettings)[] }) {
   const mixed = useScopedSettingsMixed(settingKeys);
-  return <Switch {...props} mixed={mixed} checked={mixed ? false : checked} />;
+  return <SettingsSwitch {...props} mixed={mixed} checked={mixed ? false : checked} />;
 }

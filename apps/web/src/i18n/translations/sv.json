@@ -16776,6 +16776,7 @@
   "4d8fc9313e363b2d": "Öppna en tråd i ett eget fönster från titelmenyn eller högerklicksmenyn.",
   "d5955ff43dc976f4": "Fristående trådfönster",
   "a11364b9bfeff82d": "Alfa",
+  "efeecf1a7af9dd5a": "Inga experimentella funktioner är tillgängliga här.",
   "a9a30551ce8c448f": "Simlock-enhetsvärdar",
   "8a9138b7038c4bf7": [
     "Lägg till din egen ",
@@ -18443,7 +18444,6 @@
   ],
   "6eb9c6a93023568a": "Den här anslutningen kan inte ändra värdinställningar.",
   "00d2c8feec6306fc": ["Växla detaljer för ", ["label"]],
-  "bf07f3070ea72578": ["Tillgänglighet för ", ["label"]],
   "2d3f68dde4951abc": "Det här intervallet är bara konfigurerat för Git. Den delade policyn för bakgrundsaktivitet avgör fortfarande om Git-uppdateringar får köras när timern löser ut. Anpassade intervall visas som Avancerat i underhållsinställningarna.",
   "6355ed67a5728afb": "hämtningsintervall",
   "77dbc1e05552d14c": "Minska hämtningsintervallet",
@@ -19468,7 +19468,6 @@
   "299583213d216715": "skala förminska 2000px original full upplösning foto skärmdump uppladdning redigerare",
   "eb25c2618dd8a4f0": "beta komprimera komprimering kontext kontextfönster sammanfatta paus codex claude pi",
   "cb6e8342b756a092": "beta grupp relaterade trådar sidofält datorer",
-  "6c09c8eca7fa5da8": "Simlock-enhetsvärdar (alfa)",
   "f64cfb78d6194173": "beta alpha simlock callstack simulator emulator ios android pool lån gateway",
   "0419a86dcbff1088": "beta popout lossa flytande fristående tråd fönster",
   "87826b0c9c56666e": "dölj verktygsanrop kommandon redigeringar sökningar arbetslogg aktivitet tyst chatt zen bara slutliga svar",

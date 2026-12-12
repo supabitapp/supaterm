@@ -19,7 +19,7 @@ import { m, type MessageResolver } from "../../../i18n/messages";
 import { cn, isMacPlatform } from "../../../lib/utils";
 import { Button } from "../../ui/button";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../../ui/select";
-import { Switch } from "../../ui/switch";
+import { SettingsSwitch } from "../../settings/SettingsSwitch";
 import { BrightnessSlider } from "../../settings/BrightnessSlider";
 import {
   SettingResetButton,
@@ -406,8 +406,7 @@ function SidePulseSettingsPage({ bridge }: { readonly bridge: DesktopSidePulseBr
                   {summary.label}
                 </span>
               ) : null}
-              <Switch
-                hitArea="comfortable"
+              <SettingsSwitch
                 checked={settings.enabled}
                 aria-label={gt`Enable SidePulse`}
                 onCheckedChange={(checked) => void updateSidePulseSettings({ enabled: checked })}

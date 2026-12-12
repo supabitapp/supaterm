@@ -24,7 +24,7 @@ import { PULL_REQUEST_MERGE_METHOD_LABELS } from "../pullRequest/pullRequestDeta
 import { TraitsPicker } from "../chat/TraitsPicker";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { toastManager } from "../ui/toast";
-import { Switch } from "../ui/switch";
+import { SettingsSwitch } from "./SettingsSwitch";
 import { ScopedSwitch } from "./ScopedSwitch";
 import { resolveDefaultModelSettingsPresentation } from "./ProjectDefaultsSettings.logic";
 import type { ProjectSettingsCategory } from "./ProjectSettingsPanel";
@@ -450,7 +450,7 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
               ) : null
             }
             control={
-              <Switch
+              <SettingsSwitch
                 aria-label={gt`Default automatic pull`}
                 mixed={mixedAutoPull}
                 checked={mixedAutoPull ? false : settings.defaultAutoPull}
@@ -476,7 +476,7 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
               ) : null
             }
             control={
-              <Switch
+              <SettingsSwitch
                 aria-label={gt`Remove agent credits when merging`}
                 mixed={mixedAgentCredits}
                 checked={mixedAgentCredits ? false : settings.removeAgentCreditsOnMerge}
@@ -572,8 +572,7 @@ export function AgentBrowserAccessRow() {
         ) : null
       }
       control={
-        <Switch
-          hitArea="comfortable"
+        <SettingsSwitch
           aria-label={gt`Agent browser access`}
           mixed={mixed}
           checked={mixed ? false : settings.enableAgentBrowserAccess}
@@ -675,7 +674,6 @@ export function StartFromRemoteRow() {
       }
       control={
         <ScopedSwitch
-          hitArea="comfortable"
           settingKeys={["newWorktreesStartFromOrigin"]}
           checked={settings.newWorktreesStartFromOrigin}
           onCheckedChange={(checked) =>

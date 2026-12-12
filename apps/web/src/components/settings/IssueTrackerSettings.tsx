@@ -10,7 +10,7 @@ import {
   issueTrackerSummary,
 } from "@supaterm/client-runtime/state/issue-trackers";
 import { squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
-import { ChevronDownIcon, ExternalLinkIcon, PlusIcon, XIcon } from "@supaterm/icons";
+import { ExternalLinkIcon, PlusIcon, XIcon } from "@supaterm/icons";
 import { useState, type ElementType } from "react";
 import type {
   EnvironmentId,
@@ -26,7 +26,7 @@ import { issueTrackerEnvironment } from "../../state/issueTrackers";
 import { useProjects, useServerConfigs } from "../../state/entities";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { JiraIcon, LinearIcon } from "../Icons";
-import { cn } from "~/lib/utils";
+import { SourceControlStatusRow } from "./SourceControlStatusRow";
 
 import { Badge } from "../ui/badge";
 import { CheckboxMark } from "../ui/checkbox";
@@ -186,50 +186,26 @@ function TrackerRow({
 
   return (
     <div>
-      <div className="flex items-start gap-2 px-3 py-2.5 sm:px-4">
-        <span className="relative inline-flex size-5 shrink-0 items-center justify-center">
-          {Icon ? <Icon className="size-4.5 text-foreground/80" /> : null}
-          <span
-            aria-hidden
-            className={cn(
-              "pointer-events-none absolute -left-0.5 -top-0.5 size-2 rounded-full ring-2 ring-background",
-              usable ? "bg-success" : "bg-muted-foreground/35",
-            )}
-          />
-        </span>
-        <div className="min-w-0 flex-1 space-y-0.5">
-          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
-            <span className="truncate text-sm font-medium text-foreground">
-              {tracker.displayName}
-            </span>
-            {tracker.workspace ? (
-              <span className="truncate text-xs text-muted-foreground">{tracker.workspace}</span>
-            ) : null}
-            {tracker.connected && tracker.account === null ? (
-              <Badge variant="destructive" size="sm">
-                <T>Credential rejected</T>
-              </Badge>
-            ) : null}
-          </div>
-          <p className="text-xs leading-normal text-muted-foreground wrap-anywhere">{summary}</p>
-        </div>
-        <div className="self-center">
-          <Button
-            size="icon-xl"
-            variant="ghost-muted"
-            onClick={() => setIsExpanded((open) => !open)}
-            aria-expanded={isExpanded}
-            aria-label={gt`Toggle ${{ tracker: tracker.displayName }} details`}
-          >
-            <ChevronDownIcon
-              className={cn(
-                "size-4 transition-transform motion-reduce:transition-none",
-                isExpanded && "rotate-180",
-              )}
-            />
-          </Button>
-        </div>
-      </div>
+      <SourceControlStatusRow
+        label={tracker.displayName}
+        icon={Icon ? <Icon className="size-4.5 text-foreground/80" /> : null}
+        dotClassName={usable ? "bg-success" : "bg-muted-foreground/35"}
+        summary={summary}
+        toggle={{
+          label: gt`Toggle ${{ tracker: tracker.displayName }} details`,
+          expanded: isExpanded,
+          onClick: () => setIsExpanded((open) => !open),
+        }}
+      >
+        {tracker.workspace ? (
+          <span className="truncate text-xs text-muted-foreground">{tracker.workspace}</span>
+        ) : null}
+        {tracker.connected && tracker.account === null ? (
+          <Badge variant="destructive" size="sm">
+            <T>Credential rejected</T>
+          </Badge>
+        ) : null}
+      </SourceControlStatusRow>
       <Collapsible open={isExpanded} onOpenChange={setIsExpanded}>
         {/* Kept mounted so a pick awaiting its refresh stays locked when the panel is reopened. */}
         <CollapsibleContent keepMounted>

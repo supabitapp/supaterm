@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
 
 import { threadPopoutsSupported } from "~/threadPopoutStore";
-import { Switch } from "../ui/switch";
+import { SettingsSwitch } from "./SettingsSwitch";
 import { ScopedSwitch } from "./ScopedSwitch";
 import { useSettingsScope } from "./SettingsScopeContext";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
@@ -25,9 +25,14 @@ export function LabsSettingsPanel() {
     );
   const showThreadGroups = supported("threadGroups");
   const showBackgroundCompaction = supported("backgroundCompaction");
+  const showBeta = showThreadGroups || showBackgroundCompaction || threadPopoutsSupported;
+  const showAlpha = supported("simlockDeviceHosts");
   return (
     <SettingsPageContainer>
-      {showThreadGroups || showBackgroundCompaction || threadPopoutsSupported ? (
+      {!showBeta && !showAlpha ? (
+        <p className="text-sm text-muted-foreground">{gt`No experimental features are available here.`}</p>
+      ) : null}
+      {showBeta ? (
         <SettingsSection id="beta" title={gt`Beta`}>
           {showThreadGroups ? (
             <SettingsRow
@@ -37,7 +42,6 @@ export function LabsSettingsPanel() {
               description={gt`Group sidebar threads across projects and machines. Agents on enabled machines can view and edit groups. Turning this off hides groups without deleting them.`}
               control={
                 <ScopedSwitch
-                  hitArea="comfortable"
                   settingKeys={["threadGroupsEnabled"]}
                   checked={settings.threadGroupsEnabled}
                   onCheckedChange={(checked) =>
@@ -56,7 +60,6 @@ export function LabsSettingsPanel() {
               description={m(backgroundCompactionDescription)}
               control={
                 <ScopedSwitch
-                  hitArea="comfortable"
                   settingKeys={["backgroundCompactionEnabled"]}
                   checked={settings.backgroundCompactionEnabled}
                   onCheckedChange={(checked) =>
@@ -73,8 +76,7 @@ export function LabsSettingsPanel() {
               devicePreference
               description={gt`Open a thread in its own window, from its title or right-click menu.`}
               control={
-                <Switch
-                  hitArea="comfortable"
+                <SettingsSwitch
                   checked={settings.threadPopoutWindowsEnabled}
                   onCheckedChange={(checked) =>
                     updateSettings({ threadPopoutWindowsEnabled: Boolean(checked) })
@@ -86,7 +88,7 @@ export function LabsSettingsPanel() {
           ) : null}
         </SettingsSection>
       ) : null}
-      {supported("simlockDeviceHosts") ? (
+      {showAlpha ? (
         <SettingsSection id="alpha" title={gt`Alpha`}>
           <SimlockHostsRow />
         </SettingsSection>
@@ -99,13 +101,11 @@ function SimlockHostsRow() {
   const searchableSetting = useSearchableSetting();
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
-  const gt = useGT();
-  const title = gt`Simlock device hosts`;
+  const setting = searchableSetting("simlock-hosts");
   return (
     <SettingsRow
       serverScoped
-      id={searchableSetting("simlock-hosts").id}
-      title={title}
+      {...setting}
       settingKeys={["simlockDeviceHostsEnabled"]}
       description={
         <T>
@@ -128,13 +128,12 @@ function SimlockHostsRow() {
       }
       control={
         <ScopedSwitch
-          hitArea="comfortable"
           settingKeys={["simlockDeviceHostsEnabled"]}
           checked={settings.simlockDeviceHostsEnabled}
           onCheckedChange={(checked) =>
             updateSettings({ simlockDeviceHostsEnabled: Boolean(checked) })
           }
-          aria-label={title}
+          aria-label={setting.title}
         />
       }
     />

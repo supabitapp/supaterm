@@ -24,6 +24,7 @@ import { Button } from "../ui/button";
 import { Switch } from "../ui/switch";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { SettingsSwitch } from "./SettingsSwitch";
 import { ScopedSwitch } from "./ScopedSwitch";
 import { useOptionalSettingsScope } from "./SettingsScopeContext";
 import { SettingsScopeSentence } from "./SettingsScopeSentence";
@@ -329,8 +330,6 @@ function projectOverrides(
 /**
  * `serverScoped` rows go inert without a primary environment, since an edit would never save.
  * Add a description only when title and control cannot explain the setting, in one short line.
- * Sizes share a baseline: `control` slot `sm`/`icon-sm`, header actions and list buttons
- * `xs`/`icon-xs`, inline affordances `icon-micro`.
  */
 export function SettingsRow({
   title,
@@ -449,7 +448,8 @@ export function SettingsRow({
       resetAction
     );
   const isStandaloneSwitch =
-    isValidElement(control) && (control.type === Switch || control.type === ScopedSwitch);
+    isValidElement(control) &&
+    (control.type === Switch || control.type === SettingsSwitch || control.type === ScopedSwitch);
   const renderedControl =
     reason !== undefined && control ? (
       <SettingsInertControl reason={reason} className="w-full @min-[32rem]/settings-row:w-auto">
@@ -547,7 +547,7 @@ export function SettingsRow({
         {renderedControl ? (
           <div
             className={cn(
-              "flex min-w-0 shrink-0 items-center gap-2 @min-[32rem]/settings-row:justify-end @min-[32rem]/settings-row:[&_[data-slot=select-trigger]]:min-w-40",
+              "flex min-w-0 shrink-0 items-center gap-2 @min-[32rem]/settings-row:justify-end @min-[32rem]/settings-row:[&>[data-slot=select-trigger]]:min-w-40",
               !isStandaloneSwitch && "w-full @min-[32rem]/settings-row:w-auto",
             )}
           >

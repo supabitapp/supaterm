@@ -42,7 +42,7 @@ import {
 import { EnvironmentRow, environmentTransportLabel } from "./EnvironmentRow";
 import { Popover, PopoverCreateHandle, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "../ui/menu";
-import { Switch } from "../ui/switch";
+import { SettingsSwitch } from "./SettingsSwitch";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Button, InlineButton } from "../ui/button";
@@ -422,8 +422,7 @@ export function SavedBackendListRow({
           </span>
           <SharedTooltipTrigger
             render={
-              <Switch
-                hitArea="comfortable"
+              <SettingsSwitch
                 checked={enabled}
                 disabled={isRemoving || blocked}
                 aria-label={

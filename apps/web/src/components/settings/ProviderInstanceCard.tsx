@@ -51,7 +51,7 @@ import { Button } from "../ui/button";
 import { DraftInput } from "../ui/draft-input";
 import { SecretSourceInput, type SecretSource } from "./SecretSourceInput";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
-import { Switch } from "../ui/switch";
+import { SettingsSwitch } from "./SettingsSwitch";
 import { ManagedControl, ManagedNotice } from "../ManagedPolicy";
 import { useManagedPolicy } from "../../state/managedPolicy";
 import { managedInstanceLocks } from "@supaterm/client-runtime/managed-policy";
@@ -1312,8 +1312,7 @@ export function ProviderInstanceCard({
           ) : null}
           {/* The policy refuses switching it on; switching it off stays the user's call. */}
           <ManagedControl reason={managedReason ?? (enabled ? undefined : managedDriverReason)}>
-            <Switch
-              hitArea="comfortable"
+            <SettingsSwitch
               checked={projectOverride?.mixed ? false : enabled}
               mixed={projectOverride?.mixed ?? false}
               disabled={readOnly || (projectOverride !== undefined && !canWriteSettings)}
@@ -1494,8 +1493,7 @@ export function ProviderInstanceCard({
             title={gt`Usage access`}
             description={<UsageAccessReads driver={instance.driver} />}
             control={
-              <Switch
-                hitArea="comfortable"
+              <SettingsSwitch
                 checked={isProviderUsageAllowed(instance)}
                 disabled={readOnly}
                 onCheckedChange={(checked) => updateUsageAccess(Boolean(checked))}

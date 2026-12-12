@@ -13,7 +13,7 @@ import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { Button } from "../ui/button";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
-import { Switch } from "../ui/switch";
+import { SettingsSwitch } from "./SettingsSwitch";
 import { groupHostAccounts, nextHostAccountChoices } from "./SourceControlAccountSettings.logic";
 import {
   readHostCredentialSettings,
@@ -193,8 +193,7 @@ export function SourceControlAccountSettings({
                   </p>
                 ) : null}
               </div>
-              <Switch
-                hitArea="comfortable"
+              <SettingsSwitch
                 checked={enabled}
                 disabled={saving || !canWriteSettings}
                 aria-label={gt`Use ${{ label }} on ${{ host: group.host }}`}

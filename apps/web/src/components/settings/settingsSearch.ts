@@ -527,7 +527,7 @@ const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "simlock-hosts",
-    title: msg("Simlock device hosts (alpha)"),
+    title: msg("Simlock device hosts"),
     to: "/settings/labs",
     scope: "environment-defaults",
     searchTerms: [

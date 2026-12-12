@@ -21,7 +21,7 @@ import { toastManager } from "../ui/toast";
 import { Input } from "../ui/input";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
-import { Switch } from "../ui/switch";
+import { SettingsSwitch } from "./SettingsSwitch";
 import {
   NumberField,
   NumberFieldDecrement,
@@ -285,9 +285,8 @@ function RetentionControl({
           </NumberFieldGroup>
         </NumberField>
       ) : null}
-      <Switch
+      <SettingsSwitch
         aria-label={label}
-        hitArea="comfortable"
         checked={on}
         // Keeps focus in the age field, so switching off never commits an edited age first.
         onMouseDown={(event) => event.preventDefault()}
@@ -616,8 +615,7 @@ export function WorktreeCleanupSection() {
             description={gt`Worktrees with local changes are kept.`}
             serverScoped={!isProjectScope}
             control={
-              <Switch
-                hitArea="comfortable"
+              <SettingsSwitch
                 aria-label={gt`Delete worktrees with deleted threads`}
                 checked={settings.worktreeOnDelete}
                 onCheckedChange={(worktreeOnDelete) => updateWorktree({ worktreeOnDelete })}
@@ -664,8 +662,7 @@ export function WorktreeCleanupSection() {
             description={gt`Remove worktrees once their commits land in the default branch.`}
             serverScoped={!isProjectScope}
             control={
-              <Switch
-                hitArea="comfortable"
+              <SettingsSwitch
                 aria-label={gt`Delete merged worktrees`}
                 checked={settings.worktreeOnMerge}
                 onCheckedChange={(worktreeOnMerge) => updateWorktree({ worktreeOnMerge })}
@@ -679,8 +676,7 @@ export function WorktreeCleanupSection() {
             description={gt`Remove worktrees with no commits beyond the default branch.`}
             serverScoped={!isProjectScope}
             control={
-              <Switch
-                hitArea="comfortable"
+              <SettingsSwitch
                 aria-label={gt`Delete unchanged worktrees`}
                 checked={settings.worktreeUnchanged}
                 onCheckedChange={(worktreeUnchanged) => updateWorktree({ worktreeUnchanged })}

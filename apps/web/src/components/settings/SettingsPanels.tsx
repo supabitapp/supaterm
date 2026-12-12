@@ -2,7 +2,7 @@ import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import { m as resolveMessage } from "~/i18n/messages";
 import { useAtomValue } from "@effect/atom-react";
 import { THREAD_GROUPING_OPTIONS } from "@supaterm/client-runtime/state/thread-grouping";
-import { GeneralSettingsSelectTrigger } from "./GeneralSettingsSelectTrigger";
+import { SettingsSelectTrigger } from "./SettingsSelectTrigger";
 import { NotificationSettings } from "./NotificationSettings";
 import { SidebarNavigationSettings } from "./SidebarNavigationSettings";
 import { useHiddenNavigationEntries } from "../../hooks/useHiddenNavigationEntries";
@@ -95,7 +95,7 @@ import { EMPTY_SERVER_PROVIDERS } from "../../state/server";
 import { Button } from "../ui/button";
 import { DraftInput } from "../ui/draft-input";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
-import { Switch } from "../ui/switch";
+import { SettingsSwitch } from "./SettingsSwitch";
 import { ScopedSwitch } from "./ScopedSwitch";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import {
@@ -756,8 +756,7 @@ export function GeneralSettingsPanel() {
           {...searchableSetting("in-app-notifications")}
           description={gt`Show toasts for other threads while Supaterm is focused.`}
           control={
-            <Switch
-              hitArea="comfortable"
+            <SettingsSwitch
               checked={settings.inAppNotificationsEnabled}
               onCheckedChange={(checked) => updateSettings({ inAppNotificationsEnabled: checked })}
               aria-label={gt`In-app notifications`}
@@ -790,13 +789,13 @@ export function GeneralSettingsPanel() {
                 if (option) updateSettings({ sidebarThreadGrouping: option.value });
               }}
             >
-              <GeneralSettingsSelectTrigger label={gt`Thread grouping`}>
+              <SettingsSelectTrigger label={gt`Thread grouping`}>
                 {m(
                   THREAD_GROUPING_OPTIONS.find(
                     (option) => option.value === settings.sidebarThreadGrouping,
                   )?.label ?? "",
                 )}
-              </GeneralSettingsSelectTrigger>
+              </SettingsSelectTrigger>
               <SelectPopup align="end" alignItemWithTrigger={false}>
                 {THREAD_GROUPING_OPTIONS.map((option) => (
                   <SelectItem hideIndicator key={option.value} value={option.value}>
@@ -824,8 +823,7 @@ export function GeneralSettingsPanel() {
             ) : null
           }
           control={
-            <Switch
-              hitArea="comfortable"
+            <SettingsSwitch
               checked={isProjectGroupingEnabled(settings.sidebarProjectGroupingMode)}
               onCheckedChange={(checked) => {
                 if (!checked && settings.sidebarProjectGroupingMode !== "separate") {
@@ -867,9 +865,9 @@ export function GeneralSettingsPanel() {
                 }
               }}
             >
-              <GeneralSettingsSelectTrigger label={gt`Project order`}>
+              <SettingsSelectTrigger label={gt`Project order`}>
                 {m(SIDEBAR_PROJECT_SORT_ORDER_LABELS[settings.sidebarProjectSortOrder])}
-              </GeneralSettingsSelectTrigger>
+              </SettingsSelectTrigger>
               <SelectPopup align="end" alignItemWithTrigger={false}>
                 {SidebarProjectSortOrder.literals.map((sortOrder) => (
                   <SelectItem hideIndicator key={sortOrder} value={sortOrder}>
@@ -898,8 +896,7 @@ export function GeneralSettingsPanel() {
             ) : null
           }
           control={
-            <Switch
-              hitArea="comfortable"
+            <SettingsSwitch
               checked={settings.confirmThreadUnpin}
               onCheckedChange={(checked) =>
                 updateSettings({ confirmThreadUnpin: Boolean(checked) })
@@ -925,8 +922,7 @@ export function GeneralSettingsPanel() {
             ) : null
           }
           control={
-            <Switch
-              hitArea="comfortable"
+            <SettingsSwitch
               checked={settings.confirmThreadArchive}
               onCheckedChange={(checked) =>
                 updateSettings({ confirmThreadArchive: Boolean(checked) })
@@ -950,8 +946,7 @@ export function GeneralSettingsPanel() {
             ) : null
           }
           control={
-            <Switch
-              hitArea="comfortable"
+            <SettingsSwitch
               checked={settings.confirmThreadDelete}
               onCheckedChange={(checked) =>
                 updateSettings({ confirmThreadDelete: Boolean(checked) })
@@ -978,8 +973,7 @@ export function GeneralSettingsPanel() {
             ) : null
           }
           control={
-            <Switch
-              hitArea="comfortable"
+            <SettingsSwitch
               checked={settings.confirmTerminalClose}
               onCheckedChange={(checked) =>
                 updateSettings({ confirmTerminalClose: Boolean(checked) })
@@ -1014,8 +1008,7 @@ export function GeneralSettingsPanel() {
             ) : null
           }
           control={
-            <Switch
-              hitArea="comfortable"
+            <SettingsSwitch
               checked={settings.usageLimitsShowUsed}
               onCheckedChange={(checked) =>
                 updateSettings({ usageLimitsShowUsed: Boolean(checked) })
@@ -1048,11 +1041,11 @@ export function GeneralSettingsPanel() {
                 }
               }}
             >
-              <GeneralSettingsSelectTrigger label={gt`Language`}>
+              <SettingsSelectTrigger label={gt`Language`}>
                 {languageValue === SYSTEM_LANGUAGE
                   ? gt`System default`
                   : nativeLanguageName(languageValue)}
-              </GeneralSettingsSelectTrigger>
+              </SettingsSelectTrigger>
               <SelectPopup align="end" alignItemWithTrigger={false}>
                 <SelectItem hideIndicator value={SYSTEM_LANGUAGE}>
                   {gt`System default`}
@@ -1089,9 +1082,9 @@ export function GeneralSettingsPanel() {
                 }
               }}
             >
-              <GeneralSettingsSelectTrigger label={gt`Timestamp format`}>
+              <SettingsSelectTrigger label={gt`Timestamp format`}>
                 {m(TIMESTAMP_FORMAT_LABELS[settings.timestampFormat])}
-              </GeneralSettingsSelectTrigger>
+              </SettingsSelectTrigger>
               <SelectPopup align="end" alignItemWithTrigger={false}>
                 <SelectItem hideIndicator value="locale">
                   {m(TIMESTAMP_FORMAT_LABELS.locale)}
@@ -1108,20 +1101,6 @@ export function GeneralSettingsPanel() {
         />
       </SettingsSection>
     </SettingsPageContainer>
-  );
-}
-
-function ChatSelectTrigger({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <SelectTrigger
-      size="comfortable"
-      className="min-w-0 @min-[32rem]/settings-row:w-[min(16rem,40cqw)]"
-      aria-label={label}
-    >
-      <SelectValue>
-        <span className="block py-1 text-balance wrap-anywhere whitespace-normal">{children}</span>
-      </SelectValue>
-    </SelectTrigger>
   );
 }
 
@@ -1165,8 +1144,7 @@ export function ChatSettingsPanel() {
             ) : null
           }
           control={
-            <Switch
-              hitArea="comfortable"
+            <SettingsSwitch
               checked={settings.composerRichTextEnabled}
               onCheckedChange={(checked) =>
                 updateSettings({ composerRichTextEnabled: Boolean(checked) })
@@ -1195,12 +1173,12 @@ export function ChatSettingsPanel() {
                 if (option) updateSettings({ sendShortcut: option.value });
               }}
             >
-              <ChatSelectTrigger label={gt`Send shortcut`}>
+              <SettingsSelectTrigger label={gt`Send shortcut`}>
                 {
                   sendShortcutOptions.find((option) => option.value === settings.sendShortcut)
                     ?.label
                 }
-              </ChatSelectTrigger>
+              </SettingsSelectTrigger>
               <SelectPopup align="end" alignItemWithTrigger={false}>
                 {sendShortcutOptions.map((option) => (
                   <SelectItem key={option.value} value={option.value}>
@@ -1228,8 +1206,7 @@ export function ChatSettingsPanel() {
             ) : null
           }
           control={
-            <Switch
-              hitArea="comfortable"
+            <SettingsSwitch
               checked={resizeImageAttachments}
               onCheckedChange={(checked) => setResizeImageAttachments(Boolean(checked))}
               aria-label={gt`Resize image attachments`}
@@ -1254,8 +1231,7 @@ export function ChatSettingsPanel() {
             ) : null
           }
           control={
-            <Switch
-              hitArea="comfortable"
+            <SettingsSwitch
               checked={settings.showSkillsInSlashMenu}
               onCheckedChange={(checked) =>
                 updateSettings({ showSkillsInSlashMenu: Boolean(checked) })
@@ -1291,9 +1267,9 @@ export function ChatSettingsPanel() {
                 }
               }}
             >
-              <ChatSelectTrigger label={gt`Follow-up behavior`}>
+              <SettingsSelectTrigger label={gt`Follow-up behavior`}>
                 {settings.followUpBehavior === "queue" ? gt`Queue` : gt`Steer`}
-              </ChatSelectTrigger>
+              </SettingsSelectTrigger>
               <SelectPopup align="end" alignItemWithTrigger={false}>
                 <SelectItem value="queue">
                   <T>Queue</T>
@@ -1338,9 +1314,9 @@ export function ChatSettingsPanel() {
                 }
               }}
             >
-              <ChatSelectTrigger label={gt`Open subagents and side chats in`}>
+              <SettingsSelectTrigger label={gt`Open subagents and side chats in`}>
                 {settings.sideThreadOpenTarget === "panel" ? gt`Side panel` : gt`Main view`}
-              </ChatSelectTrigger>
+              </SettingsSelectTrigger>
               <SelectPopup align="end" alignItemWithTrigger={false}>
                 <SelectItem value="panel">
                   <T>Side panel</T>
@@ -1402,9 +1378,9 @@ function ToolCallVisibilityRow() {
             if (isToolCallVisibility(value)) updateSettings({ toolCallVisibility: value });
           }}
         >
-          <ChatSelectTrigger label={gt`Tool calls in chat`}>
+          <SettingsSelectTrigger label={gt`Tool calls in chat`}>
             {messages(TOOL_CALL_VISIBILITY_LABELS[settings.toolCallVisibility])}
-          </ChatSelectTrigger>
+          </SettingsSelectTrigger>
           <SelectPopup align="end" alignItemWithTrigger={false}>
             {ToolCallVisibility.literals.map((value) => (
               <SelectItem key={value} value={value}>
@@ -1460,9 +1436,9 @@ function ScreenReaderAnnouncementsRow() {
             }
           }}
         >
-          <ChatSelectTrigger label={gt`Screen reader announcements`}>
+          <SettingsSelectTrigger label={gt`Screen reader announcements`}>
             {messages(SCREEN_READER_ANNOUNCEMENTS_LABELS[settings.screenReaderAnnouncements])}
-          </ChatSelectTrigger>
+          </SettingsSelectTrigger>
           <SelectPopup align="end" alignItemWithTrigger={false}>
             {ScreenReaderAnnouncements.literals.map((value) => (
               <SelectItem key={value} value={value}>
@@ -1500,8 +1476,7 @@ function ScreenReaderWindowTitleRow() {
         ) : null
       }
       control={
-        <Switch
-          hitArea="comfortable"
+        <SettingsSwitch
           checked={settings.screenReaderWindowTitle}
           onCheckedChange={(checked) => updateSettings({ screenReaderWindowTitle: checked })}
           aria-label={gt`Screen reader window title`}
@@ -1520,7 +1495,6 @@ function DiffColorsSettingsRow() {
   return (
     <SettingsRow
       {...searchableSetting("diff-color-scheme")}
-      className="sm:py-1"
       resetAction={
         settings.diffColorScheme !== DEFAULT_UNIFIED_SETTINGS.diffColorScheme ? (
           <SettingResetButton
@@ -1539,13 +1513,8 @@ function DiffColorsSettingsRow() {
               updateSettings({ diffColorScheme: value });
           }}
         >
-          <SelectTrigger
-            variant="ghost"
-            size="comfortable"
-            className="w-full min-w-0 @min-[32rem]/settings-row:-me-2 @min-[32rem]/settings-row:w-52"
-            aria-label={gt`Diff colors`}
-          >
-            <SelectValue className="flex items-center @min-[32rem]/settings-row:justify-end">
+          <SettingsSelectTrigger label={gt`Diff colors`}>
+            <span className="flex items-center @min-[32rem]/settings-row:justify-end">
               <span
                 aria-hidden="true"
                 className={
@@ -1560,8 +1529,8 @@ function DiffColorsSettingsRow() {
               <span className="ms-2 truncate">
                 {settings.diffColorScheme === "blue-orange" ? gt`Blue & orange` : gt`Red & green`}
               </span>
-            </SelectValue>
-          </SelectTrigger>
+            </span>
+          </SettingsSelectTrigger>
           <SelectPopup align="end" alignItemWithTrigger={false}>
             <SelectItem value="red-green">
               <T>Red & green (default)</T>
@@ -1602,8 +1571,7 @@ export function DiffsSettingsPanel() {
             ) : null
           }
           control={
-            <Switch
-              hitArea="comfortable"
+            <SettingsSwitch
               checked={settings.diffIgnoreWhitespace}
               onCheckedChange={(checked) =>
                 updateSettings({ diffIgnoreWhitespace: Boolean(checked) })
@@ -1627,8 +1595,7 @@ export function DiffsSettingsPanel() {
             ) : null
           }
           control={
-            <Switch
-              hitArea="comfortable"
+            <SettingsSwitch
               checked={settings.diffFilesCollapsed}
               onCheckedChange={(checked) =>
                 updateSettings({ diffFilesCollapsed: Boolean(checked) })
@@ -1657,8 +1624,7 @@ export function DiffsSettingsPanel() {
             ) : null
           }
           control={
-            <Switch
-              hitArea="comfortable"
+            <SettingsSwitch
               checked={settings.proactivePanelsEnabled}
               onCheckedChange={(checked) =>
                 updateSettings({ proactivePanelsEnabled: Boolean(checked) })
@@ -1787,7 +1753,6 @@ export function ThreadsSettingsPanel() {
           }
           control={
             <ScopedSwitch
-              hitArea="comfortable"
               settingKeys={["ghqCloneLayout"]}
               checked={settings.ghqCloneLayout}
               onCheckedChange={(checked) => updateSettings({ ghqCloneLayout: Boolean(checked) })}
@@ -1813,7 +1778,6 @@ export function ThreadsSettingsPanel() {
           settingKeys={["autoResumeLimitedThreads"]}
           control={
             <ScopedSwitch
-              hitArea="comfortable"
               settingKeys={["autoResumeLimitedThreads"]}
               checked={settings.autoResumeLimitedThreads}
               onCheckedChange={(checked) =>
@@ -1830,7 +1794,6 @@ export function ThreadsSettingsPanel() {
           settingKeys={["snoozeLimitedThreads"]}
           control={
             <ScopedSwitch
-              hitArea="comfortable"
               settingKeys={["snoozeLimitedThreads"]}
               checked={settings.snoozeLimitedThreads}
               onCheckedChange={(checked) =>
@@ -1866,7 +1829,6 @@ export function ThreadsSettingsPanel() {
             }
             control={
               <ScopedSwitch
-                hitArea="comfortable"
                 settingKeys={["sidebarAutoMarkDoneOnMerge"]}
                 checked={settings.sidebarAutoMarkDoneOnMerge}
                 onCheckedChange={(checked) =>
@@ -1910,7 +1872,6 @@ export function ThreadsSettingsPanel() {
                   />
                 ) : null}
                 <ScopedSwitch
-                  hitArea="comfortable"
                   settingKeys={["sidebarAutoMarkDoneAfterDays"]}
                   checked={settings.sidebarAutoMarkDoneAfterDays !== null}
                   onCheckedChange={(checked) =>
@@ -1947,7 +1908,6 @@ export function ThreadsSettingsPanel() {
               }
               control={
                 <ScopedSwitch
-                  hitArea="comfortable"
                   settingKeys={["sidebarAutoMarkDoneKeepPullRequests"]}
                   checked={settings.sidebarAutoMarkDoneKeepPullRequests}
                   onCheckedChange={(checked) =>
@@ -2090,7 +2050,6 @@ export function ThreadsSettingsPanel() {
           }
           control={
             <ScopedSwitch
-              hitArea="comfortable"
               settingKeys={["promptSuggestionsEnabled"]}
               checked={settings.promptSuggestionsEnabled}
               onCheckedChange={(checked) =>
@@ -2186,7 +2145,6 @@ export function MaintenanceSettingsPanel() {
           }
           control={
             <ScopedSwitch
-              hitArea="comfortable"
               settingKeys={["enableProviderUpdateChecks"]}
               checked={settings.enableProviderUpdateChecks}
               onCheckedChange={(checked) =>
@@ -2225,7 +2183,6 @@ export function MaintenanceSettingsPanel() {
           }
           control={
             <ScopedSwitch
-              hitArea="comfortable"
               settingKeys={["continueThreadsAfterServerUpdate"]}
               checked={settings.continueThreadsAfterServerUpdate}
               disabled={!hasServerTargets}
@@ -2262,7 +2219,6 @@ export function MaintenanceSettingsPanel() {
           }
           control={
             <ScopedSwitch
-              hitArea="comfortable"
               settingKeys={["keepAwakeWhileAgentsWork"]}
               checked={settings.keepAwakeWhileAgentsWork}
               onCheckedChange={(checked) =>

@@ -45,7 +45,7 @@ import { Alert, AlertDescription } from "../ui/alert";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
-import { Switch } from "../ui/switch";
+import { SettingsSwitch } from "./SettingsSwitch";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import {
   SettingResetButton,
@@ -661,8 +661,7 @@ function ProjectDetail({
                 title={gt`Pin`}
                 description={gt`Pinned projects come first in project pickers.`}
                 control={
-                  <Switch
-                    hitArea="comfortable"
+                  <SettingsSwitch
                     checked={group.pinned}
                     disabled={isOrganizing}
                     onCheckedChange={(checked) =>

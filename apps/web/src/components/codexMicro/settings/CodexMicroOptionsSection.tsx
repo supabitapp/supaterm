@@ -3,7 +3,7 @@ import { useGT, useMessages } from "gt-react";
 
 import { useClientSettings } from "../../../hooks/useSettings";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../../ui/select";
-import { Switch } from "../../ui/switch";
+import { SettingsSwitch } from "../../settings/SettingsSwitch";
 import { SettingsRow, SettingsSection } from "../../settings/settingsLayout";
 import { useSearchableSetting } from "../../settings/settingsSearch";
 import { updateCodexMicroSettings } from "../updateCodexMicroSettings";
@@ -110,8 +110,7 @@ export function CodexMicroOptionsSection() {
         {...searchableSetting("codex-micro-separate-microphone-keys")}
         description={gt`Map the two switches beneath the wide key separately`}
         control={
-          <Switch
-            hitArea="comfortable"
+          <SettingsSwitch
             checked={settings.layout.separateMicrophoneKeys}
             aria-label={gt`Use separate microphone keys`}
             onCheckedChange={(checked) =>
@@ -126,8 +125,7 @@ export function CodexMicroOptionsSection() {
         {...searchableSetting("codex-micro-single-tap-focus")}
         description={gt`Open the assigned thread and bring Supaterm to the front with a single tap instead of a double tap`}
         control={
-          <Switch
-            hitArea="comfortable"
+          <SettingsSwitch
             checked={settings.singleTapFocus}
             aria-label={gt`Focus Supaterm with a single tap`}
             onCheckedChange={(checked) =>

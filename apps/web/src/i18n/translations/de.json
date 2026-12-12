@@ -16898,6 +16898,7 @@
   "4d8fc9313e363b2d": "Öffne einen Thread in einem eigenen Fenster, über sein Titel- oder Rechtsklickmenü.",
   "d5955ff43dc976f4": "Thread-Pop-out-Fenster",
   "a11364b9bfeff82d": "Alpha",
+  "efeecf1a7af9dd5a": "Hier sind keine experimentellen Funktionen verfügbar.",
   "a9a30551ce8c448f": "Simlock-Geräte-Hosts",
   "8a9138b7038c4bf7": [
     "Füge unter ",
@@ -18569,7 +18570,6 @@
   ],
   "6eb9c6a93023568a": "Diese Verbindung kann keine Host-Einstellungen ändern.",
   "00d2c8feec6306fc": ["Details zu ", ["label"], " umschalten"],
-  "bf07f3070ea72578": ["Verfügbarkeit von ", ["label"]],
   "2d3f68dde4951abc": "Dieses Intervall gilt nur für Git. Die gemeinsame Richtlinie für Hintergrundaktivität entscheidet weiterhin, ob Git-Aktualisierungen laufen dürfen, wenn der Timer auslöst. Eigene Intervalle erscheinen in den Wartungseinstellungen als „Erweitert“.",
   "6355ed67a5728afb": "Fetch-Intervall",
   "77dbc1e05552d14c": "Fetch-Intervall verringern",
@@ -19609,7 +19609,6 @@
   "299583213d216715": "skalieren verkleinern 2000px original volle auflösung foto screenshot upload eingabefeld",
   "eb25c2618dd8a4f0": "beta komprimieren komprimierung kontext kontextfenster zusammenfassen pause compact codex claude pi",
   "cb6e8342b756a092": "beta gruppe zusammengehörige threads seitenleiste rechner",
-  "6c09c8eca7fa5da8": "Simlock-Geräte-Hosts (Alpha)",
   "f64cfb78d6194173": "beta alpha simlock callstack simulator emulator ios android pool lease gateway",
   "0419a86dcbff1088": "beta popout ablösen schwebend eigenständig thread fenster",
   "87826b0c9c56666e": "tool-aufrufe ausblenden befehle bearbeitungen suchen arbeitsprotokoll aktivität ruhiger chat zen nur endgültige antworten",

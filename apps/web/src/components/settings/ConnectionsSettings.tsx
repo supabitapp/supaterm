@@ -100,7 +100,7 @@ import {
 import { Spinner } from "../ui/spinner";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
-import { Switch } from "../ui/switch";
+import { SettingsSwitch } from "./SettingsSwitch";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Button } from "../ui/button";
@@ -855,8 +855,7 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
     setDefaultAdvertisedEndpointKey(endpointDefaultPreferenceKey(endpoint));
   };
   const renderNetworkAccessToggle = () => (
-    <Switch
-      hitArea="comfortable"
+    <SettingsSwitch
       checked={desktopServerExposureState?.mode === "network-accessible"}
       disabled={!desktopServerExposureState || isUpdatingDesktopServerExposure}
       onCheckedChange={(checked) => {
@@ -1126,8 +1125,7 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
             description={gt`Run only the WSL backend. Supaterm restarts when this changes.`}
             className="bg-muted/20 pl-7 sm:pl-8"
             control={
-              <Switch
-                hitArea="comfortable"
+              <SettingsSwitch
                 checked={desktopWslState.wslOnly}
                 disabled={isUpdatingWslBackend}
                 onCheckedChange={(checked) => handleToggleWslOnly(checked)}
@@ -1156,8 +1154,7 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
         description={row.description}
         status={row.status ? <span className="block text-destructive">{row.status}</span> : null}
         control={
-          <Switch
-            hitArea="comfortable"
+          <SettingsSwitch
             checked={serveEnabled}
             disabled={!desktopServerExposureState || isUpdatingTailscaleServe}
             onCheckedChange={(checked) => {
@@ -1249,7 +1246,7 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
       control={
         !desktopBridge &&
         (currentAuthPolicy === "remote-reachable" || currentAuthPolicy === "loopback-browser") ? (
-          <Switch
+          <SettingsSwitch
             checked={isLocalBackendNetworkAccessible}
             disabled
             aria-label={gt`Enable network access`}
@@ -1439,8 +1436,7 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
                 description={gt`Lets other devices open this machine's local servers: browser tabs loaded on the device, Open on this device, and port forwarding. Off: browser tabs stream from this machine.`}
                 managed={previewTunnelDenial}
                 control={
-                  <Switch
-                    hitArea="comfortable"
+                  <SettingsSwitch
                     checked={allowsPreviewTunnel(accessServerConfig)}
                     disabled={!canWriteAccess}
                     aria-label={gt`Allow the preview tunnel`}
