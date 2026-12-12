@@ -38,6 +38,8 @@
     "knip:production": "knip --production --preprocessor ./scripts/knip-schemas.ts",
     "lint:mobile": "node scripts/mobile-native-static-check.ts",
     "mobile:install": "node scripts/mobile-native-client.ts ensure",
+    "mobile:behavior": "node scripts/mobile-behavior.ts",
+    "mobile:metrics": "node scripts/metrics/mobile/mobile-metrics.ts",
     "mobile:audit": "node scripts/mobile-audit.ts",
     "scenarios": "vp run --filter @supaterm/scripts scenarios",
     "scenarios:prove": "node scripts/prove-scenario.ts",
