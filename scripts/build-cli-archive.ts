@@ -220,9 +220,9 @@ const stageRuntimeExternals = Effect.fn("stageRuntimeExternals")(function* (inpu
   );
 
   const platformKey = cliArchivePlatformKey(input.platform, input.arch);
-  const prebuildsDir = path.join(input.stageDir, "node_modules/node-pty/prebuilds");
+  const prebuildsDir = "node_modules/node-pty/prebuilds";
   const foreignPrebuilds = (yield* fs
-    .readDirectory(prebuildsDir)
+    .readDirectory(path.join(input.stageDir, prebuildsDir))
     .pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []))).filter(
     (entry) => entry !== platformKey,
   );
@@ -235,7 +235,12 @@ const stageRuntimeExternals = Effect.fn("stageRuntimeExternals")(function* (inpu
     "node_modules/.modules.yaml",
     "node_modules/.pnpm-workspace-state-v1.json",
     "node_modules/.bin",
-    ...foreignPrebuilds.map((entry) => `node_modules/node-pty/prebuilds/${entry}`),
+    "node_modules/@cursor/sdk/dist/esm",
+    "node_modules/@cursor/sdk/dist/bundled",
+    "node_modules/node-pty/third_party/conpty",
+    `${prebuildsDir}/${platformKey}/conpty.pdb`,
+    `${prebuildsDir}/${platformKey}/conpty_console_list.pdb`,
+    ...foreignPrebuilds.map((entry) => `${prebuildsDir}/${entry}`),
   ]) {
     yield* fs.remove(path.join(input.stageDir, entry), { recursive: true, force: true });
   }
