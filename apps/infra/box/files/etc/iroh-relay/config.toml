@@ -1,4 +1,5 @@
 enable_relay = true
+access.shared_token = ["supaterm-relay-1"]
 http_bind_addr = "[::]:80"
 enable_quic_addr_discovery = true
 enable_metrics = true
