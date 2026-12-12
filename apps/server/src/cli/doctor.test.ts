@@ -161,7 +161,7 @@ it.effect(
                   Effect.succeed({
                     databaseBytes: 2000,
                     reclaimableBytes: 1000,
-                    incrementalVacuumEnabled: false,
+                    autoVacuum: 0,
                   }),
                 compact: () =>
                   startServer.pipe(
@@ -239,7 +239,7 @@ it.effect(
                 Effect.succeed({
                   databaseBytes: hugeLiveBytes,
                   reclaimableBytes: 0,
-                  incrementalVacuumEnabled: false,
+                  autoVacuum: 0,
                 }),
               compact: () =>
                 Effect.sync(() => {
@@ -276,7 +276,7 @@ it.effect("reports sizes just under the next unit in that unit", () =>
               Effect.succeed({
                 databaseBytes: 1024 ** 3 - 4096,
                 reclaimableBytes: 1024 ** 2 - 512,
-                incrementalVacuumEnabled: true,
+                autoVacuum: 2,
                 legacyDatabaseBytes: null,
                 legacyOnlyRecords: null,
               }),
@@ -321,7 +321,7 @@ it.effect("warns how long reclaiming can take and reports each step with its ela
               Effect.succeed({
                 databaseBytes: 12.8 * 1024 ** 3,
                 reclaimableBytes: 0,
-                incrementalVacuumEnabled: false,
+                autoVacuum: 0,
               }),
             compact: (_databasePath, onStep) =>
               Effect.gen(function* () {

@@ -1,4 +1,5 @@
 import {
+  compactSteps,
   DATABASE_MIGRATION_PROGRESS_MESSAGE,
   DATABASE_RECLAIM_FINISHED_MESSAGE,
 } from "@supaterm/shared/databaseMigrationLog";
@@ -103,7 +104,6 @@ export class DatabaseInsufficientSpaceError extends Schema.TaggedError<DatabaseI
   }
 }
 
-const compactSteps = ["prune-events", "vacuum", "rebuild-search", "checkpoint"] as const;
 export type DatabaseCompactStep = (typeof compactSteps)[number];
 
 /** Offline inspection and repair of a Supaterm state database, for `supaterm doctor`. */
@@ -114,7 +114,7 @@ export class DatabaseMaintenance extends Context.Service<
       {
         readonly databaseBytes: number;
         readonly reclaimableBytes: number;
-        readonly incrementalVacuumEnabled: boolean;
+        readonly autoVacuum: number | undefined;
       },
       DatabaseMissingError | DatabaseInspectError
     >;
@@ -149,7 +149,6 @@ const readStorage = Effect.gen(function* () {
     databaseBytes: (pages[0]?.page_count ?? 0) * pageSize,
     reclaimableBytes: (free[0]?.freelist_count ?? 0) * pageSize,
     autoVacuum: mode[0]?.auto_vacuum,
-    incrementalVacuumEnabled: mode[0]?.auto_vacuum === 2,
   };
 });
 
@@ -209,9 +208,12 @@ const make = Effect.gen(function* () {
         // VACUUM rebuilds the file, which is the only way to switch an existing
         // database to incremental auto_vacuum; the server reclaims online after.
         yield* sql`PRAGMA auto_vacuum = INCREMENTAL`;
-        yield* sql`VACUUM`;
-        yield* onStep("rebuild-search");
-        yield* rebuildMessageSearch(sql);
+        // VACUUM can renumber the rowids used by search. Finish rebuilding the index before honoring shutdown.
+        yield* Effect.gen(function* () {
+          yield* sql`VACUUM`;
+          yield* onStep("rebuild-search");
+          yield* rebuildMessageSearch(sql);
+        }).pipe(Effect.uninterruptible);
         yield* onStep("checkpoint");
         yield* sql`PRAGMA wal_checkpoint(TRUNCATE)`;
         return summary;
@@ -257,11 +259,11 @@ export const reclaimFiles = (path: Path.Path, databasePath: string) => ({
 export const runStartupReclaim = Effect.fn("DatabaseMaintenance.runStartupReclaim")(
   function* (databasePath: string) {
     const fs = yield* FileSystem.FileSystem;
-    if (!(yield* fs.exists(databasePath))) return;
-    const status = yield* readStorage.pipe(
-      Effect.provide(NodeSqliteClient.layer({ filename: databasePath, readonly: true })),
-    );
-    if (status.autoVacuum !== 0 || status.databaseBytes === 0) return;
+    const maintenance = yield* DatabaseMaintenance;
+    const status = yield* maintenance
+      .inspect(databasePath)
+      .pipe(Effect.catchTags({ DatabaseMissingError: () => Effect.succeed(null) }));
+    if (status?.autoVacuum !== 0 || status.databaseBytes === 0) return;
     const { failure } = reclaimFiles(yield* Path.Path, databasePath);
     if (yield* fs.exists(failure)) return;
     const shortfall = yield* reclaimSpaceShortfall(
@@ -277,7 +279,6 @@ export const runStartupReclaim = Effect.fn("DatabaseMaintenance.runStartupReclai
 
     // Pruning and search need the current schema. Release the normal database workers before taking the exclusive lock.
     yield* Effect.void.pipe(Effect.provide(Sqlite.layerFromPath(databasePath)));
-    const maintenance = yield* DatabaseMaintenance;
     const progress = yield* DatabaseMigrationProgress.DatabaseMigrationProgress;
     const reclaimStartedAt = yield* Clock.currentTimeMillis;
     const report = Effect.fn("DatabaseMaintenance.reportReclaim")(function* (
@@ -292,15 +293,17 @@ export const runStartupReclaim = Effect.fn("DatabaseMaintenance.runStartupReclai
     });
     // Leave the existing failure marker on interruption so the next launch can start normally.
     yield* fs.writeFileString(failure, "Automatic database cleanup did not finish.");
-    yield* maintenance
-      .compact(databasePath, report)
-      .pipe(
-        Effect.ensuring(
-          Ref.set(progress.current, null).pipe(
-            Effect.andThen(Effect.log(DATABASE_RECLAIM_FINISHED_MESSAGE)),
-          ),
+    yield* maintenance.compact(databasePath, report).pipe(
+      Effect.catchTags({
+        DatabaseInUseError: () =>
+          Effect.logDebug("Deferring database cleanup until the next start"),
+      }),
+      Effect.ensuring(
+        Ref.set(progress.current, null).pipe(
+          Effect.andThen(Effect.log(DATABASE_RECLAIM_FINISHED_MESSAGE)),
         ),
-      );
+      ),
+    );
     yield* fs.remove(failure, { force: true });
   },
   Effect.catch((error) => Effect.logWarning("Automatic database cleanup skipped", { error })),

@@ -11,10 +11,8 @@ import * as Semaphore from "effect/Semaphore";
 
 import * as Electron from "electron";
 
-import type {
-  DatabaseMigrationProgress,
-  DesktopDatabaseMigrationProgress,
-} from "@supaterm/contracts";
+import type { DatabaseMigrationProgress } from "@supaterm/contracts";
+import { describeDatabaseUpgrade } from "./DatabaseUpgrade.ts";
 
 import * as DesktopAssets from "../app/DesktopAssets.ts";
 import * as DesktopLaunchIcon from "../app/DesktopLaunchIcon.ts";
@@ -259,32 +257,6 @@ export function resolveInitialMainWindowBounds(
     return persistedBounds;
   }
   return DesktopAppSettings.DEFAULT_MAIN_WINDOW_SIZE;
-}
-
-export function describeDatabaseUpgrade(
-  progress: DatabaseMigrationProgress,
-): DesktopDatabaseMigrationProgress {
-  if (progress.reclaimStartedAt === undefined) return progress;
-  const stages = [
-    msg("Cleaning up old data…"),
-    msg("Rebuilding the database…"),
-    msg("Rebuilding the search index…"),
-    msg("Finishing up…"),
-  ];
-  const stage = stages[progress.current - 1];
-  if (!stage || progress.total !== stages.length) return progress;
-  return {
-    ...progress,
-    cleanup: {
-      title: m(msg("Freeing up disk space")),
-      description: m(msg("This one-time update lets Supaterm reclaim unused space automatically.")),
-      stage: m(stage),
-      counter: m(
-        msg`Step ${{ step: String(progress.current) }} of ${{ total: String(progress.total) }}`,
-      ),
-      hint: m(msg("Keep Supaterm open")),
-    },
-  };
 }
 
 function buildConnectingSplashDataUrl(

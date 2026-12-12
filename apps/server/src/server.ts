@@ -1050,6 +1050,7 @@ const layerMakeServer = Layer.unwrap(
         ),
       ),
       Layer.provide(layerActivation),
+      // Cleanup needs the startup HTTP listener but must finish before any layer opens the database.
       Layer.provide(
         Layer.effectDiscard(DatabaseMaintenance.runStartupReclaim(config.dbPath)).pipe(
           Layer.provide(DatabaseMaintenance.layer),

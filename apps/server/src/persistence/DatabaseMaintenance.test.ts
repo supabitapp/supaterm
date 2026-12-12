@@ -6,6 +6,7 @@ import * as NodeSqliteClient from "@supaterm/shared/nodeSqliteClient";
 import * as Clock from "effect/Clock";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
@@ -21,7 +22,7 @@ it.layer(DatabaseMaintenance.layer.pipe(Layer.provideMerge(NodeServices.layer)))
   "DatabaseMaintenance",
   (it) => {
     it.effect(
-      "upgrades a legacy database on startup once and leaves a failed attempt to doctor",
+      "upgrades a legacy database once, deferring a busy database until the next start",
       () =>
         Effect.gen(function* () {
           const fs = yield* FileSystem.FileSystem;
@@ -55,7 +56,7 @@ it.layer(DatabaseMaintenance.layer.pipe(Layer.provideMerge(NodeServices.layer)))
           yield* start;
           assert.deepEqual(steps, [1, 2, 3, 4]);
           assert.isNull(yield* Ref.get(progress));
-          assert.isTrue((yield* maintenance.inspect(dbPath)).incrementalVacuumEnabled);
+          assert.equal((yield* maintenance.inspect(dbPath)).autoVacuum, 2);
           yield* start;
           assert.deepEqual(steps, [1, 2, 3, 4]);
           yield* legacy;
@@ -64,8 +65,16 @@ it.layer(DatabaseMaintenance.layer.pipe(Layer.provideMerge(NodeServices.layer)))
             yield* sql`SELECT * FROM sqlite_schema`;
             yield* start;
           }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: dbPath })));
+          assert.equal((yield* maintenance.inspect(dbPath)).autoVacuum, 0);
           yield* start;
-          assert.isFalse((yield* maintenance.inspect(dbPath)).incrementalVacuumEnabled);
+          assert.equal((yield* maintenance.inspect(dbPath)).autoVacuum, 2);
+          yield* legacy;
+          yield* fs.writeFileString(
+            DatabaseMaintenance.reclaimFiles(path, dbPath).failure,
+            "interrupted",
+          );
+          yield* start;
+          assert.equal((yield* maintenance.inspect(dbPath)).autoVacuum, 0);
           assert.isNull(yield* Ref.get(progress));
         }),
     );
@@ -231,7 +240,7 @@ it.layer(DatabaseMaintenance.layer.pipe(Layer.provideMerge(NodeServices.layer)))
         assert.isBelow(fullFsync, statements.indexOf("VACUUM"));
         // The 4 MiB of free pages are returned to the filesystem.
         assert.isBelow(result.afterBytes, result.beforeBytes - 3 * 1024 * 1024);
-        yield* Effect.gen(function* () {
+        const verify = Effect.gen(function* () {
           const sql = yield* SqlClient.SqlClient;
           assert.deepEqual(yield* sql`PRAGMA auto_vacuum`, [{ auto_vacuum: 2 }]);
           assert.deepEqual(yield* sql`SELECT value FROM retained_data`, [{ value: "keep" }]);
@@ -246,6 +255,20 @@ it.layer(DatabaseMaintenance.layer.pipe(Layer.provideMerge(NodeServices.layer)))
             [{ messageId: "message-1" }],
           );
         }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: dbPath, readonly: true })));
+        yield* verify;
+        yield* Effect.gen(function* () {
+          const sql = yield* SqlClient.SqlClient;
+          yield* sql`INSERT INTO orchestration_v2_message_search (orchestration_v2_message_search) VALUES ('delete-all')`;
+        }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: dbPath })));
+        const repair = yield* maintenance
+          .compact(dbPath, (step) =>
+            step === "rebuild-search"
+              ? Effect.withFiber((fiber) => Effect.sync(() => fiber.interruptUnsafe()))
+              : Effect.void,
+          )
+          .pipe(Effect.forkChild);
+        yield* Fiber.await(repair);
+        yield* verify;
       }),
     );
 

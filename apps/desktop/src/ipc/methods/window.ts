@@ -46,6 +46,7 @@ import * as ElectronMenu from "../../electron/ElectronMenu.ts";
 import * as ElectronShell from "../../electron/ElectronShell.ts";
 import * as ElectronTheme from "../../electron/ElectronTheme.ts";
 import * as ElectronWindow from "../../electron/ElectronWindow.ts";
+import { describeDatabaseUpgrade } from "../../window/DatabaseUpgrade.ts";
 import * as DesktopWindow from "../../window/DesktopWindow.ts";
 import * as Electron from "electron";
 import { performMacAlignmentHaptic } from "../../electron/MacHaptics.ts";
@@ -86,7 +87,7 @@ export const getDatabaseMigrationProgress = DesktopIpc.makeIpcMethod({
   handler: Effect.fn("desktop.ipc.window.getDatabaseMigrationProgress")(function* () {
     const state = yield* DesktopState.DesktopState;
     const progress = yield* Ref.get(state.databaseMigrationProgress);
-    return progress && DesktopWindow.describeDatabaseUpgrade(progress);
+    return progress && describeDatabaseUpgrade(progress);
   }),
 });
 
