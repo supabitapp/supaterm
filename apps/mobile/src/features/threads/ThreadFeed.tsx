@@ -8,11 +8,7 @@ import {
 } from "./worktree-setup-state";
 import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
-import {
-  createThreadHistoryPrefetcher,
-  THREAD_HISTORY_PREFETCH_VIEWPORTS,
-  type ThreadHistoryControls,
-} from "@supaterm/client-runtime/thread-history-prefetch";
+import type { ThreadHistoryControls } from "@supaterm/client-runtime/thread-history-prefetch";
 import { useOpenPullRequest } from "../../native/useOpenPullRequest";
 import { useWorkspaceSettledContentWidth } from "../layout/workspace-content-width";
 import {
@@ -297,6 +293,12 @@ import {
 } from "../../lib/threadActivity";
 import {
   historyGapSeamsByRow,
+  INITIAL_THREAD_HISTORY_AUTO_LOAD_STATE,
+  transitionThreadHistoryAutoLoad,
+  type ThreadHistoryAutoLoadBoundary,
+  type ThreadHistoryAutoLoadGap,
+  type ThreadHistoryAutoLoadState,
+  type ThreadHistoryAutoLoadViewport,
   type ThreadHistoryGapSeam,
 } from "@supaterm/client-runtime/state/threads";
 import type { ThreadContentPresentation } from "./threadContentPresentation";
@@ -430,6 +432,10 @@ const THREAD_FEED_DISCLOSURE_ENTER_TRANSITION = FadeIn.duration(MOTION_ENTER_DUR
 // remounts rows when they scroll back into view, and replaying an entrance for
 // old content would be its own kind of jank.
 const FRESH_ENTRY_WINDOW_MS = 3_000;
+function nowTimestampMs(): number {
+  return performance.now();
+}
+
 function isFreshTimestamp(input: string): boolean {
   const timestamp = Date.parse(input);
   return Number.isFinite(timestamp) && Date.now() - timestamp < FRESH_ENTRY_WINDOW_MS;
@@ -3904,8 +3910,17 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     onHeaderMaterialVisibilityChange?.(visible);
   };
   const keyboardDismissDragOriginRef = useRef<number | null>(null);
+  const isDraggingRef = useRef(false);
+  const reflowScrollPendingRef = useRef(false);
+  const reflowSettleFrameRef = useRef<number | null>(null);
   const handleScrollBeginDrag = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    isDraggingRef.current = true;
     reflowAnchorRef.current = null;
+    reflowScrollPendingRef.current = false;
+    if (reflowSettleFrameRef.current !== null) {
+      cancelAnimationFrame(reflowSettleFrameRef.current);
+      reflowSettleFrameRef.current = null;
+    }
     keyboardDismissDragOriginRef.current =
       Platform.OS === "ios" && KeyboardController.isVisible()
         ? event.nativeEvent.contentOffset.y
@@ -4010,37 +4025,23 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     onIsAtEndChange?.(feedLoading || state.isAtEnd || state.isFollowingEnd);
   };
   const handleMetricsChange = () => reportMetrics(listLoaded);
-  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- subscribes to the list's end state to report it to the parent
-  useLayoutEffect(() => {
-    const state = listRef.current?.getState();
-    if (!state) return;
-    handleMetricsChange();
-    const stops = [
-      state.listen("isAtEnd", handleMetricsChange),
-      state.listen("isFollowingEnd", handleMetricsChange),
-      state.listen("totalSize", handleMetricsChange),
-      state.listen("footerSize", handleMetricsChange),
-      state.listen("headerSize", handleMetricsChange),
-    ];
-    return () => {
-      for (const stop of stops) stop();
-    };
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- The empty↔filled remount replaces the list state, so its listeners move to the new one.
-  }, [listRef, handleMetricsChange, listMountKey]);
   const feedOpacity = useSharedValue(feedLoading ? 0 : 1);
-  const [prefetchHistory] = useState(createThreadHistoryPrefetcher);
-  const handleHistoryPrefetch = () => {
-    const state = listRef.current?.getState();
-    if (props.freeze.value || feedLoading || state?.data !== groupedFeed) return;
-    prefetchHistory(feedThreadKey, props.historyControls, state);
-  };
-  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- reads the native list's imperative state on the next frame after each commit to prefetch older history
-  useEffect(() => {
-    const frame = requestAnimationFrame(handleHistoryPrefetch);
-    return () => cancelAnimationFrame(frame);
-  }, [handleHistoryPrefetch]);
+  const historyAutoLoadRef = useRef<ThreadHistoryAutoLoadState>(
+    INITIAL_THREAD_HISTORY_AUTO_LOAD_STATE,
+  );
+  const autoLoadThreadKeyRef = useRef(feedThreadKey);
+  const autoLoadSettleFrameRef = useRef<number | null>(null);
+  const headerSizeRef = useRef(usesNativeAutomaticInsets ? 0 : topContentInset);
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- cancels pending history auto-load and reflow frames when the feed unmounts
+  useEffect(
+    () => () => {
+      if (autoLoadSettleFrameRef.current !== null)
+        cancelAnimationFrame(autoLoadSettleFrameRef.current);
+      if (reflowSettleFrameRef.current !== null) cancelAnimationFrame(reflowSettleFrameRef.current);
+    },
+    [],
+  );
   const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-    handleHistoryPrefetch();
     reportHeaderMaterialVisibility(
       event.nativeEvent.contentOffset.y + (usesNativeAutomaticInsets ? barInset : 0) > 6,
     );
@@ -4052,6 +4053,13 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     ) {
       keyboardDismissDragOriginRef.current = null;
       void KeyboardController.dismiss();
+    }
+    if (props.historyControls !== undefined || historyAutoLoadRef.current.phase !== "idle") {
+      const normalizedOffset = event.nativeEvent.contentOffset.y + contentTopInsetOffset;
+      dispatchHistoryAutoLoad(
+        isDraggingRef.current && normalizedOffset < -1 ? "intent-up" : "scroll",
+        event.nativeEvent,
+      );
     }
   };
   const reduceMotion = useReducedMotionPreference();
@@ -4073,13 +4081,24 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     row.type === "pending-fold" ? undefined : feedEntryHistoryEndOrdinal(row),
   );
   const gapRowsKey = gapSeamsByRow.size === 0 ? "" : JSON.stringify([...gapSeamsByRow]);
-  const listExtraData = { appearance: listAppearanceData, gapRowsKey };
+  const historyLoading = props.historyControls?.loading ?? false;
+  const listExtraData = {
+    appearance: listAppearanceData,
+    gapRowsKey,
+    gapLoading: gapSeamsByRow.size > 0 && historyLoading,
+  };
   const onLoadGap = props.historyControls?.onLoadGap;
   const gapControls = (rowId: string | null) =>
     onLoadGap
       ? gapSeamsByRow
           .get(rowId)
-          ?.map((seam) => <ThreadFeedGapControl key={seam} onLoad={() => onLoadGap(seam)} />)
+          ?.map((seam) => (
+            <ThreadFeedGapControl
+              key={seam}
+              loading={historyLoading}
+              onLoad={() => onLoadGap(seam)}
+            />
+          ))
       : null;
   const { contentInsetEndAdjustment } = props;
   const attachList = (list: LegendListRef | null) => {
@@ -4102,6 +4121,168 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     (entry) => (entry.type === "message" ? entry.id : null),
     { anchorOffset: anchorTopInset + CHAT_LIST_ANCHOR_OFFSET },
   );
+  const historyAutoLoadSuppressed =
+    feedLoading || !listLoaded || props.messageJump != null || anchoredEndSpace !== undefined;
+  const dispatchHistoryAutoLoad = (
+    type: "scroll" | "intent-up" | "sync" | "layout-settled",
+    nativeEvent?: NativeScrollEvent,
+  ) => {
+    if (props.historyControls === undefined && historyAutoLoadRef.current.phase === "idle") {
+      return;
+    }
+    const listState = listRef.current?.getState();
+    if (!listState || listState.data !== groupedFeed) return;
+    const scrollOffset = (nativeEvent?.contentOffset.y ?? listState.scroll) + contentTopInsetOffset;
+    const viewportSize = Math.max(
+      0,
+      (nativeEvent?.layoutMeasurement.height ?? listState.scrollLength) - contentTopInsetOffset,
+    );
+    const contentSize = listState.contentLength;
+    const viewport: ThreadHistoryAutoLoadViewport = {
+      scrollOffset,
+      viewportSize,
+      contentSize,
+      timestampMs: nowTimestampMs(),
+      suppressed:
+        historyAutoLoadSuppressed ||
+        props.freeze.value ||
+        reflowAnchorRef.current !== null ||
+        reflowScrollPendingRef.current,
+    };
+    const gaps: ThreadHistoryAutoLoadGap[] = [];
+    if (gapSeamsByRow.size > 0 && props.historyControls?.onLoadGap) {
+      const headerSize = headerSizeRef.current;
+      for (const [rowId, seams] of gapSeamsByRow) {
+        const rowPosition = rowId === null ? undefined : listState.positionByKey(rowId);
+        const offset =
+          rowId === null
+            ? contentSize
+            : rowPosition !== undefined && Number.isFinite(rowPosition)
+              ? headerSize + rowPosition
+              : Number.NaN;
+        for (const seamItemId of seams) {
+          gaps.push({ seamItemId, offset });
+        }
+      }
+    }
+    const boundary: ThreadHistoryAutoLoadBoundary = {
+      hasMoreHistory: props.historyControls?.hasMoreHistory ?? false,
+      loading: props.historyControls?.loading ?? false,
+      error: props.historyControls?.error ?? null,
+      leadingItemId: props.feed[0]?.id ?? null,
+      gaps,
+    };
+    const next = transitionThreadHistoryAutoLoad(historyAutoLoadRef.current, {
+      type,
+      viewport,
+      boundary,
+    });
+    historyAutoLoadRef.current = next.state;
+    if (next.effect?.type === "load" && props.historyControls) {
+      if (next.effect.target.kind === "top") {
+        props.historyControls.onLoadEarlier();
+      } else {
+        void props.historyControls.onLoadGap(next.effect.target.seamItemId);
+      }
+    }
+  };
+  const scheduleHistoryAutoLoadSettle = () => {
+    if (historyAutoLoadRef.current.phase !== "settling") return;
+    if (autoLoadSettleFrameRef.current !== null) {
+      cancelAnimationFrame(autoLoadSettleFrameRef.current);
+    }
+    autoLoadSettleFrameRef.current = requestAnimationFrame(() => {
+      autoLoadSettleFrameRef.current = null;
+      if (historyAutoLoadRef.current.phase === "settling") {
+        dispatchHistoryAutoLoad("layout-settled");
+      }
+    });
+  };
+  const handleTotalSizeChange = () => {
+    handleMetricsChange();
+    scheduleHistoryAutoLoadSettle();
+  };
+  const handleHeaderSizeChange = (size: number) => {
+    if (Number.isFinite(size)) {
+      headerSizeRef.current = size;
+    }
+    handleMetricsChange();
+  };
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- subscribes to the list's end state and size updates to report metrics and settle history auto-loads
+  useLayoutEffect(() => {
+    const state = listRef.current?.getState();
+    if (!state) return;
+    handleMetricsChange();
+    const stops = [
+      state.listen("isAtEnd", handleMetricsChange),
+      state.listen("isFollowingEnd", handleMetricsChange),
+      state.listen("totalSize", handleTotalSizeChange),
+      state.listen("footerSize", handleMetricsChange),
+      state.listen("headerSize", handleHeaderSizeChange),
+    ];
+    return () => {
+      for (const stop of stops) stop();
+    };
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- The empty↔filled remount replaces the list state, so its listeners move to the new one.
+  }, [listRef, handleHeaderSizeChange, handleMetricsChange, handleTotalSizeChange, listMountKey]);
+  const historyHasMore = props.historyControls?.hasMoreHistory ?? false;
+  const historyError = props.historyControls?.error ?? null;
+  const historyLeadingItemId = props.feed[0]?.id ?? null;
+  const syncHistoryAutoLoad = useEffectEvent(
+    (snapshot: {
+      readonly threadKey: string;
+      readonly hasMoreHistory: boolean;
+      readonly loading: boolean;
+      readonly error: string | null;
+      readonly leadingItemId: string | null;
+      readonly gapRowsKey: string;
+      readonly suppressed: boolean;
+    }) => {
+      if (autoLoadThreadKeyRef.current !== snapshot.threadKey) {
+        autoLoadThreadKeyRef.current = snapshot.threadKey;
+        isDraggingRef.current = false;
+        reflowScrollPendingRef.current = false;
+        if (autoLoadSettleFrameRef.current !== null) {
+          cancelAnimationFrame(autoLoadSettleFrameRef.current);
+          autoLoadSettleFrameRef.current = null;
+        }
+        if (reflowSettleFrameRef.current !== null) {
+          cancelAnimationFrame(reflowSettleFrameRef.current);
+          reflowSettleFrameRef.current = null;
+        }
+        historyAutoLoadRef.current = transitionThreadHistoryAutoLoad(historyAutoLoadRef.current, {
+          type: "reset",
+        }).state;
+      }
+      dispatchHistoryAutoLoad("sync");
+      if (historyAutoLoadRef.current.phase === "settling") {
+        scheduleHistoryAutoLoadSettle();
+      } else if (autoLoadSettleFrameRef.current !== null) {
+        cancelAnimationFrame(autoLoadSettleFrameRef.current);
+        autoLoadSettleFrameRef.current = null;
+      }
+    },
+  );
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- syncs the imperative scroll history auto-loader with thread switches, load completion, and layout settle
+  useEffect(() => {
+    syncHistoryAutoLoad({
+      threadKey: feedThreadKey,
+      hasMoreHistory: historyHasMore,
+      loading: historyLoading,
+      error: historyError,
+      leadingItemId: historyLeadingItemId,
+      gapRowsKey,
+      suppressed: historyAutoLoadSuppressed,
+    });
+  }, [
+    feedThreadKey,
+    gapRowsKey,
+    historyAutoLoadSuppressed,
+    historyError,
+    historyHasMore,
+    historyLeadingItemId,
+    historyLoading,
+  ]);
   const failedRunIds = failedFeedRunIds(props.feed, props.latestRun);
   const compactionIdleAgesByEntryId = threadFeedCompactionIdleAges(props.feed);
   const terminalAssistantMessageIds = (() => {
@@ -4213,10 +4394,28 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
       const position = state.positionByKey(reflowAnchor.key);
       const size = state.sizes.get(reflowAnchor.key);
       if (position === undefined || size === undefined) return;
-      void list.scrollToOffset({
-        offset:
-          position + reflowAnchor.rowTopOffset + reflowAnchor.ratio * (size - reflowAnchor.size),
-        animated: false,
+      reflowScrollPendingRef.current = true;
+      dispatchHistoryAutoLoad("sync");
+      if (reflowSettleFrameRef.current !== null) {
+        cancelAnimationFrame(reflowSettleFrameRef.current);
+        reflowSettleFrameRef.current = null;
+      }
+      void Promise.resolve(
+        list.scrollToOffset({
+          offset:
+            position + reflowAnchor.rowTopOffset + reflowAnchor.ratio * (size - reflowAnchor.size),
+          animated: false,
+        }),
+      ).finally(() => {
+        if (!reflowScrollPendingRef.current) return;
+        reflowSettleFrameRef.current = requestAnimationFrame(() => {
+          reflowSettleFrameRef.current = null;
+          if (!reflowScrollPendingRef.current) return;
+          reflowScrollPendingRef.current = false;
+          if (historyAutoLoadRef.current.phase === "idle") {
+            dispatchHistoryAutoLoad("sync");
+          }
+        });
       });
     });
   };
@@ -4714,10 +4913,14 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             onLayout={handleMetricsChange}
             onItemSizeChanged={handleItemSizeChanged}
             onScroll={handleScroll}
-            onStartReached={handleHistoryPrefetch}
-            onStartReachedThreshold={THREAD_HISTORY_PREFETCH_VIEWPORTS}
+            onMetricsChange={({ headerSize }) => {
+              if (Number.isFinite(headerSize)) {
+                headerSizeRef.current = headerSize;
+              }
+            }}
             onScrollBeginDrag={handleScrollBeginDrag}
             onScrollEndDrag={() => {
+              isDraggingRef.current = false;
               keyboardDismissDragOriginRef.current = null;
             }}
             scrollEventThrottle={16}
@@ -4832,9 +5035,9 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   );
 });
 
-function ThreadFeedGapControl(props: { onLoad: () => Promise<unknown> }) {
+function ThreadFeedGapControl(props: { loading?: boolean; onLoad: () => Promise<unknown> }) {
   const gt = useGT();
-  const [loading, setLoading] = useState(false);
+  const loading = props.loading === true;
   return (
     <View className="mb-3 items-center px-2">
       <Button
@@ -4843,8 +5046,7 @@ function ThreadFeedGapControl(props: { onLoad: () => Promise<unknown> }) {
         accessibilityLabel={gt`Load skipped activity`}
         disabled={loading}
         onPress={() => {
-          setLoading(true);
-          void props.onLoad().finally(() => setLoading(false));
+          void props.onLoad();
         }}
         icon="ellipsis"
         loading={loading}
