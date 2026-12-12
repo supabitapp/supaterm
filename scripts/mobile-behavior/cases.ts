@@ -181,6 +181,9 @@ export const CASES: ReadonlyArray<MobileBehaviorCase> = [
     scenario: "scrollToEndThenSend",
     key: "serverMessages",
     checks: [
+      { metric: "atEndWithKeyboard", equals: true },
+      { metric: "keyboardDismissed", equals: true },
+      { metric: "afterDragFromEndPx", min: 1 },
       { metric: "scrolledToEnd", equals: true },
       { metric: "serverMessages", equals: 1 },
     ],

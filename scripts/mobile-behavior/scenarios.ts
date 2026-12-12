@@ -70,6 +70,16 @@ const composerText = Effect.fn("scenario.composerText")(function* (ctx: Scenario
   return (yield* composerNode(ctx)).value ?? "";
 });
 
+const composerTarget = Effect.fn("scenario.composerTarget")(function* (ctx: ScenarioContext) {
+  const { ref } = yield* composerNode(ctx);
+  if (!ref) return yield* new ScenarioFailure({ message: "Missing composer reference." });
+  return `@${ref}`;
+});
+
+const pressComposer = Effect.fn("scenario.pressComposer")(function* (ctx: ScenarioContext) {
+  yield* ctx.device.run(["press", yield* composerTarget(ctx), "--settle"]);
+});
+
 const freshThread = Effect.fn("scenario.freshThread")(function* (
   ctx: ScenarioContext,
   prompt = "Hi. [[eval:reply]]",
@@ -83,8 +93,8 @@ const typeInComposer = Effect.fn("scenario.typeInComposer")(function* (
   ctx: ScenarioContext,
   text: string,
 ) {
-  const { x, y } = ctx.device.center(yield* composerNode(ctx));
-  yield* ctx.device.run(["fill", String(x), String(y), text]);
+  yield* pressComposer(ctx);
+  yield* ctx.device.run(["fill", yield* composerTarget(ctx), text, "--settle"]);
   yield* ctx.device.waitFor("the keyboard", (state) => state.composer.keyboard, 10_000);
   yield* Effect.sleep("1 second");
 });
@@ -224,17 +234,28 @@ export const SCENARIOS = {
     yield* openThread(ctx, ctx.fixtures.longThread);
     const text = `Follow-up ${(yield* uuid).slice(0, 8)} [[eval:reply]]`;
     yield* typeInComposer(ctx, text);
+    const atEndWithKeyboard = (yield* ctx.device.state).feed?.atEnd === true;
     const { height, threadX } = yield* geometry(ctx);
     yield* ctx.device.swipe(threadX, Math.round(height * 0.2), Math.round(height * 0.45));
     yield* waitForStill(ctx);
+    const afterDrag = yield* ctx.device.state;
+    const keyboard = {
+      atEndWithKeyboard,
+      keyboardDismissed: !afterDrag.composer.keyboard,
+      afterDragFromEndPx: afterDrag.feed?.fromEnd ?? null,
+    };
     yield* ctx.device.press('label="Scroll to end"');
     yield* waitForStill(ctx);
     const scrolledToEnd = (yield* ctx.device.state).feed?.atEnd === true;
     yield* ctx.device.press('label="Send"');
     if (!(yield* ctx.env.delivered(ctx.fixtures.longThread, text)))
-      return { scrolledToEnd, serverMessages: 0 } satisfies Metrics;
+      return { ...keyboard, scrolledToEnd, serverMessages: 0 } satisfies Metrics;
     const projection = yield* ctx.env.settled(ctx.fixtures.longThread);
-    return { scrolledToEnd, serverMessages: countUserText(projection, text) } satisfies Metrics;
+    return {
+      ...keyboard,
+      scrolledToEnd,
+      serverMessages: countUserText(projection, text),
+    } satisfies Metrics;
   }, failure),
 
   backgroundFinish: Effect.fn("scenario.backgroundFinish")(function* (ctx: ScenarioContext) {
@@ -305,9 +326,7 @@ export const SCENARIOS = {
   tapComposer: Effect.fn("scenario.tapComposer")(function* (ctx: ScenarioContext) {
     const threadId = yield* freshThread(ctx);
     yield* openThread(ctx, threadId);
-    const node = yield* composerNode(ctx);
-    const { x, y } = ctx.device.center(node);
-    yield* ctx.device.pressAt(x, y);
+    yield* pressComposer(ctx);
     yield* Effect.sleep("1500 millis");
     const after = yield* ctx.device.state;
     return {
