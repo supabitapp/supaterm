@@ -248,6 +248,7 @@ export function HomeScreen(props: HomeScreenProps) {
   const [scrollAnchor] = useState(createListScrollAnchor);
   const primaryColumn = use(NativePrimaryColumnContext);
   const sidebarSurface = usePaneRole() === "sidebar" && primaryColumn !== null;
+  const listPane = sidebarSurface ? "sidebar" : "screen";
   const contentBackground = sidebarSurface ? "bg-drawer" : "bg-screen";
   const containerClassName = cn(
     "flex-1",
@@ -610,7 +611,7 @@ export function HomeScreen(props: HomeScreenProps) {
       );
       return (
         <ThreadListV2PendingRow
-          pane={sidebarSurface ? "sidebar" : "screen"}
+          pane={listPane}
           pendingTask={item.pendingTask}
           selected={
             activeNewTask?.pendingKey === item.pendingTask.key ||
@@ -639,6 +640,7 @@ export function HomeScreen(props: HomeScreenProps) {
     if (item.type === "v2-group-header") {
       return (
         <ThreadListV2GroupHeader
+          pane={listPane}
           groupKey={item.groupKey}
           label={item.label}
           project={findHomeProjectScope(projectScopes, item.projectKey)?.representative ?? null}
@@ -652,6 +654,7 @@ export function HomeScreen(props: HomeScreenProps) {
     if (item.type === "v2-active-header") {
       return (
         <ThreadListV2ActiveShelfHeader
+          pane={listPane}
           count={item.count}
           disabled={item.disabled}
           expanded={item.expanded}
@@ -662,6 +665,7 @@ export function HomeScreen(props: HomeScreenProps) {
     if (item.type === "v2-show-more") {
       return (
         <ThreadListV2ShowMoreRow
+          pane={listPane}
           hiddenCount={item.hiddenCount}
           {...(item.state === undefined ? {} : { state: item.state })}
           onPress={() => showMoreOlderDone(olderDoneShelf, showMoreDone)}
@@ -671,6 +675,7 @@ export function HomeScreen(props: HomeScreenProps) {
     if (item.type === "v2-pinned-shelf") {
       return (
         <ThreadListV2PinnedShelfHeader
+          pane={listPane}
           count={item.count}
           disabled={item.disabled}
           expanded={item.expanded}
@@ -681,6 +686,7 @@ export function HomeScreen(props: HomeScreenProps) {
     if (item.type === "v2-working-shelf") {
       return (
         <ThreadListV2WorkingShelfHeader
+          pane={listPane}
           count={item.count}
           disabled={item.disabled}
           expanded={item.expanded}
@@ -691,6 +697,7 @@ export function HomeScreen(props: HomeScreenProps) {
     if (item.type === "v2-snoozed-shelf") {
       return (
         <ThreadListV2SnoozedShelfHeader
+          pane={listPane}
           count={item.count}
           disabled={item.disabled}
           expanded={item.expanded}
@@ -701,6 +708,7 @@ export function HomeScreen(props: HomeScreenProps) {
     if (item.type === "v2-done-shelf") {
       return (
         <ThreadListV2DoneShelfHeader
+          pane={listPane}
           count={item.count}
           disabled={item.disabled}
           expanded={item.expanded}
@@ -718,7 +726,7 @@ export function HomeScreen(props: HomeScreenProps) {
     return (
       <ThreadListV2Row
         rowLayout={rowLayout}
-        pane={sidebarSurface ? "sidebar" : "screen"}
+        pane={listPane}
         selected={threadKey === selectedThreadKey}
         selectionMode={selectionMode}
         multiSelected={selectedThreadKeys.has(threadKey)}
@@ -813,6 +821,7 @@ export function HomeScreen(props: HomeScreenProps) {
   // every HomeScreen render — and the minute clock must stay out of it for
   // the same reason: the clock text is precomputed per item instead.
   const v2ExtraData = {
+    listPane,
     snoozeMenuLocale,
     activeNewTask,
     projectByKey,
