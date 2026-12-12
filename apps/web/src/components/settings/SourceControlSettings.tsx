@@ -1,6 +1,6 @@
 import { sourceControlInstallHintText } from "@supaterm/client-runtime/contract-labels";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
-import { SourceControlStatusRow } from "./SourceControlStatusRow";
+import { SettingsStatusRow } from "./SettingsStatusRow";
 import * as Duration from "effect/Duration";
 import * as Option from "effect/Option";
 import { useState, type ReactNode } from "react";
@@ -307,21 +307,13 @@ function DiscoveryItemRow({
 
   const mark = itemMark(item);
   return (
-    <div>
-      <SourceControlStatusRow
+    <Collapsible open={isExpanded} onOpenChange={setIsExpanded}>
+      <SettingsStatusRow
         label={item.label}
         icon={mark ? <mark.Icon className="size-4.5 text-foreground/80" /> : null}
         dotClassName={itemStatusDot(item)}
         summary={itemSummary({ item, auth, authAccount, resolve: messages })}
-        toggle={
-          hasDetails
-            ? {
-                label: gt`Toggle ${{ label: item.label }} details`,
-                expanded: isExpanded,
-                onClick: () => setIsExpanded((open) => !open),
-              }
-            : null
-        }
+        toggleLabel={hasDetails ? gt`Toggle ${{ label: item.label }} details` : null}
       >
         {version ? (
           <code className="text-xs text-muted-foreground wrap-anywhere">{version}</code>
@@ -331,15 +323,13 @@ function DiscoveryItemRow({
             {messages(authStatus.label)}
           </Badge>
         ) : null}
-      </SourceControlStatusRow>
+      </SettingsStatusRow>
       {hasDetails ? (
-        <Collapsible open={isExpanded} onOpenChange={setIsExpanded}>
-          <CollapsibleContent>
-            <div className="px-3 pb-4 pt-1 sm:px-4">{children}</div>
-          </CollapsibleContent>
-        </Collapsible>
+        <CollapsibleContent>
+          <div className="px-3 pb-4 pt-1 sm:px-4">{children}</div>
+        </CollapsibleContent>
       ) : null}
-    </div>
+    </Collapsible>
   );
 }
 

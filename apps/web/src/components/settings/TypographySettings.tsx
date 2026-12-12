@@ -504,7 +504,7 @@ function FontFamilySettingsRow({
           }
         }}
       >
-        <SelectTrigger size="comfortable" className="min-w-0" aria-label={size.label}>
+        <SelectTrigger size="comfortable" className="min-w-0!" aria-label={size.label}>
           <SelectValue>{size.value} px</SelectValue>
         </SelectTrigger>
         <SelectPopup align="end" alignItemWithTrigger={false}>

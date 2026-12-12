@@ -2,21 +2,22 @@ import { ChevronDownIcon } from "@supaterm/icons";
 import type { ReactNode } from "react";
 import { cn } from "~/lib/utils";
 import { Button } from "../ui/button";
+import { CollapsibleTrigger } from "../ui/collapsible";
 
-export function SourceControlStatusRow({
+export function SettingsStatusRow({
   label,
   icon,
   dotClassName,
   children,
   summary,
-  toggle,
+  toggleLabel,
 }: {
   label: string;
   icon: ReactNode;
   dotClassName: string;
   children: ReactNode;
   summary: ReactNode;
-  toggle: { label: string; expanded: boolean; onClick: () => void } | null;
+  toggleLabel: string | null;
 }) {
   return (
     <div role="group" aria-label={label} className="flex items-start gap-2 px-3 py-2.5 sm:px-4">
@@ -45,22 +46,19 @@ export function SourceControlStatusRow({
           {summary}
         </p>
       </div>
-      {toggle ? (
-        <Button
-          className="self-center"
-          size="icon-xl"
-          variant="ghost-muted"
-          onClick={toggle.onClick}
-          aria-expanded={toggle.expanded}
-          aria-label={toggle.label}
+      {toggleLabel ? (
+        <CollapsibleTrigger
+          render={
+            <Button
+              className="group self-center"
+              size="icon-xl"
+              variant="ghost-muted"
+              aria-label={toggleLabel}
+            />
+          }
         >
-          <ChevronDownIcon
-            className={cn(
-              "size-4 transition-transform motion-reduce:transition-none",
-              toggle.expanded && "rotate-180",
-            )}
-          />
-        </Button>
+          <ChevronDownIcon className="size-4 transition-transform group-data-panel-open:rotate-180 motion-reduce:transition-none" />
+        </CollapsibleTrigger>
       ) : null}
     </div>
   );

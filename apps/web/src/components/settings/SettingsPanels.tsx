@@ -1514,7 +1514,7 @@ function DiffColorsSettingsRow() {
           }}
         >
           <SettingsSelectTrigger label={gt`Diff colors`}>
-            <span className="flex items-center @min-[32rem]/settings-row:justify-end">
+            <span className="inline-flex items-center gap-2">
               <span
                 aria-hidden="true"
                 className={
@@ -1526,7 +1526,7 @@ function DiffColorsSettingsRow() {
                 <span className="size-2 rounded-full bg-diff-deletion" />
                 <span className="size-2 rounded-full bg-diff-addition" />
               </span>
-              <span className="ms-2 truncate">
+              <span>
                 {settings.diffColorScheme === "blue-orange" ? gt`Blue & orange` : gt`Red & green`}
               </span>
             </span>

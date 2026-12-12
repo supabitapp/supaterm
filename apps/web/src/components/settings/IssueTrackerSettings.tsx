@@ -26,7 +26,7 @@ import { issueTrackerEnvironment } from "../../state/issueTrackers";
 import { useProjects, useServerConfigs } from "../../state/entities";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { JiraIcon, LinearIcon } from "../Icons";
-import { SourceControlStatusRow } from "./SourceControlStatusRow";
+import { SettingsStatusRow } from "./SettingsStatusRow";
 
 import { Badge } from "../ui/badge";
 import { CheckboxMark } from "../ui/checkbox";
@@ -140,7 +140,6 @@ function TrackerRow({
     readonly adding: boolean;
     readonly text: string;
   } | null>(null);
-  const [isExpanded, setIsExpanded] = useState(false);
   const fields = tracker.credential.fields ?? [];
   const [drafts, setDrafts] = useState<Readonly<Record<string, string>>>(tracker.fields ?? {});
 
@@ -185,17 +184,13 @@ function TrackerRow({
   const summary = issueTrackerSummary(tracker, bindings, messages);
 
   return (
-    <div>
-      <SourceControlStatusRow
+    <Collapsible>
+      <SettingsStatusRow
         label={tracker.displayName}
         icon={Icon ? <Icon className="size-4.5 text-foreground/80" /> : null}
         dotClassName={usable ? "bg-success" : "bg-muted-foreground/35"}
         summary={summary}
-        toggle={{
-          label: gt`Toggle ${{ tracker: tracker.displayName }} details`,
-          expanded: isExpanded,
-          onClick: () => setIsExpanded((open) => !open),
-        }}
+        toggleLabel={gt`Toggle ${{ tracker: tracker.displayName }} details`}
       >
         {tracker.workspace ? (
           <span className="truncate text-xs text-muted-foreground">{tracker.workspace}</span>
@@ -205,93 +200,91 @@ function TrackerRow({
             <T>Credential rejected</T>
           </Badge>
         ) : null}
-      </SourceControlStatusRow>
-      <Collapsible open={isExpanded} onOpenChange={setIsExpanded}>
-        {/* Kept mounted so a pick awaiting its refresh stays locked when the panel is reopened. */}
-        <CollapsibleContent keepMounted>
-          {/* Locked while saving, so an edit made mid-request is not overwritten by the saved value. */}
-          <fieldset disabled={!canEdit || busy} className="contents">
-            <div className="pb-1 sm:ps-7">
-              <CredentialFieldRows
-                tracker={tracker}
-                inputId={inputId}
-                values={drafts}
-                onChange={setDrafts}
-              />
-              <SettingsRow
-                title={<label htmlFor={inputId}>{tracker.credential.label}</label>}
-                description={
-                  <>
-                    <T>Stored on the server.</T>
-                    {tracker.credential.helpUrl ? (
-                      <>
-                        {" "}
-                        <InlineButton
-                          render={
-                            <a
-                              href={tracker.credential.helpUrl}
-                              target="_blank"
-                              rel="noreferrer noopener"
-                            />
-                          }
-                        >
-                          <T>Create one</T>
-                          <ExternalLinkIcon aria-hidden className="size-3" />
-                        </InlineButton>
-                      </>
-                    ) : null}
-                    {failure && !failure.adding ? (
-                      <span className="block text-destructive">{failure.text}</span>
-                    ) : null}
-                  </>
-                }
-                control={
-                  <div className="flex w-full min-w-0 items-center gap-2 @min-[32rem]/settings-row:w-56">
-                    <TrackerTokenInput
-                      key={JSON.stringify(tracker.secretReference ?? tracker.connected)}
-                      id={inputId}
-                      label={tracker.credential.label}
-                      environmentId={environmentId}
-                      configured={tracker.connected}
-                      saved={tracker.secretReference}
-                      onSave={(token) => submit(token)}
-                    />
-                    {tracker.connected ? (
-                      <Button
-                        type="button"
-                        size="icon-sm"
-                        variant="ghost-destructive"
-                        onClick={() => void submit(null)}
-                        aria-label={gt`Disconnect ${{ tracker: tracker.displayName }}`}
+      </SettingsStatusRow>
+      {/* Kept mounted so a pick awaiting its refresh stays locked when the panel is reopened. */}
+      <CollapsibleContent keepMounted>
+        {/* Locked while saving, so an edit made mid-request is not overwritten by the saved value. */}
+        <fieldset disabled={!canEdit || busy} className="contents">
+          <div className="pb-1 sm:ps-7">
+            <CredentialFieldRows
+              tracker={tracker}
+              inputId={inputId}
+              values={drafts}
+              onChange={setDrafts}
+            />
+            <SettingsRow
+              title={<label htmlFor={inputId}>{tracker.credential.label}</label>}
+              description={
+                <>
+                  <T>Stored on the server.</T>
+                  {tracker.credential.helpUrl ? (
+                    <>
+                      {" "}
+                      <InlineButton
+                        render={
+                          <a
+                            href={tracker.credential.helpUrl}
+                            target="_blank"
+                            rel="noreferrer noopener"
+                          />
+                        }
                       >
-                        <XIcon className="size-3.5" />
-                      </Button>
-                    ) : null}
-                  </div>
-                }
+                        <T>Create one</T>
+                        <ExternalLinkIcon aria-hidden className="size-3" />
+                      </InlineButton>
+                    </>
+                  ) : null}
+                  {failure && !failure.adding ? (
+                    <span className="block text-destructive">{failure.text}</span>
+                  ) : null}
+                </>
+              }
+              control={
+                <div className="flex w-full min-w-0 items-center gap-2 @min-[32rem]/settings-row:w-56">
+                  <TrackerTokenInput
+                    key={JSON.stringify(tracker.secretReference ?? tracker.connected)}
+                    id={inputId}
+                    label={tracker.credential.label}
+                    environmentId={environmentId}
+                    configured={tracker.connected}
+                    saved={tracker.secretReference}
+                    onSave={(token) => submit(token)}
+                  />
+                  {tracker.connected ? (
+                    <Button
+                      type="button"
+                      size="icon-sm"
+                      variant="ghost-destructive"
+                      onClick={() => void submit(null)}
+                      aria-label={gt`Disconnect ${{ tracker: tracker.displayName }}`}
+                    >
+                      <XIcon className="size-3.5" />
+                    </Button>
+                  ) : null}
+                </div>
+              }
+            />
+            {usable ? (
+              <ProjectBindings
+                environmentId={environmentId}
+                tracker={tracker}
+                bindings={bindings}
+                refreshing={refreshing}
+                refreshFailed={refreshFailed}
               />
-              {usable ? (
-                <ProjectBindings
-                  environmentId={environmentId}
-                  tracker={tracker}
-                  bindings={bindings}
-                  refreshing={refreshing}
-                  refreshFailed={refreshFailed}
-                />
-              ) : null}
-              {canAddAccount ? (
-                <AddAccountRow
-                  environmentId={environmentId}
-                  tracker={tracker}
-                  failure={failure?.adding ? failure.text : null}
-                  onAdd={(token, values) => submit(token, values, true)}
-                />
-              ) : null}
-            </div>
-          </fieldset>
-        </CollapsibleContent>
-      </Collapsible>
-    </div>
+            ) : null}
+            {canAddAccount ? (
+              <AddAccountRow
+                environmentId={environmentId}
+                tracker={tracker}
+                failure={failure?.adding ? failure.text : null}
+                onAdd={(token, values) => submit(token, values, true)}
+              />
+            ) : null}
+          </div>
+        </fieldset>
+      </CollapsibleContent>
+    </Collapsible>
   );
 }
 
