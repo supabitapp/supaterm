@@ -8,6 +8,7 @@ import {
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
 import { formatBytes } from "../../lib/formatBytes";
+import { cn } from "../../lib/utils";
 import { environmentAtomList, environmentIdsKey } from "../../state/environmentAtomList";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -119,13 +120,13 @@ function RetentionControl({
   value,
   onChange,
   minimum = 1,
-  hitArea = "default",
+  comfortable = false,
 }: {
   label: string;
   value: number | null;
   onChange: (value: number | null, onFailed: () => void) => void;
   minimum?: number;
-  hitArea?: "default" | "comfortable";
+  comfortable?: boolean;
 }) {
   const gt = useGT();
   const [draft, setDraft] = useState(value);
@@ -181,8 +182,10 @@ function RetentionControl({
   return (
     <div
       ref={row}
-      data-retention-switch-only={on ? undefined : ""}
-      className="flex items-center gap-2"
+      className={cn(
+        "flex items-center gap-2",
+        comfortable && "ms-auto min-h-8 min-w-0 sm:min-h-7 sm:gap-3",
+      )}
       onBlur={(event) => {
         if (event.currentTarget.contains(event.relatedTarget)) return;
         if (held && draft !== null) commit(draft);
@@ -218,7 +221,7 @@ function RetentionControl({
           max={3650}
           step={1}
           size="sm"
-          className="w-auto"
+          className={cn("w-auto", comfortable && "min-w-0")}
           onValueChange={(next, { reason }) => {
             setDraft(next);
             if (reason === "input-paste") setEdited(true);
@@ -286,7 +289,7 @@ function RetentionControl({
       ) : null}
       <Switch
         aria-label={label}
-        hitArea={hitArea}
+        hitArea={comfortable ? "comfortable" : "default"}
         checked={on}
         // Keeps focus in the age field, so switching off never commits an edited age first.
         onMouseDown={(event) => event.preventDefault()}
@@ -554,11 +557,7 @@ export function WorktreeCleanupSection() {
   }
 
   return (
-    <SettingsSection
-      id="storage-worktrees"
-      title={gt`Cleanup`}
-      className="**:has-[>[data-retention-switch-only]]:w-auto"
-    >
+    <SettingsSection id="storage-worktrees" title={gt`Cleanup`}>
       {isProjectScope && (
         <SettingsRow
           title={gt`Automatic worktree cleanup`}
@@ -636,7 +635,7 @@ export function WorktreeCleanupSection() {
             serverScoped={!isProjectScope}
             control={
               <RetentionControl
-                hitArea="comfortable"
+                comfortable
                 label={gt`Delete inactive worktrees`}
                 value={settings.worktreeAfterDays}
                 onChange={(worktreeAfterDays, onFailed) =>
@@ -653,7 +652,7 @@ export function WorktreeCleanupSection() {
             serverScoped={!isProjectScope}
             control={
               <RetentionControl
-                hitArea="comfortable"
+                comfortable
                 label={gt`Delete done worktrees`}
                 value={settings.worktreeDoneAfterDays}
                 minimum={0}
