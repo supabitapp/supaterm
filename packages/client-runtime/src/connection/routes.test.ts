@@ -698,6 +698,21 @@ describe("new transport marker", () => {
     expect(learnRelay({ entry: marked(), relayAdvertisement: speaksIroh })).toBeNull();
   });
 
+  it("keeps newly learned HTTPS addresses behind their Iroh pairing and respects reordering", () => {
+    const input = {
+      entry: entryWithRoutes(baseEntry, [PAIRED]),
+      activeRoute: PAIRED,
+      reported: [{ httpBaseUrl: "https://desk.tail1234.ts.net/", kind: "tailnet" }],
+    };
+    const routes = learnRelay({ ...input, relayAdvertisement: speaksIroh })!;
+    expect(routes.map(connectionRouteKind)).toEqual(["relay", "tailnet"]);
+    const saved = entryWithRoutes(baseEntry, [routes[0]!]);
+    expect(learnRelay({ ...input, entry: saved, relayAdvertisement: undefined })).toEqual(routes);
+    const reordered = entryWithRoutes(baseEntry, routes.toReversed());
+    expect(learnRelay({ ...input, entry: reordered, relayAdvertisement: speaksIroh })).toBeNull();
+    expect(learnRelay(input)!.map(connectionRouteKind)).toEqual(["tailnet", "relay"]);
+  });
+
   it("follows the host to other relays for the new transport", () => {
     const relays = [...DEFAULT_IROH_RELAY_URLS, "https://iroh.example.test/"] as const;
     const more = learnRelay({

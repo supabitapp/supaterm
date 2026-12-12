@@ -6,7 +6,6 @@ import {
   type ServerSettingsPatch,
 } from "@supaterm/contracts";
 import { managedCapabilityDenial } from "@supaterm/client-runtime/contract-labels";
-import { relayName } from "@supaterm/shared/relay/name";
 
 import { managedSettingDenial } from "@supaterm/client-runtime/managed-policy";
 import { useEnvironmentQuery } from "~/state/query";
@@ -18,7 +17,6 @@ import { msg, useGT, useMessages } from "gt-react";
 import { m, type MessageResolver } from "~/i18n/messages";
 
 function statusDescription(status: RelayHostStatus, resolve: MessageResolver = m): string | null {
-  const name = status.relayEndpoint === undefined ? null : relayName(status.relayEndpoint);
   switch (status.state) {
     case "off":
       return null;
@@ -27,9 +25,7 @@ function statusDescription(status: RelayHostStatus, resolve: MessageResolver = m
     case "connecting":
       return resolve(msg("Preparing your connection…"));
     case "registered":
-      return name === null
-        ? resolve(msg("Connected. Paired clients can reach this host from anywhere."))
-        : resolve(msg`Connected as ${{ name }}. Paired clients can reach this host from anywhere.`);
+      return resolve(msg("Connected. Paired clients can reach this host from anywhere."));
     case "superseded":
       return resolve(
         msg(

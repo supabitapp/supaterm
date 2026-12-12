@@ -1,7 +1,7 @@
 import {
   type ConnectionTarget,
   connectionAddressLabel,
-  connectionRouteId,
+  routeForTarget,
   connectionRouteLabelText,
   connectionRoutes,
 } from "@supaterm/client-runtime/connection";
@@ -59,8 +59,7 @@ export function environmentTransportLabel(
   const { entry } = environment;
   const routes = connectionRoutes(entry);
   if (routes.length > 1 && activeTarget !== null) {
-    const activeId = connectionRouteId(activeTarget);
-    const active = routes.find((route) => connectionRouteId(route.target) === activeId);
+    const active = routeForTarget(routes, activeTarget);
     if (active !== undefined)
       return resolve(msg`via ${{ route: connectionRouteLabelText(active, resolve) }}`);
   }

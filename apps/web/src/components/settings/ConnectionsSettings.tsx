@@ -1823,7 +1823,6 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
     <SavedBackendListRow
       key={environment.environmentId}
       environment={environment}
-      initialRoutesOpen={environmentsView === "map"}
       removingEnvironmentId={removingSavedEnvironmentId}
       onSetEnabled={handleSetSavedBackendEnabled}
       onSetPinned={handleSetEnvironmentPinned}

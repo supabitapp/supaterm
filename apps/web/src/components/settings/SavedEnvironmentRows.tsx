@@ -1,4 +1,4 @@
-import { usePreparedConnection } from "../../state/session";
+import { environmentSession, usePreparedConnection } from "../../state/session";
 import { EnvironmentLinkPermissions } from "./EnvironmentLinkPermissions";
 import { SessionPermissions } from "./SessionPermissions";
 import {
@@ -15,6 +15,11 @@ import { useState } from "react";
 import { type EnvironmentId, resolveEnvironmentMachineKind } from "@supaterm/contracts";
 import {
   connectionRoutes,
+  routeForTarget,
+  connectionRouteKind,
+  connectionRouteLabelText,
+  relayPathLabel,
+  type ConnectionRoute,
   hasSavedBearerRoute,
   connectionErrorText,
   connectionStatusText,
@@ -39,7 +44,6 @@ import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "../ui/menu";
 import { Switch } from "../ui/switch";
 import { stackedThreadToast, toastManager } from "../ui/toast";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Button, InlineButton } from "../ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "../ui/empty";
@@ -59,10 +63,9 @@ import {
   ServerUpdateAction,
   ServerUpdateProgress,
 } from "../ServerUpdateAction";
-import { useGT, msg, T, useMessages, plural, part, type Msg } from "gt-react";
+import { useGT, msg, T, useMessages, type Msg } from "gt-react";
 
 type SavedBackendListRowProps = {
-  readonly initialRoutesOpen?: boolean;
   environment: EnvironmentPresentation;
   removingEnvironmentId: EnvironmentId | null;
   onSetEnabled: (environmentId: EnvironmentId, enabled: boolean) => void;
@@ -123,8 +126,13 @@ function useCopyMcpUrl() {
   });
 }
 
+function RelayPath({ route }: { readonly route: ConnectionRoute }) {
+  const via = useAtomValue(environmentSession.relayRouteTransportAtom(route));
+  const latency = useAtomValue(environmentSession.routeLatencyAtoms(route).latencyAtom);
+  return relayPathLabel(route, via, latency, useMessages());
+}
+
 export function SavedBackendListRow({
-  initialRoutesOpen = false,
   environment,
   removingEnvironmentId,
   onSetEnabled,
@@ -134,9 +142,8 @@ export function SavedBackendListRow({
 }: SavedBackendListRowProps) {
   const messages = useMessages();
   const gt = useGT();
-  const m = useMessages();
   const [renameOpen, setRenameOpen] = useState(false);
-  const [routesOpen, setRoutesOpen] = useState(initialRoutesOpen);
+  const [routesOpen, setRoutesOpen] = useState(false);
   const [permissionsOpen, setPermissionsOpen] = useState(false);
   const [diagnosisOpen, setDiagnosisOpen] = useState(false);
   const environmentId = environment.environmentId;
@@ -183,15 +190,12 @@ export function SavedBackendListRow({
   const prepared = usePreparedConnection(environmentId);
   const connectedTarget = isConnected && prepared._tag === "Some" ? prepared.value.target : null;
   const mcpUrl = environmentMcpUrl({ entry: environment.entry, connectedTarget });
-  const routeCount = connectionRoutes(environment.entry).length;
-  const subtitleText = [
-    environmentTransportLabel(environment, undefined, m),
-    // The headline below names the failure in full.
-    diagnosis ? null : resumingServerUpdate ? gt`Restarting` : m(status.text),
-    enabled && versionMismatch ? serverVersion : null,
-  ]
-    .filter((value): value is string => value !== null)
-    .join(" · ");
+  const activeRoute = routeForTarget(connectionRoutes(environment.entry), connectedTarget);
+  const route = activeRoute ?? environment.entry;
+  const relay = connectionRouteKind(route) === "relay";
+  const transport = relay
+    ? connectionRouteLabelText(route, messages)
+    : environmentTransportLabel(environment, connectedTarget, messages);
 
   const showUpdateAction =
     enabled &&
@@ -199,7 +203,7 @@ export function SavedBackendListRow({
     versionMismatch !== null &&
     (serverUpdateState.status === "idle" || serverUpdateState.status === "failed");
 
-  const statusTooltip = `${environmentTransportLabel(environment, undefined, m)}\n${
+  const statusTooltip = `${transport}\n${
     unsupported
       ? (connectionErrorText(environment.connection, messages) ??
         connectionStatusText(environment.connection, messages))
@@ -227,7 +231,7 @@ export function SavedBackendListRow({
                 !resumingServerUpdate && status.tone === "warning" && "text-warning-foreground",
               )}
             >
-              {resumingServerUpdate ? gt`Restarting` : m(status.text)}
+              {resumingServerUpdate ? gt`Restarting` : messages(status.text)}
             </span>
           </PopoverTrigger>
           <PopoverPopup side="bottom" align="start">
@@ -237,28 +241,9 @@ export function SavedBackendListRow({
       }
       subtitle={
         <span className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5">
-          <Tooltip>
-            {/* The status can change while the tooltip is open, and base-ui only
-                re-measures the popup when the trigger's payload changes. */}
-            <TooltipTrigger
-              payload={statusTooltip}
-              render={
-                <span
-                  className={cn(
-                    "min-w-0 truncate",
-                    enabled &&
-                      status.tone === "error" &&
-                      !resumingServerUpdate &&
-                      !diagnosis &&
-                      "text-destructive",
-                  )}
-                />
-              }
-            >
-              {subtitleText}
-            </TooltipTrigger>
-            <TooltipPopup side="top">{statusTooltip}</TooltipPopup>
-          </Tooltip>
+          <span className="min-w-0 truncate">
+            {relay && activeRoute ? <RelayPath route={activeRoute} /> : transport}
+          </span>
           {enabled && versionMismatch ? (
             <span className="max-w-full truncate font-mono text-2xs">{serverVersion}</span>
           ) : null}
@@ -351,23 +336,6 @@ export function SavedBackendListRow({
           />
         ) : null}
         <div className="flex items-center gap-1">
-          <Button
-            size="micro"
-            variant="ghost-muted"
-            aria-expanded={routesOpen}
-            onClick={() => setRoutesOpen((open) => !open)}
-          >
-            {routeCount === 1
-              ? gt`Routes`
-              : gt`${plural(
-                  { count: routeCount },
-                  {
-                    one: part`${{ count: routeCount }} route`,
-                    other: part`${{ count: routeCount }} routes`,
-                  },
-                )}`}
-            <ChevronRightIcon aria-hidden className={cn("size-3", routesOpen && "rotate-90")} />
-          </Button>
           <Button
             size="micro"
             variant="ghost-muted"

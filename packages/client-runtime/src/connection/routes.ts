@@ -62,6 +62,15 @@ export function connectionRoutes(entry: ConnectionCatalogEntry): ReadonlyArray<C
   return [{ target: entry.target, profile: entry.profile }, ...(entry.alternateRoutes ?? [])];
 }
 
+export function routeForTarget(
+  routes: ReadonlyArray<ConnectionRoute>,
+  target: ConnectionTarget | null | undefined,
+): ConnectionRoute | undefined {
+  if (!target) return undefined;
+  const id = connectionRouteId(target);
+  return routes.find((route) => connectionRouteId(route.target) === id);
+}
+
 export function entryWithRoutes(
   entry: ConnectionCatalogEntry,
   routes: ReadonlyArray<ConnectionRoute>,
@@ -560,6 +569,14 @@ function learnAdvertisedRoutes(
     }
     return [withNetwork(route, tailscaleOrigins.has(key))];
   });
+  const paired = credentialRoute(kept, sharedCredential);
+  const pairedProfile = paired && Option.getOrNull(paired.profile);
+  const preferIroh =
+    relay === undefined
+      ? pairedProfile?._tag === "BearerConnectionProfile" && pairedProfile.iroh !== undefined
+      : relay?.irohRelayUrls !== undefined &&
+        paired !== undefined &&
+        relayRouteIdentity(paired) === relay.relayEndpoint;
   let next: ReadonlyArray<ConnectionRoute> = kept;
   for (const { url, relayUrl } of reported.values()) {
     if (known.has(url.origin)) continue;
@@ -575,7 +592,7 @@ function learnAdvertisedRoutes(
       url.origin,
       sharedCredential,
     );
-    next = insertRoute(next, {
+    const learned: ConnectionRoute = {
       target: new BearerConnectionTarget({
         environmentId: entry.target.environmentId,
         label: entry.target.label,
@@ -593,7 +610,8 @@ function learnAdvertisedRoutes(
           ...(tailscaleOrigins.has(url.origin) ? { network: "tailscale" as const } : {}),
         }),
       ),
-    });
+    };
+    next = preferIroh ? [...next, learned] : insertRoute(next, learned);
   }
   return next;
 }

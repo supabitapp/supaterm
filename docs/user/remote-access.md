@@ -8,7 +8,7 @@ The Encrypted Relay is the recommended way to connect: it reaches your devices a
 
 - **Desktop host**: Open **Settings → Sharing & access → Add device**, choose permissions, and select **Create invitation**. Scan the QR code, copy the link, or enter the four words. All three share one invitation that works once and expires after five minutes. Quitting the desktop app stops its local server, so use the [background service](./background-service.md) for unattended access.
 - **CLI / headless host**: Run `supaterm pair`. It activates the relay and prints a QR code, a link, and four words when available. Use `--words` to show only the words or `--ttl 5m` to create an independent link and QR code without replacing an open word invitation. Pass `--no-relay` to pair directly or `--tailscale` to pair through [Tailscale HTTPS](#tailscale-https). Run the `supaterm` CLI from the same release as the server, and pass `--base-dir <path>` when the server uses a custom Supaterm home.
-- **Other devices**: Open **Add environment** in Supaterm. Scan the QR code in the mobile app or enter the four words on desktop or mobile. You can also paste an invitation copied from Supaterm or the CLI. If you have a separate address and pairing code, choose **Advanced**. Clients show a relay connection by a three-word name, such as `amber-falcon-river`, and the host's **Sharing & access** shows the same name.
+- **Other devices**: Open **Add environment** in Supaterm. Scan the QR code in the mobile app or enter the four words on desktop or mobile. You can also paste an invitation copied from Supaterm or the CLI. If you have a separate address and pairing code, choose **Advanced**.
 - **Pairing words**: Creating new words replaces the previous word invitation, including its QR code and link. A failed word check also ends that invitation. If the host cannot publish words, use the QR code or paste the invitation into Supaterm.
 - **Browser**: Install the [Supaterm command line](./install.md) on the computer running the browser and run `supaterm relay-client`. Open the local URL it prints, paste the invitation from **Authorized clients → Copy for Supaterm** or from `supaterm pair` on the host, and keep the companion running while you work. It serves the browser client without starting agents on that computer.
 
@@ -45,9 +45,11 @@ Use a fresh one-time link for each new device. A link created in Settings can on
 
 ### Reach one machine several ways
 
-A saved machine can keep several routes, such as LAN, Tailscale, a public URL, SSH, and the Encrypted Relay. Supaterm learns the LAN and Tailscale addresses a paired machine reports (enable **Network access** on the host to share its LAN address) and its relay address once the relay is active. It checks every route at once and uses the highest-priority one that answers; the relay is last by default.
+After pairing through the Encrypted Relay, you don't need to add a route for each network. **Direct** means your devices are talking to each other directly. **Relayed** means a relay server is forwarding the encrypted traffic. Supaterm switches between the two automatically.
 
-On web and desktop, open the machine's routes in **Settings → Environments** to add (**Add route**), reorder, or remove them. On mobile, open the machine under **Settings → Environments** and choose **Edit**. A route your client will not use is marked **Not used** with the reason, and one whose machine refused this device is marked **Sign-in refused**; pair that address again with **Add route**. **Permissions** next to **Routes** (**Your permissions** on mobile) shows what the route in use can do.
+A machine can also have separate LAN, Tailscale, public URL, or SSH routes. Supaterm prefers the first available route in your list. When you pair through Iroh, newly discovered HTTPS addresses stay available as fallbacks. Adding or reordering a route yourself takes precedence over automatic discovery.
+
+On web and desktop, open **Settings → Environments → … → Routes** on the machine to add, reorder, or remove routes. On mobile, open the machine under **Settings → Environments** and choose **Edit**. A route your client will not use is marked **Not used** with the reason. If you see **Sign-in refused**, pair that address again with **Add route**. **Permissions** (**Your permissions** on mobile) shows what the route in use can do.
 
 ### Tailscale HTTPS
 

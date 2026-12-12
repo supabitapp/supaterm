@@ -1,4 +1,4 @@
-import { DEFAULT_PUBLIC_RELAY_URL, EnvironmentId } from "@supaterm/contracts";
+import { EnvironmentId } from "@supaterm/contracts";
 import { describe, expect, it } from "@effect/vitest";
 import * as Option from "effect/Option";
 
@@ -89,7 +89,7 @@ describe("connection presentation", () => {
         connectionState: "connected",
         connectedTarget: relayTarget,
       }),
-    ).toBe(`Encrypted Relay · ${DEFAULT_PUBLIC_RELAY_URL}`);
+    ).toBe("Encrypted Relay");
     expect(
       environmentConnectionAddress({
         entry: routedEntry,
@@ -100,29 +100,28 @@ describe("connection presentation", () => {
     expect(connectionCatalogDisplayUrl(routedEntry)).toBe("http://192.168.4.53:7373/");
   });
 
-  it("uses the custom relay server address instead of the host identity", () => {
-    const profile = Option.getOrThrow(relay.profile);
-    if (profile._tag !== "BearerConnectionProfile") throw new Error("Expected bearer profile");
+  it.each([
+    ["iroh-direct", "Direct"],
+    ["iroh-relay", "Relayed"],
+    ["direct", "Direct"],
+    ["relay", "Relayed"],
+  ] as const)("shows %s only while the relay route is in use", (via, path) => {
+    const input = {
+      entry: { ...relay, enabled: true },
+      connectedTarget: relayTarget,
+      relayVia: () => via,
+      connectionState: "connected",
+    } as const;
+    expect(environmentConnectionAddress(input)).toBe(path);
     expect(
       environmentConnectionAddress({
-        entry: {
-          ...routedEntry,
-          alternateRoutes: [
-            {
-              ...relay,
-              profile: Option.some(
-                new BearerConnectionProfile({
-                  ...profile,
-                  relayUrl: "wss://custom-relay.example.test/relay",
-                }),
-              ),
-            },
-          ],
-        },
-        connectionState: "connected",
-        connectedTarget: relayTarget,
+        ...input,
+        relayLatency: () => ({ status: "reachable", latencyMs: 14 }),
       }),
-    ).toBe("Encrypted Relay · wss://custom-relay.example.test/relay");
+    ).toBe(`${path} · 14 ms`);
+    expect(environmentConnectionAddress({ ...input, connectionState: "offline" })).toBe(
+      "Encrypted Relay",
+    );
   });
 
   it.each(["available", "offline", "connecting", "reconnecting", "error", "unsupported"] as const)(

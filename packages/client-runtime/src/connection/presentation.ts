@@ -9,11 +9,14 @@ import type { ConnectionCatalogEntry, ConnectionRoute } from "./catalog.ts";
 import type { ConnectionTarget, SupervisorConnectionState } from "./model.ts";
 import {
   connectionRouteAddress,
-  connectionRouteId,
+  connectionRouteKind,
+  relayPathIsDirect,
+  routeForTarget,
   connectionRouteLabelText,
   connectionRoutes,
   routeHttpBaseUrl,
 } from "./routes.ts";
+import { connectionRouteLatencyLabel, type ConnectionRouteLatency } from "./routeLatency.ts";
 import { mFallback, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
@@ -143,11 +146,8 @@ export function environmentMcpUrl(input: {
   readonly entry: ConnectionCatalogEntry;
   readonly connectedTarget?: ConnectionTarget | null | undefined;
 }): string | null {
-  const connectedRouteId = input.connectedTarget ? connectionRouteId(input.connectedTarget) : null;
   const routes = connectionRoutes(input.entry);
-  const connectedRoute = routes.find(
-    (route) => connectionRouteId(route.target) === connectedRouteId,
-  );
+  const connectedRoute = routeForTarget(routes, input.connectedTarget);
   for (const route of connectedRoute ? [connectedRoute, ...routes] : routes) {
     const httpBaseUrl = routeHttpBaseUrl(route);
     const mcpUrl = httpBaseUrl === null ? null : mcpUrlFromBase(httpBaseUrl);
@@ -205,27 +205,48 @@ export function connectionAddressLabel(url: string, resolve: M = mFallback): str
   return name === null ? url : resolve(msg`Relay · ${{ name }}`);
 }
 
+export function relayPathLabel(
+  route: ConnectionRoute,
+  via: RelayVia | undefined,
+  latency: ConnectionRouteLatency | null,
+  resolve: M = mFallback,
+): string {
+  if (via === undefined) return connectionRouteLabelText(route, resolve);
+  const path = relayPathIsDirect(via)
+    ? resolve(msg({ context: "route connects straight to the host" })`Direct`)
+    : resolve(msg({ context: "connection goes through a relay server" })`Relayed`);
+  return latency?.status === "reachable"
+    ? `${path} · ${connectionRouteLatencyLabel(latency, resolve)}`
+    : path;
+}
+
 export function environmentConnectionAddress(
   input: {
     readonly entry: ConnectionCatalogEntry;
     readonly connectionState: EnvironmentConnectionPhase;
     readonly connectedTarget?: ConnectionTarget | null;
-    /** The path of a relay route's doorway, which says which relay it is on. */
     readonly relayVia?: (route: ConnectionRoute) => RelayVia | undefined;
+    readonly relayLatency?: (route: ConnectionRoute) => ConnectionRouteLatency | null;
   },
   resolve: M = mFallback,
 ): string | null {
   if (input.entry.enabled && input.connectionState === "connected" && input.connectedTarget) {
-    const activeId = connectionRouteId(input.connectedTarget);
-    const route = connectionRoutes(input.entry).find(
-      (candidate) => connectionRouteId(candidate.target) === activeId,
-    );
+    const route = routeForTarget(connectionRoutes(input.entry), input.connectedTarget);
     if (route !== undefined) {
+      if (connectionRouteKind(route) === "relay") {
+        return relayPathLabel(
+          route,
+          input.relayVia?.(route),
+          input.relayLatency?.(route) ?? null,
+          resolve,
+        );
+      }
       const label = connectionRouteLabelText(route, resolve);
-      const address = connectionRouteAddress(route, input.relayVia?.(route));
+      const address = connectionRouteAddress(route);
       return address === null ? label : `${label} · ${address}`;
     }
   }
-  const savedAddress = connectionCatalogDisplayUrl(input.entry);
-  return savedAddress === null ? null : connectionAddressLabel(savedAddress, resolve);
+  return connectionRouteKind(input.entry) === "relay"
+    ? connectionRouteLabelText(input.entry, resolve)
+    : connectionCatalogDisplayUrl(input.entry);
 }
