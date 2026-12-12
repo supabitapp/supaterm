@@ -18,6 +18,7 @@ import { CASES } from "./mobile-behavior/cases.ts";
 import { DeviceError } from "./mobile-behavior/device.ts";
 import { blockingResults, resultsFor, summarize, type SampleRow } from "./mobile-behavior/grade.ts";
 import { leaseDevice, poolHost, requirePool } from "./mobile-behavior/pool.ts";
+import type { Build } from "./mobile-behavior/session.ts";
 import { runCases } from "./mobile-behavior/run.ts";
 import {
   defaultHost,
@@ -65,6 +66,12 @@ const command = Command.make(
     label: Flag.String("label").pipe(
       Flag.withDescription(
         "Baseline label for one device. Defaults to its pool id or the detected device type.",
+      ),
+      Flag.optional,
+    ),
+    build: Flag.Literals("build", ["dev", "release"]).pipe(
+      Flag.withDescription(
+        "Use optimized Hermes bytecode for scroll guards by default. Override with dev for diagnostics.",
       ),
       Flag.optional,
     ),
@@ -128,7 +135,11 @@ const command = Command.make(
     }
     NodeFS.mkdirSync(out, { recursive: true });
     const logger = yield* Console.Console;
+    const build = Option.getOrElse(flags.build, (): Build =>
+      requested.some((test) => test.scenario === "scrollUpLongThread") ? "release" : "dev",
+    );
     const options = {
+      build,
       requested,
       explicitCases: Option.isSome(wanted),
       longTurns: flags.longTurns,
@@ -202,7 +213,7 @@ const command = Command.make(
       results,
       ...(baseline ? { baseline } : {}),
       header: [
-        `# Mobile behavior · ${stamp}`,
+        `# Mobile behavior · ${build} · ${stamp}`,
         "",
         "Cells show pass or FAIL, passed/samples, and the key metric's median. `bad` cases reproduce known bugs and are expected to fail until they are fixed.",
         ...stopped.map((entry) => `\n**${entry.id} did not finish:** ${entry.error}`),

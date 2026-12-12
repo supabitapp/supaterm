@@ -120,10 +120,10 @@ const startStream = Effect.fn("scenario.startStream")(function* (
 
 const recordFor = <E, R>(
   ctx: ScenarioContext,
-  withFeed: boolean,
+  mode: "feed" | "motion",
   action: Effect.Effect<unknown, E, R>,
 ) =>
-  ctx.device.recordStart(withFeed).pipe(
+  ctx.device.recordStart(mode).pipe(
     Effect.andThen(Effect.exit(action)),
     Effect.flatMap((exit) =>
       ctx.device.recordStop.pipe(Effect.flatMap((recording) => Effect.as(exit, recording))),
@@ -157,14 +157,19 @@ export const SCENARIOS = {
     const { height, threadX } = yield* geometry(ctx);
     const recording = yield* recordFor(
       ctx,
-      true,
+      "motion",
       Effect.gen(function* () {
         for (let fling = 0; fling < 6; fling++)
           yield* ctx.device.swipe(threadX, Math.round(height * 0.35), Math.round(height * 0.8));
         yield* Effect.sleep("1 second");
       }),
     );
-    return { ...feedMotion(recording.feed, 1), ...frameMetrics(recording) } satisfies Metrics;
+    const motion = feedMotion(recording.feed, 1);
+    if (recording.feed.length < 2 || motion.untrackedSteps !== 0)
+      return yield* new ScenarioFailure({
+        message: `Lost native row positions during scroll (${motion.untrackedSteps} untracked steps).`,
+      });
+    return { ...motion, ...frameMetrics(recording) } satisfies Metrics;
   }, failure),
 
   scrollToEarlierHistory: Effect.fn("scenario.scrollToEarlierHistory")(function* (
@@ -192,7 +197,7 @@ export const SCENARIOS = {
   streamInView: Effect.fn("scenario.streamInView")(function* (ctx: ScenarioContext) {
     yield* openThread(ctx, ctx.fixtures.longThread);
     yield* startStream(ctx, ctx.fixtures.longThread, "[[eval:stream:4000:25]]");
-    const recording = yield* recordFor(ctx, true, Effect.sleep("8 seconds"));
+    const recording = yield* recordFor(ctx, "feed", Effect.sleep("8 seconds"));
     const after = yield* ctx.device.state;
     yield* ctx.env.interruptAll();
     const motion = feedMotion(recording.feed, 0);
@@ -211,7 +216,7 @@ export const SCENARIOS = {
     yield* typeInComposer(ctx, text);
     const recording = yield* recordFor(
       ctx,
-      true,
+      "feed",
       Effect.gen(function* () {
         yield* ctx.device.press('label="Send"');
         yield* Effect.sleep("4 seconds");
@@ -268,7 +273,7 @@ export const SCENARIOS = {
     yield* waitForStill(ctx);
     const recording = yield* recordFor(
       ctx,
-      true,
+      "feed",
       Effect.gen(function* () {
         yield* ctx.env.release(key);
         yield* ctx.env.settled(other);
@@ -468,7 +473,7 @@ export const SCENARIOS = {
     const { height, threadX } = yield* geometry(ctx);
     const recording = yield* recordFor(
       ctx,
-      true,
+      "feed",
       Effect.gen(function* () {
         yield* ctx.device.swipe(threadX, Math.round(height * 0.7), Math.round(height * 0.3));
         yield* ctx.device.swipe(threadX, Math.round(height * 0.3), Math.round(height * 0.7));
@@ -581,19 +586,16 @@ const waitForRow = Effect.fn("scenario.waitForRow")(function* (
   ctx: ScenarioContext,
   title: string,
 ) {
-  let settled = false;
+  const findRow = (nodes: ReadonlyArray<AxNode>) =>
+    nodes.find((node) => node.ref && (node.label === title || node.label?.startsWith(`${title}, `)))
+      ?.ref;
   for (let attempt = 0; attempt < 20; attempt++) {
     const nodes = yield* ctx.device.nodes;
-    const row = nodes.find(
-      (node) => node.ref && (node.label === title || node.label?.startsWith(`${title}, `)),
-    );
-    if (row?.ref) {
-      if (settled) return `@${row.ref}`;
+    if (findRow(nodes)) {
       yield* ctx.device.run(["wait", "stable", "500", "10000"]);
-      settled = true;
-      continue;
+      const ref = findRow(yield* ctx.device.nodes);
+      if (ref) return `@${ref}`;
     }
-    settled = false;
     if (attempt === 4) yield* ctx.device.run(["scroll", "top"]).pipe(Effect.ignore);
     const shelf = nodes.find((node) => /^\d+ working threads?$/.test(node.label ?? ""));
     const collapsed = (yield* ctx.device.state).homeList?.some(

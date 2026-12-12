@@ -55,6 +55,13 @@ it("distinguishes anchored content growth from a reversal and a jump to differen
     teleports: 1,
   });
   expect(checkFails({ metric: "backwardPx", max: 24 }, motion)).not.toBeNull();
+  const native = (rows: Record<string, number>) => ({ threadId: "long", ready: true, rows });
+  expect(
+    feedMotion([native({ a: 20 }), native({}), native({ a: 460 }), native({ b: 10 })], 1),
+  ).toMatchObject({
+    teleports: 1,
+    untrackedSteps: 1,
+  });
 });
 
 it("blocks incomplete guards and reports diagnostic failures alongside their baseline", () => {

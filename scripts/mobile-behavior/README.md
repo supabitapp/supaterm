@@ -15,13 +15,15 @@ vp run mobile:behavior --device-target <file> --samples 1 --case scroll-up-never
 vp run mobile:behavior --list
 ```
 
+Runs that include the long-thread scroll guards use optimized Hermes bytecode on the iOS dev client. The runner compiles once per device and relaunches the app between samples so the previous scroll position cannot carry over. Other runs use the development bundle. Pass `--build dev` to diagnose development-only stalls or `--build release` to force an optimized run.
+
 Output lands in `.generated/mobile-behavior/<timestamp>/`. `summary.md` is the scoreboard. Each pooled device’s folder holds `results.jsonl` (one row per case sample), `run.log`, `metro.log`, and the server under `env-*/`. With `--device-target`, the files go directly in the output directory and progress goes to stderr instead of `run.log`.
 
 A case fails when half or more of its graded samples fail, and is `incomplete` when errors outnumber graded samples. The run fails on a `guard` or `control` case that fails or is incomplete. `bad` cases reproduce known bugs and fail until those are fixed.
 
 ## Metrics
 
-- **Scroll.** The probe reads the thread list's state on every JS frame and records each visible row's y on screen. `backwardPx` is the largest move against the drag. `teleports` counts one-frame moves over 400 pt, faster than a real fling. `maxFromEndPx` is the distance from the latest message.
+- **Scroll.** The long-thread scroll guards measure native row positions on each UI frame. If a frame has no visible rows during a layout change, the guard compares the rows on either side and counts their full movement. Two consecutive empty frames or no row in common make the sample incomplete. Other cases read the list state on each JavaScript frame. `backwardPx` is the largest move against the drag. `teleports` counts one-frame moves over 400 pt, faster than a real fling. `maxFromEndPx` is the distance from the latest message.
 - **Jank.** JS-thread frames from `requestAnimationFrame` in the probe, UI-thread frames from a worklet loop. Simulators render at 60 Hz, and injected swipes load the simulator's UI thread, so swipe cases grade JS frames only.
 - **Composer.** The draft store, the editor's text from the accessibility tree, whether it expanded, and whether the keyboard is up.
 - **Status.** Each Home row's status from the app's own `resolveThreadRowShownStatus`, and the Working shelf count, against server state.

@@ -69,9 +69,17 @@ export function feedMotion(recording: ReadonlyArray<FeedSample>, direction: 1 | 
   let backward = 0;
   let largest = 0;
   let teleports = 0;
+  let untrackedSteps = 0;
   let moved = 0;
   for (let index = 1; index < samples.length; index++) {
     const before = samples[index - 1]!;
+    const frame = samples[index]!;
+    if (
+      frame.scroll === undefined &&
+      Object.keys(frame.rows ?? {}).length === 0 &&
+      index + 1 < samples.length
+    )
+      index++;
     const after = samples[index]!;
     const shared = Object.keys(before.rows ?? {}).filter((key) => after.rows?.[key] !== undefined);
     let step = 0;
@@ -79,8 +87,15 @@ export function feedMotion(recording: ReadonlyArray<FeedSample>, direction: 1 | 
       const rowStep = after.rows![key]! - before.rows![key]!;
       if (Math.abs(rowStep) > Math.abs(step)) step = rowStep;
     }
-    if (shared.length === 0 && before.content === after.content)
-      step = (before.scroll ?? 0) - (after.scroll ?? 0);
+    if (shared.length === 0) {
+      if (
+        before.scroll !== undefined &&
+        after.scroll !== undefined &&
+        before.content === after.content
+      )
+        step = before.scroll - after.scroll;
+      else untrackedSteps++;
+    }
     moved += Math.abs(step);
     largest = Math.max(largest, Math.abs(step));
     if (Math.abs(step) > TELEPORT_PX) teleports++;
@@ -95,6 +110,7 @@ export function feedMotion(recording: ReadonlyArray<FeedSample>, direction: 1 | 
     backwardPx: Math.round(backward),
     largestStepPx: Math.round(largest),
     teleports,
+    untrackedSteps,
     maxFromEndPx: fromEnd.length ? Math.max(...fromEnd) : null,
     finalFromEndPx: fromEnd.at(-1) ?? null,
   };

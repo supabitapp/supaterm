@@ -8,10 +8,11 @@ import { CASES } from "./cases.ts";
 import { DeviceError } from "./device.ts";
 import { checkFails, resultsFor, summarize, type CaseResult, type SampleRow } from "./grade.ts";
 import { SCENARIOS, type ScenarioContext } from "./scenarios.ts";
-import { startSession } from "./session.ts";
+import { startSession, type Build } from "./session.ts";
 import type { DeviceTarget } from "./target.ts";
 
 export const runCases = Effect.fn("mobileBehavior.runCases")(function* (input: {
+  build: Build;
   target: DeviceTarget;
   directory: string;
   requested: typeof CASES;
@@ -25,8 +26,9 @@ export const runCases = Effect.fn("mobileBehavior.runCases")(function* (input: {
 }) {
   const { target, directory, requested } = input;
   const startedAt = yield* Clock.currentTimeMillis;
-  const { env, device, longThread, seeded } = yield* startSession({
+  const { env, device, longThread, seeded, relaunch } = yield* startSession({
     out: directory,
+    build: input.build,
     host: input.host,
     platform: "ios",
     abi: "x86_64",
@@ -48,6 +50,7 @@ export const runCases = Effect.fn("mobileBehavior.runCases")(function* (input: {
     fixtures: { longThread },
   };
   const scenarios = [...new Set(selected.map((testCase) => testCase.scenario))];
+  const reset = input.build === "release" ? relaunch : device.reload(seeded);
   const rows: SampleRow[] = [];
   const resultsFile = NodeFS.openSync(NodePath.join(directory, "results.jsonl"), "w");
   yield* Effect.addFinalizer(() => Effect.sync(() => NodeFS.closeSync(resultsFile)));
@@ -56,7 +59,7 @@ export const runCases = Effect.fn("mobileBehavior.runCases")(function* (input: {
     for (let sample = 1; sample <= input.samples; sample++) {
       const outcome = yield* env.interruptAll().pipe(
         Effect.andThen(env.archiveAllExcept(longThread)),
-        Effect.andThen(device.reload(seeded)),
+        Effect.andThen(rows.length === 0 ? Effect.void : reset),
         Effect.andThen(SCENARIOS[scenario](ctx)),
         Effect.map((metrics) => ({ metrics, error: undefined })),
         Effect.catch((error) => Effect.succeed({ metrics: {}, error: error.message })),
@@ -89,7 +92,7 @@ export const runCases = Effect.fn("mobileBehavior.runCases")(function* (input: {
     cases: selected,
     results,
     ...(input.baseline ? { baseline: input.baseline } : {}),
-    header: `# Mobile behavior: ${label}\n\n${label}, ${input.samples} samples per case, ${minutes} min. Cells show pass or FAIL and the key metric's median.`,
+    header: `# Mobile behavior: ${label} · ${input.build}\n\n${label}, ${input.samples} samples per case, ${minutes} min. Cells show pass or FAIL and the key metric's median.`,
   });
   NodeFS.writeFileSync(NodePath.join(directory, "summary.md"), summary);
   yield* Console.log(summary);

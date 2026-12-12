@@ -57,9 +57,13 @@ const audio = vi.hoisted(() => ({
   navigate: vi.fn(),
   query: vi.fn(),
 }));
+type FeedScroll = {
+  nativeEvent: { contentOffset: { y: number }; layoutMeasurement: { height: number } };
+};
 const feedList = vi.hoisted(() => ({
   data: [] as ReadonlyArray<unknown>,
-  onStartReached: undefined as (() => void) | undefined,
+  dataKey: "",
+  onScroll: undefined as ((event: FeedScroll) => void) | undefined,
 }));
 vi.mock("expo-audio", () => ({
   AudioModule: { setAudioSessionOwner: audio.setSessionOwner },
@@ -230,11 +234,13 @@ vi.mock("@legendapp/list/keyboard", () => ({
   KeyboardAwareLegendList: (props: {
     data: ThreadFeedEntry[];
     onReady?: () => void;
-    onStartReached?: () => void;
+    dataKey: string;
+    onScroll: (event: FeedScroll) => void;
     renderItem(info: { item: ThreadFeedEntry; index: number }): ReactNode;
   }) => {
     feedList.data = props.data;
-    feedList.onStartReached = props.onStartReached;
+    feedList.dataKey = props.dataKey;
+    feedList.onScroll = props.onScroll;
     useEffect(() => props.onReady?.(), []);
     return props.data.map((item, index) =>
       createElement("div", { key: item.id }, props.renderItem({ item, index })),
@@ -681,7 +687,9 @@ describe("ThreadFeed history", () => {
       current: {
         getState: () => ({
           data: feedList.data,
-          scroll: 0,
+          dataKey: feedList.dataKey,
+          contentLength: 4800,
+          scroll: 4000,
           scrollLength: 800,
           isAtEnd: true,
           listen: () => () => {},
@@ -743,7 +751,16 @@ describe("ThreadFeed history", () => {
           }),
         ),
       );
-      await act(async () => feedList.onStartReached?.());
+      const scrollTo = (y: number) =>
+        act(async () =>
+          feedList.onScroll?.({
+            nativeEvent: { contentOffset: { y }, layoutMeasurement: { height: 800 } },
+          }),
+        );
+      await scrollTo(3900);
+      expect(onLoadEarlier).not.toHaveBeenCalled();
+      await scrollTo(100);
+      await scrollTo(50);
       expect(onLoadEarlier).toHaveBeenCalledTimes(1);
     } finally {
       await act(async () => root.unmount());

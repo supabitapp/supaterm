@@ -253,7 +253,8 @@ export function makeDevice(options: DeviceOptions) {
         60_000,
       );
     }),
-    recordStart: (withFeed: boolean) => evaluate(`__supatermBehavior.recordStart(${withFeed})`),
+    recordStart: (mode: "feed" | "motion") =>
+      evaluate(`__supatermBehavior.recordStart(${JSON.stringify(mode)})`),
     recordStop: evaluate("__supatermBehavior.recordStop()").pipe(
       Effect.map((value) => JSON.parse(String(value)) as Recording),
     ),

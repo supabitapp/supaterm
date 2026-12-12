@@ -1385,6 +1385,12 @@ function MessageAttachmentUnknown(props: { readonly name: string }) {
 // LegendList only computes hook visibility when the list has a viewability config.
 const THREAD_MEDIA_VIEWABILITY_CONFIG = { itemVisiblePercentThreshold: 0 };
 
+const FeedRowView =
+  process.env.EXPO_PUBLIC_SUPATERM_BEHAVIOR_PROBE === "1"
+    ? (require("../development/MeasuredFeedRow") as typeof import("../development/MeasuredFeedRow"))
+        .MeasuredFeedRow
+    : Animated.View;
+
 // UIKit does not find a feed that mounts after the screen appears, as on a draft's first send.
 // Unregistered, the header loses its scroll-edge blur and the title draws over the feed.
 // Header minimization observes this scroll view.
@@ -4090,20 +4096,13 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const listExtraData = {
     appearance: listAppearanceData,
     gapRowsKey,
-    gapLoading: gapSeamsByRow.size > 0 && historyLoading,
   };
   const onLoadGap = props.historyControls?.onLoadGap;
   const gapControls = (rowId: string | null) =>
     onLoadGap
       ? gapSeamsByRow
           .get(rowId)
-          ?.map((seam) => (
-            <ThreadFeedGapControl
-              key={seam}
-              loading={historyLoading}
-              onLoad={() => onLoadGap(seam)}
-            />
-          ))
+          ?.map((seam) => <ThreadFeedGapControl key={seam} onLoad={() => onLoadGap(seam)} />)
       : null;
   const { contentInsetEndAdjustment } = props;
   const attachList = (list: LegendListRef | null) => {
@@ -4726,7 +4725,11 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   ]);
 
   const renderItem = (info: { item: GroupedThreadFeedRow; index: number }) => (
-    <Animated.View
+    <FeedRowView
+      {...(process.env.EXPO_PUBLIC_SUPATERM_BEHAVIOR_PROBE === "1" && {
+        rowId: info.item.id,
+        threadId: props.threadId,
+      })}
       key={info.item.type === "work-toggle" ? info.item.groupId : info.item.id}
       style={
         props.syncing === true &&
@@ -4827,7 +4830,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
           {info.index === setupAnchorIndex ? setupAnchorContent : null}
         </ThreadMediaVisibility>
       </MessageImageGalleryScope>
-    </Animated.View>
+    </FeedRowView>
   );
 
   if (props.contentPresentation.kind === "unavailable" && props.queuedMessages.length === 0) {
@@ -5070,9 +5073,9 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   );
 });
 
-function ThreadFeedGapControl(props: { loading?: boolean; onLoad: () => Promise<unknown> }) {
+function ThreadFeedGapControl(props: { onLoad: () => Promise<unknown> }) {
   const gt = useGT();
-  const loading = props.loading === true;
+  const [loading, setLoading] = useState(false);
   return (
     <View className="mb-3 items-center px-2">
       <Button
@@ -5081,7 +5084,8 @@ function ThreadFeedGapControl(props: { loading?: boolean; onLoad: () => Promise<
         accessibilityLabel={gt`Load skipped activity`}
         disabled={loading}
         onPress={() => {
-          void props.onLoad();
+          setLoading(true);
+          void props.onLoad().finally(() => setLoading(false));
         }}
         icon="ellipsis"
         loading={loading}

@@ -150,35 +150,38 @@ export const startSession = Effect.fn("session.start")(function* (options: Sessi
   });
   yield* Console.error(`Opening the dev client against ${metroUrl.origin}...`);
   const launchUrl = `${SCHEME}://expo-development-client/?url=${encodeURIComponent(metroUrl.origin)}&disableOnboarding=1&disableFab=1&disableAutoLaunch=1`;
-  yield* device.run(
-    [
-      "open",
-      APP_ID,
-      "--relaunch",
-      "--metro-host",
-      metroUrl.hostname,
-      "--metro-port",
-      metroUrl.port,
-      "--launch-url",
-      launchUrl,
-    ],
-    240_000,
-  );
-  for (let attempt = 0; ; attempt++) {
-    const loaded = yield* device
-      .evaluate("typeof __supatermBehavior")
-      .pipe(Effect.orElseSucceed(() => ""));
-    if (loaded === "object") break;
-    if (options.platform !== "android" && attempt % 5 === 0) {
-      yield* device.acceptOpenPrompt.pipe(Effect.ignore);
+  const launch = Effect.fn("session.launch")(function* () {
+    yield* device.run(
+      [
+        "open",
+        APP_ID,
+        "--relaunch",
+        "--metro-host",
+        metroUrl.hostname,
+        "--metro-port",
+        metroUrl.port,
+        "--launch-url",
+        launchUrl,
+      ],
+      240_000,
+    );
+    for (let attempt = 0; ; attempt++) {
+      const loaded = yield* device
+        .evaluate("typeof __supatermBehavior")
+        .pipe(Effect.orElseSucceed(() => ""));
+      if (loaded === "object") break;
+      if (options.platform !== "android" && attempt % 5 === 0) {
+        yield* device.acceptOpenPrompt.pipe(Effect.ignore);
+      }
+      if (attempt > 120)
+        return yield* new DeviceError({
+          message:
+            "The probe never loaded. Is this a dev client built from this checkout's native fingerprint?",
+        });
+      yield* Effect.sleep("2 seconds");
     }
-    if (attempt > 120)
-      return yield* new DeviceError({
-        message:
-          "The probe never loaded. Is this a dev client built from this checkout's native fingerprint?",
-      });
-    yield* Effect.sleep("2 seconds");
-  }
+  });
+  yield* launch();
   const initial = yield* device.waitFor(
     "the saved environment catalog",
     (state) => state.catalogReady && state.route !== null,
@@ -216,7 +219,10 @@ export const startSession = Effect.fn("session.start")(function* (options: Sessi
     longThread in state.threads &&
     state.environments.includes(env.environmentId);
   yield* device.waitFor("the paired environment's threads on Home", seeded, 60_000);
-  return { env, device, metro, longThread, longTitle, seeded };
+  const relaunch = launch().pipe(
+    Effect.andThen(device.waitFor("the paired environment after launch", seeded, 60_000)),
+  );
+  return { env, device, metro, longThread, longTitle, seeded, relaunch };
 });
 
 export type Session = Effect.Success<ReturnType<typeof startSession>>;

@@ -252,14 +252,34 @@ function jsFrame(time: number) {
   requestAnimationFrame(jsFrame);
 }
 
-function uiFramesStart() {
+interface MotionFrame {
+  at: number;
+  threadId: string;
+  ready: true;
+  rows: Record<string, number>;
+}
+
+export interface ProbeUI {
+  __supatermUiFrames?: number[];
+  __supatermRowReaders?: Map<string, (threadId: string, rows: Record<string, number>) => void>;
+  __supatermMotion?: MotionFrame[];
+}
+
+function uiFramesStart(threadId?: string) {
   "worklet";
-  const ui = globalThis as { __supatermUiFrames?: number[]; __supatermUiFramesOn?: boolean };
-  ui.__supatermUiFrames = [];
-  ui.__supatermUiFramesOn = true;
+  const ui = globalThis as ProbeUI;
+  const frames: number[] = [];
+  const motion: MotionFrame[] = [];
+  ui.__supatermUiFrames = frames;
+  ui.__supatermMotion = motion;
   const tick = (time: number) => {
-    if (!ui.__supatermUiFramesOn) return;
-    ui.__supatermUiFrames!.push(time);
+    if (ui.__supatermUiFrames !== frames) return;
+    frames.push(time);
+    if (threadId) {
+      const rows: Record<string, number> = {};
+      ui.__supatermRowReaders?.forEach((read) => read(threadId, rows));
+      motion.push({ at: time, threadId, ready: true, rows });
+    }
     requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
@@ -267,9 +287,11 @@ function uiFramesStart() {
 
 function uiFramesStop() {
   "worklet";
-  const ui = globalThis as { __supatermUiFrames?: number[]; __supatermUiFramesOn?: boolean };
-  ui.__supatermUiFramesOn = false;
-  return ui.__supatermUiFrames ?? [];
+  const ui = globalThis as ProbeUI;
+  const recording = { ui: ui.__supatermUiFrames ?? [], motion: ui.__supatermMotion ?? [] };
+  delete ui.__supatermUiFrames;
+  delete ui.__supatermMotion;
+  return recording;
 }
 
 let samples: Array<Record<string, unknown>> = [];
@@ -313,15 +335,16 @@ Object.assign(globalThis, {
       await runAtomCommand(appAtomRegistry, environmentCatalog.remove, id);
       return true;
     },
-    recordStart(withFeed: boolean) {
+    recordStart(mode: "frames" | "feed" | "motion") {
       const { scheduleOnUI } =
         require("react-native-worklets") as typeof import("react-native-worklets");
       frames.js = [];
       frames.on = true;
       requestAnimationFrame(jsFrame);
-      scheduleOnUI(uiFramesStart);
       samples = [];
-      sampled = withFeed ? visibleFeed(scanTree().feeds) : null;
+      const feed = mode === "frames" ? null : visibleFeed(scanTree().feeds);
+      scheduleOnUI(uiFramesStart, mode === "motion" ? feed?.threadId : undefined);
+      sampled = mode === "feed" ? feed : null;
       if (sampled) requestAnimationFrame(sampleFeed);
       return true;
     },
@@ -330,14 +353,15 @@ Object.assign(globalThis, {
         require("react-native-worklets") as typeof import("react-native-worklets");
       frames.on = false;
       sampled = null;
-      return JSON.stringify({ js: frames.js, ui: runOnUISync(uiFramesStop), feed: samples });
+      const { ui, motion } = runOnUISync(uiFramesStop);
+      return JSON.stringify({ js: frames.js, ui, feed: motion.length ? motion : samples });
     },
 
     perfStart() {
       perf = { startedAt: performance.now(), inputs: [], commits: [], content: [], keys: [] };
       const counter = globalThis as { __supatermRenderCounterStart?: () => boolean };
       counter.__supatermRenderCounterStart?.();
-      return this.recordStart(false);
+      return this.recordStart("frames");
     },
 
     perfPeek() {
