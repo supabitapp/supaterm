@@ -20,18 +20,12 @@ export function ProjectActionsList({
   onEdit: (script: ProjectScript) => void;
 }) {
   const gt = useGT();
-  if (scripts.length === 0)
-    return (
-      <p className="px-3 py-2 text-base text-muted-foreground sm:px-4 sm:text-sm">
-        <T>No actions configured.</T>
-      </p>
-    );
   return scripts.map((script) => {
     const shortcutLabel = shortcutLabelForCommand(keybindings, commandForProjectScript(script.id));
     return (
       <SettingsRow
         key={script.id}
-        className="group py-2"
+        className="py-2"
         title={
           <span className="flex min-w-0 items-center gap-2">
             <ScriptIcon icon={script.icon} className="size-4 shrink-0 text-muted-foreground" />
@@ -57,17 +51,15 @@ export function ProjectActionsList({
         control={
           <>
             {shortcutLabel ? <Kbd>{shortcutLabel}</Kbd> : null}
-            <span className="flex shrink-0 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100">
-              <Button
-                size="icon-xs"
-                variant="ghost-muted"
-                aria-label={gt`Edit ${{ name: script.name }}`}
-                disabled={disabled}
-                onClick={() => onEdit(script)}
-              >
-                <SettingsIcon className="size-3.5" />
-              </Button>
-            </span>
+            <Button
+              size="icon-sm"
+              variant="ghost-muted"
+              aria-label={gt`Edit ${{ name: script.name }}`}
+              disabled={disabled}
+              onClick={() => onEdit(script)}
+            >
+              <SettingsIcon className="size-3.5" />
+            </Button>
           </>
         }
       />

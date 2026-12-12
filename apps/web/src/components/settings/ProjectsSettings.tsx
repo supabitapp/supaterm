@@ -45,6 +45,13 @@ export function ProjectsSettings() {
     scope.kind === "checkout" ||
     (scope.kind === "unavailable" &&
       (scope.reason === "project-missing" || scope.reason === "checkout-missing"));
+  const addProject = (
+    <Button size="sm" variant="outline" onClick={() => openCommandPalette({ open: "add-project" })}>
+      <FolderPlusIcon />
+      <T>Add project</T>
+    </Button>
+  );
+  const description = gt`Choose a project to manage its name, icon, checkouts and actions.`;
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {value.project && projectScope ? (
@@ -57,30 +64,27 @@ export function ProjectsSettings() {
       ) : unavailable ? (
         unavailable
       ) : (
-        <SettingsPageContainer className="min-h-full">
-          <div className="flex flex-1 flex-col justify-center gap-4">
+        <SettingsPageContainer>
+          {projectScopeMenuGroups(groups, value).length > 0 ? (
+            <SettingsSection
+              title={gt`Your projects`}
+              description={description}
+              headerAction={addProject}
+              variant="plain"
+            >
+              <SettingsScopeNotice inline target="project" />
+            </SettingsSection>
+          ) : (
             <PageEmptyState
               icon={<FolderOpenIcon />}
               title={gt`Choose a project`}
-              description={gt`Choose a project to manage its name, icon, checkouts and actions.`}
+              description={description}
             >
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => openCommandPalette({ open: "add-project" })}
-              >
-                <FolderPlusIcon />
-                <T>Add project</T>
-              </Button>
+              {addProject}
             </PageEmptyState>
-            <ImportProjectsSection />
-            {projectScopeMenuGroups(groups, value).length > 0 ? (
-              <SettingsSection title={gt`Your projects`} variant="plain">
-                <SettingsScopeNotice inline target="project" />
-              </SettingsSection>
-            ) : null}
-            <ProjectActionsSettings />
-          </div>
+          )}
+          <ImportProjectsSection />
+          <ProjectActionsSettings />
         </SettingsPageContainer>
       )}
     </div>
