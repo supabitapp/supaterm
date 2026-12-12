@@ -26,6 +26,7 @@ import { useAppearancePreferences } from "../settings/appearance/AppearancePrefe
 import { SettingsScreen } from "../settings/components/SettingsScreen";
 import { AppText as Text, AppTextInput, type AppTextInputProps } from "../../components/ui/AppText";
 import { FrostedCutout } from "../../components/ui/FrostedCutout";
+import { readPairingAppLink } from "@supaterm/shared/remote";
 import { relayName } from "@supaterm/shared/relay/name";
 import { pairingUrlForFields, extractPairingUrlFromQrPayload, parsePairingUrl } from "./pairing";
 import { irohClient } from "../../lib/irohClient";
@@ -150,7 +151,7 @@ function PairingForm({
   };
 
   const handlePairingChange = (value: string) => {
-    const next = pairingAddress(value.trim());
+    const next = pairingAddress(readPairingAppLink(value.trim()) ?? value.trim());
     if (next.kind === "relay" || next.code) {
       setAddress(next);
       changeEntry("address");

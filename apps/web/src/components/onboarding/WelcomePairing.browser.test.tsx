@@ -29,7 +29,7 @@ function setup() {
 }
 
 async function pair(screen: Awaited<ReturnType<typeof render>>) {
-  await userEvent.fill(
+  await userEvent.type(
     screen.getByLabelText("Invitation"),
     "https://example.test:5230/pair#token=abc",
   );
@@ -44,6 +44,9 @@ it("hands off the paired computer only while the page is still open", async () =
   });
 
   await pair(screen);
+  expect(state.connectPairing).toHaveBeenCalledWith({
+    pairingUrl: "https://example.test:5230/pair#token=abc",
+  });
   await act(() => screen.router!.navigate({ to: "/settings/providers" }));
   await pairing.settle();
   expect(onPaired).not.toHaveBeenCalled();

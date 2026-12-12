@@ -15,7 +15,7 @@ import {
 } from "@supaterm/client-runtime/state/runtime";
 import * as Option from "effect/Option";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
-import { PairingInvitationField } from "./PairingInvitationField";
+import { PairingInvitationField, usePairingInvitation } from "./PairingInvitationField";
 import {
   parseManualDesktopSshTarget,
   formatDesktopSshConnectionError,
@@ -46,7 +46,6 @@ import { Alert, AlertDescription } from "../ui/alert";
 import { Button } from "../ui/button";
 import {
   emptyRemotePairingForm,
-  parsePairingUrlFields,
   updateRemotePairingHost,
   updateRemotePairingCode,
   resolveRemotePairingForm,
@@ -55,8 +54,6 @@ import {
   connectPairing as connectPairingAtom,
   connectSshEnvironment as connectSshEnvironmentAtom,
 } from "~/connection/onboarding";
-import { joinPairingWords, pairingWordsIn } from "~/connection/pairingWords";
-import { PAIRING_WORDS_FAILURE_MESSAGES } from "@supaterm/client-runtime/pairingWords";
 import { usePeerLinkHosts } from "~/state/peerLinks";
 import { useEnvironmentQuery } from "~/state/query";
 import { desktopSshHostsStateAtom, filterDiscoveredSshHosts } from "~/state/desktopSshHosts";
@@ -92,7 +89,7 @@ export function AddEnvironmentDialog({
   readonly open: boolean;
   /** A machine the user chose elsewhere to pair with; they supply only the pairing code. */
   readonly prefill?: AddEnvironmentPrefill | null;
-  readonly routeTarget: EnvironmentPresentation | null;
+  readonly routeTarget: Pick<EnvironmentPresentation, "environmentId" | "label"> | null;
   readonly error: string | null;
   readonly savedEnvironments: ReadonlyArray<EnvironmentPresentation>;
   readonly onOpenChange: (open: boolean) => void;
@@ -125,8 +122,7 @@ export function AddEnvironmentDialog({
   })();
   const initialMode = prefill || routeTarget ? "manual" : "pair";
   const [mode, setMode] = useState<"pair" | "manual" | "ssh">(initialMode);
-  const [invitation, setInvitation] = useState("");
-  const pasted = parsePairingUrlFields(invitation, window.location.origin);
+  const invitation = usePairingInvitation(desktopBridge);
   const [savedBackendForm, setSavedBackendForm] = useState({
     ...emptyRemotePairingForm,
     host: prefill?.host ?? "",
@@ -138,7 +134,6 @@ export function AddEnvironmentDialog({
   const highlightedSshHostRef = useRef<DesktopDiscoveredSshHost | undefined>(undefined);
   const [isAddingSavedBackend, setIsAddingSavedBackend] = useState(false);
   const savedBackendSessionRef = useRef(0);
-  const joiningWordsRef = useRef(false);
 
   const isSshDiscoveryActive = desktopBridge !== undefined && open && mode === "ssh";
   const desktopSshHosts = useEnvironmentQuery(
@@ -171,9 +166,8 @@ export function AddEnvironmentDialog({
   const handleOpenChange = (nextOpen: boolean) => {
     if (!nextOpen) {
       savedBackendSessionRef.current += 1;
-      if (joiningWordsRef.current) void desktopBridge?.cancelPairingWordsJoin();
       setMode(initialMode);
-      setInvitation("");
+      invitation.reset();
       setSavedBackendForm(emptyRemotePairingForm);
       setSavedBackendSshHost("");
       setSavedBackendSshUsername("");
@@ -250,29 +244,17 @@ export function AddEnvironmentDialog({
       Parameters<typeof connectPairing>[0],
       "pairingUrl" | "host" | "pairingCode"
     >;
-    const pairingWords = pairingWordsIn(invitation, desktopBridge);
-    if (mode === "pair" && pasted) {
-      remotePairingInput = { pairingUrl: pasted.pairingUrl };
-    } else if (mode === "pair" && pairingWords !== null && desktopBridge) {
-      joiningWordsRef.current = true;
-      const joined = await joinPairingWords(desktopBridge, pairingWords);
-      joiningWordsRef.current = false;
+    if (mode === "pair") {
+      const resolved = await invitation.resolve();
       if (session !== savedBackendSessionRef.current) {
         setIsAddingSavedBackend(false);
         return;
       }
-      if (joined._tag === "Failed") {
-        reportFailure(m(PAIRING_WORDS_FAILURE_MESSAGES[joined.reason]));
+      if (resolved.error !== undefined) {
+        reportFailure(resolved.error);
         return;
       }
-      remotePairingInput = { pairingUrl: joined.pairingUrl };
-    } else if (mode === "pair") {
-      reportFailure(
-        desktopBridge
-          ? m(PAIRING_WORDS_FAILURE_MESSAGES["invalid-words"])
-          : gt`Paste a complete invitation.`,
-      );
-      return;
+      remotePairingInput = { pairingUrl: resolved.pairingUrl };
     } else {
       try {
         remotePairingInput = resolveRemotePairingForm(
@@ -407,7 +389,7 @@ export function AddEnvironmentDialog({
   const handleSavedBackendHostChange = (value: string) => {
     const form = updateRemotePairingHost(savedBackendForm, value, window.location.origin);
     if (form.pairingUrl && relayName(form.host)) {
-      setInvitation(form.pairingUrl);
+      invitation.setValue(form);
       changeMode("pair");
       return;
     }
@@ -418,7 +400,7 @@ export function AddEnvironmentDialog({
     setMode(next);
     onErrorChange(null);
   };
-  const submitDisabled = isAddingSavedBackend || (mode === "pair" && !invitation.trim());
+  const submitDisabled = isAddingSavedBackend || (mode === "pair" && invitation.empty);
   const handleEnter = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "Enter" && !isImeComposing(event) && !submitDisabled) {
       event.preventDefault();
@@ -652,13 +634,12 @@ export function AddEnvironmentDialog({
             ) : (
               <PairingInvitationField
                 wordsSupported={Boolean(desktopBridge)}
-                value={invitation}
-                pasted={pasted}
+                value={invitation.value}
                 disabled={isAddingSavedBackend}
                 invalid={Boolean(error)}
                 onChange={(value) => {
                   onErrorChange(null);
-                  setInvitation(value);
+                  invitation.setValue(value);
                 }}
                 onKeyDown={handleEnter}
               />

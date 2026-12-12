@@ -1,4 +1,5 @@
 import { EnvironmentId } from "@supaterm/contracts";
+import { buildPairingAppLink } from "@supaterm/shared/remote";
 import { CameraView } from "expo-camera";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -349,7 +350,7 @@ describe("pairing words", () => {
     expect(fieldValue("Code")).toBe("code");
   });
 
-  it.each(["words", "linked"] as const)(
+  it.each(["words", "linked", "app link"] as const)(
     "shows a pasted relay invitation by name and preserves its routes from %s",
     async (source) => {
       state.irohClient = () => "client";
@@ -368,7 +369,7 @@ describe("pairing words", () => {
       await act(() =>
         renderer!.root
           .findByProps({ accessibilityLabel: linked ? "Address" : "Words" })
-          .props.onChangeText(url),
+          .props.onChangeText(source === "app link" ? buildPairingAppLink(url) : url),
       );
       expect(shown("cello-owl-wind")).toBe(true);
       expect(renderer!.root.findAllByProps({ accessibilityLabel: "Address" })).toHaveLength(0);

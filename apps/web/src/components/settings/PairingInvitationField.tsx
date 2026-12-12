@@ -1,14 +1,51 @@
+import type { DesktopBridge } from "@supaterm/contracts";
+import { PAIRING_WORDS_FAILURE_MESSAGES } from "@supaterm/client-runtime/pairingWords";
+import { joinPairingWords, pairingWordsIn } from "../../connection/pairingWords";
+import { m } from "../../i18n/messages";
 import { XIcon } from "@supaterm/icons";
 import { relayName } from "@supaterm/shared/relay/name";
 import { useGT } from "gt-react";
-import { type KeyboardEventHandler, useId, useRef } from "react";
+import { type KeyboardEventHandler, useId, useRef, useState } from "react";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
-import type { RemotePairingForm } from "./remotePairingForm";
+import { type InvitationInput, parsePairingUrlFields } from "./remotePairingForm";
+
+export function usePairingInvitation(bridge: DesktopBridge | undefined) {
+  const gt = useGT();
+  const [value, setValue] = useState<InvitationInput>("");
+  const joining = useRef(false);
+
+  const resolve = async () => {
+    const form = parsePairingUrlFields(value, window.location.origin);
+    if (form) {
+      setValue(form);
+      return { pairingUrl: form.pairingUrl };
+    }
+    const words = typeof value === "string" ? pairingWordsIn(value, bridge) : null;
+    if (!bridge || !words) {
+      return {
+        error:
+          bridge && typeof value === "string" && !value.includes("://")
+            ? m(PAIRING_WORDS_FAILURE_MESSAGES["invalid-words"])
+            : gt`Paste a complete invitation.`,
+      };
+    }
+    joining.current = true;
+    const joined = await joinPairingWords(bridge, words);
+    joining.current = false;
+    return joined._tag === "Failed"
+      ? { error: m(PAIRING_WORDS_FAILURE_MESSAGES[joined.reason]) }
+      : { pairingUrl: joined.pairingUrl };
+  };
+  const reset = () => {
+    if (joining.current) void bridge?.cancelPairingWordsJoin();
+    setValue("");
+  };
+  return { value, setValue, empty: typeof value === "string" && !value.trim(), resolve, reset };
+}
 
 export function PairingInvitationField({
   value,
-  pasted,
   wordsSupported,
   disabled,
   invalid,
@@ -16,17 +53,17 @@ export function PairingInvitationField({
   onChange,
   onKeyDown,
 }: {
-  readonly value: string;
-  readonly pasted: RemotePairingForm | null;
+  readonly value: InvitationInput;
   readonly wordsSupported: boolean;
   readonly disabled: boolean;
   readonly invalid: boolean;
   readonly describedBy?: string | undefined;
-  readonly onChange: (value: string) => void;
+  readonly onChange: (value: InvitationInput) => void;
   readonly onKeyDown: KeyboardEventHandler<HTMLInputElement>;
 }) {
   const gt = useGT();
   const id = useId();
+  const pasted = typeof value !== "string";
   const input = useRef<HTMLInputElement>(null);
   const clear = () => {
     onChange("");
@@ -35,7 +72,7 @@ export function PairingInvitationField({
   return (
     <div className="space-y-2">
       <label className="block text-sm text-muted-foreground" htmlFor={id}>
-        {wordsSupported ? gt`Pairing words` : gt`Invitation`}
+        {wordsSupported && !pasted ? gt`Pairing words` : gt`Invitation`}
       </label>
       <div className="flex items-center gap-2">
         <Input
@@ -51,12 +88,24 @@ export function PairingInvitationField({
           autoCorrect="off"
           spellCheck={false}
           disabled={disabled}
-          readOnly={Boolean(pasted)}
           placeholder={
             wordsSupported ? gt`Enter four words or paste an invitation` : gt`Paste an invitation`
           }
-          value={pasted ? (relayName(pasted.host) ?? pasted.host) : value}
-          onChange={(event) => onChange(event.currentTarget.value)}
+          value={pasted ? (relayName(value.host) ?? value.host) : value}
+          onPaste={(event) => {
+            const text = event.clipboardData.getData("text/plain");
+            const invitation = parsePairingUrlFields(text, window.location.origin);
+            if (!invitation && !pasted) return;
+            event.preventDefault();
+            onChange(invitation ?? text);
+          }}
+          onChange={(event) => {
+            onChange(
+              pasted && event.nativeEvent instanceof InputEvent
+                ? (event.nativeEvent.data ?? "")
+                : event.currentTarget.value,
+            );
+          }}
           onKeyDown={(event) => {
             if (pasted && (event.key === "Backspace" || event.key === "Delete")) {
               event.preventDefault();

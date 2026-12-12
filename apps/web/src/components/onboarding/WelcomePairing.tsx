@@ -9,17 +9,13 @@ import { T, useGT } from "gt-react";
 import { useState } from "react";
 
 import { connectPairing } from "../../connection/onboarding";
-import { joinPairingWords, pairingWordsIn } from "../../connection/pairingWords";
-import { PAIRING_WORDS_FAILURE_MESSAGES } from "@supaterm/client-runtime/pairingWords";
-import { m } from "../../i18n/messages";
 import { isImeComposing } from "../../lib/imeComposition";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { InstallSupatermCommands } from "../InstallSupatermCommands";
 import { Alert, AlertDescription } from "../ui/alert";
 import { Button } from "../ui/button";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
-import { PairingInvitationField } from "../settings/PairingInvitationField";
-import { parsePairingUrlFields } from "../settings/remotePairingForm";
+import { PairingInvitationField, usePairingInvitation } from "../settings/PairingInvitationField";
 import { WelcomeShell } from "./WelcomePage";
 import { WelcomeSection } from "./WelcomeSection";
 
@@ -33,28 +29,23 @@ export function WelcomePairing({
   const router = useRouter();
   const desktopBridge = window.desktopBridge;
   const connectPairingEnvironment = useAtomCommand(connectPairing, { reportFailure: false });
-  const [pairingUrl, setPairingUrl] = useState("");
+  const invitation = usePairingInvitation(desktopBridge);
   const [isPairing, setIsPairing] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
 
-  const pasted = parsePairingUrlFields(pairingUrl, window.location.origin);
+  const submitDisabled = isPairing || invitation.empty;
   const submit = async () => {
-    if (isPairing || pairingUrl.trim().length === 0) return;
+    if (submitDisabled) return;
     setIsPairing(true);
     setErrorMessage("");
     const pairedFrom = router.state.location.href;
-    let link = pasted?.pairingUrl ?? pairingUrl.trim();
-    const words = pairingWordsIn(link, desktopBridge);
-    if (words !== null && desktopBridge) {
-      const joined = await joinPairingWords(desktopBridge, words);
-      if (joined._tag === "Failed") {
-        setIsPairing(false);
-        setErrorMessage(m(PAIRING_WORDS_FAILURE_MESSAGES[joined.reason]));
-        return;
-      }
-      link = joined.pairingUrl;
+    const resolved = await invitation.resolve();
+    if (resolved.error !== undefined) {
+      setIsPairing(false);
+      setErrorMessage(resolved.error);
+      return;
     }
-    const result = await connectPairingEnvironment({ pairingUrl: link });
+    const result = await connectPairingEnvironment({ pairingUrl: resolved.pairingUrl });
     setIsPairing(false);
     if (result._tag === "Success") {
       // Setup may be left mid-pairing, now that Settings opens during first run.
@@ -78,15 +69,14 @@ export function WelcomePairing({
             }}
           >
             <PairingInvitationField
-              value={pairingUrl}
+              value={invitation.value}
               wordsSupported={Boolean(desktopBridge)}
-              pasted={pasted}
               invalid={Boolean(errorMessage)}
               describedBy={errorMessage ? "onboarding-pairing-error" : undefined}
               disabled={isPairing}
               onChange={(value) => {
                 setErrorMessage("");
-                setPairingUrl(value);
+                invitation.setValue(value);
               }}
               onKeyDown={(event) => {
                 if (event.key === "Enter" && isImeComposing(event)) event.preventDefault();
@@ -106,7 +96,7 @@ export function WelcomePairing({
                   <ChevronRightIcon className="size-3.5 group-data-panel-open:rotate-90" />
                   <T>Where do I get an invitation?</T>
                 </CollapsibleTrigger>
-                <Button type="submit" disabled={isPairing || pairingUrl.trim().length === 0}>
+                <Button type="submit" disabled={submitDisabled}>
                   {isPairing
                     ? gt`Pairing...`
                     : gt({ context: "verb, pairs with a computer" })`Pair`}
@@ -116,6 +106,7 @@ export function WelcomePairing({
                 <p className="pt-3 text-sm text-muted-foreground">
                   <T>On the other computer, open Settings → Sharing & access → Add device.</T>
                 </p>
+                <p className="mt-3 text-sm font-medium">{gt`Terminal`}</p>
                 <InstallSupatermCommands command="supaterm pair --tailscale" className="mt-2" />
                 <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
                   <T>

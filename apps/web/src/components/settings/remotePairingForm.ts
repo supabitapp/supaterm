@@ -2,6 +2,7 @@ import {
   buildPairingUrl,
   getPairingTokenFromUrl,
   readHostedPairingRequest,
+  readPairingAppLink,
 } from "@supaterm/shared/remote";
 
 export interface RemotePairingForm {
@@ -16,8 +17,14 @@ export const emptyRemotePairingForm: RemotePairingForm = {
   pairingUrl: "",
 };
 
-export function parsePairingUrlFields(input: string, baseUrl: string): RemotePairingForm | null {
-  const trimmed = input.trim();
+export type InvitationInput = string | RemotePairingForm;
+
+export function parsePairingUrlFields(
+  input: InvitationInput,
+  baseUrl: string,
+): RemotePairingForm | null {
+  if (typeof input !== "string") return input;
+  const trimmed = readPairingAppLink(input.trim()) ?? input.trim();
   if (!trimmed) return null;
   try {
     const urlLikeInput =
