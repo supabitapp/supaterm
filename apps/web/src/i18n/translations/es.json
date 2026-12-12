@@ -220,6 +220,7 @@
   "b6bcd5a674924f68": "Pull requests",
   "b1b6544a2908aef6": "Incidencias",
   "883cb1fd1467ce6f": "Uso",
+  "78807d2cfb173b59": "Automatizaciones",
   "a93be6d0bcad47aa": "Esas no son palabras de emparejamiento. Revisa cada palabra e inténtalo de nuevo.",
   "cb023bef342d3eea": "Ningún ordenador está esperando estas palabras. Revísalas u obtén palabras nuevas en el otro ordenador.",
   "ffa42fd7886b93b3": "Estas palabras ya se usaron. Obtén palabras nuevas en el otro ordenador.",
@@ -2633,6 +2634,8 @@
   "59430e4405eec7ab": "El control del dispositivo agotó el tiempo. Se desconoce su posición.",
   "2b41a424f788328f": "El dispositivo está desconectado.",
   "45c06d42b030924a": "El control del dispositivo falló. Se desconoce su posición.",
+  "8bf1ca24166bd111": ["La reserva del dispositivo terminó: ", ["reason"]],
+  "e76a38e390ab5ba8": "finalizada",
   "6c373bba6ca49e44": "No se recibe vídeo del dispositivo. Vuelve a conectar para intentarlo de nuevo.",
   "e52ff92016010426": "No se pudo recibir la transmisión del dispositivo. Vuelve a conectar para intentarlo de nuevo.",
   "e742d2efbebae9a4": "No se pudo mostrar la transmisión del dispositivo. Vuelve a conectar para intentarlo de nuevo.",
@@ -2640,8 +2643,14 @@
   "52b4d993806cfd39": ["Este navegador no puede decodificar ", ["codec"], "."],
   "76db937530aeb1a3": ["Decodificador de vídeo: ", ["message"]],
   "9689a1f05388dacc": "Este navegador no puede reproducir la transmisión WebRTC de este dispositivo.",
+  "fb333d76045b519b": "Este dispositivo ya no está disponible. Ábrelo de nuevo para continuar.",
   "a39d28427152ff07": "Este Device Hub no ofrece transmisiones fijas de las pantallas del Duo.",
   "f87190afbed03e8a": "La transmisión del dispositivo dejó de recibir vídeo. Reconectando…",
+  "734a300760368b8c": [
+    "Este navegador no puede decodificar la transmisión ",
+    ["codec"],
+    " de este dispositivo."
+  ],
   "385b362d0b1d06ed": [
     "Este navegador no puede decodificar la transmisión ",
     ["codec"],
@@ -2661,6 +2670,7 @@
   "725e0b814b03df29": "La entrada del simulador no está disponible",
   "4f334daae8d6f5fd": "Este navegador no puede recibir la transmisión WebRTC del dispositivo.",
   "f1b60a28c714227b": "Este navegador no puede decodificar la transmisión de Android (WebCodecs no disponible).",
+  "65dacd78e64ee408": "Este navegador no puede decodificar la transmisión de este dispositivo (WebCodecs no disponible).",
   "6fe2a1d2cdd2b639": "Puede que esté sobrecargado, en reposo o fuera de la red.",
   "94bf1f38fc8b649e": [["host"], " no confirmó el mensaje en 60 segundos."],
   "669668ea8e247f9b": [
@@ -7219,10 +7229,9 @@
   "0dd9c50df357f591": ["Marcar como no leídos (", ["count"], ")"],
   "fc5b2a4b55f5fcc0": ["Eliminar (", ["count"], ")"],
   "2f1902bea5d4da3c": "No se pudieron eliminar los hilos",
-  "d8110806b37e275e": "No se pudo crear el hilo",
+  "856ce94f943bece6": "No se pudo actualizar la finalización automática",
   "d83ad0e030e11756": "Proyecto creado",
   "34a59f5a86403a52": "No se pudo convertir el hilo en un proyecto",
-  "856ce94f943bece6": "No se pudo actualizar la finalización automática",
   "d496164500ab1b6d": "Ruta no disponible",
   "aed3c03f29d8a756": "Este hilo no tiene una ruta de espacio de trabajo para copiar.",
   "4bc62b1c19ddcfc8": ["¿Archivar el hilo \"", ["title"], "\"?"],
@@ -7918,6 +7927,9 @@
   "acddde18cffaf642": "Mover a un grupo",
   "f5abe37d221769d7": "Nuevo grupo…",
   "78b96e6088c4cb45": "Quitar del grupo",
+  "b7d0e73a3e333844": "Finalización automática",
+  "b342eb56e62beedd": "Según los ajustes",
+  "9c65636f7c7e7e69": "Nunca",
   "53f81ff92ff07943": "ID del hilo",
   "5d17cc8341b19ee1": "Enlace del hilo",
   "f9849d33b5718e2e": "Desfijar",
@@ -7948,9 +7960,6 @@
   "2d8ddf92810b7fc5": "Fijar hilo",
   "b4ed06cfd051c3f4": "Reactivar hilo",
   "8b6b79702f5776bd": "Cambiar nombre del hilo",
-  "b7d0e73a3e333844": "Finalización automática",
-  "b342eb56e62beedd": "Según los ajustes",
-  "9c65636f7c7e7e69": "Nunca",
   "875235e18aff9e7e": "Archivar hilo",
   "6ac6617c5cc58099": "Falló la generación del título.",
   "9c3335ce1b33fac4": "No se pudo regenerar el título del hilo",
@@ -8206,6 +8215,7 @@
   "5b3e95d69395915d": "Supaterm no pudo abrir un hilo nuevo.",
   "6e01e12de3f3f856": "Esta máquina no puede iniciar hilos sin un proyecto.",
   "2154e532c4f5d9e7": "Iniciando el análisis…",
+  "d8110806b37e275e": "No se pudo crear el hilo",
   "73a5d7d37a9886ae": "Acciones del hilo no disponibles",
   "26510fdbb3f18bcb": "Este hilo aún no se ha cargado.",
   "bc7f37aa902e403d": "No se puede archivar mientras el proveedor está activo.",
@@ -8844,7 +8854,6 @@
   "aec521ad03f9c881": "Las automatizaciones en pausa no se ejecutan automáticamente. Ejecutar ahora sigue funcionando.",
   "ac25d21a9043084d": "Guardar automatización",
   "d1141fb888d0b4c6": "Crear automatización",
-  "78807d2cfb173b59": "Automatizaciones",
   "b2ca78e944d7f42b": "No se pudo actualizar la automatización",
   "a369b1c32e34affb": "Proyecto eliminado",
   "f5c63577e3b049cb": ["Pausar ", ["title"]],
@@ -11408,6 +11417,8 @@
   "ec276002288a2245": "Capturando pantalla",
   "c19d0973a245b148": "Guardar captura de pantalla",
   "2f0da542d4c7e9dc": "Más acciones del dispositivo",
+  "f4a3eedc8a8fa3ce": "Confirmar devolución al grupo",
+  "b84fcf0d52765fd5": "Devolver el dispositivo al grupo",
   "a4c446c09c3af3dd": "Confirmar apagado",
   "0dcdd0840deb51ab": "Apagar dispositivo",
   "20ca5cb3825b5d89": "Vista 3D",
@@ -16813,6 +16824,25 @@
   "2f50aa20dc2b1bf0": "Grupos de hilos",
   "3c308ae0ad70a2b1": "Haz clic derecho en un hilo para abrirlo en su propia ventana.",
   "d5955ff43dc976f4": "Ventanas emergentes de hilos",
+  "a9a30551ce8c448f": "Hosts de dispositivos Simlock",
+  "da9db194207b7c4d": [
+    "Permite que el panel Dispositivo alquile simuladores y emuladores de tu propio",
+    " ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "Simlock"
+    },
+    " ",
+    "pool, añadido en",
+    " ",
+    {
+      "t": "Link",
+      "i": 2,
+      "c": "Dispositivos"
+    },
+    ". Es una versión alfa que puede cambiar o fallar. Supaterm nunca instala Simlock."
+  ],
   "3836976622328d61": "Qué pueden hacer allí los agentes de aquí",
   "b20c269e7ad96f42": "Un agente nunca tiene allí más acceso que su propio modo aquí. Por debajo del acceso total, solo puede cambiar los hilos que inició este vínculo, no los hilos, proyectos ni ajustes propios de esa máquina.",
   "3aea27773d2ebc38": "Otra dirección…",
@@ -18294,6 +18324,73 @@
   "fa7abddc6635a0c7": "Vista previa",
   "25432b92f63341de": "Aleatorio",
   "819b8358f449c6c2": "Altura de fila",
+  "ab997b43212e2afa": "Este host de dispositivos ya no existe.",
+  "c29d5f2a4c4e6870": "Añadir host de Simlock",
+  "7e36fa960692e061": "Editar host de Simlock",
+  "f605747d4ffbc063": "El servidor de cada entorno seleccionado alquila dispositivos de tu gateway de Simlock con su propio token de agente y los libera cuando se cierran.",
+  "7f192f48583b5dd5": "El servidor del entorno alquila dispositivos de tu gateway de Simlock y los libera cuando se cierran.",
+  "911b93b1f5237e0a": ["Token de agente · ", ["label"]],
+  "497919553714c876": "Token de agente",
+  "884e8ccb9b7453fb": "Dispositivos simultáneos",
+  "39c1d8fd019489ba": "Minutos de alquiler",
+  "52b2b7d96f633199": "Un alquiler termina al cumplirse los minutos de alquiler, aunque esté en uso.",
+  "42da61ecf8b5e15a": "Un alquiler termina al cumplirse los minutos de alquiler, aunque esté en uso. Al guardar se reinicia este host, lo que libera sus dispositivos.",
+  "4ec0de91eee41e29": ["Usando el token de agent-device de esta máquina (", ["signedInAs"], ")."],
+  "589fd089a068b764": ["Aceptado como ", ["signedInAs"], "."],
+  "b4490fea03b670c8": "Borrar token de agente",
+  "5e2462b7cffbb1ec": "URL del gateway",
+  "421783b2de6419f4": [
+    "Alquila, controla y transmite dispositivos. Crea uno por entorno con",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "simlock --gateway token create --role agent"
+    },
+    ", o déjalo en blanco para añadirlo más tarde. Un token en blanco usa el",
+    " ",
+    {
+      "t": "code",
+      "i": 2,
+      "c": "AGENT_DEVICE_DAEMON_AUTH_TOKEN"
+    },
+    " de la máquina cuando su",
+    " ",
+    {
+      "t": "code",
+      "i": 3,
+      "c": "AGENT_DEVICE_DAEMON_BASE_URL"
+    },
+    " es este gateway."
+  ],
+  "74f3dd9df612bf6b": [
+    "Alquila, controla y transmite dispositivos. Crea uno con",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "simlock --gateway token create --role agent"
+    },
+    ", o déjalo en blanco para añadirlo más tarde. Un token en blanco usa el",
+    " ",
+    {
+      "t": "code",
+      "i": 2,
+      "c": "AGENT_DEVICE_DAEMON_AUTH_TOKEN"
+    },
+    " de la máquina cuando su",
+    " ",
+    {
+      "t": "code",
+      "i": 3,
+      "c": "AGENT_DEVICE_DAEMON_BASE_URL"
+    },
+    " es este gateway."
+  ],
+  "ad7f012e7aa29f5f": ["Esta conexión no puede cambiar los ajustes de ", ["environments"], "."],
+  "45d907abe3f0b2b6": "El host de Simlock no se quitó de todos los entornos",
+  "5ddd836e07594051": "Pool de Simlock (alfa)",
+  "45a0bc211c695e67": "El host de Simlock no se guardó en todos los entornos",
   "693ea2b78c273b2a": "Instaladas",
   "fd75e79dc12ef8db": "Desinstalando…",
   "07b773573e17e28a": "Desinstalar",
@@ -19338,7 +19435,6 @@
     ["choiceId"],
     "\" se usa dos veces."
   ],
-  "ab997b43212e2afa": "Este host de dispositivos ya no existe.",
   "7d2a93d7aab29b08": [
     "Hasta ",
     [
@@ -19464,6 +19560,8 @@
   "f4746c09bca05263": "cola redirigir turno en ejecución enviar comportamiento predeterminado cuadro mensaje compositor",
   "6f260bda07e34519": "cuadro mensaje compositor texto enriquecido tiptap negrita cursiva markdown con estilo wysiwyg",
   "cb6e8342b756a092": "beta grupo hilos relacionados barra lateral máquinas",
+  "6c09c8eca7fa5da8": "Hosts de dispositivos Simlock (alfa)",
+  "f64cfb78d6194173": "beta alfa simlock callstack simulador emulador ios android grupo préstamo gateway",
   "0419a86dcbff1088": "beta popout emergente separar flotante independiente hilo ventana",
   "87826b0c9c56666e": "ocultar llamadas a herramientas comandos ediciones búsquedas registro de trabajo actividad chat silencioso zen solo respuestas finales",
   "c5fe746ec731243f": "accesibilidad a11y lector de pantalla nvda jaws voiceover orca narrador voz anunciar leer en voz alta mensajes actividad pasos",
@@ -19629,6 +19727,31 @@
   "b069ded57ef01684": "Revisar los textos de bienvenida",
   "01f591cca48d38b4": "Actualizar el editor a la nueva API",
   "10205cfa484b5416": "Averiguar por qué la barra lateral salta al cambiar el tamaño de la ventana en vista dividida",
+  "848e3a957d60d93d": "Ponle una etiqueta al host.",
+  "86b5603ea9b67297": "Introduce el origen del gateway, como https://gateway.example.ts.net:4700.",
+  "95cd621651262be3": "Mantén los límites dentro de los rangos indicados.",
+  "af80860428ffb6be": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Hasta ",
+          ["count"],
+          " dispositivo a la vez, cada uno liberado tras ",
+          ["minutes"],
+          " min"
+        ],
+        "other": [
+          "Hasta ",
+          ["count"],
+          " dispositivos a la vez, cada uno liberado tras ",
+          ["minutes"],
+          " min"
+        ]
+      }
+    ]
+  ],
   "9ca6dc8dd0127c29": "El canal de actualizaciones no cambió.",
   "62a91a077eb715c2": [
     "Esta app encontró ",

@@ -90,6 +90,13 @@ describe("rightPanelStore", () => {
     expect(state.surfaces).toHaveLength(2);
     expect(state.surfaces[0]).toMatchObject({ title: "Android test", target: android });
     expect(state.activeSurfaceId).toBe("device:nucbox:emulator-5580");
+    const nextLease = { ...android, deviceId: "new-lease" };
+    store.openDevice(refA, nextLease, "user", "device:nucbox:emulator-5580");
+    state = selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, refA);
+    expect(state.surfaces.map((surface) => surface.id)).toEqual([
+      "device:nucbox:new-lease",
+      "device:macmini:ios-1",
+    ]);
     store.closeSurface(refA, state.activeSurfaceId!);
     expect(
       selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, refA).surfaces,

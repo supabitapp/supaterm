@@ -696,6 +696,19 @@ describe("settings mutation authorization", () => {
       };
       for (const patch of [
         {
+          simlockDeviceHosts: [
+            {
+              kind: "simlock" as const,
+              id: "pool",
+              label: "Pool",
+              gatewayUrl: "https://pool.test",
+              agentToken: reference,
+              maxLeases: 2,
+              maxLeaseMinutes: 60,
+            },
+          ],
+        },
+        {
           easDeviceHosts: [
             {
               kind: "eas" as const,
@@ -727,7 +740,7 @@ describe("settings mutation authorization", () => {
 });
 
 it.effect(
-  "requires provider management to check an Expo account or connect an issue tracker with a named secret",
+  "requires provider management to check device credentials or connect an issue tracker with a named secret",
   () =>
     Effect.gen(function* () {
       const group = WsRpcGroup.omit(
@@ -736,8 +749,13 @@ it.effect(
             tag,
           ): tag is Exclude<
             keyof typeof RPC_REQUIRED_SCOPES,
-            typeof WS_METHODS.deviceEasAccount | typeof WS_METHODS.issueTrackersConnect
-          > => tag !== WS_METHODS.deviceEasAccount && tag !== WS_METHODS.issueTrackersConnect,
+            | typeof WS_METHODS.deviceEasAccount
+            | typeof WS_METHODS.deviceSimlockIdentity
+            | typeof WS_METHODS.issueTrackersConnect
+          > =>
+            tag !== WS_METHODS.deviceEasAccount &&
+            tag !== WS_METHODS.deviceSimlockIdentity &&
+            tag !== WS_METHODS.issueTrackersConnect,
         ),
       );
       let handled = 0;
@@ -746,6 +764,16 @@ it.effect(
           Layer.mergeAll(
             group.toLayerHandler(WS_METHODS.issueTrackersConnect, () =>
               Effect.die("Unexpected tracker credential probe"),
+            ),
+            group.toLayerHandler(WS_METHODS.deviceSimlockIdentity, () =>
+              Effect.sync(() => {
+                handled++;
+                return {
+                  gatewayUrl: "https://pool.test",
+                  signedInAs: "agent",
+                  tokenSource: "entered" as const,
+                };
+              }),
             ),
             group.toLayerHandler(WS_METHODS.deviceEasAccount, () =>
               Effect.sync(() => {
@@ -763,8 +791,23 @@ it.effect(
           token: { provider: SecretProviderId.make("work"), reference: "op://Work/Jira/token" },
         }).pipe(Effect.flip),
       ).toMatchObject({ requiredScope: AuthProvidersManageScope });
-      yield* client[WS_METHODS.deviceEasAccount]({ accessToken: "typed-token" });
+      yield* client[WS_METHODS.deviceSimlockIdentity]({
+        gatewayUrl: "https://pool.test",
+        agentToken: "typed-token",
+      });
       expect(handled).toBe(1);
+      expect(
+        yield* client[WS_METHODS.deviceSimlockIdentity]({
+          gatewayUrl: "https://pool.test",
+          agentToken: {
+            provider: SecretProviderId.make("personal"),
+            reference: "op://Private/Simlock/token",
+          },
+        }).pipe(Effect.flip),
+      ).toMatchObject({ requiredScope: AuthProvidersManageScope });
+      expect(handled).toBe(1);
+      yield* client[WS_METHODS.deviceEasAccount]({ accessToken: "typed-token" });
+      expect(handled).toBe(2);
       expect(
         yield* client[WS_METHODS.deviceEasAccount]({
           accessToken: {
@@ -773,7 +816,7 @@ it.effect(
           },
         }).pipe(Effect.flip),
       ).toMatchObject({ requiredScope: AuthProvidersManageScope });
-      expect(handled).toBe(1);
+      expect(handled).toBe(2);
     }),
 );
 

@@ -157,6 +157,12 @@ export function platformSetupStatus(
   const remoteHost = supportingHosts.every((host) => host.kind !== "local")
     ? supportingHosts[0]
     : undefined;
+  if (remoteHost?.kind === "simlock") {
+    return {
+      ready: true,
+      message: `${remoteHost.label} · ${resolve(msg`${{ platform: platformName(platform) }} available`)}`,
+    };
+  }
   const host = remoteHost?.label;
   return {
     ready: true,

@@ -198,15 +198,15 @@ describe("DevicePanel thread switches", () => {
     await act(async () => second.settle(opened));
 
     expect(startButton()).toBeNull();
-    expect(mocks.openDevice.mock.calls).toEqual([[threadB, phoneTarget]]);
+    expect(mocks.openDevice.mock.calls).toEqual([[threadB, phoneTarget, "user", picker.id]]);
 
     await act(async () => latest.settle(opened));
 
     expect(startButton()?.disabled).toBe(false);
     expect(errors()).toHaveLength(0);
     expect(mocks.openDevice.mock.calls).toEqual([
-      [threadB, phoneTarget],
-      [threadA, phoneTarget],
+      [threadB, phoneTarget, "user", picker.id],
+      [threadA, phoneTarget, "user", picker.id],
     ]);
   });
 });

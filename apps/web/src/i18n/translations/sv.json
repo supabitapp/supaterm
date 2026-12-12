@@ -218,6 +218,7 @@
   "b6bcd5a674924f68": "Pull requests",
   "b1b6544a2908aef6": "Ärenden",
   "883cb1fd1467ce6f": "Användning",
+  "78807d2cfb173b59": "Automatiseringar",
   "a93be6d0bcad47aa": "Det där är inga parkopplingsord. Kontrollera varje ord och försök igen.",
   "cb023bef342d3eea": "Ingen dator väntar på de här orden. Kontrollera dem eller hämta nya ord på den andra datorn.",
   "ffa42fd7886b93b3": "De här orden har redan använts. Hämta nya ord på den andra datorn.",
@@ -2630,6 +2631,8 @@
   "59430e4405eec7ab": "Enhetsstyrningen tog för lång tid. Dess position är okänd.",
   "2b41a424f788328f": "Enheten är frånkopplad.",
   "45c06d42b030924a": "Enhetsstyrningen misslyckades. Dess position är okänd.",
+  "8bf1ca24166bd111": ["Enhetslånet upphörde: ", ["reason"]],
+  "e76a38e390ab5ba8": "avslutat",
   "6c373bba6ca49e44": "Ingen video togs emot från enheten. Återanslut för att försöka igen.",
   "e52ff92016010426": "Kunde inte ta emot enhetens ström. Återanslut för att försöka igen.",
   "e742d2efbebae9a4": "Kunde inte visa enhetens ström. Återanslut för att försöka igen.",
@@ -2637,8 +2640,10 @@
   "52b4d993806cfd39": ["Den här webbläsaren kan inte avkoda ", ["codec"], "."],
   "76db937530aeb1a3": ["Videoavkodare: ", ["message"]],
   "9689a1f05388dacc": "Den här webbläsaren kan inte spela upp enhetens WebRTC-ström.",
+  "fb333d76045b519b": "Den här enheten är inte längre tillgänglig. Öppna den igen för att fortsätta.",
   "a39d28427152ff07": "Den här Device Hub tillhandahåller inga fasta skärmflöden för Duo.",
   "f87190afbed03e8a": "Enhetsströmmen slutade ta emot video. Återansluter…",
+  "734a300760368b8c": ["Den här webbläsaren kan inte avkoda enhetens ", ["codec"], "-ström."],
   "385b362d0b1d06ed": ["Den här webbläsaren kan inte avkoda Duo-panelens ", ["codec"], "-ström."],
   "657347e47cac502f": "Videoavkodaren hängde inte med. Återansluter…",
   "3701c1824a7a9640": "Enhetsströmmen stannade. Återansluter…",
@@ -2654,6 +2659,7 @@
   "725e0b814b03df29": "Simulatorinmatning är inte tillgänglig",
   "4f334daae8d6f5fd": "Den här webbläsaren kan inte ta emot enhetens WebRTC-ström.",
   "f1b60a28c714227b": "Den här webbläsaren kan inte avkoda Android-strömmen (WebCodecs är inte tillgängligt).",
+  "65dacd78e64ee408": "Den här webbläsaren kan inte avkoda enhetens ström (WebCodecs är inte tillgängligt).",
   "6fe2a1d2cdd2b639": "Den kan vara överbelastad, i viloläge eller utanför nätverket.",
   "94bf1f38fc8b649e": [["host"], " bekräftade inte meddelandet inom 60 sekunder."],
   "669668ea8e247f9b": [
@@ -7186,10 +7192,9 @@
   "0dd9c50df357f591": ["Markera som oläst (", ["count"], ")"],
   "fc5b2a4b55f5fcc0": ["Ta bort (", ["count"], ")"],
   "2f1902bea5d4da3c": "Det gick inte att ta bort trådarna",
-  "d8110806b37e275e": "Kunde inte skapa tråd",
+  "856ce94f943bece6": "Det gick inte att uppdatera automatiskt slutförande",
   "d83ad0e030e11756": "Projektet skapades",
   "34a59f5a86403a52": "Kunde inte göra om tråden till ett projekt",
-  "856ce94f943bece6": "Det gick inte att uppdatera automatiskt slutförande",
   "d496164500ab1b6d": "Sökvägen är inte tillgänglig",
   "aed3c03f29d8a756": "Den här tråden har ingen sökväg till arbetsytan att kopiera.",
   "4bc62b1c19ddcfc8": ["Arkivera tråden ”", ["title"], "”?"],
@@ -7893,6 +7898,9 @@
   "acddde18cffaf642": "Flytta till grupp",
   "f5abe37d221769d7": "Ny grupp…",
   "78b96e6088c4cb45": "Ta bort från grupp",
+  "b7d0e73a3e333844": "Automatiskt slutförande",
+  "b342eb56e62beedd": "Följ inställningarna",
+  "9c65636f7c7e7e69": "Aldrig",
   "53f81ff92ff07943": "Tråd-ID",
   "5d17cc8341b19ee1": "Trådlänk",
   "f9849d33b5718e2e": "Lossa",
@@ -7923,9 +7931,6 @@
   "2d8ddf92810b7fc5": "Fäst tråd",
   "b4ed06cfd051c3f4": "Väck tråd",
   "8b6b79702f5776bd": "Byt namn på tråd",
-  "b7d0e73a3e333844": "Automatiskt slutförande",
-  "b342eb56e62beedd": "Följ inställningarna",
-  "9c65636f7c7e7e69": "Aldrig",
   "875235e18aff9e7e": "Arkivera tråd",
   "6ac6617c5cc58099": "Titelgenereringen misslyckades.",
   "9c3335ce1b33fac4": "Det gick inte att generera om trådens titel",
@@ -8188,6 +8193,7 @@
   "5b3e95d69395915d": "Supaterm kunde inte öppna en ny tråd.",
   "6e01e12de3f3f856": "Den här datorn kan inte starta trådar utan ett projekt.",
   "2154e532c4f5d9e7": "Startar felsökning…",
+  "d8110806b37e275e": "Kunde inte skapa tråd",
   "73a5d7d37a9886ae": "Trådåtgärder är inte tillgängliga",
   "26510fdbb3f18bcb": "Den här tråden har inte lästs in än.",
   "bc7f37aa902e403d": "Kan inte arkivera medan leverantören är aktiv.",
@@ -8829,7 +8835,6 @@
   "aec521ad03f9c881": "Pausade automatiseringar körs inte automatiskt. Kör nu fungerar fortfarande.",
   "ac25d21a9043084d": "Spara automatisering",
   "d1141fb888d0b4c6": "Skapa automatisering",
-  "78807d2cfb173b59": "Automatiseringar",
   "b2ca78e944d7f42b": "Kunde inte uppdatera automatiseringen",
   "a369b1c32e34affb": "Projektet togs bort",
   "f5c63577e3b049cb": ["Pausa ", ["title"]],
@@ -11386,6 +11391,8 @@
   "ec276002288a2245": "Tar skärmbild",
   "c19d0973a245b148": "Spara skärmbild",
   "2f0da542d4c7e9dc": "Fler enhetsåtgärder",
+  "f4a3eedc8a8fa3ce": "Bekräfta återlämning till poolen",
+  "b84fcf0d52765fd5": "Lämna tillbaka enheten till poolen",
   "a4c446c09c3af3dd": "Bekräfta avstängning",
   "0dcdd0840deb51ab": "Stäng av enheten",
   "20ca5cb3825b5d89": "3D-vy",
@@ -16752,6 +16759,25 @@
   "2f50aa20dc2b1bf0": "Trådgrupper",
   "3c308ae0ad70a2b1": "Högerklicka på en tråd för att öppna den i ett eget fönster.",
   "d5955ff43dc976f4": "Fristående trådfönster",
+  "a9a30551ce8c448f": "Simlock-enhetsvärdar",
+  "da9db194207b7c4d": [
+    "Låt enhetspanelen hyra simulatorer och emulatorer från din egen",
+    " ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "Simlock"
+    },
+    "-",
+    "pool, tillagd under",
+    " ",
+    {
+      "t": "Link",
+      "i": 2,
+      "c": "Enheter"
+    },
+    ". En alfaversion som kan ändras eller sluta fungera. Supaterm installerar aldrig Simlock."
+  ],
   "3836976622328d61": "Vad agenter här får göra där",
   "b20c269e7ad96f42": "En agent får aldrig mer åtkomst där än sitt eget läge här. Utan full åtkomst kan den bara ändra trådar som den här länken startade, inte den datorns egna trådar, projekt eller inställningar.",
   "3aea27773d2ebc38": "En annan adress…",
@@ -18213,6 +18239,77 @@
   "fa7abddc6635a0c7": "Förhandsvisning",
   "25432b92f63341de": "Slumpa",
   "819b8358f449c6c2": "Radhöjd",
+  "ab997b43212e2afa": "Enhetsvärden finns inte längre.",
+  "c29d5f2a4c4e6870": "Lägg till Simlock-värd",
+  "7e36fa960692e061": "Redigera Simlock-värd",
+  "f605747d4ffbc063": "Varje vald miljös server hyr enheter från din Simlock-gateway med sin egen agenttoken och släpper dem när de stängs.",
+  "7f192f48583b5dd5": "Miljöns server hyr enheter från din Simlock-gateway och släpper dem när de stängs.",
+  "911b93b1f5237e0a": ["Agenttoken · ", ["label"]],
+  "497919553714c876": "Agenttoken",
+  "884e8ccb9b7453fb": "Samtidiga enheter",
+  "39c1d8fd019489ba": "Hyrminuter",
+  "52b2b7d96f633199": "En hyra upphör efter hyrminuterna även om enheten används.",
+  "42da61ecf8b5e15a": "En hyra upphör efter hyrminuterna även om enheten används. När du sparar startas värden om, vilket släpper dess enheter.",
+  "4ec0de91eee41e29": ["Använder den här datorns agent-device-token (", ["signedInAs"], ")."],
+  "589fd089a068b764": ["Godkänd som ", ["signedInAs"], "."],
+  "b4490fea03b670c8": "Rensa agenttoken",
+  "5e2462b7cffbb1ec": "Gateway-URL",
+  "421783b2de6419f4": [
+    "Hyr, styr och strömmar enheter. Skapa en per miljö med",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "simlock --gateway token create --role agent"
+    },
+    ", eller lämna tomt för att lägga till den senare. En tom token använder datorns",
+    " ",
+    {
+      "t": "code",
+      "i": 2,
+      "c": "AGENT_DEVICE_DAEMON_AUTH_TOKEN"
+    },
+    " när dess",
+    " ",
+    {
+      "t": "code",
+      "i": 3,
+      "c": "AGENT_DEVICE_DAEMON_BASE_URL"
+    },
+    " är den här gatewayen."
+  ],
+  "74f3dd9df612bf6b": [
+    "Hyr, styr och strömmar enheter. Skapa en med",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "simlock --gateway token create --role agent"
+    },
+    ", eller lämna tomt för att lägga till den senare. En tom token använder datorns",
+    " ",
+    {
+      "t": "code",
+      "i": 2,
+      "c": "AGENT_DEVICE_DAEMON_AUTH_TOKEN"
+    },
+    " när dess",
+    " ",
+    {
+      "t": "code",
+      "i": 3,
+      "c": "AGENT_DEVICE_DAEMON_BASE_URL"
+    },
+    " är den här gatewayen."
+  ],
+  "ad7f012e7aa29f5f": [
+    "Den här anslutningen kan inte ändra inställningar på ",
+    ["environments"],
+    "."
+  ],
+  "45d907abe3f0b2b6": "Simlock-värden togs inte bort överallt",
+  "5ddd836e07594051": "Simlock-pool (alfa)",
+  "45a0bc211c695e67": "Simlock-värden sparades inte överallt",
   "693ea2b78c273b2a": "Installerade",
   "fd75e79dc12ef8db": "Avinstallerar…",
   "07b773573e17e28a": "Avinstallera",
@@ -19260,7 +19357,6 @@
     ["choiceId"],
     "” används två gånger."
   ],
-  "ab997b43212e2afa": "Enhetsvärden finns inte längre.",
   "7d2a93d7aab29b08": [
     "Upp till ",
     [
@@ -19386,6 +19482,8 @@
   "f4746c09bca05263": "kö styr om pågående omgång skicka standardbeteende inmatningsfält",
   "6f260bda07e34519": "inmatningsfält formaterad text tiptap fet kursiv markdown formaterad wysiwyg",
   "cb6e8342b756a092": "beta grupp relaterade trådar sidofält datorer",
+  "6c09c8eca7fa5da8": "Simlock-enhetsvärdar (alfa)",
+  "f64cfb78d6194173": "beta alpha simlock callstack simulator emulator ios android pool lån gateway",
   "0419a86dcbff1088": "beta popout lossa flytande fristående tråd fönster",
   "87826b0c9c56666e": "dölj verktygsanrop kommandon redigeringar sökningar arbetslogg aktivitet tyst chatt zen bara slutliga svar",
   "c5fe746ec731243f": "tillgänglighet a11y skärmläsare nvda jaws voiceover orca skärmläsaren tal meddela läs upp meddelanden aktivitet steg",
@@ -19551,6 +19649,31 @@
   "b069ded57ef01684": "Granska introduktionstexterna",
   "01f591cca48d38b4": "Uppgradera redigeraren till nya API:et",
   "10205cfa484b5416": "Ta reda på varför sidofältet hoppar när fönstret ändrar storlek i delad vy",
+  "848e3a957d60d93d": "Ge värden en etikett.",
+  "86b5603ea9b67297": "Ange gatewayens ursprung, till exempel https://gateway.example.ts.net:4700.",
+  "95cd621651262be3": "Håll gränserna inom de visade intervallen.",
+  "af80860428ffb6be": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Upp till ",
+          ["count"],
+          " enhet samtidigt, var och en släpps efter ",
+          ["minutes"],
+          " min"
+        ],
+        "other": [
+          "Upp till ",
+          ["count"],
+          " enheter samtidigt, var och en släpps efter ",
+          ["minutes"],
+          " min"
+        ]
+      }
+    ]
+  ],
   "9ca6dc8dd0127c29": "Uppdateringsspåret ändrades inte.",
   "62a91a077eb715c2": [
     "Appen hittade ",

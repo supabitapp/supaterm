@@ -34,6 +34,7 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.serverRunStorageCleanup]: AuthSettingsWriteScope,
   // Restarts the server, as an update does.
   [WS_METHODS.serverReclaimDatabaseSpace]: AuthEnvironmentMaintainScope,
+  [WS_METHODS.deviceSimlockIdentity]: AuthSettingsWriteScope,
   [WS_METHODS.serverCheckOtlpEndpoint]: AuthSettingsWriteScope,
   [WS_METHODS.serverCheckSecretSource]: AuthSettingsWriteScope,
   [WS_METHODS.serverRefreshProviders]: AuthOrchestrationReadScope,
@@ -132,7 +133,8 @@ export function clientRpcRequiredScopes(
   // Checking has the server read the secret the caller names, as saving a reference does.
   if (
     method === WS_METHODS.serverCheckSecretSource ||
-    (method === WS_METHODS.issueTrackersConnect && containsSecretReference(input))
+    ((method === WS_METHODS.deviceSimlockIdentity || method === WS_METHODS.issueTrackersConnect) &&
+      containsSecretReference(input))
   )
     return [AuthSettingsWriteScope, AuthProvidersManageScope];
   // As pairing here, a code minted through a link never grants what the client lacks here.

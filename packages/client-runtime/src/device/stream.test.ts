@@ -44,7 +44,7 @@ describe("native device stream transport", () => {
     vi.unstubAllGlobals();
   });
 
-  function setup(platform: "ios" | "android") {
+  function setup(platform: "ios" | "android", pooled = false) {
     vi.useFakeTimers();
     vi.stubGlobal("VideoDecoder", vi.fn());
     vi.stubGlobal("EncodedVideoChunk", vi.fn());
@@ -61,7 +61,7 @@ describe("native device stream transport", () => {
       onopen: (() => void) | null = null;
       onmessage: ((event: { data: ArrayBuffer }) => void) | null = null;
       onclose: ((event: { code: number; reason: string }) => void) | null = null;
-      send = vi.fn();
+      send = vi.fn<(payload: Uint8Array) => void>();
       close = vi.fn();
       readonly url: string;
       constructor(url: string) {
@@ -70,7 +70,7 @@ describe("native device stream transport", () => {
       }
     }
     vi.stubGlobal("WebSocket", FakeSocket);
-    const fetch = vi.fn(() => Promise.resolve(Response.json({})));
+    const fetch = vi.fn((_url: string) => Promise.resolve(Response.json({})));
     vi.stubGlobal("fetch", fetch);
     const events = {
       onStatus: vi.fn(),
@@ -82,6 +82,7 @@ describe("native device stream transport", () => {
     const client = createDeviceStreamClient(
       {
         platform,
+        pooled,
         deviceId: "test device",
         preferMjpeg: platform === "ios",
         access: {
@@ -96,6 +97,77 @@ describe("native device stream transport", () => {
     );
     return { client, opened, waitForSocket, events, fetch };
   }
+
+  it("streams pooled Android over AVCC and sends touch and buttons through the admitted socket", async () => {
+    const { client, opened, events, fetch } = setup("android", true);
+    const decoded = vi.fn();
+    vi.stubGlobal(
+      "VideoDecoder",
+      class {
+        static isConfigSupported = async () => ({ supported: true });
+        state = "configured";
+        configure() {}
+        decode = decoded;
+        close() {}
+      },
+    );
+    const frames = new Uint8Array([
+      ...envelope(5, [0x7b, 0x7d]),
+      ...envelope(1, [1, 0x64, 0, 0x1f]),
+      ...envelope(6, []),
+      ...envelope(2, [2]),
+    ]);
+    fetch.mockResolvedValueOnce(
+      new Response(new ReadableStream({ start: (body) => body.enqueue(frames) })),
+    );
+    client.start();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+      "https://environment.test/api/device-hub/vendor/serve-sim/helper/test%20device/stream.avcc?wsTicket=stream-ticket&hostId=ssh-host",
+    ]);
+    expect(decoded).toHaveBeenCalledOnce();
+    const input = await opened;
+    expect(input.url).toBe(
+      "wss://environment.test/api/device-hub/vendor/serve-sim/helper/ws?device=test%20device&wsTicket=stream-ticket&hostId=ssh-host",
+    );
+    client.pressButton("home");
+    expect(input.send).not.toHaveBeenCalled();
+    input.onmessage?.({ data: Uint8Array.of(0x83).buffer });
+    client.sendTouch("begin", 0.25, 0.5);
+    client.pressButton("back");
+    client.pressButton("recents");
+    expect(
+      input.send.mock.calls.map(([bytes]) => [
+        bytes[0],
+        JSON.parse(new TextDecoder().decode(bytes.subarray(1))),
+      ]),
+    ).toEqual([
+      [0x03, { type: "begin", x: 0.25, y: 0.5 }],
+      [0x04, { button: "back" }],
+      [0x04, { button: "app_switcher" }],
+    ]);
+    input.onclose?.({ code: 4001, reason: "released" });
+    expect(events.onStatus).toHaveBeenLastCalledWith("error", expect.stringContaining("released"));
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it.each([
+    { response: new Response(null, { status: 404 }), reason: "no longer available" },
+    {
+      response: new Response(
+        new Uint8Array(envelope(7, [...new TextEncoder().encode('{"reason":"expired"}')])),
+      ),
+      reason: "expired",
+    },
+  ])("stops reconnecting when a pooled iOS lease is $reason", async ({ response, reason }) => {
+    const { client, events, fetch } = setup("ios", true);
+    fetch.mockResolvedValueOnce(response);
+    client.start();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(events.onStatus).toHaveBeenLastCalledWith("error", expect.stringContaining(reason));
+    expect(vi.getTimerCount()).toBe(0);
+    expect(events.onMjpegFallback).not.toHaveBeenCalled();
+  });
 
   it.each(["ios", "android"] as const)(
     "retries an opened %s socket before renewing a ticket rejected on the replacement",

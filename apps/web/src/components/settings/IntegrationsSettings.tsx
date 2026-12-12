@@ -4,6 +4,7 @@ import { useScopedSettings, useUpdateScopedSettings } from "./useScopedSettings"
 import { ScopedSwitch } from "./ScopedSwitch";
 import { DeviceHostsSettings } from "./DeviceHostsSettings";
 import { EasDeviceHostsSettings } from "./EasDeviceHostsSettings";
+import { SimlockDeviceHostsSettings } from "./SimlockDeviceHostsSettings";
 import {
   AuthSettingsWriteScope,
   type BrowserAgentOpenTarget,
@@ -1152,6 +1153,7 @@ function DeviceIntegrationControls({
       ) : null}
       <DeviceHostsSettings environmentId={environmentId} />
       {state.supportsEasHosts ? <EasDeviceHostsSettings environmentId={environmentId} /> : null}
+      <SimlockDeviceHostsSettings />
     </>
   );
 }

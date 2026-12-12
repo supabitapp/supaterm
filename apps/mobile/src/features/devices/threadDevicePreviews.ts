@@ -1,3 +1,4 @@
+import { deviceHostTraits } from "@supaterm/client-runtime/device/hub-access";
 import type { DeviceServiceState, ThreadId } from "@supaterm/contracts";
 
 /** Host identity is part of the selection because Android serials repeat across hosts. */
@@ -12,6 +13,7 @@ export function threadDevicePreviews(state: DeviceServiceState | null, threadId:
       return {
         key: JSON.stringify([session.hostId, session.deviceId]),
         session,
+        pooled: deviceHostTraits(host?.kind).pooled,
         name: device?.name ?? (session.platform === "ios" ? "iOS Simulator" : "Android Emulator"),
         description: [device?.version, host?.label].filter(Boolean).join(" · "),
       };

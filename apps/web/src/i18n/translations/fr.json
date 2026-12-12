@@ -236,6 +236,7 @@
   "b6bcd5a674924f68": "Pull requests",
   "b1b6544a2908aef6": "Tickets",
   "883cb1fd1467ce6f": "Utilisation",
+  "78807d2cfb173b59": "Automatisations",
   "a93be6d0bcad47aa": "Ce ne sont pas des mots d’appairage. Vérifiez chaque mot et réessayez.",
   "cb023bef342d3eea": "Aucun ordinateur n’attend ces mots. Vérifiez-les ou obtenez de nouveaux mots sur l’autre ordinateur.",
   "ffa42fd7886b93b3": "Ces mots ont déjà été utilisés. Obtenez de nouveaux mots sur l’autre ordinateur.",
@@ -2658,6 +2659,8 @@
   "59430e4405eec7ab": "Le contrôle de l’appareil a expiré. Sa position est inconnue.",
   "2b41a424f788328f": "L’appareil est déconnecté.",
   "45c06d42b030924a": "Le contrôle de l’appareil a échoué. Sa position est inconnue.",
+  "8bf1ca24166bd111": ["Bail de l’appareil terminé : ", ["reason"]],
+  "e76a38e390ab5ba8": "terminé",
   "6c373bba6ca49e44": "Aucune vidéo reçue de l’appareil. Reconnectez-vous pour réessayer.",
   "e52ff92016010426": "Impossible de recevoir le flux de l’appareil. Reconnectez-vous pour réessayer.",
   "e742d2efbebae9a4": "Impossible d’afficher le flux de l’appareil. Reconnectez-vous pour réessayer.",
@@ -2665,8 +2668,14 @@
   "52b4d993806cfd39": ["Ce navigateur ne peut pas décoder ", ["codec"], "."],
   "76db937530aeb1a3": ["Décodeur vidéo : ", ["message"]],
   "9689a1f05388dacc": "Ce navigateur ne peut pas lire le flux WebRTC de cet appareil.",
+  "fb333d76045b519b": "Cet appareil n’est plus disponible. Rouvrez-le pour continuer.",
   "a39d28427152ff07": "Ce Device Hub ne fournit pas de flux d’affichage Duo fixes.",
   "f87190afbed03e8a": "Le flux de l’appareil ne reçoit plus de vidéo. Reconnexion…",
+  "734a300760368b8c": [
+    "Ce navigateur ne peut pas décoder le flux ",
+    ["codec"],
+    " de cet appareil."
+  ],
   "385b362d0b1d06ed": ["Ce navigateur ne peut pas décoder le flux ", ["codec"], " du panneau Duo."],
   "657347e47cac502f": "Le décodeur vidéo a pris du retard. Reconnexion…",
   "3701c1824a7a9640": "Le flux de l’appareil est bloqué. Reconnexion…",
@@ -2682,6 +2691,7 @@
   "725e0b814b03df29": "La saisie sur le simulateur est indisponible",
   "4f334daae8d6f5fd": "Ce navigateur ne peut pas recevoir le flux WebRTC de l’appareil.",
   "f1b60a28c714227b": "Ce navigateur ne peut pas décoder le flux Android (WebCodecs indisponible).",
+  "65dacd78e64ee408": "Ce navigateur ne peut pas décoder le flux de cet appareil (WebCodecs indisponible).",
   "6fe2a1d2cdd2b639": "Il est peut-être surchargé, en veille ou hors réseau.",
   "94bf1f38fc8b649e": [["host"], " n’a pas confirmé le message dans les 60 secondes."],
   "669668ea8e247f9b": [
@@ -7248,10 +7258,9 @@
   "0dd9c50df357f591": ["Marquer comme non lu (", ["count"], ")"],
   "fc5b2a4b55f5fcc0": ["Supprimer (", ["count"], ")"],
   "2f1902bea5d4da3c": "Échec de la suppression des fils",
-  "d8110806b37e275e": "Impossible de créer le fil",
+  "856ce94f943bece6": "Impossible de mettre à jour la finalisation automatique",
   "d83ad0e030e11756": "Projet créé",
   "34a59f5a86403a52": "Impossible de transformer le fil en projet",
-  "856ce94f943bece6": "Impossible de mettre à jour la finalisation automatique",
   "d496164500ab1b6d": "Chemin indisponible",
   "aed3c03f29d8a756": "Ce fil n’a pas de chemin d’espace de travail à copier.",
   "4bc62b1c19ddcfc8": ["Archiver le fil « ", ["title"], " » ?"],
@@ -7951,6 +7960,9 @@
   "acddde18cffaf642": "Déplacer vers un groupe",
   "f5abe37d221769d7": "Nouveau groupe…",
   "78b96e6088c4cb45": "Retirer du groupe",
+  "b7d0e73a3e333844": "Finalisation automatique",
+  "b342eb56e62beedd": "Suivre les paramètres",
+  "9c65636f7c7e7e69": "Jamais",
   "53f81ff92ff07943": "ID du fil",
   "5d17cc8341b19ee1": "Lien du fil",
   "f9849d33b5718e2e": "Désépingler",
@@ -7981,9 +7993,6 @@
   "2d8ddf92810b7fc5": "Épingler le fil",
   "b4ed06cfd051c3f4": "Réveiller le fil",
   "8b6b79702f5776bd": "Renommer le fil",
-  "b7d0e73a3e333844": "Finalisation automatique",
-  "b342eb56e62beedd": "Suivre les paramètres",
-  "9c65636f7c7e7e69": "Jamais",
   "875235e18aff9e7e": "Archiver le fil",
   "6ac6617c5cc58099": "Échec de la génération du titre.",
   "9c3335ce1b33fac4": "Échec de la régénération du titre du fil",
@@ -8248,6 +8257,7 @@
   "5b3e95d69395915d": "Supaterm n’a pas pu ouvrir de nouveau fil.",
   "6e01e12de3f3f856": "Cette machine ne peut pas démarrer de fils sans projet.",
   "2154e532c4f5d9e7": "Lancement du tri…",
+  "d8110806b37e275e": "Impossible de créer le fil",
   "73a5d7d37a9886ae": "Actions sur le fil indisponibles",
   "26510fdbb3f18bcb": "Ce fil n’est pas encore chargé.",
   "bc7f37aa902e403d": "Impossible d’archiver tant que le fournisseur est actif.",
@@ -8898,7 +8908,6 @@
   "aec521ad03f9c881": "Les automatisations en pause ne s’exécutent pas automatiquement. « Exécuter maintenant » fonctionne toujours.",
   "ac25d21a9043084d": "Enregistrer l’automatisation",
   "d1141fb888d0b4c6": "Créer l’automatisation",
-  "78807d2cfb173b59": "Automatisations",
   "b2ca78e944d7f42b": "Impossible de mettre à jour l’automatisation",
   "a369b1c32e34affb": "Projet supprimé",
   "f5c63577e3b049cb": ["Mettre ", ["title"], " en pause"],
@@ -11476,6 +11485,8 @@
   "ec276002288a2245": "Capture d’écran en cours",
   "c19d0973a245b148": "Enregistrer la capture d’écran",
   "2f0da542d4c7e9dc": "Plus d’actions sur l’appareil",
+  "f4a3eedc8a8fa3ce": "Confirmer le retour au pool",
+  "b84fcf0d52765fd5": "Rendre l’appareil au pool",
   "a4c446c09c3af3dd": "Confirmer l’extinction",
   "0dcdd0840deb51ab": "Éteindre l’appareil",
   "20ca5cb3825b5d89": "Vue 3D",
@@ -16886,6 +16897,26 @@
   "2f50aa20dc2b1bf0": "Groupes de fils",
   "3c308ae0ad70a2b1": "Faites un clic droit sur un fil pour l’ouvrir dans sa propre fenêtre.",
   "d5955ff43dc976f4": "Fenêtres de fil détachées",
+  "a9a30551ce8c448f": "Hôtes d’appareils Simlock",
+  "da9db194207b7c4d": [
+    "Permet au panneau Appareils de louer des simulateurs et des émulateurs depuis votre propre pool",
+    " ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "Simlock"
+    },
+    ",",
+    " ",
+    "ajouté dans",
+    " ",
+    {
+      "t": "Link",
+      "i": 2,
+      "c": "Appareils"
+    },
+    ". Une version alpha susceptible de changer ou de casser. Supaterm n’installe jamais Simlock."
+  ],
   "3836976622328d61": "Ce que les agents d’ici peuvent faire là-bas",
   "b20c269e7ad96f42": "Un agent n’a jamais plus d’accès là-bas que son propre mode ici. Sans accès complet, il ne peut modifier que les fils lancés par cette association, pas les fils, projets ou paramètres propres à cette machine.",
   "3aea27773d2ebc38": "Autre adresse…",
@@ -18371,6 +18402,77 @@
   "fa7abddc6635a0c7": "Aperçu",
   "25432b92f63341de": "Aléatoire",
   "819b8358f449c6c2": "Hauteur des lignes",
+  "ab997b43212e2afa": "Cet hôte d’appareils n’existe plus.",
+  "c29d5f2a4c4e6870": "Ajouter un hôte Simlock",
+  "7e36fa960692e061": "Modifier l’hôte Simlock",
+  "f605747d4ffbc063": "Le serveur de chaque environnement sélectionné loue des appareils à votre passerelle Simlock avec son propre jeton d’agent, et les libère à leur fermeture.",
+  "7f192f48583b5dd5": "Le serveur de l’environnement loue des appareils à votre passerelle Simlock et les libère à leur fermeture.",
+  "911b93b1f5237e0a": ["Jeton d’agent · ", ["label"]],
+  "497919553714c876": "Jeton d’agent",
+  "884e8ccb9b7453fb": "Appareils simultanés",
+  "39c1d8fd019489ba": "Minutes de location",
+  "52b2b7d96f633199": "Une location se termine après le nombre de minutes de location, même en cours d’utilisation.",
+  "42da61ecf8b5e15a": "Une location se termine après le nombre de minutes de location, même en cours d’utilisation. L’enregistrement redémarre cet hôte, ce qui libère ses appareils.",
+  "4ec0de91eee41e29": ["Utilise le jeton agent-device de cette machine (", ["signedInAs"], ")."],
+  "589fd089a068b764": ["Accepté en tant que ", ["signedInAs"], "."],
+  "b4490fea03b670c8": "Effacer le jeton d’agent",
+  "5e2462b7cffbb1ec": "URL de la passerelle",
+  "421783b2de6419f4": [
+    "Loue, pilote et diffuse les appareils. Créez-en un par environnement avec",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "simlock --gateway token create --role agent"
+    },
+    ", ou laissez vide pour l’ajouter plus tard. Un jeton vide utilise la variable",
+    " ",
+    {
+      "t": "code",
+      "i": 2,
+      "c": "AGENT_DEVICE_DAEMON_AUTH_TOKEN"
+    },
+    " de la machine quand sa variable",
+    " ",
+    {
+      "t": "code",
+      "i": 3,
+      "c": "AGENT_DEVICE_DAEMON_BASE_URL"
+    },
+    " pointe vers cette passerelle."
+  ],
+  "74f3dd9df612bf6b": [
+    "Loue, pilote et diffuse les appareils. Créez-en un avec",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "simlock --gateway token create --role agent"
+    },
+    ", ou laissez vide pour l’ajouter plus tard. Un jeton vide utilise la variable",
+    " ",
+    {
+      "t": "code",
+      "i": 2,
+      "c": "AGENT_DEVICE_DAEMON_AUTH_TOKEN"
+    },
+    " de la machine quand sa variable",
+    " ",
+    {
+      "t": "code",
+      "i": 3,
+      "c": "AGENT_DEVICE_DAEMON_BASE_URL"
+    },
+    " pointe vers cette passerelle."
+  ],
+  "ad7f012e7aa29f5f": [
+    "Cette connexion ne peut pas modifier les paramètres sur ",
+    ["environments"],
+    "."
+  ],
+  "45d907abe3f0b2b6": "Hôte Simlock non supprimé partout",
+  "5ddd836e07594051": "Pool Simlock (alpha)",
+  "45a0bc211c695e67": "Hôte Simlock non enregistré partout",
   "693ea2b78c273b2a": "Installées",
   "fd75e79dc12ef8db": "Désinstallation…",
   "07b773573e17e28a": "Désinstaller",
@@ -19425,7 +19527,6 @@
     ["choiceId"],
     " » est utilisé deux fois."
   ],
-  "ab997b43212e2afa": "Cet hôte d’appareils n’existe plus.",
   "7d2a93d7aab29b08": [
     "Jusqu’à ",
     [
@@ -19551,6 +19652,8 @@
   "f4746c09bca05263": "file d’attente réorienter tour en cours envoyer comportement par défaut zone de saisie",
   "6f260bda07e34519": "zone de saisie texte enrichi tiptap gras italique markdown stylé wysiwyg",
   "cb6e8342b756a092": "bêta groupe fils liés barre latérale machines",
+  "6c09c8eca7fa5da8": "Hôtes d’appareils Simlock (alpha)",
+  "f64cfb78d6194173": "bêta alpha simlock callstack simulateur émulateur ios android pool bail passerelle",
   "0419a86dcbff1088": "beta popout détacher flottante indépendante fil fenêtre",
   "87826b0c9c56666e": "masquer appels d’outils commandes modifications recherches journal de travail activité discussion silencieuse zen réponses finales uniquement",
   "c5fe746ec731243f": "accessibilité a11y lecteur d’écran nvda jaws voiceover orca narrateur synthèse vocale annoncer lire à voix haute messages activité étapes",
@@ -19716,6 +19819,25 @@
   "b069ded57ef01684": "Relire les textes d'accueil",
   "01f591cca48d38b4": "Passer l'éditeur à la nouvelle API",
   "10205cfa484b5416": "Comprendre pourquoi la barre latérale saute quand on redimensionne la fenêtre en vue partagée",
+  "848e3a957d60d93d": "Donnez un libellé à l’hôte.",
+  "86b5603ea9b67297": "Saisissez l’origine de la passerelle, comme https://gateway.example.ts.net:4700.",
+  "95cd621651262be3": "Gardez les limites dans les plages indiquées.",
+  "af80860428ffb6be": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Jusqu’à ", ["count"], " appareil à la fois, libéré après ", ["minutes"], " min"],
+        "other": [
+          "Jusqu’à ",
+          ["count"],
+          " appareils à la fois, chacun libéré après ",
+          ["minutes"],
+          " min"
+        ]
+      }
+    ]
+  ],
   "9ca6dc8dd0127c29": "Le canal de mise à jour n’a pas changé.",
   "62a91a077eb715c2": [
     "Cette app a trouvé ",

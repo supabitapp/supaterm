@@ -13,6 +13,7 @@ import {
   ServerSettings,
   ServerSettingsPatch,
   type SettingsSecretValue,
+  type SimlockDeviceHostConfig,
 } from "@supaterm/contracts";
 import { createModelSelection } from "@supaterm/shared/model";
 import { assert, it } from "@effect/vitest";
@@ -60,6 +61,19 @@ const encodeModelSelectionJson = Schema.encodeEffect(Schema.fromJsonString(Model
 const encodeProjectScriptsJson = Schema.encodeEffect(
   Schema.fromJsonString(Schema.Array(ProjectScript)),
 );
+
+const simlockHost = (
+  agentToken: SettingsSecretValue,
+  gatewayUrl = "https://pool.test:4700",
+): SimlockDeviceHostConfig => ({
+  kind: "simlock",
+  id: "pool",
+  label: "Pool",
+  gatewayUrl,
+  agentToken,
+  maxLeases: 2,
+  maxLeaseMinutes: 60,
+});
 
 const layerServerSettings = (policy?: ManagedPolicyDocument) =>
   ServerSettingsModule.layer.pipe(
@@ -762,6 +776,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
             bitbucket: { email: "me@example.test", accessToken: "bitbucket-secret" },
             gitcafe: { token: "gitcafe-secret" },
           },
+          simlockDeviceHosts: [simlockHost("simlock-secret")],
           easDeviceHosts: [
             {
               kind: "eas",
@@ -781,6 +796,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
           "bitbucket-secret",
           "gitcafe-secret",
           "expo-secret",
+          "simlock-secret",
         ];
         const client = ServerSettingsModule.redactServerSettingsForClient(saved, {
           secretReferences: true,
@@ -797,6 +813,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
           providerInstances: client.providerInstances,
           sourceControlHosts: client.sourceControlHosts,
           easDeviceHosts: client.easDeviceHosts,
+          simlockDeviceHosts: client.simlockDeviceHosts,
         });
         for (const value of values) assert.include(JSON.stringify(echoed), value);
         const renamed = yield* service.updateProviderInstance({
@@ -1046,6 +1063,10 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
           provider: SecretProviderId.make("personal"),
           reference: "op://Private/Expo/token",
         };
+        const simlockReference = {
+          provider: SecretProviderId.make("personal"),
+          reference: "op://Private/Simlock/token",
+        };
         const environmentReference = {
           provider: SecretProviderId.make("personal"),
           reference: "op://Private/OpenCode/env",
@@ -1053,6 +1074,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
         const antigravity = ProviderInstanceId.make("antigravity");
         const openCode = ProviderInstanceId.make("opencode");
         const withProviders = yield* serverSettings.updateSettings({
+          simlockDeviceHosts: [simlockHost(simlockReference)],
           easDeviceHosts: [
             {
               kind: "eas",
@@ -1088,6 +1110,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
         assert.notInclude(JSON.stringify(legacy), "op://");
         assert.equal(legacy.sourceControlHosts.bitbucket?.accessToken, SECRET_REDACTED);
         assert.equal(legacy.easDeviceHosts[0]?.accessToken, SECRET_REDACTED);
+        assert.equal(legacy.simlockDeviceHosts[0]?.agentToken, SECRET_REDACTED);
         const configOf = (settings: ServerSettings, id: ProviderInstanceId) =>
           settings.providerInstances[id]?.config as Record<string, unknown> | undefined;
         assert.equal(configOf(legacy, antigravity)?.apiKey, SECRET_REDACTED);
@@ -1102,6 +1125,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
         const echoed = yield* serverSettings.updateSettings({
           sourceControlHosts: legacy.sourceControlHosts,
           easDeviceHosts: legacy.easDeviceHosts,
+          simlockDeviceHosts: legacy.simlockDeviceHosts,
           providerInstances: {
             ...legacy.providerInstances,
             [openCode]: {
@@ -1115,6 +1139,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
           { name: "OPENCODE_TOKEN", value: environmentReference, sensitive: true },
         ]);
         assert.deepEqual(echoed.easDeviceHosts[0]?.accessToken, easReference);
+        assert.deepEqual(echoed.simlockDeviceHosts[0]?.agentToken, simlockReference);
         assert.deepEqual(configOf(echoed, antigravity)?.apiKey, antigravityReference);
         assert.deepEqual(configOf(echoed, openCode)?.serverPassword, openCodeReference);
         assert.deepEqual(echoed.sourceControlHosts.bitbucket?.accessToken, reference);
@@ -1134,6 +1159,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
         "cloudSpeechCredentials.xai",
         "cloudSpeechCredentials.openrouter",
         "easDeviceHosts.[].accessToken",
+        "simlockDeviceHosts.[].agentToken",
       ]);
     }),
   );
@@ -1187,6 +1213,20 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
         secret(yield* service.updateSettings(patch({ ...elsewhere, secret: reference }))),
         "",
       );
+
+      const savePool = (token: SettingsSecretValue, url?: string) =>
+        service
+          .updateSettings({
+            simlockDeviceHosts: [simlockHost(token, url)],
+          })
+          .pipe(Effect.map((settings) => settings.simlockDeviceHosts[0]?.agentToken));
+      const otherGateway = "https://other.test:4700";
+      yield* savePool("saved-token");
+      assert.equal(yield* savePool(SECRET_REDACTED, "https://pool.test:4700/"), "saved-token");
+      assert.equal(yield* savePool(SECRET_REDACTED, otherGateway), "");
+      yield* savePool(reference);
+      assert.equal(yield* savePool(reference, otherGateway), "");
+      assert.equal(yield* savePool("typed-token"), "typed-token");
 
       const sameAddress = [
         { serverUrl: "http://127.0.0.1:4096/" },
@@ -1245,6 +1285,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
           bitbucket: { accessToken: personal("Bitbucket/token") },
           github: { tokens: { "github.com": personal("GitHub/token"), "ghe.acme.test": work } },
         },
+        simlockDeviceHosts: [simlockHost(personal("Simlock/token"))],
         easDeviceHosts: [
           {
             kind: "eas",
@@ -1275,6 +1316,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
         "ghe.acme.test": work,
       });
       assert.equal(removed.easDeviceHosts[0]?.accessToken, "");
+      assert.equal(removed.simlockDeviceHosts[0]?.agentToken, "");
       assert.deepEqual(Object.keys(removed.secretProviders), ["work"]);
     }).pipe(Effect.provide(layerServerSettingsWithSecrets())),
   );

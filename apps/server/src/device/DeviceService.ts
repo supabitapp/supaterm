@@ -20,8 +20,12 @@ import {
   type DeviceEasAccount,
   DeviceEasAccountError,
   type DeviceEasAccountInput,
+  type DeviceSimlockIdentity,
+  DeviceSimlockIdentityError,
+  type DeviceSimlockIdentityInput,
   type DeviceHostConfig,
   type EasDeviceHostConfig,
+  type SimlockDeviceHostConfig,
   type SshDeviceHostConfig,
   type DeviceHostSummary,
   LOCAL_DEVICE_HOST_ID,
@@ -74,6 +78,7 @@ import * as SecretResolverLayer from "../secrets/SecretResolver.ts";
 import * as DeviceHost from "./DeviceHost.ts";
 import * as SshDeviceHost from "./SshDeviceHost.ts";
 import * as EasDeviceHost from "./EasDeviceHost.ts";
+import * as SimlockDeviceHost from "./SimlockDeviceHost.ts";
 import { makeExpoApi } from "./ExpoApi.ts";
 import * as Exit from "effect/Exit";
 import * as LocalDeviceHost from "./LocalDeviceHost.ts";
@@ -191,6 +196,9 @@ export class DeviceService extends Context.Service<
     readonly easAccount: (
       input: DeviceEasAccountInput,
     ) => Effect.Effect<DeviceEasAccount, DeviceEasAccountError>;
+    readonly simlockIdentity: (
+      input: DeviceSimlockIdentityInput,
+    ) => Effect.Effect<DeviceSimlockIdentity, DeviceSimlockIdentityError>;
     /**
      * The agent-device flags that reach the device: its config and session,
      * and the id agent-device selects it by, which can differ from its id here.
@@ -201,10 +209,12 @@ export class DeviceService extends Context.Service<
       deviceId: DeviceId;
     }) => Effect.Effect<
       {
-        readonly agentDeviceId: string;
         readonly session: string;
         readonly args: ReadonlyArray<string>;
-      },
+      } & (
+        | { readonly kind: "daemon"; readonly agentDeviceId: string }
+        | { readonly kind: "lease"; readonly installDirectory: string }
+      ),
       DeviceError
     >;
     /**
@@ -216,6 +226,7 @@ export class DeviceService extends Context.Service<
       readonly hostId: DeviceHostId;
       readonly deviceId: DeviceId;
       readonly targetArgs: ReadonlyArray<string>;
+      readonly kind: "daemon" | "lease";
     }) => Effect.Effect<Option.Option<string>, DeviceError>;
     readonly state: Effect.Effect<DeviceServiceState>;
     readonly subscribe: Effect.Effect<PubSub.Subscription<DeviceServiceState>, never, Scope.Scope>;
@@ -306,6 +317,7 @@ interface ServiceState {
 
 export interface AgentDeviceLaunchers {
   readonly bind: (input: {
+    readonly kind: "daemon" | "lease";
     readonly session: string;
     readonly targetArgs: ReadonlyArray<string>;
   }) => Effect.Effect<string, DeviceError>;
@@ -377,8 +389,7 @@ export const makeWithHosts = Effect.fn("DeviceService.makeWithHosts")(function* 
   });
 
   const launcherLock = yield* Semaphore.make(1);
-  /** Launchers bound since startup, by agent-device session. */
-  const boundLaunchers = new Map<string, string>();
+  const threadLaunchers = new Map<string, string>();
   // Binding and pruning read sessions under the lock, so neither acts on a session list the other has outdated.
   // A retired session's agent-device session ends before its launcher goes, and a reopen of the same
   // device waits for the lock, so the close cannot end the reopened session.
@@ -391,8 +402,8 @@ export const makeWithHosts = Effect.fn("DeviceService.makeWithHosts")(function* 
           agentDeviceSession(session.threadId, session.hostId, session.deviceId),
         ).pipe(Effect.provideService(Digest.Digest, digest)),
       );
-      const retired = [...boundLaunchers].filter(([session]) => !live.has(session));
-      for (const [session] of retired) boundLaunchers.delete(session);
+      const retired = [...threadLaunchers].filter(([session]) => !live.has(session));
+      for (const [session] of retired) threadLaunchers.delete(session);
       const release = launchers.release;
       if (release)
         yield* Effect.forEach(retired, ([, launcher]) => release(launcher), {
@@ -414,10 +425,10 @@ export const makeWithHosts = Effect.fn("DeviceService.makeWithHosts")(function* 
               session.hostId,
               session.deviceId,
             ).pipe(Effect.provideService(Digest.Digest, digest));
-            const launcher = boundLaunchers.get(name);
+            const launcher = threadLaunchers.get(name);
             if (!launcher || !launchers?.release) return;
             yield* launchers.release(launcher);
-            boundLaunchers.delete(name);
+            threadLaunchers.delete(name);
           }),
         { discard: true },
       ),
@@ -1248,7 +1259,7 @@ export const makeWithHosts = Effect.fn("DeviceService.makeWithHosts")(function* 
       (session) =>
         agentDeviceSession(session.threadId, session.hostId, session.deviceId).pipe(
           Effect.provideService(Digest.Digest, digest),
-          Effect.map((name) => boundLaunchers.has(name)),
+          Effect.map((name) => threadLaunchers.has(name)),
         ),
     );
   });
@@ -1396,6 +1407,13 @@ export const makeWithHosts = Effect.fn("DeviceService.makeWithHosts")(function* 
           }),
         );
       }),
+      simlockIdentity: Effect.fn("DeviceService.simlockIdentity")(function () {
+        return Effect.fail(
+          new DeviceSimlockIdentityError({
+            reason: "Simlock hosts are unavailable in this device service.",
+          }),
+        );
+      }),
       agentTarget: Effect.fn("DeviceService.agentTarget")(function* (input) {
         const host = yield* resolveHost(input.hostId);
         const ready = yield* agentReadinessIfSupported(input.hostId);
@@ -1406,7 +1424,7 @@ export const makeWithHosts = Effect.fn("DeviceService.makeWithHosts")(function* 
             reason:
               "Agent device access requires enabled device support, agent access, and an available simulator platform on this host.",
           });
-        const { configPath, agentDeviceId } = yield* lifecycleLock.withPermit(
+        const target = yield* lifecycleLock.withPermit(
           Effect.gen(function* () {
             if (hosts.get(host.id) !== host)
               return yield* new DeviceHostUnavailableError({
@@ -1416,7 +1434,9 @@ export const makeWithHosts = Effect.fn("DeviceService.makeWithHosts")(function* 
               });
             if (ready.devices.agentEndpoint) {
               const endpoint = yield* ready.devices.agentEndpoint(input.deviceId);
+              if (endpoint.kind === "lease") return endpoint;
               return {
+                kind: "daemon" as const,
                 configPath: yield* configureAgent(input.hostId, endpoint, input.deviceId),
                 agentDeviceId: endpoint.agentDeviceId,
               };
@@ -1428,17 +1448,20 @@ export const makeWithHosts = Effect.fn("DeviceService.makeWithHosts")(function* 
                 reason: "This host has no agent-device daemon.",
               });
             return {
+              kind: "daemon" as const,
               configPath: yield* configureAgent(input.hostId, ready.agentDevice),
               agentDeviceId: input.deviceId,
             };
           }),
         );
-        const session = yield* agentDeviceSession(
-          input.threadId,
-          input.hostId,
-          input.deviceId,
-        ).pipe(Effect.provideService(Digest.Digest, digest));
-        return { agentDeviceId, session, args: ["--config", configPath, "--session", session] };
+        const { configPath, ...binding } = target;
+        const session =
+          binding.kind === "lease"
+            ? binding.session
+            : yield* agentDeviceSession(input.threadId, input.hostId, input.deviceId).pipe(
+                Effect.provideService(Digest.Digest, digest),
+              );
+        return { ...binding, session, args: ["--config", configPath, "--session", session] };
       }),
       agentLauncher: Effect.fn("DeviceService.agentLauncher")(function* ({
         targetArgs,
@@ -1466,8 +1489,8 @@ export const makeWithHosts = Effect.fn("DeviceService.makeWithHosts")(function* 
               )
             )
               return Option.none();
-            const launcher = yield* launchers.bind({ session, targetArgs });
-            boundLaunchers.set(session, launcher);
+            const launcher = yield* launchers.bind({ kind: target.kind, session, targetArgs });
+            if (target.kind === "daemon") threadLaunchers.set(session, launcher);
             return Option.some(launcher);
           }),
         );
@@ -1525,7 +1548,6 @@ export const makeWithHosts = Effect.fn("DeviceService.makeWithHosts")(function* 
 });
 
 /** @public */
-/** @public */
 export const make = Effect.gen(function* () {
   const localHost = yield* DeviceHost.DeviceHost;
   const config = yield* ServerConfig.ServerConfig;
@@ -1564,11 +1586,16 @@ export const make = Effect.gen(function* () {
         }),
     ),
   );
-  const agentCli = resolveNodeExecutable("Device automation").pipe(
-    Effect.andThen(ensureAgentDevice(config.baseDir)),
+  const installedAgentCli = resolveNodeExecutable("Device automation").pipe(
+    Effect.zipWith(ensureAgentDevice(config.baseDir), (nodePath, { entryPath }) => ({
+      nodePath,
+      entryPath,
+    })),
     Effect.provideService(FileSystem.FileSystem, fs),
     Effect.provideService(Path.Path, path),
     Effect.provideService(ProcessRunner.ProcessRunner, runner),
+  );
+  const agentCli = installedAgentCli.pipe(
     Effect.map((tool) => tool.entryPath),
     Effect.mapError((error) =>
       error._tag === "NodeRuntimeUnavailableError"
@@ -1706,6 +1733,16 @@ export const make = Effect.gen(function* () {
     yield* Effect.context<Effect.Services<ReturnType<typeof SshDeviceHost.make>>>();
   const easContext =
     yield* Effect.context<Effect.Services<ReturnType<typeof EasDeviceHost.make>>>();
+  const simlockContext =
+    yield* Effect.context<Effect.Services<ReturnType<typeof SimlockDeviceHost.make>>>();
+  const simlockAgentCli = (hostId: string) =>
+    installedAgentCli.pipe(
+      Effect.mapError((cause) =>
+        cause._tag === "NodeRuntimeUnavailableError"
+          ? cause
+          : new DeviceHost.DeviceHostError({ hostId, step: "installing agent tools", cause }),
+      ),
+    );
   const configured = new Map<string, { config: DeviceHostConfig; scope: Scope.Closeable }>();
   const unchanged = (current: DeviceHostConfig, previous: DeviceHostConfig) =>
     current.kind === "ssh" && previous.kind === "ssh"
@@ -1750,6 +1787,23 @@ export const make = Effect.gen(function* () {
           if (configured.has(host.id)) continue;
           added = true;
           const hostScope = yield* Scope.fork(scope);
+          if (host.kind === "simlock") {
+            const instance = yield* SimlockDeviceHost.make(
+              host,
+              simlockAgentCli(host.id),
+              service.retryHost(host.id).pipe(Effect.ignore),
+            ).pipe(Effect.provideService(Scope.Scope, hostScope), Effect.provide(simlockContext));
+            hosts.set(host.id, instance);
+            configured.set(host.id, { config: host, scope: hostScope });
+            if ((yield* settings.getSettings).enableDeviceSupport)
+              yield* instance
+                .platformAvailability("ios")
+                .pipe(
+                  Effect.andThen(service.withLifecycleLock(service.refreshHosts)),
+                  Effect.forkIn(hostScope),
+                );
+            continue;
+          }
           if (host.kind === "eas") {
             // Closing this scope stops the host's running sessions, so a changed
             // limit or token never leaves a billed session behind.
@@ -1791,14 +1845,21 @@ export const make = Effect.gen(function* () {
     );
   });
   const changes = yield* settings.subscribeChanges;
-  // Settings keep EAS hosts apart from SSH hosts; an id both lists use stays the SSH host's.
   const configuredHosts = (value: {
     readonly deviceHosts: ReadonlyArray<SshDeviceHostConfig>;
     readonly easDeviceHosts: ReadonlyArray<EasDeviceHostConfig>;
-  }): ReadonlyArray<DeviceHostConfig> => [
-    ...value.deviceHosts,
-    ...value.easDeviceHosts.filter((host) => !value.deviceHosts.some((ssh) => ssh.id === host.id)),
-  ];
+    readonly simlockDeviceHosts: ReadonlyArray<SimlockDeviceHostConfig>;
+    readonly simlockDeviceHostsEnabled: boolean;
+  }): ReadonlyArray<DeviceHostConfig> => {
+    const hosts: Array<DeviceHostConfig> = [...value.deviceHosts];
+    for (const host of [
+      ...value.easDeviceHosts,
+      ...(value.simlockDeviceHostsEnabled ? value.simlockDeviceHosts : []),
+    ]) {
+      if (!hosts.some((existing) => existing.id === host.id)) hosts.push(host);
+    }
+    return hosts;
+  };
   yield* reconcile(configuredHosts(yield* settings.getSettings));
   yield* changes.pipe(
     Stream.runForEach((value) => reconcile(configuredHosts(value))),
@@ -1845,6 +1906,8 @@ export const make = Effect.gen(function* () {
   return {
     ...service,
     easAccount,
+    simlockIdentity: (input: DeviceSimlockIdentityInput) =>
+      SimlockDeviceHost.checkIdentity(settings, input).pipe(Effect.provide(simlockContext)),
   };
 });
 
