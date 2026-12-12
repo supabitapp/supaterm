@@ -140,6 +140,7 @@ export function PullRequestChecksPopover({
   variant = "icon",
   className,
   render,
+  children,
 }: {
   checksState: PullRequestChecksState;
   checks?: ReadonlyArray<PullRequestCheck>;
@@ -150,12 +151,17 @@ export function PullRequestChecksPopover({
   variant?: "icon" | "button";
   className?: string;
   render?: React.ReactElement;
+  children?: React.ReactNode;
 }) {
   const messages = useMessages();
   const gt = useGT();
   const presentation = pullRequestChecksStatePresentation(checksState, messages);
   const summary =
     checks === undefined || stale ? null : summarizePullRequestChecks(checks, messages);
+  const triggerLabel =
+    variant === "button"
+      ? gt`Open checks: ${{ summary: summary ?? presentation.label }}`
+      : gt`Checks: ${{ summary: presentation.label }}`;
   return (
     <Popover>
       <PopoverTrigger
@@ -163,11 +169,8 @@ export function PullRequestChecksPopover({
         openOnHover
         delay={150}
         closeDelay={150}
-        aria-label={
-          variant === "button"
-            ? gt`Open checks: ${{ summary: summary ?? presentation.label }}`
-            : gt`Checks: ${{ summary: presentation.label }}`
-        }
+        aria-description={children ? triggerLabel : undefined}
+        aria-label={children ? undefined : triggerLabel}
         render={
           variant === "button" ? (
             (render ?? <Button variant="ghost" size="sm" className={className} />)
@@ -186,6 +189,7 @@ export function PullRequestChecksPopover({
         ) : (
           <presentation.Icon aria-hidden className={cn("size-3.5", presentation.toneClassName)} />
         )}
+        {children}
       </PopoverTrigger>
       <PopoverPopup
         align="start"

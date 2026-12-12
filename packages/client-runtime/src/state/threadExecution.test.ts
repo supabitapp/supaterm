@@ -28,7 +28,7 @@ import {
   deriveThreadRuntime,
   isBackgroundWorkStopPending,
   presentPendingBackgroundWork,
-  soleWatchedPullRequest,
+  presentTimelineBackgroundWork,
   presentRunStop,
   threadRuntimeHasInterruptibleRun,
   deriveProviderSubagentStatus,
@@ -636,27 +636,51 @@ describe("presentPendingBackgroundWork", () => {
   });
 });
 
-describe("soleWatchedPullRequest", () => {
-  const link = (number: number) => ({ host: "GitHub.com", repository: "Acme/App", number });
-  const watches = (...numbers: ReadonlyArray<number>) =>
-    presentPendingBackgroundWork([
-      { taskId: "b1", kind: "command", description: "Build" },
-      ...numbers.map((number) => ({
-        taskId: `pull-request-watch:github.com/acme/app#${number}`,
-        kind: "monitor" as const,
-        description: `Watching pull request #${number}`,
-      })),
-    ])?.items ?? [];
+describe("presentTimelineBackgroundWork", () => {
+  const link = (number: number, repository = "Acme/App", host = "GitHub.com") => ({
+    host,
+    repository,
+    number,
+  });
+  const build = { taskId: "b1", kind: "command" as const, description: "Build" };
+  const watch = (reference: string) => ({
+    taskId: `pull-request-watch:${reference}`,
+    kind: "monitor" as const,
+  });
 
   it.each([
-    { watched: [12], links: [link(7), link(12)], expected: 12 },
-    { watched: [12], links: [link(7)], expected: null },
-    { watched: [7, 12], links: [link(7), link(12)], expected: null },
-    { watched: [], links: [link(7)], expected: null },
+    { watched: [12], links: [link(7), link(12)], expected: [12] },
+    { watched: [12], links: [link(7)], expected: [] },
+    { watched: [7, 12], links: [link(12), link(7)], expected: [7, 12] },
+    { watched: [], links: [link(7)], expected: [] },
   ])(
     "watching $watched among $links.length links finds $expected",
     ({ watched, links, expected }) => {
-      expect(soleWatchedPullRequest(watches(...watched), links)?.number ?? null).toBe(expected);
+      const tasks = [build, ...watched.map((number) => watch(`github.com/acme/app#${number}`))];
+      const { watches, commands, line } = presentTimelineBackgroundWork(tasks, links);
+      expect(watches.map(({ link }) => link.number)).toEqual(expected);
+      expect(commands.map((item) => item.taskId)).toEqual(expected.length ? ["b1"] : []);
+      expect(line?.items.map((item) => item.taskId) ?? []).toEqual(
+        expected.length ? [] : tasks.map((task) => task.taskId),
+      );
     },
   );
+
+  it("qualifies repeated numbers by repository and adds the host only for matching repositories", () => {
+    const { watches } = presentTimelineBackgroundWork(
+      [
+        watch("github.com/acme/app#7"),
+        watch("github.com/acme/lib#7"),
+        watch("git.example/acme/app#7"),
+        watch("github.com/acme/app#8"),
+      ],
+      [link(7), link(7, "Acme/Lib"), link(7, "Acme/App", "git.example"), link(8)],
+    );
+    expect(watches.map((watch) => watch.qualifier)).toEqual([
+      "GitHub.com/Acme/App",
+      "Acme/Lib",
+      "git.example/Acme/App",
+      null,
+    ]);
+  });
 });

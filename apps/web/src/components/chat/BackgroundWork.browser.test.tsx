@@ -1,4 +1,7 @@
 import "~/index.css";
+import { RegistryContext } from "@effect/atom-react";
+import { AsyncResult, AtomRegistry } from "effect/reactivity";
+import { pullRequestEnvironment } from "~/state/pullRequests";
 import {
   EnvironmentId,
   NodeId,
@@ -10,7 +13,9 @@ import {
 } from "@supaterm/contracts";
 import * as DateTime from "effect/DateTime";
 import { expect, it, vi } from "vite-plus/test";
-import { page } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
+import { pullRequestWatchTaskId } from "@supaterm/shared/orchestrationV2PendingBackgroundWork";
+import { ThreadNow } from "./ThreadNow";
 vi.mock(import("./CommandOutputPanel"), () => ({
   useCommandOutputStreaming: () => true,
   CommandOutputPanel: () => <div>Command output stream</div>,
@@ -81,6 +86,7 @@ it("opens each listed task from the background work line while a subagent report
     <>
       {item?.description}
       {item?.actions}
+      {item?.popover}
     </>,
   );
   await expect.element(screen.getByRole("button", { name: "Details" })).not.toBeInTheDocument();
@@ -96,4 +102,93 @@ it("opens each listed task from the background work line while a subagent report
   await vi.waitFor(() => expect(popup.element().textContent).toContain(audit));
   await expect.element(page.getByText("Command output stream")).toBeVisible();
   await expect.element(popup.getByText("Waiting", { exact: true })).toBeVisible();
+});
+
+it("keeps Stop visible and reveals the remaining watches and command output as space changes", async () => {
+  const pullRequests = [921, 922, 923].map((number) => ({
+    host: "github.com",
+    repository: "acme/app",
+    number,
+    source: "agent" as const,
+    linkedAt: "2026-12-11T14:00:00Z",
+    url: `https://github.com/acme/app/pull/${number}`,
+    snapshot: null,
+    stack: null,
+  }));
+  const outputHandle = PopoverCreateHandle<BackgroundTaskOutputTarget>();
+  const environmentId = EnvironmentId.make("test");
+  const projectId = ProjectId.make("project");
+  const checks = pullRequestEnvironment.checks({
+    environmentId,
+    input: { projectId, host: "github.com", repository: "acme/app", number: 922 },
+  });
+  const registry = AtomRegistry.make({
+    initialValues: [
+      [
+        checks,
+        AsyncResult.success({
+          state: "open",
+          checks: [{ name: "Build", status: "success", description: null, url: null }],
+        }),
+      ],
+    ],
+  });
+  using _registry = { [Symbol.dispose]: () => registry.dispose() };
+  const work = (withSubagent: boolean) =>
+    backgroundWorkNowItem({
+      environmentId,
+      threadId: ThreadId.make("thread"),
+      projectId,
+      pullRequests,
+      tasks: [
+        {
+          taskId: "command",
+          kind: "command",
+          description: "Check workspace",
+          command: "vp run check:changed",
+        },
+        ...(withSubagent
+          ? [{ taskId: "inspect", kind: "subagent" as const, description: "Inspect" }]
+          : []),
+        ...pullRequests.map((link) => ({
+          kind: "monitor" as const,
+          taskId: pullRequestWatchTaskId(link),
+          awaited: true as const,
+        })),
+      ],
+      turnItems: [],
+      outputHandle,
+      stop: { status: "ready", onStop: async () => {} },
+      onOpenThread: vi.fn(),
+    });
+  const line = (width: number, withSubagent = false) => (
+    <div style={{ width }}>
+      <RegistryContext value={registry}>
+        <ThreadNow attention={null} work={work(withSubagent)} goal={null} />
+      </RegistryContext>
+    </div>
+  );
+  await using screen = await render(line(270));
+  const more = screen.getByRole("button", { name: "Show 3 more" });
+  await expect.element(more).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "Stop" })).toBeVisible();
+  const second = screen.getByRole("button", { name: "PR #922" });
+  await expect.element(second).not.toBeInTheDocument();
+  await more.click();
+  await second.click();
+  await expect.element(page.getByRole("dialog").getByText("Build")).toBeVisible();
+  await userEvent.keyboard("{Escape}");
+  await screen.getByRole("button", { name: "Check workspace" }).click();
+  const output = page.getByRole("dialog", { name: "Output: Check workspace" });
+  await expect.element(output).toBeVisible();
+  await screen.rerender(line(270, true));
+  await expect.element(output).toBeVisible();
+  await userEvent.keyboard("{Escape}");
+  await screen.getByRole("button", { name: "Show fewer" }).click();
+  await expect
+    .element(screen.getByRole("button", { name: "Check workspace" }))
+    .not.toBeInTheDocument();
+  await screen.rerender(line(730));
+  await expect.element(screen.getByRole("button", { name: "Check workspace" })).toBeVisible();
+  await expect.element(more).not.toBeInTheDocument();
 });

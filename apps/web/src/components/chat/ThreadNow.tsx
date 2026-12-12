@@ -1,5 +1,5 @@
 import { CircleAlertIcon, RefreshCwIcon } from "@supaterm/icons";
-import type { ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
 
 import { threadSyncLabel, type ThreadSyncPhase } from "../../threadSync";
 import { FADE_IN_ON_MOUNT } from "~/lib/motion";
@@ -7,15 +7,19 @@ import { cn } from "~/lib/utils";
 import { useMessages } from "gt-react";
 
 /** A line of thread state for the end of the timeline. */
-export interface ThreadNowItem {
+export type ThreadNowItem = {
   readonly id: string;
-  readonly icon: ReactNode;
-  /** The icon holds a control, such as a watched pull request's checks, so it stays focusable. */
-  readonly iconInteractive?: boolean;
-  readonly title: ReactNode;
-  readonly description?: ReactNode;
   readonly actions?: ReactNode;
-}
+  readonly popover?: ReactNode;
+} & (
+  | {
+      readonly icon: ReactNode;
+      readonly title: ReactNode;
+      readonly description?: ReactNode;
+      readonly chips?: ReactElement | null;
+    }
+  | { readonly chips: ReactElement; readonly description?: never }
+);
 
 /** Matches ThreadStatusLine, so every line at the end of the timeline reads as one family. */
 const lineClassName = cn(
@@ -34,35 +38,53 @@ function ThreadNowLine({
   /** Announces the line when it appears; only for something that needs the user. */
   readonly announce?: boolean;
 }) {
-  return (
-    <div
-      role={announce ? "alert" : undefined}
-      className={cn(lineClassName, "items-baseline")}
-      data-thread-now-line="true"
+  const hasText = "title" in item;
+  const actions = item.actions ? (
+    <span
+      className={cn(
+        "ms-1.5 flex shrink-0 gap-2.5 empty:hidden",
+        hasText ? "items-baseline" : "h-6 items-center",
+      )}
     >
-      <span
-        aria-hidden={item.iconInteractive ? undefined : true}
-        className="flex size-3.5 shrink-0 self-center items-center justify-center"
-      >
-        {item.icon}
-      </span>
-      <span className="min-w-0 truncate">
-        {item.title}
-        {item.description ? (
-          <>
-            {" "}
-            <span className="ms-0.5 text-muted-foreground/60 light:text-muted-foreground/80">
-              {item.description}
-            </span>
-          </>
-        ) : null}
-      </span>
-      {item.actions ? (
-        <span className="ms-1.5 flex shrink-0 items-baseline gap-2.5 empty:hidden">
-          {item.actions}
-        </span>
+      {item.actions}
+    </span>
+  ) : null;
+  return (
+    <>
+      {hasText ? (
+        <div
+          role={announce ? "alert" : undefined}
+          className={cn(lineClassName, "items-baseline")}
+          data-thread-now-line="true"
+        >
+          <span
+            aria-hidden
+            className="flex size-3.5 shrink-0 self-center items-center justify-center"
+          >
+            {item.icon}
+          </span>
+          <span className="min-w-0 truncate">
+            {item.title}
+            {item.description ? (
+              <>
+                {" "}
+                <span className="ms-0.5 text-muted-foreground/60 light:text-muted-foreground/80">
+                  {item.description}
+                </span>
+              </>
+            ) : null}
+          </span>
+          {actions}
+        </div>
       ) : null}
-    </div>
+      {item.chips ? (
+        <div className={cn(lineClassName, "items-start")} data-thread-now-line="true">
+          {item.chips}
+          {hasText ? null : actions}
+        </div>
+      ) : null}
+      {item.popover}
+    </>
   );
 }
 

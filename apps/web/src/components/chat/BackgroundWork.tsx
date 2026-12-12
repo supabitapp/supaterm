@@ -1,16 +1,23 @@
 import { T, useGT } from "gt-react";
+import type { BackgroundWorkWatch } from "@supaterm/client-runtime/state/thread-execution";
 import { selectEnvironmentQueryData } from "@supaterm/client-runtime/state/runtime";
 import { commandDisplayText } from "@supaterm/client-runtime/work-log/command-label";
 import type {
   EnvironmentId,
   OrchestrationV2RemoteTaskChild,
   PullRequestRef,
+  ProjectId,
+  ThreadPullRequestLink,
   ScopedThreadRef,
   ThreadId,
 } from "@supaterm/contracts";
 import type { AsyncResult } from "effect/reactivity";
-import type { ReactElement } from "react";
+import { EyeIcon, TerminalIcon } from "@supaterm/icons";
+import { Fragment, useState, type ReactNode } from "react";
+import { linkedPullRequestMenuTitle } from "@supaterm/client-runtime/thread-pull-requests";
+import { observeResize } from "~/lib/observeResize";
 
+import { cn } from "~/lib/utils";
 import { usePullRequestChecksRefresh } from "~/hooks/usePullRequestChecksRefresh";
 import { useSideThreadTrigger } from "~/hooks/useSideThreadTrigger";
 import { useLinkedThreadOpener } from "~/state/linkedThreadView";
@@ -21,41 +28,30 @@ import { useEnvironmentQueryRefresh, useEnvironmentQuerySelector } from "~/state
 import { PullRequestChecksPopover } from "../pullRequest/PullRequestChecksPopover";
 import { pullRequestChecksState } from "../pullRequest/pullRequestPresentation";
 import { InlineButton } from "../ui/button";
+import { MiddleTruncate } from "../ui/middle-truncate";
 import { Popover, type PopoverCreateHandle, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { CommandOutputPanel } from "./CommandOutputPanel";
 import { ShellCommandBlock } from "./ShellCommandBlock";
 
-export interface WatchedPullRequest {
-  readonly threadRef: ScopedThreadRef;
-  readonly reference: PullRequestRef;
-}
-
-/** The background-work line's icon. A watched PR shows its checks ring instead, which opens the checks. */
-export function BackgroundWorkIcon({
-  icon,
-  watchedPullRequest,
-}: {
-  icon: ReactElement;
-  watchedPullRequest: WatchedPullRequest | null;
-}) {
-  return watchedPullRequest === null ? (
-    icon
-  ) : (
-    <WatchedPullRequestChecks watched={watchedPullRequest} fallback={icon} />
-  );
-}
+const chipClassName =
+  "inline-flex h-6 min-w-0 max-w-full items-center gap-1.5 rounded-full bg-foreground/4 px-2.5 ring-1 ring-foreground/6 ring-inset";
+const chipButtonClassName = cn(
+  chipClassName,
+  "relative cursor-pointer transition-colors duration-150 ease-out before:absolute before:inset-x-0 before:-inset-y-2 hover:bg-foreground/8 focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:before:-inset-y-2.5",
+);
 
 const isSettledWithoutChecks = (result: AsyncResult.AsyncResult<unknown, unknown>) =>
   result._tag === "Success" && result.value === null;
 
 function WatchedPullRequestChecks({
-  watched,
-  fallback,
+  threadRef,
+  reference,
+  children,
 }: {
-  watched: WatchedPullRequest;
-  fallback: ReactElement;
+  threadRef: ScopedThreadRef;
+  reference: PullRequestRef;
+  children: ReactNode;
 }) {
-  const { threadRef, reference } = watched;
   const { environmentId } = threadRef;
   const checksAtom = pullRequestEnvironment.checks({ environmentId, input: reference });
   const checks = useEnvironmentQuerySelector(checksAtom, selectEnvironmentQueryData)?.checks;
@@ -71,9 +67,165 @@ function WatchedPullRequestChecks({
     checks: checks ?? [],
   });
   const checksState = checks === undefined ? null : pullRequestChecksState(checks);
-  if (checks === undefined || checksState === null) return fallback;
+  if (checks === undefined || checksState === null) {
+    return (
+      <span className={chipClassName}>
+        <EyeIcon aria-hidden />
+        {children}
+      </span>
+    );
+  }
   return (
-    <PullRequestChecksPopover checksState={checksState} checks={checks} threadRef={threadRef} />
+    <PullRequestChecksPopover
+      checksState={checksState}
+      checks={checks}
+      threadRef={threadRef}
+      variant="button"
+      render={<button type="button" className={chipButtonClassName} />}
+    >
+      {children}
+    </PullRequestChecksPopover>
+  );
+}
+
+export function BackgroundWorkChips({
+  threadRef,
+  projectId,
+  watches,
+  commands,
+  outputHandle,
+}: {
+  threadRef: ScopedThreadRef;
+  projectId: ProjectId;
+  watches: readonly BackgroundWorkWatch<ThreadPullRequestLink>[];
+  commands: readonly BackgroundTaskOutputTarget[];
+  outputHandle: BackgroundTaskOutputHandle;
+}) {
+  const gt = useGT();
+  const chips = [
+    ...watches.map(({ taskId: id, link, qualifier }) => {
+      const { host, repository, number } = link;
+      const label = (
+        <>
+          {watches.length === 1 ? <span className="truncate">{gt`Watching`}</span> : null}
+          {qualifier ? <MiddleTruncate className="max-w-36" value={qualifier} /> : null}
+          <span className="shrink-0 font-medium text-foreground tabular-nums">
+            {linkedPullRequestMenuTitle(link)}
+          </span>
+        </>
+      );
+      return {
+        id,
+        label,
+        control: (
+          <WatchedPullRequestChecks
+            threadRef={threadRef}
+            reference={{ projectId, host, repository, number }}
+          >
+            {label}
+          </WatchedPullRequestChecks>
+        ),
+      };
+    }),
+    ...commands.map((command) => {
+      const label = <span className="max-w-48 truncate font-mono">{command.label}</span>;
+      return {
+        id: command.taskId,
+        label,
+        control: (
+          <PopoverTrigger
+            handle={outputHandle}
+            payload={command}
+            render={<button type="button" className={chipButtonClassName} />}
+          >
+            <TerminalIcon aria-hidden />
+            {label}
+          </PopoverTrigger>
+        ),
+      };
+    }),
+  ];
+  return (
+    <>
+      {watches.length > 1 ? (
+        <span className="flex h-6 max-w-[30%] items-center">
+          <span className="truncate">{gt`Watching`}</span>
+        </span>
+      ) : null}
+      {chips.length === 1 ? (
+        <span className="flex min-w-0 flex-1">{chips[0]?.control}</span>
+      ) : (
+        <CollapsibleWorkChips chips={chips} />
+      )}
+    </>
+  );
+}
+
+function CollapsibleWorkChips({
+  chips,
+}: {
+  chips: readonly { id: string; label: ReactNode; control: ReactNode }[];
+}) {
+  const gt = useGT();
+  const [expanded, setExpanded] = useState(false);
+  const [capacity, setCapacity] = useState(1);
+  const hidden = Math.max(0, chips.length - capacity);
+  const measure = (lane: HTMLSpanElement) => {
+    const sizes = Array.from(lane.children);
+    const more = sizes.pop();
+    if (!more) return;
+    const fit = () => {
+      const gap = Number.parseFloat(getComputedStyle(lane).columnGap);
+      const available = lane.getBoundingClientRect().width;
+      const reserve = more.getBoundingClientRect().width + gap;
+      let used = 0;
+      let count = 0;
+      for (const [index, size] of sizes.entries()) {
+        used += size.getBoundingClientRect().width + (index ? gap : 0);
+        if (used > available) break;
+        if (index === sizes.length - 1 || used + reserve <= available) count = index + 1;
+      }
+      setCapacity(Math.max(1, count));
+    };
+    fit();
+    return observeResize([lane, ...sizes, more], fit);
+  };
+  return (
+    <span
+      className={cn(
+        "relative flex min-w-0 flex-1 items-center gap-x-1.5 gap-y-4 pointer-coarse:gap-y-5",
+        expanded && "flex-wrap",
+      )}
+    >
+      <span
+        key={chips.map(({ id }) => id).join("\n")}
+        aria-hidden
+        className="invisible absolute inset-0 flex gap-1.5 overflow-clip"
+        ref={measure}
+      >
+        {chips.map(({ id, label }) => (
+          <span key={id} className={cn(chipClassName, "shrink-0")}>
+            <EyeIcon />
+            {label}
+          </span>
+        ))}
+        <span className={cn(chipClassName, "shrink-0 tabular-nums")}>+{chips.length - 1}</span>
+      </span>
+      {chips.slice(0, expanded ? chips.length : capacity).map(({ id, control }) => (
+        <Fragment key={id}>{control}</Fragment>
+      ))}
+      {hidden > 0 ? (
+        <button
+          type="button"
+          aria-expanded={expanded}
+          aria-label={expanded ? gt`Show fewer` : gt`Show ${{ count: hidden }} more`}
+          className={cn(chipButtonClassName, "shrink-0 tabular-nums")}
+          onClick={() => setExpanded(!expanded)}
+        >
+          {expanded ? gt`Show fewer` : `+${hidden}`}
+        </button>
+      ) : null}
+    </span>
   );
 }
 
