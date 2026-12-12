@@ -20,7 +20,8 @@ export const layer = Layer.unwrap(
           const { startRelay, stopRelay } = desktop;
           const identity = canonicalRelayAddress(address);
           const unsubscribe = desktop.onRelayViaChanged((change) => {
-            if (canonicalRelayAddress(change.address) === identity) report(change.via ?? undefined);
+            if (canonicalRelayAddress(change.address) === identity)
+              report(change.via ?? undefined, change.peerIp);
           });
           let closed = false;
           let started:

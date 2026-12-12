@@ -15,10 +15,13 @@ import {
 import {
   connectionCatalogDisplayUrl,
   distinctRelayLabels,
-  environmentConnectionAddress,
+  environmentConnectionDetails,
   environmentMcpUrl,
   presentConnectionState,
 } from "./presentation.ts";
+
+const environmentConnectionAddress = (input: Parameters<typeof environmentConnectionDetails>[0]) =>
+  environmentConnectionDetails(input).address;
 
 const TARGET = new BearerConnectionTarget({
   environmentId: EnvironmentId.make("environment-1"),
@@ -133,6 +136,24 @@ describe("connection presentation", () => {
   });
 
   it.each([
+    ["192.168.1.8", "Direct · LAN"],
+    ["100.88.14.7", "Direct · Tailscale"],
+    ["100.88.14.8", "Direct"],
+    ["fd7a:115c:a1e0::42", "Direct · Tailscale"],
+    ["203.0.113.4", "Direct"],
+  ])("identifies the active direct path to %s", (peerIp, expected) => {
+    expect(
+      environmentConnectionAddress({
+        entry: { ...relay, enabled: true },
+        connectedTarget: relayTarget,
+        connectionState: "connected",
+        relayPath: () => ({ via: "iroh-direct", peerIp }),
+        tailscaleIps: ["100.88.14.7"],
+      }),
+    ).toBe(expected);
+  });
+
+  it.each([
     ["iroh-direct", "Direct"],
     ["iroh-relay", "Relayed"],
     ["direct", "Direct"],
@@ -141,7 +162,7 @@ describe("connection presentation", () => {
     const input = {
       entry: { ...relay, enabled: true },
       connectedTarget: relayTarget,
-      relayVia: () => via,
+      relayPath: () => ({ via }),
       connectionState: "connected",
     } as const;
     expect(environmentConnectionAddress(input)).toBe(path);

@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import {
-  environmentConnectionAddress,
+  environmentConnectionDetails,
   distinctRelayLabels,
   type EnvironmentPresentation,
 } from "@supaterm/client-runtime/connection";
@@ -62,19 +62,20 @@ export const relayLabelsAtom = Atom.make((get) =>
   distinctRelayLabels(get(environmentCatalog.catalogValueAtom).entries.values()),
 );
 
-export const environmentConnectionAddressAtom = Atom.family((environmentId: EnvironmentId) =>
+export const environmentConnectionDetailsAtom = Atom.family((environmentId: EnvironmentId) =>
   Atom.make((get) => {
     const presentation = get(environmentPresentations.presentationAtom(environmentId));
     if (presentation === null) return null;
     const prepared = Option.getOrNull(
       get(environmentSession.preparedConnectionValueAtom(environmentId)),
     );
-    return environmentConnectionAddress(
+    return environmentConnectionDetails(
       {
         entry: presentation.entry,
         connectionState: presentation.connection.phase,
         connectedTarget: prepared?.target,
-        relayVia: (route) => get(environmentSession.relayRouteTransportAtom(route)),
+        tailscaleIps: presentation.serverConfig?.irohEndpoints?.tailscaleIps,
+        relayPath: (route) => get(environmentSession.relayRouteTransportAtom(route)),
         relayLatency: (route) => get(environmentSession.routeLatencyAtoms(route, true).latencyAtom),
       },
       m,

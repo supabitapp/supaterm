@@ -36,7 +36,7 @@ type IrohConnectionInfo = RelayConnectionInfo & { readonly irohRelayUrls: IrohRe
 interface IrohReach {
   readonly address: string;
   readonly relayUrls: IrohRelayUrls;
-  readonly addrs: ReadonlyArray<string> | null;
+  readonly endpoints: ServerIrohEndpoints | null;
 }
 
 type IrohState =
@@ -70,7 +70,7 @@ const statusOf = ({ legacy, iroh }: HostState): RelayHostStatus => {
 };
 
 const irohEndpointsOf = ({ iroh }: HostState): ServerIrohEndpoints | null =>
-  iroh._tag === "Off" || iroh.addrs === null ? null : { address: iroh.address, addrs: iroh.addrs };
+  iroh._tag === "Off" ? null : iroh.endpoints;
 
 const irohAfter = (
   iroh: IrohState,
@@ -81,13 +81,19 @@ const irohAfter = (
   if (event._tag === "Stopped") return { _tag: "Off" };
   if (event._tag === "Lost")
     return iroh._tag === "Moving" && iroh.since === event.since
-      ? { _tag: "Starting", address, relayUrls, addrs: iroh.addrs }
+      ? { _tag: "Starting", address, relayUrls, endpoints: iroh.endpoints }
       : iroh;
-  if (event._tag === "DirectAddrs")
+  if (event._tag === "DirectAddrs") {
+    const endpoints = {
+      address,
+      addrs: event.addrs,
+      ...(event.tailscaleIps?.length ? { tailscaleIps: event.tailscaleIps } : {}),
+    };
     return iroh._tag === "Off"
-      ? { _tag: "Starting", address, relayUrls, addrs: event.addrs }
-      : { ...iroh, address, relayUrls, addrs: event.addrs };
-  const reach = { address, relayUrls, addrs: iroh._tag === "Off" ? null : iroh.addrs };
+      ? { _tag: "Starting", address, relayUrls, endpoints }
+      : { ...iroh, address, relayUrls, endpoints };
+  }
+  const reach = { address, relayUrls, endpoints: iroh._tag === "Off" ? null : iroh.endpoints };
   if (event.connected) return { _tag: "Up", ...reach };
   if (iroh._tag === "Moving") return iroh;
   return iroh._tag === "Up"
@@ -276,7 +282,7 @@ const make = Effect.gen(function* () {
         iroh:
           irohRelayUrls === null
             ? { _tag: "Off" }
-            : { _tag: "Starting", address, relayUrls: irohRelayUrls, addrs: null },
+            : { _tag: "Starting", address, relayUrls: irohRelayUrls, endpoints: null },
       });
     },
     lock.withPermit,

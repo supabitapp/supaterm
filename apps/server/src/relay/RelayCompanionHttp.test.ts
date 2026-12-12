@@ -225,11 +225,12 @@ it.effect("answers failed opens and drops a tab that sends malformed control mes
     yield* Effect.promise(() => messages.return!());
     expect(notify).toBeDefined();
     const change = NodeEvents.EventEmitter.once(socket, "message");
-    notify!("iroh-direct");
+    notify!("iroh-direct", "192.168.1.50");
     expect(JSON.parse(String((yield* Effect.promise(() => change))[0]))).toEqual({
       id: "6",
       address,
       via: "iroh-direct",
+      peerIp: "192.168.1.50",
     });
     const closed = NodeEvents.EventEmitter.once(socket, "close");
     socket.send("x".repeat(5000));

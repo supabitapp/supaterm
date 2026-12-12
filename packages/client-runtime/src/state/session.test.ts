@@ -160,7 +160,7 @@ describe("route latency state", () => {
     Effect.gen(function* () {
       const address = relayHttpBaseUrl(relayPublicKey(new Uint8Array(32).fill(7)));
       const route = routeTo("relay", address);
-      const reports: Array<(via: RelayTransport | undefined) => void> = [];
+      const reports: Array<(via: RelayTransport | undefined, peerIp?: string) => void> = [];
       const relay = layerRelayGateway({
         fetch,
         open: async (_address, _relayUrl, _directUrls, report) => {
@@ -186,9 +186,12 @@ describe("route latency state", () => {
       yield* AtomRegistry.getResult(registry, latency.resultAtom, { suspendOnWaiting: true });
       const baseline = requests.length;
       expect(baseline).toBeGreaterThan(0);
-      reports[0]!("iroh-direct");
+      reports[0]!("iroh-direct", "192.168.1.8");
       yield* AtomRegistry.getResult(registry, latency.resultAtom, { suspendOnWaiting: true });
       expect(requests).toHaveLength(baseline + 1);
+      reports[0]!("iroh-direct", "100.88.14.7");
+      yield* AtomRegistry.getResult(registry, latency.resultAtom, { suspendOnWaiting: true });
+      expect(requests).toHaveLength(baseline + 2);
       yield* Effect.promise(() => gateway.release(address));
       yield* AtomRegistry.getResult(registry, latency.resultAtom, { suspendOnWaiting: true });
       expect(reports).toHaveLength(1);
@@ -468,7 +471,7 @@ describe("session state", () => {
 describe("relay transport", () => {
   it.effect("follows the gateway's reports for a relay route until unmounted", () =>
     Effect.gen(function* () {
-      const reports: Array<(via: RelayTransport | undefined) => void> = [];
+      const reports: Array<(via: RelayTransport | undefined, peerIp?: string) => void> = [];
       const gateway = Context.get(
         yield* Layer.build(
           layerRelayGateway({
@@ -517,7 +520,7 @@ describe("relay transport", () => {
       const relayAddress = relayHttpBaseUrl(relayPublicKey(new Uint8Array(32).fill(7)));
       const transport = atoms.relayRouteTransportAtom(routeTo("relay", relayAddress));
       const seen: Array<RelayTransport | undefined> = [];
-      const unmount = registry.subscribe(transport, (value) => seen.push(value), {
+      const unmount = registry.subscribe(transport, (value) => seen.push(value?.via), {
         immediate: true,
       });
       registry.mount(atoms.relayRouteTransportAtom(directRoute("lan")));

@@ -115,7 +115,12 @@ pub enum Event {
     #[serde(rename = "dial.ready")]
     DialReady { id: String, origin: String },
     #[serde(rename = "dial.path")]
-    DialPath { id: String, via: Option<Via> },
+    DialPath {
+        id: String,
+        via: Option<Via>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        peer_ip: Option<std::net::IpAddr>,
+    },
     #[serde(rename = "dial.closed")]
     DialClosed { id: String },
     #[serde(rename = "pair.words")]
@@ -194,9 +199,13 @@ mod tests {
         let json = serde_json::to_string(&Event::DialPath {
             id: "a".into(),
             via: Some(Via::Direct),
+            peer_ip: Some("192.168.1.8".parse().unwrap()),
         })
         .unwrap();
-        assert_eq!(json, r#"{"type":"dial.path","id":"a","via":"direct"}"#);
+        assert_eq!(
+            json,
+            r#"{"type":"dial.path","id":"a","via":"direct","peerIp":"192.168.1.8"}"#
+        );
         let json = serde_json::to_string(&Event::PairFailed {
             id: "p".into(),
             reason: JoinFailure::NotFound,

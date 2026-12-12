@@ -239,7 +239,7 @@ it.effect.each([undefined, "wss://custom.example.test/relay"])(
       const route = relayRoute(relayUrl);
       const gateway = RelayGateway.of({
         available: true,
-        via: () => undefined,
+        path: () => undefined,
         subscribe: () => () => {},
         lease: (address, url) => {
           expect(address).toBe(relayEndpoint);
@@ -302,7 +302,7 @@ it.effect.each(["latency", "route"] as const)(
       const fiber = yield* probe.pipe(
         Effect.provideService(RelayGateway, {
           available: true,
-          via: () => undefined,
+          path: () => undefined,
           subscribe: () => () => {},
           lease: () => ({ prepare: resolve, retain: () => {}, close: async () => {} }),
           resolve,

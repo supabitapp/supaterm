@@ -296,7 +296,7 @@ function RouteRow(props: {
   const gt = useGT();
   const { route, lifted, offset } = props;
   const label = connectionRouteLabelText(route, messages);
-  const via = useAtomValue(environmentSession.relayRouteTransportAtom(route));
+  const via = useAtomValue(environmentSession.relayRouteTransportAtom(route))?.via;
   const address = connectionRouteAddress(route, via);
   // A route a connect skips has no speed worth measuring.
   const measured = useAtomValue(

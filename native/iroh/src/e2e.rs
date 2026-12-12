@@ -245,7 +245,17 @@ async fn a_request_through_the_doorway_reaches_the_ingress_as_one_named_client()
     assert!(!head.to_ascii_lowercase().contains("cookie"), "{head}");
 
     let path = client.next("dial.path").await;
-    assert!(path["via"].is_string(), "{path}");
+    match path["via"].as_str() {
+        Some("direct") => assert!(
+            path["peerIp"]
+                .as_str()
+                .unwrap()
+                .parse::<std::net::IpAddr>()
+                .is_ok()
+        ),
+        Some("relay") => assert!(path.get("peerIp").is_none()),
+        _ => panic!("unexpected path: {path}"),
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]

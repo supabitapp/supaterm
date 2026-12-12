@@ -1,5 +1,5 @@
 use std::{
-    net::Ipv4Addr,
+    net::{IpAddr, Ipv4Addr},
     sync::{Arc, Mutex as StdMutex},
     time::{Duration, Instant},
 };
@@ -52,7 +52,7 @@ impl Failure {
     }
 }
 
-type PathListener = Arc<dyn Fn(Option<Via>) + Send + Sync>;
+type PathListener = Arc<dyn Fn(Option<Via>, Option<IpAddr>) + Send + Sync>;
 
 #[derive(Default)]
 struct Session {
@@ -91,7 +91,7 @@ pub async fn open(
     endpoint: Endpoint,
     target: EndpointAddr,
     preferred_port: Option<u16>,
-    on_path: impl Fn(Option<Via>) + Send + Sync + 'static,
+    on_path: impl Fn(Option<Via>, Option<IpAddr>) + Send + Sync + 'static,
 ) -> std::io::Result<Doorway> {
     let bind = |port| TcpListener::bind((Ipv4Addr::LOCALHOST, port));
     let listener = match bind(preferred_port.unwrap_or(0)).await {
@@ -184,17 +184,15 @@ impl Shared {
 
 async fn watch_path(conn: Connection, on_path: PathListener) {
     let mut paths = conn.paths_stream();
-    let mut reported = None;
+    let mut reported = (None, None);
     while let Some(path) = paths
-        .wait_any(|path| {
-            path.is_selected() && path_via(path).0.is_some_and(|via| Some(via) != reported)
-        })
+        .wait_any(|path| path.is_selected() && path_via(path) != reported)
         .await
     {
-        reported = path_via(&path).0;
-        on_path(reported);
+        reported = path_via(&path);
+        on_path(reported.0, reported.1.map(|addr| addr.ip().to_canonical()));
     }
-    on_path(None);
+    on_path(None, None);
 }
 
 async fn handle(mut socket: TcpStream, shared: Arc<Shared>) {

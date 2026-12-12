@@ -64,6 +64,7 @@ export function ConnectionEnvironmentRow(props: {
   const {
     serverConfig,
     address: connectionAddress,
+    peerIp,
     unsupported,
     enabled,
     canRetry,
@@ -149,6 +150,11 @@ export function ConnectionEnvironmentRow(props: {
           {connectionAddress.trim() ? (
             <Text className="text-xs text-foreground-muted" numberOfLines={1}>
               {connectionAddress}
+            </Text>
+          ) : null}
+          {props.expanded && peerIp ? (
+            <Text className="text-xs text-foreground-muted" selectable>
+              {peerIp}
             </Text>
           ) : null}
           {diagnosis ? (

@@ -106,6 +106,14 @@ const virtualInterface = (address: string, mac = "02:42:ac:11:00:01") => [
 ];
 
 describe("resolveBoundEndpoints", () => {
+  it("identifies only advertised sockets on a Tailscale interface", () => {
+    expect(
+      DirectEndpoints.advertisedTailscaleIps(
+        ["192.168.1.10:80", "100.101.102.103:1234", "100.101.102.104:80"],
+        INTERFACES,
+      ),
+    ).toEqual(["100.101.102.103"]);
+  });
   it("lists every external IPv4 address for a wildcard bind, tagging the tailnet one", () => {
     expect(
       resolveBoundEndpoints({

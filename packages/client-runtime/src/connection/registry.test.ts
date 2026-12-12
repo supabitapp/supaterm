@@ -1054,7 +1054,7 @@ describe("EnvironmentRegistry", () => {
             RelayGateway,
             RelayGateway.of({
               available: true,
-              via: () => undefined,
+              path: () => undefined,
               subscribe: () => () => {},
               lease: () => {
                 throw new Error("Unexpected pairing lease");
@@ -1927,7 +1927,7 @@ it.effect(
         Effect.provide(harness.layer),
         Effect.provideService(RelayGateway, {
           available: true,
-          via: () => undefined,
+          path: () => undefined,
           subscribe: () => () => {},
           lease: () => {
             throw new Error("Unexpected pairing lease");
@@ -1997,7 +1997,7 @@ it.effect("keeps what the relay route knows of its host in step with the live ho
       Effect.provide(harness.layer),
       Effect.provideService(RelayGateway, {
         available: true,
-        via: () => undefined,
+        path: () => undefined,
         subscribe: () => () => {},
         lease: () => {
           throw new Error("Unexpected pairing lease");

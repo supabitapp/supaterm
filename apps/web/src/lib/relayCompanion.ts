@@ -4,7 +4,7 @@ import {
   canonicalRelayAddress,
 } from "@supaterm/shared/relay/protocol";
 import { RelayCompanionReply, type RelayCompanionRequest } from "@supaterm/contracts";
-import type { RelayVia, TransportChoice } from "@supaterm/shared/relay/loopbackPool";
+import type { RelayReport, TransportChoice } from "@supaterm/shared/relay/loopbackPool";
 import { after } from "@supaterm/shared/relay/timer";
 import * as Schema from "effect/Schema";
 
@@ -18,10 +18,8 @@ export function isRelayCompanion(): boolean {
   );
 }
 
-type Report = (via: RelayVia | undefined) => void;
-
 interface Pending {
-  readonly report?: Report | undefined;
+  readonly report?: RelayReport | undefined;
   readonly action: "open" | "close";
   readonly address: string;
   /** A try of the new transport, which leaves the origin in use valid until it answers. */
@@ -33,7 +31,10 @@ export function createRelayCompanionControl() {
   let socket: WebSocket | undefined;
   let connected: Promise<WebSocket> | undefined;
   let disposed = false;
-  const origins = new Map<string, { id: string; origin: string; report: Report | undefined }>();
+  const origins = new Map<
+    string,
+    { id: string; origin: string; report: RelayReport | undefined }
+  >();
   const candidates = new Map<string, string>();
   const pending = new Map<string, Pending>();
   let sequence = 0;
@@ -79,7 +80,7 @@ export function createRelayCompanionControl() {
           const reply = decodeReply(String(event.data));
           if ("via" in reply) {
             const active = origins.get(reply.address);
-            if (active?.id === reply.id) active.report?.(reply.via ?? undefined);
+            if (active?.id === reply.id) active.report?.(reply.via ?? undefined, reply.peerIp);
             return;
           }
           const request = pending.get(reply.id);
@@ -114,7 +115,7 @@ export function createRelayCompanionControl() {
       // transport a connection that is about to open gets.
       newTransport: Pick<typeof RelayCompanionRequest.Type, "iroh"> & {
         readonly choosing?: TransportChoice;
-        readonly report?: Report;
+        readonly report?: RelayReport;
       } = {},
     ) {
       if (disposed) throw new Error("The local relay companion is closed.");

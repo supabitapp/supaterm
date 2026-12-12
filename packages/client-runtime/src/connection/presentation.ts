@@ -1,5 +1,5 @@
 import type { EnvironmentId, ServerConfig } from "@supaterm/contracts";
-import type { RelayVia } from "@supaterm/shared/relay/loopbackPool";
+import type { RelayPath } from "@supaterm/shared/relay/loopbackPool";
 import { relayName } from "@supaterm/shared/relay/name";
 import { isLocalLoopbackHost } from "@supaterm/shared/hostClassification";
 import * as Option from "effect/Option";
@@ -8,6 +8,7 @@ import { type MarkedText, resolveMarkedText } from "../errors/translatable.ts";
 import type { ConnectionCatalogEntry, ConnectionRoute } from "./catalog.ts";
 import type { ConnectionTarget, SupervisorConnectionState } from "./model.ts";
 import {
+  directAddressKind,
   connectionRouteAddress,
   connectionRouteKind,
   relayPathIsDirect,
@@ -231,48 +232,62 @@ export function distinctRelayLabels(entries: Iterable<ConnectionCatalogEntry>) {
 
 export function relayPathLabel(
   route: ConnectionRoute,
-  via: RelayVia | undefined,
+  transport: RelayPath | undefined,
   latency: ConnectionRouteLatency | null,
   resolve: M = mFallback,
+  tailscaleIps?: ReadonlyArray<string>,
 ): string {
+  const via = transport?.via;
   const path =
     via === undefined
       ? connectionRouteLabelText(route, resolve)
       : relayPathIsDirect(via)
         ? resolve(msg({ context: "route connects straight to the host" })`Direct`)
         : resolve(msg({ context: "connection goes through a relay server" })`Relayed`);
-  return latency?.status === "reachable"
-    ? `${path} · ${connectionRouteLatencyLabel(latency, resolve)}`
-    : path;
+  const ip = transport?.peerIp;
+  const kind = ip && directAddressKind(ip, tailscaleIps?.includes(ip));
+  const network = kind === "tailnet" ? "Tailscale" : kind === "lan" ? "LAN" : null;
+  const timing =
+    latency?.status === "reachable" ? connectionRouteLatencyLabel(latency, resolve) : null;
+  return [path, network, timing].filter(Boolean).join(" · ");
 }
 
-export function environmentConnectionAddress(
+export function environmentConnectionDetails(
   input: {
     readonly entry: ConnectionCatalogEntry;
     readonly connectionState: EnvironmentConnectionPhase;
     readonly connectedTarget?: ConnectionTarget | null;
-    readonly relayVia?: (route: ConnectionRoute) => RelayVia | undefined;
+    readonly relayPath?: (route: ConnectionRoute) => RelayPath | undefined;
+    readonly tailscaleIps?: ReadonlyArray<string> | undefined;
     readonly relayLatency?: (route: ConnectionRoute) => ConnectionRouteLatency | null;
   },
   resolve: M = mFallback,
-): string | null {
+): { address: string | null; peerIp?: string | undefined } {
   if (input.entry.enabled && input.connectionState === "connected" && input.connectedTarget) {
     const route = routeForTarget(connectionRoutes(input.entry), input.connectedTarget);
     if (route !== undefined) {
       if (connectionRouteKind(route) === "relay") {
-        return relayPathLabel(
-          route,
-          input.relayVia?.(route),
-          input.relayLatency?.(route) ?? null,
-          resolve,
-        );
+        const path = input.relayPath?.(route);
+        return {
+          peerIp: path?.peerIp,
+          address: relayPathLabel(
+            route,
+            path,
+            input.relayLatency?.(route) ?? null,
+            resolve,
+            input.tailscaleIps,
+          ),
+        };
       }
       const label = connectionRouteLabelText(route, resolve);
       const address = connectionRouteAddress(route);
-      return address === null ? label : `${label} · ${address}`;
+      return { address: address === null ? label : `${label} · ${address}` };
     }
   }
-  return connectionRouteKind(input.entry) === "relay"
-    ? connectionRouteLabelText(input.entry, resolve)
-    : connectionCatalogDisplayUrl(input.entry);
+  return {
+    address:
+      connectionRouteKind(input.entry) === "relay"
+        ? connectionRouteLabelText(input.entry, resolve)
+        : connectionCatalogDisplayUrl(input.entry),
+  };
 }

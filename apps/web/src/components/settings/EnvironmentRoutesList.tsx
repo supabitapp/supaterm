@@ -194,7 +194,7 @@ function SortableRouteRow({
   const messages = useMessages();
   const id = connectionRouteId(route.target);
   const label = connectionRouteLabelText(route, messages);
-  const transport = useAtomValue(environmentSession.relayRouteTransportAtom(route));
+  const transport = useAtomValue(environmentSession.relayRouteTransportAtom(route))?.via;
   const address = connectionRouteAddress(route, transport);
   // A route a connect skips has no speed worth measuring.
   const measured = useAtomValue(

@@ -28,7 +28,8 @@ import {
 } from "../connection/routeLatency.ts";
 import { connectionRouteId, relayRouteIdentity } from "../connection/routes.ts";
 import type { PreparedConnection } from "../connection/model.ts";
-import { RelayGateway, type RelayTransport } from "../relay/gateway.ts";
+import type { RelayPath } from "@supaterm/shared/relay/loopbackPool";
+import { RelayGateway } from "../relay/gateway.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 import {
   RemoteEnvironmentAuthUndeclaredStatusError,
@@ -353,16 +354,16 @@ function makeEnvironmentSessionAtoms<R, E>(
 
   const relayGatewayAtom = runtime.atom(Effect.serviceOption(RelayGateway));
   const relayTransportAtom = Atom.family((identity: string) =>
-    Atom.make((get): RelayTransport | undefined => {
+    Atom.make((get): RelayPath | undefined => {
       const gateway = Option.getOrUndefined(
         Option.flatten(AsyncResult.value(get(relayGatewayAtom))),
       );
       if (gateway === undefined) return undefined;
-      get.addFinalizer(gateway.subscribe(() => get.setSelf(gateway.via(identity))));
-      return gateway.via(identity);
+      get.addFinalizer(gateway.subscribe(() => get.setSelf(gateway.path(identity))));
+      return gateway.path(identity);
     }).pipe(Atom.withLabel(`relay-transport:${identity}`)),
   );
-  const noRelayTransportAtom = Atom.make<RelayTransport | undefined>(undefined).pipe(
+  const noRelayTransportAtom = Atom.make<RelayPath | undefined>(undefined).pipe(
     Atom.withLabel("relay-transport:none"),
   );
   const relayRouteTransportAtom = (route: ConnectionRoute) => {

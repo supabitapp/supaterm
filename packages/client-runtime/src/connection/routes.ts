@@ -219,7 +219,7 @@ function labelledTailscale(route: ConnectionRoute): boolean {
   return profile?._tag === "BearerConnectionProfile" && profile.network === "tailscale";
 }
 
-function directAddressKind(hostname: string, tailscale = false): ConnectionRouteKind {
+export function directAddressKind(hostname: string, tailscale = false): ConnectionRouteKind {
   if (isLocalLoopbackHost(hostname)) return "loopback";
   if (isTailnetHost(hostname) || (tailscale && isTailnetAddress(hostname))) return "tailnet";
   if (isSharedAddressSpaceHost(hostname)) return "vpn";

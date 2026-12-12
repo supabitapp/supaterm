@@ -228,6 +228,7 @@ export const RelayCompanionPath = Schema.Struct({
   id: Schema.String,
   address: Schema.String,
   via: Schema.NullOr(Schema.Literals(["relay", "direct", "iroh-relay", "iroh-direct"])),
+  peerIp: Schema.optionalKey(Schema.String),
 });
 
 export const RelayCompanionReply = Schema.Union([

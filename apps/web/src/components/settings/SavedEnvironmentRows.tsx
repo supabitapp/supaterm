@@ -40,7 +40,7 @@ import {
   useConnectionDiagnosis,
 } from "./ConnectionDiagnosisDetails";
 import { EnvironmentRow, environmentTransportLabel } from "./EnvironmentRow";
-import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
+import { Popover, PopoverCreateHandle, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "../ui/menu";
 import { Switch } from "../ui/switch";
 import { stackedThreadToast, toastManager } from "../ui/toast";
@@ -127,10 +127,25 @@ function useCopyMcpUrl() {
   });
 }
 
-function RelayPath({ route }: { readonly route: ConnectionRoute }) {
-  const via = useAtomValue(environmentSession.relayRouteTransportAtom(route));
+function RelayPath({
+  route,
+  tailscaleIps,
+  details,
+}: {
+  readonly route: ConnectionRoute;
+  readonly tailscaleIps: ReadonlyArray<string> | undefined;
+  readonly details?: boolean;
+}) {
+  const path = useAtomValue(environmentSession.relayRouteTransportAtom(route));
   const latency = useAtomValue(environmentSession.routeLatencyAtoms(route, true).latencyAtom);
-  return relayPathLabel(route, via, latency, useMessages());
+  const label = relayPathLabel(route, path, latency, useMessages(), tailscaleIps);
+  if (!details || !path?.peerIp) return label;
+  return (
+    <>
+      {label}
+      <span className="block font-mono select-text">{path.peerIp}</span>
+    </>
+  );
 }
 
 export function SavedBackendListRow({
@@ -144,6 +159,7 @@ export function SavedBackendListRow({
 }: SavedBackendListRowProps) {
   const messages = useMessages();
   const gt = useGT();
+  const [statusPopover] = useState(PopoverCreateHandle);
   const [renameOpen, setRenameOpen] = useState(false);
   const [routesOpen, setRoutesOpen] = useState(false);
   const [permissionsOpen, setPermissionsOpen] = useState(false);
@@ -206,7 +222,11 @@ export function SavedBackendListRow({
     versionMismatch !== null &&
     (serverUpdateState.status === "idle" || serverUpdateState.status === "failed");
 
-  const statusTooltip = `${transport}\n${
+  const path =
+    relay && activeRoute
+      ? { route: activeRoute, tailscaleIps: environment.serverConfig?.irohEndpoints?.tailscaleIps }
+      : null;
+  const statusTooltip = `${
     unsupported
       ? (connectionErrorText(environment.connection, messages) ??
         connectionStatusText(environment.connection, messages))
@@ -225,7 +245,7 @@ export function SavedBackendListRow({
       label={displayLabel}
       dimmed={!enabled}
       status={
-        <Popover>
+        <Popover handle={statusPopover}>
           <PopoverTrigger render={<InlineButton tone="muted" />}>
             <span
               className={cn(
@@ -238,14 +258,27 @@ export function SavedBackendListRow({
             </span>
           </PopoverTrigger>
           <PopoverPopup side="bottom" align="start">
-            <p className="max-w-80 text-xs wrap-anywhere whitespace-pre-wrap">{statusTooltip}</p>
+            <div className="max-w-80 text-xs wrap-anywhere">
+              {path ? <RelayPath {...path} details /> : transport}
+              <p className="text-muted-foreground whitespace-pre-wrap">{statusTooltip}</p>
+            </div>
           </PopoverPopup>
         </Popover>
       }
       subtitle={
         <span className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5">
           <span className="min-w-0 truncate">
-            {relay && activeRoute ? <RelayPath route={activeRoute} /> : transport}
+            {path ? (
+              <PopoverTrigger
+                handle={statusPopover}
+                openOnHover
+                render={<InlineButton tone="muted" />}
+              >
+                <RelayPath {...path} />
+              </PopoverTrigger>
+            ) : (
+              transport
+            )}
           </span>
           {enabled && versionMismatch ? (
             <span className="max-w-full truncate font-mono text-2xs">{serverVersion}</span>

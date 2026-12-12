@@ -7,7 +7,7 @@ import { openPreferredDoorway } from "@supaterm/shared/iroh/doorway";
 import {
   createLoopbackRelayPool,
   type LoopbackRelayOptions,
-  type RelayVia,
+  type RelayPath,
 } from "@supaterm/shared/relay/loopbackPool";
 import { canonicalRelayAddress } from "@supaterm/shared/relay/protocol";
 import type { TunnelVia } from "@supaterm/shared/relay/tunnel";
@@ -54,13 +54,13 @@ export const make = Effect.fn("DesktopRelayGateway.make")(function* (
   const runPromise = Effect.runPromiseWith(context);
   const helper = yield* DesktopIrohHelper;
   const listeners = new Set<(change: DesktopRelayViaChange) => Effect.Effect<void>>();
-  const publish = (address: string, via: RelayVia | undefined) => {
-    for (const listener of listeners) runFork(listener({ address, via: via ?? null }));
+  const publish = (address: string, path: RelayPath | undefined) => {
+    for (const listener of listeners) runFork(listener({ address, via: null, ...path }));
   };
   const dial = async (
     address: string,
     route: IrohRoute,
-    report: (via: TunnelVia | undefined) => void,
+    report: (via: TunnelVia | undefined, peerIp?: string) => void,
   ) => dialIrohDoorway(await runPromise(helper.start(route.relayUrls)), address, route, report);
   const pool = createLoopbackRelayPool({
     limit: 64,
@@ -100,7 +100,7 @@ export const make = Effect.fn("DesktopRelayGateway.make")(function* (
         // Every window shares one tunnel, so a window that starts one already up
         // (another window's, or its own before a reload) would otherwise never learn its transport.
         Effect.tap(() =>
-          Effect.sync(() => publish(canonicalRelayAddress(address) ?? address, pool.via(address))),
+          Effect.sync(() => publish(canonicalRelayAddress(address) ?? address, pool.path(address))),
         ),
       ),
   );

@@ -1,6 +1,7 @@
 import {
   type ConnectionTarget,
   connectionAddressLabel,
+  connectionRouteKind,
   routeForTarget,
   routeHttpBaseUrl,
   connectionRouteLabelText,
@@ -59,9 +60,11 @@ export function environmentTransportLabel(
   if (thisMachine !== null) return thisMachine;
   const { entry } = environment;
   const routes = connectionRoutes(entry);
-  if (routes.length > 1 && activeTarget !== null) {
+  if (activeTarget !== null) {
     const active = routeForTarget(routes, activeTarget);
-    if (active !== undefined) {
+    if (active && connectionRouteKind(active) === "relay")
+      return connectionRouteLabelText(active, resolve);
+    if (active !== undefined && routes.length > 1) {
       const address = routeHttpBaseUrl(active);
       return address === null
         ? resolve(msg`via ${{ route: connectionRouteLabelText(active, resolve) }}`)

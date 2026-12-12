@@ -410,28 +410,28 @@ it.effect("publishes each endpoint's reported transport and clears it on release
         notified++;
       });
       yield* Effect.promise(() => gateway.resolve(address));
-      expect(gateway.via(address)).toBeUndefined();
+      expect(gateway.path(address)).toBeUndefined();
       const report = reports[0]!;
       report("direct");
       report("direct");
-      expect(gateway.via(address + "/")).toBe("direct");
+      expect(gateway.path(address + "/")?.via).toBe("direct");
       expect(notified).toBe(1);
       report("relay");
-      expect(gateway.via(address)).toBe("relay");
+      expect(gateway.path(address)?.via).toBe("relay");
       expect(notified).toBe(2);
 
       yield* Effect.promise(() => gateway.release(address));
-      expect(gateway.via(address)).toBeUndefined();
+      expect(gateway.path(address)).toBeUndefined();
       expect(notified).toBe(3);
       report("direct");
-      expect(gateway.via(address)).toBeUndefined();
+      expect(gateway.path(address)).toBeUndefined();
 
       yield* Effect.promise(() => gateway.resolve(address));
       reports[1]!("direct");
       expect(notified).toBe(4);
       unsubscribe();
       reports[1]!("relay");
-      expect(gateway.via(address)).toBe("relay");
+      expect(gateway.path(address)?.via).toBe("relay");
       expect(notified).toBe(4);
     }).pipe(
       Effect.provide(

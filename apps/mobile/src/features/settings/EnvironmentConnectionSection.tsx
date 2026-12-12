@@ -101,6 +101,13 @@ export function EnvironmentConnectionSection(props: {
           tone={failing ? "danger" : "default"}
           meta={
             <>
+              {connection.peerIp ? (
+                <Text textRole="footnote" selectable className="text-foreground-muted">
+                  {connection.address}
+                  {"\n"}
+                  {connection.peerIp}
+                </Text>
+              ) : null}
               {connection.diagnosis && connection.attempt > 0 ? (
                 <Text textRole="footnote" className="text-foreground-muted">
                   {gt`Retrying · attempt ${{ attempt: connection.attempt }}`}

@@ -16,7 +16,7 @@ import * as Dialog from "../../components/ui/Dialog";
 import { m as resolveMessage } from "../../i18n/messages";
 import type { MessageResolver } from "../../i18n/messages";
 import {
-  environmentConnectionAddressAtom,
+  environmentConnectionDetailsAtom,
   environmentPresentations,
 } from "../../state/presentation";
 import type { ConnectedEnvironmentSummary } from "../../state/remote-runtime-types";
@@ -53,7 +53,7 @@ function connectionStatusLabel(
 export function useEnvironmentConnection(environment: ConnectedEnvironmentSummary) {
   const m = useMessages();
   const serverConfig = useAtomValue(serverEnvironment.configValueAtom(environment.environmentId));
-  const liveAddress = useAtomValue(environmentConnectionAddressAtom(environment.environmentId));
+  const details = useAtomValue(environmentConnectionDetailsAtom(environment.environmentId));
   const presentation = useAtomValue(
     environmentPresentations.presentationAtom(environment.environmentId),
   );
@@ -63,7 +63,9 @@ export function useEnvironmentConnection(environment: ConnectedEnvironmentSummar
   return {
     serverConfig,
     address:
-      (SHOWCASE_ENABLED ? null : liveAddress) ?? connectionAddressLabel(environment.displayUrl, m),
+      (SHOWCASE_ENABLED ? null : details?.address) ??
+      connectionAddressLabel(environment.displayUrl, m),
+    peerIp: SHOWCASE_ENABLED ? undefined : details?.peerIp,
     unsupported,
     enabled,
     canRetry: presentation !== null && hasSavedBearerRoute(presentation.entry),

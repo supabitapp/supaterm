@@ -142,7 +142,7 @@ it("publishes each address's transport until its endpoint closes", async () => {
       reports.set(identity, report);
       return { origin: "http://127.0.0.1:40000", close: async () => {} };
     },
-    onVia: (identity, via) => published.push([identity, via]),
+    onVia: (identity, path) => published.push([identity, path?.via]),
   });
   try {
     await pool.acquire(address, "desktop", relayA);
@@ -155,7 +155,7 @@ it("publishes each address's transport until its endpoint closes", async () => {
     });
     report("direct");
     reports.get(otherAddress)!("relay");
-    expect(pool.via(address + "/")).toBe("direct");
+    expect(pool.path(address + "/")?.via).toBe("direct");
     report(undefined);
     report("relay");
     await pool.release(address, "browser");
@@ -169,8 +169,8 @@ it("publishes each address's transport until its endpoint closes", async () => {
       [address, "relay"],
       [address, undefined],
     ]);
-    expect(pool.via(address)).toBeUndefined();
-    expect(pool.via(otherAddress)).toBe("relay");
+    expect(pool.path(address)).toBeUndefined();
+    expect(pool.path(otherAddress)?.via).toBe("relay");
   } finally {
     await pool.dispose();
   }

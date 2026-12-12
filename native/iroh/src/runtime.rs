@@ -220,10 +220,11 @@ impl Runtime {
                     .await;
                 let emit = self.emit.clone();
                 let dial = id.clone();
-                let doorway = doorway::open(dialer.endpoint, target, port, move |via| {
+                let doorway = doorway::open(dialer.endpoint, target, port, move |via, peer_ip| {
                     emit(Event::DialPath {
                         id: dial.clone(),
                         via,
+                        peer_ip,
                     })
                 })
                 .await?;
