@@ -652,24 +652,26 @@ export function AddEnvironmentDialog({
           </div>
         </DialogPanel>
         <DialogFooter variant="bare">
-          <Button
-            variant="ghost-muted"
-            className="mr-auto"
-            disabled={isAddingSavedBackend}
-            onClick={() => changeMode(mode === "pair" ? "manual" : "pair")}
-          >
-            {mode === "pair" ? (
-              <>
-                <T>Advanced</T>
-                <ChevronRightIcon aria-hidden />
-              </>
-            ) : (
-              <>
-                <ChevronLeftIcon aria-hidden />
-                <T>Back to pairing</T>
-              </>
-            )}
-          </Button>
+          {mode !== "pair" || typeof invitation.value === "string" ? (
+            <Button
+              variant="ghost-muted"
+              className="mr-auto"
+              disabled={isAddingSavedBackend}
+              onClick={() => changeMode(mode === "pair" ? "manual" : "pair")}
+            >
+              {mode === "pair" ? (
+                <>
+                  <T>Advanced</T>
+                  <ChevronRightIcon aria-hidden />
+                </>
+              ) : (
+                <>
+                  <ChevronLeftIcon aria-hidden />
+                  <T>Back to pairing</T>
+                </>
+              )}
+            </Button>
+          ) : null}
           <Button disabled={submitDisabled} onClick={() => void handleAddSavedBackend()}>
             {isAddingSavedBackend ? gt`Adding…` : routeTarget ? gt`Add route` : gt`Add environment`}
           </Button>

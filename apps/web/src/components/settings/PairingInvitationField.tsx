@@ -3,6 +3,7 @@ import { PAIRING_WORDS_FAILURE_MESSAGES } from "@supaterm/client-runtime/pairing
 import { joinPairingWords, pairingWordsIn } from "../../connection/pairingWords";
 import { m } from "../../i18n/messages";
 import { XIcon } from "@supaterm/icons";
+import { looksLikePairingWords } from "@supaterm/shared/iroh/protocol";
 import { relayName } from "@supaterm/shared/relay/name";
 import { useGT } from "gt-react";
 import { type KeyboardEventHandler, useId, useRef, useState } from "react";
@@ -82,6 +83,7 @@ export function PairingInvitationField({
           autoFocus
           size="comfortable"
           aria-invalid={invalid}
+          aria-readonly={pasted}
           aria-describedby={describedBy}
           autoCapitalize="none"
           autoComplete="off"
@@ -97,14 +99,11 @@ export function PairingInvitationField({
             const invitation = parsePairingUrlFields(text, window.location.origin);
             if (!invitation && !pasted) return;
             event.preventDefault();
-            onChange(invitation ?? text);
+            if (invitation) onChange(invitation);
+            else if (wordsSupported && looksLikePairingWords(text)) onChange(text);
           }}
           onChange={(event) => {
-            onChange(
-              pasted && event.nativeEvent instanceof InputEvent
-                ? (event.nativeEvent.data ?? "")
-                : event.currentTarget.value,
-            );
+            if (!pasted) onChange(event.currentTarget.value);
           }}
           onKeyDown={(event) => {
             if (pasted && (event.key === "Backspace" || event.key === "Delete")) {

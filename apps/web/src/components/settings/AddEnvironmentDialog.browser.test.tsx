@@ -207,11 +207,13 @@ describe("AddEnvironmentDialog", () => {
         await userEvent.click(page.getByRole("button", { name: "Clear invitation" }));
         await expect.element(input).toHaveValue("");
         await userEvent.click(advanced());
+        await userEvent.fill(page.getByPlaceholder("PAIRCODE"), "OLD");
         await userEvent.fill(page.getByPlaceholder("http://192.168.1.100:7007"), value);
         await expect.element(input).toHaveValue("cello-owl-wind");
-        await userEvent.click(advanced());
-        await userEvent.fill(page.getByPlaceholder("http://192.168.1.100:7007"), "other.test");
-        await userEvent.click(page.getByRole("button", { name: "Back to pairing" }));
+        await expect.element(advanced()).not.toBeInTheDocument();
+      } else {
+        await userEvent.type(input, "x");
+        await expect.element(input).toHaveValue("cello-owl-wind");
       }
       await userEvent.click(
         page
