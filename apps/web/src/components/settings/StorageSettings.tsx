@@ -30,12 +30,16 @@ import {
   NumberFieldIncrement,
   NumberFieldInput,
 } from "../ui/number-field";
-import { SettingResetButton, SettingsRow, SettingsSection } from "./settingsLayout";
+import {
+  SettingResetButton,
+  SettingsRow,
+  SettingsSearchTarget,
+  SettingsSection,
+} from "./settingsLayout";
 import { DatabaseStorageNotice } from "./DatabaseStorageNotice";
 import { SettingsScopeNotice } from "./SettingsScopeNotice";
 import { FoldedSettingsSection } from "./FoldedSettingsSection";
 import { CleanupResults } from "./StorageCleanupResults";
-import { SettingsGroup } from "./SettingsGroup";
 import type { ScopedSettingsTarget } from "./scopedSettings";
 import { useSettingsScope } from "./SettingsScopeContext";
 import { useSearchableSetting } from "./settingsSearch";
@@ -437,41 +441,40 @@ function CleanupSection() {
     ).finally(() => setPending(false));
   };
   return (
-    <SettingsSection id="storage-cleanup" title={gt`Cleanup`} variant="plain">
-      <SettingsGroup>
-        <SettingsRow
-          {...searchableSetting("storage-delete-now")}
-          description={
-            <span>
-              {!hasRules
-                ? gt`Turn on a cleanup rule to use this.`
-                : summaries.map(({ environment, label, description }) => (
-                    <span key={environment.environmentId} className="block">
-                      {supported.length > 1 ? `${label}: ` : ""}
-                      {description}
-                    </span>
-                  ))}
-            </span>
-          }
-          control={
-            <InlineConfirmButton
-              size="sm"
-              variant="outline"
-              disabled={pending || !hasRules || !state.some((entry) => entry.allowed)}
-              label={pending ? gt`Deleting…` : gt`Delete now`}
-              confirmLabel={gt`Confirm delete`}
-              tooltip={gt`Run the cleanup rules now`}
-              confirmTooltip={gt`Click again to delete everything the cleanup rules match. Removed worktrees and files can't be restored.`}
-              onConfirm={() => void deleteNow()}
-            />
-          }
-        />
-      </SettingsGroup>
+    <SettingsSection
+      id="storage-cleanup"
+      title={gt`Cleanup`}
+      variant="plain"
+      className="tabular-nums"
+      headerAction={
+        <SettingsSearchTarget id={searchableSetting("storage-delete-now").id}>
+          <InlineConfirmButton
+            size="sm"
+            variant="outline"
+            disabled={pending || !hasRules || !state.some((entry) => entry.allowed)}
+            label={pending ? gt`Deleting…` : gt`Delete now`}
+            confirmLabel={gt`Confirm delete`}
+            tooltip={gt`Run the cleanup rules now`}
+            confirmTooltip={gt`Click again to delete everything the cleanup rules match. Removed worktrees and files can't be restored.`}
+            onConfirm={() => void deleteNow()}
+          />
+        </SettingsSearchTarget>
+      }
+      description={
+        !hasRules
+          ? gt`Turn on a cleanup rule to use this.`
+          : summaries.map(({ environment, label, description }) => (
+              <span key={environment.environmentId} className="block wrap-anywhere">
+                {supported.length > 1 ? `${label}: ` : ""}
+                {description}
+              </span>
+            ))
+      }
+    >
       {lastRuns.length > 0 && (
         <FoldedSettingsSection
           id="storage-cleanup-last-run"
           title={gt`Last run`}
-          headerPlacement="inside"
           summary={lastRunSummary(lastRuns, connectedEnvironments.length, messages)}
         >
           <CleanupResults reports={lastRuns} />
@@ -802,6 +805,7 @@ export function StorageCleanupSections() {
             serverScoped
             control={
               <RetentionControl
+                comfortable
                 label={gt`Delete old browser artifacts`}
                 value={settings.browserArtifactsAfterDays}
                 onChange={(browserArtifactsAfterDays, onFailed) =>
@@ -820,6 +824,7 @@ export function StorageCleanupSections() {
             serverScoped
             control={
               <RetentionControl
+                comfortable
                 label={gt`Delete old rotated logs`}
                 value={settings.logsAfterDays}
                 onChange={(logsAfterDays, onFailed) => update({ logsAfterDays }, { onFailed })}

@@ -2185,6 +2185,7 @@ export function MaintenanceSettingsPanel() {
           }
           control={
             <ScopedSwitch
+              hitArea="comfortable"
               settingKeys={["enableProviderUpdateChecks"]}
               checked={settings.enableProviderUpdateChecks}
               onCheckedChange={(checked) =>
@@ -2223,6 +2224,7 @@ export function MaintenanceSettingsPanel() {
           }
           control={
             <ScopedSwitch
+              hitArea="comfortable"
               settingKeys={["continueThreadsAfterServerUpdate"]}
               checked={settings.continueThreadsAfterServerUpdate}
               disabled={!hasServerTargets}
@@ -2259,6 +2261,7 @@ export function MaintenanceSettingsPanel() {
           }
           control={
             <ScopedSwitch
+              hitArea="comfortable"
               settingKeys={["keepAwakeWhileAgentsWork"]}
               checked={settings.keepAwakeWhileAgentsWork}
               onCheckedChange={(checked) =>
@@ -2272,7 +2275,7 @@ export function MaintenanceSettingsPanel() {
 
       <StorageCleanupSections />
 
-      <SettingsSection id="diagnostics-section" title={gt`Diagnostics`}>
+      <SettingsSection id="diagnostics-section" title={gt`Diagnostics`} hideTitle>
         <SettingsRow
           {...searchableSetting("diagnostics")}
           description={gt`Inspect processes, resource use, and logs.`}
