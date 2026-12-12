@@ -16,6 +16,7 @@ import { transportChoice } from "@supaterm/shared/relay/loopbackPool";
 
 const decodeInput = Schema.decodeUnknownEffect(Schema.fromJsonString(RelayCompanionRequest));
 const encodeReply = Schema.encodeEffect(Schema.fromJsonString(RelayCompanionReply));
+const loopbackEncodings = new Set(["br"] as const);
 
 class CompanionControlError extends Schema.TaggedError<CompanionControlError>()(
   "CompanionControlError",
@@ -134,7 +135,11 @@ export function layer(staticDir: string) {
               },
             );
           }
-          const response = yield* webAssetResponse(assets, { ...asset, storedPath: entry });
+          const response = yield* webAssetResponse(
+            assets,
+            { ...asset, storedPath: entry },
+            loopbackEncodings,
+          );
           return response
             ? HttpServerResponse.setHeader(response, "x-content-type-options", "nosniff")
             : HttpServerResponse.empty({ status: 404 });

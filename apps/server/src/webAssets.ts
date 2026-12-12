@@ -100,6 +100,7 @@ function selectEncoding(
 export const webAssetResponse = Effect.fn("webAssetResponse")(function* (
   assets: WebAssets,
   { relativePath, storedPath, originalSize }: ReturnType<WebAssets["resolve"]>,
+  encodings?: ReadonlySet<HttpPlatform.CompressionAlgorithm>,
 ) {
   const request = yield* HttpServerRequest.HttpServerRequest;
   const fs = yield* FileSystem.FileSystem;
@@ -134,7 +135,7 @@ export const webAssetResponse = Effect.fn("webAssetResponse")(function* (
   const encoding =
     originalSize === undefined
       ? "identity"
-      : selectEncoding(request.headers["accept-encoding"], compression.algorithms);
+      : selectEncoding(request.headers["accept-encoding"], encodings ?? compression.algorithms);
   if (!encoding)
     return HttpServerResponse.empty({ status: 406, headers: { Vary: "Accept-Encoding" } });
   if (originalSize !== undefined) headers.Vary = "Accept-Encoding";

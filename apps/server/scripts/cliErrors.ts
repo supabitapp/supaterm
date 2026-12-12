@@ -36,6 +36,15 @@ export class ServerCliDevelopmentIconTargetMissingError extends Schema.TaggedErr
   }
 }
 
+export class ServerCliManifestEntryMissingError extends Schema.TaggedError<ServerCliManifestEntryMissingError>()(
+  "ServerCliManifestEntryMissingError",
+  { key: Schema.String },
+) {
+  override get message(): string {
+    return `Cannot precompress web assets. The Vite manifest is missing the startup entry ${this.key}.`;
+  }
+}
+
 export class ServerCliBuildAssetMissingError extends Schema.TaggedError<ServerCliBuildAssetMissingError>()(
   "ServerCliBuildAssetMissingError",
   {

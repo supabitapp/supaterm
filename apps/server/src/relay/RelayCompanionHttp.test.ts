@@ -73,7 +73,7 @@ it.effect("serves the standalone shell while rejecting foreign Hosts and escapin
     expect(response.headers["cache-control"]).toBe("no-store");
     expect(yield* response.text).toContain('name="supaterm-relay-companion"');
     expect((yield* client.get("/app.js")).status).toBe(200);
-    for (const encoding of ["identity", "br"]) {
+    for (const encoding of ["identity", "br", "gzip, deflate"]) {
       const worker = yield* client.get("/worker.js", { headers: { "accept-encoding": encoding } });
       expect(worker.headers["content-type"]).toContain("javascript");
       expect(worker.headers["content-encoding"]).toBe(encoding === "br" ? "br" : undefined);

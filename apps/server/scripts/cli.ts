@@ -29,6 +29,7 @@ import {
   ServerCliDevelopmentIconSourceMissingError,
   ServerCliDevelopmentIconTargetMissingError,
   ServerCliExecutableImportError,
+  ServerCliManifestEntryMissingError,
 } from "./cliErrors.ts";
 import { SEA_NODE_VERSION } from "./seaNodeVersion.ts";
 
@@ -87,7 +88,7 @@ const precompressWebAssets = Effect.fn("precompressWebAssets")(function* (root: 
   const entries = ["index.html", "src/main.tsx"];
   for (const key of entries) {
     const chunk = manifest[key];
-    if (!chunk) return yield* new ServerCliBuildAssetMissingError({ assetPath: key });
+    if (!chunk) return yield* new ServerCliManifestEntryMissingError({ key });
     if (startup.has(chunk.file)) continue;
     startup.add(chunk.file);
     entries.push(...(chunk.imports ?? []));
