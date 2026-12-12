@@ -69,7 +69,7 @@ export function SettingsProjectGroupingRouteScreen() {
         contentInsetAdjustmentBehavior="automatic"
         showsVerticalScrollIndicator={false}
         className="flex-1"
-        contentContainerClassName="gap-3 px-5 pt-4"
+        contentContainerClassName="gap-6 px-5 pt-4"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
         <LanguageSettingsSection />
@@ -150,7 +150,7 @@ function ThreadGroupsBetaSection() {
           );
         })}
       </SettingsSection>
-      <Text className="px-2 text-sm text-foreground-muted">
+      <Text className="px-4 text-sm text-foreground-muted">
         {gt`Keep a machine's related threads together in the thread list, with threads from other projects and machines. Its agents can read and change groups. Each machine has its own setting. Create and edit groups on web or desktop.`}
       </Text>
     </View>

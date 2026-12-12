@@ -600,6 +600,8 @@ function AdaptiveWorkspaceLayoutContent(
 
   const compactAndroidSettings =
     Platform.OS === "android" && androidSettingsOpen && !layout.usesSplitView;
+  const showFloatingWorkspaceTabs =
+    floatingTabsEnabled && (compactAndroidSettings || (layout.usesSplitView && workspacePage));
   const handleStartNewTask = () => {
     const requestId = uuidv4();
     void readStartNewTaskDestination(requestId).then((destination) => {
@@ -1055,12 +1057,10 @@ function AdaptiveWorkspaceLayoutContent(
                 }
               >
                 <AndroidHomeFabLayout
-                  disabled={!(compactAndroidSettings || (layout.usesSplitView && workspacePage))}
+                  disabled={!showFloatingWorkspaceTabs}
                   sidebar={layout.usesSplitView}
                   paneWidth={layout.usesSplitView ? (layout.listPaneWidth ?? undefined) : undefined}
-                  reserveSafeAreaBottom={
-                    compactAndroidSettings || (layout.usesSplitView && workspacePage)
-                  }
+                  reserveSafeAreaBottom
                   onStartNewTask={handleStartNewTask}
                 >
                   <View className="flex-1">
@@ -1070,8 +1070,7 @@ function AdaptiveWorkspaceLayoutContent(
                   </View>
                 </AndroidHomeFabLayout>
               </SafeAreaInsetsContext>
-              {floatingTabsEnabled &&
-              (compactAndroidSettings || (layout.usesSplitView && workspacePage)) ? (
+              {showFloatingWorkspaceTabs ? (
                 <FloatingWorkspaceTabs
                   paneWidth={layout.usesSplitView ? (layout.listPaneWidth ?? undefined) : undefined}
                   fillWidth={compactAndroidSettings}

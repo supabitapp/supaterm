@@ -23,6 +23,7 @@ import { useState, type ReactNode } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { MOBILE_SHAPE } from "../../lib/designTokens";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
@@ -157,10 +158,8 @@ function PictureChoice(props: {
       accessibilityState={{ checked: props.selected, disabled: props.disabled }}
       disabled={props.disabled}
       onPress={props.onPress}
-      className={cn(
-        "flex-1 justify-between gap-3 rounded-[22px] border-2 bg-grouped-card p-3 active:opacity-70",
-        props.selected ? "border-primary" : "border-transparent",
-      )}
+      className="flex-1 justify-between gap-3 bg-grouped-card p-3 active:opacity-70"
+      style={{ borderRadius: MOBILE_SHAPE.group.compact }}
     >
       {props.picture}
       <View className="flex-row items-center gap-2 px-0.5">
@@ -171,14 +170,7 @@ function PictureChoice(props: {
         ) : (
           <View className="size-5 rounded-full border-[1.5px] border-foreground-tertiary" />
         )}
-        <Text
-          className={cn(
-            "shrink",
-            props.selected
-              ? "font-supaterm-bold text-foreground"
-              : "font-supaterm-medium text-foreground-muted",
-          )}
-        >
+        <Text textRole="footnote" className="shrink font-supaterm-medium">
           {props.label}
         </Text>
       </View>
@@ -332,7 +324,7 @@ export function SettingsThreadRowsRouteScreen() {
           />
         </SettingsSection>
         <View className="gap-2">
-          <Text textRole="footnote" className="px-2 font-supaterm-medium text-foreground-muted">
+          <Text textRole="footnote" className="px-4 font-supaterm-medium text-foreground-secondary">
             {gt`Row height`}
           </Text>
           <View className="flex-row gap-2.5">

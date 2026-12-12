@@ -1,3 +1,4 @@
+import { ListRowLayout } from "../../components/ui/ListRowLayout";
 import { Button } from "../../components/ui/Button";
 import { AutoMarkDoneDaysField } from "./components/AutoMarkDoneDaysField";
 import { useAtomValue } from "@effect/atom-react";
@@ -24,7 +25,6 @@ import {
   uniformMobileSetting,
   type ScopedMobileSettingsTarget,
 } from "./settings-scoped-server";
-import { PullRequestGlyph } from "../pull-requests/pullRequestGlyphs";
 import { T, useGT } from "gt-react-native";
 
 const AUTO_MARK_DONE_DEFAULT_DAYS = DEFAULT_SERVER_SETTINGS.sidebarAutoMarkDoneAfterDays ?? 7;
@@ -77,14 +77,12 @@ export function ThreadBehaviorSettingsRows(props: {
       {!projectSelected ? (
         <SettingsSection title={gt`Usage limits`}>
           <SettingsSwitchRow
-            icon="clock"
             label={gt`Resume after usage limits`}
             value={uniformMobileSetting(displayTargets, "autoResumeLimitedThreads")}
             disabled={disabledFor("autoResumeLimitedThreads")}
             onValueChange={(value) => writeToAll({ autoResumeLimitedThreads: value })}
           />
           <SettingsSwitchRow
-            icon="clock"
             label={gt`Snooze until limits reset`}
             value={uniformMobileSetting(displayTargets, "snoozeLimitedThreads")}
             disabled={disabledFor("snoozeLimitedThreads")}
@@ -94,14 +92,12 @@ export function ThreadBehaviorSettingsRows(props: {
       ) : null}
       <SettingsSection title={gt`Automatically mark as Done`}>
         <SettingsSwitchRow
-          icon="arrow.triangle.branch"
           label={gt`Automatically mark merged threads as Done`}
           value={referenceSettings.sidebarAutoMarkDoneOnMerge}
           disabled={disabledFor("sidebarAutoMarkDoneOnMerge")}
           onValueChange={(value) => writeToAll({ sidebarAutoMarkDoneOnMerge: value })}
         />
         <SettingsSwitchRow
-          icon="clock"
           label={gt`Automatically mark inactive threads as Done`}
           value={afterDays !== null}
           disabled={disabledFor("sidebarAutoMarkDoneAfterDays")}
@@ -110,21 +106,19 @@ export function ThreadBehaviorSettingsRows(props: {
           }
         />
         {afterDays !== null ? (
-          <View className="flex-row items-center gap-4 px-4 py-4 android:min-h-14 android:py-3">
-            <View className="w-[22px] android:w-6" />
-            <Text className="flex-1 text-foreground text-lg android:text-base">
-              <T>Inactive days</T>
-            </Text>
-            <AutoMarkDoneDaysField
-              value={afterDays}
-              disabled={disabledFor("sidebarAutoMarkDoneAfterDays")}
-              onValueChange={(value) => writeToAll({ sidebarAutoMarkDoneAfterDays: value })}
-            />
-          </View>
+          <ListRowLayout
+            label={<T>Inactive days</T>}
+            accessory={
+              <AutoMarkDoneDaysField
+                value={afterDays}
+                disabled={disabledFor("sidebarAutoMarkDoneAfterDays")}
+                onValueChange={(value) => writeToAll({ sidebarAutoMarkDoneAfterDays: value })}
+              />
+            }
+          />
         ) : null}
         {afterDays !== null ? (
           <SettingsSwitchRow
-            icon={PullRequestGlyph.pullRequest}
             label={gt`Keep threads with an open PR`}
             subtitle={gt`Inactivity does not mark threads with an open pull request as Done.`}
             value={referenceSettings.sidebarAutoMarkDoneKeepPullRequests}
@@ -163,7 +157,6 @@ export function ComposerSettingsSection() {
   return (
     <SettingsSection title={gt`Composer`}>
       <SettingsSwitchRow
-        icon="terminal"
         label={gt`Show skills in slash menu`}
         subtitle={gt`Show skills when you type /. Skills always appear when you type $.`}
         value={showSkillsInSlashMenu}
@@ -183,7 +176,6 @@ export function NewThreadSettingsSection() {
   return (
     <SettingsSection title={gt`New threads`}>
       <SettingsSwitchRow
-        icon="square.and.pencil"
         label={gt`Use last project`}
         subtitle={gt`Start new threads in the last project you used on this device.`}
         value={useLastProject}

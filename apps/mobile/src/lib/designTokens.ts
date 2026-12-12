@@ -2,7 +2,7 @@ import { MOTION_ENTER_DURATION_MS, MOTION_EXIT_DURATION_MS } from "./motionTimin
 
 /** Named shapes belong to components; native controls retain platform geometry. */
 export const MOBILE_SHAPE = {
-  group: { ios: 24, android: 28 },
+  group: { ios: 24, android: 28, compact: 18 },
   toast: 26,
   glass: 32,
 } as const;
