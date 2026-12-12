@@ -1177,6 +1177,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     },
   });
   const handleNewThread = useNewThreadHandler();
+  const openSearch = () => {
+    if (isMobile) setOpenMobile(false);
+    openCommandPalette();
+  };
   const openAddProjectCommandPalette = () => {
     if (isMobile) setOpenMobile(false);
     openCommandPalette({ open: "add-project" });
@@ -3448,7 +3452,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
 
   return (
     <SidebarFolderDrop>
-      <SidebarChromeHeader showSearch={!showThreadHeader} />
+      <SidebarChromeHeader onSearch={showThreadHeader ? null : openSearch} />
       <SidebarContent
         ref={sidebarContentRef}
         className="min-h-full"
@@ -3456,6 +3460,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           showThreadHeader ? (
             <SidebarGroup>
               <SidebarThreadHeader
+                onSearch={openSearch}
                 onNewThread={(event) => {
                   if (isMobile) setOpenMobile(false);
                   void startNewThread(router, handleNewThread, scopedProjectGroups, event.shiftKey);
