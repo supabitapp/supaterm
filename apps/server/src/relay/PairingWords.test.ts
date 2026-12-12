@@ -1,4 +1,4 @@
-import { EnvironmentId } from "@supaterm/contracts";
+import { EnvironmentId, RelayPreparationError } from "@supaterm/contracts";
 import type { IrohOfferOutcome } from "@supaterm/shared/iroh/protocol";
 import { resolveRemotePairingTarget } from "@supaterm/shared/remote";
 import { expect, it } from "@effect/vitest";
@@ -19,7 +19,9 @@ import * as RelayAccess from "./RelayAccess.ts";
 const relayEndpoint = `https://${"ab".repeat(16)}.${"cd".repeat(16)}.relay.supaterm.alt/`;
 const environmentId = EnvironmentId.make("5ac8b8ea-d13c-4aff-9fe3-19fec293989d");
 
-const makeFixture = Effect.fn("PairingWordsTest.fixture")(function* (offerFails = false) {
+const makeFixture = Effect.fn("PairingWordsTest.fixture")(function* (
+  failure?: "offer" | "disconnected",
+) {
   const offered: Array<{ readonly payload: string; readonly ttlMs: number }> = [];
   const revoked = yield* Deferred.make<string>();
   const cancelled = yield* Deferred.make<void>();
@@ -30,11 +32,15 @@ const makeFixture = Effect.fn("PairingWordsTest.fixture")(function* (offerFails 
   const layer = PairingWords.layer.pipe(
     Layer.provide(
       Layer.mock(RelayAccess.RelayAccess, {
-        prepareIroh: Effect.succeed({
-          relayEndpoint,
-          relayUrl: "wss://relay.supaterm.com",
-          irohRelayUrls: ["https://iroh.supaterm.com/"] as const,
-        }),
+        prepareIroh: Effect.void,
+        irohConnection:
+          failure === "disconnected"
+            ? Effect.fail(new RelayPreparationError({ reason: "unavailable" }))
+            : Effect.succeed({
+                relayEndpoint,
+                relayUrl: "wss://relay.supaterm.com",
+                irohRelayUrls: ["https://iroh.supaterm.com/"] as const,
+              }),
       }),
     ),
     Layer.provide(
@@ -67,7 +73,7 @@ const makeFixture = Effect.fn("PairingWordsTest.fixture")(function* (offerFails 
     Layer.provide(
       Layer.mock(IrohHost.IrohHost, {
         offerPairing: (input) =>
-          offerFails
+          failure === "offer"
             ? Effect.fail(new IrohHelper.IrohUnavailableError({ reason: "helper-failed" }))
             : Effect.sync(() => {
                 offered.push(input);
@@ -139,15 +145,19 @@ it.effect("stops the words when their pairing link is revoked", () =>
   }),
 );
 
-it.effect("revokes the pairing link when the words cannot be published", () =>
-  Effect.gen(function* () {
-    const test = yield* makeFixture(true);
-    const failure = yield* PairingWords.PairingWords.pipe(
-      Effect.flatMap((service) => service.create({})),
-      Effect.provide(test.layer),
-      Effect.flip,
-    );
-    expect(failure._tag).toBe("PairingWordsOfferError");
-    expect(yield* Deferred.await(test.revoked)).toBe("link-1");
-  }),
+it.effect.each(["offer", "disconnected"] as const)(
+  "revokes the pairing link when the words cannot be published (%s)",
+  (reason) =>
+    Effect.gen(function* () {
+      const test = yield* makeFixture(reason);
+      const failure = yield* PairingWords.PairingWords.pipe(
+        Effect.flatMap((service) => service.create({})),
+        Effect.provide(test.layer),
+        Effect.flip,
+      );
+      expect(failure._tag).toBe(
+        reason === "offer" ? "PairingWordsOfferError" : "RelayPreparationError",
+      );
+      expect(yield* Deferred.await(test.revoked)).toBe("link-1");
+    }),
 );

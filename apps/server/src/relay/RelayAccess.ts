@@ -31,7 +31,7 @@ import { type RelayHostState as TransportState, startRelayTransport } from "./tr
 
 const isRelayPreparationError = Schema.is(RelayPreparationError);
 
-export type IrohConnectionInfo = RelayConnectionInfo & { readonly irohRelayUrls: IrohRelayUrls };
+type IrohConnectionInfo = RelayConnectionInfo & { readonly irohRelayUrls: IrohRelayUrls };
 
 interface IrohReach {
   readonly address: string;
@@ -63,10 +63,11 @@ const OFF: HostState = { legacy: { state: "off" }, iroh: { _tag: "Off" } };
 // prefers a transport the host cannot answer on. A host changing to another of its relays is
 // unconnected for a moment and stays advertised: a client that saw the transport go would
 // drop its route and reconnect on the legacy one.
-const statusOf = ({ legacy, iroh }: HostState): RelayHostStatus =>
-  iroh._tag === "Up" || iroh._tag === "Moving"
-    ? { ...legacy, irohRelayUrls: iroh.relayUrls }
-    : legacy;
+const statusOf = ({ legacy, iroh }: HostState): RelayHostStatus => {
+  if (iroh._tag === "Up") return { ...legacy, state: "registered", irohRelayUrls: iroh.relayUrls };
+  if (iroh._tag === "Moving") return { ...legacy, irohRelayUrls: iroh.relayUrls };
+  return legacy;
+};
 
 const irohEndpointsOf = ({ iroh }: HostState): ServerIrohEndpoints | null =>
   iroh._tag === "Off" || iroh.addrs === null ? null : { address: iroh.address, addrs: iroh.addrs };
@@ -99,8 +100,8 @@ export class RelayAccess extends Context.Service<
   {
     readonly start: Effect.Effect<void, never, Scope.Scope>;
     readonly prepare: Effect.Effect<RelayConnectionInfo, RelayPreparationError>;
-    /** Like `prepare`, and also waits until the host answers on the new transport. */
-    readonly prepareIroh: Effect.Effect<IrohConnectionInfo, RelayPreparationError>;
+    readonly prepareIroh: Effect.Effect<void, RelayPreparationError>;
+    readonly irohConnection: Effect.Effect<IrohConnectionInfo, RelayPreparationError>;
     readonly status: Stream.Stream<RelayHostStatus>;
     readonly advertisements: Stream.Stream<RelayConnectionInfo | null>;
     readonly advertisement: Effect.Effect<
@@ -285,7 +286,7 @@ const make = Effect.gen(function* () {
         : new RelayPreparationError({ reason: "unavailable", cause }),
     ),
   );
-  const prepare = Effect.gen(function* () {
+  const prepare = Effect.fn("RelayAccess.prepare")(function* (kind: "link" | "words") {
     if (!relayAllowed) {
       return yield* new RelayPreparationError({
         reason: "managed-policy",
@@ -296,47 +297,36 @@ const make = Effect.gen(function* () {
       });
     }
     yield* reconcile(true);
-    return yield* status.pipe(
-      Stream.filter((value) => value.state !== "connecting" && value.state !== "idle"),
-      Stream.runHead,
-      Effect.flatMap((result) => {
-        if (Option.isNone(result))
-          return Effect.fail(new RelayPreparationError({ reason: "unavailable" }));
-        const value = result.value;
-        const prepared = value.state === "registered" ? relayAdvertisementFrom(value) : null;
-        if (prepared !== null) return Effect.succeed(prepared);
-        return Effect.fail(
-          new RelayPreparationError({
-            reason:
-              value.state === "off" || value.state === "invalid-url" || value.state === "superseded"
-                ? value.state
-                : "unavailable",
-          }),
-        );
-      }),
-      Effect.timeoutOrElse({
-        duration: "20 seconds",
-        orElse: () => Effect.fail(new RelayPreparationError({ reason: "timeout" })),
-      }),
-    );
-  });
-  const prepareIroh = Effect.gen(function* () {
-    yield* prepare;
     const settled = yield* SubscriptionRef.changes(state).pipe(
-      Stream.filter(({ iroh }) => iroh._tag !== "Starting"),
+      Stream.filter((host) => {
+        if (kind === "words") return host.iroh._tag === "Up" || host.iroh._tag === "Off";
+        const registration = statusOf(host).state;
+        return registration !== "connecting" && registration !== "idle";
+      }),
       Stream.runHead,
       Effect.timeoutOrElse({
         duration: "20 seconds",
         orElse: () => Effect.fail(new RelayPreparationError({ reason: "timeout" })),
       }),
     );
-    const prepared = Option.isSome(settled)
-      ? relayAdvertisementFrom(statusOf(settled.value))
-      : null;
-    const irohRelayUrls = prepared?.irohRelayUrls;
-    if (prepared === null || irohRelayUrls === undefined)
+    if (Option.isNone(settled)) return yield* new RelayPreparationError({ reason: "unavailable" });
+    const value = statusOf(settled.value);
+    if (value.state === "off" || value.state === "invalid-url" || value.state === "superseded")
+      return yield* new RelayPreparationError({ reason: value.state });
+    const prepared = value.state === "registered" ? relayAdvertisementFrom(value) : null;
+    if (prepared === null || (kind === "words" && prepared.irohRelayUrls === undefined))
       return yield* new RelayPreparationError({ reason: "unavailable" });
-    return { ...prepared, irohRelayUrls };
+    return prepared;
+  });
+  const irohConnection = Effect.gen(function* () {
+    const { legacy, iroh } = yield* SubscriptionRef.get(state);
+    if (iroh._tag !== "Up" || legacy.relayUrl === undefined)
+      return yield* new RelayPreparationError({ reason: "unavailable" });
+    return {
+      relayEndpoint: iroh.address,
+      relayUrl: legacy.relayUrl,
+      irohRelayUrls: iroh.relayUrls,
+    };
   });
   const start = Effect.gen(function* () {
     if (started) return;
@@ -364,8 +354,9 @@ const make = Effect.gen(function* () {
 
   return RelayAccess.of({
     start,
-    prepare,
-    prepareIroh,
+    prepare: prepare("link"),
+    prepareIroh: Effect.asVoid(prepare("words")),
+    irohConnection,
     status,
     advertisements: status.pipe(
       Stream.map(relayAdvertisementFrom),

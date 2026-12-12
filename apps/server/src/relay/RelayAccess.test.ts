@@ -211,10 +211,8 @@ it.effect.each(["legacy", "new"] as const)(
           addrs: ["192.168.1.20:3773"],
         });
         startRelayTransport.mock.calls.at(-1)?.[0].onStatus?.("registered");
-        yield* awaitState(service, "registered");
-        expect((yield* service.advertisement).irohRelayUrls).toEqual(DEFAULT_IROH_RELAY_URLS);
-
         yield* run.report({ _tag: "Stopped" });
+        yield* awaitState(service, "registered");
         expect(yield* service.advertisement).not.toHaveProperty("irohRelayUrls");
         expect(yield* service.irohEndpoint).toBeNull();
 
@@ -256,10 +254,18 @@ it.effect(
             Stream.filter((value) => (value?.irohRelayUrls !== undefined) === expected),
             Stream.runHead,
           );
+        startRelayTransport.mock.calls[0]![0].onStatus?.("registered");
+        yield* awaitState(service, "registered");
         yield* relay(true);
         yield* relay(false);
         expect(yield* advertised).toBe(true);
+        expect(yield* service.prepare).toHaveProperty("relayEndpoint");
+        expect((yield* service.irohConnection.pipe(Effect.flip)).reason).toBe("unavailable");
+        const waiting = yield* service.prepareIroh.pipe(Effect.forkChild);
+        yield* TestClock.adjust("1 second");
+        expect(waiting.pollUnsafe()).toBeUndefined();
         yield* relay(true);
+        yield* Fiber.join(waiting);
         yield* TestClock.adjust("10 seconds");
         expect(yield* advertised).toBe(true);
 
@@ -325,7 +331,7 @@ it.effect("fails preparation when disabled and ignores callbacks from the old tr
   }),
 );
 
-it.effect("times out registration and permits a later retry", () =>
+it.effect("times out registration and permits a later retry over either transport", () =>
   Effect.gen(function* () {
     const test = yield* fixture;
     const transport = yield* openTransport;
@@ -336,9 +342,19 @@ it.effect("times out registration and permits a later retry", () =>
       const input = yield* transport.opened;
       yield* TestClock.adjust("20 seconds");
       expect((yield* Fiber.join(pending)).reason).toBe("timeout");
+      const run = yield* Queue.take(test.irohRuns);
+      yield* run.report({ _tag: "Relay", connected: true });
+      expect(Option.getOrThrow(yield* Stream.runHead(service.status)).state).toBe("registered");
+      yield* service.prepareIroh;
+      const words = yield* service.irohConnection;
+      expect(words.irohRelayUrls).toEqual(DEFAULT_IROH_RELAY_URLS);
+      expect(yield* service.prepare).toEqual(words);
+
+      yield* run.report({ _tag: "Stopped" });
       input.onStatus?.("registered");
       yield* awaitState(service, "registered");
-      expect(yield* service.prepare).toHaveProperty("relayEndpoint");
+      expect(yield* service.prepare).toHaveProperty("relayEndpoint", words.relayEndpoint);
+      expect((yield* service.prepareIroh.pipe(Effect.flip)).reason).toBe("unavailable");
       expect(startRelayTransport).toHaveBeenCalledTimes(1);
     }).pipe(Effect.provide(test.layer));
   }),

@@ -58,14 +58,16 @@ const make = Effect.gen(function* () {
 
   const create: PairingWords["Service"]["create"] = Effect.fn("PairingWords.create")(
     function* (input) {
-      const prepared = yield* relay.prepareIroh;
+      yield* relay.prepareIroh;
+      const environmentId = yield* environment.getEnvironmentId;
       const issued = yield* auth.issuePairingCredential(input);
       const revoke = auth.revokePairingLink(issued.id).pipe(Effect.ignore);
       const now = yield* DateTime.now;
+      const prepared = yield* relay.irohConnection.pipe(Effect.tapError(() => revoke));
       const offer = yield* host
         .offerPairing({
           payload: buildPairingUrl(prepared.relayEndpoint, issued.credential, {
-            environmentId: yield* environment.getEnvironmentId,
+            environmentId,
             relayUrl: prepared.relayUrl,
             irohRelayUrls: prepared.irohRelayUrls,
           }),
