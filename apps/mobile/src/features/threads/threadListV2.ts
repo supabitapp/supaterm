@@ -316,6 +316,7 @@ export function threadListV2RowAccessibilityLabel(
     readonly timeLabel: string;
     readonly snoozeWakeLabel: string | undefined;
     readonly providerNameLabel: string | null;
+    readonly terminals: number;
     readonly hasUnsentDraft: boolean;
     readonly hasQueuedMessages: boolean;
     readonly regeneratingTitle: boolean;
@@ -334,6 +335,7 @@ export function threadListV2RowAccessibilityLabel(
     input.title,
     meta,
     input.providerNameLabel,
+    input.terminals > 0 ? `${resolve(msg("Running terminals"))} ${input.terminals}` : null,
     input.hasUnsentDraft ? resolve(msg("unsent draft")) : null,
     input.hasQueuedMessages ? resolve(msg("messages queued to send")) : null,
     input.regeneratingTitle ? resolve(msg("regenerating title")) : null,

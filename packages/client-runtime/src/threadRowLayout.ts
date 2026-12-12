@@ -105,19 +105,7 @@ function parseToken(stored: string): Omit<SidebarRowToken, "key"> | null {
   };
 }
 
-/** Mobile's thread list keeps its two-line look until someone edits the layout. */
-export const MOBILE_DEFAULT_STORED_LAYOUT: DefaultStoredLayout = {
-  top: ["projectIcon", "title:wrap", "time"],
-  middle: [],
-  bottom: ["environment:wide", "spacer", "pullRequest", "agents"],
-  hidden: ["projectName", "branch:wide", "terminals", "subagents", "issues"],
-  keep: ["middle", "bottom"],
-};
-
-export function resolveSidebarRowLayout(
-  stored: StoredSidebarRowLayout,
-  defaults: DefaultStoredLayout = DEFAULT_STORED_LAYOUT,
-): SidebarRowLayout {
+export function resolveSidebarRowLayout(stored: StoredSidebarRowLayout): SidebarRowLayout {
   const placed = new Set<string>();
   let spacers = 0;
   const layout: MutableLayout = {
@@ -140,22 +128,23 @@ export function resolveSidebarRowLayout(
       key: token.id,
     });
   };
-  const hasStored = SIDEBAR_ROW_LINES.some((line) => (stored[line]?.length ?? 0) > 0);
+  const source = SIDEBAR_ROW_LINES.some((line) => (stored[line]?.length ?? 0) > 0)
+    ? stored
+    : DEFAULT_STORED_LAYOUT;
   // Stored under "keep" next to the lines.
-  const keep = hasStored ? stored.keep : defaults.keep;
   // Height is all-or-nothing: an older layout that kept one line keeps both.
-  layout.keepLines = keep?.some((line) => line === "middle" || line === "bottom")
+  layout.keepLines = source.keep?.some((line) => line === "middle" || line === "bottom")
     ? ["middle", "bottom"]
     : [];
   for (const line of SIDEBAR_ROW_LINES) {
-    for (const value of (hasStored ? stored[line] : defaults[line]) ?? []) {
+    for (const value of source[line] ?? []) {
       const token = parseToken(value);
       if (token) place(line, token);
     }
   }
   // Items a saved layout never mentions, such as ones added later, take their default line.
   for (const line of SIDEBAR_ROW_LINES) {
-    for (const value of defaults[line]) {
+    for (const value of DEFAULT_STORED_LAYOUT[line]) {
       const token = parseToken(value);
       if (token && token.id !== "spacer") place(line, token);
     }
@@ -177,13 +166,10 @@ function storedLines(layout: SidebarRowLayout): Record<SidebarRowLine | "keep", 
   };
 }
 
-export function isDefaultSidebarRowLayout(
-  layout: SidebarRowLayout,
-  defaults: DefaultStoredLayout = DEFAULT_STORED_LAYOUT,
-) {
+export function isDefaultSidebarRowLayout(layout: SidebarRowLayout) {
   // Compared resolved, so a default written without its form ("title") equals "title:truncate".
   const stored = storedLines(layout);
-  const expected = storedLines(resolveSidebarRowLayout({}, defaults));
+  const expected = storedLines(DEFAULT_SIDEBAR_ROW_LAYOUT);
   return (
     stored.keep.join() === expected.keep.join() &&
     SIDEBAR_ROW_LINES.every((line) => stored[line].join() === expected[line].join())
@@ -191,11 +177,8 @@ export function isDefaultSidebarRowLayout(
 }
 
 /** A layout equal to the default saves as `{}`, so later default changes still reach it. */
-export function storedSidebarRowLayout(
-  layout: SidebarRowLayout,
-  defaults: DefaultStoredLayout = DEFAULT_STORED_LAYOUT,
-): StoredSidebarRowLayout {
-  return isDefaultSidebarRowLayout(layout, defaults) ? {} : storedLines(layout);
+export function storedSidebarRowLayout(layout: SidebarRowLayout): StoredSidebarRowLayout {
+  return isDefaultSidebarRowLayout(layout) ? {} : storedLines(layout);
 }
 
 export function findSidebarRowToken(layout: SidebarRowLayout, key: string) {
@@ -281,14 +264,6 @@ export function insertSidebarRowSpacer(
     key,
   });
   return { layout: next, key };
-}
-
-/** Hides an item without saving, as mobile does for terminals, which its list does not track. */
-export function withoutSidebarRowItem(
-  layout: SidebarRowLayout,
-  id: SidebarRowItemId,
-): SidebarRowLayout {
-  return moveSidebarRowToken(layout, id, "hidden", Number.POSITIVE_INFINITY);
 }
 
 export type SidebarRowVisibleLine = Exclude<SidebarRowLine, "hidden">;

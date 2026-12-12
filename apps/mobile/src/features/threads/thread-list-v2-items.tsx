@@ -80,6 +80,7 @@ import {
   resolveThreadPrBadgeAction,
   type ThreadPrPresentation,
 } from "../../state/thread-pr-presentation";
+import { runningTerminalCountsAtom } from "../../state/terminal";
 import { useThreadPr } from "../../state/use-thread-pr";
 import { useThreadHasUnsentDraft } from "../../state/use-thread-has-unsent-draft";
 import { scopedThreadKey } from "../../lib/scopedEntities";
@@ -1101,6 +1102,13 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
   const snoozeWakeLabelText =
     props.snoozeWakeLabelText === undefined ? undefined : m(props.snoozeWakeLabelText);
   const hostPressure = useThreadHostPressureNote(thread.environmentId, thread.id);
+  const rowLayout = props.outline?.differences.layout ?? props.rowLayout;
+  const showTerminals =
+    variant === "card" && !rowLayout.hidden.some((item) => item.id === "terminals");
+  const terminals = useAtomValue(
+    runningTerminalCountsAtom(showTerminals ? thread.environmentId : null),
+    (counts) => counts?.get(thread.id) ?? 0,
+  );
   const baseAccessibilityLabel = threadListV2RowAccessibilityLabel(
     {
       title: thread.title,
@@ -1112,6 +1120,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
       snoozeWakeLabel:
         !showsConnection && snoozedRow && !pendingSync ? snoozeWakeLabelText : undefined,
       providerNameLabel,
+      terminals,
       hasUnsentDraft,
       hasQueuedMessages: props.hasQueuedMessages === true,
       regeneratingTitle: isRegeneratingTitle,
@@ -1681,6 +1690,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
           earlier: props.outline ? [] : providerStack.slice(0, -1),
         }
       : null,
+    terminals,
     subagents: thread.runningSubagentCount ?? 0,
     timeLabel: !showsConnection || pendingSync ? timeLabel : (rowStatusLabel?.label ?? timeLabel),
     metrics,
@@ -1703,7 +1713,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
   const cardContent = (
     <ThreadRowLines
       content={rowItemContent}
-      layout={props.outline?.differences.layout ?? props.rowLayout}
+      layout={rowLayout}
       error={
         showsError
           ? {
@@ -2105,6 +2115,7 @@ export interface ThreadRowItemContent {
     /** Providers the thread was handed off from, oldest first. */
     readonly earlier?: ReadonlyArray<ThreadListProvider>;
   } | null;
+  readonly terminals: number;
   /** Subagents the thread is running. */
   readonly subagents: number;
   readonly timeLabel: string;
@@ -2299,7 +2310,9 @@ export function threadRowItemNode(
     case "spacer":
       return <View className="flex-1" />;
     case "terminals":
-      return null;
+      return content.terminals > 0 ? (
+        <SymbolView name="terminal" size={14} tintColorClassName={tone.icon} />
+      ) : null;
   }
 }
 
