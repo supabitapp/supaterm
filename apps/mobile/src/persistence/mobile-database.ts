@@ -1,3 +1,4 @@
+import { logDiagnostic } from "../lib/diagnosticLog";
 import type { EnvironmentId } from "@supaterm/contracts";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -134,7 +135,10 @@ export class MobileDatabaseError extends Schema.TaggedError<MobileDatabaseError>
 }
 
 function databaseError(operation: typeof MobileDatabaseOperation.Type) {
-  return (cause: unknown) => new MobileDatabaseError({ operation, cause });
+  return (cause: unknown) => {
+    if (operation !== "close") logDiagnostic("storage.failed");
+    return new MobileDatabaseError({ operation, cause });
+  };
 }
 
 export class MobileDatabase extends Context.Service<

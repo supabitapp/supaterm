@@ -1,3 +1,4 @@
+import { logDiagnostic } from "../lib/diagnosticLog";
 import { Component, type ReactNode } from "react";
 import { ScrollView, View } from "react-native";
 
@@ -67,6 +68,7 @@ export class RenderErrorBoundary extends Component<
   }
 
   override componentDidCatch(_error: unknown, info: { componentStack?: string }) {
+    logDiagnostic("render.failed");
     this.setState({ componentStack: info.componentStack });
   }
 

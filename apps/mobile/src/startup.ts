@@ -3,6 +3,7 @@ import { AsyncResult } from "effect/reactivity";
 import * as SplashScreen from "expo-splash-screen";
 import { Dimensions, Platform } from "react-native";
 
+import { installDiagnosticLogging } from "./features/diagnostics/diagnosticLogging";
 import { environmentCatalog } from "./connection/catalog";
 import {
   disposeOnFoundationReplace,
@@ -79,6 +80,7 @@ const startupDisposers = [
   // and opening-session sync before App's UI module graph evaluates.
   appAtomRegistry.mount(shellCachesReadAtom),
   appAtomRegistry.mount(mobilePreferencesAtom),
+  installDiagnosticLogging(),
   startRememberedThreadPreopen(),
 ];
 

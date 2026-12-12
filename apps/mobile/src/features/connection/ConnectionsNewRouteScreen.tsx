@@ -1,3 +1,4 @@
+import { logDiagnostic } from "../../lib/diagnosticLog";
 import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
 import {
   findPairingLink,
@@ -253,6 +254,7 @@ function PairingForm({
       return;
     }
     setIsSubmitting(false);
+    logDiagnostic("pairing.failed");
     setSubmitError(m(PAIRING_WORDS_FAILURE_MESSAGES[joined.reason]));
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
   };

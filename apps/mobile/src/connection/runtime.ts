@@ -1,3 +1,4 @@
+import * as Diagnostics from "./diagnostics";
 import { Connection } from "@supaterm/client-runtime/connection";
 import { ShellSnapshotLoader } from "@supaterm/client-runtime/state/shell";
 import { PullRequestDiffLoader } from "@supaterm/client-runtime/state/pull-requests";
@@ -48,13 +49,14 @@ const layerProvidedClientConnection = layerSnapshotLoader.pipe(
       // and 15 s with no frame: within 25 s of the last frame (20 s at the 5 s default),
       // and a host stalled for 10 s can lose the socket (15 s at the default).
       pingInterval: "10 seconds",
-    }),
+    }).pipe(Diagnostics.withSocketLogging),
   ),
   Layer.provideMerge(
     Layer.mergeAll(
       Runtime.layer,
       layerProvidedConnectionPlatform,
       BackgroundActivity.layerObserver,
+      Diagnostics.layer,
     ),
   ),
 );

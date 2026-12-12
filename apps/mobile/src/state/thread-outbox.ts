@@ -1,3 +1,4 @@
+import { logDiagnostic } from "../lib/diagnosticLog";
 import type { VoiceTranscriptionDestination } from "@supaterm/contracts";
 
 import { appAtomRegistry } from "./atom-registry";
@@ -19,7 +20,11 @@ export async function flushThreadOutbox(): Promise<void> {
 }
 
 export function enqueueThreadOutboxMessage(message: QueuedThreadMessage): Promise<void> {
-  return threadOutboxManager.enqueue(message);
+  logDiagnostic("message.queued");
+  return threadOutboxManager.enqueue(message).catch((error) => {
+    logDiagnostic("storage.failed");
+    throw error;
+  });
 }
 
 export function confirmThreadOutboxMessageQueued(message: QueuedThreadMessage): Promise<boolean> {

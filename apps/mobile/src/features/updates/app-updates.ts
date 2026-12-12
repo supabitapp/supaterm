@@ -1,3 +1,4 @@
+import { logDiagnostic } from "../../lib/diagnosticLog";
 import * as Updates from "expo-updates";
 // Metro namespace imports evaluate unrelated React Native getters, including unavailable native modules.
 import { AppState } from "react-native";
@@ -222,6 +223,7 @@ async function performAppUpdateCheck(
     return;
   }
 
+  logDiagnostic("update.checking");
   setState("checking");
   const check = await settlePromise(() => client.checkForUpdateAsync());
   if (check._tag === "Failure") {
@@ -235,6 +237,7 @@ async function performAppUpdateCheck(
     return;
   }
 
+  logDiagnostic("update.downloading");
   setState("downloading");
   const fetched = await settlePromise(() => client.fetchUpdateAsync());
   if (fetched._tag === "Failure") {
@@ -248,6 +251,7 @@ async function performAppUpdateCheck(
     return;
   }
 
+  if (fetched.value.isRollBackToEmbedded) logDiagnostic("update.rollback");
   if (options.applyMode === "immediate" || fetched.value.isRollBackToEmbedded) {
     const outcome = await installAppUpdate(
       client,
@@ -280,6 +284,7 @@ async function installAppUpdate(
   if (deferral.installInProgress) return "installed";
   deferral.installInProgress = true;
   const setState = options.onStateChange ?? (() => {});
+  logDiagnostic("update.restarting");
   setState("restarting");
   const flushed = await settlePromise(() => environment.flushPendingWrites());
   if (flushed._tag === "Failure") {
@@ -467,6 +472,7 @@ function reportUpdateFailure(
   if (isAppUpdateUnavailableError(error)) return;
 
   reportAtomCommandResult(result, { label: "app update check" });
+  logDiagnostic("update.failed");
   onFailure?.(error instanceof Error ? error.message : fallback);
 }
 

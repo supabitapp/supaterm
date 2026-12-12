@@ -1,3 +1,4 @@
+import { logDiagnostic } from "../lib/diagnosticLog";
 import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
 import { trimMessageText } from "@supaterm/shared/messageText";
 import * as Dialog from "../components/ui/Dialog";
@@ -159,6 +160,7 @@ function logThreadOutboxDeliveryFailure(input: {
     error: input.error,
     interrupted: input.interrupted,
   });
+  if (action === "restore") logDiagnostic("message.failed");
   const details = { ...input.context, stage: input.stage, action };
   if (action === "retry" && !isRpcClientDecodeDefect(input.error)) {
     threadOutboxDebug.log("queued message delivery failed", details);
@@ -174,6 +176,7 @@ function logThreadOutboxUploadFailure(queuedMessage: QueuedThreadMessage, error:
     threadId: queuedMessage.threadId,
     messageId: queuedMessage.messageId,
   };
+  logDiagnostic("attachment.failed");
   if (isOrdinaryThreadOutboxTransportFailure(error)) {
     threadOutboxDebug.log("attachment upload failed; retrying", { ...context, error });
   } else {
@@ -352,6 +355,7 @@ export const completeQueuedMessageDelivery = Effect.fn("ThreadOutbox.completeDel
   deliveryRevision: number,
   sequence?: number,
 ) {
+  logDiagnostic("message.acknowledged");
   clearThreadComposerError(
     scopedThreadKey(queuedMessage.environmentId, queuedMessage.threadId),
     queuedMessage.messageId,
@@ -765,6 +769,7 @@ export const transcribeQueuedVoiceMessage = Effect.fn("ThreadOutbox.transcribeVo
         };
     const step = resolveQueuedVoiceTranscription(queuedMessage, outcome);
     if (step.step === "retry") {
+      logDiagnostic("voice.failed");
       threadOutboxDebug.log("voice message transcription failed; retrying", {
         environmentId: queuedMessage.environmentId,
         messageId: queuedMessage.messageId,
@@ -941,10 +946,9 @@ export function createThreadOutboxDelivery(): {
   const scheduleRetry = (messageId: MessageId): void => {
     if (disposed) return;
     const attempt = (retries.get(messageId)?.attempt ?? 0) + 1;
-    retries.set(messageId, {
-      attempt,
-      notBefore: Date.now() + threadOutboxRetryDelayMs(attempt),
-    });
+    const retryMs = threadOutboxRetryDelayMs(attempt);
+    logDiagnostic("message.retry", { attempt, retryMs });
+    retries.set(messageId, { attempt, notBefore: Date.now() + retryMs });
     setQueuedMessageRetrying(messageId, true);
   };
 
@@ -1638,6 +1642,7 @@ export function createThreadOutboxDelivery(): {
         }
         // A send that started finishes, even when its thread leaves the queue meanwhile; only
         // its wait on a shared upload stops early.
+        logDiagnostic("message.sending");
         beginDispatchingQueuedMessage(step.messageId);
         const sent = yield* step.run.pipe(
           Effect.as(true),

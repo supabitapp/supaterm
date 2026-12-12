@@ -1,3 +1,4 @@
+import { logDiagnostic } from "./diagnosticLog";
 import { loadExpoFileSystem } from "./expoFileSystem";
 import type { ChatFileAttachment } from "@supaterm/contracts";
 import type { Directory } from "expo-file-system";
@@ -266,6 +267,7 @@ export async function downloadAttachmentForPreview(input: {
     // Android may leave a partial file after a failed or interrupted request.
     cached.preview.dispose();
     if (input.signal.aborted) return null;
+    logDiagnostic("attachment.failed");
     throw new Error(
       m(msg("Could not download the attachment. Check the connection and try again.")),
       {

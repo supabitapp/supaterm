@@ -4,7 +4,7 @@ Supaterm does not collect product usage data. You can export your own server dia
 
 ## Product usage data
 
-Servers send no usage events or identifiers to us, and the mobile app keeps its crash log on the device ([Diagnostics](./diagnostics.md#diagnostics-view)).
+Servers send no usage events or identifiers to us, and the mobile app keeps its [diagnostic logs and crash reports](./diagnostics.md#mobile-diagnostics) on the device.
 
 Earlier releases sent product usage events by default. To stop a server you have not updated, turn off **Product usage data** in that version's **Settings → About**, run `supaterm settings set telemetryEnabled false` on its machine, or set `SUPATERM_TELEMETRY_ENABLED=false` in its environment and restart it.
 

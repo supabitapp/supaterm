@@ -21,7 +21,15 @@ Open **Settings → Maintenance → View diagnostics** and select an environment
 - Trace spans: latest and most common failures, slowest spans, span logs, and top span names
 - **OpenTelemetry export**, which sends traces, metrics, and logs to your own receiver ([Export diagnostics](./telemetry.md))
 
-On mobile, **Settings → About → Diagnostics** shows startup crashes from the last 7 days and lets you copy a crash report for a bug report.
+## Mobile diagnostics
+
+Open **Settings → About → Diagnostics** and turn on **Enable logging** before reproducing a problem. Choose **Info** for everyday troubleshooting or **Debug** for connection details. **Trace** records request names and timings for routine calls. Slow requests are also recorded at **Warning**. Choose **Error** to keep only the most serious events. Your choice stays on this device across restarts.
+
+Tap **Export logs** to share a text file. The file includes the app build, operating system version, and logging settings at export. Review it before sharing. Logs include app activity, connection changes, and delivery outcomes. They omit message content, credentials, and server addresses. Supaterm never uploads them automatically.
+
+The app keeps up to 5 MB of logs for up to 7 days in its cache. Turning logging off stops new entries. **Clear logs** removes the app’s saved copies. Your device manages its own system log separately.
+
+You can also copy a startup crash report from the last 7 days, even when logging is off.
 
 ## Inspect local trace files (`supaterm trace`)
 
