@@ -77,7 +77,7 @@ export function InlineConfirmLabel({
 
   return (
     <span
-      className="inline-grid grid-cols-1 overflow-hidden transition-[width] duration-200 ease-drawer motion-reduce:transition-none"
+      className="inline-grid grid-cols-1 overflow-hidden whitespace-nowrap transition-[width] duration-200 ease-drawer motion-reduce:transition-none"
       style={
         widths === null
           ? undefined
