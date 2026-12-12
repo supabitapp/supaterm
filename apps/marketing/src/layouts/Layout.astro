@@ -1,5 +1,5 @@
 ---
-import { iconSvgElements, StarFilled } from "@supaterm/icons/nodes";
+import { ArrowUpRight, iconSvgElements, StarFilled } from "@supaterm/icons/nodes";
 import { getImage, Image } from "astro:assets";
 import appIcon from "../assets/icon.webp";
 import socialCard from "../assets/social-card.webp";
@@ -30,10 +30,11 @@ const socialImage = await getImage({
 const socialImageUrl = new URL(socialImage.src, Astro.site);
 const socialImageAlt =
   "Supaterm: your Lumon Terminal Pro for coding agents. Lumon Terminal Pro is the fictional computer from Severance; Supaterm is not affiliated with or endorsed by Apple.";
+const isReview = pageClass === "review-page";
 const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
 ---
 
-<html lang="en">
+<html lang="en" class:list={{ "review-theme": isReview }}>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -71,6 +72,7 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
       <nav class="nav">
         <div class="nav-inner">
           <a href="/" class="nav-brand" aria-label="Supaterm home">
+            {isReview && <Image src={appIcon} alt="" width={40} height={40} densities={[1, 2]} loading="eager" />}
             <span class="nav-brand-name">Supaterm</span>
           </a>
           <div class="nav-right">
@@ -81,9 +83,9 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
               href={GITHUB_REPOSITORY_URL}
               target="_blank"
               rel="noopener noreferrer"
-              aria-label="Star Supaterm on GitHub"
+              aria-label={isReview ? "Supaterm on GitHub" : "Star Supaterm on GitHub"}
             >
-              <svg fill="currentColor" stroke="none" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" set:html={iconSvgElements(StarFilled)}></svg>
+              <svg fill="currentColor" stroke="none" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" set:html={iconSvgElements(isReview ? ArrowUpRight : StarFilled)}></svg>
               <span>GitHub</span>
             </a>
           </div>

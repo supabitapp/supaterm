@@ -1,0 +1,266 @@
+---
+import { CircleCheck, Columns, GitBranch, iconSvgElements, Rows, Terminal } from "@supaterm/icons/nodes";
+---
+
+<figure aria-label="Example agent change">
+  <figcaption>
+    <span class="prompt-icon">
+      <svg aria-hidden="true" viewBox="0 0 24 24" set:html={iconSvgElements(Terminal)}></svg>
+    </span>
+    <span>Fetch user and posts in parallel.</span>
+    <span class="complete">
+      <svg aria-hidden="true" viewBox="0 0 24 24" set:html={iconSvgElements(CircleCheck)}></svg>
+      Agent finished
+    </span>
+  </figcaption>
+  <div class="toolbar">
+    <span class="file-type" aria-label="JavaScript">JS</span>
+    <span class="path">src/api/<strong>profile.js</strong></span>
+    <span class="counts"><span>+4</span> <span>−2</span></span>
+    <fieldset aria-label="Diff view">
+      <label>
+        <input type="radio" name="view" value="split" checked />
+        <svg aria-hidden="true" viewBox="0 0 24 24" set:html={iconSvgElements(Columns)}></svg>
+        Split
+      </label>
+      <label>
+        <input type="radio" name="view" value="unified" />
+        <svg aria-hidden="true" viewBox="0 0 24 24" set:html={iconSvgElements(Rows)}></svg>
+        Unified
+      </label>
+    </fieldset>
+  </div>
+  <div class="diff">
+    {["before", "after"].map((side) => (
+      <div class={side} role="group" aria-label={side === "before" ? "Before" : "After"}>
+        <code data-line="1" class="first"><span><b>export async function</b> <i>getProfile</i>(id) &#123;</span></code>
+        {side === "before" ? (
+          <Fragment>
+            <code data-line="2" class="removed"><span><b>const</b> user = <b>await</b> <i>getUser</i>(id);</span></code>
+            <code data-line="3" class="removed"><span><b>const</b> posts = <b>await</b> <i>getPosts</i>(id);</span></code>
+            <div class="gap"></div>
+          </Fragment>
+        ) : (
+          <Fragment>
+            <code data-line="2" class="added"><span><b>const</b> [user, posts] = <b>await</b> Promise.<i>all</i>([</span></code>
+            <code data-line="3" class="added nested"><span><i>getUser</i>(id),</span></code>
+            <code data-line="4" class="added nested"><span><i>getPosts</i>(id),</span></code>
+            <code data-line="5" class="added"><span>]);</span></code>
+          </Fragment>
+        )}
+        <code data-line={side === "before" ? 4 : 6}></code>
+        <code data-line={side === "before" ? 5 : 7}><span><b>return</b> &#123; user, posts &#125;;</span></code>
+        <code data-line={side === "before" ? 6 : 8}>&#125;</code>
+      </div>
+    ))}
+  </div>
+  <div class="status">
+    <span>
+      <svg aria-hidden="true" viewBox="0 0 24 24" set:html={iconSvgElements(GitBranch)}></svg>
+      perf/profile
+    </span>
+    <span class="tests">
+      <svg aria-hidden="true" viewBox="0 0 24 24" set:html={iconSvgElements(CircleCheck)}></svg>
+      8 tests passed
+    </span>
+  </div>
+</figure>
+
+<style>
+  figure {
+    background: #fffefa;
+    font: 13px/1.5 var(--font-mono);
+    border: 1px solid #cccac1;
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: 0 2px 3px #28251c08, 0 12px 32px -16px #28251c24;
+  }
+
+  figcaption, .toolbar, .status, .status span, .complete, label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  svg {
+    width: 16px;
+    height: 16px;
+    fill: currentColor;
+  }
+
+  figcaption {
+    padding: 19px 22px;
+    gap: 14px;
+    font-size: 16px;
+    letter-spacing: -0.035em;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .prompt-icon {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 30px;
+    height: 30px;
+    background: #252722;
+    color: #eff490;
+    border-radius: 6px;
+  }
+
+  .prompt-icon svg { width: 20px; height: 20px; }
+
+  .complete, .tests { color: #246947; }
+  .complete {
+    margin-left: auto;
+    font-size: 12px;
+    letter-spacing: 0;
+  }
+
+  .toolbar, .status {
+    background: #f6f5f0;
+    padding: 10px 22px;
+    color: var(--fg-muted);
+  }
+
+  .toolbar { border-bottom: 1px solid var(--border); }
+  .file-type {
+    display: grid;
+    align-items: end;
+    justify-items: end;
+    width: 18px;
+    height: 18px;
+    padding-right: 2px;
+    background: #f4d955;
+    color: #312d1c;
+    font: 700 11px/1.3 var(--font-sans);
+    border-radius: 2px;
+  }
+  strong { color: var(--fg); }
+  .counts { margin-left: 8px; color: #167144; }
+  .counts span + span { color: #b83a32; }
+
+  fieldset {
+    display: flex;
+    margin-left: auto;
+    border: 1px solid #d9d8d0;
+    border-radius: 6px;
+    padding: 2px;
+    background: #edede7;
+  }
+
+  label {
+    position: relative;
+    cursor: pointer;
+    padding: 4px 10px;
+    gap: 6px;
+    font-size: 12px;
+    border-radius: 4px;
+  }
+
+  label:hover { color: var(--fg); }
+
+  input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+    width: 100%;
+    height: 100%;
+  }
+
+  label:has(:checked) {
+    background: white;
+    box-shadow: 0 1px 3px #2c291a25, 0 0 0 1px #2c291a0d;
+    color: var(--fg);
+  }
+
+  label:has(:focus-visible) { outline: 2px solid var(--accent); }
+
+  .diff {
+    --row: 30px;
+    font-size: clamp(13px, 1.18vw, 15px);
+    line-height: var(--row);
+    color: #2a303a;
+  }
+
+  code {
+    display: grid;
+    grid-template-columns: 3.3em 2.1em minmax(0, 1fr);
+    font-family: inherit;
+    padding-right: 10px;
+    min-height: var(--row);
+    overflow-wrap: anywhere;
+  }
+
+  code::before {
+    content: attr(data-line) / "";
+    color: #70716b;
+    padding-right: 0.85em;
+    text-align: right;
+    border-right: 1px solid #ecebe5;
+    box-sizing: border-box;
+    user-select: none;
+  }
+  code::after {
+    content: "";
+    grid-area: 1 / 2;
+    text-align: center;
+    user-select: none;
+  }
+  code:not(.first) > span { padding-left: 2ch; }
+  code.nested > span { padding-left: 4ch; }
+  b { font-weight: 400; color: #884683; }
+  i { font-style: normal; color: #1d5eaa; }
+
+  .removed { background: #ffe6e3; }
+  .removed::before { background: #ffd6d1; color: #983a37; border-color: #f3c6c1; }
+  .removed::after { content: "−" / "Removed"; color: #b83a32; }
+  .added { background: #def7e5; }
+  .added::before { background: #c6f0d3; color: #21663d; border-color: #b4e7c3; }
+  .added::after { content: "+" / "Added"; color: #147640; }
+  .added b, .removed b { color: #784179; }
+
+  .gap, .before code:not(.first, .removed), .after .first { display: none; }
+  .before { padding-top: 16px; }
+  .after { padding-bottom: 16px; }
+
+  @media (min-width: 940px) {
+    figure:has([value="split"]:checked) {
+      .diff { display: grid; grid-template-columns: 1fr 1fr; }
+      .before, .after { padding-block: 16px; }
+      .before { border-right: 1px solid var(--border); }
+      .before code:not(.first, .removed), .after .first { display: grid; }
+      .gap {
+        display: block;
+        height: calc(2 * var(--row));
+        background: repeating-linear-gradient(-45deg, #f7f7f4 0 3px, #ecece8 3px 4px);
+      }
+    }
+  }
+
+  .status {
+    justify-content: space-between;
+    border-top: 1px solid var(--border);
+    font-size: 12px;
+  }
+
+  @media (max-width: 939px) {
+    fieldset { display: none; }
+    .counts { margin-left: auto; }
+  }
+
+  @media (max-width: 640px) {
+    figcaption { padding: 17px 13px; gap: 10px; font-size: 14px; }
+    .complete { display: none; }
+    .toolbar, .status { padding: 10px 13px; }
+    .status { font-size: 11px; }
+    .status span { gap: 4px; }
+    .diff { --row: 24px; font-size: clamp(11px, 3vw, 13px); letter-spacing: -0.036em; }
+    .before { padding-top: 10px; }
+    .after { padding-bottom: 10px; }
+    code { grid-template-columns: 2.3em 1.6em minmax(0, 1fr); padding-right: 5px; }
+    code::before { padding-right: 0.55em; }
+    code.added > span { padding-left: 4ch; text-indent: -2ch; }
+    code.nested > span { padding-left: 6ch; }
+  }
+</style>
