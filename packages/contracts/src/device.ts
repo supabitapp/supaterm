@@ -248,6 +248,7 @@ const EasDeviceHostSummary = Schema.Struct({
 const SimlockDeviceHostSummary = Schema.Struct({
   ...deviceHostSummaryFields,
   kind: Schema.Literal("simlock"),
+  atCapacity: Schema.optional(Schema.Boolean),
 });
 export const DeviceHostSummary = Schema.Union([
   MachineDeviceHostSummary,

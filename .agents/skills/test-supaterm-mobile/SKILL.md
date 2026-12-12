@@ -7,9 +7,9 @@ description: Test Supaterm's native iOS and Android app through its Device panel
 
 ## Open the device
 
-Call `device_list`. Honor a requested host or device and reuse a matching device
-open in this thread. For a new target, follow `selectionHint` when present.
-Prefer an existing local simulator or emulator if no pool matches.
+Call `device_list`. Honor a requested host or device. Otherwise reuse a matching
+device open in this thread. For a new target, follow `selectionHint` and prefer
+an unbooted Simlock simulator or emulator, then an existing local one.
 
 Before taking a Simlock lease, run `vp run mobile:install <ios|android> --prepare`
 to keep build time off the lease. On Android, use the same ABI for preparation
@@ -34,7 +34,9 @@ emulator, so close one you created with `device_close` and `shutdown: true` firs
 
 Reuse this task's healthy backend. Otherwise run `vp run dev` from the
 repository root, retain its terminal session, and read the actual backend port
-from the dev-runner output. Use the worktree's ignored `.supaterm` state. Never run
+from the dev-runner output. For a remote pool on a trusted network, use
+`vp run dev --host 0.0.0.0` and the machine's device-reachable address for both
+the backend and Metro. Use the worktree's ignored `.supaterm` state. Never run
 against `~/.supaterm/userdata`. The Browser panel is not required for this workflow.
 
 Test with meaningful project and thread data. Read the shared
@@ -43,7 +45,7 @@ when inspecting or seeding SQLite. Stop the test server before fixture writes.
 
 ## Launch Supaterm Dev
 
-From the checkout being tested on the selected device host, run:
+For a local simulator or emulator, run from the checkout being tested:
 
 ```bash
 vp run mobile:install <ios|android> <device-id>
@@ -56,7 +58,7 @@ names). The device id may be omitted when exactly one device is booted. It
 prints one JSON line; on failure it names the next command. Mobile verification
 includes that step unless the user prohibits it.
 
-When the opened device is on a cloud or remote host, run
+For a Simlock lease or another cloud or remote device, run
 `vp run mobile:install <ios|android> --agent-device <agentDevice.command>` from
 this checkout instead. It installs this machine's cached build through that
 session, building it here first on a cache miss (`--abi arm64-v8a` for an ARM

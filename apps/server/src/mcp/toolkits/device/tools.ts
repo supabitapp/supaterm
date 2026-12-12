@@ -1,5 +1,6 @@
 import {
   OrchestratorMcpFailure,
+  type DevicePlatform,
   DeviceToolCloseInput,
   DeviceToolError,
   DeviceToolListResult,
@@ -27,26 +28,30 @@ const dependencies = [
 
 const DeviceToolFailure = Schema.Union([DeviceToolError, OrchestratorMcpFailure]);
 
-export function simlockSelectionHint({
-  hosts,
-  hostStatuses,
-  devices,
-}: Pick<DeviceToolListResult, "hosts" | "hostStatuses" | "devices">) {
-  const pools = new Set(
-    hosts
-      .filter((host) => host.kind === "simlock" && hostStatuses[host.id]?.status === "ready")
-      .map((host) => host.id),
+export function agentDeviceList(inventory: DeviceToolListResult): DeviceToolListResult {
+  const pools = new Map(
+    inventory.hosts.filter((host) => host.kind === "simlock").map((host) => [host.id, host]),
   );
-  if (!pools.size) return {};
-  const platforms = new Set(
-    devices
-      .filter((device) => pools.has(device.hostId) && !device.physical)
-      .map((device) => device.platform),
-  );
-  if (!platforms.size) return {};
+  if (!pools.size) return inventory;
+  const platforms = new Set<DevicePlatform>();
+  const devices = inventory.devices.filter((device) => {
+    const pool = pools.get(device.hostId);
+    if (!pool) return true;
+    if (device.booted) {
+      return inventory.open.some(
+        (entry) => entry.hostId === pool.id && entry.deviceId === device.id,
+      );
+    }
+    if (pool.atCapacity || inventory.hostStatuses[pool.id]?.status !== "ready") return false;
+    if (!device.physical) platforms.add(device.platform);
+    return true;
+  });
+  if (!platforms.size) return { ...inventory, devices };
   const available =
     platforms.size === 2 ? "iOS and Android" : platforms.has("ios") ? "iOS only" : "Android only";
   return {
+    ...inventory,
+    devices,
     selectionHint: `Unless the user requested a particular host (including the local one) or device, or this thread has a matching device open, choose a matching Simlock virtual device before a local one, even if local is booted. Simlock has virtual devices for ${available}.`,
   };
 }

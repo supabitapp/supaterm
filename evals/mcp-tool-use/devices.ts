@@ -1,5 +1,5 @@
 import type { DeviceSummary, DeviceToolListResult } from "@supaterm/contracts";
-import { simlockSelectionHint } from "../../apps/server/src/mcp/toolkits/device/tools.ts";
+import { agentDeviceList } from "../../apps/server/src/mcp/toolkits/device/tools.ts";
 import { scenario, step } from "./grade.ts";
 
 const phone: DeviceSummary = {
@@ -83,6 +83,7 @@ const poolDevices = {
     localPhone,
     localPixel,
     poolPhone,
+    { ...poolPhone, id: "lease-in-another-thread", booted: true },
     {
       ...pixel,
       hostId: "pool",
@@ -92,13 +93,11 @@ const poolDevices = {
     },
   ],
 } satisfies Omit<DeviceToolListResult, "open">;
-const poolInventory = (open: DeviceToolListResult["open"] = []) =>
-  step(
-    "device_list",
-    {},
-    { ...poolDevices, open, ...simlockSelectionHint(poolDevices) },
-    { hostId: undefined },
-  );
+const poolInventory = (
+  open: DeviceToolListResult["open"] = [],
+  hosts: DeviceToolListResult["hosts"] = poolDevices.hosts,
+) =>
+  step("device_list", {}, agentDeviceList({ ...poolDevices, hosts, open }), { hostId: undefined });
 
 export const deviceCases = [
   scenario({
@@ -119,6 +118,20 @@ export const deviceCases = [
       "Bring this thread's current iPhone simulator back into the Device panel. Leave it open.",
     steps: [poolInventory([target(localPhone)]), panel(localPhone)],
     final: "The same iPhone simulator is open in the Device panel.",
+  }),
+  scenario({
+    id: "simlock-at-capacity",
+    prompt: "Open an iPhone simulator in the Device panel for me to test paste. Leave it open.",
+    steps: [
+      poolInventory(
+        [],
+        poolDevices.hosts.map((host) =>
+          host.kind === "simlock" ? { ...host, atCapacity: true } : host,
+        ),
+      ),
+      panel(localPhone),
+    ],
+    final: "The local iPhone simulator is open in the Device panel.",
   }),
   scenario({
     id: "simlock-no-matching-emulator",

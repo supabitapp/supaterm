@@ -520,8 +520,10 @@ export const make = Effect.fn("SimlockDeviceHost.make")(function* (
     yield* onLeaseEnded;
   });
 
+  const atCapacity = () => leases.size + starting >= config.maxLeases;
+
   const reserveSlot = Effect.suspend(() => {
-    if (leases.size + starting >= config.maxLeases) {
+    if (atCapacity()) {
       return Effect.fail(
         unavailable(
           `${config.label} is limited to ${config.maxLeases} ${config.maxLeases === 1 ? "device" : "devices"} at once. Close one in the Device panel first.`,
@@ -765,6 +767,7 @@ export const make = Effect.fn("SimlockDeviceHost.make")(function* (
     id: hostId,
     label: config.label,
     kind: "simlock" as const,
+    ...(atCapacity() ? { atCapacity: true } : {}),
     platforms,
     hubInstalled: true,
     agentDeviceInstalled: true,

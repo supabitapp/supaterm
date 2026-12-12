@@ -24,7 +24,7 @@ import {
   DeviceScreenshotToolkit,
   DeviceStandardToolkit,
   DeviceToolkit,
-  simlockSelectionHint,
+  agentDeviceList,
 } from "./tools.ts";
 
 function agentDeviceTargetArgs(device: DeviceSummary): ReadonlyArray<string> {
@@ -314,16 +314,20 @@ const handlers = {
             (hostId === undefined || session.hostId === hostId),
         )
         .map((session) => ({ hostId: session.hostId, deviceId: session.deviceId }));
+      const inventory = {
+        hostStatuses: state.hostStatuses,
+        hosts: state.hosts,
+        devices: state.devices,
+        open,
+      };
+      if (hostId === undefined) return agentDeviceList(inventory);
       return {
         hostStatuses: Object.fromEntries(
-          Object.entries(state.hostStatuses).filter(([id]) => !hostId || id === hostId),
+          Object.entries(state.hostStatuses).filter(([id]) => id === hostId),
         ),
-        hosts: hostId ? state.hosts.filter((host) => host.id === hostId) : state.hosts,
-        devices: hostId
-          ? state.devices.filter((device) => device.hostId === hostId)
-          : state.devices,
+        hosts: state.hosts.filter((host) => host.id === hostId),
+        devices: state.devices.filter((device) => device.hostId === hostId),
         open,
-        ...(hostId === undefined ? simlockSelectionHint(state) : {}),
       };
     }).pipe(Effect.mapError(toolError)),
   ),

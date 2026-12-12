@@ -360,12 +360,14 @@ describe("Simlock device host", () => {
       const [iphone] = (yield* ready.devices.list).devices;
       const opening = yield* Effect.forkChild(ready.devices.boot(iphone!).pipe(Effect.flip));
       yield* Deferred.await(holdOpen.entered);
+      expect(yield* host.summary).toHaveProperty("atCapacity", true);
       const refused = yield* ready.devices.boot(iphone!).pipe(Effect.flip);
       expect(refused.message).toContain("limited to 1 device");
       expect(pool.ran("open")).toHaveLength(1);
       yield* host.stop;
       yield* Deferred.succeed(holdOpen.proceed, undefined);
       expect((yield* Fiber.join(opening)).message).toContain("stopped");
+      expect(yield* host.summary).not.toHaveProperty("atCapacity", true);
       expect((yield* ready.devices.list).devices.some((device) => device.booted)).toBe(false);
       yield* Scope.close(scope, Exit.void);
       expect(pool.ran("close")).toHaveLength(1);

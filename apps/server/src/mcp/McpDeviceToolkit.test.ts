@@ -455,27 +455,43 @@ describe("device targeting across hosts", () => {
       ),
   );
 
-  it.effect("recommends a Simlock simulator only when choosing across hosts", () =>
-    run(
-      [],
-      ({ call }) =>
-        Effect.gen(function* () {
-          const all = yield* call("device_list", {});
-          expect(all.structuredContent).toHaveProperty(
-            "selectionHint",
-            expect.stringContaining("iOS only"),
-          );
-          const local = yield* call("device_list", { hostId: "local" });
-          expect(local.structuredContent).not.toHaveProperty("selectionHint");
-        }),
-      {
-        list: Effect.succeed({
-          ...multiHostState,
-          hosts: [...state.hosts, { ...macHost, kind: "simlock" }],
-          devices: [device, macIphone, localPixel, { ...macPixel, physical: true }],
-        }),
-      },
-    ),
+  it.effect.each([false, true])(
+    "lists this thread's leases and only available pool models (at capacity: %s)",
+    (atCapacity) => {
+      const catalog = [
+        { ...macIphone, booted: false },
+        { ...macPixel, physical: true },
+      ];
+      const ownLease = { ...macIphone, id: "own-lease" };
+      return run(
+        [],
+        ({ call }) =>
+          Effect.gen(function* () {
+            const all = yield* call("device_list", {});
+            expect(all.structuredContent).toHaveProperty("devices", [
+              device,
+              ownLease,
+              ...(atCapacity ? [] : catalog),
+            ]);
+            if (atCapacity) expect(all.structuredContent).not.toHaveProperty("selectionHint");
+            else
+              expect(all.structuredContent).toHaveProperty(
+                "selectionHint",
+                expect.stringContaining("iOS only"),
+              );
+            const local = yield* call("device_list", { hostId: "local" });
+            expect(local.structuredContent).not.toHaveProperty("selectionHint");
+          }),
+        {
+          list: Effect.succeed({
+            ...multiHostState,
+            hosts: [...state.hosts, { ...macHost, kind: "simlock", atCapacity }],
+            devices: [device, ownLease, { ...macIphone, id: "other-lease" }, ...catalog],
+            sessions: [session(ownLease.hostId, ownLease.id, ownLease.platform)],
+          }),
+        },
+      );
+    },
   );
 
   it.effect("opens a device id that exists only on another host", () =>
