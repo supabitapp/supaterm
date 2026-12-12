@@ -1110,6 +1110,20 @@ export function GeneralSettingsPanel() {
   );
 }
 
+function ChatSelectTrigger({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <SelectTrigger
+      size="comfortable"
+      className="min-w-0 @min-[32rem]/settings-row:w-[min(16rem,40cqw)]"
+      aria-label={label}
+    >
+      <SelectValue>
+        <span className="block py-1 text-balance wrap-anywhere whitespace-normal">{children}</span>
+      </SelectValue>
+    </SelectTrigger>
+  );
+}
+
 export function ChatSettingsPanel() {
   const searchableSetting = useSearchableSetting();
   const gt = useGT();
@@ -1151,6 +1165,7 @@ export function ChatSettingsPanel() {
           }
           control={
             <Switch
+              hitArea="comfortable"
               checked={settings.composerRichTextEnabled}
               onCheckedChange={(checked) =>
                 updateSettings({ composerRichTextEnabled: Boolean(checked) })
@@ -1179,18 +1194,12 @@ export function ChatSettingsPanel() {
                 if (option) updateSettings({ sendShortcut: option.value });
               }}
             >
-              <SelectTrigger
-                size="sm"
-                className="w-auto min-w-0 max-w-full"
-                aria-label={gt`Send shortcut`}
-              >
-                <SelectValue>
-                  {
-                    sendShortcutOptions.find((option) => option.value === settings.sendShortcut)
-                      ?.label
-                  }
-                </SelectValue>
-              </SelectTrigger>
+              <ChatSelectTrigger label={gt`Send shortcut`}>
+                {
+                  sendShortcutOptions.find((option) => option.value === settings.sendShortcut)
+                    ?.label
+                }
+              </ChatSelectTrigger>
               <SelectPopup align="end" alignItemWithTrigger={false}>
                 {sendShortcutOptions.map((option) => (
                   <SelectItem key={option.value} value={option.value}>
@@ -1219,6 +1228,7 @@ export function ChatSettingsPanel() {
           }
           control={
             <Switch
+              hitArea="comfortable"
               checked={resizeImageAttachments}
               onCheckedChange={(checked) => setResizeImageAttachments(Boolean(checked))}
               aria-label={gt`Resize image attachments`}
@@ -1244,6 +1254,7 @@ export function ChatSettingsPanel() {
           }
           control={
             <Switch
+              hitArea="comfortable"
               checked={settings.showSkillsInSlashMenu}
               onCheckedChange={(checked) =>
                 updateSettings({ showSkillsInSlashMenu: Boolean(checked) })
@@ -1279,15 +1290,9 @@ export function ChatSettingsPanel() {
                 }
               }}
             >
-              <SelectTrigger
-                size="sm"
-                className="w-auto min-w-0"
-                aria-label={gt`Follow-up behavior`}
-              >
-                <SelectValue>
-                  {settings.followUpBehavior === "queue" ? gt`Queue` : gt`Steer`}
-                </SelectValue>
-              </SelectTrigger>
+              <ChatSelectTrigger label={gt`Follow-up behavior`}>
+                {settings.followUpBehavior === "queue" ? gt`Queue` : gt`Steer`}
+              </ChatSelectTrigger>
               <SelectPopup align="end" alignItemWithTrigger={false}>
                 <SelectItem value="queue">
                   <T>Queue</T>
@@ -1332,15 +1337,9 @@ export function ChatSettingsPanel() {
                 }
               }}
             >
-              <SelectTrigger
-                size="sm"
-                className="w-auto min-w-0"
-                aria-label={gt`Open subagents and side chats in`}
-              >
-                <SelectValue>
-                  {settings.sideThreadOpenTarget === "panel" ? gt`Side panel` : gt`Main view`}
-                </SelectValue>
-              </SelectTrigger>
+              <ChatSelectTrigger label={gt`Open subagents and side chats in`}>
+                {settings.sideThreadOpenTarget === "panel" ? gt`Side panel` : gt`Main view`}
+              </ChatSelectTrigger>
               <SelectPopup align="end" alignItemWithTrigger={false}>
                 <SelectItem value="panel">
                   <T>Side panel</T>
@@ -1402,11 +1401,9 @@ function ToolCallVisibilityRow() {
             if (isToolCallVisibility(value)) updateSettings({ toolCallVisibility: value });
           }}
         >
-          <SelectTrigger size="sm" className="w-full sm:w-40" aria-label={gt`Tool calls in chat`}>
-            <SelectValue>
-              {messages(TOOL_CALL_VISIBILITY_LABELS[settings.toolCallVisibility])}
-            </SelectValue>
-          </SelectTrigger>
+          <ChatSelectTrigger label={gt`Tool calls in chat`}>
+            {messages(TOOL_CALL_VISIBILITY_LABELS[settings.toolCallVisibility])}
+          </ChatSelectTrigger>
           <SelectPopup align="end" alignItemWithTrigger={false}>
             {ToolCallVisibility.literals.map((value) => (
               <SelectItem key={value} value={value}>
@@ -1462,15 +1459,9 @@ function ScreenReaderAnnouncementsRow() {
             }
           }}
         >
-          <SelectTrigger
-            size="sm"
-            className="w-full sm:w-48"
-            aria-label={gt`Screen reader announcements`}
-          >
-            <SelectValue>
-              {messages(SCREEN_READER_ANNOUNCEMENTS_LABELS[settings.screenReaderAnnouncements])}
-            </SelectValue>
-          </SelectTrigger>
+          <ChatSelectTrigger label={gt`Screen reader announcements`}>
+            {messages(SCREEN_READER_ANNOUNCEMENTS_LABELS[settings.screenReaderAnnouncements])}
+          </ChatSelectTrigger>
           <SelectPopup align="end" alignItemWithTrigger={false}>
             {ScreenReaderAnnouncements.literals.map((value) => (
               <SelectItem key={value} value={value}>
@@ -1509,6 +1500,7 @@ function ScreenReaderWindowTitleRow() {
       }
       control={
         <Switch
+          hitArea="comfortable"
           checked={settings.screenReaderWindowTitle}
           onCheckedChange={(checked) => updateSettings({ screenReaderWindowTitle: checked })}
           aria-label={gt`Screen reader window title`}
