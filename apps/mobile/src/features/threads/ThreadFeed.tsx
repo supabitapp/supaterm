@@ -1385,12 +1385,6 @@ function MessageAttachmentUnknown(props: { readonly name: string }) {
 // LegendList only computes hook visibility when the list has a viewability config.
 const THREAD_MEDIA_VIEWABILITY_CONFIG = { itemVisiblePercentThreshold: 0 };
 
-const FeedRowView =
-  process.env.EXPO_PUBLIC_SUPATERM_BEHAVIOR_PROBE === "1"
-    ? (require("../development/MeasuredFeedRow") as typeof import("../development/MeasuredFeedRow"))
-        .MeasuredFeedRow
-    : Animated.View;
-
 // UIKit does not find a feed that mounts after the screen appears, as on a draft's first send.
 // Unregistered, the header loses its scroll-edge blur and the title draws over the feed.
 // Header minimization observes this scroll view.
@@ -4093,10 +4087,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   );
   const gapRowsKey = gapSeamsByRow.size === 0 ? "" : JSON.stringify([...gapSeamsByRow]);
   const historyLoading = props.historyControls?.loading ?? false;
-  const listExtraData = {
-    appearance: listAppearanceData,
-    gapRowsKey,
-  };
+  const listExtraData = { appearance: listAppearanceData, gapRowsKey };
   const onLoadGap = props.historyControls?.onLoadGap;
   const gapControls = (rowId: string | null) =>
     onLoadGap
@@ -4725,10 +4716,10 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   ]);
 
   const renderItem = (info: { item: GroupedThreadFeedRow; index: number }) => (
-    <FeedRowView
+    <Animated.View
       {...(process.env.EXPO_PUBLIC_SUPATERM_BEHAVIOR_PROBE === "1" && {
-        rowId: info.item.id,
-        threadId: props.threadId,
+        testID: `feed-motion:${props.threadId}:${info.item.id}`,
+        collapsable: false,
       })}
       key={info.item.type === "work-toggle" ? info.item.groupId : info.item.id}
       style={
@@ -4830,7 +4821,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
           {info.index === setupAnchorIndex ? setupAnchorContent : null}
         </ThreadMediaVisibility>
       </MessageImageGalleryScope>
-    </FeedRowView>
+    </Animated.View>
   );
 
   if (props.contentPresentation.kind === "unavailable" && props.queuedMessages.length === 0) {

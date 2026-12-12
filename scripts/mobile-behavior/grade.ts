@@ -1,3 +1,4 @@
+import type { Build } from "./session.ts";
 import type { AxNode, FeedSample } from "./device.ts";
 
 export type Metrics = Readonly<Record<string, number | boolean | string | null>>;
@@ -64,42 +65,48 @@ export function visibleHeaderTitle(nodes: ReadonlyArray<AxNode>, title: string) 
 
 const TELEPORT_PX = 400;
 
-export function feedMotion(recording: ReadonlyArray<FeedSample>, direction: 1 | -1 | 0): Metrics {
-  const samples = recording.filter((sample) => sample.ready);
-  let backward = 0;
-  let largest = 0;
+function rowStep(before: Record<string, number>, after: Record<string, number>) {
+  let step: number | undefined;
+  for (const [key, y] of Object.entries(before)) {
+    if (after[key] === undefined) continue;
+    const delta = after[key] - y;
+    if (step === undefined || Math.abs(delta) > Math.abs(step)) step = delta;
+  }
+  return step;
+}
+
+export function scrollMotion(frames: ReadonlyArray<Record<string, number>>) {
+  let backwardPx = 0;
+  let largestStepPx = 0;
   let teleports = 0;
+  let movedPx = 0;
   let untrackedSteps = 0;
+  for (let index = 1; index < frames.length; index++) {
+    const step = rowStep(frames[index - 1]!, frames[index]!);
+    if (step === undefined) {
+      untrackedSteps++;
+      continue;
+    }
+    movedPx += Math.abs(step);
+    largestStepPx = Math.max(largestStepPx, Math.abs(step));
+    if (Math.abs(step) > TELEPORT_PX) teleports++;
+    backwardPx = Math.max(backwardPx, -step);
+  }
+  return { samples: frames.length, movedPx, backwardPx, largestStepPx, teleports, untrackedSteps };
+}
+
+export function feedMotion(recording: ReadonlyArray<FeedSample>): Metrics {
+  const samples = recording.filter((sample) => sample.ready);
+  let largest = 0;
   let moved = 0;
   for (let index = 1; index < samples.length; index++) {
     const before = samples[index - 1]!;
-    const frame = samples[index]!;
-    if (
-      frame.scroll === undefined &&
-      Object.keys(frame.rows ?? {}).length === 0 &&
-      index + 1 < samples.length
-    )
-      index++;
     const after = samples[index]!;
-    const shared = Object.keys(before.rows ?? {}).filter((key) => after.rows?.[key] !== undefined);
-    let step = 0;
-    for (const key of shared) {
-      const rowStep = after.rows![key]! - before.rows![key]!;
-      if (Math.abs(rowStep) > Math.abs(step)) step = rowStep;
-    }
-    if (shared.length === 0) {
-      if (
-        before.scroll !== undefined &&
-        after.scroll !== undefined &&
-        before.content === after.content
-      )
-        step = before.scroll - after.scroll;
-      else untrackedSteps++;
-    }
+    const step =
+      rowStep(before.rows ?? {}, after.rows ?? {}) ??
+      (before.content === after.content ? (before.scroll ?? 0) - (after.scroll ?? 0) : 0);
     moved += Math.abs(step);
     largest = Math.max(largest, Math.abs(step));
-    if (Math.abs(step) > TELEPORT_PX) teleports++;
-    if (direction !== 0) backward = Math.max(backward, -step * direction);
   }
   const fromEnd = samples.flatMap((sample) =>
     sample.fromEnd === undefined ? [] : [sample.fromEnd],
@@ -107,10 +114,7 @@ export function feedMotion(recording: ReadonlyArray<FeedSample>, direction: 1 | 
   return {
     samples: samples.length,
     movedPx: Math.round(moved),
-    backwardPx: Math.round(backward),
     largestStepPx: Math.round(largest),
-    teleports,
-    untrackedSteps,
     maxFromEndPx: fromEnd.length ? Math.max(...fromEnd) : null,
     finalFromEndPx: fromEnd.at(-1) ?? null,
   };
@@ -133,6 +137,7 @@ export function checkFails(check: Check, metrics: Metrics): string | null {
 export interface SampleRow {
   readonly id: string;
   readonly device: string;
+  readonly build?: Build;
   readonly sample: number;
   readonly pass: boolean | null;
   readonly failures: ReadonlyArray<string>;

@@ -230,7 +230,7 @@ const measureOnce = Effect.fn("mobileMetrics.measureOnce")(function* (options: M
           ),
         );
         skipped.push({ case: name, reason: result.error.slice(0, 300) });
-        yield* device.reload(session.seeded).pipe(Effect.ignore);
+        yield* session.reset.pipe(Effect.ignore);
       } else {
         steps.push(...result.measured);
         for (const step of result.measured)

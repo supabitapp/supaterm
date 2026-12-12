@@ -56,6 +56,7 @@ interface PerfWindow {
   readonly keys: number[];
 }
 let perf: PerfWindow | null = null;
+let shownThread: string | null = null;
 const perfInput = (kind: string) => perf?.inputs.push({ kind, at: performance.now() });
 
 Object.assign(globalThis, {
@@ -71,12 +72,11 @@ Object.assign(globalThis, {
       requestAnimationFrame(() => window.keys.push(performance.now() - at));
     },
     contentShown: (thread: string) => {
-      const window = perf;
-      if (!window) return;
       const entry = { thread, at: performance.now(), frameAt: null as number | null };
-      window.content.push(entry);
+      perf?.content.push(entry);
       requestAnimationFrame(() => {
         entry.frameAt = performance.now();
+        shownThread = thread;
       });
     },
   },
@@ -168,7 +168,6 @@ function feedState(feed: Feed) {
     atEnd: state.isAtEnd,
     following: state.isFollowingEnd,
     count: state.data.length,
-
     rows,
   };
 }
@@ -231,7 +230,9 @@ function snapshot() {
       shells.map((shell) => [shell.id, resolveThreadRowShownStatus(shell)]),
     ),
     route: at,
-    feed: feed ? feedState(feed) : null,
+    feed: feed
+      ? { ...feedState(feed), shown: threadKey !== null && shownThread === threadKey }
+      : null,
     composer: {
       key: threadKey,
       draft: threadKey ? (drafts[threadKey]?.text ?? "") : null,
@@ -244,42 +245,22 @@ function snapshot() {
   };
 }
 
-const frames = { js: [] as number[], on: false };
-
-function jsFrame(time: number) {
-  if (!frames.on) return;
-  frames.js.push(time);
-  requestAnimationFrame(jsFrame);
+interface FeedMotion {
+  startFeedMotion(threadId: string): Promise<boolean>;
+  takeFeedMotion(): Promise<Array<Record<string, number>>>;
 }
 
-interface MotionFrame {
-  at: number;
-  threadId: string;
-  ready: true;
-  rows: Record<string, number>;
-}
+let recording: { js: number[]; feed: Array<Record<string, unknown>>; motion?: FeedMotion } | null =
+  null;
 
-export interface ProbeUI {
-  __supatermUiFrames?: number[];
-  __supatermRowReaders?: Map<string, (threadId: string, rows: Record<string, number>) => void>;
-  __supatermMotion?: MotionFrame[];
-}
-
-function uiFramesStart(threadId?: string) {
+function uiFramesStart() {
   "worklet";
-  const ui = globalThis as ProbeUI;
+  const ui = globalThis as { __supatermUiFrames?: number[] };
   const frames: number[] = [];
-  const motion: MotionFrame[] = [];
   ui.__supatermUiFrames = frames;
-  ui.__supatermMotion = motion;
   const tick = (time: number) => {
     if (ui.__supatermUiFrames !== frames) return;
     frames.push(time);
-    if (threadId) {
-      const rows: Record<string, number> = {};
-      ui.__supatermRowReaders?.forEach((read) => read(threadId, rows));
-      motion.push({ at: time, threadId, ready: true, rows });
-    }
     requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
@@ -287,21 +268,19 @@ function uiFramesStart(threadId?: string) {
 
 function uiFramesStop() {
   "worklet";
-  const ui = globalThis as ProbeUI;
-  const recording = { ui: ui.__supatermUiFrames ?? [], motion: ui.__supatermMotion ?? [] };
+  const ui = globalThis as { __supatermUiFrames?: number[] };
+  const frames = ui.__supatermUiFrames ?? [];
   delete ui.__supatermUiFrames;
-  delete ui.__supatermMotion;
-  return recording;
+  return frames;
 }
 
-let samples: Array<Record<string, unknown>> = [];
-let sampled: Feed | null = null;
-
-function sampleFeed(time: number) {
-  if (!sampled) return;
-  const { following: _following, ...state } = feedState(sampled);
-  samples.push({ at: time, ...state });
-  requestAnimationFrame(sampleFeed);
+function stopRecording() {
+  const { runOnUISync } =
+    require("react-native-worklets") as typeof import("react-native-worklets");
+  const current = recording;
+  recording = null;
+  if (!current) throw new Error("No active recording.");
+  return { ...current, ui: runOnUISync(uiFramesStop) };
 }
 
 function visibleFeed(feeds: ReadonlyArray<Feed>) {
@@ -335,26 +314,35 @@ Object.assign(globalThis, {
       await runAtomCommand(appAtomRegistry, environmentCatalog.remove, id);
       return true;
     },
-    recordStart(mode: "frames" | "feed" | "motion") {
+    async recordStart(mode: "frames" | "feed" | "motion") {
       const { scheduleOnUI } =
         require("react-native-worklets") as typeof import("react-native-worklets");
-      frames.js = [];
-      frames.on = true;
-      requestAnimationFrame(jsFrame);
-      samples = [];
-      const feed = mode === "frames" ? null : visibleFeed(scanTree().feeds);
-      scheduleOnUI(uiFramesStart, mode === "motion" ? feed?.threadId : undefined);
-      sampled = mode === "feed" ? feed : null;
-      if (sampled) requestAnimationFrame(sampleFeed);
+      const current: NonNullable<typeof recording> = { js: [], feed: [] };
+      const feed = mode === "feed" ? visibleFeed(scanTree().feeds) : null;
+      if (mode === "motion") {
+        const { requireNativeModule } = require("expo") as typeof import("expo");
+        const threadId = route()?.params.threadId;
+        if (typeof threadId !== "string") throw new Error("Open a thread before measuring motion.");
+        current.motion = requireNativeModule<FeedMotion>("SupatermNativeControls");
+        if (!current.motion.startFeedMotion)
+          throw new Error("Use the iOS simulator client from this checkout to measure scrolling.");
+        if (!(await current.motion.startFeedMotion(threadId)))
+          throw new Error("The thread window is unavailable.");
+      }
+      recording = current;
+      const tick = (at: number) => {
+        if (recording !== current) return;
+        current.js.push(at);
+        if (feed) current.feed.push({ at, ...feedState(feed) });
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+      scheduleOnUI(uiFramesStart);
       return true;
     },
-    recordStop() {
-      const { runOnUISync } =
-        require("react-native-worklets") as typeof import("react-native-worklets");
-      frames.on = false;
-      sampled = null;
-      const { ui, motion } = runOnUISync(uiFramesStop);
-      return JSON.stringify({ js: frames.js, ui, feed: motion.length ? motion : samples });
+    async recordStop() {
+      const { motion, ...frames } = stopRecording();
+      return JSON.stringify({ ...frames, motion: await motion?.takeFeedMotion() });
     },
 
     perfStart() {
@@ -382,7 +370,7 @@ Object.assign(globalThis, {
       const window = perf;
       perf = null;
       const counter = globalThis as { __supatermRenderCounterStop?: () => unknown };
-      const { js, ui } = JSON.parse(this.recordStop()) as { js: number[]; ui: number[] };
+      const { js, ui } = stopRecording();
       const hermes = (
         globalThis as { HermesInternal?: { getInstrumentedStats?: () => Record<string, number> } }
       ).HermesInternal?.getInstrumentedStats?.();

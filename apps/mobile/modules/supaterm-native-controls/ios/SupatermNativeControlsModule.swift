@@ -8,6 +8,9 @@ import WidgetKit
 
 @ExpoModule("SupatermNativeControls")
 public final class SupatermNativeControlsModule: Module {
+  #if targetEnvironment(simulator)
+  private let feedMotion = SupatermFeedMotion()
+  #endif
   private let presentationSources = SupatermPresentationSources()
   private var videoPresentation: SupatermNativeVideoPresentation?
   private var filePresentation: SupatermNativeFilePresentation?
@@ -17,6 +20,17 @@ public final class SupatermNativeControlsModule: Module {
   private var finishedFilePreview: String?
 
   public func definition() -> ModuleDefinition {
+    #if targetEnvironment(simulator)
+    AsyncFunction("startFeedMotion") { (threadId: String) in
+      guard let window = self.appContext?.utilities?.currentViewController()?.view.window else { return false }
+      self.feedMotion.start(window: window, threadId: threadId)
+      return true
+    }.runOnQueue(.main)
+
+    AsyncFunction("takeFeedMotion") {
+      self.feedMotion.takeFrames()
+    }.runOnQueue(.main)
+    #endif
     Events("videoPlaybackChange")
     Constants {
       if #available(iOS 26.0, *) {
@@ -110,6 +124,10 @@ public final class SupatermNativeControlsModule: Module {
     }.runOnQueue(.main)
 
     OnDestroy {
+      #if targetEnvironment(simulator)
+      let motion = self.feedMotion
+      DispatchQueue.main.async { motion.stop() }
+      #endif
       let presentation = self.videoPresentation
       let file = self.filePresentation
       let images = self.imageViewer

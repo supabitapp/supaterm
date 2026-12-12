@@ -219,10 +219,15 @@ export const startSession = Effect.fn("session.start")(function* (options: Sessi
     longThread in state.threads &&
     state.environments.includes(env.environmentId);
   yield* device.waitFor("the paired environment's threads on Home", seeded, 60_000);
-  const relaunch = launch().pipe(
-    Effect.andThen(device.waitFor("the paired environment after launch", seeded, 60_000)),
-  );
-  return { env, device, metro, longThread, longTitle, seeded, relaunch };
+  const atHome = (state: ProbeState) =>
+    seeded(state) && (state.route?.name === "Home" || state.route?.columns === true);
+  const reset =
+    options.build === "release"
+      ? launch().pipe(
+          Effect.andThen(device.waitFor("Home or the split layout after launch", atHome, 60_000)),
+        )
+      : device.reload(atHome);
+  return { env, device, metro, longThread, longTitle, reset };
 });
 
 export type Session = Effect.Success<ReturnType<typeof startSession>>;

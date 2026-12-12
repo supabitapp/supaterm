@@ -12,7 +12,7 @@ import {
   type ProbeState,
 } from "./device.ts";
 import { uuid, type EvalEnvironment } from "./environment.ts";
-import { feedMotion, frameStats, visibleHeaderTitle, type Metrics } from "./grade.ts";
+import { feedMotion, scrollMotion, frameStats, visibleHeaderTitle, type Metrics } from "./grade.ts";
 
 export interface ScenarioContext {
   readonly env: EvalEnvironment;
@@ -154,6 +154,13 @@ type Scenario = (
 export const SCENARIOS = {
   scrollUpLongThread: Effect.fn("scenario.scrollUpLongThread")(function* (ctx: ScenarioContext) {
     yield* openThread(ctx, ctx.fixtures.longThread);
+    yield* ctx.device.waitFor(
+      "the long thread to appear at its latest message",
+      (state) =>
+        state.feed?.threadId === ctx.fixtures.longThread &&
+        state.feed.shown === true &&
+        state.feed.atEnd === true,
+    );
     const { height, threadX } = yield* geometry(ctx);
     const recording = yield* recordFor(
       ctx,
@@ -164,8 +171,17 @@ export const SCENARIOS = {
         yield* Effect.sleep("1 second");
       }),
     );
-    const motion = feedMotion(recording.feed, 1);
-    if (recording.feed.length < 2 || motion.untrackedSteps !== 0)
+    if (!recording.motion || recording.motion.length < 2)
+      return yield* new ScenarioFailure({
+        message:
+          "No UIKit scroll frames recorded. Use the iOS simulator client from this checkout.",
+      });
+    if (recording.motion.length >= 3600)
+      return yield* new ScenarioFailure({
+        message: "The scroll recording reached its frame limit.",
+      });
+    const motion = scrollMotion(recording.motion);
+    if (motion.untrackedSteps !== 0)
       return yield* new ScenarioFailure({
         message: `Lost native row positions during scroll (${motion.untrackedSteps} untracked steps).`,
       });
@@ -200,7 +216,7 @@ export const SCENARIOS = {
     const recording = yield* recordFor(ctx, "feed", Effect.sleep("8 seconds"));
     const after = yield* ctx.device.state;
     yield* ctx.env.interruptAll();
-    const motion = feedMotion(recording.feed, 0);
+    const motion = feedMotion(recording.feed);
     return {
       ...motion,
       ...frameMetrics(recording),
@@ -225,7 +241,7 @@ export const SCENARIOS = {
     const after = yield* ctx.device.state;
     const nativeText = yield* composerText(ctx);
     const projection = yield* ctx.env.settled(ctx.fixtures.longThread);
-    const motion = feedMotion(recording.feed, 0);
+    const motion = feedMotion(recording.feed);
     return {
       maxFromEndPx: motion.maxFromEndPx ?? null,
       finalFromEndPx: motion.finalFromEndPx ?? null,
@@ -280,7 +296,7 @@ export const SCENARIOS = {
         yield* Effect.sleep("2 seconds");
       }),
     );
-    return { ...feedMotion(recording.feed, 0) } satisfies Metrics;
+    return { ...feedMotion(recording.feed) } satisfies Metrics;
   }, failure),
 
   draftThreadSwitch: Effect.fn("scenario.draftThreadSwitch")(function* (ctx: ScenarioContext) {
@@ -480,7 +496,7 @@ export const SCENARIOS = {
       }),
     );
     return {
-      movedPx: feedMotion(recording.feed, 0).movedPx ?? 0,
+      movedPx: feedMotion(recording.feed).movedPx ?? 0,
       ...frameMetrics(recording),
     } satisfies Metrics;
   }, failure),

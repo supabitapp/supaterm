@@ -59,6 +59,7 @@ export interface FeedSample {
   readonly at?: number;
   readonly threadId: string;
   readonly ready: boolean;
+  readonly shown?: boolean;
   readonly scroll?: number;
   readonly viewport?: number;
   readonly content?: number;
@@ -73,6 +74,7 @@ export interface Recording {
   readonly js: ReadonlyArray<number>;
   readonly ui: ReadonlyArray<number>;
   readonly feed: ReadonlyArray<FeedSample>;
+  readonly motion?: ReadonlyArray<Record<string, number>>;
 }
 
 export interface AxNode {
@@ -183,6 +185,31 @@ export function makeDevice(options: DeviceOptions) {
     ),
   );
 
+  const record = Effect.fn("device.record")(function* (expression: string) {
+    yield* evaluate(`
+      globalThis.__supatermRecording = null;
+      ${expression}.then(
+        value => { globalThis.__supatermRecording = { value }; },
+        error => { globalThis.__supatermRecording = { error: String(error) }; },
+      );
+      true
+    `);
+    const deadline = (yield* Clock.currentTimeMillis) + 20_000;
+    while ((yield* Clock.currentTimeMillis) < deadline) {
+      const result = (yield* evaluate("globalThis.__supatermRecording")) as
+        | { value: string | boolean }
+        | { error: string }
+        | null;
+      if (!result) {
+        yield* Effect.sleep("50 millis");
+        continue;
+      }
+      if ("error" in result) return yield* new DeviceError({ message: result.error });
+      return result.value;
+    }
+    return yield* new DeviceError({ message: "The recording did not finish." });
+  });
+
   const state = evaluate("__supatermBehavior.state()").pipe(
     Effect.flatMap((value) =>
       Effect.try({
@@ -247,15 +274,11 @@ export function makeDevice(options: DeviceOptions) {
         60_000,
       );
       yield* run(["open", APP_ID, `${SCHEME}://`]);
-      return yield* waitFor(
-        "Home or the split layout",
-        (value) => ready(value) && (value.route?.name === "Home" || value.route?.columns === true),
-        60_000,
-      );
+      return yield* waitFor("Home or the split layout", ready, 60_000);
     }),
     recordStart: (mode: "feed" | "motion") =>
-      evaluate(`__supatermBehavior.recordStart(${JSON.stringify(mode)})`),
-    recordStop: evaluate("__supatermBehavior.recordStop()").pipe(
+      record(`__supatermBehavior.recordStart(${JSON.stringify(mode)})`),
+    recordStop: record("__supatermBehavior.recordStop()").pipe(
       Effect.map((value) => JSON.parse(String(value)) as Recording),
     ),
     press: (selector: string) => run(["press", selector]),

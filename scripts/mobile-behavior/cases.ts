@@ -8,6 +8,7 @@ interface MobileBehaviorCase {
   readonly kind: "bad" | "guard" | "control";
   readonly experience: string;
   readonly scenario: ScenarioName;
+  readonly build?: "release";
   readonly deviceType?: ProbeState["deviceType"];
   readonly key: string;
   readonly checks: ReadonlyArray<Check>;
@@ -25,6 +26,7 @@ export const CASES: ReadonlyArray<MobileBehaviorCase> = [
     kind: "guard",
     experience: "Flicking up a long thread, content jerks back down toward the latest message.",
     scenario: "scrollUpLongThread",
+    build: "release",
     key: "backwardPx",
     checks: [
       { metric: "movedPx", min: 300 },
@@ -37,6 +39,7 @@ export const CASES: ReadonlyArray<MobileBehaviorCase> = [
     kind: "guard",
     experience: "Dragging up a little after scroll-to-end, the viewport jumps far away.",
     scenario: "scrollUpLongThread",
+    build: "release",
     key: "largestStepPx",
     checks: [
       { metric: "movedPx", min: 300 },
@@ -50,6 +53,7 @@ export const CASES: ReadonlyArray<MobileBehaviorCase> = [
     experience:
       "Scrolling up a long thread stops at its first page instead of loading earlier turns.",
     scenario: "scrollToEarlierHistory",
+    build: "release",
     key: "earlierLoaded",
     checks: [{ metric: "earlierLoaded", equals: true }],
   },
@@ -98,6 +102,7 @@ export const CASES: ReadonlyArray<MobileBehaviorCase> = [
     kind: "bad",
     experience: "A long reply streaming into a long thread freezes or stutters the app.",
     scenario: "streamInView",
+    build: "release",
     key: "jsDroppedPct",
     checks: smooth,
   },
@@ -107,6 +112,7 @@ export const CASES: ReadonlyArray<MobileBehaviorCase> = [
     kind: "control",
     experience: "Scrolling a long settled thread drops frames.",
     scenario: "scrollUpLongThread",
+    build: "release",
     key: "jsP99Ms",
     checks: [
       { metric: "movedPx", min: 300 },
@@ -119,6 +125,7 @@ export const CASES: ReadonlyArray<MobileBehaviorCase> = [
     kind: "control",
     experience: "Scrolling a subagent's thread is far less smooth than its parent.",
     scenario: "openSubagentThread",
+    build: "release",
     key: "jsP99Ms",
     checks: [
       { metric: "movedPx", min: 300 },

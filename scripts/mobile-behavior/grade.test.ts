@@ -4,6 +4,7 @@ import {
   caseResult,
   checkFails,
   feedMotion,
+  scrollMotion,
   resultsFor,
   summarize,
   visibleHeaderTitle,
@@ -37,31 +38,25 @@ it("fails a case when half or more of its graded samples fail", () => {
 
 it("distinguishes anchored content growth from a reversal and a jump to different rows", () => {
   const sample = { threadId: "long", ready: true, content: 1400 };
-  const motion = feedMotion(
-    [
-      { ...sample, scroll: 900, rows: { a: 40 } },
-      { threadId: "long", ready: false },
-      { ...sample, content: 1500, scroll: 1000, rows: { a: 40 } },
-      { ...sample, content: 1500, scroll: 1030, rows: { a: 10 } },
-      { ...sample, content: 1500, scroll: 500, rows: { b: 50 } },
-    ],
-    1,
-  );
+  const motion = feedMotion([
+    { ...sample, scroll: 900, rows: { a: 40 } },
+    { threadId: "long", ready: false },
+    { ...sample, content: 1500, scroll: 1000, rows: { a: 40 } },
+    { ...sample, content: 1500, scroll: 1030, rows: { a: 10 } },
+    { ...sample, content: 1500, scroll: 500, rows: { b: 50 } },
+  ]);
   expect(motion).toMatchObject({
     samples: 4,
     movedPx: 560,
-    backwardPx: 30,
     largestStepPx: 530,
-    teleports: 1,
   });
-  expect(checkFails({ metric: "backwardPx", max: 24 }, motion)).not.toBeNull();
-  const native = (rows: Record<string, number>) => ({ threadId: "long", ready: true, rows });
-  expect(
-    feedMotion([native({ a: 20 }), native({}), native({ a: 460 }), native({ b: 10 })], 1),
-  ).toMatchObject({
+  const native = scrollMotion([{ a: 40 }, { a: 10 }, { a: 540 }, { b: 50 }]);
+  expect(native).toMatchObject({
+    backwardPx: 30,
     teleports: 1,
     untrackedSteps: 1,
   });
+  expect(checkFails({ metric: "backwardPx", max: 24 }, native)).not.toBeNull();
 });
 
 it("blocks incomplete guards and reports diagnostic failures alongside their baseline", () => {

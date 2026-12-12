@@ -26,7 +26,7 @@ export const runCases = Effect.fn("mobileBehavior.runCases")(function* (input: {
 }) {
   const { target, directory, requested } = input;
   const startedAt = yield* Clock.currentTimeMillis;
-  const { env, device, longThread, seeded, relaunch } = yield* startSession({
+  const { env, device, longThread, reset } = yield* startSession({
     out: directory,
     build: input.build,
     host: input.host,
@@ -50,7 +50,6 @@ export const runCases = Effect.fn("mobileBehavior.runCases")(function* (input: {
     fixtures: { longThread },
   };
   const scenarios = [...new Set(selected.map((testCase) => testCase.scenario))];
-  const reset = input.build === "release" ? relaunch : device.reload(seeded);
   const rows: SampleRow[] = [];
   const resultsFile = NodeFS.openSync(NodePath.join(directory, "results.jsonl"), "w");
   yield* Effect.addFinalizer(() => Effect.sync(() => NodeFS.closeSync(resultsFile)));
@@ -59,7 +58,7 @@ export const runCases = Effect.fn("mobileBehavior.runCases")(function* (input: {
     for (let sample = 1; sample <= input.samples; sample++) {
       const outcome = yield* env.interruptAll().pipe(
         Effect.andThen(env.archiveAllExcept(longThread)),
-        Effect.andThen(rows.length === 0 ? Effect.void : reset),
+        Effect.andThen(reset),
         Effect.andThen(SCENARIOS[scenario](ctx)),
         Effect.map((metrics) => ({ metrics, error: undefined })),
         Effect.catch((error) => Effect.succeed({ metrics: {}, error: error.message })),
@@ -72,6 +71,7 @@ export const runCases = Effect.fn("mobileBehavior.runCases")(function* (input: {
         const row: SampleRow = {
           id: testCase.id,
           device: label,
+          build: input.build,
           sample,
           pass: outcome.error ? null : failures.length === 0,
           failures,

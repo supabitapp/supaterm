@@ -71,7 +71,7 @@ const command = Command.make(
     ),
     build: Flag.Literals("build", ["dev", "release"]).pipe(
       Flag.withDescription(
-        "Use optimized Hermes bytecode for scroll guards by default. Override with dev for diagnostics.",
+        "Runs including long-thread scroll guards or jank cases default to optimized Hermes bytecode. Override with dev for diagnostics.",
       ),
       Flag.optional,
     ),
@@ -115,15 +115,23 @@ const command = Command.make(
     const out = NodePath.resolve(
       Option.getOrElse(flags.out, () => `.generated/mobile-behavior/${stamp}`),
     );
-    const baseline = Option.match(flags.baseline, {
+    const build = Option.getOrElse(flags.build, (): Build =>
+      requested.some((test) => test.build === "release") ? "release" : "dev",
+    );
+    const baselineRows = Option.match(flags.baseline, {
       onNone: () => undefined,
       onSome: (file) => {
         const rows = NodeFS.statSync(file).isDirectory()
           ? targets.flatMap(({ id }) => decodeRows(NodePath.join(file, id, "results.jsonl")))
           : decodeRows(file);
-        return resultsFor(rows, CASES);
+        return rows;
       },
     });
+    if (baselineRows?.some((row) => (row.build ?? "dev") !== build))
+      return yield* new DeviceError({
+        message: `Baseline build differs from ${build}. Match the baseline with --build.`,
+      });
+    const baseline = baselineRows && resultsFor(baselineRows, CASES);
     if (Option.isNone(flags.deviceTarget) && baseline) {
       for (const { id } of targets) {
         const label = Option.getOrElse(flags.label, () => id);
@@ -135,9 +143,6 @@ const command = Command.make(
     }
     NodeFS.mkdirSync(out, { recursive: true });
     const logger = yield* Console.Console;
-    const build = Option.getOrElse(flags.build, (): Build =>
-      requested.some((test) => test.scenario === "scrollUpLongThread") ? "release" : "dev",
-    );
     const options = {
       build,
       requested,
