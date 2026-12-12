@@ -7,32 +7,33 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import { cliAssets } from "./cli-assets.ts";
 
-class LinuxSeaError extends Schema.TaggedError<LinuxSeaError>()("LinuxSeaError", {
+class LinuxArm64SeaError extends Schema.TaggedError<LinuxArm64SeaError>()("LinuxArm64SeaError", {
   message: Schema.String,
 }) {}
 
 const encodeJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 
-const run = Effect.fn("LinuxSea.run")(function* (
-  command: string,
+const run = Effect.fn("LinuxArm64Sea.run")(function* (
+  node: string,
   args: Array<string>,
   verbose: boolean,
 ) {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const child = yield* spawner.spawn(
-    ChildProcess.make(command, args, {
+    ChildProcess.make(node, args, {
       stdout: verbose ? "inherit" : "ignore",
       stderr: "inherit",
     }),
   );
   const exitCode = yield* child.exitCode;
   if (exitCode !== 0) {
-    return yield* new LinuxSeaError({ message: `${command} exited with code ${exitCode}.` });
+    return yield* new LinuxArm64SeaError({ message: `${args[0]} exited with code ${exitCode}.` });
   }
 });
 
-export const injectLinuxSea = Effect.fn("LinuxSea.inject")(function* (input: {
-  arch: "arm64" | "x64";
+// Node --build-sea breaks 16/64 KiB page kernels on ARM64. https://github.com/nodejs/node/issues/67048
+export const injectLinuxArm64Sea = Effect.fn("LinuxArm64Sea.inject")(function* (input: {
+  runtimePath: string;
   bundlePath: string;
   cliAssetDir: string;
   outputPath: string;
@@ -42,16 +43,6 @@ export const injectLinuxSea = Effect.fn("LinuxSea.inject")(function* (input: {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const temp = yield* fs.makeTempDirectoryScoped({ prefix: "supaterm-sea-" });
-  const runtime = path.join(temp, "node");
-  yield* run(
-    "objcopy",
-    ["--only-keep-debug", input.nodePath, `${input.outputPath}.debug`],
-    input.verbose,
-  );
-  yield* run("strip", ["--strip-unneeded", "-o", runtime, input.nodePath], input.verbose);
-
-  // Node --build-sea breaks 16/64 KiB page kernels on ARM64. https://github.com/nodejs/node/issues/67048
-  const usePostject = input.arch === "arm64";
   const blobPath = path.join(temp, "sea.blob");
   const configPath = path.join(temp, "sea.json");
   yield* fs.writeFileString(
@@ -59,7 +50,7 @@ export const injectLinuxSea = Effect.fn("LinuxSea.inject")(function* (input: {
     yield* encodeJson({
       main: input.bundlePath,
       assets: cliAssets(input.cliAssetDir),
-      ...(usePostject ? { output: blobPath } : { output: input.outputPath, executable: runtime }),
+      output: blobPath,
       mainFormat: "module",
       disableExperimentalSEAWarning: true,
       // Node SEA useCodeCache breaks import(), which the server needs.
@@ -68,13 +59,8 @@ export const injectLinuxSea = Effect.fn("LinuxSea.inject")(function* (input: {
       execArgv: ["--require-module"],
     }),
   );
-  if (!usePostject) {
-    yield* run(input.nodePath, ["--build-sea", configPath], input.verbose);
-    return;
-  }
-
   yield* run(input.nodePath, ["--experimental-sea-config", configPath], input.verbose);
-  yield* fs.copyFile(runtime, input.outputPath);
+  yield* fs.copyFile(input.runtimePath, input.outputPath);
   yield* fs.chmod(input.outputPath, 0o755);
   const require = NodeModule.createRequire(import.meta.url);
   yield* run(
@@ -91,7 +77,7 @@ export const injectLinuxSea = Effect.fn("LinuxSea.inject")(function* (input: {
   );
 }, Effect.scoped);
 
-// Kernels map LOAD segments in whole pages. Checking at 64 KiB covers 4, 16, and 64 KiB kernels.
+// Kernels map LOAD segments in whole pages. Checking ARM64 at 64 KiB covers 4, 16, and 64 KiB kernels.
 export function assertLinuxPageCompatibility(bytes: Uint8Array, arch: "arm64" | "x64") {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   if (

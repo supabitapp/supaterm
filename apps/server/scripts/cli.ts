@@ -12,7 +12,7 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { DEVELOPMENT_ICON_OVERRIDES } from "../../../scripts/lib/brand-assets.ts";
 import { cliAssets } from "../../../scripts/lib/cli-assets.ts";
 import { findEsmImportsOfExternalPackages } from "../../../scripts/lib/cli-executable-imports.ts";
-import { injectLinuxSea } from "../../../scripts/lib/linux-sea.ts";
+import { injectLinuxArm64Sea } from "../../../scripts/lib/linux-sea.ts";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import { resolveSpawnCommand } from "@supaterm/shared/shell";
 import {
@@ -103,6 +103,23 @@ const buildCmd = Command.make(
     }),
 ).pipe(Command.withDescription("Build the server package (tsdown + bundle web client)."));
 
+const seaNodeArgs = ["env", "exec", "--node", SEA_NODE_VERSION, "--"];
+
+const prepareLinuxNode = Effect.fn("prepareLinuxNode")(function* (runtimePath: string) {
+  const seaNode = yield* resolveSpawnCommand("vp", [
+    ...seaNodeArgs,
+    "node",
+    "-p",
+    "process.execPath",
+  ]);
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  const nodePath = (yield* spawner.string(
+    ChildProcess.make(seaNode.command, seaNode.args, { shell: seaNode.shell }),
+  )).trim();
+  yield* runCommand(ChildProcess.make("strip", ["--strip-unneeded", "-o", runtimePath, nodePath]));
+  return { nodePath, runtimePath };
+});
+
 const buildExeCmd = Command.make(
   "build-exe",
   {
@@ -130,17 +147,9 @@ const buildExeCmd = Command.make(
         (arch === "arm64" || arch === "x64");
       // `vp env exec --node` selects the runtime in managed and system-first
       // modes alike. The pack runs on it, and a native build embeds it.
-      const spawnCommand = yield* resolveSpawnCommand("vp", [
-        "env",
-        "exec",
-        "--node",
-        SEA_NODE_VERSION,
-        "--",
-        "vp",
-        "pack",
-      ]);
+      const spawnCommand = yield* resolveSpawnCommand("vp", [...seaNodeArgs, "vp", "pack"]);
       const cliAssetDir = yield* fs.makeTempDirectoryScoped({ prefix: "supaterm-cli-asset-" });
-      const pack = (packMode: "bundle" | "bootstrap" | "1") =>
+      const pack = (packMode: "bundle" | "bootstrap" | "1", executable = "") =>
         runCommand(
           ChildProcess.make(spawnCommand.command, spawnCommand.args, {
             cwd: serverDir,
@@ -149,6 +158,7 @@ const buildExeCmd = Command.make(
               SUPATERM_PACK_EXE: packMode,
               SUPATERM_CLI_ASSET_DIR: cliAssetDir,
               SUPATERM_PACK_EXE_TARGET: target ?? "",
+              SUPATERM_SEA_EXECUTABLE: executable,
             },
             stdout: config.verbose ? "inherit" : "ignore",
             stderr: "inherit",
@@ -157,7 +167,11 @@ const buildExeCmd = Command.make(
         );
 
       yield* pack("bundle");
-      yield* pack(nativeLinux ? "bootstrap" : "1");
+      const linuxNode = nativeLinux
+        ? yield* prepareLinuxNode(path.join(cliAssetDir, "node"))
+        : undefined;
+      const linuxArm64 = linuxNode && arch === "arm64";
+      yield* pack(linuxArm64 ? "bootstrap" : "1", linuxNode?.runtimePath);
 
       // Executables reject non-builtin imports even when bundling succeeds; inspect the emitted graph.
       const bootstrapPath = path.join(serverDir, "dist-exe/bin.mjs");
@@ -176,29 +190,23 @@ const buildExeCmd = Command.make(
           bytes: Number(bootstrapBytes),
         });
       }
-      if (nativeLinux) {
-        const seaNode = yield* resolveSpawnCommand("vp", [
-          "env",
-          "exec",
-          "--node",
-          SEA_NODE_VERSION,
-          "--",
-          "node",
-          "-p",
-          "process.execPath",
-        ]);
-        const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-        const nodePath = yield* spawner.string(
-          ChildProcess.make(seaNode.command, seaNode.args, { shell: seaNode.shell }),
-        );
-        yield* injectLinuxSea({
-          arch,
+      if (linuxArm64) {
+        yield* injectLinuxArm64Sea({
+          ...linuxNode,
           bundlePath: bootstrapPath,
           cliAssetDir,
           outputPath: path.join(serverDir, "dist-exe/supaterm"),
-          nodePath: nodePath.trim(),
           verbose: config.verbose,
         });
+      }
+      if (linuxNode) {
+        yield* runCommand(
+          ChildProcess.make("objcopy", [
+            "--only-keep-debug",
+            linuxNode.nodePath,
+            path.join(serverDir, "dist-exe/supaterm.debug"),
+          ]),
+        );
       }
       yield* Effect.log(
         "[cli] Built dist-exe/supaterm (expects client/, resource-monitor/, iroh/, and the runtime-external node_modules beside it; scripts/build-cli-archive.ts assembles that tree)",
