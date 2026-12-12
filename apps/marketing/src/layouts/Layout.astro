@@ -11,6 +11,7 @@ interface Props {
   title?: string;
   description?: string;
   pageClass?: string;
+  colors?: Record<`--${string}`, string>;
 }
 
 const {
@@ -33,7 +34,7 @@ const socialImageAlt =
 const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
 ---
 
-<html lang="en">
+<html lang="en" style={Astro.props.colors}>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />

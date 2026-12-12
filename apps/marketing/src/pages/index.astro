@@ -1,5 +1,6 @@
 ---
 import { ArrowRight, ArrowUpRight, Check, EyeOff, iconSvgElements, Lock, LockOpen, Monitor, Server, Smartphone } from "@supaterm/icons/nodes";
+import { SUPATERM_DARK_THEME_COLORS as theme } from "@supaterm/shared/themePalettes";
 import { getImage, Image } from "astro:assets";
 // Regenerate with `vp run screenshots:marketing` (scene: scripts/marketing-hero.scene.ts).
 import desktopScreenshot from "../assets/app-desktop.webp";
@@ -14,6 +15,22 @@ import {
   TELEMETRY_DOCS_URL,
 } from "../lib/site";
 
+const colors = {
+  "--bg": theme.canvas,
+  "--fg": theme.text,
+  "--fg-muted": theme.sidebarForeground,
+  "--fg-dim": theme.textMuted,
+  "--border": theme.border,
+  "--border-strong": theme.input,
+  "--surface": theme.surface,
+  "--raised": theme.surfaceRaised,
+  "--sidebar": theme.sidebar,
+  "--accent": theme.updateForeground,
+  "--accent-surface": theme.updateSurface,
+  "--warn": theme.warningForeground,
+  "--action-hover": theme.messageActionHover,
+};
+
 const screenshot = await getImage({
   src: desktopScreenshot,
   widths: [864, 1180, 1728, 2360],
@@ -22,7 +39,7 @@ const screenshot = await getImage({
 });
 ---
 
-<Layout>
+<Layout colors={colors}>
   <!-- ── Hero ──────────────────────────────────────────────────── -->
   <section class="hero">
     <script is:inline>
@@ -60,7 +77,7 @@ const screenshot = await getImage({
         <Image src={appIcon} alt="" width={380} height={380} densities={[1, 2]} format="webp" quality={90} loading="eager" />
       </div>
       <h1 class="hero-title display">
-        <span data-rise>Your Lumon</span><br /><span data-rise style="--d:90ms">Terminal Pro<sup class="hero-title-mark" aria-hidden="true">*</sup></span><br /><span data-rise style="--d:180ms">for coding agents.</span>
+        <span data-rise>Your Lumon</span><br /><span class="hero-product" data-rise style="--d:90ms">Terminal Pro<sup class="hero-title-mark" aria-hidden="true">*</sup></span><br /><span data-rise style="--d:180ms">for coding agents.</span>
       </h1>
 
       <p class="hero-sub" data-rise style="--d:300ms">
@@ -278,10 +295,12 @@ const screenshot = await getImage({
 <style>
   /* ── Hero ─────────────────────────────────────────────────── */
   .hero {
+    --grid-line: color-mix(in srgb, var(--fg) 4%, transparent);
     --crt-size: clamp(240px, 28vw, 380px);
     /* How far the model moves the CTA down: its height, less the 40px the headline's top margin gave up. */
     --crt-shift: calc(var(--crt-size) - 40px);
     padding: 72px 0 60px;
+    background: radial-gradient(ellipse min(90vw, 640px) 360px at 50% 330px, var(--accent-surface), transparent);
     position: relative;
     overflow: hidden;
   }
@@ -291,8 +310,8 @@ const screenshot = await getImage({
     inset: 0;
     pointer-events: none;
     background-image:
-      linear-gradient(to right, rgba(255, 255, 255, 0.035) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+      linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
     background-size: 48px 48px;
     mask-image: radial-gradient(ellipse 80% 60% at 50% 40%, black 40%, transparent 100%);
     -webkit-mask-image: radial-gradient(ellipse 80% 60% at 50% 40%, black 40%, transparent 100%);
@@ -319,12 +338,14 @@ const screenshot = await getImage({
   /* Inline boxes ignore transforms, so each rising line needs its own block. */
   .hero-title span { display: inline-block; }
 
+  .hero-product { color: var(--accent); }
+
   .hero-title-mark {
     position: absolute;
     font-size: 0.45em;
     line-height: 1;
     margin-left: 0.06em;
-    color: var(--fg-dim);
+    color: var(--warn);
   }
 
   .hero-sub {
@@ -351,8 +372,13 @@ const screenshot = await getImage({
     gap: 10px;
   }
 
+  .hero-buttons .btn-primary { color: var(--sidebar); }
+  .hero-buttons .btn-primary:hover { background: var(--action-hover); }
+
   .hero-actions .hero-brew {
     align-self: center;
+    background: var(--surface);
+    border-color: var(--border-strong);
   }
 
   .hero-mobile {
@@ -451,7 +477,7 @@ const screenshot = await getImage({
     width: 100%;
     height: 100%;
     border-radius: 25%;
-    background: radial-gradient(circle at 30% 25%, var(--tint, rgba(255, 255, 255, 0.08)), rgba(20, 20, 24, 0.92) 65%);
+    background: radial-gradient(circle at 30% 25%, var(--tint, var(--border-strong)), var(--raised) 75%);
     border: 1px solid var(--border);
     box-shadow:
       0 20px 48px -16px rgba(0, 0, 0, 0.65),
@@ -542,7 +568,7 @@ const screenshot = await getImage({
     overflow: hidden;
     aspect-ratio: 2880 / 1800;
     border-radius: 14px;
-    background: #0a0a0c;
+    background: var(--sidebar);
     box-shadow: 0 28px 64px -28px rgba(0, 0, 0, 0.75);
   }
 
@@ -613,7 +639,7 @@ const screenshot = await getImage({
     gap: 16px;
     min-width: 0;
     padding: 24px;
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.015), transparent);
+    background: var(--surface);
   }
 
   .relay-node + .relay-node {
@@ -646,7 +672,7 @@ const screenshot = await getImage({
     padding: 10px 12px;
     border: 1px solid var(--border);
     border-radius: 8px;
-    background: rgba(0, 0, 0, 0.3);
+    background: var(--sidebar);
     font-family: var(--font-mono);
     font-size: 12px;
     white-space: nowrap;
@@ -722,7 +748,7 @@ const screenshot = await getImage({
 
   .relay-footer-item a {
     text-decoration: underline;
-    text-decoration-color: rgba(161, 161, 170, 0.4);
+    text-decoration-color: var(--fg-dim);
     text-underline-offset: 3px;
     transition: color 0.3s ease, text-decoration-color 0.3s ease;
   }
