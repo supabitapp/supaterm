@@ -1786,6 +1786,7 @@ export function ThreadsSettingsPanel() {
           }
           control={
             <ScopedSwitch
+              hitArea="comfortable"
               settingKeys={["ghqCloneLayout"]}
               checked={settings.ghqCloneLayout}
               onCheckedChange={(checked) => updateSettings({ ghqCloneLayout: Boolean(checked) })}
@@ -1811,6 +1812,7 @@ export function ThreadsSettingsPanel() {
           settingKeys={["autoResumeLimitedThreads"]}
           control={
             <ScopedSwitch
+              hitArea="comfortable"
               settingKeys={["autoResumeLimitedThreads"]}
               checked={settings.autoResumeLimitedThreads}
               onCheckedChange={(checked) =>
@@ -1827,6 +1829,7 @@ export function ThreadsSettingsPanel() {
           settingKeys={["snoozeLimitedThreads"]}
           control={
             <ScopedSwitch
+              hitArea="comfortable"
               settingKeys={["snoozeLimitedThreads"]}
               checked={settings.snoozeLimitedThreads}
               onCheckedChange={(checked) =>
@@ -1862,6 +1865,7 @@ export function ThreadsSettingsPanel() {
             }
             control={
               <ScopedSwitch
+                hitArea="comfortable"
                 settingKeys={["sidebarAutoMarkDoneOnMerge"]}
                 checked={settings.sidebarAutoMarkDoneOnMerge}
                 onCheckedChange={(checked) =>
@@ -1905,6 +1909,7 @@ export function ThreadsSettingsPanel() {
                   />
                 ) : null}
                 <ScopedSwitch
+                  hitArea="comfortable"
                   settingKeys={["sidebarAutoMarkDoneAfterDays"]}
                   checked={settings.sidebarAutoMarkDoneAfterDays !== null}
                   onCheckedChange={(checked) =>
@@ -1941,6 +1946,7 @@ export function ThreadsSettingsPanel() {
               }
               control={
                 <ScopedSwitch
+                  hitArea="comfortable"
                   settingKeys={["sidebarAutoMarkDoneKeepPullRequests"]}
                   checked={settings.sidebarAutoMarkDoneKeepPullRequests}
                   onCheckedChange={(checked) =>
@@ -2083,6 +2089,7 @@ export function ThreadsSettingsPanel() {
           }
           control={
             <ScopedSwitch
+              hitArea="comfortable"
               settingKeys={["promptSuggestionsEnabled"]}
               checked={settings.promptSuggestionsEnabled}
               onCheckedChange={(checked) =>
