@@ -159,7 +159,7 @@ export function DeviceHostsSettings(props: { environmentId: EnvironmentId | null
         </Button>
       }
     >
-      <div className="pt-3 pb-2">
+      <div className="pt-1 pb-2">
         {!props.environmentId ? (
           <p className="text-sm text-muted-foreground">
             <T>Connect a selected environment to manage device hosts.</T>
@@ -189,7 +189,7 @@ export function DeviceHostsSettings(props: { environmentId: EnvironmentId | null
                       gt`No device hosts`
                     }
                   >
-                    <div className="px-3 sm:px-4 [&>div:first-child]:border-t-0">
+                    <div className="px-3 sm:px-4 [&>p]:py-2">
                       <DeviceHostList environments={[environment]} {...listActions} />
                     </div>
                   </FoldedSettingsSection>
@@ -285,7 +285,7 @@ function DeviceHostList({
   return (
     <>
       {rows.length === 0 ? (
-        <p className="py-2 text-sm text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           <T>No device hosts.</T>
         </p>
       ) : null}
@@ -426,10 +426,13 @@ function DeviceHostList({
                 : [],
             );
         return (
-          <div key={host.id} className="flex items-center gap-2 border-t border-border/50 py-2.5">
-            <div className="min-w-0 flex-1">
+          <div
+            key={host.id}
+            className="flex flex-wrap items-center gap-2 border-t border-border/40 py-2.5 first:border-t-0"
+          >
+            <div className="min-w-0 flex-1 @max-[32rem]/settings-row:basis-full">
               <div className="flex min-w-0 items-center gap-2">
-                <p className="truncate text-sm font-medium">{host.label}</p>
+                <p className="text-sm font-medium wrap-anywhere">{host.label}</p>
                 {indicators.map((indicator) => (
                   <Tooltip key={indicator.key}>
                     <TooltipTrigger
@@ -454,7 +457,10 @@ function DeviceHostList({
                   </Tooltip>
                 ))}
               </div>
-              <p className="text-xs text-muted-foreground wrap-anywhere">{host.target}</p>
+              <div className="flex flex-wrap items-baseline gap-x-2 text-xs text-muted-foreground">
+                <span className="wrap-anywhere">{host.target}</span>
+                {compact ? null : first.versions}
+              </div>
               {results.flatMap((result) => {
                 const incomplete = incompleteListings(result.status);
                 if (incomplete.length === 0) return [];
@@ -487,7 +493,7 @@ function DeviceHostList({
                   <CollapsiblePanel>
                     <div className="mt-2 space-y-2">
                       {results.map((result) => (
-                        <div key={result.environmentId}>
+                        <div key={result.environmentId} className="text-xs">
                           <p className="text-xs text-muted-foreground">{result.label}</p>
                           {result.address ? (
                             <p className="text-xs text-muted-foreground wrap-anywhere">
@@ -524,9 +530,7 @@ function DeviceHostList({
                     </div>
                   </CollapsiblePanel>
                 </Collapsible>
-              ) : (
-                first.versions
-              )}
+              ) : null}
               {!compact && check?.status === "local" ? (
                 <p className="mt-1 text-xs text-muted-foreground">
                   <T>Already available locally</T>

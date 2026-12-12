@@ -115,24 +115,27 @@ export function EasDeviceHostsSettings(props: { environmentId: EnvironmentId | n
         </Button>
       }
     >
-      <div className="pt-3 pb-2">
+      <div className="pt-1 pb-2">
         {hosts.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             <T>No Expo hosts.</T>
           </p>
         ) : (
           <ul className="divide-y divide-border/40">
             {hosts.map((host) => (
-              <li key={host.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
-                <div className="min-w-0">
-                  <p className="flex items-center gap-1.5 truncate font-medium">
-                    <CloudIcon className="size-3.5 shrink-0" /> {host.label}
+              <li
+                key={host.id}
+                className="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-2.5 text-sm"
+              >
+                <div className="min-w-0 flex-1 @max-[32rem]/settings-row:basis-full">
+                  <p className="flex items-start gap-1.5 font-medium wrap-anywhere">
+                    <CloudIcon className="mt-0.5 size-3.5 shrink-0" /> {host.label}
                   </p>
-                  <p className="truncate text-xs text-muted-foreground">
+                  <p className="text-xs text-muted-foreground wrap-anywhere">
                     {easSessionLimits(host, resolve)}
                   </p>
                 </div>
-                <div className="flex shrink-0 gap-1">
+                <div className="flex flex-wrap gap-1">
                   <Button
                     size="sm"
                     variant="ghost"
