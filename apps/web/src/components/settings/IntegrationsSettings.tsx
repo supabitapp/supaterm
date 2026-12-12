@@ -1044,6 +1044,7 @@ function DeviceIntegrationControls({
             </span>
             {pending === "hub" ? <DeviceHubSetupStatus state={state} pending compact /> : null}
             <ScopedSwitch
+              hitArea="comfortable"
               settingKeys={["enableDeviceSupport"]}
               checked={enabled}
               disabled={
@@ -1132,6 +1133,7 @@ function DeviceIntegrationControls({
             </span>
             {pending === "agent" ? <AgentDeviceSetupStatus state={state} pending compact /> : null}
             <ScopedSwitch
+              hitArea="comfortable"
               settingKeys={["enableAgentDeviceAccess"]}
               checked={agentAccessEnabled}
               disabled={
