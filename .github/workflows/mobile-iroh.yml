@@ -1,0 +1,50 @@
+name: Mobile Iroh
+
+on:
+  pull_request:
+    paths: &inputs
+      - native/iroh/src/**
+      - native/iroh/Cargo.*
+      - apps/mobile/modules/supaterm-iroh/Sources/SupatermIrohFFI/**
+      - apps/mobile/modules/supaterm-iroh/scripts/build-native.sh
+      - apps/mobile/modules/supaterm-iroh/scripts/native.cjs
+      - .github/actions/setup-mobile-iroh/**
+      - .github/workflows/mobile-iroh.yml
+  push:
+    branches: [main]
+    paths: *inputs
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-iroh-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  libraries:
+    name: Build Iroh for ${{ matrix.platform }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: ios
+            runner: macos-26
+          - platform: android
+            runner: depot-ubuntu-24.04-8
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-mise
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        if: matrix.platform == 'android'
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: ./.github/actions/setup-mobile-iroh
+        with:
+          platform: ${{ matrix.platform }}
+      - run: node apps/mobile/modules/supaterm-iroh/scripts/native.cjs "${{ matrix.platform }}"

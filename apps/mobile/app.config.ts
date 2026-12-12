@@ -503,6 +503,7 @@ const config: ExpoConfig = {
         },
       },
     ],
+    "./plugins/withIroh.cjs",
     "./plugins/withIosCocoaPodsUuidCache.cjs",
     // Only the accelerometer is used (device viewer shake). Compile out the
     // pedometer so iOS needs no motion purpose string.

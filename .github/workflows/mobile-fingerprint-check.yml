@@ -54,7 +54,7 @@ jobs:
           base_sha=$(git rev-parse HEAD^1)
           echo "base_sha=$base_sha" >> "$GITHUB_OUTPUT"
           paths=$(git diff --no-renames --name-only "$base_sha" HEAD -- \
-            apps/mobile/ packages/client-runtime/ packages/contracts/ packages/shared/ \
+            apps/mobile/ native/iroh/ packages/client-runtime/ packages/contracts/ packages/shared/ \
             assets/ scripts/ patches/ package.json pnpm-lock.yaml pnpm-workspace.yaml \
             .github/workflows/mobile-fingerprint-check.yml)
           if [[ -n "$paths" ]]; then

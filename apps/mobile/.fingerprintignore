@@ -11,6 +11,7 @@ web-build/
 # Test files
 **/*.test.ts
 **/*.test.tsx
+**/*.test.mjs
 
 # Docs
 *.md
@@ -34,3 +35,4 @@ modules/supaterm-relay-tunnel/android/build/
 modules/supaterm-iroh/.build/
 modules/supaterm-iroh/.swiftpm/
 modules/supaterm-iroh/android/build/
+modules/supaterm-iroh/Vendor/

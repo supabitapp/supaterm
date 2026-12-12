@@ -1,4 +1,0 @@
-module SupatermIrohFFI {
-    header "supaterm_iroh.h"
-    export *
-}
