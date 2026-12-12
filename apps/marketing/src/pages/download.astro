@@ -140,7 +140,7 @@ const imageProps = {
         <StoreBadges />
       </section>
 
-      <section class="platform-section platform-section--cli" data-rise style="--d:480ms">
+      <section id="terminal" class="platform-section platform-section--cli" data-rise style="--d:480ms">
         <div class="platform-header">
           <svg fill="currentColor" stroke="none" class="platform-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" set:html={iconSvgElements(Terminal)}></svg>
           <h2 class="platform-name">Terminal</h2>
@@ -441,6 +441,8 @@ const imageProps = {
     flex-direction: column;
     gap: 2.5rem;
   }
+
+  #terminal { scroll-margin-top: 76px; }
 
   .platform-section {
     display: flex;
