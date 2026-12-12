@@ -24,6 +24,7 @@ import { Button } from "../ui/button";
 import { Switch } from "../ui/switch";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { ScopedSwitch } from "./ScopedSwitch";
 import { useOptionalSettingsScope } from "./SettingsScopeContext";
 import { SettingsScopeSentence } from "./SettingsScopeSentence";
 import {
@@ -497,7 +498,8 @@ export function SettingsRow({
     if (deviceReadOnly) return gt`Saved on this device. Select All projects to change it.`;
     return undefined;
   };
-  const isStandaloneSwitch = isValidElement(control) && control.type === Switch;
+  const isStandaloneSwitch =
+    isValidElement(control) && (control.type === Switch || control.type === ScopedSwitch);
   const controlLockedReason = control ? lockedReason() : undefined;
   const renderedControl =
     controlLockedReason === undefined ? control : inertControl(controlLockedReason);
