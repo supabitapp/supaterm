@@ -1,3 +1,4 @@
+import { perfProbe, type PerfProbe } from "../development/perf-probe-hooks";
 import { codexArtifactTemplatePresentationLabel } from "@supaterm/shared/codexArtifactTemplatesCopy";
 import { formatDuration } from "@supaterm/shared/orchestrationTimingCopy";
 import { CollapsibleUserMessageBody } from "./CollapsibleUserMessageBody";
@@ -3183,6 +3184,18 @@ const SYNC_DIMMED_STYLE = { opacity: 0.76 } as const;
 // instead of at width 0 and again when the new feed's own layout reports the same width.
 let lastSplitViewport: { windowWidth: number; width: number; height: number } | null = null;
 
+function PerfContentMark({
+  probe,
+  thread,
+}: {
+  readonly probe: PerfProbe;
+  readonly thread: string;
+}) {
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- mark the visible commit for the external metrics probe
+  useLayoutEffect(() => probe.contentShown(thread), [probe, thread]);
+  return null;
+}
+
 export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const gt = useGT();
   const messages = useMessages();
@@ -4647,6 +4660,9 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
           accessibilityElementsHidden={feedLoading}
           importantForAccessibility={feedLoading ? "no-hide-descendants" : "auto"}
         >
+          {perfProbe && !feedLoading && presentedFeed.length > 0 ? (
+            <PerfContentMark key={feedThreadKey} probe={perfProbe} thread={feedThreadKey} />
+          ) : null}
           {/* oxlint-disable-next-line supaterm/require-registered-list-scroll -- ThreadFeedScrollView is passed through the iOS-only spread below; the prop rejects undefined. */}
           <KeyboardAwareLegendList
             recycleItems={false}

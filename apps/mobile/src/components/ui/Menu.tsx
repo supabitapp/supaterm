@@ -1,3 +1,4 @@
+import { perfProbe } from "../../features/development/perf-probe-hooks";
 import { MenuView } from "@react-native-menu/menu";
 import {
   cloneElement,
@@ -113,6 +114,14 @@ export function Menu(props: MenuProps) {
       if (!menuPress.current.suppressPress) {
         press?.();
       }
+    };
+  }
+  const probe = perfProbe;
+  const { onPressAction } = props;
+  if (probe && onPressAction) {
+    menuProps.onPressAction = (event) => {
+      probe.menuAction();
+      onPressAction(event);
     };
   }
   return (

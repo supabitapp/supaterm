@@ -1,3 +1,4 @@
+import { perfProbe } from "../development/perf-probe-hooks";
 import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
 import { resolveSideChatCommand } from "@supaterm/client-runtime/state/side-chats";
@@ -1009,6 +1010,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                 skills={composerMenu.skills}
                 selection={composerMenu.selection}
                 onChangeText={(text) => {
+                  perfProbe?.key();
                   if (isSubmissionLocked) return;
                   if (offersSuggestedPrompt && text === " ") {
                     applySuggestedPrompt();
