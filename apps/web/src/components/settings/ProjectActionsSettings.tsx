@@ -55,6 +55,7 @@ export function ProjectActionsSettings() {
     (candidate) =>
       JSON.stringify(candidate.settings.defaultProjectScripts) !== JSON.stringify(scripts),
   );
+  const empty = !mixed && scripts.length === 0;
   const [request, setRequest] = useState<ProjectScriptEditorRequest | null>(null);
   const { saving, persist, submit } = useProjectScriptSettings(
     targets.flatMap((candidate) => {
@@ -127,7 +128,7 @@ export function ProjectActionsSettings() {
           render={
             <Button
               id="import-scripts"
-              size="xs"
+              size="sm"
               variant="ghost"
               disabled={saving || actionsLock.reason !== undefined}
               type="button"
@@ -197,12 +198,7 @@ export function ProjectActionsSettings() {
         serverScoped
         settingKeys={ACTION_SETTING_KEYS}
         mixed={mixed}
-        title={
-          <span className="inline-flex items-center gap-2">
-            <PlusIcon className="size-3.5 text-muted-foreground" />
-            {gt`Add action`}
-          </span>
-        }
+        title={empty ? <T>No actions configured.</T> : gt`Add action`}
         description={
           isEnvironmentScope
             ? gt`Runs in each project's checkout or worktree, with an optional shortcut.`
@@ -217,7 +213,7 @@ export function ProjectActionsSettings() {
             onClick={() => setRequest({ scriptId: null, initial: EMPTY_PROJECT_SCRIPT_INPUT })}
           >
             <PlusIcon className="size-3.5" />
-            {gt({ context: "verb, adds a project action" })`Add`}
+            {empty ? gt`Add action` : gt({ context: "verb, adds a project action" })`Add`}
           </Button>
         }
       />

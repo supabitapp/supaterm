@@ -64,6 +64,7 @@ export function SettingsScopeNotice({
       ? groups.filter((group) => !search.project || group.projectKey === search.project)
       : [null];
   const projectGroups = target === "project" ? projectScopeMenuGroups(groups, search) : [];
+  const projectList = inline && target === "project";
   const projectNameCounts =
     target === "project" ? countProjectDisplayNames(projectGroups) : undefined;
   const renderChoices = (group: SidebarProjectSnapshot | null) => {
@@ -99,7 +100,13 @@ export function SettingsScopeNotice({
                 : []),
               group.workspaceRoot,
             ].join(" · "),
-            icon: <ProjectFavicon project={group} className="size-4 shrink-0" defer />,
+            icon: (
+              <ProjectFavicon
+                project={group}
+                className={projectList ? "size-5 shrink-0" : "size-4 shrink-0"}
+                defer
+              />
+            ),
             search: selectProjectAxis(search, group.projectKey),
           }))
         : target === "environment"
@@ -132,8 +139,11 @@ export function SettingsScopeNotice({
         className={cn(
           ITEM_ROW_CLASSNAME,
           "flex w-full min-w-0 cursor-pointer items-center gap-3 text-left outline-none hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+          target === "project" && "[content-visibility:auto]",
           target === "project" &&
-            "[content-visibility:auto] [contain-intrinsic-block-size:auto_44px]",
+            (projectList
+              ? "py-2.5 [contain-intrinsic-block-size:auto_56px]"
+              : "[contain-intrinsic-block-size:auto_44px]"),
         )}
         onClick={() => {
           if (targetId)
@@ -151,7 +161,9 @@ export function SettingsScopeNotice({
         }}
       >
         {choice.icon}
-        <span className="flex min-w-0 flex-1 items-baseline gap-2">
+        <span
+          className={cn("flex min-w-0 flex-1", projectList ? "flex-col" : "items-baseline gap-2")}
+        >
           <span className="min-w-0 truncate text-sm font-medium">{choice.label}</span>
           {choice.secondary ? (
             <SharedTooltipTrigger

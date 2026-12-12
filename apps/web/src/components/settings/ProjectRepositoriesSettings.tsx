@@ -42,6 +42,7 @@ import {
 } from "../ui/dialog";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
+import { MiddleTruncate } from "../ui/middle-truncate";
 import { SettingsRow, SettingsSection } from "./settingsLayout";
 import { msg, T, useGT, Var, useMessages, type Msg } from "gt-react";
 
@@ -149,10 +150,10 @@ function CheckoutRepositories({ member }: { member: SidebarProjectGroupMember })
     <>
       <SettingsRow
         title={member.environmentLabel ?? gt`Environment`}
-        description={member.workspaceRoot}
+        description={<MiddleTruncate value={member.workspaceRoot} className="flex" />}
         control={
           <Button
-            size="xs"
+            size="sm"
             variant="outline"
             disabled={disabled || folders.length >= PROJECT_TRACKED_FOLDERS_MAX}
             onClick={() => setIsAddingFolder(true)}
