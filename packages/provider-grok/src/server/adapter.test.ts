@@ -1,6 +1,7 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Reads the mock agent request log synchronously.
 import * as NodeFS from "node:fs";
 
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import {
@@ -16,7 +17,6 @@ import {
 } from "@supaterm/contracts";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import { resolveSelfInvocation } from "@supaterm/shared/nodeRuntime";
-import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -34,12 +34,10 @@ import { GrokSettings } from "../settings.ts";
 import { makeGrokAcpAdapterFlavor, makeGrokAdapterV2 } from "./adapter.ts";
 
 const layerTest = Layer.mergeAll(
-  NodeServices.layer,
   IdAllocator.layer,
   McpProviderSessions.layer,
-  SecureRandom.layerWebCrypto,
-  TestProviderHost.layer().pipe(Layer.provide(NodeServices.layer)),
-);
+  TestProviderHost.layer(),
+).pipe(Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)));
 
 const DEFAULT_GROK_SETTINGS = Schema.decodeSync(GrokSettings)({});
 const instanceId = ProviderInstanceId.make("grok");

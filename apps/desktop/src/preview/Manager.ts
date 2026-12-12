@@ -5,7 +5,7 @@
  * elements live in the renderer; we only attach listeners and forward state
  * here). Single layer-scoped browser session partition.
  */
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- FileSystem.copyFile cannot request an exclusive copy.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- FileSystem.copyFile cannot request an exclusive copy.
 import * as NodeFSP from "node:fs/promises";
 import * as NodeZlib from "node:zlib";
 import {
@@ -1174,7 +1174,7 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
           let dropped = false;
           const onDetach = () => {
             dropped = true;
-            runFork(recoverDetachedControlSession(wc, control));
+            runFork(dropDetachedControlSession(control));
           };
 
           yield* Scope.addFinalizer(
@@ -2748,26 +2748,23 @@ const makeNativeOperations = Effect.fn("PreviewManager.makeOperations")(function
     (effect, _tabId, _wc) => effect.pipe(Effect.ignore),
   );
 
-  const recoverDetachedControlSession = Effect.fn("PreviewManager.recoverDetachedControlSession")(
-    function* (wc: Electron.WebContents, detached: BrowserControlSession) {
+  const dropDetachedControlSession = Effect.fn("PreviewManager.dropDetachedControlSession")(
+    function* (detached: BrowserControlSession) {
+      const { webContentsId } = detached;
       const removed = yield* SynchronizedRef.modify(controlSessionsRef, (sessions) =>
-        sessions.get(wc.id) === detached
+        sessions.get(webContentsId) === detached
           ? ([
               true,
               replaceMap(sessions, (copy) => {
-                copy.delete(wc.id);
+                copy.delete(webContentsId);
               }),
             ] as const)
           : ([false, sessions] as const),
       );
       if (!removed) return;
       yield* releaseControlSession(detached);
-      if (wc.isDestroyed()) return;
-      const tabId = yield* tabIdForWebContents(wc.id);
-      if (tabId === null) return;
-      yield* restoreControlSession(tabId, wc);
     },
-    (recover) => Effect.ignore(recover),
+    (drop) => Effect.ignore(drop),
   );
 
   const setColorScheme = Effect.fn("PreviewManager.setColorScheme")(function* (

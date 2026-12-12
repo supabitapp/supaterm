@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalConsole:off - runs as a plain Node project script.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-console -- runs as a plain Node project script.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";

@@ -603,11 +603,12 @@ export function PullRequestFiltersMenu({
   const gt = useGT();
   const resolve = useMessages();
   const selectedLabels = (filters.labels ?? []).flatMap((group) => group);
+  const showsServerFilter = serverOptions.length > 2;
   const filterCount = [
     state !== "open",
     involvement !== "all",
     host,
-    server,
+    showsServerFilter && server,
     projectId,
     filters.draft,
     filters.review,
@@ -719,7 +720,7 @@ export function PullRequestFiltersMenu({
             />
           </>
         ) : null}
-        {serverOptions.length > 2 ? (
+        {showsServerFilter ? (
           <>
             <MenuSeparator />
             <PullRequestFilterRadioSubmenu

@@ -1052,7 +1052,16 @@ describe("source control tools", () => {
           summary: () => Effect.succeed({ state: "merged" } as never),
         },
       });
-      yield* harness.call("pull_request_merge", { expectedHeadSha: "ccc", stack: true });
+      const result = yield* harness.call("pull_request_merge", {
+        expectedHeadSha: "ccc",
+        stack: true,
+      });
+      expect(result).toMatchObject({
+        host: "github.com",
+        repository: "supabitapp/supaterm",
+        number: 42,
+        stackNumbers: [41, 42],
+      });
       expect(actions).toMatchObject([
         {
           number: 42,

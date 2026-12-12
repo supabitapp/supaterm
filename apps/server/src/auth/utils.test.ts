@@ -1,4 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off - a tunneled request arrives on a real socket.
 import * as NodeNet from "node:net";
 import { describe, expect, it } from "vite-plus/test";
 

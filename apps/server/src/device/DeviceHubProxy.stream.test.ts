@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - serves the proxy on a real HTTP server with production WebSocket options.
+// oxlint-disable effecttsgo/node-builtin-import -- serves the proxy on a real HTTP server with production WebSocket options.
 import { expect, it } from "@effect/vitest";
 import * as NodeWS from "@effect/platform-node/NodeWS";
 import * as NodeHttp from "node:http";

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - client-side loopback gateway adapts native TCP loaders.
+// oxlint-disable effecttsgo/node-builtin-import -- client-side loopback gateway adapts native TCP loaders.
 import * as NodeCrypto from "node:crypto";
 import { DEFAULT_PUBLIC_RELAY_URL, type IrohRoute } from "@supaterm/contracts";
 import * as Context from "effect/Context";

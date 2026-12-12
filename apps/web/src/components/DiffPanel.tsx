@@ -51,6 +51,7 @@ import {
   workingTreeStatusRevision,
 } from "@supaterm/client-runtime/state/revisionedQuery";
 import { cn } from "~/lib/utils";
+import { textDirection } from "~/textDirection";
 import {
   type DiffPanelSelection,
   resolveToolCallDiffTarget,
@@ -1358,7 +1359,9 @@ export default function DiffPanel({
             aria-label={gt`Diff scope: ${{ scope: selectedScopeLabel }}`}
             data-workspace-focus-default
           >
-            <span className="truncate">{selectedScopeLabel}</span>
+            <span className="truncate" dir={textDirection(selectedScopeLabel)}>
+              {selectedScopeLabel}
+            </span>
             <ChevronDownIcon className="size-3.5 shrink-0 opacity-70" />
           </DropdownMenuTrigger>
           {headerCommitSha !== null ? (
@@ -1480,7 +1483,12 @@ export default function DiffPanel({
                             className="max-w-80"
                           >
                             <span className="flex items-center gap-3">
-                              <span className="min-w-0 flex-1 truncate">{commit.subject}</span>
+                              <span
+                                className="min-w-0 flex-1 truncate"
+                                dir={textDirection(commit.subject)}
+                              >
+                                {commit.subject}
+                              </span>
                               <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
                                 {formatRelativeTimeLabel(commit.committedAt, undefined, messages)}
                               </span>

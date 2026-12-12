@@ -1,4 +1,4 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off - The relay tunnel hands sockets to the peer's own HTTP server.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- The relay tunnel hands sockets to the peer's own HTTP server.
 import * as NodeHttp from "node:http";
 import { NodeHttpServer } from "@effect/platform-node";
 import { type ExecutionEnvironmentDescriptor, OrchestratorMcpFailure } from "@supaterm/contracts";

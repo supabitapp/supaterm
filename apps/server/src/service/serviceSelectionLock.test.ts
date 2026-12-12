@@ -1,4 +1,4 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off - the lock under test renames through Node built-ins.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- the lock under test renames through Node built-ins.
 import type * as NodeFS from "node:fs";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";

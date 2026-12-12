@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalFetch:off - native loopback endpoint for Electron's HTTP loaders; the doorway's check is promise code shared with clients that have no Effect runtime.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-fetch -- native loopback endpoint for Electron's HTTP loaders; the doorway's check is promise code shared with clients that have no Effect runtime.
 import * as NodeCrypto from "node:crypto";
 import type { DesktopRelayViaChange, IrohRoute } from "@supaterm/contracts";
 import { answersDescriptor } from "@supaterm/shared/iroh/chooser";

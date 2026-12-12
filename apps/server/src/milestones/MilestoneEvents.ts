@@ -55,7 +55,7 @@ export const make = Effect.gen(function* () {
     );
     return items.pipe(Stream.interruptWhen(revoked));
   });
-  const digest = yield* Effect.service(Digest.Digest).pipe(Effect.provide(Digest.layerWebCrypto));
+  const digest = yield* Digest.Digest;
   const occurrence = ({ event }: MilestoneHub.PositionedMilestone) =>
     Effect.map(digest.digest(Digest.sha256, new TextEncoder().encode(event.id)), (hash) => ({
       eventId: `evt_${Base64Url.encode(hash).slice(0, 22)}`,

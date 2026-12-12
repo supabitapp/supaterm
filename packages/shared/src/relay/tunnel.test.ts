@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - real endpoint crypto verifies interoperable encrypted records.
+// oxlint-disable effecttsgo/node-builtin-import -- real endpoint crypto verifies interoperable encrypted records.
 import * as NodeCrypto from "node:crypto";
 import type { WebSocketEvent, WebSocketLike } from "effect/socket/Socket";
 import { describe, expect, it, vi } from "vite-plus/test";

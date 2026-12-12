@@ -201,7 +201,7 @@ export const refusedAtCompileTime = () => {
   void uncheckedDeclaration;
   // @ts-expect-error a handlers layer built outside McpToolAccess
   McpToolAccess.HandlersLayer.make(Layer.empty);
-  // @effect-diagnostics-next-line anyUnknownInErrorContext:off
+  // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context -- never-called compile-time probe; the registration's inferred error type is irrelevant
   McpHttpServer.toolkitRegistration(
     ProbeToolkit,
     // @ts-expect-error a handlers layer that skipped `McpToolAccess.toLayer`

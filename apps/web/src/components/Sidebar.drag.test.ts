@@ -625,7 +625,7 @@ describe("sidebar drag projection", () => {
   });
 
   it.each(["active", "done"] as const)(
-    "keeps bottom-pinned shelves in place when %s ends with a collapsed group",
+    "keeps bottom-pinned shelves in place when %s contains a collapsed group",
     (section) => {
       const collapsed: SidebarListItem[] = [
         { kind: "thread-group", key: "heading", section, threadGroup: "G" },
@@ -634,9 +634,10 @@ describe("sidebar drag projection", () => {
       const items = [
         pinnedHeader,
         divider,
+        // Groups list above ungrouped threads in Active.
+        ...(section === "active" ? collapsed : []),
         thread("a1", "active"),
         thread("a2", "active"),
-        ...(section === "active" ? collapsed : []),
         doneHeader,
         marker("done-placeholder"),
         thread("s1", "done"),
@@ -673,8 +674,10 @@ describe("sidebar drag projection", () => {
           ),
         },
       });
-      const args = { ...mounted, rects, activeIndex: 2, overIndex: 3 };
-      expect(strategy({ ...args, index: 3 })?.y).toBe(-49);
+      const activeIndex = items.findIndex((item) => sidebarListItemId(item) === "a1");
+      const overIndex = items.findIndex((item) => sidebarListItemId(item) === "a2");
+      const args = { ...mounted, rects, activeIndex, overIndex };
+      expect(strategy({ ...args, index: overIndex })?.y).toBe(-49);
       for (const id of [sidebarMarkerId("done-header"), "s1", "heading"]) {
         expect(
           strategy({ ...args, index: items.findIndex((item) => sidebarListItemId(item) === id) }),

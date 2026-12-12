@@ -39,11 +39,17 @@ describe("fileMarkdownFindText", () => {
     expect(count("[^1]\n\n[^1]: Detail here.", "Detail", "only")).toBe(1);
   });
 
-  it("reads file links and file code spans as the chips the preview shows", () => {
+  it("reads a file link as its descriptive label or file chip", () => {
     const markdown = "See [the guide](./guide.md#L3), [guide.md](guide.md) and `/repo/src/app.ts`.";
     expect(fileMarkdownFindText(markdown, { math: false, linkBase })).toBe(
-      "See the guide guide.md · L3, guide.md and app.ts.",
+      "See the guide, guide.md and app.ts.",
     );
+    expect(
+      fileMarkdownFindText("[Get ![the manifest](./manifest.json)](/repo/cases.zip)", {
+        math: false,
+        linkBase,
+      }),
+    ).toBe("Get the manifest");
   });
 });
 

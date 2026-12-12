@@ -5,8 +5,14 @@ import { unified } from "unified";
 
 import { buildFileLinkParentSuffixByPath, fileLinkLabel } from "@supaterm/shared/fileLinks";
 import { maskMarkdownFrontmatter } from "@supaterm/shared/markdownFrontmatter";
-import { isMarkdownFileLinkLabel } from "@supaterm/shared/markdownLinks";
+import { classifyMarkdownImageSource } from "@supaterm/client-runtime/markdown-images";
 import {
+  isMarkdownFileLinkLabel,
+  shouldRenderMarkdownImageAsFileLink,
+} from "@supaterm/shared/markdownLinks";
+import { mediaKindFromPath } from "@supaterm/shared/mediaPreview";
+import {
+  chatMarkdownImageSource,
   CHAT_MARKDOWN_MATH_REMARK_PLUGIN,
   CHAT_MARKDOWN_REHYPE_PLUGINS,
   CHAT_MARKDOWN_REMARK_PLUGINS,
@@ -144,7 +150,6 @@ function plainText(node: Nodes): string {
   return node.children.map(plainText).join("");
 }
 
-/** The file a link or inline code span links to, as ChatMarkdown renders it as a chip. */
 function fileChipMeta(node: Nodes, base: MarkdownLinkBase): MarkdownFileLinkMeta | null {
   if (node.type !== "element") return null;
   if (node.tagName === "a" && typeof node.properties.href === "string") {
@@ -153,6 +158,14 @@ function fileChipMeta(node: Nodes, base: MarkdownLinkBase): MarkdownFileLinkMeta
   }
   if (node.tagName === "code" && node.properties.dataInlineCode != null) {
     return resolveInlineCodeFileLinkMeta(plainText(node), base.cwd, base.dir);
+  }
+  if (node.tagName === "img") {
+    const source = chatMarkdownImageSource(node.properties);
+    if (!source) return null;
+    const image = classifyMarkdownImageSource(source.classifiedSrc, base.dir);
+    return shouldRenderMarkdownImageAsFileLink(image, mediaKindFromPath(source.classifiedSrc))
+      ? resolveMarkdownFileLinkMeta(source.authoredSrc, base.cwd, base.dir)
+      : null;
   }
   return null;
 }
@@ -198,7 +211,7 @@ export function fileMarkdownFindText(
     if (line.trim()) blocks.push(line);
     line = "";
   };
-  const visit = (node: Nodes, inPre: boolean) => {
+  const visit = (node: Nodes, inPre: boolean, inLink = false) => {
     if (node.type === "text") {
       if (inPre) line += node.value;
       else {
@@ -217,24 +230,27 @@ export function fileMarkdownFindText(
       return;
     }
     const meta = chips.get(node);
-    if (meta) {
-      const chip = chipLabel(meta);
-      if (tag === "code") {
-        line += chip;
+    if (meta && node.type === "element") {
+      if (tag === "img" && inLink) {
+        // A chip inside a link would nest links, so ChatMarkdown shows the alt text instead.
+        line += String(node.properties.alt ?? "") || meta.basename;
         return;
       }
-      const href = node.type === "element" ? String(node.properties.href) : "";
-      // A link labelled with its own path shows only the chip; any other label precedes it.
-      if (!isMarkdownFileLinkLabel(plainText(node), normalizeMarkdownLinkHrefKey(href))) {
-        for (const child of node.children) visit(child, inPre);
-        line += " ";
+      if (tag === "code" || tag === "img") {
+        line += chipLabel(meta);
+        return;
       }
-      line += chip;
+      const href = String(node.properties.href);
+      if (isMarkdownFileLinkLabel(plainText(node), normalizeMarkdownLinkHrefKey(href))) {
+        line += chipLabel(meta);
+      } else {
+        for (const child of node.children) visit(child, inPre, true);
+      }
       return;
     }
     const block = THREAD_FIND_BLOCK_TAGS.has(tag);
     if (block) flush();
-    for (const child of node.children) visit(child, inPre || tag === "pre");
+    for (const child of node.children) visit(child, inPre || tag === "pre", inLink || tag === "a");
     if (block) flush();
   };
   visit(root, false);

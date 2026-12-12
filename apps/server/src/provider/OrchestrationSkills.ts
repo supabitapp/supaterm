@@ -1,4 +1,4 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off - Effect symlink has no type argument; Windows needs directory junctions without elevation.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Windows directory junctions require an explicit link type
 import * as NodeFSP from "node:fs/promises";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import { OrchestrationSkillsError, type OrchestrationSkillsStatus } from "@supaterm/contracts";

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - verifies the native control socket lifecycle.
+// oxlint-disable effecttsgo/node-builtin-import -- verifies the native control socket lifecycle.
 import * as NodeCrypto from "node:crypto";
 import * as NodeHttp from "node:http";
 import * as NodeEvents from "node:events";

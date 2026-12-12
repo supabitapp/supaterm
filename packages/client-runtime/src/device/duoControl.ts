@@ -1,4 +1,4 @@
-// @effect-diagnostics globalTimers:off - The stream owns this browser control queue and its timeout.
+// oxlint-disable effecttsgo/global-timers -- The stream owns this browser control queue and its timeout.
 import type { DeviceScreenSize } from "./stream.ts";
 import { mFallback, msg } from "gt-i18n";
 import type { M } from "gt-i18n";

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalConsole:off - test process protocol for native endpoints.
+// oxlint-disable effecttsgo/global-console -- test process protocol for native endpoints.
 import * as NodeReadline from "node:readline";
 import { startNativeFixture } from "./fixture.ts";
 const fixture = await startNativeFixture();

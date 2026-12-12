@@ -80,7 +80,7 @@ function deleteBranchHint(
  * because nothing the host waits for will clear the conflict.
  */
 export function PullRequestMergeMenuItems({
-  isDraft,
+  detail: { isDraft, mergeQueue },
   actions,
   allowedMergeMethods,
   selectedMergeMethod,
@@ -88,7 +88,7 @@ export function PullRequestMergeMenuItems({
   actionPending,
   perform,
 }: {
-  isDraft: boolean;
+  detail: Pick<PullRequestDetail, "isDraft" | "mergeQueue">;
   actions: PullRequestMenuActions;
   allowedMergeMethods: ReadonlyArray<PullRequestMergeMethod>;
   selectedMergeMethod: PullRequestMergeMethod;
@@ -143,7 +143,7 @@ export function PullRequestMergeMenuItems({
       {actions.showsDisableAutoMerge ? (
         <MenuItem disabled={actionPending} onClick={() => void perform("disable-auto-merge")}>
           <PullRequestGlyph.merged className="size-3.5" />
-          <T>Disable auto-merge</T>
+          {mergeQueue ? <T>Remove from queue</T> : <T>Disable auto-merge</T>}
         </MenuItem>
       ) : null}
       {actions.showsMergeMethods ? (
@@ -221,6 +221,7 @@ export function PullRequestActionsMenu({
     | "repository"
     | "capabilities"
     | "viewerPermissions"
+    | "mergeQueue"
     | "maintainerCanModify"
   >;
   /** When the detail was last read; the detail itself keeps its older stamp across refreshes. */
@@ -479,7 +480,7 @@ export function PullRequestActionsMenu({
         ) : null}
         {detail.state === "open" ? (
           <PullRequestMergeMenuItems
-            isDraft={detail.isDraft}
+            detail={detail}
             actions={mergeMenuActions}
             allowedMergeMethods={allowedMergeMethods}
             selectedMergeMethod={selectedMergeMethod}

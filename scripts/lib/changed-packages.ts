@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalConsole:off - plain Node helper for scripts/check-changed.ts.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-console -- plain Node helper for scripts/check-changed.ts.
 // Maps changed paths to the workspace packages they affect, plus those
 // packages' dependents from package.json. A path this file does not recognize
 // affects every package, so a new root file or directory can only cost minutes.

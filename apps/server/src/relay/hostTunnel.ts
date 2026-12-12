@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - the host tunnel owns native WebSocket events.
+// oxlint-disable effecttsgo/node-builtin-import -- the host tunnel owns native WebSocket events.
 import * as NodeCrypto from "node:crypto";
 import type WebSocket from "ws";
 import { acceptClientHandshake } from "@supaterm/shared/relay/protocol";

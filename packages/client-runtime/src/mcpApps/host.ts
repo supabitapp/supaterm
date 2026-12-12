@@ -1,4 +1,4 @@
-// @effect-diagnostics globalTimers:off - The bridge runs in the client, outside an Effect runtime.
+// oxlint-disable effecttsgo/global-timers -- The bridge runs in the client, outside an Effect runtime.
 import { MCP_APP_PROTOCOL_VERSION, type McpAppReference } from "@supaterm/shared/mcpApp";
 import { parseThreadLinkHref } from "@supaterm/shared/threadLinks";
 import * as Base64 from "effect/encoding/Base64";

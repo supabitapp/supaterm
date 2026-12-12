@@ -71,6 +71,9 @@ describe("applyCatalogDefault", () => {
       model({ slug: "model-new", isDefault: true, aliases: ["provider-default"] }),
     ]);
 
+    const customOnly = [models[0]!, model({ slug: "model-new", isCustom: true })];
+    assert.deepStrictEqual(ModelCatalog.applyCatalogDefault(customOnly, catalog), customOnly);
+
     assert.deepStrictEqual(
       ModelCatalog.applyCatalogDefault(models.slice(0, 1), catalog),
       models.slice(0, 1),

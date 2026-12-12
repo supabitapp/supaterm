@@ -13,6 +13,7 @@ import {
   useConnectLinkedEnvironment,
   useLinkedThreadView,
 } from "../../state/linkedThreadView";
+import { textDirection } from "../../textDirection";
 import { threadRouteLocation } from "../../threadRoutes";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "../ui/alert";
 import { Button } from "../ui/button";
@@ -279,7 +280,12 @@ function LinkedThreadPaneHeader(props: {
           side="bottom"
         />
       ) : null}
-      <h2 className="min-w-0 flex-1 truncate text-xs font-medium text-foreground">{props.title}</h2>
+      <h2
+        className="min-w-0 flex-1 truncate text-xs font-medium text-foreground"
+        dir={textDirection(props.title)}
+      >
+        {props.title}
+      </h2>
       <span className="shrink-0 text-2xs text-muted-foreground">
         <T>
           on <Var>{props.label}</Var>

@@ -72,6 +72,7 @@ const handoffFrom = <A, E>(
     >;
     readonly writeLayout: Effect.Effect<void>;
     readonly layoutRan: Effect.Effect<boolean>;
+    readonly hookRan: Effect.Effect<boolean>;
     readonly setupScriptRuns: ReadonlyArray<string>;
   }) => Effect.Effect<A, E, HandoffServices>,
   managedPolicy?: ManagedPolicySummary,
@@ -184,6 +185,13 @@ const handoffFrom = <A, E>(
     yield* run(project, "commit", "-m", "initial");
     state.workspaceRoot = project;
     const marker = path.join(tmp, "ran");
+    const hookMarker = path.join(tmp, "post-checkout-ran");
+    const hooks = path.join(project, ".git", "hooks");
+    const hook = path.join(hooks, "post-checkout");
+    yield* run(project, "config", "core.hooksPath", hooks);
+    yield* fileSystem.makeDirectory(hooks, { recursive: true });
+    yield* fileSystem.writeFileString(hook, `#!/bin/sh\ntouch "${hookMarker}"\n`);
+    yield* fileSystem.chmod(hook, 0o755);
 
     const toolkit = yield* WorktreeToolkit.pipe(
       Effect.provide(McpToolAccess.HandlersLayer.layer(WorktreeHandlers.layer)),
@@ -211,6 +219,7 @@ const handoffFrom = <A, E>(
         )
         .pipe(Effect.orDie),
       layoutRan: fileSystem.exists(marker).pipe(Effect.orDie),
+      hookRan: fileSystem.exists(hookMarker).pipe(Effect.orDie),
       setupScriptRuns,
     });
   }).pipe(Effect.provide(dependencies), Effect.scoped);
@@ -235,13 +244,14 @@ it.live.each(belowFullAccess)(
 );
 
 it.live.each(belowFullAccess)(
-  "supaterm_worktree_handoff from a $runtimeMode/$interactionMode thread leaves the setup script unrun",
+  "supaterm_worktree_handoff from a $runtimeMode/$interactionMode thread skips repository hooks and setup scripts",
   (modes) =>
-    handoffFrom(modes, ({ handoff, setupScriptRuns }) =>
+    handoffFrom(modes, ({ handoff, hookRan, setupScriptRuns }) =>
       Effect.gen(function* () {
         const result = yield* handoff;
 
         assert.isString(result.worktreePath);
+        assert.isFalse(yield* hookRan);
         assert.deepEqual(result.setupScript, { status: "skipped" });
         assert.include(result.note, "Project setup scripts do not run");
         assert.deepEqual(setupScriptRuns, []);
@@ -252,7 +262,7 @@ it.live.each(belowFullAccess)(
 it.live("supaterm_worktree_handoff from a Full access thread runs an approved layout command", () =>
   handoffFrom(
     { runtimeMode: "full-access", interactionMode: "default" },
-    ({ handoff, writeLayout, layoutRan, setupScriptRuns }) =>
+    ({ handoff, writeLayout, layoutRan, hookRan, setupScriptRuns }) =>
       Effect.gen(function* () {
         yield* writeLayout;
         yield* approveLayoutCommands;
@@ -260,6 +270,7 @@ it.live("supaterm_worktree_handoff from a Full access thread runs an approved la
         const result = yield* handoff;
 
         assert.isTrue(yield* layoutRan, JSON.stringify(result));
+        assert.isTrue(yield* hookRan);
         assert.deepEqual(setupScriptRuns, [result.worktreePath]);
       }),
   ),

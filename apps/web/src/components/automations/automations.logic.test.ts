@@ -216,9 +216,16 @@ describe("editing scheduled task branch settings", () => {
       startFromOrigin: true,
       repositories: [{ path: "/work/api" }],
     } as const;
-    const draft = taskToDraft({ ...legacyTask, workspaceStrategy });
+    const task = { ...legacyTask, workspaceStrategy };
+    const draft = taskToDraft(task);
     expect(draft.repositories).toEqual(["/work/api"]);
-    expect(changeDraftProject(draft, "other-project").repositories).toBeUndefined();
+    const moved = changeDraftProject(draft, "other-project", task);
+    expect(moved.repositories).toBeUndefined();
+    expect(changeDraftProject(moved, task.projectId, task)).toMatchObject({
+      baseRef: "release",
+      startFromOrigin: true,
+      repositories: ["/work/api"],
+    });
   });
 
   it("clears the old project's base branch and checkout when the project changes", () => {
@@ -229,11 +236,21 @@ describe("editing scheduled task branch settings", () => {
       workspaceMode: "worktree",
       baseRef: "",
     });
-    const checkout = taskToDraft({
+    const task: ScheduledTask = {
       ...legacyTask,
+      threadId: ThreadId.make("thread:bound"),
+      threadMode: "continue",
       workspaceStrategy: { type: "existing_worktree", worktreePath: "/work/project" },
+    };
+    const moved = changeDraftProject(taskToDraft(task), "other", task);
+    expect(moved).toMatchObject({ threadId: "", existingWorktreePath: "" });
+    expect(changeDraftProject(moved, task.projectId, task)).toMatchObject({
+      threadId: task.threadId,
+      existingWorktreePath: "/work/project",
     });
-    expect(changeDraftProject(checkout, "other").existingWorktreePath).toBe("");
+    expect(
+      changeDraftProject({ ...moved, threadMode: "new_thread" }, task.projectId, task),
+    ).toMatchObject({ threadId: "", existingWorktreePath: "/work/project" });
   });
 });
 

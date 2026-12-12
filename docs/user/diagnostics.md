@@ -7,7 +7,7 @@ Control how often Supaterm runs background checks, keep your computer awake whil
 Configure these under **Settings → Maintenance** (per environment):
 
 - **Background activity**: Choose **Balanced**, **Performance**, or **Battery saver**, or open **Advanced** to customize pausing on host lock, low power, or battery, the Git fetch interval, and the provider health interval.
-- **Keep awake while agents work**: Stops the host from going to sleep while an agent turn runs, and lets it sleep again once agents finish. Closing a laptop lid still puts it to sleep.
+- **Keep awake while agents work**: Keeps the host awake during agent turns and while a watched pull request waits for checks. The host can sleep while the agent waits for a reviewer. Closing a laptop lid still puts it to sleep.
 - **Continue threads after restarts**: Resumes interrupted threads after an update, crash, or restart.
 - **Provider update checks**: Checks for newer provider CLIs and updated model catalogs.
 - **Artifacts and logs** and **Delete now**: Manage disk cleanup ([Storage cleanup](./project-settings.md#storage-cleanup)). Database repair is covered in [Reclaim database space](./background-service.md#reclaim-database-space).

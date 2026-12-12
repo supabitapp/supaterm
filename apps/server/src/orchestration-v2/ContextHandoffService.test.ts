@@ -1,3 +1,4 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { assert, it } from "@effect/vitest";
 import {
   ContextTransferId,
@@ -5,6 +6,7 @@ import {
   ProjectId,
   ProviderInstanceId,
   ProviderThreadId,
+  RunAttemptId,
   RunId,
   ThreadId,
   TurnItemId,
@@ -19,7 +21,10 @@ import * as ContextHandoffService from "./ContextHandoffService.ts";
 import * as IdAllocator from "@supaterm/provider-core/server/IdAllocator";
 import { ProjectionStoreThreadNotFoundError } from "./ProjectionStore.ts";
 
-const layerTest = ContextHandoffService.layer.pipe(Layer.provide(IdAllocator.layer));
+const layerTest = ContextHandoffService.layer.pipe(
+  Layer.provide(IdAllocator.layer),
+  Layer.provide(NodeCrypto.layerSecureRandom),
+);
 
 function importedItem(
   input:
@@ -152,6 +157,34 @@ it.layer(layerTest)("ContextHandoffService token cap", (it) => {
       );
       assert.equal(handoff.history?.omittedItems, 0);
     }),
+  );
+});
+
+it("only an accepted prompt after promotion consumes the side chat notice", () => {
+  const parentThreadId = ThreadId.make("thread:parent");
+  const attemptId = RunAttemptId.make("attempt:side-chat");
+  const runId = RunId.make("run:side-chat");
+  const userMessageId = MessageId.make("message:side-chat");
+  const promotedAt = DateTime.makeUnsafe(1_000);
+  const turn = {
+    thread: {
+      lineage: { parentThreadId, rootThreadId: parentThreadId, relationshipToParent: "fork" },
+      sideChatPromotedAt: promotedAt,
+    },
+    runs: [{ id: runId, userMessageId, status: "completed" }],
+    attempts: [{ id: attemptId, runId, startedAt: promotedAt }],
+    providerTurns: [{ runAttemptId: attemptId }],
+    promptlessMessageIds: new Set<MessageId>(),
+  } as const;
+  const note = ContextHandoffService.sideChatTurnNote;
+  assert.isEmpty(note(turn));
+  const pending = note({ ...turn, providerTurns: [] });
+  assert.isNotEmpty(pending);
+  assert.equal(note({ ...turn, promptlessMessageIds: new Set([userMessageId]) }), pending);
+  assert.equal(note({ ...turn, runs: [{ ...turn.runs[0], status: "rolled_back" }] }), pending);
+  assert.equal(
+    note({ ...turn, attempts: [{ ...turn.attempts[0], startedAt: DateTime.makeUnsafe(999) }] }),
+    pending,
   );
 });
 

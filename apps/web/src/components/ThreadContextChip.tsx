@@ -1,3 +1,4 @@
+import { textDirection } from "~/textDirection";
 import { scopeProjectRef, scopeThreadRef } from "@supaterm/client-runtime/environment";
 import type { ThreadContextRecord, ProjectId } from "@supaterm/contracts";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -88,7 +89,7 @@ export function ThreadContextChip(props: {
             ) : (
               <MessagesSquareIcon />
             )}
-            <ContextChipLabel>{title}</ContextChipLabel>
+            <ContextChipLabel dir={textDirection(title)}>{title}</ContextChipLabel>
           </ContextChip>
         }
       />

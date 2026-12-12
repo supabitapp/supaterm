@@ -1,5 +1,6 @@
 import { type Canvas2D, createCanvas } from "~/lib/imageCanvas";
 import { encodeCanvas } from "~/lib/imageCompression";
+import { textDirection } from "~/textDirection";
 
 const MARGIN = 16;
 const MAX_SCALE = 3;
@@ -436,7 +437,7 @@ export async function renderTablePng(table: HTMLTableElement): Promise<Blob> {
       ellipsis.done = true;
       pushTruncated(node, start, end, scope, ellipsis.right);
     } else if (rects.length === 1 && !/[\t\n\r\f]/.test(text)) {
-      pushText(text, firstRect, scope);
+      pushText(text, firstRect, scope, textDirection(text));
     } else {
       for (const match of slice.matchAll(/\S+/g)) {
         const wordStart = start + match.index;
@@ -445,7 +446,7 @@ export async function renderTablePng(table: HTMLTableElement): Promise<Blob> {
         const wordRects = range.getClientRects();
         const [wordRect] = wordRects;
         if (!wordRect) continue;
-        if (wordRects.length === 1) pushText(match[0], wordRect, scope);
+        if (wordRects.length === 1) pushText(match[0], wordRect, scope, textDirection(match[0]));
         else pushBrokenWord(node, wordStart, match[0], scope);
       }
     }

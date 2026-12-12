@@ -1,11 +1,8 @@
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 import { LegendList } from "@legendapp/list/react-native";
 import { useNavigation } from "@react-navigation/native";
+import { scheduledTaskDestinationRows } from "@supaterm/client-runtime/scheduled-task-destination";
 import { scheduledTaskWorktreeBaseRef } from "@supaterm/client-runtime/scheduled-task-worktree";
-import {
-  filterSearchableThreads,
-  threadTitleMatchesQuery,
-} from "@supaterm/client-runtime/state/thread-search";
 import { trimAsciiWhitespace } from "@supaterm/contracts";
 import { refSearchMatches } from "@supaterm/shared/git";
 import * as Haptics from "expo-haptics";
@@ -28,12 +25,8 @@ import {
 import { useWorktreeRepositoryChoices } from "../../state/use-worktree-repository-choices";
 import { ThreadSettingsPickerScreen } from "../threads/ThreadSettingsSheet";
 import { SettingsScreen } from "./components/SettingsScreen";
-import {
-  NEW_THREAD_DESTINATION_LABEL,
-  useScheduledTaskDestinationLabel,
-  useScheduledTaskEditor,
-} from "./scheduled-task-editor";
-import { moveDraftToThread, unbindDraftFromThread } from "./scheduledTaskDraft";
+import { useScheduledTaskDestinationLabel, useScheduledTaskEditor } from "./scheduled-task-editor";
+import { unbindDraftFromThread } from "./scheduledTaskDraft";
 import { msg, T, useGT, useMessages } from "gt-react-native";
 
 function MissingTaskDraft() {
@@ -252,6 +245,8 @@ export function ScheduledTaskThreadPickerRouteScreen() {
   const projectId = editor?.draft.projectId ?? null;
   const threadId = editor?.draft.threadId ?? null;
   const currentLabel = useScheduledTaskDestinationLabel(environmentId, threadId);
+  const config = useEnvironmentServerConfig(environmentId);
+  const offersThreadModes = config?.environment.capabilities.scheduledTaskThreadModes === true;
   const shells = useThreadShells();
   const [query, setQuery] = useState("");
   const search = {
@@ -275,38 +270,22 @@ export function ScheduledTaskThreadPickerRouteScreen() {
 
   if (!editor) return <MissingTaskDraft />;
 
-  const needle = query.trim();
-  const rows = [
-    ...(needle
-      ? []
-      : [{ key: "new-thread", title: m(NEW_THREAD_DESTINATION_LABEL), thread: null }]),
-    ...(threadId !== null && threadTitleMatchesQuery(currentLabel, needle)
-      ? [{ key: threadId, title: currentLabel, thread: null }]
-      : []),
-    ...filterSearchableThreads(shells)
-      .filter(
-        (thread) =>
-          thread.environmentId === environmentId &&
-          thread.projectId === projectId &&
-          thread.id !== threadId &&
-          threadTitleMatchesQuery(thread.title, needle),
-      )
-      .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))
-      .map((thread) => ({
-        key: thread.id,
-        title: thread.title.trim() || gt`Untitled thread`,
-        thread,
-      })),
-  ];
-  const selectedKey = threadId ?? (editor.draft.threadMode === "new_thread" ? "new-thread" : null);
+  const rows = scheduledTaskDestinationRows(shells, {
+    environmentId,
+    projectId,
+    current: threadId === null ? null : { id: threadId, title: currentLabel },
+    query,
+    untitledTitle: gt`Untitled thread`,
+    newThreadTitle: offersThreadModes ? undefined : m(msg("New thread each run")),
+  });
 
   return (
     <SettingsScreen title={gt`Destination`} search={search}>
       <LegendList
         renderScrollComponent={NativeScrollView}
         data={rows}
-        keyExtractor={(row) => row.key}
-        extraData={selectedKey}
+        keyExtractor={(row) => row.id ?? ""}
+        extraData={threadId}
         estimatedItemSize={56}
         recycleItems
         className="flex-1"
@@ -330,19 +309,26 @@ export function ScheduledTaskThreadPickerRouteScreen() {
         renderItem={({ item, index }) => (
           <SelectionRow
             title={item.title}
-            selected={item.key === selectedKey}
+            selected={item.id === threadId}
             isFirst={index === 0}
             isLast={index === rows.length - 1}
             onPress={() => {
               void Haptics.selectionAsync();
-              if (item.key !== selectedKey) {
+              if (item.id !== threadId) {
                 setEditor((current) =>
                   current
                     ? {
                         ...current,
-                        draft: item.thread
-                          ? moveDraftToThread(current.draft, item.thread)
-                          : { ...unbindDraftFromThread(current.draft), threadMode: "new_thread" },
+                        draft:
+                          item.id === null
+                            ? { ...unbindDraftFromThread(current.draft), threadMode: "new_thread" }
+                            : {
+                                ...current.draft,
+                                threadId: item.id,
+                                threadMode: offersThreadModes
+                                  ? current.draft.threadMode
+                                  : "continue",
+                              },
                       }
                     : current,
                 );

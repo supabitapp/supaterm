@@ -39,6 +39,9 @@ import { useThreadActionMenu } from "~/hooks/useThreadActionMenu";
 import { readLocalApi } from "~/localApi";
 import { useProjects } from "../../state/entities";
 import { threadEnvironment } from "../../state/threads";
+import { shortcutLabelForCommand } from "../../keybindings";
+import { primaryServerKeybindingsAtom } from "../../state/server";
+import { useAtomValue } from "@effect/atom-react";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
 import { ProjectFavicon } from "../ProjectFavicon";
@@ -124,6 +127,7 @@ export const ChatHeader = memo(function ChatHeader({
     activeThreadEnvironmentId,
     AuthOrchestrationOperateScope,
   );
+  const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const updateThreadMetadata = useOrchestrationCommand(threadEnvironment.updateMetadata, {
     reportFailure: false,
   });
@@ -179,14 +183,7 @@ export const ChatHeader = memo(function ChatHeader({
       document.fonts.removeEventListener("loadingdone", measure);
       stopObserving();
     };
-  }, [
-    parentThreadLink,
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- label text, font, and rename swaps change the fit; the effect reads them through the DOM
-    activeProjectName,
-    activeThreadTitle,
-    interfaceFont,
-    isRenamingTitle,
-  ]);
+  }, [parentThreadLink, activeProjectName, activeThreadTitle, interfaceFont, isRenamingTitle]);
   const renameCommittedRef = useRef(false);
   const titleButtonRef = useRef<HTMLButtonElement>(null);
   const startRename = useStableCallback(() => {
@@ -251,6 +248,7 @@ export const ChatHeader = memo(function ChatHeader({
     threadRef: isServerThread ? activeThreadRef : null,
     onStartRename: startRename,
     onFind: onFindInThread,
+    shortcutLabel: (command) => shortcutLabelForCommand(keybindings, command),
   });
   const openMenuFromTitle = (event: ReactMouseEvent<HTMLButtonElement>) => {
     if (isTrailingDoubleClick(event.detail)) return;
@@ -360,6 +358,7 @@ export const ChatHeader = memo(function ChatHeader({
               >
                 <WorkspaceBreadcrumbText
                   aria-hidden
+                  dir={textDirection(parentThreadLink.title)}
                   className={collapseParentTitle ? "w-0" : undefined}
                 >
                   {parentThreadLink.title}

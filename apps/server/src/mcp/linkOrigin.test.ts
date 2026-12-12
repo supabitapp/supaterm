@@ -6,23 +6,29 @@ import {
   CommandId,
   ContextTransferId,
   EnvironmentId,
+  EventId,
   MessageId,
   NodeId,
   type OrchestrationV2Run,
   ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
+  ProviderSessionId,
   RunId,
+  RuntimeRequestId,
   ThreadId,
   type ThreadGroup,
+  TurnItemId,
 } from "@supaterm/contracts";
 import * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as HandoffTestkit from "../peer/handoff/ThreadHandoff.testkit.ts";
 import * as Option from "effect/Option";
+import * as Stream from "effect/Stream";
 import { McpSchema, McpServer } from "effect/ai";
 
 import * as ServerConfig from "../config.ts";
@@ -85,11 +91,11 @@ const layerOrchestration = ThreadManagement.layer.pipe(
   Layer.provideMerge(Layer.merge(layerOrchestrator, ServerSettings.layerTest())),
 );
 
-/** Launches dispatch the real thread.create, and nothing more: no workspace, no run. */
 const layerLaunches = Layer.effect(
   ThreadLaunch.ThreadLaunchService,
   Effect.gen(function* () {
     const threads = yield* ThreadManagement.ThreadManagementService;
+    const projections = yield* ProjectionStore.ProjectionStoreV2;
     return ThreadLaunch.ThreadLaunchService.of({
       launch: (input: ThreadLaunch.ThreadLaunchInput) =>
         threads
@@ -110,6 +116,33 @@ const layerLaunches = Layer.effect(
             creationSource: input.creationSource,
           })
           .pipe(
+            Effect.tap(
+              Effect.fn("test.finishLaunch")(function* () {
+                const initial = input.initialMessage;
+                if (initial?.messageId === undefined) return;
+                const threadId = input.threadId!;
+                yield* threads.dispatch({
+                  type: "message.dispatch",
+                  commandId: CommandId.make(`message:${input.commandId}`),
+                  threadId,
+                  messageId: initial.messageId,
+                  text: initial.text,
+                  attachments: [],
+                  dispatchMode: { type: "start_immediately" },
+                  createdBy: input.createdBy,
+                  creationSource: input.creationSource,
+                });
+                const { runs } = yield* threads.getThreadProjection(threadId);
+                const now = yield* DateTime.now;
+                yield* projections.apply({
+                  type: "run.updated",
+                  id: EventId.make(`completed:${input.commandId}`),
+                  threadId,
+                  occurredAt: now,
+                  payload: { ...runs[0]!, status: "completed", completedAt: now },
+                });
+              }),
+            ),
             Effect.flatMap(() => threads.getThreadProjection(input.threadId!)),
             Effect.map((projection) => ({
               threadId: input.threadId!,
@@ -183,7 +216,28 @@ const layerTools = Layer.mergeAll(
   ),
   Layer.provide(Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({})),
   Layer.provide(Layer.mock(SecretRequests.SecretRequests)({})),
-  Layer.provide(Layer.mock(PeerForwarding.PeerForwarding)({})),
+  Layer.provide(
+    Layer.mock(PeerForwarding.PeerForwarding)({
+      call: () =>
+        Effect.succeed({
+          threadId: ThreadId.make("thread:linked-worker"),
+          projectId,
+          modelSelection: { instanceId, model: "gpt-5" },
+          runId: RunId.make("run:linked-worker"),
+          status: "running",
+        } as never),
+      waitForThread: (_scope, _environmentId, input) =>
+        Effect.succeed({
+          threadId: input.threadId,
+          runId: input.runId ?? null,
+          status: "completed",
+          timedOut: false,
+          ...(input.untilDelegatedWorkSettled
+            ? { resultRun: { runId: RunId.make("run:linked-final"), status: "failed" as const } }
+            : {}),
+        }),
+    }),
+  ),
   Layer.provide(
     Layer.merge(
       Layer.mock(PeerLinkRequests.PeerLinkRequests)({}),
@@ -321,7 +375,16 @@ it.layer(Layer.provideMerge(layerTools, layerOrchestration))("work a link starts
         Effect.flatMap((threads) => threads.getThreadProjection(launched)),
       )).thread;
       const child = makeSubagentChildThread({
-        parentThread: thread,
+        parentThread: {
+          ...thread,
+          handoff: {
+            state: "failed",
+            handoffId: "handoff:parent",
+            environmentId: EnvironmentId.make("environment-box"),
+            label: "Box",
+            lastError: "The project folder is not a Git checkout with a commit.",
+          },
+        },
         childThreadId: ThreadId.make("thread:child"),
         parentNodeId: NodeId.make("node:child"),
         activeProviderThreadId: null,
@@ -333,6 +396,7 @@ it.layer(Layer.provideMerge(layerTools, layerOrchestration))("work a link starts
         creationSource: "mcp",
       });
       assert.deepEqual(child.linkOrigin, shell?.linkOrigin);
+      assert.isUndefined(child.handoff);
       const fork = yield* ThreadForkService.ThreadForkServiceV2.pipe(
         Effect.flatMap((forks) =>
           forks.plan({
@@ -414,6 +478,65 @@ it.layer(Layer.provideMerge(layerTools, layerOrchestration))("work a link starts
       const read = yield* call(laptop, "supaterm_thread_read", { threadId: users });
       assert.equal(read.isError, false);
     }),
+  );
+
+  it.effect(
+    "queues only requested local and linked launch outcomes behind the caller's active run",
+    () =>
+      Effect.gen(function* () {
+        const orchestrator = yield* Orchestrator.OrchestratorV2;
+        const parent = yield* launch(claudeCode, "Waiting for workers");
+        const { sequence } = yield* orchestrator.dispatch({
+          type: "message.dispatch",
+          threadId: parent,
+          commandId: CommandId.make("start:notice-parent"),
+          messageId: MessageId.make("message:notice-parent"),
+          text: "Check the results.",
+          attachments: [],
+          dispatchMode: { type: "start_immediately" },
+          createdBy: "user",
+          creationSource: "web",
+        });
+        const agent: McpInvocationContext.McpInvocationScope = {
+          ...claudeCode,
+          client: undefined,
+          thread: {
+            threadId: parent,
+            providerSessionId: "session",
+            providerInstanceId: instanceId,
+          },
+        };
+        yield* launch(agent, "Quiet", { message: "Work" });
+        const requested = { message: "Work", notifyOnCompletion: true };
+        const local = yield* launch(agent, "Local", requested);
+        const linked = yield* launch(agent, "Linked", {
+          ...requested,
+          environmentId: "environment:other",
+        });
+        yield* orchestrator
+          .streamStoredEventsFrom({
+            threadId: parent,
+            afterSequence: sequence,
+            eventType: "message.updated",
+          })
+          .pipe(Stream.take(2), Stream.runDrain);
+        const { runs, messages } =
+          yield* (yield* ProjectionStore.ProjectionStoreV2).getThreadProjection(parent);
+        const notices = messages.filter((message) => message.notification !== undefined);
+        const outcomes = notices.map((message) => message.notification?.outcome);
+        assert.sameMembers(outcomes, ["completed", "failed"]);
+        assert.include(
+          notices.find((msg) => msg.notification?.outcome === "completed")?.text,
+          local,
+        );
+        const remote = notices.find((msg) => msg.notification?.outcome === "failed");
+        assert.include(remote?.text, linked);
+        assert.include(remote?.text, "environment:other");
+        assert.deepEqual(
+          runs.slice(1).map((run) => run.status),
+          ["queued", "queued"],
+        );
+      }),
   );
 
   it.effect("thread groups reach agents only while the Labs setting is on", () =>
@@ -680,6 +803,116 @@ it.layer(Layer.provideMerge(layerTools, layerOrchestration))("work a link starts
         const changed = yield* call(trusted, name, args);
         assert.equal(changed.isError, false, `${name}: ${JSON.stringify(changed.content)}`);
       }
+    }),
+  );
+
+  it.effect("records an agent's answer to a live question as the agent's, not the user's", () =>
+    Effect.gen(function* () {
+      const projections = yield* ProjectionStore.ProjectionStoreV2;
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const threadId = ThreadId.make("thread:live-question-agent-answer");
+      const sessionId = ProviderSessionId.make("session:live-question-agent-answer");
+      const requestId = RuntimeRequestId.make("request:live-question-agent-answer");
+      const nodeId = NodeId.make("node:live-question-agent-answer");
+      const now = yield* DateTime.now;
+      yield* orchestrator.dispatch({
+        type: "thread.create",
+        commandId: CommandId.make("create:live-question-agent-answer"),
+        threadId,
+        projectId,
+        title: "Live question",
+        modelSelection: { instanceId, model: "gpt-5" },
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        branch: null,
+        worktreePath: null,
+        createdBy: "user",
+        creationSource: "web",
+      });
+      const event = { threadId, occurredAt: now };
+      yield* projections.apply({
+        ...event,
+        id: EventId.make("live-question-agent-answer:session"),
+        type: "provider-session.attached",
+        payload: {
+          id: sessionId,
+          driver: adapter.driver,
+          providerInstanceId: instanceId,
+          status: "ready",
+          cwd: "/repo",
+          model: "gpt-5",
+          capabilities: CodexProviderCapabilitiesV2,
+          createdAt: now,
+          updatedAt: now,
+          lastError: null,
+        },
+      });
+      yield* projections.apply({
+        ...event,
+        id: EventId.make("live-question-agent-answer:request"),
+        type: "runtime-request.updated",
+        payload: {
+          id: requestId,
+          nodeId,
+          providerTurnId: null,
+          nativeRequestRef: null,
+          kind: "user_input",
+          status: "pending",
+          responseCapability: { type: "live", providerSessionId: sessionId },
+          createdAt: now,
+          resolvedAt: null,
+        },
+      });
+      yield* projections.apply({
+        ...event,
+        id: EventId.make("live-question-agent-answer:item"),
+        type: "turn-item.updated",
+        payload: {
+          id: TurnItemId.make("item:live-question-agent-answer"),
+          threadId,
+          runId: null,
+          nodeId,
+          providerThreadId: null,
+          providerTurnId: null,
+          nativeItemRef: null,
+          parentItemId: null,
+          ordinal: 1,
+          status: "waiting",
+          title: null,
+          startedAt: now,
+          completedAt: null,
+          updatedAt: now,
+          type: "user_input_request",
+          requestId,
+          questions: [
+            {
+              id: "colour",
+              header: "Colour",
+              question: "Which colour?",
+              options: [
+                { label: "Red", description: "Red" },
+                { label: "Green", description: "Green" },
+              ],
+              multiSelect: false,
+            },
+          ],
+        },
+      });
+
+      const answered = yield* call(trusted, "supaterm_pending_request", {
+        action: "respond",
+        threadId,
+        requestId,
+        answers: { '"colour"': "Green" },
+      });
+      assert.equal(answered.isError, false, JSON.stringify(answered.content));
+
+      const reply = (yield* projections.getThreadProjection(threadId)).messages.find(
+        (message) => message.role === "user",
+      );
+      assert.equal(reply?.text, "Which colour?\nGreen");
+      assert.equal(reply?.createdBy, "agent");
+      assert.equal(reply?.creationSource, "mcp");
     }),
   );
 });

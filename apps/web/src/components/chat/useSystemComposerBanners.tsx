@@ -205,20 +205,19 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
         ) : undefined,
         actions: (
           <>
-            {unavailableConnection.phase !== "connecting" ? (
-              <Button
-                size="xs"
-                variant="ghost"
-                onClick={() =>
-                  void handleReconnectActiveEnvironmentStable(
-                    activeEnvironmentUnavailableState.environmentId,
-                  )
-                }
-              >
-                {environmentReconnecting ? gt`Retry now` : gt`Reconnect`}
-              </Button>
-            ) : null}
             {disconnectAction}
+            <Button
+              size="xs"
+              variant="ghost"
+              disabled={unavailableConnection.phase === "connecting"}
+              onClick={() =>
+                void handleReconnectActiveEnvironmentStable(
+                  activeEnvironmentUnavailableState.environmentId,
+                )
+              }
+            >
+              {environmentReconnecting ? gt`Retry now` : gt`Reconnect`}
+            </Button>
           </>
         ),
       });

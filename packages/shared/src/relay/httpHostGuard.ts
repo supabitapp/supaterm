@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - validates native loopback HTTP streams and keeps loopback cookies out of the tunnel.
+// oxlint-disable effecttsgo/node-builtin-import -- validates native loopback HTTP streams and keeps loopback cookies out of the tunnel.
 import * as NodeStream from "node:stream";
 import { after } from "./timer.ts";
 

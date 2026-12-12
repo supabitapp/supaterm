@@ -636,10 +636,9 @@ describe("MessagesTimeline work rows", () => {
     expect(screen.text()).toContain("L2115-2154");
     expect(screen.text()).not.toContain("Read file ");
 
-    const fileName = [...output.parentElement!.querySelectorAll("span")].find(
-      (span) => span.textContent === "worker.ts",
-    )!;
-    await userEvent.hover(fileName);
+    await userEvent.hover(
+      page.elementLocator(output.parentElement!).getByText("worker.ts", { exact: true }),
+    );
     await vi.waitFor(() => {
       const viewport = document.querySelector('[data-slot="tooltip-viewport"]');
       expect(viewport?.textContent).toBe(path);

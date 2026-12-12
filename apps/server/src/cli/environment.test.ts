@@ -1,12 +1,9 @@
-// @effect-diagnostics nodeBuiltinImport:off - CLI integration exercises the filesystem boundary.
+// oxlint-disable effecttsgo/node-builtin-import -- CLI integration exercises the filesystem boundary.
 import * as NodePath from "node:path";
 
-import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { NodeHttpServer } from "@effect/platform-node";
-import * as NodeServices from "@effect/platform-node/NodeServices";
 import type { ExecutionEnvironmentDescriptor } from "@supaterm/contracts";
 import * as HostProcess from "@supaterm/shared/HostProcess";
-import * as NetService from "@supaterm/shared/Net";
 import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -14,10 +11,8 @@ import * as Layer from "effect/Layer";
 import * as TestConsole from "effect/testing/TestConsole";
 import { Command } from "effect/cli";
 
-import { cli } from "../binCli.ts";
+import { cli, layerCliRuntime } from "../binCli.ts";
 import { descriptorOf, servePeer } from "../peer/PeerLinks.testkit.ts";
-
-const layerCliRuntime = Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer);
 
 const runCli = (args: ReadonlyArray<string>) => Command.runWith(cli, { version: "0.0.0" })(args);
 
@@ -128,5 +123,5 @@ it.effect("links a file of environments, reports each line, and fails when one d
       expect(redacted).toContain("line 3: unreachable: ");
       expect(redacted).not.toMatch(/alice|hunter2|s3cret/);
     }),
-  ).pipe(Effect.provide(Layer.mergeAll(layerCliRuntime, TestConsole.layer))),
+  ).pipe(Effect.provide(Layer.merge(layerCliRuntime, TestConsole.layer))),
 );

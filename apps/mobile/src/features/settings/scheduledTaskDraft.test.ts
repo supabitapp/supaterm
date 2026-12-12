@@ -5,6 +5,7 @@ import {
   ProviderInstanceId,
   ProjectId,
   ScheduledTaskId,
+  ThreadId,
   type ScheduledTask,
 } from "@supaterm/contracts";
 import {
@@ -127,7 +128,9 @@ describe("scheduled task worktree base", () => {
     } as const;
     const draft = editDraft({ ...rootTask, workspaceStrategy });
     expect(draft.repositories).toEqual(["/work/api"]);
-    expect(changeDraftProject(draft, ProjectId.make("other-project")).repositories).toBeUndefined();
+    const moved = changeDraftProject(draft, ProjectId.make("other-project"));
+    expect(moved.repositories).toBeUndefined();
+    expect(changeDraftProject(moved, rootTask.projectId).repositories).toEqual(["/work/api"]);
   });
 
   it("clears the old project's base branch and checkout when the project changes", () => {
@@ -147,9 +150,18 @@ describe("scheduled task worktree base", () => {
       ...rootTask,
       workspaceStrategy: { type: "existing_worktree", worktreePath: "/work/project-a" },
     });
-    expect(changeDraftProject(checkout, other)).toMatchObject({
-      workspace: "existing_worktree",
-      checkoutPath: "",
+    const movedCheckout = changeDraftProject(checkout, other);
+    expect(movedCheckout).toMatchObject({ workspace: "existing_worktree", checkoutPath: "" });
+    expect(changeDraftProject(movedCheckout, rootTask.projectId).checkoutPath).toBe(
+      "/work/project-a",
+    );
+    const bound = editDraft({
+      ...rootTask,
+      threadId: ThreadId.make("thread-bound"),
+      threadMode: "continue",
     });
+    const moved = changeDraftProject(bound, other);
+    expect(moved.threadId).toBeNull();
+    expect(changeDraftProject(moved, rootTask.projectId).threadId).toBe("thread-bound");
   });
 });

@@ -653,13 +653,13 @@ export const make = Effect.gen(function* () {
       ),
     );
 
-    const writeCommand = (line: string) => {
+    const writeCommand = (data: string) => {
       const writeInput = {
         threadId: input.threadId,
         terminalId,
         // A shell that exited before this write would otherwise drop it without an error.
         ...(shellPid === null ? {} : { expectedPid: shellPid }),
-        data: projectScriptTerminalInput(line),
+        data,
       };
       return (
         input.canWriteCommand === undefined
@@ -697,11 +697,10 @@ export const make = Effect.gen(function* () {
       Effect.flatMap(
         Effect.fnUntraced(function* (shell) {
           if (shell === "exited" || commandLine === null) return false;
-          // macOS zsh garbles long typed-ahead multiline input; a live line editor takes it as one paste.
           const line =
-            shell === "ready" && completionShell === "posix" && commandLine.includes("\r")
-              ? `\x1b[200~${commandLine.replaceAll("\r", "\n")}\x1b[201~`
-              : commandLine;
+            shell === "ready" && completionShell === "posix"
+              ? `\x1b[200~ ${commandLine.replaceAll("\r", "\n")}\x1b[201~\r`
+              : projectScriptTerminalInput(commandLine);
           if (input.withCommandWriteGuard !== undefined) {
             const written = yield* input.withCommandWriteGuard(
               writeCommand(line).pipe(Effect.asVoid),

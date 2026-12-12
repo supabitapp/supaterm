@@ -1,4 +1,4 @@
-import type { ContextMenuItem, KeybindingCommand } from "@supaterm/contracts";
+import type { ContextMenuItem } from "@supaterm/contracts";
 import {
   ArchiveIcon,
   CircleCheckIcon,
@@ -30,7 +30,7 @@ import {
   type CommandPaletteActionItem,
   type CommandPaletteSubmenuItem,
 } from "./CommandPalette.logic";
-import type { ThreadActionMenuId } from "./threadActionMenu.logic";
+import { THREAD_ACTION_SHORTCUTS, type ThreadActionMenuId } from "./threadActionMenu.logic";
 import { m, type MessageResolver } from "../i18n/messages";
 
 interface ThreadPaletteCommand {
@@ -38,7 +38,6 @@ interface ThreadPaletteCommand {
   readonly searchTerms: ReadonlyArray<string>;
   /** Replaces a menu label that only reads right inside the thread's own menu. */
   readonly title?: string;
-  readonly shortcutCommand?: KeybindingCommand;
 }
 
 type SnoozePresetAction = Extract<ThreadActionMenuId, `snooze:${string}`>;
@@ -57,6 +56,7 @@ const THREAD_PALETTE_COMMANDS: Record<
   Exclude<ThreadActionMenuId, SnoozePresetAction | GroupJoinAction>,
   ThreadPaletteCommand | null
 > = {
+  organize: null,
   find: null,
   "open-beside": null,
   popout: { icon: ExternalLinkIcon, searchTerms: ["pop out", "window", "main window", "thread"] },
@@ -82,12 +82,11 @@ const THREAD_PALETTE_COMMANDS: Record<
     icon: FolderPlusIcon,
     searchTerms: ["turn into project", "promote", "no project", "scratch", "folder"],
   },
-  pin: { icon: PinIcon, searchTerms: ["pin", "thread"], shortcutCommand: "thread.pin" },
-  unpin: { icon: PinOffIcon, searchTerms: ["unpin", "thread"], shortcutCommand: "thread.pin" },
+  pin: { icon: PinIcon, searchTerms: ["pin", "thread"] },
+  unpin: { icon: PinOffIcon, searchTerms: ["unpin", "thread"] },
   "mark-done": {
     icon: CircleCheckIcon,
     searchTerms: ["done", "complete", "finish", "resolve", "thread"],
-    shortcutCommand: "thread.mark-done",
   },
   "stop-and-mark-done": {
     icon: CircleCheckIcon,
@@ -96,7 +95,6 @@ const THREAD_PALETTE_COMMANDS: Record<
   reopen: {
     icon: CircleCheckIcon,
     searchTerms: ["reopen", "not done", "undo", "thread"],
-    shortcutCommand: "thread.mark-done",
   },
   "auto-mark-done:enabled": {
     title: msg("Turn on automatic completion"),
@@ -124,7 +122,6 @@ const THREAD_PALETTE_COMMANDS: Record<
   "regenerate-title": {
     icon: RefreshCwIcon,
     searchTerms: ["regenerate", "title", "rename", "name", "thread"],
-    shortcutCommand: "thread.regenerateTitle",
   },
   "mark-unread": {
     title: msg("Mark thread unread"),
@@ -173,6 +170,7 @@ export function buildThreadPaletteItems(
         : THREAD_PALETTE_COMMANDS[item.id];
     if (command === null)
       return item.children ? buildThreadPaletteItems(item.children, run, resolve) : [];
+    const shortcutCommand = THREAD_ACTION_SHORTCUTS[item.id];
     const Icon = command.icon;
     const title = command.title === undefined ? item.label : resolve(command.title);
     const shared = {
@@ -181,7 +179,7 @@ export function buildThreadPaletteItems(
       searchTerms: [title, ...command.searchTerms],
       icon: <Icon className={ITEM_ICON_CLASS} />,
       ...(item.disabled ? { disabled: true } : {}),
-      ...(command.shortcutCommand ? { shortcutCommand: command.shortcutCommand } : {}),
+      ...(shortcutCommand ? { shortcutCommand } : {}),
     };
     if (!item.children) return [{ ...shared, kind: "action", run: () => run(item.id) }];
     return [

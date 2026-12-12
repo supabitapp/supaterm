@@ -16,6 +16,7 @@ import {
   usePullRequestResolutionState,
 } from "~/state/sourceControlActions";
 import { cn } from "~/lib/utils";
+import { textDirection } from "~/textDirection";
 import { parsePullRequestReference } from "@supaterm/client-runtime/pull-request-link-input";
 import { getSourceControlPresentation } from "~/sourceControlPresentation";
 import { useEnvironmentQuery } from "~/state/query";
@@ -272,7 +273,10 @@ export function PullRequestThreadDialog({
             <div className="rounded-xl border border-border/70 bg-muted/24 p-3">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="line-clamp-2 font-medium text-sm wrap-anywhere">
+                  <p
+                    dir={textDirection(resolvedPullRequest.title)}
+                    className="line-clamp-2 font-medium text-sm wrap-anywhere"
+                  >
                     {resolvedPullRequest.title}
                   </p>
                   <p className="flex min-w-0 gap-1 text-muted-foreground text-xs">

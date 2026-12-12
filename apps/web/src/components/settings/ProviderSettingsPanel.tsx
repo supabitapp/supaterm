@@ -144,7 +144,7 @@ import {
   resolveRemoteOperateAccess,
   resolveSelectedProviderEnvironmentId,
 } from "./ProviderSettingsPanel.logic";
-import { T, useGT, msg, Var, useMessages } from "gt-react";
+import { T, useGT, msg, plural, Var, useMessages } from "gt-react";
 import { m, type MessageResolver } from "~/i18n/messages";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
@@ -1230,7 +1230,10 @@ export function EnvironmentProviderSettings({
                 }
               />
               <span className="text-xs text-muted-foreground">
-                <T>seconds</T>
+                {gt`${plural(
+                  { count: providerHealthRefreshIntervalSeconds },
+                  { one: "second", other: "seconds" },
+                )}`}
               </span>
             </div>
           }

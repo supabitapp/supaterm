@@ -140,7 +140,6 @@ export function createTunnelSession(input: {
 
   function pump() {
     scheduled = false;
-    // eslint-disable-next-line no-unmodified-loop-condition -- Socket sends and consumer callbacks can close the session.
     while (!closed) {
       const parts: Uint8Array[] = [];
       const callbacks: ((error?: Error) => void)[] = [];

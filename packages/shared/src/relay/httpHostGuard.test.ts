@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - verifies bounded streaming through the native HTTP guard.
+// oxlint-disable effecttsgo/node-builtin-import -- verifies bounded streaming through the native HTTP guard.
 import * as NodeStream from "node:stream";
 import * as NodeStreamPromises from "node:stream/promises";
 import { expect, it } from "vite-plus/test";

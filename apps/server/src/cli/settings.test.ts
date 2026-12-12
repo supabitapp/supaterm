@@ -1,11 +1,8 @@
-// @effect-diagnostics nodeBuiltinImport:off - CLI integration exercises the filesystem boundary.
+// oxlint-disable effecttsgo/node-builtin-import -- CLI integration exercises the filesystem boundary.
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
-import * as NodeServices from "@effect/platform-node/NodeServices";
-import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
-import * as NetService from "@supaterm/shared/Net";
 import { assert, describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -14,16 +11,14 @@ import * as TestConsole from "effect/testing/TestConsole";
 import { Command } from "effect/cli";
 import type { ManagedPolicyDocument } from "@supaterm/contracts";
 
-import { cli } from "../binCli.ts";
+import { cli, layerCliRuntime } from "../binCli.ts";
 
 const settingsPathFor = (baseDir: string) => NodePath.join(baseDir, "userdata", "settings.json");
 const makeBaseDir = () =>
   NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "supaterm-settings-cli-"));
 const runCli = (args: ReadonlyArray<string>) =>
   Command.runWith(cli, { version: "0.0.0" })(args).pipe(
-    Effect.provide(
-      Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer, TestConsole.layer),
-    ),
+    Effect.provide(Layer.merge(layerCliRuntime, TestConsole.layer)),
   );
 
 // Source builds read the policy from this variable, so a test never needs the machine's.

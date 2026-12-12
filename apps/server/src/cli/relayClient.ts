@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - supplies the client companion listener.
+// oxlint-disable effecttsgo/node-builtin-import -- supplies the client companion listener.
 import * as NodeHttp from "node:http";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as Console from "effect/Console";

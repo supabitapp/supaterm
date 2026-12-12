@@ -415,7 +415,7 @@ export function createEnvironmentSummaryAtoms(input: {
       const connectionState = get(environmentAtom(environmentId))?.connectionState;
       if (connectionState === undefined) return null;
       if (connectionState === "connected") return CONNECTED;
-      // @effect-diagnostics-next-line globalDate:off - Atoms run outside an Effect runtime.
+      // oxlint-disable-next-line effecttsgo/global-date -- Atoms run outside an Effect runtime.
       const now = Date.now();
       const previous = Option.getOrNull(get.self<OfflineEnvironmentTracking | null>());
       const since = previous?._tag === "Disconnected" ? previous.since : now;
@@ -431,7 +431,7 @@ export function createEnvironmentSummaryAtoms(input: {
           ? 0
           : since + OFFLINE_ENVIRONMENT_GRACE_MS - now;
       if (remainingMs > 0) {
-        // @effect-diagnostics-next-line globalTimers:off - Mirrors `Atom.withRefresh`, outside an Effect runtime.
+        // oxlint-disable-next-line effecttsgo/global-timers -- Mirrors `Atom.withRefresh`, outside an Effect runtime.
         const handle = setTimeout(() => get.refreshSelf(), remainingMs);
         get.addFinalizer(() => clearTimeout(handle));
       }

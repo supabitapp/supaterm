@@ -108,6 +108,7 @@ import { PullRequestActionsMenu } from "./PullRequestActionsMenu";
 import {
   PullRequestApproveWorkflowsButton,
   PullRequestCheckoutMenu,
+  PullRequestApproveAction,
   PullRequestPrimaryAction,
   PullRequestResolveConflictsButton,
 } from "./PullRequestDetailActions";
@@ -151,8 +152,10 @@ import {
   seenPullRequestHead,
   readableFailure,
   resolvePullRequestReferenceHost,
+  pullRequestMergeQueueLabel,
   resolvePullRequestMenuActions,
   resolvePullRequestPrimaryControl,
+  resolvePullRequestViewerReview,
   canDeletePullRequestBranch,
   resolveBaseFreshness,
   resolvePullRequestMergeMethod,
@@ -967,7 +970,10 @@ export function PullRequestDetailPanel({
         action,
         ...mergeHeadPin(action, shownHeadSha),
         // A stack auto-merge request covers other layers, so cancelling it names the stack.
-        ...(action === "disable-auto-merge" && nativeStack !== null && stackAutoMerge
+        ...(action === "disable-auto-merge" &&
+        !detail?.mergeQueue &&
+        nativeStack !== null &&
+        stackAutoMerge
           ? { stackNumber: nativeStack.number }
           : {}),
         ...(method ? { mergeMethod: method } : {}),
@@ -1558,9 +1564,12 @@ export function PullRequestDetailPanel({
   const pendingAutoMergeLabel = resolve(AUTO_MERGE_LABELS[selectedMergeMethod]);
   const autoMergeArmed = detail?.state === "open" && detail.autoMergeEnabled === true;
   const armedMergeMethod = detail?.autoMergeMethod;
-  const armedAutoMergeLabel = armedMergeMethod
-    ? resolve(AUTO_MERGE_LABELS[armedMergeMethod])
-    : gt`Auto-merge`;
+  const queue = detail?.mergeQueue;
+  const armedAutoMergeLabel = queue
+    ? pullRequestMergeQueueLabel(queue, resolve)
+    : armedMergeMethod
+      ? resolve(AUTO_MERGE_LABELS[armedMergeMethod])
+      : gt`Auto-merge`;
   const workflowApprovalsRequired =
     detail?.state === "open" ? (detail.workflowApprovalsRequired ?? 0) : 0;
   const freshness = detail === null ? null : resolveBaseFreshness(detail);
@@ -1619,12 +1628,27 @@ export function PullRequestDetailPanel({
     : detail
       ? summarizePullRequestChecks(detail.checks, resolve)
       : null;
+  const reviewOutcomes =
+    detail && activity !== null && !detail.commentsTruncated
+      ? latestPullRequestReviewOutcomes(detail.comments, detail.commits)
+      : null;
   const approvalCount =
-    detail && !detail.commentsTruncated
-      ? latestPullRequestReviewOutcomes(detail.comments, detail.commits).filter(
-          (entry) => entry.outcome === "approved" && !entry.stale,
-        ).length
-      : 0;
+    reviewOutcomes?.filter((entry) => entry.outcome === "approved" && !entry.stale).length ?? 0;
+  // Without full verdict history, an existing approval would read as missing or a stale one as current.
+  const viewerReview =
+    detail && reviewOutcomes !== null && !hostClient?.omitsReviewVerdicts
+      ? resolvePullRequestViewerReview({
+          viewer: detail.viewer,
+          author: detail.author,
+          state: detail.state,
+          isDraft: detail.isDraft,
+          canApprove:
+            canWriteSourceControl &&
+            detail.capabilities.review.verdicts.includes("approve") &&
+            detail.viewerPermissions.verdicts.includes("approve"),
+          outcomes: reviewOutcomes,
+        })
+      : null;
 
   const checkoutControl =
     context === "page" ? (
@@ -1742,13 +1766,18 @@ export function PullRequestDetailPanel({
                   onSelect={onSelectPullRequest}
                   mergeMethod={selectedMergeMethod}
                   stale={!nativeStackQuery.isFresh}
-                  canMerge={supportsStackActions && can("merge") && allowedMergeMethods.length > 0}
+                  canMerge={
+                    !queue && supportsStackActions && can("merge") && allowedMergeMethods.length > 0
+                  }
                   canRebase={supportsStackActions && detail.viewerPermissions.stackRebase === true}
                   canAutoMerge={
-                    stackAutoMerge && can("enable-auto-merge") && allowedMergeMethods.length > 0
+                    !queue &&
+                    stackAutoMerge &&
+                    can("enable-auto-merge") &&
+                    allowedMergeMethods.length > 0
                   }
                   preferAutoMerge={checksState !== null && checksState !== "passing"}
-                  autoMergeArmed={stackAutoMerge && autoMergeArmed}
+                  autoMergeArmed={!queue && stackAutoMerge && autoMergeArmed}
                   canCancelAutoMerge={stackAutoMerge && can("disable-auto-merge")}
                   onActed={() => {
                     refreshDetail();
@@ -1756,12 +1785,30 @@ export function PullRequestDetailPanel({
                   }}
                 />
               ) : null}
+              {viewerReview !== null ? (
+                <PullRequestApproveAction
+                  key={`${tabScopeKey}:${shownHeadSha}`}
+                  environmentId={environmentId}
+                  reference={reference}
+                  headSha={shownHeadSha}
+                  term={changeRequestTermKind(terminology)}
+                  viewerReview={viewerReview}
+                  reviewsReadAt={activityQuery.dataUpdatedAt}
+                  emphasized={
+                    !stackOwnsMerge &&
+                    primaryAction !== "merge" &&
+                    primaryAction !== "enable-auto-merge"
+                  }
+                  onFinishReview={() => setOpenReviewRequest((count) => count + 1)}
+                  onApproved={refreshDetail}
+                />
+              ) : null}
               <PullRequestPrimaryAction
                 mergeBlockedReason={mergeBlockedReason}
                 pullRequestNumber={reference.number}
                 baseBranch={detail.baseBranch}
                 primaryAction={primaryAction}
-                autoMergeArmed={autoMergeArmed}
+                armedMerge={autoMergeArmed ? (queue ? "queued" : "auto-merge") : null}
                 canDisableAutoMerge={can("disable-auto-merge")}
                 armedAutoMergeLabel={armedAutoMergeLabel}
                 pendingAutoMergeLabel={pendingAutoMergeLabel}

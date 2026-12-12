@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
 
+import { textDirection } from "~/textDirection";
 import { pullRequestEnvironment } from "~/state/pullRequests";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { Button } from "../ui/button";
@@ -77,7 +78,10 @@ export function PullRequestTitleEditor({
       <PullRequestDetailTitleRow className="group gap-1">
         <SharedTooltipTrigger
           render={
-            <h1 className="min-w-0 flex-1 truncate text-base font-semibold leading-snug">
+            <h1
+              className="min-w-0 flex-1 truncate text-base font-semibold leading-snug"
+              dir={textDirection(detail.title)}
+            >
               {detail.title}
             </h1>
           }

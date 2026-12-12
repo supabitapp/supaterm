@@ -54,10 +54,12 @@ export function buildCodexAdditionalContext(
 
   return {
     ...Object.fromEntries(
-      supatermOrchestrationSections(availability.nativeSubagents).map((section, index) => [
-        `supaterm_orchestration_${String(index + 1).padStart(2, "0")}`,
-        { kind: "application" as const, value: section },
-      ]),
+      supatermOrchestrationSections(availability.nativeSubagents, { themeRouting: true }).map(
+        (section, index) => [
+          `supaterm_orchestration_${String(index + 1).padStart(2, "0")}`,
+          { kind: "application" as const, value: section },
+        ],
+      ),
     ),
     supaterm_runtime: {
       kind: "application",

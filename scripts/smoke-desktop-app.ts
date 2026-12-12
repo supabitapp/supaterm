@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalConsole:off globalTimers:off
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-console, effecttsgo/global-timers -- Launches Electron and times its startup outside the app runtime.
 // Launches the desktop app, packaged or unpackaged with `--app`, against a seeded Supaterm home,
 // opens a thread, and checks its messages render. PR CI and release jobs run it so a build whose
 // backend or bundle cannot start fails before it merges or ships.

@@ -1,6 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - publish commits and rollbacks
-// move exact directory entries with rename, which the FileSystem service does
-// not expose atomically.
+// oxlint-disable effecttsgo/node-builtin-import -- publishing and rollback require atomic directory renames.
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 

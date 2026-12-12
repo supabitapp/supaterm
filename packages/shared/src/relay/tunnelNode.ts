@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - adapts tunnel bytes to Node's native HTTP socket API.
+// oxlint-disable effecttsgo/node-builtin-import -- adapts tunnel bytes to Node's native HTTP socket API.
 import * as NodeNet from "node:net";
 import * as NodeStream from "node:stream";
 import { after } from "./timer.ts";

@@ -86,16 +86,17 @@ An empty database is a bad test. Seed your worktree's `.supaterm` with a copy of
 
 ## Verifying
 
-- Smallest proof that the change works. While you iterate, run `vp test run <files>` (for big files, add `-t "<name>"`), `vp lint <files>`, and `vp run typecheck` in the package you changed.
-- Before you push, run `vp run check:changed`. It runs CI's fast checks for changed files: format, lint, knip, typecheck of affected packages and dependents, and tests beside changes. CI still runs the full test suites. A changed `package.json` or a path it does not recognize makes it typecheck every package, so it does not replace the targeted checks above.
-- Use `vp run typecheck`; it caches per package. Each package runs `effect-tsgo tsrs --noEmit`, the Rust TypeScript 7 checker with Effect's diagnostics built in. There is no `typescript` package to run.
+- While you iterate, run `vp test run <files>` (add `-t "<name>"` for large files) and `vp run check <paths>` from the repo root. The script checks formatting, lint, types and Effect rules. Plain `vp lint` and `vp check` cannot load the `effecttsgo` plugin.
+- Before you push, run `vp run check:changed`. It checks formatting on changed files, lints and typechecks affected packages and their dependents, runs Knip when relevant and runs tests beside changes. A changed manifest or unrecognized path can select every package. CI still runs the full test suites.
 - Run `node -e` snippets from `apps/server` or the owning package. The repo root resolves only its own few devDependencies.
 - Test behavior that can break, such as orchestration and event-sourcing, provider protocol translation, auth and permission guards, persistence and migrations, external-format parsing, race fixes, and the logic a bug fix changed. Leave out tests for what types already guarantee, trivial logic, copy text, smoke runs, mock-call mirrors, callback wiring, and props rendered to static markup.
 - Extend before you add. When an existing test or table covers the behavior, add a row or an assertion there. Write a new `it` only when no case fits.
 - Test at one layer: the lowest one that fails on `main`. Do not repeat the case in a wrapper test, at each call site, or in web and mobile copies of the same logic.
+- For orchestration flows, extend a `*.story.ts` under `apps/server/src/orchestration-v2/story`. Use `Story.make` to drive commands and provider events through the worker, then assert on persisted events or projections. Keep pure logic in unit tests and user journeys in scenarios.
+- New tests and Story helpers must avoid `vi.mock`, `vi.doMock` and `Layer.mock`. Use real in-memory layers or test the pure logic directly. Remove a file from `oxlint-plugin-supaterm/legacy-mock-soup-allowlist.json` when its last mock is gone.
 - Write a browser test only for behavior that needs a real browser: layout and scrolling, focus and pointer input, real workers, or a component wired to its hooks. Logic a component calls gets a unit test beside it (`*.logic.test.ts`). A browser test file spends seconds in CI loading its module graph before its first test runs; a unit test takes milliseconds.
 - [Testing](docs/internals/testing.md) carries these same test rules, plus review guidance, for review bots. Change both together.
-- **Do not run repo-wide checks.** No `vp check`, no `vp run -r test`, no `vp run -r typecheck` unless I ask. CI owns the full suite.
+- **Do not run repo-wide checks.** Keep `vp run check` scoped to paths and leave `vp run -r test` to CI unless I ask.
 - Backend behavior changes ship with focused tests for that behavior.
 - Proof for a bug fix depends on the bug. Logic, data, state, and protocol bugs get a failing test first (the fewest that fail on `main` for that reason, in an existing case of the module's test file where one fits), then the fix. Purely visual bugs (spacing, colour, alignment, a layout shift) get before/after captures as their proof and no test: do not add UI tests for nitpicks, and do not ask for one in review when a capture already shows it. A server-only fix with no visible surface ships the test plus a short runtime transcript.
 - The server is event-sourced, and side effects run after the command commits. In tests, drain the effect worker (`OrchestrationEffectWorkerV2.drain`) or await the specific persisted event or `Deferred` that marks the milestone. Never wait on sleeps or polling. A test that needs a timeout to pass is wrong. Concretely:
@@ -104,7 +105,7 @@ An empty database is a bad test. Seed your worktree's `.supaterm` with a copy of
   - No per-test timeout argument or `retry`. The project timeout is the ceiling, and flaky tests are fixed, not retried.
   - No `performance.now()` or `Date.now()` deltas. Assert on events and counts, not elapsed time.
   - Browser tests assert through `expect.element` or `vi.waitFor`, never `requestAnimationFrame` or `transitionend`.
-  - `vi.mock` factories must not spread a real module that pulls in the syntax highlighter or the diff workers.
+  - In legacy tests, `vi.mock` factories must not spread a real module that pulls in the syntax highlighter or the diff workers.
   - No skips. `.skip`, `.only` and `.todo` fail lint; gate platform-specific tests with `skipIf` or `runIf`.
   - Lint enforces this: `supaterm/no-test-timeout-or-retry`, `supaterm/no-frame-waits-in-browser-tests`, `supaterm/no-wall-clock-in-tests`, `supaterm/no-real-time-wait-in-tests`, `supaterm/no-polling-loop-in-tests`, `vitest/no-disabled-tests`, `vitest/no-focused-tests`.
 - Web browser tests are `*.browser.test.tsx` or `*.browser.test.ts` and render with `await using screen = await render(...)` from `apps/web/test/render.tsx`. `supaterm/require-disposable-render` errors on the old patterns.

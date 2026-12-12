@@ -201,32 +201,6 @@ export function isAutoMarkDoneCandidate(
   return !threadHasQueuedTurnStart(thread, nowMs);
 }
 
-export function isSnoozed(
-  thread: Pick<
-    ProjectionStore.ProjectionDoneCandidate,
-    "snoozedUntil" | "snoozedAt" | "latestRunCompletedAt" | "status" | "pendingRuntimeRequest"
-  >,
-  nowMs: number,
-): boolean {
-  const snoozedUntilMs = toMillis(thread.snoozedUntil);
-  if (snoozedUntilMs === null || snoozedUntilMs <= nowMs) return false;
-  const snoozedAtMs = toMillis(thread.snoozedAt);
-  if (
-    thread.pendingRuntimeRequest !== null &&
-    (thread.pendingRuntimeRequest.kind !== "user_input" ||
-      snoozedAtMs === null ||
-      DateTime.toEpochMillis(thread.pendingRuntimeRequest.createdAt) > snoozedAtMs)
-  ) {
-    return false;
-  }
-  const completedAtMs = toMillis(thread.latestRunCompletedAt);
-  const wokeOnError =
-    thread.status === "failed" &&
-    (snoozedAtMs === null || (completedAtMs !== null && completedAtMs > snoozedAtMs));
-
-  return !wokeOnError;
-}
-
 export function resolveAutoMarkDoneAt(input: {
   readonly thread: ProjectionStore.ProjectionDoneCandidate;
   readonly pullRequest: DonePullRequest | null;
@@ -266,7 +240,7 @@ export function resolveAutoMarkDoneAt(input: {
     return DateTime.makeUnsafe(activityAtMs);
   }
   // Snooze defers inactivity marking only; a finished pull request still marks the thread done.
-  if (isSnoozed(thread, input.nowMs)) return null;
+  if (ProjectionStore.isSnoozed(thread, input.nowMs)) return null;
   const hasOpenPullRequest =
     hasOpenLink ||
     (pullRequest === null
@@ -403,7 +377,7 @@ export const make = Effect.gen(function* () {
     const markThreadDone = Effect.fnUntraced(
       function* (thread: (typeof candidates)[number], pullRequest: DonePullRequest | null) {
         if (isDelegatedAppThread(thread)) {
-          if (isSnoozed(thread, nowMs)) return null;
+          if (ProjectionStore.isSnoozed(thread, nowMs)) return null;
           if (yield* terminals.hasActiveSubprocess({ threadId: thread.id })) return null;
           // The store returns a subagent once its parent is done, or once its own run ended and
           // the parent holds its result. A task delegated from a linked environment has no parent

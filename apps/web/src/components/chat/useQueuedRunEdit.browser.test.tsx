@@ -11,6 +11,8 @@ import {
   ThreadId,
   type ScopedThreadRef,
 } from "@supaterm/contracts";
+import * as Cause from "effect/Cause";
+import { AsyncResult } from "effect/reactivity";
 import { useImperativeHandle, useLayoutEffect, useRef, type RefObject } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import {
@@ -32,6 +34,8 @@ import { useQueuedRunEdit } from "./useQueuedRunEdit";
 import type { ChatComposerHandle } from "./ChatComposer";
 import { useAttachmentUploadStore } from "../../lib/attachmentUploadQueue";
 
+type EditResult = { readonly _tag: "Success" } | AsyncResult.Failure<unknown, Error>;
+
 interface RunStatus {
   readonly id: RunId;
   readonly status: string;
@@ -42,7 +46,7 @@ interface RunStatus {
 const mocks = await vi.hoisted(async () => {
   const { Atom } = await import("effect/reactivity");
   return {
-    editQueuedRun: vi.fn<(value: unknown) => Promise<{ readonly _tag: "Success" | "Failure" }>>(),
+    editQueuedRun: vi.fn<(value: unknown) => Promise<EditResult>>(),
     promoteQueuedRun: vi.fn<(value: unknown) => Promise<{ readonly _tag: "Success" }>>(),
     promoteCommand: {},
     cancelQueuedRun: vi.fn<(value: unknown) => Promise<{ readonly _tag: "Success" | "Failure" }>>(),
@@ -649,29 +653,89 @@ describe("useQueuedRunEdit", () => {
     expect(promptOf(THREAD_A)).toBe("changed");
   });
 
-  it("does not copy a saved edit into the thread draft when the run starts mid-save", async () => {
+  const RUN_2 = RunId.make("run-2");
+  type MidSave = {
+    readonly hook: { current: HookResult | null };
+    readonly screen: Awaited<ReturnType<typeof render>>;
+  };
+  const typeMore = ({ hook }: MidSave) =>
+    act(() => useComposerDraftStore.getState().setPrompt(requireHook(hook).draftTarget, "newer"));
+  const runStarts = async ({ hook, screen }: MidSave) => {
+    await act(() => setRuns(THREAD_A, "running"));
+    await screen.rerender(view(THREAD_A, "running", hook));
+  };
+  const cancel = ({ hook }: MidSave) => act(() => requireHook(hook).cancelEdit());
+  it.each([
+    {
+      during: "the run starts",
+      editingRunId: null,
+      threadPrompt: "",
+      errors: [null],
+      act: runStarts,
+    },
+    {
+      during: "the user types more",
+      editingRunId: RUN,
+      threadPrompt: "",
+      errors: ["The earlier edit was saved. Review your newer changes and save again."],
+      act: typeMore,
+    },
+    { during: "the user cancels the edit", editingRunId: null, threadPrompt: "", act: cancel },
+    {
+      during: "the user cancels the edit and the save fails",
+      editingRunId: null,
+      threadPrompt: "",
+      reply: AsyncResult.failure(Cause.fail(new Error("offline"))),
+      errors: ["Could not save the edited queued message."],
+      act: cancel,
+    },
+    {
+      during: "the user edits another queued message",
+      editingRunId: RUN_2,
+      threadPrompt: "",
+      act: ({ hook }: MidSave) =>
+        act(() =>
+          requireHook(hook).beginEdit({
+            runId: RUN_2,
+            messageId: MessageId.make("message-2"),
+            text: "second",
+            attachments: [],
+          }),
+        ),
+    },
+    {
+      during: "the user types more and the run starts",
+      editingRunId: null,
+      threadPrompt: "newer",
+      act: async (midSave: MidSave) => {
+        await typeMore(midSave);
+        await runStarts(midSave);
+      },
+    },
+  ])("settles a mid-save edit when $during", async (scenario) => {
     const { hook } = setup();
-    let finishSave: (result: { readonly _tag: "Success" }) => void = () => {};
-    mocks.editQueuedRun.mockReturnValue(
-      new Promise((resolve) => {
-        finishSave = resolve;
-      }),
-    );
+    appAtomRegistry.set(mocks.threadRuns(runsKey(THREAD_A)), [
+      { id: RUN, status: "queued" },
+      { id: RUN_2, status: "queued" },
+    ]);
+    const reply = Promise.withResolvers<EditResult>();
+    mocks.editQueuedRun.mockReturnValue(reply.promise);
     await using screen = await render(view(THREAD_A, "queued", hook));
     await beginChangedEdit(hook);
 
+    const setThreadError = vi.fn();
     // Not inside act(): act would hold the projection update until the save settles.
-    const saved = requireHook(hook).saveEdit(savedContent("changed"), () => {});
+    const saved = requireHook(hook).saveEdit(savedContent("changed"), setThreadError);
     await vi.waitFor(() => expect(mocks.editQueuedRun).toHaveBeenCalledOnce());
-    // The server applied the edit and then started the run; the projection
-    // reports the start before the edit's acknowledgement arrives.
-    await act(() => setRuns(THREAD_A, "running"));
-    await screen.rerender(view(THREAD_A, "running", hook));
-    finishSave({ _tag: "Success" });
+    await scenario.act({ hook, screen });
+    reply.resolve(scenario.reply ?? { _tag: "Success" });
     await act(() => saved);
 
-    expect(requireHook(hook).isEditing).toBe(false);
-    expect(promptOf(THREAD_A)).toBe("");
+    expect(setThreadError.mock.calls).toEqual(
+      (scenario.errors ?? []).map((error) => [THREAD_A.threadId, error]),
+    );
+    expect(requireHook(hook).editingRunId).toBe(scenario.editingRunId);
+    expect(promptOf(THREAD_A)).toBe(scenario.threadPrompt);
   });
 });
 

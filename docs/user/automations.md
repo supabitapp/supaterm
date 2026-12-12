@@ -8,6 +8,8 @@ To give the page a shortcut, bind `automations.open` in **Settings → Keybindin
 
 Select **New automation**, then choose the environment it runs on, its project, workspace, model, and prompt. The automation runs with that project's settings on that environment.
 
+On web and desktop, an empty Automations page offers examples for dependency updates, issue triage and flaky tests. Select one to edit its prompt and schedule. It runs only after you save it.
+
 - **Schedules**: **At a time** and **Every interval** (at least one minute) repeat. Fixed times use the environment's time zone, which may differ from your device's. A fixed-time run more than ten minutes late, for example while the environment was asleep, is skipped until its next time. **Once** takes a date and time in your own time zone; if the environment is offline then, the run starts when it is back. **Once** appears only on environments new enough to run it.
 - **Destination**: **New thread each run** keeps every run separate. The two one-thread choices start a thread on the first run and post later runs there: one continues the same conversation, the other starts each run in a fresh session without earlier runs' context. Automations an agent schedules post back into the agent's thread by default.
 - **Gate script** (optional): A command that runs before each scheduled run, for up to 60 seconds. The agent starts only if it exits 0. **Run now** skips it.

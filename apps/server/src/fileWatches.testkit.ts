@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - the barrier must use the same native watch as the watches it settles.
+// oxlint-disable effecttsgo/node-builtin-import -- the barrier must use the same native watch as the watches it settles.
 import * as NodeFS from "node:fs";
 
 import * as Deferred from "effect/Deferred";

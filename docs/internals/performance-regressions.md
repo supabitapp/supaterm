@@ -85,7 +85,7 @@ The v2 checks pin these invariants:
   does not apply to every client send path.
 
 When changing projection schemas, paging, shell synchronization, or thread state, run the transfer
-budget test and the tests beside the code you touch, alongside the focused package typechecks and a
+budget test and the tests beside the code you touch, alongside `vp run check <paths>` and a
 real-client pass on every affected surface. The transport performance fixtures validate contract encoding and compare pre-compression RPC JSON
 for the same synthetic workload, preserving historical application-object counts separately.
 These are neither compressed WebSocket captures nor measurements of server RSS, and command

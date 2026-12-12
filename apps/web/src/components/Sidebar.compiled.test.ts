@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - compiles the real source file on disk.
+// oxlint-disable effecttsgo/node-builtin-import -- compiles the real source file on disk.
 import * as NodeFS from "node:fs";
 import * as NodeURL from "node:url";
 import { transform } from "oxc-transform-react";

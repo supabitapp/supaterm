@@ -42,10 +42,10 @@ describe("buildThreadPaletteItems", () => {
       "Regenerate title",
       "Mark thread unread",
       "Turn off automatic completion",
-      "Copy workspace path",
-      "Copy branch name",
-      "Copy thread",
       "Copy thread ID",
+      "Copy thread",
+      "Copy branch name",
+      "Copy workspace path",
       "Archive thread",
       "Delete thread",
     ]);
@@ -104,10 +104,10 @@ describe("buildThreadPaletteItems", () => {
     expect(enabled).toEqual([
       "New thread on feature/palette",
       "Mark thread unread",
-      "Copy workspace path",
-      "Copy branch name",
-      "Copy thread",
       "Copy thread ID",
+      "Copy thread",
+      "Copy branch name",
+      "Copy workspace path",
     ]);
   });
 });

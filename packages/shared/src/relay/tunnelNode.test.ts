@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - verifies loopback request boundaries on real TCP sockets.
+// oxlint-disable effecttsgo/node-builtin-import -- verifies loopback request boundaries on real TCP sockets.
 import * as NodeCrypto from "node:crypto";
 import * as NodeHttp from "node:http";
 import * as NodeNet from "node:net";

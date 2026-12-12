@@ -1,3 +1,5 @@
+import * as Effect from "effect/Effect";
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { describe, it } from "@effect/vitest";
 import type { ProviderReplayEntry } from "@supaterm/contracts";
 
@@ -10,7 +12,9 @@ import {
 } from "./ProviderReplayFixtures.ts";
 
 const runOpenCodeReplayFixture = (input: ReplayFixtureCase) =>
-  runReplayFixture({ ...input, harness: OpenCode2OrchestratorReplayHarness });
+  runReplayFixture({ ...input, harness: OpenCode2OrchestratorReplayHarness }).pipe(
+    Effect.provide(NodeCrypto.layerSecureRandom),
+  );
 
 describe("OpenCode replay fixtures", () => {
   itRunsReplayFixtures("opencode", runOpenCodeReplayFixture);

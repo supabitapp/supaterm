@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - the direct tunnel owns its native WebSocket upgrade.
+// oxlint-disable effecttsgo/node-builtin-import -- the direct tunnel owns its native WebSocket upgrade.
 import type * as NodeHttp from "node:http";
 import * as NodeOS from "node:os";
 import WebSocket, { WebSocketServer } from "ws";

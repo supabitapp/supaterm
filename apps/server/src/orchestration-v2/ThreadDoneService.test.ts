@@ -186,32 +186,32 @@ describe("isAutoMarkDoneCandidate", () => {
       snoozedUntil: at(60 * 60 * 1_000),
       snoozedAt: at(-60 * 60 * 1_000),
     });
-    expect(ThreadDoneService.isSnoozed(snoozed, NOW_MS)).toBe(true);
+    expect(ProjectionStore.isSnoozed(snoozed, NOW_MS)).toBe(true);
     expect(
-      ThreadDoneService.isSnoozed(
+      ProjectionStore.isSnoozed(
         shell({ ...snoozed, status: "failed", latestRunCompletedAt: at(-30 * 60 * 1_000) }),
         NOW_MS,
       ),
     ).toBe(false);
     expect(
-      ThreadDoneService.isSnoozed(
+      ProjectionStore.isSnoozed(
         shell({ ...snoozed, status: "failed", latestRunCompletedAt: at(-2 * 60 * 60 * 1_000) }),
         NOW_MS,
       ),
     ).toBe(true);
     expect(
-      ThreadDoneService.isSnoozed(
+      ProjectionStore.isSnoozed(
         shell({ ...snoozed, status: "failed", latestRunCompletedAt: snoozed.snoozedAt }),
         NOW_MS,
       ),
     ).toBe(true);
     expect(
-      ThreadDoneService.isSnoozed(
+      ProjectionStore.isSnoozed(
         shell({ ...snoozed, status: "failed", latestRunCompletedAt: null }),
         NOW_MS,
       ),
     ).toBe(true);
-    expect(ThreadDoneService.isSnoozed(shell({ ...snoozed, snoozedUntil: at(-1) }), NOW_MS)).toBe(
+    expect(ProjectionStore.isSnoozed(shell({ ...snoozed, snoozedUntil: at(-1) }), NOW_MS)).toBe(
       false,
     );
   });
@@ -3357,22 +3357,22 @@ describe("isSnoozed", () => {
       createdAt: snoozed.snoozedAt,
     };
     expect(
-      ThreadDoneService.isSnoozed(shell({ ...snoozed, pendingRuntimeRequest: request }), NOW_MS),
+      ProjectionStore.isSnoozed(shell({ ...snoozed, pendingRuntimeRequest: request }), NOW_MS),
     ).toBe(true);
     expect(
-      ThreadDoneService.isSnoozed(
+      ProjectionStore.isSnoozed(
         shell({ ...snoozed, pendingRuntimeRequest: { ...request, createdAt: at(-DAY_MS) } }),
         NOW_MS,
       ),
     ).toBe(false);
     expect(
-      ThreadDoneService.isSnoozed(
+      ProjectionStore.isSnoozed(
         shell({ ...snoozed, pendingRuntimeRequest: { ...request, kind: "command" } }),
         NOW_MS,
       ),
     ).toBe(false);
     expect(
-      ThreadDoneService.isSnoozed(
+      ProjectionStore.isSnoozed(
         shell({ ...snoozed, snoozedAt: null, pendingRuntimeRequest: request }),
         NOW_MS,
       ),
@@ -3394,7 +3394,7 @@ describe("isSnoozed", () => {
       autoMarkDoneAfterDays: 0,
       autoMarkDoneOnMerge: true,
     };
-    expect(ThreadDoneService.isSnoozed(thread, NOW_MS)).toBe(true);
+    expect(ProjectionStore.isSnoozed(thread, NOW_MS)).toBe(true);
     expect(ThreadDoneService.resolveAutoMarkDoneAt(input)).toEqual(at(-DAY_MS));
     expect(ThreadDoneService.resolveAutoMarkDoneAt({ ...input, pullRequest: null })).toBeNull();
   });

@@ -3,7 +3,7 @@
  * machine facts go to `context.md` and the agent starts with the `triagePrompt.ts` playbook,
  * its own permission prompts gating what it runs. Without an agent CLI both are left on disk.
  */
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- hands the user's terminal to a spawned agent CLI and prompts through readline
 import * as NodeChildProcess from "node:child_process";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";

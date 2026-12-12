@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Host-side compositor renders store slides in a local browser.
+// oxlint-disable effecttsgo/node-builtin-import -- Host-side compositor renders store slides in a local browser.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeModule from "node:module";

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Store assets are prepared on the CI host.
+// oxlint-disable effecttsgo/node-builtin-import -- Store assets are prepared on the CI host.
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
 import * as NodeProcess from "node:process";

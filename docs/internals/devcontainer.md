@@ -7,7 +7,7 @@
 ## What works in the container
 
 - The full dev stack: `mise exec -- vp run dev`, then open the pairing URL it prints through the forwarded web port (5733). The bare origin is useless without the pairing token. In VS Code the forwarded port is a true localhost, so the printed URL works as-is; in browser Codespaces the forwarded origin differs, and if the server rejects it, pass the forwarded origin via `SUPATERM_DEV_ALLOWED_ORIGINS`.
-- Everything the Linux CI jobs run: focused `mise exec -- vp test run <files>`, `mise exec -- vp lint <files>`, package typechecks, `mise exec -- vp run build:desktop`, and the resource-monitor cargo build and tests. Use `mise exec -- vpr` for the Vite+ package runner.
+- Everything the Linux CI jobs run: focused `mise exec -- vp test run <files>`, `mise exec -- vp run check <paths>`, `mise exec -- vp run build:desktop`, and the resource-monitor cargo build and tests. Use `mise exec -- vpr` for the Vite+ package runner.
 
 ## State and safety
 

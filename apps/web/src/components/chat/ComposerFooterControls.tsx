@@ -87,7 +87,7 @@ export const ComposerFooterModeControls = memo(function ComposerFooterModeContro
                   hideIndicator
                   className="min-w-64"
                 >
-                  <div className="flex min-w-0 items-center gap-3">
+                  <div className="flex min-w-0 items-center gap-3 forced-colors:in-data-selected:outline-2 forced-colors:in-data-selected:-outline-offset-2">
                     <div className="grid min-w-0 flex-1 gap-0.5">
                       <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
                         <OptionIcon className="size-3.5 shrink-0 text-muted-foreground" />

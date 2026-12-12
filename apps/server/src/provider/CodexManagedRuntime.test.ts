@@ -1,4 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off - checks the host's default Codex directory without writing to it.
 import * as NodeURL from "node:url";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import * as Stream from "effect/Stream";

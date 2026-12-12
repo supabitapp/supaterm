@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - cleanup uses Node's retrying rm, which the FileSystem service does not expose.
+// oxlint-disable effecttsgo/node-builtin-import -- the SDK callback reads settings synchronously and cleanup needs retrying rm
 import * as NodeFS from "node:fs";
 import * as ClaudeSdk from "@anthropic-ai/claude-agent-sdk";
 import { vi } from "vite-plus/test";

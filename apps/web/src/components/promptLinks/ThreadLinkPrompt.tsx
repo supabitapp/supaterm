@@ -10,16 +10,17 @@ import { stackedThreadToast, toastManager } from "../ui/toast";
 import { placeLinkedPrompt } from "./linkedPrompt";
 import { msg } from "gt-react";
 import { m } from "../../i18n/messages";
+import { useRawLocationSearch } from "./useRawLocationSearch";
 
 const handledLinkKeys = new Set<string>();
 
 export function ThreadLinkPrompt({ threadRef }: { readonly threadRef: ScopedThreadRef }) {
   const navigate = useNavigate();
+  const search = useRawLocationSearch();
   const location = useLocation({
     select: (current) => ({
       key: current.state.__TSR_key ?? current.href,
       pathname: current.pathname,
-      search: current.searchStr,
     }),
     structuralSharing: true,
   });
@@ -27,10 +28,10 @@ export function ThreadLinkPrompt({ threadRef }: { readonly threadRef: ScopedThre
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- places a ?prompt link into the composer once per location and strips it from the URL via the router
   useEffect(() => {
     if (!isThreadRoutePathname(location.pathname, threadRef)) return;
-    if (!new URLSearchParams(location.search).has("prompt")) return;
+    if (!new URLSearchParams(search).has("prompt")) return;
     if (!handledLinkKeys.has(location.key)) {
       handledLinkKeys.add(location.key);
-      const parsed = parseThreadLinkPrompt(location.search, m, { locale: getFormattingLocale() });
+      const parsed = parseThreadLinkPrompt(search, m, { locale: getFormattingLocale() });
       if (!parsed.ok) {
         toastManager.add(
           stackedThreadToast({
@@ -44,10 +45,10 @@ export function ThreadLinkPrompt({ threadRef }: { readonly threadRef: ScopedThre
       }
     }
     void navigate({
-      href: `${location.pathname}${withoutPromptLinkParams(location.search)}`,
+      href: `${location.pathname}${withoutPromptLinkParams(search)}`,
       replace: true,
     });
-  }, [location, navigate, threadRef]);
+  }, [location, navigate, search, threadRef]);
 
   return null;
 }

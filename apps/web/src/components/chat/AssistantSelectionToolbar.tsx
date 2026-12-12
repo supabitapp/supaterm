@@ -30,10 +30,12 @@ import { usePortalContainer } from "../ui/portal-container";
 import type { HtmlRenderSelectionReport } from "./HtmlRenderFrame";
 import { usePresence } from "~/hooks/usePresence";
 import { EASE_DRAWER, EASE_IN, prefersReducedMotion } from "~/lib/motion";
+import { isEditableFocused } from "~/lib/editableFocus";
 import { cn } from "~/lib/utils";
 import { useGT } from "gt-react";
 
 export interface AssistantSelectionToolbarHandle {
+  citeSelection: (event: KeyboardEvent | null) => boolean;
   /** An HTML render's page reported its text selection, cleared it, or asked for the action. */
   reportRenderSelection: (messageId: MessageId, report: HtmlRenderSelectionReport) => void;
 }
@@ -121,6 +123,18 @@ export function AssistantSelectionToolbar({
   useImperativeHandle(
     ref,
     () => ({
+      citeSelection(event) {
+        const action = focusableAction(toolbarRef.current);
+        if (
+          !action ||
+          (event &&
+            isEditableFocused(event.target) &&
+            (!viewport || !captureAssistantTextSelection(viewport, view.getSelection())))
+        )
+          return false;
+        action.click();
+        return true;
+      },
       reportRenderSelection(messageId, { frame, event, collapse }) {
         const actions = actionsRef.current;
         if (event._tag === "selected") {
@@ -140,7 +154,7 @@ export function AssistantSelectionToolbar({
         setSelection(null);
       },
     }),
-    [view],
+    [view, viewport],
   );
 
   const offeredFrame =
@@ -414,6 +428,7 @@ export function AssistantSelectionToolbar({
     >
       <Button
         ref={setPresenceTarget}
+        data-assistant-cite-action={tooLong || presence.exiting ? "disabled" : "enabled"}
         type="button"
         size="xs"
         variant="glass"

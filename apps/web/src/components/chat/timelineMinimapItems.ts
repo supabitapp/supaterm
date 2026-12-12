@@ -1,3 +1,4 @@
+import { renderCodexDirectivesForCopy } from "@supaterm/shared/codexMarkdownDirectives";
 import type { MessageId, ThreadPinnedMessage } from "@supaterm/contracts";
 import {
   assistantCitationsToPlainText,
@@ -156,7 +157,9 @@ export function markdownPlainText(
   options?: { escapeHtml?: boolean; singleTilde?: boolean },
 ): string {
   const parser = options?.singleTilde === false ? userMarkdownPreviewParser : markdownPreviewParser;
-  return markdownNodeText(parser.parse(markdown), options).replace(/\s+/g, " ").trim();
+  return markdownNodeText(parser.parse(renderCodexDirectivesForCopy(markdown)), options)
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 // The tooltip shows a few lines; bound parsing work for long messages and streaming responses.

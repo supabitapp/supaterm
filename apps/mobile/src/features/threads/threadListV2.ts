@@ -158,42 +158,48 @@ export function resolveThreadListV2SwipeActions(input: {
   };
 }
 
-// Nested keeps iOS menus short: UIKit scrolls a taller menu, and that scroll
-// cancels press-drag-release selection.
+function submenuOrSingle(
+  group: { readonly id: string; readonly title: string; readonly image: string },
+  children: readonly MenuAction[],
+): MenuAction[] {
+  return children.length <= 1 ? [...children] : [{ ...group, subactions: [...children] }];
+}
+
 export function layoutThreadListV2RowMenuActions(
   input: {
-    readonly nested: boolean;
     readonly direct: readonly MenuAction[];
-    readonly reorder: readonly MenuAction[];
-    readonly pin: readonly MenuAction[];
-    readonly secondary: readonly MenuAction[];
+    readonly secondary?: readonly MenuAction[];
+    readonly organize?: readonly MenuAction[];
+    readonly trailing?: readonly MenuAction[];
+    readonly destructive?: readonly MenuAction[];
   },
   resolve: MessageResolver = m,
 ): MenuAction[] {
-  if (!input.nested) {
-    return [...input.direct, ...input.reorder, ...input.pin, ...input.secondary];
-  }
+  const moreSubactions: MenuAction[] = [
+    ...(input.secondary ?? []),
+    ...submenuOrSingle(
+      {
+        id: "organize-menu",
+        title: resolve(
+          msg({ context: "submenu of thread actions that move or arrange a thread" })`Organize`,
+        ),
+        image: "folder",
+      },
+      input.organize ?? [],
+    ),
+    ...(input.trailing ?? []),
+  ];
   return [
     ...input.direct,
-    ...input.pin,
-    {
-      id: "more",
-      title: resolve(msg({ context: "menu that holds more thread actions" })`More`),
-      image: "ellipsis.circle",
-      subactions: [
-        ...(input.reorder.length > 1
-          ? [
-              {
-                id: "arrange-menu",
-                title: resolve(msg({ context: "submenu for reordering threads" })`Arrange`),
-                image: "arrow.up.arrow.down",
-                subactions: [...input.reorder],
-              },
-            ]
-          : input.reorder),
-        ...input.secondary,
-      ],
-    },
+    ...submenuOrSingle(
+      {
+        id: "more",
+        title: resolve(msg({ context: "menu that holds more thread actions" })`More`),
+        image: "ellipsis.circle",
+      },
+      moreSubactions,
+    ),
+    ...(input.destructive ?? []),
   ];
 }
 
@@ -374,7 +380,12 @@ export function getThreadListV2OrderedSection(input: {
       ? reconcilePendingThreadOrder(input.pendingOrder, ordered)
       : null;
   // Moves plan against the visible order, which keeps group members together.
-  return [...adjacentGroupMembers(applyPendingThreadOrder(ordered, input.section, pending))];
+  return [
+    ...adjacentGroupMembers(
+      applyPendingThreadOrder(ordered, input.section, pending),
+      input.section !== "pinned",
+    ),
+  ];
 }
 
 export interface ThreadListV2Item {
@@ -1061,16 +1072,20 @@ function buildThreadListV2ShelfLayout(
         );
   const orderedInbox =
     groups === null
-      ? adjacentGroupMembers(sortInboxThreadsByReturn(active, input.inboxReturnAt, listedThreads))
+      ? adjacentGroupMembers(
+          sortInboxThreadsByReturn(active, input.inboxReturnAt, listedThreads),
+          true,
+        )
       : groups.flatMap((group) => group.threads);
   const inboxCount = groups === null ? active.length : active.length + working.length;
   const orderedWorking =
-    groups === null ? adjacentGroupMembers(sortWorkingThreadsBySend(working)) : [];
+    groups === null ? adjacentGroupMembers(sortWorkingThreadsBySend(working), true) : [];
   const orderedSnoozed = adjacentGroupMembers(
     [...snoozed].sort(
       (left, right) =>
         parseTimestampMs(left.snoozedUntil ?? "") - parseTimestampMs(right.snoozedUntil ?? ""),
     ),
+    true,
   );
   const orderedDone = sortDoneThreadsReusingLast(done);
   const listedDone =

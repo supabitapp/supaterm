@@ -1,4 +1,4 @@
-// @effect-diagnostics globalFetch:off - This browser transport runs without an Effect runtime, like the live stream.
+// oxlint-disable effecttsgo/global-fetch -- This browser transport runs without an Effect runtime, like the live stream.
 import { extractPng } from "@supaterm/shared/png";
 import * as Schema from "effect/Schema";
 import { withDeviceHubQuery } from "./hubAccess.ts";

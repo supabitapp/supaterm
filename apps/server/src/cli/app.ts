@@ -1,7 +1,6 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Socket trust checks need native lstat ownership, permissions, and socket-type metadata before writing credentials.
-// @effect-diagnostics globalTimers:off -- The Node socket client owns its response deadline and clears it on every completion path.
+// oxlint-disable effecttsgo/global-timers -- The Node socket client owns its response deadline and clears it on every completion path.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Effect stat follows symlinks; IPC ownership validation requires lstat.
 import * as NodeFSP from "node:fs/promises";
-import * as NodePath from "node:path";
 import * as NodeNet from "node:net";
 import * as NodeOS from "node:os";
 
@@ -135,10 +134,14 @@ export class DesktopAppConnectionPlatformUnsupportedError extends Schema.TaggedE
   }
 }
 
-async function verifyDesktopAppControlSocket(address: string, userId: number | undefined) {
+async function verifyDesktopAppControlSocket(
+  path: Path.Path,
+  address: string,
+  userId: number | undefined,
+) {
   if (userId === undefined) throw new Error("Could not verify the desktop socket owner.");
   const [directory, socket] = await Promise.all([
-    NodeFSP.lstat(NodePath.dirname(address)),
+    NodeFSP.lstat(path.dirname(address)),
     NodeFSP.lstat(address),
   ]);
   if (
@@ -379,13 +382,14 @@ const addConnectionCommand = Command.make("add", {
       const platform = yield* HostProcess.Platform;
       if (platform === "win32") return yield* new DesktopAppConnectionPlatformUnsupportedError({});
       const desktop = yield* resolveDesktopApp(flags.baseDir);
+      const path = yield* Path.Path;
       const userId = yield* HostProcess.UserId;
       const response = yield* Effect.tryPromise({
         try: () =>
           sendDesktopAppActivationRequest({
             ...desktop,
             timeoutMs: DESKTOP_APP_ACTIVATION_TIMEOUT_MS["add-connection"] + CLI_RESPONSE_MARGIN_MS,
-            verifyEndpoint: (address) => verifyDesktopAppControlSocket(address, userId),
+            verifyEndpoint: (address) => verifyDesktopAppControlSocket(path, address, userId),
             request: {
               version: DESKTOP_APP_ACTIVATION_PROTOCOL_VERSION,
               requestId: desktop.requestId,

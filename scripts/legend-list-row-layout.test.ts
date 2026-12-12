@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - reads the installed JS bundles for synchronous VM tests.
+// oxlint-disable effecttsgo/node-builtin-import -- reads the installed JS bundles for synchronous VM tests.
 import * as NodeFS from "node:fs";
 import * as NodeVM from "node:vm";
 import { describe, expect, it } from "vite-plus/test";

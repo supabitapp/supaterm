@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalFetch:off - This standalone service runs beside the isolated mobile review environment.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-fetch -- This standalone service runs beside the isolated mobile review environment.
 import * as NodeCrypto from "node:crypto";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeHttp from "node:http";

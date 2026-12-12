@@ -7,6 +7,7 @@ import {
 import { stripInlineContextReferences } from "~/lib/composerContextReferences";
 import { GITHUB_ALERT_MARKER } from "@supaterm/shared/markdownGithubAlerts";
 import { expandGithubEmojiAliases } from "@supaterm/client-runtime/pull-request-markdown";
+import { rawHtmlExcerpt } from "./pullRequestMarkdown.logic";
 import type { Nodes as MdastNodes } from "mdast";
 import { fromMarkdown } from "mdast-util-from-markdown";
 import remarkGfm from "remark-gfm";
@@ -67,6 +68,15 @@ export const PULL_REQUEST_MERGE_METHOD_LABELS: Record<PullRequestMergeMethod, st
   rebase: msg("Rebase and merge"),
   "fast-forward": msg("Fast-forward merge"),
 };
+
+export function pullRequestMergeQueueLabel(
+  queue: NonNullable<PullRequestDetail["mergeQueue"]>,
+  resolve: MessageResolver,
+) {
+  return resolve(
+    msg`Queued (#${{ position: queue.position }}, ${select({ state: queue.state }, { queued: "waiting", mergeable: "ready to merge", unmergeable: "cannot merge", locked: "locked", other: "awaiting checks" })})`,
+  );
+}
 
 export function allowsSinglePullRequestMerge(input: {
   supportsStackActions: boolean;
@@ -381,7 +391,7 @@ export function groupPullRequestChecks(checks: ReadonlyArray<PullRequestCheck>) 
 type ThreadPanelPullRequestAction = "resolve" | "ready" | "fix" | "merge" | "enable-auto-merge";
 
 type MenuActionableDetail = PullRequestActionableDetail &
-  Pick<PullRequestDetail, "autoMergeEnabled">;
+  Pick<PullRequestDetail, "autoMergeEnabled" | "mergeQueue">;
 
 export function resolveThreadPanelPullRequestAction(
   detail: (MenuActionableDetail & Pick<PullRequestDetail, "checks">) | null,
@@ -394,7 +404,11 @@ export function resolveThreadPanelPullRequestAction(
   }
   const checks = classifyPullRequestChecks(detail.checks);
   if (checks === "failing") return "fix";
-  if (!canMergeSinglePullRequest || allowedPullRequestMergeMethods(detail).length === 0) {
+  if (
+    detail.mergeQueue ||
+    !canMergeSinglePullRequest ||
+    allowedPullRequestMergeMethods(detail).length === 0
+  ) {
     return null;
   }
   // A merge offered mid-run would race the very runs that gate it; auto-merge waits for them.
@@ -437,7 +451,11 @@ export function resolvePullRequestMenuActions(input: {
   }
   const can = (action: PullRequestAction) => canPerformPullRequestAction(detail, action);
   const mergeMethods = allowedPullRequestMergeMethods(detail);
-  const mergeable = !detail.isDraft && !isPullRequestConflicting(detail) && mergeMethods.length > 0;
+  const mergeable =
+    !detail.mergeQueue &&
+    !detail.isDraft &&
+    !isPullRequestConflicting(detail) &&
+    mergeMethods.length > 0;
   const singleMergeable = mergeable && input.canMergeSinglePullRequest;
   const armed = detail.autoMergeEnabled === true;
   const draftToggle = detail.isDraft ? "ready" : "draft";
@@ -537,6 +555,22 @@ export function latestPullRequestReviewOutcomes(
   return [...latest.values()].filter((entry) => entry.outcome !== "dismissed");
 }
 
+export function resolvePullRequestViewerReview(input: {
+  readonly viewer: string | undefined;
+  readonly author: PullRequestActor | null;
+  readonly state: PullRequestState;
+  readonly isDraft: boolean;
+  readonly canApprove: boolean;
+  readonly outcomes: ReadonlyArray<PullRequestReviewOutcomeEntry>;
+}): "approve" | "approved" | null {
+  if (input.state !== "open" || input.isDraft || !input.canApprove) return null;
+  const viewer = input.viewer?.toLowerCase();
+  // Logins are case-insensitive on every host we support.
+  if (viewer === undefined || input.author?.login.toLowerCase() === viewer) return null;
+  const own = input.outcomes.find((entry) => entry.actor?.login.toLowerCase() === viewer);
+  return own?.outcome === "approved" && !own.stale ? "approved" : "approve";
+}
+
 export interface PullRequestTimelineEvent {
   readonly id: string;
   readonly at: string;
@@ -599,14 +633,14 @@ export function groupPullRequestTimelineConversations(
   return rows;
 }
 
-/**
- * Marker-only bodies are empty; otherwise retain text, including fenced HTML comments. Leading
- * spaces stay: four of them open an indented code block, as on the host.
- */
+/** Drops surrounding blank lines but keeps leading spaces: four of them open an indented code block on the host. */
+export function trimCommentBody(body: string): string {
+  return body.replace(/^\s*\n/u, "").trimEnd();
+}
+
+/** Marker-only bodies are empty; otherwise retain text, including fenced HTML comments. */
 export function visibleBody(body: string): string | null {
-  return body.replace(/<!--[\s\S]*?-->/gu, "").trim().length === 0
-    ? null
-    : body.replace(/^\s*\n/u, "").trimEnd();
+  return body.replace(/<!--[\s\S]*?-->/gu, "").trim().length === 0 ? null : trimCommentBody(body);
 }
 
 function commentTimelineEvent(comment: PullRequestComment): PullRequestTimelineEvent {
@@ -812,7 +846,7 @@ const EXCERPT_PHRASING: ReadonlySet<string> = new Set([
   "html",
 ]);
 
-/** The words of a markdown body, without markup, HTML or images, for a short preview. */
+/** The words of a markdown body, without markup, HTML tags or images, for a short preview. */
 function markdownExcerpt(body: string, githubEmoji: boolean): string | null {
   const words: string[] = [];
   const visit = (node: MdastNodes) => {
@@ -820,6 +854,7 @@ function markdownExcerpt(body: string, githubEmoji: boolean): string | null {
       words.push(githubEmoji ? expandGithubEmojiAliases(node.value) : node.value);
     }
     if (node.type === "inlineCode") words.push(node.value);
+    if (node.type === "html") words.push(rawHtmlExcerpt(node.value, githubEmoji));
     if (node.type === "break" || node.type === "image" || node.type === "imageReference") {
       words.push(" ");
     }

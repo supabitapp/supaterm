@@ -14,11 +14,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Lint, typecheck, and the desktop build each get a runner so they run side by
-  # side instead of one after another. The `Check` job at the end of this file
-  # passes only when every other job does.
   lint:
-    name: Lint
+    name: Lint and typecheck
     runs-on: depot-ubuntu-24.04-8
     timeout-minutes: 10
     steps:
@@ -72,36 +69,7 @@ jobs:
         run: vp run icons:check-inputs
 
       - name: Check
-        run: vp check
-
-  typecheck:
-    name: Typecheck
-    runs-on: depot-ubuntu-24.04-8
-    timeout-minutes: 10
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Setup Mise
-        uses: ./.github/actions/setup-mise
-      - name: Install workspace dependencies
-        uses: ./.github/actions/setup-ci-deps
-      # electron's install.js (run by ensure:electron) reads this cache before it
-      # downloads from GitHub and verifies the bundled checksums. The key changes
-      # only with the Electron version. The package path goes through the global
-      # virtual store symlink, so there is no node_modules/.pnpm to glob.
-      - name: Cache Electron download
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/electron
-          key: electron-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('apps/desktop/node_modules/electron/package.json') }}
-      - name: Ensure Electron runtime is installed
-        run: vp run --filter @supaterm/desktop ensure:electron
-
-      - name: Typecheck
-        run: mise exec -- vp run typecheck
+        run: vp run check
 
   build:
     name: Build
@@ -570,7 +538,6 @@ jobs:
     needs:
       [
         lint,
-        typecheck,
         build,
         test,
         test_web,

@@ -183,12 +183,12 @@ function splitAtScriptPunctuation(node: RootContent, source: string) {
 
 export function remarkEndAutolinksAtScriptPunctuation(this: Processor): Transformer<Root> {
   return (tree, file) => {
-    const source = String(file);
+    // Positions skip a leading BOM, so the source they index must too.
+    const source = String(file).replace(/^\uFEFF/, "");
     if (!SCRIPT_PUNCTUATION.test(source)) return;
     const visit = (node: RootContent) => {
       if (node.type === "paragraph" || node.type === "heading" || node.type === "tableCell") {
         const offsets = scriptPunctuationOffsets(node, source);
-        // oxlint-disable-next-line no-this-in-exported-function -- unified binds the processor when installing plugins.
         if (offsets.length > 0) reparseAtScriptPunctuation(this, node, source, offsets);
         splitAtScriptPunctuation(node, source);
       } else if ("children" in node) {

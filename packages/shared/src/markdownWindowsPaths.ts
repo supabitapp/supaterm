@@ -58,7 +58,6 @@ function keepWindowsProsePathEscape(this: EscapeCompileContext) {
  * from a sentence, and `C:\x and \*this\*` must still read `*this*`.
  */
 export function remarkKeepWindowsProsePaths(this: Processor) {
-  // oxlint-disable-next-line no-this-in-exported-function -- unified binds the processor when installing plugins.
   (this.data().fromMarkdownExtensions ??= []).push({
     exit: { characterEscape: keepWindowsProsePathEscape },
   });
@@ -82,7 +81,6 @@ export function remarkKeepWindowsPathDestinations(
       if (windows) capture?.(authored, token, node);
     }
   }
-  // oxlint-disable-next-line no-this-in-exported-function -- unified binds the processor when installing plugins.
   const data = this.data();
   (data.fromMarkdownExtensions ??= []).push({
     exit: {

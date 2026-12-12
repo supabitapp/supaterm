@@ -1,4 +1,4 @@
-// @effect-diagnostics globalFetch:off - This browser-only renderer owns abortable asset requests without an Effect runtime, like the live stream.
+// oxlint-disable effecttsgo/global-fetch -- This browser-only renderer owns abortable asset requests without an Effect runtime, like the live stream.
 import { Box3, Group, Mesh, MeshBasicMaterial, Texture, type Material, type Object3D } from "three";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Integration test exercises HTTP redirect behavior.
+// oxlint-disable effecttsgo/node-builtin-import -- Integration test exercises HTTP redirect behavior.
 import * as NodeHttp from "node:http";
 import { describe, expect, it } from "@effect/vitest";
 import { ConnectionOnboarding } from "@supaterm/client-runtime/connection";

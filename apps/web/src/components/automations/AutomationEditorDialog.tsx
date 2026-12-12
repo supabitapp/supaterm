@@ -15,6 +15,7 @@ import {
   MIN_SCHEDULED_TASK_INTERVAL_MS,
   ProviderInstanceId,
   resolveEnvironmentMachineKind,
+  scheduledTaskThreadMode,
   trimAsciiWhitespace,
 } from "@supaterm/contracts";
 import {
@@ -43,7 +44,7 @@ import { usePaginatedBranches, useThreadSearch } from "../../state/queries";
 import { useEnvironmentQuery } from "../../state/query";
 import { scheduleTimeZoneLabel } from "@supaterm/client-runtime/scheduled-task-time-zone";
 import { scheduledTaskWorktreeBaseRef } from "@supaterm/client-runtime/scheduled-task-worktree";
-import { threadTitleMatchesQuery } from "@supaterm/client-runtime/state/thread-search";
+import { scheduledTaskDestinationRows } from "@supaterm/client-runtime/scheduled-task-destination";
 import { EMPTY_SERVER_PROVIDERS, serverEnvironment } from "../../state/server";
 import { threadFamilies } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -54,7 +55,7 @@ import { SETTINGS_PICKER_TRIGGER_CLASSNAME } from "../settings/settingsLayout";
 import { TraitsPicker } from "../chat/TraitsPicker";
 import { createModelSelection } from "@supaterm/shared/model";
 import { cn } from "../../lib/utils";
-import { markdownProseDirection } from "../../textDirection";
+import { markdownProseDirection, textDirection } from "../../textDirection";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import {
@@ -90,15 +91,15 @@ import {
   changeDraftProject,
   defaultAutomationProjectId,
   matchesAutomationScope,
-  moveDraftToThread,
+  scheduleDraft,
   scheduleDraftErrors,
   scheduleFromDraft,
   scheduledTaskDefaultModel,
-  scheduledTaskDestinationThreads,
   taskToDraft,
   toDateTimeLocalValue,
   unbindDraftFromThread,
   WEEKDAY_LABELS,
+  type AutomationTemplate,
   type DraftState,
   type WorkspaceMode,
 } from "./automations.logic";
@@ -114,9 +115,6 @@ const WEEKDAY_SHORT = [
   msg({ context: "two-letter weekday abbreviation" })`Fr`,
   msg({ context: "two-letter weekday abbreviation" })`Sa`,
 ] as const;
-
-// Thread ids are trimmed, so the leading space keeps this from matching one.
-const NEW_THREAD_DESTINATION = " new-thread";
 
 const WORKSPACE_MODE_LABELS: Record<WorkspaceMode, string> = {
   worktree: msg("Create a new worktree"),
@@ -276,7 +274,7 @@ function ScheduledTaskDestination({
   environmentId,
   projectId,
   threadId,
-  threadMode,
+  threadMode: mode,
   disabled,
   onSelect,
   onThreadModeChange,
@@ -286,7 +284,7 @@ function ScheduledTaskDestination({
   readonly threadId: ThreadId | null;
   readonly threadMode: ScheduledTaskThreadMode;
   readonly disabled: boolean;
-  readonly onSelect: (thread: { id: ThreadId; projectId: ProjectId } | null) => void;
+  readonly onSelect: (threadId: ThreadId | null) => void;
   /** Absent on servers that predate thread modes. */
   readonly onThreadModeChange: ((mode: ScheduledTaskThreadMode) => void) | undefined;
 }) {
@@ -296,6 +294,7 @@ function ScheduledTaskDestination({
   const [query, setQuery] = useState("");
   const ref = threadId === null ? null : scopeThreadRef(environmentId, threadId);
   const thread = useScheduledTaskThread(environmentId, threadId);
+  const threadMode = onThreadModeChange ? mode : scheduledTaskThreadMode({ threadId });
   const currentLabel =
     ref !== null
       ? thread?.title.trim() || gt`Thread ${{ threadId: ref.threadId }}`
@@ -310,17 +309,14 @@ function ScheduledTaskDestination({
       ? { projectIdsByEnvironment: { [environmentId]: [projectId as ProjectId] } }
       : {}),
   });
-  const threads = scheduledTaskDestinationThreads(shells, {
+  const rows = scheduledTaskDestinationRows(shells, {
     environmentId,
     projectId,
-    currentThreadId: threadId,
+    current: threadId === null ? null : { id: threadId, title: currentLabel },
     query,
+    untitledTitle: gt`Untitled thread`,
+    newThreadTitle: onThreadModeChange ? undefined : m(THREAD_MODE_LABELS.new_thread),
   });
-  const items: ReadonlyArray<string> = [
-    ...(query.trim() ? [] : [NEW_THREAD_DESTINATION]),
-    ...(threadId !== null && threadTitleMatchesQuery(currentLabel, query) ? [threadId] : []),
-    ...threads.map((row) => row.id),
-  ];
   const handleOpenChange = (next: boolean) => {
     setOpen(next);
     if (!next) setQuery("");
@@ -356,21 +352,17 @@ function ScheduledTaskDestination({
       ) : null}
       {!onThreadModeChange || threadMode !== "new_thread" ? (
         <Combobox
-          items={items}
-          filteredItems={items}
+          items={rows}
+          filteredItems={rows}
+          itemToStringLabel={(row) => row.title}
+          isItemEqualToValue={(a, b) => a.id === b.id}
           filter={null}
           autoHighlight
           open={open && !disabled}
           onOpenChange={handleOpenChange}
-          value={threadId ?? (threadMode === "new_thread" ? NEW_THREAD_DESTINATION : null)}
-          onValueChange={(value) => {
-            if (value === NEW_THREAD_DESTINATION) {
-              onSelect(null);
-              handleOpenChange(false);
-              return;
-            }
-            const picked = threads.find((row) => row.id === value);
-            if (picked) onSelect(picked);
+          value={rows.find((row) => row.id === threadId) ?? null}
+          onValueChange={(row) => {
+            if (row !== null && row.id !== threadId) onSelect(row.id);
             handleOpenChange(false);
           }}
         >
@@ -400,15 +392,9 @@ function ScheduledTaskDestination({
               <T>No threads found.</T>
             </ComboboxEmpty>
             <ComboboxList scrollAreaClassName="max-h-72">
-              {items.map((value, index) => (
-                <ComboboxItem key={value} index={index} value={value}>
-                  <span className="block truncate">
-                    {value === NEW_THREAD_DESTINATION
-                      ? gt`New thread each run`
-                      : value === threadId
-                        ? currentLabel
-                        : threads.find((row) => row.id === value)?.title || gt`Untitled thread`}
-                  </span>
+              {rows.map((row, index) => (
+                <ComboboxItem key={row.id ?? ""} index={index} value={row}>
+                  <span className="block truncate">{row.title}</span>
                 </ComboboxItem>
               ))}
             </ComboboxList>
@@ -434,12 +420,14 @@ function ScheduledTaskDestination({
 export function AutomationEditorDialog({
   initialEnvironmentId,
   task,
+  template,
   scope,
   connectedEnvironments,
   onClose,
 }: {
   readonly initialEnvironmentId: EnvironmentId;
   readonly task: ScheduledTask | null;
+  readonly template?: AutomationTemplate | undefined;
   readonly scope: ResolvedSettingsScope;
   readonly connectedEnvironments: readonly EnvironmentPresentation[];
   readonly onClose: () => void;
@@ -478,7 +466,15 @@ export function AutomationEditorDialog({
   const [draft, setDraft] = useState<DraftState>(() =>
     task
       ? taskToDraft(task)
-      : { ...EMPTY_DRAFT, projectId: defaultAutomationProjectId(scopedProjects, scope) },
+      : {
+          ...EMPTY_DRAFT,
+          ...(template && {
+            title: template.title,
+            prompt: template.prompt,
+            ...scheduleDraft(template.schedule),
+          }),
+          projectId: defaultAutomationProjectId(scopedProjects, scope),
+        },
   );
   // Pinned first. The chosen project stays listed after it is archived.
   const projects = scopedProjects
@@ -775,11 +771,15 @@ export function AutomationEditorDialog({
               threadId={draft.threadId ? (draft.threadId as ThreadId) : null}
               threadMode={draft.threadMode}
               disabled={saving || !connected}
-              onSelect={(thread) =>
+              onSelect={(threadId) =>
                 setDraft((current) =>
-                  thread === null
+                  threadId === null
                     ? { ...unbindDraftFromThread(current), threadMode: "new_thread" }
-                    : moveDraftToThread(current, thread),
+                    : {
+                        ...current,
+                        threadId,
+                        threadMode: offersThreadModes ? current.threadMode : "continue",
+                      },
                 )
               }
               onThreadModeChange={
@@ -798,11 +798,14 @@ export function AutomationEditorDialog({
                 <Select
                   value={selectedProjectId}
                   onValueChange={(projectId) =>
-                    setDraft((current) => changeDraftProject(current, projectId ?? ""))
+                    setDraft((current) => changeDraftProject(current, projectId ?? "", task))
                   }
                 >
                   <SelectTrigger size="sm" id="scheduled-task-project">
-                    <SelectValue placeholder={gt`Select a project`}>
+                    <SelectValue
+                      placeholder={gt`Select a project`}
+                      dir={selectedProject ? textDirection(selectedProject.title) : undefined}
+                    >
                       {selectedProject?.title}
                     </SelectValue>
                   </SelectTrigger>

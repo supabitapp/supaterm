@@ -1,0 +1,201 @@
+import type {
+  OrchestrationV2DomainEvent,
+  OrchestrationV2Run,
+  OrchestrationV2ThreadProjection,
+  OrchestrationV2ThreadShell,
+  ThreadId,
+} from "@supaterm/contracts";
+import type * as ProviderAdapter from "@supaterm/provider-core/server/ProviderAdapter";
+import type * as Duration from "effect/Duration";
+import type * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+
+import type * as Orchestrator from "../Orchestrator.ts";
+import type { CallMatcher, CallOutcome, Calls } from "./Calls.ts";
+import { summarize } from "./Match.ts";
+import { type ProviderEventBuilder, ProviderEvents } from "./ProviderEvents.ts";
+import type { StepFailed } from "./Report.ts";
+import {
+  type CallReply,
+  type CallView,
+  makeProviderOps,
+  type ProviderOp,
+  type ProviderOpName,
+  type ProviderOps,
+} from "./ProviderOps.ts";
+import { type CommandBuilder, Thread } from "./ThreadCommands.ts";
+
+export type RunStatusSpec = OrchestrationV2Run["status"] | `${OrchestrationV2Run["status"]}:held`;
+
+export type RejectionTag = Orchestrator.OrchestratorV2Error["_tag"];
+
+export type Step =
+  | { readonly _tag: "When"; readonly commands: ReadonlyArray<CommandBuilder> }
+  | { readonly _tag: "Rejected"; readonly errorTag: RejectionTag; readonly message?: RegExp }
+  | { readonly _tag: "Call"; readonly op: ProviderOp; readonly args?: unknown }
+  | {
+      readonly _tag: "Answer";
+      readonly op: ProviderOp;
+      readonly summary: string;
+      readonly answer: (calls: Calls) => Effect.Effect<void, StepFailed>;
+    }
+  | { readonly _tag: "Emit"; readonly event: ProviderEventBuilder }
+  | {
+      readonly _tag: "Projection";
+      readonly threadId: ThreadId;
+      readonly check: (projection: OrchestrationV2ThreadProjection) => void;
+    }
+  | {
+      readonly _tag: "Shell";
+      readonly threadId: ThreadId;
+      readonly check: (shell: OrchestrationV2ThreadShell) => void;
+    }
+  | {
+      readonly _tag: "Events";
+      readonly threadId: ThreadId;
+      readonly check: (events: ReadonlyArray<OrchestrationV2DomainEvent>) => void;
+    }
+  | {
+      readonly _tag: "Runs";
+      readonly threadId: ThreadId;
+      readonly expected: ReadonlyArray<RunStatusSpec>;
+    }
+  | { readonly _tag: "Absent"; readonly threadId: ThreadId }
+  | {
+      readonly _tag: "BrowserFocus";
+      readonly threadId: ThreadId;
+      readonly expected: boolean;
+    }
+  | { readonly _tag: "ResumeQueuedRuns" }
+  | { readonly _tag: "Advance"; readonly by: Duration.Input }
+  | {
+      readonly _tag: "Reconcile";
+      readonly trigger: "startup" | "shutdown";
+      readonly abortInFlightCalls: boolean;
+    };
+
+export type Steps = Step | ReadonlyArray<Step>;
+
+export const anyProvider = makeProviderOps();
+
+export const when = (...commands: readonly [CommandBuilder, ...Array<CommandBuilder>]): Step => ({
+  _tag: "When",
+  commands,
+});
+
+export function rejected(errorTag: "OrchestratorDispatchError", message: RegExp): Step;
+export function rejected(
+  errorTag: Exclude<RejectionTag, "OrchestratorDispatchError">,
+  message?: RegExp,
+): Step;
+export function rejected(errorTag: RejectionTag, message?: RegExp): Step {
+  return { _tag: "Rejected", errorTag, ...(message === undefined ? {} : { message }) };
+}
+
+export const call = <Name extends ProviderOpName>(
+  op: ProviderOp<Name>,
+  args?: CallMatcher<Name>,
+): Step => ({ _tag: "Call", op, ...(args === undefined ? {} : { args }) });
+
+export const tag = <Name extends ProviderOpName>(
+  name: string,
+  op: ProviderOp<Name>,
+): ProviderOp<Name> => ({ ...op, tag: name });
+
+const answer = <Name extends ProviderOpName>(
+  op: ProviderOp<Name>,
+  summary: string,
+  outcome: CallOutcome<Name>,
+): Step => ({ _tag: "Answer", op, summary, answer: (calls) => calls.answer(op, outcome) });
+
+export const succeed = <Name extends ProviderOpName>(
+  op: ProviderOp<Name>,
+  reply?: CallReply<Name>,
+): Step => answer(op, reply === undefined ? "ok" : summarize(reply), () => Exit.succeed(reply));
+
+export const fail = <Name extends ProviderOpName>(
+  op: ProviderOp<Name>,
+  error:
+    | ProviderAdapter.ProviderAdapterV2Error
+    | ((call: CallView<Name>) => ProviderAdapter.ProviderAdapterV2Error),
+): Step =>
+  answer(op, "fail", (view) => Exit.fail(typeof error === "function" ? error(view) : error));
+
+export const emit = (event: ProviderEventBuilder): Step => ({ _tag: "Emit", event });
+
+export const projection = (
+  threadId: ThreadId,
+  check: (projection: OrchestrationV2ThreadProjection) => void,
+): Step => ({ _tag: "Projection", threadId, check });
+
+export const shell = (
+  threadId: ThreadId,
+  check: (shell: OrchestrationV2ThreadShell) => void,
+): Step => ({ _tag: "Shell", threadId, check });
+
+export const events = (
+  threadId: ThreadId,
+  check: (events: ReadonlyArray<OrchestrationV2DomainEvent>) => void,
+): Step => ({ _tag: "Events", threadId, check });
+
+export const runs = (threadId: ThreadId, expected: ReadonlyArray<RunStatusSpec>): Step => ({
+  _tag: "Runs",
+  threadId,
+  expected,
+});
+
+export const absent = (threadId: ThreadId): Step => ({ _tag: "Absent", threadId });
+
+export const browserFocus = (threadId: ThreadId, expected: boolean): Step => ({
+  _tag: "BrowserFocus",
+  threadId,
+  expected,
+});
+
+export const resumeQueuedRuns = (): Step => ({ _tag: "ResumeQueuedRuns" });
+
+export const advance = (by: Duration.Input): Step => ({ _tag: "Advance", by });
+
+export const reconcile = (
+  trigger: "startup" | "shutdown" = "startup",
+  options: { readonly abortInFlightCalls?: boolean } = {},
+): Step => ({
+  _tag: "Reconcile",
+  trigger,
+  abortInFlightCalls: options.abortInFlightCalls === true,
+});
+
+export const turnStarts = (
+  threadId: ThreadId,
+  text?: string | RegExp,
+  options: { readonly provider?: ProviderOps; readonly model?: string } = {},
+): ReadonlyArray<Step> => {
+  const { startTurn } = options.provider ?? anyProvider;
+  return [
+    call(startTurn, {
+      threadId,
+      ...(text === undefined ? {} : { text }),
+      ...(options.model === undefined ? {} : { model: options.model }),
+    }),
+    succeed(startTurn),
+    emit(ProviderEvents.turnRunning(threadId)),
+  ];
+};
+
+export const turnInterrupts = (
+  threadId: ThreadId,
+  options: { readonly provider?: ProviderOps } = {},
+): ReadonlyArray<Step> => {
+  const { interruptTurn } = options.provider ?? anyProvider;
+  return [
+    call(interruptTurn, { threadId }),
+    succeed(interruptTurn),
+    emit(ProviderEvents.turnInterrupted(threadId)),
+  ];
+};
+
+export const runningTurn = (threadId: ThreadId, prompt: string): ReadonlyArray<Step> => [
+  when(Thread.create(threadId)),
+  when(Thread.send(threadId, prompt)),
+  ...turnStarts(threadId, prompt),
+];

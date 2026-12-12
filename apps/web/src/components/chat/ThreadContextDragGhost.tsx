@@ -1,6 +1,8 @@
 import { MessagesSquareIcon } from "@supaterm/icons";
 import { createPortal } from "react-dom";
 
+import { textDirection } from "~/textDirection";
+
 import { useThreadContextDragGhost } from "./threadContextDrag";
 
 export function ThreadContextDragGhost() {
@@ -17,7 +19,9 @@ export function ThreadContextDragGhost() {
     >
       <MessagesSquareIcon className="size-4 shrink-0 text-secondary-label" />
       <span className="flex min-w-0 flex-col">
-        <span className="truncate">{ghost.title}</span>
+        <span dir={textDirection(ghost.title)} className="truncate">
+          {ghost.title}
+        </span>
         {ghost.verb ? (
           <span className="truncate text-xs text-secondary-label">{ghost.verb}</span>
         ) : null}

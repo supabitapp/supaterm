@@ -34,13 +34,14 @@ import {
   isThreadTriageAction,
   threadActionRequiresOperate,
   type ThreadActionMenuId,
+  type ThreadActionMenuState,
 } from "../components/threadActionMenu.logic";
 import { titleRegenerationToast } from "../components/threadTitleRegenerationToast";
 import { stackedThreadToast, toastManager } from "../components/ui/toast";
 import { copyThreadReference } from "../lib/copyThreadReference";
 import { threadChipCopyTarget } from "@supaterm/client-runtime/thread-reference";
 import { threadCanStartHandoff } from "@supaterm/client-runtime/state/peerLinks";
-import { openThreadWorkspaceDialog, readCanMoveThreadWorkspace } from "../state/threadWorkspace";
+import { canMoveThreadWorkspace, openThreadWorkspaceDialog } from "../state/threadWorkspace";
 import { openThreadHandoffDialog, readCanMoveThreads } from "../state/threadHandoff";
 import { threadEnvironment } from "../state/threads";
 import { threadTriagePermitted, useOrchestrationCommand } from "../state/use-orchestration-command";
@@ -92,6 +93,7 @@ function failureToast(title: string, error: unknown) {
  */
 export function useThreadActionMenu(input: {
   readonly threadRef: ScopedThreadRef | null;
+  readonly shortcutLabel?: ThreadActionMenuState["shortcutLabel"];
   readonly onStartRename: (threadRef: ScopedThreadRef) => void;
   readonly onFind?: ((threadRef: ScopedThreadRef) => void) | undefined;
 }) {
@@ -385,7 +387,10 @@ export function useThreadActionMenu(input: {
     }
   };
 
-  const threadActions = (thread: EnvironmentThreadShell) => {
+  const threadActions = (
+    thread: EnvironmentThreadShell,
+    shortcutLabel?: ThreadActionMenuState["shortcutLabel"],
+  ) => {
     const now = new Date();
     const snoozePresets = resolveSnoozePresets(now, timestampFormat, thread.environmentId);
     const isSnoozed = effectiveSnoozed(thread, { now: now.toISOString() });
@@ -398,6 +403,7 @@ export function useThreadActionMenu(input: {
           canOperate: readEnvironmentScope(thread.environmentId, AuthOrchestrationOperateScope),
           canTriage: threadTriagePermitted(thread.environmentId),
           canFind: onFind !== undefined,
+          ...(shortcutLabel ? { shortcutLabel } : {}),
           canPopout: threadPopoutWindowsEnabled && threadPopoutsSupported,
           isPoppedOut: poppedOut,
           ...(groups ? { grouped: !!thread.group, groups } : {}),
@@ -413,10 +419,7 @@ export function useThreadActionMenu(input: {
           runBlocksDone: threadRuntimeBlocksDone(thread.runtime),
           hasCompletedRun: canMarkLatestRunUnread(thread.latestRun),
           snoozePresets,
-          canMoveWorkspace:
-            thread.lineage.relationshipToParent !== "subagent" &&
-            threadCanStartHandoff(thread.handoff) &&
-            readCanMoveThreadWorkspace(thread.environmentId),
+          canMoveWorkspace: canMoveThreadWorkspace(thread),
           canContinueElsewhere:
             threadCanStartHandoff(thread.handoff) && readCanMoveThreads(thread.environmentId),
           canTurnIntoProject: canTurnThreadIntoProject(threadRef),
@@ -444,7 +447,7 @@ export function useThreadActionMenu(input: {
         );
         return;
       }
-      const actions = threadActions(thread);
+      const actions = threadActions(thread, input.shortcutLabel);
       const clicked = await settlePromise(() =>
         api.contextMenu.show(actions.items, position, source),
       );

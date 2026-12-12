@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// @effect-diagnostics nodeBuiltinImport:off globalTimers:off globalDate:off - Host-side capture script drives git, a server subprocess, and a browser directly.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-timers, effecttsgo/global-date -- Host-side capture script drives git, a server subprocess, and a browser directly.
 /**
  * `vp run screenshots:marketing [--skip-build] [--keep] [--out <file.webp>]` regenerates
  * apps/marketing/src/assets/app-desktop.webp; all state lives in a temp dir, never ~/.supaterm.

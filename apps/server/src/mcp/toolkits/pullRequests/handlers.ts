@@ -1426,7 +1426,7 @@ const make = Effect.gen(function* () {
     pull_request_merge: McpToolAccess.writesWithCapability((input) =>
       Effect.gen(function* () {
         const { target, ref } = yield* locate(input);
-        const stack = input.stack === true ? yield* stackMergeScope(ref, input) : {};
+        const stack = input.stack === true ? yield* stackMergeScope(ref, input) : undefined;
         yield* pullRequests
           .runAction({
             ...ref,
@@ -1436,13 +1436,19 @@ const make = Effect.gen(function* () {
             ...stack,
           })
           .pipe(Effect.mapError(forgeFailure));
+        const merged = {
+          ...identityOf(target),
+          ...(stack === undefined
+            ? {}
+            : { stackNumbers: stack.expectedStackHeads.map((layer) => layer.number) }),
+        };
         // The host has acted by now, so a failed read is not a failed merge: an error here
         // would invite a second merge.
         return yield* pullRequests.summary({ ...ref, allowStale: false }).pipe(
           Effect.match({
-            onSuccess: (after) => ({ ...identityOf(target), state: after.state }),
+            onSuccess: (after) => ({ ...merged, state: after.state }),
             onFailure: (error) => ({
-              ...identityOf(target),
+              ...merged,
               state: null,
               note: `${input.auto === true ? "Auto-merge is on" : "The host accepted the merge"}, but reading the PR afterwards failed: ${error.message} Do not ${input.auto === true ? "enable it" : "merge"} again. pull_request_read shows its state.`,
             }),

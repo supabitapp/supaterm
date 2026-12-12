@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - exercises the ingress over real loopback sockets.
+// oxlint-disable effecttsgo/node-builtin-import -- exercises the ingress over real loopback sockets.
 import * as NodeHttp from "node:http";
 import * as NodeNet from "node:net";
 import { it } from "@effect/vitest";

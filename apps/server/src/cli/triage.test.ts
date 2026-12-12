@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - CLI integration exercises the filesystem boundary and isolated executable fixtures.
+// oxlint-disable effecttsgo/node-builtin-import -- CLI integration exercises the filesystem boundary and isolated executable fixtures.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeFSP from "node:fs/promises";
@@ -7,11 +7,8 @@ import * as NodePath from "node:path";
 import * as NodeStream from "node:stream";
 import * as NodeURL from "node:url";
 
-import * as NodeServices from "@effect/platform-node/NodeServices";
-import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { assert, it } from "@effect/vitest";
 import * as HostProcess from "@supaterm/shared/HostProcess";
-import * as NetService from "@supaterm/shared/Net";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -19,7 +16,7 @@ import { Command } from "effect/cli";
 import * as TestConsole from "effect/testing/TestConsole";
 import { expect } from "vite-plus/test";
 
-import { cli } from "../binCli.ts";
+import { cli, layerCliRuntime } from "../binCli.ts";
 import { TRIAGE_PLAYBOOK } from "../triage/triagePrompt.ts";
 import { matchAgentAnswer, pickAgent } from "./triage.ts";
 
@@ -35,12 +32,7 @@ it.effect("--print prints the prompt with machine facts inline and writes nothin
     assert.include(output, NodePath.join(baseDir, "userdata", "secrets"));
     assert.include(output, TRIAGE_PLAYBOOK);
     assert.isFalse(NodeFS.existsSync(NodePath.join(baseDir, "userdata", "triage")));
-  }).pipe(
-    Effect.scoped,
-    Effect.provide(
-      Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer, TestConsole.layer),
-    ),
-  ),
+  }).pipe(Effect.scoped, Effect.provide(Layer.merge(layerCliRuntime, TestConsole.layer))),
 );
 
 const cliPath = NodeURL.fileURLToPath(new URL("../bin.ts", import.meta.url));
