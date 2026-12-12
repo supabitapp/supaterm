@@ -12,7 +12,7 @@ import { isElectron } from "~/env";
 import { isPreviewSupportedInRuntime } from "~/previewStateStore";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { primaryEnvironmentIdAtom } from "~/state/primaryEnvironment";
-import { environmentSession, readPreparedConnection, sessionHasScope } from "~/state/session";
+import { environmentSession, sessionHasScope } from "~/state/session";
 import {
   readEnvironmentSupportsServerBrowser,
   useEnvironmentSupportsServerBrowser,
@@ -39,7 +39,6 @@ const desktopLoadsLoopbackAtom = Atom.family((environmentId: EnvironmentId) =>
 
 export function previewRuntimeFor(environmentId: EnvironmentId): PreviewRuntime | undefined {
   if (!readEnvironmentSupportsServerBrowser(environmentId)) return undefined;
-  if (readPreparedConnection(environmentId)?.connectionMethod === "relay") return "server";
   // Without its tunnel, another environment's tabs stream from it, as on the web.
   if (
     isPreviewSupportedInRuntime() &&
@@ -60,7 +59,6 @@ export function alternatePreviewRuntime(
 ): PreviewRuntime | null {
   if (!snapshot || !serverBrowser || !isPreviewSupportedInRuntime()) return null;
   if (environmentId === primaryEnvironmentId) return null;
-  if (readPreparedConnection(environmentId)?.connectionMethod === "relay") return null;
   if (snapshot.runtime === "server") return desktopLoadsLoopback ? "desktop" : null;
   return "server";
 }

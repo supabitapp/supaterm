@@ -1,35 +1,58 @@
-import { EnvironmentId } from "@supaterm/contracts";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-const state = vi.hoisted(() => ({
-  desktop: false,
-  primary: null as string | null,
-  serverBrowser: new Set<string>(),
-  relay: new Set<string>(),
-}));
+const { Atom, local, relay, withoutTunnel, state } = await vi.hoisted(async () => {
+  const { Atom } = await import("effect/reactivity");
+  const { EnvironmentId } = await import("@supaterm/contracts");
+  return {
+    Atom,
+    local: EnvironmentId.make("local"),
+    relay: EnvironmentId.make("relay"),
+    withoutTunnel: EnvironmentId.make("without-tunnel"),
+    state: { desktop: true },
+  };
+});
 
 vi.mock("~/state/session", () => ({
-  readPreparedConnection: (id: string) => ({
-    connectionMethod: state.relay.has(id) ? "relay" : "direct",
-  }),
+  readPreparedConnection: (id: string) => ({ connectionMethod: id === local ? "direct" : "relay" }),
+  environmentSession: { sessionStateAtom: () => Atom.make(true) },
+  sessionHasScope: () => true,
 }));
-
 vi.mock("~/env", () => ({
   get isElectron() {
     return state.desktop;
   },
 }));
 vi.mock("~/previewStateStore", () => ({ isPreviewSupportedInRuntime: () => state.desktop }));
-vi.mock("~/rpc/atomRegistry", () => ({ appAtomRegistry: { get: () => state.primary } }));
-vi.mock("~/state/primaryEnvironment", () => ({ primaryEnvironmentIdAtom: {} }));
-vi.mock("~/state/server", () => ({ environmentServerConfigsAtom: {} }));
-vi.mock("~/connection/catalog", () => ({ environmentCatalog: { catalogValueAtom: {} } }));
-vi.mock("./browserTargetResolver", () => ({
-  loopbackTunnelUsable: () => false,
-  tunnelsEnvironmentLoopback: () => false,
+vi.mock("~/state/server", () => {
+  const config = (enablePreviewTunnel: boolean) => ({
+    environment: { capabilities: { previewTunnelSetting: true } },
+    settings: { enablePreviewTunnel },
+  });
+  return {
+    environmentServerConfigsAtom: Atom.make(
+      new Map([
+        [relay, config(true)],
+        [withoutTunnel, config(false)],
+      ]),
+    ),
+  };
+});
+vi.mock("~/connection/catalog", () => ({
+  environmentCatalog: {
+    catalogValueAtom: Atom.make({
+      entries: new Map([
+        [local, { target: { _tag: "PrimaryConnectionTarget" } }],
+        [relay, { target: { _tag: "BearerConnectionTarget", connectionId: "saved:relay" } }],
+        [
+          withoutTunnel,
+          { target: { _tag: "BearerConnectionTarget", connectionId: "saved:disabled" } },
+        ],
+      ]),
+    }),
+  },
 }));
 vi.mock("~/state/entities", () => ({
-  readEnvironmentSupportsServerBrowser: (id: string) => state.serverBrowser.has(id),
+  readEnvironmentSupportsServerBrowser: () => true,
   useEnvironmentSupportsServerBrowser: () => false,
 }));
 
@@ -39,37 +62,41 @@ import {
   rendersServerTabNatively,
 } from "./previewRuntime";
 
-const local = "local" as EnvironmentId;
-const remote = "remote" as EnvironmentId;
-
-afterEach(() => {
-  state.desktop = false;
-  state.primary = null;
-  state.serverBrowser = new Set();
-  state.relay = new Set();
+beforeEach(() => {
+  state.desktop = true;
 });
 
 describe("previewRuntimeFor", () => {
-  it("keeps relay-host previews on the host browser in the desktop app", () => {
-    state.desktop = true;
-    state.primary = local;
-    state.serverBrowser = new Set([remote]);
-    state.relay = new Set([remote]);
-    expect(previewRuntimeFor(remote)).toBe("server");
-    expect(alternatePreviewRuntime(remote, local, true, true, { runtime: "server" })).toBeNull();
-    expect(alternatePreviewRuntime(remote, local, true, true, {})).toBeNull();
+  it("opens another environment's tabs locally when its tunnel is usable", () => {
+    expect(previewRuntimeFor(relay)).toBeUndefined();
+    expect(previewRuntimeFor(local)).toBe("server");
+    expect(previewRuntimeFor(withoutTunnel)).toBe("server");
+  });
+
+  it("keeps remote tabs on the host in the web client", () => {
+    state.desktop = false;
+    expect(previewRuntimeFor(relay)).toBe("server");
   });
 });
 
-const primary = EnvironmentId.make("primary-environment");
+describe("alternatePreviewRuntime", () => {
+  it("offers a move to the desktop only with a usable tunnel and always allows moving back", () => {
+    expect(alternatePreviewRuntime(relay, local, true, true, { runtime: "server" })).toBe(
+      "desktop",
+    );
+    expect(alternatePreviewRuntime(relay, local, true, false, { runtime: "server" })).toBeNull();
+    expect(alternatePreviewRuntime(relay, local, true, false, {})).toBe("server");
+  });
+});
 
 describe("rendersServerTabNatively", () => {
-  beforeEach(() => {
-    state.desktop = true;
+  it("streams another environment's server tab even with a usable tunnel", () => {
+    expect(rendersServerTabNatively(relay, local, { runtime: "server" })).toBe(false);
   });
+
   it("streams a headless-backed server tab even in the primary desktop environment", () => {
     expect(
-      rendersServerTabNatively(primary, primary, {
+      rendersServerTabNatively(local, local, {
         runtime: "server",
         browserBacking: "headless",
       }),
@@ -78,7 +105,7 @@ describe("rendersServerTabNatively", () => {
 
   it("keeps native rendering for an attached primary-environment server tab", () => {
     expect(
-      rendersServerTabNatively(primary, primary, {
+      rendersServerTabNatively(local, local, {
         runtime: "server",
         browserBacking: "desktop",
       }),
@@ -86,6 +113,6 @@ describe("rendersServerTabNatively", () => {
   });
 
   it("preserves legacy native behavior when the backing is absent", () => {
-    expect(rendersServerTabNatively(primary, primary, { runtime: "server" })).toBe(true);
+    expect(rendersServerTabNatively(local, local, { runtime: "server" })).toBe(true);
   });
 });
