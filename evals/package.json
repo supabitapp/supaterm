@@ -1,0 +1,22 @@
+{
+  "name": "@supaterm/evals",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "mcp-tool-use": "node run.ts mcp-tool-use",
+    "thread-titles": "node run.ts thread-titles",
+    "pr-content": "node run.ts pr-content",
+    "voice-cleanup": "node run.ts voice-cleanup",
+    "dry-run": "node run.ts all --dry-run",
+    "test": "vp test run --config ../vite.config.ts --dir ."
+  },
+  "dependencies": {
+    "@supaterm/contracts": "workspace:*",
+    "@supaterm/provider-core": "workspace:*",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "vite-plus": "catalog:"
+  }
+}

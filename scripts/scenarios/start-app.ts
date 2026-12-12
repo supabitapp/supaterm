@@ -15,10 +15,11 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import { Argument, Command } from "effect/cli";
+import { Argument, Command, Flag } from "effect/cli";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
-import { run, ScenarioError } from "./shell.ts";
+import { prepareDevClient } from "../mobile-behavior/target.ts";
+import { ScenarioError } from "./shell.ts";
 
 // The dev runner's web port is 5733 plus an offset. Mirror of BASE_WEB_PORT in dev-runner.ts.
 const BASE_WEB_PORT = 5733;
@@ -41,43 +42,6 @@ const REAL_PROVIDERS = [
 
 /** Where a scenario serves a fake Linear API; nothing listens there unless one does. */
 export const SCENARIO_LINEAR_PORT = 13_997;
-
-/** The Android dev client built for an emulator, which runs the host's architecture. */
-const androidAbi = Effect.gen(function* () {
-  return (yield* HostProcess.Architecture) === "arm64" ? "arm64-v8a" : "x86_64";
-});
-
-const decodePrepared = Schema.decodeUnknownEffect(
-  Schema.fromJsonString(Schema.Struct({ fingerprint: Schema.String })),
-);
-
-/** Builds the dev client for the checkout's native code on a cache miss and returns its path. */
-export const prepareDevClient = Effect.fn("startApp.prepareDevClient")(function* (
-  checkout: string,
-  platform: "ios" | "android",
-) {
-  const path = yield* Path.Path;
-  const abi = yield* androidAbi;
-  const prepared = yield* run(
-    yield* HostProcess.ExecutablePath,
-    [
-      "scripts/mobile-native-client.ts",
-      "ensure",
-      platform,
-      "--prepare",
-      ...(platform === "android" ? ["--abi", abi] : []),
-    ],
-    { cwd: checkout, echo: true },
-  );
-  const { fingerprint } = yield* decodePrepared(prepared.stdout.trim().split("\n").at(-1) ?? "");
-  const artifacts = path.join(
-    yield* HostProcess.HomeDirectory,
-    ".cache/supaterm/native-clients/artifacts",
-  );
-  return platform === "ios"
-    ? path.join(artifacts, "ios/development", fingerprint, "SupatermDev.app")
-    : path.join(artifacts, `android/development-${abi}`, fingerprint, "app-debug.apk");
-});
 
 /** Git without the developer's config (merge.ff=only and the like) and with a fixed identity. */
 export const SCENARIO_GIT_ENV = {
@@ -182,6 +146,7 @@ const startApp = Effect.fn("startApp")(function* (input: {
   readonly surface: "web" | "ios" | "android";
   readonly home: string;
   readonly ports: ReadonlyArray<string>;
+  readonly prepared: boolean;
 }) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -266,7 +231,7 @@ const startApp = Effect.fn("startApp")(function* (input: {
   // `deviceHost`. Tests mint their own pairing links, so the startup one is dropped.
   const [serverPort = "", metroPort = "", deviceHost = ""] = input.ports;
   // A cache miss builds the dev client, which outlasts a test, so it happens before the app is up.
-  yield* prepareDevClient(checkout, input.surface);
+  if (!input.prepared) yield* prepareDevClient(input.surface, checkout);
   const server = yield* start({
     cwd: checkout,
     command: node,
@@ -313,6 +278,7 @@ const startApp = Effect.fn("startApp")(function* (input: {
 const command = Command.make(
   "start-app",
   {
+    prepared: Flag.Boolean("prepared").pipe(Flag.withDefault(false)),
     surface: Argument.Literals("surface", ["web", "ios", "android"]).pipe(
       Argument.withDescription(
         "web: server and Vite. ios, android: server on every interface and Metro.",

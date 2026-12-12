@@ -118,7 +118,7 @@ test(
       await app.clearState().catch(() => {});
       await supaterm.open();
       // Pull requests and issues share one tab; its title switches between them.
-      await screen.getByRole("tab", "Pulls").tap({ timeout: 120_000 });
+      await screen.getByRole("tab", "Pull requests").tap({ timeout: 120_000 });
       await screen.getByLabel("Pull requests, switch list").tap();
       await screen.getByRole("button", "Issues").tap();
       await screen.getByRole("button", /Release check 60,/).waitFor({ timeout: 60_000 });

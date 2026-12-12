@@ -2,24 +2,32 @@
 
 One benchmark per surface, a CI gate on wire size, and a startup profiler:
 
-| Checks                 | Run                               | Source                                                                       |
-| :--------------------- | :-------------------------------- | :--------------------------------------------------------------------------- |
-| Server process         | `vp run report:server`            | [`scripts/metrics/server`](../../scripts/metrics/server)                     |
-| Web client             | `vp run report:client`            | [`scripts/metrics/web`](../../scripts/metrics/web)                           |
-| Thread payload budgets | CI (`thread-transfer-report.yml`) | [`apps/server/integration`](../../apps/server/integration) `TransferBudget*` |
-| Cold start             | `vp run profile:startup`          | [`scripts/profile-startup.mjs`](../../scripts/profile-startup.mjs)           |
+| Checks                     | Run                               | Source                                                                       |
+| :------------------------- | :-------------------------------- | :--------------------------------------------------------------------------- |
+| Server process             | `vp run report:server`            | [`scripts/metrics/server`](../../scripts/metrics/server)                     |
+| Web client                 | `vp run report:client`            | [`scripts/metrics/web`](../../scripts/metrics/web)                           |
+| Mobile client              | `vp run mobile:metrics`           | [`scripts/metrics/mobile`](../../scripts/metrics/mobile)                     |
+| Traffic in both directions | `vp run report:wire`              | [`scripts/metrics/wire`](../../scripts/metrics/wire)                         |
+| Thread payload budgets     | CI (`thread-transfer-report.yml`) | [`apps/server/integration`](../../apps/server/integration) `TransferBudget*` |
+| Cold start                 | `vp run profile:startup`          | [`scripts/profile-startup.mjs`](../../scripts/profile-startup.mjs)           |
 
-Each benchmark takes `run`, `ab <checkoutA> <checkoutB>` and `compare`, and `--help` says what
+The server, web and mobile benchmarks take `run`, `ab <checkoutA> <checkoutB>` and `compare`, and `--help` says what
 each case measures. Isolated runs on a loaded machine say nothing: compare refs with `ab` on one
 machine, which alternates them (A B, then B A) so drift lands on both sides.
 
 [`scripts/metrics/core`](../../scripts/metrics/core) is what the benchmarks share: the alternating
 rounds, the machine watcher that warns when other processes competed with a run, the bootstrap
-comparison and A/A noise floors, the fake GitHub, and the 40-file branch the web runs seed. A
+comparison and A/A noise floors, the fake GitHub, and the 40-file branch the web and mobile runs seed. A
 benchmark imports shared code from `core`, never from another benchmark. Mobile render counts
 come from [`measure-renders.mts`](mobile-development.md#measuring-renders).
 
 ## Wire and payload budgets
+
+Run `vp run report:wire run --out <path>` before and after changing RPCs, compression or
+subscription behavior. Use `vp run report:wire compare <before> <after>` to see where traffic
+changed. The server measures bytes sent and received through real handlers. The client measures
+how often it subscribes, prefetches, acknowledges and refetches. CI enforces each set of limits
+when its suite runs and includes the available measurements in the PR transfer report.
 
 The v2 checks pin these invariants:
 
@@ -197,6 +205,53 @@ so read its long tasks, not its input task.
 `noise <ab dirs of one checkout against itself> --out floors.json` measures each metric's A/A
 spread and writes a floor per metric, and which are too noisy to gate on; pass it to `compare` or
 `ab` with `--floors`. Calibrate per machine; without floors, defaults apply.
+
+## Mobile switch metrics
+
+`mobile:metrics` is the mobile counterpart of `report:client`, built on [mobile:behavior](../../scripts/mobile-behavior/README.md)'s stack: a
+Simlock iOS simulator, a server whose only provider is the scripted `evalbot`, a Metro serving the
+checkout with the behavior probe, and the shared 40-file branch with its pull request on the
+fake GitHub. Every step is a real tap, swipe or typed string through agent-device inside a
+probe window that records the app's touches, React commits, the commit that first shows the target
+thread's rows, composer keys, and JS and UI frames.
+
+Start with `vp run mobile:metrics run --cases switch-short,thread-row-settings` on a [Simlock pool](testing.md#mobile-device-checks).
+
+- The pool installs only the dev client. `--build dev` (default) runs the development bundle:
+  commit and render counts (`--renders`) and A/B differences are representative, absolute times
+  are not. `--build release` runs the production bundle as `hermesc -O` bytecode on that same
+  client ([release-bytecode.ts](../../scripts/mobile-behavior/release-bytecode.ts)), with the
+  probe kept by its env flag rather than `__DEV__`. It has no commit ms (React's profiling
+  fields), no `--renders`, and minified component names in soak retention.
+- `--device-target` takes the `command` and `targetArgs` returned by `device_open` for a
+  [dedicated device session](testing.md#mobile-device-checks). The runner installs the
+  checkout's dev client. Use the same model and native fingerprint for both checkouts.
+  `--device` sets the label for comparing runs on the same device. The caller owns the
+  device session. An attached Android emulator takes `--platform android --build dev` and defaults
+  to `fling-home`, which also measures rendered-frame deadline misses from Android's native
+  counters. On an ARM Android emulator pass `--abi arm64-v8a`. `UI dropped %` estimates dropped frames from Reanimated UI-worklet callbacks.
+- `scroll-home` seeds 60 additional chats and measures scrolling the populated list. `fling-home`
+  uses the same fixture and sends four swipes in one device command, so gaps between host
+  commands do not dominate the frame sample. It checks that the visible rows advanced.
+- `compare` gates like the web one: each app launch's median is one sample, so gate only with `--ab-rounds 2` or more, on one
+  simulator model. `noise` calibrates floors from A/A runs.
+- Latency counts from the touch's end as JS sees it, so a JS thread too busy to take the touch
+  hides part of the delay. A tap on a native menu item (the Git controls' Review changes, the
+  list switcher's Issues) never reaches JS as a touch, so it counts from the item's JS handler,
+  which the shared `Menu` and native header menu report to the probe: later than the finger.
+- iOS XCTest can snapshot the accessibility tree around coordinate gestures. Those snapshots run on
+  the app's main thread and can delay UI frame callbacks even before touch-down. Disabling
+  post-gesture stabilization reduces this overhead, and Instruments stacks can identify the
+  snapshots that remain. Treat simulator frame gaps around automated gestures accordingly.
+- A side chat is seeded with one exchange, since an empty one shows a placeholder rather than a
+  timeline and would never count as content.
+- `--soak <n>` repeats `switch-short` and `switch-long` and samples the Hermes heap after each
+  one, with growth per iteration after warm-up and per case. Each sample follows a full
+  Hermes `gc()` when available. Soak with `--build release` on iOS. Development tools retain
+  objects and can distort heap growth.
+- `settled` is the last measured commit. The probe waits for a second of quiet or 1,200 ms
+  after the target thread's rows appear. Any streaming thread keeps Home committing, so only
+  `switch-working` streams, and it stops its thread when done.
 
 ## Event store and startup
 

@@ -72,7 +72,8 @@ import {
 } from "../lib/composerAttachmentUploadQueue";
 
 const COMPOSER_DRAFTS_SCHEMA_VERSION = 1;
-const COMPOSER_DRAFTS_DIRECTORY = "composer-drafts";
+const COMPOSER_DRAFTS_DIRECTORY =
+  process.env.EXPO_PUBLIC_SUPATERM_BEHAVIOR_PROBE === "1" ? "behavior-drafts" : "composer-drafts";
 const COMPOSER_DRAFTS_FILE = "drafts.json";
 const PERSIST_DEBOUNCE_MS = 200;
 

@@ -36,10 +36,14 @@ beforeEach(() => {
 });
 
 describe("sidebarPendingFileDropStore", () => {
-  it("accumulates repeat drops onto the same thread instead of replacing", () => {
+  it("keeps repeat drops on the same thread but leaves out a cancelled drop", () => {
     const store = useSidebarPendingFileDropStore.getState();
     store.queuePendingFileDrop(makeEntry("env-1", "thread-1", makeFiles("a.png")));
+    const cancelled = store.queuePendingFileDrop(
+      makeEntry("env-1", "thread-1", makeFiles("cancelled.txt")),
+    );
     store.queuePendingFileDrop(makeEntry("env-1", "thread-1", makeFiles("b.png")));
+    store.clearPendingFileDrop(cancelled);
 
     expect(
       fileNames(

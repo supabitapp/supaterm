@@ -1,0 +1,1100 @@
+// oxlint-disable effecttsgo/node-builtin-import -- Writes optional benchmark reports and JSON artifacts in Node.
+import * as NodeFS from "node:fs";
+import * as NodePath from "node:path";
+import { describe, expect, it } from "@effect/vitest";
+import { vi } from "vite-plus/test";
+import {
+  CheckpointId,
+  CheckpointRef,
+  CheckpointScopeId,
+  CommandId,
+  DEFAULT_SERVER_SETTINGS,
+  EnvironmentId,
+  NodeId,
+  ORCHESTRATION_V2_WS_METHODS,
+  ORCHESTRATION_PROTOCOL_VERSION,
+  ProjectId,
+  ProviderDriverKind,
+  ProviderInstanceId,
+  ProviderSessionId,
+  ServerConfig,
+  SourceControlProviderKind,
+  ThreadId,
+  WS_METHODS,
+  type OrchestrationV2Checkpoint,
+  type OrchestrationV2CheckpointScope,
+  type OrchestrationV2Command,
+  type OrchestrationV2GetThreadProjectionInput,
+  CALM_HOST_PRESSURE,
+  type OrchestrationV2ProviderCapabilities,
+  type OrchestrationV2ProviderSession,
+  type OrchestrationV2ThreadProjection,
+  type PullRequestRef,
+  type PullRequestRefreshSignal,
+  type PullRequestSubscribeRefreshesInput,
+  type PullRequestSummary,
+  type ReviewDiffPreviewInput,
+  type ServerConfig as ServerConfigType,
+  type ServerLifecycleStreamEvent,
+} from "@supaterm/contracts";
+import { MAX_SOCKET_ACK_WINDOW } from "@supaterm/shared/socketFrameParts";
+import * as SecureRandom from "effect/crypto/SecureRandom";
+import * as DateTime from "effect/DateTime";
+import * as Deferred from "effect/Deferred";
+import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
+import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as Queue from "effect/Queue";
+import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
+import * as SubscriptionRef from "effect/SubscriptionRef";
+import * as Socket from "effect/socket/Socket";
+import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
+
+import type { ConnectionCatalogEntry } from "../connection/catalog.ts";
+import {
+  AVAILABLE_CONNECTION_STATE,
+  PrimaryConnectionTarget,
+  type PreparedConnection,
+  type SupervisorConnectionState,
+} from "../connection/model.ts";
+import * as EnvironmentRegistry from "../connection/registry.ts";
+import * as EnvironmentSupervisor from "../connection/supervisor.ts";
+import {
+  revertThreadCheckpoint,
+  stopThreadSession,
+  type VisitThreadInput,
+} from "../operations/commands.ts";
+import * as Persistence from "../platform/persistence.ts";
+import type { WsRpcProtocolClient } from "../rpc/protocol.ts";
+import * as RpcSession from "../rpc/session.ts";
+import { v2Now, v2Projection, v2ThreadId } from "./orchestrationV2TestFixtures.ts";
+import { createLinkedPullRequestSummaryAtomFamily } from "./pullRequests.ts";
+import { EnvironmentQueryStore } from "./queryPersistence.ts";
+import { createReviewEnvironmentAtoms } from "./review.ts";
+import { createServerEnvironmentAtoms } from "./server.ts";
+import { createThreadVisitTracker } from "./threadVisits.ts";
+
+interface ClientWireEfficiencyMetric {
+  readonly id: string;
+  readonly label: string;
+  readonly unit: "count" | "bytes";
+  readonly observed: number;
+  readonly ceiling: number;
+}
+
+interface ClientWireEfficiencyResult {
+  readonly schemaVersion: 1;
+  readonly metrics: ReadonlyArray<ClientWireEfficiencyMetric>;
+}
+
+const CLIENT_WIRE_CEILINGS = {
+  "relay-config-subscriptions": 1,
+  "lifecycle-subscriptions-on-connect": 1,
+  "diff-patch-refetches-on-unchanged-preview": 5,
+  "command-heavy-projection-prefetches": 0,
+  "ws-client-acks-per-50-chunks": 14,
+  "ws-client-ack-payload-bytes-per-50-chunks": 450,
+  "thread-visit-dispatches-per-60s-stream": 2,
+  "pr-unrelated-refresh-refetches": 0,
+} as const;
+
+const CLIENT_WIRE_REPORT_PATH_ENV = "SUPATERM_CLIENT_WIRE_BENCHMARK_REPORT_PATH";
+const CLIENT_WIRE_RESULT_PATH_ENV = "SUPATERM_CLIENT_WIRE_BENCHMARK_RESULT_PATH";
+
+const ENV_ID = EnvironmentId.make("environment-wire-efficiency");
+const PROJECT_ID = ProjectId.make("project-wire-efficiency");
+const TARGET = new PrimaryConnectionTarget({
+  environmentId: ENV_ID,
+  label: "Wire efficiency environment",
+  httpBaseUrl: "https://environment.example.test",
+  wsBaseUrl: "wss://environment.example.test",
+});
+const PREPARED: PreparedConnection = {
+  environmentId: TARGET.environmentId,
+  label: TARGET.label,
+  httpBaseUrl: TARGET.httpBaseUrl,
+  socketUrl: "wss://environment.example.test/ws?wsTicket=wire-efficiency",
+  httpAuthorization: null,
+  target: TARGET,
+};
+
+const CONNECTED_STATE: SupervisorConnectionState = {
+  ...AVAILABLE_CONNECTION_STATE,
+  desired: true,
+  network: "online",
+  phase: "connected",
+  attempt: 1,
+  generation: 1,
+};
+
+const BASE_SERVER_CONFIG: ServerConfigType = {
+  environment: {
+    environmentId: ENV_ID,
+    label: TARGET.label,
+    platform: { os: "darwin", arch: "arm64" },
+    serverVersion: "0.0.0-test",
+    orchestrationProtocolVersion: ORCHESTRATION_PROTOCOL_VERSION,
+    capabilities: {
+      wsAckWindow: MAX_SOCKET_ACK_WINDOW,
+    },
+  },
+  auth: {
+    policy: "loopback-browser",
+    bootstrapMethods: ["one-time-token"],
+    sessionMethods: ["browser-session-cookie", "bearer-access-token"],
+    sessionCookieName: "supaterm_session",
+  },
+  cwd: "/workspace/wire-efficiency",
+  keybindingsConfigPath: "/workspace/wire-efficiency/keybindings.json",
+  keybindings: [],
+  issues: [],
+  providers: [],
+  availableEditors: [],
+  observability: {
+    logsDirectoryPath: "/workspace/logs",
+    localTracingEnabled: false,
+    otlpTracesEnabled: false,
+    otlpMetricsEnabled: false,
+    otlpLogsEnabled: false,
+  },
+  settings: DEFAULT_SERVER_SETTINGS,
+};
+
+const ENCODED_SERVER_CONFIG = Schema.encodeSync(ServerConfig)(BASE_SERVER_CONFIG);
+const encodeJson = Schema.encodeUnknownSync(Schema.fromJsonString(Schema.Unknown));
+const decodeJson = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown));
+const RpcRequestSchema = Schema.TaggedStruct("Request", {
+  id: Schema.Union([Schema.String, Schema.Number]),
+  payload: Schema.Unknown,
+  tag: Schema.String,
+});
+const isRpcRequest = Schema.is(RpcRequestSchema);
+
+const layerTestRandom = Layer.succeed(
+  SecureRandom.SecureRandom,
+  SecureRandom.make((size) => new Uint8Array(size)),
+);
+
+const NOOP_CACHE_STORE = Persistence.EnvironmentCacheStore.of({
+  loadShell: () => Effect.succeedNone,
+  saveShell: () => Effect.void,
+  loadThread: () => Effect.succeedNone,
+  saveThread: () => Effect.void,
+  removeThread: () => Effect.void,
+  loadServerConfig: () => Effect.succeedNone,
+  saveServerConfig: () => Effect.void,
+  loadVcsRefs: () => Effect.succeedNone,
+  saveVcsRefs: () => Effect.void,
+  removeVcsRefs: () => Effect.void,
+  clearVcsRefs: () => Effect.void,
+  clear: () => Effect.void,
+});
+
+function utf8Bytes(value: string): number {
+  return Buffer.byteLength(value, "utf8");
+}
+
+function formatMetricValue(value: number, unit: "count" | "bytes"): string {
+  if (unit === "count") return value.toLocaleString("en-US");
+  if (value >= 1024 * 1024) return `${(value / (1024 * 1024)).toFixed(2)} MiB`;
+  if (value >= 1024) return `${(value / 1024).toFixed(1)} KiB`;
+  return `${value.toLocaleString("en-US")} B`;
+}
+
+function formatClientWireReportMarkdown(result: ClientWireEfficiencyResult): string {
+  const lines = [
+    "### Client wire efficiency",
+    "",
+    "| Metric | Observed | Ceiling | Headroom | Status |",
+    "| --- | ---: | ---: | ---: | --- |",
+  ];
+  for (const metric of result.metrics) {
+    const ok = metric.observed <= metric.ceiling;
+    const headroom = metric.ceiling - metric.observed;
+    lines.push(
+      `| ${metric.label} | ${formatMetricValue(metric.observed, metric.unit)} | ${formatMetricValue(metric.ceiling, metric.unit)} | ${headroom >= 0 ? "+" : "-"}${formatMetricValue(Math.abs(headroom), metric.unit)} | ${ok ? "PASS" : "FAIL"} |`,
+    );
+  }
+  return `${lines.join("\n")}\n`;
+}
+
+function emitClientWireReport(result: ClientWireEfficiencyResult): void {
+  const markdown = formatClientWireReportMarkdown(result);
+  // oxlint-disable-next-line effecttsgo/global-console -- Benchmark output prints directly to test stdout.
+  console.log(markdown);
+
+  const reportPath = process.env[CLIENT_WIRE_REPORT_PATH_ENV];
+  if (reportPath) {
+    NodeFS.mkdirSync(NodePath.dirname(reportPath), { recursive: true });
+    NodeFS.writeFileSync(reportPath, markdown, "utf8");
+  }
+  const resultPath = process.env[CLIENT_WIRE_RESULT_PATH_ENV];
+  if (resultPath) {
+    NodeFS.mkdirSync(NodePath.dirname(resultPath), { recursive: true });
+    NodeFS.writeFileSync(resultPath, `${JSON.stringify(result, null, 2)}\n`, "utf8");
+  }
+}
+
+const makeRpcRuntime = Effect.fn("WireEfficiency.makeRpcRuntime")(function* (
+  client: WsRpcProtocolClient,
+) {
+  const rpcSession: RpcSession.RpcSession = {
+    client,
+    initialConfig: Effect.succeed(BASE_SERVER_CONFIG),
+    subscribeServerConfig: (input) => client[WS_METHODS.subscribeServerConfig](input),
+    opened: Effect.void,
+    configChanges: Stream.succeed(BASE_SERVER_CONFIG),
+    ready: Effect.void,
+    probe: Effect.void,
+    inboundFrames: Effect.succeed(0),
+    awaitingReply: Effect.succeed(false),
+    closed: Effect.never,
+  };
+  const supervisorState = yield* SubscriptionRef.make(CONNECTED_STATE);
+  const supervisorSession = yield* SubscriptionRef.make(Option.some(rpcSession));
+  const supervisor = EnvironmentSupervisor.EnvironmentSupervisor.of({
+    target: TARGET,
+    state: supervisorState,
+    session: supervisorSession,
+    prepared: yield* SubscriptionRef.make<Option.Option<PreparedConnection>>(Option.none()),
+    connect: Effect.void,
+    disconnect: Effect.void,
+    retryNow: Effect.void,
+  } satisfies EnvironmentSupervisor.EnvironmentSupervisor["Service"]);
+  const entries = yield* SubscriptionRef.make<ReadonlyMap<EnvironmentId, ConnectionCatalogEntry>>(
+    new Map([[ENV_ID, { target: TARGET, profile: Option.none(), enabled: true }]]),
+  );
+  const run: EnvironmentRegistry.EnvironmentRegistry["Service"]["run"] = (_environmentId, effect) =>
+    Effect.provideService(effect, EnvironmentSupervisor.EnvironmentSupervisor, supervisor);
+  const runStream: EnvironmentRegistry.EnvironmentRegistry["Service"]["runStream"] = (
+    _environmentId,
+    stream,
+  ) => Stream.provideService(stream, EnvironmentSupervisor.EnvironmentSupervisor, supervisor);
+  const followStream: EnvironmentRegistry.EnvironmentRegistry["Service"]["followStream"] = (
+    _environmentId,
+    stream,
+  ) => Stream.provideService(stream, EnvironmentSupervisor.EnvironmentSupervisor, supervisor);
+  const environmentRegistry = EnvironmentRegistry.EnvironmentRegistry.of({
+    entries,
+    run,
+    runStream,
+    followStream,
+    stateChanges: () => SubscriptionRef.changes(supervisorState),
+  } as unknown as EnvironmentRegistry.EnvironmentRegistry["Service"]);
+  const runtime = Atom.runtime(
+    Layer.mergeAll(
+      Layer.succeed(EnvironmentRegistry.EnvironmentRegistry, environmentRegistry),
+      Layer.succeed(Persistence.EnvironmentCacheStore, NOOP_CACHE_STORE),
+      Layer.succeed(EnvironmentQueryStore, null),
+    ),
+  );
+  const registry = yield* Effect.acquireRelease(Effect.sync(AtomRegistry.make), (reg) =>
+    Effect.sync(() => reg.dispose()),
+  );
+  return { runtime, registry, supervisor };
+});
+
+const readAtomValue = <A, E>(
+  registry: AtomRegistry.AtomRegistry,
+  atom: Atom.Atom<AsyncResult.AsyncResult<A, E>>,
+) => AtomRegistry.getResult(registry, atom, { suspendOnWaiting: true });
+
+const readStreamAtomValue = <A, E>(
+  registry: AtomRegistry.AtomRegistry,
+  atom: Atom.Atom<AsyncResult.AsyncResult<A, E>>,
+) => AtomRegistry.getResult(registry, atom);
+
+const measureLifecycleSubscriptionsOnConnect = Effect.fn(
+  "WireEfficiency.measureLifecycleSubscriptionsOnConnect",
+)(function* () {
+  let lifecycleSubscriptions = 0;
+  const events: ReadonlyArray<ServerLifecycleStreamEvent> = [
+    {
+      version: 1,
+      sequence: 1,
+      type: "welcome",
+      payload: {
+        environment: BASE_SERVER_CONFIG.environment,
+        cwd: "/workspace/wire-efficiency",
+        projectName: "wire-efficiency",
+      },
+    },
+    {
+      version: 1,
+      sequence: 2,
+      type: "ready",
+      payload: {
+        at: "2026-06-20T00:00:00.000Z",
+        environment: BASE_SERVER_CONFIG.environment,
+        updateOutcome: {
+          id: "update-1",
+          fromVersion: "0.0.1",
+          targetVersion: "0.0.2",
+          status: "committed",
+        },
+      },
+    },
+  ];
+  const client = {
+    [WS_METHODS.subscribeServerLifecycle]: () =>
+      Stream.unwrap(
+        Effect.sync(() => {
+          lifecycleSubscriptions += 1;
+          return Stream.concat(Stream.fromIterable(events), Stream.never);
+        }),
+      ),
+  } as unknown as WsRpcProtocolClient;
+
+  const { runtime, registry } = yield* makeRpcRuntime(client);
+  const initialConfigAtom = Atom.make<ServerConfigType | null>(BASE_SERVER_CONFIG);
+  const serverAtoms = createServerEnvironmentAtoms(runtime, {
+    initialConfigValueAtom: () => initialConfigAtom,
+  });
+
+  const welcomeAtom = serverAtoms.welcome({ environmentId: ENV_ID, input: {} });
+  const updateOutcomeAtom = serverAtoms.updateOutcome({ environmentId: ENV_ID, input: {} });
+
+  const unmounts = [registry.mount(welcomeAtom), registry.mount(updateOutcomeAtom)];
+  yield* Effect.addFinalizer(() => Effect.sync(() => unmounts.forEach((unmount) => unmount())));
+
+  const [welcome, outcome] = yield* Effect.all([
+    readStreamAtomValue(registry, welcomeAtom),
+    readStreamAtomValue(registry, updateOutcomeAtom),
+  ]);
+  expect(welcome?.projectName).toBe("wire-efficiency");
+  expect(outcome.id).toBe("update-1");
+
+  return lifecycleSubscriptions;
+});
+
+const measureDiffPatchRefetchesOnUnchangedPreview = Effect.fn(
+  "WireEfficiency.measureDiffPatchRefetchesOnUnchangedPreview",
+)(function* () {
+  let now = 0;
+  using _now = vi.spyOn(Date, "now").mockImplementation(() => now);
+  const filePaths = Array.from({ length: 5 }, (_, index) => `src/module-${index}.ts`);
+  let previewReads = 0;
+  let patchReads = 0;
+
+  const client = {
+    [WS_METHODS.reviewGetDiffPreview]: (input: ReviewDiffPreviewInput) =>
+      Effect.sync(() => {
+        if (input.file) {
+          patchReads += 1;
+        } else {
+          previewReads += 1;
+        }
+        return {
+          cwd: input.cwd,
+          generatedAt: DateTime.makeUnsafe(previewReads),
+          sources: [
+            {
+              id: "working-tree",
+              kind: "working-tree" as const,
+              title: "Uncommitted",
+              baseRef: "HEAD",
+              headRef: null,
+              diff: input.file ? `--- a/${input.file.path}\n+++ b/${input.file.path}\n+ok\n` : "",
+              diffHash: "unchanged-working-tree-hash",
+              truncated: false,
+              patchesDeferred: input.file === undefined,
+              files: filePaths.map((path) => ({
+                path,
+                previousPath: null,
+                additions: 1,
+                deletions: 0,
+              })),
+            },
+          ],
+        };
+      }),
+  } as unknown as WsRpcProtocolClient;
+
+  const { runtime, registry } = yield* makeRpcRuntime(client);
+  const review = createReviewEnvironmentAtoms(runtime);
+  const previewInput = {
+    cwd: "/workspace/wire-efficiency",
+    sourceKind: "working-tree",
+    metadataOnly: true,
+  } as const;
+  const previewAtom = review.diffPreview({ environmentId: ENV_ID, input: previewInput });
+  const patchAtoms = filePaths.map((path) =>
+    review.diffFilePatch({
+      environmentId: ENV_ID,
+      input: {
+        request: {
+          cwd: "/workspace/wire-efficiency",
+          sourceKind: "working-tree",
+          file: { sourceKind: "working-tree", path, previousPath: null },
+        },
+        cacheKey: path,
+        preview: previewInput,
+      },
+    }),
+  );
+
+  const unmounts = [registry.mount(previewAtom)];
+  yield* Effect.addFinalizer(() => Effect.sync(() => unmounts.forEach((unmount) => unmount())));
+
+  const initialPreview = yield* readAtomValue(registry, previewAtom);
+  unmounts.push(...patchAtoms.map((atom) => registry.mount(atom)));
+  yield* Effect.forEach(patchAtoms, (atom) => readAtomValue(registry, atom));
+  expect(patchReads).toBe(filePaths.length);
+
+  now = 1_000;
+  const patchReadsBeforeRefresh = patchReads;
+  registry.refresh(previewAtom);
+  const refreshedPreview = yield* readAtomValue(registry, previewAtom);
+  expect(refreshedPreview.generatedAt).not.toEqual(initialPreview.generatedAt);
+  expect(refreshedPreview.sources[0]?.diffHash).toBe(initialPreview.sources[0]?.diffHash);
+  yield* Effect.forEach(patchAtoms, (atom) => readAtomValue(registry, atom));
+
+  return patchReads - patchReadsBeforeRefresh;
+});
+
+function makeRichCommandProjection(): OrchestrationV2ThreadProjection {
+  const scopeId = CheckpointScopeId.make("scope-root");
+  const checkpointId = CheckpointId.make("cp-1");
+  const sessionId = ProviderSessionId.make("session-1");
+  const providerInstanceId = ProviderInstanceId.make("codex");
+  const nodeId = NodeId.make("node-root");
+
+  const checkpointScope: OrchestrationV2CheckpointScope = {
+    id: scopeId,
+    threadId: v2ThreadId,
+    runId: null,
+    nodeId,
+    parentScopeId: null,
+    providerThreadId: null,
+    kind: "root_run",
+    ordinalWithinParent: 0,
+    advancesAppRunCount: true,
+    cwd: "/workspace/wire-efficiency",
+    createdAt: v2Now,
+  };
+  const checkpoint: OrchestrationV2Checkpoint = {
+    id: checkpointId,
+    threadId: v2ThreadId,
+    scopeId,
+    runId: null,
+    nodeId,
+    parentCheckpointId: null,
+    ordinalWithinScope: 1,
+    appRunOrdinal: 1,
+    ref: CheckpointRef.make("refs/supaterm/checkpoints/cp-1"),
+    status: "ready",
+    files: Array.from({ length: 12 }, (_, index) => ({
+      path: `src/changed-${index}.ts`,
+      kind: "modified" as const,
+      additions: 12,
+      deletions: 4,
+    })),
+    capturedAt: v2Now,
+  };
+  const capabilities: OrchestrationV2ProviderCapabilities = {
+    sessions: {
+      supportsMultipleProviderThreadsPerSession: false,
+      supportsModelSwitchInSession: false,
+      supportsProviderSwitchingViaHandoff: true,
+      supportsRuntimeModeSwitchInSession: false,
+      pendingRequestsSurviveRestart: false,
+    },
+    threads: {
+      canCreateEmptyThread: true,
+      canReadThreadSnapshot: false,
+      canRollbackThread: true,
+      canForkThread: false,
+      canForkFromTurn: false,
+      canForkFromSubagentThread: false,
+      exposesNativeThreadId: true,
+      forkWhileSourceActive: "none",
+    },
+    turns: {
+      exposesNativeTurnId: false,
+      emitsTurnStarted: true,
+      emitsTurnCompleted: true,
+      supportsInterrupt: true,
+      supportsActiveSteering: false,
+      supportsSteeringByInterruptRestart: true,
+      supportsQueuedMessages: true,
+      terminalStatusQuality: "strong",
+    },
+    streaming: {
+      streamsAssistantText: true,
+      streamsReasoning: true,
+      streamsToolOutput: true,
+      streamsPlanText: false,
+      emitsMessageCompleted: true,
+    },
+    tools: {
+      exposesToolItemIds: true,
+      emitsToolStarted: true,
+      emitsToolCompleted: true,
+      emitsToolOutput: true,
+      supportsMcpTools: false,
+      supportsDynamicToolCallbacks: false,
+    },
+    approvals: {
+      supportsCommandApproval: true,
+      supportsFileReadApproval: true,
+      supportsFileChangeApproval: true,
+      supportsApplyPatchApproval: false,
+      approvalsHaveNativeRequestIds: false,
+      approvalCallbacksAreLiveOnly: true,
+      approvalsCanOriginateFromSubagents: false,
+    },
+    planning: {
+      emitsPlanUpdated: true,
+      emitsTodoList: true,
+      emitsProposedPlan: false,
+      supportsStructuredQuestions: true,
+      planDeltasHaveItemIds: false,
+    },
+    subagents: {
+      supportsSubagents: false,
+      exposesSubagentThreadIds: false,
+      emitsSubagentLifecycle: false,
+      canWaitForSubagents: false,
+      canCloseSubagents: false,
+      canForkSubagentThread: false,
+    },
+    context: {
+      acceptsSystemContext: false,
+      acceptsDeveloperContext: false,
+      acceptsSyntheticUserContext: true,
+      canGenerateSummaries: true,
+      canConsumeHandoffSummaries: true,
+      supportsDeltaHandoff: true,
+      supportsFullThreadHandoff: true,
+      maxRecommendedHandoffChars: null,
+    },
+    checkpointing: {
+      appCanCheckpointFilesystem: true,
+      supportsNestedCheckpointScopes: true,
+      providerCanRollbackConversation: true,
+      providerRollbackReturnsSnapshot: true,
+      providerCanReadConversationSnapshot: false,
+    },
+    identity: {
+      nativeThreadIds: "strong",
+      nativeTurnIds: "weak",
+      nativeItemIds: "weak",
+      nativeRequestIds: "weak",
+    },
+    runtimePolicy: { enforcement: "native" },
+  };
+  const providerSession: OrchestrationV2ProviderSession = {
+    id: sessionId,
+    driver: ProviderDriverKind.make("codex"),
+    providerInstanceId,
+    status: "ready",
+    cwd: "/workspace/wire-efficiency",
+    model: "gpt-5.4",
+    capabilities,
+    extensionStatuses: [],
+    createdAt: v2Now,
+    updatedAt: v2Now,
+    lastError: null,
+  };
+
+  return {
+    ...v2Projection,
+    providerSessions: [providerSession],
+    checkpointScopes: [checkpointScope],
+    checkpoints: [checkpoint],
+  };
+}
+
+const measureCommandProjectionPrefetches = Effect.fn(
+  "WireEfficiency.measureCommandProjectionPrefetches",
+)(function* () {
+  const fullProjection = makeRichCommandProjection();
+  let projectionPrefetches = 0;
+  const dispatched: OrchestrationV2Command[] = [];
+
+  const client = {
+    [ORCHESTRATION_V2_WS_METHODS.getThreadProjection]: (
+      input: OrchestrationV2GetThreadProjectionInput,
+    ) =>
+      Effect.sync(() => {
+        if (
+          input.fields === undefined ||
+          input.fields.includes("messages") ||
+          input.fields.includes("turnItems") ||
+          (input.fields.includes("checkpoints") && !input.omitCheckpointFiles)
+        )
+          projectionPrefetches += 1;
+        return fullProjection;
+      }),
+    [ORCHESTRATION_V2_WS_METHODS.dispatchCommand]: (command: OrchestrationV2Command) =>
+      Effect.sync(() => {
+        dispatched.push(command);
+        return { sequence: dispatched.length };
+      }),
+  } as unknown as WsRpcProtocolClient;
+
+  const { supervisor } = yield* makeRpcRuntime(client);
+  yield* stopThreadSession({
+    commandId: CommandId.make("cmd-stop-session"),
+    threadId: v2ThreadId,
+  }).pipe(
+    Effect.provideService(EnvironmentSupervisor.EnvironmentSupervisor, supervisor),
+    Effect.provide(layerTestRandom),
+  );
+  yield* revertThreadCheckpoint({
+    commandId: CommandId.make("cmd-revert-checkpoint"),
+    threadId: v2ThreadId,
+    turnCount: 1,
+  }).pipe(
+    Effect.provideService(EnvironmentSupervisor.EnvironmentSupervisor, supervisor),
+    Effect.provide(layerTestRandom),
+  );
+
+  expect(dispatched.map((cmd) => cmd.type)).toEqual([
+    "provider-session.detach",
+    "checkpoint.rollback",
+  ]);
+  return projectionPrefetches;
+});
+
+type SocketEventType = "open" | "message" | "close" | "error";
+type SocketEvent = {
+  readonly code?: number;
+  readonly data?: unknown;
+  readonly reason?: string;
+  readonly type: SocketEventType;
+};
+type SocketListener = (event: SocketEvent) => void;
+
+interface RecordedSocketFrame {
+  readonly raw: string | Uint8Array;
+  readonly byteLength: number;
+}
+
+class MeasuringTestWebSocket {
+  static readonly CONNECTING = 0;
+  static readonly OPEN = 1;
+  static readonly CLOSING = 2;
+  static readonly CLOSED = 3;
+
+  readyState = MeasuringTestWebSocket.CONNECTING;
+  readonly sent: RecordedSocketFrame[] = [];
+  readonly url: string;
+  readonly sentChanges: Queue.Queue<void>;
+  private readonly listeners = new Map<SocketEventType, Set<SocketListener>>();
+
+  constructor(url: string, sentChanges: Queue.Queue<void>) {
+    this.url = url;
+    this.sentChanges = sentChanges;
+  }
+
+  addEventListener(type: SocketEventType, listener: SocketListener) {
+    const listeners = this.listeners.get(type) ?? new Set<SocketListener>();
+    listeners.add(listener);
+    this.listeners.set(type, listeners);
+  }
+
+  removeEventListener(type: SocketEventType, listener: SocketListener) {
+    this.listeners.get(type)?.delete(listener);
+  }
+
+  send(data: string | Uint8Array | ArrayBuffer) {
+    if (typeof data === "string") {
+      this.sent.push({ raw: data, byteLength: utf8Bytes(data) });
+    } else if (data instanceof Uint8Array) {
+      this.sent.push({ raw: data, byteLength: data.byteLength });
+    } else {
+      const bytes = new Uint8Array(data);
+      this.sent.push({ raw: bytes, byteLength: bytes.byteLength });
+    }
+    Queue.offerUnsafe(this.sentChanges, undefined);
+  }
+
+  close(code = 1000, reason = "") {
+    if (this.readyState === MeasuringTestWebSocket.CLOSED) return;
+    this.readyState = MeasuringTestWebSocket.CLOSED;
+    this.emit("close", { code, reason, type: "close" });
+  }
+
+  open() {
+    this.readyState = MeasuringTestWebSocket.OPEN;
+    this.emit("open", { type: "open" });
+  }
+
+  serverMessage(data: string) {
+    this.emit("message", { data, type: "message" });
+  }
+
+  private emit(type: SocketEventType, event: SocketEvent) {
+    for (const listener of this.listeners.get(type) ?? []) {
+      listener(event);
+    }
+  }
+}
+
+const awaitSocketRequest = Effect.fn("WireEfficiency.awaitSocketRequest")(function* (
+  socket: MeasuringTestWebSocket,
+  tag: string,
+) {
+  for (;;) {
+    for (const frame of socket.sent) {
+      if (typeof frame.raw !== "string") continue;
+      const decoded = decodeJson(frame.raw);
+      if (isRpcRequest(decoded) && decoded.tag === tag) {
+        return decoded;
+      }
+    }
+    yield* Queue.take(socket.sentChanges);
+  }
+});
+
+const measureClientStreamAcks = Effect.fn("WireEfficiency.measureClientStreamAcks")(function* () {
+  const sentChanges = yield* Queue.unbounded<void>();
+  const socketsQueue = yield* Queue.unbounded<MeasuringTestWebSocket>();
+  const layerConstructor = Layer.succeed(Socket.WebSocketConstructor, (url) => {
+    const socket = new MeasuringTestWebSocket(url, sentChanges);
+    Queue.offerUnsafe(socketsQueue, socket);
+    return socket as unknown as globalThis.WebSocket;
+  });
+  const factory = yield* RpcSession.RpcSessionFactory.pipe(
+    Effect.provide(RpcSession.layer({ hostPressure: true }).pipe(Layer.provide(layerConstructor))),
+  );
+  const opening = yield* Effect.forkChild(
+    factory.connect({ ...PREPARED, connectionMethod: "relay" }),
+  );
+  const socket = yield* Queue.take(socketsQueue);
+  socket.open();
+  const session = yield* Fiber.join(opening);
+
+  const configRequest = yield* awaitSocketRequest(socket, WS_METHODS.subscribeServerConfig);
+  socket.serverMessage(
+    encodeJson({
+      _tag: "Chunk",
+      requestId: configRequest.id,
+      values: [{ version: 1, type: "snapshot", config: ENCODED_SERVER_CONFIG }],
+    }),
+  );
+  yield* session.ready;
+  expect(configRequest.payload).toMatchObject({ hostPressure: true });
+  const pressure = { ...CALM_HOST_PRESSURE, cpu: "elevated" as const };
+  const advertisement = {
+    relayEndpoint: `https://${"11".repeat(16)}.${"22".repeat(16)}.relay.supaterm.alt/`,
+    relayUrl: "wss://custom.example.test",
+  };
+  socket.serverMessage(
+    encodeJson({
+      _tag: "Chunk",
+      requestId: configRequest.id,
+      values: [
+        { version: 1, type: "relayAdvertisementUpdated", payload: advertisement },
+        { version: 1, type: "hostPressureUpdated", payload: pressure },
+      ],
+    }),
+  );
+  const latest = yield* session.configChanges.pipe(
+    Stream.filter((config) => config.hostPressure?.cpu === "elevated"),
+    Stream.runHead,
+  );
+  expect(Option.getOrThrow(latest).environment).toMatchObject(advertisement);
+  for (let index = 0; index < 3; index++) {
+    const replay = yield* session
+      .subscribeServerConfig({ hostPressure: true })
+      .pipe(Stream.take(2), Stream.runCollect);
+    expect(replay).toMatchObject([
+      { type: "snapshot", config: { environment: advertisement } },
+      { type: "hostPressureUpdated", payload: pressure },
+    ]);
+  }
+  const configRequests = socket.sent.filter(({ raw }) => {
+    if (typeof raw !== "string") return false;
+    const frame = decodeJson(raw);
+    return isRpcRequest(frame) && frame.tag === WS_METHODS.subscribeServerConfig;
+  }).length;
+
+  const received = yield* Queue.unbounded<number>();
+  const streamFiber = yield* session.client[WS_METHODS.pullRequestsSubscribeRefreshes]({}).pipe(
+    Stream.runForEach((value) => Queue.offer(received, value as number)),
+    Effect.forkChild,
+  );
+  const streamRequest = yield* awaitSocketRequest(
+    socket,
+    WS_METHODS.pullRequestsSubscribeRefreshes,
+  );
+  const sentIndexBeforeChunks = socket.sent.length;
+
+  for (let index = 1; index <= 50; index += 1) {
+    socket.serverMessage(
+      encodeJson({
+        _tag: "Chunk",
+        requestId: streamRequest.id,
+        values: [index],
+      }),
+    );
+    const value = yield* Queue.take(received);
+    expect(value).toBe(index);
+  }
+  socket.serverMessage(
+    encodeJson({
+      _tag: "Exit",
+      requestId: streamRequest.id,
+      exit: { _tag: "Success", value: null },
+    }),
+  );
+  yield* Fiber.join(streamFiber);
+
+  let ackFrames = 0;
+  let ackPayloadBytes = 0;
+  for (const frame of socket.sent.slice(sentIndexBeforeChunks)) {
+    if (typeof frame.raw !== "string") continue;
+    const parsed = decodeJson(frame.raw) as {
+      readonly _tag?: string;
+      readonly requestId?: unknown;
+    };
+    if (parsed._tag === "Ack" && parsed.requestId === streamRequest.id) {
+      ackFrames += 1;
+      ackPayloadBytes += frame.byteLength;
+    }
+  }
+  expect(ackFrames).toBeGreaterThan(0);
+  return { ackFrames, ackPayloadBytes, configRequests };
+});
+
+const measureThreadVisitDispatchesPer60sStream = Effect.fn(
+  "WireEfficiency.measureThreadVisitDispatchesPer60sStream",
+)(function* () {
+  vi.useFakeTimers({ now: Date.UTC(2026, 5, 20, 0, 0, 0) });
+  const threadId = ThreadId.make("thread-wire-efficiency-visits");
+  const ref = { environmentId: ENV_ID, threadId };
+  const atSeconds = (seconds: number) =>
+    seconds < 60
+      ? `2026-06-20T00:00:${String(seconds).padStart(2, "0")}.000Z`
+      : `2026-06-20T00:01:${String(seconds - 60).padStart(2, "0")}.000Z`;
+  const shellAtom = Atom.make<{
+    readonly environmentId: EnvironmentId;
+    readonly id: ThreadId;
+    readonly updatedAt: string;
+    readonly lastVisitedAt: string | null;
+    readonly latestRun: { readonly completedAt: string | null } | null;
+  } | null>({
+    environmentId: ENV_ID,
+    id: threadId,
+    updatedAt: atSeconds(0),
+    lastVisitedAt: null,
+    latestRun: { completedAt: null },
+  });
+  const sessionGenerationAtom = Atom.make(1);
+  const dispatches: Array<VisitThreadInput> = [];
+  const visitQueue = yield* Queue.unbounded<VisitThreadInput>();
+  const tracker = createThreadVisitTracker({
+    threadShellAtom: () => shellAtom,
+    sessionGenerationAtom: () => sessionGenerationAtom,
+    visit: {
+      label: "wire-efficiency-visit",
+      run: (_registry, value) =>
+        Effect.sync(() => {
+          dispatches.push(value.input);
+        }).pipe(Effect.andThen(Queue.offer(visitQueue, value.input))),
+    },
+  });
+  const registry = AtomRegistry.make();
+  const unmount = registry.mount(tracker(ref));
+  return yield* Effect.gen(function* () {
+    const initialVisit = yield* Queue.take(visitQueue);
+    expect(initialVisit.opened).toBe(true);
+    expect(initialVisit.visitedAt).toBe(atSeconds(0));
+    yield* Effect.promise(() => vi.advanceTimersByTimeAsync(0));
+
+    for (let seconds = 5; seconds <= 60; seconds += 5) {
+      yield* Effect.promise(() => vi.advanceTimersByTimeAsync(5_000));
+      const latestRecorded = dispatches.at(-1)?.visitedAt ?? null;
+      expect(latestRecorded).not.toBeNull();
+      registry.set(shellAtom, {
+        environmentId: ENV_ID,
+        id: threadId,
+        updatedAt: atSeconds(seconds),
+        lastVisitedAt: latestRecorded,
+        latestRun: { completedAt: null },
+      });
+      yield* Effect.promise(() => vi.advanceTimersByTimeAsync(0));
+    }
+
+    return dispatches.length;
+  }).pipe(
+    Effect.ensuring(
+      Effect.sync(() => {
+        unmount();
+        registry.dispose();
+        vi.useRealTimers();
+      }),
+    ),
+  );
+});
+
+const measurePullRequestUnrelatedRefreshRefetches = Effect.fn(
+  "WireEfficiency.measurePullRequestUnrelatedRefreshRefetches",
+)(function* () {
+  const prNumbers = [101, 102, 103, 104] as const;
+  const readsByNumber = new Map<number, number>(prNumbers.map((n) => [n, 0]));
+  const pr101Refreshed = yield* Deferred.make<void>();
+  const refreshQueue = yield* Queue.unbounded<PullRequestRefreshSignal>();
+  let subscribedWithScoped = false;
+
+  const makeSummary = (number: number): PullRequestSummary => ({
+    provider: SourceControlProviderKind.make("github"),
+    projectId: PROJECT_ID,
+    repository: "example/supaterm",
+    number,
+    title: `PR #${number}`,
+    url: `https://github.com/example/supaterm/pull/${number}`,
+    state: "open",
+    headBranch: `feat/pr-${number}`,
+    baseBranch: "main",
+    updatedAt: "2026-06-20T00:00:00.000Z",
+    observedAt: 1_000,
+  });
+
+  const client = {
+    [WS_METHODS.pullRequestsSummary]: (input: PullRequestRef) =>
+      Effect.gen(function* () {
+        const nextCount = (readsByNumber.get(input.number) ?? 0) + 1;
+        readsByNumber.set(input.number, nextCount);
+        if (input.number === 101 && nextCount >= 2) {
+          yield* Deferred.succeed(pr101Refreshed, undefined);
+        }
+        return makeSummary(input.number);
+      }),
+    [WS_METHODS.pullRequestsSubscribeRefreshes]: (input: PullRequestSubscribeRefreshesInput) => {
+      subscribedWithScoped = input.scoped === true;
+      return Stream.fromQueue(refreshQueue);
+    },
+  } as unknown as WsRpcProtocolClient;
+
+  const { runtime, registry } = yield* makeRpcRuntime(client);
+  const linkedSummaries = createLinkedPullRequestSummaryAtomFamily(runtime);
+  const refs = prNumbers.map((number): PullRequestRef => ({
+    projectId: PROJECT_ID,
+    repository: "example/supaterm",
+    number,
+  }));
+  const atoms = refs.map((input) => linkedSummaries({ environmentId: ENV_ID, input }));
+  const unmounts = atoms.map((atom) => registry.mount(atom));
+  yield* Effect.addFinalizer(() => Effect.sync(() => unmounts.forEach((unmount) => unmount())));
+
+  yield* Effect.forEach(atoms, (atom) => readAtomValue(registry, atom));
+  for (const number of prNumbers) {
+    expect(readsByNumber.get(number)).toBe(1);
+  }
+
+  yield* Queue.offer(
+    refreshQueue,
+    subscribedWithScoped
+      ? {
+          revision: 1,
+          streamId: "wire-efficiency-stream",
+          scope: {
+            projectId: PROJECT_ID,
+            projectIds: [PROJECT_ID],
+            repositories: [{ host: "github.com", repository: "example/supaterm" }],
+            reference: refs[0],
+          },
+          reason: "mutation",
+        }
+      : 1,
+  );
+
+  yield* Deferred.await(pr101Refreshed);
+  yield* Effect.forEach(atoms, (atom) => readAtomValue(registry, atom));
+
+  return (
+    readsByNumber.get(102)! - 1 + (readsByNumber.get(103)! - 1) + (readsByNumber.get(104)! - 1)
+  );
+});
+
+describe("client wire efficiency benchmark", () => {
+  it.effect("measures client wire efficiency metrics and enforces regression ceilings", () =>
+    Effect.gen(function* () {
+      const lifecycleSubscriptions = yield* measureLifecycleSubscriptionsOnConnect().pipe(
+        Effect.scoped,
+      );
+      const diffPatchRefetches = yield* measureDiffPatchRefetchesOnUnchangedPreview().pipe(
+        Effect.scoped,
+      );
+      const unboundedPrefetches = yield* measureCommandProjectionPrefetches().pipe(Effect.scoped);
+      const { ackFrames, ackPayloadBytes, configRequests } = yield* measureClientStreamAcks().pipe(
+        Effect.scoped,
+      );
+      const visitDispatches = yield* measureThreadVisitDispatchesPer60sStream();
+      const unrelatedPrRefetches = yield* measurePullRequestUnrelatedRefreshRefetches().pipe(
+        Effect.scoped,
+      );
+
+      const metrics: ReadonlyArray<ClientWireEfficiencyMetric> = [
+        {
+          id: "relay-config-subscriptions",
+          label: "Config subscriptions for relay and machine pressure replay",
+          unit: "count",
+          observed: configRequests,
+          ceiling: CLIENT_WIRE_CEILINGS["relay-config-subscriptions"],
+        },
+        {
+          id: "lifecycle-subscriptions-on-connect",
+          label: "Lifecycle streams opened on connect",
+          unit: "count",
+          observed: lifecycleSubscriptions,
+          ceiling: CLIENT_WIRE_CEILINGS["lifecycle-subscriptions-on-connect"],
+        },
+        {
+          id: "diff-patch-refetches-on-unchanged-preview",
+          label: "Diff file patches refetched on unchanged preview",
+          unit: "count",
+          observed: diffPatchRefetches,
+          ceiling: CLIENT_WIRE_CEILINGS["diff-patch-refetches-on-unchanged-preview"],
+        },
+        {
+          id: "command-heavy-projection-prefetches",
+          label: "Commands fetching transcript or checkpoint files",
+          unit: "count",
+          observed: unboundedPrefetches,
+          ceiling: CLIENT_WIRE_CEILINGS["command-heavy-projection-prefetches"],
+        },
+        {
+          id: "ws-client-acks-per-50-chunks",
+          label: "Client WS Ack frames per 50 stream chunks",
+          unit: "count",
+          observed: ackFrames,
+          ceiling: CLIENT_WIRE_CEILINGS["ws-client-acks-per-50-chunks"],
+        },
+        {
+          id: "ws-client-ack-payload-bytes-per-50-chunks",
+          label: "Client WS Ack payload bytes per 50 stream chunks",
+          unit: "bytes",
+          observed: ackPayloadBytes,
+          ceiling: CLIENT_WIRE_CEILINGS["ws-client-ack-payload-bytes-per-50-chunks"],
+        },
+        {
+          id: "thread-visit-dispatches-per-60s-stream",
+          label: "Thread visit dispatches over 60s streaming turn",
+          unit: "count",
+          observed: visitDispatches,
+          ceiling: CLIENT_WIRE_CEILINGS["thread-visit-dispatches-per-60s-stream"],
+        },
+        {
+          id: "pr-unrelated-refresh-refetches",
+          label: "Unrelated PR summaries refetched on single-PR refresh",
+          unit: "count",
+          observed: unrelatedPrRefetches,
+          ceiling: CLIENT_WIRE_CEILINGS["pr-unrelated-refresh-refetches"],
+        },
+      ];
+
+      const result: ClientWireEfficiencyResult = { schemaVersion: 1, metrics };
+      emitClientWireReport(result);
+
+      for (const metric of metrics) {
+        expect(metric.observed, metric.id).toBeLessThanOrEqual(metric.ceiling);
+      }
+    }),
+  );
+});

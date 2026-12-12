@@ -336,7 +336,10 @@ export const rpcClient = Effect.fn("scenario.rpcClient")(function* (home: string
 declare global {
   interface Window {
     /** Calls `listener` with each whole text frame `socket` receives, its parts joined. */
-    readSocketFrames: (socket: WebSocket, listener: (frame: string) => void) => void;
+    readSocketFrames: (
+      socket: WebSocket,
+      listener: (frame: string, event: MessageEvent) => void,
+    ) => void;
   }
 }
 
@@ -352,7 +355,7 @@ function installSocketFrameReader(partPrefix: string) {
       }
       const frame = pending + event.data;
       pending = "";
-      listener(frame);
+      listener(frame, event);
     });
   };
 }

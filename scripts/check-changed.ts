@@ -17,15 +17,11 @@ import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
 import { vitePlusCommand } from "./check-changed-command.ts";
-import { affectedPackages, readWorkspace } from "./lib/changed-packages.ts";
+import { affectedChecks, readWorkspace } from "./lib/changed-packages.ts";
 
 const root = NodePath.resolve(import.meta.dirname, "..");
 // CI's lint and knip also read Astro components' frontmatter.
 const CODE = /\.(?:[cm]?[jt]sx?|astro)$/;
-
-// Mirrors the mobile_native_changes gate in .github/workflows/ci.yml.
-const MOBILE_NATIVE =
-  /^apps\/mobile\/.*\.(swift|kt|kts)$|^apps\/mobile\/(\.swiftlint\.yml|detekt\.yml|\.editorconfig|Brewfile)$|^scripts\/mobile-native-static-check\.ts$|^package\.json$|^\.github\/workflows\/ci\.yml$/;
 
 // quotePath=false keeps non-ASCII paths as real paths instead of quoted escapes.
 const gitOutput = (...args: Array<string>) =>
@@ -207,7 +203,7 @@ if (cached?.key === key) {
 const present = files.filter((file) => NodeFS.existsSync(NodePath.join(root, file)));
 const code = present.filter((file) => CODE.test(file));
 const packages = readWorkspace(root);
-const { affected, everything } = affectedPackages(files, packages);
+const { affected, everything, jobs } = affectedChecks(files, packages);
 
 // Changed test files, and the test files beside a changed source file
 // (foo.ts -> foo.test.ts, foo.browser.test.tsx). Vitest's import-graph
@@ -532,11 +528,10 @@ if (results.some((result) => result.outcome === "TIMEOUT")) {
   );
 }
 const ciOnly = [
-  "full test suites",
   "build",
-  "rust",
-  "release smoke",
-  ...(files.some((file) => MOBILE_NATIVE.test(file)) ? ["mobile native lint"] : []),
+  ...Object.entries(jobs)
+    .filter(([, selected]) => selected === true)
+    .map(([name]) => name.replaceAll("_", " ")),
 ];
 summary.push(`  CI also runs: ${ciOnly.join(", ")}`);
 if (!runPatchCheck) summary.push("  unused patch check skipped: no dependency files changed");

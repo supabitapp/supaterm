@@ -1,3 +1,4 @@
+import { perfProbe } from "./features/development/perf-probe-hooks";
 import { installComposerAttachmentUploads } from "./state/composer-attachment-uploads";
 import { installThreadOutboxDelivery } from "./state/threadOutboxDelivery";
 import { installOfflineEnvironmentMemory } from "./state/presentation";
@@ -295,7 +296,13 @@ function AppContent() {
       <SplashScreenCoordinator />
       <SubscriptionUsageCoordinator />
       <UsageSpendingCoordinator />
-      <GestureHandlerRootView className="flex-1" onTouchStart={disarmInlineConfirmsOnTouch}>
+      <GestureHandlerRootView
+        className="flex-1"
+        onTouchStart={disarmInlineConfirmsOnTouch}
+        onTouchStartCapture={perfProbe?.touchStart}
+        onTouchEndCapture={perfProbe?.touchEnd}
+        onTouchCancelCapture={perfProbe?.touchEnd}
+      >
         <KeyboardProvider statusBarTranslucent>
           <SafeAreaProvider>
             {Platform.OS === "android" ? (
