@@ -100,7 +100,8 @@ export class RelayAccess extends Context.Service<
   {
     readonly start: Effect.Effect<void, never, Scope.Scope>;
     readonly prepare: Effect.Effect<RelayConnectionInfo, RelayPreparationError>;
-    readonly prepareIroh: Effect.Effect<IrohConnectionInfo, RelayPreparationError>;
+    readonly prepareIroh: Effect.Effect<void, RelayPreparationError>;
+    readonly irohConnection: Effect.Effect<IrohConnectionInfo, RelayPreparationError>;
     readonly status: Stream.Stream<RelayHostStatus>;
     readonly advertisements: Stream.Stream<RelayConnectionInfo | null>;
     readonly advertisement: Effect.Effect<
@@ -312,15 +313,20 @@ const make = Effect.gen(function* () {
     const value = statusOf(settled.value);
     if (value.state === "off" || value.state === "invalid-url" || value.state === "superseded")
       return yield* new RelayPreparationError({ reason: value.state });
-    const prepared = relayAdvertisementFrom(value);
-    if (prepared === null) return yield* new RelayPreparationError({ reason: "unavailable" });
+    const prepared = value.state === "registered" ? relayAdvertisementFrom(value) : null;
+    if (prepared === null || (kind === "words" && prepared.irohRelayUrls === undefined))
+      return yield* new RelayPreparationError({ reason: "unavailable" });
     return prepared;
   });
-  const prepareIroh = Effect.gen(function* () {
-    const prepared = yield* prepare("words");
-    if (prepared.irohRelayUrls === undefined)
+  const irohConnection = Effect.gen(function* () {
+    const { legacy, iroh } = yield* SubscriptionRef.get(state);
+    if (iroh._tag !== "Up" || legacy.relayUrl === undefined)
       return yield* new RelayPreparationError({ reason: "unavailable" });
-    return { ...prepared, irohRelayUrls: prepared.irohRelayUrls };
+    return {
+      relayEndpoint: iroh.address,
+      relayUrl: legacy.relayUrl,
+      irohRelayUrls: iroh.relayUrls,
+    };
   });
   const start = Effect.gen(function* () {
     if (started) return;
@@ -349,7 +355,8 @@ const make = Effect.gen(function* () {
   return RelayAccess.of({
     start,
     prepare: prepare("link"),
-    prepareIroh,
+    prepareIroh: Effect.asVoid(prepare("words")),
+    irohConnection,
     status,
     advertisements: status.pipe(
       Stream.map(relayAdvertisementFrom),

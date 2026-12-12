@@ -256,10 +256,18 @@ it.effect(
             Stream.filter((value) => (value?.irohRelayUrls !== undefined) === expected),
             Stream.runHead,
           );
+        startRelayTransport.mock.calls[0]![0].onStatus?.("registered");
+        yield* awaitState(service, "registered");
         yield* relay(true);
         yield* relay(false);
         expect(yield* advertised).toBe(true);
+        expect(yield* service.prepare).toHaveProperty("relayEndpoint");
+        expect((yield* service.irohConnection.pipe(Effect.flip)).reason).toBe("unavailable");
+        const waiting = yield* service.prepareIroh.pipe(Effect.forkChild);
+        yield* TestClock.adjust("1 second");
+        expect(waiting.pollUnsafe()).toBeUndefined();
         yield* relay(true);
+        yield* Fiber.join(waiting);
         yield* TestClock.adjust("10 seconds");
         expect(yield* advertised).toBe(true);
 
@@ -339,7 +347,8 @@ it.effect("times out registration and permits a later retry over either transpor
       const run = yield* Queue.take(test.irohRuns);
       yield* run.report({ _tag: "Relay", connected: true });
       expect(Option.getOrThrow(yield* Stream.runHead(service.status)).state).toBe("registered");
-      const words = yield* service.prepareIroh;
+      yield* service.prepareIroh;
+      const words = yield* service.irohConnection;
       expect(words.irohRelayUrls).toEqual(DEFAULT_IROH_RELAY_URLS);
       expect(yield* service.prepare).toEqual(words);
 
