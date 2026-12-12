@@ -281,30 +281,30 @@ function HealthSource({ label, health }: { label: string; health: ResourceTeleme
     health.status === "unavailable" &&
     Option.exists(health.lastError, (error) => error.includes("'web' mode"));
   return (
-    <div className="flex items-start justify-between gap-4 border-t border-border/50 py-3 first:border-t-0">
-      <div className="min-w-0">
-        <div className="text-sm font-medium text-foreground">{label}</div>
-        <div className="mt-1 text-2xs leading-relaxed text-muted-foreground/65">
-          {expectedInBrowser
-            ? gt`Available when this page runs inside the desktop app.`
-            : Option.match(health.lastError, {
-                onNone: () => gt`No reported errors`,
-                onSome: (error) => error,
-              })}
-        </div>
+    <div className="border-t border-border/50 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <div className="text-sm font-medium text-foreground wrap-anywhere">{label}</div>
+        <SourceStatusBadge
+          label=""
+          status={health.status}
+          presentation={
+            expectedInBrowser
+              ? {
+                  label: gt`Desktop only`,
+                  tone: "neutral",
+                }
+              : undefined
+          }
+        />
       </div>
-      <SourceStatusBadge
-        label=""
-        status={health.status}
-        presentation={
-          expectedInBrowser
-            ? {
-                label: gt`Desktop only`,
-                tone: "neutral",
-              }
-            : undefined
-        }
-      />
+      <div className="mt-1 text-xs leading-relaxed text-muted-foreground wrap-anywhere">
+        {expectedInBrowser
+          ? gt`Available when this page runs inside the desktop app.`
+          : Option.match(health.lastError, {
+              onNone: () => gt`No reported errors`,
+              onSome: (error) => error,
+            })}
+      </div>
     </div>
   );
 }
@@ -319,13 +319,10 @@ function DetailRow({
   valueClassName?: string | undefined;
 }) {
   return (
-    <div className="flex items-center justify-between gap-4 border-t border-border/50 py-2.5 first:border-t-0">
-      <span className="text-2xs text-muted-foreground/75">{label}</span>
+    <div className="flex items-baseline justify-between gap-4 py-2 text-xs wrap-anywhere">
+      <span className="max-w-1/2 shrink-0 text-muted-foreground">{label}</span>
       <span
-        className={cn(
-          "min-w-0 truncate text-right font-mono text-2xs tabular-nums text-foreground/85",
-          valueClassName,
-        )}
+        className={cn("min-w-0 text-right font-mono tabular-nums text-foreground", valueClassName)}
       >
         {value}
       </span>
@@ -992,13 +989,13 @@ function ResourceTelemetryDiagnosticsBody({
             <SharedTooltipTrigger
               render={
                 <Button
-                  size="icon-micro"
-                  variant="ghost"
+                  size="icon-sm"
+                  variant="ghost-muted"
                   disabled={telemetry.isPending}
                   onClick={telemetry.refresh}
                   aria-label={gt`Refresh resource telemetry`}
                 >
-                  <RefreshIcon size="xs" refreshing={telemetry.isPending} />
+                  <RefreshIcon refreshing={telemetry.isPending} />
                 </Button>
               }
               label={
@@ -1037,7 +1034,7 @@ function ResourceTelemetryDiagnosticsBody({
                 : gt`Sampling every ...`}
             </div>
           </div>
-          <div className="grid grid-cols-2 divide-x divide-y divide-border/55 @min-[36rem]/resources:grid-cols-3">
+          <div className="grid grid-cols-2 @min-[36rem]/resources:grid-cols-3">
             <StatBlock
               label={gt`Current CPU`}
               value={allSupaterm ? `${formatCpuPercent(allSupaterm.currentCpuPercent)}%` : "..."}
@@ -1133,6 +1130,7 @@ function ResourceTelemetryDiagnosticsBody({
 
       <SettingsSection
         title={gt`Host & collection`}
+        className="@container/host"
         icon={<GaugeIcon className="size-4 text-muted-foreground" />}
         headerAction={
           collectorNeedsRetry ? (
@@ -1143,7 +1141,7 @@ function ResourceTelemetryDiagnosticsBody({
           ) : null
         }
       >
-        <div className="grid overflow-hidden rounded-[inherit] md:grid-cols-2 md:divide-x md:divide-border/60">
+        <div className="grid grid-cols-1 overflow-hidden rounded-[inherit] @min-[36rem]/host:grid-cols-2 @min-[36rem]/host:divide-x @min-[36rem]/host:divide-border/60">
           <div className="px-4 py-4 sm:px-5">
             <div className="mb-3 flex items-center gap-2 text-sm font-medium text-foreground">
               <span className="flex size-6 items-center justify-center rounded-md bg-muted/60">
@@ -1212,7 +1210,7 @@ function ResourceTelemetryDiagnosticsBody({
                 <div className="text-sm font-medium text-foreground">
                   <T>Desktop host signals not connected</T>
                 </div>
-                <p className="mt-1.5 max-w-sm text-2xs leading-relaxed text-muted-foreground/70">
+                <p className="mt-1.5 max-w-sm text-xs leading-relaxed text-muted-foreground">
                   <T>
                     Power, idle, lock, and thermal state are supplied by the desktop host. Process
                     telemetry remains fully active in this browser session.
@@ -1221,7 +1219,7 @@ function ResourceTelemetryDiagnosticsBody({
               </div>
             )}
           </div>
-          <div className="border-t border-border/60 px-4 py-4 md:border-t-0 sm:px-5">
+          <div className="border-t border-border/60 px-4 py-4 sm:px-5 @min-[36rem]/host:border-t-0">
             <div className="mb-3 flex items-center gap-2 text-sm font-medium text-foreground">
               <span className="flex size-6 items-center justify-center rounded-md bg-muted/60">
                 <GaugeIcon className="size-3.5" />
@@ -1278,13 +1276,13 @@ function ResourceTelemetryDiagnosticsBody({
           <div className="flex items-center gap-2">
             <HistoryWindowSelector selectedWindowMs={windowMs} onSelect={setWindowMs} />
             <Button
-              size="icon-micro"
-              variant="ghost"
+              size="icon-sm"
+              variant="ghost-muted"
               disabled={history.isPending}
               onClick={history.refresh}
               aria-label={gt`Refresh resource history`}
             >
-              <RefreshIcon size="xs" refreshing={history.isPending} />
+              <RefreshIcon refreshing={history.isPending} />
             </Button>
           </div>
         }
