@@ -1,11 +1,12 @@
 # Infrastructure
 
-`apps/infra` is a Pulumi program that owns the iroh relay at `iroh.supaterm.com`: its Lightsail instance, static IP and firewall, and everything on the box under `apps/infra/box`. Everything else we host still deploys from its own workflow.
+The Pulumi stack in `apps/infra` manages one iroh relay per region in [relays.json](../../apps/infra/relays.json). Each relay has a Lightsail instance, a static IPv4 address, a firewall and DNS-only Cloudflare A and AAAA records. The legacy relay at `relay.supaterm.com` deploys separately.
 
 ## How it runs
 
 - State lives in `s3://supaterm-pulumi-state-477013660939` (eu-north-1). The stack holds no secrets, so it uses the passphrase provider with an empty passphrase.
 - `.github/workflows/infra.yml` previews on pull requests, deploys on merge to `main` through the `infra` environment, and checks for drift every morning in the `infra-drift` environment.
+- Each GitHub environment has its own `CLOUDFLARE_API_TOKEN` for the `supaterm.com` zone. Grant DNS Write to `infra` and DNS Read to `infra-drift`. Pull request previews use the saved stack state without either token.
 - GitHub assumes AWS roles through OIDC. Pull request previews get `supaterm-infra-github-preview`, which can read state and Lightsail but cannot write state, change Lightsail or SSH into the box. Only the `infra` and `infra-drift` environments can assume `supaterm-infra-github`, and both must stay limited to `main` in the repository's environment settings. That role cannot create or delete instances. `apps/infra/scripts/bootstrap.sh` creates the bucket, the OIDC provider and both roles, and is safe to rerun.
 - Box changes go through `apps/infra/box/apply.sh`. Pulumi reruns it whenever a git-tracked file under `apps/infra/box` changes, and only tracked files reach the box. It fetches a short-lived Lightsail SSH certificate, so no key is stored anywhere. It restarts the relay only when the binary, unit or config is newer than the running process, and fails the deploy if the relay stops answering on its metrics port.
 
@@ -20,7 +21,9 @@ mise x pulumi@3.280.0 -- pulumi preview --stack prod
 ./scripts/converge.sh check
 ```
 
-`converge.sh check` reports anything on the box that differs from `apps/infra/box` and changes nothing. `converge.sh apply` fixes it. Edit the box by hand only in an emergency, then bring the repo in line, because the next deploy or drift check will undo or report it.
+`converge.sh check` checks every relay against `apps/infra/box`. Set both `AWS_REGION` and `IROH_INSTANCE` to check one host. Use `apply` to reconcile the same hosts. A Pulumi refresh needs a Cloudflare DNS read token in `CLOUDFLARE_API_TOKEN`. A DNS change needs write access.
+
+When adding a region, update [relays.json](../../apps/infra/relays.json) and rerun [bootstrap.sh](../../apps/infra/scripts/bootstrap.sh) to update the GitHub roles. Provision the instance with an operator account before merging. Verify TLS and an iroh connection before adding its URL to [the client defaults](../../packages/contracts/src/relay.ts). Keep `iroh.supaterm.com` working for clients that know only that address.
 
 ## The box
 

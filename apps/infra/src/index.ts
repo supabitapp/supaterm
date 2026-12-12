@@ -3,14 +3,13 @@ import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 import * as aws from "@pulumi/aws";
+import * as cloudflare from "@pulumi/cloudflare";
 import * as command from "@pulumi/command";
 import * as pulumi from "@pulumi/pulumi";
+import relays from "../relays.json" with { type: "json" };
 
+const zoneId = new pulumi.Config().require("zoneId");
 const boxDir = NodePath.join(import.meta.dirname, "..", "box");
-const config = new pulumi.Config();
-const irohInstanceName = config.require("irohInstance");
-const irohStaticIpName = config.require("irohStaticIp");
-
 const anywhere = { cidrs: ["0.0.0.0/0"], ipv6Cidrs: ["::/0"] };
 
 const boxHash = (): string => {
@@ -29,57 +28,74 @@ const boxHash = (): string => {
   return hash.digest("hex");
 };
 
-const iroh = new aws.lightsail.Instance(
-  "iroh",
-  {
-    name: irohInstanceName,
-    availabilityZone: "eu-north-1a",
-    blueprintId: "amazon_linux_2023",
-    bundleId: "nano_3_0",
-    keyPairName: "SSH",
-    ipAddressType: "dualstack",
-    tags: { project: "supaterm", role: "iroh-relay" },
-  },
-  { protect: true, ignoreChanges: ["userData"] },
-);
+const revision = boxHash();
 
-const irohStaticIp = new aws.lightsail.StaticIp(
-  "iroh",
-  { name: irohStaticIpName },
-  { protect: true },
-);
+function createRelay(region: string, hostname: string) {
+  const id = `iroh-${region}`;
+  const instance = new aws.lightsail.Instance(
+    id,
+    {
+      region,
+      name: hostname,
+      availabilityZone: `${region}a`,
+      blueprintId: "amazon_linux_2023",
+      bundleId: "nano_3_0",
+      ipAddressType: "dualstack",
+      tags: { project: "supaterm", role: "iroh-relay" },
+    },
+    { protect: true },
+  );
 
-const irohStaticIpAttachment = new aws.lightsail.StaticIpAttachment(
-  "iroh",
-  { staticIpName: irohStaticIp.name, instanceName: iroh.name },
-  { retainOnDelete: true },
-);
+  const ip = new aws.lightsail.StaticIp(id, { region, name: `${id}-ip` }, { protect: true });
+  const attachment = new aws.lightsail.StaticIpAttachment(
+    id,
+    { region, staticIpName: ip.name, instanceName: instance.name },
+    { retainOnDelete: true },
+  );
 
-const irohPorts = new aws.lightsail.InstancePublicPorts(
-  "iroh",
-  {
-    instanceName: iroh.name,
-    portInfos: [
-      { protocol: "tcp", fromPort: 22, toPort: 22, ...anywhere },
-      { protocol: "tcp", fromPort: 80, toPort: 80, ...anywhere },
-      { protocol: "tcp", fromPort: 443, toPort: 443, ...anywhere },
-      { protocol: "udp", fromPort: 7842, toPort: 7842, ...anywhere },
-    ],
-  },
-  // Deleting this resource closes every port it lists, including on replacement.
-  { retainOnDelete: true },
-);
+  const ports = new aws.lightsail.InstancePublicPorts(
+    id,
+    {
+      region,
+      instanceName: instance.name,
+      portInfos: [
+        { protocol: "tcp", fromPort: 22, toPort: 22, ...anywhere },
+        { protocol: "tcp", fromPort: 80, toPort: 80, ...anywhere },
+        { protocol: "tcp", fromPort: 443, toPort: 443, ...anywhere },
+        { protocol: "udp", fromPort: 7842, toPort: 7842, ...anywhere },
+      ],
+    },
+    { retainOnDelete: true },
+  );
 
-const irohConverge = new command.local.Command(
-  "iroh-converge",
-  {
-    create: "../scripts/converge.sh apply",
-    environment: { IROH_INSTANCE: iroh.name, AWS_REGION: aws.config.requireRegion() },
-    triggers: [boxHash()],
-  },
-  { dependsOn: [iroh, irohPorts] },
-);
+  const converge = new command.local.Command(
+    `${id}-converge`,
+    {
+      create: "../scripts/converge.sh apply",
+      environment: { IROH_INSTANCE: instance.name, AWS_REGION: region },
+      triggers: [revision, instance.arn],
+    },
+    { dependsOn: [attachment, ports] },
+  );
 
-export const irohPublicIp = irohStaticIpAttachment.ipAddress;
-export const irohIpv6 = iroh.ipv6Addresses;
-export const irohConvergeLog = irohConverge.stdout;
+  const ipv6 = instance.ipv6Addresses.apply(([address]) => {
+    if (!address) throw new Error(`Missing IPv6 address for ${hostname}`);
+    return address;
+  });
+  const record = (type: "A" | "AAAA", content: pulumi.Output<string>) =>
+    new cloudflare.DnsRecord(
+      `${id}-${type.toLowerCase()}`,
+      { zoneId, name: hostname, type, content, proxied: false, ttl: 300 },
+      { protect: true, dependsOn: [converge] },
+    );
+
+  return {
+    region,
+    ipv4: record("A", attachment.ipAddress).content,
+    ipv6: record("AAAA", ipv6).content,
+  };
+}
+
+export const addresses = Object.fromEntries(
+  Object.entries(relays).map(([region, hostname]) => [hostname, createRelay(region, hostname)]),
+);

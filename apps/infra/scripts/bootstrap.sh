@@ -2,6 +2,7 @@
 set -euo pipefail
 
 region=eu-north-1
+relay_regions="$(jq -c 'keys' "$(dirname "$0")/../relays.json")"
 repo=supabitapp/supaterm
 account="$(aws sts get-caller-identity --query Account --output text)"
 bucket="supaterm-pulumi-state-$account"
@@ -66,7 +67,7 @@ deploy_permissions="$(cat <<JSON
         "lightsail:UntagResource"
       ],
       "Resource": "*",
-      "Condition": { "StringEquals": { "aws:RequestedRegion": "$region" } }
+      "Condition": { "StringEquals": { "aws:RequestedRegion": $relay_regions } }
     }
   ]
 }
@@ -83,7 +84,7 @@ preview_permissions="$(cat <<JSON
       "Effect": "Allow",
       "Action": ["lightsail:GetInstance", "lightsail:GetInstancePortStates", "lightsail:GetStaticIp"],
       "Resource": "*",
-      "Condition": { "StringEquals": { "aws:RequestedRegion": "$region" } }
+      "Condition": { "StringEquals": { "aws:RequestedRegion": $relay_regions } }
     }
   ]
 }

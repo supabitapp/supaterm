@@ -23,7 +23,11 @@ export const RelayServerUrl = Schema.String.check(
   }),
 );
 
-export const DEFAULT_IROH_RELAY_URLS: IrohRelayUrls = ["https://iroh.supaterm.com/"];
+export const DEFAULT_IROH_RELAY_URLS: IrohRelayUrls = [
+  "https://iroh.supaterm.com/",
+  "https://iroh-us.supaterm.com/",
+  "https://iroh-sg.supaterm.com/",
+];
 export const MAX_IROH_RELAY_URLS = 8;
 /** Eight relays of this length still fit one pairing record. `native/iroh` pins that in its rendezvous test. */
 export const MAX_IROH_RELAY_URL_LENGTH = 80;
