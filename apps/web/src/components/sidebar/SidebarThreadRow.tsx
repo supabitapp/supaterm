@@ -6,6 +6,7 @@ import {
 import {
   resolveSidebarRowLines,
   sidebarRowItemFlexClassName,
+  terminalProcessLabel,
   type SidebarRowLayout,
   type SidebarRowToken,
 } from "./sidebarRowLayout";
@@ -272,18 +273,6 @@ function SidebarThreadWorkTime(props: { thread: SidebarThreadSummary }) {
         </T>
       </div>
     </div>
-  );
-}
-
-function terminalProcessLabel(count: number, resolve: MessageResolver): string {
-  return resolve(
-    msg`${plural(
-      { count },
-      {
-        one: part`${{ count }} terminal process running`,
-        other: part`${{ count }} terminal processes running`,
-      },
-    )}`,
   );
 }
 

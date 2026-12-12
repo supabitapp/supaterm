@@ -1,4 +1,4 @@
-import { msg } from "gt-i18n";
+import { msg, part, plural, type M } from "gt-i18n";
 
 const SIDEBAR_ROW_LINES = ["top", "middle", "bottom", "hidden"] as const;
 export type SidebarRowLine = (typeof SIDEBAR_ROW_LINES)[number];
@@ -28,6 +28,18 @@ export const SIDEBAR_ROW_ITEMS = [
   },
   { id: "spacer", label: msg({ context: "flexible empty space in a layout" })`Spacer` },
 ] as const;
+
+export function terminalProcessLabel(count: number, resolve: M): string {
+  return resolve(
+    msg`${plural(
+      { count },
+      {
+        one: part`${{ count }} terminal process running`,
+        other: part`${{ count }} terminal processes running`,
+      },
+    )}`,
+  );
+}
 
 export type SidebarRowItemId = (typeof SIDEBAR_ROW_ITEMS)[number]["id"];
 export type SidebarRowItemForm = "wide" | "compact" | "name" | "truncate" | "wrap";
@@ -70,12 +82,10 @@ type MutableLayout = Record<SidebarRowLine, SidebarRowToken[]> & {
 
 export type StoredSidebarRowLayout = Readonly<Record<string, ReadonlyArray<string>>>;
 type DefaultStoredLayout = Readonly<Record<SidebarRowLine, ReadonlyArray<string>>> & {
-  readonly keep?: ReadonlyArray<SidebarRowCollapsibleLine>;
+  readonly keep: ReadonlyArray<SidebarRowCollapsibleLine>;
 };
 
 // Stored as "id" or "id:form". Spacers may repeat; every other item appears once.
-// The card as it looked before rows could be arranged, so nobody's sidebar changes until they edit
-// it. Running subagents is new; it only shows while a thread runs some.
 const DEFAULT_STORED_LAYOUT: DefaultStoredLayout = {
   top: ["projectIcon", "title", "time"],
   middle: [],
@@ -131,7 +141,6 @@ export function resolveSidebarRowLayout(stored: StoredSidebarRowLayout): Sidebar
   const source = SIDEBAR_ROW_LINES.some((line) => (stored[line]?.length ?? 0) > 0)
     ? stored
     : DEFAULT_STORED_LAYOUT;
-  // Stored under "keep" next to the lines.
   // Height is all-or-nothing: an older layout that kept one line keeps both.
   layout.keepLines = source.keep?.some((line) => line === "middle" || line === "bottom")
     ? ["middle", "bottom"]

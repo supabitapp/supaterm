@@ -40,6 +40,7 @@ import {
   sortInboxThreadsByReturn,
   sortWorkingThreadsBySend,
 } from "@supaterm/client-runtime/state/thread-inbox";
+import { terminalProcessLabel } from "@supaterm/client-runtime/thread-row-layout";
 import { resolveThreadRowShownStatus } from "@supaterm/client-runtime/state/thread-row-status";
 import {
   sortActiveThreadsByOrderKey,
@@ -335,7 +336,7 @@ export function threadListV2RowAccessibilityLabel(
     input.title,
     meta,
     input.providerNameLabel,
-    input.terminals > 0 ? `${resolve(msg("Running terminals"))} ${input.terminals}` : null,
+    input.terminals > 0 ? terminalProcessLabel(input.terminals, resolve) : null,
     input.hasUnsentDraft ? resolve(msg("unsent draft")) : null,
     input.hasQueuedMessages ? resolve(msg("messages queued to send")) : null,
     input.regeneratingTitle ? resolve(msg("regenerating title")) : null,

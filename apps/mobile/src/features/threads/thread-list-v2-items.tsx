@@ -1103,8 +1103,8 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
     props.snoozeWakeLabelText === undefined ? undefined : m(props.snoozeWakeLabelText);
   const hostPressure = useThreadHostPressureNote(thread.environmentId, thread.id);
   const rowLayout = props.outline?.differences.layout ?? props.rowLayout;
-  const showTerminals =
-    variant === "card" && !rowLayout.hidden.some((item) => item.id === "terminals");
+  const showsCard = variant === "card" || props.outline !== undefined;
+  const showTerminals = showsCard && !rowLayout.hidden.some((item) => item.id === "terminals");
   const terminals = useAtomValue(
     runningTerminalCountsAtom(showTerminals ? thread.environmentId : null),
     (counts) => counts?.get(thread.id) ?? 0,
@@ -1864,7 +1864,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
       : rowAppearance.style;
 
   const rowContent = (close: () => void) =>
-    variant === "card" || props.outline ? (
+    showsCard ? (
       <RowPressable
         key={threadKey}
         interactionClassName={rowAppearance.interactionClassName}

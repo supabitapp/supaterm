@@ -2486,6 +2486,16 @@
   "bbb06b41a032f146": "Körande subagenter",
   "62d0b7045746d0a3": "Tid och status",
   "064952735a6b1186": "Mellanrum",
+  "1e873c0ae926ec7a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " terminalprocess körs"],
+        "other": [["count"], " terminalprocesser körs"]
+      }
+    ]
+  ],
   "6af40c294f45bbbf": "Stänger…",
   "41ed2fd9385f46cb": "Väntar på att frågan stängs utan svar.",
   "580ac29051b0a077": ["Stängs om ", ["time"]],
