@@ -74,8 +74,8 @@ export function WelcomePairing({
               invalid={Boolean(errorMessage)}
               describedBy={errorMessage ? "onboarding-pairing-error" : undefined}
               disabled={isPairing}
-              onChange={(value) => {
-                setErrorMessage("");
+              onChange={(value, message) => {
+                setErrorMessage(message ?? "");
                 invitation.setValue(value);
               }}
               onKeyDown={(event) => {

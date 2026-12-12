@@ -52,7 +52,15 @@ it("hands off the paired computer only while the page is still open", async () =
   expect(onPaired).not.toHaveBeenCalled();
 
   await act(() => screen.router!.navigate({ to: "/welcome" }));
-  await userEvent.click(screen.getByRole("button", { name: "Clear invitation" }));
+  const clipboardData = new DataTransfer();
+  clipboardData.setData("text/plain", "https://other.test/pair#token=");
+  screen
+    .getByLabelText("Invitation")
+    .element()
+    .dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
+  await expect.element(screen.getByRole("button", { name: "Pair" })).toBeDisabled();
+  await expect.element(screen.getByLabelText("Invitation")).toHaveValue("");
+  await expect.element(screen.getByRole("alert")).toBeInTheDocument();
   await pair(screen);
   await pairing.settle();
   expect(onPaired).toHaveBeenCalledWith(pairedId);

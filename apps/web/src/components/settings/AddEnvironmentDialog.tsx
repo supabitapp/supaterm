@@ -637,8 +637,8 @@ export function AddEnvironmentDialog({
                 value={invitation.value}
                 disabled={isAddingSavedBackend}
                 invalid={Boolean(error)}
-                onChange={(value) => {
-                  onErrorChange(null);
+                onChange={(value, message) => {
+                  onErrorChange(message ?? null);
                   invitation.setValue(value);
                 }}
                 onKeyDown={handleEnter}

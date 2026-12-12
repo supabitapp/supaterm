@@ -59,7 +59,7 @@ export function PairingInvitationField({
   readonly disabled: boolean;
   readonly invalid: boolean;
   readonly describedBy?: string | undefined;
-  readonly onChange: (value: InvitationInput) => void;
+  readonly onChange: (value: InvitationInput, error?: string) => void;
   readonly onKeyDown: KeyboardEventHandler<HTMLInputElement>;
 }) {
   const gt = useGT();
@@ -101,6 +101,7 @@ export function PairingInvitationField({
             event.preventDefault();
             if (invitation) onChange(invitation);
             else if (wordsSupported && looksLikePairingWords(text)) onChange(text);
+            else onChange("", gt`Paste a complete invitation.`);
           }}
           onChange={(event) => {
             if (!pasted) onChange(event.currentTarget.value);
