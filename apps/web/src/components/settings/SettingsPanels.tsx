@@ -518,7 +518,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       : []),
     ...(settings.diffLayout !== DEFAULT_UNIFIED_SETTINGS.diffLayout ? [gt`Diff layout`] : []),
     ...(settings.proactivePanelsEnabled !== DEFAULT_UNIFIED_SETTINGS.proactivePanelsEnabled
-      ? [gt`Open subagents, pull requests, and changes panels proactively`]
+      ? [gt`Open panels automatically`]
       : []),
     ...(settings.showSkillsInSlashMenu !== DEFAULT_UNIFIED_SETTINGS.showSkillsInSlashMenu
       ? [gt`Show skills in slash menu`]
@@ -1525,6 +1525,7 @@ function DiffColorsSettingsRow() {
   return (
     <SettingsRow
       {...searchableSetting("diff-color-scheme")}
+      className="sm:py-1"
       resetAction={
         settings.diffColorScheme !== DEFAULT_UNIFIED_SETTINGS.diffColorScheme ? (
           <SettingResetButton
@@ -1536,15 +1537,20 @@ function DiffColorsSettingsRow() {
         ) : null
       }
       control={
-        <div className="w-full sm:w-40">
-          <Select
-            value={settings.diffColorScheme}
-            onValueChange={(value) => {
-              if (value === "red-green" || value === "blue-orange")
-                updateSettings({ diffColorScheme: value });
-            }}
+        <Select
+          value={settings.diffColorScheme}
+          onValueChange={(value) => {
+            if (value === "red-green" || value === "blue-orange")
+              updateSettings({ diffColorScheme: value });
+          }}
+        >
+          <SelectTrigger
+            variant="ghost"
+            size="comfortable"
+            className="w-full min-w-0 @min-[32rem]/settings-row:-me-2 @min-[32rem]/settings-row:w-52"
+            aria-label={gt`Diff colors`}
           >
-            <SelectTrigger size="sm" className="w-full min-w-0" aria-label={gt`Diff colors`}>
+            <SelectValue className="flex items-center @min-[32rem]/settings-row:justify-end">
               <span
                 aria-hidden="true"
                 className={
@@ -1556,20 +1562,20 @@ function DiffColorsSettingsRow() {
                 <span className="size-2 rounded-full bg-diff-deletion" />
                 <span className="size-2 rounded-full bg-diff-addition" />
               </span>
-              <SelectValue>
+              <span className="ms-2 truncate">
                 {settings.diffColorScheme === "blue-orange" ? gt`Blue & orange` : gt`Red & green`}
-              </SelectValue>
-            </SelectTrigger>
-            <SelectPopup align="end" alignItemWithTrigger={false}>
-              <SelectItem value="red-green">
-                <T>Red & green (default)</T>
-              </SelectItem>
-              <SelectItem value="blue-orange">
-                <T>Blue & orange</T>
-              </SelectItem>
-            </SelectPopup>
-          </Select>
-        </div>
+              </span>
+            </SelectValue>
+          </SelectTrigger>
+          <SelectPopup align="end" alignItemWithTrigger={false}>
+            <SelectItem value="red-green">
+              <T>Red & green (default)</T>
+            </SelectItem>
+            <SelectItem value="blue-orange">
+              <T>Blue & orange</T>
+            </SelectItem>
+          </SelectPopup>
+        </Select>
       }
     />
   );
@@ -1602,6 +1608,7 @@ export function DiffsSettingsPanel() {
           }
           control={
             <Switch
+              hitArea="comfortable"
               checked={settings.diffIgnoreWhitespace}
               onCheckedChange={(checked) =>
                 updateSettings({ diffIgnoreWhitespace: Boolean(checked) })
@@ -1626,6 +1633,7 @@ export function DiffsSettingsPanel() {
           }
           control={
             <Switch
+              hitArea="comfortable"
               checked={settings.diffFilesCollapsed}
               onCheckedChange={(checked) =>
                 updateSettings({ diffFilesCollapsed: Boolean(checked) })
@@ -1655,11 +1663,12 @@ export function DiffsSettingsPanel() {
           }
           control={
             <Switch
+              hitArea="comfortable"
               checked={settings.proactivePanelsEnabled}
               onCheckedChange={(checked) =>
                 updateSettings({ proactivePanelsEnabled: Boolean(checked) })
               }
-              aria-label={gt`Open subagents, pull requests, and changes panels proactively`}
+              aria-label={gt`Open panels automatically`}
             />
           }
         />

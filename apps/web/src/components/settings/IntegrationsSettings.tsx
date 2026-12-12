@@ -848,7 +848,7 @@ export function PullRequestLinksOpenInAppSetting() {
   return (
     <SettingsRow
       {...searchableSetting("pull-request-links-open-in-app")}
-      description={gt`Clicking a pull request link opens it in Supaterm. Turn off to open pull request links like any other link, on your git host.`}
+      description={gt`When off, pull request links open on your Git host.`}
       resetAction={
         openInApp ? null : (
           <SettingResetButton
@@ -861,6 +861,7 @@ export function PullRequestLinksOpenInAppSetting() {
       }
       control={
         <Switch
+          hitArea="comfortable"
           checked={openInApp}
           onCheckedChange={(checked) =>
             updateSettings({ pullRequestLinksOpenInApp: Boolean(checked) })

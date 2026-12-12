@@ -573,9 +573,10 @@ const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "proactive-panels",
-    title: msg("Open subagents, pull requests, and changes panels proactively"),
+    title: msg("Open panels automatically"),
     to: "/settings/diffs",
     searchTerms: [
+      msg("Open subagents, pull requests, and changes panels proactively"),
       msg(
         "proactive automatically open subagents agents diff pull request pr right panel agent completion",
       ),
