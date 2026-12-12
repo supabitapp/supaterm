@@ -15,7 +15,7 @@ test(
     await app.clearState().catch(() => {});
     // Load the app before the checkout fails: the server keeps a failed setup for 30 seconds.
     await supaterm.open();
-    await screen.getByText("failed-checkout", { exact: false }).first().waitFor({
+    await screen.getByRole("button", "Filter threads").waitFor({
       timeout: 240_000,
     });
     const primary = makeState(NATIVE_APPS.ios.home, {
@@ -41,7 +41,7 @@ test(
       ),
     );
     await screen.getByText("Review the demo", { exact: false }).first().tap({ timeout: 10_000 });
-    await screen.getByRole("button", "Retry workspace preparation").waitFor({ timeout: 30_000 });
+    await screen.getByRole("button", "Worktree setup details").waitFor({ timeout: 30_000 });
     await app.screenshot("checkout-failure-on-open");
     await expect(screen.getByText("Worktree setup failed", { exact: false }).first()).toBeVisible();
   },

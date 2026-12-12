@@ -61,7 +61,7 @@ test("Mobile Usage formats costs in German", IOS, async ({ supaterm, app, screen
 
   await app.clearState().catch(() => {});
   await supaterm.open();
-  await screen.getByText("demo", { exact: false }).first().waitFor({ timeout: 120_000 });
+  await screen.getByRole("button", "Filter threads").waitFor({ timeout: 120_000 });
   await supaterm.openLink("settings/language");
   await screen.getByLabel("Deutsch", { exact: true }).tap();
   await screen.getByText("Sprache", { exact: true }).first().waitFor();
