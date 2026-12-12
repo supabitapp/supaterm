@@ -16770,29 +16770,27 @@
   "d3866ead082d14e5": "Lägg till kortkommando",
   "e56a8d51219efaa0": "Inga kortkommandon matchar sökningen.",
   "9d32746c0e493ffb": "Beta",
-  "b5d010f1503a61cd": "Håll den här datorns relaterade trådar samlade i sidofältet, med trådar från andra projekt och datorer. Dess agenter kan läsa och ändra grupper. Varje dator har en egen inställning. När det är av behåller trådarna sina grupper, men inget visar dem.",
+  "cfa88dc8d476eccc": "Gruppera trådar från olika projekt och datorer i sidofältet. Agenter på datorer där funktionen är på kan se och redigera grupper. När du stänger av funktionen döljs grupperna utan att raderas.",
   "2f50aa20dc2b1bf0": "Trådgrupper",
   "bfe8496c33b2169d": "Komprimering i bakgrunden",
   "4d8fc9313e363b2d": "Öppna en tråd i ett eget fönster från titelmenyn eller högerklicksmenyn.",
   "d5955ff43dc976f4": "Fristående trådfönster",
+  "a11364b9bfeff82d": "Alfa",
   "a9a30551ce8c448f": "Simlock-enhetsvärdar",
-  "da9db194207b7c4d": [
-    "Låt enhetspanelen hyra simulatorer och emulatorer från din egen",
-    " ",
+  "8a9138b7038c4bf7": [
+    "Lägg till din egen ",
     {
       "t": "a",
       "i": 1,
       "c": "Simlock"
     },
-    "-",
-    "pool, tillagd under",
-    " ",
+    "-pool under ",
     {
       "t": "Link",
       "i": 2,
       "c": "Enheter"
     },
-    ". En alfaversion som kan ändras eller sluta fungera. Supaterm installerar aldrig Simlock."
+    " för att hyra simulatorer och emulatorer. Funktionen kan ändras eller sluta fungera. Supaterm installerar aldrig Simlock."
   ],
   "3836976622328d61": "Vad agenter här får göra där",
   "b20c269e7ad96f42": "En agent får aldrig mer åtkomst där än sitt eget läge här. Utan full åtkomst kan den bara ändra trådar som den här länken startade, inte den datorns egna trådar, projekt eller inställningar.",

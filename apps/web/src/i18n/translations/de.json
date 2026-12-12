@@ -16892,29 +16892,27 @@
   "d3866ead082d14e5": "Tastenkürzel hinzufügen",
   "e56a8d51219efaa0": "Keine Tastenkürzel entsprechen deiner Suche.",
   "9d32746c0e493ffb": "Beta",
-  "b5d010f1503a61cd": "Hält zusammengehörige Threads dieses Rechners in der Seitenleiste zusammen, auch mit Threads aus anderen Projekten und von anderen Rechnern. Seine Agenten können Gruppen lesen und ändern. Jeder Rechner hat eine eigene Einstellung. Solange es aus ist, behalten seine Threads ihre Gruppen, aber nichts zeigt sie an.",
+  "cfa88dc8d476eccc": "Gruppiere Threads aus verschiedenen Projekten und von mehreren Rechnern in der Seitenleiste. Agenten auf Rechnern mit aktivierter Option können Gruppen ansehen und bearbeiten. Beim Ausschalten werden Gruppen nur ausgeblendet.",
   "2f50aa20dc2b1bf0": "Thread-Gruppen",
   "bfe8496c33b2169d": "Komprimierung im Hintergrund",
   "4d8fc9313e363b2d": "Öffne einen Thread in einem eigenen Fenster, über sein Titel- oder Rechtsklickmenü.",
   "d5955ff43dc976f4": "Thread-Pop-out-Fenster",
+  "a11364b9bfeff82d": "Alpha",
   "a9a30551ce8c448f": "Simlock-Geräte-Hosts",
-  "da9db194207b7c4d": [
-    "Lass den Gerätebereich Simulatoren und Emulatoren aus deinem eigenen",
-    " ",
-    {
-      "t": "a",
-      "i": 1,
-      "c": "Simlock"
-    },
-    "-",
-    "Pool leihen, hinzugefügt unter",
-    " ",
+  "8a9138b7038c4bf7": [
+    "Füge unter ",
     {
       "t": "Link",
       "i": 2,
       "c": "Geräte"
     },
-    ". Eine Alpha-Version, die sich ändern oder kaputtgehen kann. Supaterm installiert Simlock nie."
+    " deinen eigenen ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "Simlock"
+    },
+    "-Pool hinzu, um Simulatoren und Emulatoren auszuleihen. Diese Funktion kann sich ändern oder ausfallen. Supaterm installiert Simlock nie."
   ],
   "3836976622328d61": "Was Agenten von hier dort tun dürfen",
   "b20c269e7ad96f42": "Ein Agent bekommt dort nie mehr Zugriff als sein eigener Modus hier. Unterhalb von Vollzugriff kann er nur Threads ändern, die diese Verknüpfung gestartet hat, nicht die eigenen Threads, Projekte oder Einstellungen dieses Rechners.",

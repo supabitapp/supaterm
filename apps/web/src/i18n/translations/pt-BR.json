@@ -16859,30 +16859,27 @@
   "d3866ead082d14e5": "Adicionar atalho de teclado",
   "e56a8d51219efaa0": "Nenhum atalho de teclado corresponde à sua pesquisa.",
   "9d32746c0e493ffb": "Beta",
-  "b5d010f1503a61cd": "Mantém threads relacionadas desta máquina juntas na barra lateral, com threads de outros projetos e máquinas. Os agentes dela podem ler e alterar grupos. Cada máquina tem sua própria configuração. Enquanto estiver desativado, as threads mantêm seus grupos, mas nada os mostra.",
+  "cfa88dc8d476eccc": "Agrupe threads de vários projetos e máquinas na barra lateral. Os agentes das máquinas com essa opção ativada podem ver e editar grupos. Desativá-la oculta os grupos sem excluí-los.",
   "2f50aa20dc2b1bf0": "Grupos de threads",
   "bfe8496c33b2169d": "Compactação em segundo plano",
   "4d8fc9313e363b2d": "Abra uma thread em sua própria janela pelo menu do título ou pelo menu do botão direito.",
   "d5955ff43dc976f4": "Janelas destacadas de thread",
+  "a11364b9bfeff82d": "Alfa",
   "a9a30551ce8c448f": "Hosts de dispositivos Simlock",
-  "da9db194207b7c4d": [
-    "Permite que o painel Dispositivo reserve simuladores e emuladores do seu próprio pool",
-    " ",
+  "8a9138b7038c4bf7": [
+    "Adicione seu próprio pool do ",
     {
       "t": "a",
       "i": 1,
       "c": "Simlock"
     },
-    ",",
-    " ",
-    "adicionado em",
-    " ",
+    " em ",
     {
       "t": "Link",
       "i": 2,
       "c": "Dispositivos"
     },
-    ". Recurso alfa que pode mudar ou quebrar. O Supaterm nunca instala o Simlock."
+    " para reservar simuladores e emuladores. Este recurso pode mudar ou parar de funcionar. O Supaterm nunca instala o Simlock."
   ],
   "3836976622328d61": "O que os agentes daqui podem fazer lá",
   "b20c269e7ad96f42": "Um agente nunca recebe lá mais acesso do que o próprio modo dele aqui. Abaixo do acesso total, ele só pode alterar threads iniciadas por este vínculo, não as threads, projetos ou configurações daquela máquina.",
