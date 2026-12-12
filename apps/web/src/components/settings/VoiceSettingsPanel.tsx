@@ -430,8 +430,7 @@ function DictionaryEditor(props: {
   return (
     <>
       <div className="flex items-start gap-2">
-        {/* One line while empty, so a wrapped placeholder never makes the field taller than Add. */}
-        <div className="min-w-0 flex-1 [&_textarea]:placeholder-shown:whitespace-nowrap">
+        <div className="flex min-w-0 flex-1 @min-[24rem]/settings-row:[&_textarea]:min-h-0">
           <Textarea
             value={termDraft}
             rows={1}
@@ -461,12 +460,14 @@ function DictionaryEditor(props: {
           {words.map(({ term, aliases }) => (
             <li
               key={term}
-              className="flex items-center gap-1 rounded-md border border-border/60 bg-muted/30 py-0.5 pl-2 pr-0.5 text-xs"
+              className="flex max-w-full flex-wrap items-center gap-1 rounded-md border border-border/60 bg-muted/30 py-0.5 ps-2 pe-0.5 text-xs @min-[24rem]/settings-row:flex-nowrap"
             >
-              <span className="font-medium">{term}</span>
-              {aliases.length > 0 ? (
-                <span className="text-muted-foreground">← {aliases.join(", ")}</span>
-              ) : null}
+              <span className="min-w-0 flex-1 wrap-anywhere @min-[24rem]/settings-row:flex-initial">
+                <span className="font-medium">{term}</span>
+                {aliases.length > 0 ? (
+                  <span className="text-muted-foreground"> ← {aliases.join(", ")}</span>
+                ) : null}
+              </span>
               {aliasDraft?.term === term ? (
                 <Input
                   autoFocus
@@ -474,7 +475,7 @@ function DictionaryEditor(props: {
                   maxLength={50}
                   aria-label={gt`Alias for ${{ term }}`}
                   placeholder={gt`Misspelling`}
-                  className="ms-auto w-32"
+                  className="ms-auto order-last w-full shrink-0 @min-[24rem]/settings-row:order-none @min-[24rem]/settings-row:w-32"
                   onChange={(event) => setAliasDraft({ term, value: event.target.value })}
                   onBlur={() => setAliasDraft(null)}
                   onKeyDown={(event) => {
