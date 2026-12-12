@@ -145,12 +145,12 @@ both for the same identity.
   so the direct addresses a client saved from `irohEndpoints` survive a host
   restart.
 - **No third party is in the path.** Endpoints start from iroh's minimal preset
-  with one explicit relay. Its default preset adds another operator's relays
+  with an explicit relay list. Its default preset adds another operator's relays
   and address lookup.
 - **The relay token is public.** Every endpoint sends
   [`RELAY_TOKEN`](../../native/iroh/src/node.rs) to each relay it uses.
-  `iroh.supaterm.com` requires it to discourage unrelated apps from using
-  the relay. Anyone can copy the token, so it authenticates nobody.
+  The hosted relays require it to discourage unrelated apps from using
+  them. Anyone can copy the token, so it authenticates nobody.
   A host without the token cannot register there. If Iroh selects that relay
   as its home, the host stops advertising Iroh after the grace period, even
   if another configured relay would accept it. A client without the token

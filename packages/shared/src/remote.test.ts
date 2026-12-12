@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { EnvironmentId } from "@supaterm/contracts";
+import { DEFAULT_IROH_RELAY_URLS, EnvironmentId } from "@supaterm/contracts";
 
 import {
   buildPairingAppLink,
@@ -75,12 +75,27 @@ describe("remote", () => {
 
   it("says a relay host speaks the new transport, and on which relays", () => {
     const relayAddress = `https://${"ab".repeat(16)}.${"cd".repeat(16)}.relay.supaterm.alt/`;
-    const onDefault = buildPairingUrl(relayAddress, "code", {
+    const routes = [
+      "https://machine.ts.net/",
+      "http://100.64.1.2:3773/",
+      "http://192.168.1.10:3773/",
+    ];
+    const pairingUrl = buildPairingUrl(relayAddress, "123456789abc", {
+      environmentId: EnvironmentId.make("be785d50-ccba-4ca2-9275-ca42795278c3"),
+      irohRelayUrls: DEFAULT_IROH_RELAY_URLS,
+      routes,
+    });
+    expect(resolveRemotePairingTarget({ pairingUrl })).toMatchObject({
+      irohRelayUrls: DEFAULT_IROH_RELAY_URLS,
+      routes,
+    });
+    expect(new TextEncoder().encode(pairingUrl).length).toBeLessThanOrEqual(362);
+    const onSingle = buildPairingUrl(relayAddress, "code", {
       environmentId,
       irohRelayUrls: ["https://iroh.supaterm.com/"],
     });
-    expect(onDefault).toContain("&iroh=&env=");
-    expect(resolveRemotePairingTarget({ pairingUrl: onDefault })).toMatchObject({
+    expect(onSingle).toContain("&iroh=&env=");
+    expect(resolveRemotePairingTarget({ pairingUrl: onSingle })).toMatchObject({
       httpBaseUrl: relayAddress,
       irohRelayUrls: ["https://iroh.supaterm.com/"],
     });

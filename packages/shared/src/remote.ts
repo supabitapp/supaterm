@@ -18,6 +18,7 @@ const PAIRING_RELAY_PARAM = "relay";
 const PAIRING_IROH_PARAM = "iroh";
 const MAX_PAIRING_ROUTES = 6;
 const PAIRING_QR_BYTE_BUDGET = 287;
+const MULTI_RELAY_QR_BYTE_BUDGET = 362;
 const decodeEnvironmentId = Schema.decodeUnknownOption(EnvironmentId);
 const HOSTED_PAIRING_HOST_PARAM = "host";
 const HOSTED_PAIRING_LABEL_PARAM = "label";
@@ -176,9 +177,7 @@ const readPairingRelayUrl = (url: URL): string | undefined => {
   return relayUrl;
 };
 
-// One value per relay. A lone empty value names this relay alone, which keeps the common
-// link short enough for a QR code. A client that ships reads it that way for good, so this
-// never follows `DEFAULT_IROH_RELAY_URLS`: other default relays are written out.
+// Shipped clients interpret a lone empty iroh value as this one relay forever.
 const EMPTY_IROH_HINT_RELAY = "https://iroh.supaterm.com/";
 
 const readPairingIrohRelayUrls = (url: URL): IrohRelayUrls | undefined => {
@@ -254,7 +253,9 @@ export const setPairingTokenOnUrl = (
     parseRelayAddress(mainOrigin)
   )
     next.hash += `&${PAIRING_RELAY_PARAM}=${encodeURIComponent(hints.relayUrl)}`;
+  let byteBudget = PAIRING_QR_BYTE_BUDGET;
   if (hints.irohRelayUrls !== undefined && parseRelayAddress(mainOrigin)) {
+    if (hints.irohRelayUrls.length > 1) byteBudget = MULTI_RELAY_QR_BYTE_BUDGET;
     const [first, ...others] = hints.irohRelayUrls;
     const short = first === EMPTY_IROH_HINT_RELAY && others.length === 0;
     for (const value of short ? [""] : hints.irohRelayUrls)
@@ -276,8 +277,7 @@ export const setPairingTokenOnUrl = (
     for (const origin of origins) {
       if (selected.length === MAX_PAIRING_ROUTES) break;
       const suffix = `&routes=${[...selected, origin].join(",")}`;
-      if (new TextEncoder().encode(next.href + suffix).length <= PAIRING_QR_BYTE_BUDGET)
-        selected.push(origin);
+      if (new TextEncoder().encode(next.href + suffix).length <= byteBudget) selected.push(origin);
     }
     if (selected.length > 0) next.hash += `&routes=${selected.join(",")}`;
   }

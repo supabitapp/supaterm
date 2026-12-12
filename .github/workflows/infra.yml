@@ -96,6 +96,8 @@ jobs:
             echo "::notice::apps/infra on main has moved past $GITHUB_SHA, so this run does not deploy."
           fi
       - name: Deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         if: steps.current.outputs.current == 'true'
         working-directory: apps/infra
         run: mise exec "pulumi@$PULUMI_VERSION" -- pulumi up --stack prod --yes --diff
@@ -119,8 +121,10 @@ jobs:
       - *install
       - *aws
       - name: Cloud resources match the stack
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         working-directory: apps/infra
         run: mise exec "pulumi@$PULUMI_VERSION" -- pulumi preview --stack prod --refresh --expect-no-changes --diff
-      - name: Relay box matches apps/infra/box
+      - name: Relay hosts match apps/infra/box
         working-directory: apps/infra
         run: ./scripts/converge.sh check
