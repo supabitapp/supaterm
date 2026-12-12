@@ -39,7 +39,7 @@ import {
   useEnvironmentSettings,
 } from "../hooks/useSettings";
 import { useClientHostEnvironmentId, useEnvironment } from "../state/environments";
-import { useEnvironmentScope, usePreparedConnection } from "../state/session";
+import { readEnvironmentScope, useEnvironmentScope, usePreparedConnection } from "../state/session";
 import type { OutboxVoice } from "../state/threadOutboxSchema";
 import { useAppleSpeechLocales } from "./appleSpeech";
 import { preferredSpeechLanguages } from "./preferredSpeechLanguages";
@@ -59,6 +59,7 @@ import {
 export const APPLE_SPEECH_LABEL = "Apple Speech";
 
 const INITIAL_SETUP = {
+  checking: false,
   open: false,
   step: 0,
   model: null as EnvironmentSpeechModel | null,
@@ -112,7 +113,7 @@ type HookInput = {
   readonly projectName?: string | null | undefined;
   readonly ownerKey: string;
   readonly disabled?: boolean | undefined;
-  readonly offerSetup?: boolean | undefined;
+  readonly canNavigateToSettings?: boolean | undefined;
   readonly partialText?: boolean | undefined;
   /** False keeps the transcript off the cleanup provider even when cleanup is on; the model test uses it. */
   readonly cleanup?: boolean | undefined;
@@ -165,11 +166,13 @@ export function useVoiceTranscriptionDestination() {
     ...(provider ? { cloudProvider: provider } : {}),
     ...(model ? { cloudModel: model } : {}),
     grantId: grant?.id ?? null,
-    label: device
-      ? APPLE_SPEECH_LABEL
-      : provider && environment
-        ? gt`${{ provider: CLOUD_SPEECH_LABELS[provider] }} via ${{ environment: environment.label }}`
-        : (environment?.label ?? null),
+    label: !grant
+      ? null
+      : device
+        ? APPLE_SPEECH_LABEL
+        : provider && environment
+          ? gt`${{ provider: CLOUD_SPEECH_LABELS[provider] }} via ${{ environment: environment.label }}`
+          : (environment?.label ?? null),
     prepared: grant ? prepared : null,
   };
 }
@@ -178,7 +181,7 @@ export function useEnvironmentSpeechInput(input: HookInput) {
   const navigate = useNavigate();
   const destination = useVoiceTranscriptionDestination();
   const prepared = destination.prepared;
-  const canManage = useEnvironmentScope(destination.environmentId, AuthSettingsWriteScope);
+  const canOpenSettings = destination.offerFirstRunSetup && input.canNavigateToSettings !== false;
   const onDevice = destination.onDevice === true;
   const grantId = destination.grantId;
   const cloudProvider = destination.cloudProvider;
@@ -227,7 +230,12 @@ export function useEnvironmentSpeechInput(input: HookInput) {
   const snapshot = useVoiceInputSessionSnapshot(session);
   const owns = snapshot.target?.ownerKey === input.ownerKey;
   const activity: SpeechActivity = owns && session ? session : SILENT_SPEECH_ACTIVITY;
-  const state = owns ? snapshot.state : IDLE_VOICE_STATE;
+  const { checking, ...dialog } = setup;
+  const state = checking
+    ? { ...IDLE_VOICE_STATE, phase: "preparing" as const }
+    : owns
+      ? snapshot.state
+      : IDLE_VOICE_STATE;
   // One microphone: another draft's recording leaves this editor without voice input until it ends.
   const busyElsewhere = !owns && voiceInputBlocksSubmission(snapshot.state);
 
@@ -425,7 +433,6 @@ export function useEnvironmentSpeechInput(input: HookInput) {
       selectedModelId: string,
       benchmarkTier: SpeechBenchmarkTier,
       request: number,
-      autoDownload = false,
     ) => {
       setSetup({ ...INITIAL_SETUP, open: true });
       const catalog = await runEnvironmentSpeech(
@@ -453,19 +460,17 @@ export function useEnvironmentSpeechInput(input: HookInput) {
               )
             : m(msg("Could not load transcription models. Check the connection and try again.")),
       }));
-      if (autoDownload && choice) await downloadSetupModel(choice.model.id);
+      return choice?.model.id;
     },
   );
 
   const startGranted = useStableCallback(async (firstGrant?: string) => {
-    const firstUse = firstGrant !== undefined;
-    if (firstUse && firstGrant !== grantId) return;
+    if (firstGrant && firstGrant !== grantId) return;
     if (!session || voiceInputBlocksSubmission(session.state)) return;
     const request = ++startRequestRef.current;
     const owner = latestRef.current.input.ownerKey;
     if (onDevice || cloudProvider) return session.start(createTarget());
     if (!prepared) return;
-    setSetup({ ...INITIAL_SETUP, open: firstUse });
     const stillCurrent = () =>
       request === startRequestRef.current &&
       latestRef.current.session === session &&
@@ -484,36 +489,45 @@ export function useEnvironmentSpeechInput(input: HookInput) {
         });
       } else if (latestStatus.state === "missing-model") {
         session.cancel();
-        await loadSetupCatalog(
+        const modelId = await loadSetupCatalog(
           prepared,
           latestStatus.modelId,
           latestStatus.benchmarkTier,
           request,
-          firstUse && canManage,
         );
+        if (
+          firstGrant &&
+          modelId &&
+          stillCurrent() &&
+          readEnvironmentScope(prepared.environmentId, AuthSettingsWriteScope)
+        )
+          await downloadSetupModel(modelId);
       }
     };
 
-    if (firstUse || (currentStatus?.supported && currentStatus.state === "missing-model")) {
+    if (!currentStatus || (currentStatus.supported && currentStatus.state === "missing-model")) {
+      setSetup({ ...INITIAL_SETUP, checking: true });
       // Setup must remain usable without opening the microphone.
-      const latestStatus = await probeSpeechStatus(prepared, !firstUse).catch((error: unknown) => {
-        if (stillCurrent()) {
-          setSetup(INITIAL_SETUP);
-          toastManager.add({
-            type: "error",
-            title: m(msg("Could not start voice input")),
-            description: error instanceof Error ? error.message : String(error),
-          });
-        }
-        return null;
-      });
+      const latestStatus = await probeSpeechStatus(prepared, currentStatus !== null).catch(
+        (error: unknown) => {
+          if (stillCurrent()) {
+            setSetup(INITIAL_SETUP);
+            toastManager.add({
+              type: "error",
+              title: m(msg("Could not start voice input")),
+              description: error instanceof Error ? error.message : String(error),
+            });
+          }
+          return null;
+        },
+      );
       if (!stillCurrent() || !latestStatus) return;
       await handleStatus(latestStatus);
       if (!latestStatus.supported || latestStatus.state === "missing-model" || !stillCurrent())
         return;
     }
 
-    if (firstUse) setSetup(INITIAL_SETUP);
+    setSetup(INITIAL_SETUP);
     await session.start(createTarget(), (latestStatus) => void handleStatus(latestStatus));
   });
 
@@ -531,7 +545,7 @@ export function useEnvironmentSpeechInput(input: HookInput) {
       const id = flushSync(() => chooseFirstLocalDestination(host));
       if (id) return startGranted(id);
     }
-    if (destination.offerFirstRunSetup && input.offerSetup !== false)
+    if (canOpenSettings)
       await navigate({ to: "/settings/voice", hash: "voice-transcription-destination" });
   });
 
@@ -551,10 +565,7 @@ export function useEnvironmentSpeechInput(input: HookInput) {
 
   const destinationReady =
     grantId === null
-      ? Boolean(
-          destination.offerFirstRunSetup &&
-          (destination.localDefault || input.offerSetup !== false),
-        )
+      ? Boolean(destination.localDefault || canOpenSettings)
       : onDevice ||
         (prepared !== null &&
           (cloudProvider !== undefined ||
@@ -590,7 +601,7 @@ export function useEnvironmentSpeechInput(input: HookInput) {
     transcriptionEnvironmentId: destination.environmentId,
     transcriptionEnvironmentLabel: destination.label,
     setup: {
-      ...setup,
+      ...dialog,
       setOpen: (open: boolean) => {
         if (!open && !setup.downloading) startRequestRef.current += 1;
         setSetup((current) => ({ ...current, open }));

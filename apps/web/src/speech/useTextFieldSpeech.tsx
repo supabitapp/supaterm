@@ -42,7 +42,7 @@ export function useTextFieldSpeech(input: {
     label: input.label,
     persistentDraft: input.persistentDraft,
     disabled: input.disabled,
-    offerSetup: false,
+    canNavigateToSettings: false,
     partialText: false,
     readDraft: () => {
       const field = latest.current.textareaRef.current;

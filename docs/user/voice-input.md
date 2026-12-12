@@ -4,7 +4,9 @@ Dictate into the composer, citation comments, diff/file annotations, PR comments
 
 ## Choose where audio goes
 
-- **Web and desktop**: In the desktop app or a browser on localhost, press the microphone or use the dictation shortcut to transcribe on this computer. If a model is missing, Supaterm downloads one for your language. Choose **Start dictating** when it’s ready. If the model is already installed, recording starts on the first press. In a remote browser, choose a destination first. Change the destination in **Settings → Voice → Transcribe with**.
+In the desktop app or a browser on localhost, press the microphone or use the dictation shortcut to transcribe on this computer. If a model is installed, recording starts on the first press. Otherwise, Supaterm downloads a model for your language. Choose **Start dictating** when it's ready.
+
+- **Web and desktop** users can change the destination in **Settings → Voice → Transcribe with**. In a remote browser, choose one of these destinations before recording.
   - **On this Mac** (Apple Speech, macOS 26+ desktop): Transcribes locally on your Mac (silence filtering and filler removal unavailable; dictionary applies only with cleanup enabled).
   - **On an environment**: Sends audio over your authenticated connection to transcribe locally on that host and discards the audio. Never silently fails over to another host.
   - **Cloud providers (OpenAI, Grok Voice Transcribe, OpenRouter)**: Configure an API key (or [secret reference](./secrets.md)) on an environment to forward recordings to that provider. OpenRouter lets each user pick a model from its live speech-to-text catalog and requests zero data retention.

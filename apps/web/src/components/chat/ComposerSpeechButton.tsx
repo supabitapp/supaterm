@@ -146,7 +146,6 @@ export function VoiceLevelMeter(props: {
 function VoicePillButton(props: {
   readonly label: string;
   readonly shortcut: string | null | undefined;
-  readonly disabled?: boolean;
   readonly onClick: () => void;
   readonly children: ReactNode;
 }) {
@@ -157,8 +156,7 @@ function VoicePillButton(props: {
           <button
             type="button"
             aria-label={props.label}
-            disabled={props.disabled}
-            className="relative flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full outline-none transition-[background-color,scale] duration-150 ease-out before:absolute before:-inset-2 hover:bg-foreground/8 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring active:scale-[0.96] disabled:pointer-events-none disabled:opacity-64 motion-reduce:transition-none"
+            className="relative flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full outline-none transition-[background-color,scale] duration-150 ease-out before:absolute before:-inset-2 hover:bg-foreground/8 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring active:scale-[0.96] motion-reduce:transition-none"
             onPointerDown={keepFocus}
             onClick={props.onClick}
           />
@@ -269,7 +267,7 @@ function VoicePill(props: {
         "flex shrink-0 items-center gap-2 rounded-full bg-foreground/6 text-foreground",
         "h-8 text-sm",
         phase === "sending" ? "ps-3" : "ps-1",
-        capturing || phase === "post-processing" ? "pe-1" : "pe-3",
+        phase === "recording" || phase === "post-processing" ? "pe-1" : "pe-3",
       )}
     >
       {phase === "sending" ? null : (
@@ -285,14 +283,13 @@ function VoicePill(props: {
           <XIcon aria-hidden className="size-3.5 text-muted-foreground" />
         </VoicePillButton>
       )}
-      {capturing ? (
+      {phase === "recording" ? (
         <>
           <VoiceElapsed startedAt={props.recordingStartedAt ?? null} />
           <VoiceLevelMeter activity={props.activity} />
           <VoicePillButton
             label={props.stopLabel}
             shortcut={props.stopShortcutLabel}
-            disabled={phase !== "recording"}
             onClick={props.onStop}
           >
             <SquareIcon weight="fill" aria-hidden className="size-3" />
