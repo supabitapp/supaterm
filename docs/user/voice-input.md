@@ -4,7 +4,9 @@ Dictate into the composer, citation comments, diff/file annotations, PR comments
 
 ## Choose where audio goes
 
-In the desktop app or a browser on localhost, press the microphone or use the dictation shortcut to transcribe on this computer. If a model is installed, recording starts on the first press. Otherwise, Supaterm downloads a model for your language. Choose **Start dictating** when it's ready.
+In the desktop app or a browser on localhost, press the microphone or use the dictation shortcut to start local transcription. If a model is installed, recording starts on the first press. Otherwise, Supaterm downloads a model for your language. Choose **Start dictating** when it's ready.
+
+If you forward localhost to another computer through a tunnel, that computer receives and transcribes your audio.
 
 - **Web and desktop** users can change the destination in **Settings → Voice → Transcribe with**. In a remote browser, choose one of these destinations before recording.
   - **On this Mac** (Apple Speech, macOS 26+ desktop): Transcribes locally on your Mac (silence filtering and filler removal unavailable; dictionary applies only with cleanup enabled).

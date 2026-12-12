@@ -136,7 +136,7 @@ type HookInput = {
 export function useVoiceTranscriptionDestination() {
   const gt = useGT();
   const hydrated = useClientSettingsHydrated();
-  const choice = useAudioChoice();
+  const { choice, unset } = useAudioChoice();
   const grant = choice === "off" ? null : choice;
   const appleSpeechAvailable = useAppleSpeechLocales().length > 0;
   const device = hydrated && grant?.destination.kind === "device";
@@ -145,8 +145,8 @@ export function useVoiceTranscriptionDestination() {
       ? grant.destination.environmentId
       : null;
   const hostId = useClientHostEnvironmentId();
-  const firstUse = hydrated && choice === null;
-  const candidateId = firstUse ? hostId : environmentId;
+  const localHost = hydrated && unset ? hostId : null;
+  const candidateId = localHost ?? environmentId;
   const environment = useEnvironment(candidateId);
   const connection = Option.getOrNull(usePreparedConnection(candidateId));
   const canDictate = useEnvironmentScope(candidateId, AuthOrchestrationOperateScope);
@@ -159,7 +159,8 @@ export function useVoiceTranscriptionDestination() {
     ] === true;
   const prepared = supported && canDictate ? connection : null;
   return {
-    ...(firstUse ? { offerFirstRunSetup: true, localDefault: prepared ? hostId : null } : {}),
+    ...(hydrated && choice === null ? { offerFirstRunSetup: true } : {}),
+    ...(prepared && localHost ? { localDefault: localHost } : {}),
     ...(hydrated && grant ? { audioDestination: grant.destination } : {}),
     environmentId,
     ...(device ? { device: true, onDevice: appleSpeechAvailable } : {}),

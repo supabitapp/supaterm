@@ -35,6 +35,7 @@ const mocks = vi.hoisted(() => ({
   voiceCapable: new Set<string>(),
   cloudVoiceCapable: new Set<string>(),
   canDictate: new Set<string>(),
+  canManage: true,
   prepared: new Map<string, unknown>(),
   clientHostId: null as string | null,
   statusRequests: [] as string[],
@@ -66,8 +67,10 @@ vi.mock("../components/sidebar/mainAppLocation", () => ({
   useCloseAppModal: () => () => Promise.resolve(),
 }));
 vi.mock("../state/session", () => ({
-  useEnvironmentScope: (id: string) => mocks.canDictate.has(id),
-  readEnvironmentScope: (id: string) => mocks.canDictate.has(id),
+  useEnvironmentScope: (id: string, scope: string) =>
+    scope === "settings:write" ? mocks.canManage : mocks.canDictate.has(id),
+  readEnvironmentScope: (id: string, scope: string) =>
+    scope === "settings:write" ? mocks.canManage : mocks.canDictate.has(id),
   usePreparedConnection: (environmentId: string | null) => {
     if (!environmentId || !mocks.connected.has(environmentId)) return Option.none();
     let prepared = mocks.prepared.get(environmentId);
@@ -229,7 +232,8 @@ function setup(options: { readonly destination?: string | null } = {}) {
   setDestination(options.destination ?? null);
   if (!options.destination) localStorage.removeItem("supaterm:voice-audio-grant:v1");
   chooseTranscriptCleanup(false);
-  mocks.clientHostId = null;
+  mocks.clientHostId = "primary-env";
+  mocks.canManage = true;
   mocks.connected = new Set(["primary-env", THREAD_ENV, "env-a", "env-b"]);
   mocks.voiceCapable = new Set(["primary-env", THREAD_ENV, "env-a", "env-b"]);
   mocks.cloudVoiceCapable.clear();
@@ -271,6 +275,7 @@ function Probe(props: {
   readonly projectName?: string;
   readonly cleanup?: boolean;
   readonly showWizard?: boolean;
+  readonly canNavigateToSettings?: boolean;
   readonly ownerKey?: string;
   readonly persistent?: boolean;
 }) {
@@ -279,6 +284,7 @@ function Probe(props: {
     projectId: props.projectId as ProjectId | undefined,
     projectName: props.projectName,
     cleanup: props.cleanup,
+    canNavigateToSettings: props.canNavigateToSettings,
     ownerKey: props.ownerKey ?? "draft",
     persistentDraft: props.persistent
       ? {
@@ -323,8 +329,8 @@ it.each(["remote", "pending cloud save"])(
   "opens destination setup without sending audio on first use (%s)",
   async (scenario) => {
     setup();
-    if (scenario === "pending cloud save") {
-      mocks.clientHostId = "primary-env";
+    if (scenario === "remote") mocks.clientHostId = null;
+    else {
       pendingCloudAudioChoice({
         kind: "cloud",
         provider: "openai",
@@ -333,7 +339,9 @@ it.each(["remote", "pending cloud save"])(
     }
     const key = "supaterm:voice-audio-grant:v1";
     const previous = localStorage.getItem(key);
-    await using screen = await render(<Probe />);
+    await using screen = await render(<Probe canNavigateToSettings={false} />);
+    expect(mocks.voice.available).toBe(false);
+    await screen.rerender(<Probe />);
     // The composer mic and the dictation shortcut both gate on this.
     expect(mocks.voice.available).toBe(true);
     await act(() => mocks.voice.start());
@@ -351,7 +359,6 @@ it.each(["remote", "pending cloud save"])(
 
 it("sets up the client host from a remote draft without opening the microphone during download", async () => {
   setup();
-  mocks.clientHostId = "primary-env";
   mocks.modelState = "missing-model";
   mocks.models = [catalogModel("test-model", ["en"], true)];
   mocks.download.mockImplementation(async () => {
@@ -370,9 +377,22 @@ it("sets up the client host from a remote draft without opening the microphone d
   expect(mocks.transcribeCalls).toEqual(["primary-env"]);
 });
 
+it("leaves model installation to an admin without settings access", async () => {
+  setup();
+  mocks.canManage = false;
+  mocks.modelState = "missing-model";
+  mocks.models = [catalogModel("test-model", ["en"], true)];
+  await using _screen = await render(<Probe showWizard />);
+  await act(() => mocks.voice.start());
+  expect(mocks.download).not.toHaveBeenCalled();
+  expect(mocks.microphoneRequests).toEqual([]);
+  await expect
+    .element(page.getByRole("button", { name: "Needs an admin to download" }))
+    .toBeDisabled();
+});
+
 it("starts and stops the first held shortcut on a ready local host", async () => {
   setup();
-  mocks.clientHostId = "primary-env";
   await using _screen = await render(<Probe />);
   await act(async () => {
     const starting = mocks.voice.start();
@@ -423,7 +443,6 @@ it.each([["revoked", null]])(
   "abandons an in-progress recording when consent is %s",
   async (_, next) => {
     setup({ destination: "env-a" });
-    mocks.clientHostId = "primary-env";
     await using screen = await render(<Probe />);
     await act(() => mocks.voice.start());
     expect(mocks.voice.state.phase).toBe("recording");
