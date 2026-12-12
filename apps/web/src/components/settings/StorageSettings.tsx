@@ -19,6 +19,7 @@ import { AnimatedHeight } from "../AnimatedHeight";
 import { toastManager } from "../ui/toast";
 
 import { Input } from "../ui/input";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
 import {
@@ -75,28 +76,37 @@ export function WorktreesDirectoryRow() {
         ) : null
       }
       control={
-        <Input
-          key={`${scopeKey}:${mixed}:${settings.worktreesDirectory}`}
-          aria-label={gt`Worktree location`}
-          autoCapitalize="none"
-          spellCheck={false}
-          placeholder={mixed ? gt`Mixed` : gt`Default`}
-          defaultValue={mixed ? "" : settings.worktreesDirectory}
-          onFocus={(event) => {
-            draft.current = event.target.value;
-          }}
-          onChange={(event) => {
-            edited.current = true;
-            draft.current = resolvePastedPath(draft.current, event.target.value);
-            event.target.value = draft.current;
-          }}
-          onBlur={(event) => {
-            const value = event.target.value.trim();
-            if (edited.current && (mixed || value !== settings.worktreesDirectory))
-              updateSettings({ worktreesDirectory: value });
-            edited.current = false;
-          }}
-        />
+        <SharedTooltipTrigger
+          render={
+            <span className="flex w-full min-w-0 @min-[32rem]/settings-row:w-[50cqw] [&_input:not(:focus)]:text-ellipsis" />
+          }
+          label={settings.worktreesDirectory}
+          disabled={mixed || settings.worktreesDirectory === ""}
+          variant="path"
+        >
+          <Input
+            key={`${scopeKey}:${mixed}:${settings.worktreesDirectory}`}
+            aria-label={gt`Worktree location`}
+            autoCapitalize="none"
+            spellCheck={false}
+            placeholder={mixed ? gt`Mixed` : gt`Default`}
+            defaultValue={mixed ? "" : settings.worktreesDirectory}
+            onFocus={(event) => {
+              draft.current = event.target.value;
+            }}
+            onChange={(event) => {
+              edited.current = true;
+              draft.current = resolvePastedPath(draft.current, event.target.value);
+              event.target.value = draft.current;
+            }}
+            onBlur={(event) => {
+              const value = event.target.value.trim();
+              if (edited.current && (mixed || value !== settings.worktreesDirectory))
+                updateSettings({ worktreesDirectory: value });
+              edited.current = false;
+            }}
+          />
+        </SharedTooltipTrigger>
       }
     />
   );
@@ -109,11 +119,13 @@ function RetentionControl({
   value,
   onChange,
   minimum = 1,
+  hitArea = "default",
 }: {
   label: string;
   value: number | null;
   onChange: (value: number | null, onFailed: () => void) => void;
   minimum?: number;
+  hitArea?: "default" | "comfortable";
 }) {
   const gt = useGT();
   const [draft, setDraft] = useState(value);
@@ -169,6 +181,7 @@ function RetentionControl({
   return (
     <div
       ref={row}
+      data-retention-switch-only={on ? undefined : ""}
       className="flex items-center gap-2"
       onBlur={(event) => {
         if (event.currentTarget.contains(event.relatedTarget)) return;
@@ -273,6 +286,7 @@ function RetentionControl({
       ) : null}
       <Switch
         aria-label={label}
+        hitArea={hitArea}
         checked={on}
         // Keeps focus in the age field, so switching off never commits an edited age first.
         onMouseDown={(event) => event.preventDefault()}
@@ -540,7 +554,11 @@ export function WorktreeCleanupSection() {
   }
 
   return (
-    <SettingsSection id="storage-worktrees" title={gt`Cleanup`}>
+    <SettingsSection
+      id="storage-worktrees"
+      title={gt`Cleanup`}
+      className="**:has-[>[data-retention-switch-only]]:w-auto"
+    >
       {isProjectScope && (
         <SettingsRow
           title={gt`Automatic worktree cleanup`}
@@ -564,7 +582,10 @@ export function WorktreeCleanupSection() {
                   updateSettings({ worktreeCleanup: { mode: "custom", rules: {} } });
               }}
             >
-              <SelectTrigger size="sm" aria-label={gt`Automatic worktree cleanup`}>
+              <SelectTrigger
+                className="@min-[32rem]/settings-row:w-56"
+                aria-label={gt`Automatic worktree cleanup`}
+              >
                 <SelectValue>
                   {mixedModes
                     ? gt`Mixed`
@@ -600,6 +621,7 @@ export function WorktreeCleanupSection() {
             serverScoped={!isProjectScope}
             control={
               <Switch
+                hitArea="comfortable"
                 aria-label={gt`Delete worktrees with deleted threads`}
                 checked={settings.worktreeOnDelete}
                 onCheckedChange={(worktreeOnDelete) => updateWorktree({ worktreeOnDelete })}
@@ -614,6 +636,7 @@ export function WorktreeCleanupSection() {
             serverScoped={!isProjectScope}
             control={
               <RetentionControl
+                hitArea="comfortable"
                 label={gt`Delete inactive worktrees`}
                 value={settings.worktreeAfterDays}
                 onChange={(worktreeAfterDays, onFailed) =>
@@ -630,6 +653,7 @@ export function WorktreeCleanupSection() {
             serverScoped={!isProjectScope}
             control={
               <RetentionControl
+                hitArea="comfortable"
                 label={gt`Delete done worktrees`}
                 value={settings.worktreeDoneAfterDays}
                 minimum={0}
@@ -647,6 +671,7 @@ export function WorktreeCleanupSection() {
             serverScoped={!isProjectScope}
             control={
               <Switch
+                hitArea="comfortable"
                 aria-label={gt`Delete merged worktrees`}
                 checked={settings.worktreeOnMerge}
                 onCheckedChange={(worktreeOnMerge) => updateWorktree({ worktreeOnMerge })}
@@ -661,6 +686,7 @@ export function WorktreeCleanupSection() {
             serverScoped={!isProjectScope}
             control={
               <Switch
+                hitArea="comfortable"
                 aria-label={gt`Delete unchanged worktrees`}
                 checked={settings.worktreeUnchanged}
                 onCheckedChange={(worktreeUnchanged) => updateWorktree({ worktreeUnchanged })}
@@ -692,7 +718,10 @@ export function WorktreeCleanupSection() {
                       updateWorktree({ worktreeKeepWhen: next });
                   }}
                 >
-                  <SelectTrigger size="sm" aria-label={gt`Keep worktrees with local changes`}>
+                  <SelectTrigger
+                    className="@min-[32rem]/settings-row:w-56"
+                    aria-label={gt`Keep worktrees with local changes`}
+                  >
                     <SelectValue>
                       {ruleStatus("worktreeKeepWhen")
                         ? gt`Mixed`
