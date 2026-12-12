@@ -1125,6 +1125,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     unpinThread,
     confirmAndUnpinThread,
     requestThreadGroupUnpinConfirmation,
+    setThreadAutoMarkDone,
     turnThreadIntoProject,
     reorderPinnedThread,
     reorderActiveThread,
@@ -3132,6 +3133,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                     : null,
                 isPinned,
                 isDone,
+                autoMarkDoneEnabled: thread.autoMarkDoneDisabledAt == null,
                 confirmsDelete: confirmThreadDelete,
                 ...(routeThreadKey === threadKey
                   ? { shortcutLabel: (command) => shortcutLabelForCommand(keybindings, command) }
@@ -3237,6 +3239,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             return;
           case "unpin":
             attemptUnpin(threadRef);
+            return;
+          case "auto-mark-done:enabled":
+          case "auto-mark-done:disabled":
+            toastThreadActionFailure(
+              gt`Failed to update automatic completion`,
+              await setThreadAutoMarkDone(threadRef, clicked.value === "auto-mark-done:enabled"),
+            );
             return;
           case "turn-into-project": {
             const result = await turnThreadIntoProject(threadRef);
