@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import {
+  MOBILE_DEFAULT_STORED_LAYOUT,
   SIDEBAR_ROW_ITEMS,
   findSidebarRowToken,
   insertSidebarRowSpacer,
@@ -10,6 +11,7 @@ import {
   setSidebarRowTokenForm,
   sidebarRowItemForms,
   storedSidebarRowLayout,
+  withoutSidebarRowItem,
   type SidebarRowItemForm,
   type SidebarRowLayout,
   type SidebarRowToken,
@@ -96,7 +98,6 @@ function useSampleContent() {
       iconUrl: null,
       nameLabel: null,
     },
-    terminals: 1,
     subagents: 2,
     timeLabel: relativeTime(new Date(SAMPLE_NOW - 3 * HOUR).toISOString(), SAMPLE_NOW, m),
     metrics,
@@ -116,7 +117,6 @@ function useSampleContent() {
     pr: null,
     environmentLabel: null,
     agents: null,
-    terminals: 0,
     subagents: 0,
     timeLabel: relativeTime(new Date(SAMPLE_NOW - 48 * HOUR).toISOString(), SAMPLE_NOW, m),
   };
@@ -125,7 +125,6 @@ function useSampleContent() {
     title: gt({ context: "sample thread title" })`Fix the flaky deploy check`,
     issues: undefined,
     pr: null,
-    terminals: 0,
     subagents: 0,
     timeLabel: relativeTime(new Date(SAMPLE_NOW - 26 * HOUR).toISOString(), SAMPLE_NOW, m),
   };
@@ -224,13 +223,19 @@ export function SettingsThreadRowsRouteScreen() {
   const [formKey, setFormKey] = useState<string | null>(null);
   const layout = resolveSidebarRowLayout(
     AsyncResult.isSuccess(preferences) ? (preferences.value.threadRowLayout ?? {}) : {},
+    MOBILE_DEFAULT_STORED_LAYOUT,
   );
+  // The thread list does not track terminals, so the preview leaves them out as the list does.
+  const rowLayout = withoutSidebarRowItem(layout, "terminals");
   // Each edit reads the newest saved layout, so quick changes never undo one another.
   const edit = (change: (current: SidebarRowLayout) => SidebarRowLayout) => {
     void save({
       transform: (current) => ({
         threadRowLayout: storedSidebarRowLayout(
-          change(resolveSidebarRowLayout(current.threadRowLayout ?? {})),
+          change(
+            resolveSidebarRowLayout(current.threadRowLayout ?? {}, MOBILE_DEFAULT_STORED_LAYOUT),
+          ),
+          MOBILE_DEFAULT_STORED_LAYOUT,
         ),
       }),
     });
@@ -270,7 +275,7 @@ export function SettingsThreadRowsRouteScreen() {
               >
                 <ThreadRowLines
                   content={content}
-                  layout={layout}
+                  layout={rowLayout}
                   status={
                     status ? (
                       <ThreadRowStatus
@@ -344,7 +349,7 @@ export function SettingsThreadRowsRouteScreen() {
             label={gt`Reset to default`}
             tone="text"
             fullWidth
-            disabled={!ready || isDefaultSidebarRowLayout(layout)}
+            disabled={!ready || isDefaultSidebarRowLayout(layout, MOBILE_DEFAULT_STORED_LAYOUT)}
             onPress={() => {
               void save({ threadRowLayout: {} });
             }}

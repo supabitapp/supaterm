@@ -2502,16 +2502,6 @@
   "bbb06b41a032f146": "Sous-agents en cours",
   "62d0b7045746d0a3": "Heure et statut",
   "064952735a6b1186": "Espacement",
-  "1e873c0ae926ec7a": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " processus de terminal en cours"],
-        "other": [["count"], " processus de terminal en cours"]
-      }
-    ]
-  ],
   "6af40c294f45bbbf": "Fermeture…",
   "41ed2fd9385f46cb": "En attente de la fermeture de cette question sans réponse.",
   "580ac29051b0a077": ["Se ferme dans ", ["time"]],
