@@ -6,6 +6,7 @@ import * as NodeSqliteClient from "@supaterm/shared/nodeSqliteClient";
 import * as Clock from "effect/Clock";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -288,10 +289,29 @@ it.layer(DatabaseMaintenance.layer.pipe(Layer.provideMerge(NodeServices.layer)))
           );
         yield* startup.pipe(Effect.provideService(Statement.CurrentTransformer, failSearch));
         const { failure } = DatabaseMaintenance.reclaimFiles(path, dbPath);
-        assert.isTrue(yield* fs.exists(failure));
         assert.equal((yield* maintenance.inspect(dbPath)).autoVacuum, 2);
+        const pending = yield* fs.readFileString(failure);
+        yield* Effect.gen(function* () {
+          const sql = yield* SqlClient.SqlClient;
+          yield* sql`SELECT * FROM sqlite_schema`;
+          yield* startup;
+        }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: dbPath })));
+        assert.equal(yield* fs.readFileString(failure), pending);
+
         statements.length = 0;
-        yield* startup.pipe(Effect.provideService(Statement.CurrentTransformer, record));
+        const quitDuringIndex: Statement.Transformer = (statement, _sql, fiber) =>
+          Effect.sync(() => {
+            const query = statement.compile()[0];
+            statements.push(query);
+            if (query.includes("INSERT INTO orchestration_v2_message_search"))
+              fiber.interruptUnsafe();
+            return statement;
+          });
+        const retry = yield* startup.pipe(
+          Effect.provideService(Statement.CurrentTransformer, quitDuringIndex),
+          Effect.forkChild,
+        );
+        assert.isTrue(Exit.hasInterrupts(yield* Fiber.await(retry)));
         yield* verify;
         assert.notInclude(statements, "VACUUM");
         assert.isFalse(yield* fs.exists(failure));
