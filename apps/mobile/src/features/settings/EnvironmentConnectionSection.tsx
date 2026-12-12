@@ -101,11 +101,10 @@ export function EnvironmentConnectionSection(props: {
           tone={failing ? "danger" : "default"}
           meta={
             <>
-              {connection.peerIp ? (
+              {connection.relayPath ? (
                 <Text textRole="footnote" selectable className="text-foreground-muted">
                   {connection.address}
-                  {"\n"}
-                  {connection.peerIp}
+                  {connection.relayPath.peerIp ? `\n${connection.relayPath.peerIp}` : null}
                 </Text>
               ) : null}
               {connection.diagnosis && connection.attempt > 0 ? (

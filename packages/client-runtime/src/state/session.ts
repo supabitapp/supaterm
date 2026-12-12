@@ -273,8 +273,8 @@ function makeEnvironmentSessionAtoms<R, E>(
   );
 
   // Structural keys keep a reorder or a newly allocated route wrapper from rechecking it.
-  const makeLatencyAtoms = (route: ConnectionRoute, activeRelay: boolean) => {
-    const resultAtom = runtime
+  const makeLatencyResult = (route: ConnectionRoute, activeRelay: boolean) =>
+    runtime
       .atom((get) => {
         if (route.target._tag !== "SshConnectionTarget") {
           let preparedOrigin: string | undefined;
@@ -339,18 +339,23 @@ function makeEnvironmentSessionAtoms<R, E>(
           `environment-route-latency:${route.target.environmentId}:${connectionRouteId(route.target)}`,
         ),
       );
-    const latencyAtom = Atom.make((get): ConnectionRouteLatency | null => {
+  const activeRelayLatency = Atom.family((route: ConnectionRoute) =>
+    makeLatencyResult(route, true),
+  );
+  const probeLatency = Atom.family((route: ConnectionRoute) => makeLatencyResult(route, false));
+  const latencyValue = Atom.family((resultAtom: ReturnType<typeof makeLatencyResult>) =>
+    Atom.make((get): ConnectionRouteLatency | null => {
       const result = get(resultAtom);
       return result.waiting || result._tag === "Initial"
         ? null
         : AsyncResult.getOrElse(result, (): ConnectionRouteLatency => ({ status: "unreachable" }));
-    });
-    return { resultAtom, latencyAtom };
+    }),
+  );
+  const routeLatencyAtoms = (route: ConnectionRoute, inUse = false) => {
+    const resultAtom =
+      inUse && relayRouteIdentity(route) !== null ? activeRelayLatency(route) : probeLatency(route);
+    return { resultAtom, latencyAtom: latencyValue(resultAtom) };
   };
-  const activeRelayLatency = Atom.family((route: ConnectionRoute) => makeLatencyAtoms(route, true));
-  const probeLatency = Atom.family((route: ConnectionRoute) => makeLatencyAtoms(route, false));
-  const routeLatencyAtoms = (route: ConnectionRoute, inUse = false) =>
-    inUse && relayRouteIdentity(route) !== null ? activeRelayLatency(route) : probeLatency(route);
 
   const relayGatewayAtom = runtime.atom(Effect.serviceOption(RelayGateway));
   const relayTransportAtom = Atom.family((identity: string) =>

@@ -65,7 +65,7 @@ export function useEnvironmentConnection(environment: ConnectedEnvironmentSummar
     address:
       (SHOWCASE_ENABLED ? null : details?.address) ??
       connectionAddressLabel(environment.displayUrl, m),
-    peerIp: SHOWCASE_ENABLED ? undefined : details?.peerIp,
+    relayPath: SHOWCASE_ENABLED ? undefined : details?.relayPath,
     unsupported,
     enabled,
     canRetry: presentation !== null && hasSavedBearerRoute(presentation.entry),

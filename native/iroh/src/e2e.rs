@@ -245,16 +245,52 @@ async fn a_request_through_the_doorway_reaches_the_ingress_as_one_named_client()
     assert!(!head.to_ascii_lowercase().contains("cookie"), "{head}");
 
     let path = client.next("dial.path").await;
-    match path["via"].as_str() {
-        Some("direct") => assert!(
-            path["peerIp"]
-                .as_str()
-                .unwrap()
-                .parse::<std::net::IpAddr>()
-                .is_ok()
-        ),
-        Some("relay") => assert!(path.get("peerIp").is_none()),
-        _ => panic!("unexpected path: {path}"),
+    if path["via"] == "relay" {
+        assert!(path.get("peerIp").is_none());
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_direct_dial_reports_the_selected_peer_until_it_closes() {
+    let (_map, relay, _server) = iroh::test_utils::run_relay_server().await.unwrap();
+    let host = iroh::Endpoint::builder(iroh::endpoint::presets::Minimal)
+        .relay_mode(iroh::RelayMode::Disabled)
+        .clear_ip_transports()
+        .bind_addr((std::net::Ipv4Addr::LOCALHOST, 0))
+        .unwrap()
+        .alpns(vec![crate::node::TUNNEL_ALPN.to_vec()])
+        .bind()
+        .await
+        .unwrap();
+    let peer = host.bound_sockets()[0];
+    let (mut client, _) = client(&relay).await;
+    client.send(json!({
+        "type": "dial.open", "id": "direct", "endpointId": host.id().to_string(),
+        "relayUrls": urls(&[&relay]), "directAddrs": [peer.to_string()],
+    }));
+    let ready = client.next("dial.ready").await;
+    let authority = ready["origin"]
+        .as_str()
+        .unwrap()
+        .strip_prefix("http://")
+        .unwrap();
+    for _ in 0..2 {
+        let mut socket = TcpStream::connect(authority).await.unwrap();
+        socket
+            .write_all(format!("GET / HTTP/1.1\r\nHost: {authority}\r\n\r\n").as_bytes())
+            .await
+            .unwrap();
+        let conn =
+            tokio::time::timeout(WAIT, async { host.accept().await.unwrap().await.unwrap() })
+                .await
+                .unwrap();
+        let path = client.next("dial.path").await;
+        assert_eq!(path["via"], "direct");
+        assert_eq!(path["peerIp"], peer.ip().to_string());
+        crate::node::close(&conn, crate::node::CLOSE_OK, b"finished");
+        let ended = client.next("dial.path").await;
+        assert!(ended["via"].is_null());
+        assert!(ended.get("peerIp").is_none());
     }
 }
 

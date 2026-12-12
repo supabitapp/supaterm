@@ -262,14 +262,14 @@ export function environmentConnectionDetails(
     readonly relayLatency?: (route: ConnectionRoute) => ConnectionRouteLatency | null;
   },
   resolve: M = mFallback,
-): { address: string | null; peerIp?: string | undefined } {
+): { address: string | null; relayPath?: RelayPath | undefined } {
   if (input.entry.enabled && input.connectionState === "connected" && input.connectedTarget) {
     const route = routeForTarget(connectionRoutes(input.entry), input.connectedTarget);
     if (route !== undefined) {
       if (connectionRouteKind(route) === "relay") {
         const path = input.relayPath?.(route);
         return {
-          peerIp: path?.peerIp,
+          relayPath: path,
           address: relayPathLabel(
             route,
             path,

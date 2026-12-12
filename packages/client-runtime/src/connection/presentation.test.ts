@@ -165,16 +165,16 @@ describe("connection presentation", () => {
       relayPath: () => ({ via }),
       connectionState: "connected",
     } as const;
-    expect(environmentConnectionAddress(input)).toBe(path);
+    expect(environmentConnectionDetails(input)).toEqual({ address: path, relayPath: { via } });
     expect(
       environmentConnectionAddress({
         ...input,
         relayLatency: () => ({ status: "reachable", latencyMs: 14 }),
       }),
     ).toBe(`${path} · 14 ms`);
-    expect(environmentConnectionAddress({ ...input, connectionState: "offline" })).toBe(
-      "Encrypted Relay",
-    );
+    expect(environmentConnectionDetails({ ...input, connectionState: "offline" })).toEqual({
+      address: "Encrypted Relay",
+    });
   });
 
   it.each(["available", "offline", "connecting", "reconnecting", "error", "unsupported"] as const)(

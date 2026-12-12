@@ -272,9 +272,13 @@ export function SavedBackendListRow({
               <PopoverTrigger
                 handle={statusPopover}
                 openOnHover
+                tabIndex={-1}
+                className="max-w-full"
                 render={<InlineButton tone="muted" />}
               >
-                <RelayPath {...path} />
+                <span className="truncate font-normal">
+                  <RelayPath {...path} />
+                </span>
               </PopoverTrigger>
             ) : (
               transport
