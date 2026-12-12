@@ -56,6 +56,7 @@ export function BranchNamingSettings() {
     settings.branchNamingMode,
     settings.branchNamePrefixFromRepository,
   );
+  const description = modeMixed ? undefined : MODE_DESCRIPTIONS[choice];
   const prefixMixed = useScopedSettingsMixed(["branchNamePrefix"]);
   const instructionsMixed = useScopedSettingsMixed(["branchNameInstructions"]);
 
@@ -65,11 +66,7 @@ export function BranchNamingSettings() {
         serverScoped
         settingKeys={["branchNamingMode", "branchNamePrefixFromRepository"]}
         {...searchableSetting("worktree-branch-naming")}
-        description={
-          modeMixed || MODE_DESCRIPTIONS[choice] === undefined
-            ? undefined
-            : messages(MODE_DESCRIPTIONS[choice])
-        }
+        description={description ? messages(description) : undefined}
         resetAction={
           choice !== DEFAULT_CHOICE || modeMixed ? (
             <SettingResetButton
