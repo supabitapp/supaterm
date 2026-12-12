@@ -57,17 +57,16 @@ const SESSION_LOSS_RETRY_DELAY_MS = 250;
 // answer, and that is not a reason to drop a working connection.
 const CONNECTION_ESTABLISHMENT_TIMEOUT = "15 seconds";
 const synchronizationTimeout = Duration.millis(ConnectionDriver.ROUTE_SNAPSHOT_TIMEOUT_MS);
-const CONNECTION_PROBE_TIMEOUT = "15 seconds";
-const QUICK_CONNECTION_PROBE_TIMEOUT = "3 seconds";
+const QUICK_PROBE = { timeout: "3 seconds", checksHost: true } as const;
+const STANDARD_PROBE = { timeout: "15 seconds", checksHost: true } as const;
+const SOCKET_ONLY_PROBE = { timeout: STANDARD_PROBE.timeout, checksHost: false } as const;
 const SILENT_SOCKET_CHECK_AFTER = "500 millis";
 const SILENT_SOCKET_RECHECK_EVERY = "1 second";
 const FRAME_CHECK_EVERY = "100 millis";
-// A request no frame has followed for this long checks the socket, which the
-// ping timeout would otherwise leave stalled for 15 seconds or more.
 const UNANSWERED_REQUEST_CHECK_EVERY = "1 second";
 // Off the LAN one lost packet can stall a live socket for a second, so a remote
 // socket must stay silent this long, except after a long resume. It must end
-// before QUICK_CONNECTION_PROBE_TIMEOUT so a resume replaces a silent socket.
+// before the quick probe deadline so a resume replaces a silent socket.
 const REMOTE_SILENT_SOCKET_AFTER = "2500 millis";
 // The first attempt after a system wake can start before the network is
 // usable. If its socket has not opened by then, it is retried once.
@@ -886,36 +885,33 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
   const racesReplacementOnResume = (routeKind: ConnectionRouteKind | undefined) =>
     routeKind === "lan" || routeKind === "tailnet" || routeKind === "vpn" || routeKind === "public";
 
-  const probeTimeoutFor = (
-    next: ConnectedLeaseSignal,
-    routeKind: ConnectionRouteKind | undefined,
-  ): Duration.Input | undefined => {
+  const probePlanFor = (next: ConnectedLeaseSignal, routeKind: ConnectionRouteKind | undefined) => {
+    // Encrypted Relay carries HTTP and WebSocket replies on separate streams, even over direct Wi-Fi.
+    const sessionProbe = routeKind === "relay" ? SOCKET_ONLY_PROBE : STANDARD_PROBE;
     switch (next._tag) {
       case "RetryRequested":
-        return QUICK_CONNECTION_PROBE_TIMEOUT;
+        return QUICK_PROBE;
       case "NetworkChanged":
-        return next.network === "offline" ? QUICK_CONNECTION_PROBE_TIMEOUT : undefined;
+        return next.network === "offline" ? QUICK_PROBE : undefined;
       case "Wakeup":
-        if (next.reason === "application-active") {
-          return CONNECTION_PROBE_TIMEOUT;
-        }
+        // A busy host can answer HTTP before a queued web or desktop foreground probe.
+        if (next.reason === "application-active") return SOCKET_ONLY_PROBE;
         // After a long suspension the data on screen is stale, so a slow
         // answer reconnects as quickly as a missing one, even on a remote
         // route where a reconnect takes longer than the wait it replaces.
         // A socket from before a sleep is suspect in the same way.
         if (next.afterLongBackground === true || next.reason === "system-resumed") {
-          return QUICK_CONNECTION_PROBE_TIMEOUT;
+          return QUICK_PROBE;
         }
         if (next.reason !== "application-resumed" && next.reason !== "network-changed") {
           return undefined;
         }
         // Only loopback and LAN answer within 3 seconds reliably. A tailnet
         // over DERP, a VPN, or the relay can spike past it on a live socket.
-        return answersQuickly(routeKind)
-          ? QUICK_CONNECTION_PROBE_TIMEOUT
-          : CONNECTION_PROBE_TIMEOUT;
+        if (answersQuickly(routeKind)) return QUICK_PROBE;
+        return next.reason === "application-resumed" ? sessionProbe : STANDARD_PROBE;
       case "RequestUnanswered":
-        return CONNECTION_PROBE_TIMEOUT;
+        return sessionProbe;
       case "ConnectRequested":
       case "DisconnectRequested":
       case "BetterRouteAvailable":
@@ -926,20 +922,6 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
   const isForegroundProbe = (next: ConnectedLeaseSignal) =>
     next._tag === "Wakeup" && next.reason === "application-active";
 
-  const reliesOnProbeAlone = (
-    signal: ConnectedLeaseSignal,
-    routeKind: ConnectionRouteKind | undefined,
-  ) => {
-    // A busy host can answer HTTP before a queued web or desktop foreground probe.
-    if (isForegroundProbe(signal)) return true;
-    // A tunnel carries HTTP and WebSocket replies on separate streams, even over direct Wi-Fi.
-    if (routeKind !== "relay") return false;
-    return (
-      signal._tag === "RequestUnanswered" ||
-      (signal._tag === "Wakeup" && signal.reason === "application-resumed" && !isLongResume(signal))
-    );
-  };
-
   // Ends "silent" when the host answers a fresh request while the socket
   // delivers nothing, as when iOS kills a suspended socket without a close
   // event, and "alive" once the socket delivers a frame. A slow or
@@ -948,13 +930,13 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
     lease: ConnectionDriver.EnvironmentConnectionLease,
     routeKind: ConnectionRouteKind | undefined,
     longResume: boolean,
-    framesAtRequest?: number,
+    framesAtStall?: number,
   ) {
     const startedAt = yield* Clock.monotonicTimeNanos;
     yield* Effect.sleep(SILENT_SOCKET_CHECK_AFTER);
-    // Resumes can drain stale frames. A foreground request can count every frame since it stalled.
+    // A resume can drain stale frames. An unanswered request can count every frame since it stalled.
     const framesBefore = yield* lease.session.inboundFrames;
-    if (framesAtRequest !== undefined && framesBefore !== framesAtRequest) return "alive" as const;
+    if (framesAtStall !== undefined && framesBefore !== framesAtStall) return "alive" as const;
     const socketSilent = lease.session.inboundFrames.pipe(
       Effect.map((frames) => frames === framesBefore),
     );
@@ -1021,8 +1003,8 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
         next._tag === "RetryRequested"
       )
         yield* requestBetterRouteCheck(lease);
-      const probeTimeout = probeTimeoutFor(next, routeKind);
-      if (probeTimeout === undefined) {
+      const plan = probePlanFor(next, routeKind);
+      if (plan === undefined) {
         continue;
       }
       yield* Ref.set(
@@ -1050,21 +1032,16 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
       let silentSocket: Fiber.Fiber<"silent" | "alive"> | undefined;
       // A signal during a running check, such as a network change that kills
       // the socket, needs a fresh check only if the running one sees a frame.
-      let recheck: ConnectedLeaseSignal | undefined;
+      let recheck = false;
       let longResume = isLongResume(next);
-      const armSilentSocketCheck = Effect.fnUntraced(function* (signal: ConnectedLeaseSignal) {
-        if (reliesOnProbeAlone(signal, routeKind)) return;
-        if (silentSocket !== undefined) {
-          recheck = signal;
-          return;
-        }
-        const frames = signal._tag === "RequestUnanswered" ? signal.frames : undefined;
+      const startSilentSocketCheck = Effect.fnUntraced(function* (framesAtStall?: number) {
         silentSocket = yield* Effect.forkChild(
-          awaitSilentSocket(lease, routeKind, longResume, frames),
+          awaitSilentSocket(lease, routeKind, longResume, framesAtStall),
         );
-        recheck = undefined;
+        recheck = false;
       });
-      yield* armSilentSocketCheck(next);
+      if (plan.checksHost)
+        yield* startSilentSocketCheck(next._tag === "RequestUnanswered" ? next.frames : undefined);
       const stopSilentSocketCheck = Effect.suspend(() =>
         silentSocket ? Fiber.interrupt(silentSocket) : Effect.void,
       );
@@ -1072,7 +1049,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
         Effect.andThen(stopSilentSocketCheck),
       );
       let longResumeStartedAt = yield* Clock.monotonicTimeNanos;
-      let deadline = longResumeStartedAt + Duration.toNanosUnsafe(probeTimeout);
+      let deadline = longResumeStartedAt + Duration.toNanosUnsafe(plan.timeout);
       for (;;) {
         const remaining = deadline - (yield* Clock.monotonicTimeNanos);
         const probeEvent = yield* Effect.raceAllFirst([
@@ -1111,11 +1088,10 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
           silentSocket = undefined;
           // A frame shows the socket still works, so its probe gets the usual resume time.
           if (longResume) {
-            const aliveDeadline =
-              longResumeStartedAt + Duration.toNanosUnsafe(QUICK_CONNECTION_PROBE_TIMEOUT);
+            const aliveDeadline = longResumeStartedAt + Duration.toNanosUnsafe(QUICK_PROBE.timeout);
             if (aliveDeadline > deadline) deadline = aliveDeadline;
           }
-          if (recheck) yield* armSilentSocketCheck(recheck);
+          if (recheck) yield* startSilentSocketCheck();
           continue;
         }
         if (probeEvent._tag === "SocketSilent") {
@@ -1130,7 +1106,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
             toleratesMiss = false;
             yield* Fiber.interrupt(probe);
             probe = yield* Effect.forkScoped(lease.session.probe);
-            deadline = (yield* Clock.monotonicTimeNanos) + Duration.toNanosUnsafe(probeTimeout);
+            deadline = (yield* Clock.monotonicTimeNanos) + Duration.toNanosUnsafe(plan.timeout);
             continue;
           }
           yield* stopSilentSocketCheck;
@@ -1168,8 +1144,8 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
           probeEvent.signal.reason === "application-resumed"
         )
           yield* Ref.set(pendingProbe, "mobile-resume");
-        const signalTimeout = probeTimeoutFor(probeEvent.signal, routeKind);
-        if (signalTimeout !== undefined) {
+        const signalPlan = probePlanFor(probeEvent.signal, routeKind);
+        if (signalPlan !== undefined) {
           // A retry or network signal wants a definite answer, even when its
           // own deadline lands after the foreground one.
           if (!isForegroundProbe(probeEvent.signal)) toleratesMiss = false;
@@ -1177,9 +1153,12 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
             longResume = true;
             longResumeStartedAt = yield* Clock.monotonicTimeNanos;
           }
-          yield* armSilentSocketCheck(probeEvent.signal);
+          if (signalPlan.checksHost) {
+            if (silentSocket === undefined) yield* startSilentSocketCheck();
+            else recheck = true;
+          }
           const signalDeadline =
-            (yield* Clock.monotonicTimeNanos) + Duration.toNanosUnsafe(signalTimeout);
+            (yield* Clock.monotonicTimeNanos) + Duration.toNanosUnsafe(signalPlan.timeout);
           if (signalDeadline < deadline) deadline = signalDeadline;
         }
       }

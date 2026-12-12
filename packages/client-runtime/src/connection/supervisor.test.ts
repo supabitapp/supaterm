@@ -1814,7 +1814,7 @@ describe("EnvironmentSupervisor", () => {
     }).pipe(Effect.provide(TestClock.layer())),
   );
 
-  it.effect("checks a stalled relay socket again when the network changes during a probe", () =>
+  it.effect("checks the relay host when the network changes during a stalled probe", () =>
     Effect.gen(function* () {
       const harness = yield* makeSilentSocketHarness();
       const supervisor = yield* EnvironmentSupervisor.make(RELAY_ENTRY, {
