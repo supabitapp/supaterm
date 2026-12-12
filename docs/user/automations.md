@@ -1,6 +1,6 @@
 # Automations
 
-Automations send a prompt to an agent on a schedule. On web and desktop, open **Automations** at the top of the sidebar or from the command palette; on mobile, open **Settings → Scheduled tasks**.
+Automations send a prompt to an agent on a schedule. On web and desktop, select the clock at the bottom of the sidebar or open **Automations** from the command palette. On mobile, open **Settings → Scheduled tasks**.
 
 To give the page a shortcut, bind `automations.open` in **Settings → Keybindings**.
 

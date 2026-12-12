@@ -3,14 +3,15 @@ import {
   ArrowRightIcon,
   ChartColumnIcon,
   CircleHelpIcon,
+  ClockIcon,
   GlobeIcon,
   MessageSquareTextIcon,
   SearchIcon,
   SettingsIcon,
 } from "@supaterm/icons";
-import type { MouseEvent, ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { memo } from "react";
-import { useLocation, useNavigate } from "@tanstack/react-router";
+import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { parseKeybindingShortcut } from "@supaterm/shared/keybindings";
 import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
 
@@ -199,21 +200,18 @@ function SidebarUtilityItem({
   icon,
   label,
   shortcut = null,
-  className,
-  onClick,
+  ...props
 }: {
   icon: ReactNode;
   label: string;
   shortcut?: string | null;
-  className?: string;
-  onClick: (event: MouseEvent<HTMLButtonElement>) => void;
-}) {
+} & Pick<ComponentProps<typeof SidebarMenuButton>, "onClick" | "render" | "isActive">) {
   return (
-    <SidebarMenuItem className={cn("shrink-0", className)}>
+    <SidebarMenuItem className="flex min-w-0">
       <Tooltip>
         <TooltipTrigger
           render={
-            <SidebarMenuButton aria-label={label} onClick={onClick} size="icon">
+            <SidebarMenuButton aria-label={label} size="icon" {...props}>
               {icon}
             </SidebarMenuButton>
           }
@@ -238,7 +236,7 @@ function SidebarHelpItem({ closeMobileSidebar }: { closeMobileSidebar: () => voi
   const triageEnvironmentId = useTriageEnvironmentId();
 
   return (
-    <SidebarMenuItem className="ml-auto shrink-0">
+    <SidebarMenuItem className="ml-auto flex min-w-0">
       <Menu>
         <Tooltip>
           <TooltipTrigger
@@ -289,6 +287,10 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
   const pullRequestsSupported = usePullRequestsSupported();
   const issuesSupported = useIssuesSupported();
   const [hiddenEntries] = useHiddenNavigationEntries();
+  const automationsActive = useLocation({
+    select: (location) => location.pathname === "/automations",
+  });
+  const automationsShortcut = useShortcutLabel("automations.open");
   const usageShortcut = useShortcutLabel("usage.open");
   const settingsShortcut = isElectron ? formatShortcutLabel(DESKTOP_SETTINGS_SHORTCUT) : null;
   const closeMobileSidebar = () => {
@@ -325,7 +327,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
   };
 
   return (
-    <SidebarMenu className="flex-row items-center">
+    <SidebarMenu size="flush" className="flex-row items-center">
       {isOnUtilityPage ? (
         <SidebarMenuItem className="min-w-0 flex-1">
           <SidebarMenuButton onClick={handleBackClick}>
@@ -364,6 +366,15 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
               label={gt`Usage`}
               shortcut={usageShortcut}
               onClick={handleUsageClick}
+            />
+          ) : null}
+          {!hiddenEntries.includes("automations") ? (
+            <SidebarUtilityItem
+              icon={<ClockIcon />}
+              label={gt`Automations`}
+              shortcut={automationsShortcut}
+              isActive={automationsActive}
+              render={<Link to="/automations" onClick={closeMobileSidebar} />}
             />
           ) : null}
         </>

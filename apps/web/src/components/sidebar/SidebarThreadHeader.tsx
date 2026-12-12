@@ -1,13 +1,9 @@
-/**
- * The heading above the thread list, holding the list options and new project.
- *
- * The heading names the selected project while the list is filtered to one,
- * so the list still says what it shows once the options menu closes.
- */
-import { FolderPlusIcon } from "@supaterm/icons";
+import { FolderPlusIcon, SquarePenIcon } from "@supaterm/icons";
 import { useGT } from "gt-react";
-import { type ComponentProps, type ReactNode } from "react";
+import { type ComponentProps, type MouseEvent, type ReactNode } from "react";
 
+import { useShortcutLabel } from "../../hooks/useShortcutLabel";
+import { TooltipShortcutLabel } from "../ui/tooltip";
 import { cn } from "~/lib/utils";
 import { SidebarMenuButton } from "../ui/sidebar";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -17,14 +13,20 @@ export interface SidebarThreadHeaderProps {
   scopeLabel: string | null;
   optionsMenu: ReactNode;
   onNewProject: () => void;
+  onNewThread: (event: MouseEvent) => void;
+  newThreadActive: boolean;
 }
 
 export function SidebarThreadHeader({
   scopeLabel,
   optionsMenu,
   onNewProject,
+  onNewThread,
+  newThreadActive,
 }: SidebarThreadHeaderProps) {
   const gt = useGT();
+  const newThreadShortcut = useShortcutLabel("chat.newLocal");
+  const newThreadLabel = gt`New thread`;
   return (
     <div className="-mb-1.5 flex items-center gap-1 pl-2">
       <span
@@ -39,6 +41,18 @@ export function SidebarThreadHeader({
         {optionsMenu}
         <SidebarHeaderIconButton label={gt`Add project`} onClick={onNewProject}>
           <FolderPlusIcon />
+        </SidebarHeaderIconButton>
+        <SidebarHeaderIconButton
+          label={newThreadLabel}
+          tooltip={
+            <TooltipShortcutLabel shortcut={newThreadShortcut}>
+              {newThreadLabel}
+            </TooltipShortcutLabel>
+          }
+          isActive={newThreadActive}
+          onClick={onNewThread}
+        >
+          <SquarePenIcon />
         </SidebarHeaderIconButton>
       </div>
     </div>
@@ -63,7 +77,7 @@ export function SidebarHeaderIconButton({
   children?: ReactNode;
 } & Omit<
   ComponentProps<typeof SidebarMenuButton>,
-  "children" | "className" | "tooltip" | "isActive" | "aria-label"
+  "children" | "className" | "tooltip" | "aria-label"
 >) {
   return (
     <SharedTooltipTrigger

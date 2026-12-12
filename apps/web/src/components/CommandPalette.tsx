@@ -66,7 +66,7 @@ import {
   ArrowLeftIcon,
   ArrowRightIcon,
   BotIcon,
-  CalendarClockIcon,
+  ClockIcon,
   ChartColumnIcon,
   CheckIcon,
   ChevronRightIcon,
@@ -2167,7 +2167,7 @@ function OpenCommandPaletteDialog(props: {
       "run automatically",
     ],
     title: gt`Open automations`,
-    icon: <CalendarClockIcon className={ITEM_ICON_CLASS} />,
+    icon: <ClockIcon className={ITEM_ICON_CLASS} />,
     shortcutCommand: "automations.open",
     run: async () => {
       await navigate({ to: "/automations" });

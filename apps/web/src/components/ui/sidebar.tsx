@@ -7,7 +7,6 @@ import * as React from "react";
 import { cn } from "~/lib/utils";
 import { Button } from "~/components/ui/button";
 import { Input, type InputProps } from "~/components/ui/input";
-import { Kbd } from "~/components/ui/kbd";
 import { ScrollArea } from "~/components/ui/scroll-area";
 import {
   Sheet,
@@ -501,12 +500,12 @@ function SidebarMenu({
   className,
   size = "default",
   ...props
-}: React.ComponentProps<"ul"> & { size?: "default" | "compact" }) {
+}: React.ComponentProps<"ul"> & { size?: "default" | "compact" | "flush" }) {
   return (
     <ul
       className={cn(
         "flex w-full min-w-0 flex-col",
-        size === "compact" ? "gap-0.75" : "gap-1",
+        { default: "gap-1", compact: "gap-0.75", flush: "gap-0" }[size],
         className,
       )}
       data-sidebar="menu"
@@ -560,16 +559,12 @@ function SidebarMenuButton({
   variant = "default",
   size = "default",
   tooltip,
-  shortcut,
   className,
   render,
-  children,
   ...props
 }: useRender.ComponentProps<"button"> & {
   isActive?: boolean;
   tooltip?: string | React.ComponentProps<typeof TooltipPopup>;
-  /** Shortcut label for the row's action. Touch layouts and disabled rows omit it. */
-  shortcut?: string | null | undefined;
 } & VariantProps<typeof sidebarMenuButtonVariants>) {
   const { isMobile, state } = useSidebar();
 
@@ -581,29 +576,9 @@ function SidebarMenuButton({
     "data-slot": "sidebar-menu-button",
   };
 
-  const buttonProps = mergeProps<"button">(defaultProps, {
-    ...props,
-    children:
-      shortcut && !isMobile && !props.disabled ? (
-        <>
-          {children}
-          <Kbd
-            variant="raised"
-            className="ms-auto text-sidebar-muted-foreground opacity-0 transition-opacity group-hover/menu-item:opacity-100 in-focus-visible:opacity-100"
-            data-sidebar="menu-shortcut"
-            aria-hidden
-          >
-            {shortcut}
-          </Kbd>
-        </>
-      ) : (
-        children
-      ),
-  });
-
   const buttonElement = useRender({
     defaultTagName: "button",
-    props: buttonProps,
+    props: mergeProps<"button">(defaultProps, props),
     render,
   });
 

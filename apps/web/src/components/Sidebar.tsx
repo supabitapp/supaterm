@@ -151,7 +151,11 @@ import {
   useThreadActions,
 } from "../hooks/useThreadActions";
 import { useThreadUndoNotice } from "../hooks/showThreadUndoNotice";
-import { useNewThreadHandler } from "../hooks/useHandleNewThread";
+import {
+  readRouteThreadContext,
+  startNewThreadInCurrentProject,
+  useNewThreadHandler,
+} from "../hooks/useHandleNewThread";
 import { useOrderWhileOpen } from "../hooks/useOrderWhileOpen";
 import { useProjectPin } from "../hooks/useProjectGroupUpdate";
 import { useSidebarProjectGroups } from "../hooks/useSidebarProjectGroups";
@@ -235,6 +239,7 @@ import {
   planSidebarThreadDrop,
   threadGroupDestinations,
   resolveAdjacentThreadId,
+  resolveScopedNewThreadProjectRef,
   resolveSidebarSweepKeys,
   resolveSidebarDropTarget,
   resolveSidebarDropVerb,
@@ -299,7 +304,6 @@ import { SidebarThreadHeader } from "./sidebar/SidebarThreadHeader";
 import { SidebarProjectFilterSubmenu } from "./sidebar/SidebarProjectFilterSubmenu";
 import { SidebarThreadListMenu } from "./sidebar/SidebarThreadListMenu";
 import { SidebarGroupHeader } from "./sidebar/SidebarGroupHeader";
-import { SidebarPrimaryNavigation } from "./sidebar/SidebarPrimaryNavigation";
 import { deleteSelectedThreadEntries } from "../lib/threadBatchDelete";
 import { DraftId, useComposerDraftStore, usePromotingDraftThreadKeys } from "../composerDraftStore";
 import { useShownThreadRouteTarget } from "../hooks/useShownThreadRouteTarget";
@@ -1407,6 +1411,20 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     ]
       .filter((label) => label !== "")
       .join(" · ") || null;
+  const startSidebarThread = async (event: ReactMouseEvent) => {
+    if (isMobile) setOpenMobile(false);
+    const { activeThread, activeDraftThread } = readRouteThreadContext(router);
+    const projectRef = resolveScopedNewThreadProjectRef({
+      shiftKey: event.shiftKey,
+      scopedProjectGroups,
+      viewed: activeThread ?? activeDraftThread,
+    });
+    if (projectRef) {
+      await handleNewThread(projectRef);
+    } else if (!(await startNewThreadInCurrentProject(router, handleNewThread))) {
+      openCommandPalette({ open: "new-thread-in" });
+    }
+  };
   const toggleProjectScopeKey = (key: string) =>
     setProjectScopeKeys(
       projectScopeKeys.includes(key)
@@ -3439,65 +3457,61 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         ref={sidebarContentRef}
         className="min-h-full"
         fixedHeader={
-          <SidebarGroup>
-            <div className="flex flex-col gap-2">
-              <SidebarPrimaryNavigation
-                projectGroupCount={projectGroups.length}
-                scopedProjectGroups={scopedProjectGroups}
+          projectGroups.length > 0 ? (
+            <SidebarGroup>
+              <SidebarThreadHeader
+                onNewThread={startSidebarThread}
+                newThreadActive={routeTarget?.kind === "draft"}
+                scopeLabel={scopeLabel}
+                onNewProject={openAddProjectCommandPalette}
+                optionsMenu={
+                  <SidebarThreadListMenu
+                    open={threadListMenuOpen}
+                    hidesOfflineThreads={hidesOfflineThreads}
+                    onOpenChange={(open) => {
+                      if (!open) return closeThreadListMenu();
+                      suppressNextScopeChangeRef.current = false;
+                      setThreadListMenuOpen(true);
+                    }}
+                    environmentFilter={
+                      environmentScopeItems.length > 1 || persistedEnvironmentScopeId !== null
+                        ? {
+                            items: environmentScopeItems,
+                            value: scopedEnvironmentId,
+                            label: scopedEnvironmentLabel,
+                            onSelect: setEnvironmentScopeId,
+                          }
+                        : null
+                    }
+                    projectFilter={
+                      <SidebarProjectFilterSubmenu
+                        items={projectScopeItems}
+                        values={projectScopeKeys}
+                        open={projectFilterOpen}
+                        onOpenChange={setProjectFilterOpen}
+                        projects={projectGroupByScopeKey}
+                        shortcutLabels={projectScopeJumpLabels}
+                        onSelect={(value) => {
+                          if (suppressNextScopeChangeRef.current) {
+                            suppressNextScopeChangeRef.current = false;
+                            return;
+                          }
+                          setProjectScopeKeys(value === "all" ? [] : [value]);
+                        }}
+                        onToggle={toggleProjectScopeKey}
+                        onProjectSettings={handleProjectSettings}
+                        pin={{
+                          canPin: canPinProjectGroup,
+                          toggle: toggleProjectGroupPin,
+                          keybindings,
+                        }}
+                      />
+                    }
+                  />
+                }
               />
-              {projectGroups.length > 0 ? (
-                <SidebarThreadHeader
-                  scopeLabel={scopeLabel}
-                  onNewProject={openAddProjectCommandPalette}
-                  optionsMenu={
-                    <SidebarThreadListMenu
-                      open={threadListMenuOpen}
-                      hidesOfflineThreads={hidesOfflineThreads}
-                      onOpenChange={(open) => {
-                        if (!open) return closeThreadListMenu();
-                        suppressNextScopeChangeRef.current = false;
-                        setThreadListMenuOpen(true);
-                      }}
-                      environmentFilter={
-                        environmentScopeItems.length > 1 || persistedEnvironmentScopeId !== null
-                          ? {
-                              items: environmentScopeItems,
-                              value: scopedEnvironmentId,
-                              label: scopedEnvironmentLabel,
-                              onSelect: setEnvironmentScopeId,
-                            }
-                          : null
-                      }
-                      projectFilter={
-                        <SidebarProjectFilterSubmenu
-                          items={projectScopeItems}
-                          values={projectScopeKeys}
-                          open={projectFilterOpen}
-                          onOpenChange={setProjectFilterOpen}
-                          projects={projectGroupByScopeKey}
-                          shortcutLabels={projectScopeJumpLabels}
-                          onSelect={(value) => {
-                            if (suppressNextScopeChangeRef.current) {
-                              suppressNextScopeChangeRef.current = false;
-                              return;
-                            }
-                            setProjectScopeKeys(value === "all" ? [] : [value]);
-                          }}
-                          onToggle={toggleProjectScopeKey}
-                          onProjectSettings={handleProjectSettings}
-                          pin={{
-                            canPin: canPinProjectGroup,
-                            toggle: toggleProjectGroupPin,
-                            keybindings,
-                          }}
-                        />
-                      }
-                    />
-                  }
-                />
-              ) : null}
-            </div>
-          </SidebarGroup>
+            </SidebarGroup>
+          ) : null
         }
       >
         <SidebarGroup className="flex-1" role="presentation">

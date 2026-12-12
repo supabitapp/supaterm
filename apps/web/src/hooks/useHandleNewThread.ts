@@ -449,13 +449,6 @@ export function startNewThreadInCurrentProject(
   });
 }
 
-/** Context is read when called, not while rendering, so the callback stays stable for memoized children. */
-export function useStartNewThreadInCurrentProject() {
-  const router = useRouter();
-  const handleNewThread = useNewThreadHandler();
-  return () => startNewThreadInCurrentProject(router, handleNewThread);
-}
-
 export function useHandleNewThread() {
   const projectOrder = useUiStateStore((store) => store.projectOrder);
   const [lastUsedProjectKey] = useLocalStorage(
