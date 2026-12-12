@@ -1,0 +1,374 @@
+---
+import {
+  ArrowUp, Battery, ChevronDown, ChevronLeft, ChevronRight, Ellipsis, Folder,
+  GitBranch, iconSvgElements, Mic, PanelLeft, Paperclip, Plus, StopFilled, Wifi,
+} from "@supaterm/icons/nodes";
+import sunset from "../assets/sunset.png";
+---
+
+<figure
+  role="img"
+  aria-label="Illustration of a Supaterm thread. A desktop agent previews a sunset scene. On the phone, you see the same preview and ask the agent to make it the default."
+>
+  <div class="devices" aria-hidden="true">
+    {["desktop", "phone"].map((device) => (
+      <div class={device}>
+        {device === "phone" ? (
+          <div class="status">
+            <strong>9:41</strong>
+            <svg viewBox="0 0 24 24" set:html={iconSvgElements(Wifi)} />
+            <svg viewBox="0 0 24 24" set:html={iconSvgElements(Battery)} />
+          </div>
+        ) : (
+          <div class="bar">
+            <i class="lights"></i>
+            <svg viewBox="0 0 24 24" set:html={iconSvgElements(PanelLeft)} />
+            <span>Supaterm</span>
+          </div>
+        )}
+        <div class="thread">
+          <div class="title">
+            {device === "phone" ? (
+              <svg viewBox="0 0 24 24" set:html={iconSvgElements(ChevronLeft)} />
+            ) : (
+              <span>valley &nbsp; /</span>
+            )}
+            <strong>Sunset theme</strong>
+            {device === "phone" && <svg viewBox="0 0 24 24" set:html={iconSvgElements(Folder)} />}
+            <svg viewBox="0 0 24 24" set:html={iconSvgElements(Ellipsis)} />
+          </div>
+          <p class="prompt">Show me a sunset theme.</p>
+          <div class="activity">
+            <span>Worked for 38s</span>
+            <svg viewBox="0 0 24 24" set:html={iconSvgElements(ChevronRight)} />
+          </div>
+          <img src={sunset.src} width={sunset.width} height={sunset.height} alt="" />
+          <p>I gave the sky a warmer palette and added reflections on the lake.</p>
+          {device === "phone" && (
+            <Fragment>
+              <p class="prompt">Make it the default.</p>
+              <div class="working"><i></i><span>Working</span></div>
+            </Fragment>
+          )}
+          <div class="composer">
+            <span>Ask anything</span>
+            <div class="controls">
+              {device === "phone" ? (
+                <Fragment>
+                  <svg viewBox="0 0 24 24" set:html={iconSvgElements(Plus)} />
+                  <svg class="mic" viewBox="0 0 24 24" set:html={iconSvgElements(Mic)} />
+                  <i><svg viewBox="0 0 24 24" set:html={iconSvgElements(StopFilled)} /></i>
+                </Fragment>
+              ) : (
+                <Fragment>
+                  <svg viewBox="0 0 24 24" set:html={iconSvgElements(GitBranch)} />
+                  <span>main</span>
+                  <svg viewBox="0 0 24 24" set:html={iconSvgElements(ChevronDown)} />
+                  <svg class="clip" viewBox="0 0 24 24" set:html={iconSvgElements(Paperclip)} />
+                  <i><svg viewBox="0 0 24 24" set:html={iconSvgElements(ArrowUp)} /></i>
+                </Fragment>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    ))}
+  </div>
+</figure>
+
+<style>
+  figure {
+    container-type: inline-size;
+  }
+
+  .devices {
+    position: relative;
+    font-size: calc(100cqw / 63);
+    height: 55em;
+    font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    color: #20252e;
+    line-height: 1.45;
+    letter-spacing: -0.012em;
+  }
+
+  svg {
+    width: 1.65em;
+    height: 1.65em;
+    fill: currentColor;
+  }
+
+  .desktop,
+  .phone {
+    position: absolute;
+    background: white;
+    box-shadow: 0 3.5em 6em -2em #1a4d8445, 0 1.2em 2em -1em #1b416334;
+  }
+
+  .desktop {
+    top: 0;
+    left: 0;
+    width: 47em;
+    height: 45.1em;
+    border-radius: 1.75em;
+    border: 1px solid #173d6026;
+    overflow: hidden;
+    background: linear-gradient(100deg, white 70%, #f2f6fc);
+  }
+
+  .bar, .title, .status, .activity, .controls, .working {
+    display: flex;
+    align-items: center;
+    gap: 0.8em;
+  }
+
+  .bar {
+    background: #f5f7fabd;
+    border-bottom: 1px solid #eaedf0;
+    height: 4em;
+    padding: 0 1.65em;
+    color: #677281;
+  }
+
+  .lights {
+    width: 1.08em;
+    height: 1.08em;
+    border-radius: 50%;
+    background: #ff6159;
+    box-shadow: 1.7em 0 #ffbe2f, 3.4em 0 #2cc943;
+    margin-right: 4.4em;
+  }
+
+  .bar span {
+    font-weight: 600;
+    font-size: 1.29em;
+    color: #444d5b;
+  }
+
+  .thread {
+    height: calc(100% - 4em);
+    display: flex;
+    flex-direction: column;
+    width: 38.6em;
+    padding: 0 2.4em 1.9em;
+  }
+
+  .title {
+    height: 5.5em;
+    color: #727b86;
+  }
+
+  .title span, .title strong {
+    font-size: 1.4em;
+  }
+
+  .title strong {
+    font-weight: 600;
+    color: #20242a;
+    margin-right: auto;
+  }
+
+  p {
+    font-size: 1.42em;
+  }
+
+  .prompt {
+    align-self: flex-end;
+    background: #eef1f5;
+    border-radius: 1.15em;
+    padding: 0.6em 1em;
+  }
+
+  .activity {
+    margin: 1.65em 0 1em;
+    gap: 0.3em;
+    color: #77818e;
+  }
+
+  .activity span, .composer span, .working span {
+    font-size: 1.24em;
+  }
+
+  .activity svg {
+    height: 1.2em;
+    width: 1.2em;
+  }
+
+  img {
+    width: 100%;
+    height: 12.1em;
+    object-fit: cover;
+    border-radius: 1em;
+    margin-bottom: 1em;
+    image-rendering: pixelated;
+  }
+
+  .composer {
+    margin-top: auto;
+    background: #f7f8fa;
+    border: 1px solid #dfe4eb;
+    border-radius: 1.65em;
+    padding: 1em 1.1em 0.9em 1.3em;
+    color: #84909f;
+  }
+
+  .controls {
+    margin-top: 0.9em;
+    color: #505e6e;
+    gap: 0.5em;
+  }
+
+  .controls i {
+    display: grid;
+    place-items: center;
+    width: 2.4em;
+    height: 2.4em;
+    border-radius: 50%;
+    color: white;
+    background: #9caec2;
+  }
+
+  .clip, .mic {
+    margin-left: auto;
+    margin-right: 0.6em;
+  }
+
+  .phone {
+    right: 0;
+    bottom: 0;
+    width: 24em;
+    height: 49.8em;
+    border: 0.65em solid #101217;
+    border-radius: 3.95em;
+    box-shadow: 0 0 0 0.15em #939ba4, 0 0 0 0.26em #545965,
+      0 3.5em 4em -1em #11375b52, 0 1em 2em #16325426;
+  }
+
+  .phone::before, .phone::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #0e0e10;
+    border-radius: 3em;
+  }
+
+  .phone::before {
+    width: 6.6em;
+    height: 1.9em;
+    top: 0.6em;
+  }
+
+  .phone::after {
+    bottom: 0.6em;
+    width: 8em;
+    height: 0.32em;
+  }
+
+  .status {
+    height: 3.2em;
+    padding: 0 1.75em 0 2.4em;
+    gap: 0.4em;
+    color: #14171b;
+  }
+
+  .status strong {
+    margin-right: auto;
+    font-size: 1.17em;
+  }
+
+  .phone .thread {
+    width: 100%;
+    height: calc(100% - 3.2em);
+    padding: 0 1.35em 2.25em;
+  }
+
+  .phone .title {
+    height: 4.25em;
+    gap: 1em;
+    color: #343c49;
+    margin-bottom: 1em;
+  }
+
+  .phone .title strong {
+    font-size: 1.32em;
+  }
+
+  .phone p {
+    font-size: 1.28em;
+  }
+
+  .phone .prompt {
+    padding: 0.6em 0.8em;
+  }
+
+  .phone .activity {
+    margin: 1.3em 0 0.8em;
+  }
+
+  .phone .activity span, .phone .composer span {
+    font-size: 1.12em;
+  }
+
+  .phone img {
+    height: auto;
+  }
+
+  .phone p + p {
+    margin-top: 1.25em;
+  }
+
+  .working {
+    margin-top: 1.1em;
+    color: #5f6c7c;
+  }
+
+  .working i {
+    width: 1.15em;
+    height: 1.15em;
+    border-radius: 50%;
+    border: 0.23em solid #4179ef;
+    border-right-color: #d0dffe;
+  }
+
+  .phone .composer {
+    background: white;
+    border-radius: 2em;
+    box-shadow: 0 0.25em 1em #32496810;
+  }
+
+  .phone .controls i {
+    background: #252a31;
+  }
+
+  .phone .controls i svg {
+    width: 1.2em;
+    height: 1.2em;
+  }
+  @media (max-width: 600px) {
+    .devices {
+      height: 68em;
+    }
+
+    .phone {
+      font-size: 1.26em;
+    }
+
+    .desktop {
+      top: 1em;
+      height: 51em;
+    }
+
+    .desktop .thread {
+      width: 32em;
+      padding-inline: 1.65em;
+    }
+
+    .desktop img {
+      height: 15em;
+    }
+
+    .desktop p {
+      font-size: 1.52em;
+    }
+  }
+</style>

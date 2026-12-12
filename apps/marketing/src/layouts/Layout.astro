@@ -71,6 +71,7 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
       <nav class="nav">
         <div class="nav-inner">
           <a href="/" class="nav-brand" aria-label="Supaterm home">
+            <slot name="brand-icon" />
             <span class="nav-brand-name">Supaterm</span>
           </a>
           <div class="nav-right">
