@@ -88,7 +88,9 @@ Supaterm removes old internal history on its own while it runs; conversations, d
 
 Supaterm automatically rebuilds older databases once so they can return unused space to disk. This happens the next time the server starts. If the background service is testing an update, cleanup waits until the next regular start. Keep Supaterm open while it shows progress. Opening another window or reconnecting to a running server won’t interrupt your agents.
 
-If there isn’t enough free space, Supaterm skips the update and starts normally. If the rebuild fails or is interrupted, use `supaterm doctor` to retry. **Settings → Maintenance** also offers **Reclaim** when at least 1 GiB is reclaimable on a machine managed by the desktop app or background service. Wait until your agents are idle before using it because a manual repair restarts the server.
+If there isn’t enough free space, Supaterm skips the update and starts normally. If the database was rebuilt but search didn’t finish indexing, Supaterm retries indexing once at the next start. Use `supaterm doctor` to retry a failed repair.
+
+**Settings → Maintenance** also offers **Reclaim** when at least 1 GiB is reclaimable on a machine managed by the desktop app or background service. Wait until your agents are idle before using it because a manual repair restarts the server.
 
 For a server you started by hand, quit it (or the desktop app) and run on the host:
 

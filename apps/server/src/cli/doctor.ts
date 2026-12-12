@@ -76,20 +76,25 @@ export const runDoctor = Effect.fn("runDoctor")(function* (
     `Database: ${formatBytes(status.databaseBytes)}, ${formatBytes(status.reclaimableBytes)} reclaimable.`,
   );
   const incrementalVacuumEnabled = status.autoVacuum === 2;
-  if (incrementalVacuumEnabled && status.reclaimableBytes === 0) {
+  const incomplete = status.reclaimFailure !== undefined;
+  if (!incomplete && incrementalVacuumEnabled && status.reclaimableBytes === 0) {
     yield* Console.log("Nothing to repair.");
     return;
   }
   const recommended =
-    !incrementalVacuumEnabled || status.reclaimableBytes >= DATABASE_COMPACTION_RECOMMENDED_BYTES;
+    incomplete ||
+    !incrementalVacuumEnabled ||
+    status.reclaimableBytes >= DATABASE_COMPACTION_RECOMMENDED_BYTES;
   const repairs = [
     {
       id: "database" as const,
       title: "Reclaim database space",
       description: `${
-        incrementalVacuumEnabled
-          ? "Returns unused space to disk."
-          : "Returns unused space to disk and turns on automatic shrinking."
+        incomplete
+          ? "Completes the interrupted repair and rebuilds message search."
+          : incrementalVacuumEnabled
+            ? "Returns unused space to disk."
+            : "Returns unused space to disk and turns on automatic shrinking."
       }\n  Rewrites the whole ${formatBytes(status.databaseBytes)} database, which can take more than an hour on a large database or slow disk.`,
       recommended,
     },

@@ -115,6 +115,7 @@ export class DatabaseMaintenance extends Context.Service<
         readonly databaseBytes: number;
         readonly reclaimableBytes: number;
         readonly autoVacuum: number | undefined;
+        readonly reclaimFailure?: string | undefined;
       },
       DatabaseMissingError | DatabaseInspectError
     >;
@@ -154,6 +155,7 @@ const readStorage = Effect.gen(function* () {
 
 const make = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
 
   const locate = Effect.fn("DatabaseMaintenance.locate")(function* (databasePath: string) {
     if (!(yield* fs.exists(databasePath))) {
@@ -164,9 +166,12 @@ const make = Effect.gen(function* () {
   const inspect = Effect.fn("DatabaseMaintenance.inspect")(
     function* (databasePath: string) {
       yield* locate(databasePath);
-      return yield* readStorage.pipe(
+      const storage = yield* readStorage.pipe(
         Effect.provide(NodeSqliteClient.layer({ filename: databasePath, readonly: true })),
       );
+      const { failure } = reclaimFiles(path, databasePath);
+      const reclaimFailure = yield* fs.readFileString(failure).pipe(Effect.option);
+      return { ...storage, reclaimFailure: Option.getOrUndefined(reclaimFailure) };
     },
     (effect, databasePath) =>
       effect.pipe(
@@ -231,6 +236,7 @@ const make = Effect.gen(function* () {
         ),
       );
       const afterBytes = Number((yield* fs.stat(databasePath)).size);
+      yield* fs.remove(reclaimFiles(path, databasePath).failure, { force: true });
       return {
         beforeBytes,
         afterBytes,
@@ -250,11 +256,12 @@ const make = Effect.gen(function* () {
 
 export const layer = Layer.effect(DatabaseMaintenance, make);
 
-/** Settings' Reclaim writes the request; the failure stays for Settings until the next request. */
 export const reclaimFiles = (path: Path.Path, databasePath: string) => ({
   request: path.join(path.dirname(databasePath), "reclaim-requested"),
   failure: path.join(path.dirname(databasePath), "reclaim-failed"),
 });
+
+const interruptedCleanup = "Automatic database cleanup did not finish.";
 
 export const runStartupReclaim = Effect.fn("DatabaseMaintenance.runStartupReclaim")(
   function* (databasePath: string) {
@@ -263,22 +270,25 @@ export const runStartupReclaim = Effect.fn("DatabaseMaintenance.runStartupReclai
     const status = yield* maintenance
       .inspect(databasePath)
       .pipe(Effect.catchTags({ DatabaseMissingError: () => Effect.succeed(null) }));
-    if (status?.autoVacuum !== 0 || status.databaseBytes === 0) return;
-    const { failure } = reclaimFiles(yield* Path.Path, databasePath);
-    if (yield* fs.exists(failure)) return;
-    const shortfall = yield* reclaimSpaceShortfall(
-      databasePath,
-      status.databaseBytes - status.reclaimableBytes,
-    );
-    if (shortfall) {
-      return yield* Effect.logWarning(
-        "Not enough free space for automatic database cleanup",
-        shortfall,
+    if (!status || status.databaseBytes === 0) return;
+    const resumeSearch = status.autoVacuum === 2 && status.reclaimFailure === interruptedCleanup;
+    if (!resumeSearch) {
+      if (status.autoVacuum !== 0 || status.reclaimFailure !== undefined) return;
+      const shortfall = yield* reclaimSpaceShortfall(
+        databasePath,
+        status.databaseBytes - status.reclaimableBytes,
       );
+      if (shortfall) {
+        return yield* Effect.logWarning(
+          "Not enough free space for automatic database cleanup",
+          shortfall,
+        );
+      }
+      // Pruning and search need the current schema. Release the normal database workers before taking the exclusive lock.
+      yield* Effect.void.pipe(Effect.provide(Sqlite.layerFromPath(databasePath)));
     }
 
-    // Pruning and search need the current schema. Release the normal database workers before taking the exclusive lock.
-    yield* Effect.void.pipe(Effect.provide(Sqlite.layerFromPath(databasePath)));
+    const { failure } = reclaimFiles(yield* Path.Path, databasePath);
     const progress = yield* DatabaseMigrationProgress.DatabaseMigrationProgress;
     const reclaimStartedAt = yield* Clock.currentTimeMillis;
     const report = Effect.fn("DatabaseMaintenance.reportReclaim")(function* (
@@ -291,20 +301,27 @@ export const runStartupReclaim = Effect.fn("DatabaseMaintenance.runStartupReclai
         `${DATABASE_MIGRATION_PROGRESS_MESSAGE} (${current} of ${total}) reclaim=${reclaimStartedAt} ${step}`,
       );
     });
-    // Leave the existing failure marker on interruption so the next launch can start normally.
-    yield* fs.writeFileString(failure, "Automatic database cleanup did not finish.");
+    const finish = Ref.set(progress.current, null).pipe(
+      Effect.andThen(Effect.log(DATABASE_RECLAIM_FINISHED_MESSAGE)),
+    );
+    if (resumeSearch) {
+      // VACUUM committed before the index did. Try the index once, then leave any failure to doctor.
+      yield* fs.writeFileString(failure, "Rebuilding message search did not finish.");
+      yield* Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        yield* report("rebuild-search");
+        yield* rebuildMessageSearch(sql);
+      }).pipe(Effect.provide(Sqlite.layerFromPath(databasePath)), Effect.ensuring(finish));
+      return yield* fs.remove(failure, { force: true });
+    }
+
+    yield* fs.writeFileString(failure, interruptedCleanup);
     yield* maintenance.compact(databasePath, report).pipe(
       Effect.catchTags({
-        DatabaseInUseError: () =>
-          Effect.logDebug("Deferring database cleanup until the next start"),
+        DatabaseInUseError: () => fs.remove(failure, { force: true }),
       }),
-      Effect.ensuring(
-        Ref.set(progress.current, null).pipe(
-          Effect.andThen(Effect.log(DATABASE_RECLAIM_FINISHED_MESSAGE)),
-        ),
-      ),
+      Effect.ensuring(finish),
     );
-    yield* fs.remove(failure, { force: true });
   },
   Effect.catch((error) => Effect.logWarning("Automatic database cleanup skipped", { error })),
 );
@@ -327,10 +344,7 @@ export const runRequestedReclaim = Effect.fn("DatabaseMaintenance.runRequestedRe
         schedule: Schedule.spaced("1 second"),
       }),
       Effect.matchEffect({
-        onSuccess: (result) =>
-          fs
-            .remove(files.failure, { force: true })
-            .pipe(Effect.andThen(Effect.logInfo("Reclaimed database space", result))),
+        onSuccess: (result) => Effect.logInfo("Reclaimed database space", result),
         onFailure: (error) =>
           fs
             .writeFileString(

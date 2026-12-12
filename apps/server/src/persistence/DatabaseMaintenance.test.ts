@@ -256,10 +256,11 @@ it.layer(DatabaseMaintenance.layer.pipe(Layer.provideMerge(NodeServices.layer)))
           );
         }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: dbPath, readonly: true })));
         yield* verify;
-        yield* Effect.gen(function* () {
+        const clearSearch = Effect.gen(function* () {
           const sql = yield* SqlClient.SqlClient;
           yield* sql`INSERT INTO orchestration_v2_message_search (orchestration_v2_message_search) VALUES ('delete-all')`;
         }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: dbPath })));
+        yield* clearSearch;
         const repair = yield* maintenance
           .compact(dbPath, (step) =>
             step === "rebuild-search"
@@ -269,6 +270,31 @@ it.layer(DatabaseMaintenance.layer.pipe(Layer.provideMerge(NodeServices.layer)))
           .pipe(Effect.forkChild);
         yield* Fiber.await(repair);
         yield* verify;
+
+        yield* clearSearch;
+        yield* Effect.gen(function* () {
+          const sql = yield* SqlClient.SqlClient;
+          yield* sql`PRAGMA auto_vacuum = NONE`;
+          yield* sql`VACUUM`;
+        }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: dbPath })));
+        const startup = DatabaseMaintenance.runStartupReclaim(dbPath).pipe(
+          Effect.provide(DatabaseMigrationProgress.layer),
+        );
+        const failSearch: Statement.Transformer = (statement, sql) =>
+          Effect.succeed(
+            statement.compile()[0].includes("INSERT INTO orchestration_v2_message_search")
+              ? sql`SELECT * FROM missing_search_table`
+              : statement,
+          );
+        yield* startup.pipe(Effect.provideService(Statement.CurrentTransformer, failSearch));
+        const { failure } = DatabaseMaintenance.reclaimFiles(path, dbPath);
+        assert.isTrue(yield* fs.exists(failure));
+        assert.equal((yield* maintenance.inspect(dbPath)).autoVacuum, 2);
+        statements.length = 0;
+        yield* startup.pipe(Effect.provideService(Statement.CurrentTransformer, record));
+        yield* verify;
+        assert.notInclude(statements, "VACUUM");
+        assert.isFalse(yield* fs.exists(failure));
       }),
     );
 

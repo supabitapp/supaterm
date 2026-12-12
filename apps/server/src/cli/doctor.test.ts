@@ -321,7 +321,8 @@ it.effect("warns how long reclaiming can take and reports each step with its ela
               Effect.succeed({
                 databaseBytes: 12.8 * 1024 ** 3,
                 reclaimableBytes: 0,
-                autoVacuum: 0,
+                autoVacuum: 2,
+                reclaimFailure: "Search rebuild interrupted",
               }),
             compact: (_databasePath, onStep) =>
               Effect.gen(function* () {
