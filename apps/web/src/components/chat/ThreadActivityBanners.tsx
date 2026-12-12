@@ -23,6 +23,7 @@ import {
   type RunStopPresentation,
   soleWatchedPullRequest,
 } from "@supaterm/client-runtime/state/thread-execution";
+import { linkedPullRequestMenuTitle } from "@supaterm/client-runtime/thread-pull-requests";
 import { childThreadInputsTitle } from "@supaterm/client-runtime/state/threads";
 import * as DateTime from "effect/DateTime";
 import {
@@ -46,7 +47,7 @@ import {
   type BackgroundTaskOutputHandle,
   BackgroundTaskOutputPopover,
   type BackgroundTaskOutputTarget,
-  BackgroundWorkIcon,
+  WatchedPullRequestChecks,
   BackgroundWorkTitle,
   type BackgroundWorkTitleAction,
   RemoteSubagentOpenButton,
@@ -309,22 +310,29 @@ export function backgroundWorkNowItem(
           },
         }
       : null;
+  const watchLabel = only && watchedLink ? linkedPullRequestMenuTitle(watchedLink) : null;
+  const icon = presentation.items.every((item) => item.kind !== "subagent") ? (
+    <TerminalIcon />
+  ) : (
+    <CircleDashedIcon />
+  );
   return {
     id: `background-work:${input.threadId}`,
-    icon: (
-      <BackgroundWorkIcon
-        icon={
-          presentation.items.every((item) => item.kind !== "subagent") ? (
-            <TerminalIcon />
-          ) : (
-            <CircleDashedIcon />
-          )
-        }
-        watchedPullRequest={watchedPullRequest}
-      />
-    ),
+    icon:
+      watchedPullRequest === null ? (
+        icon
+      ) : (
+        <WatchedPullRequestChecks
+          watched={watchedPullRequest}
+          fallback={icon}
+          watchLabel={watchLabel}
+        />
+      ),
     iconInteractive: watchedPullRequest !== null,
-    title: <BackgroundWorkTitle title={presentation.title} action={titleAction} />,
+    title:
+      watchLabel === null ? (
+        <BackgroundWorkTitle title={presentation.title} action={titleAction} />
+      ) : null,
     description: only
       ? only.activity
       : described.map(({ taskId, label: row }, index) => {

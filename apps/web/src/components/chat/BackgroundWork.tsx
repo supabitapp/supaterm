@@ -9,8 +9,10 @@ import type {
   ThreadId,
 } from "@supaterm/contracts";
 import type { AsyncResult } from "effect/reactivity";
+import { EyeIcon } from "@supaterm/icons";
 import type { ReactElement } from "react";
 
+import { cn } from "~/lib/utils";
 import { usePullRequestChecksRefresh } from "~/hooks/usePullRequestChecksRefresh";
 import { useSideThreadTrigger } from "~/hooks/useSideThreadTrigger";
 import { useLinkedThreadOpener } from "~/state/linkedThreadView";
@@ -30,31 +32,22 @@ export interface WatchedPullRequest {
   readonly reference: PullRequestRef;
 }
 
-/** The background-work line's icon. A watched PR shows its checks ring instead, which opens the checks. */
-export function BackgroundWorkIcon({
-  icon,
-  watchedPullRequest,
-}: {
-  icon: ReactElement;
-  watchedPullRequest: WatchedPullRequest | null;
-}) {
-  return watchedPullRequest === null ? (
-    icon
-  ) : (
-    <WatchedPullRequestChecks watched={watchedPullRequest} fallback={icon} />
-  );
-}
+const watchClassName =
+  "inline-flex h-6 min-w-0 items-center gap-1.5 rounded-full bg-foreground/4 px-2.5 ring-1 ring-foreground/6 ring-inset";
 
 const isSettledWithoutChecks = (result: AsyncResult.AsyncResult<unknown, unknown>) =>
   result._tag === "Success" && result.value === null;
 
-function WatchedPullRequestChecks({
+export function WatchedPullRequestChecks({
   watched,
   fallback,
+  watchLabel,
 }: {
   watched: WatchedPullRequest;
   fallback: ReactElement;
+  watchLabel: string | null;
 }) {
+  const gt = useGT();
   const { threadRef, reference } = watched;
   const { environmentId } = threadRef;
   const checksAtom = pullRequestEnvironment.checks({ environmentId, input: reference });
@@ -71,9 +64,41 @@ function WatchedPullRequestChecks({
     checks: checks ?? [],
   });
   const checksState = checks === undefined ? null : pullRequestChecksState(checks);
-  if (checks === undefined || checksState === null) return fallback;
+  const label =
+    watchLabel === null ? null : (
+      <>
+        <span className="truncate">{gt`Watching`}</span>
+        <span className="shrink-0 font-medium text-foreground tabular-nums">{watchLabel}</span>
+      </>
+    );
+  if (checks === undefined || checksState === null) {
+    return label === null ? (
+      fallback
+    ) : (
+      <span className={watchClassName}>
+        <EyeIcon aria-hidden />
+        {label}
+      </span>
+    );
+  }
+  const popover = { checksState, checks, threadRef };
+  if (label === null) return <PullRequestChecksPopover {...popover} />;
   return (
-    <PullRequestChecksPopover checksState={checksState} checks={checks} threadRef={threadRef} />
+    <PullRequestChecksPopover
+      {...popover}
+      variant="button"
+      render={
+        <button
+          type="button"
+          className={cn(
+            watchClassName,
+            "relative cursor-pointer transition-colors duration-150 ease-out before:absolute before:inset-x-0 before:-inset-y-2 hover:bg-foreground/8 focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:before:-inset-y-2.5",
+          )}
+        />
+      }
+    >
+      {label}
+    </PullRequestChecksPopover>
   );
 }
 

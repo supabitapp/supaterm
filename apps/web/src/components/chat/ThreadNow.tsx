@@ -37,16 +37,19 @@ function ThreadNowLine({
   return (
     <div
       role={announce ? "alert" : undefined}
-      className={cn(lineClassName, "items-baseline")}
+      className={cn(lineClassName, item.title !== null && "items-baseline")}
       data-thread-now-line="true"
     >
       <span
         aria-hidden={item.iconInteractive ? undefined : true}
-        className="flex size-3.5 shrink-0 self-center items-center justify-center"
+        className={cn(
+          "flex self-center items-center justify-center",
+          item.title === null ? "min-w-0" : "size-3.5 shrink-0",
+        )}
       >
         {item.icon}
       </span>
-      <span className="min-w-0 truncate">
+      <span className="min-w-0 truncate empty:hidden">
         {item.title}
         {item.description ? (
           <>
