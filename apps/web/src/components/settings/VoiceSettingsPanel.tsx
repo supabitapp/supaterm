@@ -430,13 +430,13 @@ function DictionaryEditor(props: {
   return (
     <>
       <div className="flex items-start gap-2">
-        <div className="flex min-w-0 flex-1 @min-[24rem]/settings-row:[&_textarea]:min-h-0">
+        <div className="flex min-w-0 flex-1 [&_textarea]:min-h-0 [&_textarea]:placeholder-shown:whitespace-nowrap">
           <Textarea
             value={termDraft}
             rows={1}
             maxLength={5_100}
             disabled={disabled}
-            placeholder={gt`Add words, separated by commas`}
+            placeholder={gt`e.g. Ada, Lin`}
             aria-label={gt`Add a word or phrase to the ${{ label }}`}
             onChange={(event) => setTermDraft(event.target.value)}
             onKeyDown={(event) => {
