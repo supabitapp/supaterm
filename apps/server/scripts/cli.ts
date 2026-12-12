@@ -105,7 +105,11 @@ const buildCmd = Command.make(
 
 const seaNodeArgs = ["env", "exec", "--node", SEA_NODE_VERSION, "--"];
 
-const prepareLinuxNode = Effect.fn("prepareLinuxNode")(function* (runtimePath: string) {
+const prepareLinuxNode = Effect.fn("prepareLinuxNode")(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const temp = yield* fs.makeTempDirectoryScoped({ prefix: "supaterm-cli-node-" });
+  const runtimePath = path.join(temp, "node");
   const seaNode = yield* resolveSpawnCommand("vp", [
     ...seaNodeArgs,
     "node",
@@ -116,7 +120,11 @@ const prepareLinuxNode = Effect.fn("prepareLinuxNode")(function* (runtimePath: s
   const nodePath = (yield* spawner.string(
     ChildProcess.make(seaNode.command, seaNode.args, { shell: seaNode.shell }),
   )).trim();
-  yield* runCommand(ChildProcess.make("strip", ["--strip-unneeded", "-o", runtimePath, nodePath]));
+  yield* runCommand(
+    ChildProcess.make("strip", ["--strip-unneeded", "-o", runtimePath, nodePath], {
+      stderr: "inherit",
+    }),
+  );
   return { nodePath, runtimePath };
 });
 
@@ -167,9 +175,7 @@ const buildExeCmd = Command.make(
         );
 
       yield* pack("bundle");
-      const linuxNode = nativeLinux
-        ? yield* prepareLinuxNode(path.join(cliAssetDir, "node"))
-        : undefined;
+      const linuxNode = nativeLinux ? yield* prepareLinuxNode() : undefined;
       const linuxArm64 = linuxNode && arch === "arm64";
       yield* pack(linuxArm64 ? "bootstrap" : "1", linuxNode?.runtimePath);
 
@@ -201,11 +207,15 @@ const buildExeCmd = Command.make(
       }
       if (linuxNode) {
         yield* runCommand(
-          ChildProcess.make("objcopy", [
-            "--only-keep-debug",
-            linuxNode.nodePath,
-            path.join(serverDir, "dist-exe/supaterm.debug"),
-          ]),
+          ChildProcess.make(
+            "objcopy",
+            [
+              "--only-keep-debug",
+              linuxNode.nodePath,
+              path.join(serverDir, "dist-exe/supaterm.debug"),
+            ],
+            { stderr: "inherit" },
+          ),
         );
       }
       yield* Effect.log(
