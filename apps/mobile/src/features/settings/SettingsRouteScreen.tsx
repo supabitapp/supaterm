@@ -12,6 +12,7 @@ import {
   useWorkspaceTabControls,
   useWorkspaceTabsSelector,
 } from "../layout/workspace/WorkspaceTabsContext";
+import { ListRowSeparator } from "../../components/ui/ListSection";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { useNavigationState } from "@react-navigation/native";
@@ -135,7 +136,8 @@ function SettingsList(props: { readonly connections: readonly SettingsListRow[] 
   // UIKit's scroll-edge material takes the scroll view's own color; like the chat list, match
   // the sidebar's surface so the bar doesn't darken over content at rest.
   // Grouped cards only lift off the screen surface; the drawer is as dark as they are.
-  const listSurface = use(SettingsSidebarContext) ? "bg-drawer" : "bg-screen";
+  const sidebar = use(SettingsSidebarContext);
+  const listSurface = sidebar ? "bg-drawer" : "bg-screen";
   const insets = useSafeAreaInsets();
   // UIKit insets the scroll view by its column's safe area, which this context can report as 0.
   const bottomSafeArea = useNativeColumnLayoutMetrics()?.safeArea.bottom ?? insets.bottom;
@@ -156,7 +158,7 @@ function SettingsList(props: { readonly connections: readonly SettingsListRow[] 
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         className={`flex-1 ${listSurface}`}
-        contentContainerClassName="gap-4 px-5 pt-4"
+        contentContainerClassName={sidebar ? "gap-4 px-3 pt-4" : "gap-5 px-5 pt-4"}
         contentContainerStyle={{
           // The workspace's clearance keeps the last row above its search field and keyboard.
           paddingBottom:
@@ -169,8 +171,11 @@ function SettingsList(props: { readonly connections: readonly SettingsListRow[] 
         {sections.length ? (
           sections.map((section, index) => (
             <SettingsSection key={section.title ?? `untitled-${index}`} title={section.title}>
-              {section.rows.map(({ id, ...row }) => (
-                <SettingsRow key={id} {...row} />
+              {section.rows.map(({ id, ...row }, rowIndex) => (
+                <View key={id}>
+                  {!sidebar && rowIndex > 0 ? <ListRowSeparator hasLeading /> : null}
+                  <SettingsRow {...row} />
+                </View>
               ))}
             </SettingsSection>
           ))

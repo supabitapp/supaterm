@@ -1,10 +1,11 @@
-import type { ReactNode } from "react";
+import { use, type ReactNode } from "react";
 import { Platform, View } from "react-native";
 import { useResolveClassNames } from "uniwind";
 
 import { cn } from "../../lib/cn";
 import { SymbolView } from "./AppSymbol";
 import { ListRowLayout } from "./ListRowLayout";
+import { CompactListContext, ListRowSeparator } from "./ListSection";
 import { RadioIndicator } from "./RadioIndicator";
 import { RowPressable } from "./RowPressable";
 
@@ -18,6 +19,7 @@ export function ListChoiceRow(props: {
   readonly disabled?: boolean;
   readonly onPress: () => void;
 }) {
+  const compact = use(CompactListContext);
   const rippleStyle = useResolveClassNames("bg-subtle-strong");
   return (
     <RowPressable
@@ -30,10 +32,12 @@ export function ListChoiceRow(props: {
       android_ripple={{ color: rippleStyle.backgroundColor }}
       unstable_pressDelay={Platform.OS === "android" ? 50 : undefined}
       className={cn(
-        props.selected ? "bg-subtle" : "bg-grouped-card",
-        props.separated && "border-t border-border-subtle",
+        !compact && props.selected ? "bg-subtle" : "bg-grouped-card",
+        !compact && props.separated && "border-t border-border-subtle",
+        compact && "ios:active:bg-subtle",
       )}
     >
+      {compact && props.separated ? <ListRowSeparator hasLeading={Boolean(props.leading)} /> : null}
       <ListRowLayout
         leading={props.leading}
         label={props.label}

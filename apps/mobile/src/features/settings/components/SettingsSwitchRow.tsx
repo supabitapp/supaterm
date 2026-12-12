@@ -5,8 +5,8 @@ import { ListToggleRow } from "../../../components/ui/ListToggleRow";
 export function SettingsSwitchRow({
   subtitle,
   ...props
-}: Omit<ComponentProps<typeof ListToggleRow>, "description"> & {
+}: Omit<ComponentProps<typeof ListToggleRow>, "description" | "descriptionBelow"> & {
   readonly subtitle?: string;
 }) {
-  return <ListToggleRow {...props} description={subtitle} />;
+  return <ListToggleRow {...props} description={subtitle} descriptionBelow />;
 }

@@ -1160,10 +1160,13 @@ function TaskForm({
                     onPress={() => setRunAtPicker((open) => (open === field ? null : field))}
                     className="min-h-14 flex-row items-center gap-3 border-t border-border-subtle px-4 py-3 active:opacity-70"
                   >
-                    <Text className="text-lg text-foreground">
+                    <Text textRole="body">
                       {field === "date" ? gt`Date` : gt({ context: "time of day" })`Time`}
                     </Text>
-                    <Text className="min-w-0 flex-1 text-right text-base text-foreground-muted">
+                    <Text
+                      textRole="footnote"
+                      className="min-w-0 flex-1 text-right text-foreground-muted"
+                    >
                       {label}
                     </Text>
                     <SymbolView

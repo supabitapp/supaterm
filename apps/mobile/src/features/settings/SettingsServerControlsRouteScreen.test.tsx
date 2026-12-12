@@ -93,6 +93,14 @@ vi.mock("./components/SettingsEnvironmentFilterHeader", () => ({
 }));
 vi.mock("./components/DatabaseStorageNotice", () => ({ DatabaseStorageNotice: () => null }));
 vi.mock("./components/SettingsSection", () => ({ SettingsSection: Children }));
+vi.mock("../../components/ui/ListRowLayout", () => ({
+  ListRowLayout: ({ label, accessory }: { label: ReactNode; accessory?: ReactNode }) => (
+    <>
+      {label}
+      {accessory}
+    </>
+  ),
+}));
 vi.mock("../../components/ui/ListChoiceRow", () => ({ ListChoiceRow: () => null }));
 vi.mock("./components/SettingsSwitchRow", () => ({
   SettingsSwitchRow: ({

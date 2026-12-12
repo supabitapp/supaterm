@@ -18,7 +18,7 @@ import {
   type ProjectScopedServerSettingKey,
 } from "@supaterm/contracts";
 import { useRef, useState } from "react";
-import { View } from "react-native";
+import { ListRowSeparator } from "../../components/ui/ListSection";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import {
@@ -45,7 +45,6 @@ import {
   uniformMobileSetting,
   type ScopedMobileSettingsTarget,
 } from "./settings-scoped-server";
-import { PullRequestGlyph } from "../pull-requests/pullRequestGlyphs";
 import { msg, T, useGT, useMessages, Var, type Msg } from "gt-react-native";
 
 type SettingsPage = "threads" | "source-control" | "worktrees" | "maintenance";
@@ -383,7 +382,6 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                 </SettingsSection>
                 <SettingsSection title={gt`Composer`}>
                   <SettingsSwitchRow
-                    icon="text.bubble"
                     label={gt`Next prompt suggestions`}
                     subtitle={managedSubtitle(
                       "promptSuggestionsEnabled",
@@ -405,7 +403,6 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                 />
                 <SettingsSection title={gt`Preview browser`}>
                   <SettingsSwitchRow
-                    icon="globe"
                     label={gt`Agent browser access`}
                     subtitle={managedSubtitle(
                       "enableAgentBrowserAccess",
@@ -450,7 +447,6 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                 {projectSelected ? null : <IssueTrackerSection environments={selectedTargets} />}
                 <SettingsSection title={gt`Pull requests`}>
                   <SettingsSwitchRow
-                    icon={PullRequestGlyph.merged}
                     label={gt`Remove agent credits when merging`}
                     subtitle={managedSubtitle(
                       "removeAgentCreditsOnMerge",
@@ -463,7 +459,6 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                 </SettingsSection>
                 <SettingsSection title={gt`Default branch`}>
                   <SettingsSwitchRow
-                    icon="arrow.down.circle"
                     label={gt`Automatically pull`}
                     subtitle={managedSubtitle(
                       "defaultAutoPull",
@@ -476,7 +471,6 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                 </SettingsSection>
                 <SettingsSection title={gt`Clones`}>
                   <SettingsSwitchRow
-                    icon="folder"
                     label={gt`Clone into host folders`}
                     subtitle={managedSubtitle(
                       "ghqCloneLayout",
@@ -494,7 +488,6 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
               <>
                 <SettingsSection title={gt`New worktrees`}>
                   <SettingsSwitchRow
-                    icon="arrow.triangle.branch"
                     label={gt`Start from remote`}
                     subtitle={managedSubtitle(
                       "newWorktreesStartFromOrigin",
@@ -510,7 +503,6 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                         .fastWorktreeCheckout === true,
                   ) ? (
                     <SettingsSwitchRow
-                      icon={{ ios: "bolt.circle", android: "bolt" }}
                       label={gt`Fast worktree checkout`}
                       subtitle={managedSubtitle(
                         "fastWorktreeCheckout",
@@ -579,6 +571,7 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                         icon="server.rack"
                         label={target.label}
                         value={gt`Server and provider updates`}
+                        valuePosition="below"
                         onPress={() =>
                           navigation.navigate("SettingsEnvironmentDetail", {
                             environmentId: target.environmentId,
@@ -590,7 +583,6 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                 ) : null}
                 <SettingsSection title={gt`Updates`}>
                   <SettingsSwitchRow
-                    icon="arrow.clockwise"
                     label={gt`Check provider updates`}
                     subtitle={managedSubtitle(
                       "enableProviderUpdateChecks",
@@ -602,34 +594,30 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                     disabled={disabledFor("enableProviderUpdateChecks")}
                     onValueChange={(value) => write({ enableProviderUpdateChecks: value })}
                   />
-                  <View className="border-t border-border-subtle">
-                    <SettingsSwitchRow
-                      icon="arrow.uturn.forward"
-                      label={gt`Continue after restart`}
-                      subtitle={managedSubtitle(
-                        "continueThreadsAfterServerUpdate",
-                        gt`Resume interrupted threads after an update or restart.`,
-                      )}
-                      value={uniform("continueThreadsAfterServerUpdate")}
-                      disabled={disabledFor("continueThreadsAfterServerUpdate")}
-                      onValueChange={(value) => write({ continueThreadsAfterServerUpdate: value })}
-                    />
-                  </View>
-                  <View className="border-t border-border-subtle">
-                    <SettingsSwitchRow
-                      icon="bolt.circle"
-                      label={gt`Keep awake while agents work`}
-                      subtitle={managedSubtitle(
-                        "keepAwakeWhileAgentsWork",
-                        projectSelected
-                          ? gt`Environment-wide setting. Select All projects to change it.`
-                          : gt`Stop the computer from sleeping while agents work. Closing a laptop lid still sleeps it.`,
-                      )}
-                      value={uniform("keepAwakeWhileAgentsWork")}
-                      disabled={disabledFor("keepAwakeWhileAgentsWork")}
-                      onValueChange={(value) => write({ keepAwakeWhileAgentsWork: value })}
-                    />
-                  </View>
+                  <ListRowSeparator />
+                  <SettingsSwitchRow
+                    label={gt`Continue after restart`}
+                    subtitle={managedSubtitle(
+                      "continueThreadsAfterServerUpdate",
+                      gt`Resume interrupted threads after an update or restart.`,
+                    )}
+                    value={uniform("continueThreadsAfterServerUpdate")}
+                    disabled={disabledFor("continueThreadsAfterServerUpdate")}
+                    onValueChange={(value) => write({ continueThreadsAfterServerUpdate: value })}
+                  />
+                  <ListRowSeparator />
+                  <SettingsSwitchRow
+                    label={gt`Keep awake while agents work`}
+                    subtitle={managedSubtitle(
+                      "keepAwakeWhileAgentsWork",
+                      projectSelected
+                        ? gt`Environment-wide setting. Select All projects to change it.`
+                        : gt`Stop the computer from sleeping while agents work. Closing a laptop lid still sleeps it.`,
+                    )}
+                    value={uniform("keepAwakeWhileAgentsWork")}
+                    disabled={disabledFor("keepAwakeWhileAgentsWork")}
+                    onValueChange={(value) => write({ keepAwakeWhileAgentsWork: value })}
+                  />
                 </SettingsSection>
               </>
             ) : null}

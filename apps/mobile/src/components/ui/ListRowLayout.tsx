@@ -1,7 +1,8 @@
-import type { ReactNode } from "react";
+import { use, type ReactNode } from "react";
 import { Platform, useWindowDimensions, View } from "react-native";
 
 import { cn } from "../../lib/cn";
+import { CompactListContext } from "./ListSection";
 import { AppText } from "./AppText";
 import { SymbolView, type AppSymbolName } from "./AppSymbol";
 
@@ -26,15 +27,29 @@ export function ListRowLayout({
   meta,
   disabled,
   accessory,
+  descriptionBelow,
   tone = "default",
-}: ListRowContentProps & { readonly accessory?: ReactNode; readonly tone?: "default" | "danger" }) {
+}: Omit<ListRowContentProps, "label"> & {
+  readonly label: ReactNode;
+  readonly descriptionBelow?: boolean;
+  readonly accessory?: ReactNode;
+  readonly tone?: "default" | "danger";
+}) {
+  const compact = use(CompactListContext);
   const { fontScale } = useWindowDimensions();
   const stackDetail = fontScale >= 1.5;
+  const hint = description ? (
+    <AppText textRole="footnote" className="text-foreground-muted">
+      {description}
+    </AppText>
+  ) : null;
   return (
     <View
       className={cn(
-        "min-h-14 flex-row items-center gap-3 px-4 py-3",
-        description && "min-h-18",
+        "flex-row items-center gap-3 px-4",
+        descriptionBelow && description && "flex-wrap gap-y-1",
+        compact ? "min-h-[44px] py-2.5 android:min-h-[48px]" : "min-h-14 py-3",
+        description && (compact ? "min-h-16 py-3" : "min-h-18"),
         disabled && "opacity-45",
       )}
     >
@@ -42,7 +57,7 @@ export function ListRowLayout({
         <View className="size-6 items-center justify-center">
           <SymbolView
             name={icon}
-            size={Platform.OS === "android" ? 24 : 22}
+            size={Platform.OS === "android" ? 24 : compact ? 20 : 22}
             tintColorClassName={tone === "danger" ? "accent-danger-foreground" : "accent-icon"}
             type="monochrome"
             weight="regular"
@@ -51,18 +66,14 @@ export function ListRowLayout({
       ) : leading ? (
         <View className="size-6 items-center justify-center">{leading}</View>
       ) : null}
-      <View className="min-w-0 flex-1 gap-1">
+      <View className={cn("min-w-0 flex-1", compact ? "gap-0.5" : "gap-1")}>
         <AppText
           textRole="body"
           className={tone === "danger" ? "text-danger-foreground" : "text-foreground"}
         >
           {label}
         </AppText>
-        {description ? (
-          <AppText textRole="footnote" className="text-foreground-muted">
-            {description}
-          </AppText>
-        ) : null}
+        {descriptionBelow ? null : hint}
         {detail && stackDetail ? (
           <AppText textRole="footnote" className="text-foreground-muted">
             {detail}
@@ -74,13 +85,16 @@ export function ListRowLayout({
         <AppText
           textRole="footnote"
           className="max-w-[40%] shrink text-right text-foreground-muted"
-          numberOfLines={1}
+          numberOfLines={compact ? undefined : 1}
           ellipsizeMode="middle"
         >
           {detail}
         </AppText>
       ) : null}
       {accessory}
+      {descriptionBelow && hint ? (
+        <View className={cn("w-full", Boolean(icon || leading) && "pl-9")}>{hint}</View>
+      ) : null}
     </View>
   );
 }

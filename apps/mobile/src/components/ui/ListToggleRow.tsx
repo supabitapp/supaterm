@@ -12,6 +12,7 @@ import { T, useGT } from "gt-react-native";
  */
 export function ListToggleRow(
   props: Omit<ListRowContentProps, "detail"> & {
+    readonly descriptionBelow?: boolean;
     readonly value: boolean | null;
     readonly onValueChange: (value: boolean) => void;
   },
@@ -27,6 +28,7 @@ export function ListToggleRow(
       icon={props.icon}
       label={props.label}
       description={props.description}
+      descriptionBelow={props.descriptionBelow}
       disabled={props.disabled}
       accessory={
         props.value === null ? (
@@ -40,7 +42,7 @@ export function ListToggleRow(
             accessibilityHint={props.description}
             accessibilityState={{ disabled: Boolean(props.disabled) }}
             disabled={props.disabled}
-            className="rounded-full bg-subtle px-3 py-2 active:opacity-70"
+            className="min-h-[44px] max-w-[55%] justify-center rounded-full bg-subtle px-3 py-2 active:opacity-70 android:min-h-[48px]"
             onPress={() => pick(!picked)}
           >
             <AppText className="text-sm font-supaterm-medium text-foreground">
