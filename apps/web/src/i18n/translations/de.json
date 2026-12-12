@@ -15971,7 +15971,6 @@
   "7658a5e1c49b6a43": "Keine Gerätehosts.",
   "544f1709b020639b": "Verbindung fehlgeschlagen",
   "ccde5c58802e706c": "Bearbeiten",
-  "a12ba629b93d7100": ["Details zu ", ["label"]],
   "a8f05727e4d69325": "Trace-ID kopiert",
   "2ca15ba9ec14d00b": "Trace-ID kopieren",
   "2cf70b56d2730517": "Vollständige Trace-ID kopieren",
@@ -17735,6 +17734,8 @@
   "addc78bb457301d6": "Speicher-Bytes",
   "dbcb24b060cb8669": "Logische Bytes",
   "002cdca641ce0cb6": "Alle I/O-Bytes",
+  "e2564071fd4217cc": "Fehlerfrei",
+  "983b2b056cdc3088": "Eingeschränkt",
   "f1e633aa8e6549b3": "Warte auf Messwert",
   "42a45d7d7b15a0df": [
     "Vor",
@@ -18627,6 +18628,7 @@
     " ",
     "/ 30 s"
   ],
+  "a12ba629b93d7100": ["Details zu ", ["label"]],
   "643ce90b70e3e880": "Worktrees",
   "6b24800eb19dce6d": "Rotierte Logs",
   "d2ec244eb75fd586": "Browser-Artefakte",

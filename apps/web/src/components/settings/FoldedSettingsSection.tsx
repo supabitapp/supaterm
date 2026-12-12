@@ -35,13 +35,14 @@ export function FoldedSettingsSection({
     return (
       <section id={id} ref={targetRef} tabIndex={-1} className="outline-none">
         <Collapsible open={open} onOpenChange={setOpen}>
-          <div className="space-y-2.5">
+          <div className="space-y-2">
             <div
               data-settings-scroll-target
-              className="flex min-h-7 items-start justify-between gap-4 px-3 sm:px-4"
+              data-slot="settings-section-header"
+              className="flex min-h-7 items-center justify-between gap-4"
             >
               <h2>
-                <CollapsibleTrigger className="-mx-2 flex min-h-7 items-center gap-2 rounded-md px-2 text-sm font-normal text-foreground/70 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+                <CollapsibleTrigger className="-mx-2 flex min-h-7 items-center gap-2 rounded-md px-2 text-sm font-semibold text-foreground outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
                   {title}
                   <ChevronRightIcon
                     aria-hidden

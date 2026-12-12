@@ -111,7 +111,7 @@ export function ProjectActionsSettings() {
   };
 
   return (
-    <SettingsSection id="project-actions" title={gt`Actions`}>
+    <SettingsSection id="project-actions" title={gt`Actions`} hideTitle>
       <SettingsRow
         serverScoped
         settingKeys={["defaultProjectScripts"]}

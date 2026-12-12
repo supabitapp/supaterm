@@ -1078,7 +1078,7 @@ function KeybindingRowWhen({
   const m = useMessages();
   return (
     <span className="flex h-6 items-center gap-1.5">
-      <span className="text-xs leading-none text-muted-foreground/70">
+      <span className="shrink-0 text-xs leading-none text-muted-foreground">
         {gt({ context: "heading for keybinding conditions" })`When`}
       </span>
       <WhenClauseControl
@@ -1396,7 +1396,7 @@ function NewKeybindingSettingsRow(props: NewKeybindingProps) {
       title={gt`New keybinding`}
       description={
         <span className="flex h-6 items-center gap-1.5">
-          <span className="text-xs leading-none text-muted-foreground/70">
+          <span className="shrink-0 text-xs leading-none text-muted-foreground">
             {gt({ context: "heading for keybinding conditions" })`When`}
           </span>
           <NewKeybindingWhen draft={draft} variables={variables} />
@@ -1687,9 +1687,11 @@ export function KeybindingsSettingsPanel() {
     <SettingsPageContainer>
       <SettingsSection
         {...searchableSetting("keybindings")}
+        variant="plain"
+        hideTitle={isElectron}
         headerAction={!isElectron ? <BrowserKeybindingNotice /> : null}
       >
-        <div className="flex flex-wrap items-center gap-2 px-3 py-3 sm:px-4">
+        <div className="flex flex-wrap items-center gap-2">
           <KeybindingsSearchInput query={query} onChange={setQuery} inputRef={searchInputRef} />
           <Button
             type="button"
