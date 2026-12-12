@@ -531,9 +531,37 @@
       }
 
       #boot-shell-logo {
+        position: relative;
         width: 64px;
         height: 64px;
-        object-fit: contain;
+      }
+
+      @media (prefers-reduced-motion: no-preference) {
+        #boot-shell-card:has(#boot-shell-progress:not(:empty), #boot-cleanup:not([hidden]))
+          #boot-bolt {
+          position: absolute;
+          inset: 0;
+          mask-image: radial-gradient(ellipse 20px 28px, black 65%, transparent);
+          mix-blend-mode: multiply;
+
+          &::after {
+            content: "";
+            position: absolute;
+            inset: -50% 0;
+            background: linear-gradient(#83ffff, #c39aff, #ff89bd, #ffe685, #80ffbd, #83ffff) 0 0 /
+              100% 50%;
+            animation: boot-bolt 2.4s steps(36) infinite;
+          }
+        }
+      }
+
+      @keyframes boot-bolt {
+        from {
+          transform: rotate(-45deg) translateY(-25%);
+        }
+        to {
+          transform: rotate(-45deg) translateY(25%);
+        }
       }
 
       #boot-shell-progress {
@@ -844,7 +872,10 @@
     <div id="root">
       <div id="boot-shell">
         <div id="boot-shell-card" aria-label="Supaterm splash screen">
-          <img id="boot-shell-logo" src="/apple-touch-icon.png" alt="Supaterm" />
+          <div id="boot-shell-logo">
+            <img src="/apple-touch-icon.png" alt="Supaterm" width="64" height="64" />
+            <span id="boot-bolt"></span>
+          </div>
           <p id="boot-shell-progress" role="status" aria-live="polite"></p>
           <div id="boot-cleanup" hidden>
             <strong></strong>
