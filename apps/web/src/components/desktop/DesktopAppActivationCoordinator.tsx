@@ -16,12 +16,13 @@ export function DesktopAppActivationCoordinator() {
     reportDefect: false,
   });
   const [runRequest] = useState(createDesktopAppActivationRunner);
-  const activation = window.desktopBridge?.appActivation;
+  const bridge = window.desktopBridge;
+  const activation = bridge?.appActivation;
   const ready = activation !== undefined && openLocalWorkspace.ready;
 
   const processRequest = useEffectEvent(async (request: DesktopAppActivationRequest) =>
     request.type === "add-connection"
-      ? handleDesktopAppConnectionRequest(request, registerPairing)
+      ? handleDesktopAppConnectionRequest(request, registerPairing, bridge)
       : openLocalWorkspace.open(request),
   );
 

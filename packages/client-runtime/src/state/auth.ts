@@ -6,7 +6,7 @@ import type {
   AuthRevokeClientSessionInput,
   AuthRevokePairingLinkInput,
 } from "@supaterm/contracts";
-import { RelayPreparationError, WS_METHODS } from "@supaterm/contracts";
+import { canFallBackToPairingLink, RelayPreparationError, WS_METHODS } from "@supaterm/contracts";
 import * as Effect from "effect/Effect";
 import type { HttpClient } from "effect/http";
 import * as Schema from "effect/Schema";
@@ -48,13 +48,8 @@ export const fetchEnvironmentPairingWords = Effect.fn(
     });
     return isRelayPreparationError(answer) ? yield* answer : answer;
   },
+  Effect.catchIf(canFallBackToPairingLink, () => Effect.succeed(null)),
   Effect.catchTags({
-    RelayPreparationError: (error) =>
-      error.reason === "unavailable" || error.reason === "timeout"
-        ? Effect.succeed(null)
-        : Effect.fail(error),
-    EnvironmentInternalError: (error) =>
-      error.reason === "pairing_words_offer_failed" ? Effect.succeed(null) : Effect.fail(error),
     RemoteEnvironmentAuthUndeclaredStatusError: (error) =>
       error.status === 404 ? Effect.succeed(null) : Effect.fail(error),
   }),

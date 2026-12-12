@@ -16,12 +16,15 @@ export const DesktopAppOpenWorkspaceRequest = Schema.Struct({
 });
 export type DesktopAppOpenWorkspaceRequest = typeof DesktopAppOpenWorkspaceRequest.Type;
 
-export const DesktopAppAddConnectionRequest = Schema.Struct({
+const addConnection = {
   version: Schema.Literal(DESKTOP_APP_ACTIVATION_PROTOCOL_VERSION),
   requestId: TrimmedNonEmptyString,
   type: Schema.Literal("add-connection"),
-  pairingUrl: TrimmedNonEmptyString,
-});
+};
+export const DesktopAppAddConnectionRequest = Schema.Union([
+  Schema.Struct({ ...addConnection, pairingUrl: TrimmedNonEmptyString }),
+  Schema.Struct({ ...addConnection, pairingWords: TrimmedNonEmptyString }),
+]);
 export type DesktopAppAddConnectionRequest = typeof DesktopAppAddConnectionRequest.Type;
 
 export const DesktopAppActivationRequest = Schema.Union([

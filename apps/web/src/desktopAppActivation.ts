@@ -4,6 +4,7 @@ import type { AtomCommandResult } from "@supaterm/client-runtime/state/runtime";
 import * as Cause from "effect/Cause";
 import * as Option from "effect/Option";
 import type {
+  DesktopBridge,
   DesktopAppActivationFailure,
   DesktopAppActivationRequest,
   DesktopAppOpenWorkspaceRequest,
@@ -16,6 +17,7 @@ import type {
   ScopedProjectRef,
   ThreadId,
 } from "@supaterm/contracts";
+import { joinPairingWords, pairingWordsIn } from "./connection/pairingWords";
 
 export interface DesktopAppActivationProject {
   readonly id: ProjectId;
@@ -133,8 +135,20 @@ export async function handleDesktopAppConnectionRequest(
   }) => Promise<
     AtomCommandResult<EnvironmentId, ConnectionAttemptError | ConnectionPersistenceError>
   >,
+  bridge?: Pick<DesktopBridge, "joinPairingWords">,
 ): Promise<DesktopAppActivationResponse> {
-  const result = await registerPairing({ pairingUrl: request.pairingUrl });
+  let pairingUrl: string;
+  if ("pairingWords" in request) {
+    const words = pairingWordsIn(request.pairingWords, bridge);
+    const joined = bridge && words ? await joinPairingWords(bridge, words) : null;
+    if (joined?._tag !== "Joined") {
+      return failure(request.requestId, "pairing-failed", "Could not pair using these words.");
+    }
+    pairingUrl = joined.pairingUrl;
+  } else {
+    pairingUrl = request.pairingUrl;
+  }
+  const result = await registerPairing({ pairingUrl });
   if (result._tag === "Success") {
     return {
       version: 1,

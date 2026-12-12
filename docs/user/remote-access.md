@@ -6,10 +6,10 @@ Drive Supaterm from your phone, a browser, or another desktop app while your age
 
 The Encrypted Relay is the recommended way to connect: it reaches your devices across networks without opening a port on the host, and it is on by default.
 
-- **Desktop host**: Open **Settings → Sharing & access → Add device**, choose permissions, and select **Create invitation**. The QR code and four words work once and expire together after five minutes. Quitting the desktop app stops its local server, so use the [background service](./background-service.md) for unattended access.
-- **CLI / headless host**: Run `supaterm pair`. It activates the relay and prints a QR code and pairing link. Pass `--no-relay` to pair directly or `--tailscale` to pair through [Tailscale HTTPS](#tailscale-https). Run the `supaterm` CLI from the same release as the server, and pass `--base-dir <path>` when the server uses a custom Supaterm home.
+- **Desktop host**: Open **Settings → Sharing & access → Add device**, choose permissions, and select **Create invitation**. Scan the QR code, copy the link, or enter the four words. All three share one invitation that works once and expires after five minutes. Quitting the desktop app stops its local server, so use the [background service](./background-service.md) for unattended access.
+- **CLI / headless host**: Run `supaterm pair`. It activates the relay and prints a QR code, a link, and four words when available. Use `--words` to show only the words or `--ttl 5m` to create an independent link and QR code without replacing an open word invitation. Pass `--no-relay` to pair directly or `--tailscale` to pair through [Tailscale HTTPS](#tailscale-https). Run the `supaterm` CLI from the same release as the server, and pass `--base-dir <path>` when the server uses a custom Supaterm home.
 - **Other devices**: Open **Add environment** in Supaterm. Scan the QR code in the mobile app or enter the four words on desktop or mobile. You can also paste an invitation copied from Supaterm or the CLI. If you have a separate address and pairing code, choose **Advanced**. Clients show a relay connection by a three-word name, such as `amber-falcon-river`, and the host's **Sharing & access** shows the same name.
-- **Pairing words**: Choose **Copy words** to send the words to another device, or run `supaterm pair --words` on the host. Creating new words replaces the previous invitation, including its QR code. A failed word check also ends that invitation. If the host cannot publish words, use the QR code or paste the invitation into Supaterm.
+- **Pairing words**: Creating new words replaces the previous word invitation, including its QR code and link. A failed word check also ends that invitation. If the host cannot publish words, use the QR code or paste the invitation into Supaterm.
 - **Browser**: Install the [Supaterm command line](./install.md) on the computer running the browser and run `supaterm relay-client`. Open the local URL it prints, paste the invitation from **Authorized clients → Copy for Supaterm** or from `supaterm pair` on the host, and keep the companion running while you work. It serves the browser client without starting agents on that computer.
 
 The host and client encrypt the connection end to end; the relay only forwards encrypted bytes. A relay pairing skips the relay and connects to the host directly, over the same encrypted connection, whenever the two devices can reach each other: on a shared network, on a tailnet both have joined, or across the internet when both networks allow it. **Network access** can stay off for this. A phone on the same Wi-Fi as the host connects directly only when Supaterm has the phone's local network permission; without it the connection stays on the slower relay. A relay pairing never uses plain HTTP.
@@ -20,10 +20,11 @@ If the relay is off, turn it on in **Sharing & access** or run `supaterm setting
 
 ## Add a connection from a terminal
 
-With the desktop app running on the receiving Mac or Linux machine, run this there (not inside an SSH session):
+With the desktop app running on the receiving Mac or Linux machine, run either command in a local terminal on that machine, outside SSH. Put the entire link or all four words in quotes:
 
 ```sh
 supaterm app connection add "<pairing-link>"
+supaterm app connection add "violin garden tiger lamp"
 ```
 
 The connection is saved in the desktop app. Manage or remove it in **Settings → Environments**.

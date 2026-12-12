@@ -81,7 +81,7 @@ export function PairingLinkCreatedDialog({
   const instructions = () => {
     if (ended) return gt`This invitation has been used or closed.`;
     if (kind === "words") {
-      return gt`In Supaterm, open Add environment. Scan the QR code with your phone or enter the four words.`;
+      return gt`In Add environment, scan the QR code, paste the link, or enter the four words.`;
     }
     if (kind === "relay")
       return gt`In Supaterm, open Add environment and scan the QR code or paste the invitation.`;
@@ -157,27 +157,43 @@ export function PairingLinkCreatedDialog({
             <T context="closes the pairing dialog">Done</T>
           </Button>
           {ended ? null : kind === "relay" ? (
-            <CopyRelayInvitation ref={copyButtonRef} value={value} size="comfortable" />
-          ) : (
-            <Button
+            <CopyRelayInvitation
               ref={copyButtonRef}
+              value={value}
               size="comfortable"
-              className="w-full sm:w-auto"
-              onClick={() =>
-                copyToClipboard(kind === "words" ? value.replaceAll("-", " ") : value, undefined)
-              }
-            >
-              {isCopied ? <CheckIcon aria-hidden /> : <CopyIcon aria-hidden />}
-              <span aria-live="polite">
-                {isCopied
-                  ? gt`Copied`
-                  : kind === "words"
-                    ? gt`Copy words`
-                    : kind === "code"
-                      ? gt`Copy code`
-                      : gt`Copy link`}
-              </span>
-            </Button>
+              variant="default"
+              label={gt`Copy for Supaterm`}
+            />
+          ) : (
+            <>
+              {kind === "words" ? (
+                <CopyRelayInvitation
+                  value={result.qrUrl}
+                  size="comfortable"
+                  variant="outline"
+                  label={gt`Copy link`}
+                />
+              ) : null}
+              <Button
+                ref={copyButtonRef}
+                size="comfortable"
+                className="w-full sm:w-auto"
+                onClick={() =>
+                  copyToClipboard(kind === "words" ? value.replaceAll("-", " ") : value, undefined)
+                }
+              >
+                {isCopied ? <CheckIcon aria-hidden /> : <CopyIcon aria-hidden />}
+                <span aria-live="polite">
+                  {isCopied
+                    ? gt`Copied`
+                    : kind === "words"
+                      ? gt`Copy words`
+                      : kind === "code"
+                        ? gt`Copy code`
+                        : gt`Copy link`}
+                </span>
+              </Button>
+            </>
           )}
         </DialogFooter>
       </DialogPopup>

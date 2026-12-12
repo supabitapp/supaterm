@@ -7,18 +7,22 @@ import {
   type AuthEnvironmentScope,
   AuthStandardClientScopes,
   AuthAccessWriteScope,
+  canFallBackToPairingLink,
   EnvironmentHttpApi,
   ExecutionEnvironmentDescriptor,
   type IrohRelayUrls,
   PortSchema,
 } from "@supaterm/contracts";
-import { buildPairingUrl } from "@supaterm/shared/remote";
+import {
+  buildPairingUrl,
+  buildPairingAppLink,
+  resolveRemotePairingTarget,
+} from "@supaterm/shared/remote";
 import { relayName } from "@supaterm/shared/relay/name";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import * as NodeOS from "node:os";
 import { formatHostForUrl, isWildcardHost } from "@supaterm/shared/hostClassification";
 import { DEFAULT_SIGNAL_EXPORT } from "@supaterm/shared/observability";
-import { buildPairingAppLink } from "@supaterm/shared/remote";
 import * as OtelEnvironment from "@supaterm/shared/otelEnvironment";
 import {
   buildTailscaleHttpsBaseUrl,
@@ -228,11 +232,17 @@ const resolveTailscaleLocalTarget = (
   return { localPort: state.port };
 };
 
+const relayNote = (address: string) =>
+  `Paired clients show this host as Relay · ${relayName(address)}.`;
+
+const pairingWordsLine = (words: string) => `Pairing words: ${words.replaceAll("-", " ")}`;
+
 const formatPairOutput = (input: {
   readonly serverLabel: string;
   readonly origin: string;
   readonly pairingUrl: string;
   readonly token: string;
+  readonly words?: string;
   readonly expiresAt: DateTime.Utc;
   readonly notes: ReadonlyArray<string>;
 }): string =>
@@ -241,6 +251,7 @@ const formatPairOutput = (input: {
     "",
     renderTerminalQrCode(input.pairingUrl),
     "",
+    ...(input.words ? [pairingWordsLine(input.words)] : []),
     `Pairing URL: ${input.pairingUrl}`,
     `App link: ${buildPairingAppLink(input.pairingUrl)}`,
     `Token: ${input.token}`,
@@ -258,7 +269,7 @@ const formatPairWordsOutput = (input: {
   [
     `Pairing with ${input.serverLabel} (${input.origin}).`,
     "",
-    `Pairing words: ${input.words.replaceAll("-", " ")}`,
+    pairingWordsLine(input.words),
     `Expires: ${DateTime.formatIso(input.expiresAt)}`,
     "",
     "Type these words in Add environment on the other device.",
@@ -541,29 +552,58 @@ const mintPairingLink = Effect.fn("pair.mintPairingLink")(function* (input: {
   );
 });
 
-const askServer = Effect.fn("pair.askServer")(function* <A, E, R>(
+const prepareRelayInvitation = Effect.fn("pair.askServer")(function* (
   target: DiscoveredPairTarget,
   config: ServerConfig.ServerConfig["Service"],
-  session: {
-    readonly scopes: ReadonlyArray<AuthEnvironmentScope>;
-    readonly ttl: Duration.Duration;
-    readonly label: string;
-  },
-  ask: (
-    client: HttpApiClient.ForApi<typeof EnvironmentHttpApi>,
-    headers: { readonly authorization: string },
-  ) => Effect.Effect<A, E, R>,
+  mode: "words" | "shared" | "link",
+  payload: { readonly scopes: ReadonlyArray<AuthEnvironmentScope>; readonly label: string },
 ) {
+  const delegated = mode === "link" ? [] : payload.scopes;
   return yield* Effect.gen(function* () {
     const auth = yield* EnvironmentAuth.EnvironmentAuth;
     const client = yield* HttpApiClient.make(EnvironmentHttpApi, { baseUrl: target.state.origin });
-    return yield* Effect.acquireUseRelease(
-      auth.issueSession(session),
-      ({ token }) => ask(client, { authorization: `Bearer ${token}` }),
+    const { token } = yield* Effect.acquireRelease(
+      auth.issueSession({
+        scopes: [...new Set([AuthAccessWriteScope, ...delegated])],
+        ttl: Duration.seconds(60),
+        label: "supaterm pair relay preparation",
+      }),
       ({ sessionId }) => auth.revokeSession(sessionId).pipe(Effect.ignore),
     );
+    const headers = { authorization: `Bearer ${token}` };
+    if (mode !== "link") {
+      yield* Console.error("Preparing the pairing invitation over Encrypted Relay…").pipe(
+        Effect.delay("2 seconds"),
+        Effect.forkScoped,
+      );
+      const offer = yield* client.relay.pairingWords({ headers, payload }).pipe(
+        Effect.catchIf(
+          (error) => mode === "shared" && canFallBackToPairingLink(error),
+          () => Effect.succeed(null),
+        ),
+      );
+      if (offer) {
+        if (mode === "words") return { words: offer.words, expiresAt: offer.expiresAt };
+        if (offer.pairingUrl) return { ...offer, pairingUrl: offer.pairingUrl };
+        yield* client.auth.revokePairingLink({ headers, payload: { id: offer.id } });
+      }
+    }
+    return yield* client.relay.prepare({ headers });
   }).pipe(
+    Effect.scoped,
     Effect.provide(EnvironmentAuth.layerRuntime.pipe(Layer.provide(ServerConfig.layer(config)))),
+    Effect.catchTags({
+      RelayPreparationError: (error) =>
+        error.reason === "off"
+          ? Effect.fail(new PublicRelayOffError({ settingsPath: config.settingsPath }))
+          : Effect.fail(error),
+    }),
+    Effect.tapError((error) => {
+      if (mode !== "words") return Console.error("Pass --no-relay to pair directly instead.");
+      return canFallBackToPairingLink(error)
+        ? Console.error("Omit --words to try a pairing link instead.")
+        : Effect.void;
+    }),
   );
 });
 
@@ -618,7 +658,7 @@ export const pairCommand = Command.make("pair", {
   words: wordsFlag,
 }).pipe(
   Command.withDescription(
-    "Mint a pairing token for a running Supaterm server and print it as a QR code.",
+    "Show a one-time QR code, link, and four words when available. A custom --ttl skips words.",
   ),
   Command.withHandler((flags) =>
     Effect.gen(function* () {
@@ -630,76 +670,42 @@ export const pairCommand = Command.make("pair", {
       yield* requireMatchingServerVersion(target.state);
       const config = yield* makePairServerConfig({ target, logLevel });
 
-      if (flags.words) {
-        if (!useRelay || Option.isSome(flags.ttl)) {
-          return yield* new PairWordsFlagError({
-            flag: flags.tailscale ? "--tailscale" : flags.noRelay ? "--no-relay" : "--ttl",
-          });
-        }
-        // The running server owns the host endpoint, so it publishes the words; this
-        // process only asks. The asking session holds every scope it hands on.
-        const offered = yield* askServer(
-          target,
-          config,
-          {
-            scopes: [...new Set([AuthAccessWriteScope, ...flags.scopes])],
-            ttl: Duration.seconds(60),
-            label: "supaterm pair words",
-          },
-          (client, headers) =>
-            client.relay.pairingWords({
-              headers,
-              payload: {
-                scopes: flags.scopes,
-                label: Option.getOrElse(flags.label, () => "supaterm pair"),
-              },
-            }),
-        ).pipe(
-          Effect.catchTags({
-            RelayPreparationError: (error) =>
-              error.reason === "off"
-                ? Effect.fail(new PublicRelayOffError({ settingsPath: config.settingsPath }))
-                : Effect.fail(error),
-          }),
-        );
-        return yield* Console.log(
-          formatPairWordsOutput({
-            serverLabel: target.descriptor.label,
-            origin: target.state.origin,
-            words: offered.words,
-            expiresAt: offered.expiresAt,
-          }),
-        );
+      if (flags.words && (!useRelay || Option.isSome(flags.ttl))) {
+        return yield* new PairWordsFlagError({
+          flag: flags.tailscale ? "--tailscale" : flags.noRelay ? "--no-relay" : "--ttl",
+        });
       }
-
+      const header = { serverLabel: target.descriptor.label, origin: target.state.origin };
       const notes: Array<string> = [];
       let relayUrl = target.descriptor.relayUrl;
       let irohRelayUrls: IrohRelayUrls | undefined;
       let pairingBaseUrl: string;
       if (useRelay) {
-        const prepared = yield* askServer(
-          target,
-          config,
-          {
-            scopes: [AuthAccessWriteScope],
-            ttl: Duration.seconds(30),
-            label: "supaterm pair relay preparation",
-          },
-          (client, headers) => client.relay.prepare({ headers }),
-        ).pipe(
-          Effect.catchTags({
-            RelayPreparationError: (error) =>
-              error.reason === "off"
-                ? Effect.fail(new PublicRelayOffError({ settingsPath: config.settingsPath }))
-                : Effect.fail(error),
-          }),
-          Effect.tapError(() => Console.error("Pass --no-relay to pair directly instead.")),
-        );
+        const mode = flags.words ? "words" : Option.isSome(flags.ttl) ? "link" : "shared";
+        const prepared = yield* prepareRelayInvitation(target, config, mode, {
+          scopes: flags.scopes,
+          label: Option.getOrElse(flags.label, () => "supaterm pair"),
+        });
+        if ("words" in prepared) {
+          if (!("pairingUrl" in prepared))
+            return yield* Console.log(formatPairWordsOutput({ ...header, ...prepared }));
+          const { credential, httpBaseUrl } = resolveRemotePairingTarget({
+            pairingUrl: prepared.pairingUrl,
+          });
+          return yield* Console.log(
+            formatPairOutput({
+              ...header,
+              ...prepared,
+              token: credential,
+              notes: [relayNote(httpBaseUrl)],
+            }),
+          );
+        }
         const { relayEndpoint } = prepared;
         relayUrl = prepared.relayUrl;
         irohRelayUrls = prepared.irohRelayUrls;
         pairingBaseUrl = relayEndpoint;
-        notes.push(`Paired clients show this host as Relay · ${relayName(relayEndpoint)}.`);
+        notes.push(relayNote(relayEndpoint));
       } else if (flags.tailscale) {
         // Serve stays on after this command exits, so refuse before turning it on.
         const policy = yield* ManagedPolicy.ManagedPolicy.pipe(Effect.provide(ManagedPolicy.layer));
@@ -749,8 +755,7 @@ export const pairCommand = Command.make("pair", {
 
       yield* Console.log(
         formatPairOutput({
-          serverLabel: target.descriptor.label,
-          origin: target.state.origin,
+          ...header,
           pairingUrl,
           token: issued.credential,
           expiresAt: issued.expiresAt,
