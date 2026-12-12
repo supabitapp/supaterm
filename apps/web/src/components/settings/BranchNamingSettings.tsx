@@ -27,7 +27,7 @@ const MODES = {
   custom: msg("Custom instructions"),
 } satisfies Record<BranchNamingChoice, string>;
 
-const MODE_STATUS: Partial<Record<BranchNamingChoice, string>> = {
+const MODE_DESCRIPTIONS: Partial<Record<BranchNamingChoice, string>> = {
   repository: msg(
     "Branches start with the repository name, such as supaterm/add-search. A fork uses its own name.",
   ),
@@ -65,8 +65,10 @@ export function BranchNamingSettings() {
         serverScoped
         settingKeys={["branchNamingMode", "branchNamePrefixFromRepository"]}
         {...searchableSetting("worktree-branch-naming")}
-        status={
-          modeMixed || MODE_STATUS[choice] === undefined ? undefined : messages(MODE_STATUS[choice])
+        description={
+          modeMixed || MODE_DESCRIPTIONS[choice] === undefined
+            ? undefined
+            : messages(MODE_DESCRIPTIONS[choice])
         }
         resetAction={
           choice !== DEFAULT_CHOICE || modeMixed ? (
@@ -85,7 +87,10 @@ export function BranchNamingSettings() {
               }
             }}
           >
-            <SelectTrigger size="sm" aria-label={gt`Worktree branch naming`}>
+            <SelectTrigger
+              className="@min-[32rem]/settings-row:w-56"
+              aria-label={gt`Worktree branch naming`}
+            >
               <SelectValue>
                 {(value: BranchNamingChoice | null) =>
                   value === null
@@ -124,6 +129,7 @@ export function BranchNamingSettings() {
           control={
             <Input
               key={`${scopeKey}:${prefixMixed}:${settings.branchNamePrefix}`}
+              className="@min-[32rem]/settings-row:w-56"
               aria-label={gt`Branch prefix`}
               autoCapitalize="none"
               spellCheck={false}
@@ -161,7 +167,7 @@ export function BranchNamingSettings() {
             ) : null
           }
         >
-          <div className="mt-3 max-w-2xl pb-3.5">
+          <div className="mt-3 pb-3.5">
             <Textarea
               key={`${scopeKey}:${instructionsMixed}:${settings.branchNameInstructions}`}
               aria-label={gt`Branch naming instructions`}

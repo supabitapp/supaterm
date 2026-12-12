@@ -618,7 +618,10 @@ export function WorktreeSubmodulesRow() {
             if (isWorktreeSubmodules(value)) updateSettings({ worktreeSubmodules: value });
           }}
         >
-          <SelectTrigger size="sm" aria-label={gt`Worktree submodules`}>
+          <SelectTrigger
+            className="@min-[32rem]/settings-row:w-56"
+            aria-label={gt`Worktree submodules`}
+          >
             <SelectValue>
               {(value: string | null) =>
                 isWorktreeSubmodules(value)
@@ -671,6 +674,7 @@ export function StartFromRemoteRow() {
       }
       control={
         <ScopedSwitch
+          hitArea="comfortable"
           settingKeys={["newWorktreesStartFromOrigin"]}
           checked={settings.newWorktreesStartFromOrigin}
           onCheckedChange={(checked) =>
