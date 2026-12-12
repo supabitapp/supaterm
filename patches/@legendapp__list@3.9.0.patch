@@ -12,7 +12,17 @@ index 785118ab1ac204e831ea6167331a6e8dbc34ed98..6716f967020436c59ed4626c3096e73d
      const isAtEnd = isContentLess || distanceFromEnd <= EDGE_POSITION_EPSILON;
      const deferEndExit = !isAtEnd && state.measuringContainersInLayout && (maintainingScrollAtEnd === "pending-instant" || maintainingScrollAtEnd === "pending-animated") && !state.endFollowInterrupted && peek$(ctx, "isAtEnd");
      if (!deferEndExit) set$(ctx, "isAtEnd", isAtEnd);
-@@ -7486,6 +7487,10 @@ function handleLayout(ctx, layoutParam, setCanRender) {
+@@ -3813,7 +3814,8 @@ function updateItemPositions(ctx, dataChanged, {
+       maxSizeInRow = 0;
+     }
+     const knownSize = sizesKnown.get(id);
+-    const size = knownSize !== void 0 ? knownSize : getItemSize(ctx, id, i, data[i], useAverageSize, preferCachedSize, notifyTotalSizeWhileCachingSizes);
++    const staleEstimate = dataChanged && doMVCP && state.props.maintainVisibleContentPosition.data && knownSize === void 0 && state.sizes.get(id) === state.props.estimatedItemSize + ctx.scrollAxisGap;
++    const size = knownSize !== void 0 ? knownSize : getItemSize(ctx, id, i, data[i], useAverageSize, preferCachedSize && !staleEstimate, notifyTotalSizeWhileCachingSizes);
+     if (IS_DEV && needsIndexByKey) {
+       if (indexByKeyForChecking.has(id)) {
+         console.error(
+@@ -7486,6 +7488,10 @@ function handleLayout(ctx, layoutParam, setCanRender) {
      if (state) {
        const crossAxisPadding = state.props.horizontal ? (state.props.stylePaddingTop || 0) + (state.props.stylePaddingBottom || 0) : (state.props.stylePaddingLeft || 0) + (state.props.stylePaddingRight || 0);
        state.needsOtherAxisSize = otherAxisSize - crossAxisPadding < 10;
@@ -23,7 +33,7 @@ index 785118ab1ac204e831ea6167331a6e8dbc34ed98..6716f967020436c59ed4626c3096e73d
      }
      if (IS_DEV && measuredLength === 0) {
        warnDevOnce(
-@@ -8288,7 +8293,10 @@ function createImperativeHandle(ctx, scheduleImperativeScrollCommit) {
+@@ -8288,7 +8294,10 @@ function createImperativeHandle(ctx, scheduleImperativeScrollCommit) {
        contentLength: getContentSize(ctx),
        data: state.props.data,
        dataKey: state.props.dataKey,
@@ -49,7 +59,17 @@ index 8aae009e1fcd890150e5f216c488ef8ee1747940..ab32020e23a18cddeb06730786cd6d4a
      const isAtEnd = isContentLess || distanceFromEnd <= EDGE_POSITION_EPSILON;
      const deferEndExit = !isAtEnd && state.measuringContainersInLayout && (maintainingScrollAtEnd === "pending-instant" || maintainingScrollAtEnd === "pending-animated") && !state.endFollowInterrupted && peek$(ctx, "isAtEnd");
      if (!deferEndExit) set$(ctx, "isAtEnd", isAtEnd);
-@@ -7465,6 +7466,10 @@ function handleLayout(ctx, layoutParam, setCanRender) {
+@@ -3792,7 +3793,8 @@ function updateItemPositions(ctx, dataChanged, {
+       maxSizeInRow = 0;
+     }
+     const knownSize = sizesKnown.get(id);
+-    const size = knownSize !== void 0 ? knownSize : getItemSize(ctx, id, i, data[i], useAverageSize, preferCachedSize, notifyTotalSizeWhileCachingSizes);
++    const staleEstimate = dataChanged && doMVCP && state.props.maintainVisibleContentPosition.data && knownSize === void 0 && state.sizes.get(id) === state.props.estimatedItemSize + ctx.scrollAxisGap;
++    const size = knownSize !== void 0 ? knownSize : getItemSize(ctx, id, i, data[i], useAverageSize, preferCachedSize && !staleEstimate, notifyTotalSizeWhileCachingSizes);
+     if (IS_DEV && needsIndexByKey) {
+       if (indexByKeyForChecking.has(id)) {
+         console.error(
+@@ -7465,6 +7467,10 @@ function handleLayout(ctx, layoutParam, setCanRender) {
      if (state) {
        const crossAxisPadding = state.props.horizontal ? (state.props.stylePaddingTop || 0) + (state.props.stylePaddingBottom || 0) : (state.props.stylePaddingLeft || 0) + (state.props.stylePaddingRight || 0);
        state.needsOtherAxisSize = otherAxisSize - crossAxisPadding < 10;
@@ -60,7 +80,7 @@ index 8aae009e1fcd890150e5f216c488ef8ee1747940..ab32020e23a18cddeb06730786cd6d4a
      }
      if (IS_DEV && measuredLength === 0) {
        warnDevOnce(
-@@ -8267,7 +8272,10 @@ function createImperativeHandle(ctx, scheduleImperativeScrollCommit) {
+@@ -8267,7 +8273,10 @@ function createImperativeHandle(ctx, scheduleImperativeScrollCommit) {
        contentLength: getContentSize(ctx),
        data: state.props.data,
        dataKey: state.props.dataKey,
