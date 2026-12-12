@@ -1,18 +1,21 @@
 # Testing
 
-Rules for writing tests, and for asking for them in review. AGENTS.md carries the same writing rules under Verifying; change both together.
+Rules for writing tests, and for asking for them in review.
 
 ## What to test
 
-- Test behavior that can break, such as orchestration and event-sourcing, provider protocol translation, auth and permission guards, persistence and migrations, external-format parsing, race fixes, and the logic a bug fix changed. Leave out tests for what types already guarantee, trivial logic, copy text, smoke runs, mock-call mirrors, callback wiring, and props rendered to static markup.
-- Extend before you add. When an existing test or table covers the behavior, add a row or an assertion there. Write a new `it` only when no case fits.
-- Test at one layer: the lowest one that fails on `main`. Do not repeat the case in a wrapper test, at each call site, or in web and mobile copies of the same logic.
-- For orchestration flows, extend a `*.story.ts` under `apps/server/src/orchestration-v2/story`. Use `Story.make` to drive commands and provider events through the worker, then assert on persisted events or projections. Keep pure logic in unit tests and user journeys in scenarios.
-- New tests and Story helpers must avoid `vi.mock`, `vi.doMock` and `Layer.mock`. Use real in-memory layers or test the pure logic directly. Remove a file from `oxlint-plugin-supaterm/legacy-mock-soup-allowlist.json` when its last mock is gone.
-- Write a browser test only for behavior that needs a real browser: layout and scrolling, focus and pointer input, real workers, or a component wired to its hooks. Logic a component calls gets a unit test beside it (`*.logic.test.ts`). A browser test file spends seconds in CI loading its module graph before its first test runs; a unit test takes milliseconds.
-- In review, ask for a missing test only when it would catch a real regression. Do not ask for one assertion per constant, label, or `switch` case. Flag a new test that breaks the rules above, and name the fix: fold it into the existing case or table, delete it, keep one layer, or move a browser test whose assertions would pass without rendering into a unit test.
+- **Proof is not a permanent test.** Every fix needs proof recorded in the PR's Verification section: a repro command, a temporary test, a scenario run, a runtime trace, or before/after captures. Delete temporary proof tests before committing unless they clear the keep bar below. Zero new tests is a valid, expected outcome for narrow fixes.
+- **Keep bar.** Commit a new test (or table row) only when **both** are true:
+  1. It catches a realistic regression that TypeScript, schemas, lint, and existing tests miss.
+  2. Normal users would hit it and we would drop work to hotfix it — **or** it guards a high-consequence area: security/permissions/secrets, data loss/corruption, stuck/lost runs, protocol correctness, migrations, git/worktree safety, or a documented perf/budget guard.
+- **Leave out:** what types or schemas already guarantee, trivial logic, smoke runs, mock-call mirrors, callback wiring, props rendered to static markup, exotic edges (rare Unicode/encodings, symlink swaps with harmless outcomes, multi-way races with harmless fallbacks), UI cosmetic/copy/ordering/threshold/focus/scroll-hide tweaks, one-off typo or null guards, dev/CI tooling scripts, and redundant `.each` rows taking the same branch as a kept row.
 - Backend behavior changes ship with focused tests for that behavior.
 - Proof for a bug fix depends on the bug. Logic, data, state, and protocol bugs get a failing test first (the fewest that fail on `main` for that reason, in an existing case of the module's test file where one fits), then the fix. Purely visual bugs (spacing, colour, alignment, a layout shift) get before/after captures as their proof and no test: do not add UI tests for nitpicks, and do not ask for one in review when a capture already shows it. A server-only fix with no visible surface ships the test plus a short runtime transcript.
+- **Extend before you add.** When an existing test or table covers the behavior, add a row or assertion there instead of a new `it`. Almost never create a new standalone test file for a single bug fix (especially `*.browser.test.*`). Test at one layer—the lowest one that fails on `main`—and when a shared helper fixes several call sites, test one representative caller instead of repeating the case in wrappers or across web and mobile.
+- For orchestration flows, extend a `*.story.ts` under `apps/server/src/orchestration-v2/story`. Use `Story.make` to drive commands and provider events through the worker, then assert on persisted events or projections. Keep pure logic in unit tests and user journeys in scenarios.
+- New tests and Story helpers must avoid `vi.mock`, `vi.doMock` and `Layer.mock`. Use real in-memory layers or test the pure logic directly. Remove a file from `oxlint-plugin-supaterm/legacy-mock-soup-allowlist.json` when its last mock is gone.
+- **Browser tests are expensive.** Add a browser test only when the behavior clears the keep bar above **and** needs a real browser (real workers or a critical component wired to its hooks). Logic a component calls gets a unit test beside it (`*.logic.test.ts`). A browser test file spends seconds in CI loading its module graph before its first test runs; a unit test takes milliseconds. Purely visual, layout, threshold, scroll-hide, or focus polish gets before/after captures as proof and no test.
+- **In review:** a reviewer asking for a test must name the realistic future regression and why existing checks miss it. Never request tests for exotic edges, cosmetic/focus/threshold tweaks, or optional review-finding nits (authors may decline optional coverage nits). Flag any new test that fails the rules above and name the fix: delete it, fold it into an existing case or table, keep one layer, or move pure logic out of a browser test.
 
 ## Waiting for work
 
@@ -47,7 +50,7 @@ Rules for writing tests, and for asking for them in review. AGENTS.md carries th
 
 ## Scenarios
 
-Scenarios are [e2e](https://www.npmjs.com/package/e2e) tests in [`scripts/scenarios`](../../scripts/scenarios) (`*.e2e.ts`) that drive the real app (server, HTTP and WebSocket, and a web browser, iOS simulator or Android emulator) with the free `Replay (dev)` agent. Use one as real-app proof for a bug fix a user can reproduce:
+Scenarios are [e2e](https://e2e.com/docs) tests in [`scripts/scenarios`](../../scripts/scenarios) (`*.e2e.ts`) that drive the real app (server, HTTP/WS, web browser, iOS simulator or Android emulator) using the free `Replay (dev)` agent. Use one as real-app proof for a user-reproducible bug fix:
 
 ```sh
 vp run scenarios --target web                                     # every web scenario
@@ -55,13 +58,13 @@ vp run scenarios:prove scripts/scenarios/<name>.e2e.ts --base main
 vp run scenarios:prove scripts/scenarios/<name>.e2e.ts --base main --target android   # a native scenario on Android
 ```
 
-- One test per file: `WEB` from `./supaterm.ts`, or `IOS` or `NATIVE` (iOS and Android) from `./supaterm-mobile.ts`. Seed projects and threads with `supaterm.project` and `supaterm.thread` before `supaterm.open(...)` so the app does not land on first-run setup.
-- In web scenarios, open the screen directly with `supaterm.open(thread)` or `supaterm.open("/settings/...")` unless the scenario exercises navigation.
-- Assert only the behavior the bug breaks, and call `app.screenshot("label")` where it shows, so `scenarios:prove` pairs base and head captures. Never call `agent.act` or `agent.assert`: no model is configured.
+- One test per file (`WEB` from `./supaterm.ts` or `IOS` or `NATIVE` (iOS and Android) from `./supaterm-mobile.ts`). Seed projects and threads via `supaterm.project` / `supaterm.thread` before calling `supaterm.open(...)` so the app does not land on first-run setup.
+- In web scenarios, navigate directly with `supaterm.open(thread)` or `supaterm.open("/settings/...")` unless the scenario exercises sidebar navigation.
+- Put `expect` assertions only on the behavior the bug breaks, and take `app.screenshot("label")` where the bug shows so `scenarios:prove` pairs base and head captures. Never call `agent.act` or `agent.assert` (no model is configured).
 - The app starts with a minimal environment (`PATH`, `HOME`, temp directory). Pass more with `SUPATERM_SCENARIO_INHERIT_ENV='VAR,PREFIX_*'`. Run one scenario run at a time per checkout, and never edit `scripts/e2e.config.ts` during a run: its workers reload it and stop.
 - The `ios` and `android` targets exist only when `SUPATERM_SCENARIO_IOS_DEVICE` or `SUPATERM_SCENARIO_ANDROID_DEVICE` names a device (simulator UDID or name, emulator serial). A run reinstalls the dev app there and resets the iOS simulator's keychain, so give scenarios a simulator and an emulator of their own. The first run builds the dev client if `vp run mobile:install` has not cached it.
 - `scenarios:prove` exits `0` only when the test fails on base and passes on head (`1` did not prove, `2` the app did not start, `3` the scenario stopped before its assertion). `--upload-command` takes any command that prints one URL per line for the captures it is given.
-- Scenarios cannot cover the desktop shell and IPC, provider-specific protocol behavior (replay speaks generic ACP), or timing and performance regressions.
+- Scenarios cannot cover desktop shell/IPC, provider-specific protocol behavior (replay speaks generic ACP), or timing/perf regressions.
 
 ## Mobile device checks
 
@@ -91,9 +94,8 @@ environment, omit `--seed` and use `--thread-title` with a disposable thread. Ke
 private because screenshots and accessibility snapshots can include message text. Layout
 failures block the run. Accessibility findings are advisory unless you pass `--strict-audit`.
 
-Use `mobile:behavior --list` for the available cases. A control or regression guard that fails
-or produces insufficient samples fails the run. Cases marked `bad` track known problems.
-Use [mobile measurements](performance-regressions.md#mobile-measurements) to compare builds.
+Use [`mobile:behavior --list`](../../scripts/mobile-behavior/README.md) for the available cases.
+Use [mobile switch metrics](performance-regressions.md#mobile-switch-metrics) to compare builds.
 
 ## Agent evaluations
 

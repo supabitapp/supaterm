@@ -86,57 +86,21 @@ An empty database is a bad test. Seed your worktree's `.supaterm` with a copy of
 
 ## Verifying
 
-- While you iterate, run `vp test run <files>` (add `-t "<name>"` for large files) and `vp run check <paths>` from the repo root. The script checks formatting, lint, types and Effect rules. Plain `vp lint` and `vp check` cannot load the `effecttsgo` plugin.
 - Before you push, run `vp run check:changed`. It checks formatting on changed files, lints and typechecks affected packages and their dependents, runs Knip when relevant and runs tests beside changes. A changed manifest or unrecognized path can select every package. PR CI runs the affected suites. Pushes to `main` run every suite in the CI workflow.
-- Run `node -e` snippets from `apps/server` or the owning package. The repo root resolves only its own few devDependencies.
-- Test behavior that can break, such as orchestration and event-sourcing, provider protocol translation, auth and permission guards, persistence and migrations, external-format parsing, race fixes, and the logic a bug fix changed. Leave out tests for what types already guarantee, trivial logic, copy text, smoke runs, mock-call mirrors, callback wiring, and props rendered to static markup.
-- Extend before you add. When an existing test or table covers the behavior, add a row or an assertion there. Write a new `it` only when no case fits.
-- Test at one layer: the lowest one that fails on `main`. Do not repeat the case in a wrapper test, at each call site, or in web and mobile copies of the same logic.
-- For orchestration flows, extend a `*.story.ts` under `apps/server/src/orchestration-v2/story`. Use `Story.make` to drive commands and provider events through the worker, then assert on persisted events or projections. Keep pure logic in unit tests and user journeys in scenarios.
-- New tests and Story helpers must avoid `vi.mock`, `vi.doMock` and `Layer.mock`. Use real in-memory layers or test the pure logic directly. Remove a file from `oxlint-plugin-supaterm/legacy-mock-soup-allowlist.json` when its last mock is gone.
-- Write a browser test only for behavior that needs a real browser: layout and scrolling, focus and pointer input, real workers, or a component wired to its hooks. Logic a component calls gets a unit test beside it (`*.logic.test.ts`). A browser test file spends seconds in CI loading its module graph before its first test runs; a unit test takes milliseconds.
-- [Testing](docs/internals/testing.md) carries these same test rules, plus review guidance, for review bots. Change both together.
 - **Do not run repo-wide checks.** Keep `vp run check` scoped to paths and leave `vp run -r test` to CI unless I ask.
-- Backend behavior changes ship with focused tests for that behavior.
-- Proof for a bug fix depends on the bug. Logic, data, state, and protocol bugs get a failing test first (the fewest that fail on `main` for that reason, in an existing case of the module's test file where one fits), then the fix. Purely visual bugs (spacing, colour, alignment, a layout shift) get before/after captures as their proof and no test: do not add UI tests for nitpicks, and do not ask for one in review when a capture already shows it. A server-only fix with no visible surface ships the test plus a short runtime transcript.
-- The server is event-sourced, and side effects run after the command commits. In tests, drain the effect worker (`OrchestrationEffectWorkerV2.drain`) or await the specific persisted event or `Deferred` that marks the milestone. Never wait on sleeps or polling. A test that needs a timeout to pass is wrong. Concretely:
-  - `it.effect` runs on a `TestClock`; `Effect.sleep` only advances through `TestClock.adjust`. `it.live` is wall-clock and only for subprocess or network fixtures.
-  - No `yieldNow` or `sleep` polling loops. Await the `Deferred`, take from the `Queue`, or drain the worker.
-  - No per-test timeout argument or `retry`. The project timeout is the ceiling, and flaky tests are fixed, not retried.
-  - No `performance.now()` or `Date.now()` deltas. Assert on events and counts, not elapsed time.
-  - Browser tests assert through `expect.element` or `vi.waitFor`, never `requestAnimationFrame` or `transitionend`.
-  - In legacy tests, `vi.mock` factories must not spread a real module that pulls in the syntax highlighter or the diff workers.
-  - No skips. `.skip`, `.only` and `.todo` fail lint; gate platform-specific tests with `skipIf` or `runIf`.
-  - Lint enforces this: `supaterm/no-test-timeout-or-retry`, `supaterm/no-frame-waits-in-browser-tests`, `supaterm/no-wall-clock-in-tests`, `supaterm/no-real-time-wait-in-tests`, `supaterm/no-polling-loop-in-tests`, `vitest/no-disabled-tests`, `vitest/no-focused-tests`.
-- Web browser tests are `*.browser.test.tsx` or `*.browser.test.ts` and render with `await using screen = await render(...)` from `apps/web/test/render.tsx`. `supaterm/require-disposable-render` errors on the old patterns.
-  - Acquire what the test drives after mounting (fake timers it advances, spies it sets up after mounting) after the render, so it disposes before the unmount. Anything the first render reads comes before it.
-  - A helper that renders and then waits or clicks puts the screen in an `AsyncDisposableStack` and `move()`s it out only on success, so a failed wait still unmounts.
-  - `rerender` needs a fresh element on every call.
-  - No lifecycle hooks and no module-level mutable state. Shared mock state that `vi.mock` factories read is reset by a `setup()` call at the top of the test.
-  - `router` is on by default. Pass `router: false` only with a one-line comment saying why.
+- Iterate with `vp test run <files>` (add `-t "<name>"` for large files) and `vp run check <paths>` (format, lint, type errors and the Effect rules in one pass). Plain `vp lint` and `vp check` fail with an unknown `effecttsgo` plugin: only this script loads the Effect build of Oxlint. Run `node -e` snippets from the owning package (`effect` does not resolve from repo root).
+- Proof of a fix is not automatically a permanent test: commit a new test only when it clears the keep bar in [testing.md](docs/internals/testing.md) (zero new tests is valid, and almost never add a new standalone test file for a single bug fix). Follow [testing.md](docs/internals/testing.md) for draining async work (no sleeps/polling), web browser tests (`await using screen = await render(...)`), and real-app [Scenarios](docs/internals/testing.md#scenarios) (`vp run scenarios:prove`).
+- Give user-visible frontend changes one integrated pass in a real client: `test-supaterm-app` for web, `test-supaterm-mobile` for mobile (primary agent only; subagents do not launch dev servers). Inspect the rendered result and walk the flow as a user using the feature—checking layout, visual hierarchy, and ergonomics—and fix anything rough until you are satisfied before handing back. Use the free `Replay (dev)` provider unless the change depends on a real provider (then pick its cheapest model, e.g. Haiku or Luna). On mobile, run `vp run mobile:install <ios|android> [device-id]` before Metro rather than rebuilding from scratch.
 
-  ```tsx
-  it("saves on Enter", async () => {
-    const onSave = vi.fn();
-    using _now = vi.spyOn(Date, "now").mockReturnValue(0);
-    await using screen = await render(<TitleEditor onSave={onSave} />, { router: "/threads/1" });
-    await userEvent.type(screen.getByRole("textbox"), "Title{Enter}");
-    expect(onSave).toHaveBeenCalledWith("Title");
-  });
-  ```
+## Evals
 
-- A bug a user can reproduce in the app can carry a [scenario](docs/internals/testing.md#scenarios) as its proof: `vp run scenarios:prove scripts/scenarios/<name>.e2e.ts --base main` exits 0 only when it fails on base and passes on head.
-- User-visible frontend changes should get one integrated pass in a real client: `test-supaterm-app` for web, `test-supaterm-mobile` for mobile. The primary agent does this once after integrating. Subagents do not launch their own dev servers.
-
-- Real agent turns cost money. To watch a turn stream through the pipeline and UI, use the free `Replay (dev)` provider that `vp run dev` registers; [test-supaterm-app](.agents/skills/test-supaterm-app/SKILL.md) shows how to start one. Use a real provider only when the change depends on that provider's behavior, and then pick its cheapest model, such as Haiku for Claude or Luna for Codex.
-
-For mobile verification, a missing or outdated native client is an install step, not a blocker. Run `vp run mobile:install <ios|android> [device-id]` on the device host before starting Metro; it targets the only booted simulator or connected Android device when the id is omitted. It installs the dev client for this checkout's native fingerprint from the local cache in seconds and builds only when this machine has not built it yet, so prefer it over `expo run:*`, `xcodebuild`, or `gradlew`, which rebuild from scratch. Its stdout is one JSON line; build output goes to the log it names. See `test-supaterm-mobile` for the full workflow.
+`evals/` checks how real models behave with Supaterm's model-facing text: agent instructions, MCP tool descriptions and schemas, and generated titles. Before changing that text, read [evals/README.md](evals/README.md) and run the evals it names. When fixing a model behavior bug, add a case that fails before the fix.
 
 ## Pull requests
 
 - Never make a PR unless the developer explicitly asks you to do so.
 - Conventional commit titles, plain language: `fix(web): new threads no longer spike CPU`.
-- Body: the problem in a sentence or two, then how you fixed it. End with the model and harness that did the work.
+- Body: the problem in a sentence or two, then how you fixed it. In Verification, list your proof (including ephemeral repro output or captures); `Tests kept: none` is normal when a fix does not clear the keep bar. End with the model and harness that did the work.
 - UI changes need before/after images. Motion or timing needs a short video.
 - Upload PR evidence to GitHub. Never commit PR-only screenshots or assets such as `.github/pr-assets/`.
 - One request is one PR. Split it only when the maintainer asks. Outside contributions follow the stricter [one problem per PR](CONTRIBUTING.md#one-problem) rule.
@@ -175,6 +139,25 @@ Architecture and its constraints: `docs/internals/overview.md`. Glossary: `docs/
 - `packages/shared` - shared runtime utils, subpath exports, no barrel.
 - `packages/client-runtime` - client code shared by web and mobile.
 - `packages/icons` - Phosphor icons shared across clients. Import from `@supaterm/icons`; never add another icon library or hand-draw a glyph. See [Icons](docs/operations/development.md#icons) to add one.
+
+### Internal docs by area
+
+Read the matching doc before changing code in that area.
+
+| Area                                       | Read first                                                                                                                                                                      |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Architecture & orchestration               | [glossary.md](docs/internals/glossary.md), [overview.md](docs/internals/overview.md)                                                                                            |
+| Server Effect services & errors            | [effect-services.md](docs/internals/effect-services.md)                                                                                                                         |
+| Providers & ACP                            | [providers.md](docs/internals/providers.md)                                                                                                                                     |
+| Auth, MCP, guest links, assets, security   | [environment-auth.md](docs/internals/environment-auth.md), [SECURITY.md](SECURITY.md)                                                                                           |
+| Remote routes, peer links, previews        | [remote.md](docs/internals/remote.md)                                                                                                                                           |
+| Server updates & crash recovery            | [server-updates.md](docs/internals/server-updates.md)                                                                                                                           |
+| Client connection & sync runtime           | [connection-runtime.md](docs/internals/connection-runtime.md)                                                                                                                   |
+| Web UI primitives, styles & React Compiler | [web-ui.md](docs/internals/web-ui.md)                                                                                                                                           |
+| Mobile layout, navigation & dev lifecycle  | [mobile-layout.md](docs/internals/mobile-layout.md), [mobile-navigation.md](docs/internals/mobile-navigation.md), [mobile-development.md](docs/internals/mobile-development.md) |
+| Translations & UI copy                     | [i18n.md](docs/internals/i18n.md)                                                                                                                                               |
+| Writing & reviewing tests                  | [testing.md](docs/internals/testing.md)                                                                                                                                         |
+| Wire budgets, server metrics & perf        | [performance-regressions.md](docs/internals/performance-regressions.md)                                                                                                         |
 
 ## Taste
 

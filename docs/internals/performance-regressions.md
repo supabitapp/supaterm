@@ -206,16 +206,52 @@ so read its long tasks, not its input task.
 spread and writes a floor per metric, and which are too noisy to gate on; pass it to `compare` or
 `ab` with `--floors`. Calibrate per machine; without floors, defaults apply.
 
-## Mobile measurements
+## Mobile switch metrics
 
-Use a dedicated [device session](testing.md#mobile-device-checks) and the same model and
-native fingerprint for both checkouts. Start with `vp run mobile:metrics run --device-target
-<file> --cases switch-short,thread-row-settings`. Add `--platform android` for an emulator.
-Use `ab` for comparisons and `noise` to
-calibrate the variation between identical builds. Use `--renders` only when comparing two
-instrumented development bundles. For heap growth, run `--build release --soak <count>` on iOS.
-This runs optimized Hermes bytecode in the development client. Development tools retain objects
-and can distort heap growth.
+`mobile:metrics` is the mobile counterpart of `report:client`, built on [mobile:behavior](../../scripts/mobile-behavior/README.md)'s stack: a
+dedicated iOS simulator or Android emulator, a server whose only provider is the scripted `evalbot`, a Metro serving the
+checkout with the behavior probe, and the shared 40-file branch with its pull request on the
+fake GitHub. Every step is a real tap, swipe or typed string through agent-device inside a
+probe window that records the app's touches, React commits, the commit that first shows the target
+thread's rows, composer keys, and JS and UI frames.
+
+Start with `vp run mobile:metrics run --device-target <file> --cases switch-short,thread-row-settings`.
+
+- `--build dev` (default) runs the development bundle:
+  commit and render counts (`--renders`) and A/B differences are representative, absolute times
+  are not. `--build release` runs the production bundle as `hermesc -O` bytecode on that same
+  client ([release-bytecode.ts](../../scripts/mobile-behavior/release-bytecode.ts)), with the
+  probe kept by its env flag rather than `__DEV__`. It has no commit ms (React's profiling
+  fields), no `--renders`, and minified component names in soak retention.
+- `--device-target` takes the `command` and `targetArgs` returned by `device_open` for a
+  [dedicated device session](testing.md#mobile-device-checks). The runner installs the
+  checkout's dev client. Use the same model and native fingerprint for both checkouts.
+  `--device` sets the label for comparing runs on the same device. The caller owns the
+  device session. An attached Android emulator takes `--platform android --build dev` and defaults
+  to `fling-home`, which also measures rendered-frame deadline misses from Android's native
+  counters. On an ARM Android emulator pass `--abi arm64-v8a`. `UI dropped %` estimates dropped frames from Reanimated UI-worklet callbacks.
+- `scroll-home` seeds 60 additional chats and measures scrolling the populated list. `fling-home`
+  uses the same fixture and sends four swipes in one device command, so gaps between host
+  commands do not dominate the frame sample. It checks that the visible rows advanced.
+- `compare` gates like the web one: each app launch's median is one sample, so gate only with `--ab-rounds 2` or more, on one
+  simulator model. `noise` calibrates floors from A/A runs.
+- Latency counts from the touch's end as JS sees it, so a JS thread too busy to take the touch
+  hides part of the delay. A tap on a native menu item (the Git controls' Review changes, the
+  list switcher's Issues) never reaches JS as a touch, so it counts from the item's JS handler,
+  which the shared `Menu` and native header menu report to the probe: later than the finger.
+- iOS XCTest can snapshot the accessibility tree around coordinate gestures. Those snapshots run on
+  the app's main thread and can delay UI frame callbacks even before touch-down. Disabling
+  post-gesture stabilization reduces this overhead, and Instruments stacks can identify the
+  snapshots that remain. Treat simulator frame gaps around automated gestures accordingly.
+- A side chat is seeded with one exchange, since an empty one shows a placeholder rather than a
+  timeline and would never count as content.
+- `--soak <n>` repeats `switch-short` and `switch-long` and samples the Hermes heap after each
+  one, with growth per iteration after warm-up and per case. Each sample follows a full
+  Hermes `gc()` when available. Soak with `--build release` on iOS. Development tools retain
+  objects and can distort heap growth.
+- `settled` is the last measured commit. The probe waits for a second of quiet or 1,200 ms
+  after the target thread's rows appear. Any streaming thread keeps Home committing, so only
+  `switch-working` streams, and it stops its thread when done.
 
 ## Event store and startup
 
