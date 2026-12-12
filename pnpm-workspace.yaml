@@ -282,6 +282,7 @@ packageExtensions:
       expo-image: "*"
 
 patchedDependencies:
+  agent-device@0.22.0: patches/agent-device@0.22.0.patch
   # Mobile's GB18030 TextDecoder polyfill imports these typings; their unused Node reference would
   # give the React Native program Node's globals.
   "@exodus/bytes@1.15.1": patches/@exodus__bytes@1.15.1.patch

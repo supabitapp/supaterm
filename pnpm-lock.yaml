@@ -352,6 +352,7 @@ patchedDependencies:
   '@react-navigation/native-stack@7.21.0': 990d575444c4af2ce8218b3b7a8280fe244c03abbdb32b822a2e862f791dbf42
   '@vitest/browser@5.1.2': 92f36cbf5b1f90691fa696db358eaaf7be96c34fb051b218348437998005cf36
   '@zip.js/zip.js@2.25.0': cb3596293f7a8a6cfe3fade1ab0be9aa33accc3e96e14c1fc8e17bcd333fdb36
+  agent-device@0.22.0: 15ab137993f42ddd73c52b616abf2893b6cd48db5658c12036a364d7f7ec53e0
   app-builder-lib@26.17.0: 173c0917fd9177011e3e97e8de663e318f38f2159593258c7fc3bf0995b11fd2
   effect@4.2.0: 15c9b2ba13f36064f7632ed935b162b6be2d9ac11b85ad81bcd5cef3b667e8ca
   electron-updater@6.8.9: 1155dbd933faab74ff909296e2f5c7fcddd1aa1d150c42683260e7502a3e9293
@@ -2576,7 +2577,7 @@ importers:
         version: 6.0.5
       agent-device:
         specifier: 0.22.0
-        version: 0.22.0
+        version: 0.22.0(patch_hash=15ab137993f42ddd73c52b616abf2893b6cd48db5658c12036a364d7f7ec53e0)
       e2e:
         specifier: 0.24.0
         version: 0.24.0
@@ -13547,7 +13548,7 @@ snapshots:
   '@e2e-dev/mobile@0.12.6(e2e@0.24.0)':
     dependencies:
       '@types/pngjs': 6.0.5
-      agent-device: 0.22.0
+      agent-device: 0.22.0(patch_hash=15ab137993f42ddd73c52b616abf2893b6cd48db5658c12036a364d7f7ec53e0)
       e2e: 0.24.0
       pngjs: 7.0.0
       zod: 4.6.7
@@ -17307,7 +17308,7 @@ snapshots:
 
   agent-cli-detector@0.1.7: {}
 
-  agent-device@0.22.0: {}
+  agent-device@0.22.0(patch_hash=15ab137993f42ddd73c52b616abf2893b6cd48db5658c12036a364d7f7ec53e0): {}
 
   agent-install@0.0.5:
     dependencies:

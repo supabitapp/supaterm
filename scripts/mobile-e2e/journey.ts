@@ -358,20 +358,20 @@ export async function runJourney(
   const connections = await device.waitFor((s) => !!add(s), "Add environment action");
   await capture("environments", connections, environmentChecks(connections.snapshot));
   await tap(add, "Add environment");
-  const address = (s: Snapshot) => findLabel(s, /^Address and code$/i);
+  const advanced = (s: Snapshot) => findLabel(s, /^Advanced$/i);
   const form = await device.waitFor(
-    (s) => !!address(s) || !!findLabel(s, /^Address$/i),
+    (s) => !!advanced(s) || !!findLabel(s, /^Address$/i),
     "pairing form",
   );
-  if (address(form.snapshot)) {
+  if (advanced(form.snapshot)) {
     await capture("pairing-options", form, [
       check(
         "pairing methods available",
-        !!findLabel(form.snapshot, /^Pairing words$/i),
-        "Pairing words and Address and code",
+        !!findLabel(form.snapshot, /^Words$/i),
+        "Words and Advanced",
       ),
     ]);
-    await tap(address, "Address and code");
+    await tap(advanced, "Advanced");
   }
   let fields = await device.snapshot();
   if (!inside(findLabel(fields.snapshot, /^Code$/)?.rect, fields.snapshot)) {
