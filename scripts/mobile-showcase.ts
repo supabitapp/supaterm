@@ -1136,7 +1136,19 @@ async function captureIos(
     );
     await runCommand(command, ["open", ...target]);
     try {
-      await runCommand(command, ["fold", capture.device.fold, ...target]);
+      const fold = ["fold", capture.device.fold, ...target];
+      await commandOutput(command, fold).catch(async (error: unknown) => {
+        if (
+          !(error instanceof Error) ||
+          !error.message.includes("first hinge-angle read returned no sample")
+        ) {
+          throw error;
+        }
+        NodeProcess.stderr.write(
+          `${error.message}\nRetrying the ${capture.device.fold} pose once.\n`,
+        );
+        await runCommand(command, fold);
+      });
     } finally {
       await runCommand(command, ["close", ...target]);
     }

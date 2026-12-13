@@ -101,7 +101,11 @@ jobs:
       - id: devices
         name: List iOS showcase devices
         run: |
-          devices="$(node --input-type=module -e 'import config from "./scripts/mobile-showcase.config.ts"; console.log(JSON.stringify(config.devices.filter((device) => device.platform === "ios").map((device) => device.id)));')"
+          devices="$(node --input-type=module -e '
+            import config from "./scripts/mobile-showcase.config.ts";
+            const ios = config.devices.filter((device) => device.platform === "ios");
+            console.log(JSON.stringify(ios.map(({ id, simulatorDeviceType }) => ({ device: id, deviceType: simulatorDeviceType }))));
+          ')"
           echo "devices=$devices" >> "$GITHUB_OUTPUT"
 
       # The Debug build loads its JavaScript from Metro, so the native fingerprint identifies the binary.
@@ -161,7 +165,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        device: ${{ fromJSON(needs.ios-build.outputs.devices) }}
+        include: ${{ fromJSON(needs.ios-build.outputs.devices) }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -192,6 +196,8 @@ jobs:
       # booting during the swap takes CoreSimulatorService down mid-boot.
       - name: Wait for iOS simulator runtimes to settle
         shell: bash
+        env:
+          DEVICE_TYPE: ${{ matrix.deviceType }}
         run: |
           last=""
           stable=0
@@ -207,9 +213,19 @@ jobs:
               elif [ "$ready" = true ]; then
                 stable=$((stable + 1))
                 if [ "$stable" -ge 12 ]; then
-                  exit 0
+                  if available="$(xcrun simctl list runtimes -j)"; then
+                    if jq -e --arg type "$DEVICE_TYPE" '
+                      any(.runtimes[]; .isAvailable and any(.supportedDeviceTypes[]?; .identifier == $type))
+                    ' <<< "$available" >/dev/null; then
+                      exit 0
+                    fi
+                    echo "CoreSimulator has no available runtime for $DEVICE_TYPE"
+                    jq -c '.runtimes[] | {identifier, isAvailable, availabilityError}' <<< "$available"
+                  fi
                 fi
               fi
+            else
+              stable=0
             fi
             sleep 5
           done
@@ -232,6 +248,14 @@ jobs:
         env:
           SHOWCASE_DEVICE: ${{ matrix.device }}
         run: pnpm screenshots:mobile --platform ios --appearance "$SHOWCASE_APPEARANCE" --theme "$SHOWCASE_THEME" --device "$SHOWCASE_DEVICE" --skip-build
+
+      - name: Report simulator hinge read failures
+        if: failure() && startsWith(matrix.device, 'iphone-duo-')
+        run: |
+          for record in "$HOME"/.agent-device/sessions/*/request-records/*.ndjson; do
+            [ -f "$record" ] || continue
+            jq -c '.. | objects | .hingeReadFailure? // empty' "$record"
+          done
 
       - name: Upload iOS screenshots
         if: always()
