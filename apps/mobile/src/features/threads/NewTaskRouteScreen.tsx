@@ -281,7 +281,8 @@ export function NewTaskRouteScreen({
   }
 
   function rowActions(selected: boolean, project: EnvironmentProject | null) {
-    if (sheet && selected) return { accessory: "check", onPress: dismiss } as const;
+    if (sheet && selected)
+      return { accessory: "check", disabled: false, onPress: dismiss } as const;
     const onPress = () => {
       if (project === null) {
         void startScratch();
@@ -290,7 +291,11 @@ export function NewTaskRouteScreen({
       cancelPendingScratch();
       void selectProject(project);
     };
-    return { accessory: sheet ? "none" : "chevron", onPress } as const;
+    return {
+      accessory: sheet ? "none" : "chevron",
+      disabled: project === null ? !canStartScratch : reservedDestinationProject !== null,
+      onPress,
+    } as const;
   }
 
   function hasDraftBelow() {
@@ -449,7 +454,6 @@ export function NewTaskRouteScreen({
               <ProjectPickerRow
                 title={gt`No project`}
                 subtitle={gt`Start a task without a project`}
-                disabled={!canStartScratch}
                 {...scratchActions}
                 leading={
                   <SymbolView
@@ -563,7 +567,6 @@ export function NewTaskRouteScreen({
                         : selectionTarget.workspaceRoot
                     }
                     divider={scopeIndex > 0}
-                    disabled={reservedDestinationProject !== null}
                     {...rowActions(scope === selectedProjectScope, selectionTarget)}
                     leading={
                       <ProjectFavicon
