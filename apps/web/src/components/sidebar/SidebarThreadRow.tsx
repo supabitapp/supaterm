@@ -147,6 +147,7 @@ import { SidebarSnoozeButton } from "./SidebarSnoozeButton";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { MiddleTruncate } from "../ui/middle-truncate";
 import { ActivityShimmerOverlay } from "../chat/TimelineRowParts";
+import { EASE_DRAWER, prefersReducedMotion } from "~/lib/motion";
 import { observeVisibleAnimation } from "~/lib/visibleAnimation";
 import { useThreadHasUnsentDraft } from "../../composerDraftStore";
 import { isImeComposing } from "~/lib/imeComposition";
@@ -1248,6 +1249,19 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     isActive: props.isActive,
   });
 
+  const previousTitle = useRef(thread.title);
+  const titleRef = (element: HTMLSpanElement | null) => {
+    if (!element) return;
+    const changed = previousTitle.current !== thread.title;
+    previousTitle.current = thread.title;
+    if (changed && !prefersReducedMotion()) {
+      element.animate(
+        { opacity: [0, 1], transform: ["translateY(4px)", "none"] },
+        { duration: 180, easing: EASE_DRAWER },
+      );
+    }
+    if (isRegeneratingTitle) return observeVisibleAnimation(element);
+  };
   const title = isRenaming ? (
     <ThreadRenameInput
       title={renamingTitle}
@@ -1257,7 +1271,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     />
   ) : (
     <span
-      ref={isRegeneratingTitle ? observeVisibleAnimation : undefined}
+      ref={titleRef}
       className={cn(
         "min-w-0 flex-1 text-start text-sm transition-opacity motion-reduce:transition-none",
         props.layout.top
