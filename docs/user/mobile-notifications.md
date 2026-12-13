@@ -20,7 +20,7 @@ One lock screen card brings together up to five threads across environments. Req
 
 - On iPhone, start a run on your phone or open Supaterm during a run to see the card. If alerts arrive but cards never appear, update Supaterm on both the phone and the host. Add the **Agent activity** widget to your Home Screen or Lock Screen. It shows the last status the app saw and can lag behind the card.
 - On Android 8 and later, live updates can start in the background. On Android 16 and later, if the status chip is missing while a thread needs you, check **Live Update settings**.
-- To keep silent progress only on Android, leave live updates on and disable **Thread notifications** in Android’s notification settings for Supaterm.
+- To keep silent progress only on Android, leave **Live activity** on and disable **Thread notifications** in Android’s notification settings for Supaterm.
 
 ## If alerts don’t arrive
 
