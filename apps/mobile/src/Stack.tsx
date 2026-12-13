@@ -99,7 +99,7 @@ import {
   NewTaskThreadSettingsRouteScreen,
 } from "./features/threads/ThreadSettingsSheet";
 import { ServedNewTaskRouteProvider } from "./features/threads/new-task-flow-provider";
-import { NewTaskRouteScreen } from "./features/threads/NewTaskRouteScreen";
+import { DraftProjectSheet, NewTaskRouteScreen } from "./features/threads/NewTaskRouteScreen";
 import { SettingsNavigationRouteScreen } from "./features/settings/SettingsNavigationRouteScreen";
 import { SettingsThreadRowsRouteScreen } from "./features/settings/SettingsThreadRowsRouteScreen";
 import { SettingsAppearanceRouteScreen } from "./features/settings/SettingsAppearanceRouteScreen";
@@ -209,6 +209,7 @@ const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
   ComponentCatalog: msg("UI components"),
   SideChatDraft: msg("Side chat"),
   NewTaskProject: msg("Choose project"),
+  DraftProjectSheet: msg("Choose project"),
   NewTaskEnvironment: msg("Environment"),
   NewTaskBranch: msg("Branch"),
   NewTaskRepositories: msg("Repositories"),
@@ -656,6 +657,10 @@ const RootStackConfig = createWorkspaceStackNavigator({
       screen: NewTaskRouteScreen,
       linking: { path: "new", alias: ["new/project"] },
       options: pageRoute(),
+    }),
+    DraftProjectSheet: createNativeStackScreen({
+      screen: DraftProjectSheet,
+      options: sheetRoute({ detent: 0.65, android: "fullScreen", itemStyle: "editor" }),
     }),
     NewTaskEnvironment: createNativeStackScreen({
       linking: "new/draft/environment",

@@ -10478,8 +10478,6 @@
       }
     ]
   ],
-  "cf13d3cec58613fb": "Sin proyecto",
-  "f2114d3e53c54952": "Iniciar una tarea sin proyecto",
   "7299e21472c048ce": "No hay proyectos coincidentes",
   "d99c1065f27bc4be": "Prueba con otro nombre de proyecto u otra ruta de espacio de trabajo.",
   "47e42d183b693f86": "Permitir una vez",
@@ -11078,6 +11076,7 @@
   "2df76011417604dd": "Este hilo continuará en una carpeta vacía. La conversación se queda aquí.",
   "9ed416604a3e6a5f": "La conversación sigue en el hilo. Los archivos se quedan en su carpeta actual.",
   "6837963e9a802a65": "Carpeta actual",
+  "cf13d3cec58613fb": "Sin proyecto",
   "d78f456d2f703d4b": ["Se reanuda ", ["date"], "."],
   "d9bd02973d2041d5": ["Se restableció ", ["date"], "."],
   "08dda9f2f412fd4b": ["Se restablece ", ["date"], "."],

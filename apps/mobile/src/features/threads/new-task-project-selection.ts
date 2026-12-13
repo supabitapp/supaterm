@@ -13,7 +13,7 @@ import {
 import { fileBasename, foldLatinDiacritics } from "@supaterm/shared/path";
 
 import { scopedProjectKey } from "../../lib/scopedEntities";
-import type { HomeProjectScope } from "../home/homeThreadList";
+import { findHomeProjectScope, type HomeProjectScope } from "../home/homeThreadList";
 
 type ProjectRef = { readonly environmentId: string; readonly projectId: string };
 
@@ -22,6 +22,13 @@ type DraftProjectSelectionResolution =
   | { readonly kind: "select"; readonly project: EnvironmentProject }
   | { readonly kind: "pick" }
   | { readonly kind: "dismiss" };
+
+export function draftProjectScope(
+  scopes: ReadonlyArray<HomeProjectScope>,
+  project: EnvironmentProject,
+) {
+  return findHomeProjectScope(scopes, scopedProjectKey(project.environmentId, project.id));
+}
 
 function selectOpenProjectScopeMember(
   scope: HomeProjectScope,

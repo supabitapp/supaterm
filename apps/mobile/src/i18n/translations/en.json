@@ -10354,8 +10354,6 @@
       }
     ]
   ],
-  "cf13d3cec58613fb": "No project",
-  "f2114d3e53c54952": "Start a task without a project",
   "7299e21472c048ce": "No matching projects",
   "d99c1065f27bc4be": "Try a different project name or workspace path.",
   "47e42d183b693f86": "Allow once",
@@ -10951,6 +10949,7 @@
   "2df76011417604dd": "This thread will continue in an empty folder. Its conversation stays here.",
   "9ed416604a3e6a5f": "The conversation stays with the thread. Files stay in their current folder.",
   "6837963e9a802a65": "Current folder",
+  "cf13d3cec58613fb": "No project",
   "d78f456d2f703d4b": ["Resumes ", ["date"], "."],
   "d9bd02973d2041d5": ["Reset ", ["date"], "."],
   "08dda9f2f412fd4b": ["Resets ", ["date"], "."],
