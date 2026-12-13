@@ -10,6 +10,7 @@ import Constants from "expo-constants";
 import { getRandomBytesAsync } from "expo-crypto";
 import {
   pushPreferences,
+  activePushHosts,
   withSubscriptions,
   revoking,
   savePreferences,
@@ -134,6 +135,10 @@ function pushMetadata(id: EnvironmentId) {
     channel: m(msg("Thread notifications")),
     live: m(msg("Live activity")),
     working: m(msg("Working")),
+    review: m(msg("Review")),
+    answer: m(msg("Reply")),
+    open: m(msg("Open thread")),
+    dismiss: m(msg("Dismiss")),
     waiting: m(msg("Needs attention")),
     completed: m(msg("Run completed")),
     failed: m(msg("Run failed")),
@@ -161,6 +166,7 @@ async function enroll(store: SubscriptionStore, id: EnvironmentId, previous?: En
   if (
     status.enabled &&
     previous?.phase === "active" &&
+    (Platform.OS !== "android" || previous.actionLabels) &&
     previous.tokenHash === tokenHash &&
     Date.now() - previous.renewedAt < renewalInterval
   ) {
@@ -228,6 +234,7 @@ async function enroll(store: SubscriptionStore, id: EnvironmentId, previous?: En
       ...record,
       phase: "active",
       tokenHash,
+      actionLabels: true,
       renewedAt,
       ...(previous?.phase === "active" && previous.keyId === keyId && previous.activityChannel
         ? { activityChannel: previous.activityChannel }
@@ -328,11 +335,23 @@ async function clearActivity(store: SubscriptionStore, id: EnvironmentId, record
   }).catch(() => logDiagnostic("push.activity"));
 }
 
-export const refreshActivity = (id: EnvironmentId, working: boolean) =>
+export async function primeActivity(id: EnvironmentId, keyId: string) {
+  if (!native || Platform.OS !== "ios") return;
+  const channel = encodeBase64(await getRandomBytesAsync(32));
+  if (
+    !appAtomRegistry.get(pushPreferences)?.live ||
+    appAtomRegistry.get(activePushHosts).get(id) !== keyId
+  )
+    return;
+  await native.startActivity(keyId, channel);
+}
+
+export const refreshActivity = (id: EnvironmentId, working: boolean, current: () => boolean) =>
   withSubscriptions(async (store) => {
     const record = store.entries.get(id);
     if (
       !native ||
+      !current() ||
       record?.phase !== "active" ||
       !store.preferences.enabled ||
       !store.preferences.live
@@ -352,6 +371,7 @@ export const refreshActivity = (id: EnvironmentId, working: boolean) =>
         ? record.activityChannel
         : encodeBase64(await getRandomBytesAsync(32));
     ensureLive();
+    if (!current()) return;
     let newCard = false;
     try {
       const activity =
@@ -386,7 +406,7 @@ export const refreshActivity = (id: EnvironmentId, working: boolean) =>
       });
       return "bound" as const;
     } catch (cause) {
-      if (newCard || !appAtomRegistry.get(pushPreferences)?.live)
+      if ((current() && newCard) || !appAtomRegistry.get(pushPreferences)?.live)
         await native.setActivity(record.keyId, null);
       throw cause;
     }

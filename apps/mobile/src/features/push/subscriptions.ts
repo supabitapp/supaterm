@@ -22,6 +22,7 @@ const Subscription = Schema.Union([
     ...credentials,
     tokenHash: Schema.String,
     renewedAt: Schema.Number,
+    actionLabels: Schema.optionalKey(Schema.Boolean),
     activityChannel: Schema.optionalKey(Schema.String),
   }),
   Schema.Struct({ phase: Schema.Literal("revoking"), ...Grant.fields, retiring }),
@@ -57,6 +58,14 @@ export const pushPreferences = Atom.make<PushPreferences | null>(null).pipe(Atom
 export const activePushHosts = Atom.make<ReadonlyMap<EnvironmentId, string>>(new Map()).pipe(
   Atom.keepAlive,
 );
+export const lastSend = Atom.family((_id: EnvironmentId) => Atom.make(0));
+
+export function noteActivitySend(id: EnvironmentId) {
+  if (appAtomRegistry.get(pushPreferences)?.live && appAtomRegistry.get(activePushHosts).has(id)) {
+    appAtomRegistry.set(lastSend(id), Date.now());
+  }
+}
+
 const defaults: PushPreferences = { enabled: false, onlyWhenNeeded: false };
 
 function publish(doc: Document) {

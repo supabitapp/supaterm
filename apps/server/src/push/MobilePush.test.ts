@@ -17,6 +17,7 @@ import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
+import { sealActivity } from "./delivery.ts";
 import { layerFromEvents, MobilePush } from "./MobilePush.ts";
 import { makeRegistrations, type Registration } from "./registrations.ts";
 
@@ -140,6 +141,59 @@ it.effect(
     );
   },
 );
+
+it("bounds multi-thread activity without truncating the primary request or expiring active work early", async () => {
+  const keys = pushKeys(
+    new Uint8Array(32).fill(1),
+    pushPublicKey(new Uint8Array(32).fill(2)),
+    "ab".repeat(32),
+  );
+  const channel = "b".repeat(43);
+  const title = "🔒".repeat(80);
+  const row = { threadId: "first", project: title, thread: title, status: "approval" } as const;
+  const snapshot = {
+    ...row,
+    kind: "update",
+    working: 1,
+    waiting: 1,
+    model: "model",
+    run: "run",
+    resultUntil: 61_000,
+    others: Array.from({ length: 4 }, (_, index) => ({
+      ...row,
+      threadId: String(index),
+      status: "completed" as const,
+    })),
+  } as const;
+  const message = sealActivity(keys, snapshot, channel, 1000);
+  const raw = Buffer.from(message.ciphertext, "base64url");
+  assert.strictEqual(raw.length, 2092);
+  const key = await crypto.subtle.importKey("raw", new Uint8Array(keys.key), "AES-GCM", false, [
+    "decrypt",
+  ]);
+  const plaintext = await crypto.subtle.decrypt(
+    {
+      name: "AES-GCM",
+      iv: raw.subarray(16, 28),
+      additionalData: new TextEncoder().encode(
+        "supaterm-live-v1:" + channel + ":" + message.eventId,
+      ),
+    },
+    key,
+    raw.subarray(28),
+  );
+  const decoded = JSON.parse(new TextDecoder().decode(plaintext));
+  assert.strictEqual(decoded.thread, title);
+  assert.deepStrictEqual(decoded.others, snapshot.others.slice(0, 1));
+  assert.strictEqual(decoded.expiresAt, 601);
+  const final = sealActivity(
+    keys,
+    { ...snapshot, status: "failed", working: 0, waiting: 0 },
+    channel,
+    1000,
+  );
+  assert.strictEqual(final.expiresAt, 61);
+});
 
 const registrationLayer = ServerSecretStore.layer.pipe(
   Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "supaterm-push-retry-" })),

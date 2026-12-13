@@ -9,6 +9,9 @@ const SETTINGS_SEARCH_TERMS = {
   SettingsNotifications: [
     msg("Device notifications"),
     msg("Only when a thread needs you"),
+    msg("Live Activities"),
+    msg("Agent Live Updates"),
+    msg("Ongoing agent activity"),
     msg("Send test notification"),
   ],
   SettingsEnvironments: [

@@ -39,7 +39,10 @@ In a preview or production build, open **Settings → Notifications** and turn o
 
 Turn on **Only when a thread needs you** for approvals, questions, and failures. Successful runs stay quiet. The change reaches each environment when it connects. You won’t see a banner for a thread you’re viewing on this phone. Tap an alert to open its thread.
 
-Turn on **Live activity** to follow work on the lock screen. Each environment has its own card showing a thread, project, model, and counts of running and waiting threads. Anyone who can see the screen may see those details. On iPhone, open the app while work is in progress to start the card. Android 8 and later can start it in the background. You can turn cards off and keep ordinary alerts.
+You can also follow several threads on the lock screen. Each environment gets a card that puts requests for your attention first and briefly shows recent results. Anyone who can see the screen may see thread details. You can turn cards off and keep ordinary alerts.
+
+- On iPhone, turn on **Live Activities**. Send a message or open the app while work is running to start a card. Add the **Agent activity** widget to your Home Screen for the latest status the app has seen. The widget can lag behind the live card while the app is in the background.
+- On Android 8 and later, turn on **Ongoing agent activity** or **Agent Live Updates**. Cards can start in the background. Alerts are grouped by environment. Tap **Review** or **Reply** to open a thread. On Android 16 and later, **Live Update settings** opens the system controls for promoted notifications.
 
 The environment encrypts the thread name, project, and model for your phone. The delivery services see routing information, timing, and when a live activity updates or ends. Your phone can show decrypted details on its lock screen, subject to your preview settings. If iOS can’t decrypt an alert, it can still show a generic update.
 

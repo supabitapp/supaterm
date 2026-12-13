@@ -7,7 +7,7 @@ import { AppState, Platform } from "react-native";
 import { environmentCatalog } from "../../connection/catalog";
 import { logDiagnostic } from "../../lib/diagnosticLog";
 import { appAtomRegistry } from "../../state/atom-registry";
-import { activePushHosts, pushPreferences } from "./subscriptions";
+import { activePushHosts, pushPreferences, lastSend } from "./subscriptions";
 import { environmentPresentations } from "../../state/presentation";
 import { hasLiveActivity, isSnoozed } from "@supaterm/shared/orchestrationV2PendingBackgroundWork";
 import * as Option from "effect/Option";
@@ -19,6 +19,7 @@ import {
   pushCommand,
   refreshPush,
   refreshActivity,
+  primeActivity,
   retireSubscriptions,
   updateDeviceToken,
 } from "./mobilePush";
@@ -76,15 +77,29 @@ const hasWork = Atom.family((id: EnvironmentId) =>
 
 function LiveActivity({ id, keyId }: { id: EnvironmentId; keyId: string }) {
   const working = useAtomValue(hasWork(id));
+  const sent = useAtomValue(lastSend(id));
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- bind a rotating OS activity token to the connected environment
   useEffect(() => {
-    if (working === null && Platform.OS === "ios") return;
+    let current = true;
+    if (!working) {
+      if (sent && Date.now() - sent < 5000) {
+        void primeActivity(id, keyId).catch(() => logDiagnostic("push.activity"));
+      }
+      if (working === null) return;
+      const idle = setTimeout(() => {
+        void refreshActivity(id, false, () => current).catch(() => logDiagnostic("push.activity"));
+      }, 75_000);
+      return () => {
+        current = false;
+        clearTimeout(idle);
+      };
+    }
     let latest: ReturnType<typeof refreshActivity> | undefined;
     let retrySpent = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const sync = () => {
       clearTimeout(timer);
-      const attempt = refreshActivity(id, working === true);
+      const attempt = refreshActivity(id, true, () => current);
       latest = attempt;
       void attempt.then(
         (result) => {
@@ -114,12 +129,13 @@ function LiveActivity({ id, keyId }: { id: EnvironmentId; keyId: string }) {
           })
         : undefined;
     return () => {
+      current = false;
       latest = undefined;
       clearTimeout(timer);
       app.remove();
       listener?.remove();
     };
-  }, [id, working, keyId]);
+  }, [id, working, keyId, sent]);
   return null;
 }
 

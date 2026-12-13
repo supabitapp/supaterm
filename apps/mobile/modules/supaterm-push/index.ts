@@ -14,6 +14,8 @@ interface MobilePush extends NativeModule<PushEvents> {
   ): Promise<{ channel: string; token: string | null } | null>;
   setActivity(id: string, channel: string | null): Promise<void>;
   takeTap(): Promise<{ environmentId: string; threadId: string } | null>;
+  activitiesAllowed(): Promise<boolean>;
+  openLiveUpdateSettings(): Promise<void>;
   notificationsAllowed(): Promise<boolean>;
   requestPermission(): Promise<boolean>;
   setThreadVisible(environmentId: string, threadId: string, visible: boolean): void;

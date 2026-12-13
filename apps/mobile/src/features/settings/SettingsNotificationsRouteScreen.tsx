@@ -4,6 +4,7 @@ import { useGT } from "gt-react-native";
 import { useEffect, useState } from "react";
 import { AppState, Linking, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { logDiagnostic } from "../../lib/diagnosticLog";
 import { ListActionRow } from "../../components/ui/ListActionRow";
 import { ListRowLayout } from "../../components/ui/ListRowLayout";
 import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
@@ -30,22 +31,46 @@ export function SettingsNotificationsRouteScreen() {
   const [busy, setBusy] = useState<"save" | "test" | null>(null);
   const [feedback, setFeedback] = useState<string>();
   const [blocked, setBlocked] = useState(false);
+  const [liveBlocked, setLiveBlocked] = useState(false);
+  const ios = Platform.OS === "ios";
+  const promoted = Platform.OS === "android" && Platform.Version >= 36;
+  const liveLabel = ios
+    ? gt`Live Activities`
+    : promoted
+      ? gt`Agent Live Updates`
+      : gt`Ongoing agent activity`;
   const enabled = preferences?.enabled === true;
   const disabled = !gateway || !preferences || busy !== null;
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- permissions can change in system settings while this screen is open
   useEffect(() => {
     if (!gateway || !native) return;
     const module = native;
-    const check = () =>
-      void module
-        .notificationsAllowed()
-        .then((allowed) => setBlocked(!allowed))
-        .catch(() => setBlocked(true));
+    let current = true;
+    const check = () => {
+      void module.notificationsAllowed().then(
+        (allowed) => {
+          if (current) setBlocked(!allowed);
+        },
+        () => {
+          if (current) setBlocked(true);
+        },
+      );
+      if (enabled && (Platform.OS !== "android" || Platform.Version >= 26))
+        void module.activitiesAllowed().then(
+          (allowed) => {
+            if (current) setLiveBlocked(!allowed);
+          },
+          () => logDiagnostic("push.activity"),
+        );
+    };
     if (enabled) check();
     const subscription = AppState.addEventListener("change", (state) => {
       if (state === "active" && (enabled || blocked)) check();
     });
-    return () => subscription.remove();
+    return () => {
+      current = false;
+      subscription.remove();
+    };
   }, [enabled, blocked]);
 
   async function run(action: "save" | "test", task: () => Promise<unknown>) {
@@ -60,6 +85,8 @@ export function SettingsNotificationsRouteScreen() {
     setBusy(null);
   }
   const missing = hosts.filter(({ environmentId }) => !active.has(environmentId));
+  const liveSettings = () =>
+    native?.openLiveUpdateSettings().catch(() => Linking.openSettings()) ?? Linking.openSettings();
   return (
     <SettingsScreen title={gt`Notifications`}>
       <ScreenScrollView
@@ -104,7 +131,7 @@ export function SettingsNotificationsRouteScreen() {
             icon="person.badge.clock"
             label={gt`Only when a thread needs you`}
             subtitle={gt`Approvals, questions and failures. Finished turns stay quiet.`}
-            disabled={disabled || !enabled}
+            disabled={disabled || !enabled || blocked}
             value={preferences?.onlyWhenNeeded === true}
             onValueChange={(value) =>
               void run("save", () => setPushPreferences({ onlyWhenNeeded: value }))
@@ -113,11 +140,29 @@ export function SettingsNotificationsRouteScreen() {
           {Platform.OS !== "android" || Platform.Version >= 26 ? (
             <SettingsSwitchRow
               icon="terminal"
-              label={gt`Live activity`}
-              subtitle={gt`Show active threads on your lock screen. On iPhone, open the app while work is running to start tracking.`}
-              disabled={disabled || !enabled}
+              label={liveLabel}
+              subtitle={
+                ios
+                  ? gt`Show thread details on the Lock Screen and Dynamic Island. Start a run here or open the app while it’s running.`
+                  : gt`Follow active threads in a silent notification on your lock screen.`
+              }
+              disabled={disabled || !enabled || blocked || (liveBlocked && !preferences?.live)}
               value={enabled && preferences?.live === true}
               onValueChange={(live) => void run("save", () => setPushPreferences({ live }))}
+            />
+          ) : null}
+          {enabled && !blocked && liveBlocked ? (
+            <ListActionRow
+              label={gt`Open settings`}
+              description={gt`Allow live activity in system settings.`}
+              disabled={disabled}
+              onPress={() => void run("save", () => Linking.openSettings())}
+            />
+          ) : promoted && gateway ? (
+            <ListActionRow
+              label={gt`Live Update settings`}
+              disabled={disabled}
+              onPress={() => void run("save", liveSettings)}
             />
           ) : null}
         </SettingsSection>
@@ -136,7 +181,7 @@ export function SettingsNotificationsRouteScreen() {
               <ListActionRow
                 disabled={disabled}
                 label={gt`Retry setup`}
-                description={gt`Some environments are still connecting to notifications.`}
+                description={missing.map((env) => env.environmentLabel).join(", ")}
                 onPress={() =>
                   void run("save", () =>
                     Promise.all(missing.map(({ environmentId }) => refreshPush(environmentId))),

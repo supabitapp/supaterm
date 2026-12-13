@@ -14,7 +14,16 @@ extension Data {
   }
 }
 
+struct PushRow: Decodable {
+  let threadId: String
+  let thread: String
+  let project: String
+  let status: String
+}
+
 struct PushAlert: Decodable {
+  let status: String?
+  let others: [PushRow]?
   let version: Int
   let expiresAt: Int
   let kind: String
@@ -26,15 +35,22 @@ struct PushAlert: Decodable {
   let working: Int?
 }
 
-struct PushRecipient: Codable {
+struct PushRecipient: PushItem {
+  static let service = "SupatermPush.v1"
   let key: Data
   let metadata: [String: String]
+}
 
+protocol PushItem: Codable {
+  static var service: String { get }
+}
+
+extension PushItem {
   static func query(_ id: String) throws -> [String: Any] {
     guard let group = Bundle.main.infoDictionary?["SupatermPushKeychainGroup"] as? String,
           !group.contains("$(") else { throw CocoaError(.featureUnsupported) }
     return [kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: "SupatermPush.v1",
+            kSecAttrService as String: service,
             kSecAttrAccount as String: id, kSecAttrAccessGroup as String: group]
   }
 

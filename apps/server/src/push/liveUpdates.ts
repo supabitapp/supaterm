@@ -6,6 +6,7 @@ import {
   type OrchestrationV2ThreadShell,
 } from "@supaterm/contracts";
 import { pushKeys } from "@supaterm/shared/mobilePush";
+import * as DateTime from "effect/DateTime";
 import * as Clock from "effect/Clock";
 import { hasLiveActivity, isSnoozed } from "@supaterm/shared/orchestrationV2PendingBackgroundWork";
 import * as Effect from "effect/Effect";
@@ -16,7 +17,7 @@ import * as Stream from "effect/Stream";
 import * as Equal from "effect/Equal";
 import { ProjectStoreV2 } from "../orchestration-v2/ProjectStore.ts";
 import { ProjectionStoreV2 } from "../orchestration-v2/ProjectionStore.ts";
-import { type LiveSnapshot, postAlert, sealActivity } from "./delivery.ts";
+import { type LiveRow, type LiveSnapshot, postAlert, sealActivity } from "./delivery.ts";
 import type { makeRegistrations, Registration } from "./registrations.ts";
 
 const heartbeat = 300_000;
@@ -31,7 +32,7 @@ const changes = new Set([
   "thread.unsnoozed",
   "thread.metadata-updated",
 ]);
-const clip = (s: string) => Array.from(s.slice(0, 192)).slice(0, 96).join("");
+const clip = (s: string) => Array.from(s.slice(0, 160)).slice(0, 80).join("");
 
 export const listedThread = Effect.fn("MobilePush.listedThread")(function* (
   store: ProjectionStoreV2["Service"],
@@ -72,6 +73,7 @@ export const makeLiveUpdates = Effect.fn("MobilePush.liveUpdates")(function* (
       retryDelay: number;
     }
   >();
+  const tracked = new Map<ThreadId, string>();
   const snapshot = Effect.fn("MobilePush.liveSnapshot")(function* (now: number) {
     const { threads } = yield* yield* projections.readShellSnapshot({
       location: "active",
@@ -82,7 +84,7 @@ export const makeLiveUpdates = Effect.fn("MobilePush.liveUpdates")(function* (
       {
         thread: OrchestrationV2ThreadShell;
         working: boolean;
-        waiting: boolean;
+        status: LiveRow["status"];
         run: string;
         project: string;
       }
@@ -94,9 +96,14 @@ export const makeLiveUpdates = Effect.fn("MobilePush.liveUpdates")(function* (
       if (!hasLiveActivity(source, now)) continue;
       const thread = yield* listedThread(projections, source, known);
       if (!thread || isSnoozed({ ...thread, pendingRuntimeRequest: request }, now)) continue;
+      const status = !request
+        ? "working"
+        : request.kind === "user_input" || request.kind === "mcp-elicitation"
+          ? "user_input"
+          : "approval";
       const existing = roots.get(thread.id);
       if (existing) {
-        if (request) existing.waiting = true;
+        if (request) existing.status = status;
         else existing.working = true;
         continue;
       }
@@ -111,32 +118,70 @@ export const makeLiveUpdates = Effect.fn("MobilePush.liveUpdates")(function* (
         thread,
         project: title,
         working: !request,
-        waiting: !!request,
+        status,
         run: thread.activeRunId ?? source.activeRunId ?? request?.id ?? thread.id,
       });
     }
-    const entries = Array.from(roots.values());
-    const waiting = entries.filter((entry) => entry.waiting);
-    const hero = waiting[0] ?? entries[0];
+    const active = Array.from(roots.values());
+    const waiting = active.filter((entry) => entry.status !== "working");
+    const entries = [...waiting, ...active.filter((entry) => entry.status === "working")];
+    let resultUntil = Infinity;
+    for (const [id, run] of tracked) {
+      if (roots.has(id) || entries.length >= 5) continue;
+      const thread = yield* projections.getThreadShell(id);
+      if (
+        !thread ||
+        thread.archivedAt ||
+        thread.deletedAt ||
+        isSnoozed(thread, now) ||
+        thread.latestRunId !== run ||
+        !thread.latestRunCompletedAt ||
+        (thread.status !== "completed" && thread.status !== "failed")
+      )
+        continue;
+      const until = DateTime.toEpochMillis(thread.latestRunCompletedAt) + 60_000;
+      if (until <= now) continue;
+      const project = yield* projects.get(thread.projectId);
+      if (Option.isNone(project) || project.value.archivedAt) continue;
+      resultUntil = Math.min(resultUntil, until);
+      entries.push({
+        thread,
+        run,
+        project: clip(project.value.title),
+        status: thread.status,
+        working: false,
+      });
+    }
+    tracked.clear();
+    for (const entry of entries.slice(0, 5)) tracked.set(entry.thread.id, entry.run);
+    const hero = entries[0];
     if (!hero) return { kind: "end" } as const;
-    const { thread, run, project } = hero;
-    return {
-      kind: "update",
-      working: entries.filter((entry) => entry.working).length,
-      waiting: waiting.length,
+    const row = ({ thread, project, status }: typeof hero): LiveRow => ({
       thread: clip(thread.title),
       threadId: thread.id,
       project,
-      model: clip(thread.modelSelection.model),
-      run,
+      status,
+    });
+    return {
+      kind: "update",
+      working: active.filter((entry) => entry.working).length,
+      waiting: waiting.length,
+      ...row(hero),
+      model: clip(hero.thread.modelSelection.model),
+      run: hero.run,
+      others: entries.slice(1, 5).map(row),
+      ...(Number.isFinite(resultUntil) ? { resultUntil } : {}),
     } satisfies LiveSnapshot;
   });
   const sync = Effect.fn("MobilePush.syncLive")(function* () {
     const rows = yield* registrations.all;
     for (const [id, sent] of last) if (rows.get(id)?.channel !== sent.channel) last.delete(id);
-    if (!rows.values().some((row) => row.channel)) return;
+    if (!rows.values().some((row) => row.channel)) {
+      tracked.clear();
+      return;
+    }
     const now = yield* Clock.currentTimeMillis;
-    const state = yield* snapshot(now);
+    const current = yield* snapshot(now);
     const secret = yield* privateKey;
     yield* Effect.forEach(
       rows.values(),
@@ -145,6 +190,13 @@ export const makeLiveUpdates = Effect.fn("MobilePush.liveUpdates")(function* (
           const { channel, sessionId } = row;
           if (!channel) return;
           const prior = last.get(sessionId);
+          const state: LiveSnapshot =
+            current.kind === "update" &&
+            !current.working &&
+            !current.waiting &&
+            prior?.state.kind !== "update"
+              ? { kind: "end" }
+              : current;
           if (
             prior &&
             now < prior.nextAt &&
@@ -176,7 +228,10 @@ export const makeLiveUpdates = Effect.fn("MobilePush.liveUpdates")(function* (
             status === 409 || status === 429 || status >= 500
               ? Math.min(heartbeat, Math.max(10_000, (prior?.retryDelay ?? 0) * 2))
               : 0;
-          const repeat = status === 204 && state.kind === "update" ? heartbeat : Infinity;
+          const repeat =
+            status === 204 && state.kind === "update"
+              ? Math.min(heartbeat, (state.resultUntil ?? Infinity) - now)
+              : Infinity;
           last.set(sessionId, { channel, state, nextAt: now + (retryDelay || repeat), retryDelay });
         }).pipe(Effect.catchCause(() => Effect.logWarning("Live activity recipient failed"))),
       { concurrency: 4, discard: true },

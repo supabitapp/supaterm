@@ -2,6 +2,9 @@ package expo.modules.supatermpush
 
 import android.app.NotificationManager
 import android.content.Context
+import android.content.Intent
+import android.os.Build
+import android.provider.Settings
 import android.security.keystore.KeyProperties
 import android.security.keystore.KeyProtection
 import android.util.Base64
@@ -46,6 +49,23 @@ class SupatermPushModule : Module() {
       requireNotNull(
         appContext.reactContext
       ).getSystemService(NotificationManager::class.java).areNotificationsEnabled()
+    }
+    AsyncFunction("openLiveUpdateSettings") {
+      val context = requireNotNull(appContext.reactContext)
+      check(Build.VERSION.SDK_INT >= 36)
+      context.startActivity(
+        Intent(Settings.ACTION_APP_NOTIFICATION_PROMOTION_SETTINGS)
+          .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+          .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      )
+    }
+    AsyncFunction("activitiesAllowed") {
+      val manager = requireNotNull(
+        appContext.reactContext
+      ).getSystemService(NotificationManager::class.java)
+      Build.VERSION.SDK_INT >= 26 &&
+        manager.getNotificationChannel("thread-activity")?.importance !=
+        NotificationManager.IMPORTANCE_NONE
     }
     Function("isConfigured") {
       FirebaseApp.getApps(requireNotNull(appContext.reactContext)).any {

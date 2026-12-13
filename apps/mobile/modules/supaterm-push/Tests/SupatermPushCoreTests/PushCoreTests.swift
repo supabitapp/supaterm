@@ -15,7 +15,11 @@ final class PushCoreTests: XCTestCase {
       }
     }
     func envelope(expiresAt: Int, kind: String = "approval", prefix: String = "supaterm-push-v1:") throws -> [String: String] {
-      var plaintext = Data(#"{"version":1,"expiresAt":\#(expiresAt),"kind":"\#(kind)","thread":"Private"}"#.utf8)
+      let json = #"""
+      {"version":1,"expiresAt":\#(expiresAt),"kind":"\#(kind)","thread":"Private",
+       "others":[{"threadId":"other","thread":"Second","project":"Project","status":"failed"}]}
+      """#
+      var plaintext = Data(json.utf8)
       plaintext.append(Data(repeating: 32, count: 2048 - plaintext.count))
       let sealed = try AES.GCM.seal(plaintext, using: SymmetricKey(data: key),
                                     authenticating: Data((prefix + id).utf8))
@@ -24,7 +28,9 @@ final class PushCoreTests: XCTestCase {
     var valid = try envelope(expiresAt: Int(Date().timeIntervalSince1970) + 120)
     XCTAssertEqual(open(valid)?.alert.thread, "Private")
     let activity = try envelope(expiresAt: Int(Date().timeIntervalSince1970) + 120, kind: "update", prefix: "supaterm-live-v1:card:")
-    XCTAssertEqual(open(activity, purpose: .activity("card"))?.alert.thread, "Private")
+    let decoded = try XCTUnwrap(open(activity, purpose: .activity("card")))
+    XCTAssertEqual(decoded.alert.thread, "Private")
+    XCTAssertEqual(decoded.alert.others?.first?.status, "failed")
     XCTAssertNil(open(activity, purpose: .activity("other")))
     XCTAssertNil(open(activity))
     XCTAssertNil(open(valid, purpose: .activity("card")))

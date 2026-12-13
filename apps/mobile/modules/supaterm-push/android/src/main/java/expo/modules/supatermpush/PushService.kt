@@ -12,6 +12,7 @@ import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 import org.json.JSONObject
 import java.security.Key
+import java.security.MessageDigest
 import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
 
@@ -49,7 +50,7 @@ class PushService : FirebaseMessagingService() {
 
   private fun display(eventId: String, ciphertext: String, channel: String?) {
     val manager = getSystemService(NotificationManager::class.java)
-    if (!manager.areNotificationsEnabled() && channel == null) return
+    require(manager.areNotificationsEnabled() || channel != null)
     val raw = Base64.decode(ciphertext, ENCODING)
     require(raw.size == 2092 && eventId.length == 43)
     val id = Base64.encodeToString(raw, 0, 16, ENCODING)
@@ -70,23 +71,48 @@ class PushService : FirebaseMessagingService() {
     val target = metadata.getString("environmentId") to alert.optString("threadId")
     val suppress =
       SupatermPushModule.foreground && SupatermPushModule.visibleThreads.containsKey(target)
+    val thread = alert.optString("threadId")
+    val tag = if (thread.isEmpty()) {
+      eventId
+    } else {
+      Base64.encodeToString(
+        MessageDigest.getInstance("SHA-256").digest("$id/$thread".toByteArray()),
+        ENCODING
+      )
+    }
+    if (!claimAlert(tag, eventId, alert, now)) return
+    if (suppress) {
+      manager.cancel(tag, 0)
+    } else {
+      manager.notify(tag, 0, buildNotification(manager, metadata, alert, id))
+    }
+    if (thread.isNotEmpty()) updateSummary(manager, id, metadata, tag, suppress)
+  }
+
+  private fun claimAlert(tag: String, eventId: String, alert: JSONObject, now: Long): Boolean {
+    val prefs = pushPrefs()
+    val occurredAt = alert.optLong("occurredAt")
     val edit = prefs.edit()
+    val latest = prefs.getLong("latest.$tag", 0L)
+    if (occurredAt > 0 && occurredAt < latest) return false
     prefs.all.forEach { (name, value) ->
-      if (name.startsWith("seen.") && value is Long && value <= now) edit.remove(name)
+      if (value is Long) {
+        if (name.startsWith("latest.") && value < (now - 300) * 1000) edit.remove(name)
+        if (name.startsWith("seen.") && value <= now) edit.remove(name)
+      }
     }
-    if (edit.putLong("seen.$eventId", expiry).commit() &&
-      !suppress
-    ) {
-      manager.notify(eventId, 0, buildNotification(manager, metadata, alert))
-    }
+    if (occurredAt > 0) edit.putLong("latest.$tag", occurredAt)
+    return edit.putLong("seen.$eventId", alert.getLong("expiresAt")).commit()
   }
 
   private fun buildNotification(
     manager: NotificationManager,
     metadata: JSONObject,
-    alert: JSONObject
+    alert: JSONObject,
+    id: String
   ): Notification {
-    val label = metadata.getString(alert.getString("kind"))
+    val kind = alert.getString("kind")
+    val label = metadata.getString(kind)
     val channel = "thread-updates"
     if (Build.VERSION.SDK_INT >= 26) {
       manager.createNotificationChannel(
@@ -110,12 +136,64 @@ class PushService : FirebaseMessagingService() {
     } else {
       Notification.Builder(this)
     }
+    if (alert.has("threadId")) {
+      builder.setGroup("threads.$id")
+      builder.addThreadAction(metadata, kind, tap)
+    }
     return builder
+      .setStyle(Notification.BigTextStyle().bigText(body))
       .setSmallIcon(
         android.R.drawable.stat_notify_chat
       ).setContentTitle(alert.optString("thread", "Supaterm"))
       .setContentText(body).setContentIntent(tap).setAutoCancel(true)
       .setVisibility(Notification.VISIBILITY_PRIVATE).build()
+  }
+
+  private fun Notification.Builder.addThreadAction(
+    metadata: JSONObject,
+    status: String,
+    tap: PendingIntent
+  ) {
+    val action = when (status) {
+      "approval" -> "review"
+      "user_input" -> "answer"
+      else -> "open"
+    }
+    if (metadata.has(action)) {
+      addAction(Notification.Action.Builder(null, metadata.getString(action), tap).build())
+    }
+  }
+
+  private fun updateSummary(
+    manager: NotificationManager,
+    id: String,
+    metadata: JSONObject,
+    tag: String,
+    suppressed: Boolean
+  ) {
+    val group = "threads.$id"
+    val remaining = manager.activeNotifications.count {
+      it.id == 0 && it.notification.group == group && it.tag != tag
+    }
+    if (remaining == 0 && suppressed) manager.cancel(id, 2)
+    if (remaining == 0 || suppressed) return
+    @Suppress("DEPRECATION")
+    val summary = if (Build.VERSION.SDK_INT >= 26) {
+      Notification.Builder(
+        this,
+        "thread-updates"
+      ).setGroupAlertBehavior(Notification.GROUP_ALERT_CHILDREN)
+    } else {
+      Notification.Builder(this).setPriority(Notification.PRIORITY_LOW).setSound(null)
+    }
+    manager.notify(
+      id,
+      2,
+      summary.setGroup(group).setGroupSummary(true).setOnlyAlertOnce(true)
+        .setContentTitle(metadata.getString("channel"))
+        .setSmallIcon(android.R.drawable.stat_notify_chat)
+        .setVisibility(Notification.VISIBILITY_PRIVATE).build()
+    )
   }
 
   private fun tapIntent(metadata: JSONObject, alert: JSONObject): PendingIntent {
@@ -134,6 +212,16 @@ class PushService : FirebaseMessagingService() {
       intent,
       PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     )
+  }
+
+  private fun activityDetails(body: String, alert: JSONObject, metadata: JSONObject) = buildString {
+    append(body)
+    val rows = alert.optJSONArray("others") ?: return@buildString
+    for (index in 0 until rows.length()) {
+      val row = rows.getJSONObject(index)
+      val label = metadata.optString(row.getString("status"))
+      append("\n").append(row.getString("thread")).append(" · ").append(label)
+    }
   }
 
   private fun displayActivity(
@@ -180,7 +268,9 @@ class PushService : FirebaseMessagingService() {
         putExtra("run", run)
         putExtra("channel", channel)
       }
+      val status = alert.optString("status", if (waiting > 0) "waiting" else "working")
       val body = listOf(
+        metadata.optString(status),
         alert.getString("project"),
         alert.getString("model"),
         metadata.getString("working") + " " + working,
@@ -188,25 +278,31 @@ class PushService : FirebaseMessagingService() {
       ).filter {
         it.isNotBlank()
       }.joinToString(" · ")
+      val tap = tapIntent(metadata, alert)
+      val dismissAction = PendingIntent.getBroadcast(
+        this,
+        0,
+        dismiss,
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+      )
       val builder = Notification.Builder(this, name)
         .setSmallIcon(android.R.drawable.stat_notify_chat)
         .setContentTitle(alert.getString("thread"))
         .setContentText(body)
-        .setStyle(Notification.BigTextStyle().bigText(body))
+        .setStyle(Notification.BigTextStyle().bigText(activityDetails(body, alert, metadata)))
         .setVisibility(Notification.VISIBILITY_PRIVATE)
-        .setContentIntent(tapIntent(metadata, alert))
-        .setDeleteIntent(
-          PendingIntent.getBroadcast(
-            this,
-            0,
-            dismiss,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-          )
-        )
+        .setContentIntent(tap)
+        .setDeleteIntent(dismissAction)
         .setOnlyAlertOnce(true).setOngoing(true)
         .setTimeoutAfter(
           (expiresAt - System.currentTimeMillis()).coerceAtLeast(1)
         )
+      builder.addThreadAction(metadata, status, tap)
+      if (metadata.has("dismiss")) {
+        builder.addAction(
+          Notification.Action.Builder(null, metadata.getString("dismiss"), dismissAction).build()
+        )
+      }
       if (Build.VERSION.SDK_INT >= 36 && waiting > 0 && manager.canPostPromotedNotifications()) {
         builder.setRequestPromotedOngoing(true).setShortCriticalText(waiting.toString())
       }

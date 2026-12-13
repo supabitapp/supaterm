@@ -6,24 +6,31 @@ export type Alert =
   | { readonly kind: "test" }
   | {
       readonly kind: "completed" | "failed" | "approval" | "user_input";
+      readonly occurredAt: number;
       readonly project: string;
       readonly thread: string;
       readonly threadId: string;
       readonly model: string;
     };
 
+export type LiveRow = {
+  thread: string;
+  threadId: string;
+  project: string;
+  status: "working" | "approval" | "user_input" | "completed" | "failed";
+};
+
 export type LiveSnapshot =
   | { kind: "end" }
-  | {
+  | (LiveRow & {
       kind: "update";
       working: number;
       waiting: number;
-      thread: string;
-      threadId: string;
-      project: string;
       model: string;
       run: string;
-    };
+      others: readonly LiveRow[];
+      resultUntil?: number;
+    });
 export function sealAlert(keys: ReturnType<typeof pushKeys>, alert: Alert, expiresAt: number) {
   return seal(keys, alert, expiresAt, "supaterm-push-v1:");
 }
@@ -34,17 +41,21 @@ export function sealActivity(
   revision: number,
 ) {
   const now = Math.floor(revision / 1000);
+  const expiresAt =
+    snapshot.kind === "update" && !snapshot.working && !snapshot.waiting && snapshot.resultUntil
+      ? Math.ceil(snapshot.resultUntil / 1000)
+      : now + 600;
   const envelope = seal(
     keys,
     { ...snapshot, revision },
-    now + 600,
+    expiresAt,
     "supaterm-live-v1:" + channel + ":",
   );
-  return { ...envelope, expiresAt: now + 180, channel, phase: snapshot.kind };
+  return { ...envelope, expiresAt: Math.min(now + 180, expiresAt), channel, phase: snapshot.kind };
 }
 function seal(
   keys: ReturnType<typeof pushKeys>,
-  alert: object,
+  alert: { revision?: number; others?: readonly LiveRow[]; kind: string },
   expiresAt: number,
   purpose: string,
 ) {
@@ -52,7 +63,12 @@ function seal(
   const nonce = NodeCrypto.randomBytes(12);
   const cipher = NodeCrypto.createCipheriv("aes-256-gcm", keys.key, nonce);
   cipher.setAAD(Buffer.from(purpose + eventId));
-  const json = Buffer.from(JSON.stringify({ ...alert, expiresAt, version: 1 }));
+  const content = { ...alert, expiresAt, version: 1 };
+  let json = Buffer.from(JSON.stringify(content));
+  while (json.length > 2048 && content.others?.length) {
+    content.others = content.others.slice(0, -1);
+    json = Buffer.from(JSON.stringify(content));
+  }
   if (json.length > 2048) throw new Error("Push payload is too large");
   const plaintext = Buffer.alloc(2048, 32);
   json.copy(plaintext);

@@ -230,6 +230,7 @@ const make = Effect.fn("MobilePush.make")(function* (
       const { thread, project } = details;
       const alert = {
         kind,
+        occurredAt: Date.parse(event.occurredAt),
         threadId: thread.id,
         thread: bounded(thread.title, 128),
         project: bounded(project, 80),

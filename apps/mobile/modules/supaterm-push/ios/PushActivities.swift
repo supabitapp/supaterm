@@ -1,5 +1,6 @@
 import ActivityKit
 import UIKit
+import WidgetKit
 
 @MainActor
 final class PushActivities {
@@ -7,15 +8,32 @@ final class PushActivities {
   private typealias Card = Activity<PushActivity>
   private var observers: [String: (card: String, task: Task<Void, Never>)] = [:]
 
+  private func publish(_ card: Card) {
+    let id = card.attributes.keyId
+    let snapshot = WidgetSnapshot(channel: card.attributes.channel, state: card.content.state)
+    if card.activityState == .active && !snapshot.state.ciphertext.isEmpty {
+      if (try? WidgetSnapshot.lookup(id))?.state == snapshot.state { return }
+      try? snapshot.save(id)
+    } else {
+      try? WidgetSnapshot.delete(id)
+    }
+    WidgetCenter.shared.reloadTimelines(ofKind: WidgetSnapshot.kind)
+  }
+
   private func cards(_ id: String) -> [Card] {
     Card.activities.filter { $0.attributes.keyId == id }
   }
 
   func endStale() async {
-    for card in Card.activities where card.activityState == .stale || (card.content.staleDate ?? .distantFuture) <= Date() {
+    for card in Card.activities {
+      if card.activityState == .active && (card.content.staleDate ?? .distantFuture) > Date() {
+        publish(card)
+        continue
+      }
       let id = card.attributes.keyId
       if observers[id]?.card == card.id { observers.removeValue(forKey: id)?.task.cancel() }
       await card.end(nil, dismissalPolicy: .immediate)
+      if observers[id] == nil { publish(card) }
     }
   }
 
@@ -35,10 +53,23 @@ final class PushActivities {
     if observers[id]?.card != card.id {
       Task {
         try? await Task.sleep(for: .seconds(90))
-        if card.pushToken == nil { await card.end(nil, dismissalPolicy: .immediate) }
+        if card.content.state.ciphertext.isEmpty { await card.end(nil, dismissalPolicy: .immediate) }
       }
       observers[id]?.task.cancel()
       let task = Task {
+        let updates = Task {
+          for await _ in card.contentUpdates {
+            guard !Task.isCancelled else { return }
+            publish(card)
+          }
+        }
+        defer {
+          updates.cancel()
+          if observers[id]?.card == card.id {
+            observers.removeValue(forKey: id)
+            publish(card)
+          }
+        }
         for await _ in card.pushTokenUpdates {
           guard !Task.isCancelled else { return }
           SupatermPushSubscriber.module?.sendEvent("onActivityToken", ["keyId": id])
@@ -53,6 +84,8 @@ final class PushActivities {
 
   func end(_ id: String) async {
     observers.removeValue(forKey: id)?.task.cancel()
+    try? WidgetSnapshot.delete(id)
+    WidgetCenter.shared.reloadTimelines(ofKind: WidgetSnapshot.kind)
     for card in cards(id) { await card.end(nil, dismissalPolicy: .immediate) }
   }
 }

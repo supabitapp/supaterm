@@ -1,5 +1,6 @@
 import ExpoModulesCore
 import UserNotifications
+import ActivityKit
 
 public final class SupatermPushSubscriber: ExpoAppDelegateSubscriber, UNUserNotificationCenterDelegate {
   static weak var module: SupatermPushModule?
@@ -93,6 +94,7 @@ public final class SupatermPushModule: Module {
         SupatermPushSubscriber.visibleThreads[key] = count > 0 ? count : nil
       }
     }
+    AsyncFunction("activitiesAllowed") { ActivityAuthorizationInfo().areActivitiesEnabled }
     AsyncFunction("notificationsAllowed") { () async -> Bool in
       let settings = await UNUserNotificationCenter.current().notificationSettings()
       return [.authorized, .provisional, .ephemeral].contains(settings.authorizationStatus)

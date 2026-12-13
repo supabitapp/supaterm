@@ -35,6 +35,7 @@ class ActivityDismissed : BroadcastReceiver() {
         prefs.getLong("revision.$id", 0L) == intent.getLongExtra("revision", -1L)
       ) {
         prefs.edit().putString("dismissed.$id", run).apply()
+        context.getSystemService(NotificationManager::class.java).cancel(id, 1)
       }
     }
   }
