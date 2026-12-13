@@ -12298,5 +12298,18 @@
   "729aee320c60dae6": "Ocultar todas",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Chamadas de ferramentas no chat",
-  "8d545d54c0a9e950": "Oculta os comandos, edições e pesquisas que os agentes executam. \"Ocultar bem-sucedidas\" mantém as falhas. Zen mostra só as respostas finais. Aprovações, perguntas e erros sempre aparecem."
+  "8d545d54c0a9e950": "Oculta os comandos, edições e pesquisas que os agentes executam. \"Ocultar bem-sucedidas\" mantém as falhas. Zen mostra só as respostas finais. Aprovações, perguntas e erros sempre aparecem.",
+  "aa0d15d0c4ed047f": "Notificação de teste enviada",
+  "d27495513db5afd0": "Verifique a conexão e as permissões de notificação e tente novamente.",
+  "492e983fffbd2d95": "Notificações de conversas",
+  "ca1793489ccf3ecf": "Disponível nas versões de prévia e produção",
+  "cdf6b33794300dfa": "Desativar notificações",
+  "49f91ab14163b63e": "Ativar notificações",
+  "1d50732bfa0bc886": "Mostrar nomes de conversas, projetos e modelos quando as execuções terminarem ou precisarem da sua intervenção.",
+  "caa9a6c08f0483d7": "Enviar notificação de teste",
+  "b1db077cc27e4b9b": "Execução concluída",
+  "72dba8a6224b38cf": "Falha na execução",
+  "641b628eee739c41": "Aprovação necessária",
+  "1e87bda69b6f79d8": "Pergunta pendente",
+  "92fbdf7c56befe5a": "As notificações estão funcionando"
 }

@@ -1,0 +1,55 @@
+package expo.modules.supatermpush
+
+import android.content.Context
+import android.security.keystore.KeyProperties
+import android.security.keystore.KeyProtection
+import android.util.Base64
+import com.google.firebase.messaging.FirebaseMessaging
+import expo.modules.kotlin.Promise
+import expo.modules.kotlin.modules.Module
+import expo.modules.kotlin.modules.ModuleDefinition
+import java.lang.ref.WeakReference
+import java.security.KeyStore
+import javax.crypto.spec.SecretKeySpec
+
+internal fun Context.pushPrefs() = getSharedPreferences("supaterm.push.v1", Context.MODE_PRIVATE)
+internal fun keyStore() = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+internal const val ENCODING = Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP
+
+class SupatermPushModule : Module() {
+  companion object {
+    internal var current = WeakReference<SupatermPushModule>(null)
+  }
+
+  override fun definition() = ModuleDefinition {
+    Name("SupatermPush")
+    Events("onChallenge", "onToken")
+    OnCreate { current = WeakReference(this@SupatermPushModule) }
+
+    AsyncFunction("token") { promise: Promise ->
+      FirebaseMessaging.getInstance().token.addOnCompleteListener { task ->
+        if (task.isSuccessful) {
+          promise.resolve(task.result)
+        } else {
+          promise.reject("ERR_PUSH", "Registration failed", null)
+        }
+      }
+    }
+
+    AsyncFunction("saveKey") { id: String, encoded: String, metadata: String ->
+      val key = SecretKeySpec(Base64.decode(encoded, ENCODING), "AES")
+      val protection = KeyProtection.Builder(KeyProperties.PURPOSE_DECRYPT)
+        .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+        .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build()
+      keyStore().setEntry("push.$id", KeyStore.SecretKeyEntry(key), protection)
+      check(
+        requireNotNull(appContext.reactContext).pushPrefs().edit().putString(id, metadata).commit()
+      )
+    }
+
+    AsyncFunction("forgetKey") { id: String ->
+      keyStore().deleteEntry("push.$id")
+      check(requireNotNull(appContext.reactContext).pushPrefs().edit().remove(id).commit())
+    }
+  }
+}

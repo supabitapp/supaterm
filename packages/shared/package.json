@@ -3,6 +3,10 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./mobilePush": {
+      "types": "./src/mobilePush.ts",
+      "import": "./src/mobilePush.ts"
+    },
     "./markdownImageEmbeds": {
       "types": "./src/markdownImageEmbeds.ts",
       "import": "./src/markdownImageEmbeds.ts"

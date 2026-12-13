@@ -12335,5 +12335,18 @@
   "729aee320c60dae6": "Tout masquer",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Appels d’outils dans la discussion",
-  "8d545d54c0a9e950": "Masque les commandes, modifications et recherches lancées par les agents. Masquer les réussis garde les échecs. Zen n’affiche que les réponses finales. Les approbations, questions et erreurs s’affichent toujours."
+  "8d545d54c0a9e950": "Masque les commandes, modifications et recherches lancées par les agents. Masquer les réussis garde les échecs. Zen n’affiche que les réponses finales. Les approbations, questions et erreurs s’affichent toujours.",
+  "aa0d15d0c4ed047f": "Notification de test envoyée",
+  "d27495513db5afd0": "Vérifiez votre connexion et les autorisations de notification, puis réessayez.",
+  "492e983fffbd2d95": "Notifications des fils",
+  "ca1793489ccf3ecf": "Disponible dans les versions de prévisualisation et de production",
+  "cdf6b33794300dfa": "Désactiver les notifications",
+  "49f91ab14163b63e": "Activer les notifications",
+  "1d50732bfa0bc886": "Afficher les noms des fils, les projets et les modèles à la fin des exécutions ou quand une intervention est nécessaire.",
+  "caa9a6c08f0483d7": "Envoyer une notification de test",
+  "b1db077cc27e4b9b": "Exécution terminée",
+  "72dba8a6224b38cf": "Échec de l’exécution",
+  "641b628eee739c41": "Approbation requise",
+  "1e87bda69b6f79d8": "Question en attente",
+  "92fbdf7c56befe5a": "Les notifications fonctionnent"
 }

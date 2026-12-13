@@ -74,6 +74,7 @@
     "@supaterm/icons": "workspace:*",
     "@supaterm/mermaid": "workspace:*",
     "@supaterm/mobile-highlights-native": "file:./modules/supaterm-highlights",
+    "@supaterm/mobile-push": "file:./modules/supaterm-push",
     "@supaterm/mobile-relay-tunnel": "file:./modules/supaterm-relay-tunnel",
     "@supaterm/mobile-review-diff-native": "file:./modules/supaterm-review-diff",
     "@supaterm/mobile-source-text": "file:./modules/supaterm-source-text",

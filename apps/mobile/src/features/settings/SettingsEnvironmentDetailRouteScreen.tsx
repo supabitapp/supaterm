@@ -1,3 +1,4 @@
+import { PushSection } from "../push/PushSection";
 import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
 import * as Dialog from "../../components/ui/Dialog";
 import { useAtom, useAtomValue } from "@effect/atom-react";
@@ -267,6 +268,7 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
               </Text>
             ) : null}
             {notice ? <Text className="px-2 text-sm text-foreground-muted">{notice}</Text> : null}
+            <PushSection id={environmentId} connected={connected} />
             {config && !outdated ? (
               <>
                 <SettingsSection title="Supaterm">

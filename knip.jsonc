@@ -125,6 +125,7 @@
         "scripts/generate-device-stream.mts",
         "src/features/devices/device-stream.browser.ts!",
         "src/features/browser/preview-stream.browser.ts!",
+        "modules/supaterm-push/index.ts!",
         "modules/supaterm-relay-tunnel/index.ts!",
         "modules/supaterm-relay-tunnel/android/jvm/fixtures/vectors.ts",
       ],

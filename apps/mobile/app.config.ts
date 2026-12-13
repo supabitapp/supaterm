@@ -106,6 +106,9 @@ function resolveAppVariant(value: string | undefined): AppVariant {
 }
 
 const variant = VARIANT_CONFIG[APP_VARIANT];
+const iosPush = APP_VARIANT !== "development" && !isIosPersonalTeamBuild;
+const googleServicesFile =
+  APP_VARIANT !== "development" && process.env.SUPATERM_GOOGLE_SERVICES_JSON;
 const iosBundleIdentifier = isIosPersonalTeamBuild
   ? personalTeamBundleIdentifier!
   : variant.iosBundleIdentifier;
@@ -310,9 +313,11 @@ const config: ExpoConfig = {
     // does not fall back to a personal team (which cannot sign app groups).
     appleTeamId: "9ZLSJ2GN2B",
     entitlements: {
+      ...(iosPush ? { "aps-environment": "production" } : {}),
       "keychain-access-groups": [`$(AppIdentifierPrefix)${variant.iosBundleIdentifier}`],
     },
     infoPlist: {
+      ...(iosPush ? { UIBackgroundModes: ["remote-notification"] } : {}),
       // Native navigation owns visibility across full-screen preview transitions.
       UIViewControllerBasedStatusBarAppearance: true,
       UISupportedInterfaceOrientations: [
@@ -353,6 +358,7 @@ const config: ExpoConfig = {
   android: {
     icon: variant.assets.androidIcon,
     package: variant.androidPackage,
+    ...(googleServicesFile ? { googleServicesFile } : {}),
     versionCode: 3,
     adaptiveIcon: {
       backgroundColor: variant.assets.androidAdaptiveBackgroundColor,
@@ -509,6 +515,7 @@ const config: ExpoConfig = {
     // pedometer so iOS needs no motion purpose string.
     ["expo-sensors", { motionPermission: false }],
     ...(!isIosPersonalTeamBuild ? [widgetsPlugin] : []),
+    ...(iosPush ? ["./plugins/withPushNotificationService.cjs"] : []),
     "./plugins/withAndroidNetworkSecurityConfig.cjs",
     "./plugins/withAndroidGradleHeap.cjs",
     "./plugins/withAndroidInputBackground.cjs",

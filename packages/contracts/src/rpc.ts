@@ -608,6 +608,7 @@ export const WS_METHODS = {
   deviceAction: "device.action",
 
   serverProbe: "server.probe",
+  serverMobilePush: "server.mobilePush",
   serverGetConfig: "server.getConfig",
   serverGetNpmRelease: "server.getNpmRelease",
   serverRefreshProviders: "server.refreshProviders",
@@ -769,6 +770,30 @@ const WsServerProbeRpc = Rpc.make(WS_METHODS.serverProbe, {
     serverTime: Schema.optionalKey(IsoDateTime),
   }),
   error: EnvironmentAuthorizationError,
+});
+
+export const PushPublicKey = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9_-]{43}$/));
+export const MobilePushRegistration = Schema.Struct({
+  gateway: Schema.Literals(["preview", "production"]),
+  installation: Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/)),
+  publicKey: PushPublicKey,
+});
+export const MobilePushInput = Schema.Union([
+  Schema.Struct({ action: Schema.Literal("enable"), ...MobilePushRegistration.fields }),
+  Schema.Struct({ action: Schema.Literal("disable") }),
+  Schema.Struct({ action: Schema.Literal("test") }),
+  Schema.Struct({ action: Schema.Literal("status") }),
+]);
+export type MobilePushInput = typeof MobilePushInput.Type;
+
+export class MobilePushError extends Schema.TaggedError<MobilePushError>()("MobilePushError", {
+  message: Schema.String,
+}) {}
+
+const WsServerMobilePushRpc = Rpc.make(WS_METHODS.serverMobilePush, {
+  payload: MobilePushInput,
+  success: Schema.Struct({ publicKey: PushPublicKey, enabled: Schema.Boolean }),
+  error: Schema.Union([MobilePushError, EnvironmentAuthorizationError]),
 });
 
 const WsServerGetConfigRpc = Rpc.make(WS_METHODS.serverGetConfig, {
@@ -2529,6 +2554,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsIssueTrackersConnectRpc,
   WsIssueTrackersBindProjectRpc,
   WsServerProbeRpc,
+  WsServerMobilePushRpc,
   WsServerGetConfigRpc,
   WsServerRefreshProvidersRpc,
   WsToolsListRpc,

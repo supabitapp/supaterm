@@ -12307,5 +12307,18 @@
   "729aee320c60dae6": "Ocultar todo",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Llamadas a herramientas en el chat",
-  "8d545d54c0a9e950": "Oculta los comandos, ediciones y búsquedas que ejecutan los agentes. Ocultar las correctas mantiene los fallos. Zen solo muestra las respuestas finales. Las aprobaciones, preguntas y errores siempre se muestran."
+  "8d545d54c0a9e950": "Oculta los comandos, ediciones y búsquedas que ejecutan los agentes. Ocultar las correctas mantiene los fallos. Zen solo muestra las respuestas finales. Las aprobaciones, preguntas y errores siempre se muestran.",
+  "aa0d15d0c4ed047f": "Notificación de prueba enviada",
+  "d27495513db5afd0": "Comprueba tu conexión y los permisos de notificaciones e inténtalo de nuevo.",
+  "492e983fffbd2d95": "Notificaciones de hilos",
+  "ca1793489ccf3ecf": "Disponible en las versiones preliminares y de producción",
+  "cdf6b33794300dfa": "Desactivar notificaciones",
+  "49f91ab14163b63e": "Activar notificaciones",
+  "1d50732bfa0bc886": "Mostrar nombres de hilos, proyectos y modelos cuando las ejecuciones terminen o necesiten tu intervención.",
+  "caa9a6c08f0483d7": "Enviar notificación de prueba",
+  "b1db077cc27e4b9b": "Ejecución completada",
+  "72dba8a6224b38cf": "Error en la ejecución",
+  "641b628eee739c41": "Se necesita aprobación",
+  "1e87bda69b6f79d8": "Pregunta pendiente",
+  "92fbdf7c56befe5a": "Las notificaciones funcionan"
 }

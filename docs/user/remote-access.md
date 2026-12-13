@@ -33,6 +33,14 @@ The connection is saved in the desktop app. Manage or remove it in **Settings �
 
 Environments use their machine's name. To rename one on every device, choose **Rename…** from its menu in **Settings → Environments**, run `supaterm environment name "Big Box"` on the host, or set `"environmentName"` in its `userdata/settings.json`. On mobile, edit **Name** in the environment's details. Run `supaterm environment name --reset` to use the machine's name again.
 
+## Get thread notifications on your phone
+
+In a preview or production build, open **Settings → Environments**, select a connected environment, and choose **Turn on notifications**. Allow notifications and keep the app open while the phone registers. Choose **Send test notification** to check delivery. Repeat for each environment you want to hear from.
+
+You’ll get an alert when a run finishes, fails, asks a question, or needs approval. Tap it to open the thread. The environment encrypts the thread name, project, and model for your phone. The delivery services see routing information and timing. Your phone can show the decrypted details on its lock screen, subject to your notification preview settings. If iOS can’t decrypt an alert, it can still show a generic update.
+
+Choose **Turn off notifications** in the same place to stop alerts from that environment. Revoking the phone’s session on the host also stops new sends. Notifications are best effort and the host needs to be running.
+
 ## Pair over a LAN or private network
 
 - **Desktop host**: Enable **Settings → Sharing & access → Network access** (restarts the desktop app) and create an invitation. If you also use the relay, open **Other addresses** under **Authorized clients** to copy a direct link.

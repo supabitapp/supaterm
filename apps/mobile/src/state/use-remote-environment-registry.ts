@@ -1,3 +1,4 @@
+import { disablePush } from "../features/push/mobilePush";
 import { logDiagnostic } from "../lib/diagnosticLog";
 import * as Dialog from "../components/ui/Dialog";
 import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
@@ -201,6 +202,7 @@ export function useRemoteConnections() {
           text: m(msg("Remove")),
           style: "destructive",
           onPress: () => {
+            void disablePush(environmentId).catch(() => {});
             void controller.removeEnvironment(environmentId);
           },
         },
