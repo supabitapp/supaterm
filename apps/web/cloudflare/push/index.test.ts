@@ -351,3 +351,33 @@ it("keeps one encrypted iOS card until the last environment ends", async () => {
   expect(payload().event).toBe("end");
   expect(payload()["dismissal-date"]).toBeLessThan(payload().timestamp);
 });
+
+it("rotates the whole card token and drops revoked snapshots without losing peer updates", async () => {
+  const { call, enroll, outbound } = fixture();
+  const { installation, grant, event } = await enroll();
+  const channel = "g".repeat(43);
+  const token = "d".repeat(64);
+  const nextToken = "f".repeat(64);
+  const peer = "p".repeat(43);
+  const peerGrant = await scopedDigest("send", peer);
+  const bind = { installation, grant, channel, token };
+  const update = { ...event, channel, phase: "update", ciphertext: "x".repeat(678) };
+  expect((await call("activity-group", bind, sender)).status).toBe(403);
+  expect((await call("activity-group", bind)).status).toBe(204);
+  expect((await call("grant", { installation, grant: peerGrant })).status).toBe(204);
+  expect((await call("activity-group", { ...bind, grant: peerGrant })).status).toBe(204);
+  expect((await call("live", { ...update, phase: "end" }, sender)).status).toBe(204);
+  expect(outbound).toHaveBeenCalledTimes(1);
+  expect((await call("live", update, peer)).status).toBe(204);
+  expect((await call("activity-group", { ...bind, token: nextToken })).status).toBe(204);
+  vi.advanceTimersByTime(1100);
+  expect((await call("live", { ...update, eventId: "n".repeat(43) }, peer)).status).toBe(204);
+  expect(outbound.mock.lastCall?.[0]).toContain(nextToken);
+  expect((await call("revoke", { installation, grant: peerGrant })).status).toBe(204);
+  vi.advanceTimersByTime(1100);
+  expect((await call("live", { ...update, eventId: "t".repeat(43) }, sender)).status).toBe(204);
+  const aps = JSON.parse(String(outbound.mock.lastCall?.[1].body)).aps;
+  expect(aps["content-state"].updates).toEqual([
+    { eventId: "t".repeat(43), ciphertext: update.ciphertext },
+  ]);
+});
