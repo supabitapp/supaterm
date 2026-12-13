@@ -117,7 +117,8 @@ export function WelcomePhone({
                   </a>
                   <div>
                     <T>
-                      On your phone, open Settings → Notifications and turn on Device notifications.
+                      In Supaterm on your phone, open Settings → Notifications and turn on Device
+                      notifications.
                     </T>
                   </div>
                 </li>
