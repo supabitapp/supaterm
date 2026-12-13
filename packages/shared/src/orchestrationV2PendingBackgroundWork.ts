@@ -525,7 +525,7 @@ export function liveActivityStatus(thread: OrchestrationV2ThreadShell, now: numb
   if (thread.archivedAt || thread.deletedAt || isSnoozed(thread, now)) return null;
   const status = threadActivityStatus(thread);
   if (status === "failed" || status === "completed") return null;
-  return status === "waiting" ? "working" : status;
+  return status;
 }
 
 export function hasLiveActivity(thread: OrchestrationV2ThreadShell, now: number) {

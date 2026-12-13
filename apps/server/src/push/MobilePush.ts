@@ -16,10 +16,11 @@ import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as FiberMap from "effect/FiberMap";
 import { FetchHttpClient } from "effect/http";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as Result from "effect/Result";
+import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import { ServerSecretStore } from "../auth/ServerSecretStore.ts";
 import { SessionStore } from "../auth/SessionStore.ts";
@@ -88,31 +89,32 @@ const make = Effect.fn("MobilePush.make")(function* (
     );
   });
 
+  const drop = { kind: "drop" } as const;
   const currentAlert = Effect.fn("MobilePush.currentAlert")(function* (event: MilestoneEvent) {
-    if (!event.threadId) return;
+    if (!event.threadId) return drop;
     if (event.type === "thread.needs_input") {
       const request = yield* projections.getRuntimeRequest(event.threadId, event.requestId);
-      if (request?.status !== "pending") return;
+      if (request?.status !== "pending") return drop;
     }
     const source = yield* projections.getThreadShell(event.threadId);
-    if (!source || source.archivedAt || source.deletedAt) return;
+    if (!source || source.archivedAt || source.deletedAt) return drop;
     const thread = yield* listedThread(projections, source);
-    if (!thread) return;
+    if (!thread) return drop;
     const now = yield* Clock.currentTimeMillis;
     if (event.type === "thread.run_settled" && event.outcome === "completed") {
-      if (thread.latestRunId !== event.runId || isSnoozed(thread, now)) return;
+      if (thread.latestRunId !== event.runId || isSnoozed(thread, now)) return drop;
       const state = threadActivityStatus(thread);
-      if (state === "waiting") return state;
-      if (state !== "completed") return;
+      if (state === "waiting") return { kind: "hold" } as const;
+      if (state !== "completed") return drop;
     }
     if (
       event.type === "thread.needs_input" &&
       isSnoozed({ ...thread, pendingRuntimeRequest: source.pendingRuntimeRequest }, now)
     )
-      return;
+      return drop;
     const project = yield* projects.get(thread.projectId);
-    if (Option.isNone(project) || project.value.archivedAt) return;
-    return { thread, project: project.value.title };
+    if (Option.isNone(project) || project.value.archivedAt) return drop;
+    return { kind: "send", thread, project: project.value.title } as const;
   });
   const deliver = Effect.fn("MobilePush.deliver")(function* (
     registration: Registration,
@@ -127,8 +129,8 @@ const make = Effect.fn("MobilePush.make")(function* (
       if (delay) {
         yield* Effect.sleep(delay);
         if (event) {
-          const details = yield* currentAlert(event).pipe(Effect.orElseSucceed(() => undefined));
-          if (!details || details === "waiting") return false;
+          const details = yield* currentAlert(event).pipe(Effect.orElseSucceed(() => drop));
+          if (details.kind !== "send") return false;
         }
       }
       if ((yield* Clock.currentTimeMillis) >= expiresAt * 1000) return false;
@@ -209,62 +211,26 @@ const make = Effect.fn("MobilePush.make")(function* (
     },
   );
 
-  const pending = new Map<ThreadId, Extract<MilestoneEvent, { type: "thread.run_settled" }>>();
-  const rechecks = domainEvents.pipe(
-    Stream.filter(changesMobileActivity),
-    Stream.tap(() => wake),
-    Stream.filterMap((event) => {
-      const held = pending.get(event.threadId);
-      if (!held) return Result.failVoid;
-      pending.delete(event.threadId);
-      return Result.succeed({ ...held, occurredAt: DateTime.formatIso(event.occurredAt) });
-    }),
-    Stream.catch(() =>
-      Stream.fromEffectDrain(Effect.logWarning("Mobile activity event stream failed")),
-    ),
-  );
-
+  type Settled = Extract<MilestoneEvent, { type: "thread.run_settled" }>;
+  const pending = new Map<ThreadId, Settled>();
+  const timers = yield* FiberMap.make<ThreadId>();
+  const completionDeliveries = yield* Semaphore.make(4);
   const notify = Effect.fn("MobilePush.notify")(
-    function* (event: MilestoneEvent) {
-      const recipients = yield* registrations.all;
-      if (!recipients.size || !event.threadId) return;
-      const now = yield* Clock.currentTimeMillis;
-      const expiresAt = Math.floor(Date.parse(event.occurredAt) / 1000) + 180;
-      if (expiresAt * 1000 <= now) return;
-      let kind: Alert["kind"];
-      if (
-        event.type === "thread.run_settled" &&
-        !event.isSubagentChild &&
-        (event.outcome === "completed" || event.outcome === "failed")
-      ) {
-        kind = event.outcome;
-        if (kind === "completed") {
-          if (recipients.values().every((row) => row.onlyWhenNeeded)) return;
-          pending.set(event.threadId, event);
-          yield* Effect.sleep(completionConfirmationMs);
-          if (pending.get(event.threadId) !== event) return;
-        }
-      } else if (event.type === "thread.needs_input") {
-        kind = event.kind;
-      } else return;
-      const threadId = event.threadId;
+    function* (event: MilestoneEvent, kind: Alert["kind"], occurredAt: number) {
+      if (!event.threadId) return;
       const details = yield* currentAlert(event).pipe(
-        Effect.onError(() =>
-          Effect.sync(() => {
-            if (pending.get(threadId) === event) pending.delete(threadId);
-          }),
-        ),
+        Effect.catch(() => Effect.as(Effect.logWarning("Could not verify mobile alert"), drop)),
       );
-      if (details === "waiting") return;
-      if (kind === "completed") {
-        if (pending.get(threadId) !== event) return;
-        pending.delete(threadId);
-      }
-      if (!details) return;
+      if (details.kind === "hold") return;
+      if (kind === "completed") pending.delete(event.threadId);
+      if (details.kind === "drop") return;
+      const expiresAt = Math.floor(occurredAt / 1000) + 180;
+      if (expiresAt * 1000 <= (yield* Clock.currentTimeMillis)) return;
+      const recipients = yield* registrations.all;
       const { thread, project } = details;
       const alert = {
         kind,
-        occurredAt: Date.parse(event.occurredAt),
+        occurredAt,
         threadId: thread.id,
         thread: bounded(thread.title, 128),
         project: bounded(project, 80),
@@ -287,13 +253,50 @@ const make = Effect.fn("MobilePush.make")(function* (
     Effect.catchCause(() => Effect.logWarning("Mobile notification delivery failed")),
   );
 
+  const confirm = (id: ThreadId, event: Settled, at: number) =>
+    FiberMap.run(
+      timers,
+      id,
+      Effect.sleep(completionConfirmationMs).pipe(
+        Effect.andThen(completionDeliveries.withPermits(1)(notify(event, "completed", at))),
+      ),
+    );
+
+  yield* domainEvents.pipe(
+    Stream.filter(changesMobileActivity),
+    Stream.tap(() => wake),
+    Stream.runForEach((event) => {
+      const held = pending.get(event.threadId);
+      return held
+        ? confirm(event.threadId, held, DateTime.toEpochMillis(event.occurredAt))
+        : Effect.void;
+    }),
+    Effect.catch(() => Effect.logWarning("Mobile activity event stream failed")),
+    Effect.forkScoped,
+  );
+
   const events = yield* hub.subscribe({
     includeSubagentChildren: true,
     types: ["thread.run_settled", "thread.needs_input"],
   });
+  const handle = Effect.fn("MobilePush.handle")(
+    function* (event: MilestoneEvent) {
+      if (!event.threadId) return;
+      const at = Date.parse(event.occurredAt);
+      const recipients = yield* registrations.all;
+      if (!recipients.size || at + 180_000 <= (yield* Clock.currentTimeMillis)) return;
+      if (event.type === "thread.needs_input") return yield* notify(event, event.kind, at);
+      if (event.type !== "thread.run_settled" || event.isSubagentChild) return;
+      if (event.outcome === "failed") return yield* notify(event, "failed", at);
+      if (event.outcome !== "completed" || recipients.values().every((row) => row.onlyWhenNeeded))
+        return;
+      pending.set(event.threadId, event);
+      yield* confirm(event.threadId, event, at);
+    },
+    Effect.catch(() => Effect.logWarning("Mobile push registration read failed")),
+  );
   yield* events.pipe(
-    Stream.merge(rechecks),
-    Stream.mapEffect(notify, { concurrency: 4, unordered: true }),
+    Stream.mapEffect(handle, { concurrency: 4, unordered: true }),
     Stream.runDrain,
     Effect.forkScoped,
   );

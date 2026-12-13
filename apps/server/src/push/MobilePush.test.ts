@@ -279,6 +279,7 @@ const seedWatchedRun = Effect.gen(function* () {
 it.effect.each([
   { afterChecks: "ready", alerts: 1 },
   { afterChecks: "resumed", alerts: 0 },
+  { afterChecks: "resumed and finished", alerts: 1 },
   { afterChecks: "resumed after fast checks", alerts: 0 },
 ] as const)(
   "keeps a watched PR live and sends $alerts completion alerts when $afterChecks",
@@ -309,7 +310,7 @@ it.effect.each([
           publicKey,
           channel,
         });
-        yield* hub.publish({
+        const settled = {
           id: MilestoneId.make("completed"),
           type: "thread.run_settled",
           occurredAt: at,
@@ -320,7 +321,8 @@ it.effect.each([
           isSubagentChild: false,
           runId,
           outcome: "completed",
-        });
+        } as const;
+        yield* hub.publish(settled);
         yield* TestClock.adjust(
           afterChecks === "resumed after fast checks" ? "3 seconds" : "8 seconds",
         );
@@ -341,7 +343,9 @@ it.effect.each([
         } satisfies OrchestrationV2DomainEvent;
         yield* store.apply(released);
         yield* PubSub.publish(events, released);
-        yield* TestClock.adjust("4 seconds");
+        yield* TestClock.adjust(
+          afterChecks === "resumed and finished" ? "500 millis" : "4 seconds",
+        );
         assert.lengthOf(pushes(), 0);
         assert.strictEqual((yield* latestActivity).status, "working");
         if (afterChecks !== "ready") {
@@ -364,17 +368,37 @@ it.effect.each([
           } satisfies OrchestrationV2DomainEvent;
           yield* store.apply(resumed);
           yield* PubSub.publish(events, resumed);
+          if (afterChecks === "resumed and finished") {
+            for (let i = 0; i < 3; i++) {
+              yield* TestClock.adjust("400 millis");
+              yield* PubSub.publish(events, { ...resumed, type: "run.updated" });
+            }
+            yield* TestClock.adjust("400 millis");
+            const completedAt = yield* DateTime.now;
+            const finished = {
+              ...resumed,
+              type: "run.updated",
+              id: EventId.make("finished"),
+              occurredAt: completedAt,
+              payload: { ...resumed.payload, status: "completed", completedAt },
+            } satisfies OrchestrationV2DomainEvent;
+            yield* store.apply(finished);
+            yield* PubSub.publish(events, finished);
+            yield* hub.publish({
+              ...settled,
+              id: MilestoneId.make("finished"),
+              runId: nextId,
+              occurredAt: DateTime.formatIso(completedAt),
+            });
+          }
         }
         yield* TestClock.adjust("10 seconds");
         assert.lengthOf(pushes(), alerts);
-        assert.strictEqual(
-          (yield* latestActivity).status,
-          afterChecks === "ready" ? "completed" : "working",
-        );
+        assert.strictEqual((yield* latestActivity).status, alerts ? "completed" : "working");
         yield* PubSub.publish(events, released);
         yield* TestClock.adjust("10 seconds");
         assert.lengthOf(pushes(), alerts);
-        if (afterChecks === "ready") {
+        if (alerts) {
           const alert = yield* Effect.promise(async () => decrypt(keys, await pushes()[0]!.json()));
           assert.strictEqual(alert.kind, "completed");
           assert.strictEqual(alert.threadId, threadId);

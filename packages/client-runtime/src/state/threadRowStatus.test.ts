@@ -164,6 +164,20 @@ describe("resolveThreadRowStatus", () => {
     ).toBe("waiting");
   });
 
+  it("keeps monitor progress wakes live and quiet even when the sidebar is ready", () => {
+    const thread = presentThreadShell(environmentId, {
+      ...v2ThreadShell,
+      latestRunId: RunId.make("run-progress"),
+      status: "completed",
+      latestRunBackgroundWake: true,
+      pendingBackgroundTasks: [{ taskId: "tail", kind: "monitor" }],
+    });
+
+    expect(resolveThreadRowStatus(thread)).toBe("ready");
+    expect(hasLiveActivity(thread.source, 0)).toBe(true);
+    expect(threadActivityStatus(thread.source)).toBe("waiting");
+  });
+
   it.each([
     { roster: "dev server", task: { kind: "command" }, status: "ready" },
     { roster: "dev server watchdog", task: { kind: "monitor" }, status: "ready" },

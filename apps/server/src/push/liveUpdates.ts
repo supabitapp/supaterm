@@ -103,19 +103,21 @@ export const makeLiveUpdates = Effect.fn("MobilePush.liveUpdates")(function* (
         status: LiveRow["status"];
         run: string;
         project: string;
-        resultAt?: number;
+        resultAt?: "waiting" | number;
       }
     >();
     const known = new Map(threads.map((thread) => [thread.id, thread]));
     const titles = new Map<string, string>();
     for (const source of threads) {
       const request = source.pendingRuntimeRequest;
-      const status = liveActivityStatus(source, now);
-      if (!status) continue;
+      const activity = liveActivityStatus(source, now);
+      if (!activity) continue;
+      const status = activity === "waiting" ? "working" : activity;
       const thread = yield* listedThread(projections, source, known);
       if (!thread || isSnoozed({ ...thread, pendingRuntimeRequest: request }, now)) continue;
       const existing = roots.get(thread.id);
       if (existing) {
+        if (activity === "waiting" && source.id === thread.id) existing.resultAt = "waiting";
         if (status !== "working") existing.status = status;
         else existing.working = true;
         continue;
@@ -131,6 +133,7 @@ export const makeLiveUpdates = Effect.fn("MobilePush.liveUpdates")(function* (
         thread,
         project: title,
         working: status === "working",
+        ...(activity === "waiting" ? { resultAt: "waiting" as const } : {}),
         status,
         run:
           thread.activeRunId ??
@@ -185,7 +188,7 @@ export const makeLiveUpdates = Effect.fn("MobilePush.liveUpdates")(function* (
     for (const entry of entries.slice(0, 5)) {
       tracked.set(entry.thread.id, {
         run: entry.run,
-        resultAt: threadActivityStatus(entry.thread) === "waiting" ? "waiting" : entry.resultAt,
+        resultAt: entry.resultAt,
       });
     }
     const hero = entries[0];
