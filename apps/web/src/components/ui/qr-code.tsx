@@ -54,48 +54,23 @@ function buildQrPathData(qrCode: QrCodeData, marginSize: number): string {
   return commands.join("");
 }
 
-function finderOrigins(qrSize: number): ReadonlyArray<readonly [number, number]> {
-  const far = qrSize - FINDER_SPAN;
-  return [
-    [0, 0],
-    [far, 0],
-    [0, far],
-  ];
-}
-
-function isFinderModule(qrSize: number, x: number, y: number): boolean {
-  const far = qrSize - FINDER_SPAN;
-  return (
-    (x < FINDER_SPAN && y < FINDER_SPAN) ||
-    (x >= far && y < FINDER_SPAN) ||
-    (x < FINDER_SPAN && y >= far)
-  );
-}
-
-function brandBadgeBounds(qrSize: number) {
-  const span = Math.round(qrSize * BRAND_BADGE_RATIO) | 1;
-  const start = (qrSize - span) / 2;
-  return { start, end: start + span, span };
-}
-
 function buildBrandModulePathData(
   qrCode: QrCodeData,
   marginSize: number,
-  badge: ReturnType<typeof brandBadgeBounds>,
+  badgeStart: number,
+  badgeEnd: number,
 ): string {
+  const far = qrCode.size - FINDER_SPAN;
   const commands: Array<string> = [];
 
   for (let y = 0; y < qrCode.size; y += 1) {
-    const inBadgeRow = y >= badge.start && y < badge.end;
     for (let x = 0; x < qrCode.size; x += 1) {
-      if (
-        !qrCode.getModule(x, y) ||
-        isFinderModule(qrCode.size, x, y) ||
-        (inBadgeRow && x >= badge.start && x < badge.end)
-      ) {
-        continue;
+      const inFinder =
+        (x < FINDER_SPAN && (y < FINDER_SPAN || y >= far)) || (x >= far && y < FINDER_SPAN);
+      const inBadge = x >= badgeStart && x < badgeEnd && y >= badgeStart && y < badgeEnd;
+      if (qrCode.getModule(x, y) && !inFinder && !inBadge) {
+        commands.push(`M${x + marginSize} ${y + marginSize}m.28 .28h.44v.44h-.44z`);
       }
-      commands.push(`M${x + marginSize} ${y + marginSize}m.28 .28h.44v.44h-.44z`);
     }
   }
 
@@ -118,7 +93,9 @@ export const QRCodeSvg = memo(function QRCodeSvg(props: QRCodeSvgProps) {
     brand ? QrCode.Ecc.HIGH : ERROR_CORRECTION_LEVELS[props.level ?? "L"],
   );
   const viewBoxSize = qrCode.size + marginSize * 2;
-  const badge = brandBadgeBounds(qrCode.size);
+  const finderFar = qrCode.size - FINDER_SPAN;
+  const badgeSpan = Math.round(qrCode.size * BRAND_BADGE_RATIO) | 1;
+  const badgeStart = (qrCode.size - badgeSpan) / 2;
   const iconInset = 0.9;
 
   return (
@@ -142,13 +119,19 @@ export const QRCodeSvg = memo(function QRCodeSvg(props: QRCodeSvgProps) {
             fill={backgroundColor}
           />
           <path
-            d={buildBrandModulePathData(qrCode, marginSize, badge)}
+            d={buildBrandModulePathData(qrCode, marginSize, badgeStart, badgeStart + badgeSpan)}
             fill={foregroundColor}
             stroke={foregroundColor}
             strokeWidth={0.44}
             strokeLinejoin="round"
           />
-          {finderOrigins(qrCode.size).map(([x, y]) => (
+          {(
+            [
+              [0, 0],
+              [finderFar, 0],
+              [0, finderFar],
+            ] as const
+          ).map(([x, y]) => (
             <g key={`${x}:${y}`}>
               <rect
                 x={x + marginSize + 0.5}
@@ -172,10 +155,10 @@ export const QRCodeSvg = memo(function QRCodeSvg(props: QRCodeSvgProps) {
           ))}
           <image
             href={APP_ICON_URL}
-            x={badge.start + marginSize + iconInset}
-            y={badge.start + marginSize + iconInset}
-            width={badge.span - iconInset * 2}
-            height={badge.span - iconInset * 2}
+            x={badgeStart + marginSize + iconInset}
+            y={badgeStart + marginSize + iconInset}
+            width={badgeSpan - iconInset * 2}
+            height={badgeSpan - iconInset * 2}
           />
         </>
       ) : (
