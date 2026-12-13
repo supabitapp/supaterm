@@ -15,6 +15,13 @@ import * as Predicate from "effect/Predicate";
 
 import { resolveSupatermMcpToolId } from "./supatermMcpToolPresentation.ts";
 
+/**
+ * How long a thread that stopped working keeps reading as working. An orchestrator
+ * run can end moments before its continuation starts, so clients wait this long
+ * before treating the thread as done.
+ */
+export const WORKING_EXIT_GRACE_MS = 2_000;
+
 const BACKGROUND_TURN_ITEM_TYPES = new Set<OrchestrationV2TurnItem["type"]>([
   "command_execution",
   "dynamic_tool",

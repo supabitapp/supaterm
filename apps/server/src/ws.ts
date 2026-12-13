@@ -2390,6 +2390,7 @@ export const layerWsRpc = (
           ...(serverSettings.managedPolicy === undefined
             ? {}
             : { managedPolicy: serverSettings.managedPolicy }),
+          mobilePush: true,
           shellResumeCompletionMarker: true,
           shellSyncGeneration: shellSyncGeneration.id,
           shellThreadFamilies: true,

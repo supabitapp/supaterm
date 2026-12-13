@@ -8,6 +8,7 @@ type PushEvents = {
 interface MobilePush extends NativeModule<PushEvents> {
   addListener<K extends keyof PushEvents>(event: K, listener: PushEvents[K]): { remove(): void };
   takeTap(): Promise<{ environmentId: string; threadId: string } | null>;
+  isConfigured(): boolean;
   token(): Promise<string>;
   saveKey(id: string, key: string, metadata: string): Promise<void>;
   forgetKey(id: string): Promise<void>;

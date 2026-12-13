@@ -126,10 +126,8 @@ module.exports = function withPushNotificationService(config) {
   const extensionBundleIdentifier = `${bundleIdentifier}.notification-service`;
   const appKeychainGroup = `$(AppIdentifierPrefix)${bundleIdentifier}`;
   const sharedKeychainGroup = `$(AppIdentifierPrefix)${bundleIdentifier}.push`;
-  const appGroup = `group.${bundleIdentifier}`;
   const extensionEntitlements = {
     "keychain-access-groups": [sharedKeychainGroup],
-    "com.apple.security.application-groups": [appGroup],
   };
 
   config = withEasAppExtension(config, {
@@ -139,7 +137,6 @@ module.exports = function withPushNotificationService(config) {
   });
   config = withInfoPlist(config, (modConfig) => {
     modConfig.modResults.SupatermPushKeychainGroup = sharedKeychainGroup;
-    modConfig.modResults.SupatermPushAppGroup = appGroup;
     return modConfig;
   });
   config = withEntitlementsPlist(config, (modConfig) => {
@@ -149,8 +146,6 @@ module.exports = function withPushNotificationService(config) {
       ...(keychainGroups.length === 0 ? [appKeychainGroup] : keychainGroups),
       ...(keychainGroups.includes(sharedKeychainGroup) ? [] : [sharedKeychainGroup]),
     ];
-    const appGroups = entitlements["com.apple.security.application-groups"] ?? [];
-    entitlements["com.apple.security.application-groups"] = [...new Set([...appGroups, appGroup])];
     return modConfig;
   });
   config = withDangerousMod(config, [
@@ -177,7 +172,6 @@ module.exports = function withPushNotificationService(config) {
           CFBundleShortVersionString: "$(MARKETING_VERSION)",
           CFBundleVersion: "$(CURRENT_PROJECT_VERSION)",
           SupatermPushKeychainGroup: sharedKeychainGroup,
-          SupatermPushAppGroup: appGroup,
           NSExtension: {
             NSExtensionPointIdentifier: "com.apple.usernotifications.service",
             NSExtensionPrincipalClass: "$(PRODUCT_MODULE_NAME).NotificationService",

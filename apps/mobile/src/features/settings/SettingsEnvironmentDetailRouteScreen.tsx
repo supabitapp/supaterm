@@ -268,7 +268,11 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
               </Text>
             ) : null}
             {notice ? <Text className="px-2 text-sm text-foreground-muted">{notice}</Text> : null}
-            <PushSection id={environmentId} connected={connected} />
+            <PushSection
+              id={environmentId}
+              supported={config?.mobilePush === true && !outdated}
+              connected={connected}
+            />
             {config && !outdated ? (
               <>
                 <SettingsSection title="Supaterm">

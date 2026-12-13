@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import { AppState, Platform } from "react-native";
 import { environmentCatalog } from "../../connection/catalog";
 import { logDiagnostic } from "../../lib/diagnosticLog";
+import { appAtomRegistry } from "../../state/atom-registry";
 import { useWorkspaceEnvironments } from "../../state/workspace";
 import { gateway, pushCommand, refreshPush, retireSubscriptions } from "./mobilePush";
 
@@ -51,9 +52,10 @@ export function PushCoordinator() {
   useEffect(() => {
     if (!gateway || !catalog.isReady) return;
     const retire = () =>
-      void retireSubscriptions(new Set(catalog.entries.keys())).catch(() =>
-        logDiagnostic("push.revocation"),
-      );
+      void retireSubscriptions(() => {
+        const current = appAtomRegistry.get(environmentCatalog.catalogValueAtom);
+        return current.isReady ? current.entries : null;
+      }).catch(() => logDiagnostic("push.revocation"));
     retire();
     const app = AppState.addEventListener("change", (state) => {
       if (state === "active") retire();

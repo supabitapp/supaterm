@@ -1056,6 +1056,7 @@ export const ServerConfig = Schema.Struct({
   settings: ServerConfigSettings,
   /** Present when an administrator's policy file manages this environment. */
   managedPolicy: Schema.optionalKey(ManagedPolicySummary),
+  mobilePush: Schema.optionalKey(Schema.Boolean),
   shellResumeCompletionMarker: Schema.optionalKey(Schema.Boolean),
   /**
    * Changes whenever the server restarts. A client resumes its in-memory shell

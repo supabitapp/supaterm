@@ -80,10 +80,20 @@ it.effect(
         ),
       );
       assert.include(new TextDecoder().decode(plaintext), '"kind":"test"');
-      yield* sessions.revoke(sessionId);
-      yield* service.configure(sessionId, { action: "test" }).pipe(Effect.flip);
-      assert.strictEqual(sent.length, 1);
+      const replacement = yield* sessions.issue({ subject: "paired again" });
+      yield* service.configure(replacement.sessionId, {
+        action: "enable",
+        installation,
+        gateway: "preview",
+        publicKey: pushPublicKey(phone),
+      });
       assert.isFalse((yield* service.configure(sessionId, { action: "status" })).enabled);
+      yield* sessions.revoke(replacement.sessionId);
+      yield* service.configure(replacement.sessionId, { action: "test" }).pipe(Effect.flip);
+      assert.strictEqual(sent.length, 1);
+      assert.isFalse(
+        (yield* service.configure(replacement.sessionId, { action: "status" })).enabled,
+      );
     }).pipe(
       Effect.provide(layer.pipe(Layer.provideMerge(dependencies))),
       Effect.provideService(FetchHttpClient.Fetch, async (url, init) => {

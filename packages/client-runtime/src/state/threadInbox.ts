@@ -1,5 +1,6 @@
 // oxlint-disable effecttsgo/global-timers -- Shelf placement timers run in web and native clients, outside an Effect runtime.
 import { isOrchestrationV2RunUnsettled } from "@supaterm/contracts";
+import { WORKING_EXIT_GRACE_MS } from "@supaterm/shared/orchestrationV2PendingBackgroundWork";
 import { threadRuntimeIsUnsettled, type EnvironmentThreadShell } from "./models.ts";
 import {
   activeOrderKeyAt,
@@ -179,12 +180,7 @@ type TrackedInboxThread = WorkingThreadInput &
 
 type ThreadKeyInput = Pick<EnvironmentThreadShell, "environmentId" | "id">;
 
-/**
- * How long a thread that stopped working keeps reading as working. An orchestrator
- * run can end moments before its continuation starts, so clients wait this long
- * before treating the thread as done.
- */
-export const WORKING_EXIT_GRACE_MS = 2_000;
+export { WORKING_EXIT_GRACE_MS };
 
 /**
  * A run that ended this long ago has no continuation about to start, so its thread gets no

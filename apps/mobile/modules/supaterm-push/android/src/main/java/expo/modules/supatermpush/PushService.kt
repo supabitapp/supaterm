@@ -92,7 +92,9 @@ class PushService : FirebaseMessagingService() {
       it.isNotBlank()
     }.joinToString(" · ")
     return Notification.Builder(this, channel)
-      .setSmallIcon(applicationInfo.icon).setContentTitle(alert.optString("thread", "Supaterm"))
+      .setSmallIcon(
+        android.R.drawable.stat_notify_chat
+      ).setContentTitle(alert.optString("thread", "Supaterm"))
       .setContentText(body).setContentIntent(tap).setAutoCancel(true)
       .setVisibility(Notification.VISIBILITY_PRIVATE).build()
   }

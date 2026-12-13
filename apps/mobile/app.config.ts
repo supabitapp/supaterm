@@ -530,7 +530,7 @@ const config: ExpoConfig = {
   ],
   extra: {
     appVariant: APP_VARIANT,
-    push: { scheme: variant.scheme, ios: iosPush, android: Boolean(googleServicesFile) },
+    push: { scheme: variant.scheme, ios: iosPush },
     iosPersonalTeamBuild: isIosPersonalTeamBuild,
     eas: {
       projectId: "c96e633c-2940-4aab-a40a-44777a9600c6",

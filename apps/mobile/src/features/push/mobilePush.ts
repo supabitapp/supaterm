@@ -19,7 +19,9 @@ import { appAtomRegistry } from "../../state/atom-registry";
 const build = Constants.expoConfig?.extra;
 const variant = build?.appVariant;
 export const gateway =
-  native && build?.push?.[Platform.OS] && (variant === "production" || variant === "preview")
+  native &&
+  (Platform.OS === "android" ? native.isConfigured() : build?.push?.ios) &&
+  (variant === "production" || variant === "preview")
     ? (variant as keyof typeof pushGateways)
     : null;
 export const pushCommand = createEnvironmentRpcCommand(connectionAtomRuntime, {
@@ -102,6 +104,7 @@ async function revoke(store: SubscriptionStore, id: EnvironmentId, record: Subsc
 }
 
 let deviceToken: string | undefined;
+const renewalInterval = 24 * 60 * 60 * 1000;
 
 async function enroll(
   store: SubscriptionStore,
@@ -124,7 +127,7 @@ async function enroll(
   if (
     previous?.phase === "active" &&
     previous.tokenHash === tokenHash &&
-    Date.now() - previous.renewedAt < 86400000
+    Date.now() - previous.renewedAt < renewalInterval
   )
     return;
   const status = await configure(id, { action: "status" });
@@ -132,7 +135,14 @@ async function enroll(
     await revoke(store, id, previous);
     throw new Error("Environment identity changed");
   }
-  const installation = await register(store.owner, deviceToken);
+  const active = Array.from(store.entries.values()).find(
+    (entry) =>
+      entry.phase === "active" &&
+      entry.tokenHash === tokenHash &&
+      Date.now() - entry.renewedAt < renewalInterval,
+  );
+  const installation = active?.installation ?? (await register(store.owner, deviceToken));
+  const renewedAt = active?.phase === "active" ? active.renewedAt : Date.now();
   const secret = previous ? decodeBase64(previous.secret) : await getRandomBytesAsync(32);
   const keys = pushKeys(secret, status.publicKey, installation);
   const keyId = encodeBase64(keys.keyId);
@@ -168,7 +178,7 @@ async function enroll(
       installation,
       publicKey: pushPublicKey(secret),
     });
-    await store.save(id, { ...record, phase: "active", tokenHash, renewedAt: Date.now() });
+    await store.save(id, { ...record, phase: "active", tokenHash, renewedAt });
   } catch (cause) {
     if (!previous) await revoke(store, id, enrolling);
     throw cause;
@@ -191,13 +201,19 @@ export const refreshPush = (id: EnvironmentId, token?: string) =>
 export const disablePush = (id: EnvironmentId) =>
   withSubscriptions(async (store) => {
     const previous = store.entries.get(id);
-    if (previous) await revoke(store, id, previous);
-    await configure(id, { action: "disable" }).catch(() => logDiagnostic("push.revocation"));
+    const disabled = configure(id, { action: "disable" }).catch(() =>
+      logDiagnostic("push.revocation"),
+    );
+    try {
+      if (previous) await revoke(store, id, previous);
+    } finally {
+      await disabled;
+    }
   });
-export const retireSubscriptions = (saved: ReadonlySet<EnvironmentId>) =>
+export const retireSubscriptions = (saved: () => ReadonlyMap<EnvironmentId, unknown> | null) =>
   withSubscriptions(async (store) => {
     for (const [id, record] of store.entries) {
-      if (record.phase === "revoking" || !saved.has(id)) {
+      if (record.phase === "revoking" || saved()?.has(id) === false) {
         await revoke(store, id, record).catch(() => logDiagnostic("push.revocation"));
       }
     }

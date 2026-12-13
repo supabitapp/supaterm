@@ -6,6 +6,10 @@ import {
   type MobilePushInput,
 } from "@supaterm/contracts";
 import { pushKeys, pushPublicKey } from "@supaterm/shared/mobilePush";
+import {
+  monitorHoldsWakeCompletion,
+  WORKING_EXIT_GRACE_MS,
+} from "@supaterm/shared/orchestrationV2PendingBackgroundWork";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -146,20 +150,29 @@ const make = Effect.gen(function* () {
       let kind: Alert["kind"];
       if (
         event.type === "thread.run_settled" &&
+        !event.isSubagentChild &&
         (event.outcome === "completed" || event.outcome === "failed")
       ) {
         kind = event.outcome;
+        if (kind === "completed") yield* Effect.sleep(WORKING_EXIT_GRACE_MS);
       } else if (event.type === "thread.needs_input") {
         const request = yield* projections.getRuntimeRequest(event.threadId, event.requestId);
         if (request?.status !== "pending") return;
         kind = event.kind;
       } else return;
-      const thread = yield* projections.findThread(event.threadId);
+      const source = yield* projections.getThreadShell(event.threadId);
+      if (!source || source.archivedAt || source.deletedAt) return;
+      const thread = event.isSubagentChild
+        ? yield* projections.getThreadShell(source.lineage.rootThreadId)
+        : source;
+      if (!thread || thread.archivedAt || thread.deletedAt) return;
       if (
-        !thread ||
-        thread.archivedAt ||
-        thread.deletedAt ||
-        (thread.snoozedUntil && DateTime.toEpochMillis(thread.snoozedUntil) > now)
+        event.type === "thread.run_settled" &&
+        kind === "completed" &&
+        ((thread.latestRunId !== null && thread.latestRunId !== event.runId) ||
+          thread.activeRunId !== null ||
+          monitorHoldsWakeCompletion(thread) ||
+          (thread.snoozedUntil && DateTime.toEpochMillis(thread.snoozedUntil) > now))
       )
         return;
       const project = yield* projects.get(thread.projectId);
@@ -171,15 +184,27 @@ const make = Effect.gen(function* () {
         project: bounded(project.value.title, 80),
         model: bounded(thread.modelSelection.model, 64),
       };
-      yield* Effect.forEach(recipients.values(), (r) => deliver(r, alert, expiresAt), {
-        concurrency: 4,
-        discard: true,
-      });
+      yield* Effect.forEach(
+        recipients.values(),
+        (r) =>
+          deliver(r, alert, expiresAt).pipe(
+            Effect.catchCause(() =>
+              Effect.logWarning("Mobile push recipient failed", { gateway: r.gateway, kind }),
+            ),
+          ),
+        {
+          concurrency: 4,
+          discard: true,
+        },
+      );
     },
     Effect.catchCause(() => Effect.logWarning("Mobile notification delivery failed")),
   );
 
-  const events = yield* hub.subscribe({ types: ["thread.run_settled", "thread.needs_input"] });
+  const events = yield* hub.subscribe({
+    includeSubagentChildren: true,
+    types: ["thread.run_settled", "thread.needs_input"],
+  });
   yield* events.pipe(
     Stream.mapEffect(notify, { concurrency: 4, unordered: true }),
     Stream.runDrain,

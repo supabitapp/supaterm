@@ -8,7 +8,15 @@ import { SettingsSection } from "../settings/components/SettingsSection";
 import { disablePush, enablePush, gateway, pushCommand, testPush } from "./mobilePush";
 import { pushPhase } from "./subscriptions";
 
-export function PushSection({ id, connected }: { id: EnvironmentId; connected: boolean }) {
+export function PushSection({
+  id,
+  connected,
+  supported,
+}: {
+  id: EnvironmentId;
+  connected: boolean;
+  supported: boolean;
+}) {
   const gt = useGT();
   const allowed = useAtomValue(pushCommand.permissionAtom(id));
   const phase = useAtomValue(pushPhase(id));
@@ -32,6 +40,7 @@ export function PushSection({ id, connected }: { id: EnvironmentId; connected: b
     setBusy(null);
   }
 
+  if (!supported && !enabled) return null;
   return (
     <SettingsSection title={gt`Thread notifications`}>
       {!gateway ? (
@@ -46,7 +55,7 @@ export function PushSection({ id, connected }: { id: EnvironmentId; connected: b
           onPress={() => void run("toggle")}
         />
       )}
-      {phase === "active" ? (
+      {supported && phase === "active" ? (
         <ListActionRow
           label={gt`Send test notification`}
           loading={busy === "test"}

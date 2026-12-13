@@ -67,7 +67,6 @@ struct PushRecipient: Codable {
 struct PushEnvelope {
   let alert: PushAlert
   let metadata: [String: String]
-  let eventId: String
 
   enum Purpose { case display, tap }
 
@@ -85,23 +84,5 @@ struct PushEnvelope {
           purpose == .tap || decoded.expiresAt > Int(Date().timeIntervalSince1970) else { return nil }
     alert = decoded
     metadata = recipient.metadata
-    eventId = id
-  }
-
-  func claim() -> Bool {
-    guard let group = Bundle.main.infoDictionary?["SupatermPushAppGroup"] as? String,
-          let root = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) else { return false }
-    let directory = root.appendingPathComponent("PushReceipts")
-    do {
-      try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-      let now = Date()
-      for url in try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.creationDateKey]) {
-        if let created = try? url.resourceValues(forKeys: [.creationDateKey]).creationDate, now.timeIntervalSince(created) > 600 {
-          try? FileManager.default.removeItem(at: url)
-        }
-      }
-      try Data().write(to: directory.appendingPathComponent(eventId), options: .withoutOverwriting)
-      return true
-    } catch { return false }
   }
 }

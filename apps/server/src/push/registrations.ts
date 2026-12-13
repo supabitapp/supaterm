@@ -58,11 +58,14 @@ export const makeRegistrations = Effect.gen(function* () {
       ),
   );
   const put = (row: Registration) =>
-    SynchronizedRef.updateEffect(state, (current) =>
-      same(current.get(row.sessionId), row)
-        ? Effect.succeed(current)
-        : persist(new Map(current).set(row.sessionId, row)),
-    );
+    SynchronizedRef.updateEffect(state, (current) => {
+      if (same(current.get(row.sessionId), row)) return Effect.succeed(current);
+      const next = new Map(current);
+      for (const [id, existing] of current) {
+        if (same(existing, row)) next.delete(id);
+      }
+      return persist(next.set(row.sessionId, row));
+    });
   const remove = (id: AuthSessionId, expected?: Registration) =>
     SynchronizedRef.updateEffect(state, (current) => {
       if (!current.has(id) || (expected && !same(current.get(id), expected)))

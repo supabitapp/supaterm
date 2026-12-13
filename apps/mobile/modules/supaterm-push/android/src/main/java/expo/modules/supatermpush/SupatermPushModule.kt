@@ -4,6 +4,7 @@ import android.content.Context
 import android.security.keystore.KeyProperties
 import android.security.keystore.KeyProtection
 import android.util.Base64
+import com.google.firebase.FirebaseApp
 import com.google.firebase.messaging.FirebaseMessaging
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.modules.Module
@@ -25,6 +26,12 @@ class SupatermPushModule : Module() {
     Name("SupatermPush")
     Events("onChallenge", "onToken")
     OnCreate { current = WeakReference(this@SupatermPushModule) }
+
+    Function("isConfigured") {
+      FirebaseApp.getApps(requireNotNull(appContext.reactContext)).any {
+        it.name == FirebaseApp.DEFAULT_APP_NAME
+      }
+    }
 
     AsyncFunction("token") { promise: Promise ->
       FirebaseMessaging.getInstance().token.addOnCompleteListener { task ->
