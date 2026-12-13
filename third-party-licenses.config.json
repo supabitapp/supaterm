@@ -736,6 +736,14 @@
       }
     },
     {
+      "name": "badgin",
+      "generatedNotice": {
+        "licenseId": "MIT",
+        "copyrights": ["Copyright (c) Julian Hundeloh and Tinycon contributors"],
+        "preamble": ["badgin is a refactored fork of Tinycon."]
+      }
+    },
+    {
       "name": "react-native-nitro-modules",
       "generatedNotice": {
         "licenseId": "MIT",

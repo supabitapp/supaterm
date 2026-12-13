@@ -8,8 +8,8 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.util.Base64
-import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
+import expo.modules.notifications.service.ExpoFirebaseMessagingService
 import org.json.JSONObject
 import java.security.Key
 import java.security.MessageDigest
@@ -34,22 +34,18 @@ internal fun openPush(
   return JSONObject(String(cipher.doFinal(raw, 28, raw.size - 28), Charsets.UTF_8))
 }
 
-class PushService : FirebaseMessagingService() {
-  override fun onNewToken(token: String) {
-    SupatermPushModule.current.get()?.sendEvent("onToken", mapOf("token" to token))
-  }
-
-  override fun onMessageReceived(message: RemoteMessage) {
-    message.data["challenge"]?.let {
+class PushService : ExpoFirebaseMessagingService() {
+  override fun onMessageReceived(remoteMessage: RemoteMessage) {
+    remoteMessage.data["challenge"]?.let {
       SupatermPushModule.current.get()?.sendEvent("onChallenge", mapOf("challenge" to it))
       return
     }
-    val eventId = message.data["eventId"]
-    val ciphertext = message.data["ciphertext"]
+    val eventId = remoteMessage.data["eventId"]
+    val ciphertext = remoteMessage.data["ciphertext"]
     if (eventId != null &&
       ciphertext != null
     ) {
-      runCatching { display(eventId, ciphertext, message.data["channel"]) }
+      runCatching { display(eventId, ciphertext, remoteMessage.data["channel"]) }
     }
   }
 

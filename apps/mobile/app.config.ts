@@ -313,11 +313,9 @@ const config: ExpoConfig = {
     // does not fall back to a personal team (which cannot sign app groups).
     appleTeamId: "9ZLSJ2GN2B",
     entitlements: {
-      ...(iosPush ? { "aps-environment": "production" } : {}),
       "keychain-access-groups": [`$(AppIdentifierPrefix)${variant.iosBundleIdentifier}`],
     },
     infoPlist: {
-      ...(iosPush ? { UIBackgroundModes: ["remote-notification"] } : {}),
       // Native navigation owns visibility across full-screen preview transitions.
       UIViewControllerBasedStatusBarAppearance: true,
       UISupportedInterfaceOrientations: [
@@ -426,6 +424,14 @@ const config: ExpoConfig = {
             },
           ],
         },
+      },
+    ],
+    [
+      "expo-notifications",
+      {
+        mode: "production",
+        enableRemoteNotifications: iosPush,
+        enableBackgroundRemoteNotifications: iosPush,
       },
     ],
     "expo-secure-store",

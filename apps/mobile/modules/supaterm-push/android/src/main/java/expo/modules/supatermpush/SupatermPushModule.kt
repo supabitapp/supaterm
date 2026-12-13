@@ -9,8 +9,6 @@ import android.security.keystore.KeyProperties
 import android.security.keystore.KeyProtection
 import android.util.Base64
 import com.google.firebase.FirebaseApp
-import com.google.firebase.messaging.FirebaseMessaging
-import expo.modules.kotlin.Promise
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import java.lang.ref.WeakReference
@@ -32,7 +30,7 @@ class SupatermPushModule : Module() {
 
   override fun definition() = ModuleDefinition {
     Name("SupatermPush")
-    Events("onChallenge", "onToken")
+    Events("onChallenge")
     OnCreate { current = WeakReference(this@SupatermPushModule) }
 
     OnActivityEntersForeground { foreground = true }
@@ -48,11 +46,6 @@ class SupatermPushModule : Module() {
         manager?.cancel(threadAlertTag(environment, thread), 0)
       }
       Unit
-    }
-    AsyncFunction("notificationsAllowed") {
-      requireNotNull(
-        appContext.reactContext
-      ).getSystemService(NotificationManager::class.java).areNotificationsEnabled()
     }
     AsyncFunction("openLiveUpdateSettings") {
       val context = requireNotNull(appContext.reactContext)
@@ -74,16 +67,6 @@ class SupatermPushModule : Module() {
     Function("isConfigured") {
       FirebaseApp.getApps(requireNotNull(appContext.reactContext)).any {
         it.name == FirebaseApp.DEFAULT_APP_NAME
-      }
-    }
-
-    AsyncFunction("token") { promise: Promise ->
-      FirebaseMessaging.getInstance().token.addOnCompleteListener { task ->
-        if (task.isSuccessful) {
-          promise.resolve(task.result)
-        } else {
-          promise.reject("ERR_PUSH", "Registration failed", null)
-        }
       }
     }
 

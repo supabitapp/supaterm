@@ -7,6 +7,7 @@ import native from "@supaterm/mobile-push";
 import { pushGateways, pushKeys, pushPublicKey, pushTokenHash } from "@supaterm/shared/mobilePush";
 import { decodeBase64, encodeBase64 } from "@supaterm/shared/relay/protocol";
 import Constants from "expo-constants";
+import * as Notifications from "expo-notifications";
 import { getRandomBytesAsync } from "expo-crypto";
 import {
   pushPreferences,
@@ -20,7 +21,7 @@ import {
   type Subscription,
 } from "./subscriptions";
 import { msg } from "gt-react-native";
-import { PermissionsAndroid, Platform } from "react-native";
+import { Platform } from "react-native";
 import { connectionAtomRuntime } from "../../connection/runtime";
 import { m } from "../../i18n/messages";
 import { logDiagnostic } from "../../lib/diagnosticLog";
@@ -123,9 +124,25 @@ async function revoke(store: SubscriptionStore, id: EnvironmentId, record: Subsc
 }
 
 let deviceToken: string | undefined;
-export function updateDeviceToken(token: string) {
-  deviceToken = token;
+
+export function listenForTokenRotation(refresh: () => void) {
+  return Notifications.addPushTokenListener(({ data }) => {
+    if (typeof data !== "string" || !data || data === deviceToken) return;
+    const rotated = deviceToken !== undefined;
+    deviceToken = data;
+    if (rotated) refresh();
+  });
 }
+
+async function currentToken() {
+  if (!deviceToken) {
+    const { data } = await deadline(Notifications.getDevicePushTokenAsync(), 20000);
+    if (typeof data !== "string" || !data) throw new Error("Missing device push token");
+    deviceToken ??= data;
+  }
+  return deviceToken;
+}
+
 const renewalInterval = 24 * 60 * 60 * 1000;
 
 function pushMetadata(id: EnvironmentId) {
@@ -150,9 +167,9 @@ function pushMetadata(id: EnvironmentId) {
 
 async function enroll(store: SubscriptionStore, id: EnvironmentId, previous?: Enrolled) {
   if (!native || !gateway) throw new Error("Push unavailable");
-  if (!(await native.notificationsAllowed())) return;
-  deviceToken ??= await deadline(native.token(), 20000);
-  const tokenHash = pushTokenHash(deviceToken);
+  if (!(await notificationsAllowed())) return;
+  const token = await currentToken();
+  const tokenHash = pushTokenHash(token);
   const status = await configure(id, { action: "status" });
   store.ensureCurrent();
   if (store.preferences.onlyWhenNeeded && status.onlyWhenNeeded === undefined) {
@@ -193,7 +210,7 @@ async function enroll(store: SubscriptionStore, id: EnvironmentId, previous?: En
           entry.tokenHash === tokenHash &&
           Date.now() - entry.renewedAt < renewalInterval,
       );
-  const installation = active?.installation ?? (await register(store, deviceToken));
+  const installation = active?.installation ?? (await register(store, token));
   const renewedAt = active?.phase === "active" ? active.renewedAt : Date.now();
   const secret = previous ? decodeBase64(previous.secret) : await getRandomBytesAsync(32);
   const keys = pushKeys(secret, status.publicKey, installation);
@@ -256,14 +273,17 @@ export const refreshPush = (id: EnvironmentId) =>
     await enroll(store, id, previous?.phase === "revoking" ? undefined : previous);
   });
 
-export async function requestNotifications() {
-  if (!native || !gateway) return false;
-  if (Platform.OS === "ios") return native.requestPermission();
-  if (Platform.OS === "android" && Platform.Version >= 33) {
-    const permission = PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS;
-    if (!(await PermissionsAndroid.check(permission))) await PermissionsAndroid.request(permission);
-  }
-  return native.notificationsAllowed();
+export async function notificationsAllowed(mode: "check" | "request" = "check") {
+  if (!gateway) return false;
+  const { granted, ios } =
+    mode === "request"
+      ? await Notifications.requestPermissionsAsync()
+      : await Notifications.getPermissionsAsync();
+  return (
+    granted ||
+    ios?.status === Notifications.IosAuthorizationStatus.PROVISIONAL ||
+    ios?.status === Notifications.IosAuthorizationStatus.EPHEMERAL
+  );
 }
 
 export async function setPushPreferences(changes: Partial<PushPreferences>) {

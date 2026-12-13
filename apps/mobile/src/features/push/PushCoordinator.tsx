@@ -2,6 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { Atom } from "effect/reactivity";
 import type { EnvironmentId } from "@supaterm/contracts";
 import native from "@supaterm/mobile-push";
+import * as Notifications from "expo-notifications";
 import { useEffect } from "react";
 import { AppState, Platform } from "react-native";
 import { environmentCatalog } from "../../connection/catalog";
@@ -21,22 +22,44 @@ import {
   refreshActivity,
   primeActivity,
   retireSubscriptions,
-  updateDeviceToken,
+  listenForTokenRotation,
 } from "./mobilePush";
 
 export function installPushTaps(navigate: (href: string) => void) {
   if (Platform.OS !== "ios" || !native || !gateway) return () => {};
   const module = native;
-  const drain = async () => {
-    const tap = await module.takeTap();
+  const route = ({ request: { trigger } }: Notifications.Notification) =>
+    trigger && "payload" in trigger && trigger.payload ? module.alertRoute(trigger.payload) : null;
+  Notifications.setNotificationHandler({
+    async handleNotification(notification) {
+      const show = AppState.currentState !== "active" || !(await route(notification))?.visible;
+      return {
+        shouldShowBanner: show,
+        shouldPlaySound: show,
+        shouldShowList: false,
+        shouldSetBadge: false,
+      };
+    },
+  });
+
+  const open = async () => {
+    const response = Notifications.getLastNotificationResponse();
+    if (!response) return;
+    Notifications.clearLastNotificationResponse();
+    if (response.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
+    const tap = await route(response.notification);
     if (tap)
       navigate(
         `/threads/${encodeURIComponent(tap.environmentId)}/${encodeURIComponent(tap.threadId)}`,
       );
   };
-  const subscription = module.addListener("onTap", () => void drain());
-  void drain();
-  return () => subscription.remove();
+  const drain = () => void open().catch(() => logDiagnostic("push.tap"));
+  const subscription = Notifications.addNotificationResponseReceivedListener(drain);
+  drain();
+  return () => {
+    subscription.remove();
+    Notifications.setNotificationHandler(null);
+  };
 }
 
 export const eligiblePushHosts = Atom.make((get) =>
@@ -192,13 +215,10 @@ export function PushCoordinator() {
         refreshAll();
       }
     });
-    const device = native?.addListener("onToken", ({ token }) => {
-      updateDeviceToken(token);
-      refreshAll();
-    });
+    const device = listenForTokenRotation(refreshAll);
     return () => {
       app.remove();
-      device?.remove();
+      device.remove();
     };
   }, [catalog, network]);
   if (!gateway || !catalog.isReady) return null;

@@ -11,7 +11,7 @@ import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
 import {
   gateway,
   refreshPush,
-  requestNotifications,
+  notificationsAllowed,
   setPushPreferences,
   testPush,
 } from "../push/mobilePush";
@@ -47,7 +47,7 @@ export function SettingsNotificationsRouteScreen() {
     const module = native;
     let current = true;
     const check = () => {
-      void module.notificationsAllowed().then(
+      void notificationsAllowed().then(
         (allowed) => {
           if (current) setBlocked(!allowed);
         },
@@ -110,7 +110,7 @@ export function SettingsNotificationsRouteScreen() {
             onValueChange={(value) =>
               void run("save", async () => {
                 if (value) {
-                  const granted = await requestNotifications();
+                  const granted = await notificationsAllowed("request");
                   setBlocked(!granted);
                   if (!granted) return;
                 }
