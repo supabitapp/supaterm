@@ -160,7 +160,6 @@ const ANDROID_ICON_BY_SF_SYMBOL = {
   "plus.bubble": IconNodes.MessageSquarePlus,
   "ellipsis.bubble": IconNodes.MessageSquareMore,
   robot: IconNodes.Bot,
-  scribble: IconNodes.ScribbleLoop,
   "text.word.spacing": IconNodes.TextSize,
   textformat: IconNodes.FontStyle,
   "textformat.size": IconNodes.FontStyle,

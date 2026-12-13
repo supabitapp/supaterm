@@ -7,6 +7,7 @@ import { use, useState, type ReactElement } from "react";
 import { SupatermIcon } from "../SupatermIcon";
 import {
   BotIcon,
+  BrainIcon,
   CheckIcon,
   CircleAlertIcon,
   CodeXmlIcon,
@@ -15,7 +16,6 @@ import {
   HammerIcon,
   ListChecksIcon,
   MessageCircleIcon,
-  ScribbleLoopIcon,
   SearchIcon,
   SmartphoneIcon,
   SquarePenIcon,
@@ -231,7 +231,7 @@ function WorkEntryIcon({ name, className }: { name: WorkEntryIconName; className
     case "bot":
       return <BotIcon className={className} aria-hidden />;
     case "thinking":
-      return <ScribbleLoopIcon className={className} aria-hidden />;
+      return <BrainIcon className={className} aria-hidden />;
     case "browser":
     case "computer":
       return <BrowserAppIcon className={className} />;
