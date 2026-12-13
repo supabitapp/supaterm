@@ -19,9 +19,19 @@ import {
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
 import { AUTH_SCOPE_OPTIONS } from "@supaterm/shared/authScopeOptions";
-import { QrCodeIcon, PlusIcon } from "@supaterm/icons";
-import { type RefObject, useEffect, useId, useRef, useState } from "react";
+import {
+  ArrowUpRightIcon,
+  CircleAlertIcon,
+  EyeIcon,
+  PlusIcon,
+  QrCodeIcon,
+  ShieldCheckIcon,
+  SlidersHorizontalIcon,
+  TriangleAlertIcon,
+} from "@supaterm/icons";
+import { type RefObject, useEffect, useId, useState } from "react";
 
+import { WEBSITE_URL } from "~/branding";
 import { authEnvironment } from "~/state/auth";
 import { serverEnvironment } from "~/state/server";
 import { readEnvironmentScope } from "~/state/session";
@@ -39,13 +49,16 @@ import {
   DialogTrigger,
 } from "../ui/dialog";
 import { Input } from "../ui/input";
-import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
+import { Radio, RadioGroup } from "../ui/radio-group";
 import { Spinner } from "../ui/spinner";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { invitationFromWords, type DeviceInvitation, type PairingMode } from "./pairingUrls";
 import { togglePairingScopeSelection } from "./ConnectionsSettings.logic";
-import { isImeComposing } from "~/lib/imeComposition";
 import { msg, T, useGT, useMessages } from "gt-react";
+
+const permissionList = "divide-y divide-border overflow-hidden rounded-xl border";
+const permissionRow =
+  "flex cursor-pointer gap-3 px-3.5 py-2.5 hover:bg-muted/50 has-disabled:cursor-default";
 
 const PERMISSION_SCOPES = {
   standard: AuthStandardClientScopes,
@@ -61,21 +74,20 @@ const PERMISSION_PRESETS = [
   {
     value: "standard",
     label: msg("Full access"),
-    description: msg(
-      "Run agents, work with files, use terminals, and manage device access with the permissions you can share.",
-    ),
+    icon: ShieldCheckIcon,
+    description: msg("Run agents, edit files, and use terminals."),
   },
   {
     value: "read-only",
     label: msg("Read only"),
-    description: msg(
-      "Follow threads, browse files, and view terminal output without making changes.",
-    ),
+    icon: EyeIcon,
+    description: msg("View threads, files, and terminal output."),
   },
   {
     value: "custom",
     label: msg({ context: "permission preset" })`Custom`,
-    description: msg("Choose which of your permissions to share with this device."),
+    icon: SlidersHorizontalIcon,
+    description: msg("Choose individual permissions."),
   },
 ] as const;
 
@@ -94,11 +106,6 @@ export function CreatePairingLinkDialog({
 }) {
   const gt = useGT();
   const m = useMessages();
-  const presets = PERMISSION_PRESETS.map((item) => ({
-    ...item,
-    label: m(item.label),
-    description: m(item.description),
-  }));
   const prepareRelay = useAtomCommand(serverEnvironment.prepareRelay, { reportFailure: false });
   const createPairingCredential = useAtomCommand(authEnvironment.createPairingCredential, {
     reportFailure: false,
@@ -107,11 +114,14 @@ export function CreatePairingLinkDialog({
     reportFailure: false,
   });
   const revoke = useAtomCommand(authEnvironment.revokePairingLink);
+  const supportsPush = useAtomValue(
+    serverEnvironment.configValueAtom(environmentId),
+    (config) => config?.mobilePush === true,
+  );
   const canPrepareRelay = useAtomValue(
     serverEnvironment.prepareRelay.permissionAtom(environmentId),
   );
   const permissionsId = useId();
-  const createButtonRef = useRef<HTMLButtonElement | null>(null);
   const [open, setOpen] = useState(false);
   const [label, setLabel] = useState("");
   const [preset, setPreset] = useState<(typeof PERMISSION_PRESETS)[number]["value"]>("standard");
@@ -125,9 +135,22 @@ export function CreatePairingLinkDialog({
     setRequestInFlight(null);
     setOpen(false);
   };
+  const canShare = (scope: AuthGrantScope) => delegatableScopes.includes(scope);
   const selectedScopes = (preset === "custom" ? customScopes : PERMISSION_SCOPES[preset]).filter(
-    (scope) => delegatableScopes.includes(scope),
+    canShare,
   );
+  const canShareReadOnly = PERMISSION_SCOPES["read-only"].some(canShare);
+  const presetDescription = ({ value, description }: (typeof PERMISSION_PRESETS)[number]) => {
+    if (value === "custom" || PERMISSION_SCOPES[value].every(canShare)) return m(description);
+    if (value === "standard") return gt`Limited to the permissions you can share.`;
+    if (!canShareReadOnly) return gt`Unavailable`;
+    return AUTH_SCOPE_OPTIONS.filter(
+      ({ scope }) =>
+        canShare(scope) && PERMISSION_SCOPES["read-only"].some((read) => read === scope),
+    )
+      .map(({ title }) => m(title))
+      .join(" · ");
+  };
   const canCreate = selectedScopes.length > 0 && (mode === "direct" || canPrepareRelay);
   const mayCreate = () =>
     !pending &&
@@ -222,114 +245,146 @@ export function CreatePairingLinkDialog({
           </Button>
         }
       />
-      <DialogPopup className="max-w-md" initialFocus={canCreate ? createButtonRef : undefined}>
-        <DialogHeader>
-          <DialogTitle>
-            <T>Add a device</T>
-          </DialogTitle>
-          <DialogDescription>
-            {mode === "words" ? (
-              <T>This one-time invitation replaces the previous QR code and four words.</T>
-            ) : (
-              <T>Choose what this device can access. The invitation works once.</T>
-            )}
-          </DialogDescription>
-        </DialogHeader>
-        <DialogPanel>
-          <label className="block space-y-2">
-            <span className="flex items-baseline gap-2 text-sm font-medium">
-              <T>Device name</T>
-              <span className="text-xs font-normal text-muted-foreground">
-                <T>Optional</T>
-              </span>
-            </span>
-            <Input
-              size="comfortable"
-              value={label}
-              onChange={(event) => setLabel(event.target.value)}
-              placeholder={gt`e.g. Living room iPad`}
-              dir="auto"
-              disabled={pending}
-              onKeyDown={(event) => {
-                if (event.key !== "Enter" || isImeComposing(event)) return;
-                event.preventDefault();
-                if (canCreate) void createInvitation();
-              }}
-            />
-          </label>
-          <div className="space-y-2">
-            <label htmlFor={permissionsId} className="block text-sm font-medium">
-              <T>Permissions</T>
-            </label>
-            <Select
-              items={presets}
-              value={preset}
-              disabled={pending}
-              onValueChange={(value) => {
-                if (value === null) return;
-                if (value === "custom") setCustomScopes(selectedScopes);
-                setPreset(value);
-              }}
-            >
-              <SelectTrigger id={permissionsId} size="comfortable">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectPopup>
-                {presets.map((item) => (
-                  <SelectItem key={item.value} value={item.value}>
-                    {item.label}
-                  </SelectItem>
-                ))}
-              </SelectPopup>
-            </Select>
-            <p className="min-h-10 text-xs leading-5 text-muted-foreground">
-              {presets.find((item) => item.value === preset)?.description}
-            </p>
-          </div>
-          {preset === "custom" ? (
-            <div className="divide-y divide-border/60 overflow-hidden rounded-lg border border-input">
-              {AUTH_SCOPE_OPTIONS.filter(({ scope }) => delegatableScopes.includes(scope)).map(
-                ({ scope, title, description }) => (
-                  <label
-                    key={scope}
-                    className="flex min-h-11 cursor-pointer items-start gap-3 px-3 py-3 transition-colors duration-150 hover:bg-muted/40 has-disabled:cursor-default"
-                  >
-                    <Checkbox
-                      className="mt-0.5"
-                      checked={selectedScopes.includes(scope)}
-                      disabled={pending}
-                      onCheckedChange={(checked) =>
-                        setCustomScopes((current) =>
-                          togglePairingScopeSelection(current, scope, checked === true),
-                        )
-                      }
-                    />
-                    <span className="min-w-0 space-y-0.5">
-                      <span className="block text-xs font-medium">{m(title)}</span>
-                      <span className="block text-xs leading-5 text-muted-foreground">
-                        {m(description)}
-                      </span>
-                      {scope === AuthTerminalOperateScope && selectedScopes.includes(scope) ? (
-                        <span className="block text-xs text-warning">
-                          <T>
-                            Terminal commands can read or change files within the server account’s
-                            permissions.
-                          </T>
-                        </span>
-                      ) : null}
-                    </span>
-                  </label>
-                ),
+      <DialogPopup className="max-w-md">
+        <form
+          className="flex min-h-0 flex-col"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void createInvitation();
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle>
+              <T>Add a device</T>
+            </DialogTitle>
+            <DialogDescription>
+              {mode === "words" ? (
+                <T>This one-time invitation replaces the previous QR code and four words.</T>
+              ) : (
+                <T>Choose what this device can access. The invitation works once.</T>
               )}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogPanel>
+            <label className="block space-y-2">
+              <span className="flex items-baseline justify-between gap-2 text-sm font-medium">
+                <T>Device name</T>
+                <span className="text-xs font-normal text-muted-foreground">
+                  <T>Optional</T>
+                </span>
+              </span>
+              <Input
+                size="comfortable"
+                value={label}
+                onChange={(event) => setLabel(event.target.value)}
+                placeholder={gt`e.g. Living room iPad`}
+                dir="auto"
+                disabled={pending}
+                autoComplete="off"
+              />
+            </label>
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                <span id={permissionsId} className="text-sm font-medium">
+                  <T>Permissions</T>
+                </span>
+                {supportsPush && canShare(AuthOrchestrationReadScope) ? (
+                  <a
+                    inert={!selectedScopes.includes(AuthOrchestrationReadScope)}
+                    href={`${WEBSITE_URL}/docs/mobile-notifications`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 rounded-sm text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring inert:invisible pointer-coarse:min-h-11"
+                  >
+                    <T>Mobile notification guide</T>
+                    <ArrowUpRightIcon className="size-3.5 shrink-0" aria-hidden />
+                  </a>
+                ) : null}
+              </div>
+              <RadioGroup
+                aria-labelledby={permissionsId}
+                value={preset}
+                disabled={pending}
+                onValueChange={(value) => {
+                  if (value === "custom") setCustomScopes(selectedScopes);
+                  setPreset(value);
+                }}
+              >
+                <div className={permissionList}>
+                  {PERMISSION_PRESETS.map((option) => {
+                    const { value, label, icon: Icon } = option;
+                    return (
+                      <label
+                        key={value}
+                        className={`${permissionRow} group items-center has-checked:bg-primary/5 has-disabled:opacity-60`}
+                      >
+                        <Icon
+                          className="size-5 shrink-0 text-muted-foreground group-has-checked:text-primary"
+                          aria-hidden
+                        />
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-sm font-medium">{m(label)}</span>
+                          <span className="block text-pretty text-xs leading-5 text-muted-foreground">
+                            {presetDescription(option)}
+                          </span>
+                        </span>
+                        <Radio
+                          value={value}
+                          disabled={value === "read-only" && !canShareReadOnly}
+                        />
+                      </label>
+                    );
+                  })}
+                </div>
+              </RadioGroup>
             </div>
-          ) : null}
-          <div className="min-h-10 text-xs leading-5" aria-live="polite">
+            {preset === "custom" ? (
+              <div className={permissionList}>
+                {AUTH_SCOPE_OPTIONS.filter(({ scope }) => canShare(scope)).map(
+                  ({ scope, title, description }) => (
+                    <label key={scope} className={`${permissionRow} min-h-11 items-start`}>
+                      <Checkbox
+                        className="mt-0.5"
+                        checked={selectedScopes.includes(scope)}
+                        disabled={pending}
+                        onCheckedChange={(checked) =>
+                          setCustomScopes((current) =>
+                            togglePairingScopeSelection(current, scope, checked === true),
+                          )
+                        }
+                      />
+                      <span className="min-w-0 space-y-0.5">
+                        <span className="block text-xs font-medium">{m(title)}</span>
+                        <span className="block text-xs leading-5 text-muted-foreground">
+                          {m(description)}
+                        </span>
+                        {scope === AuthTerminalOperateScope && selectedScopes.includes(scope) ? (
+                          <span className="block text-xs text-warning-foreground">
+                            <T>
+                              Terminal commands can read or change files within the server account’s
+                              permissions.
+                            </T>
+                          </span>
+                        ) : null}
+                      </span>
+                    </label>
+                  ),
+                )}
+              </div>
+            ) : null}
+          </DialogPanel>
+          <div
+            className="px-6 pt-2 text-pretty text-xs leading-5 max-sm:min-h-12"
+            aria-live="polite"
+          >
             {selectedScopes.length === 0 ? (
-              <p className="text-destructive">
+              <p className="flex items-start gap-2 text-destructive">
+                <CircleAlertIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
                 <T>Select at least one permission to continue.</T>
               </p>
             ) : selectedScopes.includes(AuthAccessWriteScope) ? (
-              <p className="text-warning">
+              <p className="flex items-start gap-2 text-warning-foreground">
+                <TriangleAlertIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
                 <T>This device can also give or revoke access to other devices.</T>
               </p>
             ) : (
@@ -338,25 +393,24 @@ export function CreatePairingLinkDialog({
               </p>
             )}
           </div>
-        </DialogPanel>
-        <DialogFooter variant="bare">
-          <Button size="comfortable" variant="outline" onClick={close}>
-            <T>Cancel</T>
-          </Button>
-          <Button
-            ref={createButtonRef}
-            size="comfortable"
-            className="w-full sm:w-52"
-            disabled={pending || !canCreate}
-            aria-busy={pending}
-            onClick={() => void createInvitation()}
-          >
-            {pending ? <Spinner /> : <QrCodeIcon aria-hidden />}
-            <span aria-live="polite">
-              {pending ? gt`Creating invitation…` : gt`Create invitation`}
-            </span>
-          </Button>
-        </DialogFooter>
+          <DialogFooter variant="bare">
+            <Button size="comfortable" variant="outline" onClick={close}>
+              <T>Cancel</T>
+            </Button>
+            <Button
+              type="submit"
+              size="comfortable"
+              className="w-full sm:w-auto sm:min-w-44"
+              disabled={pending || !canCreate}
+              aria-busy={pending}
+            >
+              {pending ? <Spinner /> : <QrCodeIcon aria-hidden />}
+              <span aria-live="polite">
+                {pending ? gt`Creating invitation…` : gt`Create invitation`}
+              </span>
+            </Button>
+          </DialogFooter>
+        </form>
       </DialogPopup>
     </Dialog>
   );
