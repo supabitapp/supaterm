@@ -59,8 +59,9 @@ test(
       await runCleanup();
       await screen.getByRole("button", /^Last run/).tap();
       await screen.getByText(/^8\.\d{2} MB$/).waitFor();
-      const orphanRow = browser
-        .locator('#storage-cleanup-last-run [data-slot="settings-row"]')
+      const orphanRow = screen
+        .getByRole("table", "Last run results")
+        .getByRole("row")
         .filter({ has: screen.getByText(worktree, { exact: true }) });
       await orphanRow.getByText(/^8\.\d{2} MB$/).waitFor();
 
