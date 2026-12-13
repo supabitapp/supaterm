@@ -203,6 +203,10 @@
       "types": "./src/boltFace.ts",
       "import": "./src/boltFace.ts"
     },
+    "./boltIcon": {
+      "types": "./src/boltIcon.ts",
+      "import": "./src/boltIcon.ts"
+    },
     "./Struct": {
       "types": "./src/Struct.ts",
       "import": "./src/Struct.ts"

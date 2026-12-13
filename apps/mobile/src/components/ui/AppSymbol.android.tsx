@@ -1,4 +1,4 @@
-import { BOLT_ICON_PATH } from "@supaterm/shared/boltFace";
+import { BOLT_ICON_PATH } from "@supaterm/shared/boltIcon";
 import * as IconNodes from "@supaterm/icons/nodes";
 import type { IconNode } from "@supaterm/icons/nodes";
 import type { AndroidSymbol, SFSymbol, SymbolViewProps } from "expo-symbols";
