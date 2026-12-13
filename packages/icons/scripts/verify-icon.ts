@@ -6,7 +6,6 @@ const context = createCanvas(size, size).getContext("2d");
 
 export async function verifyIcon(name: string, source: string, path: string, rotate: number) {
   const monochrome = source
-    .replaceAll(/ opacity="[^"]+"/g, "")
     .replaceAll("currentColor", "black")
     .replace(/<svg[^>]*>/, (tag) =>
       tag

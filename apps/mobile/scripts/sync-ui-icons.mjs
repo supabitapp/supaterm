@@ -77,17 +77,19 @@ const generatedSource = `import type { ImageSourcePropType } from "react-native"
   .join("\n")}\n} as const satisfies Readonly<Record<string, ImageSourcePropType>>;\n`;
 NodeFS.writeFileSync(generatedModulePath, generatedSource);
 
-const nativeDirectory = NodePath.join(appDirectory, "assets/icons");
-for (const [name, node] of Object.entries({
-  compose: icons.SquarePen,
-  delete: icons.Trash,
-  filter: icons.Filter,
-  "filter-filled": icons.FilterFilled,
-  search: icons.Search,
-  "chevron-down": icons.ChevronDown,
-})) {
+const drawableDirectory = "modules/supaterm-native-controls/android/src/main/res/drawable";
+for (const [path, node] of [
+  ["assets/icons/compose", icons.SquarePen],
+  ["assets/icons/delete", icons.Trash],
+  ["assets/icons/filter", icons.Filter],
+  ["assets/icons/filter-filled", icons.FilterFilled],
+  ["assets/icons/search", icons.Search],
+  ["assets/icons/chevron-down", icons.ChevronDown],
+  [`${drawableDirectory}/supaterm_issues`, icons.CircleDot],
+  [`${drawableDirectory}/supaterm_new_thread`, icons.SquarePen],
+]) {
   NodeFS.writeFileSync(
-    NodePath.join(nativeDirectory, `${name}.xml`),
+    NodePath.join(appDirectory, `${path}.xml`),
     `<vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp" android:height="24dp"
     android:viewportWidth="24" android:viewportHeight="24">
@@ -99,6 +101,7 @@ for (const [name, node] of Object.entries({
 for (const [path, node] of [
   ["assets/icons/file-diff", icons.Diff],
   ["assets/icons/bot", icons.Bot],
+  ["modules/supaterm-native-controls/ios/Resources/Icons/issue", icons.CircleDot],
   ["modules/supaterm-native-controls/ios/Resources/Icons/pull-request", icons.GitPullRequest],
 ]) {
   const svg = iconSvg(node).replaceAll("currentColor", "#000000");
