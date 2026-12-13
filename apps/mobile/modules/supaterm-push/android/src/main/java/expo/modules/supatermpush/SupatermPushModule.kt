@@ -1,5 +1,6 @@
 package expo.modules.supatermpush
 
+import android.app.NotificationManager
 import android.content.Context
 import android.security.keystore.KeyProperties
 import android.security.keystore.KeyProtection
@@ -11,6 +12,7 @@ import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import java.lang.ref.WeakReference
 import java.security.KeyStore
+import java.util.concurrent.ConcurrentHashMap
 import javax.crypto.spec.SecretKeySpec
 
 internal fun Context.pushPrefs() = getSharedPreferences("supaterm.push.v1", Context.MODE_PRIVATE)
@@ -19,6 +21,9 @@ internal const val ENCODING = Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_
 
 class SupatermPushModule : Module() {
   companion object {
+    internal val visibleThreads = ConcurrentHashMap<Pair<String, String>, Int>()
+
+    @Volatile internal var foreground = false
     internal var current = WeakReference<SupatermPushModule>(null)
   }
 
@@ -27,6 +32,21 @@ class SupatermPushModule : Module() {
     Events("onChallenge", "onToken")
     OnCreate { current = WeakReference(this@SupatermPushModule) }
 
+    OnActivityEntersForeground { foreground = true }
+    OnActivityEntersBackground { foreground = false }
+    OnDestroy { visibleThreads.clear() }
+    Function("setThreadVisible") { environment: String, thread: String, visible: Boolean ->
+      visibleThreads.compute(environment to thread) { _, old ->
+        val count = (old ?: 0) + if (visible) 1 else -1
+        count.takeIf { it > 0 }
+      }
+      Unit
+    }
+    AsyncFunction("notificationsAllowed") {
+      requireNotNull(
+        appContext.reactContext
+      ).getSystemService(NotificationManager::class.java).areNotificationsEnabled()
+    }
     Function("isConfigured") {
       FirebaseApp.getApps(requireNotNull(appContext.reactContext)).any {
         it.name == FirebaseApp.DEFAULT_APP_NAME

@@ -37,7 +37,10 @@ export class MobilePush extends Context.Service<
     readonly configure: (
       sessionId: AuthSessionId,
       input: MobilePushInput,
-    ) => Effect.Effect<{ publicKey: string; enabled: boolean }, MobilePushError>;
+    ) => Effect.Effect<
+      { publicKey: string; enabled: boolean; onlyWhenNeeded: boolean },
+      MobilePushError
+    >;
   }
 >()("supaterm/push/MobilePush") {}
 
@@ -88,6 +91,11 @@ const make = Effect.gen(function* () {
         yield* registrations.removeIfCurrent(registration);
         return false;
       }
+      if (
+        alert.kind === "completed" &&
+        (yield* registrations.all).get(registration.sessionId)?.onlyWhenNeeded
+      )
+        return false;
       const status = yield* Effect.tryPromise({
         try: (signal) => postAlert(fetch, registration, keys.sender, envelope, signal),
         catch: () => new MobilePushError({ reason: "delivery_failed" }),
@@ -115,7 +123,13 @@ const make = Effect.gen(function* () {
             try: () => pushKeys(secret, publicKey, installation),
             catch: () => new MobilePushError({ reason: "invalid_key" }),
           });
-          yield* registrations.put({ sessionId, gateway, installation, publicKey });
+          yield* registrations.put({
+            sessionId,
+            gateway,
+            installation,
+            publicKey,
+            onlyWhenNeeded: input.onlyWhenNeeded === true,
+          });
           break;
         }
         case "disable":
@@ -133,9 +147,11 @@ const make = Effect.gen(function* () {
             return yield* new MobilePushError({ reason: "delivery_failed" });
           break;
       }
+      const saved = (yield* registrations.all).get(sessionId);
       return {
         publicKey: pushPublicKey(secret),
-        enabled: (yield* registrations.all).has(sessionId),
+        enabled: saved !== undefined,
+        onlyWhenNeeded: saved?.onlyWhenNeeded === true,
       };
     },
   );
@@ -154,7 +170,10 @@ const make = Effect.gen(function* () {
         (event.outcome === "completed" || event.outcome === "failed")
       ) {
         kind = event.outcome;
-        if (kind === "completed") yield* Effect.sleep(WORKING_EXIT_GRACE_MS);
+        if (kind === "completed") {
+          if (recipients.values().every((row) => row.onlyWhenNeeded)) return;
+          yield* Effect.sleep(WORKING_EXIT_GRACE_MS);
+        }
       } else if (event.type === "thread.needs_input") {
         const request = yield* projections.getRuntimeRequest(event.threadId, event.requestId);
         if (request?.status !== "pending") return;
@@ -185,7 +204,7 @@ const make = Effect.gen(function* () {
         model: bounded(thread.modelSelection.model, 64),
       };
       yield* Effect.forEach(
-        recipients.values(),
+        recipients.values().filter((row) => kind !== "completed" || !row.onlyWhenNeeded),
         (r) =>
           deliver(r, alert, expiresAt).pipe(
             Effect.catchCause(() =>

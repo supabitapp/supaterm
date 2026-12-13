@@ -4,6 +4,7 @@ import UserNotifications
 public final class SupatermPushSubscriber: ExpoAppDelegateSubscriber, UNUserNotificationCenterDelegate {
   static weak var module: SupatermPushModule?
   static var pending: Promise?
+  static var visibleThreads: [[String]: Int] = [:]
   static var tap: [String: String]?
 
   public func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
@@ -37,7 +38,16 @@ public final class SupatermPushSubscriber: ExpoAppDelegateSubscriber, UNUserNoti
 
   public func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
                                      withCompletionHandler completion: @escaping (UNNotificationPresentationOptions) -> Void) {
-    completion([.banner, .sound])
+    let push = PushEnvelope(notification.request.content.userInfo, purpose: .tap)
+    DispatchQueue.main.async {
+      if UIApplication.shared.applicationState == .active,
+         let environment = push?.metadata["environmentId"], let thread = push?.alert.threadId,
+         Self.visibleThreads[[environment, thread]] != nil {
+        completion([])
+      } else {
+        completion([.banner, .sound])
+      }
+    }
   }
 
   public func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
@@ -63,16 +73,25 @@ public final class SupatermPushModule: Module {
     }.runOnQueue(.main)
     OnCreate { SupatermPushSubscriber.module = self }
 
-    AsyncFunction("token") { (promise: Promise) in
-      UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in
-        DispatchQueue.main.async {
-          guard granted else { return promise.reject("ERR_PERMISSION", "Notifications disabled") }
-          SupatermPushSubscriber.pending?.reject("ERR_PUSH", "Registration superseded")
-          SupatermPushSubscriber.pending = promise
-          UIApplication.shared.registerForRemoteNotifications()
-        }
+    Function("setThreadVisible") { (environment: String, thread: String, visible: Bool) in
+      DispatchQueue.main.async {
+        let key = [environment, thread]
+        let count = (SupatermPushSubscriber.visibleThreads[key] ?? 0) + (visible ? 1 : -1)
+        SupatermPushSubscriber.visibleThreads[key] = count > 0 ? count : nil
       }
     }
+    AsyncFunction("notificationsAllowed") { () async -> Bool in
+      let settings = await UNUserNotificationCenter.current().notificationSettings()
+      return [.authorized, .provisional, .ephemeral].contains(settings.authorizationStatus)
+    }
+    AsyncFunction("requestPermission") { () async throws -> Bool in
+      try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
+    }
+    AsyncFunction("token") { (promise: Promise) in
+      SupatermPushSubscriber.pending?.reject("ERR_PUSH", "Registration superseded")
+      SupatermPushSubscriber.pending = promise
+      UIApplication.shared.registerForRemoteNotifications()
+    }.runOnQueue(.main)
     AsyncFunction("saveKey") { (id: String, encoded: String, metadata: String) in
       guard let key = Data(pushEncoded: encoded), key.count == 32 else { throw CocoaError(.coderInvalidValue) }
       let labels = try JSONDecoder().decode([String: String].self, from: Data(metadata.utf8))

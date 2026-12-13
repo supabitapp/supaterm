@@ -7,6 +7,7 @@ import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 
 const StoredRegistration = Schema.Struct({
   sessionId: AuthSessionId,
+  onlyWhenNeeded: Schema.optionalKey(Schema.Boolean),
   gateway: Schema.Literals(["production", "preview"]),
   installation: Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/)),
   publicKey: Schema.String.check(Schema.isPattern(/^[A-Za-z0-9_-]{43}$/)),
@@ -67,7 +68,9 @@ export const makeRegistrations = Effect.gen(function* () {
   const all = access((current) => current);
   const put = (row: Registration) =>
     access((current) => {
-      if (same(current.get(row.sessionId), row)) return current;
+      const existingRow = current.get(row.sessionId);
+      if (same(existingRow, row) && existingRow?.onlyWhenNeeded === row.onlyWhenNeeded)
+        return current;
       const next = new Map(current);
       for (const [id, existing] of current) {
         if (same(existing, row)) next.delete(id);

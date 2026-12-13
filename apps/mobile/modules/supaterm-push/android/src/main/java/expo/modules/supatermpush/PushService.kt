@@ -51,12 +51,18 @@ class PushService : FirebaseMessagingService() {
     if (alert.getInt("version") != 1 || expiry <= now || prefs.contains("seen.$eventId")) return
     val kind = alert.getString("kind")
     require(kind in setOf("completed", "failed", "approval", "user_input", "test"))
-    val notification = buildNotification(manager, metadata, alert)
+    val target = metadata.getString("environmentId") to alert.optString("threadId")
+    val suppress =
+      SupatermPushModule.foreground && SupatermPushModule.visibleThreads.containsKey(target)
     val edit = prefs.edit()
     prefs.all.forEach { (name, value) ->
       if (name.startsWith("seen.") && value is Long && value <= now) edit.remove(name)
     }
-    if (edit.putLong("seen.$eventId", expiry).commit()) manager.notify(eventId, 0, notification)
+    if (edit.putLong("seen.$eventId", expiry).commit() &&
+      !suppress
+    ) {
+      manager.notify(eventId, 0, buildNotification(manager, metadata, alert))
+    }
   }
 
   private fun buildNotification(

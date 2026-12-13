@@ -10,6 +10,9 @@ import Constants from "expo-constants";
 import { getRandomBytesAsync } from "expo-crypto";
 import {
   withSubscriptions,
+  revoking,
+  savePreferences,
+  type PushPreferences,
   type Grant,
   type SubscriptionStore,
   type Subscription,
@@ -47,7 +50,7 @@ async function configure(environmentId: EnvironmentId, input: MobilePushInput) {
 
 async function request(
   owner: string,
-  path: "register" | "confirm" | "grant" | "revoke",
+  path: "register" | "confirm" | "grant" | "revoke" | "remove",
   body: object,
 ) {
   if (!gateway) throw new Error("Unsupported app");
@@ -61,7 +64,7 @@ async function request(
       signal: controller.signal,
       redirect: "error",
     });
-    if (!response.ok && !(response.status === 403 && path === "revoke")) {
+    if (!response.ok && !(response.status === 403 && (path === "revoke" || path === "remove"))) {
       logDiagnostic("push.gateway", { code: response.status });
       throw new Error("Push enrollment failed");
     }
@@ -78,8 +81,10 @@ function deadline<T>(work: Promise<T>, ms: number): Promise<T> {
   });
 }
 
-async function register(owner: string, token: string) {
+let cancelChallenge: (() => void) | undefined;
+async function register(store: SubscriptionStore, token: string) {
   if (!native) throw new Error("Push unavailable");
+  const { owner } = store;
   const { promise, resolve } = Promise.withResolvers<string>();
   const listener = native.addListener("onChallenge", (data) => resolve(data.challenge));
   try {
@@ -87,12 +92,16 @@ async function register(owner: string, token: string) {
     const { installation } = await response.json();
     if (typeof installation !== "string" || !/^[a-f0-9]{64}$/.test(installation))
       throw new Error("Invalid registration");
+    store.ensureCurrent();
     if (response.status === 202) {
-      const challenge = await deadline(promise, 65000);
+      const interruption = Promise.withResolvers<never>();
+      cancelChallenge = () => interruption.reject(new Error("Enrollment cancelled"));
+      const challenge = await deadline(Promise.race([promise, interruption.promise]), 65000);
       await request(owner, "confirm", { installation, challenge });
     }
     return installation;
   } finally {
+    cancelChallenge = undefined;
     listener.remove();
   }
 }
@@ -100,42 +109,33 @@ async function register(owner: string, token: string) {
 type Enrolled = Exclude<Subscription, { phase: "revoking" }>;
 
 async function retireGrant(owner: string, { installation, grant, keyId }: Grant) {
-  await native?.forgetKey(keyId);
-  await request(owner, "revoke", { installation, grant });
+  await Promise.all([native?.forgetKey(keyId), request(owner, "revoke", { installation, grant })]);
 }
 
 async function revoke(store: SubscriptionStore, id: EnvironmentId, record: Subscription) {
-  const { installation, grant, keyId } = record;
-  const retiring = record.phase === "active" ? [] : (record.retiring ?? []);
-  if (record.phase !== "revoking")
-    await store.save(id, { phase: "revoking", installation, grant, keyId, retiring });
-  await retireGrant(store.owner, record);
-  for (const stale of retiring) await retireGrant(store.owner, stale);
+  const pending = revoking(record);
+  if (record.phase !== "revoking") await store.save(id, pending);
+  await Promise.all([pending, ...pending.retiring].map((entry) => retireGrant(store.owner, entry)));
   await store.save(id, null);
 }
 
 let deviceToken: string | undefined;
+export function updateDeviceToken(token: string) {
+  deviceToken = token;
+}
 const renewalInterval = 24 * 60 * 60 * 1000;
 
-async function enroll(
-  store: SubscriptionStore,
-  id: EnvironmentId,
-  previous?: Enrolled,
-  refreshedToken?: string,
-) {
+async function enroll(store: SubscriptionStore, id: EnvironmentId, previous?: Enrolled) {
   if (!native || !gateway) throw new Error("Push unavailable");
-  if (Platform.OS === "android" && Platform.Version >= 33) {
-    const permission = PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS;
-    if (
-      !(await PermissionsAndroid.check(permission)) &&
-      (previous || (await PermissionsAndroid.request(permission)) !== "granted")
-    ) {
-      throw new Error("Notifications disabled");
-    }
-  }
-  deviceToken = refreshedToken ?? deviceToken ?? (await deadline(native.token(), 20000));
+  if (!(await native.notificationsAllowed())) return;
+  deviceToken ??= await deadline(native.token(), 20000);
   const tokenHash = pushTokenHash(deviceToken);
   const status = await configure(id, { action: "status" });
+  store.ensureCurrent();
+  if (store.preferences.onlyWhenNeeded && status.onlyWhenNeeded === undefined) {
+    if (previous) await revoke(store, id, previous);
+    throw new Error("Host does not support attention filtering");
+  }
   if (previous && status.publicKey !== previous.publicKey) {
     await revoke(store, id, previous);
     throw new Error("Environment identity changed");
@@ -145,8 +145,18 @@ async function enroll(
     previous?.phase === "active" &&
     previous.tokenHash === tokenHash &&
     Date.now() - previous.renewedAt < renewalInterval
-  )
+  ) {
+    if ((status.onlyWhenNeeded ?? false) !== store.preferences.onlyWhenNeeded) {
+      await configure(id, {
+        action: "enable",
+        gateway,
+        installation: previous.installation,
+        publicKey: pushPublicKey(decodeBase64(previous.secret)),
+        onlyWhenNeeded: store.preferences.onlyWhenNeeded,
+      });
+    }
     return;
+  }
   const repair =
     previous &&
     !status.enabled &&
@@ -159,7 +169,7 @@ async function enroll(
           entry.tokenHash === tokenHash &&
           Date.now() - entry.renewedAt < renewalInterval,
       );
-  const installation = active?.installation ?? (await register(store.owner, deviceToken));
+  const installation = active?.installation ?? (await register(store, deviceToken));
   const renewedAt = active?.phase === "active" ? active.renewedAt : Date.now();
   const secret = previous ? decodeBase64(previous.secret) : await getRandomBytesAsync(32);
   const keys = pushKeys(secret, status.publicKey, installation);
@@ -195,9 +205,12 @@ async function enroll(
   await store.save(id, enrolling);
   try {
     await native.saveKey(keyId, encodeBase64(keys.key), metadata);
+    store.ensureCurrent();
     await request(store.owner, "grant", { installation, grant: keys.grant });
+    store.ensureCurrent();
     await configure(id, {
       action: "enable",
+      onlyWhenNeeded: store.preferences.onlyWhenNeeded,
       gateway,
       installation,
       publicKey: pushPublicKey(secret),
@@ -205,38 +218,63 @@ async function enroll(
     for (const stale of retiring) await retireGrant(store.owner, stale);
     await store.save(id, { ...record, phase: "active", tokenHash, renewedAt });
   } catch (cause) {
+    store.ensureCurrent();
     if (!previous) await revoke(store, id, enrolling);
     throw cause;
   }
 }
 
-export const enablePush = (id: EnvironmentId) =>
+export const testPush = (id: EnvironmentId) => configure(id, { action: "test" });
+export const refreshPush = (id: EnvironmentId) =>
   withSubscriptions(async (store) => {
+    if (!store.preferences.enabled) return;
     const previous = store.entries.get(id);
     if (previous?.phase === "revoking") await revoke(store, id, previous);
     await enroll(store, id, previous?.phase === "revoking" ? undefined : previous);
   });
-export const testPush = (id: EnvironmentId) => configure(id, { action: "test" });
-export const refreshPush = (id: EnvironmentId, token?: string) =>
-  withSubscriptions(async (store) => {
-    const previous = store.entries.get(id);
-    if (!previous || previous.phase === "revoking") return;
-    await enroll(store, id, previous, token);
+
+export async function requestNotifications() {
+  if (!native || !gateway) return false;
+  if (Platform.OS === "ios") return native.requestPermission();
+  if (Platform.OS === "android" && Platform.Version >= 33) {
+    const permission = PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS;
+    if (!(await PermissionsAndroid.check(permission))) await PermissionsAndroid.request(permission);
+  }
+  return native.notificationsAllowed();
+}
+
+export async function setPushPreferences(changes: Partial<PushPreferences>) {
+  const subscriptions = await savePreferences(changes);
+  if (changes.enabled !== false) return;
+  deviceToken = undefined;
+  cancelChallenge?.();
+  const forget = subscriptions.flatMap(({ id, value }) => {
+    void configure(id, { action: "disable" }).catch(() => logDiagnostic("push.revocation"));
+    return [value, ...revoking(value).retiring].map((entry) => native?.forgetKey(entry.keyId));
   });
-export const disablePush = (id: EnvironmentId) =>
-  withSubscriptions(async (store) => {
-    const previous = store.entries.get(id);
-    const disabled = configure(id, { action: "disable" }).catch(() =>
-      logDiagnostic("push.revocation"),
-    );
-    try {
-      if (previous) await revoke(store, id, previous);
-    } finally {
-      await disabled;
-    }
-  });
+  void retireSubscriptions(() => null).catch(() => logDiagnostic("push.revocation"));
+  await Promise.all(forget);
+}
+
 export const retireSubscriptions = (saved: () => ReadonlyMap<EnvironmentId, unknown> | null) =>
   withSubscriptions(async (store) => {
+    if (!store.preferences.enabled) {
+      const grants = Array.from(store.entries.values()).flatMap((record) => [
+        record,
+        ...revoking(record).retiring,
+      ]);
+      const installations = new Set(grants.map((entry) => entry.installation));
+      const results = await Promise.allSettled([
+        ...Array.from(installations, (installation) =>
+          request(store.owner, "remove", { installation }),
+        ),
+        ...grants.map((entry) => native?.forgetKey(entry.keyId)),
+      ]);
+      if (results.some((result) => result.status === "rejected"))
+        throw new Error("Push revocation pending");
+      for (const id of store.entries.keys()) await store.save(id, null);
+      return;
+    }
     for (const [id, record] of store.entries) {
       if (record.phase === "revoking" || saved()?.has(id) === false) {
         await revoke(store, id, record).catch(() => logDiagnostic("push.revocation"));

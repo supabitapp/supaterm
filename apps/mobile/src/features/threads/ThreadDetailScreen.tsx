@@ -1,3 +1,4 @@
+import nativePush from "@supaterm/mobile-push";
 import { threadHandoffClosesComposer } from "@supaterm/client-runtime/state/peerLinks";
 import { ThreadHandoffCard } from "./ThreadHandoffCard";
 
@@ -416,6 +417,15 @@ function ThreadViewEffects(props: { readonly threadRef: ScopedThreadRef | null }
   const threadRef = screenIsFocused && appIsActive ? props.threadRef : null;
   const config = useEnvironmentServerConfig(threadRef?.environmentId ?? null);
   const theme = useHtmlRenderTheme();
+  const environmentId = threadRef?.environmentId;
+  const threadId = threadRef?.threadId;
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- register each visible pane with the native notification delegates
+  useEffect(() => {
+    if (!nativePush || !environmentId || !threadId) return;
+    const module = nativePush;
+    module.setThreadVisible(environmentId, threadId, true);
+    return () => module.setThreadVisible(environmentId, threadId, false);
+  }, [environmentId, threadId]);
   useAtomMount(threadStreamHaptics(threadRef));
   useAtomMount(
     previewEnvironment.htmlPreviewTheme(

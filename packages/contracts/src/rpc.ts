@@ -774,6 +774,7 @@ const WsServerProbeRpc = Rpc.make(WS_METHODS.serverProbe, {
 
 const PushPublicKey = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9_-]{43}$/));
 const MobilePushRegistration = Schema.Struct({
+  onlyWhenNeeded: Schema.optionalKey(Schema.Boolean),
   gateway: Schema.Literals(["preview", "production"]),
   installation: Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/)),
   publicKey: PushPublicKey,
@@ -805,7 +806,11 @@ export class MobilePushError extends Schema.TaggedError<MobilePushError>()("Mobi
 
 const WsServerMobilePushRpc = Rpc.make(WS_METHODS.serverMobilePush, {
   payload: MobilePushInput,
-  success: Schema.Struct({ publicKey: PushPublicKey, enabled: Schema.Boolean }),
+  success: Schema.Struct({
+    publicKey: PushPublicKey,
+    enabled: Schema.Boolean,
+    onlyWhenNeeded: Schema.optionalKey(Schema.Boolean),
+  }),
   error: Schema.Union([MobilePushError, EnvironmentAuthorizationError]),
 });
 

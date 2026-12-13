@@ -26,7 +26,20 @@ const Subscription = Schema.Union([
   Schema.Struct({ phase: Schema.Literal("revoking"), ...Grant.fields, retiring }),
 ]);
 export type Subscription = typeof Subscription.Type;
+export function revoking(record: Subscription) {
+  const { installation, keyId, grant } = record;
+  return {
+    phase: "revoking",
+    installation,
+    keyId,
+    grant,
+    retiring: record.phase === "active" ? [] : (record.retiring ?? []),
+  } as const;
+}
+const Preferences = Schema.Struct({ enabled: Schema.Boolean, onlyWhenNeeded: Schema.Boolean });
+export type PushPreferences = typeof Preferences.Type;
 const Document = Schema.Struct({
+  preferences: Schema.optionalKey(Preferences),
   owner: Schema.String,
   subscriptions: Schema.Array(Schema.Struct({ id: EnvironmentId, value: Subscription })),
 });
@@ -34,51 +47,94 @@ type Document = typeof Document.Type;
 const decode = Schema.decodeUnknownSync(Schema.fromJsonString(Document));
 const name = "supaterm.push.v1";
 const options = { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY };
-const phases = Atom.make<ReadonlyMap<EnvironmentId, Subscription["phase"]> | null>(null).pipe(
+export const pushPreferences = Atom.make<PushPreferences | null>(null).pipe(Atom.keepAlive);
+export const activePushHosts = Atom.make<ReadonlySet<EnvironmentId>>(new Set<EnvironmentId>()).pipe(
   Atom.keepAlive,
 );
-export const pushPhase = Atom.family((id: EnvironmentId) =>
-  Atom.make((get) => {
-    const all = get(phases);
-    return all ? (all.get(id) ?? "off") : "loading";
-  }),
-);
+const defaults: PushPreferences = { enabled: false, onlyWhenNeeded: false };
 
 function publish(doc: Document) {
-  appAtomRegistry.set(phases, new Map(doc.subscriptions.map(({ id, value }) => [id, value.phase])));
+  const prefs = doc.preferences ?? defaults;
+  const current = appAtomRegistry.get(pushPreferences);
+  if (current?.enabled !== prefs.enabled || current.onlyWhenNeeded !== prefs.onlyWhenNeeded)
+    appAtomRegistry.set(pushPreferences, prefs);
+  appAtomRegistry.set(
+    activePushHosts,
+    new Set(
+      doc.subscriptions.filter((entry) => entry.value.phase === "active").map((entry) => entry.id),
+    ),
+  );
 }
 
-let queue = Promise.resolve();
-export interface SubscriptionStore {
-  owner: string;
-  entries: ReadonlyMap<EnvironmentId, Subscription>;
-  save: (id: EnvironmentId, value: Subscription | null) => Promise<void>;
-}
-export function withSubscriptions(work: (store: SubscriptionStore) => Promise<void>) {
-  const result = queue.then(async () => {
+let storage = Promise.resolve();
+let generation = 0;
+function transact<T>(operation: (doc: Document) => Promise<T>) {
+  const result = storage.then(async () => {
     await whenProtectedDataAvailable();
     const raw = await SecureStore.getItemAsync(name, options);
-    const doc = raw
+    const doc: Document = raw
       ? decode(raw)
       : { owner: encodeBase64(await getRandomBytesAsync(32)), subscriptions: [] };
-    if (!raw) await SecureStore.setItemAsync(name, JSON.stringify(doc), options);
-    const entries = new Map(doc.subscriptions.map(({ id, value }) => [id, value]));
     publish(doc);
+    return operation(doc);
+  });
+  storage = result.then(
+    () => {},
+    () => {},
+  );
+  return result;
+}
+
+async function persist(doc: Document) {
+  await SecureStore.setItemAsync(name, JSON.stringify(doc), options);
+  publish(doc);
+}
+
+export function savePreferences(changes: Partial<PushPreferences>) {
+  return transact(async (doc) => {
+    const preferences = { ...(doc.preferences ?? defaults), ...changes };
+    const subscriptions = preferences.enabled
+      ? doc.subscriptions
+      : doc.subscriptions.map(({ id, value }) => ({ id, value: revoking(value) }));
+    await persist({ ...doc, preferences, subscriptions });
+    generation++;
+    return subscriptions;
+  });
+}
+
+export interface SubscriptionStore {
+  readonly owner: string;
+  readonly preferences: PushPreferences;
+  readonly entries: ReadonlyMap<EnvironmentId, Subscription>;
+  ensureCurrent: () => void;
+  save: (id: EnvironmentId, value: Subscription | null) => Promise<void>;
+}
+
+let reconciliation = Promise.resolve();
+export function withSubscriptions(work: (store: SubscriptionStore) => Promise<void>) {
+  const result = reconciliation.then(async () => {
+    const { doc, revision } = await transact(async (doc) => ({ doc, revision: generation }));
+    const entries = new Map(doc.subscriptions.map(({ id, value }) => [id, value]));
+    const ensureCurrent = () => {
+      if (generation !== revision) throw new Error("Notification preferences changed");
+    };
     await work({
       owner: doc.owner,
+      preferences: doc.preferences ?? defaults,
       entries,
-      save: async (id, value) => {
-        if (value) entries.set(id, value);
-        else entries.delete(id);
-        const next = {
-          owner: doc.owner,
-          subscriptions: Array.from(entries, ([id, value]) => ({ id, value })),
-        };
-        await SecureStore.setItemAsync(name, JSON.stringify(next), options);
-        publish(next);
-      },
+      ensureCurrent,
+      save: (id, value) =>
+        transact(async (current) => {
+          ensureCurrent();
+          if (value) entries.set(id, value);
+          else entries.delete(id);
+          await persist({
+            ...current,
+            subscriptions: Array.from(entries, ([id, value]) => ({ id, value })),
+          });
+        }),
     });
   });
-  queue = result.catch(() => {});
+  reconciliation = result.catch(() => {});
   return result;
 }

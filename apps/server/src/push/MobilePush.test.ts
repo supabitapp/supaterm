@@ -52,6 +52,15 @@ it.effect(
         gateway: "preview",
         publicKey: pushPublicKey(phone),
       });
+      const filtered = yield* service.configure(sessionId, {
+        action: "enable",
+        gateway: "preview",
+        installation,
+        publicKey: pushPublicKey(phone),
+        onlyWhenNeeded: true,
+      });
+      assert.isTrue(filtered.onlyWhenNeeded);
+      assert.isTrue((yield* service.configure(sessionId, { action: "status" })).onlyWhenNeeded);
       yield* service.configure(AuthSessionId.make("another"), { action: "test" }).pipe(Effect.flip);
       yield* service.configure(sessionId, { action: "test" });
       assert.strictEqual(sent.length, 1);

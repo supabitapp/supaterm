@@ -35,11 +35,13 @@ Environments use their machine's name. To rename one on every device, choose **R
 
 ## Get thread notifications on your phone
 
-In a preview or production build, open **Settings → Environments**, select a connected environment, and choose **Turn on notifications**. Allow notifications and keep the app open while the phone registers. Choose **Send test notification** to check delivery. Repeat for each environment you want to hear from.
+In a preview or production build, open **Settings → Notifications** and turn on **Device notifications**. Allow notifications and keep the app open during setup. Each paired environment that supports notifications enrolls when it connects, including environments you pair later. **Send test notification** sends one alert through a connected environment.
 
-You’ll get an alert when a run finishes, fails, asks a question, or needs approval. Tap it to open the thread. The environment encrypts the thread name, project, and model for your phone. The delivery services see routing information and timing. Your phone can show the decrypted details on its lock screen, subject to your notification preview settings. If iOS can’t decrypt an alert, it can still show a generic update.
+Turn on **Only when a thread needs you** for approvals, questions, and failures. Successful runs stay quiet. The change reaches each environment when it connects. You won’t see a banner for a thread you’re viewing on this phone. Tap an alert to open its thread.
 
-Choose **Turn off notifications** in the same place to stop alerts from that environment. Revoking the phone’s session on the host also stops new sends. Notifications are best effort and the host needs to be running.
+The environment encrypts the thread name, project, and model for your phone. The delivery services see routing information and timing. Your phone can show decrypted details on its lock screen, subject to your preview settings. If iOS can’t decrypt an alert, it can still show a generic update.
+
+Turn off **Device notifications** to stop alerts on this phone. If you’re offline, open the app again when connected to finish revoking delivery. Revoking the phone’s session on a host stops new sends from that environment. Notifications are best effort and the host needs to be running.
 
 ## Pair over a LAN or private network
 
