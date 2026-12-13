@@ -544,7 +544,7 @@ export class PushInstallation {
       const history = kv.get(bucket);
       const event = history?.events.find((entry) => entry.key === key && entry.expiresAt === lease);
       if (history && event) {
-        if ((result === "accepted" || result === null) && !changed) {
+        if (result === "accepted" && !changed) {
           event.state = "accepted";
           event.expiresAt = op.expiresAt;
         } else history.events = history.events.filter((entry) => entry !== event);
@@ -558,6 +558,6 @@ export class PushInstallation {
       else delete latest.activities?.[sender];
       this.storage.kv.put("registration", latest);
     }
-    return status(result === null ? 204 : deliveryStatus[result]);
+    return status(result === null ? 409 : deliveryStatus[result]);
   }
 }

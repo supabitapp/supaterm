@@ -65,7 +65,7 @@ private fun Context.refreshActivity(dismiss: Boolean = false) {
       edit.remove(name)
       return@mapNotNull null
     }
-    val run = snapshot.alert.getString("run")
+    val run = snapshot.run
     if (dismiss) edit.putString("dismissed.$id", run)
     snapshot.takeUnless { dismiss || prefs.getString("dismissed.$id", null) == run }
   }

@@ -366,7 +366,7 @@ it("rotates the whole card token and drops revoked snapshots without losing peer
   expect((await call("activity-group", bind)).status).toBe(204);
   expect((await call("grant", { installation, grant: peerGrant })).status).toBe(204);
   expect((await call("activity-group", { ...bind, grant: peerGrant })).status).toBe(204);
-  expect((await call("live", { ...update, phase: "end" }, sender)).status).toBe(204);
+  expect((await call("live", { ...update, phase: "end" }, sender)).status).toBe(409);
   expect(outbound).toHaveBeenCalledTimes(1);
   expect((await call("live", update, peer)).status).toBe(204);
   expect((await call("activity-group", { ...bind, token: nextToken })).status).toBe(204);
@@ -380,4 +380,24 @@ it("rotates the whole card token and drops revoked snapshots without losing peer
   expect(aps["content-state"].updates).toEqual([
     { eventId: "t".repeat(43), ciphertext: update.ciphertext },
   ]);
+});
+
+it("defers the last end only until a silent peer's registration expires", async () => {
+  const { call, enroll, outbound } = fixture();
+  const { installation, grant, event } = await enroll();
+  const channel = "g".repeat(43);
+  const binding = { installation, grant, channel, token: "d".repeat(64) };
+  const update = { ...event, channel, phase: "update", ciphertext: "x".repeat(678) };
+  expect((await call("activity-group", binding)).status).toBe(204);
+  expect((await call("live", update, sender)).status).toBe(204);
+  const peer = await scopedDigest("send", "p".repeat(43));
+  expect((await call("grant", { installation, grant: peer })).status).toBe(204);
+  expect((await call("activity-group", { ...binding, grant: peer })).status).toBe(204);
+  const end = { ...update, eventId: "z".repeat(43), phase: "end" };
+  vi.advanceTimersByTime(1100);
+  expect((await call("live", end, sender)).status).toBe(409);
+  expect(outbound).toHaveBeenCalledTimes(2);
+  vi.advanceTimersByTime(90_000);
+  expect((await call("live", end, sender)).status).toBe(204);
+  expect(JSON.parse(String(outbound.mock.lastCall?.[1].body)).aps.event).toBe("end");
 });

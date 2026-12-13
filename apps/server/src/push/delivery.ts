@@ -108,7 +108,7 @@ function compactActivity(snapshot: Extract<LiveSnapshot, { kind: "update" }>, ex
         .join(""),
       row.status,
     ]);
-  for (const limit of [80, 48, 32, 24, 16]) {
+  for (const limit of [80, 48, 32, 24, 16, 12, 10]) {
     const bytes = encode(compact(limit));
     if (bytes.length <= activitySize) return bytes;
   }

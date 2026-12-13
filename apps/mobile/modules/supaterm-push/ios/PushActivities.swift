@@ -99,11 +99,13 @@ final class PushActivities {
             publish(card)
           }
         }
-        for await _ in card.pushTokenUpdates {
+        var token = card.pushToken
+        if token != nil { SupatermPushSubscriber.module?.sendEvent("onActivityToken", [:]) }
+        for await next in card.pushTokenUpdates {
           guard !Task.isCancelled else { return }
-          for (id, _) in (try? ActivityRecord.all(channel: card.attributes.channel)) ?? [] {
-            SupatermPushSubscriber.module?.sendEvent("onActivityToken", ["keyId": id])
-          }
+          guard token != next else { continue }
+          token = next
+          SupatermPushSubscriber.module?.sendEvent("onActivityToken", [:])
         }
       }
       observer = (card.id, task)

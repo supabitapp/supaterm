@@ -158,11 +158,7 @@ function LiveActivity({ id, keyId }: { id: EnvironmentId; keyId: string }) {
       }
     });
     const listener =
-      Platform.OS === "ios"
-        ? native?.addListener("onActivityToken", (event) => {
-            if (event.keyId === keyId) sync();
-          })
-        : undefined;
+      Platform.OS === "ios" ? native?.addListener("onActivityToken", sync) : undefined;
     return () => {
       current = false;
       latest = undefined;

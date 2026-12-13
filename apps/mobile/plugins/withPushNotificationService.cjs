@@ -149,6 +149,12 @@ function withExtension(config, widget) {
   });
   config = withEntitlementsPlist(config, (modConfig) => {
     const entitlements = modConfig.modResults;
+    if (widget) {
+      const groups = entitlements["com.apple.security.application-groups"] ?? [];
+      entitlements["com.apple.security.application-groups"] = [
+        ...new Set([...groups, activityGroup]),
+      ];
+    }
     const keychainGroups = entitlements["keychain-access-groups"] ?? [];
     entitlements["keychain-access-groups"] = [
       ...(keychainGroups.length === 0 ? [appKeychainGroup] : keychainGroups),

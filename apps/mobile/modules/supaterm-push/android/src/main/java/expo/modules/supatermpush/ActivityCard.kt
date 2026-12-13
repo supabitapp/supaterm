@@ -17,7 +17,9 @@ import android.text.style.ForegroundColorSpan
 import android.text.style.StyleSpan
 import org.json.JSONObject
 
-internal class ActivitySnapshot(val alert: JSONObject, val metadata: JSONObject) {
+internal class ActivitySnapshot(alert: JSONObject, metadata: JSONObject) {
+  val run = alert.getString("run")
+  val revision = alert.getLong("revision")
   val expiresAt = alert.getLong("expiresAt") * 1000
   val waiting = alert.getInt("waiting")
   val active = waiting + alert.getInt("working")
@@ -52,7 +54,7 @@ internal class ActivityRow(val row: JSONObject, val metadata: JSONObject) {
 }
 
 internal class ActivityCard(snapshots: List<ActivitySnapshot>) {
-  val rows = snapshots.sortedByDescending { it.alert.getLong("revision") }
+  val rows = snapshots.sortedByDescending { it.revision }
     .flatMap { it.rows }.sortedBy { it.priority }.take(5)
   val hero = rows.first()
   val active = snapshots.sumOf { it.active }
@@ -153,9 +155,11 @@ internal fun Context.renderActivity(
     .setTimeoutAfter((lastExpiry - now).coerceAtLeast(1))
   if (ongoing) {
     builder.addThreadAction(hero.metadata, hero.status, tap)
-    builder.addAction(
-      Notification.Action.Builder(null, hero.metadata.getString("dismiss"), dismiss).build()
-    )
+    if (hero.metadata.has("dismiss")) {
+      builder.addAction(
+        Notification.Action.Builder(null, hero.metadata.getString("dismiss"), dismiss).build()
+      )
+    }
     if (Build.VERSION.SDK_INT >= 36 && manager.canPostPromotedNotifications()) {
       builder.setRequestPromotedOngoing(true).setShortCriticalText(hero.label.take(7))
     }
