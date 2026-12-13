@@ -19,6 +19,7 @@ import { CreatePairingLinkDialog } from "../settings/CreatePairingLinkDialog";
 import { PairingLinkCreatedDialog } from "../settings/PairingLinkCreatedDialog";
 import { isPublicRelayActive, usePublicRelayStatus } from "../settings/PublicRelaySettings";
 import {
+  invitationDetails,
   pairingMode,
   resolvePairingShareValue,
   type DeviceInvitation,
@@ -78,22 +79,7 @@ export function WelcomePhone({
                 <T>Scan with your phone camera to get Supaterm for iOS or Android.</T>
               </li>
               <li>
-                {isPublicRelayActive(config.settings, config.managedPolicy) ? (
-                  <>
-                    <T>Choose what your phone can access, then pair it in the app.</T>
-                    <div className="mt-2">
-                      <PhonePairing environmentId={environmentId} scopes={scopes} />
-                    </div>
-                  </>
-                ) : (
-                  <T>
-                    For direct pairing, add a device in{" "}
-                    <Link className="underline" to="/settings/access">
-                      Sharing &amp; access
-                    </Link>
-                    .
-                  </T>
-                )}
+                <PhonePairing environmentId={environmentId} config={config} scopes={scopes} />
               </li>
             </ol>
           </div>
@@ -105,19 +91,57 @@ export function WelcomePhone({
 
 function PhonePairing({
   environmentId,
+  config,
   scopes,
 }: {
   readonly environmentId: EnvironmentId;
+  readonly config: ServerConfig;
   readonly scopes: ReadonlyArray<AuthEnvironmentScope>;
+}) {
+  const enabled = isPublicRelayActive(config.settings, config.managedPolicy);
+  const mode = pairingMode(enabled, usePublicRelayStatus(enabled ? environmentId : null));
+  if (mode === "direct") {
+    return (
+      <T>
+        For direct pairing, add a device in{" "}
+        <Link className="underline" to="/settings/access">
+          Sharing &amp; access
+        </Link>
+        .
+      </T>
+    );
+  }
+  return (
+    <>
+      <T>Choose what your phone can access, then pair it in the app.</T>
+      <div className="mt-2">
+        <RelayInvitation
+          environmentId={environmentId}
+          mode={mode}
+          scopes={scopes}
+          directEndpoints={config.directEndpoints}
+        />
+      </div>
+    </>
+  );
+}
+
+function RelayInvitation({
+  environmentId,
+  mode,
+  scopes,
+  directEndpoints,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly mode: "words" | "relay";
+  readonly scopes: ReadonlyArray<AuthEnvironmentScope>;
+  readonly directEndpoints: ServerConfig["directEndpoints"];
 }) {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [invitation, setInvitation] = useState<DeviceInvitation | null>(null);
-  const mode = pairingMode(true, usePublicRelayStatus(environmentId));
   const access = useEnvironmentQuery(
     invitation ? authEnvironment.accessChanges({ environmentId, input: null }) : null,
   );
-  const snapshot =
-    access.data?.type === "snapshot" && !access.error ? access.data.payload : undefined;
 
   return (
     <>
@@ -132,22 +156,14 @@ function PhonePairing({
         <PairingLinkCreatedDialog
           key={invitation.id}
           finalFocus={triggerRef}
-          expiresAt={invitation.expiresAt}
-          listed={snapshot?.pairingLinks.some((link) => link.id === invitation.id)}
-          redeemed={
-            snapshot !== undefined &&
-            invitation.subject !== undefined &&
-            snapshot.clientSessions.some((client) => client.subject === invitation.subject)
-          }
-          result={
-            invitation.kind === "words"
-              ? { kind: "words", value: invitation.words, qrUrl: invitation.qrUrl }
-              : resolvePairingShareValue(invitation.credential, invitation.relay?.relayEndpoint, {
-                  environmentId,
-                  relayUrl: invitation.relay?.relayUrl,
-                  irohRelayUrls: invitation.relay?.irohRelayUrls,
-                })
-          }
+          {...invitationDetails(invitation, access, ({ credential, relay }) =>
+            resolvePairingShareValue(credential, relay?.relayEndpoint, {
+              environmentId,
+              relayUrl: relay?.relayUrl,
+              irohRelayUrls: relay?.irohRelayUrls,
+              routes: directEndpoints?.map((endpoint) => endpoint.httpBaseUrl),
+            }),
+          )}
           onClose={() => setInvitation(null)}
         />
       ) : null}
