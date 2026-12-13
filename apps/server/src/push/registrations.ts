@@ -14,7 +14,8 @@ const StoredRegistration = Schema.Struct({
 export type Registration = typeof StoredRegistration.Type;
 const document = Schema.fromJsonString(Schema.Array(StoredRegistration));
 const encode = Schema.encodeEffect(document);
-const decode = Schema.decodeUnknownEffect(document);
+const decodeRows = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Array(Schema.Unknown)));
+const decodeRow = Schema.decodeUnknownOption(StoredRegistration);
 const name = "mobile-push-v1";
 
 function same(a: Registration | undefined, b: Registration) {
@@ -27,21 +28,34 @@ export const makeRegistrations = Effect.gen(function* () {
   const secrets = yield* ServerSecretStore.ServerSecretStore;
   type Rows = ReadonlyMap<AuthSessionId, Registration>;
   const state = yield* SynchronizedRef.make<Rows | undefined>(undefined);
+  const persist = Effect.fn("MobilePush.persist")(function* (rows: Rows) {
+    const json = yield* encode([...rows.values()]);
+    yield* secrets.set(name, new TextEncoder().encode(json));
+  });
   const load = Effect.gen(function* () {
     const stored = yield* secrets.get(name);
     if (Option.isNone(stored)) return new Map<AuthSessionId, Registration>();
-    const rows = yield* decode(new TextDecoder().decode(stored.value));
-    return new Map(rows.map((row) => [row.sessionId, row]));
+    const entries = Option.getOrUndefined(decodeRows(new TextDecoder().decode(stored.value)));
+    const rows = new Map<AuthSessionId, Registration>();
+    for (const entry of entries ?? []) {
+      const row = decodeRow(entry);
+      if (Option.isSome(row)) rows.set(row.value.sessionId, row.value);
+    }
+    if (entries?.length !== rows.size) {
+      yield* secrets.set(`${name}-corrupt`, stored.value);
+      yield* persist(rows);
+      yield* Effect.logWarning("Recovered mobile push registrations from corrupt data", {
+        recovered: rows.size,
+      });
+    }
+    return rows;
   });
   const access = (change: (rows: Rows) => Rows) =>
     SynchronizedRef.modifyEffect(state, (cached) =>
       Effect.gen(function* () {
         const current = cached ?? (yield* load);
         const next = change(current);
-        if (next !== current) {
-          const json = yield* encode([...next.values()]);
-          yield* secrets.set(name, new TextEncoder().encode(json));
-        }
+        if (next !== current) yield* persist(next);
         return [next, next] as const;
       }),
     ).pipe(
