@@ -32,4 +32,6 @@ runs:
       env:
         EXPO_TOKEN: ${{ inputs.token }}
         MOBILE_ENVIRONMENT: ${{ inputs.environment }}
-      run: eas env:pull "$MOBILE_ENVIRONMENT" --non-interactive
+      run: |
+        eas env:pull "$MOBILE_ENVIRONMENT" --non-interactive
+        sed -n '/^SUPATERM_GOOGLE_SERVICES_JSON=/p' .env.local >> "$GITHUB_ENV"
