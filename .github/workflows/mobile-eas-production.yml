@@ -207,6 +207,7 @@ jobs:
         with:
           token: ${{ secrets.EXPO_TOKEN }}
           environment: production
+          platform: ${{ matrix.platform }}
           cache: false
       - id: config
         name: Resolve native fingerprint and app version
