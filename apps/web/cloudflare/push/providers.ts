@@ -235,7 +235,7 @@ export async function prepareDelivery(env: ProviderEnv, device: Device) {
           android: {
             priority: "challenge" in data ? "NORMAL" : "HIGH",
             ttl: ttl + "s",
-            restricted_package_name: provider.packageName,
+            restrictedPackageName: provider.packageName,
           },
         },
       });

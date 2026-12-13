@@ -107,13 +107,13 @@ it("forwards only the encrypted envelope and stops retries after revocation", as
   const { installation, grant, event } = await enroll();
   expect((await call("send", event, owner)).status).toBe(403);
   expect((await call("send", { ...event, expiresAt: 0 }, sender)).status).toBe(400);
-  expect(
-    (await call("send", { ...event, expiresAt: now + 301, title: "private" }, sender)).status,
-  ).toBe(204);
+  const request = { ...event, expiresAt: now + 330, title: "private" };
+  expect((await call("send", request, sender)).status).toBe(204);
   const headers = new Headers(outbound.mock.lastCall?.[1].headers);
   expect(headers.get("apns-expiration")).toBe(String(now + 300));
   expect(headers.get("apns-collapse-id")).toBe(event.eventId);
-  expect((await call("send", event, sender)).status).toBe(204);
+  vi.setSystemTime((now + 310) * 1000);
+  expect((await call("send", request, sender)).status).toBe(204);
   expect(outbound).toHaveBeenCalledTimes(2);
   expect(JSON.parse(String(outbound.mock.lastCall?.[1].body))).toEqual({
     aps: {
@@ -126,7 +126,7 @@ it("forwards only the encrypted envelope and stops retries after revocation", as
   });
   expect((await call("revoke", { installation, grant }, sender)).status).toBe(403);
   expect((await call("revoke", { installation, grant })).status).toBe(204);
-  expect((await call("send", event, sender)).status).toBe(403);
+  expect((await call("send", request, sender)).status).toBe(403);
 });
 
 it("rechecks grants after acquiring provider credentials", async () => {
@@ -147,6 +147,7 @@ it("retries temporary FCM failures and removes only explicitly unregistered toke
   expect((await call("send", event, sender)).status).toBe(503);
   const message = JSON.parse(String(outbound.mock.lastCall?.[1].body)).message;
   expect(message.notification).toBeUndefined();
+  expect(message.android.restrictedPackageName).toBe("com.supaterm.mobile.preview");
   expect(message.data).toEqual({ eventId: event.eventId, ciphertext });
   outbound.mockResolvedValueOnce(
     Response.json({ error: { details: [{ errorCode: "UNREGISTERED" }] } }, { status: 404 }),

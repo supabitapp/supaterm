@@ -346,17 +346,17 @@ export class PushInstallation {
     if (!active?.grants.includes(sender)) return status(403);
     const now = nowSeconds();
     if (op.expiresAt <= now || op.expiresAt > now + maxDeliveryAge + clockSkew) return status(400);
-    const expiresAt = Math.min(op.expiresAt, now + maxDeliveryAge);
+    const providerDeadline = Math.min(op.expiresAt, now + maxDeliveryAge);
     const push = await prepareDelivery(this.env, active.device);
     if (!push) return status(503);
     const current = this.live("registration");
     if (current?.generation !== active.generation || !current.grants.includes(sender))
       return status(403);
     const key = sender + ":" + op.eventId;
-    const lease = this.claim(sender, key, expiresAt);
+    const lease = this.claim(sender, key, providerDeadline);
     if (lease instanceof Response) return lease;
     const [result] = await Promise.all([
-      push({ eventId: op.eventId, ciphertext: op.ciphertext }, expiresAt),
+      push({ eventId: op.eventId, ciphertext: op.ciphertext }, providerDeadline),
       this.scheduleCleanup(),
     ]);
     const latest = this.live("registration");
@@ -371,7 +371,7 @@ export class PushInstallation {
       if (history && event) {
         if (result === "accepted") {
           event.state = "accepted";
-          event.expiresAt = expiresAt;
+          event.expiresAt = op.expiresAt;
         } else history.events = history.events.filter((entry) => entry !== event);
         kv.put("history", history);
       }
