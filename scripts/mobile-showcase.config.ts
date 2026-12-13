@@ -35,7 +35,7 @@ export interface ShowcaseIosDevice {
   readonly id: string;
   readonly platform: "ios";
   readonly simulator: string;
-  readonly simulatorDeviceType?: string;
+  readonly simulatorDeviceType: string;
   readonly frame: ShowcaseFrame;
   readonly appearance: ShowcaseAppearance;
   readonly theme: ShowcaseTheme;
@@ -176,7 +176,7 @@ const config: ShowcaseConfig = {
         width: fold === "closed" ? 1398 : 2853,
         height: fold === "closed" ? 2034 : 2007,
         minimumUploadCount: 1,
-        maximumUploadCount: 10,
+        maximumUploadCount: 5,
       },
     })),
     {

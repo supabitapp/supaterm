@@ -56,6 +56,7 @@ const config: ShowcaseConfig = {
       id: "phone",
       platform: "ios",
       simulator: "iPhone Test",
+      simulatorDeviceType: "com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro-Max",
       frame: "iphone",
       appearance: "dark",
       theme: "supaterm",

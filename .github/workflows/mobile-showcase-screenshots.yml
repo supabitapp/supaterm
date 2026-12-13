@@ -202,26 +202,23 @@ jobs:
           last=""
           stable=0
           for _ in $(seq 120); do
-            if runtimes="$(xcrun simctl runtime list -j)"; then
+            if runtimes="$(xcrun simctl runtime list -j)" && available="$(xcrun simctl list runtimes -j)"; then
               ios='[.[] | select(.platformIdentifier == "com.apple.platform.iphonesimulator")]'
-              current="$(jq -r "$ios"' | map("\(.version) \(.identifier) \(.state)") | sort | join(", ")' <<< "$runtimes")"
+              images="$(jq -r "$ios"' | map("\(.version) \(.identifier) \(.state)") | sort | join(", ")' <<< "$runtimes")"
               ready="$(jq -r "$ios"' | length > 0 and all(.state == "Ready")' <<< "$runtimes")"
+              compatible="$(jq -r --arg type "$DEVICE_TYPE" '
+                [.runtimes[] | select(.isAvailable and any(.supportedDeviceTypes[]?; .identifier == $type)) | .identifier]
+                | sort | join(", ")
+              ' <<< "$available")"
+              current="iOS images: ${images:-none}. CoreSimulator for $DEVICE_TYPE: ${compatible:-none}"
               if [ "$current" != "$last" ]; then
-                echo "$(date -u +%H:%M:%S) iOS runtimes: ${current:-none}"
+                echo "$(date -u +%H:%M:%S) $current"
                 last="$current"
                 stable=0
-              elif [ "$ready" = true ]; then
+              elif [ "$ready" = true ] && [ -n "$compatible" ]; then
                 stable=$((stable + 1))
                 if [ "$stable" -ge 12 ]; then
-                  if available="$(xcrun simctl list runtimes -j)"; then
-                    if jq -e --arg type "$DEVICE_TYPE" '
-                      any(.runtimes[]; .isAvailable and any(.supportedDeviceTypes[]?; .identifier == $type))
-                    ' <<< "$available" >/dev/null; then
-                      exit 0
-                    fi
-                    echo "CoreSimulator has no available runtime for $DEVICE_TYPE"
-                    jq -c '.runtimes[] | {identifier, isAvailable, availabilityError}' <<< "$available"
-                  fi
+                  exit 0
                 fi
               fi
             else
@@ -230,6 +227,7 @@ jobs:
             sleep 5
           done
           xcrun simctl runtime list
+          xcrun simctl list runtimes
           exit 1
 
       - name: Download iOS showcase app
@@ -248,14 +246,6 @@ jobs:
         env:
           SHOWCASE_DEVICE: ${{ matrix.device }}
         run: pnpm screenshots:mobile --platform ios --appearance "$SHOWCASE_APPEARANCE" --theme "$SHOWCASE_THEME" --device "$SHOWCASE_DEVICE" --skip-build
-
-      - name: Report simulator hinge read failures
-        if: failure() && startsWith(matrix.device, 'iphone-duo-')
-        run: |
-          for record in "$HOME"/.agent-device/sessions/*/request-records/*.ndjson; do
-            [ -f "$record" ] || continue
-            jq -c '.. | objects | .hingeReadFailure? // empty' "$record"
-          done
 
       - name: Upload iOS screenshots
         if: always()

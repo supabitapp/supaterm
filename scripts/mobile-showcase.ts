@@ -9,6 +9,7 @@ import * as NodePath from "node:path";
 import * as NodeSqlite from "node:sqlite";
 import * as NodeProcess from "node:process";
 import * as NodeURL from "node:url";
+import * as NodeUtil from "node:util";
 
 import type { Browser } from "playwright-core";
 import { PNG } from "pngjs";
@@ -539,22 +540,20 @@ async function runCommand(
   });
 }
 
+const execFile = NodeUtil.promisify(NodeChildProcess.execFile);
+
 async function commandOutput(
   command: string,
   args: ReadonlyArray<string>,
   options: NodeChildProcess.ExecFileOptions = {},
 ): Promise<string> {
-  return await new Promise<string>((resolve, reject) => {
-    NodeChildProcess.execFile(
-      command,
-      [...args],
-      { cwd: REPO_ROOT, encoding: "utf8", maxBuffer: 10 * 1024 * 1024, ...options },
-      (error, stdout) => {
-        if (error) reject(error);
-        else resolve(String(stdout));
-      },
-    );
+  const { stdout } = await execFile(command, args, {
+    cwd: REPO_ROOT,
+    maxBuffer: 10 * 1024 * 1024,
+    ...options,
+    encoding: "utf8",
   });
+  return stdout;
 }
 
 function delay(milliseconds: number): Promise<void> {
@@ -939,11 +938,6 @@ async function ensureIosSimulator(device: ShowcaseIosDevice): Promise<{
 }> {
   const existing = await findIosSimulator(device.simulator);
   if (existing) return { simulator: existing, createdByRunner: false };
-  if (!device.simulatorDeviceType) {
-    throw new Error(
-      `iOS simulator '${device.simulator}' is not installed and has no simulatorDeviceType configured.`,
-    );
-  }
   const udid = (
     await commandOutput("xcrun", ["simctl", "create", device.simulator, device.simulatorDeviceType])
   ).trim();
@@ -1095,6 +1089,38 @@ async function waitForIosShowcaseScene(
   throw new Error(`iOS showcase scene '${scene}' did not render within ${timeoutMs}ms.`);
 }
 
+async function setIosFoldPose(udid: string, pose: NonNullable<ShowcaseIosDevice["fold"]>) {
+  const command =
+    NodeProcess.env.AGENT_DEVICE_PATH ??
+    NodePath.join(REPO_ROOT, "scripts/node_modules/.bin/agent-device");
+  const target = ["--platform", "ios", "--udid", udid, "--session", `showcase-${udid}`];
+  // agent-device reads the panel table with a 5s devicectl timeout, which a cold CoreDevice misses.
+  await runCommand("xcrun", ["devicectl", "device", "info", "displays", "--device", udid], {
+    timeout: 120_000,
+  });
+  await runCommand(command, ["open", ...target]);
+  try {
+    const fold = ["fold", pose, ...target, "--json"];
+    await commandOutput(command, fold).catch(async (error: unknown) => {
+      if (
+        !(error instanceof Error) ||
+        !("stdout" in error) ||
+        typeof error.stdout !== "string" ||
+        !error.stdout
+      ) {
+        throw error;
+      }
+      NodeProcess.stderr.write(error.stdout);
+      const result = JSON.parse(error.stdout) as { error?: { details?: { reason?: string } } };
+      if (result.error?.details?.reason !== "fold-pose-dispatched-unverified") throw error;
+      NodeProcess.stderr.write(`Retrying the ${pose} pose once.\n`);
+      await runCommand(command, fold);
+    });
+  } finally {
+    await runCommand(command, ["close", ...target]);
+  }
+}
+
 async function captureIos(
   capture: ShowcaseCapture & { readonly device: ShowcaseIosDevice },
   appPath: string | null,
@@ -1116,43 +1142,7 @@ async function captureIos(
   if (capture.device.orientation === "landscape") {
     await ensureIosFullScreenAppsMode(simulator.udid);
   }
-  if (capture.device.fold) {
-    const command =
-      NodeProcess.env.AGENT_DEVICE_PATH ??
-      NodePath.join(REPO_ROOT, "scripts/node_modules/.bin/agent-device");
-    const target = [
-      "--platform",
-      "ios",
-      "--udid",
-      simulator.udid,
-      "--session",
-      `showcase-${simulator.udid}`,
-    ];
-    // agent-device reads the panel table with a 5s devicectl timeout, which a cold CoreDevice misses.
-    await runCommand(
-      "xcrun",
-      ["devicectl", "device", "info", "displays", "--device", simulator.udid],
-      { timeout: 120_000 },
-    );
-    await runCommand(command, ["open", ...target]);
-    try {
-      const fold = ["fold", capture.device.fold, ...target];
-      await commandOutput(command, fold).catch(async (error: unknown) => {
-        if (
-          !(error instanceof Error) ||
-          !error.message.includes("first hinge-angle read returned no sample")
-        ) {
-          throw error;
-        }
-        NodeProcess.stderr.write(
-          `${error.message}\nRetrying the ${capture.device.fold} pose once.\n`,
-        );
-        await runCommand(command, fold);
-      });
-    } finally {
-      await runCommand(command, ["close", ...target]);
-    }
-  }
+  if (capture.device.fold) await setIosFoldPose(simulator.udid, capture.device.fold);
   await normalizeIosSimulator(capture.appearance, simulator.udid);
   if (appPath) {
     await runCommand("xcrun", ["simctl", "uninstall", simulator.udid, ANDROID_PACKAGE]).catch(
