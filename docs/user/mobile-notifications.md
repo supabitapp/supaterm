@@ -4,13 +4,13 @@ Get an alert on your phone when an agent finishes, fails, needs approval, or ask
 
 ## Set up notifications
 
-1. [Pair your phone](./remote-access.md#pair-through-the-encrypted-relay) with a running Supaterm host. Choose **Full access**, **Read only**, or custom permissions with **View environment**. Keep the host running and online.
+1. [Pair your phone](./remote-access.md#pair-through-the-encrypted-relay) with the computer running Supaterm. Choose **Full access**, **Read only**, or custom permissions with **View environment**. Keep Supaterm running on that computer or use the [background service](./background-service.md).
 2. On your phone, open **Settings → Notifications** and turn on **Device notifications**. Allow notifications when prompted and keep Supaterm open until setup finishes. Android requires Google Play services.
-3. Tap **Send test notification**. Look for **Notifications are working** on your phone.
+3. Use **Send test notification** to test delivery from a connected environment. Look for **Notifications are working** on your phone.
 
-Set this up once per phone. Each compatible environment enrolls when it connects, including ones you pair later.
+Set this up once per phone. Notifications apply to all compatible environments, including those you pair later.
 
-Turn on **Only when a thread needs you** to skip successful runs and keep approvals, questions, and failures. Each host picks up changes when it connects. Supaterm skips banners for the thread you’re viewing on this phone.
+Turn on **Only when a thread needs you** to skip successful runs and keep approvals, questions, and failures. Each environment picks up changes when it connects. Supaterm skips banners for the thread you’re viewing on this phone.
 
 ## Live updates and widgets
 
@@ -22,12 +22,12 @@ Live updates show one lock screen card per environment. Requests come first, fol
 
 ## If alerts don’t arrive
 
-Use the preview or production app. If you see **Open settings**, allow notifications there, then return to Supaterm and check that **Device notifications** is on.
+If you see **Open settings**, allow notifications there, then return to Supaterm and check that **Device notifications** is on.
 
-If a host appears under **Retry setup**, tap it to try again. If no host is available, check that it’s online, up to date, and connected with permission to view threads.
+If an environment is listed under **Retry setup**, tap **Retry setup**. If none are available, check that the computer is online, Supaterm is up to date, and your phone has **View environment** access.
 
 ## Privacy and turning off notifications
 
-Your host encrypts thread names, projects, and models for your phone. Delivery services see routing and timing, including when live updates end. Lock screen previews can reveal decrypted details. If decryption fails, iOS may show a generic alert.
+Each environment encrypts thread names, projects, and models for your phone. Delivery services see routing and timing, including when live updates end. Lock screen previews can reveal decrypted details. If decryption fails, iOS may show a generic alert.
 
-Turn off **Device notifications** to stop alerts on this phone. If offline, reopen Supaterm when connected to finish turning off delivery. To disconnect from one host entirely, revoke the phone under **Settings → Sharing & access → Authorized clients** on that host.
+Turn off **Device notifications** to stop alerts on this phone. If offline, reopen Supaterm when connected to finish turning off delivery. To disconnect your phone from one environment entirely, revoke its access under **Settings → Sharing & access → Authorized clients** on that computer.

@@ -35,9 +35,7 @@ Environments use their machine's name. To rename one on every device, choose **R
 
 ## Get thread notifications on your phone
 
-In a preview or production build, open **Settings → Notifications** and turn on **Device notifications**. Allow notifications and keep the app open during setup. Each paired environment that supports notifications enrolls when it connects, including environments you pair later. Under **Send test notification**, tap an environment to test delivery from that machine.
-
-See [Mobile notifications](./mobile-notifications.md) to choose which alerts you get, follow work on the lock screen, or troubleshoot delivery.
+After pairing, see [Mobile notifications](./mobile-notifications.md) to turn on alerts, test delivery, and follow work on the lock screen.
 
 ## Pair over a LAN or private network
 
