@@ -82,8 +82,8 @@ export function WelcomePhone({
             >
               <QRCodeSvg
                 value={mobileDownloadUrl}
+                variant="brand"
                 size={116}
-                level="M"
                 marginSize={4}
                 title={downloadLabel}
               />
