@@ -86,7 +86,7 @@ import {
   useHardwareKeyboardCommand,
 } from "../keyboard/hardwareKeyboardCommands";
 import { resolveProjectThreadCreationBranch } from "./projectThreadCreationValidation";
-import { resolveDraftProjectSelection } from "./new-task-project-selection";
+import { draftProjectScope, resolveDraftProjectSelection } from "./new-task-project-selection";
 import {
   resolveNewTaskBranchLabel,
   resolveNewTaskWorkspaceLabel,
@@ -186,17 +186,6 @@ export function NewTaskDraftScreen(props: {
   const currentRoute = useRoute();
   const { getShare, isLoading: isIncomingShareInboxLoading } = useIncomingShare();
   const { flowKey, projectScopes, selectedProject, selectedProjectKey, setProject } = flow;
-  const selectedProjectLabel = (() => {
-    if (!selectedProject) return null;
-    const scope = projectScopes.find((candidate) =>
-      candidate.projectRefs.some(
-        (ref) =>
-          ref.environmentId === selectedProject.environmentId &&
-          ref.projectId === selectedProject.id,
-      ),
-    );
-    return scope?.title ?? selectedProject.title;
-  })();
   const { onReconnectEnvironment } = useRemoteConnections();
   const environmentRuntime = useRemoteEnvironmentRuntime(selectedProject?.environmentId ?? null);
   const connectionState = environmentRuntime?.connectionState ?? "offline";
@@ -770,7 +759,7 @@ export function NewTaskDraftScreen(props: {
     }
     promptInputRef.current?.blur();
     void KeyboardController.dismiss({ animated: true });
-    navigation.navigate("NewTaskProject", { incomingShareId: props.incomingShareId });
+    navigation.navigate("DraftProjectSheet", { incomingShareId: props.incomingShareId });
   };
   const openContextPicker = (
     routeName: "NewTaskBranch" | "NewTaskEnvironment" | "NewTaskRepositories",
@@ -800,6 +789,8 @@ export function NewTaskDraftScreen(props: {
       <T>The shared content is no longer in the inbox. You can continue editing this task draft.</T>
     </Text>
   ) : null;
+  const selectedProjectLabel =
+    draftProjectScope(projectScopes, selectedProject)?.title ?? selectedProject.title;
   const headingParts = gt`What should we build in ${{ project: HEADING_PROJECT_SLOT }}?`.split(
     HEADING_PROJECT_SLOT,
   );
@@ -817,7 +808,6 @@ export function NewTaskDraftScreen(props: {
         <ComposerInlineControl
           accessibilityHint={gt`Opens the project picker`}
           accessibilityLabel={gt`No project`}
-          chevronDirection="right"
           disabled={isComposerInteractionLocked}
           icon="folder"
           label={gt`No project`}
@@ -835,17 +825,15 @@ export function NewTaskDraftScreen(props: {
         </Text>
         <Pressable
           accessibilityHint={gt`Opens the project picker`}
-          accessibilityLabel={selectedProjectLabel ?? selectedProject.title}
+          accessibilityLabel={selectedProjectLabel}
           accessibilityRole="button"
           disabled={isComposerInteractionLocked}
           onPress={chooseProject}
-          className="max-w-full active:opacity-65"
+          className="-my-2 max-w-full py-2 active:opacity-65"
         >
           <Text className="text-center text-2xl font-supaterm-medium tracking-tight text-foreground">
             {headingLead}
-            <Text className="font-supaterm-medium underline">
-              {selectedProjectLabel ?? selectedProject.title}
-            </Text>
+            <Text className="font-supaterm-medium underline">{selectedProjectLabel}</Text>
             {headingAfter}
           </Text>
         </Pressable>
@@ -892,16 +880,13 @@ export function NewTaskDraftScreen(props: {
       </NativeScrollEdgeEffectsContext>
     );
 
-  const contextProjectLabel = flow.isScratchDraft
-    ? gt`No project`
-    : (selectedProjectLabel ?? selectedProject.title);
+  const contextProjectLabel = flow.isScratchDraft ? gt`No project` : selectedProjectLabel;
   const contextControls = (
     <View className="flex-row items-center gap-1 px-2">
       <View className="min-w-0 shrink">
         <ComposerInlineControl
           accessibilityHint={gt`Opens the project picker`}
           accessibilityLabel={gt`Project: ${{ project: contextProjectLabel }}`}
-          chevronDirection="right"
           disabled={isComposerInteractionLocked}
           icon="folder"
           label={contextProjectLabel}

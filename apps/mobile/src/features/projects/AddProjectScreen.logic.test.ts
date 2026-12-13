@@ -63,7 +63,8 @@ describe("chooserDraftKey", () => {
   const readFlowDraftKey = (flowKey: string) => flowDraftKeys.get(flowKey) ?? null;
 
   it("picks the added project for the draft whose chooser opened Add project", () => {
-    expect(chooserDraftKey([home, draftRoute, chooser, ...addProject], readFlowDraftKey)).toBe(
+    const sheet = { key: "sheet", name: "DraftProjectSheet" };
+    expect(chooserDraftKey([home, draftRoute, sheet, ...addProject], readFlowDraftKey)).toBe(
       "new-task:typed",
     );
     const savedChooser = { ...chooser, params: { draftId: "new-task:saved" } };

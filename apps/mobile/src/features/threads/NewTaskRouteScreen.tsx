@@ -41,6 +41,7 @@ import { resolveNewTaskProjectEmptyState } from "../home/workspace-empty-state";
 import { useIncomingShare } from "../sharing/IncomingShareProvider";
 import { useServedNewTaskFlow } from "./new-task-flow-provider";
 import {
+  draftProjectScope,
   filterProjectScopes,
   getProjectScopeSelectionTarget,
   resolveNewTaskScratchOption,
@@ -63,6 +64,7 @@ type NewTaskRouteParams = {
 };
 
 function NewTaskHeader(props: {
+  readonly sheet: boolean;
   readonly title: string;
   readonly subtitle: string | null;
   readonly canAddProject: boolean;
@@ -81,7 +83,7 @@ function NewTaskHeader(props: {
         title={props.title}
         subtitle={props.subtitle ?? undefined}
         hideBottomBorder
-        onBack={goBack}
+        {...(props.sheet ? { onClose: goBack } : { onBack: goBack })}
         actions={
           props.canAddProject
             ? [
@@ -103,12 +105,41 @@ function NewTaskHeader(props: {
   );
 }
 
-export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRouteParams | undefined>) {
+export function DraftProjectSheet({
+  route,
+}: StaticScreenProps<Pick<NewTaskRouteParams, "incomingShareId">>) {
+  return <NewTaskRouteScreen route={route} sheet />;
+}
+
+function projectAccessory(selected: boolean | undefined) {
+  if (selected === undefined) {
+    return Platform.OS === "android" ? undefined : (
+      <SymbolView
+        name="chevron.right"
+        size={14}
+        tintColorClassName="accent-chevron"
+        type="monochrome"
+      />
+    );
+  }
+  return selected ? (
+    <SymbolView name="checkmark" size={18} tintColorClassName="accent-icon" weight="semibold" />
+  ) : null;
+}
+
+export function NewTaskRouteScreen({
+  route,
+  sheet = false,
+}: StaticScreenProps<NewTaskRouteParams | undefined> & { readonly sheet?: boolean }) {
   const messages = useMessages();
   const gt = useGT();
   const projects = useProjects();
   const [searchText, setSearchText] = useState("");
-  const { projectScopes, selectedEnvironmentId, setProject } = useServedNewTaskFlow();
+  const { projectScopes, selectedEnvironmentId, selectedProject, isScratchDraft, setProject } =
+    useServedNewTaskFlow();
+  const selectedProjectScope =
+    sheet && selectedProject ? draftProjectScope(projectScopes, selectedProject) : null;
+  const scratchSelected = sheet ? isScratchDraft : undefined;
   const { state: catalogState } = useWorkspaceState();
   const navigation = useNavigation();
   const selectDetail = useSelectWorkspaceDetail();
@@ -252,6 +283,10 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
   }
 
   async function startScratch(): Promise<void> {
+    if (scratchSelected) {
+      navigation.goBack();
+      return;
+    }
     if (!canStartScratch || !scratchOption || pendingScratchRef.current) return;
     const environmentId = scratchOption.environmentId;
     const request = new AbortController();
@@ -310,6 +345,7 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
   return (
     <View collapsable={false} className="flex-1 bg-sheet">
       <NewTaskHeader
+        sheet={sheet}
         title={screenTitle}
         subtitle={incomingShareSubtitle}
         canAddProject={hasReadyEnvironment}
@@ -340,6 +376,8 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
                 <NavigationRow
                   className="bg-grouped-card"
                   title={gt`No project`}
+                  accessibilityState={{ selected: scratchSelected }}
+                  trailing={projectAccessory(scratchSelected)}
                   subtitle={gt`Start a task without a project`}
                   disabled={!canStartScratch}
                   onPress={() => void startScratch()}
@@ -358,6 +396,7 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={gt`No project`}
+                  accessibilityState={{ selected: scratchSelected }}
                   disabled={!canStartScratch}
                   onPress={() => void startScratch()}
                   className={cn(
@@ -381,12 +420,7 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
                       <T>Start a task without a project</T>
                     </Text>
                   </View>
-                  <SymbolView
-                    name="chevron.right"
-                    size={14}
-                    tintColorClassName="accent-chevron"
-                    type="monochrome"
-                  />
+                  {projectAccessory(scratchSelected)}
                 </Pressable>
               </View>
             )
@@ -479,18 +513,24 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
               }
             >
               {visibleScopes.map((scope, scopeIndex) => {
+                const selected = sheet ? scope === selectedProjectScope : undefined;
                 const hasMultipleProjects = scope.projects.length > 1;
                 const selectionTarget = getProjectScopeSelectionTarget(
                   scope,
                   selectedEnvironmentId,
                   connectedEnvironmentIds,
                 );
+                const onPress = selected
+                  ? () => navigation.goBack()
+                  : () => chooseProject(selectionTarget);
                 if (Platform.OS === "android") {
                   return (
                     <NavigationRow
                       className="bg-grouped-card"
                       key={scope.key}
                       title={scope.title}
+                      accessibilityState={{ selected }}
+                      trailing={projectAccessory(selected)}
                       subtitle={
                         hasMultipleProjects
                           ? gt`${plural(
@@ -504,7 +544,7 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
                       subtitleNumberOfLines={1}
                       subtitleEllipsizeMode="middle"
                       disabled={reservedDestinationProject !== null}
-                      onPress={() => chooseProject(selectionTarget)}
+                      onPress={onPress}
                       leading={
                         <ProjectFavicon
                           environmentId={scope.representative.environmentId}
@@ -530,8 +570,9 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
                     <Pressable
                       accessibilityRole="button"
                       accessibilityLabel={scope.title}
+                      accessibilityState={{ selected }}
                       disabled={reservedDestinationProject !== null}
-                      onPress={() => chooseProject(selectionTarget)}
+                      onPress={onPress}
                       className="flex-row items-center gap-3 bg-grouped-card px-4 py-3.5"
                     >
                       <View className="h-7 w-7 items-center justify-center">
@@ -567,12 +608,7 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
                             : selectionTarget.workspaceRoot}
                         </Text>
                       </View>
-                      <SymbolView
-                        name="chevron.right"
-                        size={14}
-                        tintColorClassName="accent-chevron"
-                        type="monochrome"
-                      />
+                      {projectAccessory(selected)}
                     </Pressable>
                   </View>
                 );
