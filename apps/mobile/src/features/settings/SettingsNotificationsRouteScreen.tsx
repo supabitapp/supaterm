@@ -22,7 +22,12 @@ import {
   testPush,
 } from "../push/mobilePush";
 import { eligiblePushHosts } from "../push/PushCoordinator";
-import { activePushHosts, pushPreferences, supportsLiveActivity } from "../push/subscriptions";
+import {
+  activePushHosts,
+  pushPreferences,
+  supportsLiveActivity,
+  type PushPreferences,
+} from "../push/subscriptions";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
 import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
@@ -31,7 +36,7 @@ export function SettingsNotificationsRouteScreen() {
   const gt = useGT();
   const insets = useSafeAreaInsets();
   const preferences = useAtomValue(pushPreferences);
-  const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<Partial<PushPreferences> | null>(null);
   const [feedback, setFeedback] = useState<string>();
   const [blocked, setBlocked] = useState(false);
   const [liveBlocked, setLiveBlocked] = useState(false);
@@ -43,7 +48,8 @@ export function SettingsNotificationsRouteScreen() {
       ? gt`Agent Live Updates`
       : gt`Ongoing agent activity`;
   const enabled = preferences?.enabled === true;
-  const disabled = !gateway || !preferences || busy;
+  const values = { ...preferences, ...pending };
+  const disabled = !gateway || !preferences || pending !== null;
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- permissions can change in system settings while this screen is open
   useEffect(() => {
     if (!gateway || !native) return;
@@ -76,16 +82,26 @@ export function SettingsNotificationsRouteScreen() {
     };
   }, [enabled, blocked]);
 
-  async function run(task: () => Promise<unknown>) {
-    setBusy(true);
+  async function run(task: () => Promise<unknown>, changes: Partial<PushPreferences> = {}) {
+    setPending(changes);
     setFeedback(undefined);
     try {
       await task();
     } catch {
       setFeedback(gt`Check your connection and notification permissions, then try again.`);
     }
-    setBusy(false);
+    setPending(null);
   }
+  const save = (changes: Partial<PushPreferences>) =>
+    run(async () => {
+      if (changes.enabled) {
+        const granted = await notificationsAllowed("request");
+        setBlocked(!granted);
+        if (!granted) return;
+      }
+      await setPushPreferences(changes);
+      if (changes.enabled === false) setBlocked(false);
+    }, changes);
   const liveSettings = () =>
     native?.openLiveUpdateSettings().catch(() => Linking.openSettings()) ?? Linking.openSettings();
   return (
@@ -107,18 +123,8 @@ export function SettingsNotificationsRouteScreen() {
                 : gt`Available in preview and production builds`
             }
             disabled={disabled}
-            value={enabled}
-            onValueChange={(value) =>
-              void run(async () => {
-                if (value) {
-                  const granted = await notificationsAllowed("request");
-                  setBlocked(!granted);
-                  if (!granted) return;
-                }
-                await setPushPreferences({ enabled: value });
-                if (!value) setBlocked(false);
-              })
-            }
+            value={values.enabled === true}
+            onValueChange={(enabled) => void save({ enabled })}
           />
           {blocked ? (
             <ListActionRow
@@ -133,8 +139,8 @@ export function SettingsNotificationsRouteScreen() {
             label={gt`Only when a thread needs you`}
             subtitle={gt`Approvals, questions and failures. Finished turns stay quiet.`}
             disabled={disabled || !enabled || blocked}
-            value={preferences?.onlyWhenNeeded === true}
-            onValueChange={(value) => void run(() => setPushPreferences({ onlyWhenNeeded: value }))}
+            value={values.onlyWhenNeeded === true}
+            onValueChange={(value) => void save({ onlyWhenNeeded: value })}
           />
           {supportsLiveActivity ? (
             <SettingsSwitchRow
@@ -146,8 +152,8 @@ export function SettingsNotificationsRouteScreen() {
                   : gt`Follow active threads in a silent notification on your lock screen.`
               }
               disabled={disabled || !enabled || blocked || (liveBlocked && !preferences?.live)}
-              value={preferences?.live === true}
-              onValueChange={(live) => void run(() => setPushPreferences({ live }))}
+              value={values.live === true}
+              onValueChange={(live) => void save({ live })}
             />
           ) : null}
           {enabled && !blocked && liveBlocked ? (
