@@ -4,8 +4,8 @@ import { sha256 } from "@noble/hashes/sha2.js";
 import { decodeBase64, encodeBase64 } from "./relay/protocol.ts";
 
 export const pushGateways = {
-  preview: "https://supaterm-push-staging.pino.workers.dev",
-  production: "https://supaterm-push.pino.workers.dev",
+  preview: "https://push-staging.supaterm.com",
+  production: "https://push.supaterm.com",
 };
 
 const utf8 = new TextEncoder();

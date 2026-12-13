@@ -18,6 +18,7 @@ For staging, run
 ```sh
 config=apps/web/cloudflare/push/wrangler.json
 vp dlx wrangler@4.147.0 deploy --config "$config" --env ""
+curl -i https://push-staging.supaterm.com/health
 curl -i https://supaterm-push-staging.pino.workers.dev/health
 ```
 
@@ -26,10 +27,13 @@ For production, run
 ```sh
 config=apps/web/cloudflare/push/wrangler.json
 vp dlx wrangler@4.147.0 deploy --config "$config" --env production
+curl -i https://push.supaterm.com/health
 curl -i https://supaterm-push.pino.workers.dev/health
 ```
 
-A 204 confirms liveness only. Enrollment returns 503 for each platform until its credentials are configured. Run `vp dlx wrangler@4.147.0 secret put NAME --config "$config"` with the target’s `--env` argument above and the following secret names. Supply values through stdin. Keep each app ID, signing profile and provider project aligned.
+Both URLs should return 204. This confirms liveness only. Keep `workers_dev` enabled while supported app or server builds use the original Worker URLs. Both hostnames for each environment reach the same Worker and share registrations.
+
+Enrollment returns 503 for each platform until its credentials are configured. Run `vp dlx wrangler@4.147.0 secret put NAME --config "$config"` with the target’s `--env` argument above and the following secret names. Supply values through stdin. Keep each app ID, signing profile and provider project aligned.
 
 - For iOS, set `APNS_TEAM_ID`, `APNS_KEY_ID` and `APNS_KEY` (the entire PKCS#8 PEM for a key restricted to the selected topic). Both distribution profiles use the production APNs endpoint. For development-signed builds use a separate Worker and sandbox APNs.
 - For Android, set `FCM_SERVICE_ACCOUNT` to the service account JSON with only the permission to send to the matching Firebase project. Enable the FCM HTTP v1 API.
