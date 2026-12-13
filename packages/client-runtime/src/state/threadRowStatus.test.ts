@@ -176,6 +176,18 @@ describe("resolveThreadRowStatus", () => {
     expect(resolveThreadRowStatus(thread)).toBe("ready");
     expect(hasLiveActivity(thread.source, 0)).toBe(true);
     expect(threadActivityStatus(thread.source)).toBe("waiting");
+    const done = { ...thread.source, doneOverride: "done" as const };
+    expect(hasLiveActivity(done, 0)).toBe(false);
+    expect(threadActivityStatus(done)).toBeNull();
+    expect(
+      hasLiveActivity(
+        {
+          ...done,
+          pendingBackgroundTasks: [{ taskId: "tail", kind: "monitor", awaited: true }],
+        },
+        0,
+      ),
+    ).toBe(true);
   });
 
   it.each([

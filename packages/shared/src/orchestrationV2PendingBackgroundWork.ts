@@ -514,11 +514,11 @@ export function threadActivityStatus(thread: OrchestrationV2ThreadShell) {
     isOrchestrationV2RunInProgress(thread.activityRunStatus ?? thread.status)
   )
     return "working";
+  if (thread.status === "completed" && threadWaitsForBackgroundWork(thread)) return "waiting";
+  if (thread.doneOverride === "done") return null;
   if (thread.status === "failed") return "failed";
   if (thread.status !== "completed" || thread.latestRunStopRequested) return null;
-  return threadWaitsForBackgroundWork(thread) || monitorHoldsWakeCompletion(thread)
-    ? "waiting"
-    : "completed";
+  return monitorHoldsWakeCompletion(thread) ? "waiting" : "completed";
 }
 
 export function liveActivityStatus(thread: OrchestrationV2ThreadShell, now: number) {

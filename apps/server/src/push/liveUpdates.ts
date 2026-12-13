@@ -33,6 +33,8 @@ const changes = new Set([
   "thread.archived",
   "thread.unarchived",
   "thread.deleted",
+  "thread.marked-done",
+  "thread.reopened",
   "thread.snoozed",
   "thread.unsnoozed",
   "thread.metadata-updated",
