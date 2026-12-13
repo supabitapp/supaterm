@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
-import gateway, { PushInstallation } from "./index";
+import gateway, { PushInstallation, PushProviderTokens } from "./index";
 import { digest } from "./providers";
 
 const owner = "o".repeat(43);
@@ -40,7 +40,11 @@ function fixture() {
   const limit = async () => ({ success: true });
   const env = {
     ...providers,
-    PHONES: { getByName: () => phone },
+    PHONES: {
+      idFromName: () => "b".repeat(64),
+      idFromString: (id: string) => id,
+      get: () => phone,
+    },
     REQUESTS: { limit },
     ENROLLMENTS: { limit },
   };
@@ -138,4 +142,36 @@ it("retries temporary FCM failures and removes only explicitly unregistered toke
   );
   expect((await call("send", event, sender)).status).toBe(410);
   expect((await call("send", event, sender)).status).toBe(403);
+});
+
+it("shares an APNs bearer until the signing window expires", async () => {
+  vi.useFakeTimers({ now: now * 1000, toFake: ["Date"] });
+  const keys = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, [
+    "sign",
+    "verify",
+  ]);
+  const bytes = new Uint8Array(await crypto.subtle.exportKey("pkcs8", keys.privateKey));
+  const values = new Map<string, { value: string; expiresAt: number }>();
+  const state = {
+    storage: {
+      get: async (key: string) => values.get(key),
+      put: async (key: string, value: { value: string; expiresAt: number }) =>
+        void values.set(key, value),
+    },
+    blockConcurrencyWhile: <T>(operation: () => Promise<T>) => operation(),
+  };
+  const issue = async () => {
+    const issuer = new PushProviderTokens(state, {
+      APNS_KEY: btoa(String.fromCharCode(...bytes)),
+      APNS_KEY_ID: "test",
+      APNS_TEAM_ID: "test",
+    });
+    const response = await issuer.fetch(new Request("https://internal/ios"));
+    expect(response.status).toBe(200);
+    return response.text();
+  };
+  const first = await issue();
+  expect(await issue()).toBe(first);
+  vi.setSystemTime((now + 45 * 60) * 1000);
+  expect(await issue()).not.toBe(first);
 });

@@ -2,8 +2,16 @@ import { base64url, configured, deliver, digest, type Device, type ProviderEnv }
 
 export { PushProviderTokens } from "./providers";
 
+interface PhoneId {
+  toString(): string;
+}
+
 interface Env extends ProviderEnv {
-  PHONES: { getByName(name: string): { fetch(request: Request): Promise<Response> } };
+  PHONES: {
+    idFromName(name: string): PhoneId;
+    idFromString(id: string): PhoneId;
+    get(id: PhoneId): { fetch(request: Request): Promise<Response> };
+  };
   REQUESTS: Limiter;
   ENROLLMENTS: Limiter;
 }
@@ -40,7 +48,11 @@ function isId(value: unknown): value is string {
   return typeof value === "string" && /^[A-Za-z0-9_-]{43}$/.test(value);
 }
 
-async function parseCommand(request: Request, bearer: string): Promise<Command | undefined> {
+async function parseCommand(
+  request: Request,
+  bearer: string,
+  phones: Env["PHONES"],
+): Promise<Command | undefined> {
   const body = await request.json().catch(() => null);
   if (!body || typeof body !== "object" || Array.isArray(body)) return;
   const path = new URL(request.url).pathname;
@@ -48,7 +60,9 @@ async function parseCommand(request: Request, bearer: string): Promise<Command |
   if (path === "/v1/register") {
     const device = parseDevice(body);
     if (!device) return;
-    const installation = await digest(device.platform + ":" + device.token);
+    const installation = phones
+      .idFromName(await digest(device.platform + ":" + device.token))
+      .toString();
     const challenge = base64url(crypto.getRandomValues(new Uint8Array(32)));
     return {
       installation,
@@ -57,7 +71,7 @@ async function parseCommand(request: Request, bearer: string): Promise<Command |
     };
   }
   const { installation, grant, challenge, eventId, ciphertext, expiresAt } = body;
-  if (!isId(installation)) return;
+  if (typeof installation !== "string" || !/^[a-f0-9]{64}$/.test(installation)) return;
   switch (path) {
     case "/v1/confirm":
       if (isId(challenge))
@@ -105,13 +119,19 @@ export default {
     try {
       const key = request.headers.get("cf-connecting-ip") ?? "";
       if (!(await env.REQUESTS.limit({ key })).success) return status(429);
-      const command = await parseCommand(request, bearer);
+      const command = await parseCommand(request, bearer, env.PHONES);
       if (!command) return status(400);
       if (command.operation.type === "register") {
         if (!configured(env, command.operation.device.platform)) return status(503);
         if (!(await env.ENROLLMENTS.limit({ key })).success) return status(429);
       }
-      const phone = env.PHONES.getByName(command.installation);
+      let phoneId: PhoneId;
+      try {
+        phoneId = env.PHONES.idFromString(command.installation);
+      } catch {
+        return status(403);
+      }
+      const phone = env.PHONES.get(phoneId);
       return await phone.fetch(
         new Request("https://internal/", { method: "POST", body: JSON.stringify(command) }),
       );
