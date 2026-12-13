@@ -1,5 +1,5 @@
 import {
-  backgroundWorkHoldsCompletion,
+  threadWaitsForBackgroundWork,
   backgroundWorkNeedsUserAction,
 } from "@supaterm/shared/orchestrationV2PendingBackgroundWork";
 import { isThreadPullRequestDismissed, threadPullRequestsOf } from "../threadPullRequests.ts";
@@ -259,9 +259,7 @@ export function delegatedChildIsWorking(thread: OrchestrationV2ThreadShell): boo
 // server suppresses the roster while an interruptible activity run exists, so a
 // remaining roster is stronger than checkpoint-oriented waiting.
 export function shellRuntime(thread: OrchestrationV2ThreadShell): ThreadRuntimeSummary | null {
-  const parkAtIdle =
-    backgroundWorkHoldsCompletion(thread.pendingBackgroundTasks ?? []) &&
-    thread.status !== "failed";
+  const parkAtIdle = threadWaitsForBackgroundWork(thread);
   if (thread.latestRunId === null && thread.activityRunStatus == null && !parkAtIdle) {
     return null;
   }
