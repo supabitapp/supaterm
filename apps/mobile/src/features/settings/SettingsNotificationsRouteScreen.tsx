@@ -189,16 +189,15 @@ function TestNotifications({ disabled }: { disabled: boolean }) {
       {hosts.length === 0 ? (
         <ListRowLayout label={gt`Connect to an environment that supports notifications.`} />
       ) : null}
-      {hosts.map((host, index) => (
-        <Fragment key={host.environmentId}>
-          {index > 0 ? <ListRowSeparator hasLeading /> : null}
-          <NotificationTestRow
-            host={host}
-            disabled={disabled}
-            action={actions.get(host.environmentId) ?? null}
-          />
-        </Fragment>
-      ))}
+      {hosts.map((host, index) => {
+        const action = actions.get(host.environmentId) ?? null;
+        return (
+          <Fragment key={host.environmentId}>
+            {index > 0 ? <ListRowSeparator hasLeading /> : null}
+            <NotificationTestRow key={action} host={host} disabled={disabled} action={action} />
+          </Fragment>
+        );
+      })}
     </SettingsSection>
   );
 }
@@ -231,28 +230,28 @@ function NotificationTestRow({
   }
   const enrolled = action === "test";
   const error = gt`Check your connection and notification permissions, then try again.`;
+  const announce = (message: string) =>
+    AccessibilityInfo.announceForAccessibilityWithOptions(`${environmentLabel}. ${message}`, {
+      queue: true,
+    });
   async function send() {
     setStatus("sending");
     try {
       if (enrolled) {
         await testPush(environmentId);
         setStatus("sent");
-        AccessibilityInfo.announceForAccessibility(gt`Test notification sent`);
+        announce(gt`Test notification sent`);
       } else {
         await refreshPush(environmentId);
         setStatus("idle");
       }
     } catch {
       setStatus("failed");
-      AccessibilityInfo.announceForAccessibility(error);
+      announce(error);
     }
   }
-  const sent = enrolled && status === "sent";
-  const detail = !enrolled
-    ? gt`Retry setup`
-    : sent
-      ? gt({ context: "test notification status" })`Sent`
-      : gt({ context: "verb, button" })`Send`;
+  const sent = status === "sent" ? gt({ context: "test notification status" })`Sent` : undefined;
+  const actionLabel = enrolled ? gt({ context: "verb, button" })`Send` : gt`Retry setup`;
   return (
     <ListActionRow
       icon={sent ? "checkmark.circle" : icon}
@@ -262,9 +261,9 @@ function NotificationTestRow({
           ? gt`Send test notification from ${{ environment: environmentLabel }}`
           : gt`Retry setup for ${{ environment: environmentLabel }}`
       }
-      accessibilityValue={sent ? { text: detail } : undefined}
-      actionLabel={sent ? undefined : detail}
-      detail={sent ? detail : undefined}
+      accessibilityValue={sent ? { text: sent } : undefined}
+      actionLabel={sent ? undefined : actionLabel}
+      detail={sent}
       description={status === "failed" ? error : undefined}
       disabled={disabled}
       loading={status === "sending"}
