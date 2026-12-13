@@ -4,6 +4,7 @@ import { Atom } from "effect/reactivity";
 import * as Schema from "effect/Schema";
 import { getRandomBytesAsync } from "expo-crypto";
 import * as SecureStore from "expo-secure-store";
+import { Platform } from "react-native";
 import { whenProtectedDataAvailable } from "../../lib/protectedData";
 import { appAtomRegistry } from "../../state/atom-registry";
 
@@ -43,7 +44,7 @@ const Preferences = Schema.Struct({
   onlyWhenNeeded: Schema.Boolean,
   live: Schema.optionalKey(Schema.Boolean),
 });
-export type PushPreferences = typeof Preferences.Type;
+export type PushPreferences = Required<typeof Preferences.Type>;
 const Document = Schema.Struct({
   preferences: Schema.optionalKey(Preferences),
   owner: Schema.String,
@@ -66,10 +67,18 @@ export function noteActivitySend(id: EnvironmentId) {
   }
 }
 
-const defaults: PushPreferences = { enabled: false, onlyWhenNeeded: false };
+const defaults: typeof Preferences.Type = { enabled: false, onlyWhenNeeded: false };
+export const supportsLiveActivity = Platform.OS !== "android" || Platform.Version >= 26;
+
+function resolvePreferences({ preferences = defaults }: Document) {
+  return {
+    ...preferences,
+    live: preferences.enabled && supportsLiveActivity && preferences.live !== false,
+  };
+}
 
 function publish(doc: Document) {
-  const prefs = doc.preferences ?? defaults;
+  const prefs = resolvePreferences(doc);
   const current = appAtomRegistry.get(pushPreferences);
   if (
     current?.enabled !== prefs.enabled ||
@@ -113,11 +122,7 @@ async function persist(doc: Document) {
 
 export function savePreferences(changes: Partial<PushPreferences>) {
   return transact(async (doc) => {
-    const preferences = {
-      ...(doc.preferences ?? defaults),
-      ...changes,
-      ...(changes.enabled === false ? { live: false } : {}),
-    };
+    const preferences = { ...(doc.preferences ?? defaults), ...changes };
     const subscriptions = preferences.enabled
       ? doc.subscriptions
       : doc.subscriptions.map(({ id, value }) => ({ id, value: revoking(value) }));
@@ -164,7 +169,7 @@ export function withSubscriptions<T>(work: (store: SubscriptionStore) => Promise
           if (current.subscriptions.length || current.installations?.length)
             await persist({ ...current, subscriptions: [], installations: [] });
         }),
-      preferences: doc.preferences ?? defaults,
+      preferences: resolvePreferences(doc),
       entries,
       ensureCurrent,
       save: (id, value) =>
