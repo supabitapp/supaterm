@@ -30,7 +30,7 @@ Projects open once one agent is ready. Click **Start** then, or **Start without 
 
 ## Phone
 
-**Connect your phone** appears with Projects on your primary computer when you can manage access and your organization allows remote devices. Scan the first QR code with your phone camera to install Supaterm, then choose **Add device** to create a [one-time invitation](./remote-access.md#pair-through-the-encrypted-relay) to scan inside the app. If the relay is off, use [direct pairing](./remote-access.md#pair-over-a-lan-or-private-network) in **Settings → Sharing & access**.
+**Connect your phone** appears with Projects on your primary computer when you can manage access and your organization allows remote devices. Scan the first QR code with your phone camera to install Supaterm, then choose **Add device** to create a [one-time invitation](./remote-access.md#pair-through-the-encrypted-relay) to scan inside the app. If the Encrypted Relay is off or unavailable, use [direct pairing](./remote-access.md#pair-over-a-lan-or-private-network) in **Settings → Sharing & access**.
 
 ## Extras
 

@@ -298,8 +298,12 @@ export function WelcomePage({
           )}
         </div>
       ) : null}
-      {projectsOpen && isPrimary && serverConfig ? (
-        <WelcomePhone environmentId={environmentId} config={serverConfig} />
+      {isPrimary && serverConfig ? (
+        <WelcomePhone
+          environmentId={environmentId}
+          config={serverConfig}
+          projectsOpen={projectsOpen}
+        />
       ) : null}
       {projectsOpen ? <WelcomeExtras environmentId={environmentId} label={label} /> : null}
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3">

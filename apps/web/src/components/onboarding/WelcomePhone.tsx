@@ -32,15 +32,18 @@ import { RowIcon, WelcomeSection } from "./WelcomeSection";
 export function WelcomePhone({
   environmentId,
   config,
+  projectsOpen,
 }: {
   readonly environmentId: EnvironmentId;
   readonly config: ServerConfig;
+  readonly projectsOpen: boolean;
 }) {
   const gt = useGT();
   const [open, setOpen] = useState(false);
   const session = useEnvironmentSessionState(environmentId);
   const scopes = !session.hasError && session.data?.authenticated ? session.data.scopes : undefined;
   if (
+    (!projectsOpen && !open) ||
     !scopes?.includes(AuthAccessReadScope) ||
     !scopes.includes(AuthAccessWriteScope) ||
     managedCapabilityDenial(config.managedPolicy, "remoteClients") !== undefined
@@ -99,44 +102,8 @@ function PhonePairing({
   readonly scopes: ReadonlyArray<AuthEnvironmentScope>;
 }) {
   const enabled = isPublicRelayActive(config.settings, config.managedPolicy);
-  const mode = pairingMode(enabled, usePublicRelayStatus(enabled ? environmentId : null));
-  if (mode === "direct") {
-    return (
-      <T>
-        For direct pairing, add a device in{" "}
-        <Link className="underline" to="/settings/access">
-          Sharing &amp; access
-        </Link>
-        .
-      </T>
-    );
-  }
-  return (
-    <>
-      <T>Choose what your phone can access, then pair it in the app.</T>
-      <div className="mt-2">
-        <RelayInvitation
-          environmentId={environmentId}
-          mode={mode}
-          scopes={scopes}
-          directEndpoints={config.directEndpoints}
-        />
-      </div>
-    </>
-  );
-}
-
-function RelayInvitation({
-  environmentId,
-  mode,
-  scopes,
-  directEndpoints,
-}: {
-  readonly environmentId: EnvironmentId;
-  readonly mode: "words" | "relay";
-  readonly scopes: ReadonlyArray<AuthEnvironmentScope>;
-  readonly directEndpoints: ServerConfig["directEndpoints"];
-}) {
+  const status = usePublicRelayStatus(enabled ? environmentId : null);
+  const mode = pairingMode(enabled, status);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [invitation, setInvitation] = useState<DeviceInvitation | null>(null);
   const access = useEnvironmentQuery(
@@ -145,13 +112,28 @@ function RelayInvitation({
 
   return (
     <>
-      <CreatePairingLinkDialog
-        environmentId={environmentId}
-        triggerRef={triggerRef}
-        mode={mode}
-        delegatableScopes={scopes}
-        onCreated={setInvitation}
-      />
+      {mode === "direct" || status?.state === "superseded" || status?.state === "invalid-url" ? (
+        <T>
+          For direct pairing, add a device in{" "}
+          <Link className="underline" to="/settings/access">
+            Sharing &amp; access
+          </Link>
+          .
+        </T>
+      ) : (
+        <>
+          <T>Choose what your phone can access, then pair it in the app.</T>
+          <div className="mt-2">
+            <CreatePairingLinkDialog
+              environmentId={environmentId}
+              triggerRef={triggerRef}
+              mode={mode}
+              delegatableScopes={scopes}
+              onCreated={setInvitation}
+            />
+          </div>
+        </>
+      )}
       {invitation ? (
         <PairingLinkCreatedDialog
           key={invitation.id}
@@ -161,7 +143,7 @@ function RelayInvitation({
               environmentId,
               relayUrl: relay?.relayUrl,
               irohRelayUrls: relay?.irohRelayUrls,
-              routes: directEndpoints?.map((endpoint) => endpoint.httpBaseUrl),
+              routes: config.directEndpoints?.map((endpoint) => endpoint.httpBaseUrl),
             }),
           )}
           onClose={() => setInvitation(null)}

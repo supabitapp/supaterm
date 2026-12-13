@@ -117,7 +117,7 @@ export function CreatePairingLinkDialog({
   const [preset, setPreset] = useState<(typeof PERMISSION_PRESETS)[number]["value"]>("standard");
   const [customScopes, setCustomScopes] = useState<ReadonlyArray<AuthGrantScope>>([]);
   const [requestInFlight, setRequestInFlight] = useState<AbortController | null>(null);
-  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- revoke late invitations when access changes or the user leaves during creation
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- abort pending creation when the dialog unmounts
   useEffect(() => () => requestInFlight?.abort(), [requestInFlight]);
   const pending = requestInFlight !== null;
   const close = () => {

@@ -372,6 +372,10 @@ it("withdraws phone pairing when the session loses access management", async () 
   await click("Set up");
   await click("Add device");
   await vi.waitFor(() => button("Create invitation"));
+  const providers = state.providers as Atom.Writable<ReadonlyArray<ServerProvider>>;
+  await act(async () => appAtomRegistry.set(providers, []));
+  expect(pageText()).toContain("Create invitation");
+  await act(async () => appAtomRegistry.set(providers, [readyClaude]));
   await act(async () => setGrant(primaryId, false));
   await vi.waitFor(() => expect(pageText()).not.toContain("Create invitation"));
   expect(pageText()).not.toContain("Connect your phone");
