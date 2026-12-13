@@ -194,6 +194,23 @@ function buttonsLabelled(container: HTMLElement, label: string | RegExp) {
 
 const SOURCE_NUMBER_PLUGINS = [remarkEnableOrderedListNumbers];
 
+it("uses prose before inline math for direction and counts display math in a quote", async () => {
+  setup();
+  settingsOverrides.mathRenderingEnabled = true;
+  await using screen = await renderText(
+    [
+      "- المتغيرات: $a$، $b$، $c$",
+      "- القيم: $x$، $y$، $z$",
+      "",
+      "> الصيغة:",
+      ">",
+      "> $$\\text{total cost} = \\text{base price}$$",
+    ].join("\n"),
+  );
+  expect(screen.container.querySelector("ul")?.dir).toBe("rtl");
+  expect(screen.container.querySelector("blockquote")?.dir).toBe("ltr");
+});
+
 it("treats a thread link on the app's own origin as a thread, not a web page", async () => {
   setup();
   const origin = window.location.origin;
