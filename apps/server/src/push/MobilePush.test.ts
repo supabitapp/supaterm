@@ -279,6 +279,7 @@ const seedWatchedRun = Effect.gen(function* () {
 it.effect.each([
   { afterChecks: "ready", alerts: 1 },
   { afterChecks: "resumed", alerts: 0 },
+  { afterChecks: "resumed after fast checks", alerts: 0 },
 ] as const)(
   "keeps a watched PR live and sends $alerts completion alerts when $afterChecks",
   ({ afterChecks, alerts }) =>
@@ -320,7 +321,9 @@ it.effect.each([
           runId,
           outcome: "completed",
         });
-        yield* TestClock.adjust("10 seconds");
+        yield* TestClock.adjust(
+          afterChecks === "resumed after fast checks" ? "3 seconds" : "8 seconds",
+        );
         const pushes = () => sent.filter((r) => r.url.endsWith("/send"));
         assert.lengthOf(pushes(), 0);
         const latestActivity = Effect.promise(async () => {
@@ -328,7 +331,7 @@ it.effect.each([
           return decrypt(keys, await live.clone().json(), channel);
         });
         assert.strictEqual((yield* latestActivity).status, "working");
-        yield* TestClock.adjust("4 minutes");
+        if (afterChecks === "ready") yield* TestClock.adjust("4 minutes");
         const released = {
           type: "thread.pull-request-link-updated",
           id: EventId.make("checks-finished"),
@@ -341,7 +344,7 @@ it.effect.each([
         yield* TestClock.adjust("4 seconds");
         assert.lengthOf(pushes(), 0);
         assert.strictEqual((yield* latestActivity).status, "working");
-        if (afterChecks === "resumed") {
+        if (afterChecks !== "ready") {
           const nextId = RunId.make("run:resumed");
           const startedAt = yield* DateTime.now;
           const resumed = {

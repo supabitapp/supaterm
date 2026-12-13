@@ -24,7 +24,7 @@ import { ProjectionStoreV2 } from "../orchestration-v2/ProjectionStore.ts";
 import { type LiveRow, type LiveSnapshot, postAlert, sealActivity } from "./delivery.ts";
 import type { makeRegistrations, Registration } from "./registrations.ts";
 
-export const completionConfirmation = "5 seconds";
+export const completionConfirmationMs = 5_000;
 const heartbeat = 300_000;
 const changes = new Set([
   "run.created",
@@ -78,7 +78,8 @@ export const makeLiveUpdates = Effect.fn("MobilePush.liveUpdates")(function* (
   const projections = yield* ProjectionStoreV2;
   const projects = yield* ProjectStoreV2;
   const fetch = yield* FetchHttpClient.Fetch;
-  const queue = yield* Queue.sliding<boolean>(1);
+  const queue = yield* Queue.sliding<void>(1);
+  const wake = Queue.offer(queue, undefined);
   const last = new Map<
     AuthSessionId,
     {
@@ -88,14 +89,7 @@ export const makeLiveUpdates = Effect.fn("MobilePush.liveUpdates")(function* (
       retryDelay: number;
     }
   >();
-  const tracked = new Map<ThreadId, { run: string; held: boolean; until: number | undefined }>();
-  const wake = (event?: OrchestrationV2DomainEvent) =>
-    Queue.offer(
-      queue,
-      event !== undefined &&
-        ((event.type === "run.updated" && event.payload.status === "completed") ||
-          tracked.get(event.threadId)?.held === true),
-    );
+  const tracked = new Map<ThreadId, { run: string; resultAt: "waiting" | number | undefined }>();
   const snapshot = Effect.fn("MobilePush.liveSnapshot")(function* (now: number) {
     const { threads } = yield* yield* projections.readShellSnapshot({
       location: "active",
@@ -109,7 +103,7 @@ export const makeLiveUpdates = Effect.fn("MobilePush.liveUpdates")(function* (
         status: LiveRow["status"];
         run: string;
         project: string;
-        until?: number;
+        resultAt?: number;
       }
     >();
     const known = new Map(threads.map((thread) => [thread.id, thread]));
@@ -164,27 +158,34 @@ export const makeLiveUpdates = Effect.fn("MobilePush.liveUpdates")(function* (
         !thread.latestRunCompletedAt
       )
         continue;
-      const finishedAt = prior.held ? now : DateTime.toEpochMillis(thread.latestRunCompletedAt);
-      const until = prior.until ?? finishedAt + 60_000;
+      const completedAt = DateTime.toEpochMillis(thread.latestRunCompletedAt);
+      const resultAt =
+        status === "failed"
+          ? completedAt
+          : prior.resultAt === "waiting"
+            ? now + completionConfirmationMs
+            : (prior.resultAt ?? completedAt + completionConfirmationMs);
+      const confirming = now < resultAt;
+      const until = resultAt + 60_000;
       if (until - now < 3000) continue;
       const project = yield* projects.get(thread.projectId);
       if (Option.isNone(project) || project.value.archivedAt) continue;
-      resultUntil = Math.min(resultUntil, until);
+      if (confirming) yield* wake;
+      else resultUntil = Math.min(resultUntil, until);
       entries.push({
         thread,
         run: prior.run,
-        until,
+        resultAt,
         project: clip(project.value.title),
-        status,
-        working: false,
+        status: confirming ? "working" : status,
+        working: confirming,
       });
     }
     tracked.clear();
     for (const entry of entries.slice(0, 5)) {
       tracked.set(entry.thread.id, {
         run: entry.run,
-        held: threadActivityStatus(entry.thread) === "waiting",
-        until: entry.until,
+        resultAt: threadActivityStatus(entry.thread) === "waiting" ? "waiting" : entry.resultAt,
       });
     }
     const hero = entries[0];
@@ -197,7 +198,7 @@ export const makeLiveUpdates = Effect.fn("MobilePush.liveUpdates")(function* (
     });
     return {
       kind: "update",
-      working: active.filter((entry) => entry.working).length,
+      working: entries.filter((entry) => entry.working).length,
       waiting: waiting.length,
       ...row(hero),
       model: clip(hero.thread.modelSelection.model),
@@ -270,14 +271,13 @@ export const makeLiveUpdates = Effect.fn("MobilePush.liveUpdates")(function* (
       { concurrency: 4, discard: true },
     );
   });
-  yield* wake();
+  yield* wake;
   yield* Effect.gen(function* () {
     const now = yield* Clock.currentTimeMillis;
     let due = now + heartbeat;
     for (const sent of last.values()) due = Math.min(due, sent.nextAt);
-    const confirm =
-      due > now && Option.getOrNull(yield* Queue.take(queue).pipe(Effect.timeoutOption(due - now)));
-    yield* Effect.sleep(confirm ? completionConfirmation : "2 seconds");
+    if (due > now) yield* Queue.take(queue).pipe(Effect.timeoutOption(due - now));
+    yield* Effect.sleep("2 seconds");
     yield* sync().pipe(
       Effect.catchCause(() =>
         Effect.logWarning("Live activity sync failed").pipe(

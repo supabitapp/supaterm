@@ -29,7 +29,7 @@ import { ProjectStoreV2 } from "../orchestration-v2/ProjectStore.ts";
 import { ProjectionStoreV2 } from "../orchestration-v2/ProjectionStore.ts";
 import {
   changesMobileActivity,
-  completionConfirmation,
+  completionConfirmationMs,
   listedThread,
   makeLiveUpdates,
 } from "./liveUpdates.ts";
@@ -182,7 +182,7 @@ const make = Effect.fn("MobilePush.make")(function* (
           const rows = yield* registrations.setChannel(sessionId, input.publicKey, input.channel);
           if (rows.get(sessionId)?.publicKey !== input.publicKey)
             return yield* new MobilePushError({ reason: "not_enrolled" });
-          yield* wake();
+          yield* wake;
           break;
         }
         case "disable":
@@ -212,7 +212,7 @@ const make = Effect.fn("MobilePush.make")(function* (
   const pending = new Map<ThreadId, Extract<MilestoneEvent, { type: "thread.run_settled" }>>();
   const rechecks = domainEvents.pipe(
     Stream.filter(changesMobileActivity),
-    Stream.tap(wake),
+    Stream.tap(() => wake),
     Stream.filterMap((event) => {
       const held = pending.get(event.threadId);
       if (!held) return Result.failVoid;
@@ -240,8 +240,9 @@ const make = Effect.fn("MobilePush.make")(function* (
         kind = event.outcome;
         if (kind === "completed") {
           if (recipients.values().every((row) => row.onlyWhenNeeded)) return;
-          yield* Effect.sleep(completionConfirmation);
           pending.set(event.threadId, event);
+          yield* Effect.sleep(completionConfirmationMs);
+          if (pending.get(event.threadId) !== event) return;
         }
       } else if (event.type === "thread.needs_input") {
         kind = event.kind;
