@@ -43,7 +43,7 @@ export function sealActivity(
   const now = Math.floor(revision / 1000);
   const expiresAt =
     snapshot.kind === "update" && !snapshot.working && !snapshot.waiting && snapshot.resultUntil
-      ? Math.ceil(snapshot.resultUntil / 1000)
+      ? Math.ceil(snapshot.resultUntil / 1000) + 15
       : now + 600;
   const envelope = seal(
     keys,

@@ -15,6 +15,7 @@ final class PushActivities {
       if (try? WidgetSnapshot.lookup(id))?.state == snapshot.state { return }
       try? snapshot.save(id)
     } else {
+      if cards(id).contains(where: { $0.id != card.id && $0.activityState == .active }) { return }
       try? WidgetSnapshot.delete(id)
     }
     WidgetCenter.shared.reloadTimelines(ofKind: WidgetSnapshot.kind)
@@ -22,6 +23,22 @@ final class PushActivities {
 
   private func cards(_ id: String) -> [Card] {
     Card.activities.filter { $0.attributes.keyId == id }
+  }
+
+  private func endEmpty(_ cardId: String) async {
+    guard let card = Card.activities.first(where: { $0.id == cardId }),
+          card.content.state.ciphertext.isEmpty else { return }
+    await card.end(nil, dismissalPolicy: .immediate)
+  }
+
+  func finishPendingStarts() async {
+    let pending = Card.activities.filter { $0.content.state.ciphertext.isEmpty }.map(\.id)
+    guard !pending.isEmpty else { return }
+    let remaining = UIApplication.shared.backgroundTimeRemaining
+    try? await Task.sleep(for: .seconds(min(10, max(0, remaining - 3))))
+    for id in pending where UIApplication.shared.applicationState == .background {
+      await endEmpty(id)
+    }
   }
 
   func endStale() async {
@@ -51,9 +68,11 @@ final class PushActivities {
       card = try Card.request(attributes: PushActivity(keyId: id, channel: channel), content: content, pushType: .token)
     }
     if observers[id]?.card != card.id {
-      Task {
-        try? await Task.sleep(for: .seconds(90))
-        if card.content.state.ciphertext.isEmpty { await card.end(nil, dismissalPolicy: .immediate) }
+      if card.content.state.ciphertext.isEmpty {
+        Task {
+          try? await Task.sleep(for: .seconds(90))
+          await endEmpty(card.id)
+        }
       }
       observers[id]?.task.cancel()
       let task = Task {

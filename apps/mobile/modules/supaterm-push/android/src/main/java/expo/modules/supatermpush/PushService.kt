@@ -16,6 +16,11 @@ import java.security.MessageDigest
 import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
 
+internal fun threadAlertTag(environment: String, thread: String): String {
+  val target = "${environment.length}:$environment$thread".toByteArray()
+  return Base64.encodeToString(MessageDigest.getInstance("SHA-256").digest(target), ENCODING)
+}
+
 internal fun openPush(
   raw: ByteArray,
   eventId: String,
@@ -68,18 +73,11 @@ class PushService : FirebaseMessagingService() {
       return
     }
     require(kind in setOf("completed", "failed", "approval", "user_input", "test"))
-    val target = metadata.getString("environmentId") to alert.optString("threadId")
-    val suppress =
-      SupatermPushModule.foreground && SupatermPushModule.visibleThreads.containsKey(target)
+    val environment = metadata.getString("environmentId")
     val thread = alert.optString("threadId")
-    val tag = if (thread.isEmpty()) {
-      eventId
-    } else {
-      Base64.encodeToString(
-        MessageDigest.getInstance("SHA-256").digest("$id/$thread".toByteArray()),
-        ENCODING
-      )
-    }
+    val suppress = SupatermPushModule.foreground &&
+      SupatermPushModule.visibleThreads.containsKey(environment to thread)
+    val tag = if (thread.isEmpty()) eventId else threadAlertTag(environment, thread)
     if (!claimAlert(tag, eventId, alert, now)) return
     if (suppress) {
       manager.cancel(tag, 0)

@@ -192,7 +192,7 @@ it("bounds multi-thread activity without truncating the primary request or expir
     channel,
     1000,
   );
-  assert.strictEqual(final.expiresAt, 61);
+  assert.strictEqual(final.expiresAt, 76);
 });
 
 const registrationLayer = ServerSecretStore.layer.pipe(

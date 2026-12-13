@@ -158,7 +158,7 @@ export function SettingsNotificationsRouteScreen() {
               disabled={disabled}
               onPress={() => void run("save", () => Linking.openSettings())}
             />
-          ) : promoted && gateway ? (
+          ) : enabled && !blocked && promoted && gateway ? (
             <ListActionRow
               label={gt`Live Update settings`}
               disabled={disabled}

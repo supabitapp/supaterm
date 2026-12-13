@@ -179,12 +179,10 @@ private struct HomeActivityView: View {
     let small = family == .systemSmall || family == .accessoryRectangular
     VStack(alignment: .leading, spacing: 8) {
       if family != .accessoryRectangular || summary.items.isEmpty { summary.header }
-      if summary.items.isEmpty && family != .accessoryRectangular {
-        Image(systemName: "checkmark.circle").font(.title2).foregroundStyle(.secondary)
-      } else if small, let first = summary.items.first {
+      if small, let first = summary.items.first {
         Text(first.row.thread).font(.subheadline.weight(.semibold)).lineLimit(2).privacySensitive()
         Text(first.label).font(.caption).foregroundStyle(first.tint).lineLimit(1).privacySensitive()
-      } else {
+      } else if !summary.items.isEmpty {
         summary.rows(family == .systemLarge ? 5 : 3, links: true)
       }
     }.frame(maxWidth: .infinity, alignment: .leading)

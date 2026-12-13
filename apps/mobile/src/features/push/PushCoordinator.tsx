@@ -77,7 +77,7 @@ const hasWork = Atom.family((id: EnvironmentId) =>
 
 function LiveActivity({ id, keyId }: { id: EnvironmentId; keyId: string }) {
   const working = useAtomValue(hasWork(id));
-  const sent = useAtomValue(lastSend(id));
+  const sent = useAtomValue(lastSend(id), (at) => (working ? 0 : at));
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- bind a rotating OS activity token to the connected environment
   useEffect(() => {
     let current = true;

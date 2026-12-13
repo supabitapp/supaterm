@@ -8,7 +8,11 @@ import {
 import { pushKeys } from "@supaterm/shared/mobilePush";
 import * as DateTime from "effect/DateTime";
 import * as Clock from "effect/Clock";
-import { hasLiveActivity, isSnoozed } from "@supaterm/shared/orchestrationV2PendingBackgroundWork";
+import {
+  hasLiveActivity,
+  isSnoozed,
+  monitorHoldsWakeCompletion,
+} from "@supaterm/shared/orchestrationV2PendingBackgroundWork";
 import * as Effect from "effect/Effect";
 import { FetchHttpClient } from "effect/http";
 import * as Option from "effect/Option";
@@ -135,12 +139,13 @@ export const makeLiveUpdates = Effect.fn("MobilePush.liveUpdates")(function* (
         thread.deletedAt ||
         isSnoozed(thread, now) ||
         thread.latestRunId !== run ||
+        (thread.status === "completed" && monitorHoldsWakeCompletion(thread)) ||
         !thread.latestRunCompletedAt ||
         (thread.status !== "completed" && thread.status !== "failed")
       )
         continue;
       const until = DateTime.toEpochMillis(thread.latestRunCompletedAt) + 60_000;
-      if (until <= now) continue;
+      if (until - now < 3000) continue;
       const project = yield* projects.get(thread.projectId);
       if (Option.isNone(project) || project.value.archivedAt) continue;
       resultUntil = Math.min(resultUntil, until);

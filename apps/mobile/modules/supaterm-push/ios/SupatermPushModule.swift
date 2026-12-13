@@ -15,6 +15,10 @@ public final class SupatermPushSubscriber: ExpoAppDelegateSubscriber, UNUserNoti
     return true
   }
 
+  public func applicationDidEnterBackground(_ application: UIApplication) {
+    Task { await PushActivities.shared.finishPendingStarts() }
+  }
+
   public func applicationDidBecomeActive(_ application: UIApplication) {
     Task { await PushActivities.shared.endStale() }
   }

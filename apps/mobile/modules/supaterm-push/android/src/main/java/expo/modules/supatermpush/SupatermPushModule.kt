@@ -39,9 +39,13 @@ class SupatermPushModule : Module() {
     OnActivityEntersBackground { foreground = false }
     OnDestroy { visibleThreads.clear() }
     Function("setThreadVisible") { environment: String, thread: String, visible: Boolean ->
-      visibleThreads.compute(environment to thread) { _, old ->
+      val views = visibleThreads.compute(environment to thread) { _, old ->
         val count = (old ?: 0) + if (visible) 1 else -1
         count.takeIf { it > 0 }
+      }
+      if (visible && views == 1) {
+        val manager = appContext.reactContext?.getSystemService(NotificationManager::class.java)
+        manager?.cancel(threadAlertTag(environment, thread), 0)
       }
       Unit
     }
