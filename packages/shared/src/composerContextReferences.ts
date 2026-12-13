@@ -550,8 +550,19 @@ export function composerContextProviderTextForDisplay(text: string): string {
   return result + text.slice(cursor);
 }
 
-// An agent reads threads on its own machine and on those it links to, even when a draft
-// moves between machines.
+export function canReferenceThread(
+  reader: {
+    readonly environmentId: EnvironmentId;
+    readonly linkedEnvironments: ReadonlyMap<EnvironmentId, string>;
+  },
+  threadEnvironmentId: EnvironmentId,
+): boolean {
+  return (
+    reader.environmentId === threadEnvironmentId ||
+    reader.linkedEnvironments.has(threadEnvironmentId)
+  );
+}
+
 export function threadContextsOutsideEnvironment(input: {
   text: string;
   records: ReadonlyArray<ComposerContextRecord>;
@@ -566,8 +577,7 @@ export function threadContextsOutsideEnvironment(input: {
       record.kind === "thread" &&
       "threadId" in record &&
       referenced.has(record.contextId) &&
-      record.environmentId !== input.environmentId &&
-      !input.linkedEnvironments.has(record.environmentId),
+      !canReferenceThread(input, record.environmentId),
   );
 }
 

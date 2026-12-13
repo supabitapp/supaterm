@@ -28,6 +28,7 @@ describe("composerContextRecordsFromDraft", () => {
     const draftRecords = composerContextRecordsFromDraft({
       terminalContexts: [],
       environmentId,
+      linkedEnvironments: new Map(),
       existingAttachments: [
         {
           attachment: imageAttachment,

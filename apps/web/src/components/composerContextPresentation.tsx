@@ -1,3 +1,4 @@
+import { canReferenceThread } from "@supaterm/shared/composerContextReferences";
 import ChatMarkdown from "./ChatMarkdown";
 import { CHAT_USER_MARKDOWN_REMARK_PLUGINS } from "@supaterm/shared/markdownPipeline";
 import {
@@ -98,7 +99,7 @@ export type ComposerDraftContextRecord =
       upload?: AttachmentUploadState | undefined;
       contextId?: ComposerContextId | undefined;
     }
-  | { kind: "thread"; record: ThreadContextRecord }
+  | { kind: "thread"; record: ThreadContextRecord; unreadable: boolean }
   | { kind: "model"; record: ModelContextRecord }
   | { kind: "environment"; record: EnvironmentContextRecord };
 
@@ -150,7 +151,8 @@ export function composerContextRecordsFromDraft(input: {
         readonly contextIds?: ReadonlyArray<ComposerContextId> | undefined;
       }>
     | undefined;
-  environmentId?: EnvironmentId | undefined;
+  environmentId: EnvironmentId;
+  linkedEnvironments: ReadonlyMap<EnvironmentId, string>;
   uploadsByImageId?: Readonly<Record<string, AttachmentUploadState>>;
 }): ComposerDraftContextRecords {
   const records = new Map<string, ComposerDraftContextRecord>();
@@ -175,7 +177,7 @@ export function composerContextRecordsFromDraft(input: {
             ...entry.attachment,
             file: null,
             uploadedAttachmentId: entry.attachment.id,
-            ...(input.environmentId ? { uploadEnvironmentId: input.environmentId } : {}),
+            uploadEnvironmentId: input.environmentId,
           },
         });
       }
@@ -213,7 +215,7 @@ export function composerContextRecordsFromDraft(input: {
     records.set(
       record.contextId,
       record.kind === "thread"
-        ? { kind: "thread", record }
+        ? { kind: "thread", record, unreadable: !canReferenceThread(input, record.environmentId) }
         : record.kind === "model"
           ? { kind: "model", record }
           : { kind: "environment", record },
@@ -474,16 +476,6 @@ function ComposerPreviewAnnotationDetails({
   );
 }
 
-function ComposerThreadContextChip(props: { record: ThreadContextRecord }) {
-  const { environmentId } = use(ComposerContextActionsContext);
-  return (
-    <ThreadContextChip
-      record={props.record}
-      unreadable={environmentId !== null && props.record.environmentId !== environmentId}
-    />
-  );
-}
-
 function ReviewCommentContextChip(props: {
   record: ReviewCommentContext;
   isPullRequest: boolean;
@@ -649,7 +641,7 @@ const composerContextPresentationRegistry = createContextPresentationRegistry<
       canRender: (entry) => entry.kind === "thread",
       render: (entry, context) =>
         entry.kind === "thread" ? (
-          <ComposerThreadContextChip record={entry.record} />
+          <ThreadContextChip record={entry.record} unreadable={entry.unreadable} />
         ) : (
           <UnresolvedContextChip label={context.label} />
         ),

@@ -28,6 +28,7 @@ import {
   useComposerDraftStore,
 } from "../../composerDraftStore";
 import {
+  canReferenceThread,
   replaceComposerContextReferences,
   toKindScopedComposerContextId,
 } from "@supaterm/shared/composerContextReferences";
@@ -489,12 +490,7 @@ export function useComposerContextImport(input: {
           break;
         }
         case "thread": {
-          // The agent reads threads on its own server and the machines it links to; a pasted
-          // thread from any other machine is dropped.
-          if (
-            record.environmentId !== environmentId &&
-            !linkedEnvironments.has(record.environmentId)
-          )
+          if (!canReferenceThread({ environmentId, linkedEnvironments }, record.environmentId))
             break;
           // Threads reuse their destination record by identity, reminting only on an ID collision.
           const references = getComposerDraft(referenceDraftTarget)?.referenceContexts ?? [];
