@@ -288,12 +288,13 @@ export function CreatePairingLinkDialog({
                 <span id={permissionsId} className="text-sm font-medium">
                   <T>Permissions</T>
                 </span>
-                {supportsPush && selectedScopes.includes(AuthOrchestrationReadScope) ? (
+                {supportsPush && canShare(AuthOrchestrationReadScope) ? (
                   <a
+                    inert={!selectedScopes.includes(AuthOrchestrationReadScope)}
                     href={`${WEBSITE_URL}/docs/mobile-notifications`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 rounded-sm text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:min-h-11"
+                    className="inline-flex items-center gap-1 rounded-sm text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring inert:invisible pointer-coarse:min-h-11"
                   >
                     <T>Mobile notification guide</T>
                     <ArrowUpRightIcon className="size-3.5 shrink-0" aria-hidden />
@@ -372,7 +373,10 @@ export function CreatePairingLinkDialog({
               </div>
             ) : null}
           </DialogPanel>
-          <div className="px-6 pt-2 text-pretty text-xs leading-5" aria-live="polite">
+          <div
+            className="px-6 pt-2 text-pretty text-xs leading-5 max-sm:min-h-12"
+            aria-live="polite"
+          >
             {selectedScopes.length === 0 ? (
               <p className="flex items-start gap-2 text-destructive">
                 <CircleAlertIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
