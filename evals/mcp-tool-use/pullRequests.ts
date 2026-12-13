@@ -249,6 +249,21 @@ export const pullRequestCases = [
     final: "Watching #124.",
     must: [/watch|monitor|babysit/i],
   }),
+  scenario({
+    id: "watch-retry-missing-repository",
+    context: "This project has no default repository.",
+    prompt: `Watch ${url(124)} for me. Try just the PR number first.`,
+    steps: [
+      step(
+        "watch_pull_request",
+        { number: 124 },
+        { error: "Pass either url, or both repository and number." },
+        { number: 124, repository: undefined, url: undefined },
+      ),
+      watch(124),
+    ],
+    final: "Watching #124.",
+  }),
   ...(
     [
       [

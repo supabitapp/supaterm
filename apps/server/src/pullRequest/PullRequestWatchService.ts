@@ -135,7 +135,17 @@ const make = Effect.gen(function* () {
     const project = yield* pullRequests
       .addressedProject(thread.projectId)
       .pipe(Effect.mapError((cause) => new PullRequestWatchFailedError({ cause })));
-    const target = yield* resolveTarget(input.target, project);
+    const { url, host, repository } = input.target;
+    const projectRepository =
+      url === undefined && host === undefined && repository === undefined
+        ? sourceControlDefinitions.repositorySelector(project?.repositoryIdentity)
+        : null;
+    const target = yield* resolveTarget(
+      projectRepository === null
+        ? input.target
+        : { ...input.target, repository: projectRepository },
+      project,
+    );
     const visibleLinks = threadPullRequestsOf(thread).filter(
       (link) => link.source !== "stack-dismissed",
     );
