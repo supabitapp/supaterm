@@ -35,7 +35,7 @@ Environments use their machine's name. To rename one on every device, choose **R
 
 ## Get thread notifications on your phone
 
-After pairing, see [Mobile notifications](./mobile-notifications.md) to turn on alerts, test delivery, and follow work on the lock screen.
+After pairing, see [Mobile notifications](./mobile-notifications.md) to turn on alerts, test delivery from each environment, and follow work on the lock screen.
 
 ## Pair over a LAN or private network
 

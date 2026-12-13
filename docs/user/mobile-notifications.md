@@ -6,7 +6,7 @@ Get an alert on your phone when an agent finishes, fails, needs approval, or ask
 
 1. [Pair your phone](./remote-access.md#pair-through-the-encrypted-relay) with the computer running Supaterm. Choose **Full access**, **Read only**, or custom permissions with **View environment**. Keep Supaterm running on that computer or use the [background service](./background-service.md).
 2. In Supaterm on your phone, open **Settings → Notifications** and turn on **Device notifications**. Allow notifications when prompted and keep Supaterm open until setup finishes. Android requires Google Play services.
-3. Use **Send test notification** to test delivery from a connected environment. Look for **Notifications are working** on your phone.
+3. Under **Send test notification**, tap **Send** next to the environment you want to test. Look for **Notifications are working** on your phone.
 
 Set this up once per phone. Notifications apply to all compatible environments, including those you pair later.
 
@@ -26,7 +26,11 @@ If you force-stopped Supaterm in Android settings, reopen the app to resume noti
 
 If you see **Open settings**, allow notifications there, then return to Supaterm and check that **Device notifications** is on.
 
-If an environment is listed under **Retry setup**, tap **Retry setup**. If none are available, check that the computer is online, Supaterm is up to date, and your phone has **View environment** access.
+Under **Send test notification**, check the status next to your environment.
+
+- **Retry setup**. Tap it, then tap **Send** when it appears.
+- **Not connected**. Reconnect to the environment.
+- **Unavailable**. Check that Supaterm is up to date on that computer and your phone has **View environment** access.
 
 ## Privacy and turning off notifications
 
