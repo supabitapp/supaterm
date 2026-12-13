@@ -25,54 +25,47 @@ function same(a: Registration | undefined, b: Registration) {
 
 export const makeRegistrations = Effect.gen(function* () {
   const secrets = yield* ServerSecretStore.ServerSecretStore;
-  const read = Effect.gen(function* () {
+  type Rows = ReadonlyMap<AuthSessionId, Registration>;
+  const state = yield* SynchronizedRef.make<Rows | undefined>(undefined);
+  const load = Effect.gen(function* () {
     const stored = yield* secrets.get(name);
-    if (Option.isNone(stored)) return [];
-    return yield* decode(new TextDecoder().decode(stored.value)).pipe(
-      Effect.catch(() =>
-        Effect.logWarning("Invalid mobile push registration file. Phones must renew.").pipe(
-          Effect.as([]),
-        ),
-      ),
-    );
+    if (Option.isNone(stored)) return new Map<AuthSessionId, Registration>();
+    const rows = yield* decode(new TextDecoder().decode(stored.value));
+    return new Map(rows.map((row) => [row.sessionId, row]));
   });
-  const initial = yield* read.pipe(
-    Effect.catch(() =>
-      Effect.logWarning("Push registration storage unavailable").pipe(Effect.as([])),
-    ),
-  );
-  const state = yield* SynchronizedRef.make(new Map(initial.map((row) => [row.sessionId, row])));
-  const all = SynchronizedRef.get(state);
-  const persist = Effect.fn("MobilePush.persist")(
-    function* (rows: Map<AuthSessionId, Registration>) {
-      const json = yield* encode([...rows.values()]);
-      yield* secrets.set(name, new TextEncoder().encode(json));
-      return rows;
-    },
-    (effect) =>
-      effect.pipe(
-        Effect.tapError((cause) =>
-          Effect.logWarning("Cannot store mobile registrations", { reason: cause._tag }),
-        ),
-        Effect.mapError(() => new MobilePushError({ reason: "unavailable" })),
+  const access = (change: (rows: Rows) => Rows) =>
+    SynchronizedRef.modifyEffect(state, (cached) =>
+      Effect.gen(function* () {
+        const current = cached ?? (yield* load);
+        const next = change(current);
+        if (next !== current) {
+          const json = yield* encode([...next.values()]);
+          yield* secrets.set(name, new TextEncoder().encode(json));
+        }
+        return [next, next] as const;
+      }),
+    ).pipe(
+      Effect.tapError((cause) =>
+        Effect.logWarning("Cannot access mobile push registrations", { reason: cause._tag }),
       ),
-  );
+      Effect.mapError(() => new MobilePushError({ reason: "unavailable" })),
+    );
+  const all = access((current) => current);
   const put = (row: Registration) =>
-    SynchronizedRef.updateEffect(state, (current) => {
-      if (same(current.get(row.sessionId), row)) return Effect.succeed(current);
+    access((current) => {
+      if (same(current.get(row.sessionId), row)) return current;
       const next = new Map(current);
       for (const [id, existing] of current) {
         if (same(existing, row)) next.delete(id);
       }
-      return persist(next.set(row.sessionId, row));
+      return next.set(row.sessionId, row);
     });
   const remove = (id: AuthSessionId, expected?: Registration) =>
-    SynchronizedRef.updateEffect(state, (current) => {
-      if (!current.has(id) || (expected && !same(current.get(id), expected)))
-        return Effect.succeed(current);
+    access((current) => {
+      if (!current.has(id) || (expected && !same(current.get(id), expected))) return current;
       const next = new Map(current);
       next.delete(id);
-      return persist(next);
+      return next;
     });
   return {
     all,

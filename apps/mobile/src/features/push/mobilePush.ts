@@ -8,7 +8,12 @@ import { pushGateways, pushKeys, pushPublicKey, pushTokenHash } from "@supaterm/
 import { decodeBase64, encodeBase64 } from "@supaterm/shared/relay/protocol";
 import Constants from "expo-constants";
 import { getRandomBytesAsync } from "expo-crypto";
-import { withSubscriptions, type SubscriptionStore, type Subscription } from "./subscriptions";
+import {
+  withSubscriptions,
+  type Grant,
+  type SubscriptionStore,
+  type Subscription,
+} from "./subscriptions";
 import { msg } from "gt-react-native";
 import { PermissionsAndroid, Platform } from "react-native";
 import { connectionAtomRuntime } from "../../connection/runtime";
@@ -42,7 +47,7 @@ async function configure(environmentId: EnvironmentId, input: MobilePushInput) {
 
 async function request(
   owner: string,
-  path: "register" | "confirm" | "grant" | "revoke" | "remove",
+  path: "register" | "confirm" | "grant" | "revoke",
   body: object,
 ) {
   if (!gateway) throw new Error("Unsupported app");
@@ -56,7 +61,7 @@ async function request(
       signal: controller.signal,
       redirect: "error",
     });
-    if (!response.ok && !(response.status === 403 && (path === "revoke" || path === "remove"))) {
+    if (!response.ok && !(response.status === 403 && path === "revoke")) {
       logDiagnostic("push.gateway", { code: response.status });
       throw new Error("Push enrollment failed");
     }
@@ -94,12 +99,18 @@ async function register(owner: string, token: string) {
 
 type Enrolled = Exclude<Subscription, { phase: "revoking" }>;
 
+async function retireGrant(owner: string, { installation, grant, keyId }: Grant) {
+  await native?.forgetKey(keyId);
+  await request(owner, "revoke", { installation, grant });
+}
+
 async function revoke(store: SubscriptionStore, id: EnvironmentId, record: Subscription) {
   const { installation, grant, keyId } = record;
+  const retiring = record.phase === "active" ? [] : (record.retiring ?? []);
   if (record.phase !== "revoking")
-    await store.save(id, { phase: "revoking", installation, grant, keyId });
-  await native?.forgetKey(keyId);
-  await request(store.owner, "revoke", { installation, grant });
+    await store.save(id, { phase: "revoking", installation, grant, keyId, retiring });
+  await retireGrant(store.owner, record);
+  for (const stale of retiring) await retireGrant(store.owner, stale);
   await store.save(id, null);
 }
 
@@ -124,23 +135,30 @@ async function enroll(
   }
   deviceToken = refreshedToken ?? deviceToken ?? (await deadline(native.token(), 20000));
   const tokenHash = pushTokenHash(deviceToken);
-  if (
-    previous?.phase === "active" &&
-    previous.tokenHash === tokenHash &&
-    Date.now() - previous.renewedAt < renewalInterval
-  )
-    return;
   const status = await configure(id, { action: "status" });
   if (previous && status.publicKey !== previous.publicKey) {
     await revoke(store, id, previous);
     throw new Error("Environment identity changed");
   }
-  const active = Array.from(store.entries.values()).find(
-    (entry) =>
-      entry.phase === "active" &&
-      entry.tokenHash === tokenHash &&
-      Date.now() - entry.renewedAt < renewalInterval,
-  );
+  if (
+    status.enabled &&
+    previous?.phase === "active" &&
+    previous.tokenHash === tokenHash &&
+    Date.now() - previous.renewedAt < renewalInterval
+  )
+    return;
+  const repair =
+    previous &&
+    !status.enabled &&
+    (previous.phase === "enrolling" || previous.tokenHash === tokenHash);
+  const active = repair
+    ? undefined
+    : Array.from(store.entries.values()).find(
+        (entry) =>
+          entry.phase === "active" &&
+          entry.tokenHash === tokenHash &&
+          Date.now() - entry.renewedAt < renewalInterval,
+      );
   const installation = active?.installation ?? (await register(store.owner, deviceToken));
   const renewedAt = active?.phase === "active" ? active.renewedAt : Date.now();
   const secret = previous ? decodeBase64(previous.secret) : await getRandomBytesAsync(32);
@@ -163,11 +181,17 @@ async function enroll(
     keyId,
     grant: keys.grant,
   };
-  if (previous && previous.installation !== installation) {
-    await native.forgetKey(previous.keyId);
-    await request(store.owner, "remove", { installation: previous.installation });
+  const retiring = (previous?.phase === "enrolling" ? (previous.retiring ?? []) : []).filter(
+    (stale) => stale.keyId !== keyId,
+  );
+  if (previous && previous.keyId !== keyId) {
+    retiring.push({
+      installation: previous.installation,
+      keyId: previous.keyId,
+      grant: previous.grant,
+    });
   }
-  const enrolling = { phase: "enrolling", ...record } as const;
+  const enrolling = { phase: "enrolling", ...record, retiring } as const;
   await store.save(id, enrolling);
   try {
     await native.saveKey(keyId, encodeBase64(keys.key), metadata);
@@ -178,6 +202,7 @@ async function enroll(
       installation,
       publicKey: pushPublicKey(secret),
     });
+    for (const stale of retiring) await retireGrant(store.owner, stale);
     await store.save(id, { ...record, phase: "active", tokenHash, renewedAt });
   } catch (cause) {
     if (!previous) await revoke(store, id, enrolling);

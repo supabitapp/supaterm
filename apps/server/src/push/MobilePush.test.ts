@@ -15,6 +15,7 @@ import * as MilestoneHub from "../milestones/MilestoneHub.ts";
 import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import { layer, MobilePush } from "./MobilePush.ts";
+import { makeRegistrations } from "./registrations.ts";
 
 it.effect(
   "binds the encrypted test alert to the paired session and stops when it loses access",
@@ -102,4 +103,47 @@ it.effect(
       }),
     );
   },
+);
+
+it.effect("retries unreadable push registrations before committing a new phone", () =>
+  Effect.gen(function* () {
+    const secrets = yield* ServerSecretStore.ServerSecretStore;
+    const first = {
+      sessionId: AuthSessionId.make("first"),
+      gateway: "preview",
+      installation: "ab".repeat(32),
+      publicKey: pushPublicKey(new Uint8Array(32).fill(1)),
+    } as const;
+    const second = {
+      ...first,
+      sessionId: AuthSessionId.make("second"),
+      installation: "cd".repeat(32),
+    };
+    const initial = yield* makeRegistrations;
+    yield* initial.put(first);
+    let unreadable = true;
+    const restarted = yield* makeRegistrations.pipe(
+      Effect.provideService(ServerSecretStore.ServerSecretStore, {
+        ...secrets,
+        get: (name) =>
+          unreadable
+            ? Effect.fail(
+                new ServerSecretStore.SecretStoreReadError({ resource: name, cause: "offline" }),
+              )
+            : secrets.get(name),
+      }),
+    );
+    assert.strictEqual((yield* Effect.flip(restarted.put(second))).reason, "unavailable");
+    unreadable = false;
+    yield* restarted.put(second);
+    const reloaded = yield* makeRegistrations;
+    assert.deepStrictEqual(Array.from((yield* reloaded.all).values()), [first, second]);
+  }).pipe(
+    Effect.provide(
+      ServerSecretStore.layer.pipe(
+        Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "supaterm-push-retry-" })),
+        Layer.provide(Layer.merge(NodeServices.layer, NodeCrypto.layer)),
+      ),
+    ),
+  ),
 );

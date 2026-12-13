@@ -12,16 +12,18 @@ const Grant = Schema.Struct({
   keyId: Schema.String,
   grant: Schema.String,
 });
+export type Grant = typeof Grant.Type;
+const retiring = Schema.optionalKey(Schema.Array(Grant));
 const credentials = { ...Grant.fields, secret: Schema.String, publicKey: Schema.String };
 const Subscription = Schema.Union([
-  Schema.Struct({ phase: Schema.Literal("enrolling"), ...credentials }),
+  Schema.Struct({ phase: Schema.Literal("enrolling"), ...credentials, retiring }),
   Schema.Struct({
     phase: Schema.Literal("active"),
     ...credentials,
     tokenHash: Schema.String,
     renewedAt: Schema.Number,
   }),
-  Schema.Struct({ phase: Schema.Literal("revoking"), ...Grant.fields }),
+  Schema.Struct({ phase: Schema.Literal("revoking"), ...Grant.fields, retiring }),
 ]);
 export type Subscription = typeof Subscription.Type;
 const Document = Schema.Struct({
