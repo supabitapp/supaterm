@@ -11,10 +11,20 @@ final class PushActivities {
     Card.activities.filter { $0.attributes.keyId == id }
   }
 
+  func endStale() async {
+    for card in Card.activities where card.activityState == .stale || (card.content.staleDate ?? .distantFuture) <= Date() {
+      let id = card.attributes.keyId
+      if observers[id]?.card == card.id { observers.removeValue(forKey: id)?.task.cancel() }
+      await card.end(nil, dismissalPolicy: .immediate)
+    }
+  }
+
   func start(_ id: String, channel: String) throws -> [String: String]? {
     guard ActivityAuthorizationInfo().areActivitiesEnabled else { return nil }
     let card: Card
-    if let current = cards(id).first {
+    if let current = cards(id).first(where: {
+      $0.activityState == .active && ($0.content.staleDate ?? .distantFuture) > Date()
+    }) {
       card = current
     } else {
       guard UIApplication.shared.applicationState == .active else { return nil }

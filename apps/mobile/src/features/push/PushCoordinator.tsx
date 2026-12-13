@@ -9,7 +9,7 @@ import { logDiagnostic } from "../../lib/diagnosticLog";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { activePushHosts, pushPreferences } from "./subscriptions";
 import { environmentPresentations } from "../../state/presentation";
-import { hasLiveActivity } from "@supaterm/shared/orchestrationV2PendingBackgroundWork";
+import { hasLiveActivity, isSnoozed } from "@supaterm/shared/orchestrationV2PendingBackgroundWork";
 import * as Option from "effect/Option";
 import { environmentShell } from "../../state/shell";
 import { serverEnvironment } from "../../state/server";
@@ -56,7 +56,21 @@ const hasWork = Atom.family((id: EnvironmentId) =>
     const shell = get(environmentShell.stateValueAtom(id));
     if (shell.status !== "live" || Option.isNone(shell.snapshot)) return null;
     const now = Date.now();
-    return shell.snapshot.value.threads.some((thread) => hasLiveActivity(thread, now));
+    const { threads, projects } = shell.snapshot.value;
+    return threads.some((source) => {
+      if (!hasLiveActivity(source, now)) return false;
+      let root = source;
+      for (let depth = 0; root.lineage.relationshipToParent === "subagent"; depth++) {
+        if (depth >= threads.length) return false;
+        const parent = threads.find((thread) => thread.id === root.lineage.parentThreadId);
+        if (!parent || parent.archivedAt || parent.deletedAt) return false;
+        root = parent;
+      }
+      return (
+        !isSnoozed({ ...root, pendingRuntimeRequest: source.pendingRuntimeRequest }, now) &&
+        projects.some((project) => project.id === root.projectId && !project.archivedAt)
+      );
+    });
   }),
 );
 
@@ -65,11 +79,27 @@ function LiveActivity({ id, keyId }: { id: EnvironmentId; keyId: string }) {
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- bind a rotating OS activity token to the connected environment
   useEffect(() => {
     if (working === null && Platform.OS === "ios") return;
-    const sync = () =>
-      void refreshActivity(id, working === true).catch(() => logDiagnostic("push.activity"));
+    let latest: Promise<void> | undefined;
+    let retried = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const sync = () => {
+      clearTimeout(timer);
+      const attempt = refreshActivity(id, working === true);
+      latest = attempt;
+      void attempt.catch(() => {
+        logDiagnostic("push.activity");
+        if (attempt === latest && !retried) {
+          retried = true;
+          timer = setTimeout(sync, 15_000);
+        }
+      });
+    };
     sync();
     const app = AppState.addEventListener("change", (state) => {
-      if (state === "active") sync();
+      if (state === "active") {
+        retried = false;
+        sync();
+      }
     });
     const listener =
       Platform.OS === "ios"
@@ -78,6 +108,8 @@ function LiveActivity({ id, keyId }: { id: EnvironmentId; keyId: string }) {
           })
         : undefined;
     return () => {
+      latest = undefined;
+      clearTimeout(timer);
       app.remove();
       listener?.remove();
     };

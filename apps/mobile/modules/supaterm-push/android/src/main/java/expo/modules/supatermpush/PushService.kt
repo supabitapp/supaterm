@@ -171,8 +171,12 @@ class PushService : FirebaseMessagingService() {
       manager.createNotificationChannel(
         NotificationChannel(name, metadata.getString("live"), NotificationManager.IMPORTANCE_LOW)
       )
+      val expiresAt = alert.getLong("expiresAt") * 1000
       val dismiss = Intent(this, ActivityDismissed::class.java).apply {
-        data = Uri.Builder().scheme("activity").authority("dismiss").appendPath(id).build()
+        data = Uri.Builder().scheme("activity").authority("dismiss")
+          .appendPath(revision.toString()).appendPath(id).build()
+        putExtra("expiresAt", expiresAt)
+        putExtra("revision", revision)
         putExtra("run", run)
         putExtra("channel", channel)
       }
@@ -201,7 +205,7 @@ class PushService : FirebaseMessagingService() {
         )
         .setOnlyAlertOnce(true).setOngoing(true)
         .setTimeoutAfter(
-          (alert.getLong("expiresAt") * 1000 - System.currentTimeMillis()).coerceAtLeast(1)
+          (expiresAt - System.currentTimeMillis()).coerceAtLeast(1)
         )
       if (Build.VERSION.SDK_INT >= 36 && waiting > 0 && manager.canPostPromotedNotifications()) {
         builder.setRequestPromotedOngoing(true).setShortCriticalText(waiting.toString())

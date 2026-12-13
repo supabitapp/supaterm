@@ -93,16 +93,16 @@ const make = Effect.fn("MobilePush.make")(function* (
     const thread = yield* listedThread(projections, source);
     if (!thread) return;
     const now = yield* Clock.currentTimeMillis;
-    if (event.type === "thread.run_settled") {
-      if (thread.latestRunId !== null && thread.latestRunId !== event.runId) return;
-      if (
-        event.outcome === "completed" &&
-        (thread.activeRunId !== null ||
-          monitorHoldsWakeCompletion(thread) ||
-          isSnoozed(thread, now))
-      )
-        return;
-    } else if (
+    if (
+      event.type === "thread.run_settled" &&
+      event.outcome === "completed" &&
+      ((thread.latestRunId !== null && thread.latestRunId !== event.runId) ||
+        thread.activeRunId !== null ||
+        monitorHoldsWakeCompletion(thread) ||
+        isSnoozed(thread, now))
+    )
+      return;
+    if (
       event.type === "thread.needs_input" &&
       isSnoozed({ ...thread, pendingRuntimeRequest: source.pendingRuntimeRequest }, now)
     )

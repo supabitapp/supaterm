@@ -352,6 +352,7 @@ export const refreshActivity = (id: EnvironmentId, working: boolean) =>
         ? record.activityChannel
         : encodeBase64(await getRandomBytesAsync(32));
     ensureLive();
+    let newCard = false;
     try {
       const activity =
         Platform.OS === "ios"
@@ -361,6 +362,7 @@ export const refreshActivity = (id: EnvironmentId, working: boolean) =>
       if (!activity || (Platform.OS === "ios" && !activity.token)) return;
       const { channel, token } = activity;
       if (record.activityChannel !== channel) {
+        newCard = Platform.OS === "ios";
         if (Platform.OS === "android") {
           const keys = pushKeys(decodeBase64(record.secret), record.publicKey, record.installation);
           await native.saveKey(record.keyId, encodeBase64(keys.key), pushMetadata(id));
@@ -383,7 +385,7 @@ export const refreshActivity = (id: EnvironmentId, working: boolean) =>
         channel,
       });
     } catch (cause) {
-      if (Platform.OS === "ios" || !appAtomRegistry.get(pushPreferences)?.live)
+      if (newCard || !appAtomRegistry.get(pushPreferences)?.live)
         await native.setActivity(record.keyId, null);
       throw cause;
     }

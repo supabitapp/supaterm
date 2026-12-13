@@ -94,11 +94,12 @@ it.effect(
       );
       assert.include(new TextDecoder().decode(plaintext), '"kind":"test"');
       const channel = "a".repeat(43);
-      yield* service.configure(sessionId, {
+      const bind = service.configure(sessionId, {
         action: "activity",
         publicKey: pushPublicKey(phone),
         channel,
       });
+      yield* bind;
       yield* TestClock.adjust("3 seconds");
       assert.strictEqual(sent.length, 2);
       const ending = sent[1]!;
@@ -107,6 +108,15 @@ it.effect(
       assert.strictEqual(snapshot.channel, channel);
       assert.strictEqual(snapshot.phase, "end");
       assert.notStrictEqual(snapshot.ciphertext, body.ciphertext);
+      yield* bind;
+      yield* TestClock.adjust("7 seconds");
+      assert.strictEqual(sent.length, 2);
+      yield* TestClock.adjust("6 seconds");
+      assert.strictEqual(sent.length, 3);
+      assert.strictEqual(sent[2]!.url, ending.url);
+      yield* bind;
+      yield* TestClock.adjust("10 seconds");
+      assert.strictEqual(sent.length, 3);
       const replacement = yield* sessions.issue({ subject: "paired again" });
       yield* service.configure(replacement.sessionId, {
         action: "enable",
@@ -117,7 +127,7 @@ it.effect(
       assert.isFalse((yield* service.configure(sessionId, { action: "status" })).enabled);
       yield* sessions.revoke(replacement.sessionId);
       yield* service.configure(replacement.sessionId, { action: "test" }).pipe(Effect.flip);
-      assert.strictEqual(sent.length, 2);
+      assert.strictEqual(sent.length, 3);
       assert.isFalse(
         (yield* service.configure(replacement.sessionId, { action: "status" })).enabled,
       );
@@ -125,7 +135,7 @@ it.effect(
       Effect.provide(layerFromEvents(Stream.empty).pipe(Layer.provideMerge(dependencies))),
       Effect.provideService(FetchHttpClient.Fetch, async (url, init) => {
         sent.push(new Request(url, init));
-        return new Response(null, { status: 204 });
+        return new Response(null, { status: sent.length === 2 ? 503 : 204 });
       }),
     );
   },

@@ -14,6 +14,10 @@ public final class SupatermPushSubscriber: ExpoAppDelegateSubscriber, UNUserNoti
     return true
   }
 
+  public func applicationDidBecomeActive(_ application: UIApplication) {
+    Task { await PushActivities.shared.endStale() }
+  }
+
   public func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
     let token = deviceToken.map { String(format: "%02x", $0) }.joined()
     if let pending = Self.pending {

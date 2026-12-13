@@ -63,7 +63,15 @@ export const makeLiveUpdates = Effect.fn("MobilePush.liveUpdates")(function* (
   const fetch = yield* FetchHttpClient.Fetch;
   const queue = yield* Queue.sliding<void>(1);
   const wake = Queue.offer(queue, undefined);
-  const last = new Map<AuthSessionId, { channel: string; state: LiveSnapshot; sentAt: number }>();
+  const last = new Map<
+    AuthSessionId,
+    {
+      channel: string;
+      state: LiveSnapshot;
+      nextAt: number;
+      retryDelay: number;
+    }
+  >();
   const snapshot = Effect.fn("MobilePush.liveSnapshot")(function* (now: number) {
     const { threads } = yield* yield* projections.readShellSnapshot({
       location: "active",
@@ -71,7 +79,13 @@ export const makeLiveUpdates = Effect.fn("MobilePush.liveUpdates")(function* (
     });
     const roots = new Map<
       string,
-      { thread: OrchestrationV2ThreadShell; waiting: boolean; run: string; project: string }
+      {
+        thread: OrchestrationV2ThreadShell;
+        working: boolean;
+        waiting: boolean;
+        run: string;
+        project: string;
+      }
     >();
     const known = new Map(threads.map((thread) => [thread.id, thread]));
     const titles = new Map<string, string>();
@@ -79,12 +93,13 @@ export const makeLiveUpdates = Effect.fn("MobilePush.liveUpdates")(function* (
       const request = source.pendingRuntimeRequest;
       if (!hasLiveActivity(source, now)) continue;
       const thread = yield* listedThread(projections, source, known);
-      if (
-        !thread ||
-        isSnoozed({ ...thread, pendingRuntimeRequest: request }, now) ||
-        roots.get(thread.id)?.waiting
-      )
+      if (!thread || isSnoozed({ ...thread, pendingRuntimeRequest: request }, now)) continue;
+      const existing = roots.get(thread.id);
+      if (existing) {
+        if (request) existing.waiting = true;
+        else existing.working = true;
         continue;
+      }
       let title = titles.get(thread.projectId);
       if (title === undefined) {
         const project = yield* projects.get(thread.projectId);
@@ -95,6 +110,7 @@ export const makeLiveUpdates = Effect.fn("MobilePush.liveUpdates")(function* (
       roots.set(thread.id, {
         thread,
         project: title,
+        working: !request,
         waiting: !!request,
         run: thread.activeRunId ?? source.activeRunId ?? request?.id ?? thread.id,
       });
@@ -106,7 +122,7 @@ export const makeLiveUpdates = Effect.fn("MobilePush.liveUpdates")(function* (
     const { thread, run, project } = hero;
     return {
       kind: "update",
-      working: entries.length - waiting.length,
+      working: entries.filter((entry) => entry.working).length,
       waiting: waiting.length,
       thread: clip(thread.title),
       threadId: thread.id,
@@ -115,15 +131,14 @@ export const makeLiveUpdates = Effect.fn("MobilePush.liveUpdates")(function* (
       run,
     } satisfies LiveSnapshot;
   });
-  let retryDelay = 0;
   const sync = Effect.fn("MobilePush.syncLive")(function* () {
     const rows = yield* registrations.all;
-    for (const id of last.keys()) if (!rows.get(id)?.channel) last.delete(id);
+    for (const [id, sent] of last) if (rows.get(id)?.channel !== sent.channel) last.delete(id);
     if (!rows.values().some((row) => row.channel)) return;
     const now = yield* Clock.currentTimeMillis;
     const state = yield* snapshot(now);
     const secret = yield* privateKey;
-    const failures = yield* Effect.forEach(
+    yield* Effect.forEach(
       rows.values(),
       (row) =>
         Effect.gen(function* () {
@@ -131,11 +146,12 @@ export const makeLiveUpdates = Effect.fn("MobilePush.liveUpdates")(function* (
           if (!channel) return;
           const prior = last.get(sessionId);
           if (
-            prior?.channel === channel &&
-            Equal.equals(prior.state, state) &&
-            (state.kind === "end" || now - prior.sentAt < heartbeat)
+            prior &&
+            now < prior.nextAt &&
+            (Equal.equals(prior.state, state) || (prior.retryDelay > 0 && state.kind !== "end"))
           )
             return;
+          last.delete(sessionId);
           if (
             !(yield* authorized(row)) ||
             (yield* registrations.all).get(sessionId)?.channel !== channel
@@ -146,21 +162,25 @@ export const makeLiveUpdates = Effect.fn("MobilePush.liveUpdates")(function* (
           const status = yield* Effect.tryPromise({
             try: (signal) => postAlert(fetch, row, keys.sender, envelope, signal),
             catch: () => new MobilePushError({ reason: "delivery_failed" }),
-          });
-          if (status === 204) last.set(sessionId, { channel, state, sentAt: now });
-          else if (status === 410 || status === 403)
+          }).pipe(Effect.orElseSucceed(() => 503));
+          if (status === 410 || status === 403) {
             yield* registrations.setChannel(sessionId, row.publicKey, null, channel);
-          else {
+            return;
+          }
+          if (status !== 204)
             yield* Effect.logWarning("Live activity delivery failed", {
               status,
               gateway: row.gateway,
             });
-            return status === 409 || status === 429 || status >= 500;
-          }
-        }).pipe(Effect.catchCause(() => Effect.succeed(true))),
-      { concurrency: 4 },
+          const retryDelay =
+            status === 409 || status === 429 || status >= 500
+              ? Math.min(heartbeat, Math.max(10_000, (prior?.retryDelay ?? 0) * 2))
+              : 0;
+          const repeat = status === 204 && state.kind === "update" ? heartbeat : Infinity;
+          last.set(sessionId, { channel, state, nextAt: now + (retryDelay || repeat), retryDelay });
+        }).pipe(Effect.catchCause(() => Effect.logWarning("Live activity recipient failed"))),
+      { concurrency: 4, discard: true },
     );
-    retryDelay = failures.some(Boolean) ? Math.min(heartbeat, Math.max(10_000, retryDelay * 2)) : 0;
   });
   yield* events.pipe(
     Stream.filter(
@@ -170,13 +190,23 @@ export const makeLiveUpdates = Effect.fn("MobilePush.liveUpdates")(function* (
           ["secret_request", "link_request", "user_message"].includes(event.payload.type)),
     ),
     Stream.runForEach(() => wake),
+    Effect.catch(() => Effect.logWarning("Live activity event stream failed")),
     Effect.forkScoped,
   );
   yield* wake;
   yield* Effect.gen(function* () {
-    yield* Queue.take(queue).pipe(Effect.timeoutOption(retryDelay || heartbeat));
+    const now = yield* Clock.currentTimeMillis;
+    let due = now + heartbeat;
+    for (const sent of last.values()) due = Math.min(due, sent.nextAt);
+    if (due > now) yield* Queue.take(queue).pipe(Effect.timeoutOption(due - now));
     yield* Effect.sleep("2 seconds");
-    yield* sync().pipe(Effect.catchCause(() => Effect.logWarning("Live activity sync failed")));
+    yield* sync().pipe(
+      Effect.catchCause(() =>
+        Effect.logWarning("Live activity sync failed").pipe(
+          Effect.andThen(Effect.sleep("10 seconds")),
+        ),
+      ),
+    );
     yield* Effect.sleep("5 seconds");
   }).pipe(Effect.forever, Effect.forkScoped);
   return wake;

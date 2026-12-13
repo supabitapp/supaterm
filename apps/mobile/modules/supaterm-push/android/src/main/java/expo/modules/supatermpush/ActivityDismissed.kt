@@ -24,10 +24,16 @@ class ActivityDismissed : BroadcastReceiver() {
     val id = intent.data?.lastPathSegment ?: return
     val run = intent.getStringExtra("run")
     val channel = intent.getStringExtra("channel")
-    if (channel == null || run == null) return
+    if (channel == null || run == null ||
+      System.currentTimeMillis() >= intent.getLongExtra("expiresAt", 0L)
+    ) {
+      return
+    }
     synchronized(ActivityDismissed::class.java) {
       val prefs = context.pushPrefs()
-      if (prefs.getString("activity.$id", null) == channel) {
+      if (prefs.getString("activity.$id", null) == channel &&
+        prefs.getLong("revision.$id", 0L) == intent.getLongExtra("revision", -1L)
+      ) {
         prefs.edit().putString("dismissed.$id", run).apply()
       }
     }
