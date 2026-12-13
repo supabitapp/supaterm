@@ -3,6 +3,7 @@ import { EnvironmentId, isOrchestrationV2RunInterruptible } from "@supaterm/cont
 import { Atom } from "effect/reactivity";
 import {
   ChevronRightIcon,
+  InfoIcon,
   MonitorIcon,
   PackageIcon,
   ServerIcon,
@@ -92,10 +93,10 @@ export function UpdateEverythingDialog({
   );
 }
 
-const APP_LABELS = {
-  "this-app": msg("This app"),
-  server: msg("Server"),
-  "desktop-app": msg("Desktop app"),
+const APP_UPDATES = {
+  "this-app": { label: msg("This app"), Icon: MonitorIcon },
+  server: { label: msg("Server"), Icon: ServerIcon },
+  "desktop-app": { label: msg("Desktop app"), Icon: MonitorIcon },
 } as const;
 
 function UpdateEverythingDialogContent({
@@ -130,11 +131,11 @@ function UpdateEverythingDialogContent({
         .join("\n"),
     ),
   );
-  const running = stopped + continuing;
   const restarting = new Set(restarts.map((machine) => machine.environmentId));
   const updating = rows.filter((row) => row.app !== null || row.providers.length > 0);
   const skipped = rows.filter((row) => row.skipped !== null);
   const hasNothingToUpdate = title === undefined && updating.length === 0;
+  const informational = disabledReason !== null && updating.length === 0;
   const hasBody = notes.length > 0 || updating.length > 0 || skipped.length > 0;
 
   return (
@@ -232,18 +233,17 @@ function UpdateEverythingDialogContent({
           </div>
         </ScrollArea>
       ) : null}
-      {disabledReason !== null ? (
-        <p className="shrink-0 px-6 pb-4 wrap-anywhere text-sm">{disabledReason}</p>
-      ) : running > 0 ? (
+      {disabledReason !== null || stopped + continuing > 0 ? (
         <div className="shrink-0 px-6 pb-4">
-          <Alert variant="warning" size="compact" controlAlignment="first-line" role="status">
-            <TriangleAlertIcon aria-hidden />
+          <Alert
+            variant={informational ? "default" : "warning"}
+            size="compact"
+            controlAlignment="first-line"
+            role="status"
+          >
+            {informational ? <InfoIcon aria-hidden /> : <TriangleAlertIcon aria-hidden />}
             <AlertDescription>
-              {stopped === 0
-                ? gt`${plural({ count: running }, { one: part`${{ count: running }} running thread will be interrupted and can resume after the restart.`, other: part`${{ count: running }} running threads will be interrupted and can resume after the restart.` })}`
-                : continuing === 0
-                  ? gt`${plural({ count: running }, { one: part`${{ count: running }} running thread will be interrupted.`, other: part`${{ count: running }} running threads will be interrupted.` })}`
-                  : `${gt`${plural({ count: running }, { one: part`${{ count: running }} running thread will be interrupted.`, other: part`${{ count: running }} running threads will be interrupted.` })}`} ${gt`${plural({ count: continuing }, { one: part`${{ count: continuing }} can resume after the restart.`, other: part`${{ count: continuing }} can resume after the restart.` })}`}`}
+              {disabledReason ?? <ThreadInterruption stopped={stopped} continuing={continuing} />}
             </AlertDescription>
           </Alert>
         </div>
@@ -269,6 +269,18 @@ function UpdateEverythingDialogContent({
   );
 }
 
+function ThreadInterruption({ stopped, continuing }: { stopped: number; continuing: number }) {
+  const gt = useGT();
+  const running = stopped + continuing;
+  if (stopped === 0) {
+    return gt`${plural({ count: running }, { one: part`${{ count: running }} running thread will be interrupted and can resume after the restart.`, other: part`${{ count: running }} running threads will be interrupted and can resume after the restart.` })}`;
+  }
+  const interrupted = gt`${plural({ count: running }, { one: part`${{ count: running }} running thread will be interrupted.`, other: part`${{ count: running }} running threads will be interrupted.` })}`;
+  if (continuing === 0) return interrupted;
+  const resumable = gt`${plural({ count: continuing }, { one: part`${{ count: continuing }} can resume after the restart.`, other: part`${{ count: continuing }} can resume after the restart.` })}`;
+  return `${interrupted} ${resumable}`;
+}
+
 function MachineUpdate({
   row,
   restarting,
@@ -277,7 +289,16 @@ function MachineUpdate({
   restarting: ReadonlySet<EnvironmentId>;
 }) {
   const m = useMessages();
-  const Icon = row.app === "server" ? ServerIcon : row.app === null ? PackageIcon : MonitorIcon;
+  const gt = useGT();
+  const app = row.app === null ? null : APP_UPDATES[row.app];
+  const Icon = app?.Icon ?? PackageIcon;
+  const details = [
+    app !== null && row.environmentId !== null ? m(app.label) : null,
+    row.app === "this-app" ? gt`restarts last` : null,
+    app === null && row.skipped !== null ? gt`Supaterm (skipped)` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
   return (
     <li className="flex items-center gap-3 px-3.5 py-2.5">
       <Icon className="size-5 shrink-0 text-icon-muted" aria-hidden />
@@ -287,21 +308,10 @@ function MachineUpdate({
           <MiddleTruncate value={row.label} aria-hidden />
         </div>
         <div className="wrap-anywhere text-xs leading-4.5 text-muted-foreground">
-          {row.app !== null && row.environmentId !== null ? m(APP_LABELS[row.app]) : null}
-          {row.app === "this-app" ? (
-            <>
-              {row.environmentId !== null ? " · " : null}
-              <T>restarts last</T>
-            </>
-          ) : null}
-          {row.app === null && row.skipped !== null ? (
-            <>
-              Supaterm (<T>Skipped</T>)
-            </>
-          ) : null}
+          {details}
           {row.providers.length > 0 ? (
             <>
-              {row.app !== null || row.skipped !== null ? " · " : null}
+              {details ? " · " : null}
               <span className="sr-only">
                 <T>Providers</T>{" "}
               </span>
