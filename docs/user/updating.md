@@ -4,6 +4,8 @@ Supaterm clients and servers can run on different machines and must share a comp
 
 ## Update everything at once
 
+The desktop app downloads updates in the background when its scheduled checks find a new release. You choose when to restart and install it.
+
 Click the update button at the bottom of the sidebar (web or desktop) to update outdated providers, behind servers, and the desktop app in one step.
 
 - Hover to preview what will update; click while it runs to view per-machine progress or **Retry** failures.

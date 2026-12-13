@@ -688,9 +688,8 @@ export const make = Effect.gen(function* () {
     yield* logUpdaterWarning(message);
   });
 
-  // Install refreshes before downloading, and a second check could pick a stale, older release.
   const downloadAvailableUpdate = Effect.fn("desktop.updates.downloadAvailableUpdate")(function* (
-    refresh: boolean,
+    source: "background" | "install-refresh" | "request",
     minimumVersion?: string,
   ) {
     const admission = yield* Effect.scoped(
@@ -698,6 +697,14 @@ export const make = Effect.gen(function* () {
         Effect.gen(function* () {
           const state = yield* Ref.get(updateStateRef);
           if (!(yield* Ref.get(updaterConfiguredRef)) || state.status !== "available") {
+            return "refused" as const;
+          }
+          if (
+            source === "background" &&
+            (state.errorContext === "download" ||
+              state.availableVersion === state.notAppliedVersion ||
+              (yield* Ref.get(desktopState.quitting)))
+          ) {
             return "refused" as const;
           }
           const activeAction = yield* Ref.get(activeUpdateActionRef);
@@ -719,7 +726,7 @@ export const make = Effect.gen(function* () {
     const offered = yield* Ref.get(updateStateRef);
     let state = offered;
     return yield* Effect.gen(function* () {
-      if (refresh) {
+      if (source === "request") {
         // electron-updater downloads what its last check found, which can be hours old.
         yield* logUpdaterInfo("checking for updates", { reason: "download" });
         const checked = yield* runUpdaterCheck(
@@ -1094,7 +1101,7 @@ export const make = Effect.gen(function* () {
         version: retainedVersion,
       });
       yield* updateState(reduceDesktopUpdateStateOnDownloadLost);
-      const download = yield* downloadAvailableUpdate(true, retainedVersion);
+      const download = yield* downloadAvailableUpdate("request", retainedVersion);
       if (!download.completed) {
         return {
           accepted: download.accepted,
@@ -1124,7 +1131,7 @@ export const make = Effect.gen(function* () {
       ) {
         yield* setState(retained);
       } else {
-        const download = yield* downloadAvailableUpdate(false);
+        const download = yield* downloadAvailableUpdate("install-refresh");
         if (!download.completed) {
           return {
             accepted: download.accepted,
@@ -1152,9 +1159,13 @@ export const make = Effect.gen(function* () {
     poller: DesktopUpdatePollerError["poller"],
   ) {
     if (!(yield* checkForUpdates(poller))) return;
-    if (!(yield* Ref.get(lastCheckFailedRef))) return;
-    yield* Effect.sleep(AUTO_UPDATE_RETRY_DELAY);
-    if (yield* Ref.get(lastCheckFailedRef)) yield* checkForUpdates(`${poller}-retry`);
+    if (yield* Ref.get(lastCheckFailedRef)) {
+      yield* Effect.sleep(AUTO_UPDATE_RETRY_DELAY);
+      if (!(yield* Ref.get(lastCheckFailedRef))) return;
+      if (!(yield* checkForUpdates(`${poller}-retry`))) return;
+      if (yield* Ref.get(lastCheckFailedRef)) return;
+    }
+    yield* downloadAvailableUpdate("background");
   });
 
   const forkPoller = (
@@ -1578,7 +1589,7 @@ export const make = Effect.gen(function* () {
       };
     }),
     download: Effect.gen(function* () {
-      const result = yield* downloadAvailableUpdate(true);
+      const result = yield* downloadAvailableUpdate("request");
       return {
         accepted: result.accepted,
         completed: result.completed,

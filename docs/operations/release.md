@@ -257,10 +257,8 @@ under a new tag.
 - Updater runtime: `apps/desktop/src/updates/DesktopUpdates.ts`.
 - `electron-updater` adapter: `apps/desktop/src/electron/ElectronUpdater.ts`.
 - `apps/desktop/src/main.ts` only wires the updater layers into the desktop runtime.
-- Update UX:
-  - Background checks run on startup delay + interval.
-  - No automatic download or install.
-  - The desktop UI shows a rocket update button when an update is available; click once to download, click again after download to restart/install.
+- Checks after startup, hourly, and after wake download available updates in the background. Manual checks still offer a download.
+- A failed download or an update that didn't apply needs a manual retry. Installation always requires an explicit request.
 - Provider: GitHub Releases (`provider: github`) configured at build time.
 - Repository slug source:
   - `SUPATERM_DESKTOP_UPDATE_REPOSITORY` (format `owner/repo`), if set.
