@@ -1,11 +1,16 @@
 import { scopedThreadKey, scopeThreadRef } from "@supaterm/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/models";
-import { threadGroups } from "@supaterm/client-runtime/state/thread-groups";
-import { resolveThreadCurrentPullRequestLink } from "@supaterm/client-runtime/thread-pull-requests";
+import {
+  resolveThreadGroupHeading,
+  threadGroupCollapseKey,
+  threadGroups,
+  toggleThreadGroupCollapse,
+  type ThreadGroupHeading,
+} from "@supaterm/client-runtime/state/thread-groups";
 import { textDirection } from "~/textDirection";
 import { canSnooze } from "@supaterm/client-runtime/state/thread-snooze";
 import type { TimestampFormat } from "@supaterm/contracts/settings";
-import type { ScopedProjectRef, ThreadGroup } from "@supaterm/contracts";
+import type { ScopedProjectRef } from "@supaterm/contracts";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import {
@@ -28,8 +33,6 @@ import { cn } from "~/lib/utils";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import {
   animateSidebarLayoutChanges,
-  resolveThreadGroupDot,
-  threadGroupCollapseKey,
   threadGroupRowId,
   type SidebarSection,
   type ThreadGroupDestination,
@@ -59,34 +62,14 @@ import { SIDEBAR_GROUP_DRAG_OFFSET, SIDEBAR_SORTABLE_DRAG_ENABLED } from "./Side
 
 type Thread = EnvironmentThreadShell;
 
-export interface ThreadGroupOutline {
+export interface ThreadGroupOutline extends ThreadGroupHeading {
   /** The heading's row id. */
   readonly id: string;
-  readonly group: ThreadGroup;
   readonly members: readonly Thread[];
-  /** The Done shelf lists only some of the group's loaded done threads. */
-  readonly partial: boolean;
-  readonly section: SidebarSection;
-  /** The open thread is in this group. */
-  readonly active: boolean;
-  readonly collapsed: boolean;
-  readonly sharedWakeAt: string | null;
 }
 
 const threadKeyOf = (thread: Thread) =>
   scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
-
-function hasVisiblePullRequest(thread: Thread) {
-  return (
-    resolveThreadCurrentPullRequestLink(thread.pullRequests) !== null ||
-    thread.linkedPullRequest != null ||
-    thread.branchPullRequest != null
-  );
-}
-
-const startsCollapsed = (section: SidebarSection) => section === "snoozed" || section === "done";
-const toggleKey = (section: SidebarSection, groupId: string) =>
-  startsCollapsed(section) ? `${section}:${groupId}` : groupId;
 
 function threadGroupOutlines(
   sections: ReadonlyArray<readonly [SidebarSection, readonly Thread[]]>,
@@ -101,22 +84,19 @@ function threadGroupOutlines(
   const doneGroups = threadGroups(doneThreads);
   for (const [section, threads] of sections) {
     for (const [groupId, members] of threadGroups(threads)) {
-      const keys = members.map(threadKeyOf);
-      const outline: ThreadGroupOutline = {
-        id: threadGroupRowId(section, groupId),
-        group: members[0]!.group!,
+      const { heading } = resolveThreadGroupHeading({
         section,
         members,
-        partial: section === "done" && (doneGroups.get(groupId)?.length ?? 0) > members.length,
-        active: activeKey !== null && keys.includes(activeKey),
-        collapsed: toggled.has(toggleKey(section, groupId)) !== startsCollapsed(section),
-        sharedWakeAt:
-          section === "snoozed" &&
-          members.every((thread) => thread.snoozedUntil === members[0]!.snoozedUntil)
-            ? (members[0]!.snoozedUntil ?? null)
-            : null,
+        toggledGroupKeys: toggled,
+        selectedThreadKey: activeKey,
+        loadedGroups: doneGroups,
+      });
+      const outline: ThreadGroupOutline = {
+        ...heading,
+        id: threadGroupRowId(section, groupId),
+        members,
       };
-      for (const key of keys) outlines.set(key, outline);
+      for (const member of members) outlines.set(threadKeyOf(member), outline);
       groupOutlines.set(outline.id, outline);
       groupOutlinesByGroup.set(groupId, outline);
       if (outline.collapsed) collapsed.add(threadGroupCollapseKey(section, groupId));
@@ -127,7 +107,6 @@ function threadGroupOutlines(
 
 const COLLAPSED_GROUPS_KEY = "supaterm:sidebar:collapsed-thread-group-ids";
 const CollapsedGroupIds = Schema.Array(Schema.String);
-const MAX_COLLAPSED_GROUPS = 200;
 const NO_COLLAPSED_GROUPS: ReadonlyArray<string> = [];
 
 /**
@@ -147,13 +126,7 @@ export function useThreadGroupOutlines(input: {
     CollapsedGroupIds,
   );
   const toggleGroup = (section: SidebarSection, groupId: string) => {
-    const key = toggleKey(section, groupId);
-    // The list can hide a group's threads, so ids it does not show stay saved. The cap bounds storage.
-    setStored((ids) =>
-      ids.includes(key)
-        ? ids.filter((id) => id !== key)
-        : [...ids, key].slice(-MAX_COLLAPSED_GROUPS),
-    );
+    setStored((ids) => toggleThreadGroupCollapse(ids, section, groupId));
   };
   return {
     ...threadGroupOutlines(input.sections, new Set(stored), routeKey, input.doneThreads),
@@ -210,8 +183,7 @@ export function SidebarThreadGroup(props: {
   const sharedWake = props.outline.sharedWakeAt
     ? snoozeWakeLabel(props.outline.sharedWakeAt, { now: props.snoozeNow }, m)
     : null;
-  const dot = collapsed ? resolveThreadGroupDot(members) : null;
-  const pullRequestCount = members.filter(hasVisiblePullRequest).length;
+  const { dot, pullRequestCount } = props.outline;
   const pullRequestLabel = `${pullRequestCount}${props.outline.partial ? "+" : ""}`;
   const { listeners, node, setNodeRef, transform, transition, isDragging } = useSortable({
     id,
@@ -315,7 +287,7 @@ export function SidebarThreadGroup(props: {
             menuOpen && "not-any-pointer-coarse:opacity-0",
           )}
         >
-          {members.length}
+          {props.outline.count}
           {props.outline.partial ? "+" : null}
         </span>
       </button>

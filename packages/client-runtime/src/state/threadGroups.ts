@@ -7,6 +7,7 @@ import {
   visibleThreadPullRequests,
 } from "../threadPullRequests.ts";
 import type { EnvironmentThreadShell } from "./models.ts";
+import { hasUnseenCompletion, resolveThreadRowShownStatus } from "./threadRowStatus.ts";
 
 type Grouped = { readonly group?: ThreadGroup | null | undefined };
 
@@ -155,7 +156,7 @@ export function threadGroupDifferences(members: readonly GroupMember[]): GroupDi
 
 export type ThreadGroupSection = "pinned" | "active" | "working" | "snoozed" | "done";
 
-export function threadHasVisiblePullRequest(thread: GroupMember) {
+function threadHasVisiblePullRequest(thread: GroupMember) {
   return (
     resolveThreadCurrentPullRequestLink(thread.pullRequests) !== null ||
     thread.linkedPullRequest != null ||
@@ -166,11 +167,14 @@ export function threadHasVisiblePullRequest(thread: GroupMember) {
 const threadGroupStartsCollapsed = (section: ThreadGroupSection) =>
   section === "snoozed" || section === "done";
 
-function threadGroupCollapseKey(section: ThreadGroupSection, groupId: string) {
+// Pinned, Active and Working cannot list one group apart, so they share its bare id and keep
+// collapse state across pin and unpin. Snoozed and Done fold on their own, so a parked shelf
+// never folds the group above the viewport.
+export function threadGroupCollapseKey(section: ThreadGroupSection, groupId: string) {
   return threadGroupStartsCollapsed(section) ? `${section}:${groupId}` : groupId;
 }
 
-export function threadGroupCollapsed(
+function threadGroupCollapsed(
   section: ThreadGroupSection,
   groupId: string,
   toggled: ReadonlySet<string> | undefined,
@@ -193,6 +197,62 @@ export function toggleThreadGroupCollapse(
     ? toggled.filter((id) => id !== key)
     : [...toggled, key].slice(-MAX_TOGGLED_THREAD_GROUPS);
 }
+
+export type ThreadGroupDot = "attention" | "failed" | "unread" | "working";
+
+/** The dot a collapsed thread group shows for what its hidden threads are doing. */
+function resolveThreadGroupDot(threads: readonly EnvironmentThreadShell[]): ThreadGroupDot | null {
+  let hasFailed = false;
+  let hasUnread = false;
+  let hasWorking = false;
+  for (const thread of threads) {
+    const status = resolveThreadRowShownStatus(thread);
+    if (status === "input" || status === "approval" || status === "limited") return "attention";
+    if (status === "failed") hasFailed = true;
+    else if (status === "ready" && hasUnseenCompletion(thread)) hasUnread = true;
+    else if (status === "working" || status === "waiting") {
+      hasWorking = true;
+    }
+  }
+  return hasFailed ? "failed" : hasUnread ? "unread" : hasWorking ? "working" : null;
+}
+
+export function resolveThreadGroupHeading(input: {
+  readonly section: ThreadGroupSection;
+  readonly members: readonly EnvironmentThreadShell[];
+  readonly toggledGroupKeys: ReadonlySet<string> | undefined;
+  readonly selectedThreadKey: string | null;
+  readonly loadedGroups: ReadonlyMap<string, readonly EnvironmentThreadShell[]> | null;
+}) {
+  const { section, members, selectedThreadKey } = input;
+  const group = members[0]!.group!;
+  const collapsed = threadGroupCollapsed(section, group.id, input.toggledGroupKeys);
+  const selected =
+    selectedThreadKey === null
+      ? undefined
+      : members.find((member) => `${member.environmentId}:${member.id}` === selectedThreadKey);
+  const wake = members[0]!.snoozedUntil ?? null;
+  return {
+    selected,
+    heading: {
+      group,
+      section,
+      count: members.length,
+      partial:
+        section === "done" && (input.loadedGroups?.get(group.id)?.length ?? 0) > members.length,
+      active: selected !== undefined,
+      collapsed,
+      dot: collapsed ? resolveThreadGroupDot(members) : null,
+      pullRequestCount: members.filter(threadHasVisiblePullRequest).length,
+      sharedWakeAt:
+        section === "snoozed" && members.every((member) => member.snoozedUntil === wake)
+          ? wake
+          : null,
+    } as const,
+  };
+}
+
+export type ThreadGroupHeading = ReturnType<typeof resolveThreadGroupHeading>["heading"];
 
 type Listed = Grouped & {
   readonly archivedAt: string | null;

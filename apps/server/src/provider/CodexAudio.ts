@@ -81,6 +81,15 @@ const isAudioMp4 = Effect.fn("CodexAudio.isAudioMp4")(function* (
   return at === movieEnd && audio;
 });
 
+const WEBM_ELEMENT = {
+  ebml: 0x1a45dfa3,
+  segment: 0x18538067,
+  tracks: 0x1654ae6b,
+  trackEntry: 0xae,
+  trackType: 0x83,
+} as const;
+const WEBM_AUDIO_TRACK = 2;
+
 function webmElement(bytes: Buffer, at: number) {
   const idLength = Math.clz32(bytes[at] ?? 0) - 23;
   const sizeAt = at + idLength;
@@ -95,24 +104,28 @@ function webmElement(bytes: Buffer, at: number) {
 
 function isAudioWebm(bytes: Buffer) {
   const header = webmElement(bytes, 0);
-  if (header?.id !== 0x1a45dfa3 || !bytes.subarray(header.start, header.end).includes("webm"))
+  if (
+    header?.id !== WEBM_ELEMENT.ebml ||
+    !bytes.subarray(header.start, header.end).includes("webm")
+  )
     return false;
   const segment = webmElement(bytes, header.end);
-  if (segment?.id !== 0x18538067) return false;
+  if (segment?.id !== WEBM_ELEMENT.segment) return false;
   let at = segment.start;
   while (at < segment.end) {
     const element = webmElement(bytes, at);
     if (!element || element.end > bytes.length || element.end > segment.end) return false;
     at = element.end;
-    if (element.id !== 0x1654ae6b) continue;
+    if (element.id !== WEBM_ELEMENT.tracks) continue;
     let audio = false;
     for (let pos = element.start; pos < element.end;) {
       const field = webmElement(bytes, pos);
       if (!field || field.end > element.end) return false;
-      pos = field.id === 0xae ? field.start : field.end;
-      if (field.id === 0x83) {
+      pos = field.id === WEBM_ELEMENT.trackEntry ? field.start : field.end;
+      if (field.id === WEBM_ELEMENT.trackType) {
         const width = field.end - field.start;
-        if (width < 1 || width > 4 || bytes.readUIntBE(field.start, width) !== 2) return false;
+        if (width < 1 || width > 4 || bytes.readUIntBE(field.start, width) !== WEBM_AUDIO_TRACK)
+          return false;
         audio = true;
       }
     }

@@ -153,7 +153,13 @@ export const runDoctor = Effect.fn("runDoctor")(function* (
   // even when starting the service again fails afterwards.
   yield* service.withStopped(
     lockServerHome(paths).pipe(
-      Effect.andThen(maintenance.compact(databasePath, status, reportStep)),
+      Effect.andThen(
+        maintenance.compact(
+          databasePath,
+          { _tag: "Doctor", file: status.file, autoVacuum: status.autoVacuum },
+          reportStep,
+        ),
+      ),
       Effect.tap((result) =>
         Clock.monotonicTimeNanos.pipe(
           Effect.flatMap((now) =>

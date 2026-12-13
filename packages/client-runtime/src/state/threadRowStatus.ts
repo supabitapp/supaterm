@@ -60,15 +60,30 @@ export function resolveThreadRowStatus(thread: ThreadRowStatusInput): ThreadRowS
   return "ready";
 }
 
+type CompletionInput = Pick<EnvironmentThreadShell, "latestRun"> & {
+  readonly lastVisitedAt?: string | null | undefined;
+};
+
 /** The status a row shows: a failure the user has already opened settles to ready, like Done. */
 export function resolveThreadRowShownStatus(
-  thread: ThreadRowStatusInput &
-    Pick<EnvironmentThreadShell, "latestRun"> & {
-      readonly lastVisitedAt?: string | null | undefined;
-    },
+  thread: ThreadRowStatusInput & CompletionInput,
 ): ThreadRowStatus {
   const status = resolveThreadRowStatus(thread);
   // A runtime failure without a failed run has nothing to date it, so it stays.
   if (status !== "failed" || thread.latestRun?.status !== "failed") return status;
   return hasUnseenRunFailure(thread) ? status : "ready";
+}
+
+export function hasUnseenCompletion(thread: CompletionInput): boolean {
+  if (!thread.latestRun?.completedAt) return false;
+  if (thread.latestRun.status === "interrupted" || thread.latestRun.status === "cancelled") {
+    return false;
+  }
+  const completedAt = Date.parse(thread.latestRun.completedAt);
+  if (Number.isNaN(completedAt)) return false;
+  if (!thread.lastVisitedAt) return false;
+
+  const lastVisitedAt = Date.parse(thread.lastVisitedAt);
+  if (Number.isNaN(lastVisitedAt)) return true;
+  return completedAt > lastVisitedAt;
 }

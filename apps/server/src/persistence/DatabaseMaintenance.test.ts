@@ -94,7 +94,7 @@ it.layer(DatabaseMaintenance.layer.pipe(Layer.provideMerge(NodeServices.layer)))
           serverRuntimeStatePath: path.join(directory, "server-runtime.json"),
         };
         yield* Effect.void.pipe(Effect.provide(Sqlite.layerFromPath(dbPath)));
-        const target = yield* maintenance.inspect(dbPath);
+        const target = { _tag: "Doctor" as const, ...(yield* maintenance.inspect(dbPath)) };
 
         const main = yield* fs.readFile(dbPath);
         const wal = yield* Effect.gen(function* () {
@@ -278,7 +278,7 @@ it.layer(DatabaseMaintenance.layer.pipe(Layer.provideMerge(NodeServices.layer)))
 
         // A server that merely has the database open, like an idle one, is enough to refuse.
         const sizeBefore = (yield* fs.stat(dbPath)).size;
-        const target = yield* maintenance.inspect(dbPath);
+        const target = { _tag: "Doctor" as const, ...(yield* maintenance.inspect(dbPath)) };
         const refused = yield* Effect.gen(function* () {
           const sql = yield* SqlClient.SqlClient;
           yield* sql`SELECT value FROM retained_data`;
@@ -345,7 +345,7 @@ it.layer(DatabaseMaintenance.layer.pipe(Layer.provideMerge(NodeServices.layer)))
         }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: dbPath })));
         yield* clearSearch;
         const repair = yield* maintenance
-          .compact(dbPath, yield* maintenance.inspect(dbPath), (step) =>
+          .compact(dbPath, { _tag: "Doctor", ...(yield* maintenance.inspect(dbPath)) }, (step) =>
             step === "rebuild-search"
               ? Effect.withFiber((fiber) => Effect.sync(() => fiber.interruptUnsafe()))
               : Effect.void,

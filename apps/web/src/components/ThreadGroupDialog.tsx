@@ -68,6 +68,10 @@ export function ungrouped(threads: readonly Thread[]): GroupChange[] {
   return threads.flatMap((thread) => (thread.group ? [{ thread, group: null }] : []));
 }
 
+/**
+ * The groups a menu offers for `threads`, by name: each group that does not hold all of them.
+ * Null when a thread's machine has Thread groups off, so the menu has no group items.
+ */
 export function joinableGroups(threads: readonly Thread[]): ThreadGroup[] | null {
   if (!threads.every((thread) => readEnvironmentThreadGroupsEnabled(thread.environmentId)))
     return null;

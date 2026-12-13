@@ -12,6 +12,7 @@ import {
   toggleSelectAllThreads,
   toggleThreadSelection,
 } from "@supaterm/client-runtime/state/thread-selection";
+import { hasUnseenCompletion } from "@supaterm/client-runtime/state/thread-row-status";
 import { presentThreadShell } from "@supaterm/client-runtime/state/models";
 import * as DateTime from "effect/DateTime";
 import { planPinnedReorder } from "@supaterm/client-runtime/state/thread-sort";
@@ -48,7 +49,6 @@ import {
   resolveThreadListV2SnoozeMenuSelection,
   resolveThreadListV2WokeAt,
   resolveThreadListV2SwipeActions,
-  threadHasUnseenCompletion,
   threadListV2ListItemsAreEqual,
   type ThreadListV2ListItem,
 } from "./threadListV2";
@@ -164,7 +164,7 @@ describe("layoutThreadListV2RowMenuActions", () => {
   });
 });
 
-describe("threadHasUnseenCompletion", () => {
+describe("hasUnseenCompletion", () => {
   it.each([
     { visit: "before", lastVisitedAt: "2026-06-01T23:59:00.000Z", unseen: true },
     { visit: "after", lastVisitedAt: "2026-06-02T00:01:00.000Z", unseen: false },
@@ -179,7 +179,7 @@ describe("threadHasUnseenCompletion", () => {
       }),
     );
 
-    expect(threadHasUnseenCompletion(thread)).toBe(unseen);
+    expect(hasUnseenCompletion(thread)).toBe(unseen);
   });
 
   it.each(["interrupted", "cancelled"] as const)(
@@ -195,7 +195,7 @@ describe("threadHasUnseenCompletion", () => {
         }),
       );
 
-      expect(threadHasUnseenCompletion(thread)).toBe(false);
+      expect(hasUnseenCompletion(thread)).toBe(false);
     },
   );
 });
@@ -2236,12 +2236,13 @@ describe("Working section", () => {
       "older",
     ]);
     const collapsed = build({
-      threads: [older, child, newer, { ...origin, pinnedAt: NOW }],
+      threads: [older, child, newer, { ...origin, pinnedAt: NOW, hasPendingApprovals: true }],
       selectedThreadKey: `${environmentId}:child`,
       toggledGroupKeys: new Set(["g"]),
     });
     expect(ids(collapsed)).toEqual(["child", "newer", "older"]);
     expect(collapsed.groupHeadings[0]?.heading).toMatchObject({
+      dot: "attention",
       active: true,
       collapsed: true,
       count: 2,

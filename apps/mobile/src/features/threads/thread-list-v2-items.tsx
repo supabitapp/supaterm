@@ -1,7 +1,10 @@
 import { useNavigation } from "@react-navigation/native";
 import { threadCanStartHandoff } from "@supaterm/client-runtime/state/peerLinks";
 import { formatModelSlugName } from "@supaterm/shared/model";
-import type { GroupDifferences } from "@supaterm/client-runtime/state/thread-groups";
+import type {
+  GroupDifferences,
+  ThreadGroupDot,
+} from "@supaterm/client-runtime/state/thread-groups";
 
 import * as Dialog from "../../components/ui/Dialog";
 import type { ThreadRowProviderInstance } from "./thread-provider-instance";
@@ -34,6 +37,7 @@ import type { EnvironmentThreadSearchMatch } from "@supaterm/client-runtime/stat
 import type { EnvironmentId, EnvironmentMachineKind, ThreadGroup } from "@supaterm/contracts";
 import { resolveThreadListDurationStartedAt } from "@supaterm/client-runtime/state/thread-timing";
 import {
+  hasUnseenCompletion,
   isThreadRowConnectionStatus,
   resolveThreadRowShownStatus,
   resolveThreadRowStatus,
@@ -103,12 +107,10 @@ import {
 } from "./threadGroupActions";
 import { threadCanArchive } from "../home/threadArchive";
 import {
-  type ThreadGroupDot,
   type ThreadListV2GroupHeading,
   threadListV2ShowMoreAccessibilityLabel,
   resolveThreadListV2SnoozeGateExpiryMs,
   resolveThreadListV2SnoozeMenuSelection,
-  threadHasUnseenCompletion,
   resolveThreadListV2ProviderStack,
   resolveThreadListV2SwipeActions,
   layoutThreadListV2RowMenuActions,
@@ -1308,7 +1310,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
   const rawStatus = resolveThreadRowStatus(thread);
   const status = resolveThreadRowShownStatus(thread);
   const showsConnection = isThreadRowConnectionStatus(status);
-  const isUnread = status === "ready" && threadHasUnseenCompletion(thread);
+  const isUnread = status === "ready" && hasUnseenCompletion(thread);
   const showsWoke = status === "ready" && props.wokeAt !== null;
   const syncing = useAtomValue(staleThreadRowEnvironmentIdsAtom, (ids) =>
     ids.has(thread.environmentId),

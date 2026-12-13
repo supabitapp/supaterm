@@ -6,8 +6,8 @@ import {
 import {
   adjacentGroupMembers,
   threadGroups,
-  threadGroupCollapsed,
-  threadHasVisiblePullRequest,
+  resolveThreadGroupHeading,
+  type ThreadGroupHeading,
   type ThreadGroupSection as ThreadListV2Shelf,
   placeInboxGroups,
   threadGroupDifferences,
@@ -43,7 +43,10 @@ import {
   sortInboxThreadsByReturn,
   sortWorkingThreadsBySend,
 } from "@supaterm/client-runtime/state/thread-inbox";
-import { resolveThreadRowShownStatus } from "@supaterm/client-runtime/state/thread-row-status";
+import {
+  hasUnseenCompletion,
+  resolveThreadRowShownStatus,
+} from "@supaterm/client-runtime/state/thread-row-status";
 import {
   sortActiveThreadsByOrderKey,
   resolveDoneThreadTimestamp,
@@ -51,7 +54,7 @@ import {
   sortPinnedThreadsByOrderKey,
   sortDoneThreads,
 } from "@supaterm/client-runtime/state/thread-sort";
-import type { SidebarThreadGrouping, ThreadGroup } from "@supaterm/contracts";
+import type { SidebarThreadGrouping } from "@supaterm/contracts";
 import { isListedThreadLineage, type EnvironmentId, type ProjectId } from "@supaterm/contracts";
 import type { MenuAction } from "@react-native-menu/menu";
 import { msg, plural, part as gtPart } from "gt-react-native";
@@ -267,21 +270,6 @@ export function threadListV2LayoutTime(input: {
 export const THREAD_LIST_V2_DONE_INITIAL_COUNT = 10;
 export const THREAD_LIST_V2_DONE_PAGE_COUNT = 25;
 
-export function threadHasUnseenCompletion(
-  thread: Pick<EnvironmentThreadShell, "latestRun" | "lastVisitedAt">,
-): boolean {
-  const completedAt = thread.latestRun?.completedAt;
-  if (!completedAt) return false;
-  const status = thread.latestRun?.status;
-  if (status === "interrupted" || status === "cancelled") return false;
-  const completedAtMs = Date.parse(completedAt);
-  if (Number.isNaN(completedAtMs)) return false;
-  if (!thread.lastVisitedAt) return false;
-  const lastVisitedAtMs = Date.parse(thread.lastVisitedAt);
-  if (Number.isNaN(lastVisitedAtMs)) return true;
-  return completedAtMs > lastVisitedAtMs;
-}
-
 export function resolveThreadListV2WokeAt(
   thread: EnvironmentThreadShell,
   options: { readonly now: string },
@@ -391,33 +379,8 @@ export function getThreadListV2OrderedSection(input: {
   ];
 }
 
-export type ThreadGroupDot = "attention" | "failed" | "unread" | "working";
-
-function threadGroupDot(threads: ReadonlyArray<EnvironmentThreadShell>): ThreadGroupDot | null {
-  let hasFailed = false;
-  let hasUnread = false;
-  let hasWorking = false;
-  for (const thread of threads) {
-    const status = resolveThreadRowShownStatus(thread);
-    if (status === "input" || status === "approval" || status === "limited") return "attention";
-    if (status === "failed") hasFailed = true;
-    else if (status === "ready" && threadHasUnseenCompletion(thread)) hasUnread = true;
-    else if (status === "working" || status === "waiting") hasWorking = true;
-  }
-  return hasFailed ? "failed" : hasUnread ? "unread" : hasWorking ? "working" : null;
-}
-
-export interface ThreadListV2GroupHeading {
+export interface ThreadListV2GroupHeading extends ThreadGroupHeading {
   readonly key: string;
-  readonly group: ThreadGroup;
-  readonly section: ThreadListV2Shelf;
-  readonly count: number;
-  readonly partial: boolean;
-  readonly collapsed: boolean;
-  readonly active: boolean;
-  readonly dot: ThreadGroupDot | null;
-  readonly pullRequestCount: number;
-  readonly sharedWakeAt: string | null;
   readonly environmentIds: ReadonlyArray<EnvironmentId>;
 }
 
@@ -702,7 +665,7 @@ function resolveThreadListV2ItemTimeLabel(
     variant === "card" &&
     (resolveThreadRowShownStatus(thread) !== "ready" ||
       item.wokeAt !== null ||
-      threadHasUnseenCompletion(thread))
+      hasUnseenCompletion(thread))
   )
     return "";
   const doneTimestamp = variant === "slim" && !snoozed ? resolveDoneThreadTimestamp(thread) : null;
@@ -1235,37 +1198,30 @@ function buildThreadListV2ShelfLayout(
       const members = grouped.get(group.id);
       if (!members) continue;
       grouped.delete(group.id);
-      const collapsed = threadGroupCollapsed(shelf, group.id, input.toggledGroupKeys);
-      const selected = members.find(isSelected);
-      const wake = members[0]!.snoozedUntil ?? null;
+      const { heading, selected } = resolveThreadGroupHeading({
+        section: shelf,
+        members,
+        toggledGroupKeys: input.toggledGroupKeys,
+        selectedThreadKey,
+        loadedGroups: loaded,
+      });
       groupHeadings.push({
         index: items.length,
         heading: {
+          ...heading,
           key: `group:${shelf}:${group.id}`,
-          group,
-          section: shelf,
-          count: members.length,
-          partial: (loaded?.get(group.id)?.length ?? 0) > members.length,
-          collapsed,
-          active: selected !== undefined,
-          dot: collapsed ? threadGroupDot(members) : null,
-          pullRequestCount: members.filter(threadHasVisiblePullRequest).length,
-          sharedWakeAt:
-            shelf === "snoozed" && members.every((member) => member.snoozedUntil === wake)
-              ? wake
-              : null,
           environmentIds: [...new Set(members.map((member) => member.environmentId))].sort(),
         },
       });
-      if (collapsed && !selected) continue;
+      if (heading.collapsed && !selected) continue;
       const outline = threadGroupDifferences(members);
-      const shown = collapsed && selected ? [selected] : members;
+      const shown = heading.collapsed && selected ? [selected] : members;
       for (const member of shown) {
         items.push({
           ...threadListV2Item(member, shelf, now),
           outline,
           groupEnd: member === shown.at(-1),
-          groupActive: selected !== undefined,
+          groupActive: heading.active,
         });
       }
     }

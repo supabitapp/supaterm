@@ -59,17 +59,19 @@ export function runServicePreflight(input: {
     };
   }
 
-  const recorded = input.databasePath === undefined ? [] : recordedMigrations(input.databasePath);
-  if (recorded === null) {
-    return {
-      status: "blocked",
-      version,
-      reason: `Could not read this database to confirm supaterm@${version} supports it.`,
-    };
+  if (input.databasePath !== undefined) {
+    const recorded = recordedMigrations(input.databasePath);
+    if (recorded.status === "unreadable") {
+      return {
+        status: "blocked",
+        version,
+        reason: `Could not read this database to confirm supaterm@${version} supports it.`,
+      };
+    }
+    if (recorded.status === "blocked") return { ...recorded, version };
+    const { reason } = checkMigrationHistory(recorded.rows);
+    if (reason) return { status: "blocked", version, reason };
   }
-  if ("message" in recorded) return { status: "blocked", version, reason: recorded.message };
-  const { reason } = checkMigrationHistory(recorded);
-  if (reason) return { status: "blocked", version, reason };
 
   return { status: "ready", version, launcherProtocol };
 }

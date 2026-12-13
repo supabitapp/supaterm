@@ -29,15 +29,22 @@ export function missingDatabaseError(databasePath: string) {
   });
 }
 
-export function recordedMigrations(
-  databasePath: string,
-): ReadonlyArray<{ readonly id: number; readonly name: string }> | Migrator.MigrationError | null {
+type RecordedMigrations =
+  | {
+      readonly status: "read";
+      readonly rows: ReadonlyArray<{ readonly id: number; readonly name: string }>;
+    }
+  | { readonly status: "blocked"; readonly reason: string }
+  | { readonly status: "unreadable" };
+
+export function recordedMigrations(databasePath: string): RecordedMigrations {
   let db: NodeSqlite.DatabaseSync;
   try {
     db = new NodeSqlite.DatabaseSync(databasePath, { readOnly: true });
   } catch {
-    if (NodeFS.existsSync(databasePath)) return null;
-    return missingDatabaseError(databasePath) ?? [];
+    if (NodeFS.existsSync(databasePath)) return { status: "unreadable" };
+    const missing = missingDatabaseError(databasePath);
+    return missing ? { status: "blocked", reason: missing.message } : { status: "read", rows: [] };
   }
   try {
     const hasTable = db
@@ -45,13 +52,14 @@ export function recordedMigrations(
         "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'effect_sql_migrations'",
       )
       .get();
-    if (hasTable === undefined) return [];
-    return db
+    if (hasTable === undefined) return { status: "read", rows: [] };
+    const rows = db
       .prepare("SELECT migration_id, name FROM effect_sql_migrations ORDER BY migration_id")
       .all()
       .map((row) => ({ id: Number(row.migration_id), name: String(row.name) }));
+    return { status: "read", rows };
   } catch {
-    return null;
+    return { status: "unreadable" };
   } finally {
     try {
       db.close();
@@ -65,7 +73,7 @@ export function recordedMigrations(
  * build may have recorded more than this build knows. Undefined when the database is unreadable. */
 export function databaseMigrationHead(databasePath: string): number | undefined {
   const recorded = recordedMigrations(databasePath);
-  return recorded === null || "message" in recorded
-    ? undefined
-    : Math.max(BUILD_MIGRATION_HEAD, ...recorded.map(({ id }) => id));
+  return recorded.status === "read"
+    ? Math.max(BUILD_MIGRATION_HEAD, recorded.rows.at(-1)?.id ?? 0)
+    : undefined;
 }
