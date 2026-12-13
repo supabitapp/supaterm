@@ -29,6 +29,8 @@ import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collaps
 import { QRCodeSvg } from "../ui/qr-code";
 import { RowIcon, WelcomeSection } from "./WelcomeSection";
 
+const mobileDownloadUrl = `${WEBSITE_URL}/download#mobile`;
+
 export function WelcomePhone({
   environmentId,
   config,
@@ -40,6 +42,7 @@ export function WelcomePhone({
 }) {
   const gt = useGT();
   const [open, setOpen] = useState(false);
+  const downloadLabel = gt`Download Supaterm for iOS or Android`;
   const session = useEnvironmentSessionState(environmentId);
   const scopes = !session.hasError && session.data?.authenticated ? session.data.scopes : undefined;
   if (
@@ -70,16 +73,34 @@ export function WelcomePhone({
         </div>
         <CollapsiblePanel>
           <div className="flex flex-wrap items-start gap-4 py-3 pl-8">
-            <QRCodeSvg
-              value={`${WEBSITE_URL}/download#mobile`}
-              size={116}
-              level="M"
-              marginSize={4}
-              title={gt`Download Supaterm for iOS or Android`}
-            />
+            <a
+              href={mobileDownloadUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              tabIndex={-1}
+              aria-hidden="true"
+            >
+              <QRCodeSvg
+                value={mobileDownloadUrl}
+                size={116}
+                level="M"
+                marginSize={4}
+                title={downloadLabel}
+              />
+            </a>
             <ol className="min-w-44 flex-1 list-decimal space-y-3 pl-4 text-sm text-muted-foreground">
               <li>
-                <T>Scan with your phone camera to get Supaterm for iOS or Android.</T>
+                <a
+                  href={mobileDownloadUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-foreground underline underline-offset-2"
+                >
+                  {downloadLabel}
+                </a>
+                <div>
+                  <T>Scan with your phone camera.</T>
+                </div>
               </li>
               <li>
                 <PhonePairing environmentId={environmentId} config={config} scopes={scopes} />
