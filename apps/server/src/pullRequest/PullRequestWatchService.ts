@@ -17,6 +17,7 @@ import * as Schema from "effect/Schema";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as PullRequestService from "./PullRequestService.ts";
 import {
+  PullRequestTargetIncompleteError,
   resolveTarget,
   type PullRequestTarget,
   type PullRequestTargetError,
@@ -156,6 +157,13 @@ const make = Effect.gen(function* () {
         const named = sourceControlDefinitions.parseChangeRequestUrl(link.url)?.link;
         return named !== undefined && threadPullRequestKeysEqual(named, target);
       });
+    if (
+      projectRepository !== null &&
+      before === undefined &&
+      visibleLinks.some((link) => link.number === target.number)
+    ) {
+      return yield* new PullRequestTargetIncompleteError({});
+    }
     const key = before ?? target;
     const callKey = `${thread.id}\u0000${threadPullRequestKeyOf(key)}`;
     if (!watching) stoppedBy.set(callKey, Math.max(stoppedBy.get(callKey) ?? 0, call));

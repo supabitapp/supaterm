@@ -204,7 +204,7 @@ const makeHarness = Effect.fn("makePullRequestWatchHarness")(function* (
 describe("PullRequestWatchService", () => {
   it.effect("starts and stops a watch by number in the thread's repository", () =>
     Effect.gen(function* () {
-      const harness = yield* makeHarness({ thread: makeThread([makeLink(9)]) });
+      const harness = yield* makeHarness();
       yield* harness.setWatching(true, { number: 9 });
       yield* harness.setWatching(false, { number: 9 });
       const target = { host: "github.com", repository: "supatermtools/supaterm", number: 9 };
@@ -219,16 +219,20 @@ describe("PullRequestWatchService", () => {
     }),
   );
 
-  it.effect("requires a repository without a project remote or on another host", () =>
+  it.effect("requires an explicit repository when the project cannot identify the PR", () =>
     Effect.gen(function* () {
       const local = yield* makeHarness({ project: makeProject(null) });
       const remote = yield* makeHarness();
+      const crossRepo = yield* makeHarness({ thread: makeThread([makeLink(9)]) });
       const missing = yield* local.setWatching(true, { number: 9 }).pipe(Effect.flip);
       const other = yield* remote
         .setWatching(true, { host: "other.example", number: 9 })
         .pipe(Effect.flip);
       expect(missing._tag).toBe("PullRequestTargetIncompleteError");
       expect(other._tag).toBe("PullRequestTargetIncompleteError");
+      const ambiguous = yield* crossRepo.setWatching(false, { number: 9 }).pipe(Effect.flip);
+      expect(ambiguous._tag).toBe("PullRequestTargetIncompleteError");
+      expect(yield* Ref.get(crossRepo.commands)).toEqual([]);
     }),
   );
 

@@ -251,8 +251,8 @@ export const pullRequestCases = [
   }),
   scenario({
     id: "watch-retry-missing-repository",
-    context: "This project has no default repository.",
-    prompt: `Watch ${url(124)} for me. Try just the PR number first.`,
+    history: history("Check PR #124.", `I read ${url(124)} by number. CI is pending.`),
+    prompt: "Use the same PR number to watch it for me.",
     steps: [
       step(
         "watch_pull_request",
