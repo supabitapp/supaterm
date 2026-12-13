@@ -1,7 +1,6 @@
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
-import gateway, { PushInstallation, PushProviderTokens } from "./index";
-import { digest } from "./providers";
+import gateway, { PushInstallation, PushProviderTokens, scopedDigest } from "./index";
 
 const owner = "o".repeat(43);
 const sender = "s".repeat(43);
@@ -33,7 +32,11 @@ function fixture() {
     APNS_KEY: "test",
     APNS_TEAM_ID: "test",
     APNS_KEY_ID: "test",
-    FCM_SERVICE_ACCOUNT: JSON.stringify({ project_id: "test" }),
+    FCM_SERVICE_ACCOUNT: JSON.stringify({
+      project_id: "test",
+      client_email: "test@example.invalid",
+      private_key: "test",
+    }),
     TOKENS: { getByName: () => issuer },
   };
   const phone = new PushInstallation({ storage }, providers);
@@ -70,7 +73,7 @@ function fixture() {
     const payload = JSON.parse(String(outbound.mock.lastCall?.[1].body));
     const challenge = payload.challenge ?? payload.message.data.challenge;
     expect((await call("confirm", { installation, challenge })).status).toBe(204);
-    const grant = await digest("send:" + sender);
+    const grant = await scopedDigest("send", sender);
     expect((await call("grant", { installation, grant })).status).toBe(204);
     const event = {
       installation,
@@ -144,6 +147,22 @@ it("retries temporary FCM failures and removes only explicitly unregistered toke
   expect((await call("send", event, sender)).status).toBe(403);
 });
 
+it("ignores late invalidation after a device changes owners", async () => {
+  const { call, enroll, outbound } = fixture();
+  const { installation, event, grant } = await enroll();
+  const nextOwner = "n".repeat(43);
+  outbound.mockImplementationOnce(async () => {
+    expect((await call("register", device, nextOwner)).status).toBe(202);
+    const { challenge } = JSON.parse(String(outbound.mock.lastCall?.[1].body));
+    expect((await call("confirm", { installation, challenge }, nextOwner)).status).toBe(204);
+    return new Response(null, { status: 410 });
+  });
+  expect((await call("send", event, sender)).status).toBe(403);
+  expect((await call("send", event, sender)).status).toBe(403);
+  expect((await call("grant", { installation, grant }, nextOwner)).status).toBe(204);
+  expect((await call("send", event, sender)).status).toBe(204);
+});
+
 it("shares an APNs bearer until the signing window expires", async () => {
   vi.useFakeTimers({ now: now * 1000, toFake: ["Date"] });
   const keys = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, [
@@ -162,6 +181,8 @@ it("shares an APNs bearer until the signing window expires", async () => {
   };
   const issue = async () => {
     const issuer = new PushProviderTokens(state, {
+      APP_ID: "com.supaterm.mobile.preview",
+      APNS_ENVIRONMENT: "sandbox",
       APNS_KEY: btoa(String.fromCharCode(...bytes)),
       APNS_KEY_ID: "test",
       APNS_TEAM_ID: "test",
@@ -171,6 +192,23 @@ it("shares an APNs bearer until the signing window expires", async () => {
     return response.text();
   };
   const first = await issue();
+  const [header, claims, signature] = first.split(".");
+  expect(JSON.parse(Buffer.from(header!, "base64url").toString())).toEqual({
+    alg: "ES256",
+    kid: "test",
+  });
+  expect(JSON.parse(Buffer.from(claims!, "base64url").toString())).toEqual({
+    iss: "test",
+    iat: now,
+  });
+  expect(
+    await crypto.subtle.verify(
+      { name: "ECDSA", hash: "SHA-256" },
+      keys.publicKey,
+      new Uint8Array(Buffer.from(signature!, "base64url")),
+      new TextEncoder().encode(header + "." + claims),
+    ),
+  ).toBe(true);
   expect(await issue()).toBe(first);
   vi.setSystemTime((now + 45 * 60) * 1000);
   expect(await issue()).not.toBe(first);

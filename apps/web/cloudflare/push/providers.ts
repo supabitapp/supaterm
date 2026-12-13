@@ -4,9 +4,18 @@ export interface Device {
   token: string;
 }
 type Payload = { challenge: string } | { eventId: string; ciphertext: string };
-type Result = "accepted" | "unregistered" | "retry" | "invalid";
+type Result = "accepted" | "unregistered" | "retry" | "invalid" | "unauthorized";
+export const deliveryStatus: Record<Result, number> = {
+  accepted: 204,
+  unregistered: 410,
+  retry: 503,
+  invalid: 400,
+  unauthorized: 502,
+};
 
 interface Credentials {
+  APP_ID?: string;
+  APNS_ENVIRONMENT?: string;
   APNS_KEY?: string;
   APNS_KEY_ID?: string;
   APNS_TEAM_ID?: string;
@@ -14,8 +23,6 @@ interface Credentials {
 }
 
 export interface ProviderEnv extends Credentials {
-  APP_ID: string;
-  APNS_ENVIRONMENT: "sandbox" | "production";
   TOKENS: { getByName(name: string): { fetch(url: string): Promise<Response> } };
 }
 
@@ -31,16 +38,47 @@ export async function digest(value: string) {
   return base64url(new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(value))));
 }
 
-export function configured(env: ProviderEnv, platform: Platform) {
-  return Boolean(
-    env.APP_ID &&
-    (platform === "ios"
-      ? env.APNS_KEY &&
-        env.APNS_KEY_ID &&
-        env.APNS_TEAM_ID &&
-        (env.APNS_ENVIRONMENT === "production" || env.APNS_ENVIRONMENT === "sandbox")
-      : env.FCM_SERVICE_ACCOUNT),
-  );
+type Provider =
+  | { platform: "ios"; key: string; keyId: string; teamId: string; host: string; topic: string }
+  | { platform: "android"; key: string; email: string; project: string; packageName: string };
+
+export function providerFor(env: Credentials, platform: Platform): Provider | undefined {
+  const { APP_ID, APNS_ENVIRONMENT, APNS_KEY, APNS_KEY_ID, APNS_TEAM_ID, FCM_SERVICE_ACCOUNT } =
+    env;
+  if (!APP_ID) return;
+  if (platform === "ios") {
+    if (!APNS_KEY || !APNS_KEY_ID || !APNS_TEAM_ID) return;
+    if (APNS_ENVIRONMENT !== "sandbox" && APNS_ENVIRONMENT !== "production") return;
+    const host =
+      APNS_ENVIRONMENT === "production" ? "api.push.apple.com" : "api.sandbox.push.apple.com";
+    return {
+      platform,
+      key: APNS_KEY,
+      keyId: APNS_KEY_ID,
+      teamId: APNS_TEAM_ID,
+      host,
+      topic: APP_ID,
+    };
+  }
+  if (!FCM_SERVICE_ACCOUNT) return;
+  try {
+    const {
+      private_key: key,
+      client_email: email,
+      project_id: project,
+    }: Record<string, unknown> = JSON.parse(FCM_SERVICE_ACCOUNT);
+    if (
+      typeof key === "string" &&
+      key &&
+      typeof email === "string" &&
+      email &&
+      typeof project === "string" &&
+      project
+    )
+      return { platform, key, email, project, packageName: APP_ID };
+  } catch {
+    return;
+  }
 }
 
 function encodePart(value: object) {
@@ -66,25 +104,23 @@ interface Bearer {
   expiresAt: number;
 }
 
-async function issueBearer(env: Credentials, platform: Platform, now: number): Promise<Bearer> {
-  if (platform === "ios") {
-    if (!env.APNS_KEY || !env.APNS_KEY_ID || !env.APNS_TEAM_ID) throw new Error("APNs disabled");
+async function issueBearer(provider: Provider, now: number): Promise<Bearer> {
+  if (provider.platform === "ios") {
     return {
       value: await sign(
-        env.APNS_KEY,
-        { alg: "ES256", kid: env.APNS_KEY_ID },
-        { iss: env.APNS_TEAM_ID, iat: now },
+        provider.key,
+        { alg: "ES256", kid: provider.keyId },
+        { iss: provider.teamId, iat: now },
       ),
       expiresAt: now + 45 * 60,
     };
   }
-  const account = JSON.parse(env.FCM_SERVICE_ACCOUNT ?? "{}");
   const aud = "https://oauth2.googleapis.com/token";
   const assertion = await sign(
-    account.private_key,
+    provider.key,
     { alg: "RS256" },
     {
-      iss: account.client_email,
+      iss: provider.email,
       scope: "https://www.googleapis.com/auth/firebase.messaging",
       aud,
       iat: now,
@@ -122,13 +158,16 @@ export class PushProviderTokens {
   ) {}
 
   async fetch(request: Request) {
-    const platform = new URL(request.url).pathname === "/ios" ? "ios" : "android";
+    const platform = new URL(request.url).pathname.slice(1);
+    if (platform !== "ios" && platform !== "android") return new Response(null, { status: 404 });
+    const provider = providerFor(this.env, platform);
+    if (!provider) return new Response(null, { status: 503 });
     return this.state.blockConcurrencyWhile(async () => {
       try {
         const now = Math.floor(Date.now() / 1000);
         const cached = await this.state.storage.get(platform);
         if (cached && cached.expiresAt > now) return new Response(cached.value);
-        const token = await issueBearer(this.env, platform, now);
+        const token = await issueBearer(provider, now);
         await this.state.storage.put(platform, token);
         return new Response(token.value);
       } catch {
@@ -138,36 +177,26 @@ export class PushProviderTokens {
   }
 }
 
-export async function deliver(
-  env: ProviderEnv,
-  device: Device,
-  data: Payload,
-  expiresAt: number,
-  authorized: () => boolean,
-): Promise<Result> {
-  if (!configured(env, device.platform)) return "retry";
-  try {
-    const ios = device.platform === "ios";
-    const credentials = ios
-      ? [env.APNS_KEY_ID, env.APNS_TEAM_ID, env.APNS_KEY]
-      : [env.FCM_SERVICE_ACCOUNT];
-    const issuer = env.TOKENS.getByName(await digest(JSON.stringify(credentials)));
-    const auth = await issuer.fetch("https://internal/" + device.platform);
-    if (!auth.ok) return "retry";
-    const bearer = await auth.text();
+export async function prepareDelivery(env: ProviderEnv, device: Device) {
+  const provider = providerFor(env, device.platform);
+  if (!provider) return;
+  const issuer = env.TOKENS.getByName(await digest(JSON.stringify(provider)));
+  const response = await issuer.fetch("https://internal/" + provider.platform);
+  if (!response.ok) return;
+  const bearer = await response.text();
+
+  return async (data: Payload, expiresAt: number): Promise<Result> => {
     const ttl = expiresAt - Math.floor(Date.now() / 1000);
-    if (ttl <= 0 || !authorized()) return "invalid";
+    if (ttl <= 0) return "invalid";
     const headers = new Headers({
       "content-type": "application/json",
       authorization: "Bearer " + bearer,
     });
     let url: string;
     let body: string;
-    if (ios) {
-      const host =
-        env.APNS_ENVIRONMENT === "production" ? "api.push.apple.com" : "api.sandbox.push.apple.com";
-      url = "https://" + host + "/3/device/" + device.token;
-      headers.set("apns-topic", env.APP_ID);
+    if (provider.platform === "ios") {
+      url = "https://" + provider.host + "/3/device/" + device.token;
+      headers.set("apns-topic", provider.topic);
       headers.set("apns-push-type", "alert");
       headers.set("apns-expiration", String(expiresAt));
       body = JSON.stringify({
@@ -179,33 +208,38 @@ export async function deliver(
         ...data,
       });
     } else {
-      const project = JSON.parse(env.FCM_SERVICE_ACCOUNT ?? "{}").project_id;
       url =
-        "https://fcm.googleapis.com/v1/projects/" + encodeURIComponent(project) + "/messages:send";
+        "https://fcm.googleapis.com/v1/projects/" +
+        encodeURIComponent(provider.project) +
+        "/messages:send";
       body = JSON.stringify({
         message: {
           token: device.token,
           data,
-          android: { priority: "HIGH", ttl: ttl + "s", restricted_package_name: env.APP_ID },
+          android: {
+            priority: "HIGH",
+            ttl: ttl + "s",
+            restricted_package_name: provider.packageName,
+          },
         },
       });
     }
-    const response = await fetch(url, {
+    const result = await fetch(url, {
       method: "POST",
       headers,
       body,
       redirect: "manual",
       signal: AbortSignal.timeout(8000),
-    });
-    if (response.ok) return "accepted";
-    if (ios && response.status === 410) return "unregistered";
-    if (!ios && response.status === 404) {
-      const details = (await response.json()).error?.details;
+    }).catch(() => undefined);
+    if (!result) return "retry";
+    if (result.ok) return "accepted";
+    if (result.status === 401 || result.status === 403) return "unauthorized";
+    if (provider.platform === "ios" && result.status === 410) return "unregistered";
+    if (provider.platform === "android" && result.status === 404) {
+      const details = (await result.json().catch(() => null))?.error?.details;
       if (Array.isArray(details) && details.some((detail) => detail?.errorCode === "UNREGISTERED"))
         return "unregistered";
     }
-    return response.status === 400 || response.status === 413 ? "invalid" : "retry";
-  } catch {
-    return "retry";
-  }
+    return result.status === 400 || result.status === 413 ? "invalid" : "retry";
+  };
 }

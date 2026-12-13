@@ -1,4 +1,12 @@
-import { base64url, configured, deliver, digest, type Device, type ProviderEnv } from "./providers";
+import {
+  base64url,
+  providerFor,
+  prepareDelivery,
+  deliveryStatus,
+  digest,
+  type Device,
+  type ProviderEnv,
+} from "./providers";
 
 export { PushProviderTokens } from "./providers";
 
@@ -24,8 +32,8 @@ const maxDeliveryAge = 300;
 const registrationLifetime = 90 * 86400;
 
 type Operation =
-  | { type: "register"; device: Device; challenge: string; proof: string }
-  | { type: "confirm"; proof: string }
+  | { type: "register"; device: Device }
+  | { type: "confirm"; challenge: string }
   | { type: "grant" | "revoke"; grant: string }
   | { type: "remove" }
   | { type: "send"; eventId: string; ciphertext: string; expiresAt: number };
@@ -48,59 +56,36 @@ function isId(value: unknown): value is string {
   return typeof value === "string" && /^[A-Za-z0-9_-]{43}$/.test(value);
 }
 
-async function parseCommand(
-  request: Request,
-  bearer: string,
-  phones: Env["PHONES"],
-): Promise<Command | undefined> {
-  const body = await request.json().catch(() => null);
-  if (!body || typeof body !== "object" || Array.isArray(body)) return;
-  const path = new URL(request.url).pathname;
-  const auth = await digest((path === "/v1/send" ? "send:" : "manage:") + bearer);
-  if (path === "/v1/register") {
-    const device = parseDevice(body);
-    if (!device) return;
-    const installation = phones
-      .idFromName(await digest(device.platform + ":" + device.token))
-      .toString();
-    const challenge = base64url(crypto.getRandomValues(new Uint8Array(32)));
-    return {
-      installation,
-      auth,
-      operation: { type: "register", device, challenge, proof: await digest(challenge) },
-    };
-  }
-  const { installation, grant, challenge, eventId, ciphertext, expiresAt } = body;
-  if (typeof installation !== "string" || !/^[a-f0-9]{64}$/.test(installation)) return;
+export function scopedDigest(scope: "manage" | "send", secret: string) {
+  return digest(scope + ":" + secret);
+}
+
+function parseOperation(path: string, body: Record<string, unknown>): Operation | undefined {
+  const { grant, challenge, eventId, ciphertext, expiresAt } = body;
   switch (path) {
+    case "/v1/register": {
+      const device = parseDevice(body);
+      if (device) return { type: "register", device };
+      return;
+    }
     case "/v1/confirm":
-      if (isId(challenge))
-        return {
-          installation,
-          auth,
-          operation: { type: "confirm", proof: await digest(challenge) },
-        };
+      if (isId(challenge)) return { type: "confirm", challenge };
       return;
     case "/v1/grant":
     case "/v1/revoke":
-      if (isId(grant))
-        return {
-          installation,
-          auth,
-          operation: { type: path === "/v1/grant" ? "grant" : "revoke", grant },
-        };
+      if (isId(grant)) return { type: path === "/v1/grant" ? "grant" : "revoke", grant };
       return;
     case "/v1/remove":
-      return { installation, auth, operation: { type: "remove" } };
+      return { type: "remove" };
     case "/v1/send":
       if (
         isId(eventId) &&
         typeof ciphertext === "string" &&
         /^[A-Za-z0-9_-]{40,3500}$/.test(ciphertext) &&
+        typeof expiresAt === "number" &&
         Number.isSafeInteger(expiresAt)
-      ) {
-        return { installation, auth, operation: { type: "send", eventId, ciphertext, expiresAt } };
-      }
+      )
+        return { type: "send", eventId, ciphertext, expiresAt };
   }
 }
 
@@ -110,7 +95,8 @@ function status(code: number) {
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
-    if (request.method === "GET" && new URL(request.url).pathname === "/health") return status(204);
+    const path = new URL(request.url).pathname;
+    if (request.method === "GET" && path === "/health") return status(204);
     if (request.method !== "POST") return status(405);
     const bearer = request.headers.get("authorization")?.match(/^Bearer ([A-Za-z0-9_-]{43})$/)?.[1];
     if (!bearer) return status(401);
@@ -119,18 +105,27 @@ export default {
     try {
       const key = request.headers.get("cf-connecting-ip") ?? "";
       if (!(await env.REQUESTS.limit({ key })).success) return status(429);
-      const command = await parseCommand(request, bearer, env.PHONES);
-      if (!command) return status(400);
-      if (command.operation.type === "register") {
-        if (!configured(env, command.operation.device.platform)) return status(503);
-        if (!(await env.ENROLLMENTS.limit({ key })).success) return status(429);
-      }
+      const body: Record<string, unknown> | null = await request.json().catch(() => null);
+      if (!body || typeof body !== "object" || Array.isArray(body)) return status(400);
+      const operation = parseOperation(path, body);
+      if (!operation) return status(400);
       let phoneId: PhoneId;
-      try {
-        phoneId = env.PHONES.idFromString(command.installation);
-      } catch {
-        return status(403);
+      if (operation.type === "register") {
+        const { platform, token } = operation.device;
+        if (!providerFor(env, platform)) return status(503);
+        if (!(await env.ENROLLMENTS.limit({ key })).success) return status(429);
+        phoneId = env.PHONES.idFromName(await digest(platform + ":" + token));
+      } else {
+        if (typeof body.installation !== "string" || !/^[a-f0-9]{64}$/.test(body.installation))
+          return status(400);
+        try {
+          phoneId = env.PHONES.idFromString(body.installation);
+        } catch {
+          return status(403);
+        }
       }
+      const auth = await scopedDigest(operation.type === "send" ? "send" : "manage", bearer);
+      const command: Command = { installation: phoneId.toString(), auth, operation };
       const phone = env.PHONES.get(phoneId);
       return await phone.fetch(
         new Request("https://internal/", { method: "POST", body: JSON.stringify(command) }),
@@ -145,7 +140,7 @@ interface Pending {
   device: Device;
   owner: string;
   proof: string;
-  until: number;
+  expiresAt: number;
 }
 interface Registration {
   device: Device;
@@ -153,17 +148,23 @@ interface Registration {
   generation: string;
   grants: string[];
   expiresAt: number;
-  events: Array<{ key: string; until: number; accepted: boolean }>;
+}
+type Delivery = { key: string; expiresAt: number; state: "inflight" | "accepted" };
+interface History {
+  events: Delivery[];
   window: number;
   attempts: number;
 }
+interface Records {
+  pending: Pending;
+  registration: Registration;
+  history: History;
+}
 interface PhoneStorage {
   kv: {
-    get(key: "pending"): Pending | undefined;
-    get(key: "registration"): Registration | undefined;
-    put(key: "pending", value: Pending): void;
-    put(key: "registration", value: Registration): void;
-    delete(key: string): void;
+    get<K extends keyof Records>(key: K): Records[K] | undefined;
+    put<K extends keyof Records>(key: K, value: Records[K]): void;
+    delete(key: keyof Records): void;
   };
   setAlarm(time: number): Promise<void>;
 }
@@ -181,142 +182,172 @@ export class PushInstallation {
     this.storage = state.storage;
   }
 
+  private live<K extends "pending" | "registration">(key: K) {
+    const record = this.storage.kv.get(key);
+    return record && record.expiresAt > nowSeconds() ? record : undefined;
+  }
+
+  private retire() {
+    this.storage.kv.delete("registration");
+    this.storage.kv.delete("history");
+  }
+
   async alarm() {
     const { kv } = this.storage;
-    const now = nowSeconds();
-    const pending = kv.get("pending");
-    const active = kv.get("registration");
-    if (pending && pending.until <= now) kv.delete("pending");
-    if (active && active.expiresAt <= now) kv.delete("registration");
+    if (!this.live("pending")) kv.delete("pending");
+    if (!this.live("registration")) this.retire();
+    const history = kv.get("history");
+    if (history) {
+      history.events = history.events.filter((event) => event.expiresAt > nowSeconds());
+      if (history.events.length || history.window + 60 > nowSeconds()) kv.put("history", history);
+      else kv.delete("history");
+    }
     await this.scheduleCleanup();
   }
 
   private async scheduleCleanup() {
     const { kv } = this.storage;
+    const history = kv.get("history");
     const deadline = Math.min(
-      kv.get("pending")?.until ?? Infinity,
+      kv.get("pending")?.expiresAt ?? Infinity,
       kv.get("registration")?.expiresAt ?? Infinity,
+      ...(history?.events.map((event) => event.expiresAt) ?? []),
+      history && history.window + 60 > nowSeconds() ? history.window + 60 : Infinity,
     );
     if (Number.isFinite(deadline)) await this.storage.setAlarm(deadline * 1000);
   }
 
   async fetch(request: Request): Promise<Response> {
     const { auth, installation, operation: op }: Command = await request.json();
+    switch (op.type) {
+      case "register":
+        return this.register(auth, installation, op.device);
+      case "confirm":
+        return this.confirm(auth, op.challenge);
+      case "send":
+        return this.send(auth, op);
+      case "remove":
+      case "grant":
+      case "revoke":
+        return this.manage(auth, op);
+    }
+  }
+
+  private async register(owner: string, installation: string, device: Device) {
     const { kv } = this.storage;
-    const now = nowSeconds();
-    const active = kv.get("registration");
-    const pending = kv.get("pending");
-    if (op.type === "register") {
-      if (active?.owner === auth && active.expiresAt > now) {
-        kv.put("registration", { ...active, expiresAt: now + registrationLifetime });
-        await this.scheduleCleanup();
-        return Response.json({ installation });
-      }
-      if (pending && pending.until > now) return status(429);
-      const until = now + 300;
-      kv.put("pending", { device: op.device, owner: auth, proof: op.proof, until });
+    const active = this.live("registration");
+    if (active?.owner === owner) {
+      kv.put("registration", { ...active, expiresAt: nowSeconds() + registrationLifetime });
       await this.scheduleCleanup();
-      const result = await deliver(
-        this.env,
-        op.device,
-        { challenge: op.challenge },
-        until,
-        () => kv.get("pending")?.proof === op.proof,
-      );
-      if (result !== "accepted") {
-        if (kv.get("pending")?.proof === op.proof) kv.delete("pending");
-        return status(result === "retry" ? 503 : 400);
-      }
-      return Response.json({ installation }, { status: 202 });
+      return Response.json({ installation });
     }
-    if (op.type === "confirm") {
-      if (!pending || pending.owner !== auth || pending.proof !== op.proof || pending.until <= now)
-        return status(403);
-      kv.delete("pending");
-      kv.put("registration", {
-        device: pending.device,
-        owner: auth,
-        generation: pending.proof,
-        grants: [],
-        events: [],
-        expiresAt: now + registrationLifetime,
-        window: now,
-        attempts: 0,
-      });
-      await this.scheduleCleanup();
-      return status(204);
-    }
-    if (!active || active.expiresAt <= now) return status(403);
-    if (op.type === "send") return this.send(active, auth, op, now);
-    if (active.owner !== auth) return status(403);
-    if (op.type === "remove") {
-      kv.delete("registration");
-      kv.delete("pending");
-      return status(204);
-    }
-    if (op.type === "grant") {
-      if (!active.grants.includes(op.grant)) {
-        if (active.grants.length >= 32) return status(409);
-        active.grants.push(op.grant);
-      }
-    } else {
-      active.grants = active.grants.filter((grant) => grant !== op.grant);
+    if (this.live("pending")) return status(429);
+    const challenge = base64url(crypto.getRandomValues(new Uint8Array(32)));
+    const proof = await digest(challenge);
+    const push = await prepareDelivery(this.env, device);
+    if (!push) return status(503);
+    if (this.live("pending")) return status(429);
+    if (this.live("registration")?.generation !== active?.generation) return status(409);
+    const expiresAt = nowSeconds() + 300;
+    kv.put("pending", { device, owner, proof, expiresAt });
+    const [result] = await Promise.all([push({ challenge }, expiresAt), this.scheduleCleanup()]);
+    if (result !== "accepted" && this.live("pending")?.proof === proof) kv.delete("pending");
+    return result === "accepted"
+      ? Response.json({ installation }, { status: 202 })
+      : status(deliveryStatus[result]);
+  }
+
+  private async confirm(owner: string, challenge: string) {
+    const proof = await digest(challenge);
+    const pending = this.live("pending");
+    if (!pending || pending.owner !== owner || pending.proof !== proof) return status(403);
+    const { kv } = this.storage;
+    kv.delete("pending");
+    kv.delete("history");
+    kv.put("registration", {
+      device: pending.device,
+      owner,
+      generation: proof,
+      grants: [],
+      expiresAt: nowSeconds() + registrationLifetime,
+    });
+    await this.scheduleCleanup();
+    return status(204);
+  }
+
+  private manage(owner: string, op: Extract<Operation, { type: "grant" | "revoke" | "remove" }>) {
+    const active = this.live("registration");
+    if (!active || active.owner !== owner) return status(403);
+    const { kv } = this.storage;
+    switch (op.type) {
+      case "remove":
+        this.retire();
+        kv.delete("pending");
+        return status(204);
+      case "grant":
+        if (!active.grants.includes(op.grant)) {
+          if (active.grants.length >= 32) return status(409);
+          active.grants.push(op.grant);
+        }
+        break;
+      case "revoke":
+        active.grants = active.grants.filter((grant) => grant !== op.grant);
+        break;
     }
     kv.put("registration", active);
     return status(204);
   }
 
-  private async send(
-    active: Registration,
-    auth: string,
-    op: Extract<Operation, { type: "send" }>,
-    now: number,
-  ) {
+  private claim(key: string, expiresAt: number) {
     const { kv } = this.storage;
-    if (!active.grants.includes(auth)) return status(403);
-    if (op.expiresAt <= now || op.expiresAt > now + maxDeliveryAge) return status(400);
-    active.events = active.events.filter((event) => event.until > now);
-    const key = auth + ":" + op.eventId;
-    const prior = active.events.find((event) => event.key === key);
-    if (prior) return status(prior.accepted ? 204 : 409);
-    if (now >= active.window + 60) {
-      active.window = now;
-      active.attempts = 0;
+    const now = nowSeconds();
+    if (expiresAt <= now || expiresAt > now + maxDeliveryAge) return status(400);
+    const history = kv.get("history") ?? { events: [], window: now, attempts: 0 };
+    history.events = history.events.filter((event) => event.expiresAt > now);
+    const prior = history.events.find((event) => event.key === key);
+    if (prior) return status(prior.state === "accepted" ? 204 : 409);
+    if (now >= history.window + 60) {
+      history.window = now;
+      history.attempts = 0;
     }
-    if (active.attempts >= 30) return status(429);
-    active.attempts++;
-    const lease = Math.min(now + 30, op.expiresAt);
-    active.events.push({ key, until: lease, accepted: false });
-    kv.put("registration", active);
-    const result = await deliver(
-      this.env,
-      active.device,
-      { eventId: op.eventId, ciphertext: op.ciphertext },
-      op.expiresAt,
-      () => {
-        const latest = kv.get("registration");
-        return (
-          latest?.generation === active.generation &&
-          latest.expiresAt > nowSeconds() &&
-          latest.grants.includes(auth)
-        );
-      },
-    );
-    const current = kv.get("registration");
-    if (current?.generation !== active.generation) return status(403);
-    if (result === "unregistered") {
-      kv.delete("registration");
-      return status(410);
+    if (history.attempts >= 30) return status(429);
+    history.attempts++;
+    const lease = Math.min(now + 30, expiresAt);
+    history.events.push({ key, expiresAt: lease, state: "inflight" });
+    kv.put("history", history);
+    return lease;
+  }
+
+  private async send(sender: string, op: Extract<Operation, { type: "send" }>) {
+    const active = this.live("registration");
+    if (!active?.grants.includes(sender)) return status(403);
+    const push = await prepareDelivery(this.env, active.device);
+    if (!push) return status(503);
+    const current = this.live("registration");
+    if (current?.generation !== active.generation || !current.grants.includes(sender))
+      return status(403);
+    const key = sender + ":" + op.eventId;
+    const lease = this.claim(key, op.expiresAt);
+    if (lease instanceof Response) return lease;
+    const [result] = await Promise.all([
+      push({ eventId: op.eventId, ciphertext: op.ciphertext }, op.expiresAt),
+      this.scheduleCleanup(),
+    ]);
+    const latest = this.live("registration");
+    if (latest?.generation !== active.generation) return status(403);
+    if (result === "unregistered") this.retire();
+    else {
+      const { kv } = this.storage;
+      const history = kv.get("history");
+      const event = history?.events.find((entry) => entry.key === key && entry.expiresAt === lease);
+      if (history && event) {
+        if (result === "accepted") {
+          event.state = "accepted";
+          event.expiresAt = op.expiresAt;
+        } else history.events = history.events.filter((entry) => entry !== event);
+        kv.put("history", history);
+      }
     }
-    const event = current.events.find((entry) => entry.key === key && entry.until === lease);
-    if (event) {
-      if (result === "accepted") {
-        event.accepted = true;
-        event.until = op.expiresAt;
-      } else current.events = current.events.filter((entry) => entry !== event);
-      kv.put("registration", current);
-    }
-    if (!current.grants.includes(auth)) return status(403);
-    return status(result === "accepted" ? 204 : result === "retry" ? 503 : 400);
+    return status(latest.grants.includes(sender) ? deliveryStatus[result] : 403);
   }
 }
