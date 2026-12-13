@@ -20,7 +20,7 @@ import {
 } from "@supaterm/client-runtime/state/runtime";
 import { AUTH_SCOPE_OPTIONS } from "@supaterm/shared/authScopeOptions";
 import { QrCodeIcon, PlusIcon } from "@supaterm/icons";
-import { type RefObject, useId, useRef, useState } from "react";
+import { type RefObject, useEffect, useId, useRef, useState } from "react";
 
 import { authEnvironment } from "~/state/auth";
 import { serverEnvironment } from "~/state/server";
@@ -117,6 +117,8 @@ export function CreatePairingLinkDialog({
   const [preset, setPreset] = useState<(typeof PERMISSION_PRESETS)[number]["value"]>("standard");
   const [customScopes, setCustomScopes] = useState<ReadonlyArray<AuthGrantScope>>([]);
   const [requestInFlight, setRequestInFlight] = useState<AbortController | null>(null);
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- revoke late invitations when access changes or the user leaves during creation
+  useEffect(() => () => requestInFlight?.abort(), [requestInFlight]);
   const pending = requestInFlight !== null;
   const close = () => {
     requestInFlight?.abort();

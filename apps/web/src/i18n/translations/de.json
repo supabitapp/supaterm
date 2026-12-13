@@ -12785,6 +12785,22 @@
     },
     "."
   ],
+  "37594e7aadec2c39": "Telefon",
+  "fec4686ef4f76ed7": "Telefoneinrichtung ausblenden",
+  "ee5ea2a473b25b0c": "Telefon einrichten",
+  "5a299e9ff54e8d8a": "Supaterm für iOS oder Android herunterladen",
+  "dec8a9bdf3bcd653": "Telefon verbinden",
+  "efdab9545765c7af": "Scanne den QR-Code mit der Kamera deines Telefons, um Supaterm für iOS oder Android zu laden.",
+  "fc62301bc47fb926": "Wähle die Zugriffsrechte für dein Telefon und kopple es dann in der App.",
+  "e7043f1f630e7b9c": [
+    "Füge zur direkten Kopplung unter ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Freigabe & Zugriff"
+    },
+    " ein Gerät hinzu."
+  ],
   "7f5a37821edc1814": "Erlaubt",
   "86a2917f997a6e61": "Erlauben",
   "7293917d0331ceb3": "Berechtigungen konnten nicht geprüft werden. Wir versuchen es automatisch erneut.",

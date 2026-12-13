@@ -28,6 +28,12 @@ Codex on another device shows a code instead: copy it, then enter it on the page
 
 Projects open once one agent is ready. Click **Start** then, or **Start without an agent** to enter the app immediately; checked projects are still imported.
 
+## Phone
+
+Under **Connect your phone**, select **Set up**. Scan the first QR code with your phone camera to download Supaterm for iOS or Android. If you already have the app, go straight to **Add device**.
+
+Choose permissions and select **Create invitation**. In the mobile app, scan the invitation QR code or enter the four pairing words. You can skip this step and pair later in **Settings → Sharing & access**. If the encrypted relay is off, use [direct pairing](./remote-access.md) there.
+
 ## Extras
 
 Once projects open, **Extras** offers optional features you can turn off later in Settings:

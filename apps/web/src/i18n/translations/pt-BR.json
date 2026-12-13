@@ -12703,6 +12703,22 @@
     },
     "."
   ],
+  "37594e7aadec2c39": "Celular",
+  "fec4686ef4f76ed7": "Ocultar configuração do celular",
+  "ee5ea2a473b25b0c": "Configurar celular",
+  "5a299e9ff54e8d8a": "Baixar o Supaterm para iOS ou Android",
+  "dec8a9bdf3bcd653": "Conecte seu celular",
+  "efdab9545765c7af": "Escaneie o código com a câmera do celular para baixar o Supaterm para iOS ou Android.",
+  "fc62301bc47fb926": "Escolha o que o celular pode acessar e faça o pareamento no app.",
+  "e7043f1f630e7b9c": [
+    "Para parear diretamente, adicione um dispositivo em ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Compartilhamento e acesso"
+    },
+    "."
+  ],
   "7f5a37821edc1814": "Permitido",
   "86a2917f997a6e61": "Permitir",
   "7293917d0331ceb3": "Não foi possível verificar as permissões. Vamos tentar novamente automaticamente.",

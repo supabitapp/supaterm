@@ -132,7 +132,7 @@ const imageProps = {
         </p>
       </section>
 
-      <section class="platform-section">
+      <section id="mobile" class="platform-section">
         <div class="platform-header" data-rise style="--d:420ms">
           <svg fill="currentColor" stroke="none" class="platform-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" set:html={iconSvgElements(Smartphone)}></svg>
           <h2 class="platform-name">iOS and Android</h2>
@@ -172,6 +172,13 @@ const imageProps = {
 
 <script>
   import { createLatestReleaseLoader, RELEASES_URL, NIGHTLY_RELEASES_URL, type ReleaseChannel } from "../lib/releases";
+
+  import { ANDROID_PLAY_STORE_URL, IOS_APP_STORE_URL } from "../lib/site";
+
+  if (location.hash === "#mobile") {
+    if (/Android/i.test(navigator.userAgent)) location.replace(ANDROID_PLAY_STORE_URL);
+    else if (/iPhone|iPad|iPod/i.test(navigator.userAgent)) location.replace(IOS_APP_STORE_URL);
+  }
 
   const page = document.getElementById("download-page")!;
   const macCard = document.getElementById("macos-download") as HTMLAnchorElement;
