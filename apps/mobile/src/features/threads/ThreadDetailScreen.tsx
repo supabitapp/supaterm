@@ -439,6 +439,7 @@ function ColumnWidth(props: { readonly width: number | null; readonly children: 
   );
 }
 const USAGE_LIMITS_PANEL_GAP = 12;
+const COMMAND_MENU_HEADER_GAP = 2;
 const FEED_END_GAP = 12;
 const USAGE_LIMITS_PANEL_MIN_HEIGHT = 44;
 
@@ -1279,12 +1280,15 @@ function ThreadDetailBody(
   const draftViewportHeight = screenAreaHeight - navigationHeaderHeight - liveKeyboardHeight;
   const composerLift =
     keyboardStickyEnabled && isKeyboardVisible ? liveKeyboardHeight - composerKeyboardOffset : 0;
-  const commandMenuMaxHeight =
+  const commandMenuMaxHeight = Math.max(
+    0,
     screenAreaHeight -
-    navigationHeaderHeight -
-    controlInsets.bottom -
-    composerLift -
-    composerOverlapHeight;
+      navigationHeaderHeight -
+      COMMAND_MENU_HEADER_GAP -
+      controlInsets.bottom -
+      composerLift -
+      composerOverlapHeight,
+  );
   // The question card reads the keyboard frame on the UI thread, in the same frame the sticky
   // view translates, so it gets the full height while the keyboard is closed and never crosses
   // the header while the keyboard moves.

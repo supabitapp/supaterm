@@ -229,6 +229,7 @@ const CommandRow = memo(function CommandRow(props: {
 });
 
 const LIST_MAX_HEIGHT = 180;
+const MENU_HEIGHT_WITH_HEADING = LIST_MAX_HEIGHT + 30;
 
 export const ComposerCommandPopover = memo(function ComposerCommandPopover(
   props: ComposerCommandPopoverProps,
@@ -237,8 +238,8 @@ export const ComposerCommandPopover = memo(function ComposerCommandPopover(
   const label = groupLabel(props.triggerKind, props.items, m);
 
   return (
-    <PopoverSurface style={{ maxHeight: Math.max(0, props.maxHeight) }}>
-      {label && props.maxHeight >= LIST_MAX_HEIGHT ? (
+    <PopoverSurface style={{ maxHeight: props.maxHeight }}>
+      {label && props.maxHeight >= MENU_HEIGHT_WITH_HEADING ? (
         <View className="px-3.5 pt-2.5 pb-1">
           <Text className="text-3xs font-supaterm-bold tracking-[0.8px] uppercase text-foreground-muted">
             {label}
