@@ -152,7 +152,7 @@ export function SettingsNotificationsRouteScreen() {
                   : gt`Follow active threads in a silent notification on your lock screen.`
               }
               disabled={disabled || !enabled || blocked || (liveBlocked && !preferences?.live)}
-              value={values.live === true}
+              value={values.enabled === true && values.live === true}
               onValueChange={(live) => void save({ live })}
             />
           ) : null}
