@@ -595,7 +595,7 @@ it.effect("sql: an reopened-only shell read skips done threads", () =>
 );
 
 it.effect(
-  "reads completion candidates and thread metadata without loading historical or archived payloads",
+  "reads completion candidates, recovery timers and thread metadata without loading unrelated history",
   () =>
     Effect.gen(function* () {
       const store = yield* ProjectionStore.ProjectionStoreV2;
@@ -609,6 +609,7 @@ it.effect(
       yield* createItem(threadId, runId, "completed");
       yield* sql`UPDATE orchestration_v2_projection_turn_items SET payload_json = '{broken' WHERE thread_id = ${threadId}`;
       yield* sql`UPDATE orchestration_v2_projection_runs SET payload_json = '{broken' WHERE thread_id = ${source}`;
+      yield* sql`UPDATE orchestration_v2_projection_threads SET payload_json = '{broken' WHERE thread_id = ${source}`;
       yield* sql`INSERT INTO orchestration_v2_projection_turn_items
       SELECT 'history:' || value, i.thread_id, i.run_id, i.node_id, i.provider_thread_id, i.provider_turn_id,
         i.parent_item_id, i.ordinal + value, i.type, i.status, i.updated_at, i.payload_json,
@@ -628,6 +629,7 @@ it.effect(
         candidates.map((thread) => thread.id),
         [threadId],
       );
+      assert.isNull(yield* store.getLimitRecoveryWakeAt(now));
       assert.isTrue(queries.every(([query]) => !query.includes("COUNT(")));
       const pendingQuery = queries.find(([query]) =>
         query.includes("FROM orchestration_v2_projection_turn_items i"),

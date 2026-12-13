@@ -211,6 +211,16 @@ export const ensureUnrecordedSchema = Effect.fn("ensureUnrecordedSchema")(functi
     ON orchestration_v2_projection_turn_items(thread_id, run_id)
     WHERE type = 'run_interrupt_request'
   `;
+  yield* sql`
+    CREATE INDEX IF NOT EXISTS orchestration_v2_projection_threads_limit_recovery_idx
+    ON orchestration_v2_projection_threads(
+      json_extract(payload_json, '$.limitRecovery.resetAt'),
+      json_extract(payload_json, '$.snoozedUntil')
+    )
+    WHERE deleted_at IS NULL
+      AND CASE WHEN json_valid(payload_json)
+        THEN json_extract(payload_json, '$.limitRecovery.autoResume') END = 1
+  `;
   // Shell resume groups a sequence range by aggregate. Covering it, without a predicate on
   // the columns stored after the payload, keeps both the query and the first build off
   // payload overflow pages. The first build still reads every event once.

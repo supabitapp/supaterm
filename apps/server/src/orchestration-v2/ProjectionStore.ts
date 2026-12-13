@@ -6263,6 +6263,13 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       Effect.mapError((cause) => new ProjectionStoreSetupError({ cause })),
     );
 
+    // SQLite matches expressions by syntax. Keep this in sync with migration 25's shell index
+    // and the limit-recovery index predicate in ensureUnrecordedSchema.
+    const indexedField = (path: string, read: "json_extract" | "json_type" = "json_extract") =>
+      sql.literal(
+        `CASE WHEN json_valid(t.payload_json) THEN ${read}(t.payload_json, '${path}') END`,
+      );
+
     const getLimitRecoveryWakeAt = Effect.fn("ProjectionStore.getLimitRecoveryWakeAt")(
       function* (now: DateTime.Utc) {
         const nowIso = DateTime.formatIso(now);
@@ -6276,11 +6283,11 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
             MIN(CASE WHEN julianday(snoozed_until) > julianday(${nowIso})
               THEN (julianday(snoozed_until) - 2440587.5) * 86400000 END) AS snooze_ms
           FROM (
-            SELECT json_extract(payload_json, '$.limitRecovery.resetAt') AS reset_at,
-              json_extract(payload_json, '$.snoozedUntil') AS snoozed_until
-            FROM orchestration_v2_projection_threads
-            WHERE deleted_at IS NULL
-              AND json_extract(payload_json, '$.limitRecovery.autoResume') = 1
+            SELECT json_extract(t.payload_json, '$.limitRecovery.resetAt') AS reset_at,
+              json_extract(t.payload_json, '$.snoozedUntil') AS snoozed_until
+            FROM orchestration_v2_projection_threads t
+            WHERE t.deleted_at IS NULL
+              AND ${indexedField("$.limitRecovery.autoResume")} = 1
           )
         `;
         const wakes = [rows[0]?.reset_ms, rows[0]?.snooze_ms].filter(
@@ -10666,6 +10673,9 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
     const inheritsShellHistory = sql`json_extract(t.payload_json, '$.forkedFrom.type') IS 'run'
       AND json_extract(t.payload_json, '$.lineage.sideChat') IS NOT 1`;
 
+    const openShellThread = sql`${indexedField("$.doneAt")} IS NULL
+      AND ${indexedField("$.doneOverride")} IS NOT 'done'`;
+
     const selectShellThreadRows = (
       threadId?: ThreadId,
       {
@@ -10878,11 +10888,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                 : location === "archive"
                   ? sql` AND t.archived_at IS NOT NULL`
                   : sql``
-            }${
-              openOnly
-                ? sql` AND json_extract(t.payload_json, '$.doneAt') IS NULL AND json_extract(t.payload_json, '$.doneOverride') IS NOT 'done'`
-                : sql``
-            }${
+            }${openOnly ? sql` AND ${openShellThread}` : sql``}${
               activityOnly
                 ? sql` AND t.thread_id IN (
                 SELECT thread_id FROM orchestration_v2_projection_runs
@@ -11239,9 +11245,9 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
               LIMIT 1
             )
             WHERE t.deleted_at IS NULL${threadId === undefined ? sql`` : sql` AND t.thread_id = ${threadId}`}
-              AND json_extract(t.payload_json, '$.archivedAt') IS NULL
-              AND json_extract(t.payload_json, '$.doneOverride') IS NULL
-              AND json_extract(t.payload_json, '$.pinnedAt') IS NULL
+              AND t.archived_at IS NULL
+              AND ${indexedField("$.doneOverride")} IS NULL
+              AND ${indexedField("$.pinnedAt")} IS NULL
               AND json_extract(t.payload_json, '$.autoMarkDoneDisabledAt') IS NULL
               AND (
                 json_extract(t.payload_json, '$.lineage.relationshipToParent') IS NOT 'subagent'
@@ -11844,12 +11850,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
               ? sql` AND ${indexedField("$.lineage.relationshipToParent")} IS NOT 'subagent'
                 AND ${indexedField("$.lineage.sideChat")} IS NOT 1`
               : sql``
-          }${
-            openOnly
-              ? sql` AND ${indexedField("$.doneAt")} IS NULL
-                AND ${indexedField("$.doneOverride")} IS NOT 'done'`
-              : sql``
-          }
+          }${openOnly ? sql` AND ${openShellThread}` : sql``}
           ORDER BY t.updated_at ASC, t.thread_id ASC
         `;
           const sequenceRows = yield* sql<{ readonly snapshot_sequence: number | null }>`
@@ -11897,12 +11898,6 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
         Effect.mapError(shellSnapshotReadError),
       );
 
-    // Migration 25 indexes these exact expressions, so the read takes them from the index instead
-    // of parsing every active thread's payload. Changing one here needs a matching index change.
-    const indexedField = (path: string, read: "json_extract" | "json_type" = "json_extract") =>
-      sql.literal(
-        `CASE WHEN json_valid(t.payload_json) THEN ${read}(t.payload_json, '${path}') END`,
-      );
     // The planner otherwise scans the whole (thread_id, type, status) index for this list.
     const PENDING_ITEMS_INDEX = sql.literal(
       "INDEXED BY orchestration_v2_projection_turn_items_shell_pending_idx",
