@@ -117,16 +117,14 @@ private struct Summary {
   }
 
   var header: some View {
-    HStack(spacing: 6) {
-      Spacer(minLength: 0)
+    HStack(spacing: 8) {
+      mark
       Text(title).foregroundStyle(active == 0 ? tint : .primary)
       if waiting > 0 {
         Text("·").foregroundStyle(.secondary)
         Text(countLabel("attention", waiting)).foregroundStyle(tint)
       }
-      Spacer(minLength: 0)
-    }.font(.system(size: 13, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.75)
-      .padding(.horizontal, 18).overlay(alignment: .leading) { mark }.privacySensitive()
+    }.font(.system(size: 13, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.75).privacySensitive()
   }
 }
 
