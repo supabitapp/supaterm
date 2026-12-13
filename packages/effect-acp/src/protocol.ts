@@ -168,6 +168,15 @@ interface AcpOutgoingWriterState {
   readonly terminalError?: AcpError.AcpError;
 }
 
+const backgroundSnapshot = Schema.optionalKey(
+  Schema.NullOr(
+    Schema.Array(
+      Schema.StructWithRest(Schema.Struct({ type: Schema.String }), [
+        Schema.Record(Schema.String, Schema.Json),
+      ]),
+    ),
+  ),
+);
 const decodeSessionUpdate = Schema.decodeUnknownEffect(
   Schema.Union([
     // Claude ACP v2 reports prompt failures on idle; alpha.3 omits that field.
@@ -179,6 +188,16 @@ const decodeSessionUpdate = Schema.decodeUnknownEffect(
         stopReason: Schema.optionalKey(Schema.NullOr(AcpSchema.StopReason)),
         usage: Schema.optionalKey(Schema.NullOr(AcpSchema.Usage)),
         error: Schema.optionalKey(Schema.NullOr(AcpSchema.Error)),
+        background: backgroundSnapshot,
+        _meta: AcpSchema.UpdateSessionNotification.fields._meta,
+      }),
+    }),
+    Schema.Struct({
+      ...AcpSchema.UpdateSessionNotification.fields,
+      update: Schema.Struct({
+        sessionUpdate: Schema.Literal("state_update"),
+        state: Schema.Literals(["running", "requires_action"]),
+        background: backgroundSnapshot,
         _meta: AcpSchema.UpdateSessionNotification.fields._meta,
       }),
     }),

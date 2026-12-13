@@ -5619,6 +5619,7 @@
   "4d258e6c91caf3af": "Could not download the attachment. Check the connection and try again.",
   "9767cd85f2cdc1fd": "Could not prepare the attachment for sharing.",
   "351268d8c7a203d7": "This connection cannot upload attachments.",
+  "8f4c4946ba647529": ["Upload failed for '", ["name"], "' (", ["status"], ")."],
   "35325225704f953e": "Retry or remove the failed attachment",
   "730db67b8fa5c1ac": [["label"], " · unavailable"],
   "79da500ca91c35a5": ["Remove context items until there are at most ", ["max"], "."],
@@ -9205,7 +9206,7 @@
   "dc07aa37cbf0c321": "Project grouping",
   "7f4410b72f4ab572": ["Beta: ", ["feature"]],
   "2f50aa20dc2b1bf0": "Thread groups",
-  "9bf156d9488879ef": "Keep a machine's related threads together in the thread list, with threads from other projects and machines. Its agents can read and change groups. Each machine has its own setting. Create and edit groups on web or desktop.",
+  "4ae50f4e814f3569": "Keep a machine's related threads together in the thread list, with threads from other projects and machines. Its agents can read and change groups. Turn it on for each machine. Long press a thread to add it to a group, or a group's heading to rename or ungroup it.",
   "29a061fbe49d10e2": "Failed to update project",
   "968bcc4426330d6d": "This connection can no longer change it.",
   "0a024541e6199e37": ["Failed to update \"", ["project"], "\""],
@@ -11140,6 +11141,31 @@
   ],
   "87a30d28cd3e9ce7": ["Collapses the ", ["label"], " threads."],
   "fdad9c6ebdb6cafa": ["Expands the ", ["label"], " threads."],
+  "e383e5fef833243b": "Rename group",
+  "016a8894ec3445da": "Ungroup threads",
+  "47cd1f3aafc890ef": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["shown"], " thread"],
+        "other": [["shown"], " threads"]
+      }
+    ]
+  ],
+  "079c938b15263152": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["shown"], " thread with a pull request"],
+        "other": [["shown"], " threads with a pull request"]
+      }
+    ]
+  ],
+  "3e9a8eef15d24479": "Shows the group's threads.",
+  "5de57696f3ecc2e5": "Hides the group's threads.",
+  "0d3c18666db35887": ["Group actions for ", ["name"]],
   "6ffd4ba94efb4817": [
     [
       "count",
@@ -11160,6 +11186,11 @@
   "b7d0e73a3e333844": "Automatic completion",
   "b342eb56e62beedd": "Follow settings",
   "6713ce77e80095b8": "Never",
+  "e94e473de6830d10": "Group",
+  "f5abe37d221769d7": "New group…",
+  "78b96e6088c4cb45": "Remove from group",
+  "f5deed8066f7edd5": "Move to group",
+  "56b266bf0bdd0a1c": "Add to group",
   "48be2e3b88eaa9d1": "Select",
   "675a7f43fe2f3eea": "Rename",
   "be9c6f9e4e9bd781": "Turn into project",
@@ -11266,6 +11297,23 @@
   "c090d9a671e29ce6": "Reconnect this environment to load the conversation.",
   "b93a0fc300745519": "Could not sync messages",
   "31bba4f1e8eedc76": "Syncing messages…",
+  "a65290b28738cfdc": "Could not update group",
+  "fd27cb192580730f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread could not be updated"],
+        "other": [["count"], " threads could not be updated"]
+      }
+    ]
+  ],
+  "c2cb29128044e0d2": "New group",
+  "1055bdbfa8f7525f": "Threads in a group list together, also across projects and machines.",
+  "1d712cbfb1c36bc6": "Group name",
+  "2cec26b48868bb17": "Create",
+  "24f4b84c739c460f": ["Ungroup ", ["name"], "?"],
+  "3399ff8d8652ca56": "Threads stay in their current lists.",
   "41c31c6ea26aba37": "Organize",
   "99176868269d7231": "More",
   "620e0edb4cd47d2a": [

@@ -78,7 +78,9 @@ import { parseScopedThreadKey } from "@supaterm/client-runtime/environment";
 import { resolveWorkGroupScrollAnchor } from "@supaterm/client-runtime/work-log/scroll-anchor";
 import type { WorkflowOpening } from "@supaterm/client-runtime/state/subagentRuntime";
 import type { ThreadRunSummary } from "@supaterm/client-runtime/state/models";
+import { flushSync } from "react-dom";
 import { observeResize } from "~/lib/observeResize";
+import { useOwnerWindow } from "~/lib/ownerWindow";
 import { preserveReadingPosition } from "~/lib/preserveReadingPosition";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { resolveChatListAnchoredEndSpace } from "@supaterm/shared/chatList";
@@ -848,6 +850,21 @@ const ConversationTimeline = memo(function ConversationTimeline({
     jumpMessageId: messageJump?.messageId ?? null,
   });
   const rows = useExitingWorktreeSetupRow(useStableRows(rawRows, listIdentityKey), listIdentityKey);
+  const [insetShrink, setInsetShrink] = useState({
+    inset: contentInsetEndAdjustment,
+    rows: null as ReadonlyArray<MessagesTimelineRow> | null,
+  });
+  if (
+    insetShrink.inset !== contentInsetEndAdjustment ||
+    (insetShrink.rows !== null && insetShrink.rows !== rows)
+  ) {
+    setInsetShrink({
+      inset: contentInsetEndAdjustment,
+      rows:
+        contentInsetEndAdjustment < insetShrink.inset || insetShrink.rows === rows ? rows : null,
+    });
+  }
+  const insetSettling = insetShrink.rows === rows;
   const matchedApprovalRequestIds = new Set<string>();
   for (const row of pendingApprovalRequestIds.size > 0 ? rows : []) {
     const entries =
@@ -874,17 +891,18 @@ const ConversationTimeline = memo(function ConversationTimeline({
       : -1;
   const restoringAlwaysRender =
     restoringThreadPosition && restoreRowIndex >= 0 ? { indices: [restoreRowIndex] } : undefined;
-  const showsEmptyState =
+  const empty =
     rows.length === 0 &&
     unmatchedPendingApprovals.length === 0 &&
     !isWorking &&
     parentThreadLink === null &&
     historyControls === undefined &&
     footer === null;
-  const listMounted = !showsEmptyState && !(timelineEntries.length === 0 && loading);
+  const loadingTimeline = timelineEntries.length === 0 && loading;
   const [listOpening, setListOpening] = useState<TimelineListOpening>(() =>
-    nextListOpening({ mounted: false }, listMounted, listIdentityKey),
+    nextListOpening({ mounted: false }, !empty && !loadingTimeline, listIdentityKey),
   );
+  const listMounted = loadingTimeline ? listOpening.mounted : !empty;
   const nextOpening = nextListOpening(listOpening, listMounted, listIdentityKey);
   if (nextOpening !== listOpening) setListOpening(nextOpening);
   const listOpenedOn = nextOpening.mounted ? nextOpening.identity : null;
@@ -1190,10 +1208,74 @@ const ConversationTimeline = memo(function ConversationTimeline({
     if (settledSameThread) handleScrollStable();
   }, [citationPositioning, handleScrollStable, listIdentityKey]);
 
-  const handleItemSizeChanged = () => {
+  const endFollowAllowed = !(
+    citationPositioning ||
+    (restoringThreadPosition && rememberedPosition?.atEnd === false) ||
+    anchoredEndSpace ||
+    !liveFollowEnabled
+  );
+  const maintainScrollAtEnd =
+    !endFollowAllowed || fullscreenAppRowId !== null
+      ? false
+      : isWorking &&
+          !syncing &&
+          !prefersReducedMotion &&
+          settlingListIdentity === null &&
+          !insetSettling
+        ? TIMELINE_MAINTAIN_SCROLL_AT_END_SMOOTH
+        : TIMELINE_MAINTAIN_SCROLL_AT_END;
+  const ownerWindow = useOwnerWindow();
+  const listViewportSizeRef = useRef<{ readonly width: number; readonly height: number } | null>(
+    null,
+  );
+  const laneWidthRef = useRef<number | null>(null);
+  const layoutResizedRef = useRef(false);
+  const layoutResizeResetFrameRef = useRef<number | null>(null);
+  const pendingResizePinRef = useRef(false);
+  const markLayoutResized = () => {
+    layoutResizedRef.current = true;
+    if (layoutResizeResetFrameRef.current !== null) {
+      ownerWindow.cancelAnimationFrame(layoutResizeResetFrameRef.current);
+    }
+    layoutResizeResetFrameRef.current = ownerWindow.requestAnimationFrame(() => {
+      layoutResizeResetFrameRef.current = null;
+      layoutResizedRef.current = false;
+    });
+  };
+  const pinEndOnResize = useStableCallback((previousHeight?: number) => {
+    if (!maintainScrollAtEnd || (!maintainScrollAtEnd.animated && !insetSettling)) return;
+    const list = listRef.current;
+    if (!list) return;
+    const state = list.getState();
+    if (
+      !state.isFollowingEnd &&
+      !resolveTimelineIsAtEnd({ ...state, scrollLength: previousHeight ?? state.scrollLength })
+    ) {
+      return;
+    }
+    if (pendingResizePinRef.current) return;
+    pendingResizePinRef.current = true;
+    queueMicrotask(() => {
+      pendingResizePinRef.current = false;
+      if (listRef.current !== list) return;
+      flushSync(() => void list.scrollToEnd({ animated: false }));
+    });
+  });
+  const pinEndOnViewportResize = useStableCallback(
+    (event: { nativeEvent: { layout: { width: number; height: number } } }) => {
+      const { width, height } = event.nativeEvent.layout;
+      const previous = listViewportSizeRef.current;
+      listViewportSizeRef.current = { width, height };
+      if (previous === null || (previous.width === width && previous.height === height)) return;
+      markLayoutResized();
+      pinEndOnResize(previous.height);
+    },
+  );
+  const handleItemSizeChanged = useStableCallback(() => {
     reportContentOverflow();
     scheduleMinimapRefresh();
-  };
+    if (layoutResizedRef.current || insetSettling) pinEndOnResize();
+  });
 
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- cancels the pending minimap refresh frame on unmount
   useEffect(
@@ -1238,7 +1320,15 @@ const ConversationTimeline = memo(function ConversationTimeline({
     const frame = lane?.parentElement;
     if (!lane || !frame) return;
     return observeResize([frame, lane], () => {
-      const widths = `${frame.clientWidth}:${lane.clientWidth}`;
+      const laneWidth = lane.clientWidth;
+      if (laneWidth > 0) {
+        const previousLaneWidth = laneWidthRef.current;
+        laneWidthRef.current = laneWidth;
+        if (previousLaneWidth !== null && previousLaneWidth !== laneWidth) {
+          markLayoutResized();
+        }
+      }
+      const widths = `${frame.clientWidth}:${laneWidth}`;
       if (widths === measuredLaneWidthRef.current) return;
       measuredLaneWidthRef.current = widths;
       const viewportElement = lane.closest<HTMLElement>("[data-assistant-citation-viewport]");
@@ -1461,16 +1551,17 @@ const ConversationTimeline = memo(function ConversationTimeline({
       detachViewport?.();
       viewport?.dispose();
       if (viewportRef.current === viewport) viewportRef.current = null;
+      if (layoutResizeResetFrameRef.current !== null) {
+        ownerWindow.cancelAnimationFrame(layoutResizeResetFrameRef.current);
+        layoutResizeResetFrameRef.current = null;
+      }
+      listViewportSizeRef.current = null;
+      laneWidthRef.current = null;
+      layoutResizedRef.current = false;
       listRef.current = null;
       registerTimeline?.(null);
     };
   });
-  const endFollowAllowed = !(
-    citationPositioning ||
-    (restoringThreadPosition && rememberedPosition?.atEnd === false) ||
-    anchoredEndSpace ||
-    !liveFollowEnabled
-  );
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- mirrors end-follow permission into a ref read by the disclosure settle callback
   useLayoutEffect(() => {
     endFollowAllowedRef.current = endFollowAllowed;
@@ -1689,11 +1780,11 @@ const ConversationTimeline = memo(function ConversationTimeline({
     if (scrollNode) forwardWheelToTimeline(event, scrollNode);
   };
 
-  if (timelineEntries.length === 0 && loading) {
+  if (loadingTimeline && !listMounted) {
     return <ThreadTimelineLoading bottomInset={contentInsetEndAdjustment} />;
   }
 
-  if (showsEmptyState) {
+  if (!listMounted) {
     return (
       <>
         {activityAnnouncer}
@@ -1770,20 +1861,8 @@ const ConversationTimeline = memo(function ConversationTimeline({
                 onLoad={handleListLoad}
                 {...(anchoredEndSpace ? { anchoredEndSpace } : {})}
                 contentInsetEndAdjustment={anchoredEndSpace ? contentInsetEndAdjustment : 0}
-                maintainScrollAtEnd={
-                  citationPositioning ||
-                  (restoringThreadPosition && rememberedPosition?.atEnd === false) ||
-                  anchoredEndSpace ||
-                  !liveFollowEnabled ||
-                  fullscreenAppRowId !== null
-                    ? false
-                    : isWorking &&
-                        !syncing &&
-                        !prefersReducedMotion &&
-                        settlingListIdentity === null
-                      ? TIMELINE_MAINTAIN_SCROLL_AT_END_SMOOTH
-                      : TIMELINE_MAINTAIN_SCROLL_AT_END
-                }
+                maintainScrollAtEnd={maintainScrollAtEnd}
+                onLayout={pinEndOnViewportResize}
                 // A restore owns the scroll position until it lands. Anchoring would
                 // move it for the previous thread's header as the list swaps threads.
                 maintainVisibleContentPosition={
@@ -1809,6 +1888,11 @@ const ConversationTimeline = memo(function ConversationTimeline({
                 ListHeaderComponent={listHeader}
                 ListFooterComponent={timelineListFooter}
               />
+              {loadingTimeline ? (
+                <div className="absolute inset-0">
+                  <ThreadTimelineLoading bottomInset={contentInsetEndAdjustment} />
+                </div>
+              ) : null}
               <TimelineMinimap
                 items={minimapItems}
                 hasPersistentGutter={minimapHasPersistentGutter}

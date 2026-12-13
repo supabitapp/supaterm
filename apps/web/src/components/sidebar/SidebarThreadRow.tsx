@@ -425,7 +425,12 @@ function SidebarThreadTooltip({
             kind={environmentMachine}
             className="mt-0.5 size-3 shrink-0 text-muted-foreground"
           />
-          <div className="min-w-0 text-foreground/75 wrap-anywhere">{environmentLabel}</div>
+          <div
+            className="min-w-0 text-foreground/75 wrap-anywhere"
+            dir={textDirection(environmentLabel)}
+          >
+            {environmentLabel}
+          </div>
         </div>
       ) : null}
       {thread.branch ? (
@@ -1842,7 +1847,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           <>
             <EnvironmentMachineIcon kind={props.environmentMachine} className="size-3.5 shrink-0" />
             {token.form !== "compact" && (
-              <span className="ml-1 truncate">{props.environmentLabel}</span>
+              <span className="ml-1 truncate" dir={textDirection(props.environmentLabel)}>
+                {props.environmentLabel}
+              </span>
             )}
           </>
         ) : null;

@@ -66,7 +66,7 @@ const QUICK_SOCKET_ONLY_PROBE = { timeout: QUICK_PROBE.timeout, checksHost: fals
 const SILENT_SOCKET_CHECK_AFTER = "500 millis";
 const SILENT_SOCKET_RECHECK_EVERY = "1 second";
 const FRAME_CHECK_EVERY = "100 millis";
-const UNANSWERED_REQUEST_CHECK_EVERY = "1 second";
+const UNANSWERED_REQUEST_CHECK_NANOS = Duration.toNanosUnsafe("1 second");
 // Off the LAN one lost packet can stall a live socket for a second, so a remote
 // socket must stay silent this long, except after a long resume. It must end
 // before the quick probe deadline so a resume replaces a silent socket.
@@ -786,6 +786,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
     );
   });
 
+  let wokeDuringSetup = false;
   const waitForEstablishmentInterrupt = Effect.fnUntraced(function* (ignoreOffline: boolean) {
     // A primary attempt keeps running through an offline report, so the
     // network returning restarts it in case it stalled meanwhile.
@@ -827,6 +828,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
           ) {
             return true;
           }
+          wokeDuringSetup = true;
           break;
       }
     }
@@ -1000,7 +1002,13 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
     const requestUnanswered = Effect.gen(function* () {
       let awaitingAtFrames: number | undefined;
       for (;;) {
-        yield* Effect.sleep(UNANSWERED_REQUEST_CHECK_EVERY);
+        let delay = UNANSWERED_REQUEST_CHECK_NANOS;
+        if (awaitingAtFrames === undefined && lease.session.awaitRequest !== undefined) {
+          const parkedAt = yield* Clock.monotonicTimeNanos;
+          yield* lease.session.awaitRequest;
+          delay -= ((yield* Clock.monotonicTimeNanos) - parkedAt) % UNANSWERED_REQUEST_CHECK_NANOS;
+        }
+        yield* Effect.sleep(Duration.nanos(delay));
         const frames = yield* lease.session.inboundFrames;
         if (awaitingAtFrames === frames) {
           return { _tag: "RequestUnanswered", frames } as const;
@@ -1059,6 +1067,13 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
         racesReplacementOnResume(routeKind)
           ? yield* replacement.start(yield* Ref.get(currentEntry))
           : undefined;
+      const cancelLosingReplacement = Effect.gen(function* () {
+        if (replacementFiber === undefined) return;
+        replacementFiber = undefined;
+        yield* replacement.discard.pipe(
+          Effect.forkScoped({ startImmediately: true, uninterruptible: true }),
+        );
+      }).pipe(Effect.uninterruptible);
       let silentSocket: Fiber.Fiber<"silent" | "alive"> | undefined;
       // A signal during a running check, such as a network change that kills
       // the socket, needs a fresh check only if the running one sees a frame.
@@ -1117,6 +1132,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
         }
         if (probeEvent._tag === "SocketAlive") {
           silentSocket = undefined;
+          yield* cancelLosingReplacement;
           // A frame shows the socket still works, so its probe gets the usual resume time.
           if (longResume) {
             const aliveDeadline = longResumeStartedAt + Duration.toNanosUnsafe(QUICK_PROBE.timeout);
@@ -1160,7 +1176,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
           if (Exit.isSuccess(probeEvent.exit)) {
             const resumeProbe = (yield* Ref.getAndSet(pendingProbe, "idle")) === "mobile-resume";
             yield* Ref.set(wakeRecoveryPending, false);
-            yield* replacement.discard;
+            yield* cancelLosingReplacement;
             if (resumeProbe) yield* confirmResume;
           }
           yield* probeEvent.exit;
@@ -1605,9 +1621,11 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
 
   const run = Effect.fnUntraced(function* () {
     let failureCount = 0;
+    let retryAfterWake = false;
     let latestFailure: ConnectionAttemptError | null = null;
     const resetRetryLadder = () => {
       failureCount = 0;
+      retryAfterWake = false;
     };
     let attemptWhileOffline = false;
     const retryImmediately = (allowOffline: boolean) => {
@@ -1619,7 +1637,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
     for (;;) {
       const retryRequested = yield* Ref.getAndSet(resetRetryState, false);
       if (retryRequested) {
-        failureCount = 0;
+        resetRetryLadder();
         latestFailure = null;
         // The platform's offline report can stay wrong after the network is back,
         // so an explicit retry still tries instead of waiting for it to change.
@@ -1662,6 +1680,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
 
       const attempt = failureCount + 1;
       const nextGeneration = generation + 1;
+      wokeDuringSetup = false;
       const outcome: AttemptOutcome = yield* Effect.acquireUseRelease(
         Scope.make(),
         (scope) =>
@@ -1740,9 +1759,16 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
       // still counts it, so a host that keeps dropping sessions backs off.
       const firstLoss = outcome.established && failureCount === 0;
       failureCount += 1;
+      retryAfterWake =
+        wokeDuringSetup &&
+        !outcome.established &&
+        !retryAfterWake &&
+        failureCount > 1 &&
+        error.httpStatus === undefined &&
+        (error.reason === "network" || error.reason === "transport" || error.reason === "timeout");
       const delayMs = firstLoss
         ? Math.round(SESSION_LOSS_RETRY_DELAY_MS * (0.5 + (yield* Random.next) / 2))
-        : retryDelayMs(failureCount - 1, yield* Random.next);
+        : retryDelayMs(retryAfterWake ? 0 : failureCount - 1, yield* Random.next);
       const failedIntent = yield* Ref.get(intent);
       yield* setState({
         desired: failedIntent.desired,

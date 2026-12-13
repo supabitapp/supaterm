@@ -3,6 +3,7 @@ import { createContext, useContext, useRef, useState } from "react";
 import { audioMimeTypeFromExtension } from "@supaterm/shared/mediaPreview";
 
 import { useStableCallback } from "~/hooks/useStableCallback";
+import { cancelDetachedMedia } from "../media/cancelDetachedMedia";
 import { ContextChip, ContextChipAction, ContextChipLabel } from "../ContextChip";
 import { middleTruncateAttachmentName } from "../composerInlineChip";
 import { Spinner } from "../ui/spinner";
@@ -47,7 +48,11 @@ export function AudioPreview(props: AudioPreviewProps) {
 function StandardAudioPreview(props: AudioPreviewProps) {
   const onUnmount = useContext(AudioPreviewUnmountContext);
   const audioRef = useStableCallback((audio: HTMLAudioElement | null) => {
-    if (audio) return () => onUnmount?.(audio);
+    if (audio)
+      return () => {
+        onUnmount?.(audio);
+        cancelDetachedMedia(audio);
+      };
   });
   const [loadedSource, setLoadedSource] = useState<{ src: string; revision: string } | null>(null);
   const [playing, setPlaying] = useState(false);
@@ -102,6 +107,7 @@ function AudioChip(props: AudioPreviewProps) {
       return () => {
         element.pause();
         onUnmount?.(element);
+        cancelDetachedMedia(element);
         audio.current = null;
       };
   });

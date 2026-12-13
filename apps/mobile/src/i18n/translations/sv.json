@@ -5676,6 +5676,7 @@
   "4d258e6c91caf3af": "Kunde inte ladda ned bilagan. Kontrollera anslutningen och försök igen.",
   "9767cd85f2cdc1fd": "Kunde inte förbereda bilagan för delning.",
   "351268d8c7a203d7": "Den här anslutningen kan inte ladda upp bilagor.",
+  "8f4c4946ba647529": ["Uppladdningen misslyckades för '", ["name"], "' (", ["status"], ")."],
   "35325225704f953e": "Försök igen eller ta bort den misslyckade bilagan",
   "730db67b8fa5c1ac": [["label"], " · inte tillgänglig"],
   "79da500ca91c35a5": ["Ta bort kontextobjekt tills det finns högst ", ["max"], "."],
@@ -9247,7 +9248,7 @@
   "dc07aa37cbf0c321": "Projektgruppering",
   "7f4410b72f4ab572": ["Beta: ", ["feature"]],
   "2f50aa20dc2b1bf0": "Trådgrupper",
-  "9bf156d9488879ef": "Håll en dators relaterade trådar samlade i trådlistan, med trådar från andra projekt och datorer. Dess agenter kan läsa och ändra grupper. Varje dator har en egen inställning. Skapa och redigera grupper på webben eller datorn.",
+  "4ae50f4e814f3569": "Håll en dators relaterade trådar samlade i trådlistan, med trådar från andra projekt och datorer. Dess agenter kan läsa och ändra grupper. Slå på det för varje dator. Tryck länge på en tråd för att lägga till den i en grupp, eller på en grupps rubrik för att byta namn på den eller dela upp den.",
   "29a061fbe49d10e2": "Kunde inte uppdatera projektet",
   "968bcc4426330d6d": "Den här anslutningen kan inte längre ändra det.",
   "0a024541e6199e37": ["Kunde inte uppdatera ”", ["project"], "”"],
@@ -11196,6 +11197,31 @@
   ],
   "87a30d28cd3e9ce7": ["Fäller ihop trådarna i ", ["label"], "."],
   "fdad9c6ebdb6cafa": ["Fäller ut trådarna i ", ["label"], "."],
+  "e383e5fef833243b": "Byt namn på grupp",
+  "016a8894ec3445da": "Dela upp gruppen",
+  "47cd1f3aafc890ef": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["shown"], " tråd"],
+        "other": [["shown"], " trådar"]
+      }
+    ]
+  ],
+  "079c938b15263152": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["shown"], " tråd med pull request"],
+        "other": [["shown"], " trådar med pull request"]
+      }
+    ]
+  ],
+  "3e9a8eef15d24479": "Visar gruppens trådar.",
+  "5de57696f3ecc2e5": "Döljer gruppens trådar.",
+  "0d3c18666db35887": ["Gruppåtgärder för ", ["name"]],
   "6ffd4ba94efb4817": [
     [
       "count",
@@ -11216,6 +11242,11 @@
   "b7d0e73a3e333844": "Automatiskt slutförande",
   "b342eb56e62beedd": "Följ inställningarna",
   "6713ce77e80095b8": "Aldrig",
+  "e94e473de6830d10": "Grupp",
+  "f5abe37d221769d7": "Ny grupp…",
+  "78b96e6088c4cb45": "Ta bort från grupp",
+  "f5deed8066f7edd5": "Flytta till grupp",
+  "56b266bf0bdd0a1c": "Lägg till i grupp",
   "48be2e3b88eaa9d1": "Markera",
   "675a7f43fe2f3eea": "Byt namn",
   "be9c6f9e4e9bd781": "Gör om till projekt",
@@ -11322,6 +11353,23 @@
   "c090d9a671e29ce6": "Återanslut miljön för att läsa in konversationen.",
   "b93a0fc300745519": "Det gick inte att synkronisera meddelanden",
   "31bba4f1e8eedc76": "Synkroniserar meddelanden…",
+  "a65290b28738cfdc": "Det gick inte att uppdatera gruppen",
+  "fd27cb192580730f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " tråd kunde inte uppdateras"],
+        "other": [["count"], " trådar kunde inte uppdateras"]
+      }
+    ]
+  ],
+  "c2cb29128044e0d2": "Ny grupp",
+  "1055bdbfa8f7525f": "Trådar i en grupp listas tillsammans, även över projekt och datorer.",
+  "1d712cbfb1c36bc6": "Gruppnamn",
+  "2cec26b48868bb17": "Skapa",
+  "24f4b84c739c460f": ["Dela upp ", ["name"], "?"],
+  "3399ff8d8652ca56": "Trådarna stannar i sina nuvarande listor.",
   "41c31c6ea26aba37": "Organisera",
   "99176868269d7231": "Mer",
   "620e0edb4cd47d2a": [

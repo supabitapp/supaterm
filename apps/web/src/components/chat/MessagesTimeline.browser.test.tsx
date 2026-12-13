@@ -35,6 +35,7 @@ import "~/index.css";
 import { getSyntaxHighlighterPromise } from "~/lib/syntaxHighlighting";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { environmentThreadDetails } from "../../state/threads";
+import { observeResize } from "~/lib/observeResize";
 import { act, fakeTimers, reduceMotion, render, stubGlobal } from "../../../test/render";
 import { RevertConfirmHost, openRevertConfirm } from "./ChatOverlayHosts";
 import { MessagesTimeline } from "./MessagesTimeline";
@@ -354,6 +355,57 @@ it("opens Edit on the first destination prompt and only offers a conversation re
 });
 
 describe("MessagesTimeline work rows", () => {
+  it("stays at the end when a shorter question reveals an unmeasured earlier reply", async () => {
+    setup();
+    const props = baseProps();
+    const runId = RunId.make("active");
+    const entries = [
+      message("Run the checks.", {}, "earlier-prompt"),
+      message("Previous result.\n\n".repeat(36), { role: "assistant" }, "earlier-reply"),
+      message("Start another run.", { runId }, "prompt"),
+      ...Array.from({ length: 12 }, (_, i) =>
+        message(`Checking ${i}.`, { role: "assistant", runId }, `check-${i}`),
+      ),
+      work("question", {
+        runId,
+        label: "Input requested",
+        itemType: "user_input_request",
+        tone: "tool",
+      }),
+      message("Still working.", { role: "assistant", runId }, "last"),
+    ];
+    const timeline = (inset: number) => (
+      <div style={{ height: 748, width: 900, display: "flex", flexDirection: "column" }}>
+        <MessagesTimeline
+          {...props}
+          timelineEntries={entries}
+          isWorking
+          runningRunId={runId}
+          awaitingUser="input"
+          contentInsetEndAdjustment={inset}
+        />
+      </div>
+    );
+    await using screen = await render(timeline(500));
+    const viewport = props.listRef.current!.getScrollableNode()!;
+    const distance = () => viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop;
+    await vi.waitFor(() => {
+      expect(screen.container.textContent).toContain("Still working.");
+      expect(viewport.scrollTop).toBeGreaterThan(0);
+      expect(distance()).toBeLessThanOrEqual(1);
+    });
+    const shortfalls: number[] = [];
+    viewport.addEventListener("scroll", () => shortfalls.push(distance()));
+
+    await screen.rerender(timeline(275));
+    await vi.waitFor(() => {
+      expect(viewport.textContent).toContain("Previous result.");
+      expect(shortfalls.length).toBeGreaterThan(0);
+      expect(distance()).toBeLessThanOrEqual(1);
+    });
+    expect(Math.max(...shortfalls)).toBeLessThanOrEqual(1);
+  });
+
   it.each([
     { targetEnvironment: ENVIRONMENT_ID, href: `/${ENVIRONMENT_ID}/older-thread`, refresh: true },
     {
@@ -452,6 +504,102 @@ describe("MessagesTimeline work rows", () => {
       />,
     );
     await vi.waitFor(() => expect(distanceFromEnd()).toBeLessThan(2));
+  });
+
+  it("pins the live end immediately when the timeline narrows or shrinks during a turn", async () => {
+    const props = { ...baseProps(), isWorking: true };
+    const runId = RunId.make("live-run");
+    const container = document.createElement("div");
+    container.style.cssText =
+      "height: min(600px, 100vh); width: 900px; display: flex; flex-direction: column;";
+    const wrappedParagraph =
+      "Narrowing the chat column during an active turn rewraps every mounted paragraph onto more lines and pushes the latest output below the viewport unless end pinning snaps instead of smooth scrolling. ".repeat(
+        8,
+      );
+    const reply = (id: string) =>
+      message(`${wrappedParagraph}\n\n${wrappedParagraph}`, { role: "assistant", runId }, id);
+    const entries = [
+      ...Array.from({ length: 6 }, (_, index) =>
+        message(`Earlier context ${index}: ${wrappedParagraph}`, {}, `context-${index}`),
+      ),
+      reply("progress"),
+    ];
+    const shell = document.body.appendChild(document.createElement("div"));
+    onTestFinished(() => shell.remove());
+    onTestFinished(observeResize(shell, () => {}));
+    await using screen = await render(<MessagesTimeline {...props} timelineEntries={entries} />, {
+      container,
+    });
+    const viewport = props.listRef.current!.getScrollableNode()!;
+    const distanceFromEnd = () =>
+      viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop;
+    await vi.waitFor(() => expect(distanceFromEnd()).toBeLessThan(2));
+    using scrollTo = vi.spyOn(viewport, "scrollTo");
+    const pinnedEnd = (behavior: ScrollBehavior) =>
+      vi.waitFor(() => {
+        expect(scrollTo).toHaveBeenLastCalledWith(expect.objectContaining({ behavior }));
+        expect(distanceFromEnd()).toBeLessThan(2);
+      });
+
+    const distanceAfterResize = (change: () => void) =>
+      new Promise<number>((resolve) => {
+        const observer = new ResizeObserver(() => {
+          observer.disconnect();
+          resolve(distanceFromEnd());
+        });
+        observer.observe(viewport);
+        change();
+      });
+
+    await screen.rerender(
+      <MessagesTimeline {...props} timelineEntries={[...entries, reply("first")]} />,
+    );
+    await vi.waitFor(() =>
+      expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ behavior: "smooth" })),
+    );
+    expect(
+      await distanceAfterResize(() => {
+        container.style.width = "380px";
+      }),
+    ).toBeLessThan(2);
+    await pinnedEnd("instant");
+
+    await screen.rerender(
+      <MessagesTimeline
+        {...props}
+        timelineEntries={[...entries, reply("first"), reply("second")]}
+      />,
+    );
+    await pinnedEnd("smooth");
+
+    const newestRow = viewport.querySelectorAll<HTMLElement>("[data-timeline-row-id]");
+    const lastRow = newestRow[newestRow.length - 1]!;
+    expect(
+      await distanceAfterResize(() => {
+        lastRow.style.paddingBottom = "180px";
+        container.style.height = "300px";
+      }),
+    ).toBeLessThan(2);
+    expect(
+      await distanceAfterResize(() => {
+        void props.listRef.current!.scrollToOffset({
+          offset: viewport.scrollHeight - viewport.clientHeight,
+          animated: false,
+        });
+        expect(props.listRef.current!.getState().isFollowingEnd).toBe(false);
+        container.style.width = "320px";
+      }),
+    ).toBeLessThan(2);
+
+    viewport.scrollTop = 0;
+    await vi.waitFor(() => expect(props.listRef.current!.getState().isFollowingEnd).toBe(false));
+    scrollTo.mockClear();
+    expect(
+      await distanceAfterResize(() => {
+        container.style.width = "640px";
+      }),
+    ).toBeGreaterThan(500);
+    expect(scrollTo).not.toHaveBeenCalled();
   });
 
   it.each(["delegated", "legacy", "missing"] as const)(
@@ -870,6 +1018,27 @@ describe("MessagesTimeline messages", () => {
     expectItemOrder();
   });
 
+  it("reuses the viewport while an uncached thread loads without showing the prior thread", async () => {
+    setup();
+    const props = baseProps();
+    await using screen = await renderElement(
+      <MessagesTimeline {...props} timelineEntries={[message("Earlier thread")]} />,
+    );
+    await vi.waitFor(() => expect(screen.text()).toContain("Earlier thread"));
+    const viewport = props.listRef.current!.getScrollableNode();
+    const next = { ...props, routeThreadKey: props.routeThreadKey + "-next" };
+    await screen.rerender(<MessagesTimeline {...next} timelineEntries={[]} loading syncing />);
+    expect(screen.text()).not.toContain("Earlier thread");
+    expect(screen.container.querySelector('[data-timeline-loading="true"]')).not.toBeNull();
+    expect(props.listRef.current!.getScrollableNode()).toBe(viewport);
+    await screen.rerender(
+      <MessagesTimeline {...next} timelineEntries={[message("Next thread")]} />,
+    );
+    await vi.waitFor(() => expect(screen.text()).toContain("Next thread"));
+    expect(props.listRef.current!.getScrollableNode()).toBe(viewport);
+    expect(screen.container.querySelector('[data-timeline-loading="true"]')).toBeNull();
+  });
+
   it("opens a working parent thread at its end without landing short", async () => {
     setup();
     const props = baseProps();
@@ -909,9 +1078,9 @@ describe("MessagesTimeline messages", () => {
     await vi.waitFor(() => {
       expect(screen.text()).toContain("Parent turn 29:");
       expect(end() - viewport.scrollTop).toBeLessThanOrEqual(1);
+      expect(shortfalls.length).toBeGreaterThan(0);
     });
 
-    expect(shortfalls.length).toBeGreaterThan(0);
     expect(shortfalls).toEqual(shortfalls.map(() => 0));
   });
 

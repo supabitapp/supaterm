@@ -418,6 +418,8 @@ it("anchors a scrolled thread list only when new active chats are inserted", () 
     buildThreadListV2ListItems({
       kind: "shelves",
       items: ids,
+      groupHeadings: [],
+      pinnedRowCount: ids.filter((item) => item.pinned).length,
       pendingTasks: [],
       hiddenDoneCount: 0,
       pinnedCount: ids.filter((item) => item.pinned).length,

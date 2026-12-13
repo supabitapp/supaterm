@@ -3,7 +3,6 @@ import { EnvironmentRpcSubscriptionObserver, request } from "@supaterm/client-ru
 import {
   type BackgroundScope,
   type ClientActivityReportInput,
-  type EnvironmentId,
   WS_METHODS,
 } from "@supaterm/contracts";
 import * as Clock from "effect/Clock";
@@ -65,31 +64,35 @@ export const layerReporter = Layer.effectDiscard(
 
     const report = Effect.gen(function* () {
       const observedAtMs = yield* Clock.currentTimeMillis;
-      const foreground = isForeground(appState);
       const entries = yield* SubscriptionRef.get(registry.entries);
       yield* Effect.forEach(
-        entries.keys(),
-        (environmentId) =>
-          registry
-            .run(
+        entries,
+        ([environmentId, entry]) =>
+          Effect.gen(function* () {
+            if (!entry.enabled) return;
+            const state = yield* registry.state(environmentId).pipe(
+              Effect.timeout("2 seconds"),
+              Effect.orElseSucceed(() => undefined),
+            );
+            if (state !== undefined && state.phase !== "connected") return;
+            if ((yield* SubscriptionRef.get(registry.entries)).get(environmentId) !== entry) return;
+            const foreground = isForeground(appState);
+            yield* registry.run(
               environmentId,
               request(WS_METHODS.serverReportClientActivity, {
-                environmentId: environmentId as EnvironmentId,
+                environmentId,
                 clientId,
                 clientKind: "mobile",
                 visible: foreground,
                 focused: foreground,
                 recentlyInteracted: foreground,
                 appState: normalizeAppState(appState),
-                scopes: [
-                  ...BASELINE_SCOPES,
-                  ...retainedMobileBackgroundScopes(environmentId as EnvironmentId),
-                ],
+                scopes: [...BASELINE_SCOPES, ...retainedMobileBackgroundScopes(environmentId)],
                 ttlMs: LEASE_TTL_MS,
                 observedAt: DateTime.makeUnsafe(observedAtMs),
               }),
-            )
-            .pipe(Effect.timeout(`${REPORT_TIMEOUT_MS} millis`), Effect.ignoreCause),
+            );
+          }).pipe(Effect.timeout(`${REPORT_TIMEOUT_MS} millis`), Effect.ignoreCause),
         { concurrency: "unbounded", discard: true },
       );
     }).pipe(Effect.withSpan("mobile.backgroundActivity.report"));
@@ -116,7 +119,25 @@ export const layerReporter = Layer.effectDiscard(
         }),
     );
     yield* SubscriptionRef.changes(registry.entries).pipe(
-      Stream.runForEach(() => Effect.sync(requestReport)),
+      Stream.tap(() => Effect.sync(requestReport)),
+      Stream.switchMap((entries) =>
+        Stream.fromIterable(entries).pipe(
+          Stream.filter(([, entry]) => entry.enabled),
+          Stream.flatMap(
+            ([environmentId]) =>
+              registry.stateChanges(environmentId).pipe(
+                Stream.map((state) => (state.phase === "connected" ? state.generation : undefined)),
+                Stream.changes,
+                Stream.drop(1),
+                Stream.filter((generation) => generation !== undefined),
+                Stream.tap(() => Effect.sync(requestReport)),
+                Stream.catch(() => Stream.empty),
+              ),
+            { concurrency: "unbounded" },
+          ),
+        ),
+      ),
+      Stream.runDrain,
       Effect.forkScoped,
     );
     yield* Stream.fromQueue(reportRequests).pipe(

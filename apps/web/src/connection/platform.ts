@@ -56,8 +56,8 @@ import { isLocalEnvironmentDisabled } from "../localEnvironment";
 import { acknowledgeRpcRequest, trackRpcRequestSent } from "../rpc/requestLatencyState";
 import {
   desktopLocalConnectionId,
-  readDesktopSecondaryBootstrapsResult,
-  type DesktopSecondaryBootstrapsRead,
+  readDesktopBootstrapsResult,
+  type DesktopBootstrapsRead,
 } from "./desktopLocal";
 import * as ConnectionStorage from "./storage";
 import { browserThreadTriageOutboxStore } from "./threadTriageOutboxStore";
@@ -594,10 +594,11 @@ export type PrimaryEnvironmentTargetRead =
     };
 
 function readPrimaryEnvironmentTargetResult(
-  readTarget: () => PrimaryEnvironmentTarget | null = readPrimaryEnvironmentTarget,
+  topologyRead: DesktopBootstrapsRead,
 ): PrimaryEnvironmentTargetRead {
+  if (topologyRead._tag === "Failure") return topologyRead;
   try {
-    return { _tag: "Success", target: readTarget() };
+    return { _tag: "Success", target: readPrimaryEnvironmentTarget(topologyRead.primary) };
   } catch (cause) {
     return { _tag: "Failure", cause };
   }
@@ -677,7 +678,7 @@ function isRejectedBootstrapCredentialError(error: ConnectionAttemptError): bool
 
 export function secondaryRegistrationsToRetainAfterTopologyRead(
   previous: ReadonlyMap<string, CachedPlatformRegistration>,
-  topologyRead: DesktopSecondaryBootstrapsRead,
+  topologyRead: DesktopBootstrapsRead,
   nowEpochMs: number,
 ): ReadonlyMap<string, CachedPlatformRegistration> {
   if (topologyRead._tag === "Success") {
@@ -707,7 +708,8 @@ const layerPlatformConnectionSource = Layer.effect(
       const next = new Map<string, CachedPlatformRegistration>();
       const registrations: Array<PlatformConnectionRegistration> = [];
 
-      const primaryTopologyRead = readPrimaryEnvironmentTargetResult();
+      const topologyRead = readDesktopBootstrapsResult();
+      const primaryTopologyRead = readPrimaryEnvironmentTargetResult(topologyRead);
       const retainedPrimary = primaryRegistrationToRetainAfterTopologyRead(
         previous,
         primaryTopologyRead,
@@ -746,7 +748,6 @@ const layerPlatformConnectionSource = Layer.effect(
         }
       }
 
-      const topologyRead = readDesktopSecondaryBootstrapsResult();
       for (const [id, cached] of secondaryRegistrationsToRetainAfterTopologyRead(
         previous,
         topologyRead,
@@ -763,7 +764,7 @@ const layerPlatformConnectionSource = Layer.effect(
       } else {
         const rejected = yield* Ref.get(rejectedRef);
         const nextRejected = new Map<string, RejectedSecondaryBootstrap>();
-        for (const bootstrap of topologyRead.bootstraps) {
+        for (const bootstrap of topologyRead.secondaries) {
           // The cached bearer belongs to the endpoint, not to the bootstrap
           // token it was exchanged for: a new token must not drop a live
           // session (its removal also clears the environment's drafts). The

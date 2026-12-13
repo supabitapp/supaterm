@@ -1,4 +1,5 @@
 import {
+  type MessageId,
   type NodeId,
   type OrchestrationV2ProviderCapabilities,
   type OrchestrationV2ProviderThread,
@@ -58,6 +59,7 @@ export interface StubTurn {
     ProviderAdapter.ProviderAdapterV2Error | Cause.Done
   >;
   readonly previous: StubTurn | undefined;
+  readonly carriedSteerMessageIds: ReadonlyArray<MessageId>;
 }
 
 const capabilitiesOf = (
@@ -160,6 +162,8 @@ export const make = (input: {
           runOrdinal: turn.runOrdinal,
           startedAt,
           session: events,
+          carriedSteerMessageIds:
+            "message" in turn ? (turn.message.carriedSteerMessageIds ?? []) : [],
           previous: replaced === undefined ? undefined : { ...replaced, previous: undefined },
         });
       };
@@ -180,6 +184,7 @@ export const make = (input: {
           updatedAt: now,
           lastError: null,
         },
+        supportsRestartSteerReceipts: () => driver === "codex",
         events: Stream.fromQueue(events),
         ensureThread: ({ threadId }) => Effect.succeed(newProviderThread(threadId, now, null)),
         resumeThread: Effect.fn("Story.StubAdapter.resumeThread")(function* ({ providerThread }) {

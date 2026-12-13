@@ -46,6 +46,7 @@ import type { AttachPreviewFile } from "../media/mediaContent";
 import { localFileUrl } from "./archiveImageUrl";
 import { BinaryFilePreview } from "./BinaryFilePreview";
 import { PreviewImage } from "./PreviewImage";
+import { cancelDetachedMedia } from "../media/cancelDetachedMedia";
 import { AudioPreview, browserCanPlayAudio } from "./AudioPreview";
 import { BrowserDocumentFrame } from "./BrowserDocumentFrame";
 import { DelimitedTablePreview } from "./DelimitedTablePreview";
@@ -107,6 +108,10 @@ function renderedToggleLabel(
     return rendered ? resolve(msg("Show markdown source")) : resolve(msg("Show rendered markdown"));
   if (mode === "table") return rendered ? resolve(msg("Show source")) : resolve(msg("Show table"));
   return rendered ? resolve(msg("Show HTML source")) : resolve(msg("Show rendered page"));
+}
+
+function attachVideo(video: HTMLVideoElement | null) {
+  if (video) return () => cancelDetachedMedia(video);
 }
 
 export function AttachmentFilePreview(props: {
@@ -474,6 +479,7 @@ export function AttachmentFilePreview(props: {
   ) : kind === "video" ? (
     <div className="flex min-h-0 flex-1 items-center justify-center bg-black">
       <video
+        ref={attachVideo}
         controls
         playsInline
         src={url}

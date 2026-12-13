@@ -2349,6 +2349,7 @@ describe("OrchestratorMcpService provider resolution", () => {
         codex,
         { ...pi, status: "warning", auth: { status: "unauthenticated" } },
       ];
+      let invalidated = false;
       const refreshedInstances: Array<ProviderInstanceId> = [];
       const dependencies = Layer.mergeAll(
         NodeServices.layer,
@@ -2363,6 +2364,17 @@ describe("OrchestratorMcpService provider resolution", () => {
         }),
         Layer.mock(ProviderRegistry.ProviderRegistry)({
           getProviders: Effect.sync(() => providers),
+          invalidateModelCaches: (input) =>
+            Effect.sync(() => {
+              invalidated = input.fresh === true;
+            }),
+          refresh: () =>
+            Effect.sync(() => {
+              if (invalidated) {
+                providers = [codex, providerSnapshot({ ...pi, model: "pi-latest" })];
+              }
+              return providers;
+            }),
           refreshInstance: (instanceId) =>
             Effect.sync(() => {
               refreshedInstances.push(instanceId);
@@ -2384,6 +2396,12 @@ describe("OrchestratorMcpService provider resolution", () => {
         );
         assert.equal(entry?.canRunChildTask, true);
         assert.deepEqual(refreshedInstances, [piInstanceId]);
+        const refreshed = yield* service.capabilities(scope, { refresh: true });
+        assert.deepEqual(
+          refreshed.providers.find((provider) => provider.providerInstanceId === piInstanceId)
+            ?.models,
+          [{ id: "pi-latest" }],
+        );
       }).pipe(Effect.provide(layerOrchestratorService.pipe(Layer.provide(dependencies))));
     }),
   );

@@ -139,10 +139,10 @@ import { AssistantCitationChip } from "./chat/AssistantCitationChip";
 import type { AssistantCitationSpeechTarget } from "./chat/AssistantCitationCommentEditor";
 import { BackgroundThreadContext } from "./chat/backgroundThread";
 import {
-  type ComposerEditorMode,
   restoreComposerDraftEditorState,
   saveComposerDraftEditorState,
 } from "./chat/composerDraftHistory";
+import type { ComposerEditorMode } from "./chat/composerDraftHistoryCache";
 import { getTimelinePageScrollKey } from "./chat/pageScrollController";
 import { Kbd } from "./ui/kbd";
 import { ArrowRightIcon } from "@supaterm/icons";
@@ -2437,7 +2437,7 @@ function ComposerPromptEditorTiptapInner(
               <div
                 dir="auto"
                 className={cn(
-                  "pointer-events-none relative col-start-1 row-start-1 text-start leading-relaxed text-placeholder",
+                  "pointer-events-none relative col-start-1 row-start-1 text-start leading-relaxed wrap-break-word text-placeholder",
                   placeholderClassName,
                 )}
               >

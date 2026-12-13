@@ -52,6 +52,7 @@ import {
 } from "@supaterm/icons";
 import { useId, useRef, useState, type ComponentProps, type ReactNode } from "react";
 
+import { textDirection } from "~/textDirection";
 import { useOpenSideThread } from "../../lib/sideThreadNavigation";
 import { reconcileProjectedSubagent } from "./threadSubagentsPanel.logic";
 import { useSideThreadTrigger } from "../../hooks/useSideThreadTrigger";
@@ -249,7 +250,9 @@ function relationshipThreadTitle(input: {
 function LineageTooltipContent(props: { readonly title: string; readonly hint: string }) {
   return (
     <>
-      <span className="block font-medium">{props.title}</span>
+      <span className="block font-medium" dir={textDirection(props.title)}>
+        {props.title}
+      </span>
       <span className="block text-muted-foreground">{props.hint}</span>
     </>
   );
@@ -981,7 +984,9 @@ export function ThreadRelationshipsPanel(props: {
                       status={rowStatus}
                     />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-left">{threadTitle}</span>
+                      <span className="block truncate text-left" dir={textDirection(threadTitle)}>
+                        {threadTitle}
+                      </span>
                     </span>
                     {agent &&
                     agent.status !== "failed" &&

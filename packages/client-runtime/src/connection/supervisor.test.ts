@@ -189,6 +189,7 @@ const makeHarness = Effect.fn("TestConnectionHarness.make")(function* (options?:
   readonly upgradeTransport?: (route: ConnectionRoute) => Effect.Effect<boolean>;
   readonly diagnose?: RpcSession.RpcSession["diagnose"];
   readonly inboundFrames?: Effect.Effect<number>;
+  readonly awaitRequest?: Effect.Effect<void>;
   readonly awaitingReply?: (attempt: number) => Effect.Effect<boolean>;
   readonly configChanges?: Stream.Stream<ServerConfig>;
   readonly serverGetConfig?: (
@@ -257,6 +258,7 @@ const makeHarness = Effect.fn("TestConnectionHarness.make")(function* (options?:
             probe: options?.probe?.(attempt) ?? Effect.void,
             diagnose: options?.diagnose,
             inboundFrames: options?.inboundFrames ?? Effect.succeed(0),
+            ...(options?.awaitRequest && { awaitRequest: options.awaitRequest }),
             awaitingReply: options?.awaitingReply?.(attempt) ?? Effect.succeed(false),
             closed: Deferred.await(closed),
           } satisfies RpcSession.RpcSession),
@@ -793,6 +795,29 @@ describe("EnvironmentSupervisor", () => {
 
       expect(yield* Ref.get(harness.prepareCount)).toBe(2);
     }),
+  );
+
+  it.effect("foregrounding during failed setup shortens one wait and preserves backoff", () =>
+    Effect.gen(function* () {
+      const harness = yield* makeHarness({
+        prepare: () => Effect.sleep("100 millis").pipe(Effect.andThen(Effect.fail(transient()))),
+      });
+      const supervisor = yield* EnvironmentSupervisor.make(LAN_ENTRY, {
+        initiallyDesired: true,
+      }).pipe(Effect.provide(harness.dependencies));
+
+      for (const [index, delay] of [2_000, 2_000, 8_000].entries()) {
+        if (index > 0) yield* harness.wake("application-active");
+        yield* TestClock.adjust("100 millis");
+        const state = yield* SubscriptionRef.get(supervisor.state);
+        expect(state).toMatchObject({
+          phase: "backoff",
+          attempt: index + 1,
+          retryAt: (yield* Clock.currentTimeMillis) + delay,
+        });
+        yield* TestClock.adjust(delay);
+      }
+    }).pipe(Effect.provide(TestClock.layer())),
   );
 
   it.effect("keeps blocked failures idle until an external signal requests another attempt", () =>
@@ -1471,7 +1496,9 @@ describe("EnvironmentSupervisor", () => {
     (duration) =>
       Effect.gen(function* () {
         const replacementOpened = yield* Deferred.make<void>();
+        const finishClose = yield* Deferred.make<void>();
         const harness = yield* makeHarness({
+          release: (attempt) => (attempt === 2 ? Deferred.await(finishClose) : Effect.void),
           ready: (attempt) =>
             attempt === 2
               ? Deferred.succeed(replacementOpened, undefined).pipe(Effect.andThen(Effect.never))
@@ -1486,10 +1513,13 @@ describe("EnvironmentSupervisor", () => {
         yield* TestClock.adjust(duration);
         yield* harness.wake("application-resumed");
         yield* harness.awaitReleases(1);
+        const resumed = yield* SubscriptionRef.get(supervisor.state);
+        yield* Deferred.succeed(finishClose, undefined);
         expect(yield* Ref.get(harness.sessionCount)).toBe(2);
-        expect(yield* SubscriptionRef.get(supervisor.state)).toMatchObject({
+        expect(resumed).toMatchObject({
           phase: "connected",
           generation: 1,
+          confirmedResumes: 1,
         });
       }).pipe(Effect.provide(TestClock.layer())),
   );
@@ -1666,7 +1696,9 @@ describe("EnvironmentSupervisor", () => {
     () =>
       Effect.gen(function* () {
         const frames = yield* Ref.make(0);
+        const requestSent = yield* Deferred.make<void>();
         const harness = yield* makeHarness({
+          awaitRequest: Deferred.await(requestSent),
           awaitingReply: () => Ref.get(frames).pipe(Effect.map((count) => count === 0)),
           inboundFrames: Ref.get(frames),
           probe: () =>
@@ -1681,6 +1713,9 @@ describe("EnvironmentSupervisor", () => {
         }).pipe(Effect.provide(harness.dependencies));
 
         yield* awaitState(supervisor.state, (state) => state.phase === "connected");
+        yield* TestClock.adjust("2500 millis");
+        expect(yield* Ref.get(frames)).toBe(0);
+        yield* Deferred.succeed(requestSent, undefined);
         yield* TestClock.adjust("5 seconds");
         expect(yield* Ref.get(frames)).toBe(1);
         expect(yield* Ref.get(harness.sessionCount)).toBe(1);

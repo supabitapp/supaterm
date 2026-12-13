@@ -249,7 +249,7 @@ describe("RemoteEnvironmentAuthorization", () => {
   it.effect("gives up on a silent loopback or LAN address sooner than on a remote one", () =>
     Effect.gen(function* () {
       const silent = () => new Promise<Response>(() => {});
-      const harness = makeHarness([silent, silent, silent]);
+      const harness = makeHarness(Array.from({ length: 6 }, () => silent));
 
       yield* Effect.gen(function* () {
         const remote = yield* RemoteEnvironmentAuthorization.RemoteEnvironmentAuthorization;

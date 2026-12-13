@@ -1,5 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
 import { toggleCollapsedThreadGroup } from "@supaterm/client-runtime/state/thread-grouping";
+import { toggleThreadGroupCollapse } from "@supaterm/client-runtime/state/thread-groups";
+import { useMemo } from "react";
+import type { ThreadListV2GroupHeading } from "./threadListV2";
 import { AsyncResult } from "effect/reactivity";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -21,6 +24,9 @@ export function useThreadListV2ShelfPreferences() {
     loaded && preferencesResult.value.threadListWorkingShelfExpanded === true;
   const collapsedGroups =
     (loaded ? preferencesResult.value.threadListCollapsedGroups : undefined) ?? NO_COLLAPSED_GROUPS;
+  const toggledGroups = loaded ? preferencesResult.value.threadListToggledGroups : null;
+  const toggledGroupKeys = useMemo(() => new Set(toggledGroups ?? []), [toggledGroups]);
+
   const togglePinnedShelf = () => {
     if (!loaded) return;
     void savePreferences({
@@ -72,6 +78,19 @@ export function useThreadListV2ShelfPreferences() {
       }),
     });
   };
+  const toggleThreadGroup = ({ section, group }: ThreadListV2GroupHeading) => {
+    if (!loaded) return;
+    void savePreferences({
+      transform: (current) => ({
+        threadListToggledGroups: toggleThreadGroupCollapse(
+          current.threadListToggledGroups ?? [],
+          section,
+          group.id,
+        ),
+      }),
+    });
+  };
+
   return {
     loaded,
     pinnedShelfExpanded,
@@ -80,6 +99,8 @@ export function useThreadListV2ShelfPreferences() {
     snoozedShelfExpanded,
     workingShelfExpanded,
     collapsedGroups,
+    toggledGroupKeys,
+    toggleThreadGroup,
     togglePinnedShelf,
     toggleActiveShelf,
     toggleDoneShelf,

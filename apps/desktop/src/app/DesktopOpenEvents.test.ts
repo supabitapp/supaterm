@@ -39,7 +39,8 @@ it.effect("captures supported OS events synchronously and drains them in arrival
     listeners.get("open-url")!(event, "supaterm://new?prompt=hello");
     listeners.get("open-url")!(event, PAIR_LINK);
     listeners.get("open-url")!(event, "supaterm://pair");
-    listeners.get("second-instance")!({}, ["supaterm", "https://example.com/last"]);
+    const launch = { stageLabel: null, execPath: "/tmp/supaterm" };
+    listeners.get("second-instance")!({}, ["supaterm", "https://example.com/last"], "/tmp", launch);
     listeners.get("open-url")!(event, "mailto:ignored@example.com");
     expect(prevented).toBe(3);
     const received: DesktopOpenEvent[] = [];
@@ -50,7 +51,11 @@ it.effect("captures supported OS events synchronously and drains them in arrival
       { type: "file", path: "/tmp/first.html" },
       { type: "url", url: "supaterm://new?prompt=hello" },
       { type: "url", url: PAIR_LINK },
-      { type: "second-instance", argv: ["supaterm", "https://example.com/last"] },
+      {
+        type: "second-instance",
+        argv: ["supaterm", "https://example.com/last"],
+        additionalData: launch,
+      },
     ]);
     listeners.get("open-url")!(event, "https://example.com/live");
     expect(received.at(-1)).toEqual({ type: "url", url: "https://example.com/live" });

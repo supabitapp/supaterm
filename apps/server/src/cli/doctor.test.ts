@@ -130,6 +130,9 @@ it.effect(
       const path = yield* Path.Path;
       const stateDir = yield* fs.makeTempDirectoryScoped({ prefix: "supaterm-doctor-" });
       const serverRuntimeStatePath = path.join(stateDir, "server-runtime.json");
+      const dbPath = path.join(stateDir, "statev2.sqlite");
+      yield* fs.writeFileString(dbPath, "");
+      const file = yield* fs.stat(dbPath);
       const calls: string[] = [];
       const services =
         yield* Effect.context<Effect.Services<ReturnType<typeof acquireServerOwnership>>>();
@@ -143,7 +146,7 @@ it.effect(
       );
       const doctor = (dryRun: boolean) =>
         runDoctor(
-          { dbPath: path.join(stateDir, "statev2.sqlite"), serverRuntimeStatePath },
+          { dbPath, serverRuntimeStatePath },
           { fix: true, dryRun, interactive: false },
         ).pipe(
           Effect.provide(
@@ -161,6 +164,7 @@ it.effect(
                   Effect.succeed({
                     databaseBytes: 2000,
                     reclaimableBytes: 1000,
+                    file,
                     autoVacuum: 0,
                   }),
                 compact: () =>
@@ -216,11 +220,14 @@ it.effect(
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const stateDir = yield* fs.makeTempDirectoryScoped({ prefix: "supaterm-doctor-space-" });
+      const dbPath = path.join(stateDir, "statev2.sqlite");
+      yield* fs.writeFileString(dbPath, "");
+      const file = yield* fs.stat(dbPath);
       const calls: string[] = [];
       const hugeLiveBytes = 1024 ** 5;
       const refused = yield* runDoctor(
         {
-          dbPath: path.join(stateDir, "statev2.sqlite"),
+          dbPath,
           serverRuntimeStatePath: path.join(stateDir, "server-runtime.json"),
         },
         { fix: true, dryRun: false, interactive: false },
@@ -239,6 +246,7 @@ it.effect(
                 Effect.succeed({
                   databaseBytes: hugeLiveBytes,
                   reclaimableBytes: 0,
+                  file,
                   autoVacuum: 0,
                 }),
               compact: () =>
@@ -264,8 +272,11 @@ it.effect(
 
 it.effect("reports sizes just under the next unit in that unit", () =>
   Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const dbPath = yield* fs.makeTempFileScoped();
+    const file = yield* fs.stat(dbPath);
     yield* runDoctor(
-      { dbPath: "/test/statev2.sqlite", serverRuntimeStatePath: "/test/server-runtime.json" },
+      { dbPath, serverRuntimeStatePath: "/test/server-runtime.json" },
       { fix: false, dryRun: true },
     ).pipe(
       Effect.provide(
@@ -276,9 +287,8 @@ it.effect("reports sizes just under the next unit in that unit", () =>
               Effect.succeed({
                 databaseBytes: 1024 ** 3 - 4096,
                 reclaimableBytes: 1024 ** 2 - 512,
+                file,
                 autoVacuum: 2,
-                legacyDatabaseBytes: null,
-                legacyOnlyRecords: null,
               }),
           }),
         ),
@@ -298,11 +308,15 @@ it.effect("warns how long reclaiming can take and reports each step with its ela
       ["rebuild-search", "1 second"],
       ["checkpoint", "1 second"],
     ] as const;
-    const stateDir = yield* (yield* FileSystem.FileSystem).makeTempDirectoryScoped();
+    const fs = yield* FileSystem.FileSystem;
+    const stateDir = yield* fs.makeTempDirectoryScoped();
     const path = yield* Path.Path;
+    const dbPath = path.join(stateDir, "statev2.sqlite");
+    yield* fs.writeFileString(dbPath, "");
+    const file = yield* fs.stat(dbPath);
     yield* runDoctor(
       {
-        dbPath: path.join(stateDir, "statev2.sqlite"),
+        dbPath,
         serverRuntimeStatePath: path.join(stateDir, "server-runtime.json"),
       },
       { fix: true, dryRun: false, interactive: false },
@@ -321,10 +335,11 @@ it.effect("warns how long reclaiming can take and reports each step with its ela
               Effect.succeed({
                 databaseBytes: 12.8 * 1024 ** 3,
                 reclaimableBytes: 0,
+                file,
                 autoVacuum: 2,
                 reclaimFailure: "Search rebuild interrupted",
               }),
-            compact: (_databasePath, onStep) =>
+            compact: (_databasePath, _status, onStep) =>
               Effect.gen(function* () {
                 for (const [step, duration] of steps) {
                   if (onStep) yield* onStep(step);

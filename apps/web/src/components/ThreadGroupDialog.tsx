@@ -2,7 +2,7 @@ import { randomUUID } from "../lib/utils";
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/models";
 import { squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
-import { threadGroups } from "@supaterm/client-runtime/state/thread-groups";
+import { listedThreadGroups } from "@supaterm/client-runtime/state/thread-groups";
 import type { ThreadGroup } from "@supaterm/contracts";
 import { ListTreeIcon } from "@supaterm/icons";
 import { T, useGT, useMessages } from "gt-react";
@@ -20,6 +20,7 @@ import {
 } from "../state/entities";
 import { threadEnvironment } from "../state/threads";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
+import { textDirection } from "~/textDirection";
 import { filterSidebarV2VisibleThreads } from "./Sidebar.logic";
 import { Button } from "./ui/button";
 import { DialogWindow } from "./DialogWindow";
@@ -67,10 +68,6 @@ export function ungrouped(threads: readonly Thread[]): GroupChange[] {
   return threads.flatMap((thread) => (thread.group ? [{ thread, group: null }] : []));
 }
 
-/**
- * The groups a menu offers for `threads`, by name: each group that does not hold all of them.
- * Null when a thread's machine has Thread groups off, so the menu has no group items.
- */
 export function joinableGroups(threads: readonly Thread[]): ThreadGroup[] | null {
   if (!threads.every((thread) => readEnvironmentThreadGroupsEnabled(thread.environmentId)))
     return null;
@@ -79,12 +76,9 @@ export function joinableGroups(threads: readonly Thread[]): ThreadGroup[] | null
     ALL_SIDEBAR_SCOPE,
     readDelegatedUnderParent(),
   );
-  return [...threadGroups(listed).values()]
-    .flatMap(([first]) => {
-      const group = first!.group!;
-      return threads.some((thread) => thread.group?.id !== group.id) ? [group] : [];
-    })
-    .toSorted((a, b) => a.name.localeCompare(b.name));
+  return listedThreadGroups(listed).filter((group) =>
+    threads.some((thread) => thread.group?.id !== group.id),
+  );
 }
 
 /**
@@ -125,12 +119,11 @@ function ThreadGroupDialog({ request, close }: { request: Request; close: () => 
     ALL_SIDEBAR_SCOPE,
     useDelegatedUnderParent(),
   );
-  const groups = [...threadGroups(listed).values()].map((members) => members[0]!.group!);
+  const groups = listedThreadGroups(listed);
   const [name, setName] = useState(request.kind === "rename" ? request.group.name : "");
   const [busy, setBusy] = useState(false);
   const setGroups = useSetThreadGroups();
   const removing = request.kind === "dissolve";
-  // Typing an existing name joins that group. Two groups with one name are hard to tell apart.
   const namedGroup =
     request.kind === "add"
       ? groups.find((g) => g.name.toLowerCase() === name.trim().toLowerCase())
@@ -195,6 +188,7 @@ function ThreadGroupDialog({ request, close }: { request: Request; close: () => 
             {removing ? null : (
               <Input
                 aria-label={gt`Group name`}
+                dir="auto"
                 autoFocus
                 placeholder={gt`Group name`}
                 value={name}
@@ -216,7 +210,9 @@ function ThreadGroupDialog({ request, close }: { request: Request; close: () => 
                           className="flex h-9 cursor-pointer items-center gap-2 rounded-md px-2 text-left text-sm hover:bg-accent"
                         >
                           <ListTreeIcon className="size-4 shrink-0 text-muted-foreground" />
-                          <span className="truncate">{g.name}</span>
+                          <span className="truncate" dir={textDirection(g.name)}>
+                            {g.name}
+                          </span>
                         </button>,
                       ]
                     : [],

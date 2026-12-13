@@ -24,21 +24,27 @@ function sessionState(scopes: ReadonlyArray<string>): AuthSessionState {
   } as unknown as AuthSessionState;
 }
 
-function serverConfig(options: { readonly linkedEnvironmentsEnabled?: boolean }): ServerConfig {
+function serverConfig(options: {
+  readonly linkedEnvironmentsEnabled?: boolean;
+  readonly threadGroupsEnabled?: boolean;
+  readonly supportsGroups?: boolean;
+}): ServerConfig {
   return {
     environment: {
       capabilities: {
         peerLinks: true,
+        threadGroups: options.supportsGroups ?? false,
       },
     },
     settings: {
       linkedEnvironmentsEnabled: options.linkedEnvironmentsEnabled ?? false,
+      threadGroupsEnabled: options.threadGroupsEnabled ?? false,
     },
   } as unknown as ServerConfig;
 }
 
 describe("createThreadRowPermissionsAtom", () => {
-  it("derives operate, triage, and move permissions with structural stability", () => {
+  it("derives operate, triage, move and group permissions with structural stability", () => {
     const registry = AtomRegistry.make();
     const environmentIds = Atom.make<ReadonlyArray<EnvironmentId>>([ENV_A, ENV_B]);
     const configs = Atom.make<ReadonlyMap<EnvironmentId, ServerConfig>>(new Map());
@@ -78,6 +84,7 @@ describe("createThreadRowPermissionsAtom", () => {
       canOperateThread: true,
       triageOnly: false,
       canMoveThreads: true,
+      canGroupThreads: false,
     });
     expect(granted.get(ENV_B)).toBe(previousB);
 
@@ -88,7 +95,25 @@ describe("createThreadRowPermissionsAtom", () => {
       canOperateThread: false,
       triageOnly: false,
       canMoveThreads: false,
+      canGroupThreads: false,
     });
     expect(deniedB.get(ENV_A)).toBe(granted.get(ENV_A));
+
+    const enabled = serverConfig({ supportsGroups: true, threadGroupsEnabled: true });
+    registry.set(
+      configs,
+      new Map([
+        [ENV_A, enabled],
+        [ENV_B, enabled],
+      ]),
+    );
+    const grouping = registry.get(permissionsAtom);
+    expect(grouping.get(ENV_A)?.canGroupThreads).toBe(true);
+    expect(grouping.get(ENV_B)?.canGroupThreads).toBe(false);
+
+    registry.set(configs, new Map([[ENV_A, serverConfig({ supportsGroups: true })]]));
+    expect(registry.get(permissionsAtom).get(ENV_A)?.canGroupThreads).toBe(false);
+    registry.set(configs, new Map([[ENV_A, serverConfig({ threadGroupsEnabled: true })]]));
+    expect(registry.get(permissionsAtom).get(ENV_A)?.canGroupThreads).toBe(false);
   });
 });

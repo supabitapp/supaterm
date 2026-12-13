@@ -1,5 +1,7 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- a clone needs a remote that never answers.
+import * as NodeHttp from "node:http";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import { assert, it } from "@effect/vitest";
 import {
@@ -882,6 +884,115 @@ it.live("removes what it created when one repository fails", () =>
       assert.deepEqual(yield* fileSystem.readDirectory(path.join(config.worktreesDir, "shop")), []);
       assert.deepEqual(yield* (yield* TaskFolderStore.TaskFolderStore).list, []);
       assert.isTrue(yield* fileSystem.exists(path.join(tmp, "shop", "AGENTS.md")));
+    }),
+  ),
+);
+
+it.live("keeps a branch another process made while a cancelled checkout waited", () =>
+  withState((state) =>
+    Effect.gen(function* () {
+      const { tmp, path, run, repository } = yield* fixture;
+      const api = yield* repository("shop/api");
+      const app = yield* repository("shop/app");
+      state.workspaceRoot = path.join(tmp, "shop");
+      state.trackedFolders = tracked(api, app);
+      const waiting = yield* Deferred.make<void>();
+      state.onCreateWorktree = (cwd) =>
+        cwd === app
+          ? Deferred.succeed(waiting, undefined).pipe(Effect.andThen(Effect.never))
+          : Effect.void;
+
+      const fiber = yield* create("feature", [{ path: api }, { path: app }]).pipe(Effect.forkChild);
+      yield* Deferred.await(waiting);
+      yield* run(app, "branch", "feature", "HEAD");
+      yield* Fiber.interrupt(fiber);
+
+      assert.equal(
+        yield* run(app, "branch", "--list", "feature", "--format=%(refname:short)"),
+        "feature",
+      );
+    }),
+  ),
+);
+
+const blockedRequest = Effect.gen(function* () {
+  const { promise, resolve } = Promise.withResolvers<void>();
+  const server = NodeHttp.createServer(() => resolve());
+  const port = yield* Effect.acquireRelease(
+    Effect.callback<number>((resume) => {
+      server.listen(0, "127.0.0.1", () => {
+        const address = server.address();
+        if (!address || typeof address === "string")
+          return resume(Effect.die("Expected an HTTP port"));
+        resume(Effect.succeed(address.port));
+      });
+    }),
+    () =>
+      Effect.sync(() => {
+        server.close();
+        server.closeAllConnections();
+      }),
+  );
+  return { url: `http://127.0.0.1:${port}`, requested: Effect.promise(() => promise), server };
+});
+
+it.live("deletes the branch it made when cancelled during a checkout hook", () =>
+  withState((state) =>
+    Effect.gen(function* () {
+      const { fileSystem, tmp, path, run, repository, worktreeCount } = yield* fixture;
+      const api = yield* repository("shop/api");
+      const app = yield* repository("shop/app");
+      state.workspaceRoot = path.join(tmp, "shop");
+      state.trackedFolders = tracked(api, app);
+      const { url, requested } = yield* blockedRequest;
+      const hook = path.join(app, ".git", "hooks", "post-checkout");
+      yield* fileSystem.writeFileString(
+        hook,
+        `#!/bin/sh\ngit worktree unlock "$PWD"\nexec "${process.execPath}" -e 'require("node:http").get("${url}")'\n`,
+      );
+      yield* fileSystem.chmod(hook, 0o755);
+
+      const fiber = yield* create("feature", [{ path: api }, { path: app }]).pipe(Effect.forkChild);
+      yield* requested;
+      yield* Fiber.interrupt(fiber);
+
+      assert.equal(yield* run(app, "branch", "--list", "feature"), "");
+      assert.equal(yield* worktreeCount(app), 1);
+    }),
+  ),
+);
+
+it.live("stops a multi-repository folder when interrupted while a submodule clones", () =>
+  withState((state) =>
+    Effect.gen(function* () {
+      const { fileSystem, path, tmp, run, repository, worktreeCount } = yield* fixture;
+      const { url, requested, server } = yield* blockedRequest;
+      const api = yield* repository("shop/api");
+      const app = yield* repository("shop/app");
+      yield* fileSystem.writeFileString(
+        path.join(app, ".gitmodules"),
+        `[submodule "big"]\n\tpath = vendor/big\n\turl = ${url}/big.git\n`,
+      );
+      const head = yield* run(app, "rev-parse", "HEAD");
+      yield* run(app, "update-index", "--add", "--cacheinfo", `160000,${head},vendor/big`);
+      yield* run(app, "add", ".gitmodules");
+      yield* run(app, "commit", "-m", "big submodule");
+      state.workspaceRoot = path.join(tmp, "shop");
+      state.trackedFolders = tracked(api, app);
+      const fiber = yield* create("feature", [{ path: api }, { path: app }]).pipe(Effect.forkChild);
+      yield* requested;
+      const stopped = yield* Fiber.interrupt(fiber).pipe(
+        Effect.timeoutOption("5 seconds"),
+        Effect.map(Option.isSome),
+      );
+      server.closeAllConnections();
+      yield* Fiber.await(fiber);
+
+      assert.isTrue(stopped, "the clone kept the interrupt waiting");
+      for (const name of ["api", "app"]) {
+        assert.equal(yield* worktreeCount(path.join(tmp, "shop", name)), 1);
+      }
+      assert.deepEqual(yield* (yield* TaskFolderStore.TaskFolderStore).list, []);
     }),
   ),
 );

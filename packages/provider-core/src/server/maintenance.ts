@@ -9,6 +9,10 @@ export interface ProviderMaintenanceCapabilities {
   readonly latestVersion?: string | null;
 
   readonly lookupLatestVersion?: Effect.Effect<string | null>;
+  readonly refreshLatestVersionSource?: {
+    readonly key: string;
+    readonly run: Effect.Effect<void>;
+  };
   /** Separates installer release channels that share an update command. */
   readonly latestVersionCacheKey?: string;
   /** Fail closed when the live version lookup cannot verify what an unpinned updater would install. */

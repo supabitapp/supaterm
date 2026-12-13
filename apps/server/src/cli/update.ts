@@ -42,7 +42,6 @@ import {
   compareExactServiceVersions,
   decodeServiceUnit,
   isExactServiceVersion,
-  SERVICE_LAUNCHER_PROTOCOL,
 } from "../service/serviceProtocol.ts";
 import { runStagedServicePreflight } from "../service/servicePreflight.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
@@ -593,12 +592,6 @@ export const runUpdate = Effect.fn("cli.update.run")(function* (input: {
         runtime,
         targetVersion,
         databasePath: input.databasePath,
-        // The target then runs under its own launcher, so only its database check matters.
-        // Older builds may predate protocol 4, and every build since the bump accepts 3.
-        launcherProtocol:
-          compareExactServiceVersions(targetVersion, currentVersion) < 0
-            ? 3
-            : SERVICE_LAUNCHER_PROTOCOL,
       }).pipe(
         Effect.catchTags({
           PinnedRuntimeInstallError: (error) =>

@@ -53,7 +53,10 @@ import * as GitHubRest from "./GitHubRest.ts";
 import * as GitHubPullRequestEvents from "./gitHubPullRequestEvents.ts";
 import * as GitHubRequestPolicy from "./GitHubRequestPolicy.ts";
 import * as GitHubGraphQlClient from "./gitHubGraphQlClient.ts";
-import { PullRequestBatchesGraphQLGroup } from "./pullRequestBatches.graphql.ts";
+import {
+  PullRequestBatchesGraphQLGroup,
+  type NodesPullRequest,
+} from "./pullRequestBatches.graphql.ts";
 import type { RepositoryPermission } from "../../schema/github.graphql.ts";
 import {
   PullRequestMutationsGraphQLGroup,
@@ -569,6 +572,12 @@ export class GitHubPullRequestApi extends Context.Service<
       readonly host: string;
       readonly repository: string;
     }) => Effect.Effect<RepositoryPermission | null, GitHubPullRequestApiError>;
+
+    readonly listMergeability: (input: {
+      readonly cwd: string;
+      readonly host: string;
+      readonly ids: ReadonlyArray<string>;
+    }) => Effect.Effect<ReadonlyArray<NodesPullRequest>, GitHubPullRequestApiError>;
 
     readonly listPullRequestStats: (input: {
       readonly cwd: string;
@@ -2310,6 +2319,15 @@ export const make = Effect.gen(function* () {
         effect.pipe((effect) =>
           batchedRead({ ...input, operation: "getViewerPermission" }, effect),
         ),
+    ),
+
+    listMergeability: Effect.fn("GitHubPullRequestApi.listMergeability")((input) =>
+      client.PullRequestMergeability({ ids: input.ids }, { partial: true }).pipe(
+        graphql({ ...input, operation: "listMergeability" }),
+        Effect.map(({ data }) =>
+          data.nodes.filter((node): node is NodesPullRequest => node?.__typename === "PullRequest"),
+        ),
+      ),
     ),
 
     listPullRequestStats: Effect.fn("GitHubPullRequestApi.listPullRequestStats")(

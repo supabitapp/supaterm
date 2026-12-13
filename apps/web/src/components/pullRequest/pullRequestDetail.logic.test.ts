@@ -1369,48 +1369,45 @@ describe("shouldRefreshPullRequestActivityRead", () => {
 });
 
 describe("pullRequestLinkSubject", () => {
-  it("expands GitHub emoji shortcodes in a linked comment's excerpt, as the comment shows them", () => {
+  const excerpt = (body: string) => {
     const url = "https://github.com/acme/app/pull/7#issuecomment-5";
     const comment: PullRequestComment = {
       id: "c5",
       kind: "issue-comment",
       author: null,
-      body: "Looks good :tada: but keep `:tada:` in code.",
+      body,
       createdAt: "2026-12-01T00:00:00Z",
       url,
       path: null,
       reviewState: null,
     };
-    const subject = pullRequestLinkSubject(url, {
+    return pullRequestLinkSubject(url, {
       comments: [comment],
       reviewThreads: [],
       commits: [],
     });
-    expect(subject).toMatchObject({
+  };
+
+  it("expands GitHub emoji shortcodes in a linked comment's excerpt, as the comment shows them", () => {
+    expect(excerpt("Looks good :tada: but keep `:tada:` in code.")).toMatchObject({
       kind: "comment",
       excerpt: "Looks good 🎉 but keep :tada: in code.",
     });
+    expect(excerpt(":tada: تم!")).toMatchObject({ excerpt: "🎉 تم!", direction: "rtl" });
+  });
+
+  it("takes a linked comment's direction from the visible prose", () => {
+    expect(excerpt("استخدم `const user = await fetchUser(id)` هنا")).toMatchObject({
+      direction: "rtl",
+    });
+    expect(
+      excerpt(
+        `${"يرجى مراجعة التغييرات قبل الدمج. ".repeat(10)}\n\n${"Please check the build before publishing. ".repeat(15)}`,
+      ),
+    ).toMatchObject({ direction: "rtl" });
   });
 
   it("keeps raw HTML breaks, images and blocks between words in a linked comment's excerpt", () => {
-    const url = "https://github.com/acme/app/pull/7#issuecomment-5";
-    const excerpt = (body: string) =>
-      pullRequestLinkSubject(url, {
-        comments: [
-          {
-            id: "c5",
-            kind: "issue-comment",
-            author: null,
-            body,
-            createdAt: "2026-12-01T00:00:00Z",
-            url,
-            path: null,
-            reviewState: null,
-          },
-        ],
-        reviewThreads: [],
-        commits: [],
-      });
     expect(excerpt("Patch looks fine.<br>Needs a rebase.")).toMatchObject({
       excerpt: "Patch looks fine. Needs a rebase.",
     });

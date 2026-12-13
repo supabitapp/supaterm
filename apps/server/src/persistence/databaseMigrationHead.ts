@@ -2,20 +2,42 @@
 import * as NodeFS from "node:fs";
 import * as NodeSqlite from "node:sqlite";
 
-import { migrationManifest } from "./Migrations.ts";
+import * as Migrator from "effect/sql/Migrator";
 
-export const BUILD_MIGRATION_HEAD = Math.max(...migrationManifest.map(([id]) => id));
+import { BUILD_MIGRATION_HEAD } from "./Migrations.ts";
 
-/** Migrations the database records, read-only. A missing or new database records none; one that
- * exists but cannot be read is null, since its history is unknown. */
+export function missingDatabaseError(databasePath: string) {
+  try {
+    if (NodeFS.lstatSync(databasePath, { throwIfNoEntry: false })?.isSymbolicLink()) {
+      return new Migrator.MigrationError({
+        kind: "Failed",
+        message: `The database link at ${databasePath} points to a missing file. Quit Supaterm and preserve the -wal and -shm files beside the target. Restore the matching database or repair the link before restarting.`,
+      });
+    }
+    const wal = NodeFS.statSync(`${databasePath}-wal`, { throwIfNoEntry: false });
+    if (!wal || wal.size === 0) return;
+  } catch (cause) {
+    return new Migrator.MigrationError({
+      kind: "Failed",
+      cause,
+      message: `Could not check the database at ${databasePath} and its write-ahead log. Check access to both files before restarting.`,
+    });
+  }
+  return new Migrator.MigrationError({
+    kind: "Failed",
+    message: `The database at ${databasePath} is missing. Its write-ahead log may contain committed changes. Quit Supaterm and preserve the -wal and -shm files. Restore the matching database file or a complete backup before restarting.`,
+  });
+}
+
 export function recordedMigrations(
   databasePath: string,
-): ReadonlyArray<{ readonly id: number; readonly name: string }> | null {
+): ReadonlyArray<{ readonly id: number; readonly name: string }> | Migrator.MigrationError | null {
   let db: NodeSqlite.DatabaseSync;
   try {
     db = new NodeSqlite.DatabaseSync(databasePath, { readOnly: true });
   } catch {
-    return NodeFS.existsSync(databasePath) ? null : [];
+    if (NodeFS.existsSync(databasePath)) return null;
+    return missingDatabaseError(databasePath) ?? [];
   }
   try {
     const hasTable = db
@@ -43,7 +65,7 @@ export function recordedMigrations(
  * build may have recorded more than this build knows. Undefined when the database is unreadable. */
 export function databaseMigrationHead(databasePath: string): number | undefined {
   const recorded = recordedMigrations(databasePath);
-  return recorded === null
+  return recorded === null || "message" in recorded
     ? undefined
     : Math.max(BUILD_MIGRATION_HEAD, ...recorded.map(({ id }) => id));
 }

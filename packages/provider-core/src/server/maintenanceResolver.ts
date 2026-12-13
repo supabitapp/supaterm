@@ -42,6 +42,7 @@ import * as ProviderLatestVersions from "./ProviderLatestVersions.ts";
 
 const LATEST_VERSION_TIMEOUT_MS = 4_000;
 const PROBE_TIMEOUT_MS = 10_000;
+const HOMEBREW_UPDATE_TIMEOUT_MS = 60_000;
 // npm leaves a killed packument download in its cache's tmp dir, so registry probes are
 // bounded by npm's own fetch-timeout instead of being killed.
 const NPM_REGISTRY_PROBE_TIMEOUT = null;
@@ -1164,46 +1165,65 @@ export const resolveHomebrewProviderMaintenance = Effect.fn("resolveHomebrewProv
   ) {
     const fileSystem = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    // The keg's own brew works even when a GUI-launched server has no
-    // Homebrew on PATH; the prefix check below still applies to it.
     const kegBrewPath = path.join(homebrew.prefix, "bin", "brew");
-    const brewPath = (yield* fileSystem.exists(kegBrewPath).pipe(Effect.orElseSucceed(() => false)))
-      ? kegBrewPath
-      : yield* resolveCommandPath("brew", { env: context.env });
-    if (!brewPath) {
-      return null;
+    const candidates = new Set([
+      yield* resolveCommandPath("brew", { env: context.env }),
+      (yield* fileSystem.exists(kegBrewPath).pipe(Effect.orElseSucceed(() => false)))
+        ? kegBrewPath
+        : null,
+    ]);
+    let brewPath: string | null = null;
+    for (const candidate of candidates) {
+      if (!candidate) continue;
+      const brewPrefix = nonEmptyString(yield* runProbe(candidate, ["--prefix"], context.env));
+      if (!brewPrefix) continue;
+      const realBrewPrefix = yield* fileSystem
+        .realPath(brewPrefix)
+        .pipe(Effect.orElseSucceed(() => brewPrefix));
+      if (normalizeCommandPath(realBrewPrefix) === normalizeCommandPath(homebrew.prefix)) {
+        brewPath = candidate;
+        break;
+      }
     }
-    const brewPrefix = nonEmptyString(yield* runProbe(brewPath, ["--prefix"], context.env));
-    const realBrewPrefix = brewPrefix
-      ? yield* fileSystem.realPath(brewPrefix).pipe(Effect.orElseSucceed(() => brewPrefix))
-      : null;
-    if (
-      !realBrewPrefix ||
-      normalizeCommandPath(realBrewPrefix) !== normalizeCommandPath(homebrew.prefix)
-    ) {
+    if (!brewPath) {
       return null;
     }
     const args =
       homebrew.kind === "cask" ? ["upgrade", "--cask", homebrew.name] : ["upgrade", homebrew.name];
     const services = yield* Effect.context<ProviderMaintenanceResolverServices>();
-    return makeProviderMaintenanceCapabilities({
-      provider: input.provider,
-      packageName: input.packageName,
-      updateExecutable: brewPath,
-      updateArgs: args,
-      updateLockKey: HOMEBREW_UPDATE_LOCK_KEY,
-      updateCommand: ["brew", ...args].join(" "),
-      // Brew's release can lag npm; only its own channel can say what upgrade installs.
-      latestVersion: null,
-      lookupLatestVersion: runProbe(
-        brewPath,
-        ["info", "--json=v2", homebrew.name],
-        context.env,
-      ).pipe(
-        Effect.map((info) => (info ? parseHomebrewLatestVersion(info, homebrew) : null)),
-        Effect.provideContext(services),
-      ),
-    });
+    return {
+      ...makeProviderMaintenanceCapabilities({
+        provider: input.provider,
+        packageName: input.packageName,
+        updateExecutable: brewPath,
+        updateArgs: args,
+        updateLockKey: HOMEBREW_UPDATE_LOCK_KEY,
+        updateCommand: ["brew", ...args].join(" "),
+        latestVersion: null,
+        lookupLatestVersion: runProbe(
+          brewPath,
+          ["info", "--json=v2", homebrew.name],
+          context.env,
+        ).pipe(
+          Effect.map((info) => (info ? parseHomebrewLatestVersion(info, homebrew) : null)),
+          Effect.provideContext(services),
+        ),
+      }),
+      refreshLatestVersionSource: {
+        key: ["homebrew-update", brewPath].join("\0"),
+        run: Effect.gen(function* () {
+          const config = yield* runProbe(brewPath, ["config"], context.env);
+          if (config === null || config.includes("HOMEBREW_NO_AUTO_UPDATE: set")) return;
+          yield* runProbe(
+            brewPath,
+            ["update", "--auto-update"],
+            context.env,
+            [0],
+            HOMEBREW_UPDATE_TIMEOUT_MS,
+          );
+        }).pipe(Effect.provideContext(services)),
+      },
+    };
   },
 );
 

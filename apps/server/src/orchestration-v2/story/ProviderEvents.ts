@@ -925,6 +925,20 @@ export const ProviderEvents = {
       }),
     ),
 
+  restartPromptRecorded: (threadId: ThreadId) =>
+    builder(threadId, "restart prompt recorded", (turn) =>
+      Effect.succeed({
+        events: turn.carriedSteerMessageIds.map((messageId) => ({
+          type: "steer.updated" as const,
+          driver: turn.driver,
+          threadId,
+          runId: turn.runId,
+          messageId,
+          status: "completed" as const,
+        })),
+      }),
+    ),
+
   steerUpdated: (
     threadId: ThreadId,
     input: { readonly status: "pending" | "completed"; readonly atPromptStart?: true },

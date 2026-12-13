@@ -1572,7 +1572,8 @@ export function planComposerTurn(input: {
       deferredSteering: input.deferredSteering,
     }),
     shouldQueueBehindActiveRun:
-      input.sendQueuesBehindSetup || (input.phase === "running" && dispatchMode === "queue"),
+      input.sendQueuesBehindSetup ||
+      ((input.phase === "running" || input.phase === "connecting") && dispatchMode === "queue"),
   };
 }
 

@@ -5,9 +5,7 @@ import {
   DEFAULT_TEXT_GENERATION_MODEL_BY_PROVIDER,
   defaultInstanceIdForDriver,
   isProviderAvailable,
-  isUnconfiguredDefaultInstanceEnabled,
   resolveProjectProviderInstanceEnabled,
-  resolveProviderInstanceEnabled,
   isProviderTextGenerationCapable,
   isProviderReviewGuideCapable,
   type ModelSelection,
@@ -46,14 +44,7 @@ export function isModelSelectionProviderEnabled(
   settings: ServerSettings,
   selection: ModelSelection,
 ): boolean {
-  const instanceConfig = Object.hasOwn(settings.providerInstances, selection.instanceId)
-    ? settings.providerInstances[selection.instanceId]
-    : undefined;
-  if (instanceConfig !== undefined) {
-    return resolveProviderInstanceEnabled(instanceConfig);
-  }
-
-  return isUnconfiguredDefaultInstanceEnabled(selection.instanceId);
+  return resolveProjectProviderInstanceEnabled(settings, null, selection.instanceId);
 }
 
 const TEXT_GENERATION_FALLBACK_DRIVERS = [

@@ -19,6 +19,7 @@ import * as GitHubQuota from "./GitHubQuota.ts";
 import * as SourceControlRateLimit from "@supaterm/source-control-core/server/SourceControlRateLimit";
 import * as TestSourceControlHost from "@supaterm/source-control-testing/TestSourceControlHost";
 import * as GitHubPullRequestApi from "./GitHubPullRequestApi.ts";
+import * as GitHubPullRequestProvider from "./GitHubPullRequestProvider.ts";
 import { KnownWorkflowRuns, makeChecksRevalidator } from "./gitHubConditionalChecks.ts";
 
 const encodeJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
@@ -249,6 +250,7 @@ function rows(
     } & Record<string, unknown>;
     return {
       ...rowDefaults,
+      id: `PR_${number}`,
       number,
       title: `Pull request ${number}`,
       url: `https://github.com/acme/web/pull/${number}`,
@@ -442,6 +444,7 @@ function searchOfCall(index: number): string | undefined {
 function searchItem(number: number, repository: string, updatedAt: string) {
   return {
     ...rowDefaults,
+    id: `PR_${number}`,
     number,
     title: `Pull request ${number}`,
     url: `https://github.com/${repository}/pull/${number}`,
@@ -1069,6 +1072,104 @@ layer("GitHubPullRequestApi.layer", (it) => {
         _0_number: 7,
         _1_number: 8,
       });
+    }),
+  );
+
+  const mergeabilityListing = {
+    cwd: "/w",
+    host: "github.com",
+    state: "open",
+    involvement: "all",
+    viewer: "viewer",
+  } as const;
+  const verdict = {
+    __typename: "PullRequest",
+    state: "OPEN",
+    mergeable: "CONFLICTING",
+    updatedAt: "2026-07-02T00:00:00Z",
+    headRefName: "feat/page",
+    baseRefName: "main",
+  };
+
+  it.effect("rechecks only unresolved open rows and isolates missing and retargeted nodes", () =>
+    Effect.gen(function* () {
+      mockedExecute
+        .mockReturnValueOnce(
+          Effect.succeed(
+            output(
+              pullRequests(5, 1, (number) =>
+                number === 3 ? { mergeable: "MERGEABLE" } : number === 5 ? { state: "CLOSED" } : {},
+              ),
+            ),
+          ),
+        )
+        .mockReturnValueOnce(
+          Effect.succeed(
+            output(
+              encodeJson({
+                data: {
+                  nodes: [
+                    { ...verdict, id: "PR_4", baseRefName: "release" },
+                    null,
+                    { ...verdict, id: "PR_1" },
+                  ],
+                },
+                errors: [
+                  { type: "NOT_FOUND", message: "Missing pull request", path: ["nodes", 1] },
+                ],
+              }),
+            ),
+          ),
+        );
+      const provider = yield* GitHubPullRequestProvider.make;
+      const search = yield* provider.listChangeRequestsAcross!({
+        ...mergeabilityListing,
+        repositories: ["acme/web"],
+        limit: 50,
+      }).pipe(Effect.forkChild);
+      yield* TestClock.adjust("4 seconds");
+      const page = yield* Fiber.join(search);
+      expect(varsAt(1)["ids"]).toEqual(["PR_1", "PR_2", "PR_4"]);
+      expect(page.items.map((row) => row.mergeability)).toEqual([
+        "conflicting",
+        "unknown",
+        "mergeable",
+        "unknown",
+        "unknown",
+      ]);
+    }),
+  );
+
+  it.effect("keeps the list and completed batches when a mergeability read stalls", () =>
+    Effect.gen(function* () {
+      mockedExecute
+        .mockReturnValueOnce(Effect.succeed(searchPage(rows(100, 1), true)))
+        .mockReturnValueOnce(Effect.succeed(searchPage(rows(2, 101))))
+        .mockImplementation((call) => {
+          const ids = call.kind === "graphql" ? call.variables?.["ids"] : undefined;
+          if (!Array.isArray(ids)) throw new Error("Expected a mergeability query");
+          return ids.length === 1
+            ? Effect.succeed(
+                output(encodeJson({ data: { nodes: [{ ...verdict, id: "PR_101" }] } })),
+              )
+            : Effect.never;
+        });
+      const provider = yield* GitHubPullRequestProvider.make;
+      const read = yield* provider
+        .listChangeRequests({
+          ...mergeabilityListing,
+          host: "ghe.example.com",
+          repository: "acme/web",
+          limit: 101,
+        })
+        .pipe(Effect.forkChild);
+      yield* TestClock.adjust("4 seconds");
+      const page = yield* Fiber.join(read);
+      expect(page.items).toHaveLength(101);
+      expect(page.items[0]?.mergeability).toBe("unknown");
+      expect(page.items[100]?.mergeability).toBe("conflicting");
+      expect(page.truncated).toBe(true);
+      expect(page.continues).toBe(true);
     }),
   );
 

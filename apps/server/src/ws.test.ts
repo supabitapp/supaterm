@@ -912,7 +912,7 @@ it.live.each(["events", "live", "live-compact-deltas"] as const)(
       for (let index = 0; index < 10; index++) transcriptHead = yield* insert(child.id, true);
       let wake = isLiveWake ? 0 : yield* work("Working");
       const highWater = yield* store.latestApplicationSequence;
-      yield* publish(0);
+      if (mode !== "events") yield* publish(0);
 
       let again = 0;
       const items = yield* subscribeOrchestrationV2Shell({

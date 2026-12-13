@@ -8,6 +8,7 @@ import type { ScopedThreadRef } from "@supaterm/contracts";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { use, useEffect, useRef, useState } from "react";
 import { BackgroundThreadContext } from "./chat/backgroundThread";
+import { environmentTurnedOff } from "@supaterm/client-runtime/state/connections";
 import { parseThreadKey, threadKey } from "@supaterm/client-runtime/state/entities";
 import {
   threadErrorText,
@@ -16,6 +17,7 @@ import {
 } from "@supaterm/client-runtime/state/threads";
 import * as Option from "effect/Option";
 
+import { environmentCatalog } from "~/connection/catalog";
 import ChatView from "./ChatView";
 import { openMovedThread } from "../lib/sideThreadNavigation";
 import { waitForDraftHeroTransition } from "./chat/draftHeroTransition";
@@ -219,7 +221,13 @@ export function ThreadRouteView({
   const handoff = serverThreadShell?.handoff ?? unlistedThread?.handoff;
   const showServerThread =
     renderState === "ready" || (renderState === "loading" && serverThreadShell !== null);
-  const moved = showServerThread && handoff?.state === "departed" ? handoff : null;
+  const catalog = useAtomValue(environmentCatalog.catalogValueAtom);
+  const moved =
+    showServerThread &&
+    handoff?.state === "departed" &&
+    !environmentTurnedOff(catalog, handoff.environmentId)
+      ? handoff
+      : null;
   const followInThisPane = useChatPaneStore(
     (state) => moved !== null && (state.layout === null || state.layout.focusedPaneId === paneId),
   );

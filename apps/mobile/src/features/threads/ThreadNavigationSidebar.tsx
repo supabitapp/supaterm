@@ -1,3 +1,4 @@
+import { createListedThreadGroupsCache } from "@supaterm/client-runtime/state/thread-groups";
 import { useActiveNewTask } from "../../state/active-new-task";
 import { ThreadUndoNotice } from "../home/ThreadUndoNotice";
 import { useThreadListV2, useThreadListV2SnoozePresets } from "./useThreadListV2";
@@ -89,6 +90,7 @@ import {
   ThreadListV2PinnedShelfHeader,
   ThreadListV2ActiveShelfHeader,
   ThreadListV2GroupHeader,
+  ThreadListV2ThreadGroupHeader,
   ThreadListV2WorkingShelfHeader,
 } from "./thread-list-v2-items";
 import { useThreadRowProviderInstanceResolver } from "./thread-provider-instance";
@@ -320,6 +322,8 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     activeShelfExpanded,
     workingShelfExpanded,
     collapsedGroups,
+    toggledGroupKeys,
+    toggleThreadGroup,
     toggleDoneShelf,
     toggleSnoozedShelf,
     togglePinnedShelf,
@@ -327,6 +331,8 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     toggleWorkingShelf,
     toggleGroup,
   } = useThreadListV2ShelfPreferences();
+  const [readListedThreadGroups] = useState(createListedThreadGroupsCache);
+  const listedThreadGroups = readListedThreadGroups(launchingThreads);
   const now = useThreadListNow(threads);
   const {
     providersByEnvironmentId,
@@ -372,6 +378,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     workingShelfExpanded,
     collapsedGroups,
     snoozedShelfExpanded,
+    toggledGroupKeys,
     doneShelfExpanded,
     selectedThreadKey,
   });
@@ -473,6 +480,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     rowPermissionsByEnvironmentId,
     threadSearchMatchByKey,
     rowLayout,
+    listedThreadGroups,
   };
   useThreadJumpShortcuts(listItems, handleSelectThread, props.onOpenPendingTask);
   const listMotion = useThreadListMotion({
@@ -538,6 +546,10 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
             thread={thread}
             variant={item.item.variant}
             outline={item.item.outline}
+            groupEnd={item.item.groupEnd}
+            groupActive={item.item.groupActive}
+            canGroupThreads={rowPermissions.canGroupThreads}
+            threadGroups={listedThreadGroups}
             hasQueuedMessages={item.hasQueuedMessages}
             snoozed={item.item.snoozed}
             pinned={item.item.pinned}
@@ -610,6 +622,18 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
           />
         );
       }
+      case "v2-group":
+        return (
+          <ThreadListV2ThreadGroupHeader
+            heading={item.heading}
+            sharedWakeLabelText={item.sharedWakeLabelText}
+            canEdit={item.heading.environmentIds.every(
+              (id) => rowPermissionsByEnvironmentId.get(id)?.canGroupThreads === true,
+            )}
+            onToggle={toggleThreadGroup}
+            pane="sidebar"
+          />
+        );
       case "v2-group-header":
         return (
           <ThreadListV2GroupHeader

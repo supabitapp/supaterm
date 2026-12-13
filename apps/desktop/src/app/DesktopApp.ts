@@ -1,5 +1,6 @@
 import * as Cause from "effect/Cause";
 import * as Config from "effect/Config";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
@@ -369,7 +370,16 @@ const startup = Effect.gen(function* () {
 
   yield* appIdentity.configure;
   yield* lifecycle.register;
-  yield* deepLinks.configure;
+  const languageReady = yield* Deferred.make<void>();
+  const lifecycleContext =
+    yield* Effect.context<DesktopLifecycle.DesktopLifecycleRuntimeServices>();
+  yield* deepLinks.configure({
+    relaunch: (reason, execPath, reportFailure) =>
+      lifecycle
+        .relaunch(reason, { execPath, reportFailure })
+        .pipe(Effect.provideContext(lifecycleContext)),
+    awaitLanguageReady: Deferred.await(languageReady),
+  });
 
   yield* electronApp.whenReady.pipe(
     Effect.withSpan("desktop.electron.whenReady"),
@@ -392,7 +402,9 @@ const startup = Effect.gen(function* () {
     Effect.catchCause((cause) => fatalStartupCause("bootstrap", cause)),
   );
   yield* (yield* PreviewPasskeys.PreviewPasskeys).configure;
-  yield* applicationMenu.configure;
+  yield* applicationMenu.configure.pipe(
+    Effect.ensuring(Deferred.succeed(languageReady, undefined)),
+  );
   // Only the user's own login shell PATH shows every supaterm a new terminal runs; a fresh install has
   // no cached one. Without it, the command is left to Settings.
   yield* Effect.forkScoped(

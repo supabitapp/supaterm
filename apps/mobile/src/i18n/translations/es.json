@@ -5709,6 +5709,7 @@
   "4d258e6c91caf3af": "No se pudo descargar el adjunto. Revisa la conexión e inténtalo de nuevo.",
   "9767cd85f2cdc1fd": "No se pudo preparar el adjunto para compartirlo.",
   "351268d8c7a203d7": "Esta conexión no puede subir adjuntos.",
+  "8f4c4946ba647529": ["Falló la subida de «", ["name"], "» (", ["status"], ")."],
   "35325225704f953e": "Reintenta o quita el adjunto fallido",
   "730db67b8fa5c1ac": [["label"], " · no disponible"],
   "79da500ca91c35a5": ["Quita elementos de contexto hasta que haya como máximo ", ["max"], "."],
@@ -9316,7 +9317,7 @@
   "dc07aa37cbf0c321": "Agrupación de proyectos",
   "7f4410b72f4ab572": ["Beta: ", ["feature"]],
   "2f50aa20dc2b1bf0": "Grupos de hilos",
-  "9bf156d9488879ef": "Mantén juntos en la lista de hilos los hilos relacionados de una máquina, con hilos de otros proyectos y máquinas. Sus agentes pueden leer y cambiar los grupos. Cada máquina tiene su propio ajuste. Crea y edita los grupos en la web o en el escritorio.",
+  "4ae50f4e814f3569": "Mantén juntos en la lista de hilos los hilos relacionados de una máquina, con hilos de otros proyectos y máquinas. Sus agentes pueden leer y cambiar los grupos. Actívalo en cada máquina. Mantén pulsado un hilo para añadirlo a un grupo, o el encabezado de un grupo para renombrarlo o desagruparlo.",
   "29a061fbe49d10e2": "No se pudo actualizar el proyecto",
   "968bcc4426330d6d": "Esta conexión ya no puede cambiarlo.",
   "0a024541e6199e37": ["No se pudo actualizar \"", ["project"], "\""],
@@ -11268,6 +11269,31 @@
   ],
   "87a30d28cd3e9ce7": ["Contrae los hilos de ", ["label"], "."],
   "fdad9c6ebdb6cafa": ["Expande los hilos de ", ["label"], "."],
+  "e383e5fef833243b": "Cambiar nombre del grupo",
+  "016a8894ec3445da": "Desagrupar hilos",
+  "47cd1f3aafc890ef": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["shown"], " hilo"],
+        "other": [["shown"], " hilos"]
+      }
+    ]
+  ],
+  "079c938b15263152": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["shown"], " hilo con pull request"],
+        "other": [["shown"], " hilos con pull request"]
+      }
+    ]
+  ],
+  "3e9a8eef15d24479": "Muestra los hilos del grupo.",
+  "5de57696f3ecc2e5": "Oculta los hilos del grupo.",
+  "0d3c18666db35887": ["Acciones del grupo ", ["name"]],
   "6ffd4ba94efb4817": [
     [
       "count",
@@ -11288,6 +11314,11 @@
   "b7d0e73a3e333844": "Finalización automática",
   "b342eb56e62beedd": "Según los ajustes",
   "6713ce77e80095b8": "Nunca",
+  "e94e473de6830d10": "Grupo",
+  "f5abe37d221769d7": "Nuevo grupo…",
+  "78b96e6088c4cb45": "Quitar del grupo",
+  "f5deed8066f7edd5": "Mover al grupo",
+  "56b266bf0bdd0a1c": "Añadir al grupo",
   "48be2e3b88eaa9d1": "Seleccionar",
   "675a7f43fe2f3eea": "Renombrar",
   "be9c6f9e4e9bd781": "Convertir en proyecto",
@@ -11398,6 +11429,23 @@
   "c090d9a671e29ce6": "Vuelve a conectar este entorno para cargar la conversación.",
   "b93a0fc300745519": "No se pudieron sincronizar los mensajes",
   "31bba4f1e8eedc76": "Sincronizando mensajes…",
+  "a65290b28738cfdc": "No se pudo actualizar el grupo",
+  "fd27cb192580730f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " hilo no se pudo actualizar"],
+        "other": [["count"], " hilos no se pudieron actualizar"]
+      }
+    ]
+  ],
+  "c2cb29128044e0d2": "Nuevo grupo",
+  "1055bdbfa8f7525f": "Los hilos de un grupo aparecen juntos, también entre proyectos y máquinas.",
+  "1d712cbfb1c36bc6": "Nombre del grupo",
+  "2cec26b48868bb17": "Crear",
+  "24f4b84c739c460f": ["¿Desagrupar ", ["name"], "?"],
+  "3399ff8d8652ca56": "Los hilos se quedan en sus listas actuales.",
   "41c31c6ea26aba37": "Organizar",
   "99176868269d7231": "Más",
   "620e0edb4cd47d2a": [

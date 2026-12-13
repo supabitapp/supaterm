@@ -15,9 +15,11 @@ import * as Semaphore from "effect/Semaphore";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import { HttpClient } from "effect/http";
+import { msg } from "gt-i18n";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import {
+  SERVER_EXIT_CODE_INCOMPATIBLE_DATABASE,
   SERVER_EXIT_CODE_MANAGED_POLICY,
   SERVER_EXIT_CODE_STATE_DIR_OWNED,
   DesktopBackendBootstrap,
@@ -35,6 +37,7 @@ import * as NetService from "@supaterm/shared/Net";
 import { waitForHttpReady as waitForHttpReadyShared } from "@supaterm/shared/httpReadiness";
 import { manageTailscaleServe } from "@supaterm/tailscale";
 
+import { m } from "../i18n/messages.ts";
 import * as DesktopObservability from "../app/DesktopObservability.ts";
 import * as DesktopTelemetryPublisher from "../telemetry/DesktopTelemetryPublisher.ts";
 import * as DesktopBrowserHost from "../preview/DesktopBrowserHost.ts";
@@ -257,8 +260,7 @@ export const PRIMARY_INSTANCE_ID: BackendInstanceId = BackendInstanceId(
 
 export interface BackendStartupFailure {
   readonly reason: string;
-  /** The server refused to start under this machine's managed policy. */
-  readonly managedPolicy: boolean;
+  readonly kind: "generic" | "managed-policy" | "incompatible-database";
   /** Tail of the last run's stdout and stderr. */
   readonly output: string;
 }
@@ -284,7 +286,6 @@ export interface BackendInstanceSpec {
   readonly onShutdown?: () => Effect.Effect<void>;
   readonly onPreflightFailed?: (failure: PreflightFailure) => Effect.Effect<boolean>;
   readonly onStateDirOwned?: () => Effect.Effect<void>;
-  /** Fires on each repeated crash or readiness timeout until the backend becomes ready. */
   readonly onStartupFailure?: (failure: BackendStartupFailure) => Effect.Effect<void>;
   readonly onMigrationProgress?: (
     progress: DatabaseMigrationProgress | null,
@@ -806,11 +807,9 @@ export const makeBackendInstance = Effect.fn("makeBackendInstance")(function* (
   // One streaming decoder per stream keeps UTF-8 characters split across chunks intact.
   const makeOutputDecoders = () => ({ stdout: new TextDecoder(), stderr: new TextDecoder() });
   let outputDecoders = makeOutputDecoders();
-  const reportStartupFailure = (reason: string, managedPolicy = false) =>
+  const reportStartupFailure = (reason: string, kind: BackendStartupFailure["kind"] = "generic") =>
     Ref.get(outputTail).pipe(
-      Effect.flatMap(
-        (output) => spec.onStartupFailure?.({ reason, managedPolicy, output }) ?? Effect.void,
-      ),
+      Effect.flatMap((output) => spec.onStartupFailure?.({ reason, kind, output }) ?? Effect.void),
     );
 
   const { logWarning: logInstanceWarning, logError: logInstanceError } =
@@ -976,6 +975,7 @@ export const makeBackendInstance = Effect.fn("makeBackendInstance")(function* (
         exitCode?: number,
       ) {
         const stateDirOwned = exitCode === SERVER_EXIT_CODE_STATE_DIR_OWNED;
+        const incompatibleDatabase = exitCode === SERVER_EXIT_CODE_INCOMPATIBLE_DATABASE;
         yield* mutex.withPermits(1)(
           Effect.gen(function* () {
             const { isCurrentRun, nextState, pid, exitObserved, stopRequested, wasReady } =
@@ -1047,12 +1047,24 @@ export const makeBackendInstance = Effect.fn("makeBackendInstance")(function* (
             }
 
             if (isCurrentRun && nextState.desiredRunning) {
-              if (stateDirOwned && !stopRequested) {
+              if ((stateDirOwned || incompatibleDatabase) && !stopRequested) {
                 yield* SubscriptionRef.update(state, (latest) => ({
                   ...latest,
                   desiredRunning: false,
                 }));
-                yield* (spec.onStateDirOwned?.() ?? Effect.void).pipe(Effect.ignore);
+                if (stateDirOwned) {
+                  yield* (spec.onStateDirOwned?.() ?? Effect.void).pipe(Effect.ignore);
+                } else {
+                  yield* logInstanceError("backend refused incompatible database", { reason });
+                  yield* reportStartupFailure(
+                    m(
+                      msg(
+                        "This version of Supaterm does not support the database’s migration history. Use the build that last wrote to the database or install a compatible update.",
+                      ),
+                    ),
+                    "incompatible-database",
+                  );
+                }
                 return;
               }
               yield* scheduleRestart(reason, exitCode);
@@ -1216,7 +1228,10 @@ export const makeBackendInstance = Effect.fn("makeBackendInstance")(function* (
         // Retrying cannot fix a policy refusal, so say so at once; retries still pick up a fix.
         const managedPolicy = exitCode === SERVER_EXIT_CODE_MANAGED_POLICY;
         if (managedPolicy || attempt >= STARTUP_FAILURE_RESTART_ATTEMPTS) {
-          yield* reportStartupFailure(`The server could not start (${reason}).`, managedPolicy);
+          yield* reportStartupFailure(
+            `The server could not start (${reason}).`,
+            managedPolicy ? "managed-policy" : "generic",
+          );
         }
         const restartFiber = yield* Effect.forkIn(
           Effect.sleep(delay).pipe(

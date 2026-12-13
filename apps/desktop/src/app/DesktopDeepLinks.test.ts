@@ -1,5 +1,6 @@
 // oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-fetch-in-effect -- Hosted handoff test uses a real localhost listener without an OpenAI account.
 import * as NodeHttp from "node:http";
+import * as NodePath from "node:path";
 import { codexAuthHandoffUrl, readCodexAuthDelivery } from "@supaterm/shared/codexAuthHandoff";
 import { EnvironmentId, ProviderInstanceId } from "@supaterm/contracts";
 import * as HostProcess from "@supaterm/shared/HostProcess";
@@ -7,9 +8,12 @@ import { assert, describe, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import type * as Electron from "electron";
 import { vi } from "vite-plus/test";
 
 import * as ElectronApp from "../electron/ElectronApp.ts";
+import * as ElectronDialog from "../electron/ElectronDialog.ts";
 import * as ElectronShell from "../electron/ElectronShell.ts";
 import * as ElectronWindow from "../electron/ElectronWindow.ts";
 import * as DesktopWebLinks from "./DesktopWebLinks.ts";
@@ -35,19 +39,32 @@ const makeDesktopDeepLinksLayer = ({
   hasSingleInstanceLock = true,
   events = [],
   shell = defaultShell,
+  appVersion = "1.0.0",
+  dialog = {
+    showMessageBox: () => Effect.die("unexpected switch prompt"),
+  } as unknown as ElectronDialog.ElectronDialog["Service"],
+  instances = [],
 }: {
   readonly platform?: NodeJS.Platform;
   readonly isDevelopment?: boolean;
   readonly hasSingleInstanceLock?: boolean;
   readonly events?: string[];
   readonly shell?: ElectronShell.ElectronShell["Service"];
+  readonly appVersion?: string;
+  readonly dialog?: ElectronDialog.ElectronDialog["Service"];
+  readonly instances?: Record<string, unknown>[];
 } = {}) => {
   const environment = DesktopEnvironment.DesktopEnvironment.of({
     platform,
     stateDir: "/tmp/supaterm-state",
+    appImagePath: Option.some("/opt/Supaterm.AppImage"),
     isDevelopment,
+    branding: DesktopEnvironment.resolveDesktopAppBranding({ isDevelopment, appVersion }),
     appDataDirectory: "/tmp/app-data",
-    path: { join: (...parts: ReadonlyArray<string>) => parts.join("/") },
+    path: {
+      isAbsolute: NodePath.isAbsolute,
+      join: (...parts: ReadonlyArray<string>) => parts.join("/"),
+    },
   } as unknown as DesktopEnvironment.DesktopEnvironment["Service"]);
 
   const electronApp = {
@@ -55,10 +72,12 @@ const makeDesktopDeepLinksLayer = ({
       Effect.sync(() => {
         events.push(`setPath:${name}:${value}`);
       }),
-    requestSingleInstanceLock: Effect.sync(() => {
-      events.push("requestSingleInstanceLock");
-      return hasSingleInstanceLock;
-    }),
+    requestSingleInstanceLock: (data: Record<string, unknown>) =>
+      Effect.sync(() => {
+        instances.push(data);
+        events.push("requestSingleInstanceLock");
+        return hasSingleInstanceLock;
+      }),
     setAsDefaultProtocolClient: (protocol: string) =>
       Effect.sync(() => {
         events.push(`setAsDefaultProtocolClient:${protocol}`);
@@ -78,6 +97,7 @@ const makeDesktopDeepLinksLayer = ({
       ),
     ),
     Layer.provideMerge(Layer.succeed(DesktopEnvironment.DesktopEnvironment, environment)),
+    Layer.provideMerge(Layer.succeed(ElectronDialog.ElectronDialog, dialog)),
   );
 };
 
@@ -166,10 +186,12 @@ describe("DesktopDeepLinks", () => {
       const deepLinks = yield* DesktopDeepLinks.DesktopDeepLinks;
       const exit = yield* Effect.exit(
         Effect.scoped(
-          deepLinks.configure.pipe(
-            Effect.provide(earlyEventsLayer),
-            Effect.provideService(DesktopWebLinks.DesktopWebLinks, ignoreWebLinks),
-          ),
+          deepLinks
+            .configure()
+            .pipe(
+              Effect.provide(earlyEventsLayer),
+              Effect.provideService(DesktopWebLinks.DesktopWebLinks, ignoreWebLinks),
+            ),
         ),
       );
 
@@ -196,10 +218,12 @@ describe("DesktopDeepLinks", () => {
 
     return Effect.gen(function* () {
       const deepLinks = yield* DesktopDeepLinks.DesktopDeepLinks;
-      yield* deepLinks.configure.pipe(
-        Effect.provide(earlyEventsLayer),
-        Effect.provideService(DesktopWebLinks.DesktopWebLinks, ignoreWebLinks),
-      );
+      yield* deepLinks
+        .configure()
+        .pipe(
+          Effect.provide(earlyEventsLayer),
+          Effect.provideService(DesktopWebLinks.DesktopWebLinks, ignoreWebLinks),
+        );
       listeners.get("second-instance")!({}, ["supaterm", "--some-flag"]);
 
       assert.strictEqual(yield* Effect.promise(() => revealed.promise), window);
@@ -211,6 +235,67 @@ describe("DesktopDeepLinks", () => {
       Effect.provideService(ElectronWindow.ElectronWindow, electronWindow),
     );
   });
+
+  it.effect.each([
+    { appVersion: "1.0.0", stageLabel: null, requested: "Nightly" },
+    { appVersion: "1.0.0-nightly.20261028.2", stageLabel: "Nightly", requested: null },
+  ])(
+    "confirms a channel switch from $appVersion before relaunching",
+    ({ appVersion, stageLabel, requested }) => {
+      const listeners = new Map<string, (...args: unknown[]) => void>();
+      const instances: Record<string, unknown>[] = [];
+      const messages: Electron.MessageBoxOptions[] = [];
+      const dialog = {
+        showMessageBox: (options: Electron.MessageBoxOptions) =>
+          Effect.sync(() => {
+            messages.push(options);
+            return { response: 0, checkboxChecked: false };
+          }),
+        showErrorBox: () => Effect.die("unexpected switch error"),
+      } as unknown as ElectronDialog.ElectronDialog["Service"];
+      const electronWindow = {
+        currentMainOrFirst: Effect.succeedNone,
+      } as unknown as ElectronWindow.ElectronWindow["Service"];
+      const relaunched = Promise.withResolvers<string>();
+      return Effect.gen(function* () {
+        const deepLinks = yield* DesktopDeepLinks.DesktopDeepLinks;
+        assert.deepEqual(instances, [{ stageLabel, execPath: "/opt/Supaterm.AppImage" }]);
+        yield* deepLinks
+          .configure({
+            relaunch: (_reason, path) => Effect.sync(() => relaunched.resolve(path)),
+          })
+          .pipe(
+            Effect.provide(earlyEventsLayer),
+            Effect.provideService(DesktopWebLinks.DesktopWebLinks, ignoreWebLinks),
+          );
+        const secondInstance = listeners.get("second-instance")!;
+        const execPath = yield* HostProcess.ExecutablePath;
+        const target = { stageLabel: requested, execPath };
+        secondInstance({}, ["supaterm"], "/tmp", { stageLabel, execPath });
+        secondInstance({}, ["supaterm", "supaterm://threads/env/thread"], "/tmp", {
+          ...target,
+          execPath: "/opt/other",
+        });
+        assert.isEmpty(messages);
+        secondInstance({}, ["supaterm"], "/tmp", target);
+        assert.equal(yield* Effect.promise(() => relaunched.promise), execPath);
+        secondInstance({}, ["supaterm"], "/tmp", target);
+        assert.equal(messages.length, 1);
+        assert.deepInclude(messages[0]!, {
+          message: `Switch to Supaterm (${requested ?? "Stable"})?`,
+          defaultId: 1,
+          cancelId: 1,
+        });
+      }).pipe(
+        Effect.scoped,
+        Effect.provide(
+          makeDesktopDeepLinksLayer({ isDevelopment: false, appVersion, dialog, instances }),
+        ),
+        Effect.provideService(ElectronApp.ElectronApp, makeListenerApp(listeners)),
+        Effect.provideService(ElectronWindow.ElectronWindow, electronWindow),
+      );
+    },
+  );
 
   it.effect("provider auth deep links navigate and reveal the running desktop", () => {
     const listeners = new Map<string, (...args: unknown[]) => void>();
@@ -224,10 +309,12 @@ describe("DesktopDeepLinks", () => {
 
     return Effect.gen(function* () {
       const deepLinks = yield* DesktopDeepLinks.DesktopDeepLinks;
-      yield* deepLinks.configure.pipe(
-        Effect.provide(earlyEventsLayer),
-        Effect.provideService(DesktopWebLinks.DesktopWebLinks, ignoreWebLinks),
-      );
+      yield* deepLinks
+        .configure()
+        .pipe(
+          Effect.provide(earlyEventsLayer),
+          Effect.provideService(DesktopWebLinks.DesktopWebLinks, ignoreWebLinks),
+        );
       const event = { preventDefault: vi.fn() };
       listeners.get("open-url")!(event, "supaterm-dev://app/auth/callback?code=unrelated-code");
       listeners.get("open-url")!(event, "supaterm://app/welcome");
@@ -302,10 +389,12 @@ describe("DesktopDeepLinks", () => {
         const listeners = new Map<string, (...args: unknown[]) => void>();
         yield* Effect.gen(function* () {
           const deepLinks = yield* DesktopDeepLinks.DesktopDeepLinks;
-          yield* deepLinks.configure.pipe(
-            Effect.provide(earlyEventsLayer),
-            Effect.provideService(DesktopWebLinks.DesktopWebLinks, ignoreWebLinks),
-          );
+          yield* deepLinks
+            .configure()
+            .pipe(
+              Effect.provide(earlyEventsLayer),
+              Effect.provideService(DesktopWebLinks.DesktopWebLinks, ignoreWebLinks),
+            );
           if (entry === "open-url") {
             const event = { preventDefault: vi.fn() };
             listeners.get("open-url")!(event, link);
@@ -345,7 +434,7 @@ it.effect("queues web, file, prompt, thread and pairing links and leaves other l
     });
     yield* Effect.gen(function* () {
       const deepLinks = yield* DesktopDeepLinks.DesktopDeepLinks;
-      yield* deepLinks.configure.pipe(Effect.provide(earlyEventsLayer));
+      yield* deepLinks.configure().pipe(Effect.provide(earlyEventsLayer));
       for (const url of [
         "https://example.com/page",
         "http://localhost:3000",

@@ -13,7 +13,11 @@ import { isWebLink, isWebPageFile } from "./DesktopWebLinks.ts";
 export type DesktopOpenEvent =
   | { readonly type: "url"; readonly url: string }
   | { readonly type: "file"; readonly path: string }
-  | { readonly type: "second-instance"; readonly argv: readonly string[] };
+  | {
+      readonly type: "second-instance";
+      readonly argv: readonly string[];
+      readonly additionalData: unknown;
+    };
 
 export class DesktopOpenEvents extends Context.Service<
   DesktopOpenEvents,
@@ -53,9 +57,12 @@ export const make = Effect.fn("DesktopOpenEvents.make")(function* (isDevelopment
     event.preventDefault();
     receive({ type: "file", path });
   });
-  yield* app.on("second-instance", (_event: unknown, argv: readonly string[]) => {
-    receive({ type: "second-instance", argv });
-  });
+  yield* app.on(
+    "second-instance",
+    (_event: unknown, argv: readonly string[], _cwd?: string, additionalData?: unknown) => {
+      receive({ type: "second-instance", argv, additionalData });
+    },
+  );
   return DesktopOpenEvents.of({
     subscribe: Effect.fn("DesktopOpenEvents.subscribe")(function (listener) {
       return Effect.acquireRelease(

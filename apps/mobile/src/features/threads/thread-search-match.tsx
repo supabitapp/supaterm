@@ -1,4 +1,5 @@
 import { findSearchTokenRanges, splitSearchText } from "@supaterm/shared/paletteSearch";
+import { POP_DIRECTIONAL_ISOLATE, textDirectionIsolate } from "@supaterm/shared/textDirection";
 import type { EnvironmentThreadSearchMatch } from "@supaterm/client-runtime/state/thread-search";
 
 import { AppText as Text } from "../../components/ui/AppText";
@@ -46,6 +47,7 @@ export function ThreadSearchMatchExcerpt(props: {
           ? gt({ context: "label before a search snippet the user wrote" })`You:`
           : gt({ context: "label before a search snippet the agent wrote" })`Agent:`}{" "}
       </Text>
+      {textDirectionIsolate(props.match.snippet)}
       {parts.map((part) => (
         <Text
           className={cn(
@@ -66,6 +68,7 @@ export function ThreadSearchMatchExcerpt(props: {
           {part.text}
         </Text>
       ))}
+      {POP_DIRECTIONAL_ISOLATE}
     </Text>
   );
 }

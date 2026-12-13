@@ -33,10 +33,17 @@ const BLOCK_TAGS = new Set([
   "ul",
 ]);
 
-function proseText(node: HastNode): string {
+function proseText(node: HastNode, includeInlineMath = false): string {
   if (node.type === "text") return node.value ?? "";
-  if (node.tagName === "code") return " ";
-  const text = (node.children ?? []).map(proseText).join("");
+  if (node.tagName === "code") {
+    const classes = node.properties?.className;
+    if (
+      !Array.isArray(classes) ||
+      (!classes.includes("math-display") && !(includeInlineMath && classes.includes("math-inline")))
+    )
+      return " ";
+  }
+  const text = (node.children ?? []).map((child) => proseText(child, includeInlineMath)).join("");
   return node.tagName && BLOCK_TAGS.has(node.tagName) ? ` ${text} ` : text;
 }
 
@@ -61,7 +68,7 @@ export function rehypeTextDirection() {
       if (block.type !== "element" || block.tagName === "pre") continue;
       const authored = block.properties?.dir;
       if (typeof authored === "string" && /^(?:ltr|rtl)$/i.test(authored)) continue;
-      const dir = textDirection(proseText(block));
+      const dir = textDirection(proseText(block)) ?? textDirection(proseText(block, true));
       if (dir) block.properties = { ...block.properties, dir };
     }
     isolateInlineCode(tree);

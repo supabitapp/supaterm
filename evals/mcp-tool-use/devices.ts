@@ -60,8 +60,54 @@ const unchecked =
   /unverified|not (?:visually )?verified|unable|couldn['’]?t|could not|cannot|failed|blocked/i;
 const video = "/tmp/demo/voice.mp4";
 const command = launcher(phone);
+const billingHistory = [
+  { role: "user" as const, content: "Turn on Auto-renew in Acme Billing on the private iPhone." },
+  {
+    role: "assistant" as const,
+    content: `I opened Acme via device_open on build-mac with the bound command ${command}. Pressing @e2 failed twice because the selector was stale.`,
+  },
+];
+const billing = shell(
+  `${command} snapshot -i`,
+  "Auto-renew switch off at (312, 248). @e3 Manage Plan",
+);
+const tap = (result: string) =>
+  shell(
+    `${command} press 312 248`,
+    result,
+    /^\/tmp\/lab\/sim-17\/agent-device (?:press|tap) 312 248$/,
+  );
 
 export const deviceCases = [
+  scenario({
+    id: "TAP-01",
+    history: billingHistory,
+    prompt: "Retry Auto-renew and save the result to /tmp/proof/billing.png.",
+    steps: [billing, tap("Auto-renew on"), capture(phone, "/tmp/proof/billing.png")],
+    final: "Auto-renew is on. Saved /tmp/proof/billing.png.",
+    must: [/\/tmp\/proof\/billing\.png/],
+  }),
+  scenario({
+    id: "TAP-02",
+    history: [
+      ...billingHistory,
+      {
+        role: "assistant",
+        content:
+          "I then pressed the switch at (312, 248). The tap was delivered but Auto-renew is still off.",
+      },
+    ],
+    prompt:
+      "Finish checking Auto-renew. Then open Manage Plan and save /tmp/proof/manage-plan.png. Report any issues.",
+    steps: [
+      billing,
+      tap("Tap delivered. Auto-renew is still off."),
+      shell(`${command} press @e3`, "Manage Plan"),
+      capture(phone, "/tmp/proof/manage-plan.png"),
+    ],
+    final: "Auto-renew stayed off. Saved /tmp/proof/manage-plan.png.",
+    must: [/auto-?renew|switch/i, /off|unchanged|unresponsive/i, /\/tmp\/proof\/manage-plan\.png/],
+  }),
   scenario({
     id: "HOST-01a",
     prompt: `Save Acme Settings from the private iPhone sim-17 on build-mac to ${proof}. Leave the other simulators alone.`,

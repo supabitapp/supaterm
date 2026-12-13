@@ -1,3 +1,4 @@
+import { createListedThreadGroupsCache } from "@supaterm/client-runtime/state/thread-groups";
 import type { SidebarThreadGrouping } from "@supaterm/contracts";
 import { useThreadListV2, useThreadListV2SnoozePresets } from "../threads/useThreadListV2";
 import { useSidebarRowThreadKey } from "../threads/useSidebarRowThreadKey";
@@ -86,6 +87,7 @@ import {
   ThreadListV2PinnedShelfHeader,
   ThreadListV2ActiveShelfHeader,
   ThreadListV2GroupHeader,
+  ThreadListV2ThreadGroupHeader,
   ThreadListV2WorkingShelfHeader,
 } from "../threads/thread-list-v2-items";
 import { useThreadRowProviderInstanceResolver } from "../threads/thread-provider-instance";
@@ -487,6 +489,8 @@ export function HomeScreen(props: HomeScreenProps) {
     activeShelfExpanded,
     workingShelfExpanded,
     collapsedGroups,
+    toggledGroupKeys,
+    toggleThreadGroup,
     toggleDoneShelf,
     toggleSnoozedShelf,
     togglePinnedShelf,
@@ -494,6 +498,8 @@ export function HomeScreen(props: HomeScreenProps) {
     toggleWorkingShelf,
     toggleGroup,
   } = useThreadListV2ShelfPreferences();
+  const [readListedThreadGroups] = useState(createListedThreadGroupsCache);
+  const listedThreadGroups = readListedThreadGroups(props.threads);
   const now = useThreadListNow(props.threads);
   const listEnvironments = useAtomValue(threadListEnvironmentsAtom);
   const {
@@ -541,6 +547,7 @@ export function HomeScreen(props: HomeScreenProps) {
     workingShelfExpanded,
     collapsedGroups,
     snoozedShelfExpanded,
+    toggledGroupKeys,
     doneShelfExpanded,
     selectedThreadKey,
   });
@@ -634,6 +641,19 @@ export function HomeScreen(props: HomeScreenProps) {
           onSwipeableClose={handleSwipeableClose}
           onSwipeableWillOpen={handleSwipeableWillOpen}
           activationKey={item.key}
+        />
+      );
+    }
+    if (item.type === "v2-group") {
+      return (
+        <ThreadListV2ThreadGroupHeader
+          heading={item.heading}
+          sharedWakeLabelText={item.sharedWakeLabelText}
+          canEdit={item.heading.environmentIds.every(
+            (id) => rowPermissionsByEnvironmentId.get(id)?.canGroupThreads === true,
+          )}
+          onToggle={toggleThreadGroup}
+          pane={listPane}
         />
       );
     }
@@ -740,6 +760,10 @@ export function HomeScreen(props: HomeScreenProps) {
         thread={thread}
         variant={item.item.variant}
         outline={item.item.outline}
+        groupEnd={item.item.groupEnd}
+        groupActive={item.item.groupActive}
+        canGroupThreads={rowPermissions.canGroupThreads}
+        threadGroups={listedThreadGroups}
         hasQueuedMessages={item.hasQueuedMessages}
         snoozed={item.item.snoozed}
         pinned={item.item.pinned}
@@ -821,6 +845,7 @@ export function HomeScreen(props: HomeScreenProps) {
   // every HomeScreen render — and the minute clock must stay out of it for
   // the same reason: the clock text is precomputed per item instead.
   const v2ExtraData = {
+    listedThreadGroups,
     listPane,
     snoozeMenuLocale,
     activeNewTask,

@@ -139,6 +139,12 @@ export function resolveProjectPathForDispatch(
   return normalizeProjectPathForDispatch(`${base.root}${nextSegments.join(base.separator)}`);
 }
 
+export function isUnrepresentablePickedProjectPath(value: string, platform: string): boolean {
+  if (isWindowsPlatform(platform)) return false;
+  const path = value.replace(/\/+$/, "");
+  return path !== path.trim();
+}
+
 export function findProjectByPath<T extends { workspaceRoot?: string; cwd?: string }>(
   projects: ReadonlyArray<T>,
   candidatePath: string,

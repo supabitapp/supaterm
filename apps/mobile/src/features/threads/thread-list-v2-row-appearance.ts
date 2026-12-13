@@ -20,6 +20,14 @@ export const THREAD_LIST_V2_SIDEBAR_ROW_CONTAINER_STYLE = {
   overflow: "hidden",
 } satisfies ViewStyle;
 
+export const THREAD_LIST_V2_GROUP_INSETS = {
+  headingClassName: "pl-[20px]",
+  railClassName: "left-[20px]",
+  marginLeft: 0,
+};
+
+export const THREAD_LIST_V2_GROUP_RAIL_LIGHT_OPACITY = { idle: 0.2, active: 0.4 };
+
 export const selectedThreadRowColors = {
   foregroundClassName: "text-thread-selected-foreground",
   mutedForegroundClassName: "text-thread-selected-foreground-muted",

@@ -12,6 +12,7 @@ import {
   renameTheme,
   themeIdFromName,
   updateCustomTheme,
+  withInstalledThemeId,
   type ThemeDefinition,
 } from "../../themePalette";
 import {
@@ -49,6 +50,10 @@ function describeOversizedThemeFile(bytes: number): string | null {
 
 function isThemeIdTaken(themeId: string): boolean {
   return getCustomThemes().some((existing) => existing.id === themeId);
+}
+
+function isCopyNameTaken(copy: ThemeDefinition): boolean {
+  return isThemeIdTaken(withInstalledThemeId(copy, getCustomThemes()).id);
 }
 
 function escapeJsonHtml(value: string): string {
@@ -160,12 +165,12 @@ function versionedCopy(theme: ThemeDefinition, preferredName?: string | null): T
       !isReservedThemeId(themeIdFromName(name))
     ) {
       const candidate = renameTheme(theme, name);
-      if (!isThemeIdTaken(candidate.id)) return candidate;
+      if (!isCopyNameTaken(candidate)) return candidate;
     }
   }
   for (let copy = 1; copy < 100; copy += 1) {
     const candidate = renameTheme(theme, numberedThemeName(theme.label, ` (${copy})`));
-    if (!isThemeIdTaken(candidate.id)) return candidate;
+    if (!isCopyNameTaken(candidate)) return candidate;
   }
   throw new Error(`Too many copies of "${theme.label}".`);
 }
@@ -312,7 +317,8 @@ function ThemeImportBody({
       if (!isCurrentRequest(requestId)) return;
       const installed: ThemeDefinition[] = [];
       const conflicting: ThemeDefinition[] = [];
-      for (const theme of pairVsCodeThemes(resolveThemeLabelCollisions(parsed))) {
+      for (const parsedTheme of pairVsCodeThemes(resolveThemeLabelCollisions(parsed))) {
+        const theme = withInstalledThemeId(parsedTheme, getCustomThemes());
         if (isThemeIdTaken(theme.id)) {
           conflicting.push(theme);
           continue;
@@ -419,7 +425,7 @@ function ThemeImportBody({
       return;
     }
     try {
-      const theme = parseThemeImport(json);
+      const theme = withInstalledThemeId(parseThemeImport(json), getCustomThemes());
       if (isThemeIdTaken(theme.id)) {
         setError(null);
         setConflictFileName(fileName);

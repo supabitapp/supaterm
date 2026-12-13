@@ -77,6 +77,7 @@ describe("RPC authorization scopes", () => {
   it("lets readers browse issues and keeps tracker writes and tracker settings behind their grants", () => {
     for (const method of [
       WS_METHODS.issuesList,
+      WS_METHODS.issuesSummaries,
       WS_METHODS.issuesDetail,
       WS_METHODS.issuesComments,
       WS_METHODS.issuesTemplates,

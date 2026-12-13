@@ -1053,6 +1053,24 @@ it.effect("sends a repository named without its server where Settings says it go
       Option.some("forgejo.local:3000"),
     );
     assert.notInclude(asked, "config");
+    const refine = spec.refineUnknownRemote({
+      cwd: "/new",
+      context: {
+        provider: {
+          kind: SourceControlProviderKind.make("unknown"),
+          name: "forgejo.local",
+          baseUrl: three,
+        },
+        remoteName: "origin",
+        remoteUrl: `${three}/maria/project.git`,
+      },
+    });
+    asked.length = 0;
+    assert.isNull(
+      yield* refine.pipe(Effect.provideService(SpawnExecutableResolution, () => undefined)),
+    );
+    assert.isEmpty(asked);
+    assert.strictEqual((yield* refine)?.baseUrl, three);
   }).pipe(
     Effect.provideService(HostProcess.HomeDirectory, "/home/maria"),
     Effect.provideService(SpawnExecutableResolution, (command) =>

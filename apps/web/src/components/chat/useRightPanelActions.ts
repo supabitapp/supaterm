@@ -2,7 +2,7 @@ import type { ToolCallDiffTarget } from "../../diffPanelStore";
 import type { EnvironmentProject } from "@supaterm/client-runtime/state/shell";
 import type { ThreadPreviewState } from "../../previewStateStore";
 import { formatFilePathForClipboard } from "@supaterm/client-runtime/media-actions";
-import { resolvePathLinkTarget } from "@supaterm/shared/fileLinks";
+import { resolveWorkspaceFilePath } from "@supaterm/shared/path";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { getClientSettings } from "../../hooks/useSettings";
 import { writeTextToClipboard } from "../../hooks/useCopyToClipboard";
@@ -317,9 +317,9 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
   const moveRightPanelSurfacesStable = useStableCallback(moveRightPanelSurfaces);
 
   const copyRightPanelFilePath = (relativePath: string) => {
+    const cwd = gitCwd ?? activeProjectCwd;
     const clipboardPath = formatFilePathForClipboard(
-      relativePath,
-      resolvePathLinkTarget(relativePath, gitCwd ?? activeProjectCwd ?? ""),
+      cwd ? resolveWorkspaceFilePath(relativePath, cwd) : relativePath,
     );
     void writeTextToClipboard(clipboardPath).then(undefined, (error) => {
       toastManager.add(

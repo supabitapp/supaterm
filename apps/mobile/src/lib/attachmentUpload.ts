@@ -1,4 +1,5 @@
 import { loadExpoFileSystem } from "./expoFileSystem";
+import { ConnectionTransientError } from "@supaterm/client-runtime/connection";
 import { resolveAssetUrl } from "@supaterm/client-runtime/state/assets";
 import {
   isAssetAttachmentNotFoundFailure,
@@ -164,6 +165,7 @@ function attachmentUploadInput(attachment: DraftComposerAttachment) {
 }
 
 const UPLOAD_STALL_CHECK_MS = 10_000;
+const RETRYABLE_UPLOAD_STATUSES = new Set([408, 429, 500, 502, 503, 504]);
 
 async function uploadFileBytes(
   environmentId: EnvironmentId,
@@ -173,7 +175,7 @@ async function uploadFileBytes(
   onProgress?: (progress: number) => void,
   onTransportFailure?: () => void,
 ): Promise<void> {
-  const { File, Paths, UploadType } = await loadExpoFileSystem();
+  const { File, FileMode, Paths, UploadType } = await loadExpoFileSystem();
   if (signal.aborted) throw new Error("Upload cancelled.");
   if (!readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)) {
     throw new Error(m(msg("This connection cannot upload attachments.")));
@@ -219,15 +221,32 @@ async function uploadFileBytes(
         },
       });
     } catch (cause) {
-      if (!signal.aborted && file.exists) {
-        onTransportFailure?.();
+      if (signal.aborted || !file.exists) throw cause;
+      try {
+        file.open(FileMode.ReadOnly).close();
+      } catch {
+        throw cause;
       }
-      throw cause;
+      onTransportFailure?.();
+      throw new ConnectionTransientError({
+        reason: "transport",
+        detail: cause instanceof Error ? cause.message : String(cause),
+      });
     } finally {
       clearTimeout(stallTimer);
     }
     if (result.status < 200 || result.status >= 300) {
-      throw new Error(`Upload failed for '${attachment.name}' (${result.status}).`);
+      const detail = m(
+        msg`Upload failed for '${{ name: attachment.name }}' (${{ status: String(result.status) }}).`,
+      );
+      if (RETRYABLE_UPLOAD_STATUSES.has(result.status)) {
+        throw new ConnectionTransientError({
+          reason: "remote-unavailable",
+          httpStatus: result.status,
+          detail,
+        });
+      }
+      throw new Error(detail);
     }
   } finally {
     if (fileUri === undefined && file.exists) file.delete();

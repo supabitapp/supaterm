@@ -30,6 +30,7 @@ import { peerLinkHealth, peerLinkHealthText } from "@supaterm/client-runtime/sta
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import { type ReactNode, useId, useRef, useState } from "react";
+import { textDirection } from "../../textDirection";
 
 import { requestConfirmDialog } from "~/confirmDialog";
 import {
@@ -216,13 +217,13 @@ function LinkedEnvironmentRow({
   return (
     <li className="col-span-full grid grid-cols-subgrid items-center gap-x-3 gap-y-1 px-3 py-3 text-xs @2xl/links:px-4 @2xl/links:py-2.5">
       <h3 className="flex min-w-0 items-center gap-1.5 text-sm font-medium wrap-anywhere @2xl/links:col-span-3 @2xl/links:grid @2xl/links:grid-cols-subgrid @2xl/links:gap-x-3">
-        <span>{source.label}</span>
+        <span dir={textDirection(source.label)}>{source.label}</span>
         <ArrowRightIcon
           role="img"
           aria-label={gt({ context: "between two machine names: A links to B" })`links to`}
           className="size-3.5 shrink-0 text-muted-foreground"
         />
-        <span>{target}</span>
+        <span dir={textDirection(target)}>{target}</span>
       </h3>
       <div className="col-start-1 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground @2xl/links:col-span-2 @2xl/links:col-start-4 @2xl/links:grid @2xl/links:grid-cols-subgrid">
         <span>{messages(accessConfig[link.access].label)}</span>

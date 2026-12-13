@@ -93,6 +93,7 @@ export function useThreadListV2(input: {
   readonly activeShelfExpanded: boolean;
   readonly workingShelfExpanded: boolean;
   readonly collapsedGroups: readonly string[];
+  readonly toggledGroupKeys?: ReadonlySet<string>;
   readonly snoozedShelfExpanded: boolean;
   readonly doneShelfExpanded: boolean;
   readonly selectedThreadKey: string | null;
@@ -175,6 +176,7 @@ export function useThreadListV2(input: {
         activeShelfExpanded: input.activeShelfExpanded,
         workingShelfExpanded: input.workingShelfExpanded,
         collapsedGroups: input.collapsedGroups,
+        toggledGroupKeys: input.toggledGroupKeys,
         inboxReturnAt: inbox.returnedAt,
         isWorking: inbox.isWorking,
         snoozedShelfExpanded: input.snoozedShelfExpanded,
@@ -202,6 +204,7 @@ export function useThreadListV2(input: {
       input.activeShelfExpanded,
       input.workingShelfExpanded,
       input.collapsedGroups,
+      input.toggledGroupKeys,
       inbox.returnedAt,
       inbox.isWorking,
       input.snoozedShelfExpanded,

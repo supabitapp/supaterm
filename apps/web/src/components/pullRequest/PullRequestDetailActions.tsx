@@ -20,7 +20,7 @@ import {
   GitBranchIcon,
   PlayIcon,
 } from "@supaterm/icons";
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 
 import { useInlineConfirm } from "~/hooks/useInlineConfirm";
 import { cn } from "~/lib/utils";
@@ -43,10 +43,10 @@ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { toastManager } from "../ui/toast";
 import { readableFailure, type resolvePullRequestPrimaryControl } from "./pullRequestDetail.logic";
 import { PullRequestGlyph } from "./pullRequestIcons";
-import type { resolvePullRequestState } from "./pullRequestPresentation";
+import { ApprovalNote, type resolvePullRequestState } from "./pullRequestPresentation";
 import type { PickableEnvironment } from "./pullRequestProjectAssignment.logic";
-import { msg, select, T, useGT, plural, part, n, Select } from "gt-react";
-import { changeRequestTermKind, type ChangeRequestTermKind } from "./changeRequestTerm";
+import { msg, T, useGT, plural, part, n, Select } from "gt-react";
+import { changeRequestTermKind } from "./changeRequestTerm";
 
 export type PerformPullRequestAction = (
   action: PullRequestAction,
@@ -488,25 +488,26 @@ export function PullRequestApproveAction({
   environmentId,
   reference,
   headSha,
-  term,
   viewerReview,
   reviewsReadAt,
   emphasized,
+  approvalAdvisory,
   onFinishReview,
   onApproved,
 }: {
   environmentId: EnvironmentId;
   reference: PullRequestRef;
   headSha: string | undefined;
-  term: ChangeRequestTermKind;
   viewerReview: "approve" | "approved";
   reviewsReadAt: number;
   emphasized: boolean;
+  approvalAdvisory: boolean;
   onFinishReview: () => void;
   onApproved: () => void;
 }) {
   const gt = useGT();
   const confirm = useInlineConfirm<"approve-review">();
+  const approvalNoteId = useId();
   const [pending, setPending] = useState(false);
   const [approvedAt, setApprovedAt] = useState<number | "submitted" | null>(null);
   if (approvedAt === "submitted") setApprovedAt(reviewsReadAt);
@@ -522,6 +523,17 @@ export function PullRequestApproveAction({
     reportFailure: false,
   });
   const variant = emphasized ? "default" : "outline";
+  const tooltip = (label: string) => {
+    if (!approvalAdvisory) return label;
+    return (
+      <>
+        {label}
+        <span className="mt-0.5 block text-muted-foreground">
+          <ApprovalNote />
+        </span>
+      </>
+    );
+  };
 
   if (pendingComments.length > 0 || summaryStarted) {
     return (
@@ -546,16 +558,23 @@ export function PullRequestApproveAction({
   }
 
   if (viewerReview === "approved" || approvedAt !== null) {
-    const approvedLabel = gt({ context: "review outcome" })`Approved`;
+    const approvedLabel = gt`You approved`;
     return (
       <SharedTooltipTrigger
+        key="approved"
         render={
-          <Badge size="control" variant="success" role="img" aria-label={approvedLabel}>
+          <Badge
+            size="control"
+            variant="outline"
+            role="img"
+            aria-label={approvedLabel}
+            tabIndex={approvalAdvisory ? 0 : undefined}
+          >
             <CheckIcon aria-hidden className="size-3.5" />
             <span className="@max-[30rem]/pr-header:hidden">{approvedLabel}</span>
           </Badge>
         }
-        label={approvedLabel}
+        label={tooltip(approvedLabel)}
       />
     );
   }
@@ -587,16 +606,7 @@ export function PullRequestApproveAction({
       setApprovedAt("submitted");
       toastManager.add({
         type: "success",
-        title: m(
-          msg`${select(
-            { term },
-            {
-              mr: "Merge request",
-              cr: "Change request",
-              other: "Pull request",
-            },
-          )} approved`,
-        ),
+        title: m(msg("Review submitted")),
       });
     }
     onApproved();
@@ -609,8 +619,8 @@ export function PullRequestApproveAction({
     <InlineConfirmTooltip
       armed={armed}
       render={<span className="inline-flex shrink-0" />}
-      tip={approveLabel}
-      armedTip={confirmLabel}
+      tip={tooltip(approveLabel)}
+      armedTip={tooltip(confirmLabel)}
     >
       <Button
         size="xs"
@@ -618,12 +628,18 @@ export function PullRequestApproveAction({
         disabled={pending}
         {...confirm.bind("approve-review", () => void approve())}
         aria-label={armed ? confirmLabel : approveLabel}
+        aria-describedby={approvalAdvisory ? approvalNoteId : undefined}
       >
         <CheckIcon aria-hidden className="size-3.5" />
         <span className={cn(!armed && !pending && "@max-[30rem]/pr-header:hidden")}>
           <InlineConfirmLabel armed={armed} idle={approveLabel} confirm={confirmLabel} />
         </span>
       </Button>
+      {approvalAdvisory ? (
+        <span id={approvalNoteId} hidden>
+          <ApprovalNote />
+        </span>
+      ) : null}
     </InlineConfirmTooltip>
   );
 }

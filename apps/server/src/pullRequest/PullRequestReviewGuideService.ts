@@ -6,6 +6,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
 import * as Result from "effect/Result";
 import * as Semaphore from "effect/Semaphore";
@@ -28,6 +29,7 @@ import {
 } from "@supaterm/contracts";
 import type { ReviewGuideStackLayer } from "@supaterm/provider-core/server/textGeneration";
 import { withoutRemoteUrlCredentials } from "@supaterm/shared/cloneUrl";
+import * as HostProcess from "@supaterm/shared/HostProcess";
 import { resolveProjectSettings } from "@supaterm/shared/projectSettings";
 
 import * as ServerConfig from "../config.ts";
@@ -39,6 +41,7 @@ import * as ServerSettings from "../serverSettings.ts";
 import { sourceControlDefinitions } from "../sourceControl/sourceControlDefinitions.ts";
 import * as TextGeneration from "../textGeneration/TextGeneration.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
+import { resolveWorktreesDirectory } from "../worktreesDirectory.ts";
 import { PATCH_RENDER_PREFIX_ARGS } from "../vcs/GitVcsDriverCore.ts";
 import * as PullRequestService from "./PullRequestService.ts";
 import { ownPullRequestRepository, pullRequestSyncKey } from "./pullRequestSyncKey.ts";
@@ -78,6 +81,7 @@ const make = Effect.gen(function* () {
   const textGeneration = yield* TextGeneration.TextGeneration;
   const git = yield* GitVcsDriver.GitVcsDriver;
   const fileSystem = yield* FileSystem.FileSystem;
+  const paths = yield* Path.Path;
   const config = yield* ServerConfig.ServerConfig;
   const serviceScope = yield* Effect.scope;
   const random = yield* SecureRandom.SecureRandom;
@@ -153,7 +157,21 @@ const make = Effect.gen(function* () {
     headSha: string,
     stack: PullRequestStack | null,
     runId: string,
+    worktreesDirectory: string,
   ) {
+    const checkoutParent = resolveWorktreesDirectory(
+      worktreesDirectory,
+      config.worktreesDir,
+      paths,
+      yield* HostProcess.HomeDirectory,
+    );
+    if (checkoutParent === null) {
+      return yield* new PullRequestOperationError({
+        operation: "generateReviewGuide",
+        detail:
+          "The worktree location must be an absolute folder on this machine, not a drive root. Change it in Settings → Worktrees.",
+      });
+    }
     const names = yield* git
       .execute({
         operation: "PullRequestReviewGuideService.listRemotes",
@@ -304,10 +322,22 @@ const make = Effect.gen(function* () {
       },
       { concurrency: 4 },
     );
-    const directory = yield* fileSystem.makeTempDirectoryScoped({
-      directory: config.worktreesDir,
-      prefix: "review-guide-",
-    });
+    const directory = yield* fileSystem.makeDirectory(checkoutParent, { recursive: true }).pipe(
+      Effect.andThen(
+        fileSystem.makeTempDirectoryScoped({
+          directory: checkoutParent,
+          prefix: "review-guide-",
+        }),
+      ),
+      Effect.mapError(
+        (cause) =>
+          new PullRequestOperationError({
+            operation: "generateReviewGuide",
+            detail: `Could not use the worktree location ${checkoutParent}. Check that its drive is available and writable, or change it in Settings → Worktrees.`,
+            cause,
+          }),
+      ),
+    );
     const path = `${directory}/checkout`;
     yield* git.execute({
       operation: "PullRequestReviewGuideService.addWorktree",
@@ -381,6 +411,7 @@ const make = Effect.gen(function* () {
     owns: Effect.Effect<boolean>,
     modelSelection: ModelSelection,
     instructions: string,
+    worktreesDirectory: string,
   ) {
     const [activity, stack] = yield* Effect.all(
       [
@@ -396,6 +427,7 @@ const make = Effect.gen(function* () {
       headSha,
       stack,
       runId,
+      worktreesDirectory,
     ).pipe(
       Effect.flatMap((checkout) =>
         Effect.all(
@@ -550,6 +582,7 @@ const make = Effect.gen(function* () {
       owns,
       modelSelection,
       projectSettings.reviewGuideInstructions,
+      projectSettings.worktreesDirectory,
     ).pipe(
       Effect.andThen(finish(null)),
       Effect.catchCause((cause) =>
