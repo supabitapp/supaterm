@@ -185,10 +185,14 @@ function TestNotifications({ disabled }: { disabled: boolean }) {
     ),
   );
   return (
-    <SettingsSection title={gt`Send test notification`}>
-      {hosts.length === 0 ? (
-        <ListRowLayout label={gt`Connect to an environment that supports notifications.`} />
-      ) : null}
+    <SettingsSection
+      title={gt`Send test notification`}
+      footer={
+        eligible.length === 0
+          ? gt`Connect to an environment that supports notifications.`
+          : undefined
+      }
+    >
       {hosts.map((host, index) => {
         const action = actions.get(host.environmentId) ?? null;
         return (
@@ -262,8 +266,7 @@ function NotificationTestRow({
           : gt`Retry setup for ${{ environment: environmentLabel }}`
       }
       accessibilityValue={sent ? { text: sent } : undefined}
-      actionLabel={sent ? undefined : actionLabel}
-      detail={sent}
+      actionLabel={actionLabel}
       description={status === "failed" ? error : undefined}
       disabled={disabled}
       loading={status === "sending"}
