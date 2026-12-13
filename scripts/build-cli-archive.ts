@@ -31,6 +31,7 @@ import {
   resolveFffNativeDependencies,
   resolveRustTargets,
   STAGE_INSTALL_ARGS,
+  stripMacLocalSymbols,
 } from "./build-desktop-artifact.ts";
 import { assertLinuxPageCompatibility } from "./lib/linux-sea.ts";
 import { selectCliRuntimeExternalDependencies } from "./lib/cli-external-packages.ts";
@@ -725,6 +726,7 @@ const buildCliArchive = Effect.fn("buildCliArchive")(function* (input: {
     });
   }
   if (input.platform === "mac") {
+    yield* stripMacLocalSymbols(executablePath);
     yield* signMacArchiveContents({
       repoRoot,
       contentDir,

@@ -434,7 +434,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
       // Native speech libraries load from disk, so they leave the archive on macOS and Linux.
       assert.deepStrictEqual(mac.asarUnpack, [
         "**/node_modules/@transcribe-cpp/**/*.{dylib,so,so.*}",
-        "apps/server/dist/client/assets/*.{otf,ttf,woff,woff2,glb}",
+        "apps/server/dist/client/assets/**/*.{otf,ttf,woff,woff2,glb,wasm}",
       ]);
       assert.deepStrictEqual(linux.asarUnpack, [
         "**/node_modules/@transcribe-cpp/**/*.{dylib,so,so.*}",

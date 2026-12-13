@@ -1270,6 +1270,13 @@ const stageKeyringNativeBinaries = Effect.fn("stageKeyringNativeBinaries")(funct
   }
 });
 
+export const stripMacLocalSymbols = Effect.fn("stripMacLocalSymbols")(function* (binary: string) {
+  yield* runCommand(ChildProcess.make("xcrun", ["strip", "-x", binary]), {
+    label: `strip -x ${binary}`,
+    verbose: false,
+  });
+});
+
 export const pruneOnnxBindings = Effect.fn("pruneOnnxBindings")(function* (
   stageDir: string,
   platform: typeof BuildPlatform.Type,
@@ -1286,7 +1293,14 @@ export const pruneOnnxBindings = Effect.fn("pruneOnnxBindings")(function* (
       continue;
     }
     for (const machine of yield* fs.readDirectory(dir)) {
-      if (!cpu.includes(machine)) yield* fs.remove(path.join(dir, machine), { recursive: true });
+      const bindings = path.join(dir, machine);
+      if (!cpu.includes(machine)) {
+        yield* fs.remove(bindings, { recursive: true });
+      } else if (system === "darwin") {
+        const version = serverPackageJson.dependencies["onnxruntime-node"];
+        yield* stripMacLocalSymbols(path.join(bindings, "libonnxruntime.1.dylib"));
+        yield* fs.remove(path.join(bindings, `libonnxruntime.${version}.dylib`));
+      }
     }
   }
 });
@@ -2535,7 +2549,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
             "**/node_modules/@transcribe-cpp/**/*.{dylib,so,so.*}",
             // Independent ZIP entries let the Mac updater reuse these assets across ASAR changes.
             ...(platform === "mac"
-              ? ["apps/server/dist/client/assets/*.{otf,ttf,woff,woff2,glb}"]
+              ? ["apps/server/dist/client/assets/**/*.{otf,ttf,woff,woff2,glb,wasm}"]
               : []),
           ],
         }),
