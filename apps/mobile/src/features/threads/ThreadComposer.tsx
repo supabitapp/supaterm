@@ -159,6 +159,7 @@ export interface ThreadComposerProps {
   /** The predicted next prompt, shown as the placeholder; the trailing action fills it in. */
   readonly suggestedPrompt?: string | null;
   readonly contentMaxWidth?: number;
+  readonly commandMenuMaxHeight: number;
   readonly bottomInset?: number;
   readonly connectionState: RemoteClientConnectionState;
   readonly environmentLabel: string | null;
@@ -856,6 +857,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         {commandMenuTrigger ? (
           <ComposerPopoverAnchor>
             <ComposerCommandPopover
+              maxHeight={props.commandMenuMaxHeight}
               items={composerMenu.items}
               triggerKind={commandMenuTrigger.kind}
               isLoading={composerMenu.isLoading}

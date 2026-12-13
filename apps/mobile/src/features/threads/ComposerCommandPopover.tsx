@@ -72,6 +72,7 @@ export type ComposerCommandItem =
   | ComposerModelItem;
 
 interface ComposerCommandPopoverProps {
+  readonly maxHeight: number;
   readonly items: ReadonlyArray<ComposerCommandItem>;
   readonly triggerKind: ComposerTriggerKind | null;
   readonly isLoading: boolean;
@@ -184,7 +185,7 @@ const CommandRow = memo(function CommandRow(props: {
     <Pressable
       accessibilityRole="button"
       onPress={props.onPress}
-      className="flex-row items-center gap-2.5 border-border px-3.5 py-2.5 active:opacity-60"
+      className="min-h-[44px] flex-row items-center gap-2.5 border-border px-3.5 py-2.5 active:opacity-60"
       style={{ borderBottomWidth: props.isLast ? 0 : StyleSheet.hairlineWidth }}
     >
       {props.item.type === "path" ? (
@@ -227,6 +228,8 @@ const CommandRow = memo(function CommandRow(props: {
   );
 });
 
+const LIST_MAX_HEIGHT = 180;
+
 export const ComposerCommandPopover = memo(function ComposerCommandPopover(
   props: ComposerCommandPopoverProps,
 ) {
@@ -234,8 +237,8 @@ export const ComposerCommandPopover = memo(function ComposerCommandPopover(
   const label = groupLabel(props.triggerKind, props.items, m);
 
   return (
-    <PopoverSurface>
-      {label ? (
+    <PopoverSurface style={{ maxHeight: Math.max(0, props.maxHeight) }}>
+      {label && props.maxHeight >= LIST_MAX_HEIGHT ? (
         <View className="px-3.5 pt-2.5 pb-1">
           <Text className="text-3xs font-supaterm-bold tracking-[0.8px] uppercase text-foreground-muted">
             {label}
@@ -244,10 +247,9 @@ export const ComposerCommandPopover = memo(function ComposerCommandPopover(
       ) : null}
       {props.items.length > 0 ? (
         <ScrollView
-          className="max-h-[180px]"
+          style={{ maxHeight: LIST_MAX_HEIGHT }}
           keyboardShouldPersistTaps="always"
           nestedScrollEnabled
-          showsVerticalScrollIndicator={false}
         >
           {props.items.map((item, index) => (
             <CommandRow

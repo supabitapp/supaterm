@@ -1277,6 +1277,14 @@ function ThreadDetailBody(
   };
   const screenAreaHeight = screenHeight ?? windowHeight;
   const draftViewportHeight = screenAreaHeight - navigationHeaderHeight - liveKeyboardHeight;
+  const composerLift =
+    keyboardStickyEnabled && isKeyboardVisible ? liveKeyboardHeight - composerKeyboardOffset : 0;
+  const commandMenuMaxHeight =
+    screenAreaHeight -
+    navigationHeaderHeight -
+    controlInsets.bottom -
+    composerLift -
+    composerOverlapHeight;
   // The question card reads the keyboard frame on the UI thread, in the same frame the sticky
   // view translates, so it gets the full height while the keyboard is closed and never crosses
   // the header while the keyboard moves.
@@ -2236,6 +2244,7 @@ function ThreadDetailBody(
                     <>
                       {props.draftMode?.controls(draftViewportHeight)}
                       <ThreadComposer
+                        commandMenuMaxHeight={commandMenuMaxHeight}
                         isDraft={Boolean(props.draftMode)}
                         canOperateThread={props.canOperateThread}
                         reportedModelSelection={reportedModelSelection}
