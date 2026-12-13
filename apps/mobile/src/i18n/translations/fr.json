@@ -10509,8 +10509,6 @@
       }
     ]
   ],
-  "cf13d3cec58613fb": "Aucun projet",
-  "f2114d3e53c54952": "Démarrer une tâche sans projet",
   "7299e21472c048ce": "Aucun projet correspondant",
   "d99c1065f27bc4be": "Essayez un autre nom de projet ou chemin d’espace de travail.",
   "47e42d183b693f86": "Autoriser une fois",
@@ -11109,6 +11107,7 @@
   "2df76011417604dd": "Cette conversation continuera dans un dossier vide. Son historique reste ici.",
   "9ed416604a3e6a5f": "L’historique de la conversation est conservé. Les fichiers restent dans leur dossier actuel.",
   "6837963e9a802a65": "Dossier actuel",
+  "cf13d3cec58613fb": "Aucun projet",
   "d78f456d2f703d4b": ["Reprise le ", ["date"], "."],
   "d9bd02973d2041d5": ["Réinitialisé le ", ["date"], "."],
   "08dda9f2f412fd4b": ["Réinitialisation le ", ["date"], "."],

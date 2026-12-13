@@ -21,7 +21,7 @@ import {
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
 import type { EnvironmentProject } from "@supaterm/client-runtime/state/shell";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { Platform, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { cn } from "../../lib/cn";
@@ -65,6 +65,7 @@ type NewTaskRouteParams = {
 
 function NewTaskHeader(props: {
   readonly sheet: boolean;
+  readonly onDismiss: () => void;
   readonly title: string;
   readonly subtitle: string | null;
   readonly canAddProject: boolean;
@@ -73,17 +74,13 @@ function NewTaskHeader(props: {
 }) {
   const gt = useGT();
   const navigation = useNavigation();
-  const goBack = () => {
-    if (navigation.canGoBack()) navigation.goBack();
-    else navigation.getParent()?.goBack();
-  };
   return (
     <>
       <AppBar
         title={props.title}
         subtitle={props.subtitle ?? undefined}
         hideBottomBorder
-        {...(props.sheet ? { onClose: goBack } : { onBack: goBack })}
+        {...(props.sheet ? { onClose: props.onDismiss } : { onBack: props.onDismiss })}
         actions={
           props.canAddProject
             ? [
@@ -111,20 +108,79 @@ export function DraftProjectSheet({
   return <NewTaskRouteScreen route={route} sheet />;
 }
 
-function projectAccessory(selected: boolean | undefined) {
-  if (selected === undefined) {
-    return Platform.OS === "android" ? undefined : (
-      <SymbolView
-        name="chevron.right"
-        size={14}
-        tintColorClassName="accent-chevron"
-        type="monochrome"
+function ProjectPickerRow(props: {
+  readonly title: string;
+  readonly subtitle: string;
+  readonly leading: ReactNode;
+  readonly disabled: boolean;
+  readonly divider?: boolean;
+  readonly accessory: "chevron" | "check" | "none";
+  readonly onPress: () => void;
+}) {
+  const android = Platform.OS === "android";
+  const selection = props.accessory !== "chevron";
+  const checked = props.accessory === "check";
+  const pressable = {
+    accessibilityRole: selection ? ("radio" as const) : ("button" as const),
+    accessibilityState: selection ? { checked } : undefined,
+    disabled: props.disabled,
+    onPress: props.onPress,
+  };
+  const checkmark = checked ? (
+    <SymbolView
+      name="checkmark"
+      size={android ? 20 : 16}
+      tintColorClassName={android ? "accent-focus" : "accent-icon"}
+      weight="semibold"
+    />
+  ) : null;
+  if (android) {
+    return (
+      <NavigationRow
+        {...pressable}
+        className="bg-grouped-card"
+        title={props.title}
+        subtitle={props.subtitle}
+        subtitleNumberOfLines={1}
+        subtitleEllipsizeMode="middle"
+        leading={props.leading}
+        trailing={selection ? checkmark : undefined}
       />
     );
   }
-  return selected ? (
-    <SymbolView name="checkmark" size={18} tintColorClassName="accent-icon" weight="semibold" />
-  ) : null;
+  return (
+    <Pressable
+      {...pressable}
+      accessibilityLabel={props.title}
+      className={cn(
+        "flex-row items-center gap-3 bg-grouped-card px-4 py-3.5",
+        props.divider && "border-t border-border-subtle",
+        props.disabled && "opacity-45",
+      )}
+    >
+      <View className="h-7 w-7 items-center justify-center">{props.leading}</View>
+      <View className="min-w-0 flex-1">
+        <Text className="text-base font-supaterm-bold leading-snug">{props.title}</Text>
+        <Text
+          className="text-xs leading-snug text-foreground-muted"
+          ellipsizeMode="middle"
+          numberOfLines={1}
+        >
+          {props.subtitle}
+        </Text>
+      </View>
+      {selection ? (
+        checkmark
+      ) : (
+        <SymbolView
+          name="chevron.right"
+          size={14}
+          tintColorClassName="accent-chevron"
+          type="monochrome"
+        />
+      )}
+    </Pressable>
+  );
 }
 
 export function NewTaskRouteScreen({
@@ -139,7 +195,6 @@ export function NewTaskRouteScreen({
     useServedNewTaskFlow();
   const selectedProjectScope =
     sheet && selectedProject ? draftProjectScope(projectScopes, selectedProject) : null;
-  const scratchSelected = sheet ? isScratchDraft : undefined;
   const { state: catalogState } = useWorkspaceState();
   const navigation = useNavigation();
   const selectDetail = useSelectWorkspaceDetail();
@@ -219,6 +274,33 @@ export function NewTaskRouteScreen({
   }, []);
   useFocusEffect(useCallback(() => cancelPendingScratch, [cancelPendingScratch]));
 
+  function dismiss() {
+    cancelPendingScratch();
+    if (navigation.canGoBack()) navigation.goBack();
+    else navigation.getParent()?.goBack();
+  }
+
+  function rowActions(selected: boolean, project: EnvironmentProject | null) {
+    if (sheet && selected) return { accessory: "check", onPress: dismiss } as const;
+    const onPress = () => {
+      if (project === null) {
+        void startScratch();
+        return;
+      }
+      cancelPendingScratch();
+      void selectProject(project);
+    };
+    return { accessory: sheet ? "none" : "chevron", onPress } as const;
+  }
+
+  function hasDraftBelow() {
+    const state = navigation.getState();
+    const root = state?.routeNames.includes("NewTaskProject")
+      ? state
+      : navigation.getParent()?.getState();
+    return isDraftThreadRoute(root?.routes[root.index - 1]);
+  }
+
   async function selectProject(project: EnvironmentProject, signal?: AbortSignal): Promise<void> {
     if (incomingShare?.destination && !reservedDestinationProject) {
       try {
@@ -234,15 +316,10 @@ export function NewTaskRouteScreen({
       }
       if (signal?.aborted) return;
     }
-    const root = navigation.getState()?.routeNames.includes("NewTaskProject")
-      ? navigation
-      : navigation.getParent();
-    const rootState = root?.getState();
-    const threadRoute = rootState?.routes[rootState.index - 1];
     const requestId = route.params?.requestId;
-    if (requestId === undefined && routeDraftId === undefined && isDraftThreadRoute(threadRoute)) {
+    if (sheet || (requestId === undefined && routeDraftId === undefined && hasDraftBelow())) {
       setProject(project);
-      root?.goBack();
+      dismiss();
       return;
     }
     // Restamp only on choice, so backing out leaves the draft as it was.
@@ -278,10 +355,6 @@ export function NewTaskRouteScreen({
   }
 
   async function startScratch(): Promise<void> {
-    if (scratchSelected) {
-      navigation.goBack();
-      return;
-    }
     if (!canStartScratch || !scratchOption || pendingScratchRef.current) return;
     const environmentId = scratchOption.environmentId;
     const request = new AbortController();
@@ -337,10 +410,16 @@ export function NewTaskRouteScreen({
     });
   }, [incomingShare, isFocused, reservedDestinationProject, selectDetail]);
 
+  const scratchActions = rowActions(isScratchDraft, null);
+  const groupClassName =
+    Platform.OS === "android"
+      ? "overflow-hidden rounded-[28px] bg-grouped-card"
+      : "overflow-hidden rounded-[24px] bg-grouped-card";
   return (
     <View collapsable={false} className="flex-1 bg-sheet">
       <NewTaskHeader
         sheet={sheet}
+        onDismiss={dismiss}
         title={screenTitle}
         subtitle={incomingShareSubtitle}
         canAddProject={hasReadyEnvironment}
@@ -366,59 +445,22 @@ export function NewTaskRouteScreen({
           }}
         >
           {scratchOption !== null && listScopes.length > 0 ? (
-            Platform.OS === "android" ? (
-              <View collapsable={false} className="overflow-hidden rounded-[28px] bg-grouped-card">
-                <NavigationRow
-                  className="bg-grouped-card"
-                  title={gt`No project`}
-                  accessibilityState={{ selected: scratchSelected }}
-                  trailing={projectAccessory(scratchSelected)}
-                  subtitle={gt`Start a task without a project`}
-                  disabled={!canStartScratch}
-                  onPress={() => void startScratch()}
-                  leading={
-                    <SymbolView
-                      name="text.bubble"
-                      size={22}
-                      tintColorClassName="accent-icon-muted"
-                      type="monochrome"
-                    />
-                  }
-                />
-              </View>
-            ) : (
-              <View collapsable={false} className="overflow-hidden rounded-[24px] bg-grouped-card">
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={gt`No project`}
-                  accessibilityState={{ selected: scratchSelected }}
-                  disabled={!canStartScratch}
-                  onPress={() => void startScratch()}
-                  className={cn(
-                    "flex-row items-center gap-3 bg-grouped-card px-4 py-3.5",
-                    !canStartScratch && "opacity-45",
-                  )}
-                >
-                  <View className="h-7 w-7 items-center justify-center">
-                    <SymbolView
-                      name="text.bubble"
-                      size={18}
-                      tintColorClassName="accent-icon-muted"
-                      type="monochrome"
-                    />
-                  </View>
-                  <View className="min-w-0 flex-1">
-                    <Text className="text-base font-supaterm-bold leading-snug">
-                      <T>No project</T>
-                    </Text>
-                    <Text className="text-xs leading-snug text-foreground-muted" numberOfLines={1}>
-                      <T>Start a task without a project</T>
-                    </Text>
-                  </View>
-                  {projectAccessory(scratchSelected)}
-                </Pressable>
-              </View>
-            )
+            <View collapsable={false} className={groupClassName}>
+              <ProjectPickerRow
+                title={gt`No project`}
+                subtitle={gt`Start a task without a project`}
+                disabled={!canStartScratch}
+                {...scratchActions}
+                leading={
+                  <SymbolView
+                    name="text.bubble"
+                    size={Platform.OS === "android" ? 22 : 18}
+                    tintColorClassName="accent-icon-muted"
+                    type="monochrome"
+                  />
+                }
+              />
+            </View>
           ) : null}
           {listScopes.length === 0 ? (
             <View
@@ -455,7 +497,7 @@ export function NewTaskRouteScreen({
                       <Button
                         label={gt`Start without a project`}
                         tone="secondary"
-                        onPress={() => void startScratch()}
+                        onPress={scratchActions.onPress}
                       />
                     </View>
                   ) : null}
@@ -482,7 +524,7 @@ export function NewTaskRouteScreen({
                       <Button
                         label={gt`Start without a project`}
                         tone="secondary"
-                        onPress={() => void startScratch()}
+                        onPress={scratchActions.onPress}
                       />
                     </View>
                   ) : null}
@@ -499,115 +541,42 @@ export function NewTaskRouteScreen({
               </Text>
             </View>
           ) : (
-            <View
-              collapsable={false}
-              className={
-                Platform.OS === "android"
-                  ? "overflow-hidden rounded-[28px] bg-grouped-card"
-                  : "overflow-hidden rounded-[24px] bg-grouped-card"
-              }
-            >
+            <View collapsable={false} className={groupClassName}>
               {visibleScopes.map((scope, scopeIndex) => {
-                const selected = sheet ? scope === selectedProjectScope : undefined;
-                const hasMultipleProjects = scope.projects.length > 1;
                 const selectionTarget = getProjectScopeSelectionTarget(
                   scope,
                   selectedEnvironmentId,
                   connectedEnvironmentIds,
                 );
-                const onPress = () => {
-                  cancelPendingScratch();
-                  if (selected) navigation.goBack();
-                  else void selectProject(selectionTarget);
-                };
-                if (Platform.OS === "android") {
-                  return (
-                    <NavigationRow
-                      className="bg-grouped-card"
-                      key={scope.key}
-                      title={scope.title}
-                      accessibilityState={{ selected }}
-                      trailing={projectAccessory(selected)}
-                      subtitle={
-                        hasMultipleProjects
-                          ? gt`${plural(
-                              { count: scope.projects.length },
-                              {
-                                other: part`${{ count: scope.projects.length }} workspaces`,
-                              },
-                            )}`
-                          : selectionTarget.workspaceRoot
-                      }
-                      subtitleNumberOfLines={1}
-                      subtitleEllipsizeMode="middle"
-                      disabled={reservedDestinationProject !== null}
-                      onPress={onPress}
-                      leading={
-                        <ProjectFavicon
-                          environmentId={scope.representative.environmentId}
-                          faviconPath={scope.representative.faviconPath}
-                          projectIcon={scope.representative.projectIcon}
-                          size={24}
-                          projectTitle={scope.representative.title}
-                          workspaceRoot={scope.representative.workspaceRoot}
-                          fallbackProjects={groupIconFallbacks(
-                            scope.projects,
-                            scope.representative,
-                          )}
-                        />
-                      }
-                    />
-                  );
-                }
                 return (
-                  <View
+                  <ProjectPickerRow
                     key={scope.key}
-                    className={cn(scopeIndex > 0 && "border-t border-border-subtle")}
-                  >
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={scope.title}
-                      accessibilityState={{ selected }}
-                      disabled={reservedDestinationProject !== null}
-                      onPress={onPress}
-                      className="flex-row items-center gap-3 bg-grouped-card px-4 py-3.5"
-                    >
-                      <View className="h-7 w-7 items-center justify-center">
-                        <ProjectFavicon
-                          environmentId={scope.representative.environmentId}
-                          faviconPath={scope.representative.faviconPath}
-                          projectIcon={scope.representative.projectIcon}
-                          size={20}
-                          projectTitle={scope.representative.title}
-                          workspaceRoot={scope.representative.workspaceRoot}
-                          fallbackProjects={groupIconFallbacks(
-                            scope.projects,
-                            scope.representative,
-                          )}
-                        />
-                      </View>
-                      <View className="min-w-0 flex-1">
-                        <Text className={cn("text-base leading-snug", "font-supaterm-bold")}>
-                          {scope.title}
-                        </Text>
-                        <Text
-                          className="text-xs leading-snug text-foreground-muted"
-                          ellipsizeMode="middle"
-                          numberOfLines={1}
-                        >
-                          {hasMultipleProjects
-                            ? gt`${plural(
-                                { count: scope.projects.length },
-                                {
-                                  other: part`${{ count: scope.projects.length }} workspaces`,
-                                },
-                              )}`
-                            : selectionTarget.workspaceRoot}
-                        </Text>
-                      </View>
-                      {projectAccessory(selected)}
-                    </Pressable>
-                  </View>
+                    title={scope.title}
+                    subtitle={
+                      scope.projects.length > 1
+                        ? gt`${plural(
+                            { count: scope.projects.length },
+                            {
+                              other: part`${{ count: scope.projects.length }} workspaces`,
+                            },
+                          )}`
+                        : selectionTarget.workspaceRoot
+                    }
+                    divider={scopeIndex > 0}
+                    disabled={reservedDestinationProject !== null}
+                    {...rowActions(scope === selectedProjectScope, selectionTarget)}
+                    leading={
+                      <ProjectFavicon
+                        environmentId={scope.representative.environmentId}
+                        faviconPath={scope.representative.faviconPath}
+                        projectIcon={scope.representative.projectIcon}
+                        size={Platform.OS === "android" ? 24 : 20}
+                        projectTitle={scope.representative.title}
+                        workspaceRoot={scope.representative.workspaceRoot}
+                        fallbackProjects={groupIconFallbacks(scope.projects, scope.representative)}
+                      />
+                    }
+                  />
                 );
               })}
             </View>

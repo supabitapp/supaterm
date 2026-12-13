@@ -660,7 +660,7 @@ const RootStackConfig = createWorkspaceStackNavigator({
     }),
     DraftProjectSheet: createNativeStackScreen({
       screen: DraftProjectSheet,
-      options: sheetRoute({ detent: 0.65, itemStyle: "editor" }),
+      options: sheetRoute({ detent: 0.65, android: "fullScreen", itemStyle: "editor" }),
     }),
     NewTaskEnvironment: createNativeStackScreen({
       linking: "new/draft/environment",
