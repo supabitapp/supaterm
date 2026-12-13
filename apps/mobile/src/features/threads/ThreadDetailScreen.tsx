@@ -685,12 +685,14 @@ function ThreadDetailBody(
   const [sendingWithKeyboard, setSendingWithKeyboard] = useState(false);
   if (sendingWithKeyboard && !isKeyboardVisible) setSendingWithKeyboard(false);
   const [isAtEnd, setIsAtEnd] = useState(true);
+  const liveComposerHeight = useSharedValue(0);
   const [composerHeight, setComposerHeight] = useState<number | null>(null);
   // The composer animates its height and reports a layout every frame. The feed follows those
   // frames on the UI thread through onComposerLayout; this is only an estimate, so committing
   // each frame would re-render the whole screen for the length of the animation.
   const composerHeightSettle = useRef<ReturnType<typeof setTimeout> | null>(null);
   const handleComposerHeightChange = (height: number) => {
+    liveComposerHeight.set(height);
     setComposerHeight((current) => current ?? height);
     if (composerHeightSettle.current !== null) clearTimeout(composerHeightSettle.current);
     composerHeightSettle.current = setTimeout(() => {
@@ -1280,14 +1282,18 @@ function ThreadDetailBody(
   const draftViewportHeight = screenAreaHeight - navigationHeaderHeight - liveKeyboardHeight;
   const composerLift =
     keyboardStickyEnabled && isKeyboardVisible ? liveKeyboardHeight - composerKeyboardOffset : 0;
-  const commandMenuMaxHeight = Math.max(
-    0,
+  const commandMenuViewportHeight =
     screenAreaHeight -
-      navigationHeaderHeight -
-      COMMAND_MENU_HEADER_GAP -
-      controlInsets.bottom -
-      composerLift -
-      composerOverlapHeight,
+    navigationHeaderHeight -
+    COMMAND_MENU_HEADER_GAP -
+    controlInsets.bottom -
+    composerLift;
+  const commandMenuMaxHeight = useDerivedValue(() =>
+    Math.max(
+      0,
+      commandMenuViewportHeight -
+        Math.max(liveComposerHeight.value, composerChrome + composerBottomInset),
+    ),
   );
   // The question card reads the keyboard frame on the UI thread, in the same frame the sticky
   // view translates, so it gets the full height while the keyboard is closed and never crosses

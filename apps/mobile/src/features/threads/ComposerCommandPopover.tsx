@@ -14,6 +14,7 @@ import type { ComposerTriggerKind } from "@supaterm/shared/composerTrigger";
 import { formatProviderSkillDisplayName } from "@supaterm/shared/inlineSkills";
 import { memo } from "react";
 import { Pressable, ScrollView, StyleSheet, View, type ViewStyle } from "react-native";
+import Animated, { useAnimatedStyle, type DerivedValue } from "react-native-reanimated";
 
 import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
@@ -72,30 +73,12 @@ export type ComposerCommandItem =
   | ComposerModelItem;
 
 interface ComposerCommandPopoverProps {
-  readonly maxHeight: number;
+  readonly maxHeight: DerivedValue<number>;
   readonly items: ReadonlyArray<ComposerCommandItem>;
   readonly triggerKind: ComposerTriggerKind | null;
   readonly isLoading: boolean;
   readonly error?: string | null;
   readonly onSelect: (item: ComposerCommandItem) => void;
-}
-
-function PopoverSurface(props: { readonly children: React.ReactNode; readonly style?: ViewStyle }) {
-  const baseStyle: ViewStyle = {
-    borderRadius: 16,
-    overflow: "hidden",
-    ...props.style,
-  };
-
-  return (
-    <GlassSurface
-      glassEffectStyle="clear"
-      tintColorClassName="accent-glass-surface"
-      style={baseStyle}
-    >
-      {props.children}
-    </GlassSurface>
-  );
 }
 
 const SKILL_SOURCE_SYMBOL_BY_KIND: Record<ProviderSkillSourceKind, AppSymbolName> = {
@@ -228,6 +211,7 @@ const CommandRow = memo(function CommandRow(props: {
   );
 });
 
+const AnimatedGlassSurface = Animated.createAnimatedComponent(GlassSurface);
 const LIST_MAX_HEIGHT = 180;
 const MENU_HEIGHT_WITH_HEADING = LIST_MAX_HEIGHT + 30;
 
@@ -236,15 +220,24 @@ export const ComposerCommandPopover = memo(function ComposerCommandPopover(
 ) {
   const m = useMessages();
   const label = groupLabel(props.triggerKind, props.items, m);
+  const { maxHeight } = props;
+  const menuStyle = useAnimatedStyle(() => ({ maxHeight: maxHeight.value }));
+  const headingStyle = useAnimatedStyle<ViewStyle>(() => ({
+    display: maxHeight.value >= MENU_HEIGHT_WITH_HEADING ? "flex" : "none",
+  }));
 
   return (
-    <PopoverSurface style={{ maxHeight: props.maxHeight }}>
-      {label && props.maxHeight >= MENU_HEIGHT_WITH_HEADING ? (
-        <View className="px-3.5 pt-2.5 pb-1">
+    <AnimatedGlassSurface
+      glassEffectStyle="clear"
+      tintColorClassName="accent-glass-surface"
+      style={[{ borderRadius: 16, overflow: "hidden" }, menuStyle]}
+    >
+      {label ? (
+        <Animated.View style={headingStyle} className="px-3.5 pt-2.5 pb-1">
           <Text className="text-3xs font-supaterm-bold tracking-[0.8px] uppercase text-foreground-muted">
             {label}
           </Text>
-        </View>
+        </Animated.View>
       ) : null}
       {props.items.length > 0 ? (
         <ScrollView
@@ -269,6 +262,6 @@ export const ComposerCommandPopover = memo(function ComposerCommandPopover(
           </Text>
         </View>
       )}
-    </PopoverSurface>
+    </AnimatedGlassSurface>
   );
 });

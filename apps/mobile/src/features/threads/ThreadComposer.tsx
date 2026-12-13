@@ -39,7 +39,12 @@ import {
   composerAttachmentsStillUploading,
   composerAttachmentUploadsAtom,
 } from "../../state/composer-attachment-uploads";
-import Animated, { FadeIn, FadeOut, ReduceMotion } from "react-native-reanimated";
+import Animated, {
+  FadeIn,
+  FadeOut,
+  ReduceMotion,
+  type DerivedValue,
+} from "react-native-reanimated";
 import {
   COMPOSER_LAYOUT_TRANSITION,
   COMPOSER_TRANSITION_DURATION_MS,
@@ -159,7 +164,7 @@ export interface ThreadComposerProps {
   /** The predicted next prompt, shown as the placeholder; the trailing action fills it in. */
   readonly suggestedPrompt?: string | null;
   readonly contentMaxWidth?: number;
-  readonly commandMenuMaxHeight: number;
+  readonly commandMenuMaxHeight: DerivedValue<number>;
   readonly bottomInset?: number;
   readonly connectionState: RemoteClientConnectionState;
   readonly environmentLabel: string | null;
