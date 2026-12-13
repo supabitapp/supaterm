@@ -1,7 +1,8 @@
 import type { ComponentProps } from "react";
-import { Platform, type Pressable } from "react-native";
+import { Platform, type Pressable, View } from "react-native";
 import { useResolveClassNames } from "uniwind";
 
+import { AppText } from "./AppText";
 import { AppActivityIndicator } from "./AppActivityIndicator";
 import { ListRowLayout, type ListRowContentProps } from "./ListRowLayout";
 import { RowPressable } from "./RowPressable";
@@ -14,12 +15,14 @@ export function ListActionRow({
   detail,
   tone,
   loading,
+  actionLabel,
   accessibilityHint,
   ...props
 }: Omit<ComponentProps<typeof Pressable>, "children"> &
   ListRowContentProps & {
     readonly tone?: "default" | "danger";
     readonly loading?: boolean;
+    readonly actionLabel?: string;
   }) {
   const rippleStyle = useResolveClassNames("bg-subtle-strong");
   const disabled = Boolean(props.disabled || loading);
@@ -47,6 +50,12 @@ export function ListActionRow({
             <AppActivityIndicator
               colorClassName={tone === "danger" ? "accent-danger-foreground" : "accent-icon"}
             />
+          ) : actionLabel ? (
+            <View className="max-w-[50%] rounded-full bg-subtle-strong px-3 py-0.5">
+              <AppText textRole="footnote" className="text-center font-supaterm-medium">
+                {actionLabel}
+              </AppText>
+            </View>
           ) : undefined
         }
       />

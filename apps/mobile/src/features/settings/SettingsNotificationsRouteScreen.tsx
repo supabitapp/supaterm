@@ -1,10 +1,16 @@
 import { useAtomValue } from "@effect/atom-react";
+import type { EnvironmentConnectionSummary } from "@supaterm/client-runtime/state/presentation";
+import { resolveEnvironmentMachineKind } from "@supaterm/contracts";
 import native from "@supaterm/mobile-push";
 import { useGT } from "gt-react-native";
-import { useEffect, useState } from "react";
-import { AppState, Linking, Platform } from "react-native";
+import { Fragment, useEffect, useState } from "react";
+import { AccessibilityInfo, AppState, Linking, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { logDiagnostic } from "../../lib/diagnosticLog";
+import { serverEnvironment } from "../../state/server";
+import { workspaceConnections } from "../../state/workspace";
+import { ENVIRONMENT_MACHINE_SYMBOLS } from "../../components/EnvironmentMachineSymbol";
+import { ListRowSeparator } from "../../components/ui/ListSection";
 import { ListActionRow } from "../../components/ui/ListActionRow";
 import { ListRowLayout } from "../../components/ui/ListRowLayout";
 import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
@@ -25,10 +31,7 @@ export function SettingsNotificationsRouteScreen() {
   const gt = useGT();
   const insets = useSafeAreaInsets();
   const preferences = useAtomValue(pushPreferences);
-  const hosts = useAtomValue(eligiblePushHosts);
-  const active = useAtomValue(activePushHosts);
-  const host = hosts.find(({ environmentId }) => active.has(environmentId));
-  const [busy, setBusy] = useState<"save" | "test" | null>(null);
+  const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<string>();
   const [blocked, setBlocked] = useState(false);
   const [liveBlocked, setLiveBlocked] = useState(false);
@@ -40,7 +43,7 @@ export function SettingsNotificationsRouteScreen() {
       ? gt`Agent Live Updates`
       : gt`Ongoing agent activity`;
   const enabled = preferences?.enabled === true;
-  const disabled = !gateway || !preferences || busy !== null;
+  const disabled = !gateway || !preferences || busy;
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- permissions can change in system settings while this screen is open
   useEffect(() => {
     if (!gateway || !native) return;
@@ -73,18 +76,16 @@ export function SettingsNotificationsRouteScreen() {
     };
   }, [enabled, blocked]);
 
-  async function run(action: "save" | "test", task: () => Promise<unknown>) {
-    setBusy(action);
+  async function run(task: () => Promise<unknown>) {
+    setBusy(true);
     setFeedback(undefined);
     try {
       await task();
-      if (action === "test") setFeedback(gt`Test notification sent`);
     } catch {
       setFeedback(gt`Check your connection and notification permissions, then try again.`);
     }
-    setBusy(null);
+    setBusy(false);
   }
-  const missing = hosts.filter(({ environmentId }) => !active.has(environmentId));
   const liveSettings = () =>
     native?.openLiveUpdateSettings().catch(() => Linking.openSettings()) ?? Linking.openSettings();
   return (
@@ -108,7 +109,7 @@ export function SettingsNotificationsRouteScreen() {
             disabled={disabled}
             value={enabled}
             onValueChange={(value) =>
-              void run("save", async () => {
+              void run(async () => {
                 if (value) {
                   const granted = await notificationsAllowed("request");
                   setBlocked(!granted);
@@ -124,7 +125,7 @@ export function SettingsNotificationsRouteScreen() {
               disabled={disabled}
               label={gt`Open settings`}
               description={gt`Allow notifications in system settings.`}
-              onPress={() => void run("save", () => Linking.openSettings())}
+              onPress={() => void run(() => Linking.openSettings())}
             />
           ) : null}
           <SettingsSwitchRow
@@ -133,9 +134,7 @@ export function SettingsNotificationsRouteScreen() {
             subtitle={gt`Approvals, questions and failures. Finished turns stay quiet.`}
             disabled={disabled || !enabled || blocked}
             value={preferences?.onlyWhenNeeded === true}
-            onValueChange={(value) =>
-              void run("save", () => setPushPreferences({ onlyWhenNeeded: value }))
-            }
+            onValueChange={(value) => void run(() => setPushPreferences({ onlyWhenNeeded: value }))}
           />
           {Platform.OS !== "android" || Platform.Version >= 26 ? (
             <SettingsSwitchRow
@@ -148,7 +147,7 @@ export function SettingsNotificationsRouteScreen() {
               }
               disabled={disabled || !enabled || blocked || (liveBlocked && !preferences?.live)}
               value={enabled && preferences?.live === true}
-              onValueChange={(live) => void run("save", () => setPushPreferences({ live }))}
+              onValueChange={(live) => void run(() => setPushPreferences({ live }))}
             />
           ) : null}
           {enabled && !blocked && liveBlocked ? (
@@ -156,43 +155,122 @@ export function SettingsNotificationsRouteScreen() {
               label={gt`Open settings`}
               description={gt`Allow live activity in system settings.`}
               disabled={disabled}
-              onPress={() => void run("save", () => Linking.openSettings())}
+              onPress={() => void run(() => Linking.openSettings())}
             />
           ) : enabled && !blocked && promoted && gateway ? (
             <ListActionRow
               label={gt`Live Update settings`}
               disabled={disabled}
-              onPress={() => void run("save", liveSettings)}
+              onPress={() => void run(liveSettings)}
             />
           ) : null}
         </SettingsSection>
-        {enabled && !blocked ? (
-          <SettingsSection>
-            <ListActionRow
-              label={gt`Send test notification`}
-              disabled={!host || disabled}
-              description={host?.environmentLabel}
-              loading={busy === "test"}
-              onPress={() => host && void run("test", () => testPush(host.environmentId))}
-            />
-            {hosts.length === 0 ? (
-              <ListRowLayout label={gt`Connect to an environment that supports notifications.`} />
-            ) : missing.length ? (
-              <ListActionRow
-                disabled={disabled}
-                label={gt`Retry setup`}
-                description={missing.map((env) => env.environmentLabel).join(", ")}
-                onPress={() =>
-                  void run("save", () =>
-                    Promise.all(missing.map(({ environmentId }) => refreshPush(environmentId))),
-                  )
-                }
-              />
-            ) : null}
-          </SettingsSection>
-        ) : null}
         {feedback ? <ListRowLayout label={feedback} /> : null}
+        {enabled && !blocked ? <TestNotifications disabled={disabled} /> : null}
       </ScreenScrollView>
     </SettingsScreen>
+  );
+}
+
+function TestNotifications({ disabled }: { disabled: boolean }) {
+  const gt = useGT();
+  const hosts = useAtomValue(workspaceConnections.environmentsAtom).filter(
+    (host) => host.isEnabled,
+  );
+  const eligible = useAtomValue(eligiblePushHosts);
+  const active = useAtomValue(activePushHosts);
+  const actions = new Map(
+    eligible.map(
+      ({ environmentId }) => [environmentId, active.has(environmentId) ? "test" : "setup"] as const,
+    ),
+  );
+  return (
+    <SettingsSection
+      title={gt`Send test notification`}
+      footer={
+        eligible.length === 0
+          ? gt`Connect to an environment that supports notifications.`
+          : undefined
+      }
+    >
+      {hosts.map((host, index) => {
+        const action = actions.get(host.environmentId) ?? null;
+        return (
+          <Fragment key={host.environmentId}>
+            {index > 0 ? <ListRowSeparator hasLeading /> : null}
+            <NotificationTestRow key={action} host={host} disabled={disabled} action={action} />
+          </Fragment>
+        );
+      })}
+    </SettingsSection>
+  );
+}
+
+function NotificationTestRow({
+  host,
+  action,
+  disabled,
+}: {
+  host: EnvironmentConnectionSummary;
+  action: "test" | "setup" | null;
+  disabled: boolean;
+}) {
+  const gt = useGT();
+  const { environmentId, environmentLabel } = host;
+  const [status, setStatus] = useState<"idle" | "sending" | "sent" | "failed">("idle");
+  const machine = useAtomValue(
+    serverEnvironment.configValueAtom(environmentId),
+    resolveEnvironmentMachineKind,
+  );
+  const icon = ENVIRONMENT_MACHINE_SYMBOLS[machine];
+  if (!action) {
+    return (
+      <ListRowLayout
+        icon={icon}
+        label={environmentLabel}
+        detail={host.connectionState !== "connected" ? gt`Not connected` : gt`Unavailable`}
+      />
+    );
+  }
+  const enrolled = action === "test";
+  const error = gt`Check your connection and notification permissions, then try again.`;
+  const announce = (message: string) =>
+    AccessibilityInfo.announceForAccessibilityWithOptions(`${environmentLabel}. ${message}`, {
+      queue: true,
+    });
+  async function send() {
+    setStatus("sending");
+    try {
+      if (enrolled) {
+        await testPush(environmentId);
+        setStatus("sent");
+        announce(gt`Test notification sent`);
+      } else {
+        await refreshPush(environmentId);
+        setStatus("idle");
+      }
+    } catch {
+      setStatus("failed");
+      announce(error);
+    }
+  }
+  const sent = status === "sent" ? gt({ context: "test notification status" })`Sent` : undefined;
+  const actionLabel = enrolled ? gt({ context: "verb, button" })`Send` : gt`Retry setup`;
+  return (
+    <ListActionRow
+      icon={sent ? "checkmark.circle" : icon}
+      label={environmentLabel}
+      accessibilityLabel={
+        enrolled
+          ? gt`Send test notification from ${{ environment: environmentLabel }}`
+          : gt`Retry setup for ${{ environment: environmentLabel }}`
+      }
+      accessibilityValue={sent ? { text: sent } : undefined}
+      actionLabel={actionLabel}
+      description={status === "failed" ? error : undefined}
+      disabled={disabled}
+      loading={status === "sending"}
+      onPress={() => void send()}
+    />
   );
 }
