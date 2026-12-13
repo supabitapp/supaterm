@@ -201,7 +201,7 @@ jobs:
         run: |
           last=""
           stable=0
-          for _ in $(seq 120); do
+          for _ in $(seq 240); do
             if runtimes="$(xcrun simctl runtime list -j)" && available="$(xcrun simctl list runtimes -j)"; then
               ios='[.[] | select(.platformIdentifier == "com.apple.platform.iphonesimulator")]'
               images="$(jq -r "$ios"' | map("\(.version) \(.identifier) \(.state)") | sort | join(", ")' <<< "$runtimes")"
