@@ -5,6 +5,7 @@
   "workers_dev": true,
   "preview_urls": false,
   "name": "supaterm-push-staging",
+  "routes": [{ "pattern": "push-staging.supaterm.com", "custom_domain": true }],
   "main": "index.ts",
   "vars": { "APP_ID": "com.supaterm.mobile.preview", "APNS_ENVIRONMENT": "production" },
   "durable_objects": {
@@ -21,6 +22,7 @@
   "env": {
     "production": {
       "name": "supaterm-push",
+      "routes": [{ "pattern": "push.supaterm.com", "custom_domain": true }],
       "vars": { "APP_ID": "com.supaterm.mobile", "APNS_ENVIRONMENT": "production" },
       "durable_objects": {
         "bindings": [

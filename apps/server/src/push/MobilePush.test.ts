@@ -68,7 +68,7 @@ it.effect(
       yield* service.configure(sessionId, { action: "test" });
       assert.strictEqual(sent.length, 1);
       const request = sent[0]!;
-      assert.strictEqual(request.url, "https://supaterm-push-staging.pino.workers.dev/v1/send");
+      assert.strictEqual(request.url, "https://push-staging.supaterm.com/v1/send");
       assert.strictEqual(request.headers.get("Authorization"), "Bearer " + keys.sender);
       const body = yield* Effect.promise(() => request.json());
       assert.deepStrictEqual(Object.keys(body).sort(), [
@@ -104,7 +104,7 @@ it.effect(
       yield* TestClock.adjust("3 seconds");
       assert.strictEqual(sent.length, 2);
       const ending = sent[1]!;
-      assert.strictEqual(ending.url, "https://supaterm-push-staging.pino.workers.dev/v1/live");
+      assert.strictEqual(ending.url, "https://push-staging.supaterm.com/v1/live");
       const snapshot = yield* Effect.promise(() => ending.json());
       assert.strictEqual(snapshot.channel, channel);
       assert.strictEqual(snapshot.phase, "end");

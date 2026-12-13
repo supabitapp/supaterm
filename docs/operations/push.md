@@ -18,7 +18,7 @@ For staging, run
 ```sh
 config=apps/web/cloudflare/push/wrangler.json
 vp dlx wrangler@4.147.0 deploy --config "$config" --env ""
-curl -i https://supaterm-push-staging.pino.workers.dev/health
+curl -i https://push-staging.supaterm.com/health
 ```
 
 For production, run
@@ -26,8 +26,10 @@ For production, run
 ```sh
 config=apps/web/cloudflare/push/wrangler.json
 vp dlx wrangler@4.147.0 deploy --config "$config" --env production
-curl -i https://supaterm-push.pino.workers.dev/health
+curl -i https://push.supaterm.com/health
 ```
+
+Keep `workers_dev` enabled for older app and server builds that still use the original Worker URLs. Both hostnames for each environment reach the same Worker and share registrations.
 
 A 204 confirms liveness only. Enrollment returns 503 for each platform until its credentials are configured. Run `vp dlx wrangler@4.147.0 secret put NAME --config "$config"` with the target’s `--env` argument above and the following secret names. Supply values through stdin. Keep each app ID, signing profile and provider project aligned.
 
