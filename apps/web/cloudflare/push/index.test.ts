@@ -1,0 +1,307 @@
+import { afterEach, expect, it, vi } from "vite-plus/test";
+
+import gateway, { PushInstallation, PushProviderTokens, scopedDigest } from "./index";
+
+const owner = "o".repeat(43);
+const sender = "s".repeat(43);
+const ciphertext = "c".repeat(100);
+const device = { platform: "ios", token: "a".repeat(64) };
+
+const now = 1_800_000_000;
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+function fixture() {
+  vi.useFakeTimers({ now: now * 1000, toFake: ["Date"] });
+  const records = new Map<string, unknown>();
+  const storage = {
+    kv: {
+      get: <T>(key: string) => structuredClone(records.get(key)) as T,
+      put: (key: string, value: unknown) => records.set(key, structuredClone(value)),
+      delete: (key: string) => records.delete(key),
+    },
+    setAlarm: async () => {},
+    deleteAll: async () => records.clear(),
+  };
+  const issuer = { fetch: async () => new Response("test-bearer") };
+  const providers = {
+    APP_ID: "com.supaterm.mobile.preview",
+    APNS_ENVIRONMENT: "sandbox" as const,
+    APNS_KEY: "test",
+    APNS_TEAM_ID: "test",
+    APNS_KEY_ID: "test",
+    FCM_SERVICE_ACCOUNT: JSON.stringify({
+      project_id: "test",
+      client_email: "test@example.invalid",
+      private_key: "test",
+    }),
+    TOKENS: { getByName: () => issuer },
+  };
+  const phone = new PushInstallation({ storage }, providers);
+  const limit = async () => ({ success: true });
+  const env = {
+    ...providers,
+    PHONES: {
+      idFromName: () => "b".repeat(64),
+      idFromString: (id: string) => id,
+      get: () => phone,
+    },
+    REQUESTS: { limit },
+    ENROLLMENTS: { limit },
+  };
+  const outbound = vi.fn(
+    async (_url: string, _options: RequestInit) => new Response(null, { status: 200 }),
+  );
+  vi.stubGlobal("fetch", outbound);
+  const call = (path: string, data: object, bearer = owner) => {
+    const body = JSON.stringify(data);
+    return gateway.fetch(
+      new Request("https://push.invalid/v1/" + path, {
+        method: "POST",
+        headers: { authorization: "Bearer " + bearer, "content-length": String(body.length) },
+        body,
+      }),
+      env,
+    );
+  };
+  async function enroll(target = device) {
+    const response = await call("register", target);
+    expect(response.status).toBe(202);
+    const { installation } = await response.json();
+    const payload = JSON.parse(String(outbound.mock.lastCall?.[1].body));
+    const challenge = payload.challenge ?? payload.message.data.challenge;
+    expect((await call("confirm", { installation, challenge })).status).toBe(204);
+    const grant = await scopedDigest("send", sender);
+    expect((await call("grant", { installation, grant })).status).toBe(204);
+    const event = {
+      installation,
+      eventId: "e".repeat(43),
+      ciphertext,
+      expiresAt: now + 200,
+    };
+    return { installation, grant, event };
+  }
+  return { call, enroll, outbound, issuer };
+}
+
+it("requires both the manager secret and the device challenge before issuing grants", async () => {
+  const { call, outbound } = fixture();
+  const response = await call("register", device);
+  const { installation, challenge: exposed } = await response.json();
+  expect(exposed).toBeUndefined();
+  const { challenge, aps } = JSON.parse(String(outbound.mock.lastCall?.[1].body));
+  expect(aps).toEqual({ "content-available": 1 });
+  expect((await call("register", device)).status).toBe(429);
+  expect((await call("confirm", { installation, challenge }, sender)).status).toBe(403);
+  expect((await call("confirm", { installation, challenge: sender })).status).toBe(403);
+  expect((await call("grant", { installation, grant: sender })).status).toBe(403);
+  expect((await call("confirm", { installation, challenge })).status).toBe(204);
+  expect((await call("confirm", { installation, challenge })).status).toBe(204);
+});
+
+it("forwards only the encrypted envelope and stops retries after revocation", async () => {
+  const { call, enroll, outbound } = fixture();
+  const { installation, grant, event } = await enroll();
+  expect((await call("send", event, owner)).status).toBe(403);
+  expect((await call("send", { ...event, expiresAt: 0 }, sender)).status).toBe(400);
+  const request = { ...event, expiresAt: now + 330, title: "private" };
+  expect((await call("send", request, sender)).status).toBe(204);
+  const headers = new Headers(outbound.mock.lastCall?.[1].headers);
+  expect(headers.get("apns-expiration")).toBe(String(now + 300));
+  expect(headers.get("apns-collapse-id")).toBe(event.eventId);
+  vi.setSystemTime((now + 310) * 1000);
+  expect((await call("send", request, sender)).status).toBe(204);
+  expect(outbound).toHaveBeenCalledTimes(2);
+  expect(JSON.parse(String(outbound.mock.lastCall?.[1].body))).toEqual({
+    aps: {
+      alert: { title: "Supaterm", body: "You have an update" },
+      "mutable-content": 1,
+      sound: "default",
+    },
+    eventId: event.eventId,
+    ciphertext,
+  });
+  expect((await call("revoke", { installation, grant }, sender)).status).toBe(403);
+  expect((await call("revoke", { installation, grant })).status).toBe(204);
+  expect((await call("send", request, sender)).status).toBe(403);
+});
+
+it("rechecks grants after acquiring provider credentials", async () => {
+  const { call, enroll, outbound, issuer } = fixture();
+  const { installation, grant, event } = await enroll();
+  issuer.fetch = async () => {
+    await call("revoke", { installation, grant });
+    return new Response("test-bearer");
+  };
+  expect((await call("send", event, sender)).status).toBe(403);
+  expect(outbound).toHaveBeenCalledTimes(1);
+});
+
+it("retries temporary FCM failures and removes only explicitly unregistered tokens", async () => {
+  const { call, enroll, outbound } = fixture();
+  const { event } = await enroll({ platform: "android", token: sender });
+  outbound.mockResolvedValueOnce(Response.json({ error: {} }, { status: 404 }));
+  expect((await call("send", event, sender)).status).toBe(503);
+  const message = JSON.parse(String(outbound.mock.lastCall?.[1].body)).message;
+  expect(message.notification).toBeUndefined();
+  expect(message.android.restrictedPackageName).toBe("com.supaterm.mobile.preview");
+  expect(message.data).toEqual({ eventId: event.eventId, ciphertext });
+  outbound.mockResolvedValueOnce(
+    Response.json({ error: { details: [{ errorCode: "UNREGISTERED" }] } }, { status: 404 }),
+  );
+  expect((await call("send", event, sender)).status).toBe(410);
+  expect((await call("send", event, sender)).status).toBe(403);
+});
+
+it("ignores late invalidation after a device changes owners", async () => {
+  const { call, enroll, outbound } = fixture();
+  const { installation, event, grant } = await enroll();
+  const nextOwner = "n".repeat(43);
+  outbound.mockImplementationOnce(async () => {
+    expect((await call("register", device, nextOwner)).status).toBe(202);
+    const { challenge } = JSON.parse(String(outbound.mock.lastCall?.[1].body));
+    expect((await call("confirm", { installation, challenge }, nextOwner)).status).toBe(204);
+    return new Response(null, { status: 410 });
+  });
+  expect((await call("send", event, sender)).status).toBe(403);
+  expect((await call("send", event, sender)).status).toBe(403);
+  expect((await call("grant", { installation, grant }, nextOwner)).status).toBe(204);
+  expect((await call("send", event, sender)).status).toBe(204);
+});
+
+it("shares an APNs bearer until the signing window expires", async () => {
+  vi.useFakeTimers({ now: now * 1000, toFake: ["Date"] });
+  const keys = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, [
+    "sign",
+    "verify",
+  ]);
+  const bytes = new Uint8Array(await crypto.subtle.exportKey("pkcs8", keys.privateKey));
+  const values = new Map<string, { value: string; expiresAt: number }>();
+  const state = {
+    storage: {
+      get: async (key: string) => values.get(key),
+      put: async (key: string, value: { value: string; expiresAt: number }) =>
+        void values.set(key, value),
+    },
+    blockConcurrencyWhile: <T>(operation: () => Promise<T>) => operation(),
+  };
+  const issue = async () => {
+    const issuer = new PushProviderTokens(state, {
+      APP_ID: "com.supaterm.mobile.preview",
+      APNS_ENVIRONMENT: "sandbox",
+      APNS_KEY: btoa(String.fromCharCode(...bytes)),
+      APNS_KEY_ID: "test",
+      APNS_TEAM_ID: "test",
+    });
+    const response = await issuer.fetch(new Request("https://internal/ios"));
+    expect(response.status).toBe(200);
+    return response.text();
+  };
+  const first = await issue();
+  const [header, claims, signature] = first.split(".");
+  expect(JSON.parse(Buffer.from(header!, "base64url").toString())).toEqual({
+    alg: "ES256",
+    kid: "test",
+  });
+  expect(JSON.parse(Buffer.from(claims!, "base64url").toString())).toEqual({
+    iss: "test",
+    iat: now,
+  });
+  expect(
+    await crypto.subtle.verify(
+      { name: "ECDSA", hash: "SHA-256" },
+      keys.publicKey,
+      new Uint8Array(Buffer.from(signature!, "base64url")),
+      new TextEncoder().encode(header + "." + claims),
+    ),
+  ).toBe(true);
+  expect(await issue()).toBe(first);
+  vi.setSystemTime((now + 45 * 60) * 1000);
+  expect(await issue()).not.toBe(first);
+});
+
+it("allows one replacement challenge without extending the enrollment window", async () => {
+  const { call, outbound } = fixture();
+  const { installation } = await (await call("register", device)).json();
+  const first = JSON.parse(String(outbound.mock.lastCall?.[1].body)).challenge;
+  vi.setSystemTime((now + 60) * 1000);
+  expect((await call("register", device, sender)).status).toBe(429);
+  expect((await call("register", device)).status).toBe(202);
+  const second = JSON.parse(String(outbound.mock.lastCall?.[1].body)).challenge;
+  expect((await call("confirm", { installation, challenge: first })).status).toBe(403);
+  vi.setSystemTime((now + 120) * 1000);
+  expect((await call("register", device)).status).toBe(429);
+  vi.setSystemTime((now + 300) * 1000);
+  expect((await call("confirm", { installation, challenge: second })).status).toBe(403);
+  expect((await call("register", device, sender)).status).toBe(202);
+});
+
+it("binds encrypted activity updates to the owner's token without retiring ordinary alerts on expiry", async () => {
+  const { call, enroll, outbound } = fixture();
+  const { installation, grant, event } = await enroll();
+  const channel = "l".repeat(43);
+  const token = "f".repeat(64);
+  const setup = { installation, grant, channel, token };
+  const update = { ...event, channel, phase: "update", ciphertext: "x".repeat(2790) };
+  expect((await call("activity", setup, sender)).status).toBe(403);
+  expect((await call("live", update, sender)).status).toBe(410);
+  expect((await call("activity", setup)).status).toBe(204);
+  expect((await call("live", update, owner)).status).toBe(403);
+  expect((await call("live", update, sender)).status).toBe(204);
+  const [url, init] = outbound.mock.lastCall!;
+  expect(url).toContain("/3/device/" + token);
+  const headers = new Headers(init.headers);
+  expect(headers.get("apns-push-type")).toBe("liveactivity");
+  expect(headers.get("apns-topic")).toBe("com.supaterm.mobile.preview.push-type.liveactivity");
+  expect(String(init.body).length).toBeLessThan(4096);
+  expect(JSON.parse(String(init.body))).toEqual({
+    aps: {
+      timestamp: now,
+      event: "update",
+      "content-state": { ciphertext: update.ciphertext, eventId: event.eventId },
+      "stale-date": now + 600,
+    },
+  });
+  outbound.mockResolvedValueOnce(new Response(null, { status: 410 }));
+  expect(
+    (await call("live", { ...update, eventId: "z".repeat(43), phase: "end" }, sender)).status,
+  ).toBe(410);
+  expect((await call("live", update, sender)).status).toBe(410);
+  expect((await call("send", event, sender)).status).toBe(204);
+  expect(outbound.mock.lastCall?.[0]).toContain(device.token);
+});
+
+it("retries against the replacement when an old activity token expires in flight", async () => {
+  const { call, enroll, outbound } = fixture();
+  const { installation, grant, event } = await enroll();
+  const channel = "l".repeat(43);
+  const token = "f".repeat(64);
+  const replacement = "a".repeat(64);
+  const setup = { installation, grant, channel, token };
+  const update = { ...event, channel, phase: "update" };
+  expect((await call("activity", setup)).status).toBe(204);
+  outbound.mockImplementationOnce(async () => {
+    expect((await call("activity", { ...setup, token: replacement })).status).toBe(204);
+    return new Response(null, { status: 410 });
+  });
+  expect((await call("live", update, sender)).status).toBe(409);
+  expect((await call("live", update, sender)).status).toBe(204);
+  expect(outbound.mock.lastCall?.[0]).toContain(replacement);
+});
+it("deduplicates Android ongoing updates separately and stops them when the device opts out", async () => {
+  const { call, enroll, outbound } = fixture();
+  const { installation, grant, event } = await enroll({ platform: "android", token: sender });
+  const channel = "l".repeat(43);
+  expect((await call("activity", { installation, grant, channel })).status).toBe(204);
+  const update = { ...event, channel, phase: "update" };
+  expect((await call("live", update, sender)).status).toBe(204);
+  const { message } = JSON.parse(String(outbound.mock.lastCall?.[1].body));
+  expect(message.data).toEqual({ eventId: event.eventId, ciphertext, phase: "update", channel });
+  expect(message.notification).toBeUndefined();
+  expect((await call("activity", { installation, grant, channel: null })).status).toBe(204);
+  expect((await call("live", update, sender)).status).toBe(410);
+  expect((await call("send", event, sender)).status).toBe(204);
+});

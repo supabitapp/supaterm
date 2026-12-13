@@ -1,0 +1,37 @@
+{
+  "$schema": "https://raw.githubusercontent.com/cloudflare/workers-sdk/main/packages/wrangler/config-schema.json",
+  "account_id": "0590e876aba1d68fc6c82a657092da2d",
+  "compatibility_date": "2026-10-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "name": "supaterm-push-staging",
+  "main": "index.ts",
+  "vars": { "APP_ID": "com.supaterm.mobile.preview", "APNS_ENVIRONMENT": "production" },
+  "durable_objects": {
+    "bindings": [
+      { "name": "PHONES", "class_name": "PushInstallation" },
+      { "name": "TOKENS", "class_name": "PushProviderTokens" }
+    ]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["PushInstallation", "PushProviderTokens"] }],
+  "ratelimits": [
+    { "name": "REQUESTS", "namespace_id": "1003", "simple": { "limit": 120, "period": 60 } },
+    { "name": "ENROLLMENTS", "namespace_id": "1004", "simple": { "limit": 8, "period": 60 } }
+  ],
+  "env": {
+    "production": {
+      "name": "supaterm-push",
+      "vars": { "APP_ID": "com.supaterm.mobile", "APNS_ENVIRONMENT": "production" },
+      "durable_objects": {
+        "bindings": [
+          { "name": "PHONES", "class_name": "PushInstallation" },
+          { "name": "TOKENS", "class_name": "PushProviderTokens" }
+        ]
+      },
+      "ratelimits": [
+        { "name": "REQUESTS", "namespace_id": "1005", "simple": { "limit": 120, "period": 60 } },
+        { "name": "ENROLLMENTS", "namespace_id": "1006", "simple": { "limit": 8, "period": 60 } }
+      ]
+    }
+  }
+}
