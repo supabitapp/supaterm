@@ -79,25 +79,31 @@ function LiveActivity({ id, keyId }: { id: EnvironmentId; keyId: string }) {
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- bind a rotating OS activity token to the connected environment
   useEffect(() => {
     if (working === null && Platform.OS === "ios") return;
-    let latest: Promise<void> | undefined;
-    let retried = false;
+    let latest: ReturnType<typeof refreshActivity> | undefined;
+    let retrySpent = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const sync = () => {
       clearTimeout(timer);
       const attempt = refreshActivity(id, working === true);
       latest = attempt;
-      void attempt.catch(() => {
-        logDiagnostic("push.activity");
-        if (attempt === latest && !retried) {
-          retried = true;
-          timer = setTimeout(sync, 15_000);
-        }
-      });
+      void attempt.then(
+        (result) => {
+          if (attempt === latest && result === "bound") retrySpent = false;
+        },
+        () => {
+          logDiagnostic("push.activity");
+          if (attempt !== latest || retrySpent) return;
+          timer = setTimeout(() => {
+            retrySpent = true;
+            sync();
+          }, 15_000);
+        },
+      );
     };
     sync();
     const app = AppState.addEventListener("change", (state) => {
       if (state === "active") {
-        retried = false;
+        retrySpent = false;
         sync();
       }
     });

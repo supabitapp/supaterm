@@ -129,15 +129,15 @@ export interface SubscriptionStore {
   save: (id: EnvironmentId, value: Subscription | null) => Promise<void>;
 }
 
-let reconciliation = Promise.resolve();
-export function withSubscriptions(work: (store: SubscriptionStore) => Promise<void>) {
+let reconciliation: Promise<unknown> = Promise.resolve();
+export function withSubscriptions<T>(work: (store: SubscriptionStore) => Promise<T>) {
   const result = reconciliation.then(async () => {
     const { doc, revision } = await transact(async (doc) => ({ doc, revision: generation }));
     const entries = new Map(doc.subscriptions.map(({ id, value }) => [id, value]));
     const ensureCurrent = () => {
       if (generation !== revision) throw new Error("Notification preferences changed");
     };
-    await work({
+    return work({
       owner: doc.owner,
       installations: doc.installations ?? [],
       rememberInstallation: (installation) =>

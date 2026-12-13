@@ -384,6 +384,7 @@ export const refreshActivity = (id: EnvironmentId, working: boolean) =>
         publicKey: pushPublicKey(decodeBase64(record.secret)),
         channel,
       });
+      return "bound" as const;
     } catch (cause) {
       if (newCard || !appAtomRegistry.get(pushPreferences)?.live)
         await native.setActivity(record.keyId, null);
