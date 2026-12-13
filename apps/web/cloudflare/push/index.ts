@@ -29,6 +29,9 @@ interface Limiter {
 }
 
 const maxDeliveryAge = 300;
+const clockSkew = 30;
+const challengeLifetime = 300;
+const challengeRetry = 60;
 const registrationLifetime = 90 * 86400;
 
 type Operation =
@@ -140,6 +143,7 @@ interface Pending {
   device: Device;
   owner: string;
   proof: string;
+  retryAt: number;
   expiresAt: number;
 }
 interface Registration {
@@ -153,7 +157,7 @@ type Delivery = { key: string; expiresAt: number; state: "inflight" | "accepted"
 interface History {
   events: Delivery[];
   window: number;
-  attempts: number;
+  attempts: Record<string, number>;
 }
 interface Records {
   pending: Pending;
@@ -167,6 +171,7 @@ interface PhoneStorage {
     delete(key: keyof Records): void;
   };
   setAlarm(time: number): Promise<void>;
+  deleteAll(): Promise<void>;
 }
 
 function nowSeconds() {
@@ -215,6 +220,7 @@ export class PushInstallation {
       history && history.window + 60 > nowSeconds() ? history.window + 60 : Infinity,
     );
     if (Number.isFinite(deadline)) await this.storage.setAlarm(deadline * 1000);
+    else await this.storage.deleteAll();
   }
 
   async fetch(request: Request): Promise<Response> {
@@ -233,6 +239,11 @@ export class PushInstallation {
     }
   }
 
+  private canChallenge(owner: string) {
+    const pending = this.live("pending");
+    return !pending || (pending.owner === owner && nowSeconds() >= pending.retryAt);
+  }
+
   private async register(owner: string, installation: string, device: Device) {
     const { kv } = this.storage;
     const active = this.live("registration");
@@ -241,17 +252,23 @@ export class PushInstallation {
       await this.scheduleCleanup();
       return Response.json({ installation });
     }
-    if (this.live("pending")) return status(429);
+    if (!this.canChallenge(owner)) return status(429);
     const challenge = base64url(crypto.getRandomValues(new Uint8Array(32)));
     const proof = await digest(challenge);
     const push = await prepareDelivery(this.env, device);
     if (!push) return status(503);
-    if (this.live("pending")) return status(429);
+    if (!this.canChallenge(owner)) return status(429);
     if (this.live("registration")?.generation !== active?.generation) return status(409);
-    const expiresAt = nowSeconds() + 300;
-    kv.put("pending", { device, owner, proof, expiresAt });
+    const previous = this.live("pending");
+    const expiresAt = previous?.expiresAt ?? nowSeconds() + challengeLifetime;
+    const retryAt = previous ? expiresAt : nowSeconds() + challengeRetry;
+    kv.put("pending", { device, owner, proof, expiresAt, retryAt });
     const [result] = await Promise.all([push({ challenge }, expiresAt), this.scheduleCleanup()]);
-    if (result !== "accepted" && this.live("pending")?.proof === proof) kv.delete("pending");
+    if (result !== "accepted" && this.live("pending")?.proof === proof) {
+      if (previous) kv.put("pending", previous);
+      else kv.delete("pending");
+      await this.scheduleCleanup();
+    }
     return result === "accepted"
       ? Response.json({ installation }, { status: 202 })
       : status(deliveryStatus[result]);
@@ -259,6 +276,8 @@ export class PushInstallation {
 
   private async confirm(owner: string, challenge: string) {
     const proof = await digest(challenge);
+    const active = this.live("registration");
+    if (active?.owner === owner && active.generation === proof) return status(204);
     const pending = this.live("pending");
     if (!pending || pending.owner !== owner || pending.proof !== proof) return status(403);
     const { kv } = this.storage;
@@ -275,14 +294,16 @@ export class PushInstallation {
     return status(204);
   }
 
-  private manage(owner: string, op: Extract<Operation, { type: "grant" | "revoke" | "remove" }>) {
+  private async manage(
+    owner: string,
+    op: Extract<Operation, { type: "grant" | "revoke" | "remove" }>,
+  ) {
     const active = this.live("registration");
     if (!active || active.owner !== owner) return status(403);
     const { kv } = this.storage;
     switch (op.type) {
       case "remove":
-        this.retire();
-        kv.delete("pending");
+        await this.storage.deleteAll();
         return status(204);
       case "grant":
         if (!active.grants.includes(op.grant)) {
@@ -298,20 +319,22 @@ export class PushInstallation {
     return status(204);
   }
 
-  private claim(key: string, expiresAt: number) {
+  private claim(sender: string, key: string, expiresAt: number) {
     const { kv } = this.storage;
     const now = nowSeconds();
-    if (expiresAt <= now || expiresAt > now + maxDeliveryAge) return status(400);
-    const history = kv.get("history") ?? { events: [], window: now, attempts: 0 };
+    if (expiresAt <= now) return status(400);
+    const history: History = kv.get("history") ?? { events: [], window: now, attempts: {} };
     history.events = history.events.filter((event) => event.expiresAt > now);
     const prior = history.events.find((event) => event.key === key);
     if (prior) return status(prior.state === "accepted" ? 204 : 409);
     if (now >= history.window + 60) {
       history.window = now;
-      history.attempts = 0;
+      history.attempts = {};
     }
-    if (history.attempts >= 30) return status(429);
-    history.attempts++;
+    const attempts = history.attempts[sender] ?? 0;
+    const total = Object.values(history.attempts).reduce((sum, count) => sum + count, 0);
+    if (attempts >= 20 || total >= 30) return status(429);
+    history.attempts[sender] = attempts + 1;
     const lease = Math.min(now + 30, expiresAt);
     history.events.push({ key, expiresAt: lease, state: "inflight" });
     kv.put("history", history);
@@ -321,29 +344,34 @@ export class PushInstallation {
   private async send(sender: string, op: Extract<Operation, { type: "send" }>) {
     const active = this.live("registration");
     if (!active?.grants.includes(sender)) return status(403);
+    const now = nowSeconds();
+    if (op.expiresAt <= now || op.expiresAt > now + maxDeliveryAge + clockSkew) return status(400);
+    const expiresAt = Math.min(op.expiresAt, now + maxDeliveryAge);
     const push = await prepareDelivery(this.env, active.device);
     if (!push) return status(503);
     const current = this.live("registration");
     if (current?.generation !== active.generation || !current.grants.includes(sender))
       return status(403);
     const key = sender + ":" + op.eventId;
-    const lease = this.claim(key, op.expiresAt);
+    const lease = this.claim(sender, key, expiresAt);
     if (lease instanceof Response) return lease;
     const [result] = await Promise.all([
-      push({ eventId: op.eventId, ciphertext: op.ciphertext }, op.expiresAt),
+      push({ eventId: op.eventId, ciphertext: op.ciphertext }, expiresAt),
       this.scheduleCleanup(),
     ]);
     const latest = this.live("registration");
     if (latest?.generation !== active.generation) return status(403);
-    if (result === "unregistered") this.retire();
-    else {
+    if (result === "unregistered") {
+      this.retire();
+      await this.scheduleCleanup();
+    } else {
       const { kv } = this.storage;
       const history = kv.get("history");
       const event = history?.events.find((entry) => entry.key === key && entry.expiresAt === lease);
       if (history && event) {
         if (result === "accepted") {
           event.state = "accepted";
-          event.expiresAt = op.expiresAt;
+          event.expiresAt = expiresAt;
         } else history.events = history.events.filter((entry) => entry !== event);
         kv.put("history", history);
       }

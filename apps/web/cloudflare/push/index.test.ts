@@ -24,6 +24,7 @@ function fixture() {
       delete: (key: string) => records.delete(key),
     },
     setAlarm: async () => {},
+    deleteAll: async () => records.clear(),
   };
   const issuer = { fetch: async () => new Response("test-bearer") };
   const providers = {
@@ -91,12 +92,14 @@ it("requires both the manager secret and the device challenge before issuing gra
   const response = await call("register", device);
   const { installation, challenge: exposed } = await response.json();
   expect(exposed).toBeUndefined();
-  const { challenge } = JSON.parse(String(outbound.mock.lastCall?.[1].body));
+  const { challenge, aps } = JSON.parse(String(outbound.mock.lastCall?.[1].body));
+  expect(aps).toEqual({ "content-available": 1 });
+  expect((await call("register", device)).status).toBe(429);
   expect((await call("confirm", { installation, challenge }, sender)).status).toBe(403);
   expect((await call("confirm", { installation, challenge: sender })).status).toBe(403);
   expect((await call("grant", { installation, grant: sender })).status).toBe(403);
   expect((await call("confirm", { installation, challenge })).status).toBe(204);
-  expect((await call("confirm", { installation, challenge })).status).toBe(403);
+  expect((await call("confirm", { installation, challenge })).status).toBe(204);
 });
 
 it("forwards only the encrypted envelope and stops retries after revocation", async () => {
@@ -104,7 +107,12 @@ it("forwards only the encrypted envelope and stops retries after revocation", as
   const { installation, grant, event } = await enroll();
   expect((await call("send", event, owner)).status).toBe(403);
   expect((await call("send", { ...event, expiresAt: 0 }, sender)).status).toBe(400);
-  expect((await call("send", { ...event, title: "private" }, sender)).status).toBe(204);
+  expect(
+    (await call("send", { ...event, expiresAt: now + 301, title: "private" }, sender)).status,
+  ).toBe(204);
+  const headers = new Headers(outbound.mock.lastCall?.[1].headers);
+  expect(headers.get("apns-expiration")).toBe(String(now + 300));
+  expect(headers.get("apns-collapse-id")).toBe(event.eventId);
   expect((await call("send", event, sender)).status).toBe(204);
   expect(outbound).toHaveBeenCalledTimes(2);
   expect(JSON.parse(String(outbound.mock.lastCall?.[1].body))).toEqual({
@@ -212,4 +220,20 @@ it("shares an APNs bearer until the signing window expires", async () => {
   expect(await issue()).toBe(first);
   vi.setSystemTime((now + 45 * 60) * 1000);
   expect(await issue()).not.toBe(first);
+});
+
+it("allows one replacement challenge without extending the enrollment window", async () => {
+  const { call, outbound } = fixture();
+  const { installation } = await (await call("register", device)).json();
+  const first = JSON.parse(String(outbound.mock.lastCall?.[1].body)).challenge;
+  vi.setSystemTime((now + 60) * 1000);
+  expect((await call("register", device, sender)).status).toBe(429);
+  expect((await call("register", device)).status).toBe(202);
+  const second = JSON.parse(String(outbound.mock.lastCall?.[1].body)).challenge;
+  expect((await call("confirm", { installation, challenge: first })).status).toBe(403);
+  vi.setSystemTime((now + 120) * 1000);
+  expect((await call("register", device)).status).toBe(429);
+  vi.setSystemTime((now + 300) * 1000);
+  expect((await call("confirm", { installation, challenge: second })).status).toBe(403);
+  expect((await call("register", device, sender)).status).toBe(202);
 });

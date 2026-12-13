@@ -23,7 +23,7 @@ interface Credentials {
 }
 
 export interface ProviderEnv extends Credentials {
-  TOKENS: { getByName(name: string): { fetch(url: string): Promise<Response> } };
+  TOKENS: { getByName(name: string): { fetch(url: string, init: RequestInit): Promise<Response> } };
 }
 
 const encoder = new TextEncoder();
@@ -85,7 +85,11 @@ function encodePart(value: object) {
   return base64url(encoder.encode(JSON.stringify(value)));
 }
 
-async function sign(pem: string, header: { alg: "ES256" | "RS256"; kid?: string }, claims: object) {
+async function sign(
+  pem: string,
+  header: { alg: "ES256"; kid: string } | { alg: "RS256"; typ: "JWT" },
+  claims: object,
+) {
   const bytes = Uint8Array.from(atob(pem.replace(/-----[^-]+-----|\s/g, "")), (c) =>
     c.charCodeAt(0),
   );
@@ -118,7 +122,7 @@ async function issueBearer(provider: Provider, now: number): Promise<Bearer> {
   const aud = "https://oauth2.googleapis.com/token";
   const assertion = await sign(
     provider.key,
-    { alg: "RS256" },
+    { alg: "RS256", typ: "JWT" },
     {
       iss: provider.email,
       scope: "https://www.googleapis.com/auth/firebase.messaging",
@@ -152,6 +156,7 @@ interface TokenState {
 }
 
 export class PushProviderTokens {
+  private retryAfter = 0;
   constructor(
     private readonly state: TokenState,
     private readonly env: Credentials,
@@ -165,12 +170,14 @@ export class PushProviderTokens {
     return this.state.blockConcurrencyWhile(async () => {
       try {
         const now = Math.floor(Date.now() / 1000);
+        if (Date.now() < this.retryAfter) return new Response(null, { status: 503 });
         const cached = await this.state.storage.get(platform);
         if (cached && cached.expiresAt > now) return new Response(cached.value);
         const token = await issueBearer(provider, now);
         await this.state.storage.put(platform, token);
         return new Response(token.value);
       } catch {
+        this.retryAfter = Date.now() + 5000;
         return new Response(null, { status: 503 });
       }
     });
@@ -181,7 +188,9 @@ export async function prepareDelivery(env: ProviderEnv, device: Device) {
   const provider = providerFor(env, device.platform);
   if (!provider) return;
   const issuer = env.TOKENS.getByName(await digest(JSON.stringify(provider)));
-  const response = await issuer.fetch("https://internal/" + provider.platform);
+  const response = await issuer.fetch("https://internal/" + provider.platform, {
+    signal: AbortSignal.timeout(8000),
+  });
   if (!response.ok) return;
   const bearer = await response.text();
 
@@ -190,23 +199,30 @@ export async function prepareDelivery(env: ProviderEnv, device: Device) {
     if (ttl <= 0) return "invalid";
     const headers = new Headers({
       "content-type": "application/json",
-      authorization: "Bearer " + bearer,
+      authorization: (provider.platform === "ios" ? "bearer " : "Bearer ") + bearer,
     });
     let url: string;
     let body: string;
     if (provider.platform === "ios") {
       url = "https://" + provider.host + "/3/device/" + device.token;
       headers.set("apns-topic", provider.topic);
-      headers.set("apns-push-type", "alert");
       headers.set("apns-expiration", String(expiresAt));
-      body = JSON.stringify({
-        aps: {
-          alert: { title: "Supaterm", body: "You have an update" },
-          "mutable-content": 1,
-          sound: "default",
-        },
-        ...data,
-      });
+      if ("challenge" in data) {
+        headers.set("apns-push-type", "background");
+        headers.set("apns-priority", "5");
+        body = JSON.stringify({ aps: { "content-available": 1 }, ...data });
+      } else {
+        headers.set("apns-push-type", "alert");
+        headers.set("apns-collapse-id", data.eventId);
+        body = JSON.stringify({
+          aps: {
+            alert: { title: "Supaterm", body: "You have an update" },
+            "mutable-content": 1,
+            sound: "default",
+          },
+          ...data,
+        });
+      }
     } else {
       url =
         "https://fcm.googleapis.com/v1/projects/" +
@@ -217,7 +233,7 @@ export async function prepareDelivery(env: ProviderEnv, device: Device) {
           token: device.token,
           data,
           android: {
-            priority: "HIGH",
+            priority: "challenge" in data ? "NORMAL" : "HIGH",
             ttl: ttl + "s",
             restricted_package_name: provider.packageName,
           },

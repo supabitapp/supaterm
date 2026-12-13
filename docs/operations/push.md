@@ -10,14 +10,14 @@ From the repository root, use an authenticated Wrangler session with access to t
 
 ```sh
 config=apps/web/cloudflare/push/wrangler.json
-wrangler deploy --config "$config"
+vp dlx wrangler@4.147.0 deploy --config "$config"
 curl -i https://supaterm-push-staging.pino.workers.dev/health
 ```
 
-A 204 confirms liveness only. Enrollment returns 503 for each platform until its credentials are configured. Use `wrangler secret put NAME --config "$config"` with the following secret names. Supply values through stdin. Keep the preview app ID, signing profile and provider project aligned.
+A 204 confirms liveness only. Enrollment returns 503 for each platform until its credentials are configured. Use `vp dlx wrangler@4.147.0 secret put NAME --config "$config"` with the following secret names. Supply values through stdin. Keep the preview app ID, signing profile and provider project aligned.
 
-- For iOS, set `APNS_TEAM_ID`, `APNS_KEY_ID` and `APNS_KEY` (the entire PKCS#8 PEM). The preview distribution profile uses the production APNs endpoint. For development-signed builds use a separate Worker and sandbox APNs.
-- For Android, set `FCM_SERVICE_ACCOUNT` to the service account JSON with permission to send to the preview Firebase project. Enable the FCM HTTP v1 API.
+- For iOS, set `APNS_TEAM_ID`, `APNS_KEY_ID` and `APNS_KEY` (the entire PKCS#8 PEM for a key restricted to the preview topic). The preview distribution profile uses the production APNs endpoint. For development-signed builds use a separate Worker and sandbox APNs.
+- For Android, set `FCM_SERVICE_ACCOUNT` to the service account JSON with only the permission to send to the preview Firebase project. Enable the FCM HTTP v1 API.
 
 Before enabling clients, confirm enrollment and delivery on a signed preview device for each configured platform. Check the generic iOS fallback and background decryption, then revoke the sender and verify that new sends return 403. Removing a platform's credentials disables its sends. Replacing credentials selects a fresh provider token cache.
 
@@ -25,7 +25,7 @@ Before enabling clients, confirm enrollment and delivery on a signed preview dev
 
 Use JSON POST requests under `/v1/` with a content length of at most 4096 bytes and an `Authorization: Bearer …` header. Generate independent random 32-byte secrets and event IDs encoded as unpadded base64url. Only the phone holds the management secret.
 
-1. Call `register` with `platform` (`ios` or `android`) and the native `token`. A 202 returns an `installation`. Obtain the challenge from the delivered push and call `confirm` with `installation` and `challenge` within five minutes using the same management secret. Confirmation replaces earlier grants. Re-registering as the active owner returns 200 and renews the 90-day registration.
+1. Call `register` with `platform` (`ios` or `android`) and the native `token`. A 202 returns an `installation`. Obtain the challenge from the delivered push and call `confirm` with `installation` and `challenge` within five minutes using the same management secret. The iOS enrollment push is silent and requires the remote notifications background mode. If the challenge is lost, retry registration once with the same management secret after one minute. The original five-minute deadline still applies. Confirming a new challenge replaces earlier grants. Repeating the same confirmation is safe. Re-registering as the active owner returns 200 and renews the 90-day registration.
 2. For each paired environment generate a separate sender secret. Call `grant` with `installation` and `grant`, the unpadded base64url SHA-256 digest of the UTF-8 string `send:` followed by the encoded sender secret. Transfer the installation and sender secret to that environment over the authenticated pairing channel. Keep encryption keys independent of these credentials.
-3. Call `send` with the sender bearer and `installation`, `eventId`, `ciphertext` (40–3500 base64url characters) and `expiresAt` (Unix seconds, up to five minutes ahead). A 204 indicates provider acceptance or a duplicate. Delivery is best effort. Retry 409 (in flight), 429 or 503 with backoff using the same event ID and deadline. A 410 retires the registration. A 502 means the provider rejected gateway credentials or permissions. Check the sender configuration before retrying. The phone must also deduplicate events and reject expired or unauthenticated content.
+3. Call `send` with the sender bearer and `installation`, `eventId`, `ciphertext` (40–3500 base64url characters) and `expiresAt` (Unix seconds, up to five minutes ahead). The gateway tolerates up to 30 seconds of positive clock skew and caps delivery at five minutes. A 204 indicates provider acceptance or a duplicate. Delivery is best effort. The gateway allows 20 attempts per sender and 30 per installation per minute. Retry 409 (in flight), 429 or 503 with backoff using the same event ID and deadline. A 410 retires the registration. A 502 means the provider rejected gateway credentials or permissions. Check the sender configuration before retrying. The phone must also deduplicate events and reject expired or unauthenticated content.
 4. Use the management bearer to `revoke` a grant with the same fields as `grant`, or `remove` the installation with `installation` alone. Remove the old installation when the device token rotates and enroll the replacement.
