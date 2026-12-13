@@ -2,6 +2,7 @@ import { managedCapabilityDenial } from "@supaterm/client-runtime/contract-label
 import {
   AuthAccessReadScope,
   AuthAccessWriteScope,
+  AuthOrchestrationReadScope,
   type AuthEnvironmentScope,
   type EnvironmentId,
   type ServerConfig,
@@ -105,6 +106,23 @@ export function WelcomePhone({
               <li>
                 <PhonePairing environmentId={environmentId} config={config} scopes={scopes} />
               </li>
+              {config.mobilePush && scopes.includes(AuthOrchestrationReadScope) ? (
+                <li>
+                  <a
+                    href={`${WEBSITE_URL}/docs/mobile-notifications`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-foreground underline underline-offset-2"
+                  >
+                    <T>Get alerts and live updates (optional)</T>
+                  </a>
+                  <div>
+                    <T>
+                      On your phone, open Settings → Notifications and turn on Device notifications.
+                    </T>
+                  </div>
+                </li>
+              ) : null}
             </ol>
           </div>
         </CollapsiblePanel>
