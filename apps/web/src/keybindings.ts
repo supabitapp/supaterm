@@ -580,6 +580,19 @@ export function isTerminalFindShortcut(
     : event.ctrlKey && event.shiftKey && !event.metaKey;
 }
 
+export function findStepFromShortcut(
+  event: ShortcutEventLike,
+  platform = navigator.platform,
+): 1 | -1 | null {
+  if (event.type !== undefined && event.type !== "keydown") return null;
+  if (event.altKey || !resolveEventKeys(event).has("g")) return null;
+  const mod = isMacPlatform(platform)
+    ? event.metaKey && !event.ctrlKey
+    : event.ctrlKey && !event.metaKey;
+  if (!mod) return null;
+  return event.shiftKey ? -1 : 1;
+}
+
 export function terminalDeleteShortcutData(
   event: ShortcutEventLike,
   platform = navigator.platform,

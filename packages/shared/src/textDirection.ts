@@ -55,6 +55,13 @@ export function textDirection(text: string): TextDirection | undefined {
   );
 }
 
+export const POP_DIRECTIONAL_ISOLATE = "\u2069";
+
+export function textDirectionIsolate(text: string): string {
+  const direction = textDirection(text);
+  return direction === "rtl" ? "\u2067" : direction === "ltr" ? "\u2066" : "\u2068";
+}
+
 const MARKDOWN_CODE_OR_URL =
   /(`{3,}|~{3,})[\s\S]*?(?:\1|$)|(`{1,2})(?!`)[\s\S]*?(?<!`)\2(?!`)|<https?:\/\/[^\s<>]+>|https?:\/\/\S+/gi;
 

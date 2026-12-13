@@ -1,3 +1,8 @@
+import {
+  recordCodexSteers,
+  type CodexSteerState,
+  type CodexSteerUpdate,
+} from "./CodexSteerReceipts.ts";
 import { pipe } from "effect/Function";
 import * as DocumentText from "../../provider/DocumentText.ts";
 import { brokenRuntimeError } from "../../provider/providerCompatibility.ts";
@@ -35,6 +40,7 @@ import {
   codexMessageResetAt,
   codexTimeZone,
   codexUsageLimitResetAt,
+  activeCodexUsageLimit,
   type CodexRateLimitSnapshot,
 } from "../../provider/codexUsageLimits.ts";
 import {
@@ -133,6 +139,7 @@ import * as PortScanner from "../../preview/PortScanner.ts";
 import { getCodexServiceTierOptionValue } from "../../codexModelOptions.ts";
 import { ServerConfig } from "../../config.ts";
 import { expandHomePath } from "@supaterm/provider-core/server/pathExpansion";
+import { codexAudioExtensions, isCodexAudio } from "../../provider/CodexAudio.ts";
 import { buildCodexAdditionalContext } from "../../provider/CodexDeveloperInstructions.ts";
 import {
   describeMcpElicitation,
@@ -1575,23 +1582,13 @@ function failureResetAt(
   // Sharing caps have no reset timestamp in the ordinary Codex allowance snapshot.
   if (classifyCodexManagedError(failure.code)?.usageLimit) return null;
   return (
-    codexUsageLimitResetAt(snapshot) ??
+    activeCodexUsageLimit(snapshot, text?.failedAt)?.resetAt ??
     (text === undefined ? null : codexMessageResetAt(failure.message, text.failedAt, text.zone))
   );
 }
 
-type CodexSteerUpdate = Extract<
-  ProviderAdapter.ProviderAdapterV2Event,
-  { readonly type: "steer.updated" }
->;
-
-interface ActiveCodexTurnContext {
+interface ActiveCodexTurnContext extends CodexSteerState {
   promptPending?: boolean;
-  /**
-   * Steers Codex acknowledged but has not recorded, by the client id sent with each.
-   * Stop can drop one after the acknowledgement, so only its user message item proves delivery.
-   */
-  pendingSteers?: Map<string, CodexSteerUpdate>;
   hookStopReason?: string;
   appliedServiceTier?: string;
   turnRetryAttempts?: Partial<Record<"capacity" | "lateInterrupt", number>>;
@@ -1602,6 +1599,7 @@ interface ActiveCodexTurnContext {
   recoveredProviderRetries?: number;
   retriedFinalAnswers?: Map<string, "awaiting-replacement" | "superseded">;
   latestProviderFailure?: {
+    readonly needsQuotaCheck?: boolean;
     readonly nativeMessage: string;
     readonly nativeCode: string | null;
     readonly errorInfo?: CodexErrorInfo | null;
@@ -2472,6 +2470,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
         const threadsAwaitingContextRestore = yield* Ref.make(new Set<string>());
         // Codex 0.171 began keeping additionalContext in the compacted history; restoring it there duplicates it.
         let compactionKeepsAdditionalContext = false;
+        let supportsRestartSteerReceipts = false;
         // Older Codex drops client developer messages during compaction but only resends additionalContext
         // when it changes. Restore after turn/completed: items injected mid-turn make the turn sample again.
         const restoreAdditionalContext = Effect.fn("CodexAdapterV2.restoreAdditionalContext")(
@@ -2564,9 +2563,11 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
               );
             const version = userAgent && /\/(\S+)/u.exec(userAgent)?.[1];
             const parsedVersion = version ? parseSemver(version) : null;
-            if (parsedVersion)
+            if (parsedVersion) {
               compactionKeepsAdditionalContext =
                 parsedVersion.major > 0 || parsedVersion.minor >= 171;
+              supportsRestartSteerReceipts = parsedVersion.major > 0 || parsedVersion.minor >= 166;
+            }
             const advisory =
               version && adapterOptions.compatibility
                 ? yield* adapterOptions.compatibility(version)
@@ -2917,16 +2918,13 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
         const emitProviderEvent = (event: ProviderAdapter.ProviderAdapterV2Event) =>
           Queue.offer(events, event).pipe(Effect.asVoid);
 
-        // A steer left pending when its turn ends was never read; the orchestrator sends it next.
         const markSteerRecorded = (
           context: ActiveCodexTurnContext,
           clientId: string | null | undefined,
-        ) => {
-          const steer = clientId == null ? undefined : context.pendingSteers?.get(clientId);
-          if (clientId == null || steer === undefined) return Effect.void;
-          context.pendingSteers?.delete(clientId);
-          return emitProviderEvent({ ...steer, status: "completed", atPromptStart: true });
-        };
+        ) =>
+          Effect.forEach(recordCodexSteers(context, clientId), emitProviderEvent, {
+            discard: true,
+          });
 
         // Every Codex thread shares this session, so a phase names the one thread it describes.
         // Once a turn opens Codex may answer without its servers, so only a thread still
@@ -4469,18 +4467,11 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
           },
         );
 
-        const wavBytes = Effect.fn("CodexAdapterV2.wavBytes")(
-          function* (path: string) {
+        const nativeAudioBytes = Effect.fn("CodexAdapterV2.nativeAudioBytes")(
+          function* (path: string, extension: string) {
             const file = yield* fileSystem.open(path);
             const size = Number((yield* file.stat).size);
-            if (size <= 44) return 0;
-            const header = yield* file.readAlloc(12);
-            if (Option.isNone(header) || header.value.length < 12) return 0;
-            const bytes = Buffer.from(header.value);
-            if (bytes.toString("latin1", 0, 4) !== "RIFF" || bytes.toString("latin1", 8) !== "WAVE")
-              return 0;
-            const length = bytes.readUInt32LE(4);
-            return length === 0xffffffff || length + 8 <= size ? size : 0;
+            return (yield* isCodexAudio(file, extension, size)) ? size : 0;
           },
           Effect.scoped,
           Effect.orElseSucceed(() => 0),
@@ -4514,8 +4505,9 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
               inputItems.push(yield* resolveCodexAttachment(attachment));
               continue;
             }
-            if (attachment.type !== "file" || attachmentFileExtension(attachment.name) !== ".wav")
-              continue;
+            if (attachment.type !== "file") continue;
+            const extension = attachmentFileExtension(attachment.name);
+            if (!codexAudioExtensions.has(extension)) continue;
             sendAudio ??=
               adapterOptions.models !== undefined &&
               (yield* adapterOptions.models).some(
@@ -4527,7 +4519,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
               attachment,
             });
             if (path === null) continue;
-            const size = yield* wavBytes(path);
+            const size = yield* nativeAudioBytes(path, extension);
             if (size === 0) continue;
             audioBytes += size;
             inputItems.push({ type: "localAudio", path });
@@ -7444,18 +7436,34 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
           context: ActiveCodexTurnContext,
           event: CodexRootTerminalEvent,
         ) {
-          const current =
-            event.status === "failed" && event.failure.class === "usage_limit"
-              ? {
-                  ...event,
-                  failure: {
-                    ...event.failure,
-                    resetAt:
-                      event.failure.resetAt ??
-                      failureResetAt(event.failure, yield* Ref.get(rateLimitSnapshot)),
-                  },
-                }
-              : event;
+          let current = event;
+          if (event.status === "failed" && context.latestProviderFailure?.needsQuotaCheck) {
+            const limit = activeCodexUsageLimit(
+              yield* Ref.get(rateLimitSnapshot),
+              yield* DateTime.now,
+            );
+            current = {
+              ...event,
+              failure: limit
+                ? { ...event.failure, class: "usage_limit", resetAt: limit.resetAt }
+                : makeProviderFailure({
+                    class: "provider_error",
+                    code: event.failure.code,
+                    message: `The provider rate-limited the request and the retry timed out.\n${event.failure.message}`,
+                    retryable: false,
+                  }),
+            };
+          } else if (event.status === "failed" && event.failure.class === "usage_limit") {
+            current = {
+              ...event,
+              failure: {
+                ...event.failure,
+                resetAt:
+                  event.failure.resetAt ??
+                  failureResetAt(event.failure, yield* Ref.get(rateLimitSnapshot)),
+              },
+            };
+          }
           yield* emitProviderEvent(current);
           if (current.status === "failed" && current.failure.class === "usage_limit") {
             const item = makeProviderFailureTurnItem({
@@ -7480,13 +7488,20 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
           context: ActiveCodexTurnContext,
           event: CodexRootTerminalEvent,
         ) {
-          const awaitsReset =
-            event.status === "failed" &&
-            event.failure.class === "usage_limit" &&
-            event.failure.resetAt == null &&
+          let awaitsReset = false;
+          if (event.status === "failed" && context.latestProviderFailure?.needsQuotaCheck) {
+            const limit = activeCodexUsageLimit(
+              yield* Ref.get(rateLimitSnapshot),
+              yield* DateTime.now,
+            );
+            awaitsReset = limit?.resetAt == null;
+          } else if (event.status === "failed" && event.failure.class === "usage_limit") {
             // The account read only reports the ordinary allowance, never a sharing cap's reset.
-            !classifyCodexManagedError(event.failure.code)?.usageLimit &&
-            codexUsageLimitResetAt(yield* Ref.get(rateLimitSnapshot)) === null;
+            awaitsReset =
+              event.failure.resetAt == null &&
+              !classifyCodexManagedError(event.failure.code)?.usageLimit &&
+              codexUsageLimitResetAt(yield* Ref.get(rateLimitSnapshot)) === null;
+          }
           if (!awaitsReset) yield* publishRootTerminal(context, event);
           const continued = continuedRuns.get(context.providerTurnId) ?? [context];
           if (event.status !== "completed") {
@@ -8181,6 +8196,12 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
           function* (context: ActiveCodexTurnContext, state: ActiveCodexProviderRetry) {
             // Both retry notices and replacement turns keep the original deadline.
             yield* Effect.sleep(retryRemainingMs(state, yield* DateTime.now));
+            const generic429 =
+              state.failure.class === "transport_error" &&
+              state.failure.code === state.nativeCode &&
+              codexErrorHttpStatus(state.errorInfo) === 429;
+            const quotaMessage =
+              generic429 && /\byou['’]ve hit your usage limit\b/i.test(state.failure.message);
             const interrupt = yield* finalizeCodexTurn({
               context,
               nativeTurnId: context.nativeTurnId,
@@ -8191,12 +8212,11 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                 failure: {
                   nativeMessage: state.nativeMessage,
                   nativeCode: state.nativeCode,
+                  needsQuotaCheck: generic429 && !quotaMessage,
                   failure: {
                     ...state.failure,
                     retryable: false,
-                    ...(codexErrorHttpStatus(state.errorInfo) === 429
-                      ? { class: "usage_limit" }
-                      : {}),
+                    ...(quotaMessage ? { class: "usage_limit" } : {}),
                   },
                 },
               },
@@ -8820,7 +8840,13 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
             pendingTurn.hasPrompt = input.length > 0;
             pendingTurn.startSent = true;
             const started = yield* client
-              .request("turn/start", { ...turnStartParams, input })
+              .request("turn/start", {
+                ...turnStartParams,
+                input,
+                ...(turnInput.message.carriedSteerMessageIds === undefined || input.length === 0
+                  ? {}
+                  : { clientUserMessageId: turnInput.message.messageId }),
+              })
               .pipe(withAppServerDeadline("turn/start"));
             const previousTurn =
               previousTurns.get(started.turn.id) ??
@@ -9569,6 +9595,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
               }
             }),
           resumeTurn: (input) => runtime.startTurn(ProviderAdapter.resumeTurnInput(input)),
+          supportsRestartSteerReceipts: () => supportsRestartSteerReceipts,
           startTurn: (turnInput) => {
             const continuation =
               turnInput.restartContinuationOfRunId !== undefined || turnInput.resume === true;

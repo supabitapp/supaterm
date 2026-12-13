@@ -9,6 +9,11 @@ import * as Path from "effect/Path";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Scope from "effect/Scope";
+import * as Schema from "effect/Schema";
+import { msg } from "gt-i18n";
+import { m } from "../i18n/messages.ts";
+import * as ElectronDialog from "../electron/ElectronDialog.ts";
+import { isExecutableFileWithNode } from "@supaterm/shared/shell";
 
 import { codexAuthDeliveryUrl, readCodexAuthHandoff } from "@supaterm/shared/codexAuthHandoff";
 import { receiveCodexAuthCallback, CodexAuthCallbackError } from "./CodexAuthCallback.ts";
@@ -26,10 +31,18 @@ import * as DesktopOpenEvents from "./DesktopOpenEvents.ts";
 export class DesktopDeepLinks extends Context.Service<
   DesktopDeepLinks,
   {
-    readonly configure: Effect.Effect<
+    readonly configure: (options?: {
+      readonly relaunch?: (
+        reason: string,
+        execPath: string,
+        reportFailure: Effect.Effect<void>,
+      ) => Effect.Effect<void>;
+      readonly awaitLanguageReady?: Effect.Effect<void>;
+    }) => Effect.Effect<
       void,
       never,
       | ElectronApp.ElectronApp
+      | ElectronDialog.ElectronDialog
       | ElectronWindow.ElectronWindow
       | DesktopWebLinks.DesktopWebLinks
       | Scope.Scope
@@ -37,6 +50,13 @@ export class DesktopDeepLinks extends Context.Service<
     >;
   }
 >()("@supaterm/desktop/app/DesktopDeepLinks") {}
+
+const decodeLaunchInstanceMetadata = Schema.decodeUnknownOption(
+  Schema.Struct({
+    stageLabel: Schema.NullOr(Schema.Literal("Nightly")),
+    execPath: Schema.String,
+  }),
+);
 
 /** @public */
 export const make = Effect.gen(function* () {
@@ -46,7 +66,12 @@ export const make = Effect.gen(function* () {
 
   yield* electronApp.setPath("userData", DesktopUserData.userDataPath(environment));
 
-  const isPrimaryInstance = yield* electronApp.requestSingleInstanceLock;
+  const execPath =
+    environment.platform === "linux" && Option.isSome(environment.appImagePath)
+      ? environment.appImagePath.value
+      : yield* HostProcess.ExecutablePath;
+  const { baseName, stageLabel } = environment.branding;
+  const isPrimaryInstance = yield* electronApp.requestSingleInstanceLock({ stageLabel, execPath });
   if (isPrimaryInstance) {
     yield* electronApp.setAsDefaultProtocolClient(
       ElectronProtocol.getDesktopScheme(environment.isDevelopment),
@@ -67,12 +92,82 @@ export const make = Effect.gen(function* () {
   }
 
   return DesktopDeepLinks.of({
-    configure: Effect.gen(function* () {
+    configure: Effect.fn("desktop.deepLinks.configure")(function* (options) {
+      const electronDialog = yield* ElectronDialog.ElectronDialog;
       const electronApp = yield* ElectronApp.ElectronApp;
       const electronWindow = yield* ElectronWindow.ElectronWindow;
       const webLinks = yield* DesktopWebLinks.DesktopWebLinks;
       const context = yield* Effect.context<ElectronWindow.ElectronWindow>();
       const runPromise = Effect.runPromiseWith(context);
+
+      let channelSwitchPromptOpen = false;
+
+      const promptChannelSwitch = (additionalData: unknown) => {
+        const incoming = decodeLaunchInstanceMetadata(additionalData);
+        if (
+          environment.isDevelopment ||
+          Option.isNone(incoming) ||
+          incoming.value.stageLabel === stageLabel ||
+          !environment.path.isAbsolute(incoming.value.execPath)
+        )
+          return false;
+        if (channelSwitchPromptOpen) return true;
+        channelSwitchPromptOpen = true;
+        const requestedApp = `${baseName} (${incoming.value.stageLabel ?? "Stable"})`;
+        const runningApp = `${baseName} (${stageLabel ?? "Stable"})`;
+        const targetExecPath = incoming.value.execPath;
+        let switching = false;
+        void runPromise(
+          Effect.gen(function* () {
+            yield* electronApp.whenReady;
+            if (options?.awaitLanguageReady) yield* options.awaitLanguageReady;
+            const mainWindow = yield* electronWindow.currentMainOrFirst;
+            if (Option.isSome(mainWindow)) yield* electronWindow.reveal(mainWindow.value);
+            const { response } = yield* electronDialog.showMessageBox(
+              {
+                type: "question",
+                message: m(msg`Switch to ${{ requestedApp }}?`),
+                detail: m(
+                  msg`Switching will close ${{ runningApp }}. Commands in local terminals will stop, and running agents may be interrupted.`,
+                ),
+                buttons: [m(msg`Switch to ${{ requestedApp }}`), m(msg("Cancel"))],
+                defaultId: 1,
+                cancelId: 1,
+              },
+              Option.getOrUndefined(mainWindow),
+            );
+            if (response !== 0 || !options?.relaunch) return;
+            const cannotSwitch = m(msg`Can't switch to ${{ requestedApp }}`);
+            if (!(yield* Effect.promise(() => isExecutableFileWithNode(targetExecPath)))) {
+              return yield* electronDialog.showErrorBox(
+                cannotSwitch,
+                m(msg("Check that the app is still installed and you have permission to open it.")),
+              );
+            }
+            switching = true;
+            yield* options.relaunch(
+              `switch channel to ${requestedApp}`,
+              targetExecPath,
+              electronDialog.showErrorBox(
+                cannotSwitch,
+                m(
+                  msg`${{ runningApp }} will close after this message. Open ${{ requestedApp }} yourself to continue.`,
+                ),
+              ),
+            );
+          }).pipe(
+            Effect.catchCause((cause) =>
+              Effect.logWarning("Could not prompt to switch desktop channel", cause),
+            ),
+            Effect.ensuring(
+              Effect.sync(() => {
+                if (!switching) channelSwitchPromptOpen = false;
+              }),
+            ),
+          ),
+        );
+        return true;
+      };
 
       const startProviderAuthHandoff = (value: string | undefined) => {
         if (!value) return false;
@@ -135,6 +230,7 @@ export const make = Effect.gen(function* () {
         if (startProviderAuthHandoff(value) || openAppLink(value)) continue;
         openWebLink(value);
       }
+      const appSchemePrefix = `${ElectronProtocol.getDesktopScheme(environment.isDevelopment)}://`;
       const openEvents = yield* DesktopOpenEvents.DesktopOpenEvents;
       yield* openEvents.subscribe((event) => {
         if (event.type === "url") {
@@ -162,6 +258,10 @@ export const make = Effect.gen(function* () {
           )
         )
           return;
+        const hasAppSchemeUrl = event.argv.some((value) =>
+          value.toLowerCase().startsWith(appSchemePrefix),
+        );
+        if (!hasAppSchemeUrl && promptChannelSwitch(event.additionalData)) return;
         void runPromise(
           Effect.gen(function* () {
             const mainWindow = yield* electronWindow.currentMainOrFirst;
@@ -169,7 +269,7 @@ export const make = Effect.gen(function* () {
           }),
         );
       });
-    }).pipe(Effect.withSpan("desktop.deepLinks.configure")),
+    }),
   });
 });
 

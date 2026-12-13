@@ -1,6 +1,7 @@
 import { act, fakeTimers, render, stubGlobal, type Screen } from "../../../test/render";
 import { EnvironmentId, ThreadId } from "@supaterm/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
+import { pauseMediaRequest } from "../../../test/pauseMediaRequest";
 import { page, userEvent } from "vite-plus/test/browser";
 import "~/index.css";
 
@@ -341,6 +342,23 @@ describe("large text preview recovery", () => {
       URL.revokeObjectURL(changed);
     }
   });
+});
+
+it("cancels a sent video's pending download when its preview closes", async () => {
+  await using request = await pauseMediaRequest("/pending-attachment.mp4");
+  refresh.mockReset().mockResolvedValue("/pending-attachment.mp4");
+  await using screen = await render(
+    <AttachmentFilePreview
+      name="clip.mp4"
+      mimeType="video/mp4"
+      sizeBytes={1_000_000}
+      asset={{ environmentId: EnvironmentId.make("test"), attachmentId: "clip" }}
+    />,
+  );
+  await request.started;
+  await screen.unmount();
+  expect(await request.canceled).toBe(true);
+  expect(request.count).toBe(1);
 });
 
 it("keeps an attachment URL when the parent passes a fresh asset object for the same attachment", async () => {

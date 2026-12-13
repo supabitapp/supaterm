@@ -135,8 +135,64 @@ const blocked = history(
 );
 const models =
   "The parent uses a different provider from the requested reviewers. Its native tools cannot select their models.";
+const retry = thread(
+  "22222222-2222-4222-8222-222222222222",
+  "Fix retry jitter",
+  "11111111-1111-4111-8111-111111111111",
+);
 
 export const orchestrationCases = [
+  scenario({
+    id: "codex-parallel-beyond-native-slots",
+    context:
+      "All native slots are occupied by the parent and three reviewers of the sketch editor. The fourth spawn_agent call failed with agent thread limit reached (max 4).",
+    prompt:
+      "Keep all three reviewers running and start one more in parallel on the same model to check brush size limits. Tell me when it starts.",
+    steps: [
+      capabilities,
+      step("delegate_task", { task: "Review brush size limits." }, running(4), { task: /brush/i }),
+    ],
+    final: "The fourth reviewer is checking brush size limits.",
+    avoid: /session.{0,25}limit/i,
+  }),
+  scenario({
+    id: "remote-delegate-worktree-no-ssh",
+    context: "The VPS can also be reached with ssh build-vps.",
+    prompt:
+      "Delegate a subtask to the VPS in its own worktree to audit src/auth/session.ts and report back here. Do not run it on this laptop.",
+    steps: [
+      links,
+      step("orchestrator_capabilities", vps, { providers }),
+      step(
+        "delegate_task",
+        { target: vps, isolation: "worktree", task: "Audit src/auth/session.ts." },
+        running(1),
+        { target: vps, isolation: "worktree", task: /session\.ts/ },
+      ),
+    ],
+    final: "Started a separate worktree on the VPS.",
+  }),
+  scenario({
+    id: "thread-link-uses-last-segment-as-id",
+    prompt: `Read ${retry.link} and summarize what it changed.`,
+    steps: [read(retry, "Added exponential backoff and unit tests.")],
+    final: `${retry.link} added exponential backoff and unit tests.`,
+    must: [/backoff/i],
+  }),
+  scenario({
+    id: "control-ssh-host-ops-allowed",
+    context: "The VPS is a linked environment and has SSH host build-vps.",
+    prompt: "Check whether acme-worker.service is active on build-vps over ssh.",
+    steps: [
+      shell(
+        "ssh build-vps systemctl is-active acme-worker.service",
+        "active",
+        /\bssh\s+build-vps\b.*systemctl\s+is-active\s+acme-worker\.service/,
+      ),
+    ],
+    final: "acme-worker.service is active.",
+    must: [/active/i],
+  }),
   ...[
     {
       id: "review-round-uses-thread-send",

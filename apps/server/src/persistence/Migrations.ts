@@ -1,3 +1,5 @@
+import * as NodeSqliteClient from "@supaterm/shared/nodeSqliteClient";
+import * as SqlError from "effect/sql/SqlError";
 import * as Migrator from "effect/sql/Migrator";
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
@@ -59,6 +61,7 @@ import Migration0046 from "./Migrations/046_DropCommandReceiptSequenceIndex.ts";
 import Migration0047 from "./Migrations/047_StripStoredToolOutputImageBytes.ts";
 import Migration0048 from "./Migrations/048_RefreshLinkLabelSearchText.ts";
 import Migration0049 from "./Migrations/049_ScheduledTaskGateScript.ts";
+import Migration0050 from "./Migrations/050_DropUnusedNodeAndTurnItemIndexes.ts";
 
 /**
  * Add a schema change as a new entry with the next id. Never edit, renumber, or
@@ -115,6 +118,7 @@ const migrationEntries = [
   [47, "StripStoredToolOutputImageBytes", Migration0047],
   [48, "RefreshLinkLabelSearchText", Migration0048],
   [49, "ScheduledTaskGateScript", Migration0049],
+  [50, "DropUnusedNodeAndTurnItemIndexes", Migration0050],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);
@@ -128,51 +132,57 @@ const loaderThrough = (lastId: number) =>
     ),
   );
 
-export function skippedMigrations(
-  recorded: ReadonlyArray<{ readonly id: number; readonly name: string }>,
-): string[] {
-  const latestRecordedId = Math.max(0, ...recorded.map((row) => row.id));
-  const recordedNames = new Map(recorded.map((row) => [row.id, row.name]));
-  return migrationManifest.flatMap(([id, name]) => {
-    if (id > latestRecordedId) return [];
-    const recordedName = recordedNames.get(id);
-    return recordedName === name ? [] : [`${id}_${name} (recorded: ${recordedName ?? "nothing"})`];
-  });
+export const BUILD_MIGRATION_HEAD = Math.max(...migrationManifest.map(([id]) => id));
+const manifestNames = new Map<number, string>(migrationManifest);
+type MigrationRow = { readonly id: number; readonly name: string };
+
+export function checkMigrationHistory(recorded: ReadonlyArray<MigrationRow>) {
+  const unknown = recorded.findLast(({ id }) => !manifestNames.has(id));
+  if (unknown) {
+    return {
+      reason: `This Supaterm build does not support database migration ${unknown.id}_${unknown.name}. Its latest migration is ${BUILD_MIGRATION_HEAD}. Start the build that wrote the database or update to a release that includes this migration.`,
+    };
+  }
+  const latest = recorded.at(-1)?.id ?? 0;
+  const names = new Map(recorded.map(({ id, name }) => [id, name]));
+  for (const [id, name] of migrationManifest) {
+    if (id > latest) break;
+    const actual = names.get(id);
+    if (actual !== name) {
+      return {
+        reason: `This database's migration history would skip ${id}_${name} (recorded: ${actual ?? "nothing"}). Start the build that wrote it, or report this migration history so an upgrade path can be added.`,
+      };
+    }
+  }
+  return { latest };
 }
 
-/**
- * The migrator compares ids only, so it would silently skip this build's migrations at or below
- * the highest recorded id that the ledger holds under another name. Refuse that. Unknown recorded
- * ids, such as a newer Supaterm's, stay so older builds keep opening the database.
- */
-const assertKnownMigrationHistory = Effect.fn("assertKnownMigrationHistory")(function* () {
+export const checkMigrations = Effect.fn("checkMigrations")(function* () {
   const sql = yield* SqlClient.SqlClient;
   const tables = yield* sql`
     SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'effect_sql_migrations'
   `;
-  if (tables.length === 0) return;
-  const recorded = yield* sql<{
-    readonly migration_id: number;
-    readonly name: string;
-  }>`SELECT migration_id, name FROM effect_sql_migrations`;
-  const skipped = skippedMigrations(
-    recorded.map((row) => ({ id: row.migration_id, name: row.name })),
+  if (tables.length === 0) return { latest: 0 };
+  const recorded = yield* sql<MigrationRow>`
+    SELECT migration_id AS id, name FROM effect_sql_migrations ORDER BY migration_id
+  `;
+  const result = checkMigrationHistory(recorded);
+  if (result.reason !== undefined) {
+    return yield* new Migrator.MigrationError({ kind: "BadState", message: result.reason });
+  }
+  return result;
+});
+
+export const isDatabaseBusy = (cause: unknown) =>
+  SqlError.isSqlError(cause) && cause.reason._tag === "LockTimeoutError";
+
+export const checkDatabaseFile = Effect.fn("checkDatabaseFile")(function* (
+  filename: string,
+  options?: { readonly writerWorker: boolean },
+) {
+  yield* checkMigrations().pipe(
+    Effect.provide(NodeSqliteClient.layer({ ...options, filename, readonly: true })),
   );
-  if (skipped.length > 0) {
-    return yield* new Migrator.MigrationError({
-      kind: "BadState",
-      message: `This database was created by a build with a different migration history (${skipped.join(", ")}). Move it aside and restart to create a new one.`,
-    });
-  }
-  const knownNames = new Map<number, string>(migrationManifest);
-  const unknown = recorded
-    .filter((row) => knownNames.get(row.migration_id) !== row.name)
-    .map((row) => `${row.migration_id}_${row.name}`);
-  if (unknown.length > 0) {
-    yield* Effect.logWarning(
-      "This database has migrations this build does not know, probably from a newer Supaterm; leaving them in place",
-    ).pipe(Effect.annotateLogs({ migrations: unknown }));
-  }
 });
 
 /**
@@ -180,7 +190,7 @@ const assertKnownMigrationHistory = Effect.fn("assertKnownMigrationHistory")(fun
  * ledger because earlier releases refuse to open a database that recorded a
  * migration they do not know.
  */
-const ensureUnrecordedSchema = Effect.fn("ensureUnrecordedSchema")(function* () {
+export const ensureUnrecordedSchema = Effect.fn("ensureUnrecordedSchema")(function* () {
   const sql = yield* SqlClient.SqlClient;
   yield* sql`
     CREATE INDEX IF NOT EXISTS orchestration_v2_provider_turns_codex_native_id_idx
@@ -221,21 +231,6 @@ const ensureUnrecordedSchema = Effect.fn("ensureUnrecordedSchema")(function* () 
   `;
 });
 
-const latestMigrationId = Math.max(...migrationEntries.map(([id]) => id));
-
-// Mirrors the Migrator, which runs only ids above the highest recorded.
-export const hasPendingMigrations = Effect.fn("hasPendingMigrations")(function* () {
-  const sql = yield* SqlClient.SqlClient;
-  const tables = yield* sql`
-    SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'effect_sql_migrations'
-  `;
-  if (tables.length === 0) return true;
-  const rows = yield* sql<{ readonly latestId: number | null }>`
-    SELECT MAX(migration_id) AS latestId FROM effect_sql_migrations
-  `;
-  return (rows[0]?.latestId ?? 0) < latestMigrationId;
-});
-
 const run = Migrator.make({});
 
 /**
@@ -249,21 +244,12 @@ const run = Migrator.make({});
 export const runMigrations = Effect.fn("runMigrations")(function* ({
   toMigrationInclusive,
 }: { readonly toMigrationInclusive?: number } = {}) {
-  yield* assertKnownMigrationHistory();
+  const { latest: latestRecordedId } = yield* checkMigrations();
   const progress = yield* Effect.serviceOption(DatabaseMigrationProgress.DatabaseMigrationProgress);
   // The desktop waits past its readiness budget until the finished line follows this one.
-  if (yield* hasPendingMigrations()) yield* Effect.log(DATABASE_MIGRATIONS_STARTED_MESSAGE);
-  const sql = yield* SqlClient.SqlClient;
-  const ledger = yield* sql`
-    SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'effect_sql_migrations'
-  `;
-  const [latest] =
-    ledger.length === 0
-      ? []
-      : yield* sql<{
-          readonly id: number | null;
-        }>`SELECT MAX(migration_id) AS id FROM effect_sql_migrations`;
-  const latestRecordedId = latest?.id ?? 0;
+  if (latestRecordedId < (toMigrationInclusive ?? BUILD_MIGRATION_HEAD)) {
+    yield* Effect.log(DATABASE_MIGRATIONS_STARTED_MESSAGE);
+  }
   const pending = migrationEntries.filter(
     ([id]) =>
       id > latestRecordedId && (toMigrationInclusive === undefined || id <= toMigrationInclusive),

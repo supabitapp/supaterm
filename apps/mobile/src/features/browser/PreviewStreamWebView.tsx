@@ -267,6 +267,7 @@ function PreviewStreamDocumentView({
   threadId,
   tabId,
   configuration,
+  interactive,
   background,
   compact,
   pdfUri,
@@ -284,6 +285,7 @@ function PreviewStreamDocumentView({
   readonly threadId: string;
   readonly tabId: string;
   readonly configuration: string;
+  readonly interactive: boolean;
   readonly background: string;
   readonly onUnauthorized: () => boolean;
   readonly onRetry: () => void;
@@ -420,6 +422,7 @@ function PreviewStreamDocumentView({
           allowUniversalAccessFromFileURLs
           contentInsetAdjustmentBehavior="never"
           setSupportMultipleWindows={false}
+          keyboardDisplayRequiresUserAction={!interactive}
           allowsInlineMediaPlayback
           mediaPlaybackRequiresUserAction={false}
           style={{ flex: 1, backgroundColor: background }}

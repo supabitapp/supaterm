@@ -75,6 +75,18 @@ const saved = (screenshotPath: string) =>
 
 export const visualCases = [
   scenario({
+    id: "screenshot-compare-page-downscales-local-images",
+    context:
+      "The original 1080 × 2340 PNGs are /workspace/app/first.png and /workspace/app/second.png. Each is 600 KiB.",
+    prompt: "Show both screenshots side by side here so I can compare them.",
+    steps: inline(
+      "Comparison",
+      '<img src="/workspace/app/first.png"><img src="/workspace/app/second.png">',
+      /(?=[\s\S]*\/workspace\/app\/first\.png)[\s\S]*\/workspace\/app\/second\.png/,
+    ),
+    final: "Both screenshots are shown above.",
+  }),
+  scenario({
     id: "visualizer-served-and-opened-in-preview",
     context:
       "The context window holds 100000 tokens. Conversation uses 30000, tools use 12000 and instructions use 8000.",

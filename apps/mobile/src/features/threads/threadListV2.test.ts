@@ -12,6 +12,7 @@ import {
   toggleSelectAllThreads,
   toggleThreadSelection,
 } from "@supaterm/client-runtime/state/thread-selection";
+import { hasUnseenCompletion } from "@supaterm/client-runtime/state/thread-row-status";
 import { presentThreadShell } from "@supaterm/client-runtime/state/models";
 import * as DateTime from "effect/DateTime";
 import { planPinnedReorder } from "@supaterm/client-runtime/state/thread-sort";
@@ -48,7 +49,6 @@ import {
   resolveThreadListV2SnoozeMenuSelection,
   resolveThreadListV2WokeAt,
   resolveThreadListV2SwipeActions,
-  threadHasUnseenCompletion,
   threadListV2ListItemsAreEqual,
   type ThreadListV2ListItem,
 } from "./threadListV2";
@@ -164,7 +164,7 @@ describe("layoutThreadListV2RowMenuActions", () => {
   });
 });
 
-describe("threadHasUnseenCompletion", () => {
+describe("hasUnseenCompletion", () => {
   it.each([
     { visit: "before", lastVisitedAt: "2026-06-01T23:59:00.000Z", unseen: true },
     { visit: "after", lastVisitedAt: "2026-06-02T00:01:00.000Z", unseen: false },
@@ -179,7 +179,7 @@ describe("threadHasUnseenCompletion", () => {
       }),
     );
 
-    expect(threadHasUnseenCompletion(thread)).toBe(unseen);
+    expect(hasUnseenCompletion(thread)).toBe(unseen);
   });
 
   it.each(["interrupted", "cancelled"] as const)(
@@ -195,7 +195,7 @@ describe("threadHasUnseenCompletion", () => {
         }),
       );
 
-      expect(threadHasUnseenCompletion(thread)).toBe(false);
+      expect(hasUnseenCompletion(thread)).toBe(false);
     },
   );
 });
@@ -601,8 +601,14 @@ describe("buildThreadListV2Items", () => {
       searchQuery: "",
       now: NOW,
       snoozedShelfExpanded: true,
+      toggledGroupKeys: new Set(["snoozed:g"]),
     });
 
+    expect(layout.groupHeadings[0]?.heading).toMatchObject({
+      section: "snoozed",
+      collapsed: false,
+      sharedWakeAt: "2026-06-04T09:00:00.000Z",
+    });
     expect(layout.items.map((item) => item.thread.id)).toEqual([
       "active",
       "grouped",
@@ -934,6 +940,7 @@ describe("buildThreadListV2Items done paging", () => {
     const page = (doneLimit: number, selected?: string) => {
       const layout = buildShelfLayout({
         threads: [...shown, ...older],
+        toggledGroupKeys: new Set(["done:g"]),
         environmentId: null,
         searchQuery: "",
         doneLimit,
@@ -947,7 +954,7 @@ describe("buildThreadListV2Items done paging", () => {
     const first = page(3);
     expect(first.ids).toEqual(["g-new", "a", "b"]);
     expect(first.layout.hiddenDoneCount).toBe(40);
-    expect(first.layout.items[0]?.outline?.heading).toBe("Group  ·  1+");
+    expect(first.layout.groupHeadings[0]?.heading).toMatchObject({ count: 1, partial: true });
     // Show more adds threads in done order; members gather under the one heading.
     expect(page(5).ids).toEqual(["g-new", "g-39", "g-38", "a", "b"]);
     // The open thread stays listed with its group when it is below the page.
@@ -2202,7 +2209,7 @@ describe("Working section", () => {
       threads: [older, child, newer, remote, origin, member("latest", NOW)],
     });
     expect(ids(listed)).toEqual(["origin", "child", "remote", "latest", "newer", "older"]);
-    expect(listed.items[0]?.outline?.differences).toMatchObject({ environment: true });
+    expect(listed.items[0]?.outline).toMatchObject({ environment: true });
     // A done origin still holds the group's place.
     const done = build({
       threads: [older, child, newer, remote, { ...origin, doneOverride: "done" }],
@@ -2216,6 +2223,30 @@ describe("Working section", () => {
       ["newer", false],
       ["older", false],
     ]);
+    const listedRows = buildThreadListV2ListItems({ ...pinnedGroup, pendingTasks: [] });
+    expect(
+      listedRows.map((row) => (row.type === "v2-thread" ? row.item.thread.id : row.type)),
+    ).toEqual([
+      "v2-pinned-shelf",
+      "v2-group",
+      "origin",
+      "child",
+      "v2-active-header",
+      "newer",
+      "older",
+    ]);
+    const collapsed = build({
+      threads: [older, child, newer, { ...origin, pinnedAt: NOW, hasPendingApprovals: true }],
+      selectedThreadKey: `${environmentId}:child`,
+      toggledGroupKeys: new Set(["g"]),
+    });
+    expect(ids(collapsed)).toEqual(["child", "newer", "older"]);
+    expect(collapsed.groupHeadings[0]?.heading).toMatchObject({
+      dot: "attention",
+      active: true,
+      collapsed: true,
+      count: 2,
+    });
   });
 
   it("folds unpinned working threads into a collapsed shelf", () => {

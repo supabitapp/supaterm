@@ -674,6 +674,11 @@ describe("DesktopBackendConfiguration", () => {
         Layer.provideMerge(
           layerEnvironment("/tmp/supaterm-wsl-isavailable", { platform: "win32" }),
         ),
+        Layer.provideMerge(
+          Layer.succeed(HostProcess.Environment, {
+            WINDIR: "/tmp/supaterm-wsl-isavailable/Windows",
+          }),
+        ),
         Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
       ),
     );

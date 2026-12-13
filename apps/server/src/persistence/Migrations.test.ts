@@ -17,7 +17,7 @@ import {
 } from "@supaterm/shared/databaseMigrationLog";
 import * as DatabaseMigrationProgress from "./DatabaseMigrationProgress.ts";
 
-import { migrationManifest, runMigrations } from "./Migrations.ts";
+import { BUILD_MIGRATION_HEAD, migrationManifest, runMigrations } from "./Migrations.ts";
 
 const createLedger = (rows: ReadonlyArray<readonly [number, string]>) =>
   Effect.gen(function* () {
@@ -194,7 +194,7 @@ describe("runMigrations", () => {
       const sql = yield* SqlClient.SqlClient;
       yield* createLedger([
         [1, "OrchestrationEvents"],
-        [60, "PullRequestReviewGuides"],
+        [30, "PullRequestReviewGuides"],
       ]);
 
       const exit = yield* Effect.exit(runMigrations());
@@ -219,11 +219,12 @@ describe("runMigrations", () => {
     }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
   );
 
-  it.effect("opens a database a newer Supaterm migrated past this build", () =>
+  it.effect("refuses newer migrations even when the known history matches", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       yield* runMigrations();
-      const nextId = Math.max(...migrationManifest.map(([id]) => id)) + 1;
+      assert.deepStrictEqual(yield* runMigrations({ toMigrationInclusive: 30 }), []);
+      const nextId = BUILD_MIGRATION_HEAD + 1;
       const newer = [
         [nextId, "ThreadFailureLookupIndex"],
         [nextId + 1, "FromANewerBuild"],
@@ -232,7 +233,9 @@ describe("runMigrations", () => {
         yield* sql`INSERT INTO effect_sql_migrations (migration_id, name) VALUES (${id}, ${name})`;
       }
 
-      assert.deepStrictEqual(yield* runMigrations(), []);
+      const failure = yield* Effect.flip(runMigrations());
+      assert.equal(failure._tag, "MigrationError");
+      assert.include(failure.message, `${nextId + 1}_FromANewerBuild`);
       assert.deepStrictEqual(yield* history, [...migrationManifest, ...newer]);
       assert.lengthOf(yield* failedErrorIndex, 1);
     }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),

@@ -60,12 +60,13 @@ import {
   UnlinkIcon,
   XIcon,
 } from "@supaterm/icons";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { msg, T, useGT, useLocale, useMessages, Var, plural, part, type Msg } from "gt-react";
 
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { supportsAppleSpeechLocale, useAppleSpeechLocales } from "../../speech/appleSpeech";
 import { cn } from "~/lib/utils";
+import { textDirection } from "~/textDirection";
 import {
   listAudioInputs,
   updateMicrophoneOrder,
@@ -432,6 +433,7 @@ function DictionaryEditor(props: {
       <div className="flex items-start gap-2">
         <div className="flex min-w-0 flex-1 [&_textarea]:min-h-0 [&_textarea]:placeholder-shown:whitespace-nowrap">
           <Textarea
+            dir="auto"
             value={termDraft}
             rows={1}
             maxLength={5_100}
@@ -463,14 +465,26 @@ function DictionaryEditor(props: {
               className="flex max-w-full flex-wrap items-center gap-1 rounded-md border border-border/60 bg-muted/30 py-0.5 ps-2 pe-0.5 text-xs @min-[24rem]/settings-row:flex-nowrap"
             >
               <span className="min-w-0 flex-1 wrap-anywhere @min-[24rem]/settings-row:flex-initial">
-                <span className="font-medium">{term}</span>
+                <bdi className="font-medium" dir={textDirection(term)}>
+                  {term}
+                </bdi>
                 {aliases.length > 0 ? (
-                  <span className="text-muted-foreground"> ← {aliases.join(", ")}</span>
+                  <span className="text-muted-foreground">
+                    {" "}
+                    ←{" "}
+                    {aliases.map((alias, index) => (
+                      <Fragment key={alias}>
+                        {index > 0 ? ", " : null}
+                        <bdi dir={textDirection(alias)}>{alias}</bdi>
+                      </Fragment>
+                    ))}
+                  </span>
                 ) : null}
               </span>
               {aliasDraft?.term === term ? (
                 <Input
                   autoFocus
+                  dir="auto"
                   value={aliasDraft.value}
                   maxLength={50}
                   aria-label={gt`Alias for ${{ term }}`}
@@ -1961,6 +1975,7 @@ export function VoiceSettingsPanel() {
               <div className="mt-3 pb-2">
                 <Textarea
                   aria-label={gt`Custom cleanup instructions`}
+                  dir="auto"
                   maxLength={10_000}
                   value={settings.speechPostProcessingPrompt.customInstructions}
                   onChange={(event) =>
@@ -1989,6 +2004,7 @@ export function VoiceSettingsPanel() {
                 maxLength={50}
                 placeholder="sorry"
                 aria-label={gt`Correction cue`}
+                dir="auto"
                 className="@min-[32rem]/settings-row:w-40"
                 onBlur={(event) => {
                   const next = event.target.value.trim();

@@ -5697,6 +5697,7 @@
   "4d258e6c91caf3af": "Não foi possível baixar o anexo. Verifique a conexão e tente novamente.",
   "9767cd85f2cdc1fd": "Não foi possível preparar o anexo para compartilhamento.",
   "351268d8c7a203d7": "Esta conexão não pode enviar anexos.",
+  "8f4c4946ba647529": ["O envio de '", ["name"], "' falhou (", ["status"], ")."],
   "35325225704f953e": "Tente novamente ou remova o anexo com falha",
   "730db67b8fa5c1ac": [["label"], " · indisponível"],
   "79da500ca91c35a5": ["Remova itens de contexto até restarem no máximo ", ["max"], "."],
@@ -9308,7 +9309,7 @@
   "dc07aa37cbf0c321": "Agrupamento de projetos",
   "7f4410b72f4ab572": ["Beta: ", ["feature"]],
   "2f50aa20dc2b1bf0": "Grupos de threads",
-  "9bf156d9488879ef": "Mantém threads relacionadas de uma máquina juntas na lista de threads, com threads de outros projetos e máquinas. Os agentes dela podem ler e alterar grupos. Cada máquina tem sua própria configuração. Crie e edite grupos na web ou no desktop.",
+  "4ae50f4e814f3569": "Mantém threads relacionadas de uma máquina juntas na lista de threads, com threads de outros projetos e máquinas. Os agentes dela podem ler e alterar grupos. Ative em cada máquina. Toque e segure uma thread para adicioná-la a um grupo, ou o título de um grupo para renomeá-lo ou desagrupá-lo.",
   "29a061fbe49d10e2": "Falha ao atualizar o projeto",
   "968bcc4426330d6d": "Esta conexão não pode mais alterá-lo.",
   "0a024541e6199e37": ["Falha ao atualizar \"", ["project"], "\""],
@@ -11268,6 +11269,31 @@
   ],
   "87a30d28cd3e9ce7": ["Recolhe as threads de ", ["label"], "."],
   "fdad9c6ebdb6cafa": ["Expande as threads de ", ["label"], "."],
+  "e383e5fef833243b": "Renomear grupo",
+  "016a8894ec3445da": "Desagrupar threads",
+  "47cd1f3aafc890ef": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["shown"], " thread"],
+        "other": [["shown"], " threads"]
+      }
+    ]
+  ],
+  "079c938b15263152": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["shown"], " thread com pull request"],
+        "other": [["shown"], " threads com pull request"]
+      }
+    ]
+  ],
+  "3e9a8eef15d24479": "Mostra as threads do grupo.",
+  "5de57696f3ecc2e5": "Oculta as threads do grupo.",
+  "0d3c18666db35887": ["Ações do grupo ", ["name"]],
   "6ffd4ba94efb4817": [
     [
       "count",
@@ -11288,6 +11314,11 @@
   "b7d0e73a3e333844": "Conclusão automática",
   "b342eb56e62beedd": "Seguir as configurações",
   "6713ce77e80095b8": "Nunca",
+  "e94e473de6830d10": "Grupo",
+  "f5abe37d221769d7": "Novo grupo…",
+  "78b96e6088c4cb45": "Remover do grupo",
+  "f5deed8066f7edd5": "Mover para o grupo",
+  "56b266bf0bdd0a1c": "Adicionar ao grupo",
   "48be2e3b88eaa9d1": "Selecionar",
   "675a7f43fe2f3eea": "Renomear",
   "be9c6f9e4e9bd781": "Transformar em projeto",
@@ -11394,6 +11425,23 @@
   "c090d9a671e29ce6": "Reconecte este ambiente para carregar a conversa.",
   "b93a0fc300745519": "Não foi possível sincronizar as mensagens",
   "31bba4f1e8eedc76": "Sincronizando mensagens…",
+  "a65290b28738cfdc": "Não foi possível atualizar o grupo",
+  "fd27cb192580730f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread não pôde ser atualizada"],
+        "other": [["count"], " threads não puderam ser atualizadas"]
+      }
+    ]
+  ],
+  "c2cb29128044e0d2": "Novo grupo",
+  "1055bdbfa8f7525f": "As threads de um grupo aparecem juntas, também entre projetos e máquinas.",
+  "1d712cbfb1c36bc6": "Nome do grupo",
+  "2cec26b48868bb17": "Criar",
+  "24f4b84c739c460f": ["Desagrupar ", ["name"], "?"],
+  "3399ff8d8652ca56": "As threads continuam nas listas atuais.",
   "41c31c6ea26aba37": "Organizar",
   "99176868269d7231": "Mais",
   "620e0edb4cd47d2a": [

@@ -4,6 +4,7 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Queue from "effect/Queue";
+import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as TestClock from "effect/testing/TestClock";
 import { vi } from "vite-plus/test";
@@ -149,11 +150,14 @@ describe("mobile background activity", () => {
     Effect.gen(function* () {
       setup();
       const entries = yield* SubscriptionRef.make(
-        new Map([[EnvironmentId.make("environment-reporter-test"), {}]]),
+        new Map([[EnvironmentId.make("environment-reporter-test"), { enabled: true }]]),
       );
+      const connection = yield* SubscriptionRef.make({ phase: "connected", generation: 1 });
       let calls = 0;
       const registry = EnvironmentRegistry.EnvironmentRegistry.of({
         entries,
+        state: () => SubscriptionRef.get(connection),
+        stateChanges: () => SubscriptionRef.changes(connection),
         run: () => {
           calls += 1;
           return Effect.void;
@@ -211,6 +215,14 @@ describe("mobile background activity", () => {
       changeAppState("unknown");
       yield* TestClock.adjust("30 seconds");
       expect(calls).toBe(6);
+
+      yield* SubscriptionRef.set(connection, { phase: "backoff", generation: 1 });
+      changeAppState("active");
+      yield* TestClock.adjust("25 seconds");
+      expect(calls).toBe(6);
+      yield* SubscriptionRef.set(connection, { phase: "connected", generation: 2 });
+      yield* TestClock.adjust("1 second");
+      expect(calls).toBe(7);
     }),
   );
   // The test clock never advances on its own, like Android's JS timers in the background.
@@ -220,8 +232,10 @@ describe("mobile background activity", () => {
       const sent = yield* Queue.unbounded<ClientActivityReportInput>();
       const registry = EnvironmentRegistry.EnvironmentRegistry.of({
         entries: yield* SubscriptionRef.make(
-          new Map([[EnvironmentId.make("environment-reporter-test"), {}]]),
+          new Map([[EnvironmentId.make("environment-reporter-test"), { enabled: true }]]),
         ),
+        state: () => Effect.succeed({ phase: "connected", generation: 1 }),
+        stateChanges: () => Stream.empty,
         // The mocked request records its input as the report builds the call it passes here.
         run: () => Queue.offer(sent, reports.at(-1)!),
       } as unknown as EnvironmentRegistry.EnvironmentRegistry["Service"]);

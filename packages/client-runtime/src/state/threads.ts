@@ -220,6 +220,22 @@ function matchesThreadSnapshot(
   );
 }
 
+function onlyOpenStatsChanged(
+  previous: EnvironmentThreadState,
+  items?: ReadonlyArray<OrchestrationV2ThreadStreamItem>,
+): boolean {
+  if (items === undefined || Option.isNone(previous.data)) return false;
+  const visitedAt = previous.data.value.thread.lastVisitedAt?.epochMilliseconds;
+  return items.every(
+    (item) =>
+      item.kind === "synchronized" ||
+      (item.kind === "event" &&
+        item.event.type === "thread.visit-recorded" &&
+        item.event.payload.opens !== undefined &&
+        item.event.payload.lastVisitedAt?.epochMilliseconds === visitedAt),
+  );
+}
+
 function cachedThreadState(value: EnvironmentThreadState): EnvironmentThreadState {
   return {
     ...value,
@@ -333,7 +349,11 @@ export const makeEnvironmentThreadState = Effect.fn("EnvironmentThreadState.make
   // Save only completed data/cursor updates. A canceled scope must not cache
   // a cursor whose event has not reached the data yet.
   const announceRequests = makeThreadRequestsResolvedAnnouncer(environmentId, threadId);
-  const remember = Effect.fnUntraced(function* (retention: "retain" | "recheck" = "retain") {
+  const resumedFromMemory = retained !== undefined;
+  const remember = Effect.fnUntraced(function* (
+    retention: "retain" | "recheck" = "retain",
+    items?: ReadonlyArray<OrchestrationV2ThreadStreamItem>,
+  ) {
     const current = yield* SubscriptionRef.get(state);
     const sequence = yield* SubscriptionRef.get(lastSequence);
     // Only a synchronized projection from the scope that owns the thread is
@@ -343,13 +363,15 @@ export const makeEnvironmentThreadState = Effect.fn("EnvironmentThreadState.make
     if (owns && current.status === "deleted") announceRequests([]);
     else if (owns && current.status === "live" && Option.isSome(current.data))
       announceRequests(current.data.value.runtimeRequests);
+    const projection = Option.getOrNull(current.data);
     committed = {
       state: current,
       sequence,
       acceptsBoundedSnapshots: yield* Ref.get(acceptsBoundedSocketSnapshots),
       persisted:
         committed.persisted &&
-        matchesThreadSnapshot(committed, Option.getOrNull(current.data), sequence, current.history),
+        (matchesThreadSnapshot(committed, projection, sequence, current.history) ||
+          (resumedFromMemory && onlyOpenStatsChanged(committed.state, items))),
     };
     if (resumeCache?.owner === owner) {
       resumeCache.snapshot =
@@ -953,7 +975,7 @@ export const makeEnvironmentThreadState = Effect.fn("EnvironmentThreadState.make
           attempt = undefined;
           yield* Ref.set(awaitingCompletion, true);
         }
-        yield* remember();
+        yield* remember("retain", items);
       }),
     );
   });

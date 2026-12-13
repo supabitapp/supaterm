@@ -617,7 +617,9 @@ function RightPanelEmptyState(props: {
                           key={profile.id}
                           onClick={() => props.onAddBrowserInProfile(profile.id)}
                         >
-                          <span className="min-w-0 truncate">{profile.name}</span>
+                          <span className="min-w-0 truncate" dir={textDirection(profile.name)}>
+                            {profile.name}
+                          </span>
                         </MenuItem>
                       ))}
                     </MenuPopup>
@@ -1179,6 +1181,8 @@ function RightPanelTab(
               />
             ) : surface.kind === "file" ? (
               surface.relativePath
+            ) : surface.kind === "linked-thread" ? (
+              <div dir={textDirection(title)}>{title}</div>
             ) : (
               title
             )
@@ -1799,7 +1803,12 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
                                   key={profile.id}
                                   onClick={() => props.onAddBrowserInProfile(profile.id)}
                                 >
-                                  <span className="min-w-0 truncate">{profile.name}</span>
+                                  <span
+                                    className="min-w-0 truncate"
+                                    dir={textDirection(profile.name)}
+                                  >
+                                    {profile.name}
+                                  </span>
                                 </MenuItem>
                               ))}
                             </MenuSubPopup>

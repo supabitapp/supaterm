@@ -673,10 +673,22 @@ it.layer(layerTest)("ThreadSearch across scripts and without the index", (it) =>
             [trust, true],
           ],
         );
+        const cyrillic = ThreadId.make("thread:cyrillic");
+        yield* Effect.forEach(
+          [
+            thread(cyrillic, project),
+            message(cyrillic, "cyrillic", "user", "Обновить ПОИСК ΟΔΥΣΣΕΑΣ"),
+          ],
+          projections.apply,
+          { discard: true },
+        );
         // Without the index (an SQLite build without FTS5 trigrams) search scans instead.
         yield* sql`DROP TABLE orchestration_v2_message_search`;
         assert.deepEqual(yield* threadIds("検索"), [threadId]);
         assert.deepEqual(yield* threadIds("fts"), [threadId]);
+        for (const query of ["обновить поиск", "οδυσσεας"]) {
+          assert.deepEqual(yield* threadIds(query), [cyrillic], query);
+        }
       }),
   );
 });

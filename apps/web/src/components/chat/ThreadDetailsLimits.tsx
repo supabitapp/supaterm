@@ -14,6 +14,8 @@ import {
   remainingPercent,
 } from "@supaterm/shared/usageLimits";
 import { useId, useState, type ReactNode } from "react";
+import { Link } from "@tanstack/react-router";
+import { readUsagePagePreferences, saveUsagePagePreferences } from "../usage/usagePagePreferences";
 
 import { usePrimarySettings } from "../../hooks/useSettings";
 import { useNowMinute } from "../../hooks/useNowMinute";
@@ -201,11 +203,14 @@ function UsageRow({
     <Tooltip>
       <TooltipTrigger
         render={
-          <div
-            tabIndex={0}
+          <Link
+            to="/usage"
+            onClick={() =>
+              saveUsagePagePreferences({ ...readUsagePagePreferences(), metric: "limits" })
+            }
             aria-label={gt`${{ label }}: ${{ value: value ?? gt`${{ left }}% left` }}`}
             aria-describedby={description.length > 0 ? descriptionId : undefined}
-            className="col-span-3 grid h-6 cursor-default grid-cols-subgrid items-center rounded-lg px-2.5 outline-none hover:bg-black/[0.035] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-popup-open:bg-black/[0.035] dark:hover:bg-white/[0.08] dark:data-popup-open:bg-white/[0.08]"
+            className="col-span-3 grid h-6 cursor-pointer grid-cols-subgrid items-center rounded-lg px-2.5 outline-none hover:bg-black/[0.035] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-popup-open:bg-black/[0.035] dark:hover:bg-white/[0.08] dark:data-popup-open:bg-white/[0.08]"
           />
         }
       >
@@ -251,7 +256,10 @@ function UsageRow({
       </TooltipTrigger>
       {/* Rows sit 8px inside the card; clear its edge instead of overlapping it. */}
       <TooltipPopup side="left" sideOffset={16}>
-        <div className="flex flex-col gap-0.5">{tooltip}</div>
+        <div className="flex flex-col gap-0.5">
+          {tooltip}
+          <span className="text-muted-foreground">{gt`Open usage`}</span>
+        </div>
       </TooltipPopup>
     </Tooltip>
   );

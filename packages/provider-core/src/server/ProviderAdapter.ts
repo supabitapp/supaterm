@@ -84,6 +84,7 @@ export const ProviderAdapterV2TurnMessage = Schema.Struct({
   creationSource: OrchestrationV2ConversationMessage.fields.creationSource,
   scheduledTaskId: OrchestrationV2ConversationMessage.fields.scheduledTaskId,
   senderThreadId: OrchestrationV2ConversationMessage.fields.senderThreadId,
+  carriedSteerMessageIds: Schema.optional(Schema.Array(MessageId)),
 });
 export type ProviderAdapterV2TurnMessage = typeof ProviderAdapterV2TurnMessage.Type;
 
@@ -135,7 +136,6 @@ export const ProviderAdapterV2Event = Schema.Union([
     driver: ProviderDriverKind,
     threadId: Schema.optional(ThreadId),
     providerTurn: OrchestrationV2ProviderTurn,
-    /** Questions the adapter keeps open after this turn ends; the rest of the turn's are dismissed. */
     retainedRuntimeRequestIds: Schema.optional(Schema.Array(RuntimeRequestId)),
   }),
   Schema.Struct({
@@ -769,7 +769,9 @@ export interface ProviderAdapterV2SessionRuntime {
    * provider threads receive independent copies of the process event stream.
    * Adapter runtimes may omit this and expose only their single-consumer event stream.
    */
-  readonly subscribeEvents?: Effect.Effect<ProviderAdapterV2EventSubscription>;
+  readonly subscribeEvents?: (
+    accept?: (event: ProviderAdapterV2Event) => boolean,
+  ) => Effect.Effect<ProviderAdapterV2EventSubscription>;
   readonly hasPendingBackgroundWork?: Effect.Effect<boolean>;
   /** Root-subscription probe; replacement checks opt in to subagents owned by the live process. */
   readonly hasPendingBackgroundWorkForThread?: (
@@ -857,6 +859,7 @@ export interface ProviderAdapterV2SessionRuntime {
   readonly discardPreparedCompaction?: (
     prepared: ProviderAdapterV2PreparedCompaction,
   ) => Effect.Effect<void>;
+  readonly supportsRestartSteerReceipts?: () => boolean;
   readonly steerTurn: (
     input: ProviderAdapterV2SteerInput,
   ) => Effect.Effect<void, ProviderAdapterV2Error>;

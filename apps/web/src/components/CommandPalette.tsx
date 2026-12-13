@@ -189,6 +189,7 @@ import {
   isExplicitRelativeProjectPath,
   isFilesystemBrowseQuery,
   isScratchProject,
+  isUnrepresentablePickedProjectPath,
   isUnsupportedWindowsProjectPath,
   resolveProjectPathForDispatch,
 } from "@supaterm/client-runtime/state/projects";
@@ -3489,7 +3490,31 @@ function OpenCommandPaletteDialog(props: {
     if (!pickedPath || folderSelectionIsStale()) {
       return;
     }
-    if (parseWslUncPath(pickedPath)) {
+    const wslPath = parseWslUncPath(pickedPath);
+    if (
+      isUnrepresentablePickedProjectPath(
+        wslPath?.linuxPath ?? pickedPath,
+        wslPath ? "Linux" : browseEnvironmentPlatform,
+      )
+    ) {
+      const description = gt`This folder's name ends in whitespace, which project paths cannot keep. Rename the folder, then choose it again.`;
+      if (workspaceFolder !== null) {
+        setWorkspaceFolderError(description);
+      } else {
+        toastManager.add(
+          stackedThreadToast({
+            type: "error",
+            title:
+              addProjectCloneFlow?.step === "confirm"
+                ? gt`Clone failed`
+                : gt`Failed to add project`,
+            description,
+          }),
+        );
+      }
+      return;
+    }
+    if (wslPath) {
       if (desktopWslState === null) {
         desktopWslState = (await window.desktopBridge?.getWslState().catch(() => null)) ?? null;
         if (folderSelectionIsStale()) return;

@@ -4,6 +4,7 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
+import { environmentTurnedOff } from "@supaterm/client-runtime/state/connections";
 import { threadAwaitsAdoption } from "@supaterm/client-runtime/state/peerLinks";
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shell";
 import { useGT } from "gt-react-native";
@@ -13,6 +14,7 @@ import { View } from "react-native";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
+import { environmentCatalog } from "../../connection/catalog";
 import { cn } from "../../lib/cn";
 import { useEnvironments } from "../../state/environments";
 import { useConnectLinkedEnvironment } from "../../state/linkedThread";
@@ -74,6 +76,7 @@ export function ThreadHandoffCard({ thread }: { readonly thread: EnvironmentThre
     threadHandoffEnvironment.adopt.permissionAtom(thread.environmentId),
   );
   const { presentationById } = useEnvironments();
+  const catalog = useAtomValue(environmentCatalog.catalogValueAtom);
   const [cancelling, setCancelling] = useState(false);
   const [dismissed, setDismissed] = useState<string | null>(null);
   const handoff = thread.handoff;
@@ -89,8 +92,9 @@ export function ThreadHandoffCard({ thread }: { readonly thread: EnvironmentThre
     title: thread.title,
   });
   const screenFocused = useIsFocused();
-  const follow = useEffectEvent((reachable: boolean, focused: boolean) => {
-    if (moved === null || !focused) return;
+  const turnedOff = moved !== null && environmentTurnedOff(catalog, moved.environmentId);
+  const follow = useEffectEvent((reachable: boolean, focused: boolean, off: boolean) => {
+    if (moved === null || !focused || off) return;
     if (reachable) {
       navigation.dispatch(
         StackActions.replace("Thread", {
@@ -106,8 +110,8 @@ export function ThreadHandoffCard({ thread }: { readonly thread: EnvironmentThre
   });
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- a move the server reports takes the screen to the thread it continues as, pairing over the network first
   useEffect(() => {
-    if (movedId !== undefined) follow(connectedThere, screenFocused);
-  }, [movedId, connectedThere, screenFocused]);
+    if (movedId !== undefined) follow(connectedThere, screenFocused, turnedOff);
+  }, [movedId, connectedThere, screenFocused, turnedOff]);
   if (handoff === null && threadAwaitsAdoption(thread)) {
     return <AdoptMovedThread thread={thread} canAdopt={canAdopt} />;
   }

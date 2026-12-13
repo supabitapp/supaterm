@@ -377,6 +377,13 @@ export function stepSteadyShells(
     put(input.environmentId, next);
   }
 
+  if (!waitingRows && !owed) {
+    for (const environmentId of ready) {
+      const shell = shells.get(environmentId);
+      if (shell?.mode === "waiting") put(environmentId, { ...shell, mode: "following" });
+    }
+  }
+
   let releaseAt = waitingRows ? releaseBy : null;
   let trailingAt = trailingBy;
   // The trailing update, or a request, ends the wait for what missed the last update.

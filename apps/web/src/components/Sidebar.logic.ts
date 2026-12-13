@@ -1,3 +1,4 @@
+import type { ThreadGroupSection } from "@supaterm/client-runtime/state/thread-groups";
 import type { EnvironmentId } from "@supaterm/contracts";
 import { scopeThreadRef, scopedThreadKey } from "@supaterm/client-runtime/environment";
 import { backgroundWorkHoldsCompletion } from "@supaterm/shared/orchestrationV2PendingBackgroundWork";
@@ -16,6 +17,7 @@ import {
 } from "@supaterm/contracts";
 import type { SidebarProjectSortOrder, SidebarThreadSortOrder } from "@supaterm/contracts/settings";
 import {
+  hasUnseenCompletion,
   isThreadRowConnectionStatus,
   resolveThreadRowShownStatus,
   resolveThreadRowStatus,
@@ -205,7 +207,7 @@ export const animateSidebarLayoutChanges: AnimateLayoutChanges = (args) =>
 // Dropping into the snoozed shelf is unsupported because snoozing needs a wake time, and Working
 // follows live status, so its rows only drag out as chat context.
 
-export type SidebarSection = "pinned" | "active" | "working" | "snoozed" | "done";
+export type SidebarSection = ThreadGroupSection;
 
 /** Resolve the shelf a visible thread belongs to. Snooze is temporary and
  * wins until its wake boundary; completion then wins over a stale pin. */
@@ -273,13 +275,6 @@ export function sidebarListItemId(item: SidebarListItem): string {
 /** The row id of a thread group's heading in one section. */
 export function threadGroupRowId(section: SidebarSection, groupId: string): string {
   return `thread-group:${section}:${groupId}`;
-}
-
-// Pinned, Active and Working cannot list one group apart, so they share its bare id and keep
-// collapse state across pin and unpin. Snoozed and Done fold on their own, so a parked shelf
-// never folds the group above the viewport.
-export function threadGroupCollapseKey(section: SidebarSection, groupId: string): string {
-  return section === "snoozed" || section === "done" ? threadGroupRowId(section, groupId) : groupId;
 }
 
 export function isSidebarGroupId(id: string): boolean {
@@ -1111,20 +1106,6 @@ export function useThreadJumpHintsVisible(
   );
 }
 
-export function hasUnseenCompletion(thread: ThreadStatusInput): boolean {
-  if (!thread.latestRun?.completedAt) return false;
-  if (thread.latestRun.status === "interrupted" || thread.latestRun.status === "cancelled") {
-    return false;
-  }
-  const completedAt = Date.parse(thread.latestRun.completedAt);
-  if (Number.isNaN(completedAt)) return false;
-  if (!thread.lastVisitedAt) return false;
-
-  const lastVisitedAt = Date.parse(thread.lastVisitedAt);
-  if (Number.isNaN(lastVisitedAt)) return true;
-  return completedAt > lastVisitedAt;
-}
-
 // A double-click dispatches a second `click` with `detail === 2` before `dblclick`; it must not
 // navigate, or double-click-to-rename would too. Keyboard activations have `detail === 0`.
 export function isTrailingDoubleClick(detail: number): boolean {
@@ -1272,27 +1253,6 @@ export function resolveAdjacentThreadId<T>(input: {
 
 export type SidebarThreadStatus = ThreadRowStatus | "preparing";
 
-export type ThreadGroupDot = "attention" | "failed" | "unread" | "working";
-
-/** The dot a collapsed thread group shows for what its hidden threads are doing. */
-export function resolveThreadGroupDot(
-  threads: ReadonlyArray<Parameters<typeof resolveSidebarRowStatus>[0] & ThreadStatusInput>,
-): ThreadGroupDot | null {
-  let hasFailed = false;
-  let hasUnread = false;
-  let hasWorking = false;
-  for (const thread of threads) {
-    const status = resolveSidebarRowStatus(thread);
-    if (status === "input" || status === "approval" || status === "limited") return "attention";
-    if (status === "failed") hasFailed = true;
-    else if (status === "ready" && hasUnseenCompletion(thread)) hasUnread = true;
-    else if (status === "working" || status === "preparing" || status === "waiting") {
-      hasWorking = true;
-    }
-  }
-  return hasFailed ? "failed" : hasUnread ? "unread" : hasWorking ? "working" : null;
-}
-
 export function shouldRecedeSidebarThread(input: {
   status: SidebarThreadStatus;
   isUnread: boolean;
@@ -1406,7 +1366,7 @@ export {
   sortWorkingThreadsBySend,
 } from "@supaterm/client-runtime/state/thread-inbox";
 
-export { pinOrderKeyBetween };
+export { hasUnseenCompletion, pinOrderKeyBetween };
 export { sortPinnedThreadsByOrderKey as sortPinnedThreadsForSidebar } from "@supaterm/client-runtime/state/thread-sort";
 
 export function pullRequestMatchesSearchQuery(

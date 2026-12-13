@@ -47,7 +47,9 @@ export function extractDistroFromUncPath(windowsPath: string): string | null {
 }
 
 export function wslUncPathToLinuxPath(windowsPath: string): string | null {
-  const match = /^\\\\(?:wsl\.localhost|wsl\$)\\([^\\]+)(?:\\(.*))?$/i.exec(windowsPath.trim());
+  const match = /^\\\\(?:wsl\.localhost|wsl\$)\\([^\\]+)(?:\\(.*))?$/i.exec(
+    windowsPath.trimStart(),
+  );
   if (!match) return null;
 
   const distro = match[1]!;

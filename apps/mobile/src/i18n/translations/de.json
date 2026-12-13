@@ -5749,6 +5749,7 @@
   "4d258e6c91caf3af": "Der Anhang konnte nicht heruntergeladen werden. Prüfe die Verbindung und versuch es erneut.",
   "9767cd85f2cdc1fd": "Der Anhang konnte nicht zum Teilen vorbereitet werden.",
   "351268d8c7a203d7": "Diese Verbindung kann keine Anhänge hochladen.",
+  "8f4c4946ba647529": ["Hochladen von '", ["name"], "' fehlgeschlagen (", ["status"], ")."],
   "35325225704f953e": "Fehlgeschlagenen Anhang erneut versuchen oder entfernen",
   "730db67b8fa5c1ac": [["label"], " · nicht verfügbar"],
   "79da500ca91c35a5": ["Entferne Kontextelemente, bis es höchstens ", ["max"], " sind."],
@@ -9313,7 +9314,7 @@
   "dc07aa37cbf0c321": "Projektgruppierung",
   "7f4410b72f4ab572": ["Beta: ", ["feature"]],
   "2f50aa20dc2b1bf0": "Thread-Gruppen",
-  "9bf156d9488879ef": "Hält zusammengehörige Threads eines Rechners in der Thread-Liste zusammen, auch mit Threads aus anderen Projekten und von anderen Rechnern. Seine Agenten können Gruppen lesen und ändern. Jeder Rechner hat eine eigene Einstellung. Gruppen erstellst und bearbeitest du im Web oder auf dem Desktop.",
+  "4ae50f4e814f3569": "Hält zusammengehörige Threads eines Rechners in der Thread-Liste zusammen, auch mit Threads aus anderen Projekten und von anderen Rechnern. Seine Agenten können Gruppen lesen und ändern. Schalte es für jeden Rechner ein. Drücke lange auf einen Thread, um ihn einer Gruppe hinzuzufügen, oder auf die Überschrift einer Gruppe, um sie umzubenennen oder aufzulösen.",
   "29a061fbe49d10e2": "Projekt konnte nicht aktualisiert werden",
   "968bcc4426330d6d": "Diese Verbindung kann es nicht mehr ändern.",
   "0a024541e6199e37": ["„", ["project"], "“ konnte nicht aktualisiert werden"],
@@ -11291,6 +11292,31 @@
   ],
   "87a30d28cd3e9ce7": ["Klappt die Threads von ", ["label"], " ein."],
   "fdad9c6ebdb6cafa": ["Klappt die Threads von ", ["label"], " aus."],
+  "e383e5fef833243b": "Gruppe umbenennen",
+  "016a8894ec3445da": "Gruppierung aufheben",
+  "47cd1f3aafc890ef": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["shown"], " Thread"],
+        "other": [["shown"], " Threads"]
+      }
+    ]
+  ],
+  "079c938b15263152": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["shown"], " Thread mit Pull Request"],
+        "other": [["shown"], " Threads mit Pull Request"]
+      }
+    ]
+  ],
+  "3e9a8eef15d24479": "Zeigt die Threads der Gruppe.",
+  "5de57696f3ecc2e5": "Blendet die Threads der Gruppe aus.",
+  "0d3c18666db35887": ["Gruppenaktionen für ", ["name"]],
   "6ffd4ba94efb4817": [
     [
       "count",
@@ -11311,6 +11337,11 @@
   "b7d0e73a3e333844": "Automatisches Erledigen",
   "b342eb56e62beedd": "Einstellungen folgen",
   "6713ce77e80095b8": "Nie",
+  "e94e473de6830d10": "Gruppe",
+  "f5abe37d221769d7": "Neue Gruppe…",
+  "78b96e6088c4cb45": "Aus Gruppe entfernen",
+  "f5deed8066f7edd5": "In Gruppe verschieben",
+  "56b266bf0bdd0a1c": "Zu Gruppe hinzufügen",
   "48be2e3b88eaa9d1": "Auswählen",
   "675a7f43fe2f3eea": "Umbenennen",
   "be9c6f9e4e9bd781": "In Projekt umwandeln",
@@ -11417,6 +11448,23 @@
   "c090d9a671e29ce6": "Verbinde diese Umgebung erneut, um die Unterhaltung zu laden.",
   "b93a0fc300745519": "Nachrichten konnten nicht synchronisiert werden",
   "31bba4f1e8eedc76": "Nachrichten werden synchronisiert…",
+  "a65290b28738cfdc": "Gruppe konnte nicht aktualisiert werden",
+  "fd27cb192580730f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Thread konnte nicht aktualisiert werden"],
+        "other": [["count"], " Threads konnten nicht aktualisiert werden"]
+      }
+    ]
+  ],
+  "c2cb29128044e0d2": "Neue Gruppe",
+  "1055bdbfa8f7525f": "Threads einer Gruppe stehen zusammen, auch über Projekte und Rechner hinweg.",
+  "1d712cbfb1c36bc6": "Gruppenname",
+  "2cec26b48868bb17": "Erstellen",
+  "24f4b84c739c460f": ["Gruppierung von ", ["name"], " aufheben?"],
+  "3399ff8d8652ca56": "Die Threads bleiben in ihren aktuellen Listen.",
   "41c31c6ea26aba37": "Organisieren",
   "99176868269d7231": "Mehr",
   "620e0edb4cd47d2a": [

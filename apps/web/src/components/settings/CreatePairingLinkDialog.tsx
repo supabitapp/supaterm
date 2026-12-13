@@ -246,6 +246,7 @@ export function CreatePairingLinkDialog({
               value={label}
               onChange={(event) => setLabel(event.target.value)}
               placeholder={gt`e.g. Living room iPad`}
+              dir="auto"
               disabled={pending}
               onKeyDown={(event) => {
                 if (event.key !== "Enter" || isImeComposing(event)) return;

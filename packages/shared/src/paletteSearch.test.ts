@@ -671,6 +671,24 @@ describe("lifecycle, automated-thread demotion, and project path helpers", () =>
         thread("Triage pinned", { activityAt: NOW - 2 * DAY, pinned: true }),
       ]),
     ).toEqual(["Triage pinned", "Triage active", "Triage older done", "Daily triage run"]);
+
+    expect(
+      rankTitles("math", [
+        thread("Math heavily opened done", {
+          activityAt: NOW - 2 * DAY,
+          done: true,
+          opens: { openedAt: NOW - DAY, score: 170, picks: [] },
+        }),
+        thread("Math lab design", {
+          activityAt: NOW,
+          opens: { openedAt: NOW, score: 3, picks: [] },
+        }),
+        thread("Math lab busy active", {
+          activityAt: NOW,
+          opens: { openedAt: NOW, score: 12, picks: [] },
+        }),
+      ]),
+    ).toEqual(["Math lab busy active", "Math lab design", "Math heavily opened done"]);
   });
 
   it("trims home directory prefixes from project search paths without leaking usernames or dropping middle folders", () => {

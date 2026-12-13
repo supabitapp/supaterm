@@ -2,6 +2,7 @@ import type { EnvironmentId, EnvironmentMachineKind } from "@supaterm/contracts"
 import { groupIconFallbacks } from "@supaterm/client-runtime/state/project-grouping";
 import { projectSearchPathTerm } from "@supaterm/shared/paletteSearch";
 
+import { textDirection } from "~/textDirection";
 import type { SidebarProjectSnapshot } from "../sidebarProjectGrouping";
 import {
   buildCommandPaletteProjectMetadata,
@@ -140,7 +141,9 @@ function ProjectLocationDescription(props: {
             className={COMMAND_PALETTE_META_ICON_CLASS}
           />
         ) : null}
-        <span className="truncate">{location.label}</span>
+        <span className="truncate" dir={textDirection(location.label)}>
+          {location.label}
+        </span>
       </span>
       <CommandPaletteMetaDot />
       <MiddleTruncate value={props.workspaceRoot} />

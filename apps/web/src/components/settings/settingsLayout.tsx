@@ -1,4 +1,5 @@
 import { SettingsGroup } from "./SettingsGroup";
+import { textDirection } from "../../textDirection";
 import { AuthSettingsWriteScope } from "@supaterm/contracts";
 import type { ServerSettings } from "@supaterm/contracts";
 import { usePrimaryEnvironmentId, usePrimaryEnvironment } from "../../state/environments";
@@ -229,8 +230,8 @@ export function SettingsSection({
   children,
   className,
   ...sectionProps
-}: ComponentPropsWithoutRef<"section"> & {
-  title: string;
+}: Omit<ComponentPropsWithoutRef<"section">, "title"> & {
+  title: ReactNode;
   hideTitle?: boolean;
   icon?: ReactNode;
 
@@ -260,7 +261,9 @@ export function SettingsSection({
           <div className="flex min-w-0 items-center gap-1">
             <h2 className="flex min-h-7 items-center gap-2 text-base font-semibold text-foreground wrap-anywhere">
               {icon}
-              {title}
+              <span dir={typeof title === "string" ? textDirection(title) : undefined}>
+                {title}
+              </span>
             </h2>
             {titleAction}
           </div>

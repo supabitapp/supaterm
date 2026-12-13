@@ -169,6 +169,8 @@ export const serveFakeGitHub = Effect.fn("serverMetrics.serveFakeGitHub")(functi
       repository: { nameWithOwner: `${OWNER}/${REPO}` },
       author: actor,
       autoMergeRequest: null,
+      isInMergeQueue: false,
+      mergeQueueEntry: null,
       viewerCanUpdate: true,
       viewerDidAuthor: true,
       viewerCanUpdateBranch: false,

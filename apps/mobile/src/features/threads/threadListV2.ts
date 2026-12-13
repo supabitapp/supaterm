@@ -5,10 +5,13 @@ import {
 } from "@supaterm/client-runtime/state/thread-grouping";
 import {
   adjacentGroupMembers,
-  groupRowsEqual,
+  threadGroups,
+  resolveThreadGroupHeading,
+  type ThreadGroupHeading,
+  type ThreadGroupSection as ThreadListV2Shelf,
   placeInboxGroups,
-  threadGroupRows,
-  type ThreadGroupRow,
+  threadGroupDifferences,
+  type GroupDifferences,
 } from "@supaterm/client-runtime/state/thread-groups";
 import type { SnoozePresetSetting } from "@supaterm/contracts/settings";
 import {
@@ -40,7 +43,10 @@ import {
   sortInboxThreadsByReturn,
   sortWorkingThreadsBySend,
 } from "@supaterm/client-runtime/state/thread-inbox";
-import { resolveThreadRowShownStatus } from "@supaterm/client-runtime/state/thread-row-status";
+import {
+  hasUnseenCompletion,
+  resolveThreadRowShownStatus,
+} from "@supaterm/client-runtime/state/thread-row-status";
 import {
   sortActiveThreadsByOrderKey,
   resolveDoneThreadTimestamp,
@@ -264,21 +270,6 @@ export function threadListV2LayoutTime(input: {
 export const THREAD_LIST_V2_DONE_INITIAL_COUNT = 10;
 export const THREAD_LIST_V2_DONE_PAGE_COUNT = 25;
 
-export function threadHasUnseenCompletion(
-  thread: Pick<EnvironmentThreadShell, "latestRun" | "lastVisitedAt">,
-): boolean {
-  const completedAt = thread.latestRun?.completedAt;
-  if (!completedAt) return false;
-  const status = thread.latestRun?.status;
-  if (status === "interrupted" || status === "cancelled") return false;
-  const completedAtMs = Date.parse(completedAt);
-  if (Number.isNaN(completedAtMs)) return false;
-  if (!thread.lastVisitedAt) return false;
-  const lastVisitedAtMs = Date.parse(thread.lastVisitedAt);
-  if (Number.isNaN(lastVisitedAtMs)) return true;
-  return completedAtMs > lastVisitedAtMs;
-}
-
 export function resolveThreadListV2WokeAt(
   thread: EnvironmentThreadShell,
   options: { readonly now: string },
@@ -388,8 +379,43 @@ export function getThreadListV2OrderedSection(input: {
   ];
 }
 
+export interface ThreadListV2GroupHeading extends ThreadGroupHeading {
+  readonly key: string;
+  readonly environmentIds: ReadonlyArray<EnvironmentId>;
+}
+
+interface ThreadListV2GroupHeadingPlacement {
+  readonly index: number;
+  readonly heading: ThreadListV2GroupHeading;
+}
+
+function threadGroupHeadingsEqual(a: ThreadListV2GroupHeading, b: ThreadListV2GroupHeading) {
+  return (
+    a.key === b.key &&
+    a.group.name === b.group.name &&
+    a.count === b.count &&
+    a.partial === b.partial &&
+    a.collapsed === b.collapsed &&
+    a.active === b.active &&
+    a.dot === b.dot &&
+    a.pullRequestCount === b.pullRequestCount &&
+    a.sharedWakeAt === b.sharedWakeAt &&
+    a.environmentIds.length === b.environmentIds.length &&
+    a.environmentIds.every((id, index) => id === b.environmentIds[index])
+  );
+}
+
+interface ThreadListV2GroupListItem {
+  readonly type: "v2-group";
+  readonly key: string;
+  readonly heading: ThreadListV2GroupHeading;
+  readonly sharedWakeLabelText: string | undefined;
+}
+
 export interface ThreadListV2Item {
-  readonly outline?: ThreadGroupRow | undefined;
+  readonly outline?: GroupDifferences | undefined;
+  readonly groupEnd?: boolean | undefined;
+  readonly groupActive?: boolean | undefined;
   readonly thread: EnvironmentThreadShell;
   readonly variant: "card" | "slim";
   readonly snoozed: boolean;
@@ -410,6 +436,8 @@ export interface ThreadListV2InboxGroup {
 }
 
 interface ThreadListV2Shelves {
+  readonly groupHeadings: readonly ThreadListV2GroupHeadingPlacement[];
+  readonly pinnedRowCount: number;
   /** Done threads beyond the render limit (behind "Show more"). */
   readonly hiddenDoneCount: number;
   /** The done rows the shelf may list, before its visible limit. */
@@ -539,6 +567,7 @@ export interface ThreadListV2GroupHeaderListItem {
 
 export type ThreadListV2ListItem =
   | ThreadListV2GroupHeaderListItem
+  | ThreadListV2GroupListItem
   | ThreadListV2ThreadListItem
   | ThreadListV2PendingListItem
   | ThreadListV2PinnedShelfListItem
@@ -573,7 +602,9 @@ export function threadListV2ListItemsAreEqual(
         previous.type === "v2-thread" &&
         previous.key === item.key &&
         previous.item.thread === item.item.thread &&
-        groupRowsEqual(previous.item.outline, item.item.outline) &&
+        previous.item.outline === item.item.outline &&
+        previous.item.groupEnd === item.item.groupEnd &&
+        previous.item.groupActive === item.item.groupActive &&
         previous.item.variant === item.item.variant &&
         previous.item.snoozed === item.item.snoozed &&
         previous.item.pinned === item.item.pinned &&
@@ -584,6 +615,12 @@ export function threadListV2ListItemsAreEqual(
         previous.showTrailingDivider === item.showTrailingDivider &&
         previous.showProjectIcon === item.showProjectIcon &&
         previous.hasQueuedMessages === item.hasQueuedMessages
+      );
+    case "v2-group":
+      return (
+        previous.type === "v2-group" &&
+        previous.sharedWakeLabelText === item.sharedWakeLabelText &&
+        threadGroupHeadingsEqual(previous.heading, item.heading)
       );
     case "v2-pending":
       return (
@@ -628,7 +665,7 @@ function resolveThreadListV2ItemTimeLabel(
     variant === "card" &&
     (resolveThreadRowShownStatus(thread) !== "ready" ||
       item.wokeAt !== null ||
-      threadHasUnseenCompletion(thread))
+      hasUnseenCompletion(thread))
   )
     return "";
   const doneTimestamp = variant === "slim" && !snoozed ? resolveDoneThreadTimestamp(thread) : null;
@@ -663,9 +700,19 @@ export function buildThreadListV2ListItems(
 ): ThreadListV2ListItem[] {
   const queuedThreadKeys = input.queuedThreadKeys?.size ? input.queuedThreadKeys : undefined;
   const resolve = input.resolve ?? m;
+  const sharedWakeGroups = new Set(
+    input.kind === "shelves"
+      ? input.groupHeadings.flatMap(({ heading }) =>
+          heading.sharedWakeAt === null ? [] : [heading.group.id],
+        )
+      : [],
+  );
   const threadItems = input.items.map((item): ThreadListV2ThreadListItem => {
     const snoozeWakeLabelText =
-      item.snoozed && item.thread.snoozedUntil != null && input.snoozeLabelNow !== undefined
+      !(item.thread.group && sharedWakeGroups.has(item.thread.group.id)) &&
+      item.snoozed &&
+      item.thread.snoozedUntil != null &&
+      input.snoozeLabelNow !== undefined
         ? snoozeWakeLabel(item.thread.snoozedUntil, { now: input.snoozeLabelNow }, resolve)
         : undefined;
     // The minute clock belongs on the item, not the list's extraData, so the
@@ -730,9 +777,30 @@ function buildShelfListItems(
   const snoozedEnd = doneShelfHeaderIndex ?? threadItems.length;
   const workingEnd = snoozedShelfHeaderIndex ?? snoozedEnd;
   const activeEnd = workingShelfHeaderIndex ?? workingEnd;
-  const pinnedEnd = input.items.filter((item) => item.pinned).length;
+  const pinnedEnd = input.pinnedRowCount;
   const shelfDisabled = input.shelfPreferencesLoading === true;
   const result: ThreadListV2ListItem[] = [];
+  const appendSection = (section: ThreadListV2Shelf, start: number, end: number) => {
+    let cursor = start;
+    for (const { index, heading } of input.groupHeadings) {
+      if (heading.section !== section) continue;
+      while (cursor < index) result.push(threadItems[cursor++]!);
+      result.push({
+        type: "v2-group",
+        key: `v2-${heading.key}`,
+        heading,
+        sharedWakeLabelText:
+          heading.sharedWakeAt !== null && input.snoozeLabelNow !== undefined
+            ? snoozeWakeLabel(
+                heading.sharedWakeAt,
+                { now: input.snoozeLabelNow },
+                input.resolve ?? m,
+              )
+            : undefined,
+      });
+    }
+    while (cursor < end) result.push(threadItems[cursor++]!);
+  };
   if (pinnedCount > 0) {
     result.push({
       type: "v2-pinned-shelf",
@@ -741,7 +809,7 @@ function buildShelfListItems(
       expanded: input.pinnedShelfExpanded !== false,
       disabled: shelfDisabled,
     });
-    result.push(...threadItems.slice(0, pinnedEnd));
+    appendSection("pinned", 0, pinnedEnd);
   }
   result.push(...pendingItems);
   if (activeCount > 0) {
@@ -753,7 +821,7 @@ function buildShelfListItems(
       disabled: shelfDisabled,
     });
     if (input.inboxGroups === null) {
-      result.push(...threadItems.slice(pinnedEnd, activeEnd));
+      appendSection("active", pinnedEnd, activeEnd);
     } else {
       let index = pinnedEnd;
       for (const group of input.inboxGroups) {
@@ -785,7 +853,7 @@ function buildShelfListItems(
       expanded: input.workingShelfExpanded === true,
       disabled: shelfDisabled,
     });
-    result.push(...threadItems.slice(workingShelfHeaderIndex, workingEnd));
+    appendSection("working", workingShelfHeaderIndex, workingEnd);
   }
   if (snoozedShelfHeaderIndex !== null && snoozedCount > 0) {
     result.push({
@@ -795,7 +863,7 @@ function buildShelfListItems(
       expanded: input.snoozedShelfExpanded === true,
       disabled: shelfDisabled,
     });
-    result.push(...threadItems.slice(snoozedShelfHeaderIndex, snoozedEnd));
+    appendSection("snoozed", snoozedShelfHeaderIndex, snoozedEnd);
   }
   if (doneShelfHeaderIndex !== null && doneCount > 0) {
     result.push({
@@ -805,7 +873,7 @@ function buildShelfListItems(
       expanded: input.doneShelfExpanded !== false,
       disabled: shelfDisabled,
     });
-    result.push(...threadItems.slice(doneShelfHeaderIndex));
+    appendSection("done", doneShelfHeaderIndex, threadItems.length);
     if (input.doneShelfExpanded !== false && hiddenDoneCount > 0) {
       result.push({
         type: "v2-show-more",
@@ -878,6 +946,7 @@ interface ThreadListV2ItemsInput {
   readonly workingShelfExpanded?: boolean;
   /** Group keys collapsed to their header. The selected row stays visible. */
   readonly collapsedGroups?: readonly string[];
+  readonly toggledGroupKeys?: ReadonlySet<string> | undefined;
   /** Returns this device observed but the server does not stamp, such as an
       approval request mid-turn. */
   readonly isWorking?: (thread: EnvironmentThreadShell) => boolean;
@@ -891,8 +960,6 @@ interface ThreadListV2ItemsInput {
       the active block even when the server has done it. */
   readonly queuedThreadKeys?: ReadonlySet<string>;
 }
-
-type ThreadListV2Shelf = "pinned" | "active" | "working" | "snoozed" | "done";
 
 function resolveThreadListV2Shelf(
   thread: EnvironmentThreadShell,
@@ -1054,8 +1121,6 @@ function buildThreadListV2ShelfLayout(
   const selectedThreadKey = input.selectedThreadKey ?? null;
   const isSelected = (thread: EnvironmentThreadShell) =>
     `${thread.environmentId}:${thread.id}` === selectedThreadKey;
-  const visibleWhen = (expanded: boolean, threads: ReadonlyArray<EnvironmentThreadShell>) =>
-    expanded ? threads : threads.filter(isSelected);
   const groups =
     grouping === "status"
       ? null
@@ -1107,29 +1172,74 @@ function buildThreadListV2ShelfLayout(
   );
 
   const items: ThreadListV2Item[] = [];
+  const groupHeadings: ThreadListV2GroupHeadingPlacement[] = [];
   const addRows = (
-    threads: ReadonlyArray<EnvironmentThreadShell>,
     shelf: ThreadListV2Shelf,
-    outlines: ReadonlyMap<EnvironmentThreadShell, ThreadGroupRow> = threadGroupRows(threads),
+    threads: ReadonlyArray<EnvironmentThreadShell>,
+    expanded: boolean,
   ) => {
+    if (!expanded || (shelf === "active" && groups !== null)) {
+      for (const thread of threads) {
+        if (expanded || isSelected(thread)) items.push(threadListV2Item(thread, shelf, now));
+      }
+      return;
+    }
+    const grouped = threadGroups(threads);
+    const loaded =
+      shelf === "done" && grouped.size > 0 && threads.length < orderedDone.length
+        ? threadGroups(orderedDone)
+        : null;
     for (const thread of threads) {
-      items.push({ ...threadListV2Item(thread, shelf, now), outline: outlines.get(thread) });
+      const group = thread.group;
+      if (!group) {
+        items.push(threadListV2Item(thread, shelf, now));
+        continue;
+      }
+      const members = grouped.get(group.id);
+      if (!members) continue;
+      grouped.delete(group.id);
+      const { heading, selected } = resolveThreadGroupHeading({
+        section: shelf,
+        members,
+        toggledGroupKeys: input.toggledGroupKeys,
+        selectedThreadKey,
+        loadedGroups: loaded,
+      });
+      groupHeadings.push({
+        index: items.length,
+        heading: {
+          ...heading,
+          key: `group:${shelf}:${group.id}`,
+          environmentIds: [...new Set(members.map((member) => member.environmentId))].sort(),
+        },
+      });
+      if (heading.collapsed && !selected) continue;
+      const outline = threadGroupDifferences(members);
+      const shown = heading.collapsed && selected ? [selected] : members;
+      for (const member of shown) {
+        items.push({
+          ...threadListV2Item(member, shelf, now),
+          outline,
+          groupEnd: member === shown.at(-1),
+          groupActive: heading.active,
+        });
+      }
     }
   };
-  addRows(visibleWhen(input.pinnedShelfExpanded !== false, orderedPinned), "pinned");
-  const visibleInbox = visibleWhen(input.activeShelfExpanded !== false, orderedInbox);
-  // Project groups order their own rows, so thread groups draw no outline inside them.
-  addRows(visibleInbox, "active", groups === null ? threadGroupRows(visibleInbox) : new Map());
+  addRows("pinned", orderedPinned, input.pinnedShelfExpanded !== false);
+  const pinnedRowCount = items.length;
+  addRows("active", orderedInbox, input.activeShelfExpanded !== false);
   const workingShelfHeaderIndex = orderedWorking.length > 0 ? items.length : null;
-  addRows(visibleWhen(input.workingShelfExpanded === true, orderedWorking), "working");
+  addRows("working", orderedWorking, input.workingShelfExpanded === true);
   const snoozedShelfHeaderIndex = orderedSnoozed.length > 0 ? items.length : null;
-  addRows(visibleWhen(input.snoozedShelfExpanded === true, orderedSnoozed), "snoozed");
+  addRows("snoozed", orderedSnoozed, input.snoozedShelfExpanded === true);
   const doneShelfHeaderIndex = doneTotal > 0 ? items.length : null;
-  const visibleDone = visibleWhen(input.doneShelfExpanded !== false, pagedDone);
-  addRows(visibleDone, "done", threadGroupRows(visibleDone, orderedDone));
+  addRows("done", pagedDone, input.doneShelfExpanded !== false);
   return {
     kind: "shelves",
     items: withLastItem(items),
+    groupHeadings,
+    pinnedRowCount,
     pinnedCount: pinned.length,
     activeCount: inboxCount,
     hiddenDoneCount: Math.max(0, doneTotal - pagedDone.length),

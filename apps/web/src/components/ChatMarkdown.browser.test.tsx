@@ -155,6 +155,9 @@ import { ChunkedMarkdown } from "./files/ChunkedMarkdown";
 import {
   chatMarkdownClipboardPayload,
   serializeRenderedMarkdownFragment,
+  serializeTableElementForChat,
+  serializeTableElementToCsv,
+  serializeTableElementToHtml,
 } from "../markdown-clipboard";
 
 const renderDiagram = vi.mocked(renderMermaidDiagram);
@@ -190,6 +193,23 @@ function buttonsLabelled(container: HTMLElement, label: string | RegExp) {
 }
 
 const SOURCE_NUMBER_PLUGINS = [remarkEnableOrderedListNumbers];
+
+it("uses prose before inline math for direction and counts display math in a quote", async () => {
+  setup();
+  settingsOverrides.mathRenderingEnabled = true;
+  await using screen = await renderText(
+    [
+      "- المتغيرات: $a$، $b$، $c$",
+      "- القيم: $x$، $y$، $z$",
+      "",
+      "> الصيغة:",
+      ">",
+      "> $$\\text{total cost} = \\text{base price}$$",
+    ].join("\n"),
+  );
+  expect(screen.container.querySelector("ul")?.dir).toBe("rtl");
+  expect(screen.container.querySelector("blockquote")?.dir).toBe("ltr");
+});
 
 it("treats a thread link on the app's own origin as a thread, not a web page", async () => {
   setup();
@@ -914,38 +934,65 @@ describe("ChatMarkdown copy", () => {
   });
 
   it.each([
-    ["<ul><li>Parent<ul><li>Child</li></ul></li></ul>", "- Parent\n  - Child"],
-    ["<ul><li>Intro<p>Details</p></li></ul>", "- Intro\n\n  Details"],
-    ["<ul><li>Note<blockquote>Quoted</blockquote></li></ul>", "- Note\n  > Quoted"],
-    ["<ul><li>Intro<h3>Title</h3></li></ul>", "- Intro\n  ### Title"],
-  ])("copies compact raw HTML %s with each block on its own line", async (source, copy) => {
-    setup();
-    await using screen = await renderText(source);
-    expect(screen.container.querySelector("li li, li p, li blockquote, li h3")).not.toBeNull();
-    const range = document.createRange();
-    range.selectNodeContents(screen.container);
-    const selection = window.getSelection()!;
-    selection.removeAllRanges();
-    selection.addRange(range);
-    expect(chatMarkdownClipboardPayload(selection)?.text).toBe(copy);
-  });
+    ["<ul><li>Parent<ul><li>Child</li></ul></li></ul>", "- Parent\n  - Child", "li li"],
+    ["<ul><li>Intro<p>Details</p></li></ul>", "- Intro\n\n  Details", "li p"],
+    [
+      "<ul><li>Note<blockquote>Quoted</blockquote></li></ul>",
+      "- Note\n  > Quoted",
+      "li blockquote",
+    ],
+    ["<ul><li>Intro<h3>Title</h3></li></ul>", "- Intro\n  ### Title", "li h3"],
+    ["<blockquote>Lead<ul><li>Item</li></ul></blockquote>", "> Lead\n>\n> - Item", "blockquote ul"],
+    ["<blockquote>Lead<p>Details</p></blockquote>", "> Lead\n>\n> Details", "blockquote p"],
+    ["<blockquote>Lead<h3>Title</h3></blockquote>", "> Lead\n>\n> ### Title", "blockquote h3"],
+    [
+      "<dl><dt>Term</dt><dd>Meaning</dd><dt>Other</dt><dd>Second</dd></dl>",
+      "Term\n\nMeaning\n\nOther\n\nSecond",
+      "dl dd",
+    ],
+    ["<ul><li>Intro<div>Block</div></li></ul>", "- Intro\n  Block", "li div"],
+    ["<blockquote>Intro<div>Block</div></blockquote>", "> Intro\n>\n> Block", "blockquote div"],
+    ["<div>Intro<section>Block</section></div>", "Intro\n\nBlock", "div section"],
+    [
+      "<ul><li>Sizes<table><tr><th>Name</th></tr><tr><td>a</td></tr></table></li></ul>",
+      "- Sizes\n  | Name |\n  | --- |\n  | a |",
+      "li table",
+    ],
+    [
+      "<blockquote>Sizes<table><tr><th>Name</th></tr><tr><td>a</td></tr></table></blockquote>",
+      "> Sizes\n>\n> | Name |\n> | --- |\n> | a |",
+      "blockquote table",
+    ],
+    [
+      '<ul><li>Run<pre><code class="language-ts">const x = 1;</code></pre></li></ul>',
+      "- Run\n  const x = 1;",
+      "li pre",
+    ],
+  ])(
+    "copies compact raw HTML %s with each block on its own line",
+    async (source, copy, selector) => {
+      setup();
+      await using screen = await renderText(source);
+      expect(screen.container.querySelector(selector)).not.toBeNull();
+      const range = document.createRange();
+      range.selectNodeContents(screen.container);
+      const selection = window.getSelection()!;
+      selection.removeAllRanges();
+      selection.addRange(range);
+      expect(chatMarkdownClipboardPayload(selection)?.text).toBe(copy);
+    },
+  );
 
   it.each([
-    ["<blockquote>Lead<ul><li>Item</li></ul></blockquote>", "> Lead\n>\n> - Item"],
-    ["<blockquote>Lead<p>Details</p></blockquote>", "> Lead\n>\n> Details"],
-    ["<blockquote>Lead<h3>Title</h3></blockquote>", "> Lead\n>\n> ### Title"],
-  ])("copies compact raw HTML quote %s with each block on its own line", async (source, copy) => {
+    "<table><tr><th>Word</th></tr><tr><td><dl><dt>Term</dt><dd>Meaning</dd></dl></td></tr></table>",
+    "| Word |\n| --- |\n| Term<hr>Meaning |",
+  ])("keeps blocks separate when copying cells from %s", async (source) => {
     setup();
     await using screen = await renderText(source);
-    expect(
-      screen.container.querySelector("blockquote ul, blockquote p, blockquote h3"),
-    ).not.toBeNull();
-    const range = document.createRange();
-    range.selectNodeContents(screen.container);
-    const selection = window.getSelection()!;
-    selection.removeAllRanges();
-    selection.addRange(range);
-    expect(chatMarkdownClipboardPayload(selection)?.text).toBe(copy);
+    const table = screen.container.querySelector("table")!;
+    expect(serializeTableElementToCsv(table)).toBe("Word\nTerm Meaning");
+    expect(serializeTableElementToHtml(table)).toMatch(/<td style="[^"]*">Term<br>Meaning<\/td>/);
+    expect(serializeTableElementForChat(table).text).toMatch(/\nTerm Meaning\n/);
   });
 
   it("copies matching footnote labels from separate rendered file chunks", async () => {

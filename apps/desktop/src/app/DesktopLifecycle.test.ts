@@ -45,7 +45,7 @@ function layerElectronApp(
     preferredSystemLanguages: Effect.succeed(["en-US"]),
     environmentMachineIcons: Effect.succeed({}),
     whenReady: Effect.void,
-    requestSingleInstanceLock: Effect.succeed(true),
+    requestSingleInstanceLock: () => Effect.succeed(true),
     quit,
     exit,
     relaunch,
@@ -261,48 +261,72 @@ describe("DesktopLifecycle", () => {
     }),
   );
 
-  it.effect("relaunches without the app link that launched it", () =>
-    Effect.gen(function* () {
-      const relaunched = yield* Deferred.make<Electron.RelaunchOptions>();
-      const layerEnvironment = Layer.succeed(DesktopEnvironment.DesktopEnvironment, {
-        platform: "linux",
-        isDevelopment: false,
-      } as DesktopEnvironment.DesktopEnvironment["Service"]);
-      const layer = DesktopLifecycle.layer.pipe(
-        Layer.provideMerge(
-          layerElectronApp(
-            new Map(),
-            Effect.void,
-            () => Effect.void,
-            (options) => Deferred.succeed(relaunched, options).pipe(Effect.asVoid),
+  it.effect.each([
+    {
+      reason: "network access changed",
+      channel: undefined,
+      expected: { execPath: "/opt/Supaterm/supaterm", args: ["--no-sandbox"] },
+    },
+    {
+      reason: "switch channel",
+      channel: "/opt/Supaterm Nightly/supaterm",
+      expected: { execPath: "/opt/Supaterm Nightly/supaterm", args: [] },
+    },
+  ])(
+    "$reason waits for shutdown and relaunches without the original app link",
+    ({ reason, channel, expected }) =>
+      Effect.gen(function* () {
+        const exited = yield* Deferred.make<number>();
+        const launches: Electron.RelaunchOptions[] = [];
+        const layerEnvironment = Layer.succeed(DesktopEnvironment.DesktopEnvironment, {
+          platform: "linux",
+          isDevelopment: false,
+        } as DesktopEnvironment.DesktopEnvironment["Service"]);
+        const layer = DesktopLifecycle.layer.pipe(
+          Layer.provideMerge(
+            layerElectronApp(
+              new Map(),
+              Effect.void,
+              (code) => Deferred.succeed(exited, code).pipe(Effect.asVoid),
+              (options) =>
+                Effect.sync(() => {
+                  launches.push(options);
+                }),
+            ),
           ),
-        ),
-        Layer.provideMerge(layerElectronTheme),
-        Layer.provideMerge(layerElectronWindow()),
-        Layer.provideMerge(layerDesktopWindow()),
-        Layer.provideMerge(layerEnvironment),
-        Layer.provideMerge(DesktopShutdown.layer),
-        Layer.provideMerge(DesktopState.layer),
-      );
+          Layer.provideMerge(layerElectronTheme),
+          Layer.provideMerge(layerElectronWindow()),
+          Layer.provideMerge(layerDesktopWindow()),
+          Layer.provideMerge(layerEnvironment),
+          Layer.provideMerge(DesktopShutdown.layer),
+          Layer.provideMerge(DesktopState.layer),
+        );
 
-      const options = yield* Effect.gen(function* () {
-        const lifecycle = yield* DesktopLifecycle.DesktopLifecycle;
-        yield* (yield* DesktopShutdown.DesktopShutdown).markComplete;
-        yield* lifecycle.relaunch("network access changed");
-        return yield* Deferred.await(relaunched);
-      }).pipe(
-        Effect.provide(layer),
-        Effect.provideService(HostProcess.ExecutablePath, "/opt/Supaterm/supaterm"),
-        Effect.provideService(HostProcess.Arguments, [
-          "/opt/Supaterm/supaterm",
-          "--no-sandbox",
-          "SUPATERM://pair?token=spent",
-          "supaterm://new?prompt=hello",
-        ]),
-      );
-
-      assert.deepEqual(options, { execPath: "/opt/Supaterm/supaterm", args: ["--no-sandbox"] });
-    }),
+        yield* Effect.gen(function* () {
+          const lifecycle = yield* DesktopLifecycle.DesktopLifecycle;
+          const shutdown = yield* DesktopShutdown.DesktopShutdown;
+          yield* lifecycle.relaunch(
+            reason,
+            channel ? { execPath: channel, reportFailure: Effect.void } : undefined,
+          );
+          yield* shutdown.awaitRequest;
+          yield* TestClock.adjust("11 seconds");
+          assert.isFalse(yield* Deferred.isDone(exited));
+          assert.deepEqual(launches, []);
+          yield* shutdown.markComplete;
+          assert.equal(yield* Deferred.await(exited), 0);
+          assert.deepEqual(launches, [expected]);
+        }).pipe(
+          Effect.provide(layer),
+          Effect.provideService(HostProcess.ExecutablePath, "/opt/Supaterm/supaterm"),
+          Effect.provideService(HostProcess.Arguments, [
+            "/opt/Supaterm/supaterm",
+            "--no-sandbox",
+            "SUPATERM://pair?token=spent",
+            "supaterm://new?prompt=hello",
+          ]),
+        );
+      }),
   );
 
   it.effect("exits on a repeated quit only once shutdown has stalled", () =>

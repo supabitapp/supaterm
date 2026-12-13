@@ -307,31 +307,49 @@ const make = Effect.gen(function* () {
         message: `The link to ${launch.label} was ${Option.isNone(link) ? "forgotten" : "made again"} before this task's launch there was answered, so the task is not followed. If it started there, stop it in ${launch.label}.`,
       });
     }
-    const launched = yield* forwarding.call(
-      launchScope(parent, task.id, launch),
-      ProjectToolkit.tools.supaterm_thread_launch,
-      launch.environmentId,
-      {
-        projectId: launch.projectId,
-        title: launch.title,
-        modelSelection: task.modelSelection ?? {
-          instanceId: task.providerInstanceId,
-          model: task.model ?? "",
+    const launched = yield* forwarding
+      .call(
+        launchScope(parent, task.id, launch),
+        ProjectToolkit.tools.supaterm_thread_launch,
+        launch.environmentId,
+        {
+          projectId: launch.projectId,
+          ...(launch.isolation === "worktree"
+            ? { workspaceStrategy: { type: "worktree" as const, startFromOrigin: true } }
+            : {}),
+          title: launch.title,
+          modelSelection: task.modelSelection ?? {
+            instanceId: task.providerInstanceId,
+            model: task.model ?? "",
+          },
+          ...(launch.runtimeMode === undefined ? {} : { runtimeMode: launch.runtimeMode }),
+          ...(launch.interactionMode === undefined
+            ? {}
+            : { interactionMode: launch.interactionMode }),
+          message: task.prompt,
+          clientRequestId: `delegate:${parent.id}:${launch.key}`,
+          // The thread there shows it is this thread's subagent, with a way back.
+          delegatedFrom: { environmentId: hereId, threadId: parent.id, title: parent.title },
+          // Ended here already: only a thread it started before is named, to be stopped.
+          ...(task.result === null ? {} : { replayOnly: true }),
         },
-        ...(launch.runtimeMode === undefined ? {} : { runtimeMode: launch.runtimeMode }),
-        ...(launch.interactionMode === undefined
-          ? {}
-          : { interactionMode: launch.interactionMode }),
-        message: task.prompt,
-        clientRequestId: `delegate:${parent.id}:${launch.key}`,
-        // The thread there shows it is this thread's subagent, with a way back.
-        delegatedFrom: { environmentId: hereId, threadId: parent.id, title: parent.title },
-        // Ended here already: only a thread it started before is named, to be stopped.
-        ...(task.result === null ? {} : { replayOnly: true }),
-      },
-      // The check above can pass just before the link is made again; this one cannot.
-      { linkedAt: launch.linkedAt },
-    );
+        // The check above can pass just before the link is made again; this one cannot.
+        { linkedAt: launch.linkedAt },
+      )
+      .pipe(
+        Effect.catchIf(
+          (error) =>
+            launch.isolation === "worktree" &&
+            error.code === "invalid_request" &&
+            error.message.includes("baseRef"),
+          () =>
+            new OrchestratorMcpFailure({
+              code: "invalid_request",
+              message:
+                'This linked environment does not yet support isolation "worktree" on delegate_task. Update the peer, omit isolation, or use supaterm_thread_launch with environmentId and an explicit workspaceStrategy.baseRef.',
+            }),
+        ),
+      );
     const attached = yield* threads
       .dispatch({
         type: "delegated_task.remote.attach",
@@ -408,15 +426,6 @@ const make = Effect.gen(function* () {
       }
       const parentNodeId = parentRun.rootNodeId;
       const { target } = input;
-      // A worktree there would branch from a commit this checkout has and the
-      // other may not, so a remote task runs in that project's checkout.
-      if (input.isolation === "worktree") {
-        return yield* new OrchestratorMcpFailure({
-          code: "invalid_request",
-          message:
-            'A task in a linked environment runs in that project\'s checkout; isolation "worktree" is not supported there. Omit isolation, or use supaterm_thread_launch with environmentId and a worktree workspaceStrategy.',
-        });
-      }
       // The provider and model inherit as they do for a task here. Another
       // provider there has no model to inherit, so the caller names one.
       const inherited = parent.thread.modelSelection;
@@ -517,6 +526,7 @@ const make = Effect.gen(function* () {
                 key,
                 projectId,
                 title: input.title ?? parent.thread.title,
+                ...(input.isolation === "worktree" ? { isolation: input.isolation } : {}),
                 ...(runtimeMode === undefined ? {} : { runtimeMode }),
                 ...(interactionMode === undefined ? {} : { interactionMode }),
                 completionWake: input.mode === "wait" ? "settled_only" : "always",

@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { cn } from "../../lib/utils";
 import type { SidebarProjectSnapshot } from "../../sidebarProjectGrouping";
 import { useEnvironments, type EnvironmentPresentation } from "../../state/environments";
+import { textDirection } from "../../textDirection";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { ProjectFavicon } from "../ProjectFavicon";
 import { ITEM_ROW_CLASSNAME } from "./itemRows";
@@ -164,7 +165,9 @@ export function SettingsScopeNotice({
         <span
           className={cn("flex min-w-0 flex-1", projectList ? "flex-col" : "items-baseline gap-2")}
         >
-          <span className="min-w-0 truncate text-sm font-medium">{choice.label}</span>
+          <span className="min-w-0 truncate text-sm font-medium" dir={textDirection(choice.label)}>
+            {choice.label}
+          </span>
           {choice.secondary ? (
             <SharedTooltipTrigger
               render={<span className="flex min-w-16 flex-1 text-xs text-muted-foreground" />}

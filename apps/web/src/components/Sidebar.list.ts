@@ -5,7 +5,10 @@ import {
   groupInboxThreadsByProject,
   type ThreadGroupingProject,
 } from "@supaterm/client-runtime/state/thread-grouping";
-import { adjacentGroupMembers } from "@supaterm/client-runtime/state/thread-groups";
+import {
+  adjacentGroupMembers,
+  threadGroupCollapseKey,
+} from "@supaterm/client-runtime/state/thread-groups";
 import {
   isThreadWorking,
   sortInboxThreadsByReturn,
@@ -15,7 +18,6 @@ import type { SidebarThreadGrouping } from "@supaterm/contracts/settings";
 import {
   applySidebarThreadDrop,
   sidebarListItemId,
-  threadGroupCollapseKey,
   threadGroupRowId,
   type SidebarListItem,
   type SidebarSection,

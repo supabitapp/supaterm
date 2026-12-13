@@ -7,6 +7,7 @@ import {
 import { stripInlineContextReferences } from "~/lib/composerContextReferences";
 import { GITHUB_ALERT_MARKER } from "@supaterm/shared/markdownGithubAlerts";
 import { expandGithubEmojiAliases } from "@supaterm/client-runtime/pull-request-markdown";
+import { markdownProseDirection, type TextDirection } from "~/textDirection";
 import { rawHtmlExcerpt } from "./pullRequestMarkdown.logic";
 import type { Nodes as MdastNodes } from "mdast";
 import { fromMarkdown } from "mdast-util-from-markdown";
@@ -827,6 +828,7 @@ export type PullRequestLinkSubject =
       readonly createdAt: string;
       readonly reviewState: string | null;
       readonly excerpt: string | null;
+      readonly direction: TextDirection | undefined;
     }
   | { readonly kind: "commit"; readonly commit: PullRequestCommit };
 
@@ -847,16 +849,24 @@ const EXCERPT_PHRASING: ReadonlySet<string> = new Set([
 ]);
 
 /** The words of a markdown body, without markup, HTML tags or images, for a short preview. */
-function markdownExcerpt(body: string, githubEmoji: boolean): string | null {
+function markdownExcerpt(
+  body: string,
+  githubEmoji: boolean,
+): { readonly excerpt: string | null; readonly direction: TextDirection | undefined } {
   const words: string[] = [];
+  const prose: string[] = [];
+  const append = (text: string, code = false) => {
+    words.push(text);
+    prose.push(code ? text.replace(/\S/g, "·") : text);
+  };
   const visit = (node: MdastNodes) => {
     if (node.type === "text") {
-      words.push(githubEmoji ? expandGithubEmojiAliases(node.value) : node.value);
+      append(githubEmoji ? expandGithubEmojiAliases(node.value) : node.value);
     }
-    if (node.type === "inlineCode") words.push(node.value);
-    if (node.type === "html") words.push(rawHtmlExcerpt(node.value, githubEmoji));
+    if (node.type === "inlineCode") append(node.value, true);
+    if (node.type === "html") append(rawHtmlExcerpt(node.value, githubEmoji));
     if (node.type === "break" || node.type === "image" || node.type === "imageReference") {
-      words.push(" ");
+      append(" ");
     }
     // Footnote markers and the footnote list are not part of the comment's prose.
     if (node.type === "footnoteReference" || node.type === "footnoteDefinition") return;
@@ -872,17 +882,23 @@ function markdownExcerpt(body: string, githubEmoji: boolean): string | null {
       }
     }
     if ("children" in node) for (const child of node.children) visit(child);
-    if (!EXCERPT_PHRASING.has(node.type)) words.push(" ");
+    if (!EXCERPT_PHRASING.has(node.type)) append(" ");
   };
   visit(excerptParser.parse(body));
   const text = words.join("").replace(/\s+/gu, " ").trim();
-  if (text === "") return null;
-  if (text.length <= LINK_EXCERPT_LENGTH) return text;
+  const shown = prose.join("").replace(/\s+/gu, " ").trim();
+  if (text === "") return { excerpt: null, direction: undefined };
+  if (text.length <= LINK_EXCERPT_LENGTH) {
+    return { excerpt: text, direction: markdownProseDirection(shown) };
+  }
   let end = LINK_EXCERPT_LENGTH - 1;
   // Never end on a lone high surrogate.
   const last = text.charCodeAt(end - 1);
   if (last >= 0xd800 && last <= 0xdbff) end -= 1;
-  return `${text.slice(0, end).trimEnd()}…`;
+  return {
+    excerpt: `${text.slice(0, end).trimEnd()}…`,
+    direction: markdownProseDirection(shown.slice(0, end)),
+  };
 }
 
 /** The comment or commit a pull request link names, for its hover card; null for the PR itself. */
@@ -916,7 +932,7 @@ export function pullRequestLinkSubject(
     createdAt: found.createdAt,
     reviewState: comment?.reviewState ?? null,
     // The comment renders GitHub's emoji shortcodes, so its excerpt does too.
-    excerpt: markdownExcerpt(
+    ...markdownExcerpt(
       found.body,
       sourceControlClients.parseChangeRequestUrl(url)?.definition.kind === "github",
     ),

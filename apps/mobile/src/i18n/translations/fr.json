@@ -5728,6 +5728,7 @@
   "4d258e6c91caf3af": "Impossible de télécharger la pièce jointe. Vérifiez la connexion et réessayez.",
   "9767cd85f2cdc1fd": "Impossible de préparer la pièce jointe pour le partage.",
   "351268d8c7a203d7": "Cette connexion ne peut pas envoyer de pièces jointes.",
+  "8f4c4946ba647529": ["Échec de l’envoi de « ", ["name"], " » (", ["status"], ")."],
   "35325225704f953e": "Réessayez ou supprimez la pièce jointe en échec",
   "730db67b8fa5c1ac": [["label"], " · indisponible"],
   "79da500ca91c35a5": [
@@ -9338,7 +9339,7 @@
   "dc07aa37cbf0c321": "Regroupement des projets",
   "7f4410b72f4ab572": ["Bêta : ", ["feature"]],
   "2f50aa20dc2b1bf0": "Groupes de fils",
-  "9bf156d9488879ef": "Garde ensemble dans la liste des fils les fils liés d'une machine, avec des fils d'autres projets et machines. Ses agents peuvent lire et modifier les groupes. Chaque machine a son propre réglage. Créez et modifiez les groupes sur le Web ou sur ordinateur.",
+  "4ae50f4e814f3569": "Garde ensemble dans la liste des fils les fils liés d'une machine, avec des fils d'autres projets et machines. Ses agents peuvent lire et modifier les groupes. Activez-le pour chaque machine. Appuyez longuement sur un fil pour l'ajouter à un groupe, ou sur l'en-tête d'un groupe pour le renommer ou le dégrouper.",
   "29a061fbe49d10e2": "Échec de la mise à jour du projet",
   "968bcc4426330d6d": "Cette connexion ne peut plus le modifier.",
   "0a024541e6199e37": ["Échec de la mise à jour de « ", ["project"], " »"],
@@ -11304,6 +11305,31 @@
   ],
   "87a30d28cd3e9ce7": ["Replie les fils ", ["label"], "."],
   "fdad9c6ebdb6cafa": ["Déplie les fils ", ["label"], "."],
+  "e383e5fef833243b": "Renommer le groupe",
+  "016a8894ec3445da": "Dissocier les fils",
+  "47cd1f3aafc890ef": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["shown"], " fil"],
+        "other": [["shown"], " fils"]
+      }
+    ]
+  ],
+  "079c938b15263152": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["shown"], " fil avec une pull request"],
+        "other": [["shown"], " fils avec une pull request"]
+      }
+    ]
+  ],
+  "3e9a8eef15d24479": "Affiche les fils du groupe.",
+  "5de57696f3ecc2e5": "Masque les fils du groupe.",
+  "0d3c18666db35887": ["Actions du groupe ", ["name"]],
   "6ffd4ba94efb4817": [
     [
       "count",
@@ -11324,6 +11350,11 @@
   "b7d0e73a3e333844": "Finalisation automatique",
   "b342eb56e62beedd": "Suivre les paramètres",
   "6713ce77e80095b8": "Jamais",
+  "e94e473de6830d10": "Groupe",
+  "f5abe37d221769d7": "Nouveau groupe…",
+  "78b96e6088c4cb45": "Retirer du groupe",
+  "f5deed8066f7edd5": "Déplacer vers le groupe",
+  "56b266bf0bdd0a1c": "Ajouter au groupe",
   "48be2e3b88eaa9d1": "Sélectionner",
   "675a7f43fe2f3eea": "Renommer",
   "be9c6f9e4e9bd781": "Transformer en projet",
@@ -11430,6 +11461,23 @@
   "c090d9a671e29ce6": "Reconnectez cet environnement pour charger la conversation.",
   "b93a0fc300745519": "Impossible de synchroniser les messages",
   "31bba4f1e8eedc76": "Synchronisation des messages…",
+  "a65290b28738cfdc": "Impossible de mettre à jour le groupe",
+  "fd27cb192580730f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " fil n'a pas pu être mis à jour"],
+        "other": [["count"], " fils n'ont pas pu être mis à jour"]
+      }
+    ]
+  ],
+  "c2cb29128044e0d2": "Nouveau groupe",
+  "1055bdbfa8f7525f": "Les fils d'un groupe s'affichent ensemble, y compris entre projets et machines.",
+  "1d712cbfb1c36bc6": "Nom du groupe",
+  "2cec26b48868bb17": "Créer",
+  "24f4b84c739c460f": ["Dégrouper ", ["name"], " ?"],
+  "3399ff8d8652ca56": "Les fils restent dans leurs listes actuelles.",
   "41c31c6ea26aba37": "Organiser",
   "99176868269d7231": "Plus",
   "620e0edb4cd47d2a": [

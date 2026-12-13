@@ -4,11 +4,12 @@ import {
   createPullRequestStackAtomFamily,
   patchPullRequestListEntries,
   pullRequestPendingEditsAtom,
+  withObservedPullRequestMergeability,
 } from "@supaterm/client-runtime/state/pull-requests";
 import type { EnvironmentId, PullRequestListInput, PullRequestRef } from "@supaterm/contracts";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import { AsyncResult, Atom } from "effect/reactivity";
+import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";
 import { connectionAtomRuntime } from "../connection/runtime";
 import { observePullRequestSummary } from "./pull-request-observations";
 import {
@@ -54,50 +55,57 @@ export const filesViewedReadsFamily = Atom.family((_key: string) =>
   Atom.make(0).pipe(Atom.setIdleTTL(5 * 60_000)),
 );
 
+function updateHeldPages(
+  registry: AtomRegistry.AtomRegistry,
+  environmentId: EnvironmentId,
+  update: (
+    entries: PullRequestListPages["entries"],
+    input: PullRequestListInput,
+  ) => PullRequestListPages["entries"] | "refresh",
+) {
+  for (const atom of registry.getNodes().keys()) {
+    const listing = typeof atom === "string" ? undefined : pullRequestListPagesTargets.get(atom);
+    if (listing === undefined || listing[0] !== environmentId) continue;
+    registry.update(atom as Atom.Writable<PullRequestListPages | null>, (pages) => {
+      if (pages === null) return pages;
+      const entries = update(pages.entries, listing[1]);
+      return entries === "refresh" || entries === pages.entries ? pages : { ...pages, entries };
+    });
+  }
+}
+
 export const composerPullRequests = createPullRequestEnvironmentAtoms(connectionAtomRuntime, {
-  // Rows on pages past each listing's head; the head itself is patched where it is cached.
   actionReply: (target, reply, registry) =>
-    Effect.sync(() => {
-      for (const atom of registry.getNodes().keys()) {
-        const listing =
-          typeof atom === "string" ? undefined : pullRequestListPagesTargets.get(atom);
-        if (listing === undefined || listing[0] !== target.environmentId) continue;
-        registry.update(atom as Atom.Writable<PullRequestListPages | null>, (pages) => {
-          if (pages === null) return pages;
-          const entries = patchPullRequestListEntries(
-            listing[1],
-            pages.entries,
-            target.input,
-            reply,
-            registry.get(pullRequestPendingEditsAtom(target.environmentId)),
-          );
-          return entries === "refresh" || entries === pages.entries ? pages : { ...pages, entries };
-        });
-      }
-    }),
+    Effect.sync(() =>
+      updateHeldPages(registry, target.environmentId, (entries, input) =>
+        patchPullRequestListEntries(
+          input,
+          entries,
+          target.input,
+          reply,
+          registry.get(pullRequestPendingEditsAtom(target.environmentId)),
+        ),
+      ),
+    ),
   acceptedEdit: (target, edit, registry) =>
-    Effect.sync(() => {
-      for (const atom of registry.getNodes().keys()) {
-        const listing =
-          typeof atom === "string" ? undefined : pullRequestListPagesTargets.get(atom);
-        if (listing === undefined || listing[0] !== target.environmentId) continue;
-        registry.update(atom as Atom.Writable<PullRequestListPages | null>, (pages) => {
-          if (pages === null) return pages;
-          const entries = editHeldPullRequestListEntries(
-            listing[1],
-            pages.entries,
-            () => [edit],
-            registry.get(pullRequestPendingEditsAtom(target.environmentId)),
-          );
-          return entries === pages.entries ? pages : { ...pages, entries };
-        });
-      }
-    }),
+    Effect.sync(() =>
+      updateHeldPages(registry, target.environmentId, (entries, input) =>
+        editHeldPullRequestListEntries(
+          input,
+          entries,
+          () => [edit],
+          registry.get(pullRequestPendingEditsAtom(target.environmentId)),
+        ),
+      ),
+    ),
   // A new head can change which files GitHub still counts as viewed, so the viewed-files read is
   // refreshed where the new head lands. The detail atom still holds the previous answer here.
   detail: (target, value, registry) =>
     Effect.sync(() => {
       observePullRequestSummary(registry, target.environmentId, value);
+      updateHeldPages(registry, target.environmentId, (entries) =>
+        withObservedPullRequestMergeability(entries, target.input, value),
+      );
       const previous = AsyncResult.value(registry.get(composerPullRequests.detail(target)));
       if (Option.isSome(previous) && previous.value.headSha !== value.headSha)
         registry.refresh(composerPullRequests.filesViewed(target));

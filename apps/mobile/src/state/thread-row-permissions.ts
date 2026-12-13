@@ -13,19 +13,22 @@ export interface ThreadRowPermissions {
   readonly canOperateThread: boolean;
   readonly triageOnly: boolean;
   readonly canMoveThreads: boolean;
+  readonly canGroupThreads: boolean;
 }
 
 export const DEFAULT_THREAD_ROW_PERMISSIONS: ThreadRowPermissions = {
   canOperateThread: false,
   triageOnly: true,
   canMoveThreads: false,
+  canGroupThreads: false,
 };
 
 function samePermissions(left: ThreadRowPermissions, right: ThreadRowPermissions): boolean {
   return (
     left.canOperateThread === right.canOperateThread &&
     left.triageOnly === right.triageOnly &&
-    left.canMoveThreads === right.canMoveThreads
+    left.canMoveThreads === right.canMoveThreads &&
+    left.canGroupThreads === right.canGroupThreads
   );
 }
 
@@ -57,12 +60,16 @@ export function createThreadRowPermissionsAtom(input: {
       // Until the host answers, only Done, snooze and their undo are offered: they can queue.
       const triageOnly =
         !sessionDeniesScope(session, AuthOrchestrationOperateScope) && !canOperateThread;
+      const config = configs.get(environmentId);
       const computed: ThreadRowPermissions = {
         canOperateThread,
         triageOnly,
         canMoveThreads:
-          get(input.moveThreadPermissionAtom(environmentId)) &&
-          supportsPeerLinks(configs.get(environmentId)),
+          get(input.moveThreadPermissionAtom(environmentId)) && supportsPeerLinks(config),
+        canGroupThreads:
+          canOperateThread &&
+          config?.environment.capabilities.threadGroups === true &&
+          config.settings.threadGroupsEnabled,
       };
       const prior = previous.get(environmentId);
       if (prior !== undefined && samePermissions(prior, computed)) {

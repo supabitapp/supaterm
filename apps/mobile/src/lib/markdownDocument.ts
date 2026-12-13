@@ -16,6 +16,7 @@ import {
   parseMarkdownFileLink,
 } from "@supaterm/shared/markdownLinks";
 import { isWindowsAbsolutePath } from "@supaterm/shared/path";
+import { mathKind, mayContainMath, parseMarkdownWithMath } from "@supaterm/shared/markdownMath";
 import { hasRightToLeftLetter, textDirection } from "@supaterm/shared/textDirection";
 
 export { markdownWithAuthoredWindowsPaths };
@@ -685,11 +686,16 @@ export function markdownWithFileEmbeds(
 
 const DIRECTION_MARK = { ltr: "‎", rtl: "‏" } as const;
 
-function proseText(node: MarkdownNode): string {
+function proseText(node: MarkdownNode, skipMath: boolean): string {
   if (node.type === "text") return node.value;
   if (node.type === "inlineCode" || node.type === "code") return " ";
+  if (node.type === "math") return ` ${node.value} `;
+  if (node.type === "inlineMath") {
+    const inline = mathKind(String(node.data?.hProperties?.className)) === "inline";
+    return skipMath && inline ? " " : node.value;
+  }
   if (!("children" in node)) return "";
-  const text = node.children.map(proseText).join("");
+  const text = node.children.map((child) => proseText(child, skipMath)).join("");
   return node.type === "paragraph" || node.type === "heading" || node.type === "tableCell"
     ? ` ${text} `
     : text;
@@ -721,7 +727,7 @@ function firstLeafOffset(node: MarkdownNode): number | undefined {
  * `rehypeTextDirection`, each top-level block follows the majority of its words, and a
  * paragraph whose first letter disagrees gets a direction mark that the renderer reads first.
  */
-export function markdownWithTextDirection(markdown: string): string {
+export function markdownWithTextDirection(markdown: string, math = false): string {
   // The parser decodes numeric character references, which can spell right-to-left letters.
   if (
     !hasRightToLeftLetter(markdown) &&
@@ -730,9 +736,11 @@ export function markdownWithTextDirection(markdown: string): string {
     return markdown;
   }
   const edits: MarkdownEdit[] = [];
-  for (const block of parse(markdown).children) {
+  const root = math && mayContainMath(markdown) ? parseMarkdownWithMath(markdown) : parse(markdown);
+  for (const block of root.children) {
     if (block.type === "code" || block.type === "html") continue;
-    const direction = textDirection(proseText(block));
+    const direction =
+      textDirection(proseText(block, true)) ?? textDirection(proseText(block, false));
     if (!direction) continue;
     const mark = (node: MarkdownNode) => {
       if (node.type === "paragraph" || node.type === "heading" || node.type === "tableCell") {

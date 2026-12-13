@@ -1,8 +1,12 @@
 import type { KeybindingCommand, ResolvedKeybindingsConfig } from "@supaterm/contracts";
 import { useEffect, useEffectEvent, useRef } from "react";
 import { isCommandPaletteOpen } from "../../commandPaletteBus";
-import { resolveShortcutCommand, type ShortcutMatchContext } from "../../keybindings";
-import { useOwnerWindow } from "../../lib/ownerWindow";
+import {
+  findStepFromShortcut,
+  resolveShortcutCommand,
+  type ShortcutMatchContext,
+} from "../../keybindings";
+import { isElementOfAnyWindow, useOwnerWindow } from "../../lib/ownerWindow";
 import { useThreadSelectionStore } from "../../threadSelectionStore";
 import { isTerminalCloseConfirmPending } from "../../lib/terminalCloseConfirm";
 import {
@@ -96,6 +100,13 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
   });
   const runCommand = useEffectEvent((command: KeybindingCommand, invocation: CommandInvocation) => {
     const { event } = invocation;
+    if (
+      event &&
+      isElementOfAnyWindow(event.target) &&
+      event.target.matches("[data-thread-find-bar] input") &&
+      findStepFromShortcut(event) !== null
+    )
+      return false;
     if (event?.key === "Escape") {
       if (input.threadFindActive) return false;
       if (command === "thread.stop") {

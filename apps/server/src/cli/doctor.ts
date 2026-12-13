@@ -136,18 +136,10 @@ export const runDoctor = Effect.fn("runDoctor")(function* (
     return;
   }
   // Check free space before pausing the background service or pruning the event store.
-  const shortfall = yield* DatabaseMaintenance.reclaimSpaceShortfall(
+  yield* DatabaseMaintenance.checkReclaimSpace(
     databasePath,
     Math.max(0, status.databaseBytes - status.reclaimableBytes),
-  ).pipe(Effect.orElseSucceed(() => null));
-  if (shortfall !== null) {
-    return yield* new DatabaseMaintenance.DatabaseInsufficientSpaceError({
-      path: databasePath,
-      directory: shortfall.directory,
-      neededBytes: shortfall.neededBytes,
-      freeBytes: shortfall.freeBytes,
-    });
-  }
+  );
   const service = yield* BootService.BootService;
   yield* Console.log("\nReclaiming database space. Each step is shown as it starts.");
   const startedAt = yield* Clock.monotonicTimeNanos;
@@ -161,7 +153,13 @@ export const runDoctor = Effect.fn("runDoctor")(function* (
   // even when starting the service again fails afterwards.
   yield* service.withStopped(
     lockServerHome(paths).pipe(
-      Effect.andThen(maintenance.compact(databasePath, reportStep)),
+      Effect.andThen(
+        maintenance.compact(
+          databasePath,
+          { _tag: "Doctor", file: status.file, autoVacuum: status.autoVacuum },
+          reportStep,
+        ),
+      ),
       Effect.tap((result) =>
         Clock.monotonicTimeNanos.pipe(
           Effect.flatMap((now) =>

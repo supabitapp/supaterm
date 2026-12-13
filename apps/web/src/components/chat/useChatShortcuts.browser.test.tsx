@@ -1,5 +1,5 @@
 import { EnvironmentId, MessageId, ThreadId } from "@supaterm/contracts";
-import { DEFAULT_RESOLVED_KEYBINDINGS } from "@supaterm/shared/keybindings";
+import { DEFAULT_RESOLVED_KEYBINDINGS, isMacPlatform } from "@supaterm/shared/keybindings";
 import { useEffect } from "react";
 import { expect, it } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
@@ -9,6 +9,7 @@ import { surfaceShortcutKey } from "~/lib/surfaceShortcutKey";
 import { render } from "../../../test/render";
 import type { ChatComposerHandle } from "./ChatComposer";
 import { useAssistantCitationTarget } from "./useAssistantCitationTarget";
+import { ThreadFindBar } from "./ThreadFindBar";
 import { useChatShortcuts } from "./useChatShortcuts";
 
 const shortcutContext = {
@@ -55,6 +56,7 @@ function Chat(props: {
   launcher?: { keys: string; received: string[] };
   stops?: string[];
   findCloses?: string[];
+  branchOpens?: string[];
   disabled?: boolean;
 }) {
   useChatShortcuts({
@@ -81,6 +83,7 @@ function Chat(props: {
     composerShortcutAvailability: { draftProjectControls: true, branchPicker: true },
     closeThreadFind: () => props.findCloses?.push("main"),
     commands: {
+      "composer.branch": () => void props.branchOpens?.push("open"),
       "thread.stop": () => {
         props.stops?.push("main");
       },
@@ -247,4 +250,41 @@ it("consumes bare Escape when dismissing a live citation before stopping the run
   expect(stops).toEqual([]);
   await userEvent.keyboard("{Escape}");
   expect(stops).toEqual(["main"]);
+});
+
+it("steps matches from the find input and keeps the branch binding outside it", async () => {
+  const branchOpens: string[] = [];
+  const steps: number[] = [];
+  const mod = isMacPlatform(navigator.platform) ? "Meta" : "Control";
+  await using screen = await render(
+    <>
+      <Chat composerKeys={[]} findCloses={[]} branchOpens={branchOpens} />
+      <ThreadFindBar
+        open
+        query="clamp"
+        matchCount={4}
+        status={null}
+        onRetry={() => {}}
+        activeIndex={0}
+        navigationId={1}
+        settled
+        focusRequestId={0}
+        onQueryChange={() => {}}
+        onNext={() => steps.push(1)}
+        onPrevious={() => steps.push(-1)}
+        onClose={() => {}}
+      />
+    </>,
+    options,
+  );
+  const previous = `{${mod}>}{Shift>}G{/Shift}{/${mod}}`;
+  await userEvent.click(screen.getByRole("searchbox", { name: "Find in thread" }));
+  await userEvent.keyboard(`{${mod}>}g{/${mod}}`);
+  await userEvent.keyboard(previous);
+  expect(steps).toEqual([1, -1]);
+  expect(branchOpens).toEqual([]);
+
+  await userEvent.click(screen.getByRole("button", { name: "Previous match" }));
+  await userEvent.keyboard(previous);
+  expect(branchOpens).toEqual(["open"]);
 });

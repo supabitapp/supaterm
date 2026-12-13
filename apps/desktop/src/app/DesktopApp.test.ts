@@ -146,7 +146,7 @@ const runStubbedDesktop = (stub: StubbedDesktop) =>
           relaunch: () => Effect.void,
         }),
         Effect.provideService(DesktopDeepLinks.DesktopDeepLinks, {
-          configure: Effect.void,
+          configure: () => Effect.void,
         } as DesktopDeepLinks.DesktopDeepLinks["Service"]),
         Effect.provideService(DesktopLaunchIcon.DesktopLaunchIcon, {
           start: Effect.void,

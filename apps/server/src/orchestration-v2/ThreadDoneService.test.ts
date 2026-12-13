@@ -718,6 +718,7 @@ const makeHarness = Effect.fn("makeThreadDoneHarness")(function* (options: Harne
   const snapshots = yield* Ref.make(options.snapshot);
   const snapshotReadCount = yield* Ref.make(0);
   const snapshotReads = yield* Queue.unbounded<number>();
+  const projectReads = yield* Ref.make<ReadonlyArray<ReadonlyArray<ProjectId> | undefined>>([]);
   const candidateReads = yield* Ref.make<ReadonlyArray<string | undefined>>([]);
   const settings = yield* Ref.make(options.settings ?? DEFAULT_SERVER_SETTINGS);
   const settingsReadCount = yield* Ref.make(0);
@@ -831,7 +832,13 @@ const makeHarness = Effect.fn("makeThreadDoneHarness")(function* (options: Harne
   const layerDependencies = Layer.mergeAll(
     PendingDoneScripts.layer,
     Layer.mock(ProjectStore.ProjectStoreV2)({
-      listShells: () => Ref.get(snapshots).pipe(Effect.map((snapshot) => snapshot.projects)),
+      listShells: (query) =>
+        Ref.update(projectReads, (reads) => [...reads, query?.projectIds]).pipe(
+          Effect.andThen(Ref.get(snapshots)),
+          Effect.map(({ projects }) =>
+            projects.filter((project) => query?.projectIds?.includes(project.id) ?? true),
+          ),
+        ),
       getShell: (projectId) =>
         Ref.get(snapshots).pipe(
           Effect.map((snapshot) =>
@@ -886,7 +893,7 @@ const makeHarness = Effect.fn("makeThreadDoneHarness")(function* (options: Harne
         Queue.offer(closedIdle, input).pipe(Effect.andThen(options.onCloseIdle?.() ?? Effect.void)),
       hasActiveSubprocess: (input) => options.hasActiveSubprocess?.(input) ?? Effect.succeed(false),
     }),
-    Layer.mock(ProjectSetupScriptRunner.ProjectSetupScriptRunner)({
+    Layer.succeed(ProjectSetupScriptRunner.ProjectSetupScriptRunner, {
       runForThread,
     }),
     Layer.mock(GitManager.GitManager)({
@@ -900,7 +907,7 @@ const makeHarness = Effect.fn("makeThreadDoneHarness")(function* (options: Harne
       ),
       subscribeRefreshes: Stream.fromPubSub(pullRequestRefreshes),
     }),
-    Layer.mock(RepositoryIdentityResolver.RepositoryIdentityResolver)({
+    Layer.succeed(RepositoryIdentityResolver.RepositoryIdentityResolver, {
       resolve: options.resolveRepositoryIdentity ?? (() => Effect.succeed(null)),
     }),
     Layer.succeed(ServerSettings.ServerSettingsService, serverSettings),
@@ -946,6 +953,7 @@ const makeHarness = Effect.fn("makeThreadDoneHarness")(function* (options: Harne
     settingsReadCount,
     snapshotReads,
     candidateReads,
+    projectReads,
     commands,
     branchCalls,
     summaryCalls,
@@ -965,14 +973,12 @@ const makeHarness = Effect.fn("makeThreadDoneHarness")(function* (options: Harne
       number: 42,
       mergedAt: NOW,
     }),
-    layer: Layer.effect(ThreadDoneService.ThreadDoneServiceV2, ThreadDoneService.make).pipe(
-      Layer.provideMerge(layerDependencies),
-    ),
+    layer: layerDependencies,
   };
 });
 
 const startHarness = Effect.fn("startThreadDoneHarness")(function* (
-  reactor: ThreadDoneService.ThreadDoneServiceV2["Service"],
+  reactor: Effect.Success<typeof ThreadDoneService.make>,
   activation: Deferred.Deferred<void>,
   snapshotReads: Queue.Queue<number>,
 ) {
@@ -1040,7 +1046,7 @@ describe("ThreadDoneServiceV2 worker", () => {
         settings: { ...DEFAULT_SERVER_SETTINGS, sidebarAutoMarkDoneAfterDays: 3 },
       });
       yield* Effect.gen(function* () {
-        const service = yield* ThreadDoneService.ThreadDoneServiceV2;
+        const service = yield* ThreadDoneService.make;
         yield* startHarness(service, fixture.activation, fixture.snapshotReads);
         assert.deepEqual(yield* Ref.get(fixture.commands), []);
         assert.deepEqual(yield* Ref.get(fixture.branchCalls), []);
@@ -1072,7 +1078,7 @@ describe("ThreadDoneServiceV2 worker", () => {
       });
 
       yield* Effect.gen(function* () {
-        const service = yield* ThreadDoneService.ThreadDoneServiceV2;
+        const service = yield* ThreadDoneService.make;
         yield* startHarness(service, fixture.activation, fixture.snapshotReads);
         expect((yield* Ref.get(fixture.commands)).map((command) => command.threadId)).toEqual([
           thread.id,
@@ -1096,7 +1102,7 @@ describe("ThreadDoneServiceV2 worker", () => {
         },
       });
       yield* Effect.gen(function* () {
-        const service = yield* ThreadDoneService.ThreadDoneServiceV2;
+        const service = yield* ThreadDoneService.make;
         yield* startHarness(service, fixture.activation, fixture.snapshotReads);
         expect((yield* Ref.get(fixture.commands)).map((command) => command.threadId)).toEqual([
           thread.id,
@@ -1128,7 +1134,7 @@ describe("ThreadDoneServiceV2 worker", () => {
       });
 
       yield* Effect.gen(function* () {
-        const service = yield* ThreadDoneService.ThreadDoneServiceV2;
+        const service = yield* ThreadDoneService.make;
         yield* startHarness(service, fixture.activation, fixture.snapshotReads);
         expect((yield* Ref.get(fixture.commands)).map((command) => command.threadId)).toEqual([
           ThreadId.make("unpinned-merged-link"),
@@ -1191,7 +1197,7 @@ describe("ThreadDoneServiceV2 worker", () => {
                   : Effect.succeed(null),
       });
       yield* Effect.gen(function* () {
-        const service = yield* ThreadDoneService.ThreadDoneServiceV2;
+        const service = yield* ThreadDoneService.make;
         yield* startHarness(service, fixture.activation, fixture.snapshotReads);
         expect(
           (yield* Ref.get(fixture.commands)).map((command) => command.threadId).toSorted(),
@@ -1213,7 +1219,7 @@ describe("ThreadDoneServiceV2 worker", () => {
         hasActiveSubprocess: ({ threadId }) => Effect.succeed(threadId === thread.id),
       });
       yield* Effect.gen(function* () {
-        const service = yield* ThreadDoneService.ThreadDoneServiceV2;
+        const service = yield* ThreadDoneService.make;
         yield* startHarness(service, fixture.activation, fixture.snapshotReads);
         expect((yield* Ref.get(fixture.commands)).map((command) => command.threadId)).toEqual([]);
       }).pipe(Effect.provide(fixture.layer));
@@ -1237,7 +1243,7 @@ describe("ThreadDoneServiceV2 worker", () => {
         },
       });
       yield* Effect.gen(function* () {
-        const service = yield* ThreadDoneService.ThreadDoneServiceV2;
+        const service = yield* ThreadDoneService.make;
         yield* startHarness(service, fixture.activation, fixture.snapshotReads);
         const commands = yield* Ref.get(fixture.commands);
         expect(commands.map((command) => command.threadId)).toEqual([thread.id]);
@@ -1278,7 +1284,7 @@ describe("ThreadDoneServiceV2 worker", () => {
           }),
       });
       yield* Effect.gen(function* () {
-        const reactor = yield* ThreadDoneService.ThreadDoneServiceV2;
+        const reactor = yield* ThreadDoneService.make;
         yield* startHarness(reactor, fixture.activation, fixture.snapshotReads);
         assert.deepStrictEqual(yield* Ref.get(fixture.commands), []);
         assert.strictEqual((yield* Ref.get(fixture.summaryCalls)).length, 1);
@@ -1300,7 +1306,7 @@ describe("ThreadDoneServiceV2 worker", () => {
       });
       disable = fixture.updateSettings({ sidebarAutoMarkDoneAfterDays: null });
       yield* Effect.gen(function* () {
-        const service = yield* ThreadDoneService.ThreadDoneServiceV2;
+        const service = yield* ThreadDoneService.make;
         yield* startHarness(service, fixture.activation, fixture.snapshotReads);
         const marked = (yield* Ref.get(fixture.commands)).map((command) => command.threadId);
         expect(marked).not.toContain(threads[8]!.id);
@@ -1391,7 +1397,7 @@ describe("ThreadDoneServiceV2 worker", () => {
             ),
         });
         yield* Effect.gen(function* () {
-          const service = yield* ThreadDoneService.ThreadDoneServiceV2;
+          const service = yield* ThreadDoneService.make;
           yield* startHarness(service, fixture.activation, fixture.snapshotReads);
           const commands = yield* Ref.get(fixture.commands);
           expect(commands.map((command) => command.threadId).toSorted()).toEqual([
@@ -1478,7 +1484,7 @@ describe("ThreadDoneServiceV2 worker", () => {
         settings: { ...DEFAULT_SERVER_SETTINGS, sidebarAutoMarkDoneAfterDays: 2 },
       });
       yield* Effect.gen(function* () {
-        const service = yield* ThreadDoneService.ThreadDoneServiceV2;
+        const service = yield* ThreadDoneService.make;
         yield* startHarness(service, fixture.activation, fixture.snapshotReads);
         yield* service.drain;
         expect(yield* Ref.get(fixture.commands)).toEqual([
@@ -1533,7 +1539,7 @@ describe("ThreadDoneServiceV2 worker", () => {
             ),
         });
         yield* Effect.gen(function* () {
-          const service = yield* ThreadDoneService.ThreadDoneServiceV2;
+          const service = yield* ThreadDoneService.make;
           yield* startHarness(service, fixture.activation, fixture.snapshotReads);
           expect(yield* Ref.get(fixture.commands)).toEqual([]);
           expect(yield* Ref.get(fixture.branchCalls)).toEqual([]);
@@ -1602,7 +1608,7 @@ describe("ThreadDoneServiceV2 worker", () => {
           },
         });
         yield* Effect.gen(function* () {
-          const service = yield* ThreadDoneService.ThreadDoneServiceV2;
+          const service = yield* ThreadDoneService.make;
           yield* startHarness(service, fixture.activation, fixture.snapshotReads);
           yield* service.drain;
           expect(yield* Ref.get(fixture.commands)).toEqual([
@@ -1684,7 +1690,7 @@ describe("ThreadDoneServiceV2 worker", () => {
             }).pipe(Effect.orDie),
         });
         yield* Effect.gen(function* () {
-          const service = yield* ThreadDoneService.ThreadDoneServiceV2;
+          const service = yield* ThreadDoneService.make;
           yield* startHarness(service, fixture.activation, fixture.snapshotReads);
           yield* Ref.set(fixture.candidateReads, []);
           blockNextSweep = true;
@@ -1771,7 +1777,7 @@ describe("ThreadDoneServiceV2 worker", () => {
       });
 
       yield* Effect.gen(function* () {
-        const reactor = yield* ThreadDoneService.ThreadDoneServiceV2;
+        const reactor = yield* ThreadDoneService.make;
         yield* startHarness(reactor, fixture.activation, fixture.snapshotReads);
         const cwdByBranch = Object.fromEntries(
           (yield* Ref.get(fixture.branchCalls)).map((call) => [call.branch, call.cwd]),
@@ -1844,7 +1850,7 @@ describe("ThreadDoneServiceV2 worker", () => {
       });
 
       yield* Effect.gen(function* () {
-        const reactor = yield* ThreadDoneService.ThreadDoneServiceV2;
+        const reactor = yield* ThreadDoneService.make;
         yield* startHarness(reactor, fixture.activation, fixture.snapshotReads);
         expect((yield* Ref.get(fixture.commands)).map((command) => command.threadId)).toEqual([
           ThreadId.make("readable-worktree"),
@@ -1892,7 +1898,7 @@ describe("ThreadDoneServiceV2 worker", () => {
       });
 
       yield* Effect.gen(function* () {
-        const reactor = yield* ThreadDoneService.ThreadDoneServiceV2;
+        const reactor = yield* ThreadDoneService.make;
         yield* startHarness(reactor, fixture.activation, fixture.snapshotReads);
         yield* fixture.updateSettings({ sidebarAutoMarkDoneAfterDays: 4 });
         yield* Deferred.await(periodicLookupStarted);
@@ -1955,7 +1961,7 @@ describe("ThreadDoneServiceV2 worker", () => {
       });
 
       yield* Effect.gen(function* () {
-        const reactor = yield* ThreadDoneService.ThreadDoneServiceV2;
+        const reactor = yield* ThreadDoneService.make;
         yield* startHarness(reactor, fixture.activation, fixture.snapshotReads);
         assert.deepStrictEqual(yield* Ref.get(fixture.commands), []);
         yield* fixture.updateSettings({ sidebarAutoMarkDoneAfterDays: 4 });
@@ -2037,7 +2043,7 @@ describe("ThreadDoneServiceV2 worker", () => {
       });
 
       yield* Effect.gen(function* () {
-        const reactor = yield* ThreadDoneService.ThreadDoneServiceV2;
+        const reactor = yield* ThreadDoneService.make;
         yield* startHarness(reactor, fixture.activation, fixture.snapshotReads);
         yield* fixture.publishEvent(backgroundEnded(slow.id));
         yield* Deferred.await(slowLookupStarted);
@@ -2112,7 +2118,7 @@ describe("ThreadDoneServiceV2 worker", () => {
       };
 
       yield* Effect.gen(function* () {
-        const reactor = yield* ThreadDoneService.ThreadDoneServiceV2;
+        const reactor = yield* ThreadDoneService.make;
         yield* startHarness(reactor, fixture.activation, fixture.snapshotReads);
         yield* fixture.publishEvent(runEnded);
         yield* Queue.take(fixture.snapshotReads);
@@ -2174,7 +2180,7 @@ describe("ThreadDoneServiceV2 worker", () => {
         });
 
         yield* Effect.gen(function* () {
-          const reactor = yield* ThreadDoneService.ThreadDoneServiceV2;
+          const reactor = yield* ThreadDoneService.make;
           yield* startHarness(reactor, fixture.activation, fixture.snapshotReads);
           assert.deepStrictEqual(yield* Ref.get(fixture.commands), []);
           assert.deepStrictEqual(yield* Ref.get(fixture.invalidatedCwds), []);
@@ -2220,7 +2226,7 @@ describe("ThreadDoneServiceV2 worker", () => {
       });
 
       yield* Effect.gen(function* () {
-        const reactor = yield* ThreadDoneService.ThreadDoneServiceV2;
+        const reactor = yield* ThreadDoneService.make;
         yield* startHarness(reactor, fixture.activation, fixture.snapshotReads);
         assert.strictEqual((yield* Ref.get(fixture.summaryCalls)).length, 1);
 
@@ -2286,7 +2292,7 @@ describe("ThreadDoneServiceV2 worker", () => {
         });
 
         yield* Effect.gen(function* () {
-          const reactor = yield* ThreadDoneService.ThreadDoneServiceV2;
+          const reactor = yield* ThreadDoneService.make;
           yield* reactor.start();
           yield* Deferred.succeed(fixture.activation, undefined);
           yield* Queue.take(fixture.snapshotReads);
@@ -2326,7 +2332,7 @@ describe("ThreadDoneServiceV2 worker", () => {
       );
 
       yield* Effect.gen(function* () {
-        const reactor = yield* ThreadDoneService.ThreadDoneServiceV2;
+        const reactor = yield* ThreadDoneService.make;
         yield* startHarness(reactor, fixture.activation, fixture.snapshotReads);
         for (let minute = 1; minute <= 29; minute += 1) {
           yield* TestClock.adjust("1 minute");
@@ -2379,7 +2385,7 @@ describe("ThreadDoneServiceV2 worker", () => {
       );
 
       yield* Effect.gen(function* () {
-        const reactor = yield* ThreadDoneService.ThreadDoneServiceV2;
+        const reactor = yield* ThreadDoneService.make;
         yield* startHarness(reactor, fixture.activation, fixture.snapshotReads);
         // The most recently active first, then the rest in turn, each once.
         assert.deepStrictEqual(yield* branches, ["idle-0", "idle-1", "idle-2", "idle-3"]);
@@ -2421,7 +2427,7 @@ describe("ThreadDoneServiceV2 worker", () => {
       });
 
       yield* Effect.gen(function* () {
-        const reactor = yield* ThreadDoneService.ThreadDoneServiceV2;
+        const reactor = yield* ThreadDoneService.make;
         yield* startHarness(reactor, fixture.activation, fixture.snapshotReads);
         yield* TestClock.adjust("1 minute");
         yield* Queue.take(fixture.snapshotReads);
@@ -2450,7 +2456,7 @@ describe("ThreadDoneServiceV2 worker", () => {
         });
 
         yield* Effect.gen(function* () {
-          const reactor = yield* ThreadDoneService.ThreadDoneServiceV2;
+          const reactor = yield* ThreadDoneService.make;
           yield* startHarness(reactor, fixture.activation, fixture.snapshotReads);
           assert.deepStrictEqual(yield* Ref.get(fixture.commands), []);
 
@@ -2511,7 +2517,7 @@ describe("ThreadDoneServiceV2 worker", () => {
       });
 
       yield* Effect.gen(function* () {
-        const reactor = yield* ThreadDoneService.ThreadDoneServiceV2;
+        const reactor = yield* ThreadDoneService.make;
         yield* startHarness(reactor, fixture.activation, fixture.snapshotReads);
         assert.deepStrictEqual(yield* Ref.get(fixture.commands), []);
 
@@ -2580,7 +2586,7 @@ describe("ThreadDoneServiceV2 worker", () => {
       });
 
       yield* Effect.gen(function* () {
-        const reactor = yield* ThreadDoneService.ThreadDoneServiceV2;
+        const reactor = yield* ThreadDoneService.make;
         yield* startHarness(reactor, fixture.activation, fixture.snapshotReads);
         yield* fixture.publishMerge;
         yield* Queue.take(fixture.snapshotReads);
@@ -2621,7 +2627,7 @@ describe("ThreadDoneServiceV2 worker", () => {
       });
 
       yield* Effect.gen(function* () {
-        const reactor = yield* ThreadDoneService.ThreadDoneServiceV2;
+        const reactor = yield* ThreadDoneService.make;
         yield* startHarness(reactor, fixture.activation, fixture.snapshotReads);
         yield* fixture.publishMerge;
         yield* Queue.take(fixture.snapshotReads);
@@ -2695,7 +2701,7 @@ describe("ThreadDoneServiceV2 worker", () => {
         });
 
         yield* Effect.gen(function* () {
-          const reactor = yield* ThreadDoneService.ThreadDoneServiceV2;
+          const reactor = yield* ThreadDoneService.make;
           yield* startHarness(reactor, fixture.activation, fixture.snapshotReads);
           expect(
             (yield* Ref.get(fixture.commands)).map((command) => command.threadId).toSorted(),
@@ -2715,7 +2721,7 @@ describe("ThreadDoneServiceV2 terminals", () => {
       });
 
       yield* Effect.gen(function* () {
-        const service = yield* ThreadDoneService.ThreadDoneServiceV2;
+        const service = yield* ThreadDoneService.make;
         yield* startHarness(service, fixture.activation, fixture.snapshotReads);
         yield* fixture.publishEvent(doneEvent(thread));
         assert.deepStrictEqual(yield* Queue.take(fixture.closedIdle), { threadId: thread.id });
@@ -2740,7 +2746,7 @@ describe("ThreadDoneServiceV2 terminals", () => {
         });
 
         yield* Effect.gen(function* () {
-          const service = yield* ThreadDoneService.ThreadDoneServiceV2;
+          const service = yield* ThreadDoneService.make;
           yield* startHarness(service, fixture.activation, fixture.snapshotReads);
           yield* fixture.publishEvent(doneEvent(done));
           yield* fixture.publishEvent(doneEvent(marker));
@@ -2779,7 +2785,7 @@ describe("ThreadDoneServiceV2 terminals", () => {
       });
 
       yield* Effect.gen(function* () {
-        const service = yield* ThreadDoneService.ThreadDoneServiceV2;
+        const service = yield* ThreadDoneService.make;
         yield* startHarness(service, fixture.activation, fixture.snapshotReads);
         yield* fixture.publishEvent(doneEvent(shared));
         yield* fixture.publishEvent(doneEvent(missing));
@@ -2824,7 +2830,7 @@ describe("ThreadDoneServiceV2 terminals", () => {
         });
 
         yield* Effect.gen(function* () {
-          const service = yield* ThreadDoneService.ThreadDoneServiceV2;
+          const service = yield* ThreadDoneService.make;
           yield* startHarness(service, fixture.activation, fixture.snapshotReads);
           yield* fixture.publishEvent(doneEvent(done));
           yield* fixture.publishEvent(doneEvent(marker));
@@ -2851,7 +2857,7 @@ describe("ThreadDoneServiceV2 terminals", () => {
       });
 
       yield* Effect.gen(function* () {
-        const service = yield* ThreadDoneService.ThreadDoneServiceV2;
+        const service = yield* ThreadDoneService.make;
         yield* startHarness(service, fixture.activation, fixture.snapshotReads);
         yield* fixture.publishEvent(doneEvent(done));
         yield* fixture.publishEvent(doneEvent(marker));
@@ -2880,7 +2886,7 @@ describe("ThreadDoneServiceV2 terminals", () => {
       });
 
       yield* Effect.gen(function* () {
-        const service = yield* ThreadDoneService.ThreadDoneServiceV2;
+        const service = yield* ThreadDoneService.make;
         yield* startHarness(service, fixture.activation, fixture.snapshotReads);
         // Events run in order, so the first run belongs to the second event
         // only if the shared-worktree child was skipped. Both still close.
@@ -2916,7 +2922,7 @@ describe("ThreadDoneServiceV2 terminals", () => {
       });
 
       yield* Effect.gen(function* () {
-        const service = yield* ThreadDoneService.ThreadDoneServiceV2;
+        const service = yield* ThreadDoneService.make;
         yield* startHarness(service, fixture.activation, fixture.snapshotReads);
         yield* fixture.publishEvent(doneEvent(done));
         yield* Deferred.await(terminalOpened);
@@ -2968,7 +2974,7 @@ describe("ThreadDoneServiceV2 terminals", () => {
       });
 
       yield* Effect.gen(function* () {
-        const service = yield* ThreadDoneService.ThreadDoneServiceV2;
+        const service = yield* ThreadDoneService.make;
         yield* startHarness(service, fixture.activation, fixture.snapshotReads);
         yield* fixture.publishEvent(doneEvent(done));
         yield* Deferred.await(commandWriteStarted);
@@ -3022,7 +3028,7 @@ describe("ThreadDoneServiceV2 terminals", () => {
       });
 
       yield* Effect.gen(function* () {
-        const service = yield* ThreadDoneService.ThreadDoneServiceV2;
+        const service = yield* ThreadDoneService.make;
         yield* startHarness(service, fixture.activation, fixture.snapshotReads);
         // The worktree belongs to the source, so only the fork with its own worktree runs it.
         yield* fixture.publishEvent(doneEvent(fork));
@@ -3044,7 +3050,7 @@ describe("ThreadDoneServiceV2 terminals", () => {
       });
 
       yield* Effect.gen(function* () {
-        const service = yield* ThreadDoneService.ThreadDoneServiceV2;
+        const service = yield* ThreadDoneService.make;
         yield* startHarness(service, fixture.activation, fixture.snapshotReads);
         // Marking done an already done thread emits the same completion again.
         yield* fixture.publishEvent(doneEvent(repeated));
@@ -3083,7 +3089,7 @@ describe("ThreadDoneServiceV2 terminals", () => {
       });
 
       yield* Effect.gen(function* () {
-        const service = yield* ThreadDoneService.ThreadDoneServiceV2;
+        const service = yield* ThreadDoneService.make;
         yield* startHarness(service, fixture.activation, fixture.snapshotReads);
         yield* fixture.publishEvent(doneEvent(first));
         yield* fixture.publishEvent(doneEvent(second));
@@ -3139,7 +3145,7 @@ describe("ThreadDoneServiceV2 terminals", () => {
       } satisfies HarnessOptions;
       const beforeRestart = yield* makeHarness({ ...options, onCloseIdle: () => Effect.never });
       yield* Effect.gen(function* () {
-        const service = yield* ThreadDoneService.ThreadDoneServiceV2;
+        const service = yield* ThreadDoneService.make;
         yield* startHarness(service, beforeRestart.activation, beforeRestart.snapshotReads);
         const event = doneEvent(thread);
         yield* projections.apply(event);
@@ -3150,7 +3156,7 @@ describe("ThreadDoneServiceV2 terminals", () => {
 
       const afterRestart = yield* makeHarness(options);
       yield* Effect.gen(function* () {
-        const service = yield* ThreadDoneService.ThreadDoneServiceV2;
+        const service = yield* ThreadDoneService.make;
         yield* startHarness(service, afterRestart.activation, afterRestart.snapshotReads);
         yield* TestClock.adjust("0 seconds");
         assert.equal((yield* projections.getThread(thread.id)).doneOverride, "done");
@@ -3223,7 +3229,7 @@ describe("ThreadDoneServiceV2 terminals", () => {
       } satisfies HarnessOptions;
       const beforeRestart = yield* makeHarness(options);
       yield* Effect.gen(function* () {
-        const service = yield* ThreadDoneService.ThreadDoneServiceV2;
+        const service = yield* ThreadDoneService.make;
         yield* startHarness(service, beforeRestart.activation, beforeRestart.snapshotReads);
         for (const thread of [first, second, marker]) {
           const event = doneEvent(thread);
@@ -3240,7 +3246,7 @@ describe("ThreadDoneServiceV2 terminals", () => {
 
       const afterRestart = yield* makeHarness(options);
       yield* Effect.gen(function* () {
-        const service = yield* ThreadDoneService.ThreadDoneServiceV2;
+        const service = yield* ThreadDoneService.make;
         yield* startHarness(service, afterRestart.activation, afterRestart.snapshotReads);
         yield* TestClock.adjust("0 seconds");
         assert.equal((yield* projections.getThread(second.id)).doneOverride, "done");
@@ -3266,7 +3272,7 @@ describe("ThreadDoneServiceV2 terminals", () => {
       });
 
       yield* Effect.gen(function* () {
-        const service = yield* ThreadDoneService.ThreadDoneServiceV2;
+        const service = yield* ThreadDoneService.make;
         const pending = yield* PendingDoneScripts.PendingDoneScripts;
         yield* startHarness(service, fixture.activation, fixture.snapshotReads);
         yield* fixture.publishEvent(doneEvent(failing));
@@ -3304,7 +3310,7 @@ describe("ThreadDoneServiceV2 terminals", () => {
       });
 
       yield* Effect.gen(function* () {
-        const service = yield* ThreadDoneService.ThreadDoneServiceV2;
+        const service = yield* ThreadDoneService.make;
         yield* startHarness(service, fixture.activation, fixture.snapshotReads);
         yield* fixture.publishEvent(doneEvent(thread));
         yield* fixture.publishEvent(doneEvent(thread));
@@ -3316,35 +3322,64 @@ describe("ThreadDoneServiceV2 terminals", () => {
 });
 
 describe("ThreadDoneServiceV2 single-thread sweeps", () => {
-  it.effect("a finished run reads only its own thread's completion candidate", () =>
-    Effect.gen(function* () {
-      yield* TestClock.setTime(Date.parse(NOW));
-      const finished = makeThread("finished-run");
-      const other = makeThread("other-thread");
-      const fixture = yield* makeHarness({
-        snapshot: makeSnapshot([finished, other]),
-        settings: { ...DEFAULT_SERVER_SETTINGS, sidebarAutoMarkDoneAfterDays: 3 },
-      });
-
-      yield* Effect.gen(function* () {
-        const service = yield* ThreadDoneService.ThreadDoneServiceV2;
-        yield* startHarness(service, fixture.activation, fixture.snapshotReads);
-        yield* Ref.set(fixture.candidateReads, []);
-        yield* fixture.publishEvent({
-          type: "provider-session.detached",
-          id: EventId.make("event:detached"),
-          threadId: finished.id,
-          occurredAt: DateTime.makeUnsafe(NOW),
-          payload: {
-            providerSessionId: ProviderSessionId.make("provider-session:finished"),
-            detachedAt: DateTime.makeUnsafe(NOW),
+  it.effect.each([
+    { label: "branchless", linkedProject: null, reads: [] },
+    { label: "same project", linkedProject: PROJECT_ID, reads: [[PROJECT_ID]] },
+    {
+      label: "cross-project",
+      linkedProject: LINKED_PROJECT_ID,
+      reads: [[PROJECT_ID, LINKED_PROJECT_ID]],
+    },
+  ])(
+    "a finished run reads only its own candidate and the projects it needs ($label)",
+    ({ linkedProject, reads }) =>
+      Effect.gen(function* () {
+        yield* TestClock.setTime(Date.parse(NOW));
+        const finished = makeThread("finished-run", {
+          linkedPullRequest:
+            linkedProject === null
+              ? null
+              : {
+                  projectId: linkedProject,
+                  repository: "owner/repository",
+                  number: 42,
+                  url: "https://example.test/owner/repository/pull/42",
+                },
+        });
+        const other = makeThread("other-thread");
+        const fixture = yield* makeHarness({
+          snapshot: makeSnapshot(
+            [finished, other],
+            [makeProject(), makeProject(LINKED_PROJECT_ID, "/workspace/linked")],
+          ),
+          settings: {
+            ...DEFAULT_SERVER_SETTINGS,
+            sidebarAutoMarkDoneAfterDays: null,
+            sidebarAutoMarkDoneOnMerge: true,
           },
         });
-        yield* Queue.take(fixture.snapshotReads);
-        yield* service.drain;
-        assert.deepStrictEqual(yield* Ref.get(fixture.candidateReads), [finished.id]);
-      }).pipe(Effect.provide(fixture.layer));
-    }),
+
+        yield* Effect.gen(function* () {
+          const service = yield* ThreadDoneService.make;
+          yield* startHarness(service, fixture.activation, fixture.snapshotReads);
+          yield* Ref.set(fixture.candidateReads, []);
+          yield* Ref.set(fixture.projectReads, []);
+          yield* fixture.publishEvent({
+            type: "provider-session.detached",
+            id: EventId.make("event:detached"),
+            threadId: finished.id,
+            occurredAt: DateTime.makeUnsafe(NOW),
+            payload: {
+              providerSessionId: ProviderSessionId.make("provider-session:finished"),
+              detachedAt: DateTime.makeUnsafe(NOW),
+            },
+          });
+          yield* Queue.take(fixture.snapshotReads);
+          yield* service.drain;
+          assert.deepStrictEqual(yield* Ref.get(fixture.candidateReads), [finished.id]);
+          assert.deepStrictEqual(yield* Ref.get(fixture.projectReads), reads);
+        }).pipe(Effect.provide(fixture.layer));
+      }),
   );
 });
 

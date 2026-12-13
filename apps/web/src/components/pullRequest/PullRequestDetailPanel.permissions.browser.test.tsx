@@ -280,7 +280,13 @@ it("keeps a merge and a review on the head the reader was shown", async () => {
 it("allows a header approval only with write access and pins it to the reviewed head", async () => {
   setup();
   command.mockResolvedValue({ _tag: "Success", value: undefined });
-  shown.detail = { ...atHead("shown-head"), viewer: "reviewer" };
+  const head = atHead("shown-head");
+  shown.detail = {
+    ...head,
+    viewer: "reviewer",
+    reviewDecision: "review-required",
+    viewerPermissions: { ...head.viewerPermissions, approvalAdvisory: true },
+  };
   shown.activity = true;
   permissions.checkout = false;
   await using screen = await render(panel());
@@ -288,12 +294,16 @@ it("allows a header approval only with write access and pins it to the reviewed 
   await expect.element(approve).not.toBeInTheDocument();
   permissions.checkout = true;
   await screen.rerender(panel());
+  await expect
+    .element(approve)
+    .toHaveAccessibleDescription(/doesn't count toward required reviews/);
   await approve.click();
   shown.detail = { ...shown.detail, headSha: "pushed-head" };
   await screen.rerender(panel());
   await pressAgain(screen.getByRole("button", { name: "Confirm approve?" }).element());
   await vi.waitFor(() => expect(sentHeads("verdict")).toEqual(["shown-head"]));
-  await expect.element(screen.getByRole("img", { name: "Approved" })).toBeVisible();
+  await expect.element(screen.getByRole("img", { name: "You approved" })).toBeVisible();
+  await expect.element(screen.getByText("Awaiting review").first()).toBeVisible();
 });
 
 it("moves the pin to new commits once the host has loaded them, not at the click", async () => {

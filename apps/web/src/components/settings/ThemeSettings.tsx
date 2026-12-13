@@ -13,6 +13,7 @@ import { BUILT_IN_THEMES } from "@supaterm/shared/themePalettes";
 import { useEnvironmentThemeDefinitions } from "../../hooks/useEnvironmentTheme";
 import { readThemeHalvesRaw } from "../../hooks/useTheme";
 import { cn } from "../../lib/utils";
+import { textDirection } from "../../textDirection";
 import {
   getThemeDefinition,
   getThemeModes,
@@ -358,7 +359,9 @@ export function ThemeLibrary({
             aria-label={appearance === "light" ? gt`Light theme` : gt`Dark theme`}
           >
             <ThemeSwatch colors={swatchColorsFor(selected, resolvedAppearance)} />
-            <SelectValue>{selected?.label ?? STANDARD_THEME_CARDS[0]!.label}</SelectValue>
+            <SelectValue dir={selected ? textDirection(selected.label) : undefined}>
+              {selected?.label ?? STANDARD_THEME_CARDS[0]!.label}
+            </SelectValue>
           </SelectTrigger>
           <SelectPopup align="end" alignItemWithTrigger={false}>
             <SelectItem value={DEFAULT_THEME_VALUE}>
@@ -375,7 +378,9 @@ export function ThemeLibrary({
                     <SelectItem key={definition.id} value={definition.id}>
                       <span className="flex min-w-0 items-center gap-2">
                         <ThemeSwatch colors={swatchColorsFor(definition, appearance)} />
-                        <span className="truncate">{definition.label}</span>
+                        <span className="truncate" dir={textDirection(definition.label)}>
+                          {definition.label}
+                        </span>
                       </span>
                     </SelectItem>
                   ))}
@@ -601,7 +606,10 @@ export function ThemeLibrary({
                         </span>
                       ))}
                     </span>
-                    <p className="max-w-full truncate text-center text-base font-medium text-foreground sm:text-sm">
+                    <p
+                      dir={textDirection(customTheme.label)}
+                      className="max-w-full truncate text-center text-base font-medium text-foreground sm:text-sm"
+                    >
                       {customTheme.label}
                     </p>
                   </label>

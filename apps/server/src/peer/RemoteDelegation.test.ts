@@ -92,7 +92,7 @@ const modelSelection = { instanceId, model: "gpt-5.4" };
 
 type LaunchedWith = Pick<
   ThreadLaunch.ThreadLaunchInput,
-  "modelSelection" | "runtimeMode" | "interactionMode"
+  "modelSelection" | "runtimeMode" | "interactionMode" | "workspaceStrategy"
 >;
 
 /** The thread the box launches for the task, which the test finishes. */
@@ -653,6 +653,7 @@ const boxToolkitLayer = (thread: BoxThread) => {
     sendToThread: (input) => there(mocked.sendToThread(input), (real) => real.sendToThread(input)),
   });
   const layerBoxLaunches = Layer.mock(ThreadLaunch.ThreadLaunchService)({
+    checkWorktreeBase: () => Effect.void,
     launch: (input) =>
       Effect.flatten(Ref.get(thread.beforeLaunch)).pipe(
         Effect.andThen(Ref.get(thread.runless)),
@@ -663,6 +664,7 @@ const boxToolkitLayer = (thread: BoxThread) => {
             Effect.andThen(Ref.set(thread.message, input.initialMessage?.text ?? null)),
             Effect.andThen(
               Ref.set(thread.launchedWith, {
+                workspaceStrategy: input.workspaceStrategy,
                 modelSelection: input.modelSelection,
                 runtimeMode: input.runtimeMode,
                 interactionMode: input.interactionMode,
@@ -719,7 +721,12 @@ const boxToolkitLayer = (thread: BoxThread) => {
     Layer.provide(
       Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({ namedProjectsRoot: "/p" }),
     ),
-    Layer.provide(Layer.mock(GitVcsDriver.GitVcsDriver)({})),
+    Layer.provide(
+      Layer.mock(GitVcsDriver.GitVcsDriver)({
+        resolvePrimaryRemoteName: () => Effect.succeed("upstream"),
+        resolveDefaultBranchName: () => Effect.succeed("main"),
+      }),
+    ),
     Layer.provide(Layer.mock(SourceControlRepositoryService.SourceControlRepositoryService)({})),
     Layer.provide(
       ServerConfig.layerTest(process.cwd(), { prefix: "supaterm-remote-delegation-box-" }).pipe(
@@ -1045,10 +1052,14 @@ const seedParent = (
     });
   });
 
-const delegateToBox = (laptopEnv: Effect.Success<ReturnType<typeof makeLaptop>>) =>
+const delegateToBox = (
+  laptopEnv: Effect.Success<ReturnType<typeof makeLaptop>>,
+  isolation?: "worktree",
+) =>
   laptopEnv
     .call("delegate_task", {
       task: "Run the full suite on the box.",
+      ...(isolation === undefined ? {} : { isolation }),
       target: {
         environmentId: box.environmentId,
         providerInstanceId: instanceId,
@@ -1243,6 +1254,8 @@ it.effect("a task delegated to the box wakes the laptop's parent when it ends th
       expect(status.structuredContent).toMatchObject({
         status: "completed",
         summary: "All 412 tests pass on the box.",
+        latestTerminalStatus: "completed",
+        latestTerminalSummary: null,
       });
       // Delivery validation still reads messages; choosing the observer does not need another read.
       expect(messageReads).toHaveLength(2);
@@ -1397,6 +1410,7 @@ it.effect("a task named only by environment inherits the parent's model, within 
       expect(result.isError, JSON.stringify(result.content)).toBe(false);
       // The parent's model and options, and the link's modes rather than the parent's.
       expect(yield* Ref.get(thread.launchedWith)).toEqual({
+        workspaceStrategy: { type: "root" },
         modelSelection: parentModelSelection,
         runtimeMode: "auto-accept-edits",
         interactionMode: "default",
@@ -1544,7 +1558,12 @@ it.effect("a launch cut short by a restart is sent again after it, as the same t
           const before = yield* makeLaptop(database, offers, linking, Effect.never);
           yield* linkTo(before.links, b, "full-access");
           yield* seedParent(before);
-          const delegated = yield* delegateToBox(before);
+          const delegated = yield* delegateToBox(before, "worktree");
+          expect((yield* Ref.get(thread.launchedWith))?.workspaceStrategy).toEqual({
+            type: "worktree",
+            baseRef: "upstream/main",
+            startFromOrigin: true,
+          });
           expect(delegated.status).toBe("starting");
           expect(delegated).not.toHaveProperty("remoteChild");
           return delegated;
@@ -1560,6 +1579,10 @@ it.effect("a launch cut short by a restart is sent again after it, as the same t
       yield* Deferred.succeed(thread.finished, undefined);
       const task = yield* taskResult(after, delegated.taskId);
       expect(task).toMatchObject({ status: "completed", result: "Finished after the restart." });
+      expect((yield* Ref.get(thread.launchedWith))?.workspaceStrategy).toMatchObject({
+        type: "worktree",
+        startFromOrigin: true,
+      });
       const threadIds = yield* Ref.get(started);
       expect(threadIds).toHaveLength(2);
       expect(new Set(threadIds).size).toBe(1);
@@ -2059,7 +2082,8 @@ it.effect.each(["Working before the provider failed."])(
         expect(status.structuredContent).toMatchObject({
           status: "failed",
           summary: error,
-          latestTerminalSummary: error,
+          latestTerminalStatus: "failed",
+          latestTerminalSummary: null,
         });
         const offered = yield* SubscriptionRef.changes(offers).pipe(
           Stream.filter((seen) => seen.some((offer) => offer.threadId === parentThreadId)),

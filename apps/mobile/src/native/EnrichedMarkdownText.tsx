@@ -283,6 +283,7 @@ export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
         ...markdownMermaidMedia(
           markdownWithTextDirection(
             markdownForNativeRendering(props.markdown, ENRICHED_INLINE_FILE_LINK_REGEX),
+            mathEnabled,
           ),
         ),
         fileHrefs: new Set<string>(),
@@ -294,10 +295,12 @@ export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
     );
     const files = markdownWithFileEmbeds(content, fileEmbedLabel);
     return {
-      ...markdownMermaidMedia(markdownWithTextDirection(markdownWithTableBreaks(files.markdown))),
+      ...markdownMermaidMedia(
+        markdownWithTextDirection(markdownWithTableBreaks(files.markdown), mathEnabled),
+      ),
       fileHrefs: files.fileHrefs,
     };
-  }, [props.markdown, fileEmbedLabel]);
+  }, [props.markdown, fileEmbedLabel, mathEnabled]);
   const [parsedLinks, setParsedLinks] = useState(NO_PARSED_LINKS);
   const onLinksChange = (links: MarkdownLinkOccurrence[]) => {
     const urls = [...new Set(links.map((link) => link.url))];

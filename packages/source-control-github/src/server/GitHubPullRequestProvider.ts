@@ -1,5 +1,6 @@
 import { SourceControlProviderKind } from "@supaterm/contracts";
 import { removeAgentCredits } from "@supaterm/source-control-core/server/mergeMessage";
+import * as Arr from "effect/Array";
 import * as Cache from "effect/Cache";
 import * as Duration from "effect/Duration";
 import * as Equal from "effect/Equal";
@@ -23,11 +24,13 @@ import {
   type PullRequestProviderApi,
   type ProviderRepositoryRef,
 } from "@supaterm/source-control-core/server/PullRequestProvider";
-import type {
-  GitHubRepositoryAccess,
-  GitHubViewerAccess,
-  GitHubHeadWorkflowRun,
-  GitHubWorkflowRunApproval,
+import {
+  toMergeability,
+  type GitHubPullRequestListItem,
+  type GitHubRepositoryAccess,
+  type GitHubViewerAccess,
+  type GitHubHeadWorkflowRun,
+  type GitHubWorkflowRunApproval,
 } from "./gitHubPullRequestJson.ts";
 import { withMissingWorkflowChecks, withWorkflowApprovals } from "./gitHubWorkflowChecks.ts";
 import { definition } from "../shared/definition.ts";
@@ -117,6 +120,7 @@ export function gitHubViewerPermissions(
     resolve: access.canWrite || access.didAuthor,
     // Authors may comment on their own PRs, but GitHub rejects their approvals and change requests.
     verdicts: access.didAuthor ? (["comment"] as const) : CAPABILITIES.review.verdicts,
+    ...(access.approvalAdvisory && !access.didAuthor ? { approvalAdvisory: true } : {}),
     requestReviewers: access.canWrite,
     ...(access.canUpdateBranch === true ? { updateMethods: CAPABILITIES.updateMethods } : {}),
     labels: access.canTriage,
@@ -259,6 +263,38 @@ const rendersEmpty = (body: string): boolean =>
 
 export const make = Effect.gen(function* () {
   const cli = yield* GitHubPullRequestApi.GitHubPullRequestApi;
+
+  const resolveMergeability = Effect.fn("GitHubPullRequestProvider.resolveMergeability")(function* <
+    Item extends GitHubPullRequestListItem,
+  >(input: { readonly cwd: string; readonly host: string }, items: ReadonlyArray<Item>) {
+    const pending = (item: Item) => item.state === "open" && item.mergeability === "unknown";
+    const ids = new Set<string>();
+    for (const item of items) {
+      if (pending(item) && item.nodeId) ids.add(item.nodeId);
+    }
+    if (ids.size === 0) return items;
+    yield* Effect.sleep("350 millis");
+    const batches = yield* Effect.forEach(
+      Arr.chunksOf([...ids], 100),
+      (batch) =>
+        cli.listMergeability({ cwd: input.cwd, host: input.host, ids: batch }).pipe(
+          Effect.timeout("2 seconds"),
+          Effect.orElseSucceed(() => []),
+        ),
+      { concurrency: "unbounded" },
+    );
+    const byId = new Map(batches.flat().map((pr) => [pr.id, pr]));
+    return items.map((item) => {
+      const pr = pending(item) && item.nodeId && byId.get(item.nodeId);
+      return pr &&
+        pr.state === "OPEN" &&
+        pr.headRefName === item.headBranch &&
+        pr.baseRefName === item.baseBranch &&
+        pr.updatedAt === item.updatedAt
+        ? { ...item, mergeability: toMergeability(pr.mergeable) }
+        : item;
+    });
+  });
 
   // GitHub does not index every repository for search: a renamed one answers for its old name
   // with silence rather than with an error. Where search has any pull request for a repository it
@@ -447,13 +483,17 @@ export const make = Effect.gen(function* () {
           }),
         ),
         Effect.mapError(fail("listChangeRequests")),
-        Effect.map((page) => ({
-          ...page,
-          items: page.items.map((item) => ({
-            ...(page.continues ? withViewerRequested(item, input) : item),
-            author: withAvatar(item.author, new Map<string, string>(), input.host),
-          })),
-        })),
+        Effect.flatMap((page) =>
+          resolveMergeability(input, page.items).pipe(
+            Effect.map((items) => ({
+              ...page,
+              items: items.map((item) => ({
+                ...(page.continues ? withViewerRequested(item, input) : item),
+                author: withAvatar(item.author, new Map<string, string>(), input.host),
+              })),
+            })),
+          ),
+        ),
       ),
 
     listChangeRequestsAcross: (input) =>
@@ -515,19 +555,21 @@ export const make = Effect.gen(function* () {
           );
         }),
         Effect.mapError(fail("listChangeRequestsAcross")),
-        Effect.map((answers) => {
+        Effect.flatMap((answers) => {
           const page = mergeSearches(
             answers.map(({ batch }) => batch),
             input.limit,
           );
-          return {
-            truncated: page.truncated,
-            items: page.items.map((item) => ({
-              ...item,
-              author: withAvatar(item.author, new Map<string, string>(), input.host),
+          return resolveMergeability(input, page.items).pipe(
+            Effect.map((items) => ({
+              truncated: page.truncated,
+              items: items.map((item) => ({
+                ...item,
+                author: withAvatar(item.author, new Map<string, string>(), input.host),
+              })),
+              unresolved: [...new Set(answers.flatMap(({ unresolved }) => unresolved))],
             })),
-            unresolved: [...new Set(answers.flatMap(({ unresolved }) => unresolved))],
-          };
+          );
         }),
       ),
 

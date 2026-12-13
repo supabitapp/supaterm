@@ -15,7 +15,7 @@ Click the update button at the bottom of the sidebar (web or desktop) to update 
 
 In the desktop app, change **Settings → About → Update track** to switch connected machines together. Threads, settings, and data stay.
 
-- Moving a background service to an older Stable release requires running `supaterm update --channel stable --allow-downgrade` on that host. The older release drops data it doesn't know, such as linked issues, from any thread it opens.
+- Moving a background service to an older Stable release requires running `supaterm update --channel stable --allow-downgrade` on that host. The target release still has to support your database. Older releases can drop data they don't know, such as linked issues, from threads they open.
 - A switch is blocked if the machine's database has schema changes the target track doesn't support yet. macOS desktop apps must switch on that Mac.
 
 ## Continue threads after restarts
@@ -53,4 +53,4 @@ Open **Settings → Providers** and click **Update now** on individual providers
 - **Version mismatch**: Update whichever side (app or server) the connection notice names.
 - **Failed update**: Retry once, confirm you updated the host machine (not just the client), and check that only one server owns the Supaterm home directory.
 - **Desktop restarted on the old version**: Supaterm tells you the update did not apply and won't retry on its own. Use the update button on that machine.
-- **Desktop won't start**: The **Supaterm could not start** window offers a newer version when one exists, or links to the last version that started on your computer. Use **Copy details** for a bug report.
+- **Desktop won't start**: If the recovery window reports an incompatible migration history, open the build that last wrote to the database or install a compatible update. Select **Update** if available. Use **Copy details** for a bug report.

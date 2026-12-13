@@ -7,6 +7,7 @@ import { observeIntersection } from "../../lib/observeIntersection";
 import { cn } from "../../lib/utils";
 import { prepareVideoFirstFrame } from "../../lib/videoFirstFrame";
 import { Button } from "../ui/button";
+import { cancelDetachedMedia } from "./cancelDetachedMedia";
 import { OpenMediaLink } from "./OpenMediaLink";
 import { MediaActions, type MediaActionSource } from "./MediaActions";
 import { useGT } from "gt-react";
@@ -93,12 +94,7 @@ export function MediaVideoPlayer({
       document.removeEventListener("fullscreenchange", pauseWhenHidden);
       video.removeEventListener("webkitendfullscreen", pauseWhenHidden);
       video.pause();
-      // Pausing leaves the download open. React can reattach the ref in the same commit.
-      queueMicrotask(() => {
-        if (video.isConnected) return;
-        video.removeAttribute("src");
-        video.load();
-      });
+      cancelDetachedMedia(video);
       // A detached element's pause event never reaches onPause.
       setPlaying(false);
     };

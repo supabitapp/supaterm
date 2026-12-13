@@ -7,6 +7,7 @@ import {
   visibleThreadPullRequests,
 } from "../threadPullRequests.ts";
 import type { EnvironmentThreadShell } from "./models.ts";
+import { hasUnseenCompletion, resolveThreadRowShownStatus } from "./threadRowStatus.ts";
 
 type Grouped = { readonly group?: ThreadGroup | null | undefined };
 
@@ -132,13 +133,11 @@ const DIFFERENCES: readonly GroupDifferences[] = Array.from({ length: 16 }, (_, 
   };
 });
 
-function groupDifferences<T extends GroupMember>(
-  members: readonly T[],
-  projectKey: (thread: T) => string,
-): GroupDifferences {
+export function threadGroupDifferences(members: readonly GroupMember[]): GroupDifferences {
   const first = members[0]!;
   const pullRequest = pullRequestIdentity(first);
-  const differs = (same: (thread: T) => boolean) => members.some((thread) => !same(thread));
+  const differs = (same: (thread: GroupMember) => boolean) =>
+    members.some((thread) => !same(thread));
   return DIFFERENCES[
     (differs((t) => t.environmentId === first.environmentId) ? 1 : 0) |
       (differs(
@@ -149,39 +148,151 @@ function groupDifferences<T extends GroupMember>(
         ? 2
         : 0) |
       (differs((t) => pullRequestIdentity(t) === pullRequest) ? 4 : 0) |
-      (differs((t) => projectKey(t) === projectKey(first)) ? 8 : 0)
+      (differs((t) => t.environmentId === first.environmentId && t.projectId === first.projectId)
+        ? 8
+        : 0)
   ]!;
 }
 
-export interface ThreadGroupRow {
-  /** The group name and member count, on the first row of the group only. */
-  readonly heading: string | null;
-  readonly differences: GroupDifferences;
+export type ThreadGroupSection = "pinned" | "active" | "working" | "snoozed" | "done";
+
+function threadHasVisiblePullRequest(thread: GroupMember) {
+  return (
+    resolveThreadCurrentPullRequestLink(thread.pullRequests) !== null ||
+    thread.linkedPullRequest != null ||
+    thread.branchPullRequest != null
+  );
 }
 
-export function groupRowsEqual(a: ThreadGroupRow | undefined, b: ThreadGroupRow | undefined) {
-  return a === b || (a?.heading === b?.heading && a?.differences === b?.differences);
+const threadGroupStartsCollapsed = (section: ThreadGroupSection) =>
+  section === "snoozed" || section === "done";
+
+// Pinned, Active and Working cannot list one group apart, so they share its bare id and keep
+// collapse state across pin and unpin. Snoozed and Done fold on their own, so a parked shelf
+// never folds the group above the viewport.
+export function threadGroupCollapseKey(section: ThreadGroupSection, groupId: string) {
+  return threadGroupStartsCollapsed(section) ? `${section}:${groupId}` : groupId;
 }
 
-// Native virtual lists render a heading with the first row so that shelf offsets
-// and swipe targets still refer to individual threads. `loaded` is every loaded thread of the
-// shelf when `threads` is one page of it: a group with members below the page counts as "3+".
-export function threadGroupRows(
-  threads: readonly EnvironmentThreadShell[],
-  loaded: readonly EnvironmentThreadShell[] = threads,
+function threadGroupCollapsed(
+  section: ThreadGroupSection,
+  groupId: string,
+  toggled: ReadonlySet<string> | undefined,
 ) {
-  const rows = new Map<EnvironmentThreadShell, ThreadGroupRow>();
-  const loadedGroups = loaded === threads ? null : threadGroups(loaded);
-  for (const [id, members] of threadGroups(threads)) {
-    const differences = groupDifferences(members, (t) => `${t.environmentId}:${t.projectId}`);
-    const more = (loadedGroups?.get(id)?.length ?? 0) > members.length ? "+" : "";
-    for (const thread of members) {
-      rows.set(thread, {
-        heading:
-          thread === members[0] ? `${thread.group!.name}  ·  ${members.length}${more}` : null,
-        differences,
-      });
+  return (
+    (toggled?.has(threadGroupCollapseKey(section, groupId)) ?? false) !==
+    threadGroupStartsCollapsed(section)
+  );
+}
+
+const MAX_TOGGLED_THREAD_GROUPS = 200;
+
+export function toggleThreadGroupCollapse(
+  toggled: readonly string[],
+  section: ThreadGroupSection,
+  groupId: string,
+): string[] {
+  const key = threadGroupCollapseKey(section, groupId);
+  return toggled.includes(key)
+    ? toggled.filter((id) => id !== key)
+    : [...toggled, key].slice(-MAX_TOGGLED_THREAD_GROUPS);
+}
+
+export type ThreadGroupDot = "attention" | "failed" | "unread" | "working";
+
+/** The dot a collapsed thread group shows for what its hidden threads are doing. */
+function resolveThreadGroupDot(threads: readonly EnvironmentThreadShell[]): ThreadGroupDot | null {
+  let hasFailed = false;
+  let hasUnread = false;
+  let hasWorking = false;
+  for (const thread of threads) {
+    const status = resolveThreadRowShownStatus(thread);
+    if (status === "input" || status === "approval" || status === "limited") return "attention";
+    if (status === "failed") hasFailed = true;
+    else if (status === "ready" && hasUnseenCompletion(thread)) hasUnread = true;
+    else if (status === "working" || status === "waiting") {
+      hasWorking = true;
     }
   }
-  return rows;
+  return hasFailed ? "failed" : hasUnread ? "unread" : hasWorking ? "working" : null;
+}
+
+export function resolveThreadGroupHeading(input: {
+  readonly section: ThreadGroupSection;
+  readonly members: readonly EnvironmentThreadShell[];
+  readonly toggledGroupKeys: ReadonlySet<string> | undefined;
+  readonly selectedThreadKey: string | null;
+  readonly loadedGroups: ReadonlyMap<string, readonly EnvironmentThreadShell[]> | null;
+}) {
+  const { section, members, selectedThreadKey } = input;
+  const group = members[0]!.group!;
+  const collapsed = threadGroupCollapsed(section, group.id, input.toggledGroupKeys);
+  const selected =
+    selectedThreadKey === null
+      ? undefined
+      : members.find((member) => `${member.environmentId}:${member.id}` === selectedThreadKey);
+  const wake = members[0]!.snoozedUntil ?? null;
+  return {
+    selected,
+    heading: {
+      group,
+      section,
+      count: members.length,
+      partial:
+        section === "done" && (input.loadedGroups?.get(group.id)?.length ?? 0) > members.length,
+      active: selected !== undefined,
+      collapsed,
+      dot: collapsed ? resolveThreadGroupDot(members) : null,
+      pullRequestCount: members.filter(threadHasVisiblePullRequest).length,
+      sharedWakeAt:
+        section === "snoozed" && members.every((member) => member.snoozedUntil === wake)
+          ? wake
+          : null,
+    } as const,
+  };
+}
+
+export type ThreadGroupHeading = ReturnType<typeof resolveThreadGroupHeading>["heading"];
+
+type Listed = Grouped & {
+  readonly archivedAt: string | null;
+  readonly doneOverride: "done" | "active" | null;
+};
+
+export function listedThreadGroups(threads: readonly Listed[]): ThreadGroup[] {
+  return [...threadGroups(threads.filter((thread) => thread.archivedAt === null)).values()]
+    .flatMap((members) =>
+      members.some((thread) => thread.doneOverride !== "done") ? [members[0]!.group!] : [],
+    )
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export function createListedThreadGroupsCache() {
+  let previous: ThreadGroup[] = [];
+  let previousKey = "";
+  return (threads: readonly Listed[]) => {
+    const groups = listedThreadGroups(threads);
+    const key = groups.map((group) => `${group.id}\u0000${group.name}`).join("\n");
+    if (key !== previousKey) {
+      previous = groups;
+      previousKey = key;
+    }
+    return previous;
+  };
+}
+
+export function threadGroupEditTargets<T extends Listed>(
+  threads: readonly T[],
+  groupId: string,
+): T[] {
+  return threads.filter((thread) => thread.group?.id === groupId && thread.archivedAt === null);
+}
+
+export function threadGroupName(raw: string) {
+  const name = raw
+    .replace(/\p{Cc}/gu, " ")
+    .trim()
+    .slice(0, 80)
+    .trim();
+  return name.length > 0 ? name : null;
 }
