@@ -148,6 +148,7 @@ async function currentToken() {
   }
 }
 
+const maxTranslatedCount = 25;
 const renewalInterval = 24 * 60 * 60 * 1000;
 
 function pushMetadata(id: EnvironmentId) {
@@ -160,7 +161,7 @@ function pushMetadata(id: EnvironmentId) {
       msg`${plural({ count }, { one: part`${{ count }} needs attention`, other: part`${{ count }} need attention` })}`,
     );
   const counts: Record<string, string> = {};
-  for (let count = 1; count <= 25; count++) {
+  for (let count = 1; count <= maxTranslatedCount; count++) {
     counts["active" + count] = active(count);
     counts["attention" + count] = attention(count);
   }
@@ -170,8 +171,6 @@ function pushMetadata(id: EnvironmentId) {
     channel: m(msg("Thread notifications")),
     live: m(msg("Live activity")),
     ...counts,
-    activeMany: active(2).replace("2", "%@"),
-    attentionMany: attention(2).replace("2", "%@"),
     short_approval: m(msg("Approval")),
     short_user_input: m(msg("Input")),
     short_completed: m(msg("Done")),
@@ -210,7 +209,7 @@ async function enroll(store: SubscriptionStore, id: EnvironmentId, previous?: En
   if (
     status.enabled &&
     previous?.phase === "active" &&
-    previous.activityLabels &&
+    previous.metadataVersion === 2 &&
     previous.tokenHash === tokenHash &&
     Date.now() - previous.renewedAt < renewalInterval
   ) {
@@ -278,7 +277,7 @@ async function enroll(store: SubscriptionStore, id: EnvironmentId, previous?: En
       ...record,
       phase: "active",
       tokenHash,
-      activityLabels: true,
+      metadataVersion: 2,
       renewedAt,
       ...(previous?.phase === "active" && previous.keyId === keyId && previous.activityChannel
         ? { activityChannel: previous.activityChannel }
@@ -450,7 +449,7 @@ export const refreshActivity = (id: EnvironmentId, working: boolean, current: ()
         action: "activity",
         publicKey: pushPublicKey(decodeBase64(record.secret)),
         channel,
-        ...(Platform.OS === "ios" ? { keyDerivation: "hkdf-sha256" as const } : {}),
+        ...(Platform.OS === "ios" ? { activityFormat: "grouped-v2" as const } : {}),
       });
       return "bound" as const;
     } catch (cause) {

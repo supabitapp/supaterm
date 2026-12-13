@@ -1,5 +1,6 @@
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- AES-GCM uses the native cipher and authentication tag APIs.
 import * as NodeCrypto from "node:crypto";
+import * as NodeZlib from "node:zlib";
 import { pushGateways, type pushKeys } from "@supaterm/shared/mobilePush";
 
 export type Alert =
@@ -31,84 +32,109 @@ export type LiveSnapshot =
       others: readonly LiveRow[];
       resultUntil?: number;
     });
-export function sealAlert(keys: ReturnType<typeof pushKeys>, alert: Alert, expiresAt: number) {
-  return seal(keys, alert, expiresAt, "supaterm-push-v1:");
+
+const activitySize = 464;
+const alertSize = 2048;
+
+function serialize(content: object, expiresAt: number) {
+  return Buffer.from(JSON.stringify({ ...content, expiresAt, version: 1 }));
 }
+
+export function sealAlert(keys: ReturnType<typeof pushKeys>, alert: Alert, expiresAt: number) {
+  return seal(keys, serialize(alert, expiresAt), expiresAt, "supaterm-push-v1:", alertSize);
+}
+
 export function sealActivity(
   keys: ReturnType<typeof pushKeys>,
   snapshot: LiveSnapshot,
   channel: string,
   revision: number,
-  keyDerivation?: "hkdf-sha256",
+  activityFormat?: "grouped-v2",
 ) {
   const now = Math.floor(revision / 1000);
   const expiresAt =
     snapshot.kind === "update" && !snapshot.working && !snapshot.waiting && snapshot.resultUntil
       ? Math.ceil(snapshot.resultUntil / 1000) + 15
       : now + 600;
-  const purpose = keyDerivation ? "supaterm-live-v2" : "supaterm-live-v1";
-  const key = keyDerivation
-    ? new Uint8Array(NodeCrypto.hkdfSync("sha256", keys.key, channel, purpose, 32))
-    : keys.key;
-  const envelope = seal(
-    { ...keys, key },
-    keyDerivation ? compactActivity(snapshot, expiresAt) : { ...snapshot, revision },
-    expiresAt,
-    purpose + ":" + channel + ":",
-    keyDerivation ? activitySize : 2048,
-  );
+  const envelope =
+    activityFormat === "grouped-v2"
+      ? sealGroupedActivity(keys, snapshot, channel, expiresAt)
+      : sealDeviceActivity(keys, snapshot, channel, revision, expiresAt);
   return { ...envelope, expiresAt: Math.min(now + 180, expiresAt), channel, phase: snapshot.kind };
 }
-const activitySize = 464;
 
-function compactActivity(snapshot: LiveSnapshot, expiresAt: number) {
-  if (snapshot.kind === "end") return snapshot;
-  const rows = [snapshot, ...snapshot.others];
+function sealDeviceActivity(
+  keys: ReturnType<typeof pushKeys>,
+  snapshot: LiveSnapshot,
+  channel: string,
+  revision: number,
+  expiresAt: number,
+) {
+  const content = { ...snapshot, revision };
+  let bytes = serialize(content, expiresAt);
+  while (bytes.length > alertSize && content.kind === "update" && content.others.length) {
+    content.others = content.others.slice(0, -1);
+    bytes = serialize(content, expiresAt);
+  }
+  return seal(keys, bytes, expiresAt, "supaterm-live-v1:" + channel + ":", alertSize);
+}
+
+function sealGroupedActivity(
+  keys: ReturnType<typeof pushKeys>,
+  snapshot: LiveSnapshot,
+  channel: string,
+  expiresAt: number,
+) {
+  const purpose = "supaterm-live-v2";
+  const key = new Uint8Array(NodeCrypto.hkdfSync("sha256", keys.key, channel, purpose, 32));
+  const bytes =
+    snapshot.kind === "end"
+      ? NodeZlib.deflateRawSync(serialize(snapshot, expiresAt))
+      : compactActivity(snapshot, expiresAt);
+  return seal({ ...keys, key }, bytes, expiresAt, purpose + ":" + channel + ":", activitySize);
+}
+
+function compactActivity(snapshot: Extract<LiveSnapshot, { kind: "update" }>, expiresAt: number) {
   const { kind, working, waiting } = snapshot;
-  for (const limit of [80, 48, 32, 24, 16, 12, 8]) {
-    const content = {
-      kind,
-      working,
-      waiting,
-      rows: rows.map((row) => [
-        row.threadId,
-        Array.from(row.thread).slice(0, limit).join(""),
-        Array.from(row.project)
-          .slice(0, Math.ceil(limit / 2))
-          .join(""),
-        row.status,
-      ]),
-    };
-    while (content.rows.length) {
-      if (Buffer.byteLength(JSON.stringify({ ...content, expiresAt, version: 1 })) <= activitySize)
-        return content;
-      if (limit !== 8) break;
-      content.rows.pop();
-    }
+  const entries = [snapshot, ...snapshot.others];
+  const encode = (rows: string[][]) =>
+    NodeZlib.deflateRawSync(serialize({ kind, working, waiting, rows }, expiresAt));
+  const compact = (limit: number) =>
+    entries.map((row) => [
+      row.threadId,
+      Array.from(row.thread).slice(0, limit).join(""),
+      Array.from(row.project)
+        .slice(0, Math.ceil(limit / 2))
+        .join(""),
+      row.status,
+    ]);
+  for (const limit of [80, 48, 32, 24, 16]) {
+    const bytes = encode(compact(limit));
+    if (bytes.length <= activitySize) return bytes;
+  }
+  const rows = compact(8);
+  while (rows.length) {
+    const bytes = encode(rows);
+    if (bytes.length <= activitySize) return bytes;
+    rows.pop();
   }
   throw new Error("Activity row is too large");
 }
 
 function seal(
   keys: ReturnType<typeof pushKeys>,
-  alert: { revision?: number; others?: readonly LiveRow[]; kind: string },
+  bytes: Buffer,
   expiresAt: number,
   purpose: string,
-  size = 2048,
+  size: number,
 ) {
   const eventId = NodeCrypto.randomBytes(32).toString("base64url");
   const nonce = NodeCrypto.randomBytes(12);
   const cipher = NodeCrypto.createCipheriv("aes-256-gcm", keys.key, nonce);
   cipher.setAAD(Buffer.from(purpose + eventId));
-  const content = { ...alert, expiresAt, version: 1 };
-  let json = Buffer.from(JSON.stringify(content));
-  while (json.length > size && content.others?.length) {
-    content.others = content.others.slice(0, -1);
-    json = Buffer.from(JSON.stringify(content));
-  }
-  if (json.length > size) throw new Error("Push payload is too large");
+  if (bytes.length > size) throw new Error("Push payload is too large");
   const plaintext = Buffer.alloc(size, 32);
-  json.copy(plaintext);
+  bytes.copy(plaintext);
   const ciphertext = Buffer.concat([
     keys.keyId,
     nonce,

@@ -5,7 +5,7 @@ import {
   type OrchestrationV2DomainEvent,
   type OrchestrationV2ThreadShell,
 } from "@supaterm/contracts";
-import { pushKeys } from "@supaterm/shared/mobilePush";
+import { activityResultRetentionMs, pushKeys } from "@supaterm/shared/mobilePush";
 import * as DateTime from "effect/DateTime";
 import * as Clock from "effect/Clock";
 import {
@@ -168,7 +168,7 @@ export const makeLiveUpdates = Effect.fn("MobilePush.liveUpdates")(function* (
             ? now + completionConfirmationMs
             : (prior.resultAt ?? completedAt + completionConfirmationMs);
       const confirming = now < resultAt;
-      const until = resultAt + 15 * 60_000;
+      const until = resultAt + activityResultRetentionMs;
       if (until - now < 3000) continue;
       const project = yield* projects.get(thread.projectId);
       if (Option.isNone(project) || project.value.archivedAt) continue;
@@ -246,17 +246,13 @@ export const makeLiveUpdates = Effect.fn("MobilePush.liveUpdates")(function* (
           )
             return;
           const keys = pushKeys(secret, row.publicKey, row.installation);
-          const envelope = sealActivity(keys, state, channel, now, row.keyDerivation);
+          const envelope = sealActivity(keys, state, channel, now, row.activityFormat);
           const status = yield* Effect.tryPromise({
             try: (signal) => postAlert(fetch, row, keys.sender, envelope, signal),
             catch: () => new MobilePushError({ reason: "delivery_failed" }),
           }).pipe(Effect.orElseSucceed(() => 503));
           if (status === 410 || status === 403) {
-            yield* registrations.setChannel(
-              sessionId,
-              { action: "activity", publicKey: row.publicKey, channel: null },
-              row,
-            );
+            yield* registrations.setChannel(sessionId, row.publicKey, null, row);
             return;
           }
           if (status !== 204)

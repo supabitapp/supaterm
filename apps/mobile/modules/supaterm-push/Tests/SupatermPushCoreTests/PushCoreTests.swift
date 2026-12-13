@@ -21,6 +21,7 @@ final class PushCoreTests: XCTestCase {
        "working":0,"waiting":0,"rows":[["other","Second","Project","failed"]]}
       """#
       var plaintext = Data(json.utf8)
+      if encryptionKey != nil { plaintext = try (plaintext as NSData).compressed(using: .zlib) as Data }
       plaintext.append(Data(repeating: 32, count: (encryptionKey == nil ? 2048 : 464) - plaintext.count))
       let sealed = try AES.GCM.seal(plaintext, using: SymmetricKey(data: encryptionKey ?? key),
                                     authenticating: Data((prefix + id).utf8))

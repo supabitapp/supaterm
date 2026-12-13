@@ -1,4 +1,4 @@
-import { AuthSessionId, MobilePushError, type MobilePushInput } from "@supaterm/contracts";
+import { AuthSessionId, MobilePushError } from "@supaterm/contracts";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -8,7 +8,7 @@ import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 const StoredRegistration = Schema.Struct({
   sessionId: AuthSessionId,
   channel: Schema.optionalKey(Schema.String.check(Schema.isPattern(/^[A-Za-z0-9_-]{43}$/))),
-  keyDerivation: Schema.optionalKey(Schema.Literal("hkdf-sha256")),
+  activityFormat: Schema.optionalKey(Schema.Literal("grouped-v2")),
   onlyWhenNeeded: Schema.optionalKey(Schema.Boolean),
   gateway: Schema.Literals(["production", "preview"]),
   installation: Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/)),
@@ -28,7 +28,7 @@ function same(a: Registration | undefined, b: Registration) {
 }
 
 export function sameActivity(a: Registration | undefined, b: Registration) {
-  return same(a, b) && a?.channel === b.channel && a?.keyDerivation === b.keyDerivation;
+  return same(a, b) && a?.channel === b.channel && a?.activityFormat === b.activityFormat;
 }
 
 export const makeRegistrations = Effect.gen(function* () {
@@ -99,23 +99,25 @@ export const makeRegistrations = Effect.gen(function* () {
     remove,
     setChannel: (
       id: AuthSessionId,
-      { publicKey, channel, keyDerivation }: Extract<MobilePushInput, { action: "activity" }>,
+      publicKey: string,
+      binding: Pick<Registration, "channel" | "activityFormat"> | null,
       expected?: Registration,
     ) =>
       access((rows) => {
         const current = rows.get(id);
+        const { channel, activityFormat } = binding ?? {};
         if (
           !current ||
           current.publicKey !== publicKey ||
           (expected && !sameActivity(current, expected)) ||
-          ((current.channel ?? null) === channel && current.keyDerivation === keyDerivation)
+          (current.channel === channel && current.activityFormat === activityFormat)
         )
           return rows;
-        const { channel: _old, keyDerivation: _keyDerivation, ...registration } = current;
+        const { channel: _old, activityFormat: _activityFormat, ...registration } = current;
         return new Map(rows).set(
           id,
           channel
-            ? { ...registration, channel, ...(keyDerivation ? { keyDerivation } : {}) }
+            ? { ...registration, channel, ...(activityFormat ? { activityFormat } : {}) }
             : registration,
         );
       }),

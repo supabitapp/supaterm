@@ -10,15 +10,14 @@ final class PushActivities {
 
   private var current: Card? {
     Card.activities.first {
-      $0.content.state.updates != nil && $0.activityState == .active && ($0.content.staleDate ?? .distantFuture) > Date()
+      $0.content.state.isCurrentFormat && $0.activityState == .active && ($0.content.staleDate ?? .distantFuture) > Date()
     }
   }
 
   private func publish(_ card: Card) {
     let channel = card.attributes.channel
     var changed = false
-    for (url, record) in (try? ActivityRecord.all()) ?? [] where record.snapshot.channel == channel {
-      let id = url.lastPathComponent
+    for (id, record) in (try? ActivityRecord.all(channel: channel)) ?? [] {
       if card.activityState == .active {
         let state = card.content.state.updates?.first { $0.keyId == id }
         guard record.snapshot.state != state else { continue }
@@ -34,13 +33,13 @@ final class PushActivities {
 
   private func endEmpty(_ cardId: String) async {
     guard let card = Card.activities.first(where: { $0.id == cardId }),
-          card.content.state.updates?.isEmpty == true else { return }
+          card.content.state.isStarting else { return }
     await card.end(nil, dismissalPolicy: .immediate)
     publish(card)
   }
 
   func finishPendingStarts() async {
-    guard let card = current, card.content.state.updates?.isEmpty == true else { return }
+    guard let card = current, card.content.state.isStarting else { return }
     let remaining = UIApplication.shared.backgroundTimeRemaining
     try? await Task.sleep(for: .seconds(min(10, max(0, remaining - 3))))
     if UIApplication.shared.applicationState == .background { await endEmpty(card.id) }
@@ -48,7 +47,7 @@ final class PushActivities {
 
   func endStale() async {
     let keep = current
-    ActivityRecord.prune(keeping: Set([keep?.attributes.channel].compactMap { $0 }))
+    ActivityRecord.prune(keeping: keep?.attributes.channel)
     if let keep { publish(keep) }
     for card in Card.activities where card.id != keep?.id {
       await card.end(nil, dismissalPolicy: .immediate)
@@ -79,7 +78,7 @@ final class PushActivities {
   func start(_ id: String, channel: String) throws -> [String: String]? {
     guard let card = try prepareCard(id, channel: channel) else { return nil }
     if observer?.card != card.id {
-      if card.content.state.updates?.isEmpty == true {
+      if card.content.state.isStarting {
         Task {
           try? await Task.sleep(for: .seconds(90))
           await endEmpty(card.id)
@@ -102,8 +101,8 @@ final class PushActivities {
         }
         for await _ in card.pushTokenUpdates {
           guard !Task.isCancelled else { return }
-          for (url, record) in (try? ActivityRecord.all()) ?? [] where record.snapshot.channel == card.attributes.channel {
-            SupatermPushSubscriber.module?.sendEvent("onActivityToken", ["keyId": url.lastPathComponent])
+          for (id, _) in (try? ActivityRecord.all(channel: card.attributes.channel)) ?? [] {
+            SupatermPushSubscriber.module?.sendEvent("onActivityToken", ["keyId": id])
           }
         }
       }
@@ -119,7 +118,7 @@ final class PushActivities {
     try? ActivityRecord.delete(id)
     WidgetCenter.shared.reloadTimelines(ofKind: WidgetSnapshot.kind)
     guard let card = current, card.attributes.channel == record.snapshot.channel else { return }
-    if (try? ActivityRecord.all().contains { $0.record.snapshot.channel == record.snapshot.channel }) == false {
+    if (try? ActivityRecord.all(channel: record.snapshot.channel).isEmpty) == true {
       observer?.task.cancel()
       observer = nil
       await card.end(nil, dismissalPolicy: .immediate)

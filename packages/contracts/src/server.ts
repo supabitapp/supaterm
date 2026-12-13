@@ -1058,7 +1058,7 @@ export const ServerConfig = Schema.Struct({
   managedPolicy: Schema.optionalKey(ManagedPolicySummary),
   mobilePush: Schema.optionalKey(Schema.Boolean),
   mobilePushActivity: Schema.optionalKey(Schema.Boolean),
-  mobilePushActivityKeyDerivation: Schema.optionalKey(Schema.Literal("hkdf-sha256")),
+  mobilePushActivityFormat: Schema.optionalKey(Schema.Literal("grouped-v2")),
   shellResumeCompletionMarker: Schema.optionalKey(Schema.Boolean),
   /**
    * Changes whenever the server restarts. A client resumes its in-memory shell

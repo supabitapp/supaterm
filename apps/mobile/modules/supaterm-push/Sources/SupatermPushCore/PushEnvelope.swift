@@ -1,4 +1,5 @@
 import Foundation
+import Compression
 import CryptoKit
 import Security
 
@@ -42,7 +43,7 @@ struct PushAlert: Decodable {
   let working: Int?
 }
 
-struct PushRecipient: PushItem {
+struct PushRecipient: Codable {
   static let service = "SupatermPush.v1"
   let key: Data
   let metadata: [String: String]
@@ -54,11 +55,7 @@ struct PushRecipient: PushItem {
   }
 }
 
-protocol PushItem: Codable {
-  static var service: String { get }
-}
-
-extension PushItem {
+extension PushRecipient {
   static func query(_ id: String) throws -> [String: Any] {
     guard let group = Bundle.main.infoDictionary?["SupatermPushKeychainGroup"] as? String,
           !group.contains("$(") else { throw CocoaError(.featureUnsupported) }
@@ -112,6 +109,18 @@ struct PushEnvelope {
       return "supaterm-push-v1:"
     }
 
+    func decode(_ data: Data) -> PushAlert? {
+      guard case .activity = self else { return try? JSONDecoder().decode(PushAlert.self, from: data) }
+      let limit = 8192
+      var buffer = [UInt8](repeating: 0, count: limit)
+      let size = data.withUnsafeBytes { bytes in
+        guard let source = bytes.bindMemory(to: UInt8.self).baseAddress else { return 0 }
+        return compression_decode_buffer(&buffer, limit, source, data.count, nil, COMPRESSION_ZLIB)
+      }
+      guard size > 0, size < buffer.count else { return nil }
+      return try? JSONDecoder().decode(PushAlert.self, from: Data(buffer.prefix(size)))
+    }
+
     private func validCount(_ count: Int?) -> Bool {
       guard let count else { return false }
       return (0 ... Int(Int32.max)).contains(count)
@@ -137,7 +146,7 @@ struct PushEnvelope {
           let data = try? AES.GCM.open(
             box, using: SymmetricKey(data: recipient.key), authenticating: Data((purpose.prefix + id).utf8)
           ),
-          let decoded = try? JSONDecoder().decode(PushAlert.self, from: data),
+          let decoded = purpose.decode(data),
           decoded.version == 1, purpose.accepts(decoded) else { return nil }
     alert = decoded
     metadata = recipient.metadata

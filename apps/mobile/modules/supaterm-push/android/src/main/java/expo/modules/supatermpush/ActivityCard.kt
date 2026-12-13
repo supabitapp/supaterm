@@ -7,12 +7,14 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
+import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
 import android.text.SpannableStringBuilder
 import android.text.Spanned
+import android.text.style.ForegroundColorSpan
 import android.text.style.StyleSpan
-import android.graphics.Typeface
 import org.json.JSONObject
 
 internal class ActivitySnapshot(val alert: JSONObject, val metadata: JSONObject) {
@@ -20,7 +22,7 @@ internal class ActivitySnapshot(val alert: JSONObject, val metadata: JSONObject)
   val waiting = alert.getInt("waiting")
   val active = waiting + alert.getInt("working")
 
-  fun rows() = buildList {
+  val rows = buildList {
     add(ActivityRow(alert, metadata))
     alert.optJSONArray("others")?.let { others ->
       for (i in 0 until others.length()) add(ActivityRow(others.getJSONObject(i), metadata))
@@ -28,11 +30,19 @@ internal class ActivitySnapshot(val alert: JSONObject, val metadata: JSONObject)
   }
 }
 
-internal class ActivityRow(val row: JSONObject, val labels: JSONObject) {
+internal class ActivityRow(val row: JSONObject, val metadata: JSONObject) {
   val status = row.getString("status")
   val title = row.getString("thread")
   val project = row.getString("project")
-  val label = labels.optString("short_$status", labels.optString(status))
+  val label = metadata.optString("short_$status", metadata.optString(status))
+  fun tint(dark: Boolean) = when (status) {
+    "approval" -> if (dark) 0xfffcd34d else 0xffb45309
+    "user_input" -> if (dark) 0xffa5b4fc else 0xff4f46e5
+    "failed" -> if (dark) 0xfffca5a5 else 0xffdc2626
+    "completed" -> if (dark) 0xff6ee7b7 else 0xff047857
+    else -> if (dark) 0xff7dd3fc else 0xff0369a1
+  }.toInt()
+
   val priority = when (status) {
     "approval", "user_input" -> 0
     "failed" -> 1
@@ -43,33 +53,42 @@ internal class ActivityRow(val row: JSONObject, val labels: JSONObject) {
 
 internal class ActivityCard(snapshots: List<ActivitySnapshot>) {
   val rows = snapshots.sortedByDescending { it.alert.getLong("revision") }
-    .flatMap { it.rows() }.sortedBy { it.priority }.take(5)
+    .flatMap { it.rows }.sortedBy { it.priority }.take(5)
   val hero = rows.first()
   val active = snapshots.sumOf { it.active }
   private val waiting = snapshots.sumOf { it.waiting }
   private val project = rows.map { it.project }.distinct().singleOrNull()
-  private fun countLabel(key: String, count: Int) = hero.labels.optString(
+  private fun countLabel(key: String, count: Int) = hero.metadata.optString(
     "$key$count",
-    hero.labels.optString(key + "Many", "%@").replace("%@", count.toString())
+    "$count " + hero.metadata.optString(if (key == "active") "working" else "waiting")
   )
 
   val title = when {
     rows.size == 1 -> hero.title
     waiting > 0 -> countLabel("attention", waiting)
+    hero.status == "failed" -> hero.label
     active > 0 -> countLabel("active", active)
     else -> hero.label
   }
   val subText = if (rows.size > 1) {
-    listOfNotNull(project, countLabel("active", active).takeIf { active > 0 && waiting > 0 })
+    listOfNotNull(
+      project,
+      countLabel("active", active).takeIf {
+        active > 0 &&
+          hero.status != "working"
+      }
+    )
       .filter { it.isNotBlank() }.joinToString(" · ")
   } else {
     null
   }
 
-  fun body() = SpannableStringBuilder().apply {
+  fun body(dark: Boolean) = SpannableStringBuilder().apply {
     rows.forEachIndexed { index, row ->
       if (index > 0) append("\n")
+      val start = length
       append(row.label, StyleSpan(Typeface.BOLD), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+      setSpan(ForegroundColorSpan(row.tint(dark)), start, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
       if (rows.size > 1) append(" ").append(row.title)
       if ((rows.size == 1 || project == null) &&
         row.project.isNotBlank()
@@ -112,14 +131,18 @@ internal fun Context.renderActivity(
   val hero = card.hero
   val name = "thread-activity"
   manager.createNotificationChannel(
-    NotificationChannel(name, hero.labels.getString("live"), NotificationManager.IMPORTANCE_LOW)
+    NotificationChannel(name, hero.metadata.getString("live"), NotificationManager.IMPORTANCE_LOW)
   )
-  val tap = tapIntent(hero.labels, hero.row)
+  val tap = tapIntent(hero.metadata, hero.row)
   val dismiss = intent("dismiss", generation)
-  val body = card.body()
+  val dark =
+    resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
+      Configuration.UI_MODE_NIGHT_YES
+  val body = card.body(dark)
   val ongoing = card.active > 0
   val builder = Notification.Builder(this, name)
     .setSmallIcon(android.R.drawable.stat_notify_chat)
+    .setColor(hero.tint(dark)).setColorized(false)
     .setContentTitle(card.title)
     .setSubText(card.subText)
     .setContentText(body.subSequence(0, body.indexOf('\n').takeIf { it >= 0 } ?: body.length))
@@ -129,9 +152,9 @@ internal fun Context.renderActivity(
     .setOnlyAlertOnce(true).setOngoing(ongoing).setShowWhen(false)
     .setTimeoutAfter((lastExpiry - now).coerceAtLeast(1))
   if (ongoing) {
-    builder.addThreadAction(hero.labels, hero.status, tap)
+    builder.addThreadAction(hero.metadata, hero.status, tap)
     builder.addAction(
-      Notification.Action.Builder(null, hero.labels.getString("dismiss"), dismiss).build()
+      Notification.Action.Builder(null, hero.metadata.getString("dismiss"), dismiss).build()
     )
     if (Build.VERSION.SDK_INT >= 36 && manager.canPostPromotedNotifications()) {
       builder.setRequestPromotedOngoing(true).setShortCriticalText(hero.label.take(7))

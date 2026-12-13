@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { Atom } from "effect/reactivity";
 import type { EnvironmentId } from "@supaterm/contracts";
+import { activityResultRetentionMs } from "@supaterm/shared/mobilePush";
 import native from "@supaterm/mobile-push";
 import * as Notifications from "expo-notifications";
 import { useEffect } from "react";
@@ -120,14 +121,9 @@ function LiveActivity({ id, keyId }: { id: EnvironmentId; keyId: string }) {
         void primeActivity(id, keyId).catch(() => logDiagnostic("push.activity"));
       }
       if (working === null) return;
-      const idle = setTimeout(
-        () => {
-          void refreshActivity(id, false, () => current).catch(() =>
-            logDiagnostic("push.activity"),
-          );
-        },
-        15 * 60_000 + 15_000,
-      );
+      const idle = setTimeout(() => {
+        void refreshActivity(id, false, () => current).catch(() => logDiagnostic("push.activity"));
+      }, activityResultRetentionMs + 15_000);
       return () => {
         current = false;
         clearTimeout(idle);
@@ -184,7 +180,7 @@ function RefreshRegistration({ id }: { id: EnvironmentId }) {
     serverEnvironment.configValueAtom(id),
     (config) =>
       config?.mobilePushActivity === true &&
-      (Platform.OS !== "ios" || config.mobilePushActivityKeyDerivation === "hkdf-sha256"),
+      (Platform.OS !== "ios" || config.mobilePushActivityFormat === "grouped-v2"),
   );
   const keyId = useAtomValue(activePushHosts, (hosts) => hosts.get(id));
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- apply device preferences to each newly connected host

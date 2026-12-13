@@ -7,7 +7,7 @@ private struct Item: Identifiable {
   let metadata: [String: String]
   var priority: Int {
     switch row.status {
-    case "approval", "user_input", "waiting": return 0
+    case "approval", "user_input": return 0
     case "failed": return 1
     case "working": return 2
     default: return 3
@@ -65,8 +65,8 @@ private struct Summary {
     let channel = context.attributes.channel
     let updates = context.state.updates ?? []
     let pushes = context.isStale ? [] : updates.compactMap { WidgetSnapshot(channel: channel, state: $0).push }
-    let labels = pushes.isEmpty ? try? ActivityRecord.all().first { $0.record.snapshot.channel == channel }?.record.recipient.metadata : nil
-    self.init(pushes, starting: !context.isStale && updates.isEmpty, more: context.state.more == true, labels: labels ?? [:])
+    let labels = pushes.isEmpty ? try? ActivityRecord.all(channel: channel).first?.record.recipient.metadata : nil
+    self.init(pushes, starting: !context.isStale && context.state.isStarting, more: context.state.more == true, labels: labels ?? [:])
   }
 
   var icon: String { items.first?.icon ?? (starting ? "ellipsis" : "clock") }
@@ -79,7 +79,8 @@ private struct Summary {
   func countLabel(_ name: String, _ count: Int) -> String {
     if !more, let exact = labels[name + String(count)] { return exact }
     let value = String(count) + (more ? "+" : "")
-    return labels[name + "Many"]?.replacingOccurrences(of: "%@", with: value) ?? value
+    let label = labels[name == "active" ? "working" : "waiting"] ?? ""
+    return "\(value) \(label)"
   }
 
   var title: String {

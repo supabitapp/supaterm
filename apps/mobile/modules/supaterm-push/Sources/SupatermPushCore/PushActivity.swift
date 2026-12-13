@@ -13,6 +13,9 @@ struct PushActivity: ActivityAttributes {
   struct ContentState: Codable, Hashable {
     let updates: [ActivityUpdate]?
     let more: Bool?
+
+    var isCurrentFormat: Bool { updates != nil }
+    var isStarting: Bool { updates?.isEmpty == true }
   }
   let channel: String
 }
@@ -54,20 +57,23 @@ struct ActivityRecord: Codable {
     return try directory().appending(path: id)
   }
 
-  static func all() throws -> [(url: URL, record: Self)] {
+  static func all(channel: String? = nil) throws -> [(id: String, record: Self)] {
     do {
       let files = try FileManager.default.contentsOfDirectory(
         at: directory(), includingPropertiesForKeys: nil, options: .skipsHiddenFiles
       )
-      return files.compactMap { url in (try? read(url)).map { (url, $0) } }
+      return files.compactMap { url in
+        guard let record = try? read(url), channel == nil || record.snapshot.channel == channel else { return nil }
+        return (url.lastPathComponent, record)
+      }
     } catch CocoaError.fileReadNoSuchFile {
       return []
     }
   }
 
-  static func prune(keeping channels: Set<String>) {
-    for (url, record) in (try? all()) ?? [] where !channels.contains(record.snapshot.channel) {
-      try? FileManager.default.removeItem(at: url)
+  static func prune(keeping channel: String?) {
+    for (id, record) in (try? all()) ?? [] where record.snapshot.channel != channel {
+      try? delete(id)
     }
   }
 
