@@ -5,7 +5,7 @@ const MARGIN = 4;
 const FINDER_SPAN = 7;
 const BADGE_RATIO = 0.3;
 const ICON_INSET = 0.9;
-const APP_ICON_URL = `${import.meta.env.BASE_URL}icon-192x192.png`;
+const APP_ICON_URL = `${import.meta.env.BASE_URL.replace(/\/$/, "")}/icon-192x192.png`;
 
 function buildModulePathData(qrCode: QrCode, badgeStart: number, badgeEnd: number): string {
   const far = qrCode.size - FINDER_SPAN;
