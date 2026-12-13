@@ -1,4 +1,5 @@
 import type {
+  AuthAccessStreamEvent,
   AuthPairingCredentialResult,
   RelayConnectionInfo,
   RelayHostStatus,
@@ -38,6 +39,29 @@ export type PairingShare =
       readonly value: string;
       readonly qrUrl: string;
     };
+
+export function invitationDetails(
+  invitation: DeviceInvitation,
+  access: { readonly data: AuthAccessStreamEvent | null; readonly error: string | null },
+  shareCredential: (invitation: Extract<DeviceInvitation, { kind: "credential" }>) => PairingShare,
+) {
+  const snapshot = access.data?.type === "snapshot" ? access.data.payload : undefined;
+  return {
+    expiresAt: invitation.expiresAt,
+    listed:
+      access.error === null
+        ? snapshot?.pairingLinks.some((link) => link.id === invitation.id)
+        : undefined,
+    redeemed:
+      snapshot !== undefined &&
+      invitation.subject !== undefined &&
+      snapshot.clientSessions.some((client) => client.subject === invitation.subject),
+    result:
+      invitation.kind === "words"
+        ? { kind: "words" as const, value: invitation.words, qrUrl: invitation.qrUrl }
+        : shareCredential(invitation),
+  };
+}
 
 export function resolvePairingShareValue(
   credential: string,

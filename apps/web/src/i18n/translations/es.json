@@ -12672,6 +12672,21 @@
     },
     "."
   ],
+  "37594e7aadec2c39": "Teléfono",
+  "fec4686ef4f76ed7": "Ocultar configuración del teléfono",
+  "ee5ea2a473b25b0c": "Configurar teléfono",
+  "5a299e9ff54e8d8a": "Descargar Supaterm para iOS o Android",
+  "dec8a9bdf3bcd653": "Conecta tu teléfono",
+  "fc62301bc47fb926": "Elige a qué puede acceder tu teléfono y enlázalo desde la app.",
+  "e7043f1f630e7b9c": [
+    "Para enlazarlo directamente, añade un dispositivo en ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Compartir y acceso"
+    },
+    "."
+  ],
   "7f5a37821edc1814": "Permitido",
   "86a2917f997a6e61": "Permitir",
   "7293917d0331ceb3": "No se pudieron comprobar los permisos. Lo volveremos a intentar automáticamente.",

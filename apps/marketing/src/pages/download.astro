@@ -8,6 +8,7 @@ import CommandLine from "../components/CommandLine.astro";
 import StoreBadges from "../components/StoreBadges.astro";
 import Layout from "../layouts/Layout.astro";
 import { RELEASES_URL } from "../lib/releases";
+import { ANDROID_PLAY_STORE_URL, IOS_APP_STORE_URL } from "../lib/site";
 
 const imageProps = {
   alt: "",
@@ -20,6 +21,14 @@ const imageProps = {
 
 <Layout title="Download | Supaterm" description="Download Supaterm for macOS, Windows, Linux, iOS, or Android.">
   <div class="download-page" id="download-page" data-channel="stable" data-installer="true">
+    <script is:inline define:vars={{ ANDROID_PLAY_STORE_URL, IOS_APP_STORE_URL }}>
+      if (location.hash === "#mobile") {
+        const ua = navigator.userAgent;
+        const ios = /iPhone|iPad|iPod/i.test(ua) || (/Mac/i.test(ua) && navigator.maxTouchPoints > 1);
+        if (ios) location.replace(IOS_APP_STORE_URL);
+        else if (/Android/i.test(ua)) location.replace(ANDROID_PLAY_STORE_URL);
+      }
+    </script>
     <script is:inline>
       // Set the channel before first paint so ?channel=nightly never flashes the stable page.
       if (new URLSearchParams(location.search).get("channel") === "nightly") {
@@ -132,7 +141,7 @@ const imageProps = {
         </p>
       </section>
 
-      <section class="platform-section">
+      <section id="mobile" class="platform-section">
         <div class="platform-header" data-rise style="--d:420ms">
           <svg fill="currentColor" stroke="none" class="platform-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" set:html={iconSvgElements(Smartphone)}></svg>
           <h2 class="platform-name">iOS and Android</h2>

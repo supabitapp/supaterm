@@ -12508,6 +12508,22 @@
     },
     "."
   ],
+  "37594e7aadec2c39": "Phone",
+  "fec4686ef4f76ed7": "Hide phone setup",
+  "ee5ea2a473b25b0c": "Set up phone",
+  "5a299e9ff54e8d8a": "Download Supaterm for iOS or Android",
+  "dec8a9bdf3bcd653": "Connect your phone",
+  "fc62301bc47fb926": "Choose what your phone can access, then pair it in the app.",
+  "e7043f1f630e7b9c": [
+    "For direct pairing, add a device in",
+    " ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Sharing & access"
+    },
+    "."
+  ],
   "7f5a37821edc1814": "Allowed",
   "86a2917f997a6e61": "Allow",
   "7293917d0331ceb3": "Could not check permissions. We'll try again automatically.",

@@ -96,6 +96,7 @@ import { TerminalViewport } from "../ThreadTerminalDrawer";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { AgentRowLayout, ReadyMark, SetupAgentRow, useWelcomeSetup } from "./WelcomeAgentSetup";
 import { WelcomeExtras } from "./WelcomeExtras";
+import { WelcomePhone } from "./WelcomePhone";
 import { RowIcon, WelcomeSection } from "./WelcomeSection";
 import { ACPRegistryIcon } from "../Icons";
 import { Button, InlineButton } from "../ui/button";
@@ -135,7 +136,7 @@ export function WelcomePage({
   const label =
     environments.find((environment) => environment.environmentId === environmentId)?.label ??
     gt`this computer`;
-  const { readyCount } = useWelcomeAgents(environmentId);
+  const { readyCount, serverConfig } = useWelcomeAgents(environmentId);
   const agentReady = readyCount > 0;
   // Projects and extras wait for an agent, unless Settings opened the page to import projects.
   const projectsOpen = agentReady || reviewProjects;
@@ -296,6 +297,13 @@ export function WelcomePage({
             />
           )}
         </div>
+      ) : null}
+      {isPrimary && serverConfig ? (
+        <WelcomePhone
+          environmentId={environmentId}
+          config={serverConfig}
+          projectsOpen={projectsOpen}
+        />
       ) : null}
       {projectsOpen ? <WelcomeExtras environmentId={environmentId} label={label} /> : null}
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3">

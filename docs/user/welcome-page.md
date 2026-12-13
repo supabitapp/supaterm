@@ -28,6 +28,10 @@ Codex on another device shows a code instead: copy it, then enter it on the page
 
 Projects open once one agent is ready. Click **Start** then, or **Start without an agent** to enter the app immediately; checked projects are still imported.
 
+## Phone
+
+**Connect your phone** appears with Projects on your primary computer when you can manage access and your organization allows remote devices. Click the download link or scan the first QR code with your phone camera to get Supaterm. Choose **Add device** to create a [one-time invitation](./remote-access.md#pair-through-the-encrypted-relay) to scan inside the app. If the Encrypted Relay is off or unavailable, use [direct pairing](./remote-access.md#pair-over-a-lan-or-private-network) in **Settings → Sharing & access**.
+
 ## Extras
 
 Once projects open, **Extras** offers optional features you can turn off later in Settings:

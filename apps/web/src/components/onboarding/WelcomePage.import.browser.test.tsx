@@ -1,5 +1,7 @@
 import { RegistryContext } from "@effect/atom-react";
 import {
+  AuthAccessReadScope,
+  AuthAccessWriteScope,
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
   AuthProvidersManageScope,
@@ -354,6 +356,30 @@ it("finds projects on request without changing provider settings", async () => {
   expect(state.scan).toHaveBeenCalledWith({ environmentId: primaryId });
   expect(state.mutateProviderInstance).not.toHaveBeenCalled();
   await vi.waitFor(() => button("Import 2 projects and start"));
+});
+
+it("withdraws phone pairing when the session loses access management", async () => {
+  using _now = setup();
+  appAtomRegistry.set(state.config as Atom.Writable<unknown>, {
+    environment: { platform: { os: "darwin" } },
+    settings: { providerInstances: {}, publicRelayEnabled: true },
+  });
+  appAtomRegistry.set(
+    sessionAtom(primaryId),
+    AsyncResult.success(session([AuthAccessReadScope, AuthAccessWriteScope])),
+  );
+  await using _screen = await mountWelcome({ findProjects: false });
+  await click("Set up");
+  await click("Add device");
+  await vi.waitFor(() => button("Create invitation"));
+  const providers = state.providers as Atom.Writable<ReadonlyArray<ServerProvider>>;
+  await act(async () => appAtomRegistry.set(providers, []));
+  expect(pageText()).toContain("Create invitation");
+  await act(async () => appAtomRegistry.set(providers, [readyClaude]));
+  await act(async () => setGrant(primaryId, false));
+  await vi.waitFor(() => expect(pageText()).not.toContain("Create invitation"));
+  expect(pageText()).not.toContain("Connect your phone");
+  expect(button("Start").disabled).toBe(false);
 });
 
 it("completes accepted imports when permission is revoked after the final server write", async () => {

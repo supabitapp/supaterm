@@ -39,10 +39,10 @@ import { SettingsDisclosure } from "./SettingsDisclosure";
 import { isPinnedSectionBoundary, useSetEnvironmentPinned } from "../../hooks/useEnvironmentPin";
 import { isLocalEnvironmentDisabled } from "../../localEnvironment";
 import {
+  invitationDetails,
   pairingMode,
   resolvePairingShareValue,
   type DeviceInvitation,
-  type PairingShare,
 } from "./pairingUrls";
 import { PairingLinkCreatedDialog } from "./PairingLinkCreatedDialog";
 import {
@@ -826,31 +826,26 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
   const defaultDesktopAdvertisedEndpointKey = defaultDesktopAdvertisedEndpoint
     ? endpointDefaultPreferenceKey(defaultDesktopAdvertisedEndpoint)
     : null;
-  const createdPairingRedeemed =
-    invitation?.subject !== undefined &&
-    desktopClientSessions.some((session) => session.subject === invitation.subject);
-  const createdPairingShare = ((): PairingShare | null => {
-    if (!invitation) return null;
-    if (invitation.kind === "words") {
-      return { kind: "words", value: invitation.words, qrUrl: invitation.qrUrl };
-    }
-    const routes = resolvePairingLinkRoutes(
-      visibleDesktopAdvertisedEndpoints,
-      pairingHints,
-      invitation.relay,
-      accessServerConfig?.settings,
-    );
-    const endpoint = selectPairingEndpoint(routes.endpoints, defaultDesktopAdvertisedEndpointKey);
-    const endpointUrl =
-      endpoint?.httpBaseUrl ??
-      desktopServerExposureState?.endpointUrl ??
-      (isPrimaryAccess &&
-      (window.location.protocol === "http:" || window.location.protocol === "https:") &&
-      !isLoopbackHostname(window.location.hostname)
-        ? window.location.origin
-        : null);
-    return resolvePairingShareValue(invitation.credential, endpointUrl, routes.pairingHints);
-  })();
+  const createdPairing =
+    invitation &&
+    invitationDetails(invitation, authAccessChanges, ({ credential, relay }) => {
+      const routes = resolvePairingLinkRoutes(
+        visibleDesktopAdvertisedEndpoints,
+        pairingHints,
+        relay,
+        accessServerConfig?.settings,
+      );
+      const endpoint = selectPairingEndpoint(routes.endpoints, defaultDesktopAdvertisedEndpointKey);
+      const endpointUrl =
+        endpoint?.httpBaseUrl ??
+        desktopServerExposureState?.endpointUrl ??
+        (isPrimaryAccess &&
+        (window.location.protocol === "http:" || window.location.protocol === "https:") &&
+        !isLoopbackHostname(window.location.hostname)
+          ? window.location.origin
+          : null);
+      return resolvePairingShareValue(credential, endpointUrl, routes.pairingHints);
+    });
   const handleSetDefaultAdvertisedEndpoint = (endpoint: AdvertisedEndpoint) => {
     setDefaultAdvertisedEndpointKey(endpointDefaultPreferenceKey(endpoint));
   };
@@ -1502,18 +1497,11 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
               </ScrollArea>
             </FoldedSettingsSection>
           ) : null}
-          {invitation && createdPairingShare ? (
+          {invitation && createdPairing ? (
             <PairingLinkCreatedDialog
               key={invitation.id}
-              expiresAt={invitation.expiresAt}
-              listed={
-                authAccessChanges.data?.type === "snapshot" && authAccessChanges.error === null
-                  ? desktopPairingLinks.some((link) => link.id === invitation.id)
-                  : undefined
-              }
+              {...createdPairing}
               finalFocus={pairingLinkTriggerRef}
-              result={createdPairingShare}
-              redeemed={createdPairingRedeemed}
               onClose={() => setInvitationId(null)}
             />
           ) : null}

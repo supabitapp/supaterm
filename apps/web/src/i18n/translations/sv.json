@@ -12629,6 +12629,21 @@
     },
     " för andra sätt att parkoppla."
   ],
+  "37594e7aadec2c39": "Telefon",
+  "fec4686ef4f76ed7": "Dölj telefoninställningar",
+  "ee5ea2a473b25b0c": "Ställ in telefonen",
+  "5a299e9ff54e8d8a": "Hämta Supaterm för iOS eller Android",
+  "dec8a9bdf3bcd653": "Anslut din telefon",
+  "fc62301bc47fb926": "Välj vad telefonen ska ha åtkomst till och parkoppla den sedan i appen.",
+  "e7043f1f630e7b9c": [
+    "För direkt parkoppling lägger du till en enhet under ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Delning och åtkomst"
+    },
+    "."
+  ],
   "7f5a37821edc1814": "Tillåten",
   "86a2917f997a6e61": "Tillåt",
   "7293917d0331ceb3": "Kunde inte kontrollera behörigheter. Vi försöker igen automatiskt.",
