@@ -1,4 +1,3 @@
-import { LinkSeveralEnvironmentsAction } from "./LinkSeveralEnvironments";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { useFocusEffect } from "@react-navigation/native";
 import { linkLabels, supportsPeerLinks } from "@supaterm/client-runtime/link-request";
@@ -13,24 +12,35 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
-import { AuthAccessReadScope, type EnvironmentId, type PeerLinkSummary } from "@supaterm/contracts";
+import {
+  AuthAccessReadScope,
+  resolveEnvironmentMachineKind,
+  type EnvironmentId,
+  type PeerLinkSummary,
+} from "@supaterm/contracts";
 import * as DateTime from "effect/DateTime";
 import { AsyncResult } from "effect/reactivity";
 import { useCallback, useContext, useMemo, useState } from "react";
-import { T, useGT, Var, useMessages } from "gt-react-native";
-import { AppState, View } from "react-native";
+import { useGT, useMessages } from "gt-react-native";
+import { AppState, Pressable, View } from "react-native";
 
+import { ENVIRONMENT_MACHINE_SYMBOLS } from "../../components/environmentMachineSymbols";
+import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
+import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
-import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
+import { DisclosureChevron } from "../../components/ui/DisclosureChevron";
+import { ListRowLayout } from "../../components/ui/ListRowLayout";
+import { ListRowSeparator } from "../../components/ui/ListSection";
+import { RowPressable } from "../../components/ui/RowPressable";
 import { useNowMinuteMs } from "../../lib/clock";
-import { useEnvironments } from "../../state/environments";
+import { type EnvironmentPresentation, useEnvironments } from "../../state/environments";
 import { peerLinkEnvironment } from "../../state/peerLinks";
 import { useEnvironmentQuery } from "../../state/query";
 import { useEnvironmentScope, useEnvironmentsWithScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { SettingsSection } from "../settings/components/SettingsSection";
-import { ListRowLayout } from "../../components/ui/ListRowLayout";
+import { LinkSeveralEnvironmentsAction } from "./LinkSeveralEnvironments";
 import { linkAccessLabel } from "../threads/thread-settings-options";
 
 const alertFailure = (title: string, result: AtomCommandResult<unknown, unknown>) => {
@@ -52,29 +62,29 @@ export function LinkedEnvironmentsSections() {
     [environments],
   );
   const incoming = useIncomingLinkNames(hosts);
+  const [expansion, setExpansion] = useState<ReadonlyMap<EnvironmentId, boolean>>(() => new Map());
   if (hosts.length === 0) return null;
   return (
     <View className="mt-5 gap-3">
       <SettingsSection
         title={gt`Linked environments`}
-        footer={gt`Agents on a machine can work on the machines it links to. Each link goes one way. To link one, mention the other machine with @ in a thread on the machine that sends the work, and answer the agent's request.`}
+        footer={gt`Links go one way. To add a link, @mention another machine in a thread and approve the request.`}
       >
-        {hosts.map((environment, index) => (
-          <View
-            key={environment.environmentId}
-            className={index === 0 ? undefined : "border-t border-border-subtle"}
-          >
-            <LinkSeveralEnvironmentsAction
-              environmentId={environment.environmentId}
-              environmentLabel={environment.label}
-            />
-            <LinkedEnvironmentHost
-              environmentId={environment.environmentId}
-              environmentLabel={hosts.length > 1 ? environment.label : null}
-              incoming={incoming.get(environment.environmentId) ?? []}
-            />
-          </View>
-        ))}
+        {hosts.map((environment, index) => {
+          const id = environment.environmentId;
+          const expanded = expansion.get(id) ?? hosts.length === 1;
+          return (
+            <View key={id}>
+              {index > 0 ? <ListRowSeparator hasLeading /> : null}
+              <LinkedEnvironmentHost
+                environment={environment}
+                incoming={incoming.get(id) ?? []}
+                expanded={expanded}
+                onToggle={() => setExpansion((current) => new Map(current).set(id, !expanded))}
+              />
+            </View>
+          );
+        })}
       </SettingsSection>
     </View>
   );
@@ -101,42 +111,17 @@ function useIncomingLinkNames(
   });
 }
 
-function LinkedEnvironmentHost(props: {
-  readonly environmentId: EnvironmentId;
-  /** Names the environment when the screen lists more than one. */
-  readonly environmentLabel: string | null;
-  /** The other connected machines whose links reach this one. */
-  readonly incoming?: ReadonlyArray<string>;
-}) {
-  const { environmentId } = props;
+function useOutgoingLinks(environmentId: EnvironmentId) {
   const gt = useGT();
   const canList = useEnvironmentScope(environmentId, AuthAccessReadScope);
-  return (
-    <>
-      <ListRowLayout
-        icon="link"
-        label={props.environmentLabel ?? gt`Agents here work on your other machines`}
-        {...(props.incoming && props.incoming.length > 0
-          ? {
-              description: gt`Linked from ${{ environments: props.incoming.join(", ") }}.`,
-            }
-          : {})}
-      />
-      {canList ? <LinkedEnvironmentsList environmentId={environmentId} /> : null}
-    </>
-  );
-}
-
-function LinkedEnvironmentsList({ environmentId }: { readonly environmentId: EnvironmentId }) {
-  const gt = useGT();
-  const listAtom = peerLinkEnvironment.list({ environmentId, input: {} });
+  const listAtom = canList ? peerLinkEnvironment.list({ environmentId, input: {} }) : null;
   const links = useEnvironmentQuery(listAtom);
-  const { environments } = useEnvironments();
   const registry = useContext(RegistryContext);
   // Links change outside this client, and the shared list only revalidates when built, so
   // showing the screen and bringing the app back ask again.
   useFocusEffect(
     useCallback(() => {
+      if (!listAtom) return;
       const askAgain = () => {
         if (!registry.get(listAtom).waiting) registry.refresh(listAtom);
       };
@@ -147,38 +132,141 @@ function LinkedEnvironmentsList({ environmentId }: { readonly environmentId: Env
       return () => subscription.remove();
     }, [listAtom, registry]),
   );
-  const now = DateTime.makeUnsafe(useNowMinuteMs());
-  if (links.error)
-    return <ListNote title={gt`Could not load linked environments`} body={links.error} />;
-  if (!links.data) return <ListNote title={gt`Loading linked environments…`} />;
-  if (links.data.links.length === 0) return null;
-  const labels = linkLabels({ links: links.data.links, environments });
-  return links.data.links.map((link) => (
-    <LinkedEnvironmentRow
-      key={link.environmentId}
-      environmentId={environmentId}
-      link={link}
-      label={labels.get(link.environmentId) ?? link.label}
-      health={peerLinkHealth(link, now)}
-    />
-  ));
+  return {
+    targets: links.error ? [] : (links.data?.links ?? []),
+    error: links.error,
+    emptyText: !canList
+      ? null
+      : links.data
+        ? gt`No outgoing links`
+        : gt`Loading linked environments…`,
+  };
 }
 
-function ListNote(props: { readonly title: string; readonly body?: string }) {
-  return (
-    <View className="gap-0.5 border-t border-border-subtle p-4">
-      <Text className="text-sm text-foreground-muted">{props.title}</Text>
-      {props.body ? (
-        <Text selectable className="text-xs text-danger-foreground">
-          {props.body}
-        </Text>
-      ) : null}
-    </View>
+function LinkedEnvironmentHost(props: {
+  readonly environment: EnvironmentPresentation;
+  readonly incoming: ReadonlyArray<string>;
+  readonly expanded: boolean;
+  readonly onToggle: () => void;
+}) {
+  const { environment, incoming, expanded } = props;
+  const { environmentId, label } = environment;
+  const gt = useGT();
+  const messages = useMessages();
+  const { targets, error, emptyText } = useOutgoingLinks(environmentId);
+  const { environments } = useEnvironments();
+  const canLink = useAtomValue(peerLinkEnvironment.link.permissionAtom(environmentId));
+  const showLinkAction = canLink && environments.length >= 3;
+  const now = DateTime.makeUnsafe(useNowMinuteMs());
+  const labels = linkLabels({ links: targets, environments });
+  const rows = targets.map((link) => ({
+    link,
+    label: labels.get(link.environmentId) ?? link.label,
+    health: peerLinkHealth(link, now),
+  }));
+  const warning = rows.find(({ health }) => !isHealthy(health));
+  const incomingText = incoming.length
+    ? gt`Linked from ${{ environments: incoming.join(", ") }}.`
+    : null;
+  const hasDetails = rows.length > 0 || Boolean(error);
+  const expandable = hasDetails || showLinkAction;
+  let summary: string | null = null;
+  if (error) summary = gt`Could not load linked environments`;
+  else if (!hasDetails) summary = incomingText ?? emptyText;
+  else if (!expanded) {
+    summary = warning
+      ? `${warning.label} · ${peerLinkHealthText(warning.health, messages)}`
+      : gt`Links to ${{ environments: rows.map((row) => row.label).join(", ") }}`;
+  }
+
+  const header = (
+    <ListRowLayout
+      icon={ENVIRONMENT_MACHINE_SYMBOLS[resolveEnvironmentMachineKind(environment.serverConfig)]}
+      label={<Text className="font-supaterm-bold">{label}</Text>}
+      meta={
+        summary ? (
+          <Text
+            textRole="footnote"
+            className={error || warning ? "text-danger-foreground" : "text-foreground-muted"}
+            numberOfLines={expandable && !expanded ? 2 : undefined}
+          >
+            {summary}
+          </Text>
+        ) : null
+      }
+      accessory={
+        expandable ? (
+          <DisclosureChevron expanded={expanded} size={14} tintColorClassName="accent-icon-muted" />
+        ) : null
+      }
+    />
   );
+  return (
+    <>
+      {expandable ? (
+        <RowPressable
+          accessibilityRole="button"
+          accessibilityLabel={[label, summary].filter(Boolean).join(", ")}
+          accessibilityState={{ expanded }}
+          onPress={props.onToggle}
+          className="active:bg-subtle"
+        >
+          {header}
+        </RowPressable>
+      ) : (
+        header
+      )}
+      {expandable && expanded ? (
+        <>
+          {error ? (
+            <Text selectable textRole="footnote" className="pl-13 pr-4 pb-3 text-danger-foreground">
+              {error}
+            </Text>
+          ) : null}
+          {rows.map((row) => (
+            <LinkedEnvironmentRow
+              key={row.link.environmentId}
+              environmentId={environmentId}
+              source={label}
+              {...row}
+            />
+          ))}
+          {incomingText && hasDetails ? (
+            <>
+              <ListRowSeparator hasLeading />
+              <View
+                accessible
+                accessibilityLabel={incomingText}
+                className="flex-row items-center gap-2 pl-13 pr-4 py-3"
+              >
+                <SymbolView
+                  name="arrow.left"
+                  size={16}
+                  tintColorClassName="accent-icon-muted"
+                  type="monochrome"
+                />
+                <Text textRole="footnote" className="flex-1 text-foreground-muted">
+                  {incomingText}
+                </Text>
+              </View>
+            </>
+          ) : null}
+          {showLinkAction ? (
+            <LinkSeveralEnvironmentsAction environmentId={environmentId} environmentLabel={label} />
+          ) : null}
+        </>
+      ) : null}
+    </>
+  );
+}
+
+function isHealthy(health: PeerLinkHealth) {
+  return health.kind === "reachable" && health.expiresInDays === null;
 }
 
 function LinkedEnvironmentRow(props: {
   readonly environmentId: EnvironmentId;
+  readonly source: string;
   readonly link: PeerLinkSummary;
   readonly health: PeerLinkHealth;
   /** What this client calls the linked environment. */
@@ -202,46 +290,66 @@ function LinkedEnvironmentRow(props: {
     }
     alertFailure(gt`Could not forget the link`, result);
   };
+  const healthy = isHealthy(health);
+  const status = peerLinkHealthText(health, messages);
+  const access = linkAccessLabel(link.access, messages);
   return (
-    <View className="flex-row items-center gap-3 border-t border-border-subtle py-4 pr-4 pl-12">
-      <View className="min-w-0 flex-1 gap-0.5">
-        <Text className="text-base font-supaterm-bold text-foreground" numberOfLines={1}>
-          {label}
-        </Text>
-        <Text className="text-xs text-foreground-muted">
-          <T>
-            Agents here work there · <Var>{linkAccessLabel(link.access, messages)}</Var>
-          </T>
-        </Text>
-        <Text
-          className={
-            health.kind === "reachable" && health.expiresInDays === null
-              ? "text-xs text-foreground-muted"
-              : "text-xs text-danger-foreground"
-          }
-          numberOfLines={2}
+    <>
+      <ListRowSeparator hasLeading />
+      <View className="flex-row items-center gap-2 pl-13 pr-2 py-1.5">
+        <View
+          className="min-w-0 flex-1 flex-row items-center gap-2"
+          accessible
+          accessibilityLabel={[gt`Links to ${{ environments: label }}`, access, status].join(", ")}
         >
-          {peerLinkHealthText(health, messages)}
-        </Text>
+          <SymbolView
+            name="arrow.right"
+            size={16}
+            tintColorClassName="accent-icon-muted"
+            type="monochrome"
+          />
+          <View className="min-w-0 flex-1 gap-0.5 py-0.5">
+            <Text textRole="body">{label}</Text>
+            <Text textRole="footnote" className="text-foreground-muted">
+              {healthy ? `${access} · ${status}` : access}
+            </Text>
+            {!healthy ? (
+              <Text textRole="footnote" className="text-danger-foreground">
+                {status}
+              </Text>
+            ) : null}
+          </View>
+        </View>
+        {canUnlink ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={gt`Forget link from ${{ source: props.source }} to ${{ label }}`}
+            accessibilityState={{ busy, disabled: busy }}
+            disabled={busy}
+            className="size-[48px] items-center justify-center active:opacity-60"
+            onPress={() =>
+              Dialog.confirm({
+                title: gt`Forget ${{ label }}?`,
+                message: gt`Agents on ${{ source: props.source }} will lose access to ${{ label }}. If it responds, their session there will end too.`,
+                confirmText: gt({ context: "verb, removes a linked environment" })`Forget`,
+                destructive: true,
+                onConfirm: () => void forget(),
+              })
+            }
+          >
+            {busy ? (
+              <AppActivityIndicator colorClassName="accent-icon-muted" />
+            ) : (
+              <SymbolView
+                name="xmark.circle"
+                size={20}
+                tintColorClassName="accent-icon-muted"
+                type="monochrome"
+              />
+            )}
+          </Pressable>
+        ) : null}
       </View>
-      {canUnlink ? (
-        <Button
-          label={gt({ context: "verb, removes a linked environment" })`Forget`}
-          accessibilityLabel={gt`Forget ${{ label }}`}
-          tone="danger"
-          size="compact"
-          loading={busy}
-          onPress={() =>
-            Dialog.confirm({
-              title: gt`Forget ${{ label }}?`,
-              message: gt`Agents here stop working there, and their session on ${{ label }} ends too if it answers.`,
-              confirmText: gt({ context: "verb, removes a linked environment" })`Forget`,
-              destructive: true,
-              onConfirm: () => void forget(),
-            })
-          }
-        />
-      ) : null}
-    </View>
+    </>
   );
 }

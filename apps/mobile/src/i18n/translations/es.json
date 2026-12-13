@@ -6641,8 +6641,8 @@
   "07c684feedd0abad": "Vuelve a conectar el entorno para cargar la terminal.",
   "b93991e0f6be998a": ["La app seguirá reintentándolo automáticamente. ", ["error"]],
   "54dc64ded641cab5": "Usa versiones compatibles de la app y el servidor para conectarte.",
-  "83a931e05f64c696": ["Vincular varias máquinas a ", ["environment"], "…"],
-  "613383a88d730855": "Vincular varios entornos",
+  "c9f816d7067918ca": "Vincular varias máquinas",
+  "9a6eb2d330e82178": ["Vincular desde ", ["environment"]],
   "9a39c49efb0558f8": [
     "No se pudo comprobar qué máquinas ya están vinculadas, así que no se puede elegir ninguna: ",
     ["error"]
@@ -6684,11 +6684,12 @@
   "c2553b323479499a": "Esta app no conoce otras máquinas. Añádelas primero en Entornos.",
   "03860d65c4052ab5": "Comprobando qué máquinas ya están vinculadas…",
   "1c1929d5704758d3": "Entornos vinculados",
-  "0fd7c923cd6b3073": "Los agentes de una máquina pueden trabajar en las máquinas a las que se vincula. Cada vínculo va en una sola dirección. Para vincular una, menciona la otra máquina con @ en un hilo de la máquina que envía el trabajo y responde a la solicitud del agente.",
-  "2a6519cbd0863477": "Los agentes de aquí trabajan en tus otras máquinas",
+  "a491e89734f0d7b4": "Los vínculos son unidireccionales. Para añadir uno, menciona otra máquina con @ en un hilo y aprueba la solicitud.",
   "0f3e0a572a88bb25": ["Vinculado desde ", ["environments"], "."],
   "6ae265d3fb660da8": "No se pudieron cargar los entornos vinculados",
   "e0817800dcff657b": "Cargando entornos vinculados…",
+  "20fbfc4bcd6c8d30": "Sin vínculos salientes",
+  "7c2c9cb4b937d487": ["Vínculos a ", ["environments"]],
   "0c2beb684fd0c722": [["label"], " no respondió"],
   "8e8484ee04af60dc": [
     "Revoca \"Supaterm · …\" en Compartir y acceso de ",
@@ -6696,21 +6697,16 @@
     " para terminar también allí la sesión."
   ],
   "135dc50eb50cd920": "No se pudo olvidar el vínculo",
-  "c22a5d130df5596a": "Olvidar",
-  "1147f1dfd856e1c6": ["Olvidar ", ["label"]],
+  "6519071b9b999d8c": ["Olvidar el vínculo de ", ["source"], " a ", ["label"]],
   "4c3a326123ea9638": ["¿Olvidar ", ["label"], "?"],
-  "518dee85f98b805d": [
-    "Los agentes de aquí dejan de trabajar allí, y su sesión en ",
+  "bb2a89b261c25020": [
+    "Los agentes de ",
+    ["source"],
+    " perderán el acceso a ",
     ["label"],
-    " también termina si responde."
+    ". Si la máquina de destino responde, también se cerrará la sesión allí."
   ],
-  "ae4bdd15d923ba09": [
-    "Los agentes de aquí trabajan allí · ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
+  "c22a5d130df5596a": "Olvidar",
   "4c6b2d924da2c94d": "Aún no hay entornos conectados.",
   "28494052dfb4647a": [
     "Toca ",

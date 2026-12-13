@@ -6680,8 +6680,8 @@
   "07c684feedd0abad": "Verbinde die Umgebung erneut, um das Terminal zu laden.",
   "b93991e0f6be998a": ["Die App versucht es automatisch weiter. ", ["error"]],
   "54dc64ded641cab5": "Verwende kompatible Versionen von App und Server, um dich zu verbinden.",
-  "83a931e05f64c696": ["Mehrere Rechner mit ", ["environment"], " verknüpfen…"],
-  "613383a88d730855": "Mehrere Umgebungen verknüpfen",
+  "c9f816d7067918ca": "Mehrere Rechner verknüpfen",
+  "9a6eb2d330e82178": ["Von ", ["environment"], " aus verknüpfen"],
   "9a39c49efb0558f8": [
     "Es konnte nicht geprüft werden, welche Rechner bereits verknüpft sind, daher kann keiner ausgewählt werden: ",
     ["error"]
@@ -6722,11 +6722,12 @@
   "c2553b323479499a": "Diese App kennt keine anderen Rechner. Füge sie zuerst unter „Umgebungen“ hinzu.",
   "03860d65c4052ab5": "Es wird geprüft, welche Rechner bereits verknüpft sind…",
   "1c1929d5704758d3": "Verknüpfte Umgebungen",
-  "0fd7c923cd6b3073": "Agenten auf einem Rechner können auf den Rechnern arbeiten, die er verknüpft. Jede Verknüpfung gilt in eine Richtung. Um einen zu verknüpfen, erwähne den anderen Rechner mit @ in einem Thread auf dem Rechner, der die Arbeit sendet, und beantworte die Anfrage des Agenten.",
-  "2a6519cbd0863477": "Agenten hier arbeiten auf deinen anderen Rechnern",
+  "a491e89734f0d7b4": "Verknüpfungen gelten nur in eine Richtung. Erwähne einen anderen Rechner mit @ in einem Thread und bestätige die Anfrage, um ihn zu verknüpfen.",
   "0f3e0a572a88bb25": ["Verknüpft von ", ["environments"], "."],
   "6ae265d3fb660da8": "Verknüpfte Umgebungen konnten nicht geladen werden",
   "e0817800dcff657b": "Verknüpfte Umgebungen werden geladen…",
+  "20fbfc4bcd6c8d30": "Keine ausgehenden Verknüpfungen",
+  "7c2c9cb4b937d487": ["Verknüpft mit ", ["environments"]],
   "0c2beb684fd0c722": [["label"], " hat nicht geantwortet"],
   "8e8484ee04af60dc": [
     "Widerrufe „Supaterm · …“ unter Freigabe & Zugriff von ",
@@ -6734,21 +6735,16 @@
     ", um die Sitzung auch dort zu beenden."
   ],
   "135dc50eb50cd920": "Die Verknüpfung konnte nicht entfernt werden",
-  "c22a5d130df5596a": "Vergessen",
-  "1147f1dfd856e1c6": [["label"], " entfernen"],
+  "6519071b9b999d8c": ["Verknüpfung von ", ["source"], " zu ", ["label"], " entfernen"],
   "4c3a326123ea9638": [["label"], " entfernen?"],
-  "518dee85f98b805d": [
-    "Agenten hier arbeiten dort nicht mehr, und ihre Sitzung auf ",
+  "bb2a89b261c25020": [
+    "Agenten auf ",
+    ["source"],
+    " verlieren den Zugriff auf ",
     ["label"],
-    " endet ebenfalls, falls es antwortet."
+    ". Wenn der Zielrechner antwortet, endet dort auch ihre Sitzung."
   ],
-  "ae4bdd15d923ba09": [
-    "Agenten hier arbeiten dort · ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
+  "c22a5d130df5596a": "Vergessen",
   "4c6b2d924da2c94d": "Noch keine Umgebungen verbunden.",
   "28494052dfb4647a": [
     "Tippe auf ",

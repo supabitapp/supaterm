@@ -6664,8 +6664,8 @@
   "07c684feedd0abad": "Reconnectez l’environnement pour charger le terminal.",
   "b93991e0f6be998a": ["L’app continue de réessayer automatiquement. ", ["error"]],
   "54dc64ded641cab5": "Utilisez des versions compatibles de l’app et du serveur pour vous connecter.",
-  "83a931e05f64c696": ["Associer plusieurs machines à ", ["environment"], "…"],
-  "613383a88d730855": "Associer plusieurs environnements",
+  "c9f816d7067918ca": "Associer plusieurs machines",
+  "9a6eb2d330e82178": ["Associer depuis ", ["environment"]],
   "9a39c49efb0558f8": [
     "Impossible de vérifier quelles machines sont déjà associées ; aucune ne peut donc être choisie : ",
     ["error"]
@@ -6706,11 +6706,12 @@
   "c2553b323479499a": "Cette app ne connaît aucune autre machine. Ajoutez-les d’abord dans Environnements.",
   "03860d65c4052ab5": "Vérification des machines déjà associées…",
   "1c1929d5704758d3": "Environnements associés",
-  "0fd7c923cd6b3073": "Les agents d’une machine peuvent travailler sur les machines auxquelles elle est associée. Chaque association fonctionne dans un seul sens. Pour en créer une, mentionnez l’autre machine avec @ dans un fil sur la machine qui envoie le travail, puis répondez à la demande de l’agent.",
-  "2a6519cbd0863477": "Les agents d’ici travaillent sur vos autres machines",
+  "a491e89734f0d7b4": "Les liens sont à sens unique. Pour en ajouter un, mentionnez une autre machine avec @ dans un fil et acceptez la demande.",
   "0f3e0a572a88bb25": ["Associé depuis ", ["environments"], "."],
   "6ae265d3fb660da8": "Impossible de charger les environnements associés",
   "e0817800dcff657b": "Chargement des environnements associés…",
+  "20fbfc4bcd6c8d30": "Aucun lien sortant",
+  "7c2c9cb4b937d487": ["Liens vers ", ["environments"]],
   "0c2beb684fd0c722": [["label"], " n’a pas répondu"],
   "8e8484ee04af60dc": [
     "Révoquez « Supaterm · … » dans Partage et accès sur ",
@@ -6718,21 +6719,16 @@
     " pour y fermer aussi la session."
   ],
   "135dc50eb50cd920": "Impossible d’oublier l’association",
-  "c22a5d130df5596a": "Oublier",
-  "1147f1dfd856e1c6": ["Oublier ", ["label"]],
+  "6519071b9b999d8c": ["Oublier le lien de ", ["source"], " vers ", ["label"]],
   "4c3a326123ea9638": ["Oublier ", ["label"], " ?"],
-  "518dee85f98b805d": [
-    "Les agents d’ici cessent d’y travailler, et leur session sur ",
+  "bb2a89b261c25020": [
+    "Les agents sur ",
+    ["source"],
+    " perdront l’accès à ",
     ["label"],
-    " prend fin aussi s’il répond."
+    ". Si la machine de destination répond, leur session y prendra fin également."
   ],
-  "ae4bdd15d923ba09": [
-    "Les agents d’ici y travaillent · ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
+  "c22a5d130df5596a": "Oublier",
   "4c6b2d924da2c94d": "Aucun environnement connecté pour l’instant.",
   "28494052dfb4647a": [
     "Touchez ",
