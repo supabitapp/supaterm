@@ -1,0 +1,141 @@
+import { afterEach, expect, it, vi } from "vite-plus/test";
+
+import gateway, { PushInstallation } from "./index";
+import { digest } from "./providers";
+
+const owner = "o".repeat(43);
+const sender = "s".repeat(43);
+const ciphertext = "c".repeat(100);
+const device = { platform: "ios", token: "a".repeat(64) };
+
+const now = 1_800_000_000;
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+function fixture() {
+  vi.useFakeTimers({ now: now * 1000, toFake: ["Date"] });
+  const records = new Map<string, unknown>();
+  const storage = {
+    kv: {
+      get: <T>(key: string) => structuredClone(records.get(key)) as T,
+      put: (key: string, value: unknown) => records.set(key, structuredClone(value)),
+      delete: (key: string) => records.delete(key),
+    },
+    setAlarm: async () => {},
+  };
+  const issuer = { fetch: async () => new Response("test-bearer") };
+  const providers = {
+    APP_ID: "com.supaterm.mobile.preview",
+    APNS_ENVIRONMENT: "sandbox" as const,
+    APNS_KEY: "test",
+    APNS_TEAM_ID: "test",
+    APNS_KEY_ID: "test",
+    FCM_SERVICE_ACCOUNT: JSON.stringify({ project_id: "test" }),
+    TOKENS: { getByName: () => issuer },
+  };
+  const phone = new PushInstallation({ storage }, providers);
+  const limit = async () => ({ success: true });
+  const env = {
+    ...providers,
+    PHONES: { getByName: () => phone },
+    REQUESTS: { limit },
+    ENROLLMENTS: { limit },
+  };
+  const outbound = vi.fn(
+    async (_url: string, _options: RequestInit) => new Response(null, { status: 200 }),
+  );
+  vi.stubGlobal("fetch", outbound);
+  const call = (path: string, data: object, bearer = owner) => {
+    const body = JSON.stringify(data);
+    return gateway.fetch(
+      new Request("https://push.invalid/v1/" + path, {
+        method: "POST",
+        headers: { authorization: "Bearer " + bearer, "content-length": String(body.length) },
+        body,
+      }),
+      env,
+    );
+  };
+  async function enroll(target = device) {
+    const response = await call("register", target);
+    expect(response.status).toBe(202);
+    const { installation } = await response.json();
+    const payload = JSON.parse(String(outbound.mock.lastCall?.[1].body));
+    const challenge = payload.challenge ?? payload.message.data.challenge;
+    expect((await call("confirm", { installation, challenge })).status).toBe(204);
+    const grant = await digest("send:" + sender);
+    expect((await call("grant", { installation, grant })).status).toBe(204);
+    const event = {
+      installation,
+      eventId: "e".repeat(43),
+      ciphertext,
+      expiresAt: now + 200,
+    };
+    return { installation, grant, event };
+  }
+  return { call, enroll, outbound, issuer };
+}
+
+it("requires both the manager secret and the device challenge before issuing grants", async () => {
+  const { call, outbound } = fixture();
+  const response = await call("register", device);
+  const { installation, challenge: exposed } = await response.json();
+  expect(exposed).toBeUndefined();
+  const { challenge } = JSON.parse(String(outbound.mock.lastCall?.[1].body));
+  expect((await call("confirm", { installation, challenge }, sender)).status).toBe(403);
+  expect((await call("confirm", { installation, challenge: sender })).status).toBe(403);
+  expect((await call("grant", { installation, grant: sender })).status).toBe(403);
+  expect((await call("confirm", { installation, challenge })).status).toBe(204);
+  expect((await call("confirm", { installation, challenge })).status).toBe(403);
+});
+
+it("forwards only the encrypted envelope and stops retries after revocation", async () => {
+  const { call, enroll, outbound } = fixture();
+  const { installation, grant, event } = await enroll();
+  expect((await call("send", event, owner)).status).toBe(403);
+  expect((await call("send", { ...event, expiresAt: 0 }, sender)).status).toBe(400);
+  expect((await call("send", { ...event, title: "private" }, sender)).status).toBe(204);
+  expect((await call("send", event, sender)).status).toBe(204);
+  expect(outbound).toHaveBeenCalledTimes(2);
+  expect(JSON.parse(String(outbound.mock.lastCall?.[1].body))).toEqual({
+    aps: {
+      alert: { title: "Supaterm", body: "You have an update" },
+      "mutable-content": 1,
+      sound: "default",
+    },
+    eventId: event.eventId,
+    ciphertext,
+  });
+  expect((await call("revoke", { installation, grant }, sender)).status).toBe(403);
+  expect((await call("revoke", { installation, grant })).status).toBe(204);
+  expect((await call("send", event, sender)).status).toBe(403);
+});
+
+it("rechecks grants after acquiring provider credentials", async () => {
+  const { call, enroll, outbound, issuer } = fixture();
+  const { installation, grant, event } = await enroll();
+  issuer.fetch = async () => {
+    await call("revoke", { installation, grant });
+    return new Response("test-bearer");
+  };
+  expect((await call("send", event, sender)).status).toBe(403);
+  expect(outbound).toHaveBeenCalledTimes(1);
+});
+
+it("retries temporary FCM failures and removes only explicitly unregistered tokens", async () => {
+  const { call, enroll, outbound } = fixture();
+  const { event } = await enroll({ platform: "android", token: sender });
+  outbound.mockResolvedValueOnce(Response.json({ error: {} }, { status: 404 }));
+  expect((await call("send", event, sender)).status).toBe(503);
+  const message = JSON.parse(String(outbound.mock.lastCall?.[1].body)).message;
+  expect(message.notification).toBeUndefined();
+  expect(message.data).toEqual({ eventId: event.eventId, ciphertext });
+  outbound.mockResolvedValueOnce(
+    Response.json({ error: { details: [{ errorCode: "UNREGISTERED" }] } }, { status: 404 }),
+  );
+  expect((await call("send", event, sender)).status).toBe(410);
+  expect((await call("send", event, sender)).status).toBe(403);
+});

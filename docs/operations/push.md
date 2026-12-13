@@ -1,0 +1,31 @@
+# Mobile push gateway
+
+The staging Worker forwards opaque payloads directly to APNs and FCM for the preview app. Deploying it alone does not enable notifications in the app. The environment must encrypt each alert for the paired phone before sending it. The phone must authenticate and decrypt it before displaying rich text. Never send titles, paths, questions, or decryption keys to the gateway. It cannot verify that an opaque string really is encrypted.
+
+The gateway sees the device token, installation, sender authorization, IP address, event ID, timing, and payload size. It stores the token, hashed credentials and short-lived deduplication records in a Durable Object per installation. Apple and Google see routing information and the opaque envelope. Apple also receives a fixed fallback alert. Keep payloads, authorization headers and provider request URLs out of logs.
+
+## Deploy staging
+
+From the repository root, use an authenticated Wrangler session with access to the Supaterm account.
+
+```sh
+config=apps/web/cloudflare/push/wrangler.json
+wrangler deploy --config "$config"
+curl -i https://supaterm-push-staging.pino.workers.dev/health
+```
+
+A 204 confirms liveness only. Enrollment returns 503 for each platform until its credentials are configured. Use `wrangler secret put NAME --config "$config"` with the following secret names. Supply values through stdin. Keep the preview app ID, signing profile and provider project aligned.
+
+- For iOS, set `APNS_TEAM_ID`, `APNS_KEY_ID` and `APNS_KEY` (the entire PKCS#8 PEM). The preview distribution profile uses the production APNs endpoint. For development-signed builds use a separate Worker and sandbox APNs.
+- For Android, set `FCM_SERVICE_ACCOUNT` to the service account JSON with permission to send to the preview Firebase project. Enable the FCM HTTP v1 API.
+
+Before enabling clients, confirm enrollment and delivery on a signed preview device for each configured platform. Check the generic iOS fallback and background decryption, then revoke the sender and verify that new sends return 403. Removing a platform's credentials disables its sends. Replacing credentials selects a fresh provider token cache.
+
+## Exercise the gateway
+
+Use JSON POST requests under `/v1/` with a content length of at most 4096 bytes and an `Authorization: Bearer …` header. Generate independent random 32-byte secrets and event IDs encoded as unpadded base64url. Only the phone holds the management secret.
+
+1. Call `register` with `platform` (`ios` or `android`) and the native `token`. A 202 returns an `installation`. Obtain the challenge from the delivered push and call `confirm` with `installation` and `challenge` within five minutes using the same management secret. Confirmation replaces earlier grants. Re-registering as the active owner returns 200 and renews the 90-day registration.
+2. For each paired environment generate a separate sender secret. Call `grant` with `installation` and `grant`, the unpadded base64url SHA-256 digest of the UTF-8 string `send:` followed by the encoded sender secret. Transfer the installation and sender secret to that environment over the authenticated pairing channel. Keep encryption keys independent of these credentials.
+3. Call `send` with the sender bearer and `installation`, `eventId`, `ciphertext` (40–3500 base64url characters) and `expiresAt` (Unix seconds, up to five minutes ahead). A 204 indicates provider acceptance or a duplicate. Delivery is best effort. Retry 409 (in flight), 429 or 503 with backoff using the same event ID and deadline. A 410 retires the registration. The phone must also deduplicate events and reject expired or unauthenticated content.
+4. Use the management bearer to `revoke` a grant with the same fields as `grant`, or `remove` the installation with `installation` alone. Remove the old installation when the device token rotates and enroll the replacement.
