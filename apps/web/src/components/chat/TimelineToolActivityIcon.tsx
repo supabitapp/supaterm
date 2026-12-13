@@ -232,7 +232,7 @@ function WorkEntryIcon({ name, className }: { name: WorkEntryIconName; className
     case "bot":
       return <BotIcon className={className} aria-hidden />;
     case "thinking":
-      return <NodeIcon node={BOLT_ICON_PATH} className={className} />;
+      return <NodeIcon node={BOLT_ICON_PATH} className={className} shapeRendering="crispEdges" />;
     case "browser":
     case "computer":
       return <BrowserAppIcon className={className} />;
