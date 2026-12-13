@@ -8,6 +8,11 @@ import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 
+import {
+  hasLiveActivity,
+  threadActivityStatus,
+} from "@supaterm/shared/orchestrationV2PendingBackgroundWork";
+import { isThreadWorking } from "./threadInbox.ts";
 import { presentThreadShell } from "./models.ts";
 import { v2ThreadShell } from "./orchestrationV2TestFixtures.ts";
 import { resolveThreadRowShownStatus, resolveThreadRowStatus } from "./threadRowStatus.ts";
@@ -163,6 +168,9 @@ describe("resolveThreadRowStatus", () => {
     { roster: "dev server", task: { kind: "command" }, status: "ready" },
     { roster: "dev server watchdog", task: { kind: "monitor" }, status: "ready" },
     { roster: "awaited command", task: { kind: "command", awaited: true }, status: "waiting" },
+    { roster: "PR checks", task: { kind: "monitor", awaited: true }, status: "waiting" },
+    { roster: "subagent", task: { kind: "subagent" }, status: "waiting" },
+    { roster: "background task", task: { kind: "background_task" }, status: "waiting" },
   ] as const)(
     "presents an unseen completion with a $roster roster as $status",
     ({ task, status }) => {
@@ -176,6 +184,11 @@ describe("resolveThreadRowStatus", () => {
       });
 
       expect(resolveThreadRowStatus(thread)).toBe(status);
+      expect(isThreadWorking(thread)).toBe(status === "waiting");
+      expect(hasLiveActivity(thread.source, 0)).toBe(status === "waiting");
+      expect(threadActivityStatus(thread.source)).toBe(
+        status === "waiting" ? "waiting" : "completed",
+      );
     },
   );
 });

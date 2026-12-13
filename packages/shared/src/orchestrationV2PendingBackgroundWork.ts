@@ -9,6 +9,7 @@ import type {
 } from "@supaterm/contracts";
 import {
   isOrchestrationV2WorkActive,
+  isOrchestrationV2RunInProgress,
   isOrchestrationV2RunInterruptible,
 } from "@supaterm/contracts";
 import * as DateTime from "effect/DateTime";
@@ -492,11 +493,41 @@ export function isSnoozed(
   return !wokeOnError;
 }
 
-export function hasLiveActivity(thread: OrchestrationV2ThreadShell, now: number) {
+export function threadWaitsForBackgroundWork(
+  thread: Pick<OrchestrationV2ThreadShell, "status" | "pendingBackgroundTasks">,
+) {
   return (
-    !thread.archivedAt &&
-    !thread.deletedAt &&
-    (thread.activeRunId !== null || thread.pendingRuntimeRequest !== null) &&
-    !isSnoozed(thread, now)
+    thread.status !== "failed" && backgroundWorkHoldsCompletion(thread.pendingBackgroundTasks ?? [])
   );
+}
+
+export function threadActivityStatus(thread: OrchestrationV2ThreadShell) {
+  const request = thread.pendingRuntimeRequest;
+  if (request && request.kind !== "auth_refresh") {
+    return request.kind === "user_input" || request.kind === "mcp-elicitation"
+      ? "user_input"
+      : "approval";
+  }
+  if (backgroundWorkNeedsUserAction(thread.pendingBackgroundTasks ?? [])) return "user_input";
+  if (
+    thread.activeRunId !== null ||
+    isOrchestrationV2RunInProgress(thread.activityRunStatus ?? thread.status)
+  )
+    return "working";
+  if (thread.status === "failed") return "failed";
+  if (thread.status !== "completed" || thread.latestRunStopRequested) return null;
+  return threadWaitsForBackgroundWork(thread) || monitorHoldsWakeCompletion(thread)
+    ? "waiting"
+    : "completed";
+}
+
+export function liveActivityStatus(thread: OrchestrationV2ThreadShell, now: number) {
+  if (thread.archivedAt || thread.deletedAt || isSnoozed(thread, now)) return null;
+  const status = threadActivityStatus(thread);
+  if (status === "failed" || status === "completed") return null;
+  return status === "waiting" ? "working" : status;
+}
+
+export function hasLiveActivity(thread: OrchestrationV2ThreadShell, now: number) {
+  return liveActivityStatus(thread, now) !== null;
 }

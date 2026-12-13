@@ -1,12 +1,25 @@
 import { assert, it } from "@effect/vitest";
-import { EnvironmentId, AuthSessionId } from "@supaterm/contracts";
+import {
+  EnvironmentId,
+  AuthSessionId,
+  EventId,
+  MessageId,
+  MilestoneId,
+  type OrchestrationV2DomainEvent,
+  ProjectId,
+  ProviderInstanceId,
+  RunId,
+  ThreadId,
+} from "@supaterm/contracts";
 import { pushKeys, pushPublicKey } from "@supaterm/shared/mobilePush";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ServerConfig from "../config.ts";
 import { ServerEnvironmentIdentity } from "../environment/ServerEnvironment.ts";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as PubSub from "effect/PubSub";
 import { FetchHttpClient } from "effect/http";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -21,28 +34,54 @@ import { sealActivity } from "./delivery.ts";
 import { layerFromEvents, MobilePush } from "./MobilePush.ts";
 import { makeRegistrations, type Registration } from "./registrations.ts";
 
+async function decrypt(
+  keys: ReturnType<typeof pushKeys>,
+  message: { ciphertext: string; eventId: string },
+  channel?: string,
+) {
+  const raw = Buffer.from(message.ciphertext, "base64url");
+  assert.strictEqual(raw.length, 2092);
+  assert.deepStrictEqual(new Uint8Array(raw.subarray(0, 16)), keys.keyId);
+  const key = await crypto.subtle.importKey("raw", new Uint8Array(keys.key), "AES-GCM", false, [
+    "decrypt",
+  ]);
+  const plaintext = await crypto.subtle.decrypt(
+    {
+      name: "AES-GCM",
+      iv: raw.subarray(16, 28),
+      additionalData: new TextEncoder().encode(
+        (channel ? "supaterm-live-v1:" + channel + ":" : "supaterm-push-v1:") + message.eventId,
+      ),
+    },
+    key,
+    raw.subarray(28),
+  );
+  return JSON.parse(new TextDecoder().decode(plaintext));
+}
+
+const dependencies = Layer.mergeAll(
+  MilestoneHub.layer,
+  ProjectionStore.layer,
+  ProjectStore.layer,
+  SessionStore.layer,
+).pipe(
+  Layer.provideMerge(ServerSecretStore.layer),
+  Layer.provide(SqlitePersistence.layerMemory),
+  Layer.provide(
+    Layer.succeed(ServerEnvironmentIdentity, {
+      getEnvironmentId: Effect.succeed(EnvironmentId.make("test-environment")),
+    }),
+  ),
+  Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "supaterm-push-test-" })),
+  Layer.provide(Layer.merge(NodeServices.layer, NodeCrypto.layer)),
+);
+
 it.effect(
   "binds the encrypted test alert to the paired session and stops when it loses access",
   () => {
     const phone = new Uint8Array(32).fill(3);
     const installation = "ab".repeat(32);
     const sent: Request[] = [];
-    const dependencies = Layer.mergeAll(
-      MilestoneHub.layer,
-      ProjectionStore.layer,
-      ProjectStore.layer,
-      SessionStore.layer,
-    ).pipe(
-      Layer.provideMerge(ServerSecretStore.layer),
-      Layer.provide(SqlitePersistence.layerMemory),
-      Layer.provide(
-        Layer.succeed(ServerEnvironmentIdentity, {
-          getEnvironmentId: Effect.succeed(EnvironmentId.make("test-environment")),
-        }),
-      ),
-      Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "supaterm-push-test-" })),
-      Layer.provide(Layer.merge(NodeServices.layer, NodeCrypto.layer)),
-    );
     return Effect.gen(function* () {
       const sessions = yield* SessionStore.SessionStore;
       const { sessionId } = yield* sessions.issue({ subject: "paired mobile" });
@@ -77,23 +116,7 @@ it.effect(
         "expiresAt",
         "installation",
       ]);
-      const raw = Buffer.from(body.ciphertext, "base64url");
-      assert.deepStrictEqual(new Uint8Array(raw.subarray(0, 16)), keys.keyId);
-      const key = yield* Effect.promise(() =>
-        crypto.subtle.importKey("raw", new Uint8Array(keys.key), "AES-GCM", false, ["decrypt"]),
-      );
-      const plaintext = yield* Effect.promise(() =>
-        crypto.subtle.decrypt(
-          {
-            name: "AES-GCM",
-            iv: raw.subarray(16, 28),
-            additionalData: new TextEncoder().encode("supaterm-push-v1:" + body.eventId),
-          },
-          key,
-          raw.subarray(28),
-        ),
-      );
-      assert.include(new TextDecoder().decode(plaintext), '"kind":"test"');
+      assert.strictEqual((yield* Effect.promise(() => decrypt(keys, body))).kind, "test");
       const channel = "a".repeat(43);
       const bind = service.configure(sessionId, {
         action: "activity",
@@ -142,6 +165,231 @@ it.effect(
   },
 );
 
+const seedWatchedRun = Effect.gen(function* () {
+  const projects = yield* ProjectStore.ProjectStoreV2;
+  const store = yield* ProjectionStore.ProjectionStoreV2;
+  const now = yield* DateTime.now;
+  const at = DateTime.formatIso(now);
+  const projectId = ProjectId.make("project:push");
+  const threadId = ThreadId.make("thread:push");
+  const runId = RunId.make("run:push");
+  const providerInstanceId = ProviderInstanceId.make("codex");
+  const modelSelection = { instanceId: providerInstanceId, model: "test" };
+  yield* projects.apply({
+    type: "project.created",
+    aggregateKind: "project",
+    aggregateId: projectId,
+    sequence: 1,
+    eventId: EventId.make("project"),
+    occurredAt: at,
+    commandId: null,
+    causationEventId: null,
+    correlationId: null,
+    metadata: {},
+    payload: {
+      projectId,
+      title: "App",
+      workspaceRoot: "/app",
+      defaultModelSelection: null,
+      scripts: [],
+      createdAt: at,
+      updatedAt: at,
+    },
+  });
+  const link = {
+    host: "github.com",
+    repository: "example/app",
+    number: 7,
+    url: "https://github.com/example/app/pull/7",
+    source: "agent",
+    linkedAt: at,
+    snapshot: null,
+    stack: null,
+    watch: {
+      startedAt: at,
+      headSha: null,
+      failedChecks: [],
+      passed: false,
+      passedChecks: [],
+      remarksThrough: at,
+      remarkIds: [],
+      conflicting: false,
+      wakes: 0,
+      checksPending: true,
+    },
+  } as const;
+  yield* store.apply({
+    type: "thread.created",
+    id: EventId.make("create"),
+    threadId,
+    occurredAt: now,
+    payload: {
+      id: threadId,
+      projectId,
+      createdBy: "user",
+      creationSource: "web",
+      title: "Watch checks",
+      providerInstanceId,
+      modelSelection,
+      runtimeMode: "full-access",
+      interactionMode: "default",
+      branch: null,
+      worktreePath: null,
+      activeProviderThreadId: null,
+      lineage: { rootThreadId: threadId, parentThreadId: null, relationshipToParent: null },
+      forkedFrom: null,
+      createdAt: now,
+      updatedAt: now,
+      archivedAt: null,
+      doneOverride: null,
+      doneAt: null,
+      lastVisitedAt: null,
+      deletedAt: null,
+      pullRequests: [link],
+    },
+  });
+  const run = {
+    type: "run.created",
+    id: EventId.make("run"),
+    threadId,
+    runId,
+    occurredAt: now,
+    payload: {
+      id: runId,
+      threadId,
+      ordinal: 1,
+      providerInstanceId,
+      modelSelection,
+      providerThreadId: null,
+      userMessageId: MessageId.make("message"),
+      rootNodeId: null,
+      activeAttemptId: null,
+      status: "completed",
+      requestedAt: now,
+      startedAt: now,
+      completedAt: now,
+      checkpointId: null,
+      contextHandoffId: null,
+    },
+  } satisfies OrchestrationV2DomainEvent;
+  yield* store.apply(run);
+  return { store, at, threadId, projectId, runId, link, run };
+});
+
+it.effect.each([
+  { afterChecks: "ready", alerts: 1 },
+  { afterChecks: "resumed", alerts: 0 },
+] as const)(
+  "keeps a watched PR live and sends $alerts completion alerts when $afterChecks",
+  ({ afterChecks, alerts }) =>
+    Effect.gen(function* () {
+      const events = yield* PubSub.unbounded<OrchestrationV2DomainEvent>();
+      const sent: Request[] = [];
+      yield* Effect.gen(function* () {
+        const hub = yield* MilestoneHub.MilestoneHub;
+        const service = yield* MobilePush;
+        const { sessionId } = yield* (yield* SessionStore.SessionStore).issue({
+          subject: "paired mobile",
+        });
+        const { store, at, threadId, projectId, runId, link, run } = yield* seedWatchedRun;
+        const phone = new Uint8Array(32).fill(2);
+        const publicKey = pushPublicKey(phone);
+        const installation = "cd".repeat(32);
+        const channel = "a".repeat(43);
+        const enabled = yield* service.configure(sessionId, {
+          action: "enable",
+          publicKey,
+          gateway: "preview",
+          installation,
+        });
+        const keys = pushKeys(phone, enabled.publicKey, installation);
+        yield* service.configure(sessionId, {
+          action: "activity",
+          publicKey,
+          channel,
+        });
+        yield* hub.publish({
+          id: MilestoneId.make("completed"),
+          type: "thread.run_settled",
+          occurredAt: at,
+          projectId,
+          threadId,
+          parentThreadId: null,
+          actor: { type: "agent" },
+          isSubagentChild: false,
+          runId,
+          outcome: "completed",
+        });
+        yield* TestClock.adjust("10 seconds");
+        const pushes = () => sent.filter((r) => r.url.endsWith("/send"));
+        assert.lengthOf(pushes(), 0);
+        const latestActivity = Effect.promise(async () => {
+          const live = sent.findLast((r) => r.url.endsWith("/live"))!;
+          return decrypt(keys, await live.clone().json(), channel);
+        });
+        assert.strictEqual((yield* latestActivity).status, "working");
+        yield* TestClock.adjust("4 minutes");
+        const released = {
+          type: "thread.pull-request-link-updated",
+          id: EventId.make("checks-finished"),
+          threadId,
+          occurredAt: yield* DateTime.now,
+          payload: { ...link, watch: { ...link.watch, checksPending: false, passed: true } },
+        } satisfies OrchestrationV2DomainEvent;
+        yield* store.apply(released);
+        yield* PubSub.publish(events, released);
+        yield* TestClock.adjust("4 seconds");
+        assert.lengthOf(pushes(), 0);
+        assert.strictEqual((yield* latestActivity).status, "working");
+        if (afterChecks === "resumed") {
+          const nextId = RunId.make("run:resumed");
+          const startedAt = yield* DateTime.now;
+          const resumed = {
+            ...run,
+            id: EventId.make("resumed"),
+            runId: nextId,
+            occurredAt: startedAt,
+            payload: {
+              ...run.payload,
+              id: nextId,
+              ordinal: 2,
+              status: "running",
+              requestedAt: startedAt,
+              startedAt,
+              completedAt: null,
+            },
+          } satisfies OrchestrationV2DomainEvent;
+          yield* store.apply(resumed);
+          yield* PubSub.publish(events, resumed);
+        }
+        yield* TestClock.adjust("10 seconds");
+        assert.lengthOf(pushes(), alerts);
+        assert.strictEqual(
+          (yield* latestActivity).status,
+          afterChecks === "ready" ? "completed" : "working",
+        );
+        yield* PubSub.publish(events, released);
+        yield* TestClock.adjust("10 seconds");
+        assert.lengthOf(pushes(), alerts);
+        if (afterChecks === "ready") {
+          const alert = yield* Effect.promise(async () => decrypt(keys, await pushes()[0]!.json()));
+          assert.strictEqual(alert.kind, "completed");
+          assert.strictEqual(alert.threadId, threadId);
+          yield* TestClock.adjust("1 minute");
+          assert.strictEqual((yield* latestActivity).kind, "end");
+        }
+      }).pipe(
+        Effect.provide(
+          layerFromEvents(Stream.fromPubSub(events)).pipe(Layer.provideMerge(dependencies)),
+        ),
+        Effect.provideService(FetchHttpClient.Fetch, async (url, init) => {
+          sent.push(new Request(url, init));
+          return new Response(null, { status: 204 });
+        }),
+      );
+    }),
+);
+
 it("bounds multi-thread activity without truncating the primary request or expiring active work early", async () => {
   const keys = pushKeys(
     new Uint8Array(32).fill(1),
@@ -166,23 +414,7 @@ it("bounds multi-thread activity without truncating the primary request or expir
     })),
   } as const;
   const message = sealActivity(keys, snapshot, channel, 1000);
-  const raw = Buffer.from(message.ciphertext, "base64url");
-  assert.strictEqual(raw.length, 2092);
-  const key = await crypto.subtle.importKey("raw", new Uint8Array(keys.key), "AES-GCM", false, [
-    "decrypt",
-  ]);
-  const plaintext = await crypto.subtle.decrypt(
-    {
-      name: "AES-GCM",
-      iv: raw.subarray(16, 28),
-      additionalData: new TextEncoder().encode(
-        "supaterm-live-v1:" + channel + ":" + message.eventId,
-      ),
-    },
-    key,
-    raw.subarray(28),
-  );
-  const decoded = JSON.parse(new TextDecoder().decode(plaintext));
+  const decoded = await decrypt(keys, message, channel);
   assert.strictEqual(decoded.thread, title);
   assert.deepStrictEqual(decoded.others, snapshot.others.slice(0, 1));
   assert.strictEqual(decoded.expiresAt, 601);

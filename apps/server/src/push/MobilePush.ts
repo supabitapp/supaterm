@@ -2,23 +2,24 @@ import {
   AuthOrchestrationReadScope,
   type AuthSessionId,
   type MilestoneEvent,
+  type ThreadId,
   type OrchestrationV2DomainEvent,
   MobilePushError,
   type MobilePushInput,
 } from "@supaterm/contracts";
 import { pushKeys, pushPublicKey } from "@supaterm/shared/mobilePush";
 import {
-  monitorHoldsWakeCompletion,
+  threadActivityStatus,
   isSnoozed,
-  WORKING_EXIT_GRACE_MS,
 } from "@supaterm/shared/orchestrationV2PendingBackgroundWork";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
-
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import { FetchHttpClient } from "effect/http";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Result from "effect/Result";
 import * as Stream from "effect/Stream";
 import { ServerSecretStore } from "../auth/ServerSecretStore.ts";
 import { SessionStore } from "../auth/SessionStore.ts";
@@ -26,7 +27,12 @@ import { MilestoneHub } from "../milestones/MilestoneHub.ts";
 import { OrchestratorV2 } from "../orchestration-v2/Orchestrator.ts";
 import { ProjectStoreV2 } from "../orchestration-v2/ProjectStore.ts";
 import { ProjectionStoreV2 } from "../orchestration-v2/ProjectionStore.ts";
-import { listedThread, makeLiveUpdates } from "./liveUpdates.ts";
+import {
+  changesMobileActivity,
+  completionConfirmation,
+  listedThread,
+  makeLiveUpdates,
+} from "./liveUpdates.ts";
 import { type Alert, postAlert, sealAlert } from "./delivery.ts";
 import { makeRegistrations, type Registration } from "./registrations.ts";
 
@@ -93,15 +99,12 @@ const make = Effect.fn("MobilePush.make")(function* (
     const thread = yield* listedThread(projections, source);
     if (!thread) return;
     const now = yield* Clock.currentTimeMillis;
-    if (
-      event.type === "thread.run_settled" &&
-      event.outcome === "completed" &&
-      ((thread.latestRunId !== null && thread.latestRunId !== event.runId) ||
-        thread.activeRunId !== null ||
-        monitorHoldsWakeCompletion(thread) ||
-        isSnoozed(thread, now))
-    )
-      return;
+    if (event.type === "thread.run_settled" && event.outcome === "completed") {
+      if (thread.latestRunId !== event.runId || isSnoozed(thread, now)) return;
+      const state = threadActivityStatus(thread);
+      if (state === "waiting") return state;
+      if (state !== "completed") return;
+    }
     if (
       event.type === "thread.needs_input" &&
       isSnoozed({ ...thread, pendingRuntimeRequest: source.pendingRuntimeRequest }, now)
@@ -123,8 +126,10 @@ const make = Effect.fn("MobilePush.make")(function* (
     for (const delay of [0, 2000, 10000, 30000]) {
       if (delay) {
         yield* Effect.sleep(delay);
-        if (event && !(yield* currentAlert(event).pipe(Effect.orElseSucceed(() => undefined))))
-          return false;
+        if (event) {
+          const details = yield* currentAlert(event).pipe(Effect.orElseSucceed(() => undefined));
+          if (!details || details === "waiting") return false;
+        }
       }
       if ((yield* Clock.currentTimeMillis) >= expiresAt * 1000) return false;
       if (!(yield* authorized(registration))) {
@@ -152,7 +157,7 @@ const make = Effect.fn("MobilePush.make")(function* (
     return false;
   });
 
-  const wake = yield* makeLiveUpdates(domainEvents, registrations, privateKey, authorized);
+  const wake = yield* makeLiveUpdates(registrations, privateKey, authorized);
   const configure: MobilePush["Service"]["configure"] = Effect.fn("MobilePush.configure")(
     function* (sessionId, input) {
       const secret = yield* privateKey;
@@ -177,7 +182,7 @@ const make = Effect.fn("MobilePush.make")(function* (
           const rows = yield* registrations.setChannel(sessionId, input.publicKey, input.channel);
           if (rows.get(sessionId)?.publicKey !== input.publicKey)
             return yield* new MobilePushError({ reason: "not_enrolled" });
-          yield* wake;
+          yield* wake();
           break;
         }
         case "disable":
@@ -204,6 +209,21 @@ const make = Effect.fn("MobilePush.make")(function* (
     },
   );
 
+  const pending = new Map<ThreadId, Extract<MilestoneEvent, { type: "thread.run_settled" }>>();
+  const rechecks = domainEvents.pipe(
+    Stream.filter(changesMobileActivity),
+    Stream.tap(wake),
+    Stream.filterMap((event) => {
+      const held = pending.get(event.threadId);
+      if (!held) return Result.failVoid;
+      pending.delete(event.threadId);
+      return Result.succeed({ ...held, occurredAt: DateTime.formatIso(event.occurredAt) });
+    }),
+    Stream.catch(() =>
+      Stream.fromEffectDrain(Effect.logWarning("Mobile activity event stream failed")),
+    ),
+  );
+
   const notify = Effect.fn("MobilePush.notify")(
     function* (event: MilestoneEvent) {
       const recipients = yield* registrations.all;
@@ -220,12 +240,25 @@ const make = Effect.fn("MobilePush.make")(function* (
         kind = event.outcome;
         if (kind === "completed") {
           if (recipients.values().every((row) => row.onlyWhenNeeded)) return;
-          yield* Effect.sleep(WORKING_EXIT_GRACE_MS);
+          yield* Effect.sleep(completionConfirmation);
+          pending.set(event.threadId, event);
         }
       } else if (event.type === "thread.needs_input") {
         kind = event.kind;
       } else return;
-      const details = yield* currentAlert(event);
+      const threadId = event.threadId;
+      const details = yield* currentAlert(event).pipe(
+        Effect.onError(() =>
+          Effect.sync(() => {
+            if (pending.get(threadId) === event) pending.delete(threadId);
+          }),
+        ),
+      );
+      if (details === "waiting") return;
+      if (kind === "completed") {
+        if (pending.get(threadId) !== event) return;
+        pending.delete(threadId);
+      }
       if (!details) return;
       const { thread, project } = details;
       const alert = {
@@ -258,6 +291,7 @@ const make = Effect.fn("MobilePush.make")(function* (
     types: ["thread.run_settled", "thread.needs_input"],
   });
   yield* events.pipe(
+    Stream.merge(rechecks),
     Stream.mapEffect(notify, { concurrency: 4, unordered: true }),
     Stream.runDrain,
     Effect.forkScoped,
