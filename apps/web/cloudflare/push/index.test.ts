@@ -238,3 +238,53 @@ it("allows one replacement challenge without extending the enrollment window", a
   expect((await call("confirm", { installation, challenge: second })).status).toBe(403);
   expect((await call("register", device, sender)).status).toBe(202);
 });
+
+it("binds encrypted activity updates to the owner's token without retiring ordinary alerts on expiry", async () => {
+  const { call, enroll, outbound } = fixture();
+  const { installation, grant, event } = await enroll();
+  const channel = "l".repeat(43);
+  const token = "f".repeat(64);
+  const setup = { installation, grant, channel, token };
+  const update = { ...event, channel, phase: "update", ciphertext: "x".repeat(2790) };
+  expect((await call("activity", setup, sender)).status).toBe(403);
+  expect((await call("live", update, sender)).status).toBe(410);
+  expect((await call("activity", setup)).status).toBe(204);
+  expect((await call("live", update, owner)).status).toBe(403);
+  expect((await call("live", update, sender)).status).toBe(204);
+  const [url, init] = outbound.mock.lastCall!;
+  expect(url).toContain("/3/device/" + token);
+  const headers = new Headers(init.headers);
+  expect(headers.get("apns-push-type")).toBe("liveactivity");
+  expect(headers.get("apns-topic")).toBe("com.supaterm.mobile.preview.push-type.liveactivity");
+  expect(String(init.body).length).toBeLessThan(4096);
+  expect(JSON.parse(String(init.body))).toEqual({
+    aps: {
+      timestamp: now,
+      event: "update",
+      "content-state": { ciphertext: update.ciphertext, eventId: event.eventId },
+      "stale-date": now + 600,
+    },
+  });
+  outbound.mockResolvedValueOnce(new Response(null, { status: 410 }));
+  expect(
+    (await call("live", { ...update, eventId: "z".repeat(43), phase: "end" }, sender)).status,
+  ).toBe(410);
+  expect((await call("live", update, sender)).status).toBe(410);
+  expect((await call("send", event, sender)).status).toBe(204);
+  expect(outbound.mock.lastCall?.[0]).toContain(device.token);
+});
+
+it("limits Android ongoing updates separately and stops them when the device opts out", async () => {
+  const { call, enroll, outbound } = fixture();
+  const { installation, grant, event } = await enroll({ platform: "android", token: sender });
+  const channel = "l".repeat(43);
+  expect((await call("activity", { installation, grant, channel })).status).toBe(204);
+  const update = { ...event, channel, phase: "update" };
+  expect((await call("live", update, sender)).status).toBe(204);
+  const { message } = JSON.parse(String(outbound.mock.lastCall?.[1].body));
+  expect(message.data).toEqual({ eventId: event.eventId, ciphertext, phase: "update", channel });
+  expect(message.notification).toBeUndefined();
+  expect((await call("activity", { installation, grant, channel: null })).status).toBe(204);
+  expect((await call("live", update, sender)).status).toBe(410);
+  expect((await call("send", event, sender)).status).toBe(204);
+});

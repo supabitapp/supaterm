@@ -3,7 +3,10 @@ export interface Device {
   platform: Platform;
   token: string;
 }
-type Payload = { challenge: string } | { eventId: string; ciphertext: string };
+type Payload =
+  | { challenge: string }
+  | { eventId: string; ciphertext: string }
+  | { eventId: string; ciphertext: string; phase: "update" | "end"; channel: string };
 type Result = "accepted" | "unregistered" | "retry" | "invalid" | "unauthorized";
 export const deliveryStatus: Record<Result, number> = {
   accepted: 204,
@@ -207,7 +210,23 @@ export async function prepareDelivery(env: ProviderEnv, device: Device) {
       url = "https://" + provider.host + "/3/device/" + device.token;
       headers.set("apns-topic", provider.topic);
       headers.set("apns-expiration", String(expiresAt));
-      if ("challenge" in data) {
+      if ("phase" in data) {
+        const timestamp = Math.floor(Date.now() / 1000);
+        headers.set("apns-topic", provider.topic + ".push-type.liveactivity");
+        headers.set("apns-push-type", "liveactivity");
+        headers.set("apns-priority", "5");
+        headers.set("apns-collapse-id", data.channel);
+        body = JSON.stringify({
+          aps: {
+            timestamp,
+            event: data.phase,
+            "content-state": { eventId: data.eventId, ciphertext: data.ciphertext },
+            ...(data.phase === "end"
+              ? { "dismissal-date": timestamp - 1 }
+              : { "stale-date": timestamp + 600 }),
+          },
+        });
+      } else if ("challenge" in data) {
         headers.set("apns-push-type", "background");
         headers.set("apns-priority", "5");
         body = JSON.stringify({ aps: { "content-available": 1 }, ...data });
@@ -233,7 +252,7 @@ export async function prepareDelivery(env: ProviderEnv, device: Device) {
           token: device.token,
           data,
           android: {
-            priority: "challenge" in data ? "NORMAL" : "HIGH",
+            priority: "challenge" in data || "phase" in data ? "NORMAL" : "HIGH",
             ttl: ttl + "s",
             restrictedPackageName: provider.packageName,
           },

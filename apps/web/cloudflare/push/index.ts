@@ -34,12 +34,16 @@ const challengeLifetime = 300;
 const challengeRetry = 60;
 const registrationLifetime = 90 * 86400;
 
+type Envelope = { eventId: string; ciphertext: string; expiresAt: number };
+type LiveTarget = { channel: string; token?: string };
 type Operation =
   | { type: "register"; device: Device }
   | { type: "confirm"; challenge: string }
   | { type: "grant" | "revoke"; grant: string }
   | { type: "remove" }
-  | { type: "send"; eventId: string; ciphertext: string; expiresAt: number };
+  | { type: "activity"; grant: string; target: LiveTarget | null }
+  | ({ type: "send" } & Envelope)
+  | ({ type: "live"; channel: string; phase: "update" | "end" } & Envelope);
 
 interface Command {
   installation: string;
@@ -78,8 +82,19 @@ function parseOperation(path: string, body: Record<string, unknown>): Operation 
     case "/v1/revoke":
       if (isId(grant)) return { type: path === "/v1/grant" ? "grant" : "revoke", grant };
       return;
+    case "/v1/activity": {
+      if (!isId(grant)) return;
+      const { channel, token } = body;
+      if (channel === null) return { type: "activity", grant, target: null };
+      if (!isId(channel)) return;
+      if (token === undefined) return { type: "activity", grant, target: { channel } };
+      if (typeof token === "string" && /^[a-fA-F0-9]{64,512}$/.test(token))
+        return { type: "activity", grant, target: { channel, token } };
+      return;
+    }
     case "/v1/remove":
       return { type: "remove" };
+    case "/v1/live":
     case "/v1/send":
       if (
         isId(eventId) &&
@@ -87,8 +102,12 @@ function parseOperation(path: string, body: Record<string, unknown>): Operation 
         /^[A-Za-z0-9_-]{40,3500}$/.test(ciphertext) &&
         typeof expiresAt === "number" &&
         Number.isSafeInteger(expiresAt)
-      )
-        return { type: "send", eventId, ciphertext, expiresAt };
+      ) {
+        if (path === "/v1/send") return { type: "send", eventId, ciphertext, expiresAt };
+        const { channel, phase } = body;
+        if (isId(channel) && (phase === "update" || phase === "end"))
+          return { type: "live", channel, phase, eventId, ciphertext, expiresAt };
+      }
   }
 }
 
@@ -127,7 +146,10 @@ export default {
           return status(403);
         }
       }
-      const auth = await scopedDigest(operation.type === "send" ? "send" : "manage", bearer);
+      const auth = await scopedDigest(
+        operation.type === "send" || operation.type === "live" ? "send" : "manage",
+        bearer,
+      );
       const command: Command = { installation: phoneId.toString(), auth, operation };
       const phone = env.PHONES.get(phoneId);
       return await phone.fetch(
@@ -151,6 +173,7 @@ interface Registration {
   owner: string;
   generation: string;
   grants: string[];
+  activities?: Record<string, LiveTarget>;
   expiresAt: number;
 }
 type Delivery = { key: string; expiresAt: number; state: "inflight" | "accepted" };
@@ -163,6 +186,7 @@ interface Records {
   pending: Pending;
   registration: Registration;
   history: History;
+  liveHistory: History;
 }
 interface PhoneStorage {
   kv: {
@@ -195,29 +219,37 @@ export class PushInstallation {
   private retire() {
     this.storage.kv.delete("registration");
     this.storage.kv.delete("history");
+    this.storage.kv.delete("liveHistory");
   }
 
   async alarm() {
     const { kv } = this.storage;
     if (!this.live("pending")) kv.delete("pending");
     if (!this.live("registration")) this.retire();
-    const history = kv.get("history");
-    if (history) {
+    for (const bucket of ["history", "liveHistory"] as const) {
+      const history = kv.get(bucket);
+      if (!history) continue;
       history.events = history.events.filter((event) => event.expiresAt > nowSeconds());
-      if (history.events.length || history.window + 60 > nowSeconds()) kv.put("history", history);
-      else kv.delete("history");
+      if (history.events.length || history.window + 60 > nowSeconds()) kv.put(bucket, history);
+      else kv.delete(bucket);
     }
     await this.scheduleCleanup();
   }
 
   private async scheduleCleanup() {
     const { kv } = this.storage;
-    const history = kv.get("history");
+    const histories = [kv.get("history"), kv.get("liveHistory")];
     const deadline = Math.min(
       kv.get("pending")?.expiresAt ?? Infinity,
       kv.get("registration")?.expiresAt ?? Infinity,
-      ...(history?.events.map((event) => event.expiresAt) ?? []),
-      history && history.window + 60 > nowSeconds() ? history.window + 60 : Infinity,
+      ...histories.flatMap((history) =>
+        history
+          ? [
+              ...history.events.map((event) => event.expiresAt),
+              history.window + 60 > nowSeconds() ? history.window + 60 : Infinity,
+            ]
+          : [],
+      ),
     );
     if (Number.isFinite(deadline)) await this.storage.setAlarm(deadline * 1000);
     else await this.storage.deleteAll();
@@ -230,8 +262,10 @@ export class PushInstallation {
         return this.register(auth, installation, op.device);
       case "confirm":
         return this.confirm(auth, op.challenge);
+      case "live":
       case "send":
         return this.send(auth, op);
+      case "activity":
       case "remove":
       case "grant":
       case "revoke":
@@ -283,6 +317,7 @@ export class PushInstallation {
     const { kv } = this.storage;
     kv.delete("pending");
     kv.delete("history");
+    kv.delete("liveHistory");
     kv.put("registration", {
       device: pending.device,
       owner,
@@ -296,7 +331,7 @@ export class PushInstallation {
 
   private async manage(
     owner: string,
-    op: Extract<Operation, { type: "grant" | "revoke" | "remove" }>,
+    op: Extract<Operation, { type: "grant" | "revoke" | "remove" | "activity" }>,
   ) {
     const active = this.live("registration");
     if (!active || active.owner !== owner) return status(403);
@@ -311,7 +346,17 @@ export class PushInstallation {
           active.grants.push(op.grant);
         }
         break;
+      case "activity":
+        if (!active.grants.includes(op.grant)) return status(403);
+        if (!op.target) delete active.activities?.[op.grant];
+        else {
+          if ((active.device.platform === "ios") !== Boolean(op.target.token)) return status(400);
+          active.activities ??= {};
+          active.activities[op.grant] = op.target;
+        }
+        break;
       case "revoke":
+        delete active.activities?.[op.grant];
         active.grants = active.grants.filter((grant) => grant !== op.grant);
         break;
     }
@@ -319,11 +364,11 @@ export class PushInstallation {
     return status(204);
   }
 
-  private claim(sender: string, key: string, expiresAt: number) {
+  private claim(sender: string, key: string, expiresAt: number, bucket: "history" | "liveHistory") {
     const { kv } = this.storage;
     const now = nowSeconds();
     if (expiresAt <= now) return status(400);
-    const history: History = kv.get("history") ?? { events: [], window: now, attempts: {} };
+    const history: History = kv.get(bucket) ?? { events: [], window: now, attempts: {} };
     history.events = history.events.filter((event) => event.expiresAt > now);
     const prior = history.events.find((event) => event.key === key);
     if (prior) return status(prior.state === "accepted" ? 204 : 409);
@@ -337,43 +382,67 @@ export class PushInstallation {
     history.attempts[sender] = attempts + 1;
     const lease = Math.min(now + 30, expiresAt);
     history.events.push({ key, expiresAt: lease, state: "inflight" });
-    kv.put("history", history);
+    kv.put(bucket, history);
     return lease;
   }
 
-  private async send(sender: string, op: Extract<Operation, { type: "send" }>) {
+  private async send(sender: string, op: Extract<Operation, { type: "send" | "live" }>) {
     const active = this.live("registration");
     if (!active?.grants.includes(sender)) return status(403);
     const now = nowSeconds();
     if (op.expiresAt <= now || op.expiresAt > now + maxDeliveryAge + clockSkew) return status(400);
     const providerDeadline = Math.min(op.expiresAt, now + maxDeliveryAge);
-    const push = await prepareDelivery(this.env, active.device);
+    const target = op.type === "live" ? active.activities?.[sender] : undefined;
+    if (op.type === "live" && target?.channel !== op.channel) return status(410);
+    const push = await prepareDelivery(
+      this.env,
+      target?.token ? { platform: "ios", token: target.token } : active.device,
+    );
     if (!push) return status(503);
     const current = this.live("registration");
     if (current?.generation !== active.generation || !current.grants.includes(sender))
       return status(403);
+    const currentTarget = current.activities?.[sender];
+    if (
+      target &&
+      (currentTarget?.channel !== target.channel || currentTarget.token !== target.token)
+    )
+      return status(409);
+    const bucket = target ? "liveHistory" : "history";
     const key = sender + ":" + op.eventId;
-    const lease = this.claim(sender, key, providerDeadline);
+    const lease = this.claim(sender, key, providerDeadline, bucket);
     if (lease instanceof Response) return lease;
     const [result] = await Promise.all([
-      push({ eventId: op.eventId, ciphertext: op.ciphertext }, providerDeadline),
+      push(
+        op.type === "live"
+          ? { eventId: op.eventId, ciphertext: op.ciphertext, phase: op.phase, channel: op.channel }
+          : { eventId: op.eventId, ciphertext: op.ciphertext },
+        providerDeadline,
+      ),
       this.scheduleCleanup(),
     ]);
     const latest = this.live("registration");
     if (latest?.generation !== active.generation) return status(403);
+    if (result === "unregistered" && target?.token) {
+      if (latest.activities?.[sender]?.token === target.token) {
+        delete latest.activities[sender];
+        this.storage.kv.put("registration", latest);
+      }
+      return status(410);
+    }
     if (result === "unregistered") {
       this.retire();
       await this.scheduleCleanup();
     } else {
       const { kv } = this.storage;
-      const history = kv.get("history");
+      const history = kv.get(bucket);
       const event = history?.events.find((entry) => entry.key === key && entry.expiresAt === lease);
       if (history && event) {
         if (result === "accepted") {
           event.state = "accepted";
           event.expiresAt = op.expiresAt;
         } else history.events = history.events.filter((entry) => entry !== event);
-        kv.put("history", history);
+        kv.put(bucket, history);
       }
     }
     return status(latest.grants.includes(sender) ? deliveryStatus[result] : 403);
