@@ -69,7 +69,9 @@ struct PushEnvelope {
   let metadata: [String: String]
   let eventId: String
 
-  init?(_ info: [AnyHashable: Any], lookup: (String) throws -> PushRecipient = PushRecipient.lookup) {
+  enum Purpose { case display, tap }
+
+  init?(_ info: [AnyHashable: Any], purpose: Purpose = .display, lookup: (String) throws -> PushRecipient = PushRecipient.lookup) {
     guard let id = info["eventId"] as? String, id.utf8.count == 43,
           Data(pushEncoded: id)?.pushEncoded == id,
           let text = info["ciphertext"] as? String, let raw = Data(pushEncoded: text), raw.count == 2092,
@@ -80,7 +82,7 @@ struct PushEnvelope {
           ),
           let decoded = try? JSONDecoder().decode(PushAlert.self, from: data),
           decoded.version == 1, ["completed", "failed", "approval", "user_input", "test"].contains(decoded.kind),
-          decoded.expiresAt > Int(Date().timeIntervalSince1970) else { return nil }
+          purpose == .tap || decoded.expiresAt > Int(Date().timeIntervalSince1970) else { return nil }
     alert = decoded
     metadata = recipient.metadata
     eventId = id

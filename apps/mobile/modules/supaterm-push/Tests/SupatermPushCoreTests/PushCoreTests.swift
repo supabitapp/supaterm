@@ -8,8 +8,8 @@ final class PushCoreTests: XCTestCase {
     let recipient = PushRecipient(key: key, metadata: ["environmentId": "paired"])
     let keyId = Data(SHA256.hash(data: key).prefix(16))
     let id = Data(repeating: 1, count: 32).pushEncoded
-    func open(_ info: [String: String]) -> PushEnvelope? {
-      PushEnvelope(info) { requested in
+    func open(_ info: [String: String], purpose: PushEnvelope.Purpose = .display) -> PushEnvelope? {
+      PushEnvelope(info, purpose: purpose) { requested in
         XCTAssertEqual(requested, keyId.pushEncoded)
         return recipient
       }
@@ -23,8 +23,11 @@ final class PushCoreTests: XCTestCase {
     }
     var valid = try envelope(expiresAt: Int(Date().timeIntervalSince1970) + 120)
     XCTAssertEqual(open(valid)?.alert.thread, "Private")
-    XCTAssertNil(open(try envelope(expiresAt: 1)))
+    let old = try envelope(expiresAt: 1)
+    XCTAssertNil(open(old))
+    XCTAssertEqual(open(old, purpose: .tap)?.alert.thread, "Private")
     valid["eventId"] = Data(repeating: 2, count: 32).pushEncoded
     XCTAssertNil(open(valid))
+    XCTAssertNil(open(valid, purpose: .tap))
   }
 }

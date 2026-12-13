@@ -772,8 +772,8 @@ const WsServerProbeRpc = Rpc.make(WS_METHODS.serverProbe, {
   error: EnvironmentAuthorizationError,
 });
 
-export const PushPublicKey = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9_-]{43}$/));
-export const MobilePushRegistration = Schema.Struct({
+const PushPublicKey = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9_-]{43}$/));
+const MobilePushRegistration = Schema.Struct({
   gateway: Schema.Literals(["preview", "production"]),
   installation: Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/)),
   publicKey: PushPublicKey,
@@ -787,8 +787,21 @@ export const MobilePushInput = Schema.Union([
 export type MobilePushInput = typeof MobilePushInput.Type;
 
 export class MobilePushError extends Schema.TaggedError<MobilePushError>()("MobilePushError", {
-  message: Schema.String,
-}) {}
+  reason: Schema.Literals(["unavailable", "not_enrolled", "delivery_failed", "invalid_key"]),
+}) {
+  override get message() {
+    switch (this.reason) {
+      case "not_enrolled":
+        return "This session has no notification subscription.";
+      case "delivery_failed":
+        return "The push gateway could not deliver this notification.";
+      case "invalid_key":
+        return "The phone supplied an invalid public key.";
+      case "unavailable":
+        return "Mobile notification storage is unavailable.";
+    }
+  }
+}
 
 const WsServerMobilePushRpc = Rpc.make(WS_METHODS.serverMobilePush, {
   payload: MobilePushInput,

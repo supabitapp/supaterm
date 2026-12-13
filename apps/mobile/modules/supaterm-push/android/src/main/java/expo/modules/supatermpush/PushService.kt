@@ -75,7 +75,7 @@ class PushService : FirebaseMessagingService() {
     )
     val intent = requireNotNull(packageManager.getLaunchIntentForPackage(packageName))
     if (alert.has("threadId")) {
-      val scheme = if (packageName.endsWith(".preview")) "supaterm-preview" else "supaterm"
+      val scheme = metadata.getString("scheme")
       intent.action = Intent.ACTION_VIEW
       intent.data = Uri.Builder().scheme(scheme).authority("threads")
         .appendPath(

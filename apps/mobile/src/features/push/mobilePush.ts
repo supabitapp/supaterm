@@ -4,47 +4,28 @@ import {
 } from "@supaterm/client-runtime/state/runtime";
 import { WS_METHODS, type EnvironmentId, type MobilePushInput } from "@supaterm/contracts";
 import native from "@supaterm/mobile-push";
-import { pushGateways, pushKeys, pushPublicKey } from "@supaterm/shared/mobilePush";
+import { pushGateways, pushKeys, pushPublicKey, pushTokenHash } from "@supaterm/shared/mobilePush";
 import { decodeBase64, encodeBase64 } from "@supaterm/shared/relay/protocol";
-import { applicationId } from "expo-application";
+import Constants from "expo-constants";
 import { getRandomBytesAsync } from "expo-crypto";
-import * as SecureStore from "expo-secure-store";
+import { withSubscriptions, type SubscriptionStore, type Subscription } from "./subscriptions";
 import { msg } from "gt-react-native";
 import { PermissionsAndroid, Platform } from "react-native";
 import { connectionAtomRuntime } from "../../connection/runtime";
 import { m } from "../../i18n/messages";
-import { whenProtectedDataAvailable } from "../../lib/protectedData";
+import { logDiagnostic } from "../../lib/diagnosticLog";
 import { appAtomRegistry } from "../../state/atom-registry";
 
+const build = Constants.expoConfig?.extra;
+const variant = build?.appVariant;
 export const gateway =
-  applicationId === "com.supaterm.mobile"
-    ? "production"
-    : applicationId === "com.supaterm.mobile.preview"
-      ? "preview"
-      : null;
+  native && build?.push?.[Platform.OS] && (variant === "production" || variant === "preview")
+    ? (variant as keyof typeof pushGateways)
+    : null;
 export const pushCommand = createEnvironmentRpcCommand(connectionAtomRuntime, {
   label: "mobile:notifications",
   tag: WS_METHODS.serverMobilePush,
 });
-
-const options = { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY };
-const ownerName = "supaterm.push.owner.v1";
-const recordName = (id: EnvironmentId) =>
-  "supaterm.push.v1." + encodeBase64(new TextEncoder().encode(id));
-type Subscription = {
-  installation: string;
-  secret: string;
-  publicKey: string;
-  keyId: string;
-  grant: string;
-  revoking?: boolean;
-};
-
-async function read(id: EnvironmentId): Promise<Subscription | null> {
-  await whenProtectedDataAvailable();
-  const data = await SecureStore.getItemAsync(recordName(id), options);
-  return data ? JSON.parse(data) : null;
-}
 
 async function configure(environmentId: EnvironmentId, input: MobilePushInput) {
   const result = await runAtomCommand(
@@ -57,13 +38,12 @@ async function configure(environmentId: EnvironmentId, input: MobilePushInput) {
   return result.value;
 }
 
-async function request(path: "register" | "confirm" | "grant" | "revoke" | "remove", body: object) {
+async function request(
+  owner: string,
+  path: "register" | "confirm" | "grant" | "revoke" | "remove",
+  body: object,
+) {
   if (!gateway) throw new Error("Unsupported app");
-  let owner = await SecureStore.getItemAsync(ownerName, options);
-  if (!owner) {
-    owner = encodeBase64(await getRandomBytesAsync(32));
-    await SecureStore.setItemAsync(ownerName, owner, options);
-  }
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 20000);
   try {
@@ -75,6 +55,7 @@ async function request(path: "register" | "confirm" | "grant" | "revoke" | "remo
       redirect: "error",
     });
     if (!response.ok && !(response.status === 403 && (path === "revoke" || path === "remove"))) {
+      logDiagnostic("push.gateway", { code: response.status });
       throw new Error("Push enrollment failed");
     }
     return response;
@@ -90,33 +71,45 @@ function deadline<T>(work: Promise<T>, ms: number): Promise<T> {
   });
 }
 
-let renewed: { token: string; installation: string; at: number } | undefined;
-async function register(token: string) {
+async function register(owner: string, token: string) {
   if (!native) throw new Error("Push unavailable");
-  if (renewed?.token === token && Date.now() - renewed.at < 86400000) return renewed.installation;
   const { promise, resolve } = Promise.withResolvers<string>();
   const listener = native.addListener("onChallenge", (data) => resolve(data.challenge));
   try {
-    const response = await request("register", { platform: Platform.OS, token });
+    const response = await request(owner, "register", { platform: Platform.OS, token });
     const { installation } = await response.json();
     if (typeof installation !== "string" || !/^[a-f0-9]{64}$/.test(installation))
       throw new Error("Invalid registration");
     if (response.status === 202) {
       const challenge = await deadline(promise, 65000);
-      await request("confirm", { installation, challenge });
+      await request(owner, "confirm", { installation, challenge });
     }
-    renewed = { token, installation, at: Date.now() };
     return installation;
   } finally {
     listener.remove();
   }
 }
 
-async function enroll(id: EnvironmentId, previous: Subscription | null, refreshedToken?: string) {
+type Enrolled = Exclude<Subscription, { phase: "revoking" }>;
+
+async function revoke(store: SubscriptionStore, id: EnvironmentId, record: Subscription) {
+  const { installation, grant, keyId } = record;
+  if (record.phase !== "revoking")
+    await store.save(id, { phase: "revoking", installation, grant, keyId });
+  await native?.forgetKey(keyId);
+  await request(store.owner, "revoke", { installation, grant });
+  await store.save(id, null);
+}
+
+let deviceToken: string | undefined;
+
+async function enroll(
+  store: SubscriptionStore,
+  id: EnvironmentId,
+  previous?: Enrolled,
+  refreshedToken?: string,
+) {
   if (!native || !gateway) throw new Error("Push unavailable");
-  const status = await configure(id, { action: "status" });
-  if (previous && status.publicKey !== previous.publicKey)
-    throw new Error("Environment identity changed");
   if (Platform.OS === "android" && Platform.Version >= 33) {
     const permission = PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS;
     if (
@@ -126,12 +119,25 @@ async function enroll(id: EnvironmentId, previous: Subscription | null, refreshe
       throw new Error("Notifications disabled");
     }
   }
-  const token = refreshedToken ?? (await deadline(native.token(), 20000));
-  const installation = await register(token);
+  deviceToken = refreshedToken ?? deviceToken ?? (await deadline(native.token(), 20000));
+  const tokenHash = pushTokenHash(deviceToken);
+  if (
+    previous?.phase === "active" &&
+    previous.tokenHash === tokenHash &&
+    Date.now() - previous.renewedAt < 86400000
+  )
+    return;
+  const status = await configure(id, { action: "status" });
+  if (previous && status.publicKey !== previous.publicKey) {
+    await revoke(store, id, previous);
+    throw new Error("Environment identity changed");
+  }
+  const installation = await register(store.owner, deviceToken);
   const secret = previous ? decodeBase64(previous.secret) : await getRandomBytesAsync(32);
   const keys = pushKeys(secret, status.publicKey, installation);
   const keyId = encodeBase64(keys.keyId);
   const metadata = JSON.stringify({
+    scheme: build?.push.scheme,
     environmentId: id,
     channel: m(msg("Thread notifications")),
     completed: m(msg("Run completed")),
@@ -140,68 +146,59 @@ async function enroll(id: EnvironmentId, previous: Subscription | null, refreshe
     user_input: m(msg("Question waiting")),
     test: m(msg("Notifications are working")),
   });
-  await native.saveKey(keyId, encodeBase64(keys.key), metadata);
-  const record: Subscription = {
+  const record = {
     installation,
     secret: encodeBase64(secret),
     publicKey: status.publicKey,
     keyId,
     grant: keys.grant,
   };
+  if (previous && previous.installation !== installation) {
+    await native.forgetKey(previous.keyId);
+    await request(store.owner, "remove", { installation: previous.installation });
+  }
+  const enrolling = { phase: "enrolling", ...record } as const;
+  await store.save(id, enrolling);
   try {
-    await request("grant", { installation, grant: keys.grant });
+    await native.saveKey(keyId, encodeBase64(keys.key), metadata);
+    await request(store.owner, "grant", { installation, grant: keys.grant });
     await configure(id, {
       action: "enable",
       gateway,
       installation,
       publicKey: pushPublicKey(secret),
     });
-    await SecureStore.setItemAsync(recordName(id), JSON.stringify(record), options);
+    await store.save(id, { ...record, phase: "active", tokenHash, renewedAt: Date.now() });
   } catch (cause) {
-    if (previous?.keyId !== keyId) {
-      await native.forgetKey(keyId);
-      await request("revoke", { installation, grant: keys.grant }).catch(() => {});
-    }
+    if (!previous) await revoke(store, id, enrolling);
     throw cause;
   }
-  if (previous && previous.installation !== installation) {
-    await native.forgetKey(previous.keyId);
-    await request("remove", { installation: previous.installation });
-  }
 }
 
-async function revoke(id: EnvironmentId, previous: Subscription) {
-  const { installation, grant, keyId } = previous;
-  await SecureStore.setItemAsync(
-    recordName(id),
-    JSON.stringify({ ...previous, revoking: true }),
-    options,
-  );
-  await native?.forgetKey(keyId);
-  await request("revoke", { installation, grant });
-  await SecureStore.deleteItemAsync(recordName(id), options);
-  await configure(id, { action: "disable" }).catch(() => {});
-}
-
-let pending = Promise.resolve();
-function serialized(work: () => Promise<void>) {
-  const result = pending.then(work);
-  pending = result.catch(() => {});
-  return result;
-}
-
-export const pushEnabled = async (id: EnvironmentId) => Boolean(await read(id));
-export const enablePush = (id: EnvironmentId) => serialized(() => enroll(id, null));
+export const enablePush = (id: EnvironmentId) =>
+  withSubscriptions(async (store) => {
+    const previous = store.entries.get(id);
+    if (previous?.phase === "revoking") await revoke(store, id, previous);
+    await enroll(store, id, previous?.phase === "revoking" ? undefined : previous);
+  });
 export const testPush = (id: EnvironmentId) => configure(id, { action: "test" });
 export const refreshPush = (id: EnvironmentId, token?: string) =>
-  serialized(async () => {
-    const previous = await read(id);
-    if (!previous) return;
-    if (previous.revoking) return revoke(id, previous);
-    await enroll(id, previous, token);
+  withSubscriptions(async (store) => {
+    const previous = store.entries.get(id);
+    if (!previous || previous.phase === "revoking") return;
+    await enroll(store, id, previous, token);
   });
 export const disablePush = (id: EnvironmentId) =>
-  serialized(async () => {
-    const previous = await read(id);
-    if (previous) await revoke(id, previous);
+  withSubscriptions(async (store) => {
+    const previous = store.entries.get(id);
+    if (previous) await revoke(store, id, previous);
+    await configure(id, { action: "disable" }).catch(() => logDiagnostic("push.revocation"));
+  });
+export const retireSubscriptions = (saved: ReadonlySet<EnvironmentId>) =>
+  withSubscriptions(async (store) => {
+    for (const [id, record] of store.entries) {
+      if (record.phase === "revoking" || !saved.has(id)) {
+        await revoke(store, id, record).catch(() => logDiagnostic("push.revocation"));
+      }
+    }
   });

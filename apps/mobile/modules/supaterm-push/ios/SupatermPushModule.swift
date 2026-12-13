@@ -4,6 +4,7 @@ import UserNotifications
 public final class SupatermPushSubscriber: ExpoAppDelegateSubscriber, UNUserNotificationCenterDelegate {
   static weak var module: SupatermPushModule?
   static var pending: Promise?
+  static var tap: [String: String]?
 
   public func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
     if Bundle.main.infoDictionary?["SupatermPushKeychainGroup"] != nil {
@@ -43,20 +44,23 @@ public final class SupatermPushSubscriber: ExpoAppDelegateSubscriber, UNUserNoti
                                      withCompletionHandler completion: @escaping () -> Void) {
     defer { completion() }
     guard response.actionIdentifier == UNNotificationDefaultActionIdentifier,
-          let push = PushEnvelope(response.notification.request.content.userInfo),
+          let push = PushEnvelope(response.notification.request.content.userInfo, purpose: .tap),
           let environment = push.metadata["environmentId"], let thread = push.alert.threadId else { return }
-    let scheme = Bundle.main.bundleIdentifier == "com.supaterm.mobile.preview" ? "supaterm-preview" : "supaterm"
-    guard var url = URL(string: "\(scheme)://threads") else { return }
-    url.append(component: environment)
-    url.append(component: thread)
-    UIApplication.shared.open(url)
+    DispatchQueue.main.async {
+      Self.tap = ["environmentId": environment, "threadId": thread]
+      Self.module?.sendEvent("onTap", [:])
+    }
   }
 }
 
 public final class SupatermPushModule: Module {
   public func definition() -> ModuleDefinition {
     Name("SupatermPush")
-    Events("onChallenge", "onToken")
+    Events("onChallenge", "onToken", "onTap")
+    AsyncFunction("takeTap") { () -> [String: String]? in
+      defer { SupatermPushSubscriber.tap = nil }
+      return SupatermPushSubscriber.tap
+    }.runOnQueue(.main)
     OnCreate { SupatermPushSubscriber.module = self }
 
     AsyncFunction("token") { (promise: Promise) in

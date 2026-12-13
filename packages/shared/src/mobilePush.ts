@@ -10,6 +10,10 @@ export const pushGateways = {
 
 const utf8 = new TextEncoder();
 
+export function pushTokenHash(token: string) {
+  return encodeBase64(sha256(utf8.encode(token)));
+}
+
 export function pushPublicKey(secret: Uint8Array) {
   return encodeBase64(x25519.getPublicKey(secret));
 }

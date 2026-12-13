@@ -1,36 +1,20 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentId } from "@supaterm/contracts";
 import { useGT } from "gt-react-native";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ListActionRow } from "../../components/ui/ListActionRow";
 import { ListRowLayout } from "../../components/ui/ListRowLayout";
 import { SettingsSection } from "../settings/components/SettingsSection";
-import { disablePush, enablePush, gateway, pushCommand, pushEnabled, testPush } from "./mobilePush";
+import { disablePush, enablePush, gateway, pushCommand, testPush } from "./mobilePush";
+import { pushPhase } from "./subscriptions";
 
 export function PushSection({ id, connected }: { id: EnvironmentId; connected: boolean }) {
   const gt = useGT();
   const allowed = useAtomValue(pushCommand.permissionAtom(id));
-  const [enabled, setEnabled] = useState<boolean | null>(null);
+  const phase = useAtomValue(pushPhase(id));
+  const enabled = phase === "active" || phase === "enrolling";
   const [busy, setBusy] = useState<"toggle" | "test" | null>(null);
   const [feedback, setFeedback] = useState<string>();
-  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- reads the phone's persisted opt-in for this environment
-  useEffect(() => {
-    let active = true;
-    if (gateway)
-      void pushEnabled(id).then(
-        (value) => {
-          if (active) setEnabled(value);
-        },
-        () => {
-          if (active)
-            setFeedback(gt`Check your connection and notification permissions, then try again.`);
-        },
-      );
-    return () => {
-      active = false;
-    };
-  }, [id, gt]);
-
   async function run(action: "toggle" | "test") {
     setBusy(action);
     setFeedback(undefined);
@@ -41,7 +25,6 @@ export function PushSection({ id, connected }: { id: EnvironmentId; connected: b
       } else {
         if (enabled) await disablePush(id);
         else await enablePush(id);
-        setEnabled((previous) => !previous);
       }
     } catch {
       setFeedback(gt`Check your connection and notification permissions, then try again.`);
@@ -59,11 +42,11 @@ export function PushSection({ id, connected }: { id: EnvironmentId; connected: b
           label={enabled ? gt`Turn off notifications` : gt`Turn on notifications`}
           description={gt`Show thread names, projects and models when runs finish or need input.`}
           loading={busy === "toggle"}
-          disabled={busy !== null || enabled === null || (!enabled && (!connected || !allowed))}
+          disabled={busy !== null || phase === "loading" || (!enabled && (!connected || !allowed))}
           onPress={() => void run("toggle")}
         />
       )}
-      {enabled ? (
+      {phase === "active" ? (
         <ListActionRow
           label={gt`Send test notification`}
           loading={busy === "test"}

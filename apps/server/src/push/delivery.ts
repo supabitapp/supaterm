@@ -2,13 +2,15 @@
 import * as NodeCrypto from "node:crypto";
 import { pushGateways, type pushKeys } from "@supaterm/shared/mobilePush";
 
-export interface Alert {
-  readonly kind: "completed" | "failed" | "approval" | "user_input" | "test";
-  readonly project?: string;
-  readonly thread?: string;
-  readonly threadId?: string;
-  readonly model?: string;
-}
+export type Alert =
+  | { readonly kind: "test" }
+  | {
+      readonly kind: "completed" | "failed" | "approval" | "user_input";
+      readonly project: string;
+      readonly thread: string;
+      readonly threadId: string;
+      readonly model: string;
+    };
 
 export function sealAlert(keys: ReturnType<typeof pushKeys>, alert: Alert, expiresAt: number) {
   const eventId = NodeCrypto.randomBytes(32).toString("base64url");

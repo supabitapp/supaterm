@@ -1,10 +1,9 @@
 import {
   AuthOrchestrationReadScope,
-  AuthSessionId,
+  type AuthSessionId,
   type MilestoneEvent,
   MobilePushError,
   type MobilePushInput,
-  MobilePushRegistration,
 } from "@supaterm/contracts";
 import { pushKeys, pushPublicKey } from "@supaterm/shared/mobilePush";
 import * as Clock from "effect/Clock";
@@ -14,8 +13,6 @@ import * as Effect from "effect/Effect";
 import { FetchHttpClient } from "effect/http";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as Schema from "effect/Schema";
-import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import { ServerSecretStore } from "../auth/ServerSecretStore.ts";
 import { SessionStore } from "../auth/SessionStore.ts";
@@ -23,14 +20,12 @@ import { MilestoneHub } from "../milestones/MilestoneHub.ts";
 import { ProjectStoreV2 } from "../orchestration-v2/ProjectStore.ts";
 import { ProjectionStoreV2 } from "../orchestration-v2/ProjectionStore.ts";
 import { type Alert, postAlert, sealAlert } from "./delivery.ts";
+import { makeRegistrations, type Registration } from "./registrations.ts";
 
-const Registration = Schema.Struct({ sessionId: AuthSessionId, ...MobilePushRegistration.fields });
-type Registration = typeof Registration.Type;
-const registrationsJson = Schema.fromJsonString(Schema.Array(Registration));
-const encode = Schema.encodeEffect(registrationsJson);
-const decode = Schema.decodeUnknownEffect(registrationsJson);
-const storeName = "mobile-push-v1";
-const failure = () => new MobilePushError({ message: "Mobile notifications are unavailable." });
+const bounded = (value: string, size: number) =>
+  Array.from(value.slice(0, size * 2))
+    .slice(0, size)
+    .join("");
 
 export class MobilePush extends Context.Service<
   MobilePush,
@@ -49,47 +44,24 @@ const make = Effect.gen(function* () {
   const projections = yield* ProjectionStoreV2;
   const projects = yield* ProjectStoreV2;
   const hub = yield* MilestoneHub;
-  const lock = yield* Semaphore.make(1);
-  const load = Effect.gen(function* () {
-    const stored = yield* secrets.get(storeName);
-    return Option.isSome(stored) ? yield* decode(new TextDecoder().decode(stored.value)) : [];
-  });
-  let registrations = yield* load.pipe(
-    Effect.catch(() =>
-      Effect.logWarning("Could not load push registrations").pipe(Effect.as(null)),
+  const registrations = yield* makeRegistrations;
+  const privateKey = yield* Effect.cached(
+    secrets.getOrCreateRandom("mobile-push-x25519-v1", 32).pipe(
+      Effect.tapError((cause) =>
+        Effect.logWarning("Cannot verify mobile push credentials", { reason: cause._tag }),
+      ),
+      Effect.mapError(() => new MobilePushError({ reason: "unavailable" })),
     ),
   );
-
-  const change = Effect.fn("MobilePush.change")(function* (
-    id: AuthSessionId,
-    next?: Registration,
-    expected?: Registration,
-  ) {
-    if (!registrations) return yield* failure();
-    if (expected && !registrations.includes(expected)) return;
-    if (
-      next &&
-      registrations.some(
-        (r) =>
-          r.sessionId === id &&
-          r.publicKey === next.publicKey &&
-          r.gateway === next.gateway &&
-          r.installation === next.installation,
-      )
-    )
-      return;
-    const updated = registrations.filter((r) => r.sessionId !== id);
-    if (next) updated.push(next);
-    else if (updated.length === registrations.length) return;
-    yield* secrets.set(storeName, new TextEncoder().encode(yield* encode(updated)));
-    registrations = updated;
-  }, lock.withPermits(1));
-
-  const privateKey = yield* Effect.cached(secrets.getOrCreateRandom("mobile-push-x25519-v1", 32));
   const authorized = Effect.fn("MobilePush.authorized")(function* (registration: Registration) {
-    const active = yield* sessions.listActive();
+    const active = yield* sessions.listActive().pipe(
+      Effect.tapError((cause) =>
+        Effect.logWarning("Cannot verify mobile push credentials", { reason: cause._tag }),
+      ),
+      Effect.mapError(() => new MobilePushError({ reason: "unavailable" })),
+    );
     return (
-      registrations?.includes(registration) &&
+      (yield* registrations.isCurrent(registration)) &&
       active.some(
         (s) =>
           s.sessionId === registration.sessionId && s.scopes.includes(AuthOrchestrationReadScope),
@@ -109,16 +81,20 @@ const make = Effect.gen(function* () {
       if (delay) yield* Effect.sleep(delay);
       if ((yield* Clock.currentTimeMillis) >= expiresAt * 1000) return false;
       if (!(yield* authorized(registration))) {
-        yield* change(registration.sessionId, undefined, registration);
+        yield* registrations.removeIfCurrent(registration);
         return false;
       }
       const status = yield* Effect.tryPromise({
         try: (signal) => postAlert(fetch, registration, keys.sender, envelope, signal),
-        catch: failure,
+        catch: () => new MobilePushError({ reason: "delivery_failed" }),
       }).pipe(Effect.orElseSucceed(() => 503));
       if (status === 204) return true;
-      if (status === 410 || status === 403)
-        yield* change(registration.sessionId, undefined, registration);
+      yield* Effect.logWarning("Push gateway refused delivery", {
+        status,
+        kind: alert.kind,
+        gateway: registration.gateway,
+      });
+      if (status === 410 || status === 403) yield* registrations.removeIfCurrent(registration);
       if (![409, 429, 503].includes(status) || alert.kind === "test") break;
     }
     return false;
@@ -126,45 +102,44 @@ const make = Effect.gen(function* () {
 
   const configure: MobilePush["Service"]["configure"] = Effect.fn("MobilePush.configure")(
     function* (sessionId, input) {
-      if (!registrations) return yield* failure();
       const secret = yield* privateKey;
-      const current = registrations.find((r) => r.sessionId === sessionId);
+      const current = (yield* registrations.all).get(sessionId);
       switch (input.action) {
         case "enable": {
           const { gateway, installation, publicKey } = input;
           yield* Effect.try({
             try: () => pushKeys(secret, publicKey, installation),
-            catch: failure,
+            catch: () => new MobilePushError({ reason: "invalid_key" }),
           });
-          yield* change(sessionId, { sessionId, gateway, installation, publicKey });
+          yield* registrations.put({ sessionId, gateway, installation, publicKey });
           break;
         }
         case "disable":
-          yield* change(sessionId);
+          yield* registrations.remove(sessionId);
           break;
         case "test":
+          if (!current) return yield* new MobilePushError({ reason: "not_enrolled" });
           if (
-            !current ||
             !(yield* deliver(
               current,
               { kind: "test" },
               Math.floor((yield* Clock.currentTimeMillis) / 1000) + 120,
             ))
           )
-            return yield* failure();
+            return yield* new MobilePushError({ reason: "delivery_failed" });
           break;
       }
       return {
         publicKey: pushPublicKey(secret),
-        enabled: registrations.some((r) => r.sessionId === sessionId),
+        enabled: (yield* registrations.all).has(sessionId),
       };
     },
-    Effect.mapError(failure),
   );
 
   const notify = Effect.fn("MobilePush.notify")(
     function* (event: MilestoneEvent) {
-      if (!registrations?.length || event.isSubagentChild || !event.threadId) return;
+      const recipients = yield* registrations.all;
+      if (!recipients.size || !event.threadId) return;
       const now = yield* Clock.currentTimeMillis;
       const expiresAt = Math.floor(Date.parse(event.occurredAt) / 1000) + 180;
       if (expiresAt * 1000 <= now) return;
@@ -192,11 +167,11 @@ const make = Effect.gen(function* () {
       const alert = {
         kind,
         threadId: thread.id,
-        thread: thread.title.slice(0, 128),
-        project: project.value.title.slice(0, 80),
-        model: thread.modelSelection.model.slice(0, 64),
+        thread: bounded(thread.title, 128),
+        project: bounded(project.value.title, 80),
+        model: bounded(thread.modelSelection.model, 64),
       };
-      yield* Effect.forEach(registrations, (r) => deliver(r, alert, expiresAt), {
+      yield* Effect.forEach(recipients.values(), (r) => deliver(r, alert, expiresAt), {
         concurrency: 4,
         discard: true,
       });
@@ -204,7 +179,7 @@ const make = Effect.gen(function* () {
     Effect.catchCause(() => Effect.logWarning("Mobile notification delivery failed")),
   );
 
-  const events = yield* hub.subscribe();
+  const events = yield* hub.subscribe({ types: ["thread.run_settled", "thread.needs_input"] });
   yield* events.pipe(
     Stream.mapEffect(notify, { concurrency: 4, unordered: true }),
     Stream.runDrain,
@@ -213,9 +188,9 @@ const make = Effect.gen(function* () {
   yield* sessions.streamChanges.pipe(
     Stream.runForEach((event) =>
       event.type === "clientRemoved"
-        ? change(event.sessionId).pipe(
-            Effect.catch(() => Effect.logWarning("Could not remove push registration")),
-          )
+        ? registrations
+            .remove(event.sessionId)
+            .pipe(Effect.catch(() => Effect.logWarning("Could not remove push registration")))
         : Effect.void,
     ),
     Effect.forkScoped,
