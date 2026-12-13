@@ -4,6 +4,7 @@ import {
   prepareDelivery,
   deliveryStatus,
   digest,
+  type ActivityUpdate,
   type Device,
   type ProviderEnv,
 } from "./providers";
@@ -36,12 +37,27 @@ const registrationLifetime = 90 * 86400;
 
 type Envelope = { eventId: string; ciphertext: string; expiresAt: number };
 type LiveTarget = { channel: string; token?: string };
+type Member =
+  | { phase: "pending"; until: number }
+  | { phase: "live"; until: number; update: ActivityUpdate }
+  | { phase: "ended" };
+interface ActivityCard {
+  channel: string;
+  token: string;
+  members: Record<string, Member>;
+  lastSent?: number;
+}
+
+const groupedCiphertextLength = 678;
+const maxCardUpdates = 5;
+
 type Operation =
   | { type: "register"; device: Device }
   | { type: "confirm"; challenge: string }
   | { type: "grant" | "revoke"; grant: string }
   | { type: "remove" }
   | { type: "activity"; grant: string; target: LiveTarget | null }
+  | { type: "bindCard"; grant: string; channel: string; token: string }
   | ({ type: "send" } & Envelope)
   | ({ type: "live"; channel: string; phase: "update" | "end" } & Envelope);
 
@@ -82,15 +98,18 @@ function parseOperation(path: string, body: Record<string, unknown>): Operation 
     case "/v1/revoke":
       if (isId(grant)) return { type: path === "/v1/grant" ? "grant" : "revoke", grant };
       return;
+    case "/v1/activity-group":
     case "/v1/activity": {
       if (!isId(grant)) return;
       const { channel, token } = body;
       if (channel === null) return { type: "activity", grant, target: null };
       if (!isId(channel)) return;
-      if (token === undefined) return { type: "activity", grant, target: { channel } };
-      if (typeof token === "string" && /^[a-fA-F0-9]{64,512}$/.test(token))
-        return { type: "activity", grant, target: { channel, token } };
-      return;
+      if (token === undefined && path === "/v1/activity")
+        return { type: "activity", grant, target: { channel } };
+      if (typeof token !== "string" || !/^[a-fA-F0-9]{64,512}$/.test(token)) return;
+      return path === "/v1/activity-group"
+        ? { type: "bindCard", grant, channel, token }
+        : { type: "activity", grant, target: { channel, token } };
     }
     case "/v1/remove":
       return { type: "remove" };
@@ -174,8 +193,48 @@ interface Registration {
   generation: string;
   grants: string[];
   activities?: Record<string, LiveTarget>;
+  card?: ActivityCard;
   expiresAt: number;
 }
+
+function liveTarget(registration: Registration, sender: string) {
+  const { card } = registration;
+  return card?.members[sender] ? card : registration.activities?.[sender];
+}
+
+function updateCard(
+  card: ActivityCard,
+  sender: string,
+  op: Extract<Operation, { type: "live" }>,
+  now: number,
+) {
+  const member: Member =
+    op.phase === "end"
+      ? { phase: "ended" }
+      : {
+          phase: "live",
+          until: now + 600,
+          update: { eventId: op.eventId, ciphertext: op.ciphertext },
+        };
+  return { ...card, members: { ...card.members, [sender]: member } };
+}
+
+function cardPayload(card: ActivityCard, now: number) {
+  const members = Object.values(card.members).filter(
+    (member) => member.phase !== "ended" && member.until > now,
+  );
+  const updates = members
+    .flatMap((member) => (member.phase === "live" ? [member] : []))
+    .sort((a, b) => b.until - a.until);
+  if (!updates.length && members.length) return null;
+  return {
+    channel: card.channel,
+    phase: updates.length ? ("update" as const) : ("end" as const),
+    updates: updates.slice(0, maxCardUpdates).map((member) => member.update),
+    more: updates.length > maxCardUpdates,
+  };
+}
+
 type Delivery = { key: string; expiresAt: number; state: "inflight" | "accepted" };
 interface History {
   events: Delivery[];
@@ -225,7 +284,16 @@ export class PushInstallation {
   async alarm() {
     const { kv } = this.storage;
     if (!this.live("pending")) kv.delete("pending");
-    if (!this.live("registration")) this.retire();
+    const active = this.live("registration");
+    if (!active) this.retire();
+    else if (active.card) {
+      for (const [grant, member] of Object.entries(active.card.members)) {
+        if (member.phase !== "ended" && member.until <= nowSeconds()) {
+          active.card.members[grant] = { phase: "ended" };
+        }
+      }
+      kv.put("registration", active);
+    }
     for (const bucket of ["history", "liveHistory"] as const) {
       const history = kv.get(bucket);
       if (!history) continue;
@@ -242,6 +310,9 @@ export class PushInstallation {
     const deadline = Math.min(
       kv.get("pending")?.expiresAt ?? Infinity,
       kv.get("registration")?.expiresAt ?? Infinity,
+      ...Object.values(kv.get("registration")?.card?.members ?? {}).map((member) =>
+        member.phase === "ended" ? Infinity : member.until,
+      ),
       ...histories.flatMap((history) =>
         history
           ? [
@@ -266,6 +337,7 @@ export class PushInstallation {
       case "send":
         return this.send(auth, op);
       case "activity":
+      case "bindCard":
       case "remove":
       case "grant":
       case "revoke":
@@ -331,7 +403,7 @@ export class PushInstallation {
 
   private async manage(
     owner: string,
-    op: Extract<Operation, { type: "grant" | "revoke" | "remove" | "activity" }>,
+    op: Extract<Operation, { type: "grant" | "revoke" | "remove" | "activity" | "bindCard" }>,
   ) {
     const active = this.live("registration");
     if (!active || active.owner !== owner) return status(403);
@@ -346,6 +418,18 @@ export class PushInstallation {
           active.grants.push(op.grant);
         }
         break;
+      case "bindCard": {
+        if (!active.grants.includes(op.grant)) return status(403);
+        if (active.device.platform !== "ios") return status(400);
+        if (active.card?.channel !== op.channel) {
+          active.card = { channel: op.channel, token: op.token, members: {} };
+        }
+        const card = active.card;
+        card.token = op.token;
+        card.members[op.grant] ??= { phase: "pending", until: nowSeconds() + 90 };
+        delete active.activities?.[op.grant];
+        break;
+      }
       case "activity":
         if (!active.grants.includes(op.grant)) return status(403);
         if (!op.target) delete active.activities?.[op.grant];
@@ -354,13 +438,16 @@ export class PushInstallation {
           active.activities ??= {};
           active.activities[op.grant] = op.target;
         }
+        delete active.card?.members[op.grant];
         break;
       case "revoke":
         delete active.activities?.[op.grant];
+        delete active.card?.members[op.grant];
         active.grants = active.grants.filter((grant) => grant !== op.grant);
         break;
     }
     kv.put("registration", active);
+    if (op.type === "bindCard") await this.scheduleCleanup();
     return status(204);
   }
 
@@ -386,38 +473,64 @@ export class PushInstallation {
     return lease;
   }
 
+  private async waitForApnsSecond(lastSent: number, deadline: number) {
+    if (lastSent + 1 >= deadline) return false;
+    const delay = (lastSent + 1) * 1000 - Date.now();
+    await new Promise((resolve) => setTimeout(resolve, delay));
+    return true;
+  }
+
   private async send(sender: string, op: Extract<Operation, { type: "send" | "live" }>) {
     const active = this.live("registration");
     if (!active?.grants.includes(sender)) return status(403);
     const now = nowSeconds();
     if (op.expiresAt <= now || op.expiresAt > now + maxDeliveryAge + clockSkew) return status(400);
     const providerDeadline = Math.min(op.expiresAt, now + maxDeliveryAge);
-    const target = op.type === "live" ? active.activities?.[sender] : undefined;
+    const target = op.type === "live" ? liveTarget(active, sender) : undefined;
     if (op.type === "live" && target?.channel !== op.channel) return status(410);
+    const grouped = target && "members" in target;
+    if (grouped && op.ciphertext.length !== groupedCiphertextLength) return status(400);
     const push = await prepareDelivery(
       this.env,
       target?.token ? { platform: "ios", token: target.token } : active.device,
     );
     if (!push) return status(503);
-    const current = this.live("registration");
+    let current = this.live("registration");
+    while (grouped && current?.card?.lastSent && current.card.lastSent >= nowSeconds()) {
+      if (!(await this.waitForApnsSecond(current.card.lastSent, providerDeadline)))
+        return status(409);
+      current = this.live("registration");
+    }
     if (current?.generation !== active.generation || !current.grants.includes(sender))
       return status(403);
     const replaced = (registration: Registration) => {
-      const next = registration.activities?.[sender];
-      return target && (next?.channel !== target.channel || next.token !== target.token);
+      const next = liveTarget(registration, sender);
+      return (
+        target &&
+        (next?.channel !== target.channel ||
+          next.token !== target.token ||
+          "members" in next !== grouped)
+      );
     };
     if (replaced(current)) return status(409);
     const bucket = target ? "liveHistory" : "history";
     const key = sender + ":" + op.eventId;
     const lease = this.claim(sender, key, providerDeadline, bucket);
     if (lease instanceof Response) return lease;
+    const envelope = { eventId: op.eventId, ciphertext: op.ciphertext };
+    const payload = () => {
+      if (op.type === "send") return envelope;
+      if (!grouped || !current.card) return { ...envelope, phase: op.phase, channel: op.channel };
+      const now = nowSeconds();
+      current.card = updateCard(current.card, sender, op, now);
+      const message = cardPayload(current.card, now);
+      if (message) current.card.lastSent = now;
+      this.storage.kv.put("registration", current);
+      return message;
+    };
+    const message = payload();
     const [result] = await Promise.all([
-      push(
-        op.type === "live"
-          ? { eventId: op.eventId, ciphertext: op.ciphertext, phase: op.phase, channel: op.channel }
-          : { eventId: op.eventId, ciphertext: op.ciphertext },
-        providerDeadline,
-      ),
+      message && push(message, providerDeadline),
       this.scheduleCleanup(),
     ]);
     const latest = this.live("registration");
@@ -441,9 +554,10 @@ export class PushInstallation {
     if (!latest.grants.includes(sender)) return status(403);
     if (changed) return status(409);
     if (result === "unregistered" && target?.token) {
-      delete latest.activities?.[sender];
+      if (grouped) delete latest.card;
+      else delete latest.activities?.[sender];
       this.storage.kv.put("registration", latest);
     }
-    return status(deliveryStatus[result]);
+    return status(result === null ? 409 : deliveryStatus[result]);
   }
 }

@@ -1,7 +1,7 @@
 import { requireOptionalNativeModule, type NativeModule } from "expo";
 
 type PushEvents = {
-  onActivityToken: (data: { keyId: string }) => void;
+  onActivityToken: () => void;
   onChallenge: (data: { challenge: string }) => void;
 };
 interface MobilePush extends NativeModule<PushEvents> {

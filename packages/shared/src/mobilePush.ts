@@ -8,6 +8,8 @@ export const pushGateways = {
   production: "https://push.supaterm.com",
 };
 
+export const activityResultRetentionMs = 15 * 60_000;
+
 const utf8 = new TextEncoder();
 
 export function pushTokenHash(token: string) {

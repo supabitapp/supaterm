@@ -1,4 +1,5 @@
 import Foundation
+import Compression
 import CryptoKit
 import Security
 
@@ -19,11 +20,18 @@ struct PushRow: Decodable {
   let thread: String
   let project: String
   let status: String
+
+  init(from decoder: Decoder) throws {
+    var fields = try decoder.unkeyedContainer()
+    threadId = try fields.decode(String.self)
+    thread = try fields.decode(String.self)
+    project = try fields.decode(String.self)
+    status = try fields.decode(String.self)
+  }
 }
 
 struct PushAlert: Decodable {
-  let status: String?
-  let others: [PushRow]?
+  let rows: [PushRow]?
   let version: Int
   let expiresAt: Int
   let kind: String
@@ -35,17 +43,19 @@ struct PushAlert: Decodable {
   let working: Int?
 }
 
-struct PushRecipient: PushItem {
+struct PushRecipient: Codable {
   static let service = "SupatermPush.v1"
   let key: Data
   let metadata: [String: String]
+
+  func forActivity(_ channel: String) -> Self {
+    let derived = HKDF<SHA256>.deriveKey(inputKeyMaterial: SymmetricKey(data: key), salt: Data(channel.utf8),
+                                         info: Data("supaterm-live-v2".utf8), outputByteCount: 32)
+    return Self(key: derived.withUnsafeBytes { Data($0) }, metadata: metadata)
+  }
 }
 
-protocol PushItem: Codable {
-  static var service: String { get }
-}
-
-extension PushItem {
+extension PushRecipient {
   static func query(_ id: String) throws -> [String: Any] {
     guard let group = Bundle.main.infoDictionary?["SupatermPushKeychainGroup"] as? String,
           !group.contains("$(") else { throw CocoaError(.featureUnsupported) }
@@ -86,31 +96,57 @@ struct PushEnvelope {
   let alert: PushAlert
   let metadata: [String: String]
 
-  enum Purpose { case display, tap, activity(String)
+  enum Purpose {
+    case display, tap, activity(String)
+
+    var size: Int {
+      if case .activity = self { return 508 }
+      return 2092
+    }
 
     var prefix: String {
-      if case let .activity(channel) = self { return "supaterm-live-v1:\(channel):" }
+      if case let .activity(channel) = self { return "supaterm-live-v2:\(channel):" }
       return "supaterm-push-v1:"
+    }
+
+    func decode(_ data: Data) -> PushAlert? {
+      guard case .activity = self else { return try? JSONDecoder().decode(PushAlert.self, from: data) }
+      let limit = 8192
+      var buffer = [UInt8](repeating: 0, count: limit)
+      let size = data.withUnsafeBytes { bytes in
+        guard let source = bytes.bindMemory(to: UInt8.self).baseAddress else { return 0 }
+        return compression_decode_buffer(&buffer, limit, source, data.count, nil, COMPRESSION_ZLIB)
+      }
+      guard size > 0, size < buffer.count else { return nil }
+      return try? JSONDecoder().decode(PushAlert.self, from: Data(buffer.prefix(size)))
+    }
+
+    private func validCount(_ count: Int?) -> Bool {
+      guard let count else { return false }
+      return (0 ... Int(Int32.max)).contains(count)
     }
 
     func accepts(_ alert: PushAlert) -> Bool {
       switch self {
-      case .activity: return alert.kind == "update" && alert.expiresAt > Int(Date().timeIntervalSince1970)
+      case .activity:
+        return alert.kind == "update" && alert.expiresAt > Int(Date().timeIntervalSince1970) &&
+          alert.rows?.isEmpty == false && validCount(alert.working) && validCount(alert.waiting)
       case .display: return alert.expiresAt > Int(Date().timeIntervalSince1970) && Purpose.tap.accepts(alert)
       case .tap: return ["completed", "failed", "approval", "user_input", "test"].contains(alert.kind)
       }
-    } }
+    }
+  }
 
   init?(_ info: [AnyHashable: Any], purpose: Purpose = .display, lookup: (String) throws -> PushRecipient = PushRecipient.lookup) {
     guard let id = info["eventId"] as? String, id.utf8.count == 43,
           Data(pushEncoded: id)?.pushEncoded == id,
-          let text = info["ciphertext"] as? String, let raw = Data(pushEncoded: text), raw.count == 2092,
+          let text = info["ciphertext"] as? String, let raw = Data(pushEncoded: text), raw.count == purpose.size,
           let recipient = try? lookup(raw.prefix(16).pushEncoded),
           let box = try? AES.GCM.SealedBox(combined: raw.dropFirst(16)),
           let data = try? AES.GCM.open(
             box, using: SymmetricKey(data: recipient.key), authenticating: Data((purpose.prefix + id).utf8)
           ),
-          let decoded = try? JSONDecoder().decode(PushAlert.self, from: data),
+          let decoded = purpose.decode(data),
           decoded.version == 1, purpose.accepts(decoded) else { return nil }
     alert = decoded
     metadata = recipient.metadata

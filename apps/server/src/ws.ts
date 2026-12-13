@@ -2392,6 +2392,7 @@ export const layerWsRpc = (
             : { managedPolicy: serverSettings.managedPolicy }),
           mobilePush: true,
           mobilePushActivity: true,
+          mobilePushActivityFormat: "grouped-v2" as const,
           shellResumeCompletionMarker: true,
           shellSyncGeneration: shellSyncGeneration.id,
           shellThreadFamilies: true,

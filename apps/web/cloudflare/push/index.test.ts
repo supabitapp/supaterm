@@ -305,3 +305,99 @@ it("deduplicates Android ongoing updates separately and stops them when the devi
   expect((await call("live", update, sender)).status).toBe(410);
   expect((await call("send", event, sender)).status).toBe(204);
 });
+
+it("keeps one encrypted iOS card until the last environment ends", async () => {
+  const { call, enroll, outbound } = fixture();
+  const { installation, event } = await enroll();
+  const channel = "g".repeat(43);
+  const token = "d".repeat(64);
+  const payload = () => JSON.parse(String(outbound.mock.lastCall?.[1].body)).aps;
+  const send = async (letter: string, phase = "update") => {
+    const bearer = letter.repeat(43);
+    const grant = await scopedDigest("send", bearer);
+    expect((await call("grant", { installation, grant })).status).toBe(204);
+    const binding = { installation, grant, channel, token };
+    expect((await call("activity-group", binding)).status).toBe(204);
+    const data = {
+      ...event,
+      channel,
+      phase,
+      eventId: (phase === "end" ? "z" : letter).repeat(43),
+      ciphertext: letter.repeat(678),
+    };
+    vi.advanceTimersByTime(1100);
+    expect((await call("live", data, bearer)).status).toBe(204);
+    expect(String(outbound.mock.lastCall?.[1].body).length).toBeLessThan(4096);
+    return { eventId: data.eventId, ciphertext: data.ciphertext };
+  };
+  const a = await send("a");
+  const b = await send("b");
+  const c = await send("c");
+  expect(payload()["content-state"].updates).toEqual([c, b, a]);
+  const d = await send("d");
+  const e = await send("e");
+  const f = await send("f");
+  expect(payload()["content-state"]).toEqual({ updates: [f, e, d, c, b], more: true });
+  await send("d", "end");
+  expect(payload()["content-state"]).toEqual({ updates: [f, e, c, b, a], more: false });
+  await send("e", "end");
+  await send("f", "end");
+  await send("b", "end");
+  expect(payload().event).toBe("update");
+  expect(payload()["content-state"].updates).toEqual([c, a]);
+  await send("a", "end");
+  expect(payload()["content-state"].updates).toEqual([c]);
+  await send("c", "end");
+  expect(payload().event).toBe("end");
+  expect(payload()["dismissal-date"]).toBeLessThan(payload().timestamp);
+});
+
+it("rotates the whole card token and drops revoked snapshots without losing peer updates", async () => {
+  const { call, enroll, outbound } = fixture();
+  const { installation, grant, event } = await enroll();
+  const channel = "g".repeat(43);
+  const token = "d".repeat(64);
+  const nextToken = "f".repeat(64);
+  const peer = "p".repeat(43);
+  const peerGrant = await scopedDigest("send", peer);
+  const bind = { installation, grant, channel, token };
+  const update = { ...event, channel, phase: "update", ciphertext: "x".repeat(678) };
+  expect((await call("activity-group", bind, sender)).status).toBe(403);
+  expect((await call("activity-group", bind)).status).toBe(204);
+  expect((await call("grant", { installation, grant: peerGrant })).status).toBe(204);
+  expect((await call("activity-group", { ...bind, grant: peerGrant })).status).toBe(204);
+  expect((await call("live", { ...update, phase: "end" }, sender)).status).toBe(409);
+  expect(outbound).toHaveBeenCalledTimes(1);
+  expect((await call("live", update, peer)).status).toBe(204);
+  expect((await call("activity-group", { ...bind, token: nextToken })).status).toBe(204);
+  vi.advanceTimersByTime(1100);
+  expect((await call("live", { ...update, eventId: "n".repeat(43) }, peer)).status).toBe(204);
+  expect(outbound.mock.lastCall?.[0]).toContain(nextToken);
+  expect((await call("revoke", { installation, grant: peerGrant })).status).toBe(204);
+  vi.advanceTimersByTime(1100);
+  expect((await call("live", { ...update, eventId: "t".repeat(43) }, sender)).status).toBe(204);
+  const aps = JSON.parse(String(outbound.mock.lastCall?.[1].body)).aps;
+  expect(aps["content-state"].updates).toEqual([
+    { eventId: "t".repeat(43), ciphertext: update.ciphertext },
+  ]);
+});
+
+it("defers the last end only until a silent peer's registration expires", async () => {
+  const { call, enroll, outbound } = fixture();
+  const { installation, grant, event } = await enroll();
+  const channel = "g".repeat(43);
+  const binding = { installation, grant, channel, token: "d".repeat(64) };
+  const update = { ...event, channel, phase: "update", ciphertext: "x".repeat(678) };
+  expect((await call("activity-group", binding)).status).toBe(204);
+  expect((await call("live", update, sender)).status).toBe(204);
+  const peer = await scopedDigest("send", "p".repeat(43));
+  expect((await call("grant", { installation, grant: peer })).status).toBe(204);
+  expect((await call("activity-group", { ...binding, grant: peer })).status).toBe(204);
+  const end = { ...update, eventId: "z".repeat(43), phase: "end" };
+  vi.advanceTimersByTime(1100);
+  expect((await call("live", end, sender)).status).toBe(409);
+  expect(outbound).toHaveBeenCalledTimes(2);
+  vi.advanceTimersByTime(90_000);
+  expect((await call("live", end, sender)).status).toBe(204);
+  expect(JSON.parse(String(outbound.mock.lastCall?.[1].body)).aps.event).toBe("end");
+});

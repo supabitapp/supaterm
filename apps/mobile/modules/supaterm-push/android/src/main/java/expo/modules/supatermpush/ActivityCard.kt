@@ -1,0 +1,168 @@
+package expo.modules.supatermpush
+
+import android.app.AlarmManager
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.res.Configuration
+import android.graphics.Typeface
+import android.net.Uri
+import android.os.Build
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
+import android.text.style.StyleSpan
+import org.json.JSONObject
+
+internal class ActivitySnapshot(alert: JSONObject, metadata: JSONObject) {
+  val run = alert.getString("run")
+  val revision = alert.getLong("revision")
+  val expiresAt = alert.getLong("expiresAt") * 1000
+  val waiting = alert.getInt("waiting")
+  val active = waiting + alert.getInt("working")
+
+  val rows = buildList {
+    add(ActivityRow(alert, metadata))
+    alert.optJSONArray("others")?.let { others ->
+      for (i in 0 until others.length()) add(ActivityRow(others.getJSONObject(i), metadata))
+    }
+  }
+}
+
+internal class ActivityRow(val row: JSONObject, val metadata: JSONObject) {
+  val status = row.getString("status")
+  val title = row.getString("thread")
+  val project = row.getString("project")
+  val label = metadata.optString("short_$status", metadata.optString(status))
+  fun tint(dark: Boolean) = when (status) {
+    "approval" -> if (dark) 0xfffcd34d else 0xffb45309
+    "user_input" -> if (dark) 0xffa5b4fc else 0xff4f46e5
+    "failed" -> if (dark) 0xfffca5a5 else 0xffdc2626
+    "completed" -> if (dark) 0xff6ee7b7 else 0xff047857
+    else -> if (dark) 0xff7dd3fc else 0xff0369a1
+  }.toInt()
+
+  val priority = when (status) {
+    "approval", "user_input" -> 0
+    "failed" -> 1
+    "working" -> 2
+    else -> 3
+  }
+}
+
+internal class ActivityCard(snapshots: List<ActivitySnapshot>) {
+  val rows = snapshots.sortedByDescending { it.revision }
+    .flatMap { it.rows }.sortedBy { it.priority }.take(5)
+  val hero = rows.first()
+  val active = snapshots.sumOf { it.active }
+  private val waiting = snapshots.sumOf { it.waiting }
+  private val project = rows.map { it.project }.distinct().singleOrNull()
+  private fun countLabel(key: String, count: Int) = hero.metadata.optString(
+    "$key$count",
+    "$count " + hero.metadata.optString(if (key == "active") "working" else "waiting")
+  )
+
+  val title = when {
+    rows.size == 1 -> hero.title
+    waiting > 0 -> countLabel("attention", waiting)
+    hero.status == "failed" -> hero.label
+    active > 0 -> countLabel("active", active)
+    else -> hero.label
+  }
+  val subText = if (rows.size > 1) {
+    listOfNotNull(
+      project,
+      countLabel("active", active).takeIf {
+        active > 0 &&
+          hero.status != "working"
+      }
+    )
+      .filter { it.isNotBlank() }.joinToString(" · ")
+  } else {
+    null
+  }
+
+  fun body(dark: Boolean) = SpannableStringBuilder().apply {
+    rows.forEachIndexed { index, row ->
+      if (index > 0) append("\n")
+      val start = length
+      append(row.label, StyleSpan(Typeface.BOLD), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+      setSpan(ForegroundColorSpan(row.tint(dark)), start, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+      if (rows.size > 1) append(" ").append(row.title)
+      if ((rows.size == 1 || project == null) &&
+        row.project.isNotBlank()
+      ) {
+        append(" · ").append(row.project)
+      }
+    }
+  }
+}
+
+internal fun Context.renderActivity(
+  snapshots: List<ActivitySnapshot>,
+  generation: Long,
+  now: Long
+) {
+  val manager = getSystemService(NotificationManager::class.java)
+  fun intent(action: String, id: Long) = PendingIntent.getBroadcast(
+    this,
+    0,
+    Intent(this, ActivityDismissed::class.java).apply {
+      this.action = action
+      data = Uri.parse("activity://$action/$id")
+      putExtra("generation", generation)
+    },
+    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+  )
+  val alarm = getSystemService(AlarmManager::class.java)
+  val expiry = intent("expire", 0)
+  alarm.cancel(expiry)
+  if (snapshots.isEmpty()) {
+    manager.cancel("activity", 1)
+    return
+  }
+  val firstExpiry = snapshots.minOf { it.expiresAt }
+  val lastExpiry = snapshots.maxOf { it.expiresAt }
+  if (firstExpiry < lastExpiry) {
+    alarm.setAndAllowWhileIdle(AlarmManager.RTC, firstExpiry, expiry)
+  }
+  val card = ActivityCard(snapshots)
+  val hero = card.hero
+  val name = "thread-activity"
+  manager.createNotificationChannel(
+    NotificationChannel(name, hero.metadata.getString("live"), NotificationManager.IMPORTANCE_LOW)
+  )
+  val tap = tapIntent(hero.metadata, hero.row)
+  val dismiss = intent("dismiss", generation)
+  val dark =
+    resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
+      Configuration.UI_MODE_NIGHT_YES
+  val body = card.body(dark)
+  val ongoing = card.active > 0
+  val builder = Notification.Builder(this, name)
+    .setSmallIcon(android.R.drawable.stat_notify_chat)
+    .setColor(hero.tint(dark)).setColorized(false)
+    .setContentTitle(card.title)
+    .setSubText(card.subText)
+    .setContentText(body.subSequence(0, body.indexOf('\n').takeIf { it >= 0 } ?: body.length))
+    .setStyle(Notification.BigTextStyle().bigText(body))
+    .setVisibility(Notification.VISIBILITY_PRIVATE)
+    .setContentIntent(tap).setDeleteIntent(dismiss)
+    .setOnlyAlertOnce(true).setOngoing(ongoing).setShowWhen(false)
+    .setTimeoutAfter((lastExpiry - now).coerceAtLeast(1))
+  if (ongoing) {
+    builder.addThreadAction(hero.metadata, hero.status, tap)
+    if (hero.metadata.has("dismiss")) {
+      builder.addAction(
+        Notification.Action.Builder(null, hero.metadata.getString("dismiss"), dismiss).build()
+      )
+    }
+    if (Build.VERSION.SDK_INT >= 36 && manager.canPostPromotedNotifications()) {
+      builder.setRequestPromotedOngoing(true).setShortCriticalText(hero.label.take(7))
+    }
+  }
+  manager.notify("activity", 1, builder.build())
+}

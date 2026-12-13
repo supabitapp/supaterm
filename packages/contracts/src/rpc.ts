@@ -785,6 +785,7 @@ export const MobilePushInput = Schema.Union([
     action: Schema.Literal("activity"),
     publicKey: PushPublicKey,
     channel: Schema.NullOr(PushPublicKey),
+    activityFormat: Schema.optionalKey(Schema.Literal("grouped-v2")),
   }),
   Schema.Struct({ action: Schema.Literal("disable") }),
   Schema.Struct({ action: Schema.Literal("test") }),

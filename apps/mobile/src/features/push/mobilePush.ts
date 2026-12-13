@@ -20,7 +20,7 @@ import {
   type SubscriptionStore,
   type Subscription,
 } from "./subscriptions";
-import { msg } from "gt-react-native";
+import { msg, part, plural } from "gt-react-native";
 import { Platform } from "react-native";
 import { connectionAtomRuntime } from "../../connection/runtime";
 import { m } from "../../i18n/messages";
@@ -53,7 +53,7 @@ async function configure(environmentId: EnvironmentId, input: MobilePushInput) {
 
 async function request(
   owner: string,
-  path: "register" | "confirm" | "grant" | "revoke" | "remove" | "activity",
+  path: "register" | "confirm" | "grant" | "revoke" | "remove" | "activity" | "activity-group",
   body: object,
 ) {
   if (!gateway) throw new Error("Unsupported app");
@@ -148,14 +148,35 @@ async function currentToken() {
   }
 }
 
+const maxTranslatedCount = 25;
 const renewalInterval = 24 * 60 * 60 * 1000;
 
 function pushMetadata(id: EnvironmentId) {
+  const active = (count: number) =>
+    m(
+      msg`${plural({ count }, { one: part`${{ count }} active agent`, other: part`${{ count }} active agents` })}`,
+    );
+  const attention = (count: number) =>
+    m(
+      msg`${plural({ count }, { one: part`${{ count }} needs attention`, other: part`${{ count }} need attention` })}`,
+    );
+  const counts: Record<string, string> = {};
+  for (let count = 1; count <= maxTranslatedCount; count++) {
+    counts["active" + count] = active(count);
+    counts["attention" + count] = attention(count);
+  }
   return JSON.stringify({
     scheme: build?.push.scheme,
     environmentId: id,
     channel: m(msg("Thread notifications")),
     live: m(msg("Live activity")),
+    ...counts,
+    short_approval: m(msg("Approval")),
+    short_user_input: m(msg("Input")),
+    short_completed: m(msg("Done")),
+    short_failed: m(msg("Failed")),
+    starting: m(msg("Connecting")),
+    stale: m(msg("Agent status out of date")),
     working: m(msg("Working")),
     review: m(msg("Review")),
     answer: m(msg("Reply")),
@@ -188,7 +209,7 @@ async function enroll(store: SubscriptionStore, id: EnvironmentId, previous?: En
   if (
     status.enabled &&
     previous?.phase === "active" &&
-    (Platform.OS !== "android" || previous.actionLabels) &&
+    previous.metadataVersion === 2 &&
     previous.tokenHash === tokenHash &&
     Date.now() - previous.renewedAt < renewalInterval
   ) {
@@ -256,7 +277,7 @@ async function enroll(store: SubscriptionStore, id: EnvironmentId, previous?: En
       ...record,
       phase: "active",
       tokenHash,
-      actionLabels: true,
+      metadataVersion: 2,
       renewedAt,
       ...(previous?.phase === "active" && previous.keyId === keyId && previous.activityChannel
         ? { activityChannel: previous.activityChannel }
@@ -417,7 +438,7 @@ export const refreshActivity = (id: EnvironmentId, working: boolean, current: ()
       }
       if (Platform.OS === "android") await native.setActivity(record.keyId, channel);
       ensureLive();
-      await request(store.owner, "activity", {
+      await request(store.owner, Platform.OS === "ios" ? "activity-group" : "activity", {
         installation: record.installation,
         grant: record.grant,
         channel,
@@ -428,6 +449,7 @@ export const refreshActivity = (id: EnvironmentId, working: boolean, current: ()
         action: "activity",
         publicKey: pushPublicKey(decodeBase64(record.secret)),
         channel,
+        ...(Platform.OS === "ios" ? { activityFormat: "grouped-v2" as const } : {}),
       });
       return "bound" as const;
     } catch (cause) {

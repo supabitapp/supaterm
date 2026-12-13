@@ -131,9 +131,10 @@ function withExtension(config, widget) {
   const extensionBundleIdentifier = `${bundleIdentifier}.${widget ? "live-activity" : "notification-service"}`;
   const appKeychainGroup = `$(AppIdentifierPrefix)${bundleIdentifier}`;
   const sharedKeychainGroup = `$(AppIdentifierPrefix)${bundleIdentifier}.push`;
-  const extensionEntitlements = {
-    "keychain-access-groups": [sharedKeychainGroup],
-  };
+  const activityGroup = `group.${bundleIdentifier}`;
+  const extensionEntitlements = widget
+    ? { "com.apple.security.application-groups": [activityGroup] }
+    : { "keychain-access-groups": [sharedKeychainGroup] };
 
   config = withEasAppExtension(config, {
     targetName: targetName,
@@ -143,10 +144,17 @@ function withExtension(config, widget) {
   config = withInfoPlist(config, (modConfig) => {
     modConfig.modResults.SupatermPushKeychainGroup = sharedKeychainGroup;
     modConfig.modResults.NSSupportsLiveActivities = true;
+    if (widget) modConfig.modResults.SupatermActivityGroup = activityGroup;
     return modConfig;
   });
   config = withEntitlementsPlist(config, (modConfig) => {
     const entitlements = modConfig.modResults;
+    if (widget) {
+      const groups = entitlements["com.apple.security.application-groups"] ?? [];
+      entitlements["com.apple.security.application-groups"] = [
+        ...new Set([...groups, activityGroup]),
+      ];
+    }
     const keychainGroups = entitlements["keychain-access-groups"] ?? [];
     entitlements["keychain-access-groups"] = [
       ...(keychainGroups.length === 0 ? [appKeychainGroup] : keychainGroups),
@@ -160,6 +168,16 @@ function withExtension(config, widget) {
       const target = path.join(modConfig.modRequest.platformProjectRoot, targetName);
       fs.mkdirSync(target, { recursive: true });
       const sources = sourceFiles(modConfig.modRequest.projectRoot, widget);
+      if (widget) {
+        const mark =
+          config.extra?.appVariant === "preview"
+            ? "nightly/nightly-web-apple-touch-180.png"
+            : "prod/supaterm-black-web-apple-touch-180.png";
+        fs.copyFileSync(
+          path.join(modConfig.modRequest.projectRoot, "../../assets", mark),
+          path.join(target, "ActivityMark.png"),
+        );
+      }
       const names = new Set(sources.map((source) => source.name));
       for (const file of fs.readdirSync(target)) {
         if (file.endsWith(".swift") && !names.has(file)) fs.unlinkSync(path.join(target, file));
@@ -177,7 +195,9 @@ function withExtension(config, widget) {
           CFBundlePackageType: "$(PRODUCT_BUNDLE_PACKAGE_TYPE)",
           CFBundleShortVersionString: "$(MARKETING_VERSION)",
           CFBundleVersion: "$(CURRENT_PROJECT_VERSION)",
-          SupatermPushKeychainGroup: sharedKeychainGroup,
+          ...(widget
+            ? { SupatermActivityGroup: activityGroup }
+            : { SupatermPushKeychainGroup: sharedKeychainGroup }),
           NSExtension: widget
             ? { NSExtensionPointIdentifier: "com.apple.widgetkit-extension" }
             : {
@@ -219,6 +239,12 @@ function withExtension(config, widget) {
       sourceFiles(modConfig.modRequest.projectRoot, widget),
       targetName,
     );
+    if (widget) {
+      const group = Object.keys(objects.PBXGroup).find(
+        (key) => unquote(objects.PBXGroup[key].path) === targetName,
+      );
+      project.addResourceFile("ActivityMark.png", { target: entry[0] }, group);
+    }
     const configurations =
       objects.XCConfigurationList[entry[1].buildConfigurationList].buildConfigurations;
     for (const reference of configurations) {

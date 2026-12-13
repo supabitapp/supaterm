@@ -181,7 +181,12 @@ const make = Effect.fn("MobilePush.make")(function* (
           break;
         }
         case "activity": {
-          const rows = yield* registrations.setChannel(sessionId, input.publicKey, input.channel);
+          const { publicKey, channel, activityFormat } = input;
+          const rows = yield* registrations.setChannel(
+            sessionId,
+            publicKey,
+            channel ? { channel, ...(activityFormat ? { activityFormat } : {}) } : null,
+          );
           if (rows.get(sessionId)?.publicKey !== input.publicKey)
             return yield* new MobilePushError({ reason: "not_enrolled" });
           yield* wake;

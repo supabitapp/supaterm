@@ -6,75 +6,85 @@ import WidgetKit
 final class PushActivities {
   static let shared = PushActivities()
   private typealias Card = Activity<PushActivity>
-  private var observers: [String: (card: String, task: Task<Void, Never>)] = [:]
+  private var observer: (card: String, task: Task<Void, Never>)?
 
-  private func publish(_ card: Card) {
-    let id = card.attributes.keyId
-    let snapshot = WidgetSnapshot(channel: card.attributes.channel, state: card.content.state)
-    if card.activityState == .active && !snapshot.state.ciphertext.isEmpty {
-      if (try? WidgetSnapshot.lookup(id))?.state == snapshot.state { return }
-      try? snapshot.save(id)
-    } else {
-      if cards(id).contains(where: { $0.id != card.id && $0.activityState == .active }) { return }
-      try? WidgetSnapshot.delete(id)
+  private var current: Card? {
+    Card.activities.first {
+      $0.content.state.isCurrentFormat && $0.activityState == .active && ($0.content.staleDate ?? .distantFuture) > Date()
     }
-    WidgetCenter.shared.reloadTimelines(ofKind: WidgetSnapshot.kind)
   }
 
-  private func cards(_ id: String) -> [Card] {
-    Card.activities.filter { $0.attributes.keyId == id }
+  private func publish(_ card: Card) {
+    let channel = card.attributes.channel
+    var changed = false
+    for (id, record) in (try? ActivityRecord.all(channel: channel)) ?? [] {
+      if card.activityState == .active {
+        let state = card.content.state.updates?.first { $0.keyId == id }
+        guard record.snapshot.state != state else { continue }
+        let snapshot = WidgetSnapshot(channel: channel, state: state)
+        try? ActivityRecord(recipient: record.recipient, snapshot: snapshot).save(id)
+      } else {
+        try? ActivityRecord.delete(id)
+      }
+      changed = true
+    }
+    if changed { WidgetCenter.shared.reloadTimelines(ofKind: WidgetSnapshot.kind) }
   }
 
   private func endEmpty(_ cardId: String) async {
     guard let card = Card.activities.first(where: { $0.id == cardId }),
-          card.content.state.ciphertext.isEmpty else { return }
+          card.content.state.isStarting else { return }
     await card.end(nil, dismissalPolicy: .immediate)
+    publish(card)
   }
 
   func finishPendingStarts() async {
-    let pending = Card.activities.filter { $0.content.state.ciphertext.isEmpty }.map(\.id)
-    guard !pending.isEmpty else { return }
+    guard let card = current, card.content.state.isStarting else { return }
     let remaining = UIApplication.shared.backgroundTimeRemaining
     try? await Task.sleep(for: .seconds(min(10, max(0, remaining - 3))))
-    for id in pending where UIApplication.shared.applicationState == .background {
-      await endEmpty(id)
-    }
+    if UIApplication.shared.applicationState == .background { await endEmpty(card.id) }
   }
 
   func endStale() async {
-    for card in Card.activities {
-      if card.activityState == .active && (card.content.staleDate ?? .distantFuture) > Date() {
-        publish(card)
-        continue
-      }
-      let id = card.attributes.keyId
-      if observers[id]?.card == card.id { observers.removeValue(forKey: id)?.task.cancel() }
+    let keep = current
+    ActivityRecord.prune(keeping: keep?.attributes.channel)
+    if let keep { publish(keep) }
+    for card in Card.activities where card.id != keep?.id {
       await card.end(nil, dismissalPolicy: .immediate)
-      if observers[id] == nil { publish(card) }
+    }
+  }
+
+  private func prepareCard(_ id: String, channel: String) throws -> Card? {
+    guard ActivityAuthorizationInfo().areActivitiesEnabled else { return nil }
+    let card = current
+    guard card != nil || UIApplication.shared.applicationState == .active else { return nil }
+    let attributes = card?.attributes ?? PushActivity(channel: channel)
+    let recipient = try PushRecipient.lookup(id).forActivity(attributes.channel)
+    let update = card?.content.state.updates?.first { $0.keyId == id }
+    let snapshot = WidgetSnapshot(channel: attributes.channel, state: update)
+    try ActivityRecord(recipient: recipient, snapshot: snapshot).save(id)
+    if let card { return card }
+    let content = ActivityContent(
+      state: PushActivity.ContentState(updates: [], more: false), staleDate: Date().addingTimeInterval(90)
+    )
+    do {
+      return try Card.request(attributes: attributes, content: content, pushType: .token)
+    } catch {
+      try? ActivityRecord.delete(id)
+      throw error
     }
   }
 
   func start(_ id: String, channel: String) throws -> [String: String]? {
-    guard ActivityAuthorizationInfo().areActivitiesEnabled else { return nil }
-    let card: Card
-    if let current = cards(id).first(where: {
-      $0.activityState == .active && ($0.content.staleDate ?? .distantFuture) > Date()
-    }) {
-      card = current
-    } else {
-      guard UIApplication.shared.applicationState == .active else { return nil }
-      let content = ActivityContent(state: PushActivity.ContentState(eventId: "", ciphertext: ""),
-                                    staleDate: Date().addingTimeInterval(90))
-      card = try Card.request(attributes: PushActivity(keyId: id, channel: channel), content: content, pushType: .token)
-    }
-    if observers[id]?.card != card.id {
-      if card.content.state.ciphertext.isEmpty {
+    guard let card = try prepareCard(id, channel: channel) else { return nil }
+    if observer?.card != card.id {
+      if card.content.state.isStarting {
         Task {
           try? await Task.sleep(for: .seconds(90))
           await endEmpty(card.id)
         }
       }
-      observers[id]?.task.cancel()
+      observer?.task.cancel()
       let task = Task {
         let updates = Task {
           for await _ in card.contentUpdates {
@@ -84,17 +94,21 @@ final class PushActivities {
         }
         defer {
           updates.cancel()
-          if observers[id]?.card == card.id {
-            observers.removeValue(forKey: id)
+          if observer?.card == card.id {
+            observer = nil
             publish(card)
           }
         }
-        for await _ in card.pushTokenUpdates {
+        var token = card.pushToken
+        if token != nil { SupatermPushSubscriber.module?.sendEvent("onActivityToken", [:]) }
+        for await next in card.pushTokenUpdates {
           guard !Task.isCancelled else { return }
-          SupatermPushSubscriber.module?.sendEvent("onActivityToken", ["keyId": id])
+          guard token != next else { continue }
+          token = next
+          SupatermPushSubscriber.module?.sendEvent("onActivityToken", [:])
         }
       }
-      observers[id] = (card.id, task)
+      observer = (card.id, task)
     }
     var result = ["channel": card.attributes.channel]
     result["token"] = card.pushToken?.map { String(format: "%02x", $0) }.joined()
@@ -102,9 +116,17 @@ final class PushActivities {
   }
 
   func end(_ id: String) async {
-    observers.removeValue(forKey: id)?.task.cancel()
-    try? WidgetSnapshot.delete(id)
+    guard let record = try? ActivityRecord.lookup(id) else { return }
+    try? ActivityRecord.delete(id)
     WidgetCenter.shared.reloadTimelines(ofKind: WidgetSnapshot.kind)
-    for card in cards(id) { await card.end(nil, dismissalPolicy: .immediate) }
+    guard let card = current, card.attributes.channel == record.snapshot.channel else { return }
+    if (try? ActivityRecord.all(channel: record.snapshot.channel).isEmpty) == true {
+      observer?.task.cancel()
+      observer = nil
+      await card.end(nil, dismissalPolicy: .immediate)
+    } else if let updates = card.content.state.updates, updates.contains(where: { $0.keyId == id }) {
+      let state = PushActivity.ContentState(updates: updates.filter { $0.keyId != id }, more: card.content.state.more)
+      await card.update(ActivityContent(state: state, staleDate: card.content.staleDate))
+    }
   }
 }
