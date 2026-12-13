@@ -31,12 +31,12 @@ public final class SupatermPushModule: Module {
     AsyncFunction("setActivity") { (id: String, channel: String?) async in
       if channel == nil { await PushActivities.shared.end(id) }
     }
-    AsyncFunction("alertRoute") { (payload: [String: Any]) -> [String: Any]? in
+    AsyncFunction("alertRoute") { (payload: [String: Any]) async -> [String: Any]? in
       guard let push = PushEnvelope(payload, purpose: .tap),
             let environment = push.metadata["environmentId"], let thread = push.alert.threadId else { return nil }
-      let visible = SupatermPushSubscriber.visibleThreads[[environment, thread]] != nil
+      let visible = await MainActor.run { SupatermPushSubscriber.visibleThreads[[environment, thread]] != nil }
       return ["environmentId": environment, "threadId": thread, "visible": visible]
-    }.runOnQueue(.main)
+    }
     OnCreate { SupatermPushSubscriber.module = self }
     OnDestroy {
       DispatchQueue.main.async { SupatermPushSubscriber.visibleThreads.removeAll() }

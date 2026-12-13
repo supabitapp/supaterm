@@ -124,23 +124,28 @@ async function revoke(store: SubscriptionStore, id: EnvironmentId, record: Subsc
 }
 
 let deviceToken: string | undefined;
+let waitingForToken = false;
 
 export function listenForTokenRotation(refresh: () => void) {
   return Notifications.addPushTokenListener(({ data }) => {
     if (typeof data !== "string" || !data || data === deviceToken) return;
-    const rotated = deviceToken !== undefined;
+    const needsRefresh = !waitingForToken || deviceToken !== undefined;
     deviceToken = data;
-    if (rotated) refresh();
+    if (needsRefresh) refresh();
   });
 }
 
 async function currentToken() {
-  if (!deviceToken) {
+  if (deviceToken) return deviceToken;
+  waitingForToken = true;
+  try {
     const { data } = await deadline(Notifications.getDevicePushTokenAsync(), 20000);
     if (typeof data !== "string" || !data) throw new Error("Missing device push token");
     deviceToken ??= data;
+    return deviceToken;
+  } finally {
+    waitingForToken = false;
   }
-  return deviceToken;
 }
 
 const renewalInterval = 24 * 60 * 60 * 1000;

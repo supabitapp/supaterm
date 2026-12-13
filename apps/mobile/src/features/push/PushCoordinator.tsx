@@ -42,20 +42,24 @@ export function installPushTaps(navigate: (href: string) => void) {
     },
   });
 
-  const open = async () => {
-    const response = Notifications.getLastNotificationResponse();
-    if (!response) return;
+  let lastOpened: string | undefined;
+  const open = async (response: Notifications.NotificationResponse) => {
     Notifications.clearLastNotificationResponse();
     if (response.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
+    const { identifier } = response.notification.request;
+    if (identifier === lastOpened) return;
+    lastOpened = identifier;
     const tap = await route(response.notification);
     if (tap)
       navigate(
         `/threads/${encodeURIComponent(tap.environmentId)}/${encodeURIComponent(tap.threadId)}`,
       );
   };
-  const drain = () => void open().catch(() => logDiagnostic("push.tap"));
-  const subscription = Notifications.addNotificationResponseReceivedListener(drain);
-  drain();
+  const handle = (response: Notifications.NotificationResponse) =>
+    void open(response).catch(() => logDiagnostic("push.tap"));
+  const subscription = Notifications.addNotificationResponseReceivedListener(handle);
+  const initial = Notifications.getLastNotificationResponse();
+  if (initial) handle(initial);
   return () => {
     subscription.remove();
     Notifications.setNotificationHandler(null);
