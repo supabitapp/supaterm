@@ -6609,8 +6609,8 @@
   "07c684feedd0abad": "Anslut miljön igen för att läsa in terminalen.",
   "b93991e0f6be998a": ["Appen fortsätter att försöka automatiskt. ", ["error"]],
   "54dc64ded641cab5": "Använd kompatibla versioner av appen och servern för att ansluta.",
-  "83a931e05f64c696": ["Länka flera datorer till ", ["environment"], "…"],
-  "613383a88d730855": "Länka flera miljöer",
+  "c9f816d7067918ca": "Länka flera datorer",
+  "9a6eb2d330e82178": ["Länka från ", ["environment"]],
   "9a39c49efb0558f8": [
     "Det gick inte att kontrollera vilka datorer som redan är länkade, så ingen kan väljas: ",
     ["error"]
@@ -6652,11 +6652,12 @@
   "c2553b323479499a": "Den här appen känner inte till några andra datorer. Lägg först till dem under Miljöer.",
   "03860d65c4052ab5": "Kontrollerar vilka datorer som redan är länkade…",
   "1c1929d5704758d3": "Länkade miljöer",
-  "0fd7c923cd6b3073": "Agenter på en dator kan arbeta på de datorer den länkar till. Varje länk går åt ett håll. För att länka en dator nämner du den andra datorn med @ i en tråd på datorn som skickar arbetet och svarar på agentens begäran.",
-  "2a6519cbd0863477": "Agenter här arbetar på dina andra datorer",
+  "a491e89734f0d7b4": "Länkar fungerar bara åt ett håll. Lägg till en länk genom att nämna en annan dator med @ i en tråd och godkänna begäran.",
   "0f3e0a572a88bb25": ["Länkad från ", ["environments"], "."],
   "6ae265d3fb660da8": "Kunde inte läsa in länkade miljöer",
   "e0817800dcff657b": "Läser in länkade miljöer…",
+  "20fbfc4bcd6c8d30": "Inga utgående länkar",
+  "7c2c9cb4b937d487": ["Länkar till ", ["environments"]],
   "0c2beb684fd0c722": [["label"], " svarade inte"],
   "8e8484ee04af60dc": [
     "Återkalla ”Supaterm · …” under Delning och åtkomst på ",
@@ -6664,21 +6665,16 @@
     " för att avsluta sessionen där också."
   ],
   "135dc50eb50cd920": "Kunde inte glömma länken",
-  "c22a5d130df5596a": "Glöm",
-  "1147f1dfd856e1c6": ["Glöm ", ["label"]],
+  "6519071b9b999d8c": ["Glöm länken från ", ["source"], " till ", ["label"]],
   "4c3a326123ea9638": ["Glömma ", ["label"], "?"],
-  "518dee85f98b805d": [
-    "Agenter här slutar arbeta där, och deras session på ",
+  "bb2a89b261c25020": [
+    "Agenter på ",
+    ["source"],
+    " förlorar åtkomsten till ",
     ["label"],
-    " avslutas också om den svarar."
+    ". Om måldatorn svarar avslutas även deras session där."
   ],
-  "ae4bdd15d923ba09": [
-    "Agenter här arbetar där · ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
+  "c22a5d130df5596a": "Glöm",
   "4c6b2d924da2c94d": "Inga miljöer anslutna än.",
   "28494052dfb4647a": [
     "Tryck på ",

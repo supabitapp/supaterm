@@ -100,7 +100,7 @@ It installs an AppArmor profile for Chrome's sandbox plus missing libraries and 
 
 Link two machines, such as your laptop and a VPS, so agents on one can launch, message, wait on, and stop threads on the other, answer their questions, and manage its queues, projects, and scheduled tasks.
 
-1. On web and desktop, open **Settings → Environments**. On the map, drag from one machine's **+** to another, or switch to **List** and choose **Link**. If prompted, pick the machine whose agents will send the work. You can also open a saved environment's **Permissions** and pick what each of your other machines may do there. On mobile, open **Linked environments** and choose **Link several machines**.
+1. On web and desktop, open **Settings → Environments**. On the map, drag from one machine's **+** to another, or switch to **List** and choose **Link**. If prompted, pick the machine whose agents will send the work. You can also open a saved environment's **Permissions** and pick what each of your other machines may do there. On mobile, expand the machine that will send the work under **Linked environments**, then choose **Link several machines**.
 2. Pick the access level. Choose **Also link back** if agents need access in both directions, or **Link several…** to link multiple machines from one source.
 3. From a terminal, run `supaterm environment link <address> --pairing-code <code> --access <mode>`, or `--from <file>` with one `<address> <pairing-code>` per line. Add `--relay-url <relay-url>` for a self-hosted relay.
 

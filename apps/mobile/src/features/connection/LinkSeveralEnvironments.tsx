@@ -1,4 +1,4 @@
-import { RegistryContext, useAtomValue } from "@effect/atom-react";
+import { RegistryContext } from "@effect/atom-react";
 import {
   linkBatchBlockLabel,
   linkBatchCandidates,
@@ -8,7 +8,6 @@ import {
   linkListState,
   runLinkBatch,
 } from "@supaterm/client-runtime/link-batch";
-import { supportsPeerLinks } from "@supaterm/client-runtime/link-request";
 import { squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
 import {
   AuthAccessWriteScope,
@@ -25,10 +24,10 @@ import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSym
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
+import { ListActionRow } from "../../components/ui/ListActionRow";
 import { ListChoiceRow } from "../../components/ui/ListChoiceRow";
+import { ListRowSeparator } from "../../components/ui/ListSection";
 import { Sheet } from "../../components/ui/Sheet";
-import { useEnvironmentServerConfig } from "../../state/entities";
-import { useEnvironments } from "../../state/environments";
 import { peerLinkEnvironment, useLinkableMachines } from "../../state/peerLinks";
 import { mintPairingCodeOn } from "../../state/peerPairingCode";
 import { useEnvironmentQuery } from "../../state/query";
@@ -46,26 +45,23 @@ export function LinkSeveralEnvironmentsAction(props: {
 }) {
   const gt = useGT();
   const [open, setOpen] = useState(false);
-  const config = useEnvironmentServerConfig(props.environmentId);
-  const canLink = useAtomValue(peerLinkEnvironment.link.permissionAtom(props.environmentId));
-  const otherMachines = useEnvironments().environments.length - 1;
-  if (!canLink || !supportsPeerLinks(config) || otherMachines < 2) return null;
   return (
-    <View className="mt-3">
-      <Button
-        label={gt`Link several machines to ${{ environment: props.environmentLabel }}…`}
+    <>
+      <ListRowSeparator hasLeading />
+      <ListActionRow
+        icon="plus"
+        label={gt`Link several machines`}
+        accessibilityHint={gt`Link from ${{ environment: props.environmentLabel }}`}
         onPress={() => setOpen(true)}
-        fullWidth
       />
-      {open ? (
-        <LinkSeveralSheet environmentId={props.environmentId} onClose={() => setOpen(false)} />
-      ) : null}
-    </View>
+      {open ? <LinkSeveralSheet {...props} onClose={() => setOpen(false)} /> : null}
+    </>
   );
 }
 
 function LinkSeveralSheet(props: {
   readonly environmentId: EnvironmentId;
+  readonly environmentLabel: string;
   readonly onClose: () => void;
 }) {
   const gt = useGT();
@@ -142,7 +138,11 @@ function LinkSeveralSheet(props: {
   };
 
   return (
-    <Sheet title={gt`Link several environments`} onClose={props.onClose} dismissDisabled={busy}>
+    <Sheet
+      title={gt`Link from ${{ environment: props.environmentLabel }}`}
+      onClose={props.onClose}
+      dismissDisabled={busy}
+    >
       <ScrollView
         nestedScrollEnabled
         className="flex-1 bg-sheet-solid"
