@@ -17,5 +17,21 @@
   "ratelimits": [
     { "name": "REQUESTS", "namespace_id": "1003", "simple": { "limit": 120, "period": 60 } },
     { "name": "ENROLLMENTS", "namespace_id": "1004", "simple": { "limit": 8, "period": 60 } }
-  ]
+  ],
+  "env": {
+    "production": {
+      "name": "supaterm-push",
+      "vars": { "APP_ID": "com.supaterm.mobile", "APNS_ENVIRONMENT": "production" },
+      "durable_objects": {
+        "bindings": [
+          { "name": "PHONES", "class_name": "PushInstallation" },
+          { "name": "TOKENS", "class_name": "PushProviderTokens" }
+        ]
+      },
+      "ratelimits": [
+        { "name": "REQUESTS", "namespace_id": "1005", "simple": { "limit": 120, "period": 60 } },
+        { "name": "ENROLLMENTS", "namespace_id": "1006", "simple": { "limit": 8, "period": 60 } }
+      ]
+    }
+  }
 }

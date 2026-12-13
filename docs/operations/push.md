@@ -1,25 +1,40 @@
 # Mobile push gateway
 
-The staging Worker forwards opaque payloads directly to APNs and FCM for the preview app. Deploying it alone does not enable notifications in the app. The environment must encrypt each alert for the paired phone before sending it. The phone must authenticate and decrypt it before displaying rich text. Never send titles, paths, questions, or decryption keys to the gateway. It cannot verify that an opaque string really is encrypted.
+The push Worker forwards opaque payloads directly to APNs and FCM. Staging and production use separate app identifiers, secrets, rate limits and Durable Objects. Deploying it alone does not enable notifications in the app. The environment must encrypt each alert for the paired phone before sending it. The phone must authenticate and decrypt it before displaying rich text. Never send titles, paths, questions, or decryption keys to the gateway. It cannot verify that an opaque string really is encrypted.
 
 The gateway sees the device token, installation, sender authorization, IP address, event ID, timing, and payload size. It stores the token, hashed credentials and short-lived deduplication records in a Durable Object per installation. Apple and Google see routing information and the opaque envelope. Apple also receives a fixed fallback alert. Keep payloads, authorization headers and provider request URLs out of logs.
 
-## Deploy staging
+## Deploy a gateway
 
-From the repository root, use an authenticated Wrangler session with access to the Supaterm account.
+From the repository root, use an authenticated Wrangler session with access to the Supaterm account. Select the target explicitly for both deploys and secret changes.
+
+| Target     | Wrangler environment | Worker                  | iOS bundle ID and Android package |
+| ---------- | -------------------- | ----------------------- | --------------------------------- |
+| Staging    | `--env ""`           | `supaterm-push-staging` | `com.supaterm.mobile.preview`     |
+| Production | `--env production`   | `supaterm-push`         | `com.supaterm.mobile`             |
+
+For staging, run
 
 ```sh
 config=apps/web/cloudflare/push/wrangler.json
-vp dlx wrangler@4.147.0 deploy --config "$config"
+vp dlx wrangler@4.147.0 deploy --config "$config" --env ""
 curl -i https://supaterm-push-staging.pino.workers.dev/health
 ```
 
-A 204 confirms liveness only. Enrollment returns 503 for each platform until its credentials are configured. Use `vp dlx wrangler@4.147.0 secret put NAME --config "$config"` with the following secret names. Supply values through stdin. Keep the preview app ID, signing profile and provider project aligned.
+For production, run
 
-- For iOS, set `APNS_TEAM_ID`, `APNS_KEY_ID` and `APNS_KEY` (the entire PKCS#8 PEM for a key restricted to the preview topic). The preview distribution profile uses the production APNs endpoint. For development-signed builds use a separate Worker and sandbox APNs.
-- For Android, set `FCM_SERVICE_ACCOUNT` to the service account JSON with only the permission to send to the preview Firebase project. Enable the FCM HTTP v1 API.
+```sh
+config=apps/web/cloudflare/push/wrangler.json
+vp dlx wrangler@4.147.0 deploy --config "$config" --env production
+curl -i https://supaterm-push.pino.workers.dev/health
+```
 
-Before enabling clients, confirm enrollment and delivery on a signed preview device for each configured platform. Check the generic iOS fallback and background decryption, then revoke the sender and verify that new sends return 403. Removing a platform's credentials disables its sends. Replacing credentials selects a fresh provider token cache.
+A 204 confirms liveness only. Enrollment returns 503 for each platform until its credentials are configured. Run `vp dlx wrangler@4.147.0 secret put NAME --config "$config"` with the target’s `--env` argument above and the following secret names. Supply values through stdin. Keep each app ID, signing profile and provider project aligned.
+
+- For iOS, set `APNS_TEAM_ID`, `APNS_KEY_ID` and `APNS_KEY` (the entire PKCS#8 PEM for a key restricted to the selected topic). Both distribution profiles use the production APNs endpoint. For development-signed builds use a separate Worker and sandbox APNs.
+- For Android, set `FCM_SERVICE_ACCOUNT` to the service account JSON with only the permission to send to the matching Firebase project. Enable the FCM HTTP v1 API.
+
+Before enabling clients, confirm enrollment and delivery with a signed build of the selected app on each configured platform. Check the generic iOS fallback and background decryption, then revoke the sender and verify that new sends return 403. Removing a platform's credentials disables its sends. Replacing credentials selects a fresh provider token cache.
 
 ## Exercise the gateway
 
