@@ -7,6 +7,9 @@ inputs:
   environment:
     description: Expo environment
     required: true
+  platform:
+    description: Mobile platform (android or ios)
+    required: true
   cache:
     description: Restore and save the Mise tool cache.
     default: "true"
@@ -32,12 +35,13 @@ runs:
       env:
         EXPO_TOKEN: ${{ inputs.token }}
         MOBILE_ENVIRONMENT: ${{ inputs.environment }}
+        MOBILE_PLATFORM: ${{ inputs.platform }}
       run: |
         eas env:pull "$MOBILE_ENVIRONMENT" --non-interactive
         if [ "$MOBILE_PLATFORM" = android ]; then
           google_services=$(node --env-file=.env.local -p 'process.env.SUPATERM_GOOGLE_SERVICES_JSON')
           if [ ! -s "$google_services" ]; then
-            echo "::error::Set SUPATERM_GOOGLE_SERVICES_JSON as a file in the $MOBILE_ENVIRONMENT EAS environment."
+            echo "::error::Set SUPATERM_GOOGLE_SERVICES_JSON as a file variable with plain text or sensitive visibility in the $MOBILE_ENVIRONMENT EAS environment."
             exit 1
           fi
           echo "SUPATERM_GOOGLE_SERVICES_JSON=$google_services" >> "$GITHUB_ENV"

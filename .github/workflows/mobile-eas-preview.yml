@@ -63,6 +63,7 @@ jobs:
         with:
           token: ${{ secrets.EXPO_TOKEN }}
           environment: preview
+          platform: ${{ matrix.platform }}
       - id: config
         name: Resolve native fingerprint and app version
         if: steps.expo-token.outputs.present == 'true'
