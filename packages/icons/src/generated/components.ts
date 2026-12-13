@@ -492,8 +492,6 @@ import { SailboatIcon as SailboatSource } from "@phosphor-icons/react/dist/csr/S
 export const SailboatIcon = /* @__PURE__ */ withIconDefaults(SailboatSource);
 import { ScalesIcon as ScaleSource } from "@phosphor-icons/react/dist/csr/Scales";
 export const ScaleIcon = /* @__PURE__ */ withIconDefaults(ScaleSource);
-import { ScribbleLoopIcon as ScribbleLoopSource } from "@phosphor-icons/react/dist/csr/ScribbleLoop";
-export const ScribbleLoopIcon = /* @__PURE__ */ withIconDefaults(ScribbleLoopSource);
 import { ScrollIcon as ScrollTextSource } from "@phosphor-icons/react/dist/csr/Scroll";
 export const ScrollTextIcon = /* @__PURE__ */ withIconDefaults(ScrollTextSource);
 import { MagnifyingGlassIcon as SearchSource } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
