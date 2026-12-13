@@ -184,7 +184,7 @@ export function CloudVoiceConfiguration({
     routed && canUse ? prepared : null,
     getCloudSpeechModels,
   );
-  const choice = useAudioChoice();
+  const { choice } = useAudioChoice();
   const grant = choice === "off" ? null : choice;
   const currentModel =
     active && grant?.destination.kind === "cloud" && grant.destination.provider === "openrouter"

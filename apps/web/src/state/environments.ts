@@ -13,7 +13,8 @@ import {
   environmentSummaries,
   useEnvironmentPresentation,
 } from "./presentation";
-import { primaryEnvironmentIdAtom } from "./primaryEnvironment";
+import { clientHostEnvironmentAtom } from "./clientHostEnvironment";
+import { localEnvironmentIdAtom, primaryEnvironmentIdAtom } from "./primaryEnvironment";
 import { usePreparedConnection } from "./session";
 
 export interface EnvironmentPresentation extends BaseEnvironmentPresentation {
@@ -74,6 +75,11 @@ export function readEnvironmentProviders(environmentId: EnvironmentId) {
 
 export function usePrimaryEnvironmentId(): EnvironmentId | null {
   return useAtomValue(primaryEnvironmentIdAtom);
+}
+
+export function useClientHostEnvironmentId() {
+  const id = useAtomValue(localEnvironmentIdAtom);
+  return useAtomValue(clientHostEnvironmentAtom(id)) ? id : null;
 }
 
 export function readPrimaryEnvironmentId(): EnvironmentId | null {

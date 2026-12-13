@@ -1,6 +1,6 @@
 import * as Schema from "effect/Schema";
 import { useSyncExternalStore } from "react";
-import type { VoiceTranscriptionDestination } from "@supaterm/contracts";
+import type { EnvironmentId, VoiceTranscriptionDestination } from "@supaterm/contracts";
 import { randomUUID } from "../lib/utils";
 import { AudioDestination } from "./audioDestination";
 import {
@@ -30,13 +30,24 @@ const CleanupGrant = Schema.NullOr(Schema.String);
 const decodeChoice = Schema.decodeSync(Schema.fromJsonString(AudioChoice));
 const readChoice = () => readLocalStorageValue(AUDIO_KEY, null, AudioChoice);
 
-function readSaveMarker(id: string | undefined) {
+function readStorageKey(key: string) {
   try {
-    return id ? window.localStorage.getItem(savedKey(id)) : null;
+    return window.localStorage.getItem(key);
   } catch {
     return undefined;
   }
 }
+
+function parseChoice(raw: string | null | undefined) {
+  try {
+    return raw ? decodeChoice(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+const readStoredChoice = () => readStorageKey(AUDIO_KEY);
+const readSaveMarker = (id: string | undefined) => (id ? readStorageKey(savedKey(id)) : null);
 
 function activeChoice(choice: AudioChoice, marker: string | null | undefined) {
   if (!choice || choice === "off" || !("pending" in choice)) return choice;
@@ -46,14 +57,19 @@ function activeChoice(choice: AudioChoice, marker: string | null | undefined) {
 }
 
 export function useAudioChoice() {
-  const [choice] = useLocalStorage(AUDIO_KEY, null, AudioChoice);
+  const raw = useSyncExternalStore(
+    (notify) => subscribeLocalStorageKey(AUDIO_KEY, notify),
+    readStoredChoice,
+    () => undefined,
+  );
+  const choice = parseChoice(raw);
   const id = pendingGrant(choice)?.id;
   const marker = useSyncExternalStore(
     (notify) => (id ? subscribeLocalStorageKey(savedKey(id), notify) : () => {}),
     () => readSaveMarker(id),
     () => undefined,
   );
-  return activeChoice(choice, marker);
+  return { choice: activeChoice(choice, marker), unset: raw === null };
 }
 
 function replaceChoice(choice: AudioChoice, previous = readChoice()) {
@@ -65,6 +81,13 @@ function replaceChoice(choice: AudioChoice, previous = readChoice()) {
 
 export function chooseAudioDestination(destination: AudioDestination | null) {
   replaceChoice(destination ? { id: randomUUID(), destination } : "off");
+}
+
+export function chooseFirstLocalDestination(environmentId: EnvironmentId) {
+  if (readStoredChoice() !== null) return null;
+  const id = randomUUID();
+  replaceChoice({ id, destination: { kind: "environment", environmentId } }, null);
+  return id;
 }
 
 export function pendingCloudAudioChoice(

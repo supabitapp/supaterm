@@ -1492,7 +1492,7 @@ export function VoiceSettingsPanel() {
       ? JSON.stringify(["cloud", destination.environmentId, destination.cloudProvider])
       : destination.environmentId
         ? JSON.stringify(["environment", destination.environmentId])
-        : destination.offerFirstRunSetup
+        : destination.firstRunSetup
           ? UNSET
           : OFF;
   const cloudEnvironment = environments.find(
@@ -1657,7 +1657,7 @@ export function VoiceSettingsPanel() {
                             ? CLOUD_SPEECH_LABELS[destination.cloudProvider]
                             : destination.environmentId
                               ? (chosenEnvironment?.label ?? gt`Chosen environment (unavailable)`)
-                              : destination.offerFirstRunSetup
+                              : destination.firstRunSetup
                                 ? gt`Not set`
                                 : gt`Off`}
                         {destination.cloudProvider && (
