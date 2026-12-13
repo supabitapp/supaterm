@@ -119,36 +119,45 @@ vi.mock("./new-task-flow-provider", () => ({
         title: "app",
         representative: regular,
         projects: [regular],
-        projectRefs: [],
+        projectRefs: [{ environmentId, projectId: regular.id }],
         pinned: false,
         archived: false,
       },
     ],
     selectedEnvironmentId: environmentId,
+    selectedProject: regular,
     setProject: harness.setProject,
   }),
 }));
 
-import { NewTaskRouteScreen } from "./NewTaskRouteScreen";
+import { DraftProjectSheet, NewTaskRouteScreen } from "./NewTaskRouteScreen";
 
-it("keeps the project picked while No project was still opening", async () => {
-  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-  const opening = Promise.withResolvers<unknown>();
-  harness.openScratch.mockReturnValue(opening.promise);
+it.each([
+  { picker: "page", Screen: NewTaskRouteScreen, selections: [[regular]] },
+  { picker: "sheet", Screen: DraftProjectSheet, selections: [] },
+])(
+  "keeps the project picked in the $picker while No project was still opening",
+  async ({ Screen, selections }) => {
+    harness.navigation.goBack.mockClear();
+    harness.setProject.mockClear();
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    const opening = Promise.withResolvers<unknown>();
+    harness.openScratch.mockReturnValue(opening.promise);
 
-  const container = document.createElement("div");
-  const root = createRoot(container);
-  using _root = { [Symbol.dispose]: () => act(() => root.unmount()) };
-  act(() => root.render(<NewTaskRouteScreen route={{ params: undefined } as never} />));
-  const row = (label: string) => container.querySelector<HTMLElement>(`[aria-label="${label}"]`)!;
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    using _root = { [Symbol.dispose]: () => act(() => root.unmount()) };
+    act(() => root.render(<Screen route={{ params: {} } as never} />));
+    const row = (label: string) => container.querySelector<HTMLElement>(`[aria-label="${label}"]`)!;
 
-  act(() => row("No project").click());
-  await act(async () => row("app").click());
-  await act(async () => opening.resolve({ _tag: "Success", value: scratch }));
+    act(() => row("No project").click());
+    await act(async () => row("app").click());
+    await act(async () => opening.resolve({ _tag: "Success", value: scratch }));
 
-  expect(harness.setProject.mock.calls).toEqual([[regular]]);
-  expect(harness.navigation.goBack).toHaveBeenCalledTimes(1);
-});
+    expect(harness.setProject.mock.calls).toEqual(selections);
+    expect(harness.navigation.goBack).toHaveBeenCalledTimes(1);
+  },
+);
 
 function renderWithSavedDraft() {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

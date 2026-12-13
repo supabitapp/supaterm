@@ -277,11 +277,6 @@ export function NewTaskRouteScreen({
     });
   }
 
-  function chooseProject(project: EnvironmentProject): void {
-    cancelPendingScratch();
-    void selectProject(project);
-  }
-
   async function startScratch(): Promise<void> {
     if (scratchSelected) {
       navigation.goBack();
@@ -520,9 +515,11 @@ export function NewTaskRouteScreen({
                   selectedEnvironmentId,
                   connectedEnvironmentIds,
                 );
-                const onPress = selected
-                  ? () => navigation.goBack()
-                  : () => chooseProject(selectionTarget);
+                const onPress = () => {
+                  cancelPendingScratch();
+                  if (selected) navigation.goBack();
+                  else void selectProject(selectionTarget);
+                };
                 if (Platform.OS === "android") {
                   return (
                     <NavigationRow
