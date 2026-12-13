@@ -1,8 +1,23 @@
+import { BOLT_ICON_PATH } from "@supaterm/shared/boltFace";
 import * as IconNodes from "@supaterm/icons/nodes";
 import type { IconNode } from "@supaterm/icons/nodes";
 import type { AndroidSymbol, SFSymbol, SymbolViewProps } from "expo-symbols";
 import { withUniwind } from "uniwind";
 import { NodeIcon } from "./NodeIcon";
+
+type SymbolIconMap = Partial<
+  Record<
+    | SFSymbol
+    | "git.pull-request.closed"
+    | "git.pull-request.draft"
+    | "git.commit"
+    | "git.issue"
+    | "file.diff"
+    | "supaterm.bolt"
+    | "robot",
+    IconNode
+  >
+>;
 
 const ANDROID_ICON_BY_SF_SYMBOL = {
   plusminus: IconNodes.Diff,
@@ -159,7 +174,7 @@ const ANDROID_ICON_BY_SF_SYMBOL = {
   "plus.bubble": IconNodes.MessageSquarePlus,
   "ellipsis.bubble": IconNodes.MessageSquareMore,
   robot: IconNodes.Bot,
-  scribble: IconNodes.ScribbleLoop,
+  "supaterm.bolt": BOLT_ICON_PATH,
   "text.word.spacing": IconNodes.TextSize,
   textformat: IconNodes.FontStyle,
   "textformat.size": IconNodes.FontStyle,
@@ -174,30 +189,8 @@ const ANDROID_ICON_BY_SF_SYMBOL = {
   xmark: IconNodes.X,
   "xmark.circle": IconNodes.CircleX,
   "xmark.circle.fill": IconNodes.CircleXFilled,
-} satisfies Partial<
-  Record<
-    | SFSymbol
-    | "git.pull-request.closed"
-    | "git.pull-request.draft"
-    | "git.commit"
-    | "git.issue"
-    | "file.diff"
-    | "robot",
-    IconNode
-  >
->;
-const SF_ICON_LOOKUP: Partial<
-  Record<
-    | SFSymbol
-    | "git.pull-request.closed"
-    | "git.pull-request.draft"
-    | "git.commit"
-    | "git.issue"
-    | "file.diff"
-    | "robot",
-    IconNode
-  >
-> = ANDROID_ICON_BY_SF_SYMBOL;
+} satisfies SymbolIconMap;
+const SF_ICON_LOOKUP: SymbolIconMap = ANDROID_ICON_BY_SF_SYMBOL;
 
 const ANDROID_ICON_BY_MATERIAL_NAME = {
   bolt: IconNodes.Zap,

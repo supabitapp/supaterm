@@ -1,3 +1,4 @@
+import { BOLT_ICON_PATH } from "@supaterm/shared/boltFace";
 import * as IconNodes from "@supaterm/icons/nodes";
 import type { SFSymbol } from "expo-symbols";
 import { SymbolView as ExpoSymbolView } from "expo-symbols";
@@ -19,7 +20,7 @@ const CUSTOM_ICONS = {
   "git.commit": IconNodes.GitCommit,
   "git.issue": IconNodes.CircleDot,
   robot: IconNodes.Bot,
-  scribble: IconNodes.ScribbleLoop,
+  "supaterm.bolt": BOLT_ICON_PATH,
 };
 
 function AppSymbolView(props: AppSymbolViewProps) {

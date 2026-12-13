@@ -1,6 +1,7 @@
 import { TimelineRowCtx } from "./timelineRowContext";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
 import type { ToolActivityIcon } from "@supaterm/contracts";
+import { BOLT_ICON_PATH } from "@supaterm/shared/boltFace";
 import { toolActivityFaviconUrl } from "@supaterm/shared/favicon";
 import { getProjectFaviconCacheKey } from "@supaterm/shared/projectFavicon";
 import { use, useState, type ReactElement } from "react";
@@ -15,7 +16,7 @@ import {
   HammerIcon,
   ListChecksIcon,
   MessageCircleIcon,
-  ScribbleLoopIcon,
+  NodeIcon,
   SearchIcon,
   SmartphoneIcon,
   SquarePenIcon,
@@ -231,7 +232,7 @@ function WorkEntryIcon({ name, className }: { name: WorkEntryIconName; className
     case "bot":
       return <BotIcon className={className} aria-hidden />;
     case "thinking":
-      return <ScribbleLoopIcon className={className} aria-hidden />;
+      return <NodeIcon node={BOLT_ICON_PATH} className={className} />;
     case "browser":
     case "computer":
       return <BrowserAppIcon className={className} />;
