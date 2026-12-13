@@ -26,7 +26,7 @@ import {
 } from "../settings/pairingUrls";
 import { Button } from "../ui/button";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
-import { QRCodeSvg } from "../ui/qr-code";
+import { BrandQrCode } from "./BrandQrCode";
 import { RowIcon, WelcomeSection } from "./WelcomeSection";
 
 const mobileDownloadUrl = `${WEBSITE_URL}/download#mobile`;
@@ -80,13 +80,7 @@ export function WelcomePhone({
               tabIndex={-1}
               aria-hidden="true"
             >
-              <QRCodeSvg
-                value={mobileDownloadUrl}
-                variant="brand"
-                size={116}
-                marginSize={4}
-                title={downloadLabel}
-              />
+              <BrandQrCode value={mobileDownloadUrl} title={downloadLabel} />
             </a>
             <ol className="min-w-44 flex-1 list-decimal space-y-3 pl-4 text-sm text-muted-foreground">
               <li>
