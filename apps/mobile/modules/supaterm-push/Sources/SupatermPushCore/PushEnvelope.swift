@@ -19,11 +19,18 @@ struct PushRow: Decodable {
   let thread: String
   let project: String
   let status: String
+
+  init(from decoder: Decoder) throws {
+    var fields = try decoder.unkeyedContainer()
+    threadId = try fields.decode(String.self)
+    thread = try fields.decode(String.self)
+    project = try fields.decode(String.self)
+    status = try fields.decode(String.self)
+  }
 }
 
 struct PushAlert: Decodable {
-  let status: String?
-  let others: [PushRow]?
+  let rows: [PushRow]?
   let version: Int
   let expiresAt: Int
   let kind: String
@@ -92,25 +99,39 @@ struct PushEnvelope {
   let alert: PushAlert
   let metadata: [String: String]
 
-  enum Purpose { case display, tap, activity(String)
+  enum Purpose {
+    case display, tap, activity(String)
+
+    var size: Int {
+      if case .activity = self { return 508 }
+      return 2092
+    }
 
     var prefix: String {
       if case let .activity(channel) = self { return "supaterm-live-v2:\(channel):" }
       return "supaterm-push-v1:"
     }
 
+    private func validCount(_ count: Int?) -> Bool {
+      guard let count else { return false }
+      return (0 ... Int(Int32.max)).contains(count)
+    }
+
     func accepts(_ alert: PushAlert) -> Bool {
       switch self {
-      case .activity: return alert.kind == "update" && alert.expiresAt > Int(Date().timeIntervalSince1970)
+      case .activity:
+        return alert.kind == "update" && alert.expiresAt > Int(Date().timeIntervalSince1970) &&
+          alert.rows?.isEmpty == false && validCount(alert.working) && validCount(alert.waiting)
       case .display: return alert.expiresAt > Int(Date().timeIntervalSince1970) && Purpose.tap.accepts(alert)
       case .tap: return ["completed", "failed", "approval", "user_input", "test"].contains(alert.kind)
       }
-    } }
+    }
+  }
 
   init?(_ info: [AnyHashable: Any], purpose: Purpose = .display, lookup: (String) throws -> PushRecipient = PushRecipient.lookup) {
     guard let id = info["eventId"] as? String, id.utf8.count == 43,
           Data(pushEncoded: id)?.pushEncoded == id,
-          let text = info["ciphertext"] as? String, let raw = Data(pushEncoded: text), raw.count == 2092,
+          let text = info["ciphertext"] as? String, let raw = Data(pushEncoded: text), raw.count == purpose.size,
           let recipient = try? lookup(raw.prefix(16).pushEncoded),
           let box = try? AES.GCM.SealedBox(combined: raw.dropFirst(16)),
           let data = try? AES.GCM.open(

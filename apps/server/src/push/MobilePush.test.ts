@@ -437,7 +437,7 @@ it.effect.each([
           const alert = yield* Effect.promise(async () => decrypt(keys, await pushes()[0]!.json()));
           assert.strictEqual(alert.kind, "completed");
           assert.strictEqual(alert.threadId, threadId);
-          yield* TestClock.adjust("1 minute");
+          yield* TestClock.adjust("15 minutes");
           assert.strictEqual((yield* latestActivity).kind, "end");
         }
       }).pipe(

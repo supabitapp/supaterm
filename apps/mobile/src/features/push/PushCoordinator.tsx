@@ -120,9 +120,14 @@ function LiveActivity({ id, keyId }: { id: EnvironmentId; keyId: string }) {
         void primeActivity(id, keyId).catch(() => logDiagnostic("push.activity"));
       }
       if (working === null) return;
-      const idle = setTimeout(() => {
-        void refreshActivity(id, false, () => current).catch(() => logDiagnostic("push.activity"));
-      }, 75_000);
+      const idle = setTimeout(
+        () => {
+          void refreshActivity(id, false, () => current).catch(() =>
+            logDiagnostic("push.activity"),
+          );
+        },
+        15 * 60_000 + 15_000,
+      );
       return () => {
         current = false;
         clearTimeout(idle);

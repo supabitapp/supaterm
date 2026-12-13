@@ -4,6 +4,7 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -65,7 +66,7 @@ class PushService : ExpoFirebaseMessagingService() {
     require(!prefs.contains("seen.$eventId"))
     val kind = alert.getString("kind")
     if (channel != null) {
-      displayActivity(id, channel, alert, metadata, manager)
+      recordActivity(id, channel, alert, eventId, ciphertext)
       return
     }
     require(kind in setOf("completed", "failed", "approval", "user_input", "test"))
@@ -143,21 +144,6 @@ class PushService : ExpoFirebaseMessagingService() {
       .setVisibility(Notification.VISIBILITY_PRIVATE).build()
   }
 
-  private fun Notification.Builder.addThreadAction(
-    metadata: JSONObject,
-    status: String,
-    tap: PendingIntent
-  ) {
-    val action = when (status) {
-      "approval" -> "review"
-      "user_input" -> "answer"
-      else -> "open"
-    }
-    if (metadata.has(action)) {
-      addAction(Notification.Action.Builder(null, metadata.getString(action), tap).build())
-    }
-  }
-
   private fun updateSummary(
     manager: NotificationManager,
     id: String,
@@ -189,118 +175,37 @@ class PushService : ExpoFirebaseMessagingService() {
         .setVisibility(Notification.VISIBILITY_PRIVATE).build()
     )
   }
+}
 
-  private fun tapIntent(metadata: JSONObject, alert: JSONObject): PendingIntent {
-    val intent = requireNotNull(packageManager.getLaunchIntentForPackage(packageName))
-    if (alert.has("threadId")) {
-      val scheme = metadata.getString("scheme")
-      intent.action = Intent.ACTION_VIEW
-      intent.data = Uri.Builder().scheme(scheme).authority("threads")
-        .appendPath(
-          metadata.getString("environmentId")
-        ).appendPath(alert.getString("threadId")).build()
-    }
-    return PendingIntent.getActivity(
-      this,
-      0,
-      intent,
-      PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-    )
+internal fun Context.tapIntent(metadata: JSONObject, alert: JSONObject): PendingIntent {
+  val intent = requireNotNull(packageManager.getLaunchIntentForPackage(packageName))
+  if (alert.has("threadId")) {
+    val scheme = metadata.getString("scheme")
+    intent.action = Intent.ACTION_VIEW
+    intent.data = Uri.Builder().scheme(scheme).authority("threads")
+      .appendPath(
+        metadata.getString("environmentId")
+      ).appendPath(alert.getString("threadId")).build()
   }
+  return PendingIntent.getActivity(
+    this,
+    0,
+    intent,
+    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+  )
+}
 
-  private fun activityDetails(body: String, alert: JSONObject, metadata: JSONObject) = buildString {
-    append(body)
-    val rows = alert.optJSONArray("others") ?: return@buildString
-    for (index in 0 until rows.length()) {
-      val row = rows.getJSONObject(index)
-      val label = metadata.optString(row.getString("status"))
-      append("\n").append(row.getString("thread")).append(" · ").append(label)
-    }
+internal fun Notification.Builder.addThreadAction(
+  metadata: JSONObject,
+  status: String,
+  tap: PendingIntent
+) {
+  val action = when (status) {
+    "approval" -> "review"
+    "user_input" -> "answer"
+    else -> "open"
   }
-
-  private fun displayActivity(
-    id: String,
-    channel: String,
-    alert: JSONObject,
-    metadata: JSONObject,
-    manager: NotificationManager
-  ) {
-    if (Build.VERSION.SDK_INT < 26) return
-    synchronized(ActivityDismissed::class.java) {
-      val prefs = pushPrefs()
-      val revision = alert.getLong("revision")
-      if (prefs.getString("activity.$id", null) != channel ||
-        prefs.getLong("revision.$id", 0) >= revision
-      ) {
-        return@synchronized
-      }
-      val edit = prefs.edit().putLong("revision.$id", revision)
-      if (alert.getString("kind") == "end") {
-        edit.remove("dismissed.$id").commit()
-        manager.cancel(id, 1)
-        return@synchronized
-      }
-      require(alert.getString("kind") == "update")
-      val run = alert.getString("run")
-      check(edit.commit())
-      if (prefs.getString("dismissed.$id", null) == run) {
-        manager.cancel(id, 1)
-        return@synchronized
-      }
-      val waiting = alert.getInt("waiting")
-      val working = alert.getInt("working")
-      val name = "thread-activity"
-      manager.createNotificationChannel(
-        NotificationChannel(name, metadata.getString("live"), NotificationManager.IMPORTANCE_LOW)
-      )
-      val expiresAt = alert.getLong("expiresAt") * 1000
-      val dismiss = Intent(this, ActivityDismissed::class.java).apply {
-        data = Uri.Builder().scheme("activity").authority("dismiss")
-          .appendPath(revision.toString()).appendPath(id).build()
-        putExtra("expiresAt", expiresAt)
-        putExtra("revision", revision)
-        putExtra("run", run)
-        putExtra("channel", channel)
-      }
-      val status = alert.optString("status", if (waiting > 0) "waiting" else "working")
-      val body = listOf(
-        metadata.optString(status),
-        alert.getString("project"),
-        alert.getString("model"),
-        metadata.getString("working") + " " + working,
-        metadata.getString("waiting") + " " + waiting
-      ).filter {
-        it.isNotBlank()
-      }.joinToString(" · ")
-      val tap = tapIntent(metadata, alert)
-      val dismissAction = PendingIntent.getBroadcast(
-        this,
-        0,
-        dismiss,
-        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-      )
-      val builder = Notification.Builder(this, name)
-        .setSmallIcon(android.R.drawable.stat_notify_chat)
-        .setContentTitle(alert.getString("thread"))
-        .setContentText(body)
-        .setStyle(Notification.BigTextStyle().bigText(activityDetails(body, alert, metadata)))
-        .setVisibility(Notification.VISIBILITY_PRIVATE)
-        .setContentIntent(tap)
-        .setDeleteIntent(dismissAction)
-        .setOnlyAlertOnce(true).setOngoing(true)
-        .setTimeoutAfter(
-          (expiresAt - System.currentTimeMillis()).coerceAtLeast(1)
-        )
-      builder.addThreadAction(metadata, status, tap)
-      if (metadata.has("dismiss")) {
-        builder.addAction(
-          Notification.Action.Builder(null, metadata.getString("dismiss"), dismissAction).build()
-        )
-      }
-      if (Build.VERSION.SDK_INT >= 36 && waiting > 0 && manager.canPostPromotedNotifications()) {
-        builder.setRequestPromotedOngoing(true).setShortCriticalText(waiting.toString())
-      }
-      manager.notify(id, 1, builder.build())
-    }
+  if (metadata.has(action)) {
+    addAction(Notification.Action.Builder(null, metadata.getString(action), tap).build())
   }
 }

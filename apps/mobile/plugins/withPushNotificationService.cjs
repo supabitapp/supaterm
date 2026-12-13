@@ -162,6 +162,16 @@ function withExtension(config, widget) {
       const target = path.join(modConfig.modRequest.platformProjectRoot, targetName);
       fs.mkdirSync(target, { recursive: true });
       const sources = sourceFiles(modConfig.modRequest.projectRoot, widget);
+      if (widget) {
+        const mark =
+          config.extra?.appVariant === "preview"
+            ? "nightly/nightly-web-apple-touch-180.png"
+            : "prod/supaterm-black-web-apple-touch-180.png";
+        fs.copyFileSync(
+          path.join(modConfig.modRequest.projectRoot, "../../assets", mark),
+          path.join(target, "ActivityMark.png"),
+        );
+      }
       const names = new Set(sources.map((source) => source.name));
       for (const file of fs.readdirSync(target)) {
         if (file.endsWith(".swift") && !names.has(file)) fs.unlinkSync(path.join(target, file));
@@ -223,6 +233,12 @@ function withExtension(config, widget) {
       sourceFiles(modConfig.modRequest.projectRoot, widget),
       targetName,
     );
+    if (widget) {
+      const group = Object.keys(objects.PBXGroup).find(
+        (key) => unquote(objects.PBXGroup[key].path) === targetName,
+      );
+      project.addResourceFile("ActivityMark.png", { target: entry[0] }, group);
+    }
     const configurations =
       objects.XCConfigurationList[entry[1].buildConfigurationList].buildConfigurations;
     for (const reference of configurations) {

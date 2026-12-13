@@ -3,10 +3,14 @@ export interface Device {
   platform: Platform;
   token: string;
 }
+export type ActivityUpdate = { eventId: string; ciphertext: string };
 type Payload =
   | { challenge: string }
-  | { eventId: string; ciphertext: string }
-  | { eventId: string; ciphertext: string; phase: "update" | "end"; channel: string };
+  | ActivityUpdate
+  | ({ phase: "update" | "end"; channel: string } & (
+      | ActivityUpdate
+      | { updates: ActivityUpdate[]; more: boolean }
+    ));
 type Result = "accepted" | "unregistered" | "retry" | "invalid" | "unauthorized";
 export const deliveryStatus: Record<Result, number> = {
   accepted: 204,
@@ -220,7 +224,10 @@ export async function prepareDelivery(env: ProviderEnv, device: Device) {
           aps: {
             timestamp,
             event: data.phase,
-            "content-state": { eventId: data.eventId, ciphertext: data.ciphertext },
+            "content-state":
+              "updates" in data
+                ? { updates: data.updates, more: data.more }
+                : { eventId: data.eventId, ciphertext: data.ciphertext },
             ...(data.phase === "end"
               ? { "dismissal-date": timestamp - 1 }
               : { "stale-date": timestamp + 600 }),

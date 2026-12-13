@@ -52,17 +52,49 @@ export function sealActivity(
     : keys.key;
   const envelope = seal(
     { ...keys, key },
-    { ...snapshot, revision },
+    keyDerivation ? compactActivity(snapshot, expiresAt) : { ...snapshot, revision },
     expiresAt,
     purpose + ":" + channel + ":",
+    keyDerivation ? activitySize : 2048,
   );
   return { ...envelope, expiresAt: Math.min(now + 180, expiresAt), channel, phase: snapshot.kind };
 }
+const activitySize = 464;
+
+function compactActivity(snapshot: LiveSnapshot, expiresAt: number) {
+  if (snapshot.kind === "end") return snapshot;
+  const rows = [snapshot, ...snapshot.others];
+  const { kind, working, waiting } = snapshot;
+  for (const limit of [80, 48, 32, 24, 16, 12, 8]) {
+    const content = {
+      kind,
+      working,
+      waiting,
+      rows: rows.map((row) => [
+        row.threadId,
+        Array.from(row.thread).slice(0, limit).join(""),
+        Array.from(row.project)
+          .slice(0, Math.ceil(limit / 2))
+          .join(""),
+        row.status,
+      ]),
+    };
+    while (content.rows.length) {
+      if (Buffer.byteLength(JSON.stringify({ ...content, expiresAt, version: 1 })) <= activitySize)
+        return content;
+      if (limit !== 8) break;
+      content.rows.pop();
+    }
+  }
+  throw new Error("Activity row is too large");
+}
+
 function seal(
   keys: ReturnType<typeof pushKeys>,
   alert: { revision?: number; others?: readonly LiveRow[]; kind: string },
   expiresAt: number,
   purpose: string,
+  size = 2048,
 ) {
   const eventId = NodeCrypto.randomBytes(32).toString("base64url");
   const nonce = NodeCrypto.randomBytes(12);
@@ -70,12 +102,12 @@ function seal(
   cipher.setAAD(Buffer.from(purpose + eventId));
   const content = { ...alert, expiresAt, version: 1 };
   let json = Buffer.from(JSON.stringify(content));
-  while (json.length > 2048 && content.others?.length) {
+  while (json.length > size && content.others?.length) {
     content.others = content.others.slice(0, -1);
     json = Buffer.from(JSON.stringify(content));
   }
-  if (json.length > 2048) throw new Error("Push payload is too large");
-  const plaintext = Buffer.alloc(2048, 32);
+  if (json.length > size) throw new Error("Push payload is too large");
+  const plaintext = Buffer.alloc(size, 32);
   json.copy(plaintext);
   const ciphertext = Buffer.concat([
     keys.keyId,

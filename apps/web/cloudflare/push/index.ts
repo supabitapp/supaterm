@@ -4,6 +4,7 @@ import {
   prepareDelivery,
   deliveryStatus,
   digest,
+  type ActivityUpdate,
   type Device,
   type ProviderEnv,
 } from "./providers";
@@ -35,7 +36,10 @@ const challengeRetry = 60;
 const registrationLifetime = 90 * 86400;
 
 type Envelope = { eventId: string; ciphertext: string; expiresAt: number };
-type LiveTarget = { channel: string; token?: string };
+type LiveTarget = { channel: string } & (
+  | { token?: string; group?: never }
+  | { token: string; group: { until: number; update?: ActivityUpdate } }
+);
 type Operation =
   | { type: "register"; device: Device }
   | { type: "confirm"; challenge: string }
@@ -82,15 +86,20 @@ function parseOperation(path: string, body: Record<string, unknown>): Operation 
     case "/v1/revoke":
       if (isId(grant)) return { type: path === "/v1/grant" ? "grant" : "revoke", grant };
       return;
+    case "/v1/activity-group":
     case "/v1/activity": {
       if (!isId(grant)) return;
       const { channel, token } = body;
       if (channel === null) return { type: "activity", grant, target: null };
       if (!isId(channel)) return;
-      if (token === undefined) return { type: "activity", grant, target: { channel } };
-      if (typeof token === "string" && /^[a-fA-F0-9]{64,512}$/.test(token))
-        return { type: "activity", grant, target: { channel, token } };
-      return;
+      if (token === undefined && path === "/v1/activity")
+        return { type: "activity", grant, target: { channel } };
+      if (typeof token !== "string" || !/^[a-fA-F0-9]{64,512}$/.test(token)) return;
+      const target =
+        path === "/v1/activity-group"
+          ? { channel, token, group: { until: nowSeconds() + 90 } }
+          : { channel, token };
+      return { type: "activity", grant, target };
     }
     case "/v1/remove":
       return { type: "remove" };
@@ -204,6 +213,7 @@ function nowSeconds() {
 
 export class PushInstallation {
   private readonly storage: PhoneStorage;
+  private lastGroupSend = 0;
   constructor(
     state: { storage: PhoneStorage },
     private readonly env: ProviderEnv,
@@ -225,7 +235,14 @@ export class PushInstallation {
   async alarm() {
     const { kv } = this.storage;
     if (!this.live("pending")) kv.delete("pending");
-    if (!this.live("registration")) this.retire();
+    const active = this.live("registration");
+    if (!active) this.retire();
+    else if (active.activities) {
+      for (const target of Object.values(active.activities)) {
+        if (target.group && target.group.until <= nowSeconds()) target.group = { until: 0 };
+      }
+      kv.put("registration", active);
+    }
     for (const bucket of ["history", "liveHistory"] as const) {
       const history = kv.get(bucket);
       if (!history) continue;
@@ -242,6 +259,9 @@ export class PushInstallation {
     const deadline = Math.min(
       kv.get("pending")?.expiresAt ?? Infinity,
       kv.get("registration")?.expiresAt ?? Infinity,
+      ...Object.values(kv.get("registration")?.activities ?? {}).map(
+        (target) => target.group?.until || Infinity,
+      ),
       ...histories.flatMap((history) =>
         history
           ? [
@@ -352,6 +372,13 @@ export class PushInstallation {
         else {
           if ((active.device.platform === "ios") !== Boolean(op.target.token)) return status(400);
           active.activities ??= {};
+          const prior = active.activities[op.grant];
+          if (op.target.group) {
+            if (prior?.group && prior.channel === op.target.channel) op.target.group = prior.group;
+            for (const peer of Object.values(active.activities)) {
+              if (peer.group && peer.channel === op.target.channel) peer.token = op.target.token;
+            }
+          }
           active.activities[op.grant] = op.target;
         }
         break;
@@ -361,6 +388,7 @@ export class PushInstallation {
         break;
     }
     kv.put("registration", active);
+    if (op.type === "activity" && op.target?.group) await this.scheduleCleanup();
     return status(204);
   }
 
@@ -386,6 +414,39 @@ export class PushInstallation {
     return lease;
   }
 
+  private groupUpdate(
+    registration: Registration,
+    sender: string,
+    op: Extract<Operation, { type: "live" }>,
+  ) {
+    const targets = registration.activities!;
+    const target = targets[sender]!;
+    const now = nowSeconds();
+    if (op.phase === "end") {
+      target.group = { until: 0 };
+    } else {
+      target.group = {
+        until: now + 600,
+        update: { eventId: op.eventId, ciphertext: op.ciphertext },
+      };
+    }
+    this.storage.kv.put("registration", registration);
+    const peers = Object.values(targets)
+      .flatMap((peer) =>
+        peer.channel === op.channel && peer.group && peer.group.until > now ? [peer.group] : [],
+      )
+      .sort((a, b) => b.until - a.until);
+    const updates = peers.flatMap((peer) => peer.update ?? []);
+    if (!updates.length && peers.length) return null;
+    this.lastGroupSend = now;
+    return {
+      channel: op.channel,
+      phase: updates.length ? ("update" as const) : ("end" as const),
+      updates: updates.slice(0, 5),
+      more: updates.length > 5,
+    };
+  }
+
   private async send(sender: string, op: Extract<Operation, { type: "send" | "live" }>) {
     const active = this.live("registration");
     if (!active?.grants.includes(sender)) return status(403);
@@ -399,25 +460,40 @@ export class PushInstallation {
       target?.token ? { platform: "ios", token: target.token } : active.device,
     );
     if (!push) return status(503);
+    if (target?.group) {
+      if (op.ciphertext.length !== 678) return status(400);
+      while (this.lastGroupSend >= nowSeconds()) {
+        if (nowSeconds() + 1 >= providerDeadline) return status(409);
+        const delay = (this.lastGroupSend + 1) * 1000 - Date.now();
+        await new Promise((resolve) => setTimeout(resolve, delay));
+      }
+    }
     const current = this.live("registration");
     if (current?.generation !== active.generation || !current.grants.includes(sender))
       return status(403);
     const replaced = (registration: Registration) => {
       const next = registration.activities?.[sender];
-      return target && (next?.channel !== target.channel || next.token !== target.token);
+      return (
+        target &&
+        (next?.channel !== target.channel ||
+          next.token !== target.token ||
+          Boolean(next.group) !== Boolean(target.group))
+      );
     };
     if (replaced(current)) return status(409);
     const bucket = target ? "liveHistory" : "history";
     const key = sender + ":" + op.eventId;
     const lease = this.claim(sender, key, providerDeadline, bucket);
     if (lease instanceof Response) return lease;
+    const envelope = { eventId: op.eventId, ciphertext: op.ciphertext };
+    const payload =
+      op.type === "send"
+        ? envelope
+        : target?.group
+          ? this.groupUpdate(current, sender, op)
+          : { ...envelope, phase: op.phase, channel: op.channel };
     const [result] = await Promise.all([
-      push(
-        op.type === "live"
-          ? { eventId: op.eventId, ciphertext: op.ciphertext, phase: op.phase, channel: op.channel }
-          : { eventId: op.eventId, ciphertext: op.ciphertext },
-        providerDeadline,
-      ),
+      payload ? push(payload, providerDeadline) : ("accepted" as const),
       this.scheduleCleanup(),
     ]);
     const latest = this.live("registration");

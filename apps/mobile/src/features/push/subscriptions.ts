@@ -22,7 +22,7 @@ const Subscription = Schema.Union([
     ...credentials,
     tokenHash: Schema.String,
     renewedAt: Schema.Number,
-    actionLabels: Schema.optionalKey(Schema.Boolean),
+    activityLabels: Schema.optionalKey(Schema.Boolean),
     activityChannel: Schema.optionalKey(Schema.String),
   }),
   Schema.Struct({ phase: Schema.Literal("revoking"), ...Grant.fields, retiring }),

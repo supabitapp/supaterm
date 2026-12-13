@@ -2,22 +2,29 @@
 import ActivityKit
 import Foundation
 
+struct ActivityUpdate: Codable, Hashable {
+  let eventId: String
+  let ciphertext: String
+
+  var keyId: String? { Data(pushEncoded: ciphertext)?.prefix(16).pushEncoded }
+}
+
 struct PushActivity: ActivityAttributes {
   struct ContentState: Codable, Hashable {
-    let eventId: String
-    let ciphertext: String
+    let updates: [ActivityUpdate]?
+    let more: Bool?
   }
-  let keyId: String
   let channel: String
 }
 
 struct WidgetSnapshot: Codable {
   static let kind = "AgentActivity"
   let channel: String
-  let state: PushActivity.ContentState
+  let state: ActivityUpdate?
 
   var push: PushEnvelope? {
-    PushEnvelope(["eventId": state.eventId, "ciphertext": state.ciphertext], purpose: .activity(channel)) { id in
+    guard let state else { return nil }
+    return PushEnvelope(["eventId": state.eventId, "ciphertext": state.ciphertext], purpose: .activity(channel)) { id in
       let record = try ActivityRecord.lookup(id)
       guard record.snapshot.channel == channel else { throw CocoaError(.fileReadCorruptFile) }
       return record.recipient

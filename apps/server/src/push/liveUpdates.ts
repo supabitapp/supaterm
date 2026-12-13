@@ -101,7 +101,6 @@ export const makeLiveUpdates = Effect.fn("MobilePush.liveUpdates")(function* (
       string,
       {
         thread: OrchestrationV2ThreadShell;
-        working: boolean;
         status: LiveRow["status"];
         run: string;
         project: string;
@@ -121,7 +120,6 @@ export const makeLiveUpdates = Effect.fn("MobilePush.liveUpdates")(function* (
       if (existing) {
         if (activity === "waiting" && source.id === thread.id) existing.resultAt = "waiting";
         if (status !== "working") existing.status = status;
-        else existing.working = true;
         continue;
       }
       let title = titles.get(thread.projectId);
@@ -134,7 +132,6 @@ export const makeLiveUpdates = Effect.fn("MobilePush.liveUpdates")(function* (
       roots.set(thread.id, {
         thread,
         project: title,
-        working: status === "working",
         ...(activity === "waiting" ? { resultAt: "waiting" as const } : {}),
         status,
         run:
@@ -171,7 +168,7 @@ export const makeLiveUpdates = Effect.fn("MobilePush.liveUpdates")(function* (
             ? now + completionConfirmationMs
             : (prior.resultAt ?? completedAt + completionConfirmationMs);
       const confirming = now < resultAt;
-      const until = resultAt + 60_000;
+      const until = resultAt + 15 * 60_000;
       if (until - now < 3000) continue;
       const project = yield* projects.get(thread.projectId);
       if (Option.isNone(project) || project.value.archivedAt) continue;
@@ -183,7 +180,6 @@ export const makeLiveUpdates = Effect.fn("MobilePush.liveUpdates")(function* (
         resultAt,
         project: clip(project.value.title),
         status: confirming ? "working" : status,
-        working: confirming,
       });
     }
     tracked.clear();
@@ -203,7 +199,7 @@ export const makeLiveUpdates = Effect.fn("MobilePush.liveUpdates")(function* (
     });
     return {
       kind: "update",
-      working: entries.filter((entry) => entry.working).length,
+      working: entries.filter((entry) => entry.status === "working").length,
       waiting: waiting.length,
       ...row(hero),
       model: clip(hero.thread.modelSelection.model),

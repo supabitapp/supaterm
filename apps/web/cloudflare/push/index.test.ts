@@ -305,3 +305,49 @@ it("deduplicates Android ongoing updates separately and stops them when the devi
   expect((await call("live", update, sender)).status).toBe(410);
   expect((await call("send", event, sender)).status).toBe(204);
 });
+
+it("keeps one encrypted iOS card until the last environment ends", async () => {
+  const { call, enroll, outbound } = fixture();
+  const { installation, event } = await enroll();
+  const channel = "g".repeat(43);
+  const token = "d".repeat(64);
+  const payload = () => JSON.parse(String(outbound.mock.lastCall?.[1].body)).aps;
+  const send = async (letter: string, phase = "update") => {
+    const bearer = letter.repeat(43);
+    const grant = await scopedDigest("send", bearer);
+    expect((await call("grant", { installation, grant })).status).toBe(204);
+    const binding = { installation, grant, channel, token };
+    expect((await call("activity-group", binding)).status).toBe(204);
+    const data = {
+      ...event,
+      channel,
+      phase,
+      eventId: (phase === "end" ? "z" : letter).repeat(43),
+      ciphertext: letter.repeat(678),
+    };
+    vi.advanceTimersByTime(1100);
+    expect((await call("live", data, bearer)).status).toBe(204);
+    expect(String(outbound.mock.lastCall?.[1].body).length).toBeLessThan(4096);
+    return { eventId: data.eventId, ciphertext: data.ciphertext };
+  };
+  const a = await send("a");
+  const b = await send("b");
+  const c = await send("c");
+  expect(payload()["content-state"].updates).toEqual([c, b, a]);
+  const d = await send("d");
+  const e = await send("e");
+  const f = await send("f");
+  expect(payload()["content-state"]).toEqual({ updates: [f, e, d, c, b], more: true });
+  await send("d", "end");
+  expect(payload()["content-state"]).toEqual({ updates: [f, e, c, b, a], more: false });
+  await send("e", "end");
+  await send("f", "end");
+  await send("b", "end");
+  expect(payload().event).toBe("update");
+  expect(payload()["content-state"].updates).toEqual([c, a]);
+  await send("a", "end");
+  expect(payload()["content-state"].updates).toEqual([c]);
+  await send("c", "end");
+  expect(payload().event).toBe("end");
+  expect(payload()["dismissal-date"]).toBeLessThan(payload().timestamp);
+});
