@@ -1,4 +1,4 @@
-import { AuthSessionId, MobilePushError } from "@supaterm/contracts";
+import { AuthSessionId, MobilePushError, type MobilePushInput } from "@supaterm/contracts";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -8,6 +8,7 @@ import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 const StoredRegistration = Schema.Struct({
   sessionId: AuthSessionId,
   channel: Schema.optionalKey(Schema.String.check(Schema.isPattern(/^[A-Za-z0-9_-]{43}$/))),
+  keyDerivation: Schema.optionalKey(Schema.Literal("hkdf-sha256")),
   onlyWhenNeeded: Schema.optionalKey(Schema.Boolean),
   gateway: Schema.Literals(["production", "preview"]),
   installation: Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/)),
@@ -24,6 +25,10 @@ function same(a: Registration | undefined, b: Registration) {
   return (
     a?.installation === b.installation && a.gateway === b.gateway && a.publicKey === b.publicKey
   );
+}
+
+export function sameActivity(a: Registration | undefined, b: Registration) {
+  return same(a, b) && a?.channel === b.channel && a?.keyDerivation === b.keyDerivation;
 }
 
 export const makeRegistrations = Effect.gen(function* () {
@@ -78,9 +83,7 @@ export const makeRegistrations = Effect.gen(function* () {
       }
       return next.set(
         row.sessionId,
-        same(existingRow, row) && existingRow?.channel
-          ? { ...row, channel: existingRow.channel }
-          : row,
+        same(existingRow, row) && existingRow?.channel ? { ...existingRow, ...row } : row,
       );
     });
   const remove = (id: AuthSessionId, expected?: Registration) =>
@@ -94,18 +97,27 @@ export const makeRegistrations = Effect.gen(function* () {
     all,
     put,
     remove,
-    setChannel: (id: AuthSessionId, publicKey: string, channel: string | null, expected?: string) =>
+    setChannel: (
+      id: AuthSessionId,
+      { publicKey, channel, keyDerivation }: Extract<MobilePushInput, { action: "activity" }>,
+      expected?: Registration,
+    ) =>
       access((rows) => {
         const current = rows.get(id);
         if (
           !current ||
           current.publicKey !== publicKey ||
-          (expected && current.channel !== expected) ||
-          (current.channel ?? null) === channel
+          (expected && !sameActivity(current, expected)) ||
+          ((current.channel ?? null) === channel && current.keyDerivation === keyDerivation)
         )
           return rows;
-        const { channel: _old, ...registration } = current;
-        return new Map(rows).set(id, channel ? { ...registration, channel } : registration);
+        const { channel: _old, keyDerivation: _keyDerivation, ...registration } = current;
+        return new Map(rows).set(
+          id,
+          channel
+            ? { ...registration, channel, ...(keyDerivation ? { keyDerivation } : {}) }
+            : registration,
+        );
       }),
     removeIfCurrent: (row: Registration) => remove(row.sessionId, row),
     isCurrent: (row: Registration) => Effect.map(all, (rows) => same(rows.get(row.sessionId), row)),

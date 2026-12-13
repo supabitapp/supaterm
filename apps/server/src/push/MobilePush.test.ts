@@ -122,6 +122,7 @@ it.effect(
         action: "activity",
         publicKey: pushPublicKey(phone),
         channel,
+        keyDerivation: "hkdf-sha256",
       });
       yield* bind;
       yield* TestClock.adjust("3 seconds");
@@ -132,6 +133,40 @@ it.effect(
       assert.strictEqual(snapshot.channel, channel);
       assert.strictEqual(snapshot.phase, "end");
       assert.notStrictEqual(snapshot.ciphertext, body.ciphertext);
+      const live = Buffer.from(snapshot.ciphertext, "base64url");
+      const decrypted = yield* Effect.promise(async () => {
+        const secret = await crypto.subtle.importKey(
+          "raw",
+          new Uint8Array(keys.key),
+          "HKDF",
+          false,
+          ["deriveKey"],
+        );
+        const liveKey = await crypto.subtle.deriveKey(
+          {
+            name: "HKDF",
+            hash: "SHA-256",
+            salt: new TextEncoder().encode(channel),
+            info: new TextEncoder().encode("supaterm-live-v2"),
+          },
+          secret,
+          { name: "AES-GCM", length: 256 },
+          false,
+          ["decrypt"],
+        );
+        return crypto.subtle.decrypt(
+          {
+            name: "AES-GCM",
+            iv: live.subarray(16, 28),
+            additionalData: new TextEncoder().encode(
+              "supaterm-live-v2:" + channel + ":" + snapshot.eventId,
+            ),
+          },
+          liveKey,
+          live.subarray(28),
+        );
+      });
+      assert.include(new TextDecoder().decode(decrypted), '"kind":"end"');
       yield* bind;
       yield* TestClock.adjust("7 seconds");
       assert.strictEqual(sent.length, 2);

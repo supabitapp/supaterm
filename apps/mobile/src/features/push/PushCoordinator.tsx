@@ -177,7 +177,9 @@ function RefreshRegistration({ id }: { id: EnvironmentId }) {
   const preferences = useAtomValue(pushPreferences);
   const supported = useAtomValue(
     serverEnvironment.configValueAtom(id),
-    (config) => config?.mobilePushActivity === true,
+    (config) =>
+      config?.mobilePushActivity === true &&
+      (Platform.OS !== "ios" || config.mobilePushActivityKeyDerivation === "hkdf-sha256"),
   );
   const keyId = useAtomValue(activePushHosts, (hosts) => hosts.get(id));
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- apply device preferences to each newly connected host

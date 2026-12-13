@@ -39,17 +39,22 @@ export function sealActivity(
   snapshot: LiveSnapshot,
   channel: string,
   revision: number,
+  keyDerivation?: "hkdf-sha256",
 ) {
   const now = Math.floor(revision / 1000);
   const expiresAt =
     snapshot.kind === "update" && !snapshot.working && !snapshot.waiting && snapshot.resultUntil
       ? Math.ceil(snapshot.resultUntil / 1000) + 15
       : now + 600;
+  const purpose = keyDerivation ? "supaterm-live-v2" : "supaterm-live-v1";
+  const key = keyDerivation
+    ? new Uint8Array(NodeCrypto.hkdfSync("sha256", keys.key, channel, purpose, 32))
+    : keys.key;
   const envelope = seal(
-    keys,
+    { ...keys, key },
     { ...snapshot, revision },
     expiresAt,
-    "supaterm-live-v1:" + channel + ":",
+    purpose + ":" + channel + ":",
   );
   return { ...envelope, expiresAt: Math.min(now + 180, expiresAt), channel, phase: snapshot.kind };
 }

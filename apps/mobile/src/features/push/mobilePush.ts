@@ -428,6 +428,7 @@ export const refreshActivity = (id: EnvironmentId, working: boolean, current: ()
         action: "activity",
         publicKey: pushPublicKey(decodeBase64(record.secret)),
         channel,
+        ...(Platform.OS === "ios" ? { keyDerivation: "hkdf-sha256" as const } : {}),
       });
       return "bound" as const;
     } catch (cause) {

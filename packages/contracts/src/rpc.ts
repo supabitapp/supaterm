@@ -785,6 +785,7 @@ export const MobilePushInput = Schema.Union([
     action: Schema.Literal("activity"),
     publicKey: PushPublicKey,
     channel: Schema.NullOr(PushPublicKey),
+    keyDerivation: Schema.optionalKey(Schema.Literal("hkdf-sha256")),
   }),
   Schema.Struct({ action: Schema.Literal("disable") }),
   Schema.Struct({ action: Schema.Literal("test") }),

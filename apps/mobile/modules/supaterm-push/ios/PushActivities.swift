@@ -10,13 +10,14 @@ final class PushActivities {
 
   private func publish(_ card: Card) {
     let id = card.attributes.keyId
-    let snapshot = WidgetSnapshot(channel: card.attributes.channel, state: card.content.state)
-    if card.activityState == .active && !snapshot.state.ciphertext.isEmpty {
-      if (try? WidgetSnapshot.lookup(id))?.state == snapshot.state { return }
-      try? snapshot.save(id)
+    guard let record = try? ActivityRecord.lookup(id),
+          record.snapshot.channel == card.attributes.channel else { return }
+    if card.activityState == .active {
+      guard record.snapshot.state != card.content.state else { return }
+      let snapshot = WidgetSnapshot(channel: card.attributes.channel, state: card.content.state)
+      try? ActivityRecord(recipient: record.recipient, snapshot: snapshot).save(id)
     } else {
-      if cards(id).contains(where: { $0.id != card.id && $0.activityState == .active }) { return }
-      try? WidgetSnapshot.delete(id)
+      try? ActivityRecord.delete(id)
     }
     WidgetCenter.shared.reloadTimelines(ofKind: WidgetSnapshot.kind)
   }
@@ -29,6 +30,7 @@ final class PushActivities {
     guard let card = Card.activities.first(where: { $0.id == cardId }),
           card.content.state.ciphertext.isEmpty else { return }
     await card.end(nil, dismissalPolicy: .immediate)
+    publish(card)
   }
 
   func finishPendingStarts() async {
@@ -42,6 +44,7 @@ final class PushActivities {
   }
 
   func endStale() async {
+    ActivityRecord.prune(keeping: Set(Card.activities.map { $0.attributes.channel }))
     for card in Card.activities {
       if card.activityState == .active && (card.content.staleDate ?? .distantFuture) > Date() {
         publish(card)
@@ -54,19 +57,31 @@ final class PushActivities {
     }
   }
 
-  func start(_ id: String, channel: String) throws -> [String: String]? {
+  private func prepareCard(_ id: String, channel: String) throws -> Card? {
     guard ActivityAuthorizationInfo().areActivitiesEnabled else { return nil }
-    let card: Card
-    if let current = cards(id).first(where: {
+    let current = cards(id).first {
       $0.activityState == .active && ($0.content.staleDate ?? .distantFuture) > Date()
-    }) {
-      card = current
-    } else {
-      guard UIApplication.shared.applicationState == .active else { return nil }
-      let content = ActivityContent(state: PushActivity.ContentState(eventId: "", ciphertext: ""),
-                                    staleDate: Date().addingTimeInterval(90))
-      card = try Card.request(attributes: PushActivity(keyId: id, channel: channel), content: content, pushType: .token)
     }
+    guard current != nil || UIApplication.shared.applicationState == .active else { return nil }
+    let attributes = current?.attributes ?? PushActivity(keyId: id, channel: channel)
+    let content = current?.content ?? ActivityContent(
+      state: PushActivity.ContentState(eventId: "", ciphertext: ""), staleDate: Date().addingTimeInterval(90)
+    )
+    if current == nil || observers[id]?.card != current?.id {
+      let recipient = try PushRecipient.lookup(id).forActivity(attributes.channel)
+      let snapshot = WidgetSnapshot(channel: attributes.channel, state: content.state)
+      try ActivityRecord(recipient: recipient, snapshot: snapshot).save(id)
+    }
+    do {
+      return try current ?? Card.request(attributes: attributes, content: content, pushType: .token)
+    } catch {
+      try? ActivityRecord.delete(id)
+      throw error
+    }
+  }
+
+  func start(_ id: String, channel: String) throws -> [String: String]? {
+    guard let card = try prepareCard(id, channel: channel) else { return nil }
     if observers[id]?.card != card.id {
       if card.content.state.ciphertext.isEmpty {
         Task {
@@ -103,7 +118,7 @@ final class PushActivities {
 
   func end(_ id: String) async {
     observers.removeValue(forKey: id)?.task.cancel()
-    try? WidgetSnapshot.delete(id)
+    try? ActivityRecord.delete(id)
     WidgetCenter.shared.reloadTimelines(ofKind: WidgetSnapshot.kind)
     for card in cards(id) { await card.end(nil, dismissalPolicy: .immediate) }
   }

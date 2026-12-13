@@ -39,6 +39,12 @@ struct PushRecipient: PushItem {
   static let service = "SupatermPush.v1"
   let key: Data
   let metadata: [String: String]
+
+  func forActivity(_ channel: String) -> Self {
+    let derived = HKDF<SHA256>.deriveKey(inputKeyMaterial: SymmetricKey(data: key), salt: Data(channel.utf8),
+                                         info: Data("supaterm-live-v2".utf8), outputByteCount: 32)
+    return Self(key: derived.withUnsafeBytes { Data($0) }, metadata: metadata)
+  }
 }
 
 protocol PushItem: Codable {
@@ -89,7 +95,7 @@ struct PushEnvelope {
   enum Purpose { case display, tap, activity(String)
 
     var prefix: String {
-      if case let .activity(channel) = self { return "supaterm-live-v1:\(channel):" }
+      if case let .activity(channel) = self { return "supaterm-live-v2:\(channel):" }
       return "supaterm-push-v1:"
     }
 

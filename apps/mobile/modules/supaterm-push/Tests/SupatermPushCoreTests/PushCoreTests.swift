@@ -11,23 +11,28 @@ final class PushCoreTests: XCTestCase {
     func open(_ info: [String: String], purpose: PushEnvelope.Purpose = .display) -> PushEnvelope? {
       PushEnvelope(info, purpose: purpose) { requested in
         XCTAssertEqual(requested, keyId.pushEncoded)
+        if case let .activity(channel) = purpose { return recipient.forActivity(channel) }
         return recipient
       }
     }
-    func envelope(expiresAt: Int, kind: String = "approval", prefix: String = "supaterm-push-v1:") throws -> [String: String] {
+    func envelope(expiresAt: Int, kind: String = "approval", prefix: String = "supaterm-push-v1:", encryptionKey: Data? = nil) throws -> [String: String] {
       let json = #"""
       {"version":1,"expiresAt":\#(expiresAt),"kind":"\#(kind)","thread":"Private",
        "others":[{"threadId":"other","thread":"Second","project":"Project","status":"failed"}]}
       """#
       var plaintext = Data(json.utf8)
       plaintext.append(Data(repeating: 32, count: 2048 - plaintext.count))
-      let sealed = try AES.GCM.seal(plaintext, using: SymmetricKey(data: key),
+      let sealed = try AES.GCM.seal(plaintext, using: SymmetricKey(data: encryptionKey ?? key),
                                     authenticating: Data((prefix + id).utf8))
       return ["eventId": id, "ciphertext": (keyId + (try XCTUnwrap(sealed.combined))).pushEncoded]
     }
     var valid = try envelope(expiresAt: Int(Date().timeIntervalSince1970) + 120)
     XCTAssertEqual(open(valid)?.alert.thread, "Private")
-    let activity = try envelope(expiresAt: Int(Date().timeIntervalSince1970) + 120, kind: "update", prefix: "supaterm-live-v1:card:")
+    let cardKey = recipient.forActivity("card").key
+    XCTAssertNotEqual(cardKey, key)
+    XCTAssertNotEqual(cardKey, recipient.forActivity("other").key)
+    let activity = try envelope(expiresAt: Int(Date().timeIntervalSince1970) + 120, kind: "update",
+                                prefix: "supaterm-live-v2:card:", encryptionKey: cardKey)
     let decoded = try XCTUnwrap(open(activity, purpose: .activity("card")))
     XCTAssertEqual(decoded.alert.thread, "Private")
     XCTAssertEqual(decoded.alert.others?.first?.status, "failed")

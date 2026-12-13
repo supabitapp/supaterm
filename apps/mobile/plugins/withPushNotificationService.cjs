@@ -131,9 +131,10 @@ function withExtension(config, widget) {
   const extensionBundleIdentifier = `${bundleIdentifier}.${widget ? "live-activity" : "notification-service"}`;
   const appKeychainGroup = `$(AppIdentifierPrefix)${bundleIdentifier}`;
   const sharedKeychainGroup = `$(AppIdentifierPrefix)${bundleIdentifier}.push`;
-  const extensionEntitlements = {
-    "keychain-access-groups": [sharedKeychainGroup],
-  };
+  const activityGroup = `group.${bundleIdentifier}`;
+  const extensionEntitlements = widget
+    ? { "com.apple.security.application-groups": [activityGroup] }
+    : { "keychain-access-groups": [sharedKeychainGroup] };
 
   config = withEasAppExtension(config, {
     targetName: targetName,
@@ -143,6 +144,7 @@ function withExtension(config, widget) {
   config = withInfoPlist(config, (modConfig) => {
     modConfig.modResults.SupatermPushKeychainGroup = sharedKeychainGroup;
     modConfig.modResults.NSSupportsLiveActivities = true;
+    if (widget) modConfig.modResults.SupatermActivityGroup = activityGroup;
     return modConfig;
   });
   config = withEntitlementsPlist(config, (modConfig) => {
@@ -177,7 +179,9 @@ function withExtension(config, widget) {
           CFBundlePackageType: "$(PRODUCT_BUNDLE_PACKAGE_TYPE)",
           CFBundleShortVersionString: "$(MARKETING_VERSION)",
           CFBundleVersion: "$(CURRENT_PROJECT_VERSION)",
-          SupatermPushKeychainGroup: sharedKeychainGroup,
+          ...(widget
+            ? { SupatermActivityGroup: activityGroup }
+            : { SupatermPushKeychainGroup: sharedKeychainGroup }),
           NSExtension: widget
             ? { NSExtensionPointIdentifier: "com.apple.widgetkit-extension" }
             : {

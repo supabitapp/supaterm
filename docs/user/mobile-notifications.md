@@ -16,7 +16,7 @@ Turn on **Only when a thread needs you** to skip successful runs and keep approv
 
 Live updates show one lock screen card per environment. Requests come first, followed by running threads and up to a minute of recent results. You can keep alerts without enabling cards.
 
-- On iPhone, enable **Live Activities**. Start a run on your phone or open Supaterm during a run. Add the **Agent activity** widget to your Home Screen or Lock Screen. It shows the last status the app saw and can lag behind the card.
+- On iPhone, enable **Live Activities**. If alerts arrive but cards never appear, update Supaterm on both the phone and the host. Start a run on your phone or open Supaterm during a run. Add the **Agent activity** widget to your Home Screen or Lock Screen. It shows the last status the app saw and can lag behind the card.
 - On Android 8 and later, enable **Ongoing agent activity**. Cards can start in the background. On Android 16 and later, the switch is called **Agent Live Updates**. If the status chip is missing while a thread needs you, check **Live Update settings**.
 - To keep silent progress only on Android, leave **Live activity** on and disable **Thread notifications** in Android’s notification settings for Supaterm.
 

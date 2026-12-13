@@ -22,7 +22,7 @@ import * as Equal from "effect/Equal";
 import { ProjectStoreV2 } from "../orchestration-v2/ProjectStore.ts";
 import { ProjectionStoreV2 } from "../orchestration-v2/ProjectionStore.ts";
 import { type LiveRow, type LiveSnapshot, postAlert, sealActivity } from "./delivery.ts";
-import type { makeRegistrations, Registration } from "./registrations.ts";
+import { type makeRegistrations, type Registration, sameActivity } from "./registrations.ts";
 
 export const completionConfirmationMs = 5_000;
 const heartbeat = 300_000;
@@ -85,7 +85,7 @@ export const makeLiveUpdates = Effect.fn("MobilePush.liveUpdates")(function* (
   const last = new Map<
     AuthSessionId,
     {
-      channel: string;
+      registration: Registration;
       state: LiveSnapshot;
       nextAt: number;
       retryDelay: number;
@@ -214,7 +214,8 @@ export const makeLiveUpdates = Effect.fn("MobilePush.liveUpdates")(function* (
   });
   const sync = Effect.fn("MobilePush.syncLive")(function* () {
     const rows = yield* registrations.all;
-    for (const [id, sent] of last) if (rows.get(id)?.channel !== sent.channel) last.delete(id);
+    for (const [id, sent] of last)
+      if (!sameActivity(rows.get(id), sent.registration)) last.delete(id);
     if (!rows.values().some((row) => row.channel)) {
       tracked.clear();
       return;
@@ -245,17 +246,21 @@ export const makeLiveUpdates = Effect.fn("MobilePush.liveUpdates")(function* (
           last.delete(sessionId);
           if (
             !(yield* authorized(row)) ||
-            (yield* registrations.all).get(sessionId)?.channel !== channel
+            !sameActivity((yield* registrations.all).get(sessionId), row)
           )
             return;
           const keys = pushKeys(secret, row.publicKey, row.installation);
-          const envelope = sealActivity(keys, state, channel, now);
+          const envelope = sealActivity(keys, state, channel, now, row.keyDerivation);
           const status = yield* Effect.tryPromise({
             try: (signal) => postAlert(fetch, row, keys.sender, envelope, signal),
             catch: () => new MobilePushError({ reason: "delivery_failed" }),
           }).pipe(Effect.orElseSucceed(() => 503));
           if (status === 410 || status === 403) {
-            yield* registrations.setChannel(sessionId, row.publicKey, null, channel);
+            yield* registrations.setChannel(
+              sessionId,
+              { action: "activity", publicKey: row.publicKey, channel: null },
+              row,
+            );
             return;
           }
           if (status !== 204)
@@ -271,7 +276,12 @@ export const makeLiveUpdates = Effect.fn("MobilePush.liveUpdates")(function* (
             status === 204 && state.kind === "update"
               ? Math.min(heartbeat, (state.resultUntil ?? Infinity) - now)
               : Infinity;
-          last.set(sessionId, { channel, state, nextAt: now + (retryDelay || repeat), retryDelay });
+          last.set(sessionId, {
+            registration: row,
+            state,
+            nextAt: now + (retryDelay || repeat),
+            retryDelay,
+          });
         }).pipe(Effect.catchCause(() => Effect.logWarning("Live activity recipient failed"))),
       { concurrency: 4, discard: true },
     );

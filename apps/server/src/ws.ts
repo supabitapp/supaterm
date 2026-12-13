@@ -2392,6 +2392,7 @@ export const layerWsRpc = (
             : { managedPolicy: serverSettings.managedPolicy }),
           mobilePush: true,
           mobilePushActivity: true,
+          mobilePushActivityKeyDerivation: "hkdf-sha256" as const,
           shellResumeCompletionMarker: true,
           shellSyncGeneration: shellSyncGeneration.id,
           shellThreadFamilies: true,
