@@ -478,6 +478,8 @@ jobs:
     if: ${{ !cancelled() && needs.changes.outputs.rust != 'false' }}
     runs-on: depot-ubuntu-24.04-8
     timeout-minutes: 10
+    env:
+      MBX_VERSION: "1.29.2"
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -497,11 +499,13 @@ jobs:
 
       - name: Cache Rust test builds
         uses: jdx/mr-boxington-action@3f106fb3da31d787c9c05b5b3fdb3f9b4ffca0b6 # v1.10.0
+        env:
+          CACHE_PREFIX: rust-tests-${{ runner.os }}-${{ runner.arch }}-${{ env.MBX_VERSION }}-${{ steps.rust.outputs.cachekey }}
         with:
-          version: "1.29.2"
+          version: ${{ env.MBX_VERSION }}
           github-cache-mode: objects
-          cache-key: rust-tests-${{ steps.rust.outputs.cachekey }}-${{ hashFiles('.cargo/config.toml', 'native/*/Cargo.*', 'native/*/build.rs', 'native/*/src/**', 'native/*/tests/**') }}
-          restore-keys: rust-tests-${{ steps.rust.outputs.cachekey }}-
+          cache-key: ${{ env.CACHE_PREFIX }}-${{ hashFiles('.cargo/config.toml', 'native/*/Cargo.*', 'native/*/build.rs', 'native/*/src/**', 'native/*/tests/**') }}
+          restore-keys: ${{ env.CACHE_PREFIX }}-
           save-on-pull-request: true
 
       - name: Test Rust crates
