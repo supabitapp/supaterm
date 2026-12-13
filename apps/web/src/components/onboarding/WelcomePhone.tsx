@@ -105,24 +105,6 @@ export function WelcomePhone({
               <li>
                 <PhonePairing environmentId={environmentId} config={config} scopes={scopes} />
               </li>
-              {config.mobilePush ? (
-                <li>
-                  <a
-                    href={`${WEBSITE_URL}/docs/mobile-notifications`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-foreground underline underline-offset-2"
-                  >
-                    <T>Get alerts and live updates (optional)</T>
-                  </a>
-                  <div>
-                    <T>
-                      In Supaterm on your phone, open Settings → Notifications and turn on Device
-                      notifications.
-                    </T>
-                  </div>
-                </li>
-              ) : null}
             </ol>
           </div>
         </CollapsiblePanel>

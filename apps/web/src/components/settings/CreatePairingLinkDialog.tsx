@@ -22,6 +22,7 @@ import { AUTH_SCOPE_OPTIONS } from "@supaterm/shared/authScopeOptions";
 import { QrCodeIcon, PlusIcon } from "@supaterm/icons";
 import { type RefObject, useEffect, useId, useRef, useState } from "react";
 
+import { WEBSITE_URL } from "~/branding";
 import { authEnvironment } from "~/state/auth";
 import { serverEnvironment } from "~/state/server";
 import { readEnvironmentScope } from "~/state/session";
@@ -107,6 +108,10 @@ export function CreatePairingLinkDialog({
     reportFailure: false,
   });
   const revoke = useAtomCommand(authEnvironment.revokePairingLink);
+  const supportsPush = useAtomValue(
+    serverEnvironment.configValueAtom(environmentId),
+    (config) => config?.mobilePush === true,
+  );
   const canPrepareRelay = useAtomValue(
     serverEnvironment.prepareRelay.permissionAtom(environmentId),
   );
@@ -337,6 +342,16 @@ export function CreatePairingLinkDialog({
                 <T>You can revoke this device’s access anytime in Authorized clients.</T>
               </p>
             )}
+            {supportsPush && selectedScopes.includes(AuthOrchestrationReadScope) ? (
+              <a
+                href={`${WEBSITE_URL}/docs/mobile-notifications`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-muted-foreground underline underline-offset-2 hover:text-foreground"
+              >
+                <T>How to set up mobile notifications</T>
+              </a>
+            ) : null}
           </div>
         </DialogPanel>
         <DialogFooter variant="bare">
