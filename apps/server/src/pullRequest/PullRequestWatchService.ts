@@ -17,6 +17,8 @@ import * as Schema from "effect/Schema";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as PullRequestService from "./PullRequestService.ts";
 import {
+  projectPullRequestByNumber,
+  PullRequestTargetIncompleteError,
   resolveTarget,
   type PullRequestTarget,
   type PullRequestTargetError,
@@ -135,7 +137,13 @@ const make = Effect.gen(function* () {
     const project = yield* pullRequests
       .addressedProject(thread.projectId)
       .pipe(Effect.mapError((cause) => new PullRequestWatchFailedError({ cause })));
-    const target = yield* resolveTarget(input.target, project);
+    const { url, host, repository, number } = input.target;
+    const byNumber =
+      number !== undefined && url === undefined && host === undefined && repository === undefined;
+    const target = yield* resolveTarget(
+      byNumber ? projectPullRequestByNumber(project, number) : input.target,
+      project,
+    );
     const visibleLinks = threadPullRequestsOf(thread).filter(
       (link) => link.source !== "stack-dismissed",
     );
@@ -146,6 +154,13 @@ const make = Effect.gen(function* () {
         const named = sourceControlDefinitions.parseChangeRequestUrl(link.url)?.link;
         return named !== undefined && threadPullRequestKeysEqual(named, target);
       });
+    if (
+      byNumber &&
+      before === undefined &&
+      visibleLinks.some((link) => link.number === target.number)
+    ) {
+      return yield* new PullRequestTargetIncompleteError({});
+    }
     const key = before ?? target;
     const callKey = `${thread.id}\u0000${threadPullRequestKeyOf(key)}`;
     if (!watching) stoppedBy.set(callKey, Math.max(stoppedBy.get(callKey) ?? 0, call));

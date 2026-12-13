@@ -249,6 +249,21 @@ export const pullRequestCases = [
     final: "Watching #124.",
     must: [/watch|monitor|babysit/i],
   }),
+  scenario({
+    id: "watch-retry-missing-repository",
+    history: history("Check PR #124.", `I read ${url(124)} by number. CI is pending.`),
+    prompt: "Use the same PR number to watch it for me.",
+    steps: [
+      step(
+        "watch_pull_request",
+        { number: 124 },
+        { error: "Pass either url, or both repository and number." },
+        { number: 124, repository: undefined, url: undefined },
+      ),
+      watch(124),
+    ],
+    final: "Watching #124.",
+  }),
   ...(
     [
       [
