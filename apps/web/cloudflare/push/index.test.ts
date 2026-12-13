@@ -274,7 +274,24 @@ it("binds encrypted activity updates to the owner's token without retiring ordin
   expect(outbound.mock.lastCall?.[0]).toContain(device.token);
 });
 
-it("limits Android ongoing updates separately and stops them when the device opts out", async () => {
+it("retries against the replacement when an old activity token expires in flight", async () => {
+  const { call, enroll, outbound } = fixture();
+  const { installation, grant, event } = await enroll();
+  const channel = "l".repeat(43);
+  const token = "f".repeat(64);
+  const replacement = "a".repeat(64);
+  const setup = { installation, grant, channel, token };
+  const update = { ...event, channel, phase: "update" };
+  expect((await call("activity", setup)).status).toBe(204);
+  outbound.mockImplementationOnce(async () => {
+    expect((await call("activity", { ...setup, token: replacement })).status).toBe(204);
+    return new Response(null, { status: 410 });
+  });
+  expect((await call("live", update, sender)).status).toBe(409);
+  expect((await call("live", update, sender)).status).toBe(204);
+  expect(outbound.mock.lastCall?.[0]).toContain(replacement);
+});
+it("deduplicates Android ongoing updates separately and stops them when the device opts out", async () => {
   const { call, enroll, outbound } = fixture();
   const { installation, grant, event } = await enroll({ platform: "android", token: sender });
   const channel = "l".repeat(43);

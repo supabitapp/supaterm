@@ -402,12 +402,11 @@ export class PushInstallation {
     const current = this.live("registration");
     if (current?.generation !== active.generation || !current.grants.includes(sender))
       return status(403);
-    const currentTarget = current.activities?.[sender];
-    if (
-      target &&
-      (currentTarget?.channel !== target.channel || currentTarget.token !== target.token)
-    )
-      return status(409);
+    const replaced = (registration: Registration) => {
+      const next = registration.activities?.[sender];
+      return target && (next?.channel !== target.channel || next.token !== target.token);
+    };
+    if (replaced(current)) return status(409);
     const bucket = target ? "liveHistory" : "history";
     const key = sender + ":" + op.eventId;
     const lease = this.claim(sender, key, providerDeadline, bucket);
@@ -423,14 +422,8 @@ export class PushInstallation {
     ]);
     const latest = this.live("registration");
     if (latest?.generation !== active.generation) return status(403);
-    if (result === "unregistered" && target?.token) {
-      if (latest.activities?.[sender]?.token === target.token) {
-        delete latest.activities[sender];
-        this.storage.kv.put("registration", latest);
-      }
-      return status(410);
-    }
-    if (result === "unregistered") {
+    const changed = replaced(latest);
+    if (result === "unregistered" && !target?.token) {
       this.retire();
       await this.scheduleCleanup();
     } else {
@@ -438,13 +431,19 @@ export class PushInstallation {
       const history = kv.get(bucket);
       const event = history?.events.find((entry) => entry.key === key && entry.expiresAt === lease);
       if (history && event) {
-        if (result === "accepted") {
+        if (result === "accepted" && !changed) {
           event.state = "accepted";
           event.expiresAt = op.expiresAt;
         } else history.events = history.events.filter((entry) => entry !== event);
         kv.put(bucket, history);
       }
     }
-    return status(latest.grants.includes(sender) ? deliveryStatus[result] : 403);
+    if (!latest.grants.includes(sender)) return status(403);
+    if (changed) return status(409);
+    if (result === "unregistered" && target?.token) {
+      delete latest.activities?.[sender];
+      this.storage.kv.put("registration", latest);
+    }
+    return status(deliveryStatus[result]);
   }
 }
