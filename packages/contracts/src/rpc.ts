@@ -781,6 +781,11 @@ const MobilePushRegistration = Schema.Struct({
 });
 export const MobilePushInput = Schema.Union([
   Schema.Struct({ action: Schema.Literal("enable"), ...MobilePushRegistration.fields }),
+  Schema.Struct({
+    action: Schema.Literal("activity"),
+    publicKey: PushPublicKey,
+    channel: Schema.NullOr(PushPublicKey),
+  }),
   Schema.Struct({ action: Schema.Literal("disable") }),
   Schema.Struct({ action: Schema.Literal("test") }),
   Schema.Struct({ action: Schema.Literal("status") }),

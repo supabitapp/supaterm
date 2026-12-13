@@ -2,17 +2,19 @@ import {
   AuthOrchestrationReadScope,
   type AuthSessionId,
   type MilestoneEvent,
+  type OrchestrationV2DomainEvent,
   MobilePushError,
   type MobilePushInput,
 } from "@supaterm/contracts";
 import { pushKeys, pushPublicKey } from "@supaterm/shared/mobilePush";
 import {
   monitorHoldsWakeCompletion,
+  isSnoozed,
   WORKING_EXIT_GRACE_MS,
 } from "@supaterm/shared/orchestrationV2PendingBackgroundWork";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
-import * as DateTime from "effect/DateTime";
+
 import * as Effect from "effect/Effect";
 import { FetchHttpClient } from "effect/http";
 import * as Layer from "effect/Layer";
@@ -21,8 +23,10 @@ import * as Stream from "effect/Stream";
 import { ServerSecretStore } from "../auth/ServerSecretStore.ts";
 import { SessionStore } from "../auth/SessionStore.ts";
 import { MilestoneHub } from "../milestones/MilestoneHub.ts";
+import { OrchestratorV2 } from "../orchestration-v2/Orchestrator.ts";
 import { ProjectStoreV2 } from "../orchestration-v2/ProjectStore.ts";
 import { ProjectionStoreV2 } from "../orchestration-v2/ProjectionStore.ts";
+import { listedThread, makeLiveUpdates } from "./liveUpdates.ts";
 import { type Alert, postAlert, sealAlert } from "./delivery.ts";
 import { makeRegistrations, type Registration } from "./registrations.ts";
 
@@ -44,7 +48,9 @@ export class MobilePush extends Context.Service<
   }
 >()("supaterm/push/MobilePush") {}
 
-const make = Effect.gen(function* () {
+const make = Effect.fn("MobilePush.make")(function* (
+  domainEvents: Stream.Stream<OrchestrationV2DomainEvent, unknown>,
+) {
   const fetch = yield* FetchHttpClient.Fetch;
   const secrets = yield* ServerSecretStore;
   const sessions = yield* SessionStore;
@@ -76,16 +82,50 @@ const make = Effect.gen(function* () {
     );
   });
 
+  const currentAlert = Effect.fn("MobilePush.currentAlert")(function* (event: MilestoneEvent) {
+    if (!event.threadId) return;
+    if (event.type === "thread.needs_input") {
+      const request = yield* projections.getRuntimeRequest(event.threadId, event.requestId);
+      if (request?.status !== "pending") return;
+    }
+    const source = yield* projections.getThreadShell(event.threadId);
+    if (!source || source.archivedAt || source.deletedAt) return;
+    const thread = yield* listedThread(projections, source);
+    if (!thread) return;
+    const now = yield* Clock.currentTimeMillis;
+    if (event.type === "thread.run_settled") {
+      if (thread.latestRunId !== null && thread.latestRunId !== event.runId) return;
+      if (
+        event.outcome === "completed" &&
+        (thread.activeRunId !== null ||
+          monitorHoldsWakeCompletion(thread) ||
+          isSnoozed(thread, now))
+      )
+        return;
+    } else if (
+      event.type === "thread.needs_input" &&
+      isSnoozed({ ...thread, pendingRuntimeRequest: source.pendingRuntimeRequest }, now)
+    )
+      return;
+    const project = yield* projects.get(thread.projectId);
+    if (Option.isNone(project) || project.value.archivedAt) return;
+    return { thread, project: project.value.title };
+  });
   const deliver = Effect.fn("MobilePush.deliver")(function* (
     registration: Registration,
     alert: Alert,
     expiresAt: number,
+    event?: MilestoneEvent,
   ) {
     const secret = yield* privateKey;
     const keys = pushKeys(secret, registration.publicKey, registration.installation);
     const envelope = sealAlert(keys, alert, expiresAt);
     for (const delay of [0, 2000, 10000, 30000]) {
-      if (delay) yield* Effect.sleep(delay);
+      if (delay) {
+        yield* Effect.sleep(delay);
+        if (event && !(yield* currentAlert(event).pipe(Effect.orElseSucceed(() => undefined))))
+          return false;
+      }
       if ((yield* Clock.currentTimeMillis) >= expiresAt * 1000) return false;
       if (!(yield* authorized(registration))) {
         yield* registrations.removeIfCurrent(registration);
@@ -112,6 +152,7 @@ const make = Effect.gen(function* () {
     return false;
   });
 
+  const wake = yield* makeLiveUpdates(domainEvents, registrations, privateKey, authorized);
   const configure: MobilePush["Service"]["configure"] = Effect.fn("MobilePush.configure")(
     function* (sessionId, input) {
       const secret = yield* privateKey;
@@ -130,6 +171,13 @@ const make = Effect.gen(function* () {
             publicKey,
             onlyWhenNeeded: input.onlyWhenNeeded === true,
           });
+          break;
+        }
+        case "activity": {
+          const rows = yield* registrations.setChannel(sessionId, input.publicKey, input.channel);
+          if (rows.get(sessionId)?.publicKey !== input.publicKey)
+            return yield* new MobilePushError({ reason: "not_enrolled" });
+          yield* wake;
           break;
         }
         case "disable":
@@ -175,38 +223,22 @@ const make = Effect.gen(function* () {
           yield* Effect.sleep(WORKING_EXIT_GRACE_MS);
         }
       } else if (event.type === "thread.needs_input") {
-        const request = yield* projections.getRuntimeRequest(event.threadId, event.requestId);
-        if (request?.status !== "pending") return;
         kind = event.kind;
       } else return;
-      const source = yield* projections.getThreadShell(event.threadId);
-      if (!source || source.archivedAt || source.deletedAt) return;
-      const thread = event.isSubagentChild
-        ? yield* projections.getThreadShell(source.lineage.rootThreadId)
-        : source;
-      if (!thread || thread.archivedAt || thread.deletedAt) return;
-      if (
-        event.type === "thread.run_settled" &&
-        kind === "completed" &&
-        ((thread.latestRunId !== null && thread.latestRunId !== event.runId) ||
-          thread.activeRunId !== null ||
-          monitorHoldsWakeCompletion(thread) ||
-          (thread.snoozedUntil && DateTime.toEpochMillis(thread.snoozedUntil) > now))
-      )
-        return;
-      const project = yield* projects.get(thread.projectId);
-      if (Option.isNone(project) || project.value.archivedAt) return;
+      const details = yield* currentAlert(event);
+      if (!details) return;
+      const { thread, project } = details;
       const alert = {
         kind,
         threadId: thread.id,
         thread: bounded(thread.title, 128),
-        project: bounded(project.value.title, 80),
+        project: bounded(project, 80),
         model: bounded(thread.modelSelection.model, 64),
       };
       yield* Effect.forEach(
         recipients.values().filter((row) => kind !== "completed" || !row.onlyWhenNeeded),
         (r) =>
-          deliver(r, alert, expiresAt).pipe(
+          deliver(r, alert, expiresAt, event).pipe(
             Effect.catchCause(() =>
               Effect.logWarning("Mobile push recipient failed", { gateway: r.gateway, kind }),
             ),
@@ -242,4 +274,8 @@ const make = Effect.gen(function* () {
   return MobilePush.of({ configure });
 });
 
-export const layer = Layer.effect(MobilePush, make);
+export const layerFromEvents = (events: Stream.Stream<OrchestrationV2DomainEvent, unknown>) =>
+  Layer.effect(MobilePush, make(events));
+export const layer = Layer.unwrap(
+  Effect.map(OrchestratorV2, (engine) => layerFromEvents(engine.streamDomainEvents)),
+);

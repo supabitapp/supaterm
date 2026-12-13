@@ -2,7 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import native from "@supaterm/mobile-push";
 import { useGT } from "gt-react-native";
 import { useEffect, useState } from "react";
-import { AppState, Linking } from "react-native";
+import { AppState, Linking, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ListActionRow } from "../../components/ui/ListActionRow";
 import { ListRowLayout } from "../../components/ui/ListRowLayout";
@@ -43,10 +43,10 @@ export function SettingsNotificationsRouteScreen() {
         .catch(() => setBlocked(true));
     if (enabled) check();
     const subscription = AppState.addEventListener("change", (state) => {
-      if (state === "active") check();
+      if (state === "active" && (enabled || blocked)) check();
     });
     return () => subscription.remove();
-  }, [enabled]);
+  }, [enabled, blocked]);
 
   async function run(action: "save" | "test", task: () => Promise<unknown>) {
     setBusy(action);
@@ -88,11 +88,13 @@ export function SettingsNotificationsRouteScreen() {
                   if (!granted) return;
                 }
                 await setPushPreferences({ enabled: value });
+                if (!value) setBlocked(false);
               })
             }
           />
           {blocked ? (
             <ListActionRow
+              disabled={disabled}
               label={gt`Open settings`}
               description={gt`Allow notifications in system settings.`}
               onPress={() => void run("save", () => Linking.openSettings())}
@@ -108,6 +110,16 @@ export function SettingsNotificationsRouteScreen() {
               void run("save", () => setPushPreferences({ onlyWhenNeeded: value }))
             }
           />
+          {Platform.OS !== "android" || Platform.Version >= 26 ? (
+            <SettingsSwitchRow
+              icon="terminal"
+              label={gt`Live activity`}
+              subtitle={gt`Show active threads on your lock screen. On iPhone, open the app while work is running to start tracking.`}
+              disabled={disabled || !enabled}
+              value={enabled && preferences?.live === true}
+              onValueChange={(live) => void run("save", () => setPushPreferences({ live }))}
+            />
+          ) : null}
         </SettingsSection>
         {enabled && !blocked ? (
           <SettingsSection>
@@ -122,6 +134,7 @@ export function SettingsNotificationsRouteScreen() {
               <ListRowLayout label={gt`Connect to an environment that supports notifications.`} />
             ) : missing.length ? (
               <ListActionRow
+                disabled={disabled}
                 label={gt`Retry setup`}
                 description={gt`Some environments are still connecting to notifications.`}
                 onPress={() =>

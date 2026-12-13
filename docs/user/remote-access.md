@@ -39,7 +39,9 @@ In a preview or production build, open **Settings → Notifications** and turn o
 
 Turn on **Only when a thread needs you** for approvals, questions, and failures. Successful runs stay quiet. The change reaches each environment when it connects. You won’t see a banner for a thread you’re viewing on this phone. Tap an alert to open its thread.
 
-The environment encrypts the thread name, project, and model for your phone. The delivery services see routing information and timing. Your phone can show decrypted details on its lock screen, subject to your preview settings. If iOS can’t decrypt an alert, it can still show a generic update.
+Turn on **Live activity** to follow work on the lock screen. Each environment has its own card showing a thread, project, model, and counts of running and waiting threads. Anyone who can see the screen may see those details. On iPhone, open the app while work is in progress to start the card. Android 8 and later can start it in the background. You can turn cards off and keep ordinary alerts.
+
+The environment encrypts the thread name, project, and model for your phone. The delivery services see routing information, timing, and when a live activity updates or ends. Your phone can show decrypted details on its lock screen, subject to your preview settings. If iOS can’t decrypt an alert, it can still show a generic update.
 
 Turn off **Device notifications** to stop alerts on this phone. If you’re offline, open the app again when connected to finish revoking delivery. Revoking the phone’s session on a host stops new sends from that environment. Notifications are best effort and the host needs to be running.
 

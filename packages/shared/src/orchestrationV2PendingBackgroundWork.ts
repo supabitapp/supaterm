@@ -11,6 +11,7 @@ import {
   isOrchestrationV2WorkActive,
   isOrchestrationV2RunInterruptible,
 } from "@supaterm/contracts";
+import * as DateTime from "effect/DateTime";
 import * as Predicate from "effect/Predicate";
 
 import { resolveSupatermMcpToolId } from "./supatermMcpToolPresentation.ts";
@@ -459,5 +460,43 @@ function pullRequestWatchTasks(
               : { awaited: true as const }),
           },
         ],
+  );
+}
+
+const epochMillis = (value: DateTime.Utc | null | undefined) =>
+  value == null ? null : DateTime.toEpochMillis(value);
+
+export function isSnoozed(
+  thread: Pick<
+    OrchestrationV2ThreadShell,
+    "snoozedUntil" | "snoozedAt" | "latestRunCompletedAt" | "status" | "pendingRuntimeRequest"
+  >,
+  nowMs: number,
+): boolean {
+  const snoozedUntilMs = epochMillis(thread.snoozedUntil);
+  if (snoozedUntilMs === null || snoozedUntilMs <= nowMs) return false;
+  const snoozedAtMs = epochMillis(thread.snoozedAt);
+  if (
+    thread.pendingRuntimeRequest !== null &&
+    (thread.pendingRuntimeRequest.kind !== "user_input" ||
+      snoozedAtMs === null ||
+      DateTime.toEpochMillis(thread.pendingRuntimeRequest.createdAt) > snoozedAtMs)
+  ) {
+    return false;
+  }
+  const completedAtMs = epochMillis(thread.latestRunCompletedAt);
+  const wokeOnError =
+    thread.status === "failed" &&
+    (snoozedAtMs === null || (completedAtMs !== null && completedAtMs > snoozedAtMs));
+
+  return !wokeOnError;
+}
+
+export function hasLiveActivity(thread: OrchestrationV2ThreadShell, now: number) {
+  return (
+    !thread.archivedAt &&
+    !thread.deletedAt &&
+    (thread.activeRunId !== null || thread.pendingRuntimeRequest !== null) &&
+    !isSnoozed(thread, now)
   );
 }

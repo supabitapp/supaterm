@@ -22,6 +22,8 @@ struct PushAlert: Decodable {
   let project: String?
   let thread: String?
   let model: String?
+  let waiting: Int?
+  let working: Int?
 }
 
 struct PushRecipient: Codable {
@@ -68,7 +70,20 @@ struct PushEnvelope {
   let alert: PushAlert
   let metadata: [String: String]
 
-  enum Purpose { case display, tap }
+  enum Purpose { case display, tap, activity(String)
+
+    var prefix: String {
+      if case let .activity(channel) = self { return "supaterm-live-v1:\(channel):" }
+      return "supaterm-push-v1:"
+    }
+
+    func accepts(_ alert: PushAlert) -> Bool {
+      switch self {
+      case .activity: return alert.kind == "update" && alert.expiresAt > Int(Date().timeIntervalSince1970)
+      case .display: return alert.expiresAt > Int(Date().timeIntervalSince1970) && Purpose.tap.accepts(alert)
+      case .tap: return ["completed", "failed", "approval", "user_input", "test"].contains(alert.kind)
+      }
+    } }
 
   init?(_ info: [AnyHashable: Any], purpose: Purpose = .display, lookup: (String) throws -> PushRecipient = PushRecipient.lookup) {
     guard let id = info["eventId"] as? String, id.utf8.count == 43,
@@ -77,11 +92,10 @@ struct PushEnvelope {
           let recipient = try? lookup(raw.prefix(16).pushEncoded),
           let box = try? AES.GCM.SealedBox(combined: raw.dropFirst(16)),
           let data = try? AES.GCM.open(
-            box, using: SymmetricKey(data: recipient.key), authenticating: Data("supaterm-push-v1:\(id)".utf8)
+            box, using: SymmetricKey(data: recipient.key), authenticating: Data((purpose.prefix + id).utf8)
           ),
           let decoded = try? JSONDecoder().decode(PushAlert.self, from: data),
-          decoded.version == 1, ["completed", "failed", "approval", "user_input", "test"].contains(decoded.kind),
-          purpose == .tap || decoded.expiresAt > Int(Date().timeIntervalSince1970) else { return nil }
+          decoded.version == 1, purpose.accepts(decoded) else { return nil }
     alert = decoded
     metadata = recipient.metadata
   }

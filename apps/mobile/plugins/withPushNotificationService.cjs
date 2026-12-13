@@ -14,16 +14,18 @@ const expoRequire = createRequire(require.resolve("expo/config-plugins"));
 const configRequire = createRequire(expoRequire.resolve("@expo/config-plugins"));
 const plist = configRequire("@expo/plist").default;
 
-const TARGET_NAME = "SupatermNotificationService";
 const MODULE_ROOT = "modules/supaterm-push";
 
-function sourceFiles(projectRoot) {
+function sourceFiles(projectRoot, widget) {
   const root = path.join(projectRoot, MODULE_ROOT);
   const core = path.join(root, "Sources/SupatermPushCore");
   return [
     {
-      name: "NotificationService.swift",
-      path: path.join(root, "extension/NotificationService.swift"),
+      name: widget ? "ActivityWidget.swift" : "NotificationService.swift",
+      path: path.join(
+        root,
+        widget ? "activity/ActivityWidget.swift" : "extension/NotificationService.swift",
+      ),
     },
     ...fs
       .readdirSync(core)
@@ -35,13 +37,13 @@ function sourceFiles(projectRoot) {
 
 const unquote = (value) => value?.replaceAll('"', "");
 
-function findGroup(project) {
+function findGroup(project, targetName) {
   const groups = project.hash.project.objects.PBXGroup;
   const entry = Object.entries(groups).find(
-    ([id, group]) => !id.endsWith("_comment") && unquote(group.path) === TARGET_NAME,
+    ([id, group]) => !id.endsWith("_comment") && unquote(group.path) === targetName,
   );
   if (entry) return entry[1];
-  const added = project.addPbxGroup([], TARGET_NAME, TARGET_NAME);
+  const added = project.addPbxGroup([], targetName, targetName);
   project.addToPbxGroup(added.uuid, project.getFirstProject().firstProject.mainGroup);
   return added.pbxGroup;
 }
@@ -60,9 +62,9 @@ function addGroupFile(project, group, name) {
   group.children.push({ value: id, comment: name });
 }
 
-function reconcileSources(project, targetId, sources) {
+function reconcileSources(project, targetId, sources, targetName) {
   const objects = project.hash.project.objects;
-  const group = findGroup(project);
+  const group = findGroup(project, targetName);
   const names = sources.map((source) => source.name);
   // Info.plist and the entitlements are build-setting paths and need no reference. A reference
   // would also be picked up by other extension plugins, whose `addFile` reuses any same-path file.
@@ -103,7 +105,9 @@ function withEasAppExtension(config, extension) {
   const build = eas.build ?? {};
   const experimental = build.experimental ?? {};
   const ios = experimental.ios ?? {};
-  const appExtensions = (ios.appExtensions ?? []).filter((item) => item.targetName !== TARGET_NAME);
+  const appExtensions = (ios.appExtensions ?? []).filter(
+    (item) => item.targetName !== extension.targetName,
+  );
   config.extra = {
     ...config.extra,
     eas: {
@@ -120,10 +124,11 @@ function withEasAppExtension(config, extension) {
   return config;
 }
 
-module.exports = function withPushNotificationService(config) {
+function withExtension(config, widget) {
+  const targetName = widget ? "SupatermLiveActivity" : "SupatermNotificationService";
   const bundleIdentifier = config.ios?.bundleIdentifier;
   if (!bundleIdentifier) throw new Error("withPushNotificationService needs ios.bundleIdentifier.");
-  const extensionBundleIdentifier = `${bundleIdentifier}.notification-service`;
+  const extensionBundleIdentifier = `${bundleIdentifier}.${widget ? "live-activity" : "notification-service"}`;
   const appKeychainGroup = `$(AppIdentifierPrefix)${bundleIdentifier}`;
   const sharedKeychainGroup = `$(AppIdentifierPrefix)${bundleIdentifier}.push`;
   const extensionEntitlements = {
@@ -131,12 +136,13 @@ module.exports = function withPushNotificationService(config) {
   };
 
   config = withEasAppExtension(config, {
-    targetName: TARGET_NAME,
+    targetName: targetName,
     bundleIdentifier: extensionBundleIdentifier,
     entitlements: extensionEntitlements,
   });
   config = withInfoPlist(config, (modConfig) => {
     modConfig.modResults.SupatermPushKeychainGroup = sharedKeychainGroup;
+    modConfig.modResults.NSSupportsLiveActivities = true;
     return modConfig;
   });
   config = withEntitlementsPlist(config, (modConfig) => {
@@ -151,9 +157,9 @@ module.exports = function withPushNotificationService(config) {
   config = withDangerousMod(config, [
     "ios",
     (modConfig) => {
-      const target = path.join(modConfig.modRequest.platformProjectRoot, TARGET_NAME);
+      const target = path.join(modConfig.modRequest.platformProjectRoot, targetName);
       fs.mkdirSync(target, { recursive: true });
-      const sources = sourceFiles(modConfig.modRequest.projectRoot);
+      const sources = sourceFiles(modConfig.modRequest.projectRoot, widget);
       const names = new Set(sources.map((source) => source.name));
       for (const file of fs.readdirSync(target)) {
         if (file.endsWith(".swift") && !names.has(file)) fs.unlinkSync(path.join(target, file));
@@ -172,14 +178,16 @@ module.exports = function withPushNotificationService(config) {
           CFBundleShortVersionString: "$(MARKETING_VERSION)",
           CFBundleVersion: "$(CURRENT_PROJECT_VERSION)",
           SupatermPushKeychainGroup: sharedKeychainGroup,
-          NSExtension: {
-            NSExtensionPointIdentifier: "com.apple.usernotifications.service",
-            NSExtensionPrincipalClass: "$(PRODUCT_MODULE_NAME).NotificationService",
-          },
+          NSExtension: widget
+            ? { NSExtensionPointIdentifier: "com.apple.widgetkit-extension" }
+            : {
+                NSExtensionPointIdentifier: "com.apple.usernotifications.service",
+                NSExtensionPrincipalClass: "$(PRODUCT_MODULE_NAME).NotificationService",
+              },
         }),
       );
       fs.writeFileSync(
-        path.join(target, `${TARGET_NAME}.entitlements`),
+        path.join(target, `${targetName}.entitlements`),
         plist.build(extensionEntitlements),
       );
       return modConfig;
@@ -189,13 +197,13 @@ module.exports = function withPushNotificationService(config) {
     const project = modConfig.modResults;
     const objects = project.hash.project.objects;
     let entry = Object.entries(objects.PBXNativeTarget).find(
-      ([id, target]) => !id.endsWith("_comment") && unquote(target.name) === TARGET_NAME,
+      ([id, target]) => !id.endsWith("_comment") && unquote(target.name) === targetName,
     );
     if (!entry) {
       const target = project.addTarget(
-        TARGET_NAME,
+        targetName,
         "app_extension",
-        TARGET_NAME,
+        targetName,
         extensionBundleIdentifier,
       );
       project.addBuildPhase([], "PBXFrameworksBuildPhase", "Frameworks", target.uuid);
@@ -205,22 +213,27 @@ module.exports = function withPushNotificationService(config) {
       project.addTargetDependency(project.getFirstTarget().uuid, [target.uuid]);
       entry = [target.uuid, target.pbxNativeTarget];
     }
-    reconcileSources(project, entry[0], sourceFiles(modConfig.modRequest.projectRoot));
+    reconcileSources(
+      project,
+      entry[0],
+      sourceFiles(modConfig.modRequest.projectRoot, widget),
+      targetName,
+    );
     const configurations =
       objects.XCConfigurationList[entry[1].buildConfigurationList].buildConfigurations;
     for (const reference of configurations) {
       Object.assign(objects.XCBuildConfiguration[reference.value].buildSettings, {
         APPLICATION_EXTENSION_API_ONLY: "YES",
         CODE_SIGN_STYLE: "Automatic",
-        CODE_SIGN_ENTITLEMENTS: `"${TARGET_NAME}/${TARGET_NAME}.entitlements"`,
+        CODE_SIGN_ENTITLEMENTS: `"${targetName}/${targetName}.entitlements"`,
         CURRENT_PROJECT_VERSION: `"${modConfig.ios?.buildNumber ?? "1"}"`,
         DEVELOPMENT_TEAM: modConfig.ios?.appleTeamId,
         GENERATE_INFOPLIST_FILE: "NO",
-        INFOPLIST_FILE: `"${TARGET_NAME}/Info.plist"`,
+        INFOPLIST_FILE: `"${targetName}/Info.plist"`,
         IPHONEOS_DEPLOYMENT_TARGET: "18.0",
         MARKETING_VERSION: `"${modConfig.version}"`,
         PRODUCT_BUNDLE_IDENTIFIER: `"${extensionBundleIdentifier}"`,
-        PRODUCT_NAME: `"${TARGET_NAME}"`,
+        PRODUCT_NAME: `"${targetName}"`,
         SKIP_INSTALL: "YES",
         SWIFT_VERSION: "5.0",
         TARGETED_DEVICE_FAMILY: '"1,2"',
@@ -228,4 +241,7 @@ module.exports = function withPushNotificationService(config) {
     }
     return modConfig;
   });
+}
+module.exports = function withPushNotificationService(config) {
+  return withExtension(withExtension(config, false), true);
 };

@@ -12,11 +12,46 @@ export type Alert =
       readonly model: string;
     };
 
+export type LiveSnapshot =
+  | { kind: "end" }
+  | {
+      kind: "update";
+      working: number;
+      waiting: number;
+      thread: string;
+      threadId: string;
+      project: string;
+      model: string;
+      run: string;
+    };
 export function sealAlert(keys: ReturnType<typeof pushKeys>, alert: Alert, expiresAt: number) {
+  return seal(keys, alert, expiresAt, "supaterm-push-v1:");
+}
+export function sealActivity(
+  keys: ReturnType<typeof pushKeys>,
+  snapshot: LiveSnapshot,
+  channel: string,
+  revision: number,
+) {
+  const now = Math.floor(revision / 1000);
+  const envelope = seal(
+    keys,
+    { ...snapshot, revision },
+    now + 600,
+    "supaterm-live-v1:" + channel + ":",
+  );
+  return { ...envelope, expiresAt: now + 180, channel, phase: snapshot.kind };
+}
+function seal(
+  keys: ReturnType<typeof pushKeys>,
+  alert: object,
+  expiresAt: number,
+  purpose: string,
+) {
   const eventId = NodeCrypto.randomBytes(32).toString("base64url");
   const nonce = NodeCrypto.randomBytes(12);
   const cipher = NodeCrypto.createCipheriv("aes-256-gcm", keys.key, nonce);
-  cipher.setAAD(Buffer.from("supaterm-push-v1:" + eventId));
+  cipher.setAAD(Buffer.from(purpose + eventId));
   const json = Buffer.from(JSON.stringify({ ...alert, expiresAt, version: 1 }));
   if (json.length > 2048) throw new Error("Push payload is too large");
   const plaintext = Buffer.alloc(2048, 32);
@@ -38,13 +73,16 @@ export async function postAlert(
   envelope: ReturnType<typeof sealAlert>,
   signal: AbortSignal,
 ) {
-  const response = await fetch(pushGateways[target.gateway] + "/v1/send", {
-    method: "POST",
-    headers: { Authorization: "Bearer " + sender, "Content-Type": "application/json" },
-    body: JSON.stringify({ installation: target.installation, ...envelope }),
-    signal: AbortSignal.any([signal, AbortSignal.timeout(12_000)]),
-    redirect: "error",
-  });
+  const response = await fetch(
+    pushGateways[target.gateway] + ("phase" in envelope ? "/v1/live" : "/v1/send"),
+    {
+      method: "POST",
+      headers: { Authorization: "Bearer " + sender, "Content-Type": "application/json" },
+      body: JSON.stringify({ installation: target.installation, ...envelope }),
+      signal: AbortSignal.any([signal, AbortSignal.timeout(12_000)]),
+      redirect: "error",
+    },
+  );
   await response.body?.cancel();
   return response.status;
 }

@@ -66,12 +66,21 @@ public final class SupatermPushSubscriber: ExpoAppDelegateSubscriber, UNUserNoti
 public final class SupatermPushModule: Module {
   public func definition() -> ModuleDefinition {
     Name("SupatermPush")
-    Events("onChallenge", "onToken", "onTap")
+    Events("onChallenge", "onToken", "onTap", "onActivityToken")
+    AsyncFunction("startActivity") { (id: String, channel: String) async throws -> [String: String]? in
+      try await PushActivities.shared.start(id, channel: channel)
+    }
+    AsyncFunction("setActivity") { (id: String, channel: String?) async in
+      if channel == nil { await PushActivities.shared.end(id) }
+    }
     AsyncFunction("takeTap") { () -> [String: String]? in
       defer { SupatermPushSubscriber.tap = nil }
       return SupatermPushSubscriber.tap
     }.runOnQueue(.main)
     OnCreate { SupatermPushSubscriber.module = self }
+    OnDestroy {
+      DispatchQueue.main.async { SupatermPushSubscriber.visibleThreads.removeAll() }
+    }
 
     Function("setThreadVisible") { (environment: String, thread: String, visible: Bool) in
       DispatchQueue.main.async {
@@ -97,6 +106,9 @@ public final class SupatermPushModule: Module {
       let labels = try JSONDecoder().decode([String: String].self, from: Data(metadata.utf8))
       try PushRecipient(key: key, metadata: labels).save(id)
     }
-    AsyncFunction("forgetKey") { (id: String) in try PushRecipient.delete(id) }
+    AsyncFunction("forgetKey") { (id: String) async throws in
+      try PushRecipient.delete(id)
+      await PushActivities.shared.end(id)
+    }
   }
 }

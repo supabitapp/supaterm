@@ -7,14 +7,18 @@ import { AppState, Platform } from "react-native";
 import { environmentCatalog } from "../../connection/catalog";
 import { logDiagnostic } from "../../lib/diagnosticLog";
 import { appAtomRegistry } from "../../state/atom-registry";
-import { pushPreferences } from "./subscriptions";
+import { activePushHosts, pushPreferences } from "./subscriptions";
 import { environmentPresentations } from "../../state/presentation";
+import { hasLiveActivity } from "@supaterm/shared/orchestrationV2PendingBackgroundWork";
+import * as Option from "effect/Option";
+import { environmentShell } from "../../state/shell";
 import { serverEnvironment } from "../../state/server";
 import { workspaceConnections } from "../../state/workspace";
 import {
   gateway,
   pushCommand,
   refreshPush,
+  refreshActivity,
   retireSubscriptions,
   updateDeviceToken,
 } from "./mobilePush";
@@ -46,13 +50,65 @@ export const eligiblePushHosts = Atom.make((get) =>
   ),
 );
 
+const hasWork = Atom.family((id: EnvironmentId) =>
+  Atom.make((get) => {
+    if (Platform.OS !== "ios") return true;
+    const shell = get(environmentShell.stateValueAtom(id));
+    if (shell.status !== "live" || Option.isNone(shell.snapshot)) return null;
+    const now = Date.now();
+    return shell.snapshot.value.threads.some((thread) => hasLiveActivity(thread, now));
+  }),
+);
+
+function LiveActivity({ id, keyId }: { id: EnvironmentId; keyId: string }) {
+  const working = useAtomValue(hasWork(id));
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- bind a rotating OS activity token to the connected environment
+  useEffect(() => {
+    if (working === null && Platform.OS === "ios") return;
+    const sync = () =>
+      void refreshActivity(id, working === true).catch(() => logDiagnostic("push.activity"));
+    sync();
+    const app = AppState.addEventListener("change", (state) => {
+      if (state === "active") sync();
+    });
+    const listener =
+      Platform.OS === "ios"
+        ? native?.addListener("onActivityToken", (event) => {
+            if (event.keyId === keyId) sync();
+          })
+        : undefined;
+    return () => {
+      app.remove();
+      listener?.remove();
+    };
+  }, [id, working, keyId]);
+  return null;
+}
+
 function RefreshRegistration({ id }: { id: EnvironmentId }) {
   const preferences = useAtomValue(pushPreferences);
+  const supported = useAtomValue(
+    serverEnvironment.configValueAtom(id),
+    (config) => config?.mobilePushActivity === true,
+  );
+  const keyId = useAtomValue(activePushHosts, (hosts) => hosts.get(id));
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- apply device preferences to each newly connected host
   useEffect(() => {
-    if (preferences?.enabled) refresh(id);
+    if (!preferences?.enabled) return;
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    void refreshPush(id).catch(() => {
+      logDiagnostic("push.enrollment");
+      if (!stopped) timer = setTimeout(() => refresh(id), 65_000);
+    });
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
   }, [preferences, id]);
-  return null;
+  return preferences?.enabled && preferences.live && supported && keyId ? (
+    <LiveActivity id={id} keyId={keyId} />
+  ) : null;
 }
 
 function refresh(id: EnvironmentId) {

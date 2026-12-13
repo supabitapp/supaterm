@@ -13,9 +13,11 @@ import * as Option from "effect/Option";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as SessionStore from "../auth/SessionStore.ts";
 import * as MilestoneHub from "../milestones/MilestoneHub.ts";
+import * as Stream from "effect/Stream";
+import * as TestClock from "effect/testing/TestClock";
 import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
-import { layer, MobilePush } from "./MobilePush.ts";
+import { layerFromEvents, MobilePush } from "./MobilePush.ts";
 import { makeRegistrations, type Registration } from "./registrations.ts";
 
 it.effect(
@@ -91,6 +93,20 @@ it.effect(
         ),
       );
       assert.include(new TextDecoder().decode(plaintext), '"kind":"test"');
+      const channel = "a".repeat(43);
+      yield* service.configure(sessionId, {
+        action: "activity",
+        publicKey: pushPublicKey(phone),
+        channel,
+      });
+      yield* TestClock.adjust("3 seconds");
+      assert.strictEqual(sent.length, 2);
+      const ending = sent[1]!;
+      assert.strictEqual(ending.url, "https://supaterm-push-staging.pino.workers.dev/v1/live");
+      const snapshot = yield* Effect.promise(() => ending.json());
+      assert.strictEqual(snapshot.channel, channel);
+      assert.strictEqual(snapshot.phase, "end");
+      assert.notStrictEqual(snapshot.ciphertext, body.ciphertext);
       const replacement = yield* sessions.issue({ subject: "paired again" });
       yield* service.configure(replacement.sessionId, {
         action: "enable",
@@ -101,12 +117,12 @@ it.effect(
       assert.isFalse((yield* service.configure(sessionId, { action: "status" })).enabled);
       yield* sessions.revoke(replacement.sessionId);
       yield* service.configure(replacement.sessionId, { action: "test" }).pipe(Effect.flip);
-      assert.strictEqual(sent.length, 1);
+      assert.strictEqual(sent.length, 2);
       assert.isFalse(
         (yield* service.configure(replacement.sessionId, { action: "status" })).enabled,
       );
     }).pipe(
-      Effect.provide(layer.pipe(Layer.provideMerge(dependencies))),
+      Effect.provide(layerFromEvents(Stream.empty).pipe(Layer.provideMerge(dependencies))),
       Effect.provideService(FetchHttpClient.Fetch, async (url, init) => {
         sent.push(new Request(url, init));
         return new Response(null, { status: 204 });

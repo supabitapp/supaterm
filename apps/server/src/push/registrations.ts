@@ -7,6 +7,7 @@ import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 
 const StoredRegistration = Schema.Struct({
   sessionId: AuthSessionId,
+  channel: Schema.optionalKey(Schema.String.check(Schema.isPattern(/^[A-Za-z0-9_-]{43}$/))),
   onlyWhenNeeded: Schema.optionalKey(Schema.Boolean),
   gateway: Schema.Literals(["production", "preview"]),
   installation: Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/)),
@@ -75,7 +76,12 @@ export const makeRegistrations = Effect.gen(function* () {
       for (const [id, existing] of current) {
         if (same(existing, row)) next.delete(id);
       }
-      return next.set(row.sessionId, row);
+      return next.set(
+        row.sessionId,
+        same(existingRow, row) && existingRow?.channel
+          ? { ...row, channel: existingRow.channel }
+          : row,
+      );
     });
   const remove = (id: AuthSessionId, expected?: Registration) =>
     access((current) => {
@@ -88,6 +94,19 @@ export const makeRegistrations = Effect.gen(function* () {
     all,
     put,
     remove,
+    setChannel: (id: AuthSessionId, publicKey: string, channel: string | null, expected?: string) =>
+      access((rows) => {
+        const current = rows.get(id);
+        if (
+          !current ||
+          current.publicKey !== publicKey ||
+          (expected && current.channel !== expected) ||
+          (current.channel ?? null) === channel
+        )
+          return rows;
+        const { channel: _old, ...registration } = current;
+        return new Map(rows).set(id, channel ? { ...registration, channel } : registration);
+      }),
     removeIfCurrent: (row: Registration) => remove(row.sessionId, row),
     isCurrent: (row: Registration) => Effect.map(all, (rows) => same(rows.get(row.sessionId), row)),
   };

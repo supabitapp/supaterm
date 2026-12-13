@@ -22,6 +22,7 @@ export function defaultLogSettings(variant: unknown): LogSettings {
 }
 
 const events = {
+  "push.activity": "warn",
   "push.gateway": "warn",
   "push.enrollment": "warn",
   "push.revocation": "warn",

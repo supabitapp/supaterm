@@ -74,7 +74,11 @@ class SupatermPushModule : Module() {
       )
     }
 
+    AsyncFunction("setActivity") { id: String, channel: String? ->
+      requireNotNull(appContext.reactContext).setActivityChannel(id, channel)
+    }
     AsyncFunction("forgetKey") { id: String ->
+      requireNotNull(appContext.reactContext).setActivityChannel(id, null)
       keyStore().deleteEntry("push.$id")
       check(requireNotNull(appContext.reactContext).pushPrefs().edit().remove(id).commit())
     }

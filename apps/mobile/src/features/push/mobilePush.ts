@@ -9,6 +9,7 @@ import { decodeBase64, encodeBase64 } from "@supaterm/shared/relay/protocol";
 import Constants from "expo-constants";
 import { getRandomBytesAsync } from "expo-crypto";
 import {
+  pushPreferences,
   withSubscriptions,
   revoking,
   savePreferences,
@@ -50,7 +51,7 @@ async function configure(environmentId: EnvironmentId, input: MobilePushInput) {
 
 async function request(
   owner: string,
-  path: "register" | "confirm" | "grant" | "revoke" | "remove",
+  path: "register" | "confirm" | "grant" | "revoke" | "remove" | "activity",
   body: object,
 ) {
   if (!gateway) throw new Error("Unsupported app");
@@ -92,13 +93,14 @@ async function register(store: SubscriptionStore, token: string) {
     const { installation } = await response.json();
     if (typeof installation !== "string" || !/^[a-f0-9]{64}$/.test(installation))
       throw new Error("Invalid registration");
-    store.ensureCurrent();
     if (response.status === 202) {
+      store.ensureCurrent();
       const interruption = Promise.withResolvers<never>();
       cancelChallenge = () => interruption.reject(new Error("Enrollment cancelled"));
       const challenge = await deadline(Promise.race([promise, interruption.promise]), 65000);
       await request(owner, "confirm", { installation, challenge });
     }
+    await store.rememberInstallation(installation);
     return installation;
   } finally {
     cancelChallenge = undefined;
@@ -124,6 +126,22 @@ export function updateDeviceToken(token: string) {
   deviceToken = token;
 }
 const renewalInterval = 24 * 60 * 60 * 1000;
+
+function pushMetadata(id: EnvironmentId) {
+  return JSON.stringify({
+    scheme: build?.push.scheme,
+    environmentId: id,
+    channel: m(msg("Thread notifications")),
+    live: m(msg("Live activity")),
+    working: m(msg("Working")),
+    waiting: m(msg("Needs attention")),
+    completed: m(msg("Run completed")),
+    failed: m(msg("Run failed")),
+    approval: m(msg("Approval needed")),
+    user_input: m(msg("Question waiting")),
+    test: m(msg("Notifications are working")),
+  });
+}
 
 async function enroll(store: SubscriptionStore, id: EnvironmentId, previous?: Enrolled) {
   if (!native || !gateway) throw new Error("Push unavailable");
@@ -174,16 +192,6 @@ async function enroll(store: SubscriptionStore, id: EnvironmentId, previous?: En
   const secret = previous ? decodeBase64(previous.secret) : await getRandomBytesAsync(32);
   const keys = pushKeys(secret, status.publicKey, installation);
   const keyId = encodeBase64(keys.keyId);
-  const metadata = JSON.stringify({
-    scheme: build?.push.scheme,
-    environmentId: id,
-    channel: m(msg("Thread notifications")),
-    completed: m(msg("Run completed")),
-    failed: m(msg("Run failed")),
-    approval: m(msg("Approval needed")),
-    user_input: m(msg("Question waiting")),
-    test: m(msg("Notifications are working")),
-  });
   const record = {
     installation,
     secret: encodeBase64(secret),
@@ -204,7 +212,7 @@ async function enroll(store: SubscriptionStore, id: EnvironmentId, previous?: En
   const enrolling = { phase: "enrolling", ...record, retiring } as const;
   await store.save(id, enrolling);
   try {
-    await native.saveKey(keyId, encodeBase64(keys.key), metadata);
+    await native.saveKey(keyId, encodeBase64(keys.key), pushMetadata(id));
     store.ensureCurrent();
     await request(store.owner, "grant", { installation, grant: keys.grant });
     store.ensureCurrent();
@@ -216,7 +224,15 @@ async function enroll(store: SubscriptionStore, id: EnvironmentId, previous?: En
       publicKey: pushPublicKey(secret),
     });
     for (const stale of retiring) await retireGrant(store.owner, stale);
-    await store.save(id, { ...record, phase: "active", tokenHash, renewedAt });
+    await store.save(id, {
+      ...record,
+      phase: "active",
+      tokenHash,
+      renewedAt,
+      ...(previous?.phase === "active" && previous.keyId === keyId && previous.activityChannel
+        ? { activityChannel: previous.activityChannel }
+        : {}),
+    });
   } catch (cause) {
     store.ensureCurrent();
     if (!previous) await revoke(store, id, enrolling);
@@ -245,7 +261,14 @@ export async function requestNotifications() {
 
 export async function setPushPreferences(changes: Partial<PushPreferences>) {
   const subscriptions = await savePreferences(changes);
-  if (changes.enabled !== false) return;
+  if (changes.enabled !== false) {
+    if (changes.live === false) {
+      const local = subscriptions.map(({ value }) => native?.setActivity(value.keyId, null));
+      void retireSubscriptions(() => null).catch(() => logDiagnostic("push.activity"));
+      await Promise.all(local);
+    }
+    return;
+  }
   deviceToken = undefined;
   cancelChallenge?.();
   const forget = subscriptions.flatMap(({ id, value }) => {
@@ -263,7 +286,10 @@ export const retireSubscriptions = (saved: () => ReadonlyMap<EnvironmentId, unkn
         record,
         ...revoking(record).retiring,
       ]);
-      const installations = new Set(grants.map((entry) => entry.installation));
+      const installations = new Set([
+        ...store.installations,
+        ...grants.map((entry) => entry.installation),
+      ]);
       const results = await Promise.allSettled([
         ...Array.from(installations, (installation) =>
           request(store.owner, "remove", { installation }),
@@ -272,12 +298,93 @@ export const retireSubscriptions = (saved: () => ReadonlyMap<EnvironmentId, unkn
       ]);
       if (results.some((result) => result.status === "rejected"))
         throw new Error("Push revocation pending");
-      for (const id of store.entries.keys()) await store.save(id, null);
+      await store.finishRemoval();
       return;
     }
     for (const [id, record] of store.entries) {
       if (record.phase === "revoking" || saved()?.has(id) === false) {
         await revoke(store, id, record).catch(() => logDiagnostic("push.revocation"));
+      } else if (record.phase === "active" && record.activityChannel && !store.preferences.live) {
+        await clearActivity(store, id, record).catch(() => logDiagnostic("push.activity"));
       }
+    }
+  });
+
+type Active = Extract<Subscription, { phase: "active" }>;
+async function clearActivity(store: SubscriptionStore, id: EnvironmentId, record: Active) {
+  const { activityChannel, ...rest } = record;
+  await native?.setActivity(record.keyId, null);
+  if (!activityChannel) return;
+  await request(store.owner, "activity", {
+    installation: record.installation,
+    grant: record.grant,
+    channel: null,
+  });
+  await store.save(id, rest);
+  void configure(id, {
+    action: "activity",
+    publicKey: pushPublicKey(decodeBase64(record.secret)),
+    channel: null,
+  }).catch(() => logDiagnostic("push.activity"));
+}
+
+export const refreshActivity = (id: EnvironmentId, working: boolean) =>
+  withSubscriptions(async (store) => {
+    const record = store.entries.get(id);
+    if (
+      !native ||
+      record?.phase !== "active" ||
+      !store.preferences.enabled ||
+      !store.preferences.live
+    )
+      return;
+    if (Platform.OS === "ios" && !working) {
+      if (record.activityChannel) await clearActivity(store, id, record);
+      else await native.setActivity(record.keyId, null);
+      return;
+    }
+    const ensureLive = () => {
+      store.ensureCurrent();
+      if (!appAtomRegistry.get(pushPreferences)?.live) throw new Error("Live activity disabled");
+    };
+    const nextChannel =
+      record.activityChannel && Platform.OS === "android"
+        ? record.activityChannel
+        : encodeBase64(await getRandomBytesAsync(32));
+    ensureLive();
+    try {
+      const activity =
+        Platform.OS === "ios"
+          ? await native.startActivity(record.keyId, nextChannel)
+          : { channel: nextChannel, token: null };
+      ensureLive();
+      if (!activity || (Platform.OS === "ios" && !activity.token)) return;
+      const { channel, token } = activity;
+      if (record.activityChannel !== channel) {
+        if (Platform.OS === "android") {
+          const keys = pushKeys(decodeBase64(record.secret), record.publicKey, record.installation);
+          await native.saveKey(record.keyId, encodeBase64(keys.key), pushMetadata(id));
+          ensureLive();
+        }
+        await store.save(id, { ...record, activityChannel: channel });
+      }
+      if (Platform.OS === "android") await native.setActivity(record.keyId, channel);
+      ensureLive();
+      await request(store.owner, "activity", {
+        installation: record.installation,
+        grant: record.grant,
+        channel,
+        ...(token ? { token } : {}),
+      });
+      ensureLive();
+      await configure(id, {
+        action: "activity",
+        publicKey: pushPublicKey(decodeBase64(record.secret)),
+        channel,
+      });
+    } catch (cause) {
+      if (Platform.OS === "ios" || !appAtomRegistry.get(pushPreferences)?.live)
+        await native.setActivity(record.keyId, null);
+      throw cause;
     }
   });

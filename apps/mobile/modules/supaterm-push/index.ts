@@ -1,12 +1,18 @@
 import { requireOptionalNativeModule, type NativeModule } from "expo";
 
 type PushEvents = {
+  onActivityToken: (data: { keyId: string }) => void;
   onTap: () => void;
   onChallenge: (data: { challenge: string }) => void;
   onToken: (data: { token: string }) => void;
 };
 interface MobilePush extends NativeModule<PushEvents> {
   addListener<K extends keyof PushEvents>(event: K, listener: PushEvents[K]): { remove(): void };
+  startActivity(
+    id: string,
+    channel: string,
+  ): Promise<{ channel: string; token: string | null } | null>;
+  setActivity(id: string, channel: string | null): Promise<void>;
   takeTap(): Promise<{ environmentId: string; threadId: string } | null>;
   notificationsAllowed(): Promise<boolean>;
   requestPermission(): Promise<boolean>;

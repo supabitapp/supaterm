@@ -14,15 +14,20 @@ final class PushCoreTests: XCTestCase {
         return recipient
       }
     }
-    func envelope(expiresAt: Int) throws -> [String: String] {
-      var plaintext = Data(#"{"version":1,"expiresAt":\#(expiresAt),"kind":"approval","thread":"Private"}"#.utf8)
+    func envelope(expiresAt: Int, kind: String = "approval", prefix: String = "supaterm-push-v1:") throws -> [String: String] {
+      var plaintext = Data(#"{"version":1,"expiresAt":\#(expiresAt),"kind":"\#(kind)","thread":"Private"}"#.utf8)
       plaintext.append(Data(repeating: 32, count: 2048 - plaintext.count))
       let sealed = try AES.GCM.seal(plaintext, using: SymmetricKey(data: key),
-                                    authenticating: Data("supaterm-push-v1:\(id)".utf8))
+                                    authenticating: Data((prefix + id).utf8))
       return ["eventId": id, "ciphertext": (keyId + (try XCTUnwrap(sealed.combined))).pushEncoded]
     }
     var valid = try envelope(expiresAt: Int(Date().timeIntervalSince1970) + 120)
     XCTAssertEqual(open(valid)?.alert.thread, "Private")
+    let activity = try envelope(expiresAt: Int(Date().timeIntervalSince1970) + 120, kind: "update", prefix: "supaterm-live-v1:card:")
+    XCTAssertEqual(open(activity, purpose: .activity("card"))?.alert.thread, "Private")
+    XCTAssertNil(open(activity, purpose: .activity("other")))
+    XCTAssertNil(open(activity))
+    XCTAssertNil(open(valid, purpose: .activity("card")))
     let old = try envelope(expiresAt: 1)
     XCTAssertNil(open(old))
     XCTAssertEqual(open(old, purpose: .tap)?.alert.thread, "Private")

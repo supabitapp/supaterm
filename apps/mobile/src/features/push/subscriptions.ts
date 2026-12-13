@@ -22,6 +22,7 @@ const Subscription = Schema.Union([
     ...credentials,
     tokenHash: Schema.String,
     renewedAt: Schema.Number,
+    activityChannel: Schema.optionalKey(Schema.String),
   }),
   Schema.Struct({ phase: Schema.Literal("revoking"), ...Grant.fields, retiring }),
 ]);
@@ -36,11 +37,16 @@ export function revoking(record: Subscription) {
     retiring: record.phase === "active" ? [] : (record.retiring ?? []),
   } as const;
 }
-const Preferences = Schema.Struct({ enabled: Schema.Boolean, onlyWhenNeeded: Schema.Boolean });
+const Preferences = Schema.Struct({
+  enabled: Schema.Boolean,
+  onlyWhenNeeded: Schema.Boolean,
+  live: Schema.optionalKey(Schema.Boolean),
+});
 export type PushPreferences = typeof Preferences.Type;
 const Document = Schema.Struct({
   preferences: Schema.optionalKey(Preferences),
   owner: Schema.String,
+  installations: Schema.optionalKey(Schema.Array(Schema.String)),
   subscriptions: Schema.Array(Schema.Struct({ id: EnvironmentId, value: Subscription })),
 });
 type Document = typeof Document.Type;
@@ -48,7 +54,7 @@ const decode = Schema.decodeUnknownSync(Schema.fromJsonString(Document));
 const name = "supaterm.push.v1";
 const options = { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY };
 export const pushPreferences = Atom.make<PushPreferences | null>(null).pipe(Atom.keepAlive);
-export const activePushHosts = Atom.make<ReadonlySet<EnvironmentId>>(new Set<EnvironmentId>()).pipe(
+export const activePushHosts = Atom.make<ReadonlyMap<EnvironmentId, string>>(new Map()).pipe(
   Atom.keepAlive,
 );
 const defaults: PushPreferences = { enabled: false, onlyWhenNeeded: false };
@@ -56,12 +62,18 @@ const defaults: PushPreferences = { enabled: false, onlyWhenNeeded: false };
 function publish(doc: Document) {
   const prefs = doc.preferences ?? defaults;
   const current = appAtomRegistry.get(pushPreferences);
-  if (current?.enabled !== prefs.enabled || current.onlyWhenNeeded !== prefs.onlyWhenNeeded)
+  if (
+    current?.enabled !== prefs.enabled ||
+    current.onlyWhenNeeded !== prefs.onlyWhenNeeded ||
+    current.live !== prefs.live
+  )
     appAtomRegistry.set(pushPreferences, prefs);
   appAtomRegistry.set(
     activePushHosts,
-    new Set(
-      doc.subscriptions.filter((entry) => entry.value.phase === "active").map((entry) => entry.id),
+    new Map(
+      doc.subscriptions
+        .filter((entry) => entry.value.phase === "active")
+        .map((entry) => [entry.id, entry.value.keyId] as const),
     ),
   );
 }
@@ -92,12 +104,16 @@ async function persist(doc: Document) {
 
 export function savePreferences(changes: Partial<PushPreferences>) {
   return transact(async (doc) => {
-    const preferences = { ...(doc.preferences ?? defaults), ...changes };
+    const preferences = {
+      ...(doc.preferences ?? defaults),
+      ...changes,
+      ...(changes.enabled === false ? { live: false } : {}),
+    };
     const subscriptions = preferences.enabled
       ? doc.subscriptions
       : doc.subscriptions.map(({ id, value }) => ({ id, value: revoking(value) }));
     await persist({ ...doc, preferences, subscriptions });
-    generation++;
+    if (preferences.enabled !== doc.preferences?.enabled) generation++;
     return subscriptions;
   });
 }
@@ -105,6 +121,9 @@ export function savePreferences(changes: Partial<PushPreferences>) {
 export interface SubscriptionStore {
   readonly owner: string;
   readonly preferences: PushPreferences;
+  readonly installations: readonly string[];
+  rememberInstallation: (installation: string) => Promise<void>;
+  finishRemoval: () => Promise<void>;
   readonly entries: ReadonlyMap<EnvironmentId, Subscription>;
   ensureCurrent: () => void;
   save: (id: EnvironmentId, value: Subscription | null) => Promise<void>;
@@ -120,6 +139,22 @@ export function withSubscriptions(work: (store: SubscriptionStore) => Promise<vo
     };
     await work({
       owner: doc.owner,
+      installations: doc.installations ?? [],
+      rememberInstallation: (installation) =>
+        transact(async (current) => {
+          if (!current.installations?.includes(installation))
+            await persist({
+              ...current,
+              installations: [...(current.installations ?? []), installation],
+            });
+          ensureCurrent();
+        }),
+      finishRemoval: () =>
+        transact(async (current) => {
+          ensureCurrent();
+          if (current.subscriptions.length || current.installations?.length)
+            await persist({ ...current, subscriptions: [], installations: [] });
+        }),
       preferences: doc.preferences ?? defaults,
       entries,
       ensureCurrent,
