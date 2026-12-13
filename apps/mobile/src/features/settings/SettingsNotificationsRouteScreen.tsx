@@ -22,7 +22,7 @@ import {
   testPush,
 } from "../push/mobilePush";
 import { eligiblePushHosts } from "../push/PushCoordinator";
-import { activePushHosts, pushPreferences } from "../push/subscriptions";
+import { activePushHosts, pushPreferences, supportsLiveActivity } from "../push/subscriptions";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
 import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
@@ -58,7 +58,7 @@ export function SettingsNotificationsRouteScreen() {
           if (current) setBlocked(true);
         },
       );
-      if (enabled && (Platform.OS !== "android" || Platform.Version >= 26))
+      if (enabled && supportsLiveActivity)
         void module.activitiesAllowed().then(
           (allowed) => {
             if (current) setLiveBlocked(!allowed);
@@ -136,7 +136,7 @@ export function SettingsNotificationsRouteScreen() {
             value={preferences?.onlyWhenNeeded === true}
             onValueChange={(value) => void run(() => setPushPreferences({ onlyWhenNeeded: value }))}
           />
-          {Platform.OS !== "android" || Platform.Version >= 26 ? (
+          {supportsLiveActivity ? (
             <SettingsSwitchRow
               icon="terminal"
               label={liveLabel}
@@ -146,7 +146,7 @@ export function SettingsNotificationsRouteScreen() {
                   : gt`Follow active threads in a silent notification on your lock screen.`
               }
               disabled={disabled || !enabled || blocked || (liveBlocked && !preferences?.live)}
-              value={enabled && preferences?.live === true}
+              value={preferences?.live === true}
               onValueChange={(live) => void run(() => setPushPreferences({ live }))}
             />
           ) : null}
