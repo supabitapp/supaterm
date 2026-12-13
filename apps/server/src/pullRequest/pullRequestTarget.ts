@@ -93,6 +93,15 @@ function hasKnownForge(host: string, project: OrchestrationProjectShell | undefi
   return projectHost.kind !== "unknown" && projectHost.host?.toLowerCase() === host;
 }
 
+export function projectPullRequestByNumber(
+  project: OrchestrationProjectShell | undefined,
+  number: number,
+  repository = sourceControlDefinitions.repositorySelector(project?.repositoryIdentity) ??
+    undefined,
+) {
+  return { number, repository };
+}
+
 export const resolveTarget = Effect.fn("PullRequestsToolkit.resolveTarget")(function* (
   input: PullRequestTarget,
   project: OrchestrationProjectShell | undefined,

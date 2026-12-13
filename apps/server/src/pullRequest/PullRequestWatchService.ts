@@ -17,6 +17,7 @@ import * as Schema from "effect/Schema";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as PullRequestService from "./PullRequestService.ts";
 import {
+  projectPullRequestByNumber,
   PullRequestTargetIncompleteError,
   resolveTarget,
   type PullRequestTarget,
@@ -136,15 +137,11 @@ const make = Effect.gen(function* () {
     const project = yield* pullRequests
       .addressedProject(thread.projectId)
       .pipe(Effect.mapError((cause) => new PullRequestWatchFailedError({ cause })));
-    const { url, host, repository } = input.target;
-    const projectRepository =
-      url === undefined && host === undefined && repository === undefined
-        ? sourceControlDefinitions.repositorySelector(project?.repositoryIdentity)
-        : null;
+    const { url, host, repository, number } = input.target;
+    const byNumber =
+      number !== undefined && url === undefined && host === undefined && repository === undefined;
     const target = yield* resolveTarget(
-      projectRepository === null
-        ? input.target
-        : { ...input.target, repository: projectRepository },
+      byNumber ? projectPullRequestByNumber(project, number) : input.target,
       project,
     );
     const visibleLinks = threadPullRequestsOf(thread).filter(
@@ -158,7 +155,7 @@ const make = Effect.gen(function* () {
         return named !== undefined && threadPullRequestKeysEqual(named, target);
       });
     if (
-      projectRepository !== null &&
+      byNumber &&
       before === undefined &&
       visibleLinks.some((link) => link.number === target.number)
     ) {
