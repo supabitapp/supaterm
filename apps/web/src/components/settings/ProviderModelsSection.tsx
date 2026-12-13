@@ -1,4 +1,12 @@
-import { ArrowDownIcon, ArrowUpIcon, PencilIcon, PlusIcon, StarIcon, XIcon } from "@supaterm/icons";
+import {
+  ArrowDownIcon,
+  ArrowUpIcon,
+  PencilIcon,
+  PlusIcon,
+  StarFilledIcon,
+  StarIcon,
+  XIcon,
+} from "@supaterm/icons";
 import { memo, useEffect, useRef, useState } from "react";
 import {
   ProviderDriverKind,
@@ -555,6 +563,7 @@ const ProviderModelRow = memo(function ProviderModelRow({
 }) {
   const gt = useGT();
   const m = useMessages();
+  const FavoriteIcon = isFavorite ? StarFilledIcon : StarIcon;
   const capLabels = describeModelCapabilities(model, flagMissingReasoning, m);
   const nameClassName = cn("text-xs", isHidden ? "text-muted-foreground" : "text-foreground/90");
   const pickerTooltip = model.isCustom
@@ -587,10 +596,7 @@ const ProviderModelRow = memo(function ProviderModelRow({
         }
         label={isFavorite ? gt`Remove from favorites` : gt`Add to favorites`}
       >
-        <StarIcon
-          weight={isFavorite ? "fill" : "regular"}
-          className={cn("size-3", isFavorite && "text-warning")}
-        />
+        <FavoriteIcon className={cn("size-3", isFavorite && "text-warning")} />
       </SharedTooltipTrigger>
       <span className="flex min-w-0 items-baseline gap-2">
         <SharedTooltipTrigger

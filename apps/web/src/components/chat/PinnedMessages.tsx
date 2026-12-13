@@ -1,7 +1,7 @@
 import { T, useGT, plural, part } from "gt-react";
 import type { ThreadPinnedMessage } from "@supaterm/contracts";
 import type { TimestampFormat } from "@supaterm/contracts/settings";
-import { PinIcon, PinOffIcon } from "@supaterm/icons";
+import { PinFilledIcon, PinIcon, PinOffIcon } from "@supaterm/icons";
 import { use, useState } from "react";
 import { cn } from "~/lib/utils";
 import { formatDayAwareTimestamp } from "../../timestampFormat";
@@ -34,6 +34,7 @@ export function MessagePinButton({ projectedItem }: { projectedItem: PinnablePro
   const pinned = ctx.pinnedItemIds.has(projectedItem.sourceItemId);
   if (ctx.onTogglePinnedMessage === null) return null;
   const onToggle = ctx.onTogglePinnedMessage;
+  const PinStateIcon = pinned ? PinFilledIcon : PinIcon;
   const label = pinned ? gt`Unpin message` : gt`Pin message`;
   return (
     <Tooltip>
@@ -49,10 +50,7 @@ export function MessagePinButton({ projectedItem }: { projectedItem: PinnablePro
           />
         }
       >
-        <PinIcon
-          weight={pinned ? "fill" : "regular"}
-          className={cn("size-3", pinned && "text-info")}
-        />
+        <PinStateIcon className={cn("size-3", pinned && "text-info")} />
       </TooltipTrigger>
       <TooltipPopup side="top">{label}</TooltipPopup>
     </Tooltip>

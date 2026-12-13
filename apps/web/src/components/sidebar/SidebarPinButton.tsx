@@ -1,4 +1,4 @@
-import { PinIcon } from "@supaterm/icons";
+import { PinFilledIcon, PinIcon } from "@supaterm/icons";
 import { useGT } from "gt-react";
 
 import { useInlineConfirm } from "~/hooks/useInlineConfirm";
@@ -25,6 +25,7 @@ export function SidebarPinButton({
     pinned && confirmThreadUnpin
       ? confirm.bind("unpin", onUnpin)
       : { onClick: pinned ? onUnpin : onPin };
+  const PinStateIcon = pinned ? PinFilledIcon : PinIcon;
   const label = pinned ? gt`Unpin thread` : gt`Pin thread`;
   return (
     <InlineConfirmTooltip
@@ -49,7 +50,7 @@ export function SidebarPinButton({
       }
     >
       <InlineConfirmIcon armed={armed}>
-        <PinIcon aria-hidden weight={pinned ? "fill" : "regular"} />
+        <PinStateIcon aria-hidden />
       </InlineConfirmIcon>
     </InlineConfirmTooltip>
   );

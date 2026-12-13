@@ -48,7 +48,7 @@ import {
   GitForkIcon,
   MessagesSquareIcon,
   PlusIcon,
-  SquareIcon,
+  SquareFilledIcon,
 } from "@supaterm/icons";
 import { useId, useRef, useState, type ComponentProps, type ReactNode } from "react";
 
@@ -1140,7 +1140,7 @@ export function ThreadRelationshipsPanel(props: {
                           {stoppingId === threadId ? (
                             <Spinner aria-hidden size="xs" />
                           ) : (
-                            <SquareIcon weight="fill" aria-hidden className="size-3" />
+                            <SquareFilledIcon aria-hidden className="size-3" />
                           )}
                         </SharedTooltipTrigger>
                       </div>

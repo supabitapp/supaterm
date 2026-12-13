@@ -1,7 +1,7 @@
 import { Toolbar } from "@base-ui/react/toolbar";
 import { type ProviderInstanceId } from "@supaterm/contracts";
 import { memo, type Dispatch, type SetStateAction, useLayoutEffect, useRef, useState } from "react";
-import { PlusIcon, StarIcon } from "@supaterm/icons";
+import { PlusIcon, StarFilledIcon } from "@supaterm/icons";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { cn } from "~/lib/utils";
@@ -214,7 +214,7 @@ export const ModelPickerSidebar = memo(function ModelPickerSidebar(props: {
                         aria-label={m(msg("Favorites"))}
                         aria-pressed={props.selectedInstanceId === "favorites"}
                       >
-                        <StarIcon weight="fill" className="size-5 shrink-0" aria-hidden />
+                        <StarFilledIcon className="size-5 shrink-0" aria-hidden />
                       </Toolbar.Button>
                     }
                   />

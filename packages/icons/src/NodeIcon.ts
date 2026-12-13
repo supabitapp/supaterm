@@ -3,7 +3,7 @@ import type { IconNode } from "./iconNode.ts";
 
 export interface IconProps extends SVGProps<SVGSVGElement> {
   size?: number | string;
-  weight?: "regular" | "bold" | "fill";
+  weight?: "regular" | "bold";
 }
 
 export function NodeIcon({
@@ -35,8 +35,10 @@ export function NodeIcon({
   );
 }
 
-export function createIcon(node: IconNode, filled = node) {
-  return function AppIcon(props: IconProps) {
-    return createElement(NodeIcon, { ...props, node: props.weight === "fill" ? filled : node });
-  };
+export function createIcon(name: string, node: IconNode) {
+  function AppIcon(props: IconProps) {
+    return createElement(NodeIcon, { ...props, node });
+  }
+  AppIcon.displayName = name;
+  return AppIcon;
 }

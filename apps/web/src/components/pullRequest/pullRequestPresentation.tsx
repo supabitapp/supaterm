@@ -12,11 +12,14 @@ import type {
 } from "@supaterm/contracts";
 import { formatDiffCount } from "@supaterm/client-runtime/diff-count";
 import {
+  CircleCheckFilledIcon,
   CircleCheckIcon,
   CircleDashedIcon,
   CircleDotIcon,
+  CircleMinusFilledIcon,
   CircleSlashIcon,
   CircleStopIcon,
+  CircleXFilledIcon,
   CircleXIcon,
   UserCheckIcon,
   UserIcon,
@@ -401,6 +404,7 @@ const REVIEW_OUTCOME_PRESENTATION = {
       context: "tooltip: this approval was given before the latest commits were pushed",
     })`Approved earlier changes`,
     Icon: CircleCheckIcon,
+    BadgeIcon: CircleCheckFilledIcon,
     toneClassName: "text-emerald-600 dark:text-emerald-300/90",
     ringClassName: "ring-2 ring-emerald-500 dark:ring-emerald-400",
     staleRingClassName:
@@ -414,6 +418,7 @@ const REVIEW_OUTCOME_PRESENTATION = {
         "tooltip: the reviewer requested changes on an older version, before the latest commits",
     })`Changes requested earlier changes`,
     Icon: CircleXIcon,
+    BadgeIcon: CircleXFilledIcon,
     toneClassName: "text-destructive",
     ringClassName: "ring-2 ring-destructive",
     staleRingClassName: "ring-2 ring-[color-mix(in_srgb,var(--destructive)_35%,var(--background))]",
@@ -425,6 +430,7 @@ const REVIEW_OUTCOME_PRESENTATION = {
       context: "tooltip: a review of an older version, before the latest commits, was dismissed",
     })`Review dismissed earlier changes`,
     Icon: CircleDashedIcon,
+    BadgeIcon: CircleMinusFilledIcon,
     toneClassName: "text-muted-foreground/70",
     ringClassName: "ring-2 ring-muted-foreground/60",
     staleRingClassName:
@@ -437,6 +443,7 @@ const REVIEW_OUTCOME_PRESENTATION = {
     label: string | Msg;
     staleLabel: string | Msg;
     Icon: typeof CircleCheckIcon;
+    BadgeIcon: typeof CircleCheckIcon;
     toneClassName: string;
     ringClassName: string;
     staleRingClassName: string;
@@ -495,9 +502,8 @@ export function PullRequestReviewOutcomeAvatarBadge({
 }) {
   const presentation = REVIEW_OUTCOME_PRESENTATION[outcome];
   return (
-    <presentation.Icon
+    <presentation.BadgeIcon
       aria-hidden
-      weight="fill"
       className={cn(
         "absolute -right-1 -bottom-1 size-3 rounded-full bg-background",
         presentation.toneClassName,

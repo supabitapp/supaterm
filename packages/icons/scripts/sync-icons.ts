@@ -4,8 +4,9 @@ import * as NodeFS from "node:fs";
 import { Path2D, PathOp, StrokeCap, StrokeJoin } from "@napi-rs/canvas";
 import svgpath from "svgpath";
 import { optimize, type XastElement } from "svgo";
+import { verifyIcon } from "./verify-icon.ts";
 
-type Selection = string | { icon: string; rotate: number };
+type Selection = string | { icon: string; rotate?: number; layer?: string };
 const manifest: { icons: Record<string, Selection>; project: Record<string, string> } = JSON.parse(
   NodeFS.readFileSync(new URL("../icons.json", import.meta.url), "utf8"),
 );
@@ -26,20 +27,23 @@ const projects = [
   "export const PROJECT_ICONS: ReadonlyArray<ProjectIcon> = [",
 ];
 
-function readIcon(icon: string) {
+function iconSource(icon: string) {
   const [name, variant, labIcon] = icon.split("/");
   if (name === "lucide") {
     const source =
       variant === "lab"
         ? import.meta.resolve("@lucide/lab/package.json")
         : import.meta.resolve("lucide-static/package.json");
-    return NodeFS.readFileSync(new URL(`icons/${labIcon ?? variant}.svg`, source), "utf8");
+    return {
+      svg: NodeFS.readFileSync(new URL(`icons/${labIcon ?? variant}.svg`, source), "utf8"),
+      convert: lucidePath,
+    };
   }
   const file =
     name === "v1"
       ? `svg/Icon${variant}.svg`
       : `beta/svg/Icon${name}/${variant ?? "outline"}-16px.svg`;
-  return NodeFS.readFileSync(new URL(file, pierre), "utf8");
+  return { svg: NodeFS.readFileSync(new URL(file, pierre), "utf8"), convert: pierreIcon };
 }
 
 function combinePaths(paths: string[], operation: PathOp) {
@@ -58,12 +62,12 @@ function lucideOutline({ name, attributes: a }: XastElement) {
   } else if (name !== "path" || !a.d) {
     throw new Error(`Unsupported Lucide element: ${name}`);
   }
-  const scale = 4;
+  const strokeOversampling = 4;
   const matrix = (factor: number) => ({ a: factor, b: 0, c: 0, d: factor, e: 0, f: 0 });
   return path
-    .transform(matrix(scale))
-    .stroke({ width: 2 * scale, cap: StrokeCap.Round, join: StrokeJoin.Round })
-    .transform(matrix(1 / scale))
+    .transform(matrix(strokeOversampling))
+    .stroke({ width: 2 * strokeOversampling, cap: StrokeCap.Round, join: StrokeJoin.Round })
+    .transform(matrix(1 / strokeOversampling))
     .toSVGString();
 }
 
@@ -76,12 +80,23 @@ function pierrePath({ name, attributes }: XastElement) {
   return combinePaths(svgpath(d).abs().toString().split(/(?=M)/), PathOp.Xor);
 }
 
-function iconPath(selection: Selection, backgroundOnly = false) {
-  const { icon, rotate } =
-    typeof selection === "string" ? { icon: selection, rotate: 0 } : selection;
-  const lucide = icon.startsWith("lucide/");
+function lucidePath(elements: XastElement[]) {
+  const outlined = svgpath(elements.map(lucideOutline).join("")).round(3).toString();
+  const { data } = optimize(`<svg><path d="${outlined}"/></svg>`, {
+    plugins: [{ name: "convertPathData", params: { floatPrecision: 2 } }],
+  });
+  const path = / d="([^"]+)"/.exec(data)?.[1];
+  if (!path) throw new Error("Empty Lucide outline");
+  return path;
+}
+
+function pierreIcon(elements: XastElement[]) {
+  return combinePaths(elements.map(pierrePath), PathOp.Union);
+}
+
+function parseSvg(source: string) {
   let svg: XastElement | undefined;
-  optimize(readIcon(icon), {
+  optimize(source, {
     plugins: [
       { name: "convertShapeToPath", params: { convertArcs: true } },
       "moveGroupAttrsToElems",
@@ -97,39 +112,45 @@ function iconPath(selection: Selection, backgroundOnly = false) {
       },
     ],
   });
-  const [, width, height] = /^0 0 (\d+) (\d+)$/.exec(svg?.attributes.viewBox ?? "") ?? [];
-  if (!svg || !width || !height) throw new Error(`Missing viewBox in ${icon}`);
-  const paths = svg.children
+  if (!svg) throw new Error("Missing SVG root");
+  return svg;
+}
+
+async function iconPath(icon: string, rotate = 0, layer?: string) {
+  const source = iconSource(icon);
+  const svg = parseSvg(source.svg);
+  const [, width, height] = /^0 0 (\d+) (\d+)$/.exec(svg.attributes.viewBox ?? "") ?? [];
+  if (!width || !height) throw new Error(`Missing viewBox in ${icon}`);
+  const elements = svg.children
     .filter((node): node is XastElement => node.type === "element" && node.name !== "defs")
-    .filter((node) => !backgroundOnly || node.attributes.class?.split(" ").includes("bg"))
-    .map(lucide ? lucideOutline : pierrePath);
-  if (!paths.length) throw new Error(`Empty icon: ${icon}`);
+    .filter((node) => !layer || node.attributes.class?.split(" ").includes(layer));
+  if (!elements.length) throw new Error(`Empty icon: ${icon}`);
   const scale = 24 / Math.max(Number(width), Number(height));
-  const d = lucide ? paths.join("") : combinePaths(paths, PathOp.Union);
-  const normalized = svgpath(d)
-    .translate(-Number(width) / 2, -Number(height) / 2)
-    .scale(scale)
-    .rotate(rotate)
-    .translate(12, 12)
-    .round(3)
-    .toString();
-  if (!lucide) return normalized;
-  const compact = optimize(`<svg><path d="${normalized}"/></svg>`, {
-    plugins: [{ name: "convertPathData", params: { floatPrecision: 2 } }],
-  });
-  const match = / d="([^"]+)"/.exec(compact.data);
-  if (!match?.[1]) throw new Error(`Empty icon: ${icon}`);
-  return match[1];
+  const d = source.convert(elements);
+  const normalized =
+    width === "24" && height === "24" && !rotate
+      ? d
+      : svgpath(d)
+          .translate(-Number(width) / 2, -Number(height) / 2)
+          .scale(scale)
+          .rotate(rotate)
+          .translate(12, 12)
+          .round(3)
+          .toString();
+  if (!layer) await verifyIcon(icon, source.svg, normalized, rotate);
+  return normalized;
 }
 
 for (const [name, selection] of Object.entries(manifest.icons)) {
-  const node = iconPath(selection);
+  const { icon, rotate, layer } = typeof selection === "string" ? { icon: selection } : selection;
+  const node = await iconPath(icon, rotate, layer);
   nodes.push(`export const ${name}: IconNode = ${JSON.stringify(node)};`);
-  const filled = manifest.icons[`${name}Filled`] ? `, nodes.${name}Filled` : "";
-  components.push(`export const ${name}Icon = /* @__PURE__ */ createIcon(nodes.${name}${filled});`);
+  if (!layer) {
+    components.push(
+      `export const ${name}Icon = /* @__PURE__ */ createIcon("${name}Icon", nodes.${name});`,
+    );
+  }
 }
-const sidebarFill = iconPath("SidebarLeft/fill", true);
-nodes.push(`export const SidebarFill: IconNode = ${JSON.stringify(sidebarFill)};`);
 for (const [name, keywords] of Object.entries(manifest.project)) {
   if (!manifest.icons[name]) throw new Error(`Unknown project icon: ${name}`);
   projects.push(
@@ -148,5 +169,5 @@ NodeChildProcess.execFileSync("vp", ["fmt", "packages/icons/src/generated"], {
   stdio: "inherit",
 });
 console.log(
-  `Generated ${Object.keys(manifest.icons).length} icons and ${Object.keys(manifest.project).length} project icons.`,
+  `Generated ${Object.keys(manifest.icons).length} paths and ${Object.keys(manifest.project).length} project icons.`,
 );

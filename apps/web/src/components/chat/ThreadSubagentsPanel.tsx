@@ -34,7 +34,7 @@ import {
   ChevronDownIcon,
   GitBranchIcon,
   GitForkIcon,
-  SquareIcon,
+  SquareFilledIcon,
 } from "@supaterm/icons";
 import { deriveSubagentElapsedMs } from "@supaterm/shared/orchestrationTiming";
 import * as DateTime from "effect/DateTime";
@@ -719,7 +719,7 @@ function SubagentRowItem(props: {
                   {ctx.stoppingId === stopKey ? (
                     <Spinner size="xs" />
                   ) : (
-                    <SquareIcon weight="fill" aria-hidden className="size-3 text-destructive" />
+                    <SquareFilledIcon aria-hidden className="size-3 text-destructive" />
                   )}
                 </RowActionButton>
               ) : null}
