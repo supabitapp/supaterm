@@ -27,7 +27,7 @@ export function NodeIcon({
       "aria-hidden": labelled ? undefined : true,
       fill: "currentColor",
       stroke: weight === "bold" ? "currentColor" : "none",
-      strokeWidth: weight === "bold" ? 0.5 : undefined,
+      strokeWidth: weight === "bold" ? 1 : undefined,
       ...props,
     },
     createElement("path", { d: node }),

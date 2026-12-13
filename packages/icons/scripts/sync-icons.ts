@@ -6,7 +6,13 @@ import svgpath from "svgpath";
 import { optimize, type XastElement } from "svgo";
 import { verifyIcon } from "./verify-icon.ts";
 
-type Selection = { icon: string; rotate?: number; layer?: string; flattenOpacity?: boolean };
+type Selection = {
+  icon: string;
+  rotate?: number;
+  layer?: string;
+  fill?: boolean;
+  flattenOpacity?: boolean;
+};
 const manifest: { icons: Record<string, string | Selection>; project: Record<string, string> } =
   JSON.parse(NodeFS.readFileSync(new URL("../icons.json", import.meta.url), "utf8"));
 const pierre = new URL("../", import.meta.resolve("@pierre/icons"));
@@ -26,22 +32,20 @@ const projects = [
   "export const PROJECT_ICONS: ReadonlyArray<ProjectIcon> = [",
 ];
 
-function iconSource(icon: string) {
+function iconSource({ icon, fill }: Selection) {
   const [name, variant, labIcon] = icon.split("/");
   if (name === "lucide") {
     const source =
       variant === "lab"
         ? import.meta.resolve("@lucide/lab/package.json")
         : import.meta.resolve("lucide-static/package.json");
+    const svg = NodeFS.readFileSync(new URL(`icons/${labIcon ?? variant}.svg`, source), "utf8");
     return {
-      svg: NodeFS.readFileSync(new URL(`icons/${labIcon ?? variant}.svg`, source), "utf8"),
-      convert: lucidePath,
+      svg: fill ? svg.replace('fill="none"', 'fill="currentColor"') : svg,
+      convert: (elements: XastElement[]) => lucidePath(elements, fill),
     };
   }
-  const file =
-    name === "v1"
-      ? `svg/Icon${variant}.svg`
-      : `beta/svg/Icon${name}/${variant ?? "outline"}-16px.svg`;
+  const file = `beta/svg/Icon${name}/${variant ?? "outline"}-16px.svg`;
   return { svg: NodeFS.readFileSync(new URL(file, pierre), "utf8"), convert: pierreIcon };
 }
 
@@ -54,7 +58,7 @@ function combinePaths(paths: string[], operation: PathOp) {
     .toSVGString();
 }
 
-function lucideOutline({ name, attributes: a }: XastElement) {
+function lucideOutline({ name, attributes: a }: XastElement, fill: boolean) {
   const path = new Path2D(a.d ? svgpath(a.d).unarc().toString() : undefined);
   if (name === "rect") {
     path.roundRect(Number(a.x), Number(a.y), Number(a.width), Number(a.height), Number(a.rx));
@@ -63,11 +67,12 @@ function lucideOutline({ name, attributes: a }: XastElement) {
   }
   const strokeOversampling = 4;
   const matrix = (factor: number) => ({ a: factor, b: 0, c: 0, d: factor, e: 0, f: 0 });
-  return path
+  const interior = fill ? new Path2D(path) : undefined;
+  const outline = path
     .transform(matrix(strokeOversampling))
     .stroke({ width: 2 * strokeOversampling, cap: StrokeCap.Round, join: StrokeJoin.Round })
-    .transform(matrix(1 / strokeOversampling))
-    .toSVGString();
+    .transform(matrix(1 / strokeOversampling));
+  return (interior ? outline.op(interior, PathOp.Union).asWinding() : outline).toSVGString();
 }
 
 function pierrePath({ name, attributes }: XastElement) {
@@ -79,8 +84,10 @@ function pierrePath({ name, attributes }: XastElement) {
   return combinePaths(svgpath(d).abs().toString().split(/(?=M)/), PathOp.Xor);
 }
 
-function lucidePath(elements: XastElement[]) {
-  const outlined = svgpath(elements.map(lucideOutline).join("")).round(3).toString();
+function lucidePath(elements: XastElement[], fill = false) {
+  const outlined = svgpath(elements.map((element) => lucideOutline(element, fill)).join(""))
+    .round(3)
+    .toString();
   const { data } = optimize(`<svg><path d="${outlined}"/></svg>`, {
     plugins: [{ name: "convertPathData", params: { floatPrecision: 2 } }],
   });
@@ -115,8 +122,9 @@ function parseSvg(source: string) {
   return svg;
 }
 
-async function iconPath({ icon, rotate = 0, layer, flattenOpacity }: Selection) {
-  const source = iconSource(icon);
+async function iconPath(selection: Selection) {
+  const { icon, rotate = 0, layer, flattenOpacity } = selection;
+  const source = iconSource(selection);
   const artwork = flattenOpacity ? source.svg.replaceAll(/ opacity="[^"]+"/g, "") : source.svg;
   if (artwork.includes('opacity="')) throw new Error(`Unreviewed opacity in ${icon}`);
   const svg = parseSvg(artwork);

@@ -205,9 +205,9 @@ Use [Lucide](https://lucide.dev) only for missing glyphs. See `packages/icons/LI
 the artwork licenses.
 
 Map the app name in `packages/icons/icons.json` to a Pierre v2 name like `"Folder"` or
-`"Star/fill"`. Use `"lucide/camera"` for a missing glyph. Only the filled pin still uses Pierre v1
-(`"v1/Pin"`) because neither collection includes a filled equivalent.
-Lucide Lab icons use the `"lucide/lab/planet"` form.
+`"Star/fill"`. Use `"lucide/camera"` for a missing glyph.
+Lucide Lab icons use the `"lucide/lab/planet"` form. For a solid version of a closed Lucide
+shape, use `{ "icon": "lucide/pin", "fill": true }`.
 For rotations, use `{ "icon": "Chevron", "rotate": 90 }`. Run the following commands from
 the repository root. The last command uses macOS `sips` and is needed only when a file glyph changes.
 
