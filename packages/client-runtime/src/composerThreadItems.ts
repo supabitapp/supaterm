@@ -7,6 +7,7 @@ import {
   type ThreadId,
 } from "@supaterm/contracts";
 import {
+  canReferenceThread,
   environmentContextRecord,
   threadContextRecord,
 } from "@supaterm/shared/composerContextReferences";
@@ -97,8 +98,7 @@ export function matchComposerThreadItems(
     shell.latestUserMessageAt !== null;
   const candidates = input.shells.filter(
     (shell) =>
-      (shell.environmentId === input.environmentId ||
-        input.linkedEnvironments.has(shell.environmentId)) &&
+      canReferenceThread(input, shell.environmentId) &&
       !(shell.environmentId === input.environmentId && shell.id === input.excludeThreadId) &&
       shell.archivedAt === null &&
       shell.handoff?.state !== "departed" &&

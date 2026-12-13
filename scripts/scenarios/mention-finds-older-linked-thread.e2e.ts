@@ -90,10 +90,15 @@ test(
 
       await supaterm.open(current);
       await screen.getByRole("textbox").fill("@Ancient");
+      const mention = screen.getByRole("option", "Ancient design notes Thread on Scenario", {
+        exact: false,
+      });
       try {
-        await expect(
-          screen.getByRole("option", "Ancient design notes Thread on Scenario", { exact: false }),
-        ).toBeVisible();
+        await expect(mention).toBeVisible();
+        await mention.tap();
+        const chip = screen.getByRole("link", "Thread, Ancient design notes");
+        await expect(chip).toBeVisible();
+        await expect(chip).not.toHaveAttribute("data-state", "invalid");
       } finally {
         await app.screenshot("ancient-mention");
       }

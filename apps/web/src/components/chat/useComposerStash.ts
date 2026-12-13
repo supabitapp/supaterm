@@ -15,6 +15,7 @@ import { flushSync } from "react-dom";
 import { useOwnerWindow } from "../../lib/ownerWindow";
 import { BackgroundThreadContext } from "./backgroundThread";
 import { collapseExpandedComposerCursor } from "../../composer-logic";
+import { canReferenceThread } from "@supaterm/shared/composerContextReferences";
 import { restoreTrailingTokenSpace } from "@supaterm/shared/composerInlineTokens";
 import { collectComposerPromptInlineTokens } from "../../composer-editor-mentions";
 import {
@@ -296,8 +297,7 @@ export function useComposerStash(input: {
         const record = asKnownContextRecord(candidate);
         return (
           record?.kind === "thread" &&
-          record.environmentId !== environmentId &&
-          !linkedEnvironments.has(record.environmentId)
+          !canReferenceThread({ environmentId, linkedEnvironments }, record.environmentId)
         );
       })
     ) {
