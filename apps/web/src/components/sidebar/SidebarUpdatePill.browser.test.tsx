@@ -151,7 +151,7 @@ describe("SidebarUpdatePill update everything", () => {
     expect(checkForUpdate).toHaveBeenCalledOnce();
   });
 
-  it("avoids an empty 0-machine table and disables Update when only skipped machines remain", async () => {
+  it("shows why machines were skipped and disables Update when none can update", async () => {
     setup(null, {
       hasUpdates: true,
       rows: [
@@ -168,9 +168,10 @@ describe("SidebarUpdatePill update everything", () => {
     await userEvent.click(screen.getByRole("button", { name: "Update everything" }));
 
     await expect.element(page.getByText("Nothing to update")).toBeVisible();
-    await expect.element(page.getByText("1 skipped")).toBeVisible();
+    await expect.element(page.getByRole("alertdialog").getByRole("list")).not.toBeInTheDocument();
     await expect.element(page.getByText("Update 0 machines?")).not.toBeInTheDocument();
-    await expect.element(page.getByRole("table")).not.toBeInTheDocument();
+    await userEvent.click(page.getByRole("button", { name: "1 skipped" }));
+    await expect.element(page.getByText("not connected")).toBeVisible();
     await expect.element(page.getByRole("button", { name: "Update", exact: true })).toBeDisabled();
   });
 });
