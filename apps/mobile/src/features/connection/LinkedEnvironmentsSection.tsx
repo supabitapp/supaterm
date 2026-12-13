@@ -62,6 +62,7 @@ export function LinkedEnvironmentsSections() {
     [environments],
   );
   const incoming = useIncomingLinkNames(hosts);
+  const [expansion, setExpansion] = useState<ReadonlyMap<EnvironmentId, boolean>>(() => new Map());
   if (hosts.length === 0) return null;
   return (
     <View className="mt-5 gap-3">
@@ -69,16 +70,21 @@ export function LinkedEnvironmentsSections() {
         title={gt`Linked environments`}
         footer={gt`Links go one way. To add a link, @mention another machine in a thread and approve the request.`}
       >
-        {hosts.map((environment, index) => (
-          <View key={environment.environmentId}>
-            {index > 0 ? <ListRowSeparator hasLeading /> : null}
-            <LinkedEnvironmentHost
-              environment={environment}
-              incoming={incoming.get(environment.environmentId) ?? []}
-              defaultExpanded={hosts.length === 1}
-            />
-          </View>
-        ))}
+        {hosts.map((environment, index) => {
+          const id = environment.environmentId;
+          const expanded = expansion.get(id) ?? hosts.length === 1;
+          return (
+            <View key={id}>
+              {index > 0 ? <ListRowSeparator hasLeading /> : null}
+              <LinkedEnvironmentHost
+                environment={environment}
+                incoming={incoming.get(id) ?? []}
+                expanded={expanded}
+                onToggle={() => setExpansion((current) => new Map(current).set(id, !expanded))}
+              />
+            </View>
+          );
+        })}
       </SettingsSection>
     </View>
   );
@@ -105,22 +111,11 @@ function useIncomingLinkNames(
   });
 }
 
-function LinkedEnvironmentHost(props: {
-  readonly environment: EnvironmentPresentation;
-  readonly incoming: ReadonlyArray<string>;
-  readonly defaultExpanded: boolean;
-}) {
-  const { environment, incoming } = props;
-  const [expanded, setExpanded] = useState(props.defaultExpanded);
-  const { environmentId, label } = environment;
+function useOutgoingLinks(environmentId: EnvironmentId) {
   const gt = useGT();
-  const messages = useMessages();
   const canList = useEnvironmentScope(environmentId, AuthAccessReadScope);
   const listAtom = canList ? peerLinkEnvironment.list({ environmentId, input: {} }) : null;
   const links = useEnvironmentQuery(listAtom);
-  const { environments } = useEnvironments();
-  const canLink = useAtomValue(peerLinkEnvironment.link.permissionAtom(environmentId));
-  const showLinkAction = canLink && environments.length >= 3;
   const registry = useContext(RegistryContext);
   // Links change outside this client, and the shared list only revalidates when built, so
   // showing the screen and bringing the app back ask again.
@@ -137,8 +132,32 @@ function LinkedEnvironmentHost(props: {
       return () => subscription.remove();
     }, [listAtom, registry]),
   );
+  return {
+    targets: links.error ? [] : (links.data?.links ?? []),
+    error: links.error,
+    emptyText: !canList
+      ? null
+      : links.data
+        ? gt`No outgoing links`
+        : gt`Loading linked environments…`,
+  };
+}
+
+function LinkedEnvironmentHost(props: {
+  readonly environment: EnvironmentPresentation;
+  readonly incoming: ReadonlyArray<string>;
+  readonly expanded: boolean;
+  readonly onToggle: () => void;
+}) {
+  const { environment, incoming, expanded } = props;
+  const { environmentId, label } = environment;
+  const gt = useGT();
+  const messages = useMessages();
+  const { targets, error, emptyText } = useOutgoingLinks(environmentId);
+  const { environments } = useEnvironments();
+  const canLink = useAtomValue(peerLinkEnvironment.link.permissionAtom(environmentId));
+  const showLinkAction = canLink && environments.length >= 3;
   const now = DateTime.makeUnsafe(useNowMinuteMs());
-  const targets = links.data?.links ?? [];
   const labels = linkLabels({ links: targets, environments });
   const rows = targets.map((link) => ({
     link,
@@ -149,12 +168,11 @@ function LinkedEnvironmentHost(props: {
   const incomingText = incoming.length
     ? gt`Linked from ${{ environments: incoming.join(", ") }}.`
     : null;
-  const expandable = rows.length > 0 || showLinkAction || Boolean(links.error);
-  const incomingOnly = rows.length === 0 && (!canList || links.data !== null);
+  const hasDetails = rows.length > 0 || Boolean(error);
+  const expandable = hasDetails || showLinkAction;
   let summary: string | null = null;
-  if (links.error) summary = gt`Could not load linked environments`;
-  else if (canList && !links.data) summary = gt`Loading linked environments…`;
-  else if (incomingOnly) summary = incomingText ?? (canList ? gt`No outgoing links` : null);
+  if (error) summary = gt`Could not load linked environments`;
+  else if (!hasDetails) summary = incomingText ?? emptyText;
   else if (!expanded) {
     summary = warning
       ? `${warning.label} · ${peerLinkHealthText(warning.health, messages)}`
@@ -169,7 +187,7 @@ function LinkedEnvironmentHost(props: {
         summary ? (
           <Text
             textRole="footnote"
-            className={links.error || warning ? "text-danger-foreground" : "text-foreground-muted"}
+            className={error || warning ? "text-danger-foreground" : "text-foreground-muted"}
             numberOfLines={expandable && !expanded ? 2 : undefined}
           >
             {summary}
@@ -190,7 +208,7 @@ function LinkedEnvironmentHost(props: {
           accessibilityRole="button"
           accessibilityLabel={[label, summary].filter(Boolean).join(", ")}
           accessibilityState={{ expanded }}
-          onPress={() => setExpanded(!expanded)}
+          onPress={props.onToggle}
           className="active:bg-subtle"
         >
           {header}
@@ -198,11 +216,11 @@ function LinkedEnvironmentHost(props: {
       ) : (
         header
       )}
-      {expanded ? (
+      {expandable && expanded ? (
         <>
-          {links.error ? (
+          {error ? (
             <Text selectable textRole="footnote" className="pl-13 pr-4 pb-3 text-danger-foreground">
-              {links.error}
+              {error}
             </Text>
           ) : null}
           {rows.map((row) => (
@@ -213,7 +231,7 @@ function LinkedEnvironmentHost(props: {
               {...row}
             />
           ))}
-          {incomingText && !incomingOnly ? (
+          {incomingText && hasDetails ? (
             <>
               <ListRowSeparator hasLeading />
               <View
