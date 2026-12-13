@@ -28,8 +28,15 @@ import {
 export function installPushTaps(navigate: (href: string) => void) {
   if (Platform.OS !== "ios" || !native || !gateway) return () => {};
   const module = native;
-  const route = ({ request: { trigger } }: Notifications.Notification) =>
-    trigger && "payload" in trigger && trigger.payload ? module.alertRoute(trigger.payload) : null;
+  async function route({ request: { trigger } }: Notifications.Notification) {
+    if (!trigger || !("payload" in trigger) || !trigger.payload) return null;
+    try {
+      return await module.alertRoute(trigger.payload);
+    } catch {
+      logDiagnostic("push.route");
+      return null;
+    }
+  }
   Notifications.setNotificationHandler({
     async handleNotification(notification) {
       const show = AppState.currentState !== "active" || !(await route(notification))?.visible;
