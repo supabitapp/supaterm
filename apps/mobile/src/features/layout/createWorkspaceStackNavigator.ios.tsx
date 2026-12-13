@@ -540,6 +540,7 @@ function WorkspaceStackView(props: ViewProps & { readonly nativeColumns: boolean
               ? { ...descriptors, [page.key]: props.describe(page, true) }
               : descriptors;
           return props.nativeColumns &&
+            deviceType !== "duo-folded" &&
             workspaceUsesColumns(slotWorkspace.state.selectedTab, slotWorkspace.settingsOpen) ? (
             <WorkspaceColumns
               {...props}

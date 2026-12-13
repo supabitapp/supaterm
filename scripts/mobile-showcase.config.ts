@@ -35,7 +35,7 @@ export interface ShowcaseIosDevice {
   readonly id: string;
   readonly platform: "ios";
   readonly simulator: string;
-  readonly simulatorDeviceType?: string;
+  readonly simulatorDeviceType: string;
   readonly frame: ShowcaseFrame;
   readonly appearance: ShowcaseAppearance;
   readonly theme: ShowcaseTheme;
@@ -159,27 +159,26 @@ const config: ShowcaseConfig = {
         maximumUploadCount: 10,
       },
     },
-    {
-      id: "iphone-duo-open",
+    ...(["closed", "open"] as const).map((fold): ShowcaseIosDevice => ({
+      id: `iphone-duo-${fold}`,
       platform: "ios",
-      simulator: "Supaterm Showcase iPhone Duo open",
+      simulator: `Supaterm Showcase iPhone Duo ${fold}`,
       frame: "iphone-duo",
       simulatorDeviceType: "com.apple.CoreSimulator.SimDeviceType.iPhone-Duo",
       appearance: "dark",
       theme: DEFAULT_SHOWCASE_THEME,
-      orientation: "landscape",
-      // The folded pose freezes on terminal and review: https://github.com/supabitapp/supaterm/issues/903
-      fold: "open",
+      orientation: fold === "closed" ? "portrait" : "landscape",
+      fold,
       scenes: STORE_SCENES,
       storeAsset: {
         store: "apple",
-        directory: "apple/iphone-duo-open",
-        width: 2853,
-        height: 2007,
+        directory: `apple/iphone-duo-${fold}`,
+        width: fold === "closed" ? 1398 : 2853,
+        height: fold === "closed" ? 2034 : 2007,
         minimumUploadCount: 1,
-        maximumUploadCount: 10,
+        maximumUploadCount: 5,
       },
-    },
+    })),
     {
       id: "ipad-13",
       platform: "ios",

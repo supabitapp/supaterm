@@ -101,7 +101,11 @@ jobs:
       - id: devices
         name: List iOS showcase devices
         run: |
-          devices="$(node --input-type=module -e 'import config from "./scripts/mobile-showcase.config.ts"; console.log(JSON.stringify(config.devices.filter((device) => device.platform === "ios").map((device) => device.id)));')"
+          devices="$(node --input-type=module -e '
+            import config from "./scripts/mobile-showcase.config.ts";
+            const ios = config.devices.filter((device) => device.platform === "ios");
+            console.log(JSON.stringify(ios.map(({ id, simulatorDeviceType }) => ({ device: id, deviceType: simulatorDeviceType }))));
+          ')"
           echo "devices=$devices" >> "$GITHUB_OUTPUT"
 
       # The Debug build loads its JavaScript from Metro, so the native fingerprint identifies the binary.
@@ -161,7 +165,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        device: ${{ fromJSON(needs.ios-build.outputs.devices) }}
+        include: ${{ fromJSON(needs.ios-build.outputs.devices) }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -192,28 +196,38 @@ jobs:
       # booting during the swap takes CoreSimulatorService down mid-boot.
       - name: Wait for iOS simulator runtimes to settle
         shell: bash
+        env:
+          DEVICE_TYPE: ${{ matrix.deviceType }}
         run: |
           last=""
           stable=0
-          for _ in $(seq 120); do
-            if runtimes="$(xcrun simctl runtime list -j)"; then
+          for _ in $(seq 240); do
+            if runtimes="$(xcrun simctl runtime list -j)" && available="$(xcrun simctl list runtimes -j)"; then
               ios='[.[] | select(.platformIdentifier == "com.apple.platform.iphonesimulator")]'
-              current="$(jq -r "$ios"' | map("\(.version) \(.identifier) \(.state)") | sort | join(", ")' <<< "$runtimes")"
+              images="$(jq -r "$ios"' | map("\(.version) \(.identifier) \(.state)") | sort | join(", ")' <<< "$runtimes")"
               ready="$(jq -r "$ios"' | length > 0 and all(.state == "Ready")' <<< "$runtimes")"
+              compatible="$(jq -r --arg type "$DEVICE_TYPE" '
+                [.runtimes[] | select(.isAvailable and any(.supportedDeviceTypes[]?; .identifier == $type)) | .identifier]
+                | sort | join(", ")
+              ' <<< "$available")"
+              current="iOS images: ${images:-none}. CoreSimulator for $DEVICE_TYPE: ${compatible:-none}"
               if [ "$current" != "$last" ]; then
-                echo "$(date -u +%H:%M:%S) iOS runtimes: ${current:-none}"
+                echo "$(date -u +%H:%M:%S) $current"
                 last="$current"
                 stable=0
-              elif [ "$ready" = true ]; then
+              elif [ "$ready" = true ] && [ -n "$compatible" ]; then
                 stable=$((stable + 1))
                 if [ "$stable" -ge 12 ]; then
                   exit 0
                 fi
               fi
+            else
+              stable=0
             fi
             sleep 5
           done
           xcrun simctl runtime list
+          xcrun simctl list runtimes
           exit 1
 
       - name: Download iOS showcase app

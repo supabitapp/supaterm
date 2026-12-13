@@ -45,6 +45,9 @@ Platform splits live in layers 1, 2 and 4, as `.ios` and `.android` files.
 
 ## Traps
 
+- A folded iPhone Duo keeps its workspace tabs and insets but pushes pages on the phone stack.
+  Pushing Terminal or Review on a collapsed split can trap UIKit in a layout loop on iOS 27.2
+  ([#903](https://github.com/supabitapp/supaterm/issues/903)). Use the split again when unfolded.
 - iPadOS 18–25 runs the JS columns, and the iOS deployment target is 18. Code that looks
   Android-only in the JS column path is still live on those iPads.
 - Android renders `Home` twice: in the sidebar column and as the root of the content stack. The

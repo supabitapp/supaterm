@@ -29,7 +29,7 @@ export function useCollapsedSplitColumn(input: {
     column.current = { ...column.current, visible: compactColumn };
     hostRef.current?.show(compactColumn);
   };
-  // Every commit, not only when compactColumn changes: a thread picked while folded Back reveals
+  // Every commit, not only when compactColumn changes: a thread picked while Back reveals
   // the list survives Back's pop, so the router keeps a detail while UIKit shows the list.
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- tells the native split host which column to show while collapsed
   useEffect(showCompactColumn);
