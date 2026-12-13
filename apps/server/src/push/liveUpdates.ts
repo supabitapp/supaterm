@@ -1,0 +1,273 @@
+import {
+  type AuthSessionId,
+  type ThreadId,
+  MobilePushError,
+  type OrchestrationV2DomainEvent,
+  type OrchestrationV2ThreadShell,
+} from "@supaterm/contracts";
+import { pushKeys } from "@supaterm/shared/mobilePush";
+import * as DateTime from "effect/DateTime";
+import * as Clock from "effect/Clock";
+import {
+  hasLiveActivity,
+  isSnoozed,
+  monitorHoldsWakeCompletion,
+} from "@supaterm/shared/orchestrationV2PendingBackgroundWork";
+import * as Effect from "effect/Effect";
+import { FetchHttpClient } from "effect/http";
+import * as Option from "effect/Option";
+import * as Queue from "effect/Queue";
+import * as Stream from "effect/Stream";
+import * as Equal from "effect/Equal";
+import { ProjectStoreV2 } from "../orchestration-v2/ProjectStore.ts";
+import { ProjectionStoreV2 } from "../orchestration-v2/ProjectionStore.ts";
+import { type LiveRow, type LiveSnapshot, postAlert, sealActivity } from "./delivery.ts";
+import type { makeRegistrations, Registration } from "./registrations.ts";
+
+const heartbeat = 300_000;
+const changes = new Set([
+  "run.created",
+  "run.updated",
+  "runtime-request.updated",
+  "thread.archived",
+  "thread.unarchived",
+  "thread.deleted",
+  "thread.snoozed",
+  "thread.unsnoozed",
+  "thread.metadata-updated",
+]);
+const clip = (s: string) => Array.from(s.slice(0, 160)).slice(0, 80).join("");
+
+export const listedThread = Effect.fn("MobilePush.listedThread")(function* (
+  store: ProjectionStoreV2["Service"],
+  source: OrchestrationV2ThreadShell,
+  known = new Map<ThreadId, OrchestrationV2ThreadShell>(),
+) {
+  let thread = source;
+  const seen = new Set<ThreadId>();
+  while (thread.lineage.relationshipToParent === "subagent") {
+    const id = thread.lineage.parentThreadId;
+    if (!id || seen.has(id)) return null;
+    seen.add(id);
+    const parent = known.get(id) ?? (yield* store.getThreadShell(id));
+    if (!parent || parent.archivedAt || parent.deletedAt) return null;
+    known.set(id, parent);
+    thread = parent;
+  }
+  return thread;
+});
+
+export const makeLiveUpdates = Effect.fn("MobilePush.liveUpdates")(function* (
+  events: Stream.Stream<OrchestrationV2DomainEvent, unknown>,
+  registrations: Effect.Success<typeof makeRegistrations>,
+  privateKey: Effect.Effect<Uint8Array, MobilePushError>,
+  authorized: (r: Registration) => Effect.Effect<boolean, MobilePushError>,
+) {
+  const projections = yield* ProjectionStoreV2;
+  const projects = yield* ProjectStoreV2;
+  const fetch = yield* FetchHttpClient.Fetch;
+  const queue = yield* Queue.sliding<void>(1);
+  const wake = Queue.offer(queue, undefined);
+  const last = new Map<
+    AuthSessionId,
+    {
+      channel: string;
+      state: LiveSnapshot;
+      nextAt: number;
+      retryDelay: number;
+    }
+  >();
+  const tracked = new Map<ThreadId, string>();
+  const snapshot = Effect.fn("MobilePush.liveSnapshot")(function* (now: number) {
+    const { threads } = yield* yield* projections.readShellSnapshot({
+      location: "active",
+      activityOnly: true,
+    });
+    const roots = new Map<
+      string,
+      {
+        thread: OrchestrationV2ThreadShell;
+        working: boolean;
+        status: LiveRow["status"];
+        run: string;
+        project: string;
+      }
+    >();
+    const known = new Map(threads.map((thread) => [thread.id, thread]));
+    const titles = new Map<string, string>();
+    for (const source of threads) {
+      const request = source.pendingRuntimeRequest;
+      if (!hasLiveActivity(source, now)) continue;
+      const thread = yield* listedThread(projections, source, known);
+      if (!thread || isSnoozed({ ...thread, pendingRuntimeRequest: request }, now)) continue;
+      const status = !request
+        ? "working"
+        : request.kind === "user_input" || request.kind === "mcp-elicitation"
+          ? "user_input"
+          : "approval";
+      const existing = roots.get(thread.id);
+      if (existing) {
+        if (request) existing.status = status;
+        else existing.working = true;
+        continue;
+      }
+      let title = titles.get(thread.projectId);
+      if (title === undefined) {
+        const project = yield* projects.get(thread.projectId);
+        if (Option.isNone(project) || project.value.archivedAt) continue;
+        title = clip(project.value.title);
+        titles.set(thread.projectId, title);
+      }
+      roots.set(thread.id, {
+        thread,
+        project: title,
+        working: !request,
+        status,
+        run: thread.activeRunId ?? source.activeRunId ?? request?.id ?? thread.id,
+      });
+    }
+    const active = Array.from(roots.values());
+    const waiting = active.filter((entry) => entry.status !== "working");
+    const entries = [...waiting, ...active.filter((entry) => entry.status === "working")];
+    let resultUntil = Infinity;
+    for (const [id, run] of tracked) {
+      if (roots.has(id) || entries.length >= 5) continue;
+      const thread = yield* projections.getThreadShell(id);
+      if (
+        !thread ||
+        thread.archivedAt ||
+        thread.deletedAt ||
+        isSnoozed(thread, now) ||
+        thread.latestRunId !== run ||
+        (thread.status === "completed" && monitorHoldsWakeCompletion(thread)) ||
+        !thread.latestRunCompletedAt ||
+        (thread.status !== "completed" && thread.status !== "failed")
+      )
+        continue;
+      const until = DateTime.toEpochMillis(thread.latestRunCompletedAt) + 60_000;
+      if (until - now < 3000) continue;
+      const project = yield* projects.get(thread.projectId);
+      if (Option.isNone(project) || project.value.archivedAt) continue;
+      resultUntil = Math.min(resultUntil, until);
+      entries.push({
+        thread,
+        run,
+        project: clip(project.value.title),
+        status: thread.status,
+        working: false,
+      });
+    }
+    tracked.clear();
+    for (const entry of entries.slice(0, 5)) tracked.set(entry.thread.id, entry.run);
+    const hero = entries[0];
+    if (!hero) return { kind: "end" } as const;
+    const row = ({ thread, project, status }: typeof hero): LiveRow => ({
+      thread: clip(thread.title),
+      threadId: thread.id,
+      project,
+      status,
+    });
+    return {
+      kind: "update",
+      working: active.filter((entry) => entry.working).length,
+      waiting: waiting.length,
+      ...row(hero),
+      model: clip(hero.thread.modelSelection.model),
+      run: hero.run,
+      others: entries.slice(1, 5).map(row),
+      ...(Number.isFinite(resultUntil) ? { resultUntil } : {}),
+    } satisfies LiveSnapshot;
+  });
+  const sync = Effect.fn("MobilePush.syncLive")(function* () {
+    const rows = yield* registrations.all;
+    for (const [id, sent] of last) if (rows.get(id)?.channel !== sent.channel) last.delete(id);
+    if (!rows.values().some((row) => row.channel)) {
+      tracked.clear();
+      return;
+    }
+    const now = yield* Clock.currentTimeMillis;
+    const current = yield* snapshot(now);
+    const secret = yield* privateKey;
+    yield* Effect.forEach(
+      rows.values(),
+      (row) =>
+        Effect.gen(function* () {
+          const { channel, sessionId } = row;
+          if (!channel) return;
+          const prior = last.get(sessionId);
+          const state: LiveSnapshot =
+            current.kind === "update" &&
+            !current.working &&
+            !current.waiting &&
+            prior?.state.kind !== "update"
+              ? { kind: "end" }
+              : current;
+          if (
+            prior &&
+            now < prior.nextAt &&
+            (Equal.equals(prior.state, state) || (prior.retryDelay > 0 && state.kind !== "end"))
+          )
+            return;
+          last.delete(sessionId);
+          if (
+            !(yield* authorized(row)) ||
+            (yield* registrations.all).get(sessionId)?.channel !== channel
+          )
+            return;
+          const keys = pushKeys(secret, row.publicKey, row.installation);
+          const envelope = sealActivity(keys, state, channel, now);
+          const status = yield* Effect.tryPromise({
+            try: (signal) => postAlert(fetch, row, keys.sender, envelope, signal),
+            catch: () => new MobilePushError({ reason: "delivery_failed" }),
+          }).pipe(Effect.orElseSucceed(() => 503));
+          if (status === 410 || status === 403) {
+            yield* registrations.setChannel(sessionId, row.publicKey, null, channel);
+            return;
+          }
+          if (status !== 204)
+            yield* Effect.logWarning("Live activity delivery failed", {
+              status,
+              gateway: row.gateway,
+            });
+          const retryDelay =
+            status === 409 || status === 429 || status >= 500
+              ? Math.min(heartbeat, Math.max(10_000, (prior?.retryDelay ?? 0) * 2))
+              : 0;
+          const repeat =
+            status === 204 && state.kind === "update"
+              ? Math.min(heartbeat, (state.resultUntil ?? Infinity) - now)
+              : Infinity;
+          last.set(sessionId, { channel, state, nextAt: now + (retryDelay || repeat), retryDelay });
+        }).pipe(Effect.catchCause(() => Effect.logWarning("Live activity recipient failed"))),
+      { concurrency: 4, discard: true },
+    );
+  });
+  yield* events.pipe(
+    Stream.filter(
+      (event) =>
+        changes.has(event.type) ||
+        (event.type === "turn-item.updated" &&
+          ["secret_request", "link_request", "user_message"].includes(event.payload.type)),
+    ),
+    Stream.runForEach(() => wake),
+    Effect.catch(() => Effect.logWarning("Live activity event stream failed")),
+    Effect.forkScoped,
+  );
+  yield* wake;
+  yield* Effect.gen(function* () {
+    const now = yield* Clock.currentTimeMillis;
+    let due = now + heartbeat;
+    for (const sent of last.values()) due = Math.min(due, sent.nextAt);
+    if (due > now) yield* Queue.take(queue).pipe(Effect.timeoutOption(due - now));
+    yield* Effect.sleep("2 seconds");
+    yield* sync().pipe(
+      Effect.catchCause(() =>
+        Effect.logWarning("Live activity sync failed").pipe(
+          Effect.andThen(Effect.sleep("10 seconds")),
+        ),
+      ),
+    );
+    yield* Effect.sleep("5 seconds");
+  }).pipe(Effect.forever, Effect.forkScoped);
+  return wake;
+});

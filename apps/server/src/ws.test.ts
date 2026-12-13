@@ -128,6 +128,7 @@ import * as ProviderInstanceRegistry from "./provider/ProviderInstanceRegistry.t
 import * as ProviderRegistry from "./provider/ProviderRegistry.ts";
 import * as RemoteOpenTargets from "./environment/RemoteOpenTargets.ts";
 import * as ServerEnvironment from "./environment/ServerEnvironment.ts";
+import * as MobilePush from "./push/MobilePush.ts";
 import * as SessionStore from "./auth/SessionStore.ts";
 import * as ThreadLaunchService from "./orchestration-v2/ThreadLaunchService.ts";
 import * as VcsStatusBroadcaster from "./vcs/VcsStatusBroadcaster.ts";
@@ -2078,6 +2079,7 @@ it.effect("access changes made while the snapshot loads reach the client after i
               Layer.mock(PairingGrantStore.PairingGrantStore)({
                 streamChanges: subscribe(pairingChanges),
               }),
+              Layer.mock(MobilePush.MobilePush)({}),
               Layer.mock(SessionStore.SessionStore)({
                 cookieName: "auth-access-test",
                 streamChanges: subscribe(sessionChanges),

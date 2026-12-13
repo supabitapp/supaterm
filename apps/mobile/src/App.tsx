@@ -9,6 +9,7 @@ import {
 import * as Linking from "expo-linking";
 import * as SplashScreen from "expo-splash-screen";
 import { requireNativeModule } from "expo";
+import { installPushTaps, PushCoordinator } from "./features/push/PushCoordinator";
 import { useEffect, useRef, useState } from "react";
 import { AppState, Platform, StatusBar } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -224,6 +225,7 @@ const appServiceDisposers = [
   installComposerAttachmentUploads(),
   startIncomingShareInbox(),
   installAppShortcuts(linkToAppPath),
+  installPushTaps(linkToAppPath),
   installAppUpdateChecks(),
   installShowcaseCapture(rootPathnameFromState),
 ];
@@ -294,6 +296,7 @@ function AppContent() {
   return (
     <>
       <SplashScreenCoordinator />
+      <PushCoordinator />
       <SubscriptionUsageCoordinator />
       <UsageSpendingCoordinator />
       <GestureHandlerRootView

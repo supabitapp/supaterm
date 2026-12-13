@@ -1,0 +1,21 @@
+apply plugin: 'com.android.library'
+apply plugin: 'org.jetbrains.kotlin.android'
+
+group = 'expo.modules.supatermpush'
+version = '0.0.0'
+
+android {
+  namespace 'expo.modules.supatermpush'
+  compileSdk rootProject.ext.compileSdkVersion
+  defaultConfig {
+    minSdkVersion rootProject.ext.minSdkVersion
+    targetSdkVersion rootProject.ext.targetSdkVersion
+  }
+}
+
+dependencies {
+  implementation project(':expo-modules-core')
+  implementation project(':expo-notifications')
+  implementation platform('com.google.firebase:firebase-bom:35.3.0')
+  implementation 'com.google.firebase:firebase-messaging'
+}

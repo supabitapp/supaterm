@@ -19,6 +19,12 @@ Run commands from `apps/mobile`.
 Build configuration belongs in the repository-root `.env` or `.env.local`, not an
 `apps/mobile/.env` file.
 
+## Push notifications
+
+Use a distribution-signed preview or production build to test delivery. For Android, set the EAS file variable `SUPATERM_GOOGLE_SERVICES_JSON` to the Firebase client file for the matching package in each build environment. Never put a service account in an app build. For iOS, provision the app and its `.notification-service` and `.live-activity` extensions with the shared push keychain group. Both variants use production APNs. Development and personal-team builds do not enroll.
+
+Pair the phone with a running environment, enable notifications under **Settings → Environments**, and send a test alert. With the app backgrounded, check that a finished run and an approval show the correct thread and open it on tap. Turn notifications off and confirm the next run stays silent. Repeat with the other platform.
+
 ## Development
 
 For simulator, emulator, or Android phone development, boot or connect a device, then install the

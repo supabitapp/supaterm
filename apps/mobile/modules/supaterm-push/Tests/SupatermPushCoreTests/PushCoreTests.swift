@@ -1,0 +1,44 @@
+import CryptoKit
+import XCTest
+@testable import SupatermPushCore
+
+final class PushCoreTests: XCTestCase {
+  func testOnlyAuthenticUnexpiredAlertsRevealTitles() throws {
+    let key = Data(repeating: 3, count: 32)
+    let recipient = PushRecipient(key: key, metadata: ["environmentId": "paired"])
+    let keyId = Data(SHA256.hash(data: key).prefix(16))
+    let id = Data(repeating: 1, count: 32).pushEncoded
+    func open(_ info: [String: String], purpose: PushEnvelope.Purpose = .display) -> PushEnvelope? {
+      PushEnvelope(info, purpose: purpose) { requested in
+        XCTAssertEqual(requested, keyId.pushEncoded)
+        return recipient
+      }
+    }
+    func envelope(expiresAt: Int, kind: String = "approval", prefix: String = "supaterm-push-v1:") throws -> [String: String] {
+      let json = #"""
+      {"version":1,"expiresAt":\#(expiresAt),"kind":"\#(kind)","thread":"Private",
+       "others":[{"threadId":"other","thread":"Second","project":"Project","status":"failed"}]}
+      """#
+      var plaintext = Data(json.utf8)
+      plaintext.append(Data(repeating: 32, count: 2048 - plaintext.count))
+      let sealed = try AES.GCM.seal(plaintext, using: SymmetricKey(data: key),
+                                    authenticating: Data((prefix + id).utf8))
+      return ["eventId": id, "ciphertext": (keyId + (try XCTUnwrap(sealed.combined))).pushEncoded]
+    }
+    var valid = try envelope(expiresAt: Int(Date().timeIntervalSince1970) + 120)
+    XCTAssertEqual(open(valid)?.alert.thread, "Private")
+    let activity = try envelope(expiresAt: Int(Date().timeIntervalSince1970) + 120, kind: "update", prefix: "supaterm-live-v1:card:")
+    let decoded = try XCTUnwrap(open(activity, purpose: .activity("card")))
+    XCTAssertEqual(decoded.alert.thread, "Private")
+    XCTAssertEqual(decoded.alert.others?.first?.status, "failed")
+    XCTAssertNil(open(activity, purpose: .activity("other")))
+    XCTAssertNil(open(activity))
+    XCTAssertNil(open(valid, purpose: .activity("card")))
+    let old = try envelope(expiresAt: 1)
+    XCTAssertNil(open(old))
+    XCTAssertEqual(open(old, purpose: .tap)?.alert.thread, "Private")
+    valid["eventId"] = Data(repeating: 2, count: 32).pushEncoded
+    XCTAssertNil(open(valid))
+    XCTAssertNil(open(valid, purpose: .tap))
+  }
+}

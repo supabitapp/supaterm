@@ -6,6 +6,14 @@ import type { SettingsPageTarget } from "./components/settings-page-targets";
 
 /** What each page holds besides its row's label, so search finds a setting by its own name. */
 const SETTINGS_SEARCH_TERMS = {
+  SettingsNotifications: [
+    msg("Device notifications"),
+    msg("Only when a thread needs you"),
+    msg("Live Activities"),
+    msg("Agent Live Updates"),
+    msg("Ongoing agent activity"),
+    msg("Send test notification"),
+  ],
   SettingsEnvironments: [
     msg({ context: "settings search keyword" })`servers`,
     msg({ context: "settings search keyword" })`connections`,

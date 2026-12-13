@@ -283,34 +283,7 @@ export type ProjectionDoneCandidate = Pick<
     readonly latestResumingMessageAt: DateTime.Utc | null;
   };
 
-const epochMillis = (value: DateTime.Utc | null | undefined) =>
-  value == null ? null : DateTime.toEpochMillis(value);
-
-export function isSnoozed(
-  thread: Pick<
-    ProjectionDoneCandidate,
-    "snoozedUntil" | "snoozedAt" | "latestRunCompletedAt" | "status" | "pendingRuntimeRequest"
-  >,
-  nowMs: number,
-): boolean {
-  const snoozedUntilMs = epochMillis(thread.snoozedUntil);
-  if (snoozedUntilMs === null || snoozedUntilMs <= nowMs) return false;
-  const snoozedAtMs = epochMillis(thread.snoozedAt);
-  if (
-    thread.pendingRuntimeRequest !== null &&
-    (thread.pendingRuntimeRequest.kind !== "user_input" ||
-      snoozedAtMs === null ||
-      DateTime.toEpochMillis(thread.pendingRuntimeRequest.createdAt) > snoozedAtMs)
-  ) {
-    return false;
-  }
-  const completedAtMs = epochMillis(thread.latestRunCompletedAt);
-  const wokeOnError =
-    thread.status === "failed" &&
-    (snoozedAtMs === null || (completedAtMs !== null && completedAtMs > snoozedAtMs));
-
-  return !wokeOnError;
-}
+export { isSnoozed } from "@supaterm/shared/orchestrationV2PendingBackgroundWork";
 
 const ProjectionCheckpointContext = Schema.Struct({
   runs: Schema.Array(
@@ -642,6 +615,7 @@ export interface ShellSnapshotOptions {
   readonly projectId?: ProjectId;
 
   readonly openOnly?: boolean;
+  readonly activityOnly?: boolean;
   /**
    * Only the threads sharing this thread's `lineage.rootThreadId`: the root, its forks, and their
    * subagent trees. The thread may be deleted: forks keep a deleted source's root.
@@ -10698,6 +10672,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
         location,
         projectId,
         openOnly = false,
+        activityOnly = false,
         familyOf,
         worktreePath,
         threadIds,
@@ -10906,6 +10881,20 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
             }${
               openOnly
                 ? sql` AND json_extract(t.payload_json, '$.doneAt') IS NULL AND json_extract(t.payload_json, '$.doneOverride') IS NOT 'done'`
+                : sql``
+            }${
+              activityOnly
+                ? sql` AND t.thread_id IN (
+                SELECT thread_id FROM orchestration_v2_projection_runs
+                WHERE status IN ('queued', 'preparing', 'starting', 'running', 'waiting')
+                UNION
+                SELECT thread_id FROM orchestration_v2_projection_runtime_requests
+                WHERE status = 'pending'
+                UNION
+                SELECT thread_id FROM orchestration_v2_projection_turn_items
+                INDEXED BY orchestration_v2_projection_turn_items_waiting_link_idx
+                WHERE type = 'link_request' AND status = 'waiting'
+              )`
                 : sql``
             }${
               familyOf === undefined

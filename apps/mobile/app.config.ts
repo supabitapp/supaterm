@@ -106,6 +106,9 @@ function resolveAppVariant(value: string | undefined): AppVariant {
 }
 
 const variant = VARIANT_CONFIG[APP_VARIANT];
+const iosPush = APP_VARIANT !== "development" && !isIosPersonalTeamBuild;
+const googleServicesFile =
+  APP_VARIANT !== "development" && process.env.SUPATERM_GOOGLE_SERVICES_JSON;
 const iosBundleIdentifier = isIosPersonalTeamBuild
   ? personalTeamBundleIdentifier!
   : variant.iosBundleIdentifier;
@@ -353,6 +356,7 @@ const config: ExpoConfig = {
   android: {
     icon: variant.assets.androidIcon,
     package: variant.androidPackage,
+    ...(googleServicesFile ? { googleServicesFile } : {}),
     versionCode: 3,
     adaptiveIcon: {
       backgroundColor: variant.assets.androidAdaptiveBackgroundColor,
@@ -420,6 +424,14 @@ const config: ExpoConfig = {
             },
           ],
         },
+      },
+    ],
+    [
+      "expo-notifications",
+      {
+        mode: "production",
+        enableRemoteNotifications: iosPush,
+        enableBackgroundRemoteNotifications: iosPush,
       },
     ],
     "expo-secure-store",
@@ -509,6 +521,7 @@ const config: ExpoConfig = {
     // pedometer so iOS needs no motion purpose string.
     ["expo-sensors", { motionPermission: false }],
     ...(!isIosPersonalTeamBuild ? [widgetsPlugin] : []),
+    ...(iosPush ? ["./plugins/withPushNotificationService.cjs"] : []),
     "./plugins/withAndroidNetworkSecurityConfig.cjs",
     "./plugins/withAndroidGradleHeap.cjs",
     "./plugins/withAndroidInputBackground.cjs",
@@ -523,6 +536,7 @@ const config: ExpoConfig = {
   ],
   extra: {
     appVariant: APP_VARIANT,
+    push: { scheme: variant.scheme, ios: iosPush },
     iosPersonalTeamBuild: isIosPersonalTeamBuild,
     eas: {
       projectId: "c96e633c-2940-4aab-a40a-44777a9600c6",

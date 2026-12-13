@@ -74,6 +74,7 @@
     "@supaterm/icons": "workspace:*",
     "@supaterm/mermaid": "workspace:*",
     "@supaterm/mobile-highlights-native": "file:./modules/supaterm-highlights",
+    "@supaterm/mobile-push": "file:./modules/supaterm-push",
     "@supaterm/mobile-relay-tunnel": "file:./modules/supaterm-relay-tunnel",
     "@supaterm/mobile-review-diff-native": "file:./modules/supaterm-review-diff",
     "@supaterm/mobile-source-text": "file:./modules/supaterm-source-text",
@@ -105,6 +106,7 @@
     "expo-keep-awake": "~58.0.4",
     "expo-linking": "~58.0.17",
     "expo-network": "~58.0.5",
+    "expo-notifications": "~58.1.9",
     "expo-paste-input": "^0.2.2",
     "expo-quick-actions": "^6.0.2",
     "expo-secure-store": "~58.0.3",
@@ -176,6 +178,7 @@
       "buildFromSource": [
         "@expo/ui",
         "expo-ui",
+        "expo-notifications",
         "react-native-screens",
         "react-native-reanimated",
         "@react-native-menu/menu",

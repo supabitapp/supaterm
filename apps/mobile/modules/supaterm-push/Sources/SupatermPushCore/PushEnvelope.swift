@@ -1,0 +1,118 @@
+import Foundation
+import CryptoKit
+import Security
+
+extension Data {
+  init?(pushEncoded value: String) {
+    let base = value.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+    self.init(base64Encoded: base + String(repeating: "=", count: (4 - base.count % 4) % 4))
+  }
+
+  var pushEncoded: String {
+    base64EncodedString().replacingOccurrences(of: "+", with: "-")
+      .replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
+  }
+}
+
+struct PushRow: Decodable {
+  let threadId: String
+  let thread: String
+  let project: String
+  let status: String
+}
+
+struct PushAlert: Decodable {
+  let status: String?
+  let others: [PushRow]?
+  let version: Int
+  let expiresAt: Int
+  let kind: String
+  let threadId: String?
+  let project: String?
+  let thread: String?
+  let model: String?
+  let waiting: Int?
+  let working: Int?
+}
+
+struct PushRecipient: PushItem {
+  static let service = "SupatermPush.v1"
+  let key: Data
+  let metadata: [String: String]
+}
+
+protocol PushItem: Codable {
+  static var service: String { get }
+}
+
+extension PushItem {
+  static func query(_ id: String) throws -> [String: Any] {
+    guard let group = Bundle.main.infoDictionary?["SupatermPushKeychainGroup"] as? String,
+          !group.contains("$(") else { throw CocoaError(.featureUnsupported) }
+    return [kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: id, kSecAttrAccessGroup as String: group]
+  }
+
+  func save(_ id: String) throws {
+    var query = try Self.query(id)
+    let data = try JSONEncoder().encode(self)
+    query[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+    query[kSecValueData as String] = data
+    let status = SecItemAdd(query as CFDictionary, nil)
+    if status == errSecDuplicateItem {
+      let updates = [kSecValueData as String: data]
+      guard SecItemUpdate(try Self.query(id) as CFDictionary, updates as CFDictionary) == errSecSuccess
+      else { throw CocoaError(.fileWriteNoPermission) }
+    } else if status != errSecSuccess { throw CocoaError(.fileWriteNoPermission) }
+  }
+
+  static func delete(_ id: String) throws {
+    let status = SecItemDelete(try query(id) as CFDictionary)
+    guard status == errSecSuccess || status == errSecItemNotFound else { throw CocoaError(.fileWriteNoPermission) }
+  }
+
+  static func lookup(_ id: String) throws -> Self {
+    var attributes = try query(id)
+    attributes[kSecReturnData as String] = true
+    var item: CFTypeRef?
+    guard SecItemCopyMatching(attributes as CFDictionary, &item) == errSecSuccess,
+          let data = item as? Data else { throw CocoaError(.fileReadNoPermission) }
+    return try JSONDecoder().decode(Self.self, from: data)
+  }
+}
+
+struct PushEnvelope {
+  let alert: PushAlert
+  let metadata: [String: String]
+
+  enum Purpose { case display, tap, activity(String)
+
+    var prefix: String {
+      if case let .activity(channel) = self { return "supaterm-live-v1:\(channel):" }
+      return "supaterm-push-v1:"
+    }
+
+    func accepts(_ alert: PushAlert) -> Bool {
+      switch self {
+      case .activity: return alert.kind == "update" && alert.expiresAt > Int(Date().timeIntervalSince1970)
+      case .display: return alert.expiresAt > Int(Date().timeIntervalSince1970) && Purpose.tap.accepts(alert)
+      case .tap: return ["completed", "failed", "approval", "user_input", "test"].contains(alert.kind)
+      }
+    } }
+
+  init?(_ info: [AnyHashable: Any], purpose: Purpose = .display, lookup: (String) throws -> PushRecipient = PushRecipient.lookup) {
+    guard let id = info["eventId"] as? String, id.utf8.count == 43,
+          Data(pushEncoded: id)?.pushEncoded == id,
+          let text = info["ciphertext"] as? String, let raw = Data(pushEncoded: text), raw.count == 2092,
+          let recipient = try? lookup(raw.prefix(16).pushEncoded),
+          let box = try? AES.GCM.SealedBox(combined: raw.dropFirst(16)),
+          let data = try? AES.GCM.open(
+            box, using: SymmetricKey(data: recipient.key), authenticating: Data((purpose.prefix + id).utf8)
+          ),
+          let decoded = try? JSONDecoder().decode(PushAlert.self, from: data),
+          decoded.version == 1, purpose.accepts(decoded) else { return nil }
+    alert = decoded
+    metadata = recipient.metadata
+  }
+}

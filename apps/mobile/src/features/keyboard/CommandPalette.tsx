@@ -373,6 +373,13 @@ export function CommandPalette(props: {
         run: () => openSettings(navigation, "SettingsAppearance"),
       },
       {
+        key: "notifications",
+        kind: "action",
+        title: gt`Notifications`,
+        searchTerms: ["alerts", "push", "notifications"],
+        run: () => openSettings(navigation, "SettingsNotifications"),
+      },
+      {
         key: "environments",
         kind: "action",
         title: gt`Manage environments`,

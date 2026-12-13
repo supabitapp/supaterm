@@ -129,10 +129,11 @@ describe("command permissions", () => {
       yield* timerPermissions.authorize(registry, env, timer);
     }),
   );
-  it.effect("requires the destination read grant to refresh providers", () =>
+  it.effect("checks read access for provider refresh and push", () =>
     Effect.gen(function* () {
       const registry = yield* setup;
       const refresh = createCommandPermissions(runtime, WS_METHODS.serverRefreshProviders);
+      const push = createCommandPermissions(runtime, WS_METHODS.serverMobilePush);
       registry.set(sessions(env), AsyncResult.success(grant(true)));
       expect(registry.get(refresh.permissionAtom(env))).toBe(false);
       expect((yield* refresh.authorize(registry, env).pipe(Effect.flip))._tag).toBe(
@@ -147,9 +148,15 @@ describe("command permissions", () => {
         }),
       );
       expect(registry.get(refresh.permissionAtom(env))).toBe(true);
+      expect(registry.get(push.permissionAtom(env))).toBe(true);
+      yield* push.authorize(registry, env);
       yield* refresh.authorize(registry, env);
       registry.set(sessions(other), AsyncResult.success(grant(false)));
       expect(registry.get(refresh.permissionAtom(other))).toBe(false);
+      expect(registry.get(push.permissionAtom(other))).toBe(false);
+      expect((yield* push.authorize(registry, other).pipe(Effect.flip))._tag).toBe(
+        "EnvironmentAuthorizationError",
+      );
       expect((yield* refresh.authorize(registry, other).pipe(Effect.flip))._tag).toBe(
         "EnvironmentAuthorizationError",
       );
