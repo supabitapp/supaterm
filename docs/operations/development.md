@@ -199,13 +199,16 @@ for the security model.
 Web, desktop, Android, the marketing site, and the project icon picker draw icons from
 `@supaterm/icons` (`packages/icons`). iOS and macOS native menus use SF Symbols. Surfaces outside
 React (sprites, injected pages, canvas, rasterized assets) render the same glyphs with
-`iconSvgElements` from `@supaterm/icons/nodes`. React components come from the official
-[Phosphor package](https://github.com/phosphor-icons/react); generated SVG data serves the other
-surfaces. Both are MIT licensed; see `packages/icons/LICENSE.md`.
+`iconSvgElements` from `@supaterm/icons/nodes`. The generator converts the 16 px drawings from
+[Pierre](https://github.com/pierrecomputer/icons) to the same 24-unit paths for every renderer.
+Use [Lucide](https://lucide.dev) only for missing glyphs. See `packages/icons/LICENSE.md` for
+the artwork licenses.
 
-To add an icon, map its app name to a Phosphor name without the `Icon` suffix in
-`packages/icons/icons.json` (for example, `"Activity": "Heartbeat"`). To choose a weight or
-mirror a glyph, use `{ "icon": "Star", "props": { "weight": "fill", "mirrored": false } }`. Then run:
+Map the app name in `packages/icons/icons.json` to a Pierre v2 name like `"Folder"` or
+`"Star/fill"`. Use `"v1/Bug"` for the older set or `"lucide/camera"` for a fallback.
+Lucide Lab icons use the `"lucide/lab/planet"` form.
+For rotations, use `{ "icon": "Chevron", "rotate": 90 }`. Run the following commands from
+the repository root. The last command uses macOS `sips` and is needed only when a file glyph changes.
 
 ```sh
 vp run --filter @supaterm/icons sync
@@ -213,8 +216,8 @@ vp run --filter @supaterm/mobile sync:ui-icons
 vp run --filter @supaterm/mobile sync:pierre-icons
 ```
 
-The `project` list controls the project picker. Keep its app names stable because projects persist
-those names. Commit the manifest with the regenerated `src/generated/` files.
+The `project` keys select picker icons and their values supply search terms. Projects save these
+names, so keep them stable. Commit the manifest with the regenerated `src/generated/` files.
 
 ## Checks
 

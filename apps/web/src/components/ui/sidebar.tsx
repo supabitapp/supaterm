@@ -1,4 +1,5 @@
 import { PanelLeftIcon } from "@supaterm/icons";
+import { SidebarFill } from "@supaterm/icons/nodes";
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 import { cva, type VariantProps } from "class-variance-authority";
@@ -358,14 +359,16 @@ function SidebarTrigger({ className, onClick, ...props }: React.ComponentProps<t
       variant="ghost"
       {...props}
     >
-      <PanelLeftIcon
-        weight="duotone"
-        className={cn(
-          "size-4 [&>path[opacity]]:opacity-100 [&>path[opacity]]:origin-left [&>path[opacity]]:transform-fill",
-          "[[data-panel-animations=true]_&>path[opacity]]:motion-safe:transition-[scale] [[data-panel-animations=true]_&>path[opacity]]:motion-safe:duration-(--panel-animation-duration) [[data-panel-animations=true]_&>path[opacity]]:motion-safe:ease-drawer",
-          !isOpen && "[&>path[opacity]]:scale-x-0",
-        )}
-      />
+      <PanelLeftIcon className="size-4">
+        <path
+          d={SidebarFill}
+          className={cn(
+            "origin-left transform-fill",
+            "[[data-panel-animations=true]_&]:motion-safe:transition-[scale] [[data-panel-animations=true]_&]:motion-safe:duration-(--panel-animation-duration) [[data-panel-animations=true]_&]:motion-safe:ease-drawer",
+            !isOpen && "scale-x-0",
+          )}
+        />
+      </PanelLeftIcon>
       <span className="sr-only">
         <T>Toggle Sidebar</T>
       </span>

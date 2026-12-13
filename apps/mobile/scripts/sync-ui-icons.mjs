@@ -81,6 +81,9 @@ const nativeDirectory = NodePath.join(appDirectory, "assets/icons");
 for (const [name, node] of Object.entries({
   compose: icons.SquarePen,
   delete: icons.Trash,
+  filter: icons.Filter,
+  "filter-filled": icons.FilterFilled,
+  search: icons.Search,
   "chevron-down": icons.ChevronDown,
 })) {
   NodeFS.writeFileSync(

@@ -19,17 +19,18 @@
     }
   },
   "scripts": {
-    "sync": "node scripts/sync-phosphor-icons.ts",
+    "sync": "node scripts/sync-icons.ts",
     "test": "vp test run --config ../../vite.config.ts --dir ."
   },
-  "dependencies": {
-    "@phosphor-icons/react": "2.1.10"
-  },
   "devDependencies": {
-    "@phosphor-icons/core": "2.1.1",
+    "@lucide/lab": "0.22.0",
+    "@napi-rs/canvas": "1.0.13",
+    "@pierre/icons": "2.0.0-beta.6",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
+    "lucide-static": "1.91.0",
     "react": "catalog:",
+    "svgo": "4.1.0",
     "svgpath": "2.6.0",
     "vite-plus": "catalog:"
   },

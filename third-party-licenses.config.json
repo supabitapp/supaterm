@@ -1,6 +1,12 @@
 {
   "customNotices": [
     {
+      "bundles": ["assets", "desktop", "mobile", "server", "web"],
+      "license": "Apache-2.0 AND ISC AND MIT",
+      "name": "Pierre Icons and Lucide",
+      "noticeFile": "packages/icons/LICENSE.md"
+    },
+    {
       "bundles": ["desktop", "mobile", "web"],
       "license": "MIT",
       "name": "GitHub gemoji alias data",
