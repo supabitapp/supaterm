@@ -52,6 +52,7 @@ export function SettingsNotificationsRouteScreen() {
       : gt`Ongoing agent activity`;
   const enabled = preferences?.enabled === true;
   const alerts = preferences?.alerts === true;
+  const permitted = alerts || !ios ? !blocked : !liveBlocked;
   const values = { ...preferences, ...pending };
   const disabled = !gateway || !preferences || pending !== null;
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- permissions can change in system settings while this screen is open
@@ -180,7 +181,7 @@ export function SettingsNotificationsRouteScreen() {
           ) : null}
         </SettingsSection>
         {feedback ? <ListRowLayout label={feedback} /> : null}
-        {enabled ? <PairedEnvironments disabled={disabled} alerts={alerts && !blocked} /> : null}
+        {enabled && permitted ? <PairedEnvironments disabled={disabled} alerts={alerts} /> : null}
       </ScreenScrollView>
     </SettingsScreen>
   );

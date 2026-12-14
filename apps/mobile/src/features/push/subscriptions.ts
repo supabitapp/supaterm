@@ -160,7 +160,7 @@ export function savePreferences(changes: PreferenceChanges) {
       : doc.subscriptions.map(({ id, value }) => ({ id, value: revoking(value) }));
     const next = { ...doc, preferences, subscriptions };
     await persist(next);
-    if (preferences.enabled !== doc.preferences?.enabled) generation++;
+    if (preferences.enabled !== resolvePreferences(doc).enabled) generation++;
     return { subscriptions, preferences: resolvePreferences(next) };
   });
 }
