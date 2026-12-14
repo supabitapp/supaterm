@@ -1770,7 +1770,6 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
                     className="mt-2"
                     inputMode="numeric"
                     autoComplete="off"
-                    spellCheck={false}
                     value={tailscaleServePortInput}
                     onChange={(event) => setTailscaleServePortInput(event.target.value)}
                     onFocus={(event) => event.currentTarget.select()}
