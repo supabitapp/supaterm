@@ -32,7 +32,6 @@ import {
   InvalidThreadHistoryCursorError,
   THREAD_HISTORY_SNAPSHOT_ROW_LIMIT,
   THREAD_HISTORY_PAGE_POLICY,
-  OLDER_THREAD_USER_TURN_LIMIT,
   type DeferredWorkMode,
 } from "./threadHistoryPaging.ts";
 import * as ThreadManagementService from "./ThreadManagementService.ts";
@@ -165,26 +164,15 @@ export const layer = HttpApiBuilder.group(
     const loadThreadSnapshotWindow = Effect.fn("http.orchestration.loadThreadSnapshotWindow")(
       function* (
         threadId: Parameters<typeof threadManagement.getThreadSnapshot>[0],
-        anchorItemId?: Parameters<
-          typeof threadManagement.getThreadSnapshotWindow
-        >[1]["anchorItemId"],
-        anchorThreadId?: Parameters<
-          typeof threadManagement.getThreadSnapshotWindow
-        >[1]["anchorThreadId"],
-        deferWork: boolean | DeferredWorkMode = false,
-        pruneOffWindowMessages = false,
+        deferWork: boolean | DeferredWorkMode,
+        pruneOffWindowMessages: boolean,
       ) {
         return yield* threadManagement
           .getThreadSnapshotWindow(threadId, {
             rowLimit: THREAD_HISTORY_SNAPSHOT_ROW_LIMIT,
             deferWork,
             pruneOffWindowMessages,
-            userTurnLimit:
-              anchorItemId === undefined
-                ? THREAD_HISTORY_PAGE_POLICY.maxUserTurns
-                : OLDER_THREAD_USER_TURN_LIMIT,
-            ...(anchorItemId === undefined ? {} : { anchorItemId }),
-            ...(anchorThreadId === undefined ? {} : { anchorThreadId }),
+            userTurnLimit: THREAD_HISTORY_PAGE_POLICY.maxUserTurns,
           })
           .pipe(
             Effect.map((snapshot) => ({
@@ -277,8 +265,6 @@ export const layer = HttpApiBuilder.group(
           const pruneOffWindowMessages = args.query.pruneOffWindowMessages === "1";
           const snapshot = yield* loadThreadSnapshotWindow(
             args.params.threadId,
-            undefined,
-            undefined,
             deferWork ? (args.query.deferTurns === "1" ? "turn" : true) : false,
             pruneOffWindowMessages,
           );
