@@ -15874,7 +15874,7 @@
   "04bb13d3a2af1668": "Aktivera Tailscale HTTPS",
   "22af920adaab3314": "Enheter i ditt tailnet kan nå den här datorn via HTTPS. Supaterm startar om för att tillämpa det.",
   "2a0148ea9068a814": "HTTPS-port",
-  "efaa46960ff13581": "Alla lediga portar fungerar. 443 ger den kortaste adressen.",
+  "c9dd0643db7867a5": "Välj en ledig HTTPS-port. 443 ger den kortaste adressen.",
   "d82173b642e9bcbe": "Aktiverar…",
   "3f48a92617b7e6ce": "Fästa",
   "f505b62311ba6476": "Andra miljöer",

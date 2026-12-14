@@ -1758,6 +1758,9 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
                 <form
                   id="tailscale-serve-setup"
                   className="grid gap-2"
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" && event.repeat) event.preventDefault();
+                  }}
                   onSubmit={(event) => {
                     event.preventDefault();
                     void handleConfirmTailscaleServeSetup();
@@ -1789,7 +1792,7 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
                   >
                     {tailscaleServePortError === null ? (
                       pendingTailscaleServeBaseUrl === null ? (
-                        <T>Any free port works. 443 gives the shortest address.</T>
+                        <T>Choose an available HTTPS port. 443 gives the shortest address.</T>
                       ) : (
                         <SharedTooltipTrigger
                           render={<span className="truncate" />}

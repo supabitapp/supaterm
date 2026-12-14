@@ -15918,7 +15918,7 @@
   "04bb13d3a2af1668": "Activar HTTPS de Tailscale",
   "22af920adaab3314": "Los dispositivos de tu tailnet pueden acceder a este ordenador por HTTPS. Supaterm se reinicia para aplicarlo.",
   "2a0148ea9068a814": "Puerto HTTPS",
-  "efaa46960ff13581": "Sirve cualquier puerto libre. 443 da la dirección más corta.",
+  "c9dd0643db7867a5": "Elige un puerto HTTPS disponible. 443 da la dirección más corta.",
   "d82173b642e9bcbe": "Activando…",
   "3f48a92617b7e6ce": "Fijados",
   "f505b62311ba6476": "Otros entornos",

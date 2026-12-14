@@ -15768,7 +15768,7 @@
   "04bb13d3a2af1668": "Enable Tailscale HTTPS",
   "22af920adaab3314": "Devices on your tailnet can reach this computer over HTTPS. Supaterm restarts to apply this.",
   "2a0148ea9068a814": "HTTPS port",
-  "efaa46960ff13581": "Any free port works. 443 gives the shortest address.",
+  "c9dd0643db7867a5": "Choose an available HTTPS port. 443 gives the shortest address.",
   "d82173b642e9bcbe": "Enabling…",
   "3f48a92617b7e6ce": "Pinned",
   "f505b62311ba6476": "Other environments",
