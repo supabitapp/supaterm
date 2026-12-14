@@ -21,7 +21,6 @@ import {
   createScopedSettingsWriter,
   listProjectOverrides,
   pendingScopedWritesAtom,
-  persistScopedSettingsPatch,
   planScopedSettingsClear,
   planScopedSettingsPatch,
   resolveScopedSettingsTargets,
@@ -57,6 +56,14 @@ vi.mock(import("./SettingsScopeContext"), async (original) => ({
     deviceOnly: false,
   })) as never,
 }));
+
+type PersistServer = Parameters<ReturnType<typeof createScopedSettingsWriter>>[2];
+
+const persistPlan = (
+  plan: ReturnType<typeof planScopedSettingsPatch>,
+  persistServer: PersistServer,
+  persistClient: Parameters<ReturnType<typeof createScopedSettingsWriter>>[3],
+) => createScopedSettingsWriter(() => null)([], () => plan, persistServer, persistClient);
 
 function environment(
   id: string,
@@ -228,7 +235,7 @@ describe("scoped settings writes", () => {
   it("writes an aggregate preference only to connected environments with loaded configuration", async () => {
     const persistServer = vi.fn().mockResolvedValue({ _tag: "Success" });
     const persistClient = vi.fn();
-    await persistScopedSettingsPatch(
+    await persistPlan(
       planScopedSettingsPatch(all, environments, { enableProviderUpdateChecks: false }),
       persistServer,
       persistClient,
@@ -251,9 +258,9 @@ describe("scoped settings writes", () => {
       }));
     const outcome = async (
       plan: ReturnType<typeof planScopedSettingsPatch>,
-      persistServer: Parameters<typeof persistScopedSettingsPatch>[1],
+      persistServer: PersistServer,
     ) => {
-      const result = await persistScopedSettingsPatch(plan, persistServer, vi.fn());
+      const result = await persistPlan(plan, persistServer, vi.fn());
       return {
         saved: result.savedEnvironments.map(({ label }) => label),
         failed: result.failedEnvironments.map(({ label, message }) => ({ label, message })),
@@ -332,7 +339,7 @@ describe("scoped settings writes", () => {
   it("persists client keys locally at any scope alongside server keys", async () => {
     const persistServer = vi.fn().mockResolvedValue({ _tag: "Success" });
     const persistClient = vi.fn();
-    await persistScopedSettingsPatch(
+    await persistPlan(
       planScopedSettingsPatch(named, environments, {
         diffIgnoreWhitespace: false,
         enableProviderUpdateChecks: false,
@@ -659,7 +666,7 @@ describe("scoped settings writes", () => {
       })
       .mockRejectedValueOnce(new Error("Disconnected during save"))
       .mockResolvedValueOnce({ _tag: "Success" });
-    const result = await persistScopedSettingsPatch(
+    const result = await persistPlan(
       planScopedSettingsPatch(scope, selected, { enableAgentBrowserAccess: false }),
       persistServer,
       vi.fn(),

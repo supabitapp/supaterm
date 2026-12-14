@@ -3085,7 +3085,9 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
       },
     ).pipe(Effect.map((result) => result.exitCode === 0));
 
-  const remoteExists: GitVcsDriver.GitVcsDriver["Service"]["remoteExists"] = (input) =>
+  const remoteExists = (
+    input: GitVcsDriver.GitRemoteExistsInput,
+  ): Effect.Effect<boolean, GitCommandError> =>
     executeGit(
       "GitVcsDriver.remoteExists",
       input.cwd,
@@ -10515,7 +10517,6 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
         ),
       );
     }),
-    remoteExists,
     remoteBranchExists,
     resolveRemoteTrackingCommit,
     resolveWorktreeBaseRemote,

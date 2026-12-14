@@ -22,8 +22,6 @@ export interface VcsDriverFixture<R, E> {
     relativePath: string,
     contents: string,
   ) => Effect.Effect<void, E, R | FileSystem.FileSystem | Path.Path>;
-  readonly trackFile?: (cwd: string, relativePath: string) => Effect.Effect<void, E, R>;
-  readonly commit?: (cwd: string, message: string) => Effect.Effect<void, E, R>;
   readonly ignorePath: (
     cwd: string,
     pattern: string,
@@ -58,7 +56,6 @@ export function runVcsDriverContractSuite<R, E>(input: VcsDriverContractSuiteInp
           const driver = yield* VcsDriver.VcsDriver;
 
           assert.equal(yield* driver.detectRepository(cwd), null);
-          assert.equal(yield* driver.isInsideWorkTree(cwd), false);
         }),
       );
 
@@ -79,58 +76,11 @@ export function runVcsDriverContractSuite<R, E>(input: VcsDriverContractSuiteInp
           assert.equal(identity?.freshness.source, "live-local");
           assert.isTrue(DateTime.isDateTime(identity?.freshness.observedAt));
           assert.isTrue(Option.isNone(identity?.freshness.expiresAt ?? Option.none()));
-          assert.equal(yield* driver.isInsideWorkTree(cwd), true);
 
           const path = yield* Path.Path;
           const nestedDir = path.join(cwd, "src");
           const nestedIdentity = yield* driver.detectRepository(nestedDir);
           assert.equal(nestedIdentity?.rootPath, identity?.rootPath);
-          assert.equal(yield* driver.isInsideWorkTree(nestedDir), true);
-        }),
-      );
-    });
-
-    describe("workspace files", () => {
-      it.effect("lists tracked and untracked non-ignored files", () =>
-        Effect.gen(function* () {
-          const cwd = yield* makeTmpDir();
-          const driver = yield* VcsDriver.VcsDriver;
-
-          yield* input.fixture.createRepo(cwd);
-          yield* input.fixture.writeFile(cwd, "tracked.ts", "export const tracked = true;\n");
-          if (input.fixture.trackFile && input.fixture.commit) {
-            yield* input.fixture.trackFile(cwd, "tracked.ts");
-            yield* input.fixture.commit(cwd, "Track file");
-          }
-          yield* input.fixture.writeFile(cwd, "untracked.ts", "export const untracked = true;\n");
-
-          const result = yield* driver.listWorkspaceFiles(cwd);
-
-          assert.include(result.paths, "tracked.ts");
-          assert.include(result.paths, "untracked.ts");
-          assert.equal(result.truncated, false);
-          assert.equal(result.freshness.source, "live-local");
-          assert.isTrue(DateTime.isDateTime(result.freshness.observedAt));
-          assert.isTrue(Option.isNone(result.freshness.expiresAt));
-        }),
-      );
-
-      it.effect("excludes ignored files from workspace listing", () =>
-        Effect.gen(function* () {
-          const cwd = yield* makeTmpDir();
-          const driver = yield* VcsDriver.VcsDriver;
-
-          yield* input.fixture.createRepo(cwd);
-          yield* input.fixture.ignorePath(cwd, "*.log");
-          yield* input.fixture.writeFile(cwd, "included.ts", "export const included = true;\n");
-          yield* input.fixture.writeFile(cwd, "debug.log", "ignore me\n");
-          yield* input.fixture.writeFile(cwd, "nested/error.log", "ignore me too\n");
-
-          const result = yield* driver.listWorkspaceFiles(cwd);
-
-          assert.include(result.paths, "included.ts");
-          assert.notInclude(result.paths, "debug.log");
-          assert.notInclude(result.paths, "nested/error.log");
         }),
       );
     });

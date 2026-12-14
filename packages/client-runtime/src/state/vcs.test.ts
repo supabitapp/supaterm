@@ -45,9 +45,9 @@ import {
 } from "./vcs.ts";
 import {
   invalidateVcsRefs,
-  invalidateVcsRefsWithLock,
   vcsRefsCacheStateAtom,
   vcsRefsLiveRevisionAtom,
+  withVcsRefsPersistenceLock,
 } from "./vcsRefInvalidation.ts";
 
 const TARGET = new PrimaryConnectionTarget({
@@ -615,7 +615,12 @@ describe("cached VCS refs", () => {
         }),
       );
       yield* Deferred.await(saveStarted);
-      const invalidate = yield* Effect.forkChild(invalidateVcsRefsWithLock(registry, TARGET));
+      const invalidate = yield* Effect.forkChild(
+        withVcsRefsPersistenceLock(
+          TARGET.environmentId,
+          Effect.sync(() => invalidateVcsRefs(registry, TARGET)),
+        ),
+      );
       yield* Effect.yieldNow;
       expect(registry.get(vcsRefsCacheStateAtom(TARGET)).revision).toBe(0);
       yield* Deferred.succeed(allowSave, undefined);
@@ -632,7 +637,10 @@ describe("cached VCS refs", () => {
         Effect.sync(() => registry.dispose()),
       );
       const cache = cacheWithRefs(Option.none());
-      yield* invalidateVcsRefsWithLock(registry, TARGET);
+      yield* withVcsRefsPersistenceLock(
+        TARGET.environmentId,
+        Effect.sync(() => invalidateVcsRefs(registry, TARGET)),
+      );
 
       expect(
         yield* commitVcsRefsRefresh(registry, cache, {

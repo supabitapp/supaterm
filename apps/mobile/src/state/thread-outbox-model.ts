@@ -1,5 +1,4 @@
 import {
-  groupThreadOutboxMessages,
   flattenThreadOutboxMessages,
   shouldRetryVoiceTranscription,
 } from "@supaterm/client-runtime/thread-outbox";
@@ -210,12 +209,6 @@ export function decodeQueuedThreadMessage(value: unknown): QueuedThreadMessage {
     };
   }
   return { ...message, voice: { ...recording, destination } };
-}
-
-export function groupQueuedThreadMessages(
-  messages: ReadonlyArray<QueuedThreadMessage>,
-): Record<string, ReadonlyArray<QueuedThreadMessage>> {
-  return groupThreadOutboxMessages(messages, (message) => message);
 }
 
 export const flattenQueuedThreadMessages = flattenThreadOutboxMessages<QueuedThreadMessage>;

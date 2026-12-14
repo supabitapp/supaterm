@@ -82,7 +82,6 @@ vi.mock("expo-file-system", () => {
 import {
   decodeQueuedThreadMessage,
   encodeQueuedThreadMessage,
-  groupQueuedThreadMessages,
   isQueuedThreadCreationSendable,
   modelSelectionsEqual,
   resolveThreadOutboxDeliveryAction,
@@ -193,21 +192,6 @@ describe("thread outbox", () => {
       });
     },
   );
-
-  it("groups messages by scoped thread and preserves creation order", () => {
-    const later = queuedMessage({
-      messageId: "message-2",
-      createdAt: "2026-06-08T10:00:02.000Z",
-    });
-    const earlier = queuedMessage({
-      messageId: "message-1",
-      createdAt: "2026-06-08T10:00:01.000Z",
-    });
-
-    expect(groupQueuedThreadMessages([later, earlier])).toEqual({
-      "environment-1:thread-1": [earlier, later],
-    });
-  });
 
   it.each([1, 2, 3, 4, 5] as const)(
     "decodes persisted schema version %s into the current message",

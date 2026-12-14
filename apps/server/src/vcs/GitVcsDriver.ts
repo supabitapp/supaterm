@@ -572,7 +572,6 @@ export class GitVcsDriver extends Context.Service<
       remoteName: string,
     ) => Effect.Effect<string | null, GitCommandError>;
     readonly fetchRemote: (input: GitFetchRemoteInput) => Effect.Effect<void, GitCommandError>;
-    readonly remoteExists: (input: GitRemoteExistsInput) => Effect.Effect<boolean, GitCommandError>;
     readonly remoteBranchExists: (
       input: GitRemoteBranchExistsInput,
     ) => Effect.Effect<boolean, GitCommandError>;
@@ -792,10 +791,6 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
     });
   });
 
-  // Shares detectRepository's answer, so a work tree Git redirects elsewhere fails here too.
-  const isInsideWorkTree: VcsDriver.VcsDriver["Service"]["isInsideWorkTree"] = (cwd) =>
-    detectRepository(cwd).pipe(Effect.map((repository) => repository !== null));
-
   const execute: VcsDriver.VcsDriver["Service"]["execute"] = (input) =>
     gitCommand(vcsProcess, input.operation, input.cwd, input.args, {
       ...(input.stdin !== undefined ? { stdin: input.stdin } : {}),
@@ -888,48 +883,6 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
       freshness: yield* nowFreshness(),
     };
   });
-
-  const listWorkspaceFiles: VcsDriver.VcsDriver["Service"]["listWorkspaceFiles"] = (cwd) =>
-    gitCommand(
-      vcsProcess,
-      "GitVcsDriver.listWorkspaceFiles",
-      cwd,
-      [
-        ...VcsProcess.WORKSPACE_GIT_HARDENED_CONFIG_ARGS,
-        "ls-files",
-        "--cached",
-        "--others",
-        "--exclude-standard",
-        "-z",
-      ],
-      {
-        allowNonZeroExit: true,
-        timeoutMs: 20_000,
-        maxOutputBytes: WORKSPACE_FILES_MAX_OUTPUT_BYTES,
-        appendTruncationMarker: true,
-      },
-    ).pipe(
-      Effect.flatMap((result) =>
-        result.exitCode === 0
-          ? Effect.gen(function* () {
-              const freshness = yield* nowFreshness();
-              return {
-                paths: splitNullSeparatedGitStdoutPaths(result),
-                truncated: result.stdoutTruncated,
-                freshness,
-              };
-            })
-          : Effect.fail(
-              new VcsProcessExitError({
-                operation: "GitVcsDriver.listWorkspaceFiles",
-                command: "git ls-files",
-                cwd,
-                exitCode: result.exitCode,
-                detail: result.stderr.trim() || "git ls-files failed",
-              }),
-            ),
-      ),
-    );
 
   const listRemotes: VcsDriver.VcsDriver["Service"]["listRemotes"] = Effect.fn("listRemotes")(
     function* (cwd) {
@@ -3100,8 +3053,6 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
     execute,
     checkpoints,
     detectRepository,
-    isInsideWorkTree,
-    listWorkspaceFiles,
     listRemotes,
     filterIgnoredPaths,
     initRepository,

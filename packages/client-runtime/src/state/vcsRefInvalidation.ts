@@ -71,18 +71,6 @@ export const markVcsRefsRefreshPending = Effect.fn("VcsRefsState.markRefreshPend
   );
 });
 
-export const invalidateVcsRefsWithLock = Effect.fn("VcsRefsState.invalidateWithLock")(function* (
-  registry: AtomRegistry.AtomRegistry,
-  target: VcsRefsInvalidationTarget,
-) {
-  yield* withVcsRefsPersistenceLock(
-    target.environmentId,
-    Effect.sync(() => {
-      invalidateVcsRefs(registry, target);
-    }),
-  );
-});
-
 /**
  * Clearing first prevents the restarted stream from rehydrating the invalidated
  * snapshot. A refresh that wins the lock is cleared afterward; one that loses

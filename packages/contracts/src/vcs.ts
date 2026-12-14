@@ -27,13 +27,6 @@ export const VcsRepositoryIdentity = Schema.Struct({
 });
 export type VcsRepositoryIdentity = typeof VcsRepositoryIdentity.Type;
 
-export const VcsListWorkspaceFilesResult = Schema.Struct({
-  paths: Schema.Array(TrimmedNonEmptyString),
-  truncated: Schema.Boolean,
-  freshness: VcsFreshness,
-});
-export type VcsListWorkspaceFilesResult = typeof VcsListWorkspaceFilesResult.Type;
-
 export const VcsRemote = Schema.Struct({
   name: TrimmedNonEmptyString,
   url: TrimmedNonEmptyString,

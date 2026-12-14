@@ -21,7 +21,7 @@ export interface ThreadOutboxMessageStorage<Message> {
   readonly writeMany?: (messages: ReadonlyArray<Message>) => Promise<void>;
 }
 
-export function groupThreadOutboxMessages<Message extends { readonly createdAt: string }>(
+function groupThreadOutboxMessages<Message extends { readonly createdAt: string }>(
   messages: ReadonlyArray<Message>,
   identify: (message: Message) => ThreadOutboxMessageIdentity,
   compare: (left: Message, right: Message) => number = (left, right) =>

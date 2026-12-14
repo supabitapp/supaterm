@@ -55,7 +55,6 @@
         "src/claude-history-worker.ts!",
         "scripts/cli.ts",
         "scripts/desktop-launch-fixture.ts",
-        "scripts/evaluate-thread-titles.ts",
         "scripts/fetch-expo-schema.ts",
         "scripts/probe-claude-fork-local-rollback-replay.ts",
         "scripts/update-test-shard-weights.ts",

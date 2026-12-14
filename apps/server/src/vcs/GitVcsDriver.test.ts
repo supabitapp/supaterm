@@ -74,8 +74,6 @@ runVcsDriverContractSuite<GitVcsDriver.GitVcsDriver, GitContractError>({
         yield* fileSystem.makeDirectory(path.dirname(absolutePath), { recursive: true });
         yield* fileSystem.writeFileString(absolutePath, contents);
       }),
-    trackFile: (cwd, relativePath) => runGit(cwd, ["add", relativePath]),
-    commit: (cwd, message) => runGit(cwd, ["commit", "-m", message]),
     ignorePath: (cwd, pattern) =>
       Effect.gen(function* () {
         const fileSystem = yield* FileSystem.FileSystem;
@@ -2220,7 +2218,6 @@ it.effect("GitVcsDriver treats a missing git executable as outside any repositor
       Effect.provide(vcsProcessSpawning(path.join(cwd, "git"))),
     );
 
-    assert.strictEqual(yield* driver.isInsideWorkTree(cwd), false);
     assert.strictEqual(yield* driver.detectRepository(cwd), null);
   }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
 );
@@ -2236,7 +2233,6 @@ it.effect("GitVcsDriver reports no repository for a deleted cwd or a bare reposi
     const driver = yield* GitVcsDriver.makeVcsDriverShape();
 
     for (const cwd of [path.join(root, "deleted"), bare]) {
-      assert.equal(yield* driver.isInsideWorkTree(cwd), false, cwd);
       assert.equal(yield* driver.detectRepository(cwd), null, cwd);
     }
   }).pipe(Effect.scoped, Effect.provide(layerGitContract)),
