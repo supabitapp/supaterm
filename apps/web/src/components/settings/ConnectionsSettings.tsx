@@ -79,6 +79,7 @@ import { LoadBalancingSettings } from "./LoadBalancingSettings";
 import { PullRequestRoutingSettings } from "./PullRequestRoutingSettings";
 import { cn } from "../../lib/utils";
 import { Input } from "../ui/input";
+import { Label } from "../ui/label";
 import {
   Dialog,
   DialogClose,
@@ -1756,18 +1757,18 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
               <DialogPanel>
                 <form
                   id="tailscale-serve-setup"
+                  className="grid gap-2"
                   onSubmit={(event) => {
                     event.preventDefault();
                     void handleConfirmTailscaleServeSetup();
                   }}
                 >
-                  <label htmlFor="tailscale-serve-port" className="text-sm font-medium">
+                  <Label htmlFor="tailscale-serve-port">
                     <T>HTTPS port</T>
-                  </label>
+                  </Label>
                   <Input
                     ref={tailscaleServePortInputRef}
                     id="tailscale-serve-port"
-                    className="mt-2"
                     inputMode="numeric"
                     autoComplete="off"
                     value={tailscaleServePortInput}
@@ -1780,7 +1781,7 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
                   <p
                     id="tailscale-serve-port-hint"
                     className={cn(
-                      "mt-2 flex min-w-0 items-start gap-1.5 text-xs",
+                      "flex min-w-0 items-start gap-1.5 text-xs",
                       tailscaleServePortError === null
                         ? "text-muted-foreground"
                         : "text-destructive-foreground",
