@@ -39,7 +39,7 @@ import { WorkspaceTabDock } from "./workspace/WorkspaceTabDock";
 import { workspaceUsesColumns } from "./workspace/workspace-tabs-state";
 import { selectedIssueKeyOf } from "../issues/issueParams";
 import { isSettingsRoute, settingsOpenIn } from "../settings/settings-navigation";
-import { workspaceRoutesOf } from "./workspace-overlay-routes";
+import { workspaceTabRoutesOf } from "./workspace-overlay-routes";
 import { setNativelyPoppingWorkspaceRoute } from "./workspace/workspace-detail-selection";
 import { useCollapsedSplitColumn } from "./useCollapsedSplitColumn";
 import { useDeviceType, useNativeLayoutMetrics } from "../../native/native-layout-metrics";
@@ -343,7 +343,10 @@ function WorkspaceColumns(
         // Native callbacks can outlive the render that created them, so decide from the live
         // router state. An expanded split has columns, so its tab gets a page beside the list.
         const live = props.navigation.getState();
-        const { workspace } = workspaceRoutesOf(live.routes.slice(0, live.index + 1));
+        const { workspace } = workspaceTabRoutesOf(
+          live.routes.slice(0, live.index + 1),
+          Platform.OS,
+        );
         if (workspace.some((route) => route.name !== "Home" && route.name !== "Settings")) return;
         const tab = workspace.some((route) => route.name === "Settings")
           ? "settings"

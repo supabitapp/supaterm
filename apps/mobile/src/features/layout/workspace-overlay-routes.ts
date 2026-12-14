@@ -44,18 +44,25 @@ export function registerPresentedRoutes(names: Iterable<string>) {
   presentedRoutes = new Set(names);
 }
 
-/** Whether a root route is presented over the workspace (a sheet or modal). */
 export function isWorkspaceOverlayRoute(name: string) {
   return LISTED_OVERLAY_ROUTES.has(name) || presentedRoutes.has(name);
 }
 
-/** The routes that make up the workspace, up to the first sheet or modal above it. */
 export function workspaceRoutesOf<Route extends { readonly name: string }>(
   routes: readonly Route[],
+  isOverlay = isWorkspaceOverlayRoute,
 ) {
-  const firstOverlay = routes.findIndex((route) => isWorkspaceOverlayRoute(route.name));
+  const firstOverlay = routes.findIndex((route) => isOverlay(route.name));
   return {
     workspace: firstOverlay < 0 ? routes : routes.slice(0, firstOverlay),
     overlays: firstOverlay < 0 ? [] : routes.slice(firstOverlay),
   };
+}
+
+export function workspaceTabRoutesOf<Route extends { readonly name: string }>(
+  routes: readonly Route[],
+  platform: string,
+) {
+  if (platform !== "ios") return workspaceRoutesOf(routes);
+  return workspaceRoutesOf(routes, (name) => presentedRoutes.has(name));
 }

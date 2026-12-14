@@ -119,7 +119,7 @@ import {
   workspaceTabNavigationState,
 } from "./workspace/workspace-tab-navigation";
 import { workspaceTabOf, type WorkspaceTab } from "./workspace/workspace-tabs-state";
-import { workspaceRoutesOf } from "./workspace-overlay-routes";
+import { workspaceRoutesOf, workspaceTabRoutesOf } from "./workspace-overlay-routes";
 import { SettingsWorkspaceLayout } from "../settings/SettingsWorkspaceLayout";
 import { WorkspaceThreadSidebar } from "./workspace/WorkspaceThreadSidebar";
 import { useGT } from "gt-react-native";
@@ -550,8 +550,9 @@ function AdaptiveWorkspaceLayoutContent(
   ) => {
     const state = rootStackState(navigation);
     if (!state) return;
-    const { workspace: routes, overlays } = workspaceRoutesOf(
+    const { workspace: routes, overlays } = workspaceTabRoutesOf(
       state.routes.slice(0, state.index + 1),
+      Platform.OS,
     );
     const next = workspaceTabNavigationState(
       { ...state, routes },
