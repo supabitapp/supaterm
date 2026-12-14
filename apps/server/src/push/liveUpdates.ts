@@ -13,7 +13,7 @@ import {
 } from "@supaterm/shared/mobileActivity";
 import {
   activityResultRetentionMs,
-  pushClientRevision,
+  batchedPushRevision,
   pushKeys,
 } from "@supaterm/shared/mobilePush";
 import { turnItemUpdateCanEndBackgroundWork } from "@supaterm/shared/orchestrationV2PendingBackgroundWork";
@@ -439,7 +439,7 @@ export const makeActivityTracker = Effect.fn("MobilePush.activityTracker")(funct
           ),
         );
       const groups =
-        items.length > 1 && (registration.clientRevision ?? 1) >= pushClientRevision
+        items.length > 1 && (registration.clientRevision ?? 1) >= batchedPushRevision
           ? [items]
           : items.map((entry) => [entry]);
       for (const group of groups) {

@@ -81,6 +81,11 @@ it.effect(
       });
       assert.isTrue(filtered.onlyWhenNeeded);
       assert.isTrue((yield* service.configure(sessionId, { action: "status" })).onlyWhenNeeded);
+      const registration = { action: "enable", gateway: "preview", installation } as const;
+      const quiet = { ...registration, publicKey: pushPublicKey(phone), alerts: false };
+      assert.isFalse((yield* service.configure(sessionId, quiet)).alerts);
+      const rolledBack = { ...registration, publicKey: pushPublicKey(phone), clientRevision: 2 };
+      assert.isTrue((yield* service.configure(sessionId, rolledBack)).alerts);
       yield* service.configure(AuthSessionId.make("another"), { action: "test" }).pipe(Effect.flip);
       yield* service.configure(sessionId, { action: "test" });
       assert.strictEqual(sent.length, 1);
