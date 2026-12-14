@@ -1,15 +1,31 @@
 import {
+  type ActivityCard,
+  applyBind,
+  applyLive,
+  cardPayload,
+  expireMembers,
+  settleCard,
+  startSweep,
+} from "./card";
+import {
   base64url,
   providerFor,
   prepareDelivery,
   deliveryStatus,
   digest,
-  type ActivityUpdate,
   type Device,
   type ProviderEnv,
 } from "./providers";
 
 export { PushProviderTokens } from "./providers";
+
+function sameCard(a: Registration, b: Registration) {
+  return (
+    a.generation === b.generation &&
+    a.card?.channel === b.card?.channel &&
+    a.card?.token === b.card?.token
+  );
+}
 
 interface PhoneId {
   toString(): string;
@@ -37,32 +53,7 @@ const registrationLifetime = 90 * 86400;
 
 type Envelope = { eventId: string; ciphertext: string; expiresAt: number };
 type LiveTarget = { channel: string; token?: string };
-type Member =
-  | { phase: "pending"; until: number }
-  | {
-      phase: "live";
-      until: number;
-      update: ActivityUpdate;
-      armedUntil?: number;
-      staleAt?: number;
-      attention?: boolean;
-    }
-  | { phase: "ended" };
-interface ActivityCard {
-  channel: string;
-  token: string;
-  members: Record<string, Member>;
-  lastSent?: number;
-  sweep?: { attempts: number; at: number };
-}
-
 const groupedCiphertextLength = 678;
-const maxCardUpdates = 5;
-const armedLifetime = 120;
-const liveLifetime = 600;
-const attentionLifetime = 86_400;
-const sweepRetry = 30;
-const sweepAttempts = 3;
 
 type Operation =
   | { type: "register"; device: Device }
@@ -238,60 +229,6 @@ function liveTarget(registration: Registration, sender: string) {
   return card?.members[sender] ? card : registration.activities?.[sender];
 }
 
-function updateCard(
-  card: ActivityCard,
-  sender: string,
-  op: Extract<Operation, { type: "live" }>,
-  now: number,
-) {
-  const prior = card.members[sender];
-  if (op.phase === "end" && prior?.phase === "pending") return card;
-  const armedUntil =
-    prior?.phase === "live"
-      ? prior.armedUntil
-      : prior?.phase === "pending"
-        ? prior.until
-        : undefined;
-  const armed = armedUntil !== undefined && armedUntil > now;
-  const member: Member =
-    op.phase === "end"
-      ? armed
-        ? { phase: "pending", until: armedUntil }
-        : { phase: "ended" }
-      : {
-          phase: "live",
-          until: now + (op.attention ? attentionLifetime : liveLifetime),
-          staleAt: now + liveLifetime,
-          update: { eventId: op.eventId, ciphertext: op.ciphertext },
-          ...(op.attention ? { attention: true } : {}),
-          ...(armed ? { armedUntil } : {}),
-        };
-  return { ...card, members: { ...card.members, [sender]: member } };
-}
-
-function cardPayload(card: ActivityCard, now: number) {
-  const members = Object.values(card.members).filter(
-    (member) => member.phase !== "ended" && member.until > now,
-  );
-  const freshness = (member: Extract<Member, { phase: "live" }>) => member.staleAt ?? member.until;
-  const updates = members
-    .flatMap((member) => (member.phase === "live" ? [member] : []))
-    .sort(
-      (a, b) =>
-        Number(b.attention ?? false) - Number(a.attention ?? false) || freshness(b) - freshness(a),
-    );
-  if (!updates.length && members.length) return null;
-  const shown = updates.slice(0, maxCardUpdates);
-  const fresh = shown.map(freshness).filter((at) => at > now);
-  return {
-    channel: card.channel,
-    phase: updates.length ? ("update" as const) : ("end" as const),
-    updates: shown.map((member) => member.update),
-    more: updates.length > maxCardUpdates,
-    staleAt: fresh.length ? Math.min(...fresh) : now,
-  };
-}
-
 type Delivery = { key: string; expiresAt: number; state: "inflight" | "accepted" };
 interface History {
   events: Delivery[];
@@ -344,7 +281,7 @@ export class PushInstallation {
     if (!this.live("pending")) kv.delete("pending");
     const active = this.live("registration");
     if (!active) this.retire();
-    else if (active.card) await this.sweepCard(active, active.card);
+    else if (active.card) await this.sweepCard(active);
     for (const bucket of ["history", "liveHistory"] as const) {
       const history = kv.get(bucket);
       if (!history) continue;
@@ -355,60 +292,45 @@ export class PushInstallation {
     await this.scheduleCleanup();
   }
 
-  private async sweepCard(active: Registration, card: ActivityCard) {
+  private async sweepCard(active: Registration) {
     const now = nowSeconds();
-    let removedLive = false;
-    for (const [grant, member] of Object.entries(card.members)) {
-      if (member.phase !== "ended" && member.until <= now) {
-        card.members[grant] = { phase: "ended" };
-        removedLive ||= member.phase === "live";
-      }
-    }
-    const remaining = Object.values(card.members).some((member) => member.phase !== "ended");
-    const due = card.sweep ? card.sweep.at <= now : removedLive || !remaining;
-    const message = due ? cardPayload(card, now) : null;
-    if (!message) {
-      if (due) delete card.sweep;
+    const swept = expireMembers(active.card!, now);
+    if (!swept.due || !cardPayload(swept.card, now)) {
+      const { sweep: _done, ...card } = swept.card;
+      active.card = swept.due ? card : swept.card;
       this.storage.kv.put("registration", active);
       return;
     }
-    const attempts = (card.sweep?.attempts ?? 0) + 1;
-    card.sweep = { attempts, at: now + sweepRetry };
+    active.card = startSweep(swept.card, now);
     this.storage.kv.put("registration", active);
-    const result = await this.pushCard(active, card);
+    this.settle(active, await this.pushCard(active));
+  }
+
+  private settle(active: Registration, result: Awaited<ReturnType<PushInstallation["pushCard"]>>) {
     const latest = this.live("registration");
-    const current = latest?.card;
-    if (
-      latest?.generation !== active.generation ||
-      current?.channel !== card.channel ||
-      current.token !== card.token
-    )
-      return;
-    if (result === "retry" && attempts < sweepAttempts) return;
-    delete current.sweep;
-    const ended =
-      result === "unregistered" ||
-      (result === "accepted" &&
-        Object.values(current.members).every((member) => member.phase === "ended"));
-    if (ended) delete latest.card;
+    if (result === null || !latest?.card || !sameCard(latest, active)) return;
+    const card = settleCard(latest.card, result, nowSeconds());
+    if (card) latest.card = card;
+    else delete latest.card;
     this.storage.kv.put("registration", latest);
   }
 
-  private async pushCard(active: Registration, card: ActivityCard) {
-    const push = await prepareDelivery(this.env, { platform: "ios", token: card.token });
-    if (!push) return "retry";
-    const deadline = nowSeconds() + maxDeliveryAge;
+  private async paced(deadline: number) {
     let current = this.live("registration");
     while (current?.card?.lastSent && current.card.lastSent >= nowSeconds()) {
-      if (!(await this.waitForApnsSecond(current.card.lastSent, deadline))) return "retry";
+      if (!(await this.waitForApnsSecond(current.card.lastSent, deadline))) return false;
       current = this.live("registration");
     }
-    if (
-      current?.generation !== active.generation ||
-      current.card?.channel !== card.channel ||
-      current.card.token !== card.token
-    )
-      return null;
+    return current;
+  }
+
+  private async pushCard(active: Registration) {
+    const push = await prepareDelivery(this.env, { platform: "ios", token: active.card!.token });
+    if (!push) return "retry";
+    const deadline = nowSeconds() + maxDeliveryAge;
+    const current = await this.paced(deadline);
+    if (current === false) return "retry";
+    if (!current?.card || !sameCard(current, active)) return null;
     const message = cardPayload(current.card, nowSeconds());
     if (!message) return null;
     current.card.lastSent = nowSeconds();
@@ -538,28 +460,17 @@ export class PushInstallation {
       case "bindCard": {
         if (!active.grants.includes(op.grant)) return status(403);
         if (active.device.platform !== "ios") return status(400);
-        if (active.card?.channel !== op.channel) {
-          active.card = { channel: op.channel, token: op.token, members: {} };
-        }
-        const card = active.card;
-        const rotated = card.token !== op.token;
-        card.token = op.token;
-        const member = card.members[op.grant];
-        const armedUntil = nowSeconds() + armedLifetime;
-        if (!member || (op.arm && member.phase !== "live"))
-          card.members[op.grant] = { phase: "pending", until: armedUntil };
-        else if (op.arm && member.phase === "live") member.armedUntil = armedUntil;
+        const prior: ActivityCard =
+          active.card?.channel === op.channel
+            ? active.card
+            : { channel: op.channel, token: op.token, members: {} };
+        const card = applyBind({ ...prior, token: op.token }, op.grant, op.arm, nowSeconds());
+        active.card = card;
         delete active.activities?.[op.grant];
         kv.put("registration", active);
         await this.scheduleCleanup();
-        if (rotated && cardPayload(card, nowSeconds())?.phase === "update") {
-          const result = await this.pushCard(active, card);
-          const latest = this.live("registration");
-          if (result === "unregistered" && latest?.card?.token === card.token) {
-            delete latest.card;
-            kv.put("registration", latest);
-          }
-        }
+        if (prior.token !== op.token && cardPayload(card, nowSeconds())?.phase === "update")
+          this.settle(active, await this.pushCard(active));
         return status(204);
       }
       case "activity":
@@ -642,12 +553,8 @@ export class PushInstallation {
       target?.token ? { platform: "ios", token: target.token } : active.device,
     );
     if (!push) return status(503);
-    let current = this.live("registration");
-    while (grouped && current?.card?.lastSent && current.card.lastSent >= nowSeconds()) {
-      if (!(await this.waitForApnsSecond(current.card.lastSent, providerDeadline)))
-        return status(409);
-      current = this.live("registration");
-    }
+    const current = grouped ? await this.paced(providerDeadline) : this.live("registration");
+    if (current === false) return status(409);
     if (current?.generation !== active.generation || !current.grants.includes(sender))
       return status(403);
     const replaced = (registration: Registration) => {
@@ -670,7 +577,7 @@ export class PushInstallation {
       if (op.type === "send") return envelope;
       if (!grouped || !current.card) return { ...envelope, phase: op.phase, channel: op.channel };
       const now = nowSeconds();
-      current.card = updateCard(current.card, sender, op, now);
+      current.card = applyLive(current.card, sender, op, now);
       const message = cardPayload(current.card, now);
       if (message) current.card.lastSent = now;
       this.storage.kv.put("registration", current);
@@ -703,20 +610,14 @@ export class PushInstallation {
     }
     if (!latest.grants.includes(sender)) return status(403);
     if (changed) return status(409);
-    if (result === "unregistered" && target?.token) {
-      if (grouped) delete latest.card;
-      else delete latest.activities?.[sender];
+    if (result === "unregistered" && target?.token && !grouped) {
+      delete latest.activities?.[sender];
       this.storage.kv.put("registration", latest);
     } else if (
-      message &&
-      "updates" in message &&
-      message.phase === "end" &&
-      latest.card &&
-      Object.values(latest.card.members).every((member) => member.phase === "ended")
+      grouped &&
+      (result === "unregistered" || (op.type === "live" && op.phase === "end"))
     ) {
-      if (result === "accepted") delete latest.card;
-      else latest.card.sweep = { attempts: 0, at: nowSeconds() + sweepRetry };
-      this.storage.kv.put("registration", latest);
+      this.settle(latest, result);
       await this.scheduleCleanup();
     }
     return status(deliveryStatus[result]);
