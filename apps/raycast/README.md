@@ -1,6 +1,6 @@
 # Supaterm for Raycast
 
-A Root Search widget that lists the Supaterm threads that need input, failed, are working, or are ready for review.
+A Root Search widget that lists the Supaterm threads that need input, failed, or are working, on this Mac and its linked machines.
 
 ## Install
 
