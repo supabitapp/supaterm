@@ -135,6 +135,7 @@ const widgetsPlugin: NonNullable<ExpoConfig["plugins"]>[number] = [
   {
     bundleIdentifier: `${iosBundleIdentifier}.widgets`,
     groupIdentifier: `group.${iosBundleIdentifier}`,
+    frequentUpdates: iosPush,
     enableAndroid: true,
     widgets: [
       {
@@ -230,6 +231,25 @@ const widgetsPlugin: NonNullable<ExpoConfig["plugins"]>[number] = [
           targetCellHeight: 2,
           resizeMode: "both",
           initialLayout: "./src/widgets/Spending.android.tsx",
+        },
+      },
+      {
+        name: "AgentActivity",
+        displayName: "Agent activity",
+        description: "Follow working threads and see which need you.",
+        ios: {
+          supportedFamilies: ["systemSmall", "systemMedium", "systemLarge", "accessoryRectangular"],
+          initialLayout: "./src/widgets/AgentActivity.tsx",
+        },
+        android: {
+          minWidth: 250,
+          minHeight: 110,
+          minResizeWidth: 180,
+          minResizeHeight: 110,
+          targetCellWidth: 4,
+          targetCellHeight: 2,
+          resizeMode: "both",
+          initialLayout: "./src/widgets/AgentActivity.android.tsx",
         },
       },
       {

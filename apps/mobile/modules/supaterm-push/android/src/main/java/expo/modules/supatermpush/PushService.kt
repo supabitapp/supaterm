@@ -69,20 +69,41 @@ class PushService : ExpoFirebaseMessagingService() {
       recordActivity(id, channel, alert, eventId, ciphertext)
       return
     }
-    require(kind in setOf("completed", "failed", "approval", "user_input", "test"))
+    require(kind in setOf("completed", "failed", "approval", "user_input", "test", "batch"))
+    showAlert(id, metadata, alert, eventId)
+  }
+
+  private fun showAlert(id: String, metadata: JSONObject, alert: JSONObject, eventId: String) {
+    val manager = getSystemService(NotificationManager::class.java)
+    val now = System.currentTimeMillis() / 1000
     val environment = metadata.getString("environmentId")
     val thread = alert.optString("threadId")
-    val suppress = SupatermPushModule.foreground &&
+    val batch = alert.getString("kind") == "batch"
+    val suppress = !batch && SupatermPushModule.foreground &&
       SupatermPushModule.visibleThreads.containsKey(environment to thread)
-    val tag = if (thread.isEmpty()) eventId else threadAlertTag(environment, thread)
+    val tag = when {
+      batch -> "batch.$environment"
+      thread.isEmpty() -> eventId
+      else -> threadAlertTag(environment, thread)
+    }
     if (!claimAlert(tag, eventId, alert, now)) return
     if (suppress) {
       manager.cancel(tag, 0)
     } else {
-      manager.notify(tag, 0, buildNotification(manager, metadata, alert, id))
+      manager.notify(tag, 0, buildNotification(manager, metadata, alert))
+      if (coversCard(manager, alert)) recordCoveredResult(id, alert)
     }
-    if (thread.isNotEmpty()) updateSummary(manager, id, metadata, tag, suppress)
+    if (thread.isNotEmpty()) updateSummary(manager, environment, metadata, tag, suppress)
   }
+
+  private fun coversCard(manager: NotificationManager, alert: JSONObject) =
+    alert.has("run") && alert.getString("kind") in setOf("completed", "failed") &&
+      manager.areNotificationsEnabled() &&
+      (
+        Build.VERSION.SDK_INT < 26 ||
+          manager.getNotificationChannel("thread-updates")?.importance !=
+          NotificationManager.IMPORTANCE_NONE
+        )
 
   private fun claimAlert(tag: String, eventId: String, alert: JSONObject, now: Long): Boolean {
     val prefs = pushPrefs()
@@ -103,11 +124,11 @@ class PushService : ExpoFirebaseMessagingService() {
   private fun buildNotification(
     manager: NotificationManager,
     metadata: JSONObject,
-    alert: JSONObject,
-    id: String
+    alert: JSONObject
   ): Notification {
     val kind = alert.getString("kind")
     val label = metadata.getString(kind)
+    val environment = metadata.getString("environmentId")
     val channel = "thread-updates"
     if (Build.VERSION.SDK_INT >= 26) {
       manager.createNotificationChannel(
@@ -119,9 +140,24 @@ class PushService : ExpoFirebaseMessagingService() {
       )
     }
     val tap = tapIntent(metadata, alert)
-    val body = listOf(label, alert.optString("project"), alert.optString("model")).filter {
-      it.isNotBlank()
-    }.joinToString(" · ")
+    val items = alert.optJSONArray("items")
+    val lines = items?.let { list ->
+      (0 until list.length()).map { index ->
+        val item = list.getJSONArray(index)
+        val status = item.getString(0)
+        listOf(metadata.optString("short_$status", metadata.optString(status)), item.getString(2))
+          .filter { it.isNotBlank() }.joinToString(" · ")
+      }
+    }
+    val body = lines?.joinToString("\n")
+      ?: listOf(label, alert.optString("project"), alert.optString("model")).filter {
+        it.isNotBlank()
+      }.joinToString(" · ")
+    val title = if (items != null) {
+      metadata.optString("batch${alert.optInt("count", items.length())}", label)
+    } else {
+      alert.optString("thread", "Supaterm")
+    }
 
     @Suppress("DEPRECATION")
     val builder = if (Build.VERSION.SDK_INT >=
@@ -132,30 +168,30 @@ class PushService : ExpoFirebaseMessagingService() {
       Notification.Builder(this)
     }
     if (alert.has("threadId")) {
-      builder.setGroup("threads.$id")
-      builder.addThreadAction(metadata, kind, tap)
+      builder.setGroup("threads.$environment")
+      if (items == null) builder.addThreadAction(metadata, kind, tap)
     }
     return builder
       .setStyle(Notification.BigTextStyle().bigText(body))
       .setSmallIcon(
         android.R.drawable.stat_notify_chat
-      ).setContentTitle(alert.optString("thread", "Supaterm"))
+      ).setContentTitle(title)
       .setContentText(body).setContentIntent(tap).setAutoCancel(true)
       .setVisibility(Notification.VISIBILITY_PRIVATE).build()
   }
 
   private fun updateSummary(
     manager: NotificationManager,
-    id: String,
+    environment: String,
     metadata: JSONObject,
     tag: String,
     suppressed: Boolean
   ) {
-    val group = "threads.$id"
+    val group = "threads.$environment"
     val remaining = manager.activeNotifications.count {
       it.id == 0 && it.notification.group == group && it.tag != tag
     }
-    if (remaining == 0 && suppressed) manager.cancel(id, 2)
+    if (remaining == 0 && suppressed) manager.cancel(environment, 2)
     if (remaining == 0 || suppressed) return
     @Suppress("DEPRECATION")
     val summary = if (Build.VERSION.SDK_INT >= 26) {
@@ -167,7 +203,7 @@ class PushService : ExpoFirebaseMessagingService() {
       Notification.Builder(this).setPriority(Notification.PRIORITY_LOW).setSound(null)
     }
     manager.notify(
-      id,
+      environment,
       2,
       summary.setGroup(group).setGroupSummary(true).setOnlyAlertOnce(true)
         .setContentTitle(metadata.getString("channel"))

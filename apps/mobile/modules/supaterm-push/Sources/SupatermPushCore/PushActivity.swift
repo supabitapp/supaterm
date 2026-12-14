@@ -20,28 +20,38 @@ struct PushActivity: ActivityAttributes {
   let channel: String
 }
 
-struct WidgetSnapshot: Codable {
-  static let kind = "AgentActivity"
+struct ActivityRecord: Codable {
+  let recipient: PushRecipient
   let channel: String
-  let state: ActivityUpdate?
 
-  var push: PushEnvelope? {
-    guard let state else { return nil }
-    return PushEnvelope(["eventId": state.eventId, "ciphertext": state.ciphertext], purpose: .activity(channel)) { id in
-      let record = try ActivityRecord.lookup(id)
-      guard record.snapshot.channel == channel else { throw CocoaError(.fileReadCorruptFile) }
+  private struct Legacy: Codable { let channel: String }
+  private enum Keys: String, CodingKey { case recipient, channel, snapshot }
+
+  init(recipient: PushRecipient, channel: String) {
+    self.recipient = recipient
+    self.channel = channel
+  }
+
+  init(from decoder: Decoder) throws {
+    let fields = try decoder.container(keyedBy: Keys.self)
+    recipient = try fields.decode(PushRecipient.self, forKey: .recipient)
+    channel = try fields.decodeIfPresent(String.self, forKey: .channel)
+      ?? fields.decode(Legacy.self, forKey: .snapshot).channel
+  }
+
+  func encode(to encoder: Encoder) throws {
+    var fields = encoder.container(keyedBy: Keys.self)
+    try fields.encode(recipient, forKey: .recipient)
+    try fields.encode(channel, forKey: .channel)
+  }
+
+  static func open(_ update: ActivityUpdate, channel: String) -> PushEnvelope? {
+    PushEnvelope(["eventId": update.eventId, "ciphertext": update.ciphertext], purpose: .activity(channel)) { id in
+      let record = try lookup(id)
+      guard record.channel == channel else { throw CocoaError(.fileReadCorruptFile) }
       return record.recipient
     }
   }
-
-  static func latest() throws -> [Self] {
-    try ActivityRecord.all().map { $0.record.snapshot }
-  }
-}
-
-struct ActivityRecord: Codable {
-  let recipient: PushRecipient
-  let snapshot: WidgetSnapshot
 
   private static func directory() throws -> URL {
     guard let group = Bundle.main.infoDictionary?["SupatermActivityGroup"] as? String,
@@ -63,7 +73,7 @@ struct ActivityRecord: Codable {
         at: directory(), includingPropertiesForKeys: nil, options: .skipsHiddenFiles
       )
       return files.compactMap { url in
-        guard let record = try? read(url), channel == nil || record.snapshot.channel == channel else { return nil }
+        guard let record = try? read(url), channel == nil || record.channel == channel else { return nil }
         return (url.lastPathComponent, record)
       }
     } catch CocoaError.fileReadNoSuchFile {
@@ -72,7 +82,7 @@ struct ActivityRecord: Codable {
   }
 
   static func prune(keeping channel: String?) {
-    for (id, record) in (try? all()) ?? [] where record.snapshot.channel != channel {
+    for (id, record) in (try? all()) ?? [] where record.channel != channel {
       try? delete(id)
     }
   }

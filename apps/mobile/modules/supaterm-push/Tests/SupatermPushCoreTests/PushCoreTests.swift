@@ -15,10 +15,11 @@ final class PushCoreTests: XCTestCase {
         return recipient
       }
     }
-    func envelope(expiresAt: Int, kind: String = "approval", prefix: String = "supaterm-push-v1:", encryptionKey: Data? = nil) throws -> [String: String] {
+    func envelope(expiresAt: Int, kind: String = "approval", prefix: String = "supaterm-push-v1:", encryptionKey: Data? = nil,
+                  extra: String = #""rows":[["other","Second","Project","failed"]]"#) throws -> [String: String] {
       let json = #"""
       {"version":1,"expiresAt":\#(expiresAt),"kind":"\#(kind)","thread":"Private",
-       "working":0,"waiting":0,"rows":[["other","Second","Project","failed"]]}
+       "working":0,"waiting":0,\#(extra)}
       """#
       var plaintext = Data(json.utf8)
       if encryptionKey != nil { plaintext = try (plaintext as NSData).compressed(using: .zlib) as Data }
@@ -43,6 +44,17 @@ final class PushCoreTests: XCTestCase {
     let old = try envelope(expiresAt: 1)
     XCTAssertNil(open(old))
     XCTAssertEqual(open(old, purpose: .tap)?.alert.thread, "Private")
+    let now = Int(Date().timeIntervalSince1970)
+    let aged = try envelope(expiresAt: now + 120, kind: "update", prefix: "supaterm-live-v2:card:", encryptionKey: cardKey,
+                            extra: #""at":\#(now),"rows":[["other","Second","Project","starting",30]]"#)
+    let row = try XCTUnwrap(open(aged, purpose: .activity("card"))?.alert.rows?.first)
+    XCTAssertEqual(row.status, "starting")
+    XCTAssertEqual(row.age, 30)
+    XCTAssertNil(decoded.alert.rows?.first?.age)
+    let batch = try envelope(expiresAt: now + 120, kind: "batch",
+                             extra: #""threadId":"first","count":3,"items":[["failed","first","Build"],["approval","second","Deploy"]]"#)
+    XCTAssertEqual(open(batch)?.alert.items?.map(\.thread), ["Build", "Deploy"])
+    XCTAssertEqual(open(batch, purpose: .tap)?.alert.threadId, "first")
     valid["eventId"] = Data(repeating: 2, count: 32).pushEncoded
     XCTAssertNil(open(valid))
     XCTAssertNil(open(valid, purpose: .tap))

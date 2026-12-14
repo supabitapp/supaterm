@@ -58,6 +58,17 @@ export const usageSpendingWidgetPresence = createWidgetPresenceTracker(() =>
   checkAnyWidgetInstalled(["Spending", "UsageHeatmap"]),
 );
 
+export const agentActivityWidgetPresence = createWidgetPresenceTracker(() =>
+  checkAnyWidgetInstalled(["AgentActivity"]),
+);
+
+export function useAgentActivityWidgetInstalled(): boolean {
+  return useSyncExternalStore(
+    agentActivityWidgetPresence.subscribe,
+    agentActivityWidgetPresence.getSnapshot,
+  );
+}
+
 export function useSubscriptionUsageWidgetInstalled(): boolean {
   return useSyncExternalStore(
     subscriptionUsageWidgetPresence.subscribe,

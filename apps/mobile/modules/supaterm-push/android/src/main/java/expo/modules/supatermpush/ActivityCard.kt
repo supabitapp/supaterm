@@ -17,26 +17,40 @@ import android.text.style.ForegroundColorSpan
 import android.text.style.StyleSpan
 import org.json.JSONObject
 
-internal class ActivitySnapshot(alert: JSONObject, metadata: JSONObject) {
+private const val STALE_MS = 10 * 60_000L
+private const val RESULT_MS = 15 * 60_000L + 5_000L
+
+internal class ActivitySnapshot(alert: JSONObject, metadata: JSONObject, now: Long) {
   val run = alert.getString("run")
   val revision = alert.getLong("revision")
   val expiresAt = alert.getLong("expiresAt") * 1000
   val waiting = alert.getInt("waiting")
   val active = waiting + alert.getInt("working")
+  private val staleAt = revision + STALE_MS
+  private val stale = staleAt <= now
 
-  val rows = buildList {
-    add(ActivityRow(alert, metadata))
+  private val all = buildList {
+    add(ActivityRow(alert, metadata, stale))
     alert.optJSONArray("others")?.let { others ->
-      for (i in 0 until others.length()) add(ActivityRow(others.getJSONObject(i), metadata))
+      for (i in 0 until others.length()) add(ActivityRow(others.getJSONObject(i), metadata, stale))
     }
   }
+  val rows = all.filter { !it.result || it.at + RESULT_MS > now }
+  val changes = listOf(staleAt) + all.filter { it.result }.map { it.at + RESULT_MS }
 }
 
-internal class ActivityRow(val row: JSONObject, val metadata: JSONObject) {
+internal class ActivityRow(val row: JSONObject, val metadata: JSONObject, stale: Boolean) {
   val status = row.getString("status")
   val title = row.getString("thread")
   val project = row.getString("project")
-  val label = metadata.optString("short_$status", metadata.optString(status))
+  val at = row.optLong("at")
+  val run = row.optString("run")
+  val result = status == "completed" || status == "failed"
+  val label = if (stale && (status == "working" || status == "starting")) {
+    metadata.optString("short_stale", metadata.optString("stale"))
+  } else {
+    metadata.optString("short_$status", metadata.optString(status))
+  }
   fun tint(dark: Boolean) = when (status) {
     "approval" -> if (dark) 0xfffcd34d else 0xffb45309
     "user_input" -> if (dark) 0xffa5b4fc else 0xff4f46e5
@@ -48,14 +62,14 @@ internal class ActivityRow(val row: JSONObject, val metadata: JSONObject) {
   val priority = when (status) {
     "approval", "user_input" -> 0
     "failed" -> 1
-    "working" -> 2
+    "working", "starting" -> 2
     else -> 3
   }
 }
 
 internal class ActivityCard(snapshots: List<ActivitySnapshot>) {
-  val rows = snapshots.sortedByDescending { it.revision }
-    .flatMap { it.rows }.sortedBy { it.priority }.take(5)
+  val rows = snapshots.flatMap { it.rows }
+    .sortedWith(compareBy<ActivityRow> { it.priority }.thenByDescending { it.at }).take(5)
   val hero = rows.first()
   val active = snapshots.sumOf { it.active }
   private val waiting = snapshots.sumOf { it.waiting }
@@ -126,9 +140,9 @@ internal fun Context.renderActivity(
   }
   val firstExpiry = snapshots.minOf { it.expiresAt }
   val lastExpiry = snapshots.maxOf { it.expiresAt }
-  if (firstExpiry < lastExpiry) {
-    alarm.setAndAllowWhileIdle(AlarmManager.RTC, firstExpiry, expiry)
-  }
+  val next = (snapshots.flatMap { it.changes } + firstExpiry.takeIf { it < lastExpiry })
+    .filterNotNull().filter { it > now }.minOrNull()
+  if (next != null) alarm.setAndAllowWhileIdle(AlarmManager.RTC, next, expiry)
   val card = ActivityCard(snapshots)
   val hero = card.hero
   val name = "thread-activity"
@@ -141,7 +155,8 @@ internal fun Context.renderActivity(
     resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
       Configuration.UI_MODE_NIGHT_YES
   val body = card.body(dark)
-  val ongoing = card.active > 0
+  val promoted = Build.VERSION.SDK_INT >= 36 && manager.canPostPromotedNotifications()
+  val ongoing = card.active > 0 || promoted
   val builder = Notification.Builder(this, name)
     .setSmallIcon(android.R.drawable.stat_notify_chat)
     .setColor(hero.tint(dark)).setColorized(false)
@@ -160,7 +175,7 @@ internal fun Context.renderActivity(
         Notification.Action.Builder(null, hero.metadata.getString("dismiss"), dismiss).build()
       )
     }
-    if (Build.VERSION.SDK_INT >= 36 && manager.canPostPromotedNotifications()) {
+    if (promoted) {
       builder.setRequestPromotedOngoing(true).setShortCriticalText(hero.label.take(7))
     }
   }

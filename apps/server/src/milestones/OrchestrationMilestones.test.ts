@@ -113,13 +113,20 @@ it.effect("tells each thread transition once, with its lineage", () =>
       threadId,
       occurredAt: now,
     });
-    const ended = (id: string, run: OrchestrationV2Run, status: OrchestrationV2Run["status"]) =>
+    const ended = (
+      id: string,
+      run: OrchestrationV2Run,
+      status: OrchestrationV2Run["status"],
+      startedAt: DateTime.Utc | null = now,
+      completedAt = now,
+    ) =>
       ({
         ...base(id, run.threadId),
         type: "run.updated",
         runId: run.id,
-        payload: { ...run, status, startedAt: now, completedAt: now },
+        payload: { ...run, status, startedAt, completedAt },
       }) satisfies OrchestrationV2DomainEvent;
+    const retried = DateTime.add(now, { seconds: 5 });
     const request = (id: string, status: "pending" | "resolved") =>
       ({
         ...base(id, parentThreadId),
@@ -171,8 +178,10 @@ it.effect("tells each thread transition once, with its lineage", () =>
     } satisfies OrchestrationV2DomainEvent;
 
     for (const event of [
-      ended("event:parent-done", parentRun, "completed"),
-      ended("event:parent-done-again", parentRun, "completed"),
+      ended("event:parent-setup-cancelled", parentRun, "cancelled", null),
+      ended("event:parent-setup-failed", parentRun, "failed", null),
+      ended("event:parent-done", parentRun, "completed", now, retried),
+      ended("event:parent-done-again", parentRun, "completed", now, retried),
       ended("event:child-failed", childRun, "failed"),
       request("event:asked", "pending"),
       request("event:answered", "resolved"),
@@ -183,6 +192,7 @@ it.effect("tells each thread transition once, with its lineage", () =>
     }
 
     const { events } = yield* hub.recent({ filter: { includeSubagentChildren: true } });
+    const at = DateTime.toEpochMillis;
     assert.deepStrictEqual(
       events.map((event) => [
         event.id,
@@ -191,14 +201,16 @@ it.effect("tells each thread transition once, with its lineage", () =>
         event.isSubagentChild,
       ]),
       [
-        [`thread.run_settled:${parentRun.id}`, parentThreadId, null, false],
-        [`thread.run_settled:${childRun.id}`, childThreadId, parentThreadId, true],
+        [`thread.run_settled:${parentRun.id}:${at(now)}`, parentThreadId, null, false],
+        [`thread.run_settled:${parentRun.id}:${at(retried)}`, parentThreadId, null, false],
+        [`thread.run_settled:${childRun.id}:${at(now)}`, childThreadId, parentThreadId, true],
         ["thread.needs_input:request:milestone", parentThreadId, null, false],
         ["thread.input_resolved:request:milestone", parentThreadId, null, false],
         ["pr.watch_wake:message:pr-wake", parentThreadId, null, false],
       ],
     );
-    const [, child, asked, answered, woke] = events;
+    const [setup, , child, asked, answered, woke] = events;
+    assert.deepInclude(setup, { outcome: "failed" });
     assert.deepInclude(child, { outcome: "failed", projectId: parent.projectId });
     assert.deepInclude(asked, { kind: "approval" });
     assert.deepInclude(answered, { resolution: "resolved", actor: { type: "user" } });

@@ -5,16 +5,23 @@ import WidgetKit
 private struct Item: Identifiable {
   let row: PushRow
   let metadata: [String: String]
+  let at: Int
+  let asOf: Date?
   var priority: Int {
     switch row.status {
     case "approval", "user_input": return 0
     case "failed": return 1
-    case "working": return 2
+    case "working", "starting": return 2
     default: return 3
     }
   }
+  var waits: Bool { row.status == "approval" || row.status == "user_input" }
+  var outdated: Bool { asOf != nil && (row.status == "working" || row.status == "starting") }
   var id: String { (metadata["environmentId"] ?? "") + "/" + row.threadId }
-  var label: String { metadata["short_" + row.status] ?? metadata[row.status] ?? "Supaterm" }
+  var label: String {
+    if outdated { return metadata["short_stale"] ?? "Out of date" }
+    return metadata["short_" + row.status] ?? metadata[row.status] ?? "Supaterm"
+  }
   var url: URL? {
     guard let scheme = metadata["scheme"], let environment = metadata["environmentId"] else { return nil }
     return URL(string: "\(scheme)://threads")?.appending(path: environment).appending(path: row.threadId)
@@ -25,6 +32,7 @@ private struct Item: Identifiable {
     case "user_input": return "questionmark.circle.fill"
     case "completed": return "checkmark.circle.fill"
     case "failed": return "xmark.octagon.fill"
+    case "starting": return "circle.dotted"
     default: return "circle.dashed"
     }
   }
@@ -50,10 +58,17 @@ private struct Summary {
   let more: Bool
   let labels: [String: String]
 
-  init(_ pushes: [PushEnvelope], starting: Bool = false, more: Bool = false, labels: [String: String] = [:]) {
-    items = pushes.flatMap { push in
-      (push.alert.rows ?? []).map { Item(row: $0, metadata: push.metadata) }
-    }.sorted { $0.priority < $1.priority }
+  init(_ pushes: [PushEnvelope], starting: Bool = false, more: Bool = false, stale: Bool = false,
+       labels: [String: String] = [:], now: Date = Date()) {
+    items = pushes.flatMap { push -> [Item] in
+      let at = push.alert.at ?? 0
+      let sealed: Date? = push.alert.at == nil ? nil : Date(timeIntervalSince1970: TimeInterval(at))
+      let old: Bool = sealed.map { now.timeIntervalSince($0) > 600 } ?? stale
+      let asOf: Date? = old ? (sealed ?? now) : nil
+      return (push.alert.rows ?? []).map { row in
+        Item(row: row, metadata: push.metadata, at: at - (row.age ?? 0), asOf: asOf)
+      }
+    }.sorted { $0.priority == $1.priority ? $0.at > $1.at : $0.priority < $1.priority }
     waiting = pushes.reduce(0) { $0 + ($1.alert.waiting ?? 0) }
     active = waiting + pushes.reduce(0) { $0 + ($1.alert.working ?? 0) }
     self.starting = starting
@@ -63,10 +78,10 @@ private struct Summary {
 
   init(_ context: ActivityViewContext<PushActivity>) {
     let channel = context.attributes.channel
-    let updates = context.state.updates ?? []
-    let pushes = context.isStale ? [] : updates.compactMap { WidgetSnapshot(channel: channel, state: $0).push }
+    let pushes = (context.state.updates ?? []).compactMap { ActivityRecord.open($0, channel: channel) }
     let labels = pushes.isEmpty ? try? ActivityRecord.all(channel: channel).first?.record.recipient.metadata : nil
-    self.init(pushes, starting: !context.isStale && context.state.isStarting, more: context.state.more == true, labels: labels ?? [:])
+    self.init(pushes, starting: !context.isStale && context.state.isStarting, more: context.state.more == true,
+              stale: context.isStale, labels: labels ?? [:])
   }
 
   var icon: String { items.first?.icon ?? (starting ? "ellipsis" : "clock") }
@@ -100,18 +115,21 @@ private struct Summary {
     }
   }
 
-  func rows(_ limit: Int, links: Bool = false) -> some View {
+  func rows(_ limit: Int) -> some View {
     VStack(alignment: .leading, spacing: 6) {
       ForEach(items.prefix(limit)) { item in
-        let row = HStack(spacing: 7) {
+        HStack(spacing: 7) {
           Text(item.row.thread).font(.system(size: 13, weight: .semibold))
           Text(item.row.project).font(.system(size: 11)).foregroundStyle(.secondary)
           Spacer(minLength: 8)
-          Text(item.label).foregroundStyle(item.tint).font(.system(size: 11, weight: .semibold))
+          if item.waits, let asOf = item.asOf {
+            (Text((labels["as_of"] ?? "As of") + " ") + Text(asOf, style: .time))
+              .font(.system(size: 11)).foregroundStyle(.secondary)
+          }
+          Text(item.label).foregroundStyle(item.outdated ? .secondary : item.tint)
+            .font(.system(size: 11, weight: .semibold))
             .minimumScaleFactor(0.8).layoutPriority(1)
         }.font(.caption).lineLimit(1).accessibilityElement(children: .combine)
-        if links, let url = item.url { Link(destination: url) { row } }
-        else { row }
       }
     }.privacySensitive()
   }
@@ -176,7 +194,7 @@ private struct ActivityWidget: Widget {
       } compactLeading: {
         summary.mark
       } compactTrailing: {
-        if summary.items.first?.row.status == "working" {
+        if let first = summary.items.first, first.row.status == "working" || first.row.status == "starting" {
           Image(systemName: summary.icon).foregroundStyle(summary.tint).accessibilityLabel(summary.title)
         } else {
           Text(summary.status).font(.caption2.weight(.semibold)).foregroundStyle(summary.tint)
@@ -190,75 +208,9 @@ private struct ActivityWidget: Widget {
   }
 }
 
-private struct SnapshotEntry: TimelineEntry {
-  let date: Date
-  let snapshots: [WidgetSnapshot]
-}
-
-private struct ActivityTimeline: TimelineProvider {
-  func placeholder(in context: Context) -> SnapshotEntry { SnapshotEntry(date: Date(), snapshots: []) }
-
-  func getSnapshot(in context: Context, completion: @escaping (SnapshotEntry) -> Void) {
-    completion(SnapshotEntry(date: Date(), snapshots: context.isPreview ? [] : (try? WidgetSnapshot.latest()) ?? []))
-  }
-
-  func getTimeline(in context: Context, completion: @escaping (Timeline<SnapshotEntry>) -> Void) {
-    let now = Date()
-    guard let latest = try? WidgetSnapshot.latest() else {
-      completion(Timeline(entries: [SnapshotEntry(date: now, snapshots: [])],
-                          policy: .after(now.addingTimeInterval(300))))
-      return
-    }
-    let snapshots = latest.compactMap { snapshot in
-      snapshot.push.map { (snapshot, Date(timeIntervalSince1970: Double($0.alert.expiresAt))) }
-    }
-    let dates = [now] + Set(snapshots.map { $0.1 }.filter { $0 > now }).sorted()
-    let entries = dates.map { date in
-      SnapshotEntry(date: date, snapshots: snapshots.filter { $0.1 > date }.map { $0.0 })
-    }
-    completion(Timeline(entries: entries, policy: .never))
-  }
-}
-
-private struct HomeActivityView: View {
-  @Environment(\.widgetFamily) private var family
-  let entry: SnapshotEntry
-
-  var body: some View {
-    let summary = Summary(entry.snapshots.compactMap { $0.push })
-    let small = family == .systemSmall || family == .accessoryRectangular
-    VStack(alignment: .leading, spacing: 8) {
-      if summary.items.isEmpty {
-        Label("Supaterm", systemImage: "terminal")
-      } else if family != .accessoryRectangular {
-        summary.header
-      }
-      if small, let first = summary.items.first {
-        Text(first.row.thread).font(.subheadline.weight(.semibold)).lineLimit(2).privacySensitive()
-        Text(first.label).font(.caption).foregroundStyle(first.tint).lineLimit(1).privacySensitive()
-      } else if !summary.items.isEmpty {
-        summary.rows(family == .systemLarge ? 5 : 3, links: true)
-      }
-    }.frame(maxWidth: .infinity, alignment: .leading)
-      .widgetURL(summary.items.first?.url).containerBackground(.background, for: .widget)
-  }
-}
-
-private struct HomeActivityWidget: Widget {
-  var body: some WidgetConfiguration {
-    StaticConfiguration(kind: WidgetSnapshot.kind, provider: ActivityTimeline()) { entry in
-      HomeActivityView(entry: entry)
-    }
-    .configurationDisplayName("Agent activity")
-    .description("Follow working threads and see which need you.")
-    .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryRectangular])
-  }
-}
-
 @main
 struct PushWidgets: WidgetBundle {
   var body: some Widget {
-    HomeActivityWidget()
     ActivityWidget()
   }
 }

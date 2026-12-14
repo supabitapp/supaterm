@@ -1,5 +1,6 @@
 package expo.modules.supatermpush
 
+import android.app.NotificationManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -45,11 +46,29 @@ internal fun Context.recordActivity(
   }
 }
 
-private fun Context.refreshActivity(dismiss: Boolean = false) {
+internal fun Context.recordCoveredResult(id: String, alert: JSONObject) {
+  synchronized(ActivityDismissed::class.java) {
+    val cover = listOf(alert.getString("threadId"), alert.getString("run"), alert.getString("kind"))
+    val until = System.currentTimeMillis() + RESULT_COVER_MS
+    check(pushPrefs().edit().putString("covered.$id", cover.joinToString("|") + "|$until").commit())
+    refreshActivity()
+  }
+}
+
+private const val RESULT_COVER_MS = 15 * 60_000L
+
+private fun Context.covers(id: String, row: ActivityRow, now: Long): Boolean {
+  val parts = pushPrefs().getString("covered.$id", null)?.split("|") ?: return false
+  return parts.size == 4 && (parts[3].toLongOrNull() ?: 0) > now &&
+    parts.take(3) == listOf(row.row.getString("threadId"), row.run, row.status)
+}
+
+internal fun Context.refreshActivity(dismiss: Boolean = false) {
   if (Build.VERSION.SDK_INT < 26) return
   val prefs = pushPrefs()
   val now = System.currentTimeMillis()
   val edit = prefs.edit()
+  val owners = mutableMapOf<ActivitySnapshot, String>()
   val snapshots = prefs.all.mapNotNull { (name, value) ->
     if (!name.startsWith("snapshot.") || value !is String) return@mapNotNull null
     val id = name.removePrefix("snapshot.")
@@ -59,19 +78,41 @@ private fun Context.refreshActivity(dismiss: Boolean = false) {
       val raw = Base64.decode(value.substringAfter('.'), ENCODING)
       val alert = openPush(raw, value.substringBefore('.'), key, channel)
       val metadata = JSONObject(requireNotNull(prefs.getString(id, null)))
-      ActivitySnapshot(alert, metadata)
+      ActivitySnapshot(alert, metadata, now)
     }.getOrNull()
-    if (snapshot == null || snapshot.expiresAt <= now) {
+    if (snapshot == null || snapshot.expiresAt <= now || snapshot.rows.isEmpty()) {
       edit.remove(name)
       return@mapNotNull null
     }
     val run = snapshot.run
     if (dismiss) edit.putString("dismissed.$id", run)
     snapshot.takeUnless { dismiss || prefs.getString("dismissed.$id", null) == run }
+      ?.also { owners[it] = id }
   }
+  val only = snapshots.singleOrNull()?.rows?.singleOrNull()
+  val covered = only != null && only.status in setOf("completed", "failed") &&
+    covers(owners.getValue(snapshots.single()), only, now)
   val generation = prefs.getLong("cardGeneration", 0) + 1
   check(edit.putLong("cardGeneration", generation).commit())
-  renderActivity(snapshots, generation, now)
+  renderActivity(if (covered) emptyList() else snapshots, generation, now)
+}
+
+internal fun Context.clearAlerts(environment: String) {
+  synchronized(ActivityDismissed::class.java) {
+    val manager = getSystemService(NotificationManager::class.java)
+    val prefs = pushPrefs()
+    val keys = prefs.all.keys.filter { name ->
+      runCatching { JSONObject(prefs.getString(name, null)!!).getString("environmentId") }
+        .getOrNull() == environment
+    }
+    val groups = (keys + environment).map { "threads.$it" }.toSet()
+    manager.activeNotifications.filter { it.notification.group in groups }
+      .forEach { manager.cancel(it.tag, it.id) }
+    (keys + environment).forEach { manager.cancel(it, 2) }
+    val edit = prefs.edit()
+    keys.forEach { edit.remove("covered.$it") }
+    check(edit.commit())
+  }
 }
 
 class ActivityDismissed : BroadcastReceiver() {

@@ -4,18 +4,24 @@ import {
 } from "@supaterm/client-runtime/state/runtime";
 import { WS_METHODS, type EnvironmentId, type MobilePushInput } from "@supaterm/contracts";
 import native from "@supaterm/mobile-push";
-import { pushGateways, pushKeys, pushPublicKey, pushTokenHash } from "@supaterm/shared/mobilePush";
+import {
+  pushClientRevision as clientRevision,
+  pushGateways,
+  pushKeys,
+  pushPublicKey,
+  pushTokenHash,
+} from "@supaterm/shared/mobilePush";
 import { decodeBase64, encodeBase64 } from "@supaterm/shared/relay/protocol";
+import * as Schema from "effect/Schema";
 import Constants from "expo-constants";
 import * as Notifications from "expo-notifications";
 import { getRandomBytesAsync } from "expo-crypto";
 import {
   pushPreferences,
-  activePushHosts,
   withSubscriptions,
   revoking,
   savePreferences,
-  type PushPreferences,
+  type PreferenceChanges,
   type Grant,
   type SubscriptionStore,
   type Subscription,
@@ -51,6 +57,10 @@ async function configure(environmentId: EnvironmentId, input: MobilePushInput) {
   return result.value;
 }
 
+export class GatewayRefused extends Schema.TaggedError<GatewayRefused>()("GatewayRefused", {
+  status: Schema.Number,
+}) {}
+
 async function request(
   owner: string,
   path: "register" | "confirm" | "grant" | "revoke" | "remove" | "activity" | "activity-group",
@@ -69,7 +79,7 @@ async function request(
     });
     if (!response.ok && !(response.status === 403 && (path === "revoke" || path === "remove"))) {
       logDiagnostic("push.gateway", { code: response.status });
-      throw new Error("Push enrollment failed");
+      throw new GatewayRefused({ status: response.status });
     }
     return response;
   } finally {
@@ -111,6 +121,20 @@ async function register(store: SubscriptionStore, token: string) {
 }
 
 type Enrolled = Exclude<Subscription, { phase: "revoking" }>;
+
+async function grantAlerts(
+  owner: string,
+  { installation, grant }: Pick<Grant, "installation" | "grant">,
+  alerts: boolean,
+) {
+  const response = await request(owner, "grant", { installation, grant, alerts });
+  const acknowledged = await response.json().then(
+    (body: unknown) =>
+      typeof body === "object" && body !== null && "alerts" in body && body.alerts === alerts,
+    () => false,
+  );
+  return acknowledged ? { alerts } : {};
+}
 
 async function retireGrant(owner: string, { installation, grant, keyId }: Grant) {
   await Promise.all([native?.forgetKey(keyId), request(owner, "revoke", { installation, grant })]);
@@ -160,10 +184,15 @@ function pushMetadata(id: EnvironmentId) {
     m(
       msg`${plural({ count }, { one: part`${{ count }} needs attention`, other: part`${{ count }} need attention` })}`,
     );
+  const updates = (count: number) =>
+    m(
+      msg`${plural({ count }, { one: part`${{ count }} thread update`, other: part`${{ count }} thread updates` })}`,
+    );
   const counts: Record<string, string> = {};
   for (let count = 1; count <= maxTranslatedCount; count++) {
     counts["active" + count] = active(count);
     counts["attention" + count] = attention(count);
+    counts["batch" + count] = updates(count);
   }
   return JSON.stringify({
     scheme: build?.push.scheme,
@@ -175,8 +204,12 @@ function pushMetadata(id: EnvironmentId) {
     short_user_input: m(msg("Input")),
     short_completed: m(msg("Done")),
     short_failed: m(msg("Failed")),
+    short_starting: m(msg("Connecting")),
+    short_stale: m(msg("Out of date")),
+    as_of: m(msg("As of")),
     starting: m(msg("Connecting")),
     stale: m(msg("Agent status out of date")),
+    batch: m(msg("Thread updates")),
     working: m(msg("Working")),
     review: m(msg("Review")),
     answer: m(msg("Reply")),
@@ -193,11 +226,18 @@ function pushMetadata(id: EnvironmentId) {
 
 async function enroll(store: SubscriptionStore, id: EnvironmentId, previous?: Enrolled) {
   if (!native || !gateway) throw new Error("Push unavailable");
-  if (!(await notificationsAllowed())) return;
+  const { alerts } = store.preferences;
+  const allowed =
+    alerts || Platform.OS === "android"
+      ? await notificationsAllowed()
+      : await native.activitiesAllowed();
+  if (!allowed) return;
   const token = await currentToken();
   const tokenHash = pushTokenHash(token);
   const status = await configure(id, { action: "status" });
   store.ensureCurrent();
+  const metadata = pushMetadata(id);
+  const labels = pushTokenHash(metadata);
   if (store.preferences.onlyWhenNeeded && status.onlyWhenNeeded === undefined) {
     if (previous) await revoke(store, id, previous);
     throw new Error("Host does not support attention filtering");
@@ -209,19 +249,34 @@ async function enroll(store: SubscriptionStore, id: EnvironmentId, previous?: En
   if (
     status.enabled &&
     previous?.phase === "active" &&
-    previous.metadataVersion === 2 &&
     previous.tokenHash === tokenHash &&
     Date.now() - previous.renewedAt < renewalInterval
   ) {
-    if ((status.onlyWhenNeeded ?? false) !== store.preferences.onlyWhenNeeded) {
+    const secret = decodeBase64(previous.secret);
+    let record = previous;
+    if (previous.labels !== labels) {
+      const keys = pushKeys(secret, previous.publicKey, previous.installation);
+      await native.saveKey(previous.keyId, encodeBase64(keys.key), metadata);
+      record = { ...record, labels };
+    }
+    if (previous.alerts !== alerts) {
+      store.ensureCurrent();
+      record = { ...record, ...(await grantAlerts(store.owner, previous, alerts)) };
+    }
+    if (
+      (status.onlyWhenNeeded ?? false) !== store.preferences.onlyWhenNeeded ||
+      status.clientRevision !== clientRevision
+    ) {
       await configure(id, {
         action: "enable",
         gateway,
         installation: previous.installation,
-        publicKey: pushPublicKey(decodeBase64(previous.secret)),
+        publicKey: pushPublicKey(secret),
         onlyWhenNeeded: store.preferences.onlyWhenNeeded,
+        clientRevision,
       });
     }
+    if (record !== previous) await store.save(id, record);
     return;
   }
   const repair =
@@ -261,9 +316,9 @@ async function enroll(store: SubscriptionStore, id: EnvironmentId, previous?: En
   const enrolling = { phase: "enrolling", ...record, retiring } as const;
   await store.save(id, enrolling);
   try {
-    await native.saveKey(keyId, encodeBase64(keys.key), pushMetadata(id));
+    await native.saveKey(keyId, encodeBase64(keys.key), metadata);
     store.ensureCurrent();
-    await request(store.owner, "grant", { installation, grant: keys.grant });
+    const muted = await grantAlerts(store.owner, { installation, grant: keys.grant }, alerts);
     store.ensureCurrent();
     await configure(id, {
       action: "enable",
@@ -271,13 +326,15 @@ async function enroll(store: SubscriptionStore, id: EnvironmentId, previous?: En
       gateway,
       installation,
       publicKey: pushPublicKey(secret),
+      clientRevision,
     });
     for (const stale of retiring) await retireGrant(store.owner, stale);
     await store.save(id, {
       ...record,
       phase: "active",
       tokenHash,
-      metadataVersion: 2,
+      labels,
+      ...muted,
       renewedAt,
       ...(previous?.phase === "active" && previous.keyId === keyId && previous.activityChannel
         ? { activityChannel: previous.activityChannel }
@@ -291,6 +348,13 @@ async function enroll(store: SubscriptionStore, id: EnvironmentId, previous?: En
 }
 
 export const testPush = (id: EnvironmentId) => configure(id, { action: "test" });
+
+/** The host can carry this phone's Live Activity or ongoing notification. */
+export const supportsLiveUpdates = (
+  config: { mobilePushActivity?: boolean; mobilePushActivityFormat?: string } | null | undefined,
+) =>
+  config?.mobilePushActivity === true &&
+  (Platform.OS !== "ios" || config.mobilePushActivityFormat === "grouped-v2");
 export const refreshPush = (id: EnvironmentId) =>
   withSubscriptions(async (store) => {
     if (!store.preferences.enabled) return;
@@ -298,6 +362,15 @@ export const refreshPush = (id: EnvironmentId) =>
     if (previous?.phase === "revoking") await revoke(store, id, previous);
     await enroll(store, id, previous?.phase === "revoking" ? undefined : previous);
   });
+
+export const repairPush = (id: EnvironmentId) =>
+  withSubscriptions(async (store) => {
+    const lost = store.entries.get(id);
+    if (lost?.phase !== "active") return;
+    for (const [other, record] of store.entries)
+      if (record.phase === "active" && record.installation === lost.installation)
+        await store.save(other, { ...record, renewedAt: 0 });
+  }).then(() => refreshPush(id));
 
 export async function notificationsAllowed(mode: "check" | "request" = "check") {
   if (!gateway) return false;
@@ -312,13 +385,24 @@ export async function notificationsAllowed(mode: "check" | "request" = "check") 
   );
 }
 
-export async function setPushPreferences(changes: Partial<PushPreferences>) {
-  const subscriptions = await savePreferences(changes);
-  if (changes.enabled !== false) {
+export async function setPushPreferences(changes: PreferenceChanges) {
+  const { subscriptions, preferences } = await savePreferences(changes);
+  if (preferences.enabled) {
     if (changes.live === false) {
       const local = subscriptions.map(({ value }) => native?.setActivity(value.keyId, null));
       void retireSubscriptions(() => null).catch(() => logDiagnostic("push.activity"));
       await Promise.all(local);
+    }
+    if (changes.alerts !== undefined) {
+      const alerts = changes.alerts;
+      if (!alerts) await Promise.all(subscriptions.map(({ id }) => native?.clearAlerts(id)));
+      await withSubscriptions(async (store) => {
+        for (const [id, record] of store.entries) {
+          if (record.phase !== "active" || record.alerts === alerts) continue;
+          const { alerts: _previous, ...rest } = record;
+          await store.save(id, { ...rest, ...(await grantAlerts(store.owner, record, alerts)) });
+        }
+      });
     }
     return;
   }
@@ -326,6 +410,7 @@ export async function setPushPreferences(changes: Partial<PushPreferences>) {
   cancelChallenge?.();
   const forget = subscriptions.flatMap(({ id, value }) => {
     void configure(id, { action: "disable" }).catch(() => logDiagnostic("push.revocation"));
+    void native?.clearAlerts(id);
     return [value, ...revoking(value).retiring].map((entry) => native?.forgetKey(entry.keyId));
   });
   void retireSubscriptions(() => null).catch(() => logDiagnostic("push.revocation"));
@@ -356,6 +441,7 @@ export const retireSubscriptions = (saved: () => ReadonlyMap<EnvironmentId, unkn
     }
     for (const [id, record] of store.entries) {
       if (record.phase === "revoking" || saved()?.has(id) === false) {
+        if (saved()?.has(id) === false) void native?.clearAlerts(id);
         await revoke(store, id, record).catch(() => logDiagnostic("push.revocation"));
       } else if (record.phase === "active" && record.activityChannel && !store.preferences.live) {
         await clearActivity(store, id, record).catch(() => logDiagnostic("push.activity"));
@@ -381,18 +467,13 @@ async function clearActivity(store: SubscriptionStore, id: EnvironmentId, record
   }).catch(() => logDiagnostic("push.activity"));
 }
 
-export async function primeActivity(id: EnvironmentId, keyId: string) {
-  if (!native || Platform.OS !== "ios") return;
-  const channel = encodeBase64(await getRandomBytesAsync(32));
-  if (
-    !appAtomRegistry.get(pushPreferences)?.live ||
-    appAtomRegistry.get(activePushHosts).get(id) !== keyId
-  )
-    return;
-  await native.startActivity(keyId, channel);
-}
+export type ActivityIntent = "arm" | "follow" | "release";
 
-export const refreshActivity = (id: EnvironmentId, working: boolean, current: () => boolean) =>
+export const refreshActivity = (
+  id: EnvironmentId,
+  intent: ActivityIntent,
+  current: () => boolean,
+) =>
   withSubscriptions(async (store) => {
     const record = store.entries.get(id);
     if (
@@ -403,7 +484,7 @@ export const refreshActivity = (id: EnvironmentId, working: boolean, current: ()
       !store.preferences.live
     )
       return;
-    if (Platform.OS === "ios" && !working) {
+    if (Platform.OS === "ios" && intent === "release") {
       if (record.activityChannel) await clearActivity(store, id, record);
       else await native.setActivity(record.keyId, null);
       return;
@@ -425,7 +506,8 @@ export const refreshActivity = (id: EnvironmentId, working: boolean, current: ()
           ? await native.startActivity(record.keyId, nextChannel)
           : { channel: nextChannel, token: null };
       ensureLive();
-      if (!activity || (Platform.OS === "ios" && !activity.token)) return;
+      if (!activity) return;
+      if (Platform.OS === "ios" && !activity.token) return "no-token" as const;
       const { channel, token } = activity;
       if (record.activityChannel !== channel) {
         newCard = Platform.OS === "ios";
@@ -443,6 +525,7 @@ export const refreshActivity = (id: EnvironmentId, working: boolean, current: ()
         grant: record.grant,
         channel,
         ...(token ? { token } : {}),
+        ...(Platform.OS === "ios" && intent === "arm" ? { arm: true } : {}),
       });
       ensureLive();
       await configure(id, {
@@ -451,6 +534,7 @@ export const refreshActivity = (id: EnvironmentId, working: boolean, current: ()
         channel,
         ...(Platform.OS === "ios" ? { activityFormat: "grouped-v2" as const } : {}),
       });
+      if (Platform.OS === "ios") await native.activityBound?.(channel);
       return "bound" as const;
     } catch (cause) {
       if ((current() && newCard) || !appAtomRegistry.get(pushPreferences)?.live)

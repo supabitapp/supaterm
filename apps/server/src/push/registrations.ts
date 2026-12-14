@@ -1,4 +1,4 @@
-import { AuthSessionId, MobilePushError } from "@supaterm/contracts";
+import { AuthSessionId, MobilePushError, NonNegativeInt } from "@supaterm/contracts";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -10,6 +10,7 @@ const StoredRegistration = Schema.Struct({
   channel: Schema.optionalKey(Schema.String.check(Schema.isPattern(/^[A-Za-z0-9_-]{43}$/))),
   activityFormat: Schema.optionalKey(Schema.Literal("grouped-v2")),
   onlyWhenNeeded: Schema.optionalKey(Schema.Boolean),
+  clientRevision: Schema.optionalKey(NonNegativeInt),
   gateway: Schema.Literals(["production", "preview"]),
   installation: Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/)),
   publicKey: Schema.String.check(Schema.isPattern(/^[A-Za-z0-9_-]{43}$/)),
@@ -75,16 +76,19 @@ export const makeRegistrations = Effect.gen(function* () {
   const put = (row: Registration) =>
     access((current) => {
       const existingRow = current.get(row.sessionId);
-      if (same(existingRow, row) && existingRow?.onlyWhenNeeded === row.onlyWhenNeeded)
+      if (
+        same(existingRow, row) &&
+        existingRow?.onlyWhenNeeded === row.onlyWhenNeeded &&
+        existingRow?.clientRevision === row.clientRevision
+      )
         return current;
       const next = new Map(current);
       for (const [id, existing] of current) {
         if (same(existing, row)) next.delete(id);
       }
-      return next.set(
-        row.sessionId,
-        same(existingRow, row) && existingRow?.channel ? { ...existingRow, ...row } : row,
-      );
+      if (!same(existingRow, row) || !existingRow?.channel) return next.set(row.sessionId, row);
+      const { clientRevision: _replaced, ...kept } = existingRow;
+      return next.set(row.sessionId, { ...kept, ...row });
     });
   const remove = (id: AuthSessionId, expected?: Registration) =>
     access((current) => {

@@ -1,5 +1,6 @@
 import ExpoModulesCore
 import ActivityKit
+import UserNotifications
 
 public final class SupatermPushSubscriber: ExpoAppDelegateSubscriber {
   static weak var module: SupatermPushModule?
@@ -31,10 +32,14 @@ public final class SupatermPushModule: Module {
     AsyncFunction("setActivity") { (id: String, channel: String?) async in
       if channel == nil { await PushActivities.shared.end(id) }
     }
+    AsyncFunction("activityBound") { (channel: String) async in
+      await PushActivities.shared.markBound(channel)
+    }
     AsyncFunction("alertRoute") { (payload: [String: Any]) async -> [String: Any]? in
       guard let push = PushEnvelope(payload, purpose: .tap),
             let environment = push.metadata["environmentId"], let thread = push.alert.threadId else { return nil }
-      let visible = await MainActor.run { SupatermPushSubscriber.visibleThreads[[environment, thread]] != nil }
+      let shown = await MainActor.run { SupatermPushSubscriber.visibleThreads[[environment, thread]] != nil }
+      let visible = push.alert.kind != "batch" && shown
       return ["environmentId": environment, "threadId": thread, "visible": visible]
     }
     OnCreate { SupatermPushSubscriber.module = self }
@@ -50,14 +55,24 @@ public final class SupatermPushModule: Module {
       }
     }
     AsyncFunction("activitiesAllowed") { ActivityAuthorizationInfo().areActivitiesEnabled }
-    AsyncFunction("saveKey") { (id: String, encoded: String, metadata: String) in
+    AsyncFunction("saveKey") { (id: String, encoded: String, metadata: String) async throws in
       guard let key = Data(pushEncoded: encoded), key.count == 32 else { throw CocoaError(.coderInvalidValue) }
       let labels = try JSONDecoder().decode([String: String].self, from: Data(metadata.utf8))
-      try PushRecipient(key: key, metadata: labels).save(id)
+      let recipient = PushRecipient(key: key, metadata: labels)
+      try recipient.save(id)
+      await PushActivities.shared.relabel(id, recipient: recipient)
     }
     AsyncFunction("forgetKey") { (id: String) async throws in
       try PushRecipient.delete(id)
       await PushActivities.shared.end(id)
+    }
+    AsyncFunction("clearAlerts") { (environment: String) async in
+      let center = UNUserNotificationCenter.current()
+      let ids = await center.deliveredNotifications().compactMap { notification -> String? in
+        let thread = notification.request.content.threadIdentifier
+        return thread == environment || thread.hasPrefix(environment + "/") ? notification.request.identifier : nil
+      }
+      center.removeDeliveredNotifications(withIdentifiers: ids)
     }
   }
 }

@@ -7,6 +7,10 @@
       "types": "./src/mobilePush.ts",
       "import": "./src/mobilePush.ts"
     },
+    "./mobileActivity": {
+      "types": "./src/mobileActivity.ts",
+      "import": "./src/mobileActivity.ts"
+    },
     "./markdownImageEmbeds": {
       "types": "./src/markdownImageEmbeds.ts",
       "import": "./src/markdownImageEmbeds.ts"

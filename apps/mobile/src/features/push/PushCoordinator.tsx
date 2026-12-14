@@ -4,24 +4,36 @@ import type { EnvironmentId } from "@supaterm/contracts";
 import { activityResultRetentionMs } from "@supaterm/shared/mobilePush";
 import native from "@supaterm/mobile-push";
 import * as Notifications from "expo-notifications";
-import { useEffect } from "react";
+import { useLocale } from "gt-react-native";
+import { useEffect, useState } from "react";
 import { AppState, Platform } from "react-native";
 import { environmentCatalog } from "../../connection/catalog";
 import { logDiagnostic } from "../../lib/diagnosticLog";
 import { appAtomRegistry } from "../../state/atom-registry";
-import { activePushHosts, pushPreferences, lastSend } from "./subscriptions";
+import { onThreadOutboxEnqueue } from "../../state/thread-outbox";
+import {
+  activePushHosts,
+  lastSend,
+  liveBinding,
+  noteActivitySend,
+  pushPreferences,
+} from "./subscriptions";
 import { environmentPresentations } from "../../state/presentation";
-import { hasLiveActivity, isSnoozed } from "@supaterm/shared/orchestrationV2PendingBackgroundWork";
+import { activityRows, isActivityResult } from "@supaterm/shared/mobileActivity";
 import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 import { environmentShell } from "../../state/shell";
 import { serverEnvironment } from "../../state/server";
 import { workspaceConnections } from "../../state/workspace";
 import {
+  type ActivityIntent,
+  GatewayRefused,
   gateway,
   pushCommand,
   refreshPush,
+  supportsLiveUpdates,
   refreshActivity,
-  primeActivity,
+  repairPush,
   retireSubscriptions,
   listenForTokenRotation,
 } from "./mobilePush";
@@ -31,45 +43,54 @@ export function installPushTaps(navigate: (href: string) => void) {
   const module = native;
   async function route({ request: { trigger } }: Notifications.Notification) {
     if (!trigger || !("payload" in trigger) || !trigger.payload) return null;
-    try {
-      return await module.alertRoute(trigger.payload);
-    } catch {
-      logDiagnostic("push.route");
-      return null;
-    }
+    return module.alertRoute(trigger.payload);
   }
   Notifications.setNotificationHandler({
     async handleNotification(notification) {
-      const show = AppState.currentState !== "active" || !(await route(notification))?.visible;
+      const visible = await route(notification).then(
+        (tap) => tap?.visible,
+        () => logDiagnostic("push.route"),
+      );
+      const show = AppState.currentState !== "active" || !visible;
       return {
         shouldShowBanner: show,
         shouldPlaySound: show,
-        shouldShowList: false,
+        shouldShowList: show,
         shouldSetBadge: false,
       };
     },
   });
 
-  let lastOpened: string | undefined;
+  const handled: string[] = [];
   const open = async (response: Notifications.NotificationResponse) => {
-    Notifications.clearLastNotificationResponse();
-    if (response.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
     const { identifier } = response.notification.request;
-    if (identifier === lastOpened) return;
-    lastOpened = identifier;
-    const tap = await route(response.notification);
-    if (tap)
-      navigate(
-        `/threads/${encodeURIComponent(tap.environmentId)}/${encodeURIComponent(tap.threadId)}`,
-      );
+    if (handled.includes(identifier)) return;
+    if (response.actionIdentifier === Notifications.DEFAULT_ACTION_IDENTIFIER) {
+      const tap = await route(response.notification);
+      if (tap)
+        navigate(
+          `/threads/${encodeURIComponent(tap.environmentId)}/${encodeURIComponent(tap.threadId)}`,
+        );
+    }
+    handled.push(identifier);
+    if (handled.length > 32) handled.shift();
+    if (Notifications.getLastNotificationResponse()?.notification.request.identifier === identifier)
+      Notifications.clearLastNotificationResponse();
   };
-  const handle = (response: Notifications.NotificationResponse) =>
-    void open(response).catch(() => logDiagnostic("push.tap"));
+  let queue = Promise.resolve();
+  const handle = (response: Notifications.NotificationResponse) => {
+    queue = queue.then(() => open(response)).catch(() => logDiagnostic("push.tap"));
+  };
+  const replay = () => {
+    const last = Notifications.getLastNotificationResponse();
+    if (last) handle(last);
+  };
   const subscription = Notifications.addNotificationResponseReceivedListener(handle);
-  const initial = Notifications.getLastNotificationResponse();
-  if (initial) handle(initial);
+  const app = AppState.addEventListener("change", (state) => state === "active" && replay());
+  replay();
   return () => {
     subscription.remove();
+    app.remove();
     Notifications.setNotificationHandler(null);
   };
 }
@@ -91,97 +112,102 @@ const hasWork = Atom.family((id: EnvironmentId) =>
     if (Platform.OS !== "ios") return true;
     const shell = get(environmentShell.stateValueAtom(id));
     if (shell.status !== "live" || Option.isNone(shell.snapshot)) return null;
-    const now = Date.now();
     const { threads, projects } = shell.snapshot.value;
-    return threads.some((source) => {
-      if (!hasLiveActivity(source, now)) return false;
-      let root = source;
-      for (let depth = 0; root.lineage.relationshipToParent === "subagent"; depth++) {
-        if (depth >= threads.length) return false;
-        const parent = threads.find((thread) => thread.id === root.lineage.parentThreadId);
-        if (!parent || parent.archivedAt || parent.deletedAt) return false;
-        root = parent;
-      }
-      return (
-        !isSnoozed({ ...root, pendingRuntimeRequest: source.pendingRuntimeRequest }, now) &&
-        projects.some((project) => project.id === root.projectId && !project.archivedAt)
-      );
-    });
+    const byId = new Map(threads.map((thread) => [thread.id, thread]));
+    return activityRows(threads, (threadId) => byId.get(threadId), Date.now()).some(
+      (row) =>
+        !isActivityResult(row.status) &&
+        projects.some((project) => project.id === row.thread.projectId && !project.archivedAt),
+    );
   }),
 );
 
-function LiveActivity({ id, keyId }: { id: EnvironmentId; keyId: string }) {
+const armedMs = 90_000;
+const isGatewayRefusal = Schema.is(GatewayRefused);
+const retryMs = 15_000;
+
+function LiveActivity({ id }: { id: EnvironmentId }) {
   const working = useAtomValue(hasWork(id));
-  const sent = useAtomValue(lastSend(id), (at) => (working ? 0 : at));
+  const sent = useAtomValue(lastSend(id));
+  const [lapsed, setLapsed] = useState(0);
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- a Send keeps the card wanted for a fixed window of wall time
+  useEffect(() => {
+    const timer = setTimeout(() => setLapsed(sent), Math.max(0, sent + armedMs - Date.now()));
+    return () => clearTimeout(timer);
+  }, [sent]);
+  const wanted = working === true || (sent > 0 && lapsed !== sent);
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- bind a rotating OS activity token to the connected environment
   useEffect(() => {
     let current = true;
-    if (!working) {
-      if (sent && Date.now() - sent < 5000) {
-        void primeActivity(id, keyId).catch(() => logDiagnostic("push.activity"));
-      }
+    const status = liveBinding(id);
+    if (!wanted) {
+      appAtomRegistry.set(status, "idle");
       if (working === null) return;
       const idle = setTimeout(() => {
-        void refreshActivity(id, false, () => current).catch(() => logDiagnostic("push.activity"));
+        void refreshActivity(id, "release", () => current).catch(() =>
+          logDiagnostic("push.activity"),
+        );
       }, activityResultRetentionMs + 15_000);
       return () => {
         current = false;
         clearTimeout(idle);
       };
     }
-    let latest: ReturnType<typeof refreshActivity> | undefined;
-    let retrySpent = false;
+    let latest: Promise<unknown> | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const sync = () => {
+    let repaired = false;
+    const sync = (intent: ActivityIntent) => {
       clearTimeout(timer);
-      const attempt = refreshActivity(id, true, () => current);
+      appAtomRegistry.set(status, "binding");
+      const attempt = refreshActivity(id, intent, () => current);
       latest = attempt;
       void attempt.then(
         (result) => {
-          if (attempt === latest && result === "bound") retrySpent = false;
+          if (attempt !== latest || !current) return;
+          appAtomRegistry.set(status, result === "bound" ? "bound" : "retrying");
+          if (result !== "bound") timer = setTimeout(() => sync("follow"), retryMs);
         },
-        () => {
+        async (cause: unknown) => {
           logDiagnostic("push.activity");
-          if (attempt !== latest || retrySpent) return;
-          timer = setTimeout(() => {
-            retrySpent = true;
-            sync();
-          }, 15_000);
+          if (attempt !== latest || !current) return;
+          appAtomRegistry.set(status, "retrying");
+          if (isGatewayRefusal(cause) && cause.status === 403 && !repaired) {
+            repaired = true;
+            await repairPush(id).catch(() => logDiagnostic("push.enrollment"));
+          }
+          if (current) timer = setTimeout(() => sync("follow"), retryMs);
         },
       );
     };
-    sync();
+    sync(Date.now() - sent < 5_000 ? "arm" : "follow");
     const app = AppState.addEventListener("change", (state) => {
-      if (state === "active") {
-        retrySpent = false;
-        sync();
-      }
+      if (state === "active") sync("follow");
+      else clearTimeout(timer);
     });
     const listener =
-      Platform.OS === "ios" ? native?.addListener("onActivityToken", sync) : undefined;
+      Platform.OS === "ios"
+        ? native?.addListener("onActivityToken", () => sync("follow"))
+        : undefined;
     return () => {
       current = false;
       latest = undefined;
       clearTimeout(timer);
       app.remove();
       listener?.remove();
+      appAtomRegistry.set(status, "idle");
     };
-  }, [id, working, keyId, sent]);
+  }, [id, wanted, working, sent]);
   return null;
 }
 
 function RefreshRegistration({ id }: { id: EnvironmentId }) {
   const preferences = useAtomValue(pushPreferences);
-  const supported = useAtomValue(
-    serverEnvironment.configValueAtom(id),
-    (config) =>
-      config?.mobilePushActivity === true &&
-      (Platform.OS !== "ios" || config.mobilePushActivityFormat === "grouped-v2"),
-  );
+  const locale = useLocale();
+  const supported = useAtomValue(serverEnvironment.configValueAtom(id), supportsLiveUpdates);
   const keyId = useAtomValue(activePushHosts, (hosts) => hosts.get(id));
-  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- apply device preferences to each newly connected host
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- apply device preferences and labels to each newly connected host
   useEffect(() => {
-    if (!preferences?.enabled) return;
+    if (!preferences?.enabled || !locale) return;
     let stopped = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     void refreshPush(id).catch(() => {
@@ -192,9 +218,9 @@ function RefreshRegistration({ id }: { id: EnvironmentId }) {
       stopped = true;
       clearTimeout(timer);
     };
-  }, [preferences, id]);
+  }, [preferences, id, locale]);
   return preferences?.enabled && preferences.live && supported && keyId ? (
-    <LiveActivity id={id} keyId={keyId} />
+    <LiveActivity key={keyId} id={id} />
   ) : null;
 }
 
@@ -226,9 +252,13 @@ export function PushCoordinator() {
       }
     });
     const device = listenForTokenRotation(refreshAll);
+    const sends = onThreadOutboxEnqueue((message) =>
+      noteActivitySend(message.environmentId, message.threadId),
+    );
     return () => {
       app.remove();
       device.remove();
+      sends();
     };
   }, [catalog, network]);
   if (!gateway || !catalog.isReady) return null;

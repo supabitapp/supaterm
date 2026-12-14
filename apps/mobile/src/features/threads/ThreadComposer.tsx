@@ -1,4 +1,3 @@
-import { noteActivitySend } from "../push/subscriptions";
 import { perfProbe } from "../development/perf-probe-hooks";
 import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
@@ -682,7 +681,6 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         carriesContent ? { attachments: draft.attachments, context: draft.context } : undefined,
       );
       if (!sent) return;
-      if (Platform.OS === "ios") noteActivitySend(props.environmentId);
       voiceInput.dismissShownError();
       // The parent keeps its draft until the outbox holds the message; edits made since stay.
       if (sameComposerDraftContent(getComposerDraftSnapshot(composerDraftKey), draft)) {
@@ -711,7 +709,6 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
       inFlightThreadIdsRef.current.delete(threadKey);
     });
     if (sent === null) return;
-    if (Platform.OS === "ios") noteActivitySend(props.environmentId);
     voiceInput.dismissShownError();
     if (!isSkillReloadCommand(draftAtSend.text) || !props.projectCwd) return;
     void refreshProviders({

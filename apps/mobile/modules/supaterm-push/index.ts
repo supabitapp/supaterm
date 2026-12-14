@@ -11,6 +11,7 @@ interface MobilePush extends NativeModule<PushEvents> {
     channel: string,
   ): Promise<{ channel: string; token: string | null } | null>;
   setActivity(id: string, channel: string | null): Promise<void>;
+  activityBound?(channel: string): Promise<void>;
   alertRoute(
     payload: Record<string, unknown>,
   ): Promise<{ environmentId: string; threadId: string; visible: boolean } | null>;
@@ -20,6 +21,7 @@ interface MobilePush extends NativeModule<PushEvents> {
   isConfigured(): boolean;
   saveKey(id: string, key: string, metadata: string): Promise<void>;
   forgetKey(id: string): Promise<void>;
+  clearAlerts(environmentId: string): Promise<void>;
 }
 
 export default requireOptionalNativeModule<MobilePush>("SupatermPush");
