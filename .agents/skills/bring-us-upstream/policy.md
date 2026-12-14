@@ -40,7 +40,7 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 
 ### read-aloud
 
-- paths: `**/readAloud*`, `**/LocalSpeechSynthesis*`
+- paths: `**/readAloud*`, `**/ReadAloud*`, `**/LocalSpeechSynthesis*`
 - reason: The maintainer declined chat Read Aloud.
 - decided: #861
 - revisit: The maintainer asks for it.
@@ -84,21 +84,15 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 
 ### labs-consent
 
-- reason: Labs consent gate. Supaterm's Labs page is small and mobile has none.
+- reason: Labs consent gate. Supaterm's Labs settings are small on web and mobile.
 - decided: #993
-- revisit: Labs grows or reaches mobile.
-
-### tailscale-serve
-
-- reason: Tailscale Serve pairing and recovery. Supaterm uses its built-in tailnet, and the Serve pairing QR was never ported.
-- decided: #993
-- revisit: Supaterm adopts Tailscale Serve.
+- revisit: Labs grows.
 
 ## Fork designs
 
 ### done-not-settled
 
-- reason: Threads are Done, Mark done and Reopen, not settled and unsettled. `scripts/rename_rules.py` maps the unambiguous names. Wire values such as `doneOverride: "settled"` and plain English "settled" need hand resolution, and typecheck surfaces them.
+- reason: Threads are Done, Mark done and Reopen, not settled and unsettled. `scripts/rename_rules.py` maps known names and adjacent `settledOverride` comparisons, and reports every remaining `settled` string literal on stderr. Resolve each one by hand: SQL and persisted values compare at runtime, so typecheck misses them.
 - revisit: never
 
 ### send-outbox

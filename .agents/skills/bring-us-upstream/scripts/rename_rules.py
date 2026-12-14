@@ -48,6 +48,7 @@ DONE_RULES = [
     (rb"SettledAt", b"DoneAt"),
     (rb"settledAt", b"doneAt"),
     (rb"settled_at", b"done_at"),
+    (rb"(settledOverride\W{0,6}(?:!?={1,3}|IS NOT|IS|:)\s*)(['\"])settled\2", rb"\1\2done\2"),
     (rb"SettledOverride", b"DoneOverride"),
     (rb"settledOverride", b"doneOverride"),
     (rb"OlderSettled", b"OlderDone"),
@@ -76,6 +77,7 @@ FORK_SERVICE = {
 CLOUD_IMPORT = re.compile(rb"(?<=/)cloud/(?=(?:" + b"|".join(sorted(FORK_SERVICE)) + rb")(?:\.|\"))")
 
 T3 = [(re.compile(p), r) for p, r in T3_RULES]
+SETTLED_LITERAL = re.compile(rb"([\x27\x22])settled\1")
 DONE = [(re.compile(p), r) for p, r in DONE_RULES]
 
 
@@ -111,6 +113,10 @@ SELF_TEST = [
     (rename_content, b"unsettled", b"unsettled"),
     (rename_content, b"thread.settledAt", b"thread.doneAt"),
     (rename_content, b"row.unsettledAt", b"row.reopenedAt"),
+    (rename_content, b"json_extract(payload_json, '$.settledOverride') = 'settled'", b"json_extract(payload_json, '$.doneOverride') = 'done'"),
+    (rename_content, b"'$.settledOverride') IS NOT 'settled'", b"'$.doneOverride') IS NOT 'done'"),
+    (rename_content, b'{ settledOverride: "settled", settledAt: old }', b'{ doneOverride: "done", doneAt: old }'),
+    (rename_content, b'thread.settledOverride === "settled"', b'thread.doneOverride === "done"'),
     (rename_content, b"autoSettleDays", b"autoMarkDoneDays"),
     (rename_content, b'origin: "auto-settle"', b'origin: "auto-mark-done"'),
     (rename_content, b'id: "auto-settled"', b'id: "auto-done"'),
@@ -145,7 +151,11 @@ def main() -> int:
         for path in sys.argv[2:]:
             print(rename_path(path.encode()).decode())
         return 0
-    sys.stdout.buffer.write(rename_content(sys.stdin.buffer.read()))
+    renamed = rename_content(sys.stdin.buffer.read())
+    sys.stdout.buffer.write(renamed)
+    for number, line in enumerate(renamed.splitlines(), 1):
+        if SETTLED_LITERAL.search(line):
+            print(f"settled literal, check against the fork's done value: line {number}: {line.strip()[:160].decode(errors='replace')}", file=sys.stderr)
     return 0
 
 

@@ -52,7 +52,7 @@ Everything else proceeds on your recommendation. If you have no decisions, say s
 - Bring the sweep in as one import commit. Its message ends with the block from `upstream.py attribution --ledger <ledger>`.
 - Put Supaterm repairs and adaptations in separate commits on top.
 - Resolve conflicts by keeping both sides' intent. Never take upstream's copy of a file wholesale when Supaterm has its own edits there, tests included.
-- Apply renames with `scripts/rename_rules.py`. Run `--self-test` after changing it. Settle-family wire values and prose need hand resolution.
+- Apply renames with `scripts/rename_rules.py`. Run `--self-test` after changing it. Resolve every `settled` literal it reports on stderr; SQL and persisted values compare at runtime, so typecheck misses them.
 - Run `simplify` only on Supaterm-authored commits, never on upstream code.
 - A selective port that brings only some features uses authored cherry-picks with their original authors, adds policy entries for what it leaves, and never runs `advance`.
 
@@ -63,7 +63,7 @@ All of these hold before you report the port ready:
 - **Upstream landed.** Every Bring and Adapt row's added lines exist in the result, or the ledger note explains why not. Check against upstream's diff, never against the ledger alone.
 - **Fork preserved.** Lines Supaterm had that this sweep's upstream changes did not touch still exist, tests and translations included. Every removal has a reason.
 - **Agent-facing text.** `scripts/prompt_candidates.py <base> <target>` lists candidates. Byte-compare every agent-facing prompt, tool description, MCP schema and returned instruction against upstream at the target, allowing only renames and policy entries.
-- **Checks.** `vp run check:changed` locally, then green CI on the pushed head. CI runs affected suites that `check:changed` does not.
+- **Checks.** `vp run check:changed` passes before you push. When a PR is authorized, CI on its final head must be green too, because CI runs suites `check:changed` does not.
 - **Real clients.** One pass on desktop, iOS and Android with [test-supaterm-app](../test-supaterm-app/SKILL.md) and [test-supaterm-mobile](../test-supaterm-mobile/SKILL.md). Keep one checklist line per user-visible change and per fork feature its conflicts touched. Use remote devices before asking the maintainer to test. Testers touch seeded state and scratch repositories only, never real projects, accounts or PRs. A line you cannot exercise stays on the checklist as unverified, with the reason.
 - **Review.** One review by a different provider, covering files that differ from renamed upstream and any compatibility or security change. Run it alongside device testing, then recheck fixes.
 

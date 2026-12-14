@@ -15,8 +15,8 @@ SYNC = SKILL / "sync.json"
 POLICY = SKILL / "policy.md"
 DECISIONS = {"Bring", "Adapt", "Skip"}
 AI_IDENTITY = re.compile(
-    r"noreply@anthropic\.com|@openai\.com|noreply@cursor\.com|noreply@commandcode\.ai|assistant@local|\[bot\]|"
-    r"\b(claude|codex|copilot|cursor ?agent|gpt|grok|gemini|ai assistant|commandcodebot)\b",
+    r"noreply@(anthropic\.com|openai\.com|cursor\.com|commandcode\.ai|google\.com|x\.ai|z\.ai)|@openai\.com|assistant@local|@local\.test|bot@|\[bot\]|\+ai@|"
+    r"\b(claude|codex|copilot|cursor ?agent|gpt|grok|gemini|devin|ai assistant|commandcodebot|codesmith|agent)\b",
     re.I,
 )
 PERSON = re.compile(r"^\s*(.+?)\s*<([^>]+)>\s*$")
@@ -101,7 +101,7 @@ def capped_target(repo: str, base: str, target: str, limit: int) -> str | None:
 
 def cmd_range(args) -> int:
     repo = args.upstream
-    git(repo, "fetch", "--quiet", "--tags", "origin")
+    git(repo, "fetch", "--quiet", "--force", "--tags", "origin")
     base = resolve(repo, json.loads(SYNC.read_text())["sweptThrough"])
     target_ref = args.target or latest_nightly(repo, base) or "origin/main"
     target = resolve(repo, target_ref)
@@ -131,6 +131,9 @@ def cmd_range(args) -> int:
     (out / "inventory.tsv").write_text("\n".join(rows) + "\n")
     ledger = out / "ledger.tsv"
     if ledger.exists():
+        kept = [line.split("\t", 1)[0] for line in ledger.read_text().splitlines()[1:] if line.strip()]
+        if kept != shas:
+            return fail(f"{ledger} lists {len(kept)} commits that do not match this sweep's {len(shas)}. Move it aside or pass another --out.")
         print(f"kept existing {ledger}")
     else:
         ledger.write_text("sha\tdecision\tnote\n" + "".join(f"{sha}\t\t\n" for sha in shas))
