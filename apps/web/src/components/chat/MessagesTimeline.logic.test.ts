@@ -2979,72 +2979,6 @@ describe("v2 run and attempt history", () => {
       "assistant-final-entry",
     ]);
   });
-  it("counts only the live agents a folded turn hides", () => {
-    const foldAgents = (count: number) => {
-      const rows = deriveMessagesTimelineRows({
-        timelineEntries: [
-          {
-            id: "user-entry",
-            kind: "message" as const,
-            createdAt: "2026-01-01T00:00:00Z",
-            message: {
-              id: "user-1" as never,
-              role: "user" as const,
-              text: "Spawn reviewers",
-              runId: null,
-              createdAt: "2026-01-01T00:00:00Z",
-              updatedAt: "2026-01-01T00:00:00Z",
-              streaming: false,
-            },
-          },
-          {
-            id: "assistant-commentary-entry",
-            kind: "message" as const,
-            createdAt: "2026-01-01T00:00:01Z",
-            message: {
-              id: "assistant-commentary" as never,
-              role: "assistant" as const,
-              text: "Starting reviewers.",
-              runId: "turn-1" as never,
-              createdAt: "2026-01-01T00:00:01Z",
-              updatedAt: "2026-01-01T00:00:01Z",
-              streaming: false,
-            },
-          },
-          ...Array.from({ length: count }, (_, index) => ({
-            id: `subagent-${index}`,
-            kind: "event" as const,
-            createdAt: "2026-01-01T00:00:02Z",
-            projectedItem: {
-              item: { type: "subagent", runId: "turn-1", status: "running" },
-            } as never,
-          })),
-          {
-            id: "assistant-final-entry",
-            kind: "message" as const,
-            createdAt: "2026-01-01T00:00:20Z",
-            message: {
-              id: "assistant-final" as never,
-              role: "assistant" as const,
-              text: "Launched.",
-              runId: "turn-1" as never,
-              createdAt: "2026-01-01T00:00:20Z",
-              updatedAt: "2026-01-01T00:00:20Z",
-              streaming: false,
-            },
-          },
-        ],
-        isWorking: false,
-        turnDiffSummaries: [],
-        supportsConversationRollback: false,
-      });
-      const fold = rows.find((row) => row.kind === "turn-fold");
-      return fold?.kind === "turn-fold" ? fold.agents : undefined;
-    };
-
-    expect(foldAgents(2)).toEqual({ running: 0 });
-    expect(foldAgents(4)).toEqual({ running: 4 });
-  });
   it("collapses only output from a superseded V2 attempt within the active logical run", () => {
     const runId = "run-steered" as never;
     const supersededAttemptId = "attempt-1" as never;
@@ -5363,6 +5297,13 @@ describe("live subagents after their parent turn settles", () => {
     expect(rows.find((row) => row.id === "done")).toMatchObject({
       subagents: [{ item: { id: "done" } }, { item: { id: "live" } }],
     });
+    expect(rows.find((row) => row.kind === "turn-fold")).toMatchObject({ agents: undefined });
+  });
+
+  it("counts the live children a folded turn hides", () => {
+    const rows = rowsFor(["a", "b", "c", "d"].map((id, index) => child(id, 3 + index, "running")));
+    expect(rows.map((row) => row.id)).toEqual(["user", `turn-fold:${runId}`, "assistant"]);
+    expect(rows.find((row) => row.kind === "turn-fold")).toMatchObject({ agents: { running: 4 } });
   });
 });
 

@@ -2089,7 +2089,6 @@ export function deriveMessagesTimelineRows(
     : timelineEntries.length;
 
   const agentDisclosures = new Map<string, AgentDisclosure>();
-  const agentsByRun = new Map<RunId, TurnAgents>();
   let workingAgents: Extract<MessagesTimelineRow, { kind: "working" }>["agents"];
   for (const [runId, group] of turnGroups?.groupsByRunId ?? []) {
     const active =
@@ -2104,7 +2103,7 @@ export function deriveMessagesTimelineRows(
       const item = entry.projectedItem.item;
       agentIds.push(entry.id);
       const isLive = isLiveSubagentTurnItem(item);
-      if (isLive && (active || !liveSubagentEntryIds.has(entry.id))) live++;
+      if (isLive) live++;
       if (
         item.status === "failed" ||
         item.status === "waiting" ||
@@ -2121,9 +2120,7 @@ export function deriveMessagesTimelineRows(
     if (agentIds.length === 0) continue;
     const groupId = `collapsed-work:${runId}`;
     const collapsed = active && workGroupExpanded(groupId);
-    const agents = { running: live };
-    if (active) workingAgents = { ...agents, groupId, expanded: !collapsed };
-    else agentsByRun.set(runId, agents);
+    if (active) workingAgents = { running: live, groupId, expanded: !collapsed };
     const count = running.length + settled.length - INLINE_AGENT_LIMIT;
     const listId = `agents:${runId}`;
     const expanded = workGroupExpanded(listId);
@@ -2369,6 +2366,17 @@ export function deriveMessagesTimelineRows(
           ? [String(entry.entry.projectedItem.sourceItemId)]
           : [];
       });
+      let hiddenLiveAgents = 0;
+      for (const entryId of turnFold.hiddenEntryIds) {
+        const entry = timelineEntryById.get(entryId);
+        if (
+          entry?.kind === "event" &&
+          collapsedEntryIds.has(entryId) &&
+          isLiveSubagentTurnItem(entry.projectedItem.item)
+        ) {
+          hiddenLiveAgents += 1;
+        }
+      }
       nextRows.push({
         kind: "turn-fold",
         id: `turn-fold:${turnFold.runId}`,
@@ -2381,7 +2389,7 @@ export function deriveMessagesTimelineRows(
             ),
         runId: turnFold.runId,
         label: turnFold.label,
-        agents: agentsByRun.get(turnFold.runId),
+        agents: hiddenLiveAgents > 0 ? { running: hiddenLiveAgents } : undefined,
         expanded,
       });
     }
