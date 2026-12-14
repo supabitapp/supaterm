@@ -26,7 +26,9 @@ function fixture() {
     setAlarm: async () => {},
     deleteAll: async () => records.clear(),
   };
-  const issuer = { fetch: async () => new Response("test-bearer") };
+  const issuer = {
+    fetch: vi.fn(async (_url: string, _init?: RequestInit) => new Response("test-bearer")),
+  };
   const providers = {
     APP_ID: "com.supaterm.mobile.preview",
     APNS_ENVIRONMENT: "sandbox" as const,
@@ -132,10 +134,10 @@ it("forwards only the encrypted envelope and stops retries after revocation", as
 it("rechecks grants after acquiring provider credentials", async () => {
   const { call, enroll, outbound, issuer } = fixture();
   const { installation, grant, event } = await enroll();
-  issuer.fetch = async () => {
+  issuer.fetch.mockImplementationOnce(async () => {
     await call("revoke", { installation, grant });
     return new Response("test-bearer");
-  };
+  });
   expect((await call("send", event, sender)).status).toBe(403);
   expect(outbound).toHaveBeenCalledTimes(1);
 });
@@ -154,6 +156,32 @@ it("retries temporary FCM failures and removes only explicitly unregistered toke
   );
   expect((await call("send", event, sender)).status).toBe(410);
   expect((await call("send", event, sender)).status).toBe(403);
+});
+
+it("evicts a rejected FCM bearer and retries", async () => {
+  const { call, enroll, outbound, issuer } = fixture();
+  const { event } = await enroll({ platform: "android", token: sender });
+  outbound.mockResolvedValueOnce(new Response(null, { status: 401 }));
+  expect((await call("send", event, sender)).status).toBe(503);
+  const [, eviction] = issuer.fetch.mock.lastCall!;
+  expect(eviction).toMatchObject({ method: "DELETE", body: "test-bearer" });
+  expect((await call("send", event, sender)).status).toBe(204);
+});
+
+it("retires APNs tokens only when Apple rejects the token itself", async () => {
+  const { call, enroll, outbound, issuer } = fixture();
+  const { event } = await enroll();
+  outbound.mockResolvedValueOnce(Response.json({ reason: "PayloadTooLarge" }, { status: 400 }));
+  expect((await call("send", event, sender)).status).toBe(400);
+  outbound.mockResolvedValueOnce(
+    Response.json({ reason: "ExpiredProviderToken" }, { status: 403 }),
+  );
+  expect((await call("send", { ...event, eventId: "r".repeat(43) }, sender)).status).toBe(503);
+  expect(issuer.fetch.mock.lastCall?.[1]).toMatchObject({ method: "DELETE" });
+  expect((await call("send", { ...event, eventId: "q".repeat(43) }, sender)).status).toBe(204);
+  outbound.mockResolvedValueOnce(Response.json({ reason: "BadDeviceToken" }, { status: 400 }));
+  expect((await call("send", { ...event, eventId: "p".repeat(43) }, sender)).status).toBe(410);
+  expect((await call("send", { ...event, eventId: "m".repeat(43) }, sender)).status).toBe(403);
 });
 
 it("ignores late invalidation after a device changes owners", async () => {
@@ -185,6 +213,7 @@ it("shares an APNs bearer until the signing window expires", async () => {
       get: async (key: string) => values.get(key),
       put: async (key: string, value: { value: string; expiresAt: number }) =>
         void values.set(key, value),
+      delete: async (key: string) => values.delete(key),
     },
     blockConcurrencyWhile: <T>(operation: () => Promise<T>) => operation(),
   };
@@ -219,8 +248,24 @@ it("shares an APNs bearer until the signing window expires", async () => {
     ),
   ).toBe(true);
   expect(await issue()).toBe(first);
+  const evict = (bearer: string) =>
+    new PushProviderTokens(state, {
+      APP_ID: "com.supaterm.mobile.preview",
+      APNS_ENVIRONMENT: "sandbox",
+      APNS_KEY: btoa(String.fromCharCode(...bytes)),
+      APNS_KEY_ID: "test",
+      APNS_TEAM_ID: "test",
+    }).fetch(new Request("https://internal/ios", { method: "DELETE", body: bearer }));
+  expect((await evict("stale")).status).toBe(204);
+  expect(await issue()).toBe(first);
+  vi.setSystemTime((now + 60) * 1000);
+  await evict(first);
+  const second = await issue();
+  expect(second).not.toBe(first);
   vi.setSystemTime((now + 45 * 60) * 1000);
-  expect(await issue()).not.toBe(first);
+  expect(await issue()).toBe(second);
+  vi.setSystemTime((now + 60 + 45 * 60) * 1000);
+  expect(await issue()).not.toBe(second);
 });
 
 it("allows one replacement challenge without extending the enrollment window", async () => {
@@ -302,6 +347,8 @@ it("deduplicates Android ongoing updates separately and stops them when the devi
   const { message } = JSON.parse(String(outbound.mock.lastCall?.[1].body));
   expect(message.data).toEqual({ eventId: event.eventId, ciphertext, phase: "update", channel });
   expect(message.notification).toBeUndefined();
+  expect(message.android.priority).toBe("HIGH");
+  expect(message.android.collapse_key).toBeUndefined();
   expect((await call("activity", { installation, grant, channel: null })).status).toBe(204);
   expect((await call("live", update, sender)).status).toBe(410);
   expect((await call("send", event, sender)).status).toBe(204);

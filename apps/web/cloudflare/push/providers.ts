@@ -11,6 +11,7 @@ type Payload =
       | ActivityUpdate
       | { updates: ActivityUpdate[]; more: boolean }
     ));
+const apnsRetiredTokens = new Set(["BadDeviceToken", "DeviceTokenNotForTopic", "Unregistered"]);
 type Result = "accepted" | "unregistered" | "retry" | "invalid" | "unauthorized";
 export const deliveryStatus: Record<Result, number> = {
   accepted: 204,
@@ -158,6 +159,7 @@ interface TokenState {
   storage: {
     get(key: string): Promise<Bearer | undefined>;
     put(key: string, bearer: Bearer): Promise<void>;
+    delete(key: string): Promise<boolean>;
   };
   blockConcurrencyWhile<T>(operation: () => Promise<T>): Promise<T>;
 }
@@ -174,6 +176,14 @@ export class PushProviderTokens {
     if (platform !== "ios" && platform !== "android") return new Response(null, { status: 404 });
     const provider = providerFor(this.env, platform);
     if (!provider) return new Response(null, { status: 503 });
+    if (request.method === "DELETE") {
+      const rejected = await request.text();
+      return this.state.blockConcurrencyWhile(async () => {
+        if ((await this.state.storage.get(platform))?.value === rejected)
+          await this.state.storage.delete(platform);
+        return new Response(null, { status: 204 });
+      });
+    }
     return this.state.blockConcurrencyWhile(async () => {
       try {
         const now = Math.floor(Date.now() / 1000);
@@ -200,6 +210,14 @@ export async function prepareDelivery(env: ProviderEnv, device: Device) {
   });
   if (!response.ok) return;
   const bearer = await response.text();
+  const evict = () =>
+    issuer
+      .fetch("https://internal/" + provider.platform, {
+        method: "DELETE",
+        body: bearer,
+        signal: AbortSignal.timeout(8000),
+      })
+      .catch(() => undefined);
 
   return async (data: Payload, expiresAt: number, urgent = false): Promise<Result> => {
     const ttl = expiresAt - Math.floor(Date.now() / 1000);
@@ -259,7 +277,7 @@ export async function prepareDelivery(env: ProviderEnv, device: Device) {
           token: device.token,
           data,
           android: {
-            priority: "challenge" in data || "phase" in data ? "NORMAL" : "HIGH",
+            priority: "challenge" in data ? "NORMAL" : "HIGH",
             ttl: ttl + "s",
             restrictedPackageName: provider.packageName,
           },
@@ -275,13 +293,29 @@ export async function prepareDelivery(env: ProviderEnv, device: Device) {
     }).catch(() => undefined);
     if (!result) return "retry";
     if (result.ok) return "accepted";
-    if (result.status === 401 || result.status === 403) return "unauthorized";
-    if (provider.platform === "ios" && result.status === 410) return "unregistered";
-    if (provider.platform === "android" && result.status === 404) {
-      const details = (await result.json().catch(() => null))?.error?.details;
-      if (Array.isArray(details) && details.some((detail) => detail?.errorCode === "UNREGISTERED"))
-        return "unregistered";
+    if (provider.platform === "ios") {
+      if (result.status === 410) return "unregistered";
+      const reason = (await result.json().catch(() => null))?.reason;
+      if (result.status === 400 && apnsRetiredTokens.has(reason)) return "unregistered";
+      if (result.status === 403 && reason === "ExpiredProviderToken") {
+        await evict();
+        return "retry";
+      }
+    } else {
+      if (result.status === 401) {
+        await evict();
+        return "retry";
+      }
+      if (result.status === 404) {
+        const details = (await result.json().catch(() => null))?.error?.details;
+        if (
+          Array.isArray(details) &&
+          details.some((detail) => detail?.errorCode === "UNREGISTERED")
+        )
+          return "unregistered";
+      }
     }
+    if (result.status === 401 || result.status === 403) return "unauthorized";
     return result.status === 400 || result.status === 413 ? "invalid" : "retry";
   };
 }
