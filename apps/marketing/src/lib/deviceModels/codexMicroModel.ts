@@ -164,6 +164,7 @@ const KNOB_DETENT = Math.PI / 4;
 
 const SURFACE = `
 void surface(int kind, vec3 p, inout Surface s) {
+  decal(s);
   if (kind == ${FLOOR_KIND}) s.alpha = 1.0 - smoothstep(3.4, 7.4, length(p.xz));
   // The frame carries the underglow. Every other frosted part glows with the key lights.
   else if (kind == ${FRAME_KIND}) s.glow = vec2(0.0, 1.0);

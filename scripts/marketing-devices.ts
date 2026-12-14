@@ -43,14 +43,18 @@ try {
   const page = await context.newPage();
   await page.goto(values.url);
   await page.addStyleTag({ content: CAPTURE_STYLE });
+  // The dev server reloads the page when a picture it serves changes, so every capture is taken
+  // before any is written.
+  const captures: Array<readonly [device: string, png: Buffer]> = [];
   for (const device of DEVICES) {
     const stage = page.locator(`.device-stage[data-device="${device}"]`);
     await stage.scrollIntoViewIfNeeded();
     await page.locator(`.device-stage[data-device="${device}"][data-ready]`).waitFor();
+    captures.push([device, await stage.screenshot()]);
+  }
+  for (const [device, png] of captures) {
     const out = NodePath.join(ASSETS, `device-${device}.webp`);
-    await sharp(await stage.screenshot())
-      .webp({ quality: 88, effort: 6, smartSubsample: true })
-      .toFile(out);
+    await sharp(png).webp({ quality: 88, effort: 6, smartSubsample: true }).toFile(out);
     NodeProcess.stdout.write(`Wrote ${NodePath.relative(REPO_ROOT, out)}\n`);
   }
 } finally {

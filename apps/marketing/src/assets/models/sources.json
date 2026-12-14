@@ -1,0 +1,33 @@
+{
+  "author": "Apple Inc.",
+  "assetLicense": "No open-source or redistribution license has been established.",
+  "conversion": {
+    "usdCore": "26.11",
+    "numpy": "2.5.5",
+    "pillow": "13.0.0",
+    "changes": [
+      "Kept the open Silver laptop's geometry that the SidePulse scene's camera can see, around the right-hand ports, and dropped the rest, with what faces the desk or lies in the SD card slot behind the SidePulse.",
+      "Moved it to millimetres with the SD card slot at the origin, quantized positions, normals and texture coordinates, stored each as steps from the vertex before, and gzipped the result.",
+      "Reduced each material to one color, roughness and metalness, and dropped the surface detail and display textures, which leaves the display dark.",
+      "Packed the parts of the ambient occlusion textures that the kept geometry uses into one grayscale WebP.",
+      "Replaced the speaker grille's tiling texture with a count of its holes, which the scene draws itself."
+    ]
+  },
+  "models": [
+    {
+      "id": "macbook-pro-14",
+      "sourceUrl": "https://www.apple.com/105/media/us/macbook-pro/liquid-retina-xdr-display/2026/2a290130-49ff-4459-984d-1feeda3d24cb/ar/macbook-pro-14-in-silver-variant.usdz",
+      "sourceSha256": "066dadaef66c20b4028fc7f33d8eafd43d0d2b6c467936317973878bcad81fdf",
+      "variants": {
+        "Color": "Silver",
+        "Pose": "Open"
+      },
+      "keep": {
+        "along": [-62, 160],
+        "across": [-128, 10]
+      },
+      "mesh": "macbook-pro-14.bin",
+      "maps": "macbook-pro-14-maps.webp"
+    }
+  ]
+}

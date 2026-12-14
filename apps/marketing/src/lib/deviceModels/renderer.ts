@@ -1,9 +1,14 @@
 import { IDENTITY, add, lookAt, multiply, orthographic, scale, type Mat4, type Vec3 } from "./math";
-import { VERTEX_FLOATS, type Mesh } from "./mesh";
+import { VERTEX_FLOATS, type Mesh, type Part } from "./mesh";
 
 const MAX_LIGHTS = 24;
 /** The part the device stands on. It shows only the key light's shadow and the LEDs' spill. */
 export const FLOOR_PART = "floor";
+/**
+ * Parts whose names start with this lie flat on another part and may be see-through. They are
+ * drawn after the solid parts and cast no shadow.
+ */
+const DECAL_PART_PREFIX = "decal";
 /** The `kind` a scene's `surface` shader sees for the floor part. */
 export const FLOOR_KIND = 1;
 
@@ -11,8 +16,13 @@ export interface DeviceScene {
   readonly mesh: Mesh;
   /** GLSL for `void surface(int kind, vec3 p, inout Surface s)`, run for every fragment. */
   readonly surfaceGlsl?: string;
-  /** Decals, sampled where a vertex carries a uv. */
+  /**
+   * A texture for the surface shader: `texture(uAtlas, vUv)`, where `vUv.x` is negative for a
+   * vertex without a uv. The default shader lays it over the surface as a decal.
+   */
   readonly atlas?: TexImageSource;
+  /** True when the atlas holds values, not colors, so it is read as stored. */
+  readonly atlasIsData?: boolean;
   /** A sphere around everything that casts or catches a shadow. */
   readonly bounds: { readonly centre: Vec3; readonly radius: number };
   /** Unit vector toward the key light. */
@@ -24,6 +34,11 @@ export interface DeviceScene {
    * group shines through a translucent part. Without it every light is in the first group.
    */
   readonly lightSplit?: number;
+  /**
+   * Seen through a clear part, an LED is also a bright point: how wide, in scene units, and how
+   * much brighter than its glow. Frosted parts hide the point, so most scenes leave this out.
+   */
+  readonly ledPoint?: { readonly radius: number; readonly strength: number };
   /** How far the LEDs light their surroundings, as a multiple of their reach, and how strongly. */
   readonly spill: { readonly reach: number; readonly strength: number };
   /** How strongly the LEDs bloom past their own surface. */
@@ -101,6 +116,7 @@ uniform vec3 uLightColor[MAX_LIGHTS];
 uniform int uLightCount;
 uniform int uLightSplit;
 uniform vec2 uSpill;
+uniform vec2 uLedPoint;
 uniform float uExposure;
 uniform float uFloorShadow;
 uniform sampler2D uAtlas;
@@ -118,9 +134,17 @@ struct Surface {
   float occlusion;
   vec2 glow;
 };
+
+// Lays the atlas over the surface as a decal. Ink blocks the light behind a frosted part.
+void decal(inout Surface s) {
+  if (vUv.x < 0.0) return;
+  vec4 texel = texture(uAtlas, vUv);
+  s.albedo = mix(s.albedo, texel.rgb, texel.a);
+  s.translucency *= 1.0 - texel.a;
+}
 `;
 
-const DEFAULT_SURFACE = "void surface(int kind, vec3 p, inout Surface s) {}";
+const DEFAULT_SURFACE = "void surface(int kind, vec3 p, inout Surface s) { decal(s); }";
 
 const FRAGMENT_BODY = `
 float keyLit() {
@@ -138,7 +162,8 @@ float keyLit() {
 // A dark room with one soft box toward the key light and a cool strip behind.
 vec3 studio(vec3 direction, float roughness) {
   float soft = roughness * roughness;
-  vec3 room = mix(vec3(0.012, 0.013, 0.016), vec3(0.15, 0.16, 0.18), smoothstep(-0.3, 1.0, direction.y));
+  // Below the horizon is a desk the key light falls on, which is what a side wall reflects.
+  vec3 room = mix(vec3(0.16, 0.165, 0.175), vec3(0.15, 0.16, 0.18), smoothstep(-0.3, 1.0, direction.y));
   float key = dot(direction, uKeyDirection);
   room += vec3(1.0, 0.97, 0.93) * smoothstep(0.84 - soft * 0.8, 0.99 - soft * 0.2, key) * mix(3.0, 0.8, roughness);
   float rim = dot(direction, normalize(vec3(0.55, 0.3, -0.78)));
@@ -158,11 +183,6 @@ float grain(vec2 p) {
 void main() {
   Surface s = Surface(vColor, vMaterial.x, vMaterial.y, vMaterial.z, 1.0, 1.0, vec2(1.0));
   int kind = uFloor ? ${FLOOR_KIND} : int(vMaterial.w + 0.5);
-  if (vUv.x >= 0.0) {
-    vec4 decal = texture(uAtlas, vUv);
-    s.albedo = mix(s.albedo, decal.rgb, decal.a);
-    s.translucency *= 1.0 - decal.a;
-  }
   surface(kind, vLocal, s);
 
   vec3 normal = normalize(vNormal);
@@ -175,7 +195,10 @@ void main() {
     float reach = uLightPosition[i].w;
     float distance2 = dot(toLight, toLight);
     float d2 = distance2 / (reach * reach);
-    glow += uLightColor[i] * exp(-d2) * (i < uLightSplit ? s.glow.x : s.glow.y);
+    // The point sits where the eye's ray through this fragment passes the LED, not on the surface.
+    vec3 past = cross(toLight, view);
+    float point = uLedPoint.y * exp(-dot(past, past) / uLedPoint.x) * step(dot(toLight, view), 0.0);
+    glow += uLightColor[i] * (exp(-d2) + point) * (i < uLightSplit ? s.glow.x : s.glow.y);
     float falloff = uSpill.y / (1.0 + d2 / (uSpill.x * uSpill.x));
     float facing = max(dot(normal, toLight * inversesqrt(distance2 + 1e-6)), 0.0);
     spill += uLightColor[i] * falloff * (0.2 + 0.8 * facing);
@@ -214,7 +237,9 @@ void main() {
   vec3 ambient = mix(vec3(0.05, 0.05, 0.06), vec3(0.34, 0.36, 0.4), normal.y * 0.5 + 0.5);
   color += diffuse * ambient * s.occlusion;
   vec3 grazing = f0 + (max(vec3(1.0 - s.roughness), f0) - f0) * pow(1.0 - nv, 5.0);
-  color += studio(reflect(-view, normal), s.roughness) * grazing * s.occlusion * (0.4 + 0.6 * lit);
+  // A soft box this large washes matte plastic out to gray, so only metal takes it at full strength.
+  float sheen = mix(0.5, 1.0, s.metalness);
+  color += studio(reflect(-view, normal), s.roughness) * grazing * s.occlusion * (0.4 + 0.6 * lit) * sheen;
   color = color * uExposure + (diffuse + f0 * s.metalness * 0.6) * spill + emission;
 
   vec3 mapped = tonemap(color) + grain(gl_FragCoord.xy) / 255.0;
@@ -346,7 +371,8 @@ function build(gl: WebGL2RenderingContext, scene: DeviceScene): DeviceRenderer |
   const atlas = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, atlas);
   if (scene.atlas) {
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.SRGB8_ALPHA8, gl.RGBA, gl.UNSIGNED_BYTE, scene.atlas);
+    const format = scene.atlasIsData ? gl.RGBA8 : gl.SRGB8_ALPHA8;
+    gl.texImage2D(gl.TEXTURE_2D, 0, format, gl.RGBA, gl.UNSIGNED_BYTE, scene.atlas);
     gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
   } else {
@@ -421,6 +447,11 @@ function build(gl: WebGL2RenderingContext, scene: DeviceScene): DeviceRenderer |
   gl.uniform1i(uniform(main, "uLightCount"), lightCount);
   gl.uniform1i(uniform(main, "uLightSplit"), scene.lightSplit ?? lightCount);
   gl.uniform2f(uniform(main, "uSpill"), scene.spill.reach, scene.spill.strength);
+  gl.uniform2f(
+    uniform(main, "uLedPoint"),
+    (scene.ledPoint?.radius ?? 1) ** 2,
+    scene.ledPoint?.strength ?? 0,
+  );
   gl.uniform1f(uniform(main, "uExposure"), scene.exposure);
   gl.uniform1f(uniform(main, "uFloorShadow"), scene.floorShadow);
   gl.uniform1i(uniform(main, "uAtlas"), 0);
@@ -439,8 +470,17 @@ function build(gl: WebGL2RenderingContext, scene: DeviceScene): DeviceRenderer |
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 
   const { parts } = scene.mesh;
-  const solid = parts.flatMap((part, index) => (part.name === FLOOR_PART ? [] : [index]));
-  const floor = parts.flatMap((part, index) => (part.name === FLOOR_PART ? [index] : []));
+  const layerOf = (part: Part) =>
+    part.name === FLOOR_PART
+      ? "floor"
+      : part.name.startsWith(DECAL_PART_PREFIX)
+        ? "decal"
+        : "solid";
+  const layer = (name: ReturnType<typeof layerOf>) =>
+    parts.flatMap((part, index) => (layerOf(part) === name ? [index] : []));
+  const solid = layer("solid");
+  const decals = layer("decal");
+  const floor = layer("floor");
   let width = 1;
   let height = 1;
   let glowWidth = 1;
@@ -529,6 +569,7 @@ function build(gl: WebGL2RenderingContext, scene: DeviceScene): DeviceRenderer |
       gl.enable(gl.BLEND);
       draw(solid, mainPart, frame.partTransforms);
       gl.depthMask(false);
+      draw(decals, mainPart, frame.partTransforms);
       gl.uniform1i(mainFloor, 1);
       draw(floor, mainPart, frame.partTransforms);
 

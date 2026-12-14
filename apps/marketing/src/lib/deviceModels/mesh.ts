@@ -123,7 +123,7 @@ export interface Cap {
   readonly depth?: number;
   /** The share of the cap's shorter side that the dish spans. */
   readonly extent?: number;
-  /** Where the outline's bounding box lands in the decal atlas: u0, v0, u1, v1. */
+  /** Where the outline's bounding box lands in the scene's atlas: u0, v0, u1, v1. */
   readonly uv?: readonly [number, number, number, number];
 }
 
@@ -139,8 +139,27 @@ export interface Mesh {
   readonly parts: ReadonlyArray<Part>;
 }
 
-/** Floats per vertex: position, normal, linear color, then roughness, metalness, translucency, kind, then decal uv. */
+/** Floats per vertex: position, normal, linear color, then roughness, metalness, translucency, kind, then uv. */
 export const VERTEX_FLOATS = 15;
+
+/** One mesh that draws every part of `meshes`, in order. */
+export function mergeMeshes(meshes: ReadonlyArray<Mesh>): Mesh {
+  const vertices = new Float32Array(meshes.reduce((sum, mesh) => sum + mesh.vertices.length, 0));
+  const indices = new Uint32Array(meshes.reduce((sum, mesh) => sum + mesh.indices.length, 0));
+  const parts: Part[] = [];
+  let vertexOffset = 0;
+  let indexOffset = 0;
+  for (const mesh of meshes) {
+    vertices.set(mesh.vertices, vertexOffset * VERTEX_FLOATS);
+    for (let i = 0; i < mesh.indices.length; i++) {
+      indices[indexOffset + i] = mesh.indices[i]! + vertexOffset;
+    }
+    for (const part of mesh.parts) parts.push({ ...part, start: part.start + indexOffset });
+    vertexOffset += mesh.vertices.length / VERTEX_FLOATS;
+    indexOffset += mesh.indices.length;
+  }
+  return { vertices, indices, parts };
+}
 const NO_UV = -1;
 const DISH_RINGS = 8;
 

@@ -65,7 +65,7 @@ const keyColors = [
       </p>
     </div>
 
-    <div class="device">
+    <div id="sidepulse" class="device">
       <div class="device-stage" data-device="sidepulse">
         <Image
           src={sidePulsePoster}
@@ -102,7 +102,7 @@ const keyColors = [
       </div>
     </div>
 
-    <div class="device device--flipped">
+    <div id="codex-micro" class="device device--flipped">
       <div class="device-stage" data-device="codex-micro" data-icons={JSON.stringify(keycapIcons)}>
         <Image
           src={codexMicroPoster}
@@ -147,7 +147,7 @@ const keyColors = [
 
   // Each leaves the stage's still picture in place when the browser cannot draw the model.
   async function mountSidePulse(stage: HTMLElement) {
-    const [{ mountDevice }, { createSidePulseModel }] = await Promise.all([
+    const [{ mountDevice }, { loadSidePulseModel }] = await Promise.all([
       import("../lib/deviceModels/stage"),
       import("../lib/deviceModels/sidePulseModel"),
     ]);
@@ -157,7 +157,7 @@ const keyColors = [
         button.setAttribute("aria-pressed", String(button.dataset.light === light));
       }
     };
-    const model = createSidePulseModel("working", show);
+    const model = await loadSidePulseModel("working", show);
     const mounted = mountDevice(stage, model);
     if (!mounted) return;
     show("working");
@@ -189,7 +189,8 @@ const keyColors = [
         if (!entry.isIntersecting) continue;
         const stage = entry.target as HTMLElement;
         nearby.unobserve(stage);
-        void MOUNTS[stage.dataset.device ?? ""]?.(stage);
+        // A model that fails to load leaves its picture, which is all there is to do about it.
+        MOUNTS[stage.dataset.device ?? ""]?.(stage).catch(() => undefined);
       }
     },
     { rootMargin: "600px 0px" },
@@ -208,6 +209,8 @@ const keyColors = [
     grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
     align-items: center;
     gap: 64px;
+    /* A link to this device lands it clear of the sticky nav. */
+    scroll-margin-top: 96px;
   }
 
   .device + .device {
