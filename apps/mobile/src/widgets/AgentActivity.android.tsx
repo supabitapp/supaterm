@@ -35,10 +35,14 @@ export function AgentActivity(
     completed: appearance === "dark" ? "#6ee7b7" : "#047857",
   };
   const stale = Date.now() > (props.checkedAt ?? 0) + 600_000;
-  const rows = (props.rows ?? []).map((row) =>
-    stale && (row.status === "working" || row.status === "starting")
-      ? { ...row, label: props.stale ?? row.label }
-      : row,
+  const rows = (props.rows ?? []).flatMap((row) =>
+    (row.status === "completed" || row.status === "failed") && row.at + 900_000 < Date.now()
+      ? []
+      : [
+          stale && (row.status === "working" || row.status === "starting")
+            ? { ...row, label: props.stale ?? row.label }
+            : row,
+        ],
   );
   const limit = Math.max(1, Math.min(5, Math.floor(((environment.height ?? 180) - 56) / 22)));
   return (

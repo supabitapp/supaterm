@@ -537,6 +537,11 @@ it("sends a new request at once but spaces routine changes and confirms an empty
     _tag: "Send",
     urgent: true,
   });
+  const urgentRetry: LiveDelivery = { ...backoff, attempted: card("approval"), retryAt: 10_000 };
+  assert.deepStrictEqual(planLive(urgentRetry, card("approval"), ask, undefined, 10_000), {
+    _tag: "Send",
+    urgent: true,
+  });
   const limited: LiveDelivery = {
     _tag: "RateLimited",
     accepted: null,
@@ -705,6 +710,7 @@ type Scene = {
 };
 
 const scene = Effect.gen(function* () {
+  yield* TestClock.setTime(1_800_000_000_000);
   const events = yield* PubSub.unbounded<OrchestrationV2DomainEvent>();
   const projects = yield* ProjectStore.ProjectStoreV2;
   const store = yield* ProjectionStore.ProjectionStoreV2;
@@ -1033,6 +1039,13 @@ it.effect.each([
       const activity = yield* Effect.promise(() => openGroupedActivity(keys, channel, body));
       assert.strictEqual(activity.rows[0][3], status);
       assert.strictEqual(body.urgent, urgent);
+      const legacy = yield* service.configure(sessionId, {
+        action: "enable",
+        publicKey,
+        gateway: "preview",
+        installation,
+      });
+      assert.isUndefined(legacy.clientRevision);
     }).pipe(
       Effect.provide(layerFromEvents(Stream.fromPubSub(events))),
       Effect.provideService(FetchHttpClient.Fetch, async (url, init) => {

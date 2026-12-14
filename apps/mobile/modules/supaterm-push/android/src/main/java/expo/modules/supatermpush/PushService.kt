@@ -86,8 +86,11 @@ class PushService : ExpoFirebaseMessagingService() {
     } else {
       manager.notify(tag, 0, buildNotification(manager, metadata, alert))
       val shown = manager.areNotificationsEnabled() &&
-        manager.getNotificationChannel("thread-updates")?.importance !=
-        NotificationManager.IMPORTANCE_NONE
+        (
+          Build.VERSION.SDK_INT < 26 ||
+            manager.getNotificationChannel("thread-updates")?.importance !=
+            NotificationManager.IMPORTANCE_NONE
+          )
       if (shown && kind in setOf("completed", "failed") && alert.has("run")) {
         recordCoveredResult(id, alert)
       }

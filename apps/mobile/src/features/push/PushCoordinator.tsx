@@ -10,7 +10,14 @@ import { AppState, Platform } from "react-native";
 import { environmentCatalog } from "../../connection/catalog";
 import { logDiagnostic } from "../../lib/diagnosticLog";
 import { appAtomRegistry } from "../../state/atom-registry";
-import { activePushHosts, pushPreferences, lastSend, liveBinding } from "./subscriptions";
+import { onThreadOutboxEnqueue } from "../../state/thread-outbox";
+import {
+  activePushHosts,
+  lastSend,
+  liveBinding,
+  noteActivitySend,
+  pushPreferences,
+} from "./subscriptions";
 import { environmentPresentations } from "../../state/presentation";
 import { activityRows, isActivityResult } from "@supaterm/shared/mobileActivity";
 import * as Option from "effect/Option";
@@ -248,9 +255,13 @@ export function PushCoordinator() {
       }
     });
     const device = listenForTokenRotation(refreshAll);
+    const sends = onThreadOutboxEnqueue((message) =>
+      noteActivitySend(message.environmentId, message.threadId),
+    );
     return () => {
       app.remove();
       device.remove();
+      sends();
     };
   }, [catalog, network]);
   if (!gateway || !catalog.isReady) return null;

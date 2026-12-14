@@ -10,11 +10,13 @@ final class PushActivities {
   private var bound = Set<String>()
 
   private var current: Card? {
-    Card.activities.first { $0.content.state.isCurrentFormat && $0.activityState == .active }
+    Card.activities.first {
+      $0.content.state.isCurrentFormat && ($0.activityState == .active || $0.activityState == .stale)
+    }
   }
 
   private func forget(_ card: Card) {
-    guard card.activityState != .active else { return }
+    guard card.activityState != .active, card.activityState != .stale else { return }
     for (id, _) in (try? ActivityRecord.all(channel: card.attributes.channel)) ?? [] {
       try? ActivityRecord.delete(id)
     }

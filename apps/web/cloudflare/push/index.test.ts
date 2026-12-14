@@ -77,7 +77,7 @@ function fixture() {
     const challenge = payload.challenge ?? payload.message.data.challenge;
     expect((await call("confirm", { installation, challenge })).status).toBe(204);
     const grant = await scopedDigest("send", sender);
-    expect((await call("grant", { installation, grant })).status).toBe(204);
+    expect((await call("grant", { installation, grant })).status).toBe(200);
     const event = {
       installation,
       eventId: "e".repeat(43),
@@ -127,11 +127,12 @@ it("forwards only the encrypted envelope and stops retries after revocation", as
     ciphertext,
   });
   expect((await call("grant", { installation, grant, alerts: false }, sender)).status).toBe(403);
-  expect((await call("grant", { installation, grant, alerts: false })).status).toBe(204);
+  const mute = await call("grant", { installation, grant, alerts: false });
+  expect(await mute.json()).toEqual({ alerts: false });
   const muted = { ...request, eventId: "m".repeat(43) };
   expect((await call("send", muted, sender)).status).toBe(204);
   expect(outbound).toHaveBeenCalledTimes(2);
-  expect((await call("grant", { installation, grant })).status).toBe(204);
+  expect((await call("grant", { installation, grant })).status).toBe(200);
   expect((await call("send", muted, sender)).status).toBe(204);
   expect(outbound).toHaveBeenCalledTimes(3);
   expect((await call("revoke", { installation, grant }, sender)).status).toBe(403);
@@ -204,7 +205,7 @@ it("ignores late invalidation after a device changes owners", async () => {
   });
   expect((await call("send", event, sender)).status).toBe(403);
   expect((await call("send", event, sender)).status).toBe(403);
-  expect((await call("grant", { installation, grant }, nextOwner)).status).toBe(204);
+  expect((await call("grant", { installation, grant }, nextOwner)).status).toBe(200);
   expect((await call("send", event, sender)).status).toBe(204);
 });
 
@@ -368,7 +369,7 @@ it("lets an urgent update through when other hosts used the phone's shared budge
   const live = async (letter: string, index: number, urgent = false) => {
     const bearer = letter.repeat(43);
     const grant = await scopedDigest("send", bearer);
-    expect((await call("grant", { installation, grant })).status).toBe(204);
+    expect((await call("grant", { installation, grant })).status).toBe(200);
     expect((await call("activity", { installation, grant, channel })).status).toBe(204);
     const eventId = (letter + String(index).padStart(2, "0")).padEnd(43, "x");
     return call("live", { ...event, eventId, channel, phase: "update", urgent }, bearer);
@@ -381,6 +382,12 @@ it("lets an urgent update through when other hosts used the phone's shared budge
   expect(limited.status).toBe(429);
   expect(Number(limited.headers.get("retry-after"))).toBeGreaterThan(0);
   expect((await live("c", 1, true)).status).toBe(204);
+  vi.advanceTimersByTime(61_000);
+  for (let index = 2; index < 17; index++) {
+    expect((await live("a", index, true)).status).toBe(204);
+    expect((await live("b", index, true)).status).toBe(204);
+  }
+  expect((await live("c", 20)).status).toBe(204);
 });
 
 it("keeps one encrypted iOS card until the last environment ends", async () => {
@@ -394,7 +401,7 @@ it("keeps one encrypted iOS card until the last environment ends", async () => {
     const bearer = letter.repeat(43);
     const grant = await scopedDigest("send", bearer);
     if (phase === "update") {
-      expect((await call("grant", { installation, grant })).status).toBe(204);
+      expect((await call("grant", { installation, grant })).status).toBe(200);
       const binding = { installation, grant, channel, token };
       expect((await call("activity-group", binding)).status).toBe(204);
     }
@@ -422,6 +429,7 @@ it("keeps one encrypted iOS card until the last environment ends", async () => {
   const e = await send("e");
   const f = await send("f");
   expect(payload()["content-state"]).toEqual({ updates: [f, e, d, c, b], more: true });
+  vi.advanceTimersByTime(120_000);
   await send("d", "end");
   expect(payload()["content-state"]).toEqual({ updates: [f, e, c, b, a], more: false });
   await send("e", "end");
@@ -447,7 +455,7 @@ it("ranks a waiting host ahead of newer routine updates and holds it for a day",
   const send = async (letter: string, attention = false) => {
     const bearer = letter.repeat(43);
     const grant = await scopedDigest("send", bearer);
-    expect((await call("grant", { installation, grant })).status).toBe(204);
+    expect((await call("grant", { installation, grant })).status).toBe(200);
     expect((await call("activity-group", { installation, grant, channel, token })).status).toBe(
       204,
     );
@@ -484,7 +492,7 @@ it("rotates the whole card token and drops revoked snapshots without losing peer
   const update = { ...event, channel, phase: "update", ciphertext: "x".repeat(678) };
   expect((await call("activity-group", bind, sender)).status).toBe(403);
   expect((await call("activity-group", bind)).status).toBe(204);
-  expect((await call("grant", { installation, grant: peerGrant })).status).toBe(204);
+  expect((await call("grant", { installation, grant: peerGrant })).status).toBe(200);
   expect((await call("activity-group", { ...bind, grant: peerGrant })).status).toBe(204);
   expect((await call("live", { ...update, phase: "end" }, sender)).status).toBe(204);
   expect(outbound).toHaveBeenCalledTimes(1);
@@ -521,7 +529,7 @@ it("ends a card from the alarm once a silent peer's grace expires", async () => 
   expect((await call("activity-group", binding)).status).toBe(204);
   expect((await call("live", update, sender)).status).toBe(204);
   const peer = await scopedDigest("send", "p".repeat(43));
-  expect((await call("grant", { installation, grant: peer })).status).toBe(204);
+  expect((await call("grant", { installation, grant: peer })).status).toBe(200);
   expect((await call("activity-group", { ...binding, grant: peer })).status).toBe(204);
   const end = { ...update, eventId: "z".repeat(43), phase: "end" };
   vi.advanceTimersByTime(1100);
@@ -552,6 +560,7 @@ it("keeps a rebound card through a late end from the previous run", async () => 
   const update = { ...event, channel, phase: "update", ciphertext: "x".repeat(678) };
   expect((await call("activity-group", binding)).status).toBe(204);
   expect((await call("live", update, sender)).status).toBe(204);
+  vi.advanceTimersByTime(120_000);
   expect((await call("activity-group", binding)).status).toBe(204);
   vi.advanceTimersByTime(1100);
   const end = { ...update, eventId: "z".repeat(43), phase: "end" };
@@ -567,6 +576,35 @@ it("keeps a rebound card through a late end from the previous run", async () => 
   vi.advanceTimersByTime(120_000);
   await phone.alarm();
   expect(JSON.parse(String(outbound.mock.lastCall?.[1].body)).aps.event).toBe("end");
+  const armed = { ...binding, channel: "h".repeat(43), arm: true };
+  const fresh = {
+    ...update,
+    channel: armed.channel,
+    eventId: "v".repeat(43),
+    expiresAt: now + 500,
+  };
+  expect((await call("activity-group", armed)).status).toBe(204);
+  vi.advanceTimersByTime(1100);
+  expect((await call("live", fresh, sender)).status).toBe(204);
+  vi.advanceTimersByTime(5000);
+  const sent = outbound.mock.calls.length;
+  expect(
+    (await call("live", { ...fresh, eventId: "u".repeat(43), phase: "end" }, sender)).status,
+  ).toBe(204);
+  expect(outbound).toHaveBeenCalledTimes(sent);
+});
+
+it("re-arms a pending card for the full grace when the user sends again", async () => {
+  const { call, enroll, outbound, phone } = fixture();
+  const { installation, grant } = await enroll();
+  const binding = { installation, grant, channel: "g".repeat(43), token: "d".repeat(64) };
+  expect((await call("activity-group", binding)).status).toBe(204);
+  vi.advanceTimersByTime(115_000);
+  expect((await call("activity-group", { ...binding, arm: true })).status).toBe(204);
+  vi.advanceTimersByTime(6000);
+  const sent = outbound.mock.calls.length;
+  await phone.alarm();
+  expect(outbound).toHaveBeenCalledTimes(sent);
 });
 
 it("drops a host that stops renewing and dismisses the card when the last one does", async () => {
@@ -578,7 +616,7 @@ it("drops a host that stops renewing and dismisses the card when the last one do
   const send = async (letter: string, seconds: number) => {
     const bearer = letter.repeat(43);
     const grant = await scopedDigest("send", bearer);
-    expect((await call("grant", { installation, grant })).status).toBe(204);
+    expect((await call("grant", { installation, grant })).status).toBe(200);
     expect((await call("activity-group", { installation, grant, channel, token })).status).toBe(
       204,
     );

@@ -246,7 +246,12 @@ function updateCard(
 ) {
   const prior = card.members[sender];
   if (op.phase === "end" && prior?.phase === "pending") return card;
-  const armedUntil = prior?.phase === "live" ? prior.armedUntil : undefined;
+  const armedUntil =
+    prior?.phase === "live"
+      ? prior.armedUntil
+      : prior?.phase === "pending"
+        ? prior.until
+        : undefined;
   const armed = armedUntil !== undefined && armedUntil > now;
   const member: Member =
     op.phase === "end"
@@ -292,6 +297,7 @@ interface History {
   events: Delivery[];
   window: number;
   attempts: Record<string, number>;
+  priority?: number;
 }
 interface Records {
   pending: Pending;
@@ -527,7 +533,8 @@ export class PushInstallation {
         }
         active.muted = (active.muted ?? []).filter((grant) => grant !== op.grant);
         if (!op.alerts) active.muted.push(op.grant);
-        break;
+        kv.put("registration", active);
+        return Response.json({ alerts: op.alerts });
       case "bindCard": {
         if (!active.grants.includes(op.grant)) return status(403);
         if (active.device.platform !== "ios") return status(400);
@@ -539,7 +546,7 @@ export class PushInstallation {
         card.token = op.token;
         const member = card.members[op.grant];
         const armedUntil = nowSeconds() + armedLifetime;
-        if (!member || (op.arm && member.phase === "ended"))
+        if (!member || (op.arm && member.phase !== "live"))
           card.members[op.grant] = { phase: "pending", until: armedUntil };
         else if (op.arm && member.phase === "live") member.armedUntil = armedUntil;
         delete active.activities?.[op.grant];
@@ -593,15 +600,19 @@ export class PushInstallation {
     if (now >= history.window + 60) {
       history.window = now;
       history.attempts = {};
+      history.priority = 0;
     }
     const attempts = history.attempts[sender] ?? 0;
-    const total = Object.values(history.attempts).reduce((sum, count) => sum + count, 0);
+    const total =
+      Object.values(history.attempts).reduce((sum, count) => sum + count, 0) -
+      (history.priority ?? 0);
     if (attempts >= 20 || (!priority && total >= 30))
       return new Response(null, {
         status: 429,
         headers: { "retry-after": String(history.window + 60 - now) },
       });
     history.attempts[sender] = attempts + 1;
+    if (priority) history.priority = (history.priority ?? 0) + 1;
     const lease = Math.min(now + 30, expiresAt);
     history.events.push({ key, expiresAt: lease, state: "inflight" });
     kv.put(bucket, history);

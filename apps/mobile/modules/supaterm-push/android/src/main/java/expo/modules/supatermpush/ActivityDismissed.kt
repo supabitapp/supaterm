@@ -78,9 +78,9 @@ internal fun Context.refreshActivity(dismiss: Boolean = false) {
       val raw = Base64.decode(value.substringAfter('.'), ENCODING)
       val alert = openPush(raw, value.substringBefore('.'), key, channel)
       val metadata = JSONObject(requireNotNull(prefs.getString(id, null)))
-      ActivitySnapshot(alert, metadata)
+      ActivitySnapshot(alert, metadata, now)
     }.getOrNull()
-    if (snapshot == null || snapshot.expiresAt <= now) {
+    if (snapshot == null || snapshot.expiresAt <= now || snapshot.rows.isEmpty()) {
       edit.remove(name)
       return@mapNotNull null
     }

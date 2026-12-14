@@ -1,4 +1,3 @@
-import { noteActivitySend } from "../features/push/subscriptions";
 import { logDiagnostic } from "../lib/diagnosticLog";
 import type { VoiceTranscriptionDestination } from "@supaterm/contracts";
 
@@ -20,9 +19,18 @@ export async function flushThreadOutbox(): Promise<void> {
   await flushThreadOutboxWrites();
 }
 
+const enqueueListeners = new Set<(message: QueuedThreadMessage) => void>();
+
+export function onThreadOutboxEnqueue(listener: (message: QueuedThreadMessage) => void) {
+  enqueueListeners.add(listener);
+  return () => {
+    enqueueListeners.delete(listener);
+  };
+}
+
 export function enqueueThreadOutboxMessage(message: QueuedThreadMessage): Promise<void> {
   logDiagnostic("message.queued");
-  noteActivitySend(message.environmentId, message.threadId);
+  for (const listener of enqueueListeners) listener(message);
   return threadOutboxManager.enqueue(message).catch((error) => {
     logDiagnostic("storage.failed");
     throw error;

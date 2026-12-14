@@ -86,10 +86,9 @@ export const makeRegistrations = Effect.gen(function* () {
       for (const [id, existing] of current) {
         if (same(existing, row)) next.delete(id);
       }
-      return next.set(
-        row.sessionId,
-        same(existingRow, row) && existingRow?.channel ? { ...existingRow, ...row } : row,
-      );
+      if (!same(existingRow, row) || !existingRow?.channel) return next.set(row.sessionId, row);
+      const { clientRevision: _replaced, ...kept } = existingRow;
+      return next.set(row.sessionId, { ...kept, ...row });
     });
   const remove = (id: AuthSessionId, expected?: Registration) =>
     access((current) => {

@@ -122,6 +122,20 @@ async function register(store: SubscriptionStore, token: string) {
 
 type Enrolled = Exclude<Subscription, { phase: "revoking" }>;
 
+async function grantAlerts(
+  owner: string,
+  { installation, grant }: Pick<Grant, "installation" | "grant">,
+  alerts: boolean,
+) {
+  const response = await request(owner, "grant", { installation, grant, alerts });
+  const acknowledged = await response.json().then(
+    (body: unknown) =>
+      typeof body === "object" && body !== null && "alerts" in body && body.alerts === alerts,
+    () => false,
+  );
+  return acknowledged ? { alerts } : {};
+}
+
 async function retireGrant(owner: string, { installation, grant, keyId }: Grant) {
   await Promise.all([native?.forgetKey(keyId), request(owner, "revoke", { installation, grant })]);
 }
@@ -249,12 +263,7 @@ async function enroll(store: SubscriptionStore, id: EnvironmentId, previous?: En
     }
     if (previous.alerts !== alerts) {
       store.ensureCurrent();
-      await request(store.owner, "grant", {
-        installation: previous.installation,
-        grant: previous.grant,
-        alerts,
-      });
-      record = { ...record, alerts };
+      record = { ...record, ...(await grantAlerts(store.owner, previous, alerts)) };
     }
     if (
       (status.onlyWhenNeeded ?? false) !== store.preferences.onlyWhenNeeded ||
@@ -311,7 +320,7 @@ async function enroll(store: SubscriptionStore, id: EnvironmentId, previous?: En
   try {
     await native.saveKey(keyId, encodeBase64(keys.key), metadata);
     store.ensureCurrent();
-    await request(store.owner, "grant", { installation, grant: keys.grant, alerts });
+    const muted = await grantAlerts(store.owner, { installation, grant: keys.grant }, alerts);
     store.ensureCurrent();
     await configure(id, {
       action: "enable",
@@ -327,7 +336,7 @@ async function enroll(store: SubscriptionStore, id: EnvironmentId, previous?: En
       phase: "active",
       tokenHash,
       labels,
-      alerts,
+      ...muted,
       renewedAt,
       ...(previous?.phase === "active" && previous.keyId === keyId && previous.activityChannel
         ? { activityChannel: previous.activityChannel }
@@ -381,9 +390,15 @@ export async function setPushPreferences(changes: PreferenceChanges) {
       await Promise.all(local);
     }
     if (changes.alerts !== undefined) {
-      if (!changes.alerts)
-        await Promise.all(subscriptions.map(({ id }) => native?.clearAlerts(id)));
-      await Promise.all(subscriptions.map(({ id }) => refreshPush(id)));
+      const alerts = changes.alerts;
+      if (!alerts) await Promise.all(subscriptions.map(({ id }) => native?.clearAlerts(id)));
+      await withSubscriptions(async (store) => {
+        for (const [id, record] of store.entries) {
+          if (record.phase !== "active" || record.alerts === alerts) continue;
+          const { alerts: _previous, ...rest } = record;
+          await store.save(id, { ...rest, ...(await grantAlerts(store.owner, record, alerts)) });
+        }
+      });
     }
     return;
   }

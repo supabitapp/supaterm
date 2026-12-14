@@ -133,22 +133,27 @@ export function buildAgentActivitySnapshot(input: {
 /** Working rows read as out of date once the phone stops hearing from its hosts. */
 export function agentActivityTimeline(snapshot: AgentActivitySnapshot, now: number) {
   const staleAt = now + agentActivityStaleMs;
-  const later = {
-    ...snapshot,
-    rows: snapshot.rows.flatMap((row) =>
-      isActivityResult(row.status)
-        ? row.at + activityResultRetentionMs > staleAt
-          ? [row]
-          : []
-        : [
-            row.status === "working" || row.status === "starting"
-              ? { ...row, label: snapshot.stale }
-              : row,
-          ],
-    ),
-  };
-  return [
-    { date: new Date(now), props: snapshot },
-    { date: new Date(staleAt), props: later },
-  ];
+  const expiries = snapshot.rows.flatMap((row) =>
+    isActivityResult(row.status) ? [row.at + activityResultRetentionMs] : [],
+  );
+  const dates = [...new Set([now, staleAt, ...expiries])]
+    .filter((date) => date >= now)
+    .sort((a, b) => a - b);
+  return dates.map((date) => ({
+    date: new Date(date),
+    props: {
+      ...snapshot,
+      rows: snapshot.rows.flatMap((row) =>
+        isActivityResult(row.status)
+          ? row.at + activityResultRetentionMs > date
+            ? [row]
+            : []
+          : [
+              date >= staleAt && (row.status === "working" || row.status === "starting")
+                ? { ...row, label: snapshot.stale }
+                : row,
+            ],
+      ),
+    },
+  }));
 }

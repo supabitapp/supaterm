@@ -19,6 +19,7 @@ import {
 } from "@supaterm/shared/mobilePush";
 import { turnItemUpdateCanEndBackgroundWork } from "@supaterm/shared/orchestrationV2PendingBackgroundWork";
 import * as Clock from "effect/Clock";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Equal from "effect/Equal";
 import { FetchHttpClient } from "effect/http";
@@ -78,7 +79,11 @@ const changesQuickly = (event: OrchestrationV2DomainEvent) =>
   fastChanges.has(event.type) ||
   (event.type === "turn-item.updated" && userCards.includes(event.payload.type));
 
-const clip = (s: string) => Array.from(s.slice(0, 160)).slice(0, 80).join("");
+const bounded = (value: string, size: number) =>
+  Array.from(value.slice(0, size * 2))
+    .slice(0, size)
+    .join("");
+const clip = (value: string) => bounded(value, 80);
 
 interface Accepted {
   readonly snapshot: LiveSnapshot;
@@ -136,13 +141,13 @@ export function planLive(
       : delivery?._tag === "Backoff" && Equal.equals(delivery.attempted, snapshot)
         ? delivery.retryAt
         : undefined;
+  const urgent = Array.from(identities).some((id) => !accepted?.identities.has(id));
   if (repeat !== undefined)
-    return now < repeat ? { _tag: "Wait", until: repeat } : { _tag: "Send", urgent: false };
+    return now < repeat ? { _tag: "Wait", until: repeat } : { _tag: "Send", urgent };
   if (snapshot.kind === "end" && accepted?.snapshot.kind === "update") {
     const until = (emptySince ?? now) + emptyConfirmationMs;
     if (now < until) return { _tag: "Wait", until };
   }
-  const urgent = Array.from(identities).some((id) => !accepted?.identities.has(id));
   if (urgent || !delivery) return { _tag: "Send", urgent };
   const previous = delivery._tag === "Backoff" ? delivery.attempted : accepted?.snapshot;
   const spacing =
@@ -183,7 +188,7 @@ export const makeActivityTracker = Effect.fn("MobilePush.activityTracker")(funct
   const observe = (event: OrchestrationV2DomainEvent) =>
     Effect.suspend(() => {
       if (event.type === "run.updated" && isOrchestrationV2RunSettled(event.payload.status))
-        recent.set(event.threadId, Date.parse(String(event.occurredAt)) || 0);
+        recent.set(event.threadId, DateTime.toEpochMillis(event.occurredAt));
       return wake(changesQuickly(event));
     });
 
@@ -307,9 +312,9 @@ export const makeActivityTracker = Effect.fn("MobilePush.activityTracker")(funct
       kind,
       occurredAt: at,
       threadId: row.thread.id,
-      thread: row.thread.title,
-      project: row.project,
-      model: row.thread.modelSelection.model,
+      thread: bounded(row.thread.title, 128),
+      project: bounded(row.project, 80),
+      model: bounded(row.thread.modelSelection.model, 64),
     });
     const identities: Identity[] = [];
     const current = new Set<string>();
@@ -362,7 +367,7 @@ export const makeActivityTracker = Effect.fn("MobilePush.activityTracker")(funct
               ? { kind: "batch", items: group.map(({ item }) => item) }
               : group[0]!.item;
           const occurredAt = Math.max(...group.map(({ item }) => item.occurredAt));
-          const current = () => group.some(({ id }) => present.has(id));
+          const current = () => group.every(({ id }) => present.has(id));
           yield* alertDeliveries
             .withPermits(1)(
               deliver(registration, alert, Math.floor(occurredAt / 1000) + 180, current),

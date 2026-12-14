@@ -17,28 +17,40 @@ import android.text.style.ForegroundColorSpan
 import android.text.style.StyleSpan
 import org.json.JSONObject
 
-internal class ActivitySnapshot(alert: JSONObject, metadata: JSONObject) {
+private const val STALE_MS = 10 * 60_000L
+private const val RESULT_MS = 15 * 60_000L + 5_000L
+
+internal class ActivitySnapshot(alert: JSONObject, metadata: JSONObject, now: Long) {
   val run = alert.getString("run")
   val revision = alert.getLong("revision")
   val expiresAt = alert.getLong("expiresAt") * 1000
   val waiting = alert.getInt("waiting")
   val active = waiting + alert.getInt("working")
+  private val staleAt = revision + STALE_MS
+  private val stale = staleAt <= now
 
-  val rows = buildList {
-    add(ActivityRow(alert, metadata))
+  private val all = buildList {
+    add(ActivityRow(alert, metadata, stale))
     alert.optJSONArray("others")?.let { others ->
-      for (i in 0 until others.length()) add(ActivityRow(others.getJSONObject(i), metadata))
+      for (i in 0 until others.length()) add(ActivityRow(others.getJSONObject(i), metadata, stale))
     }
   }
+  val rows = all.filter { !it.result || it.at + RESULT_MS > now }
+  val changes = listOf(staleAt) + all.filter { it.result }.map { it.at + RESULT_MS }
 }
 
-internal class ActivityRow(val row: JSONObject, val metadata: JSONObject) {
+internal class ActivityRow(val row: JSONObject, val metadata: JSONObject, stale: Boolean) {
   val status = row.getString("status")
   val title = row.getString("thread")
   val project = row.getString("project")
   val at = row.optLong("at")
   val run = row.optString("run")
-  val label = metadata.optString("short_$status", metadata.optString(status))
+  val result = status == "completed" || status == "failed"
+  val label = if (stale && (status == "working" || status == "starting")) {
+    metadata.optString("short_stale", metadata.optString("stale"))
+  } else {
+    metadata.optString("short_$status", metadata.optString(status))
+  }
   fun tint(dark: Boolean) = when (status) {
     "approval" -> if (dark) 0xfffcd34d else 0xffb45309
     "user_input" -> if (dark) 0xffa5b4fc else 0xff4f46e5
@@ -128,9 +140,9 @@ internal fun Context.renderActivity(
   }
   val firstExpiry = snapshots.minOf { it.expiresAt }
   val lastExpiry = snapshots.maxOf { it.expiresAt }
-  if (firstExpiry < lastExpiry) {
-    alarm.setAndAllowWhileIdle(AlarmManager.RTC, firstExpiry, expiry)
-  }
+  val next = (snapshots.flatMap { it.changes } + firstExpiry.takeIf { it < lastExpiry })
+    .filterNotNull().filter { it > now }.minOrNull()
+  if (next != null) alarm.setAndAllowWhileIdle(AlarmManager.RTC, next, expiry)
   val card = ActivityCard(snapshots)
   val hero = card.hero
   val name = "thread-activity"

@@ -35,7 +35,8 @@ public final class SupatermPushModule: Module {
     AsyncFunction("alertRoute") { (payload: [String: Any]) async -> [String: Any]? in
       guard let push = PushEnvelope(payload, purpose: .tap),
             let environment = push.metadata["environmentId"], let thread = push.alert.threadId else { return nil }
-      let visible = await MainActor.run { SupatermPushSubscriber.visibleThreads[[environment, thread]] != nil }
+      let shown = await MainActor.run { SupatermPushSubscriber.visibleThreads[[environment, thread]] != nil }
+      let visible = push.alert.kind != "batch" && shown
       return ["environmentId": environment, "threadId": thread, "visible": visible]
     }
     OnCreate { SupatermPushSubscriber.module = self }

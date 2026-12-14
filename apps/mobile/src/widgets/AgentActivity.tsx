@@ -76,8 +76,12 @@ function AgentActivity(
     return (
       <VStack alignment="leading" spacing={4} modifiers={container}>
         {header}
-        {first ? line(first.thread, 15, primary, "semibold") : null}
-        {first ? line(first.label, 12, tints[first.status] ?? secondary, "semibold") : null}
+        {first ? (
+          <VStack alignment="leading" spacing={4} modifiers={[privacySensitive()]}>
+            {line(first.thread, 15, primary, "semibold")}
+            {line(first.label, 12, tints[first.status] ?? secondary, "semibold")}
+          </VStack>
+        ) : null}
         <Spacer />
       </VStack>
     );
