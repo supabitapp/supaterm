@@ -512,16 +512,10 @@ function RightPanelEmptyState(props: {
     const buttons = Array.from(
       event.currentTarget.querySelectorAll<HTMLButtonElement>("[data-surface-launcher-action]"),
     );
-    if (buttons.length === 0) return;
-    event.preventDefault();
     const index = buttons.findIndex((button) => button === event.target);
-    const next =
-      index === -1
-        ? step === 1
-          ? 0
-          : buttons.length - 1
-        : (index + step + buttons.length) % buttons.length;
-    buttons[next]!.focus();
+    if (index === -1) return;
+    event.preventDefault();
+    buttons[(index + step + buttons.length) % buttons.length]!.focus();
   };
 
   const actionIcon = (action: SurfaceAction, iconClassName = "size-4") => {
@@ -564,7 +558,7 @@ function RightPanelEmptyState(props: {
                   onPointerEnter={"onPreload" in action ? action.onPreload : undefined}
                   onFocus={"onPreload" in action ? action.onPreload : undefined}
                   onClick={action.onClick}
-                  className="flex h-8 w-full cursor-pointer items-center gap-2.5 rounded-(--control-radius) px-2.5 text-left text-sm outline-none transition-colors group-hover:bg-accent/60 focus-visible:bg-accent/60 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                  className="flex h-8 w-full cursor-pointer items-center gap-2.5 rounded-(--control-radius) px-2.5 text-left text-sm outline-hidden transition-colors group-hover:bg-accent/60 focus-visible:bg-accent/60 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                 >
                   {actionIcon(action, "size-4")}
                   <span
@@ -614,7 +608,8 @@ function RightPanelEmptyState(props: {
                   <button
                     type="button"
                     aria-disabled="true"
-                    className="flex h-8 w-full cursor-default items-center gap-2.5 rounded-(--control-radius) px-2.5 text-left text-sm opacity-50 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                    data-surface-launcher-action
+                    className="flex h-8 w-full cursor-default items-center gap-2.5 rounded-(--control-radius) px-2.5 text-left text-sm opacity-50 outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                   >
                     {actionIcon(action, "size-4")}
                     <span className="min-w-0 flex-1 truncate">{messages(action.label)}</span>

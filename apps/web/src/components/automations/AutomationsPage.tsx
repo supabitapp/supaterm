@@ -140,6 +140,7 @@ export function AutomationsPage() {
   return (
     <SidebarInset
       {...workspaceAreaProps("automations", 1, gt`Automations`)}
+      role="main"
       className="h-dvh min-h-0 overflow-hidden overscroll-y-none isolate"
     >
       <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-background text-foreground">

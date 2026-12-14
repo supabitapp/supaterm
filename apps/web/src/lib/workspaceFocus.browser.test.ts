@@ -178,6 +178,25 @@ describe("workspace area focus", () => {
     await vi.waitFor(() => expect(document.activeElement).toBe(own.composer.button));
   });
 
+  it("returns to the timeline instead of a control hidden under the composer", () => {
+    using fixture = setup();
+    const conversation = fixture.area("conversation", 1);
+    const composer = fixture.area("composer", 2);
+    const timeline = conversationScroller(200);
+    timeline.style.scrollPaddingBottom = "100px";
+    const covered = document.createElement("button");
+    covered.style.cssText = "display: block; margin-top: 150px";
+    const spacer = document.createElement("div");
+    spacer.style.height = "400px";
+    timeline.append(covered, spacer);
+    conversation.element.append(timeline);
+    covered.focus({ preventScroll: true });
+    fixture.controller.move(1);
+    expect(document.activeElement).toBe(composer.button);
+    fixture.controller.move(-1);
+    expect(document.activeElement).toBe(timeline);
+  });
+
   it("falls back to the main content when the whole area disappears", async () => {
     using fixture = setup();
     const composer = fixture.area("composer", 2);
