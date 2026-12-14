@@ -5,7 +5,7 @@ import type { ComponentProps, ReactNode } from "react";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { formatContextWindowPercentage, formatContextWindowTokens } from "~/lib/contextWindow";
 import { cn } from "~/lib/utils";
-import { formatContextWindowCost } from "./ContextWindow.logic";
+import { formatContextWindowCost, isContextWindowNearFull } from "./ContextWindow.logic";
 import { ThreadDetailsMeter } from "./ThreadDetailsMeter";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
 import { ContextWindowDetails } from "./ContextWindowDetails";
@@ -31,6 +31,7 @@ export function ThreadDetailsUsage({
 
   const percentage = formatContextWindowPercentage(usage?.usedPercentage ?? null);
   const usedPercentage = Math.max(0, Math.min(100, usage?.usedPercentage ?? 0));
+  const nearFull = isContextWindowNearFull(usedPercentage);
   const cost = usage?.cost ? formatContextWindowCost(usage.cost) : null;
 
   return (
@@ -62,13 +63,13 @@ export function ThreadDetailsUsage({
                   <dd
                     className={cn(
                       "m-0 flex shrink-0 items-center gap-2 font-normal text-muted-foreground tabular-nums",
-                      (usage.usedPercentage ?? 0) > 90 && "text-error",
+                      nearFull && "text-error",
                     )}
                   >
                     {percentage !== null ? (
                       <ThreadDetailsMeter
                         percent={usedPercentage}
-                        tone={usedPercentage > 90 ? "error" : null}
+                        tone={nearFull ? "error" : null}
                       />
                     ) : null}
                     <span className="min-w-10 text-right pointer-coarse:min-w-11">

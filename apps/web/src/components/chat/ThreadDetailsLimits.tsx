@@ -37,6 +37,7 @@ import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import {
   THREAD_DETAILS_PANEL_BORDERLESS_INSET_CLASS,
   THREAD_DETAILS_PANEL_CHEVRON_CLASS,
+  THREAD_DETAILS_PANEL_GRID_ROW_CLASS,
 } from "./threadDetailsPanelStyles";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
 
@@ -349,12 +350,7 @@ function UsageAccessRow({
   if (provider === undefined) return null;
   return (
     <>
-      <div
-        className={cn(
-          "col-span-3 grid h-6 grid-cols-subgrid items-center",
-          THREAD_DETAILS_PANEL_BORDERLESS_INSET_CLASS,
-        )}
-      >
+      <div className={THREAD_DETAILS_PANEL_GRID_ROW_CLASS}>
         <span className="text-muted-foreground">
           {gt({ context: "usage limits row label" })`Limits`}
         </span>
@@ -407,8 +403,8 @@ function UsageStatusRow({
             aria-label={gt`${{ label }}: ${{ value }}`}
             aria-describedby={descriptionId}
             className={cn(
-              "col-span-3 grid h-6 cursor-pointer grid-cols-subgrid items-center rounded-lg outline-none hover:bg-black/[0.035] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-popup-open:bg-black/[0.035] dark:hover:bg-white/[0.08] dark:data-popup-open:bg-white/[0.08]",
-              THREAD_DETAILS_PANEL_BORDERLESS_INSET_CLASS,
+              THREAD_DETAILS_PANEL_GRID_ROW_CLASS,
+              "cursor-pointer rounded-lg outline-none hover:bg-black/[0.035] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-popup-open:bg-black/[0.035] dark:hover:bg-white/[0.08] dark:data-popup-open:bg-white/[0.08]",
             )}
           />
         }

@@ -90,25 +90,18 @@ export function ThreadDetailsTasks({
         </Button>
       }
     >
-      <ul data-thread-details-task-list className="flex max-h-48 flex-col overflow-y-auto text-xs">
+      <ul
+        data-thread-details-task-list
+        className={cn(
+          "flex max-h-48 flex-col overflow-y-auto text-xs",
+          THREAD_DETAILS_PANEL_BORDERLESS_INSET_CLASS,
+        )}
+      >
         {!expanded && !current ? (
-          <li
-            className={cn(
-              "py-1 text-muted-foreground/60",
-              THREAD_DETAILS_PANEL_BORDERLESS_INSET_CLASS,
-            )}
-          >
-            {gt`All done`}
-          </li>
+          <li className="py-1 text-muted-foreground/60">{gt`All done`}</li>
         ) : null}
         {(expanded ? plan.steps : current ? [current] : []).map((step) => (
-          <li
-            key={step.id}
-            className={cn(
-              "flex min-w-0 items-start gap-2 py-1",
-              THREAD_DETAILS_PANEL_BORDERLESS_INSET_CLASS,
-            )}
-          >
+          <li key={step.id} className="flex min-w-0 items-start gap-2 py-1">
             <span
               aria-hidden
               className={cn(

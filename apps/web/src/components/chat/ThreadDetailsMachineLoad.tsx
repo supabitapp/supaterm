@@ -24,6 +24,7 @@ import { ThreadDetailsSection } from "./ThreadDetailsSection";
 import {
   THREAD_DETAILS_PANEL_GRID_ROW_CLASS,
   THREAD_DETAILS_PANEL_ICON_CLASS,
+  THREAD_DETAILS_PANEL_TEXT_CLASS,
 } from "./threadDetailsPanelStyles";
 import type { ReactNode } from "react";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
@@ -279,7 +280,8 @@ function UsageRow({
             aria-label={gt`${{ label }}: ${{ value: ariaValue }}`}
             className={cn(
               THREAD_DETAILS_PANEL_GRID_ROW_CLASS,
-              "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-muted-foreground/50",
+              THREAD_DETAILS_PANEL_TEXT_CLASS,
+              "rounded-lg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
             )}
           />
         }
