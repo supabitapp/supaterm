@@ -9667,19 +9667,18 @@
   "ab84e06c3d6e6343": "Kunde inte spara transkriberingsvalet",
   "f4b94267b8a4b59d": "Diktering i en miljö är avstängd för den här sessionen. Spara igen innan du stänger appen, annars kan ditt tidigare val komma tillbaka när den startar om.",
   "165f1cc0e76420b5": "Transkribering är inte tillgänglig",
-  "5f6a1e43c1257d01": "Skicka färdiga inspelningar till den här miljön.",
+  "e09b170067a73e2a": "Lokal modell eller molnleverantör",
   "5a1f61c9b646f88c": ["Skicka mikrofonljud till ", ["environment"], "?"],
-  "bc2aada34c7782ff": [
+  "03666f60855abc89": [
     "Färdiga inspelningar skickas till ",
-    ["destination"],
+    ["environment"],
     " för transkribering. Du kan byta tillbaka till Den här enheten när som helst."
   ],
   "1409add0e5c69e07": "Använd miljö",
-  "7d73fb5ffd674e76": [["provider"], " via ", ["environment"]],
   "4c038f36c3acf7ca": ["Metod på ", ["environment"]],
   "3d73d849ff490318": "Aktivera diktering",
   "f524249a7d244eac": "Transkribera på",
-  "b9ae8ebd3b9b0fa2": "Ljudet stannar på den här enheten och transkriberas här.",
+  "09353c1114a90be0": "Ljudet stannar på den här enheten",
   "c632156df451dfc8": "Tidigare vald miljö",
   "cf7b299d62d7e728": "Inte längre parkopplad",
   "52b49895273b823e": "Mikrofonåtkomst",

@@ -45,6 +45,9 @@ import {
 
 type CloudDestination = Extract<VoiceTranscriptionDestination, { kind: "cloud" }>;
 type Props = { environment: EnvironmentPresentation; active: CloudDestination | null };
+
+export const cloudDestinationLabel = (destination: CloudDestination) =>
+  `${CLOUD_SPEECH_LABELS[destination.provider]}${destination.provider === "openrouter" ? ` · ${destination.model}` : ""}`;
 const isApiKey = Schema.is(CloudSpeechApiKey);
 const isModelId = Schema.is(CloudSpeechModelId);
 const MODEL_ROWS = 6;
@@ -64,7 +67,7 @@ export function CloudVoiceChoice({
         label={gt`Cloud provider`}
         description={
           active
-            ? `${CLOUD_SPEECH_LABELS[active.provider]}${active.provider === "openrouter" ? ` · ${active.model}` : ""}`
+            ? cloudDestinationLabel(active)
             : usable
               ? gt`Use your own API key`
               : gt`Not connected`

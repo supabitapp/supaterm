@@ -9732,19 +9732,18 @@
   "ab84e06c3d6e6343": "No se pudo guardar la elección de transcripción",
   "f4b94267b8a4b59d": "El dictado en un entorno está desactivado en esta sesión. Vuelve a guardar antes de cerrar la app o puede que vuelva tu elección anterior al reiniciarla.",
   "165f1cc0e76420b5": "Transcripción no disponible",
-  "5f6a1e43c1257d01": "Envía las grabaciones terminadas a este entorno.",
+  "e09b170067a73e2a": "Modelo local o proveedor en la nube",
   "5a1f61c9b646f88c": ["¿Enviar el audio del micrófono a ", ["environment"], "?"],
-  "bc2aada34c7782ff": [
+  "03666f60855abc89": [
     "Las grabaciones terminadas se enviarán a ",
-    ["destination"],
+    ["environment"],
     " para su transcripción. Puedes volver a Este dispositivo en cualquier momento."
   ],
   "1409add0e5c69e07": "Usar entorno",
-  "7d73fb5ffd674e76": [["provider"], " a través de ", ["environment"]],
   "4c038f36c3acf7ca": ["Método en ", ["environment"]],
   "3d73d849ff490318": "Activar el dictado",
   "f524249a7d244eac": "Transcribir en",
-  "b9ae8ebd3b9b0fa2": "El audio se queda en este dispositivo y se transcribe aquí.",
+  "09353c1114a90be0": "El audio se queda en este dispositivo",
   "c632156df451dfc8": "Entorno seleccionado anteriormente",
   "cf7b299d62d7e728": "Ya no está emparejado",
   "52b49895273b823e": "Acceso al micrófono",

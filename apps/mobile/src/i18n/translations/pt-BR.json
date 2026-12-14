@@ -9724,19 +9724,18 @@
   "ab84e06c3d6e6343": "Não foi possível salvar a escolha de transcrição",
   "f4b94267b8a4b59d": "O ditado em um ambiente está desativado nesta sessão. Salve novamente antes de fechar o app, ou sua escolha anterior pode voltar quando ele reiniciar.",
   "165f1cc0e76420b5": "Transcrição indisponível",
-  "5f6a1e43c1257d01": "Envia as gravações concluídas a este ambiente.",
+  "e09b170067a73e2a": "Modelo local ou provedor na nuvem",
   "5a1f61c9b646f88c": ["Enviar o áudio do microfone para ", ["environment"], "?"],
-  "bc2aada34c7782ff": [
+  "03666f60855abc89": [
     "As gravações concluídas serão enviadas para ",
-    ["destination"],
+    ["environment"],
     " para transcrição. Você pode voltar para Este dispositivo a qualquer momento."
   ],
   "1409add0e5c69e07": "Usar ambiente",
-  "7d73fb5ffd674e76": [["provider"], " via ", ["environment"]],
   "4c038f36c3acf7ca": ["Método em ", ["environment"]],
   "3d73d849ff490318": "Ativar ditado",
   "f524249a7d244eac": "Transcrever em",
-  "b9ae8ebd3b9b0fa2": "O áudio fica neste dispositivo e é transcrito aqui.",
+  "09353c1114a90be0": "O áudio fica neste dispositivo",
   "c632156df451dfc8": "Ambiente selecionado anteriormente",
   "cf7b299d62d7e728": "Não está mais pareado",
   "52b49895273b823e": "Acesso ao microfone",
