@@ -37,7 +37,7 @@ export async function openPreferredDoorway(input: {
   const open = async (transport: Transport): Promise<Door> => {
     let door: Door | undefined;
     let path: RelayPath | undefined;
-    const relay: LoopbackRelay = await input[transport]((via, peerIp) => {
+    const relay = await input[transport]((via, peerIp) => {
       path = relayPath(transport === "iroh" && via ? `iroh-${via}` : via, peerIp);
       if (door && current === door) input.report(path);
     });
