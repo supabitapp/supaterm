@@ -5297,6 +5297,13 @@ describe("live subagents after their parent turn settles", () => {
     expect(rows.find((row) => row.id === "done")).toMatchObject({
       subagents: [{ item: { id: "done" } }, { item: { id: "live" } }],
     });
+    expect(rows.find((row) => row.kind === "turn-fold")).toMatchObject({ agents: undefined });
+  });
+
+  it("counts the live children a folded turn hides", () => {
+    const rows = rowsFor(["a", "b", "c", "d"].map((id, index) => child(id, 3 + index, "running")));
+    expect(rows.map((row) => row.id)).toEqual(["user", `turn-fold:${runId}`, "assistant"]);
+    expect(rows.find((row) => row.kind === "turn-fold")).toMatchObject({ agents: { running: 4 } });
   });
 });
 
