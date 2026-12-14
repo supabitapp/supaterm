@@ -39,7 +39,14 @@ type Envelope = { eventId: string; ciphertext: string; expiresAt: number };
 type LiveTarget = { channel: string; token?: string };
 type Member =
   | { phase: "pending"; until: number }
-  | { phase: "live"; until: number; update: ActivityUpdate; armedUntil?: number }
+  | {
+      phase: "live";
+      until: number;
+      update: ActivityUpdate;
+      armedUntil?: number;
+      staleAt?: number;
+      attention?: boolean;
+    }
   | { phase: "ended" };
 interface ActivityCard {
   channel: string;
@@ -52,6 +59,8 @@ interface ActivityCard {
 const groupedCiphertextLength = 678;
 const maxCardUpdates = 5;
 const armedLifetime = 120;
+const liveLifetime = 600;
+const attentionLifetime = 86_400;
 const sweepRetry = 30;
 const sweepAttempts = 3;
 
@@ -64,7 +73,13 @@ type Operation =
   | { type: "activity"; grant: string; target: LiveTarget | null }
   | { type: "bindCard"; grant: string; channel: string; token: string; arm: boolean }
   | ({ type: "send" } & Envelope)
-  | ({ type: "live"; channel: string; phase: "update" | "end"; urgent: boolean } & Envelope);
+  | ({
+      type: "live";
+      channel: string;
+      phase: "update" | "end";
+      urgent: boolean;
+      attention: boolean;
+    } & Envelope);
 
 interface Command {
   installation: string;
@@ -133,10 +148,19 @@ function parseOperation(path: string, body: Record<string, unknown>): Operation 
         Number.isSafeInteger(expiresAt)
       ) {
         if (path === "/v1/send") return { type: "send", eventId, ciphertext, expiresAt };
-        const { channel, phase, urgent = false } = body;
-        if (typeof urgent !== "boolean") return;
+        const { channel, phase, urgent = false, attention = false } = body;
+        if (typeof urgent !== "boolean" || typeof attention !== "boolean") return;
         if (isId(channel) && (phase === "update" || phase === "end"))
-          return { type: "live", channel, phase, urgent, eventId, ciphertext, expiresAt };
+          return {
+            type: "live",
+            channel,
+            phase,
+            urgent,
+            attention,
+            eventId,
+            ciphertext,
+            expiresAt,
+          };
       }
   }
 }
@@ -231,8 +255,10 @@ function updateCard(
         : { phase: "ended" }
       : {
           phase: "live",
-          until: now + 600,
+          until: now + (op.attention ? attentionLifetime : liveLifetime),
+          staleAt: now + liveLifetime,
           update: { eventId: op.eventId, ciphertext: op.ciphertext },
+          ...(op.attention ? { attention: true } : {}),
           ...(armed ? { armedUntil } : {}),
         };
   return { ...card, members: { ...card.members, [sender]: member } };
@@ -242,15 +268,22 @@ function cardPayload(card: ActivityCard, now: number) {
   const members = Object.values(card.members).filter(
     (member) => member.phase !== "ended" && member.until > now,
   );
+  const freshness = (member: Extract<Member, { phase: "live" }>) => member.staleAt ?? member.until;
   const updates = members
     .flatMap((member) => (member.phase === "live" ? [member] : []))
-    .sort((a, b) => b.until - a.until);
+    .sort(
+      (a, b) =>
+        Number(b.attention ?? false) - Number(a.attention ?? false) || freshness(b) - freshness(a),
+    );
   if (!updates.length && members.length) return null;
+  const shown = updates.slice(0, maxCardUpdates);
+  const fresh = shown.map(freshness).filter((at) => at > now);
   return {
     channel: card.channel,
     phase: updates.length ? ("update" as const) : ("end" as const),
-    updates: updates.slice(0, maxCardUpdates).map((member) => member.update),
+    updates: shown.map((member) => member.update),
     more: updates.length > maxCardUpdates,
+    staleAt: fresh.length ? Math.min(...fresh) : now,
   };
 }
 

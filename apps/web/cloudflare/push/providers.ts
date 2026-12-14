@@ -9,7 +9,7 @@ type Payload =
   | ActivityUpdate
   | ({ phase: "update" | "end"; channel: string } & (
       | ActivityUpdate
-      | { updates: ActivityUpdate[]; more: boolean }
+      | { updates: ActivityUpdate[]; more: boolean; staleAt: number }
     ));
 const apnsRetiredTokens = new Set(["BadDeviceToken", "DeviceTokenNotForTopic", "Unregistered"]);
 type Result = "accepted" | "unregistered" | "retry" | "invalid" | "unauthorized";
@@ -248,7 +248,7 @@ export async function prepareDelivery(env: ProviderEnv, device: Device) {
                 : { eventId: data.eventId, ciphertext: data.ciphertext },
             ...(data.phase === "end"
               ? { "dismissal-date": timestamp - 1 }
-              : { "stale-date": timestamp + 600 }),
+              : { "stale-date": "staleAt" in data ? data.staleAt : timestamp + 600 }),
           },
         });
       } else if ("challenge" in data) {

@@ -439,6 +439,40 @@ it("keeps one encrypted iOS card until the last environment ends", async () => {
   expect(payload()["dismissal-date"]).toBeLessThan(payload().timestamp);
 });
 
+it("ranks a waiting host ahead of newer routine updates and holds it for a day", async () => {
+  const { call, enroll, outbound, phone } = fixture();
+  const { installation, event } = await enroll();
+  const channel = "g".repeat(43);
+  const token = "d".repeat(64);
+  const aps = () => JSON.parse(String(outbound.mock.lastCall?.[1].body)).aps;
+  const send = async (letter: string, attention = false) => {
+    const bearer = letter.repeat(43);
+    const grant = await scopedDigest("send", bearer);
+    expect((await call("grant", { installation, grant })).status).toBe(204);
+    expect((await call("activity-group", { installation, grant, channel, token })).status).toBe(
+      204,
+    );
+    vi.advanceTimersByTime(1100);
+    const data = { ...event, channel, phase: "update", attention, eventId: letter.repeat(43) };
+    expect((await call("live", { ...data, ciphertext: letter.repeat(678) }, bearer)).status).toBe(
+      204,
+    );
+    return { eventId: data.eventId, ciphertext: letter.repeat(678) };
+  };
+  const waiting = await send("a", true);
+  const rest = [];
+  for (const letter of ["b", "c", "d", "e", "f"]) rest.unshift(await send(letter));
+  expect(aps()["content-state"]).toEqual({ updates: [waiting, ...rest.slice(0, 4)], more: true });
+  expect(aps()["stale-date"]).toBe(now + 1 + 600);
+  vi.setSystemTime((now + 700) * 1000);
+  await phone.alarm();
+  expect(aps()["content-state"].updates).toEqual([waiting]);
+  expect(aps()["stale-date"]).toBe(now + 700);
+  vi.setSystemTime((now + 86_402) * 1000);
+  await phone.alarm();
+  expect(aps().event).toBe("end");
+});
+
 it("rotates the whole card token and drops revoked snapshots without losing peer updates", async () => {
   const { call, enroll, outbound } = fixture();
   const { installation, grant, event } = await enroll();
