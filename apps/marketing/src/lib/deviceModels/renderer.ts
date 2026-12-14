@@ -15,12 +15,12 @@ export const FLOOR_KIND = 1;
 export interface DeviceScene {
   readonly mesh: Mesh;
   /** GLSL for `void surface(int kind, vec3 p, inout Surface s)`, run for every fragment. */
-  readonly surfaceGlsl?: string;
+  readonly surfaceGlsl: string;
   /**
    * A texture for the surface shader: `texture(uAtlas, vUv)`, where `vUv.x` is negative for a
-   * vertex without a uv. The default shader lays it over the surface as a decal.
+   * vertex without a uv. `decal(s)` lays it over the surface.
    */
-  readonly atlas?: TexImageSource;
+  readonly atlas: TexImageSource;
   /** True when the atlas holds values, not colors, so it is read as stored. */
   readonly atlasIsData?: boolean;
   /** A sphere around everything that casts or catches a shadow. */
@@ -143,8 +143,6 @@ void decal(inout Surface s) {
   s.translucency *= 1.0 - texel.a;
 }
 `;
-
-const DEFAULT_SURFACE = "void surface(int kind, vec3 p, inout Surface s) { decal(s); }";
 
 const FRAGMENT_BODY = `
 float keyLit() {
@@ -343,11 +341,7 @@ function colorTarget(gl: WebGL2RenderingContext, depth: boolean) {
 }
 
 function build(gl: WebGL2RenderingContext, scene: DeviceScene): DeviceRenderer | null {
-  const main = compile(
-    gl,
-    VERTEX,
-    FRAGMENT_HEAD + (scene.surfaceGlsl ?? DEFAULT_SURFACE) + FRAGMENT_BODY,
-  );
+  const main = compile(gl, VERTEX, FRAGMENT_HEAD + scene.surfaceGlsl + FRAGMENT_BODY);
   const depth = compile(gl, DEPTH_VERTEX, DEPTH_FRAGMENT);
   const blur = compile(gl, SCREEN_VERTEX, BLUR_FRAGMENT);
   const bloom = compile(gl, SCREEN_VERTEX, BLOOM_FRAGMENT);
@@ -370,25 +364,10 @@ function build(gl: WebGL2RenderingContext, scene: DeviceScene): DeviceRenderer |
 
   const atlas = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, atlas);
-  if (scene.atlas) {
-    const format = scene.atlasIsData ? gl.RGBA8 : gl.SRGB8_ALPHA8;
-    gl.texImage2D(gl.TEXTURE_2D, 0, format, gl.RGBA, gl.UNSIGNED_BYTE, scene.atlas);
-    gl.generateMipmap(gl.TEXTURE_2D);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-  } else {
-    gl.texImage2D(
-      gl.TEXTURE_2D,
-      0,
-      gl.RGBA8,
-      1,
-      1,
-      0,
-      gl.RGBA,
-      gl.UNSIGNED_BYTE,
-      new Uint8Array(4),
-    );
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-  }
+  const format = scene.atlasIsData ? gl.RGBA8 : gl.SRGB8_ALPHA8;
+  gl.texImage2D(gl.TEXTURE_2D, 0, format, gl.RGBA, gl.UNSIGNED_BYTE, scene.atlas);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 

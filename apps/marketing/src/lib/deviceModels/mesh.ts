@@ -193,7 +193,7 @@ export class MeshBuilder {
     outline: ReadonlyArray<OutlinePoint>,
     rings: ReadonlyArray<Ring>,
     material: Material,
-    options: { readonly top?: Cap; readonly bottom?: boolean; readonly open?: boolean } = {},
+    options: { readonly top?: Cap; readonly bottom?: boolean } = {},
   ) {
     const count = outline.length;
     const rows = rings.map((ring) => {
@@ -210,9 +210,8 @@ export class MeshBuilder {
         );
       });
     });
-    const last = options.open ? count - 1 : count;
     for (let k = 0; k < rows.length - 1; k++) {
-      for (let j = 0; j < last; j++) {
+      for (let j = 0; j < count; j++) {
         const next = (j + 1) % count;
         this.quad(rows[k]![j]!, rows[k]![next]!, rows[k + 1]![next]!, rows[k + 1]![j]!);
       }
