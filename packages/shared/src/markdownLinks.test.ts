@@ -38,12 +38,21 @@ describe("inlineCodeFilePathCandidate", () => {
     ["odd/C%23.md", null],
     // regression: #30757 an agent's shortened path is not a file
     ["/tmp/claude-1000/...", null],
+    // regression: #47935 a bare root is not a folder chip
+    ["~/", null],
+    ["./", null],
+    ["../", null],
+    ["/", null],
     // regression: #37740 absolute paths with spaces are files, commands are not
     ["/Users/me/Path Test/notes with spaces.md", "/Users/me/Path Test/notes with spaces.md"],
     ["cd /tmp && ls", null],
     ["~\\@work\\notes.md", "~/@work/notes.md"],
     ["~\\$235/mo", null],
     ["\\$0.50", null],
+    // resolvers cut a name at `#` or `?`, so such a path would open a cut-off file
+    ["~/src/C#/Program.cs", null],
+    ["/Users/me/What?.md", null],
+    ["/home/u/a.ts#L12", "/home/u/a.ts#L12"],
   ])("distinguishes file paths from code and hostnames in %s", (source, candidate) => {
     expect(inlineCodeFilePathCandidate(source)).toBe(candidate);
   });
@@ -114,6 +123,10 @@ describe("parseMarkdownFileLink", () => {
     });
     expect(resolveMarkdownFileLinkTarget(href, "/Users/me/repo")).toBe(
       "/Users/me/agent-output/example/brief #final.txt:3:2",
+    );
+    // Copied and rendered citations percent-encode Windows backslashes.
+    expect(resolveMarkdownFileLinkTarget("sandbox:C:%5CUsers%5Creport.md#L7", "C:\\work")).toBe(
+      "C:\\Users\\report.md:7",
     );
   });
 
@@ -287,5 +300,13 @@ describe("absoluteFilePathMatches", () => {
     ]) {
       expect(absoluteFilePathMatches(text!).map((match) => match.path)).toEqual([path]);
     }
+  });
+
+  it.each([
+    ["see /home/u/issue#12/log.txt now", []],
+    ["see /Users/me/What?.md now", []],
+    ["Did you read /home/u/a.ts?", ["/home/u/a.ts"]],
+  ])("skips a path with `#` or `?` in a name in %s", (text, paths) => {
+    expect(absoluteFilePathMatches(text).map((match) => match.path)).toEqual(paths);
   });
 });

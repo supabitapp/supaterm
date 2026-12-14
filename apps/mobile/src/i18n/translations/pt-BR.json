@@ -9374,7 +9374,6 @@
   "dc07aa37cbf0c321": "Agrupamento de projetos",
   "7f4410b72f4ab572": ["Beta: ", ["feature"]],
   "2f50aa20dc2b1bf0": "Grupos de threads",
-  "4ae50f4e814f3569": "Mantém threads relacionadas de uma máquina juntas na lista de threads, com threads de outros projetos e máquinas. Os agentes dela podem ler e alterar grupos. Ative em cada máquina. Toque e segure uma thread para adicioná-la a um grupo, ou o título de um grupo para renomeá-lo ou desagrupá-lo.",
   "29a061fbe49d10e2": "Falha ao atualizar o projeto",
   "968bcc4426330d6d": "Esta conexão não pode mais alterá-lo.",
   "0a024541e6199e37": ["Falha ao atualizar \"", ["project"], "\""],
@@ -11070,12 +11069,9 @@
   "c5d0d5f1f2266b17": "Encontrar um modelo",
   "cd31d4062208981f": "Todos os provedores",
   "fd0e3dabf28f6c06": "Configurações da thread",
-  "92482884b20a2264": "Cancelar configurações da thread",
   "686ff5c5493e3e5b": "Filtros de modelos",
   "056a7d2d40da10d3": "Somente favoritos",
   "3810eda57e4cf9bb": "Mostrar modelos legados",
-  "6981a79a41fb2188": "Salvar",
-  "58ca2fa0558f5710": "Concluído",
   "44e006e05711cd76": "Opção",
   "7e1628e78b2e4870": "Opções",
   "45c215da3febd92d": "Excluir chat paralelo",
@@ -11680,137 +11676,9 @@
   "c7450e8d6a3fcc4a": [["share"], " dos tokens"],
   "49c4cd88ca4d260a": "Nenhuma atividade nesta janela.",
   "18f86a14e8555121": ["Maior ", ["period"], ", ", ["total"]],
-  "b00acc791a8e0a29": "Acima do ritmo",
-  "552e139c0166cffe": "No ritmo",
-  "e9a32d3bc6c4b17d": "Abaixo do ritmo",
   "b6ce3d3b43671157": "Conta",
   "0f31682a17c49180": [["used"], "% usado"],
-  "95937b8d260b6a03": [["timeLeft"], "% da janela restante"],
   "94cdb67e3a37baf6": "Mostrar detalhes da conta",
-  "38d68ba0b865e92e": ["Segmento ", ["index"], ", ", ["account"], ", ", ["used"], "% usado"],
-  "97ae0f5d60afd341": [
-    "Segmento ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["used"],
-    "% usado, ",
-    ["timeLeft"],
-    "% da janela restante"
-  ],
-  "ab1e5c251a7e98be": [
-    "Segmento ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["remaining"],
-    "% restante"
-  ],
-  "10dd7f02db88e9bd": [
-    "Segmento ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["remaining"],
-    "% restante, ",
-    ["timeLeft"],
-    "% da janela restante"
-  ],
-  "9bf9b364249a5911": [
-    "Segmento ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["used"],
-    "% usado, ",
-    ["resetsIn"],
-    ", ",
-    [
-      "credits",
-      "plural",
-      {
-        "one": [["credits"], " crédito de redefinição guardado"],
-        "other": [["credits"], " créditos de redefinição guardados"]
-      }
-    ]
-  ],
-  "de9f2cc636afcbcc": [
-    "Segmento ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["used"],
-    "% usado, ",
-    ["resetsIn"]
-  ],
-  "e5335fa1b7001d1d": [
-    "Segmento ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["used"],
-    "% usado, ",
-    [
-      "credits",
-      "plural",
-      {
-        "one": [["credits"], " crédito de redefinição guardado"],
-        "other": [["credits"], " créditos de redefinição guardados"]
-      }
-    ]
-  ],
-  "4dc2eff55b627972": [
-    "Segmento ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["remaining"],
-    "% restante, ",
-    ["resetsIn"],
-    ", ",
-    [
-      "credits",
-      "plural",
-      {
-        "one": [["credits"], " crédito de redefinição guardado"],
-        "other": [["credits"], " créditos de redefinição guardados"]
-      }
-    ]
-  ],
-  "b25a746a5575150c": [
-    "Segmento ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["remaining"],
-    "% restante, ",
-    ["resetsIn"]
-  ],
-  "c305b8ae86a6c84e": [
-    "Segmento ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["remaining"],
-    "% restante, ",
-    [
-      "credits",
-      "plural",
-      {
-        "one": [["credits"], " crédito de redefinição guardado"],
-        "other": [["credits"], " créditos de redefinição guardados"]
-      }
-    ]
-  ],
   "748868c96e771b99": "Selecione um ambiente para ver os limites.",
   "51aa0219340d940c": "Nenhum provedor nos ambientes selecionados informa limites de assinatura.",
   "1d27750e85c2b8dc": "Conta",
@@ -11839,48 +11707,12 @@
     },
     "% restante"
   ],
-  "1d5449700a1a967e": [
-    "Redefine",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "e38451cf750023a4": [
-    "Ritmo uniforme: ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "% usado até agora"
-  ],
-  "d0c561575b60fb4c": [
-    "Ritmo uniforme: ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "% restante até agora"
-  ],
-  "f0dc6d49a7bbbd01": [
-    "Restaura ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "% do total"
-  ],
   "427c46cf712e8cb6": "Créditos de redefinição",
   "79846f578813afa9": "Ocultar rótulo da conta",
   "405bf172f0f71621": "Mostrar rótulo da conta",
   "3511278d5dd9baa7": "acima do ritmo",
   "0917c826a5fdee5a": "no ritmo",
   "6cd96f5df77bdddd": "abaixo do ritmo",
-  "960c41b8acd78b7a": "renova agora",
-  "7fc8f79fcdf6155a": ["↻ +", ["percent"], "% agora"],
-  "1072a927e7f1d2be": ["↻ +", ["percent"], "% Renova em instantes"],
-  "1375fbce39327151": ["↻ +", ["percent"], "% em ", ["duration"]],
   "b8e877bba55ea3a9": "Custo",
   "dab15818ceaf3daa": "Tokens",
   "61d53d6d3bf8a11b": "Limites",
@@ -12357,5 +12189,83 @@
   "729aee320c60dae6": "Ocultar todas",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Chamadas de ferramentas no chat",
-  "8d545d54c0a9e950": "Oculta os comandos, edições e pesquisas que os agentes executam. \"Ocultar bem-sucedidas\" mantém as falhas. Zen mostra só as respostas finais. Aprovações, perguntas e erros sempre aparecem."
+  "8d545d54c0a9e950": "Oculta os comandos, edições e pesquisas que os agentes executam. \"Ocultar bem-sucedidas\" mantém as falhas. Zen mostra só as respostas finais. Aprovações, perguntas e erros sempre aparecem.",
+  "d168aa43f84324d6": "Verificar o projeto e a branch base",
+  "aeb534381710c3bd": "O macOS pode incluir os agentes locais e suas ferramentas no total de memória do Supaterm.",
+  "dcc2836366ce75b2": [
+    "Os agentes locais e suas ferramentas usam cerca de ",
+    ["usage"],
+    ". O macOS pode incluir isso no total de memória do Supaterm."
+  ],
+  "e2e8254c030c566c": "Oculto para o agente",
+  "cb0cedce492117a7": "Em cache",
+  "b3f11f03195b5d6b": "Semanal",
+  "e55b6868eba798d4": "Sessão",
+  "9cdef6d684681d39": "Mensal",
+  "bc16681dd895f297": [["ready"], " de ", ["total"], " disponíveis agora"],
+  "1d3c43da6f19c73b": "Atualização necessária",
+  "e3850871b1b234e2": "Leitura incompleta",
+  "fc18083961f52b71": "Alguns modelos disponíveis",
+  "2b6ecc8373491465": ["Limite de ", ["limit"], " atingido"],
+  "9977241166f6d901": "Disponível agora",
+  "8d5e528dbc9f8bd6": [["percent"], "% bloqueados"],
+  "6fbe3421e2527dd8": "Horário de redefinição desconhecido",
+  "c869bd16674a6906": [["ready"], " disponíveis · ", ["blocked"], " bloqueadas"],
+  "c56ece1ac6850be6": [["current"], " de ", ["accounts"], " com dados"],
+  "ee67c737bd70c2ea": [["ready"], "/", ["accounts"], " disponíveis"],
+  "c89b3fb569acc63f": [["current"], " de ", ["accounts"], " atualizadas"],
+  "d6139ba34dc6f626": [["percent"], "% disponíveis"],
+  "ccef55b7b4072319": [["amount"], " de ", ["capacity"], " contas ", ["plan"], " equivalentes"],
+  "de16fd676666f667": [["amount"], "× a cota de uma conta"],
+  "306dd5e42c1a131d": "Ponderado por plano",
+  "3072c40642c7d8b0": [["current"], "/", ["accounts"], " atualizadas"],
+  "97c571f70aed6998": "Última leitura",
+  "0f0acb687c7477c6": ["Desbloqueio ", ["time"]],
+  "5fa0a44d11531c75": "Horário de desbloqueio desconhecido",
+  "4bf6211e5871f29b": ["Reposição ", ["time"]],
+  "6bbf019322d4310a": "Limite de US$ 0",
+  "bb6aa9672acc773d": "Redefinição mais tarde que o normal",
+  "864a3c4e018e6a72": "Pouco saldo",
+  "ee52e0a89639448b": "Ritmo alto",
+  "5cbeab7bc06cd98b": "Desbloqueia",
+  "9119efe941b9fc8c": "Bloqueado",
+  "f1c11ed9b4664e9c": "Mantém juntas na lista as threads relacionadas de uma máquina, com threads de outros projetos e máquinas. Os agentes dela podem ler e alterar os grupos. Ative em cada máquina. Toque e segure uma thread e escolha Mais → Adicionar ao grupo, ou Mais → Grupo se ela já estiver agrupada. Forks e threads iniciadas por agentes entram automaticamente. Subagentes ficam separados.",
+  "bdb875afd2a2c0b1": "Mantém juntas na lista as threads relacionadas de uma máquina, com threads de outros projetos e máquinas. Os agentes dela podem ler e alterar os grupos. Ative em cada máquina. Toque e segure uma thread e, em Mais (e depois Organizar, se aparecer), escolha Adicionar ao grupo ou Mover para o grupo. Forks e threads iniciadas por agentes entram automaticamente. Subagentes ficam separados.",
+  "a6a0b3a2fd82fcfe": "Deslizar até o fim",
+  "53e02d9eaab60f5a": "Segundo botão",
+  "d3ce7a072d357cf3": "Ações ao deslizar",
+  "86542df2932ed704": "Deslizar até o fim aciona o primeiro botão. Adiar abre o seletor de horário.",
+  "a244ed9424fae977": "Redefinir ações ao deslizar",
+  "9fe5d463353fda2c": "Copiar raciocínio",
+  "172840d0f1bef435": "Fechar configurações da thread",
+  "54346cbaeca965aa": "Copiar",
+  "21b356f469c39669": "Não lida",
+  "2e7e31ce49484ffa": [
+    "Abre a thread. Deslize para a esquerda para ver as ações ",
+    ["actions"],
+    "."
+  ],
+  "276acd81f29d4716": "Tempo decorrido",
+  "167d2f02c9a0f1d7": "Tempo restante",
+  "bf936b6d699babfd": [["provider"], " · Agenda"],
+  "52e452daee895624": "Agenda",
+  "5eb8c8980296dbfb": "A seguir",
+  "1457610d73b621a6": "Sem consumo adicional",
+  "b1f90e0f1b4b84fc": "Média do grupo",
+  "380fb413605f5c81": "Buscar conta",
+  "8f9fffc1bb483d73": [["count"], " máquinas"],
+  "194095a54a185d97": ["Última leitura de ", ["machine"]],
+  "70fa821e7d835c51": "Créditos de redefinição",
+  "ccb97879b506c43f": "Nenhuma conta encontrada",
+  "e8a75e18a8125e39": ["Mostrar todas as ", ["count"], " contas"],
+  "87d200a35fe8a47f": "Ocultar e-mails",
+  "1c398ff47bd0c86e": "Mostrar e-mails",
+  "77b53011404ee47b": "Cota usada",
+  "4dfd4d0da31e7372": "Cota restante",
+  "b56f8aa608e67c48": "Hora de redefinição",
+  "ea9e126a6642207e": "Contagem regressiva",
+  "82a7e6d3551f8e04": "Contabilizada",
+  "56391cb324474b10": "Outra leitura",
+  "7bfe6d72241ff293": "Filtros",
+  "df402692553d8fd4": "Outras saídas"
 }

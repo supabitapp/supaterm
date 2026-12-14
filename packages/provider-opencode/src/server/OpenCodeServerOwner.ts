@@ -26,7 +26,7 @@ interface OpenCodeServerOwner {
 export const make = Effect.fn("OpenCodeServerOwner.make")(function* (input: {
   readonly binaryPath: string;
   readonly directory: string;
-  readonly environment?: NodeJS.ProcessEnv;
+  readonly environment?: NodeJS.ProcessEnv | Effect.Effect<NodeJS.ProcessEnv>;
   readonly verify: (url: string) => Effect.Effect<string, OpenCodeRuntime.OpenCodeRuntimeError>;
 }) {
   const runtime = yield* OpenCodeRuntime.OpenCodeRuntime;
@@ -89,6 +89,9 @@ export const make = Effect.fn("OpenCodeServerOwner.make")(function* (input: {
         yield* closeServer(state.server);
       }
 
+      const environment = Effect.isEffect(input.environment)
+        ? yield* input.environment
+        : input.environment;
       return yield* Effect.uninterruptibleMask((restore) =>
         Effect.gen(function* () {
           const serverScope = yield* Scope.make();
@@ -98,7 +101,7 @@ export const make = Effect.fn("OpenCodeServerOwner.make")(function* (input: {
                 .startOpenCodeServerProcess({
                   binaryPath: input.binaryPath,
                   directory: input.directory,
-                  ...(input.environment ? { environment: input.environment } : {}),
+                  ...(environment ? { environment } : {}),
                   verify: input.verify,
                 })
                 .pipe(Effect.provideService(Scope.Scope, serverScope)),

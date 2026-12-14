@@ -17,6 +17,7 @@ import { createContext, useContext, useMemo, useState } from "react";
 import {
   changeRequestReferenceAutolinker,
   resolveChangeRequestMediaUrl,
+  withHttpsScheme,
 } from "@supaterm/client-runtime/pull-request-markdown";
 import {
   sourceControlClients,
@@ -81,6 +82,11 @@ export function PullRequestMarkdownRepository(props: {
   );
 }
 
+function resolvePullRequestMediaUrl(href: string, changeRequestUrl: string | null) {
+  const url = withHttpsScheme(href);
+  return changeRequestUrl ? resolveChangeRequestMediaUrl(url, changeRequestUrl) : url;
+}
+
 function MarkdownImage(props: {
   readonly href: string;
   readonly alt: string | null;
@@ -129,7 +135,7 @@ export function PullRequestMarkdown(props: {
   const gallery: FilePreviewItem[] = markdownImageSources(
     props.imageGroupMarkdown ?? props.markdown,
   )
-    .map((href) => (changeRequestUrl ? resolveChangeRequestMediaUrl(href, changeRequestUrl) : href))
+    .map((href) => resolvePullRequestMediaUrl(href, changeRequestUrl))
     .filter(
       (uri) =>
         /^https?:\/\//i.test(uri) &&
@@ -233,8 +239,7 @@ function PullRequestMarkdownContent(props: {
   const hostLineBreaks = useContext(LineBreaksContext);
   const mediaContext = useContext(PullRequestMediaContext);
   const changeRequestUrl = useContext(ChangeRequestUrlContext);
-  const resolveMediaUrl = (href: string) =>
-    changeRequestUrl ? resolveChangeRequestMediaUrl(href, changeRequestUrl) : href;
+  const resolveMediaUrl = (href: string) => resolvePullRequestMediaUrl(href, changeRequestUrl);
   const openPullRequest = useOpenPullRequest();
   const openLink = (href: string) => {
     void openPullRequest(href);

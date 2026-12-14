@@ -24,7 +24,7 @@ import {
 import * as OpenCodeServerLedger from "./OpenCodeServerLedger.ts";
 import { collectStreamAsString } from "@supaterm/provider-core/server/snapshotProbe";
 import * as NetService from "@supaterm/shared/Net";
-import { AgentScope } from "@supaterm/shared/AgentScope";
+import { trackAgentProcess, AgentScope } from "@supaterm/shared/AgentScope";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import {
   DEFAULT_VARIANT_CHOICE_ID,
@@ -310,6 +310,7 @@ const makeOpenCodeRuntime = Effect.gen(function* () {
       .pipe(Effect.ignore);
 
     yield* Scope.addFinalizer(runtimeScope, terminateChild);
+    yield* trackAgentProcess(agentScope, runtimeScope, Number(child.pid), "opencode");
     if (launch.unit !== undefined) yield* agentScope.hold(launch.unit, Number(child.pid));
     const forgetServer = yield* serverLedger.track({ pid: Number(child.pid), port, args });
     yield* Scope.addFinalizer(ledgerScope, forgetServer);

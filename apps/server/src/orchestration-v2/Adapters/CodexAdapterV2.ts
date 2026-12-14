@@ -13,7 +13,7 @@ import {
 } from "../../provider/CodexThreadRevert.ts";
 import { historyResponseItems } from "@supaterm/provider-core/server/handoffBudget";
 import { makeProviderTextDeltaCoalescer } from "./ProviderTextDeltaCoalescer.ts";
-import { repeatsAttachmentPrompt } from "./promptSuggestion.ts";
+import { offerablePromptSuggestion } from "@supaterm/provider-core/server/promptSuggestion";
 import {
   mcpToolPresentation,
   type McpToolPresentation,
@@ -62,7 +62,7 @@ import {
 } from "@supaterm/contracts";
 import { imageMimeTypeFromBytes } from "@supaterm/shared/image";
 import { SKILL_MENTION_PATTERN } from "@supaterm/shared/composerInlineTokens";
-import { AgentScope } from "@supaterm/shared/AgentScope";
+import { trackAgentProcess, AgentScope } from "@supaterm/shared/AgentScope";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import {
   COMPUTER_USE_TOOL_SOURCE,
@@ -75,6 +75,7 @@ import { parseSemver } from "@supaterm/shared/semver";
 import { quoteGitPatchPath } from "@supaterm/shared/gitPatchPath";
 import { resolveSpawnCommand } from "@supaterm/shared/shell";
 import { mcpToolResultOutput } from "@supaterm/shared/toolOutput";
+import { terminalOutputPlainText } from "@supaterm/shared/terminalOutput";
 import { oauthCallbackUrl } from "@supaterm/shared/oauthCallback";
 import type {
   ChatAttachment,
@@ -380,6 +381,11 @@ const CODEX_CLIENT_CAPABILITIES = {
 
   extensions: { [MCP_APP_EXTENSION_ID]: { mimeTypes: [MCP_APP_MIME_TYPE] } },
 } as const;
+
+export const codexViewedIdlePolicy = (invalidated: Effect.Effect<void> = Effect.never) => ({
+  timeoutMs: 8 * 60 * 1000,
+  invalidated,
+});
 
 export const CodexProviderCapabilitiesV2 = {
   sessions: {
@@ -2282,6 +2288,7 @@ export const layerAppServerClientFactory: Layer.Layer<
               }),
           ),
         );
+        yield* trackAgentProcess(agentScope, scope, handle.pid, "codex");
         if (unit !== undefined) yield* agentScope.hold(unit, handle.pid);
         // Its shells carry each thread's SUPATERM_THREAD_ID, so port discovery reads listeners' threads.
         yield* Effect.acquireRelease(Effect.sync(portDiscovery.trackAgent), (release) =>
@@ -2319,7 +2326,14 @@ export type CodexAdapterV2DriverEnv =
   | ServerConfig;
 
 export const createCodexAdapterV2 = Effect.fn("CodexAdapterV2.createCodexAdapterV2")(function* (
-  { instanceId, environment, enabled, config }: ProviderAdapterDriverCreateInput<CodexSettings>,
+  {
+    instanceId,
+    environment,
+    enabled,
+    config,
+    viewedIdlePolicy,
+  }: ProviderAdapterDriverCreateInput<CodexSettings> &
+    Pick<CodexAdapterV2Options, "viewedIdlePolicy">,
   hooks: Pick<
     CodexAdapterV2Options,
     "onUsageLimits" | "resolveRuntime" | "compatibility" | "promptSuggestionsEnabled" | "models"
@@ -2381,10 +2395,12 @@ export const createCodexAdapterV2 = Effect.fn("CodexAdapterV2.createCodexAdapter
     }),
     watchCommandStops: portDiscovery.watchAgentCommandStops,
     ...hooks,
+    ...(viewedIdlePolicy ? { viewedIdlePolicy } : {}),
   });
 });
 
 export interface CodexAdapterV2Options {
+  readonly viewedIdlePolicy?: () => ProviderAdapter.ViewedIdlePolicy;
   readonly instanceId: ProviderInstanceId;
   readonly settings: CodexSettings;
   readonly environment: NodeJS.ProcessEnv;
@@ -2432,6 +2448,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
     instanceId: adapterOptions.instanceId,
     driver: CODEX_PROVIDER,
     checksVersionAtHandshake: adapterOptions.compatibility !== undefined,
+    viewedIdlePolicy: adapterOptions.viewedIdlePolicy ?? codexViewedIdlePolicy,
     getCapabilities: Effect.fn("CodexAdapterV2.getCapabilities")(function () {
       return Effect.succeed(CodexProviderCapabilitiesV2);
     }),
@@ -5898,7 +5915,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
             const entryText = (kind: string) =>
               payload.run.entries
                 .filter((entry) => entry.kind === kind)
-                .map((entry) => entry.text.trim())
+                .map((entry) => terminalOutputPlainText(entry.text).trim())
                 .filter(Boolean)
                 .join("\n");
             const source = payload.run.source === undefined ? "" : ` (${payload.run.source})`;
@@ -7632,22 +7649,20 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
             .pipe(
               Effect.timeout(CODEX_NEXT_PROMPT_SAMPLE_TIMEOUT),
               Effect.flatMap(decodeCodexThreadSampleResponse),
-              Effect.flatMap(({ text }) =>
-                // Delegated completion wakes arrive as user input, so samples can imitate one.
+              Effect.flatMap(({ text }) => {
+                const suggestion = offerablePromptSuggestion(context.input, text ?? "");
                 // A slow sample for an earlier turn must not replace a newer turn's prediction.
-                text === null ||
-                text.trim().startsWith("Delegated task") ||
-                repeatsAttachmentPrompt(context.input, text.trim()) ||
-                latestSampledTurnByNativeThread.get(nativeThreadId) !== nativeTurnId
+                return suggestion === null ||
+                  latestSampledTurnByNativeThread.get(nativeThreadId) !== nativeTurnId
                   ? Effect.void
                   : emitProviderEvent({
                       type: "prompt_suggestion.updated",
                       driver: CODEX_PROVIDER,
                       threadId: context.input.threadId,
                       runId: context.input.runId,
-                      text,
-                    }),
-              ),
+                      text: suggestion,
+                    });
+              }),
               Effect.ignore({ log: "Debug", message: "Codex next prompt suggestion failed" }),
               Effect.ensuring(
                 Effect.sync(() => {

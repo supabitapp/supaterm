@@ -34,7 +34,11 @@ import { usePullRequestAction } from "./usePullRequestAction";
 import { useFocusEffect, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { RegistryContext, useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { runAtomCommand } from "@supaterm/client-runtime/state/runtime";
+import { projectChangeRequestUrl } from "@supaterm/client-runtime/change-request-links";
+import { scopeProjectRef } from "@supaterm/client-runtime/environment";
 import {
+  EnvironmentId,
+  ProjectId,
   pullRequestConversationThreads,
   type PullRequestDetail,
   type PullRequestListEntry,
@@ -64,6 +68,7 @@ import { usePullRequestLiveChecks } from "./usePullRequestLiveChecks";
 import { pullRequestLabelColor } from "./pullRequestList";
 import { PullRequestReactions } from "./PullRequestReactions";
 import { composerPullRequests } from "../../state/pull-requests";
+import { useProject } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { usePullToRefresh } from "../../state/use-pull-to-refresh";
 import { pullRequestTimelineRows } from "./PullRequestTimeline";
@@ -493,6 +498,20 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
   const pr = usePullRequestLiveChecks(params, result.data);
   const summary = params.initialSummary;
   const identity = pr ?? summary;
+  const project = useProject(
+    scopeProjectRef(EnvironmentId.make(params.environmentId), ProjectId.make(params.projectId)),
+  );
+  const repositoryIdentity = project?.repositoryIdentity;
+  const fallbackUrl = projectChangeRequestUrl(repositoryIdentity, params.repository, params.number);
+  const link =
+    identity ??
+    (repositoryIdentity?.provider && fallbackUrl
+      ? {
+          provider: repositoryIdentity.provider,
+          url: fallbackUrl,
+          title: `${params.repository}#${params.number}`,
+        }
+      : null);
   const terminology = sourceControlClients.get(identity?.provider).changeRequest;
   const permissions = usePullRequestPermissions(params, pr);
   const description = usePullRequestDescription(params, pr, permissions.canEditChangeRequest);
@@ -622,25 +641,25 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
             },
           ]
         : []),
-      ...(identity
+      ...(link
         ? [
             {
               id: "open-on-provider",
-              title: openOnProviderLabel(identity.provider, messages),
+              title: openOnProviderLabel(link.provider, messages),
               icon: "arrow.up.right",
-              onPress: () => void tryOpenExternalUrl(identity.url, "pull-request"),
+              onPress: () => void tryOpenExternalUrl(link.url, "pull-request"),
             },
             {
               id: "copy-link",
               title: gt`Copy link`,
               icon: "link",
-              onPress: () => copyPullRequestLink(identity),
+              onPress: () => copyPullRequestLink(link),
             },
             {
               id: "share",
               title: gt`Share…`,
               icon: "square.and.arrow.up",
-              onPress: () => sharePullRequestLink(identity),
+              onPress: () => sharePullRequestLink(link),
             },
           ]
         : []),

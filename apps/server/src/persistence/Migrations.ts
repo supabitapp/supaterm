@@ -221,24 +221,80 @@ export const ensureUnrecordedSchema = Effect.fn("ensureUnrecordedSchema")(functi
       AND CASE WHEN json_valid(payload_json)
         THEN json_extract(payload_json, '$.limitRecovery.autoResume') END = 1
   `;
+  yield* sql`
+    CREATE INDEX IF NOT EXISTS orchestration_v2_effect_outbox_claim_order_idx
+    ON orchestration_v2_effect_outbox(status, available_at, created_at, effect_id)
+  `;
+  yield* sql`
+    CREATE INDEX IF NOT EXISTS orchestration_v2_projection_threads_pending_handoff_idx
+    ON orchestration_v2_projection_threads(updated_at, thread_id)
+    WHERE deleted_at IS NULL AND archived_at IS NULL
+      AND (CASE WHEN json_valid(payload_json) THEN json_extract(payload_json, '$.handoff.state') END)
+        IN ('pending', 'departing')
+  `;
+  const indexes = new Set(
+    (yield* sql<{ readonly name: string }>`
+      SELECT name FROM sqlite_master WHERE type = 'index'
+    `).map((row) => row.name),
+  );
+  const tracksInlineWorkOutput =
+    (yield* sql`
+      SELECT 1 FROM pragma_table_info('orchestration_v2_projection_turn_items')
+      WHERE name = 'inline_work_output'
+    `).length > 0;
+  const indexesTurnItems =
+    tracksInlineWorkOutput &&
+    (!indexes.has("orchestration_v2_projection_turn_items_window_ordinal_idx") ||
+      !indexes.has("orchestration_v2_projection_turn_items_fold_run_idx")) &&
+    (yield* sql`SELECT 1 FROM orchestration_v2_projection_turn_items LIMIT 1`).length > 0;
+  const indexesEvents =
+    !indexes.has("idx_orchestration_events_sequence_aggregate") &&
+    (yield* sql`SELECT 1 FROM orchestration_events LIMIT 1`).length > 0;
+  // These builds read every row once. The desktop extends its readiness wait only between the
+  // migration start and finish lines, so a large history must not build silently.
+  const reportsIndexing = indexesTurnItems || indexesEvents;
+  if (reportsIndexing) yield* Effect.log(DATABASE_MIGRATIONS_STARTED_MESSAGE);
+  if (tracksInlineWorkOutput) {
+    if (indexesTurnItems) {
+      yield* Effect.log("Indexing thread history for faster thread opens; this runs once");
+    }
+    // A thread open scans its window by ordinal and plans folds from every item of its runs. The
+    // inline flag is never negative: the predicate keeps every row, and only a read that names it
+    // can use these indexes. ProjectionStore must spell the predicates and expressions the same way.
+    yield* sql`
+      CREATE INDEX IF NOT EXISTS orchestration_v2_projection_turn_items_window_ordinal_idx
+      ON orchestration_v2_projection_turn_items(
+        thread_id, ordinal, turn_item_id, run_id, type, status, node_id, inline_work_output
+      )
+      WHERE inline_work_output >= 0
+    `;
+    yield* sql`
+      CREATE INDEX IF NOT EXISTS orchestration_v2_projection_turn_items_fold_run_idx
+      ON orchestration_v2_projection_turn_items(
+        run_id, ordinal, turn_item_id, thread_id, type, status, node_id, parent_item_id,
+        inline_work_output,
+        CASE WHEN type = 'dynamic_tool' AND json_valid(payload_json) THEN json_extract(payload_json, '$.toolName') END,
+        CASE WHEN type = 'command_execution' AND json_valid(payload_json) THEN json_extract(payload_json, '$.input') = 'Preparing workspace' END
+      )
+      WHERE inline_work_output >= 0
+    `;
+  }
+  yield* sql`
+    CREATE INDEX IF NOT EXISTS orchestration_v2_projection_nodes_root_idx
+    ON orchestration_v2_projection_nodes(node_id, root_node_id)
+    WHERE root_node_id IS NOT NULL
+  `;
   // Shell resume groups a sequence range by aggregate. Covering it, without a predicate on
   // the columns stored after the payload, keeps both the query and the first build off
   // payload overflow pages. The first build still reads every event once.
-  const unindexedEvents = yield* sql`
-    SELECT 1 FROM orchestration_events
-    WHERE NOT EXISTS (
-      SELECT 1 FROM sqlite_master
-      WHERE type = 'index' AND name = 'idx_orchestration_events_sequence_aggregate'
-    )
-    LIMIT 1
-  `;
-  if (unindexedEvents.length > 0) {
+  if (indexesEvents) {
     yield* Effect.log("Indexing orchestration events for shell resume; this runs once");
   }
   yield* sql`
     CREATE INDEX IF NOT EXISTS idx_orchestration_events_sequence_aggregate
     ON orchestration_events(sequence, aggregate_kind, stream_id)
   `;
+  if (reportsIndexing) yield* Effect.log(DATABASE_MIGRATIONS_FINISHED_MESSAGE);
 });
 
 const run = Migrator.make({});

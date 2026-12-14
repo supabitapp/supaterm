@@ -2,9 +2,19 @@ import {
   type EnvironmentId,
   type HostPressure,
   HostPressureKind,
-  severeHostPressureKinds,
+  hostPressureWarningKinds,
 } from "@supaterm/contracts";
 import * as Schema from "effect/Schema";
+import { msg } from "gt-i18n";
+
+export function macOSMemoryMessage(
+  memory: NonNullable<HostPressure["macOSMemory"]>,
+  formatBytes: (bytes: number) => string,
+) {
+  return memory.agentBytes === null
+    ? msg("macOS can include local agents and their tools in Supaterm’s memory total.")
+    : msg`Local agents and their tools use about ${{ usage: formatBytes(memory.agentBytes) }}. macOS can include this in Supaterm’s memory total.`;
+}
 
 export const HostPressureDismissal = Schema.Struct({
   environmentId: Schema.String,
@@ -27,14 +37,16 @@ export interface HostPressureTarget {
 const HOUR_MS = 60 * 60 * 1000;
 
 const episodeOf = (pressure: HostPressure, kind: HostPressureKind) =>
-  pressure.severeSince?.[kind] ?? null;
+  kind === "memory" && pressure.macOSMemory
+    ? pressure.macOSMemory.since
+    : (pressure.severeSince?.[kind] ?? null);
 
 export function shownHostPressureKinds(
   dismissals: HostPressureDismissals,
   target: HostPressureTarget,
   now: number,
 ): ReadonlyArray<HostPressureKind> {
-  return severeHostPressureKinds(target.pressure).filter(
+  return hostPressureWarningKinds(target.pressure).filter(
     (kind) =>
       !dismissals.some(
         (dismissal) =>

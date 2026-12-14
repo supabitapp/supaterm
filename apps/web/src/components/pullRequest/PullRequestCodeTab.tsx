@@ -994,7 +994,7 @@ function PullRequestCodeTab({
                   (thread) =>
                     `${thread.id}:${thread.isResolved ? "r" : ""}:${
                       thread.isOutdated ? "o" : ""
-                    }:${thread.comments
+                    }:${thread.commentCount ?? ""}:${thread.nextCommentsCursor ?? ""}:${thread.comments
                       .map(
                         (comment) =>
                           `${comment.id}:${comment.author?.login ?? ""}:${comment.createdAt}:${comment.body}:${(

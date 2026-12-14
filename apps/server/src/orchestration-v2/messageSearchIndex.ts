@@ -35,7 +35,19 @@ const excludedThreadSql = (alias: string) => `
 
 /** Threads eligible for thread search (not archived, deleted, delegated, subagent, side chat, or departed). */
 export const searchableThreadCondition = (sql: SqlClient.SqlClient, alias = "threads") =>
-  sql.literal(`NOT (${excludedThreadSql(alias)})`);
+  sql.literal(`(
+  ${alias}.deleted_at IS NULL
+  AND ${alias}.archived_at IS NULL
+  AND (CASE WHEN json_valid(${alias}.payload_json) THEN json_extract(${alias}.payload_json, '$.lineage.relationshipToParent') END) IS NOT 'subagent'
+  AND (CASE WHEN json_valid(${alias}.payload_json) THEN json_extract(${alias}.payload_json, '$.lineage.sideChat') END) IS NOT 1
+  AND NOT (
+    json_valid(${alias}.payload_json) IS 1
+    AND (
+      json_type(${alias}.payload_json, '$.delegatedFrom') IS 'object'
+      OR json_extract(${alias}.payload_json, '$.handoff.state') IS 'departed'
+    )
+  )
+)`);
 
 /**
  * Finished user or agent messages only, minus attachment placeholders. Notices that agents or the

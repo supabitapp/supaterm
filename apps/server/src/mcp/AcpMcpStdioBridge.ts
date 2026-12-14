@@ -2,6 +2,7 @@
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as Result from "effect/Result";
 import * as Fiber from "effect/Fiber";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
@@ -16,10 +17,16 @@ import {
 
 /** ACP mandates stdio MCP support; HTTP/SSE support varies. */
 
+const JsonRpcError = Schema.Struct({ code: Schema.Number, message: Schema.String });
+
 class AcpMcpBridgeError extends Schema.TaggedError<AcpMcpBridgeError>()("AcpMcpBridgeError", {
   message: Schema.String,
   cause: Schema.optional(Schema.Defect()),
+  /** The JSON-RPC error the server answered with, when it answered. */
+  rpcError: Schema.optional(JsonRpcError),
 }) {}
+
+const decodeRpcError = Schema.decodeUnknownOption(JsonRpcError);
 
 const isAcpMcpBridgeError = Schema.is(AcpMcpBridgeError);
 
@@ -145,8 +152,10 @@ export const mcpToolSession = (
     const responses = yield* send({ jsonrpc: "2.0", id, method, params });
     const envelope = asEnvelope(responses.find((entry) => asEnvelope(entry)?.id === id));
     if (envelope === null || envelope.error !== undefined) {
+      const rpcError = Option.getOrUndefined(decodeRpcError(envelope?.error));
       return yield* new AcpMcpBridgeError({
         message: `Supaterm MCP ${method} failed${envelope?.error === undefined ? "." : `: ${JSON.stringify(envelope.error)}`}`,
+        ...(rpcError === undefined ? {} : { rpcError }),
       });
     }
     return envelope;
@@ -410,14 +419,30 @@ export async function runAcpMcpCliFastPath(
     process.exitCode = 2;
     return;
   }
-  let result = await Effect.runPromise(
-    callAcpMcpTool({
-      endpoint,
-      authorization,
-      tool,
-      arguments: parsed as Record<string, unknown>,
-    }),
+  const outcome = await Effect.runPromise(
+    Effect.result(
+      callAcpMcpTool({
+        endpoint,
+        authorization,
+        tool,
+        arguments: parsed as Record<string, unknown>,
+      }),
+    ),
   );
+  // Agents often pipe or truncate terminal output, so a failure is one line, never a stack.
+  if (Result.isFailure(outcome)) {
+    const { rpcError, message } = outcome.failure;
+    // Effect's MCP server words an unknown or hidden tool exactly this way.
+    const missing = rpcError?.code === -32602 && rpcError.message === `Tool '${tool}' not found`;
+    process.stderr.write(
+      missing
+        ? `acp-mcp-call: Tool '${tool}' not found. This command reaches only Supaterm's own tools; tools of other MCP servers are not served here.\n`
+        : `acp-mcp-call ${tool} failed: ${message.replaceAll(/\s*\n\s*/g, " ")}\n`,
+    );
+    process.exitCode = 1;
+    return;
+  }
+  let result = outcome.success;
   // Terminal callers see both fields, unlike native MCP clients that choose one.
   if (
     typeof result === "object" &&

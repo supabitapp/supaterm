@@ -3,11 +3,14 @@ import {
   type DesktopUpdateState,
   managedUpdatesDenial,
 } from "@supaterm/contracts";
-import { TriangleAlertIcon } from "@supaterm/icons";
+import { CircleArrowUpIcon, TriangleAlertIcon } from "@supaterm/icons";
+import { desktopDownloadPage } from "@supaterm/shared/cliRelease";
+import * as Schema from "effect/Schema";
 import { type ComponentProps, type ReactNode, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { settlePromise, squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
 import { isElectron } from "../../env";
+import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { cn } from "../../lib/utils";
 import { ensureLocalApi } from "../../localApi";
 import { desktopUpdateRestart } from "../../state/desktopUpdateRestart";
@@ -22,6 +25,7 @@ import {
   getDesktopUpdateDownloadedVersion,
   getDesktopUpdateInstallConfirmationMessage,
   isDesktopUpdateButtonDisabled,
+  manualUpdateGuidance,
   resolveDesktopUpdateButtonAction,
   shouldShowArm64IntelBuildWarning,
   shouldToastDesktopUpdateActionResult,
@@ -29,7 +33,14 @@ import {
 import { showDesktopUpdateDownloadedToast } from "../desktopUpdate.toast";
 import { useCheckProviderUpdates } from "../ProviderUpdatesAction";
 import { Alert, AlertDescription, AlertTitle } from "../ui/alert";
-import { Popover, PopoverCreateHandle, PopoverPopup, PopoverTrigger } from "../ui/popover";
+import { Button } from "../ui/button";
+import {
+  Popover,
+  PopoverCreateHandle,
+  PopoverPopup,
+  PopoverTitle,
+  PopoverTrigger,
+} from "../ui/popover";
 import { SidebarMenuItem } from "../ui/sidebar";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import {
@@ -167,6 +178,56 @@ export async function installLocalUpdate(
     );
     return false;
   }
+}
+
+function ManualUpdateNotice({
+  version,
+  channel,
+}: {
+  version: string;
+  channel: DesktopUpdateState["channel"];
+}) {
+  const gt = useGT();
+  const messages = useMessages();
+  const [dismissed, dismiss] = useLocalStorage(
+    "supaterm:dismissed-manual-update",
+    "",
+    Schema.String,
+  );
+  if (dismissed === version) return null;
+  const title = gt`Update ${{ version }} available`;
+  return (
+    <SidebarMenuItem data-sidebar-update="" className="shrink-0">
+      <Popover>
+        <PopoverTrigger
+          render={
+            <Button
+              variant="warning-outline"
+              size="icon-sm-pill"
+              aria-label={gt`Manual update required`}
+            />
+          }
+        >
+          <CircleArrowUpIcon />
+        </PopoverTrigger>
+        <PopoverPopup side="top" align="end" width="md">
+          <PopoverTitle>{title}</PopoverTitle>
+          <p className="mt-2 text-sm text-muted-foreground">{messages(manualUpdateGuidance)}</p>
+          <div className="mt-3 flex justify-end gap-2">
+            <Button size="sm" variant="ghost" onClick={() => dismiss(version)}>
+              <T>Dismiss</T>
+            </Button>
+            <Button
+              size="sm"
+              onClick={() => void ensureLocalApi().shell.openExternal(desktopDownloadPage(channel))}
+            >
+              <T>Open downloads</T>
+            </Button>
+          </div>
+        </PopoverPopup>
+      </Popover>
+    </SidebarMenuItem>
+  );
 }
 
 export function SidebarUpdatePill() {
@@ -324,6 +385,8 @@ function SidebarUpdateControl() {
     setIsActionPending(false);
   };
 
+  const manualVersion =
+    state?.status === "manual" && !localUpdatesDenied ? state.availableVersion : null;
   const confirmDialog = (
     <UpdateEverythingDialog
       open={isConfirmingEverything}
@@ -332,6 +395,11 @@ function SidebarUpdateControl() {
       serversOnly={localUpdateVersion === null}
       providerCount={everything.providerCount}
       rows={everything.rows}
+      notes={
+        manualVersion
+          ? [gt`Update Supaterm to ${{ version: manualVersion }} manually on this machine.`]
+          : []
+      }
       restarts={everything.restarts}
       checking={isCheckingProviders}
       onConfirm={() => void runEverything()}
@@ -356,7 +424,10 @@ function SidebarUpdateControl() {
             ? { status: "downloading", percent: state.downloadPercent }
             : { status: "waiting" };
       return (
-        <SidebarMenuItem className="@container/sidebar-update flex min-w-8 flex-1">
+        <SidebarMenuItem
+          data-sidebar-update=""
+          className="@container/sidebar-update flex min-w-8 flex-1"
+        >
           <SidebarUpdateCapsule
             run={run}
             current={everything.machines}
@@ -429,7 +500,7 @@ function SidebarUpdateControl() {
     );
 
     return (
-      <SidebarMenuItem className="shrink-0">
+      <SidebarMenuItem data-sidebar-update="" className="shrink-0">
         <Popover
           handle={releaseNotesPopoverHandle}
           open={releaseNotesOpen && showReleaseNotesPopover}
@@ -496,6 +567,9 @@ function SidebarUpdateControl() {
 
   return (
     <>
+      {manualVersion && state && !run ? (
+        <ManualUpdateNotice version={manualVersion} channel={state.channel} />
+      ) : null}
       {renderControl()}
       {confirmDialog}
     </>

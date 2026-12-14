@@ -39,7 +39,7 @@ export function LabsSettingsPanel() {
               serverScoped
               {...searchableSetting("thread-groups")}
               settingKeys={["threadGroupsEnabled"]}
-              description={gt`Group sidebar threads across projects and machines. Agents on enabled machines can view and edit groups. Turning this off hides groups without deleting them.`}
+              description={gt`Group sidebar threads across projects and machines. Right-click a thread and choose Add to group or Move to group; forks and agent-started threads join automatically. Agents on enabled machines can view and edit groups. Turning this off hides groups without deleting them.`}
               control={
                 <ScopedSwitch
                   settingKeys={["threadGroupsEnabled"]}

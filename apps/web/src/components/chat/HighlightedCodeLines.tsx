@@ -39,10 +39,14 @@ export function HighlightedCodeLines({ root }: { root: HighlightedDocument }) {
     cloneElement(
       elementShell(code),
       undefined,
-      withOccurrenceKeys(code.children, (node) => node.type).map(({ item: node, key }) => (
-        // A line's position is stable as tokens and new lines are appended.
-        <HighlightedLine key={key} node={node} />
-      )),
+      withOccurrenceKeys(code.children, (node) => node.type).map(({ item: node, key }) =>
+        node.type === "text" ? (
+          node.value
+        ) : (
+          // A line's position is stable as tokens and new lines are appended.
+          <HighlightedLine key={key} node={node} />
+        ),
+      ),
     ),
   );
 }

@@ -1,3 +1,5 @@
+import { isElementOfAnyWindow } from "~/lib/ownerWindow";
+
 interface Point {
   readonly node: Node;
   readonly offset: number;
@@ -34,7 +36,7 @@ function sameRange(a: StaticRange | undefined, b: StaticRange | undefined) {
 }
 
 function rowOf(node: Node) {
-  const element = node instanceof Element ? node : node.parentElement;
+  const element = isElementOfAnyWindow(node) ? node : node.parentElement;
   return element?.closest<HTMLElement>("[data-line]") ?? null;
 }
 
@@ -284,9 +286,8 @@ export class SourceSelection {
     this.#pressed = false;
     this.#clicking = false;
     if (this.#ends?.anchor === 0 && this.#ends.focus === text.length) {
-      const range = root.ownerDocument
-        .getSelection()
-        ?.getComposedRanges({ shadowRoots: [root] })[0];
+      const selection = root.ownerDocument.getSelection();
+      const range = selection?.getComposedRanges({ shadowRoots: [root] })[0];
       // Redrawing Select All's range here would cancel the click that clears it.
       if (range && !rowOf(range.startContainer) && !rowOf(range.endContainer)) return;
     }

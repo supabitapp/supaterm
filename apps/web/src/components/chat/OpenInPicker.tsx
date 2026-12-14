@@ -144,7 +144,7 @@ export const OpenInPicker = memo(function OpenInPicker({
         editor,
         position: {},
         ...(fileManagerAction === "reveal" && editor === "file-manager"
-          ? { reveal: true, acceptRevealTargetMissing: true }
+          ? { reveal: true, acceptRevealTargetMissing: true, acceptNoDesktopSession: true }
           : {}),
       },
     });

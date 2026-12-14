@@ -805,8 +805,7 @@ describe("ThreadPullRequestServiceV2 reads", () => {
             Queue.offer(reads, options).pipe(
               Effect.as({
                 snapshotSequence: 1,
-                // The fake honors openOnly like the store does.
-                threads: options.openOnly ? [] : [done],
+                threads: options.done === "none" ? [] : [done],
               }),
             ),
         }),
@@ -835,10 +834,10 @@ describe("ThreadPullRequestServiceV2 reads", () => {
         yield* service.start();
         yield* Deferred.succeed(activation, undefined);
         // Backfill finds the done branch thread and must read it again.
-        expect(yield* Queue.take(reads)).toEqual({ listedOnly: true, openOnly: false });
+        expect(yield* Queue.take(reads)).toEqual({ listedOnly: true, done: { recent: 64 } });
         yield* service.drain;
         yield* TestClock.adjust("1 minute");
-        expect(yield* Queue.take(reads)).toEqual({ listedOnly: true, openOnly: true });
+        expect(yield* Queue.take(reads)).toEqual({ listedOnly: true, done: "none" });
         yield* service.drain;
       }).pipe(Effect.provide(layerDependencies));
     }),

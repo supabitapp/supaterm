@@ -79,7 +79,7 @@ import { SwipeableScrollGateProvider, useSwipeableScrollGate } from "../home/thr
 import { usePendingTaskListActions } from "../home/usePendingTaskListActions";
 import { useThreadListActions } from "../home/useThreadListActions";
 import { useFabScroll } from "../home/FabScrollContext";
-import { useThreadRowLayout } from "./thread-row-layout";
+import { useThreadRowLayout, useThreadSwipes } from "./thread-row-layout";
 import { useWorkspaceTabs } from "../layout/workspace/WorkspaceTabsContext";
 import {
   ThreadListV2PendingRow,
@@ -147,6 +147,7 @@ export function ThreadNavigationSidebar(props: ThreadNavigationSidebarProps) {
 
 function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
   const rowLayout = useThreadRowLayout();
+  const threadSwipes = useThreadSwipes();
   const messages = useMessages();
   const resolveMessage = useMessages();
   const gt = useGT();
@@ -349,6 +350,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     items: listItems,
     contentOnlyThreadKeys,
     olderDoneShelf,
+    olderDoneFailed,
   } = useThreadListV2({
     grouping: options.threadGrouping,
     groupingProjects: projectScopes.map((scope) => ({
@@ -480,6 +482,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     rowPermissionsByEnvironmentId,
     threadSearchMatchByKey,
     rowLayout,
+    threadSwipes,
     listedThreadGroups,
   };
   useThreadJumpShortcuts(listItems, handleSelectThread, props.onOpenPendingTask);
@@ -537,6 +540,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
           rowPermissionsByEnvironmentId.get(thread.environmentId) ?? DEFAULT_THREAD_ROW_PERMISSIONS;
         return (
           <ThreadListV2Row
+            threadSwipes={threadSwipes}
             rowLayout={rowLayout}
             selectionMode={selectionMode}
             multiSelected={selectedThreadKeys.has(threadKey)}
@@ -706,7 +710,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
             pane="sidebar"
             hiddenCount={item.hiddenCount}
             {...(item.state === undefined ? {} : { state: item.state })}
-            onPress={() => showMoreOlderDone(olderDoneShelf, showMoreDone)}
+            onPress={() => showMoreOlderDone(olderDoneShelf, olderDoneFailed, showMoreDone)}
           />
         );
     }

@@ -3,6 +3,7 @@
   "ee478f4526b4ca8f": "Hilo",
   "e059497cb4d3306a": ["Hilo en ", ["machine"]],
   "921d084f1108785b": "Máquina",
+  "d168aa43f84324d6": "Comprobar el proyecto y la rama base",
   "246f4ced8ab2303e": "Obtener la rama base",
   "3086508951da85a5": "Hacer checkout de archivos",
   "fcf990eb937638a9": "Inicializar submódulos",
@@ -141,6 +142,12 @@
   "883d489d2c10e9c0": ["Aceptado para ", ["machine"]],
   "9438f05ee269d191": "Rechazado",
   "d507ee6caf81d7fd": "Cerrado",
+  "aeb534381710c3bd": "macOS puede incluir los agentes locales y sus herramientas en el total de memoria de Supaterm.",
+  "dcc2836366ce75b2": [
+    "Los agentes locales y sus herramientas usan unos ",
+    ["usage"],
+    ". macOS puede incluirlo en el total de memoria de Supaterm."
+  ],
   "cd1f04ec5213bc69": ["cerró esta issue como ", ["reason"]],
   "37e7b53aa3d58048": "cerró esta issue",
   "1dde5015333c008e": "reabrió esta issue",
@@ -378,6 +385,7 @@
   "e904762129dd1de6": ["Usa ", ["max"], " caracteres como máximo."],
   "171d2bd28d10fcc1": "Ya existe una vista con este nombre.",
   "f579612d13287e2d": "Los secretos quedan fuera del historial del chat y se eliminan automáticamente",
+  "e2e8254c030c566c": "Oculto para el agente",
   "a5d0450a81e31cfa": "Pega el secreto",
   "687b176a91ba30f6": "Enviada",
   "3bfdc6b8918cd7d6": "Caducada",
@@ -3127,6 +3135,7 @@
       }
     ]
   ],
+  "cb0cedce492117a7": "En caché",
   "9549028c19657d3b": "Flujo de trabajo",
   "8d8b53f61fcb4f53": [
     [
@@ -5516,6 +5525,39 @@
   "39adbae8d6cc5a6e": ["en ", ["duration"]],
   "ef8e07afd76da1f0": ["↻ ", ["duration"]],
   "cae675e4fe1f0bae": ["se restablece en ", ["duration"]],
+  "b6ce3d3b43671157": "Cuenta",
+  "b3f11f03195b5d6b": "Semanal",
+  "e55b6868eba798d4": "Sesión",
+  "9cdef6d684681d39": "Mensual",
+  "bc16681dd895f297": [["ready"], " de ", ["total"], " disponibles ahora"],
+  "1d3c43da6f19c73b": "Actualizar datos",
+  "e3850871b1b234e2": "Lectura incompleta",
+  "fc18083961f52b71": "Algunos modelos disponibles",
+  "2b6ecc8373491465": ["Límite de ", ["limit"], " alcanzado"],
+  "9977241166f6d901": "Disponible ahora",
+  "8d5e528dbc9f8bd6": [["percent"], " % bloqueado"],
+  "0f31682a17c49180": [["used"], " % usado"],
+  "b7d2b3e87fd73e81": ["Queda un ", ["remaining"], "%"],
+  "6fbe3421e2527dd8": "Hora de reinicio desconocida",
+  "c869bd16674a6906": [["ready"], " disponibles · ", ["blocked"], " bloqueadas"],
+  "c56ece1ac6850be6": [["current"], " de ", ["accounts"], " con datos"],
+  "ee67c737bd70c2ea": [["ready"], "/", ["accounts"], " disponibles"],
+  "c89b3fb569acc63f": [["current"], " de ", ["accounts"], " al día"],
+  "d6139ba34dc6f626": [["percent"], " % disponible"],
+  "ccef55b7b4072319": [["amount"], " de ", ["capacity"], " cuentas ", ["plan"], " equivalentes"],
+  "de16fd676666f667": [["amount"], "× la cuota de una cuenta"],
+  "306dd5e42c1a131d": "Ponderado por plan",
+  "3072c40642c7d8b0": [["current"], "/", ["accounts"], " al día"],
+  "97c571f70aed6998": "Última lectura",
+  "0f0acb687c7477c6": ["Se desbloquea ", ["time"]],
+  "5fa0a44d11531c75": "Hora de desbloqueo desconocida",
+  "4bf6211e5871f29b": ["Se repone ", ["time"]],
+  "6bbf019322d4310a": "Límite de 0 $",
+  "bb6aa9672acc773d": "Reinicio más tarde de lo habitual",
+  "864a3c4e018e6a72": "Queda poco",
+  "ee52e0a89639448b": "Consumo excesivo",
+  "5cbeab7bc06cd98b": "Se desbloquea",
+  "9119efe941b9fc8c": "Bloqueada",
   "ac9e99c8bf9bd46e": "Sistema",
   "57b9b005b24f55c5": "Texto sin formato",
   "d09775b3946ffc98": "Assembly",
@@ -6152,7 +6194,6 @@
   "518bcedca1107e81": "Fijar proyecto",
   "48ac658eee08010e": "Ajustes del proyecto",
   "7bb1f03cc97c271a": "No se pudo añadir el proyecto",
-  "49bebc42afdc9546": "El nombre de esta carpeta termina con un espacio en blanco, que las rutas de proyecto no pueden conservar. Cambia el nombre de la carpeta y vuelve a seleccionarla.",
   "26e917e1e9996511": "Las rutas de estilo Windows solo son compatibles en Windows.",
   "2f2d2f8df1924538": "Las rutas relativas requieren un proyecto activo.",
   "d147f1131d17866e": "No se pudo desarchivar el proyecto",
@@ -6186,6 +6227,7 @@
   "e830dd7964291ac8": "Actualiza el servidor para activarla.",
   "e42d269c5e4530d6": "No se puede ejecutar el comando",
   "e0e454ea066773e1": "Se produjo un error inesperado.",
+  "49bebc42afdc9546": "El nombre de esta carpeta termina con un espacio en blanco, que las rutas de proyecto no pueden conservar. Cambia el nombre de la carpeta y vuelve a seleccionarla.",
   "58dcadb35e8e5fce": "Elige una carpeta en el equipo del hilo.",
   "cf90179b9f9ca510": "No se pudo añadir el proyecto de WSL",
   "8d2f1c8737f1706f": "Inicia el backend de WSL correspondiente y vuelve a elegir la carpeta.",
@@ -6267,7 +6309,6 @@
   "f923e3ed6cf7fd31": "Posponer hilo",
   "f4ecc5ed11eeb789": "Marcar hilo como no leído",
   "1c5a19e8bf7d174d": "Copiar ruta del espacio de trabajo",
-  "646a8bc95b317f8c": "Copiar hilo",
   "90b4f7b247511d54": "Copiar ID del hilo",
   "db54c53b467c8bd7": "Eliminar hilo",
   "6443f220f6574402": ["Vista previa de ", ["path"]],
@@ -7270,29 +7311,6 @@
   "84fa7d3765db7e84": "Aún no hay hilos",
   "21827046383a713a": "No se pudo iniciar",
   "01f600974c316189": "Pendiente",
-  "57f6a7a84e965183": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " solicitud lleva"],
-        "other": [["count"], " solicitudes llevan"]
-      }
-    ],
-    " esperando más de ",
-    ["thresholdSeconds"],
-    " s."
-  ],
-  "f9bc0acb1ca61d7a": "Ocultar solicitudes",
-  "6e31427d97fded16": "Mostrar solicitudes",
-  "c53fad41bd81565b": "Algunas solicitudes van lentas",
-  "66a2c5194e53910c": [
-    "Iniciado ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "d1b8dfbb0e55b996": "Redimensionar terminales",
   "4f55be1fe16f685e": "Está en otra máquina, así que el agente de esta máquina no puede leerlo. Quítalo o vuelve a cambiar para enviar.",
   "287aa63eb28478c2": "El hilo ya no está disponible",
@@ -7353,6 +7371,40 @@
       {
         "one": [["count"], " incidencia vinculada"],
         "other": [["count"], " incidencias vinculadas"]
+      }
+    ]
+  ],
+  "0c48e9d021669ff5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " ",
+          [
+            "term",
+            "select",
+            {
+              "cr": "solicitud de cambios",
+              "mr": "merge request",
+              "other": "pull request"
+            }
+          ]
+        ],
+        "other": [
+          ["count"],
+          " ",
+          [
+            "term",
+            "select",
+            {
+              "cr": "solicitudes de cambios",
+              "mr": "merge requests",
+              "other": "pull requests"
+            }
+          ]
+        ]
       }
     ]
   ],
@@ -7696,8 +7748,7 @@
     },
     " más en Elementos vinculados"
   ],
-  "56f37ff8ca568059": "pila",
-  "6831e9a46cbd8939": "cadena",
+  "4d6f7abb7c73b034": "Pila",
   "3326a14ee3ac5341": "Añadir al chat",
   "54346cbaeca965aa": "Copiar",
   "e210444d674a40d1": "Pegar",
@@ -7839,6 +7890,7 @@
   "2e3a86638144f72e": "Este Mac tiene Apple Silicon, pero Supaterm sigue ejecutando la versión para Intel con Rosetta. Descarga la actualización disponible para cambiar a la versión nativa para Apple Silicon.",
   "d3a9921b7014fc68": "Este Mac tiene Apple Silicon, pero Supaterm sigue ejecutando la versión para Intel con Rosetta. Reinicia para instalar la versión para Apple Silicon descargada.",
   "e62d56e050869064": "Este Mac tiene Apple Silicon, pero Supaterm sigue ejecutando la versión para Intel con Rosetta. La próxima actualización de la app la sustituirá por la versión nativa para Apple Silicon.",
+  "50423d47fe8e463f": "Esta copia no puede instalar actualizaciones. Ejecuta la AppImage directamente o instala el paquete .deb en Ubuntu o Debian.",
   "58403ab5a809153d": [
     "No se aplicó la actualización ",
     ["version"],
@@ -7857,6 +7909,7 @@
     " descargada. Haz clic para reiniciar e instalar."
   ],
   "048f1619c9b7a71d": "Falló la actualización",
+  "c38ec1ad5100c82e": "Se requiere una actualización manual",
   "b80079f025b79057": [
     "Esta compilación ",
     ["build"],
@@ -7934,7 +7987,6 @@
   "b342eb56e62beedd": "Según los ajustes",
   "9c65636f7c7e7e69": "Nunca",
   "53f81ff92ff07943": "ID del hilo",
-  "5d17cc8341b19ee1": "Enlace del hilo",
   "f9849d33b5718e2e": "Desfijar",
   "1d0c0c1419decff5": "Fijar",
   "7e902de2e09b5afc": "Reactivar",
@@ -7954,6 +8006,8 @@
   "4e4aef4304d3d46b": "Volver a la ventana principal",
   "fdce7a834dd0dc4e": "Abrir en ventana independiente",
   "73b1134b02efda15": "Continuar en otra máquina…",
+  "3e8600bbd366d3b6": "Copiar enlace",
+  "dbffeb94bb6f66bb": "Copiar otros",
   "232e5d23fb153493": "Archivar",
   "3929694003d683ca": "Eliminar…",
   "22cdd22bba830acc": "Eliminar",
@@ -8420,6 +8474,7 @@
   ],
   "4bb536911ff6387f": "La API del portapapeles no está disponible al copiar el hilo.",
   "c9a0425e19eb9812": "No se pudo copiar el hilo al portapapeles.",
+  "646a8bc95b317f8c": "Copiar hilo",
   "48bc18e9f974edac": "La API del portapapeles no está disponible al copiar la ruta del archivo.",
   "368555ae3a707e23": "No se pudo copiar la ruta del archivo al portapapeles.",
   "11e0375b8134ab22": "Ruta de archivo copiada",
@@ -9395,12 +9450,12 @@
   "51e0f242bd644054": "Vista previa ampliada del vídeo",
   "3ec8b826fe5d5456": "Vista previa ampliada de la imagen",
   "d9a3a57899d29e65": "Cancelar dibujo",
+  "5e042a9c692125e7": "Elemento anterior",
+  "99a118d99dd0626c": "Dibujar en la imagen",
   "10f12314e3757c24": "Cerrar la vista previa del vídeo",
   "1b151e9e571d226f": "Cerrar la vista previa de la imagen",
-  "5e042a9c692125e7": "Elemento anterior",
   "ee904ce2d9eb12e8": "No se pudo cargar esta imagen.",
   "66641d0669ac2b37": "Imagen no disponible. Puede que el archivo se haya movido o eliminado.",
-  "99a118d99dd0626c": "Dibujar en la imagen",
   "2b36dc7c5be8ad4e": "Elemento siguiente",
   "49e543f73bb88d18": "Vuelve a conectarte a este entorno y abre de nuevo el contenido.",
   "7a8be2a02eeeb420": ["Vista previa ampliada de ", ["title"]],
@@ -9436,9 +9491,9 @@
   "f857fb59247dda45": "¿Mover este hilo a otra máquina?",
   "1ad453f8658db1fe": "Se mueve con su conversación y su código, incluidos los cambios sin confirmar. Esta copia pasa a ser de solo lectura.",
   "6b2743e5e1d65c18": "Solo quien pueda ejecutar agentes en esta máquina puede moverlo o rechazarlo.",
-  "21d0ab2cb7685f9c": "Ahora no",
   "599ad83173ef7607": "Mover",
   "8d565e4ae2a09706": "Vincular y mover",
+  "21d0ab2cb7685f9c": "Ahora no",
   "4d911e24475cfdc2": "Abrir en panel",
   "5ccfc760cd68a2d6": "Abrir a pantalla completa",
   "2fe2e8bfed08e676": "Página no disponible",
@@ -10113,11 +10168,14 @@
   "3ec2ebf930703fe7": "Uso",
   "0424f7ef1bbd30f8": "Límites",
   "15166c1be00d83be": "No disponible",
+  "1d28859f957f9a4b": "Usado",
+  "b542cf2e60ab1a0a": "Restante",
+  "95937b8d260b6a03": ["Queda un ", ["timeLeft"], "% de la ventana"],
   "faee49a94a7f52f7": ["Se restablece en ", ["duration"], " · ", ["time"]],
+  "ce5c14971ba74aae": [["label"], ": ", ["used"], " % usado"],
   "b2623d5adf5b4887": [["label"], ": ", ["left"], " % restante"],
   "4dd4656ecbf1e048": "Configurar",
   "fb9a968239b0bfc2": [["label"], ": ", ["value"]],
-  "97e259062514b692": [["left"], " % restante"],
   "378baf0052fef265": [
     ["free"],
     " libres en ",
@@ -12560,6 +12618,7 @@
     ]
   ],
   "e91952ce5869d80c": "ahora",
+  "3ea437f214bc0c1d": "Volver",
   "216ab7514aea1d61": "Empezar sin agente",
   "e03add8acd45a9c0": "Te damos la bienvenida a Supaterm",
   "f77d000c0710f066": "Activar",
@@ -12672,12 +12731,12 @@
     },
     "."
   ],
+  "5a299e9ff54e8d8a": "Descargar Supaterm para iOS o Android",
   "37594e7aadec2c39": "Teléfono",
   "fec4686ef4f76ed7": "Ocultar configuración del teléfono",
   "ee5ea2a473b25b0c": "Configurar teléfono",
-  "5a299e9ff54e8d8a": "Descargar Supaterm para iOS o Android",
   "dec8a9bdf3bcd653": "Conecta tu teléfono",
-  "fc62301bc47fb926": "Elige a qué puede acceder tu teléfono y enlázalo desde la app.",
+  "cdcdc54a444a3636": "Escanéalo con la cámara del teléfono.",
   "e7043f1f630e7b9c": [
     "Para enlazarlo directamente, añade un dispositivo en ",
     {
@@ -12687,6 +12746,7 @@
     },
     "."
   ],
+  "fc62301bc47fb926": "Elige a qué puede acceder tu teléfono y enlázalo desde la app.",
   "7f5a37821edc1814": "Permitido",
   "86a2917f997a6e61": "Permitir",
   "7293917d0331ceb3": "No se pudieron comprobar los permisos. Lo volveremos a intentar automáticamente.",
@@ -12871,8 +12931,18 @@
   "ec4bf0bce12d6b9c": "Vinculando...",
   "3e42814d5a07cf27": "Vincular",
   "a4c17fd463f82866": "No se pudo vincular la pull request.",
+  "d623762e04508b76": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " quiere fusionar en ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
   "2fa87a620c5db1e0": "Vincular pull request",
-  "49c4ec00e1d9271b": "Adjunta una pull request a este hilo por su URL, o por su número para el repositorio de este hilo.",
   "7cbc47dbf1db8280": "Vuelve a conectar para eliminar esta rama",
   "3e9fb9975ff69652": "Las ramas locales y los worktrees no cambian",
   "c2e811b93797242e": [["branch"], " en ", ["repository"]],
@@ -13987,6 +14057,12 @@
   "5b111d965d62ac52": "No se pudo leer quién tiene acceso.",
   "6f3a7b3922cc79e5": "Ya se ha pedido",
   "7a6c6454fbc23d68": "equipo",
+  "f123603fdca4349c": "Comprobaciones con fallos",
+  "f73f0112ae73e143": "Tu revisión",
+  "a96d64f451f486ff": "Comprobaciones en curso",
+  "c4da46c1c7f9360f": "Revisión requerida",
+  "8bab2d861adc005b": "Lista para fusionar",
+  "6b283ade3bc91978": "Comprobaciones superadas",
   "3625557b4fc8ba68": "Coincide en la descripción",
   "ad822604a0059e71": "coincide en la descripción",
   "e11c623ba869d152": "No hay ningún método de fusión disponible para este repositorio.",
@@ -14619,24 +14695,33 @@
   "4b45e056cfaefaf6": "Descartar del hilo",
   "5f029a6440de2840": "Elementos vinculados no disponibles",
   "f4c3f09d10b451b3": "El entorno del hilo no está disponible.",
-  "7079fde621bea037": [
+  "d2645d42c8609ac7": [
     [
-      "openCount",
+      "count",
       "plural",
       {
-        "one": [["openCount"], " abierta"],
-        "other": [["openCount"], " abiertas"]
-      }
-    ],
-    " · ",
-    [
-      "linkCount",
-      "plural",
-      {
-        "one": [["linkCount"], " vinculada"],
-        "other": [["linkCount"], " vinculadas"]
+        "one": [["count"], " vinculada"],
+        "other": [["count"], " vinculadas"]
       }
     ]
+  ],
+  "5b244ccb8a5d771e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " abierta"],
+        "other": [["count"], " abiertas"]
+      }
+    ]
+  ],
+  "a3d03da7c8b9912e": [
+    "vinculada",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
   ],
   "106c1bf3308a8c33": "Siguiendo: el agente se activa cuando terminan las comprobaciones, alguien comenta o la rama tiene conflictos",
   "15a560968264b0ed": "Abrir",
@@ -14741,7 +14826,6 @@
   "98be166fe2e1ff75": ["Abrir #", ["number"], " en el host"],
   "90affb45e8855742": ["Abrir en ", ["host"]],
   "47db1fcf14de6668": ["Abrir #", ["number"], " en ", ["host"]],
-  "3e8600bbd366d3b6": "Copiar enlace",
   "9ea1811a9af08b11": ["Copiar enlace a #", ["number"]],
   "a7627a7b47e93560": "Mostrar pull requests vinculadas",
   "6a3ad942ccef649c": "No se pudo copiar el enlace",
@@ -15845,6 +15929,7 @@
   "34cbc4ca3aa31a68": "Consulta hilos, archivos y la salida del terminal.",
   "8bc550a549d7912e": "Personalizado",
   "27603c3f5f08323e": "Elige los permisos uno por uno.",
+  "cc7051b736a22300": "Se limita a los permisos que puedes compartir.",
   "c2541739bcdad017": "No se pudo crear la invitación",
   "cf7f4798446f0996": "Vuelve a intentar crear el enlace.",
   "7a561a33e7334fdb": "p. ej., iPad del salón",
@@ -15856,7 +15941,6 @@
   "aa2ce9df34ac4c58": "Nombre del dispositivo",
   "da68ae5e6fe316bf": "Opcional",
   "0a4a5f8a8c69561a": "Guía de notificaciones móviles",
-  "cc7051b736a22300": "Se limita a los permisos que puedes compartir.",
   "004c34bbb5234882": "Los comandos de terminal pueden leer o modificar archivos según los permisos de la cuenta del servidor.",
   "5e677bf30a2e021a": "Selecciona al menos un permiso para continuar.",
   "1913bfa09c75e8a6": "Este dispositivo también puede conceder o revocar el acceso a otros dispositivos.",
@@ -16825,7 +16909,7 @@
   "e56a8d51219efaa0": "Ningún atajo de teclado coincide con tu búsqueda.",
   "efeecf1a7af9dd5a": "Aquí no hay funciones experimentales disponibles.",
   "9d32746c0e493ffb": "Beta",
-  "cfa88dc8d476eccc": "Agrupa hilos de distintos proyectos y máquinas en la barra lateral. Los agentes de las máquinas con esta opción activada pueden ver y editar grupos. Al desactivarla, los grupos se ocultan sin borrarse.",
+  "f033c7b30f841d28": "Agrupa los hilos de la barra lateral entre proyectos y máquinas. Haz clic derecho en un hilo y elige Añadir a un grupo o Mover a un grupo; las bifurcaciones y los hilos iniciados por agentes se unen automáticamente. Los agentes de las máquinas activadas pueden ver y editar los grupos. Al desactivarlo, los grupos se ocultan sin eliminarse.",
   "2f50aa20dc2b1bf0": "Grupos de hilos",
   "bfe8496c33b2169d": "Compactación en segundo plano",
   "4d8fc9313e363b2d": "Abre un hilo en su propia ventana desde el menú de su título o con clic derecho.",
@@ -17038,7 +17122,6 @@
   "9c44d877725e13a7": "Conéctate a tu servidor desde el teléfono o la tableta.",
   "f3b829fee8e9a00f": "Enlace de TestFlight",
   "3b3b4b83b7d357b3": "iPhone y iPad",
-  "cdcdc54a444a3636": "Escanéalo con la cámara del teléfono.",
   "3404fadb88670067": "Abrir TestFlight",
   "41e33ca53d81b4af": "Alertas del sistema cuando un hilo termina, falla o te necesita. Solo en este dispositivo.",
   "8f3543ce0f2efc8f": "Las notificaciones requieren un navegador compatible con HTTPS, o la app de escritorio. Solo sonido sigue disponible.",
@@ -17768,9 +17851,7 @@
   "e42fd25c651cf773": "Desactivado",
   "8d60a0a27c146cab": "Inactivo",
   "2cca418a60f63106": "Activo",
-  "e55b6868eba798d4": "Sesión",
   "b0e31fd17b86d6cb": "Suspendida",
-  "9119efe941b9fc8c": "Bloqueada",
   "70088606cb5fb2ec": "Desbloqueada",
   "96a9ccd6e9470b62": "Térmico",
   "ce00692a2d8e4fd6": "Monitor de procesos nativo",
@@ -18212,7 +18293,7 @@
   "376f903ba19189aa": "Escribe los títulos de los hilos y otros textos generados.",
   "847e59265b417310": "modelo de generación de texto",
   "05747a6c1e5a21d8": "No se guardó el modelo de generación de texto",
-  "1fdf38562bbcf86e": "Muestra un mensaje siguiente previsto en el cuadro de mensaje vacío tras un turno de Claude o Codex. Tab lo usa. Cada uno es una solicitud extra en caché de tu plan. Requiere Codex 0.165+. Los hilos de Claude se actualizan al reiniciar.",
+  "8c876bf61f962449": "Muestra un mensaje siguiente previsto en el cuadro de mensaje vacío tras un turno, en los proveedores que lo admiten. Tab lo usa en la web y el escritorio, y Espacio en el móvil. Cada uno es una solicitud extra en caché de tu plan. Los hilos abiertos pueden necesitar reiniciarse para aplicar un cambio.",
   "ddb4bb20c35a84d8": "sugerencia del siguiente prompt",
   "ab8c13ed56c1c28b": "Sugerir el siguiente prompt",
   "d3cb8c2e53aa7680": "streaming de respuestas",
@@ -18233,6 +18314,7 @@
   ],
   "797e1de9bb2deae5": "Consulta tus agentes e importa proyectos.",
   "4caaafb5bd6e5556": "Legal",
+  "bfd4ecb7c3b3287e": "Abrir descargas",
   "e39a57514be028e9": "Revisar",
   "7c0512387c3a42ea": "Estable",
   "3476687eaa175b32": "Nightly",
@@ -19465,6 +19547,7 @@
   "12036a935185b94f": "Conecta un entorno para guardar este ajuste.",
   "a13bf104e9658b64": "Conecta los checkouts seleccionados, o actualiza sus entornos, para restablecer esta anulación.",
   "ccbf9b85953438d9": "Conecta los entornos para restablecer estas anulaciones.",
+  "c90e3d4ac8c37b23": "Este ajuste ya no existe en la versión de Supaterm que ejecuta este entorno.",
   "bb07d11abf370eed": "Detalles de la política en segundo plano",
   "5cdfc3d74a249263": "anulación",
   "e84e6c201ab89df1": "Restablecer al valor heredado",
@@ -19550,7 +19633,7 @@
   "6f260bda07e34519": "cuadro mensaje compositor texto enriquecido tiptap negrita cursiva markdown con estilo wysiwyg",
   "299583213d216715": "redimensionar escalar reducir 2000px original resolución completa foto captura subir editor",
   "eb25c2618dd8a4f0": "beta compactar compactación contexto ventana de contexto resumir pausa codex claude pi",
-  "cb6e8342b756a092": "beta grupo hilos relacionados barra lateral máquinas",
+  "29bff69eea67fa90": "beta grupo hilos relacionados barra lateral máquinas añadir a un grupo mover a un grupo organizar proyectos bifurcaciones group",
   "a9a30551ce8c448f": "Hosts de dispositivos Simlock",
   "f64cfb78d6194173": "beta alfa simlock callstack simulador emulador ios android grupo préstamo gateway",
   "0419a86dcbff1088": "beta popout emergente separar flotante independiente hilo ventana",
@@ -19821,7 +19904,6 @@
   "975137f883225ea8": "Solo se pueden añadir carpetas como proyectos",
   "b1334089f58d4000": "Suelta archivos en un hilo para adjuntarlos.",
   "ba96aa0a018ba351": "Suelta carpetas para añadir proyectos",
-  "48fd5559566d388a": "Descartar aviso",
   "8331636ba4228be0": [["agent"], " (compartido)"],
   "c153f5c952ec25fd": [["count"], " máquinas necesitan atención"],
   "dbf65348c52b51c2": [["count"], " máquinas tienen poca memoria"],
@@ -19872,6 +19954,16 @@
     ]
   ],
   "0d3c18666db35887": ["Acciones del grupo ", ["name"]],
+  "9440a93941cd8f94": "Preparando",
+  "9d97a7f9e1151ede": "Objetivo",
+  "a64bf8a49e0b84ca": "Trabajando",
+  "9842880493c5d4b3": "Esperando",
+  "4e36ecfa529e06a6": "Aprobación",
+  "853f8ef3cf7eddc8": "Respuesta",
+  "4e2cda7e59c8b279": "Limitado",
+  "f2c2d92538d121a6": "Falló",
+  "615d2fdc0a93bb24": "Reactivado",
+  "0a5ad5a705e64c32": "Listo",
   "fff4e0dabbb7668d": "Nuevo hilo en el grupo",
   "e63f39d2dec63ede": "Desfijar grupo",
   "9f574222c0dc9b59": "Fijar grupo",
@@ -19908,16 +20000,6 @@
   ],
   "5b43574dce682f85": "Se produjo un error",
   "4cd18eebb932b9fe": "Conectando",
-  "9440a93941cd8f94": "Preparando",
-  "9d97a7f9e1151ede": "Objetivo",
-  "a64bf8a49e0b84ca": "Trabajando",
-  "9842880493c5d4b3": "Esperando",
-  "4e36ecfa529e06a6": "Aprobación",
-  "853f8ef3cf7eddc8": "Respuesta",
-  "4e2cda7e59c8b279": "Limitado",
-  "f2c2d92538d121a6": "Falló",
-  "615d2fdc0a93bb24": "Reactivado",
-  "0a5ad5a705e64c32": "Listo",
   "915c92ecde05b381": "Pendiente",
   "5d951bbad16901a1": "Fijados",
   "4eee0e126aaba815": "Descartar notificación de reactivación",
@@ -20033,6 +20115,7 @@
   "bf51e139bf7b5f36": "No se pudo descargar la actualización",
   "f2b9f0ec0a0cdd88": "No se pudo iniciar la descarga de la actualización",
   "8c7ca771b5379228": "No se pudo actualizar todo",
+  "cdfdae0b598f5db3": ["Actualiza Supaterm a ", ["version"], " manualmente en esta máquina."],
   "27800417c1db21cd": "Notas de la versión de la actualización",
   "9dd53d8800e2c835": "Compilación para Intel en Apple Silicon",
   "e5c53813e256fccc": "hoy",
@@ -20089,7 +20172,6 @@
       }
     ]
   ],
-  "531d6135bd5925a8": "Buscando más…",
   "5f1892b54fb11d35": [
     [
       "count",
@@ -20100,6 +20182,8 @@
       }
     ]
   ],
+  "531d6135bd5925a8": "Buscando más…",
+  "14eb31f3eb6dda11": "Actualizar",
   "3e1a1303f43f8f8d": [
     [
       "count",
@@ -20138,7 +20222,8 @@
       }
     ]
   ],
-  "14eb31f3eb6dda11": "Actualizar",
+  "7fd3e75e310d18bf": "se reinicia el último",
+  "60290da3baceb83a": "Supaterm (omitido)",
   "7a101aceb8045610": [
     [
       "count",
@@ -20162,8 +20247,6 @@
     }
   ],
   "3d9a2f6b9c114039": "Proveedores",
-  "60290da3baceb83a": "Supaterm (omitido)",
-  "7fd3e75e310d18bf": "se reinicia el último",
   "d18a3dadb54ac153": "actualiza Supaterm en ese equipo",
   "4a537961b4c9ed6d": "sin conexión",
   "b65827a0bb2842d9": "requiere una actualización manual",
@@ -20466,6 +20549,9 @@
   "60020a46bfb79997": [["amount"], " al día de media"],
   "1e0d899464ed8550": "Menos",
   "191733cdbbea0571": "Más",
+  "8f9fffc1bb483d73": [["count"], " equipos"],
+  "194095a54a185d97": ["Última lectura de ", ["machine"]],
+  "70fa821e7d835c51": "Créditos de reinicio",
   "7c9ec5cf59c9dbda": "Por encima del ritmo: gastas más rápido de lo que avanza la ventana",
   "5c8b7faca2aff2b3": "Al ritmo de la ventana",
   "3ea87db0d6b77043": "Por debajo del ritmo: queda margen para el resto de la ventana",
@@ -20474,7 +20560,6 @@
   "31f9b9adac633168": "No quedan créditos de restablecimiento.",
   "24b652dda26e8062": "Ese crédito ya se canjeó.",
   "e0baa87d79ec7ed5": [["label"], ": ", ["used"], " % usado, ", ["resetsIn"]],
-  "ce5c14971ba74aae": [["label"], ": ", ["used"], " % usado"],
   "cdf3d054142d3cdc": [
     ["label"],
     ": ",
@@ -20512,7 +20597,6 @@
     "% de la ventana"
   ],
   "1ce8ed8a85af072d": [["used"], " % usado · queda un ", ["timeLeft"], "% de la ventana"],
-  "0f31682a17c49180": [["used"], " % usado"],
   "6977df3fb154ad9c": [
     "Queda un ",
     ["remaining"],
@@ -20520,55 +20604,14 @@
     ["timeLeft"],
     "% de la ventana"
   ],
-  "b7d2b3e87fd73e81": ["Queda un ", ["remaining"], "%"],
   "8916271b7399914a": ["Se restablece ", ["resetsAt"], " · ", ["resetsIn"]],
   "655e5ff47f47156c": ["Se restablece ", ["resetsAt"]],
   "080d95b3bc5c8612": ["Haz clic de nuevo para confirmar. ", ["description"]],
   "c517732cc9303a51": "Usando…",
   "bea87c732f17c24a": "Confirmar restablecimiento",
   "59e6cdf357f52c19": "La línea marca dónde estaría un gasto uniforme.",
-  "41f3328940bf1211": ["Cuenta ", ["initials"]],
-  "21fbd82ecb2862c7": "Plan",
-  "2c5ad3233c3687d6": "Sesión iniciada",
-  "1d28859f957f9a4b": "Usado",
-  "b542cf2e60ab1a0a": "Restante",
-  "d842db45f35ec58e": "Se restablece",
-  "e686e0ac1986b577": "Ritmo uniforme",
-  "4817dcff4ca87b3a": ["Debería haberse usado un ", ["elapsed"], "% a estas alturas"],
-  "9915572f1f5d2fac": ["Debería quedar un ", ["timeLeft"], "% a estas alturas"],
-  "1c882890d60a10ff": "Restaura",
-  "978ddc74c8ebe025": ["+", ["percent"], "% del total"],
-  "1d276746d73a51bd": "Usando el crédito de restablecimiento…",
-  "aaece382549a115a": [["name"], ": ", ["used"], " % usado"],
-  "06ec0d8964fa64d8": [["name"], ": queda un ", ["remaining"], "%"],
-  "95937b8d260b6a03": ["Queda un ", ["timeLeft"], "% de la ventana"],
-  "a8a79aa2f38c0d46": "Segmento",
-  "6bbf019322d4310a": "Límite de 0 $",
   "809a44f7d19a7a67": "Gestionar uso",
-  "8df7cab528d61531": "usado",
-  "a00e74aaa421c524": "restante",
-  "79dc57b3b1a40f91": [
-    {
-      "t": "span",
-      "i": 1,
-      "c": [
-        "↻ +",
-        {
-          "i": 2,
-          "v": "v"
-        },
-        "%"
-      ]
-    },
-    " ",
-    "en ",
-    {
-      "i": 3,
-      "v": "v"
-    }
-  ],
   "d515f1579ed20c82": "Supaterm no puede mostrar los límites de las conexiones de ChatGPT. Consulta tu uso en ChatGPT o usa un inicio de sesión con suscripción de Codex CLI para ver los límites aquí.",
-  "8bd6f07136317c8f": "Ningún proveedor de los entornos seleccionados informa de límites de suscripción.",
   "d57eef71f53204b9": "Coste",
   "794c799ae95f95cd": "Sin precio",
   "f22f04439026c7a9": "Tokens",
@@ -20609,7 +20652,6 @@
   "956bbf714c7aa12a": "Actualizar uso",
   "d2da9b34a4ad54f6": "Conecta un entorno para ver los límites.",
   "7c77c69eb7aa0d05": "Conecta un entorno para ver el uso.",
-  "748868c96e771b99": "Selecciona un entorno para ver los límites.",
   "9f69134e21a5865e": "Selecciona un entorno para ver el uso.",
   "451292eabe8e5d5a": [["environment"], ": ", ["error"]],
   "fb8d1b27c581abb5": [
@@ -20759,6 +20801,7 @@
   "28b61d66af6934a2": "Lectura de caché",
   "8a51da6d48b38844": "Escritura de caché",
   "0d0ebe731397aaf5": "Salida",
+  "df402692553d8fd4": "Otra salida",
   "d1d1a52cef61e4ec": "Estándar",
   "713e62905a105d79": "Rápida",
   "b451c62a2d45932a": "Ultrarrápida",

@@ -78,20 +78,17 @@ export function isShownUnderParent(
 }
 
 export function movedThreadCopyKeys(
-  threads: Iterable<
+  threads: ReadonlyArray<
     Pick<EnvironmentThreadShell, "environmentId" | "id"> & {
       readonly handoff?: EnvironmentThreadShell["handoff"];
     }
   >,
 ): ReadonlySet<string> {
   const departed: Array<{ readonly key: string; readonly continuesAs: string }> = [];
-  const listed = new Set<string>();
   for (const thread of threads) {
-    const key = threadKey({ environmentId: thread.environmentId, threadId: thread.id });
-    listed.add(key);
     if (thread.handoff?.state === "departed") {
       departed.push({
-        key,
+        key: threadKey({ environmentId: thread.environmentId, threadId: thread.id }),
         continuesAs: threadKey({
           environmentId: thread.handoff.environmentId,
           threadId: thread.handoff.threadId,
@@ -99,6 +96,12 @@ export function movedThreadCopyKeys(
       });
     }
   }
+  if (departed.length === 0) return new Set();
+  const listed = new Set(
+    threads.map((thread) =>
+      threadKey({ environmentId: thread.environmentId, threadId: thread.id }),
+    ),
+  );
   return new Set(departed.flatMap((copy) => (listed.has(copy.continuesAs) ? [copy.key] : [])));
 }
 

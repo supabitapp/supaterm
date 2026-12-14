@@ -1,4 +1,4 @@
-import { formatDuration, limitsNotice, formatResetsIn } from "@supaterm/shared/usageLimitsCopy";
+import { limitsNotice, formatResetsIn } from "@supaterm/shared/usageLimitsCopy";
 import { environmentIdsKey } from "@supaterm/client-runtime/state/usage";
 import { usageLimitsShowUsedAtom } from "../../state/preferences";
 import { RegistryContext, useAtomMount, useAtomValue } from "@effect/atom-react";
@@ -13,7 +13,6 @@ import {
   paceRemainingPercent,
   remainingPercent,
   usageLimitDisplayPercent,
-  resetCountdown,
 } from "@supaterm/shared/usageLimits";
 import { type ReactNode, use, useContext, useRef, useState } from "react";
 import { Atom } from "effect/reactivity";
@@ -34,7 +33,6 @@ import {
 } from "./usageLimitsRefresh";
 import { usageProviderKind, useProviderColors } from "./usageProviders";
 import { T, useGT, useMessages, Var, msg } from "gt-react-native";
-import type { MessageResolver } from "../../i18n/messages";
 
 const PACE_LABEL = {
   ahead: msg("ahead of pace"),
@@ -295,44 +293,4 @@ export function useRefreshLimits(
     failedLabels,
     refresh: refreshManually,
   };
-}
-
-export function resetLabels(
-  window: ServerProviderUsageWindow,
-  now: number,
-  resolve: MessageResolver,
-): { readonly full: string; readonly compact: string } | null {
-  const countdown = resetCountdown(window, now);
-  if (countdown === null) return null;
-  if (countdown.kind === "now") {
-    const full = resolve(msg({ context: "usage limit" })`resets now`);
-    return { full, compact: full };
-  }
-  if (countdown.kind === "momentarily") {
-    const momentarily = resolve(msg("Resets momentarily"));
-    return { full: momentarily, compact: momentarily };
-  }
-  const duration = formatDuration(countdown.ms, resolve);
-  return { full: resolve(msg`resets in ${{ duration }}`), compact: duration };
-}
-
-export function refillLabel(
-  window: ServerProviderUsageWindow,
-  now: number,
-  percent: number,
-  resolve: MessageResolver,
-): string | null {
-  const countdown = resetCountdown(window, now);
-  if (countdown === null) return null;
-  if (countdown.kind === "now") {
-    return resolve(msg({ context: "usage limit refill" })`↻ +${{ percent }}% now`);
-  }
-  if (countdown.kind === "momentarily") {
-    return resolve(msg`↻ +${{ percent }}% Resets momentarily`);
-  }
-  return resolve(
-    msg({
-      context: "usage limit refill",
-    })`↻ +${{ percent }}% in ${{ duration: formatDuration(countdown.ms, resolve) }}`,
-  );
 }

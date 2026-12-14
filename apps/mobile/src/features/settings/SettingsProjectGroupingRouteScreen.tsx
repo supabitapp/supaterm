@@ -8,7 +8,7 @@ import {
   type SidebarProjectGroupingMode,
 } from "@supaterm/contracts";
 import { AsyncResult } from "effect/reactivity";
-import { View } from "react-native";
+import { Platform, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { SettingsScreen } from "./components/SettingsScreen";
@@ -151,7 +151,9 @@ function ThreadGroupsBetaSection() {
         })}
       </SettingsSection>
       <Text className="px-4 text-sm text-foreground-muted">
-        {gt`Keep a machine's related threads together in the thread list, with threads from other projects and machines. Its agents can read and change groups. Turn it on for each machine. Long press a thread to add it to a group, or a group's heading to rename or ungroup it.`}
+        {Platform.OS === "ios"
+          ? gt`Keep a machine's related threads together in the thread list, with threads from other projects and machines. Its agents can read and change groups. Turn it on for each machine. Long-press a thread and choose More → Add to group, or More → Group if already grouped. Forks and agent-started threads join automatically. Subagents stay separate.`
+          : gt`Keep a machine's related threads together in the thread list, with threads from other projects and machines. Its agents can read and change groups. Turn it on for each machine. Long-press a thread and, under More (then Organize if shown), choose Add to group or Move to group. Forks and agent-started threads join automatically. Subagents stay separate.`}
       </Text>
     </View>
   );

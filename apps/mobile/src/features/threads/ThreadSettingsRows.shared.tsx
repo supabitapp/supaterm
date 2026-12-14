@@ -44,6 +44,8 @@ export function ModelRowContent(
 ) {
   const gt = useGT();
   const badge = props.option.providerBadge;
+  const disabled =
+    props.option.isUnavailable === true || (props.option.isHidden === true && !props.selected);
   const providerNameLabel = props.showProvider && badge?.showBadge ? badge.displayName : null;
   const subtitle = [providerNameLabel, props.option.subtitle].filter(Boolean).join(" · ");
   return (
@@ -66,10 +68,10 @@ export function ModelRowContent(
         accessibilityRole="radio"
         accessibilityState={{
           checked: props.selected,
-          disabled: props.option.isUnavailable === true || props.option.isHidden === true,
+          disabled,
         }}
         className="min-h-[44px] min-w-0 flex-1 flex-row items-center gap-2.5 active:opacity-70 android:min-h-[48px]"
-        disabled={props.option.isUnavailable || props.option.isHidden}
+        disabled={disabled}
         onPress={props.onPress}
       >
         {props.leadingSelection}

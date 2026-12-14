@@ -9382,7 +9382,6 @@
   "dc07aa37cbf0c321": "Agrupación de proyectos",
   "7f4410b72f4ab572": ["Beta: ", ["feature"]],
   "2f50aa20dc2b1bf0": "Grupos de hilos",
-  "4ae50f4e814f3569": "Mantén juntos en la lista de hilos los hilos relacionados de una máquina, con hilos de otros proyectos y máquinas. Sus agentes pueden leer y cambiar los grupos. Actívalo en cada máquina. Mantén pulsado un hilo para añadirlo a un grupo, o el encabezado de un grupo para renombrarlo o desagruparlo.",
   "29a061fbe49d10e2": "No se pudo actualizar el proyecto",
   "968bcc4426330d6d": "Esta conexión ya no puede cambiarlo.",
   "0a024541e6199e37": ["No se pudo actualizar \"", ["project"], "\""],
@@ -11070,12 +11069,9 @@
   "c5d0d5f1f2266b17": "Buscar un modelo",
   "cd31d4062208981f": "Todos los proveedores",
   "fd0e3dabf28f6c06": "Ajustes del hilo",
-  "92482884b20a2264": "Cancelar ajustes del hilo",
   "686ff5c5493e3e5b": "Filtros de modelos",
   "056a7d2d40da10d3": "Solo favoritos",
   "3810eda57e4cf9bb": "Mostrar modelos antiguos",
-  "6981a79a41fb2188": "Guardar",
-  "58ca2fa0558f5710": "Hecho",
   "44e006e05711cd76": "Opción",
   "7e1628e78b2e4870": "Opciones",
   "45c215da3febd92d": "Eliminar chat lateral",
@@ -11684,137 +11680,9 @@
   "c7450e8d6a3fcc4a": [["share"], " de los tokens"],
   "49c4cd88ca4d260a": "No hay actividad en esta ventana.",
   "18f86a14e8555121": ["Máximo ", ["period"], ", ", ["total"]],
-  "b00acc791a8e0a29": "Por encima del ritmo",
-  "552e139c0166cffe": "Al ritmo",
-  "e9a32d3bc6c4b17d": "Por debajo del ritmo",
   "b6ce3d3b43671157": "Cuenta",
   "0f31682a17c49180": [["used"], "% usado"],
-  "95937b8d260b6a03": ["Queda un ", ["timeLeft"], "% de la ventana"],
   "94cdb67e3a37baf6": "Mostrar detalles de la cuenta",
-  "38d68ba0b865e92e": ["Segmento ", ["index"], ", ", ["account"], ", ", ["used"], " % usado"],
-  "97ae0f5d60afd341": [
-    "Segmento ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["used"],
-    " % usado, queda un ",
-    ["timeLeft"],
-    "% de la ventana"
-  ],
-  "ab1e5c251a7e98be": [
-    "Segmento ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", queda un ",
-    ["remaining"],
-    "%"
-  ],
-  "10dd7f02db88e9bd": [
-    "Segmento ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", queda un ",
-    ["remaining"],
-    "%, queda un ",
-    ["timeLeft"],
-    "% de la ventana"
-  ],
-  "9bf9b364249a5911": [
-    "Segmento ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["used"],
-    " % usado, ",
-    ["resetsIn"],
-    ", ",
-    [
-      "credits",
-      "plural",
-      {
-        "one": [["credits"], " crédito de restablecimiento acumulado"],
-        "other": [["credits"], " créditos de restablecimiento acumulados"]
-      }
-    ]
-  ],
-  "de9f2cc636afcbcc": [
-    "Segmento ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["used"],
-    " % usado, ",
-    ["resetsIn"]
-  ],
-  "e5335fa1b7001d1d": [
-    "Segmento ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["used"],
-    " % usado, ",
-    [
-      "credits",
-      "plural",
-      {
-        "one": [["credits"], " crédito de restablecimiento acumulado"],
-        "other": [["credits"], " créditos de restablecimiento acumulados"]
-      }
-    ]
-  ],
-  "4dc2eff55b627972": [
-    "Segmento ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", queda un ",
-    ["remaining"],
-    "%, ",
-    ["resetsIn"],
-    ", ",
-    [
-      "credits",
-      "plural",
-      {
-        "one": [["credits"], " crédito de restablecimiento acumulado"],
-        "other": [["credits"], " créditos de restablecimiento acumulados"]
-      }
-    ]
-  ],
-  "b25a746a5575150c": [
-    "Segmento ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", queda un ",
-    ["remaining"],
-    "%, ",
-    ["resetsIn"]
-  ],
-  "c305b8ae86a6c84e": [
-    "Segmento ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", queda un ",
-    ["remaining"],
-    "%, ",
-    [
-      "credits",
-      "plural",
-      {
-        "one": [["credits"], " crédito de restablecimiento acumulado"],
-        "other": [["credits"], " créditos de restablecimiento acumulados"]
-      }
-    ]
-  ],
   "748868c96e771b99": "Selecciona un entorno para ver los límites.",
   "51aa0219340d940c": "Ningún proveedor de los entornos seleccionados informa de límites de suscripción.",
   "1d27750e85c2b8dc": "Cuenta",
@@ -11844,48 +11712,12 @@
     },
     "%"
   ],
-  "1d5449700a1a967e": [
-    "Se restablece",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "e38451cf750023a4": [
-    "Ritmo uniforme: debería haberse usado un ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "% a estas alturas"
-  ],
-  "d0c561575b60fb4c": [
-    "Ritmo uniforme: debería quedar un ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "% a estas alturas"
-  ],
-  "f0dc6d49a7bbbd01": [
-    "Restaura un ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "% del total"
-  ],
   "427c46cf712e8cb6": "Créditos de restablecimiento",
   "79846f578813afa9": "Ocultar la etiqueta de la cuenta",
   "405bf172f0f71621": "Mostrar la etiqueta de la cuenta",
   "3511278d5dd9baa7": "por encima del ritmo",
   "0917c826a5fdee5a": "al ritmo",
   "6cd96f5df77bdddd": "por debajo del ritmo",
-  "960c41b8acd78b7a": "se restablece ahora",
-  "7fc8f79fcdf6155a": ["↻ +", ["percent"], " % ahora"],
-  "1072a927e7f1d2be": ["↻ +", ["percent"], " % Se restablece en un momento"],
-  "1375fbce39327151": ["↻ +", ["percent"], " % en ", ["duration"]],
   "b8e877bba55ea3a9": "Coste",
   "dab15818ceaf3daa": "Tokens",
   "61d53d6d3bf8a11b": "Límites",
@@ -12366,5 +12198,79 @@
   "729aee320c60dae6": "Ocultar todo",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Llamadas a herramientas en el chat",
-  "8d545d54c0a9e950": "Oculta los comandos, ediciones y búsquedas que ejecutan los agentes. Ocultar las correctas mantiene los fallos. Zen solo muestra las respuestas finales. Las aprobaciones, preguntas y errores siempre se muestran."
+  "8d545d54c0a9e950": "Oculta los comandos, ediciones y búsquedas que ejecutan los agentes. Ocultar las correctas mantiene los fallos. Zen solo muestra las respuestas finales. Las aprobaciones, preguntas y errores siempre se muestran.",
+  "d168aa43f84324d6": "Comprobar el proyecto y la rama base",
+  "aeb534381710c3bd": "macOS puede incluir los agentes locales y sus herramientas en el total de memoria de Supaterm.",
+  "dcc2836366ce75b2": [
+    "Los agentes locales y sus herramientas usan unos ",
+    ["usage"],
+    ". macOS puede incluirlo en el total de memoria de Supaterm."
+  ],
+  "e2e8254c030c566c": "Oculto para el agente",
+  "cb0cedce492117a7": "En caché",
+  "b3f11f03195b5d6b": "Semanal",
+  "e55b6868eba798d4": "Sesión",
+  "9cdef6d684681d39": "Mensual",
+  "bc16681dd895f297": [["ready"], " de ", ["total"], " disponibles ahora"],
+  "1d3c43da6f19c73b": "Actualizar datos",
+  "e3850871b1b234e2": "Lectura incompleta",
+  "fc18083961f52b71": "Algunos modelos disponibles",
+  "2b6ecc8373491465": ["Límite de ", ["limit"], " alcanzado"],
+  "9977241166f6d901": "Disponible ahora",
+  "8d5e528dbc9f8bd6": [["percent"], " % bloqueado"],
+  "6fbe3421e2527dd8": "Hora de reinicio desconocida",
+  "c869bd16674a6906": [["ready"], " disponibles · ", ["blocked"], " bloqueadas"],
+  "c56ece1ac6850be6": [["current"], " de ", ["accounts"], " con datos"],
+  "ee67c737bd70c2ea": [["ready"], "/", ["accounts"], " disponibles"],
+  "c89b3fb569acc63f": [["current"], " de ", ["accounts"], " al día"],
+  "d6139ba34dc6f626": [["percent"], " % disponible"],
+  "ccef55b7b4072319": [["amount"], " de ", ["capacity"], " cuentas ", ["plan"], " equivalentes"],
+  "de16fd676666f667": [["amount"], "× la cuota de una cuenta"],
+  "306dd5e42c1a131d": "Ponderado por plan",
+  "3072c40642c7d8b0": [["current"], "/", ["accounts"], " al día"],
+  "97c571f70aed6998": "Última lectura",
+  "0f0acb687c7477c6": ["Se desbloquea ", ["time"]],
+  "5fa0a44d11531c75": "Hora de desbloqueo desconocida",
+  "4bf6211e5871f29b": ["Se repone ", ["time"]],
+  "6bbf019322d4310a": "Límite de 0 $",
+  "bb6aa9672acc773d": "Reinicio más tarde de lo habitual",
+  "864a3c4e018e6a72": "Queda poco",
+  "ee52e0a89639448b": "Consumo excesivo",
+  "5cbeab7bc06cd98b": "Se desbloquea",
+  "9119efe941b9fc8c": "Bloqueado",
+  "f1c11ed9b4664e9c": "Mantiene juntos en la lista los hilos relacionados de una máquina, junto con hilos de otros proyectos y máquinas. Sus agentes pueden leer y cambiar los grupos. Actívalo en cada máquina. Mantén pulsado un hilo y elige Más → Añadir al grupo, o Más → Grupo si ya está agrupado. Las bifurcaciones y los hilos iniciados por agentes se unen automáticamente. Los subagentes quedan aparte.",
+  "bdb875afd2a2c0b1": "Mantiene juntos en la lista los hilos relacionados de una máquina, junto con hilos de otros proyectos y máquinas. Sus agentes pueden leer y cambiar los grupos. Actívalo en cada máquina. Mantén pulsado un hilo y, en Más (y luego Organizar, si aparece), elige Añadir al grupo o Mover al grupo. Las bifurcaciones y los hilos iniciados por agentes se unen automáticamente. Los subagentes quedan aparte.",
+  "a6a0b3a2fd82fcfe": "Deslizar del todo",
+  "53e02d9eaab60f5a": "Segundo botón",
+  "d3ce7a072d357cf3": "Acciones al deslizar",
+  "86542df2932ed704": "Al deslizar hasta el final se activa el primer botón. Posponer abre el selector de hora.",
+  "a244ed9424fae977": "Restablecer acciones al deslizar",
+  "9fe5d463353fda2c": "Copiar razonamiento",
+  "172840d0f1bef435": "Cerrar ajustes del hilo",
+  "54346cbaeca965aa": "Copiar",
+  "21b356f469c39669": "No leído",
+  "2e7e31ce49484ffa": ["Abre el hilo. Desliza a la izquierda para ver ", ["actions"], "."],
+  "276acd81f29d4716": "Tiempo transcurrido",
+  "167d2f02c9a0f1d7": "Tiempo restante",
+  "bf936b6d699babfd": [["provider"], " · Calendario"],
+  "52e452daee895624": "Calendario",
+  "5eb8c8980296dbfb": "Siguiente",
+  "1457610d73b621a6": "Si no hay más consumo",
+  "b1f90e0f1b4b84fc": "Media del grupo",
+  "380fb413605f5c81": "Buscar cuenta",
+  "8f9fffc1bb483d73": [["count"], " equipos"],
+  "194095a54a185d97": ["Última lectura de ", ["machine"]],
+  "70fa821e7d835c51": "Créditos de restablecimiento",
+  "ccb97879b506c43f": "No hay cuentas que coincidan",
+  "e8a75e18a8125e39": ["Mostrar las ", ["count"], " cuentas"],
+  "87d200a35fe8a47f": "Ocultar correos",
+  "1c398ff47bd0c86e": "Mostrar correos",
+  "77b53011404ee47b": "Cuota usada",
+  "4dfd4d0da31e7372": "Cuota restante",
+  "b56f8aa608e67c48": "Hora de reinicio",
+  "ea9e126a6642207e": "Cuenta atrás",
+  "82a7e6d3551f8e04": "Contabilizada",
+  "56391cb324474b10": "Otra lectura",
+  "7bfe6d72241ff293": "Filtros",
+  "df402692553d8fd4": "Otra salida"
 }

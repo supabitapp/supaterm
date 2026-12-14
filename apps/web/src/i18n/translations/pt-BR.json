@@ -3,6 +3,7 @@
   "ee478f4526b4ca8f": "Thread",
   "e059497cb4d3306a": ["Thread em ", ["machine"]],
   "921d084f1108785b": "Máquina",
+  "d168aa43f84324d6": "Verificar o projeto e a branch base",
   "246f4ced8ab2303e": "Buscar o branch base",
   "3086508951da85a5": "Fazer checkout dos arquivos",
   "fcf990eb937638a9": "Inicializar submódulos",
@@ -141,6 +142,12 @@
   "883d489d2c10e9c0": ["Aceito para ", ["machine"]],
   "9438f05ee269d191": "Recusado",
   "d507ee6caf81d7fd": "Fechado",
+  "aeb534381710c3bd": "O macOS pode incluir os agentes locais e suas ferramentas no total de memória do Supaterm.",
+  "dcc2836366ce75b2": [
+    "Os agentes locais e suas ferramentas usam cerca de ",
+    ["usage"],
+    ". O macOS pode incluir isso no total de memória do Supaterm."
+  ],
   "cd1f04ec5213bc69": ["fechou esta issue como ", ["reason"]],
   "37e7b53aa3d58048": "fechou esta issue",
   "1dde5015333c008e": "reabriu esta issue",
@@ -378,6 +385,7 @@
   "e904762129dd1de6": ["Use no máximo ", ["max"], " caracteres."],
   "171d2bd28d10fcc1": "Já existe uma visualização com este nome.",
   "f579612d13287e2d": "Os segredos ficam fora do histórico do chat e são excluídos automaticamente",
+  "e2e8254c030c566c": "Oculto para o agente",
   "a5d0450a81e31cfa": "Cole o segredo",
   "687b176a91ba30f6": "Enviado",
   "3bfdc6b8918cd7d6": "Expirado",
@@ -3125,6 +3133,7 @@
       }
     ]
   ],
+  "cb0cedce492117a7": "Em cache",
   "9549028c19657d3b": "Workflow",
   "8d8b53f61fcb4f53": [
     [
@@ -5508,6 +5517,39 @@
   "39adbae8d6cc5a6e": ["em ", ["duration"]],
   "ef8e07afd76da1f0": ["↻ ", ["duration"]],
   "cae675e4fe1f0bae": ["renova em ", ["duration"]],
+  "b6ce3d3b43671157": "Conta",
+  "b3f11f03195b5d6b": "Semanal",
+  "e55b6868eba798d4": "Sessão",
+  "9cdef6d684681d39": "Mensal",
+  "bc16681dd895f297": [["ready"], " de ", ["total"], " disponíveis agora"],
+  "1d3c43da6f19c73b": "Atualização necessária",
+  "e3850871b1b234e2": "Leitura incompleta",
+  "fc18083961f52b71": "Alguns modelos disponíveis",
+  "2b6ecc8373491465": ["Limite de ", ["limit"], " atingido"],
+  "9977241166f6d901": "Disponível agora",
+  "8d5e528dbc9f8bd6": [["percent"], "% bloqueados"],
+  "0f31682a17c49180": [["used"], "% usado"],
+  "b7d2b3e87fd73e81": [["remaining"], "% restante"],
+  "6fbe3421e2527dd8": "Horário de redefinição desconhecido",
+  "c869bd16674a6906": [["ready"], " disponíveis · ", ["blocked"], " bloqueadas"],
+  "c56ece1ac6850be6": [["current"], " de ", ["accounts"], " com dados"],
+  "ee67c737bd70c2ea": [["ready"], "/", ["accounts"], " disponíveis"],
+  "c89b3fb569acc63f": [["current"], " de ", ["accounts"], " atualizadas"],
+  "d6139ba34dc6f626": [["percent"], "% disponíveis"],
+  "ccef55b7b4072319": [["amount"], " de ", ["capacity"], " contas ", ["plan"], " equivalentes"],
+  "de16fd676666f667": [["amount"], "× a cota de uma conta"],
+  "306dd5e42c1a131d": "Ponderado por plano",
+  "3072c40642c7d8b0": [["current"], "/", ["accounts"], " atualizadas"],
+  "97c571f70aed6998": "Última leitura",
+  "0f0acb687c7477c6": ["Desbloqueio ", ["time"]],
+  "5fa0a44d11531c75": "Horário de desbloqueio desconhecido",
+  "4bf6211e5871f29b": ["Reposição ", ["time"]],
+  "6bbf019322d4310a": "Limite de $0",
+  "bb6aa9672acc773d": "Redefinição mais tarde que o normal",
+  "864a3c4e018e6a72": "Pouco saldo",
+  "ee52e0a89639448b": "Ritmo alto",
+  "5cbeab7bc06cd98b": "Desbloqueia",
+  "9119efe941b9fc8c": "Bloqueado",
   "ac9e99c8bf9bd46e": "Sistema",
   "57b9b005b24f55c5": "Texto simples",
   "d09775b3946ffc98": "Assembly",
@@ -6151,7 +6193,6 @@
   "518bcedca1107e81": "Fixar projeto",
   "48ac658eee08010e": "Configurações do projeto",
   "7bb1f03cc97c271a": "Falha ao adicionar o projeto",
-  "49bebc42afdc9546": "O nome desta pasta termina com um caractere em branco que os caminhos de projeto não podem manter. Renomeie a pasta e selecione-a novamente.",
   "26e917e1e9996511": "Caminhos no estilo Windows só são compatíveis com o Windows.",
   "2f2d2f8df1924538": "Caminhos relativos exigem um projeto ativo.",
   "d147f1131d17866e": "Falha ao desarquivar o projeto",
@@ -6185,6 +6226,7 @@
   "e830dd7964291ac8": "Atualize o servidor para ativá-la.",
   "e42d269c5e4530d6": "Não foi possível executar o comando",
   "e0e454ea066773e1": "Ocorreu um erro inesperado.",
+  "49bebc42afdc9546": "O nome desta pasta termina com um caractere em branco que os caminhos de projeto não podem manter. Renomeie a pasta e selecione-a novamente.",
   "58dcadb35e8e5fce": "Escolha uma pasta na máquina da conversa.",
   "cf90179b9f9ca510": "Não foi possível adicionar o projeto do WSL",
   "8d2f1c8737f1706f": "Inicie o backend do WSL correspondente e escolha a pasta novamente.",
@@ -6266,7 +6308,6 @@
   "f923e3ed6cf7fd31": "Adiar thread",
   "f4ecc5ed11eeb789": "Marcar thread como não lida",
   "1c5a19e8bf7d174d": "Copiar caminho do workspace",
-  "646a8bc95b317f8c": "Copiar thread",
   "90b4f7b247511d54": "Copiar ID da thread",
   "db54c53b467c8bd7": "Excluir thread",
   "6443f220f6574402": ["Pré-visualizar ", ["path"]],
@@ -7267,29 +7308,6 @@
   "84fa7d3765db7e84": "Nenhuma thread ainda",
   "21827046383a713a": "Não foi possível iniciar",
   "01f600974c316189": "Pendente",
-  "57f6a7a84e965183": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " solicitação aguardando"],
-        "other": [["count"], " solicitações aguardando"]
-      }
-    ],
-    " há mais de ",
-    ["thresholdSeconds"],
-    "s."
-  ],
-  "f9bc0acb1ca61d7a": "Ocultar solicitações",
-  "6e31427d97fded16": "Mostrar solicitações",
-  "c53fad41bd81565b": "Algumas solicitações estão lentas",
-  "66a2c5194e53910c": [
-    "Iniciado ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "d1b8dfbb0e55b996": "Redimensionar terminais",
   "4f55be1fe16f685e": "Está em outra máquina, então o agente desta máquina não consegue lê-lo. Remova-o ou volte para enviar.",
   "287aa63eb28478c2": "Thread não está mais disponível",
@@ -7350,6 +7368,40 @@
       {
         "one": [["count"], " issue vinculada"],
         "other": [["count"], " issues vinculadas"]
+      }
+    ]
+  ],
+  "0c48e9d021669ff5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " ",
+          [
+            "term",
+            "select",
+            {
+              "cr": "solicitação de alteração",
+              "mr": "merge request",
+              "other": "pull request"
+            }
+          ]
+        ],
+        "other": [
+          ["count"],
+          " ",
+          [
+            "term",
+            "select",
+            {
+              "cr": "solicitações de alteração",
+              "mr": "merge requests",
+              "other": "pull requests"
+            }
+          ]
+        ]
       }
     ]
   ],
@@ -7725,8 +7777,7 @@
     },
     " mais em Itens vinculados"
   ],
-  "56f37ff8ca568059": "pilha",
-  "6831e9a46cbd8939": "cadeia",
+  "4d6f7abb7c73b034": "Pilha",
   "3326a14ee3ac5341": "Adicionar ao chat",
   "54346cbaeca965aa": "Copiar",
   "e210444d674a40d1": "Colar",
@@ -7868,6 +7919,7 @@
   "2e3a86638144f72e": "Este Mac tem Apple Silicon, mas o Supaterm ainda está rodando a versão Intel pelo Rosetta. Baixe a atualização disponível para mudar para a versão nativa para Apple Silicon.",
   "d3a9921b7014fc68": "Este Mac tem Apple Silicon, mas o Supaterm ainda está rodando a versão Intel pelo Rosetta. Reinicie para instalar a versão para Apple Silicon baixada.",
   "e62d56e050869064": "Este Mac tem Apple Silicon, mas o Supaterm ainda está rodando a versão Intel pelo Rosetta. A próxima atualização do app vai substituí-la pela versão nativa para Apple Silicon.",
+  "50423d47fe8e463f": "Esta cópia não pode instalar atualizações. Execute o AppImage diretamente ou instale o pacote .deb no Ubuntu ou Debian.",
   "58403ab5a809153d": [
     "A atualização ",
     ["version"],
@@ -7882,6 +7934,7 @@
   "4028a06ca7011326": "Atualização baixada. Clique para reiniciar e instalar.",
   "37c66d57c4c2cc2d": ["Atualização ", ["version"], " baixada. Clique para reiniciar e instalar."],
   "048f1619c9b7a71d": "Falha na atualização",
+  "c38ec1ad5100c82e": "Atualização manual necessária",
   "b80079f025b79057": [
     "Esta build ",
     ["build"],
@@ -7963,7 +8016,6 @@
   "b342eb56e62beedd": "Seguir as configurações",
   "9c65636f7c7e7e69": "Nunca",
   "53f81ff92ff07943": "ID da thread",
-  "5d17cc8341b19ee1": "Link da thread",
   "f9849d33b5718e2e": "Desafixar",
   "1d0c0c1419decff5": "Fixar",
   "7e902de2e09b5afc": "Despertar",
@@ -7983,6 +8035,8 @@
   "4e4aef4304d3d46b": "Voltar para a janela principal",
   "fdce7a834dd0dc4e": "Abrir em janela separada",
   "73b1134b02efda15": "Continuar em outra máquina…",
+  "3e8600bbd366d3b6": "Copiar link",
+  "dbffeb94bb6f66bb": "Copiar outros",
   "232e5d23fb153493": "Arquivar",
   "3929694003d683ca": "Excluir…",
   "22cdd22bba830acc": "Excluir",
@@ -8459,6 +8513,7 @@
   ],
   "4bb536911ff6387f": "A API da área de transferência não está disponível ao copiar a thread.",
   "c9a0425e19eb9812": "Falha ao copiar a thread para a área de transferência.",
+  "646a8bc95b317f8c": "Copiar thread",
   "48bc18e9f974edac": "A API da área de transferência não está disponível ao copiar o caminho do arquivo.",
   "368555ae3a707e23": "Falha ao copiar o caminho do arquivo para a área de transferência.",
   "11e0375b8134ab22": "Caminho do arquivo copiado",
@@ -9436,12 +9491,12 @@
   "51e0f242bd644054": "Pré-visualização de vídeo expandida",
   "3ec8b826fe5d5456": "Pré-visualização de imagem expandida",
   "d9a3a57899d29e65": "Cancelar desenho",
+  "5e042a9c692125e7": "Mídia anterior",
+  "99a118d99dd0626c": "Desenhar na imagem",
   "10f12314e3757c24": "Fechar a pré-visualização do vídeo",
   "1b151e9e571d226f": "Fechar a pré-visualização da imagem",
-  "5e042a9c692125e7": "Mídia anterior",
   "ee904ce2d9eb12e8": "Não foi possível carregar esta imagem.",
   "66641d0669ac2b37": "Imagem indisponível. O arquivo pode ter sido movido ou excluído.",
-  "99a118d99dd0626c": "Desenhar na imagem",
   "2b36dc7c5be8ad4e": "Próxima mídia",
   "49e543f73bb88d18": "Reconecte-se a este ambiente e abra a mídia novamente.",
   "7a8be2a02eeeb420": ["Pré-visualização expandida de ", ["title"]],
@@ -9477,9 +9532,9 @@
   "f857fb59247dda45": "Mover esta conversa para outra máquina?",
   "1ad453f8658db1fe": "Ela se move com a conversa e o código, incluindo alterações sem commit. Esta cópia passa a ser somente leitura.",
   "6b2743e5e1d65c18": "Somente quem pode executar agentes nesta máquina pode mover a conversa ou recusar.",
-  "21d0ab2cb7685f9c": "Agora não",
   "599ad83173ef7607": "Mover",
   "8d565e4ae2a09706": "Vincular e mover",
+  "21d0ab2cb7685f9c": "Agora não",
   "4d911e24475cfdc2": "Abrir no painel",
   "5ccfc760cd68a2d6": "Abrir em tela cheia",
   "2fe2e8bfed08e676": "Página indisponível",
@@ -10154,11 +10209,14 @@
   "3ec2ebf930703fe7": "Uso",
   "0424f7ef1bbd30f8": "Limites",
   "15166c1be00d83be": "Indisponível",
+  "1d28859f957f9a4b": "Usado",
+  "b542cf2e60ab1a0a": "Restante",
+  "95937b8d260b6a03": [["timeLeft"], "% da janela restante"],
   "faee49a94a7f52f7": ["Renova em ", ["duration"], " · ", ["time"]],
+  "ce5c14971ba74aae": [["label"], ": ", ["used"], "% usado"],
   "b2623d5adf5b4887": [["label"], ": ", ["left"], "% restante"],
   "4dd4656ecbf1e048": "Configurar",
   "fb9a968239b0bfc2": [["label"], ": ", ["value"]],
-  "97e259062514b692": [["left"], "% restante"],
   "378baf0052fef265": [
     ["free"],
     " livres em ",
@@ -12591,6 +12649,7 @@
     ]
   ],
   "e91952ce5869d80c": "agora",
+  "3ea437f214bc0c1d": "Voltar",
   "216ab7514aea1d61": "Começar sem agente",
   "e03add8acd45a9c0": "Boas-vindas ao Supaterm",
   "f77d000c0710f066": "Ativar",
@@ -12703,12 +12762,12 @@
     },
     "."
   ],
+  "5a299e9ff54e8d8a": "Baixar o Supaterm para iOS ou Android",
   "37594e7aadec2c39": "Celular",
   "fec4686ef4f76ed7": "Ocultar configuração do celular",
   "ee5ea2a473b25b0c": "Configurar celular",
-  "5a299e9ff54e8d8a": "Baixar o Supaterm para iOS ou Android",
   "dec8a9bdf3bcd653": "Conecte seu celular",
-  "fc62301bc47fb926": "Escolha o que o celular pode acessar e faça o pareamento no app.",
+  "cdcdc54a444a3636": "Escaneie com a câmera do celular.",
   "e7043f1f630e7b9c": [
     "Para parear diretamente, adicione um dispositivo em ",
     {
@@ -12718,6 +12777,7 @@
     },
     "."
   ],
+  "fc62301bc47fb926": "Escolha o que o celular pode acessar e faça o pareamento no app.",
   "7f5a37821edc1814": "Permitido",
   "86a2917f997a6e61": "Permitir",
   "7293917d0331ceb3": "Não foi possível verificar as permissões. Vamos tentar novamente automaticamente.",
@@ -12906,8 +12966,18 @@
   "ec4bf0bce12d6b9c": "Vinculando...",
   "3e42814d5a07cf27": "Vincular",
   "a4c17fd463f82866": "Não foi possível vincular o pull request.",
+  "d623762e04508b76": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " quer mesclar em ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
   "2fa87a620c5db1e0": "Vincular pull request",
-  "49c4ec00e1d9271b": "Anexe um pull request a esta thread pela URL ou pelo número, no repositório desta thread.",
   "7cbc47dbf1db8280": "Reconecte para excluir este branch",
   "3e9fb9975ff69652": "Branches locais e worktrees não são alterados",
   "c2e811b93797242e": [["branch"], " em ", ["repository"]],
@@ -14020,6 +14090,12 @@
   "5b111d965d62ac52": "Não foi possível ler as pessoas com acesso.",
   "6f3a7b3922cc79e5": "Já solicitado",
   "7a6c6454fbc23d68": "equipe",
+  "f123603fdca4349c": "Verificações falhando",
+  "f73f0112ae73e143": "Sua revisão",
+  "a96d64f451f486ff": "Verificações em execução",
+  "c4da46c1c7f9360f": "Revisão necessária",
+  "8bab2d861adc005b": "Pronto para mesclar",
+  "6b283ade3bc91978": "Verificações passando",
   "3625557b4fc8ba68": "Encontrado na descrição",
   "ad822604a0059e71": "encontrado na descrição",
   "e11c623ba869d152": "Nenhum método de merge disponível para este repositório.",
@@ -14651,24 +14727,33 @@
   "4b45e056cfaefaf6": "Dispensar da thread",
   "5f029a6440de2840": "Itens vinculados indisponíveis",
   "f4c3f09d10b451b3": "O ambiente da thread não está disponível.",
-  "7079fde621bea037": [
+  "d2645d42c8609ac7": [
     [
-      "openCount",
+      "count",
       "plural",
       {
-        "one": [["openCount"], " aberto"],
-        "other": [["openCount"], " abertos"]
-      }
-    ],
-    " · ",
-    [
-      "linkCount",
-      "plural",
-      {
-        "one": [["linkCount"], " vinculado"],
-        "other": [["linkCount"], " vinculados"]
+        "one": [["count"], " vinculado"],
+        "other": [["count"], " vinculados"]
       }
     ]
+  ],
+  "5b244ccb8a5d771e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " aberto"],
+        "other": [["count"], " abertos"]
+      }
+    ]
+  ],
+  "a3d03da7c8b9912e": [
+    "vinculado",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
   ],
   "106c1bf3308a8c33": "Acompanhando: o agente é ativado quando as verificações terminam, alguém comenta ou o branch entra em conflito",
   "15a560968264b0ed": "Abrir",
@@ -14774,7 +14859,6 @@
   "98be166fe2e1ff75": ["Abrir #", ["number"], " no host"],
   "90affb45e8855742": ["Abrir no ", ["host"]],
   "47db1fcf14de6668": ["Abrir #", ["number"], " no ", ["host"]],
-  "3e8600bbd366d3b6": "Copiar link",
   "9ea1811a9af08b11": ["Copiar link para #", ["number"]],
   "a7627a7b47e93560": "Mostrar pull requests vinculados",
   "6a3ad942ccef649c": "Não foi possível copiar o link",
@@ -15878,6 +15962,7 @@
   "34cbc4ca3aa31a68": "Veja conversas, arquivos e a saída do terminal.",
   "8bc550a549d7912e": "Personalizado",
   "27603c3f5f08323e": "Escolha cada permissão.",
+  "cc7051b736a22300": "Limitado às permissões que você pode compartilhar.",
   "c2541739bcdad017": "Não foi possível criar o convite",
   "cf7f4798446f0996": "Tente criar o link novamente.",
   "7a561a33e7334fdb": "ex.: iPad da sala",
@@ -15889,7 +15974,6 @@
   "aa2ce9df34ac4c58": "Nome do dispositivo",
   "da68ae5e6fe316bf": "Opcional",
   "0a4a5f8a8c69561a": "Guia de notificações no celular",
-  "cc7051b736a22300": "Limitado às permissões que você pode compartilhar.",
   "004c34bbb5234882": "Os comandos do terminal podem ler ou alterar arquivos conforme as permissões da conta do servidor.",
   "5e677bf30a2e021a": "Selecione pelo menos uma permissão para continuar.",
   "1913bfa09c75e8a6": "Este dispositivo também pode conceder ou revogar o acesso de outros dispositivos.",
@@ -16850,7 +16934,7 @@
   "e56a8d51219efaa0": "Nenhum atalho de teclado corresponde à sua pesquisa.",
   "efeecf1a7af9dd5a": "Não há recursos experimentais disponíveis aqui.",
   "9d32746c0e493ffb": "Beta",
-  "cfa88dc8d476eccc": "Agrupe threads de vários projetos e máquinas na barra lateral. Os agentes das máquinas com essa opção ativada podem ver e editar grupos. Desativá-la oculta os grupos sem excluí-los.",
+  "f033c7b30f841d28": "Agrupe threads da barra lateral entre projetos e máquinas. Clique com o botão direito em uma thread e escolha Adicionar ao grupo ou Mover para o grupo; forks e threads iniciadas por agentes entram automaticamente. Agentes em máquinas ativadas podem ver e editar grupos. Desativar oculta os grupos sem excluí-los.",
   "2f50aa20dc2b1bf0": "Grupos de threads",
   "bfe8496c33b2169d": "Compactação em segundo plano",
   "4d8fc9313e363b2d": "Abra uma thread em sua própria janela pelo menu do título ou pelo menu do botão direito.",
@@ -17056,7 +17140,6 @@
   "9c44d877725e13a7": "Conecte-se ao seu servidor pelo celular ou tablet.",
   "f3b829fee8e9a00f": "Link do TestFlight",
   "3b3b4b83b7d357b3": "iPhone e iPad",
-  "cdcdc54a444a3636": "Escaneie com a câmera do celular.",
   "3404fadb88670067": "Abrir o TestFlight",
   "41e33ca53d81b4af": "Alertas do sistema quando uma thread termina, falha ou precisa de você. Somente neste dispositivo.",
   "8f3543ce0f2efc8f": "As notificações exigem um navegador compatível via HTTPS ou o app desktop. A opção só som continua disponível.",
@@ -17787,9 +17870,7 @@
   "e42fd25c651cf773": "Desativado",
   "8d60a0a27c146cab": "Ocioso",
   "2cca418a60f63106": "Ativo",
-  "e55b6868eba798d4": "Sessão",
   "b0e31fd17b86d6cb": "Suspenso",
-  "9119efe941b9fc8c": "Bloqueado",
   "70088606cb5fb2ec": "Desbloqueado",
   "96a9ccd6e9470b62": "Térmico",
   "ce00692a2d8e4fd6": "Monitor de processos nativo",
@@ -18227,7 +18308,7 @@
   "376f903ba19189aa": "Escreve títulos de threads e outros textos gerados.",
   "847e59265b417310": "modelo de geração de texto",
   "05747a6c1e5a21d8": "Modelo de geração de texto não salvo",
-  "1fdf38562bbcf86e": "Mostra uma próxima mensagem prevista no editor vazio após um turno do Claude ou do Codex. Tab a usa. Cada uma é uma requisição extra em cache no seu plano. Requer Codex 0.165+. As threads do Claude são atualizadas ao reiniciar.",
+  "8c876bf61f962449": "Mostra uma próxima mensagem prevista no editor vazio após um turno, nos provedores que oferecem suporte. Tab a usa na web e no desktop, Espaço no celular. Cada uma é uma requisição extra em cache no seu plano. Threads abertas podem precisar ser reiniciadas para aplicar uma mudança.",
   "ddb4bb20c35a84d8": "sugestão do próximo prompt",
   "ab8c13ed56c1c28b": "Sugerir próximo prompt",
   "d3cb8c2e53aa7680": "streaming de respostas",
@@ -18248,6 +18329,7 @@
   ],
   "797e1de9bb2deae5": "Veja seus agentes e importe projetos.",
   "4caaafb5bd6e5556": "Jurídico",
+  "bfd4ecb7c3b3287e": "Abrir página de downloads",
   "e39a57514be028e9": "Revisar",
   "7c0512387c3a42ea": "Estável",
   "3476687eaa175b32": "Nightly",
@@ -19488,6 +19570,7 @@
   "12036a935185b94f": "Conecte um ambiente para salvar esta configuração.",
   "a13bf104e9658b64": "Conecte os checkouts selecionados ou atualize os ambientes deles para redefinir esta substituição.",
   "ccbf9b85953438d9": "Conecte os ambientes para redefinir estas substituições.",
+  "c90e3d4ac8c37b23": "Esta configuração não existe mais na versão do Supaterm que este ambiente executa.",
   "bb07d11abf370eed": "Detalhes da política de segundo plano",
   "5cdfc3d74a249263": "substituição",
   "e84e6c201ab89df1": "Redefinir para o valor herdado",
@@ -19573,7 +19656,7 @@
   "6f260bda07e34519": "editor de mensagens rich text tiptap negrito itálico markdown estilizado wysiwyg",
   "299583213d216715": "redimensionar reduzir 2000px original resolução total foto captura envio compositor",
   "eb25c2618dd8a4f0": "beta compactar compactação contexto janela de contexto resumir pausa codex claude pi",
-  "cb6e8342b756a092": "beta grupo threads relacionadas barra lateral máquinas",
+  "29bff69eea67fa90": "beta grupo threads relacionadas barra lateral máquinas adicionar ao grupo mover para o grupo organizar projetos forks group",
   "a9a30551ce8c448f": "Hosts de dispositivos Simlock",
   "f64cfb78d6194173": "beta alpha simlock callstack simulador emulador ios android pool lease gateway",
   "0419a86dcbff1088": "beta popout destacar flutuante independente thread janela",
@@ -19834,7 +19917,6 @@
   "975137f883225ea8": "Só pastas podem ser adicionadas como projetos",
   "b1334089f58d4000": "Solte arquivos em uma thread para anexá-los.",
   "ba96aa0a018ba351": "Solte pastas para adicionar projetos",
-  "48fd5559566d388a": "Dispensar aviso",
   "8331636ba4228be0": [["agent"], " (compartilhado)"],
   "c153f5c952ec25fd": [["count"], " máquinas precisam de atenção"],
   "dbf65348c52b51c2": [["count"], " máquinas estão com pouca memória"],
@@ -19885,6 +19967,16 @@
     ]
   ],
   "0d3c18666db35887": ["Ações do grupo ", ["name"]],
+  "9440a93941cd8f94": "Configurando",
+  "9d97a7f9e1151ede": "Meta",
+  "a64bf8a49e0b84ca": "Trabalhando",
+  "9842880493c5d4b3": "Aguardando",
+  "4e36ecfa529e06a6": "Aprovação",
+  "853f8ef3cf7eddc8": "Resposta",
+  "4e2cda7e59c8b279": "Limitada",
+  "f2c2d92538d121a6": "Falhou",
+  "615d2fdc0a93bb24": "Despertou",
+  "0a5ad5a705e64c32": "Pronta",
   "fff4e0dabbb7668d": "Nova thread no grupo",
   "e63f39d2dec63ede": "Desafixar grupo",
   "9f574222c0dc9b59": "Fixar grupo",
@@ -19921,16 +20013,6 @@
   ],
   "5b43574dce682f85": "Ocorreu um erro",
   "4cd18eebb932b9fe": "Conectando",
-  "9440a93941cd8f94": "Configurando",
-  "9d97a7f9e1151ede": "Meta",
-  "a64bf8a49e0b84ca": "Trabalhando",
-  "9842880493c5d4b3": "Aguardando",
-  "4e36ecfa529e06a6": "Aprovação",
-  "853f8ef3cf7eddc8": "Resposta",
-  "4e2cda7e59c8b279": "Limitada",
-  "f2c2d92538d121a6": "Falhou",
-  "615d2fdc0a93bb24": "Despertou",
-  "0a5ad5a705e64c32": "Pronta",
   "915c92ecde05b381": "Pendente",
   "5d951bbad16901a1": "Fixadas",
   "4eee0e126aaba815": "Dispensar notificação de despertar",
@@ -20046,6 +20128,7 @@
   "bf51e139bf7b5f36": "Não foi possível baixar a atualização",
   "f2b9f0ec0a0cdd88": "Não foi possível iniciar o download da atualização",
   "8c7ca771b5379228": "Não foi possível atualizar tudo",
+  "cdfdae0b598f5db3": ["Atualize o Supaterm para ", ["version"], " manualmente nesta máquina."],
   "27800417c1db21cd": "Notas da versão da atualização",
   "9dd53d8800e2c835": "Build Intel no Apple Silicon",
   "e5c53813e256fccc": "hoje",
@@ -20102,7 +20185,6 @@
       }
     ]
   ],
-  "531d6135bd5925a8": "Verificando mais…",
   "5f1892b54fb11d35": [
     [
       "count",
@@ -20113,6 +20195,8 @@
       }
     ]
   ],
+  "531d6135bd5925a8": "Verificando mais…",
+  "14eb31f3eb6dda11": "Atualizar",
   "3e1a1303f43f8f8d": [
     [
       "count",
@@ -20149,7 +20233,8 @@
       }
     ]
   ],
-  "14eb31f3eb6dda11": "Atualizar",
+  "7fd3e75e310d18bf": "reinicia por último",
+  "60290da3baceb83a": "Supaterm (ignorado)",
   "7a101aceb8045610": [
     [
       "count",
@@ -20173,8 +20258,6 @@
     }
   ],
   "3d9a2f6b9c114039": "Provedores",
-  "60290da3baceb83a": "Supaterm (ignorado)",
-  "7fd3e75e310d18bf": "reinicia por último",
   "d18a3dadb54ac153": "atualize o Supaterm nessa máquina",
   "4a537961b4c9ed6d": "não conectado",
   "b65827a0bb2842d9": "precisa de atualização manual",
@@ -20481,6 +20564,9 @@
   "60020a46bfb79997": [["amount"], " por dia em média"],
   "1e0d899464ed8550": "Menos",
   "191733cdbbea0571": "Mais",
+  "8f9fffc1bb483d73": [["count"], " máquinas"],
+  "194095a54a185d97": ["Última leitura de ", ["machine"]],
+  "70fa821e7d835c51": "Créditos de redefinição",
   "7c9ec5cf59c9dbda": "Acima do ritmo: consumindo mais rápido do que a janela passa",
   "5c8b7faca2aff2b3": "No ritmo da janela",
   "3ea87db0d6b77043": "Abaixo do ritmo: sobra margem para o resto da janela",
@@ -20489,7 +20575,6 @@
   "31f9b9adac633168": "Nenhum crédito de redefinição restante.",
   "24b652dda26e8062": "Esse crédito já foi resgatado.",
   "e0baa87d79ec7ed5": [["label"], ": ", ["used"], "% usado, ", ["resetsIn"]],
-  "ce5c14971ba74aae": [["label"], ": ", ["used"], "% usado"],
   "cdf3d054142d3cdc": [
     ["label"],
     ": ",
@@ -20527,57 +20612,15 @@
     "% da janela restante"
   ],
   "1ce8ed8a85af072d": [["used"], "% usado · ", ["timeLeft"], "% da janela restante"],
-  "0f31682a17c49180": [["used"], "% usado"],
   "6977df3fb154ad9c": [["remaining"], "% restante · ", ["timeLeft"], "% da janela restante"],
-  "b7d2b3e87fd73e81": [["remaining"], "% restante"],
   "8916271b7399914a": ["Redefine ", ["resetsAt"], " · ", ["resetsIn"]],
   "655e5ff47f47156c": ["Redefine ", ["resetsAt"]],
   "080d95b3bc5c8612": ["Clique novamente para confirmar. ", ["description"]],
   "c517732cc9303a51": "Usando…",
   "bea87c732f17c24a": "Confirmar redefinição",
   "59e6cdf357f52c19": "A linha mostra onde estaria um consumo uniforme.",
-  "41f3328940bf1211": ["Conta ", ["initials"]],
-  "21fbd82ecb2862c7": "Plano",
-  "2c5ad3233c3687d6": "Conectado",
-  "1d28859f957f9a4b": "Usado",
-  "b542cf2e60ab1a0a": "Restante",
-  "d842db45f35ec58e": "Redefine",
-  "e686e0ac1986b577": "Ritmo uniforme",
-  "4817dcff4ca87b3a": [["elapsed"], "% usado até agora"],
-  "9915572f1f5d2fac": [["timeLeft"], "% restante até agora"],
-  "1c882890d60a10ff": "Restaura",
-  "978ddc74c8ebe025": ["+", ["percent"], "% do total"],
-  "1d276746d73a51bd": "Usando crédito de redefinição…",
-  "aaece382549a115a": [["name"], ": ", ["used"], "% usado"],
-  "06ec0d8964fa64d8": [["name"], ": ", ["remaining"], "% restante"],
-  "95937b8d260b6a03": [["timeLeft"], "% da janela restante"],
-  "a8a79aa2f38c0d46": "Segmento",
-  "6bbf019322d4310a": "Limite de $0",
   "809a44f7d19a7a67": "Gerenciar uso",
-  "8df7cab528d61531": "usado",
-  "a00e74aaa421c524": "restante",
-  "79dc57b3b1a40f91": [
-    {
-      "t": "span",
-      "i": 1,
-      "c": [
-        "↻ +",
-        {
-          "i": 2,
-          "v": "v"
-        },
-        "%"
-      ]
-    },
-    " ",
-    "em ",
-    {
-      "i": 3,
-      "v": "v"
-    }
-  ],
   "d515f1579ed20c82": "O Supaterm não consegue mostrar os limites das conexões do ChatGPT. Veja seu uso no ChatGPT ou use um login de assinatura do Codex CLI para ver os limites aqui.",
-  "8bd6f07136317c8f": "Nenhum provedor nos ambientes selecionados informa limites de assinatura.",
   "d57eef71f53204b9": "Custo",
   "794c799ae95f95cd": "Sem preço",
   "f22f04439026c7a9": "Tokens",
@@ -20618,7 +20661,6 @@
   "956bbf714c7aa12a": "Atualizar uso",
   "d2da9b34a4ad54f6": "Conecte um ambiente para ver os limites.",
   "7c77c69eb7aa0d05": "Conecte um ambiente para ver o uso.",
-  "748868c96e771b99": "Selecione um ambiente para ver os limites.",
   "9f69134e21a5865e": "Selecione um ambiente para ver o uso.",
   "451292eabe8e5d5a": [["environment"], ": ", ["error"]],
   "fb8d1b27c581abb5": [
@@ -20768,6 +20810,7 @@
   "28b61d66af6934a2": "Leitura de cache",
   "8a51da6d48b38844": "Gravação de cache",
   "0d0ebe731397aaf5": "Saída",
+  "df402692553d8fd4": "Outras saídas",
   "d1d1a52cef61e4ec": "Padrão",
   "713e62905a105d79": "Rápido",
   "b451c62a2d45932a": "Ultrarrápido",

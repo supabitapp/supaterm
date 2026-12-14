@@ -36,7 +36,7 @@ const state = vi.hoisted(() => ({
 
 vi.mock(import("../../state/entities"), async (original) => ({
   ...(await original()),
-  useThreadShell: ((ref: { environmentId: string } | null) =>
+  useQuietThreadShell: ((ref: { environmentId: string } | null) =>
     ref?.environmentId === "remote"
       ? state.remote
       : ref?.environmentId === "saved-vm"

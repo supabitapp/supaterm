@@ -28,6 +28,7 @@ import { Atom } from "effect/reactivity";
 import type { ResolvedSettingsScope } from "./settingsScope";
 import { msg } from "gt-react";
 import { m } from "../../i18n/messages";
+import { resolveVersionMismatch } from "../../versionSkew";
 
 export type ScopedSettingsPatch = ServerSettingsPatch & ClientSettingsPatch;
 
@@ -35,7 +36,10 @@ interface ScopedSettingsEnvironment {
   readonly environmentId: EnvironmentId;
   readonly label: string;
   readonly connection: { readonly phase: EnvironmentConnectionPhase };
-  readonly serverConfig: { readonly settings: ServerSettings } | null;
+  readonly serverConfig: {
+    readonly settings: ServerSettings;
+    readonly environment?: { readonly serverVersion: string };
+  } | null;
 }
 
 const SERVER_KEYS = new Set<string>(Object.keys(ServerSettings.fields));
@@ -237,6 +241,7 @@ export function scopedSettingsSource(
 interface ScopedServerWrite {
   readonly environmentId: EnvironmentId;
   readonly label: string;
+  readonly serverVersion: string | undefined;
   readonly patch: ServerSettingsPatch;
   readonly previous: ServerSettings;
 }
@@ -286,6 +291,7 @@ function projectOverrideWrites(
     writes.set(member.environmentId, {
       environmentId: member.environmentId,
       label: environment.label,
+      serverVersion: environment.serverConfig.environment?.serverVersion,
       previous: settings,
       patch: projectOverrideEntryPatch(
         writes.get(member.environmentId)?.patch,
@@ -386,6 +392,7 @@ export function planScopedSettingsPatch(
                 {
                   environmentId: environment.environmentId,
                   label: environment.label,
+                  serverVersion: environment.serverConfig?.environment?.serverVersion,
                   previous,
                   patch:
                     previous.worktreeCleanup != null &&
@@ -561,6 +568,7 @@ export function planProjectOverridesClear(
     writes.set(environmentId, {
       environmentId,
       label: environment.label,
+      serverVersion: environment.serverConfig.environment?.serverVersion,
       previous: settings,
       patch: projectOverrideEntryPatch(
         writes.get(environmentId)?.patch,
@@ -781,7 +789,16 @@ async function persistScopedSettingsPlan(
       return [
         {
           ...environment,
-          message: m(msg("This environment does not support this setting. Update Supaterm on it.")),
+          // A newer server drops keys it retired, so only an older one is fixed by updating it.
+          message:
+            environment.serverVersion !== undefined &&
+            resolveVersionMismatch(environment.serverVersion) === null
+              ? m(
+                  msg(
+                    "This setting no longer exists in the Supaterm version this environment runs.",
+                  ),
+                )
+              : m(msg("This environment does not support this setting. Update Supaterm on it.")),
         },
       ];
     }

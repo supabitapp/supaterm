@@ -23,6 +23,7 @@ export type SecretRequestItem = Extract<
 export const SECRET_REQUEST_PRIVACY_NOTE = msg(
   "Secrets are kept out of chat history and automatically deleted",
 );
+export const SECRET_REQUEST_PRIVACY_LABEL = msg("Hidden from agent");
 const SECRET_REQUEST_DEFAULT_PLACEHOLDER = msg("Paste the secret");
 
 export interface SecretRequestInput {

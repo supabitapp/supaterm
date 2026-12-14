@@ -54,6 +54,7 @@ export function normalizeMarkdownLinkHrefKey(href: string): string {
 }
 
 export function isLocalEditorFileHref(href: string): boolean {
+  if (!href.includes(":")) return false;
   try {
     return isLocalEditorFileUrl(new URL(href));
   } catch {

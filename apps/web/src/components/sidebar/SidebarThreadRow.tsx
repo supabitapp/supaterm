@@ -109,6 +109,7 @@ import {
   type SidebarDropVerb,
   type SidebarSection,
   type SidebarSweepAction,
+  type SidebarV2TopStatusKind,
   resolveSidebarRowStatus,
   resolveSidebarV2DurationStartedAt,
   resolveSidebarV2TopStatus,
@@ -658,6 +659,86 @@ const dropVerbBadge: Record<SidebarDropVerb, ReactNode> = {
   ),
 };
 
+const TOP_STATUS_ICONS = {
+  working: CircleDashedIcon,
+  input: MessageCircleQuestionIcon,
+  approval: ShieldAlertIcon,
+  failed: CircleAlertIcon,
+  done: CircleCheckIcon,
+  woke: ClockSnoozeIcon,
+} as const;
+
+export function TopStatusIcon(props: { icon: keyof typeof TOP_STATUS_ICONS; className: string }) {
+  const Icon = TOP_STATUS_ICONS[props.icon];
+  return <Icon aria-hidden className={cn("shrink-0", props.className)} />;
+}
+
+// Status hues follow the system-wide convention set by sidebar v1 and the
+// mobile widgets (amber approval, indigo input, sky working) so a thread
+// reads the same color everywhere it surfaces.
+export function resolveThreadStatusPresentation(
+  gt: ReturnType<typeof useGT>,
+  input: {
+    readonly kind: SidebarV2TopStatusKind | null;
+    readonly preparing: boolean;
+    readonly goal: boolean;
+  },
+) {
+  return input.kind === "working"
+    ? {
+        label: input.preparing
+          ? gt`Setting up`
+          : input.goal
+            ? gt({ context: "thread status: working on a goal" })`Goal`
+            : gt({ context: "thread status" })`Working`,
+        icon: "working" as const,
+        className: "text-info-foreground",
+      }
+    : input.kind === "waiting"
+      ? {
+          label: gt({ context: "thread status" })`Waiting`,
+          icon: null,
+          className: "text-muted-foreground",
+        }
+      : input.kind === "approval"
+        ? {
+            label: gt({ context: "thread status: needs approval" })`Approval`,
+            icon: "approval" as const,
+            className: "text-warning-foreground",
+          }
+        : input.kind === "input"
+          ? {
+              label: gt({ context: "thread status: needs user input" })`Input`,
+              icon: "input" as const,
+              className: "text-indigo-600 dark:text-indigo-300",
+            }
+          : input.kind === "limited"
+            ? {
+                label: gt({ context: "thread status: usage limited" })`Limited`,
+                icon: "failed" as const,
+                className: "text-warning-foreground",
+              }
+            : input.kind === "failed"
+              ? {
+                  label: gt({ context: "thread status" })`Failed`,
+                  icon: "failed" as const,
+                  className: "text-error-foreground",
+                }
+              : input.kind === "woke"
+                ? {
+                    label: gt({ context: "thread status: woke from snooze" })`Woke`,
+                    icon: "woke" as const,
+                    className: "text-warning-foreground",
+                  }
+                : input.kind === "ready"
+                  ? {
+                      label: gt({ context: "thread status" })`Ready`,
+                      icon: "done" as const,
+                      className: "text-success-foreground",
+                    }
+                  : null;
+}
+
 type SidebarThreadRowProps = {
   layout: SidebarRowLayout;
   /** The row lists under a thread group heading. */
@@ -917,9 +998,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     isActive: props.isActive,
     isSelected,
   });
-  // Status hues follow the system-wide convention set by sidebar v1 and the
-  // mobile widgets (amber approval, indigo input, sky working) so a thread
-  // reads the same color everywhere it surfaces.
   const topStatusKind = resolveSidebarV2TopStatus({
     status,
     isUnread,
@@ -940,60 +1018,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           icon: null,
           className: "text-secondary-label",
         }
-      : topStatusKind === "working"
-        ? {
-            label:
-              status === "preparing"
-                ? gt`Setting up`
-                : thread.goal?.status === "active"
-                  ? gt({ context: "thread status: working on a goal" })`Goal`
-                  : gt({ context: "thread status" })`Working`,
-            icon: "working" as const,
-            className: "text-info-foreground",
-          }
-        : topStatusKind === "waiting"
-          ? {
-              label: gt({ context: "thread status" })`Waiting`,
-              icon: null,
-              className: "text-muted-foreground",
-            }
-          : topStatusKind === "approval"
-            ? {
-                label: gt({ context: "thread status: needs approval" })`Approval`,
-                icon: "approval" as const,
-                className: "text-warning-foreground",
-              }
-            : topStatusKind === "input"
-              ? {
-                  label: gt({ context: "thread status: needs user input" })`Input`,
-                  icon: "input" as const,
-                  className: "text-indigo-600 dark:text-indigo-300",
-                }
-              : topStatusKind === "limited"
-                ? {
-                    label: gt({ context: "thread status: usage limited" })`Limited`,
-                    icon: "failed" as const,
-                    className: "text-warning-foreground",
-                  }
-                : topStatusKind === "failed"
-                  ? {
-                      label: gt({ context: "thread status" })`Failed`,
-                      icon: "failed" as const,
-                      className: "text-error-foreground",
-                    }
-                  : topStatusKind === "woke"
-                    ? {
-                        label: gt({ context: "thread status: woke from snooze" })`Woke`,
-                        icon: "woke" as const,
-                        className: "text-warning-foreground",
-                      }
-                    : topStatusKind === "ready"
-                      ? {
-                          label: gt({ context: "thread status" })`Ready`,
-                          icon: "done" as const,
-                          className: "text-success-foreground",
-                        }
-                      : null;
+      : resolveThreadStatusPresentation(gt, {
+          kind: topStatusKind,
+          preparing: status === "preparing",
+          goal: thread.goal?.status === "active",
+        });
   const isWokeStatus = topStatus?.icon === "woke";
 
   const branchMismatch = resolveLocalCheckoutBranchMismatch({
@@ -1145,16 +1174,19 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   const handlePin = () => onPin(threadRef);
   const handleSnoozePreset = (preset: Pick<SnoozePreset, "snoozedUntil">) =>
     onSnooze(threadRef, preset);
-  // The React Compiler caches render results on their inputs, so a clock read
-  // here would stay frozen until `thread` changes and a queued-turn gate would
-  // never reopen. The gate's clock is state, reset with the thread.
+  // If the turn isn't queued even at zero message age, no clock reading
+  // could make it queued. Skip the clock reset and its extra render as the
+  // thread streams. Otherwise keep the clock in state so the compiler can't freeze it.
+  const snoozeGateKey = hasQueuedTurnStart(thread, { now: thread.latestUserMessageAt ?? "" })
+    ? thread
+    : null;
   const [snoozeGateClock, setSnoozeGateClock] = useState(() => ({
-    thread,
+    key: snoozeGateKey,
     now: new Date().toISOString(),
   }));
-  if (snoozeGateClock.thread !== thread) {
+  if (snoozeGateClock.key !== snoozeGateKey) {
     // oxlint-disable-next-line react/purity -- A new thread restarts the gate clock; the expiry timer moves it after that.
-    setSnoozeGateClock({ thread, now: new Date().toISOString() });
+    setSnoozeGateClock({ key: snoozeGateKey, now: new Date().toISOString() });
   }
   const snoozeGateNow = snoozeGateClock.now;
   const snoozeGateExpiryMs = hasQueuedTurnStart(thread, { now: snoozeGateNow })
@@ -1168,7 +1200,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       : null;
   const snoozeGateOpened = useDeadlinePassed(snoozeGateOpensAt);
   if (snoozeGateOpened && snoozeGateOpensAt !== null) {
-    setSnoozeGateClock({ thread, now: new Date(snoozeGateOpensAt).toISOString() });
+    setSnoozeGateClock({ key: snoozeGateKey, now: new Date(snoozeGateOpensAt).toISOString() });
   }
   const showSnoozeButton =
     canTriageThread && !isParked && snoozeSupported && canSnooze(thread, { now: snoozeGateNow });
@@ -1642,16 +1674,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     );
   }
 
-  const StatusIcon = topStatus?.icon
-    ? {
-        working: CircleDashedIcon,
-        input: MessageCircleQuestionIcon,
-        approval: ShieldAlertIcon,
-        failed: CircleAlertIcon,
-        done: CircleCheckIcon,
-        woke: ClockSnoozeIcon,
-      }[topStatus.icon]
-    : null;
+  const StatusIcon = topStatus?.icon ? TOP_STATUS_ICONS[topStatus.icon] : null;
   const showDragDestination = sortable?.isDragging || props.sweepAction !== null;
   const showHoverActions =
     (props.pinningSupported && !isPendingCreation) ||

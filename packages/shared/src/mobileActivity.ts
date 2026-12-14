@@ -120,7 +120,9 @@ export function threadActivity(thread: OrchestrationV2ThreadShell): ThreadActivi
     const result = threadResult(thread, "failed");
     return result && { kind: "result", result };
   }
-  if (thread.status !== "completed" || thread.latestRunStopRequested) return null;
+  if (thread.status !== "completed" || thread.latestRunStopRequested || thread.latestRunQuiet) {
+    return null;
+  }
   const result = threadResult(thread, "completed");
   if (!result) return null;
   return !result.dismissed && monitorHoldsWakeCompletion(thread)

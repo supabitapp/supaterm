@@ -139,6 +139,9 @@ const imageProps = {
           On ARM? Download the arm64 <a data-asset="arm64.deb" href={RELEASES_URL}>.deb</a> or{" "}
           <a data-asset="arm64.AppImage" href={RELEASES_URL}>AppImage</a>.
         </p>
+        <p class="linux-note">
+          For in-app updates, install the .deb or run the AppImage directly. Extracted copies cannot update themselves.
+        </p>
       </section>
 
       <section id="mobile" class="platform-section">
@@ -566,6 +569,11 @@ const imageProps = {
 
   .download-page[data-channel="nightly"] .card-format {
     color: #b6b0ff;
+  }
+
+  .linux-note {
+    font-size: 0.85rem;
+    color: var(--fg-muted);
   }
 
   .intel-note {

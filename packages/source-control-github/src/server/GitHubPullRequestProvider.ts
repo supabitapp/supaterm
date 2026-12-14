@@ -27,7 +27,6 @@ import {
 import {
   toMergeability,
   type GitHubPullRequestListItem,
-  type GitHubRepositoryAccess,
   type GitHubViewerAccess,
   type GitHubHeadWorkflowRun,
   type GitHubWorkflowRunApproval,
@@ -94,9 +93,7 @@ const UNAVAILABLE_REQUIREMENT = {
  * cannot do on their own pull request: GitHub shows an outside contributor the reviewer control
  * and refuses the request behind it.
  */
-export function gitHubViewerPermissions(
-  access: GitHubViewerAccess & Pick<GitHubRepositoryAccess, "autoMergeAllowed">,
-): PullRequestViewerPermissions {
+export function gitHubViewerPermissions(access: GitHubViewerAccess): PullRequestViewerPermissions {
   return {
     ...(access.canWrite ? { stackRebase: true } : {}),
     ...(access.canDeleteBranch === true ? { deleteBranch: true } : {}),

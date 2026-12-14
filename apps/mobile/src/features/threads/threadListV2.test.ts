@@ -40,6 +40,7 @@ import type { MenuAction } from "@react-native-menu/menu";
 import { describe, expect, it, vi } from "vite-plus/test";
 import type { PendingNewTask } from "../../state/use-pending-new-tasks";
 import { makeRawThreadShell, makeThreadShellFixture } from "../../test-fixtures";
+import { changeThreadSwipe, DEFAULT_THREAD_SWIPES } from "../../lib/threadSwipePreferences";
 import { threadJumpTarget } from "../keyboard/threadKeyboardShortcuts";
 import {
   buildThreadListV2Items,
@@ -49,6 +50,7 @@ import {
   resolveThreadListV2SnoozeMenuSelection,
   resolveThreadListV2WokeAt,
   resolveThreadListV2SwipeActions,
+  resolveThreadSwipeButtons,
   threadListV2ListItemsAreEqual,
   type ThreadListV2ListItem,
 } from "./threadListV2";
@@ -231,6 +233,29 @@ describe("resolveThreadListV2SwipeActions", () => {
         snoozed: true,
       }),
     ).toEqual({ primary: "unsnooze", secondary: null });
+  });
+
+  it("swaps Snooze into full swipe without promoting the second button when snooze is gated", () => {
+    const thread = makeThread({ id: ThreadId.make("swipes"), title: "Swipes" });
+    const swipes = changeThreadSwipe(DEFAULT_THREAD_SWIPES, "full", "snooze");
+    expect(swipes).toEqual({ full: "snooze", secondary: "mark-done" });
+    const defaults = { primary: "mark-done", secondary: "snooze" } as const;
+    expect(resolveThreadSwipeButtons(defaults, swipes, thread, true, true)).toEqual({
+      primary: "snooze",
+      secondary: "mark-done",
+    });
+    const copy = changeThreadSwipe(swipes, "secondary", "copy-thread");
+    const gated = { primary: "mark-done", secondary: null } as const;
+    expect(resolveThreadSwipeButtons(gated, copy, thread, true, true)).toEqual({
+      primary: null,
+      secondary: "copy-thread",
+    });
+    expect(resolveThreadSwipeButtons(gated, copy, thread, false, true)).toEqual({
+      primary: null,
+      secondary: null,
+    });
+    const wake = { primary: "unsnooze", secondary: "mark-done" } as const;
+    expect(resolveThreadSwipeButtons(wake, swipes, thread, true, true)).toEqual(wake);
   });
 });
 

@@ -7,12 +7,14 @@ import * as HostProcess from "@supaterm/shared/HostProcess";
 
 import packageJson from "../../package.json" with { type: "json" };
 import * as BootService from "../service/bootService.ts";
+import type { PinnedRuntimeProgress } from "../service/pinnedRuntime.ts";
 import * as ServiceProtection from "../service/serviceProtection.ts";
 import { compareExactServiceVersions } from "../service/serviceProtocol.ts";
 import * as ServerConfig from "../config.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import { projectLocationFlags, resolveCliAuthConfig } from "./config.ts";
 import { resolveEntryPath, resolveHostCliHint } from "./invocation.ts";
+import { createUpdateProgress } from "./updateProgress.ts";
 
 export const layer = (config: ServerConfig.ServerConfig["Service"]) =>
   BootService.layer({
@@ -35,6 +37,7 @@ export type ServiceReconcileResult =
 const reconcileService = Effect.fn("cli.service.reconcile")(function* (options?: {
   readonly allowDowngrade?: boolean;
   readonly start?: boolean;
+  readonly onProgress?: (progress: PinnedRuntimeProgress) => void;
 }) {
   const { baseDir } = yield* ServerConfig.ServerConfig;
   const service = yield* BootService.BootService;
@@ -166,7 +169,11 @@ const serviceInstallCommand = Command.make("install", serviceReconcileFlags).pip
     runServiceCommand(
       flags,
       Effect.gen(function* () {
-        const result = yield* reconcileService({ allowDowngrade: flags.allowDowngrade });
+        const progress = createUpdateProgress();
+        const result = yield* reconcileService({
+          allowDowngrade: flags.allowDowngrade,
+          onProgress: progress.report,
+        }).pipe(Effect.ensuring(Effect.sync(progress.finish)));
         if (!result.changed) {
           yield* Console.log(
             `Supaterm service is already installed with supaterm@${packageJson.version} (${yield* resolveEntryPath}).`,

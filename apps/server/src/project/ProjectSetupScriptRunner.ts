@@ -266,8 +266,18 @@ function wrapCommandForCompletion(
 ): string {
   const body = command.replace(/\r?\n/g, "\r");
   switch (shell) {
-    case "powershell":
-      return `$global:LASTEXITCODE = $null; & {\r${body}\r}; if ($null -ne $LASTEXITCODE) { $__supatermc = $LASTEXITCODE } elseif ($?) { $__supatermc = 0 } else { $__supatermc = 1 }; Write-Host "${sentinel}$__supatermc"`;
+    case "powershell": {
+      // PowerShell also reads typographic apostrophes as single quotes.
+      const script = `\r${body}\r`.replace(/['\u2018-\u201b]/g, "$&$&");
+      return [
+        `$global:LASTEXITCODE = $null; $global:__supatermok = $null; $__supaterms = '${script}'`,
+        // Parse the script at run time: a syntax error or a throw would otherwise drop the sentinel.
+        // Only the script itself sees its `$?`: record it at the end of its last block, inside a named block's braces.
+        // A native success leaves `$LASTEXITCODE` at 0 through a later cmdlet failure, so a zero code defers to `$?`.
+        "try { $__supaterma = [scriptblock]::Create($__supaterms).Ast; $__supaterme = @($__supaterma.EndBlock, $__supaterma.ProcessBlock, $__supaterma.BeginBlock) | Where-Object { $_ } | Select-Object -First 1; if ($__supaterme) { $__supaterms = $__supaterms.Insert($__supaterme.Extent.EndOffset - [int](-not $__supaterme.Unnamed), [char]13 + '$global:__supatermok = $?' + [char]13) }; & ([scriptblock]::Create($__supaterms)); $__supatermc = if ($LASTEXITCODE) { $LASTEXITCODE } elseif ($false -eq $__supatermok) { 1 } else { 0 } } catch { $_ | Out-Host; $__supatermc = 1 }",
+        `Write-Host "${sentinel}$__supatermc"`,
+      ].join("; ");
+    }
     case "fish":
       return `begin\r${body}\rend; printf '\\n${sentinel}%s\\n' $status`;
     case "nushell": {

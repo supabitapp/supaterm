@@ -9,9 +9,9 @@ import { useSideThreadTrigger } from "~/hooks/useSideThreadTrigger";
 import { sideThreadKindOf, sideThreadPairOf } from "@supaterm/client-runtime/side-thread";
 import {
   useProject,
+  useQuietThreadShell,
   useShellOmitsThreads,
   useThreadLinkMetadataSupported,
-  useThreadShell,
 } from "~/state/entities";
 import { orchestrationEnvironment } from "~/state/orchestration";
 import { useEnvironmentQuery } from "~/state/query";
@@ -30,7 +30,7 @@ export function ThreadContextChip(props: {
 }) {
   const gt = useGT();
   const { environmentId, threadId } = props.record;
-  const shell = useThreadShell({ environmentId, threadId });
+  const shell = useQuietThreadShell({ environmentId, threadId });
   const openSideThread = useOpenSideThread();
   const trigger = useSideThreadTrigger();
   const canLookUp = useThreadLinkMetadataSupported(environmentId);

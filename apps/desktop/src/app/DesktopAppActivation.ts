@@ -6,13 +6,17 @@ import * as NodeFSP from "node:fs/promises";
 import * as NodeNet from "node:net";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
+import * as NodeTimersPromises from "node:timers/promises";
 
 import {
   DESKTOP_APP_ACTIVATION_PROTOCOL_VERSION,
   DesktopAppActivationRequest,
   type DesktopAppActivationResponse,
 } from "@supaterm/contracts";
-import { resolveDesktopAppControlAddress } from "@supaterm/shared/desktopAppControl";
+import {
+  MACOS_SOCKET_RECLAIM_INTERVAL_MS,
+  resolveDesktopAppControlAddress,
+} from "@supaterm/shared/desktopAppControl";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -105,6 +109,7 @@ function closeServer(server: NodeNet.Server): Promise<void> {
 }
 
 export async function startDesktopAppControlServer(input: {
+  readonly platform: NodeJS.Platform;
   readonly address: string;
   readonly directory: string | null;
   readonly userId: number | undefined;
@@ -218,10 +223,12 @@ export async function startDesktopAppControlServer(input: {
     ({ server, inode } = await bindUnix(input.directory, "take-over"));
   }
 
-  let closed = false;
+  const controller = new AbortController();
+  const { signal } = controller;
   const reclaimOnce = async () => {
     // Replacing an existing socket would let two apps trade the path indefinitely.
-    if (closed || input.directory === null || (await inodeAt(input.address)) !== null) return;
+    if (signal.aborted || input.directory === null || (await inodeAt(input.address)) !== null)
+      return;
     if (await prepareUnixDirectory({ directory: input.directory, userId: input.userId })) {
       // Directory watches follow inodes, so recreate the watch after directory replacement.
       watchDirectory(input.directory);
@@ -245,6 +252,8 @@ export async function startDesktopAppControlServer(input: {
   };
   let watcher: NodeFS.FSWatcher | null = null;
   const watchDirectory = (directory: string) => {
+    // Closing a directory watch can block Electron's main thread on the macOS FSEvents daemon.
+    if (input.platform === "darwin") return;
     watcher?.close();
     watcher = null;
     try {
@@ -256,17 +265,29 @@ export async function startDesktopAppControlServer(input: {
       input.onReclaimError(error);
     }
   };
+  const checkSocket = async () => {
+    while (!signal.aborted) {
+      await reclaim().catch(input.onReclaimError);
+      if (input.platform !== "darwin") return;
+      await NodeTimersPromises.setTimeout(MACOS_SOCKET_RECLAIM_INTERVAL_MS, undefined, {
+        signal,
+        ref: false,
+      });
+    }
+  };
   if (input.directory !== null) {
     watchDirectory(input.directory);
     // Catch a removal that happened before the watcher started.
-    reclaim().catch(input.onReclaimError);
+    void checkSocket().catch((error) => {
+      if (!signal.aborted) input.onReclaimError(error);
+    });
   }
 
   return {
     reclaim,
     close: async () => {
-      if (closed) return;
-      closed = true;
+      if (signal.aborted) return;
+      controller.abort();
       // Reclaim can replace the watcher; close it afterward.
       await pendingReclaim;
       watcher?.close();
@@ -334,6 +355,7 @@ export const make = Effect.gen(function* () {
         try: () =>
           startDesktopAppControlServer({
             ...address,
+            platform: desktopEnvironment.platform,
             userId,
             handle: (request) =>
               desktopEnvironment.platform === "win32" && request.type === "add-connection"

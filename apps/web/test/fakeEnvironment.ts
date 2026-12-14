@@ -73,6 +73,7 @@ const descriptor = {
     freshContext: true,
     deferredSteering: true,
     queuedRunModelEdit: true,
+    worktreeLaunchWithoutBaseRef: true,
     fileAttachments: { maxUploadBytes: 10_000_000 },
   },
 };

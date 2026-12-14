@@ -122,9 +122,16 @@ function ThreadDetailsPrRows({
           .filter((link) => threadPullRequestKeyOf(link) !== threadPullRequestKeyOf(currentLink));
   if (rest.length === 0) return currentRow;
 
+  // Open, the toggle stays where it was pressed, above the rows it revealed, so it folds them
+  // without a scroll past the list.
   return (
     <>
       {currentRow}
+      <ThreadDetailsMoreButton
+        expanded={expanded}
+        remaining={rest.length}
+        onToggle={() => setThreadDetailsExpanded(threadRef, "pullRequests", !expanded)}
+      />
       <Collapsible open={expanded} className="-mx-1">
         <CollapsiblePanel>
           <div data-thread-details-pr-list className="flex flex-col px-1">
@@ -143,11 +150,6 @@ function ThreadDetailsPrRows({
           </div>
         </CollapsiblePanel>
       </Collapsible>
-      <ThreadDetailsMoreButton
-        expanded={expanded}
-        remaining={rest.length}
-        onToggle={() => setThreadDetailsExpanded(threadRef, "pullRequests", !expanded)}
-      />
     </>
   );
 }

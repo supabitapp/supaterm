@@ -1,6 +1,17 @@
-import type { ThreadPinnedMessage } from "@supaterm/contracts";
+import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shell";
+import { AuthOrchestrationOperateScope, type ThreadPinnedMessage } from "@supaterm/contracts";
+import { useState } from "react";
+import { View } from "react-native";
+import * as Dialog from "../../components/ui/Dialog";
+import { useNowAfter } from "../../lib/clock";
+import { useEnvironmentServerConfig } from "../../state/entities";
+import { useEnvironmentScopeDenied } from "../../state/session";
+import { useThreadListActions } from "../home/useThreadListActions";
+import { CustomSnoozeSheet } from "./CustomSnoozeSheet";
+import { threadTitleActions, threadTitleDeadline, threadTitleSnoozes } from "./threadTitleActions";
+import { useThreadListNow } from "./use-thread-list-now";
 import { AppBar } from "../../components/ui/AppBar";
-import type { AppBarAction, AppBarMenu } from "../../components/ui/AppBar.types";
+import type { AppBarAction, AppBarMenu, AppBarMenuItem } from "../../components/ui/AppBar.types";
 import {
   useAdaptiveWorkspaceLayout,
   useWorkspacePaneState,
@@ -16,6 +27,7 @@ import { pinnedMessageCaption, pinnedMessageTitle } from "./pinnedMessageLabels"
 import { useGT, useMessages } from "gt-react-native";
 
 export function ThreadHeader(props: {
+  readonly thread?: EnvironmentThreadShell;
   readonly title: string;
   readonly subtitle: string;
   readonly subtitleAccent?: boolean;
@@ -35,6 +47,60 @@ export function ThreadHeader(props: {
   const { panes } = useWorkspacePaneState();
   const gitMenu = useThreadGitMenuDefinition(props.gitControls);
   const terminalMenu = threadTerminalMenu(props.gitControls, m);
+  const environmentId = props.thread?.environmentId ?? null;
+  const serverConfig = useEnvironmentServerConfig(environmentId);
+  const denied = useEnvironmentScopeDenied(environmentId, AuthOrchestrationOperateScope);
+  const thread = !denied && serverConfig ? props.thread : undefined;
+  const triage = useThreadListActions();
+  const [customFor, setCustomFor] = useState<string | null>(null);
+  const listNow = useThreadListNow(thread ? [thread] : []);
+  const gateNow = useNowAfter(threadTitleDeadline(thread ?? null));
+  const now = new Date(Math.max(Date.parse(listNow), gateNow)).toISOString();
+  const menu = thread && threadTitleActions(thread, now);
+  const snoozeKey = thread && menu?.snooze ? `${environmentId}:${thread.id}` : null;
+  if (customFor !== null && customFor !== snoozeKey) setCustomFor(null);
+  const titleMenu: AppBarMenuItem[] = [];
+  if (thread && menu && serverConfig) {
+    if (snoozeKey) {
+      const date = new Date(now);
+      const choices = threadTitleSnoozes(date, serverConfig.settings.snoozePresets, m);
+      titleMenu.push({
+        id: `${snoozeKey}:${date.toDateString()}`,
+        title: gt`Snooze until`,
+        icon: "clock",
+        items: [
+          ...choices.map(({ pick, ...item }) => ({
+            ...item,
+            onPress: () => {
+              const until = pick();
+              if (until) void triage.snoozeThread(thread, until);
+              else
+                Dialog.alert(
+                  gt`Could not snooze thread`,
+                  gt`That snooze time has passed. Choose another time.`,
+                );
+            },
+          })),
+          {
+            id: "custom",
+            title: gt({ context: "custom snooze time" })`Custom…`,
+            onPress: () => setCustomFor(snoozeKey),
+          },
+        ],
+      });
+    }
+    const id = menu.primary;
+    const action =
+      id === "unsnoozeThread"
+        ? { title: gt`Wake thread`, icon: "clock" }
+        : id === "reopenThread"
+          ? {
+              title: gt({ context: "verb, thread action" })`Reopen`,
+              icon: "arrow.uturn.backward",
+            }
+          : { title: gt`Mark as Done`, icon: "checkmark" };
+    titleMenu.push({ id, ...action, onPress: () => void triage[id](thread) });
+  }
   const filesVisible = props.inspectorMode === "files" && panes.auxiliaryPaneVisible;
   const actions: AppBarAction[] = [];
   if (props.hasThreadCwd) {
@@ -65,9 +131,10 @@ export function ThreadHeader(props: {
     (menu): menu is AppBarMenu => menu !== null,
   );
 
-  return (
+  const bar = (
     <AppBar
       title={props.title}
+      titleMenu={{ items: titleMenu, paneWidth: panes.contentPaneWidth }}
       subtitle={props.subtitle}
       subtitleAccent={props.subtitleAccent}
       onBackToList={goBack}
@@ -84,5 +151,17 @@ export function ThreadHeader(props: {
       menus={menus}
       hideBottomBorder
     />
+  );
+  if (!thread || !customFor || customFor !== snoozeKey) return bar;
+  return (
+    <>
+      {bar}
+      <View style={{ position: "absolute", top: 0, left: 0, right: 0, height: 1 }}>
+        <CustomSnoozeSheet
+          onClose={() => setCustomFor(null)}
+          onSnooze={(until) => void triage.snoozeThread(thread, until)}
+        />
+      </View>
+    </>
   );
 }

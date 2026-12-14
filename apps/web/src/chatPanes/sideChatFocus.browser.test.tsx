@@ -34,11 +34,6 @@ vi.mock(import("~/components/chat/useSideChat"), async (original) => ({
   useSideChatBlockedReason: () => null,
 }));
 
-vi.mock(import("~/rpc/requestLatencyState"), async (original) => ({
-  ...(await original()),
-  trackRpcRequestSent: () => {},
-}));
-
 const START_FROM = {
   palette: async () => {
     await act(() => openCommandPalette());

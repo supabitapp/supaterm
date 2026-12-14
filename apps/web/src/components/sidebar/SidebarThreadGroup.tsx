@@ -33,8 +33,12 @@ import { cn } from "~/lib/utils";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import {
   animateSidebarLayoutChanges,
+  hasUnseenCompletion,
+  resolveSidebarRowStatus,
+  resolveSidebarV2TopStatus,
   threadGroupRowId,
   type SidebarSection,
+  type SidebarV2TopStatusKind,
   type ThreadGroupDestination,
 } from "../Sidebar.logic";
 import {
@@ -58,7 +62,12 @@ import {
   MenuTrigger,
 } from "../ui/menu";
 import { SIDEBAR_SORTABLE_DRAG_DISABLED } from "./SidebarListMarkers";
-import { SIDEBAR_GROUP_DRAG_OFFSET, SIDEBAR_SORTABLE_DRAG_ENABLED } from "./SidebarThreadRow";
+import {
+  SIDEBAR_GROUP_DRAG_OFFSET,
+  SIDEBAR_SORTABLE_DRAG_ENABLED,
+  TopStatusIcon,
+  resolveThreadStatusPresentation,
+} from "./SidebarThreadRow";
 
 type Thread = EnvironmentThreadShell;
 
@@ -70,6 +79,46 @@ export interface ThreadGroupOutline extends ThreadGroupHeading {
 
 const threadKeyOf = (thread: Thread) =>
   scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
+
+// Lower is more urgent. A status left out, like offline, leaves the heading its count.
+const HEADING_STATUS_RANK: Partial<Record<SidebarV2TopStatusKind, number>> = {
+  input: 0,
+  approval: 1,
+  limited: 2,
+  failed: 3,
+  working: 4,
+  waiting: 5,
+  ready: 6,
+};
+
+/** The status of the member whose row status is most urgent, or null when none has one. */
+function resolveHeadingStatus(members: readonly Thread[]) {
+  let best: {
+    kind: SidebarV2TopStatusKind;
+    preparing: boolean;
+    goal: boolean;
+    rank: number;
+  } | null = null;
+  for (const thread of members) {
+    const status = resolveSidebarRowStatus(thread);
+    const kind = resolveSidebarV2TopStatus({
+      status,
+      isUnread: hasUnseenCompletion(thread),
+      isWoke: false,
+    });
+    if (kind === null) continue;
+    const rank = HEADING_STATUS_RANK[kind];
+    if (rank !== undefined && (best === null || rank < best.rank)) {
+      best = {
+        kind,
+        preparing: status === "preparing",
+        goal: thread.goal?.status === "active",
+        rank,
+      };
+    }
+  }
+  return best;
+}
 
 function threadGroupOutlines(
   sections: ReadonlyArray<readonly [SidebarSection, readonly Thread[]]>,
@@ -134,13 +183,6 @@ export function useThreadGroupOutlines(input: {
   };
 }
 
-const GROUP_DOT_CLASS_NAME = {
-  attention: "bg-warning",
-  failed: "bg-error",
-  unread: "bg-success",
-  working: "bg-info",
-} as const;
-
 export function SidebarThreadGroup(props: {
   outline: ThreadGroupOutline;
   canEdit: boolean;
@@ -183,7 +225,9 @@ export function SidebarThreadGroup(props: {
   const sharedWake = props.outline.sharedWakeAt
     ? snoozeWakeLabel(props.outline.sharedWakeAt, { now: props.snoozeNow }, m)
     : null;
-  const { dot, pullRequestCount } = props.outline;
+  const { pullRequestCount } = props.outline;
+  const headingStatus = collapsed ? resolveHeadingStatus(members) : null;
+  const status = headingStatus ? resolveThreadStatusPresentation(gt, headingStatus) : null;
   const pullRequestLabel = `${pullRequestCount}${props.outline.partial ? "+" : ""}`;
   const { listeners, node, setNodeRef, transform, transition, isDragging } = useSortable({
     id,
@@ -259,7 +303,6 @@ export function SidebarThreadGroup(props: {
         <span dir={textDirection(group.name)} className="min-w-0 flex-1 truncate">
           {group.name}
         </span>
-        {dot ? <span className={cn("size-1.5 rounded-full", GROUP_DOT_CLASS_NAME[dot])} /> : null}
         {sharedWake ? (
           <span className="flex shrink-0 items-center gap-1 text-xs font-normal text-info-foreground">
             <ClockIcon className="size-3" />
@@ -283,12 +326,27 @@ export function SidebarThreadGroup(props: {
         ) : null}
         <span
           className={cn(
-            "min-w-3 text-center text-xs font-normal text-secondary-label tabular-nums not-any-pointer-coarse:group-has-[[data-sidebar-action-for]:focus-visible]/thread-group:opacity-0 not-any-pointer-coarse:group-any-hover/thread-group:opacity-0",
+            "flex min-w-3 justify-center text-xs font-normal text-secondary-label tabular-nums not-any-pointer-coarse:group-has-[[data-sidebar-action-for]:focus-visible]/thread-group:opacity-0 not-any-pointer-coarse:group-any-hover/thread-group:opacity-0",
             menuOpen && "not-any-pointer-coarse:opacity-0",
           )}
         >
-          {props.outline.count}
-          {props.outline.partial ? "+" : null}
+          {headingStatus && status ? (
+            <>
+              <TopStatusIcon
+                icon={status.icon ?? "working"}
+                className={cn(
+                  "size-3",
+                  headingStatus.kind === "waiting" ? "text-info-foreground" : status.className,
+                )}
+              />
+              <span className="sr-only">{status.label}</span>
+            </>
+          ) : (
+            <>
+              {props.outline.count}
+              {props.outline.partial ? "+" : null}
+            </>
+          )}
         </span>
       </button>
       <Menu

@@ -4,6 +4,7 @@ import * as NodeOS from "node:os";
 
 import {
   type AgentControlGroups,
+  type AgentProcess,
   AgentScope,
   agentScopeCommand,
   type AgentScopeShape,
@@ -11,6 +12,7 @@ import {
 } from "@supaterm/shared/AgentScope";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import { resolveCommandPath } from "@supaterm/shared/shell";
+import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -129,6 +131,23 @@ function makeWindows(): AgentScopeShape {
 export const make = Effect.gen(function* () {
   const platform = yield* HostProcess.Platform;
   if (platform === "win32") return makeWindows();
+  if (platform === "darwin") {
+    const clock = yield* Clock.Clock;
+    const roots = new Map<number, AgentProcess>();
+    return {
+      ...AgentScope.defaultValue(),
+      processes: {
+        roots,
+        register(pid, agent, threadId) {
+          const entry = { agent, threadId, registeredAt: clock.currentTimeMillisUnsafe() };
+          roots.set(pid, entry);
+          return () => {
+            if (roots.get(pid) === entry) roots.delete(pid);
+          };
+        },
+      },
+    } satisfies AgentScopeShape;
+  }
   if (platform !== "linux") return AgentScope.defaultValue();
 
   const runner = yield* ProcessRunner.ProcessRunner;

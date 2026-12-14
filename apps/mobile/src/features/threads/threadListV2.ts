@@ -26,7 +26,10 @@ import {
 } from "@supaterm/client-runtime/state/thread-snooze";
 import type { SnoozePreset } from "@supaterm/client-runtime/state/thread-snooze";
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shell";
-import { resolveThreadProviderStack } from "@supaterm/client-runtime/state/models";
+import {
+  resolveThreadProviderStack,
+  threadRuntimeCanArchive,
+} from "@supaterm/client-runtime/state/models";
 import {
   filterSearchableThreads,
   threadSearchMatchKey,
@@ -64,6 +67,11 @@ import { m, type MessageResolver } from "../../i18n/messages";
 import type { ThreadListProvider } from "../../state/thread-list-environments";
 
 import { relativeTime } from "../../lib/time";
+import {
+  DEFAULT_THREAD_SWIPES,
+  hasDefaultThreadSwipes,
+  type ThreadSwipePreferences,
+} from "../../lib/threadSwipePreferences";
 import type { PendingNewTask } from "../../state/use-pending-new-tasks";
 
 import {
@@ -162,6 +170,33 @@ export function resolveThreadListV2SwipeActions(input: {
     primary,
     secondary: input.snoozeSupported && input.snoozable ? "snooze" : null,
   };
+}
+
+export function resolveThreadSwipeButtons(
+  defaults: ReturnType<typeof resolveThreadListV2SwipeActions>,
+  preferences: ThreadSwipePreferences = DEFAULT_THREAD_SWIPES,
+  thread: Pick<EnvironmentThreadShell, "pinnedAt" | "latestRun" | "runtime">,
+  canOperate: boolean,
+  pinningSupported: boolean,
+) {
+  if (defaults.primary === "unsnooze" || hasDefaultThreadSwipes(preferences)) return defaults;
+  function resolve(id: ThreadSwipePreferences["full"]) {
+    if (id === "mark-done") return defaults.primary;
+    if (id === "snooze") return defaults.secondary;
+    if (!canOperate) return null;
+    if (id === "pin") return pinningSupported ? (thread.pinnedAt == null ? "pin" : "unpin") : null;
+    if (
+      id === "mark-unread" &&
+      !(thread.latestRun?.completedAt != null && threadRuntimeCanArchive(thread.runtime))
+    )
+      return null;
+    return id;
+  }
+  // A missing primary leaves the second button tap-only.
+  return {
+    primary: resolve(preferences.full),
+    secondary: resolve(preferences.secondary),
+  } as const;
 }
 
 function submenuOrSingle(

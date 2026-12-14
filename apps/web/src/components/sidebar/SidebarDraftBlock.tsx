@@ -381,7 +381,14 @@ export const SidebarDraftBlock = memo(function SidebarDraftBlock(props: {
   const draftThreadsByThreadKey = useComposerDraftStore((store) => store.draftThreadsByThreadKey);
   const draftsByThreadKey = useComposerDraftStore(
     useShallow((store) =>
-      Object.fromEntries(shownDraftIds.map((key) => [key, store.draftsByThreadKey[key]] as const)),
+      Object.fromEntries(
+        // The open draft shows its frozen composer, so its keystrokes need no render here.
+        shownDraftIds.flatMap((draftId) =>
+          draftId === props.routeDraftId && routeDraftComposer !== null
+            ? []
+            : [[draftId, store.draftsByThreadKey[draftId]] as const],
+        ),
+      ),
     ),
   );
   const drafts = shownDraftIds.flatMap((draftId) => {

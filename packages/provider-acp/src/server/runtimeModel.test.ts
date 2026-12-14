@@ -1508,6 +1508,27 @@ describe("extractMcpToolCallIdentity", () => {
       input: { threadId: "thread-1" },
     });
 
+    // Agents may nest the proxied call under `tool_input`.
+    expect(
+      extractMcpToolCallIdentity(
+        toolCallFromUpdate({
+          sessionUpdate: "tool_call_update",
+          toolCallId: "toolu_015qVT6pRqPiJ5Q9ajFsmvjB",
+          kind: "other",
+          title: "supaterm__tool_call",
+          rawInput: {
+            variant: "UseTool",
+            tool_name: "supaterm__tool_call",
+            tool_input: { name: "html_render", arguments: htmlArgs },
+          },
+        }),
+      ),
+    ).toEqual({
+      server: "supaterm",
+      tool: "html_render",
+      input: htmlArgs,
+    });
+
     // A bare non-Supaterm `tool_call` title must not be misclassified as a Supaterm proxy call.
     expect(
       extractMcpToolCallIdentity(

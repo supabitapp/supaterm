@@ -1,4 +1,4 @@
-import { formatDuration } from "@supaterm/shared/orchestrationTimingCopy";
+import { formatDuration, formatLiveDuration } from "@supaterm/shared/orchestrationTimingCopy";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shell";
 import {
@@ -46,7 +46,7 @@ import {
   subagentThreadTarget,
   type SubagentThreadTarget,
 } from "./threadAgentsPresentation";
-import { useVisibleSecondClock } from "./use-visible-second-clock";
+import { useVisibleElapsedClock } from "./use-visible-second-clock";
 import { useSubagentStop } from "./useSubagentStop";
 import { MetaSeparator, ThreadWorkflowGroup } from "./ThreadWorkflowGroup";
 import { ScreenContent } from "../../components/ui/ScreenContent";
@@ -511,7 +511,9 @@ function useSubagentElapsed(
 ): string | null {
   const messages = useMessages();
   const running = isOrchestrationV2WorkActive(timing.status);
-  const nowMs = useVisibleSecondClock(tickSeconds && running);
+  const nowMs = useVisibleElapsedClock(
+    tickSeconds && running && timing.startedAt ? DateTime.toEpochMillis(timing.startedAt) : null,
+  );
   const elapsedMs = deriveSubagentElapsedMs(
     {
       status: timing.status,
@@ -520,5 +522,6 @@ function useSubagentElapsed(
     },
     nowMs,
   );
-  return elapsedMs === null || elapsedMs === 0 ? null : formatDuration(elapsedMs, messages);
+  if (elapsedMs === null || (!running && elapsedMs === 0)) return null;
+  return running ? formatLiveDuration(elapsedMs, messages) : formatDuration(elapsedMs, messages);
 }

@@ -8,6 +8,7 @@ import { AsyncResult } from "effect/reactivity";
 import { useMemo } from "react";
 
 import { mobilePreferencesAtom } from "../../state/preferences";
+import { DEFAULT_THREAD_SWIPES } from "../../lib/threadSwipePreferences";
 
 const EMPTY_LAYOUT = {};
 
@@ -25,5 +26,13 @@ export function useThreadRowLayout() {
         "terminals",
       ),
     [stored],
+  );
+}
+
+export function useThreadSwipes() {
+  return useAtomValue(mobilePreferencesAtom, (preferences) =>
+    AsyncResult.isSuccess(preferences)
+      ? (preferences.value.threadSwipes ?? DEFAULT_THREAD_SWIPES)
+      : DEFAULT_THREAD_SWIPES,
   );
 }

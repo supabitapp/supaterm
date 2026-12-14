@@ -8,6 +8,7 @@ import { assert, describe, it } from "@effect/vitest";
 import { PULL_REQUEST_LINKING_INSTRUCTIONS } from "@supaterm/provider-core/server/runtimeInstructions";
 
 import {
+  PI_SUPATERM_COMPACTION_EXTENSION_SOURCE,
   PI_SUPATERM_COMPACTION_POINT,
   PI_SUPATERM_MCP_EXTENSION_SOURCE,
   PI_SUPATERM_PREPARED_COMPACTION_COMMAND,
@@ -683,10 +684,54 @@ describe("Pi background compaction", () => {
       ctx: unknown,
     ) => unknown;
     await command("", ctx);
+    // A foreground fallback must leave the full tool output for other extensions.
+    const text = "x".repeat(3000) + "last";
+    const messagesToSummarize = [{ role: "toolResult", content: [{ type: "text", text }] }];
+    const preparation = { messagesToSummarize, turnPrefixMessages: [] };
+    handlers.get("session_before_compact")!({ preparation, reason: "threshold" }, ctx);
+    assert.equal(preparation.messagesToSummarize[0]!.content[0]!.text, text);
     await command("off", ctx);
     handlers.get("agent_start")!({}, ctx);
     assert.deepEqual(statuses.at(-1), [PI_SUPATERM_COMPACTION_POINT, undefined]);
     assert.equal(statuses.length, 2);
+  });
+
+  it("waits for a useful cut and shows both ends of long results to the summarizer", () => {
+    const source = NodeModule.stripTypeScriptTypes(
+      PI_SUPATERM_COMPACTION_EXTENSION_SOURCE.replace(/^import .*;$/gm, "").replace(
+        "export default function",
+        "function",
+      ),
+    );
+    const handlers = new Map<string, Handler>();
+    NodeVM.runInNewContext(`${source}\nsupatermCompaction(pi)`, {
+      pi: { on: (name: string, handler: Handler) => handlers.set(name, handler) },
+      Pi: {
+        estimateTokens: (message: { content: { text: string }[] }) =>
+          message.content[0]!.text.length / 4,
+      },
+    });
+    const hook = handlers.get("session_before_compact")!;
+    const result = (text: string) => ({ role: "toolResult", content: [{ type: "text", text }] });
+    const output = "start" + "x".repeat(1_500) + "required flag" + "y".repeat(11_000) + "done";
+    const original = result(output);
+    const preparation = {
+      settings: { keepRecentTokens: 3000 },
+      tokensBefore: 30_000,
+      messagesToSummarize: [result("short")],
+      turnPrefixMessages: [] as Array<typeof original>,
+    };
+    assert.deepEqual(hook({ preparation }, {}), { cancel: true });
+    preparation.turnPrefixMessages.push(original);
+    assert.isUndefined(hook({ preparation }, {}));
+    // Pi serializes only the first 2,000 characters of each tool result.
+    const visible = preparation.turnPrefixMessages
+      .map((message) => message.content[0]!.text.slice(0, 2000))
+      .join("\n");
+    assert.match(visible, /^start.*required flag.*done$/s);
+    assert.isAtMost(visible.length, 2800);
+    assert.equal(original.content[0]!.text, output);
+    assert.deepEqual(preparation.messagesToSummarize, [result("short")]);
   });
 
   it("uses a prepared compaction only while its cut is still current", async () => {
@@ -714,7 +759,7 @@ describe("Pi background compaction", () => {
         customInstructions?: string;
         sessionFile?: string;
         tokensBefore?: number;
-        settings?: { reserveTokens?: number };
+        settings?: { reserveTokens?: number; keepRecentTokens?: number };
         modelId?: string;
       } = {},
     ) =>
@@ -750,6 +795,8 @@ describe("Pi background compaction", () => {
       { customInstructions: "Focus on tests" },
       { modelId: "small" },
       { tokensBefore: 270_000 },
+      // It would fit once, but leave less than one retained step for the next tool call.
+      { tokensBefore: 262_000, settings: { reserveTokens: 16_384, keepRecentTokens: 3000 } },
       { tokensBefore: Number.NaN },
       { settings: {} },
     ]) {

@@ -27,6 +27,7 @@ import { MOBILE_SHAPE } from "../../lib/designTokens";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
+import { Menu } from "../../components/ui/Menu";
 import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
 import { Sheet } from "../../components/ui/Sheet";
 import { cn } from "../../lib/cn";
@@ -43,7 +44,14 @@ import {
   type ThreadRowItemContent,
   type ThreadRowStatusValue,
 } from "../threads/thread-list-v2-items";
+import {
+  changeThreadSwipe,
+  DEFAULT_THREAD_SWIPES,
+  hasDefaultThreadSwipes,
+  THREAD_SWIPE_ACTIONS,
+} from "../../lib/threadSwipePreferences";
 import { THREAD_LIST_V2_ROW_CONTENT_CLASS_NAME } from "../threads/thread-list-v2-row-appearance";
+import { SettingsRow } from "./components/SettingsRow";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
 import { ThreadRowLayoutLanes } from "./ThreadRowLayoutLanes";
@@ -221,6 +229,22 @@ export function SettingsThreadRowsRouteScreen() {
   const sample = useSampleContent();
   const [dragging, setDragging] = useState(false);
   const [formKey, setFormKey] = useState<string | null>(null);
+  const swipes = (ready ? preferences.value.threadSwipes : undefined) ?? DEFAULT_THREAD_SWIPES;
+  const swipeLabels = {
+    "mark-done": gt`Mark as Done`,
+    pin: gt({ context: "verb, thread action" })`Pin`,
+    "copy-thread": gt`Copy thread`,
+    "mark-unread": gt`Mark unread`,
+    snooze: gt({ context: "verb, thread action" })`Snooze`,
+  };
+  const swipeRows = [
+    { slot: "full", title: gt`Full swipe`, choices: THREAD_SWIPE_ACTIONS },
+    {
+      slot: "secondary",
+      title: gt`Second button`,
+      choices: THREAD_SWIPE_ACTIONS.filter((id) => id !== swipes.full),
+    },
+  ] as const;
   const layout = resolveSidebarRowLayout(
     AsyncResult.isSuccess(preferences) ? (preferences.value.threadRowLayout ?? {}) : {},
     MOBILE_DEFAULT_STORED_LAYOUT,
@@ -355,6 +379,50 @@ export function SettingsThreadRowsRouteScreen() {
             }}
           />
         </View>
+        <SettingsSection
+          title={gt`Swipe actions`}
+          footer={gt`A full swipe runs the first button. Snooze opens a time picker.`}
+        >
+          {swipeRows.map(({ slot, title, choices }) => (
+            <Menu
+              key={slot}
+              title={title}
+              actions={choices.map((id) => ({
+                id,
+                title: swipeLabels[id],
+                state: id === swipes[slot] ? ("on" as const) : ("off" as const),
+              }))}
+              onPressAction={({ nativeEvent }) => {
+                const id = nativeEvent.event;
+                void save({
+                  transform: (current) => ({
+                    threadSwipes: changeThreadSwipe(
+                      current.threadSwipes ?? DEFAULT_THREAD_SWIPES,
+                      slot,
+                      id,
+                    ),
+                  }),
+                });
+              }}
+            >
+              <SettingsRow
+                disabled={!ready}
+                icon={slot === "full" ? "arrow.left" : "ellipsis"}
+                label={title}
+                valuePosition="trailing"
+                value={swipeLabels[swipes[slot]]}
+              />
+            </Menu>
+          ))}
+          {!hasDefaultThreadSwipes(swipes) ? (
+            <Button
+              label={gt`Reset swipe actions`}
+              tone="text"
+              fullWidth
+              onPress={() => void save({ threadSwipes: DEFAULT_THREAD_SWIPES })}
+            />
+          ) : null}
+        </SettingsSection>
       </ScreenScrollView>
       {formToken?.form ? (
         <ItemFormSheet

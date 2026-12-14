@@ -64,6 +64,10 @@ orchestrator, adapter, and projections. See the [testing strategy](../orchestrat
 - Unit tests are for pure logic and for failures a real provider cannot produce on demand. A test
   that drives the adapter with hand-written frames is a guess about the protocol; live testing
   regularly finds what those guesses missed.
+- Drive new adapter tests through `@supaterm/provider-testing/adapterHarness`, and wire every
+  `ProviderAdapterV2` into `@supaterm/provider-testing/adapterContract` for shared lifecycle and
+  fault conformance. ACP flavors reuse `@supaterm/provider-acp/testing` (`makeAcpContractDriver`,
+  `AcpScript`) instead of copying runtime stubs or JSON-RPC frame builders.
 - A gated live test against the real binary is welcome, but it does not replace replays, because
   CI skips it.
 

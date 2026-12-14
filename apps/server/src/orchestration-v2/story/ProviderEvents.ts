@@ -53,6 +53,7 @@ const providerTurn = (
   turn: StubTurn,
   status: OrchestrationV2ProviderTurn["status"],
   completedAt: DateTime.Utc | null,
+  usedTokens?: number,
 ): Extract<ProviderAdapter.ProviderAdapterV2Event, { readonly type: "provider_turn.updated" }> => ({
   type: "provider_turn.updated",
   driver: turn.driver,
@@ -70,6 +71,9 @@ const providerTurn = (
     status,
     startedAt: turn.startedAt,
     completedAt,
+    ...(usedTokens === undefined
+      ? {}
+      : { tokenUsage: { usedTokens, updatedAt: DateTime.formatIso(turn.startedAt) } }),
   },
 });
 
@@ -165,10 +169,10 @@ const childProviderThreadId = (child: ThreadId) =>
 const childSubagentId = (child: ThreadId) => NodeId.make(`node:native:${child}`);
 
 export const ProviderEvents = {
-  turnRunning: (threadId: ThreadId) =>
+  turnRunning: (threadId: ThreadId, usedTokens?: number) =>
     builder(threadId, "turn running", (turn) =>
       Effect.succeed({
-        events: [providerTurn(turn, "running", null)],
+        events: [providerTurn(turn, "running", null, usedTokens)],
         ingested: providerTurnIs(turn, "running"),
       }),
     ),

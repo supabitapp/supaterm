@@ -92,9 +92,30 @@ export function splitPullRequestBody(body: string): ReadonlyArray<PullRequestBod
     body.slice(segment.sourceOffset, segment.sourceOffset + segment.text.length) === segment.text
       ? segment.sourceOffset
       : segment.sourceOffset + segment.text.indexOf("\n\n") + 2;
-  // GitHub reads a cell's text as Markdown only after a blank line; before one it is raw HTML.
-  const readAsMarkdown = (cell: BodySegment) =>
-    cell.kind !== "markdown" || /\n[ \t]*\r?\n[ \t]*$/u.test(body.slice(0, startInBody(cell)));
+  const probe = `[^${labels.values().next().value ?? ""}]`;
+  const countCitations = (markdown: string) => footnoteCitations(markdown, labels, stubs).length;
+  let tableStarts: number[] | undefined;
+  const lineIsMarkdown = new Map<number, boolean>();
+  // A cell's text is raw HTML until a blank line ends the table's HTML block, even across lifted
+  // media, so a citation where the segment starts, read from the table's start, tells which.
+  const readAsMarkdown = (cell: BodySegment) => {
+    if (cell.kind !== "markdown" || !cell.text.includes("[^")) return true;
+    const start = startInBody(cell);
+    const lineStart = Math.max(
+      body.lastIndexOf("\n", start - 1),
+      body.lastIndexOf("\r", start - 1),
+    );
+    const cached = lineIsMarkdown.get(lineStart);
+    if (cached !== undefined) return cached;
+    tableStarts ??= [...body.matchAll(/<table\b/giu)].map((match) => match.index);
+    const table = body.slice(
+      tableStarts.findLast((at) => at < start),
+      start,
+    );
+    const isMarkdown = countCitations(`${table}${probe}`) > countCitations(table);
+    lineIsMarkdown.set(lineStart, isMarkdown);
+    return isMarkdown;
+  };
   const inReadingOrder = (segment: BodySegment): ReadonlyArray<BodySegment> =>
     segment.kind === "table"
       ? segment.rows

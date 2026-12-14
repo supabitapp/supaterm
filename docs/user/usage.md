@@ -10,7 +10,7 @@ Track token usage, cache savings, estimated API-equivalent cost, and pooled subs
 Usage combines Codex, Claude Code, Grok, Cursor, OpenCode, Antigravity, Pi, and Muse Code history from your selected environments. Estimates use API-equivalent rates and are not your subscription bill. **Premium** is what Fast and Ultrafast requests cost above standard rates, and **Other** is provider-reported cost that cannot be split. Select a model under **Breakdown** for its trend, cache hit rate, and cost per million tokens.
 
 - **Usage access**: Supaterm includes enabled agents by default. It reads local session history, including sessions outside Supaterm, and may use the agent's sign-in to check account limits or reset credits. To exclude an agent, turn off **Usage access** in **Settings → Providers** on web or desktop. Each environment remembers its own choices.
-- **Environments**: On web and desktop, the environment dropdown filters costs, tokens, and limits. Results appear as each environment responds. Refresh to rescan history when recent work or a new model's cost is missing.
+- **Environments**: On web and desktop, the environment dropdown filters costs and tokens. Results appear as each environment responds. Refresh to rescan history when recent work or a new model's cost is missing.
 - **Retention**: Servers keep scanned usage history for 92 days by default, which preserves Claude history after Claude Code deletes its own transcripts at 30 days. Set `usageHistoryRetentionDays` in `<Supaterm home>/userdata/settings.json` to a number of days such as `365`, or to `"unlimited"`. Usage views show at most 90 days, and lowering the value prunes history for good.
 - **Custom data directories**: Usage follows each account's home setting or its `CODEX_HOME`, `CLAUDE_CONFIG_DIR`, or `GROK_HOME`, plus `PI_CODING_AGENT_DIR` / `PI_CODING_AGENT_SESSION_DIR`, `OPENCODE_DATA_DIR`, `ANTIGRAVITY_DATA_DIR`, and `XDG_DATA_HOME` (Muse Code). Use absolute or `~/` paths. Accounts sharing a history directory count once.
 - **Cursor**: Reads account usage from Cursor's API for the account you signed in with or set as `CURSOR_API_KEY`, so the same account counts once across environments.
@@ -33,15 +33,18 @@ Usage combines Codex, Claude Code, Grok, Cursor, OpenCode, Antigravity, Pi, and 
 
 ## Subscription limits
 
-**Usage → Limits** pools subscription quotas per provider across connected environments, counting the same account signed in on several machines once. Each window card shows how much of the pool is left, with one bar segment per account. Opening Limits checks the selected environments at most every five minutes; refresh to check again.
+On web and desktop, **Usage → Limits** shows all connected environments together, with one row per account for its balances and reset times. The same account signed in on several machines counts once. Filters in **Cost** and **Tokens** do not affect this view. Opening Limits checks the environments at most every five minutes; refresh to check again.
 
+- **Several machines**: When several machines report the same account, Supaterm shows the latest reading once and names the machine that supplied it. Separate workspaces stay separate, even when they share an email.
+- **Locked and stale balances**: A **locked** balance becomes usable when the account's other limit clears, and its own refill can happen at a different time. **Last reported** means the reset time has passed; refresh to get the current balance.
+- **Show usage consumed**: Turn on **Settings → General → Display → Show usage consumed** to see how much quota you have used instead of what is left.
 - **In chat**: Run `/usage-limits` in the composer to see the current model's limits without running the agent, or turn on **Usage limits** in **Settings → Appearance → Thread details** on web and desktop. Drag an item on the thread details card to move it.
-- **Reset credits**: Select an account segment or row for its plan, where it is signed in, and its reset time. Codex and Claude accounts with banked reset credits offer **Use reset**. Claude resets are not available when the server runs on macOS, where Claude keeps its login in the Keychain.
+- **Reset credits**: Codex and Claude accounts with banked reset credits offer **Use reset**; confirm to spend one. Claude resets are not available when the server runs on macOS, where Claude keeps its login in the Keychain.
 - **Provider notes**:
   - **OpenCode**: OpenCode 2 servers that report usage show the connected workspace's Go allowances and Console budgets, including external servers. A local OpenCode can also report Go usage from a Go API key, such as `OPENCODE_API_KEY` in the instance's **Environment variables**.
   - **Cursor**: Reports its monthly allowance, with separate Auto and API usage, for `CURSOR_AUTH_TOKEN` when set, otherwise for your sign-in or `CURSOR_API_KEY` on Cursor's default endpoint.
   - **Grok**: Reports the billing period's remaining allowance after `grok login`. `XAI_API_KEY` and custom endpoint connections do not report limits.
-  - **Antigravity**: Google sign-ins report the Gemini and Claude/GPT five-hour and weekly limits through `agy usage`, which needs Antigravity 1.5.22 or newer. The same Google account can appear once per environment.
+  - **Antigravity**: Google sign-ins report five-hour and weekly limits through `agy usage`, which needs Antigravity 1.5.22 or newer. Gemini has its own limits, and Claude and GPT share a separate allowance. Supaterm matches the account across machines when each reports the same email. Without an email, the account can appear once per machine.
   - **Muse Code**: Reports session and weekly limits once it has run in a thread. Readings are not kept across a server restart.
   - API-key accounts, including Claude through a proxy with `ANTHROPIC_AUTH_TOKEN`, generally do not report subscription limits.
 

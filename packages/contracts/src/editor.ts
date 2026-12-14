@@ -172,6 +172,8 @@ export const LaunchEditorInput = Schema.Struct({
   reveal: Schema.optional(Schema.Boolean),
   /** Opt-in, because older clients reject `ExternalLauncherRevealTargetMissingError`. */
   acceptRevealTargetMissing: Schema.optional(Schema.Literal(true)),
+  /** Opt-in, because older clients reject `ExternalLauncherNoDesktopSessionError`. */
+  acceptNoDesktopSession: Schema.optional(Schema.Literal(true)),
 });
 export type LaunchEditorInput = typeof LaunchEditorInput.Type;
 
@@ -322,6 +324,18 @@ export class ExternalLauncherRevealTargetMissingError extends Schema.TaggedError
   }
 }
 
+export class ExternalLauncherNoDesktopSessionError extends Schema.TaggedError<ExternalLauncherNoDesktopSessionError>()(
+  "ExternalLauncherNoDesktopSessionError",
+  {
+    editor: EditorId,
+    target: Schema.String,
+  },
+) {
+  override get message(): string {
+    return "File Explorer cannot open because the Supaterm server runs outside the Windows desktop session";
+  }
+}
+
 const ExternalLauncherSpawnFields = {
   command: Schema.String,
   args: Schema.Array(Schema.String),
@@ -359,6 +373,7 @@ export const ExternalLauncherError = Schema.Union([
   ExternalLauncherCommandNotFoundError,
   ExternalLauncherUnsupportedTargetError,
   ExternalLauncherRevealTargetMissingError,
+  ExternalLauncherNoDesktopSessionError,
   ExternalLauncherBrowserSpawnError,
   ExternalLauncherEditorSpawnError,
 ]);

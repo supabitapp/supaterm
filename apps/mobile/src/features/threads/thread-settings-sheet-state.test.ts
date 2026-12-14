@@ -88,12 +88,12 @@ describe("thread settings sheet state", () => {
         favoriteKeys: new Set(),
         favoritesOnly: false,
         showLegacy: false,
-        isDisplayed: () => false,
+        isApplied: () => false,
       }),
     ).toEqual([model]);
   });
 
-  it("previews remembered options before Save when switching models", () => {
+  it("restores remembered options when switching models", () => {
     const remembered = [
       { id: "effort", value: "high" },
       { id: "serviceTier", value: "priority" },
@@ -102,7 +102,6 @@ describe("thread settings sheet state", () => {
     const pressed = modelOption("gpt-other");
 
     const pending = pendingModelAfterPress({
-      current: modelOption("gpt-next"),
       pressed,
       pressedIsApplied: false,
       restoreSelection: withRememberedModelOptions,
@@ -140,7 +139,6 @@ describe("thread settings sheet state", () => {
     };
     const rememberedOptions = [{ id: "reasoningEffort", value: "high" }];
     const next = pendingModelAfterPress({
-      current: null,
       pressed,
       pressedIsApplied: false,
       restoreSelection: (selection) => ({ ...selection, options: rememberedOptions }),
@@ -158,7 +156,7 @@ describe("thread settings sheet state", () => {
     expect(pressed.selection.options).toEqual([]);
   });
 
-  it("cannot save a staged model after sign-out removes it from the catalog", () => {
+  it("cannot select a model after sign-out removes it from the catalog", () => {
     const pending = modelOption("gemini-native");
     const group = { providerKey: "codex", providerLabel: "Codex", models: [pending] };
 

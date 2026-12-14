@@ -566,6 +566,13 @@ it.effect("unloads after the chosen idle period and reloads on the next recordin
 
 it.effect.each([
   {
+    cue: undefined,
+    remove: true,
+    language: "de",
+    text: "Hm, Dr. " + "Böhm".normalize("NFD"),
+    expected: "Dr. " + "Böhm".normalize("NFD"),
+  },
+  {
     cue: "um",
     remove: true,
     text: "Make it red, um, blue.",

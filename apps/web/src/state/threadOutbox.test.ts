@@ -23,6 +23,7 @@ const harness = vi.hoisted(() => ({
   online: false,
   existingThread: false,
   archivedThread: false,
+  resolvesPlainBase: false,
 }));
 
 vi.mock("../rpc/atomRegistry", async () => {
@@ -59,6 +60,7 @@ vi.mock("../rpc/atomRegistry", async () => {
               environment: {
                 capabilities: {
                   fileAttachments: { maxUploadBytes: 1_000 },
+                  worktreeLaunchWithoutBaseRef: harness.resolvesPlainBase,
                 },
               },
             },
@@ -266,6 +268,7 @@ beforeEach(() => {
   harness.online = false;
   harness.existingThread = false;
   harness.archivedThread = false;
+  harness.resolvesPlainBase = false;
   harness.run.mockResolvedValue(AsyncResult.success({ sequence: 1 }));
   harness.verify.mockResolvedValue({ status: "verified" });
 });
@@ -400,6 +403,46 @@ describe("web thread outbox delivery", () => {
       });
     },
   );
+
+  it("lets a server that resolves plain folders take a worktree launch without a base", async () => {
+    const { enqueueThreadOutboxTurn, webThreadOutbox } = await import("./threadOutbox");
+    const original = worktreeTarget();
+    await enqueueThreadOutboxTurn({
+      ...original,
+      pendingWorktree: { ...original.pendingWorktree, plainProjectBaseBranch: "release" },
+    });
+    harness.online = true;
+    harness.resolvesPlainBase = true;
+    harness.run
+      .mockResolvedValueOnce(AsyncResult.success({ isRepo: false, refs: [] }))
+      .mockResolvedValueOnce(AsyncResult.success({ sequence: 1 }));
+    await webThreadOutbox.drain();
+    expect(harness.run.mock.calls.map((call) => call[1].label)).toEqual(["refs", "send"]);
+    const bootstrap = harness.run.mock.calls[1]![2].input.bootstrap;
+    expect(bootstrap.prepareWorktree).toEqual({
+      projectCwd: "/project",
+      startFromOrigin: true,
+      plainProjectBaseBranch: "release",
+    });
+    expect(bootstrap.createThread.branch).toBeNull();
+  });
+
+  it("keeps a launch that needs separate worktrees off a plain folder", async () => {
+    const { enqueueThreadOutboxTurn, webThreadOutbox } = await import("./threadOutbox");
+    const original = worktreeTarget();
+    await enqueueThreadOutboxTurn({
+      ...original,
+      pendingWorktree: { ...original.pendingWorktree, requireWorktree: true },
+    });
+    harness.online = true;
+    harness.resolvesPlainBase = true;
+    harness.run.mockResolvedValueOnce(AsyncResult.success({ isRepo: false, refs: [] }));
+    await webThreadOutbox.drain();
+    expect(harness.run.mock.calls.map((call) => call[1].label)).toEqual(["refs"]);
+    expect(harness.records.get("message")?.error).toBe(
+      "This project is not a Git repository. Choose Current checkout to start the task.",
+    );
+  });
 
   it.each([undefined, false, true])(
     "delivers legacy compaction-marked prompts without compacting: accepted=%s",

@@ -16,10 +16,10 @@ describe("showMoreOlderDone", () => {
       retries += 1;
     };
 
-    showMoreOlderDone({ failed: false, retry }, showMore);
+    showMoreOlderDone({ retry }, false, showMore);
     expect(visibleCount).toBe(35);
 
-    showMoreOlderDone({ failed: true, retry }, showMore);
+    showMoreOlderDone({ retry }, true, showMore);
     expect(visibleCount).toBe(35);
     expect(retries).toBe(2);
   });

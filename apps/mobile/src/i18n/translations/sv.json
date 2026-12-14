@@ -9313,7 +9313,6 @@
   "dc07aa37cbf0c321": "Projektgruppering",
   "7f4410b72f4ab572": ["Beta: ", ["feature"]],
   "2f50aa20dc2b1bf0": "Trådgrupper",
-  "4ae50f4e814f3569": "Håll en dators relaterade trådar samlade i trådlistan, med trådar från andra projekt och datorer. Dess agenter kan läsa och ändra grupper. Slå på det för varje dator. Tryck länge på en tråd för att lägga till den i en grupp, eller på en grupps rubrik för att byta namn på den eller dela upp den.",
   "29a061fbe49d10e2": "Kunde inte uppdatera projektet",
   "968bcc4426330d6d": "Den här anslutningen kan inte längre ändra det.",
   "0a024541e6199e37": ["Kunde inte uppdatera ”", ["project"], "”"],
@@ -10998,12 +10997,9 @@
   "c5d0d5f1f2266b17": "Hitta en modell",
   "cd31d4062208981f": "Alla leverantörer",
   "fd0e3dabf28f6c06": "Trådinställningar",
-  "92482884b20a2264": "Avbryt trådinställningar",
   "686ff5c5493e3e5b": "Modellfilter",
   "056a7d2d40da10d3": "Endast favoriter",
   "3810eda57e4cf9bb": "Visa äldre modeller",
-  "6981a79a41fb2188": "Spara",
-  "58ca2fa0558f5710": "Klar",
   "44e006e05711cd76": "Alternativ",
   "7e1628e78b2e4870": "Alternativ",
   "45c215da3febd92d": "Ta bort sidochatt",
@@ -11604,129 +11600,9 @@
   "c7450e8d6a3fcc4a": [["share"], " av alla token"],
   "49c4cd88ca4d260a": "Ingen aktivitet i det här fönstret.",
   "18f86a14e8555121": ["Högst ", ["period"], ", ", ["total"]],
-  "b00acc791a8e0a29": "Före takten",
-  "552e139c0166cffe": "I takt",
-  "e9a32d3bc6c4b17d": "Under takten",
   "b6ce3d3b43671157": "Konto",
   "0f31682a17c49180": [["used"], " % använt"],
-  "95937b8d260b6a03": [["timeLeft"], " % av fönstret kvar"],
   "94cdb67e3a37baf6": "Visa kontodetaljer",
-  "38d68ba0b865e92e": ["Segment ", ["index"], ", ", ["account"], ", ", ["used"], " % använt"],
-  "97ae0f5d60afd341": [
-    "Segment ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["used"],
-    " % använt, ",
-    ["timeLeft"],
-    " % av fönstret kvar"
-  ],
-  "ab1e5c251a7e98be": ["Segment ", ["index"], ", ", ["account"], ", ", ["remaining"], " % kvar"],
-  "10dd7f02db88e9bd": [
-    "Segment ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["remaining"],
-    " % kvar, ",
-    ["timeLeft"],
-    " % av fönstret kvar"
-  ],
-  "9bf9b364249a5911": [
-    "Segment ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["used"],
-    " % använt, ",
-    ["resetsIn"],
-    ", ",
-    [
-      "credits",
-      "plural",
-      {
-        "one": [["credits"], " återställningskredit sparad"],
-        "other": [["credits"], " återställningskrediter sparade"]
-      }
-    ]
-  ],
-  "de9f2cc636afcbcc": [
-    "Segment ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["used"],
-    " % använt, ",
-    ["resetsIn"]
-  ],
-  "e5335fa1b7001d1d": [
-    "Segment ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["used"],
-    " % använt, ",
-    [
-      "credits",
-      "plural",
-      {
-        "one": [["credits"], " återställningskredit sparad"],
-        "other": [["credits"], " återställningskrediter sparade"]
-      }
-    ]
-  ],
-  "4dc2eff55b627972": [
-    "Segment ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["remaining"],
-    " % kvar, ",
-    ["resetsIn"],
-    ", ",
-    [
-      "credits",
-      "plural",
-      {
-        "one": [["credits"], " återställningskredit sparad"],
-        "other": [["credits"], " återställningskrediter sparade"]
-      }
-    ]
-  ],
-  "b25a746a5575150c": [
-    "Segment ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["remaining"],
-    " % kvar, ",
-    ["resetsIn"]
-  ],
-  "c305b8ae86a6c84e": [
-    "Segment ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["remaining"],
-    " % kvar, ",
-    [
-      "credits",
-      "plural",
-      {
-        "one": [["credits"], " återställningskredit sparad"],
-        "other": [["credits"], " återställningskrediter sparade"]
-      }
-    ]
-  ],
   "748868c96e771b99": "Välj en miljö för att se gränser.",
   "51aa0219340d940c": "Ingen leverantör i de valda miljöerna rapporterar abonnemangsgränser.",
   "1d27750e85c2b8dc": "Konto",
@@ -11755,48 +11631,12 @@
     },
     " % kvar"
   ],
-  "1d5449700a1a967e": [
-    "Återställs",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "e38451cf750023a4": [
-    "Jämn takt: ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " % använt vid det här laget"
-  ],
-  "d0c561575b60fb4c": [
-    "Jämn takt: ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " % kvar vid det här laget"
-  ],
-  "f0dc6d49a7bbbd01": [
-    "Återställer ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " % av poolen"
-  ],
   "427c46cf712e8cb6": "Återställningskrediter",
   "79846f578813afa9": "Dölj kontoetikett",
   "405bf172f0f71621": "Visa kontoetikett",
   "3511278d5dd9baa7": "före takten",
   "0917c826a5fdee5a": "i takt",
   "6cd96f5df77bdddd": "under takten",
-  "960c41b8acd78b7a": "återställs nu",
-  "7fc8f79fcdf6155a": ["↻ +", ["percent"], " % nu"],
-  "1072a927e7f1d2be": ["↻ +", ["percent"], " % Återställs strax"],
-  "1375fbce39327151": ["↻ +", ["percent"], " % om ", ["duration"]],
   "b8e877bba55ea3a9": "Kostnad",
   "dab15818ceaf3daa": "Token",
   "61d53d6d3bf8a11b": "Gränser",
@@ -12273,5 +12113,79 @@
   "729aee320c60dae6": "Dölj alla",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Verktygsanrop i chatten",
-  "8d545d54c0a9e950": "Dölj kommandon, redigeringar och sökningar som agenter kör. Dölj lyckade behåller misslyckanden. Zen visar bara slutliga svar. Godkännanden, frågor och fel visas alltid."
+  "8d545d54c0a9e950": "Dölj kommandon, redigeringar och sökningar som agenter kör. Dölj lyckade behåller misslyckanden. Zen visar bara slutliga svar. Godkännanden, frågor och fel visas alltid.",
+  "d168aa43f84324d6": "Kontrollera projekt och basgren",
+  "aeb534381710c3bd": "macOS kan räkna in lokala agenter och deras verktyg i Supaterms totala minnesanvändning.",
+  "dcc2836366ce75b2": [
+    "Lokala agenter och deras verktyg använder ungefär ",
+    ["usage"],
+    ". macOS kan räkna in detta i Supaterms totala minnesanvändning."
+  ],
+  "e2e8254c030c566c": "Dolt för agenten",
+  "cb0cedce492117a7": "Cachad",
+  "b3f11f03195b5d6b": "Per vecka",
+  "e55b6868eba798d4": "Session",
+  "9cdef6d684681d39": "Per månad",
+  "bc16681dd895f297": [["ready"], " av ", ["total"], " tillgängliga nu"],
+  "1d3c43da6f19c73b": "Uppdatering behövs",
+  "e3850871b1b234e2": "Ofullständig avläsning",
+  "fc18083961f52b71": "Vissa modeller är tillgängliga",
+  "2b6ecc8373491465": ["Gränsen för ", ["limit"], " har nåtts"],
+  "9977241166f6d901": "Tillgängligt nu",
+  "8d5e528dbc9f8bd6": [["percent"], " % låst"],
+  "6fbe3421e2527dd8": "Okänd återställningstid",
+  "c869bd16674a6906": [["ready"], " tillgängliga · ", ["blocked"], " spärrade"],
+  "c56ece1ac6850be6": [["current"], " av ", ["accounts"], " rapporterar"],
+  "ee67c737bd70c2ea": [["ready"], "/", ["accounts"], " tillgängliga"],
+  "c89b3fb569acc63f": [["current"], " av ", ["accounts"], " aktuella"],
+  "d6139ba34dc6f626": [["percent"], " % tillgängligt"],
+  "ccef55b7b4072319": [["amount"], " av ", ["capacity"], " motsvarande ", ["plan"], "-konton"],
+  "de16fd676666f667": [["amount"], "× ett helt kontos kvot"],
+  "306dd5e42c1a131d": "Viktat efter abonnemang",
+  "3072c40642c7d8b0": [["current"], "/", ["accounts"], " aktuella"],
+  "97c571f70aed6998": "Senast rapporterat",
+  "0f0acb687c7477c6": ["Låses upp ", ["time"]],
+  "5fa0a44d11531c75": "Okänd upplåsningstid",
+  "4bf6211e5871f29b": ["Fylls på ", ["time"]],
+  "6bbf019322d4310a": "Gräns på 0 USD",
+  "bb6aa9672acc773d": "Återställs senare än vanligt",
+  "864a3c4e018e6a72": "Lite kvar",
+  "ee52e0a89639448b": "För hög takt",
+  "5cbeab7bc06cd98b": "Låser upp",
+  "9119efe941b9fc8c": "Låst",
+  "f1c11ed9b4664e9c": "Håller ihop en dators relaterade trådar i trådlistan, tillsammans med trådar från andra projekt och datorer. Dess agenter kan läsa och ändra grupper. Slå på det för varje dator. Tryck länge på en tråd och välj Mer → Lägg till i grupp, eller Mer → Grupp om den redan är grupperad. Förgreningar och trådar som agenter startar läggs till automatiskt. Underagenter hålls separata.",
+  "bdb875afd2a2c0b1": "Håller ihop en dators relaterade trådar i trådlistan, tillsammans med trådar från andra projekt och datorer. Dess agenter kan läsa och ändra grupper. Slå på det för varje dator. Tryck länge på en tråd och välj Lägg till i grupp eller Flytta till grupp under Mer (och sedan Organisera, om det visas). Förgreningar och trådar som agenter startar läggs till automatiskt. Underagenter hålls separata.",
+  "a6a0b3a2fd82fcfe": "Svep hela vägen",
+  "53e02d9eaab60f5a": "Andra knappen",
+  "d3ce7a072d357cf3": "Svepåtgärder",
+  "86542df2932ed704": "Svep hela vägen för att aktivera den första knappen. Snooza öppnar en tidsväljare.",
+  "a244ed9424fae977": "Återställ svepåtgärder",
+  "9fe5d463353fda2c": "Kopiera tanke",
+  "172840d0f1bef435": "Stäng trådinställningar",
+  "54346cbaeca965aa": "Kopiera",
+  "21b356f469c39669": "Oläst",
+  "2e7e31ce49484ffa": ["Öppnar tråden. Svep åt vänster för att visa ", ["actions"], "."],
+  "276acd81f29d4716": "Förfluten tid",
+  "167d2f02c9a0f1d7": "Tid kvar",
+  "bf936b6d699babfd": [["provider"], " · Schema"],
+  "52e452daee895624": "Schema",
+  "5eb8c8980296dbfb": "Nästa",
+  "1457610d73b621a6": "Om inget mer används",
+  "b1f90e0f1b4b84fc": "Gruppens snitt",
+  "380fb413605f5c81": "Sök konto",
+  "8f9fffc1bb483d73": [["count"], " enheter"],
+  "194095a54a185d97": ["Senaste värdet från ", ["machine"]],
+  "70fa821e7d835c51": "Återställningskrediter",
+  "ccb97879b506c43f": "Inga matchande konton",
+  "e8a75e18a8125e39": ["Visa alla ", ["count"], " konton"],
+  "87d200a35fe8a47f": "Dölj e-postadresser",
+  "1c398ff47bd0c86e": "Visa e-postadresser",
+  "77b53011404ee47b": "Använd kvot",
+  "4dfd4d0da31e7372": "Kvot kvar",
+  "b56f8aa608e67c48": "Återställningstid",
+  "ea9e126a6642207e": "Nedräkning",
+  "82a7e6d3551f8e04": "Medräknat",
+  "56391cb324474b10": "Annan avläsning",
+  "7bfe6d72241ff293": "Filter",
+  "df402692553d8fd4": "Övriga utdata"
 }

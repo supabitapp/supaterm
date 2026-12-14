@@ -16,7 +16,10 @@ import {
 } from "@supaterm/contracts";
 import { looksLikePairingWords } from "@supaterm/shared/iroh/protocol";
 import { resolveRemotePairingTarget } from "@supaterm/shared/remote";
-import { resolveDesktopAppControlAddress } from "@supaterm/shared/desktopAppControl";
+import {
+  MACOS_SOCKET_RECLAIM_INTERVAL_MS,
+  resolveDesktopAppControlAddress,
+} from "@supaterm/shared/desktopAppControl";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import * as Config from "effect/Config";
 import * as Console from "effect/Console";
@@ -31,6 +34,7 @@ import { expandHomePath, resolveBaseDir } from "../os-jank.ts";
 import { baseDirFlag } from "./config.ts";
 
 const CLI_RESPONSE_MARGIN_MS = 2_000;
+const SOCKET_RETRY_MS = 200;
 const MAX_RESPONSE_BYTES = 64 * 1024;
 const isDesktopAppActivationResponse = Schema.is(DesktopAppActivationResponse);
 const isWorkspaceOpened = Schema.is(DesktopAppActivationSuccess);
@@ -163,13 +167,27 @@ function isDesktopPlatform(platform: NodeJS.Platform): platform is DesktopAppAct
   return platform === "darwin" || platform === "linux" || platform === "win32";
 }
 
-function sendDesktopAppActivationRequest(input: {
-  readonly address: string;
-  readonly fallbackAddress?: string;
-  readonly request: DesktopAppActivationRequest;
-  readonly timeoutMs: number;
-  readonly verifyEndpoint?: (address: string) => Promise<void>;
-}): Promise<DesktopAppActivationResponse> {
+function sendDesktopAppActivationRequest(
+  input: {
+    readonly platform: DesktopAppActivationPlatform;
+    readonly address: string;
+    readonly fallbackAddress?: string;
+    readonly request: DesktopAppActivationRequest;
+    readonly timeoutMs: number;
+    readonly verifyEndpoint?: (address: string) => Promise<void>;
+  },
+  retryMs = input.platform === "darwin" ? MACOS_SOCKET_RECLAIM_INTERVAL_MS + SOCKET_RETRY_MS : 0,
+): Promise<DesktopAppActivationResponse> {
+  // An older desktop may need one poll to reclaim the socket. Never replay a sent request.
+  const unavailable = async (error: Error): Promise<DesktopAppActivationResponse> => {
+    if (retryMs > 0) {
+      await new Promise<void>((resolve) => setTimeout(resolve, SOCKET_RETRY_MS));
+      return sendDesktopAppActivationRequest(input, retryMs - SOCKET_RETRY_MS);
+    }
+    const { fallbackAddress, ...rest } = input;
+    if (fallbackAddress === undefined) throw error;
+    return sendDesktopAppActivationRequest({ ...rest, address: fallbackAddress }, 0);
+  };
   return new Promise((resolve, reject) => {
     const socket = NodeNet.createConnection(input.address);
     socket.setEncoding("utf8");
@@ -239,23 +257,11 @@ function sendDesktopAppActivationRequest(input: {
       finish({ type: "success", response: parsed });
     });
     socket.once("error", (error: NodeJS.ErrnoException) => {
-      if (
-        !settled &&
-        !connected &&
-        input.fallbackAddress !== undefined &&
-        (error.code === "ENOENT" || error.code === "ECONNREFUSED")
-      ) {
+      if (!settled && !connected && (error.code === "ENOENT" || error.code === "ECONNREFUSED")) {
         settled = true;
         clearTimeout(timeout);
         socket.destroy();
-        resolve(
-          sendDesktopAppActivationRequest({
-            address: input.fallbackAddress,
-            request: input.request,
-            timeoutMs: input.timeoutMs,
-            ...(input.verifyEndpoint === undefined ? {} : { verifyEndpoint: input.verifyEndpoint }),
-          }),
-        );
+        resolve(unavailable(error));
         return;
       }
       finish({ type: "failure", error });
