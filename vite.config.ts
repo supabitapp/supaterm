@@ -362,6 +362,7 @@ export default defineConfig({
     extends: [antiSlop],
     ignorePatterns: [
       ...(lintStandalone ? [] : ["apps/docs/**", "apps/infra/**"]),
+      "apps/raycast/**",
       "dist",
       "dist-electron",
       "node_modules",

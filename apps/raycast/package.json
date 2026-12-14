@@ -1,0 +1,45 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "supaterm",
+  "description": "See which Supaterm threads need you, right in Root Search.",
+  "categories": [
+    "Developer Tools"
+  ],
+  "license": "MIT",
+  "author": "supaterm",
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "lint": "ray lint"
+  },
+  "dependencies": {
+    "@raycast/api": "2.16.2",
+    "@raycast/utils": "2.3.3"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "typescript": "5.8.3"
+  },
+  "icon": "icon.png",
+  "commands": [],
+  "preferences": [
+    {
+      "name": "serverUrl",
+      "title": "Server URL",
+      "description": "Leave empty to use Supaterm on this Mac. For another machine, use its https address.",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "https://my-host.tailnet.ts.net"
+    }
+  ],
+  "title": "Supaterm",
+  "widgets": [
+    {
+      "name": "threads",
+      "title": "Supaterm Threads",
+      "description": "Threads that need input, are working, or are ready for review",
+      "interval": "5m"
+    }
+  ]
+}

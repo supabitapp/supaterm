@@ -2,6 +2,7 @@ packages:
   - apps/*
   - "!apps/docs"
   - "!apps/infra"
+  - "!apps/raycast"
   - evals
   - oxlint-plugin-supaterm
   - packages/*
