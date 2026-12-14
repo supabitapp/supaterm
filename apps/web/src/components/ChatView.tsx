@@ -473,7 +473,7 @@ import {
   focusPaneIndexFromKeyboard,
   openThreadPickerBeside,
 } from "../chatPanes/actions";
-import { ChatPaneActionsMenu } from "./chatPanes/ChatPaneActionsMenu";
+import { ChatPaneActions } from "./chatPanes/ChatPaneActions";
 import { ChatPaneHeaderControls } from "./chatPanes/ChatPaneHeaderControls";
 
 const PANE_NAVIGATION_COMMANDS = {
@@ -3930,9 +3930,11 @@ export default function ChatView(props: ChatViewProps) {
     "rightPanel.toggleMaximized",
   );
   const splitPaneId = paneSplit ? (paneScope?.paneId ?? null) : null;
+  // The right panel's tab strip reserves room for the controls it knows, so split waits for it to go.
+  const canSplitRight = !poppedOut && !rightPanelPresent && paneScope?.canSplitRight === true;
   const panelToggleControls =
     splitPaneId !== null ? (
-      <ChatPaneActionsMenu
+      <ChatPaneActions
         {...panelToggleControlProps}
         paneId={splitPaneId}
         paneClosable={!activeRightPanelSurface}
@@ -3941,8 +3943,13 @@ export default function ChatView(props: ChatViewProps) {
       <PanelLayoutControls
         {...panelToggleControlProps}
         showThreadPanelControl={routeKind === "server" && !inlineRightPanelOwnsTitleBar}
+        splitShortcutLabel={shortcutLabelForCommand(keybindings, "pane.splitRight")}
+        onSplitRight={canSplitRight ? PANE_NAVIGATION_COMMANDS["pane.splitRight"] : undefined}
       />
     );
+  let headerTrailingControls: 1 | 2 | 3 | 4 = canSplitRight ? 4 : 3;
+  if (splitPaneId !== null) headerTrailingControls = rightPanelOpen ? 1 : 2;
+  else if (inlineRightPanelOwnsTitleBar) headerTrailingControls = 1;
   const threadPanelHeaderControl = <ThreadPanelHeaderControl {...panelToggleControlProps} />;
   const panelLayoutControls = (
     <WorkspaceTitlebarControls
@@ -4142,7 +4149,7 @@ export default function ChatView(props: ChatViewProps) {
                   activeProject={activeProject ?? null}
                   parentThreadLink={headerParentThreadLink}
                   onOpenThread={onOpenRelatedThreadStable}
-                  singleTrailingControl={inlineRightPanelOwnsTitleBar || splitPaneId !== null}
+                  trailingControls={headerTrailingControls}
                   pinnedMessages={pinnedMessages}
                   onJumpToPinnedMessage={jumpToPinnedMessageStable}
                   {...(canOperateThread ? { onUnpinMessage: unpinMessageStable } : {})}

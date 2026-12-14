@@ -59,6 +59,8 @@ const scope = (paneId: string, layoutVersion = paneId) => ({
   layoutVersion,
   narrow: false,
   collapsed: false,
+  canSplitRight: true,
+  canSplitDown: true,
   element: null,
 });
 

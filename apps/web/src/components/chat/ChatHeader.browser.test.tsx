@@ -35,7 +35,7 @@ function header(title: string) {
         activeProject={null}
         parentThreadLink={null}
         onOpenThread={() => {}}
-        singleTrailingControl={false}
+        trailingControls={3}
         onNewThreadInProject={() => {}}
         pinnedMessages={[]}
         onJumpToPinnedMessage={() => {}}

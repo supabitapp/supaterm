@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from
 import { BackgroundThreadContext } from "../chat/backgroundThread";
 
 import {
+  canSplitPane,
   focusedPane,
   isSplit,
   paneGridlines,
@@ -12,6 +13,7 @@ import {
   trackMinimumSize,
   type PaneCell,
   type PaneLayout,
+  type PaneLayoutSize,
 } from "../../chatPanes/layout";
 import { PaneScopeProvider, registerPaneComposer, type PaneScope } from "../../chatPanes/paneScope";
 import type { DraftThread } from "../../chatPanes/sideChats";
@@ -198,6 +200,7 @@ function PaneGrid({
           <ChatPaneFrame
             cell={cell}
             layout={layout}
+            size={size}
             split={split}
             collapsed={collapsed}
             focused={cell.id === layout.focusedPaneId}
@@ -301,12 +304,13 @@ function paneWindowCornerRadii(
 function ChatPaneFrame(props: {
   cell: PaneCell;
   layout: PaneLayout;
+  size: PaneLayoutSize;
   split: boolean;
   collapsed: boolean;
   focused: boolean;
   windowEdges: WindowEdges;
 }) {
-  const { cell, layout, split, collapsed, focused, windowEdges } = props;
+  const { cell, layout, size, split, collapsed, focused, windowEdges } = props;
   const focus = useChatPaneStore((state) => state.focus);
   const [composerRef] = useState(() => ({ current: null as ChatComposerHandle | null }));
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- registers the pane's composer handle in the module-level pane composer registry
@@ -337,6 +341,8 @@ function ChatPaneFrame(props: {
     layoutVersion,
     narrow,
     collapsed,
+    canSplitRight: canSplitPane(layout, cell.id, "right", size),
+    canSplitDown: canSplitPane(layout, cell.id, "bottom", size),
     element: split ? frame : undefined,
   };
 

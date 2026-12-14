@@ -61,6 +61,8 @@ import { isImeComposing } from "~/lib/imeComposition";
 import { T, useGT, Var } from "gt-react";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
+const TRAILING_CONTROLS_PADDING = { 1: "pr-10", 2: "pr-16", 3: "pr-24", 4: "pr-33" } as const;
+
 interface ChatHeaderProps {
   activeThreadEnvironmentId: EnvironmentId;
   activeThreadId: ThreadId;
@@ -71,7 +73,8 @@ interface ChatHeaderProps {
   activeProject: EnvironmentProject | null;
   parentThreadLink: { threadId: ThreadId; title: string } | null;
   onOpenThread: (threadId: ThreadId) => void;
-  singleTrailingControl: boolean;
+  /** How many fixed controls overlap the header's right end, to keep the title clear of them. */
+  trailingControls: keyof typeof TRAILING_CONTROLS_PADDING;
   pinnedMessages: ReadonlyArray<ThreadPinnedMessage>;
   onJumpToPinnedMessage: (pin: ThreadPinnedMessage) => void;
   onUnpinMessage?: ((pin: ThreadPinnedMessage) => void) | undefined;
@@ -100,7 +103,7 @@ export const ChatHeader = memo(function ChatHeader({
   activeProject,
   parentThreadLink,
   onOpenThread,
-  singleTrailingControl,
+  trailingControls,
   pinnedMessages,
   onJumpToPinnedMessage,
   onUnpinMessage,
@@ -311,7 +314,7 @@ export const ChatHeader = memo(function ChatHeader({
       ref={breadcrumbContainerRef}
       className={cn(
         "flex min-w-0 flex-1 items-center gap-2 sm:gap-3",
-        singleTrailingControl ? "pr-10" : "pr-24",
+        TRAILING_CONTROLS_PADDING[trailingControls],
       )}
       onContextMenu={handleHeaderContextMenu}
     >
