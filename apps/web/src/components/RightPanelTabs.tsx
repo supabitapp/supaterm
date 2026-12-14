@@ -564,9 +564,7 @@ function RightPanelEmptyState(props: {
                   onPointerEnter={"onPreload" in action ? action.onPreload : undefined}
                   onFocus={"onPreload" in action ? action.onPreload : undefined}
                   onClick={action.onClick}
-                  className={cn(
-                    "flex h-8 w-full cursor-pointer items-center gap-2.5 rounded-(--control-radius) px-2.5 text-left text-sm outline-none transition-colors group-hover:bg-accent/60 focus-visible:bg-accent/60 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-                  )}
+                  className="flex h-8 w-full cursor-pointer items-center gap-2.5 rounded-(--control-radius) px-2.5 text-left text-sm outline-none transition-colors group-hover:bg-accent/60 focus-visible:bg-accent/60 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                 >
                   {actionIcon(action, "size-4")}
                   <span
