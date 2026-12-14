@@ -369,11 +369,3 @@ export function advanceShellResume(
   if (item.kind !== "synchronized" || progress._tag === "tainted") return progress;
   return generation === null ? PENDING_SHELL_RESUME : { _tag: "completed", generation };
 }
-
-/** Apply ordered deltas with one index and at most one new array per collection. */
-export function applyShellStreamEvents(
-  snapshot: OrchestrationV2ShellSnapshot,
-  events: ReadonlyArray<ShellStreamEvent>,
-): OrchestrationV2ShellSnapshot {
-  return applyShellStreamEventsWithStatus(snapshot, events).snapshot;
-}

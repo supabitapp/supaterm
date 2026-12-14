@@ -1,16 +1,13 @@
 import { describe, expect, it } from "vite-plus/test";
 import { serializeComposerFileLink } from "./composerTrigger.ts";
-import {
-  extractInlineCodeSpans,
-  extractMarkdownLinkHrefs,
-  resolveMarkdownFileLinkTarget,
-} from "./markdownLinks.ts";
+import { extractInlineCodeSpans, extractMarkdownLinkHrefs } from "./markdownLinks.ts";
 
 import {
   absoluteFilePathMatches,
   inlineCodeFilePathCandidate,
   isMarkdownFileLinkLabel,
   parseMarkdownFileLink,
+  resolveMarkdownFileLink,
 } from "./markdownLinks.ts";
 
 describe("isMarkdownFileLinkLabel", () => {
@@ -83,7 +80,7 @@ describe("parseMarkdownFileLink", () => {
     ["pages/posts/%5Bid%5D.tsx", "/workspace/project/pages/posts/[id].tsx"],
   ])("resolves the encoded inline code path %s", (code, target) => {
     const candidate = inlineCodeFilePathCandidate(code);
-    expect(resolveMarkdownFileLinkTarget(candidate ?? "", "/workspace/project")).toBe(target);
+    expect(resolveMarkdownFileLink(candidate ?? "", "/workspace/project")?.targetPath).toBe(target);
   });
 
   it.each(["pages/posts/[id].tsx", "docs/My File (draft).md"])(
@@ -97,7 +94,7 @@ describe("parseMarkdownFileLink", () => {
   // regression: #41223 names the parser rejects bare; the composer adds `./` to them
   it.each(["C#/Program.cs"])("resolves the composer's link to %s", (path) => {
     const destination = /\]\((.*)\)$/.exec(serializeComposerFileLink(path))?.[1];
-    expect(resolveMarkdownFileLinkTarget(destination ?? "", "/workspace/project")).toBe(
+    expect(resolveMarkdownFileLink(destination ?? "", "/workspace/project")?.targetPath).toBe(
       `/workspace/project/${path}`,
     );
   });
@@ -121,13 +118,13 @@ describe("parseMarkdownFileLink", () => {
       line: 3,
       column: 2,
     });
-    expect(resolveMarkdownFileLinkTarget(href, "/Users/me/repo")).toBe(
+    expect(resolveMarkdownFileLink(href, "/Users/me/repo")?.targetPath).toBe(
       "/Users/me/agent-output/example/brief #final.txt:3:2",
     );
     // Copied and rendered citations percent-encode Windows backslashes.
-    expect(resolveMarkdownFileLinkTarget("sandbox:C:%5CUsers%5Creport.md#L7", "C:\\work")).toBe(
-      "C:\\Users\\report.md:7",
-    );
+    expect(
+      resolveMarkdownFileLink("sandbox:C:%5CUsers%5Creport.md#L7", "C:\\work")?.targetPath,
+    ).toBe("C:\\Users\\report.md:7");
   });
 
   // regression: #16096 relative links with non-ASCII names open as files
@@ -142,7 +139,9 @@ describe("parseMarkdownFileLink", () => {
   it.each(["\u200C/home/user/reports/cases.zip", "%E2%80%8C/home/user/reports/cases.zip"])(
     "ignores a stray zero-width prefix before an absolute path in %s",
     (href) => {
-      expect(resolveMarkdownFileLinkTarget(href, "/repo")).toBe("/home/user/reports/cases.zip");
+      expect(resolveMarkdownFileLink(href, "/repo")?.targetPath).toBe(
+        "/home/user/reports/cases.zip",
+      );
     },
   );
 
@@ -213,55 +212,55 @@ describe("extractMarkdownLinkHrefs", () => {
   });
 });
 
-describe("resolveMarkdownFileLinkTarget", () => {
+describe("resolveMarkdownFileLink", () => {
   // regression: #33625 backslash-separated relative links open the workspace file
   it.each([
     ["src/Example.cs", "C:\\repo\\src\\Example.cs"],
     ["src\\Example.cs", "C:\\repo\\src\\Example.cs"],
   ])("resolves the relative link %s against a windows cwd", (href, target) => {
-    expect(resolveMarkdownFileLinkTarget(href, "C:\\repo")).toBe(target);
+    expect(resolveMarkdownFileLink(href, "C:\\repo")?.targetPath).toBe(target);
   });
 
   it("collapses ../ in a relative link against the markdown file's folder", () => {
     expect(
-      resolveMarkdownFileLinkTarget("../operations/a.md:12", "/repo", "/repo/docs/internals"),
+      resolveMarkdownFileLink("../operations/a.md:12", "/repo", "/repo/docs/internals")?.targetPath,
     ).toBe("/repo/docs/operations/a.md:12");
   });
 
   it("keeps an absolute link's ../ for the filesystem to resolve", () => {
     expect(
-      resolveMarkdownFileLinkTarget("/tmp/artifacts/link/../only.txt", "/repo", "/repo/docs"),
+      resolveMarkdownFileLink("/tmp/artifacts/link/../only.txt", "/repo", "/repo/docs")?.targetPath,
     ).toBe("/tmp/artifacts/link/../only.txt");
   });
 
   it("does not treat filename line references as external schemes", () => {
-    expect(resolveMarkdownFileLinkTarget("script.ts:10", "/Users/julius/project")).toBe(
+    expect(resolveMarkdownFileLink("script.ts:10", "/Users/julius/project")?.targetPath).toBe(
       "/Users/julius/project/script.ts:10",
     );
   });
 
   it("maps #L line anchors to editor line suffixes", () => {
-    expect(resolveMarkdownFileLinkTarget("/Users/julius/project/src/main.ts#L42C7")).toBe(
+    expect(resolveMarkdownFileLink("/Users/julius/project/src/main.ts#L42C7")?.targetPath).toBe(
       "/Users/julius/project/src/main.ts:42:7",
     );
   });
 
   it("links a network path only inside the project's share", () => {
     const cwd = "\\\\server\\share";
-    expect(resolveMarkdownFileLinkTarget("file://server/share/workspace-image.svg", cwd)).toBe(
-      "\\\\server\\share\\workspace-image.svg",
-    );
+    expect(
+      resolveMarkdownFileLink("file://server/share/workspace-image.svg", cwd)?.targetPath,
+    ).toBe("\\\\server\\share\\workspace-image.svg");
     // Opening these sent the Windows user's NTLM credentials to attacker.test.
     for (const href of ["file://attacker.test/s/x.ts", "\\\\attacker.test\\s\\x.ts"]) {
-      expect(resolveMarkdownFileLinkTarget(href, cwd)).toBeNull();
+      expect(resolveMarkdownFileLink(href, cwd)?.targetPath).toBeUndefined();
     }
   });
 
   it("normalizes slash-prefixed windows drive paths before resolving", () => {
     expect(
-      resolveMarkdownFileLinkTarget(
+      resolveMarkdownFileLink(
         "/D:/Programme/supaterm/apps/web/src/components/chat/OpenInPicker.tsx#L69",
-      ),
+      )?.targetPath,
     ).toBe("D:/Programme/supaterm/apps/web/src/components/chat/OpenInPicker.tsx:69");
   });
 });

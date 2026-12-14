@@ -247,7 +247,6 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
             show.scripts && props.activeProjectScripts ? (
               <ProjectScriptsControl
                 environmentId={props.environmentId}
-                displayMode="panel"
                 scripts={props.activeProjectScripts}
                 fileScripts={supatermFile.scripts}
                 onActionsMenuOpen={supatermFile.refresh}

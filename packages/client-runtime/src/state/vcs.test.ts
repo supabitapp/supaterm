@@ -45,7 +45,7 @@ import {
 } from "./vcs.ts";
 import {
   invalidateVcsRefs,
-  invalidateVcsRefsWithLock,
+  invalidateVcsRefsIfChanged,
   vcsRefsCacheStateAtom,
   vcsRefsLiveRevisionAtom,
 } from "./vcsRefInvalidation.ts";
@@ -615,7 +615,13 @@ describe("cached VCS refs", () => {
         }),
       );
       yield* Deferred.await(saveStarted);
-      const invalidate = yield* Effect.forkChild(invalidateVcsRefsWithLock(registry, TARGET));
+      const invalidate = yield* Effect.forkChild(
+        invalidateVcsRefsIfChanged(
+          registry,
+          { environmentId: TARGET.environmentId, cwd: "/repo" },
+          undefined,
+        ),
+      );
       yield* Effect.yieldNow;
       expect(registry.get(vcsRefsCacheStateAtom(TARGET)).revision).toBe(0);
       yield* Deferred.succeed(allowSave, undefined);
@@ -632,7 +638,11 @@ describe("cached VCS refs", () => {
         Effect.sync(() => registry.dispose()),
       );
       const cache = cacheWithRefs(Option.none());
-      yield* invalidateVcsRefsWithLock(registry, TARGET);
+      yield* invalidateVcsRefsIfChanged(
+        registry,
+        { environmentId: TARGET.environmentId, cwd: "/repo" },
+        undefined,
+      );
 
       expect(
         yield* commitVcsRefsRefresh(registry, cache, {

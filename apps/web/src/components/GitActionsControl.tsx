@@ -62,7 +62,6 @@ import {
   resolveDefaultBranchActionDialogCopy,
   resolveFeatureBranchUnavailableReason,
   resolveGitActionProgressPresentation,
-  resolveGitActionResultToastTiming,
   resolveLiveThreadBranchUpdate,
   getMenuActionDisabledReason,
   resolveThreadBranchMetadataPatch,
@@ -1243,13 +1242,12 @@ function CheckoutGitActionsControl({
       }
 
       const error = squashAtomCommandFailure(result);
-      const errorToastTiming = resolveGitActionResultToastTiming("error");
       toastManager.add(
         stackedThreadToast({
           type: "error",
           title: gt`Action failed`,
           description: thrownErrorMessage(error, m) ?? gt`An error occurred.`,
-          timeout: errorToastTiming.timeout,
+          timeout: 0,
           ...(scopedToastData !== undefined ? { data: scopedToastData } : {}),
         }),
       );
@@ -1335,13 +1333,12 @@ function CheckoutGitActionsControl({
             return;
           }
           const error = squashAtomCommandFailure(result);
-          const errorToastTiming = resolveGitActionResultToastTiming("error");
           toastManager.add(
             stackedThreadToast({
               type: "error",
               title: gt`Pull failed`,
               description: thrownErrorMessage(error, m) ?? gt`An error occurred.`,
-              timeout: errorToastTiming.timeout,
+              timeout: 0,
               ...(threadToastData !== undefined ? { data: threadToastData } : {}),
             }),
           );

@@ -104,9 +104,7 @@ const gitMetricOperations = new Set([
   "GitVcsDriver.detectRepository",
   "GitVcsDriver.filterIgnoredPaths",
   "GitVcsDriver.initRepository",
-  "GitVcsDriver.isInsideWorkTree",
   "GitVcsDriver.listRemotes",
-  "GitVcsDriver.listWorkspaceFiles",
   "GitVcsDriver.resolveGitCommonDir",
 ]);
 

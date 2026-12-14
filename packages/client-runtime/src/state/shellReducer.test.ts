@@ -17,7 +17,6 @@ import {
 } from "./shellPullRequests.ts";
 import {
   applyShellStreamEvent,
-  applyShellStreamEvents,
   applyShellStreamEventsWithStatus,
   applyShellStreamThreadPatch,
   type ShellStreamEvent,
@@ -188,7 +187,7 @@ describe("advanceShellResume", () => {
   });
 });
 
-describe("applyShellStreamEvents", () => {
+describe("applyShellStreamEventsWithStatus", () => {
   const row = (id: string) => ({ ...v2ThreadShell, id: ThreadId.make(id) });
   const a = row("a");
   const b = row("b");
@@ -237,7 +236,7 @@ describe("applyShellStreamEvents", () => {
       { kind: "project.updated", sequence: 19, project: v2Project },
     ];
     const sequential = events.reduce(applyShellStreamEvent, seed);
-    const next = applyShellStreamEvents(seed, events);
+    const next = applyShellStreamEventsWithStatus(seed, events).snapshot;
     expect(next).toEqual(sequential);
     expect(next.threads.map((row) => row.id)).toEqual([unchanged.id, a.id, archived.id, added.id]);
     expect(next.threads[0]).toBe(unchanged);
@@ -247,17 +246,22 @@ describe("applyShellStreamEvents", () => {
     expect(seed.threads).toEqual([a, b, unchanged]);
     expect(seed.archivedThreads).toEqual([archived, oldArchive]);
     // Identity retention must use the latest project in this batch.
-    expect(applyShellStreamEvents(seed, events.slice(0, 14)).projects[0]?.repositoryIdentity).toBe(
-      repositoryIdentity,
-    );
     expect(
-      applyShellStreamEvents(seed, events.slice(0, 15)).projects[0]?.repositoryIdentity,
+      applyShellStreamEventsWithStatus(seed, events.slice(0, 14)).snapshot.projects[0]
+        ?.repositoryIdentity,
+    ).toBe(repositoryIdentity);
+    expect(
+      applyShellStreamEventsWithStatus(seed, events.slice(0, 15)).snapshot.projects[0]
+        ?.repositoryIdentity,
     ).toBeNull();
   });
 
   it("keeps collection identities for equal rows and rejects stale deltas without indexing", () => {
     const seed = { ...v2ShellSnapshot, threads: [a, b], snapshotSequence: 4 };
-    const next = applyShellStreamEvents(seed, [update(5, { ...a }), update(6, { ...b })]);
+    const next = applyShellStreamEventsWithStatus(seed, [
+      update(5, { ...a }),
+      update(6, { ...b }),
+    ]).snapshot;
     expect(next).toEqual(
       [update(5, { ...a }), update(6, { ...b })].reduce(applyShellStreamEvent, seed),
     );
@@ -265,8 +269,10 @@ describe("applyShellStreamEvents", () => {
     expect(next.projects).toBe(seed.projects);
     expect(next.archivedThreads).toBe(seed.archivedThreads);
     expect(next.snapshotSequence).toBe(6);
-    expect(applyShellStreamEvents(seed, [remove(3, a), update(4, b)])).toBe(seed);
-    expect(applyShellStreamEvents(seed, [])).toBe(seed);
+    expect(applyShellStreamEventsWithStatus(seed, [remove(3, a), update(4, b)]).snapshot).toBe(
+      seed,
+    );
+    expect(applyShellStreamEventsWithStatus(seed, []).snapshot).toBe(seed);
   });
 
   it("handles cursor heartbeats and sparse thread.patched deltas preserving untouched fields", () => {
@@ -328,7 +334,7 @@ describe("applyShellStreamEvents", () => {
         patch: { archivedAt: later },
       },
     ];
-    const batched = applyShellStreamEvents(seed, mixed);
+    const batched = applyShellStreamEventsWithStatus(seed, mixed).snapshot;
     const sequential = mixed.reduce(applyShellStreamEvent, seed);
     expect(batched).toEqual(sequential);
     expect(batched.snapshotSequence).toBe(9);

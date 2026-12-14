@@ -7,11 +7,7 @@ import {
 } from "@supaterm/contracts";
 import { useEnvironmentScope, readEnvironmentScope } from "../../state/session";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
-import {
-  connectionAddressLabel,
-  connectionErrorText,
-  connectionStatusTitle,
-} from "@supaterm/client-runtime/connection";
+import { connectionErrorText, connectionStatusTitle } from "@supaterm/client-runtime/connection";
 import {
   errorDisplayMessage,
   safeErrorLogAttributes,
@@ -50,7 +46,6 @@ import * as Result from "effect/Result";
 import { PlusIcon } from "@supaterm/icons";
 import { useContext, useRef, useState, type ReactNode } from "react";
 
-import { isDesktopLocalConnectionTarget } from "../../connection/desktopLocal";
 import {
   useEnvironmentSettings,
   usePersistEnvironmentProviderInstanceMutation,
@@ -62,11 +57,7 @@ import { useStableCallback } from "../../hooks/useStableCallback";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { cn } from "../../lib/utils";
 import { resolveAppModelSelectionState } from "../../modelSelection";
-import {
-  useEnvironments,
-  usePrimaryEnvironmentId,
-  type EnvironmentPresentation,
-} from "../../state/environments";
+import { useEnvironments, type EnvironmentPresentation } from "../../state/environments";
 import {
   EMPTY_SERVER_PROVIDERS,
   latestProviderCheckedAt,
@@ -79,11 +70,6 @@ import { useEnvironmentSessionState } from "../../state/session";
 import { useProjects, useServerConfigs } from "../../state/entities";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useRelativeTimeState } from "../../hooks/useRelativeTimeState";
-import {
-  ConnectionStatusDot,
-  connectionPhaseDotClassName,
-  connectionPhasePingClassName,
-} from "../ConnectionStatusDot";
 import {
   isProviderSettingsUpdateCandidate,
   isProviderUpdateActive,
@@ -101,7 +87,6 @@ import {
 } from "../ui/empty";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { ScrollArea } from "../ui/scroll-area";
-import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { AddProviderInstanceDialog } from "./AddProviderInstanceDialog";
 import { ExpandableText } from "./ExpandableText";
@@ -129,23 +114,18 @@ import {
   SettingsPageContainer,
   SettingsRow,
   SettingsSection,
-  useSettingsSearchTargetId,
 } from "./settingsLayout";
 import {
-  buildProviderEnvironmentOptions,
   buildProviderInstanceOverridePatch,
   classifyProviderEnvironmentAccess,
-  compareProviderEnvironmentBaseOrder,
-  isProviderSettingsEnvironmentAvailable,
   providerInstanceFieldsDropped,
   type ProviderEnvironmentAccess,
   type ProviderOperateAccess,
   resolveProjectProviderOverride,
   resolveRemoteOperateAccess,
-  resolveSelectedProviderEnvironmentId,
 } from "./ProviderSettingsPanel.logic";
-import { T, useGT, msg, plural, Var, useMessages } from "gt-react";
-import { m, type MessageResolver } from "~/i18n/messages";
+import { T, useGT, plural, Var, useMessages } from "gt-react";
+import { m } from "~/i18n/messages";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 function modelListChanges(current: ReadonlyArray<string>, next: ReadonlyArray<string>) {
@@ -212,30 +192,15 @@ function ProviderLastChecked({ environmentId }: { environmentId: EnvironmentId }
   );
 }
 
-function providerEnvironmentDetail(
-  environment: EnvironmentPresentation,
-  resolve: MessageResolver = m,
-): string {
-  if (environment.entry.target._tag === "PrimaryConnectionTarget")
-    return resolve(msg("Primary device"));
-  if (environment.entry.target._tag === "SshConnectionTarget") return "SSH";
-  if (isDesktopLocalConnectionTarget(environment.entry.target)) return resolve(msg("Local device"));
-  return environment.displayUrl === null
-    ? resolve(msg("Remote device"))
-    : connectionAddressLabel(environment.displayUrl, resolve);
-}
-
 const providerCardHeightClassName =
   "@min-[44rem]/providers:h-[min(44rem,calc(100dvh-16rem))] @min-[44rem]/providers:min-h-80";
 
 function ProviderSettingsPlaceholder({
-  deviceTabs,
   icon,
   title,
   description,
   children,
 }: {
-  readonly deviceTabs?: ReactNode;
   readonly icon: ReactNode;
   readonly title: string;
   readonly description: string;
@@ -244,7 +209,6 @@ function ProviderSettingsPlaceholder({
   const searchableSetting = useSearchableSetting();
   return (
     <SettingsSection {...searchableSetting("providers")} variant="plain">
-      {deviceTabs ? <div className="flex min-h-11 min-w-0 items-center">{deviceTabs}</div> : null}
       <SettingsGroup
         divided={false}
         className={cn(
@@ -268,11 +232,9 @@ function ProviderSettingsPlaceholder({
 function EnvironmentUnavailablePlaceholder({
   environment,
   access,
-  deviceTabs,
 }: {
   readonly environment: EnvironmentPresentation;
   readonly access: Exclude<ProviderEnvironmentAccess, { kind: "editable" | "read-only" }>;
-  readonly deviceTabs?: ReactNode;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -292,7 +254,6 @@ function EnvironmentUnavailablePlaceholder({
   // continuously repainting animation would run the whole time.
   return (
     <ProviderSettingsPlaceholder
-      deviceTabs={deviceTabs}
       icon={
         <EnvironmentMachineIcon kind={resolveEnvironmentMachineKind(environment.serverConfig)} />
       }
@@ -311,18 +272,16 @@ function EnvironmentUnavailablePlaceholder({
 }
 
 interface ProviderSettingsTarget {
-  readonly environmentId?: EnvironmentId;
+  readonly environmentId: EnvironmentId;
   readonly instanceId?: ProviderInstanceId;
-  readonly scoped?: boolean;
-  readonly environmentIds?: readonly EnvironmentId[];
-  readonly projectIds?: readonly ProjectId[];
+  readonly projectIds: readonly ProjectId[];
 }
 
 export function ProviderSettingsPanel(target: ProviderSettingsTarget) {
   return (
     <SettingsPageContainer className="@container/providers">
       <ProviderSettingsPanelContent
-        key={`${target.environmentId ?? ""}:${target.instanceId ?? ""}`}
+        key={`${target.environmentId}:${target.instanceId ?? ""}`}
         {...target}
       />
     </SettingsPageContainer>
@@ -330,157 +289,34 @@ export function ProviderSettingsPanel(target: ProviderSettingsTarget) {
 }
 
 function ProviderSettingsPanelContent(target: ProviderSettingsTarget) {
-  const searchableSetting = useSearchableSetting();
-  const messages = useMessages();
   const gt = useGT();
-  const { environments, isReady } = useEnvironments();
-  const primaryEnvironmentId = usePrimaryEnvironmentId();
-  const searchTargetId = useSettingsSearchTargetId();
-  const options = buildProviderEnvironmentOptions(
-    environments,
-    primaryEnvironmentId,
-    target.environmentIds,
-  );
-  const [selectedEnvironmentId, setSelectedEnvironmentId] = useState<EnvironmentId | null>(
-    target.environmentId ?? primaryEnvironmentId,
-  );
-  const targetEnvironmentMissing =
-    target.environmentId !== undefined &&
-    selectedEnvironmentId === target.environmentId &&
-    !options.some((environment) => environment.environmentId === target.environmentId);
-  const effectiveEnvironmentId =
-    target.scoped || targetEnvironmentMissing
-      ? target.environmentId
-      : resolveSelectedProviderEnvironmentId(options, selectedEnvironmentId, primaryEnvironmentId);
-  const selectedEnvironment =
-    options.find((environment) => environment.environmentId === effectiveEnvironmentId) ?? null;
-  const selectedEnvironmentCanRenderSettings =
-    selectedEnvironment !== null &&
-    isProviderSettingsEnvironmentAvailable({
-      connectionPhase: selectedEnvironment.connection.phase,
-      hasServerConfig: selectedEnvironment.serverConfig !== null,
-    });
-  const searchableEnvironmentId = options
-    .filter((environment) =>
-      isProviderSettingsEnvironmentAvailable({
-        connectionPhase: environment.connection.phase,
-        hasServerConfig: environment.serverConfig !== null,
-      }),
-    )
-    .toSorted((left, right) =>
-      compareProviderEnvironmentBaseOrder(left, right, primaryEnvironmentId),
-    )[0]?.environmentId;
-  const searchEnvironmentId =
-    !target.scoped &&
-    (searchTargetId === searchableSetting("provider-health-check-interval").id ||
-      searchTargetId === searchableSetting("claude-idle-compaction").id) &&
-    !selectedEnvironmentCanRenderSettings
-      ? searchableEnvironmentId
-      : undefined;
-  if (searchEnvironmentId !== undefined && searchEnvironmentId !== selectedEnvironmentId) {
-    setSelectedEnvironmentId(searchEnvironmentId);
+  const { environments } = useEnvironments();
+  const environment = environments.find((option) => option.environmentId === target.environmentId);
+
+  if (!environment) {
+    return (
+      <ProviderSettingsPlaceholder
+        icon={<EnvironmentMachineIcon kind={resolveEnvironmentMachineKind(null)} />}
+        title={gt`Device unavailable`}
+        description={gt`Reconnect this device to set up its provider, or select another device.`}
+      />
+    );
   }
-  const onlyPrimaryDevice =
-    options.length === 1 && options[0]?.entry.target._tag === "PrimaryConnectionTarget";
-  const deviceTabs =
-    !target.scoped && !onlyPrimaryDevice && options.length > 0 ? (
-      <ScrollArea radius="none" hideScrollbars scrollFade className="h-11 min-w-0 flex-1">
-        <ToggleGroup
-          aria-label={gt`Devices`}
-          variant="segmented"
-          className="my-2"
-          value={effectiveEnvironmentId ? [effectiveEnvironmentId] : []}
-          onValueChange={(next) => {
-            const environment = options.find((option) => option.environmentId === next[0]);
-            if (environment) setSelectedEnvironmentId(environment.environmentId);
-          }}
-        >
-          {options.map((environment) => {
-            const machine = resolveEnvironmentMachineKind(environment.serverConfig);
-            const detail = providerEnvironmentDetail(environment, messages);
-            const statusText = connectionStatusTitle(environment.connection, m);
-            return (
-              <SharedTooltipTrigger
-                key={environment.environmentId}
-                render={
-                  <Toggle value={environment.environmentId}>
-                    <EnvironmentMachineIcon
-                      kind={machine}
-                      className="size-3.5 shrink-0"
-                      aria-hidden
-                    />
-                    <span className="max-w-40 truncate">{environment.label}</span>
-                    {environment.connection.phase !== "connected" ? (
-                      <ConnectionStatusDot
-                        dotClassName={connectionPhaseDotClassName(environment.connection.phase)}
-                        pingClassName={connectionPhasePingClassName(environment.connection.phase)}
-                      />
-                    ) : null}
-                    <span className="sr-only">
-                      {detail}, {statusText}
-                    </span>
-                  </Toggle>
-                }
-                label={
-                  <>
-                    {environment.label} · {detail} · {statusText}
-                  </>
-                }
-              />
-            );
-          })}
-        </ToggleGroup>
-      </ScrollArea>
-    ) : null;
-
   return (
-    <>
-      {targetEnvironmentMissing ? (
-        <ProviderSettingsPlaceholder
-          deviceTabs={deviceTabs}
-          icon={<EnvironmentMachineIcon kind={resolveEnvironmentMachineKind(null)} />}
-          title={gt`Device unavailable`}
-          description={gt`Reconnect this device to set up its provider, or select another device.`}
-        />
-      ) : null}
-      {options.length === 0 && !targetEnvironmentMissing ? (
-        <ProviderSettingsPlaceholder
-          icon={<EnvironmentMachineIcon kind={resolveEnvironmentMachineKind(null)} />}
-          title={isReady ? gt`No connected devices` : gt`Loading devices`}
-          description={
-            isReady
-              ? gt`Connect an execution environment before configuring providers.`
-              : gt`Reading connected execution environments.`
-          }
-        />
-      ) : null}
-
-      {selectedEnvironment ? (
-        <RemoteSessionGatedProviderSettings
-          key={selectedEnvironment.environmentId}
-          environment={selectedEnvironment}
-          deviceTabs={deviceTabs}
-          targetInstanceId={
-            target.environmentId === undefined ||
-            selectedEnvironment.environmentId === target.environmentId
-              ? target.instanceId
-              : undefined
-          }
-          projectIds={target.projectIds ?? []}
-        />
-      ) : null}
-    </>
+    <RemoteSessionGatedProviderSettings
+      environment={environment}
+      targetInstanceId={target.instanceId}
+      projectIds={target.projectIds}
+    />
   );
 }
 
 function RemoteSessionGatedProviderSettings({
   environment,
-  deviceTabs,
   targetInstanceId,
   projectIds,
 }: {
   readonly environment: EnvironmentPresentation;
-  readonly deviceTabs?: ReactNode;
   readonly targetInstanceId?: ProviderInstanceId | undefined;
   readonly projectIds: readonly ProjectId[];
 }) {
@@ -494,7 +330,6 @@ function RemoteSessionGatedProviderSettings({
     <AccessGatedProviderSettings
       environment={environment}
       operateAccess={operateAccess}
-      deviceTabs={deviceTabs}
       targetInstanceId={targetInstanceId}
       projectIds={projectIds}
     />
@@ -504,13 +339,11 @@ function RemoteSessionGatedProviderSettings({
 function AccessGatedProviderSettings({
   environment,
   operateAccess,
-  deviceTabs,
   targetInstanceId,
   projectIds,
 }: {
   readonly environment: EnvironmentPresentation;
   readonly operateAccess: ProviderOperateAccess;
-  readonly deviceTabs?: ReactNode;
   readonly targetInstanceId?: ProviderInstanceId | undefined;
   readonly projectIds: readonly ProjectId[];
 }) {
@@ -520,20 +353,13 @@ function AccessGatedProviderSettings({
     operateAccess,
   });
   if (access.kind !== "editable" && access.kind !== "read-only") {
-    return (
-      <EnvironmentUnavailablePlaceholder
-        environment={environment}
-        access={access}
-        deviceTabs={deviceTabs}
-      />
-    );
+    return <EnvironmentUnavailablePlaceholder environment={environment} access={access} />;
   }
   return (
     <EnvironmentProviderSettings
       environmentId={environment.environmentId}
       environmentLabel={environment.label}
       readOnly={access.kind === "read-only"}
-      deviceTabs={deviceTabs}
       targetInstanceId={targetInstanceId}
       projectIds={projectIds}
     />
@@ -547,13 +373,11 @@ export function EnvironmentProviderSettings({
   environmentId,
   environmentLabel,
   readOnly = false,
-  deviceTabs,
   targetInstanceId,
   projectIds = NO_PROJECT_IDS,
 }: {
   readonly environmentId: EnvironmentId;
   readonly environmentLabel: string;
-  readonly deviceTabs?: ReactNode;
   readonly targetInstanceId?: ProviderInstanceId | undefined;
   readonly projectIds?: readonly ProjectId[];
   readonly readOnly?: boolean;
@@ -1069,9 +893,6 @@ export function EnvironmentProviderSettings({
           </div>
         }
       >
-        {deviceTabs ? (
-          <div className="flex min-h-11 min-w-0 items-center gap-2">{deviceTabs}</div>
-        ) : null}
         {readOnly ? (
           <SettingsGroup divided={false} className="overflow-hidden">
             <SettingsRow

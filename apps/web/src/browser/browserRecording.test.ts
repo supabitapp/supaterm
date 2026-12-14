@@ -83,7 +83,7 @@ vi.mock("~/hooks/useSettings", () => ({
 }));
 
 import {
-  readActiveBrowserRecordingTabIds,
+  findActiveBrowserRecordingRuntimeTabId,
   startBrowserRecording,
   stopBrowserRecording,
 } from "./browserRecording";
@@ -187,16 +187,20 @@ describe("browser recording", () => {
 
     expect(startScreencast).toHaveBeenCalledTimes(2);
     expect(events).toContain("publish:recording-tab,recording-tab-2");
-    expect(readActiveBrowserRecordingTabIds()).toEqual(
-      new Set(["recording-tab", "recording-tab-2"]),
+    expect(findActiveBrowserRecordingRuntimeTabId(firstThreadRef, "recording-tab")).toBe(
+      "recording-tab",
     );
-    expect(readActiveBrowserRecordingTabIds(firstThreadRef)).toEqual(new Set(["recording-tab"]));
-    expect(readActiveBrowserRecordingTabIds(secondThreadRef)).toEqual(new Set(["recording-tab-2"]));
+    expect(findActiveBrowserRecordingRuntimeTabId(firstThreadRef, "recording-tab-2")).toBeNull();
+    expect(findActiveBrowserRecordingRuntimeTabId(secondThreadRef, "recording-tab-2")).toBe(
+      "recording-tab-2",
+    );
 
     await stopBrowserRecording("recording-tab");
-    expect(readActiveBrowserRecordingTabIds()).toEqual(new Set(["recording-tab-2"]));
+    expect(findActiveBrowserRecordingRuntimeTabId(firstThreadRef, "recording-tab")).toBeNull();
+    expect(events.at(-1)).toBe("publish:recording-tab-2");
     await stopBrowserRecording("recording-tab-2");
-    expect(readActiveBrowserRecordingTabIds()).toEqual(new Set());
+    expect(findActiveBrowserRecordingRuntimeTabId(secondThreadRef, "recording-tab-2")).toBeNull();
+    expect(events.at(-1)).toBe("clear");
     expect(save).toHaveBeenCalledTimes(2);
   });
 });

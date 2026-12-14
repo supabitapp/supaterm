@@ -10,7 +10,7 @@ import {
   renderCodexInlineDirectivesAsMarkdown,
   splitCodexArtifactTemplateMarkdown,
 } from "./codexMarkdownDirectives.ts";
-import { parseMarkdownFileLink, resolveMarkdownFileLinkTarget } from "./markdownLinks.ts";
+import { parseMarkdownFileLink, resolveMarkdownFileLink } from "./markdownLinks.ts";
 
 interface TestNode {
   readonly type: string;
@@ -47,7 +47,7 @@ describe("remarkCodexDirectives", () => {
   it("resolves a sandbox drive citation written with backslashes", () => {
     const source = String.raw`:codex-file-citation{path="sandbox:C:\Users\test\report.md" line_range_start="7"}`;
     const link = parse(source).children?.[0]?.children?.[0];
-    expect(resolveMarkdownFileLinkTarget(link?.url, "C:\\work")).toBe(
+    expect(resolveMarkdownFileLink(link?.url, "C:\\work")?.targetPath).toBe(
       "C:\\Users\\test\\report.md:7",
     );
   });
@@ -65,7 +65,7 @@ describe("remarkCodexDirectives", () => {
       const source = `:codex-file-citation{path="${path}" line_range_start="7"}`;
       for (const markdown of [source, renderCodexInlineDirectivesAsMarkdown(source)]) {
         const link = parse(markdown).children?.[0]?.children?.[0];
-        expect(resolveMarkdownFileLinkTarget(link?.url, "C:\\work")).toBe(target);
+        expect(resolveMarkdownFileLink(link?.url, "C:\\work")?.targetPath).toBe(target);
         expect(link?.children).toMatchObject([{ type: "text", value: label }]);
       }
     },

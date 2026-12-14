@@ -5,7 +5,7 @@ rules:
 
 ignores:
   - rule: [dangerous-triggers, concurrency-limits]
-    file: .github/workflows/{web,desktop-macos}-preview-publish.yml
+    file: .github/workflows/desktop-macos-preview-publish.yml
     reason: Trusted half of a PR preview. It runs only main's code, publishes only for vouched authors, and serializes per PR in job-level groups.
   - rule: dangerous-triggers
     file: .github/workflows/pr-size.yml

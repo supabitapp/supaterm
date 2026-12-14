@@ -98,7 +98,7 @@ import { type Rpc, RpcGroup, RpcMessage, RpcSerialization, RpcServer } from "eff
 import * as RpcTest from "effect/rpc/RpcTest";
 import * as SqlClient from "effect/sql/SqlClient";
 import {
-  applyShellStreamEvents,
+  applyShellStreamEventsWithStatus,
   mergeShellSnapshotProjects,
 } from "../../../packages/client-runtime/src/state/shellReducer.ts";
 import * as Statement from "effect/sql/Statement";
@@ -1013,7 +1013,7 @@ it.live.each(["events", "live", "live-compact-deltas"] as const)(
             snapshotSequence: Math.max(held.snapshotSequence, item.throughSequence),
           };
         } else if ("sequence" in item) {
-          held = applyShellStreamEvents(held, [item]);
+          held = applyShellStreamEventsWithStatus(held, [item]).snapshot;
         }
       }
       const byId = new Map(held.threads.map((thread) => [thread.id, thread] as const));

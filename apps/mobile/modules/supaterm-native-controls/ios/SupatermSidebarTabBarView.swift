@@ -73,9 +73,7 @@ final class SupatermSidebarTabBarView: ExpoView, UITabBarDelegate {
     tabBar.itemPositioning = .fill
     // iPad's regular bar uses a compressed inline row even with fill positioning.
     // This floating sidebar control needs the same full-size items as a phone bar.
-    if #available(iOS 17.0, *) {
-      tabBar.traitOverrides.horizontalSizeClass = .compact
-    }
+    tabBar.traitOverrides.horizontalSizeClass = .compact
     tabBar.delegate = self
     tabBar.translatesAutoresizingMaskIntoConstraints = false
     addSubview(tabBar)

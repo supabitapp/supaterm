@@ -1040,20 +1040,6 @@ export interface AcpAdapterV2Options {
     readonly afterPromptWireSettled?: () => Effect.Effect<void>;
     readonly afterPromptSettledWithBackgroundWork?: () => Effect.Effect<void>;
     readonly afterPromptCallback?: () => Effect.Effect<void>;
-    readonly onNativeResponseLifecycle?: (event: {
-      readonly generation?: number;
-      readonly requestId?: string;
-      readonly type:
-        | "admission_rejected"
-        | "failed"
-        | "late_noop"
-        | "registered"
-        | "removed"
-        | "timer_exited"
-        | "timer_started"
-        | "watcher_exited"
-        | "watcher_started";
-    }) => Effect.Effect<void>;
   };
 }
 
@@ -3206,8 +3192,6 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
           >(),
         );
         const pendingRuntimeRequests = yield* Ref.make(new Map<string, PendingRuntimeRequest>());
-        const emitNativeResponseLifecycle =
-          options.testHooks?.onNativeResponseLifecycle ?? (() => Effect.void);
         const nextElicitationOrdinal = yield* Ref.make(0);
         const snapshot = yield* Ref.make(emptySnapshotState());
 
@@ -3246,11 +3230,6 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
               updated.set(transportRequestId, { acknowledgement, generation });
               return updated;
             });
-            yield* emitNativeResponseLifecycle({
-              type: "registered",
-              generation,
-              requestId: transportRequestId,
-            });
             if (!(yield* Deferred.isDone(acknowledgement))) return;
             yield* Ref.update(nativeResponseAcknowledgements, (current) => {
               if (current.get(transportRequestId)?.acknowledgement !== acknowledgement) {
@@ -3261,22 +3240,16 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
               return updated;
             });
           });
-        const acknowledgeNativeResponse = (generation: number, transportRequestId: string) =>
+        const acknowledgeNativeResponse = (generation: number) =>
           runRuntimeCallbackAtGeneration(generation, Effect.void).pipe(
             Effect.flatMap((registered) =>
               Option.isSome(registered)
                 ? Effect.void
-                : emitNativeResponseLifecycle({
-                    type: "admission_rejected",
-                    generation,
-                    requestId: transportRequestId,
-                  }).pipe(
-                    Effect.andThen(
-                      new EffectAcpErrors.AcpTransportError({
-                        detail: "The ACP runtime closed before its response could be admitted",
-                        cause: "Native response registration rejected during teardown",
-                      }),
-                    ),
+                : Effect.fail(
+                    new EffectAcpErrors.AcpTransportError({
+                      detail: "The ACP runtime closed before its response could be admitted",
+                      cause: "Native response registration rejected during teardown",
+                    }),
                   ),
             ),
           );
@@ -3287,7 +3260,6 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
         ) {
           if (acknowledgements.length === 0) return true;
           const completed = yield* Deferred.make<"settled" | "timeout">();
-          yield* emitNativeResponseLifecycle({ type: "watcher_started" });
           const acknowledgementFiber = yield* Effect.forEach(
             acknowledgements,
             ([, acknowledgement]) => Deferred.await(acknowledgement).pipe(Effect.exit),
@@ -3295,14 +3267,11 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
           ).pipe(
             Effect.andThen(Deferred.succeed(completed, "settled")),
             Effect.interruptible,
-            Effect.ensuring(emitNativeResponseLifecycle({ type: "watcher_exited" })),
             Effect.forkDetach,
           );
-          yield* emitNativeResponseLifecycle({ type: "timer_started" });
           const timerFiber = yield* Effect.sleep("2 seconds").pipe(
             Effect.andThen(Deferred.succeed(completed, "timeout")),
             Effect.interruptible,
-            Effect.ensuring(emitNativeResponseLifecycle({ type: "timer_exited" })),
             Effect.forkDetach,
           );
           const outcome = yield* Deferred.await(completed);
@@ -3322,30 +3291,13 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
             }
             return updated;
           });
-          yield* Effect.forEach(
-            acknowledgements,
-            ([requestId]) =>
-              emitNativeResponseLifecycle({
-                type: "removed",
-                ...(requestId === undefined ? {} : { requestId }),
-              }),
-            { concurrency: "unbounded", discard: true },
-          );
           const timeoutError = new EffectAcpErrors.AcpTransportError({
             detail: "Timed out waiting for an admitted ACP response to reach the transport queue",
             cause: "Native response acknowledgement timed out",
           });
           yield* Effect.forEach(
             acknowledgements,
-            ([requestId, acknowledgement]) =>
-              Deferred.fail(acknowledgement, timeoutError).pipe(
-                Effect.andThen(
-                  emitNativeResponseLifecycle({
-                    type: "failed",
-                    ...(requestId === undefined ? {} : { requestId }),
-                  }),
-                ),
-              ),
+            ([, acknowledgement]) => Deferred.fail(acknowledgement, timeoutError),
             { concurrency: "unbounded", discard: true },
           );
           return false;
@@ -3395,23 +3347,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
             });
             yield* Effect.forEach(
               acknowledgements,
-              ([requestId, entry]) =>
-                Deferred.fail(entry.acknowledgement, error).pipe(
-                  Effect.andThen(
-                    emitNativeResponseLifecycle({
-                      type: "removed",
-                      generation: entry.generation,
-                      requestId,
-                    }),
-                  ),
-                  Effect.andThen(
-                    emitNativeResponseLifecycle({
-                      type: "failed",
-                      generation: entry.generation,
-                      requestId,
-                    }),
-                  ),
-                ),
+              ([, entry]) => Deferred.fail(entry.acknowledgement, error),
               { concurrency: "unbounded", discard: true },
             );
             return acknowledgements.size > 0;
@@ -4049,28 +3985,12 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
               Ref.modify(nativeResponseAcknowledgements, (current) => {
                 const entry = current.get(requestId);
                 if (entry === undefined || entry.generation !== runtimeGeneration) {
-                  return [
-                    emitNativeResponseLifecycle({
-                      type: "late_noop",
-                      generation: runtimeGeneration,
-                      requestId,
-                    }),
-                    current,
-                  ] as const;
+                  return [Effect.void, current] as const;
                 }
                 const updated = new Map(current);
                 updated.delete(requestId);
                 return [
-                  Deferred.fail(entry.acknowledgement, error).pipe(
-                    Effect.andThen(
-                      emitNativeResponseLifecycle({
-                        type: "removed",
-                        generation: runtimeGeneration,
-                        requestId,
-                      }),
-                    ),
-                    Effect.asVoid,
-                  ),
+                  Deferred.fail(entry.acknowledgement, error).pipe(Effect.asVoid),
                   updated,
                 ] as const;
               }).pipe(Effect.flatten, Effect.andThen(closeAgentRequest(agentRequests, requestId))),
@@ -4078,28 +3998,12 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
               Ref.modify(nativeResponseAcknowledgements, (current) => {
                 const entry = current.get(requestId);
                 if (entry === undefined || entry.generation !== runtimeGeneration) {
-                  return [
-                    emitNativeResponseLifecycle({
-                      type: "late_noop",
-                      generation: runtimeGeneration,
-                      requestId,
-                    }),
-                    current,
-                  ] as const;
+                  return [Effect.void, current] as const;
                 }
                 const updated = new Map(current);
                 updated.delete(requestId);
                 return [
-                  Deferred.succeed(entry.acknowledgement, undefined).pipe(
-                    Effect.andThen(
-                      emitNativeResponseLifecycle({
-                        type: "removed",
-                        generation: runtimeGeneration,
-                        requestId,
-                      }),
-                    ),
-                    Effect.asVoid,
-                  ),
+                  Deferred.succeed(entry.acknowledgement, undefined).pipe(Effect.asVoid),
                   updated,
                 ] as const;
               }).pipe(Effect.flatten, Effect.andThen(closeAgentRequest(agentRequests, requestId))),
@@ -8874,17 +8778,14 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
             ).pipe(
               Effect.flatMap((pending) => {
                 if (Option.isNone(pending)) return Effect.never;
-                const { answers, requestId, transportRequestId } = pending.value;
+                const { answers, requestId } = pending.value;
                 return Deferred.await(answers).pipe(
                   Effect.flatMap((result) =>
                     runRuntimeCallbackAtGeneration(generation, Effect.succeed(result)).pipe(
                       Effect.flatMap((checked) =>
                         Option.isSome(checked)
                           ? Effect.succeed({
-                              acknowledgeNativeResponse: acknowledgeNativeResponse(
-                                generation,
-                                transportRequestId,
-                              ),
+                              acknowledgeNativeResponse: acknowledgeNativeResponse(generation),
                               answers: checked.value,
                             })
                           : Effect.never,
@@ -9806,12 +9707,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
                 );
                 return Option.isSome(checked) ? checked.value : yield* Effect.never;
               }
-              const {
-                context,
-                decision: pendingDecision,
-                requestId,
-                transportRequestId: pendingTransportRequestId,
-              } = admitted.value.pending;
+              const { context, decision: pendingDecision, requestId } = admitted.value.pending;
               const parsedPermission = parsePermissionRequest(params);
               const answered = yield* Deferred.await(pendingDecision).pipe(
                 Effect.ensuring(
@@ -9856,7 +9752,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
                 Effect.succeed(response),
               );
               if (Option.isNone(checked)) return yield* Effect.never;
-              yield* acknowledgeNativeResponse(handlerGeneration, pendingTransportRequestId);
+              yield* acknowledgeNativeResponse(handlerGeneration);
               return checked.value;
             }).pipe(
               Effect.mapError(

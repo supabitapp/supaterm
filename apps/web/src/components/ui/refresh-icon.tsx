@@ -11,7 +11,6 @@ const refreshIconVariants = cva("", {
       xs: "size-3",
       sm: "size-3.5",
       md: "size-4",
-      lg: "size-5",
     },
   },
 });

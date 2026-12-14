@@ -82,7 +82,6 @@ vi.mock("expo-file-system", () => {
 import {
   decodeQueuedThreadMessage,
   encodeQueuedThreadMessage,
-  groupQueuedThreadMessages,
   isQueuedThreadCreationSendable,
   modelSelectionsEqual,
   resolveThreadOutboxDeliveryAction,
@@ -194,7 +193,8 @@ describe("thread outbox", () => {
     },
   );
 
-  it("groups messages by scoped thread and preserves creation order", () => {
+  it("loads same-thread messages in creation order whatever order storage returns them", async () => {
+    const registry = AtomRegistry.make();
     const later = queuedMessage({
       messageId: "message-2",
       createdAt: "2026-06-08T10:00:02.000Z",
@@ -203,8 +203,17 @@ describe("thread outbox", () => {
       messageId: "message-1",
       createdAt: "2026-06-08T10:00:01.000Z",
     });
+    const manager = createThreadOutboxManager({
+      registry,
+      storage: {
+        load: async () => ({ messages: [later, earlier], errors: [] }),
+        write: async () => {},
+        remove: async () => {},
+      },
+    });
 
-    expect(groupQueuedThreadMessages([later, earlier])).toEqual({
+    await expect(manager.load()).resolves.toBe(true);
+    expect(registry.get(manager.queuedMessagesByThreadKeyAtom)).toEqual({
       "environment-1:thread-1": [earlier, later],
     });
   });

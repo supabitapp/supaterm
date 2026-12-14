@@ -5,7 +5,6 @@ import type {
   VcsError,
   VcsInitInput,
   VcsListRemotesResult,
-  VcsListWorkspaceFilesResult,
   VcsRepositoryIdentity,
 } from "@supaterm/contracts";
 import { CheckpointRef } from "@supaterm/contracts";
@@ -152,10 +151,6 @@ export class VcsDriver extends Context.Service<
     readonly detectRepository: (
       cwd: string,
     ) => Effect.Effect<VcsRepositoryIdentity | null, VcsError>;
-    readonly isInsideWorkTree: (cwd: string) => Effect.Effect<boolean, VcsError>;
-    readonly listWorkspaceFiles: (
-      cwd: string,
-    ) => Effect.Effect<VcsListWorkspaceFilesResult, VcsError>;
     readonly listRemotes: (cwd: string) => Effect.Effect<VcsListRemotesResult, VcsError>;
     readonly filterIgnoredPaths: (
       cwd: string,
