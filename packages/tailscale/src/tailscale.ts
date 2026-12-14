@@ -670,7 +670,13 @@ export const parseTailscaleServeRootHolders = (
       ];
     },
   );
-  return [...tcp, ...web];
+  // Tailscale refuses a background listener on a port a foreground session holds.
+  const foreground: ReadonlyArray<TailscaleServeRootHolder> = Object.values(
+    status.value?.Foreground ?? {},
+  ).some((session) => session.TCP?.[String(servePort)] !== undefined)
+    ? [{ ours: false }]
+    : [];
+  return [...tcp, ...web, ...foreground];
 };
 
 const readTailscaleServeRootHolders = (

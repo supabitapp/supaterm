@@ -15898,10 +15898,10 @@
   "81c78109f4ae0e38": "Mudar para o Windows",
   "4e69251212dcfc96": "Desativar o WSL",
   "1669b1e51692bd59": "Trocar de distro",
-  "30985b0da41b7058": [
+  "70073e1b9bcb346c": [
     "A porta ",
     ["port"],
-    " do Tailscale já atende outro app. Escolha outra porta HTTPS, como 8443."
+    " do Tailscale já atende outro app. Escolha outra porta HTTPS."
   ],
   "1164eadb66b5d232": "Endpoint do MagicDNS pendente",
   "4a28b56ab348075e": "Ativar",

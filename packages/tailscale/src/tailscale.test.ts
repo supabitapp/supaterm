@@ -248,7 +248,14 @@ describe("tailscale", () => {
           Web: { "supaterm.tailnet.ts.net:10000": { Handlers: { "/": { Proxy: "4003" } } } },
         },
       },
+      Foreground: {
+        session: {
+          TCP: { "4443": { HTTPS: true } },
+          Web: { "box.tailnet.ts.net:4443": { Handlers: { "/": { Proxy: "3773" } } } },
+        },
+      },
     });
+    assert.deepEqual(parseTailscaleServeRootHolders(status, 4443, target), [{ ours: false }]);
     assert.deepEqual(parseTailscaleServeRootHolders(status, 443, target), [
       { ours: true },
       { ours: false, loopback: { host: "::1", port: 4000 } },

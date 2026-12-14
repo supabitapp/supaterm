@@ -3,6 +3,7 @@ import {
   DesktopServerExposureModeSchema,
   DesktopServerExposureStateSchema,
   DesktopServerExposureStatusSchema,
+  PortSchema,
 } from "@supaterm/contracts";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -14,7 +15,7 @@ import * as DesktopIpc from "../DesktopIpc.ts";
 
 const SetTailscaleServeEnabledInput = Schema.Struct({
   enabled: Schema.Boolean,
-  port: Schema.optionalKey(Schema.Number),
+  port: Schema.optionalKey(PortSchema),
 });
 
 export const getServerExposureState = DesktopIpc.makeIpcMethod({

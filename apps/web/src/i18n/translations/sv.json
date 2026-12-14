@@ -15821,10 +15821,10 @@
   "81c78109f4ae0e38": "Byt till Windows",
   "4e69251212dcfc96": "Inaktivera WSL",
   "1669b1e51692bd59": "Byt distribution",
-  "30985b0da41b7058": [
+  "70073e1b9bcb346c": [
     "Port ",
     ["port"],
-    " i Tailscale används redan av en annan app. Välj en annan HTTPS-port, till exempel 8443."
+    " i Tailscale används redan av en annan app. Välj en annan HTTPS-port."
   ],
   "1164eadb66b5d232": "Väntande MagicDNS-slutpunkt",
   "4a28b56ab348075e": "Aktivera",

@@ -1768,7 +1768,7 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
                   </p>
                 ) : tailscaleServePortInUse === parsedTailscaleServePort ? (
                   <p className="mt-2 text-xs text-destructive">
-                    {gt`Port ${{ port: tailscaleServePortInUse }} on Tailscale already serves another app. Pick another HTTPS port, such as 8443.`}
+                    {gt`Port ${{ port: tailscaleServePortInUse }} on Tailscale already serves another app. Pick another HTTPS port.`}
                   </p>
                 ) : null}
                 <div className="rounded-md border border-border/70 bg-muted/20 px-3 py-2">
