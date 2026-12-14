@@ -81,6 +81,11 @@ it.effect(
       });
       assert.isTrue(filtered.onlyWhenNeeded);
       assert.isTrue((yield* service.configure(sessionId, { action: "status" })).onlyWhenNeeded);
+      const registration = { action: "enable", gateway: "preview", installation } as const;
+      const quiet = { ...registration, publicKey: pushPublicKey(phone), alerts: false };
+      assert.isFalse((yield* service.configure(sessionId, quiet)).alerts);
+      const rolledBack = { ...registration, publicKey: pushPublicKey(phone), clientRevision: 2 };
+      assert.isTrue((yield* service.configure(sessionId, rolledBack)).alerts);
       yield* service.configure(AuthSessionId.make("another"), { action: "test" }).pipe(Effect.flip);
       yield* service.configure(sessionId, { action: "test" });
       assert.strictEqual(sent.length, 1);
@@ -258,13 +263,14 @@ const seedWatchedRun = Effect.gen(function* () {
 });
 
 it.effect.each([
-  { afterChecks: "ready", alerts: 1 },
-  { afterChecks: "resumed", alerts: 0 },
-  { afterChecks: "resumed and finished", alerts: 1 },
-  { afterChecks: "resumed after fast checks", alerts: 0 },
+  { afterChecks: "ready", completions: 1, muted: false },
+  { afterChecks: "ready", completions: 1, muted: true },
+  { afterChecks: "resumed", completions: 0, muted: false },
+  { afterChecks: "resumed and finished", completions: 1, muted: false },
+  { afterChecks: "resumed after fast checks", completions: 0, muted: false },
 ] as const)(
-  "keeps a watched PR live and sends $alerts completion alerts when $afterChecks",
-  ({ afterChecks, alerts }) =>
+  "keeps a watched PR live with $completions completions when $afterChecks (alerts muted: $muted)",
+  ({ afterChecks, completions, muted }) =>
     Effect.gen(function* () {
       const events = yield* PubSub.unbounded<OrchestrationV2DomainEvent>();
       const sent: Request[] = [];
@@ -285,6 +291,7 @@ it.effect.each([
           gateway: "preview",
           installation,
         });
+        assert.isTrue(enabled.alerts);
         const keys = pushKeys(phone, enabled.publicKey, installation);
         yield* service.configure(sessionId, {
           action: "activity",
@@ -292,6 +299,17 @@ it.effect.each([
           channel,
           activityFormat: "grouped-v2",
         });
+        if (muted) {
+          const quiet = yield* service.configure(sessionId, {
+            action: "enable",
+            publicKey,
+            gateway: "preview",
+            installation,
+            alerts: false,
+          });
+          assert.isFalse(quiet.alerts);
+        }
+        const alerts = muted ? 0 : completions;
         const settled = {
           id: MilestoneId.make("completed"),
           type: "thread.run_settled",
@@ -381,8 +399,8 @@ it.effect.each([
         yield* TestClock.adjust("10 seconds");
         assert.lengthOf(pushes(), alerts);
         const result = yield* latestActivity;
-        assert.strictEqual(result.status, alerts ? "completed" : "working");
-        assert.strictEqual(result.urgent, alerts ? true : undefined);
+        assert.strictEqual(result.status, completions ? "completed" : "working");
+        assert.strictEqual(result.urgent, completions ? true : undefined);
         yield* PubSub.publish(events, released);
         yield* TestClock.adjust("10 seconds");
         assert.lengthOf(pushes(), alerts);
@@ -390,6 +408,8 @@ it.effect.each([
           const alert = yield* Effect.promise(async () => decrypt(keys, await pushes()[0]!.json()));
           assert.strictEqual(alert.kind, "completed");
           assert.strictEqual(alert.threadId, threadId);
+        }
+        if (completions) {
           yield* TestClock.adjust("6 minutes");
           assert.isUndefined((yield* latestActivity).urgent);
           yield* TestClock.adjust("9 minutes");

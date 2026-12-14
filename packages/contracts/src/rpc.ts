@@ -775,6 +775,7 @@ const WsServerProbeRpc = Rpc.make(WS_METHODS.serverProbe, {
 const PushPublicKey = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9_-]{43}$/));
 const MobilePushRegistration = Schema.Struct({
   onlyWhenNeeded: Schema.optionalKey(Schema.Boolean),
+  alerts: Schema.optionalKey(Schema.Boolean),
   /** Payload features the phone decodes; absent means the first release. */
   clientRevision: Schema.optionalKey(NonNegativeInt),
   gateway: Schema.Literals(["preview", "production"]),
@@ -818,6 +819,7 @@ const WsServerMobilePushRpc = Rpc.make(WS_METHODS.serverMobilePush, {
     publicKey: PushPublicKey,
     enabled: Schema.Boolean,
     onlyWhenNeeded: Schema.optionalKey(Schema.Boolean),
+    alerts: Schema.optionalKey(Schema.Boolean),
     clientRevision: Schema.optionalKey(NonNegativeInt),
   }),
   error: Schema.Union([MobilePushError, EnvironmentAuthorizationError]),
