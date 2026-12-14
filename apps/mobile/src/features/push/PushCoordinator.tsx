@@ -31,45 +31,54 @@ export function installPushTaps(navigate: (href: string) => void) {
   const module = native;
   async function route({ request: { trigger } }: Notifications.Notification) {
     if (!trigger || !("payload" in trigger) || !trigger.payload) return null;
-    try {
-      return await module.alertRoute(trigger.payload);
-    } catch {
-      logDiagnostic("push.route");
-      return null;
-    }
+    return module.alertRoute(trigger.payload);
   }
   Notifications.setNotificationHandler({
     async handleNotification(notification) {
-      const show = AppState.currentState !== "active" || !(await route(notification))?.visible;
+      const visible = await route(notification).then(
+        (tap) => tap?.visible,
+        () => logDiagnostic("push.route"),
+      );
+      const show = AppState.currentState !== "active" || !visible;
       return {
         shouldShowBanner: show,
         shouldPlaySound: show,
-        shouldShowList: false,
+        shouldShowList: show,
         shouldSetBadge: false,
       };
     },
   });
 
-  let lastOpened: string | undefined;
+  const handled: string[] = [];
   const open = async (response: Notifications.NotificationResponse) => {
-    Notifications.clearLastNotificationResponse();
-    if (response.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
     const { identifier } = response.notification.request;
-    if (identifier === lastOpened) return;
-    lastOpened = identifier;
-    const tap = await route(response.notification);
-    if (tap)
-      navigate(
-        `/threads/${encodeURIComponent(tap.environmentId)}/${encodeURIComponent(tap.threadId)}`,
-      );
+    if (handled.includes(identifier)) return;
+    if (response.actionIdentifier === Notifications.DEFAULT_ACTION_IDENTIFIER) {
+      const tap = await route(response.notification);
+      if (tap)
+        navigate(
+          `/threads/${encodeURIComponent(tap.environmentId)}/${encodeURIComponent(tap.threadId)}`,
+        );
+    }
+    handled.push(identifier);
+    if (handled.length > 32) handled.shift();
+    if (Notifications.getLastNotificationResponse()?.notification.request.identifier === identifier)
+      Notifications.clearLastNotificationResponse();
   };
-  const handle = (response: Notifications.NotificationResponse) =>
-    void open(response).catch(() => logDiagnostic("push.tap"));
+  let queue = Promise.resolve();
+  const handle = (response: Notifications.NotificationResponse) => {
+    queue = queue.then(() => open(response)).catch(() => logDiagnostic("push.tap"));
+  };
+  const replay = () => {
+    const last = Notifications.getLastNotificationResponse();
+    if (last) handle(last);
+  };
   const subscription = Notifications.addNotificationResponseReceivedListener(handle);
-  const initial = Notifications.getLastNotificationResponse();
-  if (initial) handle(initial);
+  const app = AppState.addEventListener("change", (state) => state === "active" && replay());
+  replay();
   return () => {
     subscription.remove();
+    app.remove();
     Notifications.setNotificationHandler(null);
   };
 }
