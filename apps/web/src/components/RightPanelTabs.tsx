@@ -399,7 +399,6 @@ function RightPanelEmptyState(props: {
 }) {
   const messages = useMessages();
   const gt = useGT();
-  const [highlight, setHighlight] = useState(-1);
 
   const actions = [
     {
@@ -479,8 +478,6 @@ function RightPanelEmptyState(props: {
   type SurfaceAction = (typeof actions)[number];
 
   const availableActions = actions.filter((action) => action.available);
-  const highlightIndex =
-    availableActions.length === 0 ? -1 : Math.min(highlight, availableActions.length - 1);
 
   const isPaneInputOwner = usePaneInputOwner();
   const view = useOwnerWindow();
@@ -505,32 +502,21 @@ function RightPanelEmptyState(props: {
 
   const handleKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
-    if (availableActions.length === 0) return;
-    if (event.key === "ArrowDown" || event.key === "ArrowRight") {
-      event.preventDefault();
-      setHighlight((highlightIndex + 1) % availableActions.length);
-      return;
-    }
-    if (event.key === "ArrowUp" || event.key === "ArrowLeft") {
-      event.preventDefault();
-      setHighlight(
-        highlightIndex === -1
-          ? availableActions.length - 1
-          : (highlightIndex - 1 + availableActions.length) % availableActions.length,
-      );
-      return;
-    }
-    if (event.key === "Enter") {
-      if (event.target !== event.currentTarget) return;
-      const action = availableActions[highlightIndex];
-      if (!action) return;
-      event.preventDefault();
-      action.onClick();
-    }
+    const step =
+      event.key === "ArrowDown" || event.key === "ArrowRight"
+        ? 1
+        : event.key === "ArrowUp" || event.key === "ArrowLeft"
+          ? -1
+          : 0;
+    if (step === 0) return;
+    const buttons = Array.from(
+      event.currentTarget.querySelectorAll<HTMLButtonElement>("[data-surface-launcher-action]"),
+    );
+    const index = buttons.findIndex((button) => button === event.target);
+    if (index === -1) return;
+    event.preventDefault();
+    buttons[(index + step + buttons.length) % buttons.length]!.focus();
   };
-
-  const isHighlighted = (action: SurfaceAction) =>
-    highlightIndex !== -1 && availableActions[highlightIndex] === action;
 
   const actionIcon = (action: SurfaceAction, iconClassName = "size-4") => {
     const Icon = action.icon;
@@ -546,8 +532,7 @@ function RightPanelEmptyState(props: {
 
   return (
     <div
-      data-workspace-focus-default
-      tabIndex={0}
+      role="group"
       onKeyDown={handleKeyDown}
       aria-label={gt`Open a surface`}
       data-surface-launcher-keys={
@@ -565,26 +550,15 @@ function RightPanelEmptyState(props: {
         <div className="flex flex-col gap-0.5">
           {actions.map((action) =>
             action.available ? (
-              <div
-                key={action.label}
-                className="group relative"
-                onMouseEnter={() => setHighlight(availableActions.indexOf(action))}
-                onMouseLeave={() =>
-                  setHighlight((current) =>
-                    current === availableActions.indexOf(action) ? -1 : current,
-                  )
-                }
-              >
+              <div key={action.label} className="group relative">
                 <button
                   type="button"
+                  data-surface-launcher-action
+                  data-workspace-focus-default={action === availableActions[0] || undefined}
                   onPointerEnter={"onPreload" in action ? action.onPreload : undefined}
                   onFocus={"onPreload" in action ? action.onPreload : undefined}
                   onClick={action.onClick}
-                  className={cn(
-                    "flex h-8 w-full cursor-pointer items-center gap-2.5 rounded-(--control-radius) px-2.5 text-left text-sm transition-colors group-hover:bg-accent/60",
-                    isHighlighted(action) &&
-                      "bg-accent/60 forced-colors:outline-2 forced-colors:outline-solid forced-colors:-outline-offset-2",
-                  )}
+                  className="flex h-8 w-full cursor-pointer items-center gap-2.5 rounded-(--control-radius) px-2.5 text-left text-sm outline-hidden transition-colors group-hover:bg-accent/60 focus-visible:bg-accent/60 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                 >
                   {actionIcon(action, "size-4")}
                   <span
@@ -631,15 +605,16 @@ function RightPanelEmptyState(props: {
                 key={action.label}
                 reason={action.disabledReason}
                 trigger={
-                  <div
-                    tabIndex={0}
+                  <button
+                    type="button"
                     aria-disabled="true"
-                    className="flex h-8 w-full cursor-default items-center gap-2.5 rounded-(--control-radius) px-2.5 text-left text-sm opacity-50"
+                    data-surface-launcher-action
+                    className="flex h-8 w-full cursor-default items-center gap-2.5 rounded-(--control-radius) px-2.5 text-left text-sm opacity-50 outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                   >
                     {actionIcon(action, "size-4")}
                     <span className="min-w-0 flex-1 truncate">{messages(action.label)}</span>
                     <Kbd>{action.shortcut}</Kbd>
-                  </div>
+                  </button>
                 }
               />
             ),

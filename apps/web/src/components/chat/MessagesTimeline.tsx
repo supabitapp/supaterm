@@ -1786,6 +1786,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
                 data-workspace-focus-default
                 // LegendList defaults this to true and writes inline overflowX: "auto", overriding overflow-x-hidden.
                 showsHorizontalScrollIndicator={false}
+                style={{ scrollPaddingBlockEnd: contentInsetEndAdjustment }}
                 className={cn(
                   "messages-timeline-scroll scrollbar-gutter-both h-full min-h-0 overflow-x-hidden overscroll-y-contain [overflow-anchor:none]",
                   topFadeEnabled && "topbar-scroll-fade",

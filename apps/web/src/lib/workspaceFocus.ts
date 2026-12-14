@@ -93,7 +93,11 @@ function isInScrollView(target: HTMLElement) {
   const rect = target.getBoundingClientRect();
   return scrollingAncestors(target).every((scroller) => {
     const box = scroller.getBoundingClientRect();
-    return rect.bottom > box.top && rect.top < box.bottom;
+    const { scrollPaddingTop, scrollPaddingBottom } = getComputedStyle(scroller);
+    return (
+      rect.bottom > box.top + (Number.parseFloat(scrollPaddingTop) || 0) &&
+      rect.top < box.bottom - (Number.parseFloat(scrollPaddingBottom) || 0)
+    );
   });
 }
 
