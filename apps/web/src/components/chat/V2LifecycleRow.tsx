@@ -563,11 +563,13 @@ function SubagentTimelineLink(props: {
             ) : settled || liveStatus === "idle" ? (
               <CircleStopIcon aria-hidden className="size-3.5" />
             ) : (
-              <span aria-hidden className="flex size-3.5 items-center justify-center">
-                <span
-                  className={cn("size-1.5 rounded-full", subagentStatusVisual(liveStatus).dotClass)}
-                />
-              </span>
+              <span
+                aria-hidden
+                className={cn(
+                  "mx-1 size-1.5 rounded-full",
+                  subagentStatusVisual(liveStatus).dotClass,
+                )}
+              />
             )}
           </>
         )}
