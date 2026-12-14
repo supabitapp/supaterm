@@ -8650,8 +8650,9 @@
     ". Only approve a sign-in you just started there."
   ],
   "e9f4b93c4ec30453": "Sign-in code",
-  "c25d7aa4f0eade60": [
-    "Get one from Use Supaterm in another app (MCP) in Settings → Sharing & access, create a pairing code there, or run ",
+  "3b67c1782e0cb067": [
+    "Create one in Settings → Sharing & access, or run",
+    " ",
     {
       "t": "code",
       "i": 1,
@@ -8659,8 +8660,8 @@
     },
     " on this machine."
   ],
-  "49e3cf16b3ac3e5f": "Access",
   "9699d255b374e215": "What it may do",
+  "7220c1d632f4fa9f": "It can start, message and stop threads, and none of them can run with more than this mode.",
   "86f5769278f5fa4d": "Beyond read only, it can start, message and stop threads, and none of them can run with more than the mode you pick.",
   "c23d250614736b26": "This link adds a backend to this browser. Continue only if you trust it.",
   "5d1c75098c21a509": "This pairing link has an invalid backend host.",

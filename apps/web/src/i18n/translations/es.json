@@ -8759,8 +8759,9 @@
     ". Aprueba solo un inicio de sesión que acabes de iniciar allí."
   ],
   "e9f4b93c4ec30453": "Código de inicio de sesión",
-  "c25d7aa4f0eade60": [
-    "Obtén uno desde Usar Supaterm en otra app (MCP) en Ajustes → Compartir y acceso, crea allí un código de emparejamiento o ejecuta ",
+  "3b67c1782e0cb067": [
+    "Crea uno en Ajustes → Compartir y acceso, o ejecuta",
+    " ",
     {
       "t": "code",
       "i": 1,
@@ -8768,8 +8769,8 @@
     },
     " en esta máquina."
   ],
-  "49e3cf16b3ac3e5f": "Acceso",
   "9699d255b374e215": "Lo que puede hacer",
+  "7220c1d632f4fa9f": "Puede iniciar, enviar mensajes y detener hilos, y ninguno puede ejecutarse con más que este modo.",
   "86f5769278f5fa4d": "Además de leer, puede iniciar, enviar mensajes a y detener hilos, y ninguno puede ejecutarse con más permisos que el modo que elijas.",
   "c23d250614736b26": "Este enlace añade un backend a este navegador. Continúa solo si confías en él.",
   "5d1c75098c21a509": "Este enlace de emparejamiento tiene un host de backend no válido.",

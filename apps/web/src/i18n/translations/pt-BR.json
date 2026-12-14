@@ -8800,8 +8800,9 @@
     ". Aprove apenas um login que você acabou de iniciar lá."
   ],
   "e9f4b93c4ec30453": "Código de login",
-  "c25d7aa4f0eade60": [
-    "Obtenha um em Usar o Supaterm em outro app (MCP), em Configurações → Compartilhamento e acesso, crie um código de pareamento lá ou execute ",
+  "3b67c1782e0cb067": [
+    "Crie um em Configurações → Compartilhamento e acesso, ou execute",
+    " ",
     {
       "t": "code",
       "i": 1,
@@ -8809,8 +8810,8 @@
     },
     " nesta máquina."
   ],
-  "49e3cf16b3ac3e5f": "Acesso",
   "9699d255b374e215": "O que ele pode fazer",
+  "7220c1d632f4fa9f": "Ele pode iniciar, enviar mensagens e parar threads, e nenhuma delas pode rodar com mais do que este modo.",
   "86f5769278f5fa4d": "Além da leitura, ele pode iniciar, enviar mensagens e parar threads, e nenhuma delas pode rodar com mais do que o modo que você escolher.",
   "c23d250614736b26": "Este link adiciona um backend a este navegador. Continue somente se você confia nele.",
   "5d1c75098c21a509": "Este link de pareamento tem um host de backend inválido.",

@@ -229,45 +229,55 @@ export function ConnectAgentSurface() {
           />
           <p className="text-xs text-muted-foreground">
             <T>
-              Get one from Use Supaterm in another app (MCP) in Settings → Sharing & access, create
-              a pairing code there, or run <code>supaterm auth pairing create</code> on this
-              machine.
+              Create one in Settings → Sharing & access, or run{" "}
+              <code>supaterm auth pairing create</code> on this machine.
             </T>
           </p>
         </div>
 
-        {accessSource._tag === "needs-code" ? null : codeAccess ? (
-          <p className="text-sm">
-            <span className="text-muted-foreground">
-              <T context="access level">Access</T>
-            </span>{" "}
-            <span className="font-medium">{messages(accessConfig[codeAccess].label)}</span>
-          </p>
-        ) : (
+        {accessSource._tag === "needs-code" ? null : (
           <div className="space-y-2">
             <span id="connect-agent-access-label" className="text-sm font-medium">
               <T>What it may do</T>
             </span>
-            <RadioGroup
-              aria-labelledby="connect-agent-access-label"
-              value={access}
-              onValueChange={(value) => setAccess(value as AuthMcpClientAccess)}
-            >
-              {AuthMcpClientAccess.literals.map((option) => (
-                <AccessOption
-                  key={option}
-                  access={option}
-                  selected={option === access}
-                  managedReason={accessCeilingReason(details, option, messages)}
+            {codeAccess ? (
+              <div className="flex items-start gap-3 rounded-lg border border-border bg-background px-3 py-2.5 dark:border-transparent dark:bg-white/[0.035]">
+                <AccessOptionBody
+                  access={codeAccess}
+                  managedReason={accessCeilingReason(details, codeAccess, messages)}
                 />
-              ))}
-            </RadioGroup>
-            <p className="text-xs text-muted-foreground">
-              <T>
-                Beyond read only, it can start, message and stop threads, and none of them can run
-                with more than the mode you pick.
-              </T>
-            </p>
+              </div>
+            ) : (
+              <RadioGroup
+                aria-labelledby="connect-agent-access-label"
+                value={access}
+                onValueChange={(value) => setAccess(value as AuthMcpClientAccess)}
+              >
+                {AuthMcpClientAccess.literals.map((option) => (
+                  <AccessOption
+                    key={option}
+                    access={option}
+                    selected={option === access}
+                    managedReason={accessCeilingReason(details, option, messages)}
+                  />
+                ))}
+              </RadioGroup>
+            )}
+            {codeAccess === "read-only" ? null : (
+              <p className="text-xs text-muted-foreground">
+                {codeAccess ? (
+                  <T>
+                    It can start, message and stop threads, and none of them can run with more than
+                    this mode.
+                  </T>
+                ) : (
+                  <T>
+                    Beyond read only, it can start, message and stop threads, and none of them can
+                    run with more than the mode you pick.
+                  </T>
+                )}
+              </p>
+            )}
           </div>
         )}
 
@@ -321,8 +331,6 @@ export function AccessOption({
   readonly selected: boolean;
   readonly managedReason?: string | undefined;
 }) {
-  const messages = useMessages();
-  const { label, description, icon: Icon } = accessConfig[access];
   return (
     <RadioPrimitive.Root
       value={access}
@@ -335,6 +343,24 @@ export function AccessOption({
           : "border-border bg-background hover:bg-muted/50 dark:border-transparent dark:bg-white/[0.035] dark:hover:bg-accent",
       )}
     >
+      <AccessOptionBody access={access} selected={selected} managedReason={managedReason} />
+    </RadioPrimitive.Root>
+  );
+}
+
+function AccessOptionBody({
+  access,
+  selected = false,
+  managedReason,
+}: {
+  readonly access: AuthMcpClientAccess;
+  readonly selected?: boolean;
+  readonly managedReason?: string | undefined;
+}) {
+  const messages = useMessages();
+  const { label, description, icon: Icon } = accessConfig[access];
+  return (
+    <>
       <Icon
         aria-hidden
         className={cn(
@@ -348,6 +374,6 @@ export function AccessOption({
           {managedReason ?? messages(description)}
         </span>
       </span>
-    </RadioPrimitive.Root>
+    </>
   );
 }
