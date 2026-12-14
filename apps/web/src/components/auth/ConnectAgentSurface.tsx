@@ -4,7 +4,6 @@ import {
   AuthMcpApprovalError,
   AuthMcpClientAccess,
   AuthMcpAuthorizationRequest,
-  parseMcpApprovalCode,
 } from "@supaterm/contracts";
 import { Radio as RadioPrimitive } from "@base-ui/react/radio";
 import { isLoopbackHost } from "@supaterm/shared/preview";
@@ -17,7 +16,11 @@ import { type ReactNode, useEffect, useState } from "react";
 import { PrimaryEnvironmentHttpClient } from "~/environments/primary/httpClient";
 import { runPrimaryHttp } from "~/lib/runtime";
 import { cn } from "~/lib/utils";
-import { accessCeilingReason, resolveApprovalDecision } from "./ConnectAgentSurface.logic";
+import {
+  accessCeilingReason,
+  approvalAccess,
+  resolveApprovalDecision,
+} from "./ConnectAgentSurface.logic";
 import { runtimeModeConfig } from "../chat/runtimeModeConfig";
 import { Alert, AlertDescription } from "../ui/alert";
 import { Button } from "../ui/button";
@@ -167,8 +170,8 @@ export function ConnectAgentSurface() {
   const { details } = loaded;
   const canApprove =
     pending === null && resolveApprovalDecision({ code: pairingCode, access, details }) !== null;
-  // A code from "Use Supaterm in another app (MCP)" names its level, so the page does not ask again.
-  const codeAccess = parseMcpApprovalCode(pairingCode)?.access;
+  const accessSource = approvalAccess(pairingCode, details);
+  const codeAccess = accessSource._tag === "from-code" ? accessSource.access : undefined;
 
   return (
     <StandalonePage>
@@ -233,7 +236,7 @@ export function ConnectAgentSurface() {
           </p>
         </div>
 
-        {codeAccess ? (
+        {accessSource._tag === "needs-code" ? null : codeAccess ? (
           <p className="text-sm">
             <span className="text-muted-foreground">
               <T context="access level">Access</T>

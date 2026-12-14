@@ -45,3 +45,20 @@ export function resolveApprovalDecision(input: {
     ? { _tag: "browser-session", access: input.access, csrfToken }
     : null;
 }
+
+export type ApprovalAccess =
+  | { readonly _tag: "from-code"; readonly access: AuthMcpClientAccess }
+  | { readonly _tag: "pick" }
+  | { readonly _tag: "needs-code" };
+
+/** A level-bound code names its own level, and a signed-out page has nothing to pick for until a code arrives. */
+export function approvalAccess(
+  code: string,
+  details: Pick<AuthMcpApprovalDetails, "oneClickAccess">,
+): ApprovalAccess {
+  const codeAccess = parseMcpApprovalCode(code)?.access;
+  if (codeAccess !== undefined) return { _tag: "from-code", access: codeAccess };
+  return code.trim().length > 0 || (details.oneClickAccess ?? []).length > 0
+    ? { _tag: "pick" }
+    : { _tag: "needs-code" };
+}

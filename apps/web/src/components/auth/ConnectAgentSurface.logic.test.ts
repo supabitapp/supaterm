@@ -1,7 +1,11 @@
 import { expect, it } from "vite-plus/test";
 import { AuthMcpClientAccess } from "@supaterm/contracts";
 
-import { accessCeilingReason, resolveApprovalDecision } from "./ConnectAgentSurface.logic";
+import {
+  accessCeilingReason,
+  approvalAccess,
+  resolveApprovalDecision,
+} from "./ConnectAgentSurface.logic";
 
 it("checks a typed code even in a signed-in browser, and a level-bound code sends its level", () => {
   const signedOut = {
@@ -46,4 +50,15 @@ it("refuses access levels above a managed ceiling with the policy's reason", () 
     ["full-access", refused],
   ]);
   expect(accessCeilingReason({}, "full-access")).toBeUndefined();
+});
+
+it("asks for a level only when no code has named one and the choice can matter", () => {
+  const signedIn = { oneClickAccess: ["read-only" as const] };
+  expect(approvalAccess("FULL-Q8RZ3NWD5KTC", signedIn)).toEqual({
+    _tag: "from-code",
+    access: "full-access",
+  });
+  expect(approvalAccess("7K2P9QXR4MZT", {})).toEqual({ _tag: "pick" });
+  expect(approvalAccess("", signedIn)).toEqual({ _tag: "pick" });
+  expect(approvalAccess(" ", {})).toEqual({ _tag: "needs-code" });
 });
