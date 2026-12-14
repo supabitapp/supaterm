@@ -8297,6 +8297,7 @@
   ],
   "917a4fde1c0f4874": "Atualize os servidores mais antigos para salvar esta configuração.",
   "80d6f348b2263cd0": "Configuração salva em alguns ambientes",
+  "e75521c17d51ef09": ["Salvo em ", ["environments"], "."],
   "5ddd22b70b76ed3e": "Abrir no painel lateral",
   "21eea487049664c8": "Abrir na visualização principal",
   "8d739f39efade9eb": ["Não foi possível copiar. Digite ", ["command"], "."],

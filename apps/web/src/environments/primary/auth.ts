@@ -328,7 +328,7 @@ async function verifyPairingEnvironment(pairingUrl?: string): Promise<void> {
     ),
   );
   if (descriptor.environmentId !== expected) {
-    throw new Error("This pairing link belongs to a different environment.");
+    throw new Error(m(msg("This pairing link belongs to a different environment.")));
   }
 }
 

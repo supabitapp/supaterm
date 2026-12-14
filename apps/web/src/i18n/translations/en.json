@@ -8146,6 +8146,7 @@
   ],
   "917a4fde1c0f4874": "Update older servers to save this setting.",
   "80d6f348b2263cd0": "Setting saved on some environments",
+  "e75521c17d51ef09": ["Saved on ", ["environments"], "."],
   "5ddd22b70b76ed3e": "Open in side panel",
   "21eea487049664c8": "Open in main view",
   "8d739f39efade9eb": ["Could not copy. Type ", ["command"], " instead."],

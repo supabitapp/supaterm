@@ -656,7 +656,9 @@ function useUpdateSettingsTarget(environmentId: EnvironmentId | null) {
                   : m(msg("Setting not saved")),
               description: [
                 ...failures,
-                ...(saved.length > 0 ? [`Saved on ${saved.join(", ")}.`] : []),
+                ...(saved.length > 0
+                  ? [m(msg`Saved on ${{ environments: saved.join(", ") }}.`)]
+                  : []),
               ].join("\n"),
             });
           });

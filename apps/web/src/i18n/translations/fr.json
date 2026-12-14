@@ -8301,6 +8301,7 @@
   ],
   "917a4fde1c0f4874": "Mettez à jour les anciens serveurs pour enregistrer ce paramètre.",
   "80d6f348b2263cd0": "Paramètre enregistré sur certains environnements",
+  "e75521c17d51ef09": ["Enregistré sur ", ["environments"], "."],
   "5ddd22b70b76ed3e": "Ouvrir dans le panneau latéral",
   "21eea487049664c8": "Ouvrir dans la vue principale",
   "8d739f39efade9eb": ["Copie impossible. Saisissez plutôt ", ["command"], "."],
