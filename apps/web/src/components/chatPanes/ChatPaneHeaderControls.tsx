@@ -21,9 +21,9 @@ export function ChatPaneHeaderControls({ title }: { title: string }) {
   if (paneId === null || panes < 2) return null;
   const store = useChatPaneStore.getState;
   return (
-    <div className="flex shrink-0 items-center gap-0.5 [-webkit-app-region:no-drag]">
+    <div className="flex shrink-0 items-center [-webkit-app-region:no-drag]">
       {scope?.collapsed ? (
-        <>
+        <div className="mr-2 flex items-center gap-1">
           <Button
             variant="ghost-muted"
             size="icon-xs"
@@ -43,7 +43,7 @@ export function ChatPaneHeaderControls({ title }: { title: string }) {
           >
             <ChevronRightIcon />
           </Button>
-        </>
+        </div>
       ) : (
         <Tooltip>
           <TooltipTrigger
@@ -51,7 +51,7 @@ export function ChatPaneHeaderControls({ title }: { title: string }) {
               <button
                 type="button"
                 aria-label={gt`Move pane`}
-                className="inline-flex size-6 cursor-grab touch-none items-center justify-center rounded-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset active:cursor-grabbing"
+                className="relative inline-flex size-6 cursor-grab touch-none items-center justify-center rounded-sm text-muted-foreground transition-colors before:absolute before:-inset-y-2 before:right-0 before:-left-2 hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset active:cursor-grabbing"
                 onPointerDown={(event) => startPaneDrag(event.nativeEvent, paneId, title)}
               />
             }
