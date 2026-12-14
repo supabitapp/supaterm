@@ -86,7 +86,7 @@ function fixture() {
     };
     return { installation, grant, event };
   }
-  return { call, enroll, outbound, issuer };
+  return { call, enroll, outbound, issuer, phone };
 }
 
 it("requires both the manager secret and the device challenge before issuing grants", async () => {
@@ -126,6 +126,14 @@ it("forwards only the encrypted envelope and stops retries after revocation", as
     eventId: event.eventId,
     ciphertext,
   });
+  expect((await call("grant", { installation, grant, alerts: false }, sender)).status).toBe(403);
+  expect((await call("grant", { installation, grant, alerts: false })).status).toBe(204);
+  const muted = { ...request, eventId: "m".repeat(43) };
+  expect((await call("send", muted, sender)).status).toBe(204);
+  expect(outbound).toHaveBeenCalledTimes(2);
+  expect((await call("grant", { installation, grant })).status).toBe(204);
+  expect((await call("send", muted, sender)).status).toBe(204);
+  expect(outbound).toHaveBeenCalledTimes(3);
   expect((await call("revoke", { installation, grant }, sender)).status).toBe(403);
   expect((await call("revoke", { installation, grant })).status).toBe(204);
   expect((await call("send", request, sender)).status).toBe(403);
@@ -364,9 +372,11 @@ it("keeps one encrypted iOS card until the last environment ends", async () => {
   const send = async (letter: string, phase = "update", urgent = false) => {
     const bearer = letter.repeat(43);
     const grant = await scopedDigest("send", bearer);
-    expect((await call("grant", { installation, grant })).status).toBe(204);
-    const binding = { installation, grant, channel, token };
-    expect((await call("activity-group", binding)).status).toBe(204);
+    if (phase === "update") {
+      expect((await call("grant", { installation, grant })).status).toBe(204);
+      const binding = { installation, grant, channel, token };
+      expect((await call("activity-group", binding)).status).toBe(204);
+    }
     const data = {
       ...event,
       channel,
@@ -421,10 +431,20 @@ it("rotates the whole card token and drops revoked snapshots without losing peer
   expect((await call("activity-group", bind)).status).toBe(204);
   expect((await call("grant", { installation, grant: peerGrant })).status).toBe(204);
   expect((await call("activity-group", { ...bind, grant: peerGrant })).status).toBe(204);
-  expect((await call("live", { ...update, phase: "end" }, sender)).status).toBe(409);
+  expect((await call("live", { ...update, phase: "end" }, sender)).status).toBe(204);
   expect(outbound).toHaveBeenCalledTimes(1);
   expect((await call("live", update, peer)).status).toBe(204);
+  vi.advanceTimersByTime(1100);
   expect((await call("activity-group", { ...bind, token: nextToken })).status).toBe(204);
+  expect(outbound).toHaveBeenCalledTimes(3);
+  expect(outbound.mock.lastCall?.[0]).toContain(nextToken);
+  expect(new Headers(outbound.mock.lastCall?.[1].headers).get("apns-priority")).toBe("5");
+  expect(JSON.parse(String(outbound.mock.lastCall?.[1].body)).aps["content-state"]).toEqual({
+    updates: [{ eventId: update.eventId, ciphertext: update.ciphertext }],
+    more: false,
+  });
+  expect((await call("activity-group", { ...bind, token: nextToken })).status).toBe(204);
+  expect(outbound).toHaveBeenCalledTimes(3);
   vi.advanceTimersByTime(1100);
   expect((await call("live", { ...update, eventId: "n".repeat(43) }, peer)).status).toBe(204);
   expect(outbound.mock.lastCall?.[0]).toContain(nextToken);
@@ -437,8 +457,8 @@ it("rotates the whole card token and drops revoked snapshots without losing peer
   ]);
 });
 
-it("defers the last end only until a silent peer's registration expires", async () => {
-  const { call, enroll, outbound } = fixture();
+it("ends a card from the alarm once a silent peer's grace expires", async () => {
+  const { call, enroll, outbound, phone } = fixture();
   const { installation, grant, event } = await enroll();
   const channel = "g".repeat(43);
   const binding = { installation, grant, channel, token: "d".repeat(64) };
@@ -450,9 +470,76 @@ it("defers the last end only until a silent peer's registration expires", async 
   expect((await call("activity-group", { ...binding, grant: peer })).status).toBe(204);
   const end = { ...update, eventId: "z".repeat(43), phase: "end" };
   vi.advanceTimersByTime(1100);
-  expect((await call("live", end, sender)).status).toBe(409);
-  expect(outbound).toHaveBeenCalledTimes(2);
-  vi.advanceTimersByTime(90_000);
   expect((await call("live", end, sender)).status).toBe(204);
+  expect(outbound).toHaveBeenCalledTimes(2);
+  vi.advanceTimersByTime(118_000);
+  await phone.alarm();
+  expect(outbound).toHaveBeenCalledTimes(2);
+  vi.advanceTimersByTime(2000);
+  outbound.mockResolvedValueOnce(new Response(null, { status: 503 }));
+  await phone.alarm();
+  expect(outbound).toHaveBeenCalledTimes(3);
+  vi.advanceTimersByTime(30_000);
+  await phone.alarm();
+  expect(outbound).toHaveBeenCalledTimes(4);
+  expect(new Headers(outbound.mock.lastCall?.[1].headers).get("apns-priority")).toBe("10");
   expect(JSON.parse(String(outbound.mock.lastCall?.[1].body)).aps.event).toBe("end");
+  vi.advanceTimersByTime(30_000);
+  await phone.alarm();
+  expect(outbound).toHaveBeenCalledTimes(4);
+});
+
+it("keeps a rebound card through a late end from the previous run", async () => {
+  const { call, enroll, outbound, phone } = fixture();
+  const { installation, grant, event } = await enroll();
+  const channel = "g".repeat(43);
+  const binding = { installation, grant, channel, token: "d".repeat(64) };
+  const update = { ...event, channel, phase: "update", ciphertext: "x".repeat(678) };
+  expect((await call("activity-group", binding)).status).toBe(204);
+  expect((await call("live", update, sender)).status).toBe(204);
+  expect((await call("activity-group", binding)).status).toBe(204);
+  vi.advanceTimersByTime(1100);
+  const end = { ...update, eventId: "z".repeat(43), phase: "end" };
+  expect((await call("live", end, sender)).status).toBe(204);
+  expect(outbound).toHaveBeenCalledTimes(2);
+  vi.advanceTimersByTime(120_000);
+  await phone.alarm();
+  expect(JSON.parse(String(outbound.mock.lastCall?.[1].body)).aps.event).toBe("end");
+});
+
+it("drops a host that stops renewing and dismisses the card when the last one does", async () => {
+  const { call, enroll, outbound, phone } = fixture();
+  const { installation, event } = await enroll();
+  const channel = "g".repeat(43);
+  const token = "d".repeat(64);
+  const at = (seconds: number) => vi.setSystemTime((now + seconds) * 1000);
+  const send = async (letter: string, seconds: number) => {
+    const bearer = letter.repeat(43);
+    const grant = await scopedDigest("send", bearer);
+    expect((await call("grant", { installation, grant })).status).toBe(204);
+    expect((await call("activity-group", { installation, grant, channel, token })).status).toBe(
+      204,
+    );
+    at(seconds);
+    const data = { ...event, channel, phase: "update", eventId: letter.repeat(43) };
+    const live = { ...data, ciphertext: letter.repeat(678), expiresAt: now + seconds + 200 };
+    expect((await call("live", live, bearer)).status).toBe(204);
+  };
+  await send("a", 1);
+  await send("b", 302);
+  at(602);
+  await phone.alarm();
+  const aps = () => JSON.parse(String(outbound.mock.lastCall?.[1].body)).aps;
+  expect(aps().event).toBe("update");
+  expect(aps()["content-state"].updates).toEqual([
+    { eventId: "b".repeat(43), ciphertext: "b".repeat(678) },
+  ]);
+  expect(new Headers(outbound.mock.lastCall?.[1].headers).get("apns-priority")).toBe("5");
+  at(903);
+  await phone.alarm();
+  expect(aps().event).toBe("end");
+  const calls = outbound.mock.calls.length;
+  at(963);
+  await phone.alarm();
+  expect(outbound).toHaveBeenCalledTimes(calls);
 });
