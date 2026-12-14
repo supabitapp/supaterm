@@ -267,6 +267,7 @@ export async function loadSnapshot(): Promise<Snapshot> {
             allProjects: true,
             done: false,
             snoozed: false,
+            includeSubagents: false,
             limit: 100,
           }),
           call("supaterm_project_list", scope),
