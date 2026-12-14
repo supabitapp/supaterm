@@ -80,11 +80,15 @@ def manage_ios_version(allowed:, completed:)
 end
 
 platform :ios do
+  pending_release_states = %w[PENDING_DEVELOPER_RELEASE PENDING_APPLE_RELEASE]
+  active_review_states = %w[WAITING_FOR_REVIEW IN_REVIEW]
+  distributed_states = %w[PROCESSING_FOR_DISTRIBUTION READY_FOR_DISTRIBUTION]
+
   desc "Release the approved iOS version and build"
   lane :release do
     manage_ios_version(
       allowed: %w[PENDING_DEVELOPER_RELEASE],
-      completed: %w[PROCESSING_FOR_DISTRIBUTION READY_FOR_DISTRIBUTION]
+      completed: distributed_states
     ) do |_app, version|
       version.create_app_store_version_release_request
     end
@@ -93,10 +97,10 @@ platform :ios do
   desc "Withdraw the exact iOS submission without removing the live app"
   lane :withdraw do
     manage_ios_version(
-      allowed: %w[WAITING_FOR_REVIEW IN_REVIEW PENDING_DEVELOPER_RELEASE PENDING_APPLE_RELEASE],
+      allowed: active_review_states + pending_release_states + %w[REJECTED METADATA_REJECTED],
       completed: %w[DEVELOPER_REJECTED]
     ) do |app, version|
-      if %w[PENDING_DEVELOPER_RELEASE PENDING_APPLE_RELEASE].include?(version.app_version_state)
+      if pending_release_states.include?(version.app_version_state)
         submission = version.app_store_version_submission
         UI.user_error!("Apple did not return a cancellable submission for this pending release") unless submission&.id
         submission.delete!
@@ -156,6 +160,21 @@ platform :ios do
     api_key = store_api_key
     app = Spaceship::ConnectAPI::App.find(identifier)
     UI.user_error!("App Store Connect application was not found") unless app
+    existing = app.get_app_store_versions(filter: {versionString: version, platform: "IOS"}).first
+    submitted_states = active_review_states + pending_release_states + distributed_states + %w[ACCEPTED REPLACED_WITH_NEW_VERSION READY_FOR_SALE]
+    submitted = existing && submitted_states.include?(existing.app_version_state)
+    unless submitted
+      review = app.get_in_progress_review_submission(platform: "IOS", includes: "appStoreVersionForReview")
+      if review
+        target = review.app_store_version_for_review
+        UI.user_error!("iOS review #{review.id} is #{review.state} without an app version. Resolve it in App Store Connect.") unless target
+        UI.user_error!("iOS #{target.version_string} (#{target.get_build&.version}) is #{review.state}. Resolve or withdraw it before retrying.")
+      end
+      pending = app.get_pending_release_app_store_version(platform: "IOS")
+      if pending
+        UI.user_error!("iOS #{pending.version_string} (#{pending.get_build&.version}) is #{pending.app_version_state}. Release or withdraw it before retrying.")
+      end
+    end
     build = Timeout.timeout(2700) do
       loop do
         candidate = Spaceship::ConnectAPI::Build.all(
@@ -169,11 +188,7 @@ platform :ios do
         sleep(30)
       end
     end
-    existing = app.get_app_store_versions(
-      filter: {versionString: version, platform: "IOS"}
-    ).first
-    submitted_states = %w[WAITING_FOR_REVIEW IN_REVIEW ACCEPTED PENDING_DEVELOPER_RELEASE PENDING_APPLE_RELEASE PROCESSING_FOR_DISTRIBUTION READY_FOR_DISTRIBUTION REPLACED_WITH_NEW_VERSION READY_FOR_SALE]
-    if existing && submitted_states.include?(existing.app_version_state)
+    if submitted
       existing_build = existing.get_build
       if existing_build&.id == build.id
         UI.success("#{version} (#{build_number}) has already been submitted")
@@ -190,12 +205,6 @@ platform :ios do
       submission.submit_for_review
       UI.success("Resumed review submission for #{version} (#{build_number})")
       next
-    end
-    blocking = app.get_app_store_versions(
-      filter: {platform: "IOS", appVersionState: "WAITING_FOR_REVIEW,IN_REVIEW,PENDING_DEVELOPER_RELEASE,PENDING_APPLE_RELEASE"}
-    ).first
-    if blocking
-      UI.user_error!("iOS #{blocking.version_string} (#{blocking.get_build&.version}) is #{blocking.app_version_state}. Release or withdraw it before retrying.")
     end
     submission_options = {
       api_key: api_key,

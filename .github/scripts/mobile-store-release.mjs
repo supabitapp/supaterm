@@ -65,7 +65,7 @@ export function readBuildIdentity(binary, platform, bundletoolPath) {
   };
 }
 
-export function selectReviewBuilds(candidates, sha, binaryArtifacts) {
+export function selectReviewBuilds(candidates, sha, binaryArtifacts, version) {
   const selected = new Map();
   for (const candidate of candidates) {
     const build = validateStoreBuild(candidate.build);
@@ -83,6 +83,9 @@ export function selectReviewBuilds(candidates, sha, binaryArtifacts) {
     throw new Error("No signed store builds match the requested source commit.");
   if (new Set(builds.map((build) => build.version)).size > 1)
     throw new Error("Mobile store builds have different app versions.");
+  if (version && (builds.length === 0 || builds.some((build) => build.version !== version))) {
+    throw new Error("No signed build matches the requested platform and stable version.");
+  }
   return builds;
 }
 
@@ -142,6 +145,7 @@ if (process.argv[1] && NodeURL.pathToFileURL(process.argv[1]).href === import.me
       candidates,
       process.env.MOBILE_SOURCE_SHA,
       JSON.parse(process.env.MOBILE_BINARY_ARTIFACTS),
+      process.env.MOBILE_VERSION,
     );
     const platform = builds.length === 2 ? "all" : (builds[0]?.platform ?? "all");
     await NodeFSP.appendFile(

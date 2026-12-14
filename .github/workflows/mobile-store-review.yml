@@ -54,7 +54,6 @@ jobs:
   prepare:
     runs-on: depot-ubuntu-24.04
     timeout-minutes: 10
-    if: github.ref == 'refs/heads/main'
     outputs:
       sha: ${{ steps.artifacts.outputs.sha }}
       platform: ${{ steps.matrix.outputs.platform }}
@@ -98,13 +97,9 @@ jobs:
         env:
           MOBILE_PLATFORM: ${{ inputs.platform }}
           MOBILE_SOURCE_SHA: ${{ steps.artifacts.outputs.sha }}
+          MOBILE_VERSION: ${{ inputs.version }}
           MOBILE_BINARY_ARTIFACTS: ${{ steps.artifacts.outputs.names }}
         run: node .github/scripts/mobile-store-release.mjs matrix "$RUNNER_TEMP/store-builds"
-      - name: Verify the signed build matches the published version
-        if: steps.matrix.outputs.enabled != 'true' || fromJSON(steps.matrix.outputs.matrix).include[0].version != inputs.version
-        run: |
-          echo "::error::No signed build matches the requested platform and stable version."
-          exit 1
 
   capture:
     needs: prepare
@@ -160,17 +155,10 @@ jobs:
         env:
           MOBILE_PLATFORM: ${{ matrix.platform }}
         run: node scripts/mobile-store-assets.ts "$MOBILE_PLATFORM"
-      - uses: ruby/setup-ruby@7eaac3fe3108dfb746bef3a3c1a21344d57923c7 # v1.348.0
+      - uses: ./.github/actions/setup-store-fastlane
         with:
-          ruby-version: "3.4.8"
-          working-directory: apps/mobile
-          bundler-cache: true
-      - name: Load App Store Connect API key
-        if: matrix.platform == 'ios'
-        uses: ./.github/actions/load-release-secrets
-        with:
-          profile: app-store
-          service-account-token: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
+          platform: ${{ matrix.platform }}
+          service-account-token: ${{ matrix.platform == 'ios' && secrets.OP_SERVICE_ACCOUNT_TOKEN || '' }}
       - name: Load the existing EAS Google Play submission key
         if: matrix.platform == 'android'
         env:

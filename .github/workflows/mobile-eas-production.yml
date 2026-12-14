@@ -54,9 +54,8 @@ on:
       - .github/scripts/mobile-store-*.mjs
 
 concurrency:
-  group: mobile-eas-production
+  group: mobile-eas-production-${{ inputs.mode == 'build' && github.run_id || 'updates' }}
   cancel-in-progress: false
-  queue: max
 
 permissions:
   contents: read
@@ -64,7 +63,7 @@ permissions:
 jobs:
   prepare:
     name: Prepare mobile release
-    runs-on: depot-ubuntu-24.04-8
+    runs-on: depot-ubuntu-24.04
     timeout-minutes: 10
     if: |
       github.repository == 'supabitapp/supaterm' &&
@@ -76,9 +75,6 @@ jobs:
       matrix: ${{ steps.source.outputs.matrix }}
     permissions:
       contents: read
-    env:
-      APP_VARIANT: production
-      NODE_OPTIONS: --max-old-space-size=8192
     steps:
       - id: expo-token
         name: Check for EXPO_TOKEN
@@ -134,6 +130,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
+    concurrency:
+      group: mobile-production-build-${{ matrix.platform }}
+      cancel-in-progress: false
+      queue: max
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 120
     permissions:
@@ -155,7 +155,7 @@ jobs:
           environment: production
           platform: ${{ matrix.platform }}
           cache: false
-      - name: Apply the stable version to the tagged source
+      - name: Apply the stable version with the current script so older tags can stamp Expo
         if: inputs.mode == 'build'
         env:
           RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
@@ -349,7 +349,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          ref: ${{ needs.prepare.outputs.sha }}
       - uses: ./.github/actions/setup-mise
         with:
           cache: false
@@ -376,23 +375,10 @@ jobs:
           MOBILE_SOURCE_SHA: ${{ needs.prepare.outputs.sha }}
           MOBILE_BINARY_ARTIFACTS: ${{ steps.artifacts.outputs.names }}
         run: node .github/scripts/mobile-store-release.mjs matrix "$RUNNER_TEMP/testflight-builds"
-      - uses: ruby/setup-ruby@7eaac3fe3108dfb746bef3a3c1a21344d57923c7 # v1.348.0
+      - uses: ./.github/actions/setup-store-fastlane
         if: steps.build.outputs.enabled == 'true'
         with:
-          ruby-version: "3.4.8"
-          working-directory: apps/mobile
-          bundler-cache: false
-      - name: Install locked Fastlane dependencies
-        if: steps.build.outputs.enabled == 'true'
-        working-directory: apps/mobile
-        env:
-          BUNDLE_FROZEN: "true"
-        run: bundle install --jobs 4 --retry 3
-      - name: Load App Store Connect API key
-        if: steps.build.outputs.enabled == 'true'
-        uses: ./.github/actions/load-release-secrets
-        with:
-          profile: app-store
+          platform: ios
           service-account-token: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
       - name: Submit the exact build for external beta review
         if: steps.build.outputs.enabled == 'true'
