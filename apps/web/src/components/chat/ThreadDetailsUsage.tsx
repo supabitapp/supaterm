@@ -5,7 +5,8 @@ import type { ComponentProps, ReactNode } from "react";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { formatContextWindowPercentage, formatContextWindowTokens } from "~/lib/contextWindow";
 import { cn } from "~/lib/utils";
-import { formatContextWindowCost, usageFillColor } from "./ContextWindow.logic";
+import { formatContextWindowCost } from "./ContextWindow.logic";
+import { ThreadDetailsMeter } from "./ThreadDetailsMeter";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
 import { ContextWindowDetails } from "./ContextWindowDetails";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
@@ -65,18 +66,11 @@ export function ThreadDetailsUsage({
                     )}
                   >
                     {percentage !== null ? (
-                      <span
-                        aria-hidden
-                        className="h-1 w-8 overflow-hidden rounded-full bg-muted-foreground/24 forced-colors:outline"
-                      >
-                        <span
-                          className="block h-full rounded-full forced-colors:bg-[Highlight]!"
-                          style={{
-                            translate: `${usedPercentage - 100}% 0`,
-                            backgroundColor: usageFillColor(usedPercentage),
-                          }}
-                        />
-                      </span>
+                      <ThreadDetailsMeter
+                        percent={usedPercentage}
+                        tone={usedPercentage > 90 ? "error" : null}
+                        className="w-8"
+                      />
                     ) : null}
                     <span className="min-w-10 text-right pointer-coarse:min-w-11">
                       {percentage ??

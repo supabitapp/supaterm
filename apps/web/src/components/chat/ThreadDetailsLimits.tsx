@@ -34,7 +34,10 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { UsageAccessDialog } from "../usage/UsageAccessDialog";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
-import { THREAD_DETAILS_PANEL_CHEVRON_CLASS } from "./threadDetailsPanelStyles";
+import {
+  THREAD_DETAILS_PANEL_BORDERLESS_INSET_CLASS,
+  THREAD_DETAILS_PANEL_CHEVRON_CLASS,
+} from "./threadDetailsPanelStyles";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
 
 const CollapsedLimitGroups = Schema.Record(Schema.String, Schema.Boolean);
@@ -341,7 +344,12 @@ function UsageAccessRow({
   if (provider === undefined) return null;
   return (
     <>
-      <div className="col-span-3 grid h-6 grid-cols-subgrid items-center px-2.5">
+      <div
+        className={cn(
+          "col-span-3 grid h-6 grid-cols-subgrid items-center",
+          THREAD_DETAILS_PANEL_BORDERLESS_INSET_CLASS,
+        )}
+      >
         <span className="text-muted-foreground">
           {gt({ context: "usage limits row label" })`Limits`}
         </span>
@@ -393,14 +401,15 @@ function UsageStatusRow({
             onClick={openUsageLimits}
             aria-label={gt`${{ label }}: ${{ value }}`}
             aria-describedby={descriptionId}
-            className="col-span-3 grid h-6 cursor-pointer grid-cols-subgrid items-center rounded-lg px-2.5 outline-none hover:bg-black/[0.035] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-popup-open:bg-black/[0.035] dark:hover:bg-white/[0.08] dark:data-popup-open:bg-white/[0.08]"
+            className={cn(
+              "col-span-3 grid h-6 cursor-pointer grid-cols-subgrid items-center rounded-lg outline-none hover:bg-black/[0.035] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-popup-open:bg-black/[0.035] dark:hover:bg-white/[0.08] dark:data-popup-open:bg-white/[0.08]",
+              THREAD_DETAILS_PANEL_BORDERLESS_INSET_CLASS,
+            )}
           />
         }
       >
         <span className="max-w-28 truncate text-muted-foreground">{label}</span>
-        <span className="col-span-2 text-end font-medium text-muted-foreground tabular-nums">
-          {value}
-        </span>
+        <span className="col-span-2 text-end text-muted-foreground tabular-nums">{value}</span>
         <span id={descriptionId} hidden>
           {description}
         </span>

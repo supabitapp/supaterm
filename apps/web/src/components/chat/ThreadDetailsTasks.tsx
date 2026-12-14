@@ -8,6 +8,7 @@ import { formatDuration } from "@supaterm/shared/orchestrationTimingCopy";
 import { type TaskListPlan } from "../../session-logic";
 import { Button } from "../ui/button";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
+import { THREAD_DETAILS_PANEL_BORDERLESS_INSET_CLASS } from "./threadDetailsPanelStyles";
 
 const STATUS_LABEL = {
   pending: msg({ context: "task step that has not started" })`Pending`,
@@ -49,7 +50,12 @@ export function ThreadDetailsTasks({
         showHeading={false}
         data-thread-details-compact-rows
       >
-        <div className="flex h-6 min-w-0 items-center gap-2 px-2.5 text-xs">
+        <div
+          className={cn(
+            "flex h-6 min-w-0 items-center gap-2 text-xs",
+            THREAD_DETAILS_PANEL_BORDERLESS_INSET_CLASS,
+          )}
+        >
           <span className="shrink-0 text-muted-foreground">{gt`Tasks`}</span>
           <span className="min-w-0 flex-1 truncate text-foreground/80">
             {current?.text ?? gt`All done`}
@@ -86,10 +92,23 @@ export function ThreadDetailsTasks({
     >
       <ul data-thread-details-task-list className="flex max-h-48 flex-col overflow-y-auto text-xs">
         {!expanded && !current ? (
-          <li className="px-2.5 py-1 text-muted-foreground/60">{gt`All done`}</li>
+          <li
+            className={cn(
+              "py-1 text-muted-foreground/60",
+              THREAD_DETAILS_PANEL_BORDERLESS_INSET_CLASS,
+            )}
+          >
+            {gt`All done`}
+          </li>
         ) : null}
         {(expanded ? plan.steps : current ? [current] : []).map((step) => (
-          <li key={step.id} className="flex min-w-0 items-start gap-2 px-2.5 py-1">
+          <li
+            key={step.id}
+            className={cn(
+              "flex min-w-0 items-start gap-2 py-1",
+              THREAD_DETAILS_PANEL_BORDERLESS_INSET_CLASS,
+            )}
+          >
             <span
               aria-hidden
               className={cn(

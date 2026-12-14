@@ -44,6 +44,7 @@ import { stackedThreadToast, toastManager } from "../ui/toast";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import {
   THREAD_DETAILS_PANEL_CHEVRON_CLASS,
+  THREAD_DETAILS_PANEL_BORDERLESS_INSET_CLASS,
   THREAD_DETAILS_PANEL_ICON_CLASS,
 } from "./threadDetailsPanelStyles";
 import { T, useGT, msg } from "gt-react";
@@ -323,7 +324,12 @@ export function ThreadRepositorySections(props: ThreadRepositorySectionsProps) {
   return (
     <>
       {sections.visible.length === 0 && props.explainsEmpty && props.reachesTracked ? (
-        <p className="px-2.5 py-2 text-xs/5 text-muted-foreground">
+        <p
+          className={cn(
+            "py-2 text-xs/5 text-muted-foreground",
+            THREAD_DETAILS_PANEL_BORDERLESS_INSET_CLASS,
+          )}
+        >
           {taskFolder === null
             ? gt`Repositories appear here once this thread changes them.`
             : gt`This thread has no repository worktrees yet.`}

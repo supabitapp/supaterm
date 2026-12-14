@@ -14,6 +14,9 @@ const THREAD_DETAILS_PANEL_TEXT_CLASS = "text-xs leading-4 font-medium text-fore
 
 export const THREAD_DETAILS_PANEL_ROW_CONTENT_CLASS = "gap-2 px-2 text-left";
 
+// Controls carry a 1px transparent border; borderless content needs that pixel to share their rail.
+export const THREAD_DETAILS_PANEL_BORDERLESS_INSET_CLASS = "px-2.25";
+
 // The row supplies the first tint; the hovered or open segment adds a second tint.
 const THREAD_DETAILS_PANEL_SPLIT_BUTTON_SURFACE_CLASS = `${THREAD_DETAILS_PANEL_ROW_SURFACE_CLASS} data-popup-open:!bg-black/[0.035] dark:data-popup-open:!bg-white/[0.08]`;
 
@@ -36,6 +39,8 @@ export const THREAD_DETAILS_PANEL_SELECT_LABEL_CLASS = `flex h-full min-w-0 flex
 export const THREAD_DETAILS_PANEL_SELECT_ICON_CLASS = `rounded-e-lg ${THREAD_DETAILS_PANEL_HALF_HOVER_SURFACE_CLASS}`;
 
 export const THREAD_DETAILS_PANEL_LOCKED_ROW_CLASS = `${THREAD_DETAILS_PANEL_ROW_HEIGHT_CLASS} w-full min-w-0 justify-start rounded-lg border border-transparent ${THREAD_DETAILS_PANEL_ROW_CONTENT_CLASS} ${THREAD_DETAILS_PANEL_TEXT_CLASS} sm:h-6 sm:text-xs pointer-coarse:sm:h-11`;
+
+export const THREAD_DETAILS_PANEL_GRID_ROW_CLASS = `col-span-full grid h-6 grid-cols-subgrid items-center rounded-lg ${THREAD_DETAILS_PANEL_BORDERLESS_INSET_CLASS} ${THREAD_DETAILS_PANEL_TEXT_CLASS}`;
 
 export const THREAD_DETAILS_PANEL_ICON_CLASS =
   "pointer-events-none size-3.5 shrink-0 text-muted-foreground";

@@ -68,7 +68,7 @@ export function ThreadDetailsControl({
           parts[part],
           multiline &&
             "h-auto min-h-6 py-0.75 disabled:opacity-100 pointer-coarse:h-auto pointer-coarse:min-h-11",
-          tone === "muted" && "text-muted-foreground/70 hover:text-foreground/80",
+          tone === "muted" && "text-muted-foreground hover:text-foreground/80",
           tone === "destructive" &&
             "text-destructive hover:text-destructive data-pressed:text-destructive",
           className,
