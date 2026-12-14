@@ -70,17 +70,12 @@ class PushService : ExpoFirebaseMessagingService() {
       return
     }
     require(kind in setOf("completed", "failed", "approval", "user_input", "test", "batch"))
-    showAlert(manager, id, metadata, alert, eventId, now)
+    showAlert(id, metadata, alert, eventId)
   }
 
-  private fun showAlert(
-    manager: NotificationManager,
-    id: String,
-    metadata: JSONObject,
-    alert: JSONObject,
-    eventId: String,
-    now: Long
-  ) {
+  private fun showAlert(id: String, metadata: JSONObject, alert: JSONObject, eventId: String) {
+    val manager = getSystemService(NotificationManager::class.java)
+    val now = System.currentTimeMillis() / 1000
     val environment = metadata.getString("environmentId")
     val thread = alert.optString("threadId")
     val batch = alert.getString("kind") == "batch"
