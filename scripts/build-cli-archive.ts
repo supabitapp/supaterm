@@ -231,7 +231,11 @@ const stageRuntimeExternals = Effect.fn("stageRuntimeExternals")(function* (inpu
     (entry) => entry !== platformKey,
   );
   if (foreignPrebuilds.length > 0) {
-    yield* assertStagedPathWithinStageDir(input.stageDir, prebuildsDir, "prune node-pty prebuilds");
+    yield* assertStagedPathWithinStageDir(
+      input.stageDir,
+      path.join(input.stageDir, prebuildsDir),
+      "prune node-pty prebuilds",
+    );
   }
   for (const entry of [
     "package.json",
