@@ -15,8 +15,6 @@ on:
     secrets:
       EXPO_TOKEN:
         required: true
-      OP_SERVICE_ACCOUNT_TOKEN:
-        required: false
       MOBILE_REVIEW_PAIRING_URL:
         required: true
       MOBILE_REVIEW_INVITE_URL:
