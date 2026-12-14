@@ -1,0 +1,143 @@
+# Upstream port policy
+
+Standing decisions for porting upstream t3code. Each entry is a rule, not a commit. Per-commit decisions belong in the port's ledger, attached to its PR. A Skip in a ledger cites an entry id here or states its own evidence.
+
+Sections:
+
+- **Never**: Supaterm does not want it. Skip commits in scope without asking.
+- **Deferred**: wanted later. When an entry blocks an otherwise eligible commit, raise it as one of the port's decisions.
+- **Fork designs**: Supaterm keeps its own design. Adapt upstream changes onto it, never replace it.
+
+`paths` are upstream path globs. `scripts/upstream.py range` names the entry whose globs cover every file a commit touches. Mixed commits are classified on their remaining files.
+
+Change an entry when the maintainer decides otherwise, and record the deciding PR. Delete an entry once nothing upstream touches it.
+
+## Never
+
+### mobile-nitro
+
+- paths: `apps/mobile-nitro/**`
+- reason: Upstream's second mobile app. Supaterm ships the Expo app in `apps/mobile`. Nitro-only fixes often have an Expo twin worth checking.
+- revisit: Supaterm adopts Nitro.
+
+### evals
+
+- paths: `evals/**`
+- reason: Upstream's eval suite needs credentials and blocked a merge in #597. Supaterm keeps its own `evals/`.
+- revisit: never
+
+### workflows
+
+- paths: `apps/server/src/workflows/**`, `apps/web/src/components/workflows/**`, `packages/client-runtime/src/workflows*`
+- reason: Durable workflows engine and inbox. Supaterm has scheduled tasks and its automations UI instead.
+- revisit: Upstream automations depend on workflows.
+
+### hosted-services
+
+- paths: `infra/relay/**`, `infra/task-cache/**`, `apps/server/src/cloud/CloudLink*`, `apps/server/src/cloud/ManagedEndpointRuntime*`, `apps/server/src/cloud/CliTokenManager*`
+- reason: T3 Connect, the managed relay, Hyperdrive, hosted accounts (Clerk), guest share, DPoP, APNs relay and the hosted feedback reporter. Supaterm runs its own relay and has no hosted account.
+- revisit: never
+
+### read-aloud
+
+- paths: `**/readAloud*`, `**/ReadAloud*`, `**/LocalSpeechSynthesis*`
+- reason: The maintainer declined chat Read Aloud.
+- decided: #861
+- revisit: The maintainer asks for it.
+
+### desktop-custom-frontends
+
+- paths: `apps/desktop/src/**/DesktopCustomFrontend*`, `apps/desktop/src/**/FrontendServer*`, `apps/desktop/src/**/DesktopFrontendPicker*`, `apps/desktop/vite/desktopFrontend.ts`
+- reason: Desktop always loads the bundled web client.
+- revisit: never
+
+### upstream-release-ops
+
+- paths: `.github/workflows/release*`, `scripts/nightly*`
+- reason: Upstream release CI, nightly scripts, marketing stats, launch-video stagings, Blacksmith tweaks, contributor vouch lists and the `pl` catalog. Supaterm has its own release pipeline and no `pl` locale.
+- revisit: never
+
+### node-26
+
+- reason: Node 26 bumps. Supaterm pins Node 24 in `package.json` engines.
+- revisit: Supaterm moves to Node 26.
+
+### boring-sidebar
+
+- reason: Upstream's Boring sidebar and its palette toggle. Supaterm's grouped sidebar covers ordering by dragging group headers.
+- decided: #993
+- revisit: never
+
+## Deferred
+
+### mcp-gateway
+
+- reason: MCP gateway, MCP sign-in notices and background sign-in refresh. Port fixes together with the gateway.
+- decided: #993
+- revisit: The gateway is ported.
+
+### raw-audio-voice
+
+- reason: Raw-audio voice messages conflict with Supaterm's voice composer and need their own design.
+- decided: #993
+- revisit: A voice composer redesign starts.
+
+### labs-consent
+
+- reason: Labs consent gate. Supaterm's Labs settings are small on web and mobile.
+- decided: #993
+- revisit: Labs grows.
+
+## Fork designs
+
+### done-not-settled
+
+- reason: Threads are Done, Mark done and Reopen, not settled and unsettled. `scripts/rename_rules.py` maps known names and adjacent `settledOverride` comparisons, and reports every remaining `settled` string literal on stderr. Resolve each one by hand: SQL and persisted values compare at runtime, so typecheck misses them.
+- revisit: never
+
+### send-outbox
+
+- reason: Pending thread creation and queued sends on web and mobile.
+- revisit: never
+
+### side-chat-panes
+
+- reason: Side chats open as their own panes. Supaterm has no SideThreadPane, sideChatPane or guest right-panel hosting.
+- revisit: never
+
+### sidebar-list-model
+
+- reason: Supaterm's own sidebar list model. It has no client-runtime `threadList`, `threadListV2`, `threadOrder` or `workspace` state modules.
+- revisit: never
+
+### markdown-pipeline
+
+- reason: Supaterm renders Markdown with remark and rehype. Upstream's Words renderer (`wordsHast`, `ChunkedMarkdown`) fixes have no target unless the bug reproduces on the fork pipeline. Find text for rendered Markdown lives in `FileMarkdownPreview.logic.ts`.
+- revisit: never
+
+### voice-composer
+
+- reason: Supaterm's voice composer on web and mobile (recording capsule, voice messages, cues, haptics) sits on upstream's speech engine.
+- revisit: never
+
+### translations
+
+- reason: Supaterm carries its own catalogs. Port new strings and translate them in every locale. Never overwrite existing Supaterm translations with upstream's.
+- revisit: never
+
+### automations-ui
+
+- reason: `apps/web/src/components/automations` replaces upstream's ScheduledTasksSettings.
+- revisit: never
+
+### thread-links
+
+- reason: Thread links use the `supaterm-thread://` scheme, including in MCP Apps.
+- decided: #869
+- revisit: never
+
+### usage-by-account
+
+- reason: Usage by account covers native provider accounts only.
+- decided: #993
+- revisit: Supaterm adds hosted usage sources.

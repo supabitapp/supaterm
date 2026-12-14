@@ -1,0 +1,250 @@
+from __future__ import annotations
+
+import argparse
+import collections
+import fnmatch
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+SKILL = Path(__file__).resolve().parent.parent
+SYNC = SKILL / "sync.json"
+POLICY = SKILL / "policy.md"
+DECISIONS = {"Bring", "Adapt", "Skip"}
+AI_IDENTITY = re.compile(
+    r"noreply@(anthropic\.com|openai\.com|cursor\.com|commandcode\.ai|google\.com|x\.ai|z\.ai)|@openai\.com|assistant@local|@local\.test|bot@|\[bot\]|\+ai@|"
+    r"\b(claude|codex|copilot|cursor ?agent|gpt|grok|gemini|devin|ai assistant|commandcodebot|codesmith|agent)\b",
+    re.I,
+)
+PERSON = re.compile(r"^\s*(.+?)\s*<([^>]+)>\s*$")
+
+
+def fail(message: str) -> int:
+    print(f"error: {message}", file=sys.stderr)
+    return 1
+
+
+def git(repo: str, *args: str, check: bool = True) -> str:
+    result = subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True)
+    if check and result.returncode != 0:
+        raise SystemExit(f"error: git {' '.join(args)} failed in {repo}\n{result.stderr.strip()}")
+    return result.stdout
+
+
+def is_ancestor(repo: str, ancestor: str, descendant: str) -> bool:
+    return subprocess.run(["git", "-C", repo, "merge-base", "--is-ancestor", ancestor, descendant]).returncode == 0
+
+
+def resolve(repo: str, ref: str) -> str:
+    sha = git(repo, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}", check=False).strip()
+    if not sha:
+        raise SystemExit(f"error: {ref} is not a commit in {repo}")
+    return sha
+
+
+def commits(repo: str, base: str, tip: str) -> list[str]:
+    return git(repo, "rev-list", "--reverse", "--topo-order", f"{base}..{tip}").split()
+
+
+def count(repo: str, base: str, tip: str) -> int:
+    return int(git(repo, "rev-list", "--count", f"{base}..{tip}"))
+
+
+def policy_globs() -> list[tuple[str, list[str]]]:
+    entries, entry_id = [], None
+    for line in POLICY.read_text().splitlines():
+        if line.startswith("### "):
+            entry_id = line[4:].strip()
+        elif entry_id and line.startswith("- paths:"):
+            entries.append((entry_id, re.findall(r"`([^`]+)`", line)))
+    return entries
+
+
+def covering_entry(files: list[str], policy: list[tuple[str, list[str]]]) -> str:
+    for entry_id, globs in policy:
+        if files and all(any(fnmatch.fnmatchcase(file, glob) for glob in globs) for file in files):
+            return entry_id
+    return ""
+
+
+def coauthor_block(repo: str, shas: list[str]) -> list[str]:
+    if not shas:
+        return []
+    log = git(repo, "log", "--no-walk=unsorted", "--format=%an <%ae>%x1d%(trailers:key=Co-authored-by,valueonly,separator=%x1d)%x1e", *shas)
+    names = collections.defaultdict(collections.Counter)
+    for person in re.split(r"[\x1d\x1e]", log):
+        match = PERSON.match(person)
+        if match and not AI_IDENTITY.search(person):
+            names[match.group(2).lower()][match.group(1)] += 1
+    return sorted(f"Co-authored-by: {counter.most_common(1)[0][0]} <{email}>" for email, counter in names.items())
+
+
+def latest_nightly(repo: str, base: str) -> str | None:
+    tags = git(repo, "tag", "--list", "v*-nightly.*", "--contains", base, "--sort=-creatordate").split()
+    return tags[0] if tags and resolve(repo, tags[0]) != base else None
+
+
+def capped_target(repo: str, base: str, target: str, limit: int) -> str | None:
+    chain = git(repo, "rev-list", "--reverse", "--topo-order", "--ancestry-path", f"{base}..{target}").split()
+    low, high, best = 0, len(chain) - 1, None
+    while low <= high:
+        middle = (low + high) // 2
+        if count(repo, base, chain[middle]) <= limit:
+            best, low = chain[middle], middle + 1
+        else:
+            high = middle - 1
+    return best
+
+
+def cmd_range(args) -> int:
+    repo = args.upstream
+    git(repo, "fetch", "--quiet", "--force", "--tags", "origin")
+    base = resolve(repo, json.loads(SYNC.read_text())["sweptThrough"])
+    target_ref = args.target or latest_nightly(repo, base) or "origin/main"
+    target = resolve(repo, target_ref)
+    if not is_ancestor(repo, base, target):
+        return fail(f"sweptThrough {base[:10]} is not an ancestor of {target_ref} ({target[:10]}). Pick a target that descends from it.")
+    total = count(repo, base, target)
+    if total == 0:
+        print(f"Nothing to port: {target_ref} is already swept.")
+        return 0
+    if total > args.max:
+        capped = capped_target(repo, base, target, args.max)
+        if capped is None:
+            return fail(f"no commit between {base[:10]} and {target_ref} covers at most {args.max} commits. Raise --max.")
+        target_ref, target = f"{target_ref} capped at --max {args.max}", capped
+    shas = commits(repo, base, target)
+    out = Path(args.out or Path.home() / ".supaterm" / "scratch" / f"upstream-sync-{base[:10]}-{target[:10]}")
+    out.mkdir(parents=True, exist_ok=True)
+    policy = policy_globs()
+    absorbed = collections.Counter()
+    log = git(repo, "log", "--reverse", "--topo-order", "--name-only", "--format=\x1e%H%x1f%an%x1f%ad%x1f%s", "--date=short", f"{base}..{target}")
+    rows = ["sha\tauthor\tdate\tsubject\tpolicy"]
+    for record in log.split("\x1e")[1:]:
+        header, *files = record.strip("\n").split("\n")
+        entry = covering_entry([file for file in files if file], policy)
+        absorbed[entry] += bool(entry)
+        rows.append(f"{header.replace(chr(0x1f), chr(9))}\t{entry}")
+    (out / "inventory.tsv").write_text("\n".join(rows) + "\n")
+    ledger = out / "ledger.tsv"
+    if ledger.exists():
+        kept = [line.split("\t", 1)[0] for line in ledger.read_text().splitlines()[1:] if line.strip()]
+        if kept != shas:
+            return fail(f"{ledger} lists {len(kept)} commits that do not match this sweep's {len(shas)}. Move it aside or pass another --out.")
+        print(f"kept existing {ledger}")
+    else:
+        ledger.write_text("sha\tdecision\tnote\n" + "".join(f"{sha}\t\t\n" for sha in shas))
+    print(f"base     {base}  (sync.json)")
+    print(f"target   {target}  ({target_ref})")
+    print(f"commits  {len(shas)} of {total} available")
+    print(f"out      {out}")
+    print("         inventory.tsv  every commit, with the policy entry whose paths cover all of its files")
+    print("         ledger.tsv     fill decision (Bring|Adapt|Skip) and note for every row")
+    for entry_id, hits in absorbed.most_common():
+        if hits:
+            print(f"policy   {hits:4d}  {entry_id}")
+    return 0
+
+
+def read_ledger(repo: str, path: str) -> tuple[dict[str, tuple[str, str]], list[str]]:
+    rows, problems = {}, []
+    for number, line in enumerate(Path(path).read_text().splitlines(), 1):
+        if not line.strip() or line.startswith("sha\t"):
+            continue
+        sha, decision, note = (line.split("\t") + ["", ""])[:3]
+        full = git(repo, "rev-parse", "--verify", "--quiet", f"{sha}^{{commit}}", check=False).strip()
+        if not full:
+            problems.append(f"line {number}: {sha!r} is not an upstream commit")
+            continue
+        if full in rows:
+            problems.append(f"line {number}: {sha[:10]} appears twice")
+        if decision not in DECISIONS:
+            problems.append(f"line {number}: {sha[:10]} has decision {decision!r}, expected Bring, Adapt or Skip")
+        if decision == "Skip" and not note.strip():
+            problems.append(f"line {number}: {sha[:10]} is a Skip without a reason")
+        rows[full] = (decision, note)
+    return rows, problems
+
+
+def cmd_advance(args) -> int:
+    repo = args.upstream
+    sync = json.loads(SYNC.read_text())
+    base = resolve(repo, sync["sweptThrough"])
+    through = resolve(repo, args.through)
+    if base == through or not is_ancestor(repo, base, through):
+        return fail(f"{through[:10]} does not descend from sweptThrough {base[:10]}")
+    expected = set(commits(repo, base, through))
+    rows, problems = read_ledger(repo, args.ledger)
+    problems += [f"missing from ledger: {sha[:10]} {git(repo, 'log', '-1', '--format=%s', sha).strip()}" for sha in sorted(expected - rows.keys())]
+    problems += [f"not in {base[:10]}..{through[:10]}: {sha[:10]}" for sha in sorted(rows.keys() - expected)]
+    if problems:
+        for problem in problems[:50]:
+            print(problem, file=sys.stderr)
+        if len(problems) > 50:
+            print(f"... and {len(problems) - 50} more", file=sys.stderr)
+        return fail(f"ledger rejected for {base[:10]}..{through[:10]} ({len(expected)} commits). Every commit needs exactly one Bring, Adapt or Skip row; a selective port never advances sweptThrough.")
+    decisions = collections.Counter(decision for decision, _ in rows.values())
+    sync["sweptThrough"] = through
+    SYNC.write_text(json.dumps(sync, indent=2) + "\n")
+    print(f"sweptThrough {base[:10]} -> {through[:10]}: {len(expected)} commits, " + ", ".join(f"{decisions[d]} {d}" for d in sorted(DECISIONS)))
+    return 0
+
+
+def cmd_attribution(args) -> int:
+    repo = args.upstream
+    rows, problems = read_ledger(repo, args.ledger)
+    if problems:
+        for problem in problems:
+            print(problem, file=sys.stderr)
+        return fail("fix the ledger first")
+    expected = coauthor_block(repo, [sha for sha, (decision, _) in rows.items() if decision in ("Bring", "Adapt")])
+    if not args.check:
+        print("\n".join(expected))
+        return 0
+    fork = git(".", "rev-parse", "--show-toplevel").strip()
+    trailers = git(fork, "log", "--format=%(trailers:key=Co-authored-by,valueonly,separator=%x1d)%x1e", args.check)
+    people = [person for person in re.split(r"[\x1d\x1e]", trailers) if PERSON.match(person)]
+    present = {PERSON.match(person).group(2).lower() for person in people}
+    ai = sorted({person.strip() for person in people if AI_IDENTITY.search(person)})
+    missing = [line for line in expected if PERSON.match(line.removeprefix("Co-authored-by:")).group(2).lower() not in present]
+    for line in missing:
+        print(f"missing  {line}")
+    for person in ai:
+        print(f"ai       Co-authored-by: {person}")
+    print(f"{len(expected) - len(missing)}/{len(expected)} upstream authors credited in {args.check}, {len(ai)} AI trailers")
+    return 1 if missing or ai else 0
+
+
+def positive(value: str) -> int:
+    number = int(value)
+    if number < 1:
+        raise argparse.ArgumentTypeError("must be at least 1")
+    return number
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Track and verify upstream t3code sweeps. sync.json holds the upstream commit through which every change has been classified.")
+    parser.add_argument("--upstream", default=os.path.expanduser("~/code/github.com/pingdotgg/t3code"), help="upstream clone (default: %(default)s)")
+    sub = parser.add_subparsers(dest="command", required=True)
+    range_parser = sub.add_parser("range", help="fetch upstream, pin the next sweep and write its inventory and blank ledger")
+    range_parser.add_argument("--target", help="upstream ref to sweep to (default: newest nightly tag past sweptThrough, else origin/main)")
+    range_parser.add_argument("--max", type=positive, default=300, help="cap the sweep at this many commits (default: %(default)s)")
+    range_parser.add_argument("--out", help="output directory (default: ~/.supaterm/scratch/upstream-sync-<base>-<target>)")
+    range_parser.set_defaults(run=cmd_range)
+    advance_parser = sub.add_parser("advance", help="move sweptThrough after checking the ledger classifies every commit in the range exactly once")
+    advance_parser.add_argument("--ledger", required=True)
+    advance_parser.add_argument("--through", required=True)
+    advance_parser.set_defaults(run=cmd_advance)
+    attribution_parser = sub.add_parser("attribution", help="print the Co-authored-by block for Bring and Adapt rows, or check fork commits carry it")
+    attribution_parser.add_argument("--ledger", required=True)
+    attribution_parser.add_argument("--check", metavar="REVISIONS", help="fork revision range to check, e.g. origin/main..HEAD")
+    attribution_parser.set_defaults(run=cmd_attribution)
+    args = parser.parse_args()
+    return args.run(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
