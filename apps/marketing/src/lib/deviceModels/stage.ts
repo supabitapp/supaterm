@@ -13,7 +13,14 @@ import {
 } from "./math";
 import { createRenderer, type DeviceScene } from "./renderer";
 
-export interface DeviceModel {
+export interface DeviceControls<Target> {
+  /** What a ray from the camera would press: a value that compares with `===`, or null. */
+  at(origin: Vec3, direction: Vec3): Target | null;
+  /** Presses it. Returns what to call on release, with false when the press was abandoned. */
+  press(target: Target): (activate: boolean) => void;
+}
+
+export interface DeviceModel<Target = never> {
   readonly scene: DeviceScene;
   readonly camera: {
     readonly target: Vec3;
@@ -25,17 +32,18 @@ export interface DeviceModel {
     /** How far a nearby pointer swings the camera, in radians. */
     readonly swing: { readonly yaw: number; readonly pitch: number };
   };
-  /** Writes each light's linear RGB at `timeMs` into `out`. */
-  lights(timeMs: number, out: Float32Array): void;
-  /** Moves the parts on by `dt` seconds and returns whether any is still moving. */
-  animate?(dt: number, transforms: Array<Mat4 | null>): boolean;
-  /** What a ray from the camera lands on, if it can be pressed. */
-  hit?(origin: Vec3, direction: Vec3): string | null;
-  press?(target: string, timeMs: number): void;
-  /** `activate` is false when the pointer left before letting go. */
-  release?(timeMs: number, activate: boolean): void;
-  /** A moment whose lights make a good still picture. */
-  stillMs(): number;
+  /** Moves the model on by `dt` seconds. Returns whether a part is still moving. */
+  advance(dt: number): boolean;
+  /** Writes each light's linear RGB, and each part's transform or null at rest, as they are now. */
+  pose(lights: Float32Array, transforms: Array<Mat4 | null>): void;
+  /** The same for a picture that holds still: the lights at a bright moment, every part at rest. */
+  stillPose(lights: Float32Array, transforms: Array<Mat4 | null>): void;
+  readonly controls?: DeviceControls<Target>;
+}
+
+export interface DeviceCanvas {
+  readonly canvas: HTMLCanvasElement;
+  readonly gl: WebGL2RenderingContext;
 }
 
 export interface DeviceStage {
@@ -48,46 +56,75 @@ const MAX_PIXEL_RATIO = 2;
 const LIGHT_FRAME_MS = 33;
 const SWING_RATE = 6;
 const POINTER_REACH = 1.4;
-// Left alone this long, the lights hold still on their next bright moment, so a tab parked on the
-// page stops repainting. Scrolling back, a nearby pointer or a press starts them again.
+// Left alone this long, the model holds its still pose, so a tab parked on the page stops
+// repainting. Scrolling back, a nearby pointer or a press starts it again.
 const REST_AFTER_MS = 30_000;
-const REST_WITHIN_MS = 6_000;
 
 /**
- * Adds a canvas to `container` and draws `model` in it, only while it is on screen and something
- * in it changes. Returns null, adding nothing, when the browser cannot draw it cheaply.
+ * A canvas the models can draw in. Null when the browser has no WebGL2 or draws it in software,
+ * which would cost the page its scrolling: ask before fetching a model.
  */
-export function mountDevice(container: HTMLElement, model: DeviceModel): DeviceStage | null {
+export function createDeviceCanvas(): DeviceCanvas | null {
   const canvas = document.createElement("canvas");
   canvas.setAttribute("aria-hidden", "true");
-  let dirty = true;
-  const renderer = createRenderer(canvas, model.scene, () => {
-    dirty = true;
-    wake();
+  const gl = canvas.getContext("webgl2", {
+    alpha: true,
+    antialias: true,
+    premultipliedAlpha: true,
+    powerPreference: "low-power",
+    failIfMajorPerformanceCaveat: true,
   });
+  return gl ? { canvas, gl } : null;
+}
+
+/**
+ * Draws `model` in `container`, only while it is on screen and something in it changes. Under
+ * reduced motion it shows the still pose, which changes only when the model's state does.
+ * `onReady` hears when the model starts and stops being what the stage shows; it stops when the
+ * browser takes the graphics context away. Returns null, adding nothing, if the model cannot draw.
+ */
+export function mountDevice<Target>(
+  container: HTMLElement,
+  { canvas, gl }: DeviceCanvas,
+  model: DeviceModel<Target>,
+  onReady?: (ready: boolean) => void,
+): DeviceStage | null {
+  let renderer = createRenderer(gl, model.scene);
   if (!renderer) return null;
 
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   const finePointer = matchMedia("(hover: hover) and (pointer: fine)");
-  const { camera } = model;
+  const { camera, controls } = model;
   const lightColors = new Float32Array(model.scene.lights.length * 3);
   const drawnColors = new Float32Array(lightColors.length);
   const transforms: Array<Mat4 | null> = model.scene.mesh.parts.map(() => null);
+  let pressed: {
+    readonly pointer: number;
+    readonly target: Target;
+    readonly release: (activate: boolean) => void;
+  } | null = null;
+  let unsubscribe: (() => void) | null = null;
   let onScreen = false;
+  let ready = false;
+  let dirty = true;
+  let partsMoved = true;
   let clock = 0;
   let paintedAt = Number.NEGATIVE_INFINITY;
-  let aspect = 1;
+  let wokenAt = 0;
+  let width = 0;
+  let height = 0;
   let yaw = 0;
   let pitch = 0;
-  let partsMoved = true;
-  let held = false;
-  let ready = false;
-  let wokenAt = 0;
-  let brightness = 0;
-  let brightening = false;
-  let unsubscribe: (() => void) | null = null;
+
+  const setReady = (value: boolean) => {
+    if (ready === value) return;
+    ready = value;
+    container.toggleAttribute("data-ready", value);
+    onReady?.(value);
+  };
 
   const view = () => {
+    const aspect = width / height;
     const halfV = camera.fovY / 2;
     const halfH = Math.atan(Math.tan(halfV) * aspect);
     const distance = camera.radius / Math.sin(Math.min(halfV, halfH));
@@ -97,11 +134,12 @@ export function mountDevice(container: HTMLElement, model: DeviceModel): DeviceS
       camera.target,
       scale([Math.cos(b) * Math.sin(a), Math.sin(b), Math.cos(b) * Math.cos(a)], distance),
     );
-    return { eye, distance, halfV };
+    return { eye, distance, halfV, aspect };
   };
 
   const paint = () => {
-    const { eye, distance } = view();
+    if (!renderer) return;
+    const { eye, distance, aspect } = view();
     renderer.render({
       viewProjection: multiply(
         perspective(camera.fovY, aspect, distance * 0.05, distance * 4),
@@ -116,10 +154,7 @@ export function mountDevice(container: HTMLElement, model: DeviceModel): DeviceS
     paintedAt = clock;
     dirty = false;
     partsMoved = false;
-    if (!ready) {
-      ready = true;
-      container.dataset.ready = "";
-    }
+    setReady(true);
   };
 
   const lightsChanged = () => {
@@ -138,47 +173,28 @@ export function mountDevice(container: HTMLElement, model: DeviceModel): DeviceS
     return Math.hypot(x, y) > POINTER_REACH ? null : { x, y };
   };
 
-  /** True once the lights have just passed a bright moment, or the wait for one has run out. */
-  const restNow = () => {
-    let total = 0;
-    for (const value of lightColors) total += value;
-    const pastPeak = brightening && total < brightness;
-    if (total > brightness) brightening = true;
-    brightness = total;
-    return pastPeak || clock - wokenAt >= REST_AFTER_MS + REST_WITHIN_MS;
-  };
-
   const tick = (dt: number) => {
     clock += dt * 1000;
-    const near = nearbyPointer();
+    const still = reducedMotion.matches;
+    const near = still ? null : nearbyPointer();
     const targetYaw = near ? -Math.max(-1, Math.min(1, near.x * 1.6)) * camera.swing.yaw : 0;
     const targetPitch = near ? Math.max(-1, Math.min(1, near.y * 1.6)) * camera.swing.pitch : 0;
-    const blend = 1 - Math.exp(-dt * SWING_RATE);
+    const blend = still ? 1 : 1 - Math.exp(-dt * SWING_RATE);
     const swinging = Math.abs(targetYaw - yaw) + Math.abs(targetPitch - pitch) > 0.0004;
     if (swinging) {
       yaw += (targetYaw - yaw) * blend;
       pitch += (targetPitch - pitch) * blend;
     }
-    const moving = model.animate?.(dt, transforms) ?? false;
-    if (moving) partsMoved = true;
-    model.lights(clock, lightColors);
-    if (swinging || held) wokenAt = clock;
-    if (clock - wokenAt < REST_AFTER_MS) brightening = false;
-    else if (!moving && restNow()) {
-      paint();
-      sleep();
-      return;
-    }
+    const moving = model.advance(dt);
+    // Only a visitor keeps the model awake. What it does on its own does not.
+    if (swinging || pressed) wokenAt = clock;
+    const resting = clock - wokenAt >= REST_AFTER_MS;
+    if (still || resting) model.stillPose(lightColors, transforms);
+    else model.pose(lightColors, transforms);
+    if (resting || (moving && !still)) partsMoved = true;
     if (dirty || swinging || partsMoved) paint();
     else if (clock - paintedAt >= LIGHT_FRAME_MS && lightsChanged()) paint();
-  };
-
-  const still = () => {
-    yaw = 0;
-    pitch = 0;
-    if (model.animate?.(60, transforms) !== undefined) partsMoved = true;
-    model.lights(model.stillMs(), lightColors);
-    paint();
+    if (resting) sleep();
   };
 
   function sleep() {
@@ -187,21 +203,21 @@ export function mountDevice(container: HTMLElement, model: DeviceModel): DeviceS
   }
 
   function wake() {
-    if (!onScreen) return;
     wokenAt = clock;
-    if (reducedMotion.matches) {
-      sleep();
-      still();
-    } else {
-      unsubscribe ??= subscribe(tick);
-    }
+    if (onScreen && renderer) unsubscribe ??= subscribe(tick);
   }
+
+  const redraw = () => {
+    dirty = true;
+    partsMoved = true;
+    wake();
+  };
 
   const rayFrom = (event: PointerEvent): readonly [Vec3, Vec3] => {
     const rect = canvas.getBoundingClientRect();
     const x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
     const y = 1 - ((event.clientY - rect.top) / rect.height) * 2;
-    const { eye, halfV } = view();
+    const { eye, halfV, aspect } = view();
     const back = normalize(sub(eye, camera.target));
     const right = normalize(cross([0, 1, 0], back));
     const up = cross(back, right);
@@ -212,64 +228,70 @@ export function mountDevice(container: HTMLElement, model: DeviceModel): DeviceS
     return [eye, direction];
   };
 
-  const targetAt = (event: PointerEvent) => model.hit?.(...rayFrom(event)) ?? null;
-
-  if (model.hit) {
+  if (controls) {
+    const release = (activate: boolean) => {
+      if (!pressed) return;
+      pressed.release(activate);
+      pressed = null;
+      redraw();
+    };
     canvas.addEventListener("pointermove", (event) => {
-      canvas.style.cursor = targetAt(event) === null ? "" : "pointer";
+      canvas.style.cursor = controls.at(...rayFrom(event)) === null ? "" : "pointer";
     });
     canvas.addEventListener("pointerdown", (event) => {
-      const target = targetAt(event);
+      if (pressed || !event.isPrimary || event.button !== 0) return;
+      const target = controls.at(...rayFrom(event));
       if (target === null) return;
-      held = true;
-      model.press?.(target, clock);
-      dirty = true;
-      wake();
+      // Captured, the pointer's release reaches the canvas wherever it lands, touch included.
+      canvas.setPointerCapture(event.pointerId);
+      pressed = { pointer: event.pointerId, target, release: controls.press(target) };
+      redraw();
     });
-    const release = (activate: boolean) => () => {
-      if (!held) return;
-      held = false;
-      model.release?.(clock, activate);
-      dirty = true;
-      wake();
-    };
-    canvas.addEventListener("pointerup", release(true));
-    canvas.addEventListener("pointerleave", release(false));
-    canvas.addEventListener("pointercancel", release(false));
+    canvas.addEventListener("pointerup", (event) => {
+      if (event.pointerId === pressed?.pointer) {
+        release(controls.at(...rayFrom(event)) === pressed.target);
+      }
+    });
+    canvas.addEventListener("pointercancel", () => release(false));
+    canvas.addEventListener("lostpointercapture", () => release(false));
+    // A window that loses focus mid-press may never deliver the release.
+    window.addEventListener("blur", () => release(false));
   }
+
+  canvas.addEventListener("webglcontextlost", (event) => {
+    event.preventDefault();
+    renderer = null;
+    sleep();
+    setReady(false);
+  });
+  canvas.addEventListener("webglcontextrestored", () => {
+    renderer = createRenderer(gl, model.scene);
+    renderer?.resize(canvas.width, canvas.height);
+    redraw();
+  });
 
   const fit = () => {
     const ratio = Math.min(devicePixelRatio, MAX_PIXEL_RATIO);
-    const width = Math.max(1, Math.round(container.clientWidth * ratio));
-    const height = Math.max(1, Math.round(container.clientHeight * ratio));
-    if (ready && canvas.width === width && canvas.height === height) return;
-    canvas.width = width;
-    canvas.height = height;
-    aspect = width / height;
-    renderer.resize(width, height);
-    dirty = true;
-    // Resizing clears the canvas, and nothing else would draw it while the lights rest.
-    if (ready && unsubscribe === null) paint();
+    const nextWidth = Math.max(1, Math.round(container.clientWidth * ratio));
+    const nextHeight = Math.max(1, Math.round(container.clientHeight * ratio));
+    if (nextWidth === width && nextHeight === height) return;
+    width = canvas.width = nextWidth;
+    height = canvas.height = nextHeight;
+    renderer?.resize(width, height);
+    redraw();
   };
   fit();
   new ResizeObserver(fit).observe(container);
-
-  new IntersectionObserver(([entry]) => {
-    onScreen = entry?.isIntersecting ?? onScreen;
+  new IntersectionObserver((entries) => {
+    onScreen = entries.at(-1)?.isIntersecting ?? onScreen;
     if (onScreen) wake();
     else sleep();
   }).observe(container);
-  reducedMotion.addEventListener("change", wake);
-  container.addEventListener("pointerdown", wake);
+  reducedMotion.addEventListener("change", redraw);
   onPointerMove(() => {
-    if (onScreen && unsubscribe === null && !reducedMotion.matches && nearbyPointer()) wake();
+    if (unsubscribe === null && !reducedMotion.matches && nearbyPointer()) wake();
   });
 
   container.append(canvas);
-  return {
-    refresh() {
-      dirty = true;
-      wake();
-    },
-  };
+  return { refresh: redraw };
 }

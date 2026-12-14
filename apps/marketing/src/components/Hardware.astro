@@ -13,6 +13,8 @@ import { Image } from "astro:assets";
 // Regenerate with `vp run screenshots:marketing-devices` after changing a model.
 import codexMicroPoster from "../assets/device-codex-micro.webp";
 import sidePulsePoster from "../assets/device-sidepulse.webp";
+import { STATUS_COLORS } from "../lib/deviceModels/codexMicroDemo";
+import { SIDE_PULSE_COLORS } from "../lib/deviceModels/sidePulseEffects";
 
 // The keycap legends the app's own Codex Micro layout shows, drawn onto the model's keys.
 const keycapIcons = {
@@ -24,45 +26,30 @@ const keycapIcons = {
   send: AiBot,
 };
 
+const hex = (color: number) => `#${color.toString(16).padStart(6, "0")}`;
+
 const lights = [
-  {
-    id: "attention",
-    name: "Needs you",
-    effect: "Amber pulse",
-    meaning: "An agent is waiting for your approval or answer, or it failed.",
-    color: "#ff3a00",
-  },
-  { id: "working", name: "Working", effect: "Cyan roll", meaning: "An agent is running.", color: "#00e5ff" },
-  {
-    id: "done",
-    name: "Done",
-    effect: "Green breathe",
-    meaning: "An agent finished with a reply you have not seen.",
-    color: "#00ff66",
-  },
-  { id: "idle", name: "Idle", effect: "Dim teal glow", meaning: "Nothing needs you.", color: "#00a3a3" },
-];
+  { id: "attention", name: "Needs you" },
+  { id: "working", name: "Working" },
+  { id: "done", name: "Done" },
+  { id: "idle", name: "Idle" },
+] as const;
 
 const posterSizes = "(max-width: 900px) calc(100vw - 40px), min(610px, 50vw)";
 
 const keyColors = [
-  { name: "Working", color: "#4f6bff" },
-  { name: "Finished", color: "#00ff4c" },
-  { name: "Waiting for you", color: "#ff6d00" },
-  { name: "Failed", color: "#ff0033" },
-  { name: "Idle", color: "#ffffff" },
-];
+  { status: "working", name: "Working", hue: "Blue" },
+  { status: "unread", name: "Finished", hue: "Green" },
+  { status: "awaiting", name: "Waiting for you", hue: "Orange" },
+  { status: "error", name: "Failed", hue: "Red" },
+  { status: "idle", name: "Idle", hue: "White" },
+] as const;
 ---
 
 <section id="hardware" class="sec-hardware">
   <div class="container">
     <div class="section-head">
-      <div class="eyebrow">Hardware</div>
       <h2 class="display"><a class="title-link" href="#hardware">Agent status in the corner of your eye.</a></h2>
-      <p>
-        The desktop app lights SidePulse and Codex Micro to match your threads, so you can see when an
-        agent needs you without switching windows.
-      </p>
     </div>
 
     <div id="sidepulse" class="device">
@@ -82,19 +69,22 @@ const keyColors = [
           SidePulse Pro sits in a MacBook Pro's SD card slot. Its eight LEDs show the most urgent state
           across every open thread.
         </p>
-        <ul class="lights" aria-label="SidePulse lights">
+        <!-- The buttons stay disabled until the model is there to show their light. -->
+        <div class="lights" role="group" aria-label="SidePulse light">
           {lights.map((light) => (
-            <li class="light" style={`--light: ${light.color}`}>
+            <button
+              type="button"
+              class="light"
+              data-light={light.id}
+              aria-pressed="false"
+              style={`--light: ${hex(SIDE_PULSE_COLORS[light.id])}`}
+              disabled
+            >
               <span class="light-swatch" aria-hidden="true"></span>
-              <!-- Disabled until the model is there to show the light. Its hit area covers the row. -->
-              <button type="button" class="light-name" data-light={light.id} aria-pressed="false" disabled>
-                {light.name}
-              </button>
-              <span class="light-effect">{light.effect}</span>
-              <span class="light-meaning">{light.meaning}</span>
-            </li>
+              {light.name}
+            </button>
           ))}
-        </ul>
+        </div>
         <a class="device-link" href="/docs/sidepulse">
           Set up SidePulse
           <svg fill="currentColor" stroke="none" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" set:html={iconSvgElements(ArrowRight)}></svg>
@@ -121,13 +111,13 @@ const keyColors = [
         </p>
         <ul class="key-colors" aria-label="What each key color means">
           {keyColors.map((key) => (
-            <li style={`--light: ${key.color}`}>
+            <li style={`--light: ${hex(STATUS_COLORS[key.status])}`}>
               <span class="light-swatch" aria-hidden="true"></span>
+              <span class="hue">{key.hue}:</span>
               {key.name}
             </li>
           ))}
         </ul>
-        <p class="device-hint">Press a key on the model to try it.</p>
         <a class="device-link" href="/docs/codex-micro">
           Set up Codex Micro
           <svg fill="currentColor" stroke="none" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" set:html={iconSvgElements(ArrowRight)}></svg>
@@ -145,24 +135,32 @@ const keyColors = [
 <script>
   import type { SidePulseLight } from "../lib/deviceModels/sidePulseEffects";
 
-  // Each leaves the stage's still picture in place when the browser cannot draw the model.
-  async function mountSidePulse(stage: HTMLElement) {
-    const [{ mountDevice }, { loadSidePulseModel }] = await Promise.all([
-      import("../lib/deviceModels/stage"),
-      import("../lib/deviceModels/sidePulseModel"),
-    ]);
-    const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>(".light-name"));
+  async function mount(stage: HTMLElement) {
+    const { createDeviceCanvas, mountDevice } = await import("../lib/deviceModels/stage");
+    // Asked for before any model is fetched: a browser that cannot draw one keeps the picture.
+    const canvas = createDeviceCanvas();
+    if (!canvas) return;
+
+    if (stage.dataset.device === "codex-micro") {
+      const { createCodexMicroModel } = await import("../lib/deviceModels/codexMicroModel");
+      mountDevice(stage, canvas, createCodexMicroModel(JSON.parse(stage.dataset.icons ?? "{}")));
+      return;
+    }
+
+    const { loadSidePulseModel } = await import("../lib/deviceModels/sidePulseModel");
+    const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>(".light"));
     const show = (light: SidePulseLight) => {
       for (const button of buttons) {
         button.setAttribute("aria-pressed", String(button.dataset.light === light));
       }
     };
     const model = await loadSidePulseModel("working", show);
-    const mounted = mountDevice(stage, model);
+    const mounted = mountDevice(stage, canvas, model, (ready) => {
+      for (const button of buttons) button.disabled = !ready;
+    });
     if (!mounted) return;
     show("working");
     for (const button of buttons) {
-      button.disabled = false;
       button.addEventListener("click", () => {
         model.choose(button.dataset.light as SidePulseLight);
         mounted.refresh();
@@ -170,27 +168,13 @@ const keyColors = [
     }
   }
 
-  async function mountCodexMicro(stage: HTMLElement) {
-    const [{ mountDevice }, { createCodexMicroModel }] = await Promise.all([
-      import("../lib/deviceModels/stage"),
-      import("../lib/deviceModels/codexMicroModel"),
-    ]);
-    mountDevice(stage, createCodexMicroModel(JSON.parse(stage.dataset.icons ?? "{}")));
-  }
-
-  const MOUNTS: Record<string, (stage: HTMLElement) => Promise<void>> = {
-    sidepulse: mountSidePulse,
-    "codex-micro": mountCodexMicro,
-  };
-
   const nearby = new IntersectionObserver(
     (entries) => {
       for (const entry of entries) {
         if (!entry.isIntersecting) continue;
-        const stage = entry.target as HTMLElement;
-        nearby.unobserve(stage);
+        nearby.unobserve(entry.target);
         // A model that fails to load leaves its picture, which is all there is to do about it.
-        MOUNTS[stage.dataset.device ?? ""]?.(stage).catch(() => undefined);
+        mount(entry.target as HTMLElement).catch(() => undefined);
       }
     },
     { rootMargin: "600px 0px" },
@@ -280,83 +264,47 @@ const keyColors = [
   }
 
   .lights {
-    display: grid;
-    align-self: stretch;
-    gap: 4px;
-    list-style: none;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
   }
 
   .light {
-    position: relative;
-    display: grid;
-    grid-template-columns: auto auto 1fr;
-    align-items: baseline;
-    column-gap: 10px;
-    row-gap: 2px;
-    padding: 10px 12px;
-    border: 1px solid transparent;
-    border-radius: 10px;
-    transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.15s ease-out;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 14px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    color: var(--fg-muted);
+    font-size: 14px;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease,
+      transform 0.15s ease-out;
   }
 
-  .light:has(:enabled:active) {
-    transform: scale(0.99);
-  }
-
-  .light:has([aria-pressed="true"]) {
-    border-color: var(--border);
+  .light[aria-pressed="true"] {
+    border-color: var(--border-strong);
     background: var(--surface);
+    color: var(--fg);
+  }
+
+  .light:enabled:active {
+    transform: scale(0.97);
+  }
+
+  .light:disabled {
+    cursor: default;
   }
 
   .light-swatch {
     width: 8px;
     height: 8px;
+    flex-shrink: 0;
     border-radius: 50%;
     background: var(--light);
     box-shadow: 0 0 10px color-mix(in oklch, var(--light) 60%, transparent);
-    align-self: center;
-  }
-
-  .light-name {
-    font-size: 15px;
-    font-weight: 500;
-    letter-spacing: -0.01em;
-    text-align: left;
-  }
-
-  .light-name:disabled {
-    color: inherit;
-    cursor: default;
-  }
-
-  .light-name::after {
-    content: "";
-    position: absolute;
-    inset: -1px;
-    border-radius: 10px;
-  }
-
-  /* The ring belongs on the row the button covers, not on its few words. */
-  .light-name:focus-visible {
-    outline: none;
-  }
-
-  .light:has(:focus-visible) {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-  }
-
-  .light-effect {
-    font-family: var(--font-mono);
-    font-size: 12px;
-    color: var(--fg-dim);
-  }
-
-  .light-meaning {
-    grid-column: 2 / -1;
-    font-size: 14px;
-    line-height: 1.45;
-    color: var(--fg-muted);
   }
 
   .key-colors {
@@ -372,17 +320,16 @@ const keyColors = [
     display: inline-flex;
     align-items: center;
     gap: 8px;
+    position: relative;
   }
 
-  /* Only true once the model is there to press. Hidden, it still holds its line. */
-  .device-copy .device-hint {
-    font-size: 14px;
-    color: var(--fg-dim);
-    visibility: hidden;
-  }
-
-  .device-stage[data-ready] ~ .device-copy .device-hint {
-    visibility: visible;
+  /* The legend's colors, named for readers who cannot see the swatches. */
+  .hue {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 
   .device-link {
@@ -408,8 +355,8 @@ const keyColors = [
   }
 
   @media (hover: hover) and (pointer: fine) {
-    .light:has(:enabled:hover):not(:has([aria-pressed="true"])) {
-      background: color-mix(in oklch, var(--surface) 60%, transparent);
+    .light:enabled:hover {
+      color: var(--fg);
     }
   }
 
@@ -434,9 +381,29 @@ const keyColors = [
     }
   }
 
+  @media (pointer: coarse) {
+    .light {
+      padding-block: 12px;
+    }
+  }
+
+  /* Four across no longer fit, and three with one left over reads as a mistake. */
+  @media (max-width: 480px) {
+    .lights {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      align-self: stretch;
+    }
+  }
+
   @media (max-width: 820px) {
     .sec-hardware {
       padding: 64px 0;
+    }
+
+    .container {
+      padding-left: 20px;
+      padding-right: 20px;
     }
   }
 </style>

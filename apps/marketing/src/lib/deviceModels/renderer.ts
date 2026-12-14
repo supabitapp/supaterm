@@ -1,20 +1,13 @@
 import { IDENTITY, add, lookAt, multiply, orthographic, scale, type Mat4, type Vec3 } from "./math";
-import { VERTEX_FLOATS, type Mesh, type Part } from "./mesh";
+import { VERTEX_FLOATS, type Layer, type Mesh } from "./mesh";
 
 const MAX_LIGHTS = 24;
-/** The part the device stands on. It shows only the key light's shadow and the LEDs' spill. */
-export const FLOOR_PART = "floor";
-/**
- * Parts whose names start with this lie flat on another part and may be see-through. They are
- * drawn after the solid parts and cast no shadow.
- */
-const DECAL_PART_PREFIX = "decal";
-/** The `kind` a scene's `surface` shader sees for the floor part. */
-export const FLOOR_KIND = 1;
-
 export interface DeviceScene {
   readonly mesh: Mesh;
-  /** GLSL for `void surface(int kind, vec3 p, inout Surface s)`, run for every fragment. */
+  /**
+   * GLSL for `void surface(int kind, vec3 p, inout Surface s)`, run for every fragment. `kind` is
+   * the material's, and `uFloor` is true for the floor.
+   */
   readonly surfaceGlsl: string;
   /**
    * A texture for the surface shader: `texture(uAtlas, vUv)`, where `vUv.x` is negative for a
@@ -135,7 +128,7 @@ struct Surface {
   vec2 glow;
 };
 
-// Lays the atlas over the surface as a decal. Ink blocks the light behind a frosted part.
+// Ink blocks the light behind a frosted part.
 void decal(inout Surface s) {
   if (vUv.x < 0.0) return;
   vec4 texel = texture(uAtlas, vUv);
@@ -180,8 +173,7 @@ float grain(vec2 p) {
 
 void main() {
   Surface s = Surface(vColor, vMaterial.x, vMaterial.y, vMaterial.z, 1.0, 1.0, vec2(1.0));
-  int kind = uFloor ? ${FLOOR_KIND} : int(vMaterial.w + 0.5);
-  surface(kind, vLocal, s);
+  surface(int(vMaterial.w + 0.5), vLocal, s);
 
   vec3 normal = normalize(vNormal);
   vec3 view = normalize(uEye - vWorld);
@@ -340,7 +332,11 @@ function colorTarget(gl: WebGL2RenderingContext, depth: boolean) {
   };
 }
 
-function build(gl: WebGL2RenderingContext, scene: DeviceScene): DeviceRenderer | null {
+/** Null when the context is lost or will not compile the shaders. */
+export function createRenderer(
+  gl: WebGL2RenderingContext,
+  scene: DeviceScene,
+): DeviceRenderer | null {
   const main = compile(gl, VERTEX, FRAGMENT_HEAD + scene.surfaceGlsl + FRAGMENT_BODY);
   const depth = compile(gl, DEPTH_VERTEX, DEPTH_FRAGMENT);
   const blur = compile(gl, SCREEN_VERTEX, BLUR_FRAGMENT);
@@ -449,14 +445,8 @@ function build(gl: WebGL2RenderingContext, scene: DeviceScene): DeviceRenderer |
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 
   const { parts } = scene.mesh;
-  const layerOf = (part: Part) =>
-    part.name === FLOOR_PART
-      ? "floor"
-      : part.name.startsWith(DECAL_PART_PREFIX)
-        ? "decal"
-        : "solid";
-  const layer = (name: ReturnType<typeof layerOf>) =>
-    parts.flatMap((part, index) => (layerOf(part) === name ? [index] : []));
+  const layer = (name: Layer) =>
+    parts.flatMap((part, index) => (part.layer === name ? [index] : []));
   const solid = layer("solid");
   const decals = layer("decal");
   const floor = layer("floor");
@@ -562,45 +552,5 @@ function build(gl: WebGL2RenderingContext, scene: DeviceScene): DeviceRenderer |
       gl.enable(gl.DEPTH_TEST);
       gl.depthMask(true);
     },
-  };
-}
-
-/**
- * Null when the browser has no WebGL2 or draws it in software, which would cost the page its
- * scrolling. `onRestore` fires once a lost context is back and wants a fresh frame.
- */
-export function createRenderer(
-  canvas: HTMLCanvasElement,
-  scene: DeviceScene,
-  onRestore: () => void,
-): DeviceRenderer | null {
-  const gl = canvas.getContext("webgl2", {
-    alpha: true,
-    antialias: true,
-    premultipliedAlpha: true,
-    powerPreference: "low-power",
-    failIfMajorPerformanceCaveat: true,
-  });
-  if (!gl) return null;
-  let renderer = build(gl, scene);
-  if (!renderer) return null;
-  let width = 1;
-  let height = 1;
-  canvas.addEventListener("webglcontextlost", (event) => {
-    event.preventDefault();
-    renderer = null;
-  });
-  canvas.addEventListener("webglcontextrestored", () => {
-    renderer = build(gl, scene);
-    renderer?.resize(width, height);
-    onRestore();
-  });
-  return {
-    resize(nextWidth, nextHeight) {
-      width = nextWidth;
-      height = nextHeight;
-      renderer?.resize(width, height);
-    },
-    render: (frame) => renderer?.render(frame),
   };
 }

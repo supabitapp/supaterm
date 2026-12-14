@@ -14,7 +14,7 @@ export interface Material {
   readonly metalness?: number;
   /** How much the surface glows near a light, as frosted plastic does. */
   readonly translucency?: number;
-  /** Selects a pattern in the scene's `surface` shader. Start at 2: the renderer keeps 0 and 1. */
+  /** Selects a pattern in the scene's `surface` shader. */
   readonly kind?: number;
 }
 
@@ -127,8 +127,14 @@ export interface Cap {
   readonly uv?: readonly [number, number, number, number];
 }
 
+/**
+ * How a part is drawn. Solid parts cast shadows. A decal lies flat on a solid part, may be
+ * see-through, and casts none. The floor shows only the shadow and the light that falls on it.
+ */
+export type Layer = "solid" | "decal" | "floor";
+
 export interface Part {
-  readonly name: string;
+  readonly layer: Layer;
   readonly start: number;
   readonly count: number;
 }
@@ -167,14 +173,14 @@ export class MeshBuilder {
   private readonly vertices: number[] = [];
   private readonly indices: number[] = [];
   private readonly parts: Part[] = [];
-  private partName: string | null = null;
+  private partLayer: Layer | null = null;
   private partStart = 0;
   transform: Mat4 = IDENTITY;
 
   /** Everything added until the next call draws as one part, with its own transform at render time. */
-  part(name: string): number {
+  part(layer: Layer = "solid"): number {
     this.closePart();
-    this.partName = name;
+    this.partLayer = layer;
     this.partStart = this.indices.length;
     return this.parts.length;
   }
@@ -409,12 +415,12 @@ export class MeshBuilder {
   }
 
   private closePart() {
-    if (this.partName === null) return;
+    if (this.partLayer === null) return;
     this.parts.push({
-      name: this.partName,
+      layer: this.partLayer,
       start: this.partStart,
       count: this.indices.length - this.partStart,
     });
-    this.partName = null;
+    this.partLayer = null;
   }
 }

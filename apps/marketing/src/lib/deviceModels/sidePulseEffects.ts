@@ -4,10 +4,19 @@ export const SIDE_PULSE_LED_COUNT = 8;
 
 type RGB = readonly [number, number, number];
 
-const AMBER: RGB = [0xff, 0x3a, 0x00];
-const CYAN: RGB = [0x00, 0xe5, 0xff];
-const GREEN: RGB = [0x00, 0xff, 0x66];
-const TEAL: RGB = [0x00, 0x60, 0x60];
+/** Each light's own color, `0xrrggbb`. Idle's glow also takes Working's cyan for its middle. */
+export const SIDE_PULSE_COLORS: Readonly<Record<SidePulseLight, number>> = {
+  attention: 0xff3a00,
+  working: 0x00e5ff,
+  done: 0x00ff66,
+  idle: 0x006060,
+};
+
+const rgb = (color: number): RGB => [(color >> 16) & 255, (color >> 8) & 255, color & 255];
+const AMBER = rgb(SIDE_PULSE_COLORS.attention);
+const CYAN = rgb(SIDE_PULSE_COLORS.working);
+const GREEN = rgb(SIDE_PULSE_COLORS.done);
+const TEAL = rgb(SIDE_PULSE_COLORS.idle);
 
 // The firmware spends one 60 Hz tick on a line that has no duration, such as a bare `off`.
 const TICK_MS = 17;

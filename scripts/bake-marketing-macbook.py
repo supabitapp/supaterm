@@ -196,7 +196,7 @@ for prim, mesh, matrix, points in meshes:
             "uv": uv,
             "texture": None if uv is None or role == "grille" else occlusion[0],
             "material": material_ids[key],
-            "part": "decal-grille" if role == "grille" else "laptop",
+            "layer": "decal" if role == "grille" else "solid",
         }
     )
 
@@ -258,7 +258,7 @@ for slot, name in enumerate(textures):
 
 # The speaker grille tiles one small texture of holes, six to a side. The scene draws the holes
 # itself, so the grille's texture coordinates become hole counts, scaled to fit their 16 bits.
-grilles = [group for group in kept if group["part"] == "decal-grille"]
+grilles = [group for group in kept if group["layer"] == "decal"]
 grille_cells = None
 if grilles:
     origin = np.min([group["uv"].min(axis=0) for group in grilles], axis=0)
@@ -270,10 +270,10 @@ rows_out = []
 parts = []
 start = 0
 scale = max(np.abs(group["position"]).max() for group in kept) / 32767
-for part in ("laptop", "decal-grille"):
+for layer in ("solid", "decal"):
     count = 0
     for group in kept:
-        if group["part"] != part:
+        if group["layer"] != layer:
             continue
         n = len(group["position"])
         uv = np.full((n, 2), NO_UV, dtype=np.int64) if group["uv"] is None else np.round(group["uv"] * 65534).astype(np.int64)
@@ -290,7 +290,7 @@ for part in ("laptop", "decal-grille"):
         )
         count += n
     if count:
-        parts.append({"name": part, "start": start, "count": count})
+        parts.append({"layer": layer, "start": start, "count": count})
         start += count
 
 rows_out = np.concatenate(rows_out)

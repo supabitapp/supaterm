@@ -70,6 +70,9 @@ function decodeBakedMesh(
       : read(Uint16Array, header.indexCount),
   );
 
+  // A file cut short reads as zeros, which would draw nothing and still claim the stage.
+  if (offset !== buffer.byteLength) throw new Error("The mesh is not the size its header says");
+
   const vertices = new Float32Array(count * VERTEX_FLOATS);
   const kinds = header.materials.map(kindOf);
   for (let i = 0; i < count; i++) {

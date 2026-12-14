@@ -3,7 +3,6 @@ import meshUrl from "../../assets/models/macbook-pro-14.bin?url";
 import { fetchBakedMesh, type BakedHeader, type BakedMaterial } from "./bakedMesh";
 import { basis, linearChannel, translation } from "./math";
 import { MeshBuilder, fillet, mergeMeshes, polygon, roundedRect, type Material } from "./mesh";
-import { FLOOR_KIND, FLOOR_PART } from "./renderer";
 import {
   SIDE_PULSE_LED_COUNT,
   SIDE_PULSE_LIT_MS,
@@ -18,9 +17,9 @@ import type { DeviceModel } from "./stage";
 const CAP = { gap: 0.2, proud: 1.3 } as const;
 const LED = { first: 0.163, last: 0.837, depth: 0.3, reach: 1.5 } as const;
 
-const LAPTOP_KIND = 2;
-const GRILLE_KIND = 3;
-const CAP_KIND = 4;
+const LAPTOP_KIND = 0;
+const GRILLE_KIND = 1;
+const CAP_KIND = 2;
 const KINDS: Readonly<Record<BakedMaterial["role"], number>> = {
   solid: LAPTOP_KIND,
   screen: LAPTOP_KIND,
@@ -45,7 +44,7 @@ const TOUR_STOP_MS = 7000;
 
 const surfaceGlsl = (header: BakedHeader) => `
 void surface(int kind, vec3 p, inout Surface s) {
-  if (kind == ${FLOOR_KIND}) {
+  if (uFloor) {
     s.occlusion = smoothstep(-3.0, 15.0, p.z);
   } else if (kind == ${LAPTOP_KIND}) {
     if (vUv.x >= 0.0) s.occlusion = texture(uAtlas, vUv).r;
@@ -67,7 +66,7 @@ function buildFurniture(slot: BakedHeader["slot"]) {
   const builder = new MeshBuilder();
   const length = slot.length - 2 * CAP.gap;
   const height = slot.height - CAP.gap;
-  builder.part("cap");
+  builder.part();
   builder.transform = translation(0, slot.y, 0);
   builder.sweep(
     roundedRect(0, 0, length, height, height / 2, 10),
@@ -76,7 +75,7 @@ function buildFurniture(slot: BakedHeader["slot"]) {
     { top: { depth: -0.14 } },
   );
 
-  builder.part(FLOOR_PART);
+  builder.part("floor");
   builder.transform = basis([1, 0, 0], [0, 0, 1], [0, 1, 0]);
   builder.sweep(
     polygon([
@@ -133,6 +132,13 @@ export async function loadSidePulseModel(
   let now = 0;
   let touring = true;
 
+  const write = (out: Float32Array, fade: number) => {
+    for (let i = 0; i < current.length; i++) {
+      const leaving = fade > 0 ? linearChannel(fading[i]! / 255) * fade : 0;
+      out[i] = (linearChannel(current[i]! / 255) + leaving) * LED_POWER;
+    }
+  };
+
   const show = (next: SidePulseLight) => {
     if (next === light) return;
     previous = light;
@@ -167,25 +173,25 @@ export async function loadSidePulseModel(
       fovY: 0.4,
       swing: { yaw: 0.16, pitch: 0.06 },
     },
-    lights(timeMs, out) {
-      now = timeMs;
-      if (touring && timeMs - switchedAt >= TOUR_STOP_MS) {
+    advance(dt) {
+      now += dt * 1000;
+      if (touring && now - switchedAt >= TOUR_STOP_MS) {
         show(TOUR[(TOUR.indexOf(light) + 1) % TOUR.length]!);
       }
-      sidePulseFrame(light, timeMs - switchedAt + START_MS[light], current);
-      const fade = previous === null ? 0 : Math.max(0, 1 - (timeMs - switchedAt) / FADE_OUT_MS);
-      if (previous !== null && fade > 0) {
-        sidePulseFrame(previous, timeMs - previousSwitchedAt + START_MS[previous], fading);
-      } else {
-        previous = null;
-        fading.fill(0);
-      }
-      for (let i = 0; i < current.length; i++) {
-        const leaving = linearChannel(fading[i]! / 255) * fade;
-        out[i] = (linearChannel(current[i]! / 255) + leaving) * LED_POWER;
-      }
+      return false;
     },
-    stillMs: () => switchedAt + SIDE_PULSE_LIT_MS[light] - START_MS[light],
+    pose(out) {
+      sidePulseFrame(light, now - switchedAt + START_MS[light], current);
+      const fade = previous === null ? 0 : Math.max(0, 1 - (now - switchedAt) / FADE_OUT_MS);
+      if (previous !== null && fade > 0) {
+        sidePulseFrame(previous, now - previousSwitchedAt + START_MS[previous], fading);
+      }
+      write(out, fade);
+    },
+    stillPose(out) {
+      sidePulseFrame(light, SIDE_PULSE_LIT_MS[light], current);
+      write(out, 0);
+    },
     choose(next) {
       touring = false;
       show(next);
