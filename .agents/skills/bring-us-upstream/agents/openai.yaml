@@ -1,4 +1,4 @@
 interface:
   display_name: "Bring Us Upstream"
-  short_description: "Review upstream changes before porting"
-  default_prompt: "Use $bring-us-upstream to review the upstream diff and present the proposed ports and skips before implementation."
+  short_description: "Port the next upstream sweep"
+  default_prompt: "Use $bring-us-upstream to pin the next upstream sweep from sync.json, classify every commit, and propose it with at most five decisions."
