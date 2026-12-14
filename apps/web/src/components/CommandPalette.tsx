@@ -320,7 +320,11 @@ import { readIssueListPreferences } from "~/components/issue/issueListPreference
 import { IssueGlyph } from "~/components/issue/issuePresentation";
 import { useThreadRouteTarget } from "../hooks/useThreadRouteTarget";
 import { useChatPaneStore } from "../chatPanes/store";
-import { focusAdjacentPaneFromKeyboard } from "../chatPanes/actions";
+import {
+  canSplitFocusedPane,
+  focusAdjacentPaneFromKeyboard,
+  openThreadPickerBeside,
+} from "../chatPanes/actions";
 import { threadRecentUse } from "@supaterm/shared/paletteSearch";
 import { isImeComposing } from "~/lib/imeComposition";
 import { T, useGT, useMessages, msg, Var } from "gt-react";
@@ -356,6 +360,7 @@ function openIntentView(
       };
     case "search":
     case "change-workspace-folder":
+    case "open-beside":
     case undefined:
       return null;
   }
@@ -387,8 +392,6 @@ export function CommandPalette({ children }: { children: ReactNode }) {
             dispatchCommandPalette({ _tag: "BackToCommand" });
             return;
           }
-          // Dismissed without picking anything: a pending "open beside" request lapses too.
-          if (!open) useChatPaneStore.getState().cancelOpenToSide();
           setOpen(open);
         }}
       >
@@ -457,10 +460,7 @@ function CommandPaletteDialog(props: {
         composer.focusAtEnd();
         return false;
       }}
-      onBackdropPointerDown={() => {
-        useChatPaneStore.getState().cancelOpenToSide();
-        props.setOpen(false);
-      }}
+      onBackdropPointerDown={() => props.setOpen(false)}
     >
       <CommandPalettePopupMountMarker />
       {props.mode === "files" ? (
@@ -579,7 +579,16 @@ function OpenCommandPaletteDialog(props: {
   });
   const desktopLocalBootstraps = useDesktopLocalBootstraps();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
-  const settingsSearchItems = useCommandPaletteSettingsItems(deferredQuery.trim().length > 0);
+  const [openBesideEdge] = useState(() =>
+    props.openIntent?.kind === "open-beside" ? props.openIntent.edge : null,
+  );
+  const [splitFits] = useState(() => ({
+    right: canSplitFocusedPane("right"),
+    bottom: canSplitFocusedPane("bottom"),
+  }));
+  const settingsSearchItems = useCommandPaletteSettingsItems(
+    openBesideEdge === null && deferredQuery.trim().length > 0,
+  );
   const { activeDraftThread, activeThread, defaultProjectRef, handleNewThread } =
     useHandleNewThread();
   const activeThreadRef = useActiveThreadRef(activeThread);
@@ -1619,7 +1628,7 @@ function OpenCommandPaletteDialog(props: {
     if (defaultOption) startNewProject(defaultOption.environmentId, null);
   };
 
-  const actionItems: Array<CommandPaletteActionItem | CommandPaletteSubmenuItem> = [];
+  const newThreadActions: Array<CommandPaletteActionItem | CommandPaletteSubmenuItem> = [];
 
   if (projects.length > 0) {
     const activeProjectTitle =
@@ -1628,7 +1637,7 @@ function OpenCommandPaletteDialog(props: {
       null;
 
     if (activeProjectTitle) {
-      actionItems.push({
+      newThreadActions.push({
         kind: "action",
         value: "action:new-thread",
         searchTerms: ["new thread", "chat", "create", "draft"],
@@ -1654,7 +1663,7 @@ function OpenCommandPaletteDialog(props: {
       });
     }
 
-    actionItems.push({
+    newThreadActions.push({
       kind: "submenu",
       value: "action:new-thread-in",
       searchTerms: ["new thread", "project", "pick", "choose", "select"],
@@ -1667,7 +1676,7 @@ function OpenCommandPaletteDialog(props: {
   }
 
   if (scratchTargetEnvironmentId !== null) {
-    actionItems.push({
+    newThreadActions.push({
       kind: "action",
       value: "action:new-thread-without-project",
       searchTerms: ["new thread", "no project", "without project", "none", "chat"],
@@ -1677,6 +1686,8 @@ function OpenCommandPaletteDialog(props: {
       run: () => startScratchThread(scratchTargetEnvironmentId),
     });
   }
+
+  const actionItems = [...newThreadActions];
 
   if (paletteRouteTarget !== null && composerHandleRef !== null) {
     actionItems.push({
@@ -1725,32 +1736,33 @@ function OpenCommandPaletteDialog(props: {
     });
   }
 
-  if (paletteRouteTarget) {
-    const openBeside = (edge: "right" | "bottom") => async () => {
-      useChatPaneStore.getState().requestOpenToSide(edge);
-    };
-    actionItems.push(
-      {
-        kind: "action",
-        value: "action:pane-split-right",
-        title: gt`Open a thread on the right`,
-        searchTerms: ["split", "side by side", "pane", "right", "beside"],
-        icon: <ColumnsIcon className={ITEM_ICON_CLASS} />,
-        shortcutCommand: "pane.splitRight",
-        keepOpen: true,
-        run: openBeside("right"),
+  if (paletteRouteTarget && splitFits.right) {
+    actionItems.push({
+      kind: "action",
+      value: "action:pane-split-right",
+      title: gt`Open a thread on the right`,
+      searchTerms: ["split", "side by side", "pane", "right", "beside"],
+      icon: <ColumnsIcon className={ITEM_ICON_CLASS} />,
+      shortcutCommand: "pane.splitRight",
+      keepOpen: true,
+      run: async () => {
+        openThreadPickerBeside("right");
       },
-      {
-        kind: "action",
-        value: "action:pane-split-down",
-        title: gt`Open a thread below`,
-        searchTerms: ["split", "pane", "down", "below", "stack"],
-        icon: <RowsIcon className={ITEM_ICON_CLASS} />,
-        shortcutCommand: "pane.splitDown",
-        keepOpen: true,
-        run: openBeside("bottom"),
+    });
+  }
+  if (paletteRouteTarget && splitFits.bottom) {
+    actionItems.push({
+      kind: "action",
+      value: "action:pane-split-down",
+      title: gt`Open a thread below`,
+      searchTerms: ["split", "pane", "down", "below", "stack"],
+      icon: <RowsIcon className={ITEM_ICON_CLASS} />,
+      shortcutCommand: "pane.splitDown",
+      keepOpen: true,
+      run: async () => {
+        openThreadPickerBeside("bottom");
       },
-    );
+    });
   }
 
   if (paneSplit) {
@@ -2299,7 +2311,8 @@ function OpenCommandPaletteDialog(props: {
     });
   }
 
-  const rootGroups = buildRootGroups({ actionItems, recentThreadItems }, messages);
+  const rootActionItems = openBesideEdge === null ? actionItems : newThreadActions;
+  const rootGroups = buildRootGroups({ actionItems: rootActionItems, recentThreadItems }, messages);
   const sourceSelectionViewValue =
     addProjectEnvironmentId === null ? null : `sources:${addProjectEnvironmentId}`;
   const activeGroups =
@@ -2341,7 +2354,7 @@ function OpenCommandPaletteDialog(props: {
       ? {
           allOptions: {
             rootGroups,
-            nestedItems: buildNestedSearchItems(actionItems, deferredQuery),
+            nestedItems: buildNestedSearchItems(rootActionItems, deferredQuery),
           },
         }
       : {}),
@@ -3118,12 +3131,19 @@ function OpenCommandPaletteDialog(props: {
   const autoHighlightsFirstRow =
     !isBrowsing && !isRemoteProjectCloneFlow && newProjectFlow === null;
 
+  const pickingOpenBeside = openBesideEdge !== null && paletteMode === "root";
+  const openBesidePlaceholder = !pickingOpenBeside
+    ? null
+    : openBesideEdge === "right"
+      ? gt`Open a thread on the right...`
+      : gt`Open a thread below...`;
   const inputPlaceholder =
     workspaceFolder !== null
       ? gt`Choose a workspace folder`
       : newProjectFlow !== null
         ? gt`Project name`
         : (remoteProjectInputPlaceholder(addProjectCloneFlow, messages) ??
+          openBesidePlaceholder ??
           getCommandPaletteInputPlaceholder(paletteMode, messages));
   const isSubmenu = paletteMode === "submenu" || paletteMode === "submenu-browse";
   const hasHighlightedBrowseItem = highlightedItemValue?.startsWith("browse:") ?? false;
@@ -3444,6 +3464,10 @@ function OpenCommandPaletteDialog(props: {
       setOpen(false);
     }
 
+    // The split picker arms the pane store only as a row runs, so nothing stays armed while it is merely open.
+    if (openBesideEdge !== null && !item.keepOpen) {
+      useChatPaneStore.getState().requestOpenToSide(openBesideEdge);
+    }
     const openToSide = useChatPaneStore.getState().openToSide;
     void item
       .run()
@@ -3776,7 +3800,9 @@ function OpenCommandPaletteDialog(props: {
             }
           : isBrowsing
             ? { startAddon: workspaceFolder === null ? <FolderPlusIcon /> : <FolderIcon /> }
-            : {}),
+            : pickingOpenBeside
+              ? { startAddon: openBesideEdge === "right" ? <ColumnsIcon /> : <RowsIcon /> }
+              : {}),
         onKeyDown: handleKeyDown,
       }}
       mode="none"

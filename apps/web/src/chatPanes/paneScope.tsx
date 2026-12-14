@@ -16,6 +16,9 @@ export interface PaneScope {
   readonly narrow: boolean;
   /** The workspace is too small for the split, so only this, the focused pane, shows. */
   readonly collapsed: boolean;
+  /** Whether another pane fits on that side; false at the pane limit or without room. */
+  readonly canSplitRight: boolean;
+  readonly canSplitDown: boolean;
   /**
    * The pane's element while split, so overlays like the right panel sheet stay inside it.
    * Portals wait on `null` until it mounts; `undefined` outside a split portals into the page.

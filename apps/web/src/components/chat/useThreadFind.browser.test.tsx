@@ -789,6 +789,8 @@ const paneScope = (paneId: string) => ({
   layoutVersion: paneId,
   narrow: false,
   collapsed: false,
+  canSplitRight: true,
+  canSplitDown: true,
   element: null,
 });
 const threadPath = (environmentId: EnvironmentId) =>

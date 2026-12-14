@@ -3,9 +3,8 @@ import type { EnvironmentId, ThreadId } from "@supaterm/contracts";
 import { useEffect } from "react";
 import { usePaneThreadNavigation, usePaneScope } from "../../chatPanes/paneScope";
 import { useChatPaneStore } from "../../chatPanes/store";
+import { ChatPaneCloseButton } from "../chatPanes/ChatPaneActions";
 import { ChatPaneHeaderControls } from "../chatPanes/ChatPaneHeaderControls";
-import { Button } from "../ui/button";
-import { XIcon } from "@supaterm/icons";
 import { useGT } from "gt-react";
 
 import { isElectron } from "~/env";
@@ -68,14 +67,9 @@ export function LinkedThreadPage(props: {
             </WorkspaceBreadcrumbItem>
           </WorkspaceBreadcrumb>
           {split && pane ? (
-            <Button
-              size="icon-sm"
-              variant="ghost"
-              aria-label={gt`Close pane`}
-              onClick={() => useChatPaneStore.getState().close(pane.paneId)}
-            >
-              <XIcon />
-            </Button>
+            <div className="ml-auto flex">
+              <ChatPaneCloseButton paneId={pane.paneId} shortcut={null} />
+            </div>
           ) : null}
         </WorkspacePageHeader>
       )}

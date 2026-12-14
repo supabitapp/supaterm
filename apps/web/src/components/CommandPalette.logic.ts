@@ -17,6 +17,7 @@ import {
   filterSearchableThreads,
   threadSearchSubject,
 } from "@supaterm/client-runtime/state/thread-search";
+import type { PaneSplitEdge } from "../chatPanes/layout";
 import type { CommandPaletteLinkedThreads } from "../commandPaletteBus";
 import type { DraftId } from "../composerDraftStore";
 import {
@@ -92,6 +93,8 @@ export interface WorkspaceFolderPickerTarget {
 export type CommandPaletteOpenIntent =
   | { readonly kind: "new-thread-in" | "change-theme" }
   | { readonly kind: "change-workspace-folder"; readonly target: WorkspaceFolderPickerTarget }
+  /** Picks the thread for a new pane on that side of the focused one. */
+  | { readonly kind: "open-beside"; readonly edge: PaneSplitEdge }
   | {
       readonly kind: "add-project";
       /** The draft a project is being picked for; one with user content moves to it. */
@@ -126,6 +129,7 @@ export type CommandPaletteUiAction =
   | { readonly _tag: "OpenNewThreadIn" }
   | { readonly _tag: "OpenWorkspaceFolder"; readonly target: WorkspaceFolderPickerTarget }
   | { readonly _tag: "OpenChangeTheme" }
+  | { readonly _tag: "OpenBeside"; readonly edge: PaneSplitEdge }
   | {
       readonly _tag: "OpenChildSearch";
       readonly mode: "files" | "content";
@@ -191,6 +195,8 @@ export function reduceCommandPaletteUiState(
       return openWithIntent({ kind: "change-workspace-folder", target: action.target });
     case "OpenNewThreadIn":
       return openWithIntent({ kind: "new-thread-in" });
+    case "OpenBeside":
+      return openWithIntent({ kind: "open-beside", edge: action.edge });
     case "OpenChangeTheme":
       return openWithIntent({ kind: "change-theme" });
   }

@@ -1,4 +1,5 @@
 import {
+  ColumnsIcon,
   PanelRightIcon,
   SquareMenuIcon,
   SquareTerminalIcon,
@@ -13,6 +14,7 @@ import { useOwnerWindow } from "~/lib/ownerWindow";
 import { requestWorkspaceContentFocus } from "~/lib/workspaceFocus";
 
 import type { ThreadPanelPresentation } from "../../rightPanelLayout";
+import { Button } from "../ui/button";
 import { PopoverCreateHandle, PopoverTrigger } from "../ui/popover";
 import { useMobileSidebarSheetMounted } from "../ui/sidebar";
 import { Toggle } from "../ui/toggle";
@@ -45,6 +47,9 @@ export interface PanelLayoutControlsProps {
   onToggleTerminal: () => void;
   onToggleThreadPanel: () => void;
   onToggleRightPanel: () => void;
+  /** Opens the picker for a thread beside this one; omitted where another pane cannot fit. */
+  onSplitRight?: (() => void) | undefined;
+  splitShortcutLabel?: string | null;
 }
 
 export const PanelLayoutControls = memo(function PanelLayoutControls({
@@ -67,6 +72,8 @@ export const PanelLayoutControls = memo(function PanelLayoutControls({
   onToggleTerminal,
   onToggleThreadPanel,
   onToggleRightPanel,
+  onSplitRight,
+  splitShortcutLabel = null,
 }: PanelLayoutControlsProps) {
   const gt = useGT();
   const ownerDocument = useOwnerWindow().document;
@@ -117,6 +124,26 @@ export const PanelLayoutControls = memo(function PanelLayoutControls({
       className="flex h-full shrink-0 items-center gap-1 [-webkit-app-region:no-drag]"
       data-panel-layout-controls
     >
+      {onSplitRight ? (
+        <SharedTooltipTrigger
+          render={
+            <Button
+              aria-label={gt`Split right`}
+              size="icon-sm"
+              variant="ghost"
+              onClick={onSplitRight}
+            />
+          }
+          label={
+            <TooltipShortcutLabel shortcut={splitShortcutLabel}>
+              {gt`Split right`}
+            </TooltipShortcutLabel>
+          }
+          side="bottom"
+        >
+          <ColumnsIcon className="size-4 opacity-80" />
+        </SharedTooltipTrigger>
+      ) : null}
       {showThreadPanelControl ? threadPanelControl : null}
       {showTerminalControl ? (
         <SharedTooltipTrigger

@@ -3,12 +3,14 @@ import {
   EllipsisIcon,
   PanelRightIcon,
   RowsIcon,
+  SquareIcon,
   SquareMenuIcon,
   SquareTerminalIcon,
   XIcon,
 } from "@supaterm/icons";
 
 import { openThreadPickerBeside } from "../../chatPanes/actions";
+import { usePaneScope } from "../../chatPanes/paneScope";
 import { useChatPaneStore } from "../../chatPanes/store";
 import { useShortcutLabel } from "../../hooks/useShortcutLabel";
 import type { PanelLayoutControlsProps } from "../chat/PanelLayoutControls";
@@ -17,7 +19,38 @@ import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuShortcut, MenuTrigger } f
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { T, useGT } from "gt-react";
 
-export function ChatPaneActionsMenu({
+export function ChatPaneCloseButton({
+  paneId,
+  shortcut,
+}: {
+  readonly paneId: string;
+  /** The key that closes this pane, where one reaches it. */
+  readonly shortcut: string | null;
+}) {
+  const gt = useGT();
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            aria-label={gt`Close pane`}
+            size="icon-sm"
+            variant="ghost"
+            onClick={() => useChatPaneStore.getState().close(paneId)}
+          />
+        }
+      >
+        <XIcon className="size-4 opacity-80" />
+      </TooltipTrigger>
+      <TooltipPopup side="bottom" shortcut={shortcut}>
+        <T>Close pane</T>
+      </TooltipPopup>
+    </Tooltip>
+  );
+}
+
+/** A split pane's header actions: the panel toggles fold into a menu so close stays one click. */
+export function ChatPaneActions({
   paneId,
   paneClosable,
   showThreadPanelControl = true,
@@ -33,15 +66,21 @@ export function ChatPaneActionsMenu({
   onToggleTerminal,
   onToggleThreadPanel,
   onToggleRightPanel,
-}: PanelLayoutControlsProps & { readonly paneId: string; readonly paneClosable: boolean }) {
+}: PanelLayoutControlsProps & {
+  readonly paneId: string;
+  /** Whether the close shortcut reaches this pane. */
+  readonly paneClosable: boolean;
+}) {
   const gt = useGT();
+  const scope = usePaneScope();
   const splitRightShortcut = useShortcutLabel("pane.splitRight");
   const splitDownShortcut = useShortcutLabel("pane.splitDown");
   const closeShortcut = useShortcutLabel("pane.close", { context: { paneClosable } });
+  const closeOthersShortcut = useShortcutLabel("pane.closeOthers");
   const attention = showThreadPanelControl && threadPanelHasAttention;
   return (
     <div
-      className="flex h-full shrink-0 items-center [-webkit-app-region:no-drag]"
+      className="flex h-full shrink-0 items-center gap-0.5 [-webkit-app-region:no-drag]"
       data-panel-layout-controls
     >
       <Menu>
@@ -58,7 +97,7 @@ export function ChatPaneActionsMenu({
                   />
                 }
               >
-                <EllipsisIcon className="size-4" />
+                <EllipsisIcon className="size-4 opacity-80" />
                 {attention ? (
                   <span
                     aria-hidden
@@ -73,20 +112,21 @@ export function ChatPaneActionsMenu({
           </TooltipPopup>
         </Tooltip>
         <MenuPopup align="end" side="bottom">
-          <MenuItem onClick={() => openThreadPickerBeside("right")}>
+          <MenuItem
+            disabled={scope?.canSplitRight === false}
+            onClick={() => openThreadPickerBeside("right")}
+          >
             <ColumnsIcon />
             <T>Split right</T>
             {splitRightShortcut ? <MenuShortcut>{splitRightShortcut}</MenuShortcut> : null}
           </MenuItem>
-          <MenuItem onClick={() => openThreadPickerBeside("bottom")}>
+          <MenuItem
+            disabled={scope?.canSplitDown === false}
+            onClick={() => openThreadPickerBeside("bottom")}
+          >
             <RowsIcon />
             <T>Split down</T>
             {splitDownShortcut ? <MenuShortcut>{splitDownShortcut}</MenuShortcut> : null}
-          </MenuItem>
-          <MenuItem onClick={() => useChatPaneStore.getState().close(paneId)}>
-            <XIcon />
-            <T>Close pane</T>
-            {closeShortcut ? <MenuShortcut>{closeShortcut}</MenuShortcut> : null}
           </MenuItem>
           <MenuSeparator />
           {showThreadPanelControl ? (
@@ -115,8 +155,21 @@ export function ChatPaneActionsMenu({
               <MenuShortcut>{rightPanelShortcutLabel}</MenuShortcut>
             ) : null}
           </MenuItem>
+          <MenuSeparator />
+          <MenuItem onClick={() => useChatPaneStore.getState().closeOthers(paneId)}>
+            <SquareIcon />
+            <T>Close other panes</T>
+            {closeOthersShortcut ? <MenuShortcut>{closeOthersShortcut}</MenuShortcut> : null}
+          </MenuItem>
+          <MenuItem onClick={() => useChatPaneStore.getState().close(paneId)}>
+            <XIcon />
+            <T>Close pane</T>
+            {closeShortcut ? <MenuShortcut>{closeShortcut}</MenuShortcut> : null}
+          </MenuItem>
         </MenuPopup>
       </Menu>
+      {/* Beside the right panel's own controls, a close button would read as closing the panel. */}
+      {rightPanelOpen ? null : <ChatPaneCloseButton paneId={paneId} shortcut={closeShortcut} />}
     </div>
   );
 }
