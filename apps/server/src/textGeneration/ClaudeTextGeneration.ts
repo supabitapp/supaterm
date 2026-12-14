@@ -310,6 +310,7 @@ export const makeClaudeTextGeneration = Effect.fn("makeClaudeTextGeneration")(fu
       .makeTempFileScoped({ prefix: "supaterm-claude-settings-", suffix: ".json" })
       .pipe(
         Effect.tap((filePath) => fileSystem.writeFileString(filePath, settingsJson)),
+        Effect.map((filePath) => path.resolve(filePath)),
         Effect.mapError((cause) =>
           normalizeCliError("claude", operation, cause, "Failed to write Claude CLI settings"),
         ),
