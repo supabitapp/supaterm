@@ -145,10 +145,6 @@ export const layer = HttpApiBuilder.group(
 
     const loadThreadSnapshot = Effect.fn("http.orchestration.loadThreadSnapshot")(function* (
       threadId: Parameters<typeof threadManagement.getThreadSnapshot>[0],
-      failureReason:
-        | "orchestration_thread_snapshot_failed"
-        | "orchestration_thread_bounded_snapshot_failed"
-        | "orchestration_thread_history_failed",
     ) {
       return yield* threadManagement.getThreadSnapshot(threadId).pipe(
         Effect.map((snapshot) => ({
@@ -160,7 +156,7 @@ export const layer = HttpApiBuilder.group(
             if (isThreadNotFound(error)) {
               return yield* failEnvironmentNotFound("thread_not_found");
             }
-            return yield* failEnvironmentInternal(failureReason, error);
+            return yield* failEnvironmentInternal("orchestration_thread_snapshot_failed", error);
           }),
         ),
       );
@@ -200,7 +196,10 @@ export const layer = HttpApiBuilder.group(
                 if (isThreadNotFound(error)) {
                   return yield* failEnvironmentNotFound("thread_not_found");
                 }
-                return yield* failEnvironmentInternal("orchestration_thread_history_failed", error);
+                return yield* failEnvironmentInternal(
+                  "orchestration_thread_bounded_snapshot_failed",
+                  error,
+                );
               }),
             ),
           );
@@ -225,10 +224,7 @@ export const layer = HttpApiBuilder.group(
         Effect.fn("environment.orchestration.threadSnapshot")(function* (args) {
           yield* annotateEnvironmentRequest(args.endpoint.identifier);
           yield* requireEnvironmentScope(AuthOrchestrationReadScope);
-          const body = yield* loadThreadSnapshot(
-            args.params.threadId,
-            "orchestration_thread_snapshot_failed",
-          ).pipe(
+          const body = yield* loadThreadSnapshot(args.params.threadId).pipe(
             Effect.flatMap((snapshot) =>
               encodeThreadSnapshotBody({
                 snapshotSequence: snapshot.snapshotSequence,
