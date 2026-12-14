@@ -6,6 +6,9 @@ import {
   EventId,
   MessageId,
   MilestoneId,
+  NodeId,
+  RuntimeRequestId,
+  TurnItemId,
   type OrchestrationV2DomainEvent,
   ProjectId,
   ProviderInstanceId,
@@ -32,7 +35,7 @@ import * as TestClock from "effect/testing/TestClock";
 import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import { type LiveRow, sealActivity } from "./delivery.ts";
-import { isUrgentActivity } from "./liveUpdates.ts";
+import { type LiveDelivery, planLive } from "./liveUpdates.ts";
 import { layerFromEvents, MobilePush } from "./MobilePush.ts";
 import { makeRegistrations, type Registration } from "./registrations.ts";
 
@@ -454,6 +457,7 @@ it.effect.each([
           yield* TestClock.adjust("6 minutes");
           assert.isUndefined((yield* latestActivity).urgent);
           yield* TestClock.adjust("9 minutes");
+          yield* TestClock.adjust("6 seconds");
           assert.strictEqual((yield* latestActivity).kind, "end");
         }
       }).pipe(
@@ -468,28 +472,96 @@ it.effect.each([
     }),
 );
 
-it("prioritizes new requests and recent results across all rows according to phone preferences", () => {
-  const card = (status: LiveRow["status"]) => ({
-    kind: "update" as const,
+it("sends a new request at once but spaces routine changes and confirms an empty card", () => {
+  const row = (status: LiveRow["status"]) => ({
     threadId: "first",
     project: "App",
     thread: "First",
+    status,
+    at: 0,
+  });
+  const card = (status: LiveRow["status"], thread = "First") => ({
+    kind: "update" as const,
+    ...row(status),
+    thread,
     model: "model",
     run: "run",
-    status: "approval" as const,
     working: Number(status === "working"),
-    waiting: status === "approval" || status === "user_input" ? 2 : 1,
-    others: [{ threadId: "second", project: "App", thread: "Second", status }],
+    waiting: Number(status === "approval"),
+    others: [],
   });
-  const working = card("working");
-  const fresh = new Set(["second"]);
-  assert.isFalse(isUrgentActivity(undefined, card("approval"), false, fresh));
-  assert.isTrue(isUrgentActivity(working, card("approval"), true, fresh));
-  assert.isTrue(isUrgentActivity(working, card("user_input"), true, fresh));
-  assert.isFalse(isUrgentActivity(card("approval"), card("user_input"), false, fresh));
-  assert.isTrue(isUrgentActivity(working, card("failed"), true, fresh));
-  assert.isFalse(isUrgentActivity(working, card("completed"), true, fresh));
-  assert.isFalse(isUrgentActivity(working, card("failed"), false, new Set()));
+  const accepted = (snapshot: ReturnType<typeof card>, ids: string[] = []): LiveDelivery => ({
+    _tag: "Accepted",
+    accepted: { snapshot, identities: new Set(ids) },
+    sentAt: 0,
+  });
+  const none = new Set<string>();
+  const ask = new Set(["wait|first|request"]);
+  assert.deepStrictEqual(planLive(undefined, card("working"), none, undefined, 0), {
+    _tag: "Send",
+    urgent: false,
+  });
+  assert.deepStrictEqual(planLive(accepted(card("working")), card("working"), none, undefined, 1), {
+    _tag: "Wait",
+    until: 300_000,
+  });
+  assert.deepStrictEqual(planLive(accepted(card("working")), card("approval"), ask, undefined, 1), {
+    _tag: "Send",
+    urgent: true,
+  });
+  assert.deepStrictEqual(
+    planLive(accepted(card("approval"), [...ask]), card("approval"), ask, undefined, 1)._tag,
+    "Wait",
+  );
+  assert.deepStrictEqual(planLive(accepted(card("working")), card("failed"), none, undefined, 1), {
+    _tag: "Wait",
+    until: 5_000,
+  });
+  assert.deepStrictEqual(
+    planLive(accepted(card("working")), card("working", "Renamed"), none, undefined, 6_000),
+    { _tag: "Wait", until: 15_000 },
+  );
+  const backoff: LiveDelivery = {
+    _tag: "Backoff",
+    accepted: null,
+    attempted: card("working"),
+    retryAt: 60_000,
+    delay: 60_000,
+    sentAt: 0,
+  };
+  assert.deepStrictEqual(planLive(backoff, card("working"), none, undefined, 1), {
+    _tag: "Wait",
+    until: 60_000,
+  });
+  assert.deepStrictEqual(planLive(backoff, card("approval"), ask, undefined, 1), {
+    _tag: "Send",
+    urgent: true,
+  });
+  const limited: LiveDelivery = {
+    _tag: "RateLimited",
+    accepted: null,
+    retryAt: 30_000,
+    delay: 30_000,
+    sentAt: 0,
+  };
+  assert.deepStrictEqual(planLive(limited, card("approval"), ask, undefined, 1), {
+    _tag: "Wait",
+    until: 30_000,
+  });
+  assert.deepStrictEqual(
+    planLive(accepted(card("working")), { kind: "end" }, none, 10_000, 12_000),
+    {
+      _tag: "Wait",
+      until: 15_000,
+    },
+  );
+  assert.deepStrictEqual(
+    planLive(accepted(card("working")), { kind: "end" }, none, 10_000, 15_000),
+    {
+      _tag: "Send",
+      urgent: false,
+    },
+  );
 });
 
 it("bounds multi-thread activity without truncating the primary request or expiring active work early", async () => {
@@ -500,7 +572,13 @@ it("bounds multi-thread activity without truncating the primary request or expir
   );
   const channel = "b".repeat(43);
   const title = "🔒".repeat(80);
-  const row = { threadId: "first", project: title, thread: title, status: "approval" } as const;
+  const row = {
+    threadId: "first",
+    project: title,
+    thread: title,
+    status: "approval",
+    at: 1000,
+  } as const;
   const snapshot = {
     ...row,
     kind: "update",
@@ -605,4 +683,367 @@ it.effect("preserves corrupt push data and lets phones renew without losing vali
       assert.strictEqual((yield* restarted.all).size, 0);
     }
   }).pipe(Effect.provide(registrationLayer)),
+);
+
+type Scene = {
+  readonly publish: (
+    event: OrchestrationV2DomainEvent,
+  ) => Effect.Effect<void, ProjectionStore.ProjectionStoreV2Error>;
+  readonly thread: (
+    key: string,
+    lineage?: { parent: ThreadId; creationSource: "mcp" | "provider"; sideChat?: boolean },
+  ) => Effect.Effect<ThreadId, ProjectionStore.ProjectionStoreV2Error>;
+  readonly run: (
+    threadId: ThreadId,
+    key: string,
+    status: "running" | "completed" | "failed",
+    started?: boolean,
+  ) => Effect.Effect<void, ProjectionStore.ProjectionStoreV2Error>;
+  readonly done: (
+    threadId: ThreadId,
+  ) => Effect.Effect<void, ProjectionStore.ProjectionStoreV2Error>;
+};
+
+const scene = Effect.gen(function* () {
+  const events = yield* PubSub.unbounded<OrchestrationV2DomainEvent>();
+  const projects = yield* ProjectStore.ProjectStoreV2;
+  const store = yield* ProjectionStore.ProjectionStoreV2;
+  const at = DateTime.formatIso(yield* DateTime.now);
+  const projectId = ProjectId.make("project:scene");
+  yield* projects.apply({
+    type: "project.created",
+    aggregateKind: "project",
+    aggregateId: projectId,
+    sequence: 1,
+    eventId: EventId.make("project:scene"),
+    occurredAt: at,
+    commandId: null,
+    causationEventId: null,
+    correlationId: null,
+    metadata: {},
+    payload: {
+      projectId,
+      title: "App",
+      workspaceRoot: "/app",
+      defaultModelSelection: null,
+      scripts: [],
+      createdAt: at,
+      updatedAt: at,
+    },
+  });
+  const providerInstanceId = ProviderInstanceId.make("codex");
+  const modelSelection = { instanceId: providerInstanceId, model: "test" };
+  const created = new Map<
+    ThreadId,
+    Extract<OrchestrationV2DomainEvent, { type: "thread.created" }>["payload"]
+  >();
+  const publish: Scene["publish"] = (event) =>
+    store.apply(event).pipe(Effect.andThen(PubSub.publish(events, event)), Effect.asVoid);
+  const thread: Scene["thread"] = (key, lineage) =>
+    Effect.gen(function* () {
+      const threadId = ThreadId.make(`thread:${key}`);
+      const now = yield* DateTime.now;
+      const payload = {
+        id: threadId,
+        projectId,
+        createdBy: lineage ? ("agent" as const) : ("user" as const),
+        creationSource: lineage?.creationSource ?? ("web" as const),
+        title: key,
+        providerInstanceId,
+        modelSelection,
+        runtimeMode: "full-access" as const,
+        interactionMode: "default" as const,
+        branch: null,
+        worktreePath: null,
+        activeProviderThreadId: null,
+        lineage: lineage
+          ? {
+              rootThreadId: lineage.parent,
+              parentThreadId: lineage.parent,
+              relationshipToParent: lineage.sideChat ? null : ("subagent" as const),
+              ...(lineage.sideChat ? { sideChat: true } : {}),
+            }
+          : { rootThreadId: threadId, parentThreadId: null, relationshipToParent: null },
+        forkedFrom: null,
+        createdAt: now,
+        updatedAt: now,
+        archivedAt: null,
+        doneOverride: null,
+        doneAt: null,
+        lastVisitedAt: null,
+        deletedAt: null,
+      };
+      created.set(threadId, payload);
+      yield* publish({
+        type: "thread.created",
+        id: EventId.make(`create:${key}`),
+        threadId,
+        occurredAt: now,
+        payload,
+      });
+      return threadId;
+    });
+  const run: Scene["run"] = (threadId, key, status, started = true) =>
+    Effect.gen(function* () {
+      const now = yield* DateTime.now;
+      const runId = RunId.make(`run:${key}`);
+      yield* publish({
+        type: status === "running" ? "run.created" : "run.updated",
+        id: EventId.make(`run:${key}:${status}`),
+        threadId,
+        runId,
+        occurredAt: now,
+        payload: {
+          id: runId,
+          threadId,
+          ordinal: 1,
+          providerInstanceId,
+          modelSelection,
+          providerThreadId: null,
+          userMessageId: MessageId.make(`message:${key}`),
+          rootNodeId: null,
+          activeAttemptId: null,
+          status,
+          requestedAt: now,
+          startedAt: started ? now : null,
+          completedAt: status === "running" ? null : now,
+          checkpointId: null,
+          contextHandoffId: null,
+        },
+      });
+    });
+  const done: Scene["done"] = (threadId) =>
+    Effect.gen(function* () {
+      const now = yield* DateTime.now;
+      yield* publish({
+        type: "thread.marked-done",
+        id: EventId.make(`done:${threadId}`),
+        threadId,
+        occurredAt: now,
+        payload: { ...created.get(threadId)!, doneOverride: "done", doneAt: now, updatedAt: now },
+      });
+    });
+  return { events, scene: { publish, thread, run, done } satisfies Scene };
+});
+
+it.effect.each([
+  { name: "a link card on a phone without a Live Activity", alerts: ["user_input"] },
+  { name: "a workspace setup failure", alerts: ["failed"] },
+  { name: "a coordinator-answerable subagent question", alerts: [] },
+  { name: "a subagent failure", alerts: [] },
+  { name: "Done set while a completion is confirming", alerts: ["completed"] },
+  { name: "two failures at once on a current phone", alerts: ["batch"] },
+] as const)("alerts once for $name", ({ name }) =>
+  Effect.gen(function* () {
+    const { events, scene: s } = yield* scene;
+    const sent: Request[] = [];
+    yield* Effect.gen(function* () {
+      const service = yield* MobilePush;
+      const { sessionId } = yield* (yield* SessionStore.SessionStore).issue({
+        subject: "paired mobile",
+      });
+      const phone = new Uint8Array(32).fill(4);
+      const installation = "ef".repeat(32);
+      const enabled = yield* service.configure(sessionId, {
+        action: "enable",
+        publicKey: pushPublicKey(phone),
+        gateway: "preview",
+        installation,
+        clientRevision: 2,
+      });
+      assert.strictEqual(enabled.clientRevision, 2);
+      const keys = pushKeys(phone, enabled.publicKey, installation);
+      const parent = yield* s.thread("parent");
+      yield* s.run(parent, "parent", "running");
+      if (name === "a link card on a phone without a Live Activity") {
+        const now = yield* DateTime.now;
+        yield* s.publish({
+          id: EventId.make("link"),
+          type: "turn-item.updated",
+          threadId: parent,
+          occurredAt: now,
+          payload: {
+            id: TurnItemId.make("item:link"),
+            threadId: parent,
+            runId: null,
+            nodeId: NodeId.make("node:link"),
+            providerThreadId: null,
+            providerTurnId: null,
+            nativeItemRef: null,
+            parentItemId: null,
+            ordinal: 0,
+            type: "link_request",
+            reason: "Pair a machine",
+            linkStatus: "pending",
+            status: "waiting",
+            title: "Link",
+            startedAt: now,
+            completedAt: null,
+            updatedAt: now,
+          },
+        });
+      }
+      if (name === "a workspace setup failure") yield* s.run(parent, "parent", "failed", false);
+      if (name === "a coordinator-answerable subagent question") {
+        const child = yield* s.thread("child", { parent, creationSource: "mcp" });
+        yield* s.run(child, "child", "running");
+        const now = yield* DateTime.now;
+        const nodeId = NodeId.make("node:child");
+        yield* s.publish({
+          id: EventId.make("child-question"),
+          type: "runtime-request.updated",
+          threadId: child,
+          nodeId,
+          occurredAt: now,
+          payload: {
+            id: RuntimeRequestId.make("request:child"),
+            nodeId,
+            providerTurnId: null,
+            nativeRequestRef: null,
+            kind: "user_input",
+            status: "pending",
+            responseCapability: { type: "message" },
+            createdAt: now,
+            resolvedAt: null,
+          },
+        });
+      }
+      if (name === "a subagent failure") {
+        const child = yield* s.thread("child", { parent, creationSource: "mcp" });
+        yield* s.run(child, "child", "running");
+        yield* TestClock.adjust("2 seconds");
+        yield* s.run(child, "child", "failed");
+      }
+      if (name === "Done set while a completion is confirming") {
+        yield* TestClock.adjust("2 seconds");
+        yield* s.run(parent, "parent", "completed");
+        yield* TestClock.adjust("2 seconds");
+        yield* s.done(parent);
+      }
+      if (name === "two failures at once on a current phone") {
+        const other = yield* s.thread("other");
+        yield* s.run(other, "other", "running");
+        yield* TestClock.adjust("2 seconds");
+        yield* s.run(parent, "parent", "failed");
+        yield* s.run(other, "other", "failed");
+      }
+      yield* TestClock.adjust("30 seconds");
+      return yield* Effect.forEach(
+        sent.flatMap((request) => (request.url.endsWith("/send") ? [request] : [])),
+        (request) =>
+          Effect.promise(async () => (await decrypt(keys, await request.clone().json())).kind),
+      );
+    }).pipe(
+      Effect.tap((kinds) =>
+        Effect.sync(() => {
+          const expected = {
+            "a link card on a phone without a Live Activity": ["user_input"],
+            "a workspace setup failure": ["failed"],
+            "a coordinator-answerable subagent question": [],
+            "a subagent failure": [],
+            "Done set while a completion is confirming": ["completed"],
+            "two failures at once on a current phone": ["batch"],
+          }[name];
+          assert.deepStrictEqual(kinds, expected);
+        }),
+      ),
+      Effect.provide(layerFromEvents(Stream.fromPubSub(events))),
+      Effect.provideService(FetchHttpClient.Fetch, async (url, init) => {
+        sent.push(new Request(url, init));
+        return new Response(null, { status: 204 });
+      }),
+    );
+  }).pipe(Effect.provide(dependencies)),
+);
+
+it.effect.each([
+  { name: "shows a run that finished before the first pass", status: "completed", urgent: true },
+  {
+    name: "sends a new approval while an earlier send backs off",
+    status: "approval",
+    urgent: true,
+  },
+] as const)("$name", ({ name, status, urgent }) =>
+  Effect.gen(function* () {
+    const { events, scene: s } = yield* scene;
+    const sent: Request[] = [];
+    yield* Effect.gen(function* () {
+      const service = yield* MobilePush;
+      const { sessionId } = yield* (yield* SessionStore.SessionStore).issue({
+        subject: "paired mobile",
+      });
+      const phone = new Uint8Array(32).fill(5);
+      const installation = "fa".repeat(32);
+      const publicKey = pushPublicKey(phone);
+      const channel = "c".repeat(43);
+      const enabled = yield* service.configure(sessionId, {
+        action: "enable",
+        publicKey,
+        gateway: "preview",
+        installation,
+        clientRevision: 2,
+      });
+      const keys = pushKeys(phone, enabled.publicKey, installation);
+      yield* service.configure(sessionId, {
+        action: "activity",
+        publicKey,
+        channel,
+        activityFormat: "grouped-v2",
+      });
+      const thread = yield* s.thread("card");
+      yield* s.run(thread, "card", "running");
+      if (name === "shows a run that finished before the first pass") {
+        yield* TestClock.adjust("300 millis");
+        yield* s.run(thread, "card", "completed");
+        yield* TestClock.adjust("2 seconds");
+        yield* TestClock.adjust("10 seconds");
+      } else {
+        yield* TestClock.adjust("2 seconds");
+        const failed = sent.length;
+        assert.isAbove(failed, 0);
+        const now = yield* DateTime.now;
+        const nodeId = NodeId.make("node:card");
+        yield* s.publish({
+          id: EventId.make("approval"),
+          type: "runtime-request.updated",
+          threadId: thread,
+          nodeId,
+          occurredAt: now,
+          payload: {
+            id: RuntimeRequestId.make("request:card"),
+            nodeId,
+            providerTurnId: null,
+            nativeRequestRef: null,
+            kind: "command",
+            status: "pending",
+            responseCapability: { type: "message" },
+            createdAt: now,
+            resolvedAt: null,
+          },
+        });
+        yield* TestClock.adjust("2 seconds");
+        assert.isAbove(sent.length, failed);
+      }
+      const body = yield* Effect.promise(() =>
+        sent
+          .findLast((request) => request.url.endsWith("/live"))!
+          .clone()
+          .json(),
+      );
+      const activity = yield* Effect.promise(() => openGroupedActivity(keys, channel, body));
+      assert.strictEqual(activity.rows[0][3], status);
+      assert.strictEqual(body.urgent, urgent);
+    }).pipe(
+      Effect.provide(layerFromEvents(Stream.fromPubSub(events))),
+      Effect.provideService(FetchHttpClient.Fetch, async (url, init) => {
+        sent.push(new Request(url, init));
+        return new Response(null, {
+          status:
+            name !== "shows a run that finished before the first pass" && sent.length === 1
+              ? 503
+              : 204,
+        });
+      }),
+    );
+  }).pipe(Effect.provide(dependencies)),
 );

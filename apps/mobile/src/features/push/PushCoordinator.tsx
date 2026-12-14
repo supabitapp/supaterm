@@ -11,7 +11,7 @@ import { logDiagnostic } from "../../lib/diagnosticLog";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { activePushHosts, pushPreferences, lastSend } from "./subscriptions";
 import { environmentPresentations } from "../../state/presentation";
-import { hasLiveActivity, isSnoozed } from "@supaterm/shared/orchestrationV2PendingBackgroundWork";
+import { activityRows, isActivityResult } from "@supaterm/shared/mobileActivity";
 import * as Option from "effect/Option";
 import { environmentShell } from "../../state/shell";
 import { serverEnvironment } from "../../state/server";
@@ -100,22 +100,13 @@ const hasWork = Atom.family((id: EnvironmentId) =>
     if (Platform.OS !== "ios") return true;
     const shell = get(environmentShell.stateValueAtom(id));
     if (shell.status !== "live" || Option.isNone(shell.snapshot)) return null;
-    const now = Date.now();
     const { threads, projects } = shell.snapshot.value;
-    return threads.some((source) => {
-      if (!hasLiveActivity(source, now)) return false;
-      let root = source;
-      for (let depth = 0; root.lineage.relationshipToParent === "subagent"; depth++) {
-        if (depth >= threads.length) return false;
-        const parent = threads.find((thread) => thread.id === root.lineage.parentThreadId);
-        if (!parent || parent.archivedAt || parent.deletedAt) return false;
-        root = parent;
-      }
-      return (
-        !isSnoozed({ ...root, pendingRuntimeRequest: source.pendingRuntimeRequest }, now) &&
-        projects.some((project) => project.id === root.projectId && !project.archivedAt)
-      );
-    });
+    const byId = new Map(threads.map((thread) => [thread.id, thread]));
+    return activityRows(threads, (threadId) => byId.get(threadId), Date.now()).some(
+      (row) =>
+        !isActivityResult(row.status) &&
+        projects.some((project) => project.id === row.thread.projectId && !project.archivedAt),
+    );
   }),
 );
 

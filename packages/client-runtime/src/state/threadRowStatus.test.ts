@@ -8,10 +8,7 @@ import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 
-import {
-  hasLiveActivity,
-  threadActivityStatus,
-} from "@supaterm/shared/orchestrationV2PendingBackgroundWork";
+import { threadActivity } from "@supaterm/shared/mobileActivity";
 import { isThreadWorking } from "./threadInbox.ts";
 import { presentThreadShell } from "./models.ts";
 import { v2ThreadShell } from "./orchestrationV2TestFixtures.ts";
@@ -174,20 +171,15 @@ describe("resolveThreadRowStatus", () => {
     });
 
     expect(resolveThreadRowStatus(thread)).toBe("ready");
-    expect(hasLiveActivity(thread.source, 0)).toBe(true);
-    expect(threadActivityStatus(thread.source)).toBe("waiting");
+    expect(threadActivity(thread.source)?.kind).toBe("held");
     const done = { ...thread.source, doneOverride: "done" as const };
-    expect(hasLiveActivity(done, 0)).toBe(false);
-    expect(threadActivityStatus(done)).toBeNull();
+    expect(threadActivity(done)).toBeNull();
     expect(
-      hasLiveActivity(
-        {
-          ...done,
-          pendingBackgroundTasks: [{ taskId: "tail", kind: "monitor", awaited: true }],
-        },
-        0,
-      ),
-    ).toBe(true);
+      threadActivity({
+        ...done,
+        pendingBackgroundTasks: [{ taskId: "tail", kind: "monitor", awaited: true }],
+      })?.kind,
+    ).toBe("held");
   });
 
   it.each([
@@ -211,10 +203,7 @@ describe("resolveThreadRowStatus", () => {
 
       expect(resolveThreadRowStatus(thread)).toBe(status);
       expect(isThreadWorking(thread)).toBe(status === "waiting");
-      expect(hasLiveActivity(thread.source, 0)).toBe(status === "waiting");
-      expect(threadActivityStatus(thread.source)).toBe(
-        status === "waiting" ? "waiting" : "completed",
-      );
+      expect(threadActivity(thread.source)?.kind).toBe(status === "waiting" ? "held" : "result");
     },
   );
 });

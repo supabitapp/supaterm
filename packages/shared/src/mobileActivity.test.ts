@@ -1,0 +1,146 @@
+import {
+  type OrchestrationV2ThreadShell,
+  ProjectId,
+  ProviderInstanceId,
+  RunId,
+  RuntimeRequestId,
+  ThreadId,
+} from "@supaterm/contracts";
+import * as DateTime from "effect/DateTime";
+import { describe, expect, it } from "vite-plus/test";
+import { activityRows } from "./mobileActivity.ts";
+
+const at = (seconds: number) => DateTime.makeUnsafe(1_800_000_000_000 + seconds * 1000);
+const instance = ProviderInstanceId.make("codex");
+
+function shell(
+  id: string,
+  changes: Partial<OrchestrationV2ThreadShell> = {},
+): OrchestrationV2ThreadShell {
+  const threadId = ThreadId.make(id);
+  return {
+    id: threadId,
+    projectId: ProjectId.make("project"),
+    title: id,
+    providerInstanceId: instance,
+    modelSelection: { instanceId: instance, model: "model" },
+    runtimeMode: "full-access",
+    interactionMode: "default",
+    branch: null,
+    worktreePath: null,
+    activeProviderThreadId: null,
+    lineage: { rootThreadId: threadId, parentThreadId: null, relationshipToParent: null },
+    forkedFrom: null,
+    createdBy: "user",
+    creationSource: "web",
+    latestRunId: null,
+    activeRunId: null,
+    status: "idle",
+    pendingRuntimeRequest: null,
+    latestVisibleMessage: null,
+    latestUserMessageAt: null,
+    hasActionableProposedPlan: false,
+    itemCount: 0,
+    visibleItemCount: 0,
+    createdAt: at(0),
+    updatedAt: at(0),
+    archivedAt: null,
+    doneOverride: null,
+    doneAt: null,
+    lastVisitedAt: null,
+    deletedAt: null,
+    ...changes,
+  };
+}
+
+const asks = (kind: "command" | "user_input", seconds: number, userOnly = false) => ({
+  pendingRuntimeRequest: {
+    id: RuntimeRequestId.make(`request:${kind}:${seconds}`),
+    kind,
+    createdAt: at(seconds),
+    ...(userOnly ? { userOnly } : {}),
+  },
+});
+const child = (
+  id: string,
+  kind: "subagent" | "sideChat",
+  creationSource: "mcp" | "provider" = "mcp",
+) => ({
+  creationSource,
+  createdBy: "agent" as const,
+  activityRunStatus: "running" as const,
+  lineage: {
+    rootThreadId: ThreadId.make("parent"),
+    parentThreadId: ThreadId.make("parent"),
+    relationshipToParent: kind === "subagent" ? ("subagent" as const) : null,
+    ...(kind === "sideChat" ? { sideChat: true } : {}),
+  },
+  id: ThreadId.make(id),
+});
+
+const rows = (threads: OrchestrationV2ThreadShell[]) => {
+  const byId = new Map(threads.map((thread) => [thread.id, thread]));
+  return activityRows(threads, (id) => byId.get(id), 1_800_000_100_000).map((row) => [
+    row.thread.id,
+    row.status,
+  ]);
+};
+
+describe("activityRows", () => {
+  const parent = shell("parent");
+  it.each([
+    {
+      case: "a coordinator-answerable subagent question stays off the card",
+      threads: [
+        parent,
+        shell("child", { ...child("child", "subagent"), ...asks("user_input", 1) }),
+      ],
+      expected: [],
+    },
+    {
+      case: "a live subagent approval reaches the parent",
+      threads: [
+        parent,
+        shell("approver", { ...child("approver", "subagent"), ...asks("command", 1) }),
+      ],
+      expected: [["parent", "approval"]],
+    },
+    {
+      case: "a side chat question reaches the parent instead of its own row",
+      threads: [parent, shell("side", { ...child("side", "sideChat"), ...asks("user_input", 1) })],
+      expected: [["parent", "user_input"]],
+    },
+    {
+      case: "a provider-native subagent adds nothing",
+      threads: [
+        parent,
+        shell("native", { ...child("native", "subagent", "provider"), ...asks("command", 1) }),
+      ],
+      expected: [],
+    },
+    {
+      case: "a preparing run reads as starting",
+      threads: [shell("setup", { status: "preparing", activeRunId: RunId.make("run:setup") })],
+      expected: [["setup", "starting"]],
+    },
+    {
+      case: "the newest of six waits ranks first and results rank after work",
+      threads: [
+        ...Array.from({ length: 6 }, (_, index) => shell(`wait-${index}`, asks("command", index))),
+        shell("done", {
+          status: "completed",
+          latestRunId: RunId.make("run:done"),
+          latestRunCompletedAt: at(9),
+        }),
+        shell("busy", { status: "running", activeRunId: RunId.make("run:busy") }),
+      ],
+      expected: [
+        ...Array.from({ length: 6 }, (_, index) => [`wait-${5 - index}`, "approval"]),
+        ["busy", "working"],
+        ["done", "completed"],
+      ],
+    },
+  ])("$case", ({ threads, expected }) => {
+    expect(rows(threads)).toEqual(expected);
+  });
+});
