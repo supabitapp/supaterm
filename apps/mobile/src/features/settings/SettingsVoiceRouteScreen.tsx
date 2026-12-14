@@ -25,6 +25,7 @@ import { ListRowLayout } from "../../components/ui/ListRowLayout";
 import { ListChoiceRow } from "../../components/ui/ListChoiceRow";
 import * as Dialog from "../../components/ui/Dialog";
 import { useEnvironments, type EnvironmentPresentation } from "../../state/environments";
+import { environmentActionLabelsAtom } from "../../state/presentation";
 import {
   chooseVoiceDestination,
   cloudVoiceConnectionAtom,
@@ -34,9 +35,9 @@ import {
   hasEnvironmentVoiceCapture,
 } from "../voice-input/voiceDestination";
 import { LocalModelChoice } from "./VoiceModelSection";
-import { CloudVoiceChoice } from "./CloudVoiceSection";
+import { CloudVoiceChoice, cloudDestinationLabel } from "./CloudVoiceSection";
 import type { VoiceGrant } from "../voice-input/voiceGrantStorage";
-import { CLOUD_SPEECH_LABELS, type EnvironmentId } from "@supaterm/contracts";
+import { type EnvironmentId } from "@supaterm/contracts";
 import { ThreadSwipeable } from "../home/thread-swipe-actions";
 import { ListActionRow as SettingsActionRow } from "../../components/ui/ListActionRow";
 import { SettingsDragHandle } from "./components/SettingsDragHandle";
@@ -150,31 +151,32 @@ function EnvironmentChoice({
   const local = useAtomValue(voiceConnectionAtom(id)) !== null;
   const cloud = useAtomValue(cloudVoiceConnectionAtom(id)) !== null;
   const destination = grant?.destination.environmentId === id ? grant.destination : null;
+  const label = useAtomValue(environmentActionLabelsAtom).get(id) ?? environment.label;
   return (
     <ListChoiceRow
-      label={environment.label}
+      label={label}
       selected={destination !== null}
       disabled={!local && !cloud}
       description={
         environment.connection.phase !== "connected"
           ? gt`Not connected`
-          : destination?.kind === "cloud"
-            ? `${CLOUD_SPEECH_LABELS[destination.provider]}${destination.provider === "openrouter" ? ` · ${destination.model}` : ""}`
-            : destination || (local && !cloud)
-              ? gt`Local model`
-              : local
-                ? gt`Local model or cloud provider`
-                : cloud
-                  ? gt`Cloud provider`
-                  : gt`Transcription unavailable`
+          : !local && !cloud
+            ? gt`Transcription unavailable`
+            : destination?.kind === "cloud"
+              ? cloudDestinationLabel(destination)
+              : destination || !cloud
+                ? gt`Local model`
+                : local
+                  ? gt`Local model or cloud provider`
+                  : gt`Cloud provider`
       }
       separated
       onPress={() => {
         if (destination) return;
         if (!local) return onCloudOnly();
         Dialog.confirm({
-          title: gt`Send microphone audio to ${{ environment: environment.label }}?`,
-          message: gt`Finished recordings will be sent to ${{ environment: environment.label }} for transcription. You can switch back to This device at any time.`,
+          title: gt`Send microphone audio to ${{ environment: label }}?`,
+          message: gt`Finished recordings will be sent to ${{ environment: label }} for transcription. You can switch back to This device at any time.`,
           confirmText: gt`Use environment`,
           onConfirm: () => saveDestination(id),
         });
