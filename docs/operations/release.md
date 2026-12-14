@@ -84,7 +84,9 @@ the version in each signed binary before uploading to TestFlight and Google Play
 Each platform then runs [Mobile Store Review](../../.github/workflows/mobile-store-review.yml)
 independently. Check the Mobile Production run for the review results and exact build numbers.
 Apple waits for a manual release after approval. Google Play receives a full production rollout
-for review and publishes it under the Play account's publishing settings.
+for review and publishes it under the Play account's publishing settings. Android builds and
+submissions require the latest stable tag. This prevents a fresh Play version code from rolling
+users back to an older release.
 
 Run these workflows on `main` for individual operations.
 
@@ -107,7 +109,10 @@ supply its run ID in `screenshots_run_id`. The Android assets include a 512-pixe
 from the production launcher artwork and the checked-in feature graphic.
 
 Ordinary pushes to `main` retain fingerprint-based builds, beta distribution, and compatible OTA
-updates. They never start store review. Once a version has been submitted to Apple, ship native
+updates. They never start store review. The store binary embeds the stable commit. If a newer
+change reached users through an OTA before the binary was built, installing it can temporarily
+restore the stable code. Run **Mobile Production** in `update` mode on `main` to republish a
+compatible update. Once a version has been submitted to Apple, ship native
 changes in the next stable release. The external TestFlight beta goes to `Supaterm Public Beta`.
 Retry a failed beta job after any earlier beta review finishes.
 

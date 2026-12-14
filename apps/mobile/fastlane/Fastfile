@@ -57,7 +57,7 @@ def manage_ios_version(allowed:, completed:)
   end
   current = fetch_version.call
   state = current.app_version_state
-  if completed.include?(state)
+  if completed.call(app, state)
     UI.success("#{label} is already #{state}")
     return
   end
@@ -65,13 +65,13 @@ def manage_ios_version(allowed:, completed:)
   begin
     yield app, current
   rescue => error
-    raise unless completed.include?(fetch_version.call.app_version_state)
+    raise unless completed.call(app, fetch_version.call.app_version_state)
     UI.message("Apple accepted the change despite returning #{error.class}")
   end
-  Timeout.timeout(180) do
+  Timeout.timeout(180, Timeout::Error, "Apple has not confirmed the change for #{label}. Check its status and rerun this workflow later.") do
     loop do
       state = fetch_version.call.app_version_state
-      break if completed.include?(state)
+      break if completed.call(app, state)
       UI.user_error!("Unexpected state for #{label}: #{state}") unless allowed.include?(state)
       sleep(10)
     end
@@ -88,7 +88,7 @@ platform :ios do
   lane :release do
     manage_ios_version(
       allowed: %w[PENDING_DEVELOPER_RELEASE],
-      completed: distributed_states
+      completed: ->(_app, state) { distributed_states.include?(state) }
     ) do |_app, version|
       version.create_app_store_version_release_request
     end
@@ -96,9 +96,13 @@ platform :ios do
 
   desc "Withdraw the exact iOS submission without removing the live app"
   lane :withdraw do
+    rejected_states = %w[REJECTED METADATA_REJECTED]
     manage_ios_version(
-      allowed: active_review_states + pending_release_states + %w[REJECTED METADATA_REJECTED],
-      completed: %w[DEVELOPER_REJECTED]
+      allowed: active_review_states + pending_release_states + rejected_states,
+      completed: lambda do |app, state|
+        state == "DEVELOPER_REJECTED" ||
+          (rejected_states.include?(state) && !app.get_in_progress_review_submission(platform: "IOS"))
+      end
     ) do |app, version|
       if pending_release_states.include?(version.app_version_state)
         submission = version.app_store_version_submission
@@ -106,7 +110,7 @@ platform :ios do
         submission.delete!
       else
         submission = app.get_in_progress_review_submission(platform: "IOS")
-        UI.user_error!("No active iOS review was found") unless submission
+        UI.user_error!("No active iOS review was found. If cancellation is in progress, rerun this workflow later.") unless submission
         verify_submission_item(submission, version)
         submission.cancel_submission
       end
@@ -194,7 +198,7 @@ platform :ios do
         UI.success("#{version} (#{build_number}) has already been submitted")
         next
       end
-      UI.user_error!("This App Store version already uses a different build (state=#{existing.app_version_state}, build_id=#{existing_build&.id})")
+      UI.user_error!("This App Store version already uses a different build (state=#{existing.app_version_state}, build=#{existing_build&.version})")
     end
     if existing&.app_version_state == "READY_FOR_REVIEW"
       UI.user_error!("The ready submission uses a different iOS build") unless existing.get_build&.id == build.id

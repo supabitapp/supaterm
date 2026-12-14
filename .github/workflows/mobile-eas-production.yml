@@ -21,7 +21,7 @@ on:
           - android
           - all
       version:
-        description: "Published stable version to build (blank uses latest)"
+        description: "Stable version (blank uses latest, Android requires latest)"
         required: false
         type: string
       source_sha:
@@ -112,7 +112,7 @@ jobs:
           script: |
             const { resolveStoreSource } = require('./.github/scripts/mobile-store-source.cjs');
             const source = process.env.MODE === 'build'
-              ? await resolveStoreSource({ github, context, version: process.env.VERSION, expectedSha: process.env.EXPECTED_SHA })
+              ? await resolveStoreSource({ github, context, platform: process.env.MOBILE_PLATFORM, version: process.env.VERSION, expectedSha: process.env.EXPECTED_SHA })
               : { sha: context.sha };
             core.setOutput('sha', source.sha);
             core.setOutput('version', source.version || '');
@@ -212,7 +212,7 @@ jobs:
             const versionClosed = Boolean(versionBuild) && !compatibleBuild && platform === 'ios' &&
               await findAppStoreReview({ github, context, version });
             if (versionClosed) {
-              core.warning(`iOS ${version} was sent for App Store review, and Apple rejects new builds of a live version. Bump the app version to ship native fingerprint ${fingerprint}.`);
+              core.warning(`iOS ${version} was sent for App Store review, and Apple rejects new builds of a live version. Use the next stable release to ship native fingerprint ${fingerprint}.`);
             }
             core.setOutput('build', !versionBuild || (!compatibleBuild && !versionClosed));
             core.setOutput('compatible', Boolean(compatibleBuild));

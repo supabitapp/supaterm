@@ -29,7 +29,7 @@ on:
         type: choice
         options: [ios, android]
       version:
-        description: Published stable version to submit (for example 26.10.20)
+        description: Published stable version to submit (Android requires latest)
         required: true
         type: string
       build_run_id:
@@ -69,12 +69,13 @@ jobs:
         name: Verify the production workflow and available builds
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
+          MOBILE_PLATFORM: ${{ inputs.platform }}
           VERSION: ${{ inputs.version }}
           BUILD_RUN_ID: ${{ inputs.build_run_id }}
         with:
           script: |
             const { resolveStoreSource } = require('./.github/scripts/mobile-store-source.cjs');
-            const { sha } = await resolveStoreSource({ github, context, version: process.env.VERSION });
+            const { sha } = await resolveStoreSource({ github, context, platform: process.env.MOBILE_PLATFORM, version: process.env.VERSION });
             core.setOutput('sha', sha);
             const run_id = Number(process.env.BUILD_RUN_ID);
             const { data: run } = await github.rest.actions.getWorkflowRun({...context.repo, run_id});
@@ -159,6 +160,17 @@ jobs:
         with:
           platform: ${{ matrix.platform }}
           service-account-token: ${{ matrix.platform == 'ios' && secrets.OP_SERVICE_ACCOUNT_TOKEN || '' }}
+      - name: Confirm Android still targets the latest stable release after screenshot capture
+        if: matrix.platform == 'android'
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          MOBILE_SOURCE_SHA: ${{ needs.prepare.outputs.sha }}
+        with:
+          script: |
+            const { resolveStoreSource } = require('./.github/scripts/mobile-store-source.cjs');
+            await resolveStoreSource({
+              github, context, platform: 'android', version: process.env.MOBILE_VERSION, expectedSha: process.env.MOBILE_SOURCE_SHA,
+            });
       - name: Load the existing EAS Google Play submission key
         if: matrix.platform == 'android'
         env:
