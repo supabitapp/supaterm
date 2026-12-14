@@ -31,11 +31,12 @@ another shell snapshot. On mobile, a passed probe also keeps shell and thread
 subscriptions as they are: a socket that answers it has delivered every earlier
 update.
 
-On an Encrypted Relay route, an unanswered request or a mobile resume waits
-for the WebSocket probe itself. A long resume still has a 3-second deadline.
-Even on direct Wi-Fi, the tunnel can answer HTTP on a separate stream while
-WebSocket replies are delayed. Web and desktop foreground probes also skip the
-HTTP check because a busy host can answer it before a queued probe.
+On an Encrypted Relay route, unanswered requests, mobile resumes and network
+path changes wait for the WebSocket probe itself. A long resume still has a
+3-second deadline. Even on direct Wi-Fi, the tunnel can answer HTTP on a
+separate stream while WebSocket replies are delayed. Web and desktop foreground
+probes also skip the HTTP check because a busy host can answer it before a
+queued probe.
 
 The OS can kill a suspended socket without a close event. For other probes
 still unanswered after 500 ms, the supervisor requests the host's public

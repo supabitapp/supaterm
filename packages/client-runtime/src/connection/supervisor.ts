@@ -914,8 +914,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
         }
         // Only loopback and LAN answer within 3 seconds reliably. A tailnet
         // over DERP, a VPN, or the relay can spike past it on a live socket.
-        if (answersQuickly(routeKind)) return QUICK_PROBE;
-        return next.reason === "application-resumed" ? sessionProbe : STANDARD_PROBE;
+        return answersQuickly(routeKind) ? QUICK_PROBE : sessionProbe;
       case "RequestUnanswered":
         return sessionProbe;
       case "ConnectRequested":
