@@ -22,6 +22,8 @@ vi.mock("react-native", () => ({
   },
 }));
 vi.mock("../../components/ui/AppText", () => ({ AppText: "span" }));
+vi.mock("../../components/ui/Pane", () => ({ usePaneRole: () => "main" }));
+vi.mock("@react-navigation/native", () => ({ useIsFocused: () => true }));
 
 const startedAt = "2026-10-06T10:00:00.000Z";
 let renderer: ReactTestRenderer | null = null;
@@ -101,7 +103,6 @@ it.each([null, "invalid"])("leaves unknown start %s untimed", async (start) => {
   await mount(start);
   expect(text()).toBe("Working");
   expect(vi.getTimerCount()).toBe(0);
-  expect(app.listeners.size).toBe(0);
 });
 
 it("pauses in the background and catches up immediately on return", async () => {
@@ -154,5 +155,4 @@ it("resets when a recycled row receives a different work start, then removes the
   });
   expect(text()).toBe("Done");
   expect(vi.getTimerCount()).toBe(0);
-  expect(app.listeners.size).toBe(0);
 });

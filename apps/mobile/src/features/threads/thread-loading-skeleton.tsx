@@ -21,22 +21,13 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  * SOFTWARE.
  */
-import { useIsFocused } from "@react-navigation/native";
-import { useEffect, useId, useState } from "react";
-import {
-  AccessibilityInfo,
-  AppState,
-  StyleSheet,
-  View,
-  type DimensionValue,
-  type LayoutChangeEvent,
-} from "react-native";
+import { useEffect, useId } from "react";
+import { StyleSheet, View, type DimensionValue, type LayoutChangeEvent } from "react-native";
 import Animated, {
   cancelAnimation,
   Easing,
   ReduceMotion,
   useAnimatedStyle,
-  useReducedMotion,
   useSharedValue,
   withRepeat,
   withTiming,
@@ -44,40 +35,17 @@ import Animated, {
 } from "react-native-reanimated";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 
+import { useForegroundMotion } from "../../lib/useForegroundMotion";
+
 /** One clock drives every placeholder and stops when the loading screen is inactive. */
 export function useThreadLoadingShimmer() {
   const progress = useSharedValue(0);
-  const initialReducedMotion = useReducedMotion();
-  const [reduceMotion, setReduceMotion] = useState(initialReducedMotion);
-  const [appIsActive, setAppIsActive] = useState(AppState.currentState === "active");
-  const screenIsFocused = useIsFocused();
-  const showShimmer = !reduceMotion && appIsActive && screenIsFocused;
-
-  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- subscribes to the reduce-motion setting and AppState changes that gate the shimmer
-  useEffect(() => {
-    let mounted = true;
-    void AccessibilityInfo.isReduceMotionEnabled().then((enabled) => {
-      if (mounted) setReduceMotion(enabled);
-    });
-    const motionSubscription = AccessibilityInfo.addEventListener(
-      "reduceMotionChanged",
-      setReduceMotion,
-    );
-    const appSubscription = AppState.addEventListener("change", (state) => {
-      setAppIsActive(state === "active");
-    });
-    return () => {
-      mounted = false;
-      motionSubscription.remove();
-      appSubscription.remove();
-    };
-  }, []);
+  const showShimmer = useForegroundMotion();
 
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- runs the shared Reanimated shimmer loop while it shows and cancels the animation on cleanup
   useEffect(() => {
     progress.set(0);
     if (!showShimmer) return;
-    // AccessibilityInfo gates the loop live; Reanimated's system preference is cached at startup.
     progress.set(
       withRepeat(
         withTiming(1, {
