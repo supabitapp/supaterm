@@ -170,7 +170,7 @@ export const makeActivityTracker = Effect.fn("MobilePush.activityTracker")(funct
   let emptySince: number | undefined;
   let present = new Set<string>();
   const recent = new Map<ThreadId, number>();
-  const heldAt = new Map<string, number>();
+  const held = new Set<string>();
   const releasedAt = new Map<string, number>();
   const announced = new Set<string>();
   const live = new Map<AuthSessionId, { registration: Registration; delivery: LiveDelivery }>();
@@ -298,8 +298,8 @@ export const makeActivityTracker = Effect.fn("MobilePush.activityTracker")(funct
     const cardRows = yield* listed(activityRows(known.values(), lookup, now, "row"));
 
     for (const row of alertRows) {
-      if (row.held && !heldAt.has(row.held.id)) heldAt.set(row.held.id, now);
-      if (row.result && heldAt.has(row.result.id) && !releasedAt.has(row.result.id))
+      if (row.held) held.add(row.held.id);
+      if (row.result && held.has(row.result.id) && !releasedAt.has(row.result.id))
         releasedAt.set(row.result.id, now);
     }
 
@@ -335,9 +335,9 @@ export const makeActivityTracker = Effect.fn("MobilePush.activityTracker")(funct
     }
     present = current;
     for (const id of announced) if (!current.has(id)) announced.delete(id);
-    for (const id of heldAt.keys())
+    for (const id of held)
       if (!alertRows.some((row) => row.held?.id === id || row.result?.id === id)) {
-        heldAt.delete(id);
+        held.delete(id);
         releasedAt.delete(id);
       }
     const fresh = identities.filter(({ id }) => !announced.has(id));
@@ -352,23 +352,20 @@ export const makeActivityTracker = Effect.fn("MobilePush.activityTracker")(funct
               { status: b.item.kind, at: b.item.occurredAt, id: b.id },
             ),
           );
-        if (!items.length) continue;
-        const ids = new Set(items.map(({ id }) => id));
-        const stillCurrent = () => Array.from(ids).some((id) => present.has(id));
-        const alerts: Alert[] =
+        const groups =
           items.length > 1 && (registration.clientRevision ?? 1) >= pushClientRevision
-            ? [{ kind: "batch", items: items.map(({ item }) => item) }]
-            : items.map(({ item }) => item);
-        for (const alert of alerts) {
-          const occurredAt =
-            alert.kind === "batch"
-              ? Math.max(...alert.items.map((entry) => entry.occurredAt))
-              : alert.kind === "test"
-                ? now
-                : alert.occurredAt;
+            ? [items]
+            : items.map((entry) => [entry]);
+        for (const group of groups) {
+          const alert: Alert =
+            group.length > 1
+              ? { kind: "batch", items: group.map(({ item }) => item) }
+              : group[0]!.item;
+          const occurredAt = Math.max(...group.map(({ item }) => item.occurredAt));
+          const current = () => group.some(({ id }) => present.has(id));
           yield* alertDeliveries
             .withPermits(1)(
-              deliver(registration, alert, Math.floor(occurredAt / 1000) + 180, stillCurrent),
+              deliver(registration, alert, Math.floor(occurredAt / 1000) + 180, current),
             )
             .pipe(
               Effect.catchCause(() =>
