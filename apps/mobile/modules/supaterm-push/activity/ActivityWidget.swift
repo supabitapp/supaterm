@@ -176,14 +176,15 @@ private struct ActivityWidget: Widget {
       } compactLeading: {
         summary.mark
       } compactTrailing: {
-        if summary.items.first?.row.status == "working" {
-          Image(systemName: summary.icon).foregroundStyle(summary.tint).accessibilityLabel(summary.title)
-        } else {
-          Text(summary.status).font(.caption2.weight(.semibold)).foregroundStyle(summary.tint)
-            .lineLimit(1).minimumScaleFactor(0.7).privacySensitive()
-        }
+        Text(summary.status).font(.caption2.weight(.semibold)).foregroundStyle(summary.tint)
+          .lineLimit(1).minimumScaleFactor(0.7).privacySensitive()
       } minimal: {
-        Image(systemName: summary.icon).foregroundStyle(summary.tint)
+        if summary.items.first?.row.status == "working" {
+          Text(String(summary.active)).font(.system(size: 15, weight: .bold)).foregroundStyle(summary.tint)
+            .accessibilityLabel(summary.title)
+        } else {
+          Image(systemName: summary.icon).foregroundStyle(summary.tint)
+        }
       }.widgetURL(summary.items.first?.url)
     }
     .supplementalActivityFamilies([.small, .medium])
