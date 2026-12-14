@@ -398,14 +398,6 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(supaterm
     --alert-glass-tint: var(--destructive);
   }
 
-  &[data-variant="info"] {
-    --alert-glass-tint: var(--info);
-  }
-
-  &[data-variant="success"] {
-    --alert-glass-tint: var(--success);
-  }
-
   &[data-variant="warning"] {
     --alert-glass-tint: var(--warning);
   }

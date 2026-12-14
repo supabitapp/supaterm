@@ -49,21 +49,7 @@ export interface GitActionProgressPresentation {
   readonly startedAtMs: number | null;
 }
 
-export interface GitActionResultToastTiming {
-  readonly timeout: 0;
-  readonly dismissAfterVisibleMs: number | null;
-}
-
 export const GIT_ACTION_SUCCESS_VISIBLE_MS = 10_000;
-
-export function resolveGitActionResultToastTiming(
-  type: "error" | "success",
-): GitActionResultToastTiming {
-  return {
-    timeout: 0,
-    dismissAfterVisibleMs: type === "success" ? GIT_ACTION_SUCCESS_VISIBLE_MS : null,
-  };
-}
 
 export function resolveGitActionProgressPresentation(
   input: {
