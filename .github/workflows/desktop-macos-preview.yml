@@ -50,9 +50,7 @@ jobs:
     runs-on: depot-ubuntu-24.04-32
     timeout-minutes: 30
     steps:
-      # This repository is public, so Git needs no credentials. checkout's
-      # credential cleanup runs submodule foreach even with submodules disabled,
-      # which fails on the orphaned gitlinks in our vendored .repos tree.
+      # This repository is public, so Git needs no credentials.
       - name: Checkout
         shell: bash
         env:
