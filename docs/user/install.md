@@ -52,7 +52,7 @@ Download the desktop app from [supaterm.com/download](https://supaterm.com/downl
 
 - **macOS**: Open the installer and double-click **Install Supaterm**. It installs the latest stable release for your Mac's chip into Applications. Homebrew also works: `brew install supaterm`.
 - **Windows**: Run the `.exe` installer.
-- **Linux**: Install the `.deb` package or run the AppImage (x86_64 and ARM64). Both update from inside the app.
+- **Linux**: On Ubuntu or Debian, install the `.deb` package. Elsewhere, make the AppImage executable and run it directly (x86_64 and ARM64). Both update from inside the app, and the `.deb` asks for your password when it installs an update. An extracted AppImage cannot update itself: point your shortcut to the original AppImage, or install the `.deb` and use its launcher.
 
 ### The `supaterm` command
 

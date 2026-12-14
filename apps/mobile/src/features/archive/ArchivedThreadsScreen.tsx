@@ -13,7 +13,7 @@ import {
 } from "@supaterm/contracts";
 import { useNavigation } from "@react-navigation/native";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
-import { AppBar } from "../../components/ui/AppBar";
+import { AppBar, listSearchMode } from "../../components/ui/AppBar";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { useMemo, useRef, type ComponentProps } from "react";
 import { Platform, useWindowDimensions, View } from "react-native";
@@ -63,7 +63,7 @@ function ArchivedThreadsHeader(props: {
         onChangeText: props.onSearchQueryChange,
         placeholder: gt`Search archived threads`,
         compactPlaceholder: gt({ context: "search field placeholder" })`Search`,
-        mode: "inline",
+        mode: listSearchMode,
         compactToolbar: width < 700,
       }}
       menus={[

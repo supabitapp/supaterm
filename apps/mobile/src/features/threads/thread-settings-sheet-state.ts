@@ -61,14 +61,13 @@ export function visibleCatalogModels(input: {
   readonly favoriteKeys: ReadonlySet<string>;
   readonly favoritesOnly: boolean;
   readonly showLegacy: boolean;
-  readonly isDisplayed: (model: ModelOption) => boolean;
+  readonly isApplied: (model: ModelOption) => boolean;
 }): ReadonlyArray<ModelOption> {
   const catalogModels =
     input.showLegacy || input.favoritesOnly || input.query.trim().length > 0
       ? input.models
       : input.models.filter(
-          (model) =>
-            !model.isLegacy || input.isDisplayed(model) || input.favoriteKeys.has(model.key),
+          (model) => !model.isLegacy || input.isApplied(model) || input.favoriteKeys.has(model.key),
         );
   return favoritesFirst(
     catalogModels.filter(
@@ -85,16 +84,12 @@ export function visibleCatalogModels(input: {
 }
 
 export function pendingModelAfterPress(input: {
-  readonly current: ModelOption | null;
   readonly pressed: ModelOption;
   readonly pressedIsApplied: boolean;
   readonly restoreSelection?: (selection: ModelSelection) => ModelSelection;
 }): ModelOption | null {
   if (input.pressedIsApplied) {
     return null;
-  }
-  if (input.current?.key === input.pressed.key) {
-    return input.current;
   }
   return input.restoreSelection
     ? { ...input.pressed, selection: input.restoreSelection(input.pressed.selection) }

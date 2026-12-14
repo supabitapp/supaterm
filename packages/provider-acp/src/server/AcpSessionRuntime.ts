@@ -29,7 +29,12 @@ import * as EffectAcpErrors from "effect-acp/errors";
 import type * as EffectAcpSchema from "effect-acp/compat";
 import * as EffectAcpProtocol from "effect-acp/protocol";
 import { resolveSpawnCommand } from "@supaterm/shared/shell";
-import { AgentScope, AgentScopeThreadId, RAISE_OOM_SCORE_LINE } from "@supaterm/shared/AgentScope";
+import {
+  trackAgentProcess,
+  AgentScope,
+  AgentScopeThreadId,
+  RAISE_OOM_SCORE_LINE,
+} from "@supaterm/shared/AgentScope";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import { windowsSystem32Path } from "@supaterm/shared/windowsSystem";
 
@@ -1615,6 +1620,7 @@ export const make = Effect.fn("AcpSessionRuntime.make")(function* (
       ),
     );
 
+  yield* trackAgentProcess(agentScope, runtimeScope, child.pid, "acp", yield* AgentScopeThreadId);
   // Detached children can keep stdout open, delaying protocol termination.
   if (scopeUnit !== undefined) {
     yield* agentScope.hold(scopeUnit, child.pid);

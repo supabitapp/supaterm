@@ -200,7 +200,7 @@ const identity = (canonicalKey: string, origin?: string): RepositoryIdentity => 
 });
 
 describe("findPromptLinkProjects", () => {
-  it("keeps exact matches in order and never a fork of the repository", () => {
+  it("keeps exact matches in order, never a fork of the repository or an archived project", () => {
     const projects = [
       {
         id: "fork",
@@ -210,6 +210,11 @@ describe("findPromptLinkProjects", () => {
         ),
       },
       { id: "none", repositoryIdentity: null },
+      {
+        id: "archived",
+        archivedAt: "2026-12-01T00:00:00.000Z",
+        repositoryIdentity: identity("github.com/supabitapp/supacode-next"),
+      },
       { id: "recent", repositoryIdentity: identity("github.com/SupabitApp/Supacode-Next") },
       { id: "older", repositoryIdentity: identity("github.com/supabitapp/supacode-next") },
     ];
@@ -218,6 +223,19 @@ describe("findPromptLinkProjects", () => {
     expect(ids("supabitapp/supacode-next")).toEqual(["recent", "older"]);
     expect(ids("me/supacode-next")).toEqual(["fork"]);
     expect(ids("gitlab/x")).toEqual([]);
+
+    expect(
+      findPromptLinkProjects(
+        [
+          {
+            id: "archived-only",
+            archivedAt: "2026-12-01T00:00:00.000Z",
+            repositoryIdentity: identity("github.com/supabitapp/supacode-next"),
+          },
+        ],
+        github("supabitapp/supacode-next"),
+      ),
+    ).toEqual([]);
   });
 
   it("matches a Bitbucket checkout cloned over its SSH host", () => {

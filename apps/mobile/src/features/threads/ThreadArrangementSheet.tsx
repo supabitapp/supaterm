@@ -262,7 +262,7 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
     [sections, threads, listEnvironments, holdingEnvironmentIds],
   );
   const listedDone = sections.done.filter(olderDoneShelf.isListed);
-  useOlderDoneShelfGrowth(olderDoneShelf, listedDone);
+  const olderDoneFailed = useOlderDoneShelfGrowth(olderDoneShelf, listedDone);
   const visibleDone = listedDone.slice(0, doneVisibleCount);
   const doneCount = sections.done.length + olderDoneShelf.unloadedCount(threads);
   const rows = useMemo(() => {
@@ -467,7 +467,7 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
                     pinnedPlanner,
                     configs,
                     olderDoneLoading: olderDoneShelf.loading,
-                    olderDoneFailed: olderDoneShelf.failed,
+                    olderDoneFailed,
                   }}
                   // Rows hold their drag gesture, so each keeps its own view.
                   recycleItems={false}
@@ -568,7 +568,7 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
                             disabled={olderDoneShelf.loading}
                             className="flex-1 justify-center self-stretch"
                             onPress={() =>
-                              showMoreOlderDone(olderDoneShelf, () =>
+                              showMoreOlderDone(olderDoneShelf, olderDoneFailed, () =>
                                 setDoneVisibleCount(
                                   (count) => count + THREAD_LIST_V2_DONE_PAGE_COUNT,
                                 ),
@@ -578,7 +578,7 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
                             <Text className="text-sm text-foreground-muted">
                               {olderDoneShelf.loading
                                 ? gt({ context: "older threads are loading" })`Loading`
-                                : olderDoneShelf.failed
+                                : olderDoneFailed
                                   ? gt`Could not load older threads. Retry`
                                   : gt`Show more (${{ count: doneCount - visibleDone.length }} Done hidden)`}
                             </Text>

@@ -76,6 +76,7 @@
         "@effect/platform-node-shared",
         "@supaterm/web",
         "ffi-rs",
+        "koffi",
         "transcribe-cpp",
         // Required by name inside the cleanup tagger's inline worker.
         "onnxruntime-node",

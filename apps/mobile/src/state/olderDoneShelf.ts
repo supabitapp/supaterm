@@ -80,21 +80,27 @@ export function useOlderDoneShelf(input: {
   };
 }
 
-/** A failed page was already counted when it was first asked for, so retrying it shows no more. */
+/**
+ * `failed` is `useOlderDoneShelfGrowth`'s result: a failed page that leaves the shelf short was
+ * already counted when it was first asked for, so retrying it shows no more.
+ */
 export function showMoreOlderDone(
-  shelf: { readonly failed: boolean; readonly retry: () => void },
+  shelf: { readonly retry: () => void },
+  failed: boolean,
   showMore: () => void,
 ) {
-  const { failed } = shelf;
   shelf.retry();
   if (!failed) showMore();
 }
 
-/** Reads the next pages while the shelf lists fewer rows than it shows. */
+/**
+ * Reads the next pages while the shelf lists fewer rows than it shows. Returns whether a failed page
+ * leaves it short, so only Retry can show more; other environments' loaded rows still reveal.
+ */
 export function useOlderDoneShelfGrowth(
   shelf: ReturnType<typeof useOlderDoneShelf>,
   listedDoneThreads: ReadonlyArray<EnvironmentThreadShell>,
-) {
+): boolean {
   const wanted = wantedOlderDonePages({
     requested: shelf.pages,
     environments: shelf.environments,
@@ -106,6 +112,7 @@ export function useOlderDoneShelfGrowth(
   useEffect(() => {
     if (wanted !== pages) grow(wanted);
   }, [wanted, pages, grow]);
+  return shelf.failed && listedDoneThreads.length < shelf.visibleCount;
 }
 
 /**

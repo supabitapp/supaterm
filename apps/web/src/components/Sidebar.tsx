@@ -366,6 +366,9 @@ export const sidebarProviderEntriesAtom = Atom.make((get) => {
 // Most sidebar renders, such as each environment's reconnect, leave a row's props unchanged.
 const MemoSortableThreadRow = memo(SortableThreadRow);
 
+// Rows call the strategy only while dragging, so between drags one fixed strategy keeps them still.
+const IDLE_SORTING_STRATEGY = () => null;
+
 const EMPTY_PROVIDER_ENTRIES: ReadonlyMap<string, SidebarProviderEntry> = new Map();
 // Collapsed shelves share one empty list so a route change alone does not
 // give the sidebar list a new identity.
@@ -568,7 +571,7 @@ function useSidebarThreads(input: {
     visibleCount: doneVisibleCount,
   });
   const listedDoneThreads = doneThreads.filter(olderDoneShelf.isListed);
-  useOlderDoneShelfGrowth(olderDoneShelf, listedDoneThreads);
+  const olderDoneFailed = useOlderDoneShelfGrowth(olderDoneShelf, listedDoneThreads);
   const doneCount = doneThreads.length + olderDoneShelf.unloadedCount(partition.visibleThreads);
   const visibleDoneThreads = (() => {
     const visible = listedDoneThreads.slice(0, doneVisibleCount);
@@ -673,6 +676,7 @@ function useSidebarThreads(input: {
     doneVisibleCount,
     doneCount,
     olderDoneShelf,
+    olderDoneFailed,
     hiddenDoneCount: Math.max(0, doneCount - visibleDoneThreads.length),
     showMoreDone: () =>
       setDoneTail((current) => ({
@@ -1505,6 +1509,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     doneVisibleCount,
     doneCount,
     olderDoneShelf,
+    olderDoneFailed,
     hiddenDoneCount,
     showMoreDone,
     pinnedShelfExpanded,
@@ -2353,17 +2358,20 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       threadGroupLayout,
     ],
   );
-  const sidebarSortingStrategy = createSidebarSortingStrategy({
-    inbox: draggedInbox,
-    items: sidebarListItems,
-    enabled: !isContextDrag,
-    boundaryLabelHeight: SIDEBAR_DRAG_LABEL_HEIGHT,
-    doneOrder: draggedDoneOrder,
-    doneExpanded: doneShelfExpanded,
-    doneVisibleCount,
-    routeThreadKey: routeRowThreadKey,
-    snoozedThreadCount: snoozedThreads.length,
-  });
+  const sidebarSortingStrategy =
+    dragState === null
+      ? IDLE_SORTING_STRATEGY
+      : createSidebarSortingStrategy({
+          inbox: draggedInbox,
+          items: sidebarListItems,
+          enabled: !isContextDrag,
+          boundaryLabelHeight: SIDEBAR_DRAG_LABEL_HEIGHT,
+          doneOrder: draggedDoneOrder,
+          doneExpanded: doneShelfExpanded,
+          doneVisibleCount,
+          routeThreadKey: routeRowThreadKey,
+          snoozedThreadCount: snoozedThreads.length,
+        });
   const reorderableKeys = new Set(
     [...draggableThreadKeys].filter((key) => {
       const thread = threadByKey.get(key);
@@ -4047,14 +4055,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         if (olderDoneShelf.loading) return;
                         olderDoneShelf.retry();
                         // A failed page was already counted when it was first asked for.
-                        if (!olderDoneShelf.failed) showMoreDone();
+                        if (!olderDoneFailed) showMoreDone();
                       }}
                       className="flex h-9 w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-left text-sm text-sidebar-muted-foreground/55 hover:bg-sidebar-row-hover hover:text-sidebar-foreground aria-disabled:cursor-default"
                     >
                       <PlusIcon aria-hidden className="size-4 shrink-0" />
                       {olderDoneShelf.loading
                         ? gt`Loading`
-                        : olderDoneShelf.failed
+                        : olderDoneFailed
                           ? gt`Could not load older threads. Retry`
                           : gt`${plural({ count: Math.min(hiddenDoneCount, DONE_TAIL_PAGE_COUNT) }, { one: part`Show ${{ count: Math.min(hiddenDoneCount, DONE_TAIL_PAGE_COUNT) }} more`, other: part`Show ${{ count: Math.min(hiddenDoneCount, DONE_TAIL_PAGE_COUNT) }} more` })}`}
                     </button>
@@ -4065,7 +4073,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           </DndContext>
         </SidebarGroup>
       </SidebarContent>
-      <SidebarChromeFooter />
+      <SidebarChromeFooter isElectron={isElectron} />
     </SidebarFolderDrop>
   );
 }

@@ -4,10 +4,15 @@ import {
   USAGE_CONTRACT_VERSION,
   type EnvironmentId,
   type UsageAccessRequest,
+  type UsageProviderKind,
   type UsageSummary,
   type UsageSummaryInput,
 } from "@supaterm/contracts";
-import { refreshUsage, usageSummaryInput } from "@supaterm/client-runtime/state/usage";
+import {
+  refreshUsage,
+  usageSummaryInput,
+  withoutUsageProviders,
+} from "@supaterm/client-runtime/state/usage";
 import {
   resolveUsageAccess,
   unansweredUsageAccessRequests,
@@ -123,7 +128,8 @@ export interface UsageView {
 
 export function useUsage(
   input: UsageSummaryInput,
-  selectedEnvironmentIds: ReadonlySet<EnvironmentId> | null = null,
+  selectedEnvironmentIds: ReadonlySet<EnvironmentId> | null,
+  hiddenProviders: ReadonlySet<UsageProviderKind>,
   /** Off, it lists the environments without loading their usage. */
   load = true,
 ): UsageView {
@@ -154,10 +160,13 @@ export function useUsage(
   );
   const selectedEnvironments = useMemo(
     () =>
-      selectedEnvironmentIds === null
-        ? environments
-        : environments.filter(({ environmentId }) => selectedEnvironmentIds.has(environmentId)),
-    [environments, selectedEnvironmentIds],
+      withoutUsageProviders(
+        selectedEnvironmentIds === null
+          ? environments
+          : environments.filter(({ environmentId }) => selectedEnvironmentIds.has(environmentId)),
+        hiddenProviders,
+      ),
+    [environments, selectedEnvironmentIds, hiddenProviders],
   );
 
   const refresh = useCallback(

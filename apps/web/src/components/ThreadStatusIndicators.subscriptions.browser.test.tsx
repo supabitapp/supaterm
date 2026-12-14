@@ -169,8 +169,9 @@ it("shows the sidebar's PR badge in thread search when the query matches any lin
     </AppAtomRegistryProvider>,
   );
   const match = screen.container.querySelector('[data-testid="match"] > span')!;
-  expect(match.textContent).toBe("+2");
-  expect(match.getAttribute("aria-label")).toContain("and 1 more linked; overall open");
-  expect(match.querySelector("svg")).not.toBeNull();
+  expect(match.textContent).toBe("#8+1");
+  expect(match.getAttribute("aria-label")).toBe(
+    "PR #8, status pending, and 1 more linked; overall open",
+  );
   expect(screen.container.querySelector('[data-testid="miss"]')!.childElementCount).toBe(0);
 });

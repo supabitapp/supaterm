@@ -382,6 +382,10 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
       { key: "mod+shift+space", command: "composer.dictation", when: "!terminalFocus" },
       { key, command: "script.custom-action.run" },
     ]),
+    [
+      { key: "mod+shift+3", command: "usage.period.month", when: "usagePageOpen" },
+      { key: "mod+alt+3", command: "script.custom-action.run" },
+    ],
   ])("preserves customized or conflicting moved default shortcuts on startup %#", (rules) =>
     Effect.gen(function* () {
       const { keybindingsConfigPath } = yield* ServerConfig.ServerConfig;
@@ -394,6 +398,31 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
         persisted.filter((rule) => commands.has(rule.command)),
         rules,
       );
+    }).pipe(Effect.provide(layerKeybindings())),
+  );
+
+  it.effect("moves configs saved with Cmd+Shift+3/4 usage shortcuts to the macOS ones", () =>
+    Effect.gen(function* () {
+      const { keybindingsConfigPath } = yield* ServerConfig.ServerConfig;
+      yield* writeKeybindingsConfig(keybindingsConfigPath, [
+        { key: "mod+shift+3", command: "usage.period.month", when: "usagePageOpen" },
+        { key: "mod+shift+4", command: "usage.period.quarter", when: "usagePageOpen" },
+      ]);
+
+      const keybindings = yield* Keybindings.Keybindings;
+      yield* keybindings.syncDefaultKeybindingsOnStartup;
+
+      const persisted = yield* readKeybindingsConfig(keybindingsConfigPath);
+      const usageRules = persisted.filter(
+        (entry) =>
+          entry.command === "usage.period.month" || entry.command === "usage.period.quarter",
+      );
+      assert.deepEqual(usageRules, [
+        { key: "mod+alt+3", command: "usage.period.month", when: "usagePageOpen && isMac" },
+        { key: "mod+alt+4", command: "usage.period.quarter", when: "usagePageOpen && isMac" },
+        { key: "mod+shift+3", command: "usage.period.month", when: "usagePageOpen && !isMac" },
+        { key: "mod+shift+4", command: "usage.period.quarter", when: "usagePageOpen && !isMac" },
+      ]);
     }).pipe(Effect.provide(layerKeybindings())),
   );
 

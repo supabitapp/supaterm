@@ -12,11 +12,11 @@ import {
 } from "@supaterm/shared/threadLinks";
 
 import {
+  useQuietThreadShell,
   useShellOmitsThreads,
   useSubagentChildTitles,
   useThreadLinkMetadataSupported,
   useThreadRefs,
-  useThreadShell,
 } from "../../state/entities";
 import { useSideThreadTrigger } from "../../hooks/useSideThreadTrigger";
 import { openLinkedThreadRead } from "../../lib/sideThreadNavigation";
@@ -47,8 +47,8 @@ export function MarkdownThreadLink(props: {
   const candidates = threadLinkCandidates(props.link, props.environmentId);
   const writtenRef = candidates[0]!;
   const environmentId = writtenRef.environmentId;
-  const written = useThreadShell(writtenRef);
-  const decoded = useThreadShell(written === null ? (candidates[1] ?? null) : null);
+  const written = useQuietThreadShell(writtenRef);
+  const decoded = useQuietThreadShell(written === null ? (candidates[1] ?? null) : null);
   const local = written ?? decoded;
   const canLookUp = useThreadLinkMetadataSupported(environmentId);
   const lookup = useEnvironmentQuery(
@@ -75,7 +75,7 @@ export function MarkdownThreadLink(props: {
         refs.filter((ref) => ref.environmentId !== environmentId),
       )
     : null;
-  const remote = useThreadShell(remoteRef);
+  const remote = useQuietThreadShell(remoteRef);
   const resolved = target ?? (remoteRef && remote ? { ref: remoteRef, metadata: remote } : null);
   const childTitles = useSubagentChildTitles(
     missing && resolved === null && props.threadRef?.environmentId === environmentId

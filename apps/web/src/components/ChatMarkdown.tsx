@@ -289,7 +289,7 @@ interface ChatMarkdownProps {
   /** Set false to skip the streaming fade for blocks present at mount, such as a
       live thought expanded mid-stream. */
   fadeInitialBlocks?: boolean;
-  /** Identifies a streaming reply across remounts, so text already shown does not fade in again. */
+  /** Identifies a reply to keep its blocks on completion and avoid replaying the fade on remount. */
   streamingId?: string | undefined;
   skills?: ReadonlyArray<ServerProviderSkill>;
   className?: string;
@@ -770,11 +770,12 @@ function useChatMarkdownState({
         editor: "file-manager",
         reveal: true,
         acceptRevealTargetMissing: true,
+        acceptNoDesktopSession: true,
       },
     });
   };
   const handleCopy = (event: ReactClipboardEvent<HTMLElement>) => {
-    const selection = window.getSelection();
+    const selection = event.currentTarget.ownerDocument.getSelection();
     if (!selection || selection.isCollapsed || !event.clipboardData) return;
     const payload = chatMarkdownClipboardPayload(selection);
     if (!payload) return;
@@ -2191,6 +2192,11 @@ function ChatMarkdown({
   ...props
 }: ChatMarkdownProps) {
   const { isStreaming, streamingId } = props;
+  // Merging the blocks at completion would clear the reader's selection and reset code wrapping.
+  const [streamedId, setStreamedId] = useState(isStreaming ? streamingId : undefined);
+  const keepBlocks = isStreaming || (streamingId !== undefined && streamedId === streamingId);
+  const nextId = keepBlocks ? streamingId : undefined;
+  if (streamedId !== nextId) setStreamedId(nextId);
   const [mountedText] = useState(text);
   const [remounted] = useState(
     () => streamingId !== undefined && shownStreamingIds.has(streamingId),
@@ -2206,7 +2212,7 @@ function ChatMarkdown({
   const hasInsights = renderInsights && text.includes("★ Insight");
   // Streaming re-renders only the last block; offsets for task edits need the whole text.
   const streamingBlocks =
-    props.isStreaming === true &&
+    keepBlocks &&
     !inline &&
     extraRemarkPlugins.length === 0 &&
     extraRehypePlugins.length === 0 &&

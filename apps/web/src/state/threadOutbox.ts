@@ -245,14 +245,22 @@ export const webThreadOutbox = createBrowserThreadOutbox<OutboxTurn>({
         environmentId,
         input: { cwd: payload.pendingWorktree.projectCwd, limit: 100, refresh: true },
       });
-      const baseBranch = resolveDefaultWorktreeBaseBranch(refs.refs);
-      if (!refs.isRepo || !baseBranch)
+      const baseBranch = refs.isRepo ? resolveDefaultWorktreeBaseBranch(refs.refs) : null;
+      const { pendingWorktree, ...resolved } = payload;
+      const { plainProjectBaseBranch: _, ...repositoryWorktree } = pendingWorktree;
+      const prepareWorktree = baseBranch
+        ? { ...repositoryWorktree, baseBranch }
+        : !refs.isRepo &&
+            pendingWorktree.requireWorktree !== true &&
+            config.environment.capabilities.worktreeLaunchWithoutBaseRef === true
+          ? pendingWorktree
+          : null;
+      if (!prepareWorktree)
         throw new Error(
           refs.isRepo
             ? "No default or current branch is available. Choose a base branch for this worktree."
             : "This project is not a Git repository. Choose Current checkout to start the task.",
         );
-      const { pendingWorktree, ...resolved } = payload;
       const bootstrap = payload.input.bootstrap;
       payload = {
         ...resolved,
@@ -260,10 +268,10 @@ export const webThreadOutbox = createBrowserThreadOutbox<OutboxTurn>({
           ...payload.input,
           bootstrap: {
             ...bootstrap,
-            ...(bootstrap?.createThread
+            ...(bootstrap?.createThread && baseBranch
               ? { createThread: { ...bootstrap.createThread, branch: baseBranch } }
               : {}),
-            prepareWorktree: { ...pendingWorktree, baseBranch },
+            prepareWorktree,
             runSetupScript: true,
           },
         },

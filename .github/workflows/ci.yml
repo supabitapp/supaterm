@@ -187,6 +187,9 @@ jobs:
       - name: Boot the built web client
         run: node apps/web/scripts/verify-built-boot.ts
 
+      - name: Check the web app's startup chunk budget
+        run: node apps/web/scripts/verify-eager-chunks.ts
+
       # The release launch check, run unpackaged against the same old-state fixture. Packaging and
       # signing stay release-only.
       - name: Open the seeded thread in the built desktop app

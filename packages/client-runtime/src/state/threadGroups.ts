@@ -210,11 +210,9 @@ function resolveThreadGroupDot(threads: readonly EnvironmentThreadShell[]): Thre
     if (status === "input" || status === "approval" || status === "limited") return "attention";
     if (status === "failed") hasFailed = true;
     else if (status === "ready" && hasUnseenCompletion(thread)) hasUnread = true;
-    else if (status === "working" || status === "waiting") {
-      hasWorking = true;
-    }
+    else if (status === "working" || status === "waiting") hasWorking = true;
   }
-  return hasFailed ? "failed" : hasUnread ? "unread" : hasWorking ? "working" : null;
+  return hasFailed ? "failed" : hasWorking ? "working" : hasUnread ? "unread" : null;
 }
 
 export function resolveThreadGroupHeading(input: {

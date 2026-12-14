@@ -37,6 +37,7 @@ import {
 import { Kbd } from "./ui/kbd";
 import { T, useGT } from "gt-react";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
+import { textDirection } from "~/textDirection";
 
 interface BranchToolbarEnvironmentSelectorProps {
   autoEnvironmentLabel?: string | undefined;
@@ -137,7 +138,9 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
           className={displayMode === "panel" ? THREAD_DETAILS_PANEL_ICON_CLASS : "size-3 shrink-0"}
         />
         <ComposerContextLabel displayMode={displayMode}>
-          {activeEnvironment?.label ?? gt`Run on`}
+          <span dir={activeEnvironment ? textDirection(activeEnvironment.label) : undefined}>
+            {activeEnvironment?.label ?? gt`Run on`}
+          </span>
         </ComposerContextLabel>
       </span>
     );
@@ -146,6 +149,7 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
     );
   }
 
+  const triggerLabel = autoEnvironmentLabel ?? activeEnvironment?.label;
   return (
     <Combobox
       autoHighlight
@@ -179,7 +183,7 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
         }
         label={
           <TooltipShortcutLabel shortcut={hostShortcut}>
-            {autoEnvironmentLabel ?? activeEnvironment?.label ?? gt`Run on`}
+            {triggerLabel ?? gt`Run on`}
           </TooltipShortcutLabel>
         }
       >
@@ -199,7 +203,9 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
           />
         )}
         <ComposerContextLabel displayMode={displayMode}>
-          {autoEnvironmentLabel ?? activeEnvironment?.label ?? gt`Run on`}
+          <span dir={triggerLabel ? textDirection(triggerLabel) : undefined}>
+            {triggerLabel ?? gt`Run on`}
+          </span>
         </ComposerContextLabel>
       </SharedTooltipTrigger>
       <ComboboxPopup
@@ -255,7 +261,9 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
                   ) : (
                     <EnvironmentMachineIcon kind={env?.machine ?? "server"} className="size-3" />
                   )}
-                  <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                  <span className="min-w-0 flex-1 truncate" dir={textDirection(item.label)}>
+                    {item.label}
+                  </span>
                   {env ? (
                     <ProjectPinButton
                       name={env.label}

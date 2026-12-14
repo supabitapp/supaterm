@@ -217,7 +217,8 @@ import {
   notifyClipboardWriteStart,
   subscribeClipboardWriteStart,
 } from "../../lib/clipboardWriteObserver";
-import { copyTextWithHaptic } from "../../lib/copyTextWithHaptic";
+import { useDeadlinePassed } from "../../lib/clock";
+import { copyTextWithHaptic, tryCopyTextWithHaptic } from "../../lib/copyTextWithHaptic";
 
 import { downloadAndShareAttachment } from "../../lib/attachmentDownload";
 import type { AttachPreviewFile } from "../../lib/mediaActionsSource";
@@ -322,6 +323,7 @@ import {
   ThreadWorkGroupToggle,
   ThreadThinkingRow,
   ThreadWorkLog,
+  type RenderReasoning,
   WORK_GROUP_TOGGLE_HEIGHT,
 } from "./thread-work-log";
 import { ThreadSubagentGroup } from "./thread-subagent-group";
@@ -1517,6 +1519,7 @@ const AssistantMarkdownContent = memo(function AssistantMarkdownContent(props: {
   readonly isStreaming?: boolean;
   readonly markdown: string;
   readonly environmentId: EnvironmentId;
+  readonly onCopyThought?: (() => void) | undefined;
   readonly markdownStyles: MarkdownStyleSet;
   readonly linkHandlers: MarkdownLinkHandlers;
   readonly reply?: MarkdownLinkReply | undefined;
@@ -1543,10 +1546,13 @@ const AssistantMarkdownContent = memo(function AssistantMarkdownContent(props: {
     linkCustomization: (href) =>
       withChipIcon(props.linkHandlers.linkCustomization?.(href), threadIcons.get(href)),
   };
-  const { messageId, onAnnotate } = props;
-  const selectionMenuItems = useMemo(
-    () =>
-      messageId && onAnnotate
+  const { messageId, onAnnotate, onCopyThought } = props;
+  const selectionMenuItems = useMemo(() => {
+    const items: MarkdownSelectionMenuItem[] = [
+      ...(onCopyThought
+        ? [{ title: gt`Copy thought`, icon: "doc.on.doc", onPress: onCopyThought }]
+        : []),
+      ...(messageId && onAnnotate
         ? [
             {
               title: gt({ context: "verb, annotates the selected text" })`Annotate`,
@@ -1554,9 +1560,10 @@ const AssistantMarkdownContent = memo(function AssistantMarkdownContent(props: {
               onPress: (selection: MarkdownTextSelection) => onAnnotate(messageId, selection),
             },
           ]
-        : undefined,
-    [gt, messageId, onAnnotate],
-  );
+        : []),
+    ];
+    return items.length > 0 ? items : undefined;
+  }, [gt, messageId, onAnnotate, onCopyThought]);
 
   return (
     <AssistantMarkdownBlocks
@@ -2141,7 +2148,7 @@ function renderFeedEntry(
     readonly markdownLinkHandlers: MarkdownLinkHandlers;
     readonly renderMarkdownImage: MarkdownImageRenderer;
     readonly renderViewedImage: MarkdownImageRenderer;
-    readonly renderReasoning: (text: string, sourceId?: MessageId) => ReactNode;
+    readonly renderReasoning: RenderReasoning;
     readonly iconSubtleColor: string | import("react-native").ColorValue;
     readonly replyActionSize: { readonly button: number; readonly icon: number };
     readonly screenColor: string;
@@ -3452,29 +3459,19 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     setPreview((current) => (current === null ? null : { ...current, file: null }));
   const closeVideoPreview = () =>
     setPreview((current) => (current === null ? null : { ...current, video: null }));
-  const [savedToPhotos, setSavedToPhotos] = useState(false);
-  const savedToPhotosTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- clears the temporary save toast timer on unmount
-  useEffect(
-    () => () => {
-      if (savedToPhotosTimerRef.current !== null) clearTimeout(savedToPhotosTimerRef.current);
-    },
-    [],
-  );
-  const showSavedToPhotos = () => {
-    if (savedToPhotosTimerRef.current !== null) clearTimeout(savedToPhotosTimerRef.current);
-    setSavedToPhotos(true);
-    savedToPhotosTimerRef.current = setTimeout(() => {
-      savedToPhotosTimerRef.current = null;
-      setSavedToPhotos(false);
-    }, 2_000);
+  const [toast, setToast] = useState<{ message: string; until: number } | null>(null);
+  const toastExpired = useDeadlinePassed(toast?.until ?? null);
+  const showToast = (message: string) => setToast({ message, until: Date.now() + 2_000 });
+  const copyThought = async (text: string) => {
+    if (await tryCopyTextWithHaptic(text)) showToast(gt`Copied`);
+    else Dialog.alert(gt`Could not copy`, gt`Try again.`);
   };
   const fileShareSourceIdentifier = useId();
   const shareFileChip = useFileChipShare(
     props.environmentId,
     props.threadId,
     fileShareSourceIdentifier,
-    showSavedToPhotos,
+    () => showToast(gt`Saved to Photos`),
   );
   const horizontalPadding = splitLayout ? 20 : 16;
   const contentLeftInset = props.contentSideInsets?.left ?? 0;
@@ -4007,11 +4004,14 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     ) : null;
   };
   const markdownStyles = useMarkdownStyles();
-  const renderReasoning = (text: string, sourceId?: MessageId) => (
+  const renderReasoning: RenderReasoning = (text, options) => (
     <AssistantMarkdownContent
       markdown={text}
       environmentId={props.environmentId}
-      {...(sourceId ? { messageId: sourceId, onAnnotate: props.onAnnotateAssistantText } : {})}
+      onCopyThought={options?.copyThought ? () => void copyThought(text) : undefined}
+      {...(options?.sourceId
+        ? { messageId: options.sourceId, onAnnotate: props.onAnnotateAssistantText }
+        : {})}
       markdownStyles={markdownStyles.assistant}
       linkHandlers={markdownLinkHandlers}
       renderImage={renderMarkdownImage}
@@ -5152,7 +5152,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
           onRequestClose={closeFilePreview}
           onAttachFile={props.onAttachPreviewFile}
         />
-        {Platform.OS === "ios" && savedToPhotos ? (
+        {toast && !toastExpired ? (
           <View
             pointerEvents="none"
             className="absolute z-[100]"
@@ -5162,7 +5162,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
               right: contentRightInset + 12,
             }}
           >
-            <Toast message={gt`Saved to Photos`} singleLine />
+            <Toast message={toast.message} singleLine />
           </View>
         ) : null}
       </View>

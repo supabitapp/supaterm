@@ -240,10 +240,6 @@ const screenshot = await getImage({
       const installer = assets.find((a) => a.name.endsWith("-installer.dmg"));
       return (installer ?? assets.find((a) => a.name.endsWith("-arm64.dmg")))?.browser_download_url ?? null;
     }
-    if (platform.os === "linux") {
-      const suffix = /aarch64|arm64/i.test(navigator.userAgent) ? "-arm64.AppImage" : "-x86_64.AppImage";
-      return assets.find((a) => a.name.endsWith(suffix))?.browser_download_url ?? null;
-    }
     return null;
   }
 
@@ -254,6 +250,12 @@ const screenshot = await getImage({
     const platform = detectPlatform();
     if (!platform) return;
     if (label) label.textContent = platform.label;
+
+    // Linux browsers don't reliably identify the distro. Let users choose .deb or AppImage.
+    if (platform.os === "linux") {
+      if (btn) btn.href = "/download";
+      return;
+    }
 
     try {
       const release = await fetchLatestRelease();
@@ -439,6 +441,7 @@ const screenshot = await getImage({
   :global([data-platform="mac"]) .dl-icon--apple { display: block; }
   :global([data-platform="win"]) .dl-icon--windows { display: block; }
   :global([data-platform="linux"]) .dl-icon--linux { display: block; }
+  :global([data-platform="linux"]) .hero-buttons .btn-ghost { display: none; }
   :global(html:not([data-platform])) .dl-icon--apple { display: block; }
 
   /* Marks enter once, then lean toward the pointer while visible. */

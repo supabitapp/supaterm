@@ -1,7 +1,11 @@
 import { assert, describe, it } from "@effect/vitest";
 import type { OrchestrationV2ThreadProjection } from "@supaterm/contracts";
+import * as Quiescence from "@supaterm/shared/Quiescence";
+import * as Effect from "effect/Effect";
 import { CodexAppServerRequestError } from "effect-codex-app-server/errors";
+import { vi } from "vite-plus/test";
 
+import * as McpAppModelContext from "../../../mcpApps/McpAppModelContext.ts";
 import { Provider, Story, Thread } from "../Story.ts";
 
 const errorText = (projection: OrchestrationV2ThreadProjection) =>
@@ -9,6 +13,30 @@ const errorText = (projection: OrchestrationV2ThreadProjection) =>
 
 describe("Regressions: Run Execution", () => {
   const story = Story.make({ name: "run-execution-regressions" });
+
+  it.effect("Stop during the app context read releases the agent's browser focus", () =>
+    Effect.gen(function* () {
+      const thread = Thread.ref("stop-during-context");
+      using _context = vi
+        .spyOn(McpAppModelContext, "forProvider")
+        .mockReturnValueOnce(
+          Effect.flatMap(Quiescence.Quiescence, (tracker) => tracker.waiting(Effect.never)),
+        );
+      yield* story(
+        Story.when(Thread.create(thread)),
+        Story.when(Thread.send(thread, "first")),
+        Story.browserFocus(thread, true),
+        Story.when(Thread.stop(thread)),
+        Story.runs(thread, ["interrupted"]),
+        Story.browserFocus(thread, false),
+        Story.when(Thread.send(thread, "follow-up")),
+        Story.turnStarts(thread, /follow-up$/),
+        Story.emit(Provider.turnCompleted(thread)),
+        Story.runs(thread, ["interrupted", "completed"]),
+        Story.browserFocus(thread, false),
+      );
+    }),
+  );
 
   it.effect("Stop interrupts an in-flight start and reserves its ordinal on resend", () => {
     const t1 = Thread.ref("stop-during-start");
@@ -91,6 +119,8 @@ describe("Regressions: Run Execution", () => {
     const t1 = Thread.ref("process-exit");
     return story(
       Story.runningTurn(t1, "run the tests"),
+      Story.emit(Provider.turnRunning(t1, 100)),
+      Story.emit(Provider.noWait(Provider.turnRunning(t1, 125))),
       Story.emit(Provider.commandItem(t1, { id: "cmd:tests", command: "vp test" })),
       Story.emit(Provider.streamFailed(t1, { cause: "provider process exited" })),
       Story.call(Provider.interruptTurn, { threadId: t1 }),
@@ -103,6 +133,8 @@ describe("Regressions: Run Execution", () => {
           ),
         );
         assert.notEqual(p.turnItems.find((item) => item.id === "cmd:tests")?.status, "running");
+        assert.equal(p.providerTurns[0]?.tokenUsage?.usedTokens, 125);
+        assert.equal(p.providerTurns[0]?.status, "running");
       }),
     );
   });
@@ -129,11 +161,15 @@ describe("Regressions: Run Execution", () => {
     const t1 = Thread.ref("stream-eof");
     return story(
       Story.runningTurn(t1, "work"),
+      Story.emit(Provider.turnRunning(t1, 100)),
+      Story.emit(Provider.noWait(Provider.turnRunning(t1, 125))),
       Story.emit(Provider.streamEnded(t1)),
       Story.call(Provider.interruptTurn, { threadId: t1 }),
       Story.succeed(Provider.interruptTurn),
       Story.runs(t1, ["failed"]),
       Story.projection(t1, (p) => {
+        assert.equal(p.providerTurns[0]?.tokenUsage?.usedTokens, 125);
+        assert.equal(p.providerTurns[0]?.status, "interrupted");
         assert.isTrue(
           p.providerThreads.every((providerThread) => providerThread.status === "idle"),
         );

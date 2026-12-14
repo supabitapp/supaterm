@@ -26,7 +26,7 @@ import {
 } from "@supaterm/contracts";
 import type { MuseSettings } from "../settings.ts";
 import { imageMimeTypeFromBytes } from "@supaterm/shared/image";
-import { AgentScope } from "@supaterm/shared/AgentScope";
+import { trackAgentProcess, AgentScope } from "@supaterm/shared/AgentScope";
 import { getModelSelectionStringOptionValue } from "@supaterm/shared/model";
 import { formatDuration } from "@supaterm/shared/orchestrationTiming";
 import * as Cause from "effect/Cause";
@@ -1860,6 +1860,9 @@ export const makeMuseAdapterV2 = Effect.fn("makeMuseAdapterV2")(function* (
             }),
           { interruptible: true },
         ).pipe(Effect.provideService(Scope.Scope, scope));
+        if (created.pid !== undefined) {
+          yield* trackAgentProcess(agentScope, scope, created.pid, "muse", input.threadId);
+        }
         host = created;
         created.connection.onNotification((notification) => {
           Queue.offerUnsafe(inbox, {

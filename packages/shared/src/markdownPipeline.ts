@@ -303,6 +303,7 @@ function normalizeLocalFileHref(href: string): string {
   if (/^sandbox:/i.test(href)) {
     return parseMarkdownSandboxFileLink(href) ? href.replace(/^sandbox:/i, "sandbox:") : "";
   }
+  if (!href.includes(":")) return href;
   try {
     const url = new URL(href);
     return isLocalEditorFileUrl(url) ? url.href : href;

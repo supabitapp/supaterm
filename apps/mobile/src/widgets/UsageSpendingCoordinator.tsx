@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import type { UsageProviderKind } from "@supaterm/contracts";
 import { enumerateDays } from "@supaterm/shared/usageFormat";
 import * as Linking from "expo-linking";
 import { useMessages } from "gt-react-native";
@@ -20,6 +21,8 @@ import {
 import { useUsageSpendingWidgetInstalled } from "./widgetPresence";
 import { createWidgetTheme } from "./widgetTheme";
 
+const NO_HIDDEN_PROVIDERS: ReadonlySet<UsageProviderKind> = new Set();
+
 function UsageSpendingPublisher() {
   const resolve = useMessages();
   const locale = useFormattingLocale();
@@ -34,6 +37,7 @@ function UsageSpendingPublisher() {
   const { merged, selectedEnvironments } = useUsage(
     window,
     null,
+    NO_HIDDEN_PROVIDERS,
     useAtomValue(environmentsSettledAtom),
   );
   const readAt = usageReadAt(selectedEnvironments, merged);

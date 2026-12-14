@@ -61,7 +61,8 @@ export const OutboxTurnInput = Schema.Struct({
         Schema.Struct({
           requireWorktree: Schema.optionalKey(Schema.Boolean),
           projectCwd: Schema.String,
-          baseBranch: Schema.String,
+          baseBranch: Schema.optionalKey(Schema.String),
+          plainProjectBaseBranch: Schema.optionalKey(Schema.String),
           branch: Schema.optionalKey(Schema.String),
           startFromOrigin: Schema.optionalKey(Schema.Boolean),
           repositories: Schema.optionalKey(Schema.Array(Schema.Struct({ path: Schema.String }))),
@@ -112,6 +113,7 @@ export const OutboxTurn = Schema.Struct({
   pendingWorktree: Schema.optionalKey(
     Schema.Struct({
       projectCwd: Schema.String,
+      plainProjectBaseBranch: Schema.optionalKey(Schema.String),
       requireWorktree: Schema.optionalKey(Schema.Boolean),
       startFromOrigin: Schema.optionalKey(Schema.Boolean),
       repositories: Schema.optionalKey(Schema.Array(Schema.Struct({ path: Schema.String }))),

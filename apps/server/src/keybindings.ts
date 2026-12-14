@@ -121,26 +121,48 @@ function hasSameShortcutContext(left: KeybindingRule, right: KeybindingRule): bo
  * Saved configs hold every default, so a changed default reaches existing users only by
  * moving their saved rule. Each move runs once, so a user who picks the old key again keeps it.
  */
-const SAVED_DEFAULT_MOVES = [
+interface SavedDefaultMove {
+  readonly marker: string;
+  readonly from: KeybindingRule;
+  readonly to: KeybindingRule;
+  readonly alongside?: KeybindingRule;
+}
+
+const SAVED_DEFAULT_MOVES: ReadonlyArray<SavedDefaultMove> = [
   {
     marker: "mark-done-shortcut-v1",
-    command: "thread.mark-done",
-    from: "mod+shift+s",
-    to: "mod+shift+d",
+    from: { key: "mod+shift+s", command: "thread.mark-done", when: "!terminalFocus" },
+    to: { key: "mod+shift+d", command: "thread.mark-done", when: "!terminalFocus" },
   },
   {
     marker: "voice-shortcut-v1",
-    command: "composer.dictation",
-    from: "mod+shift+space",
-    to: "ctrl+m",
+    from: { key: "mod+shift+space", command: "composer.dictation", when: "!terminalFocus" },
+    to: { key: "ctrl+m", command: "composer.dictation", when: "!terminalFocus" },
   },
-] as const satisfies ReadonlyArray<{
-  readonly marker: string;
-  readonly command: KeybindingRule["command"];
-  readonly from: string;
-  readonly to: string;
-}>;
-type SavedDefaultMove = (typeof SAVED_DEFAULT_MOVES)[number];
+  // macOS takes Cmd+Shift+3/4 for screenshots.
+  {
+    marker: "usage-period-mac-v1",
+    from: { key: "mod+shift+3", command: "usage.period.month", when: "usagePageOpen" },
+    to: { key: "mod+shift+3", command: "usage.period.month", when: "usagePageOpen && !isMac" },
+    alongside: { key: "mod+alt+3", command: "usage.period.month", when: "usagePageOpen && isMac" },
+  },
+  {
+    marker: "usage-period-mac-v1",
+    from: { key: "mod+shift+4", command: "usage.period.quarter", when: "usagePageOpen" },
+    to: { key: "mod+shift+4", command: "usage.period.quarter", when: "usagePageOpen && !isMac" },
+    alongside: {
+      key: "mod+alt+4",
+      command: "usage.period.quarter",
+      when: "usagePageOpen && isMac",
+    },
+  },
+];
+
+interface MovedSavedDefaults {
+  readonly rules: readonly KeybindingRule[];
+  readonly added: readonly KeybindingRule[];
+  readonly capacity: number;
+}
 
 const decodeRenamedKeybindingCommandExit = Schema.decodeUnknownExit(RenamedKeybindingCommand);
 
@@ -150,33 +172,43 @@ function renameSavedCommand(entry: unknown): unknown {
   return renamed._tag === "Success" ? { ...entry, command: renamed.value } : entry;
 }
 
-function moveSavedDefault(rules: readonly KeybindingRule[], move: SavedDefaultMove) {
-  const commandRules = rules.filter((rule) => rule.command === move.command);
+function moveSavedDefault(saved: MovedSavedDefaults, move: SavedDefaultMove): MovedSavedDefaults {
+  const commandRules = saved.rules.filter((rule) => rule.command === move.from.command);
   const [previous] = commandRules;
   if (
     commandRules.length !== 1 ||
-    previous?.key !== move.from ||
-    previous.when !== "!terminalFocus"
+    previous?.key !== move.from.key ||
+    previous.when !== move.from.when
   ) {
-    return rules;
+    return saved;
   }
 
-  const target = parseKeybindingShortcut(move.to);
-  const shortcutTaken = rules.some((rule) => {
-    if (rule.command === move.command || rule.when === "terminalFocus") return false;
-    const shortcut = parseKeybindingShortcut(rule.key);
-    return (
-      shortcut !== null &&
-      target !== null &&
-      ["MacIntel", "Linux"].some(
-        (platform) =>
-          shortcutConflictKey(shortcut, platform) === shortcutConflictKey(target, platform),
-      )
-    );
-  });
-  if (shortcutTaken) return rules;
-
-  return rules.map((rule) => (rule === previous ? { ...rule, key: move.to } : rule));
+  const shortcutTaken = (key: string) => {
+    const target = parseKeybindingShortcut(key);
+    return [...saved.added, ...saved.rules].some((rule) => {
+      if (rule.command === move.from.command || rule.when === "terminalFocus") return false;
+      const shortcut = parseKeybindingShortcut(rule.key);
+      return (
+        shortcut !== null &&
+        target !== null &&
+        ["MacIntel", "Linux"].some(
+          (platform) =>
+            shortcutConflictKey(shortcut, platform) === shortcutConflictKey(target, platform),
+        )
+      );
+    });
+  };
+  if (move.to.key !== move.from.key && shortcutTaken(move.to.key)) return saved;
+  if (move.alongside === undefined) {
+    return { ...saved, rules: saved.rules.map((rule) => (rule === previous ? move.to : rule)) };
+  }
+  // The narrowed rule and its companion land together, or the saved rule stays as it was.
+  if (saved.added.length >= saved.capacity || shortcutTaken(move.alongside.key)) return saved;
+  return {
+    ...saved,
+    rules: saved.rules.map((rule) => (rule === previous ? move.to : rule)),
+    added: [...saved.added, move.alongside],
+  };
 }
 
 function keybindingRuleFromInput(input: ServerRemoveKeybindingInput): KeybindingRule {
@@ -545,7 +577,13 @@ const make = Effect.gen(function* () {
       const entryRules = entries.map(decodeSavedRule);
       const savedRules = entryRules.filter(Predicate.isNotNull);
       const pendingMoves = yield* pendingSavedDefaultMoves;
-      const customConfig = pendingMoves.reduce(moveSavedDefault, savedRules);
+      const moved = pendingMoves.reduce(moveSavedDefault, {
+        rules: savedRules,
+        added: [],
+        capacity: Math.max(0, MAX_KEYBINDINGS_COUNT - entries.length),
+      });
+      const customConfig = moved.rules;
+      const movedAdditions = moved.added;
       const existingCommands = new Set(customConfig.map((entry) => entry.command));
       const missingDefaults: KeybindingRule[] = [];
       const shortcutConflictWarnings: Array<{
@@ -558,7 +596,7 @@ const make = Effect.gen(function* () {
         if (existingCommands.has(defaultRule.command)) {
           continue;
         }
-        const conflictingEntry = customConfig.find((entry) =>
+        const conflictingEntry = [...movedAdditions, ...customConfig].find((entry) =>
           hasSameShortcutContext(entry, defaultRule),
         );
         if (conflictingEntry) {
@@ -596,7 +634,10 @@ const make = Effect.gen(function* () {
         }
       }
 
-      const availableSlots = Math.max(0, MAX_KEYBINDINGS_COUNT - entries.length);
+      const availableSlots = Math.max(
+        0,
+        MAX_KEYBINDINGS_COUNT - entries.length - movedAdditions.length,
+      );
       const defaultsToAppend = missingDefaults.slice(0, availableSlots);
       const skippedDefaults = missingDefaults.slice(availableSlots);
       if (skippedDefaults.length > 0) {
@@ -608,12 +649,14 @@ const make = Effect.gen(function* () {
       }
       if (
         defaultsToAppend.length > 0 ||
+        movedAdditions.length > 0 ||
         customConfig !== savedRules ||
         entries.some((entry, index) => entry !== savedEntries.value[index])
       ) {
         const movedRules = new Map(savedRules.map((rule, index) => [rule, customConfig[index]]));
         yield* writeConfigAtomically([
           ...defaultsToAppend,
+          ...movedAdditions,
           ...entries.map((entry, index) => {
             const rule = entryRules[index];
             return rule ? (movedRules.get(rule) ?? rule) : entry;

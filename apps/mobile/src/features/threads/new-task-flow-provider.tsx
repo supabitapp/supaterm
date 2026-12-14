@@ -1,6 +1,7 @@
 import { ActiveNewTaskContext } from "../../state/active-new-task";
 import { orderPinnedEnvironmentsFirst } from "@supaterm/client-runtime/state/presentation";
 import { resolveNewThreadModelSelection } from "@supaterm/shared/usageLimits";
+import { normalizeSelectionOptions } from "@supaterm/shared/model";
 import { trimMessageText } from "@supaterm/shared/messageText";
 import { subscribeAppActive } from "../../lib/appState";
 import { useNowMinuteMs } from "../../lib/clock";
@@ -686,9 +687,11 @@ function useNewTaskFlowValue(
     if (!option) {
       return;
     }
-    const selection = options
-      ? { ...option.selection, options }
-      : withRememberedModelOptions(option.selection);
+    const selection = normalizeSelectionOptions(
+      options ? { ...option.selection, options } : withRememberedModelOptions(option.selection),
+      option.providerDriver,
+      option.capabilities,
+    );
     rememberModelOptions(selection.instanceId, selection.model, selection.options ?? []);
     updateComposerDraftSettings(selectedProjectDraftKey, { modelSelection: selection });
     setStickyComposerModelSelection(selection);

@@ -189,6 +189,20 @@ describe("runMigrations", () => {
       }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
   );
 
+  it.effect("restores a thread-history index that is missing beside its partner", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* runMigrations();
+      yield* sql`DROP INDEX orchestration_v2_projection_turn_items_window_ordinal_idx`;
+      yield* runMigrations();
+      const rows = yield* sql<{ readonly name: string }>`
+        SELECT name FROM sqlite_master
+        WHERE type = 'index' AND name = 'orchestration_v2_projection_turn_items_window_ordinal_idx'
+      `;
+      assert.strictEqual(rows.length, 1);
+    }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
+  );
+
   it.effect("refuses a database whose migration history came from another build", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;

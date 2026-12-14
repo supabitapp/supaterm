@@ -5,6 +5,7 @@ import {
   EventId,
   MessageId,
   NodeId,
+  type OrchestrationV2DelegatedFrom,
   ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
@@ -20,6 +21,7 @@ import * as Layer from "effect/Layer";
 import * as Ref from "effect/Ref";
 
 import { CodexProviderCapabilitiesV2 } from "./Adapters/CodexAdapterV2.ts";
+import * as EffectOutbox from "./EffectOutbox.ts";
 import * as EventSink from "./EventSink.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 import type * as ProviderAdapter from "@supaterm/provider-core/server/ProviderAdapter";
@@ -79,8 +81,7 @@ const layerTest = Layer.mergeAll(
   layerOffers,
 );
 
-/** A parent thread whose run is live, as when its agent calls delegate_task. */
-const seedLiveParent = (name: string) =>
+const seedLiveThread = (name: string, delegatedFrom?: OrchestrationV2DelegatedFrom) =>
   Effect.gen(function* () {
     const orchestrator = yield* Orchestrator.OrchestratorV2;
     const sink = yield* EventSink.EventSinkV2;
@@ -91,12 +92,13 @@ const seedLiveParent = (name: string) =>
     const providerThreadId = ProviderThreadId.make(`provider-thread:${name}`);
     yield* orchestrator.dispatch({
       type: "thread.create",
-      createdBy: "user",
-      creationSource: "web",
+      createdBy: delegatedFrom ? "agent" : "user",
+      creationSource: delegatedFrom ? "mcp" : "web",
+      ...(delegatedFrom && { linkOrigin: { sessionId: "link", label: "Laptop" }, delegatedFrom }),
       commandId: CommandId.make(`command:create:${name}`),
       threadId,
       projectId: ProjectId.make("project:remote-delegated-task"),
-      title: "Parent",
+      title: delegatedFrom ? "Worker" : "Parent",
       modelSelection,
       runtimeMode: "full-access",
       interactionMode: "default",
@@ -199,7 +201,7 @@ it.layer(layerTest)("a delegated task in a linked environment", (it) => {
   it.effect("is recorded on its parent without a child thread here, once", () =>
     Effect.gen(function* () {
       const orchestrator = yield* Orchestrator.OrchestratorV2;
-      const parent = yield* seedLiveParent("records");
+      const parent = yield* seedLiveThread("records");
       const request = {
         type: "delegated_task.remote.request" as const,
         commandId: CommandId.make("command:remote-delegate:records"),
@@ -225,7 +227,7 @@ it.layer(layerTest)("a delegated task in a linked environment", (it) => {
       assert.deepEqual(item?.type === "subagent" ? item.remoteChild : undefined, remoteChild);
       // No thread was created here for the child.
       assert.equal(yield* orchestrator.getThreadShell(remoteChild.threadId), null);
-      const other = yield* seedLiveParent("records-no-task");
+      const other = yield* seedLiveThread("records-no-task");
       const index = yield* (yield* ProjectionStore.ProjectionStoreV2).listActiveShellIndex();
       assert.isTrue(index.find((entry) => entry.id === parent.threadId)?.hasRemoteTasks);
       assert.isFalse(index.find((entry) => entry.id === other.threadId)?.hasRemoteTasks);
@@ -245,7 +247,7 @@ it.layer(layerTest)("a delegated task in a linked environment", (it) => {
   it.effect("wakes its parent with the result when it completes there", () =>
     Effect.gen(function* () {
       const orchestrator = yield* Orchestrator.OrchestratorV2;
-      const parent = yield* seedLiveParent("completes");
+      const parent = yield* seedLiveThread("completes");
       const recorded = yield* orchestrator.dispatch({
         type: "delegated_task.remote.request",
         commandId: CommandId.make("command:remote-delegate:completes"),
@@ -332,7 +334,7 @@ it.layer(layerTest)("a delegated task in a linked environment", (it) => {
   const recordLaunch = (name: string, completionWake: "always" | "settled_only" = "always") =>
     Effect.gen(function* () {
       const orchestrator = yield* Orchestrator.OrchestratorV2;
-      const parent = yield* seedLiveParent(name);
+      const parent = yield* seedLiveThread(name);
       yield* orchestrator.dispatch({
         type: "delegated_task.remote.request",
         commandId: CommandId.make(`command:remote-delegate:${name}`),
@@ -546,7 +548,7 @@ it.layer(layerTest)("a delegated task in a linked environment", (it) => {
       const orchestrator = yield* Orchestrator.OrchestratorV2;
       const sink = yield* EventSink.EventSinkV2;
       const projections = yield* ProjectionStore.ProjectionStoreV2;
-      const parent = yield* seedLiveParent("done-owed");
+      const parent = yield* seedLiveThread("done-owed");
       const elsewhere = { ...remoteChild, threadId: ThreadId.make("thread:also-on-the-box") };
       // A follow-up shares its task's thread there; a third task has a thread of its own.
       for (const [name, there] of [
@@ -650,3 +652,77 @@ it.layer(layerTest)("a delegated task in a linked environment", (it) => {
     }),
   );
 });
+
+it.effect("keeps a remotely delegated worker open until its restart continuation settles", () =>
+  Effect.gen(function* () {
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    const outbox = yield* EffectOutbox.EffectOutboxV2;
+    const sink = yield* EventSink.EventSinkV2;
+    const { threadId, runId } = yield* seedLiveThread("restart", {
+      environmentId: EnvironmentId.make("environment:laptop"),
+      threadId: ThreadId.make("thread:parent"),
+      title: "Parent",
+    });
+    const run = (yield* orchestrator.getThreadProjection(threadId)).runs[0]!;
+    const continuationId = RunId.make("run:continuation");
+    const effectId = `effect:restart-continuation:${continuationId}`;
+    yield* outbox.enqueue([
+      {
+        id: effectId,
+        commandId: CommandId.make("command:restart-prepare"),
+        threadId,
+        request: { type: "provider-runtime.continue", sourceRunId: continuationId },
+      },
+    ]);
+    const now = yield* DateTime.now;
+    yield* sink.write({
+      events: [
+        {
+          id: EventId.make("event:shutdown"),
+          type: "run.updated",
+          threadId,
+          runId,
+          occurredAt: now,
+          payload: { ...run, status: "cancelled", completedAt: now },
+        },
+        // A second restart cancelled the continuation before its provider started.
+        {
+          id: EventId.make("event:second-shutdown"),
+          type: "run.updated",
+          threadId,
+          runId: continuationId,
+          occurredAt: now,
+          payload: {
+            ...run,
+            id: continuationId,
+            ordinal: 2,
+            userMessageId: MessageId.make("message:continuation"),
+            rootNodeId: null,
+            restartContinuationOfRunId: runId,
+            status: "cancelled",
+            startedAt: null,
+            completedAt: now,
+          },
+        },
+      ],
+    });
+    const autoMarkDone = (phase: string) =>
+      orchestrator.dispatch({
+        type: "thread.auto-mark-done",
+        commandId: CommandId.make(`command:auto-mark-done:${phase}`),
+        threadId,
+        snapshotAt: now,
+      });
+    const workerId = "worker";
+    for (const phase of ["pending", "running"]) {
+      if (phase === "running") yield* outbox.claimNext({ workerId });
+      const error = yield* autoMarkDone(phase).pipe(Effect.flip);
+      assert.instanceOf(error, Orchestrator.OrchestratorDispatchError);
+    }
+    assert.isNull((yield* orchestrator.getThreadProjection(threadId)).thread.doneAt);
+
+    assert.isTrue(yield* outbox.succeed({ effectId, workerId }));
+    yield* autoMarkDone("done");
+    assert.isNotNull((yield* orchestrator.getThreadProjection(threadId)).thread.doneAt);
+  }).pipe(Effect.provide(layerTest)),
+);

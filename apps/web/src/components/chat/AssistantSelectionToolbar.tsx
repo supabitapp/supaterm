@@ -82,12 +82,14 @@ function ancestorClips(from: Element | null, until: Element | null): ClipRect[] 
 export function AssistantSelectionToolbar({
   ref,
   viewport,
+  isWorking,
   threadRef,
   onCite,
   onAskInSideChat,
 }: {
   ref?: Ref<AssistantSelectionToolbarHandle>;
   viewport: HTMLElement | null;
+  isWorking: boolean;
   threadRef: ScopedThreadRef;
   onCite: (
     citation: AssistantCitation,
@@ -208,6 +210,11 @@ export function AssistantSelectionToolbar({
       for (const animation of animations) animation.cancel();
     };
   }, [shown, presence.exiting]);
+
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- the working row can move the selection without a scroll or selectionchange
+  useEffect(() => {
+    if (!isWorking && toolbarRef.current) actionsRef.current?.selectionChanged();
+  }, [isWorking]);
 
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- subscribes to document selectionchange and keydown to track text selections in the viewport
   useEffect(() => {

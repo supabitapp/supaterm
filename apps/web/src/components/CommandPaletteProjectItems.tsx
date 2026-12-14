@@ -1,6 +1,7 @@
 import type { EnvironmentId, EnvironmentMachineKind } from "@supaterm/contracts";
 import { groupIconFallbacks } from "@supaterm/client-runtime/state/project-grouping";
 import { projectSearchPathTerm } from "@supaterm/shared/paletteSearch";
+import { Fragment } from "react";
 
 import { textDirection } from "~/textDirection";
 import type { SidebarProjectSnapshot } from "../sidebarProjectGrouping";
@@ -67,7 +68,14 @@ export function buildProjectSearchItems(input: ProjectItemsInput) {
         locationByEnvironmentId: input.locationByEnvironmentId,
       });
       return members.length > 1 ? (
-        <span className="truncate">{metadata.environmentLabels.join(" · ")}</span>
+        <span className="truncate">
+          {metadata.environmentLabels.map((label, index) => (
+            <Fragment key={label}>
+              {index > 0 ? " · " : null}
+              <bdi dir={textDirection(label)}>{label}</bdi>
+            </Fragment>
+          ))}
+        </span>
       ) : (
         <ProjectLocationDescription
           location={input.locationByEnvironmentId.get(project.environmentId)}

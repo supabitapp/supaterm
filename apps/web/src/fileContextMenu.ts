@@ -184,7 +184,9 @@ export function useFileContextMenu(environmentId: EnvironmentId | null) {
         cwd: absolutePath,
         editor,
         position: {},
-        ...(reveal ? { reveal: true, acceptRevealTargetMissing: true } : {}),
+        ...(reveal
+          ? { reveal: true, acceptRevealTargetMissing: true, acceptNoDesktopSession: true }
+          : {}),
       },
     });
     if (result._tag !== "Failure") return;

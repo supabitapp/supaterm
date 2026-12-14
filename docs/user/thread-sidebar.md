@@ -60,7 +60,7 @@ Thread groups are off by default. Turn on **Settings → Labs → Thread groups*
 - **Add threads** (web/desktop): Choose **Add to group…** in the thread menu or its **Organize** submenu. Pick a group or enter a name to create one. Select several threads first to add them together. **Move to group** and **Remove from group** change a grouped thread.
 - **Add threads on mobile** by long pressing a thread and opening **More** on iOS or **More → Organize** on Android. Pick a group or create one. Use the same menu to move the thread or remove it from the group.
 - **Add to group** and **Move to group** hide groups whose threads are all Done. Reopen a thread to list its group again. Typing a hidden group's name creates a separate group.
-- **Collapse a group** by tapping or clicking its heading. Groups in **Snoozed** and **Done** start collapsed. The open thread stays visible, and a dot signals work, unread results, failures, or requests for input. Each device remembers which groups you opened or closed.
+- **Collapse a group** by tapping or clicking its heading. Groups in **Snoozed** and **Done** start collapsed. On web and desktop, a collapsed group shows its most urgent thread status in place of the count; mobile shows a status dot. Working and waiting threads take priority over unread results. The open thread stays visible. Each device remembers which groups you opened or closed.
 - **Rename or ungroup on mobile** by long pressing the heading or tapping **⋯**. These actions reach the group's loaded, unarchived threads, including those hidden by filters.
 - **Start a thread in a group** (web/desktop): Choose **New thread in group** in the group's **⋯** menu. It opens a draft that joins the group when you send it. When the group spans projects or machines, pick where the thread starts.
 - **Drag** (web/desktop): In **Pinned** and **Active**, drop a thread on a group's heading or between its threads to add it, or drag it out to remove it. Drag the heading to move the whole group. Groups appear above ungrouped threads in **Active**.
@@ -86,7 +86,7 @@ On web and desktop, `Cmd/Ctrl+Shift+D` marks the open thread Done, or reopens it
 
 ### Automatic completion
 
-- **Rules**: By default, environments mark threads Done after 7 days of inactivity or when their linked PR merges or closes, even while your apps are closed. Work in progress, pending questions or approvals, monitors, PR watches, and background work the agent is waiting on prevent it. Configure the rules in **Settings → Threads** (per environment or **All environments**), including **Keep threads with an open PR**.
+- **Rules**: By default, environments mark threads Done after 7 days of inactivity or when [their PR](#link-a-pull-request) merges or closes, even while your apps are closed. Work in progress, pending questions or approvals, monitors, PR watches, and background work the agent is waiting on prevent it. Configure the rules in **Settings → Threads** (per environment or **All environments**), including **Keep threads with an open PR**.
 - **Per-thread override**: Right-click the thread in the sidebar or select its title above the chat, then choose **Automatic completion → Never** to exempt a single thread. **Follow settings** returns it to the rules.
 - **Drag to mark Done** (web/desktop): Press and drag up or down from a thread's **Done**, **Reopen**, or **Wake** button to act on a contiguous range (`Esc` cancels).
 - **Offline**: Marking Done or snoozing while the environment is offline queues the change (**Pending**, or **Waiting to sync** on mobile) and sends it on reconnect. If the thread changed there in the meantime, the environment's state wins.
@@ -98,12 +98,14 @@ Customize presets in **Settings → Threads → Snooze options** (durations like
 
 ## Link a pull request
 
-The server automatically links the open PR for each thread's branch, even while your apps are closed. On web/desktop, right-click any PR link in a thread and choose **Link to thread** or **Unlink from thread** to override it. Linked PRs take part in automatic completion.
+The server automatically links the open PR for each thread's branch, even while your apps are closed. On web/desktop, right-click any PR link in a thread and choose **Link to thread** or **Unlink from thread** to override it.
+
+Merging or closing a PR can mark the thread Done if you opened it there, checked it out there, or linked it yourself. This also applies to other PRs in the same stack. If the agent links an unrelated PR, you can track its status without its merge or closure marking the thread Done. While any linked PR is open, merging or closing another PR cannot mark the thread Done.
 
 ## Find and reference work
 
 - **Command palette** (`Cmd/Ctrl+K`): Searches threads across connected environments by title, branch, PR, and project. Threads whose messages contain your words appear under **In messages** and open at the match (use `"exact phrase"` for exact matches). On mobile, use the thread list search (or `Cmd+K` on iPad with a keyboard).
-- **Copy reference**: Copies the linked PR URL if one exists, otherwise a thread link that pastes into any composer as a thread chip. Use **Copy → Thread link** (or **Copy thread** on mobile) to force a thread link, or **Copy → Thread ID** for scripts and the `supaterm` CLI.
+- **Copy reference**: Copies the linked PR URL if one exists, otherwise a thread link that pastes into any composer as a thread chip. Use **Copy link** in the thread menu (or **Copy thread** on mobile) to force a thread link, or **Copy other → Thread ID** for scripts and the `supaterm` CLI.
 
 ## Pin messages
 

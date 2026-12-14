@@ -1,4 +1,4 @@
-import { formatDuration } from "@supaterm/shared/orchestrationTimingCopy";
+import { formatDuration, formatLiveDuration } from "@supaterm/shared/orchestrationTimingCopy";
 import { isActiveSubagentStatus } from "@supaterm/client-runtime/state/subagentRuntime";
 import type { OrchestrationV2Subagent } from "@supaterm/contracts";
 import * as DateTime from "effect/DateTime";
@@ -20,5 +20,6 @@ export function subagentCardElapsed(
     agent.completedAt ? [DateTime.toEpochMillis(agent.completedAt)] : [],
   );
   const duration = (live ? nowMs : Math.max(...ends)) - Math.min(...starts);
+  if (live) return formatLiveDuration(duration, resolve);
   return duration > 0 ? formatDuration(duration, resolve) : null;
 }

@@ -76,6 +76,11 @@ function WelcomeRouteView() {
       environmentId={target.environmentId}
       reviewProjects={reviewProjects}
       setupInstanceId={setupForEnvironment}
+      onCancel={
+        reviewProjects
+          ? () => void navigate({ to: "/settings/projects", replace: true })
+          : undefined
+      }
       onDone={async (projectRef) => {
         setDismissed(true);
         if (projectRef !== undefined) {

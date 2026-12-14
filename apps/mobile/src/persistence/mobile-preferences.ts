@@ -27,6 +27,7 @@ import type { ComposerEnterBehavior } from "../lib/composerEnterBehavior";
 import { LogSettings } from "../lib/diagnosticLog";
 import type { FollowUpBehavior } from "../lib/followUpBehavior";
 import type { ReviewDefaultSection } from "../features/review/reviewModel";
+import { ThreadSwipePreferences } from "../lib/threadSwipePreferences";
 import { isMicrophoneKind, type MicrophoneEntry } from "../lib/microphonePriority";
 import { MOBILE_THEME_IDS, type MobileThemeId, type MobileThemeMode } from "../lib/mobileTheme";
 import * as MobileDatabase from "./mobile-database";
@@ -48,6 +49,7 @@ export const PullRequestListControls = Schema.Struct({
 export type PullRequestListControls = typeof PullRequestListControls.Type;
 
 const isIssueProjectFilter = Schema.is(Schema.NullOr(ScopedProjectRef));
+const isThreadSwipePreferences = Schema.is(ThreadSwipePreferences);
 const isHostPressureDismissal = Schema.is(HostPressureDismissal);
 
 const ThreadListFilters = Schema.Struct({
@@ -153,6 +155,7 @@ export interface Preferences {
   readonly microphones?: ReadonlyArray<MicrophoneEntry>;
   readonly dictationEnabled?: boolean;
   readonly toolCallVisibility?: ToolCallVisibility;
+  readonly threadSwipes?: ThreadSwipePreferences;
   /** Thread list card layout, stored like the web client's `sidebarRowLayout`. */
   readonly threadRowLayout?: Readonly<Record<string, ReadonlyArray<string>>>;
   readonly projectGroupingMode?: SidebarProjectGroupingMode;
@@ -254,6 +257,7 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     microphones?: ReadonlyArray<MicrophoneEntry>;
     dictationEnabled?: boolean;
     toolCallVisibility?: ToolCallVisibility;
+    threadSwipes?: ThreadSwipePreferences;
     threadRowLayout?: Readonly<Record<string, ReadonlyArray<string>>>;
     projectGroupingMode?: SidebarProjectGroupingMode;
     threadGrouping?: SidebarThreadGrouping;
@@ -410,6 +414,9 @@ function sanitizePreferences(parsed: Preferences): Preferences {
   }
   if (Array.isArray(parsed.offlineEnvironmentIds)) {
     preferences.offlineEnvironmentIds = parsed.offlineEnvironmentIds.filter(isEnvironmentId);
+  }
+  if (isThreadSwipePreferences(parsed.threadSwipes)) {
+    preferences.threadSwipes = parsed.threadSwipes;
   }
   if (typeof parsed.threadRowLayout === "object" && parsed.threadRowLayout !== null) {
     preferences.threadRowLayout = Object.fromEntries(

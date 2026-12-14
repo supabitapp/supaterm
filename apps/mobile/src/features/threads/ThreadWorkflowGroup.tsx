@@ -1,13 +1,14 @@
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
 import {
   isActiveSubagentStatus,
+  workflowMemberCachedLabel,
   type RuntimeSubagent,
   type SubagentWorkflowGroup,
 } from "@supaterm/client-runtime/state/subagentRuntime";
 import type { ThreadSubagentOverviewRow } from "@supaterm/client-runtime/state/thread-subagents";
 import { ThreadId, type EnvironmentId, type OrchestrationV2Subagent } from "@supaterm/contracts";
 import { deriveSubagentElapsedMs } from "@supaterm/shared/orchestrationTiming";
-import { formatDuration } from "@supaterm/shared/orchestrationTimingCopy";
+import { formatDuration, formatLiveDuration } from "@supaterm/shared/orchestrationTimingCopy";
 import { T, useGT, useMessages, select } from "gt-react-native";
 import { useState, type ReactNode } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
@@ -30,7 +31,7 @@ import {
   workflowRail,
   type WorkflowRailTone,
 } from "./threadAgentsPresentation";
-import { useVisibleSecondClock } from "./use-visible-second-clock";
+import { useVisibleElapsedClock } from "./use-visible-second-clock";
 import { useSubagentStop } from "./useSubagentStop";
 
 const RAIL_ICON = {
@@ -214,6 +215,7 @@ function WorkflowMemberRow(props: {
   const metadata = workflowMemberMetadata(member, props.provider.provider);
   const labels = [metadata.model, metadata.effort].filter((value) => value !== null);
   const providerName = props.provider.instance?.displayName ?? null;
+  const cached = member.cached ? workflowMemberCachedLabel(m) : null;
   return (
     <TreeRow
       level={0}
@@ -231,7 +233,16 @@ function WorkflowMemberRow(props: {
           >
             {presentation.statusLabel}
           </Text>
-          <WorkflowElapsed timing={member} />
+          {cached === null ? (
+            <WorkflowElapsed timing={member} />
+          ) : (
+            <>
+              <MetaSeparator />
+              <Text textRole="label" className="shrink-0 text-foreground-muted">
+                {cached}
+              </Text>
+            </>
+          )}
           {providerName !== null || labels.length > 0 ? (
             <>
               <MetaSeparator />
@@ -277,6 +288,7 @@ function WorkflowMemberRow(props: {
       accessibilityLabel={[
         presentation.title,
         presentation.statusLabel,
+        ...(cached === null ? [] : [cached]),
         ...(providerName === null ? [] : [providerName]),
         ...labels,
         ...(metadata.speed === null ? [] : [metadata.speed]),
@@ -317,8 +329,12 @@ function WorkflowElapsed(props: { readonly timing: ElapsedTiming }) {
 type ElapsedTiming = Parameters<typeof deriveSubagentElapsedMs>[0];
 
 function useElapsedLabel(timing: ElapsedTiming): string | null {
-  const nowMs = useVisibleSecondClock(isActiveSubagentStatus(timing.status));
+  const running = isActiveSubagentStatus(timing.status);
+  const nowMs = useVisibleElapsedClock(
+    running && timing.startedAt ? Date.parse(timing.startedAt) : null,
+  );
   const messages = useMessages();
   const elapsedMs = deriveSubagentElapsedMs(timing, nowMs);
-  return elapsedMs === null || elapsedMs === 0 ? null : formatDuration(elapsedMs, messages);
+  if (elapsedMs === null || (!running && elapsedMs === 0)) return null;
+  return running ? formatLiveDuration(elapsedMs, messages) : formatDuration(elapsedMs, messages);
 }

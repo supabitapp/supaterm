@@ -9404,7 +9404,6 @@
   "dc07aa37cbf0c321": "Regroupement des projets",
   "7f4410b72f4ab572": ["Bêta : ", ["feature"]],
   "2f50aa20dc2b1bf0": "Groupes de fils",
-  "4ae50f4e814f3569": "Garde ensemble dans la liste des fils les fils liés d'une machine, avec des fils d'autres projets et machines. Ses agents peuvent lire et modifier les groupes. Activez-le pour chaque machine. Appuyez longuement sur un fil pour l'ajouter à un groupe, ou sur l'en-tête d'un groupe pour le renommer ou le dégrouper.",
   "29a061fbe49d10e2": "Échec de la mise à jour du projet",
   "968bcc4426330d6d": "Cette connexion ne peut plus le modifier.",
   "0a024541e6199e37": ["Échec de la mise à jour de « ", ["project"], " »"],
@@ -11101,12 +11100,9 @@
   "c5d0d5f1f2266b17": "Trouver un modèle",
   "cd31d4062208981f": "Tous les fournisseurs",
   "fd0e3dabf28f6c06": "Paramètres du fil",
-  "92482884b20a2264": "Annuler les paramètres du fil",
   "686ff5c5493e3e5b": "Filtres de modèles",
   "056a7d2d40da10d3": "Favoris uniquement",
   "3810eda57e4cf9bb": "Afficher les anciens modèles",
-  "6981a79a41fb2188": "Enregistrer",
-  "58ca2fa0558f5710": "Terminé",
   "44e006e05711cd76": "Option",
   "7e1628e78b2e4870": "Options",
   "45c215da3febd92d": "Supprimer la discussion annexe",
@@ -11721,129 +11717,9 @@
   "c7450e8d6a3fcc4a": [["share"], " des tokens"],
   "49c4cd88ca4d260a": "Aucune activité dans cette fenêtre.",
   "18f86a14e8555121": ["Maximum ", ["period"], ", ", ["total"]],
-  "b00acc791a8e0a29": "En avance sur le rythme",
-  "552e139c0166cffe": "Dans le rythme",
-  "e9a32d3bc6c4b17d": "En dessous du rythme",
   "b6ce3d3b43671157": "Compte",
   "0f31682a17c49180": [["used"], " % utilisé"],
-  "95937b8d260b6a03": [["timeLeft"], " % de la fenêtre restant"],
   "94cdb67e3a37baf6": "Afficher les détails du compte",
-  "38d68ba0b865e92e": ["Segment ", ["index"], ", ", ["account"], ", ", ["used"], " % utilisé"],
-  "97ae0f5d60afd341": [
-    "Segment ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["used"],
-    " % utilisé, ",
-    ["timeLeft"],
-    " % de la fenêtre restant"
-  ],
-  "ab1e5c251a7e98be": ["Segment ", ["index"], ", ", ["account"], ", ", ["remaining"], " % restant"],
-  "10dd7f02db88e9bd": [
-    "Segment ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["remaining"],
-    " % restant, ",
-    ["timeLeft"],
-    " % de la fenêtre restant"
-  ],
-  "9bf9b364249a5911": [
-    "Segment ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["used"],
-    " % utilisé, ",
-    ["resetsIn"],
-    ", ",
-    [
-      "credits",
-      "plural",
-      {
-        "one": [["credits"], " crédit de réinitialisation en réserve"],
-        "other": [["credits"], " crédits de réinitialisation en réserve"]
-      }
-    ]
-  ],
-  "de9f2cc636afcbcc": [
-    "Segment ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["used"],
-    " % utilisé, ",
-    ["resetsIn"]
-  ],
-  "e5335fa1b7001d1d": [
-    "Segment ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["used"],
-    " % utilisé, ",
-    [
-      "credits",
-      "plural",
-      {
-        "one": [["credits"], " crédit de réinitialisation en réserve"],
-        "other": [["credits"], " crédits de réinitialisation en réserve"]
-      }
-    ]
-  ],
-  "4dc2eff55b627972": [
-    "Segment ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["remaining"],
-    " % restant, ",
-    ["resetsIn"],
-    ", ",
-    [
-      "credits",
-      "plural",
-      {
-        "one": [["credits"], " crédit de réinitialisation en réserve"],
-        "other": [["credits"], " crédits de réinitialisation en réserve"]
-      }
-    ]
-  ],
-  "b25a746a5575150c": [
-    "Segment ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["remaining"],
-    " % restant, ",
-    ["resetsIn"]
-  ],
-  "c305b8ae86a6c84e": [
-    "Segment ",
-    ["index"],
-    ", ",
-    ["account"],
-    ", ",
-    ["remaining"],
-    " % restant, ",
-    [
-      "credits",
-      "plural",
-      {
-        "one": [["credits"], " crédit de réinitialisation en réserve"],
-        "other": [["credits"], " crédits de réinitialisation en réserve"]
-      }
-    ]
-  ],
   "748868c96e771b99": "Sélectionnez un environnement pour voir les limites.",
   "51aa0219340d940c": "Aucun fournisseur des environnements sélectionnés ne signale de limites d’abonnement.",
   "1d27750e85c2b8dc": "Compte",
@@ -11872,48 +11748,12 @@
     },
     " % restant"
   ],
-  "1d5449700a1a967e": [
-    "Réinitialisation",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "e38451cf750023a4": [
-    "Rythme régulier : ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " % utilisé à ce stade"
-  ],
-  "d0c561575b60fb4c": [
-    "Rythme régulier : ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " % restant à ce stade"
-  ],
-  "f0dc6d49a7bbbd01": [
-    "Restaure ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " % du quota"
-  ],
   "427c46cf712e8cb6": "Crédits de réinitialisation",
   "79846f578813afa9": "Masquer le libellé du compte",
   "405bf172f0f71621": "Afficher le libellé du compte",
   "3511278d5dd9baa7": "en avance",
   "0917c826a5fdee5a": "au rythme",
   "6cd96f5df77bdddd": "en dessous du rythme",
-  "960c41b8acd78b7a": "réinitialisation maintenant",
-  "7fc8f79fcdf6155a": ["↻ +", ["percent"], " % maintenant"],
-  "1072a927e7f1d2be": ["↻ +", ["percent"], " % Réinitialisation imminente"],
-  "1375fbce39327151": ["↻ +", ["percent"], " % dans ", ["duration"]],
   "b8e877bba55ea3a9": "Coût",
   "dab15818ceaf3daa": "Tokens",
   "61d53d6d3bf8a11b": "Limites",
@@ -12394,5 +12234,83 @@
   "729aee320c60dae6": "Tout masquer",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Appels d’outils dans la discussion",
-  "8d545d54c0a9e950": "Masque les commandes, modifications et recherches lancées par les agents. Masquer les réussis garde les échecs. Zen n’affiche que les réponses finales. Les approbations, questions et erreurs s’affichent toujours."
+  "8d545d54c0a9e950": "Masque les commandes, modifications et recherches lancées par les agents. Masquer les réussis garde les échecs. Zen n’affiche que les réponses finales. Les approbations, questions et erreurs s’affichent toujours.",
+  "d168aa43f84324d6": "Vérifier le projet et la branche de base",
+  "aeb534381710c3bd": "macOS peut inclure les agents locaux et leurs outils dans la mémoire totale de Supaterm.",
+  "dcc2836366ce75b2": [
+    "Les agents locaux et leurs outils utilisent environ ",
+    ["usage"],
+    ". macOS peut l’inclure dans la mémoire totale de Supaterm."
+  ],
+  "e2e8254c030c566c": "Masqué pour l’agent",
+  "cb0cedce492117a7": "En cache",
+  "b3f11f03195b5d6b": "Par semaine",
+  "e55b6868eba798d4": "Session",
+  "9cdef6d684681d39": "Par mois",
+  "bc16681dd895f297": [["ready"], " sur ", ["total"], " disponibles"],
+  "1d3c43da6f19c73b": "Actualisation requise",
+  "e3850871b1b234e2": "Données incomplètes",
+  "fc18083961f52b71": "Certains modèles disponibles",
+  "2b6ecc8373491465": ["Limite de ", ["limit"], " atteinte"],
+  "9977241166f6d901": "Disponible",
+  "8d5e528dbc9f8bd6": [["percent"], " % bloqués"],
+  "6fbe3421e2527dd8": "Heure de réinitialisation inconnue",
+  "c869bd16674a6906": [["ready"], " disponibles · ", ["blocked"], " bloqués"],
+  "c56ece1ac6850be6": [["current"], " sur ", ["accounts"], " avec données"],
+  "ee67c737bd70c2ea": [["ready"], "/", ["accounts"], " disponibles"],
+  "c89b3fb569acc63f": [["current"], " sur ", ["accounts"], " à jour"],
+  "d6139ba34dc6f626": [["percent"], " % disponibles"],
+  "ccef55b7b4072319": [["amount"], " sur ", ["capacity"], " équivalents ", ["plan"]],
+  "de16fd676666f667": [["amount"], "× le quota d’un compte"],
+  "306dd5e42c1a131d": "Pondéré par forfait",
+  "3072c40642c7d8b0": [["current"], "/", ["accounts"], " à jour"],
+  "97c571f70aed6998": "Dernier relevé",
+  "0f0acb687c7477c6": ["Déblocage ", ["time"]],
+  "5fa0a44d11531c75": "Heure de déblocage inconnue",
+  "4bf6211e5871f29b": ["Recharge ", ["time"]],
+  "6bbf019322d4310a": "Plafond de 0 $",
+  "bb6aa9672acc773d": "Réinitialisation plus tardive que prévu",
+  "864a3c4e018e6a72": "Faible",
+  "ee52e0a89639448b": "Rythme trop élevé",
+  "5cbeab7bc06cd98b": "Déblocage",
+  "9119efe941b9fc8c": "Bloqué",
+  "f1c11ed9b4664e9c": "Regroupe dans la liste les fils liés d’une machine, avec des fils d’autres projets et machines. Ses agents peuvent lire et modifier les groupes. À activer pour chaque machine. Appuyez longuement sur un fil et choisissez Plus → Ajouter au groupe, ou Plus → Groupe s’il est déjà groupé. Les forks et les fils lancés par des agents s’ajoutent automatiquement. Les sous-agents restent à part.",
+  "bdb875afd2a2c0b1": "Regroupe dans la liste les fils liés d’une machine, avec des fils d’autres projets et machines. Ses agents peuvent lire et modifier les groupes. À activer pour chaque machine. Appuyez longuement sur un fil puis, sous Plus (puis Organiser si l’option apparaît), choisissez Ajouter au groupe ou Déplacer vers le groupe. Les forks et les fils lancés par des agents s’ajoutent automatiquement. Les sous-agents restent à part.",
+  "a6a0b3a2fd82fcfe": "Balayage complet",
+  "53e02d9eaab60f5a": "Deuxième bouton",
+  "d3ce7a072d357cf3": "Actions de balayage",
+  "86542df2932ed704": "Un balayage complet active le premier bouton. Reporter ouvre le sélecteur d’heure.",
+  "a244ed9424fae977": "Réinitialiser les actions de balayage",
+  "9fe5d463353fda2c": "Copier la réflexion",
+  "172840d0f1bef435": "Fermer les paramètres du fil",
+  "54346cbaeca965aa": "Copier",
+  "21b356f469c39669": "Non lu",
+  "2e7e31ce49484ffa": [
+    "Ouvre le fil. Balayez vers la gauche pour afficher les actions ",
+    ["actions"],
+    "."
+  ],
+  "276acd81f29d4716": "Temps écoulé",
+  "167d2f02c9a0f1d7": "Temps restant",
+  "bf936b6d699babfd": [["provider"], " · Calendrier"],
+  "52e452daee895624": "Calendrier",
+  "5eb8c8980296dbfb": "À venir",
+  "1457610d73b621a6": "Sans consommation supplémentaire",
+  "b1f90e0f1b4b84fc": "Moyenne du groupe",
+  "380fb413605f5c81": "Rechercher un compte",
+  "8f9fffc1bb483d73": [["count"], " machines"],
+  "194095a54a185d97": ["Dernier relevé de ", ["machine"]],
+  "70fa821e7d835c51": "Crédits de réinitialisation",
+  "ccb97879b506c43f": "Aucun compte correspondant",
+  "e8a75e18a8125e39": ["Afficher les ", ["count"], " comptes"],
+  "87d200a35fe8a47f": "Masquer les e-mails",
+  "1c398ff47bd0c86e": "Afficher les e-mails",
+  "77b53011404ee47b": "Quota utilisé",
+  "4dfd4d0da31e7372": "Quota restant",
+  "b56f8aa608e67c48": "Heure de réinitialisation",
+  "ea9e126a6642207e": "Compte à rebours",
+  "82a7e6d3551f8e04": "Pris en compte",
+  "56391cb324474b10": "Autre relevé",
+  "7bfe6d72241ff293": "Filtres",
+  "df402692553d8fd4": "Autre sortie"
 }

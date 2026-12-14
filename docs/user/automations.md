@@ -22,3 +22,4 @@ Use the project and environment pickers at the top of the page to narrow the lis
 
 - **Run now** also works while an automation is paused, and an interval restarts from that run. A one-time automation you run early still runs at its time.
 - **Sent** means Supaterm delivered the prompt, not that the agent finished. If the destination thread is still working, the prompt waits in its queue, and a later scheduled run is skipped while an earlier one is still queued.
+- **Quiet runs**: A successful run with no reply, such as a check that found nothing, marks its thread Done without a completion alert, even if the thread was active or automatic Done is off for the environment. The thread stays put if, for example, it is pinned, snoozed, watches a pull request, or waits on you or on other work. If that changes later, the earlier run does not mark it Done. A reply, a failure, or a question works as usual.

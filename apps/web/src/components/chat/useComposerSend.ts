@@ -823,16 +823,18 @@ export function useComposerSend(input: ComposerSendInput) {
       return;
     }
     const threadIdForSend = activeThread.id;
-    // Until Git status loads the folder counts as a repository, which would refuse a plain
-    // folder's worktree send for want of a base branch, so ask once before deciding.
-    let projectIsGitRepo = knownIsGitRepo ?? true;
+    let projectIsGitRepo = knownIsGitRepo;
     if (
       knownIsGitRepo === undefined &&
+      readEnvironmentPresentation(environmentId)?.serverConfig?.environment.capabilities
+        .worktreeLaunchWithoutBaseRef !== true &&
       sendEnvMode === "worktree" &&
       !activeThreadBranch &&
       !activeThread.worktreePath &&
       !activeProjectIsScratch
     ) {
+      // Older environments require a base ref in every worktree launch.
+      projectIsGitRepo = true;
       const {
         result: status,
         draftReady,
@@ -848,6 +850,7 @@ export function useComposerSend(input: ComposerSendInput) {
         projectIsGitRepo = false;
       }
     }
+    const plainProjectBaseBranch = readWorktreeBaseBranch(activeProject);
     const {
       shouldCreateWorktree,
       missingWorktreeBaseBranch,
@@ -861,7 +864,7 @@ export function useComposerSend(input: ComposerSendInput) {
       worktreePath: activeThread.worktreePath,
       activeThreadBranch,
       projectIsGitRepo,
-      plainProjectBaseBranch: readWorktreeBaseBranch(activeProject),
+      plainProjectBaseBranch,
       isScratchProject: activeProjectIsScratch,
       worktreeBaseRefsSettled,
       environmentUnavailable: activeEnvironmentUnavailable,
@@ -877,8 +880,10 @@ export function useComposerSend(input: ComposerSendInput) {
       );
       return;
     }
+    const checkingProject =
+      shouldCreateWorktree && !baseBranchForWorktree && !activeProjectIsScratch;
 
-    if (baseBranchForWorktree || multipleModelSelections !== null) {
+    if (baseBranchForWorktree || checkingProject || multipleModelSelections !== null) {
       setAwaitingLayoutFor(routeThreadKey);
       const { result, draftReady, sameRoute } = await waitBeforeSend(
         ensureWorktreeLayoutApproved({
@@ -1140,7 +1145,9 @@ export function useComposerSend(input: ComposerSendInput) {
           const worktreeBaseBranch =
             multipleModelSelections === null ? baseBranchForWorktree : activeThreadBranch;
           const pendingWorktree =
-            worktree && !worktreeBaseBranch && !activeProjectIsScratch ? worktree : undefined;
+            worktree && !worktreeBaseBranch && !activeProjectIsScratch
+              ? { ...worktree, ...(plainProjectBaseBranch ? { plainProjectBaseBranch } : {}) }
+              : undefined;
           const bootstrap =
             isLocalDraftThread && forkSideChatFirst === null
               ? {
@@ -1234,9 +1241,10 @@ export function useComposerSend(input: ComposerSendInput) {
       }
       if (!sendQueuesBehindSetup) {
         beginWorktreeSetup(
-          multipleModelSelections === null && baseBranchForWorktree
+          multipleModelSelections === null && (baseBranchForWorktree || checkingProject)
             ? { environmentId, threadId: threadIdForSend }
             : null,
+          checkingProject,
         );
       }
       const cleared = releaseSentComposerDraft({

@@ -7,6 +7,12 @@ import { Spinner } from "~/components/ui/spinner";
 import { ArchiveIcon, ArchiveXIcon, SearchIcon, TrashIcon, XIcon } from "@supaterm/icons";
 import { scopeThreadRef, scopedThreadKey } from "@supaterm/client-runtime/environment";
 import { presentThreadShell } from "@supaterm/client-runtime/state/shell";
+import { threadSearchSubject } from "@supaterm/client-runtime/state/thread-search";
+import {
+  foldSearchQuery,
+  projectSearchPathTerm,
+  scoreThreadSearch,
+} from "@supaterm/shared/paletteSearch";
 import {
   isAtomCommandInterrupted,
   settlePromise,
@@ -129,7 +135,15 @@ export function ArchivedThreadsPanel() {
               selectedProjectKeys.has(`${environmentId}:${project.id}`),
           )
           .map(
-            (project) => [`${environmentId}:${project.id}`, { ...project, environmentId }] as const,
+            (project) =>
+              [
+                `${environmentId}:${project.id}`,
+                {
+                  ...project,
+                  environmentId,
+                  searchPath: projectSearchPathTerm(project.workspaceRoot),
+                },
+              ] as const,
           ),
       ),
     );
@@ -165,6 +179,7 @@ export function ArchivedThreadsPanel() {
           return {
             key: scopedThreadKey(ref),
             ref,
+            thread,
             title: thread.title,
             archivedAt: thread.archivedAt ?? thread.createdAt,
             createdAt: thread.createdAt,
@@ -183,14 +198,43 @@ export function ArchivedThreadsPanel() {
 
   const showProject = scope.kind !== "project" && scope.kind !== "checkout";
   const needle = query.trim().toLocaleLowerCase();
-  const visibleRows =
-    needle === ""
-      ? rows
-      : rows.filter((row) =>
-          [row.title, row.projectTitle, row.environmentLabel].some((text) =>
-            text.toLocaleLowerCase().includes(needle),
+  const visibleRows = (() => {
+    if (needle === "") return rows;
+    const foldedQuery = foldSearchQuery(query);
+    const matches = (text: string) => text.toLocaleLowerCase().includes(needle);
+    let matched: ArchivedThreadRow[] = [];
+    // As in rankSearchItems, only try typos without a strong match. Keep archive order.
+    for (const typos of [false, true]) {
+      let strong = false;
+      matched = [];
+      for (const row of rows) {
+        if (
+          matches(row.projectTitle) ||
+          matches(row.project.searchPath) ||
+          (hasMultipleEnvironments && matches(row.environmentLabel))
+        ) {
+          strong = true;
+          matched.push(row);
+          continue;
+        }
+        if (!foldedQuery) continue;
+        const match = scoreThreadSearch(
+          foldedQuery,
+          threadSearchSubject(
+            row.thread,
+            row.projectTitle,
+            hasMultipleEnvironments ? row.environmentLabel : undefined,
           ),
+          0,
+          { typos, picks: false },
         );
+        if (match?.strong) strong = true;
+        if (match) matched.push(row);
+      }
+      if (strong || !foldedQuery) break;
+    }
+    return matched;
+  })();
   const visibleKeys = visibleRows.map((row) => row.key);
   const selectedRows = visibleRows.filter((row) => selection.keys.has(row.key));
   const allVisibleSelected = visibleRows.length > 0 && selectedRows.length === visibleRows.length;

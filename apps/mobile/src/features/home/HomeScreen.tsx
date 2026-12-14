@@ -77,7 +77,7 @@ import { DEFAULT_THREAD_ROW_PERMISSIONS } from "../../state/thread-row-permissio
 import type { PendingNewTask } from "../../state/use-pending-new-tasks";
 import { useQueuedThreadKeys } from "../../state/use-thread-outbox";
 import { showMoreOlderDone } from "../../state/olderDoneShelf";
-import { useThreadRowLayout } from "../threads/thread-row-layout";
+import { useThreadRowLayout, useThreadSwipes } from "../threads/thread-row-layout";
 import {
   ThreadListV2PendingRow,
   ThreadListV2Row,
@@ -239,6 +239,7 @@ function renderHomeScrollView(props: ScrollViewProps) {
 
 export function HomeScreen(props: HomeScreenProps) {
   const rowLayout = useThreadRowLayout();
+  const threadSwipes = useThreadSwipes();
   const m = useMessages();
   const gt = useGT();
   const messages = useMessages();
@@ -518,6 +519,7 @@ export function HomeScreen(props: HomeScreenProps) {
     items: threadListV2Items,
     contentOnlyThreadKeys,
     olderDoneShelf,
+    olderDoneFailed,
   } = useThreadListV2({
     grouping: props.threadGrouping,
     groupingProjects: projectScopes.map((scope) => ({
@@ -688,7 +690,7 @@ export function HomeScreen(props: HomeScreenProps) {
           pane={listPane}
           hiddenCount={item.hiddenCount}
           {...(item.state === undefined ? {} : { state: item.state })}
-          onPress={() => showMoreOlderDone(olderDoneShelf, showMoreDone)}
+          onPress={() => showMoreOlderDone(olderDoneShelf, olderDoneFailed, showMoreDone)}
         />
       );
     }
@@ -745,6 +747,7 @@ export function HomeScreen(props: HomeScreenProps) {
       rowPermissionsByEnvironmentId.get(thread.environmentId) ?? DEFAULT_THREAD_ROW_PERMISSIONS;
     return (
       <ThreadListV2Row
+        threadSwipes={threadSwipes}
         rowLayout={rowLayout}
         pane={listPane}
         selected={threadKey === selectedThreadKey}
@@ -865,6 +868,7 @@ export function HomeScreen(props: HomeScreenProps) {
     selectedThreadKeys,
     threadSearchMatchByKey,
     rowLayout,
+    threadSwipes,
   };
 
   // The signal must ignore the search/environment filters: an active query

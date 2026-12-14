@@ -90,10 +90,10 @@ On web and desktop, press `ArrowUp` in an empty composer to recall earlier promp
 
 ## Suggested next prompt
 
-After a Claude or Codex turn completes, the empty composer can show the message you are likely to send next. Press `Tab` or `ArrowRight` to accept it or `Escape` to dismiss it; on mobile, tap the suggestion button beside the composer. A suggestion only fills the draft; it is never sent for you.
+After a turn completes, the empty composer can show the message you are likely to send next, for providers that support it. Press `Tab` or `ArrowRight` to accept it or `Escape` to dismiss it; on mobile, tap the suggestion button beside the composer. A suggestion only fills the draft; it is never sent for you.
 
 - Suggestions are on by default. Turn them off in **Settings → Threads → Suggest next prompt** (**Next prompt suggestions** on mobile). Each environment keeps its own setting.
-- Each suggestion reuses the turn's prompt cache, so it costs little. Codex makes one small extra request after each completed reply. Claude skips the start of a thread and plan mode.
+- Each suggestion reuses the turn's prompt cache, so it costs little, and predictions never run tools. Codex makes one small extra request after each completed reply. Claude skips the start of a thread and plan mode.
 - No suggestion appears after an error or in a thread another agent delegated.
 
 ## Edit an earlier prompt

@@ -1,4 +1,3 @@
-import { formatDuration } from "@supaterm/shared/orchestrationTimingCopy";
 import type {
   EnvironmentId,
   OrchestrationV2PendingBackgroundTask,
@@ -36,7 +35,7 @@ import {
   TriangleAlertIcon,
 } from "@supaterm/icons";
 import { Fragment } from "react";
-import { tickTextContent } from "~/lib/tickTextContent";
+import { tickLiveDuration } from "~/lib/tickTextContent";
 import { isMacPlatform } from "~/lib/utils";
 import { InlineConfirmButton } from "../InlineConfirm";
 import { InlineButton } from "../ui/button";
@@ -212,13 +211,7 @@ export function runStopNowItem(input: {
     ) : undefined,
     actions: (
       <>
-        <span
-          ref={tickTextContent(
-            (nowMs) => formatDuration(Math.max(1_000, nowMs - requestedAtMs), m),
-            true,
-          )}
-          className="tabular-nums"
-        />
+        <span ref={tickLiveDuration(requestedAtMs, m)} className="tabular-nums" />
         {unresponsive && input.canForceStop ? (
           <InlineButton disabled={input.forceStopping} onClick={input.onForceStop}>
             {input.forceStopping ? <T>Force stopping...</T> : <T>Force stop</T>}
@@ -399,13 +392,7 @@ export function backgroundWorkNowItem(
     actions: (
       <>
         {startedAtMs === null ? null : (
-          <span
-            ref={tickTextContent(
-              (nowMs) => formatDuration(Math.max(1_000, nowMs - startedAtMs), m),
-              true,
-            )}
-            className="tabular-nums"
-          />
+          <span ref={tickLiveDuration(startedAtMs, m)} className="tabular-nums" />
         )}
         {onlyChildThreadId !== undefined ? (
           <InlineButton

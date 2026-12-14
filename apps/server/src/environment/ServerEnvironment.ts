@@ -228,6 +228,7 @@ export const make = Effect.gen(function* () {
       issueTrackerSecretReferences: true,
       sideChats: true,
       vcsBranchStatus: true,
+      worktreeLaunchWithoutBaseRef: true,
       ...(hostPlatform === "darwin" ? { fastWorktreeCheckout: true } : {}),
       threadForceStop: true,
       hostPressure: true,

@@ -120,7 +120,7 @@ function shell(overrides: Partial<SettlementShell> = {}): SettlementShell {
 }
 
 function persistedLink(
-  state: "open" | null,
+  state: "open" | "merged" | null,
   linkedAt: DateTime.Utc,
 ): NonNullable<SettlementShell["pullRequests"]>[number] {
   return {
@@ -141,6 +141,7 @@ function persistedLink(
             isDraft: false,
             updatedAt: DateTime.formatIso(linkedAt),
             syncedAt: DateTime.formatIso(linkedAt),
+            ...(state === "merged" && { mergedAt: DateTime.formatIso(at(-1_000)) }),
           },
     stack: null,
   };
@@ -218,6 +219,33 @@ describe("isAutoMarkDoneCandidate", () => {
 });
 
 describe("resolveAutoMarkDoneAt", () => {
+  it("keeps a planning thread active when the agent merges a PR from another checkout", () => {
+    const link = { ...persistedLink("merged", at(-5 * 60_000)), source: "agent" as const };
+    const thread = shell({
+      branch: "planning",
+      latestUserMessageAt: at(-6 * 60_000),
+      latestRunCompletedAt: at(-100),
+      pullRequests: [link],
+    });
+    const input = {
+      thread,
+      pullRequest: null,
+      nowMs: NOW_MS,
+      autoMarkDoneAfterDays: 7,
+      autoMarkDoneOnMerge: true,
+    };
+    expect(ThreadDoneService.resolveAutoMarkDoneAt(input)).toBeNull();
+
+    // A checked-out fork can have a different local branch name.
+    const branchPullRequest = { ...link, projectId: thread.projectId };
+    expect(
+      ThreadDoneService.resolveAutoMarkDoneAt({
+        ...input,
+        thread: { ...thread, branchPullRequest },
+      }),
+    ).toEqual(thread.latestRunCompletedAt);
+  });
+
   const pullRequestReference = {
     projectId: ProjectId.make("project-1"),
     repository: "owner/repo",
@@ -279,7 +307,7 @@ describe("resolveAutoMarkDoneAt", () => {
     const input = {
       thread: shell({
         latestUserMessageAt: at(-4 * DAY_MS),
-        pullRequests: [persistedLink("open", at(-5 * DAY_MS))],
+        pullRequests: [{ ...persistedLink("open", at(-5 * DAY_MS)), source: "agent" }],
       }),
       pullRequest: null,
       nowMs: NOW_MS,
@@ -294,7 +322,7 @@ describe("resolveAutoMarkDoneAt", () => {
         autoMarkDoneKeepPullRequests: true,
       }),
     ).toBeNull();
-    // The open link outranks a merged lookup, so only inactivity can mark it done.
+    // Even a PR from another checkout keeps the thread's own merge from marking it done.
     expect(
       ThreadDoneService.resolveAutoMarkDoneAt({
         ...input,
@@ -450,7 +478,7 @@ describe("resolveAutoMarkDoneAt", () => {
       repository: "owner/repository",
       number,
       url: `https://example.test/owner/repository/pull/${number}`,
-      source: "agent" as const,
+      source: "created" as const,
       linkedAt: DateTime.formatIso(linkedAt),
       snapshot: {
         state: "merged" as const,

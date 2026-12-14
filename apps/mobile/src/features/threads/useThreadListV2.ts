@@ -212,7 +212,7 @@ export function useThreadListV2(input: {
       input.selectedThreadKey,
     ],
   );
-  useOlderDoneShelfGrowth(
+  const olderDoneFailed = useOlderDoneShelfGrowth(
     olderDoneShelf,
     layout.kind === "shelves" ? layout.listedDoneThreads : NO_LISTED_DONE,
   );
@@ -237,7 +237,7 @@ export function useThreadListV2(input: {
   }, [input.projectRefs, input.searchQuery, input.pendingTasks, input.environmentId]);
   const olderDoneState = olderDoneShelf.loading
     ? ("loading" as const)
-    : olderDoneShelf.failed
+    : olderDoneFailed
       ? ("failed" as const)
       : undefined;
   const items = useMemo(
@@ -273,7 +273,7 @@ export function useThreadListV2(input: {
       messages,
     ],
   );
-  return { layout, items, contentOnlyThreadKeys, olderDoneShelf };
+  return { layout, items, contentOnlyThreadKeys, olderDoneShelf, olderDoneFailed };
 }
 
 /** The list's scope per environment: its projects there, or every project. */

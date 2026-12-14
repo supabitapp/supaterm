@@ -1534,7 +1534,7 @@ export function planComposerTurn(input: {
   readonly worktreePath: string | null;
   readonly activeThreadBranch: string | null;
   /** False for a plain folder that tracks repositories: each starts from its own default branch. */
-  readonly projectIsGitRepo: boolean;
+  readonly projectIsGitRepo: boolean | undefined;
   /** For such a plain folder: the branch its repositories start from where they have it. */
   readonly plainProjectBaseBranch?: string | undefined;
   /** The server launches a No project worktree request at its root, so it needs no base. */
@@ -1555,17 +1555,18 @@ export function planComposerTurn(input: {
     shouldCreateWorktree,
     missingWorktreeBaseBranch: shouldRequireWorktreeBaseBranch({
       shouldCreateWorktree:
-        shouldCreateWorktree && !input.isScratchProject && input.projectIsGitRepo,
+        shouldCreateWorktree && !input.isScratchProject && input.projectIsGitRepo === true,
       activeThreadBranch: input.activeThreadBranch,
       refsSettled: input.worktreeBaseRefsSettled,
       environmentUnavailable: input.environmentUnavailable,
     }),
-    // The launch schema requires a base ref; `HEAD` leaves each repository on its default branch.
+    // Omit the base while repository detection is pending. `HEAD` uses each repository’s default branch.
     baseBranchForWorktree: !shouldCreateWorktree
       ? null
-      : input.projectIsGitRepo
-        ? input.activeThreadBranch
-        : input.plainProjectBaseBranch || "HEAD",
+      : input.projectIsGitRepo === false
+        ? input.plainProjectBaseBranch || "HEAD"
+        : (input.activeThreadBranch ??
+          (input.projectIsGitRepo === undefined && !input.isScratchProject ? undefined : null)),
     turnDispatchMode: outboxDispatchMode({
       dispatchMode,
       setupRunning: input.sendQueuesBehindSetup,

@@ -1,5 +1,13 @@
 import type { ThreadStructure } from "@supaterm/client-runtime/state/shell";
-import type { EnvironmentId, RunId, ScopedThreadRef, ThreadId } from "@supaterm/contracts";
+import {
+  pendingWorktreeSetupStage,
+  WORKTREE_SETUP_STAGE_ORDER,
+  type EnvironmentId,
+  type RunId,
+  type ScopedThreadRef,
+  type ThreadId,
+  type WorktreeSetupSnapshot,
+} from "@supaterm/contracts";
 import { scopedThreadKey } from "@supaterm/client-runtime/environment";
 import { workspacePreparationRetryRunIds } from "@supaterm/client-runtime/state/turn-item-presentation";
 import { useState } from "react";
@@ -9,6 +17,7 @@ import { threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { vcsEnvironment } from "../../state/vcs";
 import { useTerminalUiStateStore } from "../../terminalUiStateStore";
+import { usePendingThreadCreation } from "../../state/threadOutbox";
 import type { Thread } from "../../types";
 import { focusTerminal } from "../../lib/terminalFocus";
 import {
@@ -61,6 +70,7 @@ export function useWorktreeSetup(input: {
     readonly environmentId: EnvironmentId;
     readonly threadId: ThreadId;
     readonly ownerKey: string;
+    readonly projectCheck: WorktreeSetupSnapshot | null;
   } | null>(null);
   // Last live snapshot from the setup stream. The server drops a finished
   // snapshot after a grace period and emits null; holding it here bridges the
@@ -115,12 +125,25 @@ export function useWorktreeSetup(input: {
     latest: latestSnapshot,
     held: heldSnapshot,
   });
-  const worktreeSetup = resolveVisibleWorktreeSetup({
-    live: liveSnapshot,
-    recorded: null,
-    runs: serverProjection?.runs ?? [],
-    userMessages,
-  });
+  const pendingCreation = usePendingThreadCreation(
+    started && startedSetup.projectCheck !== null ? startedSetup : null,
+  );
+  // The outbox resolves the base while it delivers, so the check lasts as long as that delivery.
+  const projectCheck =
+    started &&
+    liveSnapshot === null &&
+    pendingCreation !== null &&
+    pendingCreation.status !== "failed"
+      ? startedSetup.projectCheck
+      : null;
+  const worktreeSetup =
+    projectCheck ??
+    resolveVisibleWorktreeSetup({
+      live: liveSnapshot,
+      recorded: null,
+      runs: serverProjection?.runs ?? [],
+      userMessages,
+    });
   // Sends wait for the agent handoff, not the setup script, so a follow-up is never held behind a
   // slow install. The starting session stands in until the first snapshot arrives.
   const blocksSend =
@@ -142,12 +165,40 @@ export function useWorktreeSetup(input: {
 
   /** Records the thread a send is about to set up; null when the send needs none. */
   const begin = useStableCallback(
-    (thread: { readonly environmentId: EnvironmentId; readonly threadId: ThreadId } | null) =>
-      setStartedSetup(thread === null ? null : { ...thread, ownerKey }),
+    (
+      thread: { readonly environmentId: EnvironmentId; readonly threadId: ThreadId } | null,
+      checkingProject = false,
+    ) => {
+      const startedAt = checkingProject ? new Date().toISOString() : null;
+      const projectCheck: WorktreeSetupSnapshot | null =
+        thread && startedAt
+          ? {
+              threadId: thread.threadId,
+              phase: "running",
+              startedAt,
+              endedAt: null,
+              branch: null,
+              baseRef: null,
+              worktreePath: null,
+              setupScript: null,
+              stages: [
+                {
+                  ...pendingWorktreeSetupStage("check-project"),
+                  status: "running",
+                  startedAt,
+                },
+                ...WORKTREE_SETUP_STAGE_ORDER.map(pendingWorktreeSetupStage),
+              ],
+              error: null,
+              sequence: 0,
+            }
+          : null;
+      setStartedSetup(thread === null ? null : { ...thread, ownerKey, projectCheck });
+    },
   );
   /** Cancels a running setup. Resolves true once the server cancelled it. */
   const cancel = useStableCallback(async () => {
-    if (!worktreeSetup || worktreeSetup.phase !== "running") return false;
+    if (!worktreeSetup || projectCheck || worktreeSetup.phase !== "running") return false;
     const result = await cancelWorktreeSetup({
       environmentId: target.environmentId,
       input: { threadId: worktreeSetup.threadId },

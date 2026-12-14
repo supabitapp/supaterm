@@ -31,7 +31,7 @@ import {
   ScreenReaderAnnouncements,
   ToolCallVisibility,
 } from "@supaterm/contracts/settings";
-import { desktopUpdateChannelOf } from "@supaterm/shared/cliRelease";
+import { desktopDownloadPage, desktopUpdateChannelOf } from "@supaterm/shared/cliRelease";
 import { createModelSelection, pickModelSelection } from "@supaterm/shared/model";
 import { resolvePastedPath } from "@supaterm/shared/path";
 import * as Equal from "effect/Equal";
@@ -47,6 +47,7 @@ import {
   getDesktopUpdateDisabledReason,
   getDesktopUpdateInstallConfirmationMessage,
   isDesktopUpdateButtonDisabled,
+  manualUpdateGuidance,
   resolveDesktopUpdateButtonAction,
 } from "../../components/desktopUpdate.logic";
 import { ProviderModelPicker } from "../chat/ProviderModelPicker";
@@ -303,12 +304,30 @@ function AboutVersionSection() {
         : gt`Check for Updates`;
   const disabledReason = updatesDenial ?? getDesktopUpdateDisabledReason(updateState, messages);
   const description =
-    disabledReason ??
-    (!updateState || updateState.status === "idle"
-      ? null
-      : updateState.status === "checking"
-        ? gt`Checking…`
-        : getDesktopUpdateButtonTooltip(updateState, messages));
+    updateState?.status === "manual" && updateState.availableVersion && !updatesDenial ? (
+      <>
+        {gt`Update ${{ version: updateState.availableVersion }} available`}.{" "}
+        {messages(manualUpdateGuidance)}{" "}
+        <Button
+          size="xs"
+          variant="link"
+          onClick={() =>
+            void ensureLocalApi().shell.openExternal(desktopDownloadPage(updateState.channel))
+          }
+        >
+          <T>Open downloads</T>
+        </Button>
+      </>
+    ) : updateState?.enabled === false && disabledReason === null ? (
+      messages(manualUpdateGuidance)
+    ) : (
+      (disabledReason ??
+      (!updateState || updateState.status === "idle"
+        ? null
+        : updateState.status === "checking"
+          ? gt`Checking…`
+          : getDesktopUpdateButtonTooltip(updateState, messages)))
+    );
 
   return (
     <>
@@ -2033,7 +2052,7 @@ export function ThreadsSettingsPanel() {
           serverScoped
           settingKeys={["promptSuggestionsEnabled"]}
           {...searchableSetting("prompt-suggestions")}
-          description={gt`Show a predicted next message in the empty composer after a Claude or Codex turn. Tab uses it. Each is an extra cached request on your plan. Needs Codex 0.165+. Claude threads update on restart.`}
+          description={gt`Show a predicted next message in the empty composer after a turn, for providers that support it. Tab uses it on web and desktop, Space on mobile. Each is an extra cached request on your plan. Open threads may need a restart to pick up a change.`}
           resetAction={
             mixedPromptSuggestions ||
             settings.promptSuggestionsEnabled !==

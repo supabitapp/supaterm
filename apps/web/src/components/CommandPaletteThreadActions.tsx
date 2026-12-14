@@ -11,7 +11,6 @@ import {
   type IconComponent,
   ListTreeIcon,
   MailUnreadIcon,
-  MessageSquareIcon,
   MessageSquarePlusIcon,
   PencilIcon,
   MonitorIcon,
@@ -142,11 +141,7 @@ const THREAD_PALETTE_COMMANDS: Record<
     icon: GitBranchIcon,
     searchTerms: ["copy", "branch", "git"],
   },
-  "copy-thread": {
-    title: msg("Copy thread"),
-    icon: MessageSquareIcon,
-    searchTerms: ["copy", "thread", "chip", "reference", "context"],
-  },
+  "copy-thread": null,
   "copy-thread-id": {
     title: msg("Copy thread ID"),
     icon: HashIcon,

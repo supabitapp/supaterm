@@ -36,11 +36,11 @@ const make = Effect.gen(function* () {
 
   return PromptSuggestionHub.of({
     offer: Effect.fn("PromptSuggestionHub.offer")(function* (event) {
-      const text = sanitizeNextPrompt(event.text);
-      if (text === null) return;
+      const text = event.text === "" ? null : sanitizeNextPrompt(event.text);
       yield* SubscriptionRef.update(store, (current) => {
         const next = new Map(current);
         next.delete(event.threadId);
+        if (text === null) return next;
         next.set(event.threadId, { runId: event.runId, text });
         for (const threadId of next.keys()) {
           if (next.size <= CAPACITY) break;
