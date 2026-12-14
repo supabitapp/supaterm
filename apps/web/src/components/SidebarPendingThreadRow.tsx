@@ -4,6 +4,7 @@ import { Clock3Icon } from "@supaterm/icons";
 import { memo } from "react";
 
 import { cn } from "../lib/utils";
+import { SIDEBAR_ROW_PAST_ICON_COLUMN_CLASS_NAME } from "./sidebar/sidebarRowLayout";
 import type { PendingThreadTurn } from "../state/threadOutbox";
 import { useGT } from "gt-react";
 
@@ -44,7 +45,12 @@ export const SidebarPendingThreadRow = memo(function SidebarPendingThreadRow(pro
             {creation.title}
           </span>
         </span>
-        <span className="w-full truncate text-xs text-secondary-label">
+        <span
+          className={cn(
+            "w-full truncate text-xs text-secondary-label",
+            SIDEBAR_ROW_PAST_ICON_COLUMN_CLASS_NAME,
+          )}
+        >
           {status}
           {props.projectTitle ? ` · ${props.projectTitle}` : ""}
         </span>

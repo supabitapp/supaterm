@@ -28,7 +28,7 @@ export function SidebarThreadHeader({
   const newThreadShortcut = useShortcutLabel("chat.newLocal");
   const newThreadLabel = gt`New thread`;
   return (
-    <div className="-mb-1.5 flex items-center gap-1 pl-2">
+    <div className="-mb-1.5 flex items-center gap-1 pr-1 pl-2.5">
       <span
         dir="auto"
         className="min-w-0 flex-1 truncate text-xs font-medium text-sidebar-muted-foreground/80"

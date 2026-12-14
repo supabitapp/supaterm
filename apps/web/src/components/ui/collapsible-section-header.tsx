@@ -3,7 +3,10 @@ import { cn } from "../../lib/utils";
 import { DisclosureChevron } from "./disclosure-chevron";
 
 const tones = {
-  muted: { label: "text-sidebar-muted-foreground/60", line: "bg-sidebar-border/60" },
+  muted: {
+    label: "text-sidebar-muted-foreground/60 hover:text-sidebar-foreground/80",
+    line: "bg-sidebar-border/60",
+  },
   info: { label: "text-blue-600 dark:text-blue-400", line: "bg-blue-500/20 dark:bg-blue-400/15" },
   emphasized: { label: "text-sidebar-foreground/80", line: "bg-sidebar-foreground/25" },
   accent: { label: "text-primary", line: "bg-primary/50" },

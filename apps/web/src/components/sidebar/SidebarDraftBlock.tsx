@@ -37,6 +37,7 @@ import {
 import { useChatPaneStore } from "../../chatPanes/store";
 import { useShallow } from "zustand/react/shallow";
 import { JumpHintBadge, SidebarDraftDiscardButton, draftPenClassName } from "./SidebarThreadRow";
+import { SIDEBAR_ROW_PAST_ICON_COLUMN_CLASS_NAME } from "./sidebarRowLayout";
 import { useGT, useMessages, plural, part } from "gt-react";
 
 const DRAFTS_SHELF_EXPANDED_KEY = "supaterm:sidebar:drafts-expanded";
@@ -244,7 +245,12 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
                 </SidebarDraftDiscardButton>
               </span>
             </div>
-            <div className="mt-0.5 flex h-4 min-w-0 items-center text-xs text-secondary-label">
+            <div
+              className={cn(
+                "mt-0.5 flex h-4 min-w-0 items-center text-xs text-secondary-label",
+                props.project && SIDEBAR_ROW_PAST_ICON_COLUMN_CLASS_NAME,
+              )}
+            >
               {props.branch ? (
                 <MiddleTruncate value={props.branch} />
               ) : (

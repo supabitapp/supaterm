@@ -4057,7 +4057,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         // A failed page was already counted when it was first asked for.
                         if (!olderDoneFailed) showMoreDone();
                       }}
-                      className="flex h-9 w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-left text-sm text-sidebar-muted-foreground/55 hover:bg-sidebar-row-hover hover:text-sidebar-foreground aria-disabled:cursor-default"
+                      className="flex h-9 w-full cursor-pointer items-center gap-1.5 rounded-md px-2.5 text-left text-sm text-sidebar-muted-foreground/55 hover:bg-sidebar-row-hover hover:text-sidebar-foreground aria-disabled:cursor-default"
                     >
                       <PlusIcon aria-hidden className="size-4 shrink-0" />
                       {olderDoneShelf.loading

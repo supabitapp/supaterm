@@ -5,9 +5,12 @@ import {
 } from "./SidebarThreadHostPressure";
 import {
   resolveSidebarRowLines,
+  SIDEBAR_ROW_FIRST_ITEM_PAST_ICON_COLUMN_CLASS_NAME,
+  SIDEBAR_ROW_ICON_COLUMN_CLASS_NAME,
   sidebarRowItemFlexClassName,
   type SidebarRowLayout,
   type SidebarRowToken,
+  type SidebarRowVisibleLine,
 } from "./sidebarRowLayout";
 import { SIDEBAR_SORTABLE_DRAG_DISABLED } from "./SidebarListMarkers";
 import { asLaunchingThread } from "@supaterm/client-runtime/state/thread-inbox";
@@ -622,6 +625,19 @@ export function SidebarDraftDiscardButton(props: {
       >
         <XIcon aria-hidden className="size-3" />
       </SharedTooltipTrigger>
+    </span>
+  );
+}
+
+function SidebarRowLabelGlyph(props: { inIconColumn: boolean; children: ReactNode }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex shrink-0 items-center justify-center",
+        props.inIconColumn ? cn(SIDEBAR_ROW_ICON_COLUMN_CLASS_NAME, "me-1.5") : "me-1",
+      )}
+    >
+      {props.children}
     </span>
   );
 }
@@ -1513,7 +1529,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               className={cn(
                 rowSurfaceClassName,
                 grouped && skipOffscreenClassName,
-                "flex h-9 items-center gap-2.5 px-2.5",
+                "flex h-9 items-center gap-1.5 px-2.5",
               )}
               onClick={handleClick}
               onPointerEnter={intentPrefetch.onPointerEnter}
@@ -1743,8 +1759,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       </span>
       <span
         className={cn(
-          "pointer-events-none col-start-1 row-start-1 flex items-center gap-1.5 justify-self-end opacity-0 transition-opacity group-any-hover/sidebar-row:pointer-events-auto group-any-hover/sidebar-row:opacity-100 has-[:focus-visible]:pointer-events-auto has-[:focus-visible]:opacity-100 motion-reduce:transition-none",
-          snoozeMenuOpen && "pointer-events-auto opacity-100",
+          "pointer-events-none col-start-1 row-start-1 flex w-0 items-center gap-1.5 justify-self-end overflow-hidden opacity-0 transition-opacity group-any-hover/sidebar-row:pointer-events-auto group-any-hover/sidebar-row:w-auto group-any-hover/sidebar-row:overflow-visible group-any-hover/sidebar-row:opacity-100 has-[:focus-visible]:pointer-events-auto has-[:focus-visible]:w-auto has-[:focus-visible]:overflow-visible has-[:focus-visible]:opacity-100 motion-reduce:transition-none",
+          snoozeMenuOpen && "pointer-events-auto w-auto overflow-visible opacity-100",
         )}
       >
         {isWokeStatus ? (
@@ -1799,6 +1815,10 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     (["top", "middle", "bottom"] as const).find((line) =>
       props.layout[line].some((token) => token.id === "title"),
     ) ?? "middle";
+  const hasIconColumn =
+    props.showProjectIcon &&
+    props.project != null &&
+    props.layout[titleLine][0]?.id === "projectIcon";
   const runningSubagents = thread.runningSubagentCount ?? 0;
   const itemNode = (token: SidebarRowToken): ReactNode => {
     switch (token.id) {
@@ -1813,7 +1833,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           <ProjectFavicon
             project={props.project}
             fallbackProjects={projectIconFallbacks}
-            className="size-4"
+            className={SIDEBAR_ROW_ICON_COLUMN_CLASS_NAME}
           />
         ) : null;
       case "projectName":
@@ -1858,24 +1878,35 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         return compact ? (
           icon
         ) : (
-          <span className="flex min-w-0 items-center gap-1 overflow-hidden">
-            {token.form === "name" ? null : icon}
+          <span className="flex min-w-0 items-center overflow-hidden">
+            {token.form === "name" ? null : (
+              <SidebarRowLabelGlyph inIconColumn={hasIconColumn}>{icon}</SidebarRowLabelGlyph>
+            )}
             <MiddleTruncate value={branch} showTitle={false} />
           </span>
         );
       }
-      case "environment":
-        return props.environmentLabel &&
-          (isRemote || showsScratchMachine || token.form !== "compact" || props.preview) ? (
+      case "environment": {
+        if (
+          !props.environmentLabel ||
+          !(isRemote || showsScratchMachine || token.form !== "compact" || props.preview)
+        ) {
+          return null;
+        }
+        const icon = (
+          <EnvironmentMachineIcon kind={props.environmentMachine} className="size-3.5 shrink-0" />
+        );
+        return token.form === "compact" ? (
+          icon
+        ) : (
           <>
-            <EnvironmentMachineIcon kind={props.environmentMachine} className="size-3.5 shrink-0" />
-            {token.form !== "compact" && (
-              <span className="ml-1 truncate" dir={textDirection(props.environmentLabel)}>
-                {props.environmentLabel}
-              </span>
-            )}
+            <SidebarRowLabelGlyph inIconColumn={hasIconColumn}>{icon}</SidebarRowLabelGlyph>
+            <span className="truncate" dir={textDirection(props.environmentLabel)}>
+              {props.environmentLabel}
+            </span>
           </>
-        ) : null;
+        );
+      }
       case "subagents":
         return runningSubagents ? (
           <span
@@ -1900,6 +1931,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     keepLines: props.layout.keepLines,
     hasContent: (token) => nodes.get(token.key) != null,
   });
+  const startsUnderTitle = (token: SidebarRowToken, line: SidebarRowVisibleLine) =>
+    hasIconColumn &&
+    line !== titleLine &&
+    (token.id === "projectName" ||
+      (token.id === "branch" && (!checkoutThread.branch || token.form === "name")));
   return (
     <li
       data-thread-item={threadKey}
@@ -1966,6 +2002,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                               (isRenaming || !lines[line]?.some((item) => item.id === "spacer")),
                           ),
                           token.id === "spacer" && "-ml-1.5",
+                          startsUnderTitle(token, line) &&
+                            SIDEBAR_ROW_FIRST_ITEM_PAST_ICON_COLUMN_CLASS_NAME,
                         )}
                       >
                         {node}
