@@ -161,7 +161,7 @@ async function currentToken() {
 const maxTranslatedCount = 25;
 const renewalInterval = 24 * 60 * 60 * 1000;
 
-export function pushMetadata(id: EnvironmentId) {
+function pushMetadata(id: EnvironmentId) {
   const active = (count: number) =>
     m(
       msg`${plural({ count }, { one: part`${{ count }} active agent`, other: part`${{ count }} active agents` })}`,

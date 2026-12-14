@@ -14,7 +14,7 @@ import { environmentShell } from "../state/shell";
 import { workspaceConnections } from "../state/workspace";
 import { type AgentActivitySnapshot, buildAgentActivitySnapshot } from "./agentActivitySnapshot";
 import { publishAgentActivity } from "./publishAgentActivity";
-import { useAgentActivityWidgetInstalled } from "./widgetPresence";
+import { agentActivityWidgetPresence, useAgentActivityWidgetInstalled } from "./widgetPresence";
 import { createWidgetTheme } from "./widgetTheme";
 
 const snapshotAtoms = new Map<string, ReturnType<typeof makeSnapshotAtom>>();
@@ -109,6 +109,14 @@ function AgentActivityPublisher({
 export function AgentActivityCoordinator() {
   const resolve = useMessages();
   const locale = useLocale();
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- widgets are added and removed outside the app, so presence is rechecked on each return
+  useEffect(() => {
+    void agentActivityWidgetPresence.refresh();
+    const returning = AppState.addEventListener("change", (state) => {
+      if (state === "active") void agentActivityWidgetPresence.refresh();
+    });
+    return () => returning.remove();
+  }, []);
   if (!useAgentActivityWidgetInstalled()) return null;
   return <AgentActivityPublisher locale={locale} resolve={resolve} />;
 }

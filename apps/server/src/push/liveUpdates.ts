@@ -38,7 +38,7 @@ import {
 } from "./delivery.ts";
 import { type makeRegistrations, type Registration, sameActivity } from "./registrations.ts";
 
-export const completionConfirmationMs = 5_000;
+const completionConfirmationMs = 5_000;
 const heartbeatMs = 300_000;
 const resultFreshnessMs = 120_000;
 const waitFreshnessMs = 180_000;
