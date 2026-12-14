@@ -2,7 +2,7 @@ import { Action, ActionPanel, Color, Icon, Widget } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { useEffect } from "react";
 import {
-  type Attention,
+  type ActivityStatus,
   type Snapshot,
   type Thread,
   loadSnapshot,
@@ -11,46 +11,87 @@ import {
 } from "../supaterm";
 
 const LIVE_REFRESH_MS = 5_000;
+const MAX_ITEMS = 12;
+const SNAPSHOT_VERSION = 2;
 
-const ATTENTION: Record<Attention, { icon: Icon; color: Color; label: string }> = {
-  "needs-input": { icon: Icon.QuestionMarkCircle, color: Color.Orange, label: "Needs input" },
-  failed: { icon: Icon.XMarkCircle, color: Color.Red, label: "Failed" },
-  working: { icon: Icon.CircleProgress50, color: Color.Blue, label: "Working" },
-  ready: { icon: Icon.CheckCircle, color: Color.Green, label: "Ready for review" },
+const STATUS: Record<ActivityStatus, { label: string; long: string; color: Color.Dynamic }> = {
+  user_input: {
+    label: "Input",
+    long: "Question waiting",
+    color: { light: "#5856D6", dark: "#A6B5FC" },
+  },
+  failed: { label: "Failed", long: "Run failed", color: { light: "#FF3B30", dark: "#FCA6A6" } },
+  starting: { label: "Connecting", long: "Working", color: { light: "#007AFF", dark: "#7DD4FC" } },
+  working: { label: "Working", long: "Working", color: { light: "#007AFF", dark: "#7DD4FC" } },
+  completed: { label: "Done", long: "Run completed", color: { light: "#34C759", dark: "#6EE8B8" } },
 };
 
-function age(updatedAt: number): string {
-  const minutes = Math.floor((Date.now() - updatedAt) / 60_000);
-  if (minutes < 1) return "now";
-  if (minutes < 60) return `${minutes}m`;
-  const hours = Math.floor(minutes / 60);
-  return hours < 24 ? `${hours}h` : `${Math.floor(hours / 24)}d`;
+function summarize(threads: ReadonlyArray<Thread>) {
+  const waiting = threads.filter((thread) => thread.status === "user_input").length;
+  const active =
+    waiting +
+    threads.filter((thread) => thread.status === "working" || thread.status === "starting").length;
+  return {
+    title:
+      active > 0
+        ? `${active} active ${active === 1 ? "agent" : "agents"}`
+        : STATUS[threads[0].status].long,
+    attention:
+      waiting > 0
+        ? {
+            value: `${waiting} ${waiting === 1 ? "needs" : "need"} attention`,
+            color: STATUS.user_input.color,
+          }
+        : undefined,
+  };
 }
 
-function ThreadItem({ thread }: { thread: Thread }) {
-  const attention = ATTENTION[thread.attention];
+function ThreadActions({ thread }: { thread: Thread }) {
   return (
-    <Widget.List.Item
-      id={thread.id}
-      title={thread.title}
-      subtitle={thread.project}
-      icon={{
-        value: { source: attention.icon, tintColor: attention.color },
-        tooltip: attention.label,
-      }}
-      accessories={[
-        { text: age(thread.updatedAt), tooltip: new Date(thread.updatedAt).toLocaleString() },
-      ]}
-      actions={
-        <ActionPanel>
-          {thread.appUrl && (
-            <Action.Open title="Open Thread" icon={Icon.AppWindow} target={thread.appUrl} />
-          )}
-          {thread.webUrl && <Action.OpenInBrowser url={thread.webUrl} />}
-          {thread.webUrl && <Action.CopyToClipboard title="Copy Link" content={thread.webUrl} />}
-        </ActionPanel>
-      }
-    />
+    <ActionPanel>
+      {thread.appUrl && (
+        <Action.Open title="Open Thread" icon={Icon.AppWindow} target={thread.appUrl} />
+      )}
+      {thread.webUrl && <Action.OpenInBrowser url={thread.webUrl} />}
+      {thread.webUrl && <Action.CopyToClipboard title="Copy Link" content={thread.webUrl} />}
+    </ActionPanel>
+  );
+}
+
+function Activity({ threads }: { threads: ReadonlyArray<Thread> }) {
+  if (threads.length === 0) return null;
+  const summary = summarize(threads);
+  return (
+    <>
+      <Widget.List.Item
+        id="summary"
+        title={summary.title}
+        subtitle={summary.attention}
+        icon="icon.png"
+        actions={<ThreadActions thread={threads[0]} />}
+      />
+      {threads.slice(0, MAX_ITEMS - 1).map((thread) => (
+        <Widget.List.Item
+          key={thread.id}
+          id={thread.id}
+          title={thread.title}
+          subtitle={thread.project}
+          accessories={[
+            {
+              text: { value: STATUS[thread.status].label, color: STATUS[thread.status].color },
+              tooltip: [
+                STATUS[thread.status].long,
+                thread.machine,
+                new Date(thread.updatedAt).toLocaleString(),
+              ]
+                .filter(Boolean)
+                .join(" · "),
+            },
+          ]}
+          actions={<ThreadActions thread={thread} />}
+        />
+      ))}
+    </>
   );
 }
 
@@ -67,9 +108,13 @@ function emptyState(snapshot: Snapshot | undefined, error: Error | undefined) {
 }
 
 export default function Threads() {
-  const { data, error, isLoading, revalidate } = useCachedPromise(loadSnapshot, [], {
-    onError: () => {},
-  });
+  const { data, error, isLoading, revalidate } = useCachedPromise(
+    (_version: number) => loadSnapshot(),
+    [SNAPSHOT_VERSION],
+    {
+      onError: () => {},
+    },
+  );
 
   useEffect(() => {
     const timer = setInterval(revalidate, LIVE_REFRESH_MS);
@@ -112,8 +157,7 @@ export default function Threads() {
       }
     >
       {emptyState(data, error)}
-      {data?.kind === "ready" &&
-        data.threads.map((thread) => <ThreadItem key={thread.id} thread={thread} />)}
+      {data?.kind === "ready" && <Activity threads={data.threads} />}
     </Widget.List>
   );
 }

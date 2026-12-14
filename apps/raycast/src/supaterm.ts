@@ -31,13 +31,16 @@ type ThreadListItem = {
 
 type Project = { id: string; title: string };
 
-export type Attention = "needs-input" | "failed" | "working" | "ready";
+type Environment = { id: string; label: string | undefined };
+
+export type ActivityStatus = "user_input" | "failed" | "starting" | "working" | "completed";
 
 export type Thread = {
   id: string;
   title: string;
   project: string;
-  attention: Attention;
+  machine: string | undefined;
+  status: ActivityStatus;
   updatedAt: number;
   webUrl: string | undefined;
   appUrl: string | undefined;
@@ -50,14 +53,14 @@ export type Snapshot =
 
 type StoredToken = { accessToken: string; expiresAt: number };
 
-const ATTENTION_ORDER: ReadonlyArray<Attention> = ["needs-input", "failed", "working", "ready"];
-const WORKING: ReadonlySet<RunStatus> = new Set([
-  "preparing",
-  "queued",
-  "starting",
-  "running",
-  "waiting",
-]);
+const PRIORITY: Record<ActivityStatus, number> = {
+  user_input: 0,
+  failed: 1,
+  starting: 2,
+  working: 2,
+  completed: 3,
+};
+const STARTING: ReadonlySet<RunStatus> = new Set(["preparing", "queued", "starting"]);
 
 const tokenKey = (origin: string) => `token:${origin}`;
 
@@ -205,47 +208,47 @@ async function withMcpSession<T>(
   }
 }
 
-function attentionOf(thread: ThreadListItem): Attention | undefined {
-  if (thread.waitingForInput) return "needs-input";
+function activityOf(thread: ThreadListItem): ActivityStatus | undefined {
+  if (thread.waitingForInput) return "user_input";
   if (thread.status === "failed" || thread.status === "interrupted") return "failed";
+  if (STARTING.has(thread.status)) return "starting";
   if (
-    WORKING.has(thread.status) ||
+    thread.status === "running" ||
+    thread.status === "waiting" ||
     thread.blockedOnThreadWait ||
     thread.pendingBackgroundTasks.length > 0
   ) {
     return "working";
   }
-  return thread.latestRunId === null ? undefined : "ready";
+  return thread.latestRunId === null ? undefined : "completed";
 }
 
-export function rankThreads(
-  threads: ReadonlyArray<ThreadListItem>,
+function threadsIn(
+  environment: Environment,
+  items: ReadonlyArray<ThreadListItem>,
   projects: ReadonlyArray<Project>,
 ): ReadonlyArray<Thread> {
   const projectTitles = new Map(projects.map((project) => [project.id, project.title]));
-  return threads
-    .flatMap((thread): ReadonlyArray<Thread> => {
-      const attention = attentionOf(thread);
-      if (attention === undefined) return [];
-      const path = thread.link === undefined ? undefined : new URL(thread.link).pathname;
-      return [
-        {
-          id: thread.threadId,
-          title: thread.title,
-          project: projectTitles.get(thread.projectId) ?? "",
-          attention,
-          updatedAt: Date.parse(thread.updatedAt),
-          webUrl: thread.link,
-          appUrl: path === undefined ? undefined : `supaterm://threads${path}`,
-        },
-      ];
-    })
-    .sort(
-      (a, b) =>
-        ATTENTION_ORDER.indexOf(a.attention) - ATTENTION_ORDER.indexOf(b.attention) ||
-        b.updatedAt - a.updatedAt,
-    );
+  return items.flatMap((thread): ReadonlyArray<Thread> => {
+    const status = activityOf(thread);
+    if (status === undefined) return [];
+    return [
+      {
+        id: `${environment.id}/${thread.threadId}`,
+        title: thread.title,
+        project: projectTitles.get(thread.projectId) ?? "",
+        machine: environment.label,
+        status,
+        updatedAt: Date.parse(thread.updatedAt),
+        webUrl: thread.link?.startsWith("http") ? thread.link : undefined,
+        appUrl: `supaterm://threads/${environment.id}/${encodeURIComponent(thread.threadId)}`,
+      },
+    ];
+  });
 }
+
+const byPriority = (a: Thread, b: Thread) =>
+  PRIORITY[a.status] - PRIORITY[b.status] || b.updatedAt - a.updatedAt;
 
 export async function loadSnapshot(): Promise<Snapshot> {
   const origin = await resolveOrigin();
@@ -255,20 +258,34 @@ export async function loadSnapshot(): Promise<Snapshot> {
   const token = await readToken(origin);
   if (token === undefined) return { kind: "signed-out", origin };
   try {
-    const [threadList, projectList] = await withMcpSession(origin, token, (call) =>
-      Promise.all([
-        call("supaterm_thread_list", {
-          allProjects: true,
-          done: false,
-          snoozed: false,
-          limit: 100,
-        }),
-        call("supaterm_project_list", {}),
-      ]),
-    );
-    const { threads } = threadList as { threads: ReadonlyArray<ThreadListItem> };
-    const { projects } = projectList as { projects: ReadonlyArray<Project> };
-    return { kind: "ready", origin, threads: rankThreads(threads, projects) };
+    const threads = await withMcpSession(origin, token, async (call) => {
+      const load = async (environment: Environment) => {
+        const scope = environment.label === undefined ? {} : { environmentId: environment.id };
+        const [threadList, projectList] = await Promise.all([
+          call("supaterm_thread_list", {
+            ...scope,
+            allProjects: true,
+            done: false,
+            snoozed: false,
+            limit: 100,
+          }),
+          call("supaterm_project_list", scope),
+        ]);
+        const { threads } = threadList as { threads: ReadonlyArray<ThreadListItem> };
+        const { projects } = projectList as { projects: ReadonlyArray<Project> };
+        return threadsIn(environment, threads, projects);
+      };
+      const { environmentId, links } = (await call("supaterm_environment_links", {})) as {
+        environmentId: string;
+        links: ReadonlyArray<{ environmentId: string; label: string; status: string }>;
+      };
+      const linked = links
+        .filter((link) => link.status === "reachable")
+        .map((link) => load({ id: link.environmentId, label: link.label }).catch(() => []));
+      const lists = await Promise.all([load({ id: environmentId, label: undefined }), ...linked]);
+      return lists.flat().sort(byPriority);
+    });
+    return { kind: "ready", origin, threads };
   } catch (error) {
     if (error instanceof Unauthorized) {
       await signOut(origin);
