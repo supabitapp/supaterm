@@ -52,6 +52,7 @@ export function SettingsNotificationsRouteScreen() {
       : gt`Ongoing agent activity`;
   const enabled = preferences?.enabled === true;
   const alerts = preferences?.alerts === true;
+  const permitted = alerts || !ios ? !blocked : !liveBlocked;
   const values = { ...preferences, ...pending };
   const disabled = !gateway || !preferences || pending !== null;
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- permissions can change in system settings while this screen is open
@@ -159,7 +160,7 @@ export function SettingsNotificationsRouteScreen() {
                   ? gt`Show thread details on the Lock Screen and Dynamic Island. Start a run here or open the app while it’s running.`
                   : gt`Follow active threads in a silent notification on your lock screen.`
               }
-              disabled={disabled || (!ios && blocked) || (liveBlocked && !preferences?.live)}
+              disabled={disabled || (!preferences?.live && ((!ios && blocked) || liveBlocked))}
               value={values.live === true}
               onValueChange={(live) => void save({ live })}
             />
@@ -180,7 +181,7 @@ export function SettingsNotificationsRouteScreen() {
           ) : null}
         </SettingsSection>
         {feedback ? <ListRowLayout label={feedback} /> : null}
-        {enabled ? <PairedEnvironments disabled={disabled} alerts={alerts && !blocked} /> : null}
+        {enabled && permitted ? <PairedEnvironments disabled={disabled} alerts={alerts} /> : null}
       </ScreenScrollView>
     </SettingsScreen>
   );

@@ -5,7 +5,7 @@ Get an alert on your phone when an agent finishes, fails, needs approval, or ask
 ## Set up notifications
 
 1. [Pair your phone](./remote-access.md#pair-through-the-encrypted-relay) with the computer running Supaterm. Choose **Full access**, **Read only**, or custom permissions with **View environment**. Keep Supaterm running on that computer or use the [background service](./background-service.md).
-2. In Supaterm on your phone, open **Settings → Notifications** and turn on **Device notifications**, live updates, or both. Allow notifications when prompted and keep Supaterm open until setup finishes. Android requires Google Play services.
+2. In Supaterm on your phone, open **Settings → Notifications** and turn on **Device notifications**. Allow notifications when prompted and keep Supaterm open until setup finishes. Android requires Google Play services.
 3. Under **Paired environments**, tap **Send** next to the environment you want to test. Look for **Notifications are working** on your phone.
 
 Set this up once per phone. Notifications apply to all compatible environments, including those you pair later.
@@ -14,7 +14,7 @@ Turn on **Only when a thread needs you** to skip successful runs and keep approv
 
 ## Live updates and widgets
 
-Live updates and ordinary alerts are separate switches in **Settings → Notifications**: **Live Activities** on iPhone, **Agent Live Updates** on Android 16 or later, or **Ongoing agent activity** on Android 8–15. Turn off **Device notifications** and leave live updates on to follow progress without alerts.
+Live updates are on by default and separate from ordinary alerts. Each has its own switch in **Settings → Notifications**: **Live Activities** on iPhone, **Agent Live Updates** on Android 16 or later, or **Ongoing agent activity** on Android 8–15. Leave **Device notifications** off to follow progress without alerts. On Android, live updates still need notification permission.
 
 One lock screen card brings together up to five threads across environments. Requests for your attention come first, from any environment. Tap the card to open the first thread. Recent results stay visible for up to 15 minutes, and a waiting request stays for up to a day. If a computer stops reporting, its working threads read **Out of date** and its requests show the time they were last confirmed.
 

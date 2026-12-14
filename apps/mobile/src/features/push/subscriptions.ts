@@ -85,7 +85,7 @@ export function noteActivitySend(id: EnvironmentId, threadId: ThreadId) {
   appAtomRegistry.set(lastSend(id), Date.now());
 }
 
-const defaults: typeof Preferences.Type = { enabled: false, onlyWhenNeeded: false };
+const defaults: typeof Preferences.Type = { enabled: true, onlyWhenNeeded: false, alerts: false };
 export const supportsLiveActivity = Platform.OS !== "android" || Platform.Version >= 26;
 
 function resolvePreferences({ preferences = defaults }: Document): PushPreferences {
@@ -128,7 +128,8 @@ function transact<T>(operation: (doc: Document) => Promise<T>) {
     const doc: Document = raw
       ? decode(raw)
       : { owner: encodeBase64(await getRandomBytesAsync(32)), subscriptions: [] };
-    publish(doc);
+    if (raw) publish(doc);
+    else await persist(doc);
     return operation(doc);
   });
   storage = result.then(
@@ -159,7 +160,7 @@ export function savePreferences(changes: PreferenceChanges) {
       : doc.subscriptions.map(({ id, value }) => ({ id, value: revoking(value) }));
     const next = { ...doc, preferences, subscriptions };
     await persist(next);
-    if (preferences.enabled !== doc.preferences?.enabled) generation++;
+    if (preferences.enabled !== resolvePreferences(doc).enabled) generation++;
     return { subscriptions, preferences: resolvePreferences(next) };
   });
 }
