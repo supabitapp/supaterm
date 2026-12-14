@@ -126,9 +126,10 @@ Ask an agent to tag a thread, for example "Tag this thread private." Set the env
 
 On web and desktop, show up to four threads at once.
 
-- **Open**: Drag a thread from the sidebar onto an edge of the chat, right-click it and choose **Open to the side**, or choose **Open a thread on the right** or **Open a thread below** in the command palette.
+- **Open**: Click **Split right** at the top right of a thread and pick the thread to show beside it. You can also drag a thread from the sidebar onto an edge of the chat, right-click it and choose **Open to the side**, or choose **Open a thread on the right** or **Open a thread below** in the command palette.
 - **Subagents, side chats, and [linked machines' threads](./remote-access.md#read-a-linked-machines-threads)** open in a pane beside your thread by default. Change this in **Settings → Chat → Open subagents and side chats in**. Hold `Cmd`/`Ctrl` while clicking (or middle-click) to use the other view.
-- **Arrange**: The pane you last clicked is focused; shortcuts and palette actions apply to it. Drag a pane by its header grip to move or swap it, and drag the dividers to resize. Reopen a closed pane with `mod+shift+t`.
+- **Arrange**: The pane you last clicked is focused; shortcuts and palette actions apply to it. Drag a pane by its header grip to move or swap it, and drag the dividers to resize. Each pane's **...** menu splits it again or closes the other panes.
+- **Close**: Click the **×** in a pane's header. While that pane's right panel is open, choose **Close pane** from its **...** menu instead. Reopen a closed pane with `mod+shift+t`.
 
 ## Pop a thread out into its own window (beta)
 
