@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
-import gateway, { PushInstallation, PushProviderTokens, scopedDigest } from "./index";
+import gateway, { clientKey, PushInstallation, PushProviderTokens, scopedDigest } from "./index";
 
 const owner = "o".repeat(43);
 const sender = "s".repeat(43);
@@ -14,7 +14,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function fixture() {
+function fixture(appId = "com.supaterm.mobile.preview") {
   vi.useFakeTimers({ now: now * 1000, toFake: ["Date"] });
   const records = new Map<string, unknown>();
   const storage = {
@@ -30,7 +30,7 @@ function fixture() {
     fetch: vi.fn(async (_url: string, _init?: RequestInit) => new Response("test-bearer")),
   };
   const providers = {
-    APP_ID: "com.supaterm.mobile.preview",
+    APP_ID: appId,
     APNS_ENVIRONMENT: "sandbox" as const,
     APNS_KEY: "test",
     APNS_TEAM_ID: "test",
@@ -167,14 +167,21 @@ it("retries temporary FCM failures and removes only explicitly unregistered toke
   expect((await call("send", event, sender)).status).toBe(403);
 });
 
-it("evicts a rejected FCM bearer and retries", async () => {
-  const { call, enroll, outbound, issuer } = fixture();
+it("evicts a rejected FCM bearer and retries with the replacement", async () => {
+  const { call, enroll, outbound, issuer } = fixture("com.supaterm.mobile.evicted");
+  let bearer = "test-bearer";
+  issuer.fetch.mockImplementation(
+    async () => new Response(bearer, { headers: { "x-expires-at": String(now + 600) } }),
+  );
   const { event } = await enroll({ platform: "android", token: sender });
   outbound.mockResolvedValueOnce(new Response(null, { status: 401 }));
   expect((await call("send", event, sender)).status).toBe(503);
   const [, eviction] = issuer.fetch.mock.lastCall!;
   expect(eviction).toMatchObject({ method: "DELETE", body: "test-bearer" });
+  bearer = "replacement-bearer";
   expect((await call("send", event, sender)).status).toBe(204);
+  const headers = new Headers(outbound.mock.lastCall?.[1].headers);
+  expect(headers.get("authorization")).toBe("Bearer replacement-bearer");
 });
 
 it("retires APNs tokens only when Apple rejects the token itself", async () => {
@@ -236,6 +243,7 @@ it("shares an APNs bearer until the signing window expires", async () => {
     });
     const response = await issuer.fetch(new Request("https://internal/ios"));
     expect(response.status).toBe(200);
+    expect(Number(response.headers.get("x-expires-at"))).toBeGreaterThan(now + 60);
     return response.text();
   };
   const first = await issue();
@@ -368,7 +376,7 @@ it("deduplicates Android ongoing updates separately and stops them when the devi
 });
 
 it("lets an urgent update through when other hosts used the phone's shared budget", async () => {
-  const { call, enroll } = fixture();
+  const { call, enroll, issuer } = fixture();
   const { installation, event } = await enroll({ platform: "android", token: sender });
   const channel = "l".repeat(43);
   const live = async (letter: string, index: number, urgent = false) => {
@@ -383,8 +391,10 @@ it("lets an urgent update through when other hosts used the phone's shared budge
     expect((await live("a", index)).status).toBe(204);
     expect((await live("b", index)).status).toBe(204);
   }
+  const credentialLookups = issuer.fetch.mock.calls.length;
   const limited = await live("c", 0);
   expect(limited.status).toBe(429);
+  expect(issuer.fetch).toHaveBeenCalledTimes(credentialLookups);
   expect(Number(limited.headers.get("retry-after"))).toBeGreaterThan(0);
   expect((await live("c", 1, true)).status).toBe(204);
   vi.advanceTimersByTime(61_000);
@@ -647,4 +657,30 @@ it("drops a host that stops renewing and dismisses the card when the last one do
   at(963);
   await phone.alarm();
   expect(outbound).toHaveBeenCalledTimes(calls);
+});
+
+it("rate limits a whole IPv6 /64 as one client", () => {
+  expect(clientKey("2001:db8:1:2::1")).toBe(clientKey("2001:db8:1:2:ffff:0:0:9"));
+  expect(clientKey("2001:db8:1:2::1")).not.toBe(clientKey("2001:db8:1:3::1"));
+  expect(clientKey("2001:db8::1")).toBe(clientKey("2001:0db8:0:0:ab::2"));
+  expect(clientKey("203.0.113.7")).toBe("203.0.113.7");
+});
+
+it("reuses a provider bearer from memory until it nears expiry", async () => {
+  const { call, enroll, issuer } = fixture("com.supaterm.mobile.cached");
+  let clock = now;
+  issuer.fetch.mockImplementation(
+    async () => new Response("test-bearer", { headers: { "x-expires-at": String(clock + 600) } }),
+  );
+  const { event } = await enroll();
+  const lookups = issuer.fetch.mock.calls.length;
+  const send = (letter: string) =>
+    call("send", { ...event, eventId: letter.repeat(43), expiresAt: clock + 200 }, sender);
+  expect((await send("f")).status).toBe(204);
+  expect(issuer.fetch).toHaveBeenCalledTimes(lookups);
+  clock = now + 541;
+  vi.setSystemTime(clock * 1000);
+  expect((await send("g")).status).toBe(204);
+  expect((await send("h")).status).toBe(204);
+  expect(issuer.fetch).toHaveBeenCalledTimes(lookups + 1);
 });
