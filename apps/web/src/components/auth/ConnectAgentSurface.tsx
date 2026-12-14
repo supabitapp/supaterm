@@ -16,11 +16,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { PrimaryEnvironmentHttpClient } from "~/environments/primary/httpClient";
 import { runPrimaryHttp } from "~/lib/runtime";
 import { cn } from "~/lib/utils";
-import {
-  accessCeilingReason,
-  approvalAccess,
-  resolveApprovalDecision,
-} from "./ConnectAgentSurface.logic";
+import { accessCeilingReason, approvalState } from "./ConnectAgentSurface.logic";
 import { runtimeModeConfig } from "../chat/runtimeModeConfig";
 import { Alert, AlertDescription } from "../ui/alert";
 import { Button } from "../ui/button";
@@ -126,7 +122,7 @@ export function ConnectAgentSurface() {
     const decision: AuthMcpApprovalDecision | null =
       choice === "deny"
         ? { _tag: "deny" }
-        : resolveApprovalDecision({ code: pairingCode, access, details: loaded.details });
+        : approvalState({ code: pairingCode, access, details: loaded.details }).decision;
     if (decision === null) return;
     setPending(choice);
     setErrorMessage("");
@@ -168,10 +164,9 @@ export function ConnectAgentSurface() {
   }
 
   const { details } = loaded;
-  const canApprove =
-    pending === null && resolveApprovalDecision({ code: pairingCode, access, details }) !== null;
-  const accessSource = approvalAccess(pairingCode, details);
-  const codeAccess = accessSource._tag === "from-code" ? accessSource.access : undefined;
+  const state = approvalState({ code: pairingCode, access, details });
+  const canApprove = pending === null && state.decision !== null;
+  const codeAccess = state._tag === "from-code" ? state.access : undefined;
 
   return (
     <StandalonePage>
@@ -235,48 +230,51 @@ export function ConnectAgentSurface() {
           </p>
         </div>
 
-        {accessSource._tag === "needs-code" ? null : (
+        {state._tag === "needs-code" ? null : (
           <div className="space-y-2">
             <span id="connect-agent-access-label" className="text-sm font-medium">
               <T>What it may do</T>
             </span>
-            {codeAccess ? (
-              <div className="flex items-start gap-3 rounded-lg border border-border bg-background px-3 py-2.5 dark:border-transparent dark:bg-white/[0.035]">
-                <AccessOptionBody
-                  access={codeAccess}
-                  managedReason={accessCeilingReason(details, codeAccess, messages)}
-                />
-              </div>
-            ) : (
-              <RadioGroup
-                aria-labelledby="connect-agent-access-label"
-                value={access}
-                onValueChange={(value) => setAccess(value as AuthMcpClientAccess)}
-              >
-                {AuthMcpClientAccess.literals.map((option) => (
-                  <AccessOption
-                    key={option}
-                    access={option}
-                    selected={option === access}
-                    managedReason={accessCeilingReason(details, option, messages)}
+            {state._tag === "from-code" ? (
+              <>
+                <div className="flex items-start gap-3 rounded-lg border border-border bg-background px-3 py-2.5 dark:border-transparent dark:bg-white/[0.035]">
+                  <AccessOptionBody
+                    access={state.access}
+                    managedReason={accessCeilingReason(details, state.access, messages)}
                   />
-                ))}
-              </RadioGroup>
-            )}
-            {codeAccess === "read-only" ? null : (
-              <p className="text-xs text-muted-foreground">
-                {codeAccess ? (
-                  <T>
-                    It can start, message and stop threads, and none of them can run with more than
-                    this mode.
-                  </T>
-                ) : (
+                </div>
+                {state.access === "read-only" ? null : (
+                  <p className="text-xs text-muted-foreground">
+                    <T>
+                      It can start, message and stop threads, and none of them can run with more
+                      than this mode.
+                    </T>
+                  </p>
+                )}
+              </>
+            ) : (
+              <>
+                <RadioGroup
+                  aria-labelledby="connect-agent-access-label"
+                  value={access}
+                  onValueChange={(value) => setAccess(value as AuthMcpClientAccess)}
+                >
+                  {AuthMcpClientAccess.literals.map((option) => (
+                    <AccessOption
+                      key={option}
+                      access={option}
+                      selected={option === access}
+                      managedReason={accessCeilingReason(details, option, messages)}
+                    />
+                  ))}
+                </RadioGroup>
+                <p className="text-xs text-muted-foreground">
                   <T>
                     Beyond read only, it can start, message and stop threads, and none of them can
                     run with more than the mode you pick.
                   </T>
-                )}
-              </p>
+                </p>
+              </>
             )}
           </div>
         )}

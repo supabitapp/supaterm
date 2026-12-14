@@ -23,41 +23,45 @@ export function accessCeilingReason(
     : managedRuntimeModeCeilingMessage(ceiling.organization, ceiling.maxRuntimeMode, resolve);
 }
 
+type ApprovalDecision = Exclude<AuthMcpApprovalDecision, { readonly _tag: "deny" }>;
+
+export type ApprovalState =
+  | {
+      readonly _tag: "from-code";
+      readonly access: AuthMcpClientAccess;
+      readonly decision: ApprovalDecision;
+    }
+  | { readonly _tag: "pick"; readonly decision: ApprovalDecision | null }
+  | { readonly _tag: "needs-code"; readonly decision: null };
+
 /**
- * What Approve sends. A typed code is always checked as a code, even when the browser's
- * session could approve, and a level-bound code sends its own level. Null: nothing to send.
+ * What the page asks and what Approve sends. A typed code is always checked as a code, even when
+ * the browser's session could approve, and a level-bound code sends its own level.
  */
-export function resolveApprovalDecision(input: {
+export function approvalState(input: {
   readonly code: string;
   readonly access: AuthMcpClientAccess;
   readonly details: AuthMcpApprovalDetails;
-}): Exclude<AuthMcpApprovalDecision, { readonly _tag: "deny" }> | null {
+}): ApprovalState {
   const code = input.code.trim();
-  if (code.length > 0) {
+  const codeAccess = parseMcpApprovalCode(code)?.access;
+  if (codeAccess !== undefined) {
     return {
-      _tag: "pairing-code",
-      access: parseMcpApprovalCode(code)?.access ?? input.access,
-      code,
+      _tag: "from-code",
+      access: codeAccess,
+      decision: { _tag: "pairing-code", access: codeAccess, code },
     };
   }
-  const { csrfToken, oneClickAccess } = input.details;
-  return csrfToken !== undefined && (oneClickAccess ?? []).includes(input.access)
-    ? { _tag: "browser-session", access: input.access, csrfToken }
-    : null;
-}
-
-export type ApprovalAccess =
-  | { readonly _tag: "from-code"; readonly access: AuthMcpClientAccess }
-  | { readonly _tag: "pick" }
-  | { readonly _tag: "needs-code" };
-
-export function approvalAccess(
-  code: string,
-  details: Pick<AuthMcpApprovalDetails, "oneClickAccess">,
-): ApprovalAccess {
-  const codeAccess = parseMcpApprovalCode(code)?.access;
-  if (codeAccess !== undefined) return { _tag: "from-code", access: codeAccess };
-  return code.trim().length > 0 || (details.oneClickAccess ?? []).length > 0
-    ? { _tag: "pick" }
-    : { _tag: "needs-code" };
+  if (code.length > 0) {
+    return { _tag: "pick", decision: { _tag: "pairing-code", access: input.access, code } };
+  }
+  const { csrfToken, oneClickAccess = [] } = input.details;
+  if (csrfToken === undefined || oneClickAccess.length === 0)
+    return { _tag: "needs-code", decision: null };
+  return {
+    _tag: "pick",
+    decision: oneClickAccess.includes(input.access)
+      ? { _tag: "browser-session", access: input.access, csrfToken }
+      : null,
+  };
 }
