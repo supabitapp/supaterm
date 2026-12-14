@@ -10,7 +10,12 @@ import {
   type DesktopServerExposureState,
   type DesktopServerExposureStatus,
 } from "@supaterm/contracts";
-import { isTailscaleIpv4Address, readTailscaleStatus } from "@supaterm/tailscale";
+import {
+  isTailscaleIpv4Address,
+  readTailscaleServeRootHolder,
+  readTailscaleStatus,
+} from "@supaterm/tailscale";
+import * as NetService from "@supaterm/shared/Net";
 import * as Cache from "effect/Cache";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
@@ -248,6 +253,17 @@ export class DesktopTailscaleServePersistenceError extends Schema.TaggedError<De
   }
 }
 
+export class DesktopTailscaleServePortInUseError extends Schema.TaggedError<DesktopTailscaleServePortInUseError>()(
+  "DesktopTailscaleServePortInUseError",
+  {
+    servePort: Schema.Number,
+  },
+) {
+  override get message(): string {
+    return `Tailscale HTTPS port ${this.servePort} already serves another server or app.`;
+  }
+}
+
 export const DesktopServerExposureSetModeError = Schema.Union([
   DesktopServerExposureNoNetworkAddressError,
   DesktopServerExposureModePersistenceError,
@@ -258,6 +274,7 @@ export const DesktopServerExposureError = Schema.Union([
   DesktopServerExposureNoNetworkAddressError,
   DesktopServerExposureModePersistenceError,
   DesktopTailscaleServePersistenceError,
+  DesktopTailscaleServePortInUseError,
 ]);
 export type DesktopServerExposureError = typeof DesktopServerExposureError.Type;
 
@@ -288,7 +305,10 @@ export class DesktopServerExposure extends Context.Service<
     readonly setTailscaleServeEnabled: (input: {
       readonly enabled: boolean;
       readonly port?: number;
-    }) => Effect.Effect<DesktopServerExposureChange, DesktopTailscaleServePersistenceError>;
+    }) => Effect.Effect<
+      DesktopServerExposureChange,
+      DesktopTailscaleServePersistenceError | DesktopTailscaleServePortInUseError
+    >;
     readonly getAdvertisedEndpoints: Effect.Effect<readonly AdvertisedEndpoint[]>;
   }
 >()("@supaterm/desktop/backend/DesktopServerExposure") {}
@@ -467,6 +487,7 @@ export const make = Effect.gen(function* () {
   const networkInterfaces = yield* DesktopNetworkInterfaces.DesktopNetworkInterfaces;
   const childProcessSpawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const httpClient = yield* HttpClient.HttpClient;
+  const net = yield* NetService.NetService;
   const desktopSettings = yield* DesktopAppSettings.DesktopAppSettings;
   const stateRef = yield* Ref.make(initialRuntimeState());
   // Each change reads the runtime state, persists settings, then writes the
@@ -581,6 +602,21 @@ export const make = Effect.gen(function* () {
         enabled: input.enabled,
         ...(input.port === undefined ? {} : { port: input.port }),
       });
+      if (input.enabled && remoteAllowed) {
+        const current = yield* Ref.get(stateRef);
+        const servePort = input.port ?? current.tailscaleServePort;
+        const holder = yield* readTailscaleServeRootHolder(servePort, {
+          host: DESKTOP_LOOPBACK_HOST,
+          port: current.port,
+        }).pipe(
+          Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, childProcessSpawner),
+          Effect.provideService(NetService.NetService, net),
+          Effect.orElseSucceed(() => "unreadable" as const),
+        );
+        if (holder === "other") {
+          return yield* new DesktopTailscaleServePortInUseError({ servePort });
+        }
+      }
       const result = yield* desktopSettings
         .setTailscaleServe({
           enabled: input.enabled,

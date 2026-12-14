@@ -150,8 +150,7 @@ export function resolveTailscaleServeBaseUrl(
   port: number,
   isPortValid: boolean,
 ): string | null {
-  if (!endpoint) return null;
-  if (!isPortValid) return endpoint.httpBaseUrl;
+  if (!endpoint || !isPortValid) return null;
   try {
     const url = new URL(endpoint.httpBaseUrl);
     url.port = String(port);
