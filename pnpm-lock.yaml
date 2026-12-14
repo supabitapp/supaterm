@@ -317,7 +317,6 @@ overrides:
   expo-router: 58.0.20
   expo-sharing>@expo/config-plugins: 58.0.13
   expo-sharing>@expo/config-types: 58.0.3
-  '@pierre/diffs>@shikijs/transformers': ^4.2.0
   remark-math>micromark-extension-math: npm:micromark-extension-llm-math@3.1.1-20250610
   micromark-extension-gfm-table: 2.1.2
   '@tailwindcss/node': 4.3.3
