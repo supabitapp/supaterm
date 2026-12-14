@@ -31,6 +31,7 @@ import {
   gateway,
   pushCommand,
   refreshPush,
+  supportsLiveUpdates,
   refreshActivity,
   repairPush,
   retireSubscriptions,
@@ -193,6 +194,7 @@ function LiveActivity({ id }: { id: EnvironmentId }) {
       clearTimeout(timer);
       app.remove();
       listener?.remove();
+      appAtomRegistry.set(status, "idle");
     };
   }, [id, wanted, working, sent]);
   return null;
@@ -201,12 +203,7 @@ function LiveActivity({ id }: { id: EnvironmentId }) {
 function RefreshRegistration({ id }: { id: EnvironmentId }) {
   const preferences = useAtomValue(pushPreferences);
   const locale = useLocale();
-  const supported = useAtomValue(
-    serverEnvironment.configValueAtom(id),
-    (config) =>
-      config?.mobilePushActivity === true &&
-      (Platform.OS !== "ios" || config.mobilePushActivityFormat === "grouped-v2"),
-  );
+  const supported = useAtomValue(serverEnvironment.configValueAtom(id), supportsLiveUpdates);
   const keyId = useAtomValue(activePushHosts, (hosts) => hosts.get(id));
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- apply device preferences and labels to each newly connected host
   useEffect(() => {

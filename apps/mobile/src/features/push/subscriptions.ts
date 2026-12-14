@@ -25,7 +25,6 @@ const Subscription = Schema.Union([
     ...credentials,
     tokenHash: Schema.String,
     renewedAt: Schema.Number,
-    metadataVersion: Schema.optionalKey(Schema.Number),
     labels: Schema.optionalKey(Schema.String),
     alerts: Schema.optionalKey(Schema.Boolean),
     activityChannel: Schema.optionalKey(Schema.String),
@@ -66,10 +65,16 @@ export const activePushHosts = Atom.make<ReadonlyMap<EnvironmentId, string>>(new
 );
 export const lastSend = Atom.family((_id: EnvironmentId) => Atom.make(0));
 export type LiveBinding = "idle" | "binding" | "bound" | "retrying";
-export const liveBinding = Atom.family((_id: EnvironmentId) => Atom.make<LiveBinding>("idle"));
+export const liveBinding = Atom.family((_id: EnvironmentId) =>
+  Atom.make<LiveBinding>("idle").pipe(Atom.keepAlive),
+);
 
 export function noteActivitySend(id: EnvironmentId, threadId: ThreadId) {
-  if (!appAtomRegistry.get(pushPreferences)?.live || !appAtomRegistry.get(activePushHosts).has(id))
+  if (
+    Platform.OS !== "ios" ||
+    !appAtomRegistry.get(pushPreferences)?.live ||
+    !appAtomRegistry.get(activePushHosts).has(id)
+  )
     return;
   const shell = appAtomRegistry.get(environmentShell.stateValueAtom(id));
   const thread =
@@ -152,9 +157,10 @@ export function savePreferences(changes: PreferenceChanges) {
     const subscriptions = preferences.enabled
       ? doc.subscriptions
       : doc.subscriptions.map(({ id, value }) => ({ id, value: revoking(value) }));
-    await persist({ ...doc, preferences, subscriptions });
+    const next = { ...doc, preferences, subscriptions };
+    await persist(next);
     if (preferences.enabled !== doc.preferences?.enabled) generation++;
-    return subscriptions;
+    return { subscriptions, preferences: resolvePreferences(next) };
   });
 }
 

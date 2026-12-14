@@ -173,7 +173,7 @@ describe("resolveThreadRowStatus", () => {
     expect(resolveThreadRowStatus(thread)).toBe("ready");
     expect(threadActivity(thread.source)?.kind).toBe("held");
     const done = { ...thread.source, doneOverride: "done" as const };
-    expect(threadActivity(done)).toBeNull();
+    expect(threadActivity(done)).toMatchObject({ kind: "result", result: { dismissed: true } });
     expect(
       threadActivity({
         ...done,

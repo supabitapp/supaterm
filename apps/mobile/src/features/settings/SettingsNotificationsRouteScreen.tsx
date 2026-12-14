@@ -19,6 +19,7 @@ import {
   refreshPush,
   notificationsAllowed,
   setPushPreferences,
+  supportsLiveUpdates,
   testPush,
 } from "../push/mobilePush";
 import { eligiblePushHosts } from "../push/PushCoordinator";
@@ -245,9 +246,7 @@ function NotificationTestRow({
   const live = useAtomValue(pushPreferences)?.live === true;
   const binding = useAtomValue(liveBinding(environmentId));
   const icon = ENVIRONMENT_MACHINE_SYMBOLS[machine];
-  const liveSupported =
-    config?.mobilePushActivity === true &&
-    (Platform.OS !== "ios" || config.mobilePushActivityFormat === "grouped-v2");
+  const liveSupported = supportsLiveUpdates(config);
   const liveDetail = !live
     ? undefined
     : !liveSupported

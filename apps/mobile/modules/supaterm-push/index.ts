@@ -11,6 +11,7 @@ interface MobilePush extends NativeModule<PushEvents> {
     channel: string,
   ): Promise<{ channel: string; token: string | null } | null>;
   setActivity(id: string, channel: string | null): Promise<void>;
+  activityBound?(channel: string): Promise<void>;
   alertRoute(
     payload: Record<string, unknown>,
   ): Promise<{ environmentId: string; threadId: string; visible: boolean } | null>;

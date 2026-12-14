@@ -33,6 +33,8 @@ export interface ActivityResult {
   readonly runId: string;
   readonly status: "completed" | "failed";
   readonly at: number;
+  /** Marked Done after it finished: still worth an alert, no longer worth a card row. */
+  readonly dismissed: boolean;
 }
 
 export type ThreadActivity =
@@ -48,10 +50,8 @@ export interface ActivityRow {
   readonly waits: ReadonlyArray<ActivityWait>;
   readonly held: ActivityResult | null;
   readonly result: ActivityResult | null;
+  readonly dismissed: boolean;
 }
-
-/** "alert" keeps a result the user marked Done after it finished, so its alert still fires. */
-export type ActivityView = "row" | "alert";
 
 const millis = (value: DateTime.Utc | string | null | undefined) =>
   value == null
@@ -95,13 +95,11 @@ function threadResult(
 ): ActivityResult | null {
   if (!thread.latestRunId) return null;
   const at = millis(thread.latestRunCompletedAt);
-  return { id: `${thread.latestRunId}@${at}`, runId: thread.latestRunId, status, at };
+  const dismissed = thread.doneOverride === "done";
+  return { id: `${thread.latestRunId}@${at}`, runId: thread.latestRunId, status, at, dismissed };
 }
 
-export function threadActivity(
-  thread: OrchestrationV2ThreadShell,
-  view: ActivityView = "row",
-): ThreadActivity | null {
+export function threadActivity(thread: OrchestrationV2ThreadShell): ThreadActivity | null {
   const wait = threadWait(thread);
   if (wait) return { kind: "wait", wait };
   const run = thread.activityRunStatus ?? thread.status;
@@ -116,10 +114,8 @@ export function threadActivity(
     const result = threadResult(thread, "completed");
     return result && { kind: "held", result };
   }
-  const done =
-    thread.doneOverride === "done" &&
-    (view === "row" || millis(thread.doneAt) < millis(thread.latestRunCompletedAt));
-  if (done) return null;
+  if (thread.doneOverride === "done" && millis(thread.doneAt) < millis(thread.latestRunCompletedAt))
+    return null;
   if (thread.status === "failed") {
     const result = threadResult(thread, "failed");
     return result && { kind: "result", result };
@@ -127,7 +123,9 @@ export function threadActivity(
   if (thread.status !== "completed" || thread.latestRunStopRequested) return null;
   const result = threadResult(thread, "completed");
   if (!result) return null;
-  return monitorHoldsWakeCompletion(thread) ? { kind: "held", result } : { kind: "result", result };
+  return !result.dismissed && monitorHoldsWakeCompletion(thread)
+    ? { kind: "held", result }
+    : { kind: "result", result };
 }
 
 function childActivity(child: OrchestrationV2ThreadShell): ThreadActivity | null {
@@ -169,7 +167,6 @@ export function activityRows(
   threads: Iterable<OrchestrationV2ThreadShell>,
   lookup: (id: ThreadId) => OrchestrationV2ThreadShell | undefined,
   now: number,
-  view: ActivityView = "row",
 ): ActivityRow[] {
   const roots = new Map<
     ThreadId,
@@ -193,7 +190,7 @@ export function activityRows(
     if (!root) continue;
     const entry = roots.get(root.id) ?? { thread: root, own: null, children: [] };
     roots.set(root.id, entry);
-    if (source.id === root.id) entry.own = threadActivity(root, view);
+    if (source.id === root.id) entry.own = threadActivity(root);
     else {
       const activity = childActivity(source);
       if (activity) entry.children.push(activity);
@@ -227,7 +224,16 @@ export function activityRows(
         : held
           ? { status: "working", at: held.at }
           : result;
-    if (shown) rows.push({ thread, status: shown.status, at: shown.at, waits, held, result });
+    if (shown)
+      rows.push({
+        thread,
+        status: shown.status,
+        at: shown.at,
+        waits,
+        held,
+        result,
+        dismissed: shown === result && result.dismissed,
+      });
   }
   return rows.sort((a, b) => compareActivity({ ...a, id: a.thread.id }, { ...b, id: b.thread.id }));
 }

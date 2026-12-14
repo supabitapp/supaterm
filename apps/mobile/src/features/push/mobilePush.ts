@@ -224,8 +224,6 @@ function pushMetadata(id: EnvironmentId) {
   });
 }
 
-const labelsOf = (metadata: string) => pushTokenHash(metadata);
-
 async function enroll(store: SubscriptionStore, id: EnvironmentId, previous?: Enrolled) {
   if (!native || !gateway) throw new Error("Push unavailable");
   const { alerts } = store.preferences;
@@ -239,7 +237,7 @@ async function enroll(store: SubscriptionStore, id: EnvironmentId, previous?: En
   const status = await configure(id, { action: "status" });
   store.ensureCurrent();
   const metadata = pushMetadata(id);
-  const labels = labelsOf(metadata);
+  const labels = pushTokenHash(metadata);
   if (store.preferences.onlyWhenNeeded && status.onlyWhenNeeded === undefined) {
     if (previous) await revoke(store, id, previous);
     throw new Error("Host does not support attention filtering");
@@ -350,6 +348,13 @@ async function enroll(store: SubscriptionStore, id: EnvironmentId, previous?: En
 }
 
 export const testPush = (id: EnvironmentId) => configure(id, { action: "test" });
+
+/** The host can carry this phone's Live Activity or ongoing notification. */
+export const supportsLiveUpdates = (
+  config: { mobilePushActivity?: boolean; mobilePushActivityFormat?: string } | null | undefined,
+) =>
+  config?.mobilePushActivity === true &&
+  (Platform.OS !== "ios" || config.mobilePushActivityFormat === "grouped-v2");
 export const refreshPush = (id: EnvironmentId) =>
   withSubscriptions(async (store) => {
     if (!store.preferences.enabled) return;
@@ -381,9 +386,8 @@ export async function notificationsAllowed(mode: "check" | "request" = "check") 
 }
 
 export async function setPushPreferences(changes: PreferenceChanges) {
-  const subscriptions = await savePreferences(changes);
-  const preferences = appAtomRegistry.get(pushPreferences);
-  if (preferences?.enabled) {
+  const { subscriptions, preferences } = await savePreferences(changes);
+  if (preferences.enabled) {
     if (changes.live === false) {
       const local = subscriptions.map(({ value }) => native?.setActivity(value.keyId, null));
       void retireSubscriptions(() => null).catch(() => logDiagnostic("push.activity"));
@@ -530,7 +534,7 @@ export const refreshActivity = (
         channel,
         ...(Platform.OS === "ios" ? { activityFormat: "grouped-v2" as const } : {}),
       });
-      if (Platform.OS === "ios") await native.setActivity(record.keyId, channel);
+      if (Platform.OS === "ios") await native.activityBound?.(channel);
       return "bound" as const;
     } catch (cause) {
       if ((current() && newCard) || !appAtomRegistry.get(pushPreferences)?.live)

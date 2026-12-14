@@ -30,7 +30,10 @@ public final class SupatermPushModule: Module {
       try await PushActivities.shared.start(id, channel: channel)
     }
     AsyncFunction("setActivity") { (id: String, channel: String?) async in
-      if let channel { await PushActivities.shared.markBound(channel) } else { await PushActivities.shared.end(id) }
+      if channel == nil { await PushActivities.shared.end(id) }
+    }
+    AsyncFunction("activityBound") { (channel: String) async in
+      await PushActivities.shared.markBound(channel)
     }
     AsyncFunction("alertRoute") { (payload: [String: Any]) async -> [String: Any]? in
       guard let push = PushEnvelope(payload, purpose: .tap),

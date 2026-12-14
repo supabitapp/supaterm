@@ -65,7 +65,7 @@ export function buildAgentActivitySnapshot(input: {
   home: string;
   threadUrl: (environmentId: EnvironmentId, threadId: string) => string;
   resolve: MessageResolver;
-}): AgentActivitySnapshot {
+}): Omit<AgentActivitySnapshot, "checkedAt"> {
   const { sources, now, resolve } = input;
   const rows: AgentActivityRow[] = [];
   let live = false;
@@ -78,7 +78,8 @@ export function buildAgentActivitySnapshot(input: {
     );
     const titles = new Map(snapshot.projects.map((project) => [project.id, project.title]));
     for (const row of activityRows(snapshot.threads, (id) => byId.get(id), now)) {
-      if (archived.has(row.thread.projectId) || !titles.has(row.thread.projectId)) continue;
+      if (row.dismissed || archived.has(row.thread.projectId) || !titles.has(row.thread.projectId))
+        continue;
       if (isActivityResult(row.status) && now - row.at > activityResultRetentionMs) continue;
       rows.push({
         id: `${environmentId}/${row.thread.id}`,
@@ -125,13 +126,15 @@ export function buildAgentActivitySnapshot(input: {
     rows: rows.slice(0, shownRows),
     working: working.length,
     waiting: waiting.length,
-    checkedAt: now,
     stale: resolve(msg("Out of date")),
   };
 }
 
 /** Working rows read as out of date once the phone stops hearing from its hosts. */
-export function agentActivityTimeline(snapshot: AgentActivitySnapshot, now: number) {
+export function agentActivityTimeline(
+  snapshot: Omit<AgentActivitySnapshot, "checkedAt">,
+  now: number,
+) {
   const staleAt = now + agentActivityStaleMs;
   const expiries = snapshot.rows.flatMap((row) =>
     isActivityResult(row.status) ? [row.at + activityResultRetentionMs] : [],

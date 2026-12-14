@@ -7,7 +7,7 @@ final class PushActivities {
   private typealias Card = Activity<PushActivity>
   private static let startingLifetime: TimeInterval = 120
   private var observer: (card: String, task: Task<Void, Never>)?
-  private var bound = Set<String>()
+  private var boundCard: String?
 
   private var current: Card? {
     Card.activities.first {
@@ -20,7 +20,7 @@ final class PushActivities {
     for (id, _) in (try? ActivityRecord.all(channel: card.attributes.channel)) ?? [] {
       try? ActivityRecord.delete(id)
     }
-    bound.remove(card.id)
+    if boundCard == card.id { boundCard = nil }
   }
 
   private func endEmpty(_ cardId: String) async {
@@ -31,10 +31,10 @@ final class PushActivities {
   }
 
   func finishPendingStarts() async {
-    guard let card = current, card.content.state.isStarting, !bound.contains(card.id) else { return }
+    guard let card = current, card.content.state.isStarting, boundCard != card.id else { return }
     let remaining = UIApplication.shared.backgroundTimeRemaining
     try? await Task.sleep(for: .seconds(min(10, max(0, remaining - 3))))
-    if UIApplication.shared.applicationState == .background, !bound.contains(card.id) { await endEmpty(card.id) }
+    if UIApplication.shared.applicationState == .background, boundCard != card.id { await endEmpty(card.id) }
   }
 
   func endStale() async {
@@ -48,7 +48,6 @@ final class PushActivities {
     ActivityRecord.prune(keeping: keep?.attributes.channel)
     for card in Card.activities where card.id != keep?.id {
       await card.end(nil, dismissalPolicy: .immediate)
-      bound.remove(card.id)
     }
   }
 
@@ -106,7 +105,7 @@ final class PushActivities {
   }
 
   func markBound(_ channel: String) {
-    if let card = current, card.attributes.channel == channel { bound.insert(card.id) }
+    if let card = current, card.attributes.channel == channel { boundCard = card.id }
   }
 
   func relabel(_ id: String, recipient: PushRecipient) async {
@@ -123,7 +122,7 @@ final class PushActivities {
     if (try? ActivityRecord.all(channel: record.channel).isEmpty) == true {
       observer?.task.cancel()
       observer = nil
-      bound.remove(card.id)
+      boundCard = nil
       await card.end(nil, dismissalPolicy: .immediate)
     } else if let updates = card.content.state.updates, updates.contains(where: { $0.keyId == id }) {
       let state = PushActivity.ContentState(updates: updates.filter { $0.keyId != id }, more: card.content.state.more)

@@ -112,7 +112,6 @@ async function sign(
 }
 
 const apnsBearerLifetime = 45 * 60;
-const now = () => Math.floor(Date.now() / 1000);
 
 interface Bearer {
   value: string;
@@ -185,7 +184,8 @@ export class PushProviderTokens {
       return this.state.blockConcurrencyWhile(async () => {
         const cached = await this.state.storage.get(platform);
         const issuedLongAgo =
-          platform !== "ios" || (cached && cached.expiresAt - apnsBearerLifetime + 1200 <= now());
+          platform !== "ios" ||
+          (cached && cached.expiresAt - apnsBearerLifetime + 1200 <= Math.floor(Date.now() / 1000));
         if (cached?.value === rejected && issuedLongAgo && Date.now() >= this.evictedAt + 60_000) {
           this.evictedAt = Date.now();
           await this.state.storage.delete(platform);

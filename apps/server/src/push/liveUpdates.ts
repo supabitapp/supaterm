@@ -1,7 +1,6 @@
 import {
   type AuthSessionId,
   type OrchestrationV2DomainEvent,
-  type OrchestrationV2ThreadShell,
   type ThreadId,
   isOrchestrationV2RunSettled,
   MobilePushError,
@@ -156,7 +155,157 @@ export function planLive(
   return now < until ? { _tag: "Wait", until } : { _tag: "Send", urgent: false };
 }
 
-type Identity = { readonly id: string; readonly row: ActivityRow; readonly item: AlertItem };
+type ListedRow = ActivityRow & { readonly project: string };
+type Identity = { readonly id: string; readonly item: AlertItem };
+/** Result ids whose completion background work held, with when it was released. */
+type Holds = ReadonlyMap<string, number | null>;
+
+function trackHolds(holds: Holds, rows: ReadonlyArray<ActivityRow>, now: number) {
+  const next = new Map<string, number | null>();
+  for (const { held, result } of rows) {
+    if (held) next.set(held.id, holds.get(held.id) ?? null);
+    if (result && holds.has(result.id)) next.set(result.id, holds.get(result.id) ?? now);
+  }
+  return next;
+}
+
+function resultTimes(row: ActivityRow, holds: Holds) {
+  const { result } = row;
+  if (!result) return null;
+  const effective = holds.get(result.id) ?? result.at;
+  const confirmAt = result.status === "failed" ? effective : effective + completionConfirmationMs;
+  return { result, effective, confirmAt, until: confirmAt + activityResultRetentionMs };
+}
+
+const alertItem = (row: ListedRow, kind: AlertItem["kind"], at: number) => ({
+  kind,
+  occurredAt: at,
+  threadId: row.thread.id,
+  thread: bounded(row.thread.title, 128),
+  project: bounded(row.project, 80),
+  model: bounded(row.thread.modelSelection.model, 64),
+});
+
+/** Every wait and confirmed result on the rows, and which of them are fresh enough to alert. */
+function alertCandidates(
+  rows: ReadonlyArray<ListedRow>,
+  holds: Holds,
+  serviceStart: number,
+  now: number,
+) {
+  const present = new Set<string>();
+  const fresh: Identity[] = [];
+  let due = Infinity;
+  for (const row of rows) {
+    for (const wait of row.waits) {
+      const id = `wait|${wait.source}|${wait.id}`;
+      present.add(id);
+      if (wait.at >= serviceStart && now - wait.at <= waitFreshnessMs)
+        fresh.push({ id, item: alertItem(row, wait.status, wait.at) });
+    }
+    const times = resultTimes(row, holds);
+    if (!times || row.waits.length) continue;
+    const id = `result|${row.thread.id}|${times.result.id}`;
+    present.add(id);
+    if (times.effective < serviceStart) continue;
+    if (now < times.confirmAt) due = Math.min(due, times.confirmAt);
+    else if (now - times.effective <= resultFreshnessMs + completionConfirmationMs)
+      fresh.push({
+        id,
+        item: { ...alertItem(row, times.result.status, times.effective), run: times.result.runId },
+      });
+  }
+  return { present, fresh, due };
+}
+
+/** The card every phone should show, with completions confirming as working first. */
+function cardSnapshot(
+  rows: ReadonlyArray<ListedRow>,
+  holds: Holds,
+  serviceStart: number,
+  now: number,
+) {
+  const shown: Array<LiveRow & { model: string; runId: string }> = [];
+  let resultUntil = Infinity;
+  let due = Infinity;
+  for (const row of rows) {
+    if (row.dismissed) continue;
+    const times = resultTimes(row, holds);
+    let status = row.status;
+    if (times && isActivityResult(row.status)) {
+      if (times.effective < serviceStart || now >= times.until) continue;
+      if (now < times.confirmAt) {
+        status = "working";
+        due = Math.min(due, times.confirmAt);
+      } else resultUntil = Math.min(resultUntil, times.until);
+      due = Math.min(due, times.until);
+    }
+    shown.push({
+      thread: clip(row.thread.title),
+      threadId: row.thread.id,
+      project: clip(row.project),
+      status,
+      at: row.at,
+      model: clip(row.thread.modelSelection.model),
+      runId: row.thread.activeRunId ?? row.waits[0]?.id ?? row.thread.latestRunId ?? row.thread.id,
+      ...(times ? { run: times.result.runId } : {}),
+    });
+  }
+  shown.sort((a, b) => compareActivity({ ...a, id: a.threadId }, { ...b, id: b.threadId }));
+  const working = shown.filter((row) => row.status === "working" || row.status === "starting");
+  const waiting = shown.filter((row) => row.status === "approval" || row.status === "user_input");
+  const [hero, ...others] = shown;
+  const liveRow = ({ model: _model, runId: _runId, ...row }: (typeof shown)[number]): LiveRow =>
+    row;
+  const snapshot: LiveSnapshot = hero
+    ? {
+        kind: "update",
+        ...liveRow(hero),
+        working: working.length,
+        waiting: waiting.length,
+        model: hero.model,
+        run: hero.runId,
+        others: others.slice(0, 4).map(liveRow),
+        ...(!working.length && !waiting.length && Number.isFinite(resultUntil)
+          ? { resultUntil }
+          : {}),
+      }
+    : { kind: "end" };
+  return { snapshot, shown: new Set(shown.slice(0, 5).map((row) => row.threadId)), due };
+}
+
+/** What the gateway's answer to a send means for that phone's delivery state. */
+function nextLiveDelivery(
+  prior: LiveDelivery | undefined,
+  snapshot: LiveSnapshot,
+  identities: ReadonlySet<string>,
+  response: { readonly status: number; readonly retryAfter?: number | undefined },
+  now: number,
+): LiveDelivery {
+  const accepted = prior?.accepted ?? null;
+  const delay = Math.min(
+    heartbeatMs,
+    Math.max(10_000, (prior && prior._tag !== "Accepted" ? prior.delay : 0) * 2),
+  );
+  if (response.status === 204)
+    return { _tag: "Accepted", accepted: { snapshot, identities }, sentAt: now };
+  if (response.status === 429)
+    return {
+      _tag: "RateLimited",
+      accepted,
+      retryAt: now + (response.retryAfter ?? delay),
+      delay,
+      sentAt: now,
+    };
+  return {
+    _tag: "Backoff",
+    accepted,
+    attempted: snapshot,
+    retryAt: now + (response.status === 400 ? heartbeatMs : delay),
+    delay,
+    sentAt: now,
+  };
+}
 
 export const makeActivityTracker = Effect.fn("MobilePush.activityTracker")(function* (
   registrations: Effect.Success<typeof makeRegistrations>,
@@ -174,9 +323,8 @@ export const makeActivityTracker = Effect.fn("MobilePush.activityTracker")(funct
   let due = Infinity;
   let emptySince: number | undefined;
   let present = new Set<string>();
+  let holds: Holds = new Map();
   const recent = new Map<ThreadId, number>();
-  const held = new Set<string>();
-  const releasedAt = new Map<string, number>();
   const announced = new Set<string>();
   const live = new Map<AuthSessionId, { registration: Registration; delivery: LiveDelivery }>();
 
@@ -257,285 +405,162 @@ export const makeActivityTracker = Effect.fn("MobilePush.activityTracker")(funct
     return known;
   });
 
-  const resultTimes = (row: ActivityRow) => {
-    const result = row.result;
-    if (!result) return null;
-    const effective = releasedAt.get(result.id) ?? result.at;
-    const confirmAt = result.status === "failed" ? effective : effective + completionConfirmationMs;
-    return { result, effective, confirmAt, until: confirmAt + activityResultRetentionMs };
-  };
+  // Untraced: one lookup per listed row on every pass would flood traces with project reads.
+  const listedRows = Effect.fnUntraced(function* (now: number) {
+    const known = yield* readThreads(now);
+    const titles = new Map<string, string | null>();
+    const rows: ListedRow[] = [];
+    for (const row of activityRows(known.values(), (id) => known.get(id), now)) {
+      if (!titles.has(row.thread.projectId)) {
+        const project = yield* projects.get(row.thread.projectId);
+        titles.set(
+          row.thread.projectId,
+          Option.isNone(project) || project.value.archivedAt ? null : project.value.title,
+        );
+      }
+      const project = titles.get(row.thread.projectId);
+      if (project != null) rows.push({ ...row, project });
+    }
+    return rows;
+  });
+
+  const sendAlerts = Effect.fn("MobilePush.sendAlerts")(function* (
+    recipients: Iterable<Registration>,
+    fresh: ReadonlyArray<Identity>,
+  ) {
+    for (const registration of recipients) {
+      const items = fresh
+        .filter(({ item }) => item.kind !== "completed" || !registration.onlyWhenNeeded)
+        .sort((a, b) =>
+          compareActivity(
+            { status: a.item.kind, at: a.item.occurredAt, id: a.id },
+            { status: b.item.kind, at: b.item.occurredAt, id: b.id },
+          ),
+        );
+      const groups =
+        items.length > 1 && (registration.clientRevision ?? 1) >= pushClientRevision
+          ? [items]
+          : items.map((entry) => [entry]);
+      for (const group of groups) {
+        const alert: Alert =
+          group.length > 1
+            ? { kind: "batch", items: group.map(({ item }) => item) }
+            : group[0]!.item;
+        const occurredAt = Math.max(...group.map(({ item }) => item.occurredAt));
+        const current = () => group.every(({ id }) => present.has(id));
+        yield* alertDeliveries
+          .withPermits(1)(
+            deliver(registration, alert, Math.floor(occurredAt / 1000) + 180, current),
+          )
+          .pipe(
+            Effect.catchCause(() =>
+              Effect.logWarning("Mobile push recipient failed", {
+                gateway: registration.gateway,
+                kind: alert.kind,
+              }),
+            ),
+            Effect.forkScoped,
+          );
+      }
+    }
+  });
+
+  const sendCard = Effect.fn("MobilePush.sendCard")(function* (
+    registration: Registration & { channel: string },
+    snapshot: LiveSnapshot,
+    identities: ReadonlySet<string>,
+    now: number,
+  ) {
+    const { sessionId, channel } = registration;
+    const prior = live.get(sessionId)?.delivery;
+    const plan = planLive(prior, snapshot, identities, emptySince, now);
+    if (plan._tag === "Wait") return plan.until;
+    if (
+      !(yield* authorized(registration)) ||
+      !sameActivity((yield* registrations.all).get(sessionId), registration)
+    )
+      return Infinity;
+    const keys = pushKeys(yield* privateKey, registration.publicKey, registration.installation);
+    const envelope = {
+      ...sealActivity(
+        keys,
+        snapshot,
+        channel,
+        now,
+        registration.activityFormat,
+        registration.clientRevision,
+      ),
+      ...(plan.urgent ? { urgent: true } : {}),
+    };
+    const response = yield* Effect.tryPromise({
+      try: (signal) => postAlert(fetch, registration, keys.sender, envelope, signal),
+      catch: () => new MobilePushError({ reason: "delivery_failed" }),
+    }).pipe(Effect.orElseSucceed(() => ({ status: 503 })));
+    if (response.status === 410 || response.status === 403) {
+      yield* registrations.setChannel(sessionId, registration.publicKey, null, registration);
+      live.delete(sessionId);
+      return Infinity;
+    }
+    if (response.status !== 204)
+      yield* Effect.logWarning("Live activity delivery failed", {
+        status: response.status,
+        gateway: registration.gateway,
+      });
+    const delivery = nextLiveDelivery(prior, snapshot, identities, response, now);
+    live.set(sessionId, { registration, delivery });
+    const next = planLive(delivery, snapshot, identities, emptySince, now);
+    return next._tag === "Wait" ? next.until : now;
+  });
 
   const pass = Effect.fn("MobilePush.activityPass")(function* () {
     const recipients = yield* registrations.all;
     const now = yield* Clock.currentTimeMillis;
-    due = Infinity;
     lastPass = now;
     if (!recipients.size) {
       live.clear();
+      due = Infinity;
       return;
     }
     for (const [id, sent] of live)
       if (!sameActivity(recipients.get(id), sent.registration)) live.delete(id);
-    const known = yield* readThreads(now);
-    const lookup = (id: ThreadId) => known.get(id);
-    const titles = new Map<string, string | null>();
-    const projectOf = Effect.fn("MobilePush.activityProject")(function* (
-      thread: OrchestrationV2ThreadShell,
-    ) {
-      if (!titles.has(thread.projectId)) {
-        const project = yield* projects.get(thread.projectId);
-        titles.set(
-          thread.projectId,
-          Option.isNone(project) || project.value.archivedAt ? null : project.value.title,
-        );
-      }
-      return titles.get(thread.projectId) ?? null;
-    });
-    const listed = Effect.fnUntraced(function* (rows: ActivityRow[]) {
-      const kept: Array<ActivityRow & { project: string }> = [];
-      for (const row of rows) {
-        const project = yield* projectOf(row.thread);
-        if (project !== null) kept.push({ ...row, project });
-      }
-      return kept;
-    });
-    const alertRows = yield* listed(activityRows(known.values(), lookup, now, "alert"));
-    const cardRows = yield* listed(activityRows(known.values(), lookup, now, "row"));
-
-    for (const row of alertRows) {
-      if (row.held) held.add(row.held.id);
-      if (row.result && held.has(row.result.id) && !releasedAt.has(row.result.id))
-        releasedAt.set(row.result.id, now);
-    }
-
-    const item = (row: ActivityRow & { project: string }, kind: AlertItem["kind"], at: number) => ({
-      kind,
-      occurredAt: at,
-      threadId: row.thread.id,
-      thread: bounded(row.thread.title, 128),
-      project: bounded(row.project, 80),
-      model: bounded(row.thread.modelSelection.model, 64),
-    });
-    const identities: Identity[] = [];
-    const current = new Set<string>();
-    for (const row of alertRows) {
-      for (const wait of row.waits) {
-        const id = `wait|${wait.source}|${wait.id}`;
-        current.add(id);
-        if (wait.at >= serviceStart && now - wait.at <= waitFreshnessMs)
-          identities.push({ id, row, item: item(row, wait.status, wait.at) });
-      }
-      const times = resultTimes(row);
-      if (!times || row.waits.length) continue;
-      const id = `result|${row.thread.id}|${times.result.id}`;
-      current.add(id);
-      if (times.effective < serviceStart) continue;
-      if (now < times.confirmAt) due = Math.min(due, times.confirmAt);
-      else if (now - times.effective <= resultFreshnessMs + completionConfirmationMs)
-        identities.push({
-          id,
-          row,
-          item: { ...item(row, times.result.status, times.effective), run: times.result.runId },
-        });
-    }
-    present = current;
-    for (const id of announced) if (!current.has(id)) announced.delete(id);
-    for (const id of held)
-      if (!alertRows.some((row) => row.held?.id === id || row.result?.id === id)) {
-        held.delete(id);
-        releasedAt.delete(id);
-      }
-    const fresh = identities.filter(({ id }) => !announced.has(id));
+    const rows = yield* listedRows(now);
+    holds = trackHolds(holds, rows, now);
+    const alerts = alertCandidates(rows, holds, serviceStart, now);
+    present = alerts.present;
+    for (const id of announced) if (!present.has(id)) announced.delete(id);
+    const fresh = alerts.fresh.filter(({ id }) => !announced.has(id));
     for (const { id } of fresh) announced.add(id);
-    if (fresh.length) {
-      for (const registration of recipients.values()) {
-        const items = fresh
-          .filter(({ item }) => item.kind !== "completed" || !registration.onlyWhenNeeded)
-          .sort((a, b) =>
-            compareActivity(
-              { status: a.item.kind, at: a.item.occurredAt, id: a.id },
-              { status: b.item.kind, at: b.item.occurredAt, id: b.id },
-            ),
-          );
-        const groups =
-          items.length > 1 && (registration.clientRevision ?? 1) >= pushClientRevision
-            ? [items]
-            : items.map((entry) => [entry]);
-        for (const group of groups) {
-          const alert: Alert =
-            group.length > 1
-              ? { kind: "batch", items: group.map(({ item }) => item) }
-              : group[0]!.item;
-          const occurredAt = Math.max(...group.map(({ item }) => item.occurredAt));
-          const current = () => group.every(({ id }) => present.has(id));
-          yield* alertDeliveries
-            .withPermits(1)(
-              deliver(registration, alert, Math.floor(occurredAt / 1000) + 180, current),
-            )
-            .pipe(
-              Effect.catchCause(() =>
-                Effect.logWarning("Mobile push recipient failed", {
-                  gateway: registration.gateway,
-                  kind: alert.kind,
-                }),
-              ),
-              Effect.forkScoped,
-            );
-        }
-      }
+    yield* sendAlerts(recipients.values(), fresh);
+    const bound = Array.from(recipients.values()).flatMap((row) =>
+      row.channel ? [{ ...row, channel: row.channel }] : [],
+    );
+    if (!bound.length) {
+      due = alerts.due;
+      return;
     }
-
-    if (!recipients.values().some((row) => row.channel)) return;
-    const shown: Array<LiveRow & { model: string; runId: string }> = [];
-    let resultUntil = Infinity;
-    for (const row of cardRows) {
-      const times = resultTimes(row);
-      let status = row.status;
-      if (times && isActivityResult(row.status)) {
-        if (times.effective < serviceStart || now >= times.until) continue;
-        if (now < times.confirmAt) {
-          status = "working";
-          due = Math.min(due, times.confirmAt);
-        } else resultUntil = Math.min(resultUntil, times.until);
-        due = Math.min(due, times.until);
-      }
-      shown.push({
-        thread: clip(row.thread.title),
-        threadId: row.thread.id,
-        project: clip(row.project),
-        status,
-        at: row.at,
-        model: clip(row.thread.modelSelection.model),
-        runId:
-          row.thread.activeRunId ?? row.waits[0]?.id ?? row.thread.latestRunId ?? row.thread.id,
-        ...(times ? { run: times.result.runId } : {}),
-      });
-    }
-    shown.sort((a, b) => compareActivity({ ...a, id: a.threadId }, { ...b, id: b.threadId }));
-    const working = shown.filter((row) => row.status === "working" || row.status === "starting");
-    const waiting = shown.filter((row) => row.status === "approval" || row.status === "user_input");
-    const [hero, ...others] = shown;
-    const row = ({
-      thread,
-      threadId,
-      project,
-      status,
-      at,
-      run,
-    }: (typeof shown)[number]): LiveRow => ({
-      thread,
-      threadId,
-      project,
-      status,
-      at,
-      ...(run ? { run } : {}),
-    });
-    const snapshot: LiveSnapshot = hero
-      ? {
-          kind: "update",
-          ...row(hero),
-          working: working.length,
-          waiting: waiting.length,
-          model: hero.model,
-          run: hero.runId,
-          others: others.slice(0, 4).map(row),
-          ...(!working.length && !waiting.length && Number.isFinite(resultUntil)
-            ? { resultUntil }
-            : {}),
-        }
-      : { kind: "end" };
-    if (snapshot.kind === "end") emptySince ??= now;
+    const card = cardSnapshot(rows, holds, serviceStart, now);
+    if (card.snapshot.kind === "end") emptySince ??= now;
     else emptySince = undefined;
-    const urgentFor = (registration: Registration) =>
+    const identitiesFor = (registration: Registration) =>
       new Set(
-        identities.flatMap(({ id, item }) =>
-          shown.slice(0, 5).some((entry) => entry.threadId === item.threadId) &&
+        alerts.fresh.flatMap(({ id, item }) =>
+          card.shown.has(item.threadId) &&
           (item.kind !== "completed" || !registration.onlyWhenNeeded)
             ? [id]
             : [],
         ),
       );
-    const secret = yield* privateKey;
-    yield* Effect.forEach(
-      recipients.values(),
+    const waits = yield* Effect.forEach(
+      bound,
       (registration) =>
-        Effect.gen(function* () {
-          const { channel, sessionId } = registration;
-          if (!channel) return;
-          const prior = live.get(sessionId)?.delivery;
-          const marks = urgentFor(registration);
-          const plan = planLive(prior, snapshot, marks, emptySince, now);
-          if (plan._tag === "Wait") {
-            due = Math.min(due, plan.until);
-            return;
-          }
-          if (
-            !(yield* authorized(registration)) ||
-            !sameActivity((yield* registrations.all).get(sessionId), registration)
-          )
-            return;
-          const keys = pushKeys(secret, registration.publicKey, registration.installation);
-          const envelope = {
-            ...sealActivity(
-              keys,
-              snapshot,
-              channel,
-              now,
-              registration.activityFormat,
-              registration.clientRevision,
-            ),
-            ...(plan.urgent ? { urgent: true } : {}),
-          };
-          const { status, retryAfter } = yield* Effect.tryPromise({
-            try: (signal) => postAlert(fetch, registration, keys.sender, envelope, signal),
-            catch: () => new MobilePushError({ reason: "delivery_failed" }),
-          }).pipe(Effect.orElseSucceed(() => ({ status: 503, retryAfter: undefined })));
-          if (status === 410 || status === 403) {
-            yield* registrations.setChannel(sessionId, registration.publicKey, null, registration);
-            live.delete(sessionId);
-            return;
-          }
-          if (status !== 204)
-            yield* Effect.logWarning("Live activity delivery failed", {
-              status,
-              gateway: registration.gateway,
-            });
-          const accepted = prior?.accepted ?? null;
-          const delay = Math.min(
-            heartbeatMs,
-            Math.max(10_000, (prior && prior._tag !== "Accepted" ? prior.delay : 0) * 2),
-          );
-          const delivery: LiveDelivery =
-            status === 204
-              ? { _tag: "Accepted", accepted: { snapshot, identities: marks }, sentAt: now }
-              : status === 429
-                ? {
-                    _tag: "RateLimited",
-                    accepted,
-                    retryAt: now + (retryAfter ?? delay),
-                    delay,
-                    sentAt: now,
-                  }
-                : {
-                    _tag: "Backoff",
-                    accepted,
-                    attempted: snapshot,
-                    retryAt: now + (status === 400 ? heartbeatMs : delay),
-                    delay,
-                    sentAt: now,
-                  };
-          live.set(sessionId, { registration, delivery });
-          due = Math.min(
-            due,
-            delivery._tag === "Accepted"
-              ? snapshot.kind === "end"
-                ? Infinity
-                : now + heartbeatMs
-              : delivery.retryAt,
-          );
-        }).pipe(Effect.catchCause(() => Effect.logWarning("Live activity recipient failed"))),
-      { concurrency: 4, discard: true },
+        sendCard(registration, card.snapshot, identitiesFor(registration), now).pipe(
+          Effect.catchCause(() =>
+            Effect.as(Effect.logWarning("Live activity recipient failed"), Infinity),
+          ),
+        ),
+      { concurrency: 4 },
     );
+    due = Math.min(alerts.due, card.due, ...waits);
   });
 
   yield* wake();

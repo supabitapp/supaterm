@@ -12,7 +12,7 @@ import { useAppearancePreferences } from "../features/settings/appearance/Appear
 import type { MessageResolver } from "../i18n/messages";
 import { environmentShell } from "../state/shell";
 import { workspaceConnections } from "../state/workspace";
-import { type AgentActivitySnapshot, buildAgentActivitySnapshot } from "./agentActivitySnapshot";
+import { buildAgentActivitySnapshot } from "./agentActivitySnapshot";
 import { publishAgentActivity } from "./publishAgentActivity";
 import { agentActivityWidgetPresence, useAgentActivityWidgetInstalled } from "./widgetPresence";
 import { createWidgetTheme } from "./widgetTheme";
@@ -41,12 +41,7 @@ function makeSnapshotAtom(resolve: MessageResolver) {
         ),
       resolve,
     });
-  }).pipe(
-    Atom.withEquality(
-      (a: AgentActivitySnapshot, b: AgentActivitySnapshot) =>
-        JSON.stringify({ ...a, checkedAt: 0 }) === JSON.stringify({ ...b, checkedAt: 0 }),
-    ),
-  );
+  }).pipe(Atom.withEquality((a, b) => JSON.stringify(a) === JSON.stringify(b)));
 }
 
 function snapshotAtom(locale: string, resolve: MessageResolver) {
@@ -89,7 +84,7 @@ function AgentActivityPublisher({
         .catch((error: unknown) => {
           console.warn("Could not update agent activity widget", error);
         });
-    publish(snapshot.checkedAt);
+    publish(Date.now());
     const leaving = AppState.addEventListener("change", (state) => {
       if (state === "background") publish(Date.now());
     });
