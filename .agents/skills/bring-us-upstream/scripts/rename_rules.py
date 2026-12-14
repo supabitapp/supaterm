@@ -27,6 +27,9 @@ T3_RULES = [
 ]
 
 DONE_RULES = [
+    (rb"AutoSettled", b"AutoDone"),
+    (rb"autoSettled", b"autoDone"),
+    (rb"auto-settled", b"auto-done"),
     (rb"AutoSettle(?:ment)?", b"AutoMarkDone"),
     (rb"autoSettle(?:ment)?", b"autoMarkDone"),
     (rb"AUTO_SETTLE(?:MENT)?", b"AUTO_MARK_DONE"),
@@ -57,9 +60,6 @@ DONE_RULES = [
     (rb"ThreadSettled", b"ThreadDone"),
 ]
 
-PATH_MAP = {
-    b"docs/internals/10_web-ui.md": b"docs/internals/web-ui.md",
-}
 DOC_NUMBER = re.compile(rb"(?<=^docs/)((?:internals|operations|user)/)\d\d_")
 FORK_SERVICE = {
     b"bootService",
@@ -93,7 +93,6 @@ def rename_content(data: bytes) -> bytes:
 
 def rename_path(path: bytes) -> bytes:
     path = _apply(T3, path)
-    path = PATH_MAP.get(path, path)
     path = DOC_NUMBER.sub(rb"\1", path)
     prefix = b"apps/server/src/cloud/"
     if path.startswith(prefix) and path[len(prefix) :].split(b".")[0] in FORK_SERVICE:
@@ -114,10 +113,13 @@ SELF_TEST = [
     (rename_content, b"row.unsettledAt", b"row.reopenedAt"),
     (rename_content, b"autoSettleDays", b"autoMarkDoneDays"),
     (rename_content, b'origin: "auto-settle"', b'origin: "auto-mark-done"'),
+    (rename_content, b'id: "auto-settled"', b'id: "auto-done"'),
+    (rename_content, b"const autoSettledProjection", b"const autoDoneProjection"),
     (rename_content, b"showMoreOlderSettled(listedSettledThreads)", b"showMoreOlderDone(listedDoneThreads)"),
     (rename_content, b"awaitPromptSettled", b"awaitPromptSettled"),
     (rename_content, b'from "../cloud/bootService.ts"', b'from "../service/bootService.ts"'),
     (rename_path, b"docs/user/03_remote.md", b"docs/user/remote.md"),
+    (rename_path, b"docs/internals/10_web-ui.md", b"docs/internals/web-ui.md"),
     (rename_path, b"apps/server/src/cloud/selfUpdate.ts", b"apps/server/src/service/selfUpdate.ts"),
     (rename_path, b"apps/server/src/cloud/CloudLink.ts", b"apps/server/src/cloud/CloudLink.ts"),
     (
