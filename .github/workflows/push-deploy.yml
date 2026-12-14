@@ -1,0 +1,45 @@
+name: Push Gateway Deploy
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - apps/web/cloudflare/push/**
+      - .github/workflows/push-deploy.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Keyed by ref so a skipped dispatch from another ref cannot replace a pending main deploy.
+# A re-run keeps its original commit, so redeploy by dispatching from main.
+concurrency:
+  group: push-deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy push gateways
+    # The release environment also allows v*.*.* tags, which would deploy an old Worker.
+    if: github.repository == 'supabitapp/supaterm' && github.ref == 'refs/heads/main'
+    runs-on: depot-ubuntu-24.04
+    timeout-minutes: 10
+    environment: release
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup Mise
+        uses: ./.github/actions/setup-mise
+        with:
+          cache: false
+      - name: Load hosting credentials
+        uses: ./.github/actions/load-release-secrets
+        with:
+          profile: cloudflare
+          service-account-token: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
+      - name: Deploy push-staging.supaterm.com
+        run: vp dlx wrangler@4.147.0 deploy --config apps/web/cloudflare/push/wrangler.json --env ""
+      - name: Deploy push.supaterm.com
+        run: vp dlx wrangler@4.147.0 deploy --config apps/web/cloudflare/push/wrangler.json --env production

@@ -166,7 +166,7 @@ The marketing site at `supaterm.com` is not part of a release. `marketing-deploy
 
 `app.supaterm.com` hosts no web client. Its Worker forwards prompt links and older pairing links to `supaterm://` and redirects every other path to `supaterm.com`; see [Remote access internals](../internals/remote.md#appsupatermcom-only-forwards-links). Stable releases redeploy it after the GitHub Release succeeds.
 
-`pkarr.supaterm.com` is not part of a release either. `pkarr-deploy.yml` deploys it from `main` on merge, and every installed desktop and mobile build looks up pairing words there, so a change has to keep answering clients that already shipped.
+`pkarr.supaterm.com` is not part of a release either. `pkarr-deploy.yml` deploys it from `main` on merge, and every installed desktop and mobile build looks up pairing words there, so a change has to keep answering clients that already shipped. The mobile push gateways at `push.supaterm.com` and `push-staging.supaterm.com` deploy the same way through `push-deploy.yml`; see [Mobile push gateway](push.md).
 
 The `cloudflare` fnox profile reads `CLOUDFLARE_API_TOKEN` from the `Supacode Next Cloudflare Hosting` item in the `Supaterm` vault. The token needs Workers Scripts edit access in the configured account, plus Workers Routes edit and Zone read access for `supaterm.com`. Deployment jobs use the `release` GitHub environment. Wrangler manages the custom domains and their certificates.
 
