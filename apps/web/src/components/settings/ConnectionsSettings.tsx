@@ -421,6 +421,7 @@ function ConnectionsSettingsContent({
   const [tailscaleServePortInput, setTailscaleServePortInput] = useState(
     String(DEFAULT_TAILSCALE_SERVE_PORT),
   );
+  const [tailscaleServePortInUse, setTailscaleServePortInUse] = useState<number | null>(null);
   const [pendingDesktopServerExposureMode, setPendingDesktopServerExposureMode] = useState<
     DesktopServerExposureState["mode"] | null
   >(null);
@@ -577,6 +578,11 @@ function ConnectionsSettingsContent({
     });
     if (settled._tag === "Failure") {
       const error = Cause.squash(settled.cause);
+      if (error instanceof Error && error.message.includes("DesktopTailscaleServePortInUseError")) {
+        setTailscaleServePortInUse(parsedTailscaleServePort);
+        setIsUpdatingTailscaleServe(false);
+        return;
+      }
       const message =
         error instanceof Error ? error.message : gt`Failed to configure Tailscale HTTPS.`;
       setDesktopServerExposureMutationError(message);
@@ -595,6 +601,7 @@ function ConnectionsSettingsContent({
     setTailscaleServePortInput(
       String(desktopServerExposureState?.tailscaleServePort ?? DEFAULT_TAILSCALE_SERVE_PORT),
     );
+    setTailscaleServePortInUse(null);
     setIsTailscaleServeSetupOpen(true);
   };
 
@@ -1758,6 +1765,10 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
                 {!isTailscaleServePortValid ? (
                   <p className="mt-2 text-xs text-destructive">
                     <T>Enter a port from 1 to 65535.</T>
+                  </p>
+                ) : tailscaleServePortInUse === parsedTailscaleServePort ? (
+                  <p className="mt-2 text-xs text-destructive">
+                    {gt`Port ${{ port: tailscaleServePortInUse }} on Tailscale already serves another app. Pick another HTTPS port, such as 8443.`}
                   </p>
                 ) : null}
                 <div className="rounded-md border border-border/70 bg-muted/20 px-3 py-2">

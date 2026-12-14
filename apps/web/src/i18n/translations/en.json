@@ -15715,6 +15715,11 @@
   "81c78109f4ae0e38": "Switch to Windows",
   "4e69251212dcfc96": "Disable WSL",
   "1669b1e51692bd59": "Switch distro",
+  "30985b0da41b7058": [
+    "Port ",
+    ["port"],
+    " on Tailscale already serves another app. Pick another HTTPS port, such as 8443."
+  ],
   "1164eadb66b5d232": "Pending MagicDNS endpoint",
   "4a28b56ab348075e": "Enable",
   "20c4328b8a2ecc7e": "No environment selected",

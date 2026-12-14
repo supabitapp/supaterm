@@ -2,6 +2,7 @@ import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import * as NodeHttpClient from "@effect/platform-node/NodeHttpClient";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as NetService from "@supaterm/shared/Net";
 import { ManagedPolicyFileError } from "@supaterm/shared/managedPolicyFile";
 import { assert, describe, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
@@ -109,6 +110,7 @@ function layer(input: {
     Layer.provideMerge(input.managedPolicyLayer ?? DesktopManagedPolicy.layerTest()),
     Layer.provideMerge(NodeFileSystem.layer),
     Layer.provideMerge(NodeHttpClient.layerUndici),
+    Layer.provideMerge(NetService.layer),
     Layer.provideMerge(input.spawnerLayer ?? layerMockSpawner()),
     Layer.provideMerge(layerNetwork),
     Layer.provideMerge(DesktopConfig.layerTest(env)),
@@ -348,6 +350,32 @@ describe("DesktopServerExposure", () => {
         assert.equal(persisted.tailscaleServeEnabled, true);
         assert.equal(persisted.tailscaleServePort, 8443);
       }),
+    ),
+  );
+
+  it.effect("refuses a Serve port another app holds before saving or relaunching", () =>
+    withHarness(
+      emptyNetworkInterfaces,
+      Effect.gen(function* () {
+        const serverExposure = yield* DesktopServerExposure.DesktopServerExposure;
+        const settings = yield* DesktopAppSettings.DesktopAppSettings;
+
+        yield* settings.load;
+        yield* serverExposure.configureFromSettings({ port: 4173 });
+
+        const error = yield* Effect.flip(
+          serverExposure.setTailscaleServeEnabled({ enabled: true }),
+        );
+        assert.equal(error._tag, "DesktopTailscaleServePortInUseError");
+        assert.equal(error.message.includes("443"), true);
+        assert.isFalse((yield* settings.get).tailscaleServeEnabled);
+      }),
+      {},
+      layerMockSpawner(
+        JSON.stringify({
+          Web: { "box.tail.ts.net:443": { Handlers: { "/": { Proxy: "http://10.0.0.9:3000" } } } },
+        }),
+      ),
     ),
   );
 

@@ -15935,6 +15935,11 @@
   "81c78109f4ae0e38": "Passer à Windows",
   "4e69251212dcfc96": "Désactiver WSL",
   "1669b1e51692bd59": "Changer de distribution",
+  "30985b0da41b7058": [
+    "Le port ",
+    ["port"],
+    " de Tailscale sert déjà une autre app. Choisis un autre port HTTPS, par exemple 8443."
+  ],
   "1164eadb66b5d232": "Point de terminaison MagicDNS en attente",
   "4a28b56ab348075e": "Activer",
   "20c4328b8a2ecc7e": "Aucun environnement sélectionné",
