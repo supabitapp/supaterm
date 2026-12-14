@@ -6325,8 +6325,34 @@
   "b33b2d8dd1439703": "Esta conexión no tiene permiso para gestionar las skills del proveedor.",
   "513da4c9528ceabe": "Ningún proveedor admite la instalación nativa de skills.",
   "d5595e3fc72408ca": ["No compatible: ", ["providers"], "."],
-  "715f10c75e69c6df": "Cuenta",
+  "a400c4040bb2a105": "Aprobación",
+  "84f46bbfb6d142e3": "Respuesta",
+  "81637e5d81ca080e": "Conectando",
+  "63765670d612e2c0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " agente activo"],
+        "other": [["count"], " agentes activos"]
+      }
+    ]
+  ],
+  "6d57d44e56da252c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " requiere atención"],
+        "other": [["count"], " requieren atención"]
+      }
+    ]
+  ],
+  "1d8d992f311ad550": "Actividad del agente",
+  "9a26c77caf8469e4": "No hay agentes activos",
   "018f9e5edf0f7b0a": ["Abre ", ["app"], " para actualizar"],
+  "222febaf80bd2401": "Desactualizado",
+  "715f10c75e69c6df": "Cuenta",
   "b41df0905d0e909e": "No se informó límite de sesión",
   "8860c743bf0b5088": "No se informó límite semanal",
   "ade298c5abfaf274": "Suscripción restante",
@@ -6686,10 +6712,10 @@
   "03860d65c4052ab5": "Comprobando qué máquinas ya están vinculadas…",
   "1c1929d5704758d3": "Entornos vinculados",
   "a491e89734f0d7b4": "Los vínculos son unidireccionales. Para añadir uno, menciona otra máquina con @ en un hilo y aprueba la solicitud.",
+  "20fbfc4bcd6c8d30": "Sin vínculos salientes",
+  "e0817800dcff657b": "Cargando entornos vinculados…",
   "0f3e0a572a88bb25": ["Vinculado desde ", ["environments"], "."],
   "6ae265d3fb660da8": "No se pudieron cargar los entornos vinculados",
-  "e0817800dcff657b": "Cargando entornos vinculados…",
-  "20fbfc4bcd6c8d30": "Sin vínculos salientes",
   "7c2c9cb4b937d487": ["Vínculos a ", ["environments"]],
   "0c2beb684fd0c722": [["label"], " no respondió"],
   "8e8484ee04af60dc": [
@@ -8756,16 +8782,6 @@
       }
     ]
   ],
-  "6d57d44e56da252c": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " requiere atención"],
-        "other": [["count"], " requieren atención"]
-      }
-    ]
-  ],
   "574f50e3062ab501": "Las comprobaciones requieren atención",
   "46c60b6d49263467": [
     [
@@ -8882,12 +8898,21 @@
   "479890264f91101c": "Quita parte del contexto del borrador de este hilo y vuelve a intentarlo.",
   "c0b63ef11f7acaf9": ["Preguntar sobre #", ["number"]],
   "dfc9f338565bb61e": "No se pudo abrir un hilo",
+  "13d7d30a54f4665a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " actualización de hilo"],
+        "other": [["count"], " actualizaciones de hilos"]
+      }
+    ]
+  ],
   "492e983fffbd2d95": "Notificaciones de hilos",
-  "a400c4040bb2a105": "Aprobación",
-  "84f46bbfb6d142e3": "Respuesta",
-  "81637e5d81ca080e": "Conectando",
-  "6b2f7deb47aa1b0f": "Estado de los agentes desactualizado",
   "628d91d89ebfa883": "Actividad en directo",
+  "f0d9638cc469215d": "A las",
+  "6b2f7deb47aa1b0f": "Estado de los agentes desactualizado",
+  "07905e209354c76f": "Actualizaciones de hilos",
   "80eea8bf570080ab": "Revisar",
   "9a726dafca1759f6": "Responder",
   "969c6dfdfacd5f51": "Requiere atención",
@@ -9313,9 +9338,7 @@
   "6c0a71b163b635a6": "Actividades en directo",
   "8550992440d452e9": "Actualizaciones en directo de los agentes",
   "a87c630366f35c42": "Actividad de agentes en curso",
-  "aa0d15d0c4ed047f": "Notificación de prueba enviada",
   "d27495513db5afd0": "Comprueba tu conexión y los permisos de notificaciones e inténtalo de nuevo.",
-  "1d8d992f311ad550": "Actividad del agente",
   "7bafea7c739075b3": "Notificaciones del dispositivo",
   "cfa1cdfcd262b448": "Muestra nombres de hilos, proyectos y modelos de todos los entornos vinculados.",
   "ca1793489ccf3ecf": "Disponible en las versiones preliminares y de producción",
@@ -9326,12 +9349,21 @@
   "a9cb4a56dffa1938": "Sigue los hilos activos con una notificación silenciosa en la pantalla de bloqueo.",
   "f07b54050aee0a7a": "Permite las actividades en directo en los ajustes del sistema.",
   "0e594dd07b7bf1d1": "Ajustes de actualizaciones en directo",
-  "caa9a6c08f0483d7": "Enviar notificación de prueba",
+  "93902ae6b146be33": "Entornos vinculados",
   "b63e345f2feb1710": "Conéctate a un entorno que admita notificaciones.",
-  "46ccb47f58947c8e": "Reintentar configuración",
+  "0d64b30585d970cc": "Las Actividades en vivo necesitan un Supaterm más reciente en este ordenador",
+  "b7631b0f450b0913": "Actividad en vivo conectada",
+  "dd3599868ea3537a": "Reconectando la actividad en vivo",
+  "7be489a9725252a1": "Actualiza Supaterm en este ordenador",
+  "5d91deb6e6c5cb88": "Listo",
+  "9dacf35334f61743": "Sin acceso a las notificaciones",
+  "aa0d15d0c4ed047f": "Notificación de prueba enviada",
   "8dc48edccacab7bd": "Enviada",
+  "07e1ec06abd2c4fd": "Enviar",
+  "46ccb47f58947c8e": "Reintentar configuración",
   "a3f3c101d6d9281a": ["Enviar notificación de prueba desde ", ["environment"]],
   "4e79f6e422717270": ["Reintentar la configuración de ", ["environment"]],
+  "9440a93941cd8f94": "Configurando",
   "e6a12b29a5c2e085": "Buscar paquetes",
   "5446e5374cd0f737": "Buscar licencias de código abierto",
   "4a80e125de9c47ab": "Borrar búsqueda de paquetes",
@@ -9891,6 +9923,7 @@
     ]
   ],
   "bbc2ccfdd524131e": ["Próxima ejecución el ", ["date"], " a las ", ["time"]],
+  "caa9a6c08f0483d7": "Enviar notificación de prueba",
   "f31a9409e10172ef": "servidores",
   "2dbf1c7e4745f022": "conexiones",
   "9689e15f797be904": "emparejar",
@@ -10611,7 +10644,6 @@
   "68cefbce5ffdea09": ["Abrir ", ["host"]],
   "3dc0cbed875782b8": "Valor",
   "7a107d22578ec4fd": ["Referencia de ", ["label"], " en ", ["source"]],
-  "07e1ec06abd2c4fd": "Enviar",
   "11635de46626cc0f": "Rechazar",
   "9039c7c7da082c7e": "No se puede traer de vuelta",
   "158f7ab67a6e5a1c": "No se pudo traer de vuelta el chat lateral",
@@ -10787,16 +10819,6 @@
   ],
   "571efb12978c1c17": ["Contexto compactado tras ", ["age"], " de inactividad"],
   "a2195e7a986c1341": "Pendiente",
-  "63765670d612e2c0": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " agente activo"],
-        "other": [["count"], " agentes activos"]
-      }
-    ]
-  ],
   "fb9c21fffbf9a7a4": ["Abrir agentes, ", ["agents"]],
   "da53e8b2e6b0f117": "Abre los subagentes de este turno",
   "c2cd1abeed1da46d": "Compactación del contexto",

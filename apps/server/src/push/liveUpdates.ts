@@ -12,7 +12,11 @@ import {
   compareActivity,
   isActivityResult,
 } from "@supaterm/shared/mobileActivity";
-import { activityResultRetentionMs, pushKeys } from "@supaterm/shared/mobilePush";
+import {
+  activityResultRetentionMs,
+  pushClientRevision,
+  pushKeys,
+} from "@supaterm/shared/mobilePush";
 import { turnItemUpdateCanEndBackgroundWork } from "@supaterm/shared/orchestrationV2PendingBackgroundWork";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
@@ -26,7 +30,6 @@ import { ProjectionStoreV2 } from "../orchestration-v2/ProjectionStore.ts";
 import {
   type Alert,
   type AlertItem,
-  currentClientRevision,
   type LiveRow,
   type LiveSnapshot,
   postAlert,
@@ -353,7 +356,7 @@ export const makeActivityTracker = Effect.fn("MobilePush.activityTracker")(funct
         const ids = new Set(items.map(({ id }) => id));
         const stillCurrent = () => Array.from(ids).some((id) => present.has(id));
         const alerts: Alert[] =
-          items.length > 1 && (registration.clientRevision ?? 1) >= currentClientRevision
+          items.length > 1 && (registration.clientRevision ?? 1) >= pushClientRevision
             ? [{ kind: "batch", items: items.map(({ item }) => item) }]
             : items.map(({ item }) => item);
         for (const alert of alerts) {

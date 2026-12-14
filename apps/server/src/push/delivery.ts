@@ -2,10 +2,7 @@
 import * as NodeCrypto from "node:crypto";
 import * as NodeZlib from "node:zlib";
 import type { ActivityStatus } from "@supaterm/shared/mobileActivity";
-import { pushGateways, type pushKeys } from "@supaterm/shared/mobilePush";
-
-/** Phones at this revision decode batch alerts, starting rows, row times and day-long waits. */
-export const currentClientRevision = 2;
+import { pushClientRevision, pushGateways, type pushKeys } from "@supaterm/shared/mobilePush";
 
 export type AlertKind = "completed" | "failed" | "approval" | "user_input";
 export interface AlertItem {
@@ -98,7 +95,7 @@ export function sealActivity(
   clientRevision = 1,
 ) {
   const now = Math.floor(revision / 1000);
-  const current = clientRevision >= currentClientRevision;
+  const current = clientRevision >= pushClientRevision;
   const attention = current && snapshot.kind === "update" && snapshot.waiting > 0;
   const expiresAt = attention
     ? now + attentionLifetime

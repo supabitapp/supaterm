@@ -36,6 +36,8 @@ internal class ActivityRow(val row: JSONObject, val metadata: JSONObject) {
   val status = row.getString("status")
   val title = row.getString("thread")
   val project = row.getString("project")
+  val at = row.optLong("at")
+  val run = row.optString("run")
   val label = metadata.optString("short_$status", metadata.optString(status))
   fun tint(dark: Boolean) = when (status) {
     "approval" -> if (dark) 0xfffcd34d else 0xffb45309
@@ -48,14 +50,14 @@ internal class ActivityRow(val row: JSONObject, val metadata: JSONObject) {
   val priority = when (status) {
     "approval", "user_input" -> 0
     "failed" -> 1
-    "working" -> 2
+    "working", "starting" -> 2
     else -> 3
   }
 }
 
 internal class ActivityCard(snapshots: List<ActivitySnapshot>) {
-  val rows = snapshots.sortedByDescending { it.revision }
-    .flatMap { it.rows }.sortedBy { it.priority }.take(5)
+  val rows = snapshots.flatMap { it.rows }
+    .sortedWith(compareBy<ActivityRow> { it.priority }.thenByDescending { it.at }).take(5)
   val hero = rows.first()
   val active = snapshots.sumOf { it.active }
   private val waiting = snapshots.sumOf { it.waiting }
@@ -141,7 +143,8 @@ internal fun Context.renderActivity(
     resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
       Configuration.UI_MODE_NIGHT_YES
   val body = card.body(dark)
-  val ongoing = card.active > 0
+  val promoted = Build.VERSION.SDK_INT >= 36 && manager.canPostPromotedNotifications()
+  val ongoing = card.active > 0 || promoted
   val builder = Notification.Builder(this, name)
     .setSmallIcon(android.R.drawable.stat_notify_chat)
     .setColor(hero.tint(dark)).setColorized(false)
@@ -160,7 +163,7 @@ internal fun Context.renderActivity(
         Notification.Action.Builder(null, hero.metadata.getString("dismiss"), dismiss).build()
       )
     }
-    if (Build.VERSION.SDK_INT >= 36 && manager.canPostPromotedNotifications()) {
+    if (promoted) {
       builder.setRequestPromotedOngoing(true).setShortCriticalText(hero.label.take(7))
     }
   }

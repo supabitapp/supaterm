@@ -1,4 +1,5 @@
-import { EnvironmentId } from "@supaterm/contracts";
+import { EnvironmentId, isListedThreadLineage, type ThreadId } from "@supaterm/contracts";
+import * as Option from "effect/Option";
 import { encodeBase64 } from "@supaterm/shared/relay/protocol";
 import { Atom } from "effect/reactivity";
 import * as Schema from "effect/Schema";
@@ -7,6 +8,7 @@ import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
 import { whenProtectedDataAvailable } from "../../lib/protectedData";
 import { appAtomRegistry } from "../../state/atom-registry";
+import { environmentShell } from "../../state/shell";
 
 const Grant = Schema.Struct({
   installation: Schema.String,
@@ -24,6 +26,8 @@ const Subscription = Schema.Union([
     tokenHash: Schema.String,
     renewedAt: Schema.Number,
     metadataVersion: Schema.optionalKey(Schema.Number),
+    labels: Schema.optionalKey(Schema.String),
+    alerts: Schema.optionalKey(Schema.Boolean),
     activityChannel: Schema.optionalKey(Schema.String),
   }),
   Schema.Struct({ phase: Schema.Literal("revoking"), ...Grant.fields, retiring }),
@@ -43,6 +47,7 @@ const Preferences = Schema.Struct({
   enabled: Schema.Boolean,
   onlyWhenNeeded: Schema.Boolean,
   live: Schema.optionalKey(Schema.Boolean),
+  alerts: Schema.optionalKey(Schema.Boolean),
 });
 export type PushPreferences = Required<typeof Preferences.Type>;
 const Document = Schema.Struct({
@@ -60,20 +65,32 @@ export const activePushHosts = Atom.make<ReadonlyMap<EnvironmentId, string>>(new
   Atom.keepAlive,
 );
 export const lastSend = Atom.family((_id: EnvironmentId) => Atom.make(0));
+export type LiveBinding = "idle" | "binding" | "bound" | "retrying";
+export const liveBinding = Atom.family((_id: EnvironmentId) => Atom.make<LiveBinding>("idle"));
 
-export function noteActivitySend(id: EnvironmentId) {
-  if (appAtomRegistry.get(pushPreferences)?.live && appAtomRegistry.get(activePushHosts).has(id)) {
-    appAtomRegistry.set(lastSend(id), Date.now());
-  }
+export function noteActivitySend(id: EnvironmentId, threadId: ThreadId) {
+  if (!appAtomRegistry.get(pushPreferences)?.live || !appAtomRegistry.get(activePushHosts).has(id))
+    return;
+  const shell = appAtomRegistry.get(environmentShell.stateValueAtom(id));
+  const thread =
+    shell.status === "live" && Option.isSome(shell.snapshot)
+      ? shell.snapshot.value.threads.find((candidate) => candidate.id === threadId)
+      : undefined;
+  if (thread && !isListedThreadLineage(thread.lineage)) return;
+  appAtomRegistry.set(lastSend(id), Date.now());
 }
 
 const defaults: typeof Preferences.Type = { enabled: false, onlyWhenNeeded: false };
 export const supportsLiveActivity = Platform.OS !== "android" || Platform.Version >= 26;
 
-function resolvePreferences({ preferences = defaults }: Document) {
+function resolvePreferences({ preferences = defaults }: Document): PushPreferences {
+  const live = preferences.enabled && supportsLiveActivity && preferences.live !== false;
+  const alerts = preferences.enabled && preferences.alerts !== false;
   return {
-    ...preferences,
-    live: preferences.enabled && supportsLiveActivity && preferences.live !== false,
+    onlyWhenNeeded: preferences.onlyWhenNeeded,
+    enabled: alerts || live,
+    alerts,
+    live,
   };
 }
 
@@ -83,7 +100,8 @@ function publish(doc: Document) {
   if (
     current?.enabled !== prefs.enabled ||
     current.onlyWhenNeeded !== prefs.onlyWhenNeeded ||
-    current.live !== prefs.live
+    current.live !== prefs.live ||
+    current.alerts !== prefs.alerts
   )
     appAtomRegistry.set(pushPreferences, prefs);
   appAtomRegistry.set(
@@ -120,9 +138,17 @@ async function persist(doc: Document) {
   publish(doc);
 }
 
-export function savePreferences(changes: Partial<PushPreferences>) {
+export type PreferenceChanges = Partial<
+  Pick<PushPreferences, "alerts" | "live" | "onlyWhenNeeded">
+>;
+
+export function savePreferences(changes: PreferenceChanges) {
   return transact(async (doc) => {
-    const preferences = { ...(doc.preferences ?? defaults), ...changes };
+    const merged = { ...resolvePreferences(doc), ...changes };
+    const preferences = {
+      ...merged,
+      enabled: merged.alerts || (supportsLiveActivity && merged.live),
+    };
     const subscriptions = preferences.enabled
       ? doc.subscriptions
       : doc.subscriptions.map(({ id, value }) => ({ id, value: revoking(value) }));

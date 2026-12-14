@@ -1,3 +1,4 @@
+import { noteActivitySend } from "../features/push/subscriptions";
 import { logDiagnostic } from "../lib/diagnosticLog";
 import type { VoiceTranscriptionDestination } from "@supaterm/contracts";
 
@@ -21,6 +22,7 @@ export async function flushThreadOutbox(): Promise<void> {
 
 export function enqueueThreadOutboxMessage(message: QueuedThreadMessage): Promise<void> {
   logDiagnostic("message.queued");
+  noteActivitySend(message.environmentId, message.threadId);
   return threadOutboxManager.enqueue(message).catch((error) => {
     logDiagnostic("storage.failed");
     throw error;

@@ -10,6 +10,9 @@ export const pushGateways = {
 
 export const activityResultRetentionMs = 15 * 60_000;
 
+/** Phones at this revision decode batch alerts, starting rows, row times and day-long waits. */
+export const pushClientRevision = 2;
+
 const utf8 = new TextEncoder();
 
 export function pushTokenHash(token: string) {

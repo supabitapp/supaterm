@@ -20,6 +20,7 @@ interface MobilePush extends NativeModule<PushEvents> {
   isConfigured(): boolean;
   saveKey(id: string, key: string, metadata: string): Promise<void>;
   forgetKey(id: string): Promise<void>;
+  clearAlerts(environmentId: string): Promise<void>;
 }
 
 export default requireOptionalNativeModule<MobilePush>("SupatermPush");

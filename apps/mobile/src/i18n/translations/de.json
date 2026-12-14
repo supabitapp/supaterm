@@ -6361,8 +6361,34 @@
   "b33b2d8dd1439703": "Diese Verbindung hat keine Berechtigung, Anbieter-Skills zu verwalten.",
   "513da4c9528ceabe": "Kein Anbieter unterstützt die native Installation von Skills.",
   "d5595e3fc72408ca": ["Nicht unterstützt: ", ["providers"], "."],
-  "715f10c75e69c6df": "Konto",
+  "a400c4040bb2a105": "Genehmigung",
+  "84f46bbfb6d142e3": "Eingabe",
+  "81637e5d81ca080e": "Verbindung wird hergestellt",
+  "63765670d612e2c0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " aktiver Agent"],
+        "other": [["count"], " aktive Agenten"]
+      }
+    ]
+  ],
+  "6d57d44e56da252c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " braucht Aufmerksamkeit"],
+        "other": [["count"], " brauchen Aufmerksamkeit"]
+      }
+    ]
+  ],
+  "1d8d992f311ad550": "Agentenaktivität",
+  "9a26c77caf8469e4": "Keine aktiven Agenten",
   "018f9e5edf0f7b0a": ["Öffne ", ["app"], " zum Aktualisieren"],
+  "222febaf80bd2401": "Veraltet",
+  "715f10c75e69c6df": "Konto",
   "b41df0905d0e909e": "Kein Sitzungslimit gemeldet",
   "8860c743bf0b5088": "Kein Wochenlimit gemeldet",
   "ade298c5abfaf274": "Verbleibendes Abonnement",
@@ -6724,10 +6750,10 @@
   "03860d65c4052ab5": "Es wird geprüft, welche Rechner bereits verknüpft sind…",
   "1c1929d5704758d3": "Verknüpfte Umgebungen",
   "a491e89734f0d7b4": "Verknüpfungen gelten nur in eine Richtung. Erwähne einen anderen Rechner mit @ in einem Thread und bestätige die Anfrage, um ihn zu verknüpfen.",
+  "20fbfc4bcd6c8d30": "Keine ausgehenden Verknüpfungen",
+  "e0817800dcff657b": "Verknüpfte Umgebungen werden geladen…",
   "0f3e0a572a88bb25": ["Verknüpft von ", ["environments"], "."],
   "6ae265d3fb660da8": "Verknüpfte Umgebungen konnten nicht geladen werden",
-  "e0817800dcff657b": "Verknüpfte Umgebungen werden geladen…",
-  "20fbfc4bcd6c8d30": "Keine ausgehenden Verknüpfungen",
   "7c2c9cb4b937d487": ["Verknüpft mit ", ["environments"]],
   "0c2beb684fd0c722": [["label"], " hat nicht geantwortet"],
   "8e8484ee04af60dc": [
@@ -8753,16 +8779,6 @@
       }
     ]
   ],
-  "6d57d44e56da252c": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " braucht Aufmerksamkeit"],
-        "other": [["count"], " brauchen Aufmerksamkeit"]
-      }
-    ]
-  ],
   "574f50e3062ab501": "Checks erfordern Aufmerksamkeit",
   "46c60b6d49263467": [
     [
@@ -8878,12 +8894,21 @@
   "479890264f91101c": "Entferne einen Teil des Kontexts aus dem Entwurf dieses Threads und versuch es dann erneut.",
   "c0b63ef11f7acaf9": ["Zu #", ["number"], " fragen"],
   "dfc9f338565bb61e": "Thread konnte nicht geöffnet werden",
+  "13d7d30a54f4665a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Thread-Update"],
+        "other": [["count"], " Thread-Updates"]
+      }
+    ]
+  ],
   "492e983fffbd2d95": "Thread-Benachrichtigungen",
-  "a400c4040bb2a105": "Genehmigung",
-  "84f46bbfb6d142e3": "Eingabe",
-  "81637e5d81ca080e": "Verbindung wird hergestellt",
-  "6b2f7deb47aa1b0f": "Agentenstatus veraltet",
   "628d91d89ebfa883": "Live-Aktivität",
+  "f0d9638cc469215d": "Stand",
+  "6b2f7deb47aa1b0f": "Agentenstatus veraltet",
+  "07905e209354c76f": "Thread-Updates",
   "80eea8bf570080ab": "Prüfen",
   "9a726dafca1759f6": "Antworten",
   "969c6dfdfacd5f51": "Aktion erforderlich",
@@ -9310,9 +9335,7 @@
   "6c0a71b163b635a6": "Live-Aktivitäten",
   "8550992440d452e9": "Live-Updates für Agenten",
   "a87c630366f35c42": "Laufende Agentenaktivität",
-  "aa0d15d0c4ed047f": "Testbenachrichtigung gesendet",
   "d27495513db5afd0": "Prüfe die Verbindung und die Berechtigungen für Benachrichtigungen und versuche es erneut.",
-  "1d8d992f311ad550": "Agentenaktivität",
   "7bafea7c739075b3": "Gerätemitteilungen",
   "cfa1cdfcd262b448": "Threadnamen, Projekte und Modelle aus allen gekoppelten Umgebungen anzeigen.",
   "ca1793489ccf3ecf": "In Vorschau- und Produktionsversionen verfügbar",
@@ -9323,12 +9346,21 @@
   "a9cb4a56dffa1938": "Verfolge aktive Threads in einer lautlosen Benachrichtigung auf dem Sperrbildschirm.",
   "f07b54050aee0a7a": "Erlaube Live-Aktivitäten in den Systemeinstellungen.",
   "0e594dd07b7bf1d1": "Einstellungen für Live-Updates",
-  "caa9a6c08f0483d7": "Testbenachrichtigung senden",
+  "93902ae6b146be33": "Gekoppelte Umgebungen",
   "b63e345f2feb1710": "Verbinde dich mit einer Umgebung, die Mitteilungen unterstützt.",
-  "46ccb47f58947c8e": "Einrichtung erneut versuchen",
+  "0d64b30585d970cc": "Live-Aktivitäten benötigen ein neueres Supaterm auf diesem Computer",
+  "b7631b0f450b0913": "Live-Aktivität verbunden",
+  "dd3599868ea3537a": "Live-Aktivität verbindet neu",
+  "7be489a9725252a1": "Aktualisiere Supaterm auf diesem Computer",
+  "5d91deb6e6c5cb88": "Bereit",
+  "9dacf35334f61743": "Kein Zugriff auf Benachrichtigungen",
+  "aa0d15d0c4ed047f": "Testbenachrichtigung gesendet",
   "8dc48edccacab7bd": "Gesendet",
+  "07e1ec06abd2c4fd": "Senden",
+  "46ccb47f58947c8e": "Einrichtung erneut versuchen",
   "a3f3c101d6d9281a": ["Testbenachrichtigung von ", ["environment"], " senden"],
   "4e79f6e422717270": ["Einrichtung für ", ["environment"], " erneut versuchen"],
+  "9440a93941cd8f94": "Wird eingerichtet",
   "e6a12b29a5c2e085": "Pakete suchen",
   "5446e5374cd0f737": "Open-Source-Lizenzen durchsuchen",
   "4a80e125de9c47ab": "Paketsuche leeren",
@@ -9893,6 +9925,7 @@
     ]
   ],
   "bbc2ccfdd524131e": ["Nächste Ausführung am ", ["date"], " um ", ["time"]],
+  "caa9a6c08f0483d7": "Testbenachrichtigung senden",
   "f31a9409e10172ef": "server",
   "2dbf1c7e4745f022": "verbindungen",
   "9689e15f797be904": "koppeln",
@@ -10618,7 +10651,6 @@
   "68cefbce5ffdea09": [["host"], " öffnen"],
   "3dc0cbed875782b8": "Wert",
   "7a107d22578ec4fd": ["Referenz für ", ["label"], " in ", ["source"]],
-  "07e1ec06abd2c4fd": "Senden",
   "11635de46626cc0f": "Ablehnen",
   "9039c7c7da082c7e": "Zurückholen ist nicht verfügbar",
   "158f7ab67a6e5a1c": "Der Nebenchat konnte nicht zurückgeholt werden",
@@ -10805,16 +10837,6 @@
   ],
   "571efb12978c1c17": ["Kontext nach ", ["age"], " Inaktivität komprimiert"],
   "a2195e7a986c1341": "Ausstehend",
-  "63765670d612e2c0": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " aktiver Agent"],
-        "other": [["count"], " aktive Agenten"]
-      }
-    ]
-  ],
   "fb9c21fffbf9a7a4": ["Agenten öffnen, ", ["agents"]],
   "da53e8b2e6b0f117": "Öffnet die Subagenten dieser Runde",
   "c2cd1abeed1da46d": "Kontextkomprimierung",

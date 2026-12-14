@@ -6229,8 +6229,34 @@
   "b33b2d8dd1439703": "This connection does not have permission to manage provider skills.",
   "513da4c9528ceabe": "No providers support native skill installation.",
   "d5595e3fc72408ca": ["Not supported: ", ["providers"], "."],
-  "715f10c75e69c6df": "Account",
+  "a400c4040bb2a105": "Approval",
+  "84f46bbfb6d142e3": "Input",
+  "81637e5d81ca080e": "Connecting",
+  "63765670d612e2c0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " active agent"],
+        "other": [["count"], " active agents"]
+      }
+    ]
+  ],
+  "6d57d44e56da252c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " needs attention"],
+        "other": [["count"], " need attention"]
+      }
+    ]
+  ],
+  "1d8d992f311ad550": "Agent activity",
+  "9a26c77caf8469e4": "No active agents",
   "018f9e5edf0f7b0a": ["Open ", ["app"], " to refresh"],
+  "222febaf80bd2401": "Out of date",
+  "715f10c75e69c6df": "Account",
   "b41df0905d0e909e": "No session limit reported",
   "8860c743bf0b5088": "No weekly limit reported",
   "ade298c5abfaf274": "Subscription remaining",
@@ -6589,10 +6615,10 @@
   "03860d65c4052ab5": "Checking which machines are already linked…",
   "1c1929d5704758d3": "Linked environments",
   "a491e89734f0d7b4": "Links go one way. To add a link, @mention another machine in a thread and approve the request.",
+  "20fbfc4bcd6c8d30": "No outgoing links",
+  "e0817800dcff657b": "Loading linked environments…",
   "0f3e0a572a88bb25": ["Linked from ", ["environments"], "."],
   "6ae265d3fb660da8": "Could not load linked environments",
-  "e0817800dcff657b": "Loading linked environments…",
-  "20fbfc4bcd6c8d30": "No outgoing links",
   "7c2c9cb4b937d487": ["Links to ", ["environments"]],
   "0c2beb684fd0c722": [["label"], " did not answer"],
   "8e8484ee04af60dc": [
@@ -8657,16 +8683,6 @@
       }
     ]
   ],
-  "6d57d44e56da252c": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " needs attention"],
-        "other": [["count"], " need attention"]
-      }
-    ]
-  ],
   "574f50e3062ab501": "Checks need attention",
   "46c60b6d49263467": [
     [
@@ -8783,12 +8799,21 @@
   "479890264f91101c": "Remove some context from this thread's draft, then try again.",
   "c0b63ef11f7acaf9": ["Ask about #", ["number"]],
   "dfc9f338565bb61e": "Couldn't open a thread",
+  "13d7d30a54f4665a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread update"],
+        "other": [["count"], " thread updates"]
+      }
+    ]
+  ],
   "492e983fffbd2d95": "Thread notifications",
-  "a400c4040bb2a105": "Approval",
-  "84f46bbfb6d142e3": "Input",
-  "81637e5d81ca080e": "Connecting",
-  "6b2f7deb47aa1b0f": "Agent status out of date",
   "628d91d89ebfa883": "Live activity",
+  "f0d9638cc469215d": "As of",
+  "6b2f7deb47aa1b0f": "Agent status out of date",
+  "07905e209354c76f": "Thread updates",
   "80eea8bf570080ab": "Review",
   "9a726dafca1759f6": "Reply",
   "969c6dfdfacd5f51": "Needs attention",
@@ -9202,9 +9227,7 @@
   "6c0a71b163b635a6": "Live Activities",
   "8550992440d452e9": "Agent Live Updates",
   "a87c630366f35c42": "Ongoing agent activity",
-  "aa0d15d0c4ed047f": "Test notification sent",
   "d27495513db5afd0": "Check your connection and notification permissions, then try again.",
-  "1d8d992f311ad550": "Agent activity",
   "7bafea7c739075b3": "Device notifications",
   "cfa1cdfcd262b448": "Show thread names, projects and models from all paired environments.",
   "ca1793489ccf3ecf": "Available in preview and production builds",
@@ -9215,12 +9238,21 @@
   "a9cb4a56dffa1938": "Follow active threads in a silent notification on your lock screen.",
   "f07b54050aee0a7a": "Allow live activity in system settings.",
   "0e594dd07b7bf1d1": "Live Update settings",
-  "caa9a6c08f0483d7": "Send test notification",
+  "93902ae6b146be33": "Paired environments",
   "b63e345f2feb1710": "Connect to an environment that supports notifications.",
-  "46ccb47f58947c8e": "Retry setup",
+  "0d64b30585d970cc": "Live Activities need a newer Supaterm on this computer",
+  "b7631b0f450b0913": "Live Activity connected",
+  "dd3599868ea3537a": "Live Activity reconnecting",
+  "7be489a9725252a1": "Update Supaterm on this computer",
+  "5d91deb6e6c5cb88": "Ready",
+  "9dacf35334f61743": "No notification access",
+  "aa0d15d0c4ed047f": "Test notification sent",
   "8dc48edccacab7bd": "Sent",
+  "07e1ec06abd2c4fd": "Send",
+  "46ccb47f58947c8e": "Retry setup",
   "a3f3c101d6d9281a": ["Send test notification from ", ["environment"]],
   "4e79f6e422717270": ["Retry setup for ", ["environment"]],
+  "9440a93941cd8f94": "Setting up",
   "e6a12b29a5c2e085": "Search packages",
   "5446e5374cd0f737": "Search open-source licenses",
   "4a80e125de9c47ab": "Clear package search",
@@ -9774,6 +9806,7 @@
     ]
   ],
   "bbc2ccfdd524131e": ["Next run ", ["date"], " at ", ["time"]],
+  "caa9a6c08f0483d7": "Send test notification",
   "f31a9409e10172ef": "servers",
   "2dbf1c7e4745f022": "connections",
   "9689e15f797be904": "pair",
@@ -10486,7 +10519,6 @@
   "68cefbce5ffdea09": ["Open ", ["host"]],
   "3dc0cbed875782b8": "Value",
   "7a107d22578ec4fd": [["label"], " reference in ", ["source"]],
-  "07e1ec06abd2c4fd": "Send",
   "11635de46626cc0f": "Decline",
   "9039c7c7da082c7e": "Bring back is unavailable",
   "158f7ab67a6e5a1c": "Could not bring back the side chat",
@@ -10662,16 +10694,6 @@
   ],
   "571efb12978c1c17": ["Context compacted after ", ["age"], " idle"],
   "a2195e7a986c1341": "Pending",
-  "63765670d612e2c0": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " active agent"],
-        "other": [["count"], " active agents"]
-      }
-    ]
-  ],
   "fb9c21fffbf9a7a4": ["Open agents, ", ["agents"]],
   "da53e8b2e6b0f117": "Opens this turn's subagents",
   "c2cd1abeed1da46d": "Context compaction",

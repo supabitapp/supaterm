@@ -20,6 +20,7 @@ struct PushRow: Decodable {
   let thread: String
   let project: String
   let status: String
+  let age: Int?
 
   init(from decoder: Decoder) throws {
     var fields = try decoder.unkeyedContainer()
@@ -27,13 +28,30 @@ struct PushRow: Decodable {
     thread = try fields.decode(String.self)
     project = try fields.decode(String.self)
     status = try fields.decode(String.self)
+    age = fields.isAtEnd ? nil : try fields.decode(Int.self)
+  }
+}
+
+struct PushItem: Decodable {
+  let kind: String
+  let threadId: String
+  let thread: String
+
+  init(from decoder: Decoder) throws {
+    var fields = try decoder.unkeyedContainer()
+    kind = try fields.decode(String.self)
+    threadId = try fields.decode(String.self)
+    thread = try fields.decode(String.self)
   }
 }
 
 struct PushAlert: Decodable {
   let rows: [PushRow]?
+  let items: [PushItem]?
   let version: Int
   let expiresAt: Int
+  let at: Int?
+  let count: Int?
   let kind: String
   let threadId: String?
   let project: String?
@@ -132,7 +150,7 @@ struct PushEnvelope {
         return alert.kind == "update" && alert.expiresAt > Int(Date().timeIntervalSince1970) &&
           alert.rows?.isEmpty == false && validCount(alert.working) && validCount(alert.waiting)
       case .display: return alert.expiresAt > Int(Date().timeIntervalSince1970) && Purpose.tap.accepts(alert)
-      case .tap: return ["completed", "failed", "approval", "user_input", "test"].contains(alert.kind)
+      case .tap: return ["completed", "failed", "approval", "user_input", "test", "batch"].contains(alert.kind)
       }
     }
   }

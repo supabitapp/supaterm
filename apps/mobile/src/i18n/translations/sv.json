@@ -6290,8 +6290,34 @@
   "b33b2d8dd1439703": "Den här anslutningen har inte behörighet att hantera leverantörens färdigheter.",
   "513da4c9528ceabe": "Ingen leverantör stöder inbyggd installation av färdigheter.",
   "d5595e3fc72408ca": ["Stöds inte: ", ["providers"], "."],
-  "715f10c75e69c6df": "Konto",
+  "a400c4040bb2a105": "Godkännande",
+  "84f46bbfb6d142e3": "Indata",
+  "81637e5d81ca080e": "Ansluter",
+  "63765670d612e2c0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " aktiv agent"],
+        "other": [["count"], " aktiva agenter"]
+      }
+    ]
+  ],
+  "6d57d44e56da252c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " behöver uppmärksamhet"],
+        "other": [["count"], " behöver uppmärksamhet"]
+      }
+    ]
+  ],
+  "1d8d992f311ad550": "Agentaktivitet",
+  "9a26c77caf8469e4": "Inga aktiva agenter",
   "018f9e5edf0f7b0a": ["Öppna ", ["app"], " för att uppdatera"],
+  "222febaf80bd2401": "Inaktuell",
+  "715f10c75e69c6df": "Konto",
   "b41df0905d0e909e": "Ingen sessionsgräns rapporterades",
   "8860c743bf0b5088": "Ingen veckogräns rapporterades",
   "ade298c5abfaf274": "Kvar av prenumerationen",
@@ -6654,10 +6680,10 @@
   "03860d65c4052ab5": "Kontrollerar vilka datorer som redan är länkade…",
   "1c1929d5704758d3": "Länkade miljöer",
   "a491e89734f0d7b4": "Länkar fungerar bara åt ett håll. Lägg till en länk genom att nämna en annan dator med @ i en tråd och godkänna begäran.",
+  "20fbfc4bcd6c8d30": "Inga utgående länkar",
+  "e0817800dcff657b": "Läser in länkade miljöer…",
   "0f3e0a572a88bb25": ["Länkad från ", ["environments"], "."],
   "6ae265d3fb660da8": "Kunde inte läsa in länkade miljöer",
-  "e0817800dcff657b": "Läser in länkade miljöer…",
-  "20fbfc4bcd6c8d30": "Inga utgående länkar",
   "7c2c9cb4b937d487": ["Länkar till ", ["environments"]],
   "0c2beb684fd0c722": [["label"], " svarade inte"],
   "8e8484ee04af60dc": [
@@ -8691,16 +8717,6 @@
       }
     ]
   ],
-  "6d57d44e56da252c": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " behöver uppmärksamhet"],
-        "other": [["count"], " behöver uppmärksamhet"]
-      }
-    ]
-  ],
   "574f50e3062ab501": "Kontroller behöver åtgärdas",
   "46c60b6d49263467": [
     [
@@ -8817,12 +8833,21 @@
   "479890264f91101c": "Ta bort viss kontext från trådens utkast och försök sedan igen.",
   "c0b63ef11f7acaf9": ["Fråga om #", ["number"]],
   "dfc9f338565bb61e": "Kunde inte öppna en tråd",
+  "13d7d30a54f4665a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " tråduppdatering"],
+        "other": [["count"], " tråduppdateringar"]
+      }
+    ]
+  ],
   "492e983fffbd2d95": "Trådaviseringar",
-  "a400c4040bb2a105": "Godkännande",
-  "84f46bbfb6d142e3": "Indata",
-  "81637e5d81ca080e": "Ansluter",
-  "6b2f7deb47aa1b0f": "Agentstatusen är inaktuell",
   "628d91d89ebfa883": "Liveaktivitet",
+  "f0d9638cc469215d": "Per",
+  "6b2f7deb47aa1b0f": "Agentstatusen är inaktuell",
+  "07905e209354c76f": "Tråduppdateringar",
   "80eea8bf570080ab": "Granska",
   "9a726dafca1759f6": "Svara",
   "969c6dfdfacd5f51": "Kräver åtgärd",
@@ -9244,9 +9269,7 @@
   "6c0a71b163b635a6": "Liveaktiviteter",
   "8550992440d452e9": "Liveuppdateringar för agenter",
   "a87c630366f35c42": "Pågående agentaktivitet",
-  "aa0d15d0c4ed047f": "Testavisering skickad",
   "d27495513db5afd0": "Kontrollera anslutningen och aviseringsbehörigheterna och försök igen.",
-  "1d8d992f311ad550": "Agentaktivitet",
   "7bafea7c739075b3": "Enhetsnotiser",
   "cfa1cdfcd262b448": "Visa trådnamn, projekt och modeller från alla parkopplade miljöer.",
   "ca1793489ccf3ecf": "Tillgängligt i förhandsversioner och produktionsversioner",
@@ -9257,12 +9280,21 @@
   "a9cb4a56dffa1938": "Följ aktiva trådar i en tyst avisering på låsskärmen.",
   "f07b54050aee0a7a": "Tillåt liveaktiviteter i systeminställningarna.",
   "0e594dd07b7bf1d1": "Inställningar för liveuppdateringar",
-  "caa9a6c08f0483d7": "Skicka testavisering",
+  "93902ae6b146be33": "Parkopplade miljöer",
   "b63e345f2feb1710": "Anslut till en miljö som stöder notiser.",
-  "46ccb47f58947c8e": "Försök konfigurera igen",
+  "0d64b30585d970cc": "Live-aktiviteter kräver en nyare Supaterm på den här datorn",
+  "b7631b0f450b0913": "Live-aktivitet ansluten",
+  "dd3599868ea3537a": "Live-aktiviteten återansluter",
+  "7be489a9725252a1": "Uppdatera Supaterm på den här datorn",
+  "5d91deb6e6c5cb88": "Redo",
+  "9dacf35334f61743": "Ingen åtkomst till aviseringar",
+  "aa0d15d0c4ed047f": "Testavisering skickad",
   "8dc48edccacab7bd": "Skickad",
+  "07e1ec06abd2c4fd": "Skicka",
+  "46ccb47f58947c8e": "Försök konfigurera igen",
   "a3f3c101d6d9281a": ["Skicka testavisering från ", ["environment"]],
   "4e79f6e422717270": ["Försök konfigurera ", ["environment"], " igen"],
+  "9440a93941cd8f94": "Konfigureras",
   "e6a12b29a5c2e085": "Sök paket",
   "5446e5374cd0f737": "Sök licenser för öppen källkod",
   "4a80e125de9c47ab": "Rensa paketsökningen",
@@ -9822,6 +9854,7 @@
     ]
   ],
   "bbc2ccfdd524131e": ["Nästa körning ", ["date"], " kl. ", ["time"]],
+  "caa9a6c08f0483d7": "Skicka testavisering",
   "f31a9409e10172ef": "servrar",
   "2dbf1c7e4745f022": "anslutningar",
   "9689e15f797be904": "parkoppla",
@@ -10539,7 +10572,6 @@
   "68cefbce5ffdea09": ["Öppna ", ["host"]],
   "3dc0cbed875782b8": "Värde",
   "7a107d22578ec4fd": ["Referens för ", ["label"], " i ", ["source"]],
-  "07e1ec06abd2c4fd": "Skicka",
   "11635de46626cc0f": "Avböj",
   "9039c7c7da082c7e": "Det går inte att ta tillbaka",
   "158f7ab67a6e5a1c": "Kunde inte ta tillbaka sidochatten",
@@ -10715,16 +10747,6 @@
   ],
   "571efb12978c1c17": ["Kontexten komprimerades efter ", ["age"], " inaktivitet"],
   "a2195e7a986c1341": "Väntar",
-  "63765670d612e2c0": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " aktiv agent"],
-        "other": [["count"], " aktiva agenter"]
-      }
-    ]
-  ],
   "fb9c21fffbf9a7a4": ["Öppna agenter, ", ["agents"]],
   "da53e8b2e6b0f117": "Öppnar omgångens subagenter",
   "c2cd1abeed1da46d": "Kontextkomprimering",

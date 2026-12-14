@@ -76,13 +76,16 @@ class SupatermPushModule : Module() {
         .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
         .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build()
       keyStore().setEntry("push.$id", KeyStore.SecretKeyEntry(key), protection)
-      check(
-        requireNotNull(appContext.reactContext).pushPrefs().edit().putString(id, metadata).commit()
-      )
+      val context = requireNotNull(appContext.reactContext)
+      check(context.pushPrefs().edit().putString(id, metadata).commit())
+      synchronized(ActivityDismissed::class.java) { context.refreshActivity() }
     }
 
     AsyncFunction("setActivity") { id: String, channel: String? ->
       requireNotNull(appContext.reactContext).setActivityChannel(id, channel)
+    }
+    AsyncFunction("clearAlerts") { environment: String ->
+      requireNotNull(appContext.reactContext).clearAlerts(environment)
     }
     AsyncFunction("forgetKey") { id: String ->
       requireNotNull(appContext.reactContext).setActivityChannel(id, null)

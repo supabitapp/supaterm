@@ -24,10 +24,12 @@ import {
 import { eligiblePushHosts } from "../push/PushCoordinator";
 import {
   activePushHosts,
+  liveBinding,
   pushPreferences,
   supportsLiveActivity,
-  type PushPreferences,
+  type PreferenceChanges,
 } from "../push/subscriptions";
+import { environmentPresentations } from "../../state/presentation";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
 import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
@@ -36,7 +38,7 @@ export function SettingsNotificationsRouteScreen() {
   const gt = useGT();
   const insets = useSafeAreaInsets();
   const preferences = useAtomValue(pushPreferences);
-  const [pending, setPending] = useState<Partial<PushPreferences> | null>(null);
+  const [pending, setPending] = useState<PreferenceChanges | null>(null);
   const [feedback, setFeedback] = useState<string>();
   const [blocked, setBlocked] = useState(false);
   const [liveBlocked, setLiveBlocked] = useState(false);
@@ -48,6 +50,7 @@ export function SettingsNotificationsRouteScreen() {
       ? gt`Agent Live Updates`
       : gt`Ongoing agent activity`;
   const enabled = preferences?.enabled === true;
+  const alerts = preferences?.alerts === true;
   const values = { ...preferences, ...pending };
   const disabled = !gateway || !preferences || pending !== null;
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- permissions can change in system settings while this screen is open
@@ -82,7 +85,7 @@ export function SettingsNotificationsRouteScreen() {
     };
   }, [enabled, blocked]);
 
-  async function run(task: () => Promise<unknown>, changes: Partial<PushPreferences> = {}) {
+  async function run(task: () => Promise<unknown>, changes: PreferenceChanges = {}) {
     setPending(changes);
     setFeedback(undefined);
     try {
@@ -92,15 +95,19 @@ export function SettingsNotificationsRouteScreen() {
     }
     setPending(null);
   }
-  const save = (changes: Partial<PushPreferences>) =>
+  const save = (changes: PreferenceChanges) =>
     run(async () => {
-      if (changes.enabled) {
+      if (changes.alerts || (changes.live && !ios)) {
         const granted = await notificationsAllowed("request");
         setBlocked(!granted);
         if (!granted) return;
       }
+      if (changes.live && ios && native && !(await native.activitiesAllowed())) {
+        setLiveBlocked(true);
+        return;
+      }
       await setPushPreferences(changes);
-      if (changes.enabled === false) setBlocked(false);
+      if (changes.alerts === false) setBlocked(false);
     }, changes);
   const liveSettings = () =>
     native?.openLiveUpdateSettings().catch(() => Linking.openSettings()) ?? Linking.openSettings();
@@ -123,8 +130,8 @@ export function SettingsNotificationsRouteScreen() {
                 : gt`Available in preview and production builds`
             }
             disabled={disabled}
-            value={values.enabled === true}
-            onValueChange={(enabled) => void save({ enabled })}
+            value={values.alerts === true}
+            onValueChange={(value) => void save({ alerts: value })}
           />
           {blocked ? (
             <ListActionRow
@@ -138,7 +145,7 @@ export function SettingsNotificationsRouteScreen() {
             icon="person.badge.clock"
             label={gt`Only when a thread needs you`}
             subtitle={gt`Approvals, questions and failures. Finished turns stay quiet.`}
-            disabled={disabled || !enabled || blocked}
+            disabled={disabled || !alerts || blocked}
             value={values.onlyWhenNeeded === true}
             onValueChange={(value) => void save({ onlyWhenNeeded: value })}
           />
@@ -151,12 +158,12 @@ export function SettingsNotificationsRouteScreen() {
                   ? gt`Show thread details on the Lock Screen and Dynamic Island. Start a run here or open the app while it’s running.`
                   : gt`Follow active threads in a silent notification on your lock screen.`
               }
-              disabled={disabled || !enabled || blocked || (liveBlocked && !preferences?.live)}
-              value={values.enabled === true && values.live === true}
+              disabled={disabled || (!ios && blocked) || (liveBlocked && !preferences?.live)}
+              value={values.live === true}
               onValueChange={(live) => void save({ live })}
             />
           ) : null}
-          {enabled && !blocked && liveBlocked ? (
+          {(enabled || ios) && liveBlocked ? (
             <ListActionRow
               label={gt`Open settings`}
               description={gt`Allow live activity in system settings.`}
@@ -172,13 +179,13 @@ export function SettingsNotificationsRouteScreen() {
           ) : null}
         </SettingsSection>
         {feedback ? <ListRowLayout label={feedback} /> : null}
-        {enabled && !blocked ? <TestNotifications disabled={disabled} /> : null}
+        {enabled ? <PairedEnvironments disabled={disabled} alerts={alerts && !blocked} /> : null}
       </ScreenScrollView>
     </SettingsScreen>
   );
 }
 
-function TestNotifications({ disabled }: { disabled: boolean }) {
+function PairedEnvironments({ disabled, alerts }: { disabled: boolean; alerts: boolean }) {
   const gt = useGT();
   const hosts = useAtomValue(workspaceConnections.environmentsAtom).filter(
     (host) => host.isEnabled,
@@ -192,7 +199,7 @@ function TestNotifications({ disabled }: { disabled: boolean }) {
   );
   return (
     <SettingsSection
-      title={gt`Send test notification`}
+      title={gt`Paired environments`}
       footer={
         eligible.length === 0
           ? gt`Connect to an environment that supports notifications.`
@@ -204,7 +211,12 @@ function TestNotifications({ disabled }: { disabled: boolean }) {
         return (
           <Fragment key={host.environmentId}>
             {index > 0 ? <ListRowSeparator hasLeading /> : null}
-            <NotificationTestRow key={action} host={host} disabled={disabled} action={action} />
+            <NotificationTestRow
+              key={action}
+              host={host}
+              disabled={disabled}
+              action={action === "test" && !alerts ? "ready" : action}
+            />
           </Fragment>
         );
       })}
@@ -218,23 +230,47 @@ function NotificationTestRow({
   disabled,
 }: {
   host: EnvironmentConnectionSummary;
-  action: "test" | "setup" | null;
+  action: "test" | "setup" | "ready" | null;
   disabled: boolean;
 }) {
   const gt = useGT();
   const { environmentId, environmentLabel } = host;
   const [status, setStatus] = useState<"idle" | "sending" | "sent" | "failed">("idle");
-  const machine = useAtomValue(
-    serverEnvironment.configValueAtom(environmentId),
-    resolveEnvironmentMachineKind,
+  const config = useAtomValue(serverEnvironment.configValueAtom(environmentId));
+  const machine = resolveEnvironmentMachineKind(config);
+  const outdated = useAtomValue(
+    environmentPresentations.presentationAtom(environmentId),
+    (presentation) => presentation?.entry.serverUpdateRequired === true,
   );
+  const live = useAtomValue(pushPreferences)?.live === true;
+  const binding = useAtomValue(liveBinding(environmentId));
   const icon = ENVIRONMENT_MACHINE_SYMBOLS[machine];
-  if (!action) {
+  const liveSupported =
+    config?.mobilePushActivity === true &&
+    (Platform.OS !== "ios" || config.mobilePushActivityFormat === "grouped-v2");
+  const liveDetail = !live
+    ? undefined
+    : !liveSupported
+      ? gt`Live Activities need a newer Supaterm on this computer`
+      : binding === "bound"
+        ? gt`Live Activity connected`
+        : binding === "retrying"
+          ? gt`Live Activity reconnecting`
+          : undefined;
+  if (!action || action === "ready") {
     return (
       <ListRowLayout
         icon={icon}
         label={environmentLabel}
-        detail={host.connectionState !== "connected" ? gt`Not connected` : gt`Unavailable`}
+        detail={
+          host.connectionState !== "connected"
+            ? gt`Not connected`
+            : outdated || config?.mobilePush !== true
+              ? gt`Update Supaterm on this computer`
+              : action === "ready"
+                ? (liveDetail ?? gt`Ready`)
+                : gt`No notification access`
+        }
       />
     );
   }
@@ -273,7 +309,7 @@ function NotificationTestRow({
       }
       accessibilityValue={sent ? { text: sent } : undefined}
       actionLabel={actionLabel}
-      description={status === "failed" ? error : undefined}
+      description={status === "failed" ? error : enrolled ? liveDetail : gt`Setting up`}
       disabled={disabled}
       loading={status === "sending"}
       onPress={() => void send()}

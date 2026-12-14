@@ -4,24 +4,28 @@ import type { EnvironmentId } from "@supaterm/contracts";
 import { activityResultRetentionMs } from "@supaterm/shared/mobilePush";
 import native from "@supaterm/mobile-push";
 import * as Notifications from "expo-notifications";
-import { useEffect } from "react";
+import { useLocale } from "gt-react-native";
+import { useEffect, useState } from "react";
 import { AppState, Platform } from "react-native";
 import { environmentCatalog } from "../../connection/catalog";
 import { logDiagnostic } from "../../lib/diagnosticLog";
 import { appAtomRegistry } from "../../state/atom-registry";
-import { activePushHosts, pushPreferences, lastSend } from "./subscriptions";
+import { activePushHosts, pushPreferences, lastSend, liveBinding } from "./subscriptions";
 import { environmentPresentations } from "../../state/presentation";
 import { activityRows, isActivityResult } from "@supaterm/shared/mobileActivity";
 import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 import { environmentShell } from "../../state/shell";
 import { serverEnvironment } from "../../state/server";
 import { workspaceConnections } from "../../state/workspace";
 import {
+  type ActivityIntent,
+  GatewayRefused,
   gateway,
   pushCommand,
   refreshPush,
   refreshActivity,
-  primeActivity,
+  repairPush,
   retireSubscriptions,
   listenForTokenRotation,
 } from "./mobilePush";
@@ -110,55 +114,72 @@ const hasWork = Atom.family((id: EnvironmentId) =>
   }),
 );
 
-function LiveActivity({ id, keyId }: { id: EnvironmentId; keyId: string }) {
+const armedMs = 90_000;
+const isGatewayRefusal = Schema.is(GatewayRefused);
+const retryMs = 15_000;
+
+function LiveActivity({ id }: { id: EnvironmentId }) {
   const working = useAtomValue(hasWork(id));
-  const sent = useAtomValue(lastSend(id), (at) => (working ? 0 : at));
+  const sent = useAtomValue(lastSend(id));
+  const [lapsed, setLapsed] = useState(0);
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- a Send keeps the card wanted for a fixed window of wall time
+  useEffect(() => {
+    const timer = setTimeout(() => setLapsed(sent), Math.max(0, sent + armedMs - Date.now()));
+    return () => clearTimeout(timer);
+  }, [sent]);
+  const wanted = working === true || (sent > 0 && lapsed !== sent);
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- bind a rotating OS activity token to the connected environment
   useEffect(() => {
     let current = true;
-    if (!working) {
-      if (sent && Date.now() - sent < 5000) {
-        void primeActivity(id, keyId).catch(() => logDiagnostic("push.activity"));
-      }
+    const status = liveBinding(id);
+    if (!wanted) {
+      appAtomRegistry.set(status, "idle");
       if (working === null) return;
       const idle = setTimeout(() => {
-        void refreshActivity(id, false, () => current).catch(() => logDiagnostic("push.activity"));
+        void refreshActivity(id, "release", () => current).catch(() =>
+          logDiagnostic("push.activity"),
+        );
       }, activityResultRetentionMs + 15_000);
       return () => {
         current = false;
         clearTimeout(idle);
       };
     }
-    let latest: ReturnType<typeof refreshActivity> | undefined;
-    let retrySpent = false;
+    let latest: Promise<unknown> | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const sync = () => {
+    let repaired = false;
+    const sync = (intent: ActivityIntent) => {
       clearTimeout(timer);
-      const attempt = refreshActivity(id, true, () => current);
+      appAtomRegistry.set(status, "binding");
+      const attempt = refreshActivity(id, intent, () => current);
       latest = attempt;
       void attempt.then(
         (result) => {
-          if (attempt === latest && result === "bound") retrySpent = false;
+          if (attempt !== latest || !current) return;
+          appAtomRegistry.set(status, result === "bound" ? "bound" : "retrying");
+          if (result !== "bound") timer = setTimeout(() => sync("follow"), retryMs);
         },
-        () => {
+        async (cause: unknown) => {
           logDiagnostic("push.activity");
-          if (attempt !== latest || retrySpent) return;
-          timer = setTimeout(() => {
-            retrySpent = true;
-            sync();
-          }, 15_000);
+          if (attempt !== latest || !current) return;
+          appAtomRegistry.set(status, "retrying");
+          if (isGatewayRefusal(cause) && cause.status === 403 && !repaired) {
+            repaired = true;
+            await repairPush(id).catch(() => logDiagnostic("push.enrollment"));
+          }
+          if (current) timer = setTimeout(() => sync("follow"), retryMs);
         },
       );
     };
-    sync();
+    sync(Date.now() - sent < 5_000 ? "arm" : "follow");
     const app = AppState.addEventListener("change", (state) => {
-      if (state === "active") {
-        retrySpent = false;
-        sync();
-      }
+      if (state === "active") sync("follow");
+      else clearTimeout(timer);
     });
     const listener =
-      Platform.OS === "ios" ? native?.addListener("onActivityToken", sync) : undefined;
+      Platform.OS === "ios"
+        ? native?.addListener("onActivityToken", () => sync("follow"))
+        : undefined;
     return () => {
       current = false;
       latest = undefined;
@@ -166,12 +187,13 @@ function LiveActivity({ id, keyId }: { id: EnvironmentId; keyId: string }) {
       app.remove();
       listener?.remove();
     };
-  }, [id, working, keyId, sent]);
+  }, [id, wanted, working, sent]);
   return null;
 }
 
 function RefreshRegistration({ id }: { id: EnvironmentId }) {
   const preferences = useAtomValue(pushPreferences);
+  const locale = useLocale();
   const supported = useAtomValue(
     serverEnvironment.configValueAtom(id),
     (config) =>
@@ -179,9 +201,9 @@ function RefreshRegistration({ id }: { id: EnvironmentId }) {
       (Platform.OS !== "ios" || config.mobilePushActivityFormat === "grouped-v2"),
   );
   const keyId = useAtomValue(activePushHosts, (hosts) => hosts.get(id));
-  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- apply device preferences to each newly connected host
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- apply device preferences and labels to each newly connected host
   useEffect(() => {
-    if (!preferences?.enabled) return;
+    if (!preferences?.enabled || !locale) return;
     let stopped = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     void refreshPush(id).catch(() => {
@@ -192,9 +214,9 @@ function RefreshRegistration({ id }: { id: EnvironmentId }) {
       stopped = true;
       clearTimeout(timer);
     };
-  }, [preferences, id]);
+  }, [preferences, id, locale]);
   return preferences?.enabled && preferences.live && supported && keyId ? (
-    <LiveActivity id={id} keyId={keyId} />
+    <LiveActivity key={keyId} id={id} />
   ) : null;
 }
 

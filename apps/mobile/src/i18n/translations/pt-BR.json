@@ -6310,8 +6310,34 @@
   "b33b2d8dd1439703": "Esta conexão não tem permissão para gerenciar as skills do provedor.",
   "513da4c9528ceabe": "Nenhum provedor oferece suporte à instalação nativa de skills.",
   "d5595e3fc72408ca": ["Não compatível: ", ["providers"], "."],
-  "715f10c75e69c6df": "Conta",
+  "a400c4040bb2a105": "Aprovação",
+  "84f46bbfb6d142e3": "Resposta",
+  "81637e5d81ca080e": "Conectando",
+  "63765670d612e2c0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " agente ativo"],
+        "other": [["count"], " agentes ativos"]
+      }
+    ]
+  ],
+  "6d57d44e56da252c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " precisa de atenção"],
+        "other": [["count"], " precisam de atenção"]
+      }
+    ]
+  ],
+  "1d8d992f311ad550": "Atividade do agente",
+  "9a26c77caf8469e4": "Nenhum agente ativo",
   "018f9e5edf0f7b0a": ["Abra o ", ["app"], " para atualizar"],
+  "222febaf80bd2401": "Desatualizado",
+  "715f10c75e69c6df": "Conta",
   "b41df0905d0e909e": "Nenhum limite de sessão informado",
   "8860c743bf0b5088": "Nenhum limite semanal informado",
   "ade298c5abfaf274": "Restante da assinatura",
@@ -6670,10 +6696,10 @@
   "03860d65c4052ab5": "Verificando quais máquinas já estão vinculadas…",
   "1c1929d5704758d3": "Ambientes vinculados",
   "a491e89734f0d7b4": "Os vínculos funcionam em uma só direção. Para adicionar um, mencione outra máquina com @ em uma conversa e aprove a solicitação.",
+  "20fbfc4bcd6c8d30": "Nenhum vínculo de saída",
+  "e0817800dcff657b": "Carregando ambientes vinculados…",
   "0f3e0a572a88bb25": ["Vinculado a partir de ", ["environments"], "."],
   "6ae265d3fb660da8": "Não foi possível carregar os ambientes vinculados",
-  "e0817800dcff657b": "Carregando ambientes vinculados…",
-  "20fbfc4bcd6c8d30": "Nenhum vínculo de saída",
   "7c2c9cb4b937d487": ["Vínculos para ", ["environments"]],
   "0c2beb684fd0c722": [["label"], " não respondeu"],
   "8e8484ee04af60dc": [
@@ -8747,16 +8773,6 @@
       }
     ]
   ],
-  "6d57d44e56da252c": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " precisa de atenção"],
-        "other": [["count"], " precisam de atenção"]
-      }
-    ]
-  ],
   "574f50e3062ab501": "As verificações precisam de atenção",
   "46c60b6d49263467": [
     [
@@ -8873,12 +8889,21 @@
   "479890264f91101c": "Remova parte do contexto do rascunho desta thread e tente novamente.",
   "c0b63ef11f7acaf9": ["Perguntar sobre #", ["number"]],
   "dfc9f338565bb61e": "Não foi possível abrir uma thread",
+  "13d7d30a54f4665a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " atualização de thread"],
+        "other": [["count"], " atualizações de threads"]
+      }
+    ]
+  ],
   "492e983fffbd2d95": "Notificações de conversas",
-  "a400c4040bb2a105": "Aprovação",
-  "84f46bbfb6d142e3": "Resposta",
-  "81637e5d81ca080e": "Conectando",
-  "6b2f7deb47aa1b0f": "Status dos agentes desatualizado",
   "628d91d89ebfa883": "Atividade ao vivo",
+  "f0d9638cc469215d": "Às",
+  "6b2f7deb47aa1b0f": "Status dos agentes desatualizado",
+  "07905e209354c76f": "Atualizações de threads",
   "80eea8bf570080ab": "Revisar",
   "9a726dafca1759f6": "Responder",
   "969c6dfdfacd5f51": "Requer atenção",
@@ -9305,9 +9330,7 @@
   "6c0a71b163b635a6": "Atividades ao Vivo",
   "8550992440d452e9": "Atualizações ao vivo dos agentes",
   "a87c630366f35c42": "Atividade dos agentes em andamento",
-  "aa0d15d0c4ed047f": "Notificação de teste enviada",
   "d27495513db5afd0": "Verifique a conexão e as permissões de notificação e tente novamente.",
-  "1d8d992f311ad550": "Atividade do agente",
   "7bafea7c739075b3": "Notificações do dispositivo",
   "cfa1cdfcd262b448": "Mostrar nomes de conversas, projetos e modelos de todos os ambientes pareados.",
   "ca1793489ccf3ecf": "Disponível nas versões de prévia e produção",
@@ -9318,12 +9341,21 @@
   "a9cb4a56dffa1938": "Acompanhe as conversas ativas em uma notificação silenciosa na tela de bloqueio.",
   "f07b54050aee0a7a": "Permita atividades ao vivo nos ajustes do sistema.",
   "0e594dd07b7bf1d1": "Configurações de atualizações ao vivo",
-  "caa9a6c08f0483d7": "Enviar notificação de teste",
+  "93902ae6b146be33": "Ambientes pareados",
   "b63e345f2feb1710": "Conecte-se a um ambiente compatível com notificações.",
-  "46ccb47f58947c8e": "Tentar configurar novamente",
+  "0d64b30585d970cc": "As Atividades ao Vivo precisam de um Supaterm mais recente neste computador",
+  "b7631b0f450b0913": "Atividade ao Vivo conectada",
+  "dd3599868ea3537a": "Reconectando a Atividade ao Vivo",
+  "7be489a9725252a1": "Atualize o Supaterm neste computador",
+  "5d91deb6e6c5cb88": "Pronto",
+  "9dacf35334f61743": "Sem acesso às notificações",
+  "aa0d15d0c4ed047f": "Notificação de teste enviada",
   "8dc48edccacab7bd": "Enviada",
+  "07e1ec06abd2c4fd": "Enviar",
+  "46ccb47f58947c8e": "Tentar configurar novamente",
   "a3f3c101d6d9281a": ["Enviar notificação de teste de ", ["environment"]],
   "4e79f6e422717270": ["Tentar configurar ", ["environment"], " novamente"],
+  "9440a93941cd8f94": "Configurando",
   "e6a12b29a5c2e085": "Pesquisar pacotes",
   "5446e5374cd0f737": "Pesquisar licenças de código aberto",
   "4a80e125de9c47ab": "Limpar pesquisa de pacotes",
@@ -9883,6 +9915,7 @@
     ]
   ],
   "bbc2ccfdd524131e": ["Próxima execução em ", ["date"], " às ", ["time"]],
+  "caa9a6c08f0483d7": "Enviar notificação de teste",
   "f31a9409e10172ef": "servidores",
   "2dbf1c7e4745f022": "conexões",
   "9689e15f797be904": "parear",
@@ -10600,7 +10633,6 @@
   "68cefbce5ffdea09": ["Abrir ", ["host"]],
   "3dc0cbed875782b8": "Valor",
   "7a107d22578ec4fd": ["Referência de ", ["label"], " em ", ["source"]],
-  "07e1ec06abd2c4fd": "Enviar",
   "11635de46626cc0f": "Recusar",
   "9039c7c7da082c7e": "Não é possível trazer de volta",
   "158f7ab67a6e5a1c": "Não foi possível trazer o chat paralelo de volta",
@@ -10787,16 +10819,6 @@
   ],
   "571efb12978c1c17": ["Contexto compactado após ", ["age"], " ocioso"],
   "a2195e7a986c1341": "Pendente",
-  "63765670d612e2c0": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " agente ativo"],
-        "other": [["count"], " agentes ativos"]
-      }
-    ]
-  ],
   "fb9c21fffbf9a7a4": ["Abrir agentes, ", ["agents"]],
   "da53e8b2e6b0f117": "Abre os subagentes deste turno",
   "c2cd1abeed1da46d": "Compactação do contexto",
