@@ -4,13 +4,12 @@ export interface Device {
   token: string;
 }
 export type ActivityUpdate = { eventId: string; ciphertext: string };
+type Live = { phase: "update" | "end"; channel: string };
 type Payload =
   | { challenge: string }
   | ActivityUpdate
-  | ({ phase: "update" | "end"; channel: string } & (
-      | ActivityUpdate
-      | { updates: ActivityUpdate[]; more: boolean; staleAt: number }
-    ));
+  | (Live & ActivityUpdate)
+  | (Live & { updates: ActivityUpdate[]; more: boolean; staleAt: number });
 const apnsRetiredTokens = new Set(["BadDeviceToken", "DeviceTokenNotForTopic", "Unregistered"]);
 type Result = "accepted" | "unregistered" | "retry" | "invalid" | "unauthorized";
 export const deliveryStatus: Record<Result, number> = {
@@ -241,7 +240,7 @@ export async function prepareDelivery(env: ProviderEnv, device: Device) {
       url = "https://" + provider.host + "/3/device/" + device.token;
       headers.set("apns-topic", provider.topic);
       headers.set("apns-expiration", String(expiresAt));
-      if ("phase" in data) {
+      if ("updates" in data) {
         const timestamp = Math.floor(Date.now() / 1000);
         headers.set("apns-topic", provider.topic + ".push-type.liveactivity");
         headers.set("apns-push-type", "liveactivity");
@@ -251,13 +250,10 @@ export async function prepareDelivery(env: ProviderEnv, device: Device) {
           aps: {
             timestamp,
             event: data.phase,
-            "content-state":
-              "updates" in data
-                ? { updates: data.updates, more: data.more }
-                : { eventId: data.eventId, ciphertext: data.ciphertext },
+            "content-state": { updates: data.updates, more: data.more },
             ...(data.phase === "end"
               ? { "dismissal-date": timestamp - 1 }
-              : { "stale-date": "staleAt" in data ? data.staleAt : timestamp + 600 }),
+              : { "stale-date": data.staleAt }),
           },
         });
       } else if ("challenge" in data) {

@@ -292,16 +292,17 @@ it("allows one replacement challenge without extending the enrollment window", a
   expect((await call("register", device, sender)).status).toBe(202);
 });
 
-it("binds encrypted activity updates to the owner's token without retiring ordinary alerts on expiry", async () => {
+it("binds encrypted activity updates to the owner's card without retiring ordinary alerts on expiry", async () => {
   const { call, enroll, outbound } = fixture();
   const { installation, grant, event } = await enroll();
   const channel = "l".repeat(43);
   const token = "f".repeat(64);
   const setup = { installation, grant, channel, token };
-  const update = { ...event, channel, phase: "update", ciphertext: "x".repeat(2790) };
-  expect((await call("activity", setup, sender)).status).toBe(403);
+  const update = { ...event, channel, phase: "update", ciphertext: "x".repeat(678) };
+  expect((await call("activity", setup)).status).toBe(400);
+  expect((await call("activity-group", setup, sender)).status).toBe(403);
   expect((await call("live", update, sender)).status).toBe(410);
-  expect((await call("activity", setup)).status).toBe(204);
+  expect((await call("activity-group", setup)).status).toBe(204);
   expect((await call("live", update, owner)).status).toBe(403);
   expect((await call("live", update, sender)).status).toBe(204);
   const [url, init] = outbound.mock.lastCall!;
@@ -310,41 +311,45 @@ it("binds encrypted activity updates to the owner's token without retiring ordin
   expect(headers.get("apns-push-type")).toBe("liveactivity");
   expect(headers.get("apns-priority")).toBe("5");
   expect(headers.get("apns-topic")).toBe("com.supaterm.mobile.preview.push-type.liveactivity");
-  expect(String(init.body).length).toBeLessThan(4096);
   expect(JSON.parse(String(init.body))).toEqual({
     aps: {
       timestamp: now,
       event: "update",
-      "content-state": { ciphertext: update.ciphertext, eventId: event.eventId },
+      "content-state": {
+        updates: [{ ciphertext: update.ciphertext, eventId: event.eventId }],
+        more: false,
+      },
       "stale-date": now + 600,
     },
   });
+  vi.advanceTimersByTime(1100);
   outbound.mockResolvedValueOnce(new Response(null, { status: 410 }));
-  expect(
-    (await call("live", { ...update, eventId: "z".repeat(43), phase: "end" }, sender)).status,
-  ).toBe(410);
+  expect((await call("live", { ...update, eventId: "z".repeat(43) }, sender)).status).toBe(410);
   expect((await call("live", update, sender)).status).toBe(410);
   expect((await call("send", event, sender)).status).toBe(204);
   expect(outbound.mock.lastCall?.[0]).toContain(device.token);
 });
 
-it("retries against the replacement when an old activity token expires in flight", async () => {
+it("retries against the replacement when an old card token expires in flight", async () => {
   const { call, enroll, outbound } = fixture();
   const { installation, grant, event } = await enroll();
   const channel = "l".repeat(43);
-  const token = "f".repeat(64);
   const replacement = "a".repeat(64);
-  const setup = { installation, grant, channel, token };
-  const update = { ...event, channel, phase: "update" };
-  expect((await call("activity", setup)).status).toBe(204);
+  const setup = { installation, grant, channel, token: "f".repeat(64) };
+  const update = { ...event, channel, phase: "update", ciphertext: "x".repeat(678) };
+  expect((await call("activity-group", setup)).status).toBe(204);
   outbound.mockImplementationOnce(async () => {
-    expect((await call("activity", { ...setup, token: replacement })).status).toBe(204);
+    vi.advanceTimersByTime(1100);
+    expect((await call("activity-group", { ...setup, token: replacement })).status).toBe(204);
     return new Response(null, { status: 410 });
   });
   expect((await call("live", update, sender)).status).toBe(409);
-  expect((await call("live", update, sender)).status).toBe(204);
+  expect(outbound.mock.lastCall?.[0]).toContain(replacement);
+  vi.advanceTimersByTime(1100);
+  expect((await call("live", { ...update, eventId: "r".repeat(43) }, sender)).status).toBe(204);
   expect(outbound.mock.lastCall?.[0]).toContain(replacement);
 });
+
 it("deduplicates Android ongoing updates separately and stops them when the device opts out", async () => {
   const { call, enroll, outbound } = fixture();
   const { installation, grant, event } = await enroll({ platform: "android", token: sender });

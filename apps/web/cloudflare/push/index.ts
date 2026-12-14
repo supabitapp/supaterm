@@ -52,7 +52,7 @@ const challengeRetry = 60;
 const registrationLifetime = 90 * 86400;
 
 type Envelope = { eventId: string; ciphertext: string; expiresAt: number };
-type LiveTarget = { channel: string; token?: string };
+type LiveTarget = { channel: string };
 const groupedCiphertextLength = 678;
 
 type Operation =
@@ -119,10 +119,9 @@ function parseOperation(path: string, body: Record<string, unknown>): Operation 
       const { channel, token } = body;
       if (channel === null) return { type: "activity", grant, target: null };
       if (!isId(channel)) return;
-      if (token === undefined && path === "/v1/activity")
-        return { type: "activity", grant, target: { channel } };
+      if (path === "/v1/activity")
+        return token === undefined ? { type: "activity", grant, target: { channel } } : undefined;
       if (typeof token !== "string" || !/^[a-fA-F0-9]{64,512}$/.test(token)) return;
-      if (path === "/v1/activity") return { type: "activity", grant, target: { channel, token } };
       const { arm = false } = body;
       if (typeof arm === "boolean") return { type: "bindCard", grant, channel, token, arm };
       return;
@@ -223,6 +222,8 @@ interface Registration {
   card?: ActivityCard;
   expiresAt: number;
 }
+
+const isCard = (target: ActivityCard | LiveTarget): target is ActivityCard => "members" in target;
 
 function liveTarget(registration: Registration, sender: string) {
   const { card } = registration;
@@ -477,7 +478,7 @@ export class PushInstallation {
         if (!active.grants.includes(op.grant)) return status(403);
         if (!op.target) delete active.activities?.[op.grant];
         else {
-          if ((active.device.platform === "ios") !== Boolean(op.target.token)) return status(400);
+          if (active.device.platform === "ios") return status(400);
           active.activities ??= {};
           active.activities[op.grant] = op.target;
         }
@@ -546,11 +547,11 @@ export class PushInstallation {
     const providerDeadline = Math.min(op.expiresAt, now + maxDeliveryAge);
     const target = op.type === "live" ? liveTarget(active, sender) : undefined;
     if (op.type === "live" && target?.channel !== op.channel) return status(410);
-    const grouped = target && "members" in target;
+    const grouped = target !== undefined && isCard(target);
     if (grouped && op.ciphertext.length !== groupedCiphertextLength) return status(400);
     const push = await prepareDelivery(
       this.env,
-      target?.token ? { platform: "ios", token: target.token } : active.device,
+      target && isCard(target) ? { platform: "ios", token: target.token } : active.device,
     );
     if (!push) return status(503);
     const current = grouped ? await this.paced(providerDeadline) : this.live("registration");
@@ -558,13 +559,10 @@ export class PushInstallation {
     if (current?.generation !== active.generation || !current.grants.includes(sender))
       return status(403);
     const replaced = (registration: Registration) => {
+      if (!target) return false;
       const next = liveTarget(registration, sender);
-      return (
-        target &&
-        (next?.channel !== target.channel ||
-          next.token !== target.token ||
-          "members" in next !== grouped)
-      );
+      if (next?.channel !== target.channel || isCard(next) !== grouped) return true;
+      return isCard(next) && isCard(target) && next.token !== target.token;
     };
     if (replaced(current)) return status(409);
     const bucket = target ? "liveHistory" : "history";
@@ -593,7 +591,7 @@ export class PushInstallation {
     const latest = this.live("registration");
     if (latest?.generation !== active.generation) return status(403);
     const changed = replaced(latest);
-    if (result === "unregistered" && !target?.token) {
+    if (result === "unregistered" && !grouped) {
       this.retire();
       await this.scheduleCleanup();
     } else {
@@ -610,13 +608,7 @@ export class PushInstallation {
     }
     if (!latest.grants.includes(sender)) return status(403);
     if (changed) return status(409);
-    if (result === "unregistered" && target?.token && !grouped) {
-      delete latest.activities?.[sender];
-      this.storage.kv.put("registration", latest);
-    } else if (
-      grouped &&
-      (result === "unregistered" || (op.type === "live" && op.phase === "end"))
-    ) {
+    if (grouped && (result === "unregistered" || (op.type === "live" && op.phase === "end"))) {
       this.settle(latest, result);
       await this.scheduleCleanup();
     }
