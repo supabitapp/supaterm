@@ -369,7 +369,7 @@ export class PushInstallation {
     const attempts = (card.sweep?.attempts ?? 0) + 1;
     card.sweep = { attempts, at: now + sweepRetry };
     this.storage.kv.put("registration", active);
-    const result = await this.pushCard(active, card, message, message.phase === "end");
+    const result = await this.pushCard(active, card);
     const latest = this.live("registration");
     const current = latest?.card;
     if (
@@ -381,19 +381,14 @@ export class PushInstallation {
     if (result === "retry" && attempts < sweepAttempts) return;
     delete current.sweep;
     const ended =
-      (message.phase === "end" &&
-        !Object.values(current.members).some((member) => member.phase !== "ended")) ||
-      result === "unregistered";
+      result === "unregistered" ||
+      (result === "accepted" &&
+        Object.values(current.members).every((member) => member.phase === "ended"));
     if (ended) delete latest.card;
     this.storage.kv.put("registration", latest);
   }
 
-  private async pushCard(
-    active: Registration,
-    card: ActivityCard,
-    message: NonNullable<ReturnType<typeof cardPayload>>,
-    urgent: boolean,
-  ) {
+  private async pushCard(active: Registration, card: ActivityCard) {
     const push = await prepareDelivery(this.env, { platform: "ios", token: card.token });
     if (!push) return "retry";
     const deadline = nowSeconds() + maxDeliveryAge;
@@ -408,9 +403,11 @@ export class PushInstallation {
       current.card.token !== card.token
     )
       return null;
+    const message = cardPayload(current.card, nowSeconds());
+    if (!message) return null;
     current.card.lastSent = nowSeconds();
     this.storage.kv.put("registration", current);
-    return push(message, deadline, urgent);
+    return push(message, deadline, message.phase === "end");
   }
 
   private async scheduleCleanup() {
@@ -548,9 +545,8 @@ export class PushInstallation {
         delete active.activities?.[op.grant];
         kv.put("registration", active);
         await this.scheduleCleanup();
-        const replay = rotated ? cardPayload(card, nowSeconds()) : null;
-        if (replay?.phase === "update") {
-          const result = await this.pushCard(active, card, replay, false);
+        if (rotated && cardPayload(card, nowSeconds())?.phase === "update") {
+          const result = await this.pushCard(active, card);
           const latest = this.live("registration");
           if (result === "unregistered" && latest?.card?.token === card.token) {
             delete latest.card;

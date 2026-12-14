@@ -265,14 +265,13 @@ it("shares an APNs bearer until the signing window expires", async () => {
       APNS_TEAM_ID: "test",
     }).fetch(new Request("https://internal/ios", { method: "DELETE", body: bearer }));
   expect((await evict("stale")).status).toBe(204);
+  await evict(first);
   expect(await issue()).toBe(first);
-  vi.setSystemTime((now + 60) * 1000);
+  vi.setSystemTime((now + 20 * 60) * 1000);
   await evict(first);
   const second = await issue();
   expect(second).not.toBe(first);
-  vi.setSystemTime((now + 45 * 60) * 1000);
-  expect(await issue()).toBe(second);
-  vi.setSystemTime((now + 60 + 45 * 60) * 1000);
+  vi.setSystemTime((now + 65 * 60) * 1000);
   expect(await issue()).not.toBe(second);
 });
 

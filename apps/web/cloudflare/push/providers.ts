@@ -111,6 +111,9 @@ async function sign(
   return input + "." + base64url(new Uint8Array(signature));
 }
 
+const apnsBearerLifetime = 45 * 60;
+const now = () => Math.floor(Date.now() / 1000);
+
 interface Bearer {
   value: string;
   expiresAt: number;
@@ -124,7 +127,7 @@ async function issueBearer(provider: Provider, now: number): Promise<Bearer> {
         { alg: "ES256", kid: provider.keyId },
         { iss: provider.teamId, iat: now },
       ),
-      expiresAt: now + 45 * 60,
+      expiresAt: now + apnsBearerLifetime,
     };
   }
   const aud = "https://oauth2.googleapis.com/token";
@@ -166,6 +169,7 @@ interface TokenState {
 
 export class PushProviderTokens {
   private retryAfter = 0;
+  private evictedAt = 0;
   constructor(
     private readonly state: TokenState,
     private readonly env: Credentials,
@@ -179,8 +183,13 @@ export class PushProviderTokens {
     if (request.method === "DELETE") {
       const rejected = await request.text();
       return this.state.blockConcurrencyWhile(async () => {
-        if ((await this.state.storage.get(platform))?.value === rejected)
+        const cached = await this.state.storage.get(platform);
+        const issuedLongAgo =
+          platform !== "ios" || (cached && cached.expiresAt - apnsBearerLifetime + 1200 <= now());
+        if (cached?.value === rejected && issuedLongAgo && Date.now() >= this.evictedAt + 60_000) {
+          this.evictedAt = Date.now();
           await this.state.storage.delete(platform);
+        }
         return new Response(null, { status: 204 });
       });
     }
