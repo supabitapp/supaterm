@@ -342,7 +342,9 @@ export function AppSidebarLayout({
         storageKey="chat_thread_sidebar_open"
         style={sidebarProviderStyle}
       >
-        <SidebarControl showSidebar={showSidebar} />
+        <div className="contents">
+          <SidebarControl showSidebar={showSidebar} />
+        </div>
         {showSidebar ? (
           <Sidebar
             side="left"

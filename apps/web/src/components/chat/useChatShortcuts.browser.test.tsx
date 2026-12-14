@@ -40,12 +40,11 @@ function Launcher(props: { keys: string; received: string[] }) {
     return () => window.removeEventListener("keydown", claim, true);
   }, [props.keys, props.received]);
   return (
-    <div
-      ref={focusOnMount}
-      tabIndex={0}
-      aria-label="Open a surface"
-      data-surface-launcher-keys={props.keys}
-    />
+    <div role="group" aria-label="Open a surface" data-surface-launcher-keys={props.keys}>
+      <button ref={focusOnMount} type="button" data-surface-launcher-action>
+        Browser
+      </button>
+    </div>
   );
 }
 
@@ -114,7 +113,7 @@ it("still types other letters into the composer while the launcher is open", asy
   await using screen = await render(<Chat composerKeys={composerKeys} />, options);
   await screen.rerender(<Chat composerKeys={composerKeys} launcher={{ keys: "BT", received }} />);
 
-  await userEvent.keyboard("a");
+  await userEvent.keyboard("a ");
 
   expect(composerKeys).toEqual(["a"]);
   expect(received).toEqual([]);
