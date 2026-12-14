@@ -62,7 +62,7 @@ type Operation =
   | { type: "revoke"; grant: string }
   | { type: "remove" }
   | { type: "activity"; grant: string; target: LiveTarget | null }
-  | { type: "bindCard"; grant: string; channel: string; token: string }
+  | { type: "bindCard"; grant: string; channel: string; token: string; arm: boolean }
   | ({ type: "send" } & Envelope)
   | ({ type: "live"; channel: string; phase: "update" | "end"; urgent: boolean } & Envelope);
 
@@ -116,9 +116,10 @@ function parseOperation(path: string, body: Record<string, unknown>): Operation 
       if (token === undefined && path === "/v1/activity")
         return { type: "activity", grant, target: { channel } };
       if (typeof token !== "string" || !/^[a-fA-F0-9]{64,512}$/.test(token)) return;
-      return path === "/v1/activity-group"
-        ? { type: "bindCard", grant, channel, token }
-        : { type: "activity", grant, target: { channel, token } };
+      if (path === "/v1/activity") return { type: "activity", grant, target: { channel, token } };
+      const { arm = false } = body;
+      if (typeof arm === "boolean") return { type: "bindCard", grant, channel, token, arm };
+      return;
     }
     case "/v1/remove":
       return { type: "remove" };
@@ -508,9 +509,9 @@ export class PushInstallation {
         card.token = op.token;
         const member = card.members[op.grant];
         const armedUntil = nowSeconds() + armedLifetime;
-        if (!member || member.phase === "ended")
+        if (!member || (op.arm && member.phase === "ended"))
           card.members[op.grant] = { phase: "pending", until: armedUntil };
-        else if (member.phase === "live") member.armedUntil = armedUntil;
+        else if (op.arm && member.phase === "live") member.armedUntil = armedUntil;
         delete active.activities?.[op.grant];
         kv.put("registration", active);
         await this.scheduleCleanup();
@@ -546,7 +547,13 @@ export class PushInstallation {
     return status(204);
   }
 
-  private claim(sender: string, key: string, expiresAt: number, bucket: "history" | "liveHistory") {
+  private claim(
+    sender: string,
+    key: string,
+    expiresAt: number,
+    bucket: "history" | "liveHistory",
+    priority: boolean,
+  ) {
     const { kv } = this.storage;
     const now = nowSeconds();
     if (expiresAt <= now) return status(400);
@@ -560,7 +567,11 @@ export class PushInstallation {
     }
     const attempts = history.attempts[sender] ?? 0;
     const total = Object.values(history.attempts).reduce((sum, count) => sum + count, 0);
-    if (attempts >= 20 || total >= 30) return status(429);
+    if (attempts >= 20 || (!priority && total >= 30))
+      return new Response(null, {
+        status: 429,
+        headers: { "retry-after": String(history.window + 60 - now) },
+      });
     history.attempts[sender] = attempts + 1;
     const lease = Math.min(now + 30, expiresAt);
     history.events.push({ key, expiresAt: lease, state: "inflight" });
@@ -611,7 +622,8 @@ export class PushInstallation {
     if (replaced(current)) return status(409);
     const bucket = target ? "liveHistory" : "history";
     const key = sender + ":" + op.eventId;
-    const lease = this.claim(sender, key, providerDeadline, bucket);
+    const priority = op.type === "live" && (op.phase === "end" || op.urgent);
+    const lease = this.claim(sender, key, providerDeadline, bucket, priority);
     if (lease instanceof Response) return lease;
     const envelope = { eventId: op.eventId, ciphertext: op.ciphertext };
     const payload = () => {

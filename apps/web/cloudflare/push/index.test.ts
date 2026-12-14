@@ -362,6 +362,28 @@ it("deduplicates Android ongoing updates separately and stops them when the devi
   expect((await call("send", event, sender)).status).toBe(204);
 });
 
+it("lets an urgent update through when other hosts used the phone's shared budget", async () => {
+  const { call, enroll } = fixture();
+  const { installation, event } = await enroll({ platform: "android", token: sender });
+  const channel = "l".repeat(43);
+  const live = async (letter: string, index: number, urgent = false) => {
+    const bearer = letter.repeat(43);
+    const grant = await scopedDigest("send", bearer);
+    expect((await call("grant", { installation, grant })).status).toBe(204);
+    expect((await call("activity", { installation, grant, channel })).status).toBe(204);
+    const eventId = (letter + String(index).padStart(2, "0")).padEnd(43, "x");
+    return call("live", { ...event, eventId, channel, phase: "update", urgent }, bearer);
+  };
+  for (let index = 0; index < 15; index++) {
+    expect((await live("a", index)).status).toBe(204);
+    expect((await live("b", index)).status).toBe(204);
+  }
+  const limited = await live("c", 0);
+  expect(limited.status).toBe(429);
+  expect(Number(limited.headers.get("retry-after"))).toBeGreaterThan(0);
+  expect((await live("c", 1, true)).status).toBe(204);
+});
+
 it("keeps one encrypted iOS card until the last environment ends", async () => {
   const { call, enroll, outbound } = fixture();
   const { installation, event } = await enroll();
@@ -501,7 +523,14 @@ it("keeps a rebound card through a late end from the previous run", async () => 
   vi.advanceTimersByTime(1100);
   const end = { ...update, eventId: "z".repeat(43), phase: "end" };
   expect((await call("live", end, sender)).status).toBe(204);
-  expect(outbound).toHaveBeenCalledTimes(2);
+  expect(JSON.parse(String(outbound.mock.lastCall?.[1].body)).aps.event).toBe("end");
+  expect((await call("activity-group", { ...binding, arm: true })).status).toBe(204);
+  expect((await call("live", { ...update, eventId: "y".repeat(43) }, sender)).status).toBe(204);
+  expect((await call("activity-group", { ...binding, arm: true })).status).toBe(204);
+  vi.advanceTimersByTime(1100);
+  const calls = outbound.mock.calls.length;
+  expect((await call("live", { ...end, eventId: "w".repeat(43) }, sender)).status).toBe(204);
+  expect(outbound).toHaveBeenCalledTimes(calls);
   vi.advanceTimersByTime(120_000);
   await phone.alarm();
   expect(JSON.parse(String(outbound.mock.lastCall?.[1].body)).aps.event).toBe("end");
