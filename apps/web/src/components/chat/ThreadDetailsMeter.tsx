@@ -5,19 +5,14 @@ export type ThreadDetailsMeterTone = "error" | "warning" | null;
 export function ThreadDetailsMeter({
   percent,
   tone,
-  className,
 }: {
   readonly percent: number;
   readonly tone: ThreadDetailsMeterTone;
-  readonly className?: string;
 }) {
   return (
     <span
       aria-hidden
-      className={cn(
-        "block h-1 overflow-hidden rounded-full bg-muted-foreground/24 forced-colors:outline",
-        className,
-      )}
+      className="block h-1 w-8 overflow-hidden rounded-full bg-muted-foreground/24 forced-colors:outline"
     >
       <span
         className={cn(

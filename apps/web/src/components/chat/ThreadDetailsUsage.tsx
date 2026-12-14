@@ -69,7 +69,6 @@ export function ThreadDetailsUsage({
                       <ThreadDetailsMeter
                         percent={usedPercentage}
                         tone={usedPercentage > 90 ? "error" : null}
-                        className="w-8"
                       />
                     ) : null}
                     <span className="min-w-10 text-right pointer-coarse:min-w-11">

@@ -286,7 +286,7 @@ function UsageRow({
       >
         <Icon aria-hidden className={THREAD_DETAILS_PANEL_ICON_CLASS} />
         <span className="truncate">{label}</span>
-        {fill !== null ? <ThreadDetailsMeter percent={fill} tone={tone} className="w-8" /> : null}
+        {fill !== null ? <ThreadDetailsMeter percent={fill} tone={tone} /> : null}
         <span
           className={cn(
             "text-end font-normal whitespace-nowrap text-muted-foreground tabular-nums",

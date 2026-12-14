@@ -33,7 +33,6 @@ import {
   THREAD_DETAILS_PANEL_ICON_CLASS,
   THREAD_DETAILS_PANEL_ROW_CONTENT_CLASS,
   THREAD_DETAILS_PANEL_ROW_HEIGHT_CLASS,
-  THREAD_DETAILS_PANEL_BORDERLESS_INSET_CLASS,
 } from "./threadDetailsPanelStyles";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import type { MessageResolver } from "../../i18n/messages";
@@ -280,12 +279,7 @@ export function ThreadAutomationsPanel(props: {
       </ul>
       {/* Kept last: the details card treats a section whose last child is empty as empty. */}
       {tasksQuery.error !== null ? (
-        <p
-          className={cn(
-            "py-1.5 text-2xs text-destructive",
-            THREAD_DETAILS_PANEL_BORDERLESS_INSET_CLASS,
-          )}
-        >
+        <p className="px-2.5 py-1.5 text-2xs text-destructive">
           <T>
             Could not load automations: <Var>{tasksQuery.error}</Var>
           </T>

@@ -210,7 +210,12 @@ export function ThreadDetailsLimits({
               </span>
             </CollapsibleTrigger>
             <CollapsiblePanel>
-              <div className="mx-px flex flex-wrap gap-x-3 gap-y-1 px-2.5 pt-0.5">
+              <div
+                className={cn(
+                  "flex flex-wrap gap-x-3 gap-y-1 pt-0.5",
+                  THREAD_DETAILS_PANEL_BORDERLESS_INSET_CLASS,
+                )}
+              >
                 {readings.map((reading) => (
                   <LimitRow
                     key={reading.window.id}
