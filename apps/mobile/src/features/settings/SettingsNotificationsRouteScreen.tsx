@@ -159,7 +159,7 @@ export function SettingsNotificationsRouteScreen() {
                   ? gt`Show thread details on the Lock Screen and Dynamic Island. Start a run here or open the app while it’s running.`
                   : gt`Follow active threads in a silent notification on your lock screen.`
               }
-              disabled={disabled || (!ios && blocked) || (liveBlocked && !preferences?.live)}
+              disabled={disabled || (!preferences?.live && ((!ios && blocked) || liveBlocked))}
               value={values.live === true}
               onValueChange={(live) => void save({ live })}
             />
