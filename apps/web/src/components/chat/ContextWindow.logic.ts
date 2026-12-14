@@ -6,8 +6,10 @@ import {
   type ProviderInstanceEntry,
 } from "../../providerInstances";
 
+export const isContextWindowNearFull = (usedPercent: number) => usedPercent > 90;
+
 export function usageFillColor(usedPercent: number): string {
-  return usedPercent > 90
+  return isContextWindowNearFull(usedPercent)
     ? "var(--color-error)"
     : "color-mix(in oklab, var(--color-muted-foreground) 72%, transparent)";
 }

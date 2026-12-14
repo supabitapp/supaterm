@@ -7,6 +7,7 @@ import {
 } from "@supaterm/contracts";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { useGT, plural, part } from "gt-react";
+import { CpuIcon, HardDriveIcon, type IconComponent, MemoryStickIcon } from "@supaterm/icons";
 import { use, useState, useSyncExternalStore } from "react";
 
 import { formatBytes } from "../../lib/formatBytes";
@@ -18,11 +19,16 @@ import {
   percentOf,
   summarizeHostStorage,
 } from "./ThreadDetailsMachineLoad.logic";
+import { ThreadDetailsMeter, type ThreadDetailsMeterTone } from "./ThreadDetailsMeter";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
+import {
+  THREAD_DETAILS_PANEL_GRID_ROW_CLASS,
+  THREAD_DETAILS_PANEL_ICON_CLASS,
+  THREAD_DETAILS_PANEL_TEXT_CLASS,
+} from "./threadDetailsPanelStyles";
 import type { ReactNode } from "react";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { cn } from "../../lib/utils";
-type UsageTone = "error" | "warning" | null;
 
 const IDLE_HOST_RESOURCES_ATOM = Atom.make(
   AsyncResult.initial<HostResourcesSnapshot, never>(),
@@ -40,7 +46,7 @@ function readDocumentVisible(): boolean {
 
 const readServerDocumentVisible = () => true;
 
-const toneOf = (level: HostPressureLevel | undefined): UsageTone =>
+const toneOf = (level: HostPressureLevel | undefined): ThreadDetailsMeterTone =>
   level === "severe" ? "error" : level === "elevated" ? "warning" : null;
 
 function DiskTooltip({
@@ -190,8 +196,9 @@ export function ThreadDetailsMachineLoad({
       showHeading={false}
       data-thread-details-compact-rows
     >
-      <div className="grid grid-cols-[auto_minmax(1.5rem,1fr)_auto] gap-x-3 text-xs">
+      <div className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto] gap-x-2">
         <UsageRow
+          icon={CpuIcon}
           label={gt({ context: "machine load row label" })`CPU`}
           fill={snapshot.cpuUtilization === null ? null : percentOf(snapshot.cpuUtilization)}
           tone={cpuTone}
@@ -209,6 +216,7 @@ export function ThreadDetailsMachineLoad({
           }
         />
         <UsageRow
+          icon={MemoryStickIcon}
           label={gt({ context: "machine load row label" })`Memory`}
           fill={
             snapshot.totalMemoryBytes > 0 ? percentOf(usedMemory / snapshot.totalMemoryBytes) : null
@@ -225,6 +233,7 @@ export function ThreadDetailsMachineLoad({
         />
         {storage !== null ? (
           <UsageRow
+            icon={HardDriveIcon}
             label={gt({ context: "machine load row label" })`Disk`}
             fill={storage.primary.usedPercent}
             tone={toneOf(pressure?.disk)}
@@ -245,6 +254,7 @@ export function ThreadDetailsMachineLoad({
 }
 
 function UsageRow({
+  icon: Icon,
   label,
   fill,
   tone,
@@ -252,9 +262,10 @@ function UsageRow({
   ariaValue = value,
   tooltip,
 }: {
+  readonly icon: IconComponent;
   readonly label: string;
   readonly fill: number | null;
-  readonly tone: UsageTone;
+  readonly tone: ThreadDetailsMeterTone;
   readonly value: string;
   readonly ariaValue?: string;
   readonly tooltip: ReactNode;
@@ -267,29 +278,20 @@ function UsageRow({
           <div
             tabIndex={0}
             aria-label={gt`${{ label }}: ${{ value: ariaValue }}`}
-            className="col-span-3 grid h-6 grid-cols-subgrid items-center rounded-lg px-2.5 focus-visible:outline-ring"
+            className={cn(
+              THREAD_DETAILS_PANEL_GRID_ROW_CLASS,
+              THREAD_DETAILS_PANEL_TEXT_CLASS,
+              "rounded-lg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+            )}
           />
         }
       >
-        <span className="truncate text-muted-foreground">{label}</span>
-        {fill !== null ? (
-          <span className="h-[3px] rounded-full bg-muted-foreground/30">
-            <span
-              className={cn(
-                "block h-full rounded-full",
-                tone === "error"
-                  ? "bg-error"
-                  : tone === "warning"
-                    ? "bg-warning"
-                    : "bg-muted-foreground",
-              )}
-              style={{ width: `${fill}%` }}
-            />
-          </span>
-        ) : null}
+        <Icon aria-hidden className={THREAD_DETAILS_PANEL_ICON_CLASS} />
+        <span className="truncate">{label}</span>
+        {fill !== null ? <ThreadDetailsMeter percent={fill} tone={tone} /> : null}
         <span
           className={cn(
-            "text-end font-medium whitespace-nowrap tabular-nums",
+            "text-end font-normal whitespace-nowrap text-muted-foreground tabular-nums",
             fill === null && "col-span-2",
             tone === "error" && "text-error-foreground",
             tone === "warning" && "text-warning-foreground",

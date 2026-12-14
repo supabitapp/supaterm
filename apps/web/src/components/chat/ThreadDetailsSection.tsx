@@ -1,6 +1,7 @@
 import type { ComponentProps, ReactNode } from "react";
 
 import { cn } from "../../lib/utils";
+import { THREAD_DETAILS_PANEL_BORDERLESS_INSET_CLASS } from "./threadDetailsPanelStyles";
 
 export function ThreadDetailsSection({
   headingId,
@@ -31,7 +32,8 @@ export function ThreadDetailsSection({
     >
       <div
         className={cn(
-          "mb-0.5 flex min-h-6 min-w-0 items-center justify-between gap-2 px-2",
+          "mb-0.5 flex min-h-6 min-w-0 items-center justify-between gap-2",
+          THREAD_DETAILS_PANEL_BORDERLESS_INSET_CLASS,
           actions && "pointer-coarse:min-h-11",
           !showHeading && "hidden",
         )}
