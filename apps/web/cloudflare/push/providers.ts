@@ -197,10 +197,10 @@ export class PushProviderTokens {
         const now = Math.floor(Date.now() / 1000);
         if (Date.now() < this.retryAfter) return new Response(null, { status: 503 });
         const cached = await this.state.storage.get(platform);
-        if (cached && cached.expiresAt > now) return new Response(cached.value);
+        if (cached && cached.expiresAt > now) return bearerResponse(cached);
         const token = await issueBearer(provider, now);
         await this.state.storage.put(platform, token);
-        return new Response(token.value);
+        return bearerResponse(token);
       } catch {
         this.retryAfter = Date.now() + 5000;
         return new Response(null, { status: 503 });
@@ -209,23 +209,38 @@ export class PushProviderTokens {
   }
 }
 
+function bearerResponse({ value, expiresAt }: Bearer) {
+  return new Response(value, { headers: { "x-expires-at": String(expiresAt) } });
+}
+
+const bearers = new Map<string, Bearer>();
+
 export async function prepareDelivery(env: ProviderEnv, device: Device) {
   const provider = providerFor(env, device.platform);
   if (!provider) return;
-  const issuer = env.TOKENS.getByName(await digest(JSON.stringify(provider)));
-  const response = await issuer.fetch("https://internal/" + provider.platform, {
-    signal: AbortSignal.timeout(8000),
-  });
-  if (!response.ok) return;
-  const bearer = await response.text();
-  const evict = () =>
-    issuer
+  const name = await digest(JSON.stringify(provider));
+  const issuer = env.TOKENS.getByName(name);
+  const cached = bearers.get(name);
+  let bearer = cached && cached.expiresAt > Math.floor(Date.now() / 1000) + 60 ? cached.value : "";
+  if (!bearer) {
+    const response = await issuer.fetch("https://internal/" + provider.platform, {
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!response.ok) return;
+    bearer = await response.text();
+    const expiresAt = Number(response.headers.get("x-expires-at"));
+    if (expiresAt) bearers.set(name, { value: bearer, expiresAt });
+  }
+  const evict = () => {
+    if (bearers.get(name)?.value === bearer) bearers.delete(name);
+    return issuer
       .fetch("https://internal/" + provider.platform, {
         method: "DELETE",
         body: bearer,
         signal: AbortSignal.timeout(8000),
       })
       .catch(() => undefined);
+  };
 
   return async (data: Payload, expiresAt: number, urgent = false): Promise<Result> => {
     const ttl = expiresAt - Math.floor(Date.now() / 1000);

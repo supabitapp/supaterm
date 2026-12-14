@@ -155,6 +155,21 @@ function parseOperation(path: string, body: Record<string, unknown>): Operation 
   }
 }
 
+export function clientKey(ip: string) {
+  if (!ip.includes(":")) return ip;
+  const [head = "", tail] = ip.split("::");
+  const left = head ? head.split(":") : [];
+  const right = tail ? tail.split(":") : [];
+  const groups =
+    tail === undefined
+      ? left
+      : [...left, ...Array<string>(8 - left.length - right.length).fill("0"), ...right];
+  return groups
+    .slice(0, 4)
+    .map((group) => parseInt(group, 16).toString(16))
+    .join(":");
+}
+
 function status(code: number) {
   return new Response(null, { status: code });
 }
@@ -169,7 +184,7 @@ export default {
     const length = Number(request.headers.get("content-length"));
     if (!length || length > 4096) return status(413);
     try {
-      const key = request.headers.get("cf-connecting-ip") ?? "";
+      const key = clientKey(request.headers.get("cf-connecting-ip") ?? "");
       if (!(await env.REQUESTS.limit({ key })).success) return status(429);
       const body: Record<string, unknown> | null = await request.json().catch(() => null);
       if (!body || typeof body !== "object" || Array.isArray(body)) return status(400);
@@ -255,6 +270,31 @@ interface PhoneStorage {
 
 function nowSeconds() {
   return Math.floor(Date.now() / 1000);
+}
+
+function windowed(stored: History | undefined, now: number): History {
+  const history = stored ?? { events: [], window: now, attempts: {} };
+  history.events = history.events.filter((event) => event.expiresAt > now);
+  if (now >= history.window + 60) {
+    history.window = now;
+    history.attempts = {};
+    history.priority = 0;
+  }
+  return history;
+}
+
+function refusal(history: History, sender: string, key: string, priority: boolean, now: number) {
+  const prior = history.events.find((event) => event.key === key);
+  if (prior) return status(prior.state === "accepted" ? 204 : 409);
+  const attempts = history.attempts[sender] ?? 0;
+  const total =
+    Object.values(history.attempts).reduce((sum, count) => sum + count, 0) -
+    (history.priority ?? 0);
+  if (attempts >= 20 || (!priority && total >= 30))
+    return new Response(null, {
+      status: 429,
+      headers: { "retry-after": String(history.window + 60 - now) },
+    });
 }
 
 export class PushInstallation {
@@ -505,25 +545,10 @@ export class PushInstallation {
     const { kv } = this.storage;
     const now = nowSeconds();
     if (expiresAt <= now) return status(400);
-    const history: History = kv.get(bucket) ?? { events: [], window: now, attempts: {} };
-    history.events = history.events.filter((event) => event.expiresAt > now);
-    const prior = history.events.find((event) => event.key === key);
-    if (prior) return status(prior.state === "accepted" ? 204 : 409);
-    if (now >= history.window + 60) {
-      history.window = now;
-      history.attempts = {};
-      history.priority = 0;
-    }
-    const attempts = history.attempts[sender] ?? 0;
-    const total =
-      Object.values(history.attempts).reduce((sum, count) => sum + count, 0) -
-      (history.priority ?? 0);
-    if (attempts >= 20 || (!priority && total >= 30))
-      return new Response(null, {
-        status: 429,
-        headers: { "retry-after": String(history.window + 60 - now) },
-      });
-    history.attempts[sender] = attempts + 1;
+    const history = windowed(kv.get(bucket), now);
+    const refused = refusal(history, sender, key, priority, now);
+    if (refused) return refused;
+    history.attempts[sender] = (history.attempts[sender] ?? 0) + 1;
     if (priority) history.priority = (history.priority ?? 0) + 1;
     const lease = Math.min(now + 30, expiresAt);
     history.events.push({ key, expiresAt: lease, state: "inflight" });
@@ -549,6 +574,11 @@ export class PushInstallation {
     if (op.type === "live" && target?.channel !== op.channel) return status(410);
     const grouped = target !== undefined && isCard(target);
     if (grouped && op.ciphertext.length !== groupedCiphertextLength) return status(400);
+    const bucket = target ? "liveHistory" : "history";
+    const key = sender + ":" + op.eventId;
+    const priority = op.type === "live" && (op.phase === "end" || op.urgent);
+    const refused = refusal(windowed(this.storage.kv.get(bucket), now), sender, key, priority, now);
+    if (refused) return refused;
     const push = await prepareDelivery(
       this.env,
       target && isCard(target) ? { platform: "ios", token: target.token } : active.device,
@@ -565,9 +595,6 @@ export class PushInstallation {
       return isCard(next) && isCard(target) && next.token !== target.token;
     };
     if (replaced(current)) return status(409);
-    const bucket = target ? "liveHistory" : "history";
-    const key = sender + ":" + op.eventId;
-    const priority = op.type === "live" && (op.phase === "end" || op.urgent);
     const lease = this.claim(sender, key, providerDeadline, bucket, priority);
     if (lease instanceof Response) return lease;
     const envelope = { eventId: op.eventId, ciphertext: op.ciphertext };
