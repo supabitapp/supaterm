@@ -10,6 +10,7 @@ const StoredRegistration = Schema.Struct({
   channel: Schema.optionalKey(Schema.String.check(Schema.isPattern(/^[A-Za-z0-9_-]{43}$/))),
   activityFormat: Schema.optionalKey(Schema.Literal("grouped-v2")),
   onlyWhenNeeded: Schema.optionalKey(Schema.Boolean),
+  alerts: Schema.optionalKey(Schema.Boolean),
   clientRevision: Schema.optionalKey(NonNegativeInt),
   gateway: Schema.Literals(["production", "preview"]),
   installation: Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/)),
@@ -79,6 +80,7 @@ export const makeRegistrations = Effect.gen(function* () {
       if (
         same(existingRow, row) &&
         existingRow?.onlyWhenNeeded === row.onlyWhenNeeded &&
+        existingRow?.alerts === row.alerts &&
         existingRow?.clientRevision === row.clientRevision
       )
         return current;
@@ -87,7 +89,7 @@ export const makeRegistrations = Effect.gen(function* () {
         if (same(existing, row)) next.delete(id);
       }
       if (!same(existingRow, row) || !existingRow?.channel) return next.set(row.sessionId, row);
-      const { clientRevision: _replaced, ...kept } = existingRow;
+      const { clientRevision: _replaced, alerts: _alerts, ...kept } = existingRow;
       return next.set(row.sessionId, { ...kept, ...row });
     });
   const remove = (id: AuthSessionId, expected?: Registration) =>

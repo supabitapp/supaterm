@@ -258,13 +258,14 @@ const seedWatchedRun = Effect.gen(function* () {
 });
 
 it.effect.each([
-  { afterChecks: "ready", alerts: 1 },
-  { afterChecks: "resumed", alerts: 0 },
-  { afterChecks: "resumed and finished", alerts: 1 },
-  { afterChecks: "resumed after fast checks", alerts: 0 },
+  { afterChecks: "ready", alerts: 1, muted: false },
+  { afterChecks: "ready", alerts: 1, muted: true },
+  { afterChecks: "resumed", alerts: 0, muted: false },
+  { afterChecks: "resumed and finished", alerts: 1, muted: false },
+  { afterChecks: "resumed after fast checks", alerts: 0, muted: false },
 ] as const)(
-  "keeps a watched PR live and sends $alerts completion alerts when $afterChecks",
-  ({ afterChecks, alerts }) =>
+  "keeps a watched PR live with $alerts completions when $afterChecks (alerts muted: $muted)",
+  ({ afterChecks, alerts, muted }) =>
     Effect.gen(function* () {
       const events = yield* PubSub.unbounded<OrchestrationV2DomainEvent>();
       const sent: Request[] = [];
@@ -284,7 +285,9 @@ it.effect.each([
           publicKey,
           gateway: "preview",
           installation,
+          ...(muted ? { alerts: false } : {}),
         });
+        assert.strictEqual(enabled.alerts, !muted);
         const keys = pushKeys(phone, enabled.publicKey, installation);
         yield* service.configure(sessionId, {
           action: "activity",
@@ -379,17 +382,21 @@ it.effect.each([
           }
         }
         yield* TestClock.adjust("10 seconds");
-        assert.lengthOf(pushes(), alerts);
+        assert.lengthOf(pushes(), muted ? 0 : alerts);
         const result = yield* latestActivity;
         assert.strictEqual(result.status, alerts ? "completed" : "working");
         assert.strictEqual(result.urgent, alerts ? true : undefined);
         yield* PubSub.publish(events, released);
         yield* TestClock.adjust("10 seconds");
-        assert.lengthOf(pushes(), alerts);
+        assert.lengthOf(pushes(), muted ? 0 : alerts);
         if (alerts) {
-          const alert = yield* Effect.promise(async () => decrypt(keys, await pushes()[0]!.json()));
-          assert.strictEqual(alert.kind, "completed");
-          assert.strictEqual(alert.threadId, threadId);
+          if (!muted) {
+            const alert = yield* Effect.promise(async () =>
+              decrypt(keys, await pushes()[0]!.json()),
+            );
+            assert.strictEqual(alert.kind, "completed");
+            assert.strictEqual(alert.threadId, threadId);
+          }
           yield* TestClock.adjust("6 minutes");
           assert.isUndefined((yield* latestActivity).urgent);
           yield* TestClock.adjust("9 minutes");

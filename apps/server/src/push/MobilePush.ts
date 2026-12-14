@@ -24,7 +24,13 @@ export class MobilePush extends Context.Service<
       sessionId: AuthSessionId,
       input: MobilePushInput,
     ) => Effect.Effect<
-      { publicKey: string; enabled: boolean; onlyWhenNeeded: boolean; clientRevision?: number },
+      {
+        publicKey: string;
+        enabled: boolean;
+        onlyWhenNeeded: boolean;
+        alerts: boolean;
+        clientRevision?: number;
+      },
       MobilePushError
     >;
   }
@@ -68,7 +74,7 @@ const make = Effect.fn("MobilePush.make")(function* (
       const current = (yield* registrations.all).get(sessionId);
       switch (input.action) {
         case "enable": {
-          const { gateway, installation, publicKey, clientRevision } = input;
+          const { gateway, installation, publicKey, alerts, clientRevision } = input;
           yield* Effect.try({
             try: () => pushKeys(secret, publicKey, installation),
             catch: () => new MobilePushError({ reason: "invalid_key" }),
@@ -79,6 +85,7 @@ const make = Effect.fn("MobilePush.make")(function* (
             installation,
             publicKey,
             onlyWhenNeeded: input.onlyWhenNeeded === true,
+            ...(alerts === undefined ? {} : { alerts }),
             ...(clientRevision === undefined ? {} : { clientRevision }),
           });
           yield* tracker.wake(false);
@@ -116,6 +123,7 @@ const make = Effect.fn("MobilePush.make")(function* (
         publicKey: pushPublicKey(secret),
         enabled: saved !== undefined,
         onlyWhenNeeded: saved?.onlyWhenNeeded === true,
+        alerts: saved?.alerts !== false,
         ...(saved?.clientRevision === undefined ? {} : { clientRevision: saved.clientRevision }),
       };
     },

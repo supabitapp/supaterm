@@ -265,6 +265,7 @@ async function enroll(store: SubscriptionStore, id: EnvironmentId, previous?: En
     }
     if (
       (status.onlyWhenNeeded ?? false) !== store.preferences.onlyWhenNeeded ||
+      (status.alerts !== undefined && status.alerts !== alerts) ||
       status.clientRevision !== clientRevision
     ) {
       await configure(id, {
@@ -273,6 +274,7 @@ async function enroll(store: SubscriptionStore, id: EnvironmentId, previous?: En
         installation: previous.installation,
         publicKey: pushPublicKey(secret),
         onlyWhenNeeded: store.preferences.onlyWhenNeeded,
+        alerts,
         clientRevision,
       });
     }
@@ -323,6 +325,7 @@ async function enroll(store: SubscriptionStore, id: EnvironmentId, previous?: En
     await configure(id, {
       action: "enable",
       onlyWhenNeeded: store.preferences.onlyWhenNeeded,
+      alerts,
       gateway,
       installation,
       publicKey: pushPublicKey(secret),

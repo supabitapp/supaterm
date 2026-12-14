@@ -429,6 +429,7 @@ export const makeActivityTracker = Effect.fn("MobilePush.activityTracker")(funct
     fresh: ReadonlyArray<Identity>,
   ) {
     for (const registration of recipients) {
+      if (registration.alerts === false) continue;
       const items = fresh
         .filter(({ item }) => item.kind !== "completed" || !registration.onlyWhenNeeded)
         .sort((a, b) =>
