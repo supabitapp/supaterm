@@ -85,11 +85,11 @@ import {
 } from "./threadSubagentsPanel.logic";
 
 const ROW_CLASS =
-  "group/subagent-row relative flex w-full items-center gap-2.5 rounded-md py-1.5 pr-1.5 text-left transition-colors hover:bg-accent/60";
+  "group/subagent-row relative flex w-full items-center gap-3 rounded-md py-2 pr-2 text-left transition-colors hover:bg-muted";
 const HOVER_HIDE_CLASS =
   "transition-opacity group-hover/subagent-row:opacity-0 group-has-[[data-subagent-action]:focus-visible]/subagent-row:opacity-0 pointer-coarse:opacity-0";
 const TRIGGER_CLASS =
-  "flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70";
+  "flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70";
 
 interface PanelCtxValue {
   readonly threadRef: ScopedThreadRef;
@@ -222,7 +222,7 @@ function SubagentRowLayout(props: {
     <>
       {props.avatar}
       <span className="min-w-0 flex-1">
-        <span className="flex min-w-0 items-center gap-1.5">
+        <span className="flex min-w-0 items-center gap-2">
           <span className="min-w-0 truncate text-sm font-medium text-foreground">
             {props.title}
           </span>
@@ -230,7 +230,7 @@ function SubagentRowLayout(props: {
           {props.trailing ? (
             <span
               className={cn(
-                "ml-auto flex shrink-0 items-center gap-1 text-2xs tabular-nums",
+                "ml-auto flex shrink-0 items-center gap-1 text-xs tabular-nums",
                 hasActions && HOVER_HIDE_CLASS,
               )}
             >
@@ -239,7 +239,7 @@ function SubagentRowLayout(props: {
           ) : null}
         </span>
         {props.meta || props.updatedAt ? (
-          <span className="flex min-w-0 items-center gap-1.5 overflow-hidden text-2xs text-muted-foreground">
+          <span className="flex min-w-0 items-center gap-2 overflow-hidden text-xs text-muted-foreground">
             {props.meta}
             {props.updatedAt ? (
               <span
@@ -263,11 +263,11 @@ function SubagentRowLayout(props: {
       style={{ paddingLeft: `${0.5 + clampedDepth * 1.25}rem` }}
     >
       {props.rail ? (
-        <span aria-hidden className="-ml-2 h-7 w-px shrink-0 bg-border/70" />
+        <span aria-hidden className="-ml-2 h-7 w-px shrink-0 bg-border" />
       ) : clampedDepth > 0 ? (
         <span
           aria-hidden
-          className="pointer-events-none absolute top-0 h-1/2 w-2 rounded-bl-sm border-b border-l border-border/70"
+          className="pointer-events-none absolute top-0 h-1/2 w-2 rounded-bl-sm border-b border-l border-border"
           style={{ left: `${1.25 + (clampedDepth - 1) * 1.25}rem` }}
         />
       ) : null}
@@ -279,7 +279,7 @@ function SubagentRowLayout(props: {
               props.triggerProps ? (
                 <button type="button" {...props.triggerProps} className={TRIGGER_CLASS} />
               ) : (
-                <div className="flex min-w-0 flex-1 items-center gap-2.5 text-left" />
+                <div className="flex min-w-0 flex-1 items-center gap-3 text-left" />
               )
             }
           >
@@ -292,7 +292,7 @@ function SubagentRowLayout(props: {
           {body}
         </button>
       ) : (
-        <div className="flex min-w-0 flex-1 items-center gap-2.5 text-left">{body}</div>
+        <div className="flex min-w-0 flex-1 items-center gap-3 text-left">{body}</div>
       )}
       {props.endAccessory}
       {props.actions ? (
@@ -306,7 +306,7 @@ function SubagentRowLayout(props: {
             "pointer-coarse:pointer-events-auto pointer-coarse:opacity-100",
           )}
         >
-          <span aria-hidden className="absolute inset-0 bg-accent/60" />
+          <span aria-hidden className="absolute inset-0 bg-muted" />
           {props.actions}
         </span>
       ) : null}
@@ -364,7 +364,7 @@ function RemoteSubagentRow(props: {
         }
         title={title}
         titleBadge={
-          <span className="shrink-0 text-2xs text-muted-foreground">
+          <span className="shrink-0 text-xs text-muted-foreground">
             <T>
               on <Var>{remoteChild.label}</Var>
             </T>
@@ -382,7 +382,7 @@ function RemoteSubagentRow(props: {
             <span
               className={cn(
                 "min-w-0 flex-1 truncate",
-                row.status === "failed" ? "text-destructive/90" : "text-muted-foreground/85",
+                row.status === "failed" ? "text-destructive/90" : "text-muted-foreground",
               )}
             >
               {preview}
@@ -538,7 +538,7 @@ function SubagentRowItem(props: {
                     <span
                       className={cn(
                         "min-w-0 flex-1 truncate",
-                        memberFailed ? "text-destructive/90" : "text-muted-foreground/85",
+                        memberFailed ? "text-destructive/90" : "text-muted-foreground",
                       )}
                     >
                       {detail}
@@ -597,7 +597,7 @@ function SubagentRowItem(props: {
               status={status}
             />
           ) : (
-            <span className="flex size-6 shrink-0 items-center justify-center rounded-full border border-border/70 bg-muted">
+            <span className="flex size-6 shrink-0 items-center justify-center rounded-full border border-border bg-muted">
               <ThreadRelationshipIcon
                 driver={driver}
                 provider={provider}
@@ -610,7 +610,7 @@ function SubagentRowItem(props: {
         title={title}
         titleBadge={
           row.childCount > 0 ? (
-            <span className="inline-flex shrink-0 items-center gap-0.5 text-2xs text-muted-foreground">
+            <span className="inline-flex shrink-0 items-center gap-0.5 text-xs text-muted-foreground">
               <GitForkIcon aria-hidden className="size-3" />
               <span className="tabular-nums">{row.childCount}</span>
             </span>
@@ -638,7 +638,7 @@ function SubagentRowItem(props: {
                 <span
                   className={cn(
                     "min-w-0 flex-1 truncate",
-                    failed ? "text-destructive/90" : "text-muted-foreground/85",
+                    failed ? "text-destructive/90" : "text-muted-foreground",
                   )}
                 >
                   {modelLabel || branchLabel ? `· ${preview}` : preview}
@@ -754,9 +754,9 @@ function SubagentRowItem(props: {
                     setPhaseOpen((current) => new Map(current).set(phase.index, !isOpen))
                   }
                   style={{ paddingLeft: `${0.5 + Math.min(depth + 1, 3) * 1.25}rem` }}
-                  className="flex h-7 w-full cursor-pointer items-center gap-1.5 rounded-md pr-2 text-left text-2xs font-medium text-muted-foreground hover:bg-accent/50 hover:text-foreground"
+                  className="flex h-7 w-full cursor-pointer items-center gap-2 rounded-md pr-2 text-left text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
                 >
-                  <span aria-hidden className="-ml-2 h-5 w-px shrink-0 bg-border/70" />
+                  <span aria-hidden className="-ml-2 h-5 w-px shrink-0 bg-border" />
                   <ChevronDownIcon
                     aria-hidden
                     className={cn("size-3 shrink-0 transition-transform", !isOpen && "-rotate-90")}
@@ -870,7 +870,7 @@ function EnabledThreadSubagentsPanel({ threadRef }: { readonly threadRef: Scoped
           </>
         ) : (
           <>
-            <BotIcon aria-hidden className="size-6 text-muted-foreground/60" />
+            <BotIcon aria-hidden className="size-6 text-muted-foreground" />
             <p className="text-sm font-medium">
               {familyReadState === "failed" ? (
                 <T>Could not load subagents</T>
@@ -913,14 +913,14 @@ function EnabledThreadSubagentsPanel({ threadRef }: { readonly threadRef: Scoped
       >
         <div data-testid="thread-subagents-panel" className="flex h-full min-h-0 flex-col">
           <ScrollArea scrollFade className="min-h-0 flex-1">
-            <div className="flex flex-col p-1.5">
+            <div className="flex flex-col p-2">
               <ul aria-label={gt`Subagents`} className="m-0 flex list-none flex-col p-0">
                 {overview.rows.map((row) => (
                   <SubagentRowItem key={row.key} row={row} />
                 ))}
               </ul>
               {familyReadState === "failed" ? (
-                <div className="mt-2 flex items-center justify-between gap-2 border-t border-border/60 px-2 pt-2 text-xs text-muted-foreground">
+                <div className="mt-2 flex items-center justify-between gap-2 border-t border-border px-2 pt-2 text-xs text-muted-foreground">
                   <span className="min-w-0 truncate">
                     <T>Could not load subagents</T>
                   </span>
@@ -936,7 +936,7 @@ function EnabledThreadSubagentsPanel({ threadRef }: { readonly threadRef: Scoped
             </div>
           </ScrollArea>
 
-          <footer className="flex items-center justify-between border-t border-border/60 px-2.5 py-1.5 text-2xs text-muted-foreground">
+          <footer className="flex items-center justify-between border-t border-border px-3 py-2 text-xs text-muted-foreground">
             <span className="min-w-0 truncate tabular-nums">
               {summarizeSubagentStatuses(overview.statuses, m)}
               {" · "}

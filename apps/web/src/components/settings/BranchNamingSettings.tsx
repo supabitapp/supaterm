@@ -164,7 +164,7 @@ export function BranchNamingSettings() {
             ) : null
           }
         >
-          <div className="mt-3 pb-3.5">
+          <div className="mt-3 pb-4">
             <Textarea
               key={`${scopeKey}:${instructionsMixed}:${settings.branchNameInstructions}`}
               dir="auto"

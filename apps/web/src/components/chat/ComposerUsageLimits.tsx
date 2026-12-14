@@ -131,7 +131,7 @@ function UsageLimitsBannerBody({
   const now = Date.parse(report.createdAt);
   return (
     <ComposerBanner.Scroll>
-      <ComposerBanner.Body className="flex flex-col gap-2 pt-1 pb-1.5 pe-2">
+      <ComposerBanner.Body className="flex flex-col gap-2 pt-1 pb-2 pe-2">
         {report.accounts.map((account) => {
           const notice = limitsNotice(account.limits, messages);
           const externalUsage = account.limits.externalUsage;

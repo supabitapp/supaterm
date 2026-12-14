@@ -2483,7 +2483,7 @@ function ComposerPromptEditorTiptapInner(
                     </span>
                     <span
                       aria-hidden="true"
-                      className="hidden h-5 items-center justify-center rounded-full border border-foreground/15 px-1.5 text-muted-foreground pointer-coarse:inline-flex"
+                      className="hidden h-5 items-center justify-center rounded-full border border-border px-2 text-muted-foreground pointer-coarse:inline-flex"
                     >
                       <ArrowRightIcon className="size-3.5" />
                     </span>

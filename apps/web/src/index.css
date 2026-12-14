@@ -108,7 +108,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(supaterm
     var(--contrast-sidebar-muted-foreground) 60%,
     var(--sidebar)
   );
-  --sidebar-row-content-inset: 0.625rem;
+  --sidebar-row-content-inset: 0.75rem;
   --command-shell-inset: 0.5rem;
   --command-content-inset: 1rem;
   --floating-content-inset: 0.75rem;
@@ -146,7 +146,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(supaterm
   --workspace-gutter-end: calc(env(safe-area-inset-right) + var(--workspace-gutter));
 
   @variant sm {
-    --workspace-gutter: 1.25rem;
+    --workspace-gutter: 1.5rem;
     --workspace-titlebar-control-size: 1.75rem;
   }
 
@@ -183,15 +183,20 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(supaterm
 }
 
 @theme inline {
-  /* Two steps below Tailwind's text-xs (12px) for dense UI: metadata rows,
-     badges, counters, keyboard hints and diagnostics tables. 2xs is 11px,
-     3xs is 10px. Provider icon overlays use 4xs (8px) and 5xs (7px) to fit
-     their smaller badges. Registered with tailwind-merge in
-     lib/utils.ts so cn() treats them as font sizes, not colours. */
-  --text-2xs: 0.6875rem;
-  --text-2xs--line-height: calc(1 / 0.6875);
-  --text-3xs: 0.625rem;
-  --text-3xs--line-height: calc(0.875 / 0.625);
+  /* The type scale: 12/16, 14/20, 16/24, 20/28, 24/32. Resetting the namespace makes any other
+     size fail to compile. 4xs and 5xs are numerals drawn inside provider icon badges, and are
+     registered with tailwind-merge in lib/utils.ts. */
+  --text-*: initial;
+  --text-xs: 0.75rem;
+  --text-xs--line-height: calc(1 / 0.75);
+  --text-sm: 0.875rem;
+  --text-sm--line-height: calc(1.25 / 0.875);
+  --text-base: 1rem;
+  --text-base--line-height: calc(1.5 / 1);
+  --text-xl: 1.25rem;
+  --text-xl--line-height: calc(1.75 / 1.25);
+  --text-2xl: 1.5rem;
+  --text-2xl--line-height: calc(2 / 1.5);
   --text-4xs: 0.5rem;
   --text-4xs--line-height: 1;
   --text-5xs: 0.4375rem;
@@ -207,26 +212,6 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(supaterm
   --shadow-composer-dark: 0 14px 32px -18px rgb(0 0 0 / 75%);
   /* Overlap the lower toolbar backdrop by one pixel to cover the composer seam. */
   --spacing-composer-seam: calc(var(--spacing) * 4 - 1px);
-  /* Dark-mode shade where an attached surface meets the composer: 10px of
-     shadow fading away from the seam. Inline, so the offsets resolve on the
-     element. below: the context strip under the composer (1rem seam, faint
-     white fill). above: an attached banner over it (its tint on top). */
-  --background-image-composer-seam-below:
-    linear-gradient(
-      to bottom,
-      transparent 0 1rem,
-      rgb(0 0 0 / 18%) 1rem,
-      transparent calc(1rem + 10px)
-    ),
-    linear-gradient(rgb(255 255 255 / 1%), rgb(255 255 255 / 1%));
-  --background-image-composer-seam-above:
-    linear-gradient(var(--chat-composer-attached-tint), var(--chat-composer-attached-tint)),
-    linear-gradient(
-      to top,
-      transparent 0 var(--chat-composer-attachment-overlap),
-      var(--chat-composer-attached-seam, rgb(0 0 0 / 18%)) var(--chat-composer-attachment-overlap),
-      transparent calc(var(--chat-composer-attachment-overlap) + 10px)
-    );
   --color-zinc-25: oklch(99.2% 0 0);
   --animate-skeleton: skeleton 2.4s infinite;
   /* Duty-cycled indicator animations: long holds with stepped ramps, so the
@@ -385,12 +370,11 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(supaterm
 
 @utility alert-glass {
   --alert-glass-tint: transparent;
-  background:
-    linear-gradient(
-      color-mix(in srgb, var(--alert-glass-tint) 4%, transparent),
-      color-mix(in srgb, var(--alert-glass-tint) 4%, transparent)
-    ),
-    color-mix(in srgb, var(--background) var(--glass-opacity), transparent) !important;
+  background: color-mix(
+    in srgb,
+    var(--alert-glass-tint) 4%,
+    color-mix(in srgb, var(--background) var(--glass-opacity), transparent)
+  ) !important;
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
   backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
 
@@ -449,19 +433,10 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(supaterm
   background: color-mix(in srgb, var(--background) var(--glass-opacity), transparent);
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
   backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
-  border-color: color-mix(
-    in srgb,
-    color-mix(in srgb, var(--contrast-foreground) 10%, transparent),
-    var(--foreground) var(--appearance-contrast-border-boost)
-  );
+  border-color: var(--contrast-border);
   box-shadow: 0 24px 64px -24px rgb(0 0 0 / 65%);
 
   @variant dark {
-    border-color: color-mix(
-      in srgb,
-      color-mix(in srgb, var(--color-white) 8%, transparent),
-      var(--foreground) var(--appearance-contrast-border-boost)
-    );
     box-shadow:
       inset 0 1px rgb(255 255 255 / 4%),
       0 24px 72px -20px rgb(0 0 0 / 90%);
@@ -494,12 +469,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(supaterm
   );
   -webkit-backdrop-filter: blur(var(--glass-blur));
   backdrop-filter: blur(var(--glass-blur));
-  border: 1px solid
-    color-mix(
-      in srgb,
-      color-mix(in srgb, var(--contrast-foreground) 10%, transparent),
-      var(--foreground) var(--appearance-contrast-border-boost)
-    );
+  border: 1px solid var(--contrast-border);
 
   @supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
     background: var(--dropdown-glass-surface) !important;
@@ -563,31 +533,10 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(supaterm
     var(--app-scrollbar-width) 100%;
 }
 
-@keyframes live-tool-shine {
-  from {
-    background-position:
-      -4.5rem 0,
-      0 0;
-  }
-  to {
-    background-position:
-      calc(100% + 4.5rem) 0,
-      0 0;
-  }
-}
-
 @utility live-tool-shine {
   @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-    color: transparent;
-    background-image:
-      linear-gradient(to right, transparent, var(--contrast-foreground), transparent),
-      linear-gradient(var(--contrast-secondary-label), var(--contrast-secondary-label));
-    background-size:
-      4.5rem 100%,
-      100% 100%;
-    background-repeat: no-repeat;
-    background-clip: text;
-    animation: live-tool-shine 2.2s steps(30) infinite;
+    color: var(--contrast-secondary-label);
+    animation: var(--animate-status-pulse);
     animation-play-state: var(--visible-animation-state, paused);
   }
 }
@@ -934,10 +883,19 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(supaterm
   animation-duration: 0s !important;
 }
 
+/* The default palette is five primitives. Every chrome token resolves to one of them;
+   status hues and content palettes sit outside it. Mirrors standardThemeColors.ts, which
+   replaces it once the theme boots. */
 :root {
   color-scheme: light;
+  --canvas: oklch(1 0 0);
+  --surface: oklch(0.961716 0.002657 286.35);
+  --line: oklch(0.926085 0.005368 286.294);
+  --ink: oklch(0.273326 0.007496 274.683);
+  --ink-muted: oklch(0.525638 0.014257 275.896);
+
   --radius: 0.625rem;
-  --background: var(--color-zinc-25);
+  --background: var(--canvas);
   --app-chrome-background: var(--background);
   --toolbar-background: var(--app-chrome-background);
   --toolbar-foreground: var(--foreground);
@@ -945,36 +903,36 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(supaterm
   --toolbar-control: var(--popover);
   --toolbar-control-foreground: var(--foreground);
   --toolbar-control-hover: var(--accent);
-  --surface-raised: color-mix(in srgb, var(--card) 20%, transparent);
-  --foreground: var(--color-zinc-800);
-  --card: var(--color-white);
-  --card-foreground: var(--color-zinc-800);
-  --popover: var(--color-white);
-  --popover-foreground: var(--color-zinc-800);
-  --primary: oklch(0.488 0.217 264);
-  --primary-foreground: var(--color-white);
-  --secondary: var(--color-zinc-50);
-  --secondary-foreground: var(--color-zinc-800);
-  --muted: var(--color-zinc-50);
-  --muted-foreground: var(--color-zinc-500);
-  --placeholder: var(--muted-foreground);
-  --secondary-label: var(--muted-foreground);
-  --icon-muted: var(--muted-foreground);
-  --message-surface: var(--accent);
-  --message-foreground: var(--foreground);
-  --message-action: var(--primary);
-  --message-action-foreground: var(--primary-foreground);
-  --message-action-hover: color-mix(in srgb, var(--primary) 90%, var(--background));
-  --accent: var(--color-zinc-100);
-  --accent-foreground: var(--color-zinc-900);
+  --surface-raised: var(--canvas);
+  --foreground: var(--ink);
+  --card: var(--canvas);
+  --card-foreground: var(--ink);
+  --popover: var(--canvas);
+  --popover-foreground: var(--ink);
+  --primary: var(--ink);
+  --primary-foreground: var(--canvas);
+  --secondary: var(--surface);
+  --secondary-foreground: var(--ink);
+  --muted: var(--surface);
+  --muted-foreground: var(--ink-muted);
+  --placeholder: var(--ink-muted);
+  --secondary-label: var(--ink-muted);
+  --icon-muted: var(--ink-muted);
+  --message-surface: var(--surface);
+  --message-foreground: var(--ink);
+  --message-action: var(--ink);
+  --message-action-foreground: var(--canvas);
+  --message-action-hover: var(--ink-muted);
+  --accent: var(--surface);
+  --accent-foreground: var(--ink);
   --error: var(--color-red-500);
   --error-foreground: var(--color-red-700);
   --tool-error-icon: var(--error);
   --error-surface: color-mix(in srgb, var(--error) 8%, transparent);
   --destructive: var(--error);
-  --border: var(--color-zinc-200);
-  --input: var(--color-zinc-300);
-  --ring: var(--primary);
+  --border: var(--line);
+  --input: var(--line);
+  --ring: var(--ink);
   --destructive-foreground: var(--error-foreground);
   --info: var(--color-blue-500);
   --info-foreground: var(--color-blue-700);
@@ -983,105 +941,43 @@ html[data-mobile-composer-route-transition="true"]::view-transition-new(supaterm
   --warning: var(--color-amber-500);
   --warning-foreground: var(--color-amber-700);
   --warning-surface: color-mix(in srgb, var(--warning) 8%, transparent);
-  --update: var(--primary);
-  --update-foreground: var(--primary);
-  /* Keep every sidebar primitive on the same light surface hierarchy, including
-     portaled mobile sheets and settings navigation outside the app sidebar. */
-  --sidebar: var(--color-zinc-50);
-  --sidebar-foreground: var(--foreground);
-  --sidebar-muted-foreground: var(--muted-foreground);
-  --sidebar-control-surface: var(--color-zinc-100);
-  --sidebar-row-hover: var(--color-zinc-25);
-  --sidebar-row-active: var(--color-white);
-  --sidebar-row-selected: var(--color-white);
-  --sidebar-border: var(--border);
-  --code-background: color-mix(in srgb, var(--card) 90%, var(--background));
-  --code-foreground: var(--foreground);
-  --terminal-background: var(--background);
-  --terminal-foreground: var(--foreground);
-  --terminal-cursor: rgb(38 56 78);
-  --terminal-selection-background: rgb(37 63 99 / 20%);
+  --update: var(--ink);
+  --update-foreground: var(--ink);
+  --sidebar: var(--surface);
+  --sidebar-foreground: var(--ink);
+  --sidebar-muted-foreground: var(--ink-muted);
+  --sidebar-control-surface: var(--canvas);
+  --sidebar-row-hover: var(--line);
+  --sidebar-row-active: var(--canvas);
+  --sidebar-row-selected: var(--canvas);
+  --sidebar-border: var(--line);
+  --code-background: var(--surface);
+  --code-foreground: var(--ink);
+  --terminal-background: var(--canvas);
+  --terminal-foreground: var(--ink);
+  --terminal-cursor: var(--ink);
+  --terminal-selection-background: var(--line);
 
   @variant dark {
     color-scheme: dark;
-    /* Keep controls and floating surfaces close to the neutral-black canvas.
-       Borders and hover states provide separation without milky gray fills. */
-    --background: var(--color-neutral-950);
-    --surface-raised: color-mix(in srgb, var(--background) 97%, var(--color-white));
-    --foreground: var(--color-neutral-100);
-    --card: color-mix(in srgb, var(--background) 97%, var(--color-white));
-    --card-foreground: var(--color-neutral-100);
-    --popover: color-mix(in srgb, var(--background) 97%, var(--color-white));
-    --popover-foreground: var(--color-neutral-100);
-    --primary: oklch(0.571 0.21 264);
-    --secondary: --alpha(var(--color-white) / 3%);
-    --secondary-foreground: var(--color-neutral-100);
-    --muted: --alpha(var(--color-white) / 3%);
-    --muted-foreground: color-mix(in srgb, var(--color-neutral-500) 90%, var(--color-white));
-    --accent: --alpha(var(--color-white) / 4%);
-    --accent-foreground: var(--color-neutral-100);
+    --canvas: oklch(0.235659 0.007789 274.606);
+    --surface: oklch(0.269639 0.009345 276.757);
+    --line: oklch(0.298565 0.010888 278.197);
+    --ink: oklch(0.919248 0.005502 274.961);
+    --ink-muted: oklch(0.641319 0.013545 275.981);
+    --sidebar: var(--canvas);
+    --sidebar-control-surface: var(--surface);
+    --sidebar-row-hover: var(--surface);
+    --sidebar-row-active: var(--line);
+    --sidebar-row-selected: var(--line);
     --error: color-mix(in srgb, var(--color-red-500) 90%, var(--color-white));
     --error-foreground: var(--color-red-400);
     --tool-error-icon: #fca5a5;
     --error-surface: color-mix(in srgb, var(--error) 16%, transparent);
-    --border: --alpha(var(--color-white) / 6%);
-    --input: --alpha(var(--color-white) / 8%);
     --info-foreground: var(--color-blue-400);
     --success-foreground: var(--color-emerald-400);
     --warning-foreground: var(--color-amber-400);
     --warning-surface: color-mix(in srgb, var(--warning) 16%, transparent);
-    --update-foreground: var(--color-blue-400);
-    --sidebar: var(--card);
-    --sidebar-control-surface: var(--muted);
-    --sidebar-row-hover: var(--accent);
-    --sidebar-row-active: var(--accent);
-    --sidebar-row-selected: var(--muted);
-    --terminal-cursor: rgb(180 203 255);
-    --terminal-selection-background: rgb(180 203 255 / 25%);
-  }
-}
-
-/* Keep the sidebar on a quiet zinc hierarchy: zinc-50 navigation, zinc-25
-   hover, and white selected/raised surfaces. */
-[data-app-sidebar] {
-  --background: var(--color-zinc-25);
-  --foreground: var(--color-zinc-800);
-  --card: var(--color-white);
-  --card-foreground: var(--color-zinc-800);
-  --accent: var(--color-zinc-100);
-  --accent-foreground: var(--color-zinc-900);
-  --muted: var(--color-zinc-50);
-  --muted-foreground: var(--color-zinc-500);
-  --border: var(--color-zinc-200);
-  --input: var(--color-zinc-300);
-  --sidebar: var(--color-zinc-50);
-  --sidebar-foreground: var(--color-zinc-800);
-  --sidebar-muted-foreground: var(--color-zinc-500);
-  --sidebar-control-surface: var(--color-zinc-100);
-  --sidebar-row-hover: var(--color-zinc-25);
-  --sidebar-row-active: var(--color-white);
-  --sidebar-row-selected: var(--color-white);
-  --sidebar-border: var(--color-zinc-200);
-
-  @variant dark {
-    --background: #000;
-    --foreground: #f1f3f7;
-    --card: #000;
-    --card-foreground: var(--foreground);
-    --accent: #191a1d;
-    --accent-foreground: #f7f9ff;
-    --muted: #0a0a0a;
-    --muted-foreground: #a3a3a3;
-    --border: rgb(255 255 255 / 8%);
-    --input: rgb(255 255 255 / 18%);
-    --sidebar: var(--card);
-    --sidebar-foreground: var(--foreground);
-    --sidebar-muted-foreground: var(--muted-foreground);
-    --sidebar-control-surface: var(--muted);
-    --sidebar-row-hover: color-mix(in srgb, var(--contrast-foreground) 8%, transparent);
-    --sidebar-row-active: color-mix(in srgb, var(--contrast-foreground) 11%, transparent);
-    --sidebar-row-selected: color-mix(in srgb, var(--contrast-foreground) 7%, transparent);
-    --sidebar-border: var(--border);
   }
 }
 
@@ -1217,7 +1113,7 @@ html[data-theme-token-probe] *::after {
   left: 0;
   max-width: 12rem;
   overflow: hidden;
-  padding: 0.2rem 0.45rem;
+  padding: 0.25rem 0.5rem;
   border: 1px solid color-mix(in oklab, var(--ring) 48%, var(--contrast-border));
   border-radius: 0.4rem;
   background: var(--popover);
@@ -1335,11 +1231,7 @@ html[data-theme-id] [data-app-sidebar] {
   --sidebar-row-active: var(--app-theme-sidebar-row-active);
   --sidebar-row-selected: var(--app-theme-sidebar-row-selected);
   --sidebar-border: var(--app-theme-sidebar-border);
-  border-color: color-mix(in srgb, var(--contrast-sidebar-foreground) 10%, transparent);
-
-  @variant dark {
-    border-color: color-mix(in srgb, var(--contrast-sidebar-foreground) 8%, transparent);
-  }
+  border-color: var(--contrast-sidebar-border);
 }
 
 /* Recompute contrast wherever a subtree owns its own semantic color palette. */
@@ -1385,12 +1277,12 @@ html[data-theme-id] [data-app-sidebar] {
   );
   --contrast-command-selected: color-mix(
     in srgb,
-    color-mix(in srgb, var(--contrast-foreground) 6%, transparent),
+    var(--muted),
     var(--foreground) var(--appearance-contrast-border-boost)
   );
   --contrast-command-highlight: color-mix(
     in srgb,
-    color-mix(in srgb, var(--contrast-foreground) 9%, transparent),
+    var(--border),
     var(--foreground) var(--appearance-contrast-border-boost)
   );
   --contrast-border: color-mix(
@@ -1730,7 +1622,7 @@ code,
 .chat-markdown .chat-markdown-table-container,
 .composer-tiptap ul,
 .composer-tiptap ol {
-  margin: 0.65rem 0;
+  margin: 0.75rem 0;
 }
 
 .chat-markdown-math-display .katex-display {
@@ -1743,7 +1635,7 @@ code,
 :is(.chat-markdown, .composer-tiptap) h4,
 :is(.chat-markdown, .composer-tiptap) h5,
 :is(.chat-markdown, .composer-tiptap) h6 {
-  margin: 1.25rem 0 0.5rem;
+  margin: 1.5rem 0 0.5rem;
   font-weight: 600;
   line-height: 1.3;
   color: var(--contrast-foreground);
@@ -1776,7 +1668,7 @@ code,
      custom property, so without this a task-list under a multi-digit ordered
      list would inherit the outer gutter instead of its own default. */
   --list-gutter: 1.25rem;
-  padding-inline-start: 1.25rem;
+  padding-inline-start: 1.5rem;
   list-style-type: disc;
 }
 
@@ -1959,12 +1851,12 @@ code,
 
 :is(.chat-markdown, .composer-tiptap) blockquote {
   border-inline-start: 2px solid color-mix(in srgb, currentcolor 35%, transparent);
-  padding-inline-start: 0.8rem;
+  padding-inline-start: 0.75rem;
   color: inherit;
 }
 
 .composer-tiptap blockquote {
-  margin: 0.65rem 0;
+  margin: 0.75rem 0;
 }
 
 /* Surface borders can blend into dark message bubbles; rules need a readable color. */
@@ -1975,7 +1867,7 @@ code,
 }
 
 .composer-tiptap hr {
-  margin: 0.65rem 0;
+  margin: 0.75rem 0;
 }
 
 /* Block spacing separates blocks, not the draft from the composer edge. A
@@ -1995,7 +1887,7 @@ code,
 }
 
 .chat-markdown section[data-footnotes] {
-  margin-top: 1.25rem;
+  margin-top: 1.5rem;
   border-top: 1px solid var(--contrast-border);
   padding-top: 0.75rem;
   color: var(--contrast-muted-foreground);
@@ -2007,7 +1899,7 @@ code,
 }
 
 .chat-markdown section[data-footnotes] li + li {
-  margin-top: 0.35rem;
+  margin-top: 0.25rem;
 }
 
 .chat-markdown a[data-footnote-ref],
@@ -2027,7 +1919,7 @@ code,
   border-radius: 0.25rem;
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
-  background: color-mix(in srgb, var(--contrast-foreground) 10%, transparent);
+  background: var(--color-border);
   padding: 0.1em 0.35em;
   color: var(--contrast-foreground);
   font-size: 0.85em;
@@ -2044,7 +1936,7 @@ code,
   border: 1px solid var(--contrast-border);
   border-radius: 0.75rem;
   background: var(--muted);
-  padding: 0.8rem 0.9rem;
+  padding: 0.75rem 1rem;
   scrollbar-width: thin;
   scrollbar-color: var(--app-scrollbar-thumb) transparent;
 }
@@ -2069,7 +1961,7 @@ code,
 }
 
 :is(.chat-markdown, .composer-tiptap) .chat-markdown-codeblock-header {
-  color: color-mix(in srgb, var(--contrast-foreground) 72%, transparent);
+  color: var(--contrast-muted-foreground);
 }
 
 :is(.chat-markdown, .composer-tiptap) .chat-markdown-codeblock pre {
@@ -2164,7 +2056,7 @@ code,
    flush with the surrounding prose. */
 .chat-markdown th,
 .chat-markdown td {
-  padding: 0.45rem 0.75rem;
+  padding: 0.5rem 0.75rem;
   text-wrap: pretty;
   text-align: start;
   vertical-align: top;
@@ -2180,7 +2072,7 @@ code,
 
 .chat-markdown thead th {
   border-bottom: 1px solid color-mix(in srgb, var(--contrast-border) 60%, transparent);
-  padding-block: 0.55rem;
+  padding-block: 0.5rem;
   font-weight: 600;
 }
 
@@ -2288,16 +2180,6 @@ code,
 }
 
 .ultrathink-frame {
-  --ultrathink-spectrum: linear-gradient(
-    120deg,
-    #ff6b6b 0%,
-    #f59e0b 18%,
-    #22c55e 36%,
-    #14b8a6 54%,
-    #3b82f6 72%,
-    #ec4899 90%,
-    #ff6b6b 100%
-  );
   position: relative;
 }
 
@@ -2306,20 +2188,8 @@ code,
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  padding: 2px;
-  background-image: var(--ultrathink-spectrum);
-  background-size: 220% 220%;
-  background-position: 0% 50%;
+  border: 2px solid var(--ink);
   pointer-events: none;
-  filter: saturate(0.82) brightness(0.92);
-  -webkit-mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  mask-composite: exclude;
 }
 
 .ultrathink-frame > * {
@@ -2460,7 +2330,7 @@ code,
 }
 
 .composer-tiptap ul[data-type="taskList"] ul[data-type="taskList"] {
-  padding-inline-start: 1.375rem;
+  padding-inline-start: 1.5rem;
 }
 
 .composer-tiptap li[data-checked] {

@@ -4,7 +4,7 @@ import type * as React from "react";
 
 import { cn } from "~/lib/utils";
 
-const alertVariants = cva("relative rounded-xl border px-3.5 py-3 text-card-foreground text-sm", {
+const alertVariants = cva("relative rounded-xl border px-4 py-3 text-card-foreground text-sm", {
   defaultVariants: {
     size: "default",
     surface: "default",
@@ -23,9 +23,9 @@ const alertVariants = cva("relative rounded-xl border px-3.5 py-3 text-card-fore
         "alert-glass transition-opacity duration-200 ease-drawer in-data-enter:starting:opacity-0 in-data-ending-style:opacity-0 in-data-ending-style:duration-150 in-data-ending-style:ease-in motion-reduce:transition-none",
     },
     variant: {
-      default: "bg-transparent dark:bg-input/32 [&_svg]:text-muted-foreground",
+      default: "bg-transparent dark:bg-border [&_svg]:text-muted-foreground",
       sidebar:
-        "rounded-lg border-sidebar-border bg-sidebar-control-surface px-2 py-1.5 text-[11px] leading-4 [&_[data-slot=alert-description]]:block [&_[data-slot=alert-description]]:text-sidebar-muted-foreground",
+        "rounded-lg border-sidebar-border bg-sidebar-control-surface px-2 py-2 text-xs leading-4 [&_[data-slot=alert-description]]:block [&_[data-slot=alert-description]]:text-sidebar-muted-foreground",
       error:
         "border-error/32 bg-error-surface text-error-foreground [&_[data-slot=alert-description]]:text-error-foreground/80 [&_svg]:text-error",
       info: "border-info/32 bg-info/4 [&_svg]:text-info",
@@ -148,7 +148,7 @@ function AlertTitle({ className, ...props }: React.ComponentProps<"div">) {
 function AlertDescription({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
-      className={cn("flex flex-col gap-2.5 text-muted-foreground wrap-anywhere", className)}
+      className={cn("flex flex-col gap-3 text-muted-foreground wrap-anywhere", className)}
       data-slot="alert-description"
       {...props}
     />

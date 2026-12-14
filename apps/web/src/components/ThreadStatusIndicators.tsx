@@ -868,7 +868,7 @@ export function ThreadPullRequestsMiniList({
   );
   return (
     <>
-      <ul className={cn("flex flex-col", onOpenPullRequest ? "gap-1" : "gap-1.5")}>
+      <ul className={cn("flex flex-col", onOpenPullRequest ? "gap-1" : "gap-2")}>
         {shown.map((lines) =>
           lines.length < 2 ? (
             lines.map(row)
@@ -876,8 +876,8 @@ export function ThreadPullRequestsMiniList({
             <li
               key={lines[0]!.chainKey}
               className={cn(
-                "rounded-md outline outline-border/60",
-                onOpenPullRequest ? "py-0.5" : "-mx-1.5 px-1.5 py-1",
+                "rounded-md outline outline-border",
+                onOpenPullRequest ? "py-0.5" : "-mx-2 px-2 py-1",
               )}
             >
               <div className={cn("flex min-w-0 items-center gap-2 text-muted-foreground", inset)}>
@@ -901,9 +901,7 @@ export function ThreadPullRequestsMiniList({
                   )}`}
                 </span>
               </div>
-              <ul
-                className={cn("flex flex-col", onOpenPullRequest ? "mt-1 gap-1" : "mt-1.5 gap-1.5")}
-              >
+              <ul className={cn("flex flex-col", onOpenPullRequest ? "mt-1 gap-1" : "mt-2 gap-2")}>
                 {lines.map(row)}
               </ul>
             </li>
@@ -979,7 +977,7 @@ function ThreadPullRequestMiniListItem({
       <span className="shrink-0 font-mono tabular-nums">#{number}</span>
       <span
         dir={textDirection(title)}
-        className="line-clamp-2 min-w-0 text-foreground/75 wrap-anywhere"
+        className="line-clamp-2 min-w-0 text-muted-foreground wrap-anywhere"
       >
         {title}
       </span>
@@ -1050,7 +1048,7 @@ function PrStatusTooltipContent({ status }: { status: PrStatusIndicator }) {
   return (
     <span className="flex max-w-[min(34rem,calc(100vw-2rem))] items-stretch overflow-hidden">
       <span className="shrink-0 whitespace-nowrap pr-2 font-medium">{status.tooltipLead}</span>
-      <span className="min-h-4 shrink-0 border-border/70 border-l" aria-hidden="true" />
+      <span className="min-h-4 shrink-0 border-border border-l" aria-hidden="true" />
       <span
         dir={textDirection(status.tooltipTitle)}
         className="line-clamp-3 min-w-0 pl-2 wrap-anywhere"
@@ -1244,7 +1242,7 @@ function ThreadStatusLabel({
         <span
           role="img"
           aria-label={label}
-          className={`inline-flex items-center gap-1 text-3xs ${status.colorClass}`}
+          className={`inline-flex items-center gap-1 text-xs ${status.colorClass}`}
         />
       }
       label={label}
@@ -1317,9 +1315,7 @@ export function ThreadRowLeadingStatus({ thread }: { thread: SidebarThreadSummar
   return (
     <span
       ref={statusRef}
-      className={
-        prStatus || threadStatus ? "inline-flex shrink-0 items-center gap-1.5" : "contents"
-      }
+      className={prStatus || threadStatus ? "inline-flex shrink-0 items-center gap-2" : "contents"}
     >
       {prStatus && pr ? (
         <SharedTooltipTrigger
@@ -1377,7 +1373,7 @@ export function ThreadRowTrailingStatus({ thread }: { thread: SidebarThreadSumma
   }
 
   return (
-    <span className="inline-flex shrink-0 items-center gap-1.5">
+    <span className="inline-flex shrink-0 items-center gap-2">
       {terminalStatus ? (
         <SharedTooltipTrigger
           render={
@@ -1405,10 +1401,7 @@ export function ThreadRowTrailingStatus({ thread }: { thread: SidebarThreadSumma
           }
           label={threadEnvironmentLabel}
         >
-          <EnvironmentMachineIcon
-            kind={remoteMachine}
-            className="size-3 text-muted-foreground/60"
-          />
+          <EnvironmentMachineIcon kind={remoteMachine} className="size-3 text-muted-foreground" />
         </SharedTooltipTrigger>
       ) : null}
     </span>

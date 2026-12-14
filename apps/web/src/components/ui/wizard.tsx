@@ -91,7 +91,7 @@ export function WizardSteps({
               ? { type: "button" as const, disabled: isStepDisabled?.(index) }
               : {})}
             className={cn(
-              "flex w-full min-w-0 items-center gap-2 rounded-lg px-2.5 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring max-sm:justify-center max-sm:px-2",
+              "flex w-full min-w-0 items-center gap-2 rounded-lg px-3 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring max-sm:justify-center max-sm:px-2",
               onStepChange &&
                 "cursor-pointer hover:bg-card disabled:cursor-default disabled:hover:bg-transparent",
               index === currentStep &&
@@ -111,7 +111,7 @@ export function WizardSteps({
                 index < currentStep
                   ? "bg-primary text-primary-foreground ring-primary"
                   : index === currentStep
-                    ? "bg-primary/10 text-primary ring-primary/30"
+                    ? "bg-muted text-primary ring-primary"
                     : "bg-card text-muted-foreground ring-black/10 dark:bg-white/5 dark:ring-white/10",
               )}
               aria-hidden
@@ -151,7 +151,7 @@ export function WizardPanel({
       className="flex min-h-0 min-w-0 flex-col bg-background/80 ring-1 ring-black/5 dark:bg-white/2 dark:ring-white/5"
     >
       <ScrollArea observeContent>
-        <div className={cn("px-6 py-5", className)}>
+        <div className={cn("px-6 py-6", className)}>
           <AnimatedHeight holdHeight={holdHeight}>{children}</AnimatedHeight>
         </div>
       </ScrollArea>

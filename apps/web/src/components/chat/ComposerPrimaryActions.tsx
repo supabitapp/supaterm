@@ -79,7 +79,7 @@ const formatPendingPrimaryActionLabel = (
 // The composer's labeled primary action shares the send button's
 // message-action pill, so they are composer-owned buttons rather than restyled Buttons.
 const messageActionPillClassName =
-  "inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-message-action font-medium text-base text-message-action-foreground shadow-xs shadow-message-action/24 outline-none hover:bg-message-action-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-64 disabled:shadow-none sm:text-sm";
+  "inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-full bg-message-action font-medium text-base text-message-action-foreground shadow-xs shadow-message-action/24 outline-none hover:bg-message-action-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-64 disabled:shadow-none sm:text-sm";
 
 export function ComposerSendButton(props: ComponentProps<"button">) {
   return (
@@ -201,7 +201,7 @@ function SendActionsTooltip(props: {
   };
 
   return (
-    <div className="grid gap-1.5 py-0.5">
+    <div className="grid gap-2 py-0.5">
       {SEND_ACTION_ORDER.flatMap((action) =>
         action === "foreground" ||
         (shortcuts[action] !== undefined && (action !== "alternate" || canSteer))
@@ -335,7 +335,7 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
 
   if (action.kind === "answer") {
     return (
-      <div className={cn("flex items-center justify-end", compact ? "gap-1.5" : "gap-2")}>
+      <div className={cn("flex items-center justify-end", compact ? "gap-2" : "gap-2")}>
         {action.stop === "none" ? null : renderStopGenerationButton(true)}
         <button
           type="submit"

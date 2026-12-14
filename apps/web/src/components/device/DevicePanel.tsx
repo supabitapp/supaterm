@@ -361,7 +361,7 @@ export function DevicePanel(props: {
               ) : null}
             </DeviceLoadingView>
           ) : (
-            <div className="scrollbar-gutter-both flex size-full flex-col overflow-y-auto px-5 py-8 text-sm text-muted-foreground">
+            <div className="scrollbar-gutter-both flex size-full flex-col overflow-y-auto px-6 py-8 text-sm text-muted-foreground">
               <div
                 className={cn(
                   "mx-auto flex w-full max-w-xl flex-col gap-6",
@@ -403,7 +403,7 @@ export function DevicePanel(props: {
                               key={deviceKey(device)}
                               className="flex items-center gap-3 px-3 py-3"
                             >
-                              <span className="grid size-8 shrink-0 place-items-center rounded-md border border-border/60">
+                              <span className="grid size-8 shrink-0 place-items-center rounded-md border border-border">
                                 <SmartphoneIcon className="size-4" />
                               </span>
                               <div className="flex min-w-0 flex-1 flex-col">

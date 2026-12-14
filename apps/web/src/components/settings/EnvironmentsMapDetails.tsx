@@ -110,7 +110,7 @@ export function FleetDetails(props: FleetDetailsProps) {
       tabIndex={-1}
       role="group"
       aria-label={gt`Details`}
-      className="min-h-20 border-t border-border/60 text-xs outline-none"
+      className="min-h-20 border-t border-border text-xs outline-none"
       onKeyDown={(event) => {
         if (event.key !== "Escape" || selection === null || event.target !== panel.current) return;
         event.stopPropagation();
@@ -252,20 +252,18 @@ function LinkButton({
     <li>
       <button
         type="button"
-        className="grid w-full cursor-pointer grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-x-3 rounded-md px-1.5 py-1 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset lg:grid-cols-[auto_minmax(0,10rem)_minmax(0,10rem)_minmax(0,1fr)_auto]"
+        className="grid w-full cursor-pointer grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-x-3 rounded-md px-2 py-1 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset lg:grid-cols-[auto_minmax(0,10rem)_minmax(0,10rem)_minmax(0,1fr)_auto]"
         onClick={() => onSelect({ kind: "edge", id: edge.id })}
       >
-        <AccessMeter access={edge.link.access} className="text-foreground/80" />
+        <AccessMeter access={edge.link.access} className="text-foreground" />
         <span className="truncate font-medium text-foreground">{label}</span>
-        <span className="truncate text-foreground/80">
-          {m(accessConfig[edge.link.access].label)}
-        </span>
-        <span className="hidden truncate font-mono text-2xs text-muted-foreground lg:block">
+        <span className="truncate text-foreground">{m(accessConfig[edge.link.access].label)}</span>
+        <span className="hidden truncate font-mono text-xs text-muted-foreground lg:block">
           {edge.link.urls[0]}
         </span>
         <span
           className={cn(
-            "flex shrink-0 items-center gap-1.5",
+            "flex shrink-0 items-center gap-2",
             attention ? healthTone(edge.health) : "text-muted-foreground",
           )}
         >
@@ -424,7 +422,7 @@ function StackDetails({
         </Button>
       </div>
       {members.length > MEMBER_LIST_ROWS ? (
-        <div className="mb-1.5 flex items-center gap-3">
+        <div className="mb-2 flex items-center gap-3">
           <div className="w-56">
             <Input
               size="compact"
@@ -454,7 +452,7 @@ function StackDetails({
         </div>
       ) : null}
       <div
-        className="-mx-1.5"
+        className="-mx-2"
         style={{ height: Math.min(shown.length, MEMBER_LIST_ROWS) * MEMBER_ROW_HEIGHT }}
       >
         <LegendList<StackMember>
@@ -485,12 +483,12 @@ function MemberButton({
     <button
       type="button"
       style={{ height: MEMBER_ROW_HEIGHT }}
-      className="grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-x-3 rounded-md px-1.5 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset lg:grid-cols-[minmax(0,12rem)_minmax(0,10rem)_minmax(0,1fr)_auto]"
+      className="grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-x-3 rounded-md px-2 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset lg:grid-cols-[minmax(0,12rem)_minmax(0,10rem)_minmax(0,1fr)_auto]"
       onClick={() => onSelect({ kind: "node", id: member.id })}
     >
       <span className="truncate font-medium text-foreground">{member.label}</span>
-      <span className="truncate text-foreground/80">{member.detail}</span>
-      <span className="hidden truncate font-mono text-2xs text-muted-foreground lg:block">
+      <span className="truncate text-foreground">{member.detail}</span>
+      <span className="hidden truncate font-mono text-xs text-muted-foreground lg:block">
         {member.address}
       </span>
       {worst === null ? (
@@ -498,7 +496,7 @@ function MemberButton({
       ) : (
         <span
           className={cn(
-            "flex shrink-0 items-center gap-1.5",
+            "flex shrink-0 items-center gap-2",
             attention ? healthTone(worst.health) : "text-muted-foreground",
           )}
         >
@@ -587,7 +585,7 @@ function LinkList({
         {action}
       </div>
       {edges.length > 0 ? (
-        <ul className="-mx-1.5 max-h-48 overflow-y-auto">
+        <ul className="-mx-2 max-h-48 overflow-y-auto">
           {edges.map((edge) => (
             <LinkButton key={edge.id} edge={edge} label={labelOf(edge)} onSelect={onSelect} />
           ))}
@@ -707,7 +705,7 @@ function NodeDetails({
             }
           />
         ) : null)}
-      <div className={cn(SECTION, "space-y-3 border-t border-border/60")}>
+      <div className={cn(SECTION, "space-y-3 border-t border-border")}>
         {environment && saved !== null ? <Reconnect environment={environment} /> : null}
         {note ? <p className="max-w-2xl text-muted-foreground">{note}</p> : null}
         <LinkList
@@ -767,7 +765,7 @@ function LinkDetails({
   return (
     <div>
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <h3 className="flex min-w-0 flex-wrap items-center gap-1.5 text-sm">
+        <h3 className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
           <button
             type="button"
             className={endpoint}
@@ -806,11 +804,11 @@ function LinkDetails({
           ) : null}
         </div>
       </div>
-      <dl className="grid max-w-2xl grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
+      <dl className="grid max-w-2xl grid-cols-[auto_1fr] gap-x-4 gap-y-2">
         <dt className={term}>{gt({ context: "access level" })`Access`}</dt>
         <dd>
           <span className="flex items-center gap-2 font-medium text-foreground">
-            <AccessMeter access={link.access} className="text-foreground/80" />
+            <AccessMeter access={link.access} className="text-foreground" />
             {m(access.label)}
           </span>
           <span className="text-muted-foreground">{m(access.description)}</span>
@@ -818,7 +816,7 @@ function LinkDetails({
         <dt className={term}>{gt({ context: "state of a link between two machines" })`Status`}</dt>
         <dd
           className={cn(
-            "flex items-center gap-1.5",
+            "flex items-center gap-2",
             linkNeedsAttention(health) ? healthTone(health) : "text-foreground",
           )}
         >
@@ -828,7 +826,7 @@ function LinkDetails({
         <dt className={term}>{gt({ context: "label before the date a link expires" })`Expires`}</dt>
         <dd className="text-foreground">{when(link.expiresAt)}</dd>
         <dt className={term}>{gt`Addresses`}</dt>
-        <dd className="min-w-0 font-mono text-2xs break-all text-foreground">
+        <dd className="min-w-0 font-mono text-xs break-all text-foreground">
           {link.urls.map((url) => (
             <span key={url} className="block">
               {url}

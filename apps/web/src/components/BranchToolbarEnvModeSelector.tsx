@@ -153,7 +153,7 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
     const lockedRow = (
       <span
         className={cn(
-          "inline-flex h-7 min-w-0 items-center gap-1 border border-transparent px-1.75 font-normal text-muted-foreground/70 text-sm sm:h-6 sm:text-xs",
+          "inline-flex h-7 min-w-0 items-center gap-1 border border-transparent px-1.75 font-normal text-muted-foreground text-sm sm:h-6 sm:text-xs",
           displayMode === "panel" && THREAD_DETAILS_PANEL_LOCKED_ROW_CLASS,
         )}
         data-composer-context-control
@@ -179,7 +179,7 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
               resolveLockedWorkspaceLabel(activeWorktreePath, effectiveEnvMode, messages))}
         </ComposerContextLabel>
         {displayMode === "panel" && lockedWorkspaceKind ? (
-          <span className="shrink-0 text-3xs font-normal text-muted-foreground/70">
+          <span className="shrink-0 text-xs font-normal text-muted-foreground">
             {lockedWorkspaceKind}
           </span>
         ) : null}
@@ -257,7 +257,7 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
           {envModeItems.find((item) => item.value === effectiveEnvMode)?.label}
         </ComposerContextLabel>
         {displayMode === "panel" && selectWorkspaceKind ? (
-          <span className="shrink-0 text-3xs font-normal text-muted-foreground/70">
+          <span className="shrink-0 text-xs font-normal text-muted-foreground">
             {selectWorkspaceKind}
           </span>
         ) : null}
@@ -361,7 +361,7 @@ function WorkspaceBranchCopyRow({
           className="size-3.5 text-muted-foreground opacity-0 transition-opacity duration-150 ease-out group-hover/branch-copy:opacity-100 group-focus-visible/branch-copy:opacity-100 motion-reduce:transition-none pointer-coarse:opacity-100"
         />
         {workspaceKind ? (
-          <span className="shrink-0 text-3xs font-normal text-muted-foreground/70">
+          <span className="shrink-0 text-xs font-normal text-muted-foreground">
             {workspaceKind}
           </span>
         ) : null}

@@ -85,16 +85,16 @@ export function FoldedSettingsSection({
             ) : null}
           </CollapsibleTrigger>
           {control ? (
-            <div className="ms-auto flex max-w-full items-center py-1.5">{control}</div>
+            <div className="ms-auto flex max-w-full items-center py-2">{control}</div>
           ) : null}
         </div>
         <CollapsiblePanel>
           {expandedDescription ? (
-            <p className="pe-3 pb-3 ps-9 text-pretty text-xs leading-normal text-muted-foreground sm:pe-4 sm:ps-10">
+            <p className="pe-3 pb-3 ps-9 text-pretty text-xs leading-normal text-muted-foreground sm:pe-4 sm:ps-12">
               {expandedDescription}
             </p>
           ) : null}
-          <div className="border-t border-border/50 *:not-first:border-t *:not-first:border-border/50">
+          <div className="border-t border-border *:not-first:border-t *:not-first:border-border">
             {children}
           </div>
         </CollapsiblePanel>

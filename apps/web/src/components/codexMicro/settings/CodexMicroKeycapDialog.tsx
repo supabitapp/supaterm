@@ -101,20 +101,20 @@ function KeycapTile({
       type="button"
       aria-pressed={selected}
       className={cn(
-        "flex h-16 flex-col items-center justify-center gap-1.5 rounded-lg border bg-card outline-none hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+        "flex h-16 flex-col items-center justify-center gap-2 rounded-lg border bg-card outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
         keycap.size === "double" && "col-span-2",
-        selected ? "border-ring bg-accent text-foreground" : "border-border/70 text-foreground/80",
+        selected ? "border-ring bg-accent text-foreground" : "border-border text-foreground",
       )}
       onClick={() => onSelect(keycap.id)}
     >
       {Icon ? (
         <Icon aria-hidden className="size-4" />
       ) : (
-        <span aria-hidden className="font-mono text-2xs">
+        <span aria-hidden className="font-mono text-xs">
           {keycap.glyph}
         </span>
       )}
-      <span className="font-mono text-2xs">{keycap.label}</span>
+      <span className="font-mono text-xs">{keycap.label}</span>
     </button>
   );
 }
@@ -213,7 +213,7 @@ export function CodexMicroKeycapDialog({
               </T>
             </p>
           ) : null}
-          <div className="space-y-3 rounded-xl border border-border/60 p-3">
+          <div className="space-y-3 rounded-xl border border-border p-3">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
               <div className="min-w-0 space-y-0.5">
                 <h3 className="text-sm font-medium">
@@ -271,7 +271,7 @@ export function CodexMicroKeycapDialog({
               </Select>
             </div>
             {choice === TEXT_CHOICE ? (
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 <Input
                   value={text}
                   maxLength={MAX_TEXT_LENGTH}

@@ -78,7 +78,7 @@ function PullRequestBaseFreshnessWarning({
           <T>Changes can be cleanly merged.</T>
         </p>
         {freshness.methods.length > 0 ? (
-          <span className="mt-2 flex flex-wrap items-center gap-1.5">
+          <span className="mt-2 flex flex-wrap items-center gap-2">
             {freshness.methods.map((method) =>
               method === "rebase" ? (
                 <Button

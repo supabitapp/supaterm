@@ -116,7 +116,7 @@ function DiskTooltip({
       <div
         className={
           hasWarning
-            ? "mt-1.5 flex flex-col gap-0.5 border-t border-border/60 pt-1.5"
+            ? "mt-2 flex flex-col gap-0.5 border-t border-border pt-2"
             : "flex flex-col gap-0.5"
         }
       >
@@ -124,16 +124,16 @@ function DiskTooltip({
         <span className="text-muted-foreground">{summaryDetail}</span>
       </div>
       {showDiskBreakdown ? (
-        <div className="mt-1.5 grid grid-cols-[minmax(0,1fr)_auto_auto] items-baseline gap-x-3 gap-y-0.5 border-t border-border/60 pt-1.5 tabular-nums">
+        <div className="mt-2 grid grid-cols-[minmax(0,1fr)_auto_auto] items-baseline gap-x-3 gap-y-0.5 border-t border-border pt-2 tabular-nums">
           {storage.disks.map((disk) => (
             <div key={disk.mount} className="col-span-3 grid grid-cols-subgrid items-baseline">
-              <span className="flex min-w-0 items-baseline gap-1.5">
+              <span className="flex min-w-0 items-baseline gap-2">
                 <span className="truncate text-foreground">{disk.displayName}</span>
                 {disk.isSupatermStorage ? (
-                  <span className="shrink-0 text-3xs text-muted-foreground">Supaterm</span>
+                  <span className="shrink-0 text-xs text-muted-foreground">Supaterm</span>
                 ) : null}
               </span>
-              <span className="whitespace-nowrap text-end text-foreground/80">
+              <span className="whitespace-nowrap text-end text-foreground">
                 {`${formatBytes(disk.usedBytes)} / ${formatBytes(disk.totalBytes)}`}
               </span>
               <span className="whitespace-nowrap text-end text-muted-foreground">
@@ -267,13 +267,13 @@ function UsageRow({
           <div
             tabIndex={0}
             aria-label={gt`${{ label }}: ${{ value: ariaValue }}`}
-            className="col-span-3 grid h-6 grid-cols-subgrid items-center rounded-lg px-2.5 focus-visible:outline-ring"
+            className="col-span-3 grid h-6 grid-cols-subgrid items-center rounded-lg px-3 focus-visible:outline-ring"
           />
         }
       >
         <span className="truncate text-muted-foreground">{label}</span>
         {fill !== null ? (
-          <span className="h-[3px] rounded-full bg-muted-foreground/30">
+          <span className="h-[3px] rounded-full bg-border">
             <span
               className={cn(
                 "block h-full rounded-full",

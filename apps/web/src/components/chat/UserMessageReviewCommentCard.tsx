@@ -40,12 +40,12 @@ export default function UserMessageReviewCommentCard({
   const sectionTitle = resolveReviewCommentSectionTitle(comment);
 
   return (
-    <div className="space-y-2 rounded-lg border border-border/70 bg-background/70 p-3">
+    <div className="space-y-2 rounded-lg border border-border bg-background/70 p-3">
       <div className="space-y-1">
         <div className="text-xs font-medium text-foreground">
           {formatWorkspaceRelativePath(comment.filePath, ctx.workspaceRoot)}
         </div>
-        <div className="text-2xs text-muted-foreground">
+        <div className="text-xs text-muted-foreground">
           {reviewCommentSectionText(sectionTitle, m)} ·{" "}
           {reviewCommentRangeText(comment.rangeLabel, m)}
         </div>
@@ -92,7 +92,7 @@ export default function UserMessageReviewCommentCard({
         </DiffWorkerPoolProvider>
       )}
       {renderablePatch?.kind === "raw" && (
-        <pre className="overflow-x-auto rounded-md bg-muted/40 p-2 text-xs">
+        <pre className="overflow-x-auto rounded-md bg-muted p-2 text-xs">
           {renderablePatch.text}
         </pre>
       )}

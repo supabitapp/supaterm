@@ -155,7 +155,7 @@ export function ComposerAttachmentMediaRow({
             data-chat-composer-expanded-image="true"
             {...imageExits.presence(image.id)}
             className={cn(
-              "relative h-16 w-16 shrink-0 snap-start overflow-hidden rounded-lg border border-border/80 bg-background",
+              "relative h-16 w-16 shrink-0 snap-start overflow-hidden rounded-lg border border-border bg-background",
               COMPOSER_ATTACHMENT_PRESENCE_CLASS,
             )}
           >
@@ -214,7 +214,7 @@ export function ComposerAttachmentMediaRow({
               />
             )}
             {(!ready || upload?.status === "uploading") && (
-              <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-background/85 px-1 text-center text-3xs text-foreground">
+              <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-background/85 px-1 text-center text-xs text-foreground">
                 {upload?.status === "uploading" ? (
                   <ComposerAttachmentUploadProgress id={image.id} upload={upload} />
                 ) : (
@@ -270,7 +270,7 @@ export function ComposerAttachmentMediaRow({
             key={file.id}
             {...videoExits.presence(file.id)}
             className={cn(
-              "relative h-16 w-16 shrink-0 snap-start overflow-hidden rounded-lg border border-border/80 bg-black",
+              "relative h-16 w-16 shrink-0 snap-start overflow-hidden rounded-lg border border-border bg-black",
               COMPOSER_ATTACHMENT_PRESENCE_CLASS,
             )}
           >
@@ -291,13 +291,13 @@ export function ComposerAttachmentMediaRow({
               {file.file && (
                 <>
                   <ComposerVideoThumbnail file={file.file} />
-                  <span className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-black/10" />
+                  <span className="pointer-events-none absolute inset-0 bg-black/40" />
                 </>
               )}
               <PlayIcon weight="fill" className="relative z-10 size-4 drop-shadow-md" />
             </button>
             {upload?.status === "uploading" && (
-              <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-background/85 px-1 text-center text-3xs text-foreground">
+              <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-background/85 px-1 text-center text-xs text-foreground">
                 <ComposerAttachmentUploadProgress id={file.id} upload={upload} />
               </span>
             )}
@@ -524,7 +524,7 @@ export function ComposerRestingImagePreviews({
         <button
           key={image.id}
           type="button"
-          className="relative size-7 shrink-0 cursor-zoom-in overflow-hidden rounded-md border border-border/70 bg-muted/60"
+          className="relative size-7 shrink-0 cursor-zoom-in overflow-hidden rounded-md border border-border bg-muted"
           aria-label={gt`Preview ${{ name: image.name }}`}
           onPointerDown={(event) => event.preventDefault()}
           onClick={() => {
@@ -569,7 +569,7 @@ export function ComposerRestingImagePreviews({
       {counts.overflowCount > 0 ? (
         <button
           type="button"
-          className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md border border-border/70 bg-muted/60 font-medium text-secondary-label text-xs tabular-nums outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background"
+          className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md border border-border bg-muted font-medium text-secondary-label text-xs tabular-nums outline-none hover:bg-border focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background"
           aria-label={gt`${plural({ count: counts.overflowCount }, { one: part`Show ${{ count: counts.overflowCount }} more image attachment`, other: part`Show ${{ count: counts.overflowCount }} more image attachments` })}`}
           onPointerDown={(event) => event.preventDefault()}
           onClick={onShowMore}
@@ -603,14 +603,14 @@ export function ComposerQueuedAttachmentRow({
           key={attachment.id}
           {...attachmentExits.presence(attachment.id)}
           className={cn(
-            "relative h-16 w-16 overflow-hidden rounded-lg border border-border/80 bg-background",
+            "relative h-16 w-16 overflow-hidden rounded-lg border border-border bg-background",
             COMPOSER_ATTACHMENT_PRESENCE_CLASS,
           )}
         >
           {attachment.type === "image" && url ? (
             <img src={url} alt={attachment.name} className="h-full w-full object-cover" />
           ) : (
-            <div className="flex h-full w-full items-center justify-center px-1 text-center text-3xs text-secondary-label">
+            <div className="flex h-full w-full items-center justify-center px-1 text-center text-xs text-secondary-label">
               {attachment.name}
             </div>
           )}

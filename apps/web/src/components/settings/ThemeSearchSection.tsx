@@ -335,7 +335,7 @@ export function ThemeSearchSection({
 
       {!isSearching || results !== null ? (
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
             <p className="text-muted-foreground text-xs">
               <T>Popular</T>
             </p>
@@ -431,7 +431,7 @@ export function ThemeSearchSection({
               const action = isInstalled ? gt`Update` : gt`Install`;
               return (
                 <article
-                  className="group flex min-w-0 flex-col gap-3 rounded-xl border border-border/70 bg-card/60 p-3 transition-colors hover:bg-accent/20"
+                  className="group flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-card/60 p-3 transition-colors hover:bg-muted"
                   key={extension.id}
                 >
                   <div className="flex min-w-0 gap-3">

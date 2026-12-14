@@ -541,7 +541,7 @@ function AutomationNotice({
 }) {
   const Icon = error ? CircleAlertIcon : Clock3Icon;
   return (
-    <div className="flex min-h-36 flex-wrap items-center justify-between gap-4 px-4 py-5 sm:px-5">
+    <div className="flex min-h-36 flex-wrap items-center justify-between gap-4 px-4 py-6 sm:px-6">
       <div className="flex min-w-0 items-start gap-3" role="status">
         <Icon
           aria-hidden

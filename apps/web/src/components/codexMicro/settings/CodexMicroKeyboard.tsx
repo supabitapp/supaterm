@@ -21,7 +21,7 @@ import {
 
 const KEY_CLASS_NAME =
   "flex h-14 items-center justify-center border outline-none transition-[translate,background-color,box-shadow] duration-150 ease-out focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none";
-const RESTING_KEY_CLASS_NAME = "shadow-xs/5 hover:bg-accent/60";
+const RESTING_KEY_CLASS_NAME = "shadow-xs/5 hover:bg-muted";
 const PRESSED_KEY_CLASS_NAME = "translate-y-px bg-accent shadow-none";
 
 const COMMAND_ROW_SLOTS: ReadonlySet<CodexMicroActionSlot> = new Set([
@@ -32,7 +32,7 @@ const COMMAND_ROW_SLOTS: ReadonlySet<CodexMicroActionSlot> = new Set([
 ]);
 
 const TONE_CLASS_NAMES: Readonly<Record<CodexMicroTone, string>> = {
-  muted: "bg-muted-foreground/30",
+  muted: "bg-border",
   success: "bg-success",
   warning: "bg-warning",
   error: "bg-destructive",
@@ -106,14 +106,14 @@ function AgentKey({
       }
       hint={[status, hint].filter(Boolean).join(" · ") || undefined}
       pressed={pressed}
-      className="w-14 rounded-xl border-border/70 bg-background"
+      className="w-14 rounded-xl border-border bg-background"
       onSelect={onSelect}
     >
       <span
         aria-hidden
         className={cn(
           "size-3 rounded-full",
-          color === null && "border border-muted-foreground/40",
+          color === null && "border border-border",
           view.status === "idle" && "border border-border",
         )}
         style={color === null ? undefined : { backgroundColor: color }}
@@ -144,7 +144,7 @@ function ActionKey({
       label={gt`${{ keycap: keycap.label }} keycap: ${{ action: codexMicroActionLabel(resolveCodexMicroSlotAction(keySlot), m) }}`}
       pressed={pressed}
       className={cn(
-        "rounded-xl border-border/70 bg-card text-foreground/80",
+        "rounded-xl border-border bg-card text-foreground",
         slot === "ACT10_ACT11" ? "col-span-2" : "w-14",
       )}
       onSelect={onSelect}
@@ -152,7 +152,7 @@ function ActionKey({
       {Icon ? (
         <Icon aria-hidden className="size-4.5" />
       ) : (
-        <span aria-hidden className="font-mono text-3xs">
+        <span aria-hidden className="font-mono text-xs">
           {keycap.glyph ?? keycap.label}
         </span>
       )}
@@ -163,7 +163,7 @@ function ActionKey({
 function StatusLights({ lights }: { lights: CodexMicroStatusLights }) {
   return (
     <div role="img" aria-label={lights.label} className="flex size-14 items-center justify-center">
-      <span className="flex flex-col gap-1.5">
+      <span className="flex flex-col gap-2">
         <span className={cn("size-1.5 rounded-full", TONE_CLASS_NAMES[lights.connection])} />
         <span className={cn("size-1.5 rounded-full", TONE_CLASS_NAMES[lights.battery])} />
       </span>
@@ -213,15 +213,15 @@ export function CodexMicroKeyboard({
   );
 
   return (
-    <div className="grid grid-cols-4 gap-2 rounded-2xl border border-border/60 bg-muted/60 p-2.5 shadow-xs/5">
+    <div className="grid grid-cols-4 gap-2 rounded-2xl border border-border bg-muted p-3 shadow-xs/5">
       <KeyboardKey
         id="knob"
         label={gt`Knob: ${{ mode: knobLabel }}`}
         pressed={pressedKey === "knob"}
-        className="w-14 rounded-full border-border/70 bg-background"
+        className="w-14 rounded-full border-border bg-background"
         onSelect={onSelect}
       >
-        <span aria-hidden className="size-9 rounded-full border border-border/60" />
+        <span aria-hidden className="size-9 rounded-full border border-border" />
       </KeyboardKey>
       {agentKeys.slice(0, 2).map(agentKey)}
       <KeyboardKey
@@ -229,7 +229,7 @@ export function CodexMicroKeyboard({
         label={gt`Analog stick`}
         hint={gt`Choose what each direction triggers`}
         pressed={pressedKey === "stick"}
-        className="w-14 rounded-xl border-border/70 bg-muted"
+        className="w-14 rounded-xl border-border bg-muted"
         onSelect={onSelect}
       >
         <span aria-hidden className="size-8 rounded-full bg-foreground shadow-sm" />

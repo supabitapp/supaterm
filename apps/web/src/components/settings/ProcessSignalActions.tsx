@@ -20,7 +20,7 @@ export function ProcessSignalActions({
   const confirm = useInlineConfirm<"kill">();
   const killArmed = confirm.armed === "kill";
   return (
-    <div className="flex items-center justify-end gap-1.5">
+    <div className="flex items-center justify-end gap-2">
       <SharedTooltipTrigger
         render={
           <InlineButton

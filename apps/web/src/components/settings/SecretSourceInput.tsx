@@ -70,7 +70,7 @@ function SourceLabel(props: {
   readonly label: string;
 }) {
   return (
-    <span className="flex min-w-0 items-center gap-1.5">
+    <span className="flex min-w-0 items-center gap-2">
       <props.icon className="size-3.5 shrink-0" />
       <span className="truncate">{props.label}</span>
     </span>
@@ -282,7 +282,7 @@ export function SecretSourceInput({
       <SecretInput {...input} />
     ) : (
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <div className="flex min-w-0 items-center gap-1.5">
+        <div className="flex min-w-0 items-center gap-2">
           <DraftInput
             {...(input.id !== undefined ? { id: input.id } : {})}
             size="sm"
@@ -337,7 +337,7 @@ export function SecretSourceInput({
           ) : null}
         </div>
         {rejectedReference !== null ? (
-          <p id={rejectedReferenceErrorId} role="alert" className="text-2xs text-destructive">
+          <p id={rejectedReferenceErrorId} role="alert" className="text-xs text-destructive">
             {definition
               ? invalidSecretReferenceText(definition.invalidReferenceMessage, messages)
               : gt`Enter a valid secret reference.`}
@@ -349,7 +349,7 @@ export function SecretSourceInput({
   if (children !== undefined) return children({ source, value: valueField });
   if (source === null) return valueField;
   return (
-    <div className="flex min-w-0 flex-1 items-start gap-1.5">
+    <div className="flex min-w-0 flex-1 items-start gap-2">
       {source}
       {valueField}
     </div>

@@ -141,7 +141,7 @@ export function DeviceToolsPanel(props: {
             <span className="truncate font-mono text-xs">{foregroundApp?.id ?? "-"}</span>
           </Row>
           {foregroundApp ? (
-            <div className="flex gap-1.5">
+            <div className="flex gap-2">
               <Button
                 size="xs"
                 variant="outline"
@@ -349,7 +349,7 @@ export function DeviceToolsPanel(props: {
 
 function Section(props: { readonly title: string; readonly children: React.ReactNode }) {
   return (
-    <section className="flex flex-col gap-2 border-b px-3 py-2.5 last:border-b-0">
+    <section className="flex flex-col gap-2 border-b px-3 py-3 last:border-b-0">
       <h3 className="text-xs font-medium text-muted-foreground">{props.title}</h3>
       {props.children}
     </section>
@@ -439,7 +439,7 @@ function SubmitRow(props: {
   };
   return (
     <form
-      className="flex gap-1.5"
+      className="flex gap-2"
       onSubmit={(event) => {
         event.preventDefault();
         submit();
@@ -484,7 +484,7 @@ function LocationSection(props: {
     Math.abs(parsed.longitude) <= 180;
   return (
     <Section title={gt`Location`}>
-      <div className="flex gap-1.5">
+      <div className="flex gap-2">
         <Input
           size="compact"
           font="mono"
@@ -506,7 +506,7 @@ function LocationSection(props: {
           onChange={(event) => setLongitude(event.target.value)}
         />
       </div>
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-2">
         <Select<string | null>
           value={null}
           disabled={props.disabled}
@@ -588,7 +588,7 @@ function PermissionsSection(props: {
         disabled={props.disabled}
         onChange={(event) => setAppId(event.target.value)}
       />
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-2">
         <ChoiceSelect
           ariaLabel={gt`Permission`}
           value={permission}
@@ -638,7 +638,7 @@ function EventLogSection(props: {
 
   return (
     <Collapsible open={open} onOpenChange={setOpen}>
-      <CollapsibleTrigger className="flex w-full items-center gap-1.5 border-b px-3 py-2.5 text-left text-xs font-medium text-muted-foreground">
+      <CollapsibleTrigger className="flex w-full items-center gap-2 border-b px-3 py-3 text-left text-xs font-medium text-muted-foreground">
         <T>Event log</T>
         <ChevronDownIcon
           className={cn("ml-auto size-3.5 transition-transform", open && "rotate-180")}
@@ -664,7 +664,7 @@ function EventLogEntries(props: {
     }),
   );
   return (
-    <ol className="max-h-64 overflow-y-auto px-3 py-2 font-mono text-2xs leading-relaxed">
+    <ol className="max-h-64 overflow-y-auto px-3 py-2 font-mono text-xs leading-relaxed">
       {entries.length === 0 ? (
         <li className="text-muted-foreground">
           <T>No events yet.</T>

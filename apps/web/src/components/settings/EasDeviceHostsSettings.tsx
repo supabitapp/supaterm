@@ -121,14 +121,14 @@ export function EasDeviceHostsSettings(props: { environmentId: EnvironmentId | n
             <T>No Expo hosts.</T>
           </p>
         ) : (
-          <ul className="divide-y divide-border/40">
+          <ul className="divide-y divide-border">
             {hosts.map((host) => (
               <li
                 key={host.id}
-                className="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-2.5 text-sm"
+                className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3 text-sm"
               >
                 <div className="min-w-0 flex-1 @max-[32rem]/settings-row:basis-full">
-                  <p className="flex items-start gap-1.5 font-medium wrap-anywhere">
+                  <p className="flex items-start gap-2 font-medium wrap-anywhere">
                     <CloudIcon className="mt-0.5 size-3.5 shrink-0" /> {host.label}
                   </p>
                   <p className="text-xs text-muted-foreground wrap-anywhere">
@@ -283,7 +283,7 @@ function EasDeviceHostEditor(props: {
     label: string,
     max: number,
   ) => (
-    <label className="block space-y-1.5">
+    <label className="block space-y-2">
       <span>{label}</span>
       <Input
         type="number"
@@ -324,7 +324,7 @@ function EasDeviceHostEditor(props: {
             </DialogDescription>
           </DialogHeader>
           <DialogPanel>
-            <label className="block space-y-1.5 text-sm">
+            <label className="block space-y-2 text-sm">
               <span>
                 <T>Name</T>
               </span>
@@ -339,7 +339,7 @@ function EasDeviceHostEditor(props: {
                 }}
               />
             </label>
-            <div className="space-y-1.5 text-sm">
+            <div className="space-y-2 text-sm">
               <label htmlFor={tokenId} className="block">
                 <T>Expo access token</T>
               </label>
@@ -401,7 +401,7 @@ function EasDeviceHostEditor(props: {
                 ) : null}
               </div>
             </div>
-            <div className="flex items-center justify-between gap-3 rounded-lg border border-border/60 px-3 py-2.5">
+            <div className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-3">
               <p role="status" className="min-w-0 text-xs text-muted-foreground">
                 {account.status === "signed-in"
                   ? signedInDescription(account.account, gt)
@@ -421,7 +421,7 @@ function EasDeviceHostEditor(props: {
                 {account.status === "checking" ? <Spinner size="xs" /> : null} <T>Check account</T>
               </Button>
             </div>
-            <div className="space-y-1.5 text-sm">
+            <div className="space-y-2 text-sm">
               <span>
                 <T>Expo project</T>
               </span>

@@ -351,7 +351,7 @@ function CollapsedComment({
   const statusTriggerRef = useRef<HTMLButtonElement>(null);
   return (
     <Collapsible open={open} onOpenChange={setOpen}>
-      <article className="group rounded-lg border border-border/60 [contain-intrinsic-block-size:44px] [content-visibility:auto]">
+      <article className="group rounded-lg border border-border [contain-intrinsic-block-size:44px] [content-visibility:auto]">
         <div className="p-3">
           <div className="flex flex-wrap items-baseline gap-2">
             <CommentIdentity comment={comment} detail={detail} threadRef={editing.threadRef} />
@@ -365,7 +365,7 @@ function CollapsedComment({
             {open ? resolveButton : null}
             <CollapsibleTrigger
               ref={statusTriggerRef}
-              className="flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
+              className="flex shrink-0 items-center gap-2 rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
             >
               {label}
               <ChevronDownIcon
@@ -414,7 +414,7 @@ export function PullRequestMetaRow({
 }) {
   return (
     <div className="grid min-h-7 min-w-0 grid-cols-[6rem_minmax(0,1fr)] items-center gap-2 text-xs sm:min-h-6">
-      <span className="flex items-center gap-1.5 text-muted-foreground">
+      <span className="flex items-center gap-2 text-muted-foreground">
         {icon}
         {label}
       </span>
@@ -490,12 +490,12 @@ export function PullRequestSection({
         ref={headingRef}
         className="sticky top-0 z-10 flex w-full items-center bg-background pr-4"
       >
-        <CollapsibleTrigger className="flex min-w-0 flex-1 items-center gap-1.5 px-4 py-3 text-left text-xs font-medium text-muted-foreground hover:text-foreground">
+        <CollapsibleTrigger className="flex min-w-0 flex-1 items-center gap-2 px-4 py-3 text-left text-xs font-medium text-muted-foreground hover:text-foreground">
           <span>{title}</span>
           <ChevronRightIcon
             aria-hidden
             className={cn(
-              "size-3.5 text-muted-foreground/60 transition-transform",
+              "size-3.5 text-muted-foreground transition-transform",
               open && "rotate-90",
             )}
           />
@@ -878,9 +878,9 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
     return (
       <article
         key={`${detail.url}:${comment.id}`}
-        className="group rounded-lg border border-border/60 bg-background [contain-intrinsic-block-size:160px] [content-visibility:auto]"
+        className="group rounded-lg border border-border bg-background [contain-intrinsic-block-size:160px] [content-visibility:auto]"
       >
-        <div className="flex flex-wrap items-baseline gap-2 rounded-t-lg bg-muted/25 px-3 py-2.5">
+        <div className="flex flex-wrap items-baseline gap-2 rounded-t-lg bg-muted px-3 py-3">
           <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-2 text-xs text-muted-foreground">
             <CommentIdentity comment={comment} detail={detail} threadRef={threadRef} />
             {outcome ? (
@@ -930,7 +930,7 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
     const thread = item.kind === "thread" ? item.thread : undefined;
     const replies =
       item.kind === "thread" && item.replies.length > 0 ? (
-        <div className="ml-4 space-y-2 border-l-2 border-border/60 pl-3">
+        <div className="ml-4 space-y-2 border-l-2 border-border pl-3">
           {item.replies.map((reply) => renderCommentCard(reply, undefined, { reply: true }))}
         </div>
       ) : null;
@@ -987,10 +987,10 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
       className="h-full overflow-y-auto outline-none"
       data-pull-request-summary-scroll
     >
-      <section className="px-4 pt-2.5 pb-1">
+      <section className="px-4 pt-3 pb-1">
         <div className="space-y-2">
           <PullRequestMetaRow icon={<UsersIcon className="size-3.5" />} label={gt`Reviewers`}>
-            <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+            <span className="flex min-w-0 flex-wrap items-center gap-2">
               {reviewerEntries.length === 0 && !detail.reviewDecision ? (
                 <span className="text-muted-foreground">
                   <T context="no reviewers">None</T>
@@ -1184,7 +1184,7 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
                   // Counted among repeats too: the host decides how many runs share a name, and a
                   // repeated key would be a rendering fault on top of whatever the list already says.
                   key={key}
-                  className="group flex items-center gap-2 rounded-md pr-1 hover:bg-accent/60"
+                  className="group flex items-center gap-2 rounded-md pr-1 hover:bg-muted"
                 >
                   <button
                     type="button"
@@ -1305,7 +1305,7 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
         ) : (
           <>
             {detail.commentsTruncated ? (
-              <p className="mb-2 rounded-md border border-warning/30 bg-warning-surface px-2 py-1.5 text-xs">
+              <p className="mb-2 rounded-md border border-warning/30 bg-warning-surface px-2 py-2 text-xs">
                 {gt`${plural(
                   { count: commentCount },
                   {

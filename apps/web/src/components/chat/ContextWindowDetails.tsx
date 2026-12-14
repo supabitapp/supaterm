@@ -39,7 +39,7 @@ export function ContextWindowDetails(props: {
           <T>Context Window</T>
         </div>
         {usage.maxTokens !== null && usedPercentage ? (
-          <div className="text-secondary-label text-2xs tabular-nums">
+          <div className="text-secondary-label text-xs tabular-nums">
             <span>{usedPercentage}</span>
             <span className="mx-1">·</span>
             <span>
@@ -48,14 +48,14 @@ export function ContextWindowDetails(props: {
             </span>
           </div>
         ) : (
-          <div className="text-secondary-label text-2xs tabular-nums">
+          <div className="text-secondary-label text-xs tabular-nums">
             {formatContextWindowTokens(usage.usedTokens, formattingLocale)}
           </div>
         )}
       </div>
       {usage.maxTokens !== null ? (
         <div
-          className="h-1.5 w-full overflow-hidden rounded-full bg-muted/60"
+          className="h-1.5 w-full overflow-hidden rounded-full bg-muted"
           role="progressbar"
           aria-valuemin={0}
           aria-valuemax={100}
@@ -72,19 +72,19 @@ export function ContextWindowDetails(props: {
         </div>
       ) : null}
       {inputTokens != null ? (
-        <div className="text-secondary-label text-2xs tabular-nums">
+        <div className="text-secondary-label text-xs tabular-nums">
           {cachedInputTokens != null && cachedInputTokens > 0
             ? gt`Input: ${{ tokens: inputTokens.toLocaleString(formattingLocale) }}, ${{ cached: cachedInputTokens.toLocaleString(formattingLocale) }} cached`
             : gt`Input: ${{ tokens: inputTokens.toLocaleString(formattingLocale) }}`}
         </div>
       ) : null}
       {outputTokens != null ? (
-        <div className="text-secondary-label text-2xs tabular-nums">
+        <div className="text-secondary-label text-xs tabular-nums">
           {gt`Output: ${{ tokens: outputTokens.toLocaleString(formattingLocale) }}`}
         </div>
       ) : null}
       {showTotalProcessed ? (
-        <div className="flex items-center justify-between gap-3 text-2xs leading-4">
+        <div className="flex items-center justify-between gap-3 text-xs leading-4">
           <span className="text-secondary-label">
             <T>Total processed</T>
           </span>
@@ -94,7 +94,7 @@ export function ContextWindowDetails(props: {
         </div>
       ) : null}
       {usage.cost != null ? (
-        <div className="flex items-center justify-between gap-3 text-2xs leading-4">
+        <div className="flex items-center justify-between gap-3 text-xs leading-4">
           <span className="text-secondary-label">
             <T context="money spent on model usage">Cost</T>
           </span>
@@ -104,7 +104,7 @@ export function ContextWindowDetails(props: {
         </div>
       ) : null}
       {usage.compactsAutomatically ? (
-        <div className="mt-1 text-pretty text-secondary-label text-2xs font-medium">
+        <div className="mt-1 text-pretty text-secondary-label text-xs font-medium">
           {formatContextWindowCompactionMessage(
             modelDisplayName,
             usage.autoCompactThreshold,
@@ -126,7 +126,7 @@ export function ContextWindowDetails(props: {
             <T>Compact context</T>
           </Button>
           {compactDisabled && compactDisabledReason ? (
-            <div className="text-pretty text-secondary-label text-2xs">{compactDisabledReason}</div>
+            <div className="text-pretty text-secondary-label text-xs">{compactDisabledReason}</div>
           ) : null}
         </>
       ) : null}

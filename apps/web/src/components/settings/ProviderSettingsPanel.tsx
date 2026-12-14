@@ -1084,10 +1084,10 @@ export function EnvironmentProviderSettings({
           divided={false}
           className={cn(
             providerCardHeightClassName,
-            "overflow-hidden in-data-settings-page-scroll:border-border/70 @min-[44rem]/providers:grid @min-[44rem]/providers:grid-cols-[17rem_minmax(0,1fr)]",
+            "overflow-hidden in-data-settings-page-scroll:border-border @min-[44rem]/providers:grid @min-[44rem]/providers:grid-cols-[17rem_minmax(0,1fr)]",
           )}
         >
-          <div className="border-b border-border/60 @min-[44rem]/providers:flex @min-[44rem]/providers:min-h-0 @min-[44rem]/providers:flex-col @min-[44rem]/providers:border-r @min-[44rem]/providers:border-b-0">
+          <div className="border-b border-border @min-[44rem]/providers:flex @min-[44rem]/providers:min-h-0 @min-[44rem]/providers:flex-col @min-[44rem]/providers:border-r @min-[44rem]/providers:border-b-0">
             <ScrollArea
               scrollFade
               chainVerticalScroll
@@ -1097,7 +1097,7 @@ export function EnvironmentProviderSettings({
               {!readOnly ? (
                 <button
                   type="button"
-                  className="flex min-h-12 w-full cursor-pointer items-center gap-2 border-t border-border/50 px-3 py-2.5 text-left text-sm text-muted-foreground transition-colors outline-none hover:bg-foreground/[0.04] hover:text-foreground focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-4"
+                  className="flex min-h-12 w-full cursor-pointer items-center gap-2 border-t border-border px-3 py-3 text-left text-sm text-muted-foreground transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-4"
                   onClick={() => setIsAddInstanceDialogOpen(true)}
                 >
                   <PlusIcon className="h-4 w-5 shrink-0" />
@@ -1169,7 +1169,7 @@ export function EnvironmentProviderSettings({
         <SettingsRow
           id={searchableSetting("provider-health-check-interval").id}
           title={
-            <span className="inline-flex items-center gap-1.5">
+            <span className="inline-flex items-center gap-2">
               {searchableSetting("provider-health-check-interval").title}
               <PolicyTooltip>
                 {gt`This interval is configured here, then the shared Background activity policy decides whether provider probes may run when the timer fires. Custom intervals appear as Advanced in Maintenance settings.`}

@@ -54,7 +54,7 @@ export function MicrophoneOrderList(props: {
       <SortableContext items={keys} strategy={verticalListSortingStrategy}>
         <ol
           aria-label={gt`Microphones, preferred first`}
-          className="divide-y divide-border/60 rounded-lg border border-border/60"
+          className="divide-y divide-border rounded-lg border border-border"
         >
           {order.map((entry, index) => {
             const key = microphoneEntryKey(entry);
@@ -110,7 +110,7 @@ function MicrophoneRow(props: {
       ref={setNodeRef}
       style={{ transform: CSS.Translate.toString(transform), transition }}
       className={cn(
-        "items-center gap-x-2 ps-3 pe-1.5",
+        "items-center gap-x-2 ps-3 pe-2",
         canReorder
           ? "grid grid-cols-[1rem_minmax(0,1fr)_auto] py-1 @min-[32rem]/settings-row:grid-cols-[1rem_minmax(0,1fr)_auto_auto]"
           : "flex flex-wrap py-2",
@@ -125,11 +125,11 @@ function MicrophoneRow(props: {
       </span>
       <span className="col-start-2 flex @min-[32rem]/settings-row:col-start-auto">
         {props.inUse ? (
-          <span className="rounded-sm bg-success/12 px-1 text-2xs text-success-foreground">
+          <span className="rounded-sm bg-success/12 px-1 text-xs text-success-foreground">
             <T>In use</T>
           </span>
         ) : props.notConnected ? (
-          <span className="text-2xs text-muted-foreground">
+          <span className="text-xs text-muted-foreground">
             <T>Not connected</T>
           </span>
         ) : null}
@@ -140,7 +140,7 @@ function MicrophoneRow(props: {
             ref={setActivatorNodeRef}
             {...listeners}
             aria-hidden
-            className="hidden size-7 shrink-0 cursor-grab touch-none items-center justify-center rounded text-muted-foreground/70 hover:bg-accent hover:text-foreground active:cursor-grabbing @min-[32rem]/settings-row:flex"
+            className="hidden size-7 shrink-0 cursor-grab touch-none items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground active:cursor-grabbing @min-[32rem]/settings-row:flex"
           >
             <GripVerticalIcon className="size-3.5" />
           </span>

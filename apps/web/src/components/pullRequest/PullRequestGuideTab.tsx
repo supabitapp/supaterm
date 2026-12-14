@@ -123,7 +123,7 @@ export function PullRequestGuideTab({
       <div
         tabIndex={-1}
         data-workspace-focus-default
-        className="scrollbar-gutter-both flex h-full flex-col items-center justify-center-safe gap-2 overflow-y-auto px-4 py-10 text-center outline-none"
+        className="scrollbar-gutter-both flex h-full flex-col items-center justify-center-safe gap-2 overflow-y-auto px-4 py-12 text-center outline-none"
       >
         <p className="text-sm font-medium text-foreground">
           {running
@@ -199,7 +199,7 @@ function FailureDetails({ detail }: { detail: string }) {
       <summary className="cursor-pointer rounded-sm -outline-offset-2 hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
         <T>Technical details</T>
       </summary>
-      <pre className="scrollbar-gutter-both mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-border bg-muted/40 p-3 text-left font-mono text-xs">
+      <pre className="scrollbar-gutter-both mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-border bg-muted p-3 text-left font-mono text-xs">
         {detail}
       </pre>
     </details>

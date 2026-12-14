@@ -87,8 +87,8 @@ function LicenseNoticeRow({
   return (
     <Collapsible open={open} onOpenChange={onOpenChange}>
       <article>
-        <div className="flex items-center hover:bg-muted/35">
-          <CollapsibleTrigger className="group flex min-h-10 min-w-0 flex-1 items-center gap-2.5 rounded-md py-2 ps-3 pe-2 text-start outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:min-h-9 sm:ps-4">
+        <div className="flex items-center hover:bg-muted">
+          <CollapsibleTrigger className="group flex min-h-10 min-w-0 flex-1 items-center gap-3 rounded-md py-2 ps-3 pe-2 text-start outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:min-h-9 sm:ps-4">
             <ChevronRightIcon
               aria-hidden
               className="size-3.5 shrink-0 text-muted-foreground transition-transform duration-200 group-data-panel-open:rotate-90"
@@ -110,7 +110,7 @@ function LicenseNoticeRow({
           {entry.sourceUrl ? (
             <Button
               aria-label={gt`View project source for ${{ name: entry.name }}`}
-              className="me-1.5 sm:me-3"
+              className="me-2 sm:me-3"
               render={<a href={entry.sourceUrl} rel="noreferrer noopener" target="_blank" />}
               size="icon-sm"
               title={gt`Project source`}
@@ -122,8 +122,8 @@ function LicenseNoticeRow({
         </div>
         <CollapsiblePanel>
           {open ? (
-            <div className="pt-1 pe-3 pb-4 ps-9 sm:px-10">
-              <pre className="max-w-[76ch] whitespace-pre-wrap break-words font-mono text-xs/5 text-foreground/80">
+            <div className="pt-1 pe-3 pb-4 ps-9 sm:px-12">
+              <pre className="max-w-[76ch] whitespace-pre-wrap break-words font-mono text-xs/5 text-foreground">
                 {entry.noticeText}
               </pre>
             </div>
@@ -237,12 +237,12 @@ function LicenseHeaderAction({
 
 function LicenseManifestError({ message, onRetry }: { message: string; onRetry: () => void }) {
   return (
-    <div className="flex flex-col items-start gap-3 px-3 py-5 sm:px-4">
+    <div className="flex flex-col items-start gap-3 px-3 py-6 sm:px-4">
       <div className="flex flex-col gap-1">
         <h3 className="text-sm font-medium text-foreground">
           <T>Open-source notices are unavailable</T>
         </h3>
-        <p className="max-w-[70ch] text-pretty text-xs leading-normal text-muted-foreground/80">
+        <p className="max-w-[70ch] text-pretty text-xs leading-normal text-muted-foreground">
           {message}
         </p>
       </div>
@@ -312,7 +312,7 @@ export function OpenSourceLicensesPanel() {
         ) : errorMessage !== null ? (
           <LicenseManifestError message={errorMessage} onRetry={retry} />
         ) : (
-          <p className="px-3 py-5 text-sm/6 text-muted-foreground sm:px-4">
+          <p className="px-3 py-6 text-sm/6 text-muted-foreground sm:px-4">
             <T>Loading open-source notices…</T>
           </p>
         )}

@@ -63,7 +63,7 @@ export const CompactComposerControlsMenu = memo(function CompactComposerControls
             <MenuDivider />
           </>
         ) : null}
-        <div className="flex items-center gap-2 px-2 py-1.5 font-medium text-muted-foreground text-xs">
+        <div className="flex items-center gap-2 px-2 py-2 font-medium text-muted-foreground text-xs">
           <T context="menu section heading, agent permission mode">Access</T>
           {runtimeModeShortcut ? <MenuShortcut>{runtimeModeShortcut}</MenuShortcut> : null}
         </div>
@@ -85,7 +85,7 @@ export const CompactComposerControlsMenu = memo(function CompactComposerControls
           ))}
         </MenuRadioGroup>
         {ceilingReason !== undefined ? (
-          <p className="max-w-64 px-2 py-1.5 text-muted-foreground text-xs">{ceilingReason}</p>
+          <p className="max-w-64 px-2 py-2 text-muted-foreground text-xs">{ceilingReason}</p>
         ) : null}
       </MenuPopup>
     </Menu>

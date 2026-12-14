@@ -307,7 +307,7 @@ export function PullRequestMarkdownTextarea({
               id={listId}
               role="listbox"
               aria-label={m(EMPTY_STATE[trigger?.kind ?? "mention"].label)}
-              className="-mx-1.5"
+              className="-mx-2"
             >
               {candidates.map((completion, index) => (
                 <div
@@ -316,7 +316,7 @@ export function PullRequestMarkdownTextarea({
                   role="option"
                   aria-selected={index === activeIndex}
                   className={cn(
-                    "flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm",
+                    "flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-sm",
                     index === activeIndex &&
                       "bg-accent text-accent-foreground forced-colors:outline-2 forced-colors:outline-solid forced-colors:-outline-offset-2",
                   )}

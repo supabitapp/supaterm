@@ -174,7 +174,7 @@ function ActorTimelineMarker({
       <PullRequestActorAvatar
         actor={actor}
         className={cn(
-          "size-7 bg-muted text-3xs transition-opacity",
+          "size-7 bg-muted text-xs transition-opacity",
           muted && "opacity-45 grayscale",
         )}
       />
@@ -189,7 +189,7 @@ function friendlyReviewState(value: string): string {
 
 function ReviewStateBadge({ state }: { state: string }) {
   return (
-    <span className="text-3xs font-medium text-muted-foreground">{friendlyReviewState(state)}</span>
+    <span className="text-xs font-medium text-muted-foreground">{friendlyReviewState(state)}</span>
   );
 }
 
@@ -296,14 +296,14 @@ function ConversationCard({
             "data-pr-link-target": true,
             tabIndex: -1,
             // Inset: the collapsible panel clips an outer ring's left and right edges.
-            className: "group rounded-lg py-2 ring-1 ring-inset ring-primary/40 outline-none",
+            className: "group rounded-lg py-2 ring-1 ring-inset ring-primary outline-none",
           }
         : { className: "group py-2" })}
     >
       <div className="px-2">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <div className="min-w-0 flex-1">
-            <h2 className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-xs">
+            <h2 className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs">
               {event.kind === "review" ? (
                 <T>
                   <Var>
@@ -326,7 +326,7 @@ function ConversationCard({
               )}
               {event.reviewState ? <ReviewStateBadge state={event.reviewState} /> : null}
             </h2>
-            <PullRequestMetaLine className="mt-1 flex-wrap text-2xs text-muted-foreground">
+            <PullRequestMetaLine className="mt-1 flex-wrap text-xs text-muted-foreground">
               <span>
                 <RelativeTime timestamp={event.at} />
               </span>
@@ -435,7 +435,7 @@ function ConversationGroup({
   if (first === undefined) return null;
 
   return (
-    <div className="relative mb-5 pl-12 [contain-intrinsic-block-size:48px] [content-visibility:auto]">
+    <div className="relative mb-6 pl-12 [contain-intrinsic-block-size:48px] [content-visibility:auto]">
       <ActorTimelineMarker
         actors={actors}
         className="top-6"
@@ -460,7 +460,7 @@ function ConversationGroup({
                   },
                 )}`}
               </span>
-              <span className="block truncate text-3xs text-muted-foreground">
+              <span className="block truncate text-xs text-muted-foreground">
                 {gt`${plural(
                   { count: actors.length },
                   {
@@ -537,7 +537,7 @@ function ReviewThreadEvent({
   const replyCount = thread.replies.length + thread.moreReplies;
 
   return (
-    <div className="group relative mb-5 pl-12 [contain-intrinsic-block-size:48px] [content-visibility:auto]">
+    <div className="group relative mb-6 pl-12 [contain-intrinsic-block-size:48px] [content-visibility:auto]">
       <ActorTimelineMarker
         actors={event.actor ? [event.actor] : []}
         className="top-4"
@@ -546,7 +546,7 @@ function ReviewThreadEvent({
       />
       <button
         type="button"
-        className="flex w-full min-w-0 items-center gap-2 px-2 py-2 text-left text-2xs text-muted-foreground hover:text-foreground"
+        className="flex w-full min-w-0 items-center gap-2 px-2 py-2 text-left text-xs text-muted-foreground hover:text-foreground"
         aria-expanded={expanded}
         onClick={() => {
           setExpanded(!expanded);
@@ -624,7 +624,7 @@ function ReviewThreadEvent({
             }
           />
           {thread.replies.length > 0 ? (
-            <div className="ml-2 space-y-1 border-l border-border/60 pl-3">
+            <div className="ml-2 space-y-1 border-l border-border pl-3">
               {thread.replies.map((reply) => (
                 <ConversationCard
                   key={reply.id}
@@ -661,7 +661,7 @@ function CommitEvent({
   return (
     <button
       type="button"
-      className="group relative mb-5 block w-full cursor-pointer rounded-sm pl-12 text-left outline-none [contain-intrinsic-block-size:48px] [content-visibility:auto] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+      className="group relative mb-6 block w-full cursor-pointer rounded-sm pl-12 text-left outline-none [contain-intrinsic-block-size:48px] [content-visibility:auto] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
       aria-label={gt`View commit ${{ sha: event.id }}`}
       onClick={() => onOpen(event.id)}
     >
@@ -669,12 +669,12 @@ function CommitEvent({
         actors={event.commitAuthors}
         fallback={<GitCommitIcon className="size-3.5" />}
       />
-      <div className="flex min-w-0 items-center gap-2.5 py-1.5">
+      <div className="flex min-w-0 items-center gap-3 py-2">
         <div className="min-w-0 flex-1">
           <div className="truncate text-xs font-semibold text-foreground transition-colors group-hover:text-primary">
             {event.body ?? gt`Untitled commit`}
           </div>
-          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-3xs text-muted-foreground">
+          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
             <code className="font-mono">{event.id.slice(0, 7)}</code>
             <span>
               <RelativeTime timestamp={event.at} />
@@ -685,7 +685,7 @@ function CommitEvent({
           <PullRequestDiffStat
             additions={event.additions}
             deletions={event.deletions}
-            className="ml-auto shrink-0 font-mono text-3xs"
+            className="ml-auto shrink-0 font-mono text-xs"
           />
         ) : null}
       </div>
@@ -739,14 +739,14 @@ function LifecycleEvent({
           };
 
   return (
-    <div className="relative mb-5 pl-12 [contain-intrinsic-block-size:48px] [content-visibility:auto]">
+    <div className="relative mb-6 pl-12 [contain-intrinsic-block-size:48px] [content-visibility:auto]">
       <IconMarker icon={presentation.icon} />
-      <div className="py-1.5 text-xs">
-        <div className="flex flex-wrap items-center gap-1.5">
+      <div className="py-2 text-xs">
+        <div className="flex flex-wrap items-center gap-2">
           {event.actor ? <ActorName actor={event.actor} /> : null}
           <span className="font-semibold text-foreground">{presentation.label}</span>
         </div>
-        <div className="mt-0.5 text-2xs text-muted-foreground">
+        <div className="mt-0.5 text-xs text-muted-foreground">
           <RelativeTime timestamp={event.at} />
         </div>
       </div>
@@ -794,9 +794,9 @@ function ReviewVerdictEvent({
       data-pr-link-target={isTarget ? "true" : undefined}
       tabIndex={isTarget ? -1 : undefined}
       className={cn(
-        "group relative mb-5",
+        "group relative mb-6",
         isTarget
-          ? "ml-12 rounded-lg px-2 ring-1 ring-inset ring-primary/40 outline-none"
+          ? "ml-12 rounded-lg px-2 ring-1 ring-inset ring-primary outline-none"
           : "pl-12 [contain-intrinsic-block-size:48px] [content-visibility:auto]",
         isTarget && event.body && "pb-2",
       )}
@@ -806,9 +806,9 @@ function ReviewVerdictEvent({
         className={cn("top-6", isTarget && "-left-12")}
         fallback={<PullRequestReviewOutcomeIcon outcome={outcome} />}
       />
-      <div className="flex min-w-0 flex-wrap items-center gap-2 py-1.5">
+      <div className="flex min-w-0 flex-wrap items-center gap-2 py-2">
         <div className="min-w-0 flex-1">
-          <h2 className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-xs">
+          <h2 className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs">
             <ActorName actor={event.actor} />
             <SharedTooltipTrigger
               disabled={!stale}
@@ -835,7 +835,7 @@ function ReviewVerdictEvent({
             </SharedTooltipTrigger>
           </h2>
           <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-            <PullRequestMetaLine className="flex-wrap text-2xs text-muted-foreground">
+            <PullRequestMetaLine className="flex-wrap text-xs text-muted-foreground">
               <span>
                 <RelativeTime timestamp={event.at} />
               </span>
@@ -1069,9 +1069,9 @@ export function PullRequestTimelineTab({
         ref={scrollerRef}
         tabIndex={-1}
         data-workspace-focus-default
-        className="scrollbar-gutter-both h-full overflow-y-auto px-4 py-5 outline-none"
+        className="scrollbar-gutter-both h-full overflow-y-auto px-4 py-6 outline-none"
       >
-        <div className="flex flex-col items-center justify-center py-16 text-center text-muted-foreground">
+        <div className="flex flex-col items-center justify-center py-12 text-center text-muted-foreground">
           <PullRequestGlyph.pullRequest className="mb-2 size-5" />
           <p className="text-xs">
             <T>No activity yet.</T>
@@ -1103,7 +1103,7 @@ export function PullRequestTimelineTab({
       tabIndex={-1}
       data-workspace-focus-default
       className="scrollbar-gutter-both h-full px-4 outline-none"
-      contentContainerClassName="relative mx-auto w-full max-w-3xl before:absolute before:bottom-10 before:left-[15px] before:top-6 before:w-px before:bg-border/45"
+      contentContainerClassName="relative mx-auto w-full max-w-3xl before:absolute before:bottom-10 before:left-[15px] before:top-6 before:w-px before:bg-border"
       ListHeaderComponent={
         anchor !== null && targetIndex < 0 && revealUrl === undefined ? (
           <p role="status" className="py-4 text-xs text-muted-foreground">

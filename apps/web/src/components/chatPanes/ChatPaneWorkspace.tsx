@@ -372,7 +372,7 @@ function ChatPaneFrame(props: {
       {split ? (
         <div
           aria-hidden
-          className="pointer-events-none absolute inset-0 z-40 border border-transparent data-[focused=true]:border-primary/35"
+          className="pointer-events-none absolute inset-0 z-40 border border-transparent data-[focused=true]:border-primary"
           data-focused={focused}
           style={paneWindowCornerRadii(cell, layout, windowEdges)}
         />

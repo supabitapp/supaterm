@@ -6,7 +6,7 @@ import { cn } from "~/lib/utils";
 export function healthTone(health: PeerLinkHealth): string {
   if (health.kind === "expired" || health.kind === "failing") return "text-destructive";
   if (health.kind === "unreachable") return "text-muted-foreground";
-  return health.expiresInDays === null ? "text-foreground/70" : "text-warning";
+  return health.expiresInDays === null ? "text-muted-foreground" : "text-warning";
 }
 
 export function healthLabel(health: PeerLinkHealth, gt: ReturnType<typeof useGT>): string {

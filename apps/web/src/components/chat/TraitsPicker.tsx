@@ -459,10 +459,10 @@ export const TraitsMenuContent = memo(function TraitsMenuContentImpl({
             <div key={descriptor.id}>
               {index > 0 ? <MenuDivider /> : null}
               <MenuGroup>
-                <div className="px-2 pt-1.5 pb-1 font-medium text-muted-foreground text-xs">
+                <div className="px-2 pt-2 pb-1 font-medium text-muted-foreground text-xs">
                   {descriptor.label}
                 </div>
-                <div className="px-2 pb-1.5 text-muted-foreground/80 text-xs">{value}</div>
+                <div className="px-2 pb-2 text-muted-foreground text-xs">{value}</div>
               </MenuGroup>
             </div>
           );
@@ -483,11 +483,11 @@ export const TraitsMenuContent = memo(function TraitsMenuContentImpl({
           <div key={descriptor.id}>
             {index > 0 ? <MenuDivider /> : null}
             <MenuGroup>
-              <div className="px-2 pt-1.5 pb-1 font-medium text-muted-foreground text-xs">
+              <div className="px-2 pt-2 pb-1 font-medium text-muted-foreground text-xs">
                 {descriptor.label}
               </div>
               {ultrathinkInBodyText && descriptor.id === primarySelectDescriptor?.id ? (
-                <div className="px-2 pb-1.5 text-muted-foreground/80 text-xs">
+                <div className="px-2 pb-2 text-muted-foreground text-xs">
                   {gt`Your prompt contains "ultrathink" in the text. Remove it to change this option.`}
                 </div>
               ) : null}
@@ -509,7 +509,7 @@ export const TraitsMenuContent = memo(function TraitsMenuContentImpl({
                         {option.isDefault ? <DefaultBadge /> : null}
                       </span>
                       {option.description ? (
-                        <span className="max-w-56 text-pretty text-muted-foreground/80 text-xs">
+                        <span className="max-w-56 text-pretty text-muted-foreground text-xs">
                           {option.description}
                         </span>
                       ) : null}
@@ -528,7 +528,7 @@ export const TraitsMenuContent = memo(function TraitsMenuContentImpl({
           <div key={descriptor.id}>
             {index > 0 || menuSelectDescriptors.length > 0 ? <MenuDivider /> : null}
             <MenuGroup>
-              <div className="px-2 py-1.5 font-medium text-muted-foreground text-xs">
+              <div className="px-2 py-2 font-medium text-muted-foreground text-xs">
                 {descriptor.label}
               </div>
               <MenuRadioGroup
@@ -634,7 +634,7 @@ function SpeedToggleControl({
       }
       label={
         choices ? (
-          <span className="grid gap-1.5 py-0.5">
+          <span className="grid gap-2 py-0.5">
             {levelLabel}
             <TooltipShortcutLabel
               shortcut={isMacPlatform(navigator.platform) ? "⌥ Click" : "Alt+Click"}
@@ -685,7 +685,7 @@ function SpeedToggleControl({
                     : gt({ context: "model speed" })`Ultrafast`}
                 </span>
                 {choice.description ? (
-                  <span className="max-w-56 text-pretty text-muted-foreground/80 text-xs">
+                  <span className="max-w-56 text-pretty text-muted-foreground text-xs">
                     {choice.description}
                   </span>
                 ) : null}
@@ -822,10 +822,7 @@ export const TraitsPicker = memo(function TraitsPicker({
         >
           {isCodexStyle ? (
             <span
-              className={cn(
-                "flex min-w-0 w-full items-center",
-                size === "xs" ? "gap-1" : "gap-1.5",
-              )}
+              className={cn("flex min-w-0 w-full items-center", size === "xs" ? "gap-1" : "gap-2")}
             >
               <span
                 data-composer-control-compact-icon

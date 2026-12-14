@@ -358,7 +358,7 @@ export const ComposerStashMenu = memo(function ComposerStashMenu(props: {
                 <ComposerBanner.Content>
                   <button
                     type="button"
-                    className="min-w-0 flex-1 cursor-pointer truncate text-start text-foreground/80 outline-none before:absolute before:inset-0 before:rounded-sm focus-visible:before:ring-2 focus-visible:before:ring-inset focus-visible:before:ring-ring"
+                    className="min-w-0 flex-1 cursor-pointer truncate text-start text-foreground outline-none before:absolute before:inset-0 before:rounded-sm focus-visible:before:ring-2 focus-visible:before:ring-inset focus-visible:before:ring-ring"
                     dir={markdownProseDirection(stashEntrySnippet(entry, messages))}
                     data-stash-restore={entry.id}
                     aria-label={gt`Restore stashed prompt: ${{ snippet: stashEntrySnippet(entry, messages) }}`}
@@ -391,14 +391,14 @@ export const ComposerStashMenu = memo(function ComposerStashMenu(props: {
                     </span>
                   ) : null}
                   {entry.attachments.length > 0 ? (
-                    <span className="flex shrink-0 items-center -space-x-1.5">
+                    <span className="flex shrink-0 items-center -space-x-2">
                       {entry.attachments.slice(0, 3).map((attachment) => (
                         <img
                           key={attachment.id}
                           src={attachment.dataUrl}
                           alt=""
                           aria-hidden="true"
-                          className="size-4 rounded border border-border/70 object-cover"
+                          className="size-4 rounded border border-border object-cover"
                         />
                       ))}
                     </span>

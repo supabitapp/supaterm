@@ -120,12 +120,12 @@ export function PairingLinkCreatedDialog({
                 {numberedWords(value).map(({ key, word, position }) => (
                   <li
                     key={key}
-                    className="flex items-baseline gap-3 rounded-lg border border-border/70 bg-muted/40 px-3 py-2"
+                    className="flex items-baseline gap-3 rounded-lg border border-border bg-muted px-3 py-2"
                   >
                     <span aria-hidden className="text-xs text-muted-foreground tabular-nums">
                       {position}
                     </span>
-                    <span className="select-all font-mono text-lg">{word}</span>
+                    <span className="select-all font-mono text-base">{word}</span>
                   </li>
                 ))}
               </ol>

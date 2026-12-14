@@ -41,7 +41,7 @@ export function EpubMediaDialog(props: {
     >
       <DialogPopup closeButtonSize="icon-xl">
         <DialogHeader>
-          <DialogTitle className="me-10">{title}</DialogTitle>
+          <DialogTitle className="me-12">{title}</DialogTitle>
         </DialogHeader>
         <div className="px-4 pb-4">
           {isVideo ? (

@@ -121,14 +121,11 @@ export function SimlockDeviceHostsSettings() {
       }
     >
       {hosts.size > 0 ? (
-        <ul className="divide-y divide-border/40 pt-1 pb-2">
+        <ul className="divide-y divide-border pt-1 pb-2">
           {Array.from(hosts.values(), (host) => (
-            <li
-              key={host.id}
-              className="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-2.5 text-sm"
-            >
+            <li key={host.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3 text-sm">
               <div className="min-w-0 flex-1 @max-[32rem]/settings-row:basis-full">
-                <p className="flex items-start gap-1.5 font-medium wrap-anywhere">
+                <p className="flex items-start gap-2 font-medium wrap-anywhere">
                   <CloudIcon className="mt-0.5 size-3.5 shrink-0" /> {host.label}
                 </p>
                 <p className="text-xs text-muted-foreground wrap-anywhere">

@@ -166,7 +166,7 @@ function itemStatusDot(item: VcsDiscoveryItem | SourceControlProviderDiscoveryIt
   if (isProviderDiscoveryItem(item)) {
     return item.status === "available" && item.auth.status === "authenticated"
       ? "bg-success"
-      : "bg-muted-foreground/35";
+      : "bg-border";
   }
   if (item.status !== "available") return "bg-warning";
   return "bg-success";
@@ -252,7 +252,7 @@ function itemSummary({
           <T>
             <Var>{item.label}</Var> is not authenticated on this server. Sign in or configure
             credentials using the{" "}
-            <code className="rounded bg-muted px-1 py-px text-2xs">
+            <code className="rounded bg-muted px-1 py-px text-xs">
               <Var>{item.executable}</Var>
             </code>{" "}
             tool on the server host to enable change request features.
@@ -311,7 +311,7 @@ function DiscoveryItemRow({
     <Collapsible open={isExpanded} onOpenChange={setIsExpanded}>
       <SettingsStatusRow
         label={item.label}
-        icon={mark ? <mark.Icon className="size-4.5 text-foreground/80" /> : null}
+        icon={mark ? <mark.Icon className="size-4.5 text-foreground" /> : null}
         dotClassName={itemStatusDot(item)}
         summary={itemSummary({ item, auth, authAccount, resolve: messages })}
         toggleLabel={hasDetails ? gt`Toggle ${{ label: item.label }} details` : null}
@@ -449,7 +449,7 @@ function SourceControlSectionSkeleton({
                 <Skeleton shape="pill" className="h-4 w-28" />
                 <Skeleton shape="pill" className="h-5 w-14" />
               </div>
-              <Skeleton shape="pill" className="ms-7 h-3 w-2/3 max-w-xs" />
+              <Skeleton shape="pill" className="ms-8 h-3 w-2/3 max-w-xs" />
             </div>
             <Skeleton className="size-10" />
           </div>

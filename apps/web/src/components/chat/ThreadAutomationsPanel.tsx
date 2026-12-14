@@ -39,7 +39,7 @@ import type { MessageResolver } from "../../i18n/messages";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 const STATUS_DOT_CLASS: Record<ScheduledTask["lastRunStatus"], string> = {
-  never: "bg-muted-foreground/40",
+  never: "bg-border",
   running: "bg-sky-500",
   succeeded: "bg-emerald-500",
   failed: "bg-destructive",
@@ -213,12 +213,12 @@ export function ThreadAutomationsPanel(props: {
               side="left"
             >
               <span
-                className="block truncate text-xs font-medium text-foreground/80"
+                className="block truncate text-xs font-medium text-foreground"
                 dir={textDirection(task.title)}
               >
                 {task.title}
               </span>
-              <p className="truncate text-2xs text-muted-foreground">
+              <p className="truncate text-xs text-muted-foreground">
                 {taskScheduleLine(task, now, timestampFormat, tasksQuery.data?.timeZone, m)}
               </p>
             </SharedTooltipTrigger>
@@ -279,7 +279,7 @@ export function ThreadAutomationsPanel(props: {
       </ul>
       {/* Kept last: the details card treats a section whose last child is empty as empty. */}
       {tasksQuery.error !== null ? (
-        <p className="px-2.5 py-1.5 text-2xs text-destructive">
+        <p className="px-3 py-2 text-xs text-destructive">
           <T>
             Could not load automations: <Var>{tasksQuery.error}</Var>
           </T>

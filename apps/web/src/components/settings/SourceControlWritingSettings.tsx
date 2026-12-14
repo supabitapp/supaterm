@@ -256,7 +256,7 @@ export function SourceControlWritingSettingsSection() {
         }
       >
         {writingStyleMixed ? (
-          <div className="mt-3 max-w-2xl space-y-2 pb-3.5">
+          <div className="mt-3 max-w-2xl space-y-2 pb-4">
             {editingAllInstructions ? (
               <>
                 <Textarea
@@ -299,7 +299,7 @@ export function SourceControlWritingSettingsSection() {
             )}
           </div>
         ) : style.mode === "custom" ? (
-          <div className="mt-3 max-w-2xl pb-3.5">
+          <div className="mt-3 max-w-2xl pb-4">
             <Textarea
               dir="auto"
               key={style.customInstructions}
@@ -617,7 +617,7 @@ export function SourceControlWritingSettingsSection() {
               ) : null
             }
           >
-            <div className="mt-3 max-w-2xl pb-3.5">
+            <div className="mt-3 max-w-2xl pb-4">
               <Textarea
                 dir="auto"
                 key={`${scopeKey}:${mixedReviewGuideInstructions}:${settings.reviewGuideInstructions}`}

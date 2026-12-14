@@ -162,7 +162,7 @@ export function SidebarUpdateCapsule({
           <button
             type="button"
             className={cn(
-              "relative hidden shrink-0 cursor-pointer pr-3 pl-1.5 text-xs underline decoration-muted-foreground/60 underline-offset-3 hover:decoration-current transition-opacity duration-200 ease-out starting:opacity-0 motion-reduce:transition-none",
+              "relative hidden shrink-0 cursor-pointer pr-3 pl-2 text-xs underline decoration-muted-foreground/60 underline-offset-3 hover:decoration-current transition-opacity duration-200 ease-out starting:opacity-0 motion-reduce:transition-none",
               expandedControlClassName,
             )}
             onClick={runAction}

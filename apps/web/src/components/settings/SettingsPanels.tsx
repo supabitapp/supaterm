@@ -1971,7 +1971,7 @@ export function ThreadsSettingsPanel() {
                 <T>No text generation providers available.</T>
               </span>
             ) : (
-              <div className="flex flex-wrap items-center justify-end gap-1.5">
+              <div className="flex flex-wrap items-center justify-end gap-2">
                 <ProviderModelPicker
                   environmentId={environmentId}
                   activeInstanceId={textGenInstanceId}
@@ -2273,7 +2273,7 @@ export function MaintenanceSettingsPanel() {
 }
 
 const LEGAL_LINK_CLASS_NAME =
-  "flex min-h-11 items-center justify-between gap-3 px-3 py-3 text-sm font-medium wrap-anywhere first:rounded-t-xl last:rounded-b-xl hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-4";
+  "flex min-h-11 items-center justify-between gap-3 px-3 py-3 text-sm font-medium wrap-anywhere first:rounded-t-xl last:rounded-b-xl hover:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-4";
 
 export function AboutSettingsPanel() {
   const searchableSetting = useSearchableSetting();

@@ -70,7 +70,7 @@ export function WorkflowOpeningBlock(props: {
       <header className="flex min-w-0 items-start gap-2">
         <WorkflowIcon aria-hidden className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <p className="text-2xs font-medium text-muted-foreground">
+          <p className="text-xs font-medium text-muted-foreground">
             <T>Workflow started</T>
           </p>
           <h3 className="truncate text-sm font-medium text-foreground" data-thread-find-text="true">
@@ -83,14 +83,14 @@ export function WorkflowOpeningBlock(props: {
           ) : null}
         </div>
         {headline.agents ? (
-          <span aria-live="polite" className="shrink-0 text-2xs tabular-nums text-muted-foreground">
+          <span aria-live="polite" className="shrink-0 text-xs tabular-nums text-muted-foreground">
             {headline.agents}
           </span>
         ) : null}
       </header>
       {phases.map((phase) => (
         <section key={phase.index} aria-label={`${phase.title} phase`}>
-          <h4 className="flex items-baseline gap-2 px-2 pb-0.5 text-2xs font-medium text-muted-foreground">
+          <h4 className="flex items-baseline gap-2 px-2 pb-0.5 text-xs font-medium text-muted-foreground">
             <span className="min-w-0 truncate" data-thread-find-text="true">
               {phase.title}
             </span>
@@ -131,7 +131,7 @@ function WorkflowMemberRow(props: {
     .replace(/\s+/g, " ")
     .trim();
   const className =
-    "group/subagent flex w-full min-w-0 items-center gap-2.5 rounded-md px-2 py-1.5 text-left";
+    "group/subagent flex w-full min-w-0 items-center gap-3 rounded-md px-2 py-2 text-left";
   return (
     <li>
       <Tooltip>
@@ -148,7 +148,7 @@ function WorkflowMemberRow(props: {
                 {...trigger((intent) => onOpenThread(threadId, intent))}
                 className={cn(
                   className,
-                  "cursor-pointer transition-colors hover:bg-accent/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70",
+                  "cursor-pointer transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70",
                 )}
               />
             )
@@ -167,7 +167,7 @@ function WorkflowMemberRow(props: {
             {detail ? (
               <span
                 className={cn(
-                  "block truncate text-2xs leading-relaxed",
+                  "block truncate text-xs leading-relaxed",
                   failed ? "text-destructive" : "text-muted-foreground",
                 )}
               >
@@ -183,7 +183,7 @@ function WorkflowMemberRow(props: {
           {threadId !== null ? (
             <ChevronRightIcon
               aria-hidden
-              className="size-3.5 shrink-0 text-muted-foreground/60 transition-colors group-hover/subagent:text-foreground"
+              className="size-3.5 shrink-0 text-muted-foreground transition-colors group-hover/subagent:text-foreground"
             />
           ) : null}
         </TooltipTrigger>

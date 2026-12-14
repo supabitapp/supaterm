@@ -659,7 +659,7 @@ export function PullRequestFiltersMenu({
           <T>Filters</T>
         </span>
         {filterCount > 0 ? (
-          <span className="rounded-full bg-muted px-1.5 text-xs text-muted-foreground tabular-nums">
+          <span className="rounded-full bg-muted px-2 text-xs text-muted-foreground tabular-nums">
             {filterCount}
           </span>
         ) : null}

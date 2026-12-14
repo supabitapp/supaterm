@@ -59,7 +59,7 @@ export function WelcomePairing({
 
   return (
     <WelcomeShell subtitle={gt`Connect the computer you want to work on.`}>
-      <div className="mt-10 border-t border-border/60">
+      <div className="mt-12 border-t border-border">
         <WelcomeSection title={gt({ context: "section heading, the machine to pair" })`Computer`}>
           <form
             className="space-y-3 py-2"

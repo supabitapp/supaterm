@@ -176,7 +176,7 @@ export function CleanupResults({
         </div>
       )}
       {notes.map((note) => (
-        <p key={note} className="px-3 py-2.5 text-xs text-muted-foreground sm:px-4">
+        <p key={note} className="px-3 py-3 text-xs text-muted-foreground sm:px-4">
           {note}
         </p>
       ))}

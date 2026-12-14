@@ -75,7 +75,7 @@ interface BranchToolbarProps {
 }
 
 const COMPOSER_CONTEXT_MOTION_DURATION_MS = 180;
-const CONTEXT_STRIP_CLASS = "gap-1 text-xs font-normal text-muted-foreground/70";
+const CONTEXT_STRIP_CLASS = "gap-1 text-xs font-normal text-muted-foreground";
 const COMPOSER_CONTEXT_LABEL_SELECTOR = "[data-composer-label]";
 
 /**

@@ -34,10 +34,10 @@ import { CommandOutputPanel } from "./CommandOutputPanel";
 import { ShellCommandBlock } from "./ShellCommandBlock";
 
 const chipClassName =
-  "inline-flex h-6 min-w-0 max-w-full items-center gap-1.5 rounded-full bg-foreground/4 px-2.5 ring-1 ring-foreground/6 ring-inset";
+  "inline-flex h-6 min-w-0 max-w-full items-center gap-2 rounded-full bg-muted px-3 ring-1 ring-border ring-inset";
 const chipButtonClassName = cn(
   chipClassName,
-  "relative cursor-pointer transition-colors duration-150 ease-out before:absolute before:inset-x-0 before:-inset-y-2 hover:bg-foreground/8 focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:before:-inset-y-2.5",
+  "relative cursor-pointer transition-colors duration-150 ease-out before:absolute before:inset-x-0 before:-inset-y-2 hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:before:-inset-y-2.5",
 );
 
 const isSettledWithoutChecks = (result: AsyncResult.AsyncResult<unknown, unknown>) =>
@@ -193,14 +193,14 @@ function CollapsibleWorkChips({
   return (
     <span
       className={cn(
-        "relative flex min-w-0 flex-1 items-center gap-x-1.5 gap-y-4 pointer-coarse:gap-y-5",
+        "relative flex min-w-0 flex-1 items-center gap-x-2 gap-y-4 pointer-coarse:gap-y-6",
         expanded && "flex-wrap",
       )}
     >
       <span
         key={chips.map(({ id }) => id).join("\n")}
         aria-hidden
-        className="invisible absolute inset-0 flex gap-1.5 overflow-clip"
+        className="invisible absolute inset-0 flex gap-2 overflow-clip"
         ref={measure}
       >
         {chips.map(({ id, label }) => (
@@ -277,12 +277,12 @@ export function BackgroundTaskOutputPopover({ handle }: { handle: BackgroundTask
               </span>
             </div>
             {payload.command !== undefined ? (
-              <div className="mb-2 max-h-32 overflow-y-auto rounded-md border border-border bg-muted/20 p-2 font-mono text-(length:--font-size-code,var(--text-2xs)) whitespace-pre-wrap break-words select-text">
+              <div className="mb-2 max-h-32 overflow-y-auto rounded-md border border-border bg-muted p-2 font-mono text-(length:--font-size-code,var(--text-xs)) whitespace-pre-wrap break-words select-text">
                 <ShellCommandBlock command={payload.command} />
               </div>
             ) : null}
             {/* Fixed, so the popover keeps its place while output streams in. */}
-            <div className="h-80 font-mono text-(length:--font-size-code,var(--text-2xs)) leading-relaxed whitespace-pre-wrap break-words select-text [&_*]:[scrollbar-width:none] [&_*::-webkit-scrollbar]:hidden">
+            <div className="h-80 font-mono text-(length:--font-size-code,var(--text-xs)) leading-relaxed whitespace-pre-wrap break-words select-text [&_*]:[scrollbar-width:none] [&_*::-webkit-scrollbar]:hidden">
               <CommandOutputPanel
                 output={orchestrationEnvironment.v2.backgroundTaskOutput({
                   environmentId: payload.environmentId,

@@ -541,7 +541,7 @@ export function ProviderEnvironmentSection(props: {
           {rows.map((variable, index) => {
             if (props.managed?.names.has(variable.name)) {
               return (
-                <div key={variable.id} className="flex min-w-0 flex-wrap items-center gap-1.5">
+                <div key={variable.id} className="flex min-w-0 flex-wrap items-center gap-2">
                   <code className="min-w-0 truncate text-xs sm:w-44 sm:shrink-0">
                     {variable.name}
                   </code>
@@ -551,7 +551,7 @@ export function ProviderEnvironmentSection(props: {
             }
             const Icon = variable.sensitive ? LockIcon : LockOpenIcon;
             return (
-              <div key={variable.id} className="flex min-w-0 flex-wrap items-center gap-1.5">
+              <div key={variable.id} className="flex min-w-0 flex-wrap items-center gap-2">
                 <DraftInput
                   size="sm"
                   font="mono"
@@ -703,13 +703,13 @@ function ProjectOverrideInheritance({
         <LayersIcon className="size-3 text-primary" />
       </SharedTooltipTrigger>
       <PopoverPopup align="end" width="md" padding="none">
-        <ol role="list" className="px-3 py-2.5 text-sm">
+        <ol role="list" className="px-3 py-3 text-sm">
           {layers.map((layer) => (
             <li
               key={layer.key}
               className={cn(
                 "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 rounded-md px-2 py-1",
-                layer.effective && "bg-foreground/[0.06]",
+                layer.effective && "bg-muted",
               )}
             >
               <span
@@ -722,7 +722,7 @@ function ProjectOverrideInheritance({
               </span>
               <span
                 className={cn(
-                  "flex items-center gap-1.5",
+                  "flex items-center gap-2",
                   layer.effective ? "text-foreground" : "text-muted-foreground",
                 )}
               >
@@ -1077,7 +1077,7 @@ export function ProviderInstanceCard({
       }
       showBadge={Boolean(accentColor)}
       className="size-5"
-      iconClassName="size-4 text-foreground/80"
+      iconClassName="size-4 text-foreground"
       badgeClassName="right-[-0.125rem] bottom-[-0.125rem] h-3 min-w-3 px-0.5 text-5xs"
     />
   );
@@ -1181,15 +1181,15 @@ export function ProviderInstanceCard({
             />
           ) : null}
           {onRunVersionAction && updateCommand ? (
-            <div className="flex items-center gap-2 text-3xs font-medium uppercase tracking-wider text-muted-foreground">
+            <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-muted-foreground">
               <span aria-hidden className="h-px flex-1 bg-border" />
               <T>or, update manually using</T>
               <span aria-hidden className="h-px flex-1 bg-border" />
             </div>
           ) : null}
           {updateCommand ? (
-            <div className="flex min-w-0 items-center gap-1 rounded-md border border-border/70 bg-muted/40 py-0.5 pr-0.5 pl-2">
-              <code className="min-w-0 flex-1 truncate font-mono text-2xs text-foreground">
+            <div className="flex min-w-0 items-center gap-1 rounded-md border border-border bg-muted py-0.5 pr-0.5 pl-2">
+              <code className="min-w-0 flex-1 truncate font-mono text-xs text-foreground">
                 {updateCommand}
               </code>
               <SharedTooltipTrigger
@@ -1223,10 +1223,10 @@ export function ProviderInstanceCard({
       <div
         data-slot="settings-row"
         className={cn(
-          "group relative flex min-h-13 items-center gap-3 px-3 py-1.5 transition-colors sm:px-4",
+          "group relative flex min-h-13 items-center gap-3 px-3 py-2 transition-colors sm:px-4",
           selected
-            ? "bg-foreground/[0.07] forced-colors:outline-2 forced-colors:outline-solid forced-colors:-outline-offset-2"
-            : "hover:bg-foreground/[0.04]",
+            ? "bg-muted forced-colors:outline-2 forced-colors:outline-solid forced-colors:-outline-offset-2"
+            : "hover:bg-muted",
         )}
       >
         <div
@@ -1260,7 +1260,7 @@ export function ProviderInstanceCard({
             <span
               className={
                 enabled || updateProgress
-                  ? "mt-0.5 flex items-start gap-1.5 text-xs leading-normal text-muted-foreground"
+                  ? "mt-0.5 flex items-start gap-2 text-xs leading-normal text-muted-foreground"
                   : "sr-only"
               }
             >
@@ -1289,7 +1289,7 @@ export function ProviderInstanceCard({
             </span>
           </span>
         </div>
-        <span className="pointer-events-none relative flex h-5 shrink-0 items-center gap-1.5 *:pointer-events-auto">
+        <span className="pointer-events-none relative flex h-5 shrink-0 items-center gap-2 *:pointer-events-auto">
           {projectOverride?.hasOverride ? (
             <span className="flex items-center">
               {projectOverride.valueMixed ? (
@@ -1328,7 +1328,7 @@ export function ProviderInstanceCard({
   }
 
   const editorHeaderAction = (
-    <div className="flex shrink-0 items-center gap-1.5">
+    <div className="flex shrink-0 items-center gap-2">
       {driverOption?.badgeLabel ? (
         <Badge variant="warning" size="sm" className="shrink-0">
           {driverOption.badgeLabel}
@@ -1365,12 +1365,12 @@ export function ProviderInstanceCard({
   );
 
   const statusContent = (
-    <div className="ps-10 pe-3 pb-3 text-xs text-muted-foreground wrap-anywhere sm:ps-11 sm:pe-4">
+    <div className="ps-12 pe-3 pb-3 text-xs text-muted-foreground wrap-anywhere sm:ps-12 sm:pe-4">
       <h3 className="sr-only">{gt`Status`}</h3>
       <ProviderStatusDiagnostic detail={statusDiagnostic}>
         <div
           tabIndex={statusDiagnostic ? 0 : undefined}
-          className="flex min-w-0 flex-wrap items-center gap-x-1.5"
+          className="flex min-w-0 flex-wrap items-center gap-x-2"
         >
           {editorStatusNode}
         </div>
@@ -1394,9 +1394,9 @@ export function ProviderInstanceCard({
         </div>
       ) : null}
       {urlAuthAction && onAcceptUrlAuth ? (
-        <div className="grid max-w-xl gap-1.5 pt-1 text-xs">
+        <div className="grid max-w-xl gap-2 pt-1 text-xs">
           <p>{urlAuthAction.message}</p>
-          <code className="break-all text-2xs">{urlAuthAction.url}</code>
+          <code className="break-all text-xs">{urlAuthAction.url}</code>
           <Button
             render={
               <a
@@ -1456,7 +1456,7 @@ export function ProviderInstanceCard({
       >
         {statusContent}
         {managedReason !== undefined ? (
-          <div className="px-3 py-2.5 sm:px-4">
+          <div className="px-3 py-3 sm:px-4">
             <ManagedNotice>{managedReason}</ManagedNotice>
           </div>
         ) : null}
@@ -1573,7 +1573,7 @@ export function ProviderInstanceCard({
         className={readOnly ? "opacity-50 select-none" : undefined}
       >
         {instanceLocks?.wholeEnvironment ? (
-          <div className="px-3 py-2.5 sm:px-4">
+          <div className="px-3 py-3 sm:px-4">
             <ManagedNotice>{instanceLocks.reason}</ManagedNotice>
           </div>
         ) : null}

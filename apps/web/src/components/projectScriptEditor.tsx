@@ -384,7 +384,7 @@ function ProjectScriptEditorForm({
       <DialogPanel>
         <form id={formId} onSubmit={submit}>
           <fieldset className="space-y-4" disabled={isSaving || !canEditActions}>
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <Label htmlFor="script-name">
                 <T>Name</T>
               </Label>
@@ -412,8 +412,8 @@ function ProjectScriptEditorForm({
                             type="button"
                             className={`relative flex flex-col items-center gap-2 rounded-md border px-2 py-2 text-xs dark:border-transparent ${
                               isSelected
-                                ? "border-primary/70 bg-primary/10 ring-inset dark:ring-1 dark:ring-primary/30"
-                                : "border-border/70 hover:bg-accent/60 dark:bg-white/[0.035]"
+                                ? "border-primary bg-muted ring-inset dark:ring-1 dark:ring-primary"
+                                : "border-border hover:bg-muted dark:bg-white/[0.035]"
                             }`}
                             onClick={() => {
                               setIcon(entry.id);
@@ -438,7 +438,7 @@ function ProjectScriptEditorForm({
                 />
               </div>
             </div>
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <Label htmlFor="script-keybinding">
                 <T>Keybinding</T>
               </Label>
@@ -458,7 +458,7 @@ function ProjectScriptEditorForm({
                 </T>
               </p>
             </div>
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <Label htmlFor="script-command">
                 <T>Command</T>
               </Label>
@@ -471,7 +471,7 @@ function ProjectScriptEditorForm({
                 onChange={(event) => setCommand(event.target.value)}
               />
             </div>
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <Label htmlFor="script-preview-url">
                 <T>Preview URL (optional)</T>
               </Label>
@@ -485,7 +485,7 @@ function ProjectScriptEditorForm({
                 <T>Open this URL in the in-app preview when this action runs.</T>
               </p>
             </div>
-            <label className="flex items-center justify-between gap-3 rounded-md border border-border/70 px-3 py-2 text-sm dark:border-transparent dark:bg-white/[0.035]">
+            <label className="flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2 text-sm dark:border-transparent dark:bg-white/[0.035]">
               <span>
                 <T>Run automatically on worktree creation</T>
               </span>
@@ -495,7 +495,7 @@ function ProjectScriptEditorForm({
               />
             </label>
             <label
-              className={`flex items-center justify-between gap-3 rounded-md border border-border/70 px-3 py-2 text-sm dark:border-transparent dark:bg-white/[0.035] ${
+              className={`flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2 text-sm dark:border-transparent dark:bg-white/[0.035] ${
                 runOnWorktreeCreate ? "" : "opacity-60"
               }`}
             >
@@ -508,7 +508,7 @@ function ProjectScriptEditorForm({
                 onCheckedChange={(checked) => setWaitForSetup(Boolean(checked))}
               />
             </label>
-            <label className="flex items-center justify-between gap-3 rounded-md border border-border/70 px-3 py-2 text-sm dark:border-transparent dark:bg-white/[0.035]">
+            <label className="flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2 text-sm dark:border-transparent dark:bg-white/[0.035]">
               <span>
                 <T>Run in the thread's worktree when the thread is marked Done</T>
               </span>
@@ -517,7 +517,7 @@ function ProjectScriptEditorForm({
                 onCheckedChange={(checked) => setRunOnDone(Boolean(checked))}
               />
             </label>
-            <label className="flex items-center justify-between gap-3 rounded-md border border-border/70 px-3 py-2 text-sm dark:border-transparent dark:bg-white/[0.035]">
+            <label className="flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2 text-sm dark:border-transparent dark:bg-white/[0.035]">
               <span>
                 <T>Stop this action when the thread is marked Done</T>
               </span>
@@ -527,7 +527,7 @@ function ProjectScriptEditorForm({
               />
             </label>
             <label
-              className={`flex items-center justify-between gap-3 rounded-md border border-border/70 px-3 py-2 text-sm dark:border-transparent dark:bg-white/[0.035] ${
+              className={`flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2 text-sm dark:border-transparent dark:bg-white/[0.035] ${
                 previewUrl.trim().length === 0 ? "opacity-60" : ""
               }`}
             >

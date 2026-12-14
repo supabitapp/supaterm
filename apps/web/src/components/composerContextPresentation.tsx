@@ -415,12 +415,12 @@ function ComposerReviewCommentDetails({ comment }: { comment: ReviewCommentConte
       ? comment.filePath || `review.${comment.fenceLanguage || "txt"}`
       : "review.diff";
   return (
-    <div className="space-y-2 overflow-hidden rounded-lg border border-border/70 bg-background/70 p-3">
+    <div className="space-y-2 overflow-hidden rounded-lg border border-border bg-background/70 p-3">
       <div className="space-y-1">
         <div className="flex text-xs font-medium text-foreground">
           <MiddleTruncate value={comment.filePath} />
         </div>
-        <div className="text-secondary-label text-2xs">
+        <div className="text-secondary-label text-xs">
           {reviewCommentSectionText(sectionTitle, messages)} ·{" "}
           {reviewCommentRangeText(comment.rangeLabel, messages)}
         </div>
@@ -457,19 +457,19 @@ function ComposerPreviewAnnotationDetails({
 
   const screenshotUrl = annotation.screenshot?.dataUrl || screenshot?.previewUrl;
   return (
-    <div className="overflow-hidden rounded-lg border border-border/70 bg-background/70">
+    <div className="overflow-hidden rounded-lg border border-border bg-background/70">
       {screenshotUrl ? (
         <img
           src={screenshotUrl}
           alt={gt`Annotated preview crop`}
-          className="max-h-64 w-full border-border/70 border-b bg-muted object-contain"
+          className="max-h-64 w-full border-border border-b bg-muted object-contain"
         />
       ) : (
-        <div className="border-border/70 border-b bg-muted/40 px-3 py-2 text-secondary-label text-xs">
+        <div className="border-border border-b bg-muted px-3 py-2 text-secondary-label text-xs">
           <T>Screenshot unavailable</T>
         </div>
       )}
-      <div className="whitespace-pre-wrap wrap-break-word px-3 py-2.5 text-sm text-foreground">
+      <div className="whitespace-pre-wrap wrap-break-word px-3 py-3 text-sm text-foreground">
         {summary}
       </div>
     </div>

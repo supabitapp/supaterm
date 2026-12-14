@@ -111,7 +111,7 @@ function WorkflowMemberRow({
           </span>
           <span className="sr-only">{member.status}</span>
           {member.cached || member.startedAt ? (
-            <span className="shrink-0 text-2xs font-normal tabular-nums text-muted-foreground">
+            <span className="shrink-0 text-xs font-normal tabular-nums text-muted-foreground">
               <WorkflowMemberElapsed member={member} />
             </span>
           ) : null}
@@ -249,10 +249,10 @@ export function ThreadLineageWorkflowRow({
                             <T context="workflow phase status">Failed</T>
                           </SectionHeaderStatus>
                         ) : null}
-                        <span className="shrink-0 text-2xs font-normal tabular-nums">
+                        <span className="shrink-0 text-xs font-normal tabular-nums">
                           {gt`${plural({ count: phase.members.length }, { one: part`${{ settled: phase.settledCount }}/${{ count: phase.members.length }} agent`, other: part`${{ settled: phase.settledCount }}/${{ count: phase.members.length }} agents` })}`}
                         </span>
-                        <span className="shrink-0 text-2xs font-normal tabular-nums empty:hidden">
+                        <span className="shrink-0 text-xs font-normal tabular-nums empty:hidden">
                           <AgentElapsed agent={phaseElapsed(phase)} />
                         </span>
                       </>
@@ -296,7 +296,7 @@ export function ThreadLineageWorkflowRow({
             {phases.length === 0 && group.unphasedMembers.length === 0 ? (
               <li
                 className={cn(
-                  "flex items-center px-2 text-2xs text-muted-foreground/70",
+                  "flex items-center px-2 text-xs text-muted-foreground",
                   THREAD_DETAILS_PANEL_ROW_HEIGHT_CLASS,
                 )}
               >

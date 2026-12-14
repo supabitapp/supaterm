@@ -169,7 +169,7 @@ export function ThreadDetailsLimits({
                   iconClassName="size-4"
                 />
               ) : null}
-              <span className="flex min-w-0 items-baseline gap-1.5">
+              <span className="flex min-w-0 items-baseline gap-2">
                 <span className="truncate">{label}</span>
                 {weekly ? (
                   <span className="truncate text-xs font-normal text-muted-foreground group-aria-expanded/limits:hidden">
@@ -181,7 +181,7 @@ export function ThreadDetailsLimits({
                 <span
                   className={cn(
                     "flex items-center text-xs tabular-nums group-aria-expanded/limits:hidden",
-                    weekly ? "gap-1.5" : "gap-3",
+                    weekly ? "gap-2" : "gap-3",
                   )}
                 >
                   {summary.map(({ window, displayed, tone }) => (
@@ -207,7 +207,7 @@ export function ThreadDetailsLimits({
               </span>
             </CollapsibleTrigger>
             <CollapsiblePanel>
-              <div className="mx-px flex flex-wrap gap-x-3 gap-y-1 px-2.5 pt-0.5">
+              <div className="mx-px flex flex-wrap gap-x-3 gap-y-1 px-3 pt-0.5">
                 {readings.map((reading) => (
                   <LimitRow
                     key={reading.window.id}
@@ -266,7 +266,7 @@ function LimitRow({
             aria-label={title}
             aria-describedby={details.length > 0 ? descriptionId : undefined}
             className={cn(
-              "relative isolate flex min-h-8 min-w-[min(7rem,100%)] grow items-center justify-between gap-1 rounded-md px-2 py-1 text-foreground/80 outline-none hover:text-foreground hover:bg-black/[0.035] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring active:bg-black/[0.06] data-popup-open:bg-black/[0.035] dark:hover:bg-white/[0.08] dark:active:bg-white/[0.12] dark:data-popup-open:bg-white/[0.08]",
+              "relative isolate flex min-h-8 min-w-[min(7rem,100%)] grow items-center justify-between gap-1 rounded-md px-2 py-1 text-foreground outline-none hover:text-foreground hover:bg-black/[0.035] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring active:bg-black/[0.06] data-popup-open:bg-black/[0.035] dark:hover:bg-white/[0.08] dark:active:bg-white/[0.12] dark:data-popup-open:bg-white/[0.08]",
               wide ? "basis-full" : "basis-[45%]",
             )}
           />
@@ -274,22 +274,18 @@ function LimitRow({
       >
         <span
           aria-hidden
-          className="pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-[inherit] bg-foreground/[0.035] dark:bg-foreground/[0.055]"
+          className="pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-[inherit] bg-muted dark:bg-muted"
         >
           <span
             className={cn(
               "absolute inset-y-0 start-0",
-              tone === "error"
-                ? "bg-error/15"
-                : tone === "warning"
-                  ? "bg-warning/15"
-                  : "bg-foreground/10",
+              tone === "error" ? "bg-error/15" : tone === "warning" ? "bg-warning/15" : "bg-muted",
             )}
             style={{ width: `${displayed}%` }}
           />
           {tick !== null ? (
             <span
-              className="absolute inset-y-0 w-px border-y-5 border-foreground/50"
+              className="absolute inset-y-0 w-px border-y-5 border-muted-foreground"
               style={{ insetInlineStart: `clamp(3px, ${tick}%, calc(100% - 4px))` }}
             />
           ) : null}
@@ -341,7 +337,7 @@ function UsageAccessRow({
   if (provider === undefined) return null;
   return (
     <>
-      <div className="col-span-3 grid h-6 grid-cols-subgrid items-center px-2.5">
+      <div className="col-span-3 grid h-6 grid-cols-subgrid items-center px-3">
         <span className="text-muted-foreground">
           {gt({ context: "usage limits row label" })`Limits`}
         </span>
@@ -393,7 +389,7 @@ function UsageStatusRow({
             onClick={openUsageLimits}
             aria-label={gt`${{ label }}: ${{ value }}`}
             aria-describedby={descriptionId}
-            className="col-span-3 grid h-6 cursor-pointer grid-cols-subgrid items-center rounded-lg px-2.5 outline-none hover:bg-black/[0.035] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-popup-open:bg-black/[0.035] dark:hover:bg-white/[0.08] dark:data-popup-open:bg-white/[0.08]"
+            className="col-span-3 grid h-6 cursor-pointer grid-cols-subgrid items-center rounded-lg px-3 outline-none hover:bg-black/[0.035] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-popup-open:bg-black/[0.035] dark:hover:bg-white/[0.08] dark:data-popup-open:bg-white/[0.08]"
           />
         }
       >

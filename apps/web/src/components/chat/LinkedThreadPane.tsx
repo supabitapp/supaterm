@@ -45,7 +45,7 @@ function LinkedThreadComposer(props: {
   const { label, via } = props;
   const gt = useGT();
   return (
-    <div className="chat-composer-lane flex shrink-0 flex-col gap-1 pt-1.5 pb-4 sm:pt-2 sm:pb-5">
+    <div className="chat-composer-lane flex shrink-0 flex-col gap-1 pt-2 pb-4 sm:pt-2 sm:pb-6">
       {props.notice}
       <ComposerSurface.Shell>
         <ComposerSurface.Host>
@@ -263,7 +263,7 @@ function LinkedThreadPaneHeader(props: {
 }) {
   const gt = useGT();
   return (
-    <div className="flex h-9 shrink-0 items-center gap-1.5 border-b border-border/60 pr-1.5 pl-2">
+    <div className="flex h-9 shrink-0 items-center gap-2 border-b border-border pr-2 pl-2">
       {props.onBackToSubagents ? (
         <SharedTooltipTrigger
           render={
@@ -286,7 +286,7 @@ function LinkedThreadPaneHeader(props: {
       >
         {props.title}
       </h2>
-      <span className="shrink-0 text-2xs text-muted-foreground">
+      <span className="shrink-0 text-xs text-muted-foreground">
         <T>
           on <Var>{props.label}</Var>
         </T>

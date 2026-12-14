@@ -146,7 +146,7 @@ function ThreadHandoffDialog({
               {options.map((option) => (
                 <label
                   key={option.environmentId}
-                  className="flex items-start gap-2.5 text-sm has-data-disabled:text-muted-foreground"
+                  className="flex items-start gap-3 text-sm has-data-disabled:text-muted-foreground"
                 >
                   <Radio
                     className="mt-0.5"
@@ -154,7 +154,7 @@ function ThreadHandoffDialog({
                     disabled={option.reason !== null && !option.projectSelectionRequired}
                   />
                   <span className="flex min-w-0 flex-col gap-0.5">
-                    <span className="flex min-w-0 items-center gap-1.5 font-medium">
+                    <span className="flex min-w-0 items-center gap-2 font-medium">
                       <EnvironmentMachineIcon
                         kind={machines.get(option.environmentId) ?? "server"}
                         className="size-3.5 shrink-0"

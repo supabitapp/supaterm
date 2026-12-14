@@ -166,7 +166,7 @@ export function McpSignInAction({
                     <T>Copy link</T>
                   </Button>
                 </div>
-                <label className="grid gap-1.5 text-sm">
+                <label className="grid gap-2 text-sm">
                   <T>Address of the page your browser opened</T>
                   <Input
                     // Browsers can hide `http://`, which the environment adds back.

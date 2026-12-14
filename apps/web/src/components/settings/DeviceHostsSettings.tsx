@@ -428,7 +428,7 @@ function DeviceHostList({
         return (
           <div
             key={host.id}
-            className="flex flex-wrap items-center gap-2 border-t border-border/40 py-2.5 first:border-t-0"
+            className="flex flex-wrap items-center gap-2 border-t border-border py-3 first:border-t-0"
           >
             <div className="min-w-0 flex-1 @max-[32rem]/settings-row:basis-full">
               <div className="flex min-w-0 items-center gap-2">
@@ -562,7 +562,7 @@ function DeviceHostList({
             {!compact && progress ? (
               <span
                 role="status"
-                className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"
+                className="inline-flex items-center gap-2 text-xs text-muted-foreground"
               >
                 <Spinner size="xs" />
                 {progress}

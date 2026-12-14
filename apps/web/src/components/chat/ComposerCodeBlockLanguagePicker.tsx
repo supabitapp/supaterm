@@ -52,7 +52,7 @@ export function ComposerCodeBlockLanguagePicker(props: {
   const selected = items.find((entry) => entry.id === current) ?? null;
 
   return (
-    <span className="-ml-1.5 flex min-w-0">
+    <span className="-ml-2 flex min-w-0">
       <Combobox
         items={items}
         filteredItems={filteredItems}

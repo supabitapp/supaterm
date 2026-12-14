@@ -116,7 +116,7 @@ export function AgentRowLayout({
 
 export function ReadyMark() {
   return (
-    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-success-foreground">
+    <span className="inline-flex items-center gap-2 text-xs font-medium text-success-foreground">
       <CheckIcon className="size-3.5" />
       <T context="agent status">Ready</T>
     </span>
@@ -572,7 +572,7 @@ export function SetupAgentRow({
         : gt({ context: "agent setup status" })`Up next`;
     const detail =
       state === "ready" ? (
-        <span className="inline-flex items-center gap-1.5">
+        <span className="inline-flex items-center gap-2">
           <ReadyMark />
           {provider.auth.label ? <span>· {provider.auth.label}</span> : null}
         </span>

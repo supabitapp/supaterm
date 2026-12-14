@@ -200,7 +200,7 @@ export function PullRequestReviewForm({
               className="mr-auto w-auto min-w-0"
               aria-label={gt`Review verdict`}
             >
-              <span className="flex items-center gap-1.5">
+              <span className="flex items-center gap-2">
                 {selectedVerdict?.icon}
                 {selectedVerdict ? resolve(selectedVerdict.label) : null}
               </span>
@@ -208,7 +208,7 @@ export function PullRequestReviewForm({
             <SelectPopup side="top" alignItemWithTrigger={false}>
               {offered.map((verdict) => (
                 <SelectItem key={verdict.value} value={verdict.value}>
-                  <span className="flex items-center gap-1.5">
+                  <span className="flex items-center gap-2">
                     {verdict.icon}
                     {resolve(verdict.label)}
                   </span>

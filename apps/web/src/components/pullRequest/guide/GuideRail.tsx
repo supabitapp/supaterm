@@ -73,17 +73,17 @@ function RailRow({
       aria-current={active ? "step" : undefined}
       onClick={onClick}
       className={cn(
-        "flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+        "flex w-full items-start gap-2 rounded-md px-2 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
         active
           ? "bg-accent text-accent-foreground forced-colors:outline-2 forced-colors:outline-solid forced-colors:-outline-offset-2 forced-colors:focus-visible:outline-4 forced-colors:focus-visible:-outline-offset-4"
-          : "hover:bg-accent/50",
+          : "hover:bg-muted",
       )}
     >
       {lead}
       <span className="flex min-w-0 flex-col gap-0.5">
         <span className="text-sm text-foreground">{title}</span>
         {detail !== null ? (
-          <span className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+          <span className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
             {detail}
           </span>
         ) : null}
@@ -97,7 +97,7 @@ function StopBullet({ number, seen }: { number: number; seen: boolean }) {
   return (
     <span
       className={cn(
-        "flex size-5 shrink-0 items-center justify-center rounded-full border text-2xs tabular-nums",
+        "flex size-5 shrink-0 items-center justify-center rounded-full border text-xs tabular-nums",
         seen ? "border-success/40 text-success-foreground" : "border-border text-muted-foreground",
       )}
     >

@@ -151,7 +151,7 @@ function DraftStartError({ onRetry }: { readonly onRetry: () => void }) {
           <EmptyDescription>
             <T>The project is still available. Try opening the draft again.</T>
           </EmptyDescription>
-          <div className="mt-5 flex justify-center">
+          <div className="mt-6 flex justify-center">
             <Button size="sm" onClick={onRetry}>
               <RefreshIcon size="md" />
               <T>Try again</T>
@@ -179,16 +179,16 @@ function HostedStaticOnboardingState() {
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden bg-background">
         <WorkspacePageHeader electron={isElectron} className="border-b border-border">
           <div className="flex items-center gap-2">
-            <span className="text-sm font-medium text-foreground md:text-muted-foreground/60">
+            <span className="text-sm font-medium text-foreground md:text-muted-foreground">
               {APP_DISPLAY_NAME}
             </span>
           </div>
         </WorkspacePageHeader>
 
         <Empty className="flex-1">
-          <div className="w-full max-w-xl rounded-3xl border border-border/55 bg-card/20 px-8 py-12 shadow-sm/5">
+          <div className="w-full max-w-xl rounded-3xl border border-border bg-card/20 px-8 py-12 shadow-sm/5">
             <EmptyHeader className="max-w-none">
-              <div className="mx-auto mb-5 flex size-11 items-center justify-center rounded-xl border border-border/70 bg-background/70 text-muted-foreground">
+              <div className="mx-auto mb-6 flex size-11 items-center justify-center rounded-xl border border-border bg-background/70 text-muted-foreground">
                 <LinkIcon className="size-5" />
               </div>
               <EmptyTitle>

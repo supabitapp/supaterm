@@ -156,7 +156,7 @@ const byTrouble = (left: FleetLinkEdge, right: FleetLinkEdge) =>
 function healthBorder(health: PeerLinkHealth): string {
   if (health.kind === "expired") return "border-dotted border-destructive/70";
   if (health.kind === "failing") return "border-destructive/70";
-  if (health.kind === "unreachable") return "border-dashed border-foreground/35";
+  if (health.kind === "unreachable") return "border-dashed border-border";
   return health.expiresInDays === null ? "border-border" : "border-warning/70";
 }
 
@@ -169,10 +169,10 @@ const ROUTE_STYLES: Record<
     width: 1.75,
     pill: "border-success/70 font-medium text-foreground",
   },
-  standby: { wire: "text-muted-foreground/60", width: 1, pill: "border-border" },
+  standby: { wire: "text-muted-foreground", width: 1, pill: "border-border" },
   trying: { wire: "text-warning", width: 1, dash: "1 4", pill: "border-warning/60" },
-  down: { wire: "text-muted-foreground/60", width: 1, dash: "4 4", pill: "border-dashed" },
-  idle: { wire: "text-muted-foreground/40", width: 1, dash: "4 4", pill: "border-dashed" },
+  down: { wire: "text-muted-foreground", width: 1, dash: "4 4", pill: "border-dashed" },
+  idle: { wire: "text-muted-foreground", width: 1, dash: "4 4", pill: "border-dashed" },
   refused: {
     wire: "text-destructive/80",
     width: 1,
@@ -769,7 +769,7 @@ function FleetCanvas({
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-t-xl border-b border-border/60 bg-background/50 px-3 py-1.5">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-t-xl border-b border-border bg-background/50 px-3 py-2">
         <div className="w-48">
           <InputGroup>
             <InputGroupAddon>
@@ -808,7 +808,7 @@ function FleetCanvas({
             />
           </InputGroup>
         </div>
-        <p role="status" className="min-w-0 text-2xs text-muted-foreground">
+        <p role="status" className="min-w-0 text-xs text-muted-foreground">
           {matches === null
             ? null
             : matchIds.length === 0
@@ -823,7 +823,7 @@ function FleetCanvas({
         </p>
         <div className="ml-auto flex items-center gap-2">
           {selected.size > 0 ? (
-            <span className="flex items-center gap-1 text-2xs text-foreground">
+            <span className="flex items-center gap-1 text-xs text-foreground">
               <span role="status" className="tabular-nums">
                 {gt({ context: "how many machines are selected on a map" })`${plural(
                   { count: selected.size },
@@ -947,14 +947,14 @@ function FleetCanvas({
           <div
             aria-hidden
             style={{ left: box.x, top: box.y, width: box.width, height: box.height }}
-            className="pointer-events-none absolute rounded-sm border border-primary bg-primary/10 forced-colors:border-2"
+            className="pointer-events-none absolute rounded-sm border border-primary bg-muted forced-colors:border-2"
           />
         )}
       </div>
 
       <div className="flex items-center justify-between gap-3 bg-background/50 px-3 py-1">
         <FleetLegend twoWay={fleetTwoWayLinks(graph).size > 0} />
-        <div className="flex shrink-0 items-center gap-1 rounded-lg border border-border/60 bg-popover/90 p-0.5 shadow-xs/5">
+        <div className="flex shrink-0 items-center gap-1 rounded-lg border border-border bg-popover/90 p-0.5 shadow-xs/5">
           <Button
             size="icon-xs"
             variant="ghost"
@@ -1001,29 +1001,29 @@ function FleetLegend({ twoWay }: { readonly twoWay: boolean }) {
   return (
     <ul
       aria-label={gt`How to read the lines`}
-      className="flex min-w-0 items-center gap-x-3 overflow-clip text-2xs whitespace-nowrap text-muted-foreground"
+      className="flex min-w-0 items-center gap-x-3 overflow-clip text-xs whitespace-nowrap text-muted-foreground"
     >
-      <li className="flex items-center gap-1.5">
+      <li className="flex items-center gap-2">
         {sample("in-use")}
         {routeStateLabel("in-use", gt)}
       </li>
-      <li className="flex items-center gap-1.5">
+      <li className="flex items-center gap-2">
         {sample("standby")}
         {routeStateLabel("standby", gt)}
       </li>
-      <li className="flex items-center gap-1.5">
+      <li className="flex items-center gap-2">
         {sample("down")}
         {gt`Offline`}
       </li>
-      <li className="flex items-center gap-1.5">
-        <svg aria-hidden viewBox="0 0 22 6" className="h-1.5 w-5.5 text-foreground/70">
+      <li className="flex items-center gap-2">
+        <svg aria-hidden viewBox="0 0 22 6" className="h-1.5 w-5.5 text-muted-foreground">
           <path d="M0 3L22 0.5V5.5Z" fill="currentColor" />
         </svg>
         {gt({ context: "noun, in a map legend: a line joining two linked machines" })`Link`}
       </li>
       {twoWay ? (
-        <li className="flex items-center gap-1.5">
-          <svg aria-hidden viewBox="0 0 22 8" className="h-2 w-5.5 text-foreground/70">
+        <li className="flex items-center gap-2">
+          <svg aria-hidden viewBox="0 0 22 8" className="h-2 w-5.5 text-muted-foreground">
             <path d="M5 4H17" stroke="currentColor" strokeWidth="1.75" />
             <path d="M0 4L6 0.5V7.5ZM22 4L16 0.5V7.5Z" fill="currentColor" />
           </svg>
@@ -1115,7 +1115,7 @@ function CodeOnlyNotice({
   return (
     <div
       role="status"
-      className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-border/60 bg-background/50 px-3 py-2 text-xs"
+      className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-background/50 px-3 py-2 text-xs"
     >
       <p className="min-w-0 flex-1 basis-64 text-muted-foreground">
         {needsCodeText(machines.length, gt)}
@@ -1253,7 +1253,7 @@ const FleetScene = memo(function FleetScene({
   const fadeName = (dimmed: boolean) =>
     cn(
       "transition-colors duration-150 motion-reduce:transition-none",
-      dimmed && "border-border/50 font-normal text-muted-foreground/45",
+      dimmed && "border-border font-normal text-muted-foreground",
     );
   const routeLit = (edge: FleetRouteEdge) => lit === null || lit.edges.has(edge.id);
   const routePaintOrder =
@@ -1417,7 +1417,7 @@ const FleetScene = memo(function FleetScene({
           key={column.id}
           aria-hidden
           style={{ left: column.x }}
-          className="absolute top-0 text-2xs font-medium whitespace-nowrap text-muted-foreground"
+          className="absolute top-0 text-xs font-medium whitespace-nowrap text-muted-foreground"
         >
           {titles[column.id]}
         </p>
@@ -1566,7 +1566,7 @@ const FleetScene = memo(function FleetScene({
             aria-hidden
             style={{ left: pill.x, top: pill.y, width: pill.width, height: pill.height }}
             className={cn(
-              "absolute flex items-center justify-center rounded-full border bg-background px-1.5 text-2xs leading-none text-muted-foreground",
+              "absolute flex items-center justify-center rounded-full border bg-background px-2 text-xs leading-none text-muted-foreground",
               routeLit(edge) && ROUTE_STYLES[edge.state].pill,
               routeLit(edge) && "z-1",
               fadeName(!routeLit(edge)),
@@ -1608,7 +1608,7 @@ const FleetScene = memo(function FleetScene({
                 : { right: layout.width - badge.x - badge.width }),
             }}
             className={cn(
-              "absolute flex cursor-pointer items-center gap-1.5 rounded-full border border-border bg-card px-1.5 text-2xs leading-none outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-pressed:border-primary aria-pressed:text-primary",
+              "absolute flex cursor-pointer items-center gap-2 rounded-full border border-border bg-card px-2 text-xs leading-none outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-pressed:border-primary aria-pressed:text-primary",
               lit === null || lit.edges.has(edge.id) ? healthTone(health) : null,
               badge.onDemand && "z-10 shadow-sm/5",
               fadeName(lit !== null && !lit.edges.has(edge.id)),
@@ -1681,10 +1681,7 @@ const FleetScene = memo(function FleetScene({
               <div
                 aria-hidden
                 style={{ left: tray.x, top: tray.y, width: tray.width, height: tray.height }}
-                className={cn(
-                  "absolute rounded-xl border border-border/70 bg-foreground/3",
-                  APPEAR,
-                )}
+                className={cn("absolute rounded-xl border border-border bg-muted", APPEAR)}
               />
             )}
             <button
@@ -1692,31 +1689,31 @@ const FleetScene = memo(function FleetScene({
               {...focusProps({ kind: "stack", id: stack.id }, face, spoken)}
               className={cn(
                 nodeClass(stack.id),
-                "flex-col items-stretch overflow-clip rounded-lg border bg-card hover:border-foreground/50",
-                partialBand > 0 ? "border-warning/60" : "border-foreground/25",
+                "flex-col items-stretch overflow-clip rounded-lg border bg-card hover:border-muted-foreground",
+                partialBand > 0 ? "border-warning/60" : "border-border",
                 group !== null && "border-dashed",
                 holdsSelection(stack) && "ring-2 ring-primary ring-inset forced-colors:outline-2",
               )}
             >
-              <span className="flex min-h-0 min-w-0 flex-1 flex-col justify-center px-2.5 pr-8">
-                <span className="flex items-center gap-1.5">
+              <span className="flex min-h-0 min-w-0 flex-1 flex-col justify-center px-3 pr-8">
+                <span className="flex items-center gap-2">
                   <span className="truncate text-xs leading-4 font-semibold text-foreground">
                     {group ?? range}
                   </span>
                   {group === null ? null : (
-                    <span className="shrink-0 rounded-full bg-muted px-1.5 text-2xs leading-4 text-muted-foreground tabular-nums forced-colors:border">
+                    <span className="shrink-0 rounded-full bg-muted px-2 text-xs leading-4 text-muted-foreground tabular-nums forced-colors:border">
                       {count}
                     </span>
                   )}
                 </span>
                 {group !== null ? (
-                  <span className="block truncate text-2xs leading-4 text-muted-foreground">
+                  <span className="block truncate text-xs leading-4 text-muted-foreground">
                     {range}
                   </span>
                 ) : (
-                  <span className="flex items-center gap-1.5 text-2xs leading-4 text-muted-foreground">
+                  <span className="flex items-center gap-2 text-xs leading-4 text-muted-foreground">
                     {only !== undefined && stack.sources.length === 1 ? (
-                      <AccessMeter access={only.access} className="text-foreground/70" />
+                      <AccessMeter access={only.access} className="text-muted-foreground" />
                     ) : null}
                     <span className="whitespace-nowrap tabular-nums">
                       {gt`${plural(
@@ -1733,7 +1730,7 @@ const FleetScene = memo(function FleetScene({
               {partialBand === 0 ? null : (
                 <span
                   style={{ height: partialBand }}
-                  className="flex shrink-0 items-center gap-1.5 border-t border-warning/30 bg-warning/16 px-2.5 text-2xs leading-none font-semibold text-warning-foreground forced-colors:border-t-2"
+                  className="flex shrink-0 items-center gap-2 border-t border-warning/30 bg-warning/16 px-3 text-xs leading-none font-semibold text-warning-foreground forced-colors:border-t-2"
                 >
                   <TriangleAlertIcon aria-hidden className="size-3 shrink-0 text-warning" />
                   <span className="shrink-0 whitespace-nowrap tabular-nums">
@@ -1786,7 +1783,7 @@ const FleetScene = memo(function FleetScene({
                 tabIndex={fleetMoreNodeId(stack.id) === tabStop ? 0 : -1}
                 style={{ left: more.x, top: more.y, width: more.width, height: more.height }}
                 className={cn(
-                  "absolute flex cursor-pointer items-center rounded-md border border-dashed border-foreground/30 px-2 text-2xs leading-none text-muted-foreground outline-none hover:border-foreground/55 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+                  "absolute flex cursor-pointer items-center rounded-md border border-dashed border-border px-2 text-xs leading-none text-muted-foreground outline-none hover:border-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
                   APPEAR,
                 )}
                 onClick={() => onSelect({ kind: "stack", id: stack.id })}
@@ -1815,7 +1812,7 @@ const FleetScene = memo(function FleetScene({
               {...focusProps(target, rect, node.label)}
               className={cn(
                 nodeClass(node.id),
-                "gap-2 rounded-full border border-foreground/25 bg-card px-3.5 text-foreground hover:border-foreground/50",
+                "gap-2 rounded-full border border-border bg-card px-4 text-foreground hover:border-muted-foreground",
               )}
             >
               <ClientIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
@@ -1848,8 +1845,8 @@ const FleetScene = memo(function FleetScene({
               )}
               className={cn(
                 nodeClass(node.id),
-                "gap-2 border bg-card text-foreground/90 hover:border-foreground/50 hover:text-foreground",
-                compact ? cn("rounded-md px-2", APPEAR) : "rounded-lg px-2.5",
+                "gap-2 border bg-card text-foreground hover:border-muted-foreground hover:text-foreground",
+                compact ? cn("rounded-md px-2", APPEAR) : "rounded-lg px-3",
                 first ? healthBorder(first.health) : "border-border",
               )}
             >
@@ -1860,7 +1857,7 @@ const FleetScene = memo(function FleetScene({
                 <span
                   className={cn(
                     "block truncate",
-                    compact ? "text-2xs leading-none" : "text-xs leading-4 font-medium",
+                    compact ? "text-xs leading-none" : "text-xs leading-4 font-medium",
                   )}
                 >
                   {node.label}
@@ -1868,7 +1865,7 @@ const FleetScene = memo(function FleetScene({
                 {compact || !first ? null : (
                   <span
                     className={cn(
-                      "block truncate text-2xs leading-4",
+                      "block truncate text-xs leading-4",
                       first.health.kind === "reachable" && first.health.expiresInDays === null
                         ? "text-muted-foreground"
                         : healthTone(first.health),
@@ -1892,7 +1889,7 @@ const FleetScene = memo(function FleetScene({
                 )}
               </span>
               {compact || !shown ? null : (
-                <AccessMeter access={shown.link.access} className="text-foreground/70" />
+                <AccessMeter access={shown.link.access} className="text-muted-foreground" />
               )}
             </button>
           );
@@ -1906,7 +1903,7 @@ const FleetScene = memo(function FleetScene({
               {...focusProps(target, rect, `${node.label}, ${state}`)}
               className={cn(
                 nodeClass(node.id),
-                "gap-1.5 rounded-md border border-dashed border-foreground/25 bg-card px-2 text-foreground/90 hover:border-foreground/50 hover:text-foreground",
+                "gap-2 rounded-md border border-dashed border-border bg-card px-2 text-foreground hover:border-muted-foreground hover:text-foreground",
                 APPEAR,
               )}
             >
@@ -1916,10 +1913,10 @@ const FleetScene = memo(function FleetScene({
                   "size-2 shrink-0 rounded-full",
                   node.kind === "environment" && node.enabled
                     ? connectionPhaseDotClassName(node.phase)
-                    : "bg-muted-foreground/40",
+                    : "bg-border",
                 )}
               />
-              <span className="truncate text-2xs leading-none">{node.label}</span>
+              <span className="truncate text-xs leading-none">{node.label}</span>
             </button>
           );
         }
@@ -1956,14 +1953,14 @@ const FleetScene = memo(function FleetScene({
               )}
               className={cn(
                 nodeClass(node.id),
-                "gap-2 rounded-lg border bg-card px-2.5 text-card-foreground shadow-sm/5 hover:border-foreground/45",
-                dimmed ? "border-dashed border-foreground/25" : "border-foreground/20",
+                "gap-2 rounded-lg border bg-card px-3 text-card-foreground shadow-sm/5 hover:border-muted-foreground",
+                dimmed ? "border-dashed border-border" : "border-border",
                 over && "border-primary",
               )}
             >
               <span
                 className={cn(
-                  "relative flex size-6 shrink-0 items-center justify-center rounded-md bg-muted text-foreground/80 forced-colors:border",
+                  "relative flex size-6 shrink-0 items-center justify-center rounded-md bg-muted text-foreground forced-colors:border",
                   dimmed && "opacity-60",
                 )}
               >
@@ -1972,19 +1969,17 @@ const FleetScene = memo(function FleetScene({
                   aria-hidden
                   className={cn(
                     "absolute -right-1 -bottom-1 size-2.5 rounded-full border-2 border-card",
-                    node.enabled
-                      ? connectionPhaseDotClassName(node.phase)
-                      : "bg-muted-foreground/40",
+                    node.enabled ? connectionPhaseDotClassName(node.phase) : "bg-border",
                   )}
                 />
               </span>
-              <span className={cn("min-w-0 flex-1 pr-1.5", dimmed && "opacity-70")}>
+              <span className={cn("min-w-0 flex-1 pr-2", dimmed && "opacity-70")}>
                 <span className="line-clamp-2 text-xs leading-4 font-semibold [overflow-wrap:anywhere]">
                   {node.label}
                 </span>
                 <span
                   className={cn(
-                    "block truncate text-2xs leading-4",
+                    "block truncate text-xs leading-4",
                     node.outgoing === "error" && node.phase === "connected"
                       ? "text-destructive"
                       : "text-muted-foreground",
@@ -2031,7 +2026,7 @@ const FleetScene = memo(function FleetScene({
               width: rect.width + 6,
               height: rect.height + 6,
             }}
-            className="pointer-events-none absolute rounded-xl border-2 border-primary bg-primary/6"
+            className="pointer-events-none absolute rounded-xl border-2 border-primary bg-muted"
           >
             <span className="absolute -top-2 -left-2 flex size-4 items-center justify-center rounded-full bg-primary text-primary-foreground forced-colors:border">
               <CheckIcon className="size-2.5" strokeWidth={3} />
@@ -2055,7 +2050,7 @@ function DragHint({ x, y, children }: { x: number; y: number; children: ReactNod
     <p
       role="status"
       style={{ left: x + 14, top: y + 14 }}
-      className="pointer-events-none absolute z-10 rounded-md border border-border bg-popover px-2 py-1 text-2xs whitespace-nowrap text-popover-foreground shadow-sm/5"
+      className="pointer-events-none absolute z-10 rounded-md border border-border bg-popover px-2 py-1 text-xs whitespace-nowrap text-popover-foreground shadow-sm/5"
     >
       {children}
     </p>

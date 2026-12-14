@@ -149,7 +149,7 @@ export function ThreadOutboxControl({
                     )}
                   >
                     <ComposerBanner.Icon />
-                    <ComposerBanner.Content className="text-foreground/80">
+                    <ComposerBanner.Content className="text-foreground">
                       <span className="min-w-0 flex-1">
                         <span className="block truncate">
                           {isEditing ? (

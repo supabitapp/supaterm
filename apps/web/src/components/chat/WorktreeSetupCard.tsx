@@ -129,7 +129,7 @@ function SetupHeaderRow({ snapshot }: { snapshot: WorktreeSetupSnapshot }) {
       ? "text-warning-foreground"
       : "text-muted-foreground";
   return (
-    <div className="border-b border-border/60 pb-2 pt-1">
+    <div className="border-b border-border pb-2 pt-1">
       <div
         className={cn(
           "flex h-6 min-w-0 items-baseline gap-2 px-1 text-sm leading-relaxed tabular-nums",
@@ -227,7 +227,7 @@ function OutputTail({ lines, failed }: { lines: ReadonlyArray<string>; failed: b
   return (
     <pre
       className={cn(
-        "mb-1 ml-8 overflow-hidden rounded-md border px-2.5 py-1.5 font-mono text-2xs leading-relaxed select-text",
+        "mb-1 ml-8 overflow-hidden rounded-md border px-3 py-2 font-mono text-xs leading-relaxed select-text",
         failed
           ? "border-destructive/20 bg-error-surface text-destructive-foreground"
           : "border-border bg-code text-muted-foreground",
@@ -247,10 +247,10 @@ function SetupDetails({
   projectRoot,
 }: Pick<WorktreeSetupCardProps, "snapshot" | "projectRoot">) {
   return (
-    <dl className="ml-8 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 pt-1 pb-1.5 text-xs text-muted-foreground">
+    <dl className="ml-8 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 pt-1 pb-2 text-xs text-muted-foreground">
       {projectRoot ? (
         <>
-          <dt className="text-foreground/80">
+          <dt className="text-foreground">
             <T>Project</T>
           </dt>
           <dd className="min-w-0 font-mono">
@@ -260,7 +260,7 @@ function SetupDetails({
       ) : null}
       {snapshot.branch ? (
         <>
-          <dt className="text-foreground/80">
+          <dt className="text-foreground">
             <T>Branch</T>
           </dt>
           <dd className="min-w-0 font-mono">
@@ -270,7 +270,7 @@ function SetupDetails({
       ) : null}
       {snapshot.baseRef ? (
         <>
-          <dt className="text-foreground/80">
+          <dt className="text-foreground">
             <T context="git base branch">Base</T>
           </dt>
           <dd className="min-w-0 font-mono">
@@ -280,7 +280,7 @@ function SetupDetails({
       ) : null}
       {snapshot.worktreePath ? (
         <>
-          <dt className="text-foreground/80">
+          <dt className="text-foreground">
             <T>Path</T>
           </dt>
           <dd className="min-w-0 font-mono">
@@ -290,7 +290,7 @@ function SetupDetails({
       ) : null}
       {snapshot.setupScript ? (
         <>
-          <dt className="text-foreground/80">
+          <dt className="text-foreground">
             <T context="setup script">Setup</T>
           </dt>
           <dd className="truncate font-mono">{snapshot.setupScript.command}</dd>
@@ -360,7 +360,7 @@ export function WorktreeSetupCard({
       {collapsed ? (
         <CollapsedSummaryRow snapshot={snapshot} />
       ) : (
-        <div className={showHeader ? "pt-1.5" : undefined}>
+        <div className={showHeader ? "pt-2" : undefined}>
           {snapshot.stages.map((stage) => (
             <div key={stage.id}>
               <StageRow

@@ -131,7 +131,7 @@ export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
       ) : (
         <span
           className={cn(
-            "inline-flex items-center justify-center text-3xs font-semibold leading-none",
+            "inline-flex items-center justify-center text-xs font-semibold leading-none",
             iconClassName,
           )}
         >

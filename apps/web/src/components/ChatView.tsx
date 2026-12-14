@@ -4108,7 +4108,7 @@ export default function ChatView(props: ChatViewProps) {
                 "relative bg-background [[data-panel-animations=true]_&]:motion-safe:transition-[padding-left] [[data-panel-animations=true]_&]:motion-safe:duration-(--panel-animation-duration) [[data-panel-animations=true]_&]:motion-safe:ease-drawer",
                 isElectron
                   ? cn(
-                      "drag-region flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center px-3 sm:px-5",
+                      "drag-region flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center px-3 sm:px-6",
                       reserveTitleBarControlInset &&
                         !inlineRightPanelOwnsTitleBar &&
                         "wco:pr-(--workspace-native-controls-inset)",
@@ -4383,7 +4383,7 @@ export default function ChatView(props: ChatViewProps) {
                   className={
                     isDraftHeroState
                       ? "pointer-events-none absolute inset-0 z-20 flex flex-col before:basis-[max(0px,calc(50%-5rem))] *:shrink-0 [@media(max-height:34rem)]:before:basis-[max(0px,calc(100%-12rem))]"
-                      : "pointer-events-none absolute inset-x-0 bottom-0 z-20 pt-1.5 sm:pt-2"
+                      : "pointer-events-none absolute inset-x-0 bottom-0 z-20 pt-2 sm:pt-2"
                   }
                 >
                   <div ref={draftHeroTransitionGroupRef} className="chat-composer-lane w-full">

@@ -302,7 +302,7 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
           <DialogPanel>
             <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3">
               <div className="flex min-w-0 flex-col gap-1">
-                <span className="flex min-w-0 items-center gap-1.5 font-medium text-sm">
+                <span className="flex min-w-0 items-center gap-2 font-medium text-sm">
                   <EnvironmentMachineIcon
                     kind={resolveEnvironmentMachineKind(source?.serverConfig ?? null)}
                     className="size-3.5 shrink-0"
@@ -354,7 +354,7 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
                     <SelectPopup>
                       {targets.map((t) => (
                         <SelectItem key={t.environmentId} value={t.environmentId}>
-                          <span className="inline-flex items-center gap-1.5">
+                          <span className="inline-flex items-center gap-2">
                             <EnvironmentMachineIcon kind={t.machine} className="size-3" />
                             {t.label}
                           </span>
@@ -363,7 +363,7 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
                     </SelectPopup>
                   </Select>
                 ) : (
-                  <span className="flex min-w-0 items-center gap-1.5 font-medium text-sm">
+                  <span className="flex min-w-0 items-center gap-2 font-medium text-sm">
                     {target ? (
                       <EnvironmentMachineIcon kind={target.machine} className="size-3.5 shrink-0" />
                     ) : null}
@@ -381,7 +381,7 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
               </div>
             </div>
 
-            <div className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-2">
               <Label>
                 <T>Clone over</T>
               </Label>
@@ -405,7 +405,7 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
               </span>
             </div>
 
-            <div className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-2">
               <Label htmlFor={`${id}-path`}>
                 {target
                   ? gt`Folder on ${{ machine: target.label }}`
@@ -424,7 +424,7 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
             </div>
 
             {canListFiles ? (
-              <div className="flex flex-col gap-1.5">
+              <div className="flex flex-col gap-2">
                 <div className="flex items-center gap-2">
                   <Label className="flex-1">
                     <T>Copy ignored files</T>
@@ -570,7 +570,7 @@ function IgnoredFileRow({
   const gt = useGT();
   const tooLarge = file.byteLength > COPYABLE_FILE_MAX_BYTES;
   return (
-    <label className="flex cursor-pointer items-center gap-2 px-2.5 py-1.5 text-sm not-last:border-b has-disabled:cursor-not-allowed has-disabled:opacity-64">
+    <label className="flex cursor-pointer items-center gap-2 px-3 py-2 text-sm not-last:border-b has-disabled:cursor-not-allowed has-disabled:opacity-64">
       <Checkbox
         checked={checked}
         disabled={tooLarge || disabled}

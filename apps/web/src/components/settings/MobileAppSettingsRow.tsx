@@ -27,7 +27,7 @@ export function MobileAppSettingsRow() {
               <p className="text-xs text-muted-foreground">
                 <T>Scan with your phone camera.</T>
               </p>
-              <div className="rounded-lg bg-white p-1.5">
+              <div className="rounded-lg bg-white p-2">
                 <QRCodeSvg
                   value={IOS_TESTFLIGHT_URL}
                   size={128}

@@ -110,7 +110,7 @@ function CheckoutWorktreeLayout({
 
   return (
     <SettingsSection id="project-worktree-layout" title={gt`Worktree layout`}>
-      <p className="px-3 py-2.5 text-xs text-muted-foreground sm:px-4">
+      <p className="px-3 py-3 text-xs text-muted-foreground sm:px-4">
         {policyDenial ?? (
           <T>
             This project's <code>supaterm.json</code> sets up worktree threads with its own
@@ -168,7 +168,7 @@ function CheckoutWorktreeLayout({
             </Button>
           }
         >
-          <pre className="mb-2 max-h-48 overflow-auto whitespace-pre-wrap wrap-anywhere rounded-md border bg-muted/40 px-3 py-2 font-mono text-xs">
+          <pre className="mb-2 max-h-48 overflow-auto whitespace-pre-wrap wrap-anywhere rounded-md border bg-muted px-3 py-2 font-mono text-xs">
             {command.command}
           </pre>
         </SettingsRow>

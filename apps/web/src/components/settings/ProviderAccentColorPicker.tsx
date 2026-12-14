@@ -160,7 +160,7 @@ function ProviderCustomColorPicker(props: {
           showAddButton={!normalized}
         />
         {normalized ? (
-          <div className="border-t border-border/60 p-1">
+          <div className="border-t border-border p-1">
             <PopoverClose
               render={
                 <Button

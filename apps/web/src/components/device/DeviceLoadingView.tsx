@@ -16,10 +16,10 @@ export function DeviceLoadingView(props: {
   return (
     <div
       role={props.error ? "alert" : "status"}
-      className="flex size-full items-center justify-center bg-background px-6 py-10"
+      className="flex size-full items-center justify-center bg-background px-6 py-12"
     >
       <div className="flex max-w-sm flex-col items-center gap-3 text-center">
-        <div className="grid size-12 place-items-center rounded-xl border bg-muted/30">
+        <div className="grid size-12 place-items-center rounded-xl border bg-muted">
           <SmartphoneIcon className="size-6 text-muted-foreground" />
         </div>
         <div className="space-y-1">
@@ -42,9 +42,9 @@ export function DeviceLoadingView(props: {
                 : gt`Step 2 of 2: connect video`
             }
           >
-            <span className="h-1 flex-1 rounded-full bg-foreground/60" />
+            <span className="h-1 flex-1 rounded-full bg-muted-foreground" />
             <span
-              className={`h-1 flex-1 rounded-full ${props.stage === "stream" ? "bg-foreground/60" : "bg-muted"}`}
+              className={`h-1 flex-1 rounded-full ${props.stage === "stream" ? "bg-muted-foreground" : "bg-muted"}`}
             />
           </div>
         ) : null}

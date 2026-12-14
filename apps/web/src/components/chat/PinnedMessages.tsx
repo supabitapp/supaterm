@@ -106,14 +106,14 @@ export function PinnedMessagesMenu({
               <li key={pin.itemId} className="group/pin relative">
                 <button
                   type="button"
-                  className="flex w-full min-w-0 items-start gap-2.5 rounded-md py-1.5 ps-2 pe-8 text-start hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
+                  className="flex w-full min-w-0 items-start gap-3 rounded-md py-2 ps-2 pe-8 text-start hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
                   onClick={() => {
                     setOpen(false);
                     onJump(pin);
                   }}
                 >
                   {/* The same mark the timeline minimap draws for a pinned turn. */}
-                  <span aria-hidden className="mt-[9px] h-0.5 w-3 shrink-0 rounded-full bg-info" />
+                  <span aria-hidden className="mt-2 h-0.5 w-3 shrink-0 rounded-full bg-info" />
                   <span className="flex min-w-0 flex-col gap-0.5">
                     <span className="line-clamp-2 text-sm break-words">
                       {pin.preview === "" ? gt`Message with attachments` : pin.preview}

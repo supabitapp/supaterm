@@ -65,7 +65,7 @@ export function LinkPairingWait({
       ? setEnabled({ environmentId: machine.environmentId, enabled: true })
       : retryNow(machine.environmentId);
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-2">
       <Alert variant={pairing.kind === "unavailable" ? "warning" : "default"} role="status">
         {pairing.kind === "unavailable" ? <CloudOffIcon aria-hidden /> : null}
         <AlertTitle>{notice.title}</AlertTitle>
@@ -141,7 +141,7 @@ export function LinkMachineSelect({
   const gt = useGT();
   const labelId = useId();
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-2">
       <span id={labelId} className="block text-xs font-medium text-foreground">
         <T>Machine</T>
       </span>

@@ -34,17 +34,17 @@ export function ProjectActionsList({
               {script.name}
             </span>
             {script.runOnWorktreeCreate ? (
-              <span className="shrink-0 rounded-sm border border-border/60 px-1.5 py-px text-2xs font-normal text-muted-foreground">
+              <span className="shrink-0 rounded-sm border border-border px-2 py-px text-xs font-normal text-muted-foreground">
                 {gt({ context: "badge, action runs when a worktree is created" })`setup`}
               </span>
             ) : null}
             {script.runOnDone ? (
-              <span className="shrink-0 rounded-sm border border-border/60 px-1.5 py-px text-2xs font-normal text-muted-foreground">
+              <span className="shrink-0 rounded-sm border border-border px-2 py-px text-xs font-normal text-muted-foreground">
                 {gt({ context: "badge, action runs when the thread is marked Done" })`on Done`}
               </span>
             ) : null}
             {script.previewUrl ? (
-              <span className="shrink-0 rounded-sm border border-border/60 px-1.5 py-px text-2xs font-normal text-muted-foreground max-sm:hidden">
+              <span className="shrink-0 rounded-sm border border-border px-2 py-px text-xs font-normal text-muted-foreground max-sm:hidden">
                 <T>preview · desktop only</T>
               </span>
             ) : null}

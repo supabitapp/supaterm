@@ -254,9 +254,9 @@ export function TimelineMinimap({
                         ? "bg-info"
                         : "bg-info/60"
                       : activeDistance === 0
-                        ? "bg-muted-foreground/75"
-                        : "bg-muted-foreground/35",
-                    pinned ? "after:bg-info" : "after:bg-foreground/90",
+                        ? "bg-muted-foreground"
+                        : "bg-border",
+                    pinned ? "after:bg-info" : "after:bg-foreground",
                     activeDistance === 0
                       ? "scale-x-100"
                       : activeDistance === 1
@@ -363,7 +363,7 @@ function TimelineMinimapNavigationButton({
           type="button"
           variant="ghost-muted"
         >
-          <Icon className="size-4 text-foreground/90" />
+          <Icon className="size-4 text-foreground" />
         </Button>
       </TooltipTrigger>
       <TooltipPopup side={previous ? "top" : "bottom"}>{label}</TooltipPopup>

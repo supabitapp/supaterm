@@ -487,7 +487,7 @@ function ProviderCommandArguments({
                 {argument.value}
               </code>
             ) : (
-              <div key={argument.id} className="flex min-w-0 items-center gap-1.5">
+              <div key={argument.id} className="flex min-w-0 items-center gap-2">
                 <DraftInput
                   size="sm"
                   font="mono"
@@ -721,7 +721,7 @@ function ProviderSettingsTextInput({
         spellCheck={false}
       />
       {rejected !== null ? (
-        <p className="text-2xs text-destructive">
+        <p className="text-xs text-destructive">
           <T>Enter a valid value. It was not saved.</T>
         </p>
       ) : null}
@@ -736,7 +736,7 @@ function FieldFrame(props: {
   if (props.variant === "card") {
     return <div>{props.children}</div>;
   }
-  return <div className="grid gap-1.5">{props.children}</div>;
+  return <div className="grid gap-2">{props.children}</div>;
 }
 
 interface ProviderSettingsFieldRowProps {
@@ -762,7 +762,7 @@ function ProviderSettingsFieldRow({
   const inputId = `${idPrefix}-${field.key}`;
   const descriptionClassName =
     variant === "dialog"
-      ? "text-2xs text-muted-foreground"
+      ? "text-xs text-muted-foreground"
       : "mt-1 block text-xs text-muted-foreground";
   const label = <span className="text-xs font-medium text-foreground">{field.label}</span>;
   const description = field.description ? (
@@ -890,7 +890,7 @@ function ProviderSettingsFieldRow({
             value={value}
             inputId={inputId}
             size="sm"
-            className={cn("w-full", variant === "card" && "mt-1.5")}
+            className={cn("w-full", variant === "card" && "mt-2")}
             onChange={onChange}
           />
           {description}
@@ -906,7 +906,7 @@ function ProviderSettingsFieldRow({
           {label}
           <Textarea
             id={inputId}
-            className={cn(variant === "card" && "mt-1.5")}
+            className={cn(variant === "card" && "mt-2")}
             value={readProviderConfigString(value, field.key)}
             onChange={(event) =>
               onChange(nextProviderConfigWithFieldValue(value, field, event.target.value))
@@ -931,7 +931,7 @@ function ProviderSettingsFieldRow({
           <BufferedInput
             id={inputId}
             size="sm"
-            className="mt-1.5"
+            className="mt-2"
             type={field.secret ? undefined : type}
             autoComplete={!field.secret && field.control === "password" ? "off" : undefined}
             value={readProviderConfigString(value, field.key)}

@@ -14,7 +14,7 @@ export function connectionPhaseDotClassName(phase: EnvironmentConnectionPhase): 
     case "error":
       return "bg-destructive";
     default:
-      return "bg-muted-foreground/40";
+      return "bg-border";
   }
 }
 

@@ -40,7 +40,7 @@ export function WelcomeExtras({
           alert={skills.error && skills.pending === null ? skills.notices[0] : undefined}
           control={
             skills.installed && skills.pending === null ? (
-              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-success-foreground">
+              <span className="inline-flex items-center gap-2 text-xs font-medium text-success-foreground">
                 <CheckIcon className="size-3.5" />
                 <T>Installed</T>
               </span>

@@ -69,7 +69,7 @@ function LimitValue({
             : gt`Reset time unknown`),
       ];
   return (
-    <div role="cell" className="@container/value grid min-w-0 gap-1.5 text-xs tabular-nums">
+    <div role="cell" className="@container/value grid min-w-0 gap-2 text-xs tabular-nums">
       <div className="flex flex-wrap items-baseline gap-x-1 gap-y-0.5 @min-[14rem]/value:gap-x-2">
         {heading}
         <span
@@ -96,7 +96,7 @@ function LimitValue({
           <span className="ms-auto text-end text-muted-foreground">{timing}</span>
         )}
       </div>
-      <div className="relative h-1 rounded-sm bg-foreground/15" aria-hidden>
+      <div className="relative h-1 rounded-sm bg-border" aria-hidden>
         <div
           className="absolute inset-y-0 start-0 rounded-sm"
           style={{ width: `${locked && !used ? 0 : value}%`, backgroundColor: fill }}
@@ -213,7 +213,7 @@ export function UsageLimitLedger({
       >
         <div
           role="row"
-          className="sticky top-0 z-10 col-span-full -mt-2.5 grid grid-cols-subgrid items-center border-b border-border/70 bg-background py-2.5 text-xs font-medium text-muted-foreground"
+          className="sticky top-0 z-10 col-span-full -mt-3 grid grid-cols-subgrid items-center border-b border-border bg-background py-3 text-xs font-medium text-muted-foreground"
         >
           <div role="columnheader">
             <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
@@ -248,7 +248,7 @@ export function UsageLimitLedger({
             <div
               key={account.key}
               role="row"
-              className="col-span-full grid grid-cols-subgrid items-start gap-y-3 border-b border-border/70 py-3 last:border-b-0"
+              className="col-span-full grid grid-cols-subgrid items-start gap-y-3 border-b border-border py-3 last:border-b-0"
             >
               <AccountName row={row} name={name} showPlan={showPlan} showMachine={showMachine} />
               {fields.map(({ window, label, index }) => (

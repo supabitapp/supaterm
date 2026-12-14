@@ -279,10 +279,10 @@ function UserVideoAttachment({
     return (
       <div
         className={cn(
-          "flex aspect-[4/3] w-full items-center justify-center bg-black px-2 py-3 text-center text-2xs text-white/70",
+          "flex aspect-[4/3] w-full items-center justify-center bg-black px-2 py-3 text-center text-xs text-white/70",
           standalone
             ? cn(MEDIA_EDGE_CLASS_NAME, "rounded-2xl", cornerClassName)
-            : "rounded-lg border border-border/80",
+            : "rounded-lg border border-border",
         )}
       >
         <span className="line-clamp-3 min-w-0 wrap-anywhere">{file.name}</span>
@@ -303,13 +303,10 @@ function UserVideoAttachment({
         if (preview) ctx.onImageExpand(preview);
       }}
       className="block aspect-[4/3] w-full"
-      videoClassName={cn(
-        "aspect-auto size-full",
-        !standalone && "rounded-lg border border-border/80",
-      )}
+      videoClassName={cn("aspect-auto size-full", !standalone && "rounded-lg border border-border")}
       stateClassName={cn(
         "aspect-auto min-h-full bg-black text-white",
-        !standalone && "rounded-lg border border-border/80",
+        !standalone && "rounded-lg border border-border",
       )}
       onRetry={asset ? refreshAssetUrl : undefined}
       actionsSource={asset ? { kind: "video", name: file.name, src, asset } : undefined}
@@ -373,7 +370,7 @@ function ThreadMovedRow(props: {
   const from = useEnvironment(props.fromEnvironmentId);
   const to = useEnvironment(props.toEnvironmentId);
   const endpoint = (environment: NonNullable<typeof from>) => (
-    <span className="inline-flex min-w-0 items-center gap-1.5">
+    <span className="inline-flex min-w-0 items-center gap-2">
       <EnvironmentMachineIcon
         kind={machines.get(environment.environmentId) ?? "server"}
         className="size-3 shrink-0"
@@ -387,7 +384,7 @@ function ThreadMovedRow(props: {
       icon={MonitorIcon}
       label={from !== null && arrives === null ? gt`Thread moved from` : gt`Thread moved`}
       detail={
-        <span className="inline-flex min-w-0 flex-wrap items-center gap-1.5">
+        <span className="inline-flex min-w-0 flex-wrap items-center gap-2">
           {from === null ? gt`from another machine` : endpoint(from)}
           {arrives !== null ? (
             <>
@@ -520,7 +517,7 @@ export function FoldedMessageHeader(props: {
       type="button"
       aria-expanded={props.expanded}
       onClick={props.onToggle}
-      className="flex w-full min-w-0 items-center gap-1.5 rounded-2xl px-3 py-2 text-left text-sm focus-visible:outline-2 focus-visible:outline-ring"
+      className="flex w-full min-w-0 items-center gap-2 rounded-2xl px-3 py-2 text-left text-sm focus-visible:outline-2 focus-visible:outline-ring"
     >
       <Icon className="size-4 shrink-0 stroke-2 text-muted-foreground" />
       <span
@@ -550,8 +547,8 @@ function UserMessageProjectedStatus({ row }: { row: Extract<TimelineRow, { kind:
   )
     return null;
   return (
-    <div className="me-1 flex items-center gap-1.5">
-      <span className="rounded-full border border-destructive/25 bg-destructive/8 px-1.5 py-0.5 text-3xs font-medium text-destructive">
+    <div className="me-1 flex items-center gap-2">
+      <span className="rounded-full border border-destructive/25 bg-destructive/8 px-2 py-0.5 text-xs font-medium text-destructive">
         {status}
       </span>
     </div>
@@ -876,7 +873,7 @@ function UserTimelineRow({
                     )
                   : standaloneMedia
                     ? cn(MEDIA_EDGE_CLASS_NAME, "aspect-[4/3] overflow-hidden rounded-2xl")
-                    : "aspect-[4/3] overflow-hidden rounded-lg border border-border/80",
+                    : "aspect-[4/3] overflow-hidden rounded-lg border border-border",
             )}
           >
             {image.previewUrl ? (
@@ -909,7 +906,7 @@ function UserTimelineRow({
             ) : (
               <div
                 className={cn(
-                  "flex min-h-[72px] items-center justify-center px-2 py-3 text-center text-2xs text-muted-foreground/70",
+                  "flex min-h-[72px] items-center justify-center px-2 py-3 text-center text-xs text-muted-foreground",
                   loneImage && "h-48 w-64 max-w-full",
                   collage && "h-full",
                 )}
@@ -1009,10 +1006,7 @@ function UserTimelineRow({
       data-user-message-attribution={folded ? "agent" : undefined}
     >
       {userMessage.attribution === "supaterm" ? (
-        <p
-          className="me-1 text-2xs text-muted-foreground/70"
-          data-user-message-attribution="supaterm"
-        >
+        <p className="me-1 text-xs text-muted-foreground" data-user-message-attribution="supaterm">
           <T>Sent by Supaterm</T>
         </p>
       ) : null}
@@ -1300,7 +1294,7 @@ const CollapsibleUserMessageBody = memo(function CollapsibleUserMessageBody(prop
     >
       <div
         ref={contentRef}
-        className={props.quotes.length ? "flex min-w-0 flex-col gap-2.5" : undefined}
+        className={props.quotes.length ? "flex min-w-0 flex-col gap-3" : undefined}
       >
         <UserMessageBody
           text={props.text}
@@ -1321,7 +1315,7 @@ const CollapsibleUserMessageBody = memo(function CollapsibleUserMessageBody(prop
     <div>
       {foldable ? <AnimatedHeight animateKey={expanded}>{body}</AnimatedHeight> : body}
       {showCollapseControl ? (
-        <div className="mt-1.5 flex items-center justify-end gap-2" data-user-message-footer="true">
+        <div className="mt-2 flex items-center justify-end gap-2" data-user-message-footer="true">
           {showCollapseControl ? (
             <Button
               type="button"

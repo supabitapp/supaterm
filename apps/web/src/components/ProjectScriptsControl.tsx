@@ -270,7 +270,7 @@ export default function ProjectScriptsControl({
               )}
             </MenuItemLabel>
             <span className="relative ms-auto flex h-6 min-w-6 items-center justify-end">
-              {shortcutLabel && <MenuShortcut className="ms-0 mr-7">{shortcutLabel}</MenuShortcut>}
+              {shortcutLabel && <MenuShortcut className="ms-0 mr-8">{shortcutLabel}</MenuShortcut>}
               <span
                 className={`absolute right-0 top-1/2 flex -translate-y-1/2 ${presentation === "menu" ? "" : "opacity-0 pointer-events-none transition-opacity group-hover:opacity-100 group-hover:pointer-events-auto group-focus-visible:opacity-100 group-focus-visible:pointer-events-auto"}`}
               >

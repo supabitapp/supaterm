@@ -1727,7 +1727,7 @@ export function PullRequestDetailPanel({
       <div
         className={cn(
           "@container/pr-header grid min-w-0 shrink-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2",
-          detail && "border-b border-border/60",
+          detail && "border-b border-border",
           !detail && !onClose && "hidden",
         )}
       >
@@ -1910,7 +1910,7 @@ export function PullRequestDetailPanel({
             {detail ? (
               <div className="col-span-2 min-w-0 px-4 pb-2 pt-1">
                 <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
-                  <span className="flex min-w-0 shrink items-center gap-1.5 overflow-hidden text-xs text-muted-foreground">
+                  <span className="flex min-w-0 shrink items-center gap-2 overflow-hidden text-xs text-muted-foreground">
                     <PullRequestActorLabel
                       actor={detail.author}
                       profileUrl={authorProfileUrl}
@@ -1922,8 +1922,8 @@ export function PullRequestDetailPanel({
                       <RelativeTime timestamp={detail.updatedAt} />
                     </span>
                   </span>
-                  <span aria-hidden className="h-3 w-px shrink-0 bg-border/70" />
-                  <span className="flex min-w-0 flex-1 items-center gap-1.5 font-mono text-2xs text-muted-foreground/65">
+                  <span aria-hidden className="h-3 w-px shrink-0 bg-border" />
+                  <span className="flex min-w-0 flex-1 items-center gap-2 font-mono text-xs text-muted-foreground">
                     <PullRequestBaseBranch
                       baseBranch={detail.baseBranch}
                       freshness={freshness}
@@ -1949,7 +1949,7 @@ export function PullRequestDetailPanel({
                       label={detail.headBranch}
                     />
                   </span>
-                  <span className="ml-auto inline-flex shrink-0 items-baseline justify-end gap-2 text-2xs">
+                  <span className="ml-auto inline-flex shrink-0 items-baseline justify-end gap-2 text-xs">
                     <span
                       className="inline-flex items-baseline gap-1 tabular-nums"
                       aria-label={gt`${plural({ count: detail.changedFiles }, { one: part`${{ formatted: detail.changedFiles.toLocaleString() }} changed file`, other: part`${{ formatted: detail.changedFiles.toLocaleString() }} changed files` })}`}
@@ -1962,7 +1962,7 @@ export function PullRequestDetailPanel({
                       reference={reference}
                       additions={detail.additions}
                       deletions={detail.deletions}
-                      className="shrink-0 font-mono text-2xs"
+                      className="shrink-0 font-mono text-xs"
                       eager
                     />
                   </span>
@@ -2145,7 +2145,7 @@ export function PullRequestDetailPanel({
               <div className="ml-auto flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
                 <PullRequestMetaLine
                   className={cn(
-                    "whitespace-nowrap text-2xs transition-opacity",
+                    "whitespace-nowrap text-xs transition-opacity",
                     (activityPending || activityError) && "opacity-35",
                   )}
                 >

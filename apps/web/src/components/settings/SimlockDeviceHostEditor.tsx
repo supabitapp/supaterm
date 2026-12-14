@@ -91,7 +91,7 @@ export function SimlockDeviceHostEditor(props: {
     min: number,
     max: number,
   ) => (
-    <label className="block space-y-1.5">
+    <label className="block space-y-2">
       <span>{label}</span>
       <Input
         type="number"
@@ -131,7 +131,7 @@ export function SimlockDeviceHostEditor(props: {
             </DialogDescription>
           </DialogHeader>
           <DialogPanel>
-            <label className="block space-y-1.5 text-sm">
+            <label className="block space-y-2 text-sm">
               <span>
                 <T>Name</T>
               </span>
@@ -146,7 +146,7 @@ export function SimlockDeviceHostEditor(props: {
                 }}
               />
             </label>
-            <label className="block space-y-1.5 text-sm">
+            <label className="block space-y-2 text-sm">
               <span>
                 <T>Gateway URL</T>
               </span>
@@ -312,7 +312,7 @@ function SimlockTokenField(props: {
       </span>
     ) : null;
   return (
-    <div className="space-y-1.5 text-sm">
+    <div className="space-y-2 text-sm">
       <label htmlFor={id} className="block">
         {props.label}
       </label>

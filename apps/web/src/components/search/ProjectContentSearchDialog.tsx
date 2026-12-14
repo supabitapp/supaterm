@@ -184,7 +184,7 @@ function OpenContentSearchDialog(props: {
       escapeLabel={gt`Back`}
       footerActionLabel={gt`Open file`}
       inputAccessory={
-        <div className="absolute inset-e-2.5 top-1/2 flex shrink-0 -translate-y-1/2 items-center gap-0.5 rounded-lg border bg-muted/30 p-0.5">
+        <div className="absolute inset-e-2.5 top-1/2 flex shrink-0 -translate-y-1/2 items-center gap-0.5 rounded-lg border bg-muted p-0.5">
           <SearchOptionButton
             active={caseSensitive}
             disabled={!search.canReadFiles}
@@ -293,7 +293,7 @@ function OpenContentSearchDialog(props: {
                         {path.directory}
                       </span>
                     ) : null}
-                    <span className="ml-auto rounded-full bg-muted px-1.5 py-0.5 tabular-nums text-3xs text-muted-foreground">
+                    <span className="ml-auto rounded-full bg-muted px-2 py-0.5 tabular-nums text-xs text-muted-foreground">
                       {matchCounts.get(group.path)}
                     </span>
                   </div>
@@ -307,7 +307,7 @@ function OpenContentSearchDialog(props: {
                           : undefined
                       }
                       className={cn(
-                        "flex h-7 w-full min-w-0 scroll-mt-2 items-center gap-3 px-3 text-left font-mono text-xs hover:bg-accent/60 disabled:pointer-events-none",
+                        "flex h-7 w-full min-w-0 scroll-mt-2 items-center gap-3 px-3 text-left font-mono text-xs hover:bg-muted disabled:pointer-events-none",
                         match.resultIndex === selectedIndex &&
                           "bg-accent text-accent-foreground forced-colors:outline-2 forced-colors:outline-solid forced-colors:-outline-offset-2",
                       )}
@@ -319,7 +319,7 @@ function OpenContentSearchDialog(props: {
                       onClick={() => openMatch(match)}
                     >
                       <span
-                        className="shrink-0 text-right tabular-nums text-muted-foreground/70"
+                        className="shrink-0 text-right tabular-nums text-muted-foreground"
                         style={{ width: lineNumberWidth }}
                       >
                         {match.lineNumber}

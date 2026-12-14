@@ -121,7 +121,7 @@ const RepositorySection = memo(function RepositorySection(props: {
           className={cn(THREAD_DETAILS_PANEL_CHEVRON_CLASS, !expandable && "invisible")}
           aria-hidden
         />
-        <span className="flex min-w-0 flex-1 items-baseline gap-1.5">
+        <span className="flex min-w-0 flex-1 items-baseline gap-2">
           <span dir={textDirection(props.name)} className="max-w-2/3 shrink-0 truncate">
             {props.name}
           </span>
@@ -323,7 +323,7 @@ export function ThreadRepositorySections(props: ThreadRepositorySectionsProps) {
   return (
     <>
       {sections.visible.length === 0 && props.explainsEmpty && props.reachesTracked ? (
-        <p className="px-2.5 py-2 text-xs/5 text-muted-foreground">
+        <p className="px-3 py-2 text-xs/5 text-muted-foreground">
           {taskFolder === null
             ? gt`Repositories appear here once this thread changes them.`
             : gt`This thread has no repository worktrees yet.`}

@@ -101,8 +101,8 @@ function MenuSearchInput({
   ...props
 }: Omit<InputProps, "className" | "size" | "unstyled" | "nativeInput"> & { busy?: boolean }) {
   return (
-    <label className="block min-w-0 shrink-0 cursor-text px-2 pt-1.5 pb-1">
-      <div className="relative -translate-y-px border-b border-border/70 pb-1.5 transition-colors focus-within:border-ring">
+    <label className="block min-w-0 shrink-0 cursor-text px-2 pt-2 pb-1">
+      <div className="relative -translate-y-px border-b border-border pb-2 transition-colors focus-within:border-ring">
         {busy ? (
           <Spinner
             aria-hidden="true"
@@ -113,12 +113,12 @@ function MenuSearchInput({
         ) : (
           <SearchIcon
             aria-hidden="true"
-            className="pointer-events-none absolute top-1.5 left-0 size-4 shrink-0 text-muted-foreground/55"
+            className="pointer-events-none absolute top-1.5 left-0 size-4 shrink-0 text-muted-foreground"
           />
         )}
         <Input
           {...props}
-          className="rounded-none bg-transparent text-sm [&_input]:h-6.5 [&_input]:pl-5 [&_input]:font-sans [&_input]:leading-6.5"
+          className="rounded-none bg-transparent text-sm [&_input]:h-6.5 [&_input]:pl-6 [&_input]:font-sans [&_input]:leading-6.5"
           size="sm"
           unstyled
           onKeyDown={(event) => {
@@ -207,9 +207,9 @@ function MenuCheckboxItem({
       checked={checked}
       className={cn(
         "grid min-h-8 in-data-[side=none]:min-w-[calc(var(--anchor-width)+1.25rem)] cursor-pointer items-center gap-2 rounded-sm py-1 ps-2 text-base text-foreground outline-none data-disabled:pointer-events-none data-disabled:cursor-not-allowed data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:opacity-64 sm:min-h-7 sm:text-sm [&_svg:not([class*='size-'])]:size-4.5 sm:[&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
-        variant === "switch" && "grid-cols-[1fr_auto] gap-4 pe-1.5",
+        variant === "switch" && "grid-cols-[1fr_auto] gap-4 pe-2",
         variant === "plain" && forcedColorsCheckedClassName,
-        variant === "plain" && "grid-cols-[minmax(0,1fr)] pe-2 data-checked:bg-foreground/[0.08]",
+        variant === "plain" && "grid-cols-[minmax(0,1fr)] pe-2 data-checked:bg-muted",
         (variant === "default" || variant === "icon") &&
           (trailingIndicator
             ? "grid-cols-[minmax(0,1fr)_1rem] gap-3 pe-2"
@@ -280,7 +280,7 @@ function MenuRadioItem({
   return (
     <MenuPrimitive.RadioItem
       className={cn(
-        "[&_svg]:-mx-0.5 flex min-h-8 in-data-[side=none]:min-w-[calc(var(--anchor-width)+1.25rem)] cursor-pointer items-center rounded-sm px-2 py-1 text-base text-foreground outline-none data-checked:bg-foreground/[0.08] data-disabled:pointer-events-none data-disabled:cursor-not-allowed data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:opacity-64 sm:min-h-7 sm:text-sm [&_svg:not([class*='size-'])]:size-4.5 sm:[&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+        "[&_svg]:-mx-0.5 flex min-h-8 in-data-[side=none]:min-w-[calc(var(--anchor-width)+1.25rem)] cursor-pointer items-center rounded-sm px-2 py-1 text-base text-foreground outline-none data-checked:bg-muted data-disabled:pointer-events-none data-disabled:cursor-not-allowed data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:opacity-64 sm:min-h-7 sm:text-sm [&_svg:not([class*='size-'])]:size-4.5 sm:[&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
         className,
         forcedColorsHighlightClassName,
         forcedColorsCheckedClassName,
@@ -320,7 +320,7 @@ function MenuGroupLabel({
   return (
     <MenuPrimitive.GroupLabel
       className={cn(
-        "px-2 py-1.5 font-medium text-muted-foreground text-xs data-inset:ps-9 sm:data-inset:ps-8",
+        "px-2 py-2 font-medium text-muted-foreground text-xs data-inset:ps-9 sm:data-inset:ps-8",
         className,
       )}
       data-inset={inset}

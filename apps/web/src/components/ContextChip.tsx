@@ -11,7 +11,7 @@ const contextChipVariants = cva(
     defaultVariants: { kind: "neutral" },
     variants: {
       kind: {
-        neutral: "border-border/70 bg-accent/40 text-foreground",
+        neutral: "border-border bg-muted text-foreground",
         image:
           "border-(--context-chip-accent)/30 bg-(--context-chip-accent)/10 [--context-chip-accent:var(--context-chip-image)]",
         video: "[--context-chip-accent:var(--context-chip-video)]",

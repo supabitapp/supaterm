@@ -52,7 +52,7 @@ export function ThreadHoverCard({
       >
         {title}
       </div>
-      <div className="grid gap-1.5 pl-0.5 text-xs text-muted-foreground">{children}</div>
+      <div className="grid gap-2 pl-0.5 text-xs text-muted-foreground">{children}</div>
       {footer}
     </div>
   );

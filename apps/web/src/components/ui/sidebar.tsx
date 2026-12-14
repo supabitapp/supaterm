@@ -539,13 +539,13 @@ const sidebarMenuButtonVariants = cva(
         compact:
           "h-7 rounded-[var(--control-radius)] px-[calc(var(--sidebar-row-content-inset)-0.25rem)] py-1 text-sm",
         default:
-          "h-8 rounded-[var(--control-radius)] px-[var(--sidebar-row-content-inset)] py-1.5 text-sm",
+          "h-8 rounded-[var(--control-radius)] px-[var(--sidebar-row-content-inset)] py-2 text-sm",
         icon: "size-8 justify-center rounded-[var(--control-radius)] p-0",
         lg: "h-12 rounded-[var(--control-radius)] px-[var(--sidebar-row-content-inset)] py-2 text-sm",
         sm: "h-7 rounded-[var(--control-radius)] px-[var(--sidebar-row-content-inset)] py-2 text-xs",
       },
       variant: {
-        default: "font-medium text-sidebar-muted-foreground/80",
+        default: "font-medium text-sidebar-muted-foreground",
         navigation:
           "font-normal text-sidebar-foreground data-[active=true]:font-normal [&>svg]:text-sidebar-muted-foreground",
         outline: "bg-sidebar-control-surface ring-1 ring-sidebar-border",
@@ -609,7 +609,7 @@ function SidebarMenuSub({ className, ...props }: React.ComponentProps<"ul">) {
   return (
     <ul
       className={cn(
-        "mx-3.5 flex min-w-0 translate-x-px flex-col gap-1 border-sidebar-border border-l px-2.5 py-0.5",
+        "mx-4 flex min-w-0 translate-x-px flex-col gap-1 border-sidebar-border border-l px-3 py-0.5",
         className,
       )}
       data-sidebar="menu-sub"

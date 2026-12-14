@@ -202,7 +202,7 @@ export function ConnectAgentSurface() {
       </p>
 
       <form
-        className="mt-6 space-y-5"
+        className="mt-6 space-y-6"
         onSubmit={(event) => {
           event.preventDefault();
           if (canApprove) void decide("approve");
@@ -325,11 +325,11 @@ export function AccessOption({
       value={access}
       disabled={managedReason !== undefined}
       className={cn(
-        "flex cursor-pointer items-start gap-3 rounded-lg border px-3 py-2.5 text-left outline-none transition-[background-color,border-color,box-shadow] data-disabled:cursor-not-allowed data-disabled:opacity-50",
+        "flex cursor-pointer items-start gap-3 rounded-lg border px-3 py-3 text-left outline-none transition-[background-color,border-color,box-shadow] data-disabled:cursor-not-allowed data-disabled:opacity-50",
         "focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background",
         selected
-          ? "border-primary bg-background ring-2 ring-inset ring-primary/25 dark:border-transparent dark:bg-primary/10 dark:ring-1 dark:ring-primary/30"
-          : "border-border bg-background hover:bg-muted/50 dark:border-transparent dark:bg-white/[0.035] dark:hover:bg-accent",
+          ? "border-primary bg-background ring-2 ring-inset ring-primary dark:border-transparent dark:bg-muted dark:ring-1 dark:ring-primary"
+          : "border-border bg-background hover:bg-muted dark:border-transparent dark:bg-white/[0.035] dark:hover:bg-accent",
       )}
     >
       <Icon

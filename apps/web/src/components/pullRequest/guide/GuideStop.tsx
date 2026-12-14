@@ -88,7 +88,7 @@ export function GuideStop({
     <div
       className={cn("grid gap-8", hasNotes && "@min-[90rem]/guide:grid-cols-[minmax(0,1fr)_20rem]")}
     >
-      <article className="flex min-w-0 flex-col gap-5">
+      <article className="flex min-w-0 flex-col gap-6">
         <Collapsible open={railOpen} onOpenChange={onRailOpenChange}>
           <header className="flex items-center justify-between gap-2">
             <p className="text-xs text-muted-foreground tabular-nums @max-[56rem]/guide:hidden">
@@ -142,7 +142,7 @@ export function GuideStop({
         </Collapsible>
 
         <div className="flex max-w-[60rem] flex-col gap-2">
-          <h2 className="text-lg font-semibold text-foreground">{stop.title}</h2>
+          <h2 className="text-base font-semibold text-foreground">{stop.title}</h2>
           {stop.summary.trim() !== "" ? (
             <div className="text-sm text-muted-foreground">
               <GuideProse text={stop.summary} />
@@ -183,19 +183,19 @@ export function GuideStop({
         <GuideNotes notes={lettered} className="@min-[90rem]/guide:hidden" />
 
         {otherFiles.length > 0 ? (
-          <section className="flex flex-col gap-1.5">
+          <section className="flex flex-col gap-2">
             <h3 className="text-xs font-medium text-muted-foreground">
               {stop.excerpts.length > 0 ? gt`Also in this stop` : gt`Files in this stop`}
             </h3>
             <DiffWorkerPoolProvider>
-              <ul className="flex flex-col overflow-hidden rounded-lg border border-border/60">
+              <ul className="flex flex-col overflow-hidden rounded-lg border border-border">
                 {otherFiles.map((file) => {
                   const diff = files.get(file.path);
                   const stat = diff === undefined ? null : getDiffLineStat([diff]);
                   return (
-                    <li key={file.path} className="border-border/60 not-first:border-t">
+                    <li key={file.path} className="border-border not-first:border-t">
                       <Collapsible>
-                        <CollapsibleTrigger className="group flex w-full min-w-0 items-center gap-2 data-panel-open:flex-wrap px-3 py-2 text-left text-xs outline-none hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset">
+                        <CollapsibleTrigger className="group flex w-full min-w-0 items-center gap-2 data-panel-open:flex-wrap px-3 py-2 text-left text-xs outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset">
                           <ChevronRightIcon
                             aria-hidden
                             className="size-3.5 shrink-0 text-muted-foreground group-data-panel-open:rotate-90"
@@ -214,7 +214,7 @@ export function GuideStop({
                             <TooltipPath>{file.path}</TooltipPath>
                           </span>
                           {file.note !== undefined && file.note.trim() !== "" ? (
-                            <span className="ml-auto min-w-0 truncate text-muted-foreground group-data-panel-open:order-last group-data-panel-open:basis-full group-data-panel-open:pl-11 group-data-panel-open:whitespace-normal group-data-panel-open:wrap-anywhere @max-[30rem]/guide:not-group-data-panel-open:hidden">
+                            <span className="ml-auto min-w-0 truncate text-muted-foreground group-data-panel-open:order-last group-data-panel-open:basis-full group-data-panel-open:pl-12 group-data-panel-open:whitespace-normal group-data-panel-open:wrap-anywhere @max-[30rem]/guide:not-group-data-panel-open:hidden">
                               <GuideProse text={file.note} plain />
                             </span>
                           ) : null}
@@ -252,13 +252,13 @@ export function GuideStop({
         ) : null}
 
         {stop.questions.length > 0 || onAsk !== null ? (
-          <section className="flex flex-col gap-1.5">
+          <section className="flex flex-col gap-2">
             {stop.questions.length > 0 ? (
               <h3 className="text-xs font-medium text-muted-foreground">
                 <T>Questions to consider</T>
               </h3>
             ) : null}
-            <div className="flex flex-col items-start gap-1.5">
+            <div className="flex flex-col items-start gap-2">
               {stop.questions.map((question) =>
                 onAsk === null ? (
                   <div key={question} className="text-sm text-foreground">
@@ -269,7 +269,7 @@ export function GuideStop({
                     key={question}
                     type="button"
                     onClick={() => onAsk(question)}
-                    className="flex min-w-0 items-start gap-2 rounded-lg border border-border/60 px-3 py-1.5 text-left text-sm text-foreground outline-none hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                    className="flex min-w-0 items-start gap-2 rounded-lg border border-border px-3 py-2 text-left text-sm text-foreground outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
                   >
                     <MessageCircleQuestionIcon
                       aria-hidden
@@ -292,7 +292,7 @@ export function GuideStop({
           </section>
         ) : null}
 
-        <footer className="flex flex-wrap items-center justify-end gap-3 border-t border-border/60 pt-4">
+        <footer className="flex flex-wrap items-center justify-end gap-3 border-t border-border pt-4">
           {nextTitle !== null ? (
             <Button size="multiline" className="max-w-full" onClick={() => onStep(1)}>
               <span className="min-w-0 break-words">

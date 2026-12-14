@@ -87,7 +87,7 @@ function IssuePreviewCardBody({ detail }: { detail: IssueDetail }) {
         : author.login;
   return (
     <div className="min-w-0">
-      <div className="flex min-w-0 items-center gap-1.5 text-2xs text-muted-foreground">
+      <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
         <span className="min-w-0 truncate">{detail.scope}</span>
         <span className="shrink-0">{detail.displayKey}</span>
         <span aria-hidden>·</span>
@@ -102,7 +102,7 @@ function IssuePreviewCardBody({ detail }: { detail: IssueDetail }) {
       >
         {detail.title}
       </p>
-      <div className="mt-2 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+      <div className="mt-2 flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
         <PullRequestActorAvatar actor={author} className="size-4" />
         <span className="min-w-0 truncate">{authorLabel}</span>
         <span aria-hidden>·</span>

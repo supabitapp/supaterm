@@ -231,7 +231,7 @@ function ApprovalCode({
       </p>
     );
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-2">
       <CopyRow label={gt({ context: "approval code" })`Code`} value={code.credential} />
       <p className="text-xs text-muted-foreground">
         {gt`Approves ${{ level: m(accessConfig[access].label) }} · one use · expires ${{ minutes: Math.floor(left / 60) }}:${{ seconds: String(left % 60).padStart(2, "0") }}`}
@@ -248,7 +248,7 @@ function CopyRow({ label, value }: { readonly label: string; readonly value: str
   });
   const Icon = isCopied ? CheckIcon : CopyIcon;
   return (
-    <div className="flex min-w-0 items-center gap-2 rounded-lg border border-border bg-muted/50 px-3 py-2">
+    <div className="flex min-w-0 items-center gap-2 rounded-lg border border-border bg-muted px-3 py-2">
       <span className="shrink-0 text-xs text-muted-foreground">{label}</span>
       <span className="min-w-0 flex-1 truncate font-mono text-sm">{value}</span>
       <Button

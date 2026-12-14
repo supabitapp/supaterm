@@ -462,7 +462,7 @@ function LinkPage({
           <EmptyTitle>{title}</EmptyTitle>
           {description ? <EmptyDescription>{description}</EmptyDescription> : null}
           {children ? (
-            <div className="mt-5 flex flex-wrap justify-center gap-2">{children}</div>
+            <div className="mt-6 flex flex-wrap justify-center gap-2">{children}</div>
           ) : null}
         </EmptyHeader>
       </Empty>

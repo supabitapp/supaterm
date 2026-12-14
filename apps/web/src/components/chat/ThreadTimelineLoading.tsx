@@ -14,14 +14,14 @@ export function ThreadTimelineLoading({ bottomInset = 0 }: { bottomInset?: numbe
     >
       <div
         aria-hidden="true"
-        className="chat-content-lane flex flex-col gap-7 ps-(--chat-lane-inset-start) pe-(--chat-lane-inset-end)"
+        className="chat-content-lane flex flex-col gap-8 ps-(--chat-lane-inset-start) pe-(--chat-lane-inset-end)"
       >
         <div className="space-y-3 px-2">
           <Skeleton shape="pill" className="h-2.5 w-[42%]" />
           <Skeleton shape="pill" className="h-3 w-[86%]" />
           <Skeleton shape="pill" className="h-3 w-[58%]" />
         </div>
-        <div className="w-[70%] self-end space-y-3 rounded-2xl bg-muted/40 p-4">
+        <div className="w-[70%] self-end space-y-3 rounded-2xl bg-muted p-4">
           <Skeleton shape="pill" className="h-3 w-full" />
           <Skeleton shape="pill" className="h-3 w-[68%]" />
         </div>

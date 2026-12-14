@@ -82,13 +82,13 @@ describe("theme files", () => {
   it("uses Graphite for the standard palette in both appearances", () => {
     expectThemeColors(getStandardThemeColors("light"), {
       canvas: "#ffffff",
-      sidebar: "#f1f1f3",
-      messageSurface: "#f1f1f3",
+      sidebar: "#f2f2f4",
+      messageSurface: "#f2f2f4",
     });
     expectThemeColors(getStandardThemeColors("dark"), {
       canvas: "#1d1e22",
-      sidebar: "#18191c",
-      messageSurface: "#2a2b31",
+      sidebar: "#1d1e22",
+      messageSurface: "#25262b",
     });
   });
 

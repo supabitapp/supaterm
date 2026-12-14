@@ -26,7 +26,7 @@ export function PickerRowContent({
       {icon !== undefined ? <span className="flex min-h-5 items-center">{icon}</span> : null}
       <span
         className={cn(
-          "col-start-2 flex min-w-0 items-center gap-1.5",
+          "col-start-2 flex min-w-0 items-center gap-2",
           variant === "palette" && "text-sm text-foreground",
         )}
       >

@@ -174,7 +174,7 @@ export function BrowserDeviceToolbar({
 
   return (
     <div
-      className="sticky left-0 top-0 z-50 flex items-center gap-0.5 overflow-x-auto border-b border-border/70 bg-background/95 px-1.5 shadow-xs backdrop-blur-md [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      className="sticky left-0 top-0 z-50 flex items-center gap-0.5 overflow-x-auto border-b border-border bg-background/95 px-2 shadow-xs backdrop-blur-md [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       style={{ width, height: BROWSER_DEVICE_TOOLBAR_HEIGHT }}
       role="toolbar"
       aria-label={gt`Browser device toolbar`}
@@ -195,7 +195,7 @@ export function BrowserDeviceToolbar({
       }}
     >
       {width >= 560 ? (
-        <span className="mr-0.5 shrink-0 text-2xs font-medium text-muted-foreground">
+        <span className="mr-0.5 shrink-0 text-xs font-medium text-muted-foreground">
           <T>Dimensions</T>
         </span>
       ) : null}
@@ -222,7 +222,7 @@ export function BrowserDeviceToolbar({
             </SelectGroupLabel>
             {PREVIEW_VIEWPORT_PRESETS.map((preset) => (
               <SelectItem key={preset.id} value={preset.id}>
-                <span className="flex w-full items-center justify-between gap-5">
+                <span className="flex w-full items-center justify-between gap-6">
                   <span>{preset.label}</span>
                   <span className="text-xs tabular-nums text-muted-foreground">
                     {preset.detail}

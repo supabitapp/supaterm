@@ -267,7 +267,7 @@ function SecretProviderUses({
           untouched.
         </T>
       </AlertDialogDescription>
-      <ul className="max-h-48 list-disc space-y-0.5 overflow-y-auto ps-5 text-sm wrap-anywhere">
+      <ul className="max-h-48 list-disc space-y-0.5 overflow-y-auto ps-6 text-sm wrap-anywhere">
         {uses.map((use) => (
           <li key={use.id}>{use.label}</li>
         ))}

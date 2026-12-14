@@ -28,7 +28,7 @@ const PROVIDER_UPDATE_PILL_STYLES = {
 } as const;
 
 const PROVIDER_UPDATE_PILL_PROGRESS_STYLES = {
-  success: "bg-foreground/8",
+  success: "bg-muted",
   warning: "bg-warning/14",
   error: "bg-destructive/14",
 } as const;
@@ -149,7 +149,7 @@ export function SidebarProviderUpdatePill() {
 
   return (
     <div
-      className={`group/provider-update relative mx-(--sidebar-row-content-inset) flex min-h-7 shrink-0 items-center overflow-hidden rounded-lg text-2xs leading-4 font-medium transform-gpu transition-all duration-180 ease-drawer will-change-transform ${
+      className={`group/provider-update relative mx-(--sidebar-row-content-inset) flex min-h-7 shrink-0 items-center overflow-hidden rounded-lg text-xs leading-4 font-medium transform-gpu transition-all duration-180 ease-drawer will-change-transform ${
         PROVIDER_UPDATE_PILL_STYLES[displayedView.tone]
       } ${
         exitingKey === displayedView.key
@@ -178,7 +178,7 @@ export function SidebarProviderUpdatePill() {
             type="button"
             aria-label={displayedView.description}
             data-provider-update-main
-            className="relative z-[1] flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5 text-left"
+            className="relative z-[1] flex min-w-0 flex-1 items-center gap-2 px-2 py-2 text-left"
             onClick={openProviderSettings}
           >
             {displayedView.tone === "loading" ? (

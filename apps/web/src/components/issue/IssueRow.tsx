@@ -52,7 +52,7 @@ function IssueRowImpl({
         // would drag the list there with it.
         selected
           ? "bg-accent [overflow-anchor:none] forced-colors:outline-2 forced-colors:outline-solid forced-colors:-outline-offset-2"
-          : "hover:bg-accent/60",
+          : "hover:bg-muted",
       )}
     >
       <button

@@ -159,7 +159,7 @@ export default function NotebookPreview(props: {
   return (
     <>
       <div
-        className="border-b border-border/60 px-3 py-2 text-xs text-muted-foreground tabular-nums"
+        className="border-b border-border px-3 py-2 text-xs text-muted-foreground tabular-nums"
         role="status"
       >
         {gt`${plural(
@@ -188,14 +188,14 @@ export default function NotebookPreview(props: {
           aria-keyshortcuts="Space Shift+Space"
           className="min-h-full outline-none"
         >
-          <div className="mx-auto max-w-4xl space-y-5 px-5 py-6">
+          <div className="mx-auto max-w-4xl space-y-6 px-6 py-6">
             {props.notebook.cells.slice(0, visible).map((cell, index) => (
               <section
                 key={index}
                 aria-label={gt`Cell ${{ number: String(index + 1) }}`}
-                className="min-w-0 overflow-hidden rounded-md border border-border/60"
+                className="min-w-0 overflow-hidden rounded-md border border-border"
               >
-                <div className="border-b border-border/60 bg-muted/30 px-3 py-1.5 text-xs text-muted-foreground">
+                <div className="border-b border-border bg-muted px-3 py-2 text-xs text-muted-foreground">
                   {cell.kind === "code" ? props.notebook.language : cell.kind} · {index + 1}
                 </div>
                 {cell.kind === "markdown" ? (
@@ -220,7 +220,7 @@ export default function NotebookPreview(props: {
                     <div
                       key={outputIndex}
                       data-notebook-output={output.kind === "html" ? key : undefined}
-                      className="box-content border-t border-border/60"
+                      className="box-content border-t border-border"
                       style={{
                         minHeight: output.kind === "html" && !mounted ? estimatedHeight : undefined,
                       }}

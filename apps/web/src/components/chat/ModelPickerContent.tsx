@@ -229,9 +229,9 @@ function ModelPickerProviderNotices({
   return (
     <>
       {setupEntries.length > 0 ? (
-        <div className="max-h-44 shrink-0 overflow-y-auto border-t border-border/70 p-2">
+        <div className="max-h-44 shrink-0 overflow-y-auto border-t border-border p-2">
           {setupEntries.map((entry) => (
-            <div key={entry.instanceId} className="px-1 py-1.5 text-xs leading-snug">
+            <div key={entry.instanceId} className="px-1 py-2 text-xs leading-snug">
               <p className="line-clamp-3 text-muted-foreground">
                 {getProviderStatusMessage(entry.snapshot, m)}
               </p>
@@ -255,7 +255,7 @@ function ModelPickerProviderNotices({
       {updateRequiredNotices.map(({ instanceId, notice, canUpdateInSettings }) => (
         <p
           key={instanceId}
-          className="shrink-0 border-t border-border/70 px-3 py-2 text-xs leading-snug text-muted-foreground"
+          className="shrink-0 border-t border-border px-3 py-2 text-xs leading-snug text-muted-foreground"
         >
           {notice}
           {canUpdateInSettings ? (
@@ -321,7 +321,7 @@ function ModelPickerList({
           onScroll={updateScrollFades}
           onReady={updateScrollFades}
           className={cn(
-            "scrollbar-gutter-stable h-full overflow-x-hidden overscroll-y-contain py-1.5 [&::-webkit-scrollbar-track]:my-2",
+            "scrollbar-gutter-stable h-full overflow-x-hidden overscroll-y-contain py-2 [&::-webkit-scrollbar-track]:my-2",
             getVirtualizedScrollFadeClassName({
               top: showTopScrollFade,
               bottom: showBottomScrollFade,
@@ -1037,8 +1037,8 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
         >
           <div
             className={cn(
-              "flex min-h-0 flex-1 flex-col overflow-hidden bg-muted/40",
-              showSidebar && "border-l border-border/70",
+              "flex min-h-0 flex-1 flex-col overflow-hidden bg-muted",
+              showSidebar && "border-l border-border",
             )}
           >
             <ComboboxSearchInput
@@ -1128,7 +1128,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
                         <div className="text-xs font-medium leading-snug">
                           <T>Legacy models</T>
                         </div>
-                        <div className="mt-1 text-xs font-normal leading-snug text-muted-foreground/70">
+                        <div className="mt-1 text-xs font-normal leading-snug text-muted-foreground">
                           {gt`${plural({ count: legacySection.legacyModels.length }, { one: part`${{ count: legacySection.legacyModels.length }} models`, other: part`${{ count: legacySection.legacyModels.length }} models` })}`}
                         </div>
                       </div>

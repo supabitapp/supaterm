@@ -17,18 +17,18 @@ const badgeVariants = cva(
           "h-7 min-w-7 rounded-[var(--control-radius)] px-[calc(--spacing(2)-1px)] text-sm sm:h-6 sm:min-w-6 sm:text-xs",
         default:
           "h-5.5 min-w-5.5 px-[calc(--spacing(1)-1px)] text-sm sm:h-4.5 sm:min-w-4.5 sm:text-xs",
-        lg: "h-6.5 min-w-6.5 px-[calc(--spacing(1.5)-1px)] text-base sm:h-5.5 sm:min-w-5.5 sm:text-sm",
+        lg: "h-6.5 min-w-6.5 px-[calc(--spacing(2)-1px)] text-base sm:h-5.5 sm:min-w-5.5 sm:text-sm",
         // Fractional leading rounds font metrics and raises fixed-height labels, especially under zoom.
-        sm: "h-5 min-w-5 rounded-[.25rem] px-[calc(--spacing(1)-1px)] text-xs leading-none sm:h-4 sm:min-w-4 sm:text-[.625rem]",
+        sm: "h-5 min-w-5 rounded-[.25rem] px-[calc(--spacing(1)-1px)] text-xs leading-none sm:h-4 sm:min-w-4 sm:text-xs",
       },
       variant: {
-        default: "bg-primary text-primary-foreground [button&,a&]:hover:bg-primary/90",
+        default: "bg-primary text-primary-foreground [button&,a&]:hover:bg-primary",
         destructive: "bg-destructive text-white [button&,a&]:hover:bg-destructive/90",
         error: "bg-destructive/8 text-destructive-foreground dark:bg-destructive/16",
         info: "bg-info/8 text-info-foreground dark:bg-info/16",
         outline:
-          "border-input bg-background text-foreground dark:bg-input/32 [button&,a&]:hover:bg-accent/50 dark:[button&,a&]:hover:bg-input/48",
-        secondary: "bg-secondary text-secondary-foreground [button&,a&]:hover:bg-secondary/90",
+          "border-input bg-background text-foreground dark:bg-border [button&,a&]:hover:bg-muted dark:[button&,a&]:hover:bg-border",
+        secondary: "bg-secondary text-secondary-foreground [button&,a&]:hover:bg-muted",
         success: "bg-success/8 text-success-foreground dark:bg-success/16",
         warning: "bg-warning/8 text-warning-foreground dark:bg-warning/16",
         label:

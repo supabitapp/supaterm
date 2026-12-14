@@ -104,7 +104,7 @@ function AccessScopeSummary({
         </p>
         <div className="flex flex-col gap-0.5">
           {scopes.map((scope) => (
-            <code key={scope} className="font-mono text-foreground/85">
+            <code key={scope} className="font-mono text-foreground">
               {scope}
             </code>
           ))}
@@ -117,7 +117,7 @@ function AccessScopeSummary({
 function endpointRowClassName(isAvailable: boolean) {
   return cn(
     "relative first:rounded-t-xl last:rounded-b-xl px-3 py-3 sm:px-4",
-    !isAvailable && "bg-muted/15",
+    !isAvailable && "bg-muted",
   );
 }
 
@@ -345,11 +345,11 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
               <AccessScopeSummary scopes={pairingLink.scopes} label={gt`Pairing link scopes`} />
             </p>
             {!invitation ? (
-              <p className="text-2xs text-muted-foreground/70">
+              <p className="text-xs text-muted-foreground">
                 <T>Create a new link to share from this client.</T>
               </p>
             ) : !words && shareablePairingUrl === null ? (
-              <p className="text-2xs text-muted-foreground/70">
+              <p className="text-xs text-muted-foreground">
                 <T>
                   Copy the token and pair from another client using this backend&apos;s reachable
                   host.
@@ -422,7 +422,7 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
                   onClick={(event) => event.currentTarget.select()}
                 />
                 {isRevealValueUrl && isRevealValueQrShareable ? (
-                  <div className="flex justify-center rounded-xl border border-border/60 bg-muted/30 p-4">
+                  <div className="flex justify-center rounded-xl border border-border bg-muted p-4">
                     <QRCodeSvg
                       value={revealValue}
                       size={132}
@@ -459,16 +459,16 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
       {isQrPanelOpen && qrPairingUrl !== null ? (
         <div
           id={qrPanelId}
-          className="mt-3 flex flex-col gap-4 border-t border-border/50 pt-3 sm:flex-row sm:items-start sm:justify-between"
+          className="mt-3 flex flex-col gap-4 border-t border-border pt-3 sm:flex-row sm:items-start sm:justify-between"
         >
           <div className="min-w-0 flex-1 space-y-3">
             {endpointCopyOptions.length > 1 ? (
               <div
-                className="space-y-1.5"
+                className="space-y-2"
                 role="radiogroup"
                 aria-label={gt`Endpoint the pairing QR code and URL use`}
               >
-                <p className="text-2xs text-muted-foreground/70">
+                <p className="text-xs text-muted-foreground">
                   <T>Reach this machine via</T>
                 </p>
                 {endpointCopyOptions.map((option) => {
@@ -480,10 +480,10 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
                       role="radio"
                       aria-checked={isSelected}
                       className={cn(
-                        "flex w-full items-baseline gap-2 rounded-lg border px-2.5 py-1.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring forced-colors:focus-visible:outline-2 forced-colors:focus-visible:outline-dashed forced-colors:focus-visible:-outline-offset-2 forced-colors:aria-checked:focus-visible:outline-4 forced-colors:aria-checked:focus-visible:outline-double forced-colors:aria-checked:focus-visible:-outline-offset-4",
+                        "flex w-full items-baseline gap-2 rounded-lg border px-3 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring forced-colors:focus-visible:outline-2 forced-colors:focus-visible:outline-dashed forced-colors:focus-visible:-outline-offset-2 forced-colors:aria-checked:focus-visible:outline-4 forced-colors:aria-checked:focus-visible:outline-double forced-colors:aria-checked:focus-visible:-outline-offset-4",
                         isSelected
-                          ? "border-foreground/60 bg-muted/30 forced-colors:outline-2 forced-colors:outline-solid forced-colors:-outline-offset-2"
-                          : "border-border/50 hover:bg-muted/20",
+                          ? "border-muted-foreground bg-muted forced-colors:outline-2 forced-colors:outline-solid forced-colors:-outline-offset-2"
+                          : "border-border hover:bg-muted",
                       )}
                       onClick={() => setQrEndpointId(option.id)}
                     >
@@ -495,7 +495,7 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
                       >
                         {option.label}
                       </span>
-                      <span className="min-w-0 truncate text-2xs text-muted-foreground/70">
+                      <span className="min-w-0 truncate text-xs text-muted-foreground">
                         {option.detail}
                       </span>
                     </button>
@@ -503,10 +503,10 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
                 })}
               </div>
             ) : null}
-            <div className="flex items-center gap-2 rounded-lg border border-border/60 bg-muted/30 px-2.5 py-1.5">
+            <div className="flex items-center gap-2 rounded-lg border border-border bg-muted px-3 py-2">
               <SharedTooltipTrigger
                 render={
-                  <code className="min-w-0 flex-1 truncate font-mono text-2xs text-muted-foreground">
+                  <code className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground">
                     {qrPairingUrl}
                   </code>
                 }
@@ -538,8 +538,8 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
               />
             </div>
           ) : (
-            <div className="flex size-[192px] shrink-0 items-center justify-center self-center rounded-xl border border-border/50 p-4 sm:self-start">
-              <p className="text-center text-2xs text-muted-foreground/70">
+            <div className="flex size-[192px] shrink-0 items-center justify-center self-center rounded-xl border border-border p-4 sm:self-start">
+              <p className="text-center text-xs text-muted-foreground">
                 <T>
                   No QR for this endpoint. Another device scanning a loopback link would dial
                   itself; copy the URL for use on this machine instead.
@@ -614,16 +614,16 @@ const ConnectedClientListRow = memo(function ConnectedClientListRow({
                   <ConnectedDurationTooltip lastConnectedAt={lastConnectedAt} />
                 ) : null
               }
-              dotClassName={isLive ? "bg-success" : "bg-muted-foreground/30"}
+              dotClassName={isLive ? "bg-success" : "bg-border"}
             />
           </div>
           <div className="min-w-0 space-y-1">
-            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
               <h3 className="min-w-0 text-sm font-medium text-foreground wrap-anywhere">
                 {primaryLabel}
               </h3>
               {clientSession.current ? (
-                <span className="shrink-0 whitespace-nowrap text-3xs text-muted-foreground/80 rounded-md border border-border/50 bg-muted/50 px-1 py-0.5">
+                <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground rounded-md border border-border bg-muted px-1 py-0.5">
                   <T>This device</T>
                 </span>
               ) : null}
@@ -792,7 +792,7 @@ export const PairingClientsList = memo(function PairingClientsList({
 
       {pairingLinks.length === 0 && clientSessions.length === 0 && !isLoading ? (
         <div className={ITEM_ROW_CLASSNAME}>
-          <p className="text-xs text-muted-foreground/60">
+          <p className="text-xs text-muted-foreground">
             <T>No pairing links or client sessions.</T>
           </p>
         </div>
@@ -853,14 +853,14 @@ export const AdvertisedEndpointListRow = memo(function AdvertisedEndpointListRow
             />
           ) : null}
           {!isAvailable ? (
-            <span className="inline-flex h-6 shrink-0 items-center rounded-md border border-border/70 px-1.5 text-3xs text-muted-foreground">
+            <span className="inline-flex h-6 shrink-0 items-center rounded-md border border-border px-2 text-xs text-muted-foreground">
               <T>Setup required</T>
             </span>
           ) : null}
         </div>
         <div className="ml-auto flex min-h-7 shrink-0 items-center justify-end gap-2">
           {isDefault ? (
-            <span className="inline-flex h-6 items-center rounded-md border border-primary/30 bg-primary/10 px-1.5 text-3xs text-primary">
+            <span className="inline-flex h-6 items-center rounded-md border border-primary bg-muted px-2 text-xs text-primary">
               {gt({ context: "default endpoint badge" })`Default`}
             </span>
           ) : null}
@@ -936,7 +936,7 @@ export function NetworkAccessDescription({
       {hiddenEndpointCount > 0 ? (
         <button
           type="button"
-          className="inline-flex min-w-0 max-w-full items-baseline gap-2 border-b border-dotted border-muted-foreground/60 text-left text-muted-foreground underline-offset-4 hover:border-foreground hover:text-foreground"
+          className="inline-flex min-w-0 max-w-full items-baseline gap-2 border-b border-dotted border-border text-left text-muted-foreground underline-offset-4 hover:border-foreground hover:text-foreground"
           onClick={onToggleExpanded}
           aria-expanded={expanded}
         >

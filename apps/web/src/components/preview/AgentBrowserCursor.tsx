@@ -85,7 +85,7 @@ export function AgentCursorMark(props: {
       {phase === "click" ? (
         <span
           key={sequence}
-          className="absolute left-0.5 top-0.5 size-4 animate-status-ping rounded-full bg-primary/25 motion-reduce:animate-none"
+          className="absolute left-0.5 top-0.5 size-4 animate-status-ping rounded-full bg-primary motion-reduce:animate-none"
         />
       ) : null}
       <span className="relative block size-5 -translate-x-0.5 -translate-y-0.5 drop-shadow-sm">

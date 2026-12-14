@@ -54,11 +54,11 @@ export function VoiceInputPill({
     <div
       data-slot="voice-input-pill"
       className={cn(
-        "flex min-w-0 items-center gap-1.5 rounded-full p-0.5 ring-1 ring-inset",
+        "flex min-w-0 items-center gap-2 rounded-full p-0.5 ring-1 ring-inset",
         "h-9 max-w-fit grow-[1.5] basis-0 sm:h-8",
         tone === "error"
           ? "bg-destructive/6 text-destructive ring-destructive/24"
-          : "bg-muted/48 ring-border",
+          : "bg-muted ring-border",
       )}
     >
       {children}

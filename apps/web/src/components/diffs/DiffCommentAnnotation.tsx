@@ -90,7 +90,7 @@ export function DiffCommentAnnotation({
     return (
       <div
         data-diff-comment-annotation
-        className="group/comment flex min-w-0 items-start gap-2.5 border-s-2 border-primary/55 bg-primary/[0.045] px-3 py-2.5 font-sans text-foreground selection:bg-primary selection:text-primary-foreground"
+        className="group/comment flex min-w-0 items-start gap-3 border-s-2 border-primary bg-muted px-3 py-3 font-sans text-foreground selection:bg-primary selection:text-primary-foreground"
         contentEditable={false}
         onPointerDown={(event) => event.stopPropagation()}
       >
@@ -181,11 +181,9 @@ export function DiffCommentAnnotation({
           }}
         />
       </TextFieldDictationCover>
-      <div className="mt-1.5 flex flex-wrap items-center gap-1">
+      <div className="mt-2 flex flex-wrap items-center gap-1">
         {speech ? <TextFieldSpeechControls speech={speech} disabled={pending} /> : null}
-        <span className="mr-auto text-3xs text-muted-foreground/70">
-          {gt`${{ shortcut }} to send`}
-        </span>
+        <span className="mr-auto text-xs text-muted-foreground">{gt`${{ shortcut }} to send`}</span>
         <Button variant="ghost-muted" size="xs" onClick={onCancel}>
           <T>Cancel</T>
         </Button>

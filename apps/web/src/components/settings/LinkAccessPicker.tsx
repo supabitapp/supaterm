@@ -21,7 +21,7 @@ export function LinkAccessPicker({
   const labelId = useId();
   const selected = accessConfig[value];
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-2">
       <span id={labelId} className="block text-xs font-medium">
         <T>What agents here may do there</T>
       </span>
@@ -48,7 +48,7 @@ export function LinkAccessPicker({
               return (
                 <SelectItem key={option} value={option} hideIndicator>
                   <span className="grid min-w-0 gap-0.5 py-0.5">
-                    <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
+                    <span className="inline-flex items-center gap-2 font-medium text-foreground">
                       <Icon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
                       {m(label)}
                     </span>

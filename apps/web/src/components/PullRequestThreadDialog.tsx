@@ -235,7 +235,7 @@ export function PullRequestThreadDialog({
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>
-          <label className="grid gap-1.5">
+          <label className="grid gap-2">
             <span className="text-xs font-medium text-foreground capitalize">
               {gt({ context: "field label, capitalized by CSS" })`${select(
                 { term },
@@ -270,7 +270,7 @@ export function PullRequestThreadDialog({
           </label>
 
           {resolvedPullRequest ? (
-            <div className="rounded-xl border border-border/70 bg-muted/24 p-3">
+            <div className="rounded-xl border border-border bg-muted p-3">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p

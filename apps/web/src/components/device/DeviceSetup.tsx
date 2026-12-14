@@ -438,7 +438,7 @@ export function PlatformStatus(props: {
   const Icon = props.status.ready ? CheckIcon : CircleAlertIcon;
   return (
     <div
-      className={cn("flex gap-2", !props.compact && "rounded-md border border-border/60 px-3 py-2")}
+      className={cn("flex gap-2", !props.compact && "rounded-md border border-border px-3 py-2")}
     >
       <Icon
         className={cn(

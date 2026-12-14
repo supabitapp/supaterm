@@ -16,7 +16,7 @@ export function ThreadStatusLine(props: {
     <div
       data-chat-thread-status-line="true"
       className={cn(
-        "mx-auto flex w-full min-w-0 max-w-(--chat-content-max-width) items-center gap-1.5 px-1 pb-2 text-muted-foreground text-xs [&_svg]:size-3.5 [&_svg]:shrink-0",
+        "mx-auto flex w-full min-w-0 max-w-(--chat-content-max-width) items-center gap-2 px-1 pb-2 text-muted-foreground text-xs [&_svg]:size-3.5 [&_svg]:shrink-0",
         FADE_IN_ON_MOUNT,
       )}
     >

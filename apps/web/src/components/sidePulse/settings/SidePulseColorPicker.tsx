@@ -127,7 +127,7 @@ export function SidePulseColorPicker({
           <Button type="button" size="icon-xl" variant="ghost" aria-label={gt`Change ${{ label }}`}>
             <span
               aria-hidden
-              className="size-5 rounded-full ring-1 ring-foreground/15"
+              className="size-5 rounded-full ring-1 ring-border"
               style={{ backgroundColor: color }}
             />
           </Button>
@@ -136,7 +136,7 @@ export function SidePulseColorPicker({
       <PopoverPopup side="bottom" align="end" sideOffset={6} padding="none">
         <ColorPanel label={label} value={color} onPreview={onPreview} onCommit={onCommit} />
         {custom ? (
-          <div className="border-t border-border/60 p-1">
+          <div className="border-t border-border p-1">
             <PopoverClose
               render={
                 <Button

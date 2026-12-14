@@ -304,7 +304,7 @@ function AddTrackedFolderDialog(props: {
   const parentPath = browsePath.canBrowseUp ? browsePath.parentPath : null;
   const hiddenCount = Math.max(0, visibleEntries.length - BROWSE_SUGGESTION_LIMIT);
   const rowClassName =
-    "flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-start text-sm outline-none hover:bg-muted/50 focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring";
+    "flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-start text-sm outline-none hover:bg-muted focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring";
 
   return (
     <Dialog
@@ -367,21 +367,21 @@ function AddTrackedFolderDialog(props: {
                 </button>
               ))}
               {browseQuery.error ? (
-                <p role="alert" className="px-2 py-1.5 text-sm text-muted-foreground">
+                <p role="alert" className="px-2 py-2 text-sm text-muted-foreground">
                   {browseQuery.error}
                 </p>
               ) : browseQuery.isPending && browseQuery.data === null ? (
-                <p role="status" className="px-2 py-1.5 text-sm text-muted-foreground">
+                <p role="status" className="px-2 py-2 text-sm text-muted-foreground">
                   <T>Loading folders…</T>
                 </p>
               ) : hiddenCount > 0 ? (
-                <p className="px-2 py-1.5 text-xs text-muted-foreground">
+                <p className="px-2 py-2 text-xs text-muted-foreground">
                   <T>
                     <Var>{hiddenCount}</Var> more. Keep typing to narrow the list.
                   </T>
                 </p>
               ) : !props.canBrowse ? (
-                <p className="px-2 py-1.5 text-sm text-muted-foreground">
+                <p className="px-2 py-2 text-sm text-muted-foreground">
                   <T>This connection cannot browse folders. Enter an absolute path.</T>
                 </p>
               ) : null}

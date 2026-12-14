@@ -7,8 +7,8 @@ import { extendTailwindMerge } from "tailwind-merge";
 import { DraftId } from "../draftId";
 import { m, type MessageResolver } from "../i18n/messages";
 
-// Register extra font sizes so tailwind-merge does not treat text-2xs as a color.
-const twMerge = extendTailwindMerge({ extend: { theme: { text: ["2xs", "3xs", "4xs", "5xs"] } } });
+// Register extra font sizes so tailwind-merge does not treat text-xs as a color.
+const twMerge = extendTailwindMerge({ extend: { theme: { text: ["4xs", "5xs"] } } });
 
 export function cn(...inputs: CxOptions) {
   return twMerge(cx(inputs));

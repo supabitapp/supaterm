@@ -175,7 +175,7 @@ function UpdateEverythingDialogContent({
             {providerCount > 0 ? (
               <span className="max-sm:block sm:inline-block">
                 {version !== null ? (
-                  <span className="mx-1.5 max-sm:hidden" aria-hidden>
+                  <span className="mx-2 max-sm:hidden" aria-hidden>
                     ·
                   </span>
                 ) : null}
@@ -217,7 +217,7 @@ function UpdateEverythingDialogContent({
                   )}`}
                 </CollapsibleTrigger>
                 <CollapsiblePanel>
-                  <div className="grid grid-cols-[minmax(0,max-content)_1fr] gap-x-3 gap-y-0.5 pt-1.5 ps-4.5 text-muted-foreground text-xs">
+                  <div className="grid grid-cols-[minmax(0,max-content)_1fr] gap-x-3 gap-y-0.5 pt-2 ps-4.5 text-muted-foreground text-xs">
                     {skipped.map((row) => (
                       <Fragment key={row.environmentId ?? "this-app"}>
                         <span className="max-w-32 min-w-0">
@@ -300,7 +300,7 @@ function MachineUpdate({
     .filter(Boolean)
     .join(" · ");
   return (
-    <li className="flex items-center gap-3 px-3.5 py-2.5">
+    <li className="flex items-center gap-3 px-4 py-3">
       <Icon className="size-5 shrink-0 text-icon-muted" aria-hidden />
       <div className="min-w-0 flex-1">
         <div className="flex text-sm font-medium">

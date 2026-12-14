@@ -119,7 +119,7 @@ export function IssueCommentComposer({
                 dir={markdownProseDirection(body)}
                 rows={2}
                 className={cn(
-                  "field-sizing-content max-h-64 w-full resize-none bg-transparent px-3.5 pt-3 pb-1 text-base text-foreground outline-none wrap-anywhere placeholder:text-muted-foreground/70 disabled:opacity-64 sm:text-sm",
+                  "field-sizing-content max-h-64 w-full resize-none bg-transparent px-4 pt-3 pb-1 text-base text-foreground outline-none wrap-anywhere placeholder:text-muted-foreground disabled:opacity-64 sm:text-sm",
                   // Two full lines above the audience row; the padding counts against min-height.
                   audiences ? "min-h-[calc(2lh+1rem)]" : "min-h-[2lh]",
                 )}
@@ -144,7 +144,7 @@ export function IssueCommentComposer({
                 }}
               />
             </TextFieldDictationCover>
-            <div className="flex flex-wrap items-center justify-end gap-2 px-2.5 pb-2.5">
+            <div className="flex flex-wrap items-center justify-end gap-2 px-3 pb-3">
               {audiences ? (
                 <Menu>
                   <MenuTrigger
@@ -181,7 +181,7 @@ export function IssueCommentComposer({
               <TextFieldSpeechControls speech={speech} disabled={locked} />
               <button
                 type="submit"
-                className="flex size-8 items-center justify-center rounded-full bg-message-action text-message-action-foreground shadow-xs transition-[scale,background-color] duration-150 enabled:cursor-pointer enabled:shadow-message-action/24 enabled:inset-shadow-control-highlight hover:scale-105 hover:bg-message-action-hover active:shadow-none active:inset-shadow-control-pressed disabled:pointer-events-none disabled:bg-foreground/12 disabled:text-muted-foreground disabled:shadow-none"
+                className="flex size-8 items-center justify-center rounded-full bg-message-action text-message-action-foreground shadow-xs transition-[scale,background-color] duration-150 enabled:cursor-pointer enabled:shadow-message-action/24 enabled:inset-shadow-control-highlight hover:scale-105 hover:bg-message-action-hover active:shadow-none active:inset-shadow-control-pressed disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground disabled:shadow-none"
                 disabled={submitDisabled}
                 aria-label={
                   submitting

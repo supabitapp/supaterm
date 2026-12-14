@@ -21,14 +21,14 @@ export function StatBlock({
   const gt = useGT();
   return (
     <div className="min-w-0 px-4 py-3">
-      <div className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-muted-foreground">
+      <div className="flex min-w-0 items-center gap-2 text-xs font-medium text-muted-foreground">
         <span className="min-w-0 wrap-anywhere">{label}</span>
         {tooltip ? (
           <SharedTooltipTrigger
             render={
               <button
                 type="button"
-                className="cursor-pointer inline-flex size-3.5 shrink-0 items-center justify-center rounded-sm text-muted-foreground/60 hover:text-foreground"
+                className="cursor-pointer inline-flex size-3.5 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground"
                 aria-label={gt`${{ label }} details`}
               >
                 <InfoIcon className="size-3" />
@@ -40,7 +40,7 @@ export function StatBlock({
       </div>
       <div
         className={cn(
-          "mt-1 font-mono text-base font-semibold tabular-nums text-foreground wrap-anywhere sm:text-lg",
+          "mt-1 font-mono text-base font-semibold tabular-nums text-foreground wrap-anywhere sm:text-base",
           tone === "warning" && "text-warning-foreground",
           tone === "danger" && "text-destructive",
         )}

@@ -192,7 +192,7 @@ export function PullRequestsColumn({
               </h1>
             </WorkspaceBreadcrumbItem>
             {searchExpanded ? null : <WorkspaceBreadcrumbSeparator />}
-            <WorkspaceBreadcrumbItem className="shrink gap-1.5">
+            <WorkspaceBreadcrumbItem className="shrink gap-2">
               <PullRequestCompactFilterMenu
                 label={gt`Filter by state`}
                 value={state}
@@ -227,7 +227,7 @@ export function PullRequestsColumn({
         )}
         <div className="min-w-0 flex-1" />
         {condensed ? (
-          <div ref={topbarSearchRef} className="flex shrink items-center gap-1.5">
+          <div ref={topbarSearchRef} className="flex shrink items-center gap-2">
             <ExpandableSearch
               searchInput={searchInput}
               searchValue={searchValue}

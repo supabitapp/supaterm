@@ -116,7 +116,7 @@ ${{ address }}`,
   };
 
   return (
-    <div className="mt-3 border-t border-border/60 pt-1">
+    <div className="mt-3 border-t border-border pt-1">
       <DndContext
         sensors={sensors}
         collisionDetection={closestCenter}
@@ -226,14 +226,14 @@ function SortableRouteRow({
         {...attributes}
         {...listeners}
         aria-label={gt`Reorder ${{ route: label }}, position ${{ position }}`}
-        className="flex size-6 shrink-0 cursor-grab touch-none items-center justify-center rounded text-muted-foreground/70 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring active:cursor-grabbing"
+        className="flex size-6 shrink-0 cursor-grab touch-none items-center justify-center rounded text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring active:cursor-grabbing"
       >
         <GripVerticalIcon aria-hidden className="size-3.5" />
       </button>
       <div className="grid min-w-0 gap-y-0.5 sm:grid-cols-[9rem_minmax(0,1fr)] sm:items-baseline sm:gap-x-3">
         <p
           className={cn(
-            "flex flex-wrap items-center gap-x-1.5 text-xs font-medium",
+            "flex flex-wrap items-center gap-x-2 text-xs font-medium",
             unused ? "text-muted-foreground" : "text-foreground",
           )}
         >
@@ -245,14 +245,14 @@ function SortableRouteRow({
             <TooltipPopup side="top">{label}</TooltipPopup>
           </Tooltip>
           {inUse ? (
-            <span className="text-2xs font-normal text-success-foreground">
+            <span className="text-xs font-normal text-success-foreground">
               <T>In use</T>
             </span>
           ) : null}
           {relayPathIsDirect(transport) ? (
             <Tooltip>
               <TooltipTrigger
-                render={<span className="text-2xs font-normal text-muted-foreground" />}
+                render={<span className="text-xs font-normal text-muted-foreground" />}
               >
                 <T context="route connects straight to the host">Direct</T>
               </TooltipTrigger>
@@ -262,18 +262,18 @@ function SortableRouteRow({
             </Tooltip>
           ) : null}
           {refused ? (
-            <span className="text-2xs font-normal text-destructive-foreground">
+            <span className="text-xs font-normal text-destructive-foreground">
               <T>Sign-in refused</T>
             </span>
           ) : null}
           {unused ? (
-            <span className="text-2xs font-normal">
+            <span className="text-xs font-normal">
               <T>Not used</T>
             </span>
           ) : null}
         </p>
         {address !== null ? (
-          <p className="flex min-w-0 items-baseline gap-2 text-2xs text-muted-foreground">
+          <p className="flex min-w-0 items-baseline gap-2 text-xs text-muted-foreground">
             <Tooltip>
               <TooltipTrigger render={<span className="truncate font-mono" />}>
                 {address}
@@ -288,14 +288,14 @@ function SortableRouteRow({
           </p>
         ) : null}
         {refused && address !== null ? (
-          <p className="text-2xs text-muted-foreground sm:col-span-2">
+          <p className="text-xs text-muted-foreground sm:col-span-2">
             <T>The host refused this device's sign-in. Pair this address again with Add route.</T>
           </p>
         ) : null}
       </div>
       <span
         aria-label={unused ? undefined : gt`${{ label }} route latency: ${{ latency }}`}
-        className="w-20 text-right text-2xs tabular-nums text-muted-foreground"
+        className="w-20 text-right text-xs tabular-nums text-muted-foreground"
       >
         {latency}
       </span>

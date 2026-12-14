@@ -9,7 +9,7 @@ import { m, type MessageResolver } from "../../i18n/messages";
 
 export const PROVIDER_STATUS_STYLES = {
   disabled: {
-    dot: "bg-muted-foreground/50",
+    dot: "bg-border",
   },
   error: {
     dot: "bg-destructive",

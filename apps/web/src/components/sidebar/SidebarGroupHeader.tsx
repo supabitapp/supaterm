@@ -34,7 +34,7 @@ export function SidebarGroupHeader({
       data-thread-selection-safe
       data-testid={`sidebar-group-${item.key}`}
       className={cn(
-        "mx-0.5 h-8 list-none rounded-md data-thread-move-over:bg-sidebar-row-hover data-thread-move-over:ring-1 data-thread-move-over:ring-inset data-thread-move-over:ring-primary/70",
+        "mx-0.5 h-8 list-none rounded-md data-thread-move-over:bg-sidebar-row-hover data-thread-move-over:ring-1 data-thread-move-over:ring-inset data-thread-move-over:ring-primary",
         isDragging &&
           "relative z-10 rounded-md bg-sidebar bg-linear-to-b from-sidebar-row-active to-sidebar-row-active shadow-lg",
       )}

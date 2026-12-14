@@ -237,13 +237,13 @@ function ModelCard(props: ModelCardProps) {
     <div className="@container/model px-3 py-3">
       <div
         className={cn(
-          "flex flex-col gap-2.5",
+          "flex flex-col gap-3",
           !props.stacked &&
             "@min-[28rem]/model:flex-row @min-[28rem]/model:items-start @min-[28rem]/model:gap-4",
         )}
       >
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="text-sm font-medium leading-5">{model.name}</span>
             {props.recommendation ? (
               <ModelBadge
@@ -285,7 +285,7 @@ function ModelCard(props: ModelCardProps) {
             </p>
           ) : null}
           {model.linkedFrom ? (
-            <p className="mt-0.5 break-all text-2xs text-muted-foreground">
+            <p className="mt-0.5 break-all text-xs text-muted-foreground">
               <T>
                 Using your file at <Var>{model.linkedFrom}</Var>
               </T>
@@ -327,7 +327,7 @@ function ModelCard(props: ModelCardProps) {
                   style={{ width: `${percent}%` }}
                 />
               </div>
-              <p className="mt-1 text-2xs text-muted-foreground">
+              <p className="mt-1 text-xs text-muted-foreground">
                 {model.state === "verifying"
                   ? gt`Verifying download…`
                   : gt`${{ percent }}% downloaded`}
@@ -335,7 +335,7 @@ function ModelCard(props: ModelCardProps) {
             </div>
           ) : null}
         </div>
-        <div className="flex max-w-full shrink-0 flex-wrap items-center gap-1.5">
+        <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">
           {props.testControls}
           {downloading ? (
             <Button
@@ -457,12 +457,12 @@ function DictionaryEditor(props: {
       {words.length > 0 ? (
         <ul
           aria-label={`${label} entries`}
-          className="mt-2.5 flex flex-col gap-1.5 @min-[32rem]/settings-row:flex-row @min-[32rem]/settings-row:flex-wrap"
+          className="mt-3 flex flex-col gap-2 @min-[32rem]/settings-row:flex-row @min-[32rem]/settings-row:flex-wrap"
         >
           {words.map(({ term, aliases }) => (
             <li
               key={term}
-              className="flex max-w-full flex-wrap items-center gap-1 rounded-md border border-border/60 bg-muted/30 py-0.5 ps-2 pe-0.5 text-xs @min-[24rem]/settings-row:flex-nowrap"
+              className="flex max-w-full flex-wrap items-center gap-1 rounded-md border border-border bg-muted py-0.5 ps-2 pe-0.5 text-xs @min-[24rem]/settings-row:flex-nowrap"
             >
               <span className="min-w-0 flex-1 wrap-anywhere @min-[24rem]/settings-row:flex-initial">
                 <bdi className="font-medium" dir={textDirection(term)}>
@@ -1149,7 +1149,7 @@ function SpeechModelBrowser(props: {
                     </MenuCheckboxItem>
                   ))}
                   {visibleLanguages.length === 0 && (
-                    <p className="px-2 py-1.5 text-sm text-muted-foreground">
+                    <p className="px-2 py-2 text-sm text-muted-foreground">
                       <T>No languages match.</T>
                     </p>
                   )}
@@ -1199,7 +1199,7 @@ function SpeechModelBrowser(props: {
         </Menu>
       </div>
       <div
-        className="mt-2 mb-2 max-h-96 divide-y divide-border/60 overflow-y-auto rounded-lg border border-border/60"
+        className="mt-2 mb-2 max-h-96 divide-y divide-border overflow-y-auto rounded-lg border border-border"
         role="region"
         aria-label={gt`Transcription models`}
         tabIndex={0}
@@ -1364,8 +1364,8 @@ function TranscriptionTest(props: {
         }
       >
         {showTranscript ? (
-          <div className="mt-3 flex items-start gap-3 rounded-lg border border-border/60 bg-muted/30 py-1 ps-3 pe-1">
-            <div className="min-w-0 flex-1 py-1.5">
+          <div className="mt-3 flex items-start gap-3 rounded-lg border border-border bg-muted py-1 ps-3 pe-1">
+            <div className="min-w-0 flex-1 py-2">
               {preview || transcript !== null ? null : (
                 <p className="text-xs text-muted-foreground">
                   <T>
@@ -1624,7 +1624,7 @@ export function VoiceSettingsPanel() {
               : gt`Where your speech is turned into text.`
           }
           control={
-            <div className="flex w-full min-w-0 items-center gap-1.5 @min-[32rem]/settings-row:w-auto">
+            <div className="flex w-full min-w-0 items-center gap-2 @min-[32rem]/settings-row:w-auto">
               <Select
                 value={destinationValue}
                 onValueChange={(value) => {

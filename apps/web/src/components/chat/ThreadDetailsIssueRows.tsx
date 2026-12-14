@@ -154,7 +154,7 @@ function LinkedIssueRow({
     </>
   );
   return compact ? (
-    <div className="pb-1.5">
+    <div className="pb-2">
       <SharedTooltipTrigger
         render={<ThreadDetailsControl part="title" render={<a {...anchorProps} />} />}
         label={
@@ -174,7 +174,7 @@ function LinkedIssueRow({
           {title}
         </span>
       </SharedTooltipTrigger>
-      <div className="flex h-5 min-w-0 items-center gap-1.5 ps-9 pe-2.5 text-xs text-muted-foreground">
+      <div className="flex h-5 min-w-0 items-center gap-2 ps-9 pe-3 text-xs text-muted-foreground">
         <span aria-hidden className="shrink-0 tabular-nums">
           {link.displayKey}
         </span>
@@ -187,7 +187,7 @@ function LinkedIssueRow({
       {...anchorProps}
       className={cn(
         PULL_REQUEST_ROW_CLASS,
-        "px-2 hover:bg-accent/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+        "px-2 hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
       )}
     >
       {lines}

@@ -45,7 +45,7 @@ function BackButton({ onBack, focusable }: { onBack: () => void; focusable: bool
           variant="ghost-muted"
           {...(focusable ? {} : { tabIndex: -1 })}
           onClick={onBack}
-          className="-ml-1.5"
+          className="-ml-2"
           aria-label={gt`Back to this thread's pull requests`}
         >
           <ArrowLeftIcon aria-hidden className="size-3.5" />

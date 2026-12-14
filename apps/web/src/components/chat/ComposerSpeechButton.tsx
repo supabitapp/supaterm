@@ -136,7 +136,7 @@ export function VoiceLevelMeter(props: {
       {VOICE_BAR_INDEXES.map((index) => (
         <span
           key={index}
-          className="h-full w-0.5 origin-center scale-y-[0.15] rounded-full bg-foreground/70 transition-transform duration-100 ease-out motion-reduce:transition-none"
+          className="h-full w-0.5 origin-center scale-y-[0.15] rounded-full bg-muted-foreground transition-transform duration-100 ease-out motion-reduce:transition-none"
         />
       ))}
     </span>
@@ -156,7 +156,7 @@ function VoicePillButton(props: {
           <button
             type="button"
             aria-label={props.label}
-            className="relative flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full outline-none transition-[background-color,scale] duration-150 ease-out before:absolute before:-inset-2 hover:bg-foreground/8 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring active:scale-[0.96] motion-reduce:transition-none"
+            className="relative flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full outline-none transition-[background-color,scale] duration-150 ease-out before:absolute before:-inset-2 hover:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring active:scale-[0.96] motion-reduce:transition-none"
             onPointerDown={keepFocus}
             onClick={props.onClick}
           />
@@ -264,7 +264,7 @@ function VoicePill(props: {
       role="group"
       aria-label={gt`Voice input`}
       className={cn(
-        "flex shrink-0 items-center gap-2 rounded-full bg-foreground/6 text-foreground",
+        "flex shrink-0 items-center gap-2 rounded-full bg-muted text-foreground",
         "h-8 text-sm",
         phase === "sending" ? "ps-3" : "ps-1",
         phase === "recording" || phase === "post-processing" ? "pe-1" : "pe-3",
@@ -304,7 +304,7 @@ function VoicePill(props: {
           {phase === "post-processing" ? (
             <button
               type="button"
-              className="shrink-0 cursor-pointer rounded-full px-2 text-muted-foreground outline-none hover:bg-foreground/8 hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+              className="shrink-0 cursor-pointer rounded-full px-2 text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
               onPointerDown={keepFocus}
               onClick={props.onSkipPostProcessing}
             >

@@ -14,10 +14,10 @@ import { PROVIDER_PRESENTATION } from "./usageProviders";
 
 const LEVEL_CLASS: Record<UsageCalendarLevel, string> = {
   0: "bg-muted",
-  1: "bg-foreground/20",
-  2: "bg-foreground/40",
-  3: "bg-foreground/65",
-  4: "bg-foreground/90",
+  1: "bg-border",
+  2: "bg-muted-foreground",
+  3: "bg-muted-foreground",
+  4: "bg-foreground",
 };
 const CELL_PITCH = 32;
 const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
@@ -102,7 +102,7 @@ export function UsageCalendarHeatmap({
         onBlur={() => setActive(null)}
         onMouseLeave={() => setActive(null)}
       >
-        <div className="grid grid-rows-7 gap-1 pt-5 text-3xs text-muted-foreground">
+        <div className="grid grid-rows-7 gap-1 pt-6 text-xs text-muted-foreground">
           {WEEKDAYS.map((weekday, slot) => (
             <span key={weekday} className="flex h-7 items-center">
               {LABELED_WEEKDAYS.has(weekday) ? weekdayLabel(slot, locale) : ""}
@@ -110,7 +110,7 @@ export function UsageCalendarHeatmap({
           ))}
         </div>
         <div className="flex flex-col gap-1">
-          <div className="relative h-4 text-3xs text-muted-foreground uppercase">
+          <div className="relative h-4 text-xs text-muted-foreground uppercase">
             {calendar.months.map((month) => (
               <span
                 key={`${month.week}-${month.label}`}
@@ -135,7 +135,7 @@ export function UsageCalendarHeatmap({
                       className={cn(
                         "size-7 rounded-sm",
                         LEVEL_CLASS[cell.level],
-                        cell.index === lastIndex && "ring-1 ring-foreground/50 ring-inset",
+                        cell.index === lastIndex && "ring-1 ring-muted-foreground ring-inset",
                         cell.index === active && "ring-2 ring-ring",
                       )}
                       onMouseEnter={() => setActive(cell.index)}
@@ -147,7 +147,7 @@ export function UsageCalendarHeatmap({
           </div>
         </div>
       </div>
-      <div className="flex items-center gap-1 text-3xs text-muted-foreground">
+      <div className="flex items-center gap-1 text-xs text-muted-foreground">
         <span className="mr-1">
           <T>Less</T>
         </span>

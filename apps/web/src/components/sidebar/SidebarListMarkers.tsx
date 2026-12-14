@@ -64,8 +64,8 @@ export function SidebarSectionPlaceholder(props: {
       {props.showHint ? (
         <div
           className={cn(
-            "absolute inset-x-0 top-0 flex h-9 items-center justify-center rounded-md border border-dashed border-sidebar-foreground/25 text-xs text-sidebar-foreground/80",
-            props.isDropTarget && "border-primary/40 bg-primary/5 text-primary",
+            "absolute inset-x-0 top-0 flex h-9 items-center justify-center rounded-md border border-dashed border-border text-xs text-sidebar-foreground",
+            props.isDropTarget && "border-primary bg-muted text-primary",
           )}
         >
           {props.label}
@@ -100,17 +100,14 @@ export function SidebarDragBoundary(props: {
           <span
             className={cn(
               "shrink-0 text-xs",
-              props.isDropTarget ? "text-primary" : "text-sidebar-muted-foreground/60",
+              props.isDropTarget ? "text-primary" : "text-sidebar-muted-foreground",
             )}
           >
             {props.label}
           </span>
           <span
             aria-hidden
-            className={cn(
-              "h-px flex-1",
-              props.isDropTarget ? "bg-primary/50" : "bg-sidebar-border/60",
-            )}
+            className={cn("h-px flex-1", props.isDropTarget ? "bg-primary" : "bg-border")}
           />
         </div>
       ) : null}

@@ -420,7 +420,7 @@ function BrowserViewportSetting({ disabled }: { readonly disabled: boolean }) {
                 </SelectGroupLabel>
                 {PREVIEW_VIEWPORT_PRESETS.map((preset) => (
                   <SelectItem key={preset.id} value={preset.id}>
-                    <span className="flex w-full items-center justify-between gap-5">
+                    <span className="flex w-full items-center justify-between gap-6">
                       <span>{preset.label}</span>
                       <span className="text-xs tabular-nums text-muted-foreground">
                         {preset.detail}
@@ -1055,7 +1055,7 @@ function DeviceIntegrationControls({
             }
             status={
               <div className="space-y-2">
-                <div className="space-y-1.5">
+                <div className="space-y-2">
                   <PlatformStatus
                     compact
                     platform="iOS"
@@ -1509,7 +1509,7 @@ function BrowserProfilesSetting({ disabled }: { readonly disabled: boolean }) {
         </Menu>
       }
     >
-      <div className="mt-2 mb-2 overflow-hidden rounded-lg border border-border/60">
+      <div className="mt-2 mb-2 overflow-hidden rounded-lg border border-border">
         {listedProfiles.map((profile, index) => {
           const builtIn = isBuiltInBrowserProfileId(profile.id);
           const isDefault = profile.id === resolvedDefaultId;
@@ -1518,7 +1518,7 @@ function BrowserProfilesSetting({ disabled }: { readonly disabled: boolean }) {
               key={profile.id}
               className={cn(
                 "flex items-center gap-3 px-3 py-2",
-                index > 0 && "border-t border-border/60",
+                index > 0 && "border-t border-border",
               )}
             >
               <span className="flex min-w-0 flex-1 items-center gap-2">

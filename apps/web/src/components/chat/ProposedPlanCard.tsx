@@ -184,7 +184,7 @@ export const ProposedPlanCard = memo(function ProposedPlanCard({
   };
 
   return (
-    <div className="rounded-3xl border border-border/80 bg-card/70 p-4 sm:p-5">
+    <div className="rounded-3xl border border-border bg-card/70 p-4 sm:p-6">
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 flex-1 items-center gap-2">
           <Badge variant="secondary">{gt({ context: "badge, noun" })`Plan`}</Badge>
@@ -342,7 +342,7 @@ function SavePlanToWorkspaceForm({
         </DialogDescription>
       </DialogHeader>
       <DialogPanel>
-        <label htmlFor={savePathInputId} className="grid gap-1.5">
+        <label htmlFor={savePathInputId} className="grid gap-2">
           <span className="text-xs font-medium text-foreground">
             <T>Workspace path</T>
           </span>

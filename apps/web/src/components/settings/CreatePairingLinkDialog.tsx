@@ -58,7 +58,7 @@ import { msg, T, useGT, useMessages } from "gt-react";
 
 const permissionList = "divide-y divide-border overflow-hidden rounded-xl border";
 const permissionRow =
-  "flex cursor-pointer gap-3 px-3.5 py-2.5 hover:bg-muted/50 has-disabled:cursor-default";
+  "flex cursor-pointer gap-3 px-4 py-3 hover:bg-muted has-disabled:cursor-default";
 
 const PERMISSION_SCOPES = {
   standard: AuthStandardClientScopes,
@@ -316,7 +316,7 @@ export function CreatePairingLinkDialog({
                     return (
                       <label
                         key={value}
-                        className={`${permissionRow} group items-center has-checked:bg-primary/5 has-disabled:opacity-60`}
+                        className={`${permissionRow} group items-center has-checked:bg-muted has-disabled:opacity-60`}
                       >
                         <Icon
                           className="size-5 shrink-0 text-muted-foreground group-has-checked:text-primary"

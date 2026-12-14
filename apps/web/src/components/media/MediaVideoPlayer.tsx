@@ -139,11 +139,11 @@ export function MediaVideoPlayer({
         <span
           role="alert"
           className={cn(
-            "flex aspect-video max-h-full w-full flex-col items-center justify-center gap-3 rounded-lg border border-border/40 bg-muted/40 p-4 text-center text-sm text-muted-foreground",
+            "flex aspect-video max-h-full w-full flex-col items-center justify-center gap-3 rounded-lg border border-border bg-muted p-4 text-center text-sm text-muted-foreground",
             stateClassName,
           )}
         >
-          <span data-thread-find-ignore className="inline-flex items-center gap-1.5">
+          <span data-thread-find-ignore className="inline-flex items-center gap-2">
             <TriangleAlertIcon aria-hidden className="size-3.5 shrink-0" />
             {[gt`Video unavailable`, label, unavailableDetail].filter(Boolean).join(" · ")}
           </span>
@@ -200,7 +200,7 @@ export function MediaVideoPlayer({
         <span
           role="status"
           aria-label={failed ? gt`Video preview unavailable` : gt`Loading video`}
-          className={cn("block aspect-video w-full rounded-lg bg-muted/60", stateClassName)}
+          className={cn("block aspect-video w-full rounded-lg bg-muted", stateClassName)}
           style={style}
         />
       )}

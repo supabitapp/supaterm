@@ -127,7 +127,7 @@ export function PullRequestCandidatePicker<T>({
             ))
           )}
           {truncated ? (
-            <p className="px-2 py-1.5 text-xs text-muted-foreground">{truncatedLabel}</p>
+            <p className="px-2 py-2 text-xs text-muted-foreground">{truncatedLabel}</p>
           ) : null}
         </ComboboxList>
       </ComboboxPopup>

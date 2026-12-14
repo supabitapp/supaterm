@@ -286,7 +286,7 @@ export function SavedBackendListRow({
             )}
           </span>
           {enabled && versionMismatch ? (
-            <span className="max-w-full truncate font-mono text-2xs">{serverVersion}</span>
+            <span className="max-w-full truncate font-mono text-xs">{serverVersion}</span>
           ) : null}
         </span>
       }
@@ -336,10 +336,7 @@ export function SavedBackendListRow({
             />
           )}
           {permissionsOpen && (
-            <div
-              id={`remote-permissions-${environmentId}`}
-              className="mt-2 border-t border-border/50"
-            >
+            <div id={`remote-permissions-${environmentId}`} className="mt-2 border-t border-border">
               <SessionPermissions
                 environmentId={environmentId}
                 connected={isConnected}
@@ -386,7 +383,7 @@ export function SavedBackendListRow({
           <T>Permissions</T>
           <ChevronRightIcon aria-hidden className={cn("size-3", permissionsOpen && "rotate-90")} />
         </Button>
-        <div className="ms-auto flex items-center gap-1.5">
+        <div className="ms-auto flex items-center gap-2">
           <span className="group/pin inline-flex">
             <SharedTooltipTrigger
               render={
@@ -416,7 +413,7 @@ export function SavedBackendListRow({
                   <PinOffIcon className="hidden size-4 group-hover/pin:block" />
                 </>
               ) : (
-                <PinIcon className="size-4 text-muted-foreground/70 group-hover/env-row:text-muted-foreground group-hover/pin:text-foreground" />
+                <PinIcon className="size-4 text-muted-foreground group-hover/env-row:text-muted-foreground group-hover/pin:text-foreground" />
               )}
             </SharedTooltipTrigger>
           </span>

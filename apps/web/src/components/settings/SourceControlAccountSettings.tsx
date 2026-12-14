@@ -35,7 +35,7 @@ function RedactedLogin(props: {
 }) {
   const gt = useGT();
   const loginClassName = cn(
-    "min-w-0 font-mono text-2xs",
+    "min-w-0 font-mono text-xs",
     props.onToggle ? "wrap-anywhere" : "truncate",
   );
   const content = props.revealed ? (
@@ -122,7 +122,7 @@ export function SourceControlAccountSettings({
       <p className="text-xs text-muted-foreground">
         <T>
           Sign in with{" "}
-          <code className="rounded bg-muted px-1 py-px text-2xs">
+          <code className="rounded bg-muted px-1 py-px text-xs">
             <Var>{credentials.loginCommand}</Var>
           </code>{" "}
           on the server host, then rescan to choose accounts here.
@@ -137,7 +137,7 @@ export function SourceControlAccountSettings({
         <p className="max-w-2xl text-xs leading-relaxed text-muted-foreground">
           <T>
             Choose which{" "}
-            <code className="rounded bg-muted px-1 py-px text-2xs">
+            <code className="rounded bg-muted px-1 py-px text-xs">
               <Var>{cliName}</Var>
             </code>{" "}
             login each <Var>{label}</Var> host uses, or turn a host off.
@@ -201,7 +201,7 @@ export function SourceControlAccountSettings({
               />
             </div>
             {group.selectable.length > 1 ? (
-              <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
                 <span className="text-xs text-muted-foreground">
                   <T>Account</T>
                 </span>
@@ -267,7 +267,7 @@ export function SourceControlAccountSettings({
             {group.broken.map((entry) => (
               <p
                 key={entry.account}
-                className="flex min-w-0 flex-wrap items-center gap-1 text-xs text-muted-foreground/70"
+                className="flex min-w-0 flex-wrap items-center gap-1 text-xs text-muted-foreground"
               >
                 <RedactedLogin
                   revealed={revealed}

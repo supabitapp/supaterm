@@ -92,7 +92,7 @@ export function TextFieldSpeechControls({
   return (
     <>
       {speech.available || speech.unavailable || phase !== "idle" ? (
-        <span className="flex min-w-0 items-center gap-1.5">
+        <span className="flex min-w-0 items-center gap-2">
           {phase === "post-processing" ? (
             <Button
               size="xs"
@@ -190,7 +190,7 @@ export function TextFieldDictationCover({
       ) : null}
       {speech && levelFloats ? (
         <div className="pointer-events-none absolute inset-x-0 bottom-full z-20 mb-1 flex justify-center">
-          <div className="rounded-full bg-popover px-3 py-1.5 shadow-lg ring-1 ring-border">
+          <div className="rounded-full bg-popover px-3 py-2 shadow-lg ring-1 ring-border">
             <VoiceLevelMeter activity={speech.activity} live={phase === "recording"} />
           </div>
         </div>

@@ -106,7 +106,7 @@ export const SidebarHostPressureWarning = memo(function SidebarHostPressureWarni
           <div
             role="group"
             aria-labelledby={dismissLabelId}
-            className="mt-3 border-t border-border/60 pt-2"
+            className="mt-3 border-t border-border pt-2"
           >
             <p id={dismissLabelId} className="text-xs text-muted-foreground">
               <T>Dismiss notice</T>
@@ -201,7 +201,7 @@ function KindExplanations(props: {
           <span className="wrap-anywhere">{kindTitle(gt, kind, props.machineName)}</span>
         </PopoverTitle>
       ) : null}
-      <p className="mt-1 max-w-64 text-2xs text-muted-foreground">
+      <p className="mt-1 max-w-64 text-xs text-muted-foreground">
         {kind === "memory" && props.pressure?.macOSMemory
           ? m(macOSMemoryMessage(props.pressure.macOSMemory, formatBytes))
           : kindExplanation(gt, kind, props.pressure)}
@@ -220,15 +220,15 @@ function MachinesDetails(props: { readonly strained: ReadonlyArray<Strained> }) 
     <>
       <KindExplanations kinds={kinds} pressure={null} machineName={null} />
       {props.strained.map((entry) => (
-        <section key={entry.environmentId} className="mt-3 border-t border-border/60 pt-2">
+        <section key={entry.environmentId} className="mt-3 border-t border-border pt-2">
           <p className="truncate text-xs font-medium">{entry.label}</p>
           {kinds.length > 1 ? (
-            <p className="mt-0.5 text-2xs text-muted-foreground">
+            <p className="mt-0.5 text-xs text-muted-foreground">
               {[...new Set(entry.kinds.map((kind) => kindTitle(gt, kind, null)))].join(" · ")}
             </p>
           ) : null}
           {entry.kinds.includes("memory") && entry.pressure.macOSMemory ? (
-            <p className="mt-1 text-2xs text-muted-foreground">
+            <p className="mt-1 text-xs text-muted-foreground">
               {m(macOSMemoryMessage(entry.pressure.macOSMemory, formatBytes))}
             </p>
           ) : null}

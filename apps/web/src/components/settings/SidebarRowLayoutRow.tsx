@@ -365,7 +365,7 @@ function SidebarRowLayoutEditor({
       onDragEnd={handleDragEnd}
       onDragCancel={endDrag}
     >
-      <div ref={rootRef} className="flex flex-col gap-5">
+      <div ref={rootRef} className="flex flex-col gap-6">
         <div aria-live="polite" className="sr-only">
           {announcement}
         </div>
@@ -391,7 +391,7 @@ function SidebarRowLayoutEditor({
               <T context="flexible empty space in a layout">Spacer</T>
             </Button>
           </div>
-          <div className="flex flex-col gap-1.5">
+          <div className="flex flex-col gap-2">
             {LINES.map((line) => (
               <Lane
                 key={line}
@@ -466,17 +466,17 @@ function Lane(props: {
       role="group"
       aria-label={props.label}
       className={cn(
-        "flex min-h-11 items-center gap-3 rounded-lg px-3 py-1.5",
-        hidden ? "border border-dashed border-border" : "bg-muted/50",
-        props.insertAt !== null && "bg-accent/50 ring-1 ring-ring/50 ring-inset",
+        "flex min-h-11 items-center gap-3 rounded-lg px-3 py-2",
+        hidden ? "border border-dashed border-border" : "bg-muted",
+        props.insertAt !== null && "bg-muted ring-1 ring-ring/50 ring-inset",
         props.refusesDrag && "opacity-50",
       )}
     >
       <span className="w-14 shrink-0 text-xs text-muted-foreground">{props.label}</span>
-      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
         {nodes}
         {hidden && props.tokens.length === 0 && props.insertAt === null ? (
-          <span className="text-xs text-muted-foreground/70">
+          <span className="text-xs text-muted-foreground">
             <T>Drop an item here to hide it.</T>
           </span>
         ) : null}
@@ -602,7 +602,7 @@ function ItemFormMenu(props: { layout: SidebarRowLayout; token: SidebarRowToken;
 function ItemChip(props: { token: SidebarRowToken; lifted?: boolean; joined?: boolean }) {
   if (props.token.id === "spacer") {
     return (
-      <span className="flex h-7 w-full items-center justify-center rounded-md border border-dashed border-muted-foreground/35 text-xs text-muted-foreground/60">
+      <span className="flex h-7 w-full items-center justify-center rounded-md border border-dashed border-border text-xs text-muted-foreground">
         <T context="flexible empty space in a layout">space</T>
       </span>
     );
@@ -610,12 +610,12 @@ function ItemChip(props: { token: SidebarRowToken; lifted?: boolean; joined?: bo
   return (
     <span
       className={cn(
-        "inline-flex h-7 max-w-56 items-center gap-1.5 rounded-md border border-border bg-background ps-1 pe-2 text-xs",
+        "inline-flex h-7 max-w-56 items-center gap-2 rounded-md border border-border bg-background ps-1 pe-2 text-xs",
         props.lifted && "shadow-md",
         props.joined && "h-6 border-0 bg-transparent pe-0.5",
       )}
     >
-      <GripVerticalIcon aria-hidden className="size-3 shrink-0 text-muted-foreground/50" />
+      <GripVerticalIcon aria-hidden className="size-3 shrink-0 text-muted-foreground" />
       <ItemFace token={props.token} />
       {props.lifted && props.token.form ? (
         <ChevronDownIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
@@ -673,7 +673,7 @@ function PreviewWidthHandle(props: {
       aria-label={gt`Preview width`}
       aria-valuenow={props.width}
       tabIndex={0}
-      className="absolute inset-y-0 -end-2 w-3 cursor-col-resize touch-none rounded-sm outline-none after:absolute after:inset-y-2 after:start-1/2 after:w-0.5 after:-translate-x-1/2 after:rounded-full after:bg-border hover:after:bg-primary/60 focus-visible:after:bg-primary"
+      className="absolute inset-y-0 -end-2 w-3 cursor-col-resize touch-none rounded-sm outline-none after:absolute after:inset-y-2 after:start-1/2 after:w-0.5 after:-translate-x-1/2 after:rounded-full after:bg-border hover:after:bg-primary focus-visible:after:bg-primary"
       onPointerDown={(event) => {
         event.currentTarget.setPointerCapture(event.pointerId);
         dragRef.current = { x: event.clientX, width: props.width };
@@ -758,7 +758,7 @@ function PreviewSidebar(props: { layout: SidebarRowLayout }) {
         </span>
       </div>
       {/* The whole box scrolls, so the wheel works anywhere over the preview. */}
-      <div className="flex max-h-96 justify-center overflow-y-auto overscroll-contain rounded-lg border border-border/60 bg-muted/60 px-4 py-3 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className="flex max-h-96 justify-center overflow-y-auto overscroll-contain rounded-lg border border-border bg-muted px-4 py-3 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <div
           className="relative h-fit max-w-full shrink-0 rounded-md bg-sidebar text-sidebar-foreground"
           style={{ width }}
@@ -874,11 +874,11 @@ function ItemFace(props: { token: SidebarRowToken }) {
   if (props.token.id === "spacer") return null;
   const Icon = ITEM_ICONS[props.token.id];
   return (
-    <span className="flex min-w-0 items-center gap-1.5">
+    <span className="flex min-w-0 items-center gap-2">
       <Icon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
       <span className="min-w-0 truncate">{label(props.token.id)}</span>
       {props.token.form ? (
-        <span className="shrink-0 text-muted-foreground/70">{formLabel(props.token.form)}</span>
+        <span className="shrink-0 text-muted-foreground">{formLabel(props.token.form)}</span>
       ) : null}
     </span>
   );
@@ -907,8 +907,8 @@ function RowHeightChoice(props: { layout: SidebarRowLayout }) {
           <label
             key={choice}
             className={cn(
-              "flex cursor-pointer items-center gap-3 rounded-lg border p-2.5 text-sm",
-              (choice === "same") === fixed ? "border-ring/60 bg-accent/40" : "border-border",
+              "flex cursor-pointer items-center gap-3 rounded-lg border p-3 text-sm",
+              (choice === "same") === fixed ? "border-ring/60 bg-muted" : "border-border",
             )}
           >
             <HeightSketch same={choice === "same"} />
@@ -935,12 +935,12 @@ function HeightSketch(props: { same: boolean }) {
   return (
     <span
       aria-hidden
-      className="flex w-24 shrink-0 flex-col gap-1 rounded-md bg-muted p-1.5 ring-1 ring-border ring-inset"
+      className="flex w-24 shrink-0 flex-col gap-1 rounded-md bg-muted p-2 ring-1 ring-border ring-inset"
     >
       {SKETCH_ROWS.map(({ key, lines }) => (
         <span
           key={key}
-          className="flex flex-col gap-1 rounded-sm bg-background px-2 py-1.5 ring-1 ring-border/70"
+          className="flex flex-col gap-1 rounded-sm bg-background px-2 py-2 ring-1 ring-border"
         >
           {SKETCH_LINES.map((name, line) =>
             lines[line] || props.same ? (
@@ -949,7 +949,7 @@ function HeightSketch(props: { same: boolean }) {
                 className={cn(
                   "h-1 rounded-full",
                   SKETCH_LINE_WIDTHS[line],
-                  lines[line] && (line === 1 ? "bg-foreground/70" : "bg-muted-foreground/50"),
+                  lines[line] && (line === 1 ? "bg-muted-foreground" : "bg-border"),
                 )}
               />
             ) : null,
@@ -962,7 +962,7 @@ function HeightSketch(props: { same: boolean }) {
 
 const INSERTION_MARK_CLASS_NAME =
   // Negative margins cancel the lane's gap, so the mark does not push items aside.
-  "-mx-[4px] h-5 w-0.5 shrink-0 rounded-full bg-primary";
+  "-mx-1 h-5 w-0.5 shrink-0 rounded-full bg-primary";
 
 type DropTarget = { line: SidebarRowLine; index: number };
 type Drag = { key: string; target: DropTarget | null };

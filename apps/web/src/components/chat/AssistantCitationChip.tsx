@@ -62,11 +62,11 @@ function useCitationSourceLinkProps(citation: AssistantCitation) {
 }
 
 export const citationCardClassName =
-  "block min-w-0 rounded-lg bg-black/10 px-2.5 py-1.5 text-start text-sm text-muted-foreground! no-underline! wrap-break-word hover:bg-black/14 focus-visible:outline-2 focus-visible:outline-ring dark:bg-black/35 dark:hover:bg-black/50";
+  "block min-w-0 rounded-lg bg-black/10 px-3 py-2 text-start text-sm text-muted-foreground! no-underline! wrap-break-word hover:bg-black/14 focus-visible:outline-2 focus-visible:outline-ring dark:bg-black/35 dark:hover:bg-black/50";
 
 export function CitationCardTitle({ children }: { children: ReactNode }) {
   return (
-    <span className="block truncate text-xs font-medium text-foreground/80" dir="auto">
+    <span className="block truncate text-xs font-medium text-foreground" dir="auto">
       {children}
     </span>
   );
@@ -99,11 +99,11 @@ export function ResponseReplyQuote({
       data-citation-excerpt=""
       // The response is findable in its own message; here it is clamped and mostly hidden.
       data-thread-find-ignore
-      className="mb-1.5 flex w-fit max-w-full min-w-0 flex-col border-s-2 border-muted-foreground/40 ps-2 text-xs/5 text-muted-foreground no-underline transition-colors duration-150 hover:border-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+      className="mb-2 flex w-fit max-w-full min-w-0 flex-col border-s-2 border-border ps-2 text-xs/5 text-muted-foreground no-underline transition-colors duration-150 hover:border-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
       aria-label={gt`Go to the response this replies to: ${{ label: record.label }}`}
     >
       {title ? (
-        <span className="truncate font-medium text-foreground/80" dir="auto">
+        <span className="truncate font-medium text-foreground" dir="auto">
           {title}
         </span>
       ) : null}
@@ -239,13 +239,13 @@ export function AssistantCitationChip({
       const { "data-markdown-copy": markdownCopy, ...annotationLinkProps } = sourceLinkProps;
       return (
         <span
-          className="my-2.5 flex flex-col gap-1 first:mt-0 last:mb-0"
+          className="my-3 flex flex-col gap-1 first:mt-0 last:mb-0"
           data-markdown-copy={markdownCopy}
         >
           <Link
             {...annotationLinkProps}
             data-citation-excerpt=""
-            className="flex min-w-0 max-w-full self-start border-s-2 border-muted-foreground/40 ps-2 text-xs/5 text-muted-foreground no-underline transition-colors duration-150 hover:border-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+            className="flex min-w-0 max-w-full self-start border-s-2 border-border ps-2 text-xs/5 text-muted-foreground no-underline transition-colors duration-150 hover:border-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
             aria-label={gt`Go to quoted assistant text: ${{ excerpt }}`}
           >
             <span className="truncate" dir={textDirection(excerpt)}>

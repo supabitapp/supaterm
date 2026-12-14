@@ -76,19 +76,19 @@ function StatsGrid({ children }: { children: ReactNode }) {
   return (
     <div className="relative grid grid-cols-2 sm:grid-cols-4">
       <span
-        className="pointer-events-none absolute inset-y-0 left-1/2 w-px bg-border/60"
+        className="pointer-events-none absolute inset-y-0 left-1/2 w-px bg-border"
         aria-hidden
       />
       <span
-        className="pointer-events-none absolute inset-x-0 top-1/2 h-px bg-border/60 sm:hidden"
+        className="pointer-events-none absolute inset-x-0 top-1/2 h-px bg-border sm:hidden"
         aria-hidden
       />
       <span
-        className="pointer-events-none absolute inset-y-0 left-1/4 hidden w-px bg-border/60 sm:block"
+        className="pointer-events-none absolute inset-y-0 left-1/4 hidden w-px bg-border sm:block"
         aria-hidden
       />
       <span
-        className="pointer-events-none absolute inset-y-0 left-3/4 hidden w-px bg-border/60 sm:block"
+        className="pointer-events-none absolute inset-y-0 left-3/4 hidden w-px bg-border sm:block"
         aria-hidden
       />
       {children}
@@ -97,7 +97,7 @@ function StatsGrid({ children }: { children: ReactNode }) {
 }
 
 function EmptyRows({ label }: { label: string }) {
-  return <div className="px-4 py-4 text-xs text-muted-foreground sm:px-5">{label}</div>;
+  return <div className="px-4 py-4 text-xs text-muted-foreground sm:px-6">{label}</div>;
 }
 
 function DiagnosticsTable({
@@ -129,13 +129,13 @@ function DiagnosticsTable({
             ))}
           </colgroup>
         ) : null}
-        <thead className="border-b border-border/60 text-xs text-muted-foreground">
+        <thead className="border-b border-border text-xs text-muted-foreground">
           <tr>
             {headers.map((header, index) => (
               <th
                 key={header}
                 className={cn(
-                  "whitespace-nowrap px-4 py-2.5 font-semibold first:sm:pl-5 last:sm:pr-5",
+                  "whitespace-nowrap px-4 py-3 font-semibold first:sm:pl-6 last:sm:pr-6",
                   !columnWidths && index === headers.length - 1 && "w-px",
                 )}
               >
@@ -144,7 +144,7 @@ function DiagnosticsTable({
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-border/60">{children}</tbody>
+        <tbody className="divide-y divide-border">{children}</tbody>
       </table>
     </ScrollArea>
   );
@@ -162,7 +162,7 @@ function TraceIdCell({ traceId }: { traceId: string }) {
   });
 
   return (
-    <div className="-my-1 flex min-w-0 items-center gap-2 font-mono text-2xs">
+    <div className="-my-1 flex min-w-0 items-center gap-2 font-mono text-xs">
       <SharedTooltipTrigger
         render={<MiddleTruncate className="flex-1" value={traceId} showTitle={false} />}
         label={traceId}
@@ -289,7 +289,7 @@ function ProcessDiagnosticsTable({
   };
 
   return (
-    <div className="border-t border-border/60">
+    <div className="border-t border-border">
       <ScrollArea
         radius="none"
         chainVerticalScroll
@@ -307,9 +307,9 @@ function ProcessDiagnosticsTable({
             <col className="w-[11%]" />
             <col className="w-[6%]" />
           </colgroup>
-          <thead className="sticky top-0 z-10 border-b border-border/60 bg-card text-xs text-muted-foreground">
+          <thead className="sticky top-0 z-10 border-b border-border bg-card text-xs text-muted-foreground">
             <tr>
-              <th className="px-4 py-2 font-semibold sm:pl-5">
+              <th className="px-4 py-2 font-semibold sm:pl-6">
                 <T>Name</T>
               </th>
               <th className="px-3 py-2 text-right font-semibold">
@@ -332,17 +332,17 @@ function ProcessDiagnosticsTable({
               </th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-border/50">
+          <tbody className="divide-y divide-border">
             {visibleProcesses.length === 0 ? (
               <tr>
-                <td colSpan={7} className="px-4 py-4 text-xs text-muted-foreground sm:px-5">
+                <td colSpan={7} className="px-4 py-4 text-xs text-muted-foreground sm:px-6">
                   {emptyLabel ?? gt`No live descendant processes found.`}
                 </td>
               </tr>
             ) : null}
             {visibleProcesses.map((process) => (
-              <tr key={`${process.pid}:${process.startTimeMs}`} className="hover:bg-muted/20">
-                <td className="px-4 py-2 align-middle sm:pl-5">
+              <tr key={`${process.pid}:${process.startTimeMs}`} className="hover:bg-muted">
+                <td className="px-4 py-2 align-middle sm:pl-6">
                   <ProcessNameCell
                     process={process}
                     isExpanded={!collapsedPids.has(process.pid)}
@@ -438,8 +438,8 @@ function ProcessResourceHistoryChart({
   const maxCpuPercent = Math.max(1, ...buckets.map((bucket) => bucket.maxCpuPercent));
 
   return (
-    <div className="border-t border-border/60 px-4 py-3 sm:px-5">
-      <div className="flex h-28 items-end gap-1 overflow-hidden rounded-sm bg-muted/10 p-2">
+    <div className="border-t border-border px-4 py-3 sm:px-6">
+      <div className="flex h-28 items-end gap-1 overflow-hidden rounded-sm bg-muted p-2">
         {buckets.map((bucket) => {
           const peakHeight = Math.max(2, (bucket.maxCpuPercent / maxCpuPercent) * 100);
           const averageHeight = Math.max(2, (bucket.avgCpuPercent / maxCpuPercent) * 100);
@@ -453,11 +453,11 @@ function ProcessResourceHistoryChart({
                       {gt`Average CPU ${{ average: formatCpuPercent(bucket.avgCpuPercent) }}%, peak CPU ${{ peak: formatCpuPercent(bucket.maxCpuPercent) }}%`}
                     </span>
                     <div
-                      className="absolute inset-x-0 bottom-0 rounded-t-sm bg-foreground/15 transition-colors"
+                      className="absolute inset-x-0 bottom-0 rounded-t-sm bg-border transition-colors"
                       style={{ height: `${peakHeight}%` }}
                     />
                     <div
-                      className="absolute inset-x-0 bottom-0 rounded-t-sm bg-foreground/60 transition-colors"
+                      className="absolute inset-x-0 bottom-0 rounded-t-sm bg-muted-foreground transition-colors"
                       style={{ height: `${averageHeight}%` }}
                     />
                   </div>
@@ -516,7 +516,7 @@ function ProcessResourceHistoryTable({
   }, null);
 
   return (
-    <div className="border-t border-border/60">
+    <div className="border-t border-border">
       <ScrollArea
         chainVerticalScroll
         scrollFade
@@ -534,9 +534,9 @@ function ProcessResourceHistoryTable({
             <col className="w-[16%]" />
             <col className="w-[10%]" />
           </colgroup>
-          <thead className="sticky top-0 z-10 border-b border-border/60 bg-card text-xs text-muted-foreground">
+          <thead className="sticky top-0 z-10 border-b border-border bg-card text-xs text-muted-foreground">
             <tr>
-              <th className="px-4 py-2 font-semibold sm:pl-5">
+              <th className="px-4 py-2 font-semibold sm:pl-6">
                 <T>Process</T>
               </th>
               <th className="px-3 py-2 text-right font-semibold">
@@ -557,22 +557,22 @@ function ProcessResourceHistoryTable({
               <th className="px-3 py-2 font-semibold">
                 <T>Command</T>
               </th>
-              <th className="px-3 py-2 text-right font-semibold sm:pr-5">
+              <th className="px-3 py-2 text-right font-semibold sm:pr-6">
                 <T>PID</T>
               </th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-border/50">
+          <tbody className="divide-y divide-border">
             {processes.length === 0 ? (
               <tr>
-                <td colSpan={8} className="px-4 py-4 text-xs text-muted-foreground sm:px-5">
+                <td colSpan={8} className="px-4 py-4 text-xs text-muted-foreground sm:px-6">
                   {emptyLabel}
                 </td>
               </tr>
             ) : null}
             {processes.map((process) => (
-              <tr key={process.processKey} className="hover:bg-muted/20">
-                <td className="px-4 py-2 align-middle sm:pl-5">
+              <tr key={process.processKey} className="hover:bg-muted">
+                <td className="px-4 py-2 align-middle sm:pl-6">
                   <ResourceHistoryProcessNameCell
                     process={process}
                     visualDepth={
@@ -604,7 +604,7 @@ function ProcessResourceHistoryTable({
                     variant="code"
                   />
                 </td>
-                <td className="px-3 py-2 text-right align-middle font-mono tabular-nums text-muted-foreground sm:pr-5">
+                <td className="px-3 py-2 text-right align-middle font-mono tabular-nums text-muted-foreground sm:pr-6">
                   {process.pid}
                 </td>
               </tr>
@@ -881,7 +881,7 @@ function DiagnosticsSettingsBody() {
       <SettingsSection
         title={gt`Live Processes`}
         headerAction={
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-2">
             <DiagnosticsLastChecked checkedAt={processData?.readAt ?? null} />
             <DiagnosticsRefreshButton
               isPending={isProcessPending}
@@ -912,7 +912,7 @@ function DiagnosticsSettingsBody() {
           />
         </StatsGrid>
         {processDiagnosticsError || processError ? (
-          <div className="space-y-2 border-t border-border/60 px-4 py-3 text-xs text-muted-foreground sm:px-5">
+          <div className="space-y-2 border-t border-border px-4 py-3 text-xs text-muted-foreground sm:px-6">
             {processDiagnosticsError ? (
               <div className="flex items-start gap-2 text-destructive">
                 <TriangleAlertIcon className="size-3.5 h-lh shrink-0" />
@@ -943,12 +943,12 @@ function DiagnosticsSettingsBody() {
       <SettingsSection
         title={gt`Resource History`}
         headerAction={
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-2">
             <ResourceHistoryWindowSelector
               selectedWindowMs={resourceWindowMs}
               onSelect={setResourceWindowMs}
             />
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-2">
               <DiagnosticsLastChecked checkedAt={resourceData?.readAt ?? null} />
               <DiagnosticsRefreshButton
                 isPending={isResourcePending}
@@ -986,7 +986,7 @@ function DiagnosticsSettingsBody() {
           />
         </StatsGrid>
         {processResourceError || resourceError ? (
-          <div className="space-y-2 border-t border-border/60 px-4 py-3 text-xs text-muted-foreground sm:px-5">
+          <div className="space-y-2 border-t border-border px-4 py-3 text-xs text-muted-foreground sm:px-6">
             {processResourceError ? (
               <div className="flex items-start gap-2 text-destructive">
                 <TriangleAlertIcon className="size-3.5 h-lh shrink-0" />
@@ -1015,7 +1015,7 @@ function DiagnosticsSettingsBody() {
       <SettingsSection
         title={gt`Trace Diagnostics`}
         headerAction={
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-2">
             <DiagnosticsLastChecked checkedAt={data?.readAt ?? null} />
             <SharedTooltipTrigger
               render={
@@ -1074,7 +1074,7 @@ function DiagnosticsSettingsBody() {
           />
         </StatsGrid>
         {openLogsDirectoryError || traceDiagnosticsError || error ? (
-          <div className="space-y-2 border-t border-border/60 px-4 py-3 text-xs text-muted-foreground sm:px-5">
+          <div className="space-y-2 border-t border-border px-4 py-3 text-xs text-muted-foreground sm:px-6">
             {openLogsDirectoryError ? (
               <div className="flex items-start gap-2 text-destructive">
                 <TriangleAlertIcon className="size-3.5 h-lh shrink-0" />
@@ -1111,7 +1111,7 @@ function DiagnosticsSettingsBody() {
           <DiagnosticsTable headers={[gt`Span`, gt`Cause`, gt`Duration`, gt`Ended`]}>
             {data.latestFailures.map((failure) => (
               <tr key={`${failure.traceId}:${failure.spanId}`}>
-                <td className="w-1/3 px-4 py-3 align-top font-medium text-foreground wrap-anywhere first:sm:pl-5">
+                <td className="w-1/3 px-4 py-3 align-top font-medium text-foreground wrap-anywhere first:sm:pl-6">
                   {failure.name}
                 </td>
                 <td className="max-w-[360px] px-4 py-3 align-top text-muted-foreground">
@@ -1120,7 +1120,7 @@ function DiagnosticsSettingsBody() {
                 <td className="px-4 py-3 align-top font-mono tabular-nums">
                   {formatDiagnosticsDuration(failure.durationMs)}
                 </td>
-                <td className="whitespace-nowrap px-4 py-3 align-top font-mono tabular-nums text-muted-foreground last:sm:pr-5">
+                <td className="whitespace-nowrap px-4 py-3 align-top font-mono tabular-nums text-muted-foreground last:sm:pr-6">
                   <RelativeTimeNoWrap value={failure.endedAt} />
                 </td>
               </tr>
@@ -1141,7 +1141,7 @@ function DiagnosticsSettingsBody() {
           >
             {data.commonFailures.map((failure) => (
               <tr key={`${failure.name}:${failure.cause}`}>
-                <td className="w-1/3 px-4 py-3 align-top font-medium text-foreground wrap-anywhere first:sm:pl-5">
+                <td className="w-1/3 px-4 py-3 align-top font-medium text-foreground wrap-anywhere first:sm:pl-6">
                   {failure.name}
                 </td>
                 <td className="px-4 py-3 align-top font-mono tabular-nums">
@@ -1150,7 +1150,7 @@ function DiagnosticsSettingsBody() {
                 <td className="max-w-[360px] px-4 py-3 align-top text-muted-foreground">
                   <ExpandableText text={failure.cause} />
                 </td>
-                <td className="w-px whitespace-nowrap px-4 py-3 align-top font-mono tabular-nums text-muted-foreground last:sm:pr-5">
+                <td className="w-px whitespace-nowrap px-4 py-3 align-top font-mono tabular-nums text-muted-foreground last:sm:pr-6">
                   <RelativeTimeNoWrap value={failure.lastSeenAt} />
                 </td>
               </tr>
@@ -1174,7 +1174,7 @@ function DiagnosticsSettingsBody() {
           >
             {data.slowestSpans.map((span) => (
               <tr key={`${span.traceId}:${span.spanId}`}>
-                <td className="px-4 py-3 align-top font-medium text-foreground wrap-anywhere first:sm:pl-5">
+                <td className="px-4 py-3 align-top font-medium text-foreground wrap-anywhere first:sm:pl-6">
                   {span.name}
                 </td>
                 <td className="px-4 py-3 align-top font-mono tabular-nums">
@@ -1183,7 +1183,7 @@ function DiagnosticsSettingsBody() {
                 <td className="w-px whitespace-nowrap px-4 py-3 align-top font-mono tabular-nums text-muted-foreground">
                   <RelativeTimeNoWrap value={span.endedAt} />
                 </td>
-                <td className="min-w-0 whitespace-nowrap px-4 py-3 align-top text-muted-foreground last:sm:pr-5">
+                <td className="min-w-0 whitespace-nowrap px-4 py-3 align-top text-muted-foreground last:sm:pr-6">
                   <TraceIdCell traceId={span.traceId} />
                 </td>
               </tr>
@@ -1211,36 +1211,36 @@ function DiagnosticsSettingsBody() {
                 <col className="w-[26%]" />
                 <col className="w-[30%]" />
               </colgroup>
-              <thead className="border-b border-border/60 text-xs text-muted-foreground">
+              <thead className="border-b border-border text-xs text-muted-foreground">
                 <tr>
-                  <th className="whitespace-nowrap px-4 py-2.5 font-semibold sm:pl-5">
+                  <th className="whitespace-nowrap px-4 py-3 font-semibold sm:pl-6">
                     <T>Time</T>
                   </th>
-                  <th className="whitespace-nowrap px-4 py-2.5 font-semibold">
+                  <th className="whitespace-nowrap px-4 py-3 font-semibold">
                     <T>Level</T>
                   </th>
-                  <th className="whitespace-nowrap px-4 py-2.5 font-semibold">
+                  <th className="whitespace-nowrap px-4 py-3 font-semibold">
                     <T>Span</T>
                   </th>
-                  <th className="whitespace-nowrap px-4 py-2.5 font-semibold">
+                  <th className="whitespace-nowrap px-4 py-3 font-semibold">
                     <T>Message</T>
                   </th>
-                  <th className="whitespace-nowrap px-4 py-2.5 font-semibold sm:pr-5">
+                  <th className="whitespace-nowrap px-4 py-3 font-semibold sm:pr-6">
                     <T>Trace</T>
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border/60">
+              <tbody className="divide-y divide-border">
                 {data.latestWarningAndErrorLogs.map((event) => (
                   <tr
                     key={`${event.traceId}:${event.spanId}:${DateTime.formatIso(event.seenAt)}:${event.message}`}
-                    className="hover:bg-muted/15"
+                    className="hover:bg-muted"
                   >
-                    <td className="whitespace-nowrap px-4 py-3 align-top font-mono tabular-nums text-muted-foreground sm:pl-5">
+                    <td className="whitespace-nowrap px-4 py-3 align-top font-mono tabular-nums text-muted-foreground sm:pl-6">
                       <RelativeTimeNoWrap value={event.seenAt} />
                     </td>
                     <td className="px-4 py-3 align-top">
-                      <span className="inline-flex rounded bg-muted px-1.5 py-0.5 font-mono text-2xs font-medium uppercase text-foreground/80">
+                      <span className="inline-flex rounded bg-muted px-2 py-0.5 font-mono text-xs font-medium uppercase text-foreground">
                         {event.level}
                       </span>
                     </td>
@@ -1254,7 +1254,7 @@ function DiagnosticsSettingsBody() {
                         text={event.message}
                       />
                     </td>
-                    <td className="min-w-0 whitespace-nowrap px-4 py-3 align-top text-muted-foreground sm:pr-5">
+                    <td className="min-w-0 whitespace-nowrap px-4 py-3 align-top text-muted-foreground sm:pr-6">
                       <TraceIdCell traceId={event.traceId} />
                     </td>
                   </tr>
@@ -1278,7 +1278,7 @@ function DiagnosticsSettingsBody() {
           >
             {data.topSpansByCount.map((span) => (
               <tr key={span.name}>
-                <td className="px-4 py-3 align-top font-medium text-foreground wrap-anywhere first:sm:pl-5">
+                <td className="px-4 py-3 align-top font-medium text-foreground wrap-anywhere first:sm:pl-6">
                   {span.name}
                 </td>
                 <td className="whitespace-nowrap px-4 py-3 align-top font-mono tabular-nums">
@@ -1290,7 +1290,7 @@ function DiagnosticsSettingsBody() {
                 <td className="whitespace-nowrap px-4 py-3 align-top font-mono tabular-nums">
                   {formatDiagnosticsDuration(span.averageDurationMs)}
                 </td>
-                <td className="whitespace-nowrap px-4 py-3 align-top font-mono tabular-nums last:sm:pr-5">
+                <td className="whitespace-nowrap px-4 py-3 align-top font-mono tabular-nums last:sm:pr-6">
                   {formatDiagnosticsDuration(span.maxDurationMs)}
                 </td>
               </tr>

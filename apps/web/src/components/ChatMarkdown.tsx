@@ -357,13 +357,13 @@ function CodexArtifactTemplateCard(props: {
       aria-label={gt`${{ name: props.template.displayName }} template`}
       dir={textDirection(props.template.displayName)}
       data-chat-markdown-artifact-template
-      className="my-[0.65rem] flex w-full min-w-0 items-center gap-3 rounded-xl border border-border/70 bg-card/60 px-3 py-2.5 text-foreground shadow-xs"
+      className="my-3 flex w-full min-w-0 items-center gap-3 rounded-xl border border-border bg-card/60 px-3 py-3 text-foreground shadow-xs"
       data-artifact-kind={props.template.artifactKind}
       data-markdown-copy={`${props.template.displayName} (${presentationLabel})\n\n`}
       data-skill-name={props.template.skillName}
     >
       <div className="flex min-w-0 flex-1 items-center gap-3">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border/70 bg-background text-muted-foreground shadow-xs">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border bg-background text-muted-foreground shadow-xs">
           <Icon aria-hidden className="size-5" />
         </span>
 
@@ -1298,7 +1298,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
         <p
           data-thread-find-ignore="true"
           data-markdown-alert-label=""
-          className={cn("flex items-center gap-1.5 font-medium", alert.titleClassName)}
+          className={cn("flex items-center gap-2 font-medium", alert.titleClassName)}
         >
           <alert.Icon aria-hidden className="size-3.5 shrink-0" />
           {m(alert.label)}
@@ -2095,7 +2095,7 @@ function PreviewableMarkdownFence({
           threadRef={threadRef}
           headingLevelOffset={headingLevelOffset}
           onImageExpand={expandMedia}
-          className="mt-1 border-t border-border/70 bg-background px-3 py-3"
+          className="mt-1 border-t border-border bg-background px-3 py-3"
         />
       ) : (
         children

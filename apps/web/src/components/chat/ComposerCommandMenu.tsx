@@ -244,7 +244,7 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
             </CommandGroup>
           </CommandList>
         ) : (
-          <div className="px-5 pt-3.5 pb-7">
+          <div className="px-6 pt-4 pb-8">
             <p className="text-secondary-label text-xs">
               {props.isLoading
                 ? props.triggerKind === "skill" ||

@@ -38,7 +38,7 @@ export function PullRequestDetailHeaderBody({
         {checkout}
       </div>
       <div className="mt-4 flex min-h-5 min-w-0 items-center gap-2 text-xs text-muted-foreground">
-        <span className="flex min-w-0 flex-1 items-center gap-1.5 font-mono text-xs text-muted-foreground/70">
+        <span className="flex min-w-0 flex-1 items-center gap-2 font-mono text-xs text-muted-foreground">
           {base}
           <ArrowLeftIcon
             aria-label={gt({
@@ -50,7 +50,7 @@ export function PullRequestDetailHeaderBody({
           {head}
         </span>
         <span className="ml-auto inline-flex shrink-0 items-baseline justify-end gap-2">
-          <span className="inline-flex min-w-16 items-baseline justify-end gap-1.5 tabular-nums">
+          <span className="inline-flex min-w-16 items-baseline justify-end gap-2 tabular-nums">
             <DiffIcon aria-hidden className="size-3.5 self-center" />
             {files}
           </span>
@@ -89,7 +89,7 @@ export function PullRequestDetailTabBar<Tab extends string>({
   useEffect(() => () => clearTimeout(pointerIntent.current), []);
   return (
     <nav
-      className="col-span-2 flex min-w-0 flex-wrap items-center gap-2 border-t border-border/60 px-4 py-2"
+      className="col-span-2 flex min-w-0 flex-wrap items-center gap-2 border-t border-border px-4 py-2"
       aria-label={gt`Pull request tabs`}
       inert={inert}
     >
@@ -136,7 +136,7 @@ export function PullRequestChecksStatusLine({
   return (
     <span
       className={cn(
-        "ml-auto flex h-4 min-w-0 flex-1 flex-wrap content-start items-center justify-end gap-x-1.5 overflow-hidden text-xs",
+        "ml-auto flex h-4 min-w-0 flex-1 flex-wrap content-start items-center justify-end gap-x-2 overflow-hidden text-xs",
         className,
       )}
       {...props}

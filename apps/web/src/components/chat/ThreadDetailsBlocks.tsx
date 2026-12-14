@@ -179,7 +179,7 @@ export function ThreadDetailsBlocks(props: {
                 className={cn(
                   "not-has-[[data-thread-details-block]:not(:empty)]:hidden",
                   (group !== "versionControl" || props.density === "full") &&
-                    "border-border/65 [[data-thread-details-unit]:has([data-thread-details-block]:not(:empty))~&]:border-t",
+                    "border-border [[data-thread-details-unit]:has([data-thread-details-block]:not(:empty))~&]:border-t",
                 )}
               >
                 {group === null ? (
@@ -206,7 +206,7 @@ export function ThreadDetailsBlocks(props: {
             <div
               className={cn(
                 THREAD_DETAILS_PANEL_LOCKED_ROW_CLASS,
-                "flex w-fit items-center border-border/65 bg-popover shadow-md",
+                "flex w-fit items-center border-border bg-popover shadow-md",
               )}
             >
               <GripVerticalIcon className="size-3 text-muted-foreground" aria-hidden />
@@ -268,7 +268,7 @@ const BlockGrip = memo(function BlockGrip(props: {
         {...listeners}
         aria-label={gt`Move ${{ name: m(props.block.label) }}`}
         className={cn(
-          "z-10 flex h-8 w-2.5 cursor-grab touch-none items-center justify-center rounded-sm text-muted-foreground/70 opacity-0 outline-none hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring group-hover/block:opacity-100 active:cursor-grabbing pointer-coarse:hidden",
+          "z-10 flex h-8 w-2.5 cursor-grab touch-none items-center justify-center rounded-sm text-muted-foreground opacity-0 outline-none hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring group-hover/block:opacity-100 active:cursor-grabbing pointer-coarse:hidden",
           // A section's grip centers on its first row, which is 24px tall in compact sections.
           props.inset === "section"
             ? "start-0 top-2 group-has-[[data-thread-details-compact-rows]]/block:h-6"

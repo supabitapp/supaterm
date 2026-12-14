@@ -78,7 +78,7 @@ function ThemeSwatch({ colors }: { colors: ThemeCardPreviewColors }) {
   return (
     <span
       aria-hidden
-      className="size-3.5 shrink-0 rounded-full ring-1 ring-inset ring-foreground/15"
+      className="size-3.5 shrink-0 rounded-full ring-1 ring-inset ring-border"
       style={{
         background: `linear-gradient(135deg, ${colors.canvas} 50%, ${colors.messageAction} 50%)`,
       }}
@@ -288,10 +288,10 @@ export function ThemeLibrary({
             }
             aria-pressed={isActive}
             className={cn(
-              "flex min-w-0 cursor-pointer flex-col items-stretch gap-1.5 rounded-xl border p-2 outline-none transition-colors focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-4 focus-visible:outline-ring @max-[24rem]/modes:px-1",
+              "flex min-w-0 cursor-pointer flex-col items-stretch gap-2 rounded-xl border p-2 outline-none transition-colors focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-4 focus-visible:outline-ring @max-[24rem]/modes:px-1",
               isActive
-                ? "border-ring bg-accent/30 forced-colors:bg-[Highlight]"
-                : "border-border/70 bg-card/60 hover:border-ring/60 hover:bg-accent/30",
+                ? "border-ring bg-muted forced-colors:bg-[Highlight]"
+                : "border-border bg-card/60 hover:border-ring/60 hover:bg-muted",
             )}
             key={mode}
             onClick={() => setMode(mode)}
@@ -334,7 +334,7 @@ export function ThemeLibrary({
     ];
     const selectedIsCustom = selected !== null && isCustomTheme(selected.id);
     return (
-      <div className="col-span-full grid min-w-0 grid-cols-subgrid items-center gap-2 px-3 py-2.5 sm:px-4 @max-[20rem]/theme-pickers:gap-1 @max-[20rem]/theme-pickers:px-2 @min-[40rem]/theme-pickers:col-span-1 @min-[40rem]/theme-pickers:flex">
+      <div className="col-span-full grid min-w-0 grid-cols-subgrid items-center gap-2 px-3 py-3 sm:px-4 @max-[20rem]/theme-pickers:gap-1 @max-[20rem]/theme-pickers:px-2 @min-[40rem]/theme-pickers:col-span-1 @min-[40rem]/theme-pickers:flex">
         <label
           className="min-w-9 shrink-0 text-sm font-medium"
           htmlFor={`${pickerId}-${appearance}`}
@@ -489,7 +489,7 @@ export function ThemeLibrary({
           </div>
         </div>
         <SettingsGroup divided={false} className="@container/theme-pickers">
-          <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] divide-y divide-border/50 @min-[40rem]/theme-pickers:grid-cols-2 @min-[40rem]/theme-pickers:divide-x @min-[40rem]/theme-pickers:divide-y-0">
+          <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] divide-y divide-border @min-[40rem]/theme-pickers:grid-cols-2 @min-[40rem]/theme-pickers:divide-x @min-[40rem]/theme-pickers:divide-y-0">
             {renderThemePicker("light")}
             {renderThemePicker("dark")}
           </div>
@@ -572,14 +572,14 @@ export function ThemeLibrary({
                 const checkboxId = `remove-theme-${customTheme.id}`;
                 return (
                   <label
-                    className="group relative flex min-h-28 cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-border/70 bg-muted/25 p-3 has-checked:border-ring has-checked:bg-accent/20 hover:bg-muted/40"
+                    className="group relative flex min-h-28 cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-border bg-card p-3 has-checked:border-ring has-checked:bg-muted hover:bg-muted"
                     htmlFor={checkboxId}
                     key={customTheme.id}
                   >
                     <span className="absolute right-2 top-2 inline-grid size-5 grid-cols-1 sm:size-4">
                       <input
                         checked={checked}
-                        className="col-start-1 row-start-1 size-full appearance-none rounded-sm border border-input bg-background outline-none checked:border-primary checked:bg-primary focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring checked:focus-visible:inset-ring-3 checked:focus-visible:inset-ring-background dark:not-checked:bg-input/32 forced-colors:appearance-auto"
+                        className="col-start-1 row-start-1 size-full appearance-none rounded-sm border border-input bg-background outline-none checked:border-primary checked:bg-primary focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring checked:focus-visible:inset-ring-3 checked:focus-visible:inset-ring-background dark:not-checked:bg-border forced-colors:appearance-auto"
                         id={checkboxId}
                         name="themes-to-remove"
                         type="checkbox"

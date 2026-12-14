@@ -28,7 +28,7 @@ export function UsageShareBar({
   if (total <= 0) return null;
 
   return (
-    <div className="flex min-w-0 flex-col gap-2.5">
+    <div className="flex min-w-0 flex-col gap-3">
       <div className="flex items-baseline justify-between gap-3">
         <h3 className="text-sm font-medium text-foreground">{label}</h3>
         {aside}
@@ -59,7 +59,7 @@ export function UsageShareBar({
       </div>
       <ul aria-label={label} className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
         {visible.map((segment) => (
-          <li key={m(segment.label)} className="flex items-center gap-1.5">
+          <li key={m(segment.label)} className="flex items-center gap-2">
             <span
               aria-hidden
               className="size-2 rounded-xs"

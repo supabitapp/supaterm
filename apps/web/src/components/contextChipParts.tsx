@@ -149,7 +149,7 @@ function AttachmentReferenceLabel(props: { name: string; suffix?: string | null 
   return (
     <ContextChipLabel>
       {middleTruncateAttachmentName(props.name)}
-      {props.suffix ? <span className="ms-[0.33em] text-3xs">{props.suffix}</span> : null}
+      {props.suffix ? <span className="ms-[0.33em] text-xs">{props.suffix}</span> : null}
     </ContextChipLabel>
   );
 }

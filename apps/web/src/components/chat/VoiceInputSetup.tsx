@@ -119,7 +119,7 @@ export function VoiceInputSetup(props: {
           {props.step === 0 ? (
             <section className="space-y-3 text-sm">
               {model ? (
-                <div className="space-y-3 rounded-lg border border-border/70 bg-card/60 p-3">
+                <div className="space-y-3 rounded-lg border border-border bg-card/60 p-3">
                   <div className="flex items-baseline justify-between gap-3">
                     <h3 className="min-w-0 truncate font-medium">{model.name}</h3>
                     <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
@@ -137,7 +137,7 @@ export function VoiceInputSetup(props: {
                     )}
                   </p>
                   {props.downloading ? (
-                    <div role="status" className="space-y-1.5">
+                    <div role="status" className="space-y-2">
                       <div
                         role="progressbar"
                         aria-label={gt`Speech model download progress`}
@@ -167,7 +167,7 @@ export function VoiceInputSetup(props: {
                 </p>
               ) : null}
               {props.error ? (
-                <p role="alert" className="flex items-start gap-1.5 text-destructive">
+                <p role="alert" className="flex items-start gap-2 text-destructive">
                   <CircleAlertIcon aria-hidden className="mt-0.5 size-3.5 shrink-0" />
                   {props.error}
                 </p>

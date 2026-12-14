@@ -36,7 +36,7 @@ const CHAT_MARKDOWN_MEDIA_BOUNDS_CLASS_NAME = cn(
   CHAT_MARKDOWN_MEDIA_MAX_WIDTH_CLASS_NAME,
 );
 const CHAT_MARKDOWN_MEDIA_LAYOUT_CLASS_NAME = "inline-block!";
-const CHAT_MARKDOWN_MEDIA_FRAME_CLASS_NAME = "rounded-lg border border-border/40";
+const CHAT_MARKDOWN_MEDIA_FRAME_CLASS_NAME = "rounded-lg border border-border";
 const CHAT_MARKDOWN_IMAGE_SIZE_CLASS_NAME = cn(
   "h-auto w-auto object-contain",
   CHAT_MARKDOWN_MEDIA_BOUNDS_CLASS_NAME,
@@ -181,7 +181,7 @@ function ChatMarkdownMediaUnavailableLabel(props: {
         ? gt`Video unavailable`
         : gt`Image unavailable`;
   return (
-    <span data-thread-find-ignore className="inline-flex items-center gap-1.5">
+    <span data-thread-find-ignore className="inline-flex items-center gap-2">
       <TriangleAlertIcon aria-hidden className="size-3.5 shrink-0" />
       {[label, props.alt, props.detail].filter(Boolean).join(" · ")}
     </span>
@@ -200,7 +200,7 @@ export function ChatMarkdownImageFallback(props: {
       data-markdown-copy={props.copyMarkdown}
       className={cn(
         CHAT_MARKDOWN_MEDIA_LAYOUT_CLASS_NAME,
-        "rounded-md border border-border/40 bg-muted/40 px-2 py-1 text-xs text-muted-foreground",
+        "rounded-md border border-border bg-muted px-2 py-1 text-xs text-muted-foreground",
       )}
     >
       <ChatMarkdownMediaUnavailableLabel alt={props.alt} kind={props.kind} detail={props.detail} />
@@ -214,7 +214,7 @@ export function ChatMarkdownImageFallback(props: {
 }
 
 const CHAT_MARKDOWN_IMAGE_FRAME_CLASS_NAME = cn(
-  "aspect-video w-full overflow-hidden bg-muted/60",
+  "aspect-video w-full overflow-hidden bg-muted",
   CHAT_MARKDOWN_MEDIA_MAX_WIDTH_CLASS_NAME,
   CHAT_MARKDOWN_MEDIA_FRAME_CLASS_NAME,
 );

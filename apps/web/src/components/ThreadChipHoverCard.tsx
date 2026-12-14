@@ -44,7 +44,7 @@ export function ThreadChipHoverCard(props: {
       title={props.title}
       footer={
         shell && shell.pullRequests.length > 0 ? (
-          <div className="border-t border-border/60 pt-2 pl-0.5 text-xs text-muted-foreground">
+          <div className="border-t border-border pt-2 pl-0.5 text-xs text-muted-foreground">
             <ThreadPullRequestsMiniList
               environmentId={shell.environmentId}
               projectId={shell.projectId}
@@ -63,7 +63,7 @@ export function ThreadChipHoverCard(props: {
         <div className="flex min-w-0 items-center gap-2">
           <ProjectFavicon project={props.project} className="size-3 shrink-0" />
           <div
-            className="min-w-0 truncate text-foreground/75"
+            className="min-w-0 truncate text-muted-foreground"
             dir={textDirection(props.project.title)}
           >
             {props.project.title}
@@ -84,7 +84,7 @@ export function ThreadChipHoverCard(props: {
             acpRegistryIconUrl={provider.iconUrl}
             iconClassName="size-3 shrink-0 opacity-60"
           />
-          <div className="min-w-0 truncate text-foreground/75">{modelLabel}</div>
+          <div className="min-w-0 truncate text-muted-foreground">{modelLabel}</div>
         </div>
       ) : null}
       {props.unreadable ? (

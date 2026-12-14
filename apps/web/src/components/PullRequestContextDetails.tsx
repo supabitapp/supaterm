@@ -19,7 +19,7 @@ export function PullRequestContextDetails({ metadata }: { metadata: PullRequestC
   ).changeRequest;
   return (
     <div className="max-w-80 space-y-1 overflow-hidden py-0.5 text-left">
-      <div className="flex items-center gap-1.5 text-xs font-medium">
+      <div className="flex items-center gap-2 text-xs font-medium">
         <state.Icon className={cn("size-3.5 shrink-0", state.toneClassName)} />
         <span className="text-foreground">
           {capitalizeTerm(singular)} #{metadata.number}
@@ -27,7 +27,7 @@ export function PullRequestContextDetails({ metadata }: { metadata: PullRequestC
         <span className={state.toneClassName}>{state.label}</span>
       </div>
       <div className="wrap-break-word text-foreground">{metadata.title}</div>
-      <div className="flex min-w-0 flex-wrap items-center gap-1 text-secondary-label text-3xs">
+      <div className="flex min-w-0 flex-wrap items-center gap-1 text-secondary-label text-xs">
         <code className="min-w-0 wrap-anywhere">{metadata.headBranch}</code>
         <ArrowRightIcon className="size-3 shrink-0" aria-hidden="true" />
         <code className="min-w-0 wrap-anywhere">{metadata.baseBranch}</code>

@@ -111,7 +111,7 @@ export function NewProjectPublishHostPicker(props: {
         <SelectPopup align="end" alignItemWithTrigger={false}>
           {props.targets.map((target) => (
             <SelectItem key={target.definition.kind} hideIndicator value={target.definition.kind}>
-              <span className="inline-flex items-center gap-1.5">
+              <span className="inline-flex items-center gap-2">
                 {sourceControlHostIcon(target.definition, "size-3.5")}
                 {target.definition.label}
               </span>
@@ -133,13 +133,13 @@ export function NewProjectSummary(props: {
   const named = props.name.length > 0;
   return (
     <div className="p-2 pb-0">
-      <div className="flex min-h-8 items-center rounded-sm px-2 py-1.5">
+      <div className="flex min-h-8 items-center rounded-sm px-2 py-2">
         <PickerRowContent
           variant="palette"
           icon={<FolderGitIcon className={ITEM_ICON_CLASS} />}
           title={<span className="truncate">{named ? props.name : gt`New project`}</span>}
           description={
-            <span className="flex min-w-0 gap-1 text-muted-foreground/85 text-xs">
+            <span className="flex min-w-0 gap-1 text-muted-foreground text-xs">
               <span className="shrink-0">
                 {named ? (
                   <T context="followed by the new project's folder">Creates</T>
@@ -170,16 +170,16 @@ export function RemoteRepositorySummary(props: {
 }) {
   return (
     <div className="shrink-0 p-2 pb-0">
-      <div className="px-2 py-1.5 font-medium text-muted-foreground text-xs">
+      <div className="px-2 py-2 font-medium text-muted-foreground text-xs">
         <T>Repository</T>
       </div>
-      <div className="flex min-h-8 items-center rounded-sm px-2 py-1.5">
+      <div className="flex min-h-8 items-center rounded-sm px-2 py-2">
         <PickerRowContent
           variant="palette"
           icon={remoteProjectSourceIcon(props.source, ITEM_ICON_CLASS)}
           title={<span className="truncate">{props.title}</span>}
           description={
-            <span className="flex min-w-0 text-muted-foreground/85 text-xs">
+            <span className="flex min-w-0 text-muted-foreground text-xs">
               <MiddleTruncate value={props.description} />
             </span>
           }

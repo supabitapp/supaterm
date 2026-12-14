@@ -355,7 +355,7 @@ function RemoteSubagentRow(props: {
             <span className="block truncate text-left">{title}</span>
           </span>
           <span
-            className={`flex max-w-1/2 shrink-0 gap-1 text-2xs ${failed ? "text-destructive" : "text-muted-foreground"}`}
+            className={`flex max-w-1/2 shrink-0 gap-1 text-xs ${failed ? "text-destructive" : "text-muted-foreground"}`}
           >
             <span className="truncate">
               <T>
@@ -462,7 +462,7 @@ function DelegatedFromRow(props: {
             <span className="block truncate text-left">{title}</span>
           </span>
           {label ? (
-            <span className="max-w-1/2 shrink-0 truncate text-2xs text-muted-foreground">
+            <span className="max-w-1/2 shrink-0 truncate text-xs text-muted-foreground">
               <T>
                 on <Var>{label}</Var>
               </T>
@@ -992,7 +992,7 @@ export function ThreadRelationshipsPanel(props: {
                     agent.status !== "failed" &&
                     (agent.startedAt !== null || canStopWorkflow) ? (
                       <span
-                        className={`shrink-0 text-2xs font-normal tabular-nums text-muted-foreground ${canStopWorkflow ? "min-w-6 text-end" : ""} ${trailingVisibilityClass}`}
+                        className={`shrink-0 text-xs font-normal tabular-nums text-muted-foreground ${canStopWorkflow ? "min-w-6 text-end" : ""} ${trailingVisibilityClass}`}
                       >
                         <AgentElapsed agent={agent} />
                       </span>
@@ -1001,7 +1001,7 @@ export function ThreadRelationshipsPanel(props: {
                         className={
                           workflowGroup
                             ? "sr-only"
-                            : `shrink-0 text-2xs ${agent?.status === "failed" ? "text-destructive" : "text-muted-foreground"} ${trailingVisibilityClass}`
+                            : `shrink-0 text-xs ${agent?.status === "failed" ? "text-destructive" : "text-muted-foreground"} ${trailingVisibilityClass}`
                         }
                       >
                         {threadRelationshipStatusLabel(rowStatus, m)}
@@ -1109,7 +1109,7 @@ export function ThreadRelationshipsPanel(props: {
                           }
                           side="left"
                         />
-                        <span className="shrink-0 border border-transparent ps-1 pe-2.5 text-2xs font-medium text-muted-foreground">
+                        <span className="shrink-0 border border-transparent ps-1 pe-3 text-xs font-medium text-muted-foreground">
                           {threadRelationshipStatusLabel(rowStatus, m)}
                         </span>
                       </div>

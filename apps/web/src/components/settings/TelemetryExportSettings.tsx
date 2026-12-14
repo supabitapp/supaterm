@@ -71,11 +71,11 @@ function endpointStatus(
   if (url === "") {
     return {
       label: resolve(msg({ context: "export disabled" })`Off`),
-      dot: "bg-muted-foreground/40",
+      dot: "bg-border",
     };
   }
   if (check?.url !== url) {
-    return { label: resolve(msg("Not checked")), dot: "bg-muted-foreground/40" };
+    return { label: resolve(msg("Not checked")), dot: "bg-border" };
   }
   const { result } = check;
   if (result === null) return { label: resolve(msg("Checking…")), dot: "bg-warning" };
@@ -176,7 +176,7 @@ function TelemetryExportForm() {
   return (
     <SettingsSection title={gt`OpenTelemetry export`} id="telemetry-export">
       <form
-        className="grid gap-4 px-4 py-4 sm:px-5"
+        className="grid gap-4 px-4 py-4 sm:px-6"
         onSubmit={async (event) => {
           event.preventDefault();
           if (!environment || saving) return;
@@ -220,13 +220,13 @@ function TelemetryExportForm() {
           const status = override
             ? {
                 label: check ? `${override.label} · ${check.label}` : override.label,
-                dot: check?.dot ?? "bg-muted-foreground/40",
+                dot: check?.dot ?? "bg-border",
               }
             : check;
           return (
-            <div key={key} className="grid gap-1.5">
+            <div key={key} className="grid gap-2">
               <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-2">
                   {status && <ConnectionStatusDot dotClassName={status.dot} />}
                   <Label htmlFor={key}>{messages(label)}</Label>
                 </div>

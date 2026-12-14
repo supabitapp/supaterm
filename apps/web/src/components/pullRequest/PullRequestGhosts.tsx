@@ -44,7 +44,7 @@ import { changeRequestTermKind } from "./changeRequestTerm";
 import { resolveFilterOptions } from "./pullRequestListOptions";
 
 export function GhostBar({ className }: { className?: string | undefined }) {
-  return <span aria-hidden className={cn("block h-3 rounded bg-muted-foreground/15", className)} />;
+  return <span aria-hidden className={cn("block h-3 rounded bg-muted", className)} />;
 }
 
 const TITLE_WIDTHS = ["w-3/5", "w-2/5", "w-1/2", "w-2/3", "w-2/5", "w-3/5", "w-1/2"];
@@ -67,14 +67,14 @@ export function PullRequestListGhost({ rows = 7, caption }: { rows?: number; cap
         {Array.from({ length: rows }, (_, index) => (
           <div
             key={index}
-            className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 rounded-md px-3 py-2.5"
+            className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 rounded-md px-3 py-3"
           >
             <GhostBar className="size-4 rounded-full" />
-            <div className="min-w-0 space-y-1.5">
+            <div className="min-w-0 space-y-2">
               <GhostBar className={cn("h-4", TITLE_WIDTHS[index % TITLE_WIDTHS.length])} />
               <GhostBar className={cn("h-3.5", META_WIDTHS[index % META_WIDTHS.length])} />
             </div>
-            <div className="flex flex-col items-end gap-1.5">
+            <div className="flex flex-col items-end gap-2">
               <GhostBar className="w-12" />
               <GhostBar className="w-16" />
             </div>
@@ -157,14 +157,14 @@ export function PullRequestDetailGhost({
         !seed && "motion-safe:animate-skeleton",
       )}
     >
-      <div className="@container/pr-header grid min-w-0 shrink-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 border-b border-border/60">
+      <div className="@container/pr-header grid min-w-0 shrink-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 border-b border-border">
         <div className="pl-4 grid h-7 min-w-0 items-center overflow-hidden">
           <div className="flex min-w-0 items-center gap-1 text-sm text-muted-foreground sm:text-xs">
             {onBack ? (
               <Button
                 size="icon-micro"
                 variant="ghost-muted"
-                className="-ml-1.5"
+                className="-ml-2"
                 onClick={onBack}
                 aria-label={gt`Back to this thread's pull requests`}
               >
@@ -252,7 +252,7 @@ export function PullRequestDetailGhost({
                 seed ? (
                   <PullRequestActorLabel actor={seed.author ?? null} tooltip={false} />
                 ) : (
-                  <span className="flex items-center gap-1.5">
+                  <span className="flex items-center gap-2">
                     <GhostBar className="size-4 rounded-full" />
                     <GhostBar className="h-3 w-14" />
                   </span>
@@ -370,14 +370,14 @@ export function PullRequestDetailGhost({
         data-workspace-focus-default
         className="min-h-0 flex-1 overflow-hidden outline-none"
       >
-        <section className="px-4 pt-2.5 pb-1">
+        <section className="px-4 pt-3 pb-1">
           <div className="space-y-2">
             <div className="grid min-h-7 min-w-0 grid-cols-[6rem_minmax(0,1fr)] items-center gap-2 text-xs sm:min-h-6">
-              <span className="flex items-center gap-1.5 text-muted-foreground">
+              <span className="flex items-center gap-2 text-muted-foreground">
                 <UsersIcon aria-hidden className="size-3.5" />
                 <T>Reviewers</T>
               </span>
-              <span className="flex min-w-0 items-center gap-1.5 text-foreground">
+              <span className="flex min-w-0 items-center gap-2 text-foreground">
                 <GhostBar className="h-3 w-10" />
                 <Button size="icon-xs" variant="ghost" disabled aria-label={gt`Reviewers loading`}>
                   <UserPlusIcon aria-hidden className="size-3.5" />
@@ -385,7 +385,7 @@ export function PullRequestDetailGhost({
               </span>
             </div>
             <div className="grid min-h-7 min-w-0 grid-cols-[6rem_minmax(0,1fr)] items-center gap-2 text-xs sm:min-h-6">
-              <span className="flex items-center gap-1.5 text-muted-foreground">
+              <span className="flex items-center gap-2 text-muted-foreground">
                 <TagIcon aria-hidden className="size-3.5" />
                 <T>Labels</T>
               </span>
@@ -421,14 +421,11 @@ export function PullRequestDetailGhost({
 
         <section>
           <div className="sticky top-0 z-10 flex w-full items-center bg-background pr-4">
-            <div className="flex min-w-0 flex-1 items-center gap-1.5 px-4 py-3 text-left text-xs font-medium text-muted-foreground">
+            <div className="flex min-w-0 flex-1 items-center gap-2 px-4 py-3 text-left text-xs font-medium text-muted-foreground">
               <span>
                 <T>Description</T>
               </span>
-              <ChevronRightIcon
-                aria-hidden
-                className="size-3.5 rotate-90 text-muted-foreground/60"
-              />
+              <ChevronRightIcon aria-hidden className="size-3.5 rotate-90 text-muted-foreground" />
             </div>
           </div>
           <div className="space-y-3 px-4 pb-4">
@@ -470,14 +467,14 @@ export function PullRequestTimelineGhost({ rows = 6 }: { rows?: number }) {
     <div
       role="status"
       aria-label={gt`Loading timeline`}
-      className="motion-safe:animate-skeleton px-4 py-5"
+      className="motion-safe:animate-skeleton px-4 py-6"
     >
-      <div className="relative ml-2 border-l border-border/70 pl-5">
+      <div className="relative ml-2 border-l border-border pl-6">
         {Array.from({ length: rows }, (_, index) => (
-          <div key={index} className="relative pb-5">
+          <div key={index} className="relative pb-6">
             <GhostBar className="absolute -left-[1.55rem] top-1 size-2 rounded-full" />
             <GhostBar className={cn("h-3.5", TITLE_WIDTHS[index % TITLE_WIDTHS.length])} />
-            <GhostBar className="mt-1.5 w-16" />
+            <GhostBar className="mt-2 w-16" />
           </div>
         ))}
       </div>
@@ -509,7 +506,7 @@ export function PullRequestConversationGhost({
       {Array.from({ length: rows }, (_, index) => (
         <div key={index} className="flex items-start gap-2">
           <GhostBar className="size-5 shrink-0 rounded-full" />
-          <div className="flex-1 space-y-1.5">
+          <div className="flex-1 space-y-2">
             <GhostBar className={META_WIDTHS[index % META_WIDTHS.length]} />
             <GhostBar className="w-full" />
             <GhostBar className="w-3/4" />

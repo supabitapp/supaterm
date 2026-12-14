@@ -62,7 +62,7 @@ export function MissingWorkspaceWarning({
         </AlertTitle>
         <AlertDescription>
           <code className="break-all">{path}</code>
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-2">
             {canMove ? (
               <>
                 <Button

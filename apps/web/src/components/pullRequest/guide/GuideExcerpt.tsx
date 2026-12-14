@@ -128,7 +128,7 @@ export function GuideExcerpt({
   const slice = excerptSlice(file, excerpt);
 
   return (
-    <figure className="flex min-w-0 flex-col gap-1.5">
+    <figure className="flex min-w-0 flex-col gap-2">
       {excerpt.caption.trim() !== "" ? (
         <figcaption className="text-xs text-muted-foreground">
           <GuideProse text={excerpt.caption} plain />
@@ -147,13 +147,13 @@ export function GuideExcerpt({
           onOpenFile={onOpenFile}
         />
       ) : loading ? (
-        <p className="rounded-lg border border-border/60 px-3 py-2 text-xs text-muted-foreground">
+        <p className="rounded-lg border border-border px-3 py-2 text-xs text-muted-foreground">
           <T>
             Loading <Var>{excerpt.path}</Var>...
           </T>
         </p>
       ) : (
-        <div className="flex items-center justify-between gap-3 rounded-lg border border-border/60 px-3 py-2 text-xs text-muted-foreground">
+        <div className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2 text-xs text-muted-foreground">
           <span className="min-w-0 truncate">
             <T>
               <span className="font-mono text-foreground">
@@ -268,7 +268,7 @@ function ExcerptDiff({
   };
 
   return (
-    <div className="min-w-0 overflow-hidden rounded-lg border border-border/60">
+    <div className="min-w-0 overflow-hidden rounded-lg border border-border">
       <FileDiff<ExcerptAnnotation>
         fileDiff={slice.fileDiff}
         options={options}
@@ -279,7 +279,7 @@ function ExcerptDiff({
             {annotation.metadata.markers.length > 0 ? (
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1 text-xs">
                 {annotation.metadata.markers.map((entry) => (
-                  <span key={entry.marker} className="inline-flex items-center gap-1.5">
+                  <span key={entry.marker} className="inline-flex items-center gap-2">
                     <GuideNoteMarker marker={entry.marker} />
                     <span className="text-foreground">{entry.title}</span>
                   </span>

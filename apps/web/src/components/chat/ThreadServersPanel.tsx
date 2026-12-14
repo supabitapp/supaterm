@@ -214,10 +214,10 @@ function ThreadServersList(props: ThreadServersPanelProps) {
                       actionCount === 2 && "pe-12",
                     )}
                   >
-                    <span className="truncate text-xs font-medium leading-4 text-foreground/85">
+                    <span className="truncate text-xs font-medium leading-4 text-foreground">
                       localhost:{server.port}
                     </span>
-                    <span className="truncate text-2xs font-normal leading-4 text-muted-foreground">
+                    <span className="truncate text-xs font-normal leading-4 text-muted-foreground">
                       {[
                         // First, so the narrow panel truncates the less useful parts.
                         forward

@@ -128,7 +128,7 @@ function DeviceHostEditorForm({
         </DialogDescription>
       </DialogHeader>
       <DialogPanel>
-        <label className="block space-y-1.5 text-sm">
+        <label className="block space-y-2 text-sm">
           <span>
             <T>Name</T>
           </span>
@@ -144,7 +144,7 @@ function DeviceHostEditorForm({
             placeholder={EXAMPLE_HOST_NAME}
           />
         </label>
-        <label className="block space-y-1.5 text-sm">
+        <label className="block space-y-2 text-sm">
           <span>
             <T>SSH target</T>
           </span>
@@ -167,7 +167,7 @@ function DeviceHostEditorForm({
             <T>SSH options</T>
           </summary>
           <div className="mt-3 grid grid-cols-[minmax(0,1fr)_7rem] gap-3">
-            <label className="block space-y-1.5">
+            <label className="block space-y-2">
               <span>
                 <T>Identity file</T>
               </span>
@@ -184,7 +184,7 @@ function DeviceHostEditorForm({
                 placeholder={gt`SSH config default`}
               />
             </label>
-            <label className="block space-y-1.5">
+            <label className="block space-y-2">
               <span>
                 <T>Port</T>
               </span>
@@ -212,9 +212,9 @@ function DeviceHostEditorForm({
         <Collapsible
           open={checksOpen}
           onOpenChange={(open) => setExpandedChecks({ key: connectionKey, open })}
-          render={<div className="rounded-lg border border-border/60" />}
+          render={<div className="rounded-lg border border-border" />}
         >
-          <div className="flex items-center justify-between gap-3 px-3 py-2.5">
+          <div className="flex items-center justify-between gap-3 px-3 py-3">
             {targets.length === 1 ? (
               <p role="status" className="text-xs text-muted-foreground">
                 {checkSummary}
@@ -251,17 +251,17 @@ function DeviceHostEditorForm({
           </div>
           {results ? (
             <CollapsiblePanel
-              render={<ul className="border-t border-border/60 divide-y divide-border/40" />}
+              render={<ul className="border-t border-border divide-y divide-border" />}
             >
               {targets.map((target) => {
                 const result = results[target.environmentId];
                 if (!result) return null;
                 return (
-                  <li key={target.environmentId} className="px-3 py-2.5 text-xs">
+                  <li key={target.environmentId} className="px-3 py-3 text-xs">
                     <div className="flex items-center justify-between gap-3">
                       <span className="truncate font-medium">{target.label}</span>
                       <span
-                        className={`flex shrink-0 items-center gap-1.5 ${result.status === "failed" ? "text-destructive" : "text-muted-foreground"}`}
+                        className={`flex shrink-0 items-center gap-2 ${result.status === "failed" ? "text-destructive" : "text-muted-foreground"}`}
                       >
                         {result.status === "pending" ? (
                           <>
@@ -284,12 +284,12 @@ function DeviceHostEditorForm({
                       </span>
                     </div>
                     {result.status === "connected" ? (
-                      <div className="mt-1.5">
+                      <div className="mt-2">
                         <DeviceHostAvailability platforms={result.platforms} />
                       </div>
                     ) : null}
                     {result.status === "failed" ? (
-                      <details className="mt-1.5 text-muted-foreground">
+                      <details className="mt-2 text-muted-foreground">
                         <summary className="cursor-pointer">
                           <T>Show error</T>
                         </summary>

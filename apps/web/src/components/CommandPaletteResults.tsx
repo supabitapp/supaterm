@@ -41,7 +41,7 @@ interface CommandPaletteResultsProps {
 
 function CommandPaletteEmptyState(props: { emptyStateMessage?: string; isActionsOnly: boolean }) {
   return (
-    <div className="py-10 text-center text-sm text-muted-foreground">
+    <div className="py-12 text-center text-sm text-muted-foreground">
       {props.emptyStateMessage ??
         (props.isActionsOnly ? (
           <T>No matching actions.</T>
@@ -158,7 +158,7 @@ export function CommandPaletteVirtualizedResults(props: CommandPaletteVirtualize
         extraData={rowInputs}
         renderItem={({ item: row }) =>
           row.kind === "label" ? (
-            <div className={row.first ? undefined : "pt-1.5"}>
+            <div className={row.first ? undefined : "pt-2"}>
               <CommandListHeading>{row.label}</CommandListHeading>
             </div>
           ) : row.itemIndex === null ? (
@@ -206,7 +206,7 @@ function ThreadRowContext({
     { key: "environment", label: item.threadSearch.environmentLabel },
   ].flatMap(({ key, label }) => (label && label !== item.matchHint?.text ? [{ key, label }] : []));
   return parts.length > 0 ? (
-    <span className="max-w-[45%] shrink-0 truncate text-muted-foreground/70 text-xs">
+    <span className="max-w-[45%] shrink-0 truncate text-muted-foreground text-xs">
       {parts.map(({ key, label }, index) => (
         <Fragment key={key}>
           {index > 0 ? " · " : null}
@@ -238,7 +238,7 @@ function CommandPaletteResultContent({
     item.matchHint ? (
       <SearchMatchHintLine hint={item.matchHint} />
     ) : (
-      <span className="min-w-0 text-muted-foreground/70 text-xs">{item.description}</span>
+      <span className="min-w-0 text-muted-foreground text-xs">{item.description}</span>
     )
   ) : null;
 
@@ -256,7 +256,7 @@ function CommandPaletteResultContent({
             {title}
           </span>
           {inlineDescription ? (
-            <span className="min-w-0 max-w-[45%] shrink-0 truncate text-muted-foreground/70 text-xs">
+            <span className="min-w-0 max-w-[45%] shrink-0 truncate text-muted-foreground text-xs">
               {inlineDescription}
             </span>
           ) : null}
@@ -272,7 +272,7 @@ function DisabledCommandPaletteResultRow(props: {
   item: CommandPaletteActionItem | CommandPaletteSubmenuItem;
 }) {
   return (
-    <div className="flex min-h-8 select-none items-center gap-2 rounded-sm px-2 py-1.5 text-base opacity-64 sm:min-h-7 sm:text-sm">
+    <div className="flex min-h-8 select-none items-center gap-2 rounded-sm px-2 py-2 text-base opacity-64 sm:min-h-7 sm:text-sm">
       {/* A disabled row's description says why; keep all of it. */}
       <CommandPaletteResultContent item={props.item} descriptionBelow />
       {props.item.titleTrailingContent}
@@ -328,13 +328,13 @@ const CommandPaletteResultRow = memo(function CommandPaletteResultRow(props: {
         />
       ) : null}
       {props.item.timestamp ? (
-        <span className="min-w-12 shrink-0 text-right text-xs tabular-nums text-muted-foreground/70">
+        <span className="min-w-12 shrink-0 text-right text-xs tabular-nums text-muted-foreground">
           {props.item.timestamp}
         </span>
       ) : null}
       {shortcutLabel ? <CommandShortcut>{shortcutLabel}</CommandShortcut> : null}
       {props.item.kind === "submenu" ? (
-        <ChevronRightIcon className="-me-0.5 ms-auto size-4 shrink-0 text-muted-foreground/70" />
+        <ChevronRightIcon className="-me-0.5 ms-auto size-4 shrink-0 text-muted-foreground" />
       ) : null}
     </CommandItem>
   );

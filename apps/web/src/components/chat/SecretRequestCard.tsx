@@ -63,7 +63,7 @@ export function SecretRequestCard(props: {
     return (
       <div
         data-v2-item-type={item.type}
-        className="flex min-w-0 items-start gap-2.5 rounded-xl border border-border/60 bg-card p-4"
+        className="flex min-w-0 items-start gap-3 rounded-xl border border-border bg-card p-4"
       >
         <ClockIcon className="mt-0.5 size-4 shrink-0 text-icon-muted" aria-hidden />
         <div className="flex min-w-0 flex-col gap-1">
@@ -231,7 +231,7 @@ function PendingSecretRequestForm(props: {
   return (
     <form
       data-v2-item-type={item.type}
-      className="flex min-w-0 flex-col rounded-xl border border-border/60 bg-card p-1"
+      className="flex min-w-0 flex-col rounded-xl border border-border bg-card p-1"
       onSubmit={onSubmit}
       autoComplete="off"
       // On click, not pointerdown: the mousedown that follows a pointerdown
@@ -246,7 +246,7 @@ function PendingSecretRequestForm(props: {
         document.getElementById(inputId(Math.max(empty, 0)))?.focus();
       }}
     >
-      <div className="flex min-h-9 min-w-0 items-center gap-2 px-2.5 py-1.5">
+      <div className="flex min-h-9 min-w-0 items-center gap-2 px-3 py-2">
         <KeyRoundIcon aria-hidden className="size-4 shrink-0 text-warning" />
         {multiple ? (
           <p className="flex-1 truncate text-sm font-medium text-foreground">{item.label}</p>
@@ -268,7 +268,7 @@ function PendingSecretRequestForm(props: {
             aria-describedby={privacyId}
             className="-mx-1 max-w-3/5"
           >
-            <span className="flex min-h-6 cursor-pointer items-center gap-1.5 px-1 text-xs text-muted-foreground hover:text-foreground">
+            <span className="flex min-h-6 cursor-pointer items-center gap-2 px-1 text-xs text-muted-foreground hover:text-foreground">
               <ShieldCheckIcon className="size-3.5 shrink-0" aria-hidden />
               <span className="truncate">{messages(SECRET_REQUEST_PRIVACY_LABEL)}</span>
             </span>
@@ -286,7 +286,7 @@ function PendingSecretRequestForm(props: {
           </PopoverPopup>
         </Popover>
       </div>
-      <div className="flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-background px-2.5 pt-2 pb-2.5">
+      <div className="flex min-w-0 flex-col gap-3 rounded-lg border border-border bg-background px-3 pt-2 pb-3">
         {reason.before !== "" || reason.link !== null ? (
           <p className="min-w-0 px-1 text-sm wrap-anywhere whitespace-pre-line text-muted-foreground">
             {reason.before}
@@ -297,7 +297,7 @@ function PendingSecretRequestForm(props: {
           </p>
         ) : null}
         {multiple ? <div className="flex min-w-0 flex-col gap-2">{inputs.map(field)}</div> : null}
-        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           {sources.length > 0 ? (
             <SecretSourceSelect
               value={source?.id ?? null}

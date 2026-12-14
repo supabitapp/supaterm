@@ -227,7 +227,7 @@ export function ComposerControlsBar(props: {
               !showInlineRestingControls &&
                 "@max-[640px]/composer-surface:[&_[data-chat-provider-model-picker-label]]:w-0 @max-[640px]/composer-surface:[&_[data-chat-provider-model-picker-label]]:flex-none",
             )
-          : "-ms-2.5 min-w-13"
+          : "-ms-3 min-w-13"
       }
       terminalOpen={terminalOpen}
       open={modelPickerOpen}

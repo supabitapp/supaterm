@@ -73,7 +73,7 @@ export function CodexMicroInputDialog<Value extends string>({
                   type="button"
                   aria-pressed={row.value === selected}
                   className={cn(
-                    "flex min-h-9 w-full items-center gap-3 rounded-lg px-3 py-1.5 text-left text-sm outline-none hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                    "flex min-h-9 w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
                     row.value === selected && "bg-accent",
                   )}
                   onClick={() => setSelected(row.value)}

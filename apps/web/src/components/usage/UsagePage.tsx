@@ -575,7 +575,7 @@ export function UsagePage() {
   return (
     <AppRouteModal label={gt`Usage`} actionsRef={modalActionsRef}>
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <header className="@container/usage-header flex min-h-12 shrink-0 items-center gap-1 border-b ps-5 pe-2">
+        <header className="@container/usage-header flex min-h-12 shrink-0 items-center gap-1 border-b ps-6 pe-2">
           {topbarContent}
           <AppRouteModalClose />
         </header>
@@ -583,7 +583,7 @@ export function UsagePage() {
         <ScrollArea className="min-h-0 flex-1" observeContent>
           <WorkspacePageContainer
             width="wide"
-            className={showingLimits ? "max-w-none pt-5 pb-6 sm:px-5" : undefined}
+            className={showingLimits ? "max-w-none pt-6 pb-6 sm:px-6" : undefined}
           >
             {selectedEnvironments.length === 0 ? (
               <p className="text-sm text-muted-foreground">
@@ -737,11 +737,11 @@ function UsageOverview({
         </p>
       ))}
       <section className="grid gap-6 lg:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]">
-        <div className="flex min-w-0 flex-col gap-5">
+        <div className="flex min-w-0 flex-col gap-6">
           <div className="flex flex-col gap-1">
             <p
               className={cn(
-                "text-4xl font-semibold text-foreground tabular-nums",
+                "text-2xl font-semibold text-foreground tabular-nums",
                 figureClass(loadingPartial),
               )}
             >
@@ -813,11 +813,11 @@ function UsageOverview({
                       }}
                     />
                     <ProviderMark provider={provider} className="size-4" />
-                    <span className="flex min-w-0 items-baseline gap-1.5">
+                    <span className="flex min-w-0 items-baseline gap-2">
                       <span className="truncate">{PROVIDER_PRESENTATION[provider].label}</span>
                       <span
                         className={cn(
-                          "shrink-0 whitespace-nowrap text-2xs text-muted-foreground tabular-nums",
+                          "shrink-0 whitespace-nowrap text-xs text-muted-foreground tabular-nums",
                           figureClass(providerLoading),
                           awaitingData && "invisible",
                         )}
@@ -1013,10 +1013,10 @@ function UsageOverview({
                   return (
                     <tr
                       key={key}
-                      className="relative border-b border-border/50 text-right whitespace-nowrap text-muted-foreground tabular-nums transition-colors hover:bg-muted/50 has-focus-visible:bg-muted/50"
+                      className="relative border-b border-border text-right whitespace-nowrap text-muted-foreground tabular-nums transition-colors hover:bg-muted has-focus-visible:bg-muted"
                     >
-                      <td className="py-2.5 pr-3 pl-2 text-left text-xs">{index + 1}</td>
-                      <td className="py-2.5 text-left whitespace-normal">
+                      <td className="py-3 pr-3 pl-2 text-left text-xs">{index + 1}</td>
+                      <td className="py-3 text-left whitespace-normal">
                         <button
                           type="button"
                           onClick={() => onSelectModel(key)}
@@ -1029,7 +1029,7 @@ function UsageOverview({
                           {model.model}
                         </button>
                         {hasBar ? (
-                          <div aria-hidden className={cn("mt-1.5 h-0.5 max-w-48", rowFigures)}>
+                          <div aria-hidden className={cn("mt-2 h-0.5 max-w-48", rowFigures)}>
                             <div
                               className="h-full rounded-full"
                               style={{
@@ -1040,7 +1040,7 @@ function UsageOverview({
                           </div>
                         ) : null}
                       </td>
-                      <td className={cn("py-2.5 pl-6 text-foreground", rowFigures)}>
+                      <td className={cn("py-3 pl-6 text-foreground", rowFigures)}>
                         {isModelCostUnknown(model) ? (
                           <span className="text-muted-foreground">
                             <T>Unpriced</T>
@@ -1049,10 +1049,10 @@ function UsageOverview({
                           formatUsd(model.costUsd, locale)
                         )}
                       </td>
-                      <td className={cn("hidden py-2.5 pl-6 sm:table-cell", rowFigures)}>
+                      <td className={cn("hidden py-3 pl-6 sm:table-cell", rowFigures)}>
                         {share === null ? "" : formatPercent(share, undefined, locale)}
                       </td>
-                      <td className={cn("py-2.5 pr-2 pl-6", rowFigures)}>
+                      <td className={cn("py-3 pr-2 pl-6", rowFigures)}>
                         {formatTokens(model.totalTokens, locale)}
                       </td>
                     </tr>
@@ -1102,7 +1102,7 @@ function UsageOverview({
                   breakdownPeriods.map((period) => (
                     <tr
                       key={"hourStart" in period ? period.hourStart : period.day}
-                      className="border-b border-border/50 transition-colors hover:bg-muted/50"
+                      className="border-b border-border transition-colors hover:bg-muted"
                     >
                       <td className="py-2 pl-2 text-foreground">
                         {"hourStart" in period
@@ -1487,7 +1487,7 @@ function UsageSkeleton() {
   return (
     <>
       <section className="grid gap-6 lg:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]">
-        <div className="flex flex-col gap-5">
+        <div className="flex flex-col gap-6">
           <div className="flex flex-col gap-1">
             <Skeleton className="h-10 w-36" />
             <Skeleton className="h-4 w-32" />
@@ -1532,7 +1532,7 @@ function UsageSkeleton() {
       </section>
 
       <section className="grid gap-x-12 gap-y-8 lg:grid-cols-2">
-        <div className="flex flex-col gap-2.5">
+        <div className="flex flex-col gap-3">
           <Skeleton className="h-5 w-28" />
           <Skeleton className="h-2" />
           <Skeleton className="h-4 w-72" />

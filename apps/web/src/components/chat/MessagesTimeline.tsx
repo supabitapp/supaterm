@@ -1830,9 +1830,9 @@ function TimelineHistoryControl(props: MessagesTimelineHistoryControls) {
   }
   return (
     <div className="messages-timeline-row-frame">
-      <div className="chat-content-lane flex flex-col gap-1.5 pb-2">
+      <div className="chat-content-lane flex flex-col gap-2 pb-2">
         {props.loading ? (
-          <p role="status" className="py-1.5 text-center text-xs text-muted-foreground/60">
+          <p role="status" className="py-2 text-center text-xs text-muted-foreground">
             <T>Loading earlier activity…</T>
           </p>
         ) : null}
@@ -1887,15 +1887,12 @@ function TimelineHistoryDivider({
   readonly onClick: () => void;
   readonly "aria-label"?: string;
 }) {
-  const rule = cn(
-    "h-px flex-1",
-    dashed ? "border-border/70 border-t border-dashed" : "bg-border/70",
-  );
+  const rule = cn("h-px flex-1", dashed ? "border-border border-t border-dashed" : "bg-border");
   return (
     <button
       type="button"
       {...props}
-      className="flex w-full cursor-pointer items-center gap-3 py-1.5 text-muted-foreground text-xs hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-default"
+      className="flex w-full cursor-pointer items-center gap-3 py-2 text-muted-foreground text-xs hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-default"
     >
       <span aria-hidden="true" className={rule} />
       <span className="shrink-0">{children}</span>
@@ -1987,7 +1984,7 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
         isWorkLogRow || isWorkLogEvent || row.kind === "working" || row.kind === "worktree-setup"
           ? undefined
           : row.kind === "turn-fold"
-            ? "pb-1.5"
+            ? "pb-2"
             : row.kind === "message" && row.groupedWithNext
               ? "pb-1"
               : (row.kind === "message" &&
@@ -2228,7 +2225,7 @@ function TurnFoldTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "turn-
   );
 
   return (
-    <div className="group/timeline-row border-b border-border/60 pb-2 pe-0.5 pt-1">
+    <div className="group/timeline-row border-b border-border pb-2 pe-0.5 pt-1">
       <div className="relative flex items-center gap-1">
         <WorkDisclosure
           expanded={row.expanded}
@@ -2256,7 +2253,7 @@ function AttemptFoldTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "at
   const reasonId = useId();
   const Chevron = row.expanded ? ChevronDownIcon : ChevronRightIcon;
   return (
-    <div className="border-b border-border/60 pb-1 pe-0.5">
+    <div className="border-b border-border pb-1 pe-0.5">
       <button
         type="button"
         aria-expanded={row.expanded}
@@ -2265,7 +2262,7 @@ function AttemptFoldTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "at
         aria-busy={loading}
         aria-label={error ? undefined : row.label}
         aria-describedby={error ? undefined : reasonId}
-        className="flex w-full cursor-pointer select-none flex-wrap items-center gap-x-2.5 rounded-md p-1 text-start text-sm leading-relaxed text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
+        className="flex w-full cursor-pointer select-none flex-wrap items-center gap-x-3 rounded-md p-1 text-start text-sm leading-relaxed text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
       >
         <span className="flex min-w-0 items-center gap-1 wrap-anywhere">
           {row.label}

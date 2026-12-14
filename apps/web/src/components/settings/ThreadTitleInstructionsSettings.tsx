@@ -38,7 +38,7 @@ export function ThreadTitleInstructionsSettings() {
         ) : null
       }
     >
-      <div className="mt-3 max-w-2xl pb-3.5">
+      <div className="mt-3 max-w-2xl pb-4">
         <Textarea
           key={`${scopeKey}:${mixed}:${settings.threadTitleInstructions}`}
           dir="auto"

@@ -208,7 +208,7 @@ export function JumpHintBadge(props: { label: string }) {
     <span
       aria-hidden
       data-jump-hint
-      className="pointer-events-none absolute right-1.5 top-1/2 z-10 inline-flex h-5 -translate-y-1/2 items-center rounded-full border border-border/80 bg-background/95 px-1.5 font-mono text-3xs font-medium tracking-tight text-foreground shadow-sm"
+      className="pointer-events-none absolute right-1.5 top-1/2 z-10 inline-flex h-5 -translate-y-1/2 items-center rounded-full border border-border bg-background/95 px-2 font-mono text-xs font-medium tracking-tight text-foreground shadow-sm"
     >
       {props.label}
     </span>
@@ -265,7 +265,7 @@ function SidebarThreadWorkTime(props: { thread: SidebarThreadSummary }) {
   return (
     <div className="flex min-w-0 items-center gap-2">
       <TimerIcon aria-hidden className="size-3 shrink-0 text-muted-foreground" />
-      <div className="min-w-0 truncate text-foreground/75">
+      <div className="min-w-0 truncate text-muted-foreground">
         <T>
           Total working time:{" "}
           <span className="tabular-nums">
@@ -324,7 +324,7 @@ function SidebarProviderStack(props: {
         return (
           <ProviderInstanceIcon
             key={instanceId}
-            className="-mr-1.5 [mask-image:radial-gradient(circle_at_0.78125rem_50%,transparent_0.5625rem,black_0.59375rem)]"
+            className="-mr-2 [mask-image:radial-gradient(circle_at_0.78125rem_50%,transparent_0.5625rem,black_0.59375rem)]"
             driverKind={entry.driverKind}
             displayName={entry.displayName}
             acpRegistryAgentId={entry.acpRegistryAgentId}
@@ -393,7 +393,7 @@ function SidebarThreadTooltip({
       title={thread.title}
       footer={
         thread.pullRequests.length > 0 ? (
-          <div className="border-t border-border/60 pt-2 pl-0.5 text-xs text-muted-foreground">
+          <div className="border-t border-border pt-2 pl-0.5 text-xs text-muted-foreground">
             <ThreadPullRequestsMiniList
               environmentId={thread.environmentId}
               projectId={thread.projectId}
@@ -414,7 +414,7 @@ function SidebarThreadTooltip({
           ) : null}
           <div
             dir={textDirection(projectDisplayName)}
-            className="min-w-0 text-foreground/75 wrap-anywhere"
+            className="min-w-0 text-muted-foreground wrap-anywhere"
           >
             {projectDisplayName}
           </div>
@@ -427,7 +427,7 @@ function SidebarThreadTooltip({
             className="mt-0.5 size-3 shrink-0 text-muted-foreground"
           />
           <div
-            className="min-w-0 text-foreground/75 wrap-anywhere"
+            className="min-w-0 text-muted-foreground wrap-anywhere"
             dir={textDirection(environmentLabel)}
           >
             {environmentLabel}
@@ -464,7 +464,7 @@ function SidebarThreadTooltip({
             badgeClassName="h-2 min-w-2 px-0"
             iconClassName="size-3 shrink-0 opacity-60"
           />
-          <div className="min-w-0 text-foreground/75 wrap-anywhere">
+          <div className="min-w-0 text-muted-foreground wrap-anywhere">
             {showInstanceBadge && providerEntry
               ? `${modelLabel} · ${providerEntry.displayName}`
               : modelLabel}
@@ -474,7 +474,7 @@ function SidebarThreadTooltip({
       {effortLabel ? (
         <div className="flex min-w-0 items-center gap-2">
           <BrainIcon aria-hidden className="size-3 shrink-0 text-muted-foreground" />
-          <div className="min-w-0 truncate text-foreground/75">
+          <div className="min-w-0 truncate text-muted-foreground">
             <T>
               Thinking: <Var>{effortLabel}</Var>
             </T>
@@ -484,7 +484,7 @@ function SidebarThreadTooltip({
       {speedToggle ? (
         <div className="flex min-w-0 items-center gap-2">
           <ZapIcon aria-hidden className="size-3 shrink-0 text-muted-foreground" />
-          <div className="min-w-0 truncate text-foreground/75">
+          <div className="min-w-0 truncate text-muted-foreground">
             {messages(SPEED_TOGGLE_LABELS[speedToggle.level])}
           </div>
         </div>
@@ -493,7 +493,7 @@ function SidebarThreadTooltip({
       {previousProviderNames.length > 0 ? (
         <div className="flex min-w-0 items-center gap-2">
           <ArrowRightLeftIcon className="size-3 shrink-0 text-muted-foreground" />
-          <div className="min-w-0 truncate text-foreground/75">
+          <div className="min-w-0 truncate text-muted-foreground">
             <T>
               Handed off from <Var>{previousProviderNames.join(", ")}</Var>
             </T>
@@ -503,7 +503,7 @@ function SidebarThreadTooltip({
       {terminalStatus ? (
         <div className="flex min-w-0 items-center gap-2">
           <TerminalIcon aria-hidden className={cn("size-3 shrink-0", terminalStatus.colorClass)} />
-          <div className="min-w-0 truncate text-foreground/75">
+          <div className="min-w-0 truncate text-muted-foreground">
             {terminalProcessLabel(terminalProcessCount, messages)}
           </div>
         </div>
@@ -1227,7 +1227,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     variantAction === "reopen" &&
       !props.isActive &&
       !props.inOtherPane &&
-      "[&:not(:hover):not(:focus-within)_*:not(.live-activity-focus_*)]:text-secondary-label/70",
+      "[&:not(:hover):not(:focus-within)_*:not(.live-activity-focus_*)]:text-secondary-label",
     props.isActive
       ? "bg-sidebar-row-active text-sidebar-foreground forced-colors:outline-2 forced-colors:outline-solid forced-colors:-outline-offset-2"
       : props.inOtherPane
@@ -1235,12 +1235,12 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         : isSelected || props.sweepAction !== null
           ? "bg-sidebar-row-selected text-sidebar-foreground"
           : shouldRecede
-            ? "text-sidebar-muted-foreground/75 hover:bg-sidebar-row-hover hover:text-sidebar-foreground"
+            ? "text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground"
             : "bg-transparent text-sidebar-foreground hover:bg-sidebar-row-hover",
     shouldRecede &&
       (status === "preparing" || status === "working" || status === "waiting") &&
       "opacity-70 transition-opacity hover:opacity-100 focus-within:opacity-100 motion-reduce:transition-none",
-    isFileDragOver && "ring-1 ring-inset ring-primary/70",
+    isFileDragOver && "ring-1 ring-inset ring-primary",
     isFileDragOver && !props.isActive && !isSelected && "bg-sidebar-row-hover",
     props.sortable?.isDragging &&
       "bg-sidebar bg-linear-to-b from-sidebar-row-active to-sidebar-row-active text-sidebar-foreground opacity-100 shadow-lg",
@@ -1273,7 +1273,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     destinationVerb !== null ? (
       <span
         role="status"
-        className="pointer-events-none ml-auto inline-flex h-5 shrink-0 items-center gap-1 rounded-sm border border-primary/40 bg-primary/10 px-1.5 text-2xs font-medium text-primary"
+        className="pointer-events-none ml-auto inline-flex h-5 shrink-0 items-center gap-1 rounded-sm border border-primary bg-muted px-2 text-xs font-medium text-primary"
       >
         {dropVerbBadge[destinationVerb]}
       </span>
@@ -1326,18 +1326,18 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                   : isUnread || isWoke || status === "input"
                     ? "text-sidebar-foreground"
                     : status === "failed"
-                      ? "text-sidebar-foreground/95"
-                      : "text-sidebar-foreground/90",
+                      ? "text-sidebar-foreground"
+                      : "text-sidebar-foreground",
               )
             : cn(
                 "truncate group-focus-within/sidebar-row:text-foreground group-hover/sidebar-row:text-foreground",
                 shouldRecede
-                  ? "text-secondary-label/70"
+                  ? "text-secondary-label"
                   : props.isActive || isWoke || status === "input"
                     ? "text-foreground"
                     : isUnread
                       ? "text-muted-foreground"
-                      : "text-secondary-label/70",
+                      : "text-secondary-label",
               ),
       )}
       dir={textDirection(thread.title)}
@@ -1442,7 +1442,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       <PinIcon
         aria-label={gt`Pinned`}
         role="img"
-        className="size-3 shrink-0 text-muted-foreground/65"
+        className="size-3 shrink-0 text-muted-foreground"
       />
     )
   ) : null;
@@ -1461,7 +1461,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     sortable?.isDragging && "pointer-events-none relative z-20 **:pointer-events-none",
     props.followsGroupDrag && "z-20 bg-sidebar",
     // A dragged row sits at the depth the drop gives it.
-    (props.dragInGroup ?? grouped) && "ps-5",
+    (props.dragInGroup ?? grouped) && "ps-6",
     grouped && "relative",
   );
   const groupConnector =
@@ -1513,7 +1513,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               className={cn(
                 rowSurfaceClassName,
                 grouped && skipOffscreenClassName,
-                "flex h-9 items-center gap-2.5 px-2.5",
+                "flex h-9 items-center gap-3 px-3",
               )}
               onClick={handleClick}
               onPointerEnter={intentPrefetch.onPointerEnter}
@@ -1695,7 +1695,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       <span
         className={cn(
           !hasTime && !statusIconOnly && "invisible",
-          "pointer-events-none col-start-1 row-start-1 flex items-center gap-1.5 justify-self-end transition-opacity motion-reduce:transition-none",
+          "pointer-events-none col-start-1 row-start-1 flex items-center gap-2 justify-self-end transition-opacity motion-reduce:transition-none",
           showHoverActions &&
             "group-any-hover/sidebar-row:opacity-0 group-has-[:focus-visible]/sidebar-status-slot:opacity-0",
           snoozeMenuOpen && "opacity-0",
@@ -1743,7 +1743,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       </span>
       <span
         className={cn(
-          "pointer-events-none col-start-1 row-start-1 flex items-center gap-1.5 justify-self-end opacity-0 transition-opacity group-any-hover/sidebar-row:pointer-events-auto group-any-hover/sidebar-row:opacity-100 has-[:focus-visible]:pointer-events-auto has-[:focus-visible]:opacity-100 motion-reduce:transition-none",
+          "pointer-events-none col-start-1 row-start-1 flex items-center gap-2 justify-self-end opacity-0 transition-opacity group-any-hover/sidebar-row:pointer-events-auto group-any-hover/sidebar-row:opacity-100 has-[:focus-visible]:pointer-events-auto has-[:focus-visible]:opacity-100 motion-reduce:transition-none",
           snoozeMenuOpen && "pointer-events-auto opacity-100",
         )}
       >
@@ -1936,13 +1936,13 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           />
         }
       >
-        <div className="relative z-10 space-y-0.5 px-2.5 py-1.5">
+        <div className="relative z-10 space-y-0.5 px-3 py-2">
           {(["top", "middle", "bottom"] as const).map(
             (line) =>
               lines[line] && (
                 <div
                   key={line}
-                  className="flex min-h-4 min-w-0 items-center gap-1.5 text-xs text-secondary-label"
+                  className="flex min-h-4 min-w-0 items-center gap-2 text-xs text-secondary-label"
                 >
                   {line === "top" && (
                     <>
@@ -1965,7 +1965,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                             token.id === "title" &&
                               (isRenaming || !lines[line]?.some((item) => item.id === "spacer")),
                           ),
-                          token.id === "spacer" && "-ml-1.5",
+                          token.id === "spacer" && "-ml-2",
                         )}
                       >
                         {node}

@@ -271,7 +271,7 @@ function AutomationRow({
       </TableCell>
       {showProject ? (
         <TableCell className={WIDE_COLUMN}>
-          <span className="flex max-w-40 items-center gap-1.5 text-muted-foreground">
+          <span className="flex max-w-40 items-center gap-2 text-muted-foreground">
             {project ? (
               <ProjectFavicon project={project} className="pointer-events-none" />
             ) : (
@@ -376,16 +376,16 @@ function AutomationRow({
 
 export function AutomationTableSkeleton() {
   return (
-    <div aria-hidden className="divide-y divide-border/50">
+    <div aria-hidden className="divide-y divide-border">
       <div className="flex h-10 items-center px-4">
-        <div className="h-3 w-20 rounded bg-muted/60" />
+        <div className="h-3 w-20 rounded bg-muted" />
       </div>
       {[0, 1].map((index) => (
         <div key={index} className="flex h-12 items-center gap-4 px-4 sm:h-11">
           <div className="h-4 w-1/3 rounded bg-muted" />
-          <div className="ms-auto h-3 w-12 rounded bg-muted/60" />
-          <div className="h-4.5 w-7.5 rounded-full bg-muted/60" />
-          <div className="size-4 rounded bg-muted/60" />
+          <div className="ms-auto h-3 w-12 rounded bg-muted" />
+          <div className="h-4.5 w-7.5 rounded-full bg-muted" />
+          <div className="size-4 rounded bg-muted" />
         </div>
       ))}
     </div>

@@ -383,7 +383,7 @@ function LinkedPullRequestRow({
     </>
   );
   const className =
-    "flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-accent";
+    "flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-left hover:bg-accent";
   return onSelect ? (
     <button
       type="button"
@@ -900,7 +900,7 @@ export function IssueDetailPanel({
             </span>
           </PullRequestMetaRow>
           <PullRequestMetaRow icon={<UsersIcon className="size-3.5" />} label={gt`Assignees`}>
-            <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+            <span className="flex min-w-0 flex-wrap items-center gap-2">
               {detail.assignees.length === 0 ? (
                 <span className="text-muted-foreground">
                   <T context="no assignees">None</T>
@@ -989,7 +989,7 @@ export function IssueDetailPanel({
                 <article
                   key={`c:${item.comment.id}`}
                   className={cn(
-                    "flex flex-col gap-2 rounded-lg border border-border/60 p-3",
+                    "flex flex-col gap-2 rounded-lg border border-border p-3",
                     item.comment.internal && "border-warning/32 bg-warning-surface",
                   )}
                 >

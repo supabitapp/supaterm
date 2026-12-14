@@ -9,7 +9,7 @@ export function GuideNoteMarker({ marker }: { marker: string }) {
   return (
     <span
       aria-hidden
-      className="inline-flex size-4.5 shrink-0 items-center justify-center rounded-full bg-info/16 font-medium text-3xs text-info-foreground tabular-nums"
+      className="inline-flex size-4.5 shrink-0 items-center justify-center rounded-full bg-info/16 font-medium text-xs text-info-foreground tabular-nums"
     >
       {marker}
     </span>
@@ -46,7 +46,7 @@ export function GuideNotes({
             <div className="flex min-w-0 flex-col gap-0.5">
               <p className="flex flex-wrap items-baseline gap-x-2 text-xs">
                 <span className="font-medium text-foreground">{note.title}</span>
-                <span className="truncate font-mono text-2xs text-muted-foreground">
+                <span className="truncate font-mono text-xs text-muted-foreground">
                   {note.path.split("/").at(-1)}:{note.line}
                 </span>
               </p>

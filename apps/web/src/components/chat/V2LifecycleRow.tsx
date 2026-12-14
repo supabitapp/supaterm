@@ -143,9 +143,9 @@ export function V2LifecycleRow(props: {
       return (
         <div
           data-v2-item-type={item.type}
-          className="flex min-w-0 items-center gap-3 rounded-lg border border-border/60 p-3"
+          className="flex min-w-0 items-center gap-3 rounded-lg border border-border p-3"
         >
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted/60">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted">
             <MessageSquareIcon className="size-4 text-secondary-label" aria-hidden />
           </span>
           <span className="min-w-0 flex-1 truncate text-sm font-medium">
@@ -225,17 +225,17 @@ const STATUS_VISUALS: Record<
   running: { dotClass: "bg-info", label: msg({ context: "subagent status" })`Running` },
   waiting: { dotClass: "bg-info", label: msg({ context: "subagent status" })`Waiting` },
   idle: {
-    dotClass: "bg-muted-foreground/50",
+    dotClass: "bg-border",
     label: msg({ context: "subagent status" })`Idle · resumable`,
   },
   completed: { dotClass: "bg-success", label: msg({ context: "subagent status" })`Completed` },
   failed: { dotClass: "bg-destructive", label: msg({ context: "subagent status" })`Failed` },
   cancelled: {
-    dotClass: "bg-muted-foreground/60",
+    dotClass: "bg-muted-foreground",
     label: msg({ context: "subagent status" })`Stopped`,
   },
   interrupted: {
-    dotClass: "bg-muted-foreground/60",
+    dotClass: "bg-muted-foreground",
     label: msg({ context: "subagent status" })`Stopped`,
   },
 };
@@ -279,7 +279,7 @@ function SubagentAvatar({
       aria-hidden
       className={cn(
         "relative inline-flex size-6 shrink-0 items-center justify-center",
-        !plain && "rounded-full border border-border/70 bg-muted ring-2 ring-background",
+        !plain && "rounded-full border border-border bg-muted ring-2 ring-background",
       )}
     >
       {driver ? (
@@ -716,7 +716,7 @@ export function HandoffRow(props: {
       icon={ArrowRightLeftIcon}
       tone={props.failed ? "danger" : "neutral"}
       detail={
-        <span className="inline-flex min-w-0 flex-wrap items-center gap-1.5">
+        <span className="inline-flex min-w-0 flex-wrap items-center gap-2">
           {fromEndpoints.map((endpoint, index) => (
             <span
               key={`${endpoint.instanceId}:${endpoint.model ?? ""}`}
@@ -770,7 +770,7 @@ function HandoffEndpoint(props: {
       render={
         <span
           tabIndex={0}
-          className="inline-flex min-w-0 items-center gap-1.5 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          className="inline-flex min-w-0 items-center gap-2 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
         >
           <ProviderInstanceIcon
             driverKind={entry?.driverKind ?? ProviderDriverKind.make(props.instanceId)}

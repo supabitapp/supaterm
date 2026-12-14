@@ -75,8 +75,7 @@ const keepUnsentReply = (key: string, change: Partial<UnsentReply>) => {
   for (const listener of unsentReplyListeners) listener();
 };
 
-const CARD_CLASS =
-  "mx-3 my-2 rounded-xl border border-border/70 bg-background p-3 text-sm shadow-sm";
+const CARD_CLASS = "mx-3 my-2 rounded-xl border border-border bg-background p-3 text-sm shadow-sm";
 
 function submitKeys(
   event: React.KeyboardEvent<HTMLTextAreaElement>,

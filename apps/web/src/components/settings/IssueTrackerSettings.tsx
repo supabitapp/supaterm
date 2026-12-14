@@ -187,8 +187,8 @@ function TrackerRow({
     <Collapsible>
       <SettingsStatusRow
         label={tracker.displayName}
-        icon={Icon ? <Icon className="size-4.5 text-foreground/80" /> : null}
-        dotClassName={usable ? "bg-success" : "bg-muted-foreground/35"}
+        icon={Icon ? <Icon className="size-4.5 text-foreground" /> : null}
+        dotClassName={usable ? "bg-success" : "bg-border"}
         summary={summary}
         toggleLabel={gt`Toggle ${{ tracker: tracker.displayName }} details`}
       >
@@ -205,7 +205,7 @@ function TrackerRow({
       <CollapsibleContent keepMounted>
         {/* Locked while saving, so an edit made mid-request is not overwritten by the saved value. */}
         <fieldset disabled={!canEdit || busy} className="contents">
-          <div className="pb-1 sm:ps-7">
+          <div className="pb-1 sm:ps-8">
             <CredentialFieldRows
               tracker={tracker}
               inputId={inputId}

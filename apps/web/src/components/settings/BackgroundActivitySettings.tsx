@@ -392,7 +392,7 @@ export function BackgroundActivitySettingsRow() {
       settingKeys={["backgroundActivity"]}
       id={searchableSetting("background-activity").id}
       title={
-        <span className="inline-flex items-center gap-1.5">
+        <span className="inline-flex items-center gap-2">
           <T>Shared policy</T>
           <PolicyTooltip>
             {gt`This shared policy gates background work such as Git refreshes and provider health probes after their individual intervals elapse.`}

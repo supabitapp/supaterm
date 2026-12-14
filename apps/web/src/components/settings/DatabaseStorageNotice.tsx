@@ -112,7 +112,7 @@ export function DatabaseStorageNotice({
             title={gt`${{ amount: formatGiB(status.reclaimableBytes) }} on ${{ environment: label }}`}
             description={<code className="select-text break-all">{status.compactCommand}</code>}
             control={
-              <div className="flex flex-wrap items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-2">
                 <Button
                   variant="outline"
                   size="xs"
@@ -182,7 +182,7 @@ function ReclaimRow({
           : gt`The last attempt failed: ${{ reason: status.reclaimFailure }}`
       }
       control={
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             variant="outline"
             size="xs"

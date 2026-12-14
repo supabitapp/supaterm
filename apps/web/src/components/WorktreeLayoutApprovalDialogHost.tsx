@@ -63,7 +63,7 @@ export function WorktreeLayoutApprovalDialogHost() {
                   <span className="text-xs text-muted-foreground">
                     {m(WORKTREE_LAYOUT_COMMAND_LABELS[command.kind])}
                   </span>
-                  <pre className="max-h-48 overflow-auto whitespace-pre-wrap wrap-anywhere rounded-md border bg-muted/40 px-3 py-2 font-mono text-xs">
+                  <pre className="max-h-48 overflow-auto whitespace-pre-wrap wrap-anywhere rounded-md border bg-muted px-3 py-2 font-mono text-xs">
                     {command.command}
                   </pre>
                 </div>

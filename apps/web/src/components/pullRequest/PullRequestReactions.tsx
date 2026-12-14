@@ -95,9 +95,9 @@ export function ReactionBar({
               className={cn(
                 PILL_CLASS,
                 reaction.viewerHasReacted
-                  ? "border-primary/60 bg-primary/10 text-foreground forced-colors:outline-2 forced-colors:outline-solid forced-colors:-outline-offset-2"
-                  : "border-border/70 bg-muted/40 text-muted-foreground",
-                canReact ? "hover:border-primary/60" : "cursor-default",
+                  ? "border-primary bg-muted text-foreground forced-colors:outline-2 forced-colors:outline-solid forced-colors:-outline-offset-2"
+                  : "border-border bg-muted text-muted-foreground",
+                canReact ? "hover:border-primary" : "cursor-default",
               )}
               onClick={() => void toggle(reaction.content, !reaction.viewerHasReacted)}
             />
@@ -118,7 +118,7 @@ export function ReactionBar({
                 aria-label={gt`Add a reaction`}
                 className={cn(
                   PILL_CLASS,
-                  "border-border/70 px-1.5 text-muted-foreground hover:border-primary/60 hover:text-foreground",
+                  "border-border px-2 text-muted-foreground hover:border-primary hover:text-foreground",
                 )}
               />
             }
@@ -139,7 +139,7 @@ export function ReactionBar({
                     className={cn(
                       "flex size-7 items-center justify-center rounded-md text-base outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
                       reacted &&
-                        "bg-primary/10 forced-colors:outline-2 forced-colors:outline-solid forced-colors:-outline-offset-2",
+                        "bg-muted forced-colors:outline-2 forced-colors:outline-solid forced-colors:-outline-offset-2",
                     )}
                     onClick={() => {
                       setPickerOpen(false);

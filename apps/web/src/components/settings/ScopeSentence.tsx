@@ -87,13 +87,13 @@ export function ScopeSentence({ lead, ...props }: ScopeSentenceProps) {
     );
   }
   return (
-    <p className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-muted-foreground">
+    <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
       {/* Each connective stays with its picker so a wrap never strands "on". */}
-      <span className="flex min-w-0 flex-wrap items-center gap-1.5">
-        <span className="shrink-0">{lead}</span>
+      <span className="flex min-w-0 flex-wrap items-center gap-2">
+        <span className="shrink-0 max-sm:sr-only">{lead}</span>
         <ProjectScopeMenu {...props} />
       </span>
-      <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+      <span className="flex min-w-0 flex-wrap items-center gap-2">
         <span className="shrink-0">
           {/* A legacy checkout link names one environment without `machine`. */}
           {props.value.machine || props.scope.kind === "checkout"
@@ -183,7 +183,6 @@ function ScopeMenu({
   allOption,
   searchLabel,
   onChange,
-  presentation,
 }: {
   ariaLabel: string;
   icon: ReactNode;
@@ -194,7 +193,6 @@ function ScopeMenu({
   allOption: ScopeOption | null;
   searchLabel: string;
   onChange: (next: string) => void;
-  presentation?: ScopeSentenceProps["presentation"];
 }) {
   const [open, setOpen] = useState(false);
   const [popupMounted, setPopupMounted] = useState(false);
@@ -212,7 +210,7 @@ function ScopeMenu({
   const trigger = (
     <Trigger
       aria-label={`${ariaLabel}: ${label}`}
-      render={<Button variant="outline" size={presentation === "filters" ? "default" : "sm"} />}
+      render={<Button variant="outline" size="sm" />}
       // A percentage max-width is ignored when sizing the wrapping group, so the group would
       // reserve the full label width. A fixed cap plus shrink keeps narrow rows inside the page.
       className="min-w-0 max-w-72 shrink"
@@ -451,7 +449,6 @@ function EnvironmentScopeMenu({
   return (
     <ScopeMenu
       ariaLabel={gt`Environment scope`}
-      presentation={presentation}
       icon={
         selected ? (
           <EnvironmentMachineIcon
@@ -522,7 +519,7 @@ function CheckoutScopeMenu({ value, groups, onChange }: ScopeMenuProps) {
   if (checkouts.length === 0) return null;
   const selected = checkouts.find((member) => member.physicalProjectKey === value.checkout);
   return (
-    <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+    <span className="flex min-w-0 flex-wrap items-center gap-2">
       <span className="shrink-0">
         {gt({ context: "settings scope sentence: <environment> in <checkout>" })`in`}
       </span>
@@ -567,7 +564,6 @@ function ProjectScopeMenu({ value, groups, environments, onChange, presentation 
   return (
     <ScopeMenu
       ariaLabel={gt`Project scope`}
-      presentation={presentation}
       icon={
         selected ? (
           <ProjectFavicon project={selected} className="size-3.5 shrink-0" />

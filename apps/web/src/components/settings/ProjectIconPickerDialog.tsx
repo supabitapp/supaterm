@@ -180,7 +180,7 @@ function ProjectIconPickerBody({
             <div className="mb-2 text-xs font-medium text-muted-foreground">
               <T>Color</T>
             </div>
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label={gt`Icon color`}>
+            <div className="flex flex-wrap gap-2" role="group" aria-label={gt`Icon color`}>
               {PROJECT_ICON_COLORS.map((option) => (
                 <button
                   key={option.value}
@@ -189,7 +189,7 @@ function ProjectIconPickerBody({
                   aria-pressed={color === option.value}
                   className={cn(
                     "flex size-6 items-center justify-center rounded-full border border-transparent outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-                    color === option.value && "border-foreground/64",
+                    color === option.value && "border-muted-foreground",
                   )}
                   onClick={() => setColor(option.value)}
                 >

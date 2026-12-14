@@ -64,7 +64,7 @@ export function CodexMicroKnobDialog({
       onClose={onClose}
     >
       {custom ? null : (
-        <p className="rounded-lg bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
+        <p className="rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">
           <T>
             <Var>{m(mode.label)}</Var>: <Var>{m(mode.description)}</Var> Assigning an action
             switches the knob to Custom.

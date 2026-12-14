@@ -659,7 +659,7 @@ export function ImageAnnotationOverlay({
                 )}
               >
                 <span
-                  className="size-4 rounded-full ring-1 ring-foreground/20 ring-inset forced-color-adjust-none"
+                  className="size-4 rounded-full ring-1 ring-border ring-inset forced-color-adjust-none"
                   style={{ background: swatch }}
                 />
               </button>

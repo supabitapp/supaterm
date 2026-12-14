@@ -344,7 +344,7 @@ function FileViewedToggle({
       {stat}
       <label
         data-viewed-toggle=""
-        className="flex h-8 w-18 shrink-0 cursor-pointer select-none items-center gap-1.5 text-2xs text-muted-foreground"
+        className="flex h-8 w-18 shrink-0 cursor-pointer select-none items-center gap-2 text-xs text-muted-foreground"
         onClick={(event) => event.stopPropagation()}
       >
         <Checkbox
@@ -1024,7 +1024,7 @@ function PullRequestCodeTab({
       : [];
   const rawSlicesView =
     files.length === 0 && rawSlices.length > 0 ? (
-      <div className="space-y-4 px-4 py-5">
+      <div className="space-y-4 px-4 py-6">
         {rawSlices.map((slice) => (
           <div key={`${slice.reason}:${slice.text.slice(0, 64)}`} className="space-y-2">
             <p className="text-xs text-muted-foreground">{messages(slice.reason)}</p>
@@ -1035,7 +1035,7 @@ function PullRequestCodeTab({
     ) : null;
   const unstructured =
     rawSlices.length === 0 ? null : (
-      <div className="space-y-4 border-t border-border/60 px-4 py-5">
+      <div className="space-y-4 border-t border-border px-4 py-6">
         {rawSlices.map((slice) => (
           <div key={`${slice.reason}:${slice.text.slice(0, 64)}`} className="space-y-2">
             <p className="text-xs text-muted-foreground">{messages(slice.reason)}</p>
@@ -1287,7 +1287,7 @@ function PullRequestCodeTab({
           <PullRequestDiffStat
             additions={additions}
             deletions={deletions}
-            className="font-mono text-2xs"
+            className="font-mono text-xs"
           />
         }
       />
@@ -1545,7 +1545,7 @@ function PullRequestCodeTab({
   };
   const Icon = allFilesCollapsed ? ChevronsUpDownIcon : ChevronsDownUpIcon;
   const toolbar = (
-    <div className="@container flex h-10 min-h-10 shrink-0 items-center justify-between gap-2 border-b border-border/60 bg-background px-4 text-xs text-muted-foreground">
+    <div className="@container flex h-10 min-h-10 shrink-0 items-center justify-between gap-2 border-b border-border bg-background px-4 text-xs text-muted-foreground">
       <div className="flex min-w-0 flex-1 items-center gap-3 overflow-x-clip">
         {orderedCommits.length > 0 ? (
           <DropdownMenu>
@@ -1618,7 +1618,7 @@ function PullRequestCodeTab({
           </DropdownMenu>
         ) : null}
         <PullRequestMetaLine>
-          <span className="flex shrink-0 items-center gap-1.5">
+          <span className="flex shrink-0 items-center gap-2">
             <span className="tabular-nums">
               {gt`${plural(
                 { count: fileCount },
@@ -1630,8 +1630,8 @@ function PullRequestCodeTab({
               {fileCountSuffix}
             </span>
             {hiddenTestFilesLabel !== null && (files.length > 0 || nextCursor !== null) ? (
-              <span className="hidden items-center gap-1.5 @2xl:flex">
-                <span aria-hidden className="text-muted-foreground/50">
+              <span className="hidden items-center gap-2 @2xl:flex">
+                <span aria-hidden className="text-muted-foreground">
                   ·
                 </span>
                 <Button
@@ -2033,14 +2033,14 @@ function PullRequestCodeTab({
   if (items.length === 0 && nextCursor === null) {
     if (hiddenTestFilesLabel !== null && files.length === 0) {
       return withToolbar(
-        <div className="flex flex-wrap items-center gap-2 px-4 py-5 text-sm text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-2 px-4 py-6 text-sm text-muted-foreground">
           <p>{hiddenTestFilesLabel}</p>
           <InlineButton onClick={() => setHideTestFiles(false)}>{gt`Show test files`}</InlineButton>
         </div>,
       );
     }
     return withToolbar(
-      <p className="px-4 py-5 text-sm text-muted-foreground">
+      <p className="px-4 py-6 text-sm text-muted-foreground">
         {commit === null
           ? gt`This ${select({ term }, { mr: "merge request", cr: "change request", other: "pull request" })} has no file changes.`
           : gt`This commit has no file changes.`}
@@ -2065,10 +2065,10 @@ function PullRequestCodeTab({
     <div className="flex h-full min-h-0 flex-col">
       {toolbar}
       {orphanFiles.size > 0 ? (
-        <div className="shrink-0 border-b border-border/60">
+        <div className="shrink-0 border-b border-border">
           <Collapsible open={orphansOpen} onOpenChange={setOrphansOpen}>
             <h2>
-              <CollapsibleTrigger className="flex w-full items-center gap-1.5 px-4 py-2 text-left text-xs text-muted-foreground">
+              <CollapsibleTrigger className="flex w-full items-center gap-2 px-4 py-2 text-left text-xs text-muted-foreground">
                 <span>
                   {nextCursor === null
                     ? gt`Conversations not on the current diff`
@@ -2188,7 +2188,7 @@ function PullRequestCodeTab({
             onSelectFile={revealFile}
             footer={
               nextCursor === null ? null : (
-                <div className="shrink-0 border-t border-border/60 p-2">
+                <div className="shrink-0 border-t border-border p-2">
                   <Button
                     type="button"
                     size="xs"

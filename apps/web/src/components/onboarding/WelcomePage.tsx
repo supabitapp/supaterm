@@ -326,7 +326,7 @@ export function WelcomePage({
         {projectsOpen ? (
           <span />
         ) : (
-          <span className="text-sm text-muted-foreground/60">
+          <span className="text-sm text-muted-foreground">
             {gt`Projects · after your first agent is ready`}
           </span>
         )}
@@ -382,13 +382,13 @@ export function WelcomeShell({
         {/* The desktop window only moves where CSS opts in, so keep a titlebar strip. */}
         {isElectron ? <WorkspacePageHeader electron /> : null}
         <div className="min-h-0 flex-1 overflow-y-auto scrollbar-gutter-both">
-          <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col px-6 pt-12 pb-8 sm:pt-20">
+          <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col px-6 pt-12 pb-8 sm:pt-12">
             {subtitle === undefined ? null : (
               <>
                 <h1 className="text-2xl font-semibold tracking-tight text-foreground">
                   <T>Welcome to Supaterm</T>
                 </h1>
-                <p className="mt-1.5 text-sm text-muted-foreground">{subtitle}</p>
+                <p className="mt-2 text-sm text-muted-foreground">{subtitle}</p>
               </>
             )}
             {children}
@@ -724,7 +724,7 @@ function AgentsSection({
           ) : null
         }
       />
-      <div className="mt-10 border-t border-border/60">
+      <div className="mt-12 border-t border-border">
         <WelcomeSection title={gt`Agents`}>
           {firstClass.map((provider) => (
             <SetupAgentRow
@@ -1047,7 +1047,7 @@ function ProjectsSection({
       </div>
       {reviewing && canWrite ? (
         // The negative margin lines the list's checkboxes up with the one above it.
-        <fieldset className="-mx-1.5 mt-1 min-w-0" disabled={isImporting}>
+        <fieldset className="-mx-2 mt-1 min-w-0" disabled={isImporting}>
           <div className="flex items-center justify-between gap-3 px-2 text-xs text-muted-foreground">
             <span role="status">
               {gt`${plural(
@@ -1301,10 +1301,10 @@ function AgentInstallTerminal({
   return (
     <div
       data-thread-terminal-drawer
-      className="mt-4 overflow-hidden rounded-lg border border-border/70 bg-background text-foreground"
+      className="mt-4 overflow-hidden rounded-lg border border-border bg-background text-foreground"
     >
-      <div className="flex items-center justify-between border-b border-border/60 bg-background/60 px-3 py-1.5">
-        <span className="text-2xs font-medium text-muted-foreground">
+      <div className="flex items-center justify-between border-b border-border bg-background/60 px-3 py-2">
+        <span className="text-xs font-medium text-muted-foreground">
           {!canOperateTerminal ? (
             gt`This connection cannot control terminals.`
           ) : setupState === "writeFailed" ? (
@@ -1691,7 +1691,7 @@ function ImportCandidateList({
       ))}
       {other.length > 0 ? (
         <Collapsible>
-          <div className="flex items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-muted/40">
+          <div className="flex items-center gap-3 rounded-md px-2 py-2 hover:bg-muted">
             <Checkbox
               checked={otherSelected === other.length}
               indeterminate={otherSelected > 0 && otherSelected < other.length}
@@ -1702,7 +1702,7 @@ function ImportCandidateList({
                 )
               }
             />
-            <CollapsibleTrigger className="group flex min-w-0 flex-1 items-center gap-1.5 text-left">
+            <CollapsibleTrigger className="group flex min-w-0 flex-1 items-center gap-2 text-left">
               <ChevronRightIcon className="size-3.5 shrink-0 text-muted-foreground transition-transform group-data-panel-open:rotate-90" />
               <span className="truncate text-sm text-muted-foreground">
                 <T>Other folders</T>
@@ -1762,13 +1762,13 @@ function ImportRepositoryGroup({
   }
   return (
     <Collapsible defaultOpen>
-      <div className="flex items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-muted/40">
+      <div className="flex items-center gap-3 rounded-md px-2 py-2 hover:bg-muted">
         <Checkbox
           checked={selectedCount === keys.length}
           indeterminate={selectedCount > 0 && selectedCount < keys.length}
           onCheckedChange={(checked) => onToggle(keys, checked === true)}
         />
-        <CollapsibleTrigger className="group flex min-w-0 flex-1 items-center gap-1.5 text-left">
+        <CollapsibleTrigger className="group flex min-w-0 flex-1 items-center gap-2 text-left">
           <ChevronRightIcon className="size-3.5 shrink-0 text-muted-foreground transition-transform group-data-panel-open:rotate-90" />
           <span className="truncate text-sm font-medium">{group.label}</span>
           <ImportRowMeta
@@ -1828,7 +1828,7 @@ function ImportCandidateRow({
   return (
     <label
       className={cn(
-        "flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-muted/40 has-disabled:cursor-default",
+        "flex cursor-pointer items-center gap-3 rounded-md px-2 py-2 hover:bg-muted has-disabled:cursor-default",
         nested && "pl-8",
       )}
     >
@@ -1842,7 +1842,7 @@ function ImportCandidateRow({
         {path !== undefined ? (
           <ProjectPathText
             path={path}
-            className={label === undefined ? "text-xs" : "text-2xs text-muted-foreground"}
+            className={label === undefined ? "text-xs" : "text-xs text-muted-foreground"}
           />
         ) : null}
       </SharedTooltipTrigger>

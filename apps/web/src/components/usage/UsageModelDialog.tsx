@@ -120,7 +120,7 @@ export function UsageModelDialog({
               hour12={chartWindow.hour12}
             />
 
-            <div className="grid gap-x-10 gap-y-8 sm:grid-cols-2">
+            <div className="grid gap-x-12 gap-y-8 sm:grid-cols-2">
               {costUnknown ? null : (
                 <UsageShareBar
                   label={gt`Cost by type`}

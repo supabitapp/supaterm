@@ -43,12 +43,6 @@ export function PullRequestCommentBody({
         >
           <PullRequestMarkdown {...props} />
         </div>
-        {overflowing && !expanded ? (
-          <div
-            aria-hidden
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-background to-transparent"
-          />
-        ) : null}
       </div>
       {overflowing ? (
         <Button

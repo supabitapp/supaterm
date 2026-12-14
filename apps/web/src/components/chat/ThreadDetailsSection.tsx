@@ -25,8 +25,8 @@ export function ThreadDetailsSection({
       // A row can still render nothing (a fresh draft quiets Git actions), so an empty section
       // collapses, and a divider only follows a section that has content.
       className={cn(
-        "px-1.5 py-1 has-[>div:last-child:empty]:hidden",
-        separated && "border-border/65 [section:not(:has(>div:last-child:empty))~&]:border-t",
+        "px-2 py-1 has-[>div:last-child:empty]:hidden",
+        separated && "border-border [section:not(:has(>div:last-child:empty))~&]:border-t",
       )}
     >
       <div
@@ -38,7 +38,7 @@ export function ThreadDetailsSection({
       >
         <h3
           id={headingId}
-          className="min-w-0 truncate text-2xs font-medium text-muted-foreground select-none text-balance"
+          className="min-w-0 truncate text-xs font-medium text-muted-foreground select-none text-balance"
         >
           {title}
         </h3>

@@ -99,7 +99,7 @@ export function reviewDecisionPresentation(decision: PullRequestReviewDecision) 
       return {
         Icon: UserIcon,
         label: msg("Awaiting review"),
-        toneClassName: "text-muted-foreground/60",
+        toneClassName: "text-muted-foreground",
       };
   }
 }
@@ -251,17 +251,17 @@ const CHECK_STATUS_PRESENTATION = {
   cancelled: {
     label: msg({ context: "check status" })`Cancelled`,
     Icon: CircleStopIcon,
-    toneClassName: "text-muted-foreground/70",
+    toneClassName: "text-muted-foreground",
   },
   skipped: {
     label: msg({ context: "check status" })`Skipped`,
     Icon: CircleSlashIcon,
-    toneClassName: "text-muted-foreground/70",
+    toneClassName: "text-muted-foreground",
   },
   neutral: {
     label: msg({ context: "check status" })`Neutral`,
     Icon: CircleDashedIcon,
-    toneClassName: "text-muted-foreground/70",
+    toneClassName: "text-muted-foreground",
   },
 } as const satisfies Record<
   PullRequestCheckStatus,
@@ -425,8 +425,8 @@ const REVIEW_OUTCOME_PRESENTATION = {
       context: "tooltip: a review of an older version, before the latest commits, was dismissed",
     })`Review dismissed earlier changes`,
     Icon: CircleDashedIcon,
-    toneClassName: "text-muted-foreground/70",
-    ringClassName: "ring-2 ring-muted-foreground/60",
+    toneClassName: "text-muted-foreground",
+    ringClassName: "ring-2 ring-border",
     staleRingClassName:
       "ring-2 ring-[color-mix(in_srgb,var(--contrast-muted-foreground)_30%,var(--background))]",
     badgeVariant: "outline",
@@ -547,7 +547,7 @@ export function PullRequestActorAvatar({
     <span
       aria-hidden
       className={cn(
-        "flex size-4 shrink-0 items-center justify-center rounded-full bg-muted text-3xs font-medium text-muted-foreground",
+        "flex size-4 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-medium text-muted-foreground",
         className,
       )}
     >
@@ -585,7 +585,7 @@ export function PullRequestActorLabel({
   const login = actor?.login ?? "ghost";
 
   const label = (
-    <span className={cn("flex min-w-0 items-baseline", variant === "label" && "gap-1.5")}>
+    <span className={cn("flex min-w-0 items-baseline", variant === "label" && "gap-2")}>
       <PullRequestActorAvatar actor={actor} className="self-center" />
       <span className={variant === "label" ? "truncate font-medium text-foreground" : "sr-only"}>
         {login}
@@ -671,14 +671,14 @@ export function PullRequestMetaLine({
 }) {
   const segments = Children.toArray(children);
   return (
-    <span className={cn("flex min-w-0 items-center gap-1.5", className)}>
+    <span className={cn("flex min-w-0 items-center gap-2", className)}>
       {segments.flatMap((segment, index) =>
         index === 0
           ? segment
           : [
               <span
                 aria-hidden
-                className="shrink-0 text-muted-foreground/50"
+                className="shrink-0 text-muted-foreground"
                 key={separatorKey(segment)}
               >
                 ·

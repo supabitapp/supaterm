@@ -97,7 +97,7 @@ function SyntaxTokens({
 }
 
 const monoClassName =
-  "font-mono text-(length:--font-size-code,var(--text-2xs)) leading-relaxed whitespace-pre-wrap break-words select-text";
+  "font-mono text-(length:--font-size-code,var(--text-xs)) leading-relaxed whitespace-pre-wrap break-words select-text";
 
 function StructuredValue({
   value,
@@ -281,7 +281,7 @@ export function FetchedToolOutput(props: {
   return (
     <>
       {showFallback ? props.fallbackBody : null}
-      <div className={cn("mt-1.5 space-y-1.5", monoClassName)}>
+      <div className={cn("mt-2 space-y-2", monoClassName)}>
         <ToolOutputImages {...output} onImageExpand={props.onImageExpand} />
         <ToolOutput
           {...output}
@@ -342,11 +342,11 @@ function ToolCallBody(
 ) {
   const call = toolCallLines({ command: props.command, args: props.args });
   return (
-    <div className={cn("space-y-1.5", monoClassName)}>
+    <div className={cn("space-y-2", monoClassName)}>
       <ToolOutputImages {...props} />
       {call.command ? <ShellCommandBlock command={call.command} /> : null}
       {call.args ? (
-        <div className="text-foreground/85">
+        <div className="text-foreground">
           {call.args.map((argument) => {
             const { key, text, inlineJson } = argument;
             const language = toolArgumentLanguage(argument, props.tool);
@@ -402,9 +402,9 @@ export const V2ItemInspector = memo(function V2ItemInspector(props: V2ItemInspec
   return (
     <div className="space-y-2 text-xs wrap-anywhere" data-v2-item-inspector={item.type}>
       {item.type === "reasoning" && (item.text || outputState.pending || outputState.error) ? (
-        <div className="space-y-1.5">
+        <div className="space-y-2">
           {item.text ? (
-            <div className="rounded-md border border-border/45 bg-muted/15 p-2 italic text-muted-foreground">
+            <div className="rounded-md border border-border bg-muted p-2 italic text-muted-foreground">
               <ChatMarkdown
                 text={item.text}
                 cwd={props.cwd}
@@ -498,11 +498,11 @@ export const V2ItemInspector = memo(function V2ItemInspector(props: V2ItemInspec
       ) : null}
 
       {item.type === "file_search" && fileSearchInspectorShowsPattern(item) ? (
-        <div className={cn("text-foreground/85", monoClassName)}>{item.pattern}</div>
+        <div className={cn("text-foreground", monoClassName)}>{item.pattern}</div>
       ) : null}
 
       {item.type === "web_search" && item.patterns?.length ? (
-        <div className={cn("text-foreground/85", monoClassName)}>{item.patterns.join("\n")}</div>
+        <div className={cn("text-foreground", monoClassName)}>{item.patterns.join("\n")}</div>
       ) : null}
 
       {fileSearchFailure ? (
@@ -518,7 +518,7 @@ export const V2ItemInspector = memo(function V2ItemInspector(props: V2ItemInspec
       ) : null}
 
       {item.type === "web_search" && item.results?.length ? (
-        <ul className="space-y-1.5">
+        <ul className="space-y-2">
           {item.results.map((result) => {
             const safeHref = resolveExternalWebLinkHref(result.url);
             return (

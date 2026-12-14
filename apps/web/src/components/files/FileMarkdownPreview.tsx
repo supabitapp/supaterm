@@ -40,7 +40,7 @@ export function FileMarkdownPreview(props: {
       imageBaseDir={imageBaseDir}
       threadRef={props.threadRef}
       workspaceMutationId={props.workspaceMutationId}
-      className={props.className ?? "mx-auto max-w-4xl px-6 py-5"}
+      className={props.className ?? "mx-auto max-w-4xl px-6 py-6"}
       {...(props.footnotes ? { extraRehypePlugins: FOOTNOTE_REHYPE_PLUGINS[props.footnotes] } : {})}
       onTaskListChange={props.onTaskListChange}
     />

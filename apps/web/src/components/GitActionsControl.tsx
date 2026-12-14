@@ -368,7 +368,7 @@ function GitActionProgressButtonContent({
       id={id}
       aria-atomic="false"
       aria-live="polite"
-      className="grid min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)] grid-rows-[1.25rem] items-center gap-x-2.5"
+      className="grid min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)] grid-rows-[1.25rem] items-center gap-x-3"
       role="status"
     >
       <Spinner aria-hidden="true" size="md" tone="muted" className="row-start-1 shrink-0" />
@@ -383,7 +383,7 @@ function GitActionSuccessButtonContent({ success }: { success: InlineGitActionSu
     <div
       aria-live="polite"
       aria-label={success.description ? `${success.title}: ${success.description}` : success.title}
-      className="flex min-w-0 flex-1 items-center gap-2.5"
+      className="flex min-w-0 flex-1 items-center gap-3"
       role="status"
     >
       <CheckIcon aria-hidden="true" className="size-4 shrink-0 text-success" />
@@ -642,8 +642,8 @@ function PublishRepositoryDialog(props: PublishRepositoryDialogProps) {
                       "relative flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-3 text-left outline-none transition-[background-color,border-color,box-shadow]",
                       "focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background",
                       isSelected
-                        ? "border-primary bg-background shadow-sm ring-2 ring-inset ring-primary/35 dark:border-transparent dark:bg-primary/10 dark:shadow-none dark:ring-1 dark:ring-primary/30"
-                        : "border-border bg-background hover:border-foreground/20 hover:bg-muted/50 dark:border-transparent dark:bg-white/[0.035] dark:hover:bg-accent",
+                        ? "border-primary bg-background shadow-sm ring-2 ring-inset ring-primary dark:border-transparent dark:bg-muted dark:shadow-none dark:ring-1 dark:ring-primary"
+                        : "border-border bg-background hover:border-border hover:bg-muted dark:border-transparent dark:bg-white/[0.035] dark:hover:bg-accent",
                     )}
                   >
                     <option.Icon className="size-5 shrink-0" aria-hidden />
@@ -656,7 +656,7 @@ function PublishRepositoryDialog(props: PublishRepositoryDialogProps) {
             </RadioGroup>
           </div>
 
-          <div className={cn("space-y-5", publishWizardStep !== 1 && "hidden")}>
+          <div className={cn("space-y-6", publishWizardStep !== 1 && "hidden")}>
             <div className="space-y-2">
               <label
                 htmlFor="publish-repository-path"
@@ -665,7 +665,7 @@ function PublishRepositoryDialog(props: PublishRepositoryDialogProps) {
                 <T>Repository</T>
               </label>
               <div className="flex items-stretch overflow-hidden rounded-md border border-input bg-background focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-ring">
-                <span className="flex min-w-0 max-w-[45%] shrink-0 items-center gap-1.5 border-r border-input bg-muted/50 px-2.5 font-mono text-xs text-muted-foreground">
+                <span className="flex min-w-0 max-w-[45%] shrink-0 items-center gap-2 border-r border-input bg-muted px-3 font-mono text-xs text-muted-foreground">
                   <currentPublishProvider.Icon className="size-3.5 shrink-0" />
                   <span className="truncate">{publishHost}/</span>
                 </span>
@@ -689,7 +689,7 @@ function PublishRepositoryDialog(props: PublishRepositoryDialogProps) {
                   }}
                   placeholder={publishPathPlaceholder}
                   disabled={publishRepositoryAction.isPending}
-                  className="w-full min-w-0 bg-transparent px-3 py-2 font-mono text-sm placeholder:text-muted-foreground/60 focus:outline-none"
+                  className="w-full min-w-0 bg-transparent px-3 py-2 font-mono text-sm placeholder:text-muted-foreground focus:outline-none"
                 />
               </div>
             </div>
@@ -730,11 +730,11 @@ function PublishRepositoryDialog(props: PublishRepositoryDialogProps) {
                       key={option.value}
                       value={option.value}
                       className={cn(
-                        "relative flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2.5 text-left outline-none transition-[background-color,border-color,box-shadow]",
+                        "relative flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-3 text-left outline-none transition-[background-color,border-color,box-shadow]",
                         "focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background",
                         isSelected
-                          ? "border-primary bg-background shadow-sm ring-2 ring-inset ring-primary/35 dark:border-transparent dark:bg-primary/10 dark:shadow-none dark:ring-1 dark:ring-primary/30"
-                          : "border-border bg-background hover:border-foreground/20 hover:bg-muted/50 dark:border-transparent dark:bg-white/[0.035] dark:hover:bg-accent",
+                          ? "border-primary bg-background shadow-sm ring-2 ring-inset ring-primary dark:border-transparent dark:bg-muted dark:shadow-none dark:ring-1 dark:ring-primary"
+                          : "border-border bg-background hover:border-border hover:bg-muted dark:border-transparent dark:bg-white/[0.035] dark:hover:bg-accent",
                       )}
                     >
                       <option.Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
@@ -759,7 +759,7 @@ function PublishRepositoryDialog(props: PublishRepositoryDialogProps) {
               </CollapsibleTrigger>
               <CollapsiblePanel className="-mx-1 -mb-1">
                 <div className="grid gap-3 px-1 pt-3 pb-1 sm:grid-cols-2">
-                  <label className="space-y-1.5" htmlFor="publish-remote-name">
+                  <label className="space-y-2" htmlFor="publish-remote-name">
                     <span className="text-xs font-medium text-foreground">
                       <T context="git remote name">Remote</T>
                     </span>
@@ -771,7 +771,7 @@ function PublishRepositoryDialog(props: PublishRepositoryDialogProps) {
                       disabled={publishRepositoryAction.isPending}
                     />
                   </label>
-                  <div className="space-y-1.5">
+                  <div className="space-y-2">
                     <span
                       id="publish-protocol-label"
                       className="text-xs font-medium text-foreground"
@@ -801,7 +801,7 @@ function PublishRepositoryDialog(props: PublishRepositoryDialogProps) {
               <div
                 role="status"
                 aria-live="polite"
-                className="flex items-center gap-2 rounded-md border border-input bg-muted/40 px-3 py-2 text-xs text-muted-foreground dark:border-transparent dark:bg-white/[0.035]"
+                className="flex items-center gap-2 rounded-md border border-input bg-muted px-3 py-2 text-xs text-muted-foreground dark:border-transparent dark:bg-white/[0.035]"
               >
                 <Spinner size="sm" aria-hidden />
                 <T>
@@ -840,7 +840,7 @@ function PublishRepositoryDialog(props: PublishRepositoryDialogProps) {
                       : gt`Remote "${{ remote: publishResult.remoteName }}" is set up. Make a commit and push it to share your code.`}
                   </p>
                 </div>
-                <div className="flex items-center gap-2 rounded-lg border border-input bg-muted/40 px-3 py-2 dark:border-transparent dark:bg-white/[0.035]">
+                <div className="flex items-center gap-2 rounded-lg border border-input bg-muted px-3 py-2 dark:border-transparent dark:bg-white/[0.035]">
                   <publishedProvider.Icon className="size-3.5 shrink-0 text-muted-foreground" />
                   <span className="min-w-0 flex-1 truncate font-mono text-xs text-foreground">
                     {publishResult.repository.nameWithOwner}
@@ -1515,7 +1515,7 @@ function CheckoutGitActionsControl({
         </MenuItem>
       ) : null}
       {isDetachedHead && (
-        <p className="px-2 py-1.5 text-xs text-warning">
+        <p className="px-2 py-2 text-xs text-warning">
           {gt`Detached HEAD: create and check out a branch to enable push and ${select(
             { term: changeRequestTermKind(changeRequestTerminology) },
             {
@@ -1527,12 +1527,12 @@ function CheckoutGitActionsControl({
         </p>
       )}
       {isCleanAndBehind && (
-        <p className="px-2 py-1.5 text-xs text-warning">
+        <p className="px-2 py-2 text-xs text-warning">
           <T>Behind upstream. Pull/rebase first.</T>
         </p>
       )}
       {gitStatusError && (
-        <p className="px-2 py-1.5 text-xs text-destructive wrap-anywhere">{gitStatusError}</p>
+        <p className="px-2 py-2 text-xs text-destructive wrap-anywhere">{gitStatusError}</p>
       )}
     </>
   );
@@ -1652,7 +1652,7 @@ function CheckoutGitActionsControl({
             // Use the disabled menu's slot for elapsed time, preserving the status label's width.
             <GitActionElapsedTime
               startedAtMs={gitActionProgress.startedAtMs}
-              className="flex h-6 shrink-0 items-center self-start pe-2 text-2xs font-normal tabular-nums text-muted-foreground pointer-coarse:h-11"
+              className="flex h-6 shrink-0 items-center self-start pe-2 text-xs font-normal tabular-nums text-muted-foreground pointer-coarse:h-11"
             />
           ) : (
             <>
@@ -1735,7 +1735,7 @@ function CheckoutGitActionsControl({
             <span
               role="group"
               aria-label={gt`${{ additions: changesTotals.insertions }} additions, ${{ deletions: changesTotals.deletions }} deletions`}
-              className="ml-auto flex shrink-0 items-center gap-1.5 font-mono text-xs tabular-nums"
+              className="ml-auto flex shrink-0 items-center gap-2 font-mono text-xs tabular-nums"
             >
               <span
                 aria-hidden="true"
@@ -1881,7 +1881,7 @@ function CheckoutGitActionsControl({
                             return (
                               <div
                                 key={file.path}
-                                className="flex w-full items-center gap-2 rounded-md px-2 py-1 font-mono hover:bg-accent/50"
+                                className="flex w-full items-center gap-2 rounded-md px-2 py-1 font-mono hover:bg-muted"
                               >
                                 {isEditingFiles && (
                                   <Checkbox

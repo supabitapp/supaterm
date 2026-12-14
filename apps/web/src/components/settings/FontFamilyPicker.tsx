@@ -182,9 +182,9 @@ export function FontFamilyPicker({
           >
             {fontFamilyLabel(family, messages)}
           </span>
-          <span className="flex shrink-0 items-center gap-1.5">
+          <span className="flex shrink-0 items-center gap-2">
             {isDefault ? (
-              <span className="text-3xs text-muted-foreground/60">{defaultLabel}</span>
+              <span className="text-xs text-muted-foreground">{defaultLabel}</span>
             ) : null}
             {item === selectedValue ? (
               <CheckIcon className="size-3.5 text-muted-foreground" />

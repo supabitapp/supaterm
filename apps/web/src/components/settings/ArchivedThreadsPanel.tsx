@@ -397,7 +397,7 @@ export function ArchivedThreadsPanel() {
         </TableCell>
         {showProject ? (
           <TableCell className="hidden @3xl/archive:table-cell">
-            <span className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
+            <span className="flex min-w-0 items-center gap-2 text-muted-foreground">
               <ProjectFavicon project={row.project} />
               <span className="truncate" dir={textDirection(row.projectTitle)}>
                 {row.projectTitle}

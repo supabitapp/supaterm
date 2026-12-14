@@ -55,7 +55,7 @@ export function EnvironmentLinkPermissions({
   }
   const machine = linkableMachine(target);
   return (
-    <div className="space-y-2 border-t border-border/50 py-3 text-xs">
+    <div className="space-y-2 border-t border-border py-3 text-xs">
       <p className="text-muted-foreground">
         <T>
           Agents on your other machines can work on <Var>{target.label}</Var> at the level you pick.

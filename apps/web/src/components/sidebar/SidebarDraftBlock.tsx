@@ -223,8 +223,8 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
             handleDiscard(event);
           }}
         >
-          <div className="relative z-10 h-12 px-2.5 pt-1.5">
-            <div className="flex h-5 min-w-0 items-center gap-1.5">
+          <div className="relative z-10 h-12 px-3 pt-2">
+            <div className="flex h-5 min-w-0 items-center gap-2">
               {props.project ? (
                 <ProjectFavicon
                   project={props.project}
@@ -233,7 +233,7 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
                 />
               ) : null}
               <span
-                className="min-w-0 flex-1 truncate text-start text-sm font-medium text-foreground/90"
+                className="min-w-0 flex-1 truncate text-start text-sm font-medium text-foreground"
                 dir={markdownProseDirection(preview)}
               >
                 {preview}

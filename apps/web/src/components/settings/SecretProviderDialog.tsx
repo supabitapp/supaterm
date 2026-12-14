@@ -122,7 +122,7 @@ export function SecretProviderDialog({
               save();
             }}
           >
-            <div className="grid gap-1.5">
+            <div className="grid gap-2">
               <Label htmlFor="secret-provider-name">
                 <T>Name</T>
               </Label>
@@ -148,7 +148,7 @@ export function SecretProviderDialog({
                 </p>
               ) : null}
             </div>
-            <div className="grid gap-1.5">
+            <div className="grid gap-2">
               <Label htmlFor="secret-provider-account">
                 <T>Account</T>
               </Label>

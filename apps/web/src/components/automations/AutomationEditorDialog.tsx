@@ -164,12 +164,10 @@ function Field({
   children: ReactNode;
 }) {
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-2">
       <Label className="flex items-baseline justify-between" htmlFor={htmlFor}>
         <span>{label}</span>
-        {hint ? (
-          <span className="font-normal text-2xs text-muted-foreground/80">{hint}</span>
-        ) : null}
+        {hint ? <span className="font-normal text-xs text-muted-foreground">{hint}</span> : null}
       </Label>
       {children}
     </div>
@@ -199,7 +197,7 @@ function ScheduledTaskRepositories({
       ),
     );
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-2">
       <Label>
         <T>Repositories</T>
       </Label>
@@ -207,7 +205,7 @@ function ScheduledTaskRepositories({
         {choices.map((choice) => (
           <label
             key={choice.repositoryPath}
-            className="flex cursor-pointer items-baseline gap-2 px-2.5 py-1.5 text-sm not-last:border-b"
+            className="flex cursor-pointer items-baseline gap-2 px-3 py-2 text-sm not-last:border-b"
           >
             <Checkbox
               className="self-center"
@@ -225,7 +223,7 @@ function ScheduledTaskRepositories({
         {selection.unavailable.map((path) => (
           <label
             key={path}
-            className="flex cursor-pointer items-baseline gap-2 px-2.5 py-1.5 text-sm not-last:border-b"
+            className="flex cursor-pointer items-baseline gap-2 px-3 py-2 text-sm not-last:border-b"
           >
             <Checkbox
               className="self-center"
@@ -676,7 +674,7 @@ export function AutomationEditorDialog({
         </DialogHeader>
 
         <DialogPanel>
-          <fieldset disabled={saving || !canOperate} className="space-y-5">
+          <fieldset disabled={saving || !canOperate} className="space-y-6">
             {!canOperate ? (
               <p className="text-sm text-muted-foreground">
                 <T>This connection does not have permission to manage automations.</T>
@@ -926,7 +924,7 @@ export function AutomationEditorDialog({
             </Field>
 
             <Field label={gt`Model`}>
-              <div className="flex flex-wrap items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-2">
                 <ProviderModelPicker
                   environmentId={environmentId}
                   // The saved selection only seeds new threads; bound runs ignore it.
@@ -1017,7 +1015,7 @@ export function AutomationEditorDialog({
               </div>
 
               {draft.scheduleMode === "fixed" ? (
-                <div className="space-y-1.5">
+                <div className="space-y-2">
                   <div className="flex flex-wrap items-center gap-3">
                     <div className="flex items-center gap-2">
                       <Label htmlFor="scheduled-task-time">

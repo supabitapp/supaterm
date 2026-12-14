@@ -179,15 +179,15 @@ function PendingHandoffRequest(props: {
     <section
       data-v2-item-type={item.type}
       aria-label={m(TITLE)}
-      className="flex min-w-0 flex-col rounded-xl border border-border/60 bg-card p-1"
+      className="flex min-w-0 flex-col rounded-xl border border-border bg-card p-1"
     >
-      <div className="flex min-h-9 min-w-0 items-center gap-2 px-2.5 pb-1">
+      <div className="flex min-h-9 min-w-0 items-center gap-2 px-3 pb-1">
         <MonitorIcon aria-hidden className="size-4 shrink-0 text-icon-muted" />
         <h3 className="min-w-0 flex-1 text-sm font-medium text-foreground">
           <T>Move this thread to another machine?</T>
         </h3>
       </div>
-      <div className="flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-background px-2.5 pt-2 pb-2.5">
+      <div className="flex min-w-0 flex-col gap-3 rounded-lg border border-border bg-background px-3 pt-2 pb-3">
         <p className="min-w-0 px-1 text-xs text-muted-foreground">
           <T>
             It moves with its conversation and its code, uncommitted changes included. This copy

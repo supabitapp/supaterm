@@ -457,7 +457,7 @@ export function branchMismatchBannerItem(
     variant: "info",
     icon: <GitBranchIcon />,
     title: (
-      <span className="flex min-w-0 items-baseline gap-1.5">
+      <span className="flex min-w-0 items-baseline gap-2">
         <T>
           <span className="shrink-0 font-normal text-muted-foreground">Branch changed from</span>
           <Var>{branchTooltip}</Var>

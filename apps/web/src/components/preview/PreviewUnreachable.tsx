@@ -28,8 +28,8 @@ export function PreviewFileNotShown({
   const host = safeHost(url) ?? url;
   return (
     <div className="scrollbar-gutter-both relative flex h-full min-h-0 w-full overflow-y-auto bg-background">
-      <div className="mx-auto flex w-full max-w-xl flex-1 flex-col px-8 py-12 sm:py-16">
-        <ErrorIcon className="mb-6 size-12 text-muted-foreground/70" />
+      <div className="mx-auto flex w-full max-w-xl flex-1 flex-col px-8 py-12 sm:py-12">
+        <ErrorIcon className="mb-6 size-12 text-muted-foreground" />
         <h1 className="mb-3 text-2xl font-semibold leading-tight text-foreground">
           <T>This file can&rsquo;t be shown here</T>
         </h1>
@@ -67,8 +67,8 @@ export function PreviewUnreachable({ url, code, description, onReload, move }: P
 
   return (
     <div className="scrollbar-gutter-both relative flex h-full min-h-0 w-full overflow-y-auto bg-background">
-      <div className="mx-auto flex w-full max-w-xl flex-1 flex-col px-8 py-12 sm:py-16">
-        <ErrorIcon className="mb-6 size-12 text-muted-foreground/70" />
+      <div className="mx-auto flex w-full max-w-xl flex-1 flex-col px-8 py-12 sm:py-12">
+        <ErrorIcon className="mb-6 size-12 text-muted-foreground" />
         <h1 className="mb-3 text-2xl font-semibold leading-tight text-foreground">
           <T>This site can&rsquo;t be reached</T>
         </h1>
@@ -77,11 +77,11 @@ export function PreviewUnreachable({ url, code, description, onReload, move }: P
         </p>
 
         {showDetails ? (
-          <div className="mt-6 rounded-lg border border-border bg-muted/40 p-4 text-sm">
+          <div className="mt-6 rounded-lg border border-border bg-muted p-4 text-sm">
             <p className="mb-2 font-medium text-foreground">
               <T>Try:</T>
             </p>
-            <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
+            <ul className="list-disc space-y-1 pl-6 text-muted-foreground">
               <li>
                 <T>Checking your connection</T>
               </li>
@@ -100,7 +100,7 @@ export function PreviewUnreachable({ url, code, description, onReload, move }: P
           </div>
         ) : null}
 
-        <div className="mt-8 text-xs uppercase tracking-wide text-muted-foreground/70">
+        <div className="mt-8 text-xs uppercase tracking-wide text-muted-foreground">
           {errorLabel}
         </div>
 

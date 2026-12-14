@@ -382,7 +382,7 @@ function WhenExpressionNodeEditor({
       : [condition.identifier];
 
     return (
-      <div className="flex items-center gap-2 rounded-md border border-border/70 bg-background/60 px-2 py-2">
+      <div className="flex items-center gap-2 rounded-md border border-border bg-background/60 px-2 py-2">
         <Toggle
           pressed={condition.negated}
           onPressedChange={(pressed) => onChange(setConditionNegated(node, pressed))}
@@ -413,8 +413,8 @@ function WhenExpressionNodeEditor({
     return (
       <div
         className={cn(
-          "space-y-2 rounded-lg border border-border/70 bg-muted/20 p-2",
-          depth > 0 && "border-border/50 bg-background/50",
+          "space-y-2 rounded-lg border border-border bg-muted p-2",
+          depth > 0 && "border-border bg-background/50",
         )}
       >
         <div className="flex items-center gap-2">
@@ -437,8 +437,8 @@ function WhenExpressionNodeEditor({
           ) : null}
         </div>
         <div className="relative pl-4">
-          <span className="absolute top-0 bottom-0 left-1.5 w-px bg-border/70" aria-hidden />
-          <span className="absolute top-4 left-1.5 h-px w-2.5 bg-border/70" aria-hidden />
+          <span className="absolute top-0 bottom-0 left-1.5 w-px bg-border" aria-hidden />
+          <span className="absolute top-4 left-1.5 h-px w-2.5 bg-border" aria-hidden />
           <WhenExpressionNodeEditor
             node={node.node}
             variables={variables}
@@ -515,8 +515,8 @@ function WhenExpressionNodeEditor({
   return (
     <div
       className={cn(
-        "space-y-2 rounded-lg border border-border/60 bg-muted/10 p-2",
-        depth > 0 && "border-border/70 bg-background/55",
+        "space-y-2 rounded-lg border border-border bg-muted p-2",
+        depth > 0 && "border-border bg-background/55",
       )}
     >
       <div className="flex flex-wrap items-center gap-2">
@@ -555,14 +555,14 @@ function WhenExpressionNodeEditor({
             <span
               className={cn(
                 "absolute top-0 bottom-0 left-1.5 w-px",
-                depth === 0 ? "bg-border" : "bg-border/70",
+                depth === 0 ? "bg-border" : "bg-border",
               )}
               aria-hidden
             />
             <span
               className={cn(
                 "absolute top-4 left-1.5 h-px w-2.5",
-                depth === 0 ? "bg-border" : "bg-border/70",
+                depth === 0 ? "bg-border" : "bg-border",
               )}
               aria-hidden
             />
@@ -662,7 +662,7 @@ function WhenExpressionBuilder({
         </div>
       </div>
 
-      <div className="space-y-1.5">
+      <div className="space-y-2">
         <InputGroup>
           <InputGroupInput
             value={expressionDraft}
@@ -680,7 +680,7 @@ function WhenExpressionBuilder({
           ) : null}
         </InputGroup>
         {parseError ? (
-          <div className="flex items-center gap-1.5 text-2xs text-destructive">
+          <div className="flex items-center gap-2 text-xs text-destructive">
             <CircleXIcon className="size-3.5" />
             {parseError}
           </div>
@@ -891,7 +891,7 @@ function KeybindingKeyControl({
               ? gt({ context: "keyboard shortcut with no key assigned" })`Unassigned`
               : formatShortcutLabel(row.binding.shortcut),
           }}`}
-          className="-me-1.5 inline-flex min-h-10 min-w-10 max-w-full cursor-pointer items-center justify-end rounded-md border border-transparent px-1.5 outline-none transition-colors hover:border-border/70 hover:bg-accent focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/24 pointer-coarse:min-h-11"
+          className="-me-2 inline-flex min-h-10 min-w-10 max-w-full cursor-pointer items-center justify-end rounded-md border border-transparent px-2 outline-none transition-colors hover:border-border hover:bg-accent focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/24 pointer-coarse:min-h-11"
         >
           {row.isUnassigned ? (
             <span className="text-sm text-muted-foreground">
@@ -1103,7 +1103,7 @@ const KeybindingSettingsRow = memo(function KeybindingSettingsRow(props: Keybind
         )
       }
       control={
-        <div className="flex w-full min-w-0 flex-wrap items-center justify-end gap-1.5">
+        <div className="flex w-full min-w-0 flex-wrap items-center justify-end gap-2">
           <KeybindingConflictWarning labels={editor.conflictLabels} />
           <KeybindingHoverRowMenu
             row={row}
@@ -1355,7 +1355,7 @@ function NewKeybindingSettingsRow(props: NewKeybindingProps) {
 
   return (
     <SettingsRow
-      className="bg-muted/15"
+      className="bg-muted"
       title={gt`New keybinding`}
       description={
         <span className="flex items-center gap-0.5">
@@ -1416,11 +1416,11 @@ function KeybindingsGroups(props: KeybindingsGroupsProps) {
 function KeybindingsGroupsSkeleton() {
   return (
     <>
-      <div aria-hidden className="space-y-2.5">
+      <div aria-hidden className="space-y-3">
         <Skeleton shape="pill" className="h-3 w-24" />
         <Skeleton shape="card" className="h-96" />
       </div>
-      <div aria-hidden className="space-y-2.5">
+      <div aria-hidden className="space-y-3">
         <Skeleton shape="pill" className="h-3 w-24" />
         <Skeleton shape="card" className="h-72" />
       </div>

@@ -80,7 +80,7 @@ export function IssueFiltersMenu(props: {
           <T>Filters</T>
         </span>
         {count > 0 ? (
-          <span className="rounded-full bg-muted px-1.5 text-xs text-muted-foreground tabular-nums">
+          <span className="rounded-full bg-muted px-2 text-xs text-muted-foreground tabular-nums">
             {count}
           </span>
         ) : null}

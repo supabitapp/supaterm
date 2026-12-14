@@ -118,7 +118,7 @@ function FileExplorerPanel({
         <div
           className={cn(
             "flex min-h-0 min-w-0 flex-1 bg-background",
-            resizable && "border-l border-border/60",
+            resizable && "border-l border-border",
           )}
         >
           {children}

@@ -153,7 +153,7 @@ export function PullRequestLinkPreview({
               fallback
             ) : (
               <div className="min-w-0">
-                <div className="flex min-w-0 items-center gap-1.5 text-2xs text-muted-foreground">
+                <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
                   <span className="min-w-0 truncate">{card.repository}</span>
                   <span className="shrink-0">#{card.number}</span>
                   <span aria-hidden>·</span>
@@ -177,7 +177,7 @@ export function PullRequestLinkPreview({
                   </p>
                 )}
                 {card.author === undefined || subject !== null ? null : (
-                  <div className="mt-2 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+                  <div className="mt-2 flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
                     <PullRequestActorAvatar actor={card.author} className="size-4" />
                     <span className="min-w-0 truncate">{authorLabel}</span>
                     {createdAt === null ? null : (
@@ -218,7 +218,7 @@ function LinkedComment({
   );
   return (
     <div className="mt-2 min-w-0">
-      <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+      <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
         <PullRequestActorAvatar actor={subject.author} className="size-4" />
         {outcome === null ? (
           <T>
@@ -238,7 +238,7 @@ function LinkedComment({
       {subject.excerpt === null ? null : (
         <p
           dir={subject.direction}
-          className="mt-1.5 line-clamp-4 text-xs leading-relaxed text-foreground text-pretty"
+          className="mt-2 line-clamp-4 text-xs leading-relaxed text-foreground text-pretty"
         >
           {subject.excerpt}
         </p>
@@ -261,7 +261,7 @@ function LinkedCommit({
       >
         {commit.messageHeadline}
       </p>
-      <div className="mt-1.5 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+      <div className="mt-2 flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
         <code className="shrink-0 font-mono">{commit.oid.slice(0, 7)}</code>
         {author === undefined ? null : (
           <>

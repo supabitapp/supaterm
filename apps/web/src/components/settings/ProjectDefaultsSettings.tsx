@@ -166,7 +166,7 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
       }
       control={
         selection ? (
-          <div className="flex min-w-0 flex-wrap items-center justify-end gap-1.5">
+          <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
             <ProviderModelPicker
               environmentId={representative?.environmentId ?? null}
               activeInstanceId={selection.instanceId}
@@ -278,7 +278,7 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
       }
       control={
         fallbackSelection ? (
-          <div className="flex min-w-0 flex-wrap items-center justify-end gap-1.5">
+          <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
             <ProviderModelPicker
               environmentId={representative?.environmentId ?? null}
               activeInstanceId={fallbackSelection.instanceId}
@@ -411,7 +411,7 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
                         className="min-w-64"
                       >
                         <div className="grid gap-0.5">
-                          <span className="inline-flex items-center gap-1.5 font-medium">
+                          <span className="inline-flex items-center gap-2 font-medium">
                             <Icon className="size-3.5 shrink-0 text-muted-foreground" />
                             {messages(option.label)}
                           </span>

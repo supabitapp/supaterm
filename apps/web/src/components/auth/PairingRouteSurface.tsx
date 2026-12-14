@@ -139,7 +139,7 @@ export function PairingRouteSurface({
         </div>
       </form>
 
-      <div className="mt-6 rounded-lg border border-border/70 bg-background/55 px-3 py-3 text-xs leading-relaxed text-muted-foreground">
+      <div className="mt-6 rounded-lg border border-border bg-background/55 px-3 py-3 text-xs leading-relaxed text-muted-foreground">
         {describeSupportedMethods(auth.bootstrapMethods, messages)}
       </div>
     </StandalonePage>
@@ -245,10 +245,10 @@ export function HostedPairingRouteSurface() {
       />
 
       {request ? (
-        <div className="mt-5 rounded-lg border border-border/70 bg-background/55 px-3 py-3 text-xs leading-relaxed text-muted-foreground">
+        <div className="mt-6 rounded-lg border border-border bg-background/55 px-3 py-3 text-xs leading-relaxed text-muted-foreground">
           <T>
             Host:{" "}
-            <span className="font-mono text-foreground/80">
+            <span className="font-mono text-foreground">
               <Var>{origin ?? request.host}</Var>
             </span>
           </T>
@@ -278,7 +278,7 @@ export function HostedPairingRouteSurface() {
       ) : null}
 
       {status === "error" ? (
-        <Alert variant="error" className="mt-5">
+        <Alert variant="error" className="mt-6">
           <AlertDescription>
             <T>
               Verify the backend is reachable from this browser, supports CORS for hosted clients,

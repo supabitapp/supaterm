@@ -50,7 +50,7 @@ export function IssueDetailGhost({ seed }: { seed?: IssueListEntry | null }) {
             </Button>
           </PullRequestDetailTitleRow>
           {/* Leaves room for the edit button, so the title wraps the same once loaded. */}
-          <h2 className="pr-7 text-base font-semibold leading-snug">{seed.title}</h2>
+          <h2 className="pr-8 text-base font-semibold leading-snug">{seed.title}</h2>
           <PullRequestMetaLine className="text-xs text-muted-foreground">
             <PullRequestActorLabel actor={seed.author} />
             <span>
@@ -67,7 +67,7 @@ export function IssueDetailGhost({ seed }: { seed?: IssueListEntry | null }) {
             ) : null}
           </PullRequestMetaLine>
           {/* Both rows hold the height of the picker button the loaded panel puts in them. */}
-          <div className="flex min-h-6 flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+          <div className="flex min-h-6 flex-wrap items-center gap-2 text-xs text-muted-foreground">
             <span className="shrink-0">
               <T>Labels</T>
             </span>
@@ -80,7 +80,7 @@ export function IssueDetailGhost({ seed }: { seed?: IssueListEntry | null }) {
               <PullRequestLabelChip key={label.name} label={label} />
             ))}
           </div>
-          <div className="flex min-h-6 flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+          <div className="flex min-h-6 flex-wrap items-center gap-2 text-xs text-muted-foreground">
             <span className="shrink-0">
               <T>Assignees</T>
             </span>
@@ -107,7 +107,7 @@ export function IssueDetailGhost({ seed }: { seed?: IssueListEntry | null }) {
         </>
       )}
       <div className={cn("flex flex-col gap-4", seed && "motion-safe:animate-skeleton")}>
-        <div className="flex flex-col gap-2.5 rounded-lg border border-border/60 p-3">
+        <div className="flex flex-col gap-3 rounded-lg border border-border p-3">
           <GhostBar className="w-20" />
           <GhostBar className="h-3.5 w-full" />
           <GhostBar className="h-3.5 w-5/6" />
@@ -118,7 +118,7 @@ export function IssueDetailGhost({ seed }: { seed?: IssueListEntry | null }) {
         {[0, 1].map((row) => (
           <div key={row} className="flex items-start gap-2">
             <GhostBar className="size-5 shrink-0 rounded-full" />
-            <div className="flex-1 space-y-1.5">
+            <div className="flex-1 space-y-2">
               <GhostBar className="w-1/3" />
               <GhostBar className="w-full" />
               <GhostBar className="w-3/4" />

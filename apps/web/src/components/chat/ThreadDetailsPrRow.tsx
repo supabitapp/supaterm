@@ -381,7 +381,7 @@ export function ThreadDetailsPrRow({
           className: "max-w-80 text-left whitespace-normal",
           label: (
             <div className="flex min-w-0 max-w-80 flex-col gap-2 px-1 py-2">
-              <div className="flex min-w-0 items-baseline gap-1.5 text-xs leading-none">
+              <div className="flex min-w-0 items-baseline gap-2 text-xs leading-none">
                 <span
                   className="min-w-0 truncate font-medium text-foreground"
                   dir={textDirection(detail.title)}
@@ -390,19 +390,19 @@ export function ThreadDetailsPrRow({
                 </span>
                 <span className="shrink-0 text-muted-foreground">#{detail.number}</span>
               </div>
-              <div className="grid gap-1.5 pl-0.5 text-xs text-muted-foreground">
+              <div className="grid gap-2 pl-0.5 text-xs text-muted-foreground">
                 <div className="flex min-w-0 items-center gap-2">
                   <statePresentation.Icon
                     aria-hidden
                     className={cn("size-3 shrink-0", statePresentation.toneClassName)}
                   />
-                  <div className="min-w-0 truncate text-foreground/75">
+                  <div className="min-w-0 truncate text-muted-foreground">
                     {statePresentation.label}
                   </div>
                 </div>
                 <div className="flex min-w-0 items-center gap-2">
                   <GitBranchIcon className="size-3 shrink-0 text-muted-foreground" />
-                  <div className="min-w-0 truncate text-foreground/75">
+                  <div className="min-w-0 truncate text-muted-foreground">
                     {detail.baseBranch} ← {detail.headBranch}
                   </div>
                 </div>
@@ -417,7 +417,7 @@ export function ThreadDetailsPrRow({
                             : "success"
                       }
                     />
-                    <div className="min-w-0 truncate text-foreground/75">
+                    <div className="min-w-0 truncate text-muted-foreground">
                       {describePullRequestChecks(detail.checks, messages)}
                     </div>
                   </div>
@@ -425,7 +425,9 @@ export function ThreadDetailsPrRow({
                 {autoMergeArmed ? (
                   <div className="flex min-w-0 items-center gap-2">
                     <PullRequestGlyph.merged aria-hidden className="size-3 shrink-0 text-info" />
-                    <div className="min-w-0 truncate text-foreground/75">{armedAutoMergeLabel}</div>
+                    <div className="min-w-0 truncate text-muted-foreground">
+                      {armedAutoMergeLabel}
+                    </div>
                   </div>
                 ) : null}
                 {detail.isDraft && conflicting ? (
@@ -440,7 +442,7 @@ export function ThreadDetailsPrRow({
                 ) : null}
                 <div className="flex min-w-0 items-center gap-2">
                   <DiffIcon className="size-3 shrink-0 text-muted-foreground" />
-                  <div className="min-w-0 flex items-baseline gap-1 truncate text-foreground/75">
+                  <div className="min-w-0 flex items-baseline gap-1 truncate text-muted-foreground">
                     {gt`${plural({ count: detail.changedFiles }, { one: part`${{ formatted: detail.changedFiles.toLocaleString() }} file`, other: part`${{ formatted: detail.changedFiles.toLocaleString() }} files` })}`}
                     <PullRequestDiffStat
                       additions={detail.additions}
@@ -452,7 +454,7 @@ export function ThreadDetailsPrRow({
                   <PullRequestChangeBreakdownRows
                     environmentId={environmentId}
                     reference={reference}
-                    className="pl-5 text-foreground/75"
+                    className="pl-6 text-muted-foreground"
                   />
                 ) : null}
               </div>

@@ -213,7 +213,7 @@ function PullRequestRowImpl({
         "flex items-center rounded-md [content-visibility:auto] [contain-intrinsic-block-size:56.5px]",
         selected
           ? "bg-accent forced-colors:outline-2 forced-colors:outline-solid forced-colors:-outline-offset-2"
-          : "hover:bg-accent/60",
+          : "hover:bg-muted",
       )}
     >
       <button
@@ -293,7 +293,7 @@ function PullRequestRowImpl({
               {matchedElsewhere ? (
                 <SharedTooltipTrigger
                   render={
-                    <span className="flex min-w-6 items-center gap-1 overflow-hidden rounded-full border border-border/60 px-1 text-3xs" />
+                    <span className="flex min-w-6 items-center gap-1 overflow-hidden rounded-full border border-border px-1 text-xs" />
                   }
                   label={
                     <>

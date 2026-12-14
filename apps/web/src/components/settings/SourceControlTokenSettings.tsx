@@ -100,11 +100,11 @@ export function SourceControlTokenSettings({
         <p className="max-w-2xl text-xs leading-relaxed text-muted-foreground">
           <T>
             A token saved here is used before{" "}
-            <code className="rounded bg-muted px-1 py-px text-2xs">
+            <code className="rounded bg-muted px-1 py-px text-xs">
               <Var>{credentials.tokenEnvVar}</Var>
             </code>{" "}
             and the{" "}
-            <code className="rounded bg-muted px-1 py-px text-2xs">
+            <code className="rounded bg-muted px-1 py-px text-xs">
               <Var>{credentials.cliName}</Var>
             </code>{" "}
             login, so <Var>{definition.label}</Var> works without the{" "}
@@ -126,7 +126,7 @@ export function SourceControlTokenSettings({
           ) : null}
         </p>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-[12rem_minmax(0,1fr)]">
-          <div className="grid grid-cols-1 gap-1.5">
+          <div className="grid grid-cols-1 gap-2">
             <Label htmlFor={`${definition.kind}-token-host-${environmentId}`}>
               <T>Host</T>
             </Label>
@@ -139,7 +139,7 @@ export function SourceControlTokenSettings({
               onChange={(event) => setHost(event.target.value)}
             />
           </div>
-          <div className="grid grid-cols-1 gap-1.5">
+          <div className="grid grid-cols-1 gap-2">
             <Label htmlFor={`${definition.kind}-token-${environmentId}`}>
               <T>Token</T>
             </Label>

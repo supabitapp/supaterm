@@ -27,7 +27,7 @@ export function ThreadContextDragGhost() {
         ) : null}
       </span>
       {ghost.count > 1 ? (
-        <span className="shrink-0 rounded-full bg-muted px-1.5 text-xs text-secondary-label">
+        <span className="shrink-0 rounded-full bg-muted px-2 text-xs text-secondary-label">
           +{ghost.count - 1}
         </span>
       ) : null}

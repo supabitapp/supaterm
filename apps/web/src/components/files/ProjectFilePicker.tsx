@@ -73,7 +73,7 @@ function EmptyProjectFilePicker() {
       testId="project-file-picker"
       value=""
     >
-      <div className="py-10 text-center text-sm text-muted-foreground">
+      <div className="py-12 text-center text-sm text-muted-foreground">
         <T>Open a project to search its files.</T>
       </div>
     </CommandPaletteContent>

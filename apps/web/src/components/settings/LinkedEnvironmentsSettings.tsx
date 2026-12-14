@@ -176,7 +176,7 @@ function LinkedEnvironmentsTable({ children }: { readonly children: ReactNode })
         <T>Agents on the left can work on the machine on the right.</T>
       </p>
       <div className="grid grid-cols-[minmax(0,1fr)_auto] @2xl/links:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_minmax(0,0.8fr)_minmax(0,0.8fr)_auto]">
-        <div className="col-span-full hidden grid-cols-subgrid items-center gap-x-3 border-b border-border/50 px-4 py-2 text-xs font-medium text-muted-foreground @2xl/links:grid">
+        <div className="col-span-full hidden grid-cols-subgrid items-center gap-x-3 border-b border-border px-4 py-2 text-xs font-medium text-muted-foreground @2xl/links:grid">
           <span>
             <T>Agents on</T>
           </span>
@@ -187,9 +187,7 @@ function LinkedEnvironmentsTable({ children }: { readonly children: ReactNode })
           <span>{gt({ context: "access level" })`Access`}</span>
           <span>{gt({ context: "state of a link between two machines" })`Status`}</span>
         </div>
-        <ul className="col-span-full grid grid-cols-subgrid divide-y divide-border/50">
-          {children}
-        </ul>
+        <ul className="col-span-full grid grid-cols-subgrid divide-y divide-border">{children}</ul>
       </div>
     </div>
   );
@@ -215,8 +213,8 @@ function LinkedEnvironmentRow({
   });
   const attention = linkNeedsAttention(health);
   return (
-    <li className="col-span-full grid grid-cols-subgrid items-center gap-x-3 gap-y-1 px-3 py-3 text-xs @2xl/links:px-4 @2xl/links:py-2.5">
-      <h3 className="flex min-w-0 items-center gap-1.5 text-sm font-medium wrap-anywhere @2xl/links:col-span-3 @2xl/links:grid @2xl/links:grid-cols-subgrid @2xl/links:gap-x-3">
+    <li className="col-span-full grid grid-cols-subgrid items-center gap-x-3 gap-y-1 px-3 py-3 text-xs @2xl/links:px-4 @2xl/links:py-3">
+      <h3 className="flex min-w-0 items-center gap-2 text-sm font-medium wrap-anywhere @2xl/links:col-span-3 @2xl/links:grid @2xl/links:grid-cols-subgrid @2xl/links:gap-x-3">
         <span dir={textDirection(source.label)}>{source.label}</span>
         <ArrowRightIcon
           role="img"
@@ -228,7 +226,7 @@ function LinkedEnvironmentRow({
       <div className="col-start-1 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground @2xl/links:col-span-2 @2xl/links:col-start-4 @2xl/links:grid @2xl/links:grid-cols-subgrid">
         <span>{messages(accessConfig[link.access].label)}</span>
         <span
-          className={cn("flex items-center gap-1.5 wrap-anywhere", attention && healthTone(health))}
+          className={cn("flex items-center gap-2 wrap-anywhere", attention && healthTone(health))}
         >
           <HealthGlyph health={health} />
           {healthLabel(health, gt)}
@@ -684,7 +682,7 @@ export function LinkEnvironmentDialog({
               </p>
             ) : null}
             {needsAddress && through === null ? (
-              <label className="block space-y-1.5">
+              <label className="block space-y-2">
                 <span className="block text-xs font-medium text-foreground">
                   <T>Address</T>
                 </span>
@@ -722,7 +720,7 @@ export function LinkEnvironmentDialog({
                 onUseCode={() => setManualFor(targetKey)}
               />
             ) : (
-              <label className="block space-y-1.5">
+              <label className="block space-y-2">
                 <span className="block text-xs font-medium text-foreground">
                   <T>Pairing code</T>
                 </span>
@@ -758,7 +756,7 @@ export function LinkEnvironmentDialog({
             )}
             <LinkAccessPicker value={access} onChange={setAccess} disabled={busy} />
             {machine === null || source === null ? null : backOffer.kind === "offered" ? (
-              <label className="flex cursor-pointer items-start gap-2.5 text-sm has-data-disabled:cursor-default">
+              <label className="flex cursor-pointer items-start gap-3 text-sm has-data-disabled:cursor-default">
                 <Checkbox
                   checked={alsoLinkBack}
                   disabled={busy}

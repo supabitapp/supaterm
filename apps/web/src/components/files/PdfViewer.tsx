@@ -692,7 +692,7 @@ export default function PdfViewer(props: {
       }}
     >
       {ready ? (
-        <div className="flex min-h-10 shrink-0 flex-wrap items-center gap-y-1 border-b border-border/60 px-1 py-1 text-xs">
+        <div className="flex min-h-10 shrink-0 flex-wrap items-center gap-y-1 border-b border-border px-1 py-1 text-xs">
           <span className="mr-auto px-1 whitespace-nowrap tabular-nums" aria-live="polite">
             {gt`${plural(
               { count: pdf.numPages },
@@ -821,7 +821,7 @@ export default function PdfViewer(props: {
           aria-keyshortcuts="Space Shift+Space"
           data-workspace-focus-default
           className={cn(
-            "relative min-h-0 min-w-0 w-full flex-1 overflow-auto scrollbar-gutter-stable bg-muted/40",
+            "relative min-h-0 min-w-0 w-full flex-1 overflow-auto scrollbar-gutter-stable bg-muted",
             !ready && "flex flex-col",
           )}
           onScroll={(event) => {

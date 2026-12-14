@@ -109,7 +109,7 @@ function RenameEnvironmentForm({
         </DialogTitle>
       </DialogHeader>
       <DialogPanel>
-        <div className="grid gap-1.5">
+        <div className="grid gap-2">
           <Label htmlFor="environment-label">
             <T>Name</T>
           </Label>

@@ -599,7 +599,7 @@ function QueuedMessage(props: {
   return (
     <div className="flex min-h-0 flex-col items-end gap-1">
       {attribution === "supaterm" ? (
-        <p className="me-1 text-2xs text-muted-foreground/70">
+        <p className="me-1 text-xs text-muted-foreground">
           <T>Sent by Supaterm</T>
         </p>
       ) : null}
@@ -608,8 +608,8 @@ function QueuedMessage(props: {
         className={cn(
           "flex min-w-0 max-w-[80%] flex-col rounded-2xl border border-dashed text-sm transition-colors duration-150 ease-out motion-reduce:transition-none",
           props.isEditing
-            ? "border-primary/60 text-foreground"
-            : "border-muted-foreground/40 text-muted-foreground",
+            ? "border-primary text-foreground"
+            : "border-border text-muted-foreground",
           fold === null && "px-3 py-2",
           fold !== null && expanded && "w-full",
         )}
@@ -639,7 +639,7 @@ function QueuedMessage(props: {
                     type="button"
                     aria-label={gt`Preview ${{ name: thumbnail.name }}`}
                     disabled={!thumbnail.previewUrl}
-                    className="size-8 overflow-hidden rounded-md border border-border/70 bg-background enabled:cursor-zoom-in"
+                    className="size-8 overflow-hidden rounded-md border border-border bg-background enabled:cursor-zoom-in"
                     onPointerDown={(event) => event.preventDefault()}
                     onClick={() => {
                       const preview = buildExpandedImagePreview(props.thumbnails, thumbnail.id);
@@ -653,7 +653,7 @@ function QueuedMessage(props: {
                         className="size-full object-cover"
                       />
                     ) : (
-                      <span aria-label={thumbnail.name} className="block size-full bg-muted/60" />
+                      <span aria-label={thumbnail.name} className="block size-full bg-muted" />
                     )}
                   </button>
                 ))}

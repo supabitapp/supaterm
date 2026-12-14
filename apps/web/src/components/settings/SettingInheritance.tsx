@@ -360,7 +360,7 @@ export function SettingInheritance({
         />
       </SharedTooltipTrigger>
       <PopoverPopup align="start" width="md" padding="none">
-        <div className="divide-y divide-border/60">
+        <div className="divide-y divide-border">
           {groups.map((members) => {
             const first = members[0];
             if (!first) return null;
@@ -372,7 +372,7 @@ export function SettingInheritance({
                     key={layer.key}
                     className={cn(
                       "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 rounded-md px-2 py-1",
-                      layer.effective && "bg-foreground/[0.06]",
+                      layer.effective && "bg-muted",
                     )}
                   >
                     <span
@@ -385,12 +385,12 @@ export function SettingInheritance({
                     </span>
                     <span
                       className={cn(
-                        "flex items-center gap-1.5 tabular-nums",
+                        "flex items-center gap-2 tabular-nums",
                         layer.effective
                           ? "text-foreground"
                           : layer.set
                             ? "text-muted-foreground"
-                            : "text-muted-foreground/60",
+                            : "text-muted-foreground",
                       )}
                     >
                       <span className="max-w-32 truncate">{layer.value}</span>
@@ -405,9 +405,9 @@ export function SettingInheritance({
               </ol>
             );
             return (
-              <section key={id} className="px-3 py-2.5">
+              <section key={id} className="px-3 py-3">
                 {!hasMultipleEnvironments ? (
-                  <h4 className="flex items-center gap-1.5 pb-1.5 text-xs font-medium text-muted-foreground">
+                  <h4 className="flex items-center gap-2 pb-2 text-xs font-medium text-muted-foreground">
                     <EnvironmentMachineIcon
                       aria-hidden
                       kind={machine}
@@ -460,14 +460,14 @@ export function SettingInheritance({
                       </span>
                     </CollapsibleTrigger>
                     <CollapsiblePanel>
-                      <div className="pt-1.5">{chain}</div>
+                      <div className="pt-2">{chain}</div>
                     </CollapsiblePanel>
                   </Collapsible>
                 ) : (
                   <>
                     {chain}
                     {hasMultipleEnvironments ? (
-                      <p className="px-2 pt-1.5 text-xs text-muted-foreground">
+                      <p className="px-2 pt-2 text-xs text-muted-foreground">
                         <T>Same on all machines</T>
                       </p>
                     ) : null}
@@ -544,7 +544,7 @@ export function SettingInheritance({
                     </ul>
                   );
                   return (
-                    <div className="mt-2 border-t border-border/60 pt-2">
+                    <div className="mt-2 border-t border-border pt-2">
                       {foldOverrides ? (
                         <Collapsible>
                           {header}

@@ -421,8 +421,8 @@ export function WorkingTimelineRow({ row }: { row?: Extract<TimelineRow, { kind:
   if (!label && !backgroundWorktreeSetup) return null;
   return (
     <TimelineRowExit exiting={worktreeSetupLabel === "exiting"}>
-      <div className="pb-1.5">
-        <div className="border-b border-border/60 pb-2 pt-1">
+      <div className="pb-2">
+        <div className="border-b border-border pb-2 pt-1">
           <div
             className={cn(
               "flex min-w-0 gap-2 text-sm leading-relaxed text-muted-foreground",
@@ -497,7 +497,7 @@ function CompactingLabel({ startedAt }: { startedAt: string | null }) {
   const m = useMessages();
   const startedAtMs = startedAt === null ? Number.NaN : Date.parse(startedAt);
   return (
-    <span className="inline-flex items-center gap-1.5">
+    <span className="inline-flex items-center gap-2">
       <ShrinkIcon aria-hidden="true" className="size-3" />
       {Number.isFinite(startedAtMs) ? (
         <span>

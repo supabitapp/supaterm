@@ -19,12 +19,12 @@ export function PageEmptyState({
   return (
     <div
       className={cn(
-        "mx-auto flex w-full max-w-150 flex-col items-center gap-7 text-center [&_[data-slot=empty-media]]:mb-0",
+        "mx-auto flex w-full max-w-150 flex-col items-center gap-8 text-center [&_[data-slot=empty-media]]:mb-0",
         className,
       )}
     >
       <EmptyMedia variant="icon">{icon}</EmptyMedia>
-      <div className="flex max-w-120 flex-col gap-1.5">
+      <div className="flex max-w-120 flex-col gap-2">
         <h2 className="text-sm font-semibold text-foreground">{title}</h2>
         <p className="text-balance text-sm text-muted-foreground">{description}</p>
       </div>
@@ -73,7 +73,7 @@ export function PageEmptyTile({
   children?: ReactNode;
 }) {
   return (
-    <div className="flex min-w-0 flex-col gap-1 rounded-xl border border-border/60 bg-card/40 p-3 shadow-xs/5">
+    <div className="flex min-w-0 flex-col gap-1 rounded-xl border border-border bg-card/40 p-3 shadow-xs/5">
       {aside ? (
         <span className="mb-1 flex flex-wrap items-center justify-between gap-2 text-muted-foreground [&>svg]:size-3.5 [&>svg]:shrink-0">
           {icon}

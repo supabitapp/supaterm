@@ -129,7 +129,7 @@ export function SidebarUpdateReleaseNotes({
                     </T>
                   )}
                 </h3>
-                <ul className="mt-2 space-y-1.5 pl-4 text-xs leading-5 text-popover-foreground/90">
+                <ul className="mt-2 space-y-2 pl-4 text-xs leading-5 text-popover-foreground/90">
                   {keyReleaseNoteItems(releaseNote.items).map(({ item, key }) => (
                     <li className="list-disc break-words" key={key}>
                       {item}

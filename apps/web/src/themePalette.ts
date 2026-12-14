@@ -1,4 +1,5 @@
 import { setAppliedThemeSyntax } from "./themeSyntax";
+import { STANDARD_DARK_THEME_COLORS, STANDARD_LIGHT_THEME_COLORS } from "./standardThemeColors";
 import { pipe } from "effect/Function";
 import type { EnvironmentTheme } from "@supaterm/contracts";
 import { THEME_CSS_MAX_LENGTH } from "@supaterm/contracts/themeLimits";
@@ -10,8 +11,6 @@ import "culori/css";
 import { converter, parse } from "culori/fn";
 import {
   BUILT_IN_THEMES,
-  SUPATERM_LIGHT_THEME_COLORS,
-  SUPATERM_DARK_THEME_COLORS,
   RESERVED_THEME_IDS,
   THEME_COLOR_ROLES,
   type ThemeAppearance,
@@ -466,9 +465,9 @@ export function subscribeToCustomThemes(listener: () => void): () => void {
  */
 export function getStandardThemeColors(appearance: ThemeAppearance): ThemeColors {
   if (appearance === "dark") {
-    return (standardDarkThemeColors ??= decodeThemeColors(SUPATERM_DARK_THEME_COLORS));
+    return (standardDarkThemeColors ??= decodeThemeColors(STANDARD_DARK_THEME_COLORS));
   }
-  return (standardLightThemeColors ??= decodeThemeColors(SUPATERM_LIGHT_THEME_COLORS));
+  return (standardLightThemeColors ??= decodeThemeColors(STANDARD_LIGHT_THEME_COLORS));
 }
 
 type ThemeRgbColor = {
