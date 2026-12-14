@@ -1,6 +1,12 @@
 import { openCommandPalette } from "../commandPaletteBus";
 import type { ThreadRouteTarget } from "../threadRoutes";
-import { canSplitPane, findPaneByTarget, type PaneEdge, paneTargetKey } from "./layout";
+import {
+  canSplitPane,
+  findPaneByTarget,
+  type PaneEdge,
+  type PaneSplitEdge,
+  paneTargetKey,
+} from "./layout";
 import { workspaceSize } from "./paneDrop";
 import { focusPaneComposer } from "./paneScope";
 import { useChatPaneStore } from "./store";
@@ -61,10 +67,21 @@ export function isChatPaneWorkspaceMounted(): boolean {
   return mountedWorkspaces > 0;
 }
 
-/** Arms the next opened thread to land beside the focused pane, then lets the user pick it. */
-export function openThreadPickerBeside(edge: PaneEdge) {
-  useChatPaneStore.getState().requestOpenToSide(edge);
-  openCommandPalette();
+export function canSplitFocusedPane(edge: PaneSplitEdge): boolean {
+  const layout = useChatPaneStore.getState().layout;
+  const workspace = workspaceSize();
+  return (
+    layout !== null &&
+    workspace !== null &&
+    canSplitPane(layout, layout.focusedPaneId, edge, workspace)
+  );
+}
+
+/** Lets the user pick the thread for a new pane beside the focused one; false without room for it. */
+export function openThreadPickerBeside(edge: PaneSplitEdge): boolean {
+  if (!canSplitFocusedPane(edge)) return false;
+  openCommandPalette({ openBeside: edge });
+  return true;
 }
 
 /** A keyboard switch moves typing into the newly focused pane, as a click would. */

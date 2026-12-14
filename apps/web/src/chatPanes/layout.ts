@@ -10,6 +10,8 @@ const CHAT_PANE_MIN_HEIGHT = 320;
 
 export type PaneAxis = "column" | "row";
 export type PaneEdge = "left" | "right" | "top" | "bottom";
+/** The sides the split commands open a pane toward; a drag can also land on the other two. */
+export type PaneSplitEdge = Extract<PaneEdge, "right" | "bottom">;
 
 export interface PaneTrack {
   readonly id: string;

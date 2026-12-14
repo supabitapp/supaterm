@@ -1,5 +1,6 @@
 import type { EnvironmentId, PullRequestLinkedThreadsResult } from "@supaterm/contracts";
 
+import type { PaneSplitEdge } from "./chatPanes/layout";
 import type { DraftId } from "./composerDraftStore";
 import {
   dispatchCommandPalette,
@@ -15,6 +16,8 @@ export interface CommandPaletteLinkedThreads {
 
 export interface CommandPaletteOpenDetail {
   readonly open?: "add-project" | "new-thread-in";
+  /** Opens as the picker for a thread to show on that side of the focused pane. */
+  readonly openBeside?: PaneSplitEdge;
   /** With add-project: the draft the new project is picked for. */
   readonly draftId?: DraftId | null;
   readonly query?: string;
@@ -26,7 +29,9 @@ export function openCommandPalette(detail: CommandPaletteOpenDetail = {}): void 
   // store, it would pop a stale palette once the app shell mounts.
   if (!isCommandPaletteMounted()) return;
   if (focusedThreadPopout()) void window.desktopBridge?.revealWindow();
-  if (detail.open === "new-thread-in") {
+  if (detail.openBeside !== undefined) {
+    dispatchCommandPalette({ _tag: "OpenBeside", edge: detail.openBeside });
+  } else if (detail.open === "new-thread-in") {
     dispatchCommandPalette({ _tag: "OpenNewThreadIn" });
   } else if (detail.open === "add-project") {
     dispatchCommandPalette({
