@@ -6,14 +6,23 @@ The gateway sees the device token, installation, sender authorization, IP addres
 
 ## Deploy a gateway
 
-`push-deploy.yml` deploys staging and then production from `main` whenever a push touches `apps/web/cloudflare/push/`. Run it by hand from `main` to redeploy. Re-running an older run republishes that run's commit. A gateway change goes live on merge, before any host or app release that depends on it, so it has to keep serving builds that already shipped.
+`push-deploy.yml` deploys staging and then production from `main` whenever a push touches `apps/web/cloudflare/push/`. Run it by hand from `main` to redeploy. Re-running an older run republishes that run's commit. A gateway change goes live on merge and has to keep serving builds that already shipped. Confirm its deploy run succeeded before releasing a host or app build that depends on it.
 
 | Target     | Wrangler environment | Worker                  | iOS bundle ID and Android package |
 | ---------- | -------------------- | ----------------------- | --------------------------------- |
 | Staging    | `--env ""`           | `supaterm-push-staging` | `com.supaterm.mobile.preview`     |
 | Production | `--env production`   | `supaterm-push`         | `com.supaterm.mobile`             |
 
-To deploy outside CI, use an authenticated Wrangler session with access to the Supaterm account and select the target explicitly:
+To deploy outside CI, use an authenticated Wrangler session with access to the Supaterm account from the repository root. Select the target explicitly for both deploys and secret changes. For staging, run
+
+```sh
+config=apps/web/cloudflare/push/wrangler.json
+vp dlx wrangler@4.147.0 deploy --config "$config" --env ""
+curl -i https://push-staging.supaterm.com/health
+curl -i https://supaterm-push-staging.pino.workers.dev/health
+```
+
+For production, run
 
 ```sh
 config=apps/web/cloudflare/push/wrangler.json
