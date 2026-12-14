@@ -51,7 +51,6 @@ export type ApprovalAccess =
   | { readonly _tag: "pick" }
   | { readonly _tag: "needs-code" };
 
-/** A level-bound code names its own level, and a signed-out page has nothing to pick for until a code arrives. */
 export function approvalAccess(
   code: string,
   details: Pick<AuthMcpApprovalDetails, "oneClickAccess">,
