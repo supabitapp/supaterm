@@ -4,6 +4,7 @@
   "compatibility_date": "2026-10-01",
   "workers_dev": true,
   "preview_urls": false,
+  "observability": { "enabled": true },
   "name": "supaterm-push-staging",
   "routes": [{ "pattern": "push-staging.supaterm.com", "custom_domain": true }],
   "main": "index.ts",
