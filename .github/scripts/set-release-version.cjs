@@ -21,9 +21,17 @@ function setReleaseVersion(source, version) {
 }
 
 if (require.main === module) {
+  const version = process.argv[2] ?? "";
+  if (/^\d+\.\d+\.\d+$/.test(version)) {
+    const config = "apps/mobile/app.config.ts";
+    const source = fs.readFileSync(config, "utf8");
+    const line = /^  version: "[^"]+",$/gm;
+    if (source.match(line)?.length !== 1) throw new Error("Expected one Expo app version.");
+    fs.writeFileSync(config, source.replace(line, `  version: "${version}",`));
+  }
   for (const file of RELEASE_PACKAGE_FILES) {
     const source = fs.readFileSync(file, "utf8");
-    const next = setReleaseVersion(source, process.argv[2] ?? "");
+    const next = setReleaseVersion(source, version);
     if (next !== source) fs.writeFileSync(file, next);
   }
 }

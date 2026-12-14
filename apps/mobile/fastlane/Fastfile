@@ -29,7 +29,86 @@ def attach_review_information(version)
   detail.upload_attachment(path: required_store_env("MOBILE_REVIEW_QR_PATH"))
 end
 
+def verify_submission_item(submission, version)
+  items = Spaceship::ConnectAPI::ReviewSubmissionItem.all(
+    review_submission_id: submission.id, includes: "appStoreVersion"
+  )
+  unless items.length == 1 && items.first.app_store_version&.id == version.id
+    UI.user_error!("The iOS submission contains other review items or a different version")
+  end
+end
+
+def manage_ios_version(allowed:, completed:)
+  version = required_store_env("MOBILE_VERSION")
+  number = required_store_env("MOBILE_BUILD_NUMBER")
+  UI.user_error!("Invalid iOS version or build number") unless
+    version.match?(/\A\d+\.\d+\.\d+\z/) && number.match?(/\A\d+(\.\d+){0,2}\z/)
+  store_api_key
+  app = Spaceship::ConnectAPI::App.find("com.supaterm.mobile")
+  UI.user_error!("Supaterm was not found in App Store Connect") unless app&.id == "6823077549"
+  label = "Supaterm iOS #{version} (#{number})"
+  fetch_version = lambda do
+    versions = app.get_app_store_versions(filter: {versionString: version, platform: "IOS"})
+    UI.user_error!("Expected one App Store version for #{label}") unless versions.length == 1
+    current = versions.first
+    UI.user_error!("The version or build in App Store Connect does not match #{label}") unless
+      current.version_string == version && current.platform == "IOS" && current.get_build&.version == number
+    current
+  end
+  current = fetch_version.call
+  state = current.app_version_state
+  if completed.include?(state)
+    UI.success("#{label} is already #{state}")
+    return
+  end
+  UI.user_error!("Cannot proceed with #{label} in state #{state}") unless allowed.include?(state)
+  begin
+    yield app, current
+  rescue => error
+    raise unless completed.include?(fetch_version.call.app_version_state)
+    UI.message("Apple accepted the change despite returning #{error.class}")
+  end
+  Timeout.timeout(180) do
+    loop do
+      state = fetch_version.call.app_version_state
+      break if completed.include?(state)
+      UI.user_error!("Unexpected state for #{label}: #{state}") unless allowed.include?(state)
+      sleep(10)
+    end
+  end
+  UI.success("#{label} is now #{state}")
+end
+
 platform :ios do
+  desc "Release the approved iOS version and build"
+  lane :release do
+    manage_ios_version(
+      allowed: %w[PENDING_DEVELOPER_RELEASE],
+      completed: %w[PROCESSING_FOR_DISTRIBUTION READY_FOR_DISTRIBUTION]
+    ) do |_app, version|
+      version.create_app_store_version_release_request
+    end
+  end
+
+  desc "Withdraw the exact iOS submission without removing the live app"
+  lane :withdraw do
+    manage_ios_version(
+      allowed: %w[WAITING_FOR_REVIEW IN_REVIEW PENDING_DEVELOPER_RELEASE PENDING_APPLE_RELEASE],
+      completed: %w[DEVELOPER_REJECTED]
+    ) do |app, version|
+      if %w[PENDING_DEVELOPER_RELEASE PENDING_APPLE_RELEASE].include?(version.app_version_state)
+        submission = version.app_store_version_submission
+        UI.user_error!("Apple did not return a cancellable submission for this pending release") unless submission&.id
+        submission.delete!
+      else
+        submission = app.get_in_progress_review_submission(platform: "IOS")
+        UI.user_error!("No active iOS review was found") unless submission
+        verify_submission_item(submission, version)
+        submission.cancel_submission
+      end
+    end
+  end
+
   desc "Submit the exact uploaded build to the public TestFlight beta"
   lane :external_beta do
     version = required_store_env("MOBILE_VERSION")
@@ -100,22 +179,23 @@ platform :ios do
         UI.success("#{version} (#{build_number}) has already been submitted")
         next
       end
-      UI.user_error!("This App Store version already uses a different build (state=#{existing.app_version_state}, build_id=#{existing_build&.id})") unless existing.app_version_state == "WAITING_FOR_REVIEW"
+      UI.user_error!("This App Store version already uses a different build (state=#{existing.app_version_state}, build_id=#{existing_build&.id})")
     end
     if existing&.app_version_state == "READY_FOR_REVIEW"
       UI.user_error!("The ready submission uses a different iOS build") unless existing.get_build&.id == build.id
       submission = app.get_ready_review_submission(platform: "IOS")
       UI.user_error!("The ready iOS review submission was not found") unless submission
-      items = Spaceship::ConnectAPI::ReviewSubmissionItem.all(
-        review_submission_id: submission.id, includes: "appStoreVersion"
-      )
-      unless items.length == 1 && items.first.app_store_version&.id == existing.id
-        UI.user_error!("The ready iOS submission contains other review items")
-      end
+      verify_submission_item(submission, existing)
       attach_review_information(existing)
       submission.submit_for_review
       UI.success("Resumed review submission for #{version} (#{build_number})")
       next
+    end
+    blocking = app.get_app_store_versions(
+      filter: {platform: "IOS", appVersionState: "WAITING_FOR_REVIEW,IN_REVIEW,PENDING_DEVELOPER_RELEASE,PENDING_APPLE_RELEASE"}
+    ).first
+    if blocking
+      UI.user_error!("iOS #{blocking.version_string} (#{blocking.get_build&.version}) is #{blocking.app_version_state}. Release or withdraw it before retrying.")
     end
     submission_options = {
       api_key: api_key,
@@ -130,7 +210,7 @@ platform :ios do
       app_review_attachment_file: required_store_env("MOBILE_REVIEW_QR_PATH"),
       overwrite_screenshots: true,
       force: true,
-      reject_if_possible: true,
+      reject_if_possible: false,
       submit_for_review: true,
       automatic_release: false,
       precheck_include_in_app_purchases: false

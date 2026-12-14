@@ -2,7 +2,7 @@
 
 > For maintainers. Using Supaterm? See [docs/user](../user/).
 
-This document covers the unified release workflow for stable and nightly desktop releases.
+This document covers stable releases across desktop, server, web, and mobile, plus nightly desktop releases.
 
 ## Browser Touch ID passkeys
 
@@ -22,9 +22,9 @@ are not enabled by this configuration.
 
 Public releases use `YY.MINOR.PATCH`, starting at `26.0.0` in 2026. Maintainers manually bump
 the major to `27` in 2027; the release workflow treats it as an ordinary version number.
-Use `node scripts/update-release-package-versions.ts 27.0.0` to align server, desktop, web,
-and contracts, and update the mobile version in `apps/mobile/app.config.ts`. Mobile major
-bumps require a new store binary under the existing OTA fingerprint policy.
+For a major bump, pass the new version to the stable release workflow. Its finalization commit
+updates the package manifests and Expo config together. Each store keeps its own increasing build
+number. The public version and source commit are shared across platforms.
 
 ## What the workflow does
 
@@ -77,43 +77,45 @@ bumps require a new store binary under the existing OTA fingerprint policy.
 
 ## Mobile store review
 
-[Mobile Production](../../.github/workflows/mobile-eas-production.yml) automatically uploads newly built
-production binaries to TestFlight and Google Play internal testing. A push to `main` compiles a new binary
-when its app version is unrecorded or no recorded build matches its native fingerprint, and publishes an OTA
-update whenever a fingerprint-compatible binary exists. Production OTAs reach only binaries with the same
-native fingerprint. Apple rejects new builds of a live version, so once Mobile Store Review sends an iOS
-version for App Store review, native changes on that version no longer build: the run warns, and bumping
-the app version ships them. After a successful upload, it records
-the source commit, app version, and native build number from the signed binary. On `main`, the workflow
-submits each uploaded iOS build for external beta review and adds it to `Supaterm Public Beta`, with
-tester notifications enabled after approval. The beta job uses the `release` environment's existing
-App Store Connect API key and waits up to 45 minutes for Apple to process the exact build. Rerun a
-failed beta job to retry submission without rebuilding. If another build of the same version is in
-beta review, the job names that build; retry after Apple finishes its review. Apple still controls beta approval.
-App Store review is a separate, optional step.
+After a plain stable release and its npm launcher are published, **Release** starts
+[Mobile Production](../../.github/workflows/mobile-eas-production.yml) on `main`. It checks the
+published tag against the release commit, builds iOS and Android from that commit, and verifies
+the version in each signed binary before uploading to TestFlight and Google Play internal testing.
+Each platform then runs [Mobile Store Review](../../.github/workflows/mobile-store-review.yml)
+independently. Check the Mobile Production run for the review results and exact build numbers.
+Apple waits for a manual release after approval. Google Play receives a full production rollout
+for review and publishes it under the Play account's publishing settings.
 
-To submit a build for review, dispatch [Mobile Store Review](../../.github/workflows/mobile-store-review.yml)
-on `main` with the platform, original Mobile Production run ID, and source SHA from the build's job summary.
-Artifacts last 14 days. Each platform needs its own dispatch, so an iOS failure does not block Android.
+Run these workflows on `main` for individual operations.
 
-The review workflow captures the [native screenshot matrix](mobile-app-store-screenshots.md) at the
-same source commit and validates every image before preparing Fastlane folders. The Android assets
-also include a 512-pixel icon cropped from the production launcher artwork and the checked-in feature graphic.
-Fastlane waits up to 45 minutes for the exact iOS build to finish processing, uploads the screenshots,
-and submits it for App Store review. Apple publishing remains manual after approval. The Android lane
-promotes the exact internal version code to production with a full rollout and commits the edit for
-review. It fails if Google requires a separate manual submission instead of reporting success.
+| Workflow                                                                     | Inputs and effect                                                                                                                                           |
+| ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Mobile Production](../../.github/workflows/mobile-eas-production.yml)       | Choose `build`, a platform, and a published stable version (defaults to latest). Builds a new binary and submits it for review.                             |
+| [Mobile Store Review](../../.github/workflows/mobile-store-review.yml)       | Use the platform, version, and Mobile Production run ID from the build summary to submit again without rebuilding. Signed artifacts expire after 14 days.   |
+| [iOS Release Approved Build](../../.github/workflows/mobile-ios-release.yml) | Enter the version and iOS build number. Only a matching build in Pending Developer Release can be published.                                                |
+| [iOS Withdraw Submission](../../.github/workflows/mobile-ios-withdraw.yml)   | Enter the version and iOS build number to cancel a pending review or an unreleased approval. The live app stays available. Resubmission starts review over. |
 
-Submission runs only on `main` in the GitHub `release` environment. The `app-store` fnox profile
-reads the existing App Store Connect team API key from 1Password using `OP_SERVICE_ACCOUNT_TOKEN`.
-That key needs permission to manage the App Store release. Android uses `EXPO_TOKEN` to download the
-existing Google Play submission service account from EAS into a temporary file, which the job removes
-afterward. Store agreements, privacy declarations, and account-level access must already be complete.
-Only signed production binaries with a recorded build identity are eligible for review.
+The iOS operations run one at a time. A new submission stops if another build is pending. Release
+or withdraw the blocking build, then retry **Mobile Store Review** with the new build's inputs.
+Rerunning a completed operation checks Apple's current state and skips the duplicate request.
+If Apple no longer returns a submission ID for an approved build, withdrawal stops. Use
+**Cancel This Release** on that version in App Store Connect.
 
-To retry after fixing a store-side issue, dispatch the review workflow again with the same inputs.
-The workflow selects the newest build attempt per platform from that source and skips a
-build that has already reached the review or production stage. It does not withdraw an active review.
+Review checks the signed build manifest against the stable tag and captures the
+[native screenshot matrix](mobile-app-store-screenshots.md) at that commit. To reuse a capture,
+supply its run ID in `screenshots_run_id`. The Android assets include a 512-pixel icon cropped
+from the production launcher artwork and the checked-in feature graphic.
+
+Ordinary pushes to `main` retain fingerprint-based builds, beta distribution, and compatible OTA
+updates. They never start store review. Once a version has been submitted to Apple, ship native
+changes in the next stable release. The external TestFlight beta goes to `Supaterm Public Beta`.
+Retry a failed beta job after any earlier beta review finishes.
+
+The GitHub `release` environment's `app-store` fnox profile reads the existing App Store Connect
+team API key using `OP_SERVICE_ACCOUNT_TOKEN`. The key needs permission to manage releases.
+Android uses `EXPO_TOKEN` to download the existing Google Play submission service account from
+EAS into a temporary file, which the job removes afterward. Store agreements, privacy declarations,
+and account-level access must already be complete.
 
 ### App review environment
 
@@ -428,6 +430,7 @@ Checklist:
    - `build_bundle` and all platform builds pass
    - release job uploads expected files
    - `publish_cli` publishes the exact release version after the release job
+   - Mobile Production submits the matching stable builds for [store review](#mobile-store-review)
 5. Smoke test downloaded artifacts.
 
 ## 5) Troubleshooting

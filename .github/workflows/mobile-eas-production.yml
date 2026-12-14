@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "build (auto-upload to TestFlight / Play testing) or update (OTA)"
+        description: "build (submit a stable release for store review) or update (OTA)"
         required: true
         type: choice
         default: build
@@ -21,7 +21,11 @@ on:
           - android
           - all
       version:
-        description: "Optional build version override (blank uses app.config.ts; an override is committed before building)"
+        description: "Published stable version to build (blank uses latest)"
+        required: false
+        type: string
+      source_sha:
+        description: Optional expected stable tag commit (build only)
         required: false
         type: string
       message:
@@ -52,6 +56,7 @@ on:
 concurrency:
   group: mobile-eas-production
   cancel-in-progress: false
+  queue: max
 
 permissions:
   contents: read
@@ -61,11 +66,13 @@ jobs:
     name: Prepare mobile release
     runs-on: depot-ubuntu-24.04-8
     timeout-minutes: 10
-    environment: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'build' && inputs.version != '' && 'release' || '' }}
-    if: github.repository == 'supabitapp/supaterm'
+    if: |
+      github.repository == 'supabitapp/supaterm' &&
+      !(github.event_name == 'push' && startsWith(github.event.head_commit.message, 'chore(release): prepare v'))
     outputs:
       enabled: ${{ steps.expo-token.outputs.present }}
       sha: ${{ steps.source.outputs.sha }}
+      version: ${{ steps.source.outputs.version }}
       matrix: ${{ steps.source.outputs.matrix }}
     permissions:
       contents: read
@@ -77,9 +84,13 @@ jobs:
         name: Check for EXPO_TOKEN
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          MODE: ${{ inputs.mode }}
         run: |
           if [ -n "$EXPO_TOKEN" ]; then
             echo "present=true" >> "$GITHUB_OUTPUT"
+          elif [ "$MODE" = build ]; then
+            echo "::error::Store builds require EXPO_TOKEN."
+            exit 1
           else
             echo "present=false" >> "$GITHUB_OUTPUT"
             echo "EXPO_TOKEN is not available; skipping EAS production job."
@@ -89,97 +100,32 @@ jobs:
         if: steps.expo-token.outputs.present == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
-
-      - name: Setup Mise
-        if: steps.expo-token.outputs.present == 'true'
-        uses: ./.github/actions/setup-mise
-        with:
-          cache: false
-
-      - name: Load release App credentials for version override
-        if: steps.expo-token.outputs.present == 'true' && github.event_name == 'workflow_dispatch' && inputs.mode == 'build' && inputs.version != ''
-        uses: ./.github/actions/load-release-secrets
-        with:
-          profile: release-app
-          service-account-token: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
-
-      - id: version_app_token
-        name: Mint release app token for version override
-        if: steps.expo-token.outputs.present == 'true' && github.event_name == 'workflow_dispatch' && inputs.mode == 'build' && inputs.version != ''
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
-        with:
-          client-id: ${{ env.RELEASE_APP_ID }}
-          private-key: ${{ env.RELEASE_APP_PRIVATE_KEY }}
-          owner: ${{ github.repository_owner }}
-          repositories: ${{ github.event.repository.name }}
-          permission-contents: write
-
-      - name: Checkout with version override push credentials
-        if: steps.version_app_token.outcome == 'success'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          token: ${{ steps.version_app_token.outputs.token }}
-
-      - name: Apply manual version override
-        if: steps.version_app_token.outcome == 'success'
-        env:
-          GH_TOKEN: ${{ steps.version_app_token.outputs.token }}
-          APP_SLUG: ${{ steps.version_app_token.outputs.app-slug }}
-          RELEASE_VERSION: ${{ inputs.version }}
-        run: |
-          if [ "$GITHUB_REF_TYPE" != "branch" ]; then
-            echo "Version overrides require dispatching this workflow from a branch; received $GITHUB_REF_TYPE '$GITHUB_REF_NAME'." >&2
-            exit 1
-          fi
-          if ! [[ "$RELEASE_VERSION" =~ ^[0-9]+(\.[0-9]+){1,2}$ ]]; then
-            echo "Version override must contain two or three dot-separated integers; received '$RELEASE_VERSION'." >&2
-            exit 1
-          fi
-
-          node --input-type=module -e '
-            import fs from "node:fs";
-            const path = "apps/mobile/app.config.ts";
-            const source = fs.readFileSync(path, "utf8");
-            const next = source.replace(
-              /^(  version: ")[^"]+(".*)$/m,
-              (_match, prefix, suffix) => prefix + process.env.RELEASE_VERSION + suffix,
-            );
-            if (next === source && !source.includes("  version: \"" + process.env.RELEASE_VERSION + "\"")) {
-              throw new Error("Could not update app version");
-            }
-            fs.writeFileSync(path, next);
-          '
-
-          if git diff --quiet -- apps/mobile/app.config.ts; then
-            echo "app.config.ts is already at $RELEASE_VERSION; no version commit needed."
-            exit 0
-          fi
-
-          user_id="$(gh api "/users/${APP_SLUG}[bot]" --jq .id)"
-          git config user.name "${APP_SLUG}[bot]"
-          git config user.email "${user_id}+${APP_SLUG}[bot]@users.noreply.github.com"
-          git add apps/mobile/app.config.ts
-          git commit --no-verify -m "chore(mobile): bump app version to $RELEASE_VERSION"
-          git push origin "HEAD:refs/heads/${GITHUB_REF_NAME}"
+          persist-credentials: false
+          sparse-checkout: .github/scripts
 
       - id: source
-        name: Select build runners
+        name: Resolve source and build runners
         if: steps.expo-token.outputs.present == 'true'
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           MOBILE_PLATFORM: ${{ inputs.platform || 'all' }}
-        run: |
-          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-          node --input-type=module -e '
-            import fs from "node:fs";
+          MODE: ${{ inputs.mode }}
+          VERSION: ${{ inputs.version }}
+          EXPECTED_SHA: ${{ inputs.source_sha }}
+        with:
+          script: |
+            const { resolveStoreSource } = require('./.github/scripts/mobile-store-source.cjs');
+            const source = process.env.MODE === 'build'
+              ? await resolveStoreSource({ github, context, version: process.env.VERSION, expectedSha: process.env.EXPECTED_SHA })
+              : { sha: context.sha };
+            core.setOutput('sha', source.sha);
+            core.setOutput('version', source.version || '');
             const include = [
               { platform: "ios", runner: "xcode-27" },
               { platform: "android", runner: "depot-ubuntu-24.04-8" },
             ].filter(({ platform }) =>
               process.env.MOBILE_PLATFORM === "all" || platform === process.env.MOBILE_PLATFORM);
-            fs.appendFileSync(process.env.GITHUB_OUTPUT, "matrix=" + JSON.stringify({ include }) + "\n");
-          '
+            core.setOutput('matrix', { include });
 
   production:
     name: Mobile ${{ matrix.platform }} production
@@ -209,12 +155,25 @@ jobs:
           environment: production
           platform: ${{ matrix.platform }}
           cache: false
+      - name: Apply the stable version to the tagged source
+        if: inputs.mode == 'build'
+        env:
+          RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          git show "$GITHUB_SHA:.github/scripts/set-release-version.cjs" > "$RUNNER_TEMP/set-release-version.cjs"
+          node "$RUNNER_TEMP/set-release-version.cjs" "$RELEASE_VERSION"
       - id: config
         name: Resolve native fingerprint and app version
         working-directory: apps/mobile
+        env:
+          RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
         run: |
           set -o pipefail
           version=$(npx expo config --json --type public | jq -er '.version')
+          if [ -n "$RELEASE_VERSION" ] && [ "$version" != "$RELEASE_VERSION" ]; then
+            echo "::error::Expo version $version differs from stable $RELEASE_VERSION."
+            exit 1
+          fi
           fingerprint_json=$(eas fingerprint:generate --platform "$MOBILE_PLATFORM" --environment production --json --non-interactive | sed -n '/^{/,$p')
           fingerprint=$(jq -er '.hash' <<< "$fingerprint_json")
           reason=expoAutolinkingAndroid
@@ -273,12 +232,6 @@ jobs:
           path: ${{ steps.build.outputs.binary }}
           if-no-files-found: error
           retention-days: 14
-      - name: Upload signed binary to TestFlight or Play testing
-        if: steps.build.outcome == 'success'
-        working-directory: apps/mobile
-        env:
-          MOBILE_BINARY: ${{ steps.build.outputs.binary }}
-        run: eas submit --platform "$MOBILE_PLATFORM" --profile production --path "$MOBILE_BINARY" --non-interactive --wait
       - name: Record exact production binary identity
         if: steps.build.outcome == 'success'
         env:
@@ -295,6 +248,12 @@ jobs:
               --output "$BUNDLETOOL_PATH"
           fi
           node .github/scripts/mobile-store-release.mjs create
+      - name: Upload signed binary to TestFlight or Play testing
+        if: steps.build.outcome == 'success'
+        working-directory: apps/mobile
+        env:
+          MOBILE_BINARY: ${{ steps.build.outputs.binary }}
+        run: eas submit --platform "$MOBILE_PLATFORM" --profile production --path "$MOBILE_BINARY" --non-interactive --wait
       - name: Save production build identity
         if: steps.build.outcome == 'success'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -303,21 +262,19 @@ jobs:
           path: ${{ runner.temp }}/mobile-store-build/manifest.json
           if-no-files-found: error
           retention-days: 14
-      - name: Show optional store review inputs
-        if: steps.build.outcome == 'success' && github.ref == 'refs/heads/main'
+      - name: Show store review inputs
+        if: steps.build.outcome == 'success' && inputs.mode == 'build'
         env:
           MOBILE_SOURCE_SHA: ${{ needs.prepare.outputs.sha }}
+          MOBILE_VERSION: ${{ needs.prepare.outputs.version }}
         run: |
           {
-            echo "### Optional store review"
-            echo
-            echo "Dispatch [Mobile Store Review]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/workflows/mobile-store-review.yml) on \`main\` to submit this build:"
-            echo
-            echo "- \`platform\`: \`$MOBILE_PLATFORM\`"
-            echo "- \`build_run_id\`: \`$GITHUB_RUN_ID\`"
-            echo "- \`source_sha\`: \`$MOBILE_SOURCE_SHA\`"
-            echo
-            echo "Build artifacts are available for 14 days."
+            echo "### Store review for $MOBILE_VERSION ($MOBILE_SOURCE_SHA)"
+            echo "To retry [Mobile Store Review]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/workflows/mobile-store-review.yml) within 14 days, use the following inputs."
+            echo "- Platform — $MOBILE_PLATFORM"
+            echo "- Version — $MOBILE_VERSION"
+            echo "- Build run ID — $GITHUB_RUN_ID"
+            jq -r '"- Build number — " + ((.buildNumber // .versionCode) | tostring)' "$RUNNER_TEMP/mobile-store-build/manifest.json"
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Record completed store build
         if: steps.build.outcome == 'success'
@@ -351,6 +308,27 @@ jobs:
           message="${UPDATE_MESSAGE:-$(git log -1 --pretty=%s | head -c 120) ($(git rev-parse --short=9 HEAD))}"
           eas update --channel production --environment production --platform "$MOBILE_PLATFORM" \
             --message "$message" --non-interactive
+
+  review:
+    name: Store review
+    needs: [prepare, production]
+    if: ${{ !cancelled() && inputs.mode == 'build' && needs.prepare.result == 'success' && needs.prepare.outputs.enabled == 'true' }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
+    permissions:
+      actions: read
+      contents: read
+      deployments: write
+    uses: ./.github/workflows/mobile-store-review.yml
+    with:
+      platform: ${{ matrix.platform }}
+      version: ${{ needs.prepare.outputs.version }}
+      build_run_id: ${{ format('{0}', github.run_id) }}
+    secrets:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      MOBILE_REVIEW_PAIRING_URL: ${{ secrets.MOBILE_REVIEW_PAIRING_URL }}
+      MOBILE_REVIEW_INVITE_URL: ${{ secrets.MOBILE_REVIEW_INVITE_URL }}
 
   testflight:
     name: Submit iOS public beta

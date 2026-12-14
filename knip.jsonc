@@ -12,6 +12,7 @@
       "entry": [
         ".github/scripts/check-nightly-release.cjs",
         ".github/scripts/mobile-build-history.cjs",
+        ".github/scripts/mobile-store-source.cjs",
         ".github/scripts/thread-transfer-report.cjs",
       ],
       // Tests belong to their workspaces; do not discover them from the root.
