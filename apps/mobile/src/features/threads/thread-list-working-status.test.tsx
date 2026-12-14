@@ -4,13 +4,17 @@ import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { ThreadListWorkingStatus } from "./thread-list-working-status";
 
 const environmentId = EnvironmentId.make("environment");
+const durationRenders = vi.hoisted(() => ({ count: 0 }));
 const app = vi.hoisted(() => ({
   state: "active",
   listeners: new Set<(state: string) => void>(),
 }));
 vi.mock("react-native", () => ({
   Platform: { OS: "ios" },
-  Text: "b",
+  Text: (props: { children: string }) => {
+    durationRenders.count += 1;
+    return props.children;
+  },
   AppState: {
     get currentState() {
       return app.state;
@@ -22,7 +26,7 @@ vi.mock("react-native", () => ({
   },
 }));
 vi.mock("../../components/ui/AppText", () => ({ AppText: "span" }));
-vi.mock("../../components/ui/Pane", () => ({ usePaneRole: () => "main" }));
+vi.mock("../../components/ui/Pane", () => ({ usePaneRole: () => null }));
 vi.mock("@react-navigation/native", () => ({ useIsFocused: () => true }));
 
 const startedAt = "2026-10-06T10:00:00.000Z";
@@ -86,6 +90,11 @@ it("updates seconds, minutes, and hours without rerendering the row", async () =
     vi.advanceTimersByTime(17_000);
   });
   expect(text()).toBe("Working 1m");
+  const rendersAtOneMinute = durationRenders.count;
+  await act(() => {
+    vi.advanceTimersByTime(10_000);
+  });
+  expect(durationRenders.count).toBe(rendersAtOneMinute);
   vi.setSystemTime(Date.parse(startedAt) + 90 * 60_000);
   await act(() => {
     vi.advanceTimersByTime(1_000);
@@ -103,6 +112,7 @@ it.each([null, "invalid"])("leaves unknown start %s untimed", async (start) => {
   await mount(start);
   expect(text()).toBe("Working");
   expect(vi.getTimerCount()).toBe(0);
+  expect(app.listeners.size).toBe(0);
 });
 
 it("pauses in the background and catches up immediately on return", async () => {
@@ -155,4 +165,5 @@ it("resets when a recycled row receives a different work start, then removes the
   });
   expect(text()).toBe("Done");
   expect(vi.getTimerCount()).toBe(0);
+  expect(app.listeners.size).toBe(0);
 });

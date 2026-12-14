@@ -1,5 +1,8 @@
 import { toServerClock } from "@supaterm/client-runtime/clock";
-import { formatWorkingDurationLabel } from "@supaterm/client-runtime/state/thread-timing";
+import {
+  formatWorkingDurationLabel,
+  workingDurationShownMs,
+} from "@supaterm/client-runtime/state/thread-timing";
 import type { EnvironmentId } from "@supaterm/contracts";
 import { memo } from "react";
 import { Platform, Text as RNText } from "react-native";
@@ -14,6 +17,16 @@ const TABULAR_DURATION_STYLE = {
   fontVariant: ["tabular-nums"],
 } as const;
 
+function WorkingDuration(props: {
+  readonly environmentId: EnvironmentId;
+  readonly startedMs: number;
+}) {
+  const shownMs = useVisibleSecondClock(true, (nowMs) =>
+    workingDurationShownMs(toServerClock(props.environmentId, nowMs) - props.startedMs),
+  );
+  return <RNText style={TABULAR_DURATION_STYLE}>{formatWorkingDurationLabel(shownMs, m)}</RNText>;
+}
+
 /** The clock updates only this label, leaving the row and its subscriptions idle. */
 export const ThreadListWorkingStatus = memo(function ThreadListWorkingStatus(props: {
   readonly environmentId: EnvironmentId;
@@ -22,20 +35,13 @@ export const ThreadListWorkingStatus = memo(function ThreadListWorkingStatus(pro
   readonly className: string;
 }) {
   const startedMs = props.startedAt === null ? Number.NaN : Date.parse(props.startedAt);
-  const { environmentId } = props;
-  const ticking = Number.isFinite(startedMs);
-  const nowMs = useVisibleSecondClock(ticking);
-  const duration = ticking
-    ? formatWorkingDurationLabel(toServerClock(environmentId, nowMs) - startedMs, m)
-    : null;
-
   return (
     <AppText className={props.className}>
       {props.label}
-      {duration !== null ? (
+      {Number.isFinite(startedMs) ? (
         <>
           {" "}
-          <RNText style={TABULAR_DURATION_STYLE}>{duration}</RNText>
+          <WorkingDuration environmentId={props.environmentId} startedMs={startedMs} />
         </>
       ) : null}
     </AppText>
