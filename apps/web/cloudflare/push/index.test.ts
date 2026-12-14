@@ -236,6 +236,7 @@ it("shares an APNs bearer until the signing window expires", async () => {
     });
     const response = await issuer.fetch(new Request("https://internal/ios"));
     expect(response.status).toBe(200);
+    expect(Number(response.headers.get("x-expires-at"))).toBeGreaterThan(now + 60);
     return response.text();
   };
   const first = await issue();
@@ -660,16 +661,19 @@ it("rate limits a whole IPv6 /64 as one client", () => {
 
 it("reuses a provider bearer from memory until it nears expiry", async () => {
   const { call, enroll, issuer } = fixture("com.supaterm.mobile.cached");
+  let clock = now;
   issuer.fetch.mockImplementation(
-    async () => new Response("test-bearer", { headers: { "x-expires-at": String(now + 600) } }),
+    async () => new Response("test-bearer", { headers: { "x-expires-at": String(clock + 600) } }),
   );
   const { event } = await enroll();
   const lookups = issuer.fetch.mock.calls.length;
-  for (const letter of ["f", "g", "h"])
-    expect((await call("send", { ...event, eventId: letter.repeat(43) }, sender)).status).toBe(204);
+  const send = (letter: string) =>
+    call("send", { ...event, eventId: letter.repeat(43), expiresAt: clock + 200 }, sender);
+  expect((await send("f")).status).toBe(204);
   expect(issuer.fetch).toHaveBeenCalledTimes(lookups);
-  vi.setSystemTime((now + 541) * 1000);
-  const late = { ...event, eventId: "j".repeat(43), expiresAt: now + 700 };
-  expect((await call("send", late, sender)).status).toBe(204);
+  clock = now + 541;
+  vi.setSystemTime(clock * 1000);
+  expect((await send("g")).status).toBe(204);
+  expect((await send("h")).status).toBe(204);
   expect(issuer.fetch).toHaveBeenCalledTimes(lookups + 1);
 });

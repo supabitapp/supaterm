@@ -117,6 +117,9 @@ interface Bearer {
   expiresAt: number;
 }
 
+const fresh = (bearer: Bearer | undefined, now: number): bearer is Bearer =>
+  bearer !== undefined && bearer.expiresAt > now + 60;
+
 async function issueBearer(provider: Provider, now: number): Promise<Bearer> {
   if (provider.platform === "ios") {
     return {
@@ -197,7 +200,7 @@ export class PushProviderTokens {
         const now = Math.floor(Date.now() / 1000);
         if (Date.now() < this.retryAfter) return new Response(null, { status: 503 });
         const cached = await this.state.storage.get(platform);
-        if (cached && cached.expiresAt > now) return bearerResponse(cached);
+        if (fresh(cached, now)) return bearerResponse(cached);
         const token = await issueBearer(provider, now);
         await this.state.storage.put(platform, token);
         return bearerResponse(token);
@@ -221,7 +224,7 @@ export async function prepareDelivery(env: ProviderEnv, device: Device) {
   const name = await digest(JSON.stringify(provider));
   const issuer = env.TOKENS.getByName(name);
   const cached = bearers.get(name);
-  let bearer = cached && cached.expiresAt > Math.floor(Date.now() / 1000) + 60 ? cached.value : "";
+  let bearer = fresh(cached, Math.floor(Date.now() / 1000)) ? cached.value : "";
   if (!bearer) {
     const response = await issuer.fetch("https://internal/" + provider.platform, {
       signal: AbortSignal.timeout(8000),
