@@ -4,7 +4,7 @@ import { EnvironmentsMap } from "./EnvironmentsMap";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { SessionPermissions } from "./SessionPermissions";
-import { EllipsisIcon, PencilIcon, PinIcon, PinOffIcon } from "@supaterm/icons";
+import { CircleAlertIcon, EllipsisIcon, PencilIcon, PinIcon, PinOffIcon } from "@supaterm/icons";
 import { useAtom, useAtomValue } from "@effect/atom-react";
 import { Fragment, type ReactNode, useRef, useState } from "react";
 import {
@@ -77,6 +77,7 @@ import { LinkedEnvironmentsSections } from "./LinkedEnvironmentsSettings";
 import { textDirection } from "~/textDirection";
 import { LoadBalancingSettings } from "./LoadBalancingSettings";
 import { PullRequestRoutingSettings } from "./PullRequestRoutingSettings";
+import { cn } from "../../lib/utils";
 import { Input } from "../ui/input";
 import {
   Dialog,
@@ -422,6 +423,7 @@ function ConnectionsSettingsContent({
     String(DEFAULT_TAILSCALE_SERVE_PORT),
   );
   const [tailscaleServePortInUse, setTailscaleServePortInUse] = useState<number | null>(null);
+  const tailscaleServePortInputRef = useRef<HTMLInputElement>(null);
   const [pendingDesktopServerExposureMode, setPendingDesktopServerExposureMode] = useState<
     DesktopServerExposureState["mode"] | null
   >(null);
@@ -514,6 +516,12 @@ function ConnectionsSettingsContent({
     parsedTailscaleServePort >= 1 &&
     parsedTailscaleServePort <= 65_535;
 
+  const tailscaleServePortError =
+    trimmedTailscaleServePortInput !== "" && !isTailscaleServePortValid
+      ? gt`Enter a port from 1 to 65535.`
+      : tailscaleServePortInUse === parsedTailscaleServePort
+        ? gt`Port ${{ port: tailscaleServePortInUse }} on Tailscale already serves another app. Pick another HTTPS port.`
+        : null;
   const pendingTailscaleServeBaseUrl = resolveTailscaleServeBaseUrl(
     tailscaleHttpsEndpoint,
     parsedTailscaleServePort,
@@ -1733,58 +1741,71 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
               setIsTailscaleServeSetupOpen(open);
             }}
           >
-            <DialogPopup className="max-w-md">
+            <DialogPopup className="max-w-md" initialFocus={tailscaleServePortInputRef}>
               <DialogHeader>
                 <DialogTitle>
-                  <T>Set up Tailscale HTTPS?</T>
+                  <T>Enable Tailscale HTTPS</T>
                 </DialogTitle>
                 <DialogDescription>
                   <T>
-                    Supaterm will restart the local backend with Tailscale Serve enabled and ask
-                    Tailscale to proxy HTTPS traffic to this backend.
+                    Devices on your tailnet can reach this computer over HTTPS. Supaterm restarts to
+                    apply this.
                   </T>
                 </DialogDescription>
               </DialogHeader>
               <DialogPanel>
-                <label className="block">
-                  <span className="text-sm font-medium text-foreground">
+                <form
+                  id="tailscale-serve-setup"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    void handleConfirmTailscaleServeSetup();
+                  }}
+                >
+                  <label htmlFor="tailscale-serve-port" className="text-sm font-medium">
                     <T>HTTPS port</T>
-                  </span>
+                  </label>
                   <Input
+                    ref={tailscaleServePortInputRef}
+                    id="tailscale-serve-port"
                     className="mt-2"
-                    type="number"
                     inputMode="numeric"
-                    min={1}
-                    max={65_535}
-                    step={1}
+                    autoComplete="off"
+                    spellCheck={false}
                     value={tailscaleServePortInput}
                     onChange={(event) => setTailscaleServePortInput(event.target.value)}
-                    disabled={isUpdatingTailscaleServe}
+                    onFocus={(event) => event.currentTarget.select()}
+                    aria-invalid={tailscaleServePortError !== null}
+                    aria-describedby="tailscale-serve-port-hint"
+                    readOnly={isUpdatingTailscaleServe}
                   />
-                </label>
-                {!isTailscaleServePortValid ? (
-                  <p className="mt-2 text-xs text-destructive">
-                    <T>Enter a port from 1 to 65535.</T>
+                  <p
+                    id="tailscale-serve-port-hint"
+                    className={cn(
+                      "mt-2 flex min-w-0 items-start gap-1.5 text-xs",
+                      tailscaleServePortError === null
+                        ? "text-muted-foreground"
+                        : "text-destructive-foreground",
+                    )}
+                  >
+                    {tailscaleServePortError === null ? (
+                      pendingTailscaleServeBaseUrl === null ? (
+                        <T>Any free port works. 443 gives the shortest address.</T>
+                      ) : (
+                        <SharedTooltipTrigger
+                          render={<span className="truncate" />}
+                          label={pendingTailscaleServeBaseUrl}
+                        >
+                          {pendingTailscaleServeBaseUrl}
+                        </SharedTooltipTrigger>
+                      )
+                    ) : (
+                      <>
+                        <CircleAlertIcon aria-hidden className="mt-px size-3.5 shrink-0" />
+                        {tailscaleServePortError}
+                      </>
+                    )}
                   </p>
-                ) : tailscaleServePortInUse === parsedTailscaleServePort ? (
-                  <p className="mt-2 text-xs text-destructive">
-                    {gt`Port ${{ port: tailscaleServePortInUse }} on Tailscale already serves another app. Pick another HTTPS port.`}
-                  </p>
-                ) : null}
-                <div className="rounded-md border border-border/70 bg-muted/20 px-3 py-2">
-                  <p className="text-xs font-medium text-muted-foreground">
-                    <T>HTTPS endpoint</T>
-                  </p>
-                  <SharedTooltipTrigger
-                    render={
-                      <p className="mt-1 truncate text-sm text-foreground">
-                        {pendingTailscaleServeBaseUrl ?? gt`Pending MagicDNS endpoint`}
-                      </p>
-                    }
-                    label={pendingTailscaleServeBaseUrl}
-                    disabled={pendingTailscaleServeBaseUrl === null}
-                  />
-                </div>
+                </form>
               </DialogPanel>
               <DialogFooter>
                 <DialogClose
@@ -1794,16 +1815,17 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
                   <T>Cancel</T>
                 </DialogClose>
                 <Button
-                  onClick={() => void handleConfirmTailscaleServeSetup()}
+                  type="submit"
+                  form="tailscale-serve-setup"
                   disabled={isUpdatingTailscaleServe || !isTailscaleServePortValid}
                 >
                   {isUpdatingTailscaleServe ? (
                     <>
                       <Spinner size="sm" />
-                      <T>Restarting…</T>
+                      <T>Enabling…</T>
                     </>
                   ) : (
-                    gt`Enable`
+                    gt`Enable and restart`
                   )}
                 </Button>
               </DialogFooter>
