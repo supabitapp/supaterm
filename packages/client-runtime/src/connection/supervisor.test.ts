@@ -1892,6 +1892,37 @@ describe("EnvironmentSupervisor", () => {
     }).pipe(Effect.provide(TestClock.layer())),
   );
 
+  it.effect("checks the tailnet host when the network changes during a foreground probe", () =>
+    Effect.gen(function* () {
+      const diagnostics: RpcSession.SocketDiagnostic[] = [];
+      const harness = yield* makeSilentSocketHarness({
+        diagnose: (event) => diagnostics.push(event),
+        awaitingReply: () => false,
+      });
+      const supervisor = yield* EnvironmentSupervisor.make(
+        { ...TAILNET_ROUTE, enabled: true },
+        { initiallyDesired: true },
+      ).pipe(Effect.provide(harness.dependencies));
+
+      yield* awaitState(supervisor.state, (state) => state.phase === "connected");
+      yield* harness.wake("application-active");
+      yield* TestClock.adjust("1 second");
+      yield* harness.wake("network-changed");
+      yield* TestClock.adjust("2499 millis");
+      expect(yield* Ref.get(harness.sessionCount)).toBe(1);
+
+      yield* TestClock.adjust("1 millis");
+      expect(yield* Ref.get(harness.sessionCount)).toBe(2);
+      expect(diagnostics).toMatchObject([
+        { type: "probe", trigger: "application-active", checksHost: false },
+        { type: "escalation", trigger: "network-changed", checksHost: true, budgetMs: 14000 },
+        { type: "host-check" },
+        { type: "host-result", result: "answered" },
+        { type: "finished", outcome: "silent" },
+      ]);
+    }).pipe(Effect.provide(TestClock.layer())),
+  );
+
   it.effect("replaces a silent socket even while the network reports offline", () =>
     Effect.gen(function* () {
       const harness = yield* makeSilentSocketHarness();
