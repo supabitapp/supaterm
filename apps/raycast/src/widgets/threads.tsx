@@ -23,6 +23,11 @@ const STATUS: Record<ActivityStatus, { label: string; long: string; color: Color
   failed: { label: "Failed", long: "Run failed", color: { light: "#FF3B30", dark: "#FCA6A6" } },
   starting: { label: "Connecting", long: "Working", color: { light: "#007AFF", dark: "#7DD4FC" } },
   working: { label: "Working", long: "Working", color: { light: "#007AFF", dark: "#7DD4FC" } },
+  completed: {
+    label: "Completed",
+    long: "Run completed",
+    color: { light: "#34C759", dark: "#6EE8B8" },
+  },
 };
 
 function summarize(threads: ReadonlyArray<Thread>) {
@@ -102,7 +107,7 @@ function emptyState(snapshot: Snapshot | undefined, error: Error | undefined) {
     case "unreachable":
       return <Widget.EmptyState title="Supaterm is offline" subtitle={snapshot.reason} />;
     default:
-      return <Widget.EmptyState title="All quiet" subtitle="No agents are working" />;
+      return <Widget.EmptyState title="All caught up" subtitle="No threads need you" />;
   }
 }
 

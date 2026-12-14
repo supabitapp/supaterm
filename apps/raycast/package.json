@@ -38,7 +38,7 @@
     {
       "name": "threads",
       "title": "Supaterm Threads",
-      "description": "Threads that need input, failed, or are working",
+      "description": "Active threads: waiting on you, failed, working, or completed",
       "interval": "5m"
     }
   ]

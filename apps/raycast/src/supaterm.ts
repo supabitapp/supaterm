@@ -22,6 +22,7 @@ type ThreadListItem = {
   title: string;
   link?: string;
   status: RunStatus;
+  latestRunId: string | null;
   waitingForInput: boolean;
   blockedOnThreadWait: boolean;
   pendingBackgroundTasks: ReadonlyArray<unknown>;
@@ -32,7 +33,7 @@ type Project = { id: string; title: string };
 
 type Environment = { id: string; label: string | undefined };
 
-export type ActivityStatus = "user_input" | "failed" | "starting" | "working";
+export type ActivityStatus = "user_input" | "failed" | "starting" | "working" | "completed";
 
 export type Thread = {
   id: string;
@@ -57,6 +58,7 @@ const PRIORITY: Record<ActivityStatus, number> = {
   failed: 1,
   starting: 2,
   working: 2,
+  completed: 3,
 };
 const STARTING: ReadonlySet<RunStatus> = new Set(["preparing", "queued", "starting"]);
 
@@ -210,12 +212,15 @@ function activityOf(thread: ThreadListItem): ActivityStatus | undefined {
   if (thread.waitingForInput) return "user_input";
   if (thread.status === "failed" || thread.status === "interrupted") return "failed";
   if (STARTING.has(thread.status)) return "starting";
-  const busy =
+  if (
     thread.status === "running" ||
     thread.status === "waiting" ||
     thread.blockedOnThreadWait ||
-    thread.pendingBackgroundTasks.length > 0;
-  return busy ? "working" : undefined;
+    thread.pendingBackgroundTasks.length > 0
+  ) {
+    return "working";
+  }
+  return thread.latestRunId === null ? undefined : "completed";
 }
 
 function threadsIn(
