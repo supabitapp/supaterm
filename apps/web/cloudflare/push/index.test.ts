@@ -167,14 +167,21 @@ it("retries temporary FCM failures and removes only explicitly unregistered toke
   expect((await call("send", event, sender)).status).toBe(403);
 });
 
-it("evicts a rejected FCM bearer and retries", async () => {
-  const { call, enroll, outbound, issuer } = fixture();
+it("evicts a rejected FCM bearer and retries with the replacement", async () => {
+  const { call, enroll, outbound, issuer } = fixture("com.supaterm.mobile.evicted");
+  let bearer = "test-bearer";
+  issuer.fetch.mockImplementation(
+    async () => new Response(bearer, { headers: { "x-expires-at": String(now + 600) } }),
+  );
   const { event } = await enroll({ platform: "android", token: sender });
   outbound.mockResolvedValueOnce(new Response(null, { status: 401 }));
   expect((await call("send", event, sender)).status).toBe(503);
   const [, eviction] = issuer.fetch.mock.lastCall!;
   expect(eviction).toMatchObject({ method: "DELETE", body: "test-bearer" });
+  bearer = "replacement-bearer";
   expect((await call("send", event, sender)).status).toBe(204);
+  const headers = new Headers(outbound.mock.lastCall?.[1].headers);
+  expect(headers.get("authorization")).toBe("Bearer replacement-bearer");
 });
 
 it("retires APNs tokens only when Apple rejects the token itself", async () => {

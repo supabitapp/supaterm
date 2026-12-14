@@ -217,6 +217,7 @@ function bearerResponse({ value, expiresAt }: Bearer) {
 }
 
 const bearers = new Map<string, Bearer>();
+const evictions = new Map<string, number>();
 
 export async function prepareDelivery(env: ProviderEnv, device: Device) {
   const provider = providerFor(env, device.platform);
@@ -226,23 +227,26 @@ export async function prepareDelivery(env: ProviderEnv, device: Device) {
   const cached = bearers.get(name);
   let bearer = fresh(cached, Math.floor(Date.now() / 1000)) ? cached.value : "";
   if (!bearer) {
+    const generation = evictions.get(name) ?? 0;
     const response = await issuer.fetch("https://internal/" + provider.platform, {
       signal: AbortSignal.timeout(8000),
     });
     if (!response.ok) return;
     bearer = await response.text();
     const expiresAt = Number(response.headers.get("x-expires-at"));
-    if (expiresAt) bearers.set(name, { value: bearer, expiresAt });
+    if (expiresAt && (evictions.get(name) ?? 0) === generation)
+      bearers.set(name, { value: bearer, expiresAt });
   }
-  const evict = () => {
-    if (bearers.get(name)?.value === bearer) bearers.delete(name);
-    return issuer
+  const evict = async () => {
+    await issuer
       .fetch("https://internal/" + provider.platform, {
         method: "DELETE",
         body: bearer,
         signal: AbortSignal.timeout(8000),
       })
       .catch(() => undefined);
+    evictions.set(name, (evictions.get(name) ?? 0) + 1);
+    if (bearers.get(name)?.value === bearer) bearers.delete(name);
   };
 
   return async (data: Payload, expiresAt: number, urgent = false): Promise<Result> => {
