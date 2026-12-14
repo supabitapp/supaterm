@@ -1,5 +1,6 @@
 import type { IrohRoute } from "@supaterm/contracts";
 import { expect, it, vi } from "vite-plus/test";
+import { openUpgradingToIroh } from "../iroh/chooser.ts";
 import {
   createLoopbackRelayPool,
   type LoopbackRelay,
@@ -242,17 +243,22 @@ it("opens again a doorway whose helper died, even when the caller asked for no c
   let refreshed = 0;
   const pool = createLoopbackRelayPool({
     limit: 4,
-    open: async () => ({
-      get origin() {
-        return `http://127.0.0.1:${40000 + refreshed}`;
-      },
-      alive: () => alive,
-      refresh: async () => {
-        refreshed++;
-        alive = true;
-      },
-      close: async () => {},
-    }),
+    open: () =>
+      openUpgradingToIroh({
+        legacy: async () => ({ origin: "http://127.0.0.1:30000", close: async () => {} }),
+        advertised: async () => ({ relayUrls: ["https://iroh-a.example/"] }),
+        preferred: async () => ({
+          get origin() {
+            return `http://127.0.0.1:${40000 + refreshed}`;
+          },
+          alive: () => alive,
+          refresh: async () => {
+            refreshed++;
+            alive = true;
+          },
+          close: async () => {},
+        }),
+      }),
   });
   try {
     const first = await pool.acquire(address, "peer-links", relayA);
