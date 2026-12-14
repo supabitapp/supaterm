@@ -236,3 +236,31 @@ it("keeps one doorway per relay list for the new transport, which chooses again 
     await pool.dispose();
   }
 });
+
+it("opens again a doorway whose helper died, even when the caller asked for no choice", async () => {
+  let alive = true;
+  let refreshed = 0;
+  const pool = createLoopbackRelayPool({
+    limit: 4,
+    open: async () => ({
+      get origin() {
+        return `http://127.0.0.1:${40000 + refreshed}`;
+      },
+      alive: () => alive,
+      refresh: async () => {
+        refreshed++;
+        alive = true;
+      },
+      close: async () => {},
+    }),
+  });
+  try {
+    const first = await pool.acquire(address, "peer-links", relayA);
+    expect(await pool.acquire(address, "peer-links", relayA)).toBe(first);
+    alive = false;
+    expect(await pool.acquire(address, "peer-links", relayA)).toBe("http://127.0.0.1:40001");
+    expect(refreshed).toBe(1);
+  } finally {
+    await pool.dispose();
+  }
+});

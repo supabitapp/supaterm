@@ -6,7 +6,6 @@ import {
 } from "../relay/loopbackPool.ts";
 import type { TunnelVia } from "../relay/tunnel.ts";
 import { openPreferringIroh } from "./chooser.ts";
-import type { IrohDoorway } from "./dial.ts";
 
 type Transport = "iroh" | "legacy";
 type Report = (via: TunnelVia | undefined, peerIp?: string) => void;
@@ -23,7 +22,7 @@ interface Door extends LoopbackRelay {
  * host was down then cannot strand later connections on the legacy transport.
  */
 export async function openPreferredDoorway(input: {
-  readonly iroh: (report: Report) => Promise<IrohDoorway>;
+  readonly iroh: (report: Report) => Promise<LoopbackRelay>;
   readonly legacy: (report: Report) => Promise<LoopbackRelay>;
   readonly answers: (origin: string) => Promise<boolean>;
   /** Hears the path of the doorway in use, which names its transport. */
@@ -38,7 +37,7 @@ export async function openPreferredDoorway(input: {
   const open = async (transport: Transport): Promise<Door> => {
     let door: Door | undefined;
     let path: RelayPath | undefined;
-    const relay: IrohDoorway = await input[transport]((via, peerIp) => {
+    const relay: LoopbackRelay = await input[transport]((via, peerIp) => {
       path = relayPath(transport === "iroh" && via ? `iroh-${via}` : via, peerIp);
       if (door && current === door) input.report(path);
     });

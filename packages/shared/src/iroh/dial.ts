@@ -4,11 +4,6 @@ import type { TunnelVia } from "../relay/tunnel.ts";
 import type { IrohHelperClient } from "./helperClient.ts";
 import { irohEndpointIdOfRelayAddress } from "./protocol.ts";
 
-/** A doorway on the new transport dies with its helper. A dead one is opened again, not checked. */
-export interface IrohDoorway extends LoopbackRelay {
-  readonly alive?: () => boolean;
-}
-
 /**
  * Opens a doorway to the host at `address` through a running helper. The helper
  * makes its home on a relay of a host it has dialed, so it never talks to a
@@ -20,7 +15,7 @@ export async function dialIrohDoorway(
   route: IrohRoute,
   report?: (via: TunnelVia | undefined, peerIp?: string) => void,
   port?: number,
-): Promise<IrohDoorway> {
+): Promise<LoopbackRelay> {
   const endpointId = irohEndpointIdOfRelayAddress(address);
   if (endpointId === null) throw new Error("Not a relay address");
   await running.start(route.relayUrls);

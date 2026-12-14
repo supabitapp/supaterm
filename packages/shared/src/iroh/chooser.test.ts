@@ -91,6 +91,7 @@ describe("openUpgradingToIroh", () => {
     const closed: Array<string> = [];
     const refreshed: Array<string> = [];
     let advertises = false;
+    let preferredAlive = true;
     let opened = 0;
     let legacyPath!: (via: "direct" | "relay") => void;
     const paths: Array<string | undefined> = [];
@@ -110,6 +111,7 @@ describe("openUpgradingToIroh", () => {
         report({ via: "iroh-direct" });
         return {
           ...relay("preferred", closed),
+          alive: () => preferredAlive,
           refresh: async () => {
             refreshed.push("preferred");
           },
@@ -132,6 +134,9 @@ describe("openUpgradingToIroh", () => {
     expect(paths).toEqual(["direct", "iroh-direct"]);
     await doorway.refresh?.();
     expect(refreshed).toEqual(["preferred"]);
+    expect(doorway.alive?.()).toBe(true);
+    preferredAlive = false;
+    expect(doorway.alive?.()).toBe(false);
     await doorway.close();
     expect(closed).toEqual(["legacy", "preferred"]);
   });
