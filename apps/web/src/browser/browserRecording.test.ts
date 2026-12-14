@@ -82,7 +82,11 @@ vi.mock("~/hooks/useSettings", () => ({
   getClientSettings: () => clientSettings,
 }));
 
-import { startBrowserRecording, stopBrowserRecording } from "./browserRecording";
+import {
+  findActiveBrowserRecordingRuntimeTabId,
+  startBrowserRecording,
+  stopBrowserRecording,
+} from "./browserRecording";
 import { useBrowserSurfaceStore } from "./browserSurfaceStore";
 
 class FakeMediaRecorder {
@@ -183,9 +187,20 @@ describe("browser recording", () => {
 
     expect(startScreencast).toHaveBeenCalledTimes(2);
     expect(events).toContain("publish:recording-tab,recording-tab-2");
+    expect(findActiveBrowserRecordingRuntimeTabId(firstThreadRef, "recording-tab")).toBe(
+      "recording-tab",
+    );
+    expect(findActiveBrowserRecordingRuntimeTabId(firstThreadRef, "recording-tab-2")).toBeNull();
+    expect(findActiveBrowserRecordingRuntimeTabId(secondThreadRef, "recording-tab-2")).toBe(
+      "recording-tab-2",
+    );
 
     await stopBrowserRecording("recording-tab");
+    expect(findActiveBrowserRecordingRuntimeTabId(firstThreadRef, "recording-tab")).toBeNull();
+    expect(events.at(-1)).toBe("publish:recording-tab-2");
     await stopBrowserRecording("recording-tab-2");
+    expect(findActiveBrowserRecordingRuntimeTabId(secondThreadRef, "recording-tab-2")).toBeNull();
+    expect(events.at(-1)).toBe("clear");
     expect(save).toHaveBeenCalledTimes(2);
   });
 });

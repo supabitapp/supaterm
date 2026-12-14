@@ -193,6 +193,31 @@ describe("thread outbox", () => {
     },
   );
 
+  it("loads same-thread messages in creation order whatever order storage returns them", async () => {
+    const registry = AtomRegistry.make();
+    const later = queuedMessage({
+      messageId: "message-2",
+      createdAt: "2026-06-08T10:00:02.000Z",
+    });
+    const earlier = queuedMessage({
+      messageId: "message-1",
+      createdAt: "2026-06-08T10:00:01.000Z",
+    });
+    const manager = createThreadOutboxManager({
+      registry,
+      storage: {
+        load: async () => ({ messages: [later, earlier], errors: [] }),
+        write: async () => {},
+        remove: async () => {},
+      },
+    });
+
+    await expect(manager.load()).resolves.toBe(true);
+    expect(registry.get(manager.queuedMessagesByThreadKeyAtom)).toEqual({
+      "environment-1:thread-1": [earlier, later],
+    });
+  });
+
   it.each([1, 2, 3, 4, 5] as const)(
     "decodes persisted schema version %s into the current message",
     (schemaVersion) => {
