@@ -242,6 +242,58 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
     padding: 0 32px;
   }
 
+  .section-head {
+    margin-bottom: 56px;
+    max-width: 720px;
+  }
+
+  .section-head .eyebrow {
+    margin-bottom: 14px;
+  }
+
+  .section-head h2 {
+    font-size: clamp(32px, 4vw, 48px);
+    margin-bottom: 18px;
+    text-wrap: balance;
+  }
+
+  .section-head p {
+    color: var(--fg-muted);
+    font-size: 18px;
+    max-width: 620px;
+    letter-spacing: -0.005em;
+  }
+
+  /* A title that links to its own section, so the link is one click and a copy away. */
+  .title-link {
+    position: relative;
+  }
+
+  .title-link::before {
+    content: "#";
+    position: absolute;
+    top: 0;
+    right: 100%;
+    padding-right: 0.3em;
+    color: var(--fg-dim);
+    font-size: 0.6em;
+    font-weight: 400;
+    /* The title's own line height, so the mark centers on its first line. */
+    line-height: 1.75;
+    opacity: 0;
+    transition: opacity 0.15s ease;
+  }
+
+  .title-link:focus-visible::before {
+    opacity: 1;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .title-link:hover::before {
+      opacity: 1;
+    }
+  }
+
   .btn {
     display: inline-flex;
     align-items: center;

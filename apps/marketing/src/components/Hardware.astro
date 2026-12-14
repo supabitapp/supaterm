@@ -1,0 +1,410 @@
+---
+import {
+  AiBot,
+  ArrowRight,
+  CircleCheck,
+  CircleX,
+  GitFork,
+  iconSvgElements,
+  Mic,
+  Zap,
+} from "@supaterm/icons/nodes";
+import { Image } from "astro:assets";
+// Regenerate with `vp run screenshots:marketing-devices` after changing a model.
+import codexMicroPoster from "../assets/device-codex-micro.webp";
+import sidePulsePoster from "../assets/device-sidepulse.webp";
+import { STATUS_COLORS } from "../lib/deviceModels/codexMicroDemo";
+import { SIDE_PULSE_COLORS } from "../lib/deviceModels/sidePulseEffects";
+
+// The keycap legends the app's own Codex Micro layout shows, drawn onto the model's keys.
+const keycapIcons = {
+  fast: Zap,
+  approve: CircleCheck,
+  decline: CircleX,
+  fork: GitFork,
+  mic: Mic,
+  send: AiBot,
+};
+
+const hex = (color: number) => `#${color.toString(16).padStart(6, "0")}`;
+
+const lights = [
+  { id: "attention", name: "Needs you" },
+  { id: "working", name: "Working" },
+  { id: "done", name: "Done" },
+  { id: "idle", name: "Idle" },
+] as const;
+
+const posterSizes = "(max-width: 900px) calc(100vw - 40px), min(610px, 50vw)";
+
+const keyColors = [
+  { status: "working", name: "Working", hue: "Blue" },
+  { status: "unread", name: "Finished", hue: "Green" },
+  { status: "awaiting", name: "Waiting for you", hue: "Orange" },
+  { status: "error", name: "Failed", hue: "Red" },
+  { status: "idle", name: "Idle", hue: "White" },
+] as const;
+---
+
+<section id="hardware" class="sec-hardware">
+  <div class="container">
+    <div class="section-head">
+      <h2 class="display"><a class="title-link" href="#hardware">Agent status in the corner of your eye.</a></h2>
+    </div>
+
+    <div id="sidepulse" class="device">
+      <div class="device-stage" data-device="sidepulse">
+        <Image
+          src={sidePulsePoster}
+          alt="A SidePulse Pro in the SD card slot of a MacBook Pro, its LEDs glowing cyan"
+          widths={[640, sidePulsePoster.width]}
+          sizes={posterSizes}
+          quality={88}
+          loading="lazy"
+        />
+      </div>
+      <div class="device-copy">
+        <h3 class="display"><a class="title-link" href="#sidepulse">SidePulse</a></h3>
+        <p>
+          SidePulse Pro sits in a MacBook Pro's SD card slot. Its eight LEDs show the most urgent state
+          across every open thread.
+        </p>
+        <!-- The buttons stay disabled until the model is there to show their light. -->
+        <div class="lights" role="group" aria-label="SidePulse light">
+          {lights.map((light) => (
+            <button
+              type="button"
+              class="light"
+              data-light={light.id}
+              aria-pressed="false"
+              style={`--light: ${hex(SIDE_PULSE_COLORS[light.id])}`}
+              disabled
+            >
+              <span class="light-swatch" aria-hidden="true"></span>
+              {light.name}
+            </button>
+          ))}
+        </div>
+        <a class="device-link" href="/docs/sidepulse">
+          Set up SidePulse
+          <svg fill="currentColor" stroke="none" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" set:html={iconSvgElements(ArrowRight)}></svg>
+        </a>
+      </div>
+    </div>
+
+    <div id="codex-micro" class="device device--flipped">
+      <div class="device-stage" data-device="codex-micro" data-icons={JSON.stringify(keycapIcons)}>
+        <Image
+          src={codexMicroPoster}
+          alt="A Codex Micro keyboard with its six agent keys lit orange, blue, green, white, and red"
+          widths={[640, codexMicroPoster.width]}
+          sizes={posterSizes}
+          quality={88}
+          loading="lazy"
+        />
+      </div>
+      <div class="device-copy">
+        <h3 class="display"><a class="title-link" href="#codex-micro">Codex Micro</a></h3>
+        <p>
+          Work Louder's macro keyboard has six agent keys. Each follows a thread, lights up with its
+          state, and opens it when pressed. The other keys approve, decline, fork, dictate, and send.
+        </p>
+        <ul class="key-colors" aria-label="What each key color means">
+          {keyColors.map((key) => (
+            <li style={`--light: ${hex(STATUS_COLORS[key.status])}`}>
+              <span class="light-swatch" aria-hidden="true"></span>
+              <span class="hue">{key.hue}:</span>
+              {key.name}
+            </li>
+          ))}
+        </ul>
+        <a class="device-link" href="/docs/codex-micro">
+          Set up Codex Micro
+          <svg fill="currentColor" stroke="none" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" set:html={iconSvgElements(ArrowRight)}></svg>
+        </a>
+      </div>
+    </div>
+
+    <p class="hardware-note">
+      SidePulse Pro is made by InteliWEAR and Codex Micro by Work Louder. Both are sold separately, and
+      Supaterm is not affiliated with or endorsed by either.
+    </p>
+  </div>
+</section>
+
+<script>
+  import type { SidePulseLight } from "../lib/deviceModels/sidePulseEffects";
+
+  async function mount(stage: HTMLElement) {
+    const { createDeviceCanvas, mountDevice } = await import("../lib/deviceModels/stage");
+    // Asked for before any model is fetched: a browser that cannot draw one keeps the picture.
+    const canvas = createDeviceCanvas();
+    if (!canvas) return;
+
+    if (stage.dataset.device === "codex-micro") {
+      const { createCodexMicroModel } = await import("../lib/deviceModels/codexMicroModel");
+      mountDevice(stage, canvas, createCodexMicroModel(JSON.parse(stage.dataset.icons ?? "{}")));
+      return;
+    }
+
+    const { loadSidePulseModel } = await import("../lib/deviceModels/sidePulseModel");
+    const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>(".light"));
+    const show = (light: SidePulseLight) => {
+      for (const button of buttons) {
+        button.setAttribute("aria-pressed", String(button.dataset.light === light));
+      }
+    };
+    const model = await loadSidePulseModel("working", show);
+    const mounted = mountDevice(stage, canvas, model, (ready) => {
+      for (const button of buttons) button.disabled = !ready;
+    });
+    if (!mounted) return;
+    show("working");
+    for (const button of buttons) {
+      button.addEventListener("click", () => {
+        model.choose(button.dataset.light as SidePulseLight);
+        mounted.refresh();
+      });
+    }
+  }
+
+  const nearby = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        nearby.unobserve(entry.target);
+        // A model that fails to load leaves its picture, which is all there is to do about it.
+        mount(entry.target as HTMLElement).catch(() => undefined);
+      }
+    },
+    { rootMargin: "600px 0px" },
+  );
+  for (const stage of document.querySelectorAll(".device-stage")) nearby.observe(stage);
+</script>
+
+<style>
+  .sec-hardware {
+    padding: 96px 0;
+    border-top: 1px solid var(--border);
+  }
+
+  .device {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 64px;
+    /* A link to this device lands it clear of the sticky nav. */
+    scroll-margin-top: 96px;
+  }
+
+  .device + .device {
+    margin-top: 88px;
+  }
+
+  .device--flipped {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  }
+
+  /* The stage holds nothing a reader or a keyboard reaches, so moving it does not reorder the page. */
+  .device--flipped .device-stage {
+    order: 1;
+  }
+
+  .device-stage {
+    position: relative;
+    aspect-ratio: 4 / 3;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background:
+      radial-gradient(ellipse 70% 60% at 50% 42%, color-mix(in oklch, var(--fg) 5%, transparent), transparent),
+      var(--sidebar);
+    user-select: none;
+  }
+
+  /* The still picture holds the stage until the model has drawn, and stays if it never does. */
+  .device-stage img,
+  .device-stage :global(canvas) {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: opacity 0.6s ease;
+  }
+
+  .device-stage :global(canvas),
+  .device-stage[data-ready] img {
+    opacity: 0;
+  }
+
+  .device-stage[data-ready] :global(canvas) {
+    opacity: 1;
+  }
+
+  .device-copy {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 20px;
+    min-width: 0;
+    container-type: inline-size;
+  }
+
+  .device-copy h3 {
+    font-size: clamp(26px, 2.6vw, 34px);
+  }
+
+  .device-copy p {
+    color: var(--fg-muted);
+    font-size: 17px;
+    line-height: 1.55;
+    max-width: 46ch;
+    letter-spacing: -0.005em;
+    text-wrap: pretty;
+  }
+
+  .lights {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .light {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 14px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    color: var(--fg-muted);
+    font-size: 14px;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease,
+      transform 0.15s ease-out;
+  }
+
+  .light[aria-pressed="true"] {
+    border-color: var(--border-strong);
+    background: var(--surface);
+    color: var(--fg);
+  }
+
+  .light:enabled:active {
+    transform: scale(0.97);
+  }
+
+  .light:disabled {
+    cursor: default;
+  }
+
+  .light-swatch {
+    width: 8px;
+    height: 8px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    background: var(--light);
+    box-shadow: 0 0 10px color-mix(in oklch, var(--light) 60%, transparent);
+  }
+
+  .key-colors {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 18px;
+    list-style: none;
+    font-size: 14px;
+    color: var(--fg-muted);
+  }
+
+  .key-colors li {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    position: relative;
+  }
+
+  /* The legend's colors, named for readers who cannot see the swatches. */
+  .hue {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .device-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    color: var(--fg);
+  }
+
+  .device-link:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .hardware-note {
+    max-width: 640px;
+    margin-top: 72px;
+    color: var(--fg-dim);
+    font-size: 12px;
+    line-height: 1.6;
+    text-wrap: pretty;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .light:enabled:hover {
+      color: var(--fg);
+    }
+  }
+
+  @media (max-width: 900px) {
+    .device,
+    .device--flipped {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 28px;
+    }
+
+    .device--flipped .device-stage {
+      order: 0;
+    }
+
+    /* Squarer, so the keys come out large enough to tap. */
+    .device-stage[data-device="codex-micro"] {
+      aspect-ratio: 1;
+    }
+
+    .device + .device {
+      margin-top: 64px;
+    }
+  }
+
+  @media (pointer: coarse) {
+    .light {
+      padding-block: 12px;
+    }
+  }
+
+  /* Four across no longer fit, and three with one left over reads as a mistake. */
+  @container (max-width: 400px) {
+    .lights {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      align-self: stretch;
+    }
+  }
+
+  @media (max-width: 820px) {
+    .sec-hardware {
+      padding: 64px 0;
+    }
+
+    .container {
+      padding-left: 20px;
+      padding-right: 20px;
+    }
+  }
+</style>

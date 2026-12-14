@@ -6,6 +6,7 @@ import { getImage, Image } from "astro:assets";
 import desktopScreenshot from "../assets/app-desktop.webp";
 import appIcon from "../assets/icon.webp";
 import CommandLine from "../components/CommandLine.astro";
+import Hardware from "../components/Hardware.astro";
 import StoreBadges from "../components/StoreBadges.astro";
 import Layout from "../layouts/Layout.astro";
 import "../styles/boltComputer.css";
@@ -154,7 +155,7 @@ const screenshot = await getImage({
     <div class="container">
       <div class="section-head">
         <div class="eyebrow">Remote access</div>
-        <h2 class="display">End-to-end encrypted. No account needed.</h2>
+        <h2 class="display"><a class="title-link" href="#relay">End-to-end encrypted. No account needed.</a></h2>
         <p>With Iroh, you can pair your devices with four words. They connect directly when possible. If they need a relay, it can’t read your messages.</p>
       </div>
 
@@ -210,6 +211,8 @@ const screenshot = await getImage({
       </div>
     </div>
   </section>
+
+  <Hardware />
 </Layout>
 
 <script>
@@ -587,29 +590,6 @@ const screenshot = await getImage({
     font-size: 12px;
     line-height: 1.6;
     text-wrap: balance;
-  }
-
-  /* ── Sections ─────────────────────────────────────────── */
-  .section-head {
-    margin-bottom: 56px;
-    max-width: 720px;
-  }
-
-  .section-head .eyebrow {
-    margin-bottom: 14px;
-  }
-
-  .section-head h2 {
-    font-size: clamp(32px, 4vw, 48px);
-    margin-bottom: 18px;
-    text-wrap: balance;
-  }
-
-  .section-head p {
-    color: var(--fg-muted);
-    font-size: 18px;
-    max-width: 620px;
-    letter-spacing: -0.005em;
   }
 
   /* ── Relay ────────────────────────────────────────────── */
