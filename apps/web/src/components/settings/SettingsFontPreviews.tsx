@@ -250,7 +250,7 @@ export function TerminalFontPreview({ family, size }: { family: string; size: nu
       ref={mountSurface}
       // The preview fits its transcript; wheel input belongs to the Settings page.
       onWheelCapture={(event) => event.stopPropagation()}
-      className="relative my-2 h-52 overflow-hidden rounded-lg border border-border"
+      className="relative my-2 h-52 overflow-hidden rounded-lg border border-border has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-ring"
       aria-label={gt`Terminal font preview`}
     />
   );
