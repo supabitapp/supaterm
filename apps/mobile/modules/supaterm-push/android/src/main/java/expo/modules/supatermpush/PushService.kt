@@ -70,9 +70,20 @@ class PushService : ExpoFirebaseMessagingService() {
       return
     }
     require(kind in setOf("completed", "failed", "approval", "user_input", "test", "batch"))
+    showAlert(manager, id, metadata, alert, eventId, now)
+  }
+
+  private fun showAlert(
+    manager: NotificationManager,
+    id: String,
+    metadata: JSONObject,
+    alert: JSONObject,
+    eventId: String,
+    now: Long
+  ) {
     val environment = metadata.getString("environmentId")
     val thread = alert.optString("threadId")
-    val batch = kind == "batch"
+    val batch = alert.getString("kind") == "batch"
     val suppress = !batch && SupatermPushModule.foreground &&
       SupatermPushModule.visibleThreads.containsKey(environment to thread)
     val tag = when {
@@ -85,18 +96,19 @@ class PushService : ExpoFirebaseMessagingService() {
       manager.cancel(tag, 0)
     } else {
       manager.notify(tag, 0, buildNotification(manager, metadata, alert))
-      val shown = manager.areNotificationsEnabled() &&
-        (
-          Build.VERSION.SDK_INT < 26 ||
-            manager.getNotificationChannel("thread-updates")?.importance !=
-            NotificationManager.IMPORTANCE_NONE
-          )
-      if (shown && kind in setOf("completed", "failed") && alert.has("run")) {
-        recordCoveredResult(id, alert)
-      }
+      if (coversCard(manager, alert)) recordCoveredResult(id, alert)
     }
     if (thread.isNotEmpty()) updateSummary(manager, environment, metadata, tag, suppress)
   }
+
+  private fun coversCard(manager: NotificationManager, alert: JSONObject) =
+    alert.has("run") && alert.getString("kind") in setOf("completed", "failed") &&
+      manager.areNotificationsEnabled() &&
+      (
+        Build.VERSION.SDK_INT < 26 ||
+          manager.getNotificationChannel("thread-updates")?.importance !=
+          NotificationManager.IMPORTANCE_NONE
+        )
 
   private fun claimAlert(tag: String, eventId: String, alert: JSONObject, now: Long): Boolean {
     val prefs = pushPrefs()
