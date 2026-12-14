@@ -228,18 +228,20 @@ export function mountDevice<Target>(
     return [eye, direction];
   };
 
+  const release = (activate: boolean) => {
+    if (!pressed) return;
+    pressed.release(activate);
+    pressed = null;
+    redraw();
+  };
+
   if (controls) {
-    const release = (activate: boolean) => {
-      if (!pressed) return;
-      pressed.release(activate);
-      pressed = null;
-      redraw();
-    };
     canvas.addEventListener("pointermove", (event) => {
-      canvas.style.cursor = controls.at(...rayFrom(event)) === null ? "" : "pointer";
+      const over = renderer !== null && controls.at(...rayFrom(event)) !== null;
+      canvas.style.cursor = over ? "pointer" : "";
     });
     canvas.addEventListener("pointerdown", (event) => {
-      if (pressed || !event.isPrimary || event.button !== 0) return;
+      if (!renderer || pressed || !event.isPrimary || event.button !== 0) return;
       const target = controls.at(...rayFrom(event));
       if (target === null) return;
       // Captured, the pointer's release reaches the canvas wherever it lands, touch included.
@@ -248,12 +250,15 @@ export function mountDevice<Target>(
       redraw();
     });
     canvas.addEventListener("pointerup", (event) => {
-      if (event.pointerId === pressed?.pointer) {
-        release(controls.at(...rayFrom(event)) === pressed.target);
-      }
+      if (event.pointerId !== pressed?.pointer) return;
+      release(event.button === 0 && controls.at(...rayFrom(event)) === pressed.target);
     });
-    canvas.addEventListener("pointercancel", () => release(false));
-    canvas.addEventListener("lostpointercapture", () => release(false));
+    // A second finger is captured too, and its end must not cancel the first one's press.
+    const abandon = (event: PointerEvent) => {
+      if (event.pointerId === pressed?.pointer) release(false);
+    };
+    canvas.addEventListener("pointercancel", abandon);
+    canvas.addEventListener("lostpointercapture", abandon);
     // A window that loses focus mid-press may never deliver the release.
     window.addEventListener("blur", () => release(false));
   }
@@ -261,6 +266,7 @@ export function mountDevice<Target>(
   canvas.addEventListener("webglcontextlost", (event) => {
     event.preventDefault();
     renderer = null;
+    release(false);
     sleep();
     setReady(false);
   });
@@ -289,7 +295,7 @@ export function mountDevice<Target>(
   }).observe(container);
   reducedMotion.addEventListener("change", redraw);
   onPointerMove(() => {
-    if (unsubscribe === null && !reducedMotion.matches && nearbyPointer()) wake();
+    if (onScreen && unsubscribe === null && !reducedMotion.matches && nearbyPointer()) wake();
   });
 
   container.append(canvas);

@@ -136,6 +136,7 @@ export function createCodexMicroModel(
     const swell = still
       ? 1
       : 0.5 - 0.5 * Math.cos(((now - demo.voiceAt) / VOICE_BREATH_MS) * Math.PI * 2);
+    const chase = still ? 0 : now / SNAKE_MS;
     underglow.forEach((_, i) => {
       const light = firstUnderglow + i;
       if (demo.voice === "recording") {
@@ -143,7 +144,7 @@ export function createCodexMicroModel(
       } else if (demo.voice === "transcribing") {
         want(light, linearColor(VOICE_COLOR), UNDERGLOW_POWER * 2);
       } else if (selected.status === "working") {
-        const behind = (((now / SNAKE_MS - i / underglow.length) % 1) + 1) % 1;
+        const behind = (((chase - i / underglow.length) % 1) + 1) % 1;
         want(light, linearColor(STATUS_COLORS.working), UNDERGLOW_POWER * 1.5 * (1 - behind) ** 3);
       } else if (sinceSelected < HIGHLIGHT_MS) {
         const level = selected.status === "idle" ? IDLE_LEVEL : HIGHLIGHT_LEVEL;
@@ -153,6 +154,9 @@ export function createCodexMicroModel(
       }
     });
   };
+
+  aim(false);
+  shown.set(wanted);
 
   return {
     scene: {

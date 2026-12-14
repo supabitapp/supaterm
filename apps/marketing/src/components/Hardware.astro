@@ -248,6 +248,7 @@ const keyColors = [
     align-items: flex-start;
     gap: 20px;
     min-width: 0;
+    container-type: inline-size;
   }
 
   .device-copy h3 {
@@ -388,7 +389,7 @@ const keyColors = [
   }
 
   /* Four across no longer fit, and three with one left over reads as a mistake. */
-  @media (max-width: 480px) {
+  @container (max-width: 400px) {
     .lights {
       display: grid;
       grid-template-columns: 1fr 1fr;
