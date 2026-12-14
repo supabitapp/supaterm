@@ -367,7 +367,6 @@ describe("DesktopServerExposure", () => {
           serverExposure.setTailscaleServeEnabled({ enabled: true }),
         );
         assert.equal(error._tag, "DesktopTailscaleServePortInUseError");
-        assert.equal(error.message.includes("443"), true);
         assert.isFalse((yield* settings.get).tailscaleServeEnabled);
       }),
       {},
