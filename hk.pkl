@@ -15,7 +15,7 @@ steps {
     // generated Codex protocol schema are committed whole.
     exclude = List(
       "apps/mobile/modules/*/Vendor/**",
-      "patches/@cursor__sdk@1.5.4.patch",
+      "patches/@cursor__sdk@*.patch",
       "packages/effect-codex-app-server/src/_generated/**"
     )
     check = "hk util check-added-large-files --maxkb=2048 {{files}}"

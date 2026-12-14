@@ -89,6 +89,12 @@ export const make = Effect.gen(function* () {
       );
     const now = DateTime.toEpochMillis(yield* DateTime.now);
     const selected = snapshots.find((provider) => provider.instanceId === selection.instanceId);
+    // An instance still reading its secrets is listed as unavailable; only a removed one falls back.
+    const removed =
+      selected === undefined &&
+      !(yield* registry.listUnavailable).some(
+        (provider) => provider.instanceId === selection.instanceId,
+      );
     const selectedDisabled = selected?.enabled === false;
     // A review guide reaches a non-investigating agent only through a fallback.
     const cannotInvestigate =
@@ -97,6 +103,7 @@ export const make = Effect.gen(function* () {
       !investigates(selected.instanceId);
     // Only a failed probe counts: a pending one is also not installed yet.
     const unusable =
+      removed ||
       cannotInvestigate ||
       selectedDisabled ||
       (selected?.enabled === true &&

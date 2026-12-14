@@ -62,7 +62,10 @@ const compaction = (fields: Record<string, unknown>) => ({
   ...fields,
 });
 
-const listHistory = (messages: ReadonlyArray<unknown>) =>
+const listHistory = (
+  messages: ReadonlyArray<unknown>,
+  encode: (body: string) => string = (body) => body,
+) =>
   Effect.gen(function* () {
     const transport = Layer.succeed(
       HttpClient.HttpClient,
@@ -71,7 +74,7 @@ const listHistory = (messages: ReadonlyArray<unknown>) =>
           assert.include(request.url, "/api/session/ses_repro/message");
           return HttpClientResponse.fromWeb(
             request,
-            new Response(JSON.stringify({ data: messages, cursor: {} }), {
+            new Response(encode(JSON.stringify({ data: messages, cursor: {} })), {
               headers: { "content-type": "application/json" },
             }),
           );
@@ -116,6 +119,15 @@ describe("OpenCode2Client message history", () => {
     }),
   );
 });
+
+it.effect("decodes a compaction whose type is written with a JSON escape", () =>
+  Effect.gen(function* () {
+    const history = yield* listHistory([compaction({ status: "completed" })], (body) =>
+      body.replace('"compaction"', '"compac\\u0074ion"'),
+    );
+    assert.deepInclude(history.data[0], { type: "compaction", recent: "" });
+  }),
+);
 
 describe("OpenCode2Client native image jobs", () => {
   it.effect.each([{ path: "/work/image.png", location: "/work" }])(

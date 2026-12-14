@@ -256,6 +256,7 @@ const fillCompactionRecents = HttpClient.transformResponse(
       return response;
     }
     const text = yield* response.text;
+    if (!text.includes("compaction") && !text.includes("\\u")) return response;
     const filled = list
       ? Option.map(decodePage(text), (page) =>
           encodePage({ ...page, data: page.data.map(fillCompactionRecent) }),

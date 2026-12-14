@@ -186,27 +186,37 @@ it.layer(layerClaudeTextGenerationTest)("ClaudeTextGeneration", (it) => {
   );
 
   it.effect("overrides saved Fast for structured generation while unavailable", () =>
-    withFakeClaudeEnv(
-      {
-        output: JSON.stringify({ structured_output: { title: "Fast mode check" } }),
-        argsMustContain: '--settings {"disableAllHooks":true,"fastMode":false}',
-        fastModeBlocked: Effect.succeed(true),
-      },
-      (generation) =>
-        generation
-          .generateThreadTitle({
-            cwd: process.cwd(),
-            message: "Summarize this work",
-            modelSelection: createModelSelection(
-              ProviderInstanceId.make("claudeAgent"),
-              SYNTHETIC_CLAUDE_CAPABLE_MODEL,
-              [{ id: "fastMode", value: true }],
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const settingsLog = yield* fs.makeTempFileScoped({ suffix: ".json" });
+      yield* withFakeClaudeEnv(
+        {
+          output: JSON.stringify({ structured_output: { title: "Fast mode check" } }),
+          settingsLog,
+          fastModeBlocked: Effect.succeed(true),
+        },
+        (generation) =>
+          generation
+            .generateThreadTitle({
+              cwd: process.cwd(),
+              message: "Summarize this work",
+              modelSelection: createModelSelection(
+                ProviderInstanceId.make("claudeAgent"),
+                SYNTHETIC_CLAUDE_CAPABLE_MODEL,
+                [{ id: "fastMode", value: true }],
+              ),
+            })
+            .pipe(
+              Effect.tap((result) =>
+                Effect.sync(() => expect(result.title).toBe("Fast mode check")),
+              ),
             ),
-          })
-          .pipe(
-            Effect.tap((result) => Effect.sync(() => expect(result.title).toBe("Fast mode check"))),
-          ),
-    ),
+      );
+      expect(JSON.parse(yield* fs.readFileString(settingsLog))).toEqual({
+        disableAllHooks: true,
+        fastMode: false,
+      });
+    }).pipe(Effect.scoped),
   );
 
   it.effect(
@@ -363,32 +373,40 @@ it.layer(layerClaudeTextGenerationTest)("ClaudeTextGeneration", (it) => {
   );
 
   it.effect("passes --settings from the instance launch args to Claude text generation", () =>
-    withFakeClaudeEnv(
-      {
-        output: JSON.stringify({
-          structured_output: {
-            title: "Use instance settings",
-          },
-        }),
-        argsMustContain: `"env":{"ANTHROPIC_VERTEX_PROJECT_ID":"vertex-project-a"}`,
-        claudeConfig: {
-          launchArgs: `--settings '{"env":{"ANTHROPIC_VERTEX_PROJECT_ID":"vertex-project-a"}}'`,
-        },
-      },
-      (textGeneration) =>
-        Effect.gen(function* () {
-          const generated = yield* textGeneration.generateThreadTitle({
-            cwd: process.cwd(),
-            message: "thread title",
-            modelSelection: {
-              instanceId: ProviderInstanceId.make("claudeAgent"),
-              model: SYNTHETIC_CLAUDE_STANDARD_MODEL,
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const settingsLog = yield* fs.makeTempFileScoped({ suffix: ".json" });
+      yield* withFakeClaudeEnv(
+        {
+          output: JSON.stringify({
+            structured_output: {
+              title: "Use instance settings",
             },
-          });
+          }),
+          argsMustNotContain: "vertex-project-a",
+          settingsLog,
+          claudeConfig: {
+            launchArgs: `--settings '{"env":{"ANTHROPIC_VERTEX_PROJECT_ID":"vertex-project-a"}}'`,
+          },
+        },
+        (textGeneration) =>
+          Effect.gen(function* () {
+            const generated = yield* textGeneration.generateThreadTitle({
+              cwd: process.cwd(),
+              message: "thread title",
+              modelSelection: {
+                instanceId: ProviderInstanceId.make("claudeAgent"),
+                model: SYNTHETIC_CLAUDE_STANDARD_MODEL,
+              },
+            });
 
-          expect(generated.title).toBe(sanitizeThreadTitle("Use instance settings"));
-        }),
-    ),
+            expect(generated.title).toBe(sanitizeThreadTitle("Use instance settings"));
+          }),
+      );
+      expect(JSON.parse(yield* fs.readFileString(settingsLog))).toMatchObject({
+        env: { ANTHROPIC_VERTEX_PROJECT_ID: "vertex-project-a" },
+      });
+    }).pipe(Effect.scoped),
   );
 
   it.effect.each([{ previousTitle: undefined, label: "generating" }])(

@@ -400,7 +400,7 @@ describe("PiAdapterV2", () => {
   );
 
   piTest(
-    "sends native image bytes with saved paths and byte-sniffed media types",
+    "sends native image bytes with saved paths and byte-sniffed media types, and only paths for other files",
     Effect.gen(function* () {
       const host = yield* ProviderHost.ProviderHost;
       const fs = yield* FileSystem.FileSystem;
@@ -409,10 +409,11 @@ describe("PiAdapterV2", () => {
         name: string,
         mimeType: string,
         bytes: Uint8Array,
+        type: "image" | "file" = "image",
       ) {
         const attachment: ChatAttachment = {
           id: ChatAttachmentId.make(id),
-          type: "image",
+          type,
           name,
           mimeType,
           sizeBytes: bytes.byteLength,
@@ -428,13 +429,21 @@ describe("PiAdapterV2", () => {
         "image/jpeg",
         new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
       );
+      const svg = yield* writeImg(
+        "svg",
+        "diagram.svg",
+        "image/svg+xml",
+        new TextEncoder().encode("<svg/>"),
+        "file",
+      );
       const { fake, thread } = yield* openPi();
       yield* thread.startTurn("Hello pi", {
-        attachments: [png.attachment, mislabelled.attachment],
+        attachments: [png.attachment, mislabelled.attachment, svg.attachment],
       });
       const prompt = yield* fake.takeRequest("prompt");
       assert.include(String(prompt["message"]), png.filePath);
       assert.include(String(prompt["message"]), mislabelled.filePath);
+      assert.include(String(prompt["message"]), svg.filePath);
       assert.deepEqual(prompt["images"], [
         { type: "image", data: "AQID", mimeType: "image/png" },
         { type: "image", data: "iVBORw0KGgo=", mimeType: "image/png" },

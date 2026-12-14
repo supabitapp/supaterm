@@ -4,13 +4,17 @@ import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { ThreadListWorkingStatus } from "./thread-list-working-status";
 
 const environmentId = EnvironmentId.make("environment");
+const durationRenders = vi.hoisted(() => ({ count: 0 }));
 const app = vi.hoisted(() => ({
   state: "active",
   listeners: new Set<(state: string) => void>(),
 }));
 vi.mock("react-native", () => ({
   Platform: { OS: "ios" },
-  Text: "b",
+  Text: (props: { children: string }) => {
+    durationRenders.count += 1;
+    return props.children;
+  },
   AppState: {
     get currentState() {
       return app.state;
@@ -22,6 +26,8 @@ vi.mock("react-native", () => ({
   },
 }));
 vi.mock("../../components/ui/AppText", () => ({ AppText: "span" }));
+vi.mock("../../components/ui/Pane", () => ({ usePaneRole: () => null }));
+vi.mock("@react-navigation/native", () => ({ useIsFocused: () => true }));
 
 const startedAt = "2026-10-06T10:00:00.000Z";
 let renderer: ReactTestRenderer | null = null;
@@ -84,6 +90,11 @@ it("updates seconds, minutes, and hours without rerendering the row", async () =
     vi.advanceTimersByTime(17_000);
   });
   expect(text()).toBe("Working 1m");
+  const rendersAtOneMinute = durationRenders.count;
+  await act(() => {
+    vi.advanceTimersByTime(10_000);
+  });
+  expect(durationRenders.count).toBe(rendersAtOneMinute);
   vi.setSystemTime(Date.parse(startedAt) + 90 * 60_000);
   await act(() => {
     vi.advanceTimersByTime(1_000);

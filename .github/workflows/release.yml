@@ -333,10 +333,6 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ needs.preflight.outputs.ref }}
-          sparse-checkout: |
-            /*
-            !/.repos/
-          sparse-checkout-cone-mode: false
 
       - name: Setup Mise
         uses: ./.github/actions/setup-mise

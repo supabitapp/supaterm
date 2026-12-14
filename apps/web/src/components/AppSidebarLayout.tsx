@@ -51,6 +51,7 @@ import {
 } from "./ui/sidebar";
 import { type CommandHandler, registerCommands, registerMenuAction } from "../shortcuts/dispatcher";
 import { resolveThreadRouteRef } from "../threadRoutes";
+import { eventDocument } from "../lib/ownerWindow";
 import { useGT } from "gt-react";
 
 const MACOS_TRAFFIC_LIGHTS_LEFT_INSET = "var(--desktop-window-controls-inset, 90px)";
@@ -220,7 +221,7 @@ function registerSidebarToggleCommand(router: AnyRouter, toggleSidebar: () => vo
         // the toggle stays available everywhere else.
         if (
           event &&
-          isRichTextBoldShortcut(event, window.getSelection()) &&
+          isRichTextBoldShortcut(event, eventDocument(event).getSelection()) &&
           event.target instanceof HTMLElement &&
           event.target.closest('[data-composer-rich-text="true"]')
         ) {
