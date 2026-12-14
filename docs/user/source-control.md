@@ -78,7 +78,7 @@ The Pull requests page shows each pull request's position in its GitHub stack.
 
 ## Issues
 
-Open **Issues** from the sidebar's utility row or **Open issues** in the command palette to browse, filter, search, save views, comment, edit, and change the state of issues from GitHub, GitLab, Azure DevOps, Forgejo, GitCafe, Linear, and Jira Cloud. On mobile, Issues shares its tab with Pull requests; tap the title to switch.
+Open **Issues** from the sidebar's utility row or **Open issues** in the command palette to browse, filter, search, save views, comment, edit, and change the state of issues from GitHub, GitLab, Azure DevOps, Forgejo, Linear, and Jira Cloud. GitCafe issues can be browsed and searched but not changed. On mobile, Issues shares its tab with Pull requests; tap the title to switch.
 
 - **Linear**: Connect an API key in **Settings → Source control & issues**, then pick one or more teams for each project. You can add several Linear accounts. Agents file new issues in the first team picked unless you name another. If no project binds Linear, an agent in any thread, including a No project thread, can open and update an issue by its full URL.
 - **Jira Cloud**: Connect your site (`yourteam.atlassian.net`), account email, and an [API token](https://id.atlassian.com/manage-profile/security/api-tokens) in **Settings → Source control & issues**, then pick the Jira projects to show. Use **Add account** for another site or user. Issues move along their workflow's transitions; reactions and linked pull requests are not available, and new issues are filed as a Task. On a Jira Service Management issue, a comment starts as an **Internal note**; choose **Reply to customer** to send a public reply.
