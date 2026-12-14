@@ -68,7 +68,8 @@ const make = Effect.gen(function* () {
       switch (event.type) {
         case "run.updated": {
           const run = event.payload;
-          if (run.startedAt === null || run.completedAt === null || !isNew(run.completedAt)) return;
+          if (run.completedAt === null || !isNew(run.completedAt)) return;
+          if (run.startedAt === null && run.status !== "failed") return;
           if (
             run.status !== "completed" &&
             run.status !== "failed" &&
@@ -79,10 +80,15 @@ const make = Effect.gen(function* () {
           }
           const thread = yield* projections.getThread(event.threadId);
           return yield* hub.publish({
-            ...envelope(`thread.run_settled:${run.id}`, thread, run.completedAt, {
-              type: "agent",
-              id: run.providerInstanceId,
-            }),
+            ...envelope(
+              `thread.run_settled:${run.id}:${DateTime.toEpochMillis(run.completedAt)}`,
+              thread,
+              run.completedAt,
+              {
+                type: "agent",
+                id: run.providerInstanceId,
+              },
+            ),
             type: "thread.run_settled",
             runId: run.id,
             outcome: run.status,
