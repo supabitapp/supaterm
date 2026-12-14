@@ -59,7 +59,7 @@ type Operation =
   | { type: "activity"; grant: string; target: LiveTarget | null }
   | { type: "bindCard"; grant: string; channel: string; token: string }
   | ({ type: "send" } & Envelope)
-  | ({ type: "live"; channel: string; phase: "update" | "end" } & Envelope);
+  | ({ type: "live"; channel: string; phase: "update" | "end"; urgent: boolean } & Envelope);
 
 interface Command {
   installation: string;
@@ -123,9 +123,10 @@ function parseOperation(path: string, body: Record<string, unknown>): Operation 
         Number.isSafeInteger(expiresAt)
       ) {
         if (path === "/v1/send") return { type: "send", eventId, ciphertext, expiresAt };
-        const { channel, phase } = body;
+        const { channel, phase, urgent = false } = body;
+        if (typeof urgent !== "boolean") return;
         if (isId(channel) && (phase === "update" || phase === "end"))
-          return { type: "live", channel, phase, eventId, ciphertext, expiresAt };
+          return { type: "live", channel, phase, urgent, eventId, ciphertext, expiresAt };
       }
   }
 }
@@ -530,7 +531,8 @@ export class PushInstallation {
     };
     const message = payload();
     const [result] = await Promise.all([
-      message && push(message, providerDeadline),
+      message &&
+        push(message, providerDeadline, op.type === "live" && op.phase === "update" && op.urgent),
       this.scheduleCleanup(),
     ]);
     const latest = this.live("registration");

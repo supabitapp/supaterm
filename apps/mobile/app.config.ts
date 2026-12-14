@@ -135,6 +135,7 @@ const widgetsPlugin: NonNullable<ExpoConfig["plugins"]>[number] = [
   {
     bundleIdentifier: `${iosBundleIdentifier}.widgets`,
     groupIdentifier: `group.${iosBundleIdentifier}`,
+    frequentUpdates: iosPush,
     enableAndroid: true,
     widgets: [
       {

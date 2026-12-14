@@ -255,6 +255,7 @@ it("binds encrypted activity updates to the owner's token without retiring ordin
   expect(url).toContain("/3/device/" + token);
   const headers = new Headers(init.headers);
   expect(headers.get("apns-push-type")).toBe("liveactivity");
+  expect(headers.get("apns-priority")).toBe("5");
   expect(headers.get("apns-topic")).toBe("com.supaterm.mobile.preview.push-type.liveactivity");
   expect(String(init.body).length).toBeLessThan(4096);
   expect(JSON.parse(String(init.body))).toEqual({
@@ -312,7 +313,8 @@ it("keeps one encrypted iOS card until the last environment ends", async () => {
   const channel = "g".repeat(43);
   const token = "d".repeat(64);
   const payload = () => JSON.parse(String(outbound.mock.lastCall?.[1].body)).aps;
-  const send = async (letter: string, phase = "update") => {
+  const priority = () => new Headers(outbound.mock.lastCall?.[1].headers).get("apns-priority");
+  const send = async (letter: string, phase = "update", urgent = false) => {
     const bearer = letter.repeat(43);
     const grant = await scopedDigest("send", bearer);
     expect((await call("grant", { installation, grant })).status).toBe(204);
@@ -322,6 +324,7 @@ it("keeps one encrypted iOS card until the last environment ends", async () => {
       ...event,
       channel,
       phase,
+      ...(urgent ? { urgent } : {}),
       eventId: (phase === "end" ? "z" : letter).repeat(43),
       ciphertext: letter.repeat(678),
     };
@@ -331,8 +334,11 @@ it("keeps one encrypted iOS card until the last environment ends", async () => {
     return { eventId: data.eventId, ciphertext: data.ciphertext };
   };
   const a = await send("a");
-  const b = await send("b");
+  expect(priority()).toBe("5");
+  const b = await send("b", "update", true);
+  expect(priority()).toBe("10");
   const c = await send("c");
+  expect(priority()).toBe("5");
   expect(payload()["content-state"].updates).toEqual([c, b, a]);
   const d = await send("d");
   const e = await send("e");
@@ -346,8 +352,10 @@ it("keeps one encrypted iOS card until the last environment ends", async () => {
   expect(payload().event).toBe("update");
   expect(payload()["content-state"].updates).toEqual([c, a]);
   await send("a", "end");
+  expect(priority()).toBe("5");
   expect(payload()["content-state"].updates).toEqual([c]);
   await send("c", "end");
+  expect(priority()).toBe("10");
   expect(payload().event).toBe("end");
   expect(payload()["dismissal-date"]).toBeLessThan(payload().timestamp);
 });

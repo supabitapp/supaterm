@@ -36,6 +36,6 @@ Under **Send test notification**, check the status next to your environment.
 
 ## Privacy and turning off notifications
 
-Each environment encrypts thread names, projects, and models for your phone. Delivery services see routing and timing, including when live updates end. Lock screen previews can reveal decrypted details. If decryption fails, iOS may show a generic alert.
+Each environment encrypts thread names, projects, and models for your phone. Delivery services see routing and timing, including when live updates end. On iPhone, they also see which updates have high priority. Lock screen previews can reveal decrypted details. If decryption fails, iOS may show a generic alert.
 
 Turn off **Device notifications** to stop alerts on this phone. If offline, reopen Supaterm when connected to finish turning off delivery. To disconnect your phone from one environment entirely, revoke its access under **Settings → Sharing & access → Authorized clients** on that computer.

@@ -26,6 +26,7 @@ import { type makeRegistrations, type Registration, sameActivity } from "./regis
 
 export const completionConfirmationMs = 5_000;
 const heartbeat = 300_000;
+const resultFreshnessMs = 120_000;
 const changes = new Set([
   "run.created",
   "run.updated",
@@ -72,6 +73,26 @@ export const listedThread = Effect.fn("MobilePush.listedThread")(function* (
   return thread;
 });
 
+function needsAttention(status: LiveRow["status"] | undefined) {
+  return status === "approval" || status === "user_input";
+}
+
+export function isUrgentActivity(
+  previous: LiveSnapshot | undefined,
+  current: LiveSnapshot,
+  onlyWhenNeeded: boolean,
+  freshResults: ReadonlySet<string>,
+) {
+  if (previous?.kind !== "update" || current.kind !== "update") return false;
+  const before = [previous, ...previous.others];
+  return [current, ...current.others].some(({ threadId, status }) => {
+    if (status === "working" || (onlyWhenNeeded && status === "completed")) return false;
+    const prior = before.find((row) => row.threadId === threadId)?.status;
+    if (needsAttention(status)) return !needsAttention(prior);
+    return prior !== "completed" && prior !== "failed" && freshResults.has(threadId);
+  });
+}
+
 export const makeLiveUpdates = Effect.fn("MobilePush.liveUpdates")(function* (
   registrations: Effect.Success<typeof makeRegistrations>,
   privateKey: Effect.Effect<Uint8Array, MobilePushError>,
@@ -87,6 +108,7 @@ export const makeLiveUpdates = Effect.fn("MobilePush.liveUpdates")(function* (
     {
       registration: Registration;
       state: LiveSnapshot;
+      accepted: LiveSnapshot | undefined;
       nextAt: number;
       retryDelay: number;
     }
@@ -218,6 +240,10 @@ export const makeLiveUpdates = Effect.fn("MobilePush.liveUpdates")(function* (
     }
     const now = yield* Clock.currentTimeMillis;
     const current = yield* snapshot(now);
+    const freshResults = new Set<string>();
+    for (const [id, { resultAt }] of tracked) {
+      if (typeof resultAt === "number" && now - resultAt <= resultFreshnessMs) freshResults.add(id);
+    }
     const secret = yield* privateKey;
     yield* Effect.forEach(
       rows.values(),
@@ -246,7 +272,13 @@ export const makeLiveUpdates = Effect.fn("MobilePush.liveUpdates")(function* (
           )
             return;
           const keys = pushKeys(secret, row.publicKey, row.installation);
-          const envelope = sealActivity(keys, state, channel, now, row.activityFormat);
+          const urgent =
+            row.activityFormat === "grouped-v2" &&
+            isUrgentActivity(prior?.accepted, state, row.onlyWhenNeeded === true, freshResults);
+          const envelope = {
+            ...sealActivity(keys, state, channel, now, row.activityFormat),
+            ...(urgent ? { urgent } : {}),
+          };
           const status = yield* Effect.tryPromise({
             try: (signal) => postAlert(fetch, row, keys.sender, envelope, signal),
             catch: () => new MobilePushError({ reason: "delivery_failed" }),
@@ -271,6 +303,7 @@ export const makeLiveUpdates = Effect.fn("MobilePush.liveUpdates")(function* (
           last.set(sessionId, {
             registration: row,
             state,
+            accepted: status === 204 ? state : prior?.accepted,
             nextAt: now + (retryDelay || repeat),
             retryDelay,
           });

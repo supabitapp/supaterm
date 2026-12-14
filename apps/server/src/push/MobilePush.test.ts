@@ -31,7 +31,8 @@ import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
-import { sealActivity } from "./delivery.ts";
+import { type LiveRow, sealActivity } from "./delivery.ts";
+import { isUrgentActivity } from "./liveUpdates.ts";
 import { layerFromEvents, MobilePush } from "./MobilePush.ts";
 import { makeRegistrations, type Registration } from "./registrations.ts";
 
@@ -350,6 +351,7 @@ it.effect.each([
           action: "activity",
           publicKey,
           channel,
+          activityFormat: "grouped-v2",
         });
         const settled = {
           id: MilestoneId.make("completed"),
@@ -371,9 +373,13 @@ it.effect.each([
         assert.lengthOf(pushes(), 0);
         const latestActivity = Effect.promise(async () => {
           const live = sent.findLast((r) => r.url.endsWith("/live"))!;
-          return decrypt(keys, await live.clone().json(), channel);
+          const body = await live.clone().json();
+          const activity = await openGroupedActivity(keys, channel, body);
+          return { kind: activity.kind, status: activity.rows?.[0][3], urgent: body.urgent };
         });
-        assert.strictEqual((yield* latestActivity).status, "working");
+        const initial = yield* latestActivity;
+        assert.strictEqual(initial.status, "working");
+        assert.isUndefined(initial.urgent);
         if (afterChecks === "ready") yield* TestClock.adjust("4 minutes");
         const released = {
           type: "thread.pull-request-link-updated",
@@ -435,7 +441,9 @@ it.effect.each([
         }
         yield* TestClock.adjust("10 seconds");
         assert.lengthOf(pushes(), alerts);
-        assert.strictEqual((yield* latestActivity).status, alerts ? "completed" : "working");
+        const result = yield* latestActivity;
+        assert.strictEqual(result.status, alerts ? "completed" : "working");
+        assert.strictEqual(result.urgent, alerts ? true : undefined);
         yield* PubSub.publish(events, released);
         yield* TestClock.adjust("10 seconds");
         assert.lengthOf(pushes(), alerts);
@@ -443,7 +451,9 @@ it.effect.each([
           const alert = yield* Effect.promise(async () => decrypt(keys, await pushes()[0]!.json()));
           assert.strictEqual(alert.kind, "completed");
           assert.strictEqual(alert.threadId, threadId);
-          yield* TestClock.adjust("15 minutes");
+          yield* TestClock.adjust("6 minutes");
+          assert.isUndefined((yield* latestActivity).urgent);
+          yield* TestClock.adjust("9 minutes");
           assert.strictEqual((yield* latestActivity).kind, "end");
         }
       }).pipe(
@@ -457,6 +467,30 @@ it.effect.each([
       );
     }),
 );
+
+it("prioritizes new requests and recent results across all rows according to phone preferences", () => {
+  const card = (status: LiveRow["status"]) => ({
+    kind: "update" as const,
+    threadId: "first",
+    project: "App",
+    thread: "First",
+    model: "model",
+    run: "run",
+    status: "approval" as const,
+    working: Number(status === "working"),
+    waiting: status === "approval" || status === "user_input" ? 2 : 1,
+    others: [{ threadId: "second", project: "App", thread: "Second", status }],
+  });
+  const working = card("working");
+  const fresh = new Set(["second"]);
+  assert.isFalse(isUrgentActivity(undefined, card("approval"), false, fresh));
+  assert.isTrue(isUrgentActivity(working, card("approval"), true, fresh));
+  assert.isTrue(isUrgentActivity(working, card("user_input"), true, fresh));
+  assert.isFalse(isUrgentActivity(card("approval"), card("user_input"), false, fresh));
+  assert.isTrue(isUrgentActivity(working, card("failed"), true, fresh));
+  assert.isFalse(isUrgentActivity(working, card("completed"), true, fresh));
+  assert.isFalse(isUrgentActivity(working, card("failed"), false, new Set()));
+});
 
 it("bounds multi-thread activity without truncating the primary request or expiring active work early", async () => {
   const keys = pushKeys(

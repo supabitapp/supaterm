@@ -201,7 +201,7 @@ export async function prepareDelivery(env: ProviderEnv, device: Device) {
   if (!response.ok) return;
   const bearer = await response.text();
 
-  return async (data: Payload, expiresAt: number): Promise<Result> => {
+  return async (data: Payload, expiresAt: number, urgent = false): Promise<Result> => {
     const ttl = expiresAt - Math.floor(Date.now() / 1000);
     if (ttl <= 0) return "invalid";
     const headers = new Headers({
@@ -218,7 +218,7 @@ export async function prepareDelivery(env: ProviderEnv, device: Device) {
         const timestamp = Math.floor(Date.now() / 1000);
         headers.set("apns-topic", provider.topic + ".push-type.liveactivity");
         headers.set("apns-push-type", "liveactivity");
-        headers.set("apns-priority", "5");
+        headers.set("apns-priority", data.phase === "end" || urgent ? "10" : "5");
         headers.set("apns-collapse-id", data.channel);
         body = JSON.stringify({
           aps: {
