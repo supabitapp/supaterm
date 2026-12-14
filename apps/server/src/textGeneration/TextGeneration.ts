@@ -97,6 +97,7 @@ export const make = Effect.gen(function* () {
       !investigates(selected.instanceId);
     // Only a failed probe counts: a pending one is also not installed yet.
     const unusable =
+      selected === undefined ||
       cannotInvestigate ||
       selectedDisabled ||
       (selected?.enabled === true &&
