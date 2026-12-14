@@ -28,7 +28,6 @@ import { useEnvironments, type EnvironmentPresentation } from "../../state/envir
 import {
   chooseVoiceDestination,
   cloudVoiceConnectionAtom,
-  cloudVoiceKeysAtom,
   localVoiceTranscriberAtom,
   voiceConnectionAtom,
   voiceGrantAtom,
@@ -37,7 +36,7 @@ import {
 import { LocalModelChoice } from "./VoiceModelSection";
 import { CloudVoiceChoice } from "./CloudVoiceSection";
 import type { VoiceGrant } from "../voice-input/voiceGrantStorage";
-import { CLOUD_SPEECH_LABELS, CloudSpeechProvider, type EnvironmentId } from "@supaterm/contracts";
+import { CLOUD_SPEECH_LABELS, type EnvironmentId } from "@supaterm/contracts";
 import { ThreadSwipeable } from "../home/thread-swipe-actions";
 import { ListActionRow as SettingsActionRow } from "../../components/ui/ListActionRow";
 import { SettingsDragHandle } from "./components/SettingsDragHandle";
@@ -121,9 +120,9 @@ const UNAVAILABLE_EXPLANATION =
         "Dictation on this device needs iOS 26 or later, a supported device, and a supported language. Your keyboard’s dictation is separate.",
       );
 
-function saveDestination(id: EnvironmentId | null, provider?: CloudSpeechProvider) {
+function saveDestination(id: EnvironmentId | null) {
   try {
-    chooseVoiceDestination(id, provider);
+    chooseVoiceDestination(id);
   } catch {
     Dialog.alert(
       m(msg("Could not save transcription choice")),
@@ -150,65 +149,37 @@ function EnvironmentChoice({
   const id = environment.environmentId;
   const local = useAtomValue(voiceConnectionAtom(id)) !== null;
   const cloud = useAtomValue(cloudVoiceConnectionAtom(id)) !== null;
-  const keys = useAtomValue(cloudVoiceKeysAtom(id));
-  const usable = local || cloud;
   const destination = grant?.destination.environmentId === id ? grant.destination : null;
-  const activeCloud = destination?.kind === "cloud" ? destination : null;
-  const localSelected = destination?.kind === "environment";
-  const saved = AsyncResult.isSuccess(keys) ? keys.value : null;
-  // OpenRouter needs a model, so it gets a one-tap row only while it is the active choice.
-  const cloudRows = CloudSpeechProvider.literals.filter(
-    (provider) =>
-      provider === activeCloud?.provider || (provider !== "openrouter" && saved?.[provider]),
-  );
   return (
-    <>
-      <ListChoiceRow
-        label={environment.label}
-        selected={localSelected}
-        disabled={!usable}
-        description={
-          environment.connection.phase !== "connected"
-            ? gt`Not connected`
-            : !usable
-              ? gt`Transcription unavailable`
-              : (environment.displayUrl ?? gt`Send finished recordings to this environment.`)
-        }
-        separated
-        onPress={() => {
-          if (localSelected) return;
-          if (!local) return onCloudOnly();
-          // Audio already goes to this environment; only the method changes.
-          if (activeCloud) return saveDestination(id);
-          Dialog.confirm({
-            title: gt`Send microphone audio to ${{ environment: environment.label }}?`,
-            message: gt`Finished recordings will be sent to ${{ destination: environment.displayUrl ?? environment.label }} for transcription. You can switch back to This device at any time.`,
-            confirmText: gt`Use environment`,
-            onConfirm: () => saveDestination(id),
-          });
-        }}
-      />
-      {cloudRows.map((provider) => {
-        const selected = activeCloud?.provider === provider;
-        return (
-          <ListChoiceRow
-            key={provider}
-            label={gt`${{ provider: CLOUD_SPEECH_LABELS[provider] }} through ${{ environment: environment.label }}`}
-            description={
-              activeCloud?.provider === "openrouter" && selected
-                ? activeCloud.model
-                : gt`Cloud provider`
-            }
-            selected={selected}
-            disabled={!cloud}
-            separated
-            onPress={() => {
-              if (!selected) saveDestination(id, provider);
-            }}
-          />
-        );
-      })}
-    </>
+    <ListChoiceRow
+      label={environment.label}
+      selected={destination !== null}
+      disabled={!local && !cloud}
+      description={
+        environment.connection.phase !== "connected"
+          ? gt`Not connected`
+          : destination?.kind === "cloud"
+            ? `${CLOUD_SPEECH_LABELS[destination.provider]}${destination.provider === "openrouter" ? ` · ${destination.model}` : ""}`
+            : destination || (local && !cloud)
+              ? gt`Local model`
+              : local
+                ? gt`Local model or cloud provider`
+                : cloud
+                  ? gt`Cloud provider`
+                  : gt`Transcription unavailable`
+      }
+      separated
+      onPress={() => {
+        if (destination) return;
+        if (!local) return onCloudOnly();
+        Dialog.confirm({
+          title: gt`Send microphone audio to ${{ environment: environment.label }}?`,
+          message: gt`Finished recordings will be sent to ${{ environment: environment.label }} for transcription. You can switch back to This device at any time.`,
+          confirmText: gt`Use environment`,
+          onConfirm: () => saveDestination(id),
+        });
+      }}
+    />
   );
 }
 
@@ -342,7 +313,7 @@ export function SettingsVoiceRouteScreen() {
         <SettingsSection title={gt`Transcribe on`}>
           <ListChoiceRow
             label={gt`This device`}
-            description={gt`Audio stays on this device and is transcribed here.`}
+            description={gt`Audio stays on this device`}
             selected={!grant}
             onPress={() => {
               setCloudSheet(null);
