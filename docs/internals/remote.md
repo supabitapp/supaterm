@@ -164,9 +164,11 @@ both for the same identity.
   is why four suffice. The lookup record names the host's endpoint and relay,
   never an address.
 - **A copied identity is found by asking the relay.** The relay routes an
-  endpoint ID to its newest registration and tells the older one nothing. The
-  host helper dials its own ID from a throwaway endpoint and compares a
-  per-launch nonce. A mismatch stops both transports as `superseded`.
+  endpoint ID to its newest registration. It sends the older one a health
+  status, but iroh only logs it, and a copy at home on another relay is never
+  told. The host helper dials its own ID from a throwaway endpoint and compares
+  a per-launch nonce. On a mismatch it stops both transports as `superseded`
+  when the copy that answered holds its home relay or started later.
 
 ## Peer links
 

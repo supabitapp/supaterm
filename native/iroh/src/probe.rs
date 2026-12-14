@@ -34,10 +34,11 @@ pub async fn answer(conn: Connection, stamp: Stamp) {
 
 /// Whether a host gives its identity up to the copy that answered a probe.
 ///
-/// A relay routes an identity to whichever copy registered last and tells the
-/// other nothing, so any copy answering on this host's home relay has taken its
-/// place. A copy at home on another relay leaves both reachable, and there the
-/// one that started first gives way, so the two never stop each other.
+/// A relay routes an identity to whichever copy registered last, and iroh only
+/// logs the notice the relay sends the other, so any copy answering on this
+/// host's home relay has taken its place. A copy at home on another relay
+/// leaves both reachable, and there the one that started first gives way, so
+/// the two never stop each other.
 pub fn gives_way(answered: Ordering, on_home_relay: bool) -> bool {
     match answered {
         Ordering::Greater => true,

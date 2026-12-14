@@ -15,6 +15,8 @@ export interface LoopbackRelay {
    * said it answers there. `origin` differs afterwards only if it moved.
    */
   readonly upgrade?: () => Promise<void>;
+  /** False once the doorway in use is gone, as when its helper exited. */
+  readonly alive?: () => boolean;
 }
 
 /**
@@ -186,7 +188,8 @@ export function createLoopbackRelayPool(input: {
     signal?.addEventListener("abort", cancel, { once: true });
     try {
       const resource = await selected.resource;
-      if (options.choosing === "connecting") await resource.refresh?.();
+      if (options.choosing === "connecting" || resource.alive?.() === false)
+        await resource.refresh?.();
       else if (options.choosing === "upgrading") await resource.upgrade?.();
       signal?.throwIfAborted();
       if (

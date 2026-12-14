@@ -74,6 +74,7 @@ export async function openUpgradingToIroh(input: {
     get origin() {
       return current.origin;
     },
+    alive: () => current.alive?.() ?? true,
     refresh,
     close: async () => {
       closed = true;
