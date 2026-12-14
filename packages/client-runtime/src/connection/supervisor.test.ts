@@ -1683,10 +1683,12 @@ describe("EnvironmentSupervisor", () => {
         }).pipe(Effect.provide(harness.dependencies));
 
         yield* awaitState(supervisor.state, (state) => state.phase === "connected");
-        // Well under PING_TIMEOUT (15 s), which is all that catches it today.
-        yield* TestClock.adjust("10 seconds");
-
+        yield* TestClock.adjust("2 seconds");
+        yield* TestClock.adjust("2499 millis");
         expect(yield* Ref.get(harness.hostChecks)).toContain("BearerConnectionTarget");
+        expect(yield* Ref.get(harness.sessionCount)).toBe(1);
+
+        yield* TestClock.adjust("1 millis");
         expect(yield* Ref.get(harness.sessionCount)).toBe(2);
       }).pipe(Effect.provide(TestClock.layer())),
   );
