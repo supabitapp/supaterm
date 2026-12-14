@@ -69,10 +69,6 @@ def parse_policy() -> list[dict]:
     return entries
 
 
-def matches(path: str, globs: list[str]) -> bool:
-    return any(fnmatch.fnmatchcase(path, pattern) for pattern in globs)
-
-
 def identities(repo: str, shas: list[str]) -> list[tuple[str, str]]:
     found = []
     for sha in shas:
@@ -92,11 +88,8 @@ def coauthor_block(people: list[tuple[str, str]]) -> list[str]:
 
 
 def latest_nightly(repo: str, base: str) -> str | None:
-    for tag in git(repo, "tag", "--list", "v*-nightly.*", "--sort=-creatordate").split():
-        sha = resolve(repo, tag)
-        if sha != base and is_ancestor(repo, base, sha):
-            return tag
-    return None
+    tags = git(repo, "tag", "--list", "v*-nightly.*", "--contains", base, "--sort=-creatordate").split()
+    return tags[0] if tags and resolve(repo, tags[0]) != base else None
 
 
 def cmd_range(args) -> int:
@@ -127,7 +120,7 @@ def cmd_range(args) -> int:
             header, *files = record.strip("\n").split("\n")
             sha, author, date, subject = header.split("\x1f")
             files = [file for file in files if file]
-            hit = next((entry["id"] for entry in policy if entry["paths"] and files and all(matches(file, entry["paths"]) for file in files)), "")
+            hit = next((entry["id"] for entry in policy if entry["paths"] and files and all(any(fnmatch.fnmatchcase(file, glob) for glob in entry["paths"]) for file in files)), "")
             if hit:
                 absorbed[hit] += 1
             inventory.write(f"{sha}\t{author}\t{date}\t{subject}\t{hit}\n")
@@ -161,9 +154,6 @@ def read_ledger(repo: str, path: str) -> tuple[dict[str, tuple[str, str]], list[
         if not line.strip() or line.startswith("sha\t"):
             continue
         sha, decision, note = (line.split("\t") + ["", ""])[:3]
-        if len(sha) < 7:
-            problems.append(f"line {number}: sha {sha!r} is too short")
-            continue
         full = git(repo, "rev-parse", "--verify", "--quiet", f"{sha}^{{commit}}", check=False).strip()
         if not full:
             problems.append(f"line {number}: {sha} is not an upstream commit")

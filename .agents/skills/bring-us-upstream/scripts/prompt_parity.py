@@ -57,35 +57,6 @@ def report(rows: dict[str, list[str]], header: str) -> int:
     return 1 if total else 0
 
 
-def tree(args) -> int:
-    fork = fork_files(args.fork)
-    fork_prose = collections.defaultdict(set)
-    for path, text in fork.items():
-        for fragment in prose(text):
-            fork_prose[fragment].add(path)
-    upstream_prose = collections.defaultdict(set)
-    for path in git(args.upstream, "ls-tree", "-r", "--name-only", args.ref).decode().splitlines():
-        if not wanted(path):
-            continue
-        renamed = rename_path(path.encode()).decode()
-        if renamed not in fork:
-            continue
-        for fragment in prose(upstream_text(args.upstream, args.ref, path)):
-            upstream_prose[fragment].add(renamed)
-    rows = collections.defaultdict(list)
-    if args.direction == "missing":
-        for fragment, paths in upstream_prose.items():
-            if fragment not in fork_prose:
-                for path in paths:
-                    rows[path].append(fragment)
-    else:
-        for fragment, paths in fork_prose.items():
-            if fragment not in upstream_prose:
-                for path in paths:
-                    rows[path].append(fragment)
-    return report(rows, f"tree ref={args.ref} direction={args.direction}")
-
-
 def delta(args) -> int:
     fork_all = " ".join(" ".join(fork_files(args.fork).values()).replace("\\n", " ").split())
     rows = collections.defaultdict(list)
@@ -109,20 +80,12 @@ def delta(args) -> int:
 
 def main() -> int:
     fork_default = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True).stdout.strip()
-    parser = argparse.ArgumentParser(description="Find agent-facing prose that differs between upstream and the fork after renames. Discovery only: it normalizes whitespace and ignores short strings.")
+    parser = argparse.ArgumentParser(description="List agent-facing prose added upstream in BASE..TIP that the fork lacks after renames. Discovery only: it normalizes whitespace and ignores short strings.")
     parser.add_argument("--upstream", default=os.path.expanduser("~/code/github.com/pingdotgg/t3code"))
     parser.add_argument("--fork", default=fork_default)
-    sub = parser.add_subparsers(dest="command", required=True)
-    tree_parser = sub.add_parser("tree", help="compare upstream at REF with the fork's working tree")
-    tree_parser.add_argument("ref")
-    tree_parser.add_argument("--direction", choices=["missing", "extra"], default="missing", help="missing: upstream prose absent in the fork; extra: fork prose absent upstream")
-    tree_parser.set_defaults(run=tree)
-    delta_parser = sub.add_parser("delta", help="prose added upstream in BASE..TIP that the fork lacks")
-    delta_parser.add_argument("base")
-    delta_parser.add_argument("tip")
-    delta_parser.set_defaults(run=delta)
-    args = parser.parse_args()
-    return args.run(args)
+    parser.add_argument("base")
+    parser.add_argument("tip")
+    return delta(parser.parse_args())
 
 
 if __name__ == "__main__":
