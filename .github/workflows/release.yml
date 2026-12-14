@@ -335,7 +335,6 @@ jobs:
           ref: ${{ needs.preflight.outputs.ref }}
           sparse-checkout: |
             /*
-            !/.repos/
           sparse-checkout-cone-mode: false
 
       - name: Setup Mise

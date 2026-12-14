@@ -565,7 +565,6 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             /*
-            !/.repos/
             !/apps/mobile/modules/supaterm-terminal/Vendor/**/*.a
           sparse-checkout-cone-mode: false
 

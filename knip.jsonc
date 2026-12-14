@@ -3,7 +3,7 @@
   // Exported types are part of our contracts even before they have consumers.
   "rules": { "types": "off", "nsTypes": "off" },
   // These executables are supplied by the OS or installed separately from npm.
-  "ignoreBinaries": ["eas", "file", "mkfifo", "pkill", "pkg-config", "plutil", "sips"],
+  "ignoreBinaries": ["eas", "file", "mkfifo", "pkg-config", "plutil", "sips"],
   "workspaces": {
     ".": {
       "ignoreDependencies": ["effect"],
@@ -45,9 +45,7 @@
       // mobile-showcase.ts runs agent-device's CLI by path.
       "ignoreDependencies": ["agent-device", "esbuild"],
       // The `supaterm` npm package's files: copied into the package, never imported.
-      // knip-schemas.test.ts writes a throwaway project to .knip-test-*, which a
-      // knip run beside it in check:changed must not report.
-      "ignore": ["npm-launcher/**", ".knip-test-*/**"],
+      "ignore": ["npm-launcher/**"],
     },
     "apps/server": {
       // Vite+ pack entries and the launcher used by installed background services.

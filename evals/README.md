@@ -48,7 +48,7 @@ Live evals call paid models, so CI does not run them. CI typechecks this package
 - Cases are data, in `evals/<eval>/cases.ts`. Each case has an `id` and its checks or rubric.
 - The eval imports the code under test from source. Never copy prompts, tool descriptions, or schemas into an eval. Then the eval always tests the current text.
 - A live run writes results rows to `--out`, plus a summary or review file for a person.
-- `mcp-tool-use/grade.test.ts` and `text.test.ts` test the graders. They run in CI. When a person grades, the run hides which output is new.
+- `mcp-tool-use/grade.test.ts`, `pr-content/grade.test.ts` and `text.test.ts` test the graders. They run in CI. When a person grades, the run hides which output is new.
 
 ## Rules for cases
 
