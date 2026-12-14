@@ -2104,7 +2104,7 @@ export function deriveMessagesTimelineRows(
       const item = entry.projectedItem.item;
       agentIds.push(entry.id);
       const isLive = isLiveSubagentTurnItem(item);
-      if (isLive) live++;
+      if (isLive && (active || !liveSubagentEntryIds.has(entry.id))) live++;
       if (
         item.status === "failed" ||
         item.status === "waiting" ||

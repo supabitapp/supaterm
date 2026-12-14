@@ -56,7 +56,6 @@ import {
   StopFilledIcon,
 } from "@supaterm/icons";
 
-import { Spinner } from "../ui/spinner";
 import { Tooltip, TooltipTrigger } from "../ui/tooltip";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import {
@@ -528,7 +527,7 @@ function SubagentTimelineLink(props: {
     ),
     label: (
       <span className="flex min-w-0 items-baseline gap-2">
-        <span className="min-w-0 truncate font-medium text-foreground">{props.title}</span>
+        <span className="min-w-0 truncate text-foreground">{props.title}</span>
         {remote !== undefined ? (
           <span className="max-w-1/3 truncate text-muted-foreground">
             {gt`on ${{ environment: remote.label }}`}
@@ -564,7 +563,11 @@ function SubagentTimelineLink(props: {
             ) : settled || liveStatus === "idle" ? (
               <CircleStopIcon aria-hidden className="size-3.5" />
             ) : (
-              <Spinner size="sm" tone="muted" aria-label={statusLabel} />
+              <span aria-hidden className="flex size-3.5 items-center justify-center">
+                <span
+                  className={cn("size-1.5 rounded-full", subagentStatusVisual(liveStatus).dotClass)}
+                />
+              </span>
             )}
           </>
         )}
