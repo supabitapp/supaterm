@@ -52,6 +52,8 @@ end
 class StoreApp < OpenStruct
   def get_app_store_versions(**options) = versions
   def get_ready_review_submission(**options) = ready_submission
+  def get_in_progress_review_submission(**options) = active_submission
+  def get_pending_release_app_store_version(**options) = pending_release
 end
 
 class ReviewDetail < OpenStruct

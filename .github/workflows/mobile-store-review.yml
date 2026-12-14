@@ -1,6 +1,26 @@
 name: Mobile Store Review
 
 on:
+  workflow_call:
+    inputs:
+      platform:
+        required: true
+        type: string
+      version:
+        required: true
+        type: string
+      build_run_id:
+        required: true
+        type: string
+    secrets:
+      EXPO_TOKEN:
+        required: true
+      OP_SERVICE_ACCOUNT_TOKEN:
+        required: false
+      MOBILE_REVIEW_PAIRING_URL:
+        required: true
+      MOBILE_REVIEW_INVITE_URL:
+        required: true
   workflow_dispatch:
     inputs:
       platform:
@@ -8,8 +28,8 @@ on:
         required: true
         type: choice
         options: [ios, android]
-      source_sha:
-        description: Exact source commit from the production build manifest
+      version:
+        description: Published stable version to submit (Android requires latest)
         required: true
         type: string
       build_run_id:
@@ -20,10 +40,11 @@ on:
         description: Optional Mobile Store Review run containing captured screenshots
         required: false
         type: string
-      review_ref:
-        description: Optional ref for the submission automation (defaults to this workflow's commit)
-        required: false
-        type: string
+
+concurrency:
+  group: mobile-store-review-${{ inputs.platform }}
+  cancel-in-progress: false
+  queue: max
 
 permissions:
   contents: read
@@ -33,9 +54,8 @@ jobs:
   prepare:
     runs-on: depot-ubuntu-24.04
     timeout-minutes: 10
-    if: github.ref == 'refs/heads/main'
     outputs:
-      enabled: ${{ steps.matrix.outputs.enabled }}
+      sha: ${{ steps.artifacts.outputs.sha }}
       platform: ${{ steps.matrix.outputs.platform }}
       matrix: ${{ steps.matrix.outputs.matrix }}
     steps:
@@ -49,9 +69,14 @@ jobs:
         name: Verify the production workflow and available builds
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
+          MOBILE_PLATFORM: ${{ inputs.platform }}
+          VERSION: ${{ inputs.version }}
           BUILD_RUN_ID: ${{ inputs.build_run_id }}
         with:
           script: |
+            const { resolveStoreSource } = require('./.github/scripts/mobile-store-source.cjs');
+            const { sha } = await resolveStoreSource({ github, context, platform: process.env.MOBILE_PLATFORM, version: process.env.VERSION });
+            core.setOutput('sha', sha);
             const run_id = Number(process.env.BUILD_RUN_ID);
             const { data: run } = await github.rest.actions.getWorkflowRun({...context.repo, run_id});
             const { data: workflow } = await github.rest.actions.getWorkflow({...context.repo, workflow_id: 'mobile-eas-production.yml'});
@@ -60,10 +85,8 @@ jobs:
             }
             const artifacts = await github.paginate(github.rest.actions.listWorkflowRunArtifacts, {...context.repo, run_id, per_page: 100});
             const names = artifacts.filter(artifact => !artifact.expired).map(artifact => artifact.name);
-            core.setOutput('present', names.some(name => /^mobile-store-build-(ios|android)-\d+$/.test(name)));
             core.setOutput('names', JSON.stringify(names));
       - name: Download exact build identities
-        if: steps.artifacts.outputs.present == 'true'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: mobile-store-build-*
@@ -72,19 +95,19 @@ jobs:
           github-token: ${{ github.token }}
       - id: matrix
         name: Select signed builds from the requested source commit
-        if: steps.artifacts.outputs.present == 'true'
         env:
           MOBILE_PLATFORM: ${{ inputs.platform }}
-          MOBILE_SOURCE_SHA: ${{ inputs.source_sha }}
+          MOBILE_SOURCE_SHA: ${{ steps.artifacts.outputs.sha }}
+          MOBILE_VERSION: ${{ inputs.version }}
           MOBILE_BINARY_ARTIFACTS: ${{ steps.artifacts.outputs.names }}
         run: node .github/scripts/mobile-store-release.mjs matrix "$RUNNER_TEMP/store-builds"
 
   capture:
     needs: prepare
-    if: needs.prepare.outputs.enabled == 'true' && inputs.screenshots_run_id == ''
+    if: inputs.screenshots_run_id == ''
     uses: ./.github/workflows/mobile-showcase-screenshots.yml
     with:
-      source_sha: ${{ inputs.source_sha }}
+      source_sha: ${{ needs.prepare.outputs.sha }}
       platform: ${{ needs.prepare.outputs.platform }}
       appearance: dark
       theme: supaterm
@@ -92,7 +115,7 @@ jobs:
   submit:
     name: Submit ${{ matrix.platform }} for review
     needs: [prepare, capture]
-    if: always() && needs.prepare.outputs.enabled == 'true' && (needs.capture.result == 'success' || inputs.screenshots_run_id != '')
+    if: ${{ !cancelled() && needs.prepare.result == 'success' && (needs.capture.result == 'success' || inputs.screenshots_run_id != '') }}
     runs-on: depot-ubuntu-24.04
     environment: release
     timeout-minutes: 90
@@ -100,9 +123,6 @@ jobs:
       contents: read
       actions: read
       deployments: write
-    concurrency:
-      group: mobile-store-review-${{ matrix.platform }}
-      cancel-in-progress: false
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
@@ -120,7 +140,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          ref: ${{ inputs.review_ref || github.sha }}
       - uses: ./.github/actions/setup-mise
         with:
           cache: false
@@ -137,17 +156,21 @@ jobs:
         env:
           MOBILE_PLATFORM: ${{ matrix.platform }}
         run: node scripts/mobile-store-assets.ts "$MOBILE_PLATFORM"
-      - uses: ruby/setup-ruby@7eaac3fe3108dfb746bef3a3c1a21344d57923c7 # v1.348.0
+      - uses: ./.github/actions/setup-store-fastlane
         with:
-          ruby-version: "3.4.8"
-          working-directory: apps/mobile
-          bundler-cache: true
-      - name: Load App Store Connect API key
-        if: matrix.platform == 'ios'
-        uses: ./.github/actions/load-release-secrets
+          platform: ${{ matrix.platform }}
+          service-account-token: ${{ matrix.platform == 'ios' && secrets.OP_SERVICE_ACCOUNT_TOKEN || '' }}
+      - name: Confirm Android still targets the latest stable release after screenshot capture
+        if: matrix.platform == 'android'
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          MOBILE_SOURCE_SHA: ${{ needs.prepare.outputs.sha }}
         with:
-          profile: app-store
-          service-account-token: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
+          script: |
+            const { resolveStoreSource } = require('./.github/scripts/mobile-store-source.cjs');
+            await resolveStoreSource({
+              github, context, platform: 'android', version: process.env.MOBILE_VERSION, expectedSha: process.env.MOBILE_SOURCE_SHA,
+            });
       - name: Load the existing EAS Google Play submission key
         if: matrix.platform == 'android'
         env:
@@ -156,13 +179,6 @@ jobs:
         run: |
           node .github/scripts/export-play-credentials.mjs
           echo "GOOGLE_PLAY_JSON_KEY_PATH=$GOOGLE_PLAY_JSON_KEY_PATH" >> "$GITHUB_ENV"
-      - name: Check out the current build history helper
-        if: matrix.platform == 'ios'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          sparse-checkout: .github/scripts
-          path: .automation
       - name: Check the review environment and prepare its QR code
         if: matrix.platform == 'ios'
         env:
@@ -185,10 +201,10 @@ jobs:
         if: matrix.platform == 'ios'
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
-          MOBILE_SOURCE_SHA: ${{ inputs.source_sha }}
+          MOBILE_SOURCE_SHA: ${{ needs.prepare.outputs.sha }}
         with:
           script: |
-            const { recordAppStoreReview } = require('./.automation/.github/scripts/mobile-build-history.cjs');
+            const { recordAppStoreReview } = require('./.github/scripts/mobile-build-history.cjs');
             await recordAppStoreReview({
               github, context, version: process.env.MOBILE_VERSION, sha: process.env.MOBILE_SOURCE_SHA,
             });

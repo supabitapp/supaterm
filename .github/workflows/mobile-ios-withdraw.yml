@@ -1,0 +1,53 @@
+name: iOS Withdraw Submission
+run-name: withdraw iOS ${{ inputs.version }} (${{ inputs.build_number }})
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Exact App Store version (for example 26.10.20)
+        required: true
+        type: string
+      build_number:
+        description: Exact iOS build number from Mobile Production
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-store-review-ios
+  cancel-in-progress: false
+  queue: max
+
+jobs:
+  withdraw:
+    if: github.repository == 'supabitapp/supaterm'
+    runs-on: depot-ubuntu-24.04
+    environment: release
+    timeout-minutes: 15
+    steps:
+      - name: Require the main branch
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Run this workflow from main."
+          exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-mise
+        with:
+          cache: false
+      - uses: ./.github/actions/setup-store-fastlane
+        with:
+          platform: ios
+          service-account-token: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
+      - name: Manage the exact App Store build
+        working-directory: apps/mobile
+        env:
+          FASTLANE_SKIP_UPDATE_CHECK: "true"
+          FASTLANE_SKIP_DOCS: "true"
+          MOBILE_VERSION: ${{ inputs.version }}
+          MOBILE_BUILD_NUMBER: ${{ inputs.build_number }}
+        run: bundle exec fastlane ios withdraw
