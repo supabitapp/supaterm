@@ -242,6 +242,28 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
     padding: 0 32px;
   }
 
+  .section-head {
+    margin-bottom: 56px;
+    max-width: 720px;
+  }
+
+  .section-head .eyebrow {
+    margin-bottom: 14px;
+  }
+
+  .section-head h2 {
+    font-size: clamp(32px, 4vw, 48px);
+    margin-bottom: 18px;
+    text-wrap: balance;
+  }
+
+  .section-head p {
+    color: var(--fg-muted);
+    font-size: 18px;
+    max-width: 620px;
+    letter-spacing: -0.005em;
+  }
+
   .btn {
     display: inline-flex;
     align-items: center;
