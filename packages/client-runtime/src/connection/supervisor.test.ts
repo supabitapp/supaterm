@@ -1853,7 +1853,7 @@ describe("EnvironmentSupervisor", () => {
     }).pipe(Effect.provide(TestClock.layer())),
   );
 
-  it.effect("checks the relay host when the network changes during a stalled probe", () =>
+  it.effect("keeps the original relay probe deadline when the network changes mid-probe", () =>
     Effect.gen(function* () {
       const diagnostics: RpcSession.SocketDiagnostic[] = [];
       const harness = yield* makeSilentSocketHarness({
@@ -1866,7 +1866,7 @@ describe("EnvironmentSupervisor", () => {
       yield* awaitState(supervisor.state, (state) => state.phase === "connected");
       yield* TestClock.adjust("3 seconds");
       yield* harness.wake("network-changed");
-      yield* TestClock.adjust("2499 millis");
+      yield* TestClock.adjust(14_000 - 1);
       expect(yield* Ref.get(harness.sessionCount)).toBe(1);
 
       yield* TestClock.adjust("1 millis");
@@ -1874,7 +1874,7 @@ describe("EnvironmentSupervisor", () => {
         supervisor.state,
         (state) => state.phase === "connected" && state.generation === 2,
       );
-      expect(yield* Ref.get(harness.hostChecks)).toEqual(["BearerConnectionTarget"]);
+      expect(yield* Ref.get(harness.hostChecks)).toEqual([]);
       expect(diagnostics).toMatchObject([
         {
           type: "probe",
@@ -1884,10 +1884,8 @@ describe("EnvironmentSupervisor", () => {
           checksHost: false,
           budgetMs: 15000,
         },
-        { type: "escalation", trigger: "network-changed", checksHost: true, budgetMs: 14000 },
-        { type: "host-check" },
-        { type: "host-result", result: "answered" },
-        { type: "finished", outcome: "silent" },
+        { type: "escalation", trigger: "network-changed", checksHost: false, budgetMs: 14000 },
+        { type: "finished", outcome: "timeout" },
       ]);
     }).pipe(Effect.provide(TestClock.layer())),
   );
@@ -1994,11 +1992,12 @@ describe("EnvironmentSupervisor", () => {
   );
 
   it.effect.each([
-    { resume: "short", reply: "4 seconds", deadline: 15_000 },
-    { resume: "long", reply: "2 seconds", deadline: 3_000 },
+    { trigger: "application-resumed", reply: "4 seconds", deadline: 15_000 },
+    { trigger: "network-changed", reply: "4 seconds", deadline: 15_000 },
+    { trigger: "long-resume", reply: "2 seconds", deadline: 3_000 },
   ] as const)(
-    "keeps a slow relay socket on $resume resume even when HTTP answers right away",
-    ({ resume, reply, deadline }) =>
+    "keeps a slow relay socket on $trigger even when HTTP answers right away",
+    ({ trigger, reply, deadline }) =>
       Effect.gen(function* () {
         const harness = yield* makeSilentSocketHarness({
           probe: () => Effect.sleep(reply),
@@ -2009,8 +2008,8 @@ describe("EnvironmentSupervisor", () => {
         }).pipe(Effect.provide(harness.dependencies));
 
         yield* awaitState(supervisor.state, (state) => state.phase === "connected");
-        if (resume === "long") yield* harness.resumeAfterLongBackground();
-        else yield* harness.wake("application-resumed");
+        if (trigger === "long-resume") yield* harness.resumeAfterLongBackground();
+        else yield* harness.wake(trigger);
         yield* TestClock.adjust(deadline);
 
         expect(yield* Ref.get(harness.sessionCount)).toBe(1);
