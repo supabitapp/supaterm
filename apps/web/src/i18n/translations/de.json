@@ -8825,8 +8825,9 @@
     " ausführen. Genehmige nur eine Anmeldung, die du dort gerade gestartet hast."
   ],
   "e9f4b93c4ec30453": "Anmeldecode",
-  "c25d7aa4f0eade60": [
-    "Hol dir eines unter „Supaterm in einer anderen App verwenden (MCP)“ in Einstellungen → Freigabe & Zugriff, erstelle dort einen Kopplungscode oder führe ",
+  "3b67c1782e0cb067": [
+    "Erstelle einen unter Einstellungen → Freigabe & Zugriff oder führe",
+    " ",
     {
       "t": "code",
       "i": 1,
@@ -8834,8 +8835,8 @@
     },
     " auf diesem Rechner aus."
   ],
-  "49e3cf16b3ac3e5f": "Zugriff",
   "9699d255b374e215": "Was es tun darf",
+  "7220c1d632f4fa9f": "Es kann Threads starten, ihnen Nachrichten senden und sie stoppen, und keiner davon kann mit mehr als diesem Modus laufen.",
   "86f5769278f5fa4d": "Über das reine Lesen hinaus kann es Threads starten, Nachrichten senden und Threads stoppen, und keiner davon kann mit mehr als dem gewählten Modus laufen.",
   "c23d250614736b26": "Dieser Link fügt diesem Browser ein Backend hinzu. Fahre nur fort, wenn du ihm vertraust.",
   "5d1c75098c21a509": "Dieser Kopplungslink enthält einen ungültigen Backend-Host.",

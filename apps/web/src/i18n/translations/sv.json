@@ -8740,8 +8740,9 @@
     ". Godkänn bara en inloggning du precis har startat där."
   ],
   "e9f4b93c4ec30453": "Inloggningskod",
-  "c25d7aa4f0eade60": [
-    "Hämta en från Använd Supaterm i en annan app (MCP) i Inställningar → Delning och åtkomst, skapa en parkopplingskod där eller kör ",
+  "3b67c1782e0cb067": [
+    "Skapa en i Inställningar → Delning och åtkomst, eller kör",
+    " ",
     {
       "t": "code",
       "i": 1,
@@ -8749,8 +8750,8 @@
     },
     " på den här datorn."
   ],
-  "49e3cf16b3ac3e5f": "Åtkomst",
   "9699d255b374e215": "Vad den får göra",
+  "7220c1d632f4fa9f": "Den kan starta, skicka meddelanden till och stoppa trådar, och ingen av dem kan köras med mer än det här läget.",
   "86f5769278f5fa4d": "Utöver endast läsning kan den starta, skicka meddelanden till och stoppa trådar, och ingen av dem kan köras med mer än det läge du väljer.",
   "c23d250614736b26": "Den här länken lägger till en backend i den här webbläsaren. Fortsätt bara om du litar på den.",
   "5d1c75098c21a509": "Den här parkopplingslänken har en ogiltig backend-värd.",

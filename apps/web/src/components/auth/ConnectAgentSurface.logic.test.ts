@@ -1,29 +1,38 @@
 import { expect, it } from "vite-plus/test";
 import { AuthMcpClientAccess } from "@supaterm/contracts";
 
-import { accessCeilingReason, resolveApprovalDecision } from "./ConnectAgentSurface.logic";
+import { accessCeilingReason, approvalState } from "./ConnectAgentSurface.logic";
 
-it("checks a typed code even in a signed-in browser, and a level-bound code sends its level", () => {
+it("asks for a level only when no code names one, and Approve sends what the page shows", () => {
   const signedOut = {
     clientName: "Example app",
     redirectHost: "app.example.com",
     environmentHost: "environment.example.com",
   };
-  const details = { ...signedOut, csrfToken: "csrf", oneClickAccess: AuthMcpClientAccess.literals };
+  const details = { ...signedOut, csrfToken: "csrf", oneClickAccess: ["read-only" as const] };
 
   // An expired code must fail rather than fall back to this browser's session.
-  expect(resolveApprovalDecision({ code: " 7K2P9QXR4MZT ", access: "read-only", details })).toEqual(
-    { _tag: "pairing-code", access: "read-only", code: "7K2P9QXR4MZT" },
-  );
-  expect(
-    resolveApprovalDecision({ code: "auto-q8rz3nwd5ktc", access: "read-only", details }),
-  ).toEqual({ _tag: "pairing-code", access: "auto", code: "auto-q8rz3nwd5ktc" });
-  expect(resolveApprovalDecision({ code: "", access: "read-only", details })).toEqual({
-    _tag: "browser-session",
-    access: "read-only",
-    csrfToken: "csrf",
+  expect(approvalState({ code: " 7K2P9QXR4MZT ", access: "auto", details })).toEqual({
+    _tag: "pick",
+    decision: { _tag: "pairing-code", access: "auto", code: "7K2P9QXR4MZT" },
   });
-  expect(resolveApprovalDecision({ code: "", access: "read-only", details: signedOut })).toBeNull();
+  expect(approvalState({ code: "full-q8rz3nwd5ktc", access: "read-only", details })).toEqual({
+    _tag: "from-code",
+    access: "full-access",
+    decision: { _tag: "pairing-code", access: "full-access", code: "full-q8rz3nwd5ktc" },
+  });
+  expect(approvalState({ code: "", access: "read-only", details })).toEqual({
+    _tag: "pick",
+    decision: { _tag: "browser-session", access: "read-only", csrfToken: "csrf" },
+  });
+  expect(approvalState({ code: "", access: "auto", details })).toEqual({
+    _tag: "pick",
+    decision: null,
+  });
+  expect(approvalState({ code: " ", access: "read-only", details: signedOut })).toEqual({
+    _tag: "needs-code",
+    decision: null,
+  });
 });
 
 it("refuses access levels above a managed ceiling with the policy's reason", () => {
