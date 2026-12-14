@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, onTestFinished } from "vite-plus/test";
+import { registerPresentedRoutes, workspaceTabRoutesOf } from "../workspace-overlay-routes";
 import {
   workspaceSelectionsIn,
   workspaceTabNavigationState,
@@ -6,6 +7,7 @@ import {
 } from "./workspace-tab-navigation";
 
 const home = { key: "home", name: "Home" };
+const draft = { key: "draft", name: "Thread", params: { draft: { requestId: "r" } } };
 const thread = {
   key: "thread",
   name: "Thread",
@@ -40,6 +42,23 @@ describe("workspace tab selections", () => {
 
 describe("opening a workspace tab", () => {
   const columns = { columns: true, check: available };
+
+  it("treats an iOS picker as a page when expanding and leaves it behind on a tab switch", () => {
+    const picker = { key: "branch", name: "NewTaskBranch" };
+    const sheet = { key: "sheet", name: "ThreadQueue" };
+    registerPresentedRoutes([sheet.name]);
+    onTestFinished(() => registerPresentedRoutes([]));
+
+    const routes = [home, draft, picker, sheet];
+    const { workspace, overlays } = workspaceTabRoutesOf(routes, "ios");
+    const state = { routes: workspace };
+    const next = workspaceTabNavigationState(state, "settings", {}, { ...columns, overlays });
+    expect(names(next)).toEqual(["Home", "Settings", "SettingsEnvironments", sheet.name]);
+    expect(workspaceTabRoutesOf(routes, "android").overlays).toEqual([picker, sheet]);
+
+    const choosingProject = [home, { key: "project", name: "NewTaskProject" }];
+    expect(workspaceTabRoutesOf(choosingProject, "ios").workspace).toEqual(choosingProject);
+  });
 
   it("opens the remembered page beside the list with columns, and the list without", () => {
     const state = { routes: [home, thread] };
@@ -113,7 +132,6 @@ describe("opening a workspace tab", () => {
     expect(
       names(workspaceTabNavigationState(list, "threads", { threads: thread.params }, phone)),
     ).toEqual(["Home"]);
-    const draft = { key: "draft", name: "Thread", params: { draft: { requestId: "r" } } };
     const afterDraft = workspaceSelectionsIn([home, draft], shown);
     expect(names(workspaceTabNavigationState(list, "threads", afterDraft, phone))).toEqual([
       "Home",
@@ -122,7 +140,6 @@ describe("opening a workspace tab", () => {
 
   it("reopens a draft the tab showed after its last chat, until another chat opens", () => {
     const columns = { columns: true, check: available };
-    const draft = { key: "draft", name: "Thread", params: { draft: { requestId: "r" } } };
     const withDraft = workspaceSelectionsIn(
       [home, draft],
       workspaceSelectionsIn([home, thread], {}),
