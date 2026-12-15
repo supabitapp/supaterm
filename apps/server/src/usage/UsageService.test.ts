@@ -1338,6 +1338,34 @@ describe("UsageService", () => {
     }),
   );
 
+  it.effect("drops summaries of a snapshot another server replaced while idle", () =>
+    Effect.gen(function* () {
+      const { transcript, settings, home } = yield* setup;
+      yield* Effect.promise(() => NodeFSP.writeFile(transcript, claudeLine(1, 5)));
+      const other = { ...WINDOW, sinceDay: UsageDay.make("2026-07-01") };
+      const layer = layerService({ prefix: "usage-shared-dir", home, settings });
+      yield* Effect.gen(function* () {
+        const idle = yield* UsageService.make;
+        yield* idle.readSummary(WINDOW);
+        yield* idle.awaitPersisted;
+        yield* Effect.promise(() => NodeFSP.appendFile(transcript, claudeLine(2, 7)));
+        yield* Effect.gen(function* () {
+          const peer = yield* UsageService.make;
+          assert.strictEqual(totalOutputTokens(yield* peer.readSummary(WINDOW)), 12);
+          yield* peer.awaitPersisted;
+        }).pipe(Effect.scoped);
+        yield* TestClock.adjust(Duration.minutes(11));
+        yield* idle.readSummary(other);
+        yield* idle.awaitPersisted;
+      }).pipe(Effect.scoped, Effect.provide(layer));
+      const restarted = yield* Effect.gen(function* () {
+        const service = yield* UsageService.make;
+        return yield* service.readSummary({ ...WINDOW, provisional: true });
+      }).pipe(Effect.scoped, Effect.provide(layer));
+      assert.strictEqual(totalOutputTokens(restarted), 12);
+    }),
+  );
+
   it.effect("returns other providers' usage while Muse home discovery is still pending", () =>
     Effect.gen(function* () {
       const { transcript, settings, home } = yield* setup;

@@ -845,8 +845,13 @@ export const make = Effect.gen(function* () {
 
   let scanCacheLoaded = false;
   let scanCacheGeneration = 0;
-  let evictedSnapshot:
-    | { readonly size: number; readonly mtimeMs: number; readonly fileCacheVersion: number }
+  type Fingerprint = { readonly size: number; readonly mtimeMs: number };
+  const sameFingerprint = (a: Fingerprint, b: Fingerprint) =>
+    a.size === b.size && a.mtimeMs === b.mtimeMs;
+  // The snapshot on disk that memory matches, from the last stable read or successful write.
+  let loadedSnapshot: Fingerprint | undefined;
+  let evicted:
+    | { readonly snapshot: Fingerprint | undefined; readonly fileCacheVersion: number }
     | undefined;
   // The cache is the only record of deleted transcripts: a failed read must not pass for a missing
   // file, or the next persist overwrites it with an empty one. Unreadable JSON is rebuilt.
@@ -874,11 +879,14 @@ export const make = Effect.gen(function* () {
     let generation: number;
     let document: unknown;
     let current: boolean;
-    let snapshot: { readonly size: number; readonly mtimeMs: number };
-    // Reads that span an eviction may predate scans persisted since; read again. Everything after
-    // this loop is synchronous, so publishing cannot interleave with an eviction.
+    let snapshot: Fingerprint;
+    let stable: boolean;
+    // Reads that span an eviction may predate scans persisted since, and another server may replace
+    // the file mid-read; read again. Everything after this loop is synchronous, so publishing
+    // cannot interleave with an eviction.
     do {
       generation = scanCacheGeneration;
+      const before = yield* statFingerprint(scanCachePath);
       document = yield* readDocument(scanCachePath);
       current = document !== null;
       for (const fileName of LEGACY_SCAN_CACHE_FILE_NAMES) {
@@ -886,26 +894,32 @@ export const make = Effect.gen(function* () {
         document = yield* readDocument(path.join(config.stateDir, fileName));
       }
       snapshot = yield* statFingerprint(scanCachePath);
-    } while (generation !== scanCacheGeneration);
-    const evicted = evictedSnapshot;
-    evictedSnapshot = undefined;
-    const reloadedEvicted =
-      evicted !== undefined &&
-      evicted.size === snapshot.size &&
-      evicted.mtimeMs === snapshot.mtimeMs;
-    // Summaries loaded from disk describe the evicted snapshot, not one another server wrote since.
-    if (evicted !== undefined && !reloadedEvicted) scanCacheChangedSinceBoot = true;
+      stable = sameFingerprint(before, snapshot);
+    } while (generation !== scanCacheGeneration || !stable);
+    const previous = evicted;
+    evicted = undefined;
+    loadedSnapshot = current ? snapshot : undefined;
     if (!current) cacheDirty = document !== null;
-    if (document === null) {
-      scanCacheLoaded = true;
-      return;
-    }
-    const decoded = decodeScanCache(document, transcriptFormats);
+    const decoded =
+      document === null
+        ? new Map<string, CachedFile>()
+        : decodeScanCache(document, transcriptFormats);
     for (const [path, entry] of decoded) setFileCache(path, entry);
-    // The same snapshot keeps its version, so summaries recorded against it stay valid.
-    if (reloadedEvicted) fileCacheVersion = evicted.fileCacheVersion;
+    if (previous !== undefined) {
+      // Summaries were computed from the evicted bytes: the same snapshot keeps its version, and
+      // any other one (another server's, or none) invalidates them.
+      const unchanged =
+        previous.snapshot !== undefined && current && sameFingerprint(previous.snapshot, snapshot);
+      if (unchanged) {
+        fileCacheVersion = previous.fileCacheVersion;
+      } else {
+        fileCacheVersion += 1;
+        scanCacheChangedSinceBoot = true;
+      }
+    }
     if (current && !cacheDirty) persistedFileCacheVersion = fileCacheVersion;
     scanCacheLoaded = true;
+    if (document === null) return;
     const saved = (document as { readonly files?: unknown }).files;
     const complete =
       typeof saved === "object" && saved !== null && Object.keys(saved).length === decoded.size;
@@ -1134,9 +1148,11 @@ export const make = Effect.gen(function* () {
         }),
       ).pipe(
         Effect.flatMap((contents) => writeCacheFile(scanCachePath, contents)),
-        Effect.tap(() =>
+        Effect.andThen(statFingerprint(scanCachePath)),
+        Effect.tap((written) =>
           Effect.sync(() => {
             persistedFileCacheVersion = snapshotFileCacheVersion;
+            loadedSnapshot = written;
           }),
         ),
         Effect.andThen(
@@ -2421,24 +2437,22 @@ export const make = Effect.gen(function* () {
     Effect.sleep(Duration.millis(SCAN_CACHE_IDLE_MS)).pipe(
       Effect.andThen(
         persistLock.withPermit(
-          Effect.flatMap(statFingerprint(scanCachePath), (snapshot) =>
-            Effect.sync(() => {
-              if (armedAt !== finishedScans || inflightScans.size > 0 || !scanCacheLoaded) {
-                return true;
-              }
-              if (cacheDirty || persistedFileCacheVersion !== fileCacheVersion) return false;
-              evictedSnapshot = { ...snapshot, fileCacheVersion };
-              scanCacheGeneration += 1;
-              scanCacheLoaded = false;
-              fileCache.clear();
-              dedupeKeyCounts.clear();
-              sourceCache.clear();
-              coveredSince.clear();
-              lastFullScans.clear();
-              summaryCache.clear();
+          Effect.sync(() => {
+            if (armedAt !== finishedScans || inflightScans.size > 0 || !scanCacheLoaded) {
               return true;
-            }),
-          ),
+            }
+            if (cacheDirty || persistedFileCacheVersion !== fileCacheVersion) return false;
+            evicted = { snapshot: loadedSnapshot, fileCacheVersion };
+            scanCacheGeneration += 1;
+            scanCacheLoaded = false;
+            fileCache.clear();
+            dedupeKeyCounts.clear();
+            sourceCache.clear();
+            coveredSince.clear();
+            lastFullScans.clear();
+            summaryCache.clear();
+            return true;
+          }),
         ),
       ),
       Effect.flatMap((settled) =>
