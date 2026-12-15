@@ -416,7 +416,15 @@ export const listen: Effect.Effect<
   yield* publisher.updateRequests.pipe(
     Stream.tap((request) =>
       updates.getState.pipe(
-        Effect.flatMap((state) => publishReport(state, undefined, request.requestId)),
+        Effect.flatMap((state) =>
+          publisher.publishUpdateReport({
+            version: 1,
+            type: "desktopUpdateStatus",
+            requestId: request.requestId,
+            received: true,
+            state,
+          }),
+        ),
       ),
     ),
     Stream.buffer({ capacity: "unbounded" }),

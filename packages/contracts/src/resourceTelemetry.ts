@@ -431,6 +431,7 @@ export const DesktopUpdateStatusReport = Schema.Struct({
   preparedRequestId: Schema.optionalKey(TrimmedNonEmptyString),
   outcome: Schema.optionalKey(DesktopUpdateRemoteOutcome),
   reason: Schema.optionalKey(TrimmedNonEmptyString),
+  received: Schema.optionalKey(Schema.Literal(true)),
   state: DesktopUpdateStateSchema,
 });
 export type DesktopUpdateStatusReport = typeof DesktopUpdateStatusReport.Type;

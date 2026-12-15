@@ -64,6 +64,8 @@ interface HarnessOptions {
   readonly controlFd?: number | undefined;
   readonly reports?: (requestId: string) => readonly DesktopUpdateStatusReport[];
   readonly keepOpen?: boolean;
+  readonly deliver?: Effect.Effect<void>;
+  readonly cancel?: Effect.Effect<void>;
 }
 
 const makeHarness = Effect.fn("test.make_desktop_app_update_harness")(function* (
@@ -99,7 +101,8 @@ const makeHarness = Effect.fn("test.make_desktop_app_update_harness")(function* 
           requestDesktopUpdate: (requestId) =>
             Effect.sync(() => {
               currentRequestId = requestId;
-            }),
+            }).pipe(Effect.andThen(options.deliver ?? Effect.void)),
+          cancelDesktopUpdate: () => options.cancel ?? Effect.void,
           desktopUpdates: Effect.succeed({
             latest: Option.none<DesktopUpdateStatusReport>(),
             changes,
@@ -117,6 +120,10 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("desktop app upda
     Effect.gen(function* () {
       const { service } = yield* makeHarness({
         reports: (requestId) => [
+          {
+            ...report(requestId, makeState({ status: "downloaded", downloadedVersion: "1.2.3" })),
+            received: true,
+          },
           report(requestId, makeState({ status: "checking" })),
           report(requestId, makeState({ status: "available", availableVersion: "1.2.4" })),
           report(requestId, makeState({ status: "downloading", downloadPercent: 40 })),
@@ -221,6 +228,20 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("desktop app upda
         startImmediately: true,
       });
       yield* TestClock.adjust(Duration.minutes(1));
+      expect((yield* Fiber.join(run)).reason).toBe(
+        "The Supaterm desktop app on this machine is not responding. Restart it, then try again.",
+      );
+    }),
+  );
+
+  it.effect("fails within a minute when neither the request nor its cancel can be written", () =>
+    Effect.gen(function* () {
+      const { service } = yield* makeHarness({ deliver: Effect.never, cancel: Effect.never });
+      const run = yield* Effect.forkChild(service.run(() => Effect.void).pipe(Effect.flip), {
+        startImmediately: true,
+      });
+      yield* TestClock.adjust(Duration.minutes(1));
+      yield* TestClock.adjust(Duration.seconds(5));
       expect((yield* Fiber.join(run)).reason).toBe(
         "The Supaterm desktop app on this machine is not responding. Restart it, then try again.",
       );

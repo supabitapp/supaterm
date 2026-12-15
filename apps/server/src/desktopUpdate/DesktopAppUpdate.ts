@@ -22,6 +22,7 @@ import * as DesktopTelemetryReceiver from "../resourceTelemetry/DesktopTelemetry
 const DESKTOP_UPDATE_TIMEOUT = Duration.minutes(20);
 const DESKTOP_ACKNOWLEDGE_TIMEOUT = Duration.minutes(1);
 const DESKTOP_INSTALL_TIMEOUT = Duration.minutes(2);
+const DESKTOP_CANCEL_TIMEOUT = Duration.seconds(5);
 
 function desktopUpdateProgressStage(
   state: DesktopUpdateState,
@@ -93,7 +94,7 @@ export const make = Effect.fn("desktopUpdate.desktopAppUpdate.make")(function* (
       Stream.mapEffect(
         (report): Effect.Effect<Option.Option<DesktopUpdateStatusReport>, ServerSelfUpdateError> =>
           report.outcome === undefined
-            ? emitStage(desktopUpdateProgressStage(report.state)).pipe(
+            ? emitStage(report.received ? null : desktopUpdateProgressStage(report.state)).pipe(
                 Effect.as(Option.none<DesktopUpdateStatusReport>()),
               )
             : Effect.succeedSome(report),
@@ -171,13 +172,6 @@ export const make = Effect.fn("desktopUpdate.desktopAppUpdate.make")(function* (
             );
           // Subscribe before requesting to catch fast reports.
           const { changes } = yield* receiver.desktopUpdates;
-          yield* receiver
-            .requestDesktopUpdate(requestId, trackSwitch)
-            .pipe(
-              Effect.mapError((error) =>
-                failWith("Could not reach the Supaterm desktop app on this machine.", error),
-              ),
-            );
           const acknowledged = yield* Deferred.make<void>();
           const reports = changes.pipe(
             Stream.filter((report) => report.requestId === requestId),
@@ -194,8 +188,16 @@ export const make = Effect.fn("desktopUpdate.desktopAppUpdate.make")(function* (
             Effect.andThen(Effect.never),
           );
           return yield* Effect.raceFirst(
-            consumeReports(requestId, reports, reportProgress).pipe(
-              Effect.onInterrupt(() => receiver.cancelDesktopUpdate(requestId).pipe(Effect.ignore)),
+            receiver.requestDesktopUpdate(requestId, trackSwitch).pipe(
+              Effect.mapError((error) =>
+                failWith("Could not reach the Supaterm desktop app on this machine.", error),
+              ),
+              Effect.andThen(consumeReports(requestId, reports, reportProgress)),
+              Effect.onInterrupt(() =>
+                receiver
+                  .cancelDesktopUpdate(requestId)
+                  .pipe(Effect.timeout(DESKTOP_CANCEL_TIMEOUT), Effect.ignore),
+              ),
             ),
             unresponsive,
           );
