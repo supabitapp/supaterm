@@ -6,9 +6,13 @@ compartment_name=supaterm-relays
 region="$(jq -er '[.[] | select(.cloud == "oci") | .region] | unique | if length == 1 then .[0] else error("expected one OCI region") end' "$(dirname "$0")/../relays.json")"
 tenancy="$(sed -n 's/^tenancy *= *//p' "$HOME/.oci/config" | head -1)"
 ssh_key="$HOME/.ssh/supaterm-relay"
+operator="$(sed -n 's/^user *= *//p' "$HOME/.oci/config" | head -1)"
+operator_email="$(oci iam user get --user-id "$operator" --raw-output --query 'data.email')"
 
 query() {
-  oci "$@" --all --raw-output 2>/dev/null || true
+  local result
+  result="$(oci "$@" --all --raw-output)" || return
+  [ "$result" = null ] || echo "$result"
 }
 
 compartment="$(query iam compartment list -c "$tenancy" --name "$compartment_name" \
@@ -20,10 +24,13 @@ if [ -z "$compartment" ]; then
 fi
 
 ensure_policy() {
-  local name="$1" statements="$2" id
+  local name="$1" statements="$2" id current
   id="$(query iam policy list -c "$tenancy" --name "$name" --query 'data[0].id')"
   if [ -n "$id" ]; then
-    oci iam policy update --policy-id "$id" --statements "$statements" --force >/dev/null
+    current="$(oci iam policy get --policy-id "$id" --query 'data.statements' | jq -c .)"
+    [ "$current" = "$(jq -c . <<<"$statements")" ] && return
+    oci iam policy update --policy-id "$id" --statements "$statements" --version-date "" \
+      --force >/dev/null
   else
     oci iam policy create -c "$tenancy" --name "$name" --description "$name" \
       --statements "$statements" >/dev/null
@@ -31,26 +38,28 @@ ensure_policy() {
 }
 
 ensure_principal() {
-  local name="$1" description="$2" group user
+  local name="$1" description="$2" group membership
   group="$(query iam group list -c "$tenancy" --name "$name" --query 'data[0].id')"
   [ -n "$group" ] || group="$(oci iam group create -c "$tenancy" --name "$name" \
     --description "$description" --raw-output --query data.id)"
   user="$(query iam user list -c "$tenancy" --name "$name" --query 'data[0].id')"
-  if [ -z "$user" ]; then
-    user="$(oci iam user create -c "$tenancy" --name "$name" --description "$description" \
-      --raw-output --query data.id)"
-    oci iam group add-user --group-id "$group" --user-id "$user" >/dev/null
-    oci iam user update-user-capabilities --user-id "$user" --can-use-console-password false \
-      --can-use-auth-tokens false --can-use-customer-secret-keys false \
-      --can-use-smtp-credentials false >/dev/null
-  fi
-  echo "$user"
+  [ -n "$user" ] || user="$(oci iam user create -c "$tenancy" --name "$name" \
+    --description "$description" --email "${operator_email%@*}+$name@${operator_email#*@}" \
+    --raw-output --query data.id)"
+  membership="$(query iam user list-groups --user-id "$user" \
+    --query "data[?id=='$group'].id | [0]")"
+  [ -n "$membership" ] || oci iam group add-user --group-id "$group" --user-id "$user" >/dev/null
+  oci iam user update-user-capabilities --user-id "$user" --can-use-console-password false \
+    --can-use-auth-tokens false --can-use-customer-secret-keys false \
+    --can-use-smtp-credentials false >/dev/null
+  principal="$user"
 }
 
 store_api_key() {
-  local user="$1" work fingerprint environment
+  local user="$1" work fingerprint environment existing
   shift
-  [ -z "$(query iam user api-key list --user-id "$user" --query 'data[0].fingerprint')" ] || return 0
+  existing="$(query iam user api-key list --user-id "$user" --query 'data[0].fingerprint')"
+  [ -z "$existing" ] || return 0
   work="$(mktemp -d)"
   (umask 077 && openssl genrsa -out "$work/key.pem" 2048 2>/dev/null)
   openssl rsa -pubout -in "$work/key.pem" -out "$work/public.pem" 2>/dev/null
@@ -66,8 +75,10 @@ store_api_key() {
   echo "api key: $user $fingerprint"
 }
 
-preview="$(ensure_principal supaterm-infra-preview "GitHub Actions previews apps/infra")"
-deploy="$(ensure_principal supaterm-infra-deploy "GitHub Actions deploys apps/infra")"
+ensure_principal supaterm-infra-preview "GitHub Actions previews apps/infra"
+preview="$principal"
+ensure_principal supaterm-infra-deploy "GitHub Actions deploys apps/infra"
+deploy="$principal"
 ensure_policy supaterm-infra-preview \
   "[\"Allow group supaterm-infra-preview to read all-resources in compartment $compartment_name\"]"
 ensure_policy supaterm-infra-deploy "$(jq -nc --arg c "$compartment_name" '[

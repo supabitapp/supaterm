@@ -3,3 +3,4 @@ config:
   aws:region: eu-north-1
   supaterm-infra:zoneId: c5508eb0954a05348b0ef5688b44a22f
   supaterm-infra:relaySshKey: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJ/Q1K7Tz6+p2QH9+mgE3qbYbV+ir40NpExpUSdaPJhc supaterm-relay-deploy
+  supaterm-infra:ociCompartmentId: ocid1.compartment.oc1..aaaaaaaa5rlsdye5mebzj2woaa5oxf2rig53n6cv2hkmd4qzzpx2gadi2lga
