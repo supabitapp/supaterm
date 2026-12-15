@@ -21192,5 +21192,14 @@
   "33bc21c4c92a87c9": "SidePulse aktivieren",
   "3c58c176a397f977": "Passt die Helligkeit jeder SidePulse-Animation an",
   "bf5a60ebd7d8b29d": "Lichter",
-  "796a410d89b46def": "Wird gerade angezeigt"
+  "796a410d89b46def": "Wird gerade angezeigt",
+  "9ce2ee375ccbe40c": "Zurückgeholt",
+  "3e055715618e55be": "Der Haupt-Thread erhält diesen Nebenchat mit deiner nächsten Nachricht dort.",
+  "158f7ab67a6e5a1c": "Der Nebenchat konnte nicht zurückgeholt werden",
+  "cb4e848637715bf2": "Gibt Kontext aus diesem Nebenchat an die nächste Nachricht des Haupt-Threads weiter.",
+  "b1f12d7165962520": "Zurückholen",
+  "fb66d39aaa1fec32": ["Nebenchat ", ["title"], " öffnen, Genehmigung erforderlich"],
+  "3ed6c4abd72e6b31": ["Nebenchat ", ["title"], " öffnen, Eingabe erforderlich"],
+  "33b3a991b631fde5": ["Nebenchat ", ["title"], " öffnen"],
+  "0393de22f4c75ab3": "Nebenchats"
 }

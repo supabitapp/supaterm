@@ -1,3 +1,4 @@
+import { resolvePendingThreadRequest } from "@supaterm/client-runtime/state/thread-row-status";
 import type { EnvironmentId, ThreadId } from "@supaterm/contracts";
 import { Platform, Pressable, ScrollView, View } from "react-native";
 
@@ -41,12 +42,7 @@ export function ThreadSideChatsRow(props: {
       <ScrollView horizontal showsHorizontalScrollIndicator={false} className="flex-1">
         <View className="flex-row gap-1 pr-4">
           {sideChats.map((sideChat) => {
-            const needs =
-              sideChat.hasPendingApprovals || sideChat.pendingSubagentRequest === "approval"
-                ? "approval"
-                : sideChat.hasPendingUserInput || sideChat.pendingSubagentRequest
-                  ? "input"
-                  : null;
+            const needs = resolvePendingThreadRequest(sideChat);
             return (
               <Menu
                 key={sideChat.id}

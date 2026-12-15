@@ -21141,5 +21141,14 @@
   "33bc21c4c92a87c9": "Ativar o SidePulse",
   "3c58c176a397f977": "Ajusta o brilho de todas as animações do SidePulse",
   "bf5a60ebd7d8b29d": "Luzes",
-  "796a410d89b46def": "Exibindo agora"
+  "796a410d89b46def": "Exibindo agora",
+  "9ce2ee375ccbe40c": "Trazido de volta",
+  "3e055715618e55be": "A thread principal recebe este chat paralelo com a sua próxima mensagem nela.",
+  "158f7ab67a6e5a1c": "Não foi possível trazer o chat paralelo de volta",
+  "cb4e848637715bf2": "Passa o contexto deste chat paralelo para a próxima mensagem da thread principal.",
+  "b1f12d7165962520": "Trazer de volta",
+  "fb66d39aaa1fec32": ["Abrir chat paralelo ", ["title"], ", precisa de aprovação"],
+  "3ed6c4abd72e6b31": ["Abrir chat paralelo ", ["title"], ", precisa de resposta"],
+  "33b3a991b631fde5": ["Abrir chat paralelo ", ["title"]],
+  "0393de22f4c75ab3": "Chats paralelos"
 }

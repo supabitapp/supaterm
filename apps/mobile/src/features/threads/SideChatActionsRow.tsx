@@ -14,7 +14,7 @@ import {
 import { AuthOrchestrationOperateScope, type ThreadId } from "@supaterm/contracts";
 import { T, useGT, Var, useMessages } from "gt-react-native";
 import { useState } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
@@ -27,13 +27,20 @@ import { environmentThreadDetails, threadEnvironment } from "../../state/threads
 import { useAtomCommand } from "../../state/use-atom-command";
 import { clearComposerDraft } from "../../state/use-composer-drafts";
 
+const CHIP_TONES = {
+  primary: { chip: "bg-primary", label: "text-primary-foreground" },
+  neutral: { chip: "bg-subtle", label: "text-foreground" },
+  destructive: { chip: "bg-subtle", label: "text-danger-foreground" },
+} as const;
+
 function ActionChip(props: {
   readonly label: string;
   readonly hint?: string;
-  readonly destructive?: boolean;
+  readonly tone: keyof typeof CHIP_TONES;
   readonly disabled?: boolean;
   readonly onPress: () => void;
 }) {
+  const tone = CHIP_TONES[props.tone];
   return (
     <Pressable
       accessibilityRole="button"
@@ -42,14 +49,16 @@ function ActionChip(props: {
       accessibilityState={{ disabled: Boolean(props.disabled) }}
       disabled={props.disabled}
       onPress={props.onPress}
-      className={cn("rounded-full bg-subtle px-2.5 py-1", props.disabled && "opacity-50")}
+      className={cn(
+        "min-h-[44px] justify-center",
+        props.disabled ? "opacity-50" : "active:opacity-70",
+      )}
     >
-      <Text
-        className={cn("text-xs", props.destructive ? "text-danger-foreground" : "text-foreground")}
-        numberOfLines={1}
-      >
-        {props.label}
-      </Text>
+      <View className={cn("rounded-full px-3 py-1", tone.chip)}>
+        <Text className={cn("text-xs font-supaterm-medium", tone.label)} numberOfLines={1}>
+          {props.label}
+        </Text>
+      </View>
     </Pressable>
   );
 }
@@ -141,7 +150,7 @@ export function SideChatActionsRow(props: {
     });
 
   return (
-    <View className="flex-row items-center gap-2 pb-2 pl-4 pr-4">
+    <View className="flex-row items-center gap-2 pl-4 pr-4">
       <SymbolView
         name="bubble.left.and.bubble.right"
         size={12}
@@ -156,28 +165,38 @@ export function SideChatActionsRow(props: {
           <T>Side chat of its main thread</T>
         )}
       </Text>
-      <ActionChip
-        label={gt`Bring back`}
-        hint={gt`Adds this side chat to the main thread's next message.`}
-        disabled={!canOperate || busy}
-        onPress={bringBack}
-      />
-      <ActionChip
-        label={gt({ context: "verb, turns the side chat into a full thread" })`Promote`}
-        hint={gt`Makes this a full thread that shows in lists and can be forked.`}
-        disabled={!canOperate || busy}
-        onPress={() =>
-          void run(gt`Could not promote the side chat`, () =>
-            promote({ environmentId: thread.environmentId, input: { threadId: thread.id } }),
-          )
-        }
-      />
-      <ActionChip
-        label={gt({ context: "verb, deletes the side chat" })`Delete`}
-        destructive
-        disabled={!canOperate || busy}
-        onPress={confirmDelete}
-      />
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        className="shrink grow-0"
+        contentContainerClassName="flex-row items-center gap-2"
+      >
+        <ActionChip
+          tone="primary"
+          label={gt`Bring back`}
+          hint={gt`Passes context from this side chat to the main thread's next message.`}
+          disabled={!canOperate || busy}
+          onPress={bringBack}
+        />
+        <ActionChip
+          tone="neutral"
+          label={gt({ context: "verb, turns the side chat into a full thread" })`Promote`}
+          hint={gt`Makes this a full thread that shows in lists and can be forked.`}
+          disabled={!canOperate || busy}
+          onPress={() =>
+            void run(gt`Could not promote the side chat`, () =>
+              promote({ environmentId: thread.environmentId, input: { threadId: thread.id } }),
+            )
+          }
+        />
+        <View className="h-4 w-px bg-border" />
+        <ActionChip
+          tone="destructive"
+          label={gt({ context: "verb, deletes the side chat" })`Delete`}
+          disabled={!canOperate || busy}
+          onPress={confirmDelete}
+        />
+      </ScrollView>
     </View>
   );
 }

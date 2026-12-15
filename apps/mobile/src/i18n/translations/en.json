@@ -10527,7 +10527,7 @@
   "abf264ea6be9f2f9": "Delete",
   "a35ead4a249eb413": "Could not delete the side chat",
   "805922f84025a949": "Bring back",
-  "1c6364f171ad0ff0": "Adds this side chat to the main thread's next message.",
+  "cb4e848637715bf2": "Passes context from this side chat to the main thread's next message.",
   "008b43fbe2d2055d": "Promote",
   "c9d21f23999f77ab": "Makes this a full thread that shows in lists and can be forked.",
   "a45eb2b93ef43033": "Could not promote the side chat",

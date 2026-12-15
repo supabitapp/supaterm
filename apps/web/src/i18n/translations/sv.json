@@ -21008,5 +21008,14 @@
   "33bc21c4c92a87c9": "Aktivera SidePulse",
   "3c58c176a397f977": "Justerar ljusstyrkan för alla SidePulse-animationer",
   "bf5a60ebd7d8b29d": "Lampor",
-  "796a410d89b46def": "Visas nu"
+  "796a410d89b46def": "Visas nu",
+  "9ce2ee375ccbe40c": "Togs tillbaka",
+  "3e055715618e55be": "Huvudtråden får den här sidochatten med ditt nästa meddelande där.",
+  "158f7ab67a6e5a1c": "Kunde inte ta tillbaka sidochatten",
+  "cb4e848637715bf2": "Skickar kontext från den här sidochatten till huvudtrådens nästa meddelande.",
+  "b1f12d7165962520": "Ta tillbaka",
+  "fb66d39aaa1fec32": ["Öppna sidochatten ", ["title"], ", behöver godkännande"],
+  "3ed6c4abd72e6b31": ["Öppna sidochatten ", ["title"], ", behöver indata"],
+  "33b3a991b631fde5": ["Öppna sidochatten ", ["title"]],
+  "0393de22f4c75ab3": "Sidochattar"
 }
