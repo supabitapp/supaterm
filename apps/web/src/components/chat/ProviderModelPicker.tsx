@@ -12,6 +12,7 @@ import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { TooltipShortcutLabel } from "../ui/tooltip";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { cn } from "~/lib/utils";
+import { isElementOfAnyWindow } from "~/lib/ownerWindow";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { ModelPickerContent, resolveModelPickerSelectedModel } from "./ModelPickerContent";
 import { retainedModelWhileProviderLocked } from "./ProviderModelPicker.logic";
@@ -33,11 +34,13 @@ import { useGT, T, plural, part } from "gt-react";
 /** Holds the page still behind the open picker; its lifetime is the popup element's. */
 function lockBackgroundScroll(popup: HTMLElement | null) {
   if (!popup) return;
+  const document = popup.ownerDocument;
   const { documentElement, body } = document;
   const previousDocumentOverscrollBehavior = documentElement.style.overscrollBehavior;
   const previousBodyOverflow = body.style.overflow;
   const previousBodyPaddingRight = body.style.paddingRight;
-  const scrollbarWidth = window.innerWidth - documentElement.clientWidth;
+  const scrollbarWidth =
+    (document.defaultView?.innerWidth ?? documentElement.clientWidth) - documentElement.clientWidth;
 
   documentElement.style.overscrollBehavior = "contain";
   body.style.overflow = "hidden";
@@ -46,7 +49,7 @@ function lockBackgroundScroll(popup: HTMLElement | null) {
   }
 
   const shouldAllowOverlayScroll = (target: EventTarget | null) => {
-    return target instanceof Element && target.closest("[data-model-picker-content]");
+    return isElementOfAnyWindow(target) && target.closest("[data-model-picker-content]");
   };
   const preventBackgroundWheel = (event: WheelEvent) => {
     if (shouldAllowOverlayScroll(event.target)) {
@@ -101,7 +104,6 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
   triggerAriaLabel?: string;
   onOpenChange?: (open: boolean) => void;
   onOpenProviderSetup?: (instanceId: ProviderInstanceId) => void;
-  /** Shows a + under the provider rail; the picker closes before this runs. */
   onAddProvider?: () => void;
   getModelDisabledReason?: (instanceId: ProviderInstanceId, model: string) => string | null;
   onInstanceModelChange: (instanceId: ProviderInstanceId, model: string) => void;
@@ -342,6 +344,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
         }}
         initialFocus={isCoarsePointer ? popupRef : searchInputRef}
         align="start"
+        side={props.isComposerOwned ? "top" : "bottom"}
         className="before:hidden"
         padding="none"
         touchBackdrop

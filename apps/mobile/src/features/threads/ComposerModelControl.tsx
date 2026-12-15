@@ -5,6 +5,8 @@ import {
   getProviderOptionCurrentValue,
 } from "@supaterm/shared/model";
 
+import { View } from "react-native";
+import { AppText as Text } from "../../components/ui/AppText";
 import { ComposerInlineControl } from "../../components/ComposerToolbar";
 import {
   ProviderIcon,
@@ -12,9 +14,8 @@ import {
   providerInstanceNameLabel,
 } from "../../components/ProviderIcon";
 import type { ModelOption } from "../../lib/modelOptions";
-import { getReasoningOptionDescriptor } from "../../lib/providerOptions";
+import { resolveReasoningControls, ULTRATHINK_LABEL } from "../../lib/providerOptions";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
-import { selectableChoices } from "./thread-settings-options";
 import { useGT } from "gt-react-native";
 
 export function ComposerModelControl(props: {
@@ -26,32 +27,29 @@ export function ComposerModelControl(props: {
   readonly prompt: string;
   readonly disabled?: boolean;
   readonly onPress: () => void;
+  readonly onOpenReasoning: () => void;
 }) {
   const gt = useGT();
   const { themeVariables } = useAppearancePreferences();
-  const descriptor = getReasoningOptionDescriptor(props.descriptors);
+  const descriptor = resolveReasoningControls(props.descriptors)?.descriptor;
   const promptTraits = getPromptControlledTraits(props.descriptors, props.prompt);
-  const currentValue = getProviderOptionCurrentValue(
-    descriptor,
-    props.selectedModel,
-    props.reportedModelSelection,
-  );
-  const reasoningLabel =
-    promptTraits.ultrathinkPromptControlled &&
-    descriptor !== undefined &&
-    descriptor.id === promptTraits.primarySelectDescriptor?.id
-      ? "Ultrathink"
-      : descriptor && (descriptor.type === "boolean" || selectableChoices(descriptor).length > 0)
-        ? typeof currentValue === "boolean"
-          ? currentValue
-            ? gt`On`
-            : gt`Off`
-          : (getProviderOptionCurrentLabel(
-              descriptor,
-              props.selectedModel,
-              props.reportedModelSelection,
-            ) ?? gt`Default`)
-        : undefined;
+  const reasoningLabel = (() => {
+    if (!descriptor) return;
+    const { selectedModel, reportedModelSelection } = props;
+    if (descriptor.type === "boolean") {
+      const value = getProviderOptionCurrentValue(
+        descriptor,
+        selectedModel,
+        reportedModelSelection,
+      );
+      return value === undefined ? gt`Default` : value ? gt`On` : gt`Off`;
+    }
+    return promptTraits.ultrathinkPromptControlled &&
+      descriptor.id === promptTraits.primarySelectDescriptor?.id
+      ? ULTRATHINK_LABEL
+      : (getProviderOptionCurrentLabel(descriptor, selectedModel, reportedModelSelection) ??
+          gt`Default`);
+  })();
   const badge = props.modelOption?.providerBadge;
   const providerNameLabel = badge
     ? providerInstanceNameLabel({
@@ -64,45 +62,53 @@ export function ComposerModelControl(props: {
   const shortLabel = props.modelOption?.shortName ?? props.label;
 
   return (
-    <ComposerInlineControl
-      accessibilityLabel={gt`Model and reasoning settings: ${{
-        details: [props.label, badge?.showBadge ? badge.displayName : null, reasoningLabel]
+    <View className="min-w-0 flex-row items-center">
+      <ComposerInlineControl
+        accessibilityLabel={[gt`Choose model`, props.label, providerNameLabel]
           .filter(Boolean)
-          .join(", "),
-      }}`}
-      accessibilityHint={gt`Choose a model and reasoning level`}
-      compact
-      disabled={props.disabled}
-      emphasized
-      renderIcon={(size) =>
-        badge?.showBadge ? (
-          <ProviderInstanceIcon
-            iconUrl={props.modelOption?.providerIconUrl}
-            provider={props.modelOption?.providerDriver}
-            displayName={badge.displayName}
-            accentColor={badge.accentColor}
-            showBadge
-            surfaceColor={themeVariables["--color-composer-panel"]}
-            size={size}
+          .join(", ")}
+        compact
+        disabled={props.disabled}
+        emphasized
+        renderIcon={(size) =>
+          badge?.showBadge ? (
+            <ProviderInstanceIcon
+              iconUrl={props.modelOption?.providerIconUrl}
+              provider={props.modelOption?.providerDriver}
+              displayName={badge.displayName}
+              accentColor={badge.accentColor}
+              showBadge
+              surfaceColor={themeVariables["--color-composer-panel"]}
+              size={size}
+            />
+          ) : (
+            <ProviderIcon
+              iconUrl={props.modelOption?.providerIconUrl}
+              provider={props.modelOption?.providerDriver}
+              size={size}
+            />
+          )
+        }
+        label={providerNameLabel ? `${shortLabel} · ${providerNameLabel}` : shortLabel}
+        showChevron={!reasoningLabel}
+        maxWidth="100%"
+        onPress={props.onPress}
+      />
+      {descriptor && reasoningLabel ? (
+        <>
+          <Text accessible={false} className="text-sm text-foreground-muted">
+            ·
+          </Text>
+          <ComposerInlineControl
+            accessibilityLabel={`${descriptor.label}, ${reasoningLabel}`}
+            compact
+            disabled={props.disabled}
+            label={reasoningLabel}
+            maxWidth="100%"
+            onPress={props.onOpenReasoning}
           />
-        ) : (
-          <ProviderIcon
-            iconUrl={props.modelOption?.providerIconUrl}
-            provider={props.modelOption?.providerDriver}
-            size={size}
-          />
-        )
-      }
-      label={providerNameLabel ?? shortLabel}
-      ellipsizeMode={providerNameLabel ? "middle" : undefined}
-      secondaryLabel={
-        providerNameLabel
-          ? [shortLabel, reasoningLabel].filter(Boolean).join(" · ")
-          : reasoningLabel
-      }
-      secondaryLabelWidth={providerNameLabel ? 96 : undefined}
-      maxWidth="100%"
-      onPress={props.onPress}
-    />
+        </>
+      ) : null}
+    </View>
   );
 }

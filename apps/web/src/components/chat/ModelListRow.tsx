@@ -10,6 +10,7 @@ import { cn } from "~/lib/utils";
 import { modelPickerModelKey } from "./modelPickerKeys";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import { useGT, T } from "gt-react";
+import { MiddleTruncate } from "../ui/middle-truncate";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 export const ModelListRow = memo(function ModelListRow(props: {
@@ -25,8 +26,7 @@ export const ModelListRow = memo(function ModelListRow(props: {
   acpRegistryIconUrl?: string | undefined;
   isFavorite: boolean;
   isSelected: boolean;
-  showSelection?: boolean;
-  showProvider: boolean;
+  view: "favorites" | "search" | "provider";
   showNewBadge?: boolean;
   unavailable?: boolean;
   jumpLabel?: string | null;
@@ -34,72 +34,63 @@ export const ModelListRow = memo(function ModelListRow(props: {
   onToggleFavorite: (instanceId: ProviderInstanceId, slug: string) => void;
 }) {
   const gt = useGT();
-  const model = {
-    slug: props.slug,
-    name: props.name,
-    subProvider: props.subProvider,
-  };
+  const name = getDisplayModelName(props);
   const providerLabel = getProviderRowLabel(props.providerDisplayName, props.subProvider);
-
   const row = (
     <ComboboxItem
-      hideIndicator
+      variant="plain"
       index={props.index}
       value={modelPickerModelKey(props.instanceId, props.slug)}
       disabled={Boolean(props.disabledReason)}
       className={cn(
-        "group relative w-full !min-w-0 max-w-full cursor-pointer",
+        "group relative min-h-(--row-height)! w-full !min-w-0 max-w-full cursor-pointer",
         props.disabledReason &&
           "data-disabled:pointer-events-auto data-disabled:cursor-not-allowed",
       )}
     >
-      <div className="min-w-0 flex-1 text-left">
-        <div className="flex min-w-0 items-center gap-2">
-          <div
-            className="min-w-0 truncate text-xs font-medium leading-snug"
-            // Names the row in full on hover only when it is cut off.
-            onPointerEnter={(event) => {
-              const name = event.currentTarget;
-              name.title = name.scrollWidth > name.clientWidth ? getDisplayModelName(model) : "";
-            }}
+      {props.view !== "provider" && (
+        <ProviderInstanceIcon
+          driverKind={props.driverKind}
+          displayName={props.providerDisplayName}
+          accentColor={props.providerAccentColor}
+          acpRegistryAgentId={props.acpRegistryAgentId}
+          acpRegistryIconUrl={props.acpRegistryIconUrl}
+          className="size-4"
+          iconClassName="size-4"
+        />
+      )}
+      <div className="flex min-w-0 flex-1 items-center gap-2">
+        <span className="sr-only">
+          {name} · {providerLabel}
+        </span>
+        <MiddleTruncate aria-hidden value={name} tail={6} />
+        {props.view !== "provider" || props.subProvider ? (
+          <span
+            aria-hidden
+            className="flex min-w-0 max-w-[38%] items-center text-xs text-muted-foreground"
           >
-            {getDisplayModelName(model)}
-          </div>
-          {props.showSelection && props.isSelected ? (
-            <CheckIcon className="size-3.5 shrink-0" aria-hidden="true" />
-          ) : null}
-          {props.showNewBadge ? (
-            <span
-              className="shrink-0 rounded border border-update/35 bg-update/15 px-0.5 py-px text-3xs font-bold uppercase leading-none tracking-wide text-update-foreground"
-              aria-label={gt`New model`}
-            >
-              {gt({ context: "badge on a newly added model" })`New`}
-            </span>
-          ) : null}
-          {props.unavailable ? (
-            <Badge variant="outline" size="sm">
-              <T context="badge on a model that cannot be selected">Unavailable</T>
-            </Badge>
-          ) : null}
-        </div>
-        {props.showProvider && (
-          <div className="mt-1 flex items-center gap-1.5">
-            <ProviderInstanceIcon
-              driverKind={props.driverKind}
-              displayName={props.providerDisplayName}
-              acpRegistryAgentId={props.acpRegistryAgentId}
-              acpRegistryIconUrl={props.acpRegistryIconUrl}
-              className="size-3"
-              iconClassName="size-3"
-            />
-            <span className="truncate text-xs font-normal leading-snug text-muted-foreground/70">
-              {providerLabel}
-            </span>
-          </div>
-        )}
+            <MiddleTruncate value={providerLabel} tail={3} />
+          </span>
+        ) : null}
+        {props.showNewBadge ? (
+          <span
+            className="shrink-0 rounded border border-update/35 bg-update/15 px-0.5 py-px text-3xs font-bold uppercase leading-none tracking-wide text-update-foreground"
+            aria-label={gt`New model`}
+          >
+            {gt({ context: "badge on a newly added model" })`New`}
+          </span>
+        ) : null}
+        {props.unavailable ? (
+          <Badge variant="outline" size="sm">
+            <T context="badge on a model that cannot be selected">Unavailable</T>
+          </Badge>
+        ) : null}
       </div>
 
       <div className="flex shrink-0 items-center gap-1.5">
+        {props.isSelected ? (
+          <CheckIcon className="size-3.5 text-foreground" weight="bold" aria-hidden />
+        ) : null}
         <SharedTooltipTrigger
           render={
             <Button
@@ -117,14 +108,19 @@ export const ModelListRow = memo(function ModelListRow(props: {
             >
               <StarIcon
                 weight={props.isFavorite ? "fill" : "regular"}
-                className={cn("size-3.5 sm:size-3", props.isFavorite && "text-warning")}
+                className={cn(
+                  "size-3.5",
+                  props.isFavorite && "text-warning",
+                  (!props.isFavorite || props.view === "favorites") &&
+                    "pointer-fine:opacity-0 group-hover:opacity-100 group-data-highlighted:opacity-100 in-focus-visible:opacity-100",
+                )}
               />
             </Button>
           }
           label={props.isFavorite ? gt`Remove from favorites` : gt`Add to favorites`}
           align="center"
         />
-        {props.jumpLabel ? <Kbd>{props.jumpLabel}</Kbd> : null}
+        {props.jumpLabel ? <Kbd variant="plain">{props.jumpLabel}</Kbd> : null}
       </div>
     </ComboboxItem>
   );

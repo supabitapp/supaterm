@@ -123,7 +123,7 @@ export function ComposerControlsBar(props: {
   } = props;
   const applyThreadModelPick = useApplyThreadModelPick();
   const applyRouteThreadModelPick = useStableCallback(() => applyThreadModelPick(routeThreadRef));
-  const providerTraitsMenuContent = renderProviderTraitsMenuContent({
+  const providerTraitsInput = {
     provider: selectedProvider,
     instanceId: selectedInstanceId,
     ...(routeKind === "server"
@@ -136,44 +136,17 @@ export function ComposerControlsBar(props: {
     reportedModelSelection,
     promptUltrathink,
     onPromptEdit,
-  });
-  const providerTraitsPickerInput = {
-    provider: selectedProvider,
-    instanceId: selectedInstanceId,
-    ...(routeKind === "server"
-      ? { threadRef: routeThreadRef, onDraftModelOptionsChange: applyRouteThreadModelPick }
-      : {}),
-    ...(routeKind === "draft" && draftId ? { draftId } : {}),
-    model: selectedModel,
-    models: selectedProviderModels,
-    modelOptions: composerModelOptions?.[selectedInstanceId],
-    reportedModelSelection,
-    promptUltrathink,
-    onPromptEdit,
+  };
+  const providerTraitsPicker = renderProviderTraitsPicker({
+    ...providerTraitsInput,
     isComposerOwned: true,
     shortcutLabel: shortcutLabelForCommand(keybindings, "composer.effort"),
     speedShortcutLabel: shortcutLabelForCommand(keybindings, "composer.toggleFastMode"),
-  } satisfies Parameters<typeof renderProviderTraitsPicker>[0];
-  const providerTraitsPicker = renderProviderTraitsPicker(providerTraitsPickerInput);
-  const restingProviderTraitsPicker = renderProviderTraitsPicker({
-    ...providerTraitsPickerInput,
     size: composerControlsCollapsed ? "xs" : "sm",
     hidden: composerControlsHidden || restingHiddenBlockCount > 1,
   });
   const restingBlockDefs = [
-    ...(providerTraitsPicker
-      ? [
-          {
-            id: "traits",
-            content: (
-              <>
-                <ComposerControlSeparator size={composerControlsCollapsed ? "xs" : "sm"} />
-                {restingProviderTraitsPicker}
-              </>
-            ),
-          },
-        ]
-      : []),
+    ...(providerTraitsPicker ? [{ id: "traits", content: providerTraitsPicker }] : []),
     {
       id: "mode",
       content: (
@@ -227,7 +200,7 @@ export function ComposerControlsBar(props: {
               !showInlineRestingControls &&
                 "@max-[640px]/composer-surface:[&_[data-chat-provider-model-picker-label]]:w-0 @max-[640px]/composer-surface:[&_[data-chat-provider-model-picker-label]]:flex-none",
             )
-          : "-ms-2.5 min-w-13"
+          : "-ms-2 min-w-13 px-2 text-foreground"
       }
       terminalOpen={terminalOpen}
       open={modelPickerOpen}
@@ -301,7 +274,9 @@ export function ComposerControlsBar(props: {
             hidden={composerControlsHidden || hiddenRestingBlockIds.length === 0}
             keybindings={keybindings}
             traitsMenuContent={
-              hiddenRestingBlockIds.includes("traits") ? providerTraitsMenuContent : undefined
+              hiddenRestingBlockIds.includes("traits")
+                ? renderProviderTraitsMenuContent(providerTraitsInput)
+                : undefined
             }
             onRuntimeModeChange={handleRuntimeModeChange}
           />

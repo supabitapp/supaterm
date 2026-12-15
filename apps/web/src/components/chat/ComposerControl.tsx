@@ -93,8 +93,8 @@ export function ComposerControlChevron({
     <ChevronDownIcon
       aria-hidden="true"
       className={cn(
-        "shrink-0",
-        size === "xs" ? "size-3 text-current opacity-50" : "size-3.5 text-icon-muted",
+        "size-3 shrink-0",
+        size === "xs" ? "text-current opacity-50" : "text-icon-muted",
         className,
       )}
       data-composer-control-chevron

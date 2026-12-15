@@ -319,19 +319,23 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   const settingsRoutePresentedRef = useRef(false);
   const settingsSheetPresentation = useThreadSettingsSheetPresentation({
     editorRef: inputRef,
-    onPresent: () => {
+    onPresent: (page) => {
       if (settingsRoutePresentedRef.current) return;
       settingsRoutePresentedRef.current = true;
-      // The draft composer edits the new-task flow, which owns its own settings route.
-      navigation.dispatch(
-        props.isDraft
-          ? StackActions.push("NewTaskThreadSettings")
-          : StackActions.push("ThreadSettingsSheet", {
-              environmentId: props.environmentId,
-              threadId: props.selectedThread.id,
-              draftKey: composerDraftKey,
-            } satisfies ExistingThreadSettingsRouteParams),
-      );
+      const params = props.isDraft
+        ? undefined
+        : ({
+            environmentId: props.environmentId,
+            threadId: props.selectedThread.id,
+            draftKey: composerDraftKey,
+          } satisfies ExistingThreadSettingsRouteParams);
+      const route =
+        page === "reasoning"
+          ? "ThreadReasoningSheet"
+          : props.isDraft
+            ? "NewTaskThreadSettings"
+            : "ThreadSettingsSheet";
+      navigation.dispatch(StackActions.push(route, params));
     },
   });
   const disposeSettingsSheetPresentation = useEffectEvent(settingsSheetPresentation.dispose);
@@ -504,7 +508,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     offersUsageLimits: usageLimitsOffered,
     onUsageLimits:
       usageLimitsOffered && draftAttachments.length === 0 ? openUsageLimits : undefined,
-    onOpenModelPicker: settingsSheetPresentation.open,
+    onOpenModelPicker: settingsSheetPresentation.openModels,
     ...(props.onFreshSession === undefined ? {} : { onFreshSession: props.onFreshSession }),
   });
   const attachmentBlockReason = composerAttachmentUploadBlockReason(
@@ -748,7 +752,8 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     capabilities: currentModelOption?.capabilities,
     selections: currentModelSelection.options,
   });
-  const { onDismissed: onSettingsSheetDismissed, open: openSettings } = settingsSheetPresentation;
+  const { onDismissed: onSettingsSheetDismissed, openModels: openSettings } =
+    settingsSheetPresentation;
 
   useFocusEffect(() => {
     if (!settingsRoutePresentedRef.current) {
@@ -1250,6 +1255,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                         label={currentModelOption?.label ?? currentModelSelection.model}
                         prompt={draftMessage}
                         onPress={openSettings}
+                        onOpenReasoning={settingsSheetPresentation.openReasoning}
                       />
                     </View>
                     <ComposerSpeedToggle

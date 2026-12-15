@@ -57,6 +57,8 @@ Web, desktop, and mobile save sent messages locally until the environment accept
 
 ## Custom models and defaults
 
+On mobile, tap the model name to search or filter by provider. Star a model to keep it at the top. Tap the reasoning level beside the model to change it without switching models. For other provider options and permissions, tap the model name and choose **Options → Thread settings**.
+
 - **Remembered defaults**: Supaterm remembers your last provider, model, and options for new threads. A project's configured model overrides this. Leaving reasoning level or service tier unset uses the provider's default.
 - **Fast modes**: Click the bolt to toggle fast mode. On web and desktop, when a model offers both Fast and Ultrafast, clicking lets you pick one, and `Option`-click (`Alt`-click) toggles Ultrafast directly. On mobile, long-press the bolt to choose a service tier.
 - **Custom models**: Add unlisted models in **Settings → Providers → Models** (web and desktop; not supported for Antigravity, which uses its account catalog).

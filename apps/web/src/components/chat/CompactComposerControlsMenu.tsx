@@ -77,6 +77,7 @@ export const CompactComposerControlsMenu = memo(function CompactComposerControls
           {props.runtimeModeOptions.map((option) => (
             <MenuRadioItem
               key={option.mode}
+              variant="check"
               value={option.mode}
               disabled={option.disabledReason !== undefined}
             >

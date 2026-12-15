@@ -21,7 +21,7 @@ export function ChoiceRow(props: ChoiceRowProps) {
   return (
     <ChoiceRowContent
       {...props}
-      minimumHeight={56}
+      minimumHeight={48}
       leadingSelection={<RadioIndicator selected={props.selected} />}
     />
   );

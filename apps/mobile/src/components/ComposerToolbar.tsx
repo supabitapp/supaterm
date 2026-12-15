@@ -33,8 +33,6 @@ export function ComposerInlineControl(props: {
   readonly icon?: ComponentProps<typeof SymbolView>["name"];
   readonly renderIcon?: (size: number) => ReactNode;
   readonly label: string;
-  readonly secondaryLabel?: string;
-  readonly secondaryLabelWidth?: number;
   readonly ellipsizeMode?: "middle" | "tail";
   readonly maxWidth?: ViewStyle["maxWidth"];
   readonly onPress?: () => void;
@@ -53,8 +51,10 @@ export function ComposerInlineControl(props: {
         props.static ? undefined : { disabled: props.disabled, selected: props.selected }
       }
       className={cn(
-        "h-11 min-w-0 shrink flex-row items-center rounded-xl active:bg-subtle",
-        props.compact ? "min-w-11 gap-1.5 px-1" : "gap-2 px-2",
+        "min-w-0 shrink flex-row items-center rounded-xl active:bg-subtle",
+        props.compact
+          ? "h-[44px] min-w-[44px] gap-1.5 px-1 android:h-[48px] android:min-w-[48px]"
+          : "h-11 gap-2 px-2",
       )}
       disabled={props.disabled || props.static}
       onPress={props.onPress}
@@ -95,15 +95,6 @@ export function ComposerInlineControl(props: {
       >
         {props.label}
       </Text>
-      {props.secondaryLabel ? (
-        <Text
-          className="-ml-1 shrink-0 text-sm font-supaterm-medium text-foreground-muted"
-          numberOfLines={props.secondaryLabelWidth === undefined ? undefined : 1}
-          style={{ width: props.secondaryLabelWidth }}
-        >
-          {props.secondaryLabel}
-        </Text>
-      ) : null}
       {props.showChevron === false ? null : (
         <SymbolView
           name={props.chevronDirection === "right" ? "chevron.right" : "chevron.down"}
@@ -284,7 +275,7 @@ export function ComposerActionButton(props: {
       accessibilityLabel={props.accessibilityLabel}
       accessibilityRole="button"
       accessibilityState={{ disabled: props.disabled }}
-      className="size-[44px] shrink-0 items-center justify-center active:opacity-70"
+      className="size-[44px] shrink-0 items-center justify-center android:size-[48px] active:opacity-70"
       style={props.size === "large" ? { width: 62 } : undefined}
       disabled={props.disabled}
       onPress={props.onPress}

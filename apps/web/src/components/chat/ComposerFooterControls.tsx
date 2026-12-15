@@ -84,7 +84,7 @@ export const ComposerFooterModeControls = memo(function ComposerFooterModeContro
                   key={option.mode}
                   value={option.mode}
                   disabled={option.disabledReason !== undefined}
-                  hideIndicator
+                  variant="check"
                   className="min-w-64"
                 >
                   <div className="flex min-w-0 items-center gap-3 forced-colors:in-data-selected:outline-2 forced-colors:in-data-selected:-outline-offset-2">
