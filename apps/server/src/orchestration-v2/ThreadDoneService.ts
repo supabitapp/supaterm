@@ -239,8 +239,6 @@ export function isAutoMarkDoneCandidate(
   return !threadHasQueuedTurnStart(thread, nowMs);
 }
 
-export const isSnoozed = ProjectionStore.isSnoozed;
-
 /**
  * Another open thread in the worktree may still need what a Done script tears down, so only the
  * last one to leave runs it. Children that leave cleanup to a parent there, archived or not, don't

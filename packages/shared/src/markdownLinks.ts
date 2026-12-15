@@ -153,7 +153,7 @@ const inlineCodeFileLinkRegex = (drives: string) =>
     "u",
   );
 
-export const INLINE_CODE_FILE_LINK_REGEX = inlineCodeFileLinkRegex(String.raw`|[A-Za-z]:[\\/]`);
+const INLINE_CODE_FILE_LINK_REGEX = inlineCodeFileLinkRegex(String.raw`|[A-Za-z]:[\\/]`);
 const INLINE_CODE_FILE_LINK_WITHOUT_DRIVES_REGEX = inlineCodeFileLinkRegex("");
 
 /** The inline code file pattern for a host. Only a host that says it cannot open drive paths

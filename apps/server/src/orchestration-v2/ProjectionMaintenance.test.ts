@@ -44,15 +44,11 @@ import * as ProjectionStore from "./ProjectionStore.ts";
 import * as OrchestrationEventStore from "../persistence/OrchestrationEventStore.ts";
 import {
   makeDynamicToolItem,
-  makeMessage,
-  makeNode,
   makePersistenceLayers,
   makeProviderSession,
   makeProviderThread,
   makeRun,
   makeThread as makeFixtureThread,
-  messageUpdatedEvent,
-  nodeUpdatedEvent,
   providerThreadUpdatedEvent,
   runEvent,
   TEST_MODEL_SELECTION,
@@ -767,9 +763,9 @@ it.effect("pruneEventStore discovers on the reader worker and deletes on the wri
       const writer = statements.filter(({ span }) => !onReader(span));
       // Only the in-transaction check for rows appended during the pass reads on the writer.
       assert.deepEqual(
-        writer
-          .map(({ sql }) => sql)
-          .filter((sql) => /\bSELECT\b/.test(sql) && !sql.includes("AS prompt_sequence")),
+        writer.flatMap(({ sql }) =>
+          /\bSELECT\b/.test(sql) && !sql.includes("AS prompt_sequence") ? [sql] : [],
+        ),
         [],
       );
       assert(statements.some(({ sql, span }) => onReader(span) && /\bSELECT\b/.test(sql)));

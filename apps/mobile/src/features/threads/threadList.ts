@@ -1184,10 +1184,10 @@ function buildThreadListShelfLayout(
   const orderedWorking =
     groups === null ? adjacentGroupMembers(sortWorkingThreadsBySend(working), true) : [];
   const orderedSnoozed = adjacentGroupMembers(
-    [...snoozed].sort(
-      (left, right) =>
-        parseTimestampMs(left.snoozedUntil ?? "") - parseTimestampMs(right.snoozedUntil ?? ""),
-    ),
+    snoozed
+      .map((thread) => ({ thread, wake: parseTimestampMs(thread.snoozedUntil ?? "") }))
+      .sort((left, right) => left.wake - right.wake)
+      .map(({ thread }) => thread),
     true,
   );
   const orderedDone = sortDoneThreadsReusingLast(done);
