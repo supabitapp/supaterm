@@ -81,6 +81,7 @@ const providerIcons = new Map([
     client.icon ? [[client.driverKind, client.icon]] : [],
   ),
 ]);
+const objectKey = (key) => (/^\w+$/.test(key) ? key : `"${key}"`);
 const providerToken = (driver) => `provider-${driver}`;
 for (const [driver, icon] of providerIcons) {
   const paths = icon.paths
@@ -105,16 +106,13 @@ const providerDrivers = [...providerIcons.keys(), "antigravity"].sort();
 NodeFS.writeFileSync(
   providerModulePath,
   `export const PROVIDER_CHIP_ICONS = {\n${providerDrivers
-    .map((driver) => `  ${driver}: "${providerToken(driver)}",`)
+    .map((driver) => `  ${objectKey(driver)}: "${providerToken(driver)}",`)
     .join("\n")}\n} as const;\n`,
 );
 
 const tokens = [...chipIcons, "skill", ...providerDrivers.map(providerToken)].sort();
 const generatedSource = `import type { ImageSourcePropType } from "react-native";\n\nexport const CONTEXT_CHIP_ICON_SOURCES = {\n${tokens
-  .map(
-    (token) =>
-      `  ${/^\w+$/.test(token) ? token : `"${token}"`}: require("../../assets/context-chip-icons/${token}.png"),`,
-  )
+  .map((token) => `  ${objectKey(token)}: require("../../assets/context-chip-icons/${token}.png"),`)
   .join("\n")}\n} as const satisfies Readonly<Record<string, ImageSourcePropType>>;\n`;
 NodeFS.writeFileSync(generatedModulePath, generatedSource);
 
