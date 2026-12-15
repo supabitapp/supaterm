@@ -1,6 +1,4 @@
 import {
-  createContext,
-  use,
   useEffect,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -23,6 +21,9 @@ import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 
 export const FILE_SURFACE_SUBHEADER_CLASS =
   "flex h-10 min-h-10 shrink-0 items-center gap-2 border-b border-border/60 bg-background px-3 in-data-[preview-panel-mode=inline]:mb-3 in-data-[preview-panel-mode=inline]:h-7 in-data-[preview-panel-mode=inline]:min-h-7 in-data-[preview-panel-mode=inline]:border-b-transparent";
+
+/** A header whose `FileSurfaceFoldingActions` fold when it is narrow. */
+export const FILE_SURFACE_FOLDING_HEADER_CLASS = `${FILE_SURFACE_SUBHEADER_CLASS} @container/file-surface`;
 
 export const FILE_LINK_REVEAL_ATTRIBUTE = "data-file-link-reveal";
 
@@ -72,9 +73,6 @@ export const FILE_LINK_REVEAL_UNSAFE_CSS = `
   }
 `;
 
-/** Where a header action renders: an icon button in the header, or a row in its overflow menu. */
-export const FileSurfacePresentationContext = createContext<"toolbar" | "menu">("toolbar");
-
 export function FileSurfaceAction(props: {
   readonly label: string;
   readonly icon: IconComponent;
@@ -84,17 +82,8 @@ export function FileSurfaceAction(props: {
   readonly focusableWhenDisabled?: boolean;
   readonly onPress: () => void;
 }) {
-  const presentation = use(FileSurfacePresentationContext);
   const pressed = props.pressed;
   const disabled = props.disabled ?? false;
-  if (presentation === "menu") {
-    return (
-      <MenuItem disabled={disabled} onClick={props.onPress}>
-        <props.icon />
-        <MenuItemLabel>{props.label}</MenuItemLabel>
-      </MenuItem>
-    );
-  }
   const focusable = disabled && props.focusableWhenDisabled === true;
   return (
     <SharedTooltipTrigger
@@ -129,37 +118,73 @@ export function FileSurfaceAction(props: {
   );
 }
 
+export interface FileSurfaceFoldingAction {
+  readonly id: string;
+  readonly label: string;
+  readonly icon: IconComponent;
+  readonly pressed?: boolean;
+  readonly disabled?: boolean;
+  readonly onPress: () => void;
+}
+
 /**
- * Header actions that sit inline while the `file-surface` container has room and fold into one
- * menu below it. A lone action stays inline: a menu of one item costs a click and saves no room.
+ * Header actions that sit inline while a `FILE_SURFACE_FOLDING_HEADER_CLASS` header has room and
+ * fold into one menu below it. A lone action stays inline: a menu of one item saves no room.
+ * Both forms mount at once, so an action's state belongs to the caller, not to a child here.
  */
-export function FileSurfaceFoldingActions(props: { readonly children: ReactNode }) {
+export function FileSurfaceFoldingActions(props: {
+  readonly actions: ReadonlyArray<FileSurfaceFoldingAction>;
+  /** A control that draws itself for either place, shown before the actions. */
+  readonly leading?: { readonly toolbar: ReactNode; readonly menu: ReactNode } | undefined;
+}) {
   const gt = useGT();
   const label = gt`More file actions`;
+  const folds = props.actions.length + (props.leading ? 1 : 0) > 1;
+  // A side stays visible while one of its popups is open, so crossing the width never strands one.
   return (
     <>
-      <div className="peer flex items-center gap-1 @max-lg/file-surface:has-[>:nth-child(2)]:hidden">
-        {props.children}
+      <div
+        className={cn(
+          "flex items-center gap-1",
+          folds && "@max-lg/file-surface:not-has-[[data-popup-open]]:hidden",
+        )}
+      >
+        {props.leading?.toolbar}
+        {props.actions.map(({ id, ...action }) => (
+          <FileSurfaceAction key={id} {...action} />
+        ))}
       </div>
-      <div className="hidden @max-lg/file-surface:peer-has-[>:nth-child(2)]:flex">
-        <Menu>
-          <SharedTooltipTrigger
-            render={
-              <MenuTrigger
-                render={<Button type="button" variant="ghost" size="icon-sm" aria-label={label} />}
-              />
-            }
-            label={label}
-          >
-            <EllipsisIcon className="size-3.5" />
-          </SharedTooltipTrigger>
-          <MenuPopup align="end">
-            <FileSurfacePresentationContext value="menu">
-              {props.children}
-            </FileSurfacePresentationContext>
-          </MenuPopup>
-        </Menu>
-      </div>
+      {folds ? (
+        <div className="flex @lg/file-surface:not-has-[[data-popup-open]]:hidden">
+          <Menu>
+            <SharedTooltipTrigger
+              render={
+                <MenuTrigger
+                  render={
+                    <Button type="button" variant="ghost" size="icon-sm" aria-label={label} />
+                  }
+                />
+              }
+              label={label}
+            >
+              <EllipsisIcon className="size-3.5" />
+            </SharedTooltipTrigger>
+            <MenuPopup align="end">
+              {props.leading?.menu}
+              {props.actions.map((action) => (
+                <MenuItem
+                  key={action.id}
+                  disabled={action.disabled ?? false}
+                  onClick={action.onPress}
+                >
+                  <action.icon />
+                  <MenuItemLabel>{action.label}</MenuItemLabel>
+                </MenuItem>
+              ))}
+            </MenuPopup>
+          </Menu>
+        </div>
+      ) : null}
     </>
   );
 }

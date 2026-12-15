@@ -65,7 +65,6 @@ import * as Schema from "effect/Schema";
 import {
   lazy,
   Suspense,
-  use,
   useContext,
   useEffect,
   useEffectEvent,
@@ -89,7 +88,6 @@ import { useStableCallback } from "~/hooks/useStableCallback";
 import { getLocalStorageItem, setLocalStorageItem, useLocalStorage } from "~/hooks/useLocalStorage";
 import { useDiffThemeName } from "~/lib/diffRendering";
 import { observeResize } from "~/lib/observeResize";
-import { cn } from "~/lib/utils";
 import { PREFERRED_HIGHLIGHTER } from "~/lib/syntaxHighlighting";
 import { requestWorkspaceFocus } from "~/lib/workspaceFocus";
 import type { ChatFileAttachment } from "~/types";
@@ -137,12 +135,12 @@ import { clearFileEditorNativeSelection, installFileEditorDismissal } from "./fi
 import {
   FILE_LINK_REVEAL_ATTRIBUTE,
   FILE_LINK_REVEAL_UNSAFE_CSS,
-  FILE_SURFACE_SUBHEADER_CLASS,
+  FILE_SURFACE_FOLDING_HEADER_CLASS,
   FileSurfaceAction,
   FileSurfaceFailure,
+  type FileSurfaceFoldingAction,
   FileSurfaceFoldingActions,
   FileSurfaceLoading,
-  FileSurfacePresentationContext,
 } from "./fileSurfaceChrome";
 import SourceFilePreview, { type ReadOnlySourceQuoteSelection } from "./ReadOnlySourcePreview";
 import {
@@ -423,12 +421,6 @@ export function WorkspaceBrowserPreview(props: {
       }
     />
   );
-}
-
-function FileOpenInAction(
-  props: Omit<ComponentProps<typeof OpenInPicker>, "compact" | "presentation">,
-) {
-  return <OpenInPicker {...props} compact presentation={use(FileSurfacePresentationContext)} />;
 }
 
 function WorkspacePdfSaveAction(props: {
@@ -1802,6 +1794,21 @@ function FilePreviewPanelContent({
     downloadFile && previewPath !== null && absolutePath !== null && !rendersOwnSave
       ? () => downloadFile(cwd, absolutePath)
       : null;
+  const largeFile = showsLargeText && absolutePath !== null && relativePath !== null;
+  const largeFileActions = useLargeFileActions({
+    environmentId,
+    resource: largeFile ? largeFileResource(threadRef, absolutePath, draft ? cwd : null) : null,
+    name: relativePath ?? "",
+    read: copyLargeText,
+    copy: (text) => copyToClipboard(text, previewPath ?? ""),
+  });
+  const copyContents =
+    copyableContents !== null && previewPath !== null
+      ? () => copyToClipboard(copyableContents, previewPath)
+      : largeFile
+        ? largeFileActions.copy
+        : null;
+  const saveFile = largeFile ? largeFileActions.save : handleSave;
   const positionKey = useContext(PreviewPositionKey);
   const fileLineReveal = useFileLineReveal(relativePath, positionKey, revealLine, revealRequestId);
   // Mounting the file read under the workspace mutation id refetches it after each mutation.
@@ -1904,13 +1911,67 @@ function FilePreviewPanelContent({
   }
 
   const showsHeader = breadcrumbPath !== null && breadcrumbTrail !== null;
+  const openIn = (presentation: "toolbar" | "menu") => (
+    <OpenInPicker
+      environmentId={environmentId}
+      keybindings={keybindings}
+      availableEditors={availableEditors}
+      enableShortcut={openInShortcutEnabled}
+      openInCwd={absolutePath}
+      openInCwdIsFile={file.isFile}
+      compact
+      presentation={presentation}
+      fileManagerAction={fileManagerAction}
+    />
+  );
+  const secondaryActions: ReadonlyArray<FileSurfaceFoldingAction> = [
+    ...(copyContents
+      ? [
+          {
+            id: "copy",
+            label: isCopied ? gt`Copied` : gt`Copy contents`,
+            icon: isCopied ? CheckIcon : CopyIcon,
+            onPress: copyContents,
+          },
+        ]
+      : []),
+    ...(canOpenInBrowser
+      ? [
+          {
+            id: "browser",
+            label: gt`Open file in preview browser`,
+            icon: EarthIcon,
+            onPress: handleOpenInBrowser,
+          },
+        ]
+      : []),
+    ...(saveFile
+      ? [
+          {
+            id: "save",
+            label: largeFileActions.saving ? gt`Preparing file…` : gt`Save file`,
+            icon: DownloadIcon,
+            disabled: largeFileActions.saving,
+            onPress: saveFile,
+          },
+        ]
+      : []),
+    ...(showsRawText
+      ? [
+          {
+            id: "wrap",
+            label: wordWrap ? gt`Disable word wrap` : gt`Enable word wrap`,
+            icon: WrapTextIcon,
+            pressed: wordWrap,
+            onPress: () => setWordWrapOverride(!wordWrap),
+          },
+        ]
+      : []),
+  ];
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background">
       {showsHeader ? (
-        <div
-          className={cn(FILE_SURFACE_SUBHEADER_CLASS, "@container/file-surface")}
-          data-surface-subheader
-        >
+        <div className={FILE_SURFACE_FOLDING_HEADER_CLASS} data-surface-subheader>
           <ScrollArea
             radius="none"
             ref={breadcrumbRef}
@@ -1933,57 +1994,17 @@ function FilePreviewPanelContent({
             </div>
           </ScrollArea>
           <div className="flex shrink-0 items-center gap-1">
-            <FileSurfaceFoldingActions>
-              {absolutePath &&
-              (environmentId === primaryEnvironmentId ||
-                environmentId === hostEnvironmentId ||
-                remoteOpenState.mode !== "local-exec") ? (
-                <FileOpenInAction
-                  environmentId={environmentId}
-                  keybindings={keybindings}
-                  availableEditors={availableEditors}
-                  enableShortcut={openInShortcutEnabled}
-                  openInCwd={absolutePath}
-                  openInCwdIsFile={file.isFile}
-                  fileManagerAction={fileManagerAction}
-                />
-              ) : null}
-              {copyableContents !== null && previewPath !== null ? (
-                <FileSurfaceAction
-                  label={isCopied ? gt`Copied` : gt`Copy contents`}
-                  onPress={() => copyToClipboard(copyableContents, previewPath)}
-                  icon={isCopied ? CheckIcon : CopyIcon}
-                />
-              ) : null}
-              {showsLargeText && absolutePath && relativePath ? (
-                <LargeFileActions
-                  environmentId={environmentId}
-                  threadRef={threadRef}
-                  absolutePath={absolutePath}
-                  draftCwd={draft ? cwd : null}
-                  name={relativePath}
-                  copyContents={copyLargeText}
-                />
-              ) : null}
-              {canOpenInBrowser ? (
-                <FileSurfaceAction
-                  label={gt`Open file in preview browser`}
-                  onPress={handleOpenInBrowser}
-                  icon={EarthIcon}
-                />
-              ) : null}
-              {handleSave ? (
-                <FileSurfaceAction label={gt`Save file`} onPress={handleSave} icon={DownloadIcon} />
-              ) : null}
-              {showsRawText ? (
-                <FileSurfaceAction
-                  label={wordWrap ? gt`Disable word wrap` : gt`Enable word wrap`}
-                  pressed={wordWrap}
-                  onPress={() => setWordWrapOverride(!wordWrap)}
-                  icon={WrapTextIcon}
-                />
-              ) : null}
-            </FileSurfaceFoldingActions>
+            <FileSurfaceFoldingActions
+              leading={
+                absolutePath &&
+                (environmentId === primaryEnvironmentId ||
+                  environmentId === hostEnvironmentId ||
+                  remoteOpenState.mode !== "local-exec")
+                  ? { toolbar: openIn("toolbar"), menu: openIn("menu") }
+                  : undefined
+              }
+              actions={secondaryActions}
+            />
             {canToggleRendered && renderedMode ? (
               <FileSurfaceAction
                 label={renderedToggleLabel(renderedMode, rendered, messages)}
@@ -2317,34 +2338,18 @@ function largeFileResource(
 }
 
 /** Copy and save for a file past the 1 MB preview, which the panel holds only in its viewer. */
-function LargeFileActions(props: {
+function useLargeFileActions(input: {
   environmentId: EnvironmentId;
-  threadRef: ScopedThreadRef;
-  absolutePath: string;
-  draftCwd: string | null;
+  resource: AssetResource | null;
   name: string;
-  copyContents: RefObject<(() => Promise<string>) | null>;
+  read: RefObject<(() => Promise<string>) | null>;
+  copy: (text: string) => void;
 }) {
   const view = useOwnerWindow();
   const m = useMessages();
   const gt = useGT();
-  const [copiedPath, setCopiedPath] = useState<string | null>(null);
-  const { copyToClipboard, isCopied: hasCopied } = useCopyToClipboard<string>({
-    target: namedClipboardTarget(props.name),
-    onCopy: setCopiedPath,
-    onError: (error) =>
-      toastManager.add({
-        type: "error",
-        title: gt`Could not copy file`,
-        description: thrownErrorMessage(error, m) ?? error.message,
-      }),
-  });
-  const isCopied = hasCopied && copiedPath === props.absolutePath;
   const [saving, setSaving] = useState(false);
-  const refreshAssetUrl = useAssetUrlRefresh(
-    props.environmentId,
-    largeFileResource(props.threadRef, props.absolutePath, props.draftCwd),
-  );
+  const refreshAssetUrl = useAssetUrlRefresh(input.environmentId, input.resource);
   const showError = (cause: unknown) => {
     toastManager.add({
       type: "error",
@@ -2352,44 +2357,31 @@ function LargeFileActions(props: {
       description: thrownErrorMessage(cause, m) ?? gt`Try again.`,
     });
   };
-  return (
-    <>
-      <FileSurfaceAction
-        label={isCopied ? gt`Copied` : gt`Copy contents`}
-        onPress={() => {
-          const copy = props.copyContents.current;
-          if (!copy) return;
-          const path = props.absolutePath;
-          void copy()
-            .then((text) => copyToClipboard(text, path))
-            .catch(showError);
-        }}
-        icon={isCopied ? CheckIcon : CopyIcon}
-      />
-      <FileSurfaceAction
-        label={saving ? gt`Preparing file…` : gt`Save file`}
-        disabled={saving}
-        onPress={() => {
-          setSaving(true);
-          void (async () => {
-            const url = await refreshAssetUrl();
-            if (!url) throw new Error(gt`Reconnect to the environment and try again.`);
-            const response = await fetch(url);
-            if (!response.ok) throw new Error(gt`The file could not be loaded. Try again.`);
-            const downloadUrl = URL.createObjectURL(await response.blob());
-            setTimeout(() => URL.revokeObjectURL(downloadUrl), 30_000);
-            const anchor = view.document.createElement("a");
-            anchor.href = downloadUrl;
-            anchor.download = props.name.split(/[\\/]/).at(-1) || props.name;
-            anchor.click();
-          })()
-            .catch(showError)
-            .finally(() => setSaving(false));
-        }}
-        icon={DownloadIcon}
-      />
-    </>
-  );
+  return {
+    saving,
+    copy: () => {
+      const read = input.read.current;
+      if (!read) return;
+      void read().then(input.copy).catch(showError);
+    },
+    save: () => {
+      setSaving(true);
+      void (async () => {
+        const url = await refreshAssetUrl();
+        if (!url) throw new Error(gt`Reconnect to the environment and try again.`);
+        const response = await fetch(url);
+        if (!response.ok) throw new Error(gt`The file could not be loaded. Try again.`);
+        const downloadUrl = URL.createObjectURL(await response.blob());
+        setTimeout(() => URL.revokeObjectURL(downloadUrl), 30_000);
+        const anchor = view.document.createElement("a");
+        anchor.href = downloadUrl;
+        anchor.download = input.name.split(/[\\/]/).at(-1) || input.name;
+        anchor.click();
+      })()
+        .catch(showError)
+        .finally(() => setSaving(false));
+    },
+  };
 }
 
 export function WorkspaceLargeTextPreview(props: {

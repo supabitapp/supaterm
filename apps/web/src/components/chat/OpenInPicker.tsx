@@ -152,6 +152,14 @@ export const OpenInPicker = memo(function OpenInPicker({
     return (await result)._tag === "Success";
   };
 
+  const openAndAnnounce = (editor: EditorId | null) => {
+    if (!editor) return;
+    const label = editorLabelForPlatform(editor, navigator.platform, messages);
+    void openInEditor(editor).then((opened) => {
+      if (opened) announce(gt`Opened in ${{ editor: label }}`);
+    });
+  };
+
   const openFavoriteEditorShortcutLabel = shortcutLabelForCommand(
     keybindings,
     "editor.openFavorite",
@@ -201,7 +209,7 @@ export const OpenInPicker = memo(function OpenInPicker({
               key={value}
               onClick={() => {
                 if (presentation === "menu") {
-                  void openInEditor(value);
+                  openAndAnnounce(value);
                 } else {
                   setPreferredEditor(value);
                 }
@@ -231,7 +239,7 @@ export const OpenInPicker = memo(function OpenInPicker({
         {primaryOption && (
           <MenuItem
             disabled={!openInCwd || !canOpenEditor || isEditorUnavailable(preferredEditor)}
-            onClick={() => openInEditor(preferredEditor)}
+            onClick={() => openAndAnnounce(preferredEditor)}
           >
             <primaryOption.Icon className={cn("size-4", getOpenInIconClass(primaryOption.kind))} />
             <MenuItemLabel>
@@ -285,13 +293,7 @@ export const OpenInPicker = memo(function OpenInPicker({
               {...(enableShortcut && !backgroundThread && ownsPaneInput
                 ? { [OPEN_FAVORITE_EDITOR_ATTRIBUTE]: "" }
                 : {})}
-              onClick={() => {
-                if (!preferredEditor) return;
-                const label = editorLabelForPlatform(preferredEditor, navigator.platform, messages);
-                void openInEditor(preferredEditor).then((opened) => {
-                  if (opened) announce(gt`Opened in ${{ editor: label }}`);
-                });
-              }}
+              onClick={() => openAndAnnounce(preferredEditor)}
             />
           }
         >
