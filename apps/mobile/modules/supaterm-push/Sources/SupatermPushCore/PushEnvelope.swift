@@ -15,7 +15,7 @@ extension Data {
   }
 }
 
-struct PushRow: Decodable {
+struct PushRow: Decodable, Equatable {
   let threadId: String
   let thread: String
   let project: String

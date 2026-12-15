@@ -2,7 +2,7 @@ import ActivityKit
 import SwiftUI
 import WidgetKit
 
-private struct Item: Identifiable {
+private struct Item: Identifiable, Equatable {
   let row: PushRow
   let metadata: [String: String]
   let at: Int
@@ -59,7 +59,7 @@ private struct Item: Identifiable {
   }
 }
 
-private struct Summary {
+private struct Summary: Equatable {
   let items: [Item]
   let active: Int
   let waiting: Int
@@ -165,6 +165,7 @@ private struct Summary {
 
 private struct ActivityBanner: View {
   @Environment(\.activityFamily) private var family
+  @Environment(\.isLuminanceReduced) private var dimmed
   let summary: Summary
 
   var body: some View {
@@ -182,6 +183,8 @@ private struct ActivityBanner: View {
       summary.rows(small ? 1 : 5)
     }.frame(maxWidth: .infinity, alignment: .leading)
       .padding(small ? 10 : 14)
+      // Live Activities have no Transaction; keying only while dimmed keeps the system animation when bright.
+      .animation(nil, value: dimmed ? summary : nil)
       .widgetURL(summary.items.first?.url)
   }
 }
