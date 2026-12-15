@@ -19,7 +19,6 @@ import {
   ProviderInstanceId,
   SecretProviderId,
   UsageDay,
-  UsageReadError,
   type UsageSource,
   type UsageSummary,
   type UsageSummaryInput,
