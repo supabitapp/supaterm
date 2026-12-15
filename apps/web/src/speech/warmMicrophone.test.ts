@@ -1,4 +1,9 @@
+import { DEFAULT_CLIENT_SETTINGS } from "@supaterm/contracts";
 import { expect, it, vi } from "vite-plus/test";
+import {
+  __resetClientSettingsPersistenceForTests,
+  __setClientSettingsForTests,
+} from "../hooks/useSettings";
 import { acquireMicrophone, retainWarmMicrophone } from "./warmMicrophone";
 
 class FakeTrack extends EventTarget {
@@ -10,7 +15,7 @@ class FakeTrack extends EventTarget {
 
 function setup(permission: PermissionState = "granted") {
   const opened: FakeTrack[] = [];
-  const held: Array<() => void> = [];
+  const held: Array<PromiseWithResolvers<void>> = [];
   let hold = false;
   const requested = Promise.withResolvers<void>();
   const devices = new EventTarget();
@@ -18,14 +23,18 @@ function setup(permission: PermissionState = "granted") {
     const track = new FakeTrack();
     opened.push(track);
     requested.resolve();
-    if (hold) await new Promise<void>((resolve) => held.push(resolve));
+    if (hold) {
+      const request = Promise.withResolvers<void>();
+      held.push(request);
+      await request.promise;
+    }
     return { getTracks: () => [track], getAudioTracks: () => [track] } as unknown as MediaStream;
   });
   const navigator = vi.spyOn(globalThis, "navigator", "get").mockReturnValue({
     permissions: { query: async () => ({ state: permission }) },
     mediaDevices: {
       getUserMedia,
-      enumerateDevices: async () => [],
+      enumerateDevices: async () => [{ kind: "audioinput", deviceId: "usb", label: "USB" }],
       addEventListener: devices.addEventListener.bind(devices),
       removeEventListener: devices.removeEventListener.bind(devices),
     },
@@ -38,12 +47,13 @@ function setup(permission: PermissionState = "granted") {
     holdRequests: () => {
       hold = true;
     },
-    releaseRequests: () => {
+    releaseRequests: (error?: Error) => {
       hold = false;
-      held.splice(0).forEach((resolve) => resolve());
+      held.splice(0).forEach((request) => (error ? request.reject(error) : request.resolve()));
     },
     changeDevices: () => devices.dispatchEvent(new Event("devicechange")),
     [Symbol.dispose]() {
+      __resetClientSettingsPersistenceForTests();
       navigator.mockRestore();
       vi.unstubAllGlobals();
     },
@@ -98,4 +108,34 @@ it("reopens the warm microphone when devices change, even while it is opening", 
   expect(env.opened.map((track) => track.readyState)).toEqual(["ended", "ended", "live"]);
   release();
   expect(env.opened[2]?.readyState).toBe("ended");
+});
+
+it("stops opening microphones once nothing keeps them warm", async () => {
+  using env = setup();
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    voiceMicrophones: [{ kind: "device", deviceId: "usb", label: "USB" }],
+  });
+  env.holdRequests();
+  const release = retainWarmMicrophone();
+  await env.requested;
+  release();
+  env.releaseRequests(new DOMException("Unplugged", "NotFoundError"));
+  await backgroundSettled();
+  expect(env.getUserMedia).toHaveBeenCalledOnce();
+});
+
+it("does not keep a recording's microphone warm after devices changed during it", async () => {
+  using env = setup();
+  const release = retainWarmMicrophone();
+  await backgroundSettled();
+  env.holdRequests();
+  const acquiring = acquireMicrophone("usb", signal);
+  await Promise.resolve();
+  env.changeDevices();
+  env.releaseRequests();
+  (await acquiring).release();
+  await backgroundSettled();
+  expect(env.opened.map((track) => track.readyState)).toEqual(["ended", "ended", "live"]);
+  release();
 });

@@ -10,7 +10,7 @@ export type MicrophoneLease = {
 
 type WarmCache =
   | { readonly kind: "idle" }
-  | { readonly kind: "opening"; readonly done: Promise<void> }
+  | { readonly kind: "opening"; readonly done: Promise<void>; readonly abort: AbortController }
   | {
       readonly kind: "ready";
       readonly microphoneId: string;
@@ -34,6 +34,7 @@ const stopStream = (stream: MediaStream) => stream.getTracks().forEach((track) =
 const priorityKey = () => microphoneOrder(getClientSettings()).map(microphoneEntryKey).join("\n");
 
 function close() {
+  if (cache.kind === "opening") cache.abort.abort();
   if (cache.kind === "ready") {
     cache.unwatch.abort();
     stopStream(cache.stream);
@@ -58,6 +59,9 @@ function park(microphoneId: string, stream: MediaStream, at: number): boolean {
 }
 
 async function microphoneGranted() {
+  const desktop = window.desktopBridge;
+  // Electron reports browser permission as granted before macOS itself consents.
+  if (desktop?.getClientPlatform() === "darwin") return desktop.checkSystemPermission("microphone");
   try {
     const status = await navigator.permissions.query({ name: "microphone" as PermissionName });
     return status.state === "granted";
@@ -66,23 +70,25 @@ async function microphoneGranted() {
   }
 }
 
-async function openWarm(at: number) {
+async function openWarm(signal: AbortSignal) {
   // Opening the microphone unprompted must never trigger a permission prompt.
   if (!(await microphoneGranted())) return null;
   const microphoneId = await chooseRecordingMicrophone();
-  if (holders === 0 || at !== generation) return null;
-  return { microphoneId, stream: await requestMicrophone(microphoneId) };
+  signal.throwIfAborted();
+  return { microphoneId, stream: await requestMicrophone(microphoneId, signal) };
 }
 
 function warm() {
   if (holders === 0 || cache.kind !== "idle" || leased > 0) return;
   const at = generation;
+  const abort = new AbortController();
   const settle = () => {
     if (cache === opening) cache = IDLE;
   };
   const opening: WarmCache = {
     kind: "opening",
-    done: openWarm(at).then((opened) => {
+    abort,
+    done: openWarm(abort.signal).then((opened) => {
       settle();
       if (opened && !park(opened.microphoneId, opened.stream, at)) stopStream(opened.stream);
     }, settle),
@@ -131,6 +137,7 @@ export async function acquireMicrophone(
   signal: AbortSignal,
 ): Promise<MicrophoneLease> {
   leased += 1;
+  const at = generation;
   let stream: MediaStream;
   try {
     if (cache.kind === "opening") await cache.done;
@@ -147,7 +154,6 @@ export async function acquireMicrophone(
     leased -= 1;
     throw error;
   }
-  const at = generation;
   return {
     stream,
     release: () => {
