@@ -327,6 +327,7 @@ jobs:
       build_run_id: ${{ format('{0}', github.run_id) }}
     secrets:
       EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
       MOBILE_REVIEW_PAIRING_URL: ${{ secrets.MOBILE_REVIEW_PAIRING_URL }}
       MOBILE_REVIEW_INVITE_URL: ${{ secrets.MOBILE_REVIEW_INVITE_URL }}
 
