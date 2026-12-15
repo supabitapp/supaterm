@@ -289,8 +289,9 @@ function SubagentAvatar({
           acpRegistryIconUrl={iconUrl}
           showBadge={showBadge}
           size="compact"
-          className="z-auto"
-          iconClassName={plain ? "size-4" : "size-3.5"}
+          className={cn("z-auto", plain && "text-icon-muted")}
+          iconClassName={plain ? "size-4 opacity-70 light:brightness-60" : "size-3.5"}
+          monochrome={plain}
         />
       ) : (
         <BotIcon className={plain ? "size-4 text-icon-muted" : "size-3.5 text-muted-foreground"} />

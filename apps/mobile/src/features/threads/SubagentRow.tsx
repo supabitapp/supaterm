@@ -3,7 +3,7 @@ import { resolveSubagentMetadata } from "@supaterm/client-runtime/state/subagent
 import { formatSubagentEffort } from "@supaterm/client-runtime/state/thread-execution";
 import type { EnvironmentId, OrchestrationV2Subagent } from "@supaterm/contracts";
 import type { ReactNode } from "react";
-import { View } from "react-native";
+import { type ColorValue, View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
@@ -149,6 +149,7 @@ export type SubagentProvider = ReturnType<typeof useSubagentProvider>;
 export function SubagentProviderMark(props: {
   readonly provider: SubagentProvider;
   readonly size: number;
+  readonly color?: ColorValue;
 }) {
   const { provider, instance, driver } = props.provider;
   return instance?.showBadge && provider ? (
@@ -159,11 +160,17 @@ export function SubagentProviderMark(props: {
       displayName={instance.displayName}
       accentColor={provider.accentColor}
       showBadge
+      color={props.color}
     />
   ) : driver === undefined ? (
     <SymbolView name="robot" size={props.size - 1} tintColorClassName="accent-icon-muted" />
   ) : (
-    <ProviderIcon provider={driver} iconUrl={provider?.iconUrl} size={props.size} />
+    <ProviderIcon
+      provider={driver}
+      iconUrl={provider?.iconUrl}
+      size={props.size}
+      color={props.color}
+    />
   );
 }
 
