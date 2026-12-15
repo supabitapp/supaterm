@@ -1,7 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { Atom } from "effect/reactivity";
 import type { EnvironmentId } from "@supaterm/contracts";
-import { activityResultRetentionMs } from "@supaterm/shared/mobilePush";
 import native from "@supaterm/mobile-push";
 import * as Notifications from "expo-notifications";
 import { useLocale } from "gt-react-native";
@@ -111,7 +110,7 @@ const hasWork = Atom.family((id: EnvironmentId) =>
   Atom.make((get) => {
     if (Platform.OS !== "ios") return true;
     const shell = get(environmentShell.stateValueAtom(id));
-    if (shell.status !== "live" || Option.isNone(shell.snapshot)) return null;
+    if (shell.status !== "live" || Option.isNone(shell.snapshot)) return false;
     const { threads, projects } = shell.snapshot.value;
     const byId = new Map(threads.map((thread) => [thread.id, thread]));
     return activityRows(threads, (threadId) => byId.get(threadId), Date.now()).some(
@@ -135,23 +134,14 @@ function LiveActivity({ id }: { id: EnvironmentId }) {
     const timer = setTimeout(() => setLapsed(sent), Math.max(0, sent + armedMs - Date.now()));
     return () => clearTimeout(timer);
   }, [sent]);
-  const wanted = working === true || (sent > 0 && lapsed !== sent);
+  const wanted = working || (sent > 0 && lapsed !== sent);
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- bind a rotating OS activity token to the connected environment
   useEffect(() => {
     let current = true;
     const status = liveBinding(id);
     if (!wanted) {
       appAtomRegistry.set(status, "idle");
-      if (working === null) return;
-      const idle = setTimeout(() => {
-        void refreshActivity(id, "release", () => current).catch(() =>
-          logDiagnostic("push.activity"),
-        );
-      }, activityResultRetentionMs + 15_000);
-      return () => {
-        current = false;
-        clearTimeout(idle);
-      };
+      return;
     }
     let latest: Promise<unknown> | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -196,7 +186,7 @@ function LiveActivity({ id }: { id: EnvironmentId }) {
       listener?.remove();
       appAtomRegistry.set(status, "idle");
     };
-  }, [id, wanted, working, sent]);
+  }, [id, wanted, sent]);
   return null;
 }
 

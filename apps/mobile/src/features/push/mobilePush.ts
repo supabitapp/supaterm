@@ -454,9 +454,8 @@ export const retireSubscriptions = (saved: () => ReadonlyMap<EnvironmentId, unkn
 
 type Active = Extract<Subscription, { phase: "active" }>;
 async function clearActivity(store: SubscriptionStore, id: EnvironmentId, record: Active) {
-  const { activityChannel, ...rest } = record;
+  const { activityChannel: _activityChannel, ...rest } = record;
   await native?.setActivity(record.keyId, null);
-  if (!activityChannel) return;
   await request(store.owner, "activity", {
     installation: record.installation,
     grant: record.grant,
@@ -470,7 +469,7 @@ async function clearActivity(store: SubscriptionStore, id: EnvironmentId, record
   }).catch(() => logDiagnostic("push.activity"));
 }
 
-export type ActivityIntent = "arm" | "follow" | "release";
+export type ActivityIntent = "arm" | "follow";
 
 export const refreshActivity = (
   id: EnvironmentId,
@@ -487,11 +486,6 @@ export const refreshActivity = (
       !store.preferences.live
     )
       return;
-    if (Platform.OS === "ios" && intent === "release") {
-      if (record.activityChannel) await clearActivity(store, id, record);
-      else await native.setActivity(record.keyId, null);
-      return;
-    }
     const ensureLive = () => {
       store.ensureCurrent();
       if (!appAtomRegistry.get(pushPreferences)?.live) throw new Error("Live activity disabled");
