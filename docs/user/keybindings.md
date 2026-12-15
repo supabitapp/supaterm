@@ -24,7 +24,7 @@ To free a default shortcut, choose **Unassign** from its row menu (**Reset to de
 
 Configure whether `Enter` sends or requires `mod+Enter` in **Settings → Chat → Send shortcut** (`Shift+Enter` always inserts a newline). These composer bindings take priority over the send shortcut.
 
-In the model picker, type to search across providers. Use `Up` and `Down` to highlight a model, then `Enter` to select it. Press `Shift+Tab` or `Left` from an empty search to focus the providers. Use `Left` and `Right` to move between them, then `Enter` to browse one or `Up` to return to search.
+In the model picker, type to search across providers. Use `Up` and `Down` to highlight a model, then `Enter` to select it. Press `Shift+Tab` or `Left` from an empty search to focus the providers. Use `Left` and `Right` to move between providers and `Enter` to browse one. To return to search, press `Up` if the search field is above the providers or `Down` if it’s below.
 
 ## Copy pull request and thread references
 

@@ -833,6 +833,7 @@ function subProviderCatalogItems(
   return [
     ...modelItems(ungrouped),
     ...groups.flatMap(({ subProvider, models: backendModels }) => {
+      if (backendModels.length === 0 && subProvider.unavailableReason === undefined) return [];
       const expansionKey = `${group.providerKey}:sub-provider:${subProvider.name}`;
       const collapsed =
         subProvider.unavailableReason !== undefined ||

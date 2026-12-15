@@ -138,12 +138,14 @@ export const ModelPickerProviders = memo(function ModelPickerProviders(props: {
   const m = useMessages();
   return (
     <Toolbar.Root
-      className="flex shrink-0 items-center gap-1 border-t border-border/70 bg-muted/30 px-1.5 py-1"
+      className="flex shrink-0 items-center gap-1 border-t border-border/70 bg-muted/30 px-1.5 py-1 in-data-[side=bottom]:order-first in-data-[side=bottom]:border-t-0 in-data-[side=bottom]:border-b"
       data-model-picker-providers
       aria-label={m(msg("Providers"))}
       onKeyDown={(event) => {
         if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-        if (event.key === "ArrowUp") {
+        const aboveSearch =
+          event.currentTarget.closest("[data-side]")?.getAttribute("data-side") === "bottom";
+        if (event.key === (aboveSearch ? "ArrowDown" : "ArrowUp")) {
           event.preventDefault();
           props.onFocusSearch();
         }
