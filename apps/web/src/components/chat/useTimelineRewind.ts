@@ -178,7 +178,11 @@ export function useTimelineRewind(input: TimelineRewindInput) {
   };
   const onConfirmRevertStable = useStableCallback(onConfirmRevert);
 
-  const { onForkFromRun: forkFromRun, disabled: forkDisabled } = useForkThread(
+  const {
+    onForkFromRun: forkFromRun,
+    available: forkAvailable,
+    disabled: forkDisabled,
+  } = useForkThread(
     isServerThread ? activeThread : null,
     isRevertingCheckpoint || threadDetailLoading || activeEnvironmentUnavailable,
   );
@@ -213,6 +217,7 @@ export function useTimelineRewind(input: TimelineRewindInput) {
   return {
     shortcuts,
     forkSource,
+    forkAvailable,
     forkDisabled,
     onConfirmRevertStable,
     onForkFromRunStable,

@@ -676,16 +676,6 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
       if (openUsageLimits()) onChangeDraftMessage("");
       return;
     }
-    if (
-      props.onForkThread !== undefined &&
-      isForkComposerCommand(draftMessage) &&
-      draftAttachments.length === 0 &&
-      draftContext === undefined
-    ) {
-      props.onForkThread();
-      clearComposerDraftContent(composerDraftKey);
-      return;
-    }
     const sideChatCommand = resolveSideChatCommand(draftMessage, sideChat.disabledReason);
     if (sideChatCommand.kind === "refuse") {
       Dialog.alert(gt`Side chat not started`, sideChatCommand.reason);
@@ -712,6 +702,17 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     inFlightThreadIdsRef.current.add(threadKey);
     await inputRef.current?.flushPendingInput();
     const draftAtSend = getComposerDraftSnapshot(composerDraftKey);
+    if (
+      props.onForkThread !== undefined &&
+      isForkComposerCommand(draftAtSend.text) &&
+      draftAtSend.attachments.length === 0 &&
+      draftAtSend.context === undefined
+    ) {
+      inFlightThreadIdsRef.current.delete(threadKey);
+      props.onForkThread();
+      clearComposerDraftContent(composerDraftKey);
+      return;
+    }
     const stillSendable = () => {
       const draft = getComposerDraftSnapshot(composerDraftKey);
       return (

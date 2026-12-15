@@ -3298,6 +3298,7 @@ export default function ChatView(props: ChatViewProps) {
   const {
     shortcuts: timelineRewindShortcuts,
     forkSource,
+    forkAvailable,
     forkDisabled,
     onConfirmRevertStable,
     onForkFromRunStable,
@@ -3324,7 +3325,8 @@ export default function ChatView(props: ChatViewProps) {
     focusComposer: focusComposerStable,
     sideChat: isSideChat,
   });
-  const forkCommandAvailable = forkSource !== null && !forkDisabled && composerTakesCommands;
+  // A fork in flight keeps `/fork` recognized so a repeat is absorbed, not sent to the agent.
+  const forkCommandAvailable = forkSource !== null && forkAvailable && composerTakesCommands;
   const forkThreadStable = useStableCallback(() => {
     if (forkSource !== null) void onForkFromRunStable(forkSource);
   });
