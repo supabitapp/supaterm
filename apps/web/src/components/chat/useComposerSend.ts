@@ -63,7 +63,11 @@ import { ensureInlineContextReferences } from "../../lib/composerContextReferenc
 import { settlePromise, squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
 import { isUsageLimitsCommand } from "@supaterm/shared/usageLimits";
 import { isSkillReloadCommand } from "@supaterm/client-runtime/providerSkills";
-import { isClearComposerCommand, parseSideChatCommand } from "@supaterm/shared/composerTrigger";
+import {
+  isClearComposerCommand,
+  isForkComposerCommand,
+  parseSideChatCommand,
+} from "@supaterm/shared/composerTrigger";
 import { armFreshSession, disarmFreshSession, readFreshSessionArm } from "./freshSessionArms";
 import { newMessageId, newThreadId } from "~/lib/utils";
 import { planAdvanceToNextThread } from "../../advanceToNextThread";
@@ -179,6 +183,8 @@ interface ComposerSendInput {
   readonly panelAnimationDurationMs: number;
   /** `/clear` can arm a fresh session on this thread. */
   readonly freshSessionAvailable: boolean;
+  /** Forks the thread; absent where `/fork` is unavailable. */
+  readonly onForkThread: (() => void) | undefined;
   readonly usageLimitsKey: string | null;
   readonly usageLimitsOffered: UsageLimitsPanel["offered"];
   readonly openUsageLimits: UsageLimitsPanel["open"];
@@ -255,6 +261,7 @@ export function useComposerSend(input: ComposerSendInput) {
     panelAnimationsActive,
     panelAnimationDurationMs,
     freshSessionAvailable,
+    onForkThread,
     usageLimitsKey,
     usageLimitsOffered,
     openUsageLimits,
@@ -784,8 +791,14 @@ export function useComposerSend(input: ComposerSendInput) {
 
       return;
     }
-    if (freshSessionAvailable && composerHoldsOnlyText && isClearComposerCommand(trimmed)) {
-      armFreshSession(routeThreadKey);
+    const localCommand =
+      freshSessionAvailable && isClearComposerCommand(trimmed)
+        ? () => armFreshSession(routeThreadKey)
+        : isForkComposerCommand(trimmed)
+          ? onForkThread
+          : undefined;
+    if (composerHoldsOnlyText && localCommand !== undefined) {
+      localCommand();
       promptRef.current = "";
       clearComposerDraftContent(composerDraftTarget);
       composerRef.current?.resetCursorState();

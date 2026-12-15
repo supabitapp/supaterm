@@ -148,6 +148,7 @@ function sendInput(
     panelAnimationsActive: false,
     panelAnimationDurationMs: 0,
     freshSessionAvailable: false,
+    onForkThread: undefined,
     usageLimitsKey: null,
     usageLimitsOffered: false,
     openUsageLimits: () => false,
@@ -293,6 +294,40 @@ describe("useComposerSend with /clear", () => {
     ]);
     expect(send.enqueued[1]).not.toHaveProperty("input.freshContext");
     expect(readFreshSessionArm(routeThreadKey)).toBeUndefined();
+  });
+});
+
+describe("useComposerSend with /fork", () => {
+  it("forks the thread instead of sending", async () => {
+    send.events = [];
+    send.enqueued = [];
+    const promptRef = { current: "/fork" };
+    let forks = 0;
+    let onSend: ReturnType<typeof useComposerSend>["onSend"] | undefined;
+    function Probe() {
+      const current = useComposerSend({
+        ...sendInput(async () => AsyncResult.success({ sequence: 1 })),
+        pendingApprovals: [],
+        promptRef,
+        onForkThread: () => {
+          forks += 1;
+        },
+      });
+      useLayoutEffect(() => {
+        onSend = current.onSend;
+      });
+      return null;
+    }
+    await using _screen = await render(<Probe />);
+
+    await act(async () => {
+      await onSend?.();
+    });
+
+    expect(forks).toBe(1);
+    expect(send.events).toEqual([]);
+    expect(send.enqueued).toEqual([]);
+    expect(promptRef.current).toBe("");
   });
 });
 

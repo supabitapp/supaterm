@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { PendingThreadRequests } from "@supaterm/client-runtime/state/thread-requests";
 import { deriveReportedModelSelection } from "@supaterm/client-runtime/state/thread-execution";
+import { resolveThreadForkSource } from "@supaterm/client-runtime/state/thread-workflows";
 import type { EnvironmentThreadStructure } from "@supaterm/client-runtime/state/models";
 import type { EnvironmentThread } from "@supaterm/client-runtime/state/shell";
 import type {
@@ -54,6 +55,16 @@ export function useQuietThreadStructure(
 ): EnvironmentThreadStructure | null {
   return useAtomValue(
     ref === null ? EMPTY_THREAD_STRUCTURE_ATOM : environmentThreadDetails.quietThreadAtom(ref),
+  );
+}
+
+const selectHasForkSource = (thread: EnvironmentThreadStructure | null) =>
+  thread !== null && resolveThreadForkSource(thread.projection) !== null;
+
+export function useThreadHasForkSource(ref: ScopedThreadRef | null): boolean {
+  return useAtomValue(
+    ref === null ? EMPTY_THREAD_STRUCTURE_ATOM : environmentThreadDetails.quietThreadAtom(ref),
+    selectHasForkSource,
   );
 }
 

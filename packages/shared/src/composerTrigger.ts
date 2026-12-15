@@ -7,7 +7,7 @@ export type ComposerTriggerKind =
   | "slash-command"
   | "skill"
   | "slash-skill";
-export type ComposerSlashCommand = "model" | "plan" | "default" | "side" | "btw" | "clear";
+export type ComposerSlashCommand = "model" | "plan" | "default" | "side" | "btw" | "clear" | "fork";
 
 export interface ComposerTrigger {
   kind: ComposerTriggerKind;
@@ -244,4 +244,9 @@ export function isSlashCommand(message: {
 /** `/clear` as the whole message arms a fresh session instead of sending. */
 export function isClearComposerCommand(text: string): boolean {
   return /^\/clear\s*$/i.test(text.trim());
+}
+
+/** `/fork` as the whole message forks the thread instead of sending. */
+export function isForkComposerCommand(text: string): boolean {
+  return /^\/fork\s*$/i.test(text.trim());
 }

@@ -141,6 +141,7 @@ Type `/` at the start of a message for commands, or `$` anywhere for skills from
 - Skills also appear in the `/` menu unless you turn off **Settings → Chat → Show skills in slash menu**.
 - `/compact` reduces context usage when the provider supports it. Web and desktop also offer compaction from the context meter. To prepare a shorter context while the agent works, turn on **Background compaction** in **Settings → Labs** for the environment. Claude and Pi may use extra tokens to prepare a summary. Codex requires remote compaction v2 and picks up changes on the next turn. For automatic idle compaction on Claude, see [compact long conversations](./providers-claude.md#compact-long-conversations).
 - `/clear` starts a fresh provider session in the same thread. Earlier messages and diffs stay visible above a **New session** divider.
+- `/fork` forks the thread from its latest finished turn and opens the fork, like **Fork thread** in the thread details or command palette.
 - After adding or changing skills, plugins, or MCP servers, run **Restart agent session** from the command palette so your next message picks up the new config.
 - Install Supaterm's optional `supaterm-advisor` and `supaterm-commitee` skills with **Install** in **Settings → Skills** (web and desktop) or **Settings → Threads** (mobile). They link into each provider's native skill folder on the selected environments; **Uninstall** removes them.
 

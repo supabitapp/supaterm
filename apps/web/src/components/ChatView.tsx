@@ -3079,12 +3079,12 @@ export default function ChatView(props: ChatViewProps) {
             : gt`Compacting is unavailable right now`
     : null;
   // While a question, approval or queued edit owns the composer, its text belongs to that, not the next send.
-  const freshSessionCommandAvailable =
-    freshSessionAvailable &&
+  const composerTakesCommands =
     activePendingApproval === null &&
     pendingUserInputs.length === 0 &&
     !queuedRunEdit.isEditing &&
     !queuedRunEdit.outbox.isEditing;
+  const freshSessionCommandAvailable = freshSessionAvailable && composerTakesCommands;
   const composerDraftTargetKey = composerTargetKey(composerDraftTarget);
   const composerSendHeld = useComposerSendHeld(composerDraftTargetKey);
   const cancelHeldSendStable = useStableCallback(() => {
@@ -3323,6 +3323,10 @@ export default function ChatView(props: ChatViewProps) {
     setThreadError,
     focusComposer: focusComposerStable,
     sideChat: isSideChat,
+  });
+  const forkCommandAvailable = forkSource !== null && !forkDisabled && composerTakesCommands;
+  const forkThreadStable = useStableCallback(() => {
+    if (forkSource !== null) void onForkFromRunStable(forkSource);
   });
 
   const getShortcutContext = (target?: EventTarget | null) => {
@@ -3568,6 +3572,7 @@ export default function ChatView(props: ChatViewProps) {
     panelAnimationsActive,
     panelAnimationDurationMs,
     freshSessionAvailable: freshSessionCommandAvailable,
+    onForkThread: forkCommandAvailable ? forkThreadStable : undefined,
     usageLimitsKey,
     usageLimitsOffered,
     openUsageLimits,
@@ -4545,6 +4550,7 @@ export default function ChatView(props: ChatViewProps) {
                                   onFreshSession={
                                     freshSessionCommandAvailable ? armFreshSessionStable : undefined
                                   }
+                                  onForkThread={forkCommandAvailable ? forkThreadStable : undefined}
                                   environmentUnavailable={activeEnvironmentUnavailableState}
                                   activePendingApproval={
                                     queuedRunEdit.outbox.isEditing ? null : activePendingApproval

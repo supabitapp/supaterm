@@ -27,6 +27,7 @@ import {
   hasProviderUsageLimits,
   isUsageLimitsCommand,
 } from "@supaterm/shared/usageLimits";
+import { isForkComposerCommand } from "@supaterm/shared/composerTrigger";
 import { StackActions, useFocusEffect, useNavigation } from "@react-navigation/native";
 import { useEffect, useEffectEvent, useRef, useState, type RefObject } from "react";
 import * as Haptics from "expo-haptics";
@@ -173,6 +174,8 @@ export interface ThreadComposerProps {
   readonly hasCompactableConversation: boolean;
   /** Arms a fresh session for the next message; absent where `/clear` is unavailable. */
   readonly onFreshSession?: () => void;
+  /** Forks the thread; absent where `/fork` is unavailable. */
+  readonly onForkThread?: () => void;
   readonly serverConfig: SupatermServerConfig | null;
   readonly queueCount: number;
   readonly activeThreadBusy: boolean;
@@ -451,6 +454,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     usageLimits: usageLimitsOffered,
     codexFeedback: selectedProviderStatus?.driver === "codex",
     freshSession: props.onFreshSession !== undefined && draftContext === undefined,
+    fork: props.onForkThread !== undefined && draftContext === undefined,
   });
   const sendPresentation = resolveComposerSendPresentation(
     {
@@ -510,6 +514,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
       usageLimitsOffered && draftAttachments.length === 0 ? openUsageLimits : undefined,
     onOpenModelPicker: settingsSheetPresentation.openModels,
     ...(props.onFreshSession === undefined ? {} : { onFreshSession: props.onFreshSession }),
+    ...(props.onForkThread === undefined ? {} : { onForkThread: props.onForkThread }),
   });
   const attachmentBlockReason = composerAttachmentUploadBlockReason(
     {
@@ -669,6 +674,16 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     if (pendingPastedTextAttachmentCountRef.current > 0) return;
     if (usageLimitsOffered && isUsageLimitsCommand(draftMessage) && draftAttachments.length === 0) {
       if (openUsageLimits()) onChangeDraftMessage("");
+      return;
+    }
+    if (
+      props.onForkThread !== undefined &&
+      isForkComposerCommand(draftMessage) &&
+      draftAttachments.length === 0 &&
+      draftContext === undefined
+    ) {
+      props.onForkThread();
+      clearComposerDraftContent(composerDraftKey);
       return;
     }
     const sideChatCommand = resolveSideChatCommand(draftMessage, sideChat.disabledReason);
