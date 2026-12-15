@@ -99,6 +99,7 @@ const TRANSCRIPT_READ_CONCURRENCY = 4;
 const TRANSCRIPT_DIR_CONCURRENCY = 4;
 const PERSIST_DEBOUNCE_MS = 2_000;
 const SCAN_CACHE_IDLE_MS = 10 * 60_000;
+const SCAN_CACHE_READ_ATTEMPTS = 5;
 const SUMMARY_CACHE_CAPACITY = 16;
 const PERSISTED_SUMMARY_LIMIT = 6;
 const SUMMARY_DISK_CACHE_FILE_NAME = "usage-summary-cache-v1.json";
@@ -881,6 +882,7 @@ export const make = Effect.gen(function* () {
     let current: boolean;
     let snapshot: Fingerprint;
     let stable: boolean;
+    let attempts = 0;
     // Reads that span an eviction may predate scans persisted since, and another server may replace
     // the file mid-read; read again. Everything after this loop is synchronous, so publishing
     // cannot interleave with an eviction.
@@ -895,6 +897,13 @@ export const make = Effect.gen(function* () {
       }
       snapshot = yield* statFingerprint(scanCachePath);
       stable = sameFingerprint(before, snapshot);
+      attempts += 1;
+      if (!stable && attempts >= SCAN_CACHE_READ_ATTEMPTS) {
+        return yield* new UsageReadError({
+          reason: "scanFailed",
+          detail: `${scanCachePath} kept changing while it was read`,
+        });
+      }
     } while (generation !== scanCacheGeneration || !stable);
     const previous = evicted;
     evicted = undefined;
@@ -1091,15 +1100,15 @@ export const make = Effect.gen(function* () {
         ratesCacheSize: saved.ratesCacheSize,
         ratesCacheMtimeMs: saved.ratesCacheMtimeMs,
       };
+      // The metadata now describes the disk snapshot, so only its summaries may be served.
+      persistedSummaries.clear();
       for (const entry of saved.entries) {
-        if (!persistedSummaries.has(entry.key)) {
-          persistedSummaries.set(entry.key, {
-            summary: entry.summary,
-            ratesVersion: -1,
-            fileCacheVersion: -1,
-            fromDisk: true,
-          });
-        }
+        persistedSummaries.set(entry.key, {
+          summary: entry.summary,
+          ratesVersion: -1,
+          fileCacheVersion: -1,
+          fromDisk: true,
+        });
       }
     }).pipe(Effect.ignoreCause),
   );
@@ -1141,18 +1150,30 @@ export const make = Effect.gen(function* () {
     if (cacheDirty && scanCacheLoaded) {
       cacheDirty = false;
       const snapshotFileCacheVersion = fileCacheVersion;
+      let writtenBytes = 0;
       yield* Effect.sync(() =>
         writeScanCache(fileCache, {
           sources: Object.fromEntries(sourceCache),
           coveredSince: Object.fromEntries(coveredSince),
         }),
       ).pipe(
-        Effect.flatMap((contents) => writeCacheFile(scanCachePath, contents)),
+        Effect.flatMap((contents) =>
+          writeCacheFile(
+            scanCachePath,
+            (function* () {
+              for (const chunk of contents) {
+                writtenBytes += Buffer.byteLength(chunk);
+                yield chunk;
+              }
+            })(),
+          ),
+        ),
         Effect.andThen(statFingerprint(scanCachePath)),
         Effect.tap((written) =>
           Effect.sync(() => {
             persistedFileCacheVersion = snapshotFileCacheVersion;
-            loadedSnapshot = written;
+            // Another server may replace the file before the stat; then its identity is unknown.
+            loadedSnapshot = written.size === writtenBytes ? written : undefined;
           }),
         ),
         Effect.andThen(

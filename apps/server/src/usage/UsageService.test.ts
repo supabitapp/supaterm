@@ -1292,10 +1292,17 @@ describe("UsageService", () => {
         yield* service.awaitPersisted;
         yield* Effect.promise(() => NodeFSP.rm(transcript));
         yield* TestClock.adjust(Duration.minutes(11));
-        yield* Effect.promise(() => NodeFSP.chmod(cachePath, 0o000));
+        // A directory in its place fails the read on every platform, unlike a permission change.
+        yield* Effect.promise(async () => {
+          await NodeFSP.rename(cachePath, `${cachePath}.saved`);
+          await NodeFSP.mkdir(cachePath);
+        });
         const failed = yield* Effect.flip(service.readSummary(WINDOW));
         assert.strictEqual(failed.reason, "scanFailed");
-        yield* Effect.promise(() => NodeFSP.chmod(cachePath, 0o600));
+        yield* Effect.promise(async () => {
+          await NodeFSP.rmdir(cachePath);
+          await NodeFSP.rename(`${cachePath}.saved`, cachePath);
+        });
         assert.strictEqual(totalOutputTokens(yield* service.readSummary(WINDOW)), 5);
       }).pipe(
         Effect.scoped,
