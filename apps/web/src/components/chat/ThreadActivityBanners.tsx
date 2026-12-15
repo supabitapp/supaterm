@@ -33,6 +33,7 @@ import {
   TargetIcon,
   TerminalIcon,
   TriangleAlertIcon,
+  UserIcon,
 } from "@supaterm/icons";
 import { Fragment } from "react";
 import { tickLiveDuration } from "~/lib/tickTextContent";
@@ -222,27 +223,50 @@ export function runStopNowItem(input: {
   };
 }
 
-/** Background commands and subagents, for the end of the timeline. */
-export function backgroundWorkNowItem(
-  input: {
-    readonly environmentId: EnvironmentId;
-    readonly threadId: ThreadId;
-    readonly projectId: ProjectId;
-    readonly pullRequests: ReadonlyArray<ThreadPullRequestLink>;
-    readonly tasks: ReadonlyArray<OrchestrationV2PendingBackgroundTask>;
-    readonly turnItems: ThreadStructure["turnItems"];
-    readonly outputHandle: BackgroundTaskOutputHandle;
-    readonly stop: {
-      readonly status: "ready" | "unavailable" | "stopping";
-      readonly onStop: () => Promise<void>;
-    } | null;
-    readonly onOpenThread: (
-      threadId: ThreadId,
-      environmentId?: EnvironmentId,
-      intent?: SideThreadOpenIntent,
-    ) => void;
-  },
+/**
+ * Background commands and subagents, for the end of the timeline. Work only the user can finish
+ * gets its own line, so it never hides among dev servers and watchers.
+ */
+export function backgroundWorkNowItems(
+  input: BackgroundWorkNowInput,
   resolve: MessageResolver = m,
+): { readonly userAction: ThreadNowItem | null; readonly background: ThreadNowItem | null } {
+  const forUser = input.tasks.filter((task) => task.needsUserAction === true);
+  const background = input.tasks.filter((task) => task.needsUserAction !== true);
+  return {
+    // One Stop interrupts the whole run, so it goes on one line only.
+    userAction: backgroundWorkNowItem(
+      { ...input, tasks: forUser, stop: background.length === 0 ? input.stop : null },
+      true,
+      resolve,
+    ),
+    background: backgroundWorkNowItem({ ...input, tasks: background }, false, resolve),
+  };
+}
+
+interface BackgroundWorkNowInput {
+  readonly environmentId: EnvironmentId;
+  readonly threadId: ThreadId;
+  readonly projectId: ProjectId;
+  readonly pullRequests: ReadonlyArray<ThreadPullRequestLink>;
+  readonly tasks: ReadonlyArray<OrchestrationV2PendingBackgroundTask>;
+  readonly turnItems: ThreadStructure["turnItems"];
+  readonly outputHandle: BackgroundTaskOutputHandle;
+  readonly stop: {
+    readonly status: "ready" | "unavailable" | "stopping";
+    readonly onStop: () => Promise<void>;
+  } | null;
+  readonly onOpenThread: (
+    threadId: ThreadId,
+    environmentId?: EnvironmentId,
+    intent?: SideThreadOpenIntent,
+  ) => void;
+}
+
+function backgroundWorkNowItem(
+  input: BackgroundWorkNowInput,
+  forUser: boolean,
+  resolve: MessageResolver,
 ): ThreadNowItem | null {
   const { onOpenThread, stop } = input;
   if (!input.tasks.length) return null;
@@ -262,7 +286,7 @@ export function backgroundWorkNowItem(
       awaited: task?.awaited === true,
     };
   };
-  const id = `background-work:${input.threadId}`;
+  const id = `${forUser ? "user-action" : "background-work"}:${input.threadId}`;
   const popover = <BackgroundTaskOutputPopover handle={input.outputHandle} />;
   const stopAction =
     stop === null ? null : (
@@ -318,77 +342,84 @@ export function backgroundWorkNowItem(
     id,
     chips,
     popover,
-    icon: rows.some(({ task }) => task.kind === "subagent") ? (
+    icon: forUser ? (
+      <UserIcon className="text-info-foreground" />
+    ) : rows.some(({ task }) => task.kind === "subagent") ? (
       <CircleDashedIcon />
     ) : (
       <TerminalIcon />
     ),
-    title: <BackgroundWorkTitle title={line.title} action={titleAction} />,
-    description: only
-      ? only.activity
-      : described.map(({ taskId, label: row }, index) => {
-          const separator = index < described.length - 1 ? "," : null;
-          if (typeof row === "string") {
+    title: forUser ? (
+      <T>Waiting on you</T>
+    ) : (
+      <BackgroundWorkTitle title={line.title} action={titleAction} />
+    ),
+    description:
+      only && !forUser
+        ? only.activity
+        : described.map(({ taskId, label: row }, index) => {
+            const separator = index < described.length - 1 ? "," : null;
+            if (typeof row === "string") {
+              return (
+                <Fragment key={taskId}>
+                  {index > 0 ? " " : null}
+                  {row}
+                  {separator}
+                </Fragment>
+              );
+            }
+            const item = row.task;
+            const childThreadId = item.childThreadId;
+            const activity = row === newest ? row.activity : null;
+            const labelEnd = activity === null ? separator : ":";
+            const link =
+              childThreadId !== undefined ? (
+                <InlineButton
+                  tone="muted"
+                  aria-label={resolve(msg`Open subagent ${{ label: item.label }}`)}
+                  onClick={(event) =>
+                    onOpenThread(
+                      childThreadId,
+                      undefined,
+                      sideThreadOpenIntentOf(event, isMacPlatform(navigator.platform)),
+                    )
+                  }
+                >
+                  {item.label}
+                </InlineButton>
+              ) : item.hasOutput ? (
+                <PopoverTrigger
+                  handle={input.outputHandle}
+                  payload={outputTarget(item)}
+                  render={<InlineButton tone="muted" />}
+                >
+                  {item.label}
+                </PopoverTrigger>
+              ) : null;
             return (
-              <Fragment key={taskId}>
+              <Fragment key={item.taskId}>
                 {index > 0 ? " " : null}
-                {row}
-                {separator}
+                {link === null ? (
+                  <>
+                    {item.label}
+                    {labelEnd}
+                  </>
+                ) : (
+                  <span className="whitespace-nowrap">
+                    {link}
+                    {labelEnd}
+                  </span>
+                )}
+                {activity === null ? null : (
+                  <>
+                    {" "}
+                    {activity}
+                    {separator}
+                  </>
+                )}
               </Fragment>
             );
-          }
-          const item = row.task;
-          const childThreadId = item.childThreadId;
-          const activity = row === newest ? row.activity : null;
-          const labelEnd = activity === null ? separator : ":";
-          const link =
-            childThreadId !== undefined ? (
-              <InlineButton
-                tone="muted"
-                aria-label={resolve(msg`Open subagent ${{ label: item.label }}`)}
-                onClick={(event) =>
-                  onOpenThread(
-                    childThreadId,
-                    undefined,
-                    sideThreadOpenIntentOf(event, isMacPlatform(navigator.platform)),
-                  )
-                }
-              >
-                {item.label}
-              </InlineButton>
-            ) : item.hasOutput ? (
-              <PopoverTrigger
-                handle={input.outputHandle}
-                payload={outputTarget(item)}
-                render={<InlineButton tone="muted" />}
-              >
-                {item.label}
-              </PopoverTrigger>
-            ) : null;
-          return (
-            <Fragment key={item.taskId}>
-              {index > 0 ? " " : null}
-              {link === null ? (
-                <>
-                  {item.label}
-                  {labelEnd}
-                </>
-              ) : (
-                <span className="whitespace-nowrap">
-                  {link}
-                  {labelEnd}
-                </span>
-              )}
-              {activity === null ? null : (
-                <>
-                  {" "}
-                  {activity}
-                  {separator}
-                </>
-              )}
-            </Fragment>
-          );
-        }),
+          }),
     actions: (
       <>
         {startedAtMs === null ? null : (

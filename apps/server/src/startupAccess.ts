@@ -1,6 +1,10 @@
 import * as NodeOS from "node:os";
 
-import { formatHostForUrl, isWildcardHost } from "@supaterm/shared/hostClassification";
+import {
+  formatHostForUrl,
+  isBenchmarkingAddressHost,
+  isWildcardHost,
+} from "@supaterm/shared/hostClassification";
 import { QrCode } from "@supaterm/shared/qrCode";
 import { buildPairingAppLink, buildPairingUrl } from "@supaterm/shared/remote";
 import * as Effect from "effect/Effect";
@@ -68,9 +72,14 @@ const resolveHeadlessConnectionHost = (
   }
 
   const interfaceEntries = Object.values(interfaces).flatMap((entries) => entries ?? []);
-  const externalIpv4 = interfaceEntries.find(
+  const eligibleIpv4Entries = interfaceEntries.filter(
     (entry) => !entry.internal && isIpv4Family(entry.family),
   );
+  // Proxy TUN adapters use 198.18.0.0/15 for fake-IP routing; use one only when nothing else is
+  // external, since falling back to loopback would point the scanning device at itself.
+  const externalIpv4 =
+    eligibleIpv4Entries.find((entry) => !isBenchmarkingAddressHost(entry.address)) ??
+    eligibleIpv4Entries[0];
   if (externalIpv4) {
     return externalIpv4.address;
   }

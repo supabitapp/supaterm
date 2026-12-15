@@ -8,7 +8,7 @@ One benchmark per surface, a CI gate on wire size, and a startup profiler:
 | Web client                 | `vp run report:client`            | [`scripts/metrics/web`](../../scripts/metrics/web)                                         |
 | Mobile client              | `vp run mobile:metrics`           | [`scripts/metrics/mobile`](../../scripts/metrics/mobile)                                   |
 | Traffic in both directions | `vp run report:wire`              | [`scripts/metrics/wire`](../../scripts/metrics/wire)                                       |
-| Thread payload budgets     | CI (`thread-transfer-report.yml`) | [`apps/server/integration`](../../apps/server/integration) `TransferBudget*`               |
+| Thread payload budgets     | CI (`thread-transfer-report.yml`) | [`apps/server/benchmarks`](../../apps/server/benchmarks) `TransferBudget*`                 |
 | Web startup chunks         | CI (`ci.yml` Build job)           | [`apps/web/scripts/verify-eager-chunks.ts`](../../apps/web/scripts/verify-eager-chunks.ts) |
 | Cold start                 | `vp run profile:startup`          | [`scripts/profile-startup.mjs`](../../scripts/profile-startup.mjs)                         |
 
@@ -47,10 +47,12 @@ The v2 checks pin these invariants:
 - A jump far back leaves a gap. Reaching an old entry by loading every row after it costs seconds
   on a long thread, so a client that sends `detach` gets the page around the entry and records the
   rows it skipped as a gap
-  ([`threadHistoryMerge.ts`](../../packages/client-runtime/src/state/threadHistoryMerge.ts)). Only
-  a timeline that draws gaps may ask: the web chat view and the mobile thread feed do. Pages beside
-  a gap are placed by turn-item ordinal, so the server never detaches a thread that shows a fork's
-  ancestry. Rows below a gap can start mid-run, with their prompt unloaded.
+  ([`threadHistoryMerge.ts`](../../packages/client-runtime/src/state/threadHistoryMerge.ts)). A
+  cold open whose newest turn is longer than the window does the same for a client that accepts
+  `historyGapCursor`: it gets the turn's prompt, a gap, and the turn's latest rows. Only a timeline
+  that draws gaps may ask: the web chat view and the mobile thread feed do. Pages beside a gap are
+  placed by turn-item ordinal, so the server never detaches a thread that shows a fork's ancestry.
+  Rows below a jump's gap can start mid-run, with their prompt unloaded.
 - Clients with confirmed history paging opt into socket snapshot fallbacks that use the same
   bounded recent-history window and carry the cursor needed to fetch older history. Older clients
   and WebSocket-only starts retain the compatible full-snapshot fallback.
@@ -100,7 +102,7 @@ for the same synthetic workload, preserving historical application-object counts
 These are neither compressed WebSocket captures nor measurements of server RSS, and command
 fixtures exclude unrelated settings calls and subscription events. Payload budgets belong in
 these tests so regressions fail locally. The transfer budget integration test
-(`apps/server/integration/transferBudgetV2.integration.test.ts`) sends the opt-ins current clients
+(`apps/server/benchmarks/transferBudgetV2.integration.test.ts`) sends the opt-ins current clients
 send. Its opt-in objects are typed `Required` against the contracts, so an opt-in added to a
 contract fails typecheck until the test sends it; give a fixture the data the opt-in saves. The
 test caps decoded bytes and rows for a 900-row agent turn in both states: while the turn runs (the

@@ -18,14 +18,14 @@ import * as Layer from "effect/Layer";
 import * as TestClock from "effect/testing/TestClock";
 
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
-import { CodexProviderCapabilitiesV2 } from "./Adapters/CodexAdapterV2.ts";
-import { CLAUDE_PROVIDER } from "./Adapters/ClaudeAdapterV2.ts";
+import { CodexProviderCapabilities } from "./Adapters/CodexAdapter.ts";
+import { CLAUDE_PROVIDER } from "./Adapters/ClaudeAdapter.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import * as QuestionAutoDismissService from "./QuestionAutoDismissService.ts";
 import * as ThreadManagement from "./ThreadManagementService.ts";
-import * as ProviderReplayHarness from "./testkit/ProviderReplayHarness.ts";
+import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
 
 const layerDatabase = SqlitePersistence.layerMemory;
 const layerTest = Layer.mergeAll(
@@ -76,7 +76,7 @@ const seedRequest = Effect.fnUntraced(function* (
       status: "ready",
       cwd: "/repo",
       model: "gpt-5.4",
-      capabilities: CodexProviderCapabilitiesV2,
+      capabilities: CodexProviderCapabilities,
       createdAt: now,
       updatedAt: now,
       lastError: null,

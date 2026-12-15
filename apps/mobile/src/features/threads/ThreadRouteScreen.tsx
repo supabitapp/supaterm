@@ -4,6 +4,7 @@ import { useRememberThreadProject } from "./useRememberThreadProject";
 import { useOpenPullRequest } from "../../native/useOpenPullRequest";
 import { makeTurnCommandMetadata } from "../../lib/commandMetadata";
 import { buildProjectThreadStartTurnInput } from "../../lib/projectThreadStartTurn";
+import { noteActivitySend } from "../push/subscriptions";
 import { useWorktreeSetup } from "./use-worktree-setup";
 import { worktreeSetupAgentStarted } from "@supaterm/client-runtime/worktree-setup";
 import { AppBar } from "../../components/ui/AppBar";
@@ -1292,10 +1293,14 @@ function ThreadRouteContent(
       startTurn: continueThreadRun,
       resumeQueue: resumeThreadQueue,
     });
-    if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
-      const error = squashAtomCommandFailure(result);
-      Dialog.alert(gt`Could not resume thread`, errorDisplayMessage(error, m) ?? gt`Try again.`);
+    if (result._tag === "Failure") {
+      if (!isAtomCommandInterrupted(result)) {
+        const error = squashAtomCommandFailure(result);
+        Dialog.alert(gt`Could not resume thread`, errorDisplayMessage(error, m) ?? gt`Try again.`);
+      }
+      return;
     }
+    noteActivitySend(selectedThread.environmentId, selectedThread.id);
   };
 
   const handleOpenTerminal = (nextTerminalId?: string | null) => {
@@ -1552,6 +1557,7 @@ function ThreadRouteContent(
     });
     localResendBusy.current = false;
     if (launched._tag !== "Success") return;
+    noteActivitySend(selectedThread.environmentId, metadata.threadId);
     navigation.dispatch(
       StackActions.replace("Thread", {
         environmentId: String(selectedThread.environmentId),

@@ -8,6 +8,7 @@ import {
 } from "@supaterm/client-runtime/state/thread-execution";
 import { createVisibleTurnItemsProjector } from "@supaterm/client-runtime/state/thread-requests";
 import { EnvironmentId, type OrchestrationV2ThreadProjection } from "@supaterm/contracts";
+import { useLocale } from "gt-react";
 import { useRef, useState, type ReactNode } from "react";
 
 import { useTheme } from "~/hooks/useTheme";
@@ -52,9 +53,11 @@ export function ReadOnlyThreadTimeline(props: {
   const { resolvedTheme } = useTheme();
   // The rest is what ChatView derives from the same projection.
   const [projectVisibleTurnItems] = useState(() => createVisibleTurnItemsProjector());
+  const locale = useLocale();
   const [projectTimelineEntries] = useState(createTimelineEntriesProjector);
   const entries = projectTimelineEntries(
     {
+      locale,
       visibleTurnItems: projectVisibleTurnItems(projection),
       anchoredMessages: NO_ANCHORED_MESSAGES,
       attempts: projection.attempts,

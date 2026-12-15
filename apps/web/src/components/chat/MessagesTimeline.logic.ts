@@ -2470,7 +2470,9 @@ export function deriveMessagesTimelineRows(
         createdAt: timelineEntry.createdAt,
         label: timelineEntry.entry.label,
         tokenCounts:
-          compaction?.type === "compaction" ? contextCompactionTokenCounts(compaction) : null,
+          compaction?.type === "compaction"
+            ? contextCompactionTokenCounts(compaction, input.locale)
+            : null,
         active,
       });
       continue;

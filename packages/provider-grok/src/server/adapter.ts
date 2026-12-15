@@ -79,11 +79,11 @@ import {
   type ProviderAdapterDriverCreateInput,
 } from "@supaterm/provider-core/server/adapterDriver";
 import {
-  AcpProviderCapabilitiesV2,
-  makeAcpAdapterV2,
-  type AcpAdapterV2ExtensionContext,
-  type AcpAdapterV2Flavor,
-  type AcpAdapterV2RuntimeInput,
+  AcpProviderCapabilities,
+  makeAcpAdapter,
+  type AcpAdapterExtensionContext,
+  type AcpAdapterFlavor,
+  type AcpAdapterRuntimeInput,
 } from "@supaterm/provider-acp/server/adapter";
 
 const isXAiPromptFailureText = Schema.is(XAiPromptFailureText);
@@ -93,35 +93,35 @@ const GROK_DRIVER_KIND = GROK_PROVIDER;
 export const GROK_DEFAULT_INSTANCE_ID = defaultInstanceIdForDriver(GROK_DRIVER_KIND);
 const isAcpRequestError = Schema.is(EffectAcpErrors.AcpRequestError);
 
-const GrokProviderCapabilitiesV2 = {
-  ...AcpProviderCapabilitiesV2,
+const GrokProviderCapabilities = {
+  ...AcpProviderCapabilities,
   sessions: {
-    ...AcpProviderCapabilitiesV2.sessions,
+    ...AcpProviderCapabilities.sessions,
     supportsModelSwitchInSession: true,
     supportsRuntimeModeSwitchInSession: false,
   },
   threads: {
-    ...AcpProviderCapabilitiesV2.threads,
+    ...AcpProviderCapabilities.threads,
     canReadThreadSnapshot: true,
     canForkThread: false,
     canForkFromTurn: false,
   },
   subagents: {
-    ...AcpProviderCapabilitiesV2.subagents,
+    ...AcpProviderCapabilities.subagents,
     supportsSubagents: true,
     exposesSubagentThreadIds: true,
     emitsSubagentLifecycle: true,
   },
   tools: {
-    ...AcpProviderCapabilitiesV2.tools,
+    ...AcpProviderCapabilities.tools,
     supportsMcpTools: true,
   },
   checkpointing: {
-    ...AcpProviderCapabilitiesV2.checkpointing,
+    ...AcpProviderCapabilities.checkpointing,
     providerCanReadConversationSnapshot: true,
   },
   turns: {
-    ...AcpProviderCapabilitiesV2.turns,
+    ...AcpProviderCapabilities.turns,
     // `_x.ai/interject` lets the running tool finish; the model reads the message at its next step.
     supportsActiveSteering: true,
     activeSteeringInterruptsTools: false,
@@ -136,7 +136,7 @@ const isXAiInterjectQueued = Schema.is(
 );
 
 /** A queued interjection joins the running prompt, so its acceptance is the delivery. */
-const grokSteering: NonNullable<AcpAdapterV2Flavor["steering"]> = {
+const grokSteering: NonNullable<AcpAdapterFlavor["steering"]> = {
   send: (runtime, sessionId, text, images) =>
     runtime
       .request(XAI_INTERJECT_METHOD, {
@@ -160,17 +160,17 @@ const grokSteering: NonNullable<AcpAdapterV2Flavor["steering"]> = {
       ),
 };
 
-export interface GrokAdapterV2Options {
-  readonly instanceId: Parameters<typeof makeAcpAdapterV2>[0]["instanceId"];
+export interface GrokAdapterOptions {
+  readonly instanceId: Parameters<typeof makeAcpAdapter>[0]["instanceId"];
   readonly settings: GrokSettings;
   readonly environment: NodeJS.ProcessEnv;
   readonly hostPlatform: NodeJS.Platform;
   readonly selfInvocation: SelfInvocation;
-  readonly nativeLogging?: Parameters<typeof makeAcpAdapterV2>[0]["nativeLogging"];
-  readonly continuationRequests?: Parameters<typeof makeAcpAdapterV2>[0]["continuationRequests"];
-  readonly testHooks?: Parameters<typeof makeAcpAdapterV2>[0]["testHooks"];
+  readonly nativeLogging?: Parameters<typeof makeAcpAdapter>[0]["nativeLogging"];
+  readonly continuationRequests?: Parameters<typeof makeAcpAdapter>[0]["continuationRequests"];
+  readonly testHooks?: Parameters<typeof makeAcpAdapter>[0]["testHooks"];
   readonly makeRuntime?: (
-    input: AcpAdapterV2RuntimeInput,
+    input: AcpAdapterRuntimeInput,
   ) => Effect.Effect<
     AcpSessionRuntime.AcpSessionRuntime["Service"],
     EffectAcpErrors.AcpError,
@@ -179,7 +179,7 @@ export interface GrokAdapterV2Options {
   readonly assertComplete?: Effect.Effect<void, EffectAcpErrors.AcpError>;
 }
 
-const registerGrokAcpExtensions: NonNullable<AcpAdapterV2Flavor["registerExtensions"]> = ({
+const registerGrokAcpExtensions: NonNullable<AcpAdapterFlavor["registerExtensions"]> = ({
   runtime,
   requestUserInput,
   applyBackgroundTaskMutation,
@@ -205,7 +205,7 @@ const registerGrokExitPlanModeExtensions = ({
   captureProposedPlan,
   lastProposedPlanMarkdown,
 }: Pick<
-  AcpAdapterV2ExtensionContext,
+  AcpAdapterExtensionContext,
   "runtime" | "captureProposedPlan" | "lastProposedPlanMarkdown"
 >) =>
   Effect.forEach(
@@ -226,7 +226,7 @@ const registerGrokExitPlanModeExtensions = ({
 const registerGrokAskUserQuestionExtensions = ({
   runtime,
   requestUserInput,
-}: Pick<AcpAdapterV2ExtensionContext, "runtime" | "requestUserInput">) =>
+}: Pick<AcpAdapterExtensionContext, "runtime" | "requestUserInput">) =>
   Effect.forEach(
     ["x.ai/ask_user_question", "_x.ai/ask_user_question"] as const,
     (method) =>
@@ -258,7 +258,7 @@ const registerGrokAskUserQuestionExtensions = ({
 
 /** Explicit policy overrides launch in ask mode so Grok cannot bypass Supaterm approval checks. */
 export function grokLaunchRuntimeMode(
-  runtimePolicy: ProviderAdapter.ProviderAdapterV2RuntimePolicy,
+  runtimePolicy: ProviderAdapter.ProviderAdapterRuntimePolicy,
 ): RuntimeMode {
   return runtimePolicy.approvalPolicy === undefined && runtimePolicy.sandboxPolicy === undefined
     ? runtimePolicy.runtimeMode
@@ -282,7 +282,7 @@ function extractGrokContextUsage(
 // carries no config options, so there is no live effort to compare against. Newer protocols
 // write the `thought_level` config option after the model switch. An effort the model does
 // not offer, or that Grok refuses, is skipped with a warning and Grok's default applies.
-const applyGrokSessionModelSelection: NonNullable<AcpAdapterV2Flavor["applyModelSelection"]> =
+const applyGrokSessionModelSelection: NonNullable<AcpAdapterFlavor["applyModelSelection"]> =
   Effect.fn("GrokAdapter.applyModelSelection")(function* ({
     runtime,
     startResult,
@@ -363,13 +363,13 @@ const applyGrokSessionModelSelection: NonNullable<AcpAdapterV2Flavor["applyModel
   });
 
 export function makeGrokAcpAdapterFlavor(
-  options: GrokAdapterV2Options,
+  options: GrokAdapterOptions,
   homeDirectory: string,
-): AcpAdapterV2Flavor {
+): AcpAdapterFlavor {
   return {
     driver: GROK_PROVIDER,
     runtimeHarness: "Grok",
-    capabilities: GrokProviderCapabilitiesV2,
+    capabilities: GrokProviderCapabilities,
     interruptPromptOnCancel: false,
     // User Stop restarts the process group; steering cancels softly to preserve background work.
     restartRuntimeAfterInterrupt: true,
@@ -467,10 +467,10 @@ export function makeGrokAcpAdapterFlavor(
   };
 }
 
-export const makeGrokAdapterV2 = Effect.fn("makeGrokAdapterV2")(function* (
-  options: GrokAdapterV2Options,
+export const makeGrokAdapter = Effect.fn("makeGrokAdapter")(function* (
+  options: GrokAdapterOptions,
 ) {
-  return yield* makeAcpAdapterV2({
+  return yield* makeAcpAdapter({
     instanceId: options.instanceId,
     flavor: makeGrokAcpAdapterFlavor(options, yield* HostProcess.HomeDirectory),
     selfInvocation: options.selfInvocation,
@@ -482,7 +482,7 @@ export const makeGrokAdapterV2 = Effect.fn("makeGrokAdapterV2")(function* (
   });
 });
 
-export type GrokAdapterV2DriverEnv =
+export type GrokAdapterDriverEnv =
   | ChildProcessSpawner.ChildProcessSpawner
   | SecureRandom.SecureRandom
   | FileSystem.FileSystem
@@ -492,8 +492,8 @@ export type GrokAdapterV2DriverEnv =
   | ProviderEventLoggers.ProviderEventLoggers
   | ProviderHost.ProviderHost;
 
-export const GrokAdapterV2Driver: ProviderAdapterDriver<GrokSettings, GrokAdapterV2DriverEnv> = {
-  create: Effect.fn("GrokAdapterV2Driver.create")(
+export const GrokAdapterDriver: ProviderAdapterDriver<GrokSettings, GrokAdapterDriverEnv> = {
+  create: Effect.fn("GrokAdapterDriver.create")(
     function* (input: ProviderAdapterDriverCreateInput<GrokSettings>) {
       const hostEnvironment = yield* HostProcess.Environment;
       const hostPlatform = yield* HostProcess.Platform;
@@ -501,7 +501,7 @@ export const GrokAdapterV2Driver: ProviderAdapterDriver<GrokSettings, GrokAdapte
       const providerEventLoggers = yield* ProviderEventLoggers.ProviderEventLoggers;
       const continuationRequests = yield* ProviderContinuationRequests.ProviderContinuationRequests;
       const makeNativeLogger = yield* makeAcpNativeLoggerFactory();
-      return yield* makeGrokAdapterV2({
+      return yield* makeGrokAdapter({
         instanceId: input.instanceId,
         settings: { ...input.config, enabled: input.enabled },
         environment: yield* mergeProviderInstanceEnvironment(input.environment, hostEnvironment),

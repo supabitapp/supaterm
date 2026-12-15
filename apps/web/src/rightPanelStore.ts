@@ -194,6 +194,11 @@ interface RightPanelStoreState {
   ) => void;
   /** Records the title the linked environment gave, so the tab and a reopened one show it. */
   setLinkedThreadTitle: (ref: ScopedThreadRef, surfaceId: string, title: string) => void;
+  /** Drops a powered-off device's tab from every thread, so an agent can still open it again. */
+  closeStoppedDevice: (
+    environmentId: string,
+    device: Pick<DeviceTabTarget, "hostId" | "deviceId">,
+  ) => void;
   openBrowser: (
     ref: ScopedThreadRef,
     tabId: string | null,
@@ -463,6 +468,9 @@ const withoutReveal = (surface: RightPanelSurface): RightPanelSurface => {
   return rest;
 };
 
+const deviceSurfaceId = (device: Pick<DeviceTabTarget, "hostId" | "deviceId">) =>
+  `device:${encodeURIComponent(device.hostId)}:${encodeURIComponent(device.deviceId)}` as const;
+
 const upsertSurface = (
   current: ThreadRightPanelState,
   surface: RightPanelSurface,
@@ -592,6 +600,28 @@ const userAction = (
         }
       : {}),
   };
+};
+
+const withoutSurfaces = (
+  current: ThreadRightPanelState,
+  closing: ReadonlySet<string>,
+): ThreadRightPanelState => {
+  const surfaces = current.surfaces.filter((surface) => !closing.has(surface.id));
+  if (surfaces.length === current.surfaces.length) return current;
+  let activeSurfaceId = current.activeSurfaceId;
+  if (activeSurfaceId !== null && closing.has(activeSurfaceId)) {
+    const activeIndex = current.surfaces.findIndex((surface) => surface.id === activeSurfaceId);
+    const fallbackIndex = current.surfaces
+      .slice(0, activeIndex)
+      .filter((surface) => !closing.has(surface.id)).length;
+    activeSurfaceId = surfaces[Math.min(fallbackIndex, surfaces.length - 1)]?.id ?? null;
+  }
+  return resolvePanelState({
+    ...current,
+    isOpen: surfaces.length > 0 && current.isOpen,
+    surfaces,
+    activeSurfaceId,
+  });
 };
 
 const withoutTerminal = (
@@ -856,6 +886,18 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
             ),
           }));
         }),
+      closeStoppedDevice: (environmentId, device) => {
+        const closing = new Set([deviceSurfaceId(device)]);
+        set((state) =>
+          Object.keys(state.byThreadKey)
+            .filter((key) => parseScopedThreadKey(key)?.environmentId === environmentId)
+            .reduce<RightPanelStoreData>(
+              (next, key) =>
+                updateThread(next, key, (current) => withoutSurfaces(current, closing)),
+              state,
+            ),
+        );
+      },
       openBrowser: (ref, tabId, origin = "user") =>
         set((state) =>
           updateFrom(origin)(state, scopedThreadKey(ref), (current) => {
@@ -1097,26 +1139,7 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
       closeSurfaces: (ref, surfaceIds) => {
         const closing = new Set(surfaceIds);
         set((state) =>
-          closeAction(state, scopedThreadKey(ref), (current) => {
-            const surfaces = current.surfaces.filter((surface) => !closing.has(surface.id));
-            if (surfaces.length === current.surfaces.length) return current;
-            let activeSurfaceId = current.activeSurfaceId;
-            if (activeSurfaceId !== null && closing.has(activeSurfaceId)) {
-              const activeIndex = current.surfaces.findIndex(
-                (surface) => surface.id === activeSurfaceId,
-              );
-              const fallbackIndex = current.surfaces
-                .slice(0, activeIndex)
-                .filter((surface) => !closing.has(surface.id)).length;
-              activeSurfaceId = surfaces[Math.min(fallbackIndex, surfaces.length - 1)]?.id ?? null;
-            }
-            return resolvePanelState({
-              ...current,
-              isOpen: surfaces.length > 0 && current.isOpen,
-              surfaces,
-              activeSurfaceId,
-            });
-          }),
+          closeAction(state, scopedThreadKey(ref), (current) => withoutSurfaces(current, closing)),
         );
       },
       closeOtherSurfaces: (ref, surfaceId) =>

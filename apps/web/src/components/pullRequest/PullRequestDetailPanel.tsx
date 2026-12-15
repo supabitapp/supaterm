@@ -50,6 +50,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { useFormattingLocale } from "~/i18n/I18nProvider";
 
 import { type DraftId, useComposerDraftStore } from "~/composerDraftStore";
 import { type PullRequestDetailTab, useRightPanelStore } from "~/rightPanelStore";
@@ -435,6 +436,7 @@ export function PullRequestDetailPanel({
 }) {
   const gt = useGT();
   const resolve = useMessages();
+  const formatCount = new Intl.NumberFormat(useFormattingLocale()).format;
   const environmentConfigs = useServerConfigs();
   const projects = useProjects();
   const project = projects.find(
@@ -1952,16 +1954,17 @@ export function PullRequestDetailPanel({
                   <span className="ml-auto inline-flex shrink-0 items-baseline justify-end gap-2 text-2xs">
                     <span
                       className="inline-flex items-baseline gap-1 tabular-nums"
-                      aria-label={gt`${plural({ count: detail.changedFiles }, { one: part`${{ formatted: detail.changedFiles.toLocaleString() }} changed file`, other: part`${{ formatted: detail.changedFiles.toLocaleString() }} changed files` })}`}
+                      aria-label={gt`${plural({ count: detail.changedFiles }, { one: part`${{ formatted: formatCount(detail.changedFiles) }} changed file`, other: part`${{ formatted: formatCount(detail.changedFiles) }} changed files` })}`}
                     >
                       <DiffIcon aria-hidden className="size-3 self-center" />
-                      {detail.changedFiles.toLocaleString()}
+                      {formatCount(detail.changedFiles)}
                     </span>
                     <PullRequestChangeBreakdownStat
                       environmentId={environmentId}
                       reference={reference}
                       additions={detail.additions}
                       deletions={detail.deletions}
+                      formatCount={formatCount}
                       className="shrink-0 font-mono text-2xs"
                       eager
                     />
@@ -2062,13 +2065,14 @@ export function PullRequestDetailPanel({
                     copiedLabel={gt`Branch name copied`}
                   />
                 }
-                files={gt`${plural({ count: detail.changedFiles }, { one: part`${{ formatted: detail.changedFiles.toLocaleString() }} file`, other: part`${{ formatted: detail.changedFiles.toLocaleString() }} files` })}`}
+                files={gt`${plural({ count: detail.changedFiles }, { one: part`${{ formatted: formatCount(detail.changedFiles) }} file`, other: part`${{ formatted: formatCount(detail.changedFiles) }} files` })}`}
                 diffStat={
                   <PullRequestChangeBreakdownStat
                     environmentId={environmentId}
                     reference={reference}
                     additions={detail.additions}
                     deletions={detail.deletions}
+                    formatCount={formatCount}
                     className="shrink-0 font-mono text-xs"
                     eager
                   />

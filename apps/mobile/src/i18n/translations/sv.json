@@ -329,24 +329,10 @@
   "15c880499b66f931": "raket",
   "4bfa5e884d46125d": "ögon",
   "59601915851e1f9c": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " annan"],
-        "other": [["count"], " andra"]
-      }
-    ]
+    ["count", "plural", { "one": [["count"], " annan"], "other": [["count"], " andra"] }]
   ],
   "8627a289f40dea43": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " person"],
-        "other": [["count"], " personer"]
-      }
-    ]
+    ["count", "plural", { "one": [["count"], " person"], "other": [["count"], " personer"] }]
   ],
   "ff4b7df4c8768bb9": [["names"], " reagerade med tummen upp-emoji"],
   "08c7ad8e62cb1049": [["names"], " reagerade med tummen ner-emoji"],
@@ -360,14 +346,7 @@
   "fdd298e5952bda51": "Svara på frågan för att redigera köade meddelanden",
   "84207cfdd492fd97": "Kontext, ingen kod",
   "79ffc779b271fe0b": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " fil"],
-        "other": [["count"], " filer"]
-      }
-    ]
+    ["count", "plural", { "one": [["count"], " fil"], "other": [["count"], " filer"] }]
   ],
   "ea21c65daf87e2cb": "Ange ett namn för den här vyn.",
   "e904762129dd1de6": ["Använd högst ", ["max"], " tecken."],
@@ -782,10 +761,7 @@
     [
       "count",
       "plural",
-      {
-        "one": ["Läste ", ["count"], " projekt"],
-        "other": ["Läste ", ["count"], " projekt"]
-      }
+      { "one": ["Läste ", ["count"], " projekt"], "other": ["Läste ", ["count"], " projekt"] }
     ]
   ],
   "951e70898eeb43b4": [
@@ -842,10 +818,7 @@
     [
       "count",
       "plural",
-      {
-        "one": ["Tog bort ", ["count"], " projekt"],
-        "other": ["Tog bort ", ["count"], " projekt"]
-      }
+      { "one": ["Tog bort ", ["count"], " projekt"], "other": ["Tog bort ", ["count"], " projekt"] }
     ]
   ],
   "2b06b17fd9b66a11": [
@@ -862,10 +835,7 @@
     [
       "count",
       "plural",
-      {
-        "one": ["Klonade ", ["count"], " repo"],
-        "other": ["Klonade ", ["count"], " repon"]
-      }
+      { "one": ["Klonade ", ["count"], " repo"], "other": ["Klonade ", ["count"], " repon"] }
     ]
   ],
   "670a4947fb72afcb": [
@@ -1042,10 +1012,7 @@
     [
       "count",
       "plural",
-      {
-        "one": ["Läste ", ["count"], " ärende"],
-        "other": ["Läste ", ["count"], " ärenden"]
-      }
+      { "one": ["Läste ", ["count"], " ärende"], "other": ["Läste ", ["count"], " ärenden"] }
     ]
   ],
   "fc262e20cab5e51e": [
@@ -1062,10 +1029,7 @@
     [
       "count",
       "plural",
-      {
-        "one": ["Skapade ", ["count"], " ärende"],
-        "other": ["Skapade ", ["count"], " ärenden"]
-      }
+      { "one": ["Skapade ", ["count"], " ärende"], "other": ["Skapade ", ["count"], " ärenden"] }
     ]
   ],
   "f375d8211721b817": [
@@ -1122,10 +1086,7 @@
     [
       "count",
       "plural",
-      {
-        "one": ["Länkade ", ["count"], " ärende"],
-        "other": ["Länkade ", ["count"], " ärenden"]
-      }
+      { "one": ["Länkade ", ["count"], " ärende"], "other": ["Länkade ", ["count"], " ärenden"] }
     ]
   ],
   "24ad1bebc3d6d26c": [
@@ -1584,10 +1545,7 @@
     [
       "count",
       "plural",
-      {
-        "one": ["Valde tema ", ["count"], " gång"],
-        "other": ["Valde tema ", ["count"], " gånger"]
-      }
+      { "one": ["Valde tema ", ["count"], " gång"], "other": ["Valde tema ", ["count"], " gånger"] }
     ]
   ],
   "7a12d0cdae17179b": [
@@ -1684,10 +1642,7 @@
     [
       "count",
       "plural",
-      {
-        "one": ["Läste ", ["count"], " tråd"],
-        "other": ["Läste ", ["count"], " trådar"]
-      }
+      { "one": ["Läste ", ["count"], " tråd"], "other": ["Läste ", ["count"], " trådar"] }
     ]
   ],
   "ad6fe1d968fa5d25": [
@@ -1724,10 +1679,7 @@
     [
       "count",
       "plural",
-      {
-        "one": ["Väntade på ", ["count"], " tråd"],
-        "other": ["Väntade på ", ["count"], " trådar"]
-      }
+      { "one": ["Väntade på ", ["count"], " tråd"], "other": ["Väntade på ", ["count"], " trådar"] }
     ]
   ],
   "5ae22d360954ed5e": [
@@ -1792,10 +1744,7 @@
           [
             "threads",
             "plural",
-            {
-              "one": [["threads"], " tråd"],
-              "other": [["threads"], " trådar"]
-            }
+            { "one": [["threads"], " tråd"], "other": [["threads"], " trådar"] }
           ]
         ],
         "other": [
@@ -1805,10 +1754,7 @@
           [
             "threads",
             "plural",
-            {
-              "one": [["threads"], " tråd"],
-              "other": [["threads"], " trådar"]
-            }
+            { "one": [["threads"], " tråd"], "other": [["threads"], " trådar"] }
           ]
         ]
       }
@@ -1826,10 +1772,7 @@
           [
             "threads",
             "plural",
-            {
-              "one": [["threads"], " tråd"],
-              "other": [["threads"], " trådar"]
-            }
+            { "one": [["threads"], " tråd"], "other": [["threads"], " trådar"] }
           ]
         ],
         "other": [
@@ -1839,10 +1782,7 @@
           [
             "threads",
             "plural",
-            {
-              "one": [["threads"], " tråd"],
-              "other": [["threads"], " trådar"]
-            }
+            { "one": [["threads"], " tråd"], "other": [["threads"], " trådar"] }
           ]
         ]
       }
@@ -1852,10 +1792,7 @@
     [
       "count",
       "plural",
-      {
-        "one": ["Skapade ", ["count"], " tråd"],
-        "other": ["Skapade ", ["count"], " trådar"]
-      }
+      { "one": ["Skapade ", ["count"], " tråd"], "other": ["Skapade ", ["count"], " trådar"] }
     ]
   ],
   "aee22143bb614c5a": [
@@ -1880,10 +1817,7 @@
           [
             "threads",
             "plural",
-            {
-              "one": [["threads"], " tråd"],
-              "other": [["threads"], " trådar"]
-            }
+            { "one": [["threads"], " tråd"], "other": [["threads"], " trådar"] }
           ]
         ],
         "other": [
@@ -1893,10 +1827,7 @@
           [
             "threads",
             "plural",
-            {
-              "one": [["threads"], " tråd"],
-              "other": [["threads"], " trådar"]
-            }
+            { "one": [["threads"], " tråd"], "other": [["threads"], " trådar"] }
           ]
         ]
       }
@@ -1914,10 +1845,7 @@
           [
             "threads",
             "plural",
-            {
-              "one": [["threads"], " tråd"],
-              "other": [["threads"], " trådar"]
-            }
+            { "one": [["threads"], " tråd"], "other": [["threads"], " trådar"] }
           ]
         ],
         "other": [
@@ -1927,10 +1855,7 @@
           [
             "threads",
             "plural",
-            {
-              "one": [["threads"], " tråd"],
-              "other": [["threads"], " trådar"]
-            }
+            { "one": [["threads"], " tråd"], "other": [["threads"], " trådar"] }
           ]
         ]
       }
@@ -1946,10 +1871,7 @@
           [
             "threads",
             "plural",
-            {
-              "one": [["threads"], " tråd"],
-              "other": [["threads"], " trådar"]
-            }
+            { "one": [["threads"], " tråd"], "other": [["threads"], " trådar"] }
           ],
           " ",
           ["count"],
@@ -1960,10 +1882,7 @@
           [
             "threads",
             "plural",
-            {
-              "one": [["threads"], " tråd"],
-              "other": [["threads"], " trådar"]
-            }
+            { "one": [["threads"], " tråd"], "other": [["threads"], " trådar"] }
           ],
           " ",
           ["count"],
@@ -1982,10 +1901,7 @@
           [
             "threads",
             "plural",
-            {
-              "one": [["threads"], " tråd"],
-              "other": [["threads"], " trådar"]
-            }
+            { "one": [["threads"], " tråd"], "other": [["threads"], " trådar"] }
           ],
           " ",
           ["count"],
@@ -1996,10 +1912,7 @@
           [
             "threads",
             "plural",
-            {
-              "one": [["threads"], " tråd"],
-              "other": [["threads"], " trådar"]
-            }
+            { "one": [["threads"], " tråd"], "other": [["threads"], " trådar"] }
           ],
           " ",
           ["count"],
@@ -2588,14 +2501,7 @@
     "Processorn är överbelastad (belastning ",
     ["load"],
     " på ",
-    [
-      "cpuCount",
-      "plural",
-      {
-        "one": [["cpuCount"], " kärna"],
-        "other": [["cpuCount"], " kärnor"]
-      }
-    ],
+    ["cpuCount", "plural", { "one": [["cpuCount"], " kärna"], "other": [["cpuCount"], " kärnor"] }],
     ")."
   ],
   "41005e889e9ceb9b": ["Supaterm på ", ["host"], " var för upptagen för att svara."],
@@ -2720,14 +2626,7 @@
   "de748d475a22455f": [["count"], " MB"],
   "6cb5e268412dbce5": [["count"], " kB"],
   "8393d630bdc22274": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " byte"],
-        "other": [["count"], " byte"]
-      }
-    ]
+    ["count", "plural", { "one": [["count"], " byte"], "other": [["count"], " byte"] }]
   ],
   "5906e2d9c2a37c35": ["”", ["name"], "” överskrider gränsen på ", ["size"], " för bilagor."],
   "2cab5cc58b8bf952": "Versionerna av enhetsverktygen har inte kontrollerats.",
@@ -3018,41 +2917,13 @@
   "271334d88b8554f9": "Serveruppdateringen misslyckades.",
   "65a0c52354e19a48": [
     "Den här ",
-    [
-      "build",
-      "select",
-      {
-        "nightly": "Nightly",
-        "other": "Stable"
-      }
-    ],
+    ["build", "select", { "nightly": "Nightly", "other": "Stable" }],
     "-versionen kan inte uppdatera sig själv från spåret ",
-    [
-      "saved",
-      "select",
-      {
-        "nightly": "Nightly",
-        "other": "Stable"
-      }
-    ],
+    ["saved", "select", { "nightly": "Nightly", "other": "Stable" }],
     ". Byt tillbaka uppdateringsspåret till ",
-    [
-      "build",
-      "select",
-      {
-        "nightly": "Nightly",
-        "other": "Stable"
-      }
-    ],
+    ["build", "select", { "nightly": "Nightly", "other": "Stable" }],
     ", eller använd Granska bredvid Uppdateringsspår för att försöka byta till ",
-    [
-      "saved",
-      "select",
-      {
-        "nightly": "Nightly",
-        "other": "Stable"
-      }
-    ],
+    ["saved", "select", { "nightly": "Nightly", "other": "Stable" }],
     " igen."
   ],
   "bea831d808c58a30": "Serveruppdateringen misslyckades:",
@@ -3082,10 +2953,7 @@
     [
       "count",
       "plural",
-      {
-        "one": ["Körde ", ["count"], " subagent"],
-        "other": ["Körde ", ["count"], " subagenter"]
-      }
+      { "one": ["Körde ", ["count"], " subagent"], "other": ["Körde ", ["count"], " subagenter"] }
     ]
   ],
   "a70213a92747bc79": [["count"], " arbetar"],
@@ -3102,22 +2970,12 @@
     [
       "count",
       "plural",
-      {
-        "=1": "Väntar på en subagent",
-        "other": ["Väntar på ", ["count"], " subagenter"]
-      }
+      { "=1": "Väntar på en subagent", "other": ["Väntar på ", ["count"], " subagenter"] }
     ]
   ],
   "9549028c19657d3b": "Arbetsflöde",
   "8d8b53f61fcb4f53": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " agent"],
-        "other": [["count"], " agenter"]
-      }
-    ]
+    ["count", "plural", { "one": [["count"], " agent"], "other": [["count"], " agenter"] }]
   ],
   "fcfa7391b5c4f2c3": [["count"], " arbetar"],
   "6a1440dff6a3fcc6": [["count"], " klara"],
@@ -3147,46 +3005,22 @@
   "afb937fdab286709": [["label"], " på ", ["elapsed"]],
   "2e3539a242bc0579": "subagent",
   "31dc3f2217048e35": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " subagent"],
-        "other": [["count"], " subagenter"]
-      }
-    ]
+    ["count", "plural", { "one": [["count"], " subagent"], "other": [["count"], " subagenter"] }]
   ],
   "9f2be60c5c4088af": "kommando",
   "3edf35ec15da6fc2": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " kommando"],
-        "other": [["count"], " kommandon"]
-      }
-    ]
+    ["count", "plural", { "one": [["count"], " kommando"], "other": [["count"], " kommandon"] }]
   ],
   "4ef14ea53a1ee0ae": "övervakare",
   "f333bc44746a3a7f": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " övervakare"],
-        "other": [["count"], " övervakare"]
-      }
-    ]
+    ["count", "plural", { "one": [["count"], " övervakare"], "other": [["count"], " övervakare"] }]
   ],
   "8961edb3139b2008": "bakgrundsuppgift",
   "6468f143714ade18": [
     [
       "count",
       "plural",
-      {
-        "one": [["count"], " bakgrundsuppgift"],
-        "other": [["count"], " bakgrundsuppgifter"]
-      }
+      { "one": [["count"], " bakgrundsuppgift"], "other": [["count"], " bakgrundsuppgifter"] }
     ]
   ],
   "e9f7bbee69f6ff6b": [["items"], " och ", ["last"]],
@@ -3212,14 +3046,7 @@
   "c2c6dc4b52093b02": [["used"], " token"],
   "7c23536b145592bd": [["used"], " / ", ["budget"], " token"],
   "74af4f04a85b01e1": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " kontroll"],
-        "other": [["count"], " kontroller"]
-      }
-    ]
+    ["count", "plural", { "one": [["count"], " kontroll"], "other": [["count"], " kontroller"] }]
   ],
   "5b5ed7a7a3fd3c62": "Mål satt",
   "50a7302620702fd1": "Skickar feedback till OpenAI...",
@@ -3237,14 +3064,7 @@
   "3b547051bce84063": "Inga repon",
   "89a13c7190850571": "Alla repon",
   "ce2c6aa6b8e857c1": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " repo"],
-        "other": [["count"], " repon"]
-      }
-    ]
+    ["count", "plural", { "one": [["count"], " repo"], "other": [["count"], " repon"] }]
   ],
   "a413c99814db28ad": "Godkännande av push-hooks",
   "a27e1df3756e7612": "Köra det här repositoryts push-hooks?",
@@ -3322,34 +3142,13 @@
     ]
   ],
   "999562c318a5feab": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " dag"],
-        "other": [["count"], " dagar"]
-      }
-    ]
+    ["count", "plural", { "one": [["count"], " dag"], "other": [["count"], " dagar"] }]
   ],
   "86df38dc79ddadb3": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " timme"],
-        "other": [["count"], " timmar"]
-      }
-    ]
+    ["count", "plural", { "one": [["count"], " timme"], "other": [["count"], " timmar"] }]
   ],
   "cf569fa5c17be3bc": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " minut"],
-        "other": [["count"], " minuter"]
-      }
-    ]
+    ["count", "plural", { "one": [["count"], " minut"], "other": [["count"], " minuter"] }]
   ],
   "ac6f2e080de06fc1": ["Om ", ["duration"]],
   "8cd74f9ea1fb9909": "I morse",
@@ -3458,10 +3257,7 @@
     [
       "count",
       "plural",
-      {
-        "one": ["Länkade ", 0, " pull request"],
-        "other": ["Länkade ", 0, " pull requests"]
-      }
+      { "one": ["Länkade ", 0, " pull request"], "other": ["Länkade ", 0, " pull requests"] }
     ]
   ],
   "74f1a171e71aaa6c": [
@@ -3478,10 +3274,7 @@
     [
       "count",
       "plural",
-      {
-        "one": ["Bevakar ", 0, " pull request"],
-        "other": ["Bevakar ", 0, " pull requests"]
-      }
+      { "one": ["Bevakar ", 0, " pull request"], "other": ["Bevakar ", 0, " pull requests"] }
     ]
   ],
   "42734130338e7b36": [
@@ -3505,44 +3298,16 @@
     ]
   ],
   "a095cc25c2a65491": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Läste ", 0, " fil"],
-        "other": ["Läste ", 0, " filer"]
-      }
-    ]
+    ["count", "plural", { "one": ["Läste ", 0, " fil"], "other": ["Läste ", 0, " filer"] }]
   ],
   "40c4bace49770ade": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Ändrade ", 0, " fil"],
-        "other": ["Ändrade ", 0, " filer"]
-      }
-    ]
+    ["count", "plural", { "one": ["Ändrade ", 0, " fil"], "other": ["Ändrade ", 0, " filer"] }]
   ],
   "a86e0679f69ee6d3": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Körde ", 0, " kommando"],
-        "other": ["Körde ", 0, " kommandon"]
-      }
-    ]
+    ["count", "plural", { "one": ["Körde ", 0, " kommando"], "other": ["Körde ", 0, " kommandon"] }]
   ],
   "43e688928d874713": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Skapade ", 0, " tråd"],
-        "other": ["Skapade ", 0, " trådar"]
-      }
-    ]
+    ["count", "plural", { "one": ["Skapade ", 0, " tråd"], "other": ["Skapade ", 0, " trådar"] }]
   ],
   "7baca5cf2ddf8cb6": [
     [
@@ -3568,10 +3333,7 @@
     [
       "count",
       "plural",
-      {
-        "one": ["Sökte på webben ", 0, " gång"],
-        "other": ["Sökte på webben ", 0, " gånger"]
-      }
+      { "one": ["Sökte på webben ", 0, " gång"], "other": ["Sökte på webben ", 0, " gånger"] }
     ]
   ],
   "87c10abe82b4aaef": "Sökte i filer",
@@ -3579,30 +3341,21 @@
     [
       "count",
       "plural",
-      {
-        "one": ["Sökte i koden ", 0, " gång"],
-        "other": ["Sökte i koden ", 0, " gånger"]
-      }
+      { "one": ["Sökte i koden ", 0, " gång"], "other": ["Sökte i koden ", 0, " gånger"] }
     ]
   ],
   "12eb47c8a3086802": [
     [
       "count",
       "plural",
-      {
-        "one": ["Använde ", 0, " verktyg"],
-        "other": ["Använde ", 0, " verktyg"]
-      }
+      { "one": ["Använde ", 0, " verktyg"], "other": ["Använde ", 0, " verktyg"] }
     ]
   ],
   "37bbd2134091a996": [
     [
       "count",
       "plural",
-      {
-        "one": ["Tog emot ", 0, " uppdatering"],
-        "other": ["Tog emot ", 0, " uppdateringar"]
-      }
+      { "one": ["Tog emot ", 0, " uppdatering"], "other": ["Tog emot ", 0, " uppdateringar"] }
     ]
   ],
   "55be5bf2ac6ed38e": [["first"], " och ", ["second"]],
@@ -3624,10 +3377,7 @@
     [
       "count",
       "plural",
-      {
-        "one": ["Utförde ", 0, " annan åtgärd"],
-        "other": ["Utförde ", 0, " andra åtgärder"]
-      }
+      { "one": ["Utförde ", 0, " annan åtgärd"], "other": ["Utförde ", 0, " andra åtgärder"] }
     ]
   ],
   "5ea0dddc41fe7f38": [
@@ -5579,40 +5329,17 @@
     [
       "term",
       "select",
-      {
-        "cr": "ändringsbegäran",
-        "mr": "merge requesten",
-        "other": "pull requesten"
-      }
+      { "cr": "ändringsbegäran", "mr": "merge requesten", "other": "pull requesten" }
     ]
   ],
   "c9a2870e17c42878": "Försök igen när du är ansluten.",
   "98addeb0484faed6": [
     "Öppna ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "ändringsbegäran",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ]
+    ["term", "select", { "cr": "ändringsbegäran", "mr": "merge request", "other": "pull request" }]
   ],
   "a6376c1c3cd384eb": "Öppna bilaga",
   "67f96a9db7400aa3": "Ta bort från utkastet",
-  "0cd0953bc96d96f1": [
-    "Rad ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "–",
-    {
-      "i": 2,
-      "v": "v"
-    }
-  ],
+  "0cd0953bc96d96f1": ["Rad ", { "i": 1, "v": "v" }, "–", { "i": 2, "v": "v" }],
   "ec9cf2df4d5f01da": "Kontexten är inte tillgänglig. Referensen kopierades utan sitt innehåll. Kopiera den igen från det ursprungliga meddelandet eller ta bort den.",
   "e5033e74847fcc0b": "Den här kontexttypen stöds inte av den här versionen av appen. Dess innehåll bevaras när det skickas.",
   "a3ecf9b201227aaa": "Kunde inte klistra in kontext",
@@ -5726,14 +5453,7 @@
   ],
   "76dd7a460d949bda": "Servern returnerade ingen PDF. Kontrollera anslutningen och försök igen.",
   "aba2fe3ecdb4e1ed": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " bilaga"],
-        "other": [["count"], " bilagor"]
-      }
-    ]
+    ["count", "plural", { "one": [["count"], " bilaga"], "other": [["count"], " bilagor"] }]
   ],
   "946012c2d263ccd3": "Tänker",
   "e9425ec49c42b470": "Tanke",
@@ -5743,10 +5463,7 @@
     [
       "count",
       "plural",
-      {
-        "one": ["Ändrade ", ["count"], " fil"],
-        "other": ["Ändrade ", ["count"], " filer"]
-      }
+      { "one": ["Ändrade ", ["count"], " fil"], "other": ["Ändrade ", ["count"], " filer"] }
     ]
   ],
   "2f7cc468e7ae06d8": ["Ändrade ", ["fileName"]],
@@ -5772,10 +5489,7 @@
     [
       "count",
       "plural",
-      {
-        "one": [["count"], " ändrad fil"],
-        "other": [["count"], " ändrade filer"]
-      }
+      { "one": [["count"], " ändrad fil"], "other": [["count"], " ändrade filer"] }
     ]
   ],
   "1b8bff3c6b607a41": [["completed"], "/", ["total"], " slutförda"],
@@ -6297,10 +6011,7 @@
     [
       "count",
       "plural",
-      {
-        "one": [["count"], " aktiv agent"],
-        "other": [["count"], " aktiva agenter"]
-      }
+      { "one": [["count"], " aktiv agent"], "other": [["count"], " aktiva agenter"] }
     ]
   ],
   "6d57d44e56da252c": [
@@ -6346,10 +6057,7 @@
     [
       "count",
       "plural",
-      {
-        "one": [["count"], " till i ", ["app"]],
-        "other": [["count"], " till i ", ["app"]]
-      }
+      { "one": [["count"], " till i ", ["app"]], "other": [["count"], " till i ", ["app"]] }
     ]
   ],
   "3625dcd6c3fe7c45": "Inga gränser tillgängliga",
@@ -6357,10 +6065,7 @@
     [
       "count",
       "plural",
-      {
-        "one": [["count"], " konto · poolat"],
-        "other": [["count"], " konton · poolade"]
-      }
+      { "one": [["count"], " konto · poolat"], "other": [["count"], " konton · poolade"] }
     ]
   ],
   "4254e3d054697333": ["Nästa återställning ", ["time"]],
@@ -6551,16 +6256,7 @@
     "t": "Select",
     "i": 1,
     "d": {
-      "b": {
-        "singular": "En flik öppen",
-        "other": [
-          {
-            "i": 2,
-            "v": "v"
-          },
-          " flikar öppna"
-        ]
-      },
+      "b": { "singular": "En flik öppen", "other": [{ "i": 2, "v": "v" }, " flikar öppna"] },
       "t": "s"
     }
   },
@@ -6652,10 +6348,7 @@
     [
       "linked",
       "plural",
-      {
-        "one": ["Länkade ", 0, " dator."],
-        "other": ["Länkade ", 0, " datorer."]
-      }
+      { "one": ["Länkade ", 0, " dator."], "other": ["Länkade ", 0, " datorer."] }
     ]
   ],
   "63f700e941af192e": [
@@ -6666,14 +6359,7 @@
     ". De som misslyckades är fortfarande markerade så att du kan försöka igen."
   ],
   "d0b7b6ce548dcd16": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Länka ", 0, " dator"],
-        "other": ["Länka ", 0, " datorer"]
-      }
-    ]
+    ["count", "plural", { "one": ["Länka ", 0, " dator"], "other": ["Länka ", 0, " datorer"] }]
   ],
   "b550d04490078bda": "Agenter här kan sedan starta, skicka meddelanden till och vänta på trådar på varje dator du väljer. Varje länk visas under Auktoriserade klienter i den datorns Delning och åtkomst, där den kan återkallas.",
   "c2553b323479499a": "Den här appen känner inte till några andra datorer. Lägg först till dem under Miljöer.",
@@ -6703,15 +6389,7 @@
   ],
   "c22a5d130df5596a": "Glöm",
   "4c6b2d924da2c94d": "Inga miljöer anslutna än.",
-  "28494052dfb4647a": [
-    "Tryck på ",
-    {
-      "t": "Text",
-      "i": 1,
-      "c": "+"
-    },
-    " för att lägga till en."
-  ],
+  "28494052dfb4647a": ["Tryck på ", { "t": "Text", "i": 1, "c": "+" }, " för att lägga till en."],
   "b745d481a18e6108": "Av",
   "c0c0088eed04bdaa": "Behåll versionshanteringsbegäranden i den här miljön.",
   "66767f7dc1521327": "Läs PR",
@@ -6777,16 +6455,7 @@
     "t": "Select",
     "i": 1,
     "d": {
-      "b": {
-        "singular": "En enhet öppen",
-        "other": [
-          {
-            "i": 2,
-            "v": "v"
-          },
-          " enheter öppna"
-        ]
-      },
+      "b": { "singular": "En enhet öppen", "other": [{ "i": 2, "v": "v" }, " enheter öppna"] },
       "t": "s"
     }
   },
@@ -6915,10 +6584,7 @@
     [
       "count",
       "plural",
-      {
-        "one": ["Filtrera ", ["count"], " fil"],
-        "other": ["Filtrera ", ["count"], " filer"]
-      }
+      { "one": ["Filtrera ", ["count"], " fil"], "other": ["Filtrera ", ["count"], " filer"] }
     ]
   ],
   "66f913e97eedb754": "Rensa filter",
@@ -6930,10 +6596,7 @@
     [
       "count",
       "plural",
-      {
-        "one": [["count"], " fil · ", ["size"]],
-        "other": [["count"], " filer · ", ["size"]]
-      }
+      { "one": [["count"], " fil · ", ["size"]], "other": [["count"], " filer · ", ["size"]] }
     ]
   ],
   "da7046455e7d4ecb": "Öppnar ZIP...",
@@ -6949,22 +6612,8 @@
   ],
   "1bc76534865951ed": "Öppna den i filvisaren, spara den eller lägg till den i chatten.",
   "98bea7379e80dfb1": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    {
-      "t": "Text",
-      "i": 2,
-      "c": [
-        " ",
-        "av ",
-        {
-          "i": 3,
-          "v": "v"
-        }
-      ]
-    }
+    { "i": 1, "v": "v" },
+    { "t": "Text", "i": 2, "c": [" ", "av ", { "i": 3, "v": "v" }] }
   ],
   "e37a0d0f47315ac9": [
     [
@@ -7032,14 +6681,7 @@
   "79c1175191d93fb9": "Arbetet väntar på en ledig processor större delen av tiden, så agenter och byggen går långsamt.",
   "a6932d527b6e3772": "Arbetet väntar på läsningar och skrivningar till disken större delen av tiden, så agenterna går långsamt.",
   "3bcac46e6636e88c": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " kärna"],
-        "other": [["count"], " kärnor"]
-      }
-    ]
+    ["count", "plural", { "one": [["count"], " kärna"], "other": [["count"], " kärnor"] }]
   ],
   "b83a9ffc0a675075": "Markerad som klar",
   "0644229de0bdfe32": "Snoozad",
@@ -7058,20 +6700,14 @@
     [
       "count",
       "plural",
-      {
-        "one": ["Snoozade ", ["count"], " tråd"],
-        "other": ["Snoozade ", ["count"], " trådar"]
-      }
+      { "one": ["Snoozade ", ["count"], " tråd"], "other": ["Snoozade ", ["count"], " trådar"] }
     ]
   ],
   "30592e2c1fb19357": [
     [
       "count",
       "plural",
-      {
-        "one": ["Lossade ", ["count"], " tråd"],
-        "other": ["Lossade ", ["count"], " trådar"]
-      }
+      { "one": ["Lossade ", ["count"], " tråd"], "other": ["Lossade ", ["count"], " trådar"] }
     ]
   ],
   "c9d86f68f5e2e61f": "Ångra",
@@ -7259,10 +6895,7 @@
     [
       "count",
       "plural",
-      {
-        "one": ["Ta bort ", ["count"], " tråd?"],
-        "other": ["Ta bort ", ["count"], " trådar?"]
-      }
+      { "one": ["Ta bort ", ["count"], " tråd?"], "other": ["Ta bort ", ["count"], " trådar?"] }
     ]
   ],
   "46d17a7af9b7dd41": [
@@ -7353,14 +6986,7 @@
   "1f98096d0fadb260": ["av ", ["author"]],
   "fcaa80e9ecc2d988": "okänd författare",
   "0d98ad687ea383e8": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " kommentar"],
-        "other": [["count"], " kommentarer"]
-      }
-    ]
+    ["count", "plural", { "one": [["count"], " kommentar"], "other": [["count"], " kommentarer"] }]
   ],
   "49e9fd60a80f16b4": ["Ärendestatus, ", ["state"]],
   "10970e64555d9978": "Ärendestatus",
@@ -7396,26 +7022,8 @@
   ],
   "3a02a2fef4bc8115": "Aktivitet",
   "ba3fa151a0d1cbad": "Läs in äldre kommentarer",
-  "dd9fcfe87ea82d44": [
-    "Stängdes för",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " ",
-    "sedan"
-  ],
-  "a2660cb34c30e67d": [
-    "Öppnades för",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " ",
-    "sedan"
-  ],
+  "dd9fcfe87ea82d44": ["Stängdes för", " ", { "i": 1, "v": "v" }, " ", "sedan"],
+  "a2660cb34c30e67d": ["Öppnades för", " ", { "i": 1, "v": "v" }, " ", "sedan"],
   "115e0df4e8da2704": "Tilldelade",
   "7dd58ad67a6de5ba": "ingen",
   "325276a3fe4e9d12": "Länkade pull requests",
@@ -7594,14 +7202,7 @@
     ]
   ],
   "3ce1cc488235b668": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " dold"],
-        "other": [["count"], " dolda"]
-      }
-    ]
+    ["count", "plural", { "one": [["count"], " dold"], "other": [["count"], " dolda"] }]
   ],
   "b8a8a3eef202d4c7": "Äldsta",
   "3446540566683f55": "Nämn en användare",
@@ -7619,28 +7220,12 @@
   "42b633fa314d2bfd": "Fortsätt tråden",
   "d475e4e108c9d838": [
     "Arbeta med ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "ändringsbegäran",
-        "mr": "MR",
-        "other": "PR"
-      }
-    ]
+    ["term", "select", { "cr": "ändringsbegäran", "mr": "MR", "other": "PR" }]
   ],
   "3b536c36933ef841": ["Skicka granskning · ", ["count"]],
   "846ad05aa40f57bc": [
     "Agentåtgärder för ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "ändringsbegäran",
-        "mr": "MR",
-        "other": "PR"
-      }
-    ]
+    ["term", "select", { "cr": "ändringsbegäran", "mr": "MR", "other": "PR" }]
   ],
   "d771ac9f7be68c82": "AI-hjälpare",
   "0ad6e26fba455611": "Ändrade filer",
@@ -7663,23 +7248,13 @@
   "eebba08e4433c901": "Lägg till granskningskommentar",
   "b64f938e8214f6f9": "Kopiera rad",
   "8fa4930dcd63cbe2": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " test dolt"],
-        "other": [["count"], " tester dolda"]
-      }
-    ]
+    ["count", "plural", { "one": [["count"], " test dolt"], "other": [["count"], " tester dolda"] }]
   ],
   "8b2ce8900d073683": [
     [
       "count",
       "plural",
-      {
-        "one": [["count"], " visad dold"],
-        "other": [["count"], " visade dolda"]
-      }
+      { "one": [["count"], " visad dold"], "other": [["count"], " visade dolda"] }
     ]
   ],
   "97a2c67c2d848980": "Läs in ändringarna igen",
@@ -7695,11 +7270,7 @@
     [
       "term",
       "select",
-      {
-        "cr": "ändringsbegäran",
-        "mr": "merge requesten",
-        "other": "pull requesten"
-      }
+      { "cr": "ändringsbegäran", "mr": "merge requesten", "other": "pull requesten" }
     ],
     " hos leverantören för att se ändringarna."
   ],
@@ -7729,11 +7300,7 @@
     [
       "term",
       "select",
-      {
-        "cr": "ändringsbegäran",
-        "mr": "merge requesten",
-        "other": "pull requesten"
-      }
+      { "cr": "ändringsbegäran", "mr": "merge requesten", "other": "pull requesten" }
     ],
     "."
   ],
@@ -7741,27 +7308,11 @@
   "5c9d185d1bf7a872": "Redigera kommentar",
   "65532f45ab2a7a6f": [
     "Titel för ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "ändringsbegäran",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ]
+    ["term", "select", { "cr": "ändringsbegäran", "mr": "merge request", "other": "pull request" }]
   ],
   "cc01216ec16e1229": [
     "Beskrivning av ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "ändringsbegäran",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ]
+    ["term", "select", { "cr": "ändringsbegäran", "mr": "merge request", "other": "pull request" }]
   ],
   "4b2a03ff6edb3323": "Kommentar",
   "4858b862265a5ccc": "Titel",
@@ -7774,10 +7325,7 @@
     [
       "deletions",
       "plural",
-      {
-        "one": [["deletions"], " borttagning"],
-        "other": [["deletions"], " borttagningar"]
-      }
+      { "one": [["deletions"], " borttagning"], "other": [["deletions"], " borttagningar"] }
     ],
     ", visad"
   ],
@@ -7790,10 +7338,7 @@
     [
       "deletions",
       "plural",
-      {
-        "one": [["deletions"], " borttagning"],
-        "other": [["deletions"], " borttagningar"]
-      }
+      { "one": [["deletions"], " borttagning"], "other": [["deletions"], " borttagningar"] }
     ]
   ],
   "c06689520944338f": "Granska filer",
@@ -7813,50 +7358,28 @@
     [
       "count",
       "plural",
-      {
-        "one": [["count"], " synlig fil"],
-        "other": [["count"], " synliga filer"]
-      }
+      { "one": [["count"], " synlig fil"], "other": [["count"], " synliga filer"] }
     ]
   ],
   "1fa5848811dcc79d": [
     [
       "count",
       "plural",
-      {
-        "one": [["count"], " visad fil dold"],
-        "other": [["count"], " visade filer dolda"]
-      }
+      { "one": [["count"], " visad fil dold"], "other": [["count"], " visade filer dolda"] }
     ]
   ],
   "a23040dd4c83ab42": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " visad"],
-        "other": [["count"], " visade"]
-      }
-    ]
+    ["count", "plural", { "one": [["count"], " visad"], "other": [["count"], " visade"] }]
   ],
   "3305c46717f8dac4": [
     [
       "count",
       "plural",
-      {
-        "one": [["count"], " testfil dold"],
-        "other": [["count"], " testfiler dolda"]
-      }
+      { "one": [["count"], " testfil dold"], "other": [["count"], " testfiler dolda"] }
     ]
   ],
   "31de93afb846448c": "Testfiler inkluderade",
-  "00326f5c7cd888bf": [
-    "Namnbytt från ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
+  "00326f5c7cd888bf": ["Namnbytt från ", { "i": 1, "v": "v" }],
   "bfa2f673593efc5c": "Inga textändringar tillgängliga.",
   "e2fb20ffcf133b45": "Ändrade filer",
   "301b6a247f93d3b3": "Sök författare",
@@ -7897,15 +7420,7 @@
   "157fff4c984665e4": "Kontroller misslyckas",
   "0ebc3a7fd7185e43": "Kontroller väntar",
   "26323b7aa6213dd0": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "Ändringsbegäran",
-        "mr": "Merge request",
-        "other": "Pull request"
-      }
-    ],
+    ["term", "select", { "cr": "Ändringsbegäran", "mr": "Merge request", "other": "Pull request" }],
     " ",
     ["number"]
   ],
@@ -7974,11 +7489,7 @@
     [
       "term",
       "select",
-      {
-        "cr": "Ändringsbegäran",
-        "mr": "Merge requesten",
-        "other": "Pull requesten"
-      }
+      { "cr": "Ändringsbegäran", "mr": "Merge requesten", "other": "Pull requesten" }
     ],
     " har ändrats. Uppdatera innan du mergar."
   ],
@@ -7998,11 +7509,7 @@
     [
       "term",
       "select",
-      {
-        "cr": "ändringsbegäran",
-        "mr": "merge requesten",
-        "other": "pull requesten"
-      }
+      { "cr": "ändringsbegäran", "mr": "merge requesten", "other": "pull requesten" }
     ],
     "?"
   ],
@@ -8071,11 +7578,7 @@
     [
       "term",
       "select",
-      {
-        "cr": "ändringsbegäran",
-        "mr": "merge requesten",
-        "other": "pull requesten"
-      }
+      { "cr": "ändringsbegäran", "mr": "merge requesten", "other": "pull requesten" }
     ],
     "."
   ],
@@ -8116,11 +7619,7 @@
     [
       "term",
       "select",
-      {
-        "cr": "ändringsbegäran",
-        "mr": "merge requesten",
-        "other": "pull requesten"
-      }
+      { "cr": "ändringsbegäran", "mr": "merge requesten", "other": "pull requesten" }
     ]
   ],
   "4349281c5fbbf97e": "Kunde inte spara reaktionen",
@@ -8156,11 +7655,7 @@
     [
       "term",
       "select",
-      {
-        "cr": "ändringsbegäran",
-        "mr": "merge requesten",
-        "other": "pull requesten"
-      }
+      { "cr": "ändringsbegäran", "mr": "merge requesten", "other": "pull requesten" }
     ],
     ". Dina utkast sparas här."
   ],
@@ -8180,15 +7675,7 @@
   "05753ca3b1acbbab": "Stäng begär granskning",
   "6a3d338a50a81918": [
     "Att begära granskningar kräver skrivåtkomst och en öppen ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "ändringsbegäran",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
+    ["term", "select", { "cr": "ändringsbegäran", "mr": "merge request", "other": "pull request" }],
     "."
   ],
   "c9fe2820f84e609f": ["Ta bort granskningsbegäran från teamet ", ["login"]],
@@ -8205,11 +7692,7 @@
     [
       "term",
       "select",
-      {
-        "cr": "ändringsbegäran",
-        "mr": "merge requesten",
-        "other": "pull requesten"
-      }
+      { "cr": "ändringsbegäran", "mr": "merge requesten", "other": "pull requesten" }
     ],
     "."
   ],
@@ -8231,15 +7714,7 @@
   ],
   "5cd79b8d0ea64179": [
     "Åtgärder för ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "ändringsbegäran",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ]
+    ["term", "select", { "cr": "ändringsbegäran", "mr": "merge request", "other": "pull request" }]
   ],
   "9cafaac53d033b63": "Tillåt ändringar från underhållare",
   "78b926809086135f": "Tar bort…",
@@ -8248,16 +7723,7 @@
   "d87f14c8d9a1e099": "Översikt",
   "1fbb9b3b758e0d32": "Guide",
   "129a5cce3c991555": "Ingen aktivitet matchar de här filtren.",
-  "eee7d2e73ea2c1eb": [
-    "Uppdaterad för",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " ",
-    "sedan"
-  ],
+  "eee7d2e73ea2c1eb": ["Uppdaterad för", " ", { "i": 1, "v": "v" }, " ", "sedan"],
   "33bc2aeaf6694cf8": "Stack",
   "2d73953823ca7484": [["position"], " av ", ["total"]],
   "b53051b56dba06cd": ["Stack, ", ["position"], " av ", ["total"]],
@@ -8265,49 +7731,22 @@
   "2966a0d97a92dcbe": "Aktuell",
   "10dd46df0a211c98": [
     "Bas: ",
-    {
-      "i": 1,
-      "v": "v"
-    },
+    { "i": 1, "v": "v" },
     ". Öppna ett lager för att granska det eller merga stacken till och med det lagret."
   ],
   "851c8209ec0023a3": [
     "Status för ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "ändringsbegäran",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
+    ["term", "select", { "cr": "ändringsbegäran", "mr": "merge request", "other": "pull request" }],
     ", ",
     ["status"]
   ],
   "c1cd09e3403de64f": [
     "Status för ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "ändringsbegäran",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ]
+    ["term", "select", { "cr": "ändringsbegäran", "mr": "merge request", "other": "pull request" }]
   ],
   "3fe3ed10f2e15d49": [
     "Öppna en ny ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "ändringsbegäran",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
+    ["term", "select", { "cr": "ändringsbegäran", "mr": "merge request", "other": "pull request" }],
     " som återställer de här ändringarna?"
   ],
   "e6b6d7c2d3ae4edf": ["Kontroller, ", ["summary"]],
@@ -8328,11 +7767,7 @@
     [
       "term",
       "select",
-      {
-        "cr": "ändringsbegäran",
-        "mr": "merge requesten",
-        "other": "pull requesten"
-      }
+      { "cr": "ändringsbegäran", "mr": "merge requesten", "other": "pull requesten" }
     ],
     " körs? Granska ändringarna i arbetsflödena först."
   ],
@@ -8340,15 +7775,7 @@
   "d1bc613329880d96": ["Gren, ", ["summary"]],
   "1b609c308e4c1f1d": [
     "Uppdatera med ",
-    [
-      "method",
-      "select",
-      {
-        "merge": "merge",
-        "other": [["method"]],
-        "rebase": "rebase"
-      }
-    ]
+    ["method", "select", { "merge": "merge", "other": [["method"]], "rebase": "rebase" }]
   ],
   "1181fa7e29e65192": "Okänd granskare",
   "935cb589bd5676b6": "Godkänd före den senaste committen",
@@ -8365,64 +7792,20 @@
   "2ea75752b27ee653": ["Öppna olöst diskussion i ", ["path"]],
   "61f42539358d6835": ["Visa commit ", ["sha"], ", ", ["headline"]],
   "928d3424675dfce4": [
-    {
-      "t": "Text",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    {
-      "t": "Text",
-      "i": 3,
-      "c": " godkände"
-    }
+    { "t": "Text", "i": 1, "c": { "i": 2, "v": "v" } },
+    { "t": "Text", "i": 3, "c": " godkände" }
   ],
   "e22ef57cbb035e7f": [
-    {
-      "t": "Text",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    {
-      "t": "Text",
-      "i": 3,
-      "c": " begärde ändringar"
-    }
+    { "t": "Text", "i": 1, "c": { "i": 2, "v": "v" } },
+    { "t": "Text", "i": 3, "c": " begärde ändringar" }
   ],
   "d8c589a7b99420a2": [
-    {
-      "t": "Text",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    {
-      "t": "Text",
-      "i": 3,
-      "c": " kommenterade"
-    }
+    { "t": "Text", "i": 1, "c": { "i": 2, "v": "v" } },
+    { "t": "Text", "i": 3, "c": " kommenterade" }
   ],
   "e8209ed8444d2a47": [
-    {
-      "t": "Text",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    {
-      "t": "Text",
-      "i": 3,
-      "c": " startade en diskussion"
-    }
+    { "t": "Text", "i": 1, "c": { "i": 2, "v": "v" } },
+    { "t": "Text", "i": 3, "c": " startade en diskussion" }
   ],
   "29f0824614831f53": "Översikt",
   "62c3b9089374dccf": "Mer aktivitet finns hos leverantören.",
@@ -8447,15 +7830,7 @@
   "f540512317e4ec1a": "Lägg till commits som de är. Kräver att grenen innehåller basen.",
   "9819662b315e6504": [
     "Merga ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "ändringsbegäran",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ]
+    ["term", "select", { "cr": "ändringsbegäran", "mr": "merge request", "other": "pull request" }]
   ],
   "46662d828180d1bc": "Markera som redo för granskning",
   "5a5b5cef22274c05": "Konvertera till utkast",
@@ -8464,38 +7839,18 @@
     [
       "term",
       "select",
-      {
-        "cr": "ändringsbegäran",
-        "mr": "merge requesten",
-        "other": "pull requesten"
-      }
+      { "cr": "ändringsbegäran", "mr": "merge requesten", "other": "pull requesten" }
     ]
   ],
   "36077fe718aa5cf5": [
     "Öppna ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "ändringsbegäran",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
+    ["term", "select", { "cr": "ändringsbegäran", "mr": "merge request", "other": "pull request" }],
     " igen"
   ],
   "1e849a5eb5bbdb8f": "Uppdatera gren",
   "b2e735d5d514823d": [
     "Skapa revert-",
-    [
-      "term",
-      "select",
-      {
-        "cr": "ändringsbegäran",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ]
+    ["term", "select", { "cr": "ändringsbegäran", "mr": "merge request", "other": "pull request" }]
   ],
   "24894c6827082fb9": "Ta bort gren",
   "9437e95c405d5f5b": [
@@ -8503,11 +7858,7 @@
     [
       "term",
       "select",
-      {
-        "cr": "ändringsbegäran",
-        "mr": "merge requesten",
-        "other": "pull requesten"
-      }
+      { "cr": "ändringsbegäran", "mr": "merge requesten", "other": "pull requesten" }
     ],
     " har mergats."
   ],
@@ -8516,11 +7867,7 @@
     [
       "term",
       "select",
-      {
-        "cr": "ändringsbegäran",
-        "mr": "merge requesten",
-        "other": "pull requesten"
-      }
+      { "cr": "ändringsbegäran", "mr": "merge requesten", "other": "pull requesten" }
     ],
     " igen innan du mergar."
   ],
@@ -8531,11 +7878,7 @@
     [
       "term",
       "select",
-      {
-        "cr": "ändringsbegäran",
-        "mr": "merge requesten",
-        "other": "pull requesten"
-      }
+      { "cr": "ändringsbegäran", "mr": "merge requesten", "other": "pull requesten" }
     ],
     "."
   ],
@@ -8550,29 +7893,13 @@
   "353cf4b9aaab5043": "Ställ en fråga",
   "fff08167428f5fd4": [
     "Förklara den här ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "ändringsbegäran",
-        "mr": "MR:en",
-        "other": "PR:en"
-      }
-    ]
+    ["term", "select", { "cr": "ändringsbegäran", "mr": "MR:en", "other": "PR:en" }]
   ],
   "5bf0e73a149fca8c": "Åtgärda feedback",
   "ea920c951eb5d3d8": "Lös konflikter",
   "219dc1b1762b8f07": [
     "Bevaka ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "ändringsbegäran",
-        "mr": "MR",
-        "other": "PR"
-      }
-    ]
+    ["term", "select", { "cr": "ändringsbegäran", "mr": "MR", "other": "PR" }]
   ],
   "d640091c26cf252c": "Video",
   "a79c4de5be78c27b": ["Gammal rad ", ["line"]],
@@ -8593,11 +7920,7 @@
     [
       "term",
       "select",
-      {
-        "cr": "ändringsbegäran",
-        "mr": "merge requesten",
-        "other": "pull requesten"
-      }
+      { "cr": "ändringsbegäran", "mr": "merge requesten", "other": "pull requesten" }
     ],
     " hos leverantören för att se alla ändringar."
   ],
@@ -8619,10 +7942,7 @@
     [
       "deletions",
       "plural",
-      {
-        "one": [["deletions"], " borttagning"],
-        "other": [["deletions"], " borttagningar"]
-      }
+      { "one": [["deletions"], " borttagning"], "other": [["deletions"], " borttagningar"] }
     ]
   ],
   "a9db3324e786f4a0": "Öppna",
@@ -8663,11 +7983,7 @@
     [
       "term",
       "select",
-      {
-        "cr": "ändringsbegäran",
-        "mr": "merge requesten",
-        "other": "pull requesten"
-      }
+      { "cr": "ändringsbegäran", "mr": "merge requesten", "other": "pull requesten" }
     ],
     " finns inte längre i stacken. Uppdatera den."
   ],
@@ -8676,11 +7992,7 @@
     [
       "term",
       "select",
-      {
-        "cr": "ändringsbegäran",
-        "mr": "merge requesten",
-        "other": "pull requesten"
-      }
+      { "cr": "ändringsbegäran", "mr": "merge requesten", "other": "pull requesten" }
     ],
     "."
   ],
@@ -8711,10 +8023,7 @@
     [
       "count",
       "plural",
-      {
-        "one": [["count"], " kontroll misslyckas"],
-        "other": [["count"], " kontroller misslyckas"]
-      }
+      { "one": [["count"], " kontroll misslyckas"], "other": [["count"], " kontroller misslyckas"] }
     ]
   ],
   "574f50e3062ab501": "Kontroller behöver åtgärdas",
@@ -8722,77 +8031,36 @@
     [
       "count",
       "plural",
-      {
-        "one": [["count"], " väntar på åtgärd"],
-        "other": [["count"], " väntar på åtgärd"]
-      }
+      { "one": [["count"], " väntar på åtgärd"], "other": [["count"], " väntar på åtgärd"] }
     ]
   ],
   "8802e6b9ae8df7b9": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " väntande"],
-        "other": [["count"], " väntande"]
-      }
-    ]
+    ["count", "plural", { "one": [["count"], " väntande"], "other": [["count"], " väntande"] }]
   ],
   "653692a820450798": [["passed"], " av ", ["total"], " godkända"],
   "6ec90227c1607200": "Alla kontroller godkända",
   "31d72dc8c4834ab1": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " slutförd"],
-        "other": [["count"], " slutförda"]
-      }
-    ]
+    ["count", "plural", { "one": [["count"], " slutförd"], "other": [["count"], " slutförda"] }]
   ],
   "2e27dde274c005b2": "Inga kontroller rapporterade",
   "473ee737e88958f1": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " granskare"],
-        "other": [["count"], " granskare"]
-      }
-    ]
+    ["count", "plural", { "one": [["count"], " granskare"], "other": [["count"], " granskare"] }]
   ],
   "592f0ea558125300": ["Godkänd av ", ["login"]],
   "02ecdb6724c5e839": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " godkänd"],
-        "other": [["count"], " godkända"]
-      }
-    ]
+    ["count", "plural", { "one": [["count"], " godkänd"], "other": [["count"], " godkända"] }]
   ],
   "0def1e03352c60d3": [
     [
       "count",
       "plural",
-      {
-        "one": [["count"], " kommenterade"],
-        "other": [["count"], " kommenterade"]
-      }
+      { "one": [["count"], " kommenterade"], "other": [["count"], " kommenterade"] }
     ]
   ],
   "331f996f662b518c": "Väntar på granskning",
   "012ee99f555bf037": "Begär en granskning",
   "f70dd18f2a580564": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " begärd"],
-        "other": [["count"], " begärda"]
-      }
-    ]
+    ["count", "plural", { "one": [["count"], " begärd"], "other": [["count"], " begärda"] }]
   ],
   "4bd5e84ea39b7c8b": "Ingen tilldelad",
   "184c8e3ca6fa77ec": ["efter ", ["branch"]],
@@ -8800,10 +8068,7 @@
     [
       "count",
       "plural",
-      {
-        "one": [["count"], " efter ", ["branch"]],
-        "other": [["count"], " efter ", ["branch"]]
-      }
+      { "one": [["count"], " efter ", ["branch"]], "other": [["count"], " efter ", ["branch"]] }
     ]
   ],
   "da7dbb06eb0521bc": "Uppdaterad",
@@ -8813,11 +8078,7 @@
     [
       "term",
       "select",
-      {
-        "cr": "ändringsbegäran",
-        "mr": "merge requesten",
-        "other": "pull requesten"
-      }
+      { "cr": "ändringsbegäran", "mr": "merge requesten", "other": "pull requesten" }
     ]
   ],
   "edd6820519bda7a3": ["Stänga denna ", ["singular"], " utan att merga ändringarna?"],
@@ -8837,10 +8098,7 @@
     [
       "count",
       "plural",
-      {
-        "one": [["count"], " tråduppdatering"],
-        "other": [["count"], " tråduppdateringar"]
-      }
+      { "one": [["count"], " tråduppdatering"], "other": [["count"], " tråduppdateringar"] }
     ]
   ],
   "492e983fffbd2d95": "Trådaviseringar",
@@ -8862,10 +8120,7 @@
     [
       "count",
       "plural",
-      {
-        "one": [["count"], " rad markerad"],
-        "other": [["count"], " rader markerade"]
-      }
+      { "one": [["count"], " rad markerad"], "other": [["count"], " rader markerade"] }
     ]
   ],
   "875071cd22e01c61": "Kunde inte klistra in bilden",
@@ -8896,14 +8151,7 @@
   "3431477a42a1792e": "Diffen är tom.",
   "ea27dee4af84c962": "Ofullständig diff",
   "c3ceec490d628d41": "Granskningen är inte tillgänglig",
-  "e2688849f060f4c9": [
-    "Den här omgångens ändringar i ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " kan inte listas."
-  ],
+  "e2688849f060f4c9": ["Den här omgångens ändringar i ", { "i": 1, "v": "v" }, " kan inte listas."],
   "f9e124abc0696b12": "Den inbyggda diff-vyn är inte tillgänglig. Visar den råa patchen.",
   "eaddaf7b04ab7acf": "Diffen är för stor för att visas i sin helhet.",
   "1adacc19d5be9bbf": "Formatet stöds inte. Diffens innehåll är inte tillgängligt.",
@@ -8924,10 +8172,7 @@
     [
       "count",
       "plural",
-      {
-        "one": [["count"], " fil ändrad"],
-        "other": [["count"], " filer ändrade"]
-      }
+      { "one": [["count"], " fil ändrad"], "other": [["count"], " filer ändrade"] }
     ]
   ],
   "bd8ff8a574e0730c": "Basgrenen är inte tillgänglig",
@@ -8945,14 +8190,7 @@
   "c935146ed628e321": "Den här förhandsvisningen överskrider storleksgränsen. Ändringarna som visas är ofullständiga.",
   "2f88c222a37f8bb1": "Tryck på en annan rad för att välja ett intervall",
   "96d0a9d0e6ec43e4": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " rad"],
-        "other": [["count"], " rader"]
-      }
-    ]
+    ["count", "plural", { "one": [["count"], " rad"], "other": [["count"], " rader"] }]
   ],
   "1a81ba3d88b688b6": "Välj intervallets slut",
   "c48d0a86cc82958b": "Filförhandsvisningen överskrider storleksgränsen. Antalen inkluderar alla ändringar.",
@@ -9197,13 +8435,7 @@
   "028bf979f151d2a6": ["Uppdatera ", ["provider"]],
   "765b349b61bb515d": "Miljön är inte längre sparad på den här enheten.",
   "7489306a36fff015": "Anslut miljön för att hantera den.",
-  "8b48abfdcbafa969": [
-    "Hanteras av ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
+  "8b48abfdcbafa969": ["Hanteras av ", { "i": 1, "v": "v" }],
   "d3284a7eb4a66f1b": "Uppdatera leverantören på miljöns dator.",
   "0dba4d3b48f689c8": "Köa",
   "956651298f452ba0": "Ditt meddelande väntar och körs när den aktuella omgången är klar.",
@@ -9219,10 +8451,7 @@
   "009cca2f3dd7fb4d": "Chatt",
   "c44d11fba59128ae": [
     "Tryck länge på skicka-knappen för att använda det andra alternativet för ett enskilt meddelande. Med ett fysiskt tangentbord håller du ned ",
-    {
-      "i": 1,
-      "v": "v"
-    },
+    { "i": 1, "v": "v" },
     " när du skickar."
   ],
   "50ae0e89d9005c59": [
@@ -9325,10 +8554,7 @@
     [
       "count",
       "plural",
-      {
-        "one": [["count"], " utcheckning"],
-        "other": [["count"], " utcheckningar"]
-      }
+      { "one": [["count"], " utcheckning"], "other": [["count"], " utcheckningar"] }
     ]
   ],
   "8ba15fd303692673": "Spara projektnamn",
@@ -9426,14 +8652,7 @@
   "229961ee1c32a532": "Begränsade behörigheter",
   "8f39cc482f66da12": "Inga konton att ansluta",
   "91763d36f1754591": "Lägg till en leverantör i Inställningar → Leverantörer på webben eller skrivbordet.",
-  "4072ed310308636f": [
-    "Ange koden ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " på inloggningssidan."
-  ],
+  "4072ed310308636f": ["Ange koden ", { "i": 1, "v": "v" }, " på inloggningssidan."],
   "e7328c4b12b9be0e": "Om webbläsaren inte kan öppna den sista sidan klistrar du in dess fullständiga adress nedan.",
   "776b57ff6b80a04d": "Sök i inställningar",
   "b35682794f0edef1": "Anslutningar",
@@ -9529,13 +8748,7 @@
   "b751a2090c6d9411": "Körs före varje schemalagd körning. Agenten startar bara om skriptet avslutas med 0.",
   "831c6136a8c83755": "Tiden använder miljöns tidszon, som kan skilja sig från telefonens.",
   "adae883fd7189da7": "Läser in uppgifter…",
-  "3c2bc9e956ca3e16": [
-    "Senaste körningen misslyckades: ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
+  "3c2bc9e956ca3e16": ["Senaste körningen misslyckades: ", { "i": 1, "v": "v" }],
   "ad3fe30b154b130f": "Trådar",
   "e6535d88f90039cc": "Ärv",
   "fcb18a83e2b5e855": "Använd repots supaterm.json, eller initiera rekursivt.",
@@ -9606,10 +8819,7 @@
   "3c65f5fcf5915911": "Blandat",
   "373a91e6afc23b7b": [
     "Vissa inställningar hanteras av ",
-    {
-      "i": 1,
-      "v": "v"
-    },
+    { "i": 1, "v": "v" },
     " och kan inte ändras här."
   ],
   "982f001ae8ae0e6c": "Lägg till dynamiska arbetsflöden i mobilappen",
@@ -9645,10 +8855,7 @@
   "53a5d4ef64195bf9": [["environment"], " har inga modeller att lista."],
   "dc16fc958b82f0b8": [
     "Den här anslutningen kan inte ändra inställningar på ",
-    {
-      "i": 1,
-      "v": "v"
-    },
+    { "i": 1, "v": "v" },
     "."
   ],
   "808b3a9d2407bcf3": "Trådbunden",
@@ -9750,25 +8957,12 @@
     ["environment"]
   ],
   "9a31254219130c6a": [
-    {
-      "i": 1,
-      "v": "v"
-    },
+    { "i": 1, "v": "v" },
     " ",
-    {
-      "t": "Text",
-      "i": 2,
-      "c": {
-        "i": 3,
-        "v": "v"
-      }
-    },
+    { "t": "Text", "i": 2, "c": { "i": 3, "v": "v" } },
     " ",
     "(",
-    {
-      "i": 4,
-      "v": "v"
-    },
+    { "i": 4, "v": "v" },
     " % fel)"
   ],
   "1fb72ef67210fc7b": "Ange ett namn för kontot.",
@@ -9778,37 +8972,20 @@
   "8ff45796457632f4": ["Tråd ", ["id"]],
   "652b56316179c8ac": "Varje vecka",
   "dfa48ee9d2d04b19": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " vecka"],
-        "other": [["count"], " veckor"]
-      }
-    ]
+    ["count", "plural", { "one": [["count"], " vecka"], "other": [["count"], " veckor"] }]
   ],
   "ea11cc4b2e5853c4": "Varje timme",
   "21edb7ff285440e2": "Varje minut",
   "4fbc8aa06f231e12": "Varje sekund",
   "b08d76138a9ffcfe": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " sekund"],
-        "other": [["count"], " sekunder"]
-      }
-    ]
+    ["count", "plural", { "one": [["count"], " sekund"], "other": [["count"], " sekunder"] }]
   ],
   "a45ee8d7ba49d17f": "Varje millisekund",
   "263da94148db8693": [
     [
       "count",
       "plural",
-      {
-        "one": [["count"], " millisekund"],
-        "other": [["count"], " millisekunder"]
-      }
+      { "one": [["count"], " millisekund"], "other": [["count"], " millisekunder"] }
     ]
   ],
   "d0711f8d3fc5ae83": ["Var ", ["duration"]],
@@ -10112,13 +9289,7 @@
   "5c0eb4217bb673bd": "Använder ChatGPT-abonnemang",
   "6df4c22a9ae17336": "Hantera användning",
   "a78c8455ab1af621": "Det gick inte att skicka godkännandebeslutet.",
-  "9230d94c079eb365": [
-    "Godkännande från ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
+  "9230d94c079eb365": ["Godkännande från ", { "i": 1, "v": "v" }],
   "43c5fbd02c6f330a": "Visa mindre",
   "918cd5477d0c0e9b": "Visa hela meddelandet",
   "56ef974c72b05473": "Ta foto",
@@ -10162,13 +9333,7 @@
   "bfb9a8421ee70d25": ["Välj miljö, ", ["label"], ", ansluten"],
   "b2368118f0a108d8": ["Miljö, ", ["label"], ", offline"],
   "3ad6b7b92a31c247": ["Miljö, ", ["label"], ", ansluten"],
-  "df5fdc7a4d8c2be3": [
-    "på ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
+  "df5fdc7a4d8c2be3": ["på ", { "i": 1, "v": "v" }],
   "36dae310b3c1b364": "Tillgängligt efter det första meddelandet",
   "cd33167e7c49cac0": "Åtgärden kräver en sparad tråd.",
   "bd011a70a5d3a000": "Kunde inte pulla",
@@ -10221,27 +9386,18 @@
   "03ce9bea5f88ddbd": "Appen kan inte bekräfta att det är en av dina datorer. Parkopplingskoden du klistrar in skickas dit.",
   "890d9af4a3637219": [
     "Den här appen har ingen adress till ",
-    {
-      "i": 1,
-      "v": "v"
-    },
+    { "i": 1, "v": "v" },
     " som en annan dator kan nå. Ange dess https- eller Tailscale-adress."
   ],
   "191665acbbfd61d4": [
     "Den här miljön är redan länkad till ",
-    {
-      "i": 1,
-      "v": "v"
-    },
+    { "i": 1, "v": "v" },
     ". Agenten kan använda den länken som den är. För att ändra dess åtkomst glömmer du den i Inställningar → Miljöer och länkar igen."
   ],
   "e8235ebb43ad7228": "Skapa en länk på en dator: Inställningar → Delning och åtkomst → Auktoriserade klienter → Skapa länk, och klistra sedan in koden här.",
   "328711cef53afae8": [
     "Skapa en länk på ",
-    {
-      "i": 1,
-      "v": "v"
-    },
+    { "i": 1, "v": "v" },
     ": Inställningar → Delning och åtkomst → Auktoriserade klienter → Skapa länk och klistra sedan in dess kod här."
   ],
   "f4df93b2da86737f": "En agent här får aldrig mer där än sitt eget läge här heller. Trådar den startar där kan inte ändra den miljöns egna trådar, projekt eller inställningar.",
@@ -10301,50 +9457,17 @@
   "da213f610a6cea88": "Skicka",
   "5ff767d17c6249dc": "Visa app",
   "993cd6be4bbfd191": ["Appen ", ["server"]],
-  "e9c0acfbae2d8a4e": [
-    "Appen ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " är öppen i helskärm"
-  ],
-  "dfc9e11501adf0a2": [
-    "Appen ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " stängdes"
-  ],
+  "e9c0acfbae2d8a4e": ["Appen ", { "i": 1, "v": "v" }, " är öppen i helskärm"],
+  "dfc9e11501adf0a2": ["Appen ", { "i": 1, "v": "v" }, " stängdes"],
   "7989f0baf0758d24": [
     "Appen ",
-    {
-      "i": 1,
-      "v": "v"
-    },
+    { "i": 1, "v": "v" },
     " behöver en nyare ",
-    {
-      "i": 2,
-      "v": "v"
-    },
+    { "i": 2, "v": "v" },
     "-server i den här miljön. Uppdatera servern för att använda den."
   ],
-  "d71d9f0421ae5254": [
-    "Appen ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " lämnade sin sida och stoppades"
-  ],
-  "453dc3b2f0e25df0": [
-    "Det gick inte att läsa in appen ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
+  "d71d9f0421ae5254": ["Appen ", { "i": 1, "v": "v" }, " lämnade sin sida och stoppades"],
+  "453dc3b2f0e25df0": ["Det gick inte att läsa in appen ", { "i": 1, "v": "v" }],
   "247271111f0b1553": ["Logga in på ", ["server"]],
   "22061afc7cad5f74": "Adressen till sidan som webbläsaren öppnade",
   "08ace06c89b1257e": "Slutför inloggningen",
@@ -10379,13 +9502,7 @@
   "e2735f656cbb57ce": "Läser in grenar…",
   "4e9df48fc457d476": "Inga matchande grenar",
   "cf7962a96a14d4ef": "Inga grenar tillgängliga",
-  "7428cee66ea1309a": [
-    "Nästa återanslutning kl. ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
+  "7428cee66ea1309a": ["Nästa återanslutning kl. ", { "i": 1, "v": "v" }],
   "bfa67bf6b0dd1bdf": "Byter gren...",
   "2bc2042ad0d9099f": "Den bifogade tråden är inte tillgänglig",
   "e0739762afd0b0ff": [
@@ -10423,10 +9540,7 @@
   "94b99087ba8d4d56": "Varje repo utgår från sin egen standardgren",
   "f684dce99bd1181e": [
     "Ditt utkast är sparat på den här enheten. ",
-    {
-      "i": 1,
-      "v": "v"
-    },
+    { "i": 1, "v": "v" },
     " har ingen tillgänglig modell. Installera eller logga in hos en leverantör där för att välja en."
   ],
   "3a3930717d8d73b4": "Ditt utkast är sparat på den här enheten. Anslut till en miljö för att välja dess första modell.",
@@ -10462,14 +9576,7 @@
   "331454758e2521c6": "Lägg till nytt projekt",
   "63c57b7d07576ea9": "Starta utan projekt",
   "57068f635a61dfa4": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " arbetsyta"],
-        "other": [["count"], " arbetsytor"]
-      }
-    ]
+    ["count", "plural", { "one": [["count"], " arbetsyta"], "other": [["count"], " arbetsytor"] }]
   ],
   "7299e21472c048ce": "Inga matchande projekt",
   "d99c1065f27bc4be": "Prova ett annat projektnamn eller en annan sökväg till arbetsytan.",
@@ -10504,14 +9611,7 @@
     ]
   ],
   "a42873ec14e92426": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " fråga"],
-        "other": [["count"], " frågor"]
-      }
-    ]
+    ["count", "plural", { "one": [["count"], " fråga"], "other": [["count"], " frågor"] }]
   ],
   "3e6dabf84db3ba18": "Skicka svar",
   "2e34de0062311a6e": "Skicka svar",
@@ -10541,13 +9641,7 @@
   "870b48c4ace8376f": ["Avbröt kloningen av ", ["name"]],
   "0d56a11efaf66ce6": ["Det gick inte att klona ", ["name"]],
   "088489ac757c123b": "Bekräfta borttagning",
-  "24072b0c95f5549b": [
-    "Klonar ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
+  "24072b0c95f5549b": ["Klonar ", { "i": 1, "v": "v" }],
   "6000c9d9d237a5f1": "Ange en sökväg i arbetsytan",
   "0cd7bc65f49511c7": "Planen sparades i arbetsytan",
   "63dd1b5421a581ed": "Kunde inte spara planen",
@@ -10584,13 +9678,7 @@
   "008b43fbe2d2055d": "Uppgradera",
   "c9d21f23999f77ab": "Gör det här till en fullständig tråd som visas i listor och kan forkas.",
   "a45eb2b93ef43033": "Kunde inte uppgradera sidochatten",
-  "b67cb7aec4254478": [
-    "Sidochatt till ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
+  "b67cb7aec4254478": ["Sidochatt till ", { "i": 1, "v": "v" }],
   "d031ef46332c4088": "Sidochatt till sin huvudtråd",
   "b617f56fd6f24c99": [
     "Fråga om ”",
@@ -10601,14 +9689,7 @@
   "d7dcf0b25c358a36": "Meddelande i sidochatt",
   "41eefa9664feb838": "Ställ en sidofråga",
   "7a101aceb8045610": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " körs"],
-        "other": [["count"], " körs"]
-      }
-    ]
+    ["count", "plural", { "one": [["count"], " körs"], "other": [["count"], " körs"] }]
   ],
   "721cb639ea5ceb9c": "Leverantörshanterad agent. Dess arbete visas i transkriptet.",
   "c7994fc1a287a51f": ["Körs på ", ["label"], ". Anslut till den för att öppna dess tråd."],
@@ -10627,7 +9708,6 @@
   "56a4f42d7088ad75": "Övervakare",
   "51501c6c2d5a471e": "Bakgrundsuppgift",
   "a3a757da09429992": "Bakgrundsarbete",
-  "f23bdd9e60895d3b": ["Öppna subagenten ", ["label"]],
   "f5180693829ae420": ["Dölj utdata från ", ["label"]],
   "2a43c48cf359191c": ["Visa utdata från ", ["label"]],
   "38369af24a10ca6c": "Inga utdata än.",
@@ -10765,11 +9845,7 @@
     [
       "term",
       "select",
-      {
-        "cr": "Ingen öppen ändringsbegäran",
-        "mr": "Ingen öppen MR",
-        "other": "Ingen öppen PR"
-      }
+      { "cr": "Ingen öppen ändringsbegäran", "mr": "Ingen öppen MR", "other": "Ingen öppen PR" }
     ]
   ],
   "e312df138d5ee316": [
@@ -10871,14 +9947,7 @@
   "fc5b2a4b55f5fcc0": ["Ta bort (", ["count"], ")"],
   "52bae2226f9ab016": "Ta bort",
   "8738fbeb3a1cf5db": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " markerad"],
-        "other": [["count"], " markerade"]
-      }
-    ]
+    ["count", "plural", { "one": [["count"], " markerad"], "other": [["count"], " markerade"] }]
   ],
   "80573729671bc914": "Avbryt markering",
   "6f083128b9828423": "Avmarkera alla",
@@ -10904,11 +9973,7 @@
     [
       "term",
       "select",
-      {
-        "cr": "Länka ändringsbegäran",
-        "mr": "Länka merge request",
-        "other": "Länka pull request"
-      }
+      { "cr": "Länka ändringsbegäran", "mr": "Länka merge request", "other": "Länka pull request" }
     ]
   ],
   "660cc8dae49b790d": "Kunde inte skicka köat meddelande",
@@ -10971,14 +10036,7 @@
   "fefa1d0b02f85541": [
     ["provider"],
     ", ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " modell"],
-        "other": [["count"], " modeller"]
-      }
-    ]
+    ["count", "plural", { "one": [["count"], " modell"], "other": [["count"], " modeller"] }]
   ],
   "de533f3b7a625f7b": "Modellen är inte tillgänglig",
   "a7a253c5faa4cd0d": "Konfigurera leverantören på webben eller skrivbordet, eller välj en annan modell.",
@@ -11101,14 +10159,7 @@
   "3d99040e64e890ed": "Visar hela Pi-statusen",
   "ae8b77333f48483d": "Öppnar köade meddelanden för att skicka nu, redigera eller ta bort",
   "a796b45c2e893fdf": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " köad"],
-        "other": [["count"], " köade"]
-      }
-    ]
+    ["count", "plural", { "one": [["count"], " köad"], "other": [["count"], " köade"] }]
   ],
   "17b875b68b15c9d7": "Rulla till slutet",
   "8a4854e7c82b6069": "Visar målbeskrivning och användning",
@@ -11170,24 +10221,14 @@
     [
       "count",
       "plural",
-      {
-        "one": [["count"], " aktiv tråd"],
-        "other": [["count"], " aktiva trådar"]
-      }
+      { "one": [["count"], " aktiv tråd"], "other": [["count"], " aktiva trådar"] }
     ]
   ],
   "0b1eb5be7c387328": "Fäller ihop de aktiva trådarna.",
   "05acec9a1fd483f2": "Fäller ut de aktiva trådarna.",
   "f633934087f0e639": "Fästa",
   "922db6175bbaef23": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " fäst tråd"],
-        "other": [["count"], " fästa trådar"]
-      }
-    ]
+    ["count", "plural", { "one": [["count"], " fäst tråd"], "other": [["count"], " fästa trådar"] }]
   ],
   "fba35dcd2aeebbfe": "Fäller ihop de fästa trådarna.",
   "6aee314692865189": "Fäller ut de fästa trådarna.",
@@ -11196,10 +10237,7 @@
     [
       "count",
       "plural",
-      {
-        "one": [["count"], " arbetande tråd"],
-        "other": [["count"], " arbetande trådar"]
-      }
+      { "one": [["count"], " arbetande tråd"], "other": [["count"], " arbetande trådar"] }
     ]
   ],
   "ef26178bd63b5b75": "Fäller ihop de arbetande trådarna.",
@@ -11209,24 +10247,14 @@
     [
       "count",
       "plural",
-      {
-        "one": [["count"], " snoozad tråd"],
-        "other": [["count"], " snoozade trådar"]
-      }
+      { "one": [["count"], " snoozad tråd"], "other": [["count"], " snoozade trådar"] }
     ]
   ],
   "5ddd049321f44c54": "Fäller ihop de snoozade trådarna.",
   "bae3401c359f4e86": "Fäller ut de snoozade trådarna.",
   "9e17a94466ad8216": "Klara",
   "fcc46b37f286edd6": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " klar tråd"],
-        "other": [["count"], " klara trådar"]
-      }
-    ]
+    ["count", "plural", { "one": [["count"], " klar tråd"], "other": [["count"], " klara trådar"] }]
   ],
   "f92635e5f66b4679": "Fäller ihop de klara trådarna.",
   "680ac51f4eaa97d9": "Fäller ut de klara trådarna.",
@@ -11236,38 +10264,14 @@
   "a4ab7c290e8de524": [
     ["label"],
     ", ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " tråd"],
-        "other": [["count"], " trådar"]
-      }
-    ]
+    ["count", "plural", { "one": [["count"], " tråd"], "other": [["count"], " trådar"] }]
   ],
   "87a30d28cd3e9ce7": ["Fäller ihop trådarna i ", ["label"], "."],
   "fdad9c6ebdb6cafa": ["Fäller ut trådarna i ", ["label"], "."],
   "e383e5fef833243b": "Byt namn på grupp",
   "016a8894ec3445da": "Dela upp gruppen",
   "47cd1f3aafc890ef": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["shown"], " tråd"],
-        "other": [["shown"], " trådar"]
-      }
-    ]
-  ],
-  "079c938b15263152": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["shown"], " tråd med pull request"],
-        "other": [["shown"], " trådar med pull request"]
-      }
-    ]
+    ["count", "plural", { "one": [["shown"], " tråd"], "other": [["shown"], " trådar"] }]
   ],
   "3e9a8eef15d24479": "Visar gruppens trådar.",
   "5de57696f3ecc2e5": "Döljer gruppens trådar.",
@@ -11342,10 +10346,7 @@
     [
       "count",
       "plural",
-      {
-        "one": ["Visa ", ["count"], " till"],
-        "other": ["Visa ", ["count"], " till"]
-      }
+      { "one": ["Visa ", ["count"], " till"], "other": ["Visa ", ["count"], " till"] }
     ]
   ],
   "3c857a9759c68dc6": "Genererar om…",
@@ -11555,13 +10556,7 @@
   "e821adbeb7085e2f": "Senare",
   "f6b7dae49b652100": "Installera nu",
   "6753deea17e91bf5": "Delad användning i ChatGPT",
-  "6548d89073d94bb4": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ". Öppna ChatGPT med kontot du anslöt."
-  ],
+  "6548d89073d94bb4": [{ "i": 1, "v": "v" }, ". Öppna ChatGPT med kontot du anslöt."],
   "00820760aab71c06": "Återställningen tillämpades. Dina fönster har nollställts.",
   "4a026afae5f2ff86": "Inget att återställa just nu.",
   "31f9b9adac633168": "Ingen återställningskredit kvar.",
@@ -11584,10 +10579,7 @@
     [
       "count",
       "plural",
-      {
-        "one": [["formatted"], " session"],
-        "other": [["formatted"], " sessioner"]
-      }
+      { "one": [["formatted"], " session"], "other": [["formatted"], " sessioner"] }
     ]
   ],
   "caba8b8c1ca63a47": [["tokens"], " token"],
@@ -11609,27 +10601,12 @@
   "9028c87074e02483": "Visa kontots e-postadress",
   "fb2fe827fc0ce688": "Inloggad",
   "ef6f24ec951d5f6b": [
-    {
-      "i": 1,
-      "v": "v"
-    },
+    { "i": 1, "v": "v" },
     " kunde inte uppdatera gränserna. Visar de senast kända värdena."
   ],
   "726ece0c7139ce8a": "Kontot rapporterar inte längre gränser i de valda miljöerna.",
-  "e888395725d21116": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "% använt"
-  ],
-  "3ef5c308620f2dd2": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " % kvar"
-  ],
+  "e888395725d21116": [{ "i": 1, "v": "v" }, "% använt"],
+  "3ef5c308620f2dd2": [{ "i": 1, "v": "v" }, " % kvar"],
   "427c46cf712e8cb6": "Återställningskrediter",
   "79846f578813afa9": "Dölj kontoetikett",
   "405bf172f0f71621": "Visa kontoetikett",
@@ -11700,10 +10677,7 @@
   "6ae2efb2b48d3ff6": [
     "Räknas en gång för miljöer som delar en transkriptkatalog:",
     " ",
-    {
-      "i": 1,
-      "v": "v"
-    }
+    { "i": 1, "v": "v" }
   ],
   "d1c32e217a2344a5": "Genomsöker leverantörstranskript…",
   "e530f384a0d19632": "Avbryt diktering",
@@ -11749,32 +10723,15 @@
   "3230b4dad06dff84": "Användning",
   "05b8028688fb47d5": "Återanslut eller be någon med skrivåtkomst att försöka igen.",
   "3fecff5649026a6e": "Att skriva en guide kräver en anslutning och skrivåtkomst.",
-  "d25bb6870d32fe56": [
-    "Startad",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
+  "d25bb6870d32fe56": ["Startad", " ", { "i": 1, "v": "v" }],
   "842ced6f4ffb6e4f": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " stopp"],
-        "other": [["count"], " stopp"]
-      }
-    ]
+    ["count", "plural", { "one": [["count"], " stopp"], "other": [["count"], " stopp"] }]
   ],
   "f75fe39cf2fda5b5": [
     [
       "count",
       "plural",
-      {
-        "one": ["genom ", ["count"], " fil"],
-        "other": ["genom ", ["count"], " filer"]
-      }
+      { "one": ["genom ", ["count"], " fil"], "other": ["genom ", ["count"], " filer"] }
     ]
   ],
   "4c968027a95196eb": "Guidealternativ",
@@ -11868,14 +10825,7 @@
   "640ef61ba6165793": ["Ändra ordning på ", ["item"]],
   "cad1b4daa85f3b10": "Filtrera miljöer och projekt i inställningar",
   "2cc08647bf57a097": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " miljö"],
-        "other": [["count"], " miljöer"]
-      }
-    ]
+    ["count", "plural", { "one": [["count"], " miljö"], "other": [["count"], " miljöer"] }]
   ],
   "02696cd6db3aca1f": "Alla anslutna miljöer",
   "a5e29a3587e3625c": [["project"], " · Arkiverat"],
@@ -11916,25 +10866,13 @@
   "2e463c1f880b8d56": "Commit-meddelande",
   "9370fdce25dca815": "Lämna tomt för att generera ett meddelande automatiskt.",
   "1effc18e30eeb787": [
-    {
-      "i": 1,
-      "v": "v"
-    },
+    { "i": 1, "v": "v" },
     " av ",
-    {
-      "i": 2,
-      "v": "v"
-    },
+    { "i": 2, "v": "v" },
     " valda · +",
-    {
-      "i": 3,
-      "v": "v"
-    },
+    { "i": 3, "v": "v" },
     " −",
-    {
-      "i": 4,
-      "v": "v"
-    }
+    { "i": 4, "v": "v" }
   ],
   "3cfe94b56a7f1e0a": "Inga ändrade filer att committa.",
   "32fc3d65c651252d": "Bekräfta åtgärd",
@@ -11946,20 +10884,14 @@
     [
       "count",
       "plural",
-      {
-        "one": [["count"], " repo-worktree"],
-        "other": [["count"], " repo-worktrees"]
-      }
+      { "one": [["count"], " repo-worktree"], "other": [["count"], " repo-worktrees"] }
     ]
   ],
   "6a502a32df5c6bd4": [
     [
       "count",
       "plural",
-      {
-        "one": [["count"], " commit före"],
-        "other": [["count"], " commits före"]
-      }
+      { "one": [["count"], " commit före"], "other": [["count"], " commits före"] }
     ]
   ],
   "8cf08120081a2455": [
@@ -11974,12 +10906,7 @@
           [
             "state",
             "select",
-            {
-              "closed": "stängd",
-              "merged": "mergad",
-              "open": "öppen",
-              "other": [["state"]]
-            }
+            { "closed": "stängd", "merged": "mergad", "open": "öppen", "other": [["state"]] }
           ]
         ],
         "mr": [
@@ -11989,12 +10916,7 @@
           [
             "state",
             "select",
-            {
-              "closed": "stängd",
-              "merged": "mergad",
-              "open": "öppen",
-              "other": [["state"]]
-            }
+            { "closed": "stängd", "merged": "mergad", "open": "öppen", "other": [["state"]] }
           ]
         ],
         "other": [
@@ -12004,12 +10926,7 @@
           [
             "state",
             "select",
-            {
-              "closed": "stängd",
-              "merged": "mergad",
-              "open": "öppen",
-              "other": [["state"]]
-            }
+            { "closed": "stängd", "merged": "mergad", "open": "öppen", "other": [["state"]] }
           ]
         ]
       }
@@ -12059,14 +10976,7 @@
   "208c7decf40ae86b": [
     ["branch"],
     " · ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " fil"],
-        "other": [["count"], " filer"]
-      }
-    ],
+    ["count", "plural", { "one": [["count"], " fil"], "other": [["count"], " filer"] }],
     " · +",
     ["insertions"],
     " −",
@@ -12186,5 +11096,98 @@
   "82a7e6d3551f8e04": "Medräknat",
   "56391cb324474b10": "Annan avläsning",
   "7bfe6d72241ff293": "Filter",
-  "df402692553d8fd4": "Övriga utdata"
+  "df402692553d8fd4": "Övriga utdata",
+  "b13dfb8a465528df": [
+    "Förbered kontexten medan agenten arbetar med ",
+    ["providers"],
+    ". För ",
+    ["openCode"],
+    " börjar ändringarna gälla nästa gång Supaterm startar servern. I Codex-tester minskade pauserna från 7–8 sekunder till cirka 20 ms. Codex kräver fjärrkomprimering v2 och tillämpar ändringar nästa tur."
+  ],
+  "5caab9cd43475707": ["Väntar på dig · ", ["kind"]],
+  "ece450a743ee54dc": ["Väntar på dig · ", { "i": 1, "v": "v" }],
+  "3e1325a7c4923f84": "Behöver dig",
+  "94d9357656f20c22": ["Väntar på dig · ", ["tasks"]],
+  "9a471246c0b75e69": "Underagenter",
+  "9aea90dd2673afd1": "Ändra höjd på kommandots utdata",
+  "a97a2bca7216d622": "Öppna godkännande",
+  "820ab9da43259b4a": "Öppna fråga",
+  "5ca008b1629ffacb": ["Pull requests: ", ["count"]],
+  "bbf04c5214fca9bb": "Leverans",
+  "cb6e80b32c4159b4": "Köa",
+  "a49146194dd37d55": "Väntar tills den aktuella omgången är klar och startar sedan en ny omgång.",
+  "db00c929f2ff47c0": "Styr om eller starta",
+  "8f978068b714399f": "Styr om den aktuella omgången när den kan ta emot ny inmatning. Annars fungerar det som ”Köa”, som startar en ny omgång när tråden är inaktiv.",
+  "280f5129804c69ed": [["label"], " (valfritt)"],
+  "025dcc42eb22e58a": "Öppna trådar vid ditt senaste meddelande",
+  "3b2d9ef9d4799c03": "Öppna trådar",
+  "a4b4399b75cd2179": "Visar ditt senaste meddelande överst med svaret under, i stället för att hoppa till slutet.",
+  "d181b3bad4079daa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Skrev ", ["count"], " Supaterm-feedbackrapport"],
+        "other": ["Skrev ", ["count"], " Supaterm-feedbackrapporter"]
+      }
+    ]
+  ],
+  "e7c9da1231bedb7a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Försökte skriva ", ["count"], " Supaterm-feedbackrapport"],
+        "other": ["Försökte skriva ", ["count"], " Supaterm-feedbackrapporter"]
+      }
+    ]
+  ],
+  "99d5c1ebf7b55fa5": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Skrev Supaterm-feedback",
+        "declined": "Avböjde att skriva Supaterm-feedback",
+        "failed": "Kunde inte skriva Supaterm-feedback",
+        "inProgress": "Skriver Supaterm-feedback",
+        "other": "Skriver Supaterm-feedback",
+        "stopped": "Slutade skriva Supaterm-feedback"
+      }
+    ]
+  ],
+  "7691b8f075264bbf": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Sökte bland Supaterm-verktyg ", ["count"], " gång"],
+        "other": ["Sökte bland Supaterm-verktyg ", ["count"], " gånger"]
+      }
+    ]
+  ],
+  "8da6d26f2524bdc3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Försökte söka bland Supaterm-verktyg ", ["count"], " gång"],
+        "other": ["Försökte söka bland Supaterm-verktyg ", ["count"], " gånger"]
+      }
+    ]
+  ],
+  "0bbbf11cb77ddc50": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Sökte bland Supaterm-verktyg",
+        "declined": "Avböjde att söka bland Supaterm-verktyg",
+        "failed": "Kunde inte söka bland Supaterm-verktyg",
+        "inProgress": "Söker bland Supaterm-verktyg",
+        "other": "Söker bland Supaterm-verktyg",
+        "stopped": "Slutade söka bland Supaterm-verktyg"
+      }
+    ]
+  ]
 }

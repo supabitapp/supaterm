@@ -17,6 +17,12 @@ const STATUS_LABEL_BY_STATUS: Partial<
     label: msg({ context: "thread status, waiting for user input" })`Input`,
     className: "text-adaptive-indigo-600-300",
   },
+  action: {
+    label: msg({
+      context: "thread status, the agent waits until the user does something outside the thread",
+    })`Needs you`,
+    className: "text-adaptive-indigo-600-300",
+  },
   working: {
     label: msg({ context: "thread status" })`Working`,
     className: "text-adaptive-sky-600-400",
@@ -37,7 +43,7 @@ const CONNECTION_STATUS_LABEL = {
   offline: msg({ context: "thread status, environment offline" })`Offline`,
 } satisfies Partial<Record<ThreadRowStatus, string | Msg>>;
 
-export function resolveThreadListV2RowStatusLabel(
+export function resolveThreadListRowStatusLabel(
   input: {
     readonly status: ThreadRowStatus;
     readonly isUnread: boolean;

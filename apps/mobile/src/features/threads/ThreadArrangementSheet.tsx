@@ -53,11 +53,11 @@ import {
   type ThreadMoveDestination,
 } from "./threadOrder";
 import {
-  getThreadListV2OrderedSection,
-  THREAD_LIST_V2_DONE_INITIAL_COUNT,
-  THREAD_LIST_V2_DONE_PAGE_COUNT,
+  getThreadListOrderedSection,
+  THREAD_LIST_DONE_INITIAL_COUNT,
+  THREAD_LIST_DONE_PAGE_COUNT,
   threadListInboxReturns,
-} from "./threadListV2";
+} from "./threadList";
 import { useThreadListNow } from "./use-thread-list-now";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { T, useGT, useMessages } from "gt-react-native";
@@ -211,7 +211,7 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
   const { moveThread } = useThreadListActions();
   const now = useThreadListNow(threads);
   const [expanded, setExpanded] = useState({ snoozed: false, done: false });
-  const [doneVisibleCount, setDoneVisibleCount] = useState(THREAD_LIST_V2_DONE_INITIAL_COUNT);
+  const [doneVisibleCount, setDoneVisibleCount] = useState(THREAD_LIST_DONE_INITIAL_COUNT);
   // Older done threads load in pages, as in the thread list.
   const olderDoneShelf = useOlderDoneShelf({
     scopes: [...configs.keys()].map((environmentId) => ({ environmentId, projectIds: null })),
@@ -225,8 +225,8 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
       queuedThreadKeys,
       pendingOrder,
     };
-    const pinned = getThreadListV2OrderedSection({ ...shared, section: "pinned" });
-    const active = getThreadListV2OrderedSection({ ...shared, section: "active" });
+    const pinned = getThreadListOrderedSection({ ...shared, section: "pinned" });
+    const active = getThreadListOrderedSection({ ...shared, section: "active" });
     const visible = new Set([...pinned, ...active].map(keyOf));
     const parked = threads.filter(
       (thread) => thread.archivedAt === null && !visible.has(keyOf(thread)),
@@ -569,9 +569,7 @@ function ThreadArrangementSheet(props: { onClose: () => void }) {
                             className="flex-1 justify-center self-stretch"
                             onPress={() =>
                               showMoreOlderDone(olderDoneShelf, olderDoneFailed, () =>
-                                setDoneVisibleCount(
-                                  (count) => count + THREAD_LIST_V2_DONE_PAGE_COUNT,
-                                ),
+                                setDoneVisibleCount((count) => count + THREAD_LIST_DONE_PAGE_COUNT),
                               )
                             }
                           >

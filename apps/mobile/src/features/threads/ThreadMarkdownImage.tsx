@@ -304,6 +304,8 @@ export function ThreadMarkdownImage(props: {
   >;
   readonly alt: string | null;
   readonly showCaption?: boolean;
+  /** The size its message recorded, used until the asset URL brings the file's own. */
+  readonly storedSize?: { readonly width: number; readonly height: number } | undefined;
   readonly srcFragment?: string;
   readonly actionsSource?: MediaActionsSource;
   readonly onPressPreview: (source: FilePreviewSource) => void;
@@ -349,7 +351,9 @@ export function ThreadMarkdownImage(props: {
           ? messages(MISSING_FILE_ACCESS_MESSAGE)
           : undefined
       }
-      knownSize={assetUrl._tag === "Success" ? assetUrl.imageDimensions : undefined}
+      knownSize={
+        (assetUrl._tag === "Success" ? assetUrl.imageDimensions : undefined) ?? props.storedSize
+      }
       format={
         (props.resource._tag === "media-file" || props.resource._tag === "draft-workspace-file") &&
         /\.svg$/i.test(props.resource.path)

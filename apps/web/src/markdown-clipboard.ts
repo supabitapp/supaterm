@@ -1,6 +1,9 @@
 import { UNFINISHED_DRIVE_PATH } from "@supaterm/shared/markdownWindowsPaths";
 import { markdownMathRanges } from "@supaterm/shared/markdownMath";
 import { parseUrl } from "@supaterm/shared/url";
+import remarkGfm from "remark-gfm";
+import remarkParse from "remark-parse";
+import { unified } from "unified";
 
 const SKIPPED_TAGS = new Set(["BUTTON", "INPUT", "SCRIPT", "STYLE", "TEMPLATE"]);
 const SKIPPED_CLASS_NAMES = ["select-none", "sr-only"];
@@ -317,8 +320,18 @@ function escapeProse(text: string): string {
 const sameWebUrl = (label: string, href: string) =>
   /^https?:\/\/[^\s\p{C}<>`"\\]+(?<![?!.,:*_~';)])$/iu.test(label) &&
   parseUrl(label)?.href === (parseUrl(href)?.href ?? null);
-const autolinksBare = (label: string, href: string) =>
-  /^https?:/i.test(href) ? sameWebUrl(label, href) : label === href;
+const autolinkMarkdown = unified().use(remarkParse).use(remarkGfm, { singleTilde: false });
+function autolinksBare(label: string, href: string, following: () => string): boolean {
+  if (!/^https?:/i.test(href)) return label === href;
+  if (!sameWebUrl(label, href)) return false;
+  // Ask GFM where the link ends: a trailing "?" stays outside, but "?q" joins the URL.
+  // A slash is never trimmed, so stop there too rather than rescanning adjacent URLs.
+  const suffix = /^[^ \t\r\n</]*\/?/.exec(following())?.[0];
+  if (!suffix) return true;
+  const [paragraph] = autolinkMarkdown.parse(label + suffix).children;
+  const link = paragraph?.type === "paragraph" ? paragraph.children[0] : undefined;
+  return link?.type === "link" && link.position?.end.offset === label.length;
+}
 
 /** Restores link destinations only when the HTML and plain clipboard describe the same text. */
 export function restorePastedMarkdownLinks(plain: string, html: string): string {
@@ -388,7 +401,7 @@ export function restorePastedMarkdownLinks(plain: string, html: string): string 
     const href = destinations.get(node);
     if (href === undefined || start === undefined) continue;
     const label = plain.slice(start, end);
-    if (autolinksBare(label, href)) continue;
+    if (autolinksBare(label, href, () => plain.slice(end))) continue;
     const prefix = plain.slice(resultEnd, start).replace(/(?<!\\)((?:\\\\)*)([!\\])$/, "$1\\$2");
     parts.push(
       prefix,
@@ -440,17 +453,23 @@ function serializeAnchor(anchor: Element, inTableCell: boolean): string {
   if (fragment || label !== content) return markdownAnchor(content, href, inTableCell);
   // The label arrives escaped; a bare address goes out as shown, since GFM links it again.
   const shown = label.replace(ESCAPED_PUNCTUATION, "$1");
-  const bare = !/&#?[A-Za-z0-9]+;/.test(href) && autolinksBare(shown, href);
-  if (bare && /^https?:/i.test(href)) {
-    let next = anchor.nextSibling;
-    while (next && (next.nodeType === Node.COMMENT_NODE || next.nodeType === Node.TEXT_NODE)) {
-      const token = serializeNode(next, inTableCell);
-      // GFM can absorb a following escape into a bare web URL.
-      if (token.startsWith("\\")) return markdownAnchor(label, href, inTableCell);
-      if (token) break;
-      next = next.nextSibling;
-    }
-  }
+  const bare =
+    !/&#?[A-Za-z0-9]+;/.test(href) &&
+    autolinksBare(shown, href, () => {
+      let after = "";
+      let node: Node = anchor;
+      for (;;) {
+        // Chat wraps a link and its punctuation in a span, leaving the rest of "?q" outside it.
+        while (!node.nextSibling && node.parentElement?.tagName === "SPAN")
+          node = node.parentElement;
+        const next = node.nextSibling;
+        if (!next || (next.nodeType !== Node.COMMENT_NODE && next.nodeType !== Node.TEXT_NODE))
+          return after;
+        after += serializeNode(next, inTableCell);
+        if (/[ \t\r\n</]/.test(after)) return after;
+        node = next;
+      }
+    });
   if (bare) return escapeTablePipes(shown, inTableCell);
   // GFM autolinks a bare address only when it fits this shape.
   if (href === `mailto:${shown}` && /^[\w.+-]+@[\w-]+(?:\.[\w-]+)+(?<=[a-zA-Z])$/.test(shown))
@@ -719,6 +738,7 @@ const WIDE_GRAPHEME =
 let graphemes: Intl.Segmenter | undefined;
 
 function monospaceWidth(text: string): number {
+  if (/^[ -~]*$/.test(text)) return text.length;
   graphemes ??= new Intl.Segmenter(undefined, { granularity: "grapheme" });
   let width = 0;
   for (const { segment } of graphemes.segment(text)) width += WIDE_GRAPHEME.test(segment) ? 2 : 1;

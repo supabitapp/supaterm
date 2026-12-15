@@ -1,5 +1,6 @@
 import * as Diagnostics from "./diagnostics";
 import { Connection } from "@supaterm/client-runtime/connection";
+import { ClientCapabilities } from "@supaterm/client-runtime/platform";
 import { ShellSnapshotLoader } from "@supaterm/client-runtime/state/shell";
 import { PullRequestDiffLoader } from "@supaterm/client-runtime/state/pull-requests";
 import {
@@ -25,6 +26,7 @@ const layerSnapshotLoader = Layer.mergeAll(
   BoundedThreadSnapshotLoader.layer,
   ShellSnapshotLoader.layer,
   ThreadHistoryController.layer,
+  Layer.succeed(ClientCapabilities.TimelineHistoryGaps, true),
 );
 
 type ConnectionLayerSource =

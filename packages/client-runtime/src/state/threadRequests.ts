@@ -14,7 +14,10 @@ import type {
 import { projectRenderedReply } from "@supaterm/shared/codexMarkdownDirectives";
 import { Atom } from "effect/reactivity";
 import { parseThreadKey, threadKey } from "./entities.ts";
-import { getProjectionArrayReplacementIndex } from "./orchestrationV2Projection.ts";
+import {
+  getProjectionArrayReplacementIndex,
+  replaceProjectionArrayItem,
+} from "./orchestrationV2Projection.ts";
 import type { EnvironmentThreadShell } from "./models.ts";
 import * as DateTime from "effect/DateTime";
 import { canAutoDismissUserInput, userInputAutoDismissAt } from "@supaterm/contracts";
@@ -598,17 +601,35 @@ export function createQuestionHistoryProjector<Row extends ThreadStructureVisibl
     const sameRequests = requests === previousRequests;
     if (rows === previousRows && sameRequests && previousResult) return previousResult;
     if (!sameRequests) byId = new Map(requests.map((request) => [request.id, request]));
+    // Re-project only the replaced row and pass the hint on, so streaming past an answered
+    // question does not rescan the timeline downstream.
     const replacedIndex =
-      sameRequests && previousRows !== undefined && previousResult === previousRows
+      sameRequests && previousRows !== undefined && previousResult !== undefined
         ? getProjectionArrayReplacementIndex(previousRows, rows)
         : undefined;
-    const unchangedAt = (index: number) =>
-      index >= rows.length || projectRow(rows, index) === rows[index];
-    const unchanged =
-      replacedIndex !== undefined && unchangedAt(replacedIndex) && unchangedAt(replacedIndex + 1);
+    // Dropped rows shift indexes, and a reply's projection reads the row before it.
+    if (replacedIndex !== undefined && previousResult!.length === rows.length) {
+      const row = rows[replacedIndex]!;
+      const nextRow = projectRow(rows, replacedIndex);
+      const followingUnchanged =
+        replacedIndex + 1 >= rows.length ||
+        projectRow(rows, replacedIndex + 1) === previousResult![replacedIndex + 1];
+      if (nextRow !== null && followingUnchanged) {
+        const result =
+          nextRow === previousResult![replacedIndex]
+            ? previousResult!
+            : previousResult === previousRows && nextRow === row
+              ? rows
+              : replaceProjectionArrayItem(previousResult!, replacedIndex, nextRow);
+        previousRows = rows;
+        previousRequests = requests;
+        previousResult = result;
+        return result;
+      }
+    }
     previousRows = rows;
     previousRequests = requests;
-    previousResult = unchanged ? rows : projectRows(rows);
+    previousResult = projectRows(rows);
     return previousResult;
   };
 }

@@ -24,6 +24,7 @@ import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
+import * as HistoryReads from "../diagnostics/HistoryReads.ts";
 import * as EventSink from "./EventSink.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 
@@ -126,6 +127,7 @@ function setBounded<V>(
 }
 
 export const make = Effect.gen(function* () {
+  const observeRead = yield* HistoryReads.HistoryReads;
   const eventSink = yield* EventSink.EventSinkV2;
   const projections = yield* ProjectionStore.ProjectionStoreV2;
   // Insertion order doubles as recency: every write re-inserts its entry.
@@ -258,9 +260,8 @@ export const make = Effect.gen(function* () {
             message: "No such command.",
           });
         }
-        if (!streamObserved) {
-          yield* observe(item);
-        }
+        const doneAtSubscribe = !streamObserved && !isOrchestrationV2WorkActive(item.status);
+        if (!streamObserved) yield* observe(item);
         yield* Queue.offer(wake, undefined);
 
         let lastFrameAt: number | undefined;
@@ -286,20 +287,14 @@ export const make = Effect.gen(function* () {
           // A finished tail still shows until the settled item arrives.
           const tail = tails.get(key) ?? finished.get(key);
           if (settled !== undefined) {
-            if (settled.output === undefined && tail !== undefined) {
-              const formatted = formatTerminalOutput(tail);
-              return {
-                kind: "replace",
-                text: formatted.text,
-                truncated: formatted.truncated,
-                running: false,
-              };
+            const output =
+              settled.output === undefined && tail !== undefined
+                ? formatTerminalOutput(tail)
+                : persistedCommandOutput(commandItemOutput(settled));
+            if (doneAtSubscribe) {
+              observeRead?.("command", [{ ...settled, output: output.text }]);
             }
-            return {
-              kind: "replace",
-              ...persistedCommandOutput(commandItemOutput(settled)),
-              running: false,
-            };
+            return { kind: "replace", ...output, running: false };
           }
           if (subscriber.needsReplace || tail === undefined) {
             if (subscriber.overflowed) throttle = COMMAND_OUTPUT_REPLACE_INTERVAL_MS;

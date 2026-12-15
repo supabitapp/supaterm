@@ -1,6 +1,6 @@
 import { createListedThreadGroupsCache } from "@supaterm/client-runtime/state/thread-groups";
 import type { SidebarThreadGrouping } from "@supaterm/contracts";
-import { useThreadListV2, useThreadListV2SnoozePresets } from "../threads/useThreadListV2";
+import { useThreadList, useThreadListSnoozePresets } from "../threads/useThreadList";
 import { useSidebarRowThreadKey } from "../threads/useSidebarRowThreadKey";
 import { useContentTopInset } from "../../components/ui/useBarInset";
 import { usePaneRole } from "../../components/ui/Pane";
@@ -79,28 +79,28 @@ import { useQueuedThreadKeys } from "../../state/use-thread-outbox";
 import { showMoreOlderDone } from "../../state/olderDoneShelf";
 import { useThreadRowLayout, useThreadSwipes } from "../threads/thread-row-layout";
 import {
-  ThreadListV2PendingRow,
-  ThreadListV2Row,
-  ThreadListV2DoneShelfHeader,
-  ThreadListV2ShowMoreRow,
-  ThreadListV2SnoozedShelfHeader,
-  ThreadListV2PinnedShelfHeader,
-  ThreadListV2ActiveShelfHeader,
-  ThreadListV2GroupHeader,
-  ThreadListV2ThreadGroupHeader,
-  ThreadListV2WorkingShelfHeader,
-} from "../threads/thread-list-v2-items";
+  ThreadListPendingRow,
+  ThreadListRow,
+  ThreadListDoneShelfHeader,
+  ThreadListShowMoreRow,
+  ThreadListSnoozedShelfHeader,
+  ThreadListPinnedShelfHeader,
+  ThreadListActiveShelfHeader,
+  ThreadListGroupHeader,
+  ThreadListThreadGroupHeader,
+  ThreadListWorkingShelfHeader,
+} from "../threads/thread-list-items";
 import { useThreadRowProviderInstanceResolver } from "../threads/thread-provider-instance";
 import { useOpenThreadPullRequests } from "../threads/use-open-thread-pull-requests";
 import type { ThreadPrPresentation } from "../../state/thread-pr-presentation";
 import {
-  threadListV2ListItemsAreEqual,
-  THREAD_LIST_V2_DONE_INITIAL_COUNT,
-  THREAD_LIST_V2_DONE_PAGE_COUNT,
-  type ThreadListV2ListItem,
-} from "../threads/threadListV2";
+  threadListRowsAreEqual,
+  THREAD_LIST_DONE_INITIAL_COUNT,
+  THREAD_LIST_DONE_PAGE_COUNT,
+  type ThreadListRowItem,
+} from "../threads/threadList";
 import { useThreadListScrollAnchor } from "../threads/thread-list-scroll-anchor";
-import { useThreadListV2ShelfPreferences } from "../threads/use-thread-list-v2-shelf-preferences";
+import { useThreadListShelfPreferences } from "../threads/use-thread-list-shelf-preferences";
 import type { HomeListFilterMenuEnvironment } from "./home-list-filter-menu";
 import {
   buildHomeProjectScopes,
@@ -181,11 +181,11 @@ interface HomeScreenProps {
 // container count, so staying at or below the average row height pools short lists past their
 // item count and avoids the dev-only "no unused container available" warning; the tallest-card
 // estimate fired it on every shelf expand.
-const ESTIMATED_THREAD_LIST_V2_ROW_HEIGHT = 72;
+const ESTIMATED_THREAD_LIST_ROW_HEIGHT = 72;
 // Rows away from the viewport skip their swipe actions (see
 // swipe-row-activation), so render further ahead: a fast fling then reaches
 // rows that are already built instead of rows still being rebuilt.
-const THREAD_LIST_V2_DRAW_DISTANCE = 1_000;
+const THREAD_LIST_DRAW_DISTANCE = 1_000;
 
 interface ListScrollTarget {
   readonly index: number;
@@ -337,7 +337,7 @@ export function HomeScreen(props: HomeScreenProps) {
     });
   });
   const swipeRowActivation = createSwipeRowActivation();
-  const activateVisibleRows = (rows: ReadonlyArray<ThreadListV2ListItem>) => {
+  const activateVisibleRows = (rows: ReadonlyArray<ThreadListRowItem>) => {
     const state = listRef.current?.getState();
     if (state === undefined || !(state.end >= 0)) return;
     swipeRowActivation.activate(
@@ -403,13 +403,13 @@ export function HomeScreen(props: HomeScreenProps) {
     return map;
   })();
 
-  const v2ProjectScopeKey = props.selectedProjectKey;
+  const projectScopeKey = props.selectedProjectKey;
   // An archived project's filter reads as all projects, matching the filter menu.
-  const v2ScopedProjectGroup = findHomeProjectScope(
+  const scopedProjectGroup = findHomeProjectScope(
     pickableProjectGroups(projectScopes),
-    v2ProjectScopeKey,
+    projectScopeKey,
   );
-  const v2ProjectTitleByProjectKey = useMemo(
+  const projectTitleByProjectKey = useMemo(
     () =>
       new Map(
         projectScopes.flatMap((scope) =>
@@ -435,7 +435,7 @@ export function HomeScreen(props: HomeScreenProps) {
     projects: props.projects,
     environmentLabelsById,
     environmentIds: searchEnvironmentIds,
-    projectRefs: v2ScopedProjectGroup?.projectRefs ?? null,
+    projectRefs: scopedProjectGroup?.projectRefs ?? null,
     query: tabActivity?.active === false ? "" : props.searchQuery,
   });
   // Done threads stay in the live shell stream (done is not archived), so the partition works
@@ -474,14 +474,14 @@ export function HomeScreen(props: HomeScreenProps) {
   const [noticeClearance, setNoticeClearance] = useState(0);
   // The done tail renders in pages; expansion resets when the filter
   // context changes so environment/search flips never inherit a deep page.
-  const [doneVisibleCount, setDoneVisibleCount] = useState(THREAD_LIST_V2_DONE_INITIAL_COUNT);
-  const doneResetKey = `${props.selectedEnvironmentId ?? "all"}:${v2ProjectScopeKey ?? "all"}:${props.searchQuery.trim()}`;
+  const [doneVisibleCount, setDoneVisibleCount] = useState(THREAD_LIST_DONE_INITIAL_COUNT);
+  const doneResetKey = `${props.selectedEnvironmentId ?? "all"}:${projectScopeKey ?? "all"}:${props.searchQuery.trim()}`;
   const [lastDoneResetKey, setLastDoneResetKey] = useState(doneResetKey);
   if (lastDoneResetKey !== doneResetKey) {
     setLastDoneResetKey(doneResetKey);
-    setDoneVisibleCount(THREAD_LIST_V2_DONE_INITIAL_COUNT);
+    setDoneVisibleCount(THREAD_LIST_DONE_INITIAL_COUNT);
   }
-  const showMoreDone = () => setDoneVisibleCount((count) => count + THREAD_LIST_V2_DONE_PAGE_COUNT);
+  const showMoreDone = () => setDoneVisibleCount((count) => count + THREAD_LIST_DONE_PAGE_COUNT);
   const {
     loaded: shelfPreferencesLoaded,
     doneShelfExpanded,
@@ -498,7 +498,7 @@ export function HomeScreen(props: HomeScreenProps) {
     toggleActiveShelf,
     toggleWorkingShelf,
     toggleGroup,
-  } = useThreadListV2ShelfPreferences();
+  } = useThreadListShelfPreferences();
   const [readListedThreadGroups] = useState(createListedThreadGroupsCache);
   const listedThreadGroups = readListedThreadGroups(props.threads);
   const now = useThreadListNow(props.threads);
@@ -511,16 +511,16 @@ export function HomeScreen(props: HomeScreenProps) {
   } = listEnvironments;
   const rowPermissionsByEnvironmentId = useAtomValue(threadRowPermissionsAtom);
   const { locale: snoozeMenuLocale, presetsByEnvironment: resolvedSnoozePresets } =
-    useThreadListV2SnoozePresets(snoozePresetsByEnvironmentId, now);
+    useThreadListSnoozePresets(snoozePresetsByEnvironmentId, now);
   const resolveProviderInstance = useThreadRowProviderInstanceResolver(providersByEnvironmentId);
   const pendingOrder = usePendingThreadOrder();
   const {
-    layout: threadListV2Layout,
-    items: threadListV2Items,
+    layout: threadListLayout,
+    items: threadListItems,
     contentOnlyThreadKeys,
     olderDoneShelf,
     olderDoneFailed,
-  } = useThreadListV2({
+  } = useThreadList({
     grouping: props.threadGrouping,
     groupingProjects: projectScopes.map((scope) => ({
       key: scope.key,
@@ -531,7 +531,7 @@ export function HomeScreen(props: HomeScreenProps) {
     hideOfflineEnvironments: props.hideOfflineEnvironments,
     pendingTasks: props.pendingTasks,
     environmentId: props.selectedEnvironmentId,
-    projectRefs: v2ScopedProjectGroup === null ? null : v2ScopedProjectGroup.projectRefs,
+    projectRefs: scopedProjectGroup === null ? null : scopedProjectGroup.projectRefs,
     searchQuery: props.searchQuery,
     searchMatches: threadSearchMatchByKey,
     projectTitleByKey: searchProjectTitleByKey,
@@ -568,8 +568,8 @@ export function HomeScreen(props: HomeScreenProps) {
     }
     onSelectThread(thread);
   };
-  const visibleThreads = threadListV2Items.flatMap((item) =>
-    item.type === "v2-thread" ? [item.item.thread] : [],
+  const visibleThreads = threadListItems.flatMap((item) =>
+    item.type === "list-thread" ? [item.item.thread] : [],
   );
   const { selectionMode, selectedThreadKeys, startSelection, toggleSelection, selectionBar } =
     useThreadListSelection({
@@ -586,7 +586,7 @@ export function HomeScreen(props: HomeScreenProps) {
       onBeforeEnterSelection: () => openSwipeableRef.current?.close(),
     });
   const { bindContainer, maintainVisibleContentPosition } = useThreadListScrollAnchor(
-    threadListV2Items,
+    threadListItems,
     props.visible &&
       !hasSearchQuery &&
       (searchMode === undefined || searchMode === "resting") &&
@@ -594,17 +594,17 @@ export function HomeScreen(props: HomeScreenProps) {
       activeNewTask === null &&
       shelfPreferencesLoaded,
     props.selectedEnvironmentId,
-    v2ScopedProjectGroup?.key ?? null,
+    scopedProjectGroup?.key ?? null,
     () => listRef.current?.getState(),
   );
-  useThreadJumpShortcuts(threadListV2Items, selectThread, props.onSelectPendingTask);
+  useThreadJumpShortcuts(threadListItems, selectThread, props.onSelectPendingTask);
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- reads the list's visible range after commit to enable swipe gestures on those rows
   useEffect(() => {
-    if (swipeEnabled) activateVisibleRows(threadListV2Items);
-  }, [activateVisibleRows, swipeEnabled, threadListV2Items]);
+    if (swipeEnabled) activateVisibleRows(threadListItems);
+  }, [activateVisibleRows, swipeEnabled, threadListItems]);
 
   const listMotion = useThreadListMotion({
-    items: threadListV2Items,
+    items: threadListItems,
     doneLimit: doneVisibleCount,
     scope: doneResetKey,
     searching: hasSearchQuery,
@@ -612,16 +612,17 @@ export function HomeScreen(props: HomeScreenProps) {
     ready: shelfPreferencesLoaded && props.catalogState.phase.type !== "loading-catalog",
   });
   const prepareListMotion = listMotion.prepare;
-  const renderV2ItemContent = ({ item }: { readonly item: ThreadListV2ListItem }) => {
-    if (item.type === "v2-pending") {
+  const renderItemContent = ({ item }: { readonly item: ThreadListRowItem }) => {
+    if (item.type === "list-pending") {
       const pendingScopeKey = scopedProjectKey(
         item.pendingTask.environmentId,
         item.pendingTask.projectId,
       );
       return (
-        <ThreadListV2PendingRow
+        <ThreadListPendingRow
           pane={listPane}
           pendingTask={item.pendingTask}
+          rowLayout={rowLayout}
           selected={
             activeNewTask?.pendingKey === item.pendingTask.key ||
             (item.pendingTask.kind === "pending" &&
@@ -646,9 +647,9 @@ export function HomeScreen(props: HomeScreenProps) {
         />
       );
     }
-    if (item.type === "v2-group") {
+    if (item.type === "list-group") {
       return (
-        <ThreadListV2ThreadGroupHeader
+        <ThreadListThreadGroupHeader
           heading={item.heading}
           sharedWakeLabelText={item.sharedWakeLabelText}
           canEdit={item.heading.environmentIds.every(
@@ -659,9 +660,9 @@ export function HomeScreen(props: HomeScreenProps) {
         />
       );
     }
-    if (item.type === "v2-group-header") {
+    if (item.type === "list-group-header") {
       return (
-        <ThreadListV2GroupHeader
+        <ThreadListGroupHeader
           pane={listPane}
           groupKey={item.groupKey}
           label={item.label}
@@ -673,9 +674,9 @@ export function HomeScreen(props: HomeScreenProps) {
         />
       );
     }
-    if (item.type === "v2-active-header") {
+    if (item.type === "list-active-header") {
       return (
-        <ThreadListV2ActiveShelfHeader
+        <ThreadListActiveShelfHeader
           pane={listPane}
           count={item.count}
           disabled={item.disabled}
@@ -684,9 +685,9 @@ export function HomeScreen(props: HomeScreenProps) {
         />
       );
     }
-    if (item.type === "v2-show-more") {
+    if (item.type === "list-show-more") {
       return (
-        <ThreadListV2ShowMoreRow
+        <ThreadListShowMoreRow
           pane={listPane}
           hiddenCount={item.hiddenCount}
           {...(item.state === undefined ? {} : { state: item.state })}
@@ -694,9 +695,9 @@ export function HomeScreen(props: HomeScreenProps) {
         />
       );
     }
-    if (item.type === "v2-pinned-shelf") {
+    if (item.type === "list-pinned-shelf") {
       return (
-        <ThreadListV2PinnedShelfHeader
+        <ThreadListPinnedShelfHeader
           pane={listPane}
           count={item.count}
           disabled={item.disabled}
@@ -705,9 +706,9 @@ export function HomeScreen(props: HomeScreenProps) {
         />
       );
     }
-    if (item.type === "v2-working-shelf") {
+    if (item.type === "list-working-shelf") {
       return (
-        <ThreadListV2WorkingShelfHeader
+        <ThreadListWorkingShelfHeader
           pane={listPane}
           count={item.count}
           disabled={item.disabled}
@@ -716,9 +717,9 @@ export function HomeScreen(props: HomeScreenProps) {
         />
       );
     }
-    if (item.type === "v2-snoozed-shelf") {
+    if (item.type === "list-snoozed-shelf") {
       return (
-        <ThreadListV2SnoozedShelfHeader
+        <ThreadListSnoozedShelfHeader
           pane={listPane}
           count={item.count}
           disabled={item.disabled}
@@ -727,9 +728,9 @@ export function HomeScreen(props: HomeScreenProps) {
         />
       );
     }
-    if (item.type === "v2-done-shelf") {
+    if (item.type === "list-done-shelf") {
       return (
-        <ThreadListV2DoneShelfHeader
+        <ThreadListDoneShelfHeader
           pane={listPane}
           count={item.count}
           disabled={item.disabled}
@@ -746,7 +747,7 @@ export function HomeScreen(props: HomeScreenProps) {
     const rowPermissions =
       rowPermissionsByEnvironmentId.get(thread.environmentId) ?? DEFAULT_THREAD_ROW_PERMISSIONS;
     return (
-      <ThreadListV2Row
+      <ThreadListRow
         threadSwipes={threadSwipes}
         rowLayout={rowLayout}
         pane={listPane}
@@ -831,15 +832,15 @@ export function HomeScreen(props: HomeScreenProps) {
       />
     );
   };
-  const v2KeyExtractor = (item: ThreadListV2ListItem) => item.key;
-  const renderV2Item = (itemProps: Parameters<typeof renderV2ItemContent>[0]) => (
+  const keyExtractor = (item: ThreadListRowItem) => item.key;
+  const renderItem = (itemProps: Parameters<typeof renderItemContent>[0]) => (
     <Animated.View
       key={itemProps.item.key}
       collapsable={false}
       entering={listMotion.entering}
       exiting={listMotion.exiting}
     >
-      {renderV2ItemContent(itemProps)}
+      {renderItemContent(itemProps)}
     </Animated.View>
   );
 
@@ -847,7 +848,7 @@ export function HomeScreen(props: HomeScreenProps) {
   // visible row", so an inline object literal would invalidate all rows on
   // every HomeScreen render — and the minute clock must stay out of it for
   // the same reason: the clock text is precomputed per item instead.
-  const v2ExtraData = {
+  const extraData = {
     listedThreadGroups,
     listPane,
     snoozeMenuLocale,
@@ -855,7 +856,7 @@ export function HomeScreen(props: HomeScreenProps) {
     projectByKey,
     projectIconFallbacksByKey,
     projectScopes,
-    projectTitleByProjectKey: v2ProjectTitleByProjectKey,
+    projectTitleByProjectKey: projectTitleByProjectKey,
     providersByEnvironmentId,
     machineByEnvironmentId,
     loadedEnvironmentIds,
@@ -878,8 +879,8 @@ export function HomeScreen(props: HomeScreenProps) {
   const hasAnyThreads =
     props.threads.some((thread) => thread.archivedAt === null) ||
     props.pendingTasks.length > 0 ||
-    (threadListV2Layout.kind === "shelves" && threadListV2Layout.doneCount > 0);
-  const listMounted = hasAnyThreads && (Platform.OS !== "android" || threadListV2Items.length > 0);
+    (threadListLayout.kind === "shelves" && threadListLayout.doneCount > 0);
+  const listMounted = hasAnyThreads && (Platform.OS !== "android" || threadListItems.length > 0);
   // Android unmounts the list for an empty search. A remount measures rows afresh, so a pixel
   // offset drifts; anchor on the row that was at the top when returning to the unfiltered list.
   const [lastListMounted, setLastListMounted] = useState(listMounted);
@@ -888,12 +889,12 @@ export function HomeScreen(props: HomeScreenProps) {
     setLastListMounted(listMounted);
     setRemountScrollIndex(
       listMounted && Platform.OS === "android" && !hasSearchQuery
-        ? scrollAnchor.resolve(threadListV2Items)
+        ? scrollAnchor.resolve(threadListItems)
         : undefined,
     );
   }
   // A hidden list gets no layout, so it never reports its rows as laid out.
-  const hasRowsToLayOut = props.visible && hasAnyThreads && threadListV2Items.length > 0;
+  const hasRowsToLayOut = props.visible && hasAnyThreads && threadListItems.length > 0;
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- holds the native launch splash, which is outside React, until the rows are gone or this list unmounts; a layout effect runs before the splash hides in this commit
   useLayoutEffect(() => {
     return hasRowsToLayOut ? holdLaunchSplashForHomeRows() : undefined;
@@ -968,7 +969,7 @@ export function HomeScreen(props: HomeScreenProps) {
     );
   }
 
-  const v2ListEmpty =
+  const listEmpty =
     hasSearchQuery && threadSearch.isPending ? (
       <EmptyState
         title={gt`Searching thread messages…`}
@@ -987,9 +988,9 @@ export function HomeScreen(props: HomeScreenProps) {
         detail={gt`No threads matching "${{ query: props.searchQuery }}".`}
         variant={Platform.OS === "android" ? "plain" : undefined}
       />
-    ) : v2ScopedProjectGroup !== null ? (
+    ) : scopedProjectGroup !== null ? (
       <EmptyState
-        title={gt`No threads in ${{ name: v2ScopedProjectGroup.title }}`}
+        title={gt`No threads in ${{ name: scopedProjectGroup.title }}`}
         detail={gt`Choose another project or create a new task.`}
         variant={Platform.OS === "android" ? "plain" : undefined}
       />
@@ -1007,7 +1008,7 @@ export function HomeScreen(props: HomeScreenProps) {
       />
     );
 
-  if (Platform.OS === "android" && threadListV2Items.length === 0) {
+  if (Platform.OS === "android" && threadListItems.length === 0) {
     return (
       <View className={containerClassName}>
         <ScreenContent surface="screen">
@@ -1015,7 +1016,7 @@ export function HomeScreen(props: HomeScreenProps) {
             className="flex-1 items-center justify-center px-4"
             style={{ paddingBottom: insets.bottom }}
           >
-            {v2ListEmpty}
+            {listEmpty}
           </View>
         </ScreenContent>
         {bottomNotice}
@@ -1036,25 +1037,25 @@ export function HomeScreen(props: HomeScreenProps) {
                 ref={listRef}
                 onLoad={() => {
                   settleLaunchSplashHomeRows();
-                  activateVisibleRows(threadListV2Items);
+                  activateVisibleRows(threadListItems);
                 }}
                 onTouchStart={(event) => trackListTouches(event, true)}
                 onTouchEnd={(event) => trackListTouches(event, false)}
                 onTouchCancel={(event) => trackListTouches(event, false)}
                 renderScrollComponent={Platform.OS === "ios" ? renderHomeScrollView : undefined}
-                data={threadListV2Items}
-                renderItem={renderV2Item}
-                keyExtractor={v2KeyExtractor}
+                data={threadListItems}
+                renderItem={renderItem}
+                keyExtractor={keyExtractor}
                 getItemType={(item) => item.type}
-                itemsAreEqual={threadListV2ListItemsAreEqual}
-                estimatedItemSize={ESTIMATED_THREAD_LIST_V2_ROW_HEIGHT}
-                drawDistance={THREAD_LIST_V2_DRAW_DISTANCE}
+                itemsAreEqual={threadListRowsAreEqual}
+                estimatedItemSize={ESTIMATED_THREAD_LIST_ROW_HEIGHT}
+                drawDistance={THREAD_LIST_DRAW_DISTANCE}
                 maintainVisibleContentPosition={maintainVisibleContentPosition}
                 recycleItems
                 itemLayoutAnimation={listMotion.layout}
-                extraData={v2ExtraData}
+                extraData={extraData}
                 ListHeaderComponent={Platform.OS === "ios" ? undefined : <HomeTopContentSpacer />}
-                ListEmptyComponent={v2ListEmpty}
+                ListEmptyComponent={listEmpty}
                 style={{ flex: 1 }}
                 automaticallyAdjustsScrollIndicatorInsets={Platform.OS === "ios"}
                 contentInsetAdjustmentBehavior="never"

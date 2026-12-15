@@ -629,11 +629,12 @@ const resolveEditorLaunch = Effect.fn("resolveEditorLaunch")(function* (
   if (command === undefined) {
     return yield* new ExternalLauncherUnsupportedEditorError({ editor: input.editor });
   }
+  const fileManagerTarget = yield* toHostDrivePath(target);
 
   if (input.reveal === true) {
     // Explorer answers /select of a missing path by opening its default folder, not the parent.
     const exists = yield* (yield* FileSystem.FileSystem)
-      .exists(target)
+      .exists(fileManagerTarget)
       .pipe(Effect.orElseSucceed(() => true));
     if (!exists) {
       const missing = new ExternalLauncherRevealTargetMissingError({
@@ -650,15 +651,15 @@ const resolveEditorLaunch = Effect.fn("resolveEditorLaunch")(function* (
             cause: missing,
           });
     }
-    return yield* resolveFileManagerRevealLaunch(target, platform, env, command);
+    return yield* resolveFileManagerRevealLaunch(fileManagerTarget, platform, env, command);
   }
 
   if (platform === "win32") {
     // ShellExecute honours replacement folder handlers that explorer.exe bypasses.
     return {
       ...powerShellFileManagerLaunch(
-        target,
-        `Invoke-Item -LiteralPath ${escapePowerShellStringLiteral(normalizeWindowsFileManagerPath(target))}`,
+        fileManagerTarget,
+        `Invoke-Item -LiteralPath ${escapePowerShellStringLiteral(normalizeWindowsFileManagerPath(fileManagerTarget))}`,
         resolvePowerShellPath(env),
       ),
       detached: WINDOWS_POWERSHELL_DETACHED,
@@ -667,12 +668,12 @@ const resolveEditorLaunch = Effect.fn("resolveEditorLaunch")(function* (
 
   return {
     editor: editorDef.id,
-    target,
+    target: fileManagerTarget,
     command,
     args:
       command === "explorer.exe" && env.WSL_DISTRO_NAME !== undefined
-        ? [yield* resolveWslFileManagerPath(target, env.WSL_DISTRO_NAME)]
-        : [target],
+        ? [yield* resolveWslFileManagerPath(fileManagerTarget, env.WSL_DISTRO_NAME)]
+        : [fileManagerTarget],
   };
 });
 

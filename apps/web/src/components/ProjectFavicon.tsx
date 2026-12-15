@@ -3,8 +3,13 @@ import {
   getProjectFaviconResourceKey,
   isProjectFaviconFallbackUrl,
 } from "@supaterm/shared/projectFavicon";
-import { FolderIcon, NodeIcon } from "@supaterm/icons";
-import { isProjectSymbolIcon, type ProjectSymbolIconOverride } from "@supaterm/contracts";
+import { FolderIcon, ListTreeIcon, NodeIcon } from "@supaterm/icons";
+import {
+  isProjectSymbolIcon,
+  type ProjectIconOverride,
+  type ProjectSymbolIconOverride,
+  type ThreadGroup,
+} from "@supaterm/contracts";
 import type { ComponentType, ReactNode } from "react";
 import { lazy, Suspense, useState } from "react";
 import { useAtomValue } from "@effect/atom-react";
@@ -52,29 +57,17 @@ interface ProjectFaviconProps {
 }
 
 function renderExplicitProjectIcon(
-  project: ProjectFaviconProject,
+  icon: ProjectIconOverride | null | undefined,
   className?: string,
 ): ReactNode | null {
-  if (project.projectIcon?.kind === "monogram") {
-    return (
-      <ProjectMonogram
-        text={project.projectIcon.text}
-        color={project.projectIcon.color}
-        className={className}
-      />
-    );
+  if (icon?.kind === "monogram") {
+    return <ProjectMonogram text={icon.text} color={icon.color} className={className} />;
   }
-  if (project.projectIcon?.kind === "emoji") {
-    return (
-      <ProjectFaviconFallback
-        className={className}
-        icon={FolderIcon}
-        emoji={project.projectIcon.emoji}
-      />
-    );
+  if (icon?.kind === "emoji") {
+    return <ProjectFaviconFallback className={className} icon={FolderIcon} emoji={icon.emoji} />;
   }
-  if (project.projectIcon && isProjectSymbolIcon(project.projectIcon)) {
-    const colorClassName = projectIconColorClassName(project.projectIcon.color);
+  if (icon && isProjectSymbolIcon(icon)) {
+    const colorClassName = projectIconColorClassName(icon.color);
     const iconClassName = cn(
       "inline-flex size-3.5 shrink-0 items-center justify-center",
       colorClassName,
@@ -83,10 +76,7 @@ function renderExplicitProjectIcon(
     return (
       <span aria-hidden="true" className={iconClassName}>
         <Suspense fallback={<DynamicProjectIconFallback />}>
-          <ProjectSymbolIcon
-            icon={project.projectIcon}
-            className={cn("size-full", colorClassName)}
-          />
+          <ProjectSymbolIcon icon={icon} className={cn("size-full", colorClassName)} />
         </Suspense>
       </span>
     );
@@ -95,7 +85,7 @@ function renderExplicitProjectIcon(
 }
 
 export function ProjectFavicon(input: ProjectFaviconProps) {
-  const explicit = renderExplicitProjectIcon(input.project, input.className);
+  const explicit = renderExplicitProjectIcon(input.project.projectIcon, input.className);
   if (explicit !== null) return explicit;
   if (input.defer) return <DeferredAutomaticProjectFavicon {...input} />;
   return <AutomaticProjectFavicon {...input} />;
@@ -106,7 +96,7 @@ function previewProjectIcon(input: ProjectFaviconProps): ReactNode {
     ? [input.project, ...input.fallbackProjects]
     : [input.project];
   for (const candidate of candidates) {
-    const explicit = renderExplicitProjectIcon(candidate, input.className);
+    const explicit = renderExplicitProjectIcon(candidate.projectIcon, input.className);
     if (explicit !== null) return explicit;
     const cached = projectFaviconCache.peek({
       environmentId: candidate.environmentId,
@@ -334,5 +324,17 @@ function ProjectFaviconImage({
         />
       ) : null}
     </>
+  );
+}
+
+export function ProjectIconGlyph(props: { icon: ProjectIconOverride; className: string }) {
+  return renderExplicitProjectIcon(props.icon, props.className);
+}
+
+export function ThreadGroupIcon(props: { icon: ThreadGroup["icon"]; className: string }) {
+  return props.icon ? (
+    <ProjectIconGlyph icon={props.icon} className={props.className} />
+  ) : (
+    <ListTreeIcon className={props.className} />
   );
 }

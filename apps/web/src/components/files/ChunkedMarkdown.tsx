@@ -1,3 +1,4 @@
+import { useAtomValue } from "@effect/atom-react";
 import type { ScopedThreadRef } from "@supaterm/contracts";
 import { LegendList, type LegendListRef } from "@legendapp/list/react";
 import { useRef, type MouseEvent as ReactMouseEvent } from "react";
@@ -5,6 +6,7 @@ import { useRef, type MouseEvent as ReactMouseEvent } from "react";
 import { normalizeMarkdownFragmentId } from "~/components/chat/markdownFragments";
 import { Spinner } from "~/components/ui/spinner";
 import { useClientSettings } from "~/hooks/useSettings";
+import { serverEnvironment } from "~/state/server";
 import { FileMarkdownPreview, fileMarkdownBaseDir } from "./FileMarkdownPreview";
 import {
   fileMarkdownFindText,
@@ -119,6 +121,9 @@ export function ChunkedMarkdown(props: {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const math = useClientSettings((settings) => settings.mathRenderingEnabled);
   const listRef = useRef<LegendListRef | null>(null);
+  const homeDirectory = useAtomValue(
+    serverEnvironment.configValueAtom(props.threadRef.environmentId),
+  )?.homeDirectory;
   const positionKey = previewPositionKey(
     props.threadRef.environmentId,
     props.threadRef.threadId,
@@ -139,6 +144,7 @@ export function ChunkedMarkdown(props: {
   const linkBase: MarkdownLinkBase = {
     cwd: props.cwd,
     dir: fileMarkdownBaseDir(props.cwd, props.relativePath),
+    homeDirectory,
   };
   const findText = (row: number) => {
     const item = items[row];

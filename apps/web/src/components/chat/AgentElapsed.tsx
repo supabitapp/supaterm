@@ -29,16 +29,28 @@ export function formatElapsedSeconds(totalSeconds: number, resolve: MessageResol
   );
 }
 
+function formatCompactElapsedSeconds(totalSeconds: number, resolve: MessageResolver): string {
+  const seconds = Math.max(0, Math.floor(totalSeconds));
+  if (seconds < 60) return resolve(msg({ context: "elapsed time, seconds" })`${{ seconds }}s`);
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return resolve(msg({ context: "elapsed time, minutes" })`${{ minutes }}m`);
+  if (minutes >= 600) {
+    return resolve(
+      msg({ context: "elapsed time, hours" })`${{ hours: Math.floor(minutes / 60) }}h`,
+    );
+  }
+  return formatElapsedSeconds(seconds, resolve);
+}
+
+type Timing = Pick<RuntimeSubagent, "status" | "startedAt" | "completedAt">;
+
 /**
  * Elapsed time for the current activation. Live agents self-tick via DOM
  * writes (zero React commits per tick); settled agents freeze at completedAt.
  */
-export function AgentElapsed({
-  agent,
-}: {
-  agent: Pick<RuntimeSubagent, "status" | "startedAt" | "completedAt">;
-}) {
+export function AgentElapsed({ agent, compact = false }: { agent: Timing; compact?: boolean }) {
   const m = useMessages();
+  const format = compact ? formatCompactElapsedSeconds : formatElapsedSeconds;
   const live = isOrchestrationV2WorkActive(agent.status);
   const { status, startedAt, completedAt } = agent;
   if (deriveSubagentElapsedMs(agent, 0) === null) {
@@ -48,7 +60,7 @@ export function AgentElapsed({
     <span
       ref={tickTextContent((nowMs) => {
         const elapsedMs = deriveSubagentElapsedMs({ status, startedAt, completedAt }, nowMs);
-        return elapsedMs === null ? "" : formatElapsedSeconds(elapsedMs / 1000, m);
+        return elapsedMs === null ? "" : format(elapsedMs / 1000, m);
       }, live)}
       className="tabular-nums"
     />

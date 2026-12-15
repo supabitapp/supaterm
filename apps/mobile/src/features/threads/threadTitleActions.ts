@@ -11,11 +11,11 @@ import { isListedThreadLineage, isProviderNativeSubagentThread } from "@supaterm
 import type { SnoozePresetSetting } from "@supaterm/contracts/settings";
 
 import type { MessageResolver } from "../../i18n/messages";
-import { resolveThreadListV2SnoozeGateExpiryMs } from "./threadListV2";
+import { resolveThreadListSnoozeGateExpiryMs } from "./threadList";
 
 export function threadTitleDeadline(thread: EnvironmentThreadShell | null) {
   if (!thread) return null;
-  const grace = resolveThreadListV2SnoozeGateExpiryMs(thread, {
+  const grace = resolveThreadListSnoozeGateExpiryMs(thread, {
     now: thread.latestUserMessageAt ?? "",
   });
   return grace === null ? null : grace + 1;

@@ -15,6 +15,7 @@ import { createPullRequestDiffHighlightFiles } from "../pull-requests/pullReques
 import {
   buildNativeReviewDiffData,
   createNativeReviewDiffTheme,
+  buildReviewCommentPatch,
   getCachedNativeReviewDiffData,
 } from "./nativeReviewDiffAdapter";
 import {
@@ -265,6 +266,26 @@ describe("createNativeReviewDiffTheme", () => {
     expect(mocha.hunkText).not.toBe(standard.hunkText);
     expect(mocha.addBar).toBe(standard.addBar);
     expect(mocha.deleteBar).toBe(standard.deleteBar);
+  });
+});
+
+describe("buildReviewCommentPatch", () => {
+  it("keeps a decoded tab in the filename of a chat diff excerpt", () => {
+    const filePath = "review\tnotes.ts";
+    const patch = buildReviewCommentPatch({
+      id: "comment-tab",
+      sectionId: "turn:1",
+      sectionTitle: "Turn 1",
+      filePath,
+      startIndex: 0,
+      endIndex: 1,
+      rangeLabel: "L1",
+      text: "Review this change",
+      diff: "@@ -1 +1 @@\n-before\n+after",
+    });
+
+    const parsed = buildReviewParsedDiff(patch, "comment-tab");
+    expect(parsed.kind === "files" ? parsed.files[0]?.path : null).toBe(filePath);
   });
 });
 

@@ -11,11 +11,12 @@ import {
   type SubagentWorkflowGroup,
 } from "@supaterm/client-runtime/state/subagentRuntime";
 import { REASONING_EFFORT_OPTION_IDS } from "@supaterm/client-runtime/state/thread-execution";
-import type {
-  EnvironmentId,
-  OrchestrationV2Subagent,
-  ServerProvider,
-  ThreadId,
+import {
+  orchestrationV2SubagentDisplayStatus,
+  type EnvironmentId,
+  type OrchestrationV2Subagent,
+  type ServerProvider,
+  type ThreadId,
 } from "@supaterm/contracts";
 import { splitsSurrogatePair } from "@supaterm/shared/assistantCitations";
 import { resolveSelectableModel } from "@supaterm/shared/model";
@@ -122,7 +123,14 @@ function rowStatusLabel(
 export function resolveSubagentRowPresentation(
   subagent: Pick<
     OrchestrationV2Subagent,
-    "title" | "prompt" | "status" | "progress" | "result" | "childThreadId" | "remoteChild"
+    | "title"
+    | "prompt"
+    | "status"
+    | "parked"
+    | "progress"
+    | "result"
+    | "childThreadId"
+    | "remoteChild"
   >,
   canOpenRemote = false,
   resolve: MessageResolver = m,
@@ -131,7 +139,7 @@ export function resolveSubagentRowPresentation(
   return {
     title: rowTitle(subagent, resolve),
     detail: subagentCardPreview(subagent),
-    statusLabel: rowStatusLabel(subagent.status, resolve),
+    statusLabel: rowStatusLabel(orchestrationV2SubagentDisplayStatus(subagent), resolve),
     tone: rowTone(subagent.status),
     live,
     canOpenThread:

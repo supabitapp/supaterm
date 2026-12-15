@@ -23,16 +23,14 @@ const root = NodePath.resolve(import.meta.dirname, "..");
 // CI's lint and knip also read Astro components' frontmatter.
 const CODE = /\.(?:[cm]?[jt]sx?|astro)$/;
 
-// quotePath=false keeps non-ASCII paths as real paths instead of quoted escapes.
-const gitOutput = (...args: Array<string>) =>
-  NodeChildProcess.execFileSync("git", ["-c", "core.quotePath=false", ...args], {
+// -z keeps paths verbatim: no quoting of non-ASCII names, no splitting on newlines in names.
+const gitPaths = (command: "diff" | "ls-files", ...args: Array<string>) =>
+  NodeChildProcess.execFileSync("git", [command, "-z", ...args], {
     cwd: root,
     encoding: "utf8",
     maxBuffer: 64 * 1024 * 1024,
-  });
-const git = (...args: Array<string>) =>
-  gitOutput(...args)
-    .split("\n")
+  })
+    .split("\0")
     .filter(Boolean);
 
 // Ignored files that checks read: generated sources, declarations, and env files.
@@ -42,10 +40,7 @@ const inNodeModules = /(^|\/)node_modules\//;
 // Pathspecs don't stop git from walking an ignored directory, and on Windows it follows pnpm's
 // junctions in node_modules until MAX_PATH. `--directory` lists one without entering it.
 const ignoredCheckInputs = () => {
-  const list = (...args: Array<string>) =>
-    gitOutput("ls-files", "-z", ...args)
-      .split("\0")
-      .filter(Boolean);
+  const list = (...args: Array<string>) => gitPaths("ls-files", ...args);
   const ignored = ["--others", "--ignored", "--exclude-standard"];
   // `--directory` hides a directory where the index has a file; `-k` lists those.
   const entries = [
@@ -136,9 +131,9 @@ if (mergeBase.status !== 0) {
 }
 const base = mergeBase.stdout.trim();
 // --no-renames lists a rename as its old and new path.
-const untracked = git("ls-files", "--others", "--exclude-standard");
+const untracked = gitPaths("ls-files", "--others", "--exclude-standard");
 const files = [
-  ...new Set([...git("diff", "--name-only", "--no-renames", base, "--"), ...untracked]),
+  ...new Set([...gitPaths("diff", "--name-only", "--no-renames", base, "--"), ...untracked]),
 ].toSorted();
 
 if (files.length === 0) {
@@ -165,8 +160,8 @@ const inputKey = () => {
   for (const file of [
     // Raw bytes of changed files too: .gitattributes normalizes line endings in
     // the diff, but the formatter reads the file as it is on disk.
-    ...git("diff", "--name-only", "--no-renames", base, "--"),
-    ...git("ls-files", "--others", "--exclude-standard"),
+    ...gitPaths("diff", "--name-only", "--no-renames", base, "--"),
+    ...gitPaths("ls-files", "--others", "--exclude-standard"),
     ...ignored,
     "node_modules/.modules.yaml",
     "node_modules/.pnpm/lock.yaml",

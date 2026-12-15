@@ -64,8 +64,12 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
               previewMarkdownFences
               cwd={ctx.markdownCwd}
               agentDirectories={() =>
-                ctx.threadRef && row.projectedItem
-                  ? agentWorkingDirectories(readThreadTurnItems(ctx.threadRef), row.projectedItem)
+                ctx.threadRef && row.projectedItem && ctx.markdownCwd
+                  ? agentWorkingDirectories(
+                      readThreadTurnItems(ctx.threadRef),
+                      row.projectedItem,
+                      ctx.markdownCwd,
+                    )
                   : []
               }
               threadRef={ctx.threadRef ?? undefined}
@@ -77,6 +81,7 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
               onUseArtifactTemplate={ctx.onUseArtifactTemplate}
               onRunShellCommand={ctx.onRunShellCommand}
               onImageExpand={ctx.onImageExpand}
+              mediaSizes={row.message.mediaSizes}
             />
           </AssistantCitationSource>
         </div>

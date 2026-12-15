@@ -9,6 +9,7 @@ import * as ServerConfig from "../../config.ts";
 import * as McpInvocationContext from "../../mcp/McpInvocationContext.ts";
 import * as McpPendingUploads from "../../mcp/McpPendingUploads.ts";
 import * as ServerSettings from "../../serverSettings.ts";
+import * as VcsProcess from "../../vcs/VcsProcess.ts";
 import * as HandoffGit from "./HandoffGit.ts";
 import * as HandoffImport from "./HandoffImport.ts";
 
@@ -47,7 +48,7 @@ it.effect("checks bundle ownership before looking up the upload", () =>
   }).pipe(
     Effect.provide(
       Layer.merge(HandoffImport.layer, McpPendingUploads.layer).pipe(
-        Layer.provide(Layer.mock(HandoffGit.HandoffGit)({})),
+        Layer.provide(HandoffGit.layer.pipe(Layer.provide(VcsProcess.layer))),
         Layer.provide(ServerSettings.layerTest()),
         Layer.provide(
           ServerConfig.layerTest(process.cwd(), { prefix: "supaterm-handoff-import-" }),

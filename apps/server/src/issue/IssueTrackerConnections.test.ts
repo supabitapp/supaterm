@@ -1,10 +1,13 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as SecureRandom from "effect/crypto/SecureRandom";
+import * as Path from "effect/Path";
 import * as SqlClient from "effect/sql/SqlClient";
 import { IssueTrackerKind, SecretProviderId, type ProjectId } from "@supaterm/contracts";
 import {
@@ -16,6 +19,7 @@ import * as SecretResolver from "@supaterm/secret-provider-core/server/SecretRes
 import * as IssueTrackerHost from "@supaterm/source-control-core/server/IssueTrackerHost";
 import * as IssueTrackerHostLive from "./IssueTrackerHostLive.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
+import * as ServerConfig from "../config.ts";
 import * as IssueTrackerBindings from "../persistence/IssueTrackerBindings.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as IssueTrackerConnections from "./IssueTrackerConnections.ts";
@@ -23,21 +27,57 @@ import * as IssueTrackerRegistry from "./IssueTrackerRegistry.ts";
 
 const LINEAR = IssueTrackerKind.make("linear");
 
+const unexpectedTrackerCall = (method: string) => () =>
+  Effect.die(new Error(`Unexpected call to StandaloneIssueTrackerApi.${method}`));
+
+const readSecrets = Effect.gen(function* () {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const config = yield* ServerConfig.ServerConfig;
+  const entries = yield* fileSystem.readDirectory(config.secretsDir);
+  const decoder = new TextDecoder();
+  const pairs = yield* Effect.forEach(
+    entries.filter((entry) => entry.endsWith(".bin")).toSorted(),
+    (entry) =>
+      fileSystem
+        .readFile(path.join(config.secretsDir, entry))
+        .pipe(Effect.map((bytes) => [entry.slice(0, -4), decoder.decode(bytes)] as const)),
+  );
+  return Object.fromEntries(pairs);
+});
+
 describe("IssueTrackerConnections", () => {
   it.effect("keeps each account's key and bindings apart, and no key past its account", () => {
-    const secrets = new Map<string, string>();
     const probing = Deferred.makeUnsafe<void>();
     const released = Deferred.makeUnsafe<void>();
-    let random = 0;
     let referencedToken: string | undefined = "from-vault";
-    const tracker = {
+    const tracker: StandaloneIssueTrackerApi = {
       kind: LINEAR,
+      capabilities: {
+        create: true,
+        edit: true,
+        comment: true,
+        labels: true,
+        assignees: true,
+        reactions: false,
+        templates: false,
+        linkedPullRequests: true,
+        events: true,
+        search: true,
+      },
       standalone: {
         tracker: LINEAR,
+        displayName: "Linear",
         host: "linear.app",
+        scopeNoun: "team",
         credential: { label: "API key", helpUrl: null },
       },
-      probeCredential: ({ token }: { readonly token: string }) =>
+      getViewer: unexpectedTrackerCall("getViewer"),
+      listIssues: unexpectedTrackerCall("listIssues"),
+      getIssue: unexpectedTrackerCall("getIssue"),
+      getComments: unexpectedTrackerCall("getComments"),
+      parseIssueUrl: () => null,
+      probeCredential: ({ token }) =>
         token === "bad"
           ? Effect.fail(
               new IssueTrackerError({
@@ -53,37 +93,32 @@ describe("IssueTrackerConnections", () => {
                 : Effect.void,
               { account: `user-${token}`, scopes: [] },
             ),
-    } as unknown as StandaloneIssueTrackerApi;
+    };
+    const configLayer = ServerConfig.layerTest(process.cwd(), {
+      prefix: "supaterm-issue-tracker-connections-test-",
+    });
     const layer = Layer.merge(IssueTrackerConnections.layer, IssueTrackerHostLive.layer).pipe(
       Layer.provideMerge(IssueTrackerBindings.layer),
+      Layer.provideMerge(ServerSecretStore.layer),
       Layer.provideMerge(
         Layer.mergeAll(
           SqlitePersistence.layerMemory,
-          Layer.mock(SecretResolver.SecretResolver)({
-            read: () => Effect.sync(() => [referencedToken]),
-            label: Effect.succeed,
-          }),
+          configLayer,
+          Layer.succeed(
+            SecretResolver.SecretResolver,
+            SecretResolver.SecretResolver.of({
+              read: () => Effect.sync(() => [referencedToken]),
+              invalidate: () => Effect.void,
+              label: Effect.succeed,
+            }),
+          ),
           Layer.succeed(
             IssueTrackerRegistry.IssueTrackerRegistry,
             IssueTrackerRegistry.fromTrackers([tracker]),
           ),
-          Layer.mock(ServerSecretStore.ServerSecretStore)({
-            get: (name) =>
-              Effect.succeed(
-                Option.map(Option.fromNullishOr(secrets.get(name)), (value) =>
-                  new TextEncoder().encode(value),
-                ),
-              ),
-            set: (name, value) =>
-              Effect.sync(() => void secrets.set(name, new TextDecoder().decode(value))),
-            remove: (name) => Effect.sync(() => void secrets.delete(name)),
-          }),
-          Layer.succeed(
-            SecureRandom.SecureRandom,
-            SecureRandom.make((size) => new Uint8Array(size).fill(++random)),
-          ),
         ),
       ),
+      Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
     );
     return Effect.gen(function* () {
       const connections = yield* IssueTrackerConnections.IssueTrackerConnections;
@@ -95,7 +130,7 @@ describe("IssueTrackerConnections", () => {
         account: "user-from-vault",
         secretReference: reference,
       });
-      expect(JSON.parse(secrets.get("issue-tracker-bGluZWFy-token")!)).toEqual({
+      expect(JSON.parse((yield* readSecrets)["issue-tracker-bGluZWFy-token"]!)).toEqual({
         token: reference,
         fields: {},
       });
@@ -123,7 +158,7 @@ describe("IssueTrackerConnections", () => {
       });
 
       // The first account keeps the name it was saved under before accounts existed.
-      expect(Object.fromEntries(secrets)).toEqual({
+      expect(yield* readSecrets).toEqual({
         "issue-tracker-bGluZWFy-token": "work",
         [`issue-tracker-bGluZWFy-account-${accountId}-token`]: "home",
       });
@@ -150,7 +185,7 @@ describe("IssueTrackerConnections", () => {
           connections.connect({ tracker: LINEAR, token: "home", addAccount: true }),
         ),
       ).toMatchObject({ detail: "This credential is already connected as another account." });
-      expect(secrets.size).toBe(2);
+      expect(Object.keys(yield* readSecrets)).toHaveLength(2);
 
       // A removal does not wait on a replacement key's probe, and the replacement then finds its
       // account gone instead of storing a key for it.
@@ -163,7 +198,7 @@ describe("IssueTrackerConnections", () => {
       expect(yield* Effect.flip(Fiber.join(replacing))).toMatchObject({
         detail: "This account is not saved on the server.",
       });
-      expect([...secrets.keys()]).toEqual(["issue-tracker-bGluZWFy-token"]);
+      expect(Object.keys(yield* readSecrets)).toEqual(["issue-tracker-bGluZWFy-token"]);
       const after = yield* connections.list;
       expect([after.accounts, after.accountBindings]).toEqual([[], {}]);
       expect(
@@ -178,7 +213,7 @@ describe("IssueTrackerConnections", () => {
       // An account that cannot be saved takes its new key with it.
       yield* (yield* SqlClient.SqlClient)`DROP TABLE issue_tracker_accounts`;
       yield* Effect.flip(connections.connect({ tracker: LINEAR, token: "home", addAccount: true }));
-      expect(secrets.size).toBe(1);
+      expect(Object.keys(yield* readSecrets)).toHaveLength(1);
     }).pipe(Effect.provide(layer));
   });
 });

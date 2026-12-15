@@ -4,14 +4,9 @@ import * as NodeChildProcess from "node:child_process";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, expect, it } from "@effect/vitest";
-import {
-  ProjectId,
-  TerminalNotRunningError,
-  type TerminalEvent,
-  type TerminalOpenInput,
-  type TerminalSessionSnapshot,
-} from "@supaterm/contracts";
+import { ProjectId, type TerminalEvent, type TerminalSessionSnapshot } from "@supaterm/contracts";
 import * as HostProcess from "@supaterm/shared/HostProcess";
+import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -21,11 +16,26 @@ import * as Stream from "effect/Stream";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { TestClock } from "effect/testing";
 
+import * as IdAllocator from "@supaterm/provider-core/server/IdAllocator";
+import * as ServerConfig from "../config.ts";
+import * as CommandReceiptStore from "../orchestration-v2/CommandReceiptStore.ts";
+import * as EffectOutbox from "../orchestration-v2/EffectOutbox.ts";
+import * as EventSink from "../orchestration-v2/EventSink.ts";
+import * as EventStore from "../orchestration-v2/EventStore.ts";
+import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
+import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
+import * as ThreadViewers from "../orchestration-v2/ThreadViewers.ts";
+import * as TurnItemPositionStore from "../orchestration-v2/TurnItemPositionStore.ts";
+import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as TerminalManager from "../terminal/Manager.ts";
-import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
+import * as WorkspacePaths from "../workspace/WorkspacePaths.ts";
+import * as ProjectEnrichmentService from "./ProjectEnrichmentService.ts";
+import * as ProjectFaviconResolver from "./ProjectFaviconResolver.ts";
 import * as ProjectService from "./ProjectService.ts";
 import * as ProjectSetupScriptRunner from "./ProjectSetupScriptRunner.ts";
+import * as RepositoryIdentityResolver from "./RepositoryIdentityResolver.ts";
+import * as SupatermProjectFileLoader from "./SupatermProjectFileLoader.ts";
 
 const threadId = "thread-1";
 const terminalId = "setup-setup";
@@ -48,83 +58,143 @@ const openSnapshot = (history: string): TerminalSessionSnapshot => ({
 const makeHarness = Effect.fn(function* (options: {
   readonly canWriteCommand?: Effect.Effect<boolean>;
   readonly command?: string;
-  readonly history?: string;
   readonly opening?: Deferred.Deferred<void>;
   readonly writeAllowed?: boolean;
   readonly previousSession?: TerminalSessionSnapshot;
-  readonly shell?: string | null;
-  readonly trigger?: "setup" | "done";
+  readonly shell?: string;
 }) {
   const listeners = new Set<(event: TerminalEvent) => Effect.Effect<void>>();
-  const opens: TerminalOpenInput[] = [];
-  const closes: Array<string | undefined> = [];
   const openedSessions: TerminalSessionSnapshot[] = [];
   let session = options.previousSession;
   const writes = yield* Queue.unbounded<string>();
   const outputLines = yield* Queue.unbounded<string>();
   const closed = yield* Queue.unbounded<string | undefined>();
-  const terminals = Layer.mock(TerminalManager.TerminalManager)({
-    open: (input) =>
-      Effect.sync(() => opens.push(input)).pipe(
-        Effect.andThen(
-          options.opening
-            ? Deferred.succeed(options.opening, undefined).pipe(Effect.andThen(Effect.never))
-            : Effect.void,
-        ),
-        Effect.map(() => {
-          session ??= openSnapshot(options.history ?? "");
-          openedSessions.push(session);
-          return session;
-        }),
-      ),
-    getShell: () =>
-      options.shell === null
-        ? Effect.fail(new TerminalNotRunningError({ threadId, terminalId }))
-        : Effect.succeed(options.shell ?? "/bin/zsh"),
-    subscribe: (listener) =>
-      Effect.sync(() => {
-        listeners.add(listener);
-        return () => listeners.delete(listener);
-      }),
-    write: (input) => Queue.offer(writes, input.data).pipe(Effect.asVoid),
-    writeAuthorized: (input, canWrite) =>
-      canWrite.pipe(
-        Effect.flatMap((permitted) =>
-          permitted ? Queue.offer(writes, input.data) : Effect.succeed(false),
-        ),
-      ),
-    close: (input) =>
-      Effect.sync(() => {
-        closes.push(input.terminalId);
-        session = undefined;
-      }).pipe(
-        Effect.andThen(
-          Effect.forEach([...listeners], (listener) => listener({ ...event, type: "closed" }), {
-            discard: true,
+  const terminals = Layer.succeed(
+    TerminalManager.TerminalManager,
+    TerminalManager.TerminalManager.of({
+      open: () =>
+        (options.opening
+          ? Deferred.succeed(options.opening, undefined).pipe(Effect.andThen(Effect.never))
+          : Effect.void
+        ).pipe(
+          Effect.map(() => {
+            session ??= openSnapshot("");
+            openedSessions.push(session);
+            return session;
           }),
         ),
-      ),
-    closeIdle: (input) => Queue.offer(closed, input.terminalId).pipe(Effect.asVoid),
-    closeOnDone: () => Effect.void,
-  });
-  const runner = yield* ProjectSetupScriptRunner.make.pipe(
-    Effect.provide(
-      Layer.mergeAll(
-        terminals,
-        Layer.mock(ProjectService.ProjectService)({}),
-        Layer.mock(ProjectionStore.ProjectionStoreV2)({
-          getThreadShell: () => Effect.succeed(null),
+      getShell: () => Effect.succeed(options.shell ?? "/bin/zsh"),
+      attachStream: () => Effect.die("unused in ProjectSetupScriptRunner tests"),
+      attachOutputStream: () => Stream.die("unused in ProjectSetupScriptRunner tests"),
+      observeStream: () => Effect.die("unused in ProjectSetupScriptRunner tests"),
+      resyncStream: () => Effect.die("unused in ProjectSetupScriptRunner tests"),
+      subscribe: (listener) =>
+        Effect.sync(() => {
+          listeners.add(listener);
+          return () => listeners.delete(listener);
         }),
-        ServerSettings.layerTest(),
-        NodeCrypto.layer,
+      write: (input) => Queue.offer(writes, input.data).pipe(Effect.asVoid),
+      writeAuthorized: (input, canWrite) =>
+        canWrite.pipe(
+          Effect.flatMap((permitted) =>
+            permitted ? Queue.offer(writes, input.data) : Effect.succeed(false),
+          ),
+        ),
+      resize: () => Effect.void,
+      clear: () => Effect.void,
+      close: () =>
+        Effect.sync(() => {
+          session = undefined;
+        }).pipe(
+          Effect.andThen(
+            Effect.forEach([...listeners], (listener) => listener({ ...event, type: "closed" }), {
+              discard: true,
+            }),
+          ),
+        ),
+      closeIdle: (input) => Queue.offer(closed, input.terminalId).pipe(Effect.asVoid),
+      closeOnDone: () => Effect.void,
+      hasActiveSubprocess: () => Effect.succeed(false),
+      listMetadata: Effect.succeed([]),
+      subscribeMetadata: () => Effect.succeed(() => {}),
+    }),
+  );
+  const layerNode = Layer.mergeAll(NodeServices.layer, NodeCrypto.layer);
+  const layerDatabase = SqlitePersistence.layerMemory;
+  const layerSettings = ServerSettings.layerTest();
+  const layerWorkspacePaths = WorkspacePaths.layer.pipe(Layer.provide(NodeServices.layer));
+  const layerConfig = ServerConfig.layerTest("/repo", { prefix: "supaterm-setup-runner-" }).pipe(
+    Layer.provide(layerNode),
+  );
+  const layerProjectionStore = ProjectionStore.layer.pipe(
+    Layer.provide(NodeCrypto.layerDigest),
+    Layer.provide(layerDatabase),
+  );
+  const layerEventSink = EventSink.layerFromStores.pipe(
+    Layer.provide(
+      Layer.mergeAll(
+        EventStore.layer,
+        ProjectStore.layer,
+        CommandReceiptStore.layer.pipe(Layer.provide(NodeCrypto.layerDigest)),
+        EffectOutbox.layer,
+        TurnItemPositionStore.layer,
+        layerProjectionStore,
+        ThreadViewers.layer,
+      ).pipe(Layer.provide(layerDatabase)),
+    ),
+  );
+  const layerProjectService = ProjectService.layer.pipe(
+    Layer.provide(
+      Layer.mergeAll(
+        ProjectStore.layer,
+        layerProjectionStore,
+        layerEventSink,
+        IdAllocator.layer,
+        layerConfig,
+        layerSettings,
+        ProjectEnrichmentService.layer.pipe(
+          Layer.provide(
+            Layer.mergeAll(
+              Layer.succeed(RepositoryIdentityResolver.RepositoryIdentityResolver, {
+                resolve: () => Effect.succeed(null),
+              }),
+              ProjectFaviconResolver.layer.pipe(
+                Layer.provide(
+                  Layer.mergeAll(
+                    layerWorkspacePaths,
+                    SupatermProjectFileLoader.layer.pipe(Layer.provide(NodeServices.layer)),
+                    NodeServices.layer,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ).pipe(
+        Layer.provideMerge(layerDatabase),
+        Layer.provideMerge(layerWorkspacePaths),
+        Layer.provideMerge(layerNode),
       ),
     ),
   );
+  const context = yield* Layer.build(
+    ProjectSetupScriptRunner.layer.pipe(
+      Layer.provide(
+        Layer.mergeAll(
+          terminals,
+          layerProjectService,
+          layerProjectionStore,
+          layerSettings,
+          layerNode,
+        ),
+      ),
+    ),
+  );
+  const runner = Context.get(context, ProjectSetupScriptRunner.ProjectSetupScriptRunner);
   const start = runner.runForThread({
     threadId,
     worktreePath: "/repo/.supaterm/worktrees/feature",
     ...(options.canWriteCommand ? { canWriteCommand: options.canWriteCommand } : {}),
-    ...(options.trigger ? { trigger: options.trigger } : {}),
     observeCompletion: { onOutputLine: (line) => Queue.offer(outputLines, line) },
     ...(options.writeAllowed === undefined
       ? {}
@@ -142,25 +212,22 @@ const makeHarness = Effect.fn(function* (options: {
           command: options.command ?? "vp i",
           icon: "configure",
           runOnWorktreeCreate: true,
-          ...(options.trigger === "done" ? { runOnDone: true } : {}),
         },
       ],
     },
   });
   const emit = (terminalEvent: TerminalEvent) =>
     Effect.forEach([...listeners], (listener) => listener(terminalEvent), { discard: true });
-  return { start, listeners, writes, outputLines, closed, closes, emit, openedSessions, opens };
+  return { start, listeners, writes, outputLines, closed, emit, openedSessions };
 });
 
 const setup = Effect.fn(function* (
   options: {
     readonly canWriteCommand?: Effect.Effect<boolean>;
     readonly command?: string;
-    readonly history?: string;
     readonly writeAllowed?: boolean;
     readonly previousSession?: TerminalSessionSnapshot;
-    readonly shell?: string | null;
-    readonly trigger?: "setup" | "done";
+    readonly shell?: string;
   } = {},
 ) {
   const harness = yield* makeHarness(options);
@@ -316,22 +383,16 @@ describe("ProjectSetupScriptRunner", () => {
     }),
   );
 
-  it.effect.each([false])(
-    "does not type into a shell that exits during startup (before shell lookup: %s)",
-    (beforeShellLookup) =>
-      Effect.gen(function* () {
-        const { result, completion, writes, emit, listeners } = yield* setup(
-          beforeShellLookup ? { shell: null } : {},
-        );
-        if (!beforeShellLookup) {
-          yield* emit({ ...event, type: "exited", exitCode: 1, exitSignal: null });
-        }
-        expect(yield* completion).toMatchObject({ exitCode: null });
-        expect(result.status === "started" && (yield* result.commandWritten!)).toBe(false);
-        yield* TestClock.adjust("1 minute");
-        expect(yield* Queue.size(writes)).toBe(0);
-        expect(listeners.size).toBe(0);
-      }),
+  it.effect("does not type into a shell that exits during startup", () =>
+    Effect.gen(function* () {
+      const { result, completion, writes, emit, listeners } = yield* setup();
+      yield* emit({ ...event, type: "exited", exitCode: 1, exitSignal: null });
+      expect(yield* completion).toMatchObject({ exitCode: null });
+      expect(result.status === "started" && (yield* result.commandWritten!)).toBe(false);
+      yield* TestClock.adjust("1 minute");
+      expect(yield* Queue.size(writes)).toBe(0);
+      expect(listeners.size).toBe(0);
+    }),
   );
 });
 
@@ -385,7 +446,6 @@ const runObservedSetup = Effect.fnUntraced(function* (
   yield* emit({ ...event, type: "closed" });
   return {
     submitted,
-    shellInput,
     lines: yield* Queue.clear(outputLines),
     exitCode: (yield* completion).exitCode,
   };
@@ -415,13 +475,11 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("POSIX setup co
     }),
   );
 
-  it.live.each([{ name: "an explicit exit", command: "exit 7", exitCode: 7 }])(
-    "reports a nonzero completion for $name",
-    ({ command, exitCode }) =>
-      Effect.gen(function* () {
-        const result = yield* runObservedSetup(command);
-        assert.equal(result.exitCode, exitCode);
-      }),
+  it.live("reports a nonzero completion for an explicit exit", () =>
+    Effect.gen(function* () {
+      const result = yield* runObservedSetup("exit 7");
+      assert.equal(result.exitCode, 7);
+    }),
   );
 });
 

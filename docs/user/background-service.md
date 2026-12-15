@@ -34,7 +34,7 @@ SUPATERM_HOST=127.0.0.1
 ## Platform support
 
 - **Linux**: Requires systemd user services. Setup enables lingering so Supaterm starts at boot and survives logout, and prints a recovery command if that needs administrator rights. Agents and terminals run in their own systemd scopes, so when one exhausts memory only that agent is killed and its turn fails with "Killed: out of memory."
-- **macOS**: Starts at login, stops at logout. Keep the Mac logged in and awake for unattended access. If agents can't read Desktop/Documents/Downloads, grant Full Disk Access to the `supaterm` path in `~/Library/LaunchAgents/com.supaterm.desktop.service.plist`.
+- **macOS**: Starts at login, stops at logout. Keep the Mac logged in and awake for unattended access. If agents can't read Desktop/Documents/Downloads, grant Full Disk Access to the `supaterm` path in `~/Library/LaunchAgents/com.supaterm.desktop.service.plist`. That path stays the same across updates, so the grant carries over; a service installed by an older version moves to it on its next update and needs the grant once more.
 - **Windows**: Runs windowless via Task Scheduler (`supaterm-<domain>-<user>`) while signed in and restarts within a minute if it exits. Lock the screen instead of signing out for unattended access.
 
 On macOS and Windows, installing over SSH while nobody is logged in can fail at the final start step; the service is still installed and starts at the next login.

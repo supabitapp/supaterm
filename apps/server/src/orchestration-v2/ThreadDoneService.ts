@@ -239,6 +239,31 @@ export function isAutoMarkDoneCandidate(
   return !threadHasQueuedTurnStart(thread, nowMs);
 }
 
+export const isSnoozed = ProjectionStore.isSnoozed;
+
+/**
+ * Another open thread in the worktree may still need what a Done script tears down, so only the
+ * last one to leave runs it. Children that leave cleanup to a parent there, archived or not, don't
+ * hold it back.
+ */
+export function worktreeUsedByOtherThread(
+  threadId: ThreadId,
+  worktree: {
+    readonly threads: ReadonlyArray<
+      Pick<OrchestrationV2ThreadShell, "id" | "doneOverride" | "lineage">
+    >;
+    readonly archivedThreads: ReadonlyArray<Pick<OrchestrationV2ThreadShell, "id">>;
+  },
+): boolean {
+  const ids = new Set([...worktree.threads, ...worktree.archivedThreads].map(({ id }) => id));
+  return worktree.threads.some(
+    (other) =>
+      other.id !== threadId &&
+      other.doneOverride !== "done" &&
+      (other.lineage.parentThreadId === null || !ids.has(other.lineage.parentThreadId)),
+  );
+}
+
 export function resolveAutoMarkDoneAt(input: {
   readonly thread: ProjectionStore.ProjectionDoneCandidate;
   readonly pullRequest: DonePullRequest | null;
@@ -840,17 +865,35 @@ export const make = Effect.gen(function* () {
   const doneScriptRuns = yield* FiberSet.make<void>();
   const doneScriptSlot = yield* Semaphore.make(1);
   const pendingDoneScripts = yield* PendingDoneScripts.PendingDoneScripts;
+  // Scripts waiting for the last open thread in their worktree, bound to that worktree.
+  const heldDoneScripts = new Map<
+    ThreadId,
+    { readonly worktreePath: string; readonly doneAt: DateTime.Utc }
+  >();
 
   // The done script skips the shared checkout, where other threads may still be working.
   const runDoneScript = Effect.fn("ThreadDoneServiceV2.runDoneScript")(
     function* (threadId: ThreadId, queuedAt: DateTime.Utc) {
       // Leaving the script queued instead runs it again after a restart.
       const dequeue = pendingDoneScripts.clear(threadId, queuedAt);
+      const held = heldDoneScripts.get(threadId);
+      const heldIn =
+        held !== undefined && DateTime.Equivalence(held.doneAt, queuedAt)
+          ? held.worktreePath
+          : undefined;
+      // Cleared before the queue check: a newer Done mark leaves this one unqueued but still held.
+      if (heldIn !== undefined) heldDoneScripts.delete(threadId);
+      // Another thread's script in the same worktree already covered this one.
+      if (!pendingDoneScripts.isQueued(threadId, queuedAt)) return;
       // Read the thread once the slot is held: it may have re-engaged, moved or gone while queued.
       const queued = yield* projections.getThread(threadId);
       if (queued.deletedAt !== null || queued.doneOverride !== "done") return yield* dequeue;
       const worktreePath = queued.worktreePath;
       if (worktreePath === null) return yield* dequeue;
+      // A held script tears down the worktree that held it, never the one its thread moved to.
+      if (heldIn !== undefined && heldIn !== worktreePath) return yield* dequeue;
+      // A move drops the queued row in its own write; a waiting run still finds it in memory.
+      if (!(yield* pendingDoneScripts.isPersisted(threadId))) return yield* dequeue;
       if (!(yield* fileSystem.exists(worktreePath))) {
         yield* dequeue;
         // A done script that tears something down would otherwise be skipped with no trace.
@@ -884,6 +927,12 @@ export const make = Effect.gen(function* () {
           }),
         );
         if (parent?.worktreePath === worktreePath) return yield* dequeue;
+      }
+      const worktree = yield* projections.getShellSnapshot({ worktreePath });
+      // Stays queued: the last thread to leave the worktree retries it.
+      if (worktreeUsedByOtherThread(threadId, worktree)) {
+        heldDoneScripts.set(threadId, { worktreePath, doneAt: queuedAt });
+        return;
       }
       const run = yield* projectScripts.runForThread({
         threadId,
@@ -932,7 +981,27 @@ export const make = Effect.gen(function* () {
         Effect.flatMap((written) =>
           written
             ? // The script that ran is for the thread's current Done mark, which may be newer.
-              pendingDoneScripts.clear(threadId, doneAt)
+              pendingDoneScripts.clear(threadId, doneAt).pipe(
+                Effect.andThen(
+                  Effect.forEach(
+                    [...worktree.threads, ...worktree.archivedThreads],
+                    (other) => {
+                      if (
+                        other.id === threadId ||
+                        other.doneAt === null ||
+                        !pendingDoneScripts.isQueued(other.id, other.doneAt)
+                      ) {
+                        return Effect.void;
+                      }
+                      // Covered like its own run: a repeated Done mark must not queue it again.
+                      doneActionRunAt.set(other.id, DateTime.toEpochMillis(other.doneAt));
+                      heldDoneScripts.delete(other.id);
+                      return pendingDoneScripts.clear(other.id, other.doneAt);
+                    },
+                    { discard: true },
+                  ),
+                ),
+              )
             : Effect.sync(() => {
                 if (doneActionRunAt.get(threadId) === doneAtMs) {
                   doneActionRunAt.delete(threadId);
@@ -982,12 +1051,11 @@ export const make = Effect.gen(function* () {
       const doneAt =
         done.worktreePath !== null &&
         done.doneAt !== null &&
-        doneActionRunAt.get(threadId) !== toMillis(done.doneAt)
+        doneActionRunAt.get(threadId) !== toMillis(done.doneAt) &&
+        // Marking it here keeps storage cleanup off the worktree while its terminals close.
+        (yield* pendingDoneScripts.enqueue(threadId, done.doneAt))
           ? done.doneAt
           : null;
-      // The Done mark's write persisted the queue entry; marking it here keeps storage cleanup
-      // off the worktree while its terminals close.
-      if (doneAt !== null) yield* pendingDoneScripts.enqueue(threadId, doneAt);
       yield* terminals.closeOnDone({ threadId });
       if (doneAt === null) return;
       yield* runDoneScript(threadId, doneAt).pipe(FiberSet.run(doneScriptRuns));
@@ -1005,15 +1073,31 @@ export const make = Effect.gen(function* () {
       ),
   );
 
+  // A thread that is marked Done, archives, is deleted or moves may be the last one a held script
+  // waited for. The event names only that thread's new state, so every held script re-checks its own worktree.
+  const retryHeldDoneScripts = Effect.suspend(() =>
+    Effect.forEach(
+      [...heldDoneScripts],
+      ([threadId, { doneAt }]) =>
+        runDoneScript(threadId, doneAt).pipe(FiberSet.run(doneScriptRuns)),
+      { discard: true },
+    ),
+  );
+
   const isForegroundItem = makeForegroundWorkTracker();
   const processEvent = (event: OrchestrationV2DomainEvent) => {
     const foreground = isForegroundItem(event);
     switch (event.type) {
       case "thread.marked-done":
-        return cleanUpDoneThread(event.threadId).pipe(Effect.andThen(enqueueFullSweep()));
+        return cleanUpDoneThread(event.threadId).pipe(
+          Effect.andThen(retryHeldDoneScripts),
+          Effect.andThen(enqueueFullSweep()),
+        );
       case "thread.archived":
       case "thread.deleted":
-        return enqueueFullSweep();
+        return retryHeldDoneScripts.pipe(Effect.andThen(enqueueFullSweep()));
+      case "thread.metadata-updated":
+        return retryHeldDoneScripts;
       case "thread.pull-request-link-updated":
       case "thread.pull-request-synced":
       case "thread.issue-synced":

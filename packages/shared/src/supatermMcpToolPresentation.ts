@@ -89,7 +89,8 @@ export type SupatermMcpToolSummaryAction =
   | "device"
   | "html-preview"
   | "html-render"
-  | "send-to-user";
+  | "send-to-user"
+  | "tool-search";
 
 export interface SupatermMcpToolDefinition {
   readonly displayName: string;
@@ -116,7 +117,7 @@ const PULL_REQUEST_SEARCH = tool(
   "pull-request",
 );
 
-const SUPATERM_MCP_TOOLS: Readonly<Record<string, SupatermMcpToolDefinition>> = {
+const SUPATERM_MCP_TOOL_DEFINITIONS = {
   link_pull_request: tool(
     ["Link", "Linking", "Linked", "a pull request"],
     "link-pr",
@@ -245,6 +246,10 @@ const SUPATERM_MCP_TOOLS: Readonly<Record<string, SupatermMcpToolDefinition>> = 
     "background-wait",
   ),
   supaterm_thread_interrupt: tool(
+    ["Interrupt", "Interrupting", "Requested an interrupt of", "a Supaterm thread"],
+    "thread-interrupt",
+  ),
+  supaterm_thread_force_stop: tool(
     ["Interrupt", "Interrupting", "Requested an interrupt of", "a Supaterm thread"],
     "thread-interrupt",
   ),
@@ -423,6 +428,10 @@ const SUPATERM_MCP_TOOLS: Readonly<Record<string, SupatermMcpToolDefinition>> = 
     ["Organize", "Organizing", "Organized", "a thread"],
     "thread-organize",
   ),
+  supaterm_thread_group: tool(
+    ["Organize", "Organizing", "Organized", "a thread"],
+    "thread-organize",
+  ),
   supaterm_thread_update: tool(
     ["Update", "Updating", "Updated", "Supaterm thread metadata"],
     "thread-update",
@@ -495,7 +504,14 @@ const SUPATERM_MCP_TOOLS: Readonly<Record<string, SupatermMcpToolDefinition>> = 
   html_preview: tool(["Preview", "Previewing", "Previewed", "an HTML page"], "html-preview"),
   html_render: tool(["Render", "Rendering", "Rendered", "an HTML page"], "html-render"),
   send_to_user: tool(["Send", "Sending", "Sent", "a message"], "send-to-user"),
-};
+  tool_search: tool(["Search", "Searching", "Searched", "Supaterm tools"], "tool-search"),
+} satisfies Record<string, SupatermMcpToolDefinition>;
+
+/** Every Supaterm MCP tool with row and summary copy; the server type-checks its toolkits against it. */
+export type SupatermMcpToolId = keyof typeof SUPATERM_MCP_TOOL_DEFINITIONS;
+
+const SUPATERM_MCP_TOOLS: Readonly<Record<string, SupatermMcpToolDefinition>> =
+  SUPATERM_MCP_TOOL_DEFINITIONS;
 
 export const SUPATERM_MCP_TOOL_NAMES: ReadonlySet<string> = new Set(
   Object.keys(SUPATERM_MCP_TOOLS),
@@ -557,6 +573,10 @@ function parseSupatermMcpToolName(value: string): string | null {
     if (label.endsWith(`_${tool}`) && tool.length > (longest?.length ?? 0)) longest = tool;
   }
   return longest;
+}
+
+export function isSupatermMcpServerName(server: string): boolean {
+  return SUPATERM_MCP_SERVER_ALIASES.has(server.toLowerCase());
 }
 
 export function resolveSupatermMcpToolId(toolName: string | null | undefined): string | null {

@@ -1,4 +1,5 @@
 import { useAtomMount } from "@effect/atom-react";
+import { gitCommandErrorDetail } from "@supaterm/client-runtime/errors";
 
 import { EnvironmentProject, EnvironmentThreadShell } from "@supaterm/client-runtime/state/shell";
 import type { AtomCommandResult } from "@supaterm/client-runtime/state/runtime";
@@ -231,7 +232,9 @@ export function useSelectedThreadGitActions(repository?: GitRepositoryTarget) {
         : await vcsActionManager.track(appAtomRegistry, target, { operation, label }, run);
     if (AsyncResult.isFailure(result)) {
       const error = Cause.squash(result.cause);
-      const message = error instanceof Error ? error.message : m(msg("Git action failed."));
+      const message =
+        gitCommandErrorDetail(error) ??
+        (error instanceof Error ? error.message : m(msg("Git action failed.")));
       setPendingConnectionError(message);
       reportGitActionResult({
         type: "error",

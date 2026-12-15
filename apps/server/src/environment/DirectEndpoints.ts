@@ -182,6 +182,7 @@ export const make = Effect.gen(function* () {
   const httpClient = yield* HttpClient.HttpClient;
   const platform = yield* HostProcess.Platform;
   const fileSystem = yield* FileSystem.FileSystem;
+  const networkInterfaces = yield* HostProcess.NetworkInterfaces;
   const environmentId = yield* (yield* ServerEnvironment.ServerEnvironment).getEnvironmentId;
 
   const servedEndpoint = yield* Ref.make<Option.Option<string>>(Option.none());
@@ -192,7 +193,7 @@ export const make = Effect.gen(function* () {
   } | null = null;
   const resolveAvailable = Effect.fn("DirectEndpoints.resolveAvailable")(function* () {
     const captureSeq = ++boundCaptureSeq;
-    const interfaces = NodeOS.networkInterfaces();
+    const interfaces = networkInterfaces();
     const isolatedBridges =
       platform === "linux" && isWildcardHost(config.host)
         ? yield* readIsolatedLinuxBridges(Object.keys(interfaces)).pipe(

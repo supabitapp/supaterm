@@ -1,28 +1,81 @@
 // oxlint-disable effecttsgo/node-builtin-import -- serves the proxy on a real HTTP server with production WebSocket options.
 import { expect, it } from "@effect/vitest";
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NodeWS from "@effect/platform-node/NodeWS";
 import * as NodeHttp from "node:http";
 import * as NodeNet from "node:net";
 import * as Context from "effect/Context";
-import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Queue from "effect/Queue";
+import * as Redacted from "effect/Redacted";
 import * as TestClock from "effect/testing/TestClock";
 import { HttpRouter, HttpServer } from "effect/http";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Socket from "effect/socket/Socket";
-import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
-import {
-  AuthOrchestrationOperateScope,
-  AuthSessionId,
-  LOCAL_DEVICE_HOST_ID,
-} from "@supaterm/contracts";
+import { AuthOrchestrationOperateScope, LOCAL_DEVICE_HOST_ID } from "@supaterm/contracts";
+
 import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
+import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as SessionStore from "../auth/SessionStore.ts";
-import * as DeviceService from "./DeviceService.ts";
+import * as ServerConfig from "../config.ts";
+import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
+import * as SqlitePersistence from "../persistence/Sqlite.ts";
+import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
+import * as ServerSettings from "../serverSettings.ts";
+import * as DeviceHost from "./DeviceHost.ts";
 import * as DeviceHubProxy from "./DeviceHubProxy.ts";
+import * as DeviceService from "./DeviceService.ts";
+
+const makeTestDeviceHost = (origin: string): DeviceHost.DeviceHost["Service"] => {
+  const unexpected = Effect.die("Unexpected device operation");
+  const ready: DeviceHost.DeviceHostReady = {
+    nodePath: "node",
+    hub: { origin },
+    devices: {
+      list: Effect.succeed({ devices: [], detail: undefined }),
+      boot: () => unexpected,
+      attach: () => unexpected,
+      shutdown: () => unexpected,
+      screenshot: () => unexpected,
+    },
+    run: () => unexpected,
+    helpers: { serveSimAxSettings: null, serveSimCli: null },
+  };
+  return DeviceHost.DeviceHost.of({
+    id: LOCAL_DEVICE_HOST_ID,
+    label: "This machine",
+    summary: Effect.succeed({
+      id: LOCAL_DEVICE_HOST_ID,
+      kind: "local",
+      label: "This machine",
+      hubInstalled: true,
+      agentDeviceInstalled: true,
+      platforms: [
+        { platform: "ios", available: true },
+        { platform: "android", available: true },
+      ],
+    }),
+    platformAvailability: (platform) => Effect.succeed({ platform, available: true }),
+    ensureReady: () => Effect.succeed(ready),
+    ensureAgentReady: () => unexpected,
+    current: Effect.succeed(ready),
+    stopAgent: Effect.void,
+    stop: Effect.void,
+  });
+};
+
+const layerAuth = EnvironmentAuth.layer.pipe(
+  Layer.provide(ManagedPolicy.layerTest()),
+  Layer.provide(SqlitePersistence.layerMemory),
+  Layer.provide(ServerSecretStore.layer),
+  Layer.provide(ServerEnvironment.layerIdentity),
+  Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "supaterm-device-hub-stream-" })),
+  Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
+);
 
 const listenHub = Effect.fn("DeviceHubProxyTest.listenHub")(function* (
   onConnection: (socket: NodeWS.WebSocket) => void,
@@ -46,10 +99,15 @@ const listenHub = Effect.fn("DeviceHubProxyTest.listenHub")(function* (
   return address.port;
 });
 
-const serveProxy = Effect.fn("DeviceHubProxyTest.serveProxy")(function* (
-  hubPort: number,
-  invalidated: Effect.Effect<void> = Effect.never,
-) {
+const serveProxy = Effect.fn("DeviceHubProxyTest.serveProxy")(function* (hubPort: number) {
+  const host = makeTestDeviceHost(`http://127.0.0.1:${hubPort}`);
+  const layerDevices = Layer.effect(
+    DeviceService.DeviceService,
+    DeviceService.makeWithHosts(new Map([[host.id, host]])),
+  ).pipe(
+    Layer.provide(ServerSettings.layerTest({ enableDeviceSupport: true })),
+    Layer.provide(NodeCrypto.layer),
+  );
   const services = yield* Layer.build(
     HttpRouter.serve(DeviceHubProxy.layer, { disableListenLog: true }).pipe(
       // Production's WebSocket options, so viewers can offer permessage-deflate.
@@ -60,38 +118,22 @@ const serveProxy = Effect.fn("DeviceHubProxyTest.serveProxy")(function* (
         }),
       ),
       Layer.provide(FetchHttpClient.layer),
-      Layer.provide(
-        Layer.mock(SessionStore.SessionStore, {
-          cookieName: "test",
-          awaitInvalidation: () => invalidated,
-        }),
-      ),
-      Layer.provide(
-        Layer.succeed(EnvironmentAuth.EnvironmentAuth, {
-          authenticateWebSocketUpgrade: () =>
-            Effect.succeed({
-              sessionId: AuthSessionId.make("test"),
-              subject: "test",
-              method: "bearer-access-token",
-              scopes: [AuthOrchestrationOperateScope],
-            }),
-        } as unknown as EnvironmentAuth.EnvironmentAuth["Service"]),
-      ),
-      Layer.provide(
-        Layer.succeed(DeviceService.DeviceService, {
-          currentReadiness: () =>
-            Effect.succeed({
-              hostId: LOCAL_DEVICE_HOST_ID,
-              hub: { origin: `http://127.0.0.1:${hubPort}` },
-            }),
-        } as DeviceService.DeviceService["Service"]),
-      ),
+      Layer.provideMerge(layerAuth),
+      Layer.provide(layerDevices),
     ),
   );
-  return HttpServer.formatAddress(Context.get(services, HttpServer.HttpServer).address).replace(
-    /^http/,
-    "ws",
-  );
+  const auth = Context.get(services, EnvironmentAuth.EnvironmentAuth);
+  const sessions = Context.get(services, SessionStore.SessionStore);
+  const session = yield* auth.issueSession({ scopes: [AuthOrchestrationOperateScope] });
+  const { ticket } = yield* auth.issueWebSocketTicket(session, { use: "media" });
+  return {
+    origin: HttpServer.formatAddress(Context.get(services, HttpServer.HttpServer).address).replace(
+      /^http/,
+      "ws",
+    ),
+    ticket: encodeURIComponent(Redacted.value(ticket)),
+    revoke: sessions.revoke(session.sessionId),
+  };
 });
 
 it.effect("preserves binary input and admission frames through the real socket proxy", () =>
@@ -102,13 +144,12 @@ it.effect("preserves binary input and admission frames through the real socket p
       socket.send(Uint8Array.of(0x83));
       socket.on("message", (data, binary) => socket.send(data, { binary }));
     });
-    const invalidated = yield* Deferred.make<void>();
-    const origin = yield* serveProxy(hubPort, Deferred.await(invalidated));
+    const { origin, ticket, revoke } = yield* serveProxy(hubPort);
     const client = yield* Effect.acquireRelease(
       Effect.sync(
         () =>
           new WebSocket(
-            `${origin}/api/device-hub/vendor/serve-sim/helper/ws?device=test&wsTicket=test`,
+            `${origin}/api/device-hub/vendor/serve-sim/helper/ws?device=test&wsTicket=${ticket}`,
           ),
       ),
       (socket) => Effect.sync(() => socket.close()),
@@ -130,7 +171,7 @@ it.effect("preserves binary input and admission frames through the real socket p
     const closed = new Promise<void>((resolve) =>
       client.addEventListener("close", () => resolve(), { once: true }),
     );
-    yield* Deferred.succeed(invalidated, undefined);
+    yield* revoke;
     yield* Effect.promise(() => Promise.all([closed, upstreamClosed.promise]));
   }),
 );
@@ -152,11 +193,11 @@ const stallViewer = Effect.fn("DeviceHubProxyTest.stallViewer")(function* () {
       Queue.offerUnsafe(handled, undefined);
     });
   });
-  const origin = yield* serveProxy(hubPort);
+  const { origin, ticket } = yield* serveProxy(hubPort);
   const viewer = yield* Effect.acquireRelease(
     Effect.promise(() => {
       const socket = new NodeWS.WebSocket(
-        `${origin}/api/device-hub/vendor/serve-emu/ws?wsTicket=test`,
+        `${origin}/api/device-hub/vendor/serve-emu/ws?wsTicket=${ticket}`,
         { perMessageDeflate: true },
       );
       return new Promise<NodeWS.WebSocket>((resolve, reject) => {

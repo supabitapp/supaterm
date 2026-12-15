@@ -13,7 +13,7 @@ import { T, useGT, useMessages } from "gt-react";
 import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import type { EnvironmentId, ScheduledTask } from "@supaterm/contracts";
-import { AuthOrchestrationOperateScope } from "@supaterm/contracts";
+import { AuthOrchestrationOperateScope, reportedScheduledRunStatus } from "@supaterm/contracts";
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
 import {
   isAtomCommandInterrupted,
@@ -397,6 +397,9 @@ function LastRunStatus({ task, now }: { readonly task: ScheduledTask; readonly n
   const m = useMessages();
   const status = task.lastRunStatus;
   const label = lastRunLabel(task, now, m);
+  if (reportedScheduledRunStatus(task) === "queued") {
+    return <Badge variant="outline">{gt({ context: "scheduled task run status" })`Queued`}</Badge>;
+  }
   if (status === "never" || status === "succeeded") {
     return (
       <span className="tabular-nums text-muted-foreground">

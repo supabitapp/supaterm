@@ -363,6 +363,34 @@ export function buildSearchSnippet(text: string, matchStart: number): string {
   return `${start > 0 ? "…" : ""}${shown.slice(0, end)}${cut ? "…" : ""}`;
 }
 
+// Done predicates repeat the active shell index expressions so SQLite filters on the index
+// before it reads and parses payload_json.
+export const olderDoneTitleCandidatesQuery = (
+  sql: SqlClient.SqlClient,
+  { before, projectIds }: { readonly before: string; readonly projectIds: string | null },
+) => sql`
+  SELECT
+    threads.thread_id AS id,
+    json_extract(threads.payload_json, '$.title') AS title,
+    json_extract(threads.payload_json, '$.branch') AS branch,
+    json_extract(threads.payload_json, '$.pullRequests') AS "pullRequests",
+    json_extract(threads.payload_json, '$.branchPullRequest') AS "branchPullRequest",
+    json_extract(threads.payload_json, '$.issues') AS issues,
+    json_extract(threads.payload_json, '$.opens') AS opens,
+    json_extract(threads.payload_json, '$.createdAt') AS "createdAt",
+    json_extract(threads.payload_json, '$.createdBy') AS "createdBy",
+    json_extract(threads.payload_json, '$.pinnedAt') AS "pinnedAt",
+    projects.title AS "projectTitle"
+  FROM orchestration_v2_projection_threads AS threads
+  INNER JOIN projection_projects AS projects
+    ON projects.project_id = threads.project_id
+  WHERE (CASE WHEN json_valid(threads.payload_json) THEN json_extract(threads.payload_json, '$.doneOverride') END) = 'done'
+    AND (CASE WHEN json_valid(threads.payload_json) THEN json_extract(threads.payload_json, '$.doneAt') END) < ${before}
+    AND ${searchableThreadCondition(sql, "threads")}
+    AND projects.deleted_at IS NULL
+    ${projectIds === null ? sql`` : sql`AND threads.project_id IN (SELECT value FROM json_each(${projectIds}))`}
+`;
+
 // Filter hidden subagents and side chats before the hit limit; JS checks word starts and ranking.
 // Both paths narrow Latin tokens with Latin-1 and Extended-A/B/Additional accent variants.
 // Without FTS5 trigrams, or for two-character CJK words, scan the same eligible messages;
@@ -636,28 +664,7 @@ export const make = Effect.gen(function* () {
       projectIds: Schema.NullOr(TokenList),
     }),
     Result: OlderDoneTitleRow,
-    execute: ({ before, projectIds }) => sql`
-      SELECT
-        threads.thread_id AS id,
-        json_extract(threads.payload_json, '$.title') AS title,
-        json_extract(threads.payload_json, '$.branch') AS branch,
-        json_extract(threads.payload_json, '$.pullRequests') AS "pullRequests",
-        json_extract(threads.payload_json, '$.branchPullRequest') AS "branchPullRequest",
-        json_extract(threads.payload_json, '$.issues') AS issues,
-        json_extract(threads.payload_json, '$.opens') AS opens,
-        json_extract(threads.payload_json, '$.createdAt') AS "createdAt",
-        json_extract(threads.payload_json, '$.createdBy') AS "createdBy",
-        json_extract(threads.payload_json, '$.pinnedAt') AS "pinnedAt",
-        projects.title AS "projectTitle"
-      FROM orchestration_v2_projection_threads AS threads
-      INNER JOIN projection_projects AS projects
-        ON projects.project_id = threads.project_id
-      WHERE ${searchableThreadCondition(sql, "threads")}
-        AND projects.deleted_at IS NULL
-        AND json_extract(threads.payload_json, '$.doneOverride') = 'done'
-        AND json_extract(threads.payload_json, '$.doneAt') < ${before}
-        ${projectIds === null ? sql`` : sql`AND threads.project_id IN (SELECT value FROM json_each(${projectIds}))`}
-    `,
+    execute: (request) => olderDoneTitleCandidatesQuery(sql, request),
   });
 
   const olderDoneIds = SqlSchema.findAll({
@@ -671,9 +678,9 @@ export const make = Effect.gen(function* () {
       SELECT threads.thread_id AS id
       FROM orchestration_v2_projection_threads AS threads
       WHERE threads.thread_id IN (SELECT value FROM json_each(${threadIds}))
+        AND (CASE WHEN json_valid(threads.payload_json) THEN json_extract(threads.payload_json, '$.doneOverride') END) = 'done'
+        AND (CASE WHEN json_valid(threads.payload_json) THEN json_extract(threads.payload_json, '$.doneAt') END) < ${before}
         AND ${searchableThreadCondition(sql, "threads")}
-        AND json_extract(threads.payload_json, '$.doneOverride') = 'done'
-        AND json_extract(threads.payload_json, '$.doneAt') < ${before}
         ${projectIds === null ? sql`` : sql`AND threads.project_id IN (SELECT value FROM json_each(${projectIds}))`}
     `,
   });

@@ -66,6 +66,7 @@ export function resolveInlineCodeFileLinkMeta(
   codeText: string,
   cwd?: string,
   baseDir: string | undefined = cwd,
+  homeDirectory?: string,
 ): MarkdownFileLinkMeta | null {
   const candidate = inlineCodeFilePathCandidate(codeText);
   if (candidate === null) return null;
@@ -74,6 +75,7 @@ export function resolveInlineCodeFileLinkMeta(
     candidate,
     cwd,
     inlineCodePathNamesFromWorkspaceRoot(candidate, cwd, baseDir) ? cwd : baseDir,
+    homeDirectory,
   );
 }
 
@@ -92,8 +94,9 @@ export function resolveMarkdownFileLinkMeta(
   href: string | undefined,
   cwd?: string,
   baseDir: string | undefined = cwd,
+  homeDirectory?: string,
 ): MarkdownFileLinkMeta | null {
-  const resolved = resolveMarkdownFileLink(href, cwd, baseDir);
+  const resolved = resolveMarkdownFileLink(href, cwd, baseDir, homeDirectory);
   if (!resolved) return null;
   const {
     sourcePath,

@@ -57,7 +57,7 @@ export interface ThreadStatusLineModel {
   readonly accessibilityLabel?: string;
   /** Tapping the label opens the state's detail. */
   readonly onOpen?: () => void;
-  readonly action: {
+  readonly action?: {
     readonly label: string;
     readonly accessibilityLabel: string;
     readonly disabled: boolean;
@@ -101,18 +101,22 @@ export function ThreadStatusLine(props: {
           {body}
         </View>
       )}
-      <Text className="text-xs text-foreground-muted">·</Text>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={action.accessibilityLabel}
-        accessibilityState={{ disabled: action.disabled }}
-        disabled={action.disabled}
-        onPress={action.onPress}
-        hitSlop={8}
-        className={`active:opacity-70 ${action.disabled ? "opacity-50" : ""}`}
-      >
-        <Text className="font-supaterm-medium text-xs text-foreground">{action.label}</Text>
-      </Pressable>
+      {action ? (
+        <>
+          <Text className="text-xs text-foreground-muted">·</Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={action.accessibilityLabel}
+            accessibilityState={{ disabled: action.disabled }}
+            disabled={action.disabled}
+            onPress={action.onPress}
+            hitSlop={8}
+            className={`active:opacity-70 ${action.disabled ? "opacity-50" : ""}`}
+          >
+            <Text className="font-supaterm-medium text-xs text-foreground">{action.label}</Text>
+          </Pressable>
+        </>
+      ) : null}
     </View>
   );
 }

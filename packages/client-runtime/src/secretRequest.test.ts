@@ -97,6 +97,20 @@ describe("secretRequestAnswerInput with fields", () => {
     });
     expect(decodeAnswer(encodeAnswer(input))).toEqual(input);
   });
+
+  it("omits an optional field left empty", () => {
+    const withHost = {
+      ...item,
+      fields: [...item.fields, { name: "host", label: "Host", optional: true }],
+    };
+    expect(secretRequestInputs(withHost).at(-1)).toMatchObject({ key: "host", optional: true });
+    expect(
+      secretRequestAnswerInput(withHost, {
+        type: "save",
+        values: { email: "a@b.c", constructor: "pw", host: " " },
+      })?.answer,
+    ).toEqual({ type: "save", values: { email: "a@b.c", constructor: "pw" } });
+  });
 });
 
 describe("secretRequestLink", () => {

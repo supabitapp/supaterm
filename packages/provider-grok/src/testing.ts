@@ -3,8 +3,8 @@ export {
   GROK_PROVIDER,
   grokLaunchRuntimeMode,
   makeGrokAcpAdapterFlavor,
-  makeGrokAdapterV2,
-  type GrokAdapterV2Options,
+  makeGrokAdapter,
+  type GrokAdapterOptions,
 } from "./server/adapter.ts";
 export {
   GROK_ACP_CANCEL_META,

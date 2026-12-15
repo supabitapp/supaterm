@@ -112,6 +112,7 @@ import {
   type AtomCommandResult,
 } from "@supaterm/client-runtime/state/runtime";
 import { isElectron } from "../env";
+import { groupIconColor } from "../projectIconColors";
 import {
   shortcutLabelForCommand,
   threadJumpCommandForIndex,
@@ -636,6 +637,7 @@ function useSidebarThreads(input: {
     ],
     routeKey: routeRowThreadKey,
     doneThreads,
+    loadedThreads: threads,
   });
   const threadGroupLayout: SidebarThreadGroupLayout = {
     sections: new Set(outlinedSections),
@@ -1101,6 +1103,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const confirmThreadDelete = useClientSettings((s) => s.confirmThreadDelete);
   const confirmThreadArchive = useClientSettings((s) => s.confirmThreadArchive);
   const timestampFormat = useClientSettings((s) => s.timestampFormat);
+  const groupTintEnabled = useClientSettings((s) => s.sidebarThreadGroupTint);
   const rowLayout = resolveSidebarRowLayout(useClientSettings((s) => s.sidebarRowLayout));
   const threadGrouping = useClientSettings((s) => s.sidebarThreadGrouping);
   const hideOfflineEnvironments = useClientSettings((s) => s.sidebarHideOfflineEnvironments);
@@ -3645,6 +3648,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             : null
                         }
                         activeGroup={outline?.active}
+                        groupTint={
+                          groupTintEnabled ? groupIconColor(outline?.group.icon) : undefined
+                        }
                         section={section}
                         navigationParent={
                           outline?.id ??
@@ -3775,6 +3781,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         <SidebarThreadGroup
                           key={outline.id}
                           outline={outline}
+                          tint={groupTintEnabled ? groupIconColor(outline.group.icon) : undefined}
                           canEdit={canOperateThreads(outline.members)}
                           canTriage={canOperateThreads(outline.members, true)}
                           canPin={

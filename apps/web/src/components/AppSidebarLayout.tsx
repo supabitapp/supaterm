@@ -32,6 +32,7 @@ import {
 import { BackgroundThreadAnnouncer } from "./BackgroundThreadAnnouncer";
 import { HistorySwipeNavigation } from "./HistorySwipeNavigation";
 import { navigateHistory } from "../navigationHistory";
+import { RecentThreadSwitcher } from "./recentThreads/RecentThreadSwitcher";
 import ThreadSidebar from "./Sidebar";
 import { MainSidebarToggle, SidebarHeaderWidthProbe } from "./sidebar/SidebarChrome";
 import { isAppModalPage } from "./sidebar/mainAppLocation";
@@ -367,6 +368,7 @@ export function AppSidebarLayout({
           {showSidebar ? <SidebarHeaderWidthProbe onWidthChange={setHeaderWidth} /> : null}
           {children}
           <BackgroundThreadAnnouncer />
+          <RecentThreadSwitcher />
           {isElectron ? <HistorySwipeNavigation /> : null}
         </SidebarInsetPanel>
       </SidebarProvider>

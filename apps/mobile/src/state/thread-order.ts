@@ -6,10 +6,7 @@ import {
   reconcilePendingThreadOrder,
   type PendingThreadOrder,
 } from "../features/threads/threadOrder";
-import {
-  getThreadListV2OrderedSection,
-  nextSnoozeWakeAfter,
-} from "../features/threads/threadListV2";
+import { getThreadListOrderedSection, nextSnoozeWakeAfter } from "../features/threads/threadList";
 import { appAtomRegistry } from "./atom-registry";
 import { steadyNavigationThreadShellsAtom } from "./threads";
 import { queuedThreadKeysAtom } from "./use-thread-outbox";
@@ -64,7 +61,7 @@ export function beginPendingThreadOrder(pending: PendingThreadOrder) {
     if (current === null) return;
     const threads = appAtomRegistry.get(steadyNavigationThreadShellsAtom);
     const nowMs = Date.now();
-    const ordered = getThreadListV2OrderedSection({
+    const ordered = getThreadListOrderedSection({
       threads,
       section: current.section,
       now: new Date(nowMs).toISOString(),

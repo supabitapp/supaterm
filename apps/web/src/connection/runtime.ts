@@ -1,4 +1,5 @@
 import { Connection, type ConnectionTarget } from "@supaterm/client-runtime/connection";
+import { ClientCapabilities } from "@supaterm/client-runtime/platform";
 import type { ServerConfigSubscriptionOptions } from "@supaterm/client-runtime/state/server";
 import { ShellSnapshotLoader } from "@supaterm/client-runtime/state/shell";
 import {
@@ -38,6 +39,7 @@ const layerSnapshotLoader = Layer.mergeAll(
   ShellSnapshotLoader.layer,
   ThreadHistoryController.layer,
   PullRequestDiffLoader.layer,
+  Layer.succeed(ClientCapabilities.TimelineHistoryGaps, true),
 );
 
 type ConnectionLayerSource =

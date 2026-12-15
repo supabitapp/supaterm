@@ -1962,4 +1962,38 @@ const SUPATERM_TOOL_SENTENCES: ReadonlyMap<string, SupatermToolSentence> = new M
         )}`,
     },
   ],
+  [
+    "Write\nWriting\nWrote\nSupaterm feedback",
+    {
+      detail: ({ status }: { status: string }) =>
+        msg`${select(
+          { status },
+          {
+            inProgress: "Writing Supaterm feedback",
+            completed: "Wrote Supaterm feedback",
+            failed: "Failed to write Supaterm feedback",
+            declined: "Declined to write Supaterm feedback",
+            stopped: "Stopped writing Supaterm feedback",
+            other: "Writing Supaterm feedback",
+          },
+        )}`,
+    },
+  ],
+  [
+    "Search\nSearching\nSearched\nSupaterm tools",
+    {
+      detail: ({ status }: { status: string }) =>
+        msg`${select(
+          { status },
+          {
+            inProgress: "Searching Supaterm tools",
+            completed: "Searched Supaterm tools",
+            failed: "Failed to search Supaterm tools",
+            declined: "Declined to search Supaterm tools",
+            stopped: "Stopped searching Supaterm tools",
+            other: "Searching Supaterm tools",
+          },
+        )}`,
+    },
+  ],
 ]);

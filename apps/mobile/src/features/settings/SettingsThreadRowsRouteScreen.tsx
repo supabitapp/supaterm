@@ -10,6 +10,7 @@ import {
   setSidebarRowLineKept,
   setSidebarRowTokenForm,
   sidebarRowItemForms,
+  sidebarRowLayoutEditedAt,
   storedSidebarRowLayout,
   withoutSidebarRowItem,
   type SidebarRowItemForm,
@@ -43,14 +44,14 @@ import {
   useThreadRowMetrics,
   type ThreadRowItemContent,
   type ThreadRowStatusValue,
-} from "../threads/thread-list-v2-items";
+} from "../threads/thread-list-items";
 import {
   changeThreadSwipe,
   DEFAULT_THREAD_SWIPES,
   hasDefaultThreadSwipes,
   THREAD_SWIPE_ACTIONS,
 } from "../../lib/threadSwipePreferences";
-import { THREAD_LIST_V2_ROW_CONTENT_CLASS_NAME } from "../threads/thread-list-v2-row-appearance";
+import { THREAD_LIST_ROW_CONTENT_CLASS_NAME } from "../threads/thread-list-row-appearance";
 import { SettingsRow } from "./components/SettingsRow";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
@@ -220,6 +221,9 @@ function HeightSketch(props: { readonly sameHeight: boolean }) {
   );
 }
 
+const editedAt = (current: { readonly threadRowLayoutSetAt?: string }) =>
+  sidebarRowLayoutEditedAt(current.threadRowLayoutSetAt ?? "", new Date().toISOString());
+
 export function SettingsThreadRowsRouteScreen() {
   const gt = useGT();
   const insets = useSafeAreaInsets();
@@ -261,6 +265,7 @@ export function SettingsThreadRowsRouteScreen() {
           ),
           MOBILE_DEFAULT_STORED_LAYOUT,
         ),
+        threadRowLayoutSetAt: editedAt(current),
       }),
     });
   };
@@ -293,7 +298,7 @@ export function SettingsThreadRowsRouteScreen() {
               <View
                 key={key}
                 className={cn(
-                  THREAD_LIST_V2_ROW_CONTENT_CLASS_NAME,
+                  THREAD_LIST_ROW_CONTENT_CLASS_NAME,
                   index > 0 && "border-t border-border-subtle",
                 )}
               >
@@ -375,7 +380,12 @@ export function SettingsThreadRowsRouteScreen() {
             fullWidth
             disabled={!ready || isDefaultSidebarRowLayout(layout, MOBILE_DEFAULT_STORED_LAYOUT)}
             onPress={() => {
-              void save({ threadRowLayout: {} });
+              void save({
+                transform: (current) => ({
+                  threadRowLayout: {},
+                  threadRowLayoutSetAt: editedAt(current),
+                }),
+              });
             }}
           />
         </View>

@@ -2,7 +2,7 @@ import { initializeGT } from "gt-react-native/testing";
 import { describe, expect, it } from "vite-plus/test";
 
 import { discussionCommentCountLabel } from "../features/pull-requests/pullRequestDiffComments";
-import { resolveThreadListV2SnoozeMenuSelection } from "../features/threads/threadListV2";
+import { resolveThreadListSnoozeMenuSelection } from "../features/threads/threadList";
 import { relativeTime } from "../lib/time";
 import { m } from "./messages";
 import de from "./translations/de.json";
@@ -22,7 +22,7 @@ describe("German catalog", () => {
 
   it("labels a picked snooze preset in German", () => {
     using _locale = inGerman();
-    const selection = resolveThreadListV2SnoozeMenuSelection({
+    const selection = resolveThreadListSnoozeMenuSelection({
       event: "snooze:after:60",
       displayedPresets: [],
       now: new Date("2026-11-26T12:00:00Z"),

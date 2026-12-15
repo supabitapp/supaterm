@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { chatMarkdownClipboardPayload, restorePastedMarkdownLinks } from "./markdown-clipboard";
+import {
+  chatMarkdownClipboardPayload,
+  restorePastedMarkdownLinks,
+  serializeRenderedMarkdownFragment,
+} from "./markdown-clipboard";
 
 function selectionOf(range: Range): Selection {
   return { rangeCount: 1, getRangeAt: () => range } as unknown as Selection;
@@ -45,6 +49,12 @@ describe("restoring pasted Markdown links", () => {
       expected: "pub fn new(v: Vec<u8>) -> Self",
     },
     {
+      case: "query-like text outside a pasted link",
+      plain: "See https://example.com/api/?view=full",
+      html: '<p>See <a href="https://example.com/api/">https://example.com/api/</a>?view=full</p>',
+      expected: "See [https://example.com/api/](https://example.com/api/)?view=full",
+    },
+    {
       case: "bare web addresses that URL normalization rewrites",
       plain:
         "See https://supaterm.com, https://de.wikipedia.org/wiki/Straße, https://SUPATERM.COM/docs, https://supaterm.com:443/docs, http://supaterm.com:80/docs, https://supaterm.com?q=1, and https://supaterm.com#top.",
@@ -54,5 +64,16 @@ describe("restoring pasted Markdown links", () => {
     },
   ])("keeps $case", ({ plain, html, expected }) => {
     expect(restorePastedMarkdownLinks(plain, html)).toBe(expected);
+  });
+});
+
+describe("copying rendered links", () => {
+  it("keeps query-like text after chat's link wrapper outside the URL", () => {
+    const container = document.createElement("div");
+    container.innerHTML =
+      '<p>See <span><a href="https://example.com/api/">https://example.com/api/</a></span>?view=full</p>';
+    expect(serializeRenderedMarkdownFragment(container)).toBe(
+      "See [https://example.com/api/](https://example.com/api/)?view=full",
+    );
   });
 });

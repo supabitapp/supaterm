@@ -1152,6 +1152,29 @@ export function summarizeSupatermToolCalls(
           );
       break;
     }
+    case "tool-search": {
+      const count = selected.length;
+      label = done
+        ? resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Searched Supaterm tools ${{ count }} time`,
+                other: part`Searched Supaterm tools ${{ count }} times`,
+              },
+            )}`,
+          )
+        : resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Tried to search Supaterm tools ${{ count }} time`,
+                other: part`Tried to search Supaterm tools ${{ count }} times`,
+              },
+            )}`,
+          );
+      break;
+    }
     case "thread-list": {
       const count = selected.length;
       label = done

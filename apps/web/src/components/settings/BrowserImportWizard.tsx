@@ -4,6 +4,7 @@ import type { BROWSER_IMPORT_FAILURE_COPY, BrowserImportSource } from "@supaterm
 import { browserImportFailureMessage } from "@supaterm/client-runtime/contract-labels";
 import { ArrowDownIcon, ArrowRightIcon, CheckIcon, HardDriveIcon } from "@supaterm/icons";
 import { useRef, useState } from "react";
+import { useFormattingLocale } from "~/i18n/I18nProvider";
 
 import { cn, randomUUID } from "~/lib/utils";
 
@@ -222,15 +223,19 @@ function QuitStep({
   );
 }
 
-function cookieCountLabel(count: number | undefined, resolve: MessageResolver): string | undefined {
+function cookieCountLabel(
+  count: number | undefined,
+  resolve: MessageResolver,
+  formatCount: (value: number) => string,
+): string | undefined {
   if (count === undefined) return undefined;
   if (count === 0) return resolve(msg("no cookies"));
   return resolve(
     msg`${plural(
       { count },
       {
-        one: part`${{ formatted: count.toLocaleString() }} cookie`,
-        other: part`${{ formatted: count.toLocaleString() }} cookies`,
+        one: part`${{ formatted: formatCount(count) }} cookie`,
+        other: part`${{ formatted: formatCount(count) }} cookies`,
       },
     )}`,
   );
@@ -358,6 +363,7 @@ function ConfigureStep({
 }: ConfigureStepProps) {
   const gt = useGT();
   const m = useMessages();
+  const formatCount = new Intl.NumberFormat(useFormattingLocale()).format;
   const targetMissing =
     target.kind === "existing" &&
     !targetProfiles.some((profile) => profile.id === target.profileId);
@@ -394,7 +400,7 @@ function ConfigureStep({
                 key={profile.directory}
                 selected={sourceProfileDirectory === profile.directory}
                 title={profile.name}
-                subtitle={cookieCountLabel(profile.cookieCount, m)}
+                subtitle={cookieCountLabel(profile.cookieCount, m, formatCount)}
                 onSelect={() => onSourceProfileChange(profile.directory)}
               />
             ))}
@@ -563,20 +569,21 @@ function DoneStep({
   readonly onClose: () => void;
 }) {
   const gt = useGT();
+  const formatCount = new Intl.NumberFormat(useFormattingLocale()).format;
   return (
     <>
       <DialogHeader>
         <DialogTitle>
           {imported > 0
-            ? gt`${plural({ count: imported }, { one: part`Imported ${{ formatted: imported.toLocaleString() }} cookie`, other: part`Imported ${{ formatted: imported.toLocaleString() }} cookies` })}`
+            ? gt`${plural({ count: imported }, { one: part`Imported ${{ formatted: formatCount(imported) }} cookie`, other: part`Imported ${{ formatted: formatCount(imported) }} cookies` })}`
             : skipped > 0
-              ? gt`${plural({ count: skipped }, { one: part`Skipped ${{ formatted: skipped.toLocaleString() }} cookie`, other: part`Skipped ${{ formatted: skipped.toLocaleString() }} cookies` })}`
+              ? gt`${plural({ count: skipped }, { one: part`Skipped ${{ formatted: formatCount(skipped) }} cookie`, other: part`Skipped ${{ formatted: formatCount(skipped) }} cookies` })}`
               : gt`No cookies found`}
         </DialogTitle>
         <DialogDescription>
           {imported > 0
             ? skipped > 0
-              ? gt`${plural({ count: skipped }, { one: part`Added to ${{ target: targetName }} for ${{ environment: destinationEnvironmentName }}. ${{ formatted: skipped.toLocaleString() }} cookie skipped.`, other: part`Added to ${{ target: targetName }} for ${{ environment: destinationEnvironmentName }}. ${{ formatted: skipped.toLocaleString() }} cookies skipped.` })}`
+              ? gt`${plural({ count: skipped }, { one: part`Added to ${{ target: targetName }} for ${{ environment: destinationEnvironmentName }}. ${{ formatted: formatCount(skipped) }} cookie skipped.`, other: part`Added to ${{ target: targetName }} for ${{ environment: destinationEnvironmentName }}. ${{ formatted: formatCount(skipped) }} cookies skipped.` })}`
               : gt`Added to ${{ target: targetName }} for ${{ environment: destinationEnvironmentName }}.`
             : skipped > 0
               ? gt`No cookies were imported for ${{ environment: destinationEnvironmentName }}.`

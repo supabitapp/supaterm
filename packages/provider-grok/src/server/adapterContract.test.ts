@@ -7,19 +7,19 @@ import * as Schema from "effect/Schema";
 
 import { GrokSettings } from "../settings.ts";
 import { GROK_DEFAULT_MODEL_SLUG } from "./acpSupport.ts";
-import { GROK_PROVIDER, makeGrokAdapterV2 } from "./adapter.ts";
+import { GROK_PROVIDER, makeGrokAdapter } from "./adapter.ts";
 
 const GROK_SETTINGS = Schema.decodeSync(GrokSettings)({});
 
 AdapterContract.suite(
-  "GrokAdapterV2",
+  "GrokAdapter",
   makeAcpContractDriver({
     driver: GROK_PROVIDER,
     defaultModel: GROK_DEFAULT_MODEL_SLUG,
     makeAdapter: ({ attach }) =>
       Effect.gen(function* () {
         const selfInvocation = yield* resolveSelfInvocation();
-        return yield* makeGrokAdapterV2({
+        return yield* makeGrokAdapter({
           instanceId: ProviderInstanceId.make("grok-contract"),
           settings: GROK_SETTINGS,
           environment: {},

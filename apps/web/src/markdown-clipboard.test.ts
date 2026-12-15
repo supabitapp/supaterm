@@ -320,13 +320,13 @@ describe("serializeRenderedMarkdownFragment", () => {
     );
   });
 
-  it("keeps a copied bare URL separate from a following wildcard", () => {
+  it.each(["* only", "获取文档"])("keeps %s outside the copied URL", (suffix) => {
     const url = "https://example.com/api/";
     const anchor = new FakeElement("A", [], { href: url }).append(new FakeText(url));
     const container = new FakeElement("DIV").append(
       new FakeText("CORS allows "),
       anchor,
-      new FakeText("* only"),
+      new FakeText(suffix),
     );
 
     const paragraph = userMarkdown.parse(serializeRenderedMarkdownFragment(asNode(container)))
@@ -336,7 +336,7 @@ describe("serializeRenderedMarkdownFragment", () => {
       children: [
         { type: "text", value: "CORS allows " },
         { type: "link", url, children: [{ type: "text", value: url }] },
-        { type: "text", value: "* only" },
+        { type: "text", value: suffix },
       ],
     });
   });

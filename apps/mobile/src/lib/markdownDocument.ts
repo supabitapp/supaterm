@@ -12,7 +12,7 @@ import {
 } from "@supaterm/shared/markdownScriptPunctuationAutolinks";
 import {
   absoluteFilePathMatches,
-  inlineCodeFilePathCandidate,
+  isInlineCodeFileLink,
   parseMarkdownFileLink,
 } from "@supaterm/shared/markdownLinks";
 import { isWindowsAbsolutePath } from "@supaterm/shared/path";
@@ -288,7 +288,8 @@ function htmlTagMarkdown(
   const blockBreak = anchors.open > 0 ? " " : options.inTableCell ? cellBreak : "\n\n";
   if (/^<summary\b/i.test(tag)) return `${blockBreak}**`;
   if (/^<\/summary\s*>/i.test(tag)) return `**${blockBreak}`;
-  if (/^<br\b/i.test(tag)) return options.inTableCell ? cellBreak : "  \n";
+  // An HTML parser reads `</br>` as `<br>`.
+  if (/^<\/?br[\s/>]/i.test(tag)) return options.inTableCell ? cellBreak : "  \n";
   if (/^<\/?(?:p|div|details)\b/i.test(tag)) return blockBreak;
   return "";
 }
@@ -381,11 +382,6 @@ export function withReferenceDefinitions(
 const INLINE_CODE_SPAN = /(?<!`)`+([^`]+)(?=`)/g;
 const INLINE_CODE_LINE_ENDING = /\r\n|[\r\n]/g;
 const INLINE_CODE_SOURCE_CONTINUATION = /(?:\r\n|[\r\n])(?:[ \t]*>[ \t]?)*/g;
-
-// The native regex stops at whitespace; the shared classifier decides paths with spaces.
-function isInlineCodeFileLink(code: string, fileLink: RegExp): boolean {
-  return fileLink.test(code) || (/\s/.test(code) && inlineCodeFilePathCandidate(code) !== null);
-}
 
 export function markdownWithInlineFileLinks(markdown: string, fileLink: RegExp): string {
   return transformNativeMarkdown(markdown, fileLink, false);

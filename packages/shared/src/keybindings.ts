@@ -200,6 +200,8 @@ export const DEFAULT_KEYBINDINGS: ReadonlyArray<KeybindingRule> = [
   { key: "mod+shift+]", command: "thread.next" },
   { key: "cmd+shift+[", command: "terminal.previous", when: "terminalFocus && isMac" },
   { key: "cmd+shift+]", command: "terminal.next", when: "terminalFocus && isMac" },
+  { key: "ctrl+tab", command: "thread.recent.next", when: "isDesktop" },
+  { key: "ctrl+shift+tab", command: "thread.recent.previous", when: "isDesktop" },
   { key: "mod+shift+c", command: "thread.copyReference", when: "!terminalFocus" },
   { key: "mod+alt+f", command: "thread.fork", when: "!terminalFocus" },
   { key: "mod+shift+d", command: "thread.mark-done", when: "!terminalFocus" },

@@ -10,7 +10,7 @@ import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as ProjectionStore from "./ProjectionStore.ts";
 
 export type PromptSuggestionEvent = Extract<
-  ProviderAdapter.ProviderAdapterV2Event,
+  ProviderAdapter.ProviderAdapterEvent,
   { readonly type: "prompt_suggestion.updated" }
 >;
 
