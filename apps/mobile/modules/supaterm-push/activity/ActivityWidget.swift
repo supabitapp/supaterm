@@ -48,6 +48,15 @@ private struct Item: Identifiable {
       }
     })
   }
+  @ViewBuilder var glyph: some View {
+    if outdated {
+      Image(systemName: "clock").foregroundStyle(Color.secondary)
+    } else if row.status == "working" {
+      Circle().fill(tint).frame(width: 6, height: 6)
+    } else {
+      Image(systemName: icon).foregroundStyle(tint)
+    }
+  }
 }
 
 private struct Summary {
@@ -115,23 +124,30 @@ private struct Summary {
     }
   }
 
-  func rows(_ limit: Int) -> some View {
-    VStack(alignment: .leading, spacing: 6) {
-      ForEach(items.prefix(limit)) { item in
-        HStack(spacing: 7) {
-          Text(item.row.thread).font(.system(size: 13, weight: .semibold))
-          Text(item.row.project).font(.system(size: 11)).foregroundStyle(.secondary)
-          Spacer(minLength: 8)
-          if item.waits, let asOf = item.asOf {
-            (Text((labels["as_of"] ?? "As of") + " ") + Text(asOf, style: .time))
-              .font(.system(size: 11)).foregroundStyle(.secondary)
-          }
-          Text(item.label).foregroundStyle(item.outdated ? .secondary : item.tint)
-            .font(.system(size: 11, weight: .semibold))
-            .minimumScaleFactor(0.8).layoutPriority(1)
-        }.font(.caption).lineLimit(1).accessibilityElement(children: .combine)
+  private func row(_ item: Item) -> some View {
+    HStack(spacing: 8) {
+      item.glyph.font(.system(size: 11, weight: .semibold)).frame(width: 16)
+      Text(item.row.thread).font(.system(size: 13, weight: .medium)).foregroundStyle(Color.primary)
+      Spacer(minLength: 12)
+      Text(item.row.project).font(.system(size: 12)).foregroundStyle(Color.secondary)
+      if item.waits, let asOf = item.asOf {
+        (Text((labels["as_of"] ?? "As of") + " ") + Text(asOf, style: .time))
+          .font(.system(size: 12)).monospacedDigit().foregroundStyle(Color.secondary)
       }
-    }.privacySensitive()
+    }.lineLimit(1).padding(.vertical, 3).contentShape(Rectangle())
+      .accessibilityElement(children: .combine).accessibilityValue(item.label)
+  }
+
+  func rows(_ limit: Int) -> some View {
+    VStack(alignment: .leading, spacing: 0) {
+      ForEach(items.prefix(limit)) { item in
+        if let url = item.url {
+          Link(destination: url) { row(item) }
+        } else {
+          row(item)
+        }
+      }
+    }.padding(.vertical, -3).privacySensitive()
   }
 
   var header: some View {
@@ -139,10 +155,11 @@ private struct Summary {
       mark
       Text(title).foregroundStyle(active == 0 ? tint : .primary)
       if waiting > 0 {
-        Text("·").foregroundStyle(.secondary)
+        Spacer(minLength: 12)
         Text(countLabel("attention", waiting)).foregroundStyle(tint)
       }
-    }.font(.system(size: 13, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.75).privacySensitive()
+    }.font(.system(size: 13, weight: .semibold)).monospacedDigit()
+      .lineLimit(1).minimumScaleFactor(0.75).privacySensitive()
   }
 }
 
@@ -151,20 +168,20 @@ private struct ActivityBanner: View {
   let summary: Summary
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 6) {
-      if family == .small {
+    let small = family == .small
+    VStack(alignment: .leading, spacing: small ? 6 : 10) {
+      if small {
         HStack {
           summary.mark
           Text(summary.waiting > 0 ? summary.countLabel("attention", summary.waiting) : summary.title)
             .font(.caption.bold()).foregroundStyle(summary.tint).lineLimit(1).minimumScaleFactor(0.7)
         }.privacySensitive()
-        summary.rows(1)
       } else {
         summary.header
-        summary.rows(5)
       }
+      summary.rows(small ? 1 : 5)
     }.frame(maxWidth: .infinity, alignment: .leading)
-      .padding(family == .small ? 10 : 14)
+      .padding(small ? 10 : 14)
       .widgetURL(summary.items.first?.url)
   }
 }
