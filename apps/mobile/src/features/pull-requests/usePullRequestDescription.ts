@@ -1,3 +1,4 @@
+import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import {
   descriptionDraftInForce,
@@ -14,7 +15,7 @@ import * as Dialog from "../../components/ui/Dialog";
 import { composerPullRequests } from "../../state/pull-requests";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { pullRequestTarget, type PullRequestParams } from "./usePullRequestDiff";
-import { useGT } from "gt-react-native";
+import { useGT, useMessages } from "gt-react-native";
 
 /** The description with checkbox ticks shown before the host confirms them. */
 export function usePullRequestDescription(
@@ -22,6 +23,7 @@ export function usePullRequestDescription(
   pr: PullRequestDetail | null,
   canEdit: boolean,
 ) {
+  const m = useMessages();
   const target = pullRequestTarget(params);
   const gt = useGT();
   const update = useAtomCommand(composerPullRequests.update, { reportFailure: false });
@@ -45,7 +47,7 @@ export function usePullRequestDescription(
       const cause = squashAtomCommandFailure(response);
       Dialog.alert(
         gt`Could not save the description`,
-        cause instanceof Error ? cause.message : gt`Try again.`,
+        cause instanceof Error ? (errorDisplayMessage(cause, m) ?? cause.message) : gt`Try again.`,
       );
     }
     if (savesRunning.current === 0) refreshDetail();

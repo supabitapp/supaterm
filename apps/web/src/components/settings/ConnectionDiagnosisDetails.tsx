@@ -1,3 +1,4 @@
+import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import { useAtomValue } from "@effect/atom-react";
 import {
   AVAILABLE_CONNECTION_STATE,
@@ -154,7 +155,7 @@ export function ConnectionDiagnosisPanel({
         stackedThreadToast({
           type: "error",
           title: gt`Could not copy diagnostics`,
-          description: error.message,
+          description: thrownErrorMessage(error, m) ?? error.message,
         }),
       ),
   });

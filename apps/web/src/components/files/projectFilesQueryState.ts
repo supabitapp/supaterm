@@ -16,8 +16,8 @@ import { useFilesystemReadAccess } from "~/state/filesystem";
 import { projectEnvironment } from "~/state/projects";
 import { useProjectPathSearch } from "~/state/queries";
 import { revisionedQuery } from "@supaterm/client-runtime/state/revisionedQuery";
-import { msg } from "gt-react";
-import { m, type MessageResolver } from "~/i18n/messages";
+import { msg, useMessages } from "gt-react";
+import { type MessageResolver } from "~/i18n/messages";
 
 const EMPTY_PROJECT_FILE_PATH = "";
 const EMPTY_PROJECT_ENTRIES_QUERY_ATOM = Atom.make(
@@ -191,8 +191,10 @@ export function useProjectEntriesQuery(
   cwd: string,
   directoryPath?: string,
   revision?: string | null,
-  resolve: MessageResolver = m,
+  providedResolve?: MessageResolver,
 ): ProjectQueryState<ProjectListEntriesResult> {
+  const currentMessages = useMessages();
+  const resolve = providedResolve ?? currentMessages;
   const fileAccess = useFilesystemReadAccess(environmentId, resolve);
   const { canReadFiles } = fileAccess;
   const atom = canReadFiles
@@ -220,8 +222,10 @@ export function useProjectFilePickerQuery(
   query: string,
   limit: number,
   options?: { readonly imageOnly?: boolean },
-  resolve: MessageResolver = m,
+  providedResolve?: MessageResolver,
 ) {
+  const currentMessages = useMessages();
+  const resolve = providedResolve ?? currentMessages;
   const search = useProjectPathSearch(
     {
       environmentId,
@@ -249,8 +253,10 @@ export function useProjectFileQuery(
   cwd: string,
   relativePath: string | null,
   enabled = true,
-  resolve: MessageResolver = m,
+  providedResolve?: MessageResolver,
 ): ProjectFileQueryState {
+  const currentMessages = useMessages();
+  const resolve = providedResolve ?? currentMessages;
   // Read media-like paths too; a failed read is how folders with those names are detected.
   const fileAccess = useFilesystemReadAccess(environmentId, resolve);
   const { canReadFiles } = fileAccess;

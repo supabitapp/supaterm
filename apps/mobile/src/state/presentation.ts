@@ -21,7 +21,6 @@ import { mobilePreferencesAtom, saveMobilePreferences } from "./preferences";
 import { environmentServerConfigsAtom, serverEnvironment } from "./server";
 import { environmentSession } from "./session";
 import { createThreadListEnvironmentsAtom } from "./thread-list-environments";
-import { m } from "../i18n/messages";
 
 export const environmentPresentations = createEnvironmentPresentationAtoms({
   catalogValueAtom: environmentCatalog.catalogValueAtom,
@@ -94,17 +93,14 @@ export const environmentConnectionDetailsAtom = Atom.family((environmentId: Envi
     const prepared = Option.getOrNull(
       get(environmentSession.preparedConnectionValueAtom(environmentId)),
     );
-    return environmentConnectionDetails(
-      {
-        entry: presentation.entry,
-        connectionState: presentation.connection.phase,
-        connectedTarget: prepared?.target,
-        tailscaleIps: presentation.serverConfig?.irohEndpoints?.tailscaleIps,
-        relayPath: (route) => get(environmentSession.relayRouteTransportAtom(route)),
-        relayLatency: (route) => get(environmentSession.routeLatencyAtoms(route, true).latencyAtom),
-      },
-      m,
-    );
+    return environmentConnectionDetails({
+      entry: presentation.entry,
+      connectionState: presentation.connection.phase,
+      connectedTarget: prepared?.target,
+      tailscaleIps: presentation.serverConfig?.irohEndpoints?.tailscaleIps,
+      relayPath: (route) => get(environmentSession.relayRouteTransportAtom(route)),
+      relayLatency: (route) => get(environmentSession.routeLatencyAtoms(route, true).latencyAtom),
+    });
   }).pipe(Atom.withLabel(`mobile:environment-connection-address:${environmentId}`)),
 );
 

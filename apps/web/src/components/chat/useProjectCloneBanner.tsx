@@ -16,7 +16,6 @@ import { type ComposerBannerStackItem } from "./ComposerBannerStack";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { Button } from "../ui/button";
 import { T, msg, useMessages, useGT } from "gt-react";
-import { m } from "~/i18n/messages";
 
 /**
  * A project still being cloned or copied into place: the composer banner with its cancel,
@@ -44,7 +43,7 @@ export function useProjectCloneBanner(activeProjectRef: ScopedProjectRef | null)
         stackedThreadToast({
           type: "error",
           title,
-          description: error instanceof Error ? error.message : m(msg("An error occurred.")),
+          description: error instanceof Error ? error.message : messages(msg("An error occurred.")),
         }),
       );
     }
@@ -87,7 +86,7 @@ export function useProjectCloneBanner(activeProjectRef: ScopedProjectRef | null)
             size="xs"
             variant="ghost"
             onClick={() =>
-              void runProjectCloneActionStable(m(msg("Failed to cancel clone")), () =>
+              void runProjectCloneActionStable(messages(msg("Failed to cancel clone")), () =>
                 cancelProjectClone({ environmentId, input: { projectId } }),
               )
             }
@@ -117,7 +116,7 @@ export function useProjectCloneBanner(activeProjectRef: ScopedProjectRef | null)
             size="xs"
             variant="ghost"
             onClick={() =>
-              void runProjectCloneActionStable(m(msg("Failed to retry clone")), () =>
+              void runProjectCloneActionStable(messages(msg("Failed to retry clone")), () =>
                 retryProjectClone({ environmentId, input: { projectId } }),
               )
             }

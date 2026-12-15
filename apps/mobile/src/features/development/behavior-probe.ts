@@ -133,7 +133,7 @@ function scanTree() {
         count?: number;
         expanded?: boolean;
       }>;
-      if (data.some((entry) => typeof entry?.type === "string" && entry.type.startsWith("v2-"))) {
+      if (data.some((entry) => typeof entry?.type === "string" && entry.type.startsWith("list-"))) {
         homeList = data.map((entry) => ({
           type: String(entry.type),
           ...(entry.item?.thread?.id

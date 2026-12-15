@@ -49,8 +49,7 @@ import { useStableCallback } from "~/hooks/useStableCallback";
 import { cn } from "~/lib/utils";
 import { refreshPreviewStreamAccess, usePreviewStreamAccess } from "~/state/previewStream";
 import { observeResize } from "~/lib/observeResize";
-import { msg, T, useGT, useMessages } from "gt-react";
-import { m } from "~/i18n/messages";
+import { msg, T, useGT, useMessages, type M, getMessages } from "gt-react";
 
 export interface ServerBrowserHandle {
   readonly navigate: (url: string) => void;
@@ -161,6 +160,7 @@ const historyDeltaOf = (button: number): -1 | 1 | null =>
 
 /** Browsers may refuse a write that arrives after the key press; a toast button is a fresh gesture. */
 async function copyPageText(text: string) {
+  const m = await getMessages();
   try {
     await writeTextToClipboard(text);
   } catch {
@@ -185,6 +185,7 @@ function offerDownload(
     readonly threadId: string;
     readonly tabId: string;
   },
+  m: M,
 ) {
   const id = toastManager.add({
     type: "info",
@@ -286,7 +287,7 @@ export function ServerBrowserSurface(props: {
           toastManager.add({
             type: "error",
             title: gt`Could not send the files to the page`,
-            description: thrownErrorMessage(cause, m) ?? undefined,
+            description: thrownErrorMessage(cause, messages) ?? undefined,
           }),
       )
       .finally(() => setUploadingChooser((current) => (current === chooser ? null : current)));
@@ -320,6 +321,9 @@ export function ServerBrowserSurface(props: {
   const touchRef = useRef<TouchGesture | null>(null);
   const probeRef = useRef<TouchProbe | null>(null);
   const lastProbeRef = useRef<{ x: number; y: number; editable: boolean; at: number } | null>(null);
+  const downloadReady = useEffectEvent((download: PreviewStreamDownload) =>
+    offerDownload(download, { environmentId, threadId, tabId }, messages),
+  );
   const firstFrame = useEffectEvent(() => onFirstFrame?.());
   const [framesStalled, setFramesStalled] = useState(false);
   const syncNoFrameTimer = useEffectEvent((paused: boolean) => {
@@ -591,7 +595,7 @@ export function ServerBrowserSurface(props: {
           if (placed) setAgentCursor(placed);
         },
         onClipboard: (text) => void copyPageText(text),
-        onDownload: (download) => offerDownload(download, { environmentId, threadId, tabId }),
+        onDownload: (download) => downloadReady(download),
         onPopup: popupOpened,
         onFileChooser: setFileChooser,
         onSelectMenu: setSelectMenu,

@@ -18,8 +18,8 @@ import type { PullRequestListControls } from "../../persistence/mobile-preferenc
 import { foldPullRequestCompletionSearch } from "@supaterm/shared/pullRequestComposerTrigger";
 import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
 import { compareTimestamps } from "../../lib/time";
-import { msg, plural, part } from "gt-react-native";
-import { m, type MessageResolver } from "../../i18n/messages";
+import { msg, plural, part, mSource } from "gt-react-native";
+import { type MessageResolver } from "../../i18n/messages";
 
 export const PR_LIST_PAGE_SIZE = 30;
 export type { PullRequestListControls } from "../../persistence/mobile-preferences";
@@ -614,7 +614,7 @@ export function filterPullRequestList<
 
 export function pullRequestListReviewStatus(
   entry: Pick<PullRequestListEntry, "reviewDecision" | "viewerReviewRequested">,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ) {
   if (entry.reviewDecision === "changes-requested")
     return {
@@ -649,7 +649,7 @@ export function pullRequestListReviewStatus(
 
 export function pullRequestListDiffStatsLabel(
   entry: Pick<PullRequestListEntry, "additions" | "deletions">,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ) {
   return resolve(
     msg`${plural(

@@ -67,8 +67,7 @@ import { useOrchestrationCommand } from "../../state/use-orchestration-command";
 import { toastManager } from "../ui/toast";
 
 import type { ChatComposerHandle } from "./ChatComposer";
-import { msg } from "gt-react";
-import { m } from "~/i18n/messages";
+import { msg, useMessages } from "gt-react";
 import { returnPreparingComposerImagesFromThread } from "./preparingComposerImages";
 
 const EMPTY_PENDING_USER_INPUT_ANSWERS: Record<string, PendingUserInputDraftAnswer> = {};
@@ -287,6 +286,7 @@ export function usePendingThreadRequests(input: {
   readonly composerRef: RefObject<ChatComposerHandle | null>;
   readonly setThreadError: (threadId: ThreadId, error: string | null) => void;
 }) {
+  const m = useMessages();
   const {
     environmentId,
     activeThreadId,

@@ -2,6 +2,7 @@ import { assert, describe, it } from "@effect/vitest";
 import { ThreadId } from "@supaterm/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as PendingDoneScripts from "./PendingDoneScripts.ts";
@@ -19,11 +20,24 @@ describe("PendingDoneScripts", () => {
       const remarked = ThreadId.make("remarked");
       const older = DateTime.makeUnsafe("2026-01-02T00:00:00.000Z");
       const newer = DateTime.makeUnsafe("2026-01-03T00:00:00.000Z");
+      const sql = yield* SqlClient.SqlClient;
+      // The Done mark's projection write queues it, as `thread.marked-done` does.
+      const markDone = (threadId: ThreadId, doneAt: DateTime.Utc) => sql`
+        INSERT INTO pending_done_scripts (thread_id, done_at)
+        VALUES (${threadId}, ${DateTime.formatIso(doneAt)})
+        ON CONFLICT (thread_id) DO UPDATE SET done_at = excluded.done_at
+      `;
       const pending = yield* restart;
-      yield* pending.enqueue(queued, older);
-      yield* pending.enqueue(started, older);
-      yield* pending.enqueue(remarked, older);
-      yield* pending.enqueue(remarked, newer);
+      for (const threadId of [queued, started, remarked]) {
+        yield* markDone(threadId, older);
+        assert.isTrue(yield* pending.enqueue(threadId, older));
+      }
+      yield* markDone(remarked, newer);
+      assert.isTrue(yield* pending.enqueue(remarked, newer));
+      // A move deleted the row before its Done mark was handled: it must not be queued again.
+      const moved = ThreadId.make("moved");
+      assert.isFalse(yield* pending.enqueue(moved, older));
+      assert.isFalse(pending.has(moved));
       yield* pending.clear(started, older);
       // A run for the older Done mark must not clear the newer one.
       yield* pending.clear(remarked, older);
@@ -41,6 +55,8 @@ describe("PendingDoneScripts", () => {
       );
       assert.isTrue(afterRestart.has(queued));
       assert.isFalse(afterRestart.has(started));
+      assert.isTrue(afterRestart.isQueued(remarked, newer));
+      assert.isFalse(afterRestart.isQueued(remarked, older));
 
       // A run that ends without starting the script keeps the worktree until a run clears it.
       yield* afterRestart.track(queued)(Effect.void);

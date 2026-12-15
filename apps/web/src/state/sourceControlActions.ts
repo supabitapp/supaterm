@@ -31,7 +31,6 @@ import { sourceControlEnvironment } from "./sourceControl";
 import { useAtomCommand } from "./use-atom-command";
 import { vcsActionManager, vcsEnvironment } from "./vcs";
 import { msg, useMessages } from "gt-react";
-import { m } from "../i18n/messages";
 
 export type SourceControlActionKind =
   | "init"
@@ -81,6 +80,7 @@ function useAction<
   readonly action: (...args: TArgs) => Promise<R>;
   readonly managedExternally?: boolean;
 }): SourceControlActionState<TArgs, R> {
+  const m = useMessages();
   const { action, label, managedExternally, scope } = input;
   const isAllowed = useEnvironmentScope(scope.environmentId, AuthSourceControlWriteScope);
   const operation = ACTION_OPERATION[input.kind];
@@ -272,6 +272,7 @@ export function useSourceControlPublishRepositoryAction(scope: SourceControlActi
 }
 
 export function usePreparePullRequestThreadAction(scope: SourceControlActionScope) {
+  const m = useMessages();
   const preparePullRequestThread = useAtomCommand(gitEnvironment.preparePullRequestThread, {
     reportFailure: false,
   });

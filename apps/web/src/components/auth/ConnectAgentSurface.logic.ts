@@ -7,13 +7,15 @@ import {
 } from "@supaterm/contracts";
 import { managedRuntimeModeCeilingMessage } from "@supaterm/client-runtime/contract-labels";
 
-import { m, type MessageResolver } from "~/i18n/messages";
+import { mSource } from "gt-react";
+
+import type { MessageResolver } from "~/i18n/messages";
 
 /** Why a managed policy keeps `access` from being granted, or undefined when it may be. */
 export function accessCeilingReason(
   details: Pick<AuthMcpApprovalDetails, "runtimeModeCeiling">,
   access: AuthMcpClientAccess,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string | undefined {
   const ceiling = details.runtimeModeCeiling;
   return ceiling === undefined ||

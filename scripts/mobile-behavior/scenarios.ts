@@ -615,7 +615,7 @@ const waitForRow = Effect.fn("scenario.waitForRow")(function* (
     if (attempt === 4) yield* ctx.device.run(["scroll", "top"]).pipe(Effect.ignore);
     const shelf = nodes.find((node) => /^\d+ working threads?$/.test(node.label ?? ""));
     const collapsed = (yield* ctx.device.state).homeList?.some(
-      (entry) => entry.type === "v2-working-shelf" && entry.expanded === false,
+      (entry) => entry.type === "list-working-shelf" && entry.expanded === false,
     );
     if (attempt === 10 && collapsed && shelf?.label)
       yield* ctx.device.press(`label="${shelf.label}"`);
@@ -625,5 +625,5 @@ const waitForRow = Effect.fn("scenario.waitForRow")(function* (
 });
 
 function shelfCount(state: ProbeState) {
-  return state.homeList?.find((entry) => entry.type === "v2-working-shelf")?.count ?? 0;
+  return state.homeList?.find((entry) => entry.type === "list-working-shelf")?.count ?? 0;
 }

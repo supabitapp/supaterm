@@ -62,16 +62,20 @@
     ["organization"],
     " erlaubt keine verknüpften Umgebungen."
   ],
-  "b24be965174bad03": [
-    "Kontext vorbereiten, während der Agent mit ",
+  "bba87ea73752fb03": [
+    "Bereitet den Kontext vor, während der Agent mit ",
     ["codex"],
     ", ",
     ["claude"],
-    " oder ",
+    ", ",
     ["pi"],
+    " oder ",
+    ["openCode"],
     " arbeitet. ",
     ["codex"],
-    " benötigt Remote Compaction v2 und übernimmt Änderungen beim nächsten Durchgang."
+    " erfordert Remote-Komprimierung v2 und übernimmt Änderungen in der nächsten Runde. ",
+    ["openCode"],
+    " erfordert 2.3.1 oder neuer und übernimmt Änderungen, wenn Supaterm seinen Server das nächste Mal startet."
   ],
   "d7bdf02787f3c1b2": [
     "Die Richtlinie deiner Organisation erlaubt den Anbieter ",
@@ -1262,6 +1266,26 @@
       }
     ]
   ],
+  "1734907a6ffda503": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Supaterm-Tools ", ["count"], "-mal durchsucht"],
+        "other": ["Supaterm-Tools ", ["count"], "-mal durchsucht"]
+      }
+    ]
+  ],
+  "db612cfe903088f7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Versucht, Supaterm-Tools ", ["count"], "-mal zu durchsuchen"],
+        "other": ["Versucht, Supaterm-Tools ", ["count"], "-mal zu durchsuchen"]
+      }
+    ]
+  ],
   "8c1d2bab52241228": [
     [
       "count",
@@ -1619,6 +1643,66 @@
       {
         "one": ["Versucht, das Design ", ["count"], "-mal festzulegen"],
         "other": ["Versucht, das Design ", ["count"], "-mal festzulegen"]
+      }
+    ]
+  ],
+  "aef5df95b3f3c660": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["MCP-Server ", ["count"], "-mal geprüft"],
+        "other": ["MCP-Server ", ["count"], "-mal geprüft"]
+      }
+    ]
+  ],
+  "888e374f90f72c5c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Versucht, MCP-Server ", ["count"], "-mal zu prüfen"],
+        "other": ["Versucht, MCP-Server ", ["count"], "-mal zu prüfen"]
+      }
+    ]
+  ],
+  "e9b9f9db57cc859f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " MCP-Server eingerichtet"],
+        "other": [["count"], " MCP-Server eingerichtet"]
+      }
+    ]
+  ],
+  "f80b4b6d124f8863": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Versucht, ", ["count"], " MCP-Server einzurichten"],
+        "other": ["Versucht, ", ["count"], " MCP-Server einzurichten"]
+      }
+    ]
+  ],
+  "b4bd920198f2446f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " MCP-Server entfernt"],
+        "other": [["count"], " MCP-Server entfernt"]
+      }
+    ]
+  ],
+  "b9a1b086b2f18ed6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Versucht, ", ["count"], " MCP-Server zu entfernen"],
+        "other": ["Versucht, ", ["count"], " MCP-Server zu entfernen"]
       }
     ]
   ],
@@ -2752,6 +2836,7 @@
   "0c2ec130fcde3ee4": [["host"], " hat eine inkompatible Serverkonfiguration gesendet."],
   "e64a058cde21bcdc": "Aktualisiere Client und Server auf kompatible Versionen.",
   "b0869ddd3f0cf8c2": "Diese Verbindung kann keine Dateien des Hosts lesen. Kopple erneut mit einem neuen Link, um sie anzuzeigen.",
+  "2682ac8c9cb59733": "Upload fehlgeschlagen. Tippe, um es erneut zu versuchen.",
   "e8e07f50232cd188": "0 Byte",
   "355422b3b11276a5": [["size"], " KB"],
   "afdd4f7405c2b82b": [["size"], " MB"],
@@ -5072,6 +5157,48 @@
       }
     ]
   ],
+  "51963f5d0bd9ccdf": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "MCP-Server aufgelistet",
+        "declined": "Auflisten der MCP-Server abgelehnt",
+        "failed": "MCP-Server konnten nicht aufgelistet werden",
+        "inProgress": "MCP-Server werden aufgelistet",
+        "other": "MCP-Server werden aufgelistet",
+        "stopped": "Auflisten der MCP-Server abgebrochen"
+      }
+    ]
+  ],
+  "e6cda34a73899236": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "MCP-Server eingerichtet",
+        "declined": "Einrichten des MCP-Servers abgelehnt",
+        "failed": "MCP-Server konnte nicht eingerichtet werden",
+        "inProgress": "MCP-Server wird eingerichtet",
+        "other": "MCP-Server wird eingerichtet",
+        "stopped": "Einrichten des MCP-Servers abgebrochen"
+      }
+    ]
+  ],
+  "5ab61492f25b40ff": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "MCP-Server entfernt",
+        "declined": "Entfernen des MCP-Servers abgelehnt",
+        "failed": "MCP-Server konnte nicht entfernt werden",
+        "inProgress": "MCP-Server wird entfernt",
+        "other": "MCP-Server wird entfernt",
+        "stopped": "Entfernen des MCP-Servers abgebrochen"
+      }
+    ]
+  ],
   "18b653ce619754d2": [
     [
       "status",
@@ -5251,6 +5378,20 @@
         "inProgress": "Nachricht wird gesendet",
         "other": "Nachricht wird gesendet",
         "stopped": "Senden einer Nachricht abgebrochen"
+      }
+    ]
+  ],
+  "f54e05150600e1b3": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Supaterm-Tools durchsucht",
+        "declined": "Durchsuchen der Supaterm-Tools abgelehnt",
+        "failed": "Supaterm-Tools konnten nicht durchsucht werden",
+        "inProgress": "Supaterm-Tools werden durchsucht",
+        "other": "Supaterm-Tools werden durchsucht",
+        "stopped": "Durchsuchen der Supaterm-Tools gestoppt"
       }
     ]
   ],
@@ -10704,12 +10845,7 @@
   "72600840c33b912c": ["Mehr anzeigen (", ["count"], " erledigte ausgeblendet)"],
   "05e9d1a32c0c6477": "Ziehen zum Neuordnen, Anheften oder Markieren als erledigt. Änderungen werden beim Loslassen gespeichert.",
   "c0ba1ec68e4e3faf": "Befehl",
-  "56a4f42d7088ad75": "Monitor",
-  "51501c6c2d5a471e": "Hintergrundaufgabe",
   "a3a757da09429992": "Hintergrundarbeit",
-  "f23bdd9e60895d3b": ["Subagent ", ["label"], " öffnen"],
-  "f5180693829ae420": ["Ausgabe von ", ["label"], " ausblenden"],
-  "2a43c48cf359191c": ["Ausgabe von ", ["label"], " anzeigen"],
   "38369af24a10ca6c": "Noch keine Ausgabe.",
   "c3ae82e703d6e80b": "Im Hintergrund läuft nichts.",
   "ea582287833b8fde": "Einreihen",
@@ -11344,16 +11480,6 @@
       {
         "one": [["shown"], " Thread"],
         "other": [["shown"], " Threads"]
-      }
-    ]
-  ],
-  "079c938b15263152": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["shown"], " Thread mit Pull Request"],
-        "other": [["shown"], " Threads mit Pull Request"]
       }
     ]
   ],
@@ -12287,5 +12413,28 @@
   "56391cb324474b10": "Weitere Messung",
   "7bfe6d72241ff293": "Filter",
   "df402692553d8fd4": "Sonstige Ausgabe",
+  "ece450a743ee54dc": [
+    "Wartet auf dich · ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "3e1325a7c4923f84": "Braucht dich",
+  "94d9357656f20c22": ["Wartet auf dich · ", ["tasks"]],
+  "9a471246c0b75e69": "Subagenten",
+  "9aea90dd2673afd1": "Höhe der Befehlsausgabe ändern",
+  "a97a2bca7216d622": "Genehmigung öffnen",
+  "820ab9da43259b4a": "Frage öffnen",
+  "5ca008b1629ffacb": ["Pull Requests: ", ["count"]],
+  "bbf04c5214fca9bb": "Zustellung",
+  "cb6e80b32c4159b4": "Einreihen",
+  "a49146194dd37d55": "Wartet, bis die aktuelle Runde endet, und startet dann eine neue Runde.",
+  "db00c929f2ff47c0": "Umlenken oder starten",
+  "8f978068b714399f": "Lenkt die aktuelle Runde um, wenn sie neue Eingaben annehmen kann. Andernfalls verhält es sich wie „Einreihen“, das eine neue Runde startet, wenn der Thread inaktiv ist.",
+  "280f5129804c69ed": [["label"], " (optional)"],
+  "025dcc42eb22e58a": "Threads bei deiner letzten Nachricht öffnen",
+  "3b2d9ef9d4799c03": "Threads öffnen",
+  "a4b4399b75cd2179": "Zeigt deine letzte Nachricht oben und die Antwort darunter, statt ans Ende zu springen.",
   "7ea4418c69b344ce": "Optionen"
 }

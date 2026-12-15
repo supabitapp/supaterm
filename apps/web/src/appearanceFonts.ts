@@ -9,9 +9,9 @@ import {
   MIN_INTERFACE_FONT_SIZE,
   MIN_PROMPT_FONT_SIZE,
 } from "@supaterm/contracts";
-import { msg } from "gt-react";
+import { mSource, msg } from "gt-react";
 
-import { m, type MessageResolver } from "./i18n/messages";
+import type { MessageResolver } from "./i18n/messages";
 
 export const DEFAULT_SANS_FONT_FAMILY = "Allo";
 
@@ -61,7 +61,7 @@ export function cssFontFamilies(input: string): string | null {
   return families.length > 0 ? families.join(", ") : null;
 }
 
-export function fontFamilyLabel(family: string, resolve: MessageResolver = m): string {
+export function fontFamilyLabel(family: string, resolve: MessageResolver = mSource): string {
   return family === SYSTEM_SANS_FONT_FAMILY
     ? resolve(msg({ context: "font family, the operating system's UI font" })`System`)
     : family;

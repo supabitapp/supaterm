@@ -17,8 +17,7 @@ import {
   isAudioSessionOwner,
   releaseAudioSession,
 } from "../../lib/audioSession";
-import { msg } from "gt-react-native";
-import { m } from "../../i18n/messages";
+import { msg, useMessages } from "gt-react-native";
 
 export type { VideoPreviewSource } from "../../lib/videoPreviewSource";
 
@@ -40,6 +39,8 @@ function NativeVideoPreview(props: {
   readonly source: VideoPreviewSource;
   readonly onRequestClose: () => void;
 }) {
+  const m = useMessages();
+  const readMessages = useEffectEvent(() => m);
   const { source } = props;
   const localAttachment = source.type === "local" ? source.attachment : null;
   const identifier = useId();
@@ -133,16 +134,16 @@ function NativeVideoPreview(props: {
       // AVKit gives no retry, so re-mint now; the minted URL may already be unusable.
       if (ready) reauthorize();
       Dialog.alert(
-        m(msg("Could not open video")),
+        readMessages()(msg("Could not open video")),
         ready
-          ? m(
+          ? readMessages()(
               msg(
                 "This video couldn't be loaded or played. Check the connection, or touch and hold the video to save or share the original.",
               ),
             )
           : error instanceof Error
             ? error.message
-            : m(msg("Could not load this video.")),
+            : readMessages()(msg("Could not load this video.")),
       );
       onRequestClose();
     });

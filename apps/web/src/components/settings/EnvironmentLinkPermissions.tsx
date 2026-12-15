@@ -111,21 +111,24 @@ function SourceLinkRow({
   const { busy: forgetting, forget, forgetExpired } = useForgetPeerLink(source, target);
   const [linking, setLinking] = useState(false);
   const busy = linking || forgetting;
-  const row = linkPermissionRow({
-    links: links.data?.links ?? null,
-    listError: links.error,
-    sourceId: source.environmentId,
-    targetId: target.environmentId,
-    now: DateTime.makeUnsafe(nowMinute),
-    canLink,
-    canUnlink,
-    mayMint,
-    connected: target.connection.phase === "connected",
-    reachable: machine.urls.length > 0,
-    sourceLabel: source.label,
-    targetLabel: target.label,
-    intermediaries,
-  });
+  const row = linkPermissionRow(
+    {
+      links: links.data?.links ?? null,
+      listError: links.error,
+      sourceId: source.environmentId,
+      targetId: target.environmentId,
+      now: DateTime.makeUnsafe(nowMinute),
+      canLink,
+      canUnlink,
+      mayMint,
+      connected: target.connection.phase === "connected",
+      reachable: machine.urls.length > 0,
+      sourceLabel: source.label,
+      targetLabel: target.label,
+      intermediaries,
+    },
+    messages,
+  );
   const linkAt = async (access: AuthMcpClientAccess) => {
     if (row.grant === null) return;
     setLinking(true);

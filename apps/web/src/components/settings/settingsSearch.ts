@@ -18,7 +18,7 @@ import { TYPOGRAPHY_ADVANCED_STORAGE_KEY } from "../../appearanceFonts";
 import { writeLocalStorageValue } from "../../hooks/useLocalStorage";
 import { commandLabel } from "./KeybindingsSettings.logic";
 import type { ResolvedSettingsScope } from "./settingsScope";
-import { msg, useMessages, mFallback, type Msg } from "gt-react";
+import { msg, useMessages, type Msg, mSource } from "gt-react";
 import type { MessageResolver } from "~/i18n/messages";
 
 export type SettingsPath =
@@ -189,7 +189,6 @@ const KEYBINDING_SEARCH_ITEMS = STATIC_KEYBINDING_COMMANDS.toSorted((left, right
     to: "/settings/keybindings" as const,
     searchTerms: [command, ...defaultKeys],
     secondary: true,
-    ...(defaultKeys.length === 0 ? { targetId: "keybindings" } : {}),
   };
 });
 
@@ -539,11 +538,23 @@ const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
+    id: "thread-group-tint",
+    title: msg("Group color background"),
+    to: "/settings/labs",
+    searchTerms: [msg("beta thread group tint colour background highlight sidebar")],
+  },
+  {
     id: "thread-popout-windows",
     title: msg("Thread pop-out windows"),
     to: "/settings/labs",
     searchTerms: [msg("beta popout pop out detach floating standalone thread window")],
     desktopOnly: true,
+  },
+  {
+    id: "open-threads-at-last-user-message",
+    title: msg("Open threads at your last message"),
+    to: "/settings/chat",
+    searchTerms: [msg("scroll position anchor jump bottom end last message reply start reading")],
   },
   {
     id: "tool-call-visibility",
@@ -1071,6 +1082,12 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Compact idle Claude threads"),
     to: "/settings/providers",
     searchTerms: ["Claude prompt cache expiry compaction tokens"],
+    providerSettingsOnly: true,
+  },
+  {
+    id: "provider-auto-update",
+    title: msg("Automatically update provider CLIs"),
+    to: "/settings/providers",
     providerSettingsOnly: true,
   },
   {
@@ -1679,7 +1696,7 @@ function titleMatchRank(title: string, query: string, queryTokens: ReadonlyArray
 export function searchSettings(
   query: string,
   items: ReadonlyArray<SettingsSearchItem> = SETTINGS_SEARCH_ITEMS,
-  translate: (message: string | Msg) => string = mFallback,
+  translate: (message: string | Msg) => string = mSource,
 ): ReadonlyArray<SettingsSearchItem> {
   const normalizedQuery = normalizeSearchText(query);
   if (normalizedQuery.length === 0) return [];
@@ -1687,7 +1704,7 @@ export function searchSettings(
 
   return settingsForThisPlatform(items)
     .flatMap((item, index) => {
-      const title = normalizeSearchText(mFallback(item.title));
+      const title = normalizeSearchText(mSource(item.title));
       // The title as displayed, so search also works in the active language.
       const displayedTitle = normalizeSearchText(translate(item.title));
       const fields = [
@@ -1695,7 +1712,7 @@ export function searchSettings(
         normalizeSearchText(SETTINGS_SECTION_LABELS[item.to]),
         displayedTitle,
         normalizeSearchText(translate(SETTINGS_SECTION_LABELS[item.to])),
-        ...(item.searchTerms ?? []).map((term) => normalizeSearchText(mFallback(term))),
+        ...(item.searchTerms ?? []).map((term) => normalizeSearchText(mSource(term))),
         ...(item.searchTerms ?? []).map((term) => normalizeSearchText(translate(term))),
       ];
       if (!queryTokens.every((token) => fields.some((field) => field.includes(token)))) return [];

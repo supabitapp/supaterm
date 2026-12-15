@@ -64,7 +64,11 @@ import {
   placePinnedGroups,
   threadGroups,
 } from "@supaterm/client-runtime/state/thread-groups";
-import { activeSortKeys, sortDoneThreads } from "@supaterm/client-runtime/state/thread-sort";
+import {
+  activeSortKeys,
+  sortDoneThreads,
+  sortSnoozedThreads,
+} from "@supaterm/client-runtime/state/thread-sort";
 import {
   threadRuntimeBlocksDone,
   threadRuntimeCanArchive,
@@ -112,6 +116,7 @@ import {
   type AtomCommandResult,
 } from "@supaterm/client-runtime/state/runtime";
 import { isElectron } from "../env";
+import { groupIconColor } from "../projectIconColors";
 import {
   shortcutLabelForCommand,
   threadJumpCommandForIndex,
@@ -223,7 +228,6 @@ import {
   filterSidebarV2VisibleThreads,
   buildBulkTitleRegenerationContextMenuItem,
   buildBulkUnpinContextMenuItem,
-  firstValidTimestampMs,
   isSidebarNestedLinkClick,
   isTrailingDoubleClick,
   orderItemsByPreferredIds,
@@ -309,8 +313,7 @@ import {
   useDraftTerminalLabels,
   useSidebarDrafts,
 } from "./sidebar/SidebarDraftBlock";
-import { m } from "../i18n/messages";
-import { msg, useGT, T, useMessages, plural, part } from "gt-react";
+import { msg, useGT, T, useMessages, plural, part, type M } from "gt-react";
 
 function sameSidebarProviderEntries(
   left: ReadonlyMap<string, SidebarProviderEntry>,
@@ -478,6 +481,7 @@ function useSidebarThreads(input: {
   readonly groupingProjects: readonly ThreadGroupingProject[];
   readonly departingThreadKey: string | null;
 }) {
+  const m = useMessages();
   const {
     scopeKey,
     scope,
@@ -636,22 +640,26 @@ function useSidebarThreads(input: {
     ],
     routeKey: routeRowThreadKey,
     doneThreads,
+    loadedThreads: threads,
   });
   const threadGroupLayout: SidebarThreadGroupLayout = {
     sections: new Set(outlinedSections),
     collapsed: threadGroupOutlines.collapsed,
     routeThreadKey: routeRowThreadKey,
   };
-  const inboxItems = buildSidebarInboxItems({
-    mode: input.grouping,
-    active: activeThreads,
-    working: workingThreads,
-    visibleWorking: visibleWorkingThreads,
-    projects: input.groupingProjects,
-    collapsedGroups: collapsedThreadGroupKeys,
-    routeThreadKey: routeRowThreadKey,
-    threadGroupLayout,
-  });
+  const inboxItems = buildSidebarInboxItems(
+    {
+      mode: input.grouping,
+      active: activeThreads,
+      working: workingThreads,
+      visibleWorking: visibleWorkingThreads,
+      projects: input.groupingProjects,
+      collapsedGroups: collapsedThreadGroupKeys,
+      routeThreadKey: routeRowThreadKey,
+      threadGroupLayout,
+    },
+    m,
+  );
   const inboxThreadsByKey = new Map(
     [...activeThreads, ...workingThreads].map((thread) => [threadShellKey(thread), thread]),
   );
@@ -862,14 +870,7 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
       true,
     ),
     workingThreads: adjacentGroupMembers(sortWorkingThreadsBySend(working), true),
-    snoozedThreads: adjacentGroupMembers(
-      snoozed.toSorted(
-        (left, right) =>
-          firstValidTimestampMs(left.snoozedUntil ?? null) -
-          firstValidTimestampMs(right.snoozedUntil ?? null),
-      ),
-      true,
-    ),
+    snoozedThreads: adjacentGroupMembers(sortSnoozedThreads(snoozed), true),
     doneThreads: sortDoneThreads(done),
     visibleThreads: visible,
     hidesOfflineThreads: visible.length < listed.length,
@@ -1038,6 +1039,7 @@ function canOperateThreads(
 function checkThreadOperations(
   threads: ReadonlyArray<Pick<SidebarThreadSummary, "environmentId">>,
   triage = false,
+  m: M,
 ): boolean {
   if (canOperateThreads(threads, triage)) return true;
   toastManager.add({
@@ -1053,7 +1055,11 @@ const SIDEBAR_DRAG_DISTANCE = 6;
 // dnd-kit's 20% edge zone at full speed runs the list away while the pointer rests near the bottom.
 const SIDEBAR_AUTO_SCROLL: AutoScrollOptions = { threshold: { x: 0, y: 0.05 }, acceleration: 3 };
 
-function toastThreadActionFailure(title: string, result: AtomCommandResult<unknown, unknown>) {
+function toastThreadActionFailure(
+  title: string,
+  result: AtomCommandResult<unknown, unknown>,
+  m: M,
+) {
   if (result._tag === "Success" || isAtomCommandInterrupted(result)) return;
   const error = squashAtomCommandFailure(result);
   toastManager.add(
@@ -1101,6 +1107,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const confirmThreadDelete = useClientSettings((s) => s.confirmThreadDelete);
   const confirmThreadArchive = useClientSettings((s) => s.confirmThreadArchive);
   const timestampFormat = useClientSettings((s) => s.timestampFormat);
+  const groupTintEnabled = useClientSettings((s) => s.sidebarThreadGroupTint);
   const rowLayout = resolveSidebarRowLayout(useClientSettings((s) => s.sidebarRowLayout));
   const threadGrouping = useClientSettings((s) => s.sidebarThreadGrouping);
   const hideOfflineEnvironments = useClientSettings((s) => s.sidebarHideOfflineEnvironments);
@@ -1149,7 +1156,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         stackedThreadToast({
           type: "error",
           title: gt`Failed to copy path`,
-          description: thrownErrorMessage(error, m) ?? gt`An error occurred.`,
+          description: thrownErrorMessage(error, messages) ?? gt`An error occurred.`,
         }),
       );
     },
@@ -1165,7 +1172,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         stackedThreadToast({
           type: "error",
           title: gt`Failed to copy branch`,
-          description: thrownErrorMessage(error, m) ?? gt`An error occurred.`,
+          description: thrownErrorMessage(error, messages) ?? gt`An error occurred.`,
         }),
       );
     },
@@ -1176,7 +1183,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         stackedThreadToast({
           type: "error",
           title: gt`Failed to copy thread ID`,
-          description: thrownErrorMessage(error, m) ?? gt`An error occurred.`,
+          description: thrownErrorMessage(error, messages) ?? gt`An error occurred.`,
         }),
       );
     },
@@ -1684,7 +1691,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           stackedThreadToast({
             type: "error",
             title: gt`Failed to rename thread`,
-            description: thrownErrorMessage(error, m) ?? gt`An error occurred.`,
+            description: thrownErrorMessage(error, messages) ?? gt`An error occurred.`,
           }),
         );
       }
@@ -1791,7 +1798,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             stackedThreadToast({
               type: "error",
               title: gt`Failed to mark thread as Done`,
-              description: thrownErrorMessage(error, m) ?? gt`An error occurred.`,
+              description: thrownErrorMessage(error, messages) ?? gt`An error occurred.`,
             }),
           );
         }
@@ -1843,7 +1850,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           stackedThreadToast({
             type: "error",
             title: gt`Failed to reopen thread`,
-            description: thrownErrorMessage(error, m) ?? gt`An error occurred.`,
+            description: thrownErrorMessage(error, messages) ?? gt`An error occurred.`,
           }),
         );
       }
@@ -1858,7 +1865,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           stackedThreadToast({
             type: "error",
             title: gt`Failed to wake thread`,
-            description: thrownErrorMessage(error, m) ?? gt`An error occurred.`,
+            description: thrownErrorMessage(error, messages) ?? gt`An error occurred.`,
           }),
         );
       }
@@ -2116,7 +2123,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           stackedThreadToast({
             type: "error",
             title: gt`Failed to pin thread`,
-            description: thrownErrorMessage(error, m) ?? gt`An error occurred.`,
+            description: thrownErrorMessage(error, messages) ?? gt`An error occurred.`,
           }),
         );
       }
@@ -2127,17 +2134,17 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     confirmation?: ReturnType<typeof requestThreadGroupUnpinConfirmation>,
   ) =>
     void confirmAndUnpinThread(threadRef, confirmation).then((result) =>
-      toastThreadActionFailure(gt`Failed to unpin thread`, result),
+      toastThreadActionFailure(gt`Failed to unpin thread`, result, messages),
     );
   const attemptUnpinWithoutDialog = (threadRef: ScopedThreadRef) =>
     void unpinThread(threadRef).then((result) =>
-      toastThreadActionFailure(gt`Failed to unpin thread`, result),
+      toastThreadActionFailure(gt`Failed to unpin thread`, result, messages),
     );
   const pinThreadGroup = useStableCallback((outlineId: string) => {
     const outline = groupOutlines.get(outlineId);
     if (!outline) return;
     const targets = groupPinTargets(outline);
-    if (!checkThreadOperations(targets)) return;
+    if (!checkThreadOperations(targets, undefined, messages)) return;
     const refs = targets.map((member) => scopeThreadRef(member.environmentId, member.id));
     if (outline.section === "pinned") {
       const confirmation = requestThreadGroupUnpinConfirmation(outline.group.name);
@@ -2330,21 +2337,25 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   // oxlint-disable-next-line supaterm/no-manual-memo -- The compiler merges this scope across hooks; Sidebar.compiled.test.ts guards strategy caching.
   const draggedInbox = useMemo(
     () =>
-      previewDraggedInbox({
-        mode: threadGrouping,
-        drag: dragState,
-        threadByKey,
-        active: activeThreads,
-        working: workingThreads,
-        visibleWorking: visibleWorkingThreads,
-        inboxReturnAt: inboxReturns.returnedAt,
-        workingShelfExpanded,
-        routeThreadKey: routeRowThreadKey,
-        projects: groupingProjects,
-        collapsedGroups: collapsedThreadGroupKeys,
-        threadGroupLayout,
-      }),
+      previewDraggedInbox(
+        {
+          mode: threadGrouping,
+          drag: dragState,
+          threadByKey,
+          active: activeThreads,
+          working: workingThreads,
+          visibleWorking: visibleWorkingThreads,
+          inboxReturnAt: inboxReturns.returnedAt,
+          workingShelfExpanded,
+          routeThreadKey: routeRowThreadKey,
+          projects: groupingProjects,
+          collapsedGroups: collapsedThreadGroupKeys,
+          threadGroupLayout,
+        },
+        messages,
+      ),
     [
+      messages,
       threadGrouping,
       dragState,
       threadByKey,
@@ -2527,6 +2538,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           const thread = threadByKey.get(key);
           return thread ? [thread] : [];
         }),
+        undefined,
+        messages,
       )
     )
       return;
@@ -2570,7 +2583,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             stackedThreadToast({
               type: "error",
               title,
-              description: thrownErrorMessage(error, m) ?? gt`An error occurred.`,
+              description: thrownErrorMessage(error, messages) ?? gt`An error occurred.`,
             }),
           );
         }
@@ -2706,7 +2719,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             stackedThreadToast({
               type: "error",
               title: gt`Failed to snooze thread`,
-              description: thrownErrorMessage(outcome.error, m) ?? gt`An error occurred.`,
+              description: thrownErrorMessage(outcome.error, messages) ?? gt`An error occurred.`,
             }),
           );
           return;
@@ -2721,7 +2734,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     selectedThreads: readonly EnvironmentThreadShell[],
     preset: Pick<SnoozePreset, "snoozedUntil">,
   ) => {
-    if (!checkThreadOperations(selectedThreads, true)) return;
+    if (!checkThreadOperations(selectedThreads, true, messages)) return;
     const coSnoozingKeys = new Set(selectedThreads.map(threadShellKey));
     clearSelection();
     const outcomes = await Promise.all(
@@ -2747,7 +2760,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             snoozedThreadRefs.length > 0
               ? gt`${plural({ count: failures.length }, { one: part`Failed to snooze ${{ count: failures.length }} thread`, other: part`Failed to snooze ${{ count: failures.length }} threads` })}`
               : gt`Failed to snooze threads`,
-          description: thrownErrorMessage(firstError, m) ?? gt`An error occurred.`,
+          description: thrownErrorMessage(firstError, messages) ?? gt`An error occurred.`,
         }),
       );
     }
@@ -2791,16 +2804,22 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       const regeneratableTitleThreads = titleRegenerationThreads.filter(
         (thread) => thread.titleRegeneration == null,
       );
-      const titleRegenerationMenuItem = buildBulkTitleRegenerationContextMenuItem({
-        supportedCount: titleRegenerationThreads.length,
-        actionableCount: regeneratableTitleThreads.length,
-      });
+      const titleRegenerationMenuItem = buildBulkTitleRegenerationContextMenuItem(
+        {
+          supportedCount: titleRegenerationThreads.length,
+          actionableCount: regeneratableTitleThreads.length,
+        },
+        messages,
+      );
       const pinnedSelectedThreads = selectedThreads.filter(
         (thread) => serverConfigs.has(thread.environmentId) && thread.pinnedAt != null,
       );
-      const unpinMenuItem = buildBulkUnpinContextMenuItem({
-        pinnedCount: pinnedSelectedThreads.length,
-      });
+      const unpinMenuItem = buildBulkUnpinContextMenuItem(
+        {
+          pinnedCount: pinnedSelectedThreads.length,
+        },
+        messages,
+      );
       // Same rule as the single-thread menu: only a settled, completed run can be marked unread.
       const markUnreadThreads = selectedThreads.filter(
         (thread) =>
@@ -2811,6 +2830,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         new Date(),
         timestampFormat,
         selectedThreads[0]!.environmentId,
+        messages,
       );
       const groups = joinableGroups(selectedThreads);
       const clicked = await settlePromise(() =>
@@ -2910,7 +2930,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       if (clicked.value === "mark-done" && actionTargets.length === 0) return;
       if (
         clicked.value !== "mark-unread" &&
-        !checkThreadOperations(actionTargets, isThreadTriageAction(clicked.value))
+        !checkThreadOperations(actionTargets, isThreadTriageAction(clicked.value), messages)
       )
         return;
       // Read again: a group can be renamed or removed while the menu is open.
@@ -2935,6 +2955,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 clicked.value.slice("snooze:".length),
                 timestampFormat,
                 selectedThreads[0]!.environmentId,
+                messages,
               );
         if (preset) await snoozeThreads(selectedThreads, preset);
         return;
@@ -2957,6 +2978,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               }),
             ),
           ),
+          messages,
         );
         if (toast) toastManager.add(toast);
         return;
@@ -2981,13 +3003,16 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       if (confirmThreadDelete) {
         const confirmed = await settlePromise(() =>
           api.dialogs.confirm(
-            threadDeleteConfirmation({
-              title: null,
-              threadRefs: threadKeys.flatMap((threadKey) => {
-                const thread = threadByKeyRef.current.get(threadKey);
-                return thread ? [scopeThreadRef(thread.environmentId, thread.id)] : [];
-              }),
-            }),
+            threadDeleteConfirmation(
+              {
+                title: null,
+                threadRefs: threadKeys.flatMap((threadKey) => {
+                  const thread = threadByKeyRef.current.get(threadKey);
+                  return thread ? [scopeThreadRef(thread.environmentId, thread.id)] : [];
+                }),
+              },
+              messages,
+            ),
             { variant: "destructive" },
           ),
         );
@@ -2999,6 +3024,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             const thread = threadByKeyRef.current.get(threadKey);
             return thread ? [thread] : [];
           }),
+          undefined,
+          messages,
         )
       )
         return;
@@ -3018,7 +3045,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           stackedThreadToast({
             type: "error",
             title: gt`Failed to delete threads`,
-            description: thrownErrorMessage(firstError, m) ?? gt`An error occurred.`,
+            description: thrownErrorMessage(firstError, messages) ?? gt`An error occurred.`,
           }),
         );
       }
@@ -3112,6 +3139,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           new Date(),
           timestampFormat,
           thread.environmentId,
+          messages,
         );
         const threadProjectGroup =
           projectGroupsRef.current.find((project) =>
@@ -3181,7 +3209,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         if (clicked._tag === "Failure" || clicked.value === null) return;
         if (
           threadActionRequiresOperate(clicked.value) &&
-          !checkThreadOperations([thread], isThreadTriageAction(clicked.value))
+          !checkThreadOperations([thread], isThreadTriageAction(clicked.value), messages)
         )
           return;
         if (clicked.value?.startsWith("snooze:")) {
@@ -3193,6 +3221,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   clicked.value.slice("snooze:".length),
                   timestampFormat,
                   thread.environmentId,
+                  messages,
                 );
           if (preset) attemptSnooze(threadRef, preset);
           return;
@@ -3233,7 +3262,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             return;
           case "popout":
             if (wasPoppedOut) closeThreadPopout(threadRef);
-            else popOutThread(threadRef);
+            else popOutThread(threadRef, messages);
             return;
           case "mark-done":
             attemptMarkDone(threadRef);
@@ -3258,6 +3287,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             toastThreadActionFailure(
               gt`Failed to update automatic completion`,
               await setThreadAutoMarkDone(threadRef, clicked.value === "auto-mark-done:enabled"),
+              messages,
             );
             return;
           case "turn-into-project": {
@@ -3274,7 +3304,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 stackedThreadToast({
                   type: "error",
                   title: gt`Could not turn thread into a project`,
-                  description: thrownErrorMessage(error, m) ?? gt`An error occurred.`,
+                  description: thrownErrorMessage(error, messages) ?? gt`An error occurred.`,
                 }),
               );
             }
@@ -3291,12 +3321,15 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             return;
           case "regenerate-title": {
             if (isRegeneratingTitle) return;
-            const toast = titleRegenerationToast([
-              await regenerateThreadTitle({
-                environmentId: threadRef.environmentId,
-                input: { threadId: threadRef.threadId },
-              }),
-            ]);
+            const toast = titleRegenerationToast(
+              [
+                await regenerateThreadTitle({
+                  environmentId: threadRef.environmentId,
+                  input: { threadId: threadRef.threadId },
+                }),
+              ],
+              messages,
+            );
             if (toast) toastManager.add(toast);
             return;
           }
@@ -3348,7 +3381,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   title: didArchive
                     ? gt`Thread archived, but navigation failed`
                     : gt`Failed to archive thread`,
-                  description: thrownErrorMessage(error, m) ?? gt`An error occurred.`,
+                  description: thrownErrorMessage(error, messages) ?? gt`An error occurred.`,
                 }),
               );
               return;
@@ -3359,7 +3392,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             if (confirmThreadDelete) {
               const confirmed = await settlePromise(() =>
                 api.dialogs.confirm(
-                  threadDeleteConfirmation({ title: thread.title, threadRefs: [threadRef] }),
+                  threadDeleteConfirmation(
+                    { title: thread.title, threadRefs: [threadRef] },
+                    messages,
+                  ),
                   { variant: "destructive" },
                 ),
               );
@@ -3372,7 +3408,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 stackedThreadToast({
                   type: "error",
                   title: gt`Failed to delete thread`,
-                  description: thrownErrorMessage(error, m) ?? gt`An error occurred.`,
+                  description: thrownErrorMessage(error, messages) ?? gt`An error occurred.`,
                 }),
               );
               return;
@@ -3645,6 +3681,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             : null
                         }
                         activeGroup={outline?.active}
+                        groupTint={
+                          groupTintEnabled ? groupIconColor(outline?.group.icon) : undefined
+                        }
                         section={section}
                         navigationParent={
                           outline?.id ??
@@ -3775,6 +3814,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         <SidebarThreadGroup
                           key={outline.id}
                           outline={outline}
+                          tint={groupTintEnabled ? groupIconColor(outline.group.icon) : undefined}
                           canEdit={canOperateThreads(outline.members)}
                           canTriage={canOperateThreads(outline.members, true)}
                           canPin={
@@ -3792,7 +3832,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           snoozeNow={snoozeNow}
                           onSnooze={(choice) => void snoozeThreads(outline.members, choice)}
                           onWake={() => {
-                            if (!checkThreadOperations(outline.members, true)) return;
+                            if (!checkThreadOperations(outline.members, true, messages)) return;
                             for (const member of outline.members)
                               attemptUnsnooze(scopeThreadRef(member.environmentId, member.id));
                           }}
@@ -3801,7 +3841,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             toggleGroup(outline.section, outline.group.id);
                           }}
                           onMarkDone={() => {
-                            if (!checkThreadOperations(outline.members, true)) return;
+                            if (!checkThreadOperations(outline.members, true, messages)) return;
                             if (outline.section === "done") {
                               for (const member of outline.members)
                                 attemptReopen(scopeThreadRef(member.environmentId, member.id));
@@ -3844,7 +3884,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               (thread) =>
                                 thread.group?.id === outline.group.id && thread.archivedAt === null,
                             );
-                            if (checkThreadOperations(members)) {
+                            if (checkThreadOperations(members, undefined, messages)) {
                               openThreadGroupDialog({
                                 kind,
                                 group: outline.group,

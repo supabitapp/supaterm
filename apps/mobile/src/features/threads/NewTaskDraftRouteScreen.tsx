@@ -38,8 +38,7 @@ import { ThreadScreenFallback } from "./ThreadScreenHost";
 import { NewTaskDraftScreen } from "./NewTaskDraftScreen";
 
 import type { NewTaskDraftRouteParams } from "./thread-route-state";
-import { T, useGT, msg } from "gt-react-native";
-import { m } from "../../i18n/messages";
+import { T, useGT, msg, getMessages } from "gt-react-native";
 export type { NewTaskDraftRouteParams } from "./thread-route-state";
 
 const branchCheckouts = makeNewTaskBranchCheckouts({
@@ -69,9 +68,11 @@ const branchCheckouts = makeNewTaskBranchCheckouts({
   onFailure: (request, result) => {
     if (!isAtomCommandInterrupted(result)) {
       const error = squashAtomCommandFailure(result);
-      Dialog.alert(
-        m(msg("Could not switch branch")),
-        error instanceof Error ? error.message : m(msg("The branch could not be checked out.")),
+      void getMessages().then((m) =>
+        Dialog.alert(
+          m(msg("Could not switch branch")),
+          error instanceof Error ? error.message : m(msg("The branch could not be checked out.")),
+        ),
       );
     }
     rootNavigationRef.dispatch({

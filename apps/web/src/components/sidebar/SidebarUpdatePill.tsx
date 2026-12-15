@@ -57,8 +57,7 @@ import {
   useUpdateEverythingRun,
 } from "./updateEverythingRun";
 import { type ReportLocalUpdateError, useUpdateEverything } from "./useUpdateEverything";
-import { msg, T, useGT, useMessages } from "gt-react";
-import { m } from "../../i18n/messages";
+import { msg, T, useGT, useMessages, getMessages } from "gt-react";
 
 type SidebarUpdatePopoverChangeDetails = Parameters<
   NonNullable<ComponentProps<typeof Popover>["onOpenChange"]>
@@ -147,14 +146,16 @@ export async function downloadLocalUpdate(
   try {
     const result = await bridge.downloadUpdate();
     if (result.completed && notifyDownloaded) {
-      showDesktopUpdateDownloadedToast(bridge, result.state);
+      showDesktopUpdateDownloadedToast(bridge, result.state, await getMessages());
     }
     const actionError = shouldToastDesktopUpdateActionResult(result)
       ? getDesktopUpdateActionError(result)
       : null;
-    if (actionError) reportError(m(msg("Could not download update")), actionError);
+    if (actionError)
+      reportError((await getMessages())(msg("Could not download update")), actionError);
     return result.completed;
   } catch (error) {
+    const m = await getMessages();
     reportError(
       m(msg("Could not start update download")),
       error instanceof Error ? error.message : m(msg("An unexpected error occurred.")),
@@ -172,6 +173,7 @@ export async function installLocalUpdate(
     await desktopUpdateRestart.install(bridge, expectedVersion ?? undefined);
     return true;
   } catch (error) {
+    const m = await getMessages();
     reportError(
       m(msg("Could not install update")),
       error instanceof Error ? error.message : m(msg("An unexpected error occurred.")),

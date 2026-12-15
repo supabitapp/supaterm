@@ -10,7 +10,6 @@ import * as TestConsole from "effect/testing/TestConsole";
 import { Command } from "effect/cli";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 import * as NetService from "@supaterm/shared/Net";
-import { afterEach, vi } from "vite-plus/test";
 
 import packageJson from "../../package.json" with { type: "json" };
 import * as BootService from "../service/bootService.ts";
@@ -22,134 +21,101 @@ import {
   uninstallCommand,
 } from "./uninstall.ts";
 
-vi.mock("node:child_process", { spy: true });
+const layerTest = Layer.mergeAll(NodeServices.layer, NetService.layer, FetchHttpClient.layer);
 
-afterEach(() => vi.restoreAllMocks());
+it.layer(layerTest)("supaterm uninstall command", (it) => {
+  it.effect("names another home's service it leaves installed", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "supaterm-uninstall-cli-test-" });
+      const bootService = BootService.BootService.of({
+        status: Effect.succeed({
+          supported: true,
+          installed: true,
+          current: true,
+          installedBaseDir: "/home/me/.supaterm",
+          otherBaseDir: "/home/me/.supaterm",
+          unitPath: "/home/me/.config/systemd/user/supaterm.service",
+          logPath: "/home/me/.supaterm/userdata/logs/boot-service.log",
+        }),
+        withStopped: (operation) => operation,
+        restart: Effect.die("unexpected restart"),
+        install: () => Effect.die("unexpected install"),
+        uninstall: Effect.die("unexpected service removal"),
+      });
 
-it.layer(Layer.mergeAll(NodeServices.layer, NetService.layer, FetchHttpClient.layer))(
-  "supaterm uninstall command",
-  (it) => {
-    it.effect.each([
-      {
-        label: "names another home's service it leaves installed",
-        installedBaseDir: "/home/me/.supaterm",
-        otherFromRead: 1,
-        removed: [],
-        output: "--base-dir '/home/me/.supaterm'",
-      },
-    ])("$label", (input) =>
+      const output = yield* Command.runWith(uninstallCommand, { version: packageJson.version })([
+        "--base-dir",
+        baseDir,
+        "--yes",
+      ]).pipe(
+        Effect.andThen(TestConsole.logLines),
+        Effect.map((lines) => lines.join("\n")),
+        Effect.provideService(BootService.BootService, bootService),
+        Effect.provideService(HostProcess.Environment, {}),
+        Effect.provideService(HostProcess.IsExecutable, false),
+        Effect.provide(
+          Layer.mergeAll(
+            ConfigProvider.layer(ConfigProvider.fromEnv({ env: {} })),
+            Layer.fresh(TestConsole.layer),
+          ),
+        ),
+      );
+      assert.include(output, "--base-dir '/home/me/.supaterm'");
+    }),
+  );
+
+  it.effect.skipIf(HostProcess.Platform.defaultValue() === "win32")(
+    "removes a pre-recording install's command when run through npx",
+    () =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
-        const baseDir = yield* fs.makeTempDirectoryScoped({
-          prefix: "supaterm-uninstall-cli-test-",
+        const path = yield* Path.Path;
+        const home = yield* fs.makeTempDirectoryScoped({ prefix: "supaterm-uninstall-cli-test-" });
+        const baseDir = path.join(home, ".supaterm");
+        const entry = (version: string) =>
+          path.join(baseDir, "runtime/versions", version, "supaterm");
+        const installed = entry("0.1.0");
+        for (const executable of [installed, entry(packageJson.version)]) {
+          yield* fs.makeDirectory(path.dirname(executable), { recursive: true });
+          yield* fs.writeFileString(executable, "", { mode: 0o755 });
+        }
+        const binDir = path.join(home, ".local/bin");
+        const launcher = path.join(binDir, "supaterm");
+        yield* fs.makeDirectory(binDir, { recursive: true });
+        yield* fs.symlink(installed, launcher);
+        const bootService = BootService.BootService.of({
+          status: Effect.succeed({
+            supported: true,
+            installed: false,
+            current: false,
+            unitPath: path.join(home, "supaterm.service"),
+            logPath: path.join(home, "boot-service.log"),
+          }),
+          withStopped: (operation) => operation,
+          restart: Effect.die("unexpected restart"),
+          install: () => Effect.die("unexpected install"),
+          uninstall: Effect.die("unexpected service removal"),
         });
-        const uninstalls: Array<true> = [];
-        let reads = 0;
-        vi.spyOn(BootService, "layer").mockReturnValue(
-          Layer.succeed(
-            BootService.BootService,
-            BootService.BootService.of({
-              status: Effect.sync(() => ({
-                supported: true,
-                installed: true,
-                current: true,
-                ...(input.installedBaseDir === undefined
-                  ? {}
-                  : { installedBaseDir: input.installedBaseDir }),
-                ...(++reads >= input.otherFromRead ? { otherBaseDir: "/home/me/.supaterm" } : {}),
-                unitPath: "/home/me/.config/systemd/user/supaterm.service",
-                logPath: "/home/me/.supaterm/userdata/logs/boot-service.log",
-              })),
-              withStopped: (operation) => operation,
-              restart: Effect.die("unexpected restart"),
-              install: () => Effect.die("unexpected install"),
-              uninstall: Effect.sync(() => {
-                uninstalls.push(true);
-                return true;
-              }),
-            }),
-          ),
-        );
 
-        const output = yield* Command.runWith(uninstallCommand, { version: packageJson.version })([
+        yield* Command.runWith(uninstallCommand, { version: packageJson.version })([
           "--base-dir",
           baseDir,
           "--yes",
         ]).pipe(
-          Effect.andThen(TestConsole.logLines),
-          Effect.map((lines) => lines.join("\n")),
-          Effect.provideService(HostProcess.Environment, {}),
-          Effect.provideService(HostProcess.IsExecutable, false),
-          Effect.provide(
-            Layer.mergeAll(
-              ConfigProvider.layer(ConfigProvider.fromEnv({ env: {} })),
-              Layer.fresh(TestConsole.layer),
-            ),
-          ),
+          Effect.provideService(BootService.BootService, bootService),
+          Effect.provideService(HostProcess.Environment, { PATH: binDir }),
+          Effect.provideService(HostProcess.HomeDirectory, home),
+          Effect.provideService(HostProcess.IsExecutable, true),
+          Effect.provideService(HostProcess.InvokedAs, entry(packageJson.version)),
+          Effect.provide(ConfigProvider.layer(ConfigProvider.fromEnv({ env: {} }))),
         );
-        assert.deepStrictEqual(uninstalls, input.removed);
-        assert.include(output, input.output);
+
+        assert.isFalse(yield* fs.exists(path.join(baseDir, "runtime")));
+        assert.isFalse(yield* fs.readLink(launcher).pipe(Effect.isSuccess));
       }),
-    );
-
-    it.effect.skipIf(HostProcess.Platform.defaultValue() === "win32")(
-      "removes a pre-recording install's command when run through npx",
-      () =>
-        Effect.gen(function* () {
-          const fs = yield* FileSystem.FileSystem;
-          const path = yield* Path.Path;
-          const home = yield* fs.makeTempDirectoryScoped({
-            prefix: "supaterm-uninstall-cli-test-",
-          });
-          const baseDir = path.join(home, ".supaterm");
-          const entry = (version: string) =>
-            path.join(baseDir, "runtime/versions", version, "supaterm");
-          const installed = entry("0.1.0");
-          for (const executable of [installed, entry(packageJson.version)]) {
-            yield* fs.makeDirectory(path.dirname(executable), { recursive: true });
-            yield* fs.writeFileString(executable, "", { mode: 0o755 });
-          }
-          const binDir = path.join(home, ".local/bin");
-          const launcher = path.join(binDir, "supaterm");
-          yield* fs.makeDirectory(binDir, { recursive: true });
-          yield* fs.symlink(installed, launcher);
-          vi.spyOn(BootService, "layer").mockReturnValue(
-            Layer.succeed(
-              BootService.BootService,
-              BootService.BootService.of({
-                status: Effect.succeed({
-                  supported: true,
-                  installed: false,
-                  current: false,
-                  unitPath: path.join(home, "supaterm.service"),
-                  logPath: path.join(home, "boot-service.log"),
-                }),
-                withStopped: (operation) => operation,
-                restart: Effect.die("unexpected restart"),
-                install: () => Effect.die("unexpected install"),
-                uninstall: Effect.die("unexpected service removal"),
-              }),
-            ),
-          );
-
-          yield* Command.runWith(uninstallCommand, { version: packageJson.version })([
-            "--base-dir",
-            baseDir,
-            "--yes",
-          ]).pipe(
-            Effect.provideService(HostProcess.Environment, { PATH: binDir }),
-            Effect.provideService(HostProcess.HomeDirectory, home),
-            Effect.provideService(HostProcess.IsExecutable, true),
-            Effect.provideService(HostProcess.InvokedAs, entry(packageJson.version)),
-            Effect.provide(ConfigProvider.layer(ConfigProvider.fromEnv({ env: {} }))),
-          );
-
-          assert.isFalse(yield* fs.exists(path.join(baseDir, "runtime")));
-          assert.isFalse(yield* fs.readLink(launcher).pipe(Effect.isSuccess));
-        }),
-    );
-  },
-);
+  );
+});
 
 it.layer(NodeServices.layer)("supaterm uninstall launcher", (it) => {
   it.effect("claims only a launcher that points into this home's runtime tree", () =>

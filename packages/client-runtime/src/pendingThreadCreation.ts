@@ -12,7 +12,7 @@ import type {
 import * as DateTime from "effect/DateTime";
 
 import { presentThreadShell } from "./state/shell.ts";
-import { mFallback, msg } from "gt-i18n";
+import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 export interface PendingCreationMessage {
@@ -158,7 +158,7 @@ export function pendingThreadCreationLabel(
     readonly connected: boolean;
     readonly preparingWorktree: boolean;
   },
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string {
   if (!input.connected) return resolve(msg("Waiting for connection"));
   return input.preparingWorktree ? resolve(msg("Setting up worktree…")) : resolve(msg("Starting…"));

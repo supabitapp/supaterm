@@ -1,9 +1,13 @@
 // oxlint-disable effecttsgo/global-date -- UI snooze presets use local calendar boundaries and Intl labels.
 import * as DateTime from "effect/DateTime";
-import { DEFAULT_SNOOZE_PRESETS, type SnoozePresetSetting } from "@supaterm/contracts/settings";
+import {
+  DEFAULT_SNOOZE_PRESETS,
+  INDEFINITE_SNOOZE_UNTIL,
+  type SnoozePresetSetting,
+} from "@supaterm/contracts/settings";
 
 import type { EnvironmentThreadShell, PendingSubagentRequest } from "./models.ts";
-import { mFallback, msg, plural, select, part } from "gt-i18n";
+import { mSource, msg, plural, select, part } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 interface SnoozeRunLike {
@@ -203,9 +207,6 @@ const WEEKDAY_INDEX = {
   saturday: 6,
 } as const;
 
-/** A wake so far out it never comes; the thread stays snoozed until woken by hand. */
-const INDEFINITE_SNOOZE_UNTIL = "9999-12-31T23:59:59.000Z";
-
 export function isIndefiniteSnooze(snoozedUntil: string): boolean {
   return Date.parse(snoozedUntil) >= Date.parse(INDEFINITE_SNOOZE_UNTIL);
 }
@@ -300,7 +301,7 @@ export function resolveSnoozePreset(
   setting: SnoozePresetSetting,
   now: Date,
   formatTime: (date: Date) => string = snoozeTimeOfDayLabel,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): SnoozePreset | null {
   let wake: Date;
   let daysAhead = 0;
@@ -337,7 +338,7 @@ export function resolveSnoozePresets(
   // minute tie, and the stable sort keeps whichever comes first in settings.
   const wakeMinute = (preset: SnoozePreset) => Math.floor(Date.parse(preset.snoozedUntil) / 60_000);
   const seen = new Set<number>();
-  const resolve = options.resolve ?? mFallback;
+  const resolve = options.resolve ?? mSource;
   return (
     (options.presets ?? DEFAULT_SNOOZE_PRESETS)
       .flatMap((setting) => resolveSnoozePreset(setting, now, options.formatTime, resolve) ?? [])
@@ -383,7 +384,7 @@ export function pickSnoozePreset(input: {
 export function snoozeWakeLabel(
   snoozedUntil: string,
   options: { readonly now: string },
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string {
   if (isIndefiniteSnooze(snoozedUntil)) return "∞";
   const wakeMs = Date.parse(snoozedUntil);

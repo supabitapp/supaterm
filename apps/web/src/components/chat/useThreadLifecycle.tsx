@@ -82,7 +82,7 @@ import { PopoverCreateHandle } from "../ui/popover";
 import type { BackgroundTaskOutputTarget } from "./BackgroundWork";
 import type { EnvironmentPresentation } from "../../state/environments";
 import {
-  backgroundWorkNowItem,
+  backgroundWorkNowItems,
   childInputNowItem,
   goalNowItem,
   runStopNowItem,
@@ -94,7 +94,6 @@ import { environmentThreadDetails } from "../../state/threads";
 import { useOpenSideThread } from "../../lib/sideThreadNavigation";
 import { sideThreadPairOf, type SideThreadOpenIntent } from "@supaterm/client-runtime/side-thread";
 import { msg, useGT, useMessages } from "gt-react";
-import { m } from "~/i18n/messages";
 
 const RELATED_THREAD_SHELL_WAIT_MS = 1_000;
 const NO_RUN_STOP_ATOM = Atom.make<RunStopPresentation | null>(null).pipe(
@@ -128,8 +127,8 @@ interface ThreadLifecycleInput {
   readonly isWorking: boolean;
   /** Also true while the server prepares, starts, or queues a run this client did not send. */
   readonly runIsLive: boolean;
-  readonly pendingBackgroundTasks: Parameters<typeof backgroundWorkNowItem>[0]["tasks"];
-  readonly turnItems: Parameters<typeof backgroundWorkNowItem>[0]["turnItems"];
+  readonly pendingBackgroundTasks: Parameters<typeof backgroundWorkNowItems>[0]["tasks"];
+  readonly turnItems: Parameters<typeof backgroundWorkNowItems>[0]["turnItems"];
   readonly activePendingApproval: PendingThreadRequests["activePendingApproval"];
   readonly activePendingUserInput: PendingThreadRequests["activePendingUserInput"];
   readonly localCheckoutBranchMismatch: {
@@ -257,8 +256,8 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: m(msg("Failed to reopen thread")),
-          description: error instanceof Error ? error.message : m(msg("An error occurred.")),
+          title: messages(msg("Failed to reopen thread")),
+          description: error instanceof Error ? error.message : messages(msg("An error occurred.")),
         }),
       );
     }
@@ -300,8 +299,8 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: m(msg("Failed to wake thread")),
-          description: error instanceof Error ? error.message : m(msg("An error occurred.")),
+          title: messages(msg("Failed to wake thread")),
+          description: error instanceof Error ? error.message : messages(msg("An error occurred.")),
         }),
       );
     }
@@ -375,7 +374,7 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: m(msg("Failed to switch checkout")),
+            title: messages(msg("Failed to switch checkout")),
             description: chatActionErrorMessage(squashAtomCommandFailure(checkoutResult), messages),
           }),
         );
@@ -399,7 +398,7 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
           toastManager.add(
             stackedThreadToast({
               type: "error",
-              title: m(msg("Checkout switched, but the thread could not be updated")),
+              title: messages(msg("Checkout switched, but the thread could not be updated")),
               description: chatActionErrorMessage(squashAtomCommandFailure(updateResult), messages),
             }),
           );
@@ -464,7 +463,7 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
         const error = squashAtomCommandFailure(result);
         setThreadError(
           activeThread.id,
-          error instanceof Error ? error.message : m(msg("Failed to stop background work.")),
+          error instanceof Error ? error.message : messages(msg("Failed to stop background work.")),
         );
       }
     }
@@ -503,7 +502,10 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
     }
     const shell = readThreadShell(threadRef);
     if (shell === null ? !shellOmitsChildren && isEnvironmentLive() : shell.deletedAt != null) {
-      toastManager.add({ type: "info", title: m(msg("This thread is no longer available")) });
+      toastManager.add({
+        type: "info",
+        title: messages(msg("This thread is no longer available")),
+      });
       return;
     }
     // A side chat and its parent sit side by side; where there is no room, one replaces the other.
@@ -612,6 +614,7 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
   const runStopNow =
     activeThread && runStop !== null
       ? runStopNowItem({
+          resolve: messages,
           threadId: activeThread.id,
           stop: runStop,
           canForceStop: forceStop.canForceStop,
@@ -620,7 +623,7 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
         })
       : null;
   const backgroundWorkNow = activeThread
-    ? backgroundWorkNowItem(
+    ? backgroundWorkNowItems(
         {
           environmentId: activeThread.environmentId,
           threadId: activeThread.id,
@@ -702,7 +705,7 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
         stackedThreadToast({
           type: "error",
           title,
-          description: error instanceof Error ? error.message : m(msg("An error occurred.")),
+          description: error instanceof Error ? error.message : messages(msg("An error occurred.")),
         }),
       );
     };
@@ -729,7 +732,9 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
         activeThreadPinned ? confirmAndUnpinThread(activeThreadRef) : pinThread(activeThreadRef)
       ).then(
         toastThreadActionFailure(
-          activeThreadPinned ? m(msg("Failed to unpin thread")) : m(msg("Failed to pin thread")),
+          activeThreadPinned
+            ? messages(msg("Failed to unpin thread"))
+            : messages(msg("Failed to pin thread")),
         ),
       );
     },
@@ -741,7 +746,7 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
         return false;
       if (repeat) return;
       if (returnToMainWindow) returnToMainWindow();
-      else popOutThread(activeThreadRef);
+      else popOutThread(activeThreadRef, messages);
     },
     "thread.regenerateTitle": ({ repeat }) => {
       if (!readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)) return false;
@@ -751,7 +756,7 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
         environmentId: activeThreadRef.environmentId,
         input: { threadId: activeThreadRef.threadId },
       }).then((result) => {
-        const toast = titleRegenerationToast([result]);
+        const toast = titleRegenerationToast([result], messages);
         if (toast) toastManager.add(toast);
       });
     },
@@ -761,8 +766,11 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
     shortcuts,
     activeBranchMismatchKey,
     // A Stop that went unanswered needs the user; one in progress is the thread's work.
-    attentionNow: runStop?.state === "unresponsive" ? runStopNow : childInputNow,
-    workNow: runStop?.state === "stopping" ? runStopNow : backgroundWorkNow,
+    attentionNow:
+      runStop?.state === "unresponsive"
+        ? runStopNow
+        : (backgroundWorkNow?.userAction ?? childInputNow),
+    workNow: runStop?.state === "stopping" ? runStopNow : (backgroundWorkNow?.background ?? null),
     childInputNow,
     goalNow,
     handleSwitchCheckoutToThreadStable,

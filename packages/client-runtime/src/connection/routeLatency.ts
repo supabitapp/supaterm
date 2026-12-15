@@ -7,7 +7,7 @@ import { leaseRouteOrigin, ROUTE_CHECK_TIMEOUT_MS } from "./driver.ts";
 import type { ConnectionAttemptError } from "./model.ts";
 import { routeHttpBaseUrl } from "./routes.ts";
 import { fetchRemoteEnvironmentDescriptor } from "../environment/descriptor.ts";
-import { mFallback, msg } from "gt-i18n";
+import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 export type ConnectionRouteLatency =
@@ -67,7 +67,7 @@ export const measureConnectionRouteLatency = Effect.fn("connection.measureRouteL
 
 export function connectionRouteLatencyLabel(
   latency: ConnectionRouteLatency | null,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string {
   if (latency === null) return resolve(msg("Checking…"));
   switch (latency.status) {

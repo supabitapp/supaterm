@@ -3,14 +3,18 @@ import {
   type PreparedVoiceTranscription,
   type VoiceRecorder,
   type VoiceStreamingSession,
-  type VoiceInputErrorCode,
+  type VoiceInputFailure,
   type VoiceTranscriptionOptions,
 } from "@supaterm/client-runtime/voice-input";
 import * as Schema from "effect/Schema";
 import { acquireMicrophone, type MicrophoneLease } from "./warmMicrophone";
 import workletUrl from "./pcmWorklet.ts?worker&url";
 import { msg } from "gt-react";
-import { m } from "../i18n/messages";
+import {
+  messageFromError,
+  translatableError,
+  translatableMessage,
+} from "@supaterm/client-runtime/errors";
 
 const isVoiceTranscriptionError = Schema.is(VoiceTranscriptionError);
 
@@ -22,7 +26,7 @@ export function createBrowserPcmCapture(
   input: {
     readonly getMicrophoneId: () => string | Promise<string>;
     readonly onLevel: (level: number) => void;
-    readonly onError: (message: string, code?: VoiceInputErrorCode) => void;
+    readonly onError: (failure: VoiceInputFailure) => void;
   },
   prepare: (
     options: VoiceTranscriptionOptions,
@@ -67,7 +71,7 @@ export function createBrowserPcmCapture(
     },
     prepareToRecordAsync: async () => {
       const captureSignal = signal;
-      if (!captureSignal) throw new Error(m(msg("Voice transcription is not prepared.")));
+      if (!captureSignal) throw translatableError(msg("Voice transcription is not prepared."));
       captureSignal.throwIfAborted();
       if (recordingUri) URL.revokeObjectURL(recordingUri);
       recordingUri = null;
@@ -119,14 +123,19 @@ export function createBrowserPcmCapture(
           feed?.(data);
         };
         node.onprocessorerror = () => {
-          stopped?.reject(new Error(m(msg("Microphone processing failed."))));
-          input.onError(m(msg("Microphone processing failed.")), "microphone-failed");
+          const error = translatableError(msg("Microphone processing failed."));
+          stopped?.reject(error);
+          input.onError({ ...messageFromError(error), code: "microphone-failed" });
         };
         trackListeners = new AbortController();
         for (const track of captured.getTracks())
           track.addEventListener(
             "ended",
-            () => input.onError(m(msg("The microphone disconnected.")), "microphone-disconnected"),
+            () =>
+              input.onError({
+                ...translatableMessage(msg("The microphone disconnected.")),
+                code: "microphone-disconnected",
+              }),
             { once: true, signal: trackListeners.signal },
           );
         context.createMediaStreamSource(captured).connect(node);
@@ -153,7 +162,7 @@ export function createBrowserPcmCapture(
         stopped = { resolve, reject };
       });
       const timeout = setTimeout(
-        () => stopped?.reject(new Error(m(msg("Microphone capture did not stop.")))),
+        () => stopped?.reject(translatableError(msg("Microphone capture did not stop."))),
         5_000,
       );
       // oxlint-disable-next-line unicorn/require-post-message-target-origin -- AudioWorklet MessagePorts do not accept a target origin
@@ -202,12 +211,12 @@ export function createBrowserPcmCapture(
           .catch((cause: unknown) => {
             const error = new VoiceTranscriptionError({
               code: "preparation-failed",
-              message: isVoiceTranscriptionError(cause)
-                ? cause.message
-                : m(msg("Could not prepare voice transcription.")),
+              ...(isVoiceTranscriptionError(cause)
+                ? messageFromError(cause)
+                : translatableMessage(msg("Could not prepare voice transcription."))),
               cause,
             });
-            if (canStream()) input.onError(error.message);
+            if (canStream()) input.onError(messageFromError(error));
             throw error;
           });
         void pending.catch(() => {});

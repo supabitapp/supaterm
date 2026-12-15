@@ -63,16 +63,20 @@
     ["organization"],
     " erlaubt keine verknüpften Umgebungen."
   ],
-  "b24be965174bad03": [
-    "Kontext vorbereiten, während der Agent mit ",
+  "bba87ea73752fb03": [
+    "Bereitet den Kontext vor, während der Agent mit ",
     ["codex"],
     ", ",
     ["claude"],
-    " oder ",
+    ", ",
     ["pi"],
+    " oder ",
+    ["openCode"],
     " arbeitet. ",
     ["codex"],
-    " benötigt Remote Compaction v2 und übernimmt Änderungen beim nächsten Durchgang."
+    " erfordert Remote-Komprimierung v2 und übernimmt Änderungen in der nächsten Runde. ",
+    ["openCode"],
+    " erfordert 2.3.1 oder neuer und übernimmt Änderungen, wenn Supaterm seinen Server das nächste Mal startet."
   ],
   "d7bdf02787f3c1b2": [
     "Die Richtlinie deiner Organisation erlaubt den Anbieter ",
@@ -1270,6 +1274,26 @@
       }
     ]
   ],
+  "1734907a6ffda503": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Supaterm-Tools ", ["count"], "-mal durchsucht"],
+        "other": ["Supaterm-Tools ", ["count"], "-mal durchsucht"]
+      }
+    ]
+  ],
+  "db612cfe903088f7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Versucht, Supaterm-Tools ", ["count"], "-mal zu durchsuchen"],
+        "other": ["Versucht, Supaterm-Tools ", ["count"], "-mal zu durchsuchen"]
+      }
+    ]
+  ],
   "8c1d2bab52241228": [
     [
       "count",
@@ -1627,6 +1651,66 @@
       {
         "one": ["Versucht, das Design ", ["count"], "-mal festzulegen"],
         "other": ["Versucht, das Design ", ["count"], "-mal festzulegen"]
+      }
+    ]
+  ],
+  "aef5df95b3f3c660": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["MCP-Server ", ["count"], "-mal geprüft"],
+        "other": ["MCP-Server ", ["count"], "-mal geprüft"]
+      }
+    ]
+  ],
+  "888e374f90f72c5c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Versucht, MCP-Server ", ["count"], "-mal zu prüfen"],
+        "other": ["Versucht, MCP-Server ", ["count"], "-mal zu prüfen"]
+      }
+    ]
+  ],
+  "e9b9f9db57cc859f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " MCP-Server eingerichtet"],
+        "other": [["count"], " MCP-Server eingerichtet"]
+      }
+    ]
+  ],
+  "f80b4b6d124f8863": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Versucht, ", ["count"], " MCP-Server einzurichten"],
+        "other": ["Versucht, ", ["count"], " MCP-Server einzurichten"]
+      }
+    ]
+  ],
+  "b4bd920198f2446f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " MCP-Server entfernt"],
+        "other": [["count"], " MCP-Server entfernt"]
+      }
+    ]
+  ],
+  "b9a1b086b2f18ed6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Versucht, ", ["count"], " MCP-Server zu entfernen"],
+        "other": ["Versucht, ", ["count"], " MCP-Server zu entfernen"]
       }
     ]
   ],
@@ -2760,6 +2844,7 @@
   "0c2ec130fcde3ee4": [["host"], " hat eine inkompatible Serverkonfiguration gesendet."],
   "e64a058cde21bcdc": "Aktualisiere Client und Server auf kompatible Versionen.",
   "b0869ddd3f0cf8c2": "Diese Verbindung kann keine Dateien des Hosts lesen. Kopple erneut mit einem neuen Link, um sie anzuzeigen.",
+  "2682ac8c9cb59733": "Upload fehlgeschlagen. Tippe, um es erneut zu versuchen.",
   "e8e07f50232cd188": "0 Byte",
   "355422b3b11276a5": [["size"], " KB"],
   "afdd4f7405c2b82b": [["size"], " MB"],
@@ -5081,6 +5166,48 @@
       }
     ]
   ],
+  "51963f5d0bd9ccdf": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "MCP-Server aufgelistet",
+        "declined": "Auflisten der MCP-Server abgelehnt",
+        "failed": "MCP-Server konnten nicht aufgelistet werden",
+        "inProgress": "MCP-Server werden aufgelistet",
+        "other": "MCP-Server werden aufgelistet",
+        "stopped": "Auflisten der MCP-Server abgebrochen"
+      }
+    ]
+  ],
+  "e6cda34a73899236": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "MCP-Server eingerichtet",
+        "declined": "Einrichten des MCP-Servers abgelehnt",
+        "failed": "MCP-Server konnte nicht eingerichtet werden",
+        "inProgress": "MCP-Server wird eingerichtet",
+        "other": "MCP-Server wird eingerichtet",
+        "stopped": "Einrichten des MCP-Servers abgebrochen"
+      }
+    ]
+  ],
+  "5ab61492f25b40ff": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "MCP-Server entfernt",
+        "declined": "Entfernen des MCP-Servers abgelehnt",
+        "failed": "MCP-Server konnte nicht entfernt werden",
+        "inProgress": "MCP-Server wird entfernt",
+        "other": "MCP-Server wird entfernt",
+        "stopped": "Entfernen des MCP-Servers abgebrochen"
+      }
+    ]
+  ],
   "18b653ce619754d2": [
     [
       "status",
@@ -5260,6 +5387,20 @@
         "inProgress": "Nachricht wird gesendet",
         "other": "Nachricht wird gesendet",
         "stopped": "Senden einer Nachricht abgebrochen"
+      }
+    ]
+  ],
+  "f54e05150600e1b3": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Supaterm-Tools durchsucht",
+        "declined": "Durchsuchen der Supaterm-Tools abgelehnt",
+        "failed": "Supaterm-Tools konnten nicht durchsucht werden",
+        "inProgress": "Supaterm-Tools werden durchsucht",
+        "other": "Supaterm-Tools werden durchsucht",
+        "stopped": "Durchsuchen der Supaterm-Tools gestoppt"
       }
     ]
   ],
@@ -5612,6 +5753,17 @@
   "e692e031f82cd6d3": "Editor",
   "9cabf6351248fa9d": "Im Editor öffnen",
   "e24e37b097fc521a": ["In ", ["editor"], " öffnen"],
+  "5649bccf3f4872ad": [
+    ["targetPath"],
+    " kann nicht geöffnet werden, weil keine Umgebung ausgewählt ist."
+  ],
+  "1182b54562fdf722": [
+    "Kein verfügbarer Editor kann ",
+    ["targetPath"],
+    " in der Umgebung ",
+    ["environmentId"],
+    " öffnen."
+  ],
   "43b5e7f50eda6595": "Diese Verbindung kann in dieser Umgebung keinen Editor öffnen.",
   "0e573160f73e19bc": "Die Datei ist nicht verfügbar.",
   "6d55f7af5d5b5d2c": "Öffnen",
@@ -7356,7 +7508,6 @@
   "1f5e04895bb5ed00": ["Thread, ", ["title"]],
   "109d9b2e249f0b3b": "Einige Threads konnten nicht aktualisiert werden",
   "69b4919df47f81df": "Prüfe die Verbindung und versuche es erneut.",
-  "e383e5fef833243b": "Gruppe umbenennen",
   "016a8894ec3445da": "Gruppierung aufheben",
   "3f6d72fd4277b411": "Zur Gruppe hinzufügen",
   "1d712cbfb1c36bc6": "Gruppenname",
@@ -8319,9 +8470,7 @@
     ["environments"],
     " zu ändern."
   ],
-  "917a4fde1c0f4874": "Aktualisiere ältere Server, um diese Einstellung zu speichern.",
   "80d6f348b2263cd0": "Einstellung in einigen Umgebungen gespeichert",
-  "e75521c17d51ef09": ["Gespeichert auf ", ["environments"], "."],
   "5ddd22b70b76ed3e": "In Seitenleiste öffnen",
   "21eea487049664c8": "In Hauptansicht öffnen",
   "8d739f39efade9eb": ["Kopieren fehlgeschlagen. Gib stattdessen ", ["command"], " ein."],
@@ -8339,6 +8488,7 @@
   "73a5d7d37a9886ae": "Thread-Aktionen nicht verfügbar",
   "26510fdbb3f18bcb": "Dieser Thread wurde noch nicht geladen.",
   "bc7f37aa902e403d": "Archivieren ist nicht möglich, während der Anbieter aktiv ist.",
+  "57496b93966ad0f7": "Dieser Thread wartet auf dich. Beantworte die offene Anfrage, bevor du ihn zurückstellst.",
   "705d2c620bd5c963": "Thread gelöscht, aber die Navigation ist fehlgeschlagen",
   "e7948a6f2bea1555": "Archivieren konnte nicht rückgängig gemacht werden",
   "99a1e8b0fadf39c2": "Dieser Thread ist der einzige, der mit diesem Worktree verknüpft ist:",
@@ -9085,6 +9235,8 @@
   "4ece402ab42212cd": [["seconds"], " s"],
   "8e4c1631604e90ae": [["minutes"], " Min. ", ["seconds"], " s"],
   "bd43ef78050fc7b2": [["hours"], " Std. ", ["minutes"], " Min."],
+  "d982aa7a55f924d6": [["minutes"], " Min."],
+  "288031dec53431e0": [["hours"], " Std."],
   "f1a84eb2e1519fa6": [
     [
       "count",
@@ -9794,8 +9946,6 @@
   "fe3b3460786d3529": "Subagent von",
   "06eaa31e4413f4f0": "Übergeordneten Thread öffnen",
   "c84f5b4158584d97": "Frühere Aktivität erneut laden",
-  "d4f75b155683fe16": "Übersprungene Runden werden geladen…",
-  "d97ed11658559960": "Übersprungene Runden laden",
   "c8b554791f39f200": [["title"], " ", ["before"], " → ", ["after"], " Tokens"],
   "be8f34b3eb795bd9": "Arbeit konnte nicht geladen werden. Klicke zum Wiederholen.",
   "af6bc7ae73374c91": "Arbeitsverlauf wird geladen",
@@ -10986,6 +11136,7 @@
   "8a30892cbcdde512": "Fork der Unterhaltung",
   "d62145682f19ece0": "Quellunterhaltung öffnen",
   "576dfa37e05731fb": "Fork öffnen",
+  "f1026d907399cab9": "Subagent öffnen",
   "1e18736c5a0b0c8f": ["auf ", ["environment"]],
   "173bb3a942561a0e": "Neue Sitzung",
   "e068ab7312d3a55a": "Kontextübergabe ausstehend",
@@ -12278,6 +12429,7 @@
   "924699a1eb7a361b": "Bilddekodierung ist nicht verfügbar.",
   "6040bfe66c32b5d2": "Abfrage des Arbeitsbereichs fehlgeschlagen.",
   "ba30c99f384b47e2": ["'", ["path"], "' existiert nicht."],
+  "889dc706634b035f": "Ordner kann nicht geladen werden.",
   "5b1c5de444b1e917": "Datei konnte nicht heruntergeladen werden",
   "bbb158c9f8808458": "Der Kommentar konnte nicht gepostet werden",
   "c0a2d58ea50122a3": "Der Tracker hat es abgelehnt.",
@@ -17678,7 +17830,6 @@
   "0cd1d572e8d4d0de": "Zusätzliche CLI-Argumente, die beim Sitzungsstart an pi --mode rpc übergeben werden.",
   "5de5b5e2925cbf52": "Auf ein Repository, Projekt oder einen Arbeitsbereich beschränkt. Erstelle es in den Bitbucket-Einstellungen dieses Elements.",
   "9e5b039959e38eb3": "Mit einem API-Token statt eines Zugriffstokens.",
-  "cdeb60d92a16086a": "Erreicht jedes Repository, auf das dein Atlassian-Konto zugreifen kann. Gib ihm Lese- und Schreibzugriff auf Repositorys und Pull Requests sowie read:user:bitbucket und read:workspace:bitbucket.",
   "733db4a56e82c7a4": "Ein git.cafe-Token, das vor CAFE_TOKEN und dem cafe-Login verwendet wird, damit GitCafe ohne angemeldete CLI funktioniert.",
   "cac6fd72a138de86": "z. B. --chrome",
   "517b443f80c8d58e": "z. B. 300000",
@@ -19964,16 +20115,6 @@
   "e2d530b6975f1016": "Hinweis zum Anbieter-Update schließen",
   "3cef7762c22f5fb1": "Ausblenden, bis sich der Anbieterstatus ändert",
   "4b53176b7af3d87a": "Thread zurückstellen",
-  "079c938b15263152": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["shown"], " Thread mit Pull Request"],
-        "other": [["shown"], " Threads mit Pull Request"]
-      }
-    ]
-  ],
   "0d3c18666db35887": ["Gruppenaktionen für ", ["name"]],
   "9440a93941cd8f94": "Wird eingerichtet",
   "9d97a7f9e1151ede": "Ziel",
@@ -19992,7 +20133,6 @@
   "86ac9a47764eba17": "Gruppe als erledigt markieren",
   "1a6b9a352e22522d": "Gruppe reaktivieren",
   "4f6d4b853f5e7adc": "Gruppe zurückstellen",
-  "9061c9db0c7c9863": "Gruppe umbenennen",
   "67f766e89d72d0c8": "Gruppierung aufheben",
   "0470729a34dd357e": [
     "Belegt ",
@@ -20023,7 +20163,7 @@
   "4cd18eebb932b9fe": "Verbindet",
   "915c92ecde05b381": "Ausstehend",
   "5d951bbad16901a1": "Angeheftet",
-  "4eee0e126aaba815": "Aufgeweckt-Hinweis schließen",
+  "4eee0e126aaba815": "Dismiss Woke notification",
   "2e39e8c8279662d7": "Thread jetzt aufwecken",
   "c44f94c59e5d5430": [
     [
@@ -20072,7 +20212,7 @@
   "5c3e33c17a1c7cf2": "Aufwecken",
   "f8fec76a8dea38d4": "Nicht gesendeter Entwurf",
   "4fca00950ff1db87": "Titel wird neu generiert",
-  "6bf3499c98fc67f2": "Aufgeweckt",
+  "6bf3499c98fc67f2": "Woke",
   "4851fe12e61ec84b": "Aufgeweckt-Hinweis schließen",
   "9d14318bef18c909": [
     [
@@ -20840,6 +20980,13 @@
   "31d67745f32ff01e": "7 Tage",
   "034099202926ab1d": "30 Tage",
   "c641e18bae73f231": "90 Tage",
+  "7196a691b6f6f9c1": [
+    "Die Anfrage an die primäre Umgebung ist bei ",
+    ["operation"],
+    " fehlgeschlagen (HTTP ",
+    ["status"],
+    ")."
+  ],
   "080ef65b235039f8": "Ungültiges Kopplungstoken. Prüfe das Token und versuch es erneut.",
   "eeb1387135b7fac1": "Zeitüberschreitung beim Warten auf eine authentifizierte Sitzung nach dem Bootstrap.",
   "aee0d3fc14ca731a": "Gib ein Kopplungstoken ein, um fortzufahren.",
@@ -21199,5 +21346,41 @@
   "fb66d39aaa1fec32": ["Nebenchat ", ["title"], " öffnen, Genehmigung erforderlich"],
   "3ed6c4abd72e6b31": ["Nebenchat ", ["title"], " öffnen, Eingabe erforderlich"],
   "33b3a991b631fde5": ["Nebenchat ", ["title"], " öffnen"],
-  "0393de22f4c75ab3": "Nebenchats"
+  "0393de22f4c75ab3": "Nebenchats",
+  "2b33fbdee40824e8": "Braucht dich",
+  "94d9357656f20c22": ["Wartet auf dich · ", ["tasks"]],
+  "b1ce6149856a7fd3": "Wartet auf dich",
+  "9ac86d9a92dfda2c": "aktuell",
+  "bbfee7d6375fc94b": [["position"], " von ", ["count"]],
+  "f52752fa2ecef485": "Aktuell",
+  "1def7da6605df6de": "Letzte Threads",
+  "8e36744e6d4d7f62": "Loslassen zum Öffnen",
+  "a18ad75272919742": "Letzte Threads: Nächster",
+  "ce5ca2a15e248983": "Letzte Threads: Vorheriger",
+  "ce10c93218c1a0df": "Eine Thread-Gruppe und ihre Threads in der Farbe des Gruppensymbols einfärben.",
+  "76d55f86413808ad": "Gruppenfarbe als Hintergrund",
+  "0fe6e693462795bc": "beta thread gruppe tönung farbe hintergrund hervorhebung seitenleiste tint colour background",
+  "6a1b4100eb1d93cb": "Erreicht jedes Repository, auf das dein Atlassian-Konto zugreifen kann.",
+  "f747f15315fb3022": "API-Token erstellen",
+  "43ce31475247915b": "Anbieter-CLIs automatisch aktualisieren",
+  "f1dda22dd1fee9bf": "Neuere Anbieter-CLIs installieren, wenn kein Agent arbeitet. Erfordert Anbieter-Updateprüfungen; fixierte oder manuell installierte CLIs bleiben unverändert.",
+  "cb6e80b32c4159b4": "Einreihen",
+  "a49146194dd37d55": "Wartet, bis die aktuelle Runde endet, und startet dann eine neue Runde.",
+  "db00c929f2ff47c0": "Umlenken oder starten",
+  "8f978068b714399f": "Lenkt die aktuelle Runde um, wenn sie neue Eingaben annehmen kann. Andernfalls verhält es sich wie „Einreihen“, das eine neue Runde startet, wenn der Thread inaktiv ist.",
+  "7434809c62781474": "In Warteschlange",
+  "bbf04c5214fca9bb": "Zustellung",
+  "5ca008b1629ffacb": ["Pull Requests: ", ["count"]],
+  "280f5129804c69ed": [["label"], " (optional)"],
+  "025dcc42eb22e58a": "Threads bei deiner letzten Nachricht öffnen",
+  "3b2d9ef9d4799c03": "Threads öffnen",
+  "a4b4399b75cd2179": "Zeigt deine letzte Nachricht oben und die Antwort darunter, statt ans Ende zu springen.",
+  "f1918ac683d3a7d7": "Öffnen von Threads bei deiner letzten Nachricht",
+  "e49e4b1059a2797c": "scrollen position anker springen unten ende letzte nachricht antwort anfang lesen",
+  "f2e105ed82b1ed6f": "Übersprungene Einträge werden geladen…",
+  "6b499328e2821246": "Übersprungene Einträge laden",
+  "8e13d7c081a05ceb": "Gruppe bearbeiten",
+  "4ee6b4e9f9d6e111": "Ändere Name, Symbol und Farbe der Gruppe.",
+  "6e2bc642c17e5d14": "Symbol entfernen",
+  "69d1141bccec3edb": "Gruppe bearbeiten"
 }

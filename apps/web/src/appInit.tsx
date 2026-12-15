@@ -3,7 +3,7 @@ import type { ScopedThreadRef } from "@supaterm/contracts";
 import type { ClientSettings } from "@supaterm/contracts/settings";
 import { createBrowserHistory, createHashHistory } from "@tanstack/react-router";
 import * as Schema from "effect/Schema";
-import { msg } from "gt-react";
+import { msg, getMessages, onLocaleChange } from "gt-react";
 
 import { applyAppearanceContrast } from "./appearanceContrast";
 import { applyAppearanceFontVariables, TYPOGRAPHY_ADVANCED_STORAGE_KEY } from "./appearanceFonts";
@@ -12,15 +12,11 @@ import { startThreadOverlayRetention } from "./components/chat/threadOverlayRete
 import { startBrowserProfileReporting } from "./browser/BrowserProfileReporter";
 import { startPreviewTitleRecording } from "./browserHistoryStore";
 import { resolveWindowTitleThreadStatus } from "./components/Sidebar.logic";
-import { startBackgroundThreadAnnouncements } from "./components/BackgroundThreadAnnouncer";
 import { startSshPasswordPromptQueue } from "./components/desktop/SshPasswordPromptDialog";
-import { startHostFreezeToasts } from "./components/HostFreezeToastCoordinator";
 import { startKeybindingsUpdateToasts } from "./components/KeybindingsUpdateToast";
+import { startThreadNotifications } from "./components/ThreadNotificationCoordinator";
 import { startAgentOpenedPreviews } from "./components/preview/agentOpenedPreviews";
 import { startMainAppLocationTracking } from "./components/sidebar/mainAppLocation";
-import { startDesktopUpdateLaunchNotice } from "./components/sidebar/updateEverythingRun";
-import { startThreadNotifications } from "./components/ThreadNotificationCoordinator";
-import { startGuideRunNotifications } from "./components/pullRequest/guide/PullRequestGuideRunCoordinator";
 import { APP_DISPLAY_NAME, resolveWindowTitle } from "./branding";
 import { isElectron } from "./env";
 import {
@@ -39,7 +35,7 @@ import { syncBrowserChromeTheme } from "./hooks/useTheme";
 import { installDesktopPasteAsText } from "./lib/desktopPasteAsText";
 import { observeResize } from "./lib/observeResize";
 import { isMacPlatform, isWindowsPlatform } from "./lib/utils";
-import { startI18n } from "./i18n/runtime";
+import { startI18n, whenLocaleReady } from "./i18n/runtime";
 import { syncDocumentPinchZoomAttribute } from "./lib/pinchZoom";
 import { syncDocumentWindowControlsOverlayClass } from "./lib/windowControlsOverlay";
 import { startProviderAuthDelivery } from "./providerAuthDelivery";
@@ -48,13 +44,10 @@ import { appAtomRegistry } from "./rpc/atomRegistry";
 import { environmentProjects } from "./state/projects";
 import { environmentShell } from "./state/shell";
 import { startWorkspaceFocus } from "./lib/workspaceFocus";
-import { installChatRouteCommands } from "./shortcuts/chatRouteCommands";
 import { guardDomAgainstPageTranslation } from "./lib/pageTranslationGuard";
-import { installCommandPaletteCommands } from "./shortcuts/commandPaletteCommands";
 import { registerOpenFavoriteEditorCommand } from "./components/chat/OpenInPickerShortcut";
 import { environmentThreadShells, threadEnvironment } from "./state/threads";
 import { resolveActiveThreadRouteRef, resolveThreadRouteTarget } from "./threadRoutes";
-import { m } from "./i18n/messages";
 
 /** Writes appearance settings onto the document, touching only the groups that changed. */
 function startClientAppearance(): void {
@@ -134,7 +127,8 @@ function readOpenThreadRef(router: AppRouter): ScopedThreadRef | null {
  */
 function startDocumentTitle(router: AppRouter): void {
   let openThreadRef = readOpenThreadRef(router);
-  const write = () => {
+  const write = async () => {
+    const m = await getMessages();
     const thread =
       openThreadRef === null
         ? null
@@ -186,6 +180,7 @@ function startDocumentTitle(router: AppRouter): void {
   write();
   appAtomRegistry.subscribe(environmentProjects.projectsAtom, write);
   subscribeClientSettings(write);
+  onLocaleChange(write);
   router.subscribe("onResolved", updateOpenThread);
   useComposerDraftStore.subscribe(updateOpenThread);
 }
@@ -247,7 +242,9 @@ export function startAppServices(): AppRouter {
 
   startClientAppearance();
   startI18n();
-  startDocumentTitle(router);
+  void whenLocaleReady().then(() => startDocumentTitle(router));
+  startKeybindingsUpdateToasts();
+  startThreadNotifications(appAtomRegistry, router);
   startHostEnvironmentLookup();
   startOfflineEnvironmentMemory();
   startEnvironmentThemeRepaint();
@@ -258,8 +255,6 @@ export function startAppServices(): AppRouter {
   if (isElectron) startElectronBrowserHost();
   startPreviewTitleRecording();
   startBrowserProfileReporting();
-  installCommandPaletteCommands(router);
-  installChatRouteCommands(router);
   registerOpenFavoriteEditorCommand();
   startThreadOverlayRetention(router);
   // Drafts promote as their server threads arrive, wherever the user is.
@@ -277,14 +272,7 @@ export function startAppServices(): AppRouter {
   });
   startMainAppLocationTracking(router);
   startWorkspaceFocus(router);
-  startBackgroundThreadAnnouncements(appAtomRegistry, router);
   startSshPasswordPromptQueue();
-
-  startKeybindingsUpdateToasts();
-  startHostFreezeToasts();
-  startThreadNotifications(appAtomRegistry, router);
-  startGuideRunNotifications(appAtomRegistry, router);
-  if (isElectron) startDesktopUpdateLaunchNotice();
 
   return router;
 }

@@ -41,7 +41,6 @@ import {
 } from "./environment-maintenance";
 import { environmentReleaseCheckAtom, releaseCheckValue } from "./environmentUpdateCheck";
 import { T, useGT, useMessages, Var } from "gt-react-native";
-import { m } from "../../i18n/messages";
 
 export function SettingsEnvironmentDetailRouteScreen({
   route,
@@ -126,7 +125,7 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
       const cause = squashAtomCommandFailure(result);
       setError(
         cause instanceof Error
-          ? (errorDisplayMessage(cause, m) ?? cause.message)
+          ? (errorDisplayMessage(cause, messages) ?? cause.message)
           : gt`The action could not be completed. Try again.`,
       );
     }

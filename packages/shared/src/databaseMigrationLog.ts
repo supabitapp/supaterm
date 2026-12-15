@@ -16,6 +16,13 @@ const lastFinish = (output: string) =>
     output.lastIndexOf(DATABASE_RECLAIM_FINISHED_MESSAGE),
   );
 
+const LONG_STEP_SUFFIX = ", long step";
+
+export function formatDatabaseMigrationProgress(progress: DatabaseMigrationProgress): string {
+  const suffix = progress.long ? LONG_STEP_SUFFIX : "";
+  return `${DATABASE_MIGRATION_PROGRESS_MESSAGE} (${progress.current} of ${progress.total}${suffix})`;
+}
+
 export function isRunningDatabaseMigrations(output: string): boolean {
   return (
     Math.max(
@@ -38,7 +45,7 @@ export function databaseMigrationProgress(
   const end = output.indexOf("\n", step);
   const line = output.slice(step, end === -1 ? undefined : end);
   const match =
-    /^Upgrading database \((\d+) of (\d+)\)(?: reclaim=(\d+))?/.exec(line) ??
+    /^Upgrading database \((\d+) of (\d+)(, long step)?\)(?: reclaim=(\d+))?/.exec(line) ??
     /(?:progress=|"progress"\s*:\s*)"(\d+) of (\d+)"/.exec(line);
   if (!match) return previous;
   const current = Number(match[1]);
@@ -47,6 +54,11 @@ export function databaseMigrationProgress(
     Number.isSafeInteger(total) &&
     current > 0 &&
     current <= total
-    ? { current, total, ...(match[3] ? { reclaimStartedAt: Number(match[3]) } : {}) }
+    ? {
+        current,
+        total,
+        ...(match[3] === LONG_STEP_SUFFIX ? { long: true } : {}),
+        ...(match[4] ? { reclaimStartedAt: Number(match[4]) } : {}),
+      }
     : previous;
 }

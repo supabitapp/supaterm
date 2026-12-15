@@ -23,6 +23,7 @@ import { createVoiceRecorder } from "../../native/voiceRecorder";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { getNativeShowcaseScene } from "../showcase/nativeShowcaseScene";
 import {
+  resolveVoiceInputState,
   voiceInputBlocksSubmission,
   voiceInputCue,
   type VoiceInputCue,
@@ -48,6 +49,7 @@ import {
   activateAudioSession,
   releaseAudioSession,
 } from "../../lib/audioSession";
+import { useMessages } from "gt-react-native";
 
 // The native constructor expects platform-flattened options, as built by useAudioRecorder.
 const { ios: IOS_RECORDING_OPTIONS, android: ANDROID_RECORDING_OPTIONS } =
@@ -175,7 +177,11 @@ export const voiceInputAtom = Atom.make((get) => {
           : null;
         const builtInMicFirst =
           Platform.OS === "ios" && recordingMicrophoneOrder?.[0]?.kind === "builtIn";
-        await activateAudioSession(token, { allowBluetoothRecording: !builtInMicFirst });
+        // iOS doNotMix adds ~800 ms to AVAudioSession.setActive(true) even when idle.
+        await activateAudioSession(token, {
+          allowBluetoothRecording: !builtInMicFirst,
+          mixWithOthers: Platform.OS === "ios",
+        });
       } catch (error) {
         await releaseAudioSession(token).catch(() => {});
         throw error;
@@ -245,8 +251,10 @@ export function useGlobalVoiceInput() {
   const { session, audioLevels } = useAtomValue(voiceInputAtom);
   const isTranscriberAvailable = useAtomValue(voiceInputAvailableAtom);
   const snapshot = useSyncExternalStore(session.subscribe, session.getSnapshot);
+  const m = useMessages();
   return {
     ...snapshot,
+    state: resolveVoiceInputState(snapshot.state, m),
     ownerFocused: snapshot.ownerKey !== null && snapshot.focusedOwners.has(snapshot.ownerKey),
     isAvailable: isTranscriberAvailable,
     audioLevels,

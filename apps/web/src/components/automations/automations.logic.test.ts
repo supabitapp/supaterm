@@ -174,6 +174,7 @@ const legacyTask: ScheduledTask = {
   schedule: { type: "interval", everyMs: 60_000 },
   projectId: ProjectId.make("project"),
   threadId: null,
+  sendMode: "queue",
   workspaceStrategy: { type: "worktree", baseRef: "release" },
   modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" },
   runtimeMode: "full-access",
@@ -463,6 +464,9 @@ describe("automation labels", () => {
     expect(lastRunLabel({ lastRunStatus: "succeeded", lastRunAt: at(-5 * 60_000) }, now)).toBe(
       "Sent 5m ago",
     );
+    expect(
+      lastRunLabel({ lastRunStatus: "succeeded", lastRunQueued: true, lastRunAt: at(0) }, now),
+    ).toBe("Queued");
     expect(lastRunLabel({ lastRunStatus: "failed", lastRunAt: at(-60_000) }, now)).toBe(
       "Couldn't send",
     );

@@ -21,7 +21,6 @@ import { isElectron } from "../../env";
 import { useHiddenNavigationEntries } from "../../hooks/useHiddenNavigationEntries";
 import { useStartTriage, useTriageEnvironmentId } from "../../hooks/useStartTriage";
 import { useShortcutLabel } from "../../hooks/useShortcutLabel";
-import { m } from "../../i18n/messages";
 import { formatShortcutLabel } from "../../keybindings";
 import { cn } from "../../lib/utils";
 import { readLocalApi } from "../../localApi";
@@ -54,7 +53,7 @@ import { SidebarUpdateArchitectureWarning, SidebarUpdatePill } from "./SidebarUp
 import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
 import { sourceControlIcon } from "~/sourceControlPresentation";
 import { observeResize } from "~/lib/observeResize";
-import { msg, T, useGT, useMessages } from "gt-react";
+import { getMessages, msg, T, useGT, useMessages } from "gt-react";
 
 const GitHubIcon = sourceControlIcon(sourceControlClients.get("github"));
 
@@ -227,7 +226,10 @@ function SidebarUtilityItem({
 function openExternalLink(url: string) {
   void readLocalApi()
     ?.shell.openExternal(url)
-    .catch(() => toastManager.add({ type: "error", title: m(msg("Unable to open the link")) }));
+    .catch(async () => {
+      const m = await getMessages();
+      toastManager.add({ type: "error", title: m(msg("Unable to open the link")) });
+    });
 }
 
 function SidebarHelpItem({ closeMobileSidebar }: { closeMobileSidebar: () => void }) {

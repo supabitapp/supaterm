@@ -41,6 +41,7 @@ function useUpdateRunMachineViews(
   run: UpdateEverythingRun,
   current: ReadonlyArray<UpdateEverythingMachine>,
 ): ReadonlyArray<UpdateRunMachineView> {
+  const m = useMessages();
   const updateStates = useAtomValue(
     environmentUpdateStatesAtom(
       environmentIdsKey(run.machines.map(({ environmentId }) => environmentId)),
@@ -49,7 +50,7 @@ function useUpdateRunMachineViews(
   return run.machines.map((machine, index) => ({
     machine,
     status: resolveUpdateRunMachineStatus(machine, run.phase, updateStates[index]!),
-    restoredRetry: resolveRestoredRetry(machine, current),
+    restoredRetry: resolveRestoredRetry(machine, current, m),
   }));
 }
 
@@ -120,6 +121,7 @@ export function SidebarUpdateCapsule({
             restoredRetry === null ? [] : [[machine.environmentId, restoredRetry] as const],
           ),
         ),
+        m,
       );
     } else dismissSettledUpdateRunMachines();
   };

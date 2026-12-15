@@ -13,8 +13,8 @@ import {
   type ProjectGroupingSettings,
 } from "@supaterm/client-runtime/state/project-grouping";
 import type { Project } from "./types";
-import { msg, type Msg } from "gt-react";
-import { m, type MessageResolver } from "./i18n/messages";
+import { msg, type Msg, mSource } from "gt-react";
+import { type MessageResolver } from "./i18n/messages";
 
 export const PROJECT_GROUPING_MODE_LABELS: Record<SidebarProjectGroupingMode, string | Msg> = {
   repository: msg({ context: "sidebar project grouping mode" })`Group by repository`,
@@ -247,7 +247,7 @@ export function buildSidebarProjectSnapshots(
     isDesktopLocalEnvironment?: (environmentId: EnvironmentId) => boolean;
     isWslEnvironment?: (environmentId: EnvironmentId) => boolean;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): SidebarProjectSnapshot[] {
   return buildProjectGroups(
     {

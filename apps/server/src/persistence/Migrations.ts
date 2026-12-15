@@ -7,9 +7,9 @@ import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as DatabaseMigrationProgress from "./DatabaseMigrationProgress.ts";
 import {
-  DATABASE_MIGRATION_PROGRESS_MESSAGE,
   DATABASE_MIGRATIONS_FINISHED_MESSAGE,
   DATABASE_MIGRATIONS_STARTED_MESSAGE,
+  formatDatabaseMigrationProgress,
 } from "@supaterm/shared/databaseMigrationLog";
 
 import Migration0001 from "./Migrations/001_Baseline.ts";
@@ -123,6 +123,12 @@ const migrationEntries = [
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);
 
+// Each of these scans or rewrites every turn item, event, or message. Startup screens warn
+// before these, so tag new ones.
+const LONG_MIGRATION_IDS: ReadonlySet<number> = new Set([
+  2, 3, 10, 11, 14, 15, 17, 20, 21, 23, 26, 45, 47, 48,
+]);
+
 const loaderThrough = (lastId: number) =>
   Migrator.fromRecord(
     Object.fromEntries(
@@ -178,10 +184,20 @@ export const isDatabaseBusy = (cause: unknown) =>
 
 export const checkDatabaseFile = Effect.fn("checkDatabaseFile")(function* (
   filename: string,
-  options?: { readonly writerWorker: boolean },
+  options?: {
+    readonly writerWorker?: boolean;
+    readonly sqliteClientLayer?: typeof NodeSqliteClient.layer;
+  },
 ) {
+  const clientLayer = options?.sqliteClientLayer ?? NodeSqliteClient.layer;
   yield* checkMigrations().pipe(
-    Effect.provide(NodeSqliteClient.layer({ ...options, filename, readonly: true })),
+    Effect.provide(
+      clientLayer({
+        ...(options?.writerWorker === undefined ? {} : { writerWorker: options.writerWorker }),
+        filename,
+        readonly: true,
+      }),
+    ),
   );
 });
 
@@ -232,6 +248,57 @@ export const ensureUnrecordedSchema = Effect.fn("ensureUnrecordedSchema")(functi
       AND (CASE WHEN json_valid(payload_json) THEN json_extract(payload_json, '$.handoff.state') END)
         IN ('pending', 'departing')
   `;
+  yield* sql`
+    CREATE INDEX IF NOT EXISTS orchestration_v2_projection_threads_worktree_lookup_idx
+    ON orchestration_v2_projection_threads(
+      CASE WHEN json_valid(payload_json) THEN json_extract(payload_json, '$.worktreePath') END,
+      project_id,
+      thread_id,
+      archived_at
+    )
+    WHERE deleted_at IS NULL
+      AND CASE WHEN json_valid(payload_json) THEN json_extract(payload_json, '$.worktreePath') END IS NOT NULL
+  `;
+  yield* sql`
+    CREATE INDEX IF NOT EXISTS orchestration_v2_projection_threads_issues_idx
+    ON orchestration_v2_projection_threads(updated_at DESC, thread_id ASC)
+    WHERE deleted_at IS NULL
+      AND (CASE WHEN json_valid(payload_json) THEN json_type(payload_json, '$.issues[0]') END) IS NOT NULL
+  `;
+  yield* sql`
+    CREATE INDEX IF NOT EXISTS orchestration_v2_projection_context_transfers_subagent_result_idx
+    ON orchestration_v2_projection_context_transfers(source_thread_id, target_thread_id)
+    WHERE type = 'subagent_result'
+  `;
+  yield* sql`
+    CREATE INDEX IF NOT EXISTS orchestration_v2_effect_outbox_prune_settled_idx
+    ON orchestration_v2_effect_outbox(status, completed_at)
+    WHERE status IN ('succeeded', 'cancelled')
+  `;
+  const scheduledTaskColumns = sql<{ readonly name: string }>`
+    SELECT name FROM pragma_table_info('scheduled_tasks')
+  `.pipe(Effect.map((rows) => new Set(rows.map((row) => row.name))));
+  // Another process opening the same database can add the column between the check and the ALTER.
+  const addScheduledTaskColumn = Effect.fn("ensureUnrecordedSchema.addScheduledTaskColumn")(
+    function* (name: string, alter: Effect.Effect<unknown, SqlError.SqlError>) {
+      if ((yield* scheduledTaskColumns).has(name)) return;
+      yield* alter.pipe(
+        Effect.catch((error) =>
+          scheduledTaskColumns.pipe(
+            Effect.flatMap((columns) => (columns.has(name) ? Effect.void : Effect.fail(error))),
+          ),
+        ),
+      );
+    },
+  );
+  yield* addScheduledTaskColumn(
+    "send_mode",
+    sql`ALTER TABLE scheduled_tasks ADD COLUMN send_mode TEXT NOT NULL DEFAULT 'queue'`,
+  );
+  yield* addScheduledTaskColumn(
+    "last_run_queued",
+    sql`ALTER TABLE scheduled_tasks ADD COLUMN last_run_queued INTEGER NOT NULL DEFAULT 0`,
+  );
   const indexes = new Set(
     (yield* sql<{ readonly name: string }>`
       SELECT name FROM sqlite_master WHERE type = 'index'
@@ -325,13 +392,16 @@ export const runMigrations = Effect.fn("runMigrations")(function* ({
   const executedMigrations: Array<readonly [id: number, name: string]> = [];
   yield* Effect.gen(function* () {
     for (const [index, [id, name]] of pending.entries()) {
+      const step = {
+        current: index + 1,
+        total: pending.length,
+        ...(LONG_MIGRATION_IDS.has(id) ? { long: true } : {}),
+      };
       if (Option.isSome(progress)) {
-        yield* Ref.set(progress.value.current, { current: index + 1, total: pending.length });
+        yield* Ref.set(progress.value.current, step);
       }
       if (latestRecordedId > 0) {
-        yield* Effect.log(
-          `${DATABASE_MIGRATION_PROGRESS_MESSAGE} (${index + 1} of ${pending.length})`,
-        ).pipe(
+        yield* Effect.log(formatDatabaseMigrationProgress(step)).pipe(
           Effect.annotateLogs({
             migration: `${id}_${name}`,
             progress: `${index + 1} of ${pending.length}`,

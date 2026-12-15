@@ -1,4 +1,5 @@
 import type * as React from "react";
+import { useState } from "react";
 import type {
   EnvironmentId,
   PullRequestCheck,
@@ -26,7 +27,6 @@ import {
   summarizePullRequestChecks,
 } from "./pullRequestPresentation";
 import { T, useGT, msg, useMessages } from "gt-react";
-import { m } from "~/i18n/messages";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 // Fetch only on open to avoid per-row requests.
@@ -101,7 +101,7 @@ function ChecksBody({
                           console.error(error);
                           toastManager.add({
                             type: "error",
-                            title: m(msg("Unable to open check details")),
+                            title: messages(msg("Unable to open check details")),
                           });
                         });
                       }}
@@ -138,6 +138,7 @@ export function PullRequestChecksPopover({
   reference,
   threadRef = null,
   variant = "icon",
+  align = "start",
   className,
   render,
   children,
@@ -148,6 +149,7 @@ export function PullRequestChecksPopover({
   environmentId?: EnvironmentId;
   reference?: PullRequestRef;
   threadRef?: ScopedThreadRef | null;
+  align?: "start" | "end";
   variant?: "icon" | "button";
   className?: string;
   render?: React.ReactElement;
@@ -155,6 +157,7 @@ export function PullRequestChecksPopover({
 }) {
   const messages = useMessages();
   const gt = useGT();
+  const [side, setSide] = useState<"top" | "bottom">("bottom");
   const presentation = pullRequestChecksStatePresentation(checksState, messages);
   const summary =
     checks === undefined || stale ? null : summarizePullRequestChecks(checks, messages);
@@ -163,7 +166,16 @@ export function PullRequestChecksPopover({
       ? gt`Open checks: ${{ summary: summary ?? presentation.label }}`
       : gt`Checks: ${{ summary: presentation.label }}`;
   return (
-    <Popover>
+    <Popover
+      onOpenChange={(open, details) => {
+        if (!open || !details.trigger) return;
+        // The initial loading row can fit below the trigger even when the expanded checks cannot.
+        const view = details.trigger.ownerDocument.defaultView;
+        if (!view) return;
+        const bounds = details.trigger.getBoundingClientRect();
+        setSide(bounds.top > view.innerHeight - bounds.bottom ? "top" : "bottom");
+      }}
+    >
       <PopoverTrigger
         nativeButton={variant === "button"}
         openOnHover
@@ -192,9 +204,10 @@ export function PullRequestChecksPopover({
         {children}
       </PopoverTrigger>
       <PopoverPopup
-        align="start"
+        align={align}
         width="md"
-        side="bottom"
+        side={side}
+        collisionAvoidance={{ align: "shift", fallbackAxisSide: "none" }}
         onClick={(event) => event.stopPropagation()}
       >
         <p className="mb-1 font-medium text-sm">{presentation.label}</p>

@@ -12,7 +12,7 @@ import {
 import { guideFocusedRows, type GuideDiffFocus } from "./guide/guideDiffFocus";
 
 import * as Clipboard from "expo-clipboard";
-import { T, useGT, useMessages, plural, select, part } from "gt-react-native";
+import { T, useGT, useLocale, useMessages, plural, select, part } from "gt-react-native";
 import { Button } from "../../components/ui/Button";
 import { usePullRequestReviewDraft } from "./usePullRequestReviewDraft";
 import { usePullRequestFilesViewed } from "./usePullRequestFilesViewed";
@@ -109,6 +109,7 @@ function PullRequestFileRouteContent({ route }: PullRequestFileRouteProps) {
   const navigation = useNavigation();
   const gt = useGT();
   const messages = useMessages();
+  const locale = useLocale();
   const insets = useSafeAreaInsets();
   const contentTopInset = useContentTopInset();
   const [toolbarHeight, setToolbarHeight] = usePullRequestToolbarHeight(insets.bottom);
@@ -164,7 +165,10 @@ function PullRequestFileRouteContent({ route }: PullRequestFileRouteProps) {
     !result.withheldRefetching &&
     !result.error;
   const activity = useEnvironmentQuery(composerPullRequests.activity(requestTarget(route.params)));
-  const baseData = useMemo(() => getCachedNativeReviewDiffData({ parsedDiff: parsed }), [parsed]);
+  const baseData = useMemo(
+    () => getCachedNativeReviewDiffData({ parsedDiff: parsed, locale, resolve: messages }),
+    [parsed, locale, messages],
+  );
   const highlightFiles = usePullRequestDiffHighlightFiles(route.params, parsed, baseData.files);
   const data = useMemo(
     () =>

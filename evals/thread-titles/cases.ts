@@ -184,6 +184,23 @@ const fixtures: Array<{
     rubric: "Name Android pairing through the log noise.",
   },
   {
+    id: "verbose-comparison",
+    messages: [
+      user(
+        "Compare the undo history in AcmeEdit with how other editors handle it. Give me a detailed analysis.",
+      ),
+    ],
+    options: {
+      projectTitle: "AcmeEdit",
+      previousTitle: "AcmeEdit Competitor Undo History Comparison",
+    },
+    title: "Undo history vs other editors",
+    must: [/undo/i, /editor|compar|\bvs\b/i],
+    avoid: /acme|analysis/i,
+    rubric:
+      "Use a short sentence-case title that keeps both undo history and the comparison with other editors recognizable. Drop AcmeEdit and the request for an analysis.",
+  },
+  {
     id: "project-name",
     messages: [user("Acme init crashes on a missing config. Write a default config.")],
     options: { projectTitle: "Acme" },

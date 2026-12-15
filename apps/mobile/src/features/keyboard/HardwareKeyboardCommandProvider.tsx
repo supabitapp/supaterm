@@ -51,7 +51,6 @@ import {
 } from "./hardwareKeyboardCommands";
 import { selectWorkspaceDetail } from "../layout/workspace/workspace-detail-selection";
 import { msg, useMessages } from "gt-react-native";
-import { m } from "../../i18n/messages";
 
 const EMPTY_COPY_FEEDBACK: GitActionProgress = {
   phase: "idle",
@@ -194,7 +193,7 @@ export function HardwareKeyboardCommandProvider({
           input: {
             ...source,
             targetThreadId,
-            title: m(msg`${{ title: activeThread.title }} fork`),
+            title: messages(msg`${{ title: activeThread.title }} fork`),
             creationSource: "mobile",
           },
         })
@@ -207,8 +206,8 @@ export function HardwareKeyboardCommandProvider({
             });
             if (!ready) {
               Dialog.alert(
-                m(msg("Fork created")),
-                m(
+                messages(msg("Fork created")),
+                messages(
                   msg(
                     "Its thread data did not reach this client. Reconnect and try opening it from the thread list.",
                   ),
@@ -245,7 +244,7 @@ export function HardwareKeyboardCommandProvider({
               : {
                   phase: "error",
                   label: copyTarget.failureTitle,
-                  description: m(msg("Try again.")),
+                  description: messages(msg("Try again.")),
                 },
           );
         });
@@ -292,6 +291,7 @@ export function HardwareKeyboardCommandProvider({
       canFork,
       copyTarget,
       forkFromRun,
+      messages,
       navigation,
       pathname,
       showCopyFeedback,

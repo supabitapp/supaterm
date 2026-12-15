@@ -16,8 +16,8 @@ import {
   PROJECT_FILE_PICKER_RESULT_LIMIT,
 } from "./ProjectFilePicker.logic";
 import { useProjectFilePickerQuery } from "./projectFilesQueryState";
-import { T, useGT, msg, useMessages } from "gt-react";
-import { m, type MessageResolver } from "~/i18n/messages";
+import { mSource, T, useGT, msg, useMessages } from "gt-react";
+import type { MessageResolver } from "~/i18n/messages";
 
 interface ProjectFilePickerProps {
   readonly setOpen: (open: boolean) => void;
@@ -50,7 +50,7 @@ function getEmptyStateMessage(
   query: string,
   error: string | null,
   isPending: boolean,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   if (error) return error;
   const isSearching = query.trim().length > 0;

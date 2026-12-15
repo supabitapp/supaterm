@@ -1,5 +1,5 @@
 import type { CodexArtifactTemplateKind } from "./codexArtifactTemplates.ts";
-import { mFallback, msg } from "gt-i18n";
+import { msg, mSource } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 const PRESENTATION_LABEL_BY_KIND = {
@@ -18,7 +18,7 @@ const PRESENTATION_LABEL_BY_KIND = {
 /** @public */
 export function codexArtifactTemplatePresentationLabel(
   kind: CodexArtifactTemplateKind,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string {
   return resolve(PRESENTATION_LABEL_BY_KIND[kind]);
 }

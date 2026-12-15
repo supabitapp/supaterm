@@ -1,11 +1,10 @@
 import type { DesktopBridge } from "@supaterm/contracts";
 import { PAIRING_WORDS_FAILURE_MESSAGES } from "@supaterm/client-runtime/pairingWords";
 import { joinPairingWords, pairingWordsIn } from "../../connection/pairingWords";
-import { m } from "../../i18n/messages";
 import { XIcon } from "@supaterm/icons";
 import { looksLikePairingWords } from "@supaterm/shared/iroh/protocol";
 import { relayName } from "@supaterm/shared/relay/name";
-import { useGT } from "gt-react";
+import { useGT, useMessages } from "gt-react";
 import { type KeyboardEventHandler, useId, useRef, useState } from "react";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
@@ -13,6 +12,7 @@ import { type InvitationInput, parsePairingUrlFields } from "./remotePairingForm
 
 export function usePairingInvitation(bridge: DesktopBridge | undefined) {
   const gt = useGT();
+  const m = useMessages();
   const [value, setValue] = useState<InvitationInput>("");
   const joining = useRef(false);
 

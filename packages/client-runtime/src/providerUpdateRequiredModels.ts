@@ -2,7 +2,7 @@ import { PROVIDER_DISPLAY_NAMES, type ServerProvider } from "@supaterm/contracts
 import { compareSemverVersions, parseSemver } from "@supaterm/shared/semver";
 
 import { formatConjunctionList } from "./listFormat.ts";
-import { mFallback, msg, select, part } from "gt-i18n";
+import { msg, select, part, mSource } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 const RUNTIME_NAMES: Partial<Record<string, string>> = {
@@ -69,7 +69,7 @@ export function providerUpdateChannelLags(
 export function formatProviderUpdateRequiredNotice(
   provider: UpdateRequiredProvider,
   searchQuery = "",
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string | null {
   const models = matchingUpdateRequiredModels(provider, searchQuery);
   if (models.length === 0) return null;

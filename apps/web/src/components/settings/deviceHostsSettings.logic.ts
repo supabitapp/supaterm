@@ -1,7 +1,7 @@
 import type { EnvironmentId, SshDeviceHostConfig } from "@supaterm/contracts";
 import { msg } from "gt-react";
 
-import { m } from "../../i18n/messages";
+import { translatableError } from "@supaterm/client-runtime/errors";
 
 export interface DeviceHostEnvironment {
   readonly environmentId: EnvironmentId;
@@ -97,7 +97,7 @@ export function updateDeviceHosts(
   const byOriginalDestination = byId ? undefined : findDestination(original);
   // An edited host found only by destination under another name was replaced, not renamed.
   if (edited && byOriginalDestination && byOriginalDestination.label !== original.label) {
-    throw new Error(m(msg("This device host no longer exists.")));
+    throw translatableError(msg("This device host no longer exists."));
   }
   const existing = byId ?? byOriginalDestination ?? (remove ? undefined : findDestination(host));
   if (remove) return hosts.filter((candidate) => candidate.id !== existing?.id);

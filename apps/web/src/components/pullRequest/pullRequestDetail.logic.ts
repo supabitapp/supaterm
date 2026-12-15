@@ -6,6 +6,7 @@ import {
 } from "@supaterm/shared/pullRequestAnchor";
 import { stripInlineContextReferences } from "~/lib/composerContextReferences";
 import { GITHUB_ALERT_MARKER } from "@supaterm/shared/markdownGithubAlerts";
+import { graphemeCutIndex, trimCutPrefix } from "@supaterm/shared/String";
 import { expandGithubEmojiAliases } from "@supaterm/client-runtime/pull-request-markdown";
 import { markdownProseDirection, type TextDirection } from "~/textDirection";
 import { rawHtmlExcerpt } from "./pullRequestMarkdown.logic";
@@ -59,8 +60,8 @@ import {
 
 import { inferReviewCommentFenceLanguage, type ReviewCommentContext } from "~/reviewCommentContext";
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
-import { msg, select } from "gt-react";
-import { m, type MessageResolver } from "~/i18n/messages";
+import { msg, select, type M, mSource } from "gt-react";
+import { type MessageResolver } from "~/i18n/messages";
 import { changeRequestTermKind } from "./changeRequestTerm";
 
 export const PULL_REQUEST_MERGE_METHOD_LABELS: Record<PullRequestMergeMethod, string> = {
@@ -273,7 +274,10 @@ export function threadPullRequestPanelTarget(thread: {
   return legacy ?? thread.branchPullRequest ?? null;
 }
 
-export function pullRequestHandoffLabels(inThisThread: boolean, resolve: MessageResolver = m) {
+export function pullRequestHandoffLabels(
+  inThisThread: boolean,
+  resolve: MessageResolver = mSource,
+) {
   // Beside a composer a remark's Fix shares its header with Add to chat.
   return inThisThread
     ? {
@@ -349,7 +353,7 @@ export function classifyPullRequestChecks(
 
 export function describePullRequestChecks(
   checks: ReadonlyArray<PullRequestCheck>,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   if (checks.length === 0) return resolve(msg("No checks reported"));
   const failed = checks.filter(
@@ -955,7 +959,7 @@ export function buildPullRequestTimeline(
     "provider" | "createdAt" | "author" | "commits" | "comments" | "mergedAt" | "closedAt"
   > &
     Partial<Pick<PullRequestDetailView, "reviewThreads" | "overviewThreads">>,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ReadonlyArray<PullRequestTimelineEvent> {
   const term = changeRequestTermKind(sourceControlClients.get(detail.provider).changeRequest);
   return [
@@ -1088,13 +1092,15 @@ const FINDING_BODY_MAX_LENGTH = 1_000;
 function bounded(value: string): string {
   const trimmed = value.trim();
   if (trimmed.length <= FINDING_BODY_MAX_LENGTH) return trimmed;
-  let end = FINDING_BODY_MAX_LENGTH - 3;
-  const previous = trimmed.charCodeAt(end - 1);
-  const next = trimmed.charCodeAt(end);
-  if (previous >= 0xd800 && previous <= 0xdbff && next >= 0xdc00 && next <= 0xdfff) {
-    end -= 1;
+  // Cut on a whole grapheme, so a flag or joined emoji at the cut is not left in half.
+  const characters = Array.from(trimmed);
+  let end = 0;
+  for (let units = 0; end < characters.length; end++) {
+    units += characters[end]!.length;
+    if (units > FINDING_BODY_MAX_LENGTH - 3) break;
   }
-  return `${trimmed.slice(0, end).trimEnd()}...`;
+  end = graphemeCutIndex(characters, end);
+  return `${trimCutPrefix(characters.slice(0, end).join(""), characters[end] ?? "")}...`;
 }
 
 function boundedField(value: string): string {
@@ -1539,11 +1545,17 @@ function remarkText(remark: string, review: ReadonlyArray<string>): string {
     COMPOSER_CONTEXT_REVIEW_TEXT_MAX_CHARS - after.length - 200,
   );
   if (remark.length <= room) return `${remark}\n\n${after}`;
-  let end = room;
-  const last = remark.charCodeAt(end - 1);
-  if (last >= 0xd800 && last <= 0xdbff) end -= 1;
-  const omitted = remark.length - end;
-  return `${remark.slice(0, end)}\n… ${omitted} more characters of the review summary are omitted; read it at the review link.\n\n${after}`;
+  // Cut on a whole grapheme, so a flag or joined emoji at the cut is not left in half.
+  const characters = Array.from(remark);
+  let end = 0;
+  for (let units = 0; end < characters.length; end++) {
+    units += characters[end]!.length;
+    if (units > room) break;
+  }
+  end = graphemeCutIndex(characters, end);
+  const kept = trimCutPrefix(characters.slice(0, end).join(""), characters[end] ?? "");
+  const omitted = remark.length - kept.length;
+  return `${kept}\n… ${omitted} more characters of the review summary are omitted; read it at the review link.\n\n${after}`;
 }
 
 /** A GitHub review summary's link and the line comments it posted, which live in other threads. */
@@ -1751,8 +1763,12 @@ export function mergeHeadPin(action: PullRequestAction, headSha: string | undefi
     : {};
 }
 
-export function readableFailure(failure: unknown, hint: string): string {
-  const raw = thrownErrorMessage(failure, m) ?? (typeof failure === "string" ? failure : "");
+export function readableFailure(
+  failure: unknown,
+  hint: string,
+  resolve: MessageResolver = mSource,
+): string {
+  const raw = thrownErrorMessage(failure, resolve) ?? (typeof failure === "string" ? failure : "");
   const detail = raw.replace(OPERATION_PREFIX, "").trim();
   if (detail.length === 0 || TOOL_NOISE.some((pattern) => pattern.test(detail))) return hint;
   if (detail.length <= FAILURE_DETAIL_MAX_LENGTH) return detail;
@@ -1764,7 +1780,7 @@ export function readableFailure(failure: unknown, hint: string): string {
 
 const isGitCommandError = Schema.is(GitCommandError);
 
-export function checkoutFailureDescription(failure: unknown): string {
+export function checkoutFailureDescription(failure: unknown, m: M): string {
   const description = isGitCommandError(failure)
     ? failure.reason === undefined
       ? failure.detail
@@ -1773,6 +1789,7 @@ export function checkoutFailureDescription(failure: unknown): string {
   return readableFailure(
     description,
     m(msg("Check that the branch still exists and is not checked out elsewhere, then try again.")),
+    m,
   );
 }
 

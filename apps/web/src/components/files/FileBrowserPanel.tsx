@@ -1,6 +1,5 @@
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import { contextMenuSourceOf } from "../../contextMenuSource";
-import { m } from "~/i18n/messages";
 import { ChevronsDownUpIcon, ChevronsUpDownIcon } from "@supaterm/icons";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import type {
@@ -53,7 +52,7 @@ import type { FileTabMode } from "~/rightPanelStore";
 import { isMacPlatform } from "~/lib/utils";
 import { useOwnerWindow } from "~/lib/ownerWindow";
 import { type PreviewAction, subscribePreviewAction } from "../preview/previewActionBus";
-import { T, useGT } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 
 interface FileBrowserPanelProps {
@@ -190,6 +189,7 @@ export default function FileBrowserPanel({
   answersPanelFind = false,
 }: FileBrowserPanelProps) {
   const gt = useGT();
+  const messages = useMessages();
   const panelPath = (relativePath: string) =>
     hostFolder ? joinHostPath(cwd, relativePath) : relativePath;
   const { resolvedTheme } = useTheme();
@@ -299,7 +299,7 @@ export default function FileBrowserPanel({
             toastManager.add({
               type: "error",
               title: copyingPath ? gt`Failed to copy path` : gt`Failed to copy mention`,
-              description: thrownErrorMessage(error, m) ?? gt`An error occurred.`,
+              description: thrownErrorMessage(error, messages) ?? gt`An error occurred.`,
             });
           }
           return;

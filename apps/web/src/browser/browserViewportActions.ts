@@ -6,8 +6,7 @@ import { toastManager } from "~/components/ui/toast";
 import { updatePreviewServerSnapshot } from "~/previewStateStore";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { previewEnvironment } from "~/state/preview";
-import { m } from "~/i18n/messages";
-import { msg } from "gt-react";
+import { msg, getMessages } from "gt-react";
 
 /** One browser tab as both the server (thread + tab id) and this window's runtime know it. */
 export interface BrowserViewportTarget {
@@ -70,6 +69,7 @@ async function resizeBrowserViewport(
   target: BrowserViewportTarget,
   viewport: PreviewViewportSetting,
 ): Promise<void> {
+  const m = await getMessages();
   const result = await runAtomCommand(
     appAtomRegistry,
     previewEnvironment.resize,

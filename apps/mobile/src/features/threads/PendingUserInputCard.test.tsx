@@ -67,6 +67,8 @@ vi.mock("../../native/SelectableMarkdownText", () => ({
 vi.mock("../../state/entities", () => ({
   useLiveThreadLinkLabels: (markdown: string) => markdown,
 }));
+vi.mock("../../state/atom-registry", () => ({ appAtomRegistry: { get: () => null } }));
+vi.mock("../../state/server", () => ({ serverEnvironment: { configValueAtom: () => null } }));
 vi.mock("../../native/useOpenPullRequest", () => ({
   useOpenPullRequest: () => async (url: string) => {
     harness.openedUrls.push(url);

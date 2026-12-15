@@ -1,7 +1,7 @@
 import type { ThreadPinnedMessage } from "@supaterm/contracts";
-import { msg } from "gt-react-native";
+import { msg, mSource } from "gt-react-native";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 
 const PIN_TIME_FORMATTER = new Intl.DateTimeFormat(undefined, {
   month: "short",
@@ -10,13 +10,16 @@ const PIN_TIME_FORMATTER = new Intl.DateTimeFormat(undefined, {
   minute: "2-digit",
 });
 
-export function pinnedMessageTitle(pin: ThreadPinnedMessage, resolve: MessageResolver = m): string {
+export function pinnedMessageTitle(
+  pin: ThreadPinnedMessage,
+  resolve: MessageResolver = mSource,
+): string {
   return pin.preview === "" ? resolve(msg("Message with attachments")) : pin.preview;
 }
 
 export function pinnedMessageCaption(
   pin: ThreadPinnedMessage,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   const sentAt = Date.parse(pin.sentAt);
   const time = Number.isNaN(sentAt) ? "" : PIN_TIME_FORMATTER.format(sentAt);

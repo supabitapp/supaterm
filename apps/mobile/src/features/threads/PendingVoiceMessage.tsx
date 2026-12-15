@@ -1,4 +1,4 @@
-import { msg, part, plural, T, useGT } from "gt-react-native";
+import { msg, part, plural, T, useGT, useMessages, type M } from "gt-react-native";
 import { Pressable, View, type ColorValue } from "react-native";
 
 import { SymbolView } from "../../components/ui/AppSymbol";
@@ -9,7 +9,6 @@ import { currentVoiceDestination } from "../voice-input/voiceDestination";
 import { retryHeldThreadOutboxMessage, threadOutboxRevision } from "../../state/thread-outbox";
 import type { QueuedThreadMessage, QueuedVoiceRecording } from "../../state/thread-outbox-model";
 import { removeThreadOutboxMessage } from "../../state/thread-outbox-removal";
-import { m } from "../../i18n/messages";
 
 export function PendingVoiceMessageBody(props: { readonly voice: QueuedVoiceRecording }) {
   const gt = useGT();
@@ -35,7 +34,7 @@ export function PendingVoiceMessageBody(props: { readonly voice: QueuedVoiceReco
   );
 }
 
-function discard(message: QueuedThreadMessage) {
+function discard(message: QueuedThreadMessage, m: M) {
   const revision = threadOutboxRevision(message.messageId);
   const failed = (error?: unknown) =>
     Dialog.alert(
@@ -61,6 +60,7 @@ export function PendingMessageActions(props: {
   readonly iconColor: ColorValue;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const { message } = props;
   return (
     <>
@@ -81,7 +81,7 @@ export function PendingMessageActions(props: {
           accessibilityLabel={gt`Discard voice message`}
           hitSlop={8}
           className="size-7 items-center justify-center"
-          onPress={() => discard(message)}
+          onPress={() => discard(message, m)}
         >
           <SymbolView name="trash" size={14} tintColor={props.iconColor} />
         </Pressable>

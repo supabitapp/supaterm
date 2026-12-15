@@ -6,12 +6,11 @@ import {
 } from "@supaterm/client-runtime/state/runtime";
 
 import { stackedThreadToast } from "./ui/toast";
-import { msg, plural, part } from "gt-react";
-import { m } from "../i18n/messages";
+import { msg, plural, part, type M } from "gt-react";
 
 type TitleRegenerationResult = AtomCommandResult<ThreadTitleRegenerationOutcome | null, unknown>;
 
-function failureMessage(result: TitleRegenerationResult): string | null {
+function failureMessage(result: TitleRegenerationResult, m: M): string | null {
   if (result._tag === "Failure") {
     if (isAtomCommandInterrupted(result)) return null;
     const error = squashAtomCommandFailure(result);
@@ -26,9 +25,9 @@ function isKept(result: TitleRegenerationResult): boolean {
   return result._tag === "Success" && result.value?.status === "unchanged";
 }
 
-export function titleRegenerationToast(results: ReadonlyArray<TitleRegenerationResult>) {
+export function titleRegenerationToast(results: ReadonlyArray<TitleRegenerationResult>, m: M) {
   const failures = results.flatMap((result) => {
-    const message = failureMessage(result);
+    const message = failureMessage(result, m);
     return message === null ? [] : [message];
   });
   if (failures.length > 0) {

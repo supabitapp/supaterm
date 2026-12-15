@@ -59,16 +59,20 @@
     ["organization"],
     " n’autorise pas les environnements liés."
   ],
-  "b24be965174bad03": [
-    "Préparer le contexte pendant que l’agent travaille avec ",
+  "bba87ea73752fb03": [
+    "Prépare le contexte pendant que l’agent travaille avec ",
     ["codex"],
     ", ",
     ["claude"],
-    " ou ",
+    ", ",
     ["pi"],
+    " ou ",
+    ["openCode"],
     ". ",
     ["codex"],
-    " nécessite la compaction à distance v2 et applique les modifications au tour suivant."
+    " nécessite le compactage distant v2 et applique les modifications au tour suivant. ",
+    ["openCode"],
+    " nécessite la version 2.3.1 ou ultérieure et applique les modifications la prochaine fois que Supaterm démarre son serveur."
   ],
   "d7bdf02787f3c1b2": [
     "La politique de votre organisation n’autorise pas le fournisseur ",
@@ -1266,6 +1270,26 @@
       }
     ]
   ],
+  "1734907a6ffda503": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Outils Supaterm recherchés ", ["count"], " fois"],
+        "other": ["Outils Supaterm recherchés ", ["count"], " fois"]
+      }
+    ]
+  ],
+  "db612cfe903088f7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tentative de rechercher des outils Supaterm ", ["count"], " fois"],
+        "other": ["Tentative de rechercher des outils Supaterm ", ["count"], " fois"]
+      }
+    ]
+  ],
   "8c1d2bab52241228": [
     [
       "count",
@@ -1631,6 +1655,66 @@
       {
         "one": ["Tentative de définir le thème ", ["count"], " fois"],
         "other": ["Tentative de définir le thème ", ["count"], " fois"]
+      }
+    ]
+  ],
+  "aef5df95b3f3c660": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Serveurs MCP vérifiés ", ["count"], " fois"],
+        "other": ["Serveurs MCP vérifiés ", ["count"], " fois"]
+      }
+    ]
+  ],
+  "888e374f90f72c5c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tentative de vérification des serveurs MCP ", ["count"], " fois"],
+        "other": ["Tentative de vérification des serveurs MCP ", ["count"], " fois"]
+      }
+    ]
+  ],
+  "e9b9f9db57cc859f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " serveur MCP configuré"],
+        "other": [["count"], " serveurs MCP configurés"]
+      }
+    ]
+  ],
+  "f80b4b6d124f8863": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tentative de configuration de ", ["count"], " serveur MCP"],
+        "other": ["Tentative de configuration de ", ["count"], " serveurs MCP"]
+      }
+    ]
+  ],
+  "b4bd920198f2446f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " serveur MCP supprimé"],
+        "other": [["count"], " serveurs MCP supprimés"]
+      }
+    ]
+  ],
+  "b9a1b086b2f18ed6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tentative de suppression de ", ["count"], " serveur MCP"],
+        "other": ["Tentative de suppression de ", ["count"], " serveurs MCP"]
       }
     ]
   ],
@@ -2754,6 +2838,7 @@
   "0c2ec130fcde3ee4": [["host"], " a envoyé une configuration de serveur incompatible."],
   "e64a058cde21bcdc": "Mettez à jour le client et le serveur vers des versions compatibles.",
   "b0869ddd3f0cf8c2": "Cette connexion ne peut pas lire les fichiers de l’hôte. Appairez à nouveau avec un nouveau lien pour les voir.",
+  "2682ac8c9cb59733": "Échec de l’envoi. Touchez pour réessayer.",
   "e8e07f50232cd188": "0 octet",
   "355422b3b11276a5": [["size"], " Ko"],
   "afdd4f7405c2b82b": [["size"], " Mo"],
@@ -5051,6 +5136,48 @@
       }
     ]
   ],
+  "51963f5d0bd9ccdf": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Serveurs MCP listés",
+        "declined": "Liste des serveurs MCP refusée",
+        "failed": "Impossible de lister les serveurs MCP",
+        "inProgress": "Liste des serveurs MCP en cours",
+        "other": "Liste des serveurs MCP en cours",
+        "stopped": "Liste des serveurs MCP arrêtée"
+      }
+    ]
+  ],
+  "e6cda34a73899236": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Serveur MCP configuré",
+        "declined": "Configuration d'un serveur MCP refusée",
+        "failed": "Impossible de configurer un serveur MCP",
+        "inProgress": "Configuration d'un serveur MCP",
+        "other": "Configuration d'un serveur MCP",
+        "stopped": "Configuration d'un serveur MCP arrêtée"
+      }
+    ]
+  ],
+  "5ab61492f25b40ff": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Serveur MCP retiré",
+        "declined": "Retrait d'un serveur MCP refusé",
+        "failed": "Impossible de retirer un serveur MCP",
+        "inProgress": "Retrait d'un serveur MCP",
+        "other": "Retrait d'un serveur MCP",
+        "stopped": "Retrait d'un serveur MCP arrêté"
+      }
+    ]
+  ],
   "18b653ce619754d2": [
     [
       "status",
@@ -5230,6 +5357,20 @@
         "inProgress": "Envoi d’un message",
         "other": "Envoi d’un message",
         "stopped": "Arrêt de l’envoi d’un message"
+      }
+    ]
+  ],
+  "f54e05150600e1b3": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Outils Supaterm recherchés",
+        "declined": "Recherche d’outils Supaterm refusée",
+        "failed": "Échec de la recherche d’outils Supaterm",
+        "inProgress": "Recherche d’outils Supaterm en cours",
+        "other": "Recherche d’outils Supaterm en cours",
+        "stopped": "Recherche d’outils Supaterm arrêtée"
       }
     ]
   ],
@@ -5585,6 +5726,18 @@
   "e692e031f82cd6d3": "Éditeur",
   "9cabf6351248fa9d": "Ouvrir dans l’éditeur",
   "e24e37b097fc521a": ["Ouvrir dans ", ["editor"]],
+  "5649bccf3f4872ad": [
+    "Impossible d’ouvrir ",
+    ["targetPath"],
+    " car aucun environnement n’est sélectionné."
+  ],
+  "1182b54562fdf722": [
+    "Aucun éditeur disponible ne peut ouvrir ",
+    ["targetPath"],
+    " dans l’environnement ",
+    ["environmentId"],
+    "."
+  ],
   "43b5e7f50eda6595": "Cette connexion ne peut pas ouvrir d’éditeur sur cet environnement.",
   "0e573160f73e19bc": "Le fichier est indisponible.",
   "6d55f7af5d5b5d2c": "Ouvrir",
@@ -7339,7 +7492,6 @@
   "1f5e04895bb5ed00": ["Fil, ", ["title"]],
   "109d9b2e249f0b3b": "Certains fils n’ont pas pu être mis à jour",
   "69b4919df47f81df": "Vérifiez la connexion et réessayez.",
-  "e383e5fef833243b": "Renommer le groupe",
   "016a8894ec3445da": "Dissocier les fils",
   "3f6d72fd4277b411": "Ajouter à un groupe",
   "1d712cbfb1c36bc6": "Nom du groupe",
@@ -8291,9 +8443,7 @@
     ["environments"],
     "."
   ],
-  "917a4fde1c0f4874": "Mettez à jour les anciens serveurs pour enregistrer ce paramètre.",
   "80d6f348b2263cd0": "Paramètre enregistré sur certains environnements",
-  "e75521c17d51ef09": ["Enregistré sur ", ["environments"], "."],
   "5ddd22b70b76ed3e": "Ouvrir dans le panneau latéral",
   "21eea487049664c8": "Ouvrir dans la vue principale",
   "8d739f39efade9eb": ["Copie impossible. Saisissez plutôt ", ["command"], "."],
@@ -8311,6 +8461,7 @@
   "73a5d7d37a9886ae": "Actions sur le fil indisponibles",
   "26510fdbb3f18bcb": "Ce fil n’est pas encore chargé.",
   "bc7f37aa902e403d": "Impossible d’archiver tant que le fournisseur est actif.",
+  "57496b93966ad0f7": "Ce fil attend votre réponse. Répondez à la demande en attente avant de le reporter.",
   "705d2c620bd5c963": "Fil supprimé, mais la navigation a échoué",
   "e7948a6f2bea1555": "Échec de l’annulation de l’archivage",
   "99a1e8b0fadf39c2": "Ce fil est le seul associé à ce worktree :",
@@ -9069,6 +9220,8 @@
   "4ece402ab42212cd": [["seconds"], " s"],
   "8e4c1631604e90ae": [["minutes"], " min ", ["seconds"], " s"],
   "bd43ef78050fc7b2": [["hours"], " h ", ["minutes"], " min"],
+  "d982aa7a55f924d6": [["minutes"], " min"],
+  "288031dec53431e0": [["hours"], " h"],
   "f1a84eb2e1519fa6": [
     [
       "count",
@@ -9775,8 +9928,6 @@
   "fe3b3460786d3529": "Sous-agent de",
   "06eaa31e4413f4f0": "Ouvrir le fil parent",
   "c84f5b4158584d97": "Réessayer de charger l’activité précédente",
-  "d4f75b155683fe16": "Chargement des tours ignorés…",
-  "d97ed11658559960": "Charger les tours ignorés",
   "c8b554791f39f200": [["title"], " ", ["before"], " → ", ["after"], " jetons"],
   "be8f34b3eb795bd9": "Impossible de charger le travail. Cliquez pour réessayer.",
   "af6bc7ae73374c91": "Chargement de l’historique du travail",
@@ -10940,6 +11091,7 @@
   "8a30892cbcdde512": "Fork de conversation",
   "d62145682f19ece0": "Ouvrir la conversation source",
   "576dfa37e05731fb": "Ouvrir le fork",
+  "f1026d907399cab9": "Ouvrir le sous-agent",
   "1e18736c5a0b0c8f": ["sur ", ["environment"]],
   "173bb3a942561a0e": "Nouvelle session",
   "e068ab7312d3a55a": "Transfert de contexte en attente",
@@ -12235,6 +12387,7 @@
   "924699a1eb7a361b": "Le décodage d’image n’est pas disponible.",
   "6040bfe66c32b5d2": "Échec de la requête sur l’espace de travail.",
   "ba30c99f384b47e2": ["'", ["path"], "' n’existe pas."],
+  "889dc706634b035f": "Impossible de charger le dossier.",
   "5b1c5de444b1e917": "Impossible de télécharger le fichier",
   "bbb158c9f8808458": "Le commentaire n’a pas pu être publié",
   "c0a2d58ea50122a3": "Le gestionnaire de tickets l’a refusé.",
@@ -17702,7 +17855,6 @@
   "0cd1d572e8d4d0de": "Arguments CLI supplémentaires passés à pi --mode rpc au démarrage de la session.",
   "5de5b5e2925cbf52": "Limité à un dépôt, un projet ou un espace de travail. Créez-le dans les paramètres Bitbucket de cet élément.",
   "9e5b039959e38eb3": "Avec un jeton d’API au lieu d’un jeton d’accès.",
-  "cdeb60d92a16086a": "Accède à tous les dépôts accessibles à votre compte Atlassian. Accordez-lui l’accès en lecture et en écriture aux dépôts et aux pull requests, ainsi que read:user:bitbucket et read:workspace:bitbucket.",
   "733db4a56e82c7a4": "Un jeton git.cafe, utilisé avant CAFE_TOKEN et la connexion cafe, pour que GitCafe fonctionne sans connexion à la CLI.",
   "cac6fd72a138de86": "p. ex. --chrome",
   "517b443f80c8d58e": "p. ex. 300000",
@@ -19986,16 +20138,6 @@
   "e2d530b6975f1016": "Ignorer l’avis de mise à jour du fournisseur",
   "3cef7762c22f5fb1": "Ignorer jusqu’au prochain changement de statut du fournisseur",
   "4b53176b7af3d87a": "Reporter le fil",
-  "079c938b15263152": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["shown"], " fil avec une pull request"],
-        "other": [["shown"], " fils avec une pull request"]
-      }
-    ]
-  ],
   "0d3c18666db35887": ["Actions du groupe ", ["name"]],
   "9440a93941cd8f94": "Configuration",
   "9d97a7f9e1151ede": "Objectif",
@@ -20014,7 +20156,6 @@
   "86ac9a47764eba17": "Marquer le groupe comme terminé",
   "1a6b9a352e22522d": "Réactiver le groupe",
   "4f6d4b853f5e7adc": "Mettre le groupe en veille",
-  "9061c9db0c7c9863": "Renommer le groupe",
   "67f766e89d72d0c8": "Dissocier les fils",
   "0470729a34dd357e": [
     "Utilise ",
@@ -20045,7 +20186,7 @@
   "4cd18eebb932b9fe": "Connexion",
   "915c92ecde05b381": "En attente",
   "5d951bbad16901a1": "Épinglés",
-  "4eee0e126aaba815": "Ignorer la notification Réveillé",
+  "4eee0e126aaba815": "Dismiss Woke notification",
   "2e39e8c8279662d7": "Réveiller le fil maintenant",
   "c44f94c59e5d5430": [
     [
@@ -20094,7 +20235,7 @@
   "5c3e33c17a1c7cf2": "Réveiller",
   "f8fec76a8dea38d4": "Brouillon non envoyé",
   "4fca00950ff1db87": "Régénération du titre",
-  "6bf3499c98fc67f2": "Réveillé",
+  "6bf3499c98fc67f2": "Woke",
   "4851fe12e61ec84b": "Ignorer la notification Réveillé",
   "9d14318bef18c909": [
     [
@@ -20865,6 +21006,13 @@
   "31d67745f32ff01e": "7 jours",
   "034099202926ab1d": "30 jours",
   "c641e18bae73f231": "90 jours",
+  "7196a691b6f6f9c1": [
+    "La requête à l’environnement principal a échoué pendant ",
+    ["operation"],
+    " (HTTP ",
+    ["status"],
+    ")."
+  ],
   "080ef65b235039f8": "Jeton d’appairage non valide. Vérifiez le jeton et réessayez.",
   "eeb1387135b7fac1": "Délai dépassé en attendant la session authentifiée après l’amorçage.",
   "aee0d3fc14ca731a": "Saisissez un jeton d’appairage pour continuer.",
@@ -21224,5 +21372,41 @@
   "fb66d39aaa1fec32": ["Ouvrir la discussion annexe ", ["title"], ", approbation requise"],
   "3ed6c4abd72e6b31": ["Ouvrir la discussion annexe ", ["title"], ", réponse requise"],
   "33b3a991b631fde5": ["Ouvrir la discussion annexe ", ["title"]],
-  "0393de22f4c75ab3": "Discussions annexes"
+  "0393de22f4c75ab3": "Discussions annexes",
+  "2b33fbdee40824e8": "Attend ton action",
+  "94d9357656f20c22": ["En attente de toi · ", ["tasks"]],
+  "b1ce6149856a7fd3": "En attente de toi",
+  "9ac86d9a92dfda2c": "actuel",
+  "bbfee7d6375fc94b": [["position"], " sur ", ["count"]],
+  "f52752fa2ecef485": "Actuel",
+  "1def7da6605df6de": "Fils récents",
+  "8e36744e6d4d7f62": "Relâchez pour ouvrir",
+  "a18ad75272919742": "Fils récents : suivant",
+  "ce5ca2a15e248983": "Fils récents : précédent",
+  "ce10c93218c1a0df": "Teinte un groupe de fils et ses fils avec la couleur de l'icône du groupe.",
+  "76d55f86413808ad": "Fond à la couleur du groupe",
+  "0fe6e693462795bc": "beta groupe fils teinte couleur fond surlignage barre latérale tint colour background",
+  "6a1b4100eb1d93cb": "Accède à tous les dépôts accessibles à votre compte Atlassian.",
+  "f747f15315fb3022": "Créer un jeton d’API",
+  "43ce31475247915b": "Mettre à jour automatiquement les CLI des fournisseurs",
+  "f1dda22dd1fee9bf": "Installer les CLI des fournisseurs plus récentes lorsqu'aucun agent ne travaille. Nécessite la vérification des mises à jour des fournisseurs ; les CLI épinglées ou installées manuellement ne sont pas modifiées.",
+  "cb6e80b32c4159b4": "File d’attente",
+  "a49146194dd37d55": "Attend la fin du tour en cours, puis démarre un nouveau tour.",
+  "db00c929f2ff47c0": "Réorienter ou démarrer",
+  "8f978068b714399f": "Réoriente le tour en cours lorsqu’il peut recevoir de nouvelles instructions. Sinon, fonctionne comme « File d’attente », qui démarre un nouveau tour lorsque le fil est inactif.",
+  "7434809c62781474": "En file d’attente",
+  "bbf04c5214fca9bb": "Envoi",
+  "5ca008b1629ffacb": ["Pull requests : ", ["count"]],
+  "280f5129804c69ed": [["label"], " (facultatif)"],
+  "025dcc42eb22e58a": "Ouvrir les fils à votre dernier message",
+  "3b2d9ef9d4799c03": "Ouverture des fils",
+  "a4b4399b75cd2179": "Affiche votre dernier message en haut avec la réponse en dessous, au lieu d’aller directement à la fin.",
+  "f1918ac683d3a7d7": "l’ouverture des fils à votre dernier message",
+  "e49e4b1059a2797c": "défilement position ancre sauter bas fin dernier message réponse début lire",
+  "f2e105ed82b1ed6f": "Chargement des éléments ignorés…",
+  "6b499328e2821246": "Charger les éléments ignorés",
+  "8e13d7c081a05ceb": "Modifier le groupe",
+  "4ee6b4e9f9d6e111": "Modifiez le nom, l’icône et la couleur du groupe.",
+  "6e2bc642c17e5d14": "Retirer l’icône",
+  "69d1141bccec3edb": "Modifier le groupe"
 }

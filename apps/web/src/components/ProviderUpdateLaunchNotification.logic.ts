@@ -11,9 +11,9 @@ import {
   squashAtomCommandFailure,
   type AtomCommandResult,
 } from "@supaterm/client-runtime/state/runtime";
-import { msg, plural, part } from "gt-react";
+import { mSource, msg, plural, part } from "gt-react";
 
-import { m, type MessageResolver } from "../i18n/messages";
+import type { MessageResolver } from "../i18n/messages";
 
 export type ProviderUpdateCandidate = ServerProvider & {
   readonly versionAdvisory: NonNullable<ServerProvider["versionAdvisory"]> & {
@@ -233,7 +233,7 @@ export type ProviderUpdateRunOutcome =
 
 export function getProviderUpdateRunOutcome(
   run: ProviderUpdateRun,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ProviderUpdateRunOutcome {
   if (isAtomCommandInterrupted(run.result)) return { status: "interrupted" };
   const label = `${run.machineLabel} · ${PROVIDER_DISPLAY_NAMES[run.driver] ?? run.driver}`;
@@ -269,7 +269,7 @@ export function countUpdatedProviders(outcomes: ReadonlyArray<ProviderUpdateRunO
 
 export function getProviderUpdateRunToastView(
   runs: ReadonlyArray<ProviderUpdateRun>,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): {
   readonly type: "success" | "error";
   readonly title: string;
@@ -385,7 +385,7 @@ function latestTerminalProvidersByDriver(providers: ReadonlyArray<ServerProvider
 export function getProviderUpdateSidebarPillView(
   providers: ReadonlyArray<ServerProvider>,
   options?: ProviderUpdateSidebarPillOptions,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ProviderUpdateSidebarPillView | null {
   const activeProviders = dedupeProvidersByDriver(providers.filter(isProviderUpdateActive));
   if (activeProviders.length > 0) {

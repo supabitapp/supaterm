@@ -30,8 +30,7 @@ import {
 import { copyTextWithHaptic } from "../lib/copyTextWithHaptic";
 import { loadLocalAttachmentPreview } from "../lib/localAttachmentPreview";
 import { mediaLibraryKind, saveToMediaLibrary } from "../lib/saveToMediaLibrary";
-import { useGT, msg } from "gt-react-native";
-import { m } from "../i18n/messages";
+import { useGT, msg, useMessages } from "gt-react-native";
 
 type MediaMenuActionId = MediaActionId | "add-to-chat";
 
@@ -64,6 +63,7 @@ export function useMediaActions(
     readonly onAttachFile?: AttachPreviewFile | undefined;
   },
 ) {
+  const m = useMessages();
   const navigation = useNavigation();
   const gt = useGT();
   const hostEnvironmentId =

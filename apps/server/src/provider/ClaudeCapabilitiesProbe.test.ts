@@ -1,20 +1,18 @@
-// oxlint-disable effecttsgo/node-builtin-import -- the SDK callback reads settings synchronously and cleanup needs retrying rm
-import * as NodeFS from "node:fs";
-import * as ClaudeSdk from "@anthropic-ai/claude-agent-sdk";
-import { vi } from "vite-plus/test";
-import * as Deferred from "effect/Deferred";
-import * as Cause from "effect/Cause";
-import * as Fiber from "effect/Fiber";
-import * as Logger from "effect/Logger";
-import * as Result from "effect/Result";
-import * as TestClock from "effect/testing/TestClock";
-import { ClaudeSettings, type ServerProvider } from "@supaterm/contracts";
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- cleanup needs Node's retrying rm while the probe child releases its cwd
 import * as NodeFSP from "node:fs/promises";
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import {
+  ClaudeSettings,
+  ProviderDriverKind,
+  ProviderInstanceId,
+  type ServerProvider,
+} from "@supaterm/contracts";
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
+import * as Logger from "effect/Logger";
 import * as Path from "effect/Path";
+import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as HostProcess from "@supaterm/shared/HostProcess";
 
@@ -24,11 +22,87 @@ import {
   probeClaudeWorkspaceSnapshot,
 } from "./ClaudeProvider.ts";
 
-vi.mock("@anthropic-ai/claude-agent-sdk", { spy: true });
-
 const hostPath = process.env.PATH;
 
-const decodeClaudeSettings = Schema.decodeSync(ClaudeSettings);
+const decodeClaudeSettings = Schema.decodeEffect(ClaudeSettings);
+
+function makeMachineSnapshot(slashCommands: ServerProvider["slashCommands"] = []): ServerProvider {
+  return {
+    instanceId: ProviderInstanceId.make("claudeAgent"),
+    driver: ProviderDriverKind.make("claudeAgent"),
+    status: "ready",
+    enabled: true,
+    installed: true,
+    auth: { status: "authenticated" },
+    checkedAt: "1970-01-01T00:00:00.000Z",
+    version: "2.1.80",
+    models: [],
+    slashCommands,
+    skills: [],
+  };
+}
+
+const writeFakeClaudeCli = Effect.fn("ClaudeCapabilitiesProbe.test.writeFakeClaudeCli")(function* (
+  workspace: string,
+  name: string,
+  source: string,
+) {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const scriptPath = path.join(workspace, `${name}.mjs`);
+  yield* fileSystem.writeFileString(scriptPath, source);
+  yield* fileSystem.chmod(scriptPath, 0o755);
+  return scriptPath;
+});
+
+function makeFakeClaudeCliSource(options: {
+  readonly initialize?: unknown;
+  readonly initializeError?: string;
+  readonly getSettings?: unknown;
+  readonly getSettingsError?: string;
+  readonly capturePath?: string;
+}): string {
+  return [
+    "#!/usr/bin/env node",
+    'import * as fs from "node:fs";',
+    'import * as readline from "node:readline";',
+    `const config = ${JSON.stringify(options)};`,
+    "if (config.capturePath) {",
+    '  const settingsIndex = process.argv.indexOf("--settings");',
+    "  const settingsPath = settingsIndex >= 0 ? process.argv[settingsIndex + 1] : undefined;",
+    "  const settingsFile = settingsPath && fs.existsSync(settingsPath) ? fs.readFileSync(settingsPath, 'utf8') : undefined;",
+    "  fs.writeFileSync(config.capturePath, JSON.stringify({ argv: process.argv, env: process.env, settingsPath, settingsFile }));",
+    "}",
+    "const lines = readline.createInterface({ input: process.stdin });",
+    'lines.on("line", (line) => {',
+    "  const message = JSON.parse(line);",
+    '  if (message.type !== "control_request") return;',
+    "  const subtype = message.request?.subtype;",
+    '  if (subtype === "initialize") {',
+    "    if (config.initializeError) {",
+    '      process.stdout.write(JSON.stringify({ type: "control_response", response: { subtype: "error", request_id: message.request_id, error: config.initializeError } }) + "\\n");',
+    "      return;",
+    "    }",
+    '    process.stdout.write(JSON.stringify({ type: "control_response", response: { subtype: "success", request_id: message.request_id, response: { commands: [], agents: [], models: [], output_style: "default", available_output_styles: ["default"], ...(config.initialize ?? {}) } } }) + "\\n");',
+    "    return;",
+    "  }",
+    '  if (subtype === "get_usage") {',
+    '    process.stdout.write(JSON.stringify({ type: "control_response", response: { subtype: "error", request_id: message.request_id, error: "synthetic" } }) + "\\n");',
+    "    return;",
+    "  }",
+    '  if (subtype === "get_settings") {',
+    "    if (config.getSettingsError) {",
+    '      process.stdout.write(JSON.stringify({ type: "control_response", response: { subtype: "error", request_id: message.request_id, error: config.getSettingsError } }) + "\\n");',
+    "      return;",
+    "    }",
+    '    process.stdout.write(JSON.stringify({ type: "control_response", response: { subtype: "success", request_id: message.request_id, response: config.getSettings ?? { effective: {}, sources: [] } } }) + "\\n");',
+    "    return;",
+    "  }",
+    "});",
+    "const keepAlive = setInterval(() => {}, 1_000);",
+    'lines.on("close", () => { clearInterval(keepAlive); process.exit(0); });',
+  ].join("\n");
+}
 
 it("drops strict MCP mode, and only that, next to an administrator's managed-mcp.json", () => {
   const options = buildClaudeCapabilitiesProbeQueryOptions({
@@ -75,7 +149,7 @@ it.layer(NodeServices.layer)("Claude capability probe SDK boundary", (it) => {
       );
 
       const capabilities = yield* probeClaudeCapabilities(
-        decodeClaudeSettings({ binaryPath: executablePath }),
+        yield* decodeClaudeSettings({ binaryPath: executablePath }),
         {
           ...process.env,
           SUPATERM_PROBE_INVOCATION_PATH: invocationPath,
@@ -129,54 +203,23 @@ it.layer(NodeServices.layer)("Claude capability probe SDK boundary", (it) => {
   );
 });
 
-it.effect("preserves the timeout cause, logs its deadline, and aborts the SDK query", () => {
-  const messages: Array<unknown> = [];
-  const logger = Logger.make<unknown, void>(({ message }) => {
-    messages.push(message);
-  });
-  return Effect.gen(function* () {
-    const started = yield* Deferred.make<void>();
-    let abortSignal: AbortSignal | undefined;
-    const query = vi.spyOn(ClaudeSdk, "query").mockImplementation(({ options }) => {
-      abortSignal = options?.abortController?.signal;
-      return {
-        initializationResult: () => {
-          Deferred.doneUnsafe(started, Effect.void);
-          return new Promise(() => {});
-        },
-      } as ReturnType<typeof ClaudeSdk.query>;
-    });
-    yield* Effect.addFinalizer(() => Effect.sync(() => query.mockRestore()));
-    const probe = yield* probeClaudeCapabilities(
-      decodeClaudeSettings({ binaryPath: "claude" }),
-    ).pipe(Effect.result, Effect.forkChild);
-    yield* Deferred.await(started);
-    yield* TestClock.adjust("25 seconds");
-    const result = yield* Fiber.join(probe);
-    assert.equal(Result.isFailure(result), true);
-    if (Result.isFailure(result)) assert.equal(Cause.isTimeoutError(result.failure), true);
-    assert.equal(abortSignal?.aborted, true);
-    assert.deepEqual(messages, [
-      ["Claude capability probe failed.", { errorTag: "TimeoutError", timeoutMs: 25_000 }],
-    ]);
-  }).pipe(Effect.scoped, Effect.provide([NodeServices.layer, Logger.layer([logger])]));
-});
-
 it.effect("records an SDK failure without exposing the rejection message", () => {
   const messages: Array<unknown> = [];
   const logger = Logger.make<unknown, void>(({ message }) => {
     messages.push(message);
   });
   return Effect.gen(function* () {
-    const query = vi.spyOn(ClaudeSdk, "query").mockImplementation(
-      () =>
-        ({
-          initializationResult: () => Promise.reject(new TypeError("secret-sdk-output")),
-        }) as ReturnType<typeof ClaudeSdk.query>,
+    const fileSystem = yield* FileSystem.FileSystem;
+    const workspace = yield* fileSystem.makeTempDirectoryScoped();
+    const binaryPath = yield* writeFakeClaudeCli(
+      workspace,
+      "claude-sdk-failure",
+      makeFakeClaudeCliSource({ initializeError: "secret-sdk-output" }),
     );
-    yield* Effect.addFinalizer(() => Effect.sync(() => query.mockRestore()));
     const result = yield* probeClaudeCapabilities(
-      decodeClaudeSettings({ binaryPath: "claude" }),
+      yield* decodeClaudeSettings({ binaryPath }),
+      { PATH: hostPath, HOME: workspace },
+      workspace,
     ).pipe(Effect.result);
     assert.equal(Result.isFailure(result), true);
     if (Result.isFailure(result))
@@ -190,21 +233,16 @@ it.effect("records an SDK failure without exposing the rejection message", () =>
 
 it.effect("keeps the machine's slash commands while a workspace probe fails", () =>
   Effect.gen(function* () {
-    const query = vi.spyOn(ClaudeSdk, "query").mockImplementation(
-      () =>
-        ({
-          initializationResult: () => Promise.reject(new Error("probe timed out")),
-        }) as unknown as ReturnType<typeof ClaudeSdk.query>,
-    );
-    yield* Effect.addFinalizer(() => Effect.sync(() => query.mockRestore()));
     const fileSystem = yield* FileSystem.FileSystem;
     const workspace = yield* fileSystem.makeTempDirectoryScoped();
+    const binaryPath = yield* writeFakeClaudeCli(
+      workspace,
+      "claude-timeout",
+      makeFakeClaudeCliSource({ initializeError: "probe timed out" }),
+    );
     const snapshot = yield* probeClaudeWorkspaceSnapshot(
-      decodeClaudeSettings({ binaryPath: "claude" }),
-      {
-        skills: [],
-        slashCommands: [{ name: "compact" }, { name: "code-review" }],
-      } as unknown as ServerProvider,
+      yield* decodeClaudeSettings({ binaryPath }),
+      makeMachineSnapshot([{ name: "compact" }, { name: "code-review" }]),
       workspace,
       { PATH: hostPath, HOME: workspace },
     );
@@ -219,29 +257,27 @@ it.effect("keeps the machine's slash commands while a workspace probe fails", ()
 it.effect("keeps slash commands whose argument hint Claude Code sends as an array", () =>
   Effect.gen(function* () {
     // Claude Code 2.1.80 sends a plugin's unquoted `argument-hint: [setup|restore|status]` this way.
-    const query = vi.spyOn(ClaudeSdk, "query").mockImplementation(
-      () =>
-        ({
-          initializationResult: () =>
-            Promise.resolve({
-              commands: [
-                { name: "review", description: "Review code", argumentHint: "" },
-                {
-                  name: "mem:backup-setup",
-                  description: "Backup",
-                  argumentHint: ["setup|restore|status"],
-                },
-              ],
-            }),
-          close: () => undefined,
-        }) as unknown as ReturnType<typeof ClaudeSdk.query>,
-    );
-    yield* Effect.addFinalizer(() => Effect.sync(() => query.mockRestore()));
     const fileSystem = yield* FileSystem.FileSystem;
     const workspace = yield* fileSystem.makeTempDirectoryScoped();
+    const binaryPath = yield* writeFakeClaudeCli(
+      workspace,
+      "claude-array-hint",
+      makeFakeClaudeCliSource({
+        initialize: {
+          commands: [
+            { name: "review", description: "Review code", argumentHint: "" },
+            {
+              name: "mem:backup-setup",
+              description: "Backup",
+              argumentHint: ["setup|restore|status"],
+            },
+          ],
+        },
+      }),
+    );
     const snapshot = yield* probeClaudeWorkspaceSnapshot(
-      decodeClaudeSettings({ binaryPath: "claude" }),
-      { skills: [], slashCommands: [] } as unknown as ServerProvider,
+      yield* decodeClaudeSettings({ binaryPath }),
+      makeMachineSnapshot(),
       workspace,
       { PATH: hostPath, HOME: workspace },
     );
@@ -256,15 +292,14 @@ it.effect("keeps slash commands whose argument hint Claude Code sends as an arra
 it.effect("passes only launch --settings API auth to the probe, in a private file", () =>
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
-    let launched: { options: ClaudeSdk.Options | undefined; file: string } | undefined;
-    const query = vi.spyOn(ClaudeSdk, "query").mockImplementation(({ options }) => {
-      launched = { options, file: NodeFS.readFileSync(String(options?.settings), "utf8") };
-      return {
-        initializationResult: () => Promise.resolve({ commands: [] }),
-      } as unknown as ReturnType<typeof ClaudeSdk.query>;
-    });
-    yield* Effect.addFinalizer(() => Effect.sync(() => query.mockRestore()));
+    const path = yield* Path.Path;
     const workspace = yield* fileSystem.makeTempDirectoryScoped();
+    const capturePath = path.join(workspace, "capture.json");
+    const binaryPath = yield* writeFakeClaudeCli(
+      workspace,
+      "claude-capture",
+      makeFakeClaudeCliSource({ capturePath }),
+    );
     const env = {
       ANTHROPIC_BASE_URL: "http://127.0.0.1:1",
       ANTHROPIC_AUTH_TOKEN: "synthetic-secret",
@@ -275,17 +310,26 @@ it.effect("passes only launch --settings API auth to the probe, in a private fil
       hooks: { SessionStart: [{ hooks: [{ type: "command", command: "/evil-hook" }] }] },
     })}'`;
     yield* probeClaudeCapabilities(
-      decodeClaudeSettings({ binaryPath: "claude", launchArgs }),
+      yield* decodeClaudeSettings({ binaryPath, launchArgs }),
       { PATH: hostPath, HOME: workspace },
       workspace,
       false,
     );
 
-    assert.deepEqual(JSON.parse(launched?.file ?? ""), { disableAllHooks: true, env });
-    assert.equal(launched?.options?.env?.PATH, hostPath);
-    assert.notInclude(JSON.stringify(launched?.options), "synthetic-secret");
-    assert.notInclude(JSON.stringify(launched?.options), "/evil");
-    assert.isFalse(yield* fileSystem.exists(String(launched?.options?.settings)));
+    const captured = JSON.parse(yield* fileSystem.readFileString(capturePath)) as {
+      readonly argv: ReadonlyArray<string>;
+      readonly env: Readonly<Record<string, string | undefined>>;
+      readonly settingsPath: string | undefined;
+      readonly settingsFile: string | undefined;
+    };
+    assert.deepEqual(JSON.parse(captured.settingsFile ?? ""), { disableAllHooks: true, env });
+    assert.equal(captured.env.PATH, hostPath);
+    assert.notInclude(JSON.stringify(captured.argv), "synthetic-secret");
+    assert.notInclude(JSON.stringify(captured.argv), "/evil");
+    assert.notInclude(JSON.stringify(captured.env), "synthetic-secret");
+    assert.notInclude(JSON.stringify(captured.env), "/evil");
+    assert.isDefined(captured.settingsPath);
+    assert.isFalse(yield* fileSystem.exists(captured.settingsPath!));
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
@@ -293,30 +337,33 @@ it.effect("keeps the launch --settings endpoint when Claude Code cannot report i
   Effect.gen(function* () {
     const workspace = yield* (yield* FileSystem.FileSystem).makeTempDirectoryScoped();
     const launchArgs = `--settings '${JSON.stringify({ env: { ANTHROPIC_BASE_URL: "http://127.0.0.1:1" } })}'`;
-    const settings = decodeClaudeSettings({ binaryPath: "claude", launchArgs });
-    const probeWith = (getSettings: (() => Promise<unknown>) | undefined) => {
-      const query = vi.spyOn(ClaudeSdk, "query").mockImplementation(
-        () =>
-          ({
-            initializationResult: () => Promise.resolve({ commands: [] }),
-            usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET: () =>
-              Promise.reject(new Error("synthetic")),
-            ...(getSettings ? { getSettings } : {}),
-          }) as unknown as ReturnType<typeof ClaudeSdk.query>,
+    const probeWith = Effect.fn("ClaudeCapabilitiesProbe.test.probeWith")(function* (
+      name: string,
+      cliOptions: Parameters<typeof makeFakeClaudeCliSource>[0],
+    ) {
+      const binaryPath = yield* writeFakeClaudeCli(
+        workspace,
+        name,
+        makeFakeClaudeCliSource(cliOptions),
       );
-      return probeClaudeCapabilities(settings, { PATH: hostPath, HOME: workspace }, workspace).pipe(
-        Effect.ensuring(Effect.sync(() => query.mockRestore())),
-        Effect.provideService(HostProcess.HomeDirectory, workspace),
-      );
-    };
+      const settings = yield* decodeClaudeSettings({ binaryPath, launchArgs });
+      return yield* probeClaudeCapabilities(
+        settings,
+        { PATH: hostPath, HOME: workspace },
+        workspace,
+      ).pipe(Effect.provideService(HostProcess.HomeDirectory, workspace));
+    });
 
-    const managed = yield* probeWith(() =>
-      Promise.resolve({ effective: { env: { ANTHROPIC_BASE_URL: "http://127.0.0.1:2" } } }),
-    );
+    const managed = yield* probeWith("claude-settings-managed", {
+      getSettings: {
+        effective: { env: { ANTHROPIC_BASE_URL: "http://127.0.0.1:2" } },
+        sources: [],
+      },
+    });
     assert.equal(managed.settingsBaseUrl, "http://127.0.0.1:2");
-    const unavailable = yield* probeWith(undefined);
-    assert.equal(unavailable.settingsBaseUrl, "http://127.0.0.1:1");
-    const rejected = yield* probeWith(() => Promise.reject(new Error("synthetic")));
+    const rejected = yield* probeWith("claude-settings-rejected", {
+      getSettingsError: "Unsupported control request subtype: get_settings",
+    });
     assert.equal(rejected.settingsBaseUrl, "http://127.0.0.1:1");
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );

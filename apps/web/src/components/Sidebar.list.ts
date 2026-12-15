@@ -22,7 +22,8 @@ import {
   type SidebarListItem,
   type SidebarSection,
 } from "./Sidebar.logic";
-import { m } from "~/i18n/messages";
+import { mSource } from "gt-react";
+import type { MessageResolver } from "~/i18n/messages";
 
 type ThreadIdentity = Pick<EnvironmentThreadShell, "environmentId" | "id">;
 type ListedThread = ThreadIdentity & Pick<EnvironmentThreadShell, "group">;
@@ -91,7 +92,10 @@ interface SidebarInboxInput {
   readonly threadGroupLayout: SidebarThreadGroupLayout;
 }
 
-export function buildSidebarInboxItems(input: SidebarInboxInput): SidebarListItem[] {
+export function buildSidebarInboxItems(
+  input: SidebarInboxInput,
+  resolve: MessageResolver = mSource,
+): SidebarListItem[] {
   if (input.mode === "status") {
     return [
       ...rowsOf(input.active, "active", input.threadGroupLayout),
@@ -109,7 +113,7 @@ export function buildSidebarInboxItems(input: SidebarInboxInput): SidebarListIte
       threads: [...input.active, ...input.working],
       projects: input.projects,
     },
-    m,
+    resolve,
   );
   return collapseThreadGroups(
     groups,
@@ -186,6 +190,7 @@ export function previewDraggedInbox(
     readonly inboxReturnAt: (thread: EnvironmentThreadShell) => number | undefined;
     readonly workingShelfExpanded: boolean;
   },
+  resolve: MessageResolver = mSource,
 ) {
   if (input.drag === null) return undefined;
   const dragged = input.threadByKey.get(input.drag.activeKey);
@@ -203,20 +208,23 @@ export function previewDraggedInbox(
     active:
       input.mode === "status" && !returningIsWorking
         ? null
-        : buildSidebarInboxItems({
-            ...input,
-            active: returningIsWorking
-              ? active
-              : sortInboxThreadsByReturn([...active, returning], input.inboxReturnAt),
-            working: returningIsWorking
-              ? sortWorkingThreadsBySend([...working, returning])
-              : working,
-            visibleWorking:
-              returningIsWorking &&
-              (input.workingShelfExpanded || input.routeThreadKey === activeKey)
-                ? sortWorkingThreadsBySend([...visibleWorking, returning])
-                : visibleWorking,
-          }),
-    other: buildSidebarInboxItems({ ...input, active, working, visibleWorking }),
+        : buildSidebarInboxItems(
+            {
+              ...input,
+              active: returningIsWorking
+                ? active
+                : sortInboxThreadsByReturn([...active, returning], input.inboxReturnAt),
+              working: returningIsWorking
+                ? sortWorkingThreadsBySend([...working, returning])
+                : working,
+              visibleWorking:
+                returningIsWorking &&
+                (input.workingShelfExpanded || input.routeThreadKey === activeKey)
+                  ? sortWorkingThreadsBySend([...visibleWorking, returning])
+                  : visibleWorking,
+            },
+            resolve,
+          ),
+    other: buildSidebarInboxItems({ ...input, active, working, visibleWorking }, resolve),
   };
 }

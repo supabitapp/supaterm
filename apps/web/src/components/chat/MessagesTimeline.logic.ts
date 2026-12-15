@@ -87,8 +87,8 @@ import {
   type WorkGroupDisclosures,
   workGroupIsExpanded,
 } from "./workGroupDisclosure";
-import { msg, part, plural } from "gt-react";
-import { m, type MessageResolver } from "../../i18n/messages";
+import { msg, part, plural, type M, mSource } from "gt-react";
+import { type MessageResolver } from "../../i18n/messages";
 
 export function timelineEntryRunId(entry: TimelineEntry): RunId | null {
   if (entry.kind === "message") {
@@ -155,7 +155,7 @@ function workEntryReadPaths(entry: WorkLogEntry, workspaceRoot: string | undefin
 export function workEntryDisplayLabel(
   entry: WorkLogEntry,
   workspaceRoot: string | undefined,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ) {
   return workEntryDisplay(entry, workspaceRoot, resolve).text;
 }
@@ -171,7 +171,7 @@ function pathLabel(text: string): { text: string; tail: number } {
 export function workEntryDisplay(
   entry: WorkLogEntry,
   workspaceRoot: string | undefined,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): { text: string; tail?: number } {
   if (entry.itemType === "system_notice") return { text: entry.label };
   if (entry.itemType === "reasoning" || entry.tone === "thinking") {
@@ -269,7 +269,7 @@ export function liveWorkEntryLabel(
   entry: WorkLogEntry,
   workspaceRoot: string | undefined,
   active: boolean,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
   windowsHost = false,
 ) {
   const status = liveActivityToolStatus(entry.toolLifecycleStatus, active);
@@ -1916,6 +1916,7 @@ function deriveTimelineTurnFolds(
     | "runningRunId"
     | "toolCallVisibility"
   >,
+  m: M,
 ) {
   if (input.toolCallVisibility === "zen") return new Map<string, TurnFold>();
   const {
@@ -1966,7 +1967,7 @@ export function deriveMessagesTimelineRows(
     revealedMessageId?: MessageId | null;
     jumpMessageId?: MessageId | null;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): MessagesTimelineRow[] {
   const zen = input.toolCallVisibility === "zen";
   const {
@@ -2470,7 +2471,9 @@ export function deriveMessagesTimelineRows(
         createdAt: timelineEntry.createdAt,
         label: timelineEntry.entry.label,
         tokenCounts:
-          compaction?.type === "compaction" ? contextCompactionTokenCounts(compaction) : null,
+          compaction?.type === "compaction"
+            ? contextCompactionTokenCounts(compaction, input.locale)
+            : null,
         active,
       });
       continue;
@@ -3038,9 +3041,10 @@ export function timelineTurnFoldRunIdsByEntryId(
     | "runningRunId"
     | "toolCallVisibility"
   >,
+  m: M,
 ): ReadonlyMap<string, RunId> {
   const byEntryId = new Map<string, RunId>();
-  for (const fold of deriveTimelineTurnFolds(input).values()) {
+  for (const fold of deriveTimelineTurnFolds(input, m).values()) {
     for (const entryId of fold.hiddenEntryIds) byEntryId.set(entryId, fold.runId);
   }
   return byEntryId;
@@ -3245,7 +3249,7 @@ function isStreamingThoughtUpdate(previous: WorkLogEntry, next: WorkLogEntry): b
 export function deriveMessagesTimelineRowsWithState(
   input: MessagesTimelineRowsInput,
   previous: MessagesTimelineRowsProjection | null = null,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): MessagesTimelineRowsProjection {
   return {
     input,

@@ -11,8 +11,8 @@ import * as Order from "effect/Order";
 import { ENVIRONMENT_MACHINE_SYMBOLS } from "../../components/environmentMachineSymbols";
 import type { AppBarMenuItem } from "../../components/ui/AppBar.types";
 import type { WorkspaceEnvironment } from "../../state/workspaceModel";
-import { msg } from "gt-react-native";
-import { m, type MessageResolver } from "../../i18n/messages";
+import { msg, mSource } from "gt-react-native";
+import { type MessageResolver } from "../../i18n/messages";
 
 export interface HomeListFilterMenuEnvironment {
   readonly environmentId: EnvironmentId;
@@ -90,7 +90,7 @@ export interface HomeListFilterMenuInput {
 
 export function buildHomeListFilterMenu(
   props: HomeListFilterMenuInput,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): HomeListFilterMenu {
   const items: Array<HomeListFilterMenuAction | HomeListFilterMenuSubmenu> = [];
 
@@ -189,7 +189,7 @@ export function buildHomeListFilterMenu(
 /** The thread list options as an `AppBar` menu, for the workspace list header. */
 export function buildHomeListFilterMenuItems(
   props: HomeListFilterMenuInput,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): AppBarMenuItem[] {
   return buildHomeListFilterMenu(props, resolve).items.map((item) =>
     item.type === "submenu"

@@ -59,7 +59,7 @@ import {
 } from "./models.ts";
 import { commandDisplayText } from "../work-log/commandLabel.ts";
 import { formatSubagentDisplayTitle } from "./subagentDisplay.ts";
-import { mFallback, msg, plural, part, type Msg } from "gt-i18n";
+import { msg, plural, part, type Msg, mSource } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 // Preparing runs show their workspace setup instead.
@@ -165,7 +165,7 @@ function presentProviderStarting(input: {
       ? msg({ context: "a provider is launching" })`Starting`
       : providerStartingPhase(input.phase, name);
   return {
-    providerStartingLabel: mFallback(label),
+    providerStartingLabel: mSource(label),
     providerStartingLabelMsg: label,
     ...(input.driver === undefined
       ? {}
@@ -417,7 +417,7 @@ const SUBAGENT_STATUS_LABELS: Record<OrchestrationV2ExecutionNode["status"], str
 export function formatProviderSubagentStatus(
   status: ProviderSubagentStatus | null,
   nowMs: number,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string {
   if (status === null) return resolve(msg("Starting"));
   const label = resolve(SUBAGENT_STATUS_LABELS[status.status]);
@@ -792,6 +792,8 @@ export interface PendingBackgroundWorkItem {
   readonly childThreadId: ThreadId | undefined;
   /** A command or monitor whose live output the server can stream. */
   readonly hasOutput: boolean;
+  /** Only the user can finish it, such as unlocking a phone; listed first. */
+  readonly needsUserAction: boolean;
 }
 
 export interface PendingBackgroundWorkPresentation {
@@ -815,7 +817,7 @@ export function presentTimelineBackgroundWork<
 >(
   tasks: readonly OrchestrationV2PendingBackgroundTask[],
   links: readonly Link[],
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ) {
   const byTask = new Map(links.map((link) => [pullRequestWatchTaskId(link), link]));
   const watched = tasks.flatMap(({ taskId }) => {
@@ -854,7 +856,7 @@ export function compactBackgroundWorkLabels<Label>(
     readonly kind: BackgroundWorkKind;
     readonly label: Label;
   }>,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ) {
   if (items.length < 2) return items;
 
@@ -925,11 +927,13 @@ function backgroundWorkItems(tasks: readonly OrchestrationV2PendingBackgroundTas
             : label,
         childThreadId: task.kind === "subagent" ? task.childThreadId : undefined,
         hasOutput: hasBackgroundOutput(task),
+        needsUserAction: task.needsUserAction === true,
       };
     })
     // `map` returned a new array; Hermes has no `toSorted`.
     .sort(
       (left, right) =>
+        Number(right.needsUserAction) - Number(left.needsUserAction) ||
         BACKGROUND_WORK_KINDS[left.kind].order - BACKGROUND_WORK_KINDS[right.kind].order,
     );
   return items;
@@ -937,7 +941,7 @@ function backgroundWorkItems(tasks: readonly OrchestrationV2PendingBackgroundTas
 
 export function presentPendingBackgroundWork(
   tasks: ReadonlyArray<OrchestrationV2PendingBackgroundTask>,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): PendingBackgroundWorkPresentation | null {
   if (tasks.length === 0) return null;
   const waiting = backgroundWorkHoldsCompletion(tasks);
@@ -962,6 +966,40 @@ export function presentPendingBackgroundWork(
   return {
     title: waiting ? resolve(msg`Waiting on ${{ groups }}`) : resolve(msg`Running ${{ groups }}`),
     items,
+  };
+}
+
+/**
+ * Awaited work only the user can finish, such as unlocking a phone, apart from the thread's own
+ * background work. The thread reads as Input because of `userAction`, so it is shown on its own.
+ */
+export function splitPendingBackgroundWork(
+  tasks: ReadonlyArray<OrchestrationV2PendingBackgroundTask>,
+  resolve: M = mSource,
+) {
+  const forUser = presentPendingBackgroundWork(
+    tasks.filter((task) => task.needsUserAction === true),
+    resolve,
+  );
+  return {
+    userAction:
+      forUser === null
+        ? null
+        : {
+            ...forUser,
+            title: resolve(
+              msg`Waiting on you · ${{
+                tasks: joinWithAnd(
+                  forUser.items.map((item) => item.label),
+                  resolve,
+                ),
+              }}`,
+            ),
+          },
+    background: presentPendingBackgroundWork(
+      tasks.filter((task) => task.needsUserAction !== true),
+      resolve,
+    ),
   };
 }
 
@@ -1028,7 +1066,7 @@ function formatGoalTokens(tokens: number): string {
 export function presentProviderGoal(
   goal: OrchestrationV2ProviderGoal,
   working: boolean,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): ProviderGoalPresentation {
   const usage: Array<string> = [];
   if (goal.tokensUsed !== undefined && goal.tokensUsed > 0) {

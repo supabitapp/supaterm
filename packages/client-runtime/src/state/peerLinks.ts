@@ -25,7 +25,7 @@ import {
   createEnvironmentRpcQueryAtomFamily,
   followStreamInEnvironment,
 } from "./runtime.ts";
-import { mFallback, msg, plural, part } from "gt-i18n";
+import { mSource, msg, plural, part } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 /** The environment a client reads through, and the linked environment's thread it reads. */
@@ -294,7 +294,7 @@ export function peerLinkHealth(link: PeerLinkSummary, now: DateTime.Utc): PeerLi
 }
 
 /** How a link's health reads in settings. */
-export function peerLinkHealthText(health: PeerLinkHealth, resolve: M = mFallback): string {
+export function peerLinkHealthText(health: PeerLinkHealth, resolve: M = mSource): string {
   switch (health.kind) {
     case "expired":
       return resolve(msg("Expired. Link it again."));

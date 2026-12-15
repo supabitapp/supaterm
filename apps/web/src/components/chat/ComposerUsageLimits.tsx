@@ -11,8 +11,8 @@ import { RedactedSensitiveText } from "../settings/RedactedSensitiveText";
 import { LimitWindows, ResetCredits } from "../usage/UsageLimits";
 import { ComposerBanner } from "./ComposerBanner";
 import type { ComposerBannerStackItem } from "./ComposerBannerStack";
-import { T, useGT, useMessages, msg, plural, part } from "gt-react";
-import { m, type MessageResolver } from "../../i18n/messages";
+import { T, useGT, useMessages, msg, plural, part, mSource } from "gt-react";
+import { type MessageResolver } from "../../i18n/messages";
 
 function accountLabel(account: UsageLimitsReport["accounts"][number]): string {
   const driver = providerClients.get(account.driver)?.label ?? String(account.driver);
@@ -51,7 +51,7 @@ export function usageLimitsBannerItem(
   report: UsageLimitsReport,
   environmentId: EnvironmentId,
   onDismiss: () => void,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ComposerBannerStackItem {
   const [first] = report.accounts;
   const single = report.accounts.length === 1 && first ? first : null;
@@ -98,7 +98,7 @@ export function modelFallbackBannerItem(
     readonly onUseDefault: () => void;
     readonly onDismiss: () => void;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ComposerBannerStackItem {
   return {
     id: "fallback-model",
@@ -107,7 +107,7 @@ export function modelFallbackBannerItem(
     title: resolve(msg`Using ${{ model: fallbackModelName }}`),
     description: resetsAt
       ? resolve(
-          msg`${{ provider: defaultProviderName }} is out of usage · resets ${{ time: formatUpcomingTimestamp(resetsAt, timestampFormat) }}`,
+          msg`${{ provider: defaultProviderName }} is out of usage · resets ${{ time: formatUpcomingTimestamp(resetsAt, timestampFormat, undefined, undefined, resolve) }}`,
         )
       : resolve(msg`${{ provider: defaultProviderName }} is out of usage`),
     actions: (

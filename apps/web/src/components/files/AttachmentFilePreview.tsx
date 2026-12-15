@@ -28,7 +28,7 @@ import {
   TableIcon,
 } from "@supaterm/icons";
 
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { useEffectEvent, lazy, Suspense, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 
@@ -58,8 +58,8 @@ import {
   FileSurfaceNotice,
   selectRenderedContentOnSelectAll,
 } from "./fileSurfaceChrome";
-import { msg, useGT, T, Var, useMessages } from "gt-react";
-import { m, type MessageResolver } from "~/i18n/messages";
+import { mSource, msg, useGT, T, Var, useMessages } from "gt-react";
+import { type MessageResolver } from "~/i18n/messages";
 import { RenderedMarkdownFind } from "./RenderedMarkdownFind";
 
 const LargeTextViewer = lazy(() => import("./LargeTextViewer"));
@@ -100,7 +100,7 @@ export function ReadOnlySourcePreview(props: { name: string; text: string; wordW
 function renderedToggleLabel(
   mode: "markdown" | "mermaid" | "html" | "table",
   rendered: boolean,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   if (mode === "mermaid")
     return rendered ? resolve(msg("Show Mermaid source")) : resolve(msg("Show rendered diagram"));
@@ -142,6 +142,7 @@ export function AttachmentFilePreview(props: {
   const isLocalFile = !!props.file || isClientHost;
   const embedded = props.actionsTarget !== undefined;
   const messages = useMessages();
+  const readMessages = useEffectEvent(() => messages);
   const gt = useGT();
   const kind = props.kind ?? filePreviewKind(props);
   const documentKind = officePreviewKind(props);
@@ -167,7 +168,7 @@ export function AttachmentFilePreview(props: {
       toastManager.add({
         type: "error",
         title: gt`Could not copy file`,
-        description: error.message,
+        description: thrownErrorMessage(error, messages) ?? error.message,
       }),
   });
   // useAssetUrlRefresh keys its callback on these objects, so they must stay cached. Parents
@@ -234,7 +235,7 @@ export function AttachmentFilePreview(props: {
         setLocalUrl({ file, url: local.url });
       },
       () => {
-        if (!disposed) setError(m(msg("The attachment is unavailable.")));
+        if (!disposed) setError(readMessages()(msg("The attachment is unavailable.")));
       },
     );
     return () => {
@@ -250,13 +251,17 @@ export function AttachmentFilePreview(props: {
       .refresh()
       .then((url) => {
         if (cancelled) return;
-        if (!url) throw new Error(m(msg("Reconnect to the environment and try again.")));
+        if (!url)
+          throw new Error(readMessages()(msg("Reconnect to the environment and try again.")));
         authorizedAt.current = Date.now();
         setRemoteUrl(url);
       })
       .catch((cause: unknown) => {
         if (!cancelled)
-          setError(thrownErrorMessage(cause, m) ?? m(msg("The attachment is unavailable.")));
+          setError(
+            thrownErrorMessage(cause, readMessages()) ??
+              readMessages()(msg("The attachment is unavailable.")),
+          );
       });
     return () => {
       cancelled = true;
@@ -307,7 +312,8 @@ export function AttachmentFilePreview(props: {
       if (!file && Date.now() - authorizedAt.current > STALE_URL_MS) {
         const target = await refresh();
         if (controller.signal.aborted) return;
-        if (!target) throw new Error(m(msg("Reconnect to the environment and try again.")));
+        if (!target)
+          throw new Error(readMessages()(msg("Reconnect to the environment and try again.")));
         authorizedAt.current = Date.now();
         if (target !== url) {
           setRemoteUrl(target);
@@ -327,7 +333,10 @@ export function AttachmentFilePreview(props: {
       if (!controller.signal.aborted) setContent(result);
     })().catch((cause: unknown) => {
       if (!controller.signal.aborted)
-        setContentError(thrownErrorMessage(cause, m) ?? m(msg("Could not load this file.")));
+        setContentError(
+          thrownErrorMessage(cause, readMessages()) ??
+            readMessages()(msg("Could not load this file.")),
+        );
     });
     return () => controller.abort();
   }, [url, needsText, streamsText, revision, props.sizeBytes, props.file, refresh]);
@@ -371,7 +380,7 @@ export function AttachmentFilePreview(props: {
         toastManager.add({
           type: "error",
           title: gt`Could not save file`,
-          description: thrownErrorMessage(cause, m) ?? gt`Please try again.`,
+          description: thrownErrorMessage(cause, messages) ?? gt`Please try again.`,
         });
       }
       setSaving(false);
@@ -582,7 +591,7 @@ export function AttachmentFilePreview(props: {
                 toastManager.add({
                   type: "error",
                   title: gt`Could not copy file`,
-                  description: thrownErrorMessage(cause, m) ?? gt`Try again.`,
+                  description: thrownErrorMessage(cause, messages) ?? gt`Try again.`,
                 }),
               );
           }}

@@ -20,8 +20,8 @@ import { formatUpcomingTimestamp } from "../../timestampFormat";
 import { toastManager } from "../ui/toast";
 import type { ComposerBannerStackItem } from "./ComposerBannerStack";
 import { copyAdminRequest } from "./ThreadErrorBanner";
-import { T, msg, useGT } from "gt-react";
-import { m, type MessageResolver } from "~/i18n/messages";
+import { T, msg, useGT, mSource, useMessages } from "gt-react";
+import { type MessageResolver } from "~/i18n/messages";
 
 type RecoveryProps = {
   runId: RunId;
@@ -73,8 +73,10 @@ function limitRecoveryScheduleState(
 
 export function useUsageLimitRecoveryBannerItem(
   props: RecoveryProps | null,
-  resolve: MessageResolver = m,
+  providedResolve?: MessageResolver,
 ): ComposerBannerStackItem | null {
+  const currentMessages = useMessages();
+  const resolve = providedResolve ?? currentMessages;
   const displayAt = props === null ? null : limitRecoveryScheduleState(props).displayAt;
   const resetPassed = useDeadlinePassed(props === null ? null : parseEpochMs(props.resetAt));
   const displayPassed = useDeadlinePassed(parseEpochMs(displayAt));
@@ -84,7 +86,7 @@ export function useUsageLimitRecoveryBannerItem(
 
 function usageLimitRecoveryBannerItem(
   props: RecoveryProps,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ComposerBannerStackItem {
   const { runId, errorCode, resetAt, timestampFormat } = props;
   const { canSchedule, resumes, displayAt } = limitRecoveryScheduleState(props);
@@ -99,7 +101,9 @@ function usageLimitRecoveryBannerItem(
   ) : null;
   const resumesUpcoming = resumes && !displayPassed;
   const shownAt = resumesUpcoming ? displayAt : resetAt;
-  const formattedTime = shownAt ? formatUpcomingTimestamp(shownAt, timestampFormat) : null;
+  const formattedTime = shownAt
+    ? formatUpcomingTimestamp(shownAt, timestampFormat, undefined, undefined, resolve)
+    : null;
   const resetDescription =
     formattedTime !== null
       ? resumesUpcoming
@@ -147,6 +151,7 @@ function usageLimitRecoveryBannerItem(
 }
 
 function RecoveryActions({ runId, resetAt, recovery, snoozedUntil, onChange }: RecoveryProps) {
+  const m = useMessages();
   const gt = useGT();
   const [pending, setPending] = useState(false);
 

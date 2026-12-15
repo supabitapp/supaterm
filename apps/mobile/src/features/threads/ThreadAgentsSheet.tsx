@@ -505,7 +505,7 @@ function AgentElapsed(props: {
   );
 }
 
-function useSubagentElapsed(
+export function useSubagentElapsed(
   timing: Pick<ThreadSubagentOverviewRow, "status" | "startedAt" | "completedAt">,
   tickSeconds: boolean,
 ): string | null {

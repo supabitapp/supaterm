@@ -52,6 +52,10 @@ import type { ComposerEditorSelection } from "../../components/ComposerEditor";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { SegmentedControl } from "../../components/ui/SegmentedControl";
 import { ThemedSwitch } from "../../components/ui/ThemedSwitch";
+import {
+  SCHEDULED_TASK_SEND_MODE_COPY,
+  SCHEDULED_TASK_SEND_MODES,
+} from "@supaterm/client-runtime/scheduled-task-send-mode";
 import { buildModelOptions } from "../../lib/modelOptions";
 import { withImplicitFastModeSelection } from "../../lib/providerOptions";
 import { useProjects, useEnvironmentServerConfig } from "../../state/entities";
@@ -761,6 +765,7 @@ function TaskForm({
       threadId: draft.threadId,
       ...(draft.threadId === null && savedThreadId !== null ? { unbindThread: true } : {}),
       ...(offersThreadModes ? { threadMode: draft.threadMode } : {}),
+      ...(draft.sendMode === (draft.task?.sendMode ?? "queue") ? {} : { sendMode: draft.sendMode }),
       workspaceStrategy: scheduledTaskWorkspaceStrategy({
         mode: draft.workspace,
         baseRef: worktreeBaseRef,
@@ -947,6 +952,32 @@ function TaskForm({
             />
           ) : null}
         </SettingsSection>
+
+        {draft.threadMode === "continue" &&
+        config?.environment.capabilities.scheduledTaskSendMode === true ? (
+          <SettingsSection
+            title={gt`Thread`}
+            footer={m(SCHEDULED_TASK_SEND_MODE_COPY[draft.sendMode].description)}
+          >
+            <SelectRow
+              label={gt({ context: "how a scheduled task sends its prompt" })`Delivery`}
+              value={m(SCHEDULED_TASK_SEND_MODE_COPY[draft.sendMode].label)}
+              actions={
+                saving || dictationPending
+                  ? []
+                  : SCHEDULED_TASK_SEND_MODES.map((mode) => ({
+                      id: mode,
+                      title: m(SCHEDULED_TASK_SEND_MODE_COPY[mode].label),
+                      state: mode === draft.sendMode ? "on" : undefined,
+                    }))
+              }
+              onSelect={(id) => {
+                const mode = SCHEDULED_TASK_SEND_MODES.find((candidate) => candidate === id);
+                if (mode) setDraft((current) => ({ ...current, sendMode: mode }));
+              }}
+            />
+          </SettingsSection>
+        ) : null}
 
         <SettingsSection title={gt`Workspace`}>
           <SelectRow

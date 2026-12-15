@@ -48,9 +48,9 @@ import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import {
   codexViewedIdlePolicy,
-  CodexProviderCapabilitiesV2,
+  CodexProviderCapabilities,
   normalizeCodexThreadLoadModelSelection,
-} from "./Adapters/CodexAdapterV2.ts";
+} from "./Adapters/CodexAdapter.ts";
 import * as EffectOutbox from "./EffectOutbox.ts";
 import * as EventSink from "./EventSink.ts";
 import * as EventStore from "./EventStore.ts";
@@ -62,7 +62,7 @@ import * as ProviderEventIngestor from "./ProviderEventIngestor.ts";
 import * as ProviderInstallationGate from "../provider/ProviderInstallationGate.ts";
 import * as PortScanner from "../preview/PortScanner.ts";
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
-import { layerRealGit } from "./ProviderTurnStartService.testkit.ts";
+import { layerRealGit } from "../../testkit/ProviderTurnStartFixtures.ts";
 import * as RuntimeLayer from "./runtimeLayer.ts";
 import * as ThreadCommandExecutor from "./ThreadCommandExecutor.ts";
 import * as ThreadViewers from "./ThreadViewers.ts";
@@ -103,7 +103,7 @@ const layerGatedToolCallSweepProjectionStore = (sweeps: ToolCallSweepGate) =>
     }),
   ).pipe(Layer.provide(layerTestStores));
 
-const CodexCapabilities: OrchestrationV2ProviderCapabilities = CodexProviderCapabilitiesV2;
+const CodexCapabilities: OrchestrationV2ProviderCapabilities = CodexProviderCapabilities;
 const ExclusiveCapabilities: OrchestrationV2ProviderCapabilities = {
   ...CodexCapabilities,
   sessions: {
@@ -120,7 +120,7 @@ interface TestProviderRuntimeState {
   readonly unloadedNativeThreadIds: ReadonlyArray<string>;
   readonly eventQueues: ReadonlyMap<
     string,
-    Queue.Queue<ProviderAdapter.ProviderAdapterV2Event, Cause.Done>
+    Queue.Queue<ProviderAdapter.ProviderAdapterEvent, Cause.Done>
   >;
 }
 
@@ -143,7 +143,7 @@ const runtimePolicy = {
   runtimeMode: "full-access",
   interactionMode: "default",
   cwd: process.cwd(),
-} satisfies ProviderAdapter.ProviderAdapterV2RuntimePolicy;
+} satisfies ProviderAdapter.ProviderAdapterRuntimePolicy;
 
 function makeProviderSession(input: {
   readonly providerSessionId: ProviderSessionId;
@@ -276,7 +276,7 @@ interface TestLayerOptions {
   readonly startTurn?: Effect.Effect<void, ProviderAdapter.ProviderAdapterProtocolError>;
   readonly beforeUnload?: Effect.Effect<void>;
   readonly afterUnload?: Deferred.Deferred<void>;
-  readonly mcpApps?: ProviderAdapter.ProviderAdapterV2McpApps;
+  readonly mcpApps?: ProviderAdapter.ProviderAdapterMcpApps;
   readonly unloads?: Queue.Queue<string>;
   readonly spawnBeforeOpen?: boolean;
   readonly eventStreamsEnded?: Queue.Queue<ProviderSessionId>;
@@ -286,6 +286,7 @@ interface TestLayerOptions {
   readonly portDiscoveryLayer?: Layer.Layer<PortScanner.PortDiscovery>;
   readonly commandOutputLayer?: Layer.Layer<CommandOutputHub.CommandOutputHub>;
   readonly toolCallSweepGate?: ToolCallSweepGate;
+  readonly installationGateLayer?: Layer.Layer<ProviderInstallationGate.ProviderInstallationGate>;
 }
 
 const makeProviderAdapter = Effect.fn("ProviderSessionManagerTest.makeProviderAdapter")(function* (
@@ -303,10 +304,11 @@ const makeProviderAdapter = Effect.fn("ProviderSessionManagerTest.makeProviderAd
       ),
     ),
   );
-  return ProviderAdapter.ProviderAdapterV2.of({
+  return ProviderAdapter.ProviderAdapter.of({
     instanceId: ProviderInstanceId.make("codex"),
     driver: CODEX_DRIVER,
     viewedIdlePolicy: codexViewedIdlePolicy,
+    requiresInstallationWhileRunning: true,
     getCapabilities: () => Effect.succeed(options.capabilities ?? CodexCapabilities),
     planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" }),
     openSession: (input) =>
@@ -326,7 +328,7 @@ const makeProviderAdapter = Effect.fn("ProviderSessionManagerTest.makeProviderAd
           yield* Ref.update(options.mcpConfigs, (configs) => [...configs, mcpConfig]);
         }
         const now = yield* DateTime.now;
-        const events = yield* Queue.unbounded<ProviderAdapter.ProviderAdapterV2Event, Cause.Done>();
+        const events = yield* Queue.unbounded<ProviderAdapter.ProviderAdapterEvent, Cause.Done>();
         let session = makeProviderSession({
           providerSessionId: input.providerSessionId,
           now,
@@ -430,7 +432,7 @@ const makeProviderAdapter = Effect.fn("ProviderSessionManagerTest.makeProviderAd
           readThreadSnapshot: () => unimplemented("readThreadSnapshot unused in test"),
           rollbackThread: () => unimplemented("rollbackThread unused in test"),
           forkThread: () => unimplemented("forkThread unused in test"),
-        } satisfies ProviderAdapter.ProviderAdapterV2SessionRuntime;
+        } satisfies ProviderAdapter.ProviderAdapterSessionRuntime;
       }),
   });
 });
@@ -500,7 +502,7 @@ function layerTest(input: TestLayerOptions) {
           layerProviderEventIngestorTest,
           layerTestMcpRegistry,
           layerTestStores,
-          ProviderInstallationGate.layer,
+          input.installationGateLayer ?? ProviderInstallationGate.layer,
           ThreadCommandExecutor.layer,
           ...(input.serverSettingsLayer === undefined ? [] : [input.serverSettingsLayer]),
           layerTestProjectService,
@@ -771,6 +773,135 @@ it.effect("ProviderSessionManagerV2 closes every live session for a provider ins
       ),
     );
   }),
+);
+
+it.effect("an update waits for a busy shared runtime to close before replacing its tools", () =>
+  Effect.gen(function* () {
+    const state = yield* Ref.make(emptyState);
+    const backgroundWork = yield* Ref.make(false);
+    const gate = yield* ProviderInstallationGate.ProviderInstallationGate;
+    yield* Effect.gen(function* () {
+      const eventSink = yield* EventSink.EventSinkV2;
+      const idAllocator = yield* IdAllocator.IdAllocatorV2;
+      const manager = yield* ProviderSessionManager.ProviderSessionManagerV2;
+      const now = yield* DateTime.now;
+      const threadId = ThreadId.make("thread-provider-update");
+      const providerSessionId = idAllocator.derive.providerSession({
+        providerInstanceId: modelSelection.instanceId,
+      });
+      yield* eventSink.write({
+        events: [yield* makeThreadCreatedEvent({ idAllocator, threadId, now })],
+      });
+      const input = { threadId, providerSessionId, modelSelection, runtimePolicy };
+      const runtime = yield* manager.open(input);
+      const providerThread = makeProviderThread({ idAllocator, threadId, providerSessionId, now });
+      yield* runtime.resumeThread({ providerThread });
+      const updated = yield* Deferred.make<number>();
+      const update = yield* manager.holdForTurnStart(
+        {
+          providerSessionId,
+          providerThreadId: providerThread.id,
+          runOrdinal: 1,
+        },
+        Effect.gen(function* () {
+          const fiber = yield* gate
+            .update(
+              [modelSelection.instanceId],
+              Effect.gen(function* () {
+                yield* Deferred.succeed(updated, (yield* Ref.get(state)).closeCount);
+              }),
+            )
+            .pipe(Effect.forkScoped({ startImmediately: true }));
+          assert.isFalse(yield* Deferred.isDone(updated));
+          assert.isTrue(yield* manager.isLive(providerSessionId));
+          return fiber;
+        }),
+      );
+      yield* Fiber.join(update);
+      assert.equal(yield* Deferred.await(updated), 1);
+      const replacement = yield* manager.open(input);
+      assert.notStrictEqual(replacement, runtime);
+      yield* replacement.resumeThread({ providerThread });
+      assert.equal((yield* Ref.get(state)).resumeCount, 2);
+      assert.equal((yield* Ref.get(state)).openCount, 2);
+
+      // A timer that found background work must still wake for a later update.
+      yield* Ref.set(backgroundWork, true);
+      yield* TestClock.adjust("1 minute");
+      assert.isTrue(yield* manager.isLive(providerSessionId));
+      yield* Ref.set(backgroundWork, false);
+      yield* gate.update([modelSelection.instanceId], Effect.void);
+      assert.equal((yield* Ref.get(state)).closeCount, 2);
+    }).pipe(
+      Effect.provide(
+        layerTest({
+          state,
+          idleTimeoutMs: 60_000,
+          hasPendingBackgroundWork: Ref.get(backgroundWork),
+          installationGateLayer: Layer.succeed(
+            ProviderInstallationGate.ProviderInstallationGate,
+            gate,
+          ),
+        }),
+      ),
+    );
+  }).pipe(Effect.provide(ProviderInstallationGate.layer)),
+);
+
+it.effect(
+  "an update waiting on background work closes a viewed runtime at the next idle check",
+  () =>
+    Effect.gen(function* () {
+      const state = yield* Ref.make(emptyState);
+      const backgroundWork = yield* Ref.make(true);
+      const gate = yield* ProviderInstallationGate.ProviderInstallationGate;
+      yield* Effect.gen(function* () {
+        const eventSink = yield* EventSink.EventSinkV2;
+        const idAllocator = yield* IdAllocator.IdAllocatorV2;
+        const manager = yield* ProviderSessionManager.ProviderSessionManagerV2;
+        const now = yield* DateTime.now;
+        const threadId = ThreadId.make("thread-update-after-background-work");
+        const providerSessionId = idAllocator.derive.providerSession({
+          providerInstanceId: modelSelection.instanceId,
+        });
+        yield* eventSink.write({
+          events: [yield* makeThreadCreatedEvent({ idAllocator, threadId, now })],
+        });
+        const runtime = yield* manager.open({
+          threadId,
+          providerSessionId,
+          modelSelection,
+          runtimePolicy,
+        });
+        yield* (yield* ThreadViewers.ThreadViewers).view(threadId);
+        yield* runtime.resumeThread({
+          providerThread: makeProviderThread({ idAllocator, threadId, providerSessionId, now }),
+        });
+        const updated = yield* Deferred.make<void>();
+        yield* gate
+          .update([modelSelection.instanceId], Deferred.succeed(updated, undefined))
+          .pipe(Effect.forkScoped({ startImmediately: true }));
+        yield* TestClock.adjust("1 second");
+        assert.isTrue(yield* manager.isLive(providerSessionId));
+
+        // Work that ends without a provider event leaves the next idle check to notice.
+        yield* Ref.set(backgroundWork, false);
+        yield* TestClock.adjust("2 minutes");
+        assert.isFalse(yield* manager.isLive(providerSessionId));
+        assert.isTrue(yield* Deferred.isDone(updated));
+      }).pipe(
+        Effect.provide(
+          layerTest({
+            state,
+            hasPendingBackgroundWork: Ref.get(backgroundWork),
+            installationGateLayer: Layer.succeed(
+              ProviderInstallationGate.ProviderInstallationGate,
+              gate,
+            ),
+          }),
+        ),
+      );
+    }).pipe(Effect.provide(ProviderInstallationGate.layer)),
 );
 
 it.effect("ProviderSessionManagerV2 releases sessions when their provider instance retires", () =>
@@ -1790,7 +1921,7 @@ it.effect.each([
           name: string;
           providerThread: OrchestrationV2ProviderThread;
           selection: ModelSelection;
-          policy: ProviderAdapter.ProviderAdapterV2RuntimePolicy;
+          policy: ProviderAdapter.ProviderAdapterRuntimePolicy;
         }>;
         for (const { name, providerThread, selection, policy } of reloadCases) {
           const before = (yield* Ref.get(state)).resumeCount;
@@ -1899,7 +2030,7 @@ function runIdleThreadUnloadScenario(
     readonly manager: ProviderSessionManager.ProviderSessionManagerV2Shape;
     readonly providerSessionId: ProviderSessionId;
     readonly threadA: ThreadId;
-    readonly runtime: ProviderAdapter.ProviderAdapterV2SessionRuntime;
+    readonly runtime: ProviderAdapter.ProviderAdapterSessionRuntime;
     readonly providerThreadOf: (threadId: ThreadId) => OrchestrationV2ProviderThread;
 
     readonly startTurn: (threadId: ThreadId, ordinal: number) => Effect.Effect<void>;
@@ -1912,7 +2043,7 @@ function runIdleThreadUnloadScenario(
     readonly beforeUnload?: Effect.Effect<void>;
     readonly startTurn?: Effect.Effect<void>;
     readonly afterUnload?: Deferred.Deferred<void>;
-    readonly mcpApps?: ProviderAdapter.ProviderAdapterV2McpApps;
+    readonly mcpApps?: ProviderAdapter.ProviderAdapterMcpApps;
   } = {},
 ) {
   return Effect.gen(function* () {
@@ -2044,12 +2175,12 @@ function runIdleThreadUnloadScenario(
 
 const mcpAppMethods = {
   listTools: (
-    apps: ProviderAdapter.ProviderAdapterV2McpApps,
+    apps: ProviderAdapter.ProviderAdapterMcpApps,
     providerThread: OrchestrationV2ProviderThread,
     threadId: ThreadId,
   ) => apps.listTools({ providerThread, threadId, server: "app" }).pipe(Effect.asVoid),
   callTool: (
-    apps: ProviderAdapter.ProviderAdapterV2McpApps,
+    apps: ProviderAdapter.ProviderAdapterMcpApps,
     providerThread: OrchestrationV2ProviderThread,
     threadId: ThreadId,
   ) =>
@@ -2057,7 +2188,7 @@ const mcpAppMethods = {
       .callTool({ providerThread, threadId, server: "app", tool: "refresh", arguments: {} })
       .pipe(Effect.asVoid),
   readResource: (
-    apps: ProviderAdapter.ProviderAdapterV2McpApps,
+    apps: ProviderAdapter.ProviderAdapterMcpApps,
     providerThread: OrchestrationV2ProviderThread,
     threadId: ThreadId,
   ) =>
@@ -2066,7 +2197,7 @@ const mcpAppMethods = {
       .pipe(Effect.asVoid),
 };
 
-const mcpAppRuntime: ProviderAdapter.ProviderAdapterV2McpApps = {
+const mcpAppRuntime: ProviderAdapter.ProviderAdapterMcpApps = {
   listTools: () => Effect.succeed([{ name: "refresh", inputSchema: { type: "object" } }]),
   callTool: () => Effect.succeed({ content: [] }),
   readResource: () => Effect.succeed({ contents: [] }),

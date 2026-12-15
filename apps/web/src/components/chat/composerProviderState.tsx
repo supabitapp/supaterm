@@ -1,3 +1,4 @@
+import { type M, mSource } from "gt-react";
 import {
   type ModelCapabilities,
   type ModelSelection,
@@ -154,17 +155,20 @@ export function getComposerSpeedToggleChange(input: {
  * `cursor` is an expanded caret in `prompt`; the result's `cursor` keeps it on
  * the same character when stepping strips a typed Ultrathink prefix.
  */
-export function getComposerReasoningStep(input: {
-  provider: ProviderDriverKind;
-  instanceId: ProviderInstanceId;
-  model: string;
-  models: ReadonlyArray<ServerProviderModel>;
-  modelOptions: ReadonlyArray<ProviderOptionSelection> | null | undefined;
-  reportedModelSelection?: ModelSelection | null | undefined;
-  prompt: string;
-  cursor: number;
-  direction: 1 | -1;
-}): {
+export function getComposerReasoningStep(
+  input: {
+    provider: ProviderDriverKind;
+    instanceId: ProviderInstanceId;
+    model: string;
+    models: ReadonlyArray<ServerProviderModel>;
+    modelOptions: ReadonlyArray<ProviderOptionSelection> | null | undefined;
+    reportedModelSelection?: ModelSelection | null | undefined;
+    prompt: string;
+    cursor: number;
+    direction: 1 | -1;
+  },
+  m: M = mSource,
+): {
   prompt: string;
   cursor: number;
   modelOptions: ReadonlyArray<ProviderOptionSelection>;
@@ -176,16 +180,19 @@ export function getComposerReasoningStep(input: {
     input.provider,
     input.modelOptions,
   );
-  const step = getReasoningTraitStep({
-    provider: input.provider,
-    instanceId: input.instanceId,
-    model: input.model,
-    models: input.models,
-    modelOptions: selections,
-    reportedModelSelection: input.reportedModelSelection,
-    prompt,
-    direction: input.direction,
-  });
+  const step = getReasoningTraitStep(
+    {
+      provider: input.provider,
+      instanceId: input.instanceId,
+      model: input.model,
+      models: input.models,
+      modelOptions: selections,
+      reportedModelSelection: input.reportedModelSelection,
+      prompt,
+      direction: input.direction,
+    },
+    m,
+  );
   if (!step) return null;
   return {
     prompt: step.prompt,

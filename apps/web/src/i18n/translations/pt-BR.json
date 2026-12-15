@@ -52,16 +52,20 @@
     " não permite comandos de layout de worktree de projetos."
   ],
   "8c98e3bc48894bde": ["A política de ", ["organization"], " não permite ambientes vinculados."],
-  "b24be965174bad03": [
-    "Preparar o contexto enquanto o agente trabalha com ",
+  "bba87ea73752fb03": [
+    "Prepara o contexto enquanto o agente trabalha com ",
     ["codex"],
     ", ",
     ["claude"],
-    " ou ",
+    ", ",
     ["pi"],
-    ". ",
+    " ou ",
+    ["openCode"],
+    ". O ",
     ["codex"],
-    " requer compactação remota v2 e aplica as mudanças no próximo turno."
+    " requer a compactação remota v2 e aplica as alterações no próximo turno. O ",
+    ["openCode"],
+    " requer a versão 2.3.1 ou mais recente e aplica as alterações na próxima vez que o Supaterm iniciar o servidor dele."
   ],
   "d7bdf02787f3c1b2": ["A política da sua organização não permite o provedor ", ["label"], "."],
   "d97bd583d69dc5a9": [
@@ -1253,6 +1257,26 @@
       }
     ]
   ],
+  "1734907a6ffda503": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Pesquisou ferramentas do Supaterm ", ["count"], " vez"],
+        "other": ["Pesquisou ferramentas do Supaterm ", ["count"], " vezes"]
+      }
+    ]
+  ],
+  "db612cfe903088f7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tentou pesquisar ferramentas do Supaterm ", ["count"], " vez"],
+        "other": ["Tentou pesquisar ferramentas do Supaterm ", ["count"], " vezes"]
+      }
+    ]
+  ],
   "8c1d2bab52241228": [
     [
       "count",
@@ -1610,6 +1634,66 @@
       {
         "one": ["Tentou definir o tema ", ["count"], " vez"],
         "other": ["Tentou definir o tema ", ["count"], " vezes"]
+      }
+    ]
+  ],
+  "aef5df95b3f3c660": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Verificou os servidores MCP ", ["count"], " vez"],
+        "other": ["Verificou os servidores MCP ", ["count"], " vezes"]
+      }
+    ]
+  ],
+  "888e374f90f72c5c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tentou verificar os servidores MCP ", ["count"], " vez"],
+        "other": ["Tentou verificar os servidores MCP ", ["count"], " vezes"]
+      }
+    ]
+  ],
+  "e9b9f9db57cc859f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Configurou ", ["count"], " servidor MCP"],
+        "other": ["Configurou ", ["count"], " servidores MCP"]
+      }
+    ]
+  ],
+  "f80b4b6d124f8863": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tentou configurar ", ["count"], " servidor MCP"],
+        "other": ["Tentou configurar ", ["count"], " servidores MCP"]
+      }
+    ]
+  ],
+  "b4bd920198f2446f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Removeu ", ["count"], " servidor MCP"],
+        "other": ["Removeu ", ["count"], " servidores MCP"]
+      }
+    ]
+  ],
+  "b9a1b086b2f18ed6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tentou remover ", ["count"], " servidor MCP"],
+        "other": ["Tentou remover ", ["count"], " servidores MCP"]
       }
     ]
   ],
@@ -2719,6 +2803,7 @@
   "0c2ec130fcde3ee4": [["host"], " enviou uma configuração de servidor incompatível."],
   "e64a058cde21bcdc": "Atualize o cliente e o servidor para versões compatíveis.",
   "b0869ddd3f0cf8c2": "Esta conexão não consegue ler arquivos do host. Pareie novamente com um novo link para vê-lo.",
+  "2682ac8c9cb59733": "Falha no upload. Toque para tentar novamente.",
   "e8e07f50232cd188": "0 bytes",
   "355422b3b11276a5": [["size"], " KB"],
   "afdd4f7405c2b82b": [["size"], " MB"],
@@ -5028,6 +5113,48 @@
       }
     ]
   ],
+  "51963f5d0bd9ccdf": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Listou os servidores MCP",
+        "declined": "Listagem de servidores MCP recusada",
+        "failed": "Não foi possível listar os servidores MCP",
+        "inProgress": "Listando servidores MCP",
+        "other": "Listando servidores MCP",
+        "stopped": "Listagem de servidores MCP interrompida"
+      }
+    ]
+  ],
+  "e6cda34a73899236": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Configurou um servidor MCP",
+        "declined": "Configuração de servidor MCP recusada",
+        "failed": "Não foi possível configurar um servidor MCP",
+        "inProgress": "Configurando um servidor MCP",
+        "other": "Configurando um servidor MCP",
+        "stopped": "Configuração de servidor MCP interrompida"
+      }
+    ]
+  ],
+  "5ab61492f25b40ff": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Removeu um servidor MCP",
+        "declined": "Remoção de servidor MCP recusada",
+        "failed": "Não foi possível remover um servidor MCP",
+        "inProgress": "Removendo um servidor MCP",
+        "other": "Removendo um servidor MCP",
+        "stopped": "Remoção de servidor MCP interrompida"
+      }
+    ]
+  ],
   "18b653ce619754d2": [
     [
       "status",
@@ -5207,6 +5334,20 @@
         "inProgress": "Enviando uma mensagem",
         "other": "Enviando uma mensagem",
         "stopped": "Parou de enviar uma mensagem"
+      }
+    ]
+  ],
+  "f54e05150600e1b3": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Ferramentas do Supaterm pesquisadas",
+        "declined": "Pesquisa de ferramentas do Supaterm recusada",
+        "failed": "Falha ao pesquisar ferramentas do Supaterm",
+        "inProgress": "Pesquisando ferramentas do Supaterm",
+        "other": "Pesquisando ferramentas do Supaterm",
+        "stopped": "Pesquisa de ferramentas do Supaterm interrompida"
       }
     ]
   ],
@@ -5558,6 +5699,18 @@
   "e692e031f82cd6d3": "Editor",
   "9cabf6351248fa9d": "Abrir no editor",
   "e24e37b097fc521a": ["Abrir no ", ["editor"]],
+  "5649bccf3f4872ad": [
+    "Não é possível abrir ",
+    ["targetPath"],
+    " porque nenhum ambiente está selecionado."
+  ],
+  "1182b54562fdf722": [
+    "Nenhum editor disponível pode abrir ",
+    ["targetPath"],
+    " no ambiente ",
+    ["environmentId"],
+    "."
+  ],
   "43b5e7f50eda6595": "Esta conexão não pode abrir um editor neste ambiente.",
   "0e573160f73e19bc": "O arquivo não está disponível.",
   "6d55f7af5d5b5d2c": "Abrir",
@@ -7307,7 +7460,6 @@
   "1f5e04895bb5ed00": ["Thread, ", ["title"]],
   "109d9b2e249f0b3b": "Não foi possível atualizar algumas threads",
   "69b4919df47f81df": "Verifique a conexão e tente novamente.",
-  "e383e5fef833243b": "Renomear grupo",
   "016a8894ec3445da": "Desagrupar threads",
   "3f6d72fd4277b411": "Adicionar ao grupo",
   "1d712cbfb1c36bc6": "Nome do grupo",
@@ -8287,9 +8439,7 @@
     ["environments"],
     "."
   ],
-  "917a4fde1c0f4874": "Atualize os servidores mais antigos para salvar esta configuração.",
   "80d6f348b2263cd0": "Configuração salva em alguns ambientes",
-  "e75521c17d51ef09": ["Salvo em ", ["environments"], "."],
   "5ddd22b70b76ed3e": "Abrir no painel lateral",
   "21eea487049664c8": "Abrir na visualização principal",
   "8d739f39efade9eb": ["Não foi possível copiar. Digite ", ["command"], "."],
@@ -8307,6 +8457,7 @@
   "73a5d7d37a9886ae": "Ações de thread indisponíveis",
   "26510fdbb3f18bcb": "Esta thread ainda não foi carregada.",
   "bc7f37aa902e403d": "Não é possível arquivar enquanto o provedor está ativo.",
+  "57496b93966ad0f7": "Esta thread está aguardando você. Responda à solicitação pendente antes de adiá-la.",
   "705d2c620bd5c963": "Thread excluída, mas a navegação falhou",
   "e7948a6f2bea1555": "Falha ao desfazer o arquivamento",
   "99a1e8b0fadf39c2": "Esta é a única thread vinculada a este worktree:",
@@ -9056,6 +9207,8 @@
   "4ece402ab42212cd": [["seconds"], "s"],
   "8e4c1631604e90ae": [["minutes"], "min ", ["seconds"], "s"],
   "bd43ef78050fc7b2": [["hours"], "h ", ["minutes"], "min"],
+  "d982aa7a55f924d6": [["minutes"], " min"],
+  "288031dec53431e0": [["hours"], "h"],
   "f1a84eb2e1519fa6": [
     [
       "count",
@@ -9762,8 +9915,6 @@
   "fe3b3460786d3529": "Subagente de",
   "06eaa31e4413f4f0": "Abrir a thread principal",
   "c84f5b4158584d97": "Tentar carregar a atividade anterior novamente",
-  "d4f75b155683fe16": "Carregando turnos ignorados…",
-  "d97ed11658559960": "Carregar turnos ignorados",
   "c8b554791f39f200": [["title"], " ", ["before"], " → ", ["after"], " tokens"],
   "be8f34b3eb795bd9": "Não foi possível carregar o trabalho. Clique para tentar novamente.",
   "af6bc7ae73374c91": "Carregando o histórico de trabalho",
@@ -10920,6 +11071,7 @@
   "8a30892cbcdde512": "Fork da conversa",
   "d62145682f19ece0": "Abrir a conversa de origem",
   "576dfa37e05731fb": "Abrir fork",
+  "f1026d907399cab9": "Abrir subagente",
   "1e18736c5a0b0c8f": ["em ", ["environment"]],
   "173bb3a942561a0e": "Nova sessão",
   "e068ab7312d3a55a": "Transferência de contexto pendente",
@@ -12210,6 +12362,7 @@
   "924699a1eb7a361b": "A decodificação de imagens não está disponível.",
   "6040bfe66c32b5d2": "Falha na consulta ao workspace.",
   "ba30c99f384b47e2": ["'", ["path"], "' não existe."],
+  "889dc706634b035f": "Não foi possível carregar a pasta.",
   "5b1c5de444b1e917": "Não foi possível baixar o arquivo",
   "bbb158c9f8808458": "Não foi possível publicar o comentário",
   "c0a2d58ea50122a3": "O rastreador recusou.",
@@ -17646,7 +17799,6 @@
   "0cd1d572e8d4d0de": "Argumentos de CLI adicionais passados ao pi --mode rpc no início da sessão.",
   "5de5b5e2925cbf52": "Restrito a um repositório, projeto ou workspace. Crie-o nas configurações do Bitbucket desse item.",
   "9e5b039959e38eb3": "Com um token de API em vez de um token de acesso.",
-  "cdeb60d92a16086a": "Acessa todos os repositórios que sua conta Atlassian acessa. Dê a ele acesso de leitura e gravação a repositórios e pull requests, além de read:user:bitbucket e read:workspace:bitbucket.",
   "733db4a56e82c7a4": "Um token do git.cafe, usado antes de CAFE_TOKEN e do cafe login, para que o GitCafe funcione sem login na CLI.",
   "cac6fd72a138de86": "ex.: --chrome",
   "517b443f80c8d58e": "ex.: 300000",
@@ -19917,16 +20069,6 @@
   "e2d530b6975f1016": "Dispensar aviso de atualização do provedor",
   "3cef7762c22f5fb1": "Dispensar até o status do provedor mudar",
   "4b53176b7af3d87a": "Adiar thread",
-  "079c938b15263152": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["shown"], " thread com pull request"],
-        "other": [["shown"], " threads com pull request"]
-      }
-    ]
-  ],
   "0d3c18666db35887": ["Ações do grupo ", ["name"]],
   "9440a93941cd8f94": "Configurando",
   "9d97a7f9e1151ede": "Meta",
@@ -19945,7 +20087,6 @@
   "86ac9a47764eba17": "Marcar grupo como Concluído",
   "1a6b9a352e22522d": "Reativar grupo",
   "4f6d4b853f5e7adc": "Adiar grupo",
-  "9061c9db0c7c9863": "Renomear grupo",
   "67f766e89d72d0c8": "Desagrupar threads",
   "0470729a34dd357e": [
     "Usando ",
@@ -19976,7 +20117,7 @@
   "4cd18eebb932b9fe": "Conectando",
   "915c92ecde05b381": "Pendente",
   "5d951bbad16901a1": "Fixadas",
-  "4eee0e126aaba815": "Dispensar notificação de despertar",
+  "4eee0e126aaba815": "Dismiss Woke notification",
   "2e39e8c8279662d7": "Despertar thread agora",
   "c44f94c59e5d5430": [
     [
@@ -20025,7 +20166,7 @@
   "5c3e33c17a1c7cf2": "Despertar",
   "f8fec76a8dea38d4": "Rascunho não enviado",
   "4fca00950ff1db87": "Regenerando título",
-  "6bf3499c98fc67f2": "Despertou",
+  "6bf3499c98fc67f2": "Woke",
   "4851fe12e61ec84b": "Dispensar notificação de despertar",
   "9d14318bef18c909": [
     [
@@ -20789,6 +20930,13 @@
   "31d67745f32ff01e": "7 dias",
   "034099202926ab1d": "30 dias",
   "c641e18bae73f231": "90 dias",
+  "7196a691b6f6f9c1": [
+    "A solicitação ao ambiente principal falhou durante ",
+    ["operation"],
+    " (HTTP ",
+    ["status"],
+    ")."
+  ],
   "080ef65b235039f8": "Token de pareamento inválido. Verifique o token e tente novamente.",
   "eeb1387135b7fac1": "Tempo esgotado aguardando a sessão autenticada após a inicialização.",
   "aee0d3fc14ca731a": "Informe um token de pareamento para continuar.",
@@ -21148,5 +21296,41 @@
   "fb66d39aaa1fec32": ["Abrir chat paralelo ", ["title"], ", precisa de aprovação"],
   "3ed6c4abd72e6b31": ["Abrir chat paralelo ", ["title"], ", precisa de resposta"],
   "33b3a991b631fde5": ["Abrir chat paralelo ", ["title"]],
-  "0393de22f4c75ab3": "Chats paralelos"
+  "0393de22f4c75ab3": "Chats paralelos",
+  "2b33fbdee40824e8": "Precisa de você",
+  "94d9357656f20c22": ["Aguardando você · ", ["tasks"]],
+  "b1ce6149856a7fd3": "Aguardando você",
+  "9ac86d9a92dfda2c": "atual",
+  "bbfee7d6375fc94b": [["position"], " de ", ["count"]],
+  "f52752fa2ecef485": "Atual",
+  "1def7da6605df6de": "Threads recentes",
+  "8e36744e6d4d7f62": "Solte para abrir",
+  "a18ad75272919742": "Threads recentes: próxima",
+  "ce5ca2a15e248983": "Threads recentes: anterior",
+  "ce10c93218c1a0df": "Tinge um grupo de threads e suas threads com a cor do ícone do grupo.",
+  "76d55f86413808ad": "Fundo com a cor do grupo",
+  "0fe6e693462795bc": "beta grupo threads tom cor fundo destaque barra lateral tint colour background",
+  "6a1b4100eb1d93cb": "Acessa todos os repositórios que sua conta Atlassian acessa.",
+  "f747f15315fb3022": "Criar um token de API",
+  "43ce31475247915b": "Atualizar CLIs de provedores automaticamente",
+  "f1dda22dd1fee9bf": "Instale CLIs de provedores mais recentes quando nenhum agente estiver trabalhando. Requer verificações de atualização de provedores; CLIs fixadas ou instaladas manualmente não são alteradas.",
+  "cb6e80b32c4159b4": "Enfileirar",
+  "a49146194dd37d55": "Espera o turno atual terminar e então inicia um novo turno.",
+  "db00c929f2ff47c0": "Direcionar ou iniciar",
+  "8f978068b714399f": "Direciona o turno atual quando ele pode receber novas instruções. Caso contrário, funciona como “Enfileirar”, que inicia um novo turno quando a thread está ociosa.",
+  "7434809c62781474": "Na fila",
+  "bbf04c5214fca9bb": "Entrega",
+  "5ca008b1629ffacb": ["Pull requests: ", ["count"]],
+  "280f5129804c69ed": [["label"], " (opcional)"],
+  "025dcc42eb22e58a": "Abrir conversas na sua última mensagem",
+  "3b2d9ef9d4799c03": "Abrir conversas",
+  "a4b4399b75cd2179": "Mostra sua última mensagem no topo com a resposta abaixo, em vez de pular para o fim.",
+  "f1918ac683d3a7d7": "abertura das conversas na sua última mensagem",
+  "e49e4b1059a2797c": "rolagem posição âncora pular baixo fim última mensagem resposta início ler",
+  "f2e105ed82b1ed6f": "Carregando itens ignorados…",
+  "6b499328e2821246": "Carregar itens ignorados",
+  "8e13d7c081a05ceb": "Editar grupo",
+  "4ee6b4e9f9d6e111": "Altere o nome, o ícone e a cor do grupo.",
+  "6e2bc642c17e5d14": "Remover ícone",
+  "69d1141bccec3edb": "Editar grupo"
 }

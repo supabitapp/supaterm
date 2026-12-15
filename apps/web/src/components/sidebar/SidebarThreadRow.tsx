@@ -14,6 +14,7 @@ import { asLaunchingThread } from "@supaterm/client-runtime/state/thread-inbox";
 import { ThreadHoverCard, ThreadHoverCardTrigger } from "../ThreadHoverCard";
 import { discardComposerDraft } from "../../lib/discardComposerDraft";
 import { contextMenuSourceOf } from "../../contextMenuSource";
+import { projectIconTintClassName } from "../../projectIconColors";
 import { resolveThreadCurrentPullRequestLink } from "@supaterm/client-runtime/thread-pull-requests";
 import { formatModelSlugName, getProviderOptionDescriptors } from "@supaterm/shared/model";
 import { formatModelSelectionEffort } from "@supaterm/client-runtime/state/thread-execution";
@@ -45,6 +46,7 @@ import {
   type ContextMenuSource,
   type EnvironmentId,
   type EnvironmentMachineKind,
+  type ProjectIconColor,
   type ScopedThreadRef,
 } from "@supaterm/contracts";
 import {
@@ -66,6 +68,7 @@ import {
   TerminalIcon,
   TimerIcon,
   UndoIcon,
+  UserIcon,
   XIcon,
   ZapIcon,
 } from "@supaterm/icons";
@@ -109,7 +112,8 @@ import {
   type SidebarDropVerb,
   type SidebarSection,
   type SidebarSweepAction,
-  type SidebarV2TopStatusKind,
+  type SidebarThreadStatus,
+  type SidebarTopStatusKind,
   resolveSidebarRowStatus,
   resolveSidebarV2DurationStartedAt,
   resolveSidebarV2TopStatus,
@@ -289,7 +293,7 @@ function terminalProcessLabel(count: number, resolve: MessageResolver): string {
   );
 }
 
-function SidebarProviderStack(props: {
+export function SidebarProviderStack(props: {
   thread: SidebarThreadSummary;
   providerEntryByInstanceId: ReadonlyMap<string, SidebarProviderEntry>;
 }) {
@@ -662,6 +666,7 @@ const dropVerbBadge: Record<SidebarDropVerb, ReactNode> = {
 const TOP_STATUS_ICONS = {
   working: CircleDashedIcon,
   input: MessageCircleQuestionIcon,
+  action: UserIcon,
   approval: ShieldAlertIcon,
   failed: CircleAlertIcon,
   done: CircleCheckIcon,
@@ -670,7 +675,14 @@ const TOP_STATUS_ICONS = {
 
 export function TopStatusIcon(props: { icon: keyof typeof TOP_STATUS_ICONS; className: string }) {
   const Icon = TOP_STATUS_ICONS[props.icon];
-  return <Icon aria-hidden className={cn("shrink-0", props.className)} />;
+  // Icons center on the line box; Inter's caps sit half a pixel above its middle.
+  return (
+    <Icon
+      aria-hidden
+      weight={props.icon === "working" ? "regular" : "fill"}
+      className={cn("shrink-0 -translate-y-[0.5px]", props.className)}
+    />
+  );
 }
 
 // Status hues follow the system-wide convention set by sidebar v1 and the
@@ -679,7 +691,7 @@ export function TopStatusIcon(props: { icon: keyof typeof TOP_STATUS_ICONS; clas
 export function resolveThreadStatusPresentation(
   gt: ReturnType<typeof useGT>,
   input: {
-    readonly kind: SidebarV2TopStatusKind | null;
+    readonly kind: SidebarTopStatusKind | null;
     readonly preparing: boolean;
     readonly goal: boolean;
   },
@@ -712,31 +724,106 @@ export function resolveThreadStatusPresentation(
               icon: "input" as const,
               className: "text-indigo-600 dark:text-indigo-300",
             }
-          : input.kind === "limited"
+          : input.kind === "action"
             ? {
-                label: gt({ context: "thread status: usage limited" })`Limited`,
-                icon: "failed" as const,
-                className: "text-warning-foreground",
+                label: gt({
+                  context:
+                    "thread status: the agent waits until the user does something outside the thread",
+                })`Needs you`,
+                icon: "action" as const,
+                className: "text-indigo-600 dark:text-indigo-300",
               }
-            : input.kind === "failed"
+            : input.kind === "limited"
               ? {
-                  label: gt({ context: "thread status" })`Failed`,
+                  label: gt({ context: "thread status: usage limited" })`Limited`,
                   icon: "failed" as const,
-                  className: "text-error-foreground",
+                  className: "text-warning-foreground",
                 }
-              : input.kind === "woke"
+              : input.kind === "failed"
                 ? {
-                    label: gt({ context: "thread status: woke from snooze" })`Woke`,
-                    icon: "woke" as const,
-                    className: "text-warning-foreground",
+                    label: gt({ context: "thread status" })`Failed`,
+                    icon: "failed" as const,
+                    className: "text-error-foreground",
                   }
-                : input.kind === "ready"
+                : input.kind === "woke"
                   ? {
-                      label: gt({ context: "thread status" })`Ready`,
-                      icon: "done" as const,
-                      className: "text-success-foreground",
+                      label: gt({ context: "thread status: woke from snooze" })`Woke`,
+                      icon: "woke" as const,
+                      className: "text-info-foreground",
                     }
-                  : null;
+                  : input.kind === "ready"
+                    ? {
+                        label: gt({ context: "thread status" })`Ready`,
+                        icon: "done" as const,
+                        className: "text-success-foreground",
+                      }
+                    : null;
+}
+
+/** Resolves a thread row's status and top-right badge; null `topStatus` leaves the slot to time. */
+export function resolveSidebarThreadStatus(
+  thread: SidebarThreadSummary,
+  lastVisitedAt: string | undefined,
+  wokeAt: string | null,
+  gt: ReturnType<typeof useGT>,
+) {
+  // Never-visited threads count as read so historical threads do not light up
+  // as unread on first load.
+  const isUnread = hasUnseenCompletion({ ...thread, lastVisitedAt });
+  const status = resolveSidebarRowStatus({ ...thread, lastVisitedAt });
+  // A woken thread keeps its static sort position, so the pill carries the signal and clears only
+  // when the user re-engages; timer wakes survive a mere visit. An unparseable visit timestamp
+  // counts as never-visited, so corrupt local data cannot eat the wake signal.
+  const lastVisitedDate = lastVisitedAt === undefined ? null : parseTimestampDate(lastVisitedAt);
+  const wokeAtDate = wokeAt === null ? null : parseTimestampDate(wokeAt);
+  const isWoke =
+    wokeAtDate !== null &&
+    (lastVisitedDate === null || lastVisitedDate < wokeAtDate) &&
+    thread.doneOverride !== "done";
+  const topStatusKind = resolveSidebarV2TopStatus({ status, isUnread, isWoke });
+  const connectionLabel =
+    topStatusKind === "connecting"
+      ? gt({ context: "thread status: environment reconnecting" })`Connecting`
+      : topStatusKind === "reconnecting"
+        ? gt`Reconnecting`
+        : topStatusKind === "offline"
+          ? gt`Offline`
+          : null;
+  const topStatus =
+    connectionLabel !== null
+      ? {
+          label: connectionLabel,
+          icon: null,
+          className: "text-secondary-label",
+        }
+      : resolveThreadStatusPresentation(gt, {
+          kind: topStatusKind,
+          preparing: status === "preparing",
+          goal: thread.goal?.status === "active",
+        });
+  return { status, topStatus, connectionLabel, isWoke, isUnread };
+}
+
+export function ThreadTopStatusLabel(props: {
+  topStatus: NonNullable<ReturnType<typeof resolveSidebarThreadStatus>["topStatus"]>;
+  status: SidebarThreadStatus;
+  thread: SidebarThreadSummary;
+}) {
+  const { topStatus, status, thread } = props;
+  return (
+    <span className={cn("inline-flex items-center gap-1 font-medium", topStatus.className)}>
+      {topStatus.icon ? <TopStatusIcon icon={topStatus.icon} className="size-3.5" /> : null}
+      {topStatus.label}
+      {shouldShowSidebarV2Duration(status) ? (
+        <span aria-hidden>
+          <WorkingDuration
+            environmentId={thread.environmentId}
+            startedAt={resolveSidebarV2DurationStartedAt(thread)}
+          />
+        </span>
+      ) : null}
+    </span>
+  );
 }
 
 type SidebarThreadRowProps = {
@@ -751,6 +838,8 @@ type SidebarThreadRowProps = {
   dragInGroup?: boolean | null | undefined;
   /** Grouped rows: the open thread is in this group. */
   activeGroup?: boolean | undefined;
+  /** Grouped rows: the group's color, drawn behind the row. */
+  groupTint?: ProjectIconColor | undefined;
   preview?: boolean;
   thread: SidebarThreadSummary;
   navigationParent?: string | undefined;
@@ -878,7 +967,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     onCancelRename,
     onCommitRename,
     onContextMenu,
-    onAcknowledgeWoke,
     onFileDropThreads,
     onRenameTitleChange,
     onMarkDone,
@@ -891,6 +979,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     onUnsnooze,
     onPin,
     onUnpin,
+    onAcknowledgeWoke,
     readOpensPullRequestsInRightPanel,
     renamingTitle,
     thread,
@@ -972,20 +1061,13 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   const pr = linkedPullRequestStatus?.pr ?? null;
   const currentLinkedPr = resolveThreadCurrentPullRequestLink(thread.pullRequests);
 
-  // Never-visited threads count as read so historical threads do not light up
-  // as unread on first load.
-  const isUnread = hasUnseenCompletion({ ...thread, lastVisitedAt });
-  const status = resolveSidebarRowStatus({ ...thread, lastVisitedAt });
+  const { status, topStatus, connectionLabel, isWoke, isUnread } = resolveSidebarThreadStatus(
+    thread,
+    lastVisitedAt,
+    props.wokeAt,
+    gt,
+  );
   const showDuration = shouldShowSidebarV2Duration(status);
-  // A woken thread keeps its static sort position, so the pill carries the signal and clears only
-  // when the user re-engages; timer wakes survive a mere visit. An unparseable visit timestamp
-  // counts as never-visited, so corrupt local data cannot eat the wake signal.
-  const lastVisitedDate = lastVisitedAt === undefined ? null : parseTimestampDate(lastVisitedAt);
-  const wokeAtDate = props.wokeAt === null ? null : parseTimestampDate(props.wokeAt);
-  const isWoke =
-    wokeAtDate !== null &&
-    (lastVisitedDate === null || lastVisitedDate < wokeAtDate) &&
-    thread.doneOverride !== "done";
   const parkedActionSupported = variantAction === "unsnooze" ? snoozeSupported : markDoneSupported;
   const snoozedMarkDoneSupported =
     variantAction === "unsnooze" && snoozeSupported && markDoneSupported;
@@ -998,31 +1080,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     isActive: props.isActive,
     isSelected,
   });
-  const topStatusKind = resolveSidebarV2TopStatus({
-    status,
-    isUnread,
-    isWoke,
-  });
-  const connectionLabel =
-    topStatusKind === "connecting"
-      ? gt({ context: "thread status: environment reconnecting" })`Connecting`
-      : topStatusKind === "reconnecting"
-        ? gt`Reconnecting`
-        : topStatusKind === "offline"
-          ? gt`Offline`
-          : null;
-  const topStatus =
-    connectionLabel !== null
-      ? {
-          label: connectionLabel,
-          icon: null,
-          className: "text-secondary-label",
-        }
-      : resolveThreadStatusPresentation(gt, {
-          kind: topStatusKind,
-          preparing: status === "preparing",
-          goal: thread.goal?.status === "active",
-        });
   const isWokeStatus = topStatus?.icon === "woke";
 
   const branchMismatch = resolveLocalCheckoutBranchMismatch({
@@ -1097,11 +1154,12 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     event.stopPropagation();
     onMarkDone(threadRef);
   };
+  const wokeAt = isWoke ? props.wokeAt : null;
+  const handleDismissWoke = wokeAt === null ? null : () => onAcknowledgeWoke(threadRef, wokeAt);
   const handleAcknowledgeWokeClick = (event: ReactMouseEvent) => {
     event.preventDefault();
     event.stopPropagation();
-    if (props.wokeAt === null) return;
-    onAcknowledgeWoke(threadRef, props.wokeAt);
+    handleDismissWoke?.();
   };
   const handleContextMenu = (event: ReactMouseEvent) => {
     event.preventDefault();
@@ -1323,7 +1381,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                 "truncate",
                 shouldRecede
                   ? "text-secondary-label"
-                  : isUnread || isWoke || status === "input"
+                  : isUnread || isWoke || status === "input" || status === "action"
                     ? "text-sidebar-foreground"
                     : status === "failed"
                       ? "text-sidebar-foreground/95"
@@ -1333,7 +1391,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                 "truncate group-focus-within/sidebar-row:text-foreground group-hover/sidebar-row:text-foreground",
                 shouldRecede
                   ? "text-secondary-label/70"
-                  : props.isActive || isWoke || status === "input"
+                  : props.isActive || isWoke || status === "input" || status === "action"
                     ? "text-foreground"
                     : isUnread
                       ? "text-muted-foreground"
@@ -1463,6 +1521,15 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     // A dragged row sits at the depth the drop gives it.
     (props.dragInGroup ?? grouped) && "ps-5",
     grouped && "relative",
+    // A thread dragged on its own can land in another group, so it drops its tint.
+    grouped &&
+      props.groupTint &&
+      props.dragInGroup == null &&
+      cn(
+        "isolate before:absolute before:inset-x-0 before:-top-px before:bottom-0 before:-z-10",
+        props.lastInGroup && "before:rounded-b-md",
+        projectIconTintClassName(props.groupTint),
+      ),
   );
   const groupConnector =
     grouped && props.dragInGroup !== false ? (
@@ -1602,9 +1669,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                         type="button"
                         aria-label={gt`Dismiss Woke notification`}
                         onClick={handleAcknowledgeWokeClick}
-                        className="inline-flex cursor-pointer items-center gap-1 rounded-sm text-xs font-medium text-warning-foreground outline-none hover:underline focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                        className="inline-flex cursor-pointer items-center gap-1 rounded-sm text-xs font-medium text-info-foreground outline-none hover:underline focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                       >
-                        <ClockSnoozeIcon aria-hidden className="size-3" />
+                        <ClockSnoozeIcon aria-hidden weight="fill" className="size-3" />
                         <span role="status">
                           <T context="thread status: woke from snooze">Woke</T>
                         </span>
@@ -1674,7 +1741,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     );
   }
 
-  const StatusIcon = topStatus?.icon ? TOP_STATUS_ICONS[topStatus.icon] : null;
   const showDragDestination = sortable?.isDragging || props.sweepAction !== null;
   const showHoverActions =
     (props.pinningSupported && !isPendingCreation) ||
@@ -1705,17 +1771,17 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         {pendingSync ? (
           <PendingSyncLabel />
         ) : statusIconOnly ? (
-          topStatus && StatusIcon ? (
+          topStatus?.icon ? (
             <span className={cn("inline-flex shrink-0", topStatus.className)}>
-              <StatusIcon aria-hidden className="size-3.5" />
+              <TopStatusIcon icon={topStatus.icon} className="size-3.5" />
               <span className="sr-only">{topStatus.label}</span>
             </span>
           ) : null
         ) : (
           <>
-            {topStatus && StatusIcon && !showDuration ? (
+            {topStatus?.icon && !showDuration ? (
               <span className={cn("inline-flex shrink-0", topStatus.className)}>
-                <StatusIcon aria-hidden className="size-3.5" />
+                <TopStatusIcon icon={topStatus.icon} className="size-3.5" />
                 <span className="sr-only">{topStatus.label}</span>
               </span>
             ) : null}
@@ -1747,7 +1813,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           snoozeMenuOpen && "pointer-events-auto opacity-100",
         )}
       >
-        {isWokeStatus ? (
+        {isWokeStatus && !showSnoozeButton ? (
           <SharedTooltipTrigger
             holdPositionOnExit
             render={
@@ -1756,7 +1822,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                 aria-label={gt`Dismiss Woke notification`}
                 onClick={handleAcknowledgeWokeClick}
                 onPointerDown={(event) => event.stopPropagation()}
-                className="inline-flex shrink-0 cursor-pointer items-center rounded-sm text-warning outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                className="inline-flex shrink-0 cursor-pointer items-center rounded-sm text-info-foreground outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
               />
             }
             label={
@@ -1765,7 +1831,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               </>
             }
           >
-            <ClockSnoozeIcon aria-hidden className="size-3.5" />
+            <ClockSnoozeIcon aria-hidden weight="fill" className="size-3.5" />
           </SharedTooltipTrigger>
         ) : null}
         {props.pinningSupported && !isPendingCreation ? (
@@ -1782,6 +1848,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             onOpenChange={setSnoozeMenuOpen}
             onSnooze={handleSnoozePreset}
             environmentId={thread.environmentId}
+            onDismissWoke={isWokeStatus ? handleDismissWoke : null}
           />
         ) : null}
         {markDoneSupported ? (

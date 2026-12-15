@@ -153,6 +153,8 @@ const RELEASED_KEYBINDING_COMMANDS: ReadonlyArray<string> = [
   "thread.pin",
   "thread.popout",
   "thread.previous",
+  "thread.recent.next",
+  "thread.recent.previous",
   "thread.regenerateTitle",
   "thread.settle",
   "thread.sideChat",

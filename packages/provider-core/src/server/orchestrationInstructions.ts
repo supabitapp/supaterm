@@ -29,7 +29,13 @@ Ordinary coding tasks need no Supaterm tools.
 - In your reply, mention a thread by its \`link\`, verbatim, never a plain title or bare id.
 - A login, token, PIN, pairing code or sudo password only the user can give: call \`request_secret\`, not a chat ask or a handoff. Not for access you have. Sudo: if \`sudo -n <cmd>\` needs a password, run \`sudo -S -p '' <cmd> < "$file"\`; the password takes stdin, so give other input as a file argument. Asked only to schedule: \`schedule_task\` without running its prompt.
 - Adding or changing an MCP server for Supaterm's agents: \`supaterm_mcp_server_update\`, never settings.json.
-${themeRouting ? THEME_ROUTING : ""}- Supaterm tools may load late. Try the name once before you call it absent.`,
+${themeRouting ? THEME_ROUTING : ""}- ${
+    // Leading with the tool makes a harness that reads its description peek at Supaterm's theme before a project edit.
+    themeRouting
+      ? `Asked by name to change what Supaterm's own sidebar thread rows show: \`supaterm_theme_set\` does that too`
+      : `\`supaterm_theme_set\` also arranges Supaterm's own sidebar thread rows. Asked by name to change what they show: use it`
+  }, never settings.json, and Supaterm's source only when asked to edit it. Any other sidebar is the project's: edit its files.
+- Supaterm tools may load late. Try the name once before you call it absent.`,
   `### Visuals and preview
 
 - Answer data with a trend or comparison with a chart and show any visual asked for here: pass an HTML file or inline HTML to \`html_preview\`, then \`html_render\`. A screenshot file or text reply doesn't show it. Never start a server for it. Local images: absolute paths, unresized. Page tools write only on user request. Never use them to show results. An image to post, send or use elsewhere: a \`.png\` file path, never \`html_render\`.

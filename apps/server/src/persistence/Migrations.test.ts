@@ -101,9 +101,10 @@ describe("runMigrations", () => {
         upgraded,
       );
       assert.deepStrictEqual(
-        steps,
+        steps.map((step) => step && { current: step.current, total: step.total }),
         upgraded.map((_, index) => ({ current: index + 1, total: upgraded.length })),
       );
+      assert.isTrue(steps.some((step) => step?.long));
       assert.deepStrictEqual(loggedSteps, steps);
       assert.isNull(yield* Ref.get(current));
       assert.deepStrictEqual(

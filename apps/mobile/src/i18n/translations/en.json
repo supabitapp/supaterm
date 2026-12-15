@@ -41,16 +41,20 @@
     "'s policy does not allow project worktree layout commands."
   ],
   "8c98e3bc48894bde": [["organization"], "'s policy does not allow linked environments."],
-  "b24be965174bad03": [
+  "bba87ea73752fb03": [
     "Prepare context while the agent works with ",
     ["codex"],
     ", ",
     ["claude"],
-    " or ",
+    ", ",
     ["pi"],
+    " or ",
+    ["openCode"],
     ". ",
     ["codex"],
-    " requires remote compaction v2 and applies changes on the next turn."
+    " requires remote compaction v2 and applies changes on the next turn. ",
+    ["openCode"],
+    " requires 2.3.1 or later and applies changes the next time Supaterm starts its server."
   ],
   "d7bdf02787f3c1b2": ["Your organization policy does not allow the ", ["label"], " provider."],
   "d97bd583d69dc5a9": [["organization"], "'s policy does not allow the ", ["label"], " provider."],
@@ -1213,6 +1217,26 @@
       }
     ]
   ],
+  "1734907a6ffda503": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Searched Supaterm tools ", ["count"], " time"],
+        "other": ["Searched Supaterm tools ", ["count"], " times"]
+      }
+    ]
+  ],
+  "db612cfe903088f7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to search Supaterm tools ", ["count"], " time"],
+        "other": ["Tried to search Supaterm tools ", ["count"], " times"]
+      }
+    ]
+  ],
   "8c1d2bab52241228": [
     [
       "count",
@@ -1570,6 +1594,66 @@
       {
         "one": ["Tried to set the theme ", ["count"], " time"],
         "other": ["Tried to set the theme ", ["count"], " times"]
+      }
+    ]
+  ],
+  "aef5df95b3f3c660": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Checked MCP servers ", ["count"], " time"],
+        "other": ["Checked MCP servers ", ["count"], " times"]
+      }
+    ]
+  ],
+  "888e374f90f72c5c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to check MCP servers ", ["count"], " time"],
+        "other": ["Tried to check MCP servers ", ["count"], " times"]
+      }
+    ]
+  ],
+  "e9b9f9db57cc859f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Set up ", ["count"], " MCP server"],
+        "other": ["Set up ", ["count"], " MCP servers"]
+      }
+    ]
+  ],
+  "f80b4b6d124f8863": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to set up ", ["count"], " MCP server"],
+        "other": ["Tried to set up ", ["count"], " MCP servers"]
+      }
+    ]
+  ],
+  "b4bd920198f2446f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Removed ", ["count"], " MCP server"],
+        "other": ["Removed ", ["count"], " MCP servers"]
+      }
+    ]
+  ],
+  "b9a1b086b2f18ed6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to remove ", ["count"], " MCP server"],
+        "other": ["Tried to remove ", ["count"], " MCP servers"]
       }
     ]
   ],
@@ -2664,6 +2748,7 @@
   "0c2ec130fcde3ee4": [["host"], " sent an incompatible server configuration."],
   "e64a058cde21bcdc": "Update the client and server to compatible versions.",
   "b0869ddd3f0cf8c2": "This connection cannot read host files. Pair again with a new link to view it.",
+  "2682ac8c9cb59733": "Upload failed. Tap to retry.",
   "e8e07f50232cd188": "0 bytes",
   "355422b3b11276a5": [["size"], " KB"],
   "afdd4f7405c2b82b": [["size"], " MB"],
@@ -4948,6 +5033,48 @@
       }
     ]
   ],
+  "51963f5d0bd9ccdf": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Listed MCP servers",
+        "declined": "Declined to list MCP servers",
+        "failed": "Failed to list MCP servers",
+        "inProgress": "Listing MCP servers",
+        "other": "Listing MCP servers",
+        "stopped": "Stopped listing MCP servers"
+      }
+    ]
+  ],
+  "e6cda34a73899236": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Set up an MCP server",
+        "declined": "Declined to set up an MCP server",
+        "failed": "Failed to set up an MCP server",
+        "inProgress": "Setting up an MCP server",
+        "other": "Setting up an MCP server",
+        "stopped": "Stopped setting up an MCP server"
+      }
+    ]
+  ],
+  "5ab61492f25b40ff": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Removed an MCP server",
+        "declined": "Declined to remove an MCP server",
+        "failed": "Failed to remove an MCP server",
+        "inProgress": "Removing an MCP server",
+        "other": "Removing an MCP server",
+        "stopped": "Stopped removing an MCP server"
+      }
+    ]
+  ],
   "18b653ce619754d2": [
     [
       "status",
@@ -5127,6 +5254,20 @@
         "inProgress": "Sending a message",
         "other": "Sending a message",
         "stopped": "Stopped sending a message"
+      }
+    ]
+  ],
+  "f54e05150600e1b3": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Searched Supaterm tools",
+        "declined": "Declined to search Supaterm tools",
+        "failed": "Failed to search Supaterm tools",
+        "inProgress": "Searching Supaterm tools",
+        "other": "Searching Supaterm tools",
+        "stopped": "Stopped searching Supaterm tools"
       }
     ]
   ],
@@ -10569,12 +10710,7 @@
   "72600840c33b912c": ["Show more (", ["count"], " Done hidden)"],
   "05e9d1a32c0c6477": "Drag to reorder, pin, or mark as Done. Changes save when you drop.",
   "c0ba1ec68e4e3faf": "Command",
-  "56a4f42d7088ad75": "Monitor",
-  "51501c6c2d5a471e": "Background task",
   "a3a757da09429992": "Background work",
-  "f23bdd9e60895d3b": ["Open subagent ", ["label"]],
-  "f5180693829ae420": ["Hide output of ", ["label"]],
-  "2a43c48cf359191c": ["Show output of ", ["label"]],
   "38369af24a10ca6c": "No output yet.",
   "c3ae82e703d6e80b": "Nothing running in the background.",
   "ea582287833b8fde": "Queue",
@@ -11193,16 +11329,6 @@
       {
         "one": [["shown"], " thread"],
         "other": [["shown"], " threads"]
-      }
-    ]
-  ],
-  "079c938b15263152": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["shown"], " thread with a pull request"],
-        "other": [["shown"], " threads with a pull request"]
       }
     ]
   ],
@@ -12132,5 +12258,28 @@
   "56391cb324474b10": "Other reading",
   "7bfe6d72241ff293": "Filters",
   "df402692553d8fd4": "Other output",
+  "ece450a743ee54dc": [
+    "Waiting on you · ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "3e1325a7c4923f84": "Needs you",
+  "94d9357656f20c22": ["Waiting on you · ", ["tasks"]],
+  "9a471246c0b75e69": "Subagents",
+  "9aea90dd2673afd1": "Resize command output",
+  "a97a2bca7216d622": "Open approval",
+  "820ab9da43259b4a": "Open question",
+  "5ca008b1629ffacb": ["Pull requests: ", ["count"]],
+  "bbf04c5214fca9bb": "Delivery",
+  "cb6e80b32c4159b4": "Queue",
+  "a49146194dd37d55": "Waits for the current turn to finish, then starts a new turn.",
+  "db00c929f2ff47c0": "Steer or start",
+  "8f978068b714399f": "Steers the current turn when it can take new input. Otherwise works like Queue, which starts a new turn when the thread is idle.",
+  "280f5129804c69ed": [["label"], " (optional)"],
+  "025dcc42eb22e58a": "Open threads at your last message",
+  "3b2d9ef9d4799c03": "Opening threads",
+  "a4b4399b75cd2179": "Show your last message at the top with the reply below it, instead of jumping to the end.",
   "7ea4418c69b344ce": "Options"
 }

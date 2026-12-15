@@ -7,12 +7,11 @@ import {
 } from "@supaterm/client-runtime/state/issues";
 import { squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
 import type { EnvironmentId, IssueCommentAudience, IssueRef } from "@supaterm/contracts";
-import { msg, useGT } from "gt-react";
+import { msg, useGT, useMessages } from "gt-react";
 import { ArrowUpIcon, ChevronDownIcon } from "@supaterm/icons";
 import { useContext, useRef } from "react";
 import { flushSync } from "react-dom";
 
-import { m } from "~/i18n/messages";
 import {
   TextFieldDictationCover,
   TextFieldSpeechControls,
@@ -47,6 +46,7 @@ export function IssueCommentComposer({
   /** Each comment is an internal note unless the viewer picks a reply to the customer. */
   audiences: boolean;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const registry = useContext(RegistryContext);
   const draftAtom = issueCommentDraftAtom(environmentId, issueUrl);

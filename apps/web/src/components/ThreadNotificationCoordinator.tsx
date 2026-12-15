@@ -45,8 +45,8 @@ import {
 } from "./ThreadNotificationCoordinator.logic";
 import { isThreadPoppedOut, isThreadPopoutFocused, revealThreadPopout } from "../threadPopoutStore";
 import { toastManager } from "./ui/toast";
-import { msg } from "gt-react";
-import { m } from "../i18n/messages";
+import { msg, getMessages, mSource } from "gt-react";
+import { type MessageResolver } from "../i18n/messages";
 import { selectProjectGroupingSettings } from "@supaterm/client-runtime/state/project-grouping";
 import {
   ALL_SIDEBAR_SCOPE,
@@ -185,6 +185,7 @@ export function startThreadNotifications(
     environmentId: EnvironmentId,
     state: NotificationState,
     kind: ThreadNotificationKind,
+    m: MessageResolver,
   ) => {
     const { thread, status } = state;
     if (
@@ -331,7 +332,11 @@ export function startThreadNotifications(
       let status = resolveSidebarThreadStatus(thread);
       if (status === "ready" && thread.latestRun?.status === "failed") status = "failed";
       const needsAttention =
-        status === "input" || status === "approval" || status === "failed" || status === "limited";
+        status === "input" ||
+        status === "action" ||
+        status === "approval" ||
+        status === "failed" ||
+        status === "limited";
       const requestId = needsAttention ? resolveBackgroundThreadRequest(thread).requestId : null;
       // Queued messages become the latest run while a request stays pending, so a request
       // with an id is keyed by that id alone and announces once.
@@ -382,7 +387,14 @@ export function startThreadNotifications(
       unsubscribe: () => {},
       gate: createThreadNotificationGate<ThreadId>((threadId, kind) => {
         const state = entry.previous.get(threadId);
-        if (state) present(environmentId, state, kind);
+        if (!state) return;
+        void getMessages().then((m) => {
+          if (watched.get(environmentId) !== entry) return;
+          const current = entry.previous.get(threadId);
+          if (current && visitedAtMs(current.thread) <= visitedAtMs(state.thread)) {
+            present(environmentId, state, kind, m);
+          }
+        });
       }),
     };
     let threads: ReadonlyArray<OrchestrationV2ThreadShell> | null = null;
@@ -492,13 +504,16 @@ export function startThreadNotifications(
       keys.length === 0 && environmentId === null
         ? ALL_SIDEBAR_SCOPE
         : resolveSidebarScope({
-            groups: buildSidebarProjectSnapshots({
-              projects: registry.get(environmentProjects.projectsAtom),
-              settings,
-              groupScratchProjects: true,
-              primaryEnvironmentId: registry.get(primaryEnvironmentIdAtom),
-              resolveEnvironmentLabel: () => null,
-            }),
+            groups: buildSidebarProjectSnapshots(
+              {
+                projects: registry.get(environmentProjects.projectsAtom),
+                settings,
+                groupScratchProjects: true,
+                primaryEnvironmentId: registry.get(primaryEnvironmentIdAtom),
+                resolveEnvironmentLabel: () => null,
+              },
+              mSource,
+            ),
             keys,
             environmentId,
             environments: registry.get(knownEnvironmentsAtom),

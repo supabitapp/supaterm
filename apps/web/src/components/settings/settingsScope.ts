@@ -5,8 +5,8 @@ import type {
   SidebarProjectSnapshot,
 } from "../../sidebarProjectGrouping";
 import type { EnvironmentPresentation } from "../../state/environments";
-import { msg } from "gt-react";
-import { m, type MessageResolver } from "../../i18n/messages";
+import { msg, mSource } from "gt-react";
+import { type MessageResolver } from "../../i18n/messages";
 
 export interface SettingsScopeSearch {
   project?: string | undefined;
@@ -63,7 +63,7 @@ export function resolveSettingsScope(
   search: SettingsScopeSearch,
   groups: readonly SidebarProjectSnapshot[],
   environments: readonly Pick<EnvironmentPresentation, "environmentId" | "label">[],
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ResolvedSettingsScope {
   const unavailable = (
     reason: Extract<ResolvedSettingsScope, { kind: "unavailable" }>["reason"],

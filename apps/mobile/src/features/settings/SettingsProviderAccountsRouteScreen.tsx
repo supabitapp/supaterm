@@ -1,3 +1,4 @@
+import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
 import * as Dialog from "../../components/ui/Dialog";
 import {
   isAtomCommandInterrupted,
@@ -34,7 +35,7 @@ import { SettingsSection } from "./components/SettingsSection";
 import { AddClaudeAccount, ClaudeAccount } from "./ClaudeAccounts";
 import { CLAUDE_DRIVER } from "./claude-accounts";
 import { useSettingsEnvironmentFilter, type SettingsTarget } from "./settings-environment-filter";
-import { useGT, T, Var } from "gt-react-native";
+import { useGT, T, Var, useMessages } from "gt-react-native";
 const TERMINAL_CONTROL_SEQUENCE = new RegExp(
   `${String.fromCharCode(0x1b)}\\[[0-?]*[ -/]*[@-~]`,
   "g",
@@ -155,6 +156,7 @@ function ProviderAccount({
   readonly provider: ServerProvider;
   readonly isLast: boolean;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const environmentId = environment.environmentId;
   const instanceId = provider.instanceId;
@@ -279,7 +281,11 @@ function ProviderAccount({
     if (result._tag === "Success") return true;
     if (!isAtomCommandInterrupted(result)) {
       const failure = squashAtomCommandFailure(result);
-      setError(failure instanceof Error ? failure.message : gt`Could not update provider sign-in.`);
+      setError(
+        failure instanceof Error
+          ? (errorDisplayMessage(failure, m) ?? failure.message)
+          : gt`Could not update provider sign-in.`,
+      );
     }
     return false;
   }

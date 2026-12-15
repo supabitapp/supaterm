@@ -37,6 +37,7 @@ import { SymbolView } from "../../components/ui/AppSymbol";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { useUniwindTheme } from "../../lib/useUniwindTheme";
 import { useEnvironmentServerConfig, useQuietThreadShell } from "../../state/entities";
+import { noteActivitySend } from "../push/subscriptions";
 import { useMissingWorkspace } from "./useThreadWorkspace";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { beginQueuedRunEdit, useQueuedRunEdit } from "../../state/queued-run-edit";
@@ -74,7 +75,8 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
   const [footerHeight, setFooterHeight] = useState(0);
   const theme = useUniwindTheme();
   const workflow = useThreadQueueWorkflow(target);
-  const workspaceMissing = useMissingWorkspace(useQuietThreadShell(target)) !== null;
+  const threadShell = useQuietThreadShell(target);
+  const workspaceMissing = useMissingWorkspace(threadShell) !== null;
   const threadKey = scopedThreadKey(target.environmentId, target.threadId);
   const editing = useQueuedRunEdit(threadKey);
   const pendingRequests = useAtomValue(environmentThreadDetails.pendingRequestsAtom(target));
@@ -356,13 +358,17 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
                 busyRef.current = false;
                 setResuming(false);
                 // A usage limit holds the queue until the composer's Resume thread continues the run.
-                if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
-                  const error = squashAtomCommandFailure(result);
-                  Dialog.alert(
-                    gt`Could not resume queue`,
-                    errorDisplayMessage(error, m) ?? gt`Try again.`,
-                  );
+                if (result._tag === "Failure") {
+                  if (!isAtomCommandInterrupted(result)) {
+                    const error = squashAtomCommandFailure(result);
+                    Dialog.alert(
+                      gt`Could not resume queue`,
+                      errorDisplayMessage(error, m) ?? gt`Try again.`,
+                    );
+                  }
+                  return;
                 }
+                noteActivitySend(target.environmentId, target.threadId);
               }}
             />
           </View>

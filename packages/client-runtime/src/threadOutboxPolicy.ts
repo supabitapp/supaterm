@@ -7,7 +7,7 @@ import {
 } from "./state/attachments.ts";
 import type { EnvironmentShellStatus } from "./state/shell.ts";
 import type { ThreadFamilyRead } from "./state/threadFamilies.ts";
-import { mFallback, msg } from "gt-i18n";
+import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 export function threadOutboxRetryDelayMs(attempt: number): number {
@@ -112,7 +112,7 @@ export function resolveThreadOutboxDispatchStep(input: {
   } | null;
   readonly resolve?: M;
 }): ThreadOutboxDispatchStep {
-  const resolve = input.resolve ?? mFallback;
+  const resolve = input.resolve ?? mSource;
   if (input.deliveryAction !== "send") {
     return { step: input.deliveryAction };
   }

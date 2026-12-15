@@ -10,11 +10,11 @@ import {
 } from "@supaterm/client-runtime/state/runtime";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { toastManager } from "../ui/toast";
-import { msg, plural, part } from "gt-react";
-import { m } from "~/i18n/messages";
+import { msg, plural, part, useMessages } from "gt-react";
 
 /** Force stop for an agent that no longer answers Stop; shared by every place that offers it. */
 export function useForceStopThread(environmentId: EnvironmentId) {
+  const m = useMessages();
   const forceStop = useAtomCommand(orchestrationEnvironment.forceStopThread);
   const permitted = useAtomValue(
     orchestrationEnvironment.forceStopThread.permissionAtom(environmentId),

@@ -2,9 +2,9 @@ import {
   isThreadRowConnectionStatus,
   type ThreadRowStatus,
 } from "@supaterm/client-runtime/state/thread-row-status";
-import { msg, type Msg } from "gt-react-native";
+import { msg, type Msg, mSource } from "gt-react-native";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 
 const STATUS_LABEL_BY_STATUS: Partial<
   Record<ThreadRowStatus, { label: string | Msg; className: string }>
@@ -15,6 +15,12 @@ const STATUS_LABEL_BY_STATUS: Partial<
   },
   input: {
     label: msg({ context: "thread status, waiting for user input" })`Input`,
+    className: "text-adaptive-indigo-600-300",
+  },
+  action: {
+    label: msg({
+      context: "thread status, the agent waits until the user does something outside the thread",
+    })`Needs you`,
     className: "text-adaptive-indigo-600-300",
   },
   working: {
@@ -37,14 +43,14 @@ const CONNECTION_STATUS_LABEL = {
   offline: msg({ context: "thread status, environment offline" })`Offline`,
 } satisfies Partial<Record<ThreadRowStatus, string | Msg>>;
 
-export function resolveThreadListV2RowStatusLabel(
+export function resolveThreadListRowStatusLabel(
   input: {
     readonly status: ThreadRowStatus;
     readonly isUnread: boolean;
     readonly goalActive: boolean;
     readonly mutedClassName: string;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): { label: string; className: string } | undefined {
   if (isThreadRowConnectionStatus(input.status))
     return {

@@ -32,7 +32,8 @@ import {
   retryComposerAttachmentUpload,
   useComposerAttachmentUploadState,
 } from "../state/composer-attachment-uploads";
-import { useGT } from "gt-react-native";
+import { useGT, useMessages } from "gt-react-native";
+import { resolveMarkedText } from "@supaterm/client-runtime/errors";
 
 export interface ComposerAttachmentStripProps {
   readonly environmentId?: EnvironmentId;
@@ -67,6 +68,7 @@ type ComposerAttachmentThumbnailProps = {
 
 export function ComposerAttachmentThumbnail(props: ComposerAttachmentThumbnailProps) {
   const gt = useGT();
+  const m = useMessages();
   const upload = useComposerAttachmentUploadState(props.environmentId, props.attachment.id);
   return (
     <View style={{ width: props.size, height: props.size }}>
@@ -86,7 +88,13 @@ export function ComposerAttachmentThumbnail(props: ComposerAttachmentThumbnailPr
               ? gt`Retry uploading ${{ name: props.attachment.name }}`
               : gt`Uploading ${{ name: props.attachment.name }}, ${{ percent: wholeUploadPercent(upload.progress) }}%`
           }
-          accessibilityHint={upload.status === "failed" ? upload.reason : undefined}
+          accessibilityHint={
+            upload.status === "failed"
+              ? upload.i18nMessage
+                ? resolveMarkedText(upload.i18nMessage, m)
+                : upload.reason
+              : undefined
+          }
           disabled={upload.status !== "failed"}
           onPress={() =>
             props.environmentId &&

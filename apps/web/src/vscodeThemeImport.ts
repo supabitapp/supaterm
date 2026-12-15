@@ -17,9 +17,9 @@ import {
   type ThemeColorRole,
   type ThemeDefinition,
 } from "./themePalette";
-import { msg } from "gt-react";
-import { m } from "./i18n/messages";
+import { msg, type M, mSource } from "gt-react";
 import type { ThemeSyntax } from "@supaterm/shared/themePalettes";
+import { translatableError } from "@supaterm/client-runtime/errors";
 
 type VsCodeRgba = { r: number; g: number; b: number; a: number };
 type VsCodeRgb = { r: number; g: number; b: number };
@@ -194,12 +194,12 @@ export function isVsCodeThemeFile(value: unknown): boolean {
   return hasWorkbenchColors || Array.isArray(value.tokenColors);
 }
 
-export function parseThemeImport(source: string): ThemeDefinition {
+export function parseThemeImport(source: string, m: M = mSource): ThemeDefinition {
   const errors: ParseError[] = [];
   const value: unknown = parse(source, errors, { allowTrailingComma: true });
-  if (errors.length > 0) throw new Error(m(msg("That theme file is not valid JSON.")));
+  if (errors.length > 0) throw translatableError(msg("That theme file is not valid JSON."));
   return isVsCodeThemeFile(value)
-    ? parseVsCodeThemeFile(value)
+    ? parseVsCodeThemeFile(value, m)
     : parseThemeFile(JSON.parse(source));
 }
 
@@ -230,7 +230,7 @@ export function truncateThemeName(value: string): string {
   return value;
 }
 
-function resolveName(value: Record<string, unknown>): string {
+function resolveName(value: Record<string, unknown>, m: M): string {
   for (const candidate of [value.displayName, value.name]) {
     if (typeof candidate !== "string") continue;
     const truncated = truncateThemeName(humanizeThemeName(candidate));
@@ -239,8 +239,8 @@ function resolveName(value: Record<string, unknown>): string {
   return m(msg("VS Code theme"));
 }
 
-export function parseVsCodeThemeFile(value: unknown): ThemeDefinition {
-  if (!isRecord(value)) throw new Error(m(msg("Theme files must contain a JSON object.")));
+export function parseVsCodeThemeFile(value: unknown, m: M = mSource): ThemeDefinition {
+  if (!isRecord(value)) throw translatableError(msg("Theme files must contain a JSON object."));
   const colors = isRecord(value.colors) ? value.colors : {};
 
   const pick = (...keys: ReadonlyArray<string>): VsCodeRgba | null => {
@@ -487,7 +487,7 @@ export function parseVsCodeThemeFile(value: unknown): ThemeDefinition {
   }
   overrides.accentForeground = readableOn(accentHex, derived.accentForeground, "button.foreground");
 
-  const name = resolveName(value);
+  const name = resolveName(value, m);
   const generatedId = themeIdFromName(name);
   const syntax = parseTokenColors(
     value.tokenColors,

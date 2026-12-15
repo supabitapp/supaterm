@@ -1,4 +1,8 @@
 import { ComposerContextRecord, ForwardCompatibleArray } from "@supaterm/contracts";
+import {
+  collectComposerContextReferences,
+  toKindScopedComposerContextId,
+} from "@supaterm/shared/composerContextReferences";
 import * as Schema from "effect/Schema";
 import { create } from "zustand";
 
@@ -6,9 +10,9 @@ import {
   PersistedComposerFileAttachment,
   PersistedComposerImageAttachment,
 } from "./composerDraftStore";
+import { removeInlineContextReference } from "./lib/composerContextReferences";
 import { createMemoryStorage, type StateStorage } from "./lib/storage";
-import { msg } from "gt-react";
-import { m } from "~/i18n/messages";
+import { mSource, msg } from "gt-react";
 
 export const PROMPT_STASH_STORAGE_KEY = "supaterm:prompt-stash:v2";
 const PROMPT_STASH_STORAGE_VERSION = 2;
@@ -41,13 +45,18 @@ const decodePersistedPromptStashState = Schema.decodeUnknownSync(PersistedPrompt
 // Encoders cannot survive reload; clear orphaned counts so entries remain restorable.
 function clearOrphanedPendingImages(entry: PromptStashEntry): PromptStashEntry {
   if (!entry.pendingImageCount) return entry;
+  let prompt = entry.prompt;
+  for (const { kind, contextId } of collectComposerContextReferences(entry.prompt)) {
+    if (kind === "image") prompt = removeInlineContextReference(prompt, contextId).prompt;
+  }
   return {
     ...entry,
+    prompt,
     pendingImageCount: 0,
     unreadableImageNames: [
       ...(entry.unreadableImageNames ?? []),
       ...Array.from({ length: entry.pendingImageCount }, (_, index) =>
-        m(msg`image ${{ index: index + 1 }} (not saved before reload)`),
+        mSource(msg`image ${{ index: index + 1 }} (not saved before reload)`),
       ),
     ],
   };
@@ -168,6 +177,7 @@ interface PromptStashStoreState {
   finalizeEntryImages: (
     entryId: string,
     images: {
+      sourceImageIds: ReadonlyArray<string>;
       attachments: ReadonlyArray<PersistedComposerImageAttachment>;
       droppedImageNames: ReadonlyArray<string>;
       unreadableImageNames: ReadonlyArray<string>;
@@ -207,9 +217,19 @@ export const usePromptStashStore = create<PromptStashStoreState>()((set, get) =>
     const index = entries.findIndex((candidate) => candidate.id === entryId);
     const existing = index === -1 ? undefined : entries[index];
     if (!existing) return { attached: false, durable: true };
+    const keptImageIds = new Set(images.attachments.map((image) => image.id));
+    let prompt = existing.prompt;
+    for (const id of images.sourceImageIds) {
+      if (keptImageIds.has(id)) continue;
+      prompt = removeInlineContextReference(
+        prompt,
+        toKindScopedComposerContextId("image", id),
+      ).prompt;
+    }
     const nextEntries = [...entries];
     nextEntries[index] = {
       ...existing,
+      prompt,
       attachments: images.attachments,
       droppedImageNames: images.droppedImageNames,
       unreadableImageNames: images.unreadableImageNames,

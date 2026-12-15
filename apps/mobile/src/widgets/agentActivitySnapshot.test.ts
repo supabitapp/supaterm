@@ -10,7 +10,7 @@ import {
 } from "@supaterm/contracts";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
-import { m } from "../i18n/messages";
+import { mSource } from "gt-react-native";
 import { agentActivityTimeline, buildAgentActivitySnapshot } from "./agentActivitySnapshot";
 
 const now = 1_800_000_000_000;
@@ -70,7 +70,7 @@ const build = (sources: Parameters<typeof buildAgentActivitySnapshot>[0]["source
     now,
     home: "supaterm://",
     threadUrl: (environment, thread) => `supaterm://threads/${environment}/${thread}`,
-    resolve: m,
+    resolve: mSource,
   });
 
 describe("buildAgentActivitySnapshot", () => {

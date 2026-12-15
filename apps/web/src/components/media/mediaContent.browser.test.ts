@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vite-plus/test";
+import { setLocale } from "gt-react";
+import { describe, expect, it, vi } from "vite-plus/test";
 
-import { readMediaPng } from "./mediaContent";
+import { readMediaBlob, readMediaPng } from "./mediaContent";
 
 const svgUrl = (body: string) =>
   URL.createObjectURL(
@@ -23,4 +24,21 @@ describe("readMediaPng", () => {
       "This image cannot be copied. Try saving it instead.",
     );
   });
+});
+
+it("reports a failed fetch in the language on screen when it fails", async () => {
+  await setLocale("en");
+  await using _english = { [Symbol.asyncDispose]: () => setLocale("en") };
+  const response = Promise.withResolvers<Response>();
+  const switched = Promise.withResolvers<void>();
+  using _fetch = vi.spyOn(globalThis, "fetch").mockImplementation(() => {
+    void setLocale("de").then(switched.resolve);
+    return response.promise;
+  });
+
+  const read = readMediaBlob("https://example.com/image.png");
+  await switched.promise;
+  response.resolve(new Response(null, { status: 404 }));
+
+  await expect(read).rejects.toThrow("Die Datei konnte nicht abgerufen werden (HTTP 404).");
 });

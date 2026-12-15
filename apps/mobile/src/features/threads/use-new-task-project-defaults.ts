@@ -12,7 +12,7 @@ import { useProjectHasThreads } from "../../state/project-has-threads";
 import { projectEnvironment } from "../../state/projects";
 import { useEnvironmentQuery } from "../../state/query";
 import { environmentSession } from "../../state/session";
-import { m } from "../../i18n/messages";
+import { useMessages } from "gt-react-native";
 
 /**
  * A project's new-task defaults: server settings merged with its supaterm.json. The
@@ -21,6 +21,7 @@ import { m } from "../../i18n/messages";
  * Every read is a shared per-environment or per-project atom.
  */
 export function useNewTaskProjectDefaults(project: EnvironmentProject | null) {
+  const m = useMessages();
   const serverConfig = useEnvironmentServerConfig(project?.environmentId ?? null);
   const isScratch =
     project !== null && isScratchProject(project, serverConfig?.scratchWorkspaceRoot);

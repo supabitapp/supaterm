@@ -6,7 +6,6 @@ import type {
   PullRequestUpdateMethod,
 } from "@supaterm/contracts";
 import { squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
-import { m } from "~/i18n/messages";
 import {
   pullRequestReviewKey,
   usePendingReviewComments,
@@ -45,7 +44,7 @@ import { readableFailure, type resolvePullRequestPrimaryControl } from "./pullRe
 import { PullRequestGlyph } from "./pullRequestIcons";
 import { ApprovalNote, type resolvePullRequestState } from "./pullRequestPresentation";
 import type { PickableEnvironment } from "./pullRequestProjectAssignment.logic";
-import { msg, T, useGT, plural, part, n, Select } from "gt-react";
+import { msg, T, useGT, plural, part, n, Select, useMessages } from "gt-react";
 import { changeRequestTermKind } from "./changeRequestTerm";
 
 export type PerformPullRequestAction = (
@@ -505,6 +504,7 @@ export function PullRequestApproveAction({
   onFinishReview: () => void;
   onApproved: () => void;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const confirm = useInlineConfirm<"approve-review">();
   const approvalNoteId = useId();
@@ -600,6 +600,7 @@ export function PullRequestApproveAction({
         description: readableFailure(
           squashAtomCommandFailure(result),
           m(msg("Something went wrong. Try again.")),
+          m,
         ),
       });
     } else {

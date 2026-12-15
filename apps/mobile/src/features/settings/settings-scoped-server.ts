@@ -14,8 +14,9 @@ import {
   resolveProjectSettings,
 } from "@supaterm/shared/projectSettings";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import { type MessageResolver } from "../../i18n/messages";
 import type { SettingsTarget } from "./settings-environment-filter";
+import { mSource } from "gt-react-native";
 
 export interface ScopedMobileSettingsTarget {
   readonly environment: SettingsTarget;
@@ -27,7 +28,7 @@ export interface ScopedMobileSettingsTarget {
 export function managedSettingReason(
   targets: readonly ScopedMobileSettingsTarget[],
   paths: readonly string[],
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string | undefined {
   return managedSettingDenial(
     targets.map((target) => target.environment.serverConfig.managedPolicy),

@@ -22,9 +22,9 @@ import {
 } from "@supaterm/contracts";
 import { scopedProjectKey, scopedThreadKey } from "@supaterm/client-runtime/environment";
 import * as Schema from "effect/Schema";
-import { msg, type Msg } from "gt-react";
+import { msg, mSource, type Msg } from "gt-react";
 
-import { m, type MessageResolver } from "~/i18n/messages";
+import type { MessageResolver } from "~/i18n/messages";
 
 import {
   CODEX_MICRO_COMMAND_GROUPS,
@@ -50,7 +50,7 @@ interface CodexMicroConnectionSummary {
 export function codexMicroConnectionSummary(
   enabled: boolean,
   state: CodexMicroDeviceState | null,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): CodexMicroConnectionSummary {
   const off = resolve(msg({ context: "Codex Micro connection status" })`Off`);
   if (!enabled) return { label: off, description: null, tone: "muted" };
@@ -120,7 +120,7 @@ export function codexMicroConnectionSummary(
 /** Battery and firmware facts, only while a device is connected. */
 export function codexMicroDeviceDetails(
   state: CodexMicroDeviceState | null,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string | null {
   if (state?.status !== "connected") return null;
   const details: string[] = [];
@@ -164,7 +164,7 @@ function batteryTone(state: CodexMicroDeviceState | null): CodexMicroTone {
 export function codexMicroStatusLights(
   enabled: boolean,
   state: CodexMicroDeviceState | null,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): CodexMicroStatusLights {
   const summary = codexMicroConnectionSummary(enabled, state, resolve);
   const details = codexMicroDeviceDetails(state, resolve);
@@ -252,7 +252,7 @@ export function codexMicroEncoderModeOption(mode: CodexMicroEncoderMode) {
 export function codexMicroEncoderInputLabel(
   layout: Pick<CodexMicroLayout, "encoder" | "encoderMode">,
   input: CodexMicroEncoderInput,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   return codexMicroActionLabel(resolveCodexMicroEncoderAction(layout, input), resolve);
 }
@@ -344,7 +344,7 @@ export function codexMicroAgentKeyView(
   binding: Pick<CodexMicroSlotView, "title" | "status" | "action"> | null,
   assignment: CodexMicroAgentAssignment | null | undefined,
   threadTitles: ReadonlyMap<string, string>,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): CodexMicroAgentKeyView {
   const number = codexMicroAgentKeyNumber(key);
   if (binding !== null) {
@@ -409,7 +409,7 @@ function matchesTokens(haystack: string, tokens: ReadonlyArray<string>): boolean
 export function filterCodexMicroKeycaps(
   keycaps: ReadonlyArray<CodexMicroKeycap>,
   query: string,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ReadonlyArray<CodexMicroKeycap> {
   const tokens = searchTokens(query);
   if (tokens.length === 0) return keycaps;
@@ -425,7 +425,7 @@ export function filterCodexMicroKeycaps(
 
 export function filterCodexMicroCommandGroups(
   query: string,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ReadonlyArray<CodexMicroCommandGroup> {
   const tokens = searchTokens(query);
   if (tokens.length === 0) return CODEX_MICRO_COMMAND_GROUPS;

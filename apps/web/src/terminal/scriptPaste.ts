@@ -1,7 +1,7 @@
 import type { ScopedThreadRef } from "@supaterm/contracts";
 import type { GhosttyTerminalSurface } from "./ghostty/surface";
+import { translatableError, type Marked } from "@supaterm/client-runtime/errors";
 import { msg } from "gt-react";
-import { m } from "~/i18n/messages";
 
 export const SCRIPT_PASTE_READY_TIMEOUT_MS = 5_000;
 export const SCRIPT_PASTE_UNSUPPORTED_MESSAGE = msg(
@@ -13,7 +13,7 @@ type ScriptPasteTarget = ScopedThreadRef & { terminalId: string };
 type ScriptPasteSurface = Pick<GhosttyTerminalSurface, "encodeScriptPaste" | "subscribeOutput">;
 interface PendingScriptPaste {
   readonly tryEncode: () => void;
-  readonly reject: (message: string) => void;
+  readonly reject: (message: Marked) => void;
 }
 
 const surfaces = new Map<string, ScriptPasteSurface>();
@@ -39,8 +39,7 @@ export function registerTerminalScriptPasteSurface(
     if (surfaces.get(key) !== surface) return;
     surfaces.delete(key);
     // A session reopened under the same id is not the one the user confirmed the script for.
-    for (const pending of pendingByKey.get(key) ?? [])
-      pending.reject(m(SCRIPT_PASTE_CLOSED_MESSAGE));
+    for (const pending of pendingByKey.get(key) ?? []) pending.reject(SCRIPT_PASTE_CLOSED_MESSAGE);
   };
 }
 
@@ -71,11 +70,11 @@ export function encodeTerminalScriptPaste(
       },
       reject: (message) => {
         settle();
-        reject(new Error(message));
+        reject(translatableError(message));
       },
     };
     const timeout = setTimeout(
-      () => pending.reject(m(SCRIPT_PASTE_UNSUPPORTED_MESSAGE)),
+      () => pending.reject(SCRIPT_PASTE_UNSUPPORTED_MESSAGE),
       SCRIPT_PASTE_READY_TIMEOUT_MS,
     );
     pendingForKey.add(pending);

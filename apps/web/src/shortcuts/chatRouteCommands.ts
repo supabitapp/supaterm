@@ -28,8 +28,7 @@ import { useThreadSelectionStore } from "../threadSelectionStore";
 import { resolveThreadRouteTarget } from "../threadRoutes";
 import { useUiStateStore } from "../uiStateStore";
 import { type CommandHandler, type CommandHandlers, registerCommands } from "./dispatcher";
-import { m } from "~/i18n/messages";
-import { msg } from "gt-react";
+import { msg, mSource, type M } from "gt-react";
 
 const CHAT_ROUTE_ID = "/_chat";
 
@@ -75,7 +74,7 @@ export function previewSurfaceCommands(
  * without a modal page over it. Everything is read at event time, so the scope
  * registers once; the route and the focused-pane DOM name the split pane to act on.
  */
-export function installChatRouteCommands(router: AnyRouter): () => void {
+export function installChatRouteCommands(router: AnyRouter, m: M = mSource): () => void {
   const handleNewThread = createNewThreadHandler(router);
   const primaryEnvironmentId = () => appAtomRegistry.get(primaryEnvironmentIdAtom);
   const scratch = createScratchProjectActions({
@@ -113,13 +112,16 @@ export function installChatRouteCommands(router: AnyRouter): () => void {
     const settings = selectProjectGroupingSettings(getClientSettings());
     const { sidebarProjectScopeKeys, sidebarEnvironmentScopeId } = useUiStateStore.getState();
     const { groups } = resolveSidebarScope({
-      groups: buildSidebarProjectSnapshots({
-        projects: readProjects(),
-        groupScratchProjects: true,
-        settings,
-        primaryEnvironmentId: primaryEnvironmentId(),
-        resolveEnvironmentLabel: () => null,
-      }),
+      groups: buildSidebarProjectSnapshots(
+        {
+          projects: readProjects(),
+          groupScratchProjects: true,
+          settings,
+          primaryEnvironmentId: primaryEnvironmentId(),
+          resolveEnvironmentLabel: () => null,
+        },
+        m,
+      ),
       keys: sidebarProjectScopeKeys,
       environmentId: sidebarEnvironmentScopeId,
       settings,

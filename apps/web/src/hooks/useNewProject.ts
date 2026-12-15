@@ -15,16 +15,16 @@ import { waitForProject } from "~/state/entities";
 import { projectEnvironment } from "~/state/projects";
 import { sourceControlEnvironment } from "~/state/sourceControl";
 import { useAtomCommand } from "~/state/use-atom-command";
-import { msg } from "gt-react";
-import { m } from "~/i18n/messages";
+import { msg, type M, useMessages } from "gt-react";
 
-function errorMessage(error: unknown): string {
+function errorMessage(error: unknown, m: M): string {
   return error instanceof Error && error.message.trim().length > 0
     ? error.message
     : m(msg("An error occurred."));
 }
 
 export function useNewProject() {
+  const m = useMessages();
   const createNew = useAtomCommand(projectEnvironment.createNew, { reportFailure: false });
   const publishRepository = useAtomCommand(sourceControlEnvironment.publishRepository, {
     reportFailure: false,
@@ -52,7 +52,7 @@ export function useNewProject() {
             type: "error",
             title: m(msg`Could not create the ${{ label }} repository`),
             description: m(
-              msg`${{ error: errorMessage(squashAtomCommandFailure(result)) }} Use Publish Repository in the Git menu to try again.`,
+              msg`${{ error: errorMessage(squashAtomCommandFailure(result), m) }} Use Publish Repository in the Git menu to try again.`,
             ),
           }),
         );
@@ -86,7 +86,7 @@ export function useNewProject() {
           stackedThreadToast({
             type: "error",
             title: m(msg("Could not create the project")),
-            description: errorMessage(squashAtomCommandFailure(result)),
+            description: errorMessage(squashAtomCommandFailure(result), m),
           }),
         );
       }
@@ -127,7 +127,7 @@ export function useNewProject() {
           type: "error",
           title: m(msg("Failed to open project")),
           description: m(
-            msg`${{ error: errorMessage(error) }} It will appear in the sidebar once this client catches up.`,
+            msg`${{ error: errorMessage(error, m) }} It will appear in the sidebar once this client catches up.`,
           ),
         }),
       );
@@ -139,7 +139,7 @@ export function useNewProject() {
         stackedThreadToast({
           type: "error",
           title: m(msg("Failed to open project")),
-          description: errorMessage(error),
+          description: errorMessage(error, m),
         }),
       );
     });

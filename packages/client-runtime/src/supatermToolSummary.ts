@@ -1,4 +1,4 @@
-import { mFallback, msg, plural, part } from "gt-i18n";
+import { mSource, msg, plural, part } from "gt-i18n";
 import type { M } from "gt-i18n";
 import type { SupatermMcpToolSummaryAction } from "@supaterm/shared/supatermMcpToolPresentation";
 
@@ -74,7 +74,7 @@ export function supatermToolResultIndicatesFailure(output: unknown): boolean {
 export function supatermToolOutcomeLabel(
   action: SupatermMcpToolSummaryAction,
   call: SupatermToolSummaryCall,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string | undefined {
   if (
     action !== "create-pr" &&
@@ -130,7 +130,7 @@ function pullRequestCount(
 export function summarizeSupatermToolCalls(
   action: SupatermMcpToolSummaryAction,
   calls: ReadonlyArray<SupatermToolSummaryCall>,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): { label: string; failedCount: number } {
   const results = calls.map((call) => {
     const result = readResult(call.output);
@@ -155,6 +155,13 @@ export function summarizeSupatermToolCalls(
       id(asRecord(call.output?.thread)?.threadId) ??
       id(call.input?.threadId),
   );
+  // A name means one server per environment and project: the same name elsewhere is another.
+  const mcpServerIds = selected.map((call) => {
+    const name = id(call.input?.name);
+    return name === undefined
+      ? undefined
+      : `${id(call.input?.environmentId) ?? ""}\n${id(call.input?.projectId) ?? ""}\n${name}`;
+  });
   let label: string;
   switch (action) {
     case "delegate": {
@@ -1152,6 +1159,29 @@ export function summarizeSupatermToolCalls(
           );
       break;
     }
+    case "tool-search": {
+      const count = selected.length;
+      label = done
+        ? resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Searched Supaterm tools ${{ count }} time`,
+                other: part`Searched Supaterm tools ${{ count }} times`,
+              },
+            )}`,
+          )
+        : resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Tried to search Supaterm tools ${{ count }} time`,
+                other: part`Tried to search Supaterm tools ${{ count }} times`,
+              },
+            )}`,
+          );
+      break;
+    }
     case "thread-list": {
       const count = selected.length;
       label = done
@@ -1561,6 +1591,75 @@ export function summarizeSupatermToolCalls(
               {
                 one: part`Tried to set the theme ${{ count }} time`,
                 other: part`Tried to set the theme ${{ count }} times`,
+              },
+            )}`,
+          );
+      break;
+    }
+    case "mcp-server-list": {
+      const count = selected.length;
+      label = done
+        ? resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Checked MCP servers ${{ count }} time`,
+                other: part`Checked MCP servers ${{ count }} times`,
+              },
+            )}`,
+          )
+        : resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Tried to check MCP servers ${{ count }} time`,
+                other: part`Tried to check MCP servers ${{ count }} times`,
+              },
+            )}`,
+          );
+      break;
+    }
+    case "mcp-server-update": {
+      const count = countEntities(mcpServerIds);
+      label = done
+        ? resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Set up ${{ count }} MCP server`,
+                other: part`Set up ${{ count }} MCP servers`,
+              },
+            )}`,
+          )
+        : resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Tried to set up ${{ count }} MCP server`,
+                other: part`Tried to set up ${{ count }} MCP servers`,
+              },
+            )}`,
+          );
+      break;
+    }
+    case "mcp-server-remove": {
+      const count = countEntities(mcpServerIds);
+      label = done
+        ? resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Removed ${{ count }} MCP server`,
+                other: part`Removed ${{ count }} MCP servers`,
+              },
+            )}`,
+          )
+        : resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Tried to remove ${{ count }} MCP server`,
+                other: part`Tried to remove ${{ count }} MCP servers`,
               },
             )}`,
           );

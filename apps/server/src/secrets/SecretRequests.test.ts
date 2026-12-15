@@ -72,7 +72,11 @@ const withService = <A, E>(
     readonly directory?: string;
     readonly runStatus?: string;
     readonly closedFirst?: boolean;
-    readonly fields?: ReadonlyArray<{ readonly name: string; readonly label: string }>;
+    readonly fields?: ReadonlyArray<{
+      readonly name: string;
+      readonly label: string;
+      readonly optional?: boolean;
+    }>;
     /** Interrupts the answer at this stored value, as a dropped client connection does. */
     readonly interruptAtCreate?: number;
     readonly resolver?: Layer.Layer<SecretResolver.SecretResolver>;
@@ -305,6 +309,7 @@ const loginFields = [
   { name: "email", label: "Email" },
   { name: "constructor", label: "Password" },
   { name: "__proto__", label: "Code" },
+  { name: "host", label: "Host", optional: true },
 ];
 // Built from entries: a literal `__proto__` key would set the prototype instead.
 const loginValues = (email: string, password: string, code = "482916") =>

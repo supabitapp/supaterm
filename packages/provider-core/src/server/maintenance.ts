@@ -19,6 +19,8 @@ export interface ProviderMaintenanceCapabilities {
   readonly requireVerifiedLatestVersion?: boolean;
   readonly compareVersions?: (current: string, latest: string) => number;
   readonly installPath?: string;
+  /** Names the installation the launched command runs, alike across Supaterm servers and versions. */
+  readonly commandPath?: string;
   /** Displayed for manual updates; never executed by Supaterm. */
   readonly manualCommand?: string;
   /** Updates a runtime Supaterm installed itself, used when there is no `update` command. */

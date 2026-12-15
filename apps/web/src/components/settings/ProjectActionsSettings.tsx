@@ -1,3 +1,4 @@
+import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import { scopedSettingsTargetMember } from "./scopedSettings";
 import { AuthSettingsWriteScope } from "@supaterm/contracts";
 import { EnvironmentId, type SupatermProjectFileScript } from "@supaterm/contracts";
@@ -38,11 +39,12 @@ import {
   useSettingsControlLock,
 } from "./settingsLayout";
 import { useSettingsScope } from "./SettingsScopeContext";
-import { T, useGT } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 
 const ACTION_SETTING_KEYS = ["defaultProjectScripts"] as const;
 
 export function ProjectActionsSettings() {
+  const m = useMessages();
   const gt = useGT();
   const { scope, targets, target } = useSettingsScope();
   const { environments } = useEnvironments();
@@ -112,7 +114,10 @@ export function ProjectActionsSettings() {
         scriptId: null,
         initial: payload,
         ...(createdScriptId ? { createdScriptId } : {}),
-        error: error instanceof Error ? error.message : gt`Failed to import action.`,
+        error:
+          error instanceof Error
+            ? (thrownErrorMessage(error, m) ?? error.message)
+            : gt`Failed to import action.`,
       });
     }
   };

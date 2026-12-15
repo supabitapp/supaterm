@@ -85,8 +85,7 @@ import {
 } from "./queuedMessageEdit";
 import type { EditQueuedRunRequest } from "./QueuedRunsControl";
 import { usePaneInputOwner } from "../../chatPanes/paneScope";
-import { msg, useMessages } from "gt-react";
-import { m } from "~/i18n/messages";
+import { msg, useMessages, getMessages } from "gt-react";
 import type { QueuedMessageStashMove } from "./useComposerStash";
 
 interface EditingQueuedRun {
@@ -133,22 +132,27 @@ async function submitQueuedRunEdit(input: {
   readonly editQueuedRun: ReturnType<typeof useEditQueuedRunCommand>;
   readonly draftChanged: () => boolean;
 }): Promise<string | null> {
+  const m = await getMessages();
   const { environmentId, draftTarget, editing, content } = input;
   const editText = trimMessageText(content.prompt);
   const newAttachments = [...content.images, ...content.files];
   const uploadFiles = async (files: ReadonlyArray<ComposerFileAttachment>) => {
+    const m = await getMessages();
     const validateFiles = () => {
       const config = appAtomRegistry.get(environmentServerConfigsAtom).get(environmentId) ?? null;
-      const reason = fileAttachmentCapabilityBlockReason({
-        files,
-        environmentId,
-        attachmentUploadsCapabilityKnown: config !== null,
-        supportsAttachmentUploads: config !== null,
-        maxFileAttachmentBytes: environmentFileAttachmentBytes(
-          config,
-          readPreparedConnection(environmentId),
-        ),
-      });
+      const reason = fileAttachmentCapabilityBlockReason(
+        {
+          files,
+          environmentId,
+          attachmentUploadsCapabilityKnown: config !== null,
+          supportsAttachmentUploads: config !== null,
+          maxFileAttachmentBytes: environmentFileAttachmentBytes(
+            config,
+            readPreparedConnection(environmentId),
+          ),
+        },
+        m,
+      );
       if (reason !== null) throw new Error(reason);
     };
     validateFiles();
@@ -157,7 +161,8 @@ async function submitQueuedRunEdit(input: {
     await refreshExpiredAttachmentUploads({ environmentId, images: files, draftTarget });
     validateFiles();
     const uploaded = getUploadedAttachments({ environmentId, images: files });
-    if (uploaded === null) throw new Error(m(msg("Retry or remove failed uploads before saving.")));
+    if (uploaded === null)
+      throw new Error((await getMessages())(msg("Retry or remove failed uploads before saving.")));
     return uploaded;
   };
   try {
@@ -242,7 +247,7 @@ export function useQueuedRunEdit(input: {
   readonly promptRef: { current: string };
   readonly composerRef: RefObject<ChatComposerHandle | null>;
 }) {
-  const messages = useMessages();
+  const m = useMessages();
   const {
     environmentId,
     routeThreadRef,
@@ -516,7 +521,7 @@ export function useQueuedRunEdit(input: {
       environmentThreadDetails.quietThreadAtom({ environmentId, threadId: edited.threadId }),
     )?.projection;
     if (!projection) return;
-    const workflow = deriveThreadQueueWorkflowState(projection, undefined, messages);
+    const workflow = deriveThreadQueueWorkflowState(projection, undefined, m);
     const queued = workflow.queuedRuns.find(({ run }) => run.id === edited.runId);
     if (
       queued === undefined ||

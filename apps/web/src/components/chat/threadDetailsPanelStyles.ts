@@ -62,3 +62,10 @@ export const THREAD_DETAILS_PANEL_SPLIT_SEPARATOR_CLASS =
 export const THREAD_DETAILS_PANEL_SPLIT_CHECKS_CLASS = `${THREAD_DETAILS_PANEL_CONTROL_CLASS} min-w-6 pointer-coarse:min-w-11 justify-center rounded-none ${THREAD_DETAILS_PANEL_SPLIT_BUTTON_SURFACE_CLASS}`;
 
 export const THREAD_DETAILS_PANEL_SPLIT_ICON_CLASS = `${THREAD_DETAILS_PANEL_CONTROL_CLASS} w-6 pointer-coarse:w-11 justify-center rounded-none px-0 ${THREAD_DETAILS_PANEL_SPLIT_BUTTON_SURFACE_CLASS}`;
+
+export const BACKGROUND_WORK_TOOLTIP = {
+  side: "top",
+  align: "center",
+  sideOffset: 4,
+  collisionAvoidance: { align: "shift", fallbackAxisSide: "none" },
+} as const;

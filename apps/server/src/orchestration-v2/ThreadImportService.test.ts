@@ -4,21 +4,24 @@ import {
   type CommandId,
   EnvironmentId,
   ProjectId,
+  ProviderDriverKind,
   ProviderInstanceId,
-  RunId,
   ThreadId,
+  threadMoveMessageId,
 } from "@supaterm/contracts";
+import type * as ProviderAdapter from "@supaterm/provider-core/server/ProviderAdapter";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Ref from "effect/Ref";
 
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
-import * as EventSink from "./EventSink.ts";
-import * as EventStore from "./EventStore.ts";
+import { CodexProviderCapabilities } from "./Adapters/CodexAdapter.ts";
 import { OrchestratorDispatchError } from "./Orchestrator.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
+import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import * as ThreadImportService from "./ThreadImportService.ts";
 import * as ThreadManagement from "./ThreadManagementService.ts";
+import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
 
 const modelSelection = { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" };
 const source = {
@@ -54,44 +57,59 @@ const request = {
   continuationPrompt: "Carry on from where you stopped on the laptop.",
 };
 
-const stores = Layer.mergeAll(EventStore.layer, ProjectionStore.layer).pipe(
-  Layer.provideMerge(SqlitePersistence.layerMemory),
-);
+const codexAdapter: ProviderAdapter.ProviderAdapter["Service"] = {
+  instanceId: ProviderInstanceId.make("codex"),
+  driver: ProviderDriverKind.make("codex"),
+  getCapabilities: () => Effect.succeed(CodexProviderCapabilities),
+  planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" }),
+  openSession: () => Effect.die("ThreadImportService test does not run the effect worker"),
+};
 
-const layerFor = (dispatched: Ref.Ref<ReadonlyArray<CommandId>>, rejectContinuation = false) =>
-  ThreadImportService.layer.pipe(
-    Layer.provide(
-      Layer.unwrap(
-        Effect.gen(function* () {
-          const projections = yield* ProjectionStore.ProjectionStoreV2;
-          return Layer.mock(ThreadManagement.ThreadManagementService)({
-            getThreadShell: (threadId) => projections.getThreadShell(threadId).pipe(Effect.orDie),
-            dispatch: (command) =>
-              Ref.update(dispatched, (seen) => [...seen, command.commandId]).pipe(
-                Effect.andThen(
-                  rejectContinuation
-                    ? Effect.fail(
-                        new OrchestratorDispatchError({
-                          commandId: command.commandId,
-                          commandType: command.type,
-                          cause: "The model is unavailable.",
-                        }),
-                      )
-                    : Effect.succeed({} as never),
-                ),
-              ),
-            getThreadRecords: () =>
-              Effect.succeed({
-                messages: rejectContinuation ? [] : [{ runId: RunId.make("run:continued") }],
-              } as never),
-          });
-        }),
-      ),
-    ),
-    Layer.provide(EventSink.layer),
-    Layer.provideMerge(stores),
-    Layer.provide(NodeCrypto.layer),
+const layerFor = (dispatched: Ref.Ref<ReadonlyArray<CommandId>>, rejectContinuation = false) => {
+  const baseRuntime = ProviderReplayHarness.layerWithRegistry(
+    { name: "thread-import-service" },
+    ProviderAdapterRegistry.layerFromAdapters([codexAdapter]),
+    {
+      databaseLayer: SqlitePersistence.layerMemory,
+      runEffectWorker: false,
+      settings: {
+        providerInstances: {
+          [modelSelection.instanceId]: { driver: codexAdapter.driver, enabled: true },
+        },
+      },
+    },
   );
+  const decoratedThreads = Layer.effect(
+    ThreadManagement.ThreadManagementService,
+    Effect.gen(function* () {
+      const threads = yield* ThreadManagement.ThreadManagementService;
+      return ThreadManagement.ThreadManagementService.of({
+        ...threads,
+        dispatch: (command) =>
+          Ref.update(dispatched, (seen) => [...seen, command.commandId]).pipe(
+            Effect.andThen(
+              rejectContinuation
+                ? Effect.fail(
+                    new OrchestratorDispatchError({
+                      commandId: command.commandId,
+                      commandType: command.type,
+                      cause: "The model is unavailable.",
+                    }),
+                  )
+                : threads.dispatch(command),
+            ),
+          ),
+      });
+    }),
+  ).pipe(Layer.provide(baseRuntime));
+
+  return Layer.mergeAll(
+    baseRuntime,
+    ThreadImportService.layer.pipe(
+      Layer.provide(Layer.mergeAll(baseRuntime, decoratedThreads, NodeCrypto.layer)),
+    ),
+  );
+};
 
 it.effect("an import writes the conversation as imported history, once", () =>
   Effect.gen(function* () {
@@ -102,19 +120,26 @@ it.effect("an import writes the conversation as imported history, once", () =>
 
       const first = yield* imports.importThread(request);
       assert.isTrue(first.created);
-      assert.equal(first.runId, RunId.make("run:continued"));
+      assert.isNotNull(first.runId);
       const projection = yield* projections.getThreadProjection(first.threadId);
       assert.equal(projection.thread.historyOrigin, "v1_import");
       assert.deepEqual(projection.thread.linkOrigin, request.linkOrigin);
       assert.deepEqual(
-        projection.messages.map((message) => [message.role, message.text, message.runId]),
+        projection.messages
+          .filter((message) => message.runId === null)
+          .map((message) => [message.role, message.text, message.runId]),
         history.map((message) => [message.role, message.text, null]),
       );
+      const continuedRun = projection.runs.find((run) => run.id === first.runId);
+      assert.equal(continuedRun?.userMessageId, threadMoveMessageId(first.threadId));
 
       const retried = yield* imports.importThread(request);
       assert.deepEqual(retried, { ...first, created: false });
       const after = yield* projections.getThreadProjection(first.threadId);
-      assert.equal(after.messages.length, history.length);
+      assert.equal(
+        after.messages.filter((message) => message.runId === null).length,
+        history.length,
+      );
       const commands = yield* Ref.get(dispatched);
       assert.equal(commands.length, 2);
       assert.equal(commands[0], commands[1]);

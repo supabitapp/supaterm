@@ -29,7 +29,7 @@ import {
 import { createCommandPermissions } from "./commandPermissions.ts";
 import { vcsCommandScheduler } from "./vcsCommandScheduler.ts";
 import { invalidateCachedVcsRefs } from "./vcsRefInvalidation.ts";
-import { mFallback, msg, type Msg } from "gt-i18n";
+import { msg, type Msg, mSource } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 export const VcsActionOperation = Schema.Literals([
@@ -239,11 +239,11 @@ function hookRunningText(hookName: string): string | Msg {
  */
 export function vcsActionLabelText(
   state: Pick<VcsActionState, "currentLabel" | "hookName">,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string | null {
   const label = state.currentLabel;
   if (label === RUN_ACTION_LABEL) return resolve(RUN_ACTION_LABEL);
-  if (state.hookName !== null && label === mFallback(hookRunningText(state.hookName))) {
+  if (state.hookName !== null && label === mSource(hookRunningText(state.hookName))) {
     return resolve(hookRunningText(state.hookName));
   }
   return label;
@@ -252,7 +252,7 @@ export function vcsActionLabelText(
 /** @public The action's error in the active language; messages from the server stay as they are. */
 export function vcsActionErrorText(
   state: Pick<VcsActionState, "error">,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string | null {
   return state.error === ACTION_FAILED_ERROR ? resolve(ACTION_FAILED_ERROR) : state.error;
 }
@@ -401,7 +401,7 @@ export function applyVcsActionProgressEvent(
         actionId: event.actionId,
         action: event.action,
         operation: "run_change_request",
-        currentLabel: mFallback(hookRunningText(event.hookName)),
+        currentLabel: mSource(hookRunningText(event.hookName)),
         hookName: event.hookName,
         hookStartedAtMs: now,
         lastOutputLine: null,

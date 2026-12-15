@@ -65,6 +65,12 @@ describe("resolveSupatermMcpToolDefinition", () => {
     expect(resolveSupatermMcpToolDefinition("supaterm_thread_configure", {})?.labels).toEqual(
       resolveSupatermMcpToolDefinition("supaterm_thread_configuration")?.labels,
     );
+    expect(
+      resolveSupatermMcpToolDefinition("supaterm_mcp_server_update", {
+        toolName: "supaterm_mcp_server_update",
+        args: { name: "docs", server: null },
+      })?.summaryAction,
+    ).toBe("mcp-server-remove");
   });
 });
 

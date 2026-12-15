@@ -20,8 +20,8 @@ import { serverEnvironment } from "../../state/server";
 import { useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { RefreshIcon } from "../ui/refresh-icon";
-import { T, useGT, msg, useMessages } from "gt-react";
-import { m, type MessageResolver } from "../../i18n/messages";
+import { T, useGT, msg, useMessages, mSource } from "gt-react";
+import { type MessageResolver } from "../../i18n/messages";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 function getIncompatibleVersion(status: ServerProvider) {
@@ -121,7 +121,7 @@ export function welcomeSetupFor(status: ServerProvider): "install" | "signIn" | 
 
 export function getProviderStatusMessage(
   status: ServerProvider,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   if (
     status.auth.status !== "unauthenticated" &&

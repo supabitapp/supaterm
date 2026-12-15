@@ -77,6 +77,15 @@ describe("collectComposerInlineTokens", () => {
     ]);
   });
 
+  it("ignores `$` in file links and context references wherever they sit", () => {
+    const text =
+      "$a$ [cost $a+b$](supaterm-context://v1/image/ctx_abc) [posts.$id.tsx](posts.$id.tsx) and $x$ ok";
+    expect(composerMathRanges(text).map(({ source, start }) => [source, start])).toEqual([
+      ["$a$", 0],
+      ["$x$", text.indexOf("$x$")],
+    ]);
+  });
+
   it("does not convert incomplete trailing tokens", () => {
     expect(collectComposerInlineTokens("Use $ui")).toEqual([]);
     expect(collectComposerInlineTokens("Inspect @AGENTS.md")).toEqual([]);

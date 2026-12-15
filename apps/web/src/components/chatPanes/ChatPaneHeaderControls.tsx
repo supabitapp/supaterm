@@ -6,10 +6,11 @@ import { useChatPaneStore } from "../../chatPanes/store";
 import { Button } from "../ui/button";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { startPaneDrag } from "./paneHeaderDrag";
-import { T, useGT } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 
 export function ChatPaneHeaderControls({ title }: { title: string }) {
   const gt = useGT();
+  const m = useMessages();
   const scope = usePaneScope();
   const paneId = scope?.paneId ?? null;
   const panes = useChatPaneStore((state) => state.layout?.cells.length ?? 1);
@@ -52,7 +53,7 @@ export function ChatPaneHeaderControls({ title }: { title: string }) {
                 type="button"
                 aria-label={gt`Move pane`}
                 className="relative inline-flex size-6 cursor-grab touch-none items-center justify-center rounded-sm text-muted-foreground transition-colors before:absolute before:-inset-y-2 before:right-0 before:-left-2 hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset active:cursor-grabbing"
-                onPointerDown={(event) => startPaneDrag(event.nativeEvent, paneId, title)}
+                onPointerDown={(event) => startPaneDrag(event.nativeEvent, paneId, title, m)}
               />
             }
           >

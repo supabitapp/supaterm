@@ -25,7 +25,7 @@ import {
   uniformMobileSetting,
   type ScopedMobileSettingsTarget,
 } from "./settings-scoped-server";
-import { T, useGT } from "gt-react-native";
+import { T, useGT, useMessages } from "gt-react-native";
 
 const AUTO_MARK_DONE_DEFAULT_DAYS = DEFAULT_SERVER_SETTINGS.sidebarAutoMarkDoneAfterDays ?? 7;
 
@@ -44,6 +44,7 @@ export function ThreadBehaviorSettingsRows(props: {
     },
   ) => void;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const { projectSelected, disabled, write: writeToAll } = props;
   const displayTargets = props.targets;
@@ -69,7 +70,7 @@ export function ThreadBehaviorSettingsRows(props: {
   );
 
   const disabledFor = (...keys: string[]) =>
-    disabled || managedSettingReason(displayTargets, keys) !== undefined;
+    disabled || managedSettingReason(displayTargets, keys, m) !== undefined;
   const afterDays = referenceSettings.sidebarAutoMarkDoneAfterDays;
 
   return (

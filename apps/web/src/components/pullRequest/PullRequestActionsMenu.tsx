@@ -59,14 +59,14 @@ import { PullRequestGlyph } from "./pullRequestIcons";
 import type { PickableEnvironment } from "./pullRequestProjectAssignment.logic";
 import { PullRequestThreadLinks } from "./PullRequestThreadLinks";
 import { changeRequestTermKind } from "./changeRequestTerm";
-import { msg, T, useGT, useMessages, select, Select } from "gt-react";
-import { m, type MessageResolver } from "~/i18n/messages";
+import { msg, mSource, T, useGT, useMessages, select, Select } from "gt-react";
+import { type MessageResolver } from "~/i18n/messages";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 function deleteBranchHint(
   detail: Pick<PullRequestDetail, "headBranch" | "headRepositoryNameWithOwner" | "repository">,
   { connected, armed }: { readonly connected: boolean; readonly armed: boolean },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   if (!connected) return resolve(msg("Reconnect to delete this branch"));
   if (armed) return resolve(msg("Local branches and worktrees are not changed"));
@@ -301,8 +301,8 @@ export function PullRequestActionsMenu({
       setMaintainerEditsChoice(previousChoice);
       toastManager.add({
         type: "error",
-        title: m(msg("Could not save maintainer access")),
-        description: readableFailure(squashAtomCommandFailure(result), m(msg("Try again."))),
+        title: resolve(msg("Could not save maintainer access")),
+        description: readableFailure(squashAtomCommandFailure(result), resolve(msg("Try again."))),
       });
       return;
     }

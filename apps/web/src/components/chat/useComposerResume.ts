@@ -19,8 +19,7 @@ import type { makeThreadErrorSetter } from "../ChatView.logic";
 import { draftSendState } from "./chatViewSend";
 import type { useTimelineFollow } from "./useTimelineFollow";
 import type { useUsageLimitsPanel } from "./useUsageLimitsPanel";
-import { m } from "~/i18n/messages";
-import { msg } from "gt-react";
+import { msg, useMessages } from "gt-react";
 
 interface ComposerResumeInput {
   readonly environmentId: EnvironmentId;
@@ -54,6 +53,7 @@ interface ComposerResumeInput {
  * in its queue. Shares the per-route send lock with the composer's send paths.
  */
 export function useComposerResume(input: ComposerResumeInput) {
+  const m = useMessages();
   const {
     environmentId,
     routeThreadKey,

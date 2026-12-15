@@ -2,7 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { threadKey } from "@supaterm/client-runtime/state/entities";
 import type { EnvironmentId, KeybindingCommand } from "@supaterm/contracts";
 import { type NavigateOptions, RouterContextProvider, useRouter } from "@tanstack/react-router";
-import { type CSSProperties, useEffect, useState } from "react";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { ComposerHandleContext } from "../composerHandleContext";
@@ -31,6 +31,7 @@ import {
   revealThreadPopout,
   useThreadPopoutStore,
 } from "../threadPopoutStore";
+import type { ChatComposerHandle } from "./chat/ChatComposer";
 import { registerOpenFavoriteEditorCommand } from "./chat/OpenInPickerShortcut";
 import { LinkPullRequestDialogHost } from "./pullRequest/LinkPullRequestDialog";
 import { ConfirmDialogHost } from "./ConfirmDialogHost";
@@ -133,6 +134,7 @@ export function ThreadPopoutWindow({ popout }: { readonly popout: ThreadPopout }
     [popout.window, threadRef.environmentId],
   );
   const panelAnimations = usePanelAnimationSettings();
+  const composerRef = useRef<ChatComposerHandle | null>(null);
 
   if (gone) return null;
   return createPortal(
@@ -149,7 +151,7 @@ export function ThreadPopoutWindow({ popout }: { readonly popout: ThreadPopout }
             <ConfirmDialogHost />
             <LinkPullRequestDialogHost />
             <SharedTooltipProvider>
-              <ComposerHandleContext value={null}>
+              <ComposerHandleContext value={composerRef}>
                 <ChatView
                   environmentId={threadRef.environmentId}
                   threadId={threadRef.threadId}

@@ -42,8 +42,7 @@ import {
   releaseSentComposerDraft,
 } from "../../state/threadOutboxEditing";
 import { environmentThreadDetails, threadEnvironment } from "../../state/threads";
-import { useMessages } from "gt-react";
-import { m } from "../../i18n/messages";
+import { getMessages, useMessages } from "gt-react";
 
 const NOT_PENDING_ATOM = Atom.make(false).pipe(Atom.withLabel("side-chat:worktree-not-pending"));
 
@@ -91,7 +90,7 @@ export async function sendSideChatDraftMessage<A>(input: {
 }) {
   const { draftId, ...send } = input;
   const result = await sendSideChatFirstMessage({
-    resolve: m,
+    resolve: await getMessages(),
     registry: appAtomRegistry,
     forkSideChat: threadEnvironment.forkSideChat,
     readThread: readThreadShell,

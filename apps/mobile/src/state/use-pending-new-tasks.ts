@@ -5,6 +5,7 @@ import { Atom } from "effect/reactivity";
 import { useMessages } from "gt-react-native";
 import { useMemo } from "react";
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shell";
+import { deriveUnsentThreadTitle } from "../lib/projectThreadStartTurn";
 import { appAtomRegistry } from "./atom-registry";
 import {
   applyHeldNewTaskDraft,
@@ -91,7 +92,10 @@ const threadOutboxSendGateAtom = Atom.make((get): ThreadOutboxSendGate => {
 export function usePendingNewTasks(): ReadonlyArray<PendingNewTask> {
   const resolve = useMessages();
   const queuedMessagesByThreadKey = useThreadOutboxMessages();
-  const draftTasks = useAtomValue(pendingDraftTasksAtom);
+  const draftTasks = useAtomValue(pendingDraftTasksAtom).map((task) => ({
+    ...task,
+    title: deriveUnsentThreadTitle(task.draft, resolve),
+  }));
   const sendGate = useAtomValue(threadOutboxSendGateAtom);
   const hiddenKeys = useAtomValue(environmentThreadShells.hiddenThreadKeysAtom);
   const visibleMessages = flattenQueuedThreadMessages(queuedMessagesByThreadKey).filter(

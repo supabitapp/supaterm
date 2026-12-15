@@ -27,7 +27,8 @@ import type {
   DeviceScreenSize,
 } from "@supaterm/client-runtime/device/stream";
 import { observeResize } from "~/lib/observeResize";
-import { T, useGT } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
+import { useStableCallback } from "~/hooks/useStableCallback";
 
 const NO_SESSION_ATOM = Atom.make<DeviceStreamSession | null>(null).pipe(
   Atom.withLabel("device-stream:none"),
@@ -115,11 +116,13 @@ export function DeviceStreamView(props: {
     cancelPhoneInputRef.current = cancel;
   };
   const access = useDeviceHubAccess(props.environmentId, props.hostId);
+  const resolve = useStableCallback(useMessages());
   const ownViewId = useId();
   const viewId = props.viewId ?? ownViewId;
   const session = useAtomValue(
     access && props.visible
       ? deviceStreamSessionAtom({
+          resolve,
           environmentId: props.environmentId,
           hostId: props.hostId,
           platform: props.platform,

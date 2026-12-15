@@ -11,8 +11,8 @@ import {
 } from "@supaterm/contracts";
 import type { AppSymbolName } from "../../components/ui/AppSymbol";
 import { PullRequestGlyph } from "./pullRequestGlyphs";
-import { msg, select } from "gt-react-native";
-import { m, type MessageResolver } from "../../i18n/messages";
+import { msg, select, mSource } from "gt-react-native";
+import { type MessageResolver } from "../../i18n/messages";
 import { changeRequestTermKind } from "../../lib/changeRequestTerm";
 
 type ActionDetail = Pick<
@@ -57,7 +57,7 @@ export function mergeMethodKind(method: PullRequestMergeMethod | undefined) {
 export function pullRequestActionLabel(
   action: PullRequestAction,
   terminology: ChangeRequestTerminology,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   const term = changeRequestTermKind(terminology);
   switch (action) {
@@ -194,7 +194,7 @@ export function mergeUnavailableReason(
   pr: ActionDetail,
   connectionAllowsWrites: boolean,
   terminology: ChangeRequestTerminology,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ) {
   const term = changeRequestTermKind(terminology);
   if (pr.state === "merged")
@@ -243,5 +243,5 @@ export function mergeUnavailableReason(
 
 export const openOnProviderLabel = (
   provider: SourceControlProviderKind,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ) => resolve(msg`Open on ${{ provider: sourceControlClients.get(provider).label }}`);

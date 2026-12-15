@@ -1,5 +1,6 @@
 import { resolvePullRequestDetailChecks } from "@supaterm/client-runtime/pull-request-checks";
 import { sourceControlClients } from "@supaterm/client-runtime/source-control-clients";
+import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { PullRequestChangeBreakdownRows } from "../pullRequest/PullRequestChangeBreakdownStat";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import { preloadPullRequestDetailPanel } from "./rightPanelSurfacePreload";
@@ -130,6 +131,7 @@ export function ThreadDetailsPrRow({
 }) {
   const messages = useMessages();
   const gt = useGT();
+  const formatCount = new Intl.NumberFormat(useFormattingLocale()).format;
   const serverConfigs = useServerConfigs();
   const supportsPullRequests = serverConfigs.has(environmentId);
   const repository = sourceControlClients.repositorySelector(project?.repositoryIdentity);
@@ -441,8 +443,9 @@ export function ThreadDetailsPrRow({
                 <div className="flex min-w-0 items-center gap-2">
                   <DiffIcon className="size-3 shrink-0 text-muted-foreground" />
                   <div className="min-w-0 flex items-baseline gap-1 truncate text-foreground/75">
-                    {gt`${plural({ count: detail.changedFiles }, { one: part`${{ formatted: detail.changedFiles.toLocaleString() }} file`, other: part`${{ formatted: detail.changedFiles.toLocaleString() }} files` })}`}
+                    {gt`${plural({ count: detail.changedFiles }, { one: part`${{ formatted: formatCount(detail.changedFiles) }} file`, other: part`${{ formatted: formatCount(detail.changedFiles) }} files` })}`}
                     <PullRequestDiffStat
+                      formatCount={formatCount}
                       additions={detail.additions}
                       deletions={detail.deletions}
                     />
@@ -450,6 +453,7 @@ export function ThreadDetailsPrRow({
                 </div>
                 {reference !== null && (detail.additions > 0 || detail.deletions > 0) ? (
                   <PullRequestChangeBreakdownRows
+                    formatCount={formatCount}
                     environmentId={environmentId}
                     reference={reference}
                     className="pl-5 text-foreground/75"

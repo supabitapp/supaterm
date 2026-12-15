@@ -23,8 +23,8 @@ import {
   type ProviderUpdateRunOutcome,
 } from "../ProviderUpdateLaunchNotification.logic";
 import type { ServerUpdateOutcome, ServerUpdateTarget } from "../ServerUpdateAction";
-import { msg, plural, part } from "gt-react";
-import { m, type MessageResolver } from "~/i18n/messages";
+import { msg, plural, part, type M, mSource } from "gt-react";
+import { type MessageResolver } from "~/i18n/messages";
 
 export interface UpdateEverythingMachine {
   readonly environmentId: EnvironmentId;
@@ -101,7 +101,7 @@ export function resolveFleetTargetVersion(
 export function collectServerUpdateTargets(
   machines: ReadonlyArray<UpdateEverythingMachine>,
   targetVersion: string,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): { readonly targets: ServerUpdateTarget[]; readonly skipped: SkippedMachine[] } {
   const targets: ServerUpdateTarget[] = [];
   const skipped: SkippedMachine[] = [];
@@ -160,7 +160,7 @@ export function collectServerUpdateTargets(
 
 function unavailableReason(
   machine: UpdateEverythingMachine,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string | null {
   if (machine.turnedOff === true) {
     return resolve(
@@ -186,7 +186,10 @@ export interface ChannelSwitchRelease {
   readonly databaseMigration: number | undefined;
 }
 
-export const channelSwitchLabel = (channel: DesktopUpdateChannel, resolve: MessageResolver = m) =>
+export const channelSwitchLabel = (
+  channel: DesktopUpdateChannel,
+  resolve: MessageResolver = mSource,
+) =>
   channel === "nightly"
     ? resolve(msg({ context: "release track" })`Nightly`)
     : resolve(msg({ context: "release track" })`Stable`);
@@ -200,7 +203,7 @@ function channelSwitchBlockReason(
   fromVersion: string,
   release: ChannelSwitchRelease,
   currentMigration: number | undefined,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string | null {
   if (!crossesTrack(fromVersion, release)) return null;
   const from = channelSwitchLabel(desktopUpdateChannelOf(fromVersion), resolve);
@@ -235,7 +238,7 @@ export function localSwitchBlockReason(
   }>,
   backendCount: number,
   localEnvironmentEnabled: boolean,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string | null {
   if (!localEnvironmentEnabled || !crossesTrack(appVersion, release)) return null;
   if (
@@ -259,7 +262,7 @@ export function localSwitchBlockReason(
 export function collectChannelSwitchTargets(
   machines: ReadonlyArray<UpdateEverythingMachine>,
   release: ChannelSwitchRelease,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): { readonly targets: ServerUpdateTarget[]; readonly skipped: SkippedMachine[] } {
   const targets: ServerUpdateTarget[] = [];
   const skipped: SkippedMachine[] = [];
@@ -347,6 +350,7 @@ export function collectChannelSwitchTargets(
 export function awaitsTrackSwitch(
   machine: Pick<UpdateEverythingMachine, "serverConfig" | "hostedByThisApp">,
   channel: DesktopUpdateChannel,
+  m: M,
 ): boolean {
   const config = machine.serverConfig;
   return (
@@ -469,6 +473,7 @@ export type RestoredRetry = ServerUpdateTarget | "current";
 export function resolveRestoredRetry(
   machine: UpdateRunMachine,
   machines: ReadonlyArray<UpdateEverythingMachine>,
+  m: M = mSource,
 ): RestoredRetry | null {
   const targetVersion = machine.handedOffVersion;
   if (machine.result !== "failed" || machine.server !== null || targetVersion === null) return null;
@@ -482,7 +487,7 @@ export function resolveRestoredRetry(
   ) {
     return "current";
   }
-  return collectServerUpdateTargets([current], targetVersion).targets[0] ?? null;
+  return collectServerUpdateTargets([current], targetVersion, m).targets[0] ?? null;
 }
 
 export function isServerUpdateHandedOff(state: ServerUpdateState): boolean {
@@ -499,7 +504,7 @@ export function closeFinishedUpdateRun(run: UpdateEverythingRun): UpdateEverythi
 
 const UPDATE_SLOW_AFTER_MS = 3 * 60 * 1000;
 
-export function formatUpdateElapsed(ms: number, resolve: MessageResolver = m): string {
+export function formatUpdateElapsed(ms: number, resolve: MessageResolver = mSource): string {
   const minutes = Math.floor(ms / 60_000);
   if (minutes < 1) return resolve(msg("<1m"));
   if (minutes < 60) return resolve(msg`${{ minutes }}m`);
@@ -531,7 +536,7 @@ export function describeUpdateCapsule(
   machines: ReadonlyArray<UpdateRunMachineView>,
   local: UpdateRunLocalState,
   now: number,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): UpdateCapsuleView {
   if (run.phase === "countdown" && run.restartAt !== null) {
     const seconds = Math.max(0, Math.ceil((run.restartAt - now) / 1000));
@@ -624,15 +629,18 @@ export interface UpdateEverythingResult {
   readonly restarting: ReadonlyArray<string>;
 }
 
-export function collectUpdateEverythingResult(input: {
-  readonly localVersion: string | null;
-  readonly localFailures: ReadonlyArray<string>;
-  readonly servers: ReadonlyArray<{
-    readonly label: string;
-    readonly outcome: ServerUpdateOutcome;
-  }>;
-  readonly providers: ReadonlyArray<ProviderUpdateRunOutcome>;
-}): UpdateEverythingResult {
+export function collectUpdateEverythingResult(
+  input: {
+    readonly localVersion: string | null;
+    readonly localFailures: ReadonlyArray<string>;
+    readonly servers: ReadonlyArray<{
+      readonly label: string;
+      readonly outcome: ServerUpdateOutcome;
+    }>;
+    readonly providers: ReadonlyArray<ProviderUpdateRunOutcome>;
+  },
+  m: M,
+): UpdateEverythingResult {
   return {
     localVersion: input.localVersion,
     updatedServers: input.servers.filter(({ outcome }) => outcome.status === "updated").length,
@@ -651,6 +659,7 @@ export function collectUpdateEverythingResult(input: {
 export function getUpdateEverythingToastView(
   result: UpdateEverythingResult,
   appVersion: string,
+  m: MessageResolver,
 ): {
   readonly type: "success" | "error";
   readonly title: string;
@@ -917,7 +926,7 @@ function joinList(parts: ReadonlyArray<string>, resolve: MessageResolver): strin
 /** One row per machine: this app's machines first, then servers, provider-only, and skipped. */
 export function describeUpdateEverything(
   plan: UpdateEverythingPlan,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): {
   readonly summary: string;
   readonly version: string | null;

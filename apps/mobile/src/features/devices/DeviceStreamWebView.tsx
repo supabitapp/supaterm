@@ -22,8 +22,8 @@ import {
   type DeviceStreamConfiguration,
 } from "./device-stream-document";
 import { isMarked, type Marked } from "@supaterm/client-runtime/errors";
-import { msg, useGT } from "gt-react-native";
-import { m, type MessageResolver } from "../../i18n/messages";
+import { msg, useGT, useMessages } from "gt-react-native";
+import { type MessageResolver } from "../../i18n/messages";
 
 /** Resolves a status detail the WebView left marked, including marked values inside it. */
 function streamDetailText(detail: Marked, resolve: MessageResolver): string {
@@ -116,6 +116,7 @@ function DeviceStreamDocumentView({
   readonly onStreaming: () => void;
   readonly onRecoverProcess: () => boolean;
 }) {
+  const m = useMessages();
   const webView = useRef<WebView<object>>(null);
   const gt = useGT();
   const active = useRef(false);

@@ -1,11 +1,11 @@
 import type { StatusTone } from "../../components/StatusPill";
 import type { RemoteClientConnectionState } from "../../lib/connection";
-import { msg } from "gt-react-native";
-import { m, type MessageResolver } from "../../i18n/messages";
+import { msg, mSource } from "gt-react-native";
+import { type MessageResolver } from "../../i18n/messages";
 
 export function connectionTone(
   state: RemoteClientConnectionState,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): StatusTone {
   switch (state) {
     case "connected":

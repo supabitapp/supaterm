@@ -6,10 +6,10 @@ import {
 } from "@supaterm/client-runtime/thread-pull-requests";
 import type { ThreadPullRequestLink, VcsStatusResult } from "@supaterm/contracts";
 import { splitsSurrogatePair } from "@supaterm/shared/assistantCitations";
-import { msg } from "gt-react-native";
+import { msg, mSource } from "gt-react-native";
 
 import type { AppSymbolName, SFSymbol } from "../../components/ui/AppSymbol";
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 import { pullRequestStatus } from "../pull-requests/pullRequestStatus";
 
 const REGIONAL_INDICATOR = /^\p{RI}$/u;
@@ -67,7 +67,7 @@ export function linkedPullRequestMenuIcon(
 
 export function linkedPullRequestMenuSubtitle(
   link: ThreadPullRequestLink,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   if (link.snapshot === null) {
     return resolve(msg("Waiting for host state"));
@@ -80,7 +80,7 @@ export function linkedPullRequestMenuSubtitle(
 
 export function compactMenuStatus(
   gitStatus: VcsStatusResult | null,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   if (!gitStatus) {
     return resolve(msg("Checking status"));

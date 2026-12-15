@@ -1,3 +1,4 @@
+import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
@@ -55,8 +56,8 @@ import {
   useConnectionDiagnosis,
 } from "../connection/ConnectionDiagnosisDetails";
 import { environmentStatusText } from "../connection/environmentStatusText";
-import { msg, T, useGT, Var, useMessages } from "gt-react-native";
-import { m, type MessageResolver } from "../../i18n/messages";
+import { msg, mSource, T, useGT, Var, useMessages } from "gt-react-native";
+import { type MessageResolver } from "../../i18n/messages";
 
 const BRANCH_SEARCH_DEBOUNCE_MS = 150;
 
@@ -283,6 +284,7 @@ export function NewTaskEnvironmentPickerRouteScreen() {
 }
 
 export function NewTaskBranchPickerRouteScreen() {
+  const m = useMessages();
   const gt = useGT();
   const flow = useServedNewTaskFlow();
   const canWriteSourceControl = useEnvironmentScope(
@@ -344,7 +346,7 @@ export function NewTaskBranchPickerRouteScreen() {
           const error = squashAtomCommandFailure(result);
           Dialog.alert(
             gt`Could not switch branch`,
-            error instanceof Error ? error.message : gt`The branch could not be checked out.`,
+            errorDisplayMessage(error, m) ?? gt`The branch could not be checked out.`,
           );
         }
         return;
@@ -402,7 +404,7 @@ function branchBadgeLabel(
     readonly branch: VcsRef;
     readonly project: EnvironmentProject | null;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string | null {
   if (input.branch.current) {
     return resolve(msg({ context: "branch badge, the checked-out branch" })`current`);

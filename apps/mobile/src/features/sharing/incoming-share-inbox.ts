@@ -6,8 +6,7 @@ import {
   type IncomingShareDestination,
   type IncomingShareDraft,
 } from "./incoming-share-model";
-import { msg } from "gt-react-native";
-import { m } from "../../i18n/messages";
+import { msg, getMessages } from "gt-react-native";
 
 export interface IncomingShareInboxDependencies {
   readonly loadDrafts: () => Promise<ReadonlyArray<IncomingShareDraft>>;
@@ -118,7 +117,8 @@ export class IncomingShareInbox {
         await this.cleanup(built.cleanup);
         this.clearNativePayloads();
         throw new Error(
-          draft.warnings[0] ?? m(msg("The shared content is not supported by the composer.")),
+          draft.warnings[0] ??
+            (await getMessages())(msg("The shared content is not supported by the composer.")),
         );
       }
 
@@ -150,6 +150,7 @@ export class IncomingShareInbox {
     destination: IncomingShareDestination,
   ): Promise<ReadonlyArray<IncomingShareDraft>> {
     return this.runExclusive(async () => {
+      const m = await getMessages();
       const persisted = await this.dependencies.loadDrafts();
       const target = persisted.find((draft) => draft.id === shareId);
       if (!target) {
@@ -193,7 +194,9 @@ export class IncomingShareInbox {
         target.destination.projectId !== expectedDestination.projectId
       ) {
         throw new Error(
-          m(msg("The shared content reservation changed before it could be released.")),
+          (await getMessages())(
+            msg("The shared content reservation changed before it could be released."),
+          ),
         );
       }
 

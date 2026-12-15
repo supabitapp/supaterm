@@ -198,7 +198,7 @@ export interface ProviderEventIngestInput {
   readonly runId?: RunId;
   readonly nodeId?: NodeId;
   readonly rawEventId?: RawEventId;
-  readonly event: ProviderAdapter.ProviderAdapterV2Event;
+  readonly event: ProviderAdapter.ProviderAdapterEvent;
 }
 
 export interface ProviderEventIngestorV2Shape {
@@ -245,8 +245,8 @@ const isEndedProviderTurn = (status: OrchestrationV2ProviderTurn["status"]) =>
  * under the session's request permit and never block a steer, so they stay unlocked.
  */
 const opensLiveTurnQuestion = (
-  event: ProviderAdapter.ProviderAdapterV2Event,
-): event is Extract<ProviderAdapter.ProviderAdapterV2Event, { type: "runtime_request.updated" }> =>
+  event: ProviderAdapter.ProviderAdapterEvent,
+): event is Extract<ProviderAdapter.ProviderAdapterEvent, { type: "runtime_request.updated" }> =>
   event.type === "runtime_request.updated" &&
   event.runtimeRequest.status === "pending" &&
   event.runtimeRequest.kind === "user_input" &&
@@ -363,7 +363,7 @@ export const layer: Layer.Layer<
 
     const endRootProviderTurn = Effect.fn("ProviderEventIngestor.endRootProviderTurn")(function* (
       input: ProviderEventIngestInput,
-      terminal: Extract<ProviderAdapter.ProviderAdapterV2Event, { type: "turn.terminal" }>,
+      terminal: Extract<ProviderAdapter.ProviderAdapterEvent, { type: "turn.terminal" }>,
     ) {
       const stored = yield* storedProviderTurn(input.threadId, terminal.providerTurnId);
       const promptDropped = terminal.promptDropped === true || stored?.promptDropped === true;
@@ -391,7 +391,7 @@ export const layer: Layer.Layer<
 
     const repeatsEndedRootTurn = Effect.fn("ProviderEventIngestor.repeatsEndedRootTurn")(function* (
       input: ProviderEventIngestInput,
-      event: Extract<ProviderAdapter.ProviderAdapterV2Event, { type: "provider_turn.updated" }>,
+      event: Extract<ProviderAdapter.ProviderAdapterEvent, { type: "provider_turn.updated" }>,
     ) {
       const incoming = event.providerTurn;
       if (incoming.runAttemptId === null || !isEndedProviderTurn(incoming.status)) return false;

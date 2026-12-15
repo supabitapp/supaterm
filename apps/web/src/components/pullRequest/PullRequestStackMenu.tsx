@@ -19,9 +19,8 @@ import { PullRequestStackLayers } from "./PullRequestStackLayers";
 import { PullRequestStackHeader } from "./PullRequestStackHeader";
 import { PullRequestGlyph } from "./pullRequestIcons";
 import { mergeHeadPin, readableFailure } from "./pullRequestDetail.logic";
-import { msg, T, useGT, Var, plural, select, part } from "gt-react";
+import { msg, T, useGT, Var, plural, select, part, useMessages } from "gt-react";
 import { changeRequestTermKind } from "./changeRequestTerm";
-import { m } from "~/i18n/messages";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 export function PullRequestStackMenu({
@@ -67,6 +66,7 @@ export function PullRequestStackMenu({
   onSelect?: ((reference: PullRequestRef) => void) | undefined;
   onActed: () => void;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const [open, setOpen] = useState(false);
   const confirm = useInlineConfirm<

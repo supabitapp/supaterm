@@ -5,8 +5,7 @@ import {
   confirmTerminalClose,
   type TerminalCloseTarget,
 } from "./terminalCloseConfirm";
-import { msg, plural, part } from "gt-react";
-import { m } from "~/i18n/messages";
+import { getMessages, mSource, msg, plural, part, type M } from "gt-react";
 
 type BrowserControllersByTabId = Readonly<
   Record<string, Pick<DesktopPreviewOverlay, "controller"> | undefined>
@@ -15,6 +14,7 @@ type BrowserControllersByTabId = Readonly<
 export function agentControlledBrowserCloseConfirmation(
   surfaces: readonly RightPanelSurface[],
   desktopByTabId: BrowserControllersByTabId,
+  m: M = mSource,
 ): string | null {
   const activeBrowserCount = surfaces.filter(
     (surface) =>
@@ -59,7 +59,11 @@ export async function confirmRightPanelSurfacesClose(
     readonly terminalCloseTarget: (terminalId: string) => TerminalCloseTarget;
   },
 ) {
-  const browserMessage = agentControlledBrowserCloseConfirmation(surfaces, context.desktopByTabId);
+  const browserMessage = agentControlledBrowserCloseConfirmation(
+    surfaces,
+    context.desktopByTabId,
+    await getMessages(),
+  );
   if (browserMessage && !(await confirmClose(browserMessage, context.view))) return false;
   return confirmTerminalClose(
     surfaces.flatMap((surface) =>

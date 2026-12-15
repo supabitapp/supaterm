@@ -64,9 +64,9 @@ Thread groups are off by default. Turn on **Settings → Labs → Thread groups*
 - **Rename or ungroup on mobile** by long pressing the heading or tapping **⋯**. These actions reach the group's loaded, unarchived threads, including those hidden by filters.
 - **Start a thread in a group** (web/desktop): Choose **New thread in group** in the group's **⋯** menu. It opens a draft that joins the group when you send it. When the group spans projects or machines, pick where the thread starts.
 - **Drag** (web/desktop): In **Pinned** and **Active**, drop a thread on a group's heading or between its threads to add it, or drag it out to remove it. Drag the heading to move the whole group. Groups appear above ungrouped threads in **Active**.
-- **Act on the group** (web/desktop): Right-click the heading or open its **⋯** menu to pin, mark Done, reopen, snooze, wake, rename, or ungroup. Group actions apply to the threads under that heading. A group with threads in several sections has a heading in each.
+- **Act on the group** (web/desktop): Right-click the heading or open its **⋯** menu to pin, mark Done, reopen, snooze, wake, or ungroup, or choose **Edit group** to change its name and icon. Group actions apply to the threads under that heading. A group with threads in several sections has a heading in each.
 - **Threads an agent starts**: A thread started by another thread joins its group; if the first thread has no group, both join a new group named after it. A fork joins the group of the thread you forked. Subagents, side chats, and delegated tasks do not join groups. A thread you take out of a group stays out.
-- **Ask an agent**: Agents can read each thread's group and add or remove threads, on this machine and on linked machines.
+- **Ask an agent**: Agents can read each thread's group and add or remove threads, on this machine and on linked machines. Agents can also choose an icon for a group.
 - On web and desktop, grouped rows follow your sidebar row settings. Mobile shows the details that differ between threads.
 - If all open threads in a group on this machine are snoozed, a thread you add inherits the latest wake time. Threads waiting for your input stay awake.
 

@@ -16,7 +16,7 @@ import * as McpProviderSessions from "@supaterm/provider-core/server/McpProvider
 import { expandHomePath } from "@supaterm/provider-core/server/pathExpansion";
 import { makeMuseTextGeneration } from "./textGeneration.ts";
 import { ProviderDriverError } from "@supaterm/provider-core/server/errors";
-import { makeMuseAdapterV2 } from "./adapter.ts";
+import { makeMuseAdapter } from "./adapter.ts";
 import * as IdAllocator from "@supaterm/provider-core/server/IdAllocator";
 import * as ProviderContinuationRequests from "@supaterm/provider-core/server/ProviderContinuationRequests";
 import { checkMuseProviderStatus, makePendingMuseProvider } from "./status.ts";
@@ -204,7 +204,7 @@ export const MuseDriver: ProviderDriver<
       ),
     );
     const modelCatalog = snapshot.getSnapshot.pipe(Effect.map((current) => current.models));
-    const orchestrationAdapter = yield* makeMuseAdapterV2({
+    const orchestrationAdapter = yield* makeMuseAdapter({
       instanceId,
       settings: effectiveConfig,
       environment: processEnvironment,

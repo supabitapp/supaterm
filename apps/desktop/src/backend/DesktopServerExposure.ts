@@ -2,6 +2,7 @@ import {
   createAdvertisedEndpoint,
   type CreateAdvertisedEndpointInput,
 } from "@supaterm/shared/advertisedEndpoint";
+import { isBenchmarkingAddressHost } from "@supaterm/shared/hostClassification";
 import {
   DesktopServerExposureModeSchema,
   type AdvertisedEndpoint,
@@ -76,6 +77,7 @@ const normalizeOptionalHost = (value: string | undefined): string | undefined =>
 const isUsableLanIpv4Address = (address: string): boolean =>
   !address.startsWith("127.") &&
   !address.startsWith("169.254.") &&
+  !isBenchmarkingAddressHost(address) &&
   !isTailscaleIpv4Address(address);
 
 const HOST_ONLY_INTERFACE =

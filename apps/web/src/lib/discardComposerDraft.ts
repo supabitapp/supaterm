@@ -12,8 +12,7 @@ import {
 import { showThreadUndoNotice } from "../hooks/showThreadUndoNotice";
 import * as ThreadUndo from "@supaterm/client-runtime/state/thread-undo";
 import { releaseDraftAttachments } from "./attachmentUploadQueue";
-import { msg } from "gt-react";
-import { m } from "../i18n/messages";
+import { msg, getMessages } from "gt-react";
 
 /** Drops a draft's content now, with no undo; staged uploads were already started, so release them. */
 export function discardComposerDraftContent(target: ComposerThreadTarget): void {
@@ -68,12 +67,14 @@ export function discardComposerDraft(target: ComposerThreadTarget): void {
   showThreadUndoNotice({
     action: "Discarded",
     claim,
-    failureTitle: m(msg("Failed to restore draft")),
+    failureTitle: msg("Failed to restore draft"),
     undo: async () => {
       const current = useComposerDraftStore.getState().draftsByThreadKey[key];
       if (current && composerDraftHasUserContent(current)) {
         releaseDiscardedDraft();
-        return AsyncResult.failure(Cause.fail(new Error(m(msg("The draft has new content.")))));
+        return AsyncResult.failure(
+          Cause.fail(new Error((await getMessages())(msg("The draft has new content.")))),
+        );
       }
       useComposerDraftStore.setState((state) => {
         const logicalProjectDraftThreadKeyByLogicalProjectKey = {

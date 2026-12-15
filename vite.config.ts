@@ -307,6 +307,7 @@ export default defineConfig({
         new URL("./packages/shared/src/testing/providerEnv.ts", import.meta.url),
       ),
       NodeURL.fileURLToPath(new URL("./packages/shared/src/testing/gitEnv.ts", import.meta.url)),
+      NodeURL.fileURLToPath(new URL("./packages/shared/src/testing/i18n.ts", import.meta.url)),
     ],
     ...(isRepoRootTestRun
       ? {
@@ -531,7 +532,7 @@ export default defineConfig({
       {
         files: [
           "**/*.{test,spec,story,testkit}.{ts,tsx}",
-          "**/{test,tests,testkit,testing,fixtures,integration}/**",
+          "**/{test,tests,testkit,testing,fixtures}/**",
           "packages/provider-testing/**",
         ],
         rules: { "supaterm/prefer-effect-fn": "off" },
@@ -539,7 +540,7 @@ export default defineConfig({
       {
         files: [
           "**/*.{test,spec,testkit}.{ts,tsx}",
-          "**/{test,tests,testkit,testing,fixtures,integration}/**",
+          "**/{test,tests,testkit,testing,fixtures}/**",
           "packages/provider-testing/**",
         ],
         rules: { "effecttsgo/effect-fn-opportunity": "off" },
@@ -575,7 +576,7 @@ export default defineConfig({
       {
         files: [
           "**/*.{test,spec,story}.{ts,tsx,js,jsx,mts,cts,mjs,cjs}",
-          "apps/server/src/orchestration-v2/story/**/*.{ts,tsx}",
+          "apps/server/testkit/story/**/*.{ts,tsx}",
         ],
         excludeFiles: legacyMockSoupAllowlist,
         rules: { "supaterm/no-mock-soup-in-tests": "error" },
@@ -935,7 +936,7 @@ export default defineConfig({
           "apps/mobile/src/features/threads/ThreadFeed.tsx",
           "apps/mobile/src/features/threads/ThreadQueueControl.tsx",
           "apps/mobile/src/features/review/ReviewCommentCard.tsx",
-          "apps/mobile/src/features/threads/thread-list-v2-items.tsx",
+          "apps/mobile/src/features/threads/thread-list-items.tsx",
           "apps/mobile/src/components/ui/SecretTextInput.android.tsx",
           "apps/mobile/src/lib/useMobileNavigationTheme.ts",
           "apps/mobile/src/native/SupatermComposerEditor.ios.tsx",

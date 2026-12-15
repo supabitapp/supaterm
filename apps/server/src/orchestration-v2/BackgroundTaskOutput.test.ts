@@ -79,9 +79,7 @@ const subscribe = (input: {
         }),
         Layer.mock(ProviderSessionManager.ProviderSessionManagerV2)({
           get: () =>
-            Effect.succeedSome(
-              runtime as unknown as ProviderAdapter.ProviderAdapterV2SessionRuntime,
-            ),
+            Effect.succeedSome(runtime as unknown as ProviderAdapter.ProviderAdapterSessionRuntime),
         }),
         Layer.mock(CommandOutputHub.CommandOutputHub)({
           subscribe: (target) => {

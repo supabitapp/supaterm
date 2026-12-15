@@ -1,0 +1,1419 @@
+import { assert, it } from "@effect/vitest";
+import {
+  CheckpointId,
+  CheckpointScopeId,
+  CommandId,
+  EventId,
+  MessageId,
+  NodeId,
+  ProviderSessionId,
+  ProviderThreadId,
+  ProviderTurnId,
+  RunAttemptId,
+  RunId,
+  ThreadId,
+} from "@supaterm/contracts";
+import * as DateTime from "effect/DateTime";
+import * as Deferred from "effect/Deferred";
+import * as Duration from "effect/Duration";
+import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as Fiber from "effect/Fiber";
+import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as Queue from "effect/Queue";
+import * as Ref from "effect/Ref";
+import * as SqlClient from "effect/sql/SqlClient";
+import * as Statement from "effect/sql/Statement";
+import * as TestClock from "effect/testing/TestClock";
+
+import * as ServerSettings from "../serverSettings.ts";
+import * as EffectOutbox from "./EffectOutbox.ts";
+import * as EffectWorker from "./EffectWorker.ts";
+import * as EventSink from "./EventSink.ts";
+import * as ProjectionStore from "./ProjectionStore.ts";
+import * as ProviderRuntimeRecovery from "./ProviderRuntimeRecoveryService.ts";
+import {
+  makePersistenceLayers,
+  makeProviderSession,
+  makeProviderThread,
+  makeRun,
+  makeThread,
+  noopEffectWorker,
+  providerThreadUpdatedEvent,
+  runEvent,
+  TEST_PROVIDER_DRIVER,
+  TEST_PROVIDER_INSTANCE_ID,
+  threadCreatedEvent,
+} from "../../testkit/PersistenceFixtures.ts";
+
+const { layerDatabase, layerEffectOutbox, layerAll: layerTest } = makePersistenceLayers();
+const layerIsolatedOutbox = Layer.fresh(EffectOutbox.layer.pipe(Layer.provideMerge(layerDatabase)));
+
+function makeWorkerLayer(
+  workerId: string,
+  outbox: EffectOutbox.EffectOutboxV2["Service"],
+  execute: EffectWorker.OrchestrationEffectExecutorV2["Service"]["execute"],
+) {
+  return EffectWorker.layerWithOptions({ workerId }).pipe(
+    Layer.provide(
+      Layer.merge(
+        Layer.succeed(EffectOutbox.EffectOutboxV2, outbox),
+        Layer.succeed(
+          EffectWorker.OrchestrationEffectExecutorV2,
+          EffectWorker.OrchestrationEffectExecutorV2.of({ execute }),
+        ),
+      ),
+    ),
+  );
+}
+
+it.layer(layerTest)("EffectOutboxV2 and EffectWorkerV2", (it) => {
+  it.effect("keeps one durable effect across command retries and executes it once", () =>
+    Effect.gen(function* () {
+      const eventSink = yield* EventSink.EventSinkV2;
+      const outbox = yield* EffectOutbox.EffectOutboxV2;
+      const now = yield* DateTime.now;
+      const commandId = CommandId.make("command:outbox-effect-recovery");
+      const threadId = ThreadId.make("thread:outbox-effect-recovery");
+      const event = threadCreatedEvent("event:outbox-effect-recovery", makeThread(threadId, now));
+      const effect = {
+        id: "effect:outbox-effect-recovery",
+        commandId,
+        threadId,
+        request: {
+          type: "provider-turn.start" as const,
+          runId: RunId.make("run:outbox-effect-recovery"),
+        },
+      };
+
+      const first = yield* eventSink.commitCommand({
+        commandId,
+        threadId,
+        commandType: "foundation.effect-recovery",
+        acceptedAt: now,
+        events: [event],
+        effects: [effect],
+      });
+      const retry = yield* eventSink.commitCommand({
+        commandId,
+        threadId,
+        commandType: "foundation.effect-recovery",
+        acceptedAt: now,
+        events: [event],
+        effects: [effect],
+      });
+
+      assert.isTrue(first.committed);
+      assert.isFalse(retry.committed);
+      assert.equal(retry.receipt.resultSequence, first.receipt.resultSequence);
+      assert.lengthOf(retry.storedEvents, 1);
+      assert.lengthOf(yield* outbox.listByCommandId(commandId), 1);
+
+      const executionCount = yield* Ref.make(0);
+      const layerWorker = makeWorkerLayer("recovery-worker", outbox, () =>
+        Ref.update(executionCount, (count) => count + 1),
+      );
+      yield* Effect.gen(function* () {
+        const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
+        assert.isTrue(yield* worker.runOnce());
+        assert.isFalse(yield* worker.runOnce());
+      }).pipe(Effect.provide(layerWorker));
+
+      assert.equal(yield* Ref.get(executionCount), 1);
+      assert.equal(Option.getOrThrow(yield* outbox.get(effect.id)).status, "succeeded");
+    }),
+  );
+
+  it.effect("interrupts a running process-bound effect when it is cancelled", () =>
+    Effect.gen(function* () {
+      const outbox = yield* EffectOutbox.EffectOutboxV2;
+      const threadId = ThreadId.make("thread:outbox-cancel-running");
+      const effectId = "effect:outbox-cancel-running";
+      const started = yield* Deferred.make<void>();
+      const interrupted = yield* Deferred.make<void>();
+      yield* outbox.enqueue([
+        {
+          id: effectId,
+          commandId: CommandId.make("command:outbox-cancel-running"),
+          threadId,
+          request: { type: "provider-turn.start", runId: RunId.make("run:outbox-cancel-running") },
+        },
+      ]);
+
+      const layerWorker = makeWorkerLayer("cancellation-worker", outbox, () =>
+        Deferred.succeed(started, undefined).pipe(
+          Effect.andThen(Effect.never),
+          Effect.onInterrupt(() => Deferred.succeed(interrupted, undefined).pipe(Effect.ignore)),
+        ),
+      );
+
+      yield* Effect.gen(function* () {
+        const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
+        const workerFiber = yield* worker.runOnce().pipe(Effect.forkChild);
+        yield* Deferred.await(started);
+        const cancelledIds = yield* outbox.cancelUnsettled({
+          threadId,
+          effectTypes: ["provider-turn.start"],
+          reason: "The owning run was interrupted.",
+        });
+        assert.deepEqual(cancelledIds, [effectId]);
+        yield* outbox.signalCancellations(cancelledIds);
+        assert.isTrue(yield* Fiber.join(workerFiber));
+        yield* Deferred.await(interrupted);
+      }).pipe(Effect.provide(layerWorker));
+
+      assert.equal(Option.getOrThrow(yield* outbox.get(effectId)).status, "cancelled");
+    }),
+  );
+
+  it.effect("does not start an effect that was cancelled during claim registration", () =>
+    Effect.gen(function* () {
+      const outbox = yield* EffectOutbox.EffectOutboxV2;
+      const threadId = ThreadId.make("thread:outbox-cancelled-during-claim");
+      const effectId = "effect:outbox-cancelled-during-claim";
+      yield* outbox.enqueue([
+        {
+          id: effectId,
+          commandId: CommandId.make("command:outbox-cancelled-during-claim"),
+          threadId,
+          request: { type: "terminal.cleanup" },
+        },
+      ]);
+
+      const executionCount = yield* Ref.make(0);
+      const cancelDuringClaim: EffectOutbox.EffectOutboxV2["Service"] = {
+        ...outbox,
+        claimNext: (input) =>
+          outbox.claimNext(input).pipe(
+            Effect.tap((claimed) =>
+              Option.isSome(claimed)
+                ? outbox.cancelUnsettled({
+                    threadId,
+                    effectTypes: ["terminal.cleanup"],
+                    reason: "Cancelled right after claim",
+                  })
+                : Effect.void,
+            ),
+          ),
+      };
+      const layerWorker = makeWorkerLayer("claim-cancellation-worker", cancelDuringClaim, () =>
+        Ref.update(executionCount, (count) => count + 1),
+      );
+
+      assert.isTrue(
+        yield* EffectWorker.OrchestrationEffectWorkerV2.pipe(
+          Effect.flatMap((worker) => worker.runOnce()),
+          Effect.provide(layerWorker),
+        ),
+      );
+      assert.equal(yield* Ref.get(executionCount), 0);
+      assert.equal(Option.getOrThrow(yield* outbox.get(effectId)).status, "cancelled");
+    }),
+  );
+
+  it.effect("allows only one worker to claim an available effect and wakes settle waiters", () =>
+    Effect.gen(function* () {
+      const outbox = yield* EffectOutbox.EffectOutboxV2;
+      const exclusiveId = "effect:outbox-exclusive-claim";
+      yield* outbox.enqueue([
+        {
+          id: exclusiveId,
+          commandId: CommandId.make("command:outbox-exclusive-claim"),
+          threadId: ThreadId.make("thread:outbox-exclusive-claim"),
+          request: {
+            type: "provider-turn.start",
+            runId: RunId.make("run:outbox-exclusive-claim"),
+          },
+        },
+      ]);
+
+      const claims = yield* Effect.all(
+        [outbox.claimNext({ workerId: "worker-a" }), outbox.claimNext({ workerId: "worker-b" })],
+        { concurrency: "unbounded" },
+      );
+      assert.equal(claims.filter(Option.isSome).length, 1);
+      assert.equal(claims.filter(Option.isNone).length, 1);
+      if (Option.isSome(claims[0])) {
+        yield* outbox.succeed({ effectId: claims[0].value.id, workerId: "worker-a" });
+      }
+      if (Option.isSome(claims[1])) {
+        yield* outbox.succeed({ effectId: claims[1].value.id, workerId: "worker-b" });
+      }
+
+      const settledId = "effect:outbox-await-settled";
+      yield* outbox.enqueue([
+        {
+          id: settledId,
+          commandId: CommandId.make("command:outbox-await-settled"),
+          threadId: ThreadId.make("thread:outbox-await-settled"),
+          request: {
+            type: "provider-runtime.continue",
+            sourceRunId: RunId.make("run:outbox-await-settled"),
+          },
+        },
+      ]);
+      const waiter = yield* outbox.awaitSettled(settledId).pipe(Effect.forkChild);
+      assert.isTrue(Option.isSome(yield* outbox.claimNext({ workerId: "settle-worker" })));
+      yield* Effect.yieldNow;
+      assert.isUndefined(waiter.pollUnsafe());
+      yield* outbox.succeed({ effectId: settledId, workerId: "settle-worker" });
+      yield* Fiber.join(waiter);
+      yield* outbox.awaitSettled(settledId);
+    }),
+  );
+
+  it.effect("runs title generation beside critical work while serializing each lane", () =>
+    Effect.gen(function* () {
+      const outbox = yield* EffectOutbox.EffectOutboxV2;
+      const commandId = CommandId.make("command:foundation-title-effect-lane");
+      const threadId = ThreadId.make("thread:foundation-title-effect-lane");
+      const titleEffectId = "effect:foundation-title-effect-lane:a-title";
+      const providerEffectId = "effect:foundation-title-effect-lane:b-provider";
+      const nextTitleEffectId = "effect:foundation-title-effect-lane:c-title";
+      const nextCriticalEffectId = "effect:foundation-title-effect-lane:d-critical";
+      yield* outbox.enqueue([
+        {
+          id: titleEffectId,
+          commandId,
+          threadId,
+          request: {
+            type: "thread-title.generate",
+            kind: {
+              type: "initial",
+              messageId: MessageId.make("message:foundation-title-effect-lane"),
+            },
+          },
+        },
+        {
+          id: providerEffectId,
+          commandId,
+          threadId,
+          request: {
+            type: "provider-turn.start",
+            runId: RunId.make("run:foundation-title-effect-lane"),
+          },
+        },
+        {
+          id: nextTitleEffectId,
+          commandId,
+          threadId,
+          request: { type: "thread-title.generate", kind: { type: "regenerate" } },
+        },
+        {
+          id: nextCriticalEffectId,
+          commandId,
+          threadId,
+          request: { type: "terminal.cleanup" },
+        },
+      ]);
+
+      const title = yield* outbox.claimNext({
+        workerId: "title-lane-worker",
+      });
+      assert.isTrue(Option.isSome(title));
+      if (Option.isNone(title)) return;
+      assert.equal(title.value.id, titleEffectId);
+
+      const provider = yield* outbox.claimNext({
+        workerId: "critical-lane-worker",
+      });
+      assert.isTrue(Option.isSome(provider));
+      if (Option.isNone(provider)) return;
+      assert.equal(provider.value.id, providerEffectId);
+
+      assert.isTrue(
+        Option.isNone(
+          yield* outbox.claimNext({
+            workerId: "blocked-lanes-worker",
+          }),
+        ),
+      );
+
+      yield* outbox.succeed({
+        effectId: provider.value.id,
+        workerId: "critical-lane-worker",
+      });
+      const nextCritical = yield* outbox.claimNext({
+        workerId: "critical-lane-worker",
+      });
+      assert.isTrue(Option.isSome(nextCritical));
+      if (Option.isNone(nextCritical)) return;
+      assert.equal(nextCritical.value.id, nextCriticalEffectId);
+      yield* outbox.succeed({
+        effectId: nextCritical.value.id,
+        workerId: "critical-lane-worker",
+      });
+
+      yield* outbox.succeed({
+        effectId: title.value.id,
+        workerId: "title-lane-worker",
+      });
+      const nextTitle = yield* outbox.claimNext({
+        workerId: "title-lane-worker",
+      });
+      assert.isTrue(Option.isSome(nextTitle));
+      if (Option.isSome(nextTitle)) {
+        assert.equal(nextTitle.value.id, nextTitleEffectId);
+        yield* outbox.succeed({
+          effectId: nextTitle.value.id,
+          workerId: "title-lane-worker",
+        });
+      }
+    }),
+  );
+
+  it.effect("ignores deadlines blocked by a running effect on the same thread", () =>
+    Effect.gen(function* () {
+      const outbox = yield* EffectOutbox.EffectOutboxV2;
+      const now = yield* DateTime.now;
+      const future = DateTime.add(now, { seconds: 10 });
+      const commandId = CommandId.make("command:foundation-next-claimable");
+      const blockedThreadId = ThreadId.make("thread:foundation-next-claimable:blocked");
+      yield* outbox.enqueue([
+        {
+          id: "effect:foundation-next-claimable:a1",
+          commandId,
+          threadId: blockedThreadId,
+          request: { type: "terminal.cleanup" },
+        },
+        {
+          id: "effect:foundation-next-claimable:a2",
+          commandId,
+          threadId: blockedThreadId,
+          request: { type: "terminal.cleanup" },
+        },
+        {
+          id: "effect:foundation-next-claimable:b1",
+          commandId,
+          threadId: ThreadId.make("thread:foundation-next-claimable:future"),
+          request: { type: "terminal.cleanup" },
+          availableAt: future,
+        },
+      ]);
+
+      const claimed = yield* outbox.claimNext({
+        workerId: "next-claimable-worker",
+      });
+      assert.isTrue(Option.isSome(claimed));
+      if (Option.isNone(claimed)) return;
+      assert.equal(claimed.value.id, "effect:foundation-next-claimable:a1");
+
+      const whileBlocked = yield* outbox.nextClaimableAt();
+      assert.isTrue(Option.isSome(whileBlocked));
+      if (Option.isSome(whileBlocked)) {
+        assert.equal(DateTime.toEpochMillis(whileBlocked.value), DateTime.toEpochMillis(future));
+      }
+
+      yield* outbox.succeed({
+        effectId: claimed.value.id,
+        workerId: "next-claimable-worker",
+      });
+      const afterCompletion = yield* outbox.nextClaimableAt();
+      assert.isTrue(Option.isSome(afterCompletion));
+      if (Option.isSome(afterCompletion)) {
+        assert.isAtMost(DateTime.toEpochMillis(afterCompletion.value), DateTime.toEpochMillis(now));
+      }
+
+      const unblocked = yield* outbox.claimNext({
+        workerId: "next-claimable-worker",
+      });
+      assert.isTrue(Option.isSome(unblocked));
+      if (Option.isSome(unblocked)) {
+        assert.equal(unblocked.value.id, "effect:foundation-next-claimable:a2");
+        yield* outbox.succeed({
+          effectId: unblocked.value.id,
+          workerId: "next-claimable-worker",
+        });
+      }
+      yield* outbox.cancelUnsettled({
+        threadId: ThreadId.make("thread:foundation-next-claimable:future"),
+        effectTypes: ["terminal.cleanup"],
+        reason: "Test cleanup.",
+      });
+    }),
+  );
+
+  it.effect("prunes settled effects past retention in batches and keeps the rest", () =>
+    Effect.gen(function* () {
+      const outbox = yield* EffectOutbox.EffectOutboxV2;
+      const sql = yield* SqlClient.SqlClient;
+      const now = yield* DateTime.now;
+      const insertRows = (
+        prefix: string,
+        count: number,
+        status: EffectOutbox.OrchestrationEffectStatusV2,
+        completedAgo: Duration.Duration | null,
+      ) => {
+        const completedAt =
+          completedAgo === null
+            ? null
+            : DateTime.formatIso(DateTime.subtractDuration(now, completedAgo));
+        const createdAt = DateTime.formatIso(now);
+        return sql`
+          WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ${count})
+          INSERT INTO orchestration_v2_effect_outbox (
+            effect_id, command_id, thread_id, effect_type, payload_json, status,
+            available_at, created_at, updated_at, completed_at
+          )
+          SELECT ${prefix} || i, 'command:prune', 'thread:prune', 'terminal.cleanup',
+            '{"type":"terminal.cleanup"}', ${status}, ${createdAt}, ${createdAt}, ${createdAt},
+            ${completedAt}
+          FROM n
+        `;
+      };
+      const old = Duration.sum(EffectOutbox.SETTLED_EFFECT_RETENTION, Duration.minutes(1));
+      const recent = Duration.subtract(EffectOutbox.SETTLED_EFFECT_RETENTION, Duration.minutes(1));
+      yield* insertRows("succeeded-old:", 1_201, "succeeded", old);
+      yield* insertRows("cancelled-old:", 2, "cancelled", old);
+      yield* insertRows("succeeded-recent:", 1, "succeeded", recent);
+      yield* insertRows("failed-old:", 1, "failed", old);
+      yield* insertRows("pending:", 1, "pending", null);
+      yield* insertRows("running:", 1, "running", null);
+
+      const statements: Array<readonly [string, ReadonlyArray<unknown>]> = [];
+      assert.equal(
+        yield* outbox.pruneSettled.pipe(
+          Effect.provideService(Statement.CurrentTransformer, (statement) => {
+            statements.push(statement.compile());
+            return Effect.succeed(statement);
+          }),
+        ),
+        1_203,
+      );
+      const [pruneQuery, pruneParams] = statements[0]!;
+      const plan = yield* sql.unsafe<{ readonly detail: string }>(
+        `EXPLAIN QUERY PLAN ${pruneQuery}`,
+        pruneParams,
+      );
+      assert.isTrue(
+        plan.some((row) =>
+          row.detail.includes(
+            "orchestration_v2_effect_outbox_prune_settled_idx (status=? AND completed_at<?)",
+          ),
+        ),
+      );
+      const remaining = yield* sql<{ readonly effect_id: string }>`
+        SELECT effect_id FROM orchestration_v2_effect_outbox ORDER BY effect_id
+      `;
+      assert.deepEqual(
+        remaining.map((row) => row.effect_id),
+        ["failed-old:1", "pending:1", "running:1", "succeeded-recent:1"],
+      );
+      assert.equal(yield* outbox.pruneSettled, 0);
+    }).pipe(Effect.provide(layerIsolatedOutbox)),
+  );
+
+  it.effect("fails an effect this build cannot decode and claims the thread's next effect", () =>
+    Effect.gen(function* () {
+      const outbox = yield* EffectOutbox.EffectOutboxV2;
+      const sql = yield* SqlClient.SqlClient;
+      const nowIso = DateTime.formatIso(yield* DateTime.now);
+      const workerId = "undecodable-worker";
+      const commandId = CommandId.make("command:foundation-undecodable");
+      const threadId = ThreadId.make("thread:foundation-undecodable");
+      yield* sql`
+        INSERT INTO orchestration_v2_effect_outbox (
+          effect_id, command_id, thread_id, effect_type, payload_json, status,
+          available_at, created_at, updated_at
+        )
+        VALUES (
+          'effect:foundation-undecodable:a', ${commandId}, ${threadId}, 'future-effect.kind',
+          '{"type":"future-effect.kind"}', 'pending', ${nowIso}, ${nowIso}, ${nowIso}
+        )
+      `;
+      yield* outbox.enqueue([
+        {
+          id: "effect:foundation-undecodable:b",
+          commandId,
+          threadId,
+          request: { type: "provider-turn.start", runId: RunId.make("run:foundation-undecodable") },
+        },
+      ]);
+
+      const claimed = yield* Effect.exit(outbox.claimNext({ workerId }));
+
+      const rows = yield* sql<{
+        readonly effect_id: string;
+        readonly status: string;
+        readonly lease_owner: string | null;
+        readonly last_error: string | null;
+      }>`
+        SELECT effect_id, status, lease_owner, last_error
+        FROM orchestration_v2_effect_outbox
+        ORDER BY effect_id
+      `;
+      assert.deepEqual(rows, [
+        {
+          effect_id: "effect:foundation-undecodable:a",
+          status: "failed",
+          lease_owner: null,
+          last_error: "This server build cannot decode the future-effect.kind effect.",
+        },
+        {
+          effect_id: "effect:foundation-undecodable:b",
+          status: "running",
+          lease_owner: workerId,
+          last_error: null,
+        },
+      ]);
+      assert.equal(
+        Exit.isSuccess(claimed) ? Option.getOrUndefined(claimed.value)?.id : undefined,
+        "effect:foundation-undecodable:b",
+      );
+    }).pipe(Effect.provide(layerIsolatedOutbox)),
+  );
+
+  it.effect.each(["queued", "waiting"])(
+    "keeps a %s continuation's crash budget past outbox retention",
+    (status) =>
+      Effect.gen(function* () {
+        const outbox = yield* EffectOutbox.EffectOutboxV2;
+        const sql = yield* SqlClient.SqlClient;
+        const now = yield* DateTime.now;
+        const old = DateTime.formatIso(DateTime.subtractDuration(now, Duration.days(8)));
+        const timestamp = DateTime.formatIso(now);
+        yield* sql`
+        INSERT INTO orchestration_v2_effect_outbox
+          (effect_id, command_id, thread_id, effect_type, payload_json, status, available_at, created_at, updated_at, completed_at)
+        VALUES ('effect:retained-recovery', 'command:retained-recovery', 'thread:retained-recovery',
+          'provider-runtime.continue', '{"type":"provider-runtime.continue","sourceRunId":"run:retained-source","processLossCount":3}',
+          'succeeded', ${old}, ${old}, ${old}, ${old})
+      `;
+        yield* sql`
+        INSERT INTO orchestration_v2_projection_runs
+          (run_id, thread_id, ordinal, provider, status, requested_at, payload_json)
+        VALUES ('run:retained-recovery', 'thread:retained-recovery', 1, 'codex', ${status}, ${timestamp},
+          '{"restartContinuationOfRunId":"run:retained-source"}')
+      `;
+        assert.equal(yield* outbox.pruneSettled, 0);
+        yield* sql`UPDATE orchestration_v2_projection_runs SET status = 'completed' WHERE run_id = 'run:retained-recovery'`;
+        assert.equal(yield* outbox.pruneSettled, 1);
+      }).pipe(Effect.provide(layerIsolatedOutbox)),
+  );
+
+  it.effect("wakes claimers when cancellation unblocks same-thread work", () =>
+    Effect.gen(function* () {
+      const outbox = yield* EffectOutbox.EffectOutboxV2;
+      const commandId = CommandId.make("command:outbox-cancellation-wakeup");
+      const threadId = ThreadId.make("thread:outbox-cancellation-wakeup");
+      yield* outbox.enqueue([
+        {
+          id: "effect:outbox-cancellation-wakeup:a-running",
+          commandId,
+          threadId,
+          request: {
+            type: "provider-turn.start",
+            runId: RunId.make("run:outbox-cancellation-wakeup"),
+          },
+        },
+        {
+          id: "effect:outbox-cancellation-wakeup:b-pending",
+          commandId,
+          threadId,
+          request: { type: "terminal.cleanup" },
+        },
+      ]);
+
+      const running = Option.getOrThrow(yield* outbox.claimNext({ workerId: "wakeup-worker" }));
+      assert.equal(running.request.type, "provider-turn.start");
+
+      const cancelledIds = yield* outbox.cancelUnsettled({
+        threadId,
+        effectTypes: ["provider-turn.start"],
+        reason: "Test cancellation wakeup.",
+      });
+      yield* outbox.signalCancellations(cancelledIds);
+
+      const wake = yield* outbox.awaitAvailable.pipe(Effect.forkChild);
+      yield* Effect.yieldNow;
+      assert.isDefined(wake.pollUnsafe());
+
+      const unblocked = Option.getOrThrow(yield* outbox.claimNext({ workerId: "wakeup-worker" }));
+      assert.equal(unblocked.request.type, "terminal.cleanup");
+      yield* outbox.succeed({ effectId: unblocked.id, workerId: "wakeup-worker" });
+    }).pipe(Effect.provide(Layer.fresh(layerEffectOutbox))),
+  );
+
+  it.effect("claims other threads' work ahead of a deleted thread's cleanup", () =>
+    Effect.gen(function* () {
+      const outbox = yield* EffectOutbox.EffectOutboxV2;
+      const workerId = "deleted-cleanup-worker";
+      const deletedThreadId = ThreadId.make("thread:outbox-deleted-cleanup:deleted");
+      const deleteCommandId = CommandId.make("command:outbox-deleted-cleanup:delete");
+      yield* outbox.enqueue(
+        (["scheduled-tasks.cleanup", "terminal.cleanup", "thread-content.purge"] as const).map(
+          (type, index) => ({
+            id: `effect:outbox-deleted-cleanup:a-${index}-${type}`,
+            commandId: deleteCommandId,
+            threadId: deletedThreadId,
+            request: { type },
+          }),
+        ),
+      );
+      yield* outbox.enqueue([
+        {
+          id: "effect:outbox-deleted-cleanup:b-archive-cleanup",
+          commandId: CommandId.make("command:outbox-deleted-cleanup:archive"),
+          threadId: ThreadId.make("thread:outbox-deleted-cleanup:archived"),
+          request: { type: "terminal.cleanup" },
+        },
+        {
+          id: "effect:outbox-deleted-cleanup:c-turn-start",
+          commandId: CommandId.make("command:outbox-deleted-cleanup:turn"),
+          threadId: ThreadId.make("thread:outbox-deleted-cleanup:live"),
+          request: {
+            type: "provider-turn.start",
+            runId: RunId.make("run:outbox-deleted-cleanup"),
+          },
+        },
+      ]);
+
+      const claimed: Array<string> = [];
+      while (true) {
+        const next = yield* outbox.claimNext({ workerId });
+        if (Option.isNone(next)) break;
+        claimed.push(next.value.id);
+        yield* outbox.succeed({ effectId: next.value.id, workerId });
+      }
+      assert.deepEqual(claimed, [
+        "effect:outbox-deleted-cleanup:b-archive-cleanup",
+        "effect:outbox-deleted-cleanup:c-turn-start",
+        "effect:outbox-deleted-cleanup:a-0-scheduled-tasks.cleanup",
+        "effect:outbox-deleted-cleanup:a-1-terminal.cleanup",
+        "effect:outbox-deleted-cleanup:a-2-thread-content.purge",
+      ]);
+    }).pipe(Effect.provide(Layer.fresh(layerEffectOutbox))),
+  );
+
+  it.effect("keeps later thread effects behind an earlier effect waiting to retry", () =>
+    Effect.gen(function* () {
+      const outbox = yield* EffectOutbox.EffectOutboxV2;
+      const workerId = "retry-order-worker";
+      const threadId = ThreadId.make("thread:outbox-retry-order");
+      yield* outbox.enqueue([
+        {
+          id: "effect:outbox-retry-order:z-rollback",
+          commandId: CommandId.make("command:outbox-retry-order"),
+          threadId,
+          request: {
+            type: "provider-thread.rollback",
+            providerThreadId: ProviderThreadId.make("provider-thread:outbox-retry-order"),
+            checkpointId: CheckpointId.make("checkpoint:outbox-retry-order"),
+            scopeId: CheckpointScopeId.make("scope:outbox-retry-order"),
+          },
+        },
+      ]);
+      const rollback = Option.getOrThrow(yield* outbox.claimNext({ workerId }));
+      yield* outbox.retry({
+        effectId: rollback.id,
+        workerId,
+        error: "rollback failed once",
+        delayMs: 60_000,
+      });
+
+      yield* outbox.enqueue([
+        {
+          id: "effect:outbox-retry-order:a-start",
+          commandId: CommandId.make("command:outbox-retry-order:start"),
+          threadId,
+          request: { type: "provider-turn.start", runId: RunId.make("run:outbox-retry-order") },
+        },
+        {
+          id: "effect:outbox-retry-order:b-title",
+          commandId: CommandId.make("command:outbox-retry-order:title"),
+          threadId,
+          request: { type: "thread-title.generate", kind: { type: "regenerate" } },
+        },
+      ]);
+      assert.equal(
+        Option.getOrUndefined(yield* outbox.claimNext({ workerId }))?.id,
+        "effect:outbox-retry-order:b-title",
+      );
+      assert.isTrue(Option.isNone(yield* outbox.claimNext({ workerId })));
+      assert.equal(
+        DateTime.formatIso(Option.getOrThrow(yield* outbox.nextClaimableAt())),
+        Option.getOrThrow(yield* outbox.get(rollback.id)).availableAt,
+      );
+
+      yield* outbox.cancelUnsettled({
+        threadId,
+        effectTypes: ["provider-thread.rollback"],
+        reason: "Test cleanup.",
+      });
+      assert.equal(
+        Option.getOrUndefined(yield* outbox.claimNext({ workerId }))?.id,
+        "effect:outbox-retry-order:a-start",
+      );
+      yield* outbox.succeed({ effectId: "effect:outbox-retry-order:a-start", workerId });
+      yield* outbox.succeed({ effectId: "effect:outbox-retry-order:b-title", workerId });
+      assert.isTrue(Option.isNone(yield* outbox.nextClaimableAt()));
+    }).pipe(Effect.provide(Layer.fresh(layerEffectOutbox))),
+  );
+
+  it.effect("runs distinct threads concurrently while serializing effects within a thread", () =>
+    Effect.gen(function* () {
+      const outbox = yield* EffectOutbox.EffectOutboxV2;
+      const commandId = CommandId.make("command:outbox-concurrent-effects");
+      const threadA = ThreadId.make("thread:outbox-concurrent-effects:a");
+      const threadB = ThreadId.make("thread:outbox-concurrent-effects:b");
+      const effectA1 = "effect:outbox-concurrent-effects:a1";
+      const effectA2 = "effect:outbox-concurrent-effects:a2";
+      const effectB1 = "effect:outbox-concurrent-effects:b1";
+      const gates = new Map([
+        [
+          effectA1,
+          { started: yield* Deferred.make<void>(), release: yield* Deferred.make<void>() },
+        ],
+        [
+          effectA2,
+          { started: yield* Deferred.make<void>(), release: yield* Deferred.make<void>() },
+        ],
+        [
+          effectB1,
+          { started: yield* Deferred.make<void>(), release: yield* Deferred.make<void>() },
+        ],
+      ]);
+      const settled = yield* Deferred.make<void>();
+      const completed = yield* Ref.make(0);
+
+      const effectB1Settled = yield* Deferred.make<void>();
+      const trackedOutbox: EffectOutbox.EffectOutboxV2["Service"] = {
+        ...outbox,
+        succeed: (input) =>
+          outbox
+            .succeed(input)
+            .pipe(
+              Effect.tap(() =>
+                Effect.all([
+                  input.effectId === effectB1
+                    ? Deferred.succeed(effectB1Settled, undefined)
+                    : Effect.void,
+                  Ref.updateAndGet(completed, (count) => count + 1).pipe(
+                    Effect.flatMap((count) =>
+                      count === 3 ? Deferred.succeed(settled, undefined) : Effect.void,
+                    ),
+                  ),
+                ]),
+              ),
+            ),
+      };
+      const layerWorker = makeWorkerLayer("concurrency-worker", trackedOutbox, (effect) => {
+        const gate = gates.get(effect.id);
+        if (gate === undefined) return Effect.die(`Missing gate for ${effect.id}`);
+        return Effect.gen(function* () {
+          if (effect.id === effectA2) {
+            const firstOnThreadA = yield* outbox.get(effectA1).pipe(Effect.orDie);
+            assert.isTrue(Option.isSome(firstOnThreadA));
+            if (Option.isSome(firstOnThreadA)) {
+              assert.equal(firstOnThreadA.value.status, "succeeded");
+            }
+          }
+          yield* Deferred.succeed(gate.started, undefined);
+          yield* Deferred.await(gate.release);
+        });
+      });
+
+      yield* Effect.gen(function* () {
+        yield* EffectWorker.runDaemonWithOptions({ concurrency: 2 }).pipe(Effect.forkScoped);
+        yield* Effect.yieldNow;
+        yield* Effect.yieldNow;
+        yield* outbox.enqueue([
+          {
+            id: effectA1,
+            commandId,
+            threadId: threadA,
+            request: { type: "provider-turn.start", runId: RunId.make("run:outbox-conc:a1") },
+          },
+          {
+            id: effectA2,
+            commandId,
+            threadId: threadA,
+            request: { type: "provider-turn.start", runId: RunId.make("run:outbox-conc:a2") },
+          },
+          {
+            id: effectB1,
+            commandId,
+            threadId: threadB,
+            request: { type: "provider-turn.start", runId: RunId.make("run:outbox-conc:b1") },
+          },
+        ]);
+        yield* outbox.notifyAvailable(3);
+
+        yield* Effect.all([
+          Deferred.await(gates.get(effectA1)!.started),
+          Deferred.await(gates.get(effectB1)!.started),
+        ]);
+        assert.isFalse(yield* Deferred.isDone(gates.get(effectA2)!.started));
+
+        yield* Deferred.succeed(gates.get(effectB1)!.release, undefined);
+        yield* Deferred.await(effectB1Settled);
+        yield* Effect.yieldNow;
+        yield* Effect.yieldNow;
+        assert.isFalse(yield* Deferred.isDone(gates.get(effectA2)!.started));
+
+        yield* Deferred.succeed(gates.get(effectA1)!.release, undefined);
+        yield* Deferred.await(gates.get(effectA2)!.started);
+        yield* Deferred.succeed(gates.get(effectA2)!.release, undefined);
+        yield* Deferred.await(settled);
+        assert.isTrue(
+          (yield* outbox.listByCommandId(commandId)).every(
+            (effect) => effect.status === "succeeded",
+          ),
+        );
+      }).pipe(Effect.provide(layerWorker), Effect.scoped);
+    }),
+  );
+
+  it.effect("keeps both turn slots available while limiting slow title generations", () =>
+    Effect.gen(function* () {
+      const outbox = yield* EffectOutbox.EffectOutboxV2;
+      const commandId = CommandId.make("command:outbox-title-starvation");
+      const titleThreads = ["a", "b", "c"].map((suffix) =>
+        ThreadId.make(`thread:outbox-title-starvation:${suffix}`),
+      );
+      const started = yield* Queue.unbounded<EffectOutbox.OrchestrationEffectRequestV2["type"]>();
+      const release = yield* Deferred.make<void>();
+      const layerWorker = makeWorkerLayer("title-starvation-worker", outbox, (effect) =>
+        Queue.offer(started, effect.request.type).pipe(Effect.andThen(Deferred.await(release))),
+      );
+
+      yield* Effect.gen(function* () {
+        const effects = [
+          ...titleThreads.map((threadId, index) => ({
+            id: `effect:outbox-title-starvation:${index}-title`,
+            commandId,
+            threadId,
+            request: {
+              type: "thread-title.generate" as const,
+              kind: { type: "regenerate" as const },
+            },
+          })),
+          ...titleThreads.slice(0, 2).map((threadId, index) => ({
+            id: `effect:outbox-title-starvation:turn-start:${index}`,
+            commandId,
+            threadId,
+            request: {
+              type: "provider-turn.start" as const,
+              runId: RunId.make(`run:outbox-title-starvation:${index}`),
+            },
+          })),
+        ];
+        yield* EffectWorker.runDaemonWithOptions({ concurrency: 2 }).pipe(Effect.forkScoped);
+        yield* outbox.enqueue(effects);
+        yield* outbox.notifyAvailable(effects.length);
+        assert.deepEqual((yield* Queue.takeN(started, 3)).toSorted(), [
+          "provider-turn.start",
+          "provider-turn.start",
+          "thread-title.generate",
+        ]);
+
+        yield* Deferred.succeed(release, undefined);
+        yield* Effect.forEach(effects, (effect) => outbox.awaitSettled(effect.id));
+      }).pipe(Effect.provide(layerWorker), Effect.scoped);
+    }),
+  );
+
+  it.effect("holds pending titles at the running-title cap without waking idle workers", () =>
+    Effect.gen(function* () {
+      const outbox = yield* EffectOutbox.EffectOutboxV2;
+      const cap = { maxRunningTitleGenerations: 1 };
+      const title = (name: string) => ({
+        id: `effect:foundation-title-cap:${name}`,
+        commandId: CommandId.make(`command:foundation-title-cap:${name}`),
+        threadId: ThreadId.make(`thread:foundation-title-cap:${name}`),
+        request: { type: "thread-title.generate" as const, kind: { type: "regenerate" as const } },
+      });
+      yield* outbox.enqueue([title("first"), title("second")]);
+      const first = yield* outbox.claimNext({ workerId: "title-cap-worker", ...cap });
+      assert.strictEqual(Option.getOrUndefined(first)?.id, title("first").id);
+
+      assert.isTrue(
+        Option.isNone(yield* outbox.claimNext({ workerId: "title-cap-worker", ...cap })),
+      );
+      assert.isTrue(
+        Option.isNone(yield* outbox.nextClaimableAt(cap)),
+        "a capped title must not report a past deadline, or idle workers re-poll every 25 ms",
+      );
+      assert.isTrue(Option.isSome(yield* outbox.nextClaimableAt()));
+
+      yield* outbox.succeed({ effectId: title("first").id, workerId: "title-cap-worker" });
+      const second = yield* outbox.claimNext({ workerId: "title-cap-worker", ...cap });
+      assert.strictEqual(Option.getOrUndefined(second)?.id, title("second").id);
+      yield* outbox.succeed({ effectId: title("second").id, workerId: "title-cap-worker" });
+    }),
+  );
+
+  it.effect("does not reclaim a running effect after its process-local lease expires", () =>
+    Effect.gen(function* () {
+      const outbox = yield* EffectOutbox.EffectOutboxV2;
+      const sql = yield* SqlClient.SqlClient;
+      const commandId = CommandId.make("command:foundation-no-live-reclaim");
+      const threadId = ThreadId.make("thread:foundation-no-live-reclaim");
+      const firstEffectId = "effect:foundation-no-live-reclaim:first";
+      const secondEffectId = "effect:foundation-no-live-reclaim:second";
+      const firstStarted = yield* Deferred.make<void>();
+      const releaseFirst = yield* Deferred.make<void>();
+      const executions = yield* Ref.make<ReadonlyArray<string>>([]);
+      yield* outbox.enqueue([
+        {
+          id: firstEffectId,
+          commandId,
+          threadId,
+          request: { type: "terminal.cleanup" },
+        },
+        {
+          id: secondEffectId,
+          commandId,
+          threadId,
+          request: { type: "terminal.cleanup" },
+        },
+      ]);
+
+      const layerExecutor = Layer.succeed(
+        EffectWorker.OrchestrationEffectExecutorV2,
+        EffectWorker.OrchestrationEffectExecutorV2.of({
+          execute: (effect) =>
+            Ref.update(executions, (current) => [...current, effect.id]).pipe(
+              Effect.andThen(
+                effect.id === firstEffectId
+                  ? Deferred.succeed(firstStarted, undefined).pipe(
+                      Effect.andThen(Deferred.await(releaseFirst)),
+                    )
+                  : Effect.void,
+              ),
+            ),
+        }),
+      );
+      const layerWorker = EffectWorker.layerWithOptions({
+        workerId: "no-live-reclaim-worker",
+      }).pipe(
+        Layer.provide(
+          Layer.merge(Layer.succeed(EffectOutbox.EffectOutboxV2, outbox), layerExecutor),
+        ),
+      );
+
+      yield* Effect.gen(function* () {
+        const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
+        const firstFiber = yield* worker.runOnce().pipe(Effect.forkChild);
+        yield* Deferred.await(firstStarted);
+        yield* sql`
+          UPDATE orchestration_v2_effect_outbox
+          SET lease_expires_at = '1970-01-01T00:00:00.000Z'
+          WHERE effect_id = ${firstEffectId}
+        `;
+
+        assert.isFalse(yield* worker.runOnce());
+        assert.deepEqual(yield* Ref.get(executions), [firstEffectId]);
+
+        yield* Deferred.succeed(releaseFirst, undefined);
+        assert.isTrue(yield* Fiber.join(firstFiber));
+        assert.isTrue(yield* worker.runOnce());
+        assert.deepEqual(yield* Ref.get(executions), [firstEffectId, secondEffectId]);
+      }).pipe(Effect.provide(layerWorker));
+    }),
+  );
+
+  it.effect.each([{ replayed: false }, { replayed: true }] as const)(
+    "starts later thread work behind a delegated-task stop that never returns (replayed: $replayed)",
+    ({ replayed }) =>
+      Effect.gen(function* () {
+        const outbox = yield* EffectOutbox.EffectOutboxV2;
+        const key = `outbox-hung-delegated-stop:${replayed}`;
+        const threadId = ThreadId.make(`thread:${key}`);
+        const stopEffectId = `effect:${key}:stop`;
+        const stopStarted = yield* Deferred.make<void>();
+        const turnStarted = yield* Deferred.make<void>();
+        yield* outbox.enqueue([
+          {
+            id: stopEffectId,
+            commandId: CommandId.make(`command:${key}:stop`),
+            threadId,
+            request: { type: "delegated-tasks.stop" },
+          },
+        ]);
+        if (replayed) {
+          assert.isTrue(Option.isSome(yield* outbox.claimNext({ workerId: "crashed-worker" })));
+          assert.equal((yield* outbox.reconcileAfterProcessLoss).requeued, 1);
+        }
+
+        const layerWorker = makeWorkerLayer("hung-delegated-stop-worker", outbox, (effect) =>
+          effect.request.type === "delegated-tasks.stop"
+            ? Deferred.succeed(stopStarted, undefined).pipe(Effect.andThen(Effect.never))
+            : Deferred.succeed(turnStarted, undefined),
+        );
+
+        yield* Effect.gen(function* () {
+          yield* EffectWorker.runDaemonWithOptions({ concurrency: 2 }).pipe(Effect.forkScoped);
+          yield* Deferred.await(stopStarted);
+          yield* outbox.enqueue([
+            {
+              id: `effect:${key}:turn`,
+              commandId: CommandId.make(`command:${key}:turn`),
+              threadId,
+              request: {
+                type: "provider-turn.start",
+                runId: RunId.make(`run:${key}`),
+              },
+            },
+          ]);
+          yield* outbox.notifyAvailable();
+
+          const turn = yield* Deferred.await(turnStarted).pipe(
+            Effect.timeoutOption("1 hour"),
+            Effect.forkChild,
+          );
+          yield* TestClock.adjust("1 hour");
+          assert.isTrue(
+            Option.isSome(yield* Fiber.join(turn)),
+            "provider-turn.start never ran behind the hung delegated-tasks.stop",
+          );
+          const stop = Option.getOrThrow(yield* outbox.get(stopEffectId));
+          assert.equal(stop.status, "failed");
+          assert.include(stop.lastError ?? "", "Timed out");
+        }).pipe(
+          Effect.provide(layerWorker),
+          Effect.scoped,
+          Effect.ensuring(
+            outbox
+              .cancelUnsettled({
+                threadId,
+                effectTypes: ["delegated-tasks.stop", "provider-turn.start"],
+                reason: "fixture complete",
+              })
+              .pipe(Effect.orDie),
+          ),
+        );
+      }),
+  );
+
+  it.effect(
+    "starts another thread's turn while every worker holds a start that never returns",
+    () =>
+      Effect.gen(function* () {
+        const outbox = yield* EffectOutbox.EffectOutboxV2;
+        const wedgedThreadIds = [0, 1].map((index) =>
+          ThreadId.make(`thread:outbox-hung-starts:wedged:${index}`),
+        );
+        const otherThreadId = ThreadId.make("thread:outbox-hung-starts:other");
+        const wedgedStarted = yield* Deferred.make<void>();
+        const otherStarted = yield* Deferred.make<void>();
+        const wedgedCount = yield* Ref.make(0);
+        yield* outbox.enqueue(
+          wedgedThreadIds.map((threadId, index) => ({
+            id: `effect:outbox-hung-starts:wedged:${index}`,
+            commandId: CommandId.make(`command:outbox-hung-starts:wedged:${index}`),
+            threadId,
+            request: {
+              type: "provider-turn.start",
+              runId: RunId.make(`run:outbox-hung-starts:wedged:${index}`),
+            },
+          })),
+        );
+
+        const layerWorker = makeWorkerLayer("hung-starts-worker", outbox, (effect) =>
+          effect.threadId === otherThreadId
+            ? Deferred.succeed(otherStarted, undefined)
+            : Ref.updateAndGet(wedgedCount, (count) => count + 1).pipe(
+                Effect.flatMap((count) =>
+                  count === wedgedThreadIds.length
+                    ? Deferred.succeed(wedgedStarted, undefined)
+                    : Effect.void,
+                ),
+                Effect.andThen(Effect.never),
+              ),
+        );
+
+        yield* Effect.gen(function* () {
+          yield* EffectWorker.runDaemonWithOptions({ concurrency: wedgedThreadIds.length }).pipe(
+            Effect.forkScoped,
+          );
+          yield* Deferred.await(wedgedStarted);
+          yield* outbox.enqueue([
+            {
+              id: "effect:outbox-hung-starts:other",
+              commandId: CommandId.make("command:outbox-hung-starts:other"),
+              threadId: otherThreadId,
+              request: {
+                type: "provider-turn.start",
+                runId: RunId.make("run:outbox-hung-starts:other"),
+              },
+            },
+          ]);
+          yield* outbox.notifyAvailable();
+
+          const other = yield* Deferred.await(otherStarted).pipe(
+            Effect.timeoutOption("1 hour"),
+            Effect.forkChild,
+          );
+          yield* TestClock.adjust("1 hour");
+          assert.isTrue(
+            Option.isSome(yield* Fiber.join(other)),
+            "another thread's provider-turn.start never ran behind starts that never return",
+          );
+        }).pipe(
+          Effect.provide(layerWorker),
+          Effect.scoped,
+          Effect.ensuring(
+            Effect.forEach(
+              [...wedgedThreadIds, otherThreadId],
+              (threadId) =>
+                outbox.cancelUnsettled({
+                  threadId,
+                  effectTypes: ["provider-turn.start"],
+                  reason: "fixture complete",
+                }),
+              { discard: true },
+            ).pipe(Effect.orDie),
+          ),
+        );
+      }),
+  );
+
+  it.effect(
+    "persists shutdown continuation intent idempotently through the real projection store and event sink",
+    () =>
+      Effect.gen(function* () {
+        const sink = yield* EventSink.EventSinkV2;
+        const projections = yield* ProjectionStore.ProjectionStoreV2;
+        const outbox = yield* EffectOutbox.EffectOutboxV2;
+        const now = yield* DateTime.now;
+        const threadId = ThreadId.make("thread:shutdown-prepare");
+        const runId = RunId.make("run:shutdown-prepare");
+        const providerThreadId = ProviderThreadId.make("provider-thread:shutdown-prepare");
+        const sessionId = ProviderSessionId.make("session:shutdown-prepare");
+        const attemptId = RunAttemptId.make("attempt:shutdown-prepare");
+
+        yield* sink.write({
+          events: [
+            threadCreatedEvent("event:shutdown-prepare:thread", makeThread(threadId, now)),
+            {
+              id: EventId.make("event:shutdown-prepare:session"),
+              type: "provider-session.attached",
+              threadId,
+              occurredAt: now,
+              payload: makeProviderSession(sessionId, now, { status: "running" }),
+            },
+            providerThreadUpdatedEvent(
+              "event:shutdown-prepare:provider-thread",
+              makeProviderThread(threadId, providerThreadId, now, {
+                providerSessionId: sessionId,
+                status: "active",
+                nativeThreadRef: {
+                  driver: TEST_PROVIDER_DRIVER,
+                  nativeId: "saved-native-thread",
+                  strength: "strong",
+                },
+              }),
+            ),
+            runEvent(
+              "event:shutdown-prepare:run",
+              "run.created",
+              makeRun(threadId, runId, now, {
+                providerThreadId,
+                activeAttemptId: attemptId,
+                status: "running",
+              }),
+            ),
+            {
+              id: EventId.make("event:shutdown-prepare:attempt"),
+              type: "run-attempt.created",
+              threadId,
+              runId,
+              occurredAt: now,
+              payload: {
+                id: attemptId,
+                runId,
+                attemptOrdinal: 1,
+                providerInstanceId: TEST_PROVIDER_INSTANCE_ID,
+                providerThreadId,
+                rootNodeId: NodeId.make("node:shutdown-prepare"),
+                providerTurnId: ProviderTurnId.make("provider-turn:shutdown-prepare"),
+                reason: "initial",
+                status: "running",
+                startedAt: now,
+                completedAt: null,
+              },
+            },
+            {
+              id: EventId.make("event:shutdown-prepare:provider-turn"),
+              type: "provider-turn.updated",
+              threadId,
+              runId,
+              driver: TEST_PROVIDER_DRIVER,
+              occurredAt: now,
+              payload: {
+                id: ProviderTurnId.make("provider-turn:shutdown-prepare"),
+                providerThreadId,
+                nodeId: NodeId.make("node:shutdown-prepare"),
+                runAttemptId: attemptId,
+                nativeTurnRef: null,
+                ordinal: 1,
+                status: "running",
+                startedAt: now,
+                completedAt: null,
+              },
+            },
+          ],
+        });
+
+        assert.include(
+          yield* projections.getRecoveryThreadIds("restart-continuations", { exclude: [] }),
+          threadId,
+        );
+        const recovery = yield* ProviderRuntimeRecovery.make.pipe(
+          Effect.provide(ServerSettings.layerTest({ continueThreadsAfterServerUpdate: true })),
+          Effect.provideService(EffectWorker.OrchestrationEffectWorkerV2, noopEffectWorker),
+        );
+        yield* recovery.prepareForShutdown;
+        yield* recovery.prepareForShutdown;
+
+        const effects = yield* outbox.listByCommandId(
+          CommandId.make(`command:restart-prepare:${runId}`),
+        );
+        assert.lengthOf(effects, 1);
+        assert.equal(effects[0]?.status, "pending");
+        assert.deepEqual(effects[0]?.request, {
+          type: "provider-runtime.continue",
+          sourceRunId: runId,
+          processLossCount: 0,
+        });
+        yield* outbox.cancelUnsettled({
+          threadId,
+          effectTypes: ["provider-runtime.continue"],
+          reason: "fixture complete",
+        });
+      }),
+  );
+
+  it.effect.each([
+    { type: "provider-runtime.continue", sourceRunId: RunId.make("run:restart-replay") },
+  ] as const)(
+    "retires live provider effects and requeues $type after process loss",
+    (replayRequest) =>
+      Effect.gen(function* () {
+        const outbox = yield* EffectOutbox.EffectOutboxV2;
+        const commandId = CommandId.make(
+          `command:foundation-reclaim-running:${replayRequest.type}`,
+        );
+        yield* outbox.enqueue([
+          {
+            id: `effect:a-foundation-cancel-provider-turn:${replayRequest.type}`,
+            commandId,
+            threadId: ThreadId.make(`thread:foundation-reclaim-running:${replayRequest.type}`),
+            request: {
+              type: "provider-turn.start",
+              runId: RunId.make(`run:foundation-reclaim-running:${replayRequest.type}`),
+            },
+          },
+          {
+            id: `effect:b-foundation-requeue-cleanup:${replayRequest.type}`,
+            commandId,
+            threadId: ThreadId.make(`thread:foundation-reclaim-cleanup:${replayRequest.type}`),
+            request: replayRequest,
+          },
+        ]);
+        assert.isTrue(Option.isSome(yield* outbox.claimNext({ workerId: "crashed-worker" })));
+        assert.isTrue(Option.isSome(yield* outbox.claimNext({ workerId: "crashed-worker" })));
+        assert.deepEqual(yield* outbox.reconcileAfterProcessLoss, {
+          cancelled: 1,
+          requeued: 1,
+        });
+        const cancelled = yield* outbox.get(
+          `effect:a-foundation-cancel-provider-turn:${replayRequest.type}`,
+        );
+        assert.isTrue(Option.isSome(cancelled));
+        if (Option.isSome(cancelled)) assert.equal(cancelled.value.status, "cancelled");
+
+        const reclaimed = yield* outbox.claimNext({
+          workerId: "recovery-worker",
+        });
+        assert.isTrue(Option.isSome(reclaimed));
+        if (Option.isSome(reclaimed)) {
+          assert.equal(reclaimed.value.request.type, replayRequest.type);
+          assert.equal(reclaimed.value.attemptCount, 2);
+          yield* outbox.succeed({ effectId: reclaimed.value.id, workerId: "recovery-worker" });
+        }
+      }),
+  );
+
+  it.effect(
+    "gates restart continuations until activation and reconciles live vs durable effects on process loss",
+    () =>
+      Effect.gen(function* () {
+        const outbox = yield* EffectOutbox.EffectOutboxV2;
+        const activationThread = ThreadId.make("thread:outbox-activation");
+        const activationCommand = CommandId.make("command:outbox-activation");
+        yield* outbox.enqueue([
+          {
+            id: "effect:outbox-activation-a-restart",
+            commandId: activationCommand,
+            threadId: activationThread,
+            request: {
+              type: "provider-runtime.continue",
+              sourceRunId: RunId.make("run:outbox-activation"),
+            },
+          },
+          {
+            id: "effect:outbox-activation-b-cleanup",
+            commandId: activationCommand,
+            threadId: activationThread,
+            request: { type: "terminal.cleanup" },
+          },
+        ]);
+
+        const cleanup = Option.getOrThrow(
+          yield* outbox.claimNext({ workerId: "recovery", excludeRestartContinuations: true }),
+        );
+        assert.equal(cleanup.request.type, "terminal.cleanup");
+        yield* outbox.succeed({ effectId: cleanup.id, workerId: "recovery" });
+
+        assert.isTrue(
+          Option.isNone(
+            yield* outbox.claimNext({ workerId: "recovery", excludeRestartContinuations: true }),
+          ),
+        );
+        assert.equal(
+          Option.getOrThrow(yield* outbox.get("effect:outbox-activation-a-restart")).status,
+          "pending",
+        );
+
+        const resumed = Option.getOrThrow(yield* outbox.claimNext({ workerId: "activated" }));
+        assert.equal(resumed.request.type, "provider-runtime.continue");
+        yield* outbox.succeed({ effectId: resumed.id, workerId: "activated" });
+
+        const reclaimCommand = CommandId.make("command:outbox-reclaim");
+        yield* outbox.enqueue([
+          {
+            id: "effect:outbox-reclaim-a-provider-start",
+            commandId: reclaimCommand,
+            threadId: ThreadId.make("thread:outbox-reclaim-start"),
+            request: { type: "provider-turn.start", runId: RunId.make("run:outbox-reclaim") },
+          },
+          {
+            id: "effect:outbox-reclaim-b-cleanup",
+            commandId: reclaimCommand,
+            threadId: ThreadId.make("thread:outbox-reclaim-cleanup"),
+            request: { type: "terminal.cleanup" },
+          },
+        ]);
+        assert.isTrue(Option.isSome(yield* outbox.claimNext({ workerId: "crashed-worker" })));
+        assert.isTrue(Option.isSome(yield* outbox.claimNext({ workerId: "crashed-worker" })));
+        assert.deepEqual(yield* outbox.reconcileAfterProcessLoss, {
+          cancelled: 1,
+          requeued: 1,
+        });
+        assert.equal(
+          Option.getOrThrow(yield* outbox.get("effect:outbox-reclaim-a-provider-start")).status,
+          "cancelled",
+        );
+
+        const reclaimed = Option.getOrThrow(
+          yield* outbox.claimNext({ workerId: "recovery-worker" }),
+        );
+        assert.equal(reclaimed.request.type, "terminal.cleanup");
+        assert.equal(reclaimed.attemptCount, 2);
+        yield* outbox.succeed({ effectId: reclaimed.id, workerId: "recovery-worker" });
+      }),
+  );
+});

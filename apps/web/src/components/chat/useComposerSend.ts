@@ -119,7 +119,6 @@ import type { useWorktreeSetup } from "./useWorktreeSetup";
 import type { useDraftEnvironmentRouting } from "./useDraftEnvironmentRouting";
 import type { useTimelineFollow } from "./useTimelineFollow";
 import { msg, useMessages } from "gt-react";
-import { m } from "~/i18n/messages";
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 
 type PendingThreadRequests = ReturnType<typeof usePendingThreadRequests>;
@@ -218,7 +217,7 @@ interface ComposerSendInput {
  * redirects pending approvals declines them before it enqueues.
  */
 export function useComposerSend(input: ComposerSendInput) {
-  const resolveMessage = useMessages();
+  const m = useStableCallback(useMessages());
   const {
     environmentId,
     routeThreadKey,
@@ -437,13 +436,18 @@ export function useComposerSend(input: ComposerSendInput) {
       const draft = useComposerDraftStore.getState().getComposerDraft(composerDraftTarget);
       toastManager.add({
         type: "warning",
-        ...loadBalancingSendWarning({
-          pending: loadBalancing.pending,
-          threadContexts: draft ? referencedThreadContexts(draft) : [],
-          candidateEnvironmentIds: logicalProjectEnvironments.map(
-            (candidate) => candidate.environmentId,
-          ),
-        }),
+        ...loadBalancingSendWarning(
+          {
+            pending: loadBalancing.pending,
+            threadContexts: draft ? referencedThreadContexts(draft) : [],
+            candidateEnvironmentIds: logicalProjectEnvironments.map(
+              (candidate) => candidate.environmentId,
+            ),
+            draftEnvironmentId: environmentId,
+            linkedEnvironments,
+          },
+          m,
+        ),
       });
       return;
     }
@@ -566,10 +570,7 @@ export function useComposerSend(input: ComposerSendInput) {
               attachmentId: attachment.id,
             })),
           }),
-          titleSeed: deriveComposerSendTitle(
-            { ...snapshot, messageText: trimmedPrompt },
-            resolveMessage,
-          ),
+          titleSeed: deriveComposerSendTitle({ ...snapshot, messageText: trimmedPrompt }, m),
           attachments: snapshot.attachments,
         };
       }
@@ -776,7 +777,7 @@ export function useComposerSend(input: ComposerSendInput) {
               input: { threadId: activeThread.id, ...feedbackCommand },
             }),
         },
-        resolveMessage,
+        m,
       ).finally(() => {
         feedbackUploadsInFlightRef.current.delete(routeThreadKey);
       });
@@ -800,7 +801,7 @@ export function useComposerSend(input: ComposerSendInput) {
         const toastCopy = buildExpiredTerminalContextToastCopy(
           expiredTerminalContextCount,
           "empty",
-          resolveMessage,
+          m,
         );
         toastManager.add(
           stackedThreadToast({
@@ -943,12 +944,15 @@ export function useComposerSend(input: ComposerSendInput) {
     }
 
     const multipleTargets: MultipleModelTarget[] = [];
-    for (const target of resolveMultipleModelTargets({
-      selections: multipleModelSelections ?? [],
-      providerInstanceEntries,
-      messageText: messageTextForSend,
-      interactionMode: sendInteractionMode,
-    })) {
+    for (const target of resolveMultipleModelTargets(
+      {
+        selections: multipleModelSelections ?? [],
+        providerInstanceEntries,
+        messageText: messageTextForSend,
+        interactionMode: sendInteractionMode,
+      },
+      m,
+    )) {
       if ("error" in target) {
         setThreadError(threadIdForSend, target.error);
         return;
@@ -1075,7 +1079,7 @@ export function useComposerSend(input: ComposerSendInput) {
             approvalResponding,
             approvalArrived,
           },
-          resolveMessage,
+          m,
         );
         if (notice !== null) {
           toastManager.add({
@@ -1097,10 +1101,7 @@ export function useComposerSend(input: ComposerSendInput) {
     const forkSideChatFirst = isLocalDraftThread ? sideChatDraftParentRef : null;
     const savedDraft = useComposerDraftStore.getState().getComposerDraft(composerDraftTarget);
     const saveTurn = async () => {
-      const title = deriveComposerSendTitle(
-        { ...sendSnapshot, messageText: trimmed },
-        resolveMessage,
-      );
+      const title = deriveComposerSendTitle({ ...sendSnapshot, messageText: trimmed }, m);
       const localAttachments = captureOutboxAttachments(environmentId, composerAttachmentsSnapshot);
       const linkPullRequestUrl =
         isLocalDraftThread && forkSideChatFirst === null && multipleModelSelections === null

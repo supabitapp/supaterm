@@ -9,7 +9,7 @@ import {
 } from "@supaterm/contracts";
 import { StackActions } from "@react-navigation/native";
 import { withAssistantCitationComment } from "@supaterm/shared/assistantCitations";
-import { msg } from "gt-react-native";
+import { getMessages, msg, mSource, type M } from "gt-react-native";
 
 import * as Dialog from "../../components/ui/Dialog";
 import { assistantCitationFromSelection } from "../../lib/assistantAnnotation";
@@ -20,7 +20,6 @@ import {
   replaceDraftQuote,
   type AnnotationRejection,
 } from "../../state/annotationDrafts";
-import { m } from "../../i18n/messages";
 
 export type AssistantAnnotation =
   | {
@@ -45,6 +44,7 @@ export function openAssistantAnnotation(annotation: AssistantAnnotation): void {
 export function saveAssistantAnnotation(
   annotation: AssistantAnnotation,
   comment: string,
+  m: M = mSource,
 ): AnnotationRejection | null {
   if (comment.trim().length > ASSISTANT_CITATION_MAX_COMMENT_LENGTH) {
     return {
@@ -57,8 +57,8 @@ export function saveAssistantAnnotation(
   }
   const citation = withAssistantCitationComment(annotation.citation, comment);
   return annotation.kind === "edit"
-    ? replaceDraftQuote(annotation.draftKey, annotation.token, citation)
-    : addDraftQuote(annotation.draftKey, citation);
+    ? replaceDraftQuote(annotation.draftKey, annotation.token, citation, m)
+    : addDraftQuote(annotation.draftKey, citation, m);
 }
 
 export function annotateAssistantText(input: {
@@ -73,10 +73,12 @@ export function annotateAssistantText(input: {
   const citation = assistantCitationFromSelection(input.source, input.selection);
   if (citation === "empty") return;
   if (citation === "too-long") {
-    Dialog.alert(
-      m(msg("Selection is too long")),
-      m(
-        msg`Annotate up to ${{ count: ASSISTANT_CITATION_MAX_TEXT_LENGTH.toLocaleString() }} characters at a time.`,
+    void getMessages().then((m) =>
+      Dialog.alert(
+        m(msg("Selection is too long")),
+        m(
+          msg`Annotate up to ${{ count: ASSISTANT_CITATION_MAX_TEXT_LENGTH.toLocaleString() }} characters at a time.`,
+        ),
       ),
     );
     return;

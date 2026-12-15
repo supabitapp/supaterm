@@ -1,4 +1,4 @@
-import { msg, useGT, useMessages, type Msg } from "gt-react-native";
+import { msg, useGT, useMessages, type Msg, type M } from "gt-react-native";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import { AsyncResult } from "effect/reactivity";
@@ -11,7 +11,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { type AppSymbolName } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { cn } from "../../lib/cn";
-import { m } from "../../i18n/messages";
 import { makePermissionStatusAtom } from "../../lib/permissionStatusAtom";
 import {
   isMicrophoneDevice,
@@ -121,7 +120,7 @@ const UNAVAILABLE_EXPLANATION =
         "Dictation on this device needs iOS 26 or later, a supported device, and a supported language. Your keyboard’s dictation is separate.",
       );
 
-function saveDestination(id: EnvironmentId | null) {
+function saveDestination(id: EnvironmentId | null, m: M) {
   try {
     chooseVoiceDestination(id);
   } catch {
@@ -146,6 +145,7 @@ function EnvironmentChoice({
   /** Called instead of a local grant when the environment only offers cloud transcription. */
   onCloudOnly: () => void;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const id = environment.environmentId;
   const local = useAtomValue(voiceConnectionAtom(id)) !== null;
@@ -178,7 +178,7 @@ function EnvironmentChoice({
           title: gt`Send microphone audio to ${{ environment: label }}?`,
           message: gt`Finished recordings will be sent to ${{ environment: label }} for transcription. You can switch back to This device at any time.`,
           confirmText: gt`Use environment`,
-          onConfirm: () => saveDestination(id),
+          onConfirm: () => saveDestination(id, m),
         });
       }}
     />
@@ -197,6 +197,7 @@ function EnvironmentMethodSection({
   cloudOpen: boolean;
   onCloudOpenChange: (open: boolean) => void;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const id = environment.environmentId;
   const destination = grant?.destination.environmentId === id ? grant.destination : null;
@@ -210,7 +211,7 @@ function EnvironmentMethodSection({
         label={environment.label}
         selected={destination?.kind === "environment"}
         // The user already agreed to send audio to this environment.
-        onSelect={() => saveDestination(id)}
+        onSelect={() => saveDestination(id, m)}
       />
       {cloudCapable ? (
         <CloudVoiceChoice
@@ -319,7 +320,7 @@ export function SettingsVoiceRouteScreen() {
             selected={!grant}
             onPress={() => {
               setCloudSheet(null);
-              saveDestination(null);
+              saveDestination(null, m);
             }}
           />
           {hasEnvironmentVoiceCapture &&

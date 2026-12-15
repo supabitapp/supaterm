@@ -18,7 +18,7 @@ import {
   runAtomCommand,
   squashAtomCommandFailure,
 } from "./runtime.ts";
-import { mFallback, msg } from "gt-i18n";
+import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 export type SideChatParent =
@@ -43,7 +43,7 @@ export function sideChatStartBlockedReason(
     /** The environment's `sideChats` capability, or null while its server config loads. */
     readonly supported: boolean | null;
   },
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string | null {
   const { parent } = input;
   if (parent.kind === "draft" ? parent.sideChat : parent.lineage.sideChat === true) {
@@ -122,7 +122,7 @@ export async function sendSideChatFirstMessage<A>(input: {
   readonly enqueue: () => Promise<A>;
   readonly resolve?: M;
 }): Promise<SideChatFirstMessageResult<A>> {
-  const resolve = input.resolve ?? mFallback;
+  const resolve = input.resolve ?? mSource;
   const targetRef = scopeThreadRef(input.parentRef.environmentId, input.targetThreadId);
   const key = scopedThreadKey(targetRef);
   if (firstMessagesInFlight.has(key)) return { kind: "busy" };

@@ -50,16 +50,20 @@
     " tillåter inte projekts layoutkommandon för worktrees."
   ],
   "8c98e3bc48894bde": ["Policyn för ", ["organization"], " tillåter inte länkade miljöer."],
-  "b24be965174bad03": [
-    "Förbered kontexten medan agenten arbetar med ",
+  "bba87ea73752fb03": [
+    "Förbereder kontext medan agenten arbetar med ",
     ["codex"],
     ", ",
     ["claude"],
-    " eller ",
+    ", ",
     ["pi"],
+    " eller ",
+    ["openCode"],
     ". ",
     ["codex"],
-    " kräver fjärrkomprimering v2 och tillämpar ändringar i nästa tur."
+    " kräver fjärrkomprimering v2 och tillämpar ändringar vid nästa omgång. ",
+    ["openCode"],
+    " kräver 2.3.1 eller senare och tillämpar ändringar nästa gång Supaterm startar dess server."
   ],
   "d7bdf02787f3c1b2": ["Din organisations policy tillåter inte leverantören ", ["label"], "."],
   "d97bd583d69dc5a9": [
@@ -1240,6 +1244,26 @@
       }
     ]
   ],
+  "1734907a6ffda503": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Sökte bland Supaterm-verktyg ", ["count"], " gång"],
+        "other": ["Sökte bland Supaterm-verktyg ", ["count"], " gånger"]
+      }
+    ]
+  ],
+  "db612cfe903088f7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Försökte söka bland Supaterm-verktyg ", ["count"], " gång"],
+        "other": ["Försökte söka bland Supaterm-verktyg ", ["count"], " gånger"]
+      }
+    ]
+  ],
   "8c1d2bab52241228": [
     [
       "count",
@@ -1597,6 +1621,66 @@
       {
         "one": ["Försökte välja tema ", ["count"], " gång"],
         "other": ["Försökte välja tema ", ["count"], " gånger"]
+      }
+    ]
+  ],
+  "aef5df95b3f3c660": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Kontrollerade MCP-servrar ", ["count"], " gång"],
+        "other": ["Kontrollerade MCP-servrar ", ["count"], " gånger"]
+      }
+    ]
+  ],
+  "888e374f90f72c5c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Försökte kontrollera MCP-servrar ", ["count"], " gång"],
+        "other": ["Försökte kontrollera MCP-servrar ", ["count"], " gånger"]
+      }
+    ]
+  ],
+  "e9b9f9db57cc859f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Konfigurerade ", ["count"], " MCP-server"],
+        "other": ["Konfigurerade ", ["count"], " MCP-servrar"]
+      }
+    ]
+  ],
+  "f80b4b6d124f8863": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Försökte konfigurera ", ["count"], " MCP-server"],
+        "other": ["Försökte konfigurera ", ["count"], " MCP-servrar"]
+      }
+    ]
+  ],
+  "b4bd920198f2446f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tog bort ", ["count"], " MCP-server"],
+        "other": ["Tog bort ", ["count"], " MCP-servrar"]
+      }
+    ]
+  ],
+  "b9a1b086b2f18ed6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Försökte ta bort ", ["count"], " MCP-server"],
+        "other": ["Försökte ta bort ", ["count"], " MCP-servrar"]
       }
     ]
   ],
@@ -2714,6 +2798,7 @@
   "0c2ec130fcde3ee4": [["host"], " skickade en inkompatibel serverkonfiguration."],
   "e64a058cde21bcdc": "Uppdatera klienten och servern till kompatibla versioner.",
   "b0869ddd3f0cf8c2": "Den här anslutningen kan inte läsa värdens filer. Parkoppla igen med en ny länk för att visa den.",
+  "2682ac8c9cb59733": "Uppladdningen misslyckades. Tryck för att försöka igen.",
   "e8e07f50232cd188": "0 byte",
   "355422b3b11276a5": [["size"], " kB"],
   "afdd4f7405c2b82b": [["size"], " MB"],
@@ -5002,6 +5087,48 @@
       }
     ]
   ],
+  "51963f5d0bd9ccdf": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Listade MCP-servrar",
+        "declined": "Avböjde att lista MCP-servrar",
+        "failed": "Kunde inte lista MCP-servrar",
+        "inProgress": "Listar MCP-servrar",
+        "other": "Listar MCP-servrar",
+        "stopped": "Slutade lista MCP-servrar"
+      }
+    ]
+  ],
+  "e6cda34a73899236": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Konfigurerade en MCP-server",
+        "declined": "Avböjde att konfigurera en MCP-server",
+        "failed": "Kunde inte konfigurera en MCP-server",
+        "inProgress": "Konfigurerar en MCP-server",
+        "other": "Konfigurerar en MCP-server",
+        "stopped": "Slutade konfigurera en MCP-server"
+      }
+    ]
+  ],
+  "5ab61492f25b40ff": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Tog bort en MCP-server",
+        "declined": "Avböjde att ta bort en MCP-server",
+        "failed": "Kunde inte ta bort en MCP-server",
+        "inProgress": "Tar bort en MCP-server",
+        "other": "Tar bort en MCP-server",
+        "stopped": "Slutade ta bort en MCP-server"
+      }
+    ]
+  ],
   "18b653ce619754d2": [
     [
       "status",
@@ -5181,6 +5308,20 @@
         "inProgress": "Skickar ett meddelande",
         "other": "Skickar ett meddelande",
         "stopped": "Slutade skicka ett meddelande"
+      }
+    ]
+  ],
+  "f54e05150600e1b3": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Sökte bland Supaterm-verktyg",
+        "declined": "Avböjde att söka bland Supaterm-verktyg",
+        "failed": "Det gick inte att söka bland Supaterm-verktyg",
+        "inProgress": "Söker bland Supaterm-verktyg",
+        "other": "Söker bland Supaterm-verktyg",
+        "stopped": "Slutade söka bland Supaterm-verktyg"
       }
     ]
   ],
@@ -10622,12 +10763,7 @@
   "72600840c33b912c": ["Visa fler (", ["count"], " klara dolda)"],
   "05e9d1a32c0c6477": "Dra för att ändra ordning, fästa eller markera som klar. Ändringarna sparas när du släpper.",
   "c0ba1ec68e4e3faf": "Kommando",
-  "56a4f42d7088ad75": "Övervakare",
-  "51501c6c2d5a471e": "Bakgrundsuppgift",
   "a3a757da09429992": "Bakgrundsarbete",
-  "f23bdd9e60895d3b": ["Öppna subagenten ", ["label"]],
-  "f5180693829ae420": ["Dölj utdata från ", ["label"]],
-  "2a43c48cf359191c": ["Visa utdata från ", ["label"]],
   "38369af24a10ca6c": "Inga utdata än.",
   "c3ae82e703d6e80b": "Inget körs i bakgrunden.",
   "ea582287833b8fde": "Köa",
@@ -11249,16 +11385,6 @@
       {
         "one": [["shown"], " tråd"],
         "other": [["shown"], " trådar"]
-      }
-    ]
-  ],
-  "079c938b15263152": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["shown"], " tråd med pull request"],
-        "other": [["shown"], " trådar med pull request"]
       }
     ]
   ],
@@ -12179,5 +12305,28 @@
   "56391cb324474b10": "Annan avläsning",
   "7bfe6d72241ff293": "Filter",
   "df402692553d8fd4": "Övriga utdata",
+  "ece450a743ee54dc": [
+    "Väntar på dig · ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "3e1325a7c4923f84": "Behöver dig",
+  "94d9357656f20c22": ["Väntar på dig · ", ["tasks"]],
+  "9a471246c0b75e69": "Underagenter",
+  "9aea90dd2673afd1": "Ändra höjd på kommandots utdata",
+  "a97a2bca7216d622": "Öppna godkännande",
+  "820ab9da43259b4a": "Öppna fråga",
+  "5ca008b1629ffacb": ["Pull requests: ", ["count"]],
+  "bbf04c5214fca9bb": "Leverans",
+  "cb6e80b32c4159b4": "Köa",
+  "a49146194dd37d55": "Väntar tills den aktuella omgången är klar och startar sedan en ny omgång.",
+  "db00c929f2ff47c0": "Styr om eller starta",
+  "8f978068b714399f": "Styr om den aktuella omgången när den kan ta emot ny inmatning. Annars fungerar det som ”Köa”, som startar en ny omgång när tråden är inaktiv.",
+  "280f5129804c69ed": [["label"], " (valfritt)"],
+  "025dcc42eb22e58a": "Öppna trådar vid ditt senaste meddelande",
+  "3b2d9ef9d4799c03": "Öppna trådar",
+  "a4b4399b75cd2179": "Visar ditt senaste meddelande överst med svaret under, i stället för att hoppa till slutet.",
   "7ea4418c69b344ce": "Alternativ"
 }

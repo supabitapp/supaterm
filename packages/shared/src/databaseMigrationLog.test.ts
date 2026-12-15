@@ -11,6 +11,7 @@ describe("databaseMigrationProgress", () => {
     [`${STEP} (2 of 4) reclaim=123456\n`, { current: 2, total: 4, reclaimStartedAt: 123456 }],
     [`${STEP} (2 of 4) reclaim=123456\nDatabase cleanup finished`, null],
     [`${STEP} (2 of 7)\n  progress: 2 of 7\n`, { current: 2, total: 7 }],
+    [`${STEP} (2 of 7, long step)\n  progress: 2 of 7\n`, { current: 2, total: 7, long: true }],
     [`${STEP} progress="1 of 7"\n${STEP} progress="2 of 7"`, { current: 2, total: 7 }],
     [`{"message":"${STEP}","progress":"3 of 7"}`, { current: 3, total: 7 }],
     [`${STEP} progress="2 of 7"\n${FINISH}`, null],

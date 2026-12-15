@@ -14,8 +14,7 @@ import {
   type ReviewDraft,
 } from "./pullRequestReviewDrafts";
 import type { PullRequestParams } from "./usePullRequestDiff";
-import { msg } from "gt-react-native";
-import { m } from "../../i18n/messages";
+import { msg, getMessages } from "gt-react-native";
 
 const state = Atom.make<{
   drafts: Record<string, ReviewDraft>;
@@ -44,7 +43,9 @@ function load() {
     } catch {
       appAtomRegistry.set(state, {
         ...appAtomRegistry.get(state),
-        error: m(msg("Could not restore review drafts. Reopen this screen to retry.")),
+        error: (await getMessages())(
+          msg("Could not restore review drafts. Reopen this screen to retry."),
+        ),
       });
       loading = null;
     }
@@ -72,7 +73,9 @@ async function persist() {
     } catch {
       appAtomRegistry.set(state, {
         ...appAtomRegistry.get(state),
-        error: m(msg("Drafts are kept in this session, but could not be saved on this device.")),
+        error: (await getMessages())(
+          msg("Drafts are kept in this session, but could not be saved on this device."),
+        ),
       });
       return false;
     }

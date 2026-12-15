@@ -45,6 +45,32 @@ it("resolves wildcard hosts to a concrete external interface when one is availab
   expect(connectionString).toBe("http://192.168.1.42:3773");
 });
 
+it("pairs over 198.18.0.0/15 TUN addresses only when no other external IPv4 exists", () => {
+  const ipv4 = (address: string) => ({
+    address,
+    netmask: "255.255.255.0",
+    family: "IPv4" as const,
+    mac: "00:00:00:00:00:00",
+    internal: false,
+    cidr: `${address}/24`,
+  });
+  const interfaces = {
+    Mihomo: [ipv4("198.18.0.1")],
+    utun40: [ipv4("198.19.2.2")],
+    Ethernet: [ipv4("192.168.1.3")],
+  };
+
+  expect(resolveHeadlessConnectionString("0.0.0.0", 3773, interfaces)).toBe(
+    "http://192.168.1.3:3773",
+  );
+  expect(resolveHeadlessConnectionString("0.0.0.0", 3773, { Mihomo: [ipv4("198.18.0.1")] })).toBe(
+    "http://198.18.0.1:3773",
+  );
+  expect(resolveHeadlessConnectionString("198.18.0.1", 3773, interfaces)).toBe(
+    "http://198.18.0.1:3773",
+  );
+});
+
 it("names the bound loopback address instead of localhost", () => {
   expect(resolveHeadlessConnectionString(undefined, 3773, {})).toBe("http://127.0.0.1:3773");
   expect(resolveHeadlessConnectionString("::", 3773, {})).toBe("http://[::1]:3773");

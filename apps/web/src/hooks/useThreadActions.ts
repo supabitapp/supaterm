@@ -79,8 +79,8 @@ import { useAtomCommand } from "../state/use-atom-command";
 import { threadTriagePermitted, useOrchestrationCommand } from "../state/use-orchestration-command";
 import { useAtomQueryRunner } from "../state/use-atom-query-runner";
 import { closePaneShowingThread, isThreadShownInSplit } from "../chatPanes/store";
-import { msg } from "gt-react";
-import { m } from "../i18n/messages";
+import { msg, type M, getMessages, useMessages } from "gt-react";
+import { markedTextEnglish, type MarkedText } from "@supaterm/client-runtime/errors";
 
 export class ThreadArchiveBlockedError extends Schema.TaggedError<ThreadArchiveBlockedError>()(
   "ThreadArchiveBlockedError",
@@ -90,7 +90,11 @@ export class ThreadArchiveBlockedError extends Schema.TaggedError<ThreadArchiveB
   },
 ) {
   override get message(): string {
-    return m(msg("Cannot archive while the provider is active."));
+    return markedTextEnglish(this.i18nMessage);
+  }
+
+  get i18nMessage(): MarkedText {
+    return [msg("Cannot archive while the provider is active.")];
   }
 }
 
@@ -102,7 +106,13 @@ export class ThreadSnoozeBlockedError extends Schema.TaggedError<ThreadSnoozeBlo
   },
 ) {
   override get message(): string {
-    return "This thread is waiting on you. Respond to the pending request before snoozing it.";
+    return markedTextEnglish(this.i18nMessage);
+  }
+
+  get i18nMessage(): MarkedText {
+    return [
+      msg("This thread is waiting on you. Respond to the pending request before snoozing it."),
+    ];
   }
 }
 
@@ -140,6 +150,7 @@ async function requestThreadUnpinConfirmation(input: {
 }
 
 export async function navigateAfterThreadDeletion(navigate: () => Promise<void>) {
+  const m = await getMessages();
   const result = await settlePromise(navigate);
   if (result._tag === "Failure") {
     const error = squashAtomCommandFailure(result);
@@ -213,7 +224,7 @@ export function canTurnThreadIntoProject(threadRef: ScopedThreadRef): boolean {
   return project !== null && isScratchProject(project, config.scratchWorkspaceRoot);
 }
 
-function threadOperationFailure(target: ScopedThreadRef) {
+function threadOperationFailure(target: ScopedThreadRef, m: M) {
   return readEnvironmentScope(target.environmentId, AuthOrchestrationOperateScope)
     ? null
     : AsyncResult.failure(
@@ -227,6 +238,7 @@ function threadOperationFailure(target: ScopedThreadRef) {
 }
 
 export function useThreadActions() {
+  const m = useMessages();
   const archiveThreadMutation = useOrchestrationCommand(threadEnvironment.archive, {
     reportFailure: false,
   });
@@ -414,7 +426,7 @@ export function useThreadActions() {
       action: "Archived",
       claim: action,
       undo: () => unarchiveThread(threadRef, { navigate: shouldNavigateToDraft }),
-      failureTitle: m(msg("Failed to undo archive")),
+      failureTitle: msg("Failed to undo archive"),
     });
 
     // The focused pane takes a new draft as before; a pane in the background just closes.
@@ -436,7 +448,7 @@ export function useThreadActions() {
     target: ScopedThreadRef,
     opts: { deletedThreadKeys?: ReadonlySet<string> } = {},
   ) => {
-    const permissionFailure = threadOperationFailure(target);
+    const permissionFailure = threadOperationFailure(target, m);
     if (permissionFailure) return permissionFailure;
     const liveResolved = resolveThreadTarget(target);
     const archivedThread = liveResolved === null ? readArchivedThreadShell(target) : null;
@@ -615,7 +627,7 @@ export function useThreadActions() {
       localApi
     ) {
       const sessionResult = await loadSessionState(threadRef.environmentId);
-      const permissionFailure = threadOperationFailure(threadRef);
+      const permissionFailure = threadOperationFailure(threadRef, m);
       if (permissionFailure) return permissionFailure;
       canDeleteWorktree =
         sessionResult._tag === "Success" &&
@@ -908,7 +920,7 @@ export function useThreadActions() {
         action: "Unpinned",
         claim: action,
         undo: () => runUndoPlan(target, undoPlan),
-        failureTitle: m(msg("Failed to undo unpin")),
+        failureTitle: msg("Failed to undo unpin"),
       });
     } else {
       action.finish();
@@ -957,7 +969,7 @@ export function useThreadActions() {
       action: "Done",
       claim: action,
       undo: () => runUndoPlan(target, undoPlan),
-      failureTitle: m(msg("Failed to undo marking as Done")),
+      failureTitle: msg("Failed to undo marking as Done"),
     });
     return result;
   };
@@ -984,7 +996,7 @@ export function useThreadActions() {
     target: ScopedThreadRef,
     confirmation?: ReturnType<typeof requestUnpinConfirmation>,
   ) => {
-    const permissionFailure = threadOperationFailure(target);
+    const permissionFailure = threadOperationFailure(target, m);
     if (permissionFailure) return permissionFailure;
     const title = resolveThreadTarget(target)?.thread.title;
     const confirmationResult = await (confirmation ??
@@ -1044,13 +1056,13 @@ export function useThreadActions() {
       action: "Snoozed",
       claim: action,
       undo: () => runUndoPlan(target, ThreadUndo.planThreadUndo("snooze")),
-      failureTitle: m(msg("Failed to wake thread")),
+      failureTitle: msg("Failed to wake thread"),
     });
     return result;
   };
 
   const confirmAndDeleteThread = async (target: ScopedThreadRef) => {
-    const permissionFailure = threadOperationFailure(target);
+    const permissionFailure = threadOperationFailure(target, m);
     if (permissionFailure) return permissionFailure;
     const localApi = readLocalApi();
     const resolved = resolveThreadTarget(target);
@@ -1058,10 +1070,13 @@ export function useThreadActions() {
     if (confirmThreadDelete && localApi) {
       const confirmationResult = await settlePromise(() =>
         localApi.dialogs.confirm(
-          threadDeleteConfirmation({
-            title: resolved?.thread.title ?? readArchivedThreadShell(target)?.title ?? null,
-            threadRefs: [target],
-          }),
+          threadDeleteConfirmation(
+            {
+              title: resolved?.thread.title ?? readArchivedThreadShell(target)?.title ?? null,
+              threadRefs: [target],
+            },
+            m,
+          ),
           { variant: "destructive" },
         ),
       );

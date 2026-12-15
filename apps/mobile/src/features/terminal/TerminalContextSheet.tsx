@@ -15,8 +15,7 @@ import { Sheet } from "../../components/ui/Sheet";
 import { Button } from "../../components/ui/Button";
 import { uuidv4 } from "../../lib/uuid";
 import { insertComposerDraftContext } from "../../state/use-composer-drafts";
-import { msg, T, useGT } from "gt-react-native";
-import { m } from "../../i18n/messages";
+import { msg, T, useGT, useMessages } from "gt-react-native";
 
 export function TerminalContextSheet(props: {
   text: string;
@@ -28,6 +27,7 @@ export function TerminalContextSheet(props: {
   onAttach: () => void;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const insets = useSafeAreaInsets();
   const lines = props.text.replace(/\n+$/, "").split("\n");
   const [range, setRange] = useState({ start: 0, end: lines.length - 1 });

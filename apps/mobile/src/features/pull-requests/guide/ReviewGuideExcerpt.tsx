@@ -12,7 +12,7 @@ import { useNativeReviewDiffBridge } from "../../review/useNativeReviewDiffBridg
 import { useAppearanceCodeSurface } from "../../settings/appearance/useAppearanceCodeSurface";
 import { useAppearancePreferences } from "../../settings/appearance/AppearancePreferencesProvider";
 import { PullRequestMarkdown } from "../PullRequestMarkdown";
-import { useGT } from "gt-react-native";
+import { useGT, useLocale, useMessages } from "gt-react-native";
 const EMPTY_IDS: readonly string[] = [];
 export function ReviewGuideExcerpt({
   excerpt,
@@ -26,13 +26,17 @@ export function ReviewGuideExcerpt({
   readonly onOpen: () => void;
 }) {
   const gt = useGT();
+  const messages = useMessages();
   const { nativeReviewDiffStyle, codeWordBreak } = useAppearanceCodeSurface();
   const { themeAppearance } = useAppearancePreferences();
+  const locale = useLocale();
   const slice = excerptPatch(file, excerpt);
   const data = (() => {
-    const parsed = buildNativeReviewDiffData(
-      buildReviewParsedDiff(slice, `guide:${excerpt.path}:${excerpt.start}`),
-    );
+    const parsed = buildNativeReviewDiffData({
+      parsedDiff: buildReviewParsedDiff(slice, `guide:${excerpt.path}:${excerpt.start}`, messages),
+      locale,
+      resolve: messages,
+    });
     return {
       ...parsed,
       rows: parsed.rows.filter((row) => row.kind !== "file" && row.kind !== "hunk"),

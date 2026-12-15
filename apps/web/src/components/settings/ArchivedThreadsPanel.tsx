@@ -46,10 +46,9 @@ import {
   selectRow,
   setRowsSelected,
 } from "./ArchivedThreadsPanel.logic";
-import { T, useGT, msg, Var, plural, part } from "gt-react";
-import { m } from "~/i18n/messages";
+import { T, useGT, useMessages, msg, Var, plural, part, type M } from "gt-react";
 
-function toastFailure(title: string, failure: AsyncResult.Failure<unknown, unknown>) {
+function toastFailure(title: string, failure: AsyncResult.Failure<unknown, unknown>, m: M) {
   if (isAtomCommandInterrupted(failure)) return;
   const error = squashAtomCommandFailure(failure);
   toastManager.add(
@@ -109,6 +108,7 @@ function ArchivedThreadChunk(props: {
 export function ArchivedThreadsPanel() {
   const searchableSetting = useSearchableSetting();
   const gt = useGT();
+  const m = useMessages();
   const { scope, groups: projectGroups, environments } = useSettingsScope();
   const { unarchiveThreads, deleteThread } = useThreadActions();
   const confirmThreadDelete = useClientSettings((settings) => settings.confirmThreadDelete);
@@ -257,6 +257,7 @@ export function ArchivedThreadsPanel() {
       toastFailure(
         gt`${plural({ count: targets.length }, { one: "Failed to unarchive thread", other: "Failed to unarchive threads" })}`,
         failure,
+        m,
       );
     }
   };
@@ -288,6 +289,7 @@ export function ArchivedThreadsPanel() {
       toastFailure(
         gt`${plural({ count: targets.length }, { one: "Failed to delete thread", other: "Failed to delete threads" })}`,
         firstFailure,
+        m,
       );
     }
   };
@@ -322,7 +324,7 @@ export function ArchivedThreadsPanel() {
       ),
     );
     if (clicked._tag === "Failure") {
-      toastFailure(gt`Archived thread action failed`, clicked);
+      toastFailure(gt`Archived thread action failed`, clicked, m);
       return;
     }
     if (clicked.value === "unarchive") await unarchiveRows(targets);

@@ -20,7 +20,7 @@ import {
   runAtomCommand,
   type AtomCommand,
 } from "./runtime.ts";
-import { mFallback, msg, plural, part } from "gt-i18n";
+import { msg, plural, part, mSource } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 export function createAttachmentEnvironmentAtoms<R, E>(
@@ -225,7 +225,7 @@ const megabyteFormats = new Map<string | undefined, Intl.NumberFormat>();
 /** `locale` is the app's formatting locale; `undefined` follows the host's, like `Intl`. */
 export function formatAttachmentSize(
   sizeBytes: number,
-  resolve: M = mFallback,
+  resolve: M = mSource,
   locale: string | undefined,
 ): string {
   if (sizeBytes === 0) return resolve(msg("0 bytes"));
@@ -247,7 +247,7 @@ export function formatAttachmentSize(
 export function fileAttachmentTooLargeMessage(
   name: string,
   maxUploadBytes: number,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string {
   const size =
     maxUploadBytes >= 1024 * 1024 && maxUploadBytes % (1024 * 1024) === 0

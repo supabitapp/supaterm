@@ -54,8 +54,12 @@ import { isModelPickerOpen, subscribeToModelPickerVisibility } from "../modelPic
 import { shortcutModifierStore } from "../shortcutModifierState";
 import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../terminalUiStateStore";
 import { isRightPanelOpen, selectActiveRightPanel, useRightPanelStore } from "../rightPanelStore";
-import { msg } from "gt-react";
-import { m, type MessageResolver } from "../i18n/messages";
+import { msg, type M, mSource } from "gt-react";
+import { type MessageResolver } from "../i18n/messages";
+import {
+  isRecentThreadSwitcherOpen,
+  subscribeToRecentThreadSwitcherOpen,
+} from "./recentThreads/recentThreadVisitsStore";
 
 export {
   formatWorkingDurationLabel,
@@ -948,10 +952,13 @@ export function filterSidebarV2VisibleThreads<
   );
 }
 
-export function buildBulkTitleRegenerationContextMenuItem(input: {
-  supportedCount: number;
-  actionableCount: number;
-}): ContextMenuItem<"regenerate-title"> | null {
+export function buildBulkTitleRegenerationContextMenuItem(
+  input: {
+    supportedCount: number;
+    actionableCount: number;
+  },
+  m: M,
+): ContextMenuItem<"regenerate-title"> | null {
   if (input.supportedCount === 0) return null;
   if (input.actionableCount === 0) {
     return {
@@ -966,9 +973,12 @@ export function buildBulkTitleRegenerationContextMenuItem(input: {
   };
 }
 
-export function buildBulkUnpinContextMenuItem(input: {
-  pinnedCount: number;
-}): ContextMenuItem<"unpin"> | null {
+export function buildBulkUnpinContextMenuItem(
+  input: {
+    pinnedCount: number;
+  },
+  m: M,
+): ContextMenuItem<"unpin"> | null {
   if (input.pinnedCount === 0) return null;
   return { id: "unpin", label: m(msg`Unpin (${{ count: input.pinnedCount }})`) };
 }
@@ -981,6 +991,7 @@ export interface ThreadStatusPill {
     | "Failed"
     | "Pending Approval"
     | "Awaiting Input"
+    | "Needs you"
     | "Waiting"
     | "Reconnecting"
     | "Offline";
@@ -1002,6 +1013,7 @@ type ThreadStatusInput = Pick<
 > & {
   lastVisitedAt?: string | null | undefined;
   pendingBackgroundTasks?: SidebarThreadSummary["pendingBackgroundTasks"];
+  source?: Pick<SidebarThreadSummary["source"], "pendingRuntimeRequest" | "latestRunQuiet">;
 };
 
 // Read at event time: subscribing Sidebar to terminal or modifier state re-renders every row.
@@ -1076,6 +1088,7 @@ function subscribeToThreadJumpHintInputs(listener: () => void): () => void {
   const unsubscribeTerminals = useTerminalUiStateStore.subscribe(listener);
   const unsubscribeRightPanels = useRightPanelStore.subscribe(listener);
   const unsubscribeModelPicker = subscribeToModelPickerVisibility(listener);
+  const unsubscribeSwitcher = subscribeToRecentThreadSwitcherOpen(listener);
   return () => {
     unsubscribeHold();
     unsubscribeModifiers();
@@ -1083,12 +1096,14 @@ function subscribeToThreadJumpHintInputs(listener: () => void): () => void {
     unsubscribeTerminals();
     unsubscribeRightPanels();
     unsubscribeModelPicker();
+    unsubscribeSwitcher();
   };
 }
 
 /**
  * Thread jump hints appear once the jump modifier has been held for a moment,
- * so a quick shortcut never flashes them, and hide as soon as it is released.
+ * so a quick shortcut never flashes them, and hide as soon as it is released or
+ * the recent threads switcher opens.
  * The snapshot is the visibility itself, so a quick shortcut never re-renders the caller.
  */
 export function useThreadJumpHintsVisible(
@@ -1099,6 +1114,7 @@ export function useThreadJumpHintsVisible(
     subscribeToThreadJumpHintInputs,
     () =>
       threadJumpModifierHold.getSnapshot() &&
+      !isRecentThreadSwitcherOpen() &&
       shouldShowThreadJumpHintsForModifiers(shortcutModifierStore.getSnapshot(), keybindings, {
         platform: navigator.platform,
         context: threadShortcutContext(routeThreadRef),
@@ -1260,7 +1276,9 @@ export function shouldRecedeSidebarThread(input: {
   isActive: boolean;
   isSelected: boolean;
 }): boolean {
-  if (input.isActive || input.isSelected || input.status === "input") return false;
+  if (input.isActive || input.isSelected || input.status === "input" || input.status === "action") {
+    return false;
+  }
   if (input.status === "preparing" || input.status === "working" || input.status === "waiting") {
     return true;
   }
@@ -1289,12 +1307,13 @@ export function resolveSidebarRowStatus(
 /** What the window title says the open thread is doing, in the words its announcer uses. */
 export function resolveWindowTitleThreadStatus(
   thread: Parameters<typeof resolveThreadRowStatus>[0],
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string | null {
   switch (resolveSidebarThreadStatus(thread)) {
     case "approval":
       return resolve(THREAD_STATUS_TEXT.approval);
     case "input":
+    case "action":
       return resolve(THREAD_STATUS_TEXT.input);
     case "preparing":
     case "working":
@@ -1307,13 +1326,14 @@ export function resolveWindowTitleThreadStatus(
   }
 }
 
-export type SidebarV2TopStatusKind =
+export type SidebarTopStatusKind =
   | ThreadRowConnectionStatus
   | "approval"
   | "ready"
   | "failed"
   | "limited"
   | "input"
+  | "action"
   | "waiting"
   | "woke"
   | "working";
@@ -1322,7 +1342,7 @@ export function resolveSidebarV2TopStatus(input: {
   readonly status: SidebarThreadStatus;
   readonly isUnread: boolean;
   readonly isWoke: boolean;
-}): SidebarV2TopStatusKind | null {
+}): SidebarTopStatusKind | null {
   if (isThreadRowConnectionStatus(input.status)) return input.status;
   if (input.status === "preparing" || input.status === "working") {
     return "working";
@@ -1333,8 +1353,8 @@ export function resolveSidebarV2TopStatus(input: {
   if (input.status === "approval") {
     return "approval";
   }
-  if (input.status === "input") {
-    return "input";
+  if (input.status === "input" || input.status === "action") {
+    return input.status;
   }
   if (input.status === "failed" || input.status === "limited") {
     return input.status;
@@ -1347,17 +1367,6 @@ export function resolveSidebarV2TopStatus(input: {
 
 export function shouldShowSidebarV2Duration(status: SidebarThreadStatus): boolean {
   return status === "preparing" || status === "working" || status === "waiting";
-}
-
-export function firstValidTimestampMs(
-  ...candidates: ReadonlyArray<string | null | undefined>
-): number {
-  for (const candidate of candidates) {
-    if (candidate == null) continue;
-    const parsed = Date.parse(candidate);
-    if (!Number.isNaN(parsed)) return parsed;
-  }
-  return 0;
 }
 
 // The Working section folds and orders the inbox the same way on mobile.
@@ -1394,9 +1403,9 @@ export function resolveThreadStatusPill(input: {
     };
   }
 
-  if (rowStatus === "input") {
+  if (rowStatus === "input" || rowStatus === "action") {
     return {
-      label: msg("Awaiting Input"),
+      label: rowStatus === "action" ? msg("Needs you") : msg("Awaiting Input"),
       colorClass: "text-indigo-600 dark:text-indigo-300/90",
       dotClass: "bg-indigo-500 dark:bg-indigo-300/90",
       pulse: false,
@@ -1590,7 +1599,7 @@ export function sortLogicalProjectsForSidebar<
   );
 }
 
-export function sortSidebarV2ProjectGroups<
+export function sortSidebarProjectGroups<
   TProject extends LogicalSidebarProject,
   TThread extends ScopedSidebarThread &
     Pick<SidebarThreadSummary, "environmentId" | "id" | "lineage">,

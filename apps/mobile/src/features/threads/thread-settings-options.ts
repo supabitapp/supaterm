@@ -10,9 +10,9 @@ import {
   providerRuntimeModeLimitMessage,
 } from "@supaterm/client-runtime/contract-labels";
 import { firstManagedDenial } from "@supaterm/client-runtime/managed-policy";
-import { msg } from "gt-react-native";
+import { msg, mSource } from "gt-react-native";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 
 export const RUNTIME_MODE_CHOICES: ReadonlyArray<{
   readonly mode: RuntimeMode;
@@ -57,7 +57,7 @@ export const LINK_ACCESS_CHOICES: ReadonlyArray<{
 
 export const linkAccessLabel = (
   access: AuthMcpClientAccess,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string => {
   const label = LINK_ACCESS_CHOICES.find((choice) => choice.access === access)?.label;
   return label === undefined ? access : resolve(label);
@@ -83,7 +83,7 @@ export type RuntimeModeChoice = (typeof RUNTIME_MODE_CHOICES)[number] & {
 export function withManagedRuntimeModeLimits(
   choices: ReadonlyArray<RuntimeModeChoice>,
   policies: ReadonlyArray<ManagedPolicySummary | undefined>,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ReadonlyArray<RuntimeModeChoice> {
   return choices.map((choice) => {
     const reason = firstManagedDenial(policies, (policy) =>
@@ -100,7 +100,7 @@ export function withManagedRuntimeModeLimits(
 export function withProviderRuntimeModeLimits(
   choices: ReadonlyArray<RuntimeModeChoice>,
   limits: ReadonlyArray<ProviderRuntimeModeLimit> | undefined,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ReadonlyArray<RuntimeModeChoice> {
   if (limits === undefined || limits.length === 0) return choices;
   return choices.map((choice) => {
@@ -134,7 +134,7 @@ export function managedRuntimeModeSwitch(
   policy: ManagedPolicySummary | undefined,
   runtimeMode: RuntimeMode,
   supportedRuntimeModes: ReadonlyArray<RuntimeMode> | undefined,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): { readonly denial: string; readonly target: RuntimeModeChoice | undefined } | undefined {
   const denial = managedRuntimeModeDenial(policy, runtimeMode, resolve);
   if (denial === undefined) return undefined;

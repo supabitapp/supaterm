@@ -1,5 +1,5 @@
 import type { EnvironmentId } from "@supaterm/contracts";
-import { ClockIcon } from "@supaterm/icons";
+import { ClockIcon, ClockSnoozeIcon } from "@supaterm/icons";
 import { T, useGT, useMessages } from "gt-react";
 
 import { useClientSettings } from "~/hooks/useSettings";
@@ -8,17 +8,21 @@ import { requestCustomSnooze } from "../customSnoozeDialogStore";
 import { pickSnoozePreset, resolveSnoozePresets, type SnoozePreset } from "../Sidebar.snooze";
 import { Menu, MenuItem, MenuItemDetail, MenuPopup, MenuSeparator, MenuTrigger } from "../ui/menu";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
+import { cn } from "~/lib/utils";
 
 export function SidebarSnoozeButton({
   open,
   onOpenChange,
   onSnooze,
   environmentId,
+  onDismissWoke = null,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSnooze: (preset: Pick<SnoozePreset, "snoozedUntil">) => void;
   environmentId: EnvironmentId;
+  /** Set while the thread shows Woke: the button turns into the Woke alarm and the menu leads with Dismiss. */
+  onDismissWoke?: (() => void) | null | undefined;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -35,29 +39,55 @@ export function SidebarSnoozeButton({
               render={
                 <button
                   type="button"
-                  aria-label={gt`Snooze thread`}
+                  aria-label={onDismissWoke ? gt`Woke from snooze` : gt`Snooze thread`}
                   onClick={(event) => event.stopPropagation()}
                   onDoubleClick={(event) => event.stopPropagation()}
                   onPointerDown={(event) => event.stopPropagation()}
-                  className="inline-flex h-5 cursor-pointer items-center justify-center rounded-sm text-muted-foreground/65 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                  className={cn(
+                    "inline-flex h-5 cursor-pointer items-center justify-center rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                    onDismissWoke
+                      ? "text-info-foreground"
+                      : "text-muted-foreground/65 hover:text-foreground",
+                  )}
                 />
               }
             />
           }
         >
-          <ClockIcon aria-hidden className="size-3.5" />
+          {onDismissWoke ? (
+            <ClockSnoozeIcon aria-hidden weight="fill" className="size-3.5" />
+          ) : (
+            <ClockIcon aria-hidden className="size-3.5" />
+          )}
         </TooltipTrigger>
-        <TooltipPopup>
-          <T>Snooze thread</T>
-        </TooltipPopup>
+        <TooltipPopup>{onDismissWoke ? gt`Woke from snooze` : <T>Snooze thread</T>}</TooltipPopup>
       </Tooltip>
       <MenuPopup side="bottom" align="end">
+        {onDismissWoke ? (
+          <>
+            <MenuItem
+              onClick={(event) => {
+                event.stopPropagation();
+                onDismissWoke();
+              }}
+            >
+              <T>Dismiss Woke notification</T>
+            </MenuItem>
+            <MenuSeparator />
+          </>
+        ) : null}
         {presets.map((preset) => (
           <MenuItem
             key={preset.id}
             onClick={(event) => {
               event.stopPropagation();
-              const picked = pickSnoozePreset(presets, preset.id, timestampFormat, environmentId);
+              const picked = pickSnoozePreset(
+                presets,
+                preset.id,
+                timestampFormat,
+                environmentId,
+                m,
+              );
               if (picked) onSnooze(picked);
             }}
           >

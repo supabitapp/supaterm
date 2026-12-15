@@ -1107,7 +1107,7 @@ function ThreadSettingsMainContent(props: { readonly bottomInset: number }) {
       })
       .then((result) => {
         setIsRefreshingProviders(false);
-        const error = providerCatalogRefreshError(result);
+        const error = providerCatalogRefreshError(result, m);
         if (error) Dialog.alert(gt`Could not refresh models`, error);
       });
   };
@@ -1430,6 +1430,7 @@ function ExistingThreadSettings(props: {
   readonly params: ExistingThreadSettingsRouteParams;
   readonly screen: ComponentType<ThreadSettingsSessionProps>;
 }) {
+  const m = useMessages();
   const navigation = useNavigation<NativeStackNavigationProp<Record<string, object | undefined>>>();
   // Reads the same environmentId/threadId params as the Thread route beneath it.
   const { selectedThread, selectedThreadRef, selectedEnvironmentRuntime } = useThreadSelection();
@@ -1467,7 +1468,7 @@ function ExistingThreadSettings(props: {
     selectedThread.projectId,
   );
   const updateModelSelection = (selection: ModelSelection) =>
-    selectThreadModel(props.params, selection);
+    selectThreadModel(props.params, selection, m);
 
   return (
     <props.screen

@@ -6,7 +6,7 @@ import {
   type RunId,
 } from "@supaterm/contracts";
 import { latestExecutedRun } from "@supaterm/shared/orchestrationV2ThreadError";
-import { msg, mFallback } from "gt-i18n";
+import { msg, mSource } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 export type ThreadActivityStatus = "working" | "approval" | "input" | "idle";
@@ -44,7 +44,7 @@ export interface ThreadAnnouncementMemory {
 
 export function runOutcomeText(
   status: OrchestrationV2RunStatus | null,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string | null {
   switch (status) {
     case "completed":
@@ -98,7 +98,7 @@ export function announcedRun(
 export function nextThreadAnnouncement(
   previous: ThreadAnnouncementMemory | null,
   next: ThreadActivitySnapshot,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): { readonly memory: ThreadAnnouncementMemory; readonly announcement: string | null } {
   const idle = next.status === "idle";
   // A run still starting up while the thread looks idle (a queued message,

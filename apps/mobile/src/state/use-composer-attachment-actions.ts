@@ -25,8 +25,7 @@ import {
   type ComposerDraftInsertion,
 } from "./use-composer-drafts";
 import { startComposerDraftOperation } from "./composerDraftOperations";
-import { msg, useGT } from "gt-react-native";
-import { m } from "../i18n/messages";
+import { msg, useGT, useMessages } from "gt-react-native";
 import { loadResizeImageAttachments } from "./preferences";
 import type { AttachPreviewFile } from "../lib/mediaActionsSource";
 
@@ -37,6 +36,7 @@ export function useComposerAttachmentActions(props: {
   readonly existingAttachmentNames?: ReadonlyArray<string>;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const reservedNames = useRef(new Map<string, Set<string>>());
   const maxUploadBytes =
     props.serverConfig?.environment.capabilities.fileAttachments?.maxUploadBytes;
@@ -70,7 +70,7 @@ export function useComposerAttachmentActions(props: {
     error: string | null | undefined,
     { rejected, duplicates }: ComposerDraftAttachmentsAppend,
   ) => {
-    const skipped = skippedDuplicateAttachmentsMessage(duplicates);
+    const skipped = skippedDuplicateAttachmentsMessage(duplicates, m);
     const problems = [
       ...(error ? [error] : []),
       ...(rejected

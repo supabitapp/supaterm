@@ -49,7 +49,7 @@ import {
   type HardwareKeyboardCommand,
 } from "../keyboard/hardwareKeyboardCommands";
 import { CustomSnoozeSheet } from "./CustomSnoozeSheet";
-import { resolveThreadListV2SnoozeMenuSelection } from "./threadListV2";
+import { resolveThreadListSnoozeMenuSelection } from "./threadList";
 
 export interface BulkThreadListHandlers {
   readonly markThreadsDone: (threads: ReadonlyArray<EnvironmentThreadShell>) => Promise<number>;
@@ -330,6 +330,7 @@ function ThreadListSelectionBar(props: {
   readonly onArchive: () => void;
   readonly onDelete: () => void;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const { colorScheme, colors } = useControlTheme();
   const ripple = { color: colors["--color-subtle-strong"], foreground: true };
@@ -354,12 +355,15 @@ function ThreadListSelectionBar(props: {
       setCustomSnoozeOpen(true);
       return;
     }
-    const selection = resolveThreadListV2SnoozeMenuSelection({
-      event,
-      displayedPresets: props.snoozePresets,
-      now: new Date(),
-      presets: props.snoozePresetSettings,
-    });
+    const selection = resolveThreadListSnoozeMenuSelection(
+      {
+        event,
+        displayedPresets: props.snoozePresets,
+        now: new Date(),
+        presets: props.snoozePresetSettings,
+      },
+      m,
+    );
     if (selection._tag === "selected") {
       props.onSnooze(selection.preset.snoozedUntil);
     } else if (selection._tag === "expired") {

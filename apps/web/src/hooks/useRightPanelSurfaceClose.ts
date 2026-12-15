@@ -1,5 +1,4 @@
 import { getTerminalLabel } from "@supaterm/shared/terminalLabelsCopy";
-import { m } from "../i18n/messages";
 import {
   AuthPreviewOperateScope,
   AuthTerminalOperateScope,
@@ -23,6 +22,7 @@ import { readEnvironmentScope, useEnvironmentScope } from "../state/session";
 import { useAtomCommand } from "../state/use-atom-command";
 import { useTerminalUiStateStore } from "../terminalUiStateStore";
 import { useStableCallback } from "./useStableCallback";
+import { useMessages } from "gt-react";
 
 /**
  * Closes right panel surfaces for a thread. A surface's live resources go with
@@ -34,6 +34,7 @@ export function useRightPanelSurfaceClose(input: {
   readonly terminalLabelsById: ReadonlyMap<string, string>;
   readonly terminalHasRunningSubprocessById: ReadonlyMap<string, boolean>;
 }) {
+  const m = useMessages();
   const { threadRef, terminalLabelsById, terminalHasRunningSubprocessById } = input;
   const view = useOwnerWindow();
   const closePreview = useAtomCommand(previewEnvironment.close, "preview close");

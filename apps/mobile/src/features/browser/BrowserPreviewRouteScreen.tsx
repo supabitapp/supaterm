@@ -22,7 +22,6 @@ import { BrowserTabMenu } from "./BrowserTabMenu";
 import { browserTabTitle, browserTabUrl, latestBrowserTab } from "./browserTabs";
 import { PreviewStreamWebView, type PreviewStreamRef } from "./PreviewStreamWebView";
 import { msg, useGT, useMessages } from "gt-react-native";
-import { m } from "../../i18n/messages";
 
 type BrowserPreviewRouteScreenProps = StaticScreenProps<{
   readonly environmentId: string;
@@ -122,8 +121,8 @@ function BrowserPreviewScreen({
             const url = normalizedOrNull(value);
             if (url === null)
               Dialog.alert(
-                m(msg("Could not open this address")),
-                m(msg("Enter an http or https URL.")),
+                messages(msg("Could not open this address")),
+                messages(msg("Enter an http or https URL.")),
               );
             else command({ type: "navigate", url });
           },

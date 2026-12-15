@@ -4,7 +4,7 @@ import type {
   PullRequestReviewGuideStop,
 } from "@supaterm/contracts";
 import { quoteGitPatchPath } from "@supaterm/shared/gitPatchPath";
-import { mFallback, msg, plural, part } from "gt-i18n";
+import { mSource, msg, plural, part } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 export function stepTourPosition(current: number, delta: 1 | -1, stopCount: number): number {
@@ -20,7 +20,7 @@ export function stopFilePaths(stop: PullRequestReviewGuideStop): ReadonlyArray<s
   ];
 }
 
-export function stopSubline(stop: PullRequestReviewGuideStop, resolve: M = mFallback): string {
+export function stopSubline(stop: PullRequestReviewGuideStop, resolve: M = mSource): string {
   const count = stopFilePaths(stop).length;
   if (count === 0) return resolve(msg("Context, no code"));
   return resolve(

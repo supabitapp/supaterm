@@ -16,7 +16,7 @@ import type {
   WorkspaceFolder,
 } from "@supaterm/contracts";
 import { fileBasename, isAbsolutePath } from "@supaterm/shared/path";
-import { mFallback, msg, part, plural } from "gt-i18n";
+import { msg, part, plural, mSource } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 type ChangedFiles = OrchestrationV2Checkpoint["files"];
@@ -687,7 +687,7 @@ export function resolveWorktreeRepositorySelection(
     readonly choices: ReadonlyArray<WorktreeRepositoryChoice> | null;
     readonly chosen: ReadonlyArray<string> | undefined;
   },
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): WorktreeRepositorySelection {
   const { choices, chosen } = input;
   if (choices === null) {

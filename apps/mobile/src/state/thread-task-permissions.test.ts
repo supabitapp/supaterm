@@ -85,9 +85,9 @@ vi.mock("gt-react-native", async (importOriginal) => {
   const gt = await importOriginal<typeof import("gt-react-native")>();
   return {
     ...gt,
-    useGT: () => gt.mFallback,
+    useGT: () => gt.mSource,
     useLocale: () => "en",
-    useMessages: () => gt.mFallback,
+    useMessages: () => gt.mSource,
   };
 });
 vi.mock("expo-crypto", () => ({ randomUUID: () => "uuid" }));

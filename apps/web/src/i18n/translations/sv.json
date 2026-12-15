@@ -51,16 +51,20 @@
     " tillåter inte projekts layoutkommandon för worktrees."
   ],
   "8c98e3bc48894bde": ["Policyn för ", ["organization"], " tillåter inte länkade miljöer."],
-  "b24be965174bad03": [
-    "Förbered kontexten medan agenten arbetar med ",
+  "bba87ea73752fb03": [
+    "Förbereder kontext medan agenten arbetar med ",
     ["codex"],
     ", ",
     ["claude"],
-    " eller ",
+    ", ",
     ["pi"],
+    " eller ",
+    ["openCode"],
     ". ",
     ["codex"],
-    " kräver fjärrkomprimering v2 och tillämpar ändringar i nästa tur."
+    " kräver fjärrkomprimering v2 och tillämpar ändringar vid nästa omgång. ",
+    ["openCode"],
+    " kräver 2.3.1 eller senare och tillämpar ändringar nästa gång Supaterm startar dess server."
   ],
   "d7bdf02787f3c1b2": ["Din organisations policy tillåter inte leverantören ", ["label"], "."],
   "d97bd583d69dc5a9": [
@@ -1248,6 +1252,26 @@
       }
     ]
   ],
+  "1734907a6ffda503": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Sökte bland Supaterm-verktyg ", ["count"], " gång"],
+        "other": ["Sökte bland Supaterm-verktyg ", ["count"], " gånger"]
+      }
+    ]
+  ],
+  "db612cfe903088f7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Försökte söka bland Supaterm-verktyg ", ["count"], " gång"],
+        "other": ["Försökte söka bland Supaterm-verktyg ", ["count"], " gånger"]
+      }
+    ]
+  ],
   "8c1d2bab52241228": [
     [
       "count",
@@ -1605,6 +1629,66 @@
       {
         "one": ["Försökte välja tema ", ["count"], " gång"],
         "other": ["Försökte välja tema ", ["count"], " gånger"]
+      }
+    ]
+  ],
+  "aef5df95b3f3c660": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Kontrollerade MCP-servrar ", ["count"], " gång"],
+        "other": ["Kontrollerade MCP-servrar ", ["count"], " gånger"]
+      }
+    ]
+  ],
+  "888e374f90f72c5c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Försökte kontrollera MCP-servrar ", ["count"], " gång"],
+        "other": ["Försökte kontrollera MCP-servrar ", ["count"], " gånger"]
+      }
+    ]
+  ],
+  "e9b9f9db57cc859f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Konfigurerade ", ["count"], " MCP-server"],
+        "other": ["Konfigurerade ", ["count"], " MCP-servrar"]
+      }
+    ]
+  ],
+  "f80b4b6d124f8863": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Försökte konfigurera ", ["count"], " MCP-server"],
+        "other": ["Försökte konfigurera ", ["count"], " MCP-servrar"]
+      }
+    ]
+  ],
+  "b4bd920198f2446f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tog bort ", ["count"], " MCP-server"],
+        "other": ["Tog bort ", ["count"], " MCP-servrar"]
+      }
+    ]
+  ],
+  "b9a1b086b2f18ed6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Försökte ta bort ", ["count"], " MCP-server"],
+        "other": ["Försökte ta bort ", ["count"], " MCP-servrar"]
       }
     ]
   ],
@@ -2722,6 +2806,7 @@
   "0c2ec130fcde3ee4": [["host"], " skickade en inkompatibel serverkonfiguration."],
   "e64a058cde21bcdc": "Uppdatera klienten och servern till kompatibla versioner.",
   "b0869ddd3f0cf8c2": "Den här anslutningen kan inte läsa värdens filer. Parkoppla igen med en ny länk för att visa den.",
+  "2682ac8c9cb59733": "Uppladdningen misslyckades. Tryck för att försöka igen.",
   "e8e07f50232cd188": "0 byte",
   "355422b3b11276a5": [["size"], " kB"],
   "afdd4f7405c2b82b": [["size"], " MB"],
@@ -5011,6 +5096,48 @@
       }
     ]
   ],
+  "51963f5d0bd9ccdf": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Listade MCP-servrar",
+        "declined": "Avböjde att lista MCP-servrar",
+        "failed": "Kunde inte lista MCP-servrar",
+        "inProgress": "Listar MCP-servrar",
+        "other": "Listar MCP-servrar",
+        "stopped": "Slutade lista MCP-servrar"
+      }
+    ]
+  ],
+  "e6cda34a73899236": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Konfigurerade en MCP-server",
+        "declined": "Avböjde att konfigurera en MCP-server",
+        "failed": "Kunde inte konfigurera en MCP-server",
+        "inProgress": "Konfigurerar en MCP-server",
+        "other": "Konfigurerar en MCP-server",
+        "stopped": "Slutade konfigurera en MCP-server"
+      }
+    ]
+  ],
+  "5ab61492f25b40ff": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Tog bort en MCP-server",
+        "declined": "Avböjde att ta bort en MCP-server",
+        "failed": "Kunde inte ta bort en MCP-server",
+        "inProgress": "Tar bort en MCP-server",
+        "other": "Tar bort en MCP-server",
+        "stopped": "Slutade ta bort en MCP-server"
+      }
+    ]
+  ],
   "18b653ce619754d2": [
     [
       "status",
@@ -5190,6 +5317,20 @@
         "inProgress": "Skickar ett meddelande",
         "other": "Skickar ett meddelande",
         "stopped": "Slutade skicka ett meddelande"
+      }
+    ]
+  ],
+  "f54e05150600e1b3": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Sökte bland Supaterm-verktyg",
+        "declined": "Avböjde att söka bland Supaterm-verktyg",
+        "failed": "Det gick inte att söka bland Supaterm-verktyg",
+        "inProgress": "Söker bland Supaterm-verktyg",
+        "other": "Söker bland Supaterm-verktyg",
+        "stopped": "Slutade söka bland Supaterm-verktyg"
       }
     ]
   ],
@@ -5537,6 +5678,14 @@
   "e692e031f82cd6d3": "Redigerare",
   "9cabf6351248fa9d": "Öppna i redigerare",
   "e24e37b097fc521a": ["Öppna i ", ["editor"]],
+  "5649bccf3f4872ad": ["Det går inte att öppna ", ["targetPath"], " eftersom ingen miljö är vald."],
+  "1182b54562fdf722": [
+    "Ingen tillgänglig redigerare kan öppna ",
+    ["targetPath"],
+    " i miljön ",
+    ["environmentId"],
+    "."
+  ],
   "43b5e7f50eda6595": "Den här anslutningen kan inte öppna en redigerare i den här miljön.",
   "0e573160f73e19bc": "Filen är inte tillgänglig.",
   "6d55f7af5d5b5d2c": "Öppna",
@@ -7273,7 +7422,6 @@
   "1f5e04895bb5ed00": ["Tråd, ", ["title"]],
   "109d9b2e249f0b3b": "Vissa trådar kunde inte uppdateras",
   "69b4919df47f81df": "Kontrollera anslutningen och försök igen.",
-  "e383e5fef833243b": "Byt namn på grupp",
   "016a8894ec3445da": "Dela upp gruppen",
   "3f6d72fd4277b411": "Lägg till i grupp",
   "1d712cbfb1c36bc6": "Gruppnamn",
@@ -8227,9 +8375,7 @@
     ["environments"],
     "."
   ],
-  "917a4fde1c0f4874": "Uppdatera äldre servrar för att spara den här inställningen.",
   "80d6f348b2263cd0": "Inställningen sparades i vissa miljöer",
-  "e75521c17d51ef09": ["Sparat på ", ["environments"], "."],
   "5ddd22b70b76ed3e": "Öppna i sidopanelen",
   "21eea487049664c8": "Öppna i huvudvyn",
   "8d739f39efade9eb": ["Kunde inte kopiera. Skriv ", ["command"], " i stället."],
@@ -8247,6 +8393,7 @@
   "73a5d7d37a9886ae": "Trådåtgärder är inte tillgängliga",
   "26510fdbb3f18bcb": "Den här tråden har inte lästs in än.",
   "bc7f37aa902e403d": "Kan inte arkivera medan leverantören är aktiv.",
+  "57496b93966ad0f7": "Den här tråden väntar på dig. Svara på den väntande begäran innan du snoozar den.",
   "705d2c620bd5c963": "Tråden togs bort, men navigeringen misslyckades",
   "e7948a6f2bea1555": "Det gick inte att ångra arkiveringen",
   "99a1e8b0fadf39c2": "Den här tråden är den enda som är länkad till den här worktree:n:",
@@ -8996,6 +9143,8 @@
   "4ece402ab42212cd": [["seconds"], " s"],
   "8e4c1631604e90ae": [["minutes"], " min ", ["seconds"], " s"],
   "bd43ef78050fc7b2": [["hours"], " h ", ["minutes"], " min"],
+  "d982aa7a55f924d6": [["minutes"], " min"],
+  "288031dec53431e0": [["hours"], " h"],
   "f1a84eb2e1519fa6": [
     [
       "count",
@@ -9702,8 +9851,6 @@
   "fe3b3460786d3529": "Subagent till",
   "06eaa31e4413f4f0": "Öppna överordnad tråd",
   "c84f5b4158584d97": "Försök läsa in tidigare aktivitet igen",
-  "d4f75b155683fe16": "Läser in överhoppade omgångar…",
-  "d97ed11658559960": "Läs in överhoppade omgångar",
   "c8b554791f39f200": [["title"], " ", ["before"], " → ", ["after"], " token"],
   "be8f34b3eb795bd9": "Kunde inte läsa in arbetet. Klicka för att försöka igen.",
   "af6bc7ae73374c91": "Läser in arbetshistorik",
@@ -10862,6 +11009,7 @@
   "8a30892cbcdde512": "Konversationsfork",
   "d62145682f19ece0": "Öppna källkonversation",
   "576dfa37e05731fb": "Öppna fork",
+  "f1026d907399cab9": "Öppna subagent",
   "1e18736c5a0b0c8f": ["på ", ["environment"]],
   "173bb3a942561a0e": "Ny session",
   "e068ab7312d3a55a": "Kontextöverlämning väntar",
@@ -12143,6 +12291,7 @@
   "924699a1eb7a361b": "Bildavkodning är inte tillgänglig.",
   "6040bfe66c32b5d2": "Frågan mot arbetsytan misslyckades.",
   "ba30c99f384b47e2": ["'", ["path"], "' finns inte."],
+  "889dc706634b035f": "Det gick inte att läsa in mappen.",
   "5b1c5de444b1e917": "Det gick inte att ladda ned filen",
   "bbb158c9f8808458": "Kommentaren kunde inte publiceras",
   "c0a2d58ea50122a3": "Ärendehanteraren nekade.",
@@ -17550,7 +17699,6 @@
   "0cd1d572e8d4d0de": "Extra CLI-argument som skickas till pi --mode rpc när sessionen startar.",
   "5de5b5e2925cbf52": "Begränsad till ett repo, projekt eller en arbetsyta. Skapa den i Bitbucket-inställningarna för det objektet.",
   "9e5b039959e38eb3": "Med en API-token i stället för en åtkomsttoken.",
-  "cdeb60d92a16086a": "Når alla repon som ditt Atlassian-konto kan nå. Ge den läs- och skrivåtkomst till repon och pull requests, plus read:user:bitbucket och read:workspace:bitbucket.",
   "733db4a56e82c7a4": "En git.cafe-token som används före CAFE_TOKEN och cafe-inloggningen, så att GitCafe fungerar utan att CLI:t är inloggat.",
   "cac6fd72a138de86": "t.ex. --chrome",
   "517b443f80c8d58e": "t.ex. 300000",
@@ -19817,16 +19965,6 @@
   "e2d530b6975f1016": "Stäng meddelandet om leverantörsuppdatering",
   "3cef7762c22f5fb1": "Stäng tills leverantörsstatusen ändras",
   "4b53176b7af3d87a": "Snooza tråd",
-  "079c938b15263152": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["shown"], " tråd med pull request"],
-        "other": [["shown"], " trådar med pull request"]
-      }
-    ]
-  ],
   "0d3c18666db35887": ["Gruppåtgärder för ", ["name"]],
   "9440a93941cd8f94": "Konfigurerar",
   "9d97a7f9e1151ede": "Mål",
@@ -19845,7 +19983,6 @@
   "86ac9a47764eba17": "Markera gruppen som klar",
   "1a6b9a352e22522d": "Väck grupp",
   "4f6d4b853f5e7adc": "Pausa grupp",
-  "9061c9db0c7c9863": "Byt namn på grupp",
   "67f766e89d72d0c8": "Dela upp gruppen",
   "0470729a34dd357e": [
     "Använder ",
@@ -19876,7 +20013,7 @@
   "4cd18eebb932b9fe": "Ansluter",
   "915c92ecde05b381": "Väntar",
   "5d951bbad16901a1": "Fäst",
-  "4eee0e126aaba815": "Stäng aviseringen Väckt",
+  "4eee0e126aaba815": "Dismiss Woke notification",
   "2e39e8c8279662d7": "Väck tråden nu",
   "c44f94c59e5d5430": [
     [
@@ -19925,7 +20062,7 @@
   "5c3e33c17a1c7cf2": "Väck",
   "f8fec76a8dea38d4": "Ej skickat utkast",
   "4fca00950ff1db87": "Genererar om titeln",
-  "6bf3499c98fc67f2": "Väckt",
+  "6bf3499c98fc67f2": "Woke",
   "4851fe12e61ec84b": "Stäng aviseringen Väckt",
   "9d14318bef18c909": [
     [
@@ -20657,6 +20794,13 @@
   "31d67745f32ff01e": "7 dagar",
   "034099202926ab1d": "30 dagar",
   "c641e18bae73f231": "90 dagar",
+  "7196a691b6f6f9c1": [
+    "Begäran till den primära miljön misslyckades under ",
+    ["operation"],
+    " (HTTP ",
+    ["status"],
+    ")."
+  ],
   "080ef65b235039f8": "Ogiltig parkopplingstoken. Kontrollera token och försök igen.",
   "eeb1387135b7fac1": "Tidsgränsen överskreds i väntan på en autentiserad session efter uppstart.",
   "aee0d3fc14ca731a": "Ange en parkopplingstoken för att fortsätta.",
@@ -21015,5 +21159,41 @@
   "fb66d39aaa1fec32": ["Öppna sidochatten ", ["title"], ", behöver godkännande"],
   "3ed6c4abd72e6b31": ["Öppna sidochatten ", ["title"], ", behöver indata"],
   "33b3a991b631fde5": ["Öppna sidochatten ", ["title"]],
-  "0393de22f4c75ab3": "Sidochattar"
+  "0393de22f4c75ab3": "Sidochattar",
+  "2b33fbdee40824e8": "Behöver dig",
+  "94d9357656f20c22": ["Väntar på dig · ", ["tasks"]],
+  "b1ce6149856a7fd3": "Väntar på dig",
+  "9ac86d9a92dfda2c": "aktuell",
+  "bbfee7d6375fc94b": [["position"], " av ", ["count"]],
+  "f52752fa2ecef485": "Aktuell",
+  "1def7da6605df6de": "Senaste trådar",
+  "8e36744e6d4d7f62": "Släpp för att öppna",
+  "a18ad75272919742": "Senaste trådar: nästa",
+  "ce5ca2a15e248983": "Senaste trådar: föregående",
+  "ce10c93218c1a0df": "Tonar en trådgrupp och dess trådar med gruppikonens färg.",
+  "76d55f86413808ad": "Gruppfärg som bakgrund",
+  "0fe6e693462795bc": "beta trådgrupp ton färg bakgrund markering sidofält tint colour background",
+  "6a1b4100eb1d93cb": "Når alla repon som ditt Atlassian-konto kan nå.",
+  "f747f15315fb3022": "Skapa en API-token",
+  "43ce31475247915b": "Uppdatera leverantörs-CLI:er automatiskt",
+  "f1dda22dd1fee9bf": "Installera nyare leverantörs-CLI:er när ingen agent arbetar. Kräver uppdateringskontroller för leverantörer; fästa eller manuellt installerade CLI:er lämnas orörda.",
+  "cb6e80b32c4159b4": "Köa",
+  "a49146194dd37d55": "Väntar tills den aktuella omgången är klar och startar sedan en ny omgång.",
+  "db00c929f2ff47c0": "Styr om eller starta",
+  "8f978068b714399f": "Styr om den aktuella omgången när den kan ta emot ny inmatning. Annars fungerar det som ”Köa”, som startar en ny omgång när tråden är inaktiv.",
+  "7434809c62781474": "I kö",
+  "bbf04c5214fca9bb": "Leverans",
+  "5ca008b1629ffacb": ["Pull requests: ", ["count"]],
+  "280f5129804c69ed": [["label"], " (valfritt)"],
+  "025dcc42eb22e58a": "Öppna trådar vid ditt senaste meddelande",
+  "3b2d9ef9d4799c03": "Öppna trådar",
+  "a4b4399b75cd2179": "Visar ditt senaste meddelande överst med svaret under, i stället för att hoppa till slutet.",
+  "f1918ac683d3a7d7": "öppna trådar vid ditt senaste meddelande",
+  "e49e4b1059a2797c": "rulla position ankare hoppa botten slut senaste meddelande svar början läsa",
+  "f2e105ed82b1ed6f": "Läser in överhoppade objekt…",
+  "6b499328e2821246": "Läs in överhoppade objekt",
+  "8e13d7c081a05ceb": "Redigera grupp",
+  "4ee6b4e9f9d6e111": "Ändra gruppens namn, ikon och färg.",
+  "6e2bc642c17e5d14": "Ta bort ikon",
+  "69d1141bccec3edb": "Redigera grupp"
 }

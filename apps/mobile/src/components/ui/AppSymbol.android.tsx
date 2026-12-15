@@ -35,6 +35,7 @@ const ANDROID_ICON_BY_SF_SYMBOL = {
   archivebox: IconNodes.Archive,
   "archivebox.fill": IconNodes.Archive,
   "bell.badge": IconNodes.BellRing,
+  "bell.badge.fill": IconNodes.BellRingFilled,
   "bolt.circle": IconNodes.Zap,
   "bolt.horizontal.circle": IconNodes.Zap,
   brain: IconNodes.Brain,
@@ -44,7 +45,7 @@ const ANDROID_ICON_BY_SF_SYMBOL = {
   "chart.bar.xaxis": IconNodes.ChartColumn,
   checkmark: IconNodes.Check,
   "checkmark.circle": IconNodes.CircleCheck,
-  "checkmark.circle.fill": IconNodes.CircleCheck,
+  "checkmark.circle.fill": IconNodes.CircleCheckFilled,
   circle: IconNodes.Circle,
   "circle.fill": IconNodes.CircleFilled,
   "circle.dashed": IconNodes.CircleDashed,
@@ -52,6 +53,7 @@ const ANDROID_ICON_BY_SF_SYMBOL = {
   "circle.dashed.inset.filled": IconNodes.CircleDot,
   "calendar.badge.clock": IconNodes.CalendarClock,
   alarm: IconNodes.AlarmClock,
+  "alarm.fill": IconNodes.AlarmClockFilled,
   clock: IconNodes.Clock,
   timer: IconNodes.Clock,
   "face.smiling": IconNodes.SmilePlus,
@@ -84,6 +86,7 @@ const ANDROID_ICON_BY_SF_SYMBOL = {
   "envelope.badge": IconNodes.Mail,
   "exclamationmark.triangle": IconNodes.TriangleAlert,
   "exclamationmark.circle": IconNodes.CircleAlert,
+  "exclamationmark.circle.fill": IconNodes.CircleAlertFilled,
   eye: IconNodes.Eye,
   "eye.slash": IconNodes.EyeOff,
   folder: IconNodes.Folder,
@@ -116,6 +119,8 @@ const ANDROID_ICON_BY_SF_SYMBOL = {
   pencil: IconNodes.Pencil,
   "pencil.circle": IconNodes.Pencil,
   "person.crop.circle": IconNodes.UserCircle,
+  "person.crop.circle.badge.exclamationmark.fill": IconNodes.UserFilled,
+  "person.fill": IconNodes.UserFilled,
   "person.2": IconNodes.Users,
   "person.fill.checkmark": IconNodes.UserCheck,
   "person.fill.xmark": IconNodes.UserX,
@@ -154,12 +159,15 @@ const ANDROID_ICON_BY_SF_SYMBOL = {
   "text.bubble": IconNodes.MessageSquareText,
   "quote.bubble": IconNodes.Quote,
   "questionmark.bubble": IconNodes.MessageCircleQuestion,
+  "questionmark.circle.fill": IconNodes.CircleHelpFilled,
   "exclamationmark.shield": IconNodes.ShieldAlert,
+  "exclamationmark.shield.fill": IconNodes.ShieldAlertFilled,
   "bubble.left.and.bubble.right": IconNodes.MessageSquareText,
   "bubble.left": IconNodes.MessageSquareText,
   "plus.bubble": IconNodes.MessageSquarePlus,
   "ellipsis.bubble": IconNodes.MessageSquareMore,
   robot: IconNodes.Bot,
+  "user.exclamation": IconNodes.User,
   "text.word.spacing": IconNodes.TextSize,
   textformat: IconNodes.FontStyle,
   "textformat.size": IconNodes.FontStyle,
@@ -182,7 +190,8 @@ const ANDROID_ICON_BY_SF_SYMBOL = {
     | "git.commit"
     | "git.issue"
     | "file.diff"
-    | "robot",
+    | "robot"
+    | "user.exclamation",
     IconNode
   >
 >;
@@ -194,7 +203,8 @@ const SF_ICON_LOOKUP: Partial<
     | "git.commit"
     | "git.issue"
     | "file.diff"
-    | "robot",
+    | "robot"
+    | "user.exclamation",
     IconNode
   >
 > = ANDROID_ICON_BY_SF_SYMBOL;

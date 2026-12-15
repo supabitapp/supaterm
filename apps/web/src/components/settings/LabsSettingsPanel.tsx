@@ -52,6 +52,22 @@ export function LabsSettingsPanel() {
               }
             />
           ) : null}
+          {showThreadGroups ? (
+            <SettingsRow
+              {...searchableSetting("thread-group-tint")}
+              devicePreference
+              description={gt`Tint a thread group and its threads with the group's icon color.`}
+              control={
+                <SettingsSwitch
+                  checked={settings.sidebarThreadGroupTint}
+                  onCheckedChange={(checked) =>
+                    updateSettings({ sidebarThreadGroupTint: Boolean(checked) })
+                  }
+                  aria-label={gt`Group color background`}
+                />
+              }
+            />
+          ) : null}
           {showBackgroundCompaction ? (
             <SettingsRow
               serverScoped

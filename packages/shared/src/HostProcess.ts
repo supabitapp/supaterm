@@ -162,6 +162,19 @@ export const TunnelAddresses = Context.Reference<Effect.Effect<ReadonlySet<strin
   },
 );
 
+export const NetworkInterfaces = Context.Reference<
+  () => ReturnType<typeof NodeOS.networkInterfaces>
+>("@supaterm/shared/HostProcess/NetworkInterfaces", {
+  defaultValue: () => NodeOS.networkInterfaces,
+});
+
+export const TotalMemoryBytes = Context.Reference<() => number>(
+  "@supaterm/shared/HostProcess/TotalMemoryBytes",
+  {
+    defaultValue: () => NodeOS.totalmem,
+  },
+);
+
 export const UserId = Context.Reference<number | undefined>("@supaterm/shared/HostProcess/UserId", {
   defaultValue: () => process.getuid?.(),
 });

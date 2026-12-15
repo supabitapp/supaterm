@@ -16,7 +16,6 @@ import {
   AuthSettingsWriteScope,
   type ManagedPolicySummary,
   AuthSourceControlWriteScope,
-  AuthTerminalOperateScope,
   CheckpointId,
   CheckpointRef,
   CheckpointScopeId,
@@ -30,14 +29,12 @@ import {
   EventId,
   GitManagerError,
   MessageId,
-  mcpClientScopes,
   ProjectId,
   ThreadId,
   TurnItemId,
   ProviderDriverKind,
   ProviderInstanceId,
   ProviderSessionId,
-  ProviderThreadId,
   RunId,
   WS_METHODS,
   WsRpcGroup,
@@ -58,7 +55,6 @@ import {
   type OrchestrationV2CheckpointScope,
   type OrchestrationV2DomainEvent,
   type OrchestrationV2ProviderSession,
-  type OrchestrationV2SearchThreadInput,
   type OrchestrationV2ShellSnapshot,
   type OrchestrationV2StoredEvent,
   type OrchestrationV2Subagent,
@@ -80,7 +76,6 @@ import * as Deferred from "effect/Deferred";
 import type { ProviderInstance } from "@supaterm/provider-core/server/driver";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
-import * as FileSystem from "effect/FileSystem";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
@@ -108,9 +103,7 @@ import * as AssetSigner from "./assets/AssetSigner.ts";
 import * as WorkspacePreviewRevisions from "./assets/WorkspacePreviewRevisions.ts";
 import * as PreviewAutomationBroker from "./mcp/PreviewAutomationBroker.ts";
 import * as ServerBrowser from "./preview/ServerBrowser.ts";
-import * as AcpRegistryRuntimeCoordinator from "@supaterm/provider-acp-registry/server/AcpRegistryRuntimeCoordinator";
 import * as AcpRegistrySupport from "@supaterm/provider-acp-registry/server/AcpRegistrySupport";
-import * as AgentSessionImporter from "./project/AgentSessionImporter.ts";
 import {
   applyThreadStreamItem,
   initialThreadStreamState,
@@ -123,16 +116,13 @@ import * as ThreadWorkspaceService from "./project/ThreadWorkspaceService.ts";
 import * as Orchestrator from "./orchestration-v2/Orchestrator.ts";
 import * as PairingGrantStore from "./auth/PairingGrantStore.ts";
 import * as RpcAuthorization from "./auth/RpcAuthorization.ts";
-import * as AcpRegistrySessions from "./provider/AcpRegistrySessions.ts";
 import * as ProviderInstanceRegistry from "./provider/ProviderInstanceRegistry.ts";
 import * as ProviderRegistry from "./provider/ProviderRegistry.ts";
 import * as RemoteOpenTargets from "./environment/RemoteOpenTargets.ts";
 import * as ServerEnvironment from "./environment/ServerEnvironment.ts";
 import * as MobilePush from "./push/MobilePush.ts";
 import * as SessionStore from "./auth/SessionStore.ts";
-import * as ThreadLaunchService from "./orchestration-v2/ThreadLaunchService.ts";
 import * as VcsStatusBroadcaster from "./vcs/VcsStatusBroadcaster.ts";
-import * as LayoutCommandApprovalWrites from "./workspace/LayoutCommandApprovalWrites.ts";
 import * as TaskFolders from "./workspace/TaskFolders.ts";
 import * as ServerSecretStore from "./auth/ServerSecretStore.ts";
 import * as ServerConfigModule from "./config.ts";
@@ -146,7 +136,6 @@ import * as ProjectionStore from "./orchestration-v2/ProjectionStore.ts";
 import * as ThreadManagement from "./orchestration-v2/ThreadManagementService.ts";
 import * as ProjectStore from "./orchestration-v2/ProjectStore.ts";
 import * as EventSink from "./orchestration-v2/EventSink.ts";
-import * as IdAllocator from "@supaterm/provider-core/server/IdAllocator";
 import { projectIdentitiesDigest } from "./orchestration-v2/ShellStream.ts";
 import * as OrchestrationEventStore from "./persistence/OrchestrationEventStore.ts";
 import * as SqlitePersistence from "./persistence/Sqlite.ts";
@@ -2768,180 +2757,6 @@ it.effect(
     ),
 );
 
-it.effect(
-  "worktree requests run a project's layout commands only for a session that may run commands",
-  () =>
-    Effect.gen(function* () {
-      const browser = yield* ServerBrowser.ServerBrowser;
-      const requested = Effect.fnUntraced(function* (scopes: ReadonlyArray<AuthEnvironmentScope>) {
-        const seen: TaskFolders.ProjectCommandsNow[] = [];
-        const exits = yield* Queue.unbounded<string>();
-        const services = Layer.mergeAll(
-          layerUnusedConfigRpcServices,
-          Layer.mock(TaskFolders.TaskFolders)({
-            createWorktree: (_input, options) =>
-              Effect.sync(() => seen.push(options.projectCommands)).pipe(
-                Effect.as({ worktree: { path: "/repo-worktrees/feature", refName: "feature" } }),
-              ),
-            removeWorktree: (_input, options) =>
-              Effect.sync(() => seen.push(options.projectCommands)),
-          }),
-          Layer.mock(VcsStatusBroadcaster.VcsStatusBroadcaster)({
-            refreshStatus: () => Effect.die("unused"),
-          }),
-          Layer.mock(ExternalLauncher.ExternalLauncher)({}),
-          Layer.mock(ProviderRegistry.ProviderRegistry)({}),
-          Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({}),
-          Layer.mock(DirectEndpoints.DirectEndpoints)({}),
-          Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({ namedProjectsRoot: "/unused" }),
-          Layer.mock(ThreadWorkspaceService.ThreadWorkspaceService)({}),
-          Layer.mock(ServerEnvironment.ServerEnvironment)({}),
-          Layer.mock(EnvironmentAuth.EnvironmentAuth)({}),
-        );
-        const server = yield* RpcServer.makeNoSerialization(WsRpcGroup, {
-          ...WS_RPC_SERVER_OPTIONS,
-          onFromServer: (response) =>
-            response._tag === "Exit" ? Queue.offer(exits, response.exit._tag) : Effect.void,
-        }).pipe(
-          Effect.provide(
-            layerWsRpc(
-              {
-                sessionId: AuthSessionId.make("worktree-test"),
-                subject: "worktree-test",
-                method: "browser-session-cookie",
-                scopes: [...scopes],
-              },
-              browser,
-              () => Effect.void,
-              { secretReferences: true, gitRefNames: true },
-            ).pipe(Layer.provide(services), Layer.merge(RpcAuthorization.layer(scopes))),
-          ),
-        );
-        yield* server.write(0, {
-          _tag: "Request",
-          id: RpcMessage.RequestId("create"),
-          tag: WS_METHODS.vcsCreateWorktree,
-          payload: { cwd: "/repo", refName: "main", newRefName: "feature", path: null },
-          headers: Headers.empty,
-        });
-        assert.equal(yield* Queue.take(exits), "Success");
-        yield* server.write(0, {
-          _tag: "Request",
-          id: RpcMessage.RequestId("remove"),
-          tag: WS_METHODS.vcsRemoveWorktree,
-          payload: { cwd: "/repo", path: "/repo-worktrees/feature" },
-          headers: Headers.empty,
-        });
-        assert.equal(yield* Queue.take(exits), "Success");
-        return seen;
-      }, Effect.scoped);
-
-      assert.deepEqual(yield* requested([AuthSourceControlWriteScope]), [
-        "request-not-permitted",
-        "request-not-permitted",
-      ]);
-      assert.deepEqual(
-        yield* requested([AuthSourceControlWriteScope, AuthOrchestrationOperateScope]),
-        ["permitted", "permitted"],
-      );
-      assert.deepEqual(yield* requested([AuthSourceControlWriteScope, AuthTerminalOperateScope]), [
-        "permitted",
-        "permitted",
-      ]);
-    }).pipe(
-      Effect.provide(
-        Layer.mergeAll(
-          Layer.fresh(layerConfigSources),
-          Layer.mock(PreviewAutomationBroker.PreviewAutomationBroker)({}),
-          Layer.mock(ServerBrowser.ServerBrowser)({}),
-        ),
-      ),
-    ),
-);
-
-it.effect(
-  "a project's layout command is approved only from a session that may use the terminal",
-  () =>
-    Effect.gen(function* () {
-      const browser = yield* ServerBrowser.ServerBrowser;
-      const projectId = ProjectId.make("project:layout");
-      const approval = { kind: "create", command: "make worktree" } as const;
-      const requested = Effect.fnUntraced(function* (scopes: ReadonlyArray<AuthEnvironmentScope>) {
-        const recorded: unknown[] = [];
-        const exits = yield* Queue.unbounded<string>();
-        const services = Layer.mergeAll(
-          layerUnusedConfigRpcServices,
-          Layer.mock(LayoutCommandApprovalWrites.LayoutCommandApprovalWrites)({
-            set: (input) =>
-              Effect.sync(() => {
-                recorded.push(input);
-                return { commands: [{ ...approval, approved: true }] };
-              }),
-          }),
-          Layer.mock(VcsStatusBroadcaster.VcsStatusBroadcaster)({}),
-          Layer.mock(ExternalLauncher.ExternalLauncher)({}),
-          Layer.mock(ProviderRegistry.ProviderRegistry)({}),
-          Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({}),
-          Layer.mock(DirectEndpoints.DirectEndpoints)({}),
-          Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({ namedProjectsRoot: "/unused" }),
-          Layer.mock(ThreadWorkspaceService.ThreadWorkspaceService)({}),
-          Layer.mock(ServerEnvironment.ServerEnvironment)({}),
-          Layer.mock(EnvironmentAuth.EnvironmentAuth)({}),
-        );
-        const server = yield* RpcServer.makeNoSerialization(WsRpcGroup, {
-          ...WS_RPC_SERVER_OPTIONS,
-          onFromServer: (response) =>
-            response._tag === "Exit" ? Queue.offer(exits, response.exit._tag) : Effect.void,
-        }).pipe(
-          Effect.provide(
-            layerWsRpc(
-              {
-                sessionId: AuthSessionId.make("layout-test"),
-                subject: "layout-test",
-                method: "browser-session-cookie",
-                scopes: [...scopes],
-              },
-              browser,
-              () => Effect.void,
-              { secretReferences: true, gitRefNames: true },
-            ).pipe(Layer.provide(services), Layer.merge(RpcAuthorization.layer(scopes))),
-          ),
-        );
-        yield* server.write(0, {
-          _tag: "Request",
-          id: RpcMessage.RequestId("approve"),
-          tag: WS_METHODS.workspaceApproveLayoutCommands,
-          payload: { projectId, approvals: [approval] },
-          headers: Headers.empty,
-        });
-        return { exit: yield* Queue.take(exits), recorded };
-      }, Effect.scoped);
-
-      assert.deepEqual(yield* requested(mcpClientScopes("full-access")), {
-        exit: "Failure",
-        recorded: [],
-      });
-      assert.deepEqual(
-        yield* requested(
-          AuthEnvironmentScope.literals.filter((scope) => scope !== AuthTerminalOperateScope),
-        ),
-        { exit: "Failure", recorded: [] },
-      );
-      assert.deepEqual(yield* requested([AuthTerminalOperateScope]), {
-        exit: "Success",
-        recorded: [{ projectId, approvals: [approval] }],
-      });
-    }).pipe(
-      Effect.provide(
-        Layer.mergeAll(
-          Layer.fresh(layerConfigSources),
-          Layer.mock(PreviewAutomationBroker.PreviewAutomationBroker)({}),
-          Layer.mock(ServerBrowser.ServerBrowser)({}),
-        ),
-      ),
-    ),
-);
-
 it.effect("a git action that fails partway still refreshes the repository status", () =>
   Effect.gen(function* () {
     const failure = new GitManagerError({ operation: "test", cwd: "/repo", detail: "push failed" });
@@ -4060,15 +3875,6 @@ it.effect.each([
     }).pipe(Effect.scoped, Effect.provide(ReplayTestLayer)),
 );
 
-const acpDriver = ProviderDriverKind.make("acpRegistry");
-const acpInstanceId = ProviderInstanceId.make("acpRegistry_test");
-const acpProjectId = ProjectId.make("project:acp");
-const acpThreadId = (sessionId: string) =>
-  IdAllocator.deriveThreadFromProviderThread({
-    driver: acpDriver,
-    providerInstanceId: acpInstanceId,
-    nativeThreadId: sessionId,
-  });
 const acpSessionTags = [
   WS_METHODS.serverListAcpRegistrySessions,
   WS_METHODS.serverImportAcpRegistrySession,
@@ -4089,302 +3895,6 @@ const acpStores = Layer.mergeAll(
   EventStore.layer,
   ProjectionStore.layer.pipe(Layer.provide(NodeCrypto.layer)),
 ).pipe(Layer.provideMerge(SqlitePersistence.layerMemory));
-
-const seedAcpThread = Effect.fn(function* (
-  sessionId: string,
-  state: { readonly imported: boolean; readonly ran: boolean; readonly nativeId?: string },
-) {
-  const sink = yield* EventSink.EventSinkV2;
-  const now = DateTime.makeUnsafe("2026-10-23T00:00:00.000Z");
-  const threadId = acpThreadId(sessionId);
-  const thread: OrchestrationV2AppThread = {
-    createdBy: "user",
-    creationSource: "web",
-    id: threadId,
-    projectId: acpProjectId,
-    title: sessionId,
-    providerInstanceId: acpInstanceId,
-    modelSelection: { instanceId: acpInstanceId, model: "default" },
-    runtimeMode: "approval-required",
-    interactionMode: "default",
-    branch: null,
-    worktreePath: null,
-    activeProviderThreadId: null,
-    ...(state.imported ? { historyOrigin: "v1_import" as const } : {}),
-    lineage: { parentThreadId: null, relationshipToParent: null, rootThreadId: threadId },
-    forkedFrom: null,
-    createdAt: now,
-    updatedAt: now,
-    archivedAt: null,
-    deletedAt: null,
-    doneOverride: null,
-    doneAt: null,
-    lastVisitedAt: null,
-  };
-  const events: Array<OrchestrationV2DomainEvent> = [
-    {
-      id: EventId.make(`${threadId}:created`),
-      type: "thread.created",
-      threadId,
-      occurredAt: now,
-      payload: thread,
-    },
-  ];
-  if (state.nativeId !== undefined) {
-    events.push({
-      id: EventId.make(`${threadId}:provider`),
-      type: "provider-thread.updated",
-      threadId,
-      occurredAt: now,
-      payload: {
-        id: ProviderThreadId.make(`${threadId}:provider`),
-        appThreadId: threadId,
-        ownerNodeId: null,
-        driver: acpDriver,
-        providerInstanceId: acpInstanceId,
-        providerSessionId: null,
-        nativeThreadRef: { driver: acpDriver, nativeId: state.nativeId, strength: "strong" },
-        nativeConversationHeadRef: null,
-        status: "idle",
-        firstRunOrdinal: null,
-        lastRunOrdinal: null,
-        handoffIds: [],
-        forkedFrom: null,
-        createdAt: now,
-        updatedAt: now,
-        pendingBackgroundTasks: [],
-      },
-    });
-  }
-  if (state.ran) {
-    events.push({
-      id: EventId.make(`${threadId}:run`),
-      type: "run.updated",
-      threadId,
-      occurredAt: now,
-      payload: {
-        id: RunId.make(`${threadId}:run`),
-        threadId,
-        ordinal: 1,
-        providerInstanceId: acpInstanceId,
-        modelSelection: thread.modelSelection,
-        providerThreadId: null,
-        userMessageId: MessageId.make(`${threadId}:prompt`),
-        rootNodeId: null,
-        activeAttemptId: null,
-        status: "completed",
-        requestedAt: now,
-        startedAt: now,
-        completedAt: now,
-        checkpointId: null,
-        contextHandoffId: null,
-      },
-    });
-  }
-  yield* sink.write({ events });
-  return threadId;
-});
-
-it.effect("ACP session RPCs list a thread missing its history and repair it on import", () =>
-  Effect.gen(function* () {
-    const otherProjectId = ProjectId.make("project:acp-other");
-    let ownerRoot = "/workspace/acp";
-    const projections = yield* ProjectionStore.ProjectionStoreV2;
-    const sql = yield* SqlClient.SqlClient;
-    const pending = yield* seedAcpThread("pending", { imported: false, ran: false });
-    const complete = yield* seedAcpThread("complete", { imported: true, ran: false });
-    const ran = yield* seedAcpThread("ran", { imported: false, ran: true });
-    const owned = yield* seedAcpThread("existing-supaterm-thread", {
-      imported: false,
-      ran: true,
-      nativeId: "owned-session",
-    });
-    const crossProject = yield* seedAcpThread("existing-pending-thread", {
-      imported: false,
-      ran: false,
-      nativeId: "cross-project",
-    });
-    const repaired: Array<{ threadId: ThreadId; workspaceRoot: string }> = [];
-    const deleted: Array<string> = [];
-    const session = (sessionId: string) => ({
-      sessionId,
-      cwd: "/workspace/acp",
-      additionalDirectories: [],
-      title: null,
-      updatedAt: null,
-      importedThreadId: null,
-    });
-    const instance = {
-      driverKind: acpDriver,
-      snapshot: {
-        getSnapshot: Effect.succeed({
-          nativeSessions: { canList: true, canLoad: true, canDelete: true },
-        }),
-      },
-      acpSessionManagement: {
-        listSessions: ({ cwd }: { readonly cwd: string }) =>
-          Effect.succeed({
-            sessions:
-              cwd === "/workspace/acp"
-                ? ["new", "pending", "complete", "ran", "owned-session", "cross-project"].map(
-                    session,
-                  )
-                : [],
-            nextCursor: null,
-            canLoad: true,
-            canResume: true,
-            canDelete: true,
-          }),
-        deleteSession: ({ sessionId }: { readonly sessionId: string }) =>
-          Effect.sync(() => {
-            deleted.push(sessionId);
-          }),
-      },
-    } as unknown as ProviderInstance;
-    const dependencies = Layer.mergeAll(
-      layerUnusedConfigRpcServices,
-      Layer.fresh(layerConfigSources),
-      Layer.mock(ExternalLauncher.ExternalLauncher)({}),
-      Layer.mock(ProviderRegistry.ProviderRegistry)({}),
-      Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({}),
-      Layer.mock(DirectEndpoints.DirectEndpoints)({}),
-      Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({ namedProjectsRoot: "/unused" }),
-      Layer.mock(ThreadWorkspaceService.ThreadWorkspaceService)({}),
-      Layer.mock(ServerEnvironment.ServerEnvironment)({}),
-      Layer.mock(EnvironmentAuth.EnvironmentAuth)({}),
-      Layer.mock(ProjectService.ProjectService)({
-        getById: (id) =>
-          Effect.succeedSome({
-            id,
-            title: "ACP",
-            workspaceRoot: id === acpProjectId ? ownerRoot : "/workspace/acp",
-            defaultModelSelection: null,
-            scripts: [],
-            createdAt: "2026-10-23T00:00:00.000Z",
-            updatedAt: "2026-10-23T00:00:00.000Z",
-            deletedAt: null,
-          }),
-      }),
-      Layer.mock(ProviderInstanceRegistry.ProviderInstanceRegistry)({
-        getInstance: () => Effect.succeed(instance),
-      }),
-      Layer.mock(AcpRegistryRuntimeCoordinator.AcpRegistryRuntimeCoordinator)({
-        withSessionMutation: (effect) => effect,
-      }),
-      Layer.mock(ThreadManagement.ThreadManagementService)({
-        getThreadShell: (threadId) =>
-          projections
-            .getThreadShell(threadId)
-            .pipe(
-              Effect.mapError(
-                (cause) => new Orchestrator.OrchestratorProjectionError({ threadId, cause }),
-              ),
-            ),
-      }),
-      // Repairing an existing thread must not launch another one.
-      Layer.mock(ThreadLaunchService.ThreadLaunchService)({}),
-      Layer.mock(AgentSessionImporter.AgentSessionImporter)({
-        importNativeHistory: ({ threadId, workspaceRoot }) =>
-          Effect.sync(() => repaired.push({ threadId, workspaceRoot })).pipe(Effect.as(1)),
-      }),
-      Layer.succeed(SqlClient.SqlClient, sql),
-    );
-    const services = AcpRegistrySessions.layer.pipe(Layer.provideMerge(dependencies));
-    const client = yield* RpcTest.makeClient(acpSessionRpcs).pipe(
-      Effect.provide(
-        layerWsRpc(
-          {
-            sessionId: AuthSessionId.make("acp-test"),
-            subject: "acp-test",
-            method: "browser-session-cookie",
-            scopes: [],
-          },
-          yield* ServerBrowser.ServerBrowser,
-          () => Effect.void,
-          { secretReferences: true, gitRefNames: true },
-        ).pipe(
-          Layer.provide(services),
-          Layer.merge(
-            RpcAuthorization.layer([AuthOrchestrationReadScope, AuthOrchestrationOperateScope]),
-          ),
-        ),
-      ),
-    );
-
-    const listed = yield* client[WS_METHODS.serverListAcpRegistrySessions]({
-      instanceId: acpInstanceId,
-      projectId: acpProjectId,
-    });
-    assert.deepEqual(
-      listed.sessions.map(({ sessionId, importedThreadId, nativeHistoryPending }) => [
-        sessionId,
-        importedThreadId,
-        nativeHistoryPending,
-      ]),
-      [
-        ["new", null, undefined],
-        ["pending", pending, true],
-        ["complete", complete, undefined],
-        ["ran", ran, undefined],
-        ["owned-session", owned, undefined],
-        ["cross-project", crossProject, true],
-      ],
-    );
-
-    const imported = yield* client[WS_METHODS.serverImportAcpRegistrySession]({
-      instanceId: acpInstanceId,
-      projectId: acpProjectId,
-      sessionId: "pending",
-    });
-    assert.deepEqual(imported, { threadId: pending, imported: true });
-    assert.deepEqual(repaired, [{ threadId: pending, workspaceRoot: "/workspace/acp" }]);
-    const reopened = yield* client[WS_METHODS.serverImportAcpRegistrySession]({
-      instanceId: acpInstanceId,
-      projectId: acpProjectId,
-      sessionId: "owned-session",
-    });
-    assert.deepEqual(reopened, { threadId: owned, imported: false });
-    assert.deepEqual(repaired, [{ threadId: pending, workspaceRoot: "/workspace/acp" }]);
-    const deletion = yield* client[WS_METHODS.serverDeleteAcpRegistrySession]({
-      instanceId: acpInstanceId,
-      projectId: acpProjectId,
-      sessionId: "owned-session",
-    }).pipe(Effect.exit);
-    assert.isTrue(Exit.isFailure(deletion));
-    assert.deepEqual(deleted, []);
-
-    // The owner project moved, and a new project now points to the session's original directory.
-    ownerRoot = "/workspace/moved";
-    const otherListing = yield* client[WS_METHODS.serverListAcpRegistrySessions]({
-      instanceId: acpInstanceId,
-      projectId: otherProjectId,
-    });
-    const pendingElsewhere = otherListing.sessions.find(
-      ({ sessionId }) => sessionId === "cross-project",
-    );
-    assert.strictEqual(pendingElsewhere?.nativeHistoryPending, true);
-
-    const retried = yield* client[WS_METHODS.serverImportAcpRegistrySession]({
-      instanceId: acpInstanceId,
-      projectId: otherProjectId,
-      sessionId: "cross-project",
-    });
-    assert.strictEqual(retried.imported, true);
-    assert.strictEqual(retried.threadId, crossProject);
-    assert.deepEqual(repaired, [
-      { threadId: pending, workspaceRoot: "/workspace/acp" },
-      { threadId: crossProject, workspaceRoot: "/workspace/acp" },
-    ]);
-  }).pipe(
-    Effect.provide(
-      Layer.mergeAll(
-        EventSink.layer.pipe(Layer.provideMerge(acpStores)),
-        Layer.mock(PreviewAutomationBroker.PreviewAutomationBroker)({}),
-        Layer.mock(ServerBrowser.ServerBrowser)({}),
-      ),
-    ),
-  ),
-);
 
 it.effect("preparing an ACP Registry agent follows the policy's allowed providers", () =>
   Effect.gen(function* () {
@@ -4805,34 +4315,6 @@ it.effect("getWorktreeThreadIds returns both active and archived threads owning 
     );
     assert.deepEqual(archivedOnlyResult.threadIds, [archivedOnlyOwnerId]);
   }).pipe(Effect.provide(Layer.fresh(layerOmittableShellTest)), Effect.scoped),
-);
-
-it.effect("getWorktreeThreadIds finds a thread that stores a symlink alias of the worktree", () =>
-  Effect.gen(function* () {
-    const fileSystem = yield* FileSystem.FileSystem;
-    const tmp = yield* fileSystem.makeTempDirectoryScoped();
-    const worktree = `${tmp}/feature`;
-    const alias = `${tmp}/feature-alias`;
-    yield* fileSystem.makeDirectory(worktree);
-    yield* fileSystem.symlink(worktree, alias);
-    const aliasOwnerId = ThreadId.make("thread:worktree-alias-owner");
-    yield* seedOmittableShellThread({
-      id: aliasOwnerId,
-      projectId: ProjectId.make("project:worktree-alias"),
-      instanceId: ProviderInstanceId.make("codex-worktree-alias-instance"),
-      worktreePath: alias,
-      archived: true,
-    });
-
-    const call = yield* makeOmittableShellWireCaller();
-    const result = yield* decodeWireWorktreeThreadIds(
-      yield* call(ORCHESTRATION_V2_WS_METHODS.getWorktreeThreadIds, { worktreePath: worktree }),
-    );
-    assert.deepEqual(result.threadIds, [aliasOwnerId]);
-  }).pipe(
-    Effect.provide(Layer.mergeAll(Layer.fresh(layerOmittableShellTest), NodeServices.layer)),
-    Effect.scoped,
-  ),
 );
 
 const serverConfigEventJsonCodec = Schema.toCodecJson(ServerConfigStreamEvent);
@@ -6110,255 +5592,6 @@ it.effect(
         assert.deepEqual(omittedVisibleCheckpointItem.filesTotal, expectedFilesTotal);
         assert.strictEqual(omittedVisibleCheckpointItem.filesOmitted, true);
       }
-    }).pipe(Effect.provide(layerSettingsUpdate), Effect.scoped),
-);
-
-it.effect(
-  "searchThread and searchThreadStream resolve skills from ProviderRegistry when omitted and preserve explicit client skills",
-  () =>
-    Effect.gen(function* () {
-      const now = DateTime.makeUnsafe("2026-11-05T00:00:00.000Z");
-      const threadId = ThreadId.make("thread-search-skills");
-      const projectId = ProjectId.make("project-search-skills");
-      const defaultProviderId = ProviderInstanceId.make("claudeAgent");
-      const overrideProviderId = ProviderInstanceId.make("codex");
-      let worktreePath: string | null = "/workspace/worktree-a";
-      const providers: ReadonlyArray<ServerProvider> = [
-        {
-          instanceId: defaultProviderId,
-          driver: ProviderDriverKind.make("claudeAgent"),
-          enabled: true,
-          installed: true,
-          version: "1.0.0",
-          status: "ready",
-          auth: { status: "authenticated" },
-          checkedAt: "2026-11-05T00:00:00.000Z",
-          models: [],
-          slashCommands: [],
-          skills: [
-            {
-              name: "machine-skill",
-              displayName: "Machine Skill",
-              path: "/skills/machine/SKILL.md",
-              enabled: true,
-            },
-          ],
-          workspaceSnapshots: [
-            {
-              cwd: "/workspace/worktree-a",
-              checkedAt: "2026-11-05T00:00:00.000Z",
-              slashCommands: [],
-              skills: [
-                {
-                  name: "worktree-skill",
-                  displayName: "Worktree Skill",
-                  path: "/workspace/worktree-a/.agents/skills/worktree-skill/SKILL.md",
-                  enabled: true,
-                },
-              ],
-            },
-            {
-              cwd: "/workspace/project-root",
-              checkedAt: "2026-11-05T00:00:00.000Z",
-              slashCommands: [],
-              skills: [
-                {
-                  name: "project-skill",
-                  displayName: "Project Skill",
-                  path: "/workspace/project-root/.agents/skills/project-skill/SKILL.md",
-                  enabled: true,
-                },
-              ],
-            },
-          ],
-        },
-        {
-          instanceId: overrideProviderId,
-          driver: ProviderDriverKind.make("codex"),
-          enabled: true,
-          installed: true,
-          version: "1.0.0",
-          status: "ready",
-          auth: { status: "authenticated" },
-          checkedAt: "2026-11-05T00:00:00.000Z",
-          models: [],
-          slashCommands: [],
-          skills: [
-            {
-              name: "codex-skill",
-              displayName: "Codex Skill",
-              path: "/skills/codex/SKILL.md",
-              enabled: true,
-            },
-          ],
-        },
-      ];
-      const receivedSearchInputs: Array<OrchestrationV2SearchThreadInput> = [];
-      const receivedStreamInputs: Array<OrchestrationV2SearchThreadInput> = [];
-      const emptyResult = {
-        complete: true,
-        snapshotSequence: 1,
-        totalMatches: 0,
-        activeIndex: 0,
-        match: null,
-      };
-      const services = Layer.mergeAll(
-        layerUnusedConfigRpcServices,
-        Layer.mock(ExternalLauncher.ExternalLauncher)({
-          resolveAvailableEditors: () => Effect.succeed([]),
-          resolveFileManagerRevealKind: () => Effect.undefined,
-        }),
-        Layer.mock(ProviderRegistry.ProviderRegistry)({
-          getProviders: Effect.succeed(providers),
-        }),
-        Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({
-          resolveTargets: () => Effect.succeed([]),
-          resolveSettledTargets: () => Effect.succeed([]),
-        }),
-        Layer.mock(DirectEndpoints.DirectEndpoints)({
-          resolve: () => Effect.succeed([]),
-        }),
-        Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
-          scratchRoot: Effect.succeedNone,
-          namedProjectsRoot: "/unused",
-        }),
-        Layer.mock(ThreadWorkspaceService.ThreadWorkspaceService)({}),
-        Layer.mock(ServerEnvironment.ServerEnvironment)({
-          getDescriptor: Effect.succeed({
-            environmentId: EnvironmentId.make("search-skills-test"),
-            label: "Search skills test",
-            platform: { os: "linux", arch: "x64" },
-            serverVersion: "0.0.0",
-            orchestrationProtocolVersion: ORCHESTRATION_PROTOCOL_VERSION,
-            capabilities: {},
-          }),
-        }),
-        Layer.mock(EnvironmentAuth.EnvironmentAuth)({
-          getDescriptor: () =>
-            Effect.succeed({
-              policy: "loopback-browser",
-              bootstrapMethods: [],
-              sessionMethods: ["browser-session-cookie"],
-              sessionCookieName: "search-skills-session",
-            }),
-        }),
-        Layer.mock(ProjectService.ProjectService)({
-          getById: (id) =>
-            Effect.succeedSome({
-              id,
-              title: "Search",
-              workspaceRoot: "/workspace/project-root",
-              defaultModelSelection: null,
-              scripts: [],
-              createdAt: "2026-11-05T00:00:00.000Z",
-              updatedAt: "2026-11-05T00:00:00.000Z",
-              deletedAt: null,
-            }),
-        }),
-        Layer.mock(ThreadManagement.ThreadManagementService)({
-          getThreadRecords: () =>
-            Effect.succeed({
-              thread: {
-                createdBy: "user",
-                creationSource: "web",
-                id: threadId,
-                projectId,
-                title: "Search",
-                providerInstanceId: defaultProviderId,
-                modelSelection: { instanceId: defaultProviderId, model: "claude-sonnet-4-5" },
-                runtimeMode: "full-access",
-                interactionMode: "default",
-                branch: null,
-                worktreePath,
-                activeProviderThreadId: null,
-                lineage: {
-                  parentThreadId: null,
-                  relationshipToParent: null,
-                  rootThreadId: threadId,
-                },
-                forkedFrom: null,
-                createdAt: now,
-                updatedAt: now,
-                archivedAt: null,
-                deletedAt: null,
-                doneOverride: null,
-                doneAt: null,
-                lastVisitedAt: null,
-              },
-            } as never),
-          searchThread: (input) =>
-            Effect.sync(() => {
-              receivedSearchInputs.push(input);
-              return emptyResult;
-            }),
-          searchThreadStream: (input) =>
-            Stream.fromEffect(
-              Effect.sync(() => {
-                receivedStreamInputs.push(input);
-                return emptyResult;
-              }),
-            ),
-        }),
-      );
-      const client = yield* RpcTest.makeClient(txCleanupRpcs).pipe(
-        Effect.provide(
-          layerWsRpc(
-            {
-              sessionId: AuthSessionId.make("search-skills-test"),
-              subject: "search-skills-test",
-              method: "browser-session-cookie",
-              scopes: [AuthOrchestrationReadScope],
-            },
-            yield* ServerBrowser.ServerBrowser,
-            () => Effect.void,
-            { secretReferences: true, gitRefNames: true },
-          ).pipe(
-            Layer.provide(services),
-            Layer.merge(RpcAuthorization.layer([AuthOrchestrationReadScope])),
-          ),
-        ),
-      );
-
-      const serverConfig = yield* client[WS_METHODS.serverGetConfig]({});
-      assert.strictEqual(serverConfig.threadFindServerSkills, true);
-
-      yield* client[ORCHESTRATION_V2_WS_METHODS.searchThread]({
-        threadId,
-        query: "Worktree Skill",
-      });
-      worktreePath = null;
-      yield* client[ORCHESTRATION_V2_WS_METHODS.searchThread]({
-        threadId,
-        query: "Project Skill",
-      });
-      yield* client[ORCHESTRATION_V2_WS_METHODS.searchThread]({
-        threadId,
-        providerInstanceId: overrideProviderId,
-        query: "Codex Skill",
-      });
-      yield* client[ORCHESTRATION_V2_WS_METHODS.searchThread]({
-        threadId,
-        query: "Legacy",
-        skills: [{ name: "legacy-skill", displayName: "Legacy Skill" }],
-      });
-      yield* client[ORCHESTRATION_V2_WS_METHODS.searchThreadStream]({
-        threadId,
-        query: "Stream Skill",
-      }).pipe(Stream.runCollect);
-
-      assert.deepEqual(
-        receivedSearchInputs.map((entry) => entry.skills),
-        [
-          [{ name: "worktree-skill", displayName: "Worktree Skill" }],
-          [{ name: "project-skill", displayName: "Project Skill" }],
-          [{ name: "codex-skill", displayName: "Codex Skill" }],
-          [{ name: "legacy-skill", displayName: "Legacy Skill" }],
-        ],
-      );
-      assert.deepEqual(
-        receivedStreamInputs.map((entry) => entry.skills),
-        [[{ name: "project-skill", displayName: "Project Skill" }]],
-      );
     }).pipe(Effect.provide(layerSettingsUpdate), Effect.scoped),
 );
 

@@ -142,6 +142,7 @@ const isMath = (node: Nodes) =>
 export interface MarkdownLinkBase {
   readonly cwd: string;
   readonly dir: string;
+  readonly homeDirectory?: string | undefined;
 }
 
 function plainText(node: Nodes): string {
@@ -154,17 +155,17 @@ function fileChipMeta(node: Nodes, base: MarkdownLinkBase): MarkdownFileLinkMeta
   if (node.type !== "element") return null;
   if (node.tagName === "a" && typeof node.properties.href === "string") {
     const href = normalizeMarkdownLinkHrefKey(node.properties.href);
-    return href ? resolveMarkdownFileLinkMeta(href, base.cwd, base.dir) : null;
+    return href ? resolveMarkdownFileLinkMeta(href, base.cwd, base.dir, base.homeDirectory) : null;
   }
   if (node.tagName === "code" && node.properties.dataInlineCode != null) {
-    return resolveInlineCodeFileLinkMeta(plainText(node), base.cwd, base.dir);
+    return resolveInlineCodeFileLinkMeta(plainText(node), base.cwd, base.dir, base.homeDirectory);
   }
   if (node.tagName === "img") {
     const source = chatMarkdownImageSource(node.properties);
     if (!source) return null;
     const image = classifyMarkdownImageSource(source.classifiedSrc, base.dir);
     return shouldRenderMarkdownImageAsFileLink(image, mediaKindFromPath(source.classifiedSrc))
-      ? resolveMarkdownFileLinkMeta(source.authoredSrc, base.cwd, base.dir)
+      ? resolveMarkdownFileLinkMeta(source.authoredSrc, base.cwd, base.dir, base.homeDirectory)
       : null;
   }
   return null;

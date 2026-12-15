@@ -22,7 +22,7 @@ import {
   TrashIcon,
   UnlinkIcon,
 } from "@supaterm/icons";
-import { msg } from "gt-react";
+import { mSource, msg } from "gt-react";
 
 import {
   ADDON_ICON_CLASS,
@@ -31,7 +31,7 @@ import {
   type CommandPaletteSubmenuItem,
 } from "./CommandPalette.logic";
 import { THREAD_ACTION_SHORTCUTS, type ThreadActionMenuId } from "./threadActionMenu.logic";
-import { m, type MessageResolver } from "../i18n/messages";
+import type { MessageResolver } from "../i18n/messages";
 
 interface ThreadPaletteCommand {
   readonly icon: IconComponent;
@@ -158,7 +158,7 @@ const THREAD_PALETTE_COMMANDS: Record<
 export function buildThreadPaletteItems(
   items: ReadonlyArray<ContextMenuItem<ThreadActionMenuId>>,
   run: (action: ThreadActionMenuId) => Promise<void>,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): Array<CommandPaletteActionItem | CommandPaletteSubmenuItem> {
   return items.flatMap((item): Array<CommandPaletteActionItem | CommandPaletteSubmenuItem> => {
     // A checked choice is the current setting; only the way to change it is a command.

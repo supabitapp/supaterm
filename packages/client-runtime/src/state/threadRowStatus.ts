@@ -10,6 +10,7 @@ export type ThreadRowStatus =
   | ThreadRowConnectionStatus
   | "approval"
   | "input"
+  | "action"
   | "working"
   | "waiting"
   | "failed"
@@ -33,7 +34,22 @@ type ThreadRowStatusInput = Pick<
   | "remoteWorking"
 > & {
   readonly pendingBackgroundTasks?: EnvironmentThreadShell["pendingBackgroundTasks"];
+  readonly source?: Pick<EnvironmentThreadShell["source"], "pendingRuntimeRequest"> | undefined;
 };
+
+/** Input with no question to answer: the agent waits on work only the user can finish. */
+function waitsOnlyOnUserAction(
+  thread: Pick<
+    ThreadRowStatusInput,
+    "pendingSubagentRequest" | "source" | "pendingBackgroundTasks"
+  >,
+): boolean {
+  return (
+    thread.pendingSubagentRequest !== "user_input" &&
+    thread.source?.pendingRuntimeRequest?.kind !== "user_input" &&
+    (thread.pendingBackgroundTasks ?? []).some((task) => task.needsUserAction === true)
+  );
+}
 
 export function resolvePendingThreadRequest(
   thread: Pick<
@@ -54,6 +70,7 @@ export function resolveThreadRowStatus(thread: ThreadRowStatusInput): ThreadRowS
   const connectionStatus = resolveThreadConnectionStatus(thread);
   if (connectionStatus !== null) return connectionStatus;
   const pendingRequest = resolvePendingThreadRequest(thread);
+  if (pendingRequest === "input" && waitsOnlyOnUserAction(thread)) return "action";
   if (pendingRequest !== null) return pendingRequest;
   if (thread.runtime?.status === "running" && thread.blockedOnThreadWait === true) {
     return "waiting";

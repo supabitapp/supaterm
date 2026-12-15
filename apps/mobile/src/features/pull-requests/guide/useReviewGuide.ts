@@ -9,8 +9,7 @@ import { useEnvironmentQuery } from "../../../state/query";
 import { serverEnvironment } from "../../../state/server";
 import { useAtomCommand } from "../../../state/use-atom-command";
 import { pullRequestTarget, type PullRequestParams } from "../usePullRequestDiff";
-import { m } from "../../../i18n/messages";
-import { msg } from "gt-react-native";
+import { msg, useMessages } from "gt-react-native";
 export function useReviewGuidesEnabled(params: PullRequestParams) {
   const settings = useAtomValue(
     serverEnvironment.settingsValueAtom(pullRequestTarget(params).environmentId),
@@ -19,6 +18,7 @@ export function useReviewGuidesEnabled(params: PullRequestParams) {
 }
 
 export function useReviewGuide(params: PullRequestParams, visible = true) {
+  const m = useMessages();
   const target = pullRequestTarget(params);
   const enabled = useReviewGuidesEnabled(params);
   const query = useEnvironmentQuery(enabled ? composerPullRequests.reviewGuide(target) : null);

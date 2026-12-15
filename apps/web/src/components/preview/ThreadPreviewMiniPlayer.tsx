@@ -1,6 +1,6 @@
 import { deviceHostTraits } from "@supaterm/client-runtime/device/hub-access";
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
-import { m } from "~/i18n/messages";
+
 import type { ScopedThreadRef } from "@supaterm/contracts";
 import { previewPdfAssetUrl } from "@supaterm/shared/preview";
 import { useEnvironmentHttpBaseUrl } from "~/state/environments";
@@ -72,7 +72,7 @@ import {
   useHeldSourceSize,
 } from "./threadPreviewMiniPlayerState";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
-import { T, useGT } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 
 const GESTURE_ATTRIBUTE = "data-preview-mini-player-gesture";
 const activeGestureCounts = new WeakMap<Document, number>();
@@ -118,6 +118,7 @@ export function ThreadPreviewMiniPlayer({ threadRef, miniPlayer }: Props) {
 }
 
 function BrowserMiniPlayer({ threadRef, tabId, miniPlayer }: Props & { readonly tabId: string }) {
+  const m = useMessages();
   const gt = useGT();
   const httpBaseUrl = useEnvironmentHttpBaseUrl(threadRef.environmentId);
   const { serverEpoch, snapshot, desktopOverlay, serverTab, sourceSize, pageVisible, visible } =

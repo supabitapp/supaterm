@@ -117,6 +117,12 @@ function needsBlankLineBetween(blocks: readonly ProseMirrorNode[], index: number
   if (previous.type.name === "blockquote") {
     return block.type.name === "paragraph" && block.content.size > 0;
   }
+  if (previous.type.name === "paragraph" && previous.content.size > 0) {
+    let next = index;
+    while (isEmptyParagraph(blocks[next])) next += 1;
+    const marker = String(blocks[next]?.firstChild?.attrs.marker ?? "");
+    if (blocks[next]?.type.name === "orderedList" && Number.parseInt(marker, 10) !== 1) return true;
+  }
   return (
     block.type.name === "horizontalRule" &&
     previous.type.name === "paragraph" &&

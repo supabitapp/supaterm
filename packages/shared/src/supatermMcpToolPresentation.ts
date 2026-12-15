@@ -57,6 +57,9 @@ export type SupatermMcpToolSummaryAction =
   | "environment-update"
   | "theme-read"
   | "theme-set"
+  | "mcp-server-list"
+  | "mcp-server-update"
+  | "mcp-server-remove"
   | "attachment-prepare"
   | "attachment-discard"
   | "attachment-send"
@@ -89,7 +92,8 @@ export type SupatermMcpToolSummaryAction =
   | "device"
   | "html-preview"
   | "html-render"
-  | "send-to-user";
+  | "send-to-user"
+  | "tool-search";
 
 export interface SupatermMcpToolDefinition {
   readonly displayName: string;
@@ -110,13 +114,19 @@ function tool(
 // Codex registers "supaterm-direct" for Supaterm tools kept out of Code Mode.
 const SUPATERM_MCP_SERVER_ALIASES = new Set(["supaterm", "supaterm-direct", "supaterm_direct"]);
 
+// `server: null` removes the server, so that call reads as a removal.
+const MCP_SERVER_REMOVE = tool(
+  ["Remove", "Removing", "Removed", "an MCP server"],
+  "mcp-server-remove",
+);
+
 const PULL_REQUEST_SEARCH = tool(
   ["Search", "Searching", "Searched", "pull requests"],
   "search-repo-prs",
   "pull-request",
 );
 
-const SUPATERM_MCP_TOOLS: Readonly<Record<string, SupatermMcpToolDefinition>> = {
+const SUPATERM_MCP_TOOL_DEFINITIONS = {
   link_pull_request: tool(
     ["Link", "Linking", "Linked", "a pull request"],
     "link-pr",
@@ -245,6 +255,10 @@ const SUPATERM_MCP_TOOLS: Readonly<Record<string, SupatermMcpToolDefinition>> = 
     "background-wait",
   ),
   supaterm_thread_interrupt: tool(
+    ["Interrupt", "Interrupting", "Requested an interrupt of", "a Supaterm thread"],
+    "thread-interrupt",
+  ),
+  supaterm_thread_force_stop: tool(
     ["Interrupt", "Interrupting", "Requested an interrupt of", "a Supaterm thread"],
     "thread-interrupt",
   ),
@@ -423,6 +437,10 @@ const SUPATERM_MCP_TOOLS: Readonly<Record<string, SupatermMcpToolDefinition>> = 
     ["Organize", "Organizing", "Organized", "a thread"],
     "thread-organize",
   ),
+  supaterm_thread_group: tool(
+    ["Organize", "Organizing", "Organized", "a thread"],
+    "thread-organize",
+  ),
   supaterm_thread_update: tool(
     ["Update", "Updating", "Updated", "Supaterm thread metadata"],
     "thread-update",
@@ -463,6 +481,11 @@ const SUPATERM_MCP_TOOLS: Readonly<Record<string, SupatermMcpToolDefinition>> = 
   ),
   supaterm_theme_read: tool(["Read", "Reading", "Read", "themes"], "theme-read"),
   supaterm_theme_set: tool(["Set", "Setting", "Set", "the theme"], "theme-set"),
+  supaterm_mcp_servers_read: tool(["List", "Listing", "Listed", "MCP servers"], "mcp-server-list"),
+  supaterm_mcp_server_update: tool(
+    ["Set up", "Setting up", "Set up", "an MCP server"],
+    "mcp-server-update",
+  ),
   supaterm_thread_launch: tool(
     ["Launch", "Launching", "Launched", "a project thread"],
     "thread-create",
@@ -495,7 +518,14 @@ const SUPATERM_MCP_TOOLS: Readonly<Record<string, SupatermMcpToolDefinition>> = 
   html_preview: tool(["Preview", "Previewing", "Previewed", "an HTML page"], "html-preview"),
   html_render: tool(["Render", "Rendering", "Rendered", "an HTML page"], "html-render"),
   send_to_user: tool(["Send", "Sending", "Sent", "a message"], "send-to-user"),
-};
+  tool_search: tool(["Search", "Searching", "Searched", "Supaterm tools"], "tool-search"),
+} satisfies Record<string, SupatermMcpToolDefinition>;
+
+/** Every Supaterm MCP tool with row and summary copy; the server type-checks its toolkits against it. */
+export type SupatermMcpToolId = keyof typeof SUPATERM_MCP_TOOL_DEFINITIONS;
+
+const SUPATERM_MCP_TOOLS: Readonly<Record<string, SupatermMcpToolDefinition>> =
+  SUPATERM_MCP_TOOL_DEFINITIONS;
 
 export const SUPATERM_MCP_TOOL_NAMES: ReadonlySet<string> = new Set(
   Object.keys(SUPATERM_MCP_TOOLS),
@@ -559,6 +589,10 @@ function parseSupatermMcpToolName(value: string): string | null {
   return longest;
 }
 
+export function isSupatermMcpServerName(server: string): boolean {
+  return SUPATERM_MCP_SERVER_ALIASES.has(server.toLowerCase());
+}
+
 export function resolveSupatermMcpToolId(toolName: string | null | undefined): string | null {
   const name = toolName == null ? null : resolveSupatermMcpToolName(toolName);
   return name !== null && Object.hasOwn(SUPATERM_MCP_TOOLS, name) ? name : null;
@@ -568,6 +602,11 @@ type SummaryInput = Readonly<Record<string, unknown>>;
 
 const asSummaryInput = (input: unknown): SummaryInput | undefined =>
   typeof input === "object" && input !== null ? (input as SummaryInput) : undefined;
+
+const toolCallInput = (input: unknown): SummaryInput | undefined => {
+  const fields = asSummaryInput(input);
+  return typeof fields?.toolName === "string" ? asSummaryInput(fields.args) : fields;
+};
 
 /** Action tools present each call as the single-purpose tool its action replaced. */
 const ACTION_TOOLS: Readonly<Record<string, (action: string) => string | undefined>> = {
@@ -597,11 +636,12 @@ export function resolveSupatermMcpToolDefinition(
 ): SupatermMcpToolDefinition | null {
   const name = toolName == null ? null : resolveSupatermMcpToolName(toolName);
   if (name === null || !Object.hasOwn(SUPATERM_MCP_TOOLS, name)) return null;
-  const fields = asSummaryInput(input);
+  const fields = toolCallInput(input);
   if (name === "pull_request_list") {
     const query = fields?.query ?? asSummaryInput(fields?.args)?.query;
     if (typeof query === "string" && query.trim() !== "") return PULL_REQUEST_SEARCH;
   }
+  if (name === "supaterm_mcp_server_update" && fields?.server === null) return MCP_SERVER_REMOVE;
   const action = fields?.action;
   const counterpart =
     (typeof action === "string" ? ACTION_TOOLS[name]?.(action) : undefined) ??

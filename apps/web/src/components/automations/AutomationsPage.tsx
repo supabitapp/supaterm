@@ -248,6 +248,7 @@ function useAutomationEnvironmentStates(
   environments: readonly EnvironmentPresentation[],
   scope: ResolvedSettingsScope,
 ) {
+  const messages = useMessages();
   return useAtomValue(
     Atom.make((get) =>
       environments.map((environment): AutomationEnvironmentState => {
@@ -270,7 +271,8 @@ function useAutomationEnvironmentStates(
             matchesAutomationScope(scope, environment.environmentId, task.projectId),
           ),
           timeZone: data?.timeZone,
-          error: query?._tag === "Failure" ? formatEnvironmentQueryError(query.cause) : null,
+          error:
+            query?._tag === "Failure" ? formatEnvironmentQueryError(query.cause, messages) : null,
         };
       }),
     ),

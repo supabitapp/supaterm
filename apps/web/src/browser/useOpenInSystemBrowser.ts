@@ -7,11 +7,11 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
-import { msg } from "gt-react";
+import { msg, useMessages } from "gt-react";
 
 import { recordVisitForThread } from "~/browserHistoryStore";
 import { isElectron } from "~/env";
-import { m } from "~/i18n/messages";
+
 import { readLocalApi } from "~/localApi";
 import { readEnvironmentSupportsServerBrowser } from "~/state/entities";
 import { readEnvironment } from "~/state/environments";
@@ -34,6 +34,7 @@ import {
 import { openUrlInPreview } from "./openFileInPreview";
 
 export function useOpenInSystemBrowser() {
+  const m = useMessages();
   const openPreview = useAtomCommand(previewEnvironment.open, { reportFailure: false });
   return async (
     url: string,
@@ -80,7 +81,7 @@ export function useOpenInSystemBrowser() {
     }
     let forward;
     try {
-      forward = await forwardPort(environmentId, port);
+      forward = await forwardPort(environmentId, port, m);
     } catch (cause) {
       if (isForwardOnSameMachineError(cause)) return api.shell.openExternal(url);
       throw cause;

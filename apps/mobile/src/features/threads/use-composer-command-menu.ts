@@ -75,8 +75,7 @@ import {
 } from "../../state/queries";
 import type { ComposerCommandItem } from "./ComposerCommandPopover";
 import { scoreCommandMenuSkillQuery } from "./composerCommandMenuSkillSearch";
-import { useGT, msg, useMessages } from "gt-react-native";
-import { m } from "../../i18n/messages";
+import { useGT, msg, useMessages, mSource } from "gt-react-native";
 import { type MessageResolver } from "../../i18n/messages";
 
 const idleWorkspaceSnapshotRefreshAtom: Atom.Atom<unknown> = Atom.make<void>(undefined).pipe(
@@ -130,7 +129,7 @@ export function buildComposerSlashCommandItems(
     readonly offersFreshSession?: boolean;
     readonly selectedProviderStatus: Pick<ServerProvider, "driver" | "slashCommands"> | null;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ComposerCommandItem[] {
   const query = input.query.toLowerCase();
   const builtIn = [

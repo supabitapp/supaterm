@@ -35,7 +35,6 @@ import {
   supportsDesktopAppUpdate,
 } from "../../versionSkew";
 import { T, useGT, msg, useMessages } from "gt-react";
-import { m } from "~/i18n/messages";
 
 export type EnvironmentUnavailableState = {
   readonly environmentId: EnvironmentId;
@@ -101,8 +100,9 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: m(msg("Could not reconnect environment")),
-          description: error instanceof Error ? error.message : m(msg("Failed to reconnect.")),
+          title: messages(msg("Could not reconnect environment")),
+          description:
+            error instanceof Error ? error.message : messages(msg("Failed to reconnect.")),
         }),
       );
     }
@@ -130,8 +130,9 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: m(msg("Could not disconnect server")),
-            description: error instanceof Error ? error.message : m(msg("Failed to disconnect.")),
+            title: messages(msg("Could not disconnect server")),
+            description:
+              error instanceof Error ? error.message : messages(msg("Failed to disconnect.")),
           }),
         );
       }

@@ -1,10 +1,15 @@
-import { SourceControlProviderKind } from "@supaterm/contracts";
 import { describe, expect, it } from "@effect/vitest";
-import { ProjectId, SourceControlRepositoryError } from "@supaterm/contracts";
+import {
+  type ProjectCloneSnapshot,
+  ProjectId,
+  SourceControlProviderKind,
+  SourceControlRepositoryError,
+} from "@supaterm/contracts";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 
@@ -21,7 +26,36 @@ const startInput = {
   destinationPath: "/workspace/supaterm",
 };
 
+function makeRepositoryService(
+  overrides: Partial<SourceControlRepositoryService.SourceControlRepositoryService["Service"]> = {},
+) {
+  return Layer.succeed(
+    SourceControlRepositoryService.SourceControlRepositoryService,
+    SourceControlRepositoryService.SourceControlRepositoryService.of({
+      lookupRepository: () => Effect.die("unused in ProjectCloneTracker tests"),
+      prepareClone: (input) =>
+        Effect.succeed({
+          destinationPath: input.destinationPath,
+          remoteUrl: input.remoteUrl ?? "",
+          cloneUrl: input.remoteUrl ?? "",
+          repository: null,
+        }),
+      cloneRepository: () => Effect.die("unused in ProjectCloneTracker tests"),
+      clonePrepared: (_request, prepared) =>
+        Effect.succeed({
+          cwd: prepared.destinationPath,
+          remoteUrl: prepared.cloneUrl,
+          repository: null,
+        }),
+      discardClone: () => Effect.void,
+      publishRepository: () => Effect.die("unused in ProjectCloneTracker tests"),
+      ...overrides,
+    }),
+  );
+}
+
 function makeHarness(options?: {
+  readonly prepare?: SourceControlRepositoryService.SourceControlRepositoryService["Service"]["prepareClone"];
   readonly clone?: SourceControlRepositoryService.SourceControlRepositoryService["Service"]["clonePrepared"];
 }) {
   const created: Array<{ projectId: ProjectId; workspaceRoot: string }> = [];
@@ -36,22 +70,9 @@ function makeHarness(options?: {
   };
   const layer = ProjectCloneTracker.layer.pipe(
     Layer.provide(
-      Layer.mock(SourceControlRepositoryService.SourceControlRepositoryService)({
-        prepareClone: (input) =>
-          Effect.succeed({
-            destinationPath: input.destinationPath,
-            remoteUrl: input.remoteUrl ?? "",
-            cloneUrl: input.remoteUrl ?? "",
-            repository: null,
-          }),
-        clonePrepared:
-          options?.clone ??
-          ((_request, prepared) =>
-            Effect.succeed({
-              cwd: prepared.destinationPath,
-              remoteUrl: prepared.cloneUrl,
-              repository: null,
-            })),
+      makeRepositoryService({
+        ...(options?.prepare === undefined ? {} : { prepareClone: options.prepare }),
+        ...(options?.clone === undefined ? {} : { clonePrepared: options.clone }),
         discardClone: (destination) => Effect.sync(() => void discarded.push(destination)),
       }),
     ),
@@ -59,8 +80,29 @@ function makeHarness(options?: {
   return { layer, hooks, created, cloned, discarded };
 }
 
+const awaitPhase = (
+  tracker: ProjectCloneTracker.ProjectCloneTracker["Service"],
+  id: ProjectId,
+  phase: ProjectCloneSnapshot["phase"],
+) =>
+  tracker.stream.pipe(
+    Stream.map((clones) => clones.find((clone) => clone.projectId === id)),
+    Stream.filter((clone): clone is ProjectCloneSnapshot => clone?.phase === phase),
+    Stream.runHead,
+    Effect.map(Option.getOrThrow),
+  );
+
+const hangingClone = () => {
+  const started = Deferred.makeUnsafe<void>();
+  return {
+    started,
+    clone: () => Deferred.succeed(started, undefined).pipe(Effect.andThen(Effect.never)),
+  };
+};
+
 describe("ProjectCloneTracker", () => {
   it.effect("creates the project first and reports the clone through the stream", () => {
+    const progressed = Deferred.makeUnsafe<void>();
     const release = Deferred.makeUnsafe<void>();
     const harness = makeHarness({
       clone: (_request, prepared, options) =>
@@ -69,6 +111,7 @@ describe("ProjectCloneTracker", () => {
             options?.onProgress?.({ stage: "receiving", percent: 40, detail: "1 MiB" }) ??
             Effect.void
           );
+          yield* Deferred.succeed(progressed, undefined);
           yield* Deferred.await(release);
           return { cwd: prepared.destinationPath, remoteUrl: prepared.cloneUrl, repository: null };
         }),
@@ -78,15 +121,14 @@ describe("ProjectCloneTracker", () => {
       const collected = yield* tracker.stream.pipe(
         Stream.takeUntil((clones) => clones[0]?.phase === "done"),
         Stream.runCollect,
-        Effect.forkChild,
+        Effect.forkChild({ startImmediately: true }),
       );
-      yield* Effect.yieldNow;
 
       const result = yield* tracker.start(startInput, harness.hooks);
       expect(result.cwd).toBe("/workspace/supaterm");
       expect(harness.created).toEqual([{ projectId, workspaceRoot: "/workspace/supaterm" }]);
 
-      yield* Effect.yieldNow;
+      yield* Deferred.await(progressed);
       const running = yield* tracker.get(projectId);
       expect(running).toMatchObject({ phase: "running", stage: "receiving", percent: 40 });
 
@@ -125,14 +167,12 @@ describe("ProjectCloneTracker", () => {
     return Effect.gen(function* () {
       const tracker = yield* ProjectCloneTracker.ProjectCloneTracker;
       yield* tracker.start(startInput, harness.hooks);
-      yield* Effect.yieldNow;
-      const failed = yield* tracker.get(projectId);
+      const failed = yield* awaitPhase(tracker, projectId, "failed");
       expect(failed).toMatchObject({ phase: "failed", error: "fatal: repository not found" });
 
       expect(yield* tracker.retry(projectId)).toBe(true);
       expect(harness.discarded).toEqual(["/workspace/supaterm"]);
-      yield* Effect.yieldNow;
-      expect((yield* tracker.get(projectId))?.phase).toBe("done");
+      expect((yield* awaitPhase(tracker, projectId, "done")).phase).toBe("done");
       expect(attempts).toBe(2);
     }).pipe(Effect.provide(harness.layer));
   });
@@ -152,17 +192,17 @@ describe("ProjectCloneTracker", () => {
     return Effect.gen(function* () {
       const tracker = yield* ProjectCloneTracker.ProjectCloneTracker;
       yield* tracker.start(startInput, harness.hooks);
-      yield* Effect.yieldNow;
-      expect((yield* tracker.get(projectId))?.error).toBe(`${"a".repeat(997)}…`);
+      expect((yield* awaitPhase(tracker, projectId, "failed")).error).toBe(`${"a".repeat(997)}…`);
     }).pipe(Effect.provide(harness.layer));
   });
 
   it.effect("cancel interrupts the clone and removes the partial checkout", () => {
-    const harness = makeHarness({ clone: () => Effect.never });
+    const hanging = hangingClone();
+    const harness = makeHarness({ clone: hanging.clone });
     return Effect.gen(function* () {
       const tracker = yield* ProjectCloneTracker.ProjectCloneTracker;
       yield* tracker.start(startInput, harness.hooks);
-      yield* Effect.yieldNow;
+      yield* Deferred.await(hanging.started);
 
       expect(yield* tracker.cancel(projectId)).toBe(true);
       expect((yield* tracker.get(projectId))?.phase).toBe("cancelled");
@@ -193,8 +233,9 @@ describe("ProjectCloneTracker", () => {
       expect(subdirectories).toEqual(["apps/web"]);
       expect((yield* tracker.get(projectId))?.phase).toBe("running");
 
-      const cancelled = yield* tracker.cancel(projectId).pipe(Effect.forkChild);
-      yield* Effect.yieldNow;
+      const cancelled = yield* tracker
+        .cancel(projectId)
+        .pipe(Effect.forkChild({ startImmediately: true }));
       yield* Deferred.succeed(settled, undefined);
       expect(yield* Fiber.join(cancelled)).toBe(true);
       expect((yield* tracker.get(projectId))?.phase).toBe("done");
@@ -205,38 +246,26 @@ describe("ProjectCloneTracker", () => {
   it.effect("hands git the credential-bearing URL while snapshots carry the redacted one", () => {
     const cloneUrls: Array<string> = [];
     const harness = makeHarness({
+      prepare: (input) =>
+        Effect.succeed({
+          destinationPath: input.destinationPath,
+          remoteUrl: "https://github.com/octocat/supaterm.git",
+          cloneUrl: "https://user:s3cret@github.com/octocat/supaterm.git",
+          repository: null,
+        }),
       clone: (_request, prepared) =>
         Effect.sync(() => {
           cloneUrls.push(prepared.cloneUrl);
           return { cwd: prepared.destinationPath, remoteUrl: "", repository: null };
         }),
     });
-    const layer = ProjectCloneTracker.layer.pipe(
-      Layer.provide(
-        Layer.mock(SourceControlRepositoryService.SourceControlRepositoryService)({
-          prepareClone: (input) =>
-            Effect.succeed({
-              destinationPath: input.destinationPath,
-              remoteUrl: "https://github.com/octocat/supaterm.git",
-              cloneUrl: "https://user:s3cret@github.com/octocat/supaterm.git",
-              repository: null,
-            }),
-          clonePrepared: (_request, prepared) =>
-            Effect.sync(() => {
-              cloneUrls.push(prepared.cloneUrl);
-              return { cwd: prepared.destinationPath, remoteUrl: "", repository: null };
-            }),
-          discardClone: () => Effect.void,
-        }),
-      ),
-    );
     return Effect.gen(function* () {
       const tracker = yield* ProjectCloneTracker.ProjectCloneTracker;
       const result = yield* tracker.start(startInput, harness.hooks);
-      yield* Effect.yieldNow;
+      yield* awaitPhase(tracker, projectId, "done");
       expect(result.remoteUrl).toBe("https://github.com/octocat/supaterm.git");
       expect(cloneUrls).toEqual(["https://user:s3cret@github.com/octocat/supaterm.git"]);
-    }).pipe(Effect.provide(layer));
+    }).pipe(Effect.provide(harness.layer));
   });
 
   // The HTTPS retry after a refused SSH key needs the requested protocol and the
@@ -249,40 +278,35 @@ describe("ProjectCloneTracker", () => {
       sshUrl: "git@ssh.dev.azure.com:v3/octocat/supaterm/supaterm",
     };
     const calls: Array<{ protocol: string | undefined; repositoryUrl: string | undefined }> = [];
-    const layer = ProjectCloneTracker.layer.pipe(
-      Layer.provide(
-        Layer.mock(SourceControlRepositoryService.SourceControlRepositoryService)({
-          prepareClone: (input) =>
-            Effect.succeed({
-              destinationPath: input.destinationPath,
-              remoteUrl: repository.sshUrl,
-              cloneUrl: repository.sshUrl,
-              repository,
-            }),
-          clonePrepared: (request, prepared) =>
-            Effect.sync(() => {
-              calls.push({ protocol: request.protocol, repositoryUrl: prepared.repository?.url });
-              return { cwd: prepared.destinationPath, remoteUrl: prepared.remoteUrl, repository };
-            }),
-          discardClone: () => Effect.void,
+    const harness = makeHarness({
+      prepare: (input) =>
+        Effect.succeed({
+          destinationPath: input.destinationPath,
+          remoteUrl: repository.sshUrl,
+          cloneUrl: repository.sshUrl,
+          repository,
         }),
-      ),
-    );
-    const harness = makeHarness();
+      clone: (request, prepared) =>
+        Effect.sync(() => {
+          calls.push({ protocol: request.protocol, repositoryUrl: prepared.repository?.url });
+          return { cwd: prepared.destinationPath, remoteUrl: prepared.remoteUrl, repository };
+        }),
+    });
     return Effect.gen(function* () {
       const tracker = yield* ProjectCloneTracker.ProjectCloneTracker;
       yield* tracker.start({ ...startInput, protocol: "ssh" }, harness.hooks);
-      yield* Effect.yieldNow;
+      yield* awaitPhase(tracker, projectId, "done");
       expect(calls).toEqual([{ protocol: "ssh", repositoryUrl: repository.url }]);
-    }).pipe(Effect.provide(layer));
+    }).pipe(Effect.provide(harness.layer));
   });
 
   it.effect("discard forgets a project's clone when the project is deleted", () => {
-    const harness = makeHarness({ clone: () => Effect.never });
+    const hanging = hangingClone();
+    const harness = makeHarness({ clone: hanging.clone });
     return Effect.gen(function* () {
       const tracker = yield* ProjectCloneTracker.ProjectCloneTracker;
       yield* tracker.start(startInput, harness.hooks);
-      yield* Effect.yieldNow;
+      yield* Deferred.await(hanging.started);
       yield* tracker.discard(projectId);
       expect(yield* tracker.get(projectId)).toBeNull();
       expect(harness.discarded).toEqual(["/workspace/supaterm"]);
@@ -324,25 +348,24 @@ describe("ProjectCloneTracker", () => {
     return Effect.gen(function* () {
       const tracker = yield* ProjectCloneTracker.ProjectCloneTracker;
       yield* tracker.start(startInput, harness.hooks);
-      yield* Effect.yieldNow;
-      expect((yield* tracker.get(projectId))?.phase).toBe("failed");
+      expect((yield* awaitPhase(tracker, projectId, "failed")).phase).toBe("failed");
 
       const second = ProjectId.make("project-2");
       const result = yield* tracker.start({ ...startInput, projectId: second }, conflictingHooks);
       expect(result.projectId).toBe(projectId);
-      yield* Effect.yieldNow;
-      expect((yield* tracker.get(projectId))?.phase).toBe("done");
+      expect((yield* awaitPhase(tracker, projectId, "done")).phase).toBe("done");
       expect(yield* tracker.get(second)).toBeNull();
       expect(harness.cloned).toEqual([projectId]);
     }).pipe(Effect.provide(harness.layer));
   });
 
   it.effect("refuses a second clone into a destination that is still cloning", () => {
-    const harness = makeHarness({ clone: () => Effect.never });
+    const hanging = hangingClone();
+    const harness = makeHarness({ clone: hanging.clone });
     return Effect.gen(function* () {
       const tracker = yield* ProjectCloneTracker.ProjectCloneTracker;
       yield* tracker.start(startInput, harness.hooks);
-      yield* Effect.yieldNow;
+      yield* Deferred.await(hanging.started);
       const error = yield* Effect.flip(
         tracker.start({ ...startInput, projectId: ProjectId.make("project-2") }, harness.hooks),
       );
@@ -352,27 +375,22 @@ describe("ProjectCloneTracker", () => {
   });
 
   it.effect("does not create a project when the clone cannot be prepared", () => {
-    const harness = makeHarness();
-    const layer = ProjectCloneTracker.layer.pipe(
-      Layer.provide(
-        Layer.mock(SourceControlRepositoryService.SourceControlRepositoryService)({
-          prepareClone: () =>
-            Effect.fail(
-              new SourceControlRepositoryError({
-                operation: "cloneRepository",
-                provider: SourceControlProviderKind.make("unknown"),
-                detail: "Destination path already exists and is not empty.",
-              }),
-            ),
-        }),
-      ),
-    );
+    const harness = makeHarness({
+      prepare: () =>
+        Effect.fail(
+          new SourceControlRepositoryError({
+            operation: "cloneRepository",
+            provider: SourceControlProviderKind.make("unknown"),
+            detail: "Destination path already exists and is not empty.",
+          }),
+        ),
+    });
     return Effect.gen(function* () {
       const tracker = yield* ProjectCloneTracker.ProjectCloneTracker;
       const error = yield* Effect.flip(tracker.start(startInput, harness.hooks));
       expect(error.message).toContain("not empty");
       expect(harness.created).toEqual([]);
       expect(yield* tracker.get(projectId)).toBeNull();
-    }).pipe(Effect.provide(layer));
+    }).pipe(Effect.provide(harness.layer));
   });
 });

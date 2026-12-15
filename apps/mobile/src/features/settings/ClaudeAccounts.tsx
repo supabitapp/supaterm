@@ -26,7 +26,7 @@ import {
   type ClaudeAccountDraft,
 } from "./claude-accounts";
 import type { SettingsTarget } from "./settings-environment-filter";
-import { useGT } from "gt-react-native";
+import { useGT, useMessages } from "gt-react-native";
 
 function useProviderInstanceMutation(environment: SettingsTarget) {
   const mutate = useAtomCommand(serverEnvironment.mutateProviderInstance, {
@@ -202,15 +202,19 @@ function ClaudeAccountForm({
   readonly initial: ClaudeAccountDraft;
   readonly onDone: () => void;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const [draft, setDraft] = useState(initial);
   const { run, pending, error, setError } = useProviderInstanceMutation(environment);
   function save() {
-    const plan = planClaudeAccountSave({
-      providerInstances: environment.serverConfig.settings.providerInstances,
-      instanceId,
-      draft,
-    });
+    const plan = planClaudeAccountSave(
+      {
+        providerInstances: environment.serverConfig.settings.providerInstances,
+        instanceId,
+        draft,
+      },
+      m,
+    );
     if ("error" in plan) {
       setError(plan.error);
       return;

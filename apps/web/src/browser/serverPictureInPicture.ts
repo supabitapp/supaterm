@@ -7,10 +7,9 @@ import type { EnvironmentId, ScopedThreadRef, ThreadId } from "@supaterm/contrac
 import { scopedThreadKey } from "@supaterm/client-runtime/environment";
 import { previewPdfAssetUrl } from "@supaterm/shared/preview";
 import { type RefObject, useSyncExternalStore } from "react";
-import { msg } from "gt-react";
+import { msg, useMessages } from "gt-react";
 
 import { toastManager } from "~/components/ui/toast";
-import { m } from "~/i18n/messages";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { readPreviewStreamAccess } from "~/state/previewStream";
 import { readPreparedConnection } from "~/state/session";
@@ -219,6 +218,7 @@ export function useServerPictureInPicture(input: {
   readonly surfaceRef: RefObject<{ readonly canvas: () => HTMLCanvasElement | null } | null>;
 }): { readonly open: boolean; readonly available: boolean; readonly toggle: () => void } {
   const { threadRef, tabId, pdfUrl, surfaceRef } = input;
+  const m = useMessages();
   const activeKey = useServerPictureInPictureKey();
   const open = tabId !== null && activeKey === serverPictureInPictureKey(threadRef.threadId, tabId);
   const toggle = useStableCallback(() => {

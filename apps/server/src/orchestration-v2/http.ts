@@ -166,12 +166,14 @@ export const layer = HttpApiBuilder.group(
         threadId: Parameters<typeof threadManagement.getThreadSnapshot>[0],
         deferWork: boolean | DeferredWorkMode,
         pruneOffWindowMessages: boolean,
+        detachPrompt: boolean,
       ) {
         return yield* threadManagement
           .getThreadSnapshotWindow(threadId, {
             rowLimit: THREAD_HISTORY_SNAPSHOT_ROW_LIMIT,
             deferWork,
             pruneOffWindowMessages,
+            detachPrompt,
             userTurnLimit: THREAD_HISTORY_PAGE_POLICY.maxUserTurns,
           })
           .pipe(
@@ -267,11 +269,13 @@ export const layer = HttpApiBuilder.group(
             args.params.threadId,
             deferWork ? (args.query.deferTurns === "1" ? "turn" : true) : false,
             pruneOffWindowMessages,
+            args.query.historyGap === "1",
           );
           const bounded = buildBoundedThreadProjection({
             projection: snapshot.projection,
             snapshotSequence: snapshot.snapshotSequence,
             pruneOffWindowMessages,
+            detachedPrompt: snapshot.detachedPrompt,
           });
           const payload = {
             snapshotSequence: snapshot.snapshotSequence,

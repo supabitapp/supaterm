@@ -1,7 +1,7 @@
 import { createListedThreadGroupsCache } from "@supaterm/client-runtime/state/thread-groups";
 import { useActiveNewTask } from "../../state/active-new-task";
 import { ThreadUndoNotice } from "../home/ThreadUndoNotice";
-import { useThreadListV2, useThreadListV2SnoozePresets } from "./useThreadListV2";
+import { useThreadList, useThreadListSnoozePresets } from "./useThreadList";
 import { useSidebarRowThreadKey } from "./useSidebarRowThreadKey";
 import { useAndroidControlSizing } from "../../components/ui/useAndroidControlSizing";
 import { pickableProjectGroups } from "@supaterm/client-runtime/state/project-grouping";
@@ -43,7 +43,7 @@ import {
   steadyNavigationThreadShellsAtom,
   useThreadListOnScreen,
 } from "../../state/threads";
-import { useThreadListV2ShelfPreferences } from "./use-thread-list-v2-shelf-preferences";
+import { useThreadListShelfPreferences } from "./use-thread-list-shelf-preferences";
 import { useThreadListNow } from "./use-thread-list-now";
 import { usePendingThreadOrder } from "../../state/thread-order";
 import { threadListEnvironmentsAtom } from "../../state/presentation";
@@ -82,27 +82,27 @@ import { useFabScroll } from "../home/FabScrollContext";
 import { useThreadRowLayout, useThreadSwipes } from "./thread-row-layout";
 import { useWorkspaceTabs } from "../layout/workspace/WorkspaceTabsContext";
 import {
-  ThreadListV2PendingRow,
-  ThreadListV2Row,
-  ThreadListV2DoneShelfHeader,
-  ThreadListV2ShowMoreRow,
-  ThreadListV2SnoozedShelfHeader,
-  ThreadListV2PinnedShelfHeader,
-  ThreadListV2ActiveShelfHeader,
-  ThreadListV2GroupHeader,
-  ThreadListV2ThreadGroupHeader,
-  ThreadListV2WorkingShelfHeader,
-} from "./thread-list-v2-items";
+  ThreadListPendingRow,
+  ThreadListRow,
+  ThreadListDoneShelfHeader,
+  ThreadListShowMoreRow,
+  ThreadListSnoozedShelfHeader,
+  ThreadListPinnedShelfHeader,
+  ThreadListActiveShelfHeader,
+  ThreadListGroupHeader,
+  ThreadListThreadGroupHeader,
+  ThreadListWorkingShelfHeader,
+} from "./thread-list-items";
 import { useThreadRowProviderInstanceResolver } from "./thread-provider-instance";
 import type { ThreadPrPresentation } from "../../state/thread-pr-presentation";
 import { ThreadPrDemandProvider } from "../../state/thread-pr-demand";
 import { showMoreOlderDone } from "../../state/olderDoneShelf";
 import {
-  threadListV2ListItemsAreEqual,
-  THREAD_LIST_V2_DONE_INITIAL_COUNT,
-  THREAD_LIST_V2_DONE_PAGE_COUNT,
-  type ThreadListV2ListItem,
-} from "./threadListV2";
+  threadListRowsAreEqual,
+  THREAD_LIST_DONE_INITIAL_COUNT,
+  THREAD_LIST_DONE_PAGE_COUNT,
+  type ThreadListRowItem,
+} from "./threadList";
 import { useThreadListScrollAnchor } from "./thread-list-scroll-anchor";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
@@ -113,7 +113,7 @@ import { useThreadListSelection } from "./ThreadListSelectionBar";
 
 /** The sidebar list: flat v2 rows with queued tasks spliced in, plus a
     done "Show more" pager row. */
-type SidebarListItem = ThreadListV2ListItem;
+type SidebarListItem = ThreadListRowItem;
 
 interface ThreadNavigationSidebarProps {
   readonly width: number;
@@ -300,21 +300,21 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
   // (HomeScreen.tsx): flat creation-order card block + done recency tail.
   // The done tail renders in pages; expansion resets when the filter
   // context changes so environment/search flips never inherit a deep page.
-  const [doneVisibleCount, setDoneVisibleCount] = useState(THREAD_LIST_V2_DONE_INITIAL_COUNT);
+  const [doneVisibleCount, setDoneVisibleCount] = useState(THREAD_LIST_DONE_INITIAL_COUNT);
   const listActive = tabActive && props.visible;
   const doneResetKey = `${options.selectedEnvironmentId ?? "all"}:${selectedProjectKey ?? "all"}:${props.searchQuery.trim()}`;
   const [lastDoneResetKey, setLastDoneResetKey] = useState(doneResetKey);
   const resetSelection = lastDoneResetKey !== doneResetKey;
   if (resetSelection) {
     setLastDoneResetKey(doneResetKey);
-    setDoneVisibleCount(THREAD_LIST_V2_DONE_INITIAL_COUNT);
+    setDoneVisibleCount(THREAD_LIST_DONE_INITIAL_COUNT);
   }
   const effectiveSelection =
     (resetSelection || !listActive) && selection.active ? exitThreadSelection() : selection;
   if (effectiveSelection !== selection) {
     setSelection(effectiveSelection);
   }
-  const showMoreDone = () => setDoneVisibleCount((count) => count + THREAD_LIST_V2_DONE_PAGE_COUNT);
+  const showMoreDone = () => setDoneVisibleCount((count) => count + THREAD_LIST_DONE_PAGE_COUNT);
   const {
     loaded: shelfPreferencesLoaded,
     doneShelfExpanded,
@@ -331,7 +331,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     toggleActiveShelf,
     toggleWorkingShelf,
     toggleGroup,
-  } = useThreadListV2ShelfPreferences();
+  } = useThreadListShelfPreferences();
   const [readListedThreadGroups] = useState(createListedThreadGroupsCache);
   const listedThreadGroups = readListedThreadGroups(launchingThreads);
   const now = useThreadListNow(threads);
@@ -343,7 +343,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
   } = listEnvironments;
   const rowPermissionsByEnvironmentId = useAtomValue(threadRowPermissionsAtom);
   const { locale: snoozeMenuLocale, presetsByEnvironment: resolvedSnoozePresets } =
-    useThreadListV2SnoozePresets(snoozePresetsByEnvironmentId, now);
+    useThreadListSnoozePresets(snoozePresetsByEnvironmentId, now);
   const resolveProviderInstance = useThreadRowProviderInstanceResolver(providersByEnvironmentId);
   const pendingOrder = usePendingThreadOrder();
   const {
@@ -351,7 +351,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     contentOnlyThreadKeys,
     olderDoneShelf,
     olderDoneFailed,
-  } = useThreadListV2({
+  } = useThreadList({
     grouping: options.threadGrouping,
     groupingProjects: projectScopes.map((scope) => ({
       key: scope.key,
@@ -385,7 +385,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     selectedThreadKey,
   });
   const visibleThreads = listItems.flatMap((item) =>
-    item.type === "v2-thread" ? [item.item.thread] : [],
+    item.type === "list-thread" ? [item.item.thread] : [],
   );
   const { selectionMode, selectedThreadKeys, startSelection, toggleSelection, selectionBar } =
     useThreadListSelection({
@@ -497,14 +497,15 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
   const prepareListMotion = listMotion.prepare;
   const renderListItemContent = ({ item }: { readonly item: SidebarListItem }) => {
     switch (item.type) {
-      case "v2-pending": {
+      case "list-pending": {
         const pendingScopeKey = scopedProjectKey(
           item.pendingTask.environmentId,
           item.pendingTask.projectId,
         );
         return (
-          <ThreadListV2PendingRow
+          <ThreadListPendingRow
             pendingTask={item.pendingTask}
+            rowLayout={rowLayout}
             selected={
               activeNewTask?.pendingKey === item.pendingTask.key ||
               (item.pendingTask.kind === "pending" &&
@@ -532,14 +533,14 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
           />
         );
       }
-      case "v2-thread": {
+      case "list-thread": {
         const thread = item.item.thread;
         const threadKey = scopedThreadKey(thread.environmentId, thread.id);
         const scopeKey = scopedProjectKey(thread.environmentId, thread.projectId);
         const rowPermissions =
           rowPermissionsByEnvironmentId.get(thread.environmentId) ?? DEFAULT_THREAD_ROW_PERMISSIONS;
         return (
-          <ThreadListV2Row
+          <ThreadListRow
             threadSwipes={threadSwipes}
             rowLayout={rowLayout}
             selectionMode={selectionMode}
@@ -626,9 +627,9 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
           />
         );
       }
-      case "v2-group":
+      case "list-group":
         return (
-          <ThreadListV2ThreadGroupHeader
+          <ThreadListThreadGroupHeader
             heading={item.heading}
             sharedWakeLabelText={item.sharedWakeLabelText}
             canEdit={item.heading.environmentIds.every(
@@ -638,9 +639,9 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
             pane="sidebar"
           />
         );
-      case "v2-group-header":
+      case "list-group-header":
         return (
-          <ThreadListV2GroupHeader
+          <ThreadListGroupHeader
             groupKey={item.groupKey}
             label={item.label}
             project={findHomeProjectScope(projectScopes, item.projectKey)?.representative ?? null}
@@ -651,9 +652,9 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
             pane="sidebar"
           />
         );
-      case "v2-active-header":
+      case "list-active-header":
         return (
-          <ThreadListV2ActiveShelfHeader
+          <ThreadListActiveShelfHeader
             count={item.count}
             disabled={item.disabled}
             expanded={item.expanded}
@@ -661,9 +662,9 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
             pane="sidebar"
           />
         );
-      case "v2-pinned-shelf":
+      case "list-pinned-shelf":
         return (
-          <ThreadListV2PinnedShelfHeader
+          <ThreadListPinnedShelfHeader
             count={item.count}
             disabled={item.disabled}
             expanded={item.expanded}
@@ -671,9 +672,9 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
             pane="sidebar"
           />
         );
-      case "v2-working-shelf":
+      case "list-working-shelf":
         return (
-          <ThreadListV2WorkingShelfHeader
+          <ThreadListWorkingShelfHeader
             count={item.count}
             disabled={item.disabled}
             expanded={item.expanded}
@@ -681,9 +682,9 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
             pane="sidebar"
           />
         );
-      case "v2-snoozed-shelf":
+      case "list-snoozed-shelf":
         return (
-          <ThreadListV2SnoozedShelfHeader
+          <ThreadListSnoozedShelfHeader
             count={item.count}
             disabled={item.disabled}
             expanded={item.expanded}
@@ -691,9 +692,9 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
             pane="sidebar"
           />
         );
-      case "v2-done-shelf":
+      case "list-done-shelf":
         return (
-          <ThreadListV2DoneShelfHeader
+          <ThreadListDoneShelfHeader
             count={item.count}
             disabled={item.disabled}
             expanded={item.expanded}
@@ -704,9 +705,9 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
             pane="sidebar"
           />
         );
-      case "v2-show-more":
+      case "list-show-more":
         return (
-          <ThreadListV2ShowMoreRow
+          <ThreadListShowMoreRow
             pane="sidebar"
             hiddenCount={item.hiddenCount}
             {...(item.state === undefined ? {} : { state: item.state })}
@@ -824,7 +825,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
                 maintainVisibleContentPosition={maintainVisibleContentPosition}
                 extraData={listExtraData}
                 getItemType={(item) => item.type}
-                itemsAreEqual={threadListV2ListItemsAreEqual}
+                itemsAreEqual={threadListRowsAreEqual}
                 keyExtractor={(item) => item.key}
                 renderItem={renderListItem}
                 automaticallyAdjustsScrollIndicatorInsets
@@ -890,7 +891,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
                 maintainVisibleContentPosition={maintainVisibleContentPosition}
                 extraData={listExtraData}
                 getItemType={(item) => item.type}
-                itemsAreEqual={threadListV2ListItemsAreEqual}
+                itemsAreEqual={threadListRowsAreEqual}
                 keyExtractor={(item) => item.key}
                 renderItem={renderListItem}
                 contentContainerStyle={{

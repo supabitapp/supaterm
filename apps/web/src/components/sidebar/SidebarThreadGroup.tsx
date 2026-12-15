@@ -10,7 +10,7 @@ import {
 import { textDirection } from "~/textDirection";
 import { canSnooze } from "@supaterm/client-runtime/state/thread-snooze";
 import type { TimestampFormat } from "@supaterm/contracts/settings";
-import type { ScopedProjectRef } from "@supaterm/contracts";
+import type { ProjectIconColor, ScopedProjectRef, ThreadGroup } from "@supaterm/contracts";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import {
@@ -27,9 +27,11 @@ import {
   UnlinkIcon,
 } from "@supaterm/icons";
 import * as Schema from "effect/Schema";
-import { part, plural, T, useGT, useMessages } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 import { useLayoutEffect, useState } from "react";
 import { cn } from "~/lib/utils";
+import { projectIconTintClassName } from "../../projectIconColors";
+import { ThreadGroupIcon } from "../ProjectFavicon";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import {
   animateSidebarLayoutChanges,
@@ -38,7 +40,7 @@ import {
   resolveSidebarV2TopStatus,
   threadGroupRowId,
   type SidebarSection,
-  type SidebarV2TopStatusKind,
+  type SidebarTopStatusKind,
   type ThreadGroupDestination,
 } from "../Sidebar.logic";
 import {
@@ -81,8 +83,9 @@ const threadKeyOf = (thread: Thread) =>
   scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
 
 // Lower is more urgent. A status left out, like offline, leaves the heading its count.
-const HEADING_STATUS_RANK: Partial<Record<SidebarV2TopStatusKind, number>> = {
+const HEADING_STATUS_RANK: Partial<Record<SidebarTopStatusKind, number>> = {
   input: 0,
+  action: 0,
   approval: 1,
   limited: 2,
   failed: 3,
@@ -94,7 +97,7 @@ const HEADING_STATUS_RANK: Partial<Record<SidebarV2TopStatusKind, number>> = {
 /** The status of the member whose row status is most urgent, or null when none has one. */
 function resolveHeadingStatus(members: readonly Thread[]) {
   let best: {
-    kind: SidebarV2TopStatusKind;
+    kind: SidebarTopStatusKind;
     preparing: boolean;
     goal: boolean;
     rank: number;
@@ -125,12 +128,19 @@ function threadGroupOutlines(
   toggled: ReadonlySet<string>,
   activeKey: string | null,
   doneThreads: readonly Thread[],
+  loadedThreads: readonly Thread[],
 ) {
   const outlines = new Map<string, ThreadGroupOutline>();
   const groupOutlines = new Map<string, ThreadGroupOutline>();
   const groupOutlinesByGroup = new Map<string, ThreadGroupOutline>();
   const collapsed = new Set<string>();
   const doneGroups = threadGroups(doneThreads);
+  // A group's icon lives on its members; the first that has one shows in every section.
+  const groupIcons = new Map<string, NonNullable<ThreadGroup["icon"]>>();
+  for (const thread of loadedThreads) {
+    if (thread.group?.icon && !groupIcons.has(thread.group.id))
+      groupIcons.set(thread.group.id, thread.group.icon);
+  }
   for (const [section, threads] of sections) {
     for (const [groupId, members] of threadGroups(threads)) {
       const { heading } = resolveThreadGroupHeading({
@@ -140,8 +150,10 @@ function threadGroupOutlines(
         selectedThreadKey: activeKey,
         loadedGroups: doneGroups,
       });
+      const icon = groupIcons.get(groupId);
       const outline: ThreadGroupOutline = {
         ...heading,
+        group: icon ? { ...heading.group, icon } : heading.group,
         id: threadGroupRowId(section, groupId),
         members,
       };
@@ -167,6 +179,8 @@ export function useThreadGroupOutlines(input: {
   readonly routeKey: string | null;
   /** Every loaded done thread, to tell a group the Done shelf shows in part. */
   readonly doneThreads: readonly Thread[];
+  /** Every loaded thread, so a heading finds its group's icon in a closed section. */
+  readonly loadedThreads: readonly Thread[];
 }) {
   const { routeKey } = input;
   const [stored, setStored] = useLocalStorage(
@@ -178,7 +192,13 @@ export function useThreadGroupOutlines(input: {
     setStored((ids) => toggleThreadGroupCollapse(ids, section, groupId));
   };
   return {
-    ...threadGroupOutlines(input.sections, new Set(stored), routeKey, input.doneThreads),
+    ...threadGroupOutlines(
+      input.sections,
+      new Set(stored),
+      routeKey,
+      input.doneThreads,
+      input.loadedThreads,
+    ),
     toggleGroup,
   };
 }
@@ -204,6 +224,7 @@ export function SidebarThreadGroup(props: {
   /** Read when the menu opens: the projects and machines a new thread in the group can start in. */
   newThreadDestinations: () => readonly ThreadGroupDestination[];
   onNewThread: (projectRef: ScopedProjectRef) => void;
+  tint: ProjectIconColor | undefined;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -257,6 +278,12 @@ export function SidebarThreadGroup(props: {
       // The gap above is padding: the drag preview sums row heights and ignores margins.
       className={cn(
         "group/thread-group relative flex h-9 shrink-0 list-none items-center pt-1",
+        props.tint &&
+          cn(
+            "isolate before:absolute before:inset-x-0 before:top-1 before:bottom-0 before:-z-10 before:rounded-t-md",
+            collapsed && "before:rounded-b-md",
+            projectIconTintClassName(props.tint),
+          ),
         dragging && "z-20 rounded-md bg-sidebar shadow-lg",
       )}
       style={{
@@ -300,6 +327,7 @@ export function SidebarThreadGroup(props: {
         <ChevronDownIcon
           className={cn("size-3 shrink-0 text-icon-muted", collapsed && "-rotate-90")}
         />
+        {group.icon ? <ThreadGroupIcon icon={group.icon} className="size-4 shrink-0" /> : null}
         <span dir={textDirection(group.name)} className="min-w-0 flex-1 truncate">
           {group.name}
         </span>
@@ -313,15 +341,7 @@ export function SidebarThreadGroup(props: {
           <span className="flex shrink-0 items-center gap-0.5 text-xs font-normal text-secondary-label tabular-nums">
             <PullRequestGlyph.pullRequest aria-hidden className="size-3" />
             <span aria-hidden>{pullRequestLabel}</span>
-            <span className="sr-only">
-              {gt`${plural(
-                { count: pullRequestCount },
-                {
-                  one: part`${{ shown: pullRequestLabel }} thread with a pull request`,
-                  other: part`${{ shown: pullRequestLabel }} threads with a pull request`,
-                },
-              )}`}
-            </span>
+            <span className="sr-only">{gt`Pull requests: ${{ count: pullRequestLabel }}`}</span>
           </span>
         ) : null}
         <span
@@ -481,7 +501,7 @@ export function SidebarThreadGroup(props: {
           <MenuSeparator />
           <MenuItem disabled={!props.canEdit} onClick={() => props.onEdit("rename")}>
             <PencilIcon />
-            <T>Rename group</T>
+            <T>Edit group</T>
           </MenuItem>
           <MenuItem disabled={!props.canEdit} onClick={() => props.onEdit("dissolve")}>
             <UnlinkIcon />

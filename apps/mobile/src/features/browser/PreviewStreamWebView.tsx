@@ -44,8 +44,7 @@ import {
   previewStreamMessage,
   type PreviewStreamConfiguration,
 } from "./preview-stream-document";
-import { msg, useGT, useMessages } from "gt-react-native";
-import { m } from "../../i18n/messages";
+import { msg, useGT, useMessages, type M } from "gt-react-native";
 
 export interface PreviewStreamRef {
   readonly command: (input: PreviewStreamInput) => void;
@@ -114,6 +113,7 @@ function offerDownload(
     readonly threadId: string;
     readonly tabId: string;
   },
+  m: M,
 ) {
   Dialog.alert(m(msg`Downloaded ${{ fileName: download.fileName }}`), undefined, [
     { text: m(msg("Not now")), style: "cancel" },
@@ -323,8 +323,10 @@ function PreviewStreamDocumentView({
         () => setFileChooser((current) => (current === chooser ? null : current)),
         (cause: unknown) =>
           Dialog.alert(
-            m(msg("Could not send the files to the page")),
-            cause instanceof Error ? (errorDisplayMessage(cause, m) ?? cause.message) : undefined,
+            messages(msg("Could not send the files to the page")),
+            cause instanceof Error
+              ? (errorDisplayMessage(cause, messages) ?? cause.message)
+              : undefined,
           ),
       )
       .finally(() => setUploadingChooser((current) => (current === chooser ? null : current)));
@@ -341,7 +343,7 @@ function PreviewStreamDocumentView({
       (text) => {
         if (text) command({ type: "text", text });
       },
-      () => Dialog.alert(m(msg("Could not read the clipboard"))),
+      () => Dialog.alert(messages(msg("Could not read the clipboard"))),
     );
   const fail = (message: string) => {
     if (!active.current || failed.current) return;
@@ -356,7 +358,7 @@ function PreviewStreamDocumentView({
     setStatus("error");
   };
   const bootstrapTimedOut = useEffectEvent(() =>
-    fail(m(msg("Browser viewer could not start. Reconnect to try again."))),
+    fail(messages(msg("Browser viewer could not start. Reconnect to try again."))),
   );
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- fails the WebView stream if its page has not reported started within 15 seconds
   useEffect(() => {
@@ -391,7 +393,7 @@ function PreviewStreamDocumentView({
   useEffect(() => () => controlChanged(null), []);
   const processTerminated = () => {
     if (!active.current || failed.current) return;
-    if (!onRecoverProcess()) fail(m(msg("Browser viewer stopped. Reconnect to try again.")));
+    if (!onRecoverProcess()) fail(messages(msg("Browser viewer stopped. Reconnect to try again.")));
   };
   return (
     <View className="flex-1" style={{ backgroundColor: background }}>
@@ -426,8 +428,12 @@ function PreviewStreamDocumentView({
           allowsInlineMediaPlayback
           mediaPlaybackRequiresUserAction={false}
           style={{ flex: 1, backgroundColor: background }}
-          onError={() => fail(m(msg("Browser viewer could not load. Reconnect to try again.")))}
-          onHttpError={() => fail(m(msg("Browser viewer could not load. Reconnect to try again.")))}
+          onError={() =>
+            fail(messages(msg("Browser viewer could not load. Reconnect to try again.")))
+          }
+          onHttpError={() =>
+            fail(messages(msg("Browser viewer could not load. Reconnect to try again.")))
+          }
           onContentProcessDidTerminate={processTerminated}
           onRenderProcessGone={processTerminated}
           onShouldStartLoadWithRequest={(request) =>
@@ -451,18 +457,20 @@ function PreviewStreamDocumentView({
               case "unauthorized":
                 if (!onUnauthorized()) {
                   fail(
-                    m(msg("This session can't open the browser stream. Reconnect to try again.")),
+                    messages(
+                      msg("This session can't open the browser stream. Reconnect to try again."),
+                    ),
                   );
                 }
                 return;
               case "gone":
                 setGone(true);
-                fail(m(msg("This tab was closed.")));
+                fail(messages(msg("This tab was closed.")));
                 onGone?.();
                 return;
               case "hostSetup":
                 setHostSetup({ need: message.need, command: message.command });
-                fail(previewStreamHostSetupMessage(message, m));
+                fail(previewStreamHostSetupMessage(message, messages));
                 return;
               case "viewport":
                 onViewport?.(message);
@@ -474,7 +482,7 @@ function PreviewStreamDocumentView({
                 void Clipboard.setStringAsync(message.text).catch(() => undefined);
                 return;
               case "download":
-                offerDownload(message, { environmentId, threadId, tabId });
+                offerDownload(message, { environmentId, threadId, tabId }, messages);
                 return;
               case "fileChooser":
                 setFileChooser(message.chooser);
@@ -485,7 +493,7 @@ function PreviewStreamDocumentView({
               case "status":
                 if (message.status !== "connecting") setStarted(true);
                 if (message.status === "error") {
-                  fail(message.detail ?? m(msg("Browser stream failed.")));
+                  fail(message.detail ?? messages(msg("Browser stream failed.")));
                   return;
                 }
                 setStatus(message.status);

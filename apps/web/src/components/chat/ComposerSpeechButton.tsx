@@ -1,6 +1,6 @@
 import type { VoiceInputState } from "@supaterm/client-runtime/voice-input";
 import { speechModelDownloadPercent } from "@supaterm/shared/speech";
-import { msg, T, useGT, useMessages } from "gt-react";
+import { msg, T, useGT, useMessages, mSource } from "gt-react";
 import { CircleAlertIcon, MicIcon, SquareIcon, XIcon } from "@supaterm/icons";
 import { useNavigate } from "@tanstack/react-router";
 import {
@@ -13,7 +13,7 @@ import {
 } from "react";
 
 import { isElectron } from "~/env";
-import { m, type MessageResolver } from "~/i18n/messages";
+import { type MessageResolver } from "~/i18n/messages";
 import { cn } from "~/lib/utils";
 import { formatVoiceDuration } from "~/speech/formatVoiceDuration";
 import type { SpeechActivity } from "~/speech/useEnvironmentSpeechInput";
@@ -40,7 +40,7 @@ const VOICE_BAR_INDEXES = Array.from({ length: VOICE_LEVEL_HISTORY }, (_, index)
 export function resolveSpeechPresentation(
   state: VoiceInputState,
   progress: DownloadProgress,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): { status: string | null; active: boolean } {
   switch (state.phase) {
     case "idle":
@@ -406,7 +406,7 @@ export function ComposerVoiceSession(props: {
 export function composerVoiceBannerItem(
   state: VoiceInputState,
   actions: { readonly onRetry: () => void; readonly onDismiss: () => void },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ComposerBannerStackItem | null {
   if (state.phase !== "error") return null;
   return {

@@ -17,9 +17,9 @@ import { Input } from "../ui/input";
 import { QRCodeSvg } from "../ui/qr-code";
 import { StandalonePage, StandalonePageHeader } from "../ui/standalone-page";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { msg, T, useGT, Var, useMessages } from "gt-react";
-import { m } from "../../i18n/messages";
+import { msg, mSource, T, useGT, Var, useMessages, type M } from "gt-react";
 import { type MessageResolver } from "~/i18n/messages";
+import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
 
 export function PairingPendingSurface() {
   const gt = useGT();
@@ -57,7 +57,7 @@ export function PairingRouteSurface({
 
     const submitError = await submitServerAuthCredential(nextCredential, pairingUrl).then(
       () => null,
-      (error) => errorMessageFromUnknown(error),
+      (error) => errorMessageFromUnknown(error, messages),
     );
 
     setIsSubmitting(false);
@@ -148,6 +148,7 @@ export function PairingRouteSurface({
 
 export function HostedPairingRouteSurface() {
   const gt = useGT();
+  const m = useMessages();
   const connectPairingEnvironment = useAtomCommand(connectPairing, {
     reportFailure: false,
   });
@@ -225,7 +226,7 @@ export function HostedPairingRouteSurface() {
     setStatus("error");
     setCanRetry(true);
     setMessage(
-      gt`${{ error: errorMessageFromUnknown(squashAtomCommandFailure(result)) }} If the backend accepted this one-time token, request a new pairing link before retrying.`,
+      gt`${{ error: errorMessageFromUnknown(squashAtomCommandFailure(result), m) }} If the backend accepted this one-time token, request a new pairing link before retrying.`,
     );
   };
 
@@ -324,10 +325,9 @@ export function HostedPairingRouteSurface() {
   );
 }
 
-function errorMessageFromUnknown(error: unknown): string {
-  if (error instanceof Error && error.message.trim().length > 0) {
-    return error.message;
-  }
+function errorMessageFromUnknown(error: unknown, m: M): string {
+  const detail = errorDisplayMessage(error, m);
+  if (detail !== null) return detail;
 
   if (typeof error === "string" && error.trim().length > 0) {
     return error;
@@ -338,7 +338,7 @@ function errorMessageFromUnknown(error: unknown): string {
 
 function describeAuthGate(
   bootstrapMethods: ReadonlyArray<string>,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   if (bootstrapMethods.includes("desktop-bootstrap")) {
     return resolve(
@@ -351,7 +351,7 @@ function describeAuthGate(
 
 function describeSupportedMethods(
   bootstrapMethods: ReadonlyArray<string>,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   if (
     bootstrapMethods.includes("desktop-bootstrap") &&

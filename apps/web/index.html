@@ -537,7 +537,7 @@
       }
 
       @media (prefers-reduced-motion: no-preference) {
-        #boot-shell-card:has(#boot-shell-progress:not(:empty), #boot-cleanup:not([hidden]))
+        #boot-shell-card:has(#boot-shell-progress:not([hidden]), #boot-cleanup:not([hidden]))
           #boot-bolt {
           position: absolute;
           inset: 0;
@@ -566,11 +566,56 @@
 
       #boot-shell-progress {
         position: absolute;
-        top: 100%;
-        width: min(360px, 80vw);
+        top: calc(100% + 8px);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+        width: min(280px, 80vw);
         text-align: center;
         font: 13px system-ui;
-        opacity: 0.7;
+      }
+
+      #boot-shell-progress[hidden] {
+        display: none;
+      }
+
+      #boot-shell-progress-title {
+        margin: 0;
+        font-weight: 500;
+      }
+
+      #boot-shell-progress-track {
+        position: relative;
+        width: 100%;
+        height: 4px;
+        overflow: hidden;
+        border-radius: 999px;
+        background: color-mix(in srgb, currentColor 12%, transparent);
+      }
+
+      #boot-shell-progress-track > div {
+        position: absolute;
+        inset: 0 auto 0 0;
+        border-radius: inherit;
+        background: currentColor;
+        transition: width 400ms ease-out;
+      }
+
+      #boot-shell-progress-step {
+        opacity: 0.3;
+      }
+
+      #boot-shell-progress-meta,
+      #boot-shell-progress-hint {
+        margin: 0;
+        opacity: 0.6;
+        font-variant-numeric: tabular-nums;
+      }
+
+      #boot-shell-progress-hint {
+        font-size: 12px;
+        line-height: 1.4;
       }
 
       /* App CSS locks body and #root scrolling once main loads, so the error screen scrolls itself. */
@@ -876,7 +921,20 @@
             <img src="/apple-touch-icon.png" alt="Supaterm" width="64" height="64" />
             <span id="boot-bolt"></span>
           </div>
-          <p id="boot-shell-progress" role="status" aria-live="polite"></p>
+          <div id="boot-shell-progress" hidden>
+            <p id="boot-shell-progress-title">Finishing update</p>
+            <div id="boot-shell-progress-track" aria-hidden="true">
+              <div id="boot-shell-progress-step"></div>
+              <div id="boot-shell-progress-done"></div>
+            </div>
+            <p id="boot-shell-progress-meta">
+              <span id="boot-shell-progress-count" role="status"></span
+              ><span id="boot-shell-progress-elapsed" aria-hidden="true"></span>
+            </p>
+            <p id="boot-shell-progress-hint" hidden>
+              This step can take a while with a lot of chat history. Supaterm opens when it's done.
+            </p>
+          </div>
           <div id="boot-cleanup" hidden>
             <strong></strong>
             <p></p>
@@ -891,47 +949,76 @@
       </div>
     </div>
     <script>
-      const migrationLabel = document.getElementById("boot-shell-progress");
+      const migrationPanel = document.getElementById("boot-shell-progress");
       const readMigrationProgress = window.desktopBridge?.getDatabaseMigrationProgress;
       const cleanup = document.getElementById("boot-cleanup");
       let lastStage;
-      if (readMigrationProgress && migrationLabel) {
-        const updateMigrationProgress = async () => {
-          if (!migrationLabel.isConnected) return;
-          try {
-            const progress = await readMigrationProgress();
-            cleanup.hidden = !progress?.cleanup;
-            if (progress?.cleanup) {
-              const { current, total, reclaimStartedAt, cleanup: copy } = progress;
-              if (lastStage !== current) {
-                migrationLabel.textContent = "";
-                cleanup.querySelector("strong").textContent = copy.title;
-                cleanup.querySelector("p").textContent = copy.description;
-                document.getElementById("boot-cleanup-stage").textContent = copy.stage;
-                document.getElementById("boot-cleanup-counter").textContent = copy.counter;
-                document.getElementById("boot-cleanup-bar").replaceChildren(
-                  ...Array.from({ length: total }, (_, index) => {
-                    const segment = document.createElement("span");
-                    segment.className =
-                      index + 1 < current ? "complete" : index + 1 === current ? "active" : "";
-                    return segment;
-                  }),
-                );
-                lastStage = current;
-              }
-              const seconds = Math.max(0, Math.floor((Date.now() - reclaimStartedAt) / 1000));
-              const elapsed = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-              document.getElementById("boot-cleanup-time").textContent =
-                `${elapsed} · ${copy.hint}`;
-            } else {
-              migrationLabel.textContent = progress
-                ? `Upgrading database (${progress.current} of ${progress.total})`
-                : "";
-            }
-          } catch {
-            migrationLabel.textContent = "";
+      if (readMigrationProgress && migrationPanel) {
+        const byId = (id) => document.getElementById(`boot-shell-progress-${id}`);
+        const [done, step, count, elapsedLabel, hint] = [
+          "done",
+          "step",
+          "count",
+          "elapsed",
+          "hint",
+        ].map(byId);
+        // The step clock shows a long migration is still working, not stuck.
+        let stepKey = "";
+        let stepStartedAt = 0;
+        const formatElapsed = (ms) => {
+          const seconds = Math.floor(ms / 1000);
+          return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+        };
+        const renderCleanup = (progress) => {
+          const { current, total, reclaimStartedAt, cleanup: copy } = progress;
+          if (lastStage !== current) {
+            cleanup.querySelector("strong").textContent = copy.title;
+            cleanup.querySelector("p").textContent = copy.description;
+            document.getElementById("boot-cleanup-stage").textContent = copy.stage;
+            document.getElementById("boot-cleanup-counter").textContent = copy.counter;
+            document.getElementById("boot-cleanup-bar").replaceChildren(
+              ...Array.from({ length: total }, (_, index) => {
+                const segment = document.createElement("span");
+                segment.className =
+                  index + 1 < current ? "complete" : index + 1 === current ? "active" : "";
+                return segment;
+              }),
+            );
+            lastStage = current;
           }
-          if (migrationLabel.isConnected) setTimeout(updateMigrationProgress, 1000);
+          document.getElementById("boot-cleanup-time").textContent =
+            `${formatElapsed(Math.max(0, Date.now() - reclaimStartedAt))} · ${copy.hint}`;
+        };
+        const render = (progress) => {
+          cleanup.hidden = !progress?.cleanup;
+          migrationPanel.hidden = !progress || Boolean(progress.cleanup);
+          if (!progress) return;
+          if (progress.cleanup) {
+            renderCleanup(progress);
+            return;
+          }
+          const key = `${progress.current}/${progress.total}`;
+          if (key !== stepKey) {
+            stepKey = key;
+            stepStartedAt = Date.now();
+          }
+          const elapsed = Date.now() - stepStartedAt;
+          done.style.width = `${((progress.current - 1) / progress.total) * 100}%`;
+          step.style.width = `${(progress.current / progress.total) * 100}%`;
+          // Only the step count is live; announcing the clock would interrupt every second.
+          const countText = `Step ${progress.current} of ${progress.total}`;
+          if (count.textContent !== countText) count.textContent = countText;
+          elapsedLabel.textContent = elapsed >= 3000 ? ` · ${formatElapsed(elapsed)}` : "";
+          hint.hidden = !progress.long && elapsed < 15000;
+        };
+        const updateMigrationProgress = async () => {
+          if (!migrationPanel.isConnected) return;
+          try {
+            render(await readMigrationProgress());
+          } catch {
+            render(null);
+          }
+          if (migrationPanel.isConnected) setTimeout(updateMigrationProgress, 1000);
         };
         void updateMigrationProgress();
       }

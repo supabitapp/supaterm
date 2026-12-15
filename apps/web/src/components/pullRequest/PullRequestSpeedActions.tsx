@@ -17,7 +17,6 @@ import {
 } from "./usePullRequestActions";
 import { msg, useGT, useMessages, select } from "gt-react";
 import { changeRequestTermKind } from "./changeRequestTerm";
-import { m } from "~/i18n/messages";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 type PullRequestSpeedActionEntry = Pick<
@@ -73,7 +72,7 @@ export function PullRequestSpeedActions<Entry extends PullRequestSpeedActionEntr
         (method) => detail.mergeCapabilities[method],
       );
       if (allowed.length === 0)
-        throw new Error(m(msg("No merge method is available for this repository.")));
+        throw new Error(resolve(msg("No merge method is available for this repository.")));
       return resolvePullRequestMergeMethod(
         allowed,
         null,

@@ -37,7 +37,6 @@ import {
   updateComposerDraftSettings,
 } from "./use-composer-drafts";
 import { msg } from "gt-react-native";
-import { m } from "../i18n/messages";
 
 export interface QueuedRunEdit {
   readonly modelSelection?: ModelSelection;
@@ -150,8 +149,8 @@ function exitQueuedRunEdit(threadKey: string, edit: QueuedRunEdit): void {
   setThreadComposerError(
     threadKey,
     recovery === "kept"
-      ? m(msg("That message already started. Your edit is back in the composer."))
-      : m(msg("That message already started, so the edit was discarded.")),
+      ? msg("That message already started. Your edit is back in the composer.")
+      : msg("That message already started, so the edit was discarded."),
   );
 }
 

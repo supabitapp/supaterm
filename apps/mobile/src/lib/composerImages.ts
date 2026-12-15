@@ -33,8 +33,7 @@ import {
 import { beginForegroundHandoff } from "./foreground-handoff";
 import { uuidv4 } from "./uuid";
 import { writeFileAtomically } from "./atomic-file";
-import { msg } from "gt-react-native";
-import { m } from "../i18n/messages";
+import { msg, getMessages, mSource, type M } from "gt-react-native";
 
 export interface DraftComposerImageAttachment extends Omit<UploadChatImageAttachment, "dataUrl"> {
   readonly id: string;
@@ -64,6 +63,7 @@ export async function createPastedTextComposerAttachment(input: {
   readonly name: string;
   readonly maxBytes: number;
 }): Promise<DraftComposerFileAttachment> {
+  const m = await getMessages();
   const bytes = new TextEncoder().encode(input.text).byteLength;
   if (bytes <= 0) {
     throw new Error(m(msg("Clipboard is empty.")));
@@ -154,6 +154,7 @@ export async function persistComposerAttachmentFile(
   name: string,
   maxBytes?: number,
 ): Promise<string> {
+  const m = await getMessages();
   const { Directory, File, FileMode, Paths } = await loadExpoFileSystem();
   const directory = new Directory(Paths.document, COMPOSER_ATTACHMENT_DIRECTORY);
   directory.create({ idempotent: true, intermediates: true });
@@ -238,6 +239,7 @@ export async function persistComposerAttachmentFile(
 
 export function skippedDuplicateAttachmentsMessage(
   duplicates: ReadonlyArray<DraftComposerAttachment>,
+  m: M = mSource,
 ): string | null {
   if (duplicates.length === 0) return null;
   return duplicates.length === 1
@@ -255,6 +257,7 @@ async function ownedComposerImageAttachment(input: {
   readonly mimeType: string;
   readonly contentDigest?: string;
 }): Promise<DraftComposerImageAttachment> {
+  const m = await getMessages();
   try {
     const { File } = await loadExpoFileSystem();
     const sizeBytes = new File(input.fileUri).size;
@@ -302,6 +305,7 @@ export async function createComposerFileAttachment(input: {
   readonly sizeBytes: number | null;
   readonly maxBytes: number;
 }): Promise<DraftComposerFileAttachment> {
+  const m = await getMessages();
   if (input.sizeBytes !== null && input.sizeBytes > input.maxBytes) {
     throw new Error(fileAttachmentTooLargeMessage(input.name, input.maxBytes, m));
   }
@@ -359,6 +363,7 @@ export async function pickComposerFiles(input: {
   readonly files: ReadonlyArray<DraftComposerAttachment>;
   readonly error: string | null;
 }> {
+  const m = await getMessages();
   const remainingSlots = PROVIDER_SEND_TURN_MAX_ATTACHMENTS - input.existingCount;
   if (remainingSlots <= 0) {
     return {
@@ -465,7 +470,9 @@ async function loadImagePicker() {
   try {
     return await import("expo-image-picker");
   } catch (error) {
-    throw new Error(m(msg("The photo library is unavailable right now.")), { cause: error });
+    throw new Error((await getMessages())(msg("The photo library is unavailable right now.")), {
+      cause: error,
+    });
   }
 }
 
@@ -508,6 +515,7 @@ export async function pickComposerMedia(input: {
   readonly attachments: ReadonlyArray<DraftComposerAttachment>;
   readonly error: string | null;
 }> {
+  const m = await getMessages();
   const remainingSlots = PROVIDER_SEND_TURN_MAX_ATTACHMENTS - input.existingCount;
   if (remainingSlots <= 0) {
     return {
@@ -573,6 +581,7 @@ async function prepareComposerMedia(
   maxVideoBytes: number | undefined,
   resizeImages: boolean | undefined,
 ) {
+  const m = await getMessages();
   const attachments: DraftComposerAttachment[] = [];
   let error: string | null = null;
 
@@ -731,6 +740,7 @@ export async function convertPastedImagesToAttachments(input: {
   readonly attachments: ReadonlyArray<DraftComposerImageAttachment>;
   readonly error: string | null;
 }> {
+  const m = await getMessages();
   const { File } = await loadExpoFileSystem();
   const remainingSlots =
     input.existingCount === undefined

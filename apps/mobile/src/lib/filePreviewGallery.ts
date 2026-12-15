@@ -1,8 +1,7 @@
 import type { EnvironmentId } from "@supaterm/contracts";
 import { safeDecodeURIComponent } from "@supaterm/shared/markdownLinks";
 import type { FilePreviewItem, FilePreviewSource } from "../components/ui/FilePreviewModal.types";
-import { msg } from "gt-react-native";
-import { m } from "../i18n/messages";
+import { msg, type M } from "gt-react-native";
 
 export function remoteAttachmentImageSource(
   environmentId: EnvironmentId,
@@ -57,7 +56,7 @@ export function filePreviewGallery(source: FilePreviewSource, group: readonly Fi
   return items;
 }
 
-export function filePreviewName(source: FilePreviewItem): string {
+export function filePreviewName(source: FilePreviewItem, m: M): string {
   const uriName =
     "uri" in source
       ? safeDecodeURIComponent(source.uri.split(/[?#]/)[0]?.split("/").pop() ?? "")

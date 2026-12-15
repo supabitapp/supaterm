@@ -43,6 +43,8 @@ On the host itself, run `supaterm update <version>`, then `supaterm service rest
 
 Open **Settings → Providers** and click **Update now** on individual providers or **Update all** across connected environments. Running chats keep using their current CLI until they end; new sessions and model catalogs refresh automatically. Enable **Provider update checks** in **Settings → Maintenance** to fetch model catalog updates.
 
+Turn on **Automatically update provider CLIs** in **Settings → Providers → Advanced** to install compatible updates per environment when no agent is working or waiting for your approval. A new release is installed once it has been out for a day, and a failed update is retried once a day later (requires provider update checks).
+
 ## Mobile updates
 
 - Update connected environments and providers from **Settings → Environments** on mobile; **Check for updates** finds the latest release on that environment's channel.

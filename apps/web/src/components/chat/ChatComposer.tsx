@@ -382,7 +382,6 @@ import {
 import type { ReviewCommentContext } from "../../reviewCommentContext";
 import { isQueuedFileAttachment, isQueuedImageAttachment } from "./queuedMessageEdit";
 import { useGT, msg, useMessages, plural, part } from "gt-react";
-import { m as resolveMessage } from "../../i18n/messages";
 
 /** Reads and disarms a paste-as-text deadline: the shortcut applies to one paste only. */
 function consumePasteAsTextShortcut(deadline: { current: number }): boolean {
@@ -2758,6 +2757,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     }
     let sending: Promise<void> | null = null;
     const submission = submitComposerDraft({
+      resolve: m,
       prompt: promptRef.current,
       submissionTarget,
       event,
@@ -3383,7 +3383,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const voiceBannerItem = composerVoiceBannerItem(
     speechInput.state,
     { onRetry: () => void speechInput.start(), onDismiss: speechInput.cancel },
-    resolveMessage,
+    m,
   );
   const bannerStackItems = voiceBannerItem ? [voiceBannerItem, ...bannerItems] : bannerItems;
 
@@ -3834,7 +3834,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       event.stopPropagation();
       setThreadError(
         activeThreadId,
-        resolveMessage(msg("The pasted image has not finished copying. Paste again in a moment.")),
+        m(msg("The pasted image has not finished copying. Paste again in a moment.")),
       );
       return;
     }
@@ -4232,17 +4232,20 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       ) {
         return;
       }
-      const change = getComposerReasoningStep({
-        provider: selectedProvider,
-        instanceId: selectedInstanceId,
-        model: selectedModel,
-        models: selectedProviderModels,
-        modelOptions: composerModelOptions?.[selectedInstanceId],
-        reportedModelSelection,
-        prompt: promptRef.current,
-        cursor: readComposerSnapshotStable().expandedCursor,
-        direction,
-      });
+      const change = getComposerReasoningStep(
+        {
+          provider: selectedProvider,
+          instanceId: selectedInstanceId,
+          model: selectedModel,
+          models: selectedProviderModels,
+          modelOptions: composerModelOptions?.[selectedInstanceId],
+          reportedModelSelection,
+          prompt: promptRef.current,
+          cursor: readComposerSnapshotStable().expandedCursor,
+          direction,
+        },
+        m,
+      );
       if (!change) return;
       useComposerDraftStore
         .getState()
@@ -4346,10 +4349,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       if (activePendingProgress) {
         toastManager.add({
           type: "info",
-          title: resolveMessage(msg("Terminal output can't be added to a question answer.")),
-          description: resolveMessage(
-            msg("Answer or dismiss the question first, then add it to chat."),
-          ),
+          title: m(msg("Terminal output can't be added to a question answer.")),
+          description: m(msg("Answer or dismiss the question first, then add it to chat.")),
         });
         return;
       }
@@ -4418,11 +4419,14 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     }),
     setMultipleModelSelections,
     validateProviderInput: (providerInput: string) => {
-      const validationMessage = getComposerSubmissionValidationMessage({
-        prompt: promptRef.current,
-        providerInput,
-        submissionTarget: "provider-turn",
-      });
+      const validationMessage = getComposerSubmissionValidationMessage(
+        {
+          prompt: promptRef.current,
+          providerInput,
+          submissionTarget: "provider-turn",
+        },
+        m,
+      );
       providerInputRejectedRef.current = validationMessage !== null;
       setProviderInputSubmissionError(validationMessage);
       return validationMessage === null;

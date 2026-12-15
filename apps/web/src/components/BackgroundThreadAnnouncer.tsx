@@ -18,6 +18,7 @@ import {
   resolveBackgroundThreadRequest,
   resolveBackgroundThreadRunStatus,
 } from "./backgroundThreadAnnouncement";
+import type { MessageResolver } from "../i18n/messages";
 
 const backgroundThreadLiveRegion = createLiveRegion();
 const attachBackgroundThreadRegion = backgroundThreadLiveRegion.attach;
@@ -26,6 +27,7 @@ const attachBackgroundThreadRegion = backgroundThreadLiveRegion.attach;
 export function startBackgroundThreadAnnouncements(
   registry: AtomRegistry.AtomRegistry,
   router: AnyRouter,
+  m: MessageResolver,
 ): () => void {
   let memory: BackgroundThreadMemory = new Map();
   let openThreadKeys = readShownThreadKeys(router);
@@ -49,7 +51,7 @@ export function startBackgroundThreadAnnouncements(
         snoozed: effectiveSnoozed(thread, { now }),
       });
     }
-    const next = nextBackgroundThreadAnnouncement(memory, snapshots, openThreadKeys);
+    const next = nextBackgroundThreadAnnouncement(memory, snapshots, openThreadKeys, m);
     memory = next.memory;
     if (next.announcement !== null) backgroundThreadLiveRegion.announce(next.announcement);
   };

@@ -2,8 +2,8 @@ import type { PullRequestReviewPosition, PullRequestReviewThread } from "@supate
 import type { NativeReviewDiffRow } from "../diffs/nativeReviewDiffSurface";
 import type { NativeReviewDiffData } from "../review/nativeReviewDiffAdapter";
 import type { PendingReviewComment } from "./pullRequestReviewDrafts";
-import { msg, plural, part } from "gt-react-native";
-import { m, type MessageResolver } from "../../i18n/messages";
+import { msg, plural, part, mSource } from "gt-react-native";
+import { type MessageResolver } from "../../i18n/messages";
 
 export function reviewPosition(row: NativeReviewDiffRow): PullRequestReviewPosition | null {
   if (row.kind !== "line") return null;
@@ -22,7 +22,7 @@ export function reviewPosition(row: NativeReviewDiffRow): PullRequestReviewPosit
 }
 export function reviewPositionLabel(
   position: PullRequestReviewPosition,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ) {
   const oldSide =
     position.kind === "deleted" || (position.kind === "context" && position.side === "left");
@@ -39,7 +39,7 @@ export function annotatePullRequestDiff(
   threads: readonly PullRequestReviewThread[],
   drafts: readonly PendingReviewComment[],
   headSha: string | undefined,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): NativeReviewDiffData {
   if (threads.length === 0 && drafts.length === 0) return data;
   const anchors = new Map<string, NativeReviewDiffRow[]>();
@@ -119,7 +119,7 @@ export function annotatePullRequestDiff(
   return { ...data, rows: data.rows.flatMap((row) => [row, ...(anchors.get(row.id) ?? [])]) };
 }
 
-export function discussionCommentCountLabel(count: number, resolve: MessageResolver = m) {
+export function discussionCommentCountLabel(count: number, resolve: MessageResolver = mSource) {
   return resolve(
     msg`${plural({ count }, { one: part`${{ count }} comment`, other: part`${{ count }} comments` })}`,
   );

@@ -13,7 +13,7 @@ whether a turn runs. This page lists the decisions and evidence a new driver nee
   [shared ACP adapter](../../packages/provider-acp/src/server/adapter.ts), like Grok
   and Antigravity. Never add agent-id checks to the generic registry adapter.
 - **Other protocols** get a native adapter that implements
-  [`ProviderAdapterV2`](../../packages/provider-core/src/server/ProviderAdapter.ts), like Codex,
+  [`ProviderAdapter`](../../packages/provider-core/src/server/ProviderAdapter.ts), like Codex,
   Claude, Cursor, OpenCode, Pi, and Muse.
 
 Provider-specific behavior stays in the adapter and driver. Orchestration and clients read
@@ -57,7 +57,7 @@ orchestrator, adapter, and projections. See the [testing strategy](../orchestrat
   [`apps/server/scripts`](../../apps/server/scripts) (`record-*-replay-fixture.ts`). A new protocol
   usually needs its own recorder.
 - Cover the shared scenarios under
-  [`testkit/fixtures`](../../apps/server/src/orchestration-v2/testkit/fixtures) that the provider
+  [`testkit/fixtures`](../../apps/server/testkit/fixtures) that the provider
   supports: `simple`, `multi_turn`, `queued_turn`, `turn_interrupt`, `message_steering`,
   `provider_thread_resume`, and the `tool_call_*` approval cases. Add provider-specific fixtures
   for behavior the shared ones do not reach.
@@ -65,7 +65,7 @@ orchestrator, adapter, and projections. See the [testing strategy](../orchestrat
   that drives the adapter with hand-written frames is a guess about the protocol; live testing
   regularly finds what those guesses missed.
 - Drive new adapter tests through `@supaterm/provider-testing/adapterHarness`, and wire every
-  `ProviderAdapterV2` into `@supaterm/provider-testing/adapterContract` for shared lifecycle and
+  `ProviderAdapter` into `@supaterm/provider-testing/adapterContract` for shared lifecycle and
   fault conformance. ACP flavors reuse `@supaterm/provider-acp/testing` (`makeAcpContractDriver`,
   `AcpScript`) instead of copying runtime stubs or JSON-RPC frame builders.
 - A gated live test against the real binary is welcome, but it does not replace replays, because

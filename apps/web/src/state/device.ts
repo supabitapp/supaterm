@@ -24,8 +24,9 @@ import { connectionAtomRuntime } from "../connection/runtime";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { environmentAtomList } from "./environmentAtomList";
 import { environmentSession } from "./session";
-import { formatEnvironmentQueryError, useEnvironmentQuery } from "./query";
+import { useEnvironmentQuery } from "./query";
 import { useMessages } from "gt-react";
+import type * as Cause from "effect/Cause";
 
 export const deviceEnvironment = createDeviceEnvironmentAtoms(connectionAtomRuntime);
 
@@ -131,7 +132,7 @@ export interface DeviceDetailKey {
 export interface DeviceDetailView {
   /** Settings the host last confirmed, by a read or by an action's answer. */
   readonly detail: DeviceDetail | null;
-  readonly error: string | null;
+  readonly error: Cause.Cause<unknown> | null;
 }
 
 export const deviceDetailAtom = Atom.family((key: DeviceDetailKey) =>
@@ -158,7 +159,7 @@ export const deviceDetailReadAtom = Atom.family((key: DeviceDetailKey) =>
           onFailure: (cause) =>
             get.set(deviceDetailAtom(key), {
               detail: null,
-              error: formatEnvironmentQueryError(cause),
+              error: cause,
             }),
         }),
       ),

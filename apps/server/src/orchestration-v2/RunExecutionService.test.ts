@@ -21,8 +21,11 @@ import * as EffectWorker from "./EffectWorker.ts";
 import * as EventSink from "./EventSink.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
-import { type CapturedTurn, makeCapturingCodexAdapter } from "./testkit/CapturingCodexAdapter.ts";
-import * as ProviderReplayHarness from "./testkit/ProviderReplayHarness.ts";
+import {
+  type CapturedTurn,
+  makeCapturingCodexAdapter,
+} from "../../testkit/CapturingCodexAdapter.ts";
+import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
 
 const threadId = ThreadId.make("thread:run-execution");
 const modelSelection = { instanceId: ProviderInstanceId.make("codex"), model: "test" };
@@ -64,7 +67,7 @@ it.effect.each(["recovered", "superseded", "shutdown"] as const)(
     Effect.gen(function* () {
       const turns = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
       const adapter = makeCapturingCodexAdapter(turns, { modelSelection, response: "Done" });
-      const brokenStream: ProviderAdapter.ProviderAdapterV2["Service"] = {
+      const brokenStream: ProviderAdapter.ProviderAdapter["Service"] = {
         ...adapter,
         openSession: (input) =>
           adapter.openSession(input).pipe(

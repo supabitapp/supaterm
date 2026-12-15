@@ -7,7 +7,9 @@ import {
   type ScheduledTask,
   type ScheduledTaskSchedule,
   type ScheduledTaskThreadMode,
+  type ScheduledTaskSendMode,
   scheduledTaskThreadMode,
+  reportedScheduledRunStatus,
   type ModelSelection,
   type RuntimeMode,
   type ProviderInteractionMode,
@@ -15,13 +17,13 @@ import {
 } from "@supaterm/contracts";
 import { scheduleTimeZoneLabel } from "@supaterm/client-runtime/scheduled-task-time-zone";
 import type { TimestampFormat } from "@supaterm/contracts/settings";
-import { msg, plural, part } from "gt-react";
+import { mSource, msg, plural, part } from "gt-react";
 
 import {
   resolveProjectSettings,
   type LegacyProjectSettingsFields,
 } from "@supaterm/shared/projectSettings";
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 import type { ProviderInstanceEntry } from "../../providerInstances";
 import {
   formatDateTimeTimestamp,
@@ -114,7 +116,7 @@ export function scheduleLabel(
   timestampFormat: TimestampFormat,
   timeZone?: string,
   runAt?: string | null,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   const summary = scheduleSummary(schedule, timestampFormat, timeZone, runAt, resolve);
   return schedule.type === "fixed_time" && scheduleTimeZoneLabel(timeZone, runAt) === undefined
@@ -127,7 +129,7 @@ export function scheduleSummary(
   timestampFormat: TimestampFormat,
   timeZone?: string,
   runAt?: string | null,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   if (schedule.type === "once")
     return resolve(
@@ -166,9 +168,13 @@ export function scheduleSummary(
 }
 
 /** "in 5m" for upcoming instants, "5m ago" for past ones. */
-export function relativeLabel(value: string, now: number, resolve: MessageResolver = m): string {
+export function relativeLabel(
+  value: string,
+  now: number,
+  resolve: MessageResolver = mSource,
+): string {
   const diffMs = Date.parse(value) - now;
-  if (!(diffMs > 0)) return formatRelativeTimeLabel(value, now);
+  if (!(diffMs > 0)) return formatRelativeTimeLabel(value, now, resolve);
   const minutes = Math.ceil(diffMs / 60_000);
   if (minutes < 2) return resolve(msg("in under a minute"));
   if (minutes < 60) return resolve(msg`in ${{ minutes }}m`);
@@ -180,7 +186,7 @@ export function relativeLabel(value: string, now: number, resolve: MessageResolv
 export function nextRunLabel(
   task: Pick<ScheduledTask, "enabled" | "nextRunAt">,
   now: number,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   if (!task.enabled) return resolve(msg({ context: "automation status" })`Paused`);
   return task.nextRunAt
@@ -193,21 +199,23 @@ export function nextRunLabel(
  * may steer a turn already running), not when the agent finishes. Say "sent".
  */
 export function lastRunLabel(
-  task: Pick<ScheduledTask, "lastRunStatus" | "lastRunAt">,
+  task: Pick<ScheduledTask, "lastRunStatus" | "lastRunQueued" | "lastRunAt">,
   now: number,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string | null {
-  switch (task.lastRunStatus) {
+  switch (reportedScheduledRunStatus(task)) {
     case "never":
       return null;
     case "running":
       return resolve(msg("Sending…"));
+    case "queued":
+      return resolve(msg({ context: "scheduled task run status" })`Queued`);
     case "failed":
       return resolve(msg("Couldn't send"));
     case "succeeded":
       // Past-only: a run that finished after the last clock tick reads "just now".
       return task.lastRunAt
-        ? resolve(msg`Sent ${{ time: formatRelativeTimeLabel(task.lastRunAt, now) }}`)
+        ? resolve(msg`Sent ${{ time: formatRelativeTimeLabel(task.lastRunAt, now, resolve) }}`)
         : resolve(msg({ context: "automation run status" })`Sent`);
   }
 }
@@ -233,6 +241,7 @@ export interface DraftState {
   /** The thread the form opened with, so a save can tell a cleared destination from an unbound one. */
   readonly savedThreadId: string;
   readonly threadMode: ScheduledTaskThreadMode;
+  readonly sendMode: ScheduledTaskSendMode;
   readonly workspaceMode: WorkspaceMode;
   readonly baseRef: string;
   readonly startFromOrigin: boolean;
@@ -251,7 +260,7 @@ export function toDateTimeLocalValue(date: Date): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-export function scheduleDraftErrors(draft: DraftState, resolve: MessageResolver = m) {
+export function scheduleDraftErrors(draft: DraftState, resolve: MessageResolver = mSource) {
   if (draft.scheduleMode === "fixed" && !draft.timeOfDay)
     return [{ title: resolve(msg("Invalid run time")), description: resolve(msg("Pick a time.")) }];
   if (draft.scheduleMode !== "once") return [];
@@ -349,6 +358,7 @@ export function taskToDraft(task: ScheduledTask): DraftState {
     threadId: task.threadId ?? "",
     savedThreadId: task.threadId ?? "",
     threadMode: scheduledTaskThreadMode(task),
+    sendMode: task.sendMode,
     ...workspaceDraft(task.workspaceStrategy),
     modelSelection: task.modelSelection,
     runtimeMode: task.runtimeMode,

@@ -32,8 +32,7 @@ import { Button } from "../ui/button";
 import { Dialog, DialogPopup, DialogTitle } from "../ui/dialog";
 import { toastManager } from "../ui/toast";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
-import { msg, T, useGT, plural, part } from "gt-react";
-import { m } from "~/i18n/messages";
+import { msg, T, useGT, plural, part, useMessages } from "gt-react";
 
 /**
  * The threads an issue is linked to, and the control that links it to one more: the thread it is
@@ -50,6 +49,7 @@ export function IssueThreadLinks({
   issue: Pick<IssueDetail, "url" | "displayKey" | "title">;
   threadRef: ScopedThreadRef | null;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const thread = useQuietThreadShell(threadRef?.environmentId === environmentId ? threadRef : null);
   const canOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);

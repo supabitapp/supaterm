@@ -1,3 +1,4 @@
+import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
 import { Button } from "./ui/Button";
 import { settlePromise, squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
 import { AsyncResult } from "effect/reactivity";
@@ -19,7 +20,7 @@ import { AppText as Text } from "./ui/AppText";
 import { FilePreviewModal } from "./ui/FilePreviewModal";
 import { PresentationSource } from "./ui/NativePresentation";
 import { SheetOpenContext } from "./ui/SheetOpenContext";
-import { T, useGT } from "gt-react-native";
+import { T, useGT, useMessages } from "gt-react-native";
 
 export function ComposerContextAttachment(props: {
   record: Extract<
@@ -31,6 +32,7 @@ export function ComposerContextAttachment(props: {
   environmentId?: EnvironmentId;
   attachment?: DraftComposerAttachment;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const { record, attachment } = props;
   const shareSourceIdentifier = useId();
@@ -94,7 +96,7 @@ export function ComposerContextAttachment(props: {
       const cause = squashAtomCommandFailure(result);
       Dialog.alert(
         gt`Could not open attachment`,
-        cause instanceof Error ? cause.message : gt`Try again.`,
+        cause instanceof Error ? (errorDisplayMessage(cause, m) ?? cause.message) : gt`Try again.`,
       );
     }
   };

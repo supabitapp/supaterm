@@ -2,7 +2,7 @@ import { RegistryContext } from "@effect/atom-react";
 import { EnvironmentId } from "@supaterm/contracts";
 import { formatDuration } from "@supaterm/shared/orchestrationTimingCopy";
 import { AtomRegistry } from "effect/reactivity";
-import { getTranslationsSnapshot, GTProvider, msg, plural, part } from "gt-react";
+import { getMessages, getTranslationsSnapshot, GTProvider, msg, plural, part } from "gt-react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
@@ -15,9 +15,8 @@ import { useThreadUndoNotice } from "../hooks/showThreadUndoNotice";
 import { primaryServerKeybindingsAtom } from "../state/server";
 import { formatRelativeTimeLabel } from "../timestampFormat";
 import { formatWorkingDurationLabel } from "@supaterm/client-runtime/state/thread-timing";
-import { m } from "./messages";
 
-// A mounted German provider is what call-time `m()` resolves with, as in the app.
+// A mounted German provider sets the locale `getMessages()` resolves with, as in the app.
 function inGerman() {
   return render(<></>, { locale: "de" });
 }
@@ -25,6 +24,7 @@ function inGerman() {
 describe("German catalog", () => {
   it("renders copy that used to stay English", async () => {
     await using _locale = await inGerman();
+    const m = await getMessages();
     expect(m(msg`Worked for ${{ duration: formatDuration(5_100, m) }}`)).toBe("5.1 s gearbeitet");
     expect(m(msg("Balanced"))).toBe("Ausgewogen");
     expect(m(msg("Uncommitted"))).toBe("Lokal");
@@ -33,6 +33,7 @@ describe("German catalog", () => {
 
   it("ends the cleanup last-run line with one period after an abbreviated time", async () => {
     await using _locale = await inGerman();
+    const m = await getMessages();
     const when = formatRelativeTimeLabel(
       "2026-11-26T11:55:00Z",
       Date.parse("2026-11-26T12:00:00Z"),
@@ -52,6 +53,7 @@ describe("German catalog", () => {
 
   it("summarizes pull request checks", async () => {
     await using _locale = await inGerman();
+    const m = await getMessages();
     expect(
       summarizePullRequestChecks(
         [{ name: "ci", status: "success", description: null, url: null }],

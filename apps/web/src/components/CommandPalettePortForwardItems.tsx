@@ -30,7 +30,7 @@ import {
   type CommandPaletteSubmenuItem,
 } from "./CommandPalette.logic";
 import { toastManager } from "./ui/toast";
-import { useGT } from "gt-react";
+import { useGT, useMessages } from "gt-react";
 
 /** Prefix of this submenu's group values; the palette rebuilds them live while it is open. */
 export const PORT_FORWARD_GROUP_PREFIX = "port-forwards:";
@@ -50,6 +50,7 @@ export function useCommandPalettePortForwardItem(input: {
   } | null;
   readonly query: string;
 }): CommandPaletteSubmenuItem | null {
+  const m = useMessages();
   const gt = useGT();
   const forwards = usePortForwards();
   const { environments } = useEnvironments();
@@ -81,7 +82,7 @@ export function useCommandPalettePortForwardItem(input: {
     environmentId;
 
   const start = async (environmentId: EnvironmentId, remotePort: number) => {
-    const forward = await forwardPort(environmentId, remotePort);
+    const forward = await forwardPort(environmentId, remotePort, m);
     toastManager.add({
       type: "success",
       title: gt`Forwarded port ${{ port: remotePort }}`,

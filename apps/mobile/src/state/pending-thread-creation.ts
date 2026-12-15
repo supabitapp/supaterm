@@ -8,7 +8,8 @@ import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shel
 import { asLaunchingThread } from "@supaterm/client-runtime/state/thread-inbox";
 import { Atom } from "effect/reactivity";
 
-import { m, type MessageResolver } from "../i18n/messages";
+import { mSource } from "gt-react-native";
+import type { MessageResolver } from "../i18n/messages";
 import { deriveUnsentThreadTitle } from "../lib/projectThreadStartTurn";
 import { scopedThreadKey } from "../lib/scopedEntities";
 import { appAtomRegistry } from "./atom-registry";
@@ -51,7 +52,7 @@ export function withLaunchingThreads(
     readonly threads: ReadonlyArray<EnvironmentThreadShell>;
     readonly launches: ReadonlyArray<QueuedThreadMessage>;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ReadonlyArray<EnvironmentThreadShell> {
   if (input.launches.length === 0) return input.threads;
   const launchByKey = new Map<string, QueuedThreadMessage>();
@@ -77,7 +78,7 @@ export function withLaunchingThreads(
 /** Adapt the native queue format to the shared pending-thread presentation. */
 export function pendingThreadCreationShell(
   message: QueuedThreadMessage,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): EnvironmentThreadShell | null {
   const creation = message.creation;
   if (!creation || !message.modelSelection) return null;

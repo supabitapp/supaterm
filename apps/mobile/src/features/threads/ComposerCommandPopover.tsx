@@ -22,7 +22,7 @@ import { ENVIRONMENT_MACHINE_SYMBOLS } from "../../components/EnvironmentMachine
 import { GlassSurface } from "../../components/ui/GlassSurface";
 import { PierreEntryIcon } from "../../components/PierreEntryIcon";
 import { pullRequestStatus } from "../pull-requests/pullRequestStatus";
-import { msg, useMessages } from "gt-react-native";
+import { msg, useMessages, type M } from "gt-react-native";
 
 import type { MessageResolver } from "../../i18n/messages";
 export type ComposerCommandItem =
@@ -90,10 +90,10 @@ const SKILL_SOURCE_SYMBOL_BY_KIND: Record<ProviderSkillSourceKind, AppSymbolName
   other: "cube",
 };
 
-function itemIcon(item: ComposerCommandItem): AppSymbolName | null {
+function itemIcon(item: ComposerCommandItem, m: M): AppSymbolName | null {
   switch (item.type) {
     case "pull-request":
-      return pullRequestStatus(item.pullRequest).icon;
+      return pullRequestStatus(item.pullRequest, m).icon;
     case "slash-command":
     case "provider-slash-command":
       return "terminal";
@@ -162,7 +162,7 @@ const CommandRow = memo(function CommandRow(props: {
   readonly isCommandMenuSkill: boolean;
 }) {
   const messages = useMessages();
-  const iconName = itemIcon(props.item);
+  const iconName = itemIcon(props.item, messages);
 
   return (
     <Pressable

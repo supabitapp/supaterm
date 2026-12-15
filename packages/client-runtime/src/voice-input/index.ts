@@ -1,5 +1,6 @@
 export {
   VoiceInputController,
+  resolveVoiceInputState,
   MICROPHONE_PERMISSION_ERROR,
   voiceInputBlocksSubmission,
   voiceLevelDisplay,
@@ -8,6 +9,7 @@ export {
   type VoiceInputCue,
   type VoiceInputControllerDependencies,
   type VoiceInputErrorCode,
+  type VoiceInputFailure,
   type VoiceInputPhase,
   type VoiceInputState,
   type VoiceRecorder,

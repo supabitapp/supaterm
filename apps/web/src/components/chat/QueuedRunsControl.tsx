@@ -65,7 +65,6 @@ import { FoldedMessageHeader, useScheduledTaskTitle } from "./TimelineUserMessag
 import { buildExpandedImagePreview, type ExpandedImagePreview } from "./ExpandedImagePreview";
 import { useDiscardExits } from "./useDiscardExits";
 import { T, useGT, msg, useMessages, plural, part } from "gt-react";
-import { m } from "../../i18n/messages";
 
 export interface EditQueuedRunRequest {
   readonly runId: RunId;
@@ -206,11 +205,11 @@ export function QueuedRunsControl({
       const error = squashAtomCommandFailure(result);
       toastManager.add({
         type: "error",
-        title: m(msg("Could not send queued message")),
+        title: messages(msg("Could not send queued message")),
         description:
           error instanceof Error
-            ? (thrownErrorMessage(error, m) ?? error.message)
-            : m(msg("An error occurred.")),
+            ? (thrownErrorMessage(error, messages) ?? error.message)
+            : messages(msg("An error occurred.")),
       });
     }
   };
@@ -269,7 +268,8 @@ export function QueuedRunsControl({
       toastManager.add({
         type: "error",
         title:
-          errorDisplayMessage(squashAtomCommandFailure(result), m) ?? m(msg("An error occurred.")),
+          errorDisplayMessage(squashAtomCommandFailure(result), messages) ??
+          messages(msg("An error occurred.")),
       });
     }
   };

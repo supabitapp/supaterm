@@ -91,6 +91,25 @@ describe("selectSidePulseLedState", () => {
       "attention",
     ],
     [
+      "shows a sign-in the agent waits on as attention",
+      [
+        thread("sign-in", {
+          ...runtime("running"),
+          hasPendingUserInput: true,
+          pendingBackgroundTasks: [
+            {
+              taskId: "login",
+              description: "Sign in",
+              kind: "command",
+              awaited: true,
+              needsUserAction: true,
+            },
+          ],
+        }),
+      ],
+      "attention",
+    ],
+    [
       "shows a failure nobody has seen as attention",
       [thread("failed", finished("failed", EARLIER))],
       "attention",

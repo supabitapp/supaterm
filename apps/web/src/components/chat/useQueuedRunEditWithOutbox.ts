@@ -14,14 +14,14 @@ import type { OutboxTurn } from "../../state/threadOutboxSchema";
 import type { EditQueuedRunRequest } from "./QueuedRunsControl";
 import { useQueuedRunEdit } from "./useQueuedRunEdit";
 import { usePaneInputOwner, usePaneThreadNavigation } from "../../chatPanes/paneScope";
-import { msg } from "gt-react";
-import { m } from "~/i18n/messages";
+import { msg, useMessages } from "gt-react";
 
 /**
  * Queued-run and outbox-message edits share the composer, so starting either cancels the other.
  * `isEditing`, `editingRunId`, `cancelEdit` and `saveEdit` stay the queued run's.
  */
 export function useQueuedRunEditWithOutbox(input: Parameters<typeof useQueuedRunEdit>[0]) {
+  const m = useMessages();
   const queuedRunEdit = useQueuedRunEdit(input);
   const { environmentId, routeThreadRef, promptRef, composerRef } = input;
   const { editor, editing, attachments } = useThreadOutboxEditor(scopedThreadKey(routeThreadRef));

@@ -18,7 +18,6 @@ import { CopyRelayInvitation } from "./CopyRelayInvitation";
 import type { PairingShare } from "./pairingUrls";
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { msg, T, useGT, useMessages } from "gt-react";
-import { m } from "~/i18n/messages";
 import { useNowSecond } from "~/hooks/useNowSecond";
 import { formatExpiresInLabel } from "../../timestampFormat";
 
@@ -62,8 +61,8 @@ export function PairingLinkCreatedDialog({
     if (!redeemed || notifiedRef.current) return;
     notifiedRef.current = true;
     onClose();
-    toastManager.add({ type: "success", title: m(msg("Device paired")) });
-  }, [redeemed, onClose]);
+    toastManager.add({ type: "success", title: messages(msg("Device paired")) });
+  }, [redeemed, onClose, messages]);
   const { copyToClipboard, isCopied } = useCopyToClipboard({
     target: {
       target: "pairing link or code",

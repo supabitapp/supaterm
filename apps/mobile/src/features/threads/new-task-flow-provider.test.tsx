@@ -441,9 +441,16 @@ function beginSwitch(environmentId = secondEnvironment!) {
   };
 }
 
-function deletePendingTask() {
+async function showPendingTaskDeletion() {
+  const shown = Promise.withResolvers<void>();
+  vi.mocked(Alert.alert).mockImplementationOnce(() => shown.resolve());
   const task = buildPendingQueuedTasks([pendingTask], NOTHING_SENDING)[0]!;
   pendingActions.confirmDeletePendingTask(task);
+  await shown.promise;
+}
+
+async function deletePendingTask() {
+  await showPendingTaskDeletion();
   const confirmation = vi.mocked(Alert.alert).mock.calls.at(-1)?.[2];
   const deleteAction = confirmation?.find((action) => action.text === "Delete");
   if (!deleteAction?.onPress) throw new Error("Missing pending task deletion confirmation");
@@ -503,8 +510,7 @@ describe("pending task editor dismissal", () => {
   it("holds a closed editor's task while its delete confirmation is open", async () => {
     await act(() => flow.setPrompt(""));
     await act(() => pushDraftRoute());
-    const task = buildPendingQueuedTasks([pendingTask], NOTHING_SENDING)[0]!;
-    pendingActions.confirmDeletePendingTask(task);
+    await showPendingTaskDeletion();
     expect(appAtomRegistry.get(editingQueuedMessageIdsAtom)[pendingTask.messageId]).toBe(
       "deleting",
     );

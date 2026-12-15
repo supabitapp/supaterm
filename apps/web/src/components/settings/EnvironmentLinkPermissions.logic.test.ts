@@ -1,5 +1,6 @@
 import { EnvironmentId, type PeerLinkSummary } from "@supaterm/contracts";
 import * as DateTime from "effect/DateTime";
+import { mSource } from "gt-react";
 import { describe, expect, it } from "vite-plus/test";
 
 import { linkPermissionRow } from "./EnvironmentLinkPermissions.logic";
@@ -124,6 +125,6 @@ describe("linkPermissionRow", () => {
       row: { grant: null, note: "This app may not change links on laptop." },
     },
   ])("$name", ({ input, row }) => {
-    expect(linkPermissionRow({ ...base, ...input })).toMatchObject(row);
+    expect(linkPermissionRow({ ...base, ...input }, mSource)).toMatchObject(row);
   });
 });

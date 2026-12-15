@@ -2,9 +2,8 @@ import { shouldRetryVoiceTranscription } from "@supaterm/client-runtime/thread-o
 import { VoiceTranscriptionError } from "@supaterm/client-runtime/voice-input";
 import { EnvironmentInternalError } from "@supaterm/contracts";
 import * as Schema from "effect/Schema";
-import { msg } from "gt-react";
+import { getMessages, msg, type M } from "gt-react";
 
-import { m } from "../i18n/messages";
 import type { OutboxTurn, OutboxVoice } from "./threadOutboxSchema";
 
 export class VoiceMessageError extends Schema.TaggedError<VoiceMessageError>()(
@@ -26,7 +25,7 @@ export type QueuedVoiceTranscriber = {
   ) => Promise<string> | null;
 };
 
-function transcriptionFailure(error: unknown): VoiceMessageError {
+function transcriptionFailure(error: unknown, m: M): VoiceMessageError {
   if (isVoiceMessageError(error)) return error;
   const retryable = shouldRetryVoiceTranscription(error);
   const detail = isVoiceTranscriptionError(error)
@@ -49,11 +48,12 @@ export async function transcribeQueuedVoiceTurn(
 ): Promise<OutboxTurn> {
   const { voice, ...turn } = payload;
   if (!voice) return payload;
+  const m = await getMessages();
   let transcript: string;
   try {
     transcript = (await transcriber.transcribe(voice)).trim();
   } catch (error) {
-    throw transcriptionFailure(error);
+    throw transcriptionFailure(error, m);
   }
   if (!transcript)
     throw new VoiceMessageError({

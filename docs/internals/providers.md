@@ -124,7 +124,7 @@ with a readable, current version.
 
 Codex async questions arrive as notifications and are answered with a new user message. There is
 no pending RPC response to send. The
-[adapter](../../apps/server/src/orchestration-v2/Adapters/CodexAdapterV2.ts) persists them as
+[adapter](../../apps/server/src/orchestration-v2/Adapters/CodexAdapter.ts) persists them as
 `user_input_request` turn items and runtime requests with `responseCapability: { type: "message" }`.
 Their execution nodes do not block the run. Web, desktop, and mobile use their normal question
 panels, and requests remain pending after a turn finishes, a provider exits, or the server restarts.
@@ -138,7 +138,7 @@ it is outside the recent history window.
 
 Native `/goal` state belongs to the provider and is mirrored on the provider thread. Codex starts
 the next goal turn on its own milliseconds after the last one completes, so the
-[adapter](../../apps/server/src/orchestration-v2/Adapters/CodexAdapterV2.ts) keeps the run open
+[adapter](../../apps/server/src/orchestration-v2/Adapters/CodexAdapter.ts) keeps the run open
 and adds that turn to it. One run can therefore own several native turns. `/goal` commands that
 start no Codex turn settle on a provider turn without a native ref, which native rollback must
 not count. Claude's SDK mode emits no goal events; its adapter reads goal state from the

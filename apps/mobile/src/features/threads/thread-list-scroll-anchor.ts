@@ -1,12 +1,12 @@
 import { useRef } from "react";
-import type { ThreadListV2ListItem } from "./threadListV2";
+import type { ThreadListRowItem } from "./threadList";
 
-type ScrollAnchorItem = ThreadListV2ListItem;
+type ScrollAnchorItem = ThreadListRowItem;
 
 const ACTIVE_SECTION_HEADERS: ReadonlySet<ScrollAnchorItem["type"]> = new Set([
-  "v2-pinned-shelf",
-  "v2-active-header",
-  "v2-group-header",
+  "list-pinned-shelf",
+  "list-active-header",
+  "list-group-header",
 ]);
 
 interface AnchorSnapshot<ItemT extends ScrollAnchorItem> {
@@ -29,8 +29,8 @@ export function isSimpleActiveInsertion<ItemT extends ScrollAnchorItem>(
     if (old?.key === item.key) {
       if (old.type !== item.type) return false;
       if (
-        old.type === "v2-thread" &&
-        item.type === "v2-thread" &&
+        old.type === "list-thread" &&
+        item.type === "list-thread" &&
         (old.item.pinned !== item.item.pinned ||
           old.item.variant !== item.item.variant ||
           old.item.snoozed !== item.item.snoozed)
@@ -38,16 +38,16 @@ export function isSimpleActiveInsertion<ItemT extends ScrollAnchorItem>(
         return false;
       }
       if (
-        old.type === "v2-group" &&
-        item.type === "v2-group" &&
+        old.type === "list-group" &&
+        item.type === "list-group" &&
         old.heading.collapsed !== item.heading.collapsed
       )
         return false;
       if ("expanded" in old && "expanded" in item && old.expanded !== item.expanded) return false;
       if (
-        item.type !== "v2-thread" &&
-        item.type !== "v2-group" &&
-        item.type !== "v2-pending" &&
+        item.type !== "list-thread" &&
+        item.type !== "list-group" &&
+        item.type !== "list-pending" &&
         !ACTIVE_SECTION_HEADERS.has(item.type)
       ) {
         seenShelf = true;
@@ -55,7 +55,7 @@ export function isSimpleActiveInsertion<ItemT extends ScrollAnchorItem>(
       i++;
     } else if (
       seenShelf ||
-      item.type !== "v2-thread" ||
+      item.type !== "list-thread" ||
       item.item.variant !== "card" ||
       item.item.pinned ||
       item.item.snoozed

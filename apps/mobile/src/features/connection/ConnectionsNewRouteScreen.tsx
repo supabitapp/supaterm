@@ -37,8 +37,7 @@ import { linkedEnvironmentPrefillAtom } from "./linkedEnvironmentPrefill";
 import { leaveSettingsPage } from "../settings/settings-navigation";
 import { workspaceHasColumns } from "../layout/workspace/workspace-selection-store";
 import { SymbolView } from "../../components/ui/AppSymbol";
-import { T, useGT } from "gt-react-native";
-import { m } from "../../i18n/messages";
+import { T, useGT, useMessages } from "gt-react-native";
 
 type ConnectionsNewRouteParams = {
   readonly mode?: string;
@@ -88,6 +87,7 @@ function PairingForm({
     readonly relayUrl?: string;
   } | null;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const { connectionPairingUrl, onChangeConnectionPairingUrl, onConnectPress } =
     useRemoteConnections();

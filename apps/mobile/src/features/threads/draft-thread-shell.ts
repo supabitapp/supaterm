@@ -8,8 +8,7 @@ import type {
   ProviderInteractionMode,
 } from "@supaterm/contracts";
 import * as DateTime from "effect/DateTime";
-import { msg } from "gt-react-native";
-import { m } from "../../i18n/messages";
+import { msg, mSource } from "gt-react-native";
 import { type MessageResolver } from "../../i18n/messages";
 
 export function draftThreadShell(
@@ -24,7 +23,7 @@ export function draftThreadShell(
     readonly worktreePath: string | null;
     readonly createdAt: string;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ) {
   const timestamp = DateTime.makeUnsafe(input.createdAt);
   return presentThreadShell(input.environmentId, {

@@ -35,7 +35,7 @@ import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as ServerHttp from "../http.ts";
 import * as IrohHelper from "../iroh/IrohHelper.ts";
 import * as McpHttpServer from "../mcp/McpHttpServer.ts";
-import * as McpSessionRegistry from "../mcp/McpSessionRegistry.ts";
+import * as McpSessionRegistryTestkit from "../mcp/McpSessionRegistry.testkit.ts";
 import * as Sqlite from "../persistence/Sqlite.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as PeerHttp from "./http.ts";
@@ -155,11 +155,7 @@ export const servePeer = <E, R, E2 = never, R2 = never>(
         Layer.provide(AuthHttp.layerAuthenticatedAuth),
       ),
       McpHttpServer.layerMcpTransport(tools).pipe(
-        Layer.provide(
-          Layer.mock(McpSessionRegistry.McpSessionRegistry)({
-            resolve: () => Effect.undefined,
-          }),
-        ),
+        Layer.provide(McpSessionRegistryTestkit.layer),
         Layer.provide(McpOAuth.layerMcpClientAuthenticator),
       ),
       routes,
@@ -218,6 +214,14 @@ export type ServedPeer = Effect.Success<ReturnType<typeof servePeer>>;
  * The environment that links: its own database and secret store, reaching
  * peers over plain HTTP. Provide it to anything built on its links.
  */
+/** What an environment's links and their MCP client need beyond its database and secrets. */
+export const layerPeerLinkDependencies = (policy?: ManagedPolicyDocument) =>
+  Layer.mergeAll(
+    FetchHttpClient.layer,
+    RelayCompanion.layer().pipe(Layer.provide(IrohHelper.layer)),
+    ManagedPolicy.layerTest(policy),
+  );
+
 export const layerLinkingEnvironment = <E = never>(
   descriptor: ExecutionEnvironmentDescriptor,
   secrets: typeof ServerSecretStore.layer = ServerSecretStore.layer,
@@ -231,13 +235,7 @@ export const layerLinkingEnvironment = <E = never>(
     Layer.provideMerge(PeerLinks.layer),
     Layer.provideMerge(database),
     Layer.provideMerge(secrets),
-    Layer.provide(
-      Layer.mergeAll(
-        FetchHttpClient.layer,
-        RelayCompanion.layer().pipe(Layer.provide(IrohHelper.layer)),
-        ManagedPolicy.layerTest(policy),
-      ),
-    ),
+    Layer.provide(layerPeerLinkDependencies(policy)),
     // Peers here are served on 127.0.0.1, so only `localhost` stands for this machine.
     Layer.provide(Layer.succeed(PeerLinks.LoopbackHost, (host) => host === "localhost")),
     // Services that act for this environment, such as delegation, name it too.

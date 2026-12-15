@@ -8,8 +8,7 @@ import { environmentThreadDetails, threadEnvironment } from "../../state/threads
 import { toastManager } from "../ui/toast";
 import type { AssistantCitationRequest } from "./AssistantCitationSource";
 import type { MessagesTimelineRow } from "./MessagesTimeline.logic";
-import { msg } from "gt-react";
-import { m } from "../../i18n/messages";
+import { msg, mSource, getMessages } from "gt-react";
 
 const HISTORY_LOAD_ERROR = msg("Could not load history.");
 
@@ -243,11 +242,13 @@ const citedHistoryAtom = Atom.family(
           );
           return result._tag === "Success"
             ? result.value
-            : { _tag: "error", message: m(HISTORY_LOAD_ERROR) };
+            : { _tag: "error", message: mSource(HISTORY_LOAD_ERROR) };
         },
-      }).then((outcome) => {
+      }).then(async (outcome) => {
         if (outcome._tag === "aborted") return;
         if (outcome._tag === "failed") {
+          const m = await getMessages();
+          if (controller.signal.aborted) return;
           toastManager.add({
             type: "warning",
             title: m(outcome.title),

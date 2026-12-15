@@ -1,0 +1,198 @@
+import {
+  MessageId,
+  type ModelSelection,
+  type OrchestrationV2ProviderSession,
+  type OrchestrationV2ProviderThread,
+  ProviderDriverKind,
+  ProviderInstanceId,
+  ProviderThreadId,
+  ProviderTurnId,
+  type ThreadId,
+  TurnItemId,
+} from "@supaterm/contracts";
+import * as DateTime from "effect/DateTime";
+import * as Effect from "effect/Effect";
+import * as PubSub from "effect/PubSub";
+import * as Ref from "effect/Ref";
+import * as Stream from "effect/Stream";
+
+import * as CodexAdapter from "../src/orchestration-v2/Adapters/CodexAdapter.ts";
+import * as ProviderAdapter from "@supaterm/provider-core/server/ProviderAdapter";
+
+export interface CapturedTurn {
+  readonly threadId: ThreadId;
+  readonly providerThreadId: ProviderThreadId;
+  readonly text: string;
+}
+
+const driver = ProviderDriverKind.make("codex");
+const instanceId = ProviderInstanceId.make("codex");
+
+const unimplemented = (detail: string) =>
+  Effect.fail(new ProviderAdapter.ProviderAdapterProtocolError({ driver, detail }));
+
+export const makeCapturingCodexAdapter = (
+  capturedTurns: Ref.Ref<ReadonlyArray<CapturedTurn>>,
+  options: {
+    readonly response: string;
+    readonly modelSelection: ModelSelection;
+    readonly holdTurn?: Effect.Effect<void>;
+  },
+) =>
+  ({
+    instanceId,
+    driver,
+    getCapabilities: () => Effect.succeed(CodexAdapter.CodexProviderCapabilities),
+    planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" }),
+    openSession: (sessionInput) =>
+      Effect.gen(function* () {
+        const events = yield* PubSub.unbounded<ProviderAdapter.ProviderAdapterEvent>();
+        const now = yield* DateTime.now;
+        const providerSession: OrchestrationV2ProviderSession = {
+          id: sessionInput.providerSessionId,
+          driver,
+          providerInstanceId: instanceId,
+          status: "ready",
+          cwd: sessionInput.runtimePolicy.cwd ?? process.cwd(),
+          model: options.modelSelection.model,
+          capabilities: CodexAdapter.CodexProviderCapabilities,
+          createdAt: now,
+          updatedAt: now,
+          lastError: null,
+        };
+        const providerTurnUpdate = (
+          turnInput: ProviderAdapter.ProviderAdapterTurnInput,
+          status: "running" | "completed",
+          startedAt: DateTime.Utc,
+          completedAt: DateTime.Utc | null,
+        ): ProviderAdapter.ProviderAdapterEvent => ({
+          type: "provider_turn.updated",
+          driver,
+          providerTurn: {
+            id: ProviderTurnId.make(`provider-turn:${turnInput.threadId}:${turnInput.runOrdinal}`),
+            providerThreadId: turnInput.providerThread.id,
+            nodeId: turnInput.rootNodeId,
+            runAttemptId: turnInput.attemptId,
+            nativeTurnRef: {
+              driver,
+              nativeId: `native-turn:${turnInput.threadId}:${turnInput.runOrdinal}`,
+              strength: "strong",
+            },
+            ordinal: turnInput.runOrdinal,
+            status,
+            startedAt,
+            completedAt,
+          },
+        });
+        const finishTurn = (turnInput: ProviderAdapter.ProviderAdapterTurnInput) =>
+          Effect.gen(function* () {
+            const eventTime = yield* DateTime.now;
+            const providerTurnId = ProviderTurnId.make(
+              `provider-turn:${turnInput.threadId}:${turnInput.runOrdinal}`,
+            );
+            yield* PubSub.publishAll(events, [
+              providerTurnUpdate(turnInput, "completed", eventTime, eventTime),
+              {
+                type: "turn_item.updated",
+                driver,
+                turnItem: {
+                  id: TurnItemId.make(
+                    `turn-item:${turnInput.threadId}:${turnInput.runOrdinal}:assistant`,
+                  ),
+                  threadId: turnInput.threadId,
+                  runId: turnInput.runId,
+                  nodeId: turnInput.rootNodeId,
+                  providerThreadId: turnInput.providerThread.id,
+                  providerTurnId,
+                  nativeItemRef: null,
+                  parentItemId: null,
+                  ordinal: turnInput.runOrdinal * 100 + 1,
+                  status: "completed",
+                  title: null,
+                  startedAt: eventTime,
+                  completedAt: eventTime,
+                  updatedAt: eventTime,
+                  type: "assistant_message",
+                  messageId: MessageId.make(
+                    `message:${turnInput.threadId}:${turnInput.runOrdinal}:assistant`,
+                  ),
+                  text: options.response,
+                  streaming: false,
+                },
+              },
+              {
+                type: "turn.terminal",
+                driver,
+                providerThreadId: turnInput.providerThread.id,
+                providerTurnId,
+                runOrdinal: turnInput.runOrdinal,
+                status: "completed",
+                failure: null,
+                threadDisposition: "reusable",
+              },
+            ] satisfies ReadonlyArray<ProviderAdapter.ProviderAdapterEvent>);
+          });
+        return {
+          instanceId,
+          driver,
+          providerSessionId: sessionInput.providerSessionId,
+          providerSession,
+          events: Stream.fromPubSub(events),
+          ensureThread: (threadInput) =>
+            Effect.gen(function* () {
+              const createdAt = yield* DateTime.now;
+              const nativeThreadId = `${driver}:${threadInput.threadId}`;
+              return {
+                id: ProviderThreadId.make(`provider-thread:${nativeThreadId}`),
+                driver,
+                providerInstanceId: instanceId,
+                providerSessionId: sessionInput.providerSessionId,
+                appThreadId: threadInput.threadId,
+                ownerNodeId: null,
+                nativeThreadRef: {
+                  driver,
+                  nativeId: nativeThreadId,
+                  strength: "strong",
+                },
+                nativeConversationHeadRef: null,
+                status: "idle",
+                firstRunOrdinal: null,
+                lastRunOrdinal: null,
+                handoffIds: [],
+                forkedFrom: null,
+                createdAt,
+                updatedAt: createdAt,
+              } satisfies OrchestrationV2ProviderThread;
+            }),
+          resumeThread: ({ providerThread }) => Effect.succeed(providerThread),
+          startTurn: (turnInput) =>
+            Effect.gen(function* () {
+              yield* Ref.update(capturedTurns, (turns) => [
+                ...turns,
+                {
+                  threadId: turnInput.threadId,
+                  providerThreadId: turnInput.providerThread.id,
+                  text: turnInput.message.text,
+                },
+              ]);
+              if (options.holdTurn !== undefined) {
+                yield* PubSub.publish(
+                  events,
+                  providerTurnUpdate(turnInput, "running", yield* DateTime.now, null),
+                );
+                yield* Effect.forkDetach(
+                  options.holdTurn.pipe(Effect.andThen(finishTurn(turnInput))),
+                );
+                return;
+              }
+              yield* finishTurn(turnInput);
+            }),
+          steerTurn: () => Effect.void,
+          interruptTurn: () => Effect.void,
+          respondToRuntimeRequest: () => Effect.void,
+          readThreadSnapshot: () => unimplemented("readThreadSnapshot unused in this test"),
+          rollbackThread: () => unimplemented("rollbackThread unused in this test"),
+          forkThread: () => unimplemented("forkThread unused in this test"),
+        };
+      }),
+  }) satisfies ProviderAdapter.ProviderAdapter["Service"];

@@ -156,12 +156,18 @@ export function threadGroupDifferences(members: readonly GroupMember[]): GroupDi
 
 export type ThreadGroupSection = "pinned" | "active" | "working" | "snoozed" | "done";
 
-function threadHasVisiblePullRequest(thread: GroupMember) {
-  return (
-    resolveThreadCurrentPullRequestLink(thread.pullRequests) !== null ||
-    thread.linkedPullRequest != null ||
-    thread.branchPullRequest != null
-  );
+function threadGroupPullRequestCount(members: readonly GroupMember[]) {
+  // A fork keeps its source's pull requests, so count each one once.
+  const keys = new Set<string>();
+  for (const thread of members) {
+    const visible = visibleThreadPullRequests(thread.pullRequests);
+    for (const link of visible) keys.add(threadPullRequestKeyOf(link));
+    const legacy = thread.linkedPullRequest ?? thread.branchPullRequest;
+    if (visible.length === 0 && legacy) {
+      keys.add(threadPullRequestKeyOf(legacyThreadPullRequestKey(legacy)));
+    }
+  }
+  return keys.size;
 }
 
 const threadGroupStartsCollapsed = (section: ThreadGroupSection) =>
@@ -207,7 +213,8 @@ function resolveThreadGroupDot(threads: readonly EnvironmentThreadShell[]): Thre
   let hasWorking = false;
   for (const thread of threads) {
     const status = resolveThreadRowShownStatus(thread);
-    if (status === "input" || status === "approval" || status === "limited") return "attention";
+    if (status === "input" || status === "action" || status === "approval" || status === "limited")
+      return "attention";
     if (status === "failed") hasFailed = true;
     else if (status === "ready" && hasUnseenCompletion(thread)) hasUnread = true;
     else if (status === "working" || status === "waiting") hasWorking = true;
@@ -241,7 +248,7 @@ export function resolveThreadGroupHeading(input: {
       active: selected !== undefined,
       collapsed,
       dot: collapsed ? resolveThreadGroupDot(members) : null,
-      pullRequestCount: members.filter(threadHasVisiblePullRequest).length,
+      pullRequestCount: threadGroupPullRequestCount(members),
       sharedWakeAt:
         section === "snoozed" && members.every((member) => member.snoozedUntil === wake)
           ? wake
@@ -258,9 +265,12 @@ type Listed = Grouped & {
 };
 
 export function listedThreadGroups(threads: readonly Listed[]): ThreadGroup[] {
+  // A member that joined from an older client may lack the icon.
   return [...threadGroups(threads.filter((thread) => thread.archivedAt === null)).values()]
     .flatMap((members) =>
-      members.some((thread) => thread.doneOverride !== "done") ? [members[0]!.group!] : [],
+      members.some((thread) => thread.doneOverride !== "done")
+        ? [(members.find((thread) => thread.group?.icon) ?? members[0]!).group!]
+        : [],
     )
     .sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -270,7 +280,9 @@ export function createListedThreadGroupsCache() {
   let previousKey = "";
   return (threads: readonly Listed[]) => {
     const groups = listedThreadGroups(threads);
-    const key = groups.map((group) => `${group.id}\u0000${group.name}`).join("\n");
+    const key = groups
+      .map((group) => `${group.id}\u0000${group.name}\u0000${JSON.stringify(group.icon ?? null)}`)
+      .join("\n");
     if (key !== previousKey) {
       previous = groups;
       previousKey = key;

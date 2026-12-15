@@ -1,5 +1,4 @@
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
-import { m } from "../i18n/messages";
 import { useAtomValue } from "@effect/atom-react";
 import {
   scopeProjectRef,
@@ -58,7 +57,7 @@ import { newestClosedPaneAt, useChatPaneStore } from "../chatPanes/store";
 import { isChatPaneWorkspaceMounted } from "../chatPanes/actions";
 import { focusedPane } from "../chatPanes/layout";
 import { workspaceSize } from "../chatPanes/paneDrop";
-import { useGT } from "gt-react";
+import { useGT, useMessages } from "gt-react";
 
 declare module "@tanstack/react-router" {
   interface HistoryState {
@@ -108,6 +107,7 @@ const familyRow = (families: OwnerFamilies, ref: ScopedThreadRef) =>
   families.get(scopedThreadKey(ref))?.threads.find((row) => row.id === ref.threadId) ?? null;
 
 export function ReopenClosedViewShortcut() {
+  const m = useMessages();
   const gt = useGT();
   const navigate = useNavigate();
   const router = useRouter();

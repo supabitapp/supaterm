@@ -1,3 +1,4 @@
+import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import { deviceHostTraits } from "@supaterm/client-runtime/device/hub-access";
 import * as Schema from "effect/Schema";
 import type { DeviceHostSummary, DeviceSummary, EnvironmentId } from "@supaterm/contracts";
@@ -11,7 +12,7 @@ import { DeviceControlsRail } from "./DeviceControlsRail";
 import { DeviceStreamView } from "./DeviceStreamView";
 import { DeviceToolsPanel } from "./DeviceToolsPanel";
 import { useDeviceControls } from "./useDeviceControls";
-import { useGT } from "gt-react";
+import { useGT, useMessages } from "gt-react";
 
 const isDeviceScreenshotError = Schema.is(DeviceScreenshotError);
 
@@ -28,6 +29,7 @@ export function DeviceWorkspace(props: {
   onClose: () => void;
   onPowerOff: () => void;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const [toolsOpen, setToolsOpen] = useState(false);
   const [axOverlay, setAxOverlay] = useState(false);
@@ -67,7 +69,7 @@ export function DeviceWorkspace(props: {
         if (isDeviceScreenshotError(cause) && cause.status === 401)
           refreshDeviceHubAccess(props.environmentId);
         setScreenshotError(
-          cause instanceof Error ? cause.message : gt`Screenshot capture failed. Try again.`,
+          thrownErrorMessage(cause, m) ?? gt`Screenshot capture failed. Try again.`,
         );
       })
       .finally(() => {

@@ -29,8 +29,8 @@ import type {
   FilePreviewSource,
   FilePreviewViewerProps,
 } from "./FilePreviewModal.types";
-import { msg, useGT } from "gt-react-native";
-import { m } from "../../i18n/messages";
+import { msg, useGT, type M, getMessages, useMessages } from "gt-react-native";
+import { translatableError } from "@supaterm/client-runtime/errors";
 
 interface FilePreviewSessionOptions {
   /** Opens before every image resolves; the viewer takes later URLs as they arrive. */
@@ -52,7 +52,7 @@ const isPreviewResolutionError = Schema.is(PreviewResolutionError);
 const isAssetNotFoundError = Schema.is(AssetWorkspaceAssetNotFoundError);
 const isUnproxiedMediaError = Schema.is(AssetSourceControlMediaUrlValidationError);
 
-function remotePreviewFailureMessage(error: unknown): string {
+function remotePreviewFailureMessage(error: unknown, m: M): string {
   if (!isAssetNotFoundError(error)) {
     return m(
       msg("Reconnect to this environment and try again. The file may have been moved or deleted."),
@@ -71,6 +71,7 @@ async function resolvePreviewUri(
   item: FilePreviewItem,
   signal: AbortSignal,
 ): Promise<ResolvedPreviewUri | null> {
+  const m = await getMessages();
   if ("uri" in item) return { uri: item.uri };
   if ("attachment" in item) {
     return loadLocalAttachmentPreview(item.attachment, signal).catch((error: unknown) => {
@@ -83,7 +84,7 @@ async function resolvePreviewUri(
   // Refresh expired URLs before handing them to Quick Look or ACTION_VIEW, which retain them.
   const url = await refreshAssetUrl(item.environmentId, item.resource, signal)
     .then((value) => {
-      if (!value) throw new Error(m(msg("Reconnect to this environment and try again.")));
+      if (!value) throw translatableError(msg("Reconnect to this environment and try again."));
       return value;
     })
     .catch((error: unknown) => {
@@ -94,16 +95,16 @@ async function resolvePreviewUri(
       }
       throw new PreviewResolutionError({
         cause: error,
-        fallbackMessage: remotePreviewFailureMessage(error),
+        fallbackMessage: remotePreviewFailureMessage(error, m),
       });
     });
   return { uri: url + (item.srcFragment ?? "") };
 }
 
 // Shares from the unresolved item so remote URLs refresh and draft files take their own lease.
-function pdfActionsSource(item: FilePreviewItem): MediaActionsSource {
+function pdfActionsSource(item: FilePreviewItem, m: M): MediaActionsSource {
   const metadata = {
-    name: filePreviewName(item),
+    name: filePreviewName(item, m),
     mimeType: item.mimeType ?? "application/pdf",
     ...(item.sourceIdentifier ? { sourceIdentifier: item.sourceIdentifier } : {}),
   };
@@ -121,6 +122,7 @@ function ResolvedFilePreview(
     readonly onAttachFile?: FilePreviewModalProps["onAttachFile"];
   },
 ) {
+  const m = useMessages();
   const gt = useGT();
   const { progressiveGallery, Viewer } = props;
   // Freeze the group at opening; streaming messages and URL refreshes must not reopen the viewer.
@@ -170,13 +172,13 @@ function ResolvedFilePreview(
   }, [items, selectedIndex]);
   const selectedItem = items[selectedIndex];
   if (!selectedItem) return null;
-  const selected = { ...selectedItem, name: filePreviewName(selectedItem) };
+  const selected = { ...selectedItem, name: filePreviewName(selectedItem, m) };
   if (selected.kind === "image") {
     const images = items.map((item, index) => {
       const uri = uris[index];
       return {
         ...item,
-        name: filePreviewName(item),
+        name: filePreviewName(item, m),
         sourceIdentifier: filePreviewSourceIdentifier(item),
         ...(uri ? { uri } : uri === null ? { failed: true } : {}),
       };
@@ -212,7 +214,7 @@ function ResolvedFilePreview(
   if (!uri) return null;
   const onOpenError = (error: unknown) => {
     if (props.onOpenError) return props.onOpenError(error);
-    Dialog.alert(gt`Could not open preview`, nativeViewerErrorMessage(error), [
+    Dialog.alert(gt`Could not open preview`, nativeViewerErrorMessage(error, m), [
       { text: gt`Cancel`, style: "cancel" },
       ...(selected.kind === "document"
         ? [
@@ -239,7 +241,7 @@ function ResolvedFilePreview(
     ]);
   };
   const actionsSource =
-    selected.kind === "pdf" ? (selected.actionsSource ?? pdfActionsSource(selected)) : undefined;
+    selected.kind === "pdf" ? (selected.actionsSource ?? pdfActionsSource(selected, m)) : undefined;
   return (
     <Viewer
       source={{

@@ -34,7 +34,7 @@ import type * as McpProviderSessions from "@supaterm/provider-core/server/McpPro
 import { expandHomePath } from "@supaterm/provider-core/server/pathExpansion";
 import { AgentScope } from "@supaterm/shared/AgentScope";
 import { compareSemverVersions } from "@supaterm/shared/semver";
-import * as OpenCode2AdapterV2 from "./v2/adapter.ts";
+import * as OpenCode2Adapter from "./v2/adapter.ts";
 import * as ProviderAdapter from "@supaterm/provider-core/server/ProviderAdapter";
 import type { ProviderTextGeneration } from "@supaterm/provider-core/server/textGeneration";
 import type * as TextGenerationOperations from "@supaterm/provider-core/server/textGenerationOperations";
@@ -294,10 +294,10 @@ export const OpenCodeDriver: ProviderDriver<
         yield* OpenCode2Client.make.pipe(Effect.provideService(HttpClient.HttpClient, httpClient)),
       ),
     );
-    const openCode2Adapter = yield* OpenCode2AdapterV2.make(instanceId).pipe(
+    const openCode2Adapter = yield* OpenCode2Adapter.make(instanceId).pipe(
       Effect.provideService(OpenCode2Server.OpenCode2Server, openCode2Server),
     );
-    const orchestrationAdapter: ProviderAdapter.ProviderAdapterV2["Service"] = {
+    const orchestrationAdapter: ProviderAdapter.ProviderAdapter["Service"] = {
       ...openCode2Adapter,
       getCapabilities: Effect.fn("OpenCodeDriver.getCapabilities")(function* () {
         const probed = Option.getOrUndefined(yield* runtimeProbe.lastSuccess);

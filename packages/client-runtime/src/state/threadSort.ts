@@ -81,6 +81,16 @@ export function sortDoneThreads<T extends DoneThreadTimestampInput & { readonly 
     .map(({ thread }) => thread);
 }
 
+export function sortSnoozedThreads<T extends { readonly snoozedUntil?: string | null | undefined }>(
+  threads: readonly T[],
+): T[] {
+  if (threads.length < 2) return [...threads];
+  return threads
+    .map((thread) => ({ thread, wake: Date.parse(thread.snoozedUntil ?? "") || 0 }))
+    .sort((left, right) => left.wake - right.wake)
+    .map(({ thread }) => thread);
+}
+
 function getFirstSortableTimestamp(...values: Array<string | null | undefined>): number | null {
   for (const value of values) {
     const timestamp = toSortableTimestamp(value ?? undefined);

@@ -26,6 +26,10 @@ import { ChevronDownIcon, MinusIcon, PlusIcon } from "@supaterm/icons";
 const parts = {
   "group-row": `${THREAD_DETAILS_PANEL_ROW_CLASS} hover:!bg-transparent dark:hover:!bg-transparent`,
   row: THREAD_DETAILS_PANEL_ROW_CLASS,
+  backgroundAgent: cn(
+    THREAD_DETAILS_PANEL_ROW_CLASS,
+    "group/subagent px-2 data-popup-open:bg-black/[0.035] dark:data-popup-open:bg-white/[0.08]",
+  ),
   title: cn(
     THREAD_DETAILS_PANEL_ROW_CLASS,
     "h-auto min-h-8 items-start pt-1.5 pb-0 disabled:opacity-100 sm:h-auto [&>svg]:mt-px",

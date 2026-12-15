@@ -6,9 +6,11 @@ import { observeResize } from "~/lib/observeResize";
 import { AttachmentImage } from "../media/AttachmentImage";
 import { cancelDetachedImage } from "../media/cancelDetachedImage";
 import { FileSurfaceAction, FileSurfaceFailure } from "./fileSurfaceChrome";
-import { useGT } from "gt-react";
+import { useGT, useMessages } from "gt-react";
 import { previewDownloadFailure, type PreviewFailure } from "./previewFailure";
 import { previewErrorText } from "./previewFailureMessages";
+
+const MIN_ZOOM = 0.05;
 
 export default function PreviewImageContent(props: {
   readonly src: string;
@@ -16,6 +18,7 @@ export default function PreviewImageContent(props: {
   readonly mimeType?: string;
   readonly onError?: (message: string) => void;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const sizeFormat = new Intl.NumberFormat(useFormattingLocale());
   const [error, setError] = useState<string | null>(null);
@@ -53,7 +56,14 @@ export default function PreviewImageContent(props: {
       : 1;
   const scale = zoom ?? fit;
   const changeZoom = (factor: number) =>
-    setZoom((current) => Math.max(0.05, Math.min(8, (current ?? fit) * factor)));
+    setZoom((current) => {
+      const from = current ?? fit;
+      // Fit can be below the manual minimum. Zooming out must not enlarge the image or leave fit.
+      if (factor === 1 || (factor < 1 && from <= MIN_ZOOM)) return current;
+      return Math.max(MIN_ZOOM, Math.min(8, from * factor));
+    });
+  // A trackpad pinch arrives as a ctrl wheel (Chromium, Electron) or as gesture events with a
+  // cumulative scale (Safari). Without these the browser zooms the whole app instead of the image.
   const gestureScale = useRef(1);
   const wheelZoom = useEffectEvent((event: WheelEvent) => {
     if (!event.ctrlKey || !natural.width) return;
@@ -111,7 +121,7 @@ export default function PreviewImageContent(props: {
         <div className="flex items-center gap-1">
           <FileSurfaceAction
             label={gt`Zoom out`}
-            disabled={!natural.width || scale <= 0.05}
+            disabled={!natural.width || scale <= MIN_ZOOM}
             onPress={() => changeZoom(1 / 1.25)}
           >
             <MinusIcon className="size-3.5" />
@@ -184,7 +194,7 @@ export default function PreviewImageContent(props: {
               }}
               onDecodeError={(cause) => {
                 const tooLarge = previewDownloadFailure(cause);
-                const message = previewErrorText(cause, gt`Unable to load image.`);
+                const message = previewErrorText(cause, gt`Unable to load image.`, m);
                 setDownloadTooLarge(tooLarge);
                 setError(message);
                 if (!tooLarge) props.onError?.(message);

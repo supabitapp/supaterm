@@ -1,6 +1,6 @@
+import { translatableMessage } from "@supaterm/client-runtime/errors";
 import { msg } from "gt-react-native";
 
-import { m } from "../../i18n/messages";
 import {
   AuthOrchestrationOperateScope,
   type CloudSpeechModelId,
@@ -132,7 +132,7 @@ export function runSpeech<A, E>(
             if (signal?.aborted || !canSend())
               throw new VoiceTranscriptionError({
                 code: "cancelled",
-                message: m(msg("Your transcription choice changed.")),
+                ...translatableMessage(msg("Your transcription choice changed.")),
               });
             return expoFetch(url, { ...options, redirect: "error" });
           }),
@@ -182,7 +182,7 @@ function environmentTranscriber(
       if (status.state === "missing-model")
         throw new VoiceTranscriptionError({
           code: "unavailable",
-          message: m(
+          ...translatableMessage(
             msg(
               "Install a transcription model for this environment in Settings → Voice, then try again.",
             ),
@@ -202,7 +202,7 @@ function environmentTranscriber(
       if (!native?.decodeRecording)
         throw new VoiceTranscriptionError({
           code: "unavailable",
-          message: m(msg("Update Supaterm to transcribe on an environment.")),
+          ...translatableMessage(msg("Update Supaterm to transcribe on an environment.")),
         });
       return native.decodeRecording(uri);
     },
@@ -211,7 +211,7 @@ function environmentTranscriber(
       if (!prepared)
         throw new VoiceTranscriptionError({
           code: "unavailable",
-          message: m(msg("Reconnect to transcribe this recording.")),
+          ...translatableMessage(msg("Reconnect to transcribe this recording.")),
         });
       return (
         await runSpeech(
@@ -366,24 +366,22 @@ export function resolveQueuedVoiceTranscriber(
       ? { status: "ready", transcriber: local }
       : {
           status: "unavailable",
-          message: m(
-            msg(
-              "This device can't transcribe voice messages. Choose an environment in Settings → Voice.",
-            ),
+          message: msg(
+            "This device can't transcribe voice messages. Choose an environment in Settings → Voice.",
           ),
         };
   }
   if (!grant || !sameDestination(grant.destination, wanted)) {
     return {
       status: "unavailable",
-      message: m(msg("Your transcription choice changed. Try again to use the current one.")),
+      message: msg("Your transcription choice changed. Try again to use the current one."),
     };
   }
   const transcriber = appAtomRegistry.get(voiceRouteAtom)?.transcriber ?? null;
   if (!transcriber) {
     return {
       status: "unavailable",
-      message: m(msg("Update Supaterm to transcribe on an environment.")),
+      message: msg("Update Supaterm to transcribe on an environment."),
     };
   }
   return connection && !dictating ? { status: "ready", transcriber } : { status: "wait" };

@@ -12,9 +12,9 @@ import { useSettingsScope } from "./SettingsScopeContext";
 import { useScopedSettings } from "./useScopedSettings";
 import { SettingsSection } from "./settingsLayout";
 import { SettingsScopeNotice } from "./SettingsScopeNotice";
-import { T, useGT, msg, useMessages, Var } from "gt-react";
+import { T, useGT, msg, useMessages, Var, mSource } from "gt-react";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import { type MessageResolver } from "../../i18n/messages";
 
 const SIGNALS = [
   {
@@ -51,7 +51,7 @@ const OVERRIDE_LABELS = {
 function runningOverride(
   running: ServerObservability | undefined,
   { key, sourceKey, variableKey }: SignalDescriptor,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ) {
   const url = running?.[key];
   const source = running?.[sourceKey];
@@ -66,7 +66,7 @@ const isHttpUrl = (url: string) => /^https?:\/\/./i.test(url);
 function endpointStatus(
   url: string,
   check: EndpointCheck | undefined,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ) {
   if (url === "") {
     return {

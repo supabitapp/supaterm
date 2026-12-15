@@ -13,8 +13,8 @@ import * as Schema from "effect/Schema";
 
 import { APP_VERSION } from "./branding";
 import { getLocalStorageItem, setLocalStorageItem } from "./hooks/useLocalStorage";
-import { msg } from "gt-react";
-import { m, type MessageResolver } from "./i18n/messages";
+import { msg, mSource } from "gt-react";
+import { type MessageResolver } from "./i18n/messages";
 
 export interface VersionMismatch {
   readonly clientVersion: string;
@@ -52,7 +52,7 @@ function versionCore(version: string): string {
 export function resolveVersionMismatch(
   serverVersion: string | null | undefined,
   clientVersion: string = APP_VERSION,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): VersionMismatch | null {
   const normalizedClientVersion = normalizeVersion(clientVersion);
   const normalizedServerVersion = normalizeVersion(serverVersion);
@@ -127,7 +127,7 @@ export function serverUpdatePolicyDenial(
   policy: ManagedPolicySummary | undefined,
   selfUpdate: ServerSelfUpdateCapability | null,
   targetVersion: string,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string | undefined {
   return managedServerUpdateDenial(
     policy,

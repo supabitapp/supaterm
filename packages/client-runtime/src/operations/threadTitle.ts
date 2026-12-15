@@ -3,7 +3,7 @@ import { assistantCitationsToPlainText } from "@supaterm/shared/assistantCitatio
 import { replaceComposerContextReferences } from "@supaterm/shared/composerContextReferences";
 import { composerFileLinksToPlainText } from "@supaterm/shared/composerMentionTokens";
 import { truncate } from "@supaterm/shared/String";
-import { msg, mFallback } from "gt-i18n";
+import { msg, mSource } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 export interface ThreadTitleSeedInput {
@@ -21,7 +21,7 @@ function attachedImagesTitle(count: number, resolve: M): string {
   return count === 1 ? resolve(msg("Attached image")) : resolve(msg("Attached images"));
 }
 
-export function threadTitleTextFromPrompt(value: string, resolve: M = mFallback): string {
+export function threadTitleTextFromPrompt(value: string, resolve: M = mSource): string {
   const imageIds = new Set<string>();
   const prose = replaceComposerContextReferences(value, (reference) => {
     if (reference.kind === "image") {
@@ -36,7 +36,7 @@ export function threadTitleTextFromPrompt(value: string, resolve: M = mFallback)
   );
 }
 
-export function deriveThreadTitleSeed(input: ThreadTitleSeedInput, resolve: M = mFallback): string {
+export function deriveThreadTitleSeed(input: ThreadTitleSeedInput, resolve: M = mSource): string {
   const text = threadTitleTextFromPrompt(input.text, resolve);
   if (text.length > 0) {
     return truncate(text);

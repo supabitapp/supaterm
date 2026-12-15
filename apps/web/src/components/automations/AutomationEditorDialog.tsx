@@ -5,6 +5,7 @@ import type {
   ProjectId,
   ScheduledTask,
   ScheduledTaskId,
+  ScheduledTaskSendMode,
   ScheduledTaskThreadMode,
   ScheduledTaskUpsertInput,
   ThreadId,
@@ -37,7 +38,7 @@ import { useWorktreeRepositoryChoices } from "../../hooks/useWorktreeRepositoryC
 import { getCustomModelOptionsByInstance } from "../../modelSelection";
 import { providerInstanceEntriesFor } from "../../providerInstances";
 import { useEnvironment, type EnvironmentPresentation } from "../../state/environments";
-import { useProjects, useThreadShell, useThreadShells } from "../../state/entities";
+import { useProjects, useQuietThreadShell, useThreadShells } from "../../state/entities";
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
 import { usePaginatedBranches, useThreadSearch } from "../../state/queries";
@@ -47,6 +48,10 @@ import {
   scheduleTimeZoneLabel,
 } from "@supaterm/client-runtime/scheduled-task-time-zone";
 import { scheduledTaskWorktreeBaseRef } from "@supaterm/client-runtime/scheduled-task-worktree";
+import {
+  SCHEDULED_TASK_SEND_MODE_COPY,
+  SCHEDULED_TASK_SEND_MODES,
+} from "@supaterm/client-runtime/scheduled-task-send-mode";
 import { scheduledTaskDestinationRows } from "@supaterm/client-runtime/scheduled-task-destination";
 import { EMPTY_SERVER_PROVIDERS, serverEnvironment } from "../../state/server";
 import { threadFamilies } from "../../state/threads";
@@ -140,6 +145,7 @@ const EMPTY_DRAFT: DraftState = {
   threadId: "",
   savedThreadId: "",
   threadMode: "new_thread",
+  sendMode: "queue",
   workspaceMode: "worktree",
   baseRef: "",
   startFromOrigin: true,
@@ -265,7 +271,7 @@ const THREAD_MODE_LABELS: Record<ScheduledTaskThreadMode, string> = {
 
 function useScheduledTaskThread(environmentId: EnvironmentId, threadId: ThreadId | null) {
   const ref = threadId === null ? null : scopeThreadRef(environmentId, threadId);
-  const shell = useThreadShell(ref);
+  const shell = useQuietThreadShell(ref);
   // The shell can omit older done threads; their family read still carries the row.
   const family = useEnvironmentQuery(
     ref !== null && shell === null ? threadFamilies.familyAtom(environmentId, ref.threadId) : null,
@@ -629,6 +635,8 @@ export function AutomationEditorDialog({
       threadId: draft.threadId ? (draft.threadId as ThreadId) : null,
       ...(draft.threadId === "" && draft.savedThreadId !== "" ? { unbindThread: true } : {}),
       ...(offersThreadModes ? { threadMode: draft.threadMode } : {}),
+      // Only an edited mode is sent, so a stale form keeps a mode changed elsewhere.
+      ...(draft.sendMode === (task?.sendMode ?? "queue") ? {} : { sendMode: draft.sendMode }),
       workspaceStrategy,
       modelSelection: selection,
       // Tasks have no mode picker; a mode above the administrator's ceiling would fail every run.
@@ -805,6 +813,44 @@ export function AutomationEditorDialog({
                   : undefined
               }
             />
+
+            {draft.threadMode === "continue" &&
+            environment?.serverConfig?.environment.capabilities.scheduledTaskSendMode === true ? (
+              <Field
+                label={gt({ context: "how a scheduled task sends its prompt" })`Delivery`}
+                htmlFor="scheduled-task-send-mode"
+              >
+                <Select
+                  value={draft.sendMode}
+                  onValueChange={(value) =>
+                    setDraft((current) => ({
+                      ...current,
+                      sendMode: value as ScheduledTaskSendMode,
+                    }))
+                  }
+                >
+                  <SelectTrigger size="sm" id="scheduled-task-send-mode">
+                    <SelectValue>
+                      {m(SCHEDULED_TASK_SEND_MODE_COPY[draft.sendMode].label)}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectPopup>
+                    {SCHEDULED_TASK_SEND_MODES.map((mode) => (
+                      <SelectItem
+                        key={mode}
+                        value={mode}
+                        label={m(SCHEDULED_TASK_SEND_MODE_COPY[mode].label)}
+                      >
+                        {m(SCHEDULED_TASK_SEND_MODE_COPY[mode].label)}
+                      </SelectItem>
+                    ))}
+                  </SelectPopup>
+                </Select>
+                <p className="text-xs text-muted-foreground">
+                  {m(SCHEDULED_TASK_SEND_MODE_COPY[draft.sendMode].description)}
+                </p>
+              </Field>
+            ) : null}
 
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label={gt`Project`} htmlFor="scheduled-task-project">

@@ -1,4 +1,3 @@
-import { pipe } from "effect/Function";
 import {
   ACP_REGISTRY_MAX_AGENTS,
   ACP_REGISTRY_SEARCH_QUERY_MAX_LENGTH,
@@ -30,11 +29,10 @@ import { ScrollArea } from "../ui/scroll-area";
 import { isConfiguredAcpRegistryAgent } from "./AddProviderInstanceDialog.logic";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { providerClients } from "./providerDriverMeta";
-import { msg, T, useGT, useMessages, Var, plural, part } from "gt-react";
-import { m } from "../../i18n/messages";
+import { msg, T, useGT, useMessages, Var, plural, part, type M } from "gt-react";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
-function errorMessage(error: unknown): string {
+function errorMessage(error: unknown, m: M): string {
   return error instanceof Error && error.message.trim()
     ? error.message
     : m(msg("The ACP could not be prepared."));
@@ -75,6 +73,7 @@ export function useAcpRegistrySearch(environmentId: EnvironmentId, enabled: bool
   const submittedQuery = typingSettled ? input.text.trim() : input.submitted;
   const [preparingId, setPreparingId] = useState<string | null>(null);
   const [prepareError, setPrepareError] = useState<string | null>(null);
+  const m = useMessages();
   const search = useEnvironmentQuery(
     enabled
       ? serverEnvironment.searchAcpRegistry({
@@ -84,7 +83,7 @@ export function useAcpRegistrySearch(environmentId: EnvironmentId, enabled: bool
             : { query: "", limit: ACP_REGISTRY_MAX_AGENTS },
         })
       : null,
-    useMessages(),
+    m,
   );
   const prepareAgent = useAtomCommand(serverEnvironment.prepareAcpRegistryAgent, {
     reportFailure: false,
@@ -123,7 +122,7 @@ export function useAcpRegistrySearch(environmentId: EnvironmentId, enabled: bool
         return;
       }
       if (!isAtomCommandInterrupted(result)) {
-        pipe(squashAtomCommandFailure(result), errorMessage, setPrepareError);
+        setPrepareError(errorMessage(squashAtomCommandFailure(result), m));
       }
     },
   };

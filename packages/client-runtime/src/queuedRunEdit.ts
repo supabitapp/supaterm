@@ -6,7 +6,7 @@
  */
 import type { RunId } from "@supaterm/contracts";
 import { Atom, type AtomRegistry } from "effect/reactivity";
-import { mFallback, msg } from "gt-i18n";
+import { msg, mSource } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 export interface QueuedRunStatus {
@@ -72,7 +72,7 @@ export function queuedRunEditBlockedReason(
   input: {
     readonly openQuestionCount: number;
   },
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string | null {
   return input.openQuestionCount > 0
     ? resolve(msg("Answer the question to edit queued messages"))

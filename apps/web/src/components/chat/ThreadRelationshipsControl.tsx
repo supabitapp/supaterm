@@ -566,6 +566,7 @@ export function ThreadRelationshipsPanel(props: {
           runId: subagent.runId,
           nativeTaskRef: subagent.nativeTaskRef,
           nativeStatus: subagent.status,
+          parked: subagent.status === "idle" && subagent.parked === true,
           driver: subagent.driver,
           providerInstanceId: subagent.providerInstanceId,
           origin: subagent.origin,
@@ -907,6 +908,7 @@ export function ThreadRelationshipsPanel(props: {
                 const agent = workflowGroup
                   ? projectedAgent
                   : (reconcileProjectedSubagent(projectedAgent, childThread) ?? undefined);
+                const parked = projectedAgent?.parked === true;
                 const canStop =
                   canOperateThread &&
                   agent &&
@@ -963,7 +965,7 @@ export function ThreadRelationshipsPanel(props: {
                     providers={providers}
                     driver={providerDriver}
                     elapsed={<AgentElapsed agent={agent} />}
-                    status={agent.status}
+                    status={parked ? "waiting" : agent.status}
                     result={agent.result}
                     progress={agent.progress}
                     parentThread={currentThread ?? undefined}
@@ -990,6 +992,7 @@ export function ThreadRelationshipsPanel(props: {
                     </span>
                     {agent &&
                     agent.status !== "failed" &&
+                    !parked &&
                     (agent.startedAt !== null || canStopWorkflow) ? (
                       <span
                         className={`shrink-0 text-2xs font-normal tabular-nums text-muted-foreground ${canStopWorkflow ? "min-w-6 text-end" : ""} ${trailingVisibilityClass}`}
@@ -1004,7 +1007,7 @@ export function ThreadRelationshipsPanel(props: {
                             : `shrink-0 text-2xs ${agent?.status === "failed" ? "text-destructive" : "text-muted-foreground"} ${trailingVisibilityClass}`
                         }
                       >
-                        {threadRelationshipStatusLabel(rowStatus, m)}
+                        {threadRelationshipStatusLabel(parked ? "waiting" : rowStatus, m)}
                       </span>
                     ) : null}
                   </>

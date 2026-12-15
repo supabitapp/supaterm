@@ -236,7 +236,6 @@ export function buildTiptapContent(
     blocks?: boolean;
     literalText?: boolean;
     literalLength?: number;
-    underscoreEmphasis?: boolean;
   },
 ): Record<string, unknown>[] {
   if (options?.literalText) {
@@ -294,9 +293,8 @@ export function buildTiptapContent(
     .join("");
   let atomIndex = 0;
   const buildInline = (content: string): InlineJson[] => {
-    const spans = styling
-      ? parseInlineMarkdown(content, options?.underscoreEmphasis ?? true)
-      : [{ text: content, marks: [] }];
+    // The composer writes emphasis with `*`, so `_` stays text: pasted `__init__` must not become `**init**`.
+    const spans = styling ? parseInlineMarkdown(content, false) : [{ text: content, marks: [] }];
     const inline: InlineJson[] = [];
     for (const span of spans) {
       span.text.split(sentinel).forEach((piece, index) => {
@@ -425,16 +423,25 @@ export function buildTiptapContent(
     }
     // The serializer separates a quote or list from the prose after it with one blank line; it is not an empty paragraph.
     // After a list it precedes any empty paragraphs the user left, so those survive.
+    // Markdown reads a numbered item that does not start at 1 straight after a line as more of that line.
+    const afterProse = isProseLine(entries[entryIndex - 1], false) && isProseLine(entry, true);
     let proseIndex = entryIndex + 1;
-    if (openQuote === null && rootLists.length > 0 && isProseLine(entry, true)) {
+    if (afterProse || (openQuote === null && rootLists.length > 0 && isProseLine(entry, true))) {
       while (isProseLine(entries[proseIndex], true)) proseIndex += 1;
     }
     const blockSeparator =
       (openQuote !== null || rootLists.length > 0) &&
       isProseLine(entry, true) &&
       isProseLine(entries[proseIndex], false);
+    const next = entries[proseIndex];
+    const laterListSeparator =
+      afterProse &&
+      next !== undefined &&
+      "line" in next &&
+      next.line.list?.kind === "ordered" &&
+      Number.parseInt(next.line.list.marker, 10) !== 1;
     flushQuote();
-    if (blockSeparator) {
+    if (blockSeparator || laterListSeparator) {
       flushLists();
       continue;
     }
@@ -508,12 +515,7 @@ export function buildDocJson(
   skillLabelFor: (name: string) => SkillMeta | null,
   options?: { styling?: boolean; literalText?: boolean },
 ) {
-  // The composer writes emphasis with `*`, so an underscore in its draft was typed as text.
-  const content = buildTiptapContent(value, skillLabelFor, {
-    ...options,
-    underscoreEmphasis: false,
-  });
-
+  const content = buildTiptapContent(value, skillLabelFor, options);
   if (content.at(-1)?.type === "horizontalRule") content.push({ type: "paragraph" });
   return { type: "doc", content };
 }

@@ -24,14 +24,14 @@ vi.mock(import("./CommandOutputPanel"), () => ({
 import { render } from "../../../test/render";
 import { PopoverCreateHandle } from "../ui/popover";
 import type { BackgroundTaskOutputTarget } from "./BackgroundWork";
-import { backgroundWorkNowItem } from "./ThreadActivityBanners";
+import { backgroundWorkNowItems } from "./ThreadActivityBanners";
 
 it("opens each listed task from the background work line while a subagent reports progress", async () => {
   const audit = "python3 audit.py -j 6\n> scratch/audit.log 2>&1";
   const at = DateTime.makeUnsafe("2026-11-25T00:00:00.000Z");
   const inspectThreadId = ThreadId.make("inspect-thread");
   const onOpenThread = vi.fn();
-  const item = backgroundWorkNowItem({
+  const item = backgroundWorkNowItems({
     environmentId: EnvironmentId.make("test"),
     threadId: ThreadId.make("thread"),
     projectId: ProjectId.make("project"),
@@ -81,7 +81,7 @@ it("opens each listed task from the background work line while a subagent report
     outputHandle: PopoverCreateHandle<BackgroundTaskOutputTarget>(),
     stop: null,
     onOpenThread,
-  });
+  }).background;
   await using screen = await render(
     <>
       {item?.description}
@@ -135,7 +135,7 @@ it("keeps Stop visible and reveals the remaining watches and command output as s
   });
   using _registry = { [Symbol.dispose]: () => registry.dispose() };
   const work = (withSubagent: boolean) =>
-    backgroundWorkNowItem({
+    backgroundWorkNowItems({
       environmentId,
       threadId: ThreadId.make("thread"),
       projectId,
@@ -160,7 +160,7 @@ it("keeps Stop visible and reveals the remaining watches and command output as s
       outputHandle,
       stop: { status: "ready", onStop: async () => {} },
       onOpenThread: vi.fn(),
-    });
+    }).background;
   const line = (width: number, withSubagent = false) => (
     <div style={{ width }}>
       <RegistryContext value={registry}>

@@ -41,9 +41,9 @@ import {
   ZapIcon,
 } from "@supaterm/icons";
 
-import { msg } from "gt-react";
+import { msg, mSource } from "gt-react";
 
-import { m, type MessageResolver } from "~/i18n/messages";
+import type { MessageResolver } from "~/i18n/messages";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
 
 export interface CodexMicroKeycap {
@@ -429,7 +429,7 @@ export const CODEX_MICRO_COMMAND_OPTIONS: ReadonlyMap<string, CodexMicroCommandO
 
 export function codexMicroActionLabel(
   action: CodexMicroAction | null,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   if (action === null) return resolve(msg("Unassigned"));
   switch (action.type) {

@@ -1,3 +1,4 @@
+import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import { relayName } from "@supaterm/shared/relay/name";
 import { CheckIcon, PlusIcon, QrCodeIcon } from "@supaterm/icons";
 import { type ReactNode, type RefObject, memo, useId, useState } from "react";
@@ -292,7 +293,9 @@ const PairingLinkListRow = memo(function PairingLinkListRow({
               ? gt`Could not copy pairing URL`
               : gt`Could not copy pairing code`
             : gt`Clipboard copy unavailable`,
-          description: canCopyToClipboard ? error.message : gt`Showing the full value instead.`,
+          description: canCopyToClipboard
+            ? (thrownErrorMessage(error, messages) ?? error.message)
+            : gt`Showing the full value instead.`,
         }),
       );
     },

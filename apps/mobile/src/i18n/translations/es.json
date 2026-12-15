@@ -51,16 +51,20 @@
     " no permite comandos de diseño de worktrees de proyectos."
   ],
   "8c98e3bc48894bde": ["La política de ", ["organization"], " no permite entornos vinculados."],
-  "b24be965174bad03": [
-    "Preparar el contexto mientras el agente trabaja con ",
+  "bba87ea73752fb03": [
+    "Prepara el contexto mientras el agente trabaja con ",
     ["codex"],
     ", ",
     ["claude"],
-    " o ",
+    ", ",
     ["pi"],
+    " o ",
+    ["openCode"],
     ". ",
     ["codex"],
-    " requiere compactación remota v2 y aplica los cambios en el siguiente turno."
+    " requiere la compactación remota v2 y aplica los cambios en el turno siguiente. ",
+    ["openCode"],
+    " requiere la versión 2.3.1 o posterior y aplica los cambios la próxima vez que Supaterm inicie su servidor."
   ],
   "d7bdf02787f3c1b2": ["La política de tu organización no permite el proveedor ", ["label"], "."],
   "d97bd583d69dc5a9": [
@@ -1245,6 +1249,26 @@
       }
     ]
   ],
+  "1734907a6ffda503": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Buscó herramientas de Supaterm ", ["count"], " vez"],
+        "other": ["Buscó herramientas de Supaterm ", ["count"], " veces"]
+      }
+    ]
+  ],
+  "db612cfe903088f7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Intentó buscar herramientas de Supaterm ", ["count"], " vez"],
+        "other": ["Intentó buscar herramientas de Supaterm ", ["count"], " veces"]
+      }
+    ]
+  ],
   "8c1d2bab52241228": [
     [
       "count",
@@ -1602,6 +1626,66 @@
       {
         "one": ["Intentó cambiar el tema ", ["count"], " vez"],
         "other": ["Intentó cambiar el tema ", ["count"], " veces"]
+      }
+    ]
+  ],
+  "aef5df95b3f3c660": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Comprobó los servidores MCP ", ["count"], " vez"],
+        "other": ["Comprobó los servidores MCP ", ["count"], " veces"]
+      }
+    ]
+  ],
+  "888e374f90f72c5c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Intentó comprobar los servidores MCP ", ["count"], " vez"],
+        "other": ["Intentó comprobar los servidores MCP ", ["count"], " veces"]
+      }
+    ]
+  ],
+  "e9b9f9db57cc859f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Configuró ", ["count"], " servidor MCP"],
+        "other": ["Configuró ", ["count"], " servidores MCP"]
+      }
+    ]
+  ],
+  "f80b4b6d124f8863": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Intentó configurar ", ["count"], " servidor MCP"],
+        "other": ["Intentó configurar ", ["count"], " servidores MCP"]
+      }
+    ]
+  ],
+  "b4bd920198f2446f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Eliminó ", ["count"], " servidor MCP"],
+        "other": ["Eliminó ", ["count"], " servidores MCP"]
+      }
+    ]
+  ],
+  "b9a1b086b2f18ed6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Intentó eliminar ", ["count"], " servidor MCP"],
+        "other": ["Intentó eliminar ", ["count"], " servidores MCP"]
       }
     ]
   ],
@@ -2725,6 +2809,7 @@
   "0c2ec130fcde3ee4": [["host"], " envió una configuración del servidor incompatible."],
   "e64a058cde21bcdc": "Actualiza el cliente y el servidor a versiones compatibles.",
   "b0869ddd3f0cf8c2": "Esta conexión no puede leer archivos del host. Vuelve a emparejar con un enlace nuevo para verlo.",
+  "2682ac8c9cb59733": "Falló la subida. Toca para reintentar.",
   "e8e07f50232cd188": "0 bytes",
   "355422b3b11276a5": [["size"], " KB"],
   "afdd4f7405c2b82b": [["size"], " MB"],
@@ -5021,6 +5106,48 @@
       }
     ]
   ],
+  "51963f5d0bd9ccdf": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Listó los servidores MCP",
+        "declined": "Se rechazó listar los servidores MCP",
+        "failed": "No se pudieron listar los servidores MCP",
+        "inProgress": "Listando servidores MCP",
+        "other": "Listando servidores MCP",
+        "stopped": "Se detuvo el listado de servidores MCP"
+      }
+    ]
+  ],
+  "e6cda34a73899236": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Configuró un servidor MCP",
+        "declined": "Se rechazó configurar un servidor MCP",
+        "failed": "No se pudo configurar un servidor MCP",
+        "inProgress": "Configurando un servidor MCP",
+        "other": "Configurando un servidor MCP",
+        "stopped": "Se detuvo la configuración de un servidor MCP"
+      }
+    ]
+  ],
+  "5ab61492f25b40ff": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Quitó un servidor MCP",
+        "declined": "Se rechazó quitar un servidor MCP",
+        "failed": "No se pudo quitar un servidor MCP",
+        "inProgress": "Quitando un servidor MCP",
+        "other": "Quitando un servidor MCP",
+        "stopped": "Se detuvo la eliminación de un servidor MCP"
+      }
+    ]
+  ],
   "18b653ce619754d2": [
     [
       "status",
@@ -5200,6 +5327,20 @@
         "inProgress": "Enviando un mensaje",
         "other": "Enviando un mensaje",
         "stopped": "Se dejó de enviar un mensaje"
+      }
+    ]
+  ],
+  "f54e05150600e1b3": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Se buscaron herramientas de Supaterm",
+        "declined": "Se rechazó buscar herramientas de Supaterm",
+        "failed": "No se pudieron buscar herramientas de Supaterm",
+        "inProgress": "Buscando herramientas de Supaterm",
+        "other": "Buscando herramientas de Supaterm",
+        "stopped": "Se detuvo la búsqueda de herramientas de Supaterm"
       }
     ]
   ],
@@ -10694,12 +10835,7 @@
   "72600840c33b912c": ["Mostrar más (", ["count"], " terminados ocultos)"],
   "05e9d1a32c0c6477": "Arrastra para reordenar, fijar o marcar como terminado. Los cambios se guardan al soltar.",
   "c0ba1ec68e4e3faf": "Comando",
-  "56a4f42d7088ad75": "Monitor",
-  "51501c6c2d5a471e": "Tarea en segundo plano",
   "a3a757da09429992": "Trabajo en segundo plano",
-  "f23bdd9e60895d3b": ["Abrir el subagente ", ["label"]],
-  "f5180693829ae420": ["Ocultar la salida de ", ["label"]],
-  "2a43c48cf359191c": ["Mostrar la salida de ", ["label"]],
   "38369af24a10ca6c": "Aún no hay salida.",
   "c3ae82e703d6e80b": "No hay nada ejecutándose en segundo plano.",
   "ea582287833b8fde": "Poner en cola",
@@ -11321,16 +11457,6 @@
       {
         "one": [["shown"], " hilo"],
         "other": [["shown"], " hilos"]
-      }
-    ]
-  ],
-  "079c938b15263152": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["shown"], " hilo con pull request"],
-        "other": [["shown"], " hilos con pull request"]
       }
     ]
   ],
@@ -12264,5 +12390,28 @@
   "56391cb324474b10": "Otra lectura",
   "7bfe6d72241ff293": "Filtros",
   "df402692553d8fd4": "Otra salida",
+  "ece450a743ee54dc": [
+    "Esperándote · ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "3e1325a7c4923f84": "Te necesita",
+  "94d9357656f20c22": ["Esperándote · ", ["tasks"]],
+  "9a471246c0b75e69": "Subagentes",
+  "9aea90dd2673afd1": "Ajustar la altura de la salida del comando",
+  "a97a2bca7216d622": "Abrir aprobación",
+  "820ab9da43259b4a": "Abrir pregunta",
+  "5ca008b1629ffacb": ["Pull requests: ", ["count"]],
+  "bbf04c5214fca9bb": "Entrega",
+  "cb6e80b32c4159b4": "En cola",
+  "a49146194dd37d55": "Espera a que termine el turno actual y luego inicia un turno nuevo.",
+  "db00c929f2ff47c0": "Redirigir o iniciar",
+  "8f978068b714399f": "Redirige el turno actual cuando puede recibir nuevas instrucciones. Si no, funciona como «En cola», que inicia un turno nuevo cuando el hilo está inactivo.",
+  "280f5129804c69ed": [["label"], " (opcional)"],
+  "025dcc42eb22e58a": "Abrir los hilos en tu último mensaje",
+  "3b2d9ef9d4799c03": "Abrir hilos",
+  "a4b4399b75cd2179": "Muestra tu último mensaje arriba con la respuesta debajo, en lugar de saltar al final.",
   "7ea4418c69b344ce": "Opciones"
 }
