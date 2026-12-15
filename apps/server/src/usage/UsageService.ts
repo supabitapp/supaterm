@@ -1747,6 +1747,7 @@ export const make = Effect.gen(function* () {
           });
           if (markedRefreshing) {
             yield* Effect.all([ensureScanCacheLoaded, loadSavedRates], { concurrency: 2 }).pipe(
+              Effect.andThen(noteScanFinished),
               Effect.forkIn(serviceScope),
             );
             const finishedAtMs = yield* Clock.currentTimeMillis;
@@ -2408,19 +2409,6 @@ export const make = Effect.gen(function* () {
               return true;
             }
             if (cacheDirty || persistedFileCacheVersion !== fileCacheVersion) return false;
-            // Reloading bumps fileCacheVersion; carry durable summaries over as a restart would.
-            if (!summaryCacheDirty && persistedRatesVersion === ratesVersion) {
-              for (const [key, entry] of persistedSummaries) {
-                const current = entry.fromDisk
-                  ? !ratesFileUpdatedSinceBoot && !scanCacheChangedSinceBoot
-                  : entry.ratesVersion === ratesVersion &&
-                    entry.fileCacheVersion === fileCacheVersion;
-                if (current) persistedSummaries.set(key, { ...entry, fromDisk: true });
-                else persistedSummaries.delete(key);
-              }
-              ratesFileUpdatedSinceBoot = false;
-              scanCacheChangedSinceBoot = false;
-            }
             scanCacheGeneration += 1;
             scanCacheLoaded = false;
             fileCache.clear();
