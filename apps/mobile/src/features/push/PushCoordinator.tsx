@@ -110,7 +110,7 @@ const hasWork = Atom.family((id: EnvironmentId) =>
   Atom.make((get) => {
     if (Platform.OS !== "ios") return true;
     const shell = get(environmentShell.stateValueAtom(id));
-    if (shell.status !== "live" || Option.isNone(shell.snapshot)) return null;
+    if (shell.status !== "live" || Option.isNone(shell.snapshot)) return false;
     const { threads, projects } = shell.snapshot.value;
     const byId = new Map(threads.map((thread) => [thread.id, thread]));
     return activityRows(threads, (threadId) => byId.get(threadId), Date.now()).some(
@@ -134,7 +134,7 @@ function LiveActivity({ id }: { id: EnvironmentId }) {
     const timer = setTimeout(() => setLapsed(sent), Math.max(0, sent + armedMs - Date.now()));
     return () => clearTimeout(timer);
   }, [sent]);
-  const wanted = working === true || (sent > 0 && lapsed !== sent);
+  const wanted = working || (sent > 0 && lapsed !== sent);
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- bind a rotating OS activity token to the connected environment
   useEffect(() => {
     let current = true;

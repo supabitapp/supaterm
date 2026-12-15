@@ -454,9 +454,8 @@ export const retireSubscriptions = (saved: () => ReadonlyMap<EnvironmentId, unkn
 
 type Active = Extract<Subscription, { phase: "active" }>;
 async function clearActivity(store: SubscriptionStore, id: EnvironmentId, record: Active) {
-  const { activityChannel, ...rest } = record;
+  const { activityChannel: _activityChannel, ...rest } = record;
   await native?.setActivity(record.keyId, null);
-  if (!activityChannel) return;
   await request(store.owner, "activity", {
     installation: record.installation,
     grant: record.grant,
