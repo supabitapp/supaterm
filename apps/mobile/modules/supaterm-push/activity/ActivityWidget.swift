@@ -118,8 +118,14 @@ private struct Summary {
   private func row(_ item: Item) -> some View {
     let quiet = item.row.status == "working" && !item.outdated
     return HStack(spacing: 8) {
-      Circle().fill(item.outdated ? Color.secondary : item.tint)
-        .frame(width: 6, height: 6).frame(width: 16)
+      Group {
+        if quiet {
+          Circle().fill(item.tint).frame(width: 6, height: 6)
+        } else {
+          Image(systemName: item.outdated ? "clock" : item.icon).font(.system(size: 11, weight: .semibold))
+            .foregroundStyle(item.outdated ? Color.secondary : item.tint)
+        }
+      }.frame(width: 16)
       Text(item.row.thread).font(.system(size: 13, weight: .medium)).foregroundStyle(Color.primary)
       Spacer(minLength: 12)
       Text(item.row.project).font(.system(size: 12)).foregroundStyle(Color.secondary)
@@ -127,13 +133,8 @@ private struct Summary {
         (Text((labels["as_of"] ?? "As of") + " ") + Text(asOf, style: .time))
           .font(.system(size: 12)).monospacedDigit().foregroundStyle(Color.secondary)
       }
-      if !quiet {
-        Text(item.label).foregroundStyle(item.outdated ? Color.secondary : item.tint)
-          .font(.system(size: 12, weight: .semibold))
-          .minimumScaleFactor(0.8).layoutPriority(1)
-      }
     }.lineLimit(1).contentShape(Rectangle())
-      .accessibilityElement(children: .combine).accessibilityValue(quiet ? item.label : "")
+      .accessibilityElement(children: .combine).accessibilityValue(item.label)
   }
 
   func rows(_ limit: Int) -> some View {
