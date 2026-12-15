@@ -9,6 +9,7 @@ import {
   type ScheduledTaskThreadMode,
   type ScheduledTaskSendMode,
   scheduledTaskThreadMode,
+  reportedScheduledRunStatus,
   type ModelSelection,
   type RuntimeMode,
   type ProviderInteractionMode,
@@ -198,15 +199,17 @@ export function nextRunLabel(
  * may steer a turn already running), not when the agent finishes. Say "sent".
  */
 export function lastRunLabel(
-  task: Pick<ScheduledTask, "lastRunStatus" | "lastRunAt">,
+  task: Pick<ScheduledTask, "lastRunStatus" | "lastRunQueued" | "lastRunAt">,
   now: number,
   resolve: MessageResolver = mSource,
 ): string | null {
-  switch (task.lastRunStatus) {
+  switch (reportedScheduledRunStatus(task)) {
     case "never":
       return null;
     case "running":
       return resolve(msg("Sending…"));
+    case "queued":
+      return resolve(msg({ context: "scheduled task run status" })`Queued`);
     case "failed":
       return resolve(msg("Couldn't send"));
     case "succeeded":

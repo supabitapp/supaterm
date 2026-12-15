@@ -497,11 +497,9 @@ function markdownServerConfigFields(config: ServerConfig | null, serverBrowser: 
     windowsDrivePaths: config?.environment.capabilities.windowsDrivePaths,
     homeDirectory: config?.homeDirectory,
     availableEditors: config?.availableEditors ?? NO_MARKDOWN_EDITORS,
-    revealInFileManagerLabel:
+    revealInFileManager:
       config?.shellRevealInFileManager === true && config.availableEditors.includes("file-manager")
-        ? config.shellRevealInFileManagerKind === undefined
-          ? revealInFileExplorerLabelForOs(config.environment.platform.os)
-          : revealInFileExplorerLabelForKind(config.shellRevealInFileManagerKind)
+        ? (config.shellRevealInFileManagerKind ?? config.environment.platform.os)
         : undefined,
   };
 }
@@ -517,7 +515,7 @@ function markdownServerConfigFieldsEqual(
     previous.isMacOS === next.isMacOS &&
     previous.windowsDrivePaths === next.windowsDrivePaths &&
     previous.homeDirectory === next.homeDirectory &&
-    previous.revealInFileManagerLabel === next.revealInFileManagerLabel &&
+    previous.revealInFileManager === next.revealInFileManager &&
     previous.availableEditors.length === next.availableEditors.length &&
     previous.availableEditors.every((editor, index) => editor === next.availableEditors[index])
   );
@@ -740,7 +738,7 @@ function useChatMarkdownState({
     pullRequestsEnabled,
     issuesEnabled,
     availableEditors,
-    revealInFileManagerLabel,
+    revealInFileManager,
     isMacOS,
     serverBrowser,
     windowsDrivePaths,
@@ -750,6 +748,14 @@ function useChatMarkdownState({
     threadRef !== undefined &&
     canOperatePreview &&
     (isPreviewSupportedInRuntime() || serverBrowser);
+  const revealInFileManagerLabel =
+    revealInFileManager === undefined
+      ? undefined
+      : revealInFileManager === "finder" ||
+          revealInFileManager === "file-explorer" ||
+          revealInFileManager === "files"
+        ? revealInFileExplorerLabelForKind(revealInFileManager, messages)
+        : revealInFileExplorerLabelForOs(revealInFileManager, messages);
   const projects = useProjects();
   const repositoryIdentity = useThreadRepositoryIdentity(threadRef ?? null);
   const issueProjects = projects.filter((project) => project.environmentId === environmentId);

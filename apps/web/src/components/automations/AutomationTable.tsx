@@ -398,7 +398,7 @@ function LastRunStatus({ task, now }: { readonly task: ScheduledTask; readonly n
   const status = task.lastRunStatus;
   const label = lastRunLabel(task, now, m);
   if (reportedScheduledRunStatus(task) === "queued") {
-    return <Badge variant="outline">{gt({ context: "scheduled task run status" })`Queued`}</Badge>;
+    return <Badge variant="outline">{label}</Badge>;
   }
   if (status === "never" || status === "succeeded") {
     return (

@@ -48,7 +48,7 @@ function isOpenWork(thread: EnvironmentThreadShell, now: string): boolean {
 
 function attentionRank(thread: EnvironmentThreadShell): number {
   const status = resolveSidebarThreadStatus(thread);
-  if (status === "approval" || status === "input") return 0;
+  if (status === "approval" || status === "input" || status === "action") return 0;
   if (hasUnseenCompletion(thread)) return 1;
   if (status === "preparing" || status === "working") return 2;
   return 3;

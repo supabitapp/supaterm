@@ -464,6 +464,9 @@ describe("automation labels", () => {
     expect(lastRunLabel({ lastRunStatus: "succeeded", lastRunAt: at(-5 * 60_000) }, now)).toBe(
       "Sent 5m ago",
     );
+    expect(
+      lastRunLabel({ lastRunStatus: "succeeded", lastRunQueued: true, lastRunAt: at(0) }, now),
+    ).toBe("Queued");
     expect(lastRunLabel({ lastRunStatus: "failed", lastRunAt: at(-60_000) }, now)).toBe(
       "Couldn't send",
     );

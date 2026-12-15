@@ -949,19 +949,7 @@ export function buildPaletteRemoteSourceReadiness(
   discovery: SourceControlDiscoveryResult | null,
   resolve: MessageResolver = mSource,
 ): AddProjectRemoteSourceReadiness {
-  const readiness = buildAddProjectRemoteSourceReadiness(discovery, resolve);
-  return (source) => {
-    const entry = readiness(source);
-    return entry.hint === null
-      ? entry
-      : {
-          ...entry,
-          hint: entry.hint.replace(
-            "Open Source control settings",
-            "Open Settings -> Source control & issues",
-          ),
-        };
-  };
+  return buildAddProjectRemoteSourceReadiness(discovery, resolve);
 }
 
 export function errorMessage(error: unknown, resolve: MessageResolver = mSource): string {

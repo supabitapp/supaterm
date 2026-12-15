@@ -83,7 +83,6 @@ function ThreadNowLine({
           {hasText ? null : actions}
         </div>
       ) : null}
-      {item.popover}
     </>
   );
 }
@@ -121,6 +120,7 @@ export function ThreadNow({
       {attention ? <ThreadNowLine item={attention} announce /> : null}
       {work ? <ThreadNowLine item={work} /> : null}
       {goal ? <ThreadNowLine item={goal} /> : null}
+      {attention?.popover ?? work?.popover ?? goal?.popover}
     </>
   );
 }
