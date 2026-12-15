@@ -2348,7 +2348,7 @@ function useLargeFileActions(input: {
   const view = useOwnerWindow();
   const m = useMessages();
   const gt = useGT();
-  const [saving, setSaving] = useState(false);
+  const [savingNames, setSavingNames] = useState<ReadonlySet<string>>(() => new Set());
   const refreshAssetUrl = useAssetUrlRefresh(input.environmentId, input.resource);
   const showError = (cause: unknown) => {
     toastManager.add({
@@ -2358,14 +2358,15 @@ function useLargeFileActions(input: {
     });
   };
   return {
-    saving,
+    saving: savingNames.has(input.name),
     copy: () => {
       const read = input.read.current;
       if (!read) return;
       void read().then(input.copy).catch(showError);
     },
     save: () => {
-      setSaving(true);
+      const name = input.name;
+      setSavingNames((names) => new Set(names).add(name));
       void (async () => {
         const url = await refreshAssetUrl();
         if (!url) throw new Error(gt`Reconnect to the environment and try again.`);
@@ -2375,11 +2376,13 @@ function useLargeFileActions(input: {
         setTimeout(() => URL.revokeObjectURL(downloadUrl), 30_000);
         const anchor = view.document.createElement("a");
         anchor.href = downloadUrl;
-        anchor.download = input.name.split(/[\\/]/).at(-1) || input.name;
+        anchor.download = name.split(/[\\/]/).at(-1) || name;
         anchor.click();
       })()
         .catch(showError)
-        .finally(() => setSaving(false));
+        .finally(() =>
+          setSavingNames((names) => new Set([...names].filter((saving) => saving !== name))),
+        );
     },
   };
 }
