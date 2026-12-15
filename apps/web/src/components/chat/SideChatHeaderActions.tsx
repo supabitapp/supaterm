@@ -9,7 +9,7 @@ import {
 } from "@supaterm/client-runtime/state/thread-workflows";
 import { scopedThreadKey } from "@supaterm/client-runtime/environment";
 import { AuthOrchestrationOperateScope, type ScopedThreadRef } from "@supaterm/contracts";
-import { TrashIcon } from "@supaterm/icons";
+import { AtSignIcon, MaximizeIcon, TrashIcon } from "@supaterm/icons";
 import { threadContextRecord } from "@supaterm/shared/composerContextReferences";
 import { useState } from "react";
 
@@ -154,7 +154,10 @@ export function SideChatHeaderActions(props: {
               aria-disabled={!canAddToChat || undefined}
               onClick={addToChat}
             >
-              <T>Add to chat</T>
+              <AtSignIcon aria-hidden className="hidden @max-[28rem]/chat-header:block" />
+              <span className="@max-[28rem]/chat-header:sr-only">
+                <T>Add to chat</T>
+              </span>
             </Button>
           }
         />
@@ -173,7 +176,10 @@ export function SideChatHeaderActions(props: {
               disabled={!canOperate || busy}
               onClick={() => void promote()}
             >
-              <T context="verb, turns the side chat into a full thread">Promote</T>
+              <MaximizeIcon aria-hidden className="hidden @max-[28rem]/chat-header:block" />
+              <span className="@max-[28rem]/chat-header:sr-only">
+                <T context="verb, turns the side chat into a full thread">Promote</T>
+              </span>
             </Button>
           }
         />

@@ -313,7 +313,7 @@ export const ChatHeader = memo(function ChatHeader({
     <div
       ref={breadcrumbContainerRef}
       className={cn(
-        "flex min-w-0 flex-1 items-center gap-2 sm:gap-3",
+        "@container/chat-header flex min-w-0 flex-1 items-center gap-2 sm:gap-3",
         TRAILING_CONTROLS_PADDING[trailingControls],
       )}
       onContextMenu={handleHeaderContextMenu}

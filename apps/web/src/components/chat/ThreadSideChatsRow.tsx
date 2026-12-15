@@ -1,4 +1,5 @@
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
+import { resolvePendingThreadRequest } from "@supaterm/client-runtime/state/thread-row-status";
 import type { ScopedThreadRef } from "@supaterm/contracts";
 import { MessagesSquareIcon } from "@supaterm/icons";
 import { T, useGT } from "gt-react";
@@ -10,7 +11,6 @@ import { useSideChats } from "../../state/entities";
 import { textDirection } from "~/textDirection";
 import { Button } from "../ui/button";
 
-/** The thread's side chats above its composer, for when thread details is closed. */
 export function ThreadSideChatsRow(props: { readonly threadRef: ScopedThreadRef }) {
   const gt = useGT();
   const sideChats = useSideChats(props.threadRef);
@@ -25,12 +25,7 @@ export function ThreadSideChatsRow(props: { readonly threadRef: ScopedThreadRef 
       </span>
       <div className="flex min-w-0 flex-1 gap-1 overflow-x-auto [scrollbar-width:none]">
         {sideChats.map((sideChat) => {
-          const needs =
-            sideChat.hasPendingApprovals || sideChat.pendingSubagentRequest === "approval"
-              ? "approval"
-              : sideChat.hasPendingUserInput || sideChat.pendingSubagentRequest
-                ? "input"
-                : null;
+          const needs = resolvePendingThreadRequest(sideChat);
           const childRef = scopeThreadRef(props.threadRef.environmentId, sideChat.id);
           return (
             <Button

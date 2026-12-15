@@ -35,15 +35,26 @@ type ThreadRowStatusInput = Pick<
   readonly pendingBackgroundTasks?: EnvironmentThreadShell["pendingBackgroundTasks"];
 };
 
-export function resolveThreadRowStatus(thread: ThreadRowStatusInput): ThreadRowStatus {
-  const connectionStatus = resolveThreadConnectionStatus(thread);
-  if (connectionStatus !== null) return connectionStatus;
+export function resolvePendingThreadRequest(
+  thread: Pick<
+    EnvironmentThreadShell,
+    "hasPendingApprovals" | "hasPendingUserInput" | "pendingSubagentRequest"
+  >,
+): "approval" | "input" | null {
   if (thread.hasPendingApprovals || thread.pendingSubagentRequest === "approval") {
     return "approval";
   }
   if (thread.hasPendingUserInput || thread.pendingSubagentRequest === "user_input") {
     return "input";
   }
+  return null;
+}
+
+export function resolveThreadRowStatus(thread: ThreadRowStatusInput): ThreadRowStatus {
+  const connectionStatus = resolveThreadConnectionStatus(thread);
+  if (connectionStatus !== null) return connectionStatus;
+  const pendingRequest = resolvePendingThreadRequest(thread);
+  if (pendingRequest !== null) return pendingRequest;
   if (thread.runtime?.status === "running" && thread.blockedOnThreadWait === true) {
     return "waiting";
   }

@@ -48,17 +48,17 @@ function ActionChip(props: {
       accessibilityHint={props.hint}
       accessibilityState={{ disabled: Boolean(props.disabled) }}
       disabled={props.disabled}
-      hitSlop={{ top: 10, bottom: 10, left: 4, right: 4 }}
       onPress={props.onPress}
       className={cn(
-        "rounded-full px-3 py-1 active:opacity-70",
-        tone.chip,
-        props.disabled && "opacity-50",
+        "min-h-[44px] justify-center",
+        props.disabled ? "opacity-50" : "active:opacity-70",
       )}
     >
-      <Text className={cn("text-xs font-supaterm-medium", tone.label)} numberOfLines={1}>
-        {props.label}
-      </Text>
+      <View className={cn("rounded-full px-3 py-1", tone.chip)}>
+        <Text className={cn("text-xs font-supaterm-medium", tone.label)} numberOfLines={1}>
+          {props.label}
+        </Text>
+      </View>
     </Pressable>
   );
 }
@@ -150,7 +150,7 @@ export function SideChatActionsRow(props: {
     });
 
   return (
-    <View className="flex-row items-center gap-2 pb-2 pl-4 pr-4">
+    <View className="flex-row items-center gap-2 pl-4 pr-4">
       <SymbolView
         name="bubble.left.and.bubble.right"
         size={12}
