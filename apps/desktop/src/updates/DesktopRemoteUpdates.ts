@@ -413,7 +413,24 @@ export const listen: Effect.Effect<
       ),
     );
 
-  yield* Stream.runForEach(publisher.updateRequests, handleRequest).pipe(Effect.forkScoped);
+  yield* publisher.updateRequests.pipe(
+    Stream.tap((request) =>
+      updates.getState.pipe(
+        Effect.flatMap((state) =>
+          publisher.publishUpdateReport({
+            version: 1,
+            type: "desktopUpdateStatus",
+            requestId: request.requestId,
+            received: true,
+            state,
+          }),
+        ),
+      ),
+    ),
+    Stream.buffer({ capacity: "unbounded" }),
+    Stream.runForEach(handleRequest),
+    Effect.forkScoped,
+  );
 
   yield* Stream.runForEach(publisher.updateCancellations, (cancellation) =>
     Effect.gen(function* () {

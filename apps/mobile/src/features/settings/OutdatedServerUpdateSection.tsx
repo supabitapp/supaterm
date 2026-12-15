@@ -89,7 +89,9 @@ export function OutdatedServerUpdateSection({
               ? gt`Restarting and reconnecting…`
               : state.stage === "installing"
                 ? gt`Installing update…`
-                : gt`Downloading update…`
+                : state.stage === "starting"
+                  ? gt`Starting update…`
+                  : gt`Downloading update…`
             : release
               ? release.targetVersion
                 ? gt`Version ${{ version: release.targetVersion }} is available.`

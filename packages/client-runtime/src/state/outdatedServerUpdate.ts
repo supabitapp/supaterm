@@ -55,7 +55,7 @@ export function createOutdatedServerUpdateCommand<E>(
       const stateAtom = serverUpdateStateAtom(target.environmentId);
       const targetVersion = target.input.targetVersion;
       const fromVersion = target.fromVersion ?? targetVersion;
-      let currentStage: ServerUpdateStage = "downloading";
+      let currentStage: ServerUpdateStage = "starting";
       const setStage = (stage: ServerUpdateStage) =>
         Effect.sync(() => {
           currentStage = stage;

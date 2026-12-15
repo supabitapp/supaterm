@@ -2,12 +2,14 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import type { DesktopUpdateState, DesktopUpdateStatusReport } from "@supaterm/contracts";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
+import * as TestClock from "effect/testing/TestClock";
 
 import * as ServerConfig from "../config.ts";
 import * as DesktopTelemetryReceiver from "../resourceTelemetry/DesktopTelemetryReceiver.ts";
@@ -62,6 +64,8 @@ interface HarnessOptions {
   readonly controlFd?: number | undefined;
   readonly reports?: (requestId: string) => readonly DesktopUpdateStatusReport[];
   readonly keepOpen?: boolean;
+  readonly deliver?: Effect.Effect<void>;
+  readonly cancel?: Effect.Effect<void>;
 }
 
 const makeHarness = Effect.fn("test.make_desktop_app_update_harness")(function* (
@@ -97,7 +101,8 @@ const makeHarness = Effect.fn("test.make_desktop_app_update_harness")(function* 
           requestDesktopUpdate: (requestId) =>
             Effect.sync(() => {
               currentRequestId = requestId;
-            }),
+            }).pipe(Effect.andThen(options.deliver ?? Effect.void)),
+          cancelDesktopUpdate: () => options.cancel ?? Effect.void,
           desktopUpdates: Effect.succeed({
             latest: Option.none<DesktopUpdateStatusReport>(),
             changes,
@@ -115,6 +120,10 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("desktop app upda
     Effect.gen(function* () {
       const { service } = yield* makeHarness({
         reports: (requestId) => [
+          {
+            ...report(requestId, makeState({ status: "downloaded", downloadedVersion: "1.2.3" })),
+            received: true,
+          },
           report(requestId, makeState({ status: "checking" })),
           report(requestId, makeState({ status: "available", availableVersion: "1.2.4" })),
           report(requestId, makeState({ status: "downloading", downloadPercent: 40 })),
@@ -206,6 +215,54 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("desktop app upda
       expect((yield* service.run(() => Effect.void).pipe(Effect.flip)).reason).toBe(
         "The desktop app stopped reporting its update.",
       );
+    }),
+  );
+
+  it.effect("fails within a minute when the desktop never acknowledges the request", () =>
+    Effect.gen(function* () {
+      const { service } = yield* makeHarness({
+        reports: () => [report("another-request", makeState({ status: "downloading" }))],
+        keepOpen: true,
+      });
+      const run = yield* Effect.forkChild(service.run(() => Effect.void).pipe(Effect.flip), {
+        startImmediately: true,
+      });
+      yield* TestClock.adjust(Duration.minutes(1));
+      expect((yield* Fiber.join(run)).reason).toBe(
+        "The Supaterm desktop app on this machine is not responding. Restart it, then try again.",
+      );
+    }),
+  );
+
+  it.effect("fails within a minute when neither the request nor its cancel can be written", () =>
+    Effect.gen(function* () {
+      const { service } = yield* makeHarness({ deliver: Effect.never, cancel: Effect.never });
+      const run = yield* Effect.forkChild(service.run(() => Effect.void).pipe(Effect.flip), {
+        startImmediately: true,
+      });
+      yield* TestClock.adjust(Duration.minutes(1));
+      yield* TestClock.adjust(Duration.seconds(5));
+      expect((yield* Fiber.join(run)).reason).toBe(
+        "The Supaterm desktop app on this machine is not responding. Restart it, then try again.",
+      );
+    }),
+  );
+
+  it.effect("keeps waiting after the desktop acknowledges the request", () =>
+    Effect.gen(function* () {
+      const { service } = yield* makeHarness({
+        reports: (requestId) => [report(requestId, makeState())],
+        keepOpen: true,
+      });
+      const run = yield* Effect.forkChild(
+        service.run(() => Effect.void),
+        {
+          startImmediately: true,
+        },
+      );
+      yield* TestClock.adjust(Duration.minutes(2));
+      expect(run.pollUnsafe()).toBeUndefined();
+      yield* Fiber.interrupt(run);
     }),
   );
 

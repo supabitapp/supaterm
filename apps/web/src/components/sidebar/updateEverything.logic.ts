@@ -422,13 +422,7 @@ export async function runUpdateEverything<Providers, Servers>(
   return { localReady, ...remote };
 }
 
-export type UpdateRunMachineStatus =
-  | "providers"
-  | "waiting"
-  | "downloading"
-  | "restarting"
-  | "done"
-  | "failed";
+export type UpdateRunMachineStatus = keyof typeof RUN_STATUS_LABELS;
 
 export interface UpdateRunMachine {
   readonly environmentId: EnvironmentId;
@@ -460,6 +454,7 @@ export function resolveUpdateRunMachineStatus(
   if (machine.handedOffVersion !== null) return "restarting";
   if (phase === "providers" && machine.updatesProviders) return "providers";
   if (machine.server !== null && serverState.status === "running") {
+    if (serverState.stage === "starting") return "starting";
     return serverState.stage === "resuming" ? "restarting" : "downloading";
   }
   return "waiting";
@@ -612,9 +607,10 @@ export function describeUpdateCapsule(
   };
 }
 
-export const RUN_STATUS_LABELS: Record<UpdateRunMachineStatus, string> = {
+export const RUN_STATUS_LABELS = {
   providers: msg("updating providers"),
   waiting: msg("waiting"),
+  starting: msg("starting"),
   downloading: msg("downloading"),
   restarting: msg("restarting"),
   done: msg("done"),

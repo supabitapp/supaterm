@@ -548,6 +548,23 @@ describe("DesktopRemoteUpdates", () => {
     );
   });
 
+  it.effect("acknowledges a request while an earlier one is still preparing", () => {
+    const releaseCheck = Deferred.makeUnsafe<void>();
+    const harness = makeHarness({ checkForUpdates: Deferred.await(releaseCheck) });
+
+    return runRemoteUpdatesTest(harness, ({ reports, requests }) =>
+      Effect.gen(function* () {
+        yield* Queue.offer(requests, request("req-busy"));
+        yield* settle;
+        yield* Queue.offer(requests, request("req-waiting"));
+        yield* settle;
+
+        assert.isTrue(reports.some((report) => report.requestId === "req-waiting"));
+        assert.equal(harness.checkCount(), 1);
+      }),
+    );
+  });
+
   it.effect("does not install after cancellation wins the commit claim", () => {
     const harness = makeHarness();
 

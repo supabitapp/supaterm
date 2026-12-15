@@ -42,6 +42,7 @@ import { msg, T, useGT, useMessages, type M, mSource } from "gt-react";
 import { type MessageResolver } from "../i18n/messages";
 
 const UPDATE_STAGE_LABELS: Record<ServerUpdateStage, string> = {
+  starting: msg("Starting…"),
   downloading: msg("Downloading…"),
   installing: msg("Downloading…"),
   resuming: msg("Restarting…"),
