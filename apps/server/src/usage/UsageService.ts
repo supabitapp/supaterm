@@ -97,6 +97,7 @@ const STALE_TEMP_DIRECTORY_MS = 60 * 60 * 1000;
 const TRANSCRIPT_READ_CONCURRENCY = 4;
 const TRANSCRIPT_DIR_CONCURRENCY = 4;
 const PERSIST_DEBOUNCE_MS = 2_000;
+const SCAN_CACHE_IDLE_MS = 10 * 60_000;
 const SUMMARY_CACHE_CAPACITY = 16;
 const PERSISTED_SUMMARY_LIMIT = 6;
 const SUMMARY_DISK_CACHE_FILE_NAME = "usage-summary-cache-v1.json";
@@ -842,44 +843,43 @@ export const make = Effect.gen(function* () {
   });
 
   let scanCacheLoaded = false;
-  // Share first loads so concurrent readers cannot scan against a still-empty cache.
-  const ensureScanCacheLoaded = yield* Effect.cached(
-    Effect.gen(function* () {
-      const readDocument = (filePath: string) =>
-        fileSystem.readFileString(filePath).pipe(
-          Effect.flatMap((raw) => decodeScanCacheFile(raw)),
-          Effect.catchCause(() => Effect.succeed(null)),
-        );
-      let document = yield* readDocument(scanCachePath);
-      const current = document !== null;
-      for (const fileName of LEGACY_SCAN_CACHE_FILE_NAMES) {
-        if (document !== null) break;
-        document = yield* readDocument(path.join(config.stateDir, fileName));
-        cacheDirty = document !== null;
-      }
-      if (document === null) {
-        scanCacheLoaded = true;
-        return;
-      }
-      const decoded = decodeScanCache(document, transcriptFormats);
-      for (const [path, entry] of decoded) setFileCache(path, entry);
-      if (current && !cacheDirty) persistedFileCacheVersion = fileCacheVersion;
+  const loadScanCache = Effect.gen(function* () {
+    const readDocument = (filePath: string) =>
+      fileSystem.readFileString(filePath).pipe(
+        Effect.flatMap((raw) => decodeScanCacheFile(raw)),
+        Effect.catchCause(() => Effect.succeed(null)),
+      );
+    let document = yield* readDocument(scanCachePath);
+    const current = document !== null;
+    for (const fileName of LEGACY_SCAN_CACHE_FILE_NAMES) {
+      if (document !== null) break;
+      document = yield* readDocument(path.join(config.stateDir, fileName));
+      cacheDirty = document !== null;
+    }
+    if (document === null) {
       scanCacheLoaded = true;
-      const saved = (document as { readonly files?: unknown }).files;
-      const complete =
-        typeof saved === "object" && saved !== null && Object.keys(saved).length === decoded.size;
-      const sources = decodeCachedSources(document);
-      if (Option.isSome(sources)) {
-        for (const [key, source] of Object.entries(sources.value.sources))
-          sourceCache.set(key, source);
-        // Coverage describes the saved files, so it needs every one, in this version's format.
-        if (current && complete && fileCache.size > 0) {
-          for (const [key, since] of Object.entries(sources.value.coveredSince ?? {}))
-            coveredSince.set(key, since);
-        }
+      return;
+    }
+    const decoded = decodeScanCache(document, transcriptFormats);
+    for (const [path, entry] of decoded) setFileCache(path, entry);
+    if (current && !cacheDirty) persistedFileCacheVersion = fileCacheVersion;
+    scanCacheLoaded = true;
+    const saved = (document as { readonly files?: unknown }).files;
+    const complete =
+      typeof saved === "object" && saved !== null && Object.keys(saved).length === decoded.size;
+    const sources = decodeCachedSources(document);
+    if (Option.isSome(sources)) {
+      for (const [key, source] of Object.entries(sources.value.sources))
+        sourceCache.set(key, source);
+      // Coverage describes the saved files, so it needs every one, in this version's format.
+      if (current && complete && fileCache.size > 0) {
+        for (const [key, since] of Object.entries(sources.value.coveredSince ?? {}))
+          coveredSince.set(key, since);
       }
-    }),
-  );
+    }
+  });
+  // Share first loads so concurrent readers cannot scan against a still-empty cache.
+  let ensureScanCacheLoaded = yield* Effect.cached(loadScanCache);
 
   interface PersistedSummaryEntry {
     readonly summary: UsageSummary;
@@ -2350,6 +2350,49 @@ export const make = Effect.gen(function* () {
 
   const inflightScans = new Map<string, Deferred.Deferred<UsageSummary, UsageReadError>>();
 
+  // The parsed scan cache holds every record in the retention window, hundreds of MB for heavy
+  // users, while reloading it from disk takes under a second. Drop it once reads go quiet.
+  let lastScanFinishedAtMs = 0;
+  let idleEviction: Fiber.Fiber<void> | undefined;
+  const isScanCacheIdle = (nowMs: number) =>
+    inflightScans.size === 0 && nowMs - lastScanFinishedAtMs >= SCAN_CACHE_IDLE_MS;
+  const evictScanCacheWhenIdle = Effect.gen(function* () {
+    while (true) {
+      const nowMs = yield* Clock.currentTimeMillis;
+      if (!isScanCacheIdle(nowMs)) {
+        const remainingMs = SCAN_CACHE_IDLE_MS - (nowMs - lastScanFinishedAtMs);
+        yield* Effect.sleep(Duration.millis(Math.max(remainingMs, 1_000)));
+        continue;
+      }
+      yield* awaitPersisted;
+      if (!isScanCacheIdle(yield* Clock.currentTimeMillis) || cacheDirty) {
+        yield* Effect.sleep(Duration.millis(SCAN_CACHE_IDLE_MS));
+        continue;
+      }
+      fileCache.clear();
+      dedupeKeyCounts.clear();
+      sourceCache.clear();
+      coveredSince.clear();
+      lastFullScans.clear();
+      summaryCache.clear();
+      scanCacheLoaded = false;
+      ensureScanCacheLoaded = yield* Effect.cached(loadScanCache);
+      return;
+    }
+  }).pipe(
+    Effect.ensuring(
+      Effect.sync(() => {
+        idleEviction = undefined;
+      }),
+    ),
+  );
+  const noteScanFinished = Effect.gen(function* () {
+    lastScanFinishedAtMs = yield* Clock.currentTimeMillis;
+    if (idleEviction === undefined) {
+      idleEviction = yield* evictScanCacheWhenIdle.pipe(Effect.forkIn(serviceScope));
+    }
+  });
+
   const scanKey = (
     input: UsageSummaryInput,
     settings: ServerSettingsValue,
@@ -2392,6 +2435,7 @@ export const make = Effect.gen(function* () {
           Effect.onExit((exit) =>
             Effect.sync(() => inflightScans.delete(key)).pipe(
               Effect.andThen(Exit.isSuccess(exit) ? schedulePersist : Effect.void),
+              Effect.andThen(noteScanFinished),
               Effect.andThen(Deferred.done(created, exit)),
             ),
           ),
