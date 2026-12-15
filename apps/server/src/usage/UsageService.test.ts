@@ -1282,35 +1282,26 @@ describe("UsageService", () => {
       }),
   );
 
-  it.effect("fails a read rather than overwrite an unreadable scan cache", () =>
+  it.effect("reloads an idle scan cache from disk and keeps deleted transcripts", () =>
     Effect.gen(function* () {
       const { transcript, settings, home } = yield* setup;
       yield* Effect.promise(() => NodeFSP.writeFile(transcript, claudeLine(1, 5)));
-      const read = Effect.gen(function* () {
+      const cachePath = NodePath.join(home, "usage-idle-cache", "userdata", SCAN_CACHE_FILE_NAME);
+      yield* Effect.gen(function* () {
         const service = yield* UsageService.make;
-        const summary = yield* service.readSummary(WINDOW);
+        assert.strictEqual(totalOutputTokens(yield* service.readSummary(WINDOW)), 5);
         yield* service.awaitPersisted;
-        return summary;
+        yield* Effect.promise(() => NodeFSP.rm(transcript));
+        yield* TestClock.adjust(Duration.minutes(11));
+        yield* Effect.promise(() => NodeFSP.chmod(cachePath, 0o000));
+        const failed = yield* Effect.flip(service.readSummary(WINDOW));
+        assert.strictEqual(failed.reason, "scanFailed");
+        yield* Effect.promise(() => NodeFSP.chmod(cachePath, 0o600));
+        assert.strictEqual(totalOutputTokens(yield* service.readSummary(WINDOW)), 5);
       }).pipe(
         Effect.scoped,
-        Effect.provide(layerService({ prefix: "usage-unreadable-cache", home, settings })),
+        Effect.provide(layerService({ prefix: "usage-idle-cache", home, settings })),
       );
-      assert.strictEqual(totalOutputTokens(yield* read), 5);
-      const cachePath = NodePath.join(
-        home,
-        "usage-unreadable-cache",
-        "userdata",
-        SCAN_CACHE_FILE_NAME,
-      );
-      yield* Effect.promise(async () => {
-        await NodeFSP.rm(transcript);
-        await NodeFSP.chmod(cachePath, 0o000);
-      });
-      const failed = yield* Effect.flip(read);
-      assert.instanceOf(failed, UsageReadError);
-      assert.strictEqual(failed.reason, "scanFailed");
-      yield* Effect.promise(() => NodeFSP.chmod(cachePath, 0o600));
-      assert.strictEqual(totalOutputTokens(yield* read), 5);
     }),
   );
 

@@ -868,15 +868,20 @@ export const make = Effect.gen(function* () {
       ),
     );
   const loadScanCache = Effect.gen(function* () {
-    const generation = scanCacheGeneration;
-    let document = yield* readDocument(scanCachePath);
-    const current = document !== null;
-    for (const fileName of LEGACY_SCAN_CACHE_FILE_NAMES) {
-      if (document !== null) break;
-      document = yield* readDocument(path.join(config.stateDir, fileName));
-    }
-    // A load that outlived an eviction would publish over newer scans.
-    if (generation !== scanCacheGeneration) return;
+    let generation: number;
+    let document: unknown;
+    let current: boolean;
+    // Reads that span an eviction may predate scans persisted since; read again. Everything after
+    // this loop is synchronous, so publishing cannot interleave with an eviction.
+    do {
+      generation = scanCacheGeneration;
+      document = yield* readDocument(scanCachePath);
+      current = document !== null;
+      for (const fileName of LEGACY_SCAN_CACHE_FILE_NAMES) {
+        if (document !== null) break;
+        document = yield* readDocument(path.join(config.stateDir, fileName));
+      }
+    } while (generation !== scanCacheGeneration);
     if (!current) cacheDirty = document !== null;
     if (document === null) {
       scanCacheLoaded = true;
@@ -900,10 +905,14 @@ export const make = Effect.gen(function* () {
       }
     }
   });
-  // Share first loads so concurrent readers cannot scan against a still-empty cache.
-  const [ensureScanCacheLoaded, invalidateScanCache] = yield* Effect.cachedInvalidateWithTTL(
-    loadScanCache,
-    Exit.match({ onSuccess: () => Duration.infinity, onFailure: () => Duration.zero }),
+  // Share loads so concurrent readers cannot scan against a still-empty cache.
+  const scanCacheLoadLock = yield* Semaphore.make(1);
+  const ensureScanCacheLoaded = Effect.suspend(() =>
+    scanCacheLoaded
+      ? Effect.void
+      : scanCacheLoadLock.withPermit(
+          Effect.suspend(() => (scanCacheLoaded ? Effect.void : loadScanCache)),
+        ),
   );
 
   interface PersistedSummaryEntry {
@@ -1028,45 +1037,43 @@ export const make = Effect.gen(function* () {
     summaryCacheDirty = true;
   };
 
-  const [ensurePersistedSummariesLoaded, invalidatePersistedSummaries] =
-    yield* Effect.cachedInvalidateWithTTL(
-      Effect.gen(function* () {
-        const raw = yield* fileSystem.readFileString(summaryCachePath);
-        const saved = yield* decodePersistedSummaryCache(raw);
-        if (saved.contractVersion !== USAGE_CONTRACT_VERSION) return;
-        const [scanStat, ratesStat] = yield* Effect.all([
-          statFingerprint(scanCachePath),
-          statFingerprint(ratesCachePath),
-        ]);
-        // Drop stale disk snapshots on load so a later flush can never re-stamp them as valid.
-        if (
-          scanStat.size === 0 ||
-          scanStat.size !== saved.scanCacheSize ||
-          scanStat.mtimeMs !== saved.scanCacheMtimeMs ||
-          ratesStat.size !== saved.ratesCacheSize ||
-          ratesStat.mtimeMs !== saved.ratesCacheMtimeMs
-        ) {
-          return;
+  const ensurePersistedSummariesLoaded = yield* Effect.cached(
+    Effect.gen(function* () {
+      const raw = yield* fileSystem.readFileString(summaryCachePath);
+      const saved = yield* decodePersistedSummaryCache(raw);
+      if (saved.contractVersion !== USAGE_CONTRACT_VERSION) return;
+      const [scanStat, ratesStat] = yield* Effect.all([
+        statFingerprint(scanCachePath),
+        statFingerprint(ratesCachePath),
+      ]);
+      // Drop stale disk snapshots on load so a later flush can never re-stamp them as valid.
+      if (
+        scanStat.size === 0 ||
+        scanStat.size !== saved.scanCacheSize ||
+        scanStat.mtimeMs !== saved.scanCacheMtimeMs ||
+        ratesStat.size !== saved.ratesCacheSize ||
+        ratesStat.mtimeMs !== saved.ratesCacheMtimeMs
+      ) {
+        return;
+      }
+      persistedSummaryMeta = {
+        scanCacheSize: saved.scanCacheSize,
+        scanCacheMtimeMs: saved.scanCacheMtimeMs,
+        ratesCacheSize: saved.ratesCacheSize,
+        ratesCacheMtimeMs: saved.ratesCacheMtimeMs,
+      };
+      for (const entry of saved.entries) {
+        if (!persistedSummaries.has(entry.key)) {
+          persistedSummaries.set(entry.key, {
+            summary: entry.summary,
+            ratesVersion: -1,
+            fileCacheVersion: -1,
+            fromDisk: true,
+          });
         }
-        persistedSummaryMeta = {
-          scanCacheSize: saved.scanCacheSize,
-          scanCacheMtimeMs: saved.scanCacheMtimeMs,
-          ratesCacheSize: saved.ratesCacheSize,
-          ratesCacheMtimeMs: saved.ratesCacheMtimeMs,
-        };
-        for (const entry of saved.entries) {
-          if (!persistedSummaries.has(entry.key)) {
-            persistedSummaries.set(entry.key, {
-              summary: entry.summary,
-              ratesVersion: -1,
-              fileCacheVersion: -1,
-              fromDisk: true,
-            });
-          }
-        }
-      }).pipe(Effect.ignoreCause),
-      Duration.infinity,
-    );
+      }
+    }).pipe(Effect.ignoreCause),
+  );
 
   const writeScanCache = makeScanCacheWriter();
   // Serialize writes so concurrently finished window scans cannot overwrite newer snapshots.
@@ -1100,7 +1107,8 @@ export const make = Effect.gen(function* () {
 
   // Clear dirty before encoding to retain concurrent changes; restore it on failure for retry.
   const persistCaches = Effect.gen(function* () {
-    if (cacheDirty) {
+    // An evicted cache is empty in memory; writing it would erase the snapshot it came from.
+    if (cacheDirty && scanCacheLoaded) {
       cacheDirty = false;
       const snapshotFileCacheVersion = fileCacheVersion;
       yield* Effect.sync(() =>
@@ -1172,6 +1180,16 @@ export const make = Effect.gen(function* () {
           };
           yield* encodePersistedSummaryCache(payload).pipe(
             Effect.flatMap((contents) => writeCacheFile(summaryCachePath, contents)),
+            Effect.tap(() =>
+              Effect.sync(() => {
+                persistedSummaryMeta = {
+                  scanCacheSize: payload.scanCacheSize,
+                  scanCacheMtimeMs: payload.scanCacheMtimeMs,
+                  ratesCacheSize: payload.ratesCacheSize,
+                  ratesCacheMtimeMs: payload.ratesCacheMtimeMs,
+                };
+              }),
+            ),
             Effect.catchCause(() =>
               Effect.sync(() => {
                 summaryCacheDirty = true;
@@ -2379,40 +2397,50 @@ export const make = Effect.gen(function* () {
 
   // The parsed scan cache holds every record in the retention window; reloading it from disk is
   // cheap next to keeping it for the life of the server.
+  let finishedScans = 0;
   const scanCacheEviction = yield* FiberHandle.make();
-  const evictIdleScanCache = (): Effect.Effect<void> =>
+  const evictIdleScanCache = (armedAt: number): Effect.Effect<void> =>
     Effect.sleep(Duration.millis(SCAN_CACHE_IDLE_MS)).pipe(
       Effect.andThen(
-        Effect.uninterruptible(
-          Effect.gen(function* () {
-            yield* awaitPersisted;
-            if (inflightScans.size > 0 || cacheDirty || summaryCacheDirty) return;
+        persistLock.withPermit(
+          Effect.sync(() => {
+            if (armedAt !== finishedScans || inflightScans.size > 0 || !scanCacheLoaded) {
+              return true;
+            }
+            if (cacheDirty || persistedFileCacheVersion !== fileCacheVersion) return false;
+            // Reloading bumps fileCacheVersion; carry durable summaries over as a restart would.
+            if (!summaryCacheDirty && persistedRatesVersion === ratesVersion) {
+              for (const [key, entry] of persistedSummaries) {
+                const current = entry.fromDisk
+                  ? !ratesFileUpdatedSinceBoot && !scanCacheChangedSinceBoot
+                  : entry.ratesVersion === ratesVersion &&
+                    entry.fileCacheVersion === fileCacheVersion;
+                if (current) persistedSummaries.set(key, { ...entry, fromDisk: true });
+                else persistedSummaries.delete(key);
+              }
+              ratesFileUpdatedSinceBoot = false;
+              scanCacheChangedSinceBoot = false;
+            }
             scanCacheGeneration += 1;
+            scanCacheLoaded = false;
             fileCache.clear();
             dedupeKeyCounts.clear();
             sourceCache.clear();
             coveredSince.clear();
             lastFullScans.clear();
             summaryCache.clear();
-            persistedSummaries.clear();
-            persistedSummaryMeta = null;
-            scanCacheLoaded = false;
-            yield* invalidateScanCache;
-            yield* invalidatePersistedSummaries;
+            return true;
           }),
         ),
       ),
-      Effect.andThen(
-        Effect.suspend(() =>
-          (cacheDirty || summaryCacheDirty) && inflightScans.size === 0
-            ? evictIdleScanCache()
-            : Effect.void,
-        ),
+      Effect.flatMap((settled) =>
+        settled ? Effect.void : schedulePersist.pipe(Effect.andThen(evictIdleScanCache(armedAt))),
       ),
     );
-  const noteScanFinished = FiberHandle.run(scanCacheEviction, evictIdleScanCache()).pipe(
-    Effect.asVoid,
-  );
+  const noteScanFinished = Effect.suspend(() => {
+    finishedScans += 1;
+    return FiberHandle.run(scanCacheEviction, evictIdleScanCache(finishedScans));
+  }).pipe(Effect.asVoid);
 
   const scanKey = (
     input: UsageSummaryInput,
@@ -2456,8 +2484,8 @@ export const make = Effect.gen(function* () {
           Effect.onExit((exit) =>
             Effect.sync(() => inflightScans.delete(key)).pipe(
               Effect.andThen(Exit.isSuccess(exit) ? schedulePersist : Effect.void),
-              Effect.andThen(noteScanFinished),
               Effect.andThen(Deferred.done(created, exit)),
+              Effect.andThen(noteScanFinished),
             ),
           ),
           Effect.forkDetach,
