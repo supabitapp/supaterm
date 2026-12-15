@@ -759,22 +759,28 @@ const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "speech-post-processing-model",
-    title: msg("Cleanup model"),
+    title: msg("Separate cleanup model"),
     to: "/settings/voice",
     scope: "environment",
-    searchTerms: [msg("speech voice transcript cleanup provider model post-processing")],
+    searchTerms: [
+      msg("Cleanup model"),
+      msg("speech voice transcript cleanup provider model post-processing"),
+    ],
   },
   {
     id: "speech-correction-word",
-    title: msg("Correction cue"),
+    title: msg("Correction phrase"),
     to: "/settings/voice",
-    searchTerms: [msg("speech voice cleanup sorry scratch that fix mistake")],
+    searchTerms: [
+      msg("Correction cue"),
+      msg("speech voice cleanup sorry scratch that fix mistake"),
+    ],
   },
   {
     id: "speech-silence-filtering",
-    title: msg("Silence filtering"),
+    title: msg("Skip silence"),
     to: "/settings/voice",
-    searchTerms: [msg("voice speech vad silero pauses noise")],
+    searchTerms: [msg("Silence filtering"), msg("voice speech vad silero pauses noise")],
   },
   {
     id: "remove-filler-words",
@@ -809,9 +815,10 @@ const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "speech-streaming",
-    title: msg("Streaming transcription"),
+    title: msg("Transcribe while recording"),
     to: "/settings/voice",
     searchTerms: [
+      msg("Streaming transcription"),
       msg("speech voice stt advanced native live preview batch after stopping slow lag"),
     ],
   },
