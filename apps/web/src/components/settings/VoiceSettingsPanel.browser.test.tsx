@@ -143,7 +143,7 @@ it.each([{ cpu: null, accelerated: 2.1 }])(
         await using screen = await render(panel());
         await expect.element(screen.getByText(cpuBenchmark)).toBeVisible();
         await userEvent.click(screen.getByRole("button", { name: "Advanced", exact: true }));
-        const streaming = screen.getByRole("switch", { name: "Streaming transcription" });
+        const streaming = screen.getByRole("switch", { name: "Transcribe while recording" });
         await expect.element(streaming).toBeEnabled();
         await expect.element(streaming).toBeChecked();
         streaming.element().focus();
@@ -163,11 +163,7 @@ it.each([{ cpu: null, accelerated: 2.1 }])(
         );
         await expect.element(screen.getByText(gpuBenchmark)).toBeVisible();
         await userEvent.click(screen.getByRole("button", { name: "Advanced", exact: true }));
-        await expect.element(streaming).toBeDisabled();
-        await expect.element(streaming).not.toBeChecked();
-        await expect
-          .element(screen.getByText("This model doesn’t support native streaming."))
-          .toBeVisible();
+        await expect.element(streaming).not.toBeInTheDocument();
         prepared = local;
         await screen.rerender(panel());
         await expect.element(screen.getByText(cpuBenchmark)).toBeVisible();

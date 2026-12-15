@@ -43,7 +43,6 @@ import {
 } from "@supaterm/shared/speech";
 import {
   ArrowDownUpIcon,
-  AudioLinesIcon,
   CheckIcon,
   DownloadIcon,
   LanguagesIcon,
@@ -170,19 +169,12 @@ function CloudSpeechLogo({ provider }: { provider: CloudSpeechProvider }) {
   );
 }
 const formatSize = (bytes: number) => `${Math.round(bytes / 1024 / 1024)} MB`;
-const SHORTCUT_MODES: Record<VoiceShortcutMode, { label: string | Msg; hint: string }> = {
-  auto: {
-    label: msg({ context: "dictation shortcut mode" })`Auto`,
-    hint: msg("Tap to toggle, hold to talk"),
-  },
-  hold: {
-    label: msg({ context: "dictation shortcut mode: record while the key is held" })`Hold`,
-    hint: msg("Record while held"),
-  },
-  toggle: {
-    label: msg({ context: "dictation shortcut mode: tap to start and stop" })`Toggle`,
-    hint: msg("Tap to start, tap to stop"),
-  },
+const SHORTCUT_MODES: Record<VoiceShortcutMode, string | Msg> = {
+  auto: msg({
+    context: "dictation shortcut mode: tap toggles, holding records while held",
+  })`Tap or hold`,
+  hold: msg({ context: "dictation shortcut mode: record while the key is held" })`Hold to talk`,
+  toggle: msg({ context: "dictation shortcut mode: tap to start and stop" })`Tap to toggle`,
 };
 const UNLOAD_LABELS: Record<SpeechModelUnloadTimeout, string | Msg> = {
   never: msg({ context: "unload the speech model" })`Never`,
@@ -264,26 +256,7 @@ function ModelCard(props: ModelCardProps) {
                 }
               />
             ) : null}
-            {model.supportsStreaming ? (
-              <ModelBadge
-                icon={<AudioLinesIcon className="mr-1 size-3" />}
-                label={gt({ context: "speech model capability" })`Streaming`}
-                tooltip={gt`This model can transcribe speech while you record.`}
-              />
-            ) : null}
-            {model.supportsTranslation ? (
-              <ModelBadge
-                icon={<LanguagesIcon className="mr-1 size-3" />}
-                label={gt`Translate`}
-                tooltip={gt`Can write English text from speech in another language. Turn on Translate to English to use it.`}
-              />
-            ) : null}
           </div>
-          {model.description ? (
-            <p className="mt-0.5 text-xs leading-normal text-muted-foreground">
-              {model.description}
-            </p>
-          ) : null}
           {model.linkedFrom ? (
             <p className="mt-0.5 break-all text-2xs text-muted-foreground">
               <T>
@@ -552,11 +525,6 @@ function ProjectDictionaryRow() {
       settingKeys={["speechProjectCustomWords"]}
       {...setting("speech-project-dictionary")}
       title={isProjectScope ? gt`Project dictionary` : gt`Shared dictionary`}
-      description={
-        isProjectScope
-          ? gt`Used by everyone who dictates in ${{ label: scope.scope.label }}.`
-          : gt`Used by everyone who dictates on this environment.`
-      }
     >
       <div className="mt-3 pb-2">
         <DictionaryEditor
@@ -633,8 +601,7 @@ function CleanupModelRow() {
       serverScoped
       settingKeys={["speechPostProcessingModelSelection"]}
       {...setting("speech-post-processing-model")}
-      title={gt`Cleanup model`}
-      description={gt`Model for transcript cleanup, such as a cheaper or faster one. When disabled, use the text generation model configured for this environment.`}
+      title={gt`Separate cleanup model`}
       control={
         connectedEnvironments.length === 0 ? (
           <span className="text-sm text-muted-foreground">
@@ -847,32 +814,35 @@ function SpeechModelMemoryRow({
     };
   }, [controlsDisabled, prepared]);
 
-  const description =
-    loadState === "busy"
-      ? gt`The speech engine is busy.`
-      : loadState === "unloaded"
-        ? gt`No speech model is loaded.`
-        : loadState === null
-          ? gt`Model memory status is unavailable.`
-          : gt`The model reloads the next time you transcribe.`;
   return (
     <SettingsRow
       title={gt`Model memory`}
-      description={<span aria-live="polite">{description}</span>}
       control={
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={controlsDisabled || loadState !== "loaded"}
-          onClick={() => {
-            setLoadState(undefined);
-            void run(gt`Could not unload the model`, () =>
-              runEnvironmentSpeech(unloadEnvironmentSpeechModel(prepared)),
-            );
-          }}
-        >
-          <T>Unload now</T>
-        </Button>
+        loadState === "loaded" ? (
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={controlsDisabled}
+            onClick={() => {
+              setLoadState(undefined);
+              void run(gt`Could not unload the model`, () =>
+                runEnvironmentSpeech(unloadEnvironmentSpeechModel(prepared)),
+              );
+            }}
+          >
+            <T>Unload now</T>
+          </Button>
+        ) : (
+          <span aria-live="polite" className="text-sm text-muted-foreground">
+            {loadState === "busy"
+              ? gt({ context: "speech engine state" })`Busy`
+              : loadState === "unloaded"
+                ? gt({ context: "speech model memory state" })`Not loaded`
+                : loadState === null
+                  ? gt({ context: "speech model memory state" })`Unknown`
+                  : gt({ context: "speech model memory state" })`Checking…`}
+          </span>
+        )
       }
     />
   );
@@ -894,27 +864,22 @@ function AdvancedSpeechSettings({
   const supported = status;
   return (
     <AdvancedSettings targetIds={[setting("speech-streaming").id, setting("speech-hardware").id]}>
-      <SettingsRow
-        {...setting("speech-streaming")}
-        title={gt`Streaming transcription`}
-        description={
-          supported.supportsStreaming
-            ? gt`Transcribe while recording. Either way, the draft updates after you stop. Turn off to transcribe after stopping, which may help when transcription falls behind.`
-            : gt`This model doesn’t support native streaming.`
-        }
-        control={
-          <SettingsSwitch
-            aria-label={gt`Streaming transcription`}
-            disabled={!supported.supportsStreaming}
-            checked={settings.speechStreaming}
-            onCheckedChange={(checked) => void updateClientSettings({ speechStreaming: checked })}
-          />
-        }
-      />
+      {supported.supportsStreaming ? (
+        <SettingsRow
+          {...setting("speech-streaming")}
+          title={gt`Transcribe while recording`}
+          control={
+            <SettingsSwitch
+              aria-label={gt`Transcribe while recording`}
+              checked={settings.speechStreaming}
+              onCheckedChange={(checked) => void updateClientSettings({ speechStreaming: checked })}
+            />
+          }
+        />
+      ) : null}
       <SettingsRow
         {...setting("speech-hardware")}
         title={gt`Hardware`}
-        description={gt`Auto uses the environment’s GPU when it has one.`}
         control={
           <Select
             value={supported.acceleration}
@@ -956,8 +921,7 @@ function AdvancedSpeechSettings({
         }
       />
       <SettingsRow
-        title={gt`Unload model`}
-        description={gt`Release the model’s memory on the environment after it sits idle.`}
+        title={gt`Unload model when idle`}
         control={
           <Select
             value={supported.modelUnloadTimeout}
@@ -1071,7 +1035,6 @@ function SpeechModelBrowser(props: {
     <SettingsRow
       {...setting("speech-models")}
       title={gt`Models`}
-      description={gt`Grades and seconds per 30 s use Handy’s reference ${{ tier: status.benchmarkTier === "cpu" ? "CPU" : "GPU" }}, not your hardware. Select languages for balanced recommendations.`}
       className="@container/voice-models"
     >
       <div className="mt-3 flex min-w-0 gap-2">
@@ -1268,7 +1231,7 @@ function SpeechModelBrowser(props: {
             <Input
               size="compact"
               aria-label={gt`Path to a model file or folder already on this environment`}
-              placeholder={gt`Already downloaded elsewhere? Paste the model file or folder path`}
+              placeholder={gt`Model file or folder path`}
               value={existingPath}
               onChange={(e) => setExistingPath(e.target.value)}
             />
@@ -1363,32 +1326,23 @@ function TranscriptionTest(props: {
           </div>
         }
       >
-        {showTranscript ? (
+        {showTranscript && (preview || transcript !== null) ? (
           <div className="mt-3 flex items-start gap-3 rounded-lg border border-border/60 bg-muted/30 py-1 ps-3 pe-1">
             <div className="min-w-0 flex-1 py-1.5">
-              {preview || transcript !== null ? null : (
-                <p className="text-xs text-muted-foreground">
-                  <T>
-                    Say a sentence. Cleanup is skipped, so you see exactly what the model heard.
-                  </T>
-                </p>
-              )}
-              {preview || transcript !== null ? (
-                <p
-                  role="status"
-                  aria-label={gt`Test transcript`}
-                  className="select-text whitespace-pre-wrap break-words text-sm leading-relaxed"
-                >
-                  {preview ? (
-                    <>
-                      {preview.committed}
-                      <span className="text-muted-foreground">{preview.tentative}</span>
-                    </>
-                  ) : (
-                    transcript || gt`No speech recognized. Try again.`
-                  )}
-                </p>
-              ) : null}
+              <p
+                role="status"
+                aria-label={gt`Test transcript`}
+                className="select-text whitespace-pre-wrap break-words text-sm leading-relaxed"
+              >
+                {preview ? (
+                  <>
+                    {preview.committed}
+                    <span className="text-muted-foreground">{preview.tentative}</span>
+                  </>
+                ) : (
+                  transcript || gt`No speech recognized. Try again.`
+                )}
+              </p>
             </div>
             <Button
               size="icon-sm"
@@ -1548,7 +1502,6 @@ export function VoiceSettingsPanel() {
         <SettingsRow
           {...setting("voice-microphone")}
           title={gt`Microphone`}
-          description={gt`Voice input uses the first connected microphone in this list.`}
           control={
             <SharedTooltipTrigger
               render={
@@ -1582,7 +1535,6 @@ export function VoiceSettingsPanel() {
         <SettingsRow
           {...setting("voice-keep-microphone-warm")}
           title={gt`Keep the microphone warm`}
-          description={gt`Keeps the microphone open between dictations so recording starts faster. Supaterm doesn’t record or send audio in between. Your system shows the microphone as in use, and some Bluetooth headsets switch to call-quality audio.`}
           control={
             <SettingsSwitch
               aria-label={gt`Keep the microphone warm`}
@@ -1596,7 +1548,6 @@ export function VoiceSettingsPanel() {
         <SettingsRow
           {...setting("dictation-shortcut-mode")}
           title={gt`Dictation shortcut`}
-          description={`${messages(SHORTCUT_MODES[settings.voiceShortcutMode].hint)}.`}
           control={
             <Select
               value={settings.voiceShortcutMode}
@@ -1606,19 +1557,12 @@ export function VoiceSettingsPanel() {
               }}
             >
               <SelectTrigger size="sm" aria-label={gt`Dictation shortcut mode`}>
-                <SelectValue>
-                  {messages(SHORTCUT_MODES[settings.voiceShortcutMode].label)}
-                </SelectValue>
+                <SelectValue>{messages(SHORTCUT_MODES[settings.voiceShortcutMode])}</SelectValue>
               </SelectTrigger>
               <SelectPopup align="end" alignItemWithTrigger={false}>
                 {(Object.keys(SHORTCUT_MODES) as VoiceShortcutMode[]).map((mode) => (
                   <SelectItem key={mode} value={mode}>
-                    <span className="flex flex-col">
-                      {messages(SHORTCUT_MODES[mode].label)}
-                      <span className="text-xs text-muted-foreground">
-                        {messages(SHORTCUT_MODES[mode].hint)}
-                      </span>
-                    </span>
+                    {messages(SHORTCUT_MODES[mode])}
                   </SelectItem>
                 ))}
               </SelectPopup>
@@ -1635,7 +1579,7 @@ export function VoiceSettingsPanel() {
           description={
             destination.environmentId && chosenUnsupported
               ? gt`${{ label: chosenEnvironment.label }} can’t transcribe audio locally. Choose another destination.`
-              : gt`Where your speech is turned into text.`
+              : undefined
           }
           control={
             <div className="flex w-full min-w-0 items-center gap-1.5 @min-[32rem]/settings-row:w-auto">
@@ -1806,25 +1750,15 @@ export function VoiceSettingsPanel() {
         {!destination.cloudProvider && !destination.device && catalog.loading ? (
           <SettingsRow
             title={gt`Language`}
-            description={gt`Checking which languages the model supports…`}
             control={<Skeleton shape="card" className="h-8 w-40 sm:h-7" />}
           />
         ) : null}
-        {(model || destination.cloudProvider || destination.device) && (
+        {(destination.cloudProvider ||
+          destination.device ||
+          (model && (model.supportsLanguageDetection || (model.languages?.length ?? 0) > 1))) && (
           <SettingsRow
             {...setting("speech-language")}
             title={gt`Language`}
-            description={
-              destination.device
-                ? gt`Automatic uses your Mac’s language. The first use of a language downloads it.`
-                : destination.cloudProvider
-                  ? gt`The provider detects your language automatically.`
-                  : model?.supportsLanguageDetection
-                    ? gt`${{ model: model.model }} detects the language automatically.`
-                    : model
-                      ? gt`${{ model: model.model }} uses one fixed language.`
-                      : gt`This model uses one fixed language.`
-            }
             control={
               <SpeechLanguageSelect
                 automaticLabel={
@@ -1846,7 +1780,6 @@ export function VoiceSettingsPanel() {
         {model?.supportsTranslation ? (
           <SettingsRow
             title={gt`Translate to English`}
-            description={gt`Speak any language and get English text.`}
             control={
               <SettingsSwitch
                 aria-label={gt`Translate to English`}
@@ -1858,46 +1791,36 @@ export function VoiceSettingsPanel() {
             }
           />
         ) : null}
-        <SettingsRow
-          {...setting("speech-silence-filtering")}
-          title={gt`Silence filtering`}
-          description={
-            destination.device
-              ? gt`Apple Speech handles silence itself.`
-              : destination.cloudProvider === "openai"
-                ? gt`OpenAI handles silence itself.`
-                : gt`Skip silence and background noise before transcribing.`
-          }
-          control={
-            <SettingsSwitch
-              aria-label={gt`Silence filtering`}
-              disabled={destination.device || destination.cloudProvider === "openai"}
-              checked={settings.speechSilenceFiltering}
-              onCheckedChange={(checked) =>
-                void updateClientSettings({ speechSilenceFiltering: checked })
-              }
-            />
-          }
-        />
-        <SettingsRow
-          {...setting("remove-filler-words")}
-          title={gt`Remove filler words`}
-          description={
-            destination.device
-              ? gt`Not available with Apple Speech.`
-              : gt`Drop “um” and “uh” from transcripts.`
-          }
-          control={
-            <SettingsSwitch
-              aria-label={gt`Remove filler words`}
-              disabled={destination.device}
-              checked={settings.speechRemoveFillerWords}
-              onCheckedChange={(checked) =>
-                void updateClientSettings({ speechRemoveFillerWords: checked })
-              }
-            />
-          }
-        />
+        {destination.device || destination.cloudProvider === "openai" ? null : (
+          <SettingsRow
+            {...setting("speech-silence-filtering")}
+            title={gt`Skip silence`}
+            control={
+              <SettingsSwitch
+                aria-label={gt`Skip silence`}
+                checked={settings.speechSilenceFiltering}
+                onCheckedChange={(checked) =>
+                  void updateClientSettings({ speechSilenceFiltering: checked })
+                }
+              />
+            }
+          />
+        )}
+        {destination.device ? null : (
+          <SettingsRow
+            {...setting("remove-filler-words")}
+            title={gt`Remove “um” and “uh”`}
+            control={
+              <SettingsSwitch
+                aria-label={gt`Remove “um” and “uh”`}
+                checked={settings.speechRemoveFillerWords}
+                onCheckedChange={(checked) =>
+                  void updateClientSettings({ speechRemoveFillerWords: checked })
+                }
+              />
+            }
+          />
+        )}
         {prepared ? (
           <SpeechModelBrowser
             key={prepared.environmentId}
@@ -1914,11 +1837,7 @@ export function VoiceSettingsPanel() {
       </SettingsSection>
 
       <SettingsSection id="voice-dictionary" title={gt`Dictionary`}>
-        <SettingsRow
-          {...setting("speech-dictionary")}
-          title={gt`Your dictionary`}
-          description={gt`Names and terms to spell your way, saved on this device.`}
-        >
+        <SettingsRow {...setting("speech-dictionary")} title={gt`Your dictionary`}>
           <div className="mt-3 pb-2">
             <DictionaryEditor
               label="dictionary"
@@ -1933,7 +1852,6 @@ export function VoiceSettingsPanel() {
       <SettingsSection id={setting("speech-post-processing").id} title={gt`Cleanup`}>
         <SettingsRow
           title={gt`Clean up transcripts`}
-          description={gt`Off by default. Sends the transcript and nearby draft text, never audio, to the cleanup model.`}
           control={
             <SettingsSwitch
               aria-label={gt`Clean up transcripts`}
@@ -1945,11 +1863,6 @@ export function VoiceSettingsPanel() {
         {cleanupEnabled ? (
           <SettingsRow
             title={gt`Instructions`}
-            description={
-              settings.speechPostProcessingPrompt.mode === "custom"
-                ? gt`Your own instructions for cleanup.`
-                : gt`Fix punctuation, numbers, lists, and spoken corrections.`
-            }
             control={
               <Select
                 value={settings.speechPostProcessingPrompt.mode}
@@ -2009,15 +1922,14 @@ export function VoiceSettingsPanel() {
         {cleanupEnabled ? (
           <SettingsRow
             {...setting("speech-correction-word")}
-            title={gt`Correction cue`}
-            description={gt`The phrase you say to fix a mistake, like “scratch that”.`}
+            title={gt`Correction phrase`}
             control={
               <Input
                 key={settings.speechCorrectionWord}
                 defaultValue={settings.speechCorrectionWord}
                 maxLength={50}
-                placeholder="sorry"
-                aria-label={gt`Correction cue`}
+                placeholder={gt`scratch that`}
+                aria-label={gt`Correction phrase`}
                 dir="auto"
                 className="@min-[32rem]/settings-row:w-40"
                 onBlur={(event) => {

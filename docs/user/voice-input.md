@@ -20,7 +20,7 @@ To turn off dictation on this device, open **Settings → Voice**. On web and de
 
 In **Settings → Voice → Transcription**, filter models by language, download one, and select **Use model**. Supaterm reuses matching files from Handy or the Hugging Face cache, or you can link an existing file with **Use existing** (Core ML, ONNX, and MLX builds aren't supported).
 
-- **Advanced**: Configure the hardware (**Auto** falls back to CPU once on a GPU error), the idle unload timeout, and **Streaming transcription**, which transcribes while you record so the text is ready sooner. Turn it off if your machine falls behind.
+- **Advanced**: Configure the hardware (**Auto** falls back to CPU once on a GPU error), the idle unload timeout, and **Transcribe while recording**, so the text is ready sooner. Turn it off if your machine falls behind.
 - **Unload now** frees the loaded model from memory while the engine is idle. The model stays downloaded and selected. Hovering over or focusing the microphone, or returning to the mobile composer, can load it again before you record. Choose **Immediately** for the idle timeout to prevent automatic preloading.
 
 ## Dictate and send
@@ -32,14 +32,14 @@ In **Settings → Voice → Transcription**, filter models by language, download
   - With text or attachments in the draft, Send transcribes the recording into the draft and sends everything together.
   - A voice message that can't be sent, because no speech was heard or its destination is unavailable, stays in the queue as **Not sent** so you can retry or discard it.
 - In comment and annotation fields, Save, Comment, or Submit while recording transcribes into the field and submits.
-- Configure tap vs. hold behavior in **Settings → Voice → Dictation shortcut** (**Auto**, **Hold**, or **Toggle**), or remap the chord in [Keybindings](./keybindings.md). On a [Codex Micro](./codex-micro.md), the microphone key starts and finishes dictation.
+- Configure tap vs. hold behavior in **Settings → Voice → Dictation shortcut** (**Tap or hold**, **Hold to talk**, or **Tap to toggle**), or remap the chord in [Keybindings](./keybindings.md). On a [Codex Micro](./codex-micro.md), the microphone key starts and finishes dictation.
 
 ## Improve recognition and cleanup
 
 - **Language and translation**: Pick a language or **Auto**, plus **Translate to English** where supported.
 - **Personal and project dictionaries**: Add custom terms and common misspelling aliases in **Settings → Voice → Your dictionary** (per device), or in a project dictionary scoped to a project or environment (up to 100 combined entries; project entries take priority).
-- **Silence filtering and filler removal**: Skip silence (on by default) and strip hesitation words. For English dictation on an environment, filler removal downloads a 27 MB cleanup model on first use. It runs on that environment and falls back to a word list while loading or if unavailable.
-- **Transcript cleanup** (off by default): Sends the finished transcript and surrounding draft text (never audio) to your [text generation model](./text-generation.md) or a dedicated **Cleanup model** to fix punctuation, numbers, and spoken self-corrections, optionally using a custom **Correction cue** like "scratch that". Press **Skip** during cleanup to insert the raw text.
+- **Skip silence** (on by default) and **Remove “um” and “uh”**. For English dictation on an environment, filler removal downloads a 27 MB cleanup model on first use. It runs on that environment and falls back to a word list while loading or if unavailable.
+- **Transcript cleanup** (off by default): Sends the finished transcript and surrounding draft text (never audio) to your [text generation model](./text-generation.md) or a **Separate cleanup model** to fix punctuation, numbers, and spoken self-corrections, optionally using a **Correction phrase** like "scratch that". Press **Skip** during cleanup to insert the raw text.
 
 ## Microphones and testing
 

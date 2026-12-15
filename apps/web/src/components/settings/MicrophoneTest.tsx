@@ -255,7 +255,6 @@ export function MicrophoneTest({
     <SettingsRow
       {...searchableSetting("microphone-test")}
       title={gt`Test microphone`}
-      description={gt`Record ten seconds and play it back. The audio stays on this device.`}
       control={control}
     >
       {panel ? (
