@@ -7481,6 +7481,16 @@
   "73ae933280f91012": "Sincronizando hilos...",
   "db330a304b3c7a17": "Sin conexión",
   "b657e8b493467eb8": ["Reconectando con ", ["environment"]],
+  "fe10c4bf5c1d35d5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Conectando ", ["count"], " entorno"],
+        "other": ["Conectando ", ["count"], " entornos"]
+      }
+    ]
+  ],
   "d4efac8239be04b7": [
     [
       "count",
