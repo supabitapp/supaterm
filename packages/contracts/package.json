@@ -1,6 +1,6 @@
 {
   "name": "@supaterm/contracts",
-  "version": "26.10.21",
+  "version": "26.10.22",
   "private": true,
   "files": [
     "dist"
