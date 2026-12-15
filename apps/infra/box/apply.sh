@@ -2,15 +2,31 @@
 set -euo pipefail
 
 mode="${1:?missing mode}"
-files="$(cd "$(dirname "$0")" && pwd)/files"
+box="$(cd "$(dirname "$0")" && pwd)"
+files="$box/files"
+. /etc/os-release
+roots=("$files" "$box/os/$ID")
 
 hostname="${2:?missing relay hostname}"
 sed -i "s/@HOSTNAME@/$hostname/g" "$files/etc/iroh-relay/config.toml"
 
 iroh_version=v1.7.0
-iroh_archive="iroh-relay-$iroh_version-x86_64-unknown-linux-musl.tar.gz"
-iroh_archive_sha256=5bae9cb4a5cc08a727d2dc8cb1572908daf1311db60daff863b60cb021f53704
-iroh_binary_sha256=5465f4ec019f1d6feb0dcf5d0f311d9ed4660034f834d6c1f36a0f9974109149
+arch="$(uname -m)"
+case "$arch" in
+  x86_64)
+    iroh_archive_sha256=5bae9cb4a5cc08a727d2dc8cb1572908daf1311db60daff863b60cb021f53704
+    iroh_binary_sha256=5465f4ec019f1d6feb0dcf5d0f311d9ed4660034f834d6c1f36a0f9974109149
+    ;;
+  aarch64)
+    iroh_archive_sha256=20ce9b66f2f288e6c7ae7debd3db798c9ae0d3a6d2ed3d16d7ef825377062171
+    iroh_binary_sha256=eb7ca8f79a26853235d9195bf7855dd61a24670687cba5dbb617716957f152b2
+    ;;
+  *)
+    echo "Unsupported architecture: $arch" >&2
+    exit 2
+    ;;
+esac
+iroh_archive="iroh-relay-$iroh_version-$arch-unknown-linux-musl.tar.gz"
 iroh_binary=/usr/local/bin/iroh-relay
 relay_unit=iroh-relay.service
 relay_inputs=("$iroh_binary" /etc/iroh-relay/config.toml "/etc/systemd/system/$relay_unit")
@@ -22,8 +38,13 @@ swapfile=/swapfile
 swapfile_mib=1024
 packages=(nftables dnf-automatic)
 services=("$relay_unit" nftables.service dnf-automatic.timer)
+unwanted_services=(firewalld.service)
 
-mapfile -t managed < <(cd "$files" && find . -type f | sed 's|^\./||' | sort)
+mapfile -t managed < <(
+  for root in "${roots[@]}"; do
+    [ -d "$root" ] && (cd "$root" && find . -type f)
+  done | sed 's|^\./||' | sort
+)
 mapfile -t sysctl_files < <(printf '/%s\n' "${managed[@]}" | grep '^/etc/sysctl.d/')
 mapfile -t modules < <(grep -hv '^[[:space:]]*\(#\|;\|$\)' "$files"/etc/modules-load.d/*.conf)
 drift=0
@@ -36,6 +57,13 @@ differs() {
 
 sha() {
   sha256sum "$1" 2>/dev/null | cut -d' ' -f1
+}
+
+source_of() {
+  local root
+  for root in "${roots[@]}"; do
+    [ -f "$root/$1" ] && echo "$root/$1" && return
+  done
 }
 
 ensure_swap() {
@@ -62,11 +90,12 @@ ensure_packages() {
 }
 
 converge_files() {
-  local rel
+  local rel source
   for rel in "${managed[@]}"; do
-    [ "$(sha "$files/$rel")" = "$(sha "/$rel")" ] && continue
+    source="$(source_of "$rel")"
+    [ "$(sha "$source")" = "$(sha "/$rel")" ] && continue
     differs "/$rel" || continue
-    install -D -m 0644 "$files/$rel" "/$rel.converge"
+    install -D -m 0644 "$source" "/$rel.converge"
     mv "/$rel.converge" "/$rel"
   done
 }
@@ -186,9 +215,19 @@ ensure_services() {
   done
 }
 
+ensure_unwanted_stopped() {
+  local unit
+  for unit in "${unwanted_services[@]}"; do
+    systemctl is-enabled --quiet "$unit" 2>/dev/null || systemctl is-active --quiet "$unit" || continue
+    differs "$unit enabled or running" || continue
+    systemctl disable --now "$unit"
+  done
+}
+
 mapfile -t previous < <(cat "$manifest" 2>/dev/null)
 ensure_swap
 ensure_packages
+ensure_unwanted_stopped
 record_manifest "${previous[@]}" "${managed[@]}"
 converge_files
 converge_binary

@@ -1,5 +1,5 @@
 {
-  "eu-west-2": "iroh.supaterm.com",
-  "us-east-1": "iroh-us.supaterm.com",
-  "ap-southeast-1": "iroh-sg.supaterm.com"
+  "iroh.supaterm.com": { "cloud": "oci", "region": "uk-london-1" },
+  "iroh-us.supaterm.com": { "cloud": "aws", "region": "us-east-1" },
+  "iroh-sg.supaterm.com": { "cloud": "aws", "region": "ap-southeast-1" }
 }

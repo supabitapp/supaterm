@@ -51,6 +51,14 @@ jobs:
         run: |
           mise exec -- pnpm install --frozen-lockfile
           mise install "pulumi@$PULUMI_VERSION"
+      - &oci
+        name: Configure OCI
+        env:
+          OCI_CONFIG: ${{ secrets.OCI_CONFIG }}
+          OCI_API_KEY: ${{ secrets.OCI_API_KEY }}
+        run: |
+          install -d -m 0700 ~/.oci
+          (umask 077 && printf '%s\n' "$OCI_CONFIG" >~/.oci/config && printf '%s\n' "$OCI_API_KEY" >~/.oci/key.pem)
       - name: Typecheck
         working-directory: apps/infra
         run: mise exec -- pnpm run typecheck
@@ -80,6 +88,7 @@ jobs:
       - *checkout
       - *setup
       - *install
+      - *oci
       - &aws
         name: Assume deploy role
         uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
@@ -98,6 +107,7 @@ jobs:
       - name: Deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          IROH_SSH_KEY: ${{ secrets.IROH_SSH_KEY }}
         if: steps.current.outputs.current == 'true'
         working-directory: apps/infra
         run: mise exec "pulumi@$PULUMI_VERSION" -- pulumi up --stack prod --yes --diff
@@ -119,6 +129,7 @@ jobs:
       - *checkout
       - *setup
       - *install
+      - *oci
       - *aws
       - name: Cloud resources match the stack
         env:
@@ -126,5 +137,7 @@ jobs:
         working-directory: apps/infra
         run: mise exec "pulumi@$PULUMI_VERSION" -- pulumi preview --stack prod --refresh --expect-no-changes --diff
       - name: Relay hosts match apps/infra/box
+        env:
+          IROH_SSH_KEY: ${{ secrets.IROH_SSH_KEY }}
         working-directory: apps/infra
-        run: ./scripts/converge.sh check
+        run: mise exec "pulumi@$PULUMI_VERSION" -- ./scripts/converge.sh check

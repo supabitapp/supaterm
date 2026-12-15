@@ -17,9 +17,15 @@ importers:
       '@pulumi/command':
         specifier: 1.3.0
         version: 1.3.0
+      '@pulumi/oci':
+        specifier: 5.10.0
+        version: 5.10.0
       '@pulumi/pulumi':
         specifier: 3.280.0
         version: 3.280.0
+      '@pulumi/tls':
+        specifier: 5.6.3
+        version: 5.6.3
     devDependencies:
       '@effect/tsgo':
         specifier: 0.76.2
@@ -241,6 +247,9 @@ packages:
   '@pulumi/command@1.3.0':
     resolution: {integrity: sha512-KrRVG/CmN9yCYJ1Rqn5mkond5wbeLNbgrclityNNN8hgltjSVZ2xwlxAw84fApNk9Bu3AV1bwN5Q/XD56Kisvg==}
 
+  '@pulumi/oci@5.10.0':
+    resolution: {integrity: sha512-KP0jxyzbQXWIIRx3AdVzFqc1eP6tsEtYcAjB9YEzcQJicJGO8+bXENsGDnABWVhXP8yTFpzqKqiQpfuvyh6eeA==}
+
   '@pulumi/pulumi@3.280.0':
     resolution: {integrity: sha512-pbY/etNqDail4iyjhPZKQ/M+VWtnmVEugPbHHgik48OPk0wBo1TDe2H7DilykYfKsMvCd2l02s29xWu7/Bnrcw==}
     engines: {node: '>=22'}
@@ -252,6 +261,9 @@ packages:
         optional: true
       typescript:
         optional: true
+
+  '@pulumi/tls@5.6.3':
+    resolution: {integrity: sha512-glAX4KYmsEGOXPz7yFKcErSogfknYB/4h2/EdeVXifZGW8ic47HCjNI5zPHF4+0DcwmNdLGA7fm2qQz69wS9EA==}
 
   '@types/google-protobuf@3.15.12':
     resolution: {integrity: sha512-40um9QqwHjRS92qnOaDpL7RmDK15NuZYo9HihiJRbYkMQZlWnuH8AdvbMy8/o6lgLmKbDUKa+OALCltHdbOTpQ==}
@@ -728,6 +740,14 @@ snapshots:
       - ts-node
       - typescript
 
+  '@pulumi/oci@5.10.0':
+    dependencies:
+      '@pulumi/pulumi': 3.280.0
+    transitivePeerDependencies:
+      - supports-color
+      - ts-node
+      - typescript
+
   '@pulumi/pulumi@3.280.0':
     dependencies:
       '@grpc/grpc-js': 1.14.7
@@ -756,6 +776,14 @@ snapshots:
       upath: 1.2.0
     transitivePeerDependencies:
       - supports-color
+
+  '@pulumi/tls@5.6.3':
+    dependencies:
+      '@pulumi/pulumi': 3.280.0
+    transitivePeerDependencies:
+      - supports-color
+      - ts-node
+      - typescript
 
   '@types/google-protobuf@3.15.12': {}
 

@@ -2,7 +2,7 @@
 set -euo pipefail
 
 state_region=eu-north-1
-relay_regions="$(jq -c 'keys' "$(dirname "$0")/../relays.json")"
+relay_regions="$(jq -c '[.[] | select(.cloud == "aws") | .region] + ["eu-west-2"] | unique' "$(dirname "$0")/../relays.json")"
 repo=supabitapp/supaterm
 account="$(aws sts get-caller-identity --query Account --output text)"
 bucket="supaterm-pulumi-state-$account"
