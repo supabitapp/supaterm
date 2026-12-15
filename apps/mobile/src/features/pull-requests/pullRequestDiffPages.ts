@@ -1,14 +1,15 @@
 import { orderDiffFilesForReview } from "@supaterm/client-runtime/diff-file-order";
 import type { ChangeRequestTerminology } from "@supaterm/client-runtime/source-control-clients";
+import { changeRequestTermKind } from "../../lib/changeRequestTerm";
 import type { PullRequestDiffResult } from "@supaterm/contracts";
+import { mSource, msg, select } from "gt-react-native";
+
+import type { MessageResolver } from "../../i18n/messages";
 import {
   buildReviewParsedDiff,
   type ReviewParsedDiff,
   type ReviewRenderableFile,
 } from "../review/reviewModel";
-import { msg, select, mSource } from "gt-react-native";
-import { type MessageResolver } from "../../i18n/messages";
-import { changeRequestTermKind } from "../../lib/changeRequestTerm";
 
 export interface PullRequestDiffPage {
   readonly cursor: string | null;
@@ -89,7 +90,11 @@ export function combinePullRequestDiffPages(
   const parsed = pages.map((page) => {
     const cached = cache.get(page.result);
     if (cached) return cached;
-    let value = buildReviewParsedDiff(page.result.patch, `${scope}:${page.cursor ?? "first"}`);
+    let value = buildReviewParsedDiff(
+      page.result.patch,
+      `${scope}:${page.cursor ?? "first"}`,
+      resolve,
+    );
     if (value.kind === "files" && page.result.omittedFileStats?.length) {
       const omittedFileStats = new Map(
         page.result.omittedFileStats.map((stat) => [stat.path, stat]),
@@ -146,21 +151,30 @@ export type WithheldFileLoad =
   | { readonly status: "loading" | "error" }
   | { readonly status: "loaded"; readonly result: PullRequestDiffResult };
 
-const withheldFileParses = new WeakMap<PullRequestDiffResult, ReviewRenderableFile | null>();
+const withheldFileParses = new WeakMap<
+  PullRequestDiffResult,
+  { readonly locale: string; readonly file: ReviewRenderableFile | null }
+>();
 
-function parseWithheldFile(result: PullRequestDiffResult, scope: string) {
-  if (withheldFileParses.has(result)) return withheldFileParses.get(result) ?? null;
-  const parsed = buildReviewParsedDiff(result.patch, scope);
+function parseWithheldFile(
+  result: PullRequestDiffResult,
+  scope: string,
+  resolve: MessageResolver,
+  locale: string,
+) {
+  const cached = withheldFileParses.get(result);
+  if (cached?.locale === locale) return cached.file;
+  const parsed = buildReviewParsedDiff(result.patch, scope, resolve);
   const file =
     parsed.kind === "files" ? (parsed.files.find((entry) => entry.rows.length > 0) ?? null) : null;
-  withheldFileParses.set(result, file);
+  withheldFileParses.set(result, { locale, file });
   return file;
 }
 
 function withheldFileNotice(
   load: WithheldFileLoad | undefined,
   canLoad: boolean,
-  resolve: MessageResolver = mSource,
+  resolve: MessageResolver,
 ): string {
   if (load === undefined) {
     return canLoad
@@ -182,6 +196,7 @@ export function withWithheldFiles(
   canLoad: boolean,
   scope: string,
   resolve: MessageResolver = mSource,
+  locale = "",
 ): ReviewParsedDiff {
   if (parsed.kind !== "files" || !parsed.files.some((file) => file.withheld)) return parsed;
   const files = parsed.files.map((file): ReviewRenderableFile => {
@@ -189,7 +204,7 @@ export function withWithheldFiles(
     const load = loads.get(file.path);
     const loaded =
       load?.status === "loaded"
-        ? parseWithheldFile(load.result, `${scope}:withheld:${file.path}`)
+        ? parseWithheldFile(load.result, `${scope}:withheld:${file.path}`, resolve, locale)
         : null;
     if (loaded !== null) return { ...loaded, id: file.id };
     return {

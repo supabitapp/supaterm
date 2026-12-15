@@ -1,7 +1,8 @@
-import type { ReactNode } from "react";
+import { useMessages } from "gt-react";
+import { type ReactNode } from "react";
 import { cn } from "~/lib/utils";
-import type { TimestampFormat } from "@supaterm/contracts/settings";
-import { formatDayAwareTimestamp, formatChatTimestampTooltip } from "../../timestampFormat";
+import { type TimestampFormat } from "@supaterm/contracts/settings";
+import { formatChatTimestampTooltip, formatDayAwareTimestamp } from "../../timestampFormat";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 export const MESSAGE_HEADING_LEVEL = 3;
@@ -21,6 +22,7 @@ export function TimelineRowTimestamp({
   className?: string;
   alwaysVisible?: boolean;
 }) {
+  const m = useMessages();
   return (
     <SharedTooltipTrigger
       holdPositionOnExit={!alwaysVisible}
@@ -33,9 +35,9 @@ export function TimelineRowTimestamp({
           )}
         />
       }
-      label={formatChatTimestampTooltip(createdAt, timestampFormat)}
+      label={formatChatTimestampTooltip(createdAt, timestampFormat, m)}
     >
-      {formatDayAwareTimestamp(createdAt, timestampFormat)}
+      {formatDayAwareTimestamp(createdAt, timestampFormat, undefined, undefined, m)}
     </SharedTooltipTrigger>
   );
 }

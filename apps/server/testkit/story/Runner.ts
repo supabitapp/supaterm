@@ -133,6 +133,17 @@ const run = Effect.fn("Story.runSteps")(function* (
       .stream({ ...filter, throughSequence: Number.MAX_SAFE_INTEGER })
       .pipe(Stream.runCollect, Effect.orDie);
   });
+  const awaitRecorded = Effect.fn("Story.awaitRecorded")(function* (
+    afterSequence: number,
+    matches: (event: OrchestrationV2DomainEvent) => boolean,
+  ) {
+    yield* eventSink.stream({ afterSequence }).pipe(
+      Stream.filter(({ event }) => matches(event)),
+      Stream.take(1),
+      Stream.runDrain,
+      Effect.orDie,
+    );
+  });
 
   const aliases = new Map<string, ThreadId>();
   const resolve = (threadId: ThreadId) => aliases.get(threadId) ?? threadId;
@@ -266,26 +277,12 @@ const run = Effect.fn("Story.runSteps")(function* (
           orchestrator,
           nextMessageId: commandContext.nextMessageId,
         });
-        const expected =
-          built.ingested === undefined
-            ? undefined
-            : {
-                matches: built.ingested,
-                afterSequence: yield* eventSink.latestSequence().pipe(Effect.orDie),
-              };
+        const afterSequence = yield* eventSink.latestSequence().pipe(Effect.orDie);
         yield* Queue.offerAll(turn.session, built.events);
         if (built.end === "eof") yield* Queue.end(turn.session);
         else if (built.end !== undefined) yield* Queue.fail(turn.session, built.end);
-        yield* settle;
-        if (expected === undefined) return;
-        const recorded = yield* recordedEvents({ afterSequence: expected.afterSequence });
-        if (!recorded.some(({ event }) => expected.matches(event))) {
-          return yield* new StepFailed({
-            message: `${threadId}: no matching persisted event for ${step.event.label}`,
-            detail: `received: ${recorded.map(({ event }) => event.type).join(", ") || "no events"}`,
-          });
-        }
-        return;
+        if (built.ingested !== undefined) yield* awaitRecorded(afterSequence, built.ingested);
+        return yield* settle;
       }
       case "Projection": {
         const threadId = resolve(step.threadId);

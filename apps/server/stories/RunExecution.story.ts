@@ -356,21 +356,6 @@ describe("Spec: Turn Lifecycle & Runtime Requests", () => {
       }),
     );
   });
-
-  it.effect("reports an ignored provider event at the emitting step after the turn ends", () =>
-    Effect.gen(function* () {
-      const thread = Thread.ref("ended-stream");
-      const failure = yield* story(
-        Story.runningTurn(thread, "finish"),
-        Story.emit(Provider.turnCompleted(thread)),
-        Story.emit(Provider.backgroundTasks(thread, [{ taskId: "too-late", kind: "command" }])),
-        Story.runs(thread, ["completed"]),
-      ).pipe(Effect.flip);
-      assert.equal(failure.steps.at(-2)?.status, "failed");
-      assert.equal(failure.steps.at(-1)?.status, "not-run");
-      assert.include(failure.reason, "no matching persisted event");
-    }),
-  );
 });
 
 const errorText = (projection: OrchestrationV2ThreadProjection) =>

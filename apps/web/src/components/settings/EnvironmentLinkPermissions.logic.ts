@@ -8,7 +8,7 @@ import {
 import type { AuthMcpClientAccess, EnvironmentId, PeerLinkSummary } from "@supaterm/contracts";
 import type * as DateTime from "effect/DateTime";
 import type { MessageResolver } from "~/i18n/messages";
-import { mSource, msg } from "gt-react";
+import { msg } from "gt-react";
 
 export const LINK_OFF = "off";
 export type LinkChoice = AuthMcpClientAccess | typeof LINK_OFF;
@@ -55,7 +55,7 @@ export function linkPermissionRow(
     /** The machines that can get a pairing code from the target for this app. */
     readonly intermediaries: ReadonlyArray<LinkIntermediary>;
   },
-  resolve: MessageResolver = mSource,
+  resolve: MessageResolver,
 ): LinkPermissionRow {
   // A stale list could hide a link, so nothing changes until the source answers.
   if (input.listError !== null) {

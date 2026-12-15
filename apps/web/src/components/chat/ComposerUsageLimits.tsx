@@ -107,7 +107,7 @@ export function modelFallbackBannerItem(
     title: resolve(msg`Using ${{ model: fallbackModelName }}`),
     description: resetsAt
       ? resolve(
-          msg`${{ provider: defaultProviderName }} is out of usage · resets ${{ time: formatUpcomingTimestamp(resetsAt, timestampFormat) }}`,
+          msg`${{ provider: defaultProviderName }} is out of usage · resets ${{ time: formatUpcomingTimestamp(resetsAt, timestampFormat, undefined, undefined, resolve) }}`,
         )
       : resolve(msg`${{ provider: defaultProviderName }} is out of usage`),
     actions: (

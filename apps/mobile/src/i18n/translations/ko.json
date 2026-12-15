@@ -4739,6 +4739,48 @@
       }
     ]
   ],
+  "51963f5d0bd9ccdf": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "MCP 서버 목록을 불러옴",
+        "declined": "MCP 서버 목록 보기가 거부됨",
+        "failed": "MCP 서버 목록을 불러오지 못함",
+        "inProgress": "MCP 서버 목록을 불러오는 중",
+        "other": "MCP 서버 목록을 불러오는 중",
+        "stopped": "MCP 서버 목록 보기를 중단함"
+      }
+    ]
+  ],
+  "e6cda34a73899236": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "MCP 서버를 설정함",
+        "declined": "MCP 서버 설정이 거부됨",
+        "failed": "MCP 서버를 설정하지 못함",
+        "inProgress": "MCP 서버를 설정하는 중",
+        "other": "MCP 서버를 설정하는 중",
+        "stopped": "MCP 서버 설정을 중단함"
+      }
+    ]
+  ],
+  "5ab61492f25b40ff": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "MCP 서버를 제거함",
+        "declined": "MCP 서버 제거가 거부됨",
+        "failed": "MCP 서버를 제거하지 못함",
+        "inProgress": "MCP 서버를 제거하는 중",
+        "other": "MCP 서버를 제거하는 중",
+        "stopped": "MCP 서버 제거를 중단함"
+      }
+    ]
+  ],
   "18b653ce619754d2": [
     [
       "status",

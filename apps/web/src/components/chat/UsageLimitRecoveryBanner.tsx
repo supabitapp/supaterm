@@ -101,7 +101,9 @@ function usageLimitRecoveryBannerItem(
   ) : null;
   const resumesUpcoming = resumes && !displayPassed;
   const shownAt = resumesUpcoming ? displayAt : resetAt;
-  const formattedTime = shownAt ? formatUpcomingTimestamp(shownAt, timestampFormat) : null;
+  const formattedTime = shownAt
+    ? formatUpcomingTimestamp(shownAt, timestampFormat, undefined, undefined, resolve)
+    : null;
   const resetDescription =
     formattedTime !== null
       ? resumesUpcoming

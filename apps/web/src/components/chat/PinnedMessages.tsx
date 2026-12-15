@@ -1,4 +1,4 @@
-import { T, useGT, plural, part } from "gt-react";
+import { T, useGT, useMessages, plural, part } from "gt-react";
 import type { ThreadPinnedMessage } from "@supaterm/contracts";
 import type { TimestampFormat } from "@supaterm/contracts/settings";
 import { PinIcon, PinOffIcon } from "@supaterm/icons";
@@ -71,6 +71,7 @@ export function PinnedMessagesMenu({
   onUnpin: ((pin: ThreadPinnedMessage) => void) | undefined;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const [open, setOpen] = useState(false);
   if (pins.length === 0) return null;
   return (
@@ -101,7 +102,13 @@ export function PinnedMessagesMenu({
       <PopoverPopup align="end" side="bottom" width="md" padding="compact">
         <ul className="-mx-1 flex flex-col">
           {pins.map((pin) => {
-            const sentAt = formatDayAwareTimestamp(pin.sentAt, timestampFormat);
+            const sentAt = formatDayAwareTimestamp(
+              pin.sentAt,
+              timestampFormat,
+              undefined,
+              undefined,
+              m,
+            );
             return (
               <li key={pin.itemId} className="group/pin relative">
                 <button

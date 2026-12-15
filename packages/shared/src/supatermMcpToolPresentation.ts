@@ -603,6 +603,11 @@ type SummaryInput = Readonly<Record<string, unknown>>;
 const asSummaryInput = (input: unknown): SummaryInput | undefined =>
   typeof input === "object" && input !== null ? (input as SummaryInput) : undefined;
 
+const toolCallInput = (input: unknown): SummaryInput | undefined => {
+  const fields = asSummaryInput(input);
+  return typeof fields?.toolName === "string" ? asSummaryInput(fields.args) : fields;
+};
+
 /** Action tools present each call as the single-purpose tool its action replaced. */
 const ACTION_TOOLS: Readonly<Record<string, (action: string) => string | undefined>> = {
   preview_act: (action) => `preview_${action}`,
@@ -631,7 +636,7 @@ export function resolveSupatermMcpToolDefinition(
 ): SupatermMcpToolDefinition | null {
   const name = toolName == null ? null : resolveSupatermMcpToolName(toolName);
   if (name === null || !Object.hasOwn(SUPATERM_MCP_TOOLS, name)) return null;
-  const fields = asSummaryInput(input);
+  const fields = toolCallInput(input);
   if (name === "pull_request_list") {
     const query = fields?.query ?? asSummaryInput(fields?.args)?.query;
     if (typeof query === "string" && query.trim() !== "") return PULL_REQUEST_SEARCH;

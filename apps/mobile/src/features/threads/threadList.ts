@@ -56,6 +56,7 @@ import {
   resolveThreadActivityTimestamp,
   sortPinnedThreadsByOrderKey,
   sortDoneThreads,
+  sortSnoozedThreads,
 } from "@supaterm/client-runtime/state/thread-sort";
 import type { SidebarThreadGrouping } from "@supaterm/contracts";
 import { isListedThreadLineage, type EnvironmentId, type ProjectId } from "@supaterm/contracts";
@@ -1183,13 +1184,7 @@ function buildThreadListShelfLayout(
   const inboxCount = groups === null ? active.length : active.length + working.length;
   const orderedWorking =
     groups === null ? adjacentGroupMembers(sortWorkingThreadsBySend(working), true) : [];
-  const orderedSnoozed = adjacentGroupMembers(
-    snoozed
-      .map((thread) => ({ thread, wake: parseTimestampMs(thread.snoozedUntil ?? "") }))
-      .sort((left, right) => left.wake - right.wake)
-      .map(({ thread }) => thread),
-    true,
-  );
+  const orderedSnoozed = adjacentGroupMembers(sortSnoozedThreads(snoozed), true);
   const orderedDone = sortDoneThreadsReusingLast(done);
   const listedDone =
     input.isListedDone === undefined ? orderedDone : orderedDone.filter(input.isListedDone);

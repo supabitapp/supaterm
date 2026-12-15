@@ -121,6 +121,7 @@ interface ScheduledTaskRow {
   readonly last_run_status: string;
   readonly last_run_error: string | null;
   readonly last_run_queued: number;
+  readonly pending_outcome_message_id: MessageId | null;
   readonly run_count: number;
   readonly gate_script: string | null;
 }
@@ -282,7 +283,9 @@ const decodeRow = Effect.fnUntraced(
       lastRunAt: row.last_run_at,
       lastRunStatus: row.last_run_status,
       lastRunError: row.last_run_error,
-      ...(row.last_run_queued === 1 ? { lastRunQueued: true } : {}),
+      ...(row.last_run_queued === 1 && row.pending_outcome_message_id !== null
+        ? { lastRunQueued: true }
+        : {}),
       runCount: row.run_count,
       ...(row.gate_script === null ? {} : { gateScript: row.gate_script }),
     });
@@ -405,8 +408,8 @@ export const layer = Layer.effect(
         last_run_at,
         last_run_status,
         last_run_error,
-        CASE WHEN pending_outcome_message_id IS NULL THEN 0 ELSE last_run_queued END
-          AS last_run_queued,
+        last_run_queued,
+        pending_outcome_message_id,
         run_count,
         gate_script
       FROM scheduled_tasks
@@ -421,7 +424,7 @@ export const layer = Layer.effect(
     });
 
     const getRows = (id: ScheduledTaskId) =>
-      sql<ScheduledTaskRow & { readonly pending_outcome_message_id: MessageId | null }>`
+      sql<ScheduledTaskRow>`
       SELECT
         task_id,
         title,
@@ -444,8 +447,7 @@ export const layer = Layer.effect(
         last_run_at,
         last_run_status,
         last_run_error,
-        CASE WHEN pending_outcome_message_id IS NULL THEN 0 ELSE last_run_queued END
-          AS last_run_queued,
+        last_run_queued,
         pending_outcome_message_id,
         run_count,
         gate_script

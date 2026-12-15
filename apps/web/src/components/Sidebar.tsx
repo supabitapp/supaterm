@@ -64,7 +64,11 @@ import {
   placePinnedGroups,
   threadGroups,
 } from "@supaterm/client-runtime/state/thread-groups";
-import { activeSortKeys, sortDoneThreads } from "@supaterm/client-runtime/state/thread-sort";
+import {
+  activeSortKeys,
+  sortDoneThreads,
+  sortSnoozedThreads,
+} from "@supaterm/client-runtime/state/thread-sort";
 import {
   threadRuntimeBlocksDone,
   threadRuntimeCanArchive,
@@ -866,13 +870,7 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
       true,
     ),
     workingThreads: adjacentGroupMembers(sortWorkingThreadsBySend(working), true),
-    snoozedThreads: adjacentGroupMembers(
-      snoozed
-        .map((thread) => ({ thread, wake: Date.parse(thread.snoozedUntil ?? "") || 0 }))
-        .sort((left, right) => left.wake - right.wake)
-        .map(({ thread }) => thread),
-      true,
-    ),
+    snoozedThreads: adjacentGroupMembers(sortSnoozedThreads(snoozed), true),
     doneThreads: sortDoneThreads(done),
     visibleThreads: visible,
     hidesOfflineThreads: visible.length < listed.length,
