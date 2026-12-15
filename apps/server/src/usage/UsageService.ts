@@ -885,6 +885,15 @@ export const make = Effect.gen(function* () {
       document = yield* readDocument(path.join(config.stateDir, fileName));
       scan.dirty = document !== null;
     }
+    // Disk summaries were validated against one snapshot; a peer may have written another since.
+    const loaded = yield* statFingerprint(scanCachePath);
+    if (
+      persistedSummaryMeta !== null &&
+      (loaded.size !== persistedSummaryMeta.scanCacheSize ||
+        loaded.mtimeMs !== persistedSummaryMeta.scanCacheMtimeMs)
+    ) {
+      scanCacheChangedSinceBoot = true;
+    }
     if (document === null) {
       scan.loaded = true;
       return;
@@ -2380,31 +2389,30 @@ export const make = Effect.gen(function* () {
 
   const inflightScans = new Map<string, Deferred.Deferred<UsageSummary, UsageReadError>>();
 
-  // True when the previous cache was released before this acquisition began, as at boot.
-  let releasedBeforeAcquire = true;
+  let acquisitions = 0;
   // Every scan holds the parsed cache, hundreds of MB for heavy users; once none has for a while,
   // release it. Reloading from disk is cheap next to keeping it for the life of the server.
   const scanCacheRef = yield* RcRef.make({
     acquire: Effect.acquireRelease(
       persistLock.withPermit(
         Effect.gen(function* () {
-          // A peer may have replaced the snapshot while the previous cache was still releasing.
-          if (!releasedBeforeAcquire) scanCacheChangedSinceBoot = true;
-          releasedBeforeAcquire = false;
+          acquisitions += 1;
+          // Still loaded: kept because it was dirty, or its release has not finished yet.
+          if (scan.loaded) return acquisitions;
           scan = makeScanCacheState();
           yield* loadScanCache;
-          return scan;
+          return acquisitions;
         }),
       ),
-      (released) =>
+      (acquisition) =>
         awaitPersisted.pipe(
           Effect.andThen(
             persistLock.withPermit(
               Effect.gen(function* () {
-                if (scan !== released) return;
+                // Unsaved usage stays resident until a write succeeds, as it would without release.
+                if (acquisition !== acquisitions || scan.dirty) return;
                 // Return to the state a restarted server starts in; disk summaries are revalidated.
                 scan = makeScanCacheState();
-                releasedBeforeAcquire = true;
                 persistedSummaries.clear();
                 persistedSummaryMeta = null;
                 summaryCacheDirty = false;
