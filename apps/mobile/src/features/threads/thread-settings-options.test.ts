@@ -18,7 +18,6 @@ import {
 import {
   RUNTIME_MODE_CHOICES,
   managedRuntimeModeSwitch,
-  reasoningSliderOptions,
   resolveNewThreadRuntimeMode,
   compatibleRuntimeModeForChoices,
   runtimeModeChoicesForSupportedModes,
@@ -123,49 +122,6 @@ describe("fast mode switch", () => {
       saved: [{ id: "fastMode", value: false }],
       afterToggle: [{ id: "fastMode", value: true }],
     });
-  });
-});
-
-describe("reasoningSliderOptions", () => {
-  it("positions the thumb among selectable levels after hidden choices are removed", () => {
-    const descriptor = {
-      ...effortDescriptor,
-      options: [
-        effortDescriptor.options[3]!,
-        effortDescriptor.options[0]!,
-        effortDescriptor.options[4]!,
-        effortDescriptor.options[1]!,
-        effortDescriptor.options[2]!,
-      ],
-    };
-    expect(reasoningSliderOptions(descriptor, "high")).toEqual({
-      choices: [
-        { id: "low", label: "Low" },
-        { id: "medium", label: "Medium", isDefault: true },
-        { id: "high", label: "High" },
-      ],
-      selectedIndex: 2,
-    });
-  });
-
-  it.each(["ultrathink", "ultracode", "unknown", undefined])(
-    "preserves the choice picker when the current level is %s",
-    (currentValue) => {
-      expect(reasoningSliderOptions(effortDescriptor, currentValue)).toBeNull();
-    },
-  );
-
-  it("supports a model with one fixed reasoning level", () => {
-    expect(
-      reasoningSliderOptions(
-        { ...effortDescriptor, options: [{ id: "high", label: "High" }] },
-        "high",
-      ),
-    ).toEqual({ choices: [{ id: "high", label: "High" }], selectedIndex: 0 });
-  });
-
-  it("does not create stops for a model with no selectable levels", () => {
-    expect(reasoningSliderOptions({ ...effortDescriptor, options: [] }, "high")).toBeNull();
   });
 });
 

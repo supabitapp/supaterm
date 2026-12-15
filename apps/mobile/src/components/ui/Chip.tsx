@@ -17,7 +17,7 @@ export function Chip(props: {
   readonly selected?: boolean;
   readonly icon?: AppSymbolName;
   readonly trailingIcon?: AppSymbolName;
-  readonly size?: "small" | "default";
+  readonly size?: "small" | "default" | "filter";
   readonly glass?: boolean;
   readonly colorScheme?: "light" | "dark";
   readonly onPress?: () => void;
@@ -79,9 +79,10 @@ export function Chip(props: {
       accessibilityState={{ selected: props.selected, disabled: Boolean(props.disabled) }}
       disabled={props.disabled}
       onPress={props.onPress}
-      hitSlop={6}
+      hitSlop={props.size === "filter" ? undefined : 6}
       className={cn(
         small && "min-h-[44px] justify-center",
+        props.size === "filter" && "min-h-[48px] min-w-[48px] justify-center",
         props.disabled ? "opacity-45" : "active:opacity-70",
       )}
     >

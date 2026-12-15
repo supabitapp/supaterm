@@ -1,3 +1,4 @@
+import { isReasoningControl, isReasoningSelect } from "@supaterm/client-runtime/model-traits";
 import type {
   ModelCapabilities,
   ModelSelection,
@@ -26,13 +27,7 @@ export function resolveProviderOptionDescriptors(input: {
 }
 
 export function getReasoningOptionDescriptor(descriptors: ReadonlyArray<ProviderOptionDescriptor>) {
-  return (
-    descriptors.find(
-      (descriptor) =>
-        descriptor.type === "select" &&
-        ["reasoningEffort", "effort", "reasoning", "variant", "thinking"].includes(descriptor.id),
-    ) ?? descriptors.find((descriptor) => descriptor.id === "thinking")
-  );
+  return descriptors.find(isReasoningSelect) ?? descriptors.find(isReasoningControl);
 }
 
 /** Spells out the Fast off the picker shows, or a provider such as Cursor applies its own default. */

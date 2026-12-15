@@ -33,7 +33,7 @@ export function ComposerAttachmentButton(props: {
       accessibilityLabel={label}
       accessibilityRole="button"
       accessibilityState={{ disabled: props.disabled }}
-      className="size-[44px] shrink-0 items-center justify-center rounded-full active:opacity-70 disabled:opacity-50"
+      className="size-[44px] shrink-0 items-center justify-center android:size-[48px] rounded-full active:opacity-70 disabled:opacity-50"
       disabled={props.disabled}
     >
       <SymbolView

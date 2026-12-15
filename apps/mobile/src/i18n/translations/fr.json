@@ -10238,8 +10238,6 @@
   "134dda79db45a126": "Copier l’ID",
   "b447d6cc43e835b5": "Activé",
   "30744965b7824336": "Désactivé",
-  "2382ac9fe1f87f97": ["Réglages du modèle et du raisonnement : ", ["details"]],
-  "c403ec0056afc614": "Choisir un modèle et un niveau de raisonnement",
   "916d94493a523a44": "Annuler la modification du message en file d’attente",
   "b2ec7dff2dde1179": "Modification d’un message en file d’attente",
   "3cf5edff32d8b019": "Masquer les limites d’utilisation",
@@ -11086,9 +11084,7 @@
   "de533f3b7a625f7b": "Modèle indisponible",
   "a7a253c5faa4cd0d": "Configurez ce fournisseur sur le web ou le bureau, ou sélectionnez un autre modèle.",
   "3affeaee1763fbcb": "Favoris",
-  "54bdc16bbea3485e": "Tous les choix",
   "9102cb0042528fe0": "Exécution",
-  "eb063890f20c2cbb": "Catalogue",
   "a146ee1d9ef69ff7": "Gérer les modèles masqués",
   "645c4ef157beeaf7": "Impossible d’actualiser les modèles",
   "7aad45683a1c4096": "Aucun modèle favori",
@@ -11099,11 +11095,8 @@
   "c5d0d5f1f2266b17": "Trouver un modèle",
   "cd31d4062208981f": "Tous les fournisseurs",
   "fd0e3dabf28f6c06": "Paramètres du fil",
-  "686ff5c5493e3e5b": "Filtres de modèles",
   "056a7d2d40da10d3": "Favoris uniquement",
   "3810eda57e4cf9bb": "Afficher les anciens modèles",
-  "44e006e05711cd76": "Option",
-  "7e1628e78b2e4870": "Options",
   "45c215da3febd92d": "Supprimer la discussion annexe",
   "fb66d39aaa1fec32": ["Ouvrir la discussion annexe ", ["title"], ", approbation requise"],
   "3ed6c4abd72e6b31": ["Ouvrir la discussion annexe ", ["title"], ", réponse requise"],
@@ -12281,7 +12274,6 @@
   "86542df2932ed704": "Un balayage complet active le premier bouton. Reporter ouvre le sélecteur d’heure.",
   "a244ed9424fae977": "Réinitialiser les actions de balayage",
   "9fe5d463353fda2c": "Copier la réflexion",
-  "172840d0f1bef435": "Fermer les paramètres du fil",
   "54346cbaeca965aa": "Copier",
   "21b356f469c39669": "Non lu",
   "2e7e31ce49484ffa": [
@@ -12311,5 +12303,6 @@
   "82a7e6d3551f8e04": "Pris en compte",
   "56391cb324474b10": "Autre relevé",
   "7bfe6d72241ff293": "Filtres",
-  "df402692553d8fd4": "Autre sortie"
+  "df402692553d8fd4": "Autre sortie",
+  "7ea4418c69b344ce": "Options"
 }

@@ -52,7 +52,7 @@ export function ComposerSpeedToggle(props: {
       accessibilityHint={offersTierChoice ? gt`Hold to choose a service tier` : undefined}
       accessibilityRole="button"
       accessibilityState={{ disabled: props.disabled, selected: on }}
-      className="size-[44px] shrink-0 items-center justify-center rounded-xl active:bg-subtle disabled:opacity-50"
+      className="size-[44px] shrink-0 items-center justify-center android:size-[48px] rounded-xl active:bg-subtle disabled:opacity-50"
       disabled={props.disabled}
       onPress={() => selectValue(getSpeedToggleNextValue(speedToggle))}
     >

@@ -19,7 +19,7 @@ const NATIVE_DISMISSAL_ECHO_WINDOW_MS = 150;
 export function useThreadSettingsSheetPresentation(input: {
   readonly editorRef: RefObject<ComposerEditorHandle | null>;
   /** Runs on the frame the sheet becomes visible, after the keyboard started leaving. */
-  readonly onPresent: () => void;
+  readonly onPresent: (page: "models" | "reasoning") => void;
 }) {
   // Destructured so the compiler keys memoized handlers on the stable editor ref, not on
   // the fresh input object: the finishTransitioning listener re-subscribes on every change.
@@ -41,7 +41,7 @@ export function useThreadSettingsSheetPresentation(input: {
     }
   };
 
-  const open = () => {
+  const open = (page: "models" | "reasoning") => {
     if (isActiveRef.current) {
       return;
     }
@@ -71,7 +71,7 @@ export function useThreadSettingsSheetPresentation(input: {
         return;
       }
       setPhase("visible");
-      onPresent();
+      onPresent(page);
     });
   };
 
@@ -154,7 +154,8 @@ export function useThreadSettingsSheetPresentation(input: {
     isActive: phase === "opening" || phase === "visible",
     keepsComposerExpanded: phase !== "closed",
     isVisible: phase === "visible",
-    open,
+    openModels: () => open("models"),
+    openReasoning: () => open("reasoning"),
     onEditorFocusChange,
     onDismissed,
     onStackTransitionsFinished,

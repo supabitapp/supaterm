@@ -5,6 +5,8 @@ import {
   getProviderOptionCurrentValue,
 } from "@supaterm/shared/model";
 
+import { View } from "react-native";
+import { AppText as Text } from "../../components/ui/AppText";
 import { ComposerInlineControl } from "../../components/ComposerToolbar";
 import {
   ProviderIcon,
@@ -26,6 +28,7 @@ export function ComposerModelControl(props: {
   readonly prompt: string;
   readonly disabled?: boolean;
   readonly onPress: () => void;
+  readonly onOpenReasoning: () => void;
 }) {
   const gt = useGT();
   const { themeVariables } = useAppearancePreferences();
@@ -64,45 +67,53 @@ export function ComposerModelControl(props: {
   const shortLabel = props.modelOption?.shortName ?? props.label;
 
   return (
-    <ComposerInlineControl
-      accessibilityLabel={gt`Model and reasoning settings: ${{
-        details: [props.label, badge?.showBadge ? badge.displayName : null, reasoningLabel]
+    <View className="min-w-0 flex-row items-center">
+      <ComposerInlineControl
+        accessibilityLabel={[gt`Choose model`, props.label, providerNameLabel]
           .filter(Boolean)
-          .join(", "),
-      }}`}
-      accessibilityHint={gt`Choose a model and reasoning level`}
-      compact
-      disabled={props.disabled}
-      emphasized
-      renderIcon={(size) =>
-        badge?.showBadge ? (
-          <ProviderInstanceIcon
-            iconUrl={props.modelOption?.providerIconUrl}
-            provider={props.modelOption?.providerDriver}
-            displayName={badge.displayName}
-            accentColor={badge.accentColor}
-            showBadge
-            surfaceColor={themeVariables["--color-composer-panel"]}
-            size={size}
+          .join(", ")}
+        compact
+        disabled={props.disabled}
+        emphasized
+        renderIcon={(size) =>
+          badge?.showBadge ? (
+            <ProviderInstanceIcon
+              iconUrl={props.modelOption?.providerIconUrl}
+              provider={props.modelOption?.providerDriver}
+              displayName={badge.displayName}
+              accentColor={badge.accentColor}
+              showBadge
+              surfaceColor={themeVariables["--color-composer-panel"]}
+              size={size}
+            />
+          ) : (
+            <ProviderIcon
+              iconUrl={props.modelOption?.providerIconUrl}
+              provider={props.modelOption?.providerDriver}
+              size={size}
+            />
+          )
+        }
+        label={providerNameLabel ? `${shortLabel} · ${providerNameLabel}` : shortLabel}
+        showChevron={!reasoningLabel}
+        maxWidth="100%"
+        onPress={props.onPress}
+      />
+      {descriptor && reasoningLabel ? (
+        <>
+          <Text accessible={false} className="text-sm text-foreground-muted">
+            ·
+          </Text>
+          <ComposerInlineControl
+            accessibilityLabel={`${descriptor.label}, ${reasoningLabel}`}
+            compact
+            disabled={props.disabled}
+            label={reasoningLabel}
+            maxWidth="45%"
+            onPress={props.onOpenReasoning}
           />
-        ) : (
-          <ProviderIcon
-            iconUrl={props.modelOption?.providerIconUrl}
-            provider={props.modelOption?.providerDriver}
-            size={size}
-          />
-        )
-      }
-      label={providerNameLabel ?? shortLabel}
-      ellipsizeMode={providerNameLabel ? "middle" : undefined}
-      secondaryLabel={
-        providerNameLabel
-          ? [shortLabel, reasoningLabel].filter(Boolean).join(" · ")
-          : reasoningLabel
-      }
-      secondaryLabelWidth={providerNameLabel ? 96 : undefined}
-      maxWidth="100%"
-      onPress={props.onPress}
-    />
+        </>
+      ) : null}
+    </View>
   );
 }

@@ -22,6 +22,7 @@ export type ModelRowProps = {
 };
 
 export type ChoiceRowProps = {
+  readonly isDefault?: boolean;
   readonly label: string;
   readonly description?: string;
   readonly selected: boolean;
@@ -52,7 +53,7 @@ export function ModelRowContent(
     <View
       style={props.minimumHeight === undefined ? undefined : { minHeight: props.minimumHeight }}
       className={cn(
-        "mx-4 min-h-[44px] flex-row items-center bg-grouped-card pl-4 pr-1 android:min-h-[48px] android:pr-0.5",
+        "mx-4 min-h-[48px] flex-row items-center bg-grouped-card pl-4 pr-1 android:pr-0.5",
         props.isFirst && "rounded-t-2xl pt-1",
         props.isLast ? "rounded-b-2xl pb-1" : "border-b border-border-subtle",
       )}
@@ -70,7 +71,7 @@ export function ModelRowContent(
           checked: props.selected,
           disabled,
         }}
-        className="min-h-[44px] min-w-0 flex-1 flex-row items-center gap-2.5 active:opacity-70 android:min-h-[48px]"
+        className="min-h-[48px] min-w-0 flex-1 flex-row items-center gap-2.5 active:opacity-70"
         disabled={disabled}
         onPress={props.onPress}
       >
@@ -104,7 +105,7 @@ export function ModelRowContent(
             >
               {props.option.label}
             </Text>
-            {props.option.isDefault ? (
+            {props.option.isDefault && !props.showProvider ? (
               <View className="rounded-md bg-subtle-strong px-1.5 py-0.5">
                 <Text className="text-3xs font-supaterm-bold text-foreground-muted">
                   {gt({ context: "badge on the default model" })`Default`}
@@ -149,7 +150,7 @@ export function ModelRowContent(
           }
           accessibilityRole="button"
           accessibilityState={{ disabled: props.hiddenUpdatePending === true }}
-          className="min-h-[44px] min-w-[44px] items-center justify-center android:min-h-[48px] android:min-w-[48px]"
+          className="min-h-[48px] min-w-[48px] items-center justify-center"
           disabled={props.hiddenUpdatePending}
           onPress={props.onToggleHidden}
         >
@@ -169,7 +170,7 @@ export function ModelRowContent(
         }
         accessibilityRole="button"
         accessibilityState={{ disabled: !props.favoritesLoaded, selected: props.isFavorite }}
-        className="min-h-[44px] min-w-[44px] items-center justify-center android:min-h-[48px] android:min-w-[48px]"
+        className="min-h-[48px] min-w-[48px] items-center justify-center"
         disabled={!props.favoritesLoaded}
         onPress={props.onToggleFavorite}
       >
@@ -185,16 +186,18 @@ export function ModelRowContent(
 }
 
 export function ChoiceRowContent(props: ChoiceRowProps & RowSelectionProps) {
+  const gt = useGT();
+  const defaultLabel = props.isDefault ? gt`Default` : null;
   return (
     <Pressable
-      accessibilityLabel={props.description ? `${props.label}. ${props.description}` : props.label}
+      accessibilityLabel={[props.label, defaultLabel, props.description].filter(Boolean).join(", ")}
       accessibilityRole="radio"
       accessibilityState={{ checked: props.selected, disabled: props.disabled === true }}
       disabled={props.disabled}
       onPress={props.onPress}
       style={props.minimumHeight === undefined ? undefined : { minHeight: props.minimumHeight }}
       className={cn(
-        "min-h-14 flex-row items-center gap-3 bg-grouped-card px-4 py-3 active:bg-subtle",
+        "min-h-[44px] flex-row items-center gap-3 bg-grouped-card px-4 py-2 active:bg-subtle",
         !props.isLast && "border-b border-border-subtle",
       )}
     >
@@ -205,6 +208,7 @@ export function ChoiceRowContent(props: ChoiceRowProps & RowSelectionProps) {
           <Text className="text-sm leading-5 text-foreground-muted">{props.description}</Text>
         ) : null}
       </View>
+      {defaultLabel ? <Text className="text-sm text-foreground-muted">{defaultLabel}</Text> : null}
       {props.trailingSelection}
     </Pressable>
   );
