@@ -62,7 +62,7 @@ function warm() {
   const at = generation;
   warming = (async () => {
     // Opening the microphone unprompted must never trigger a permission prompt.
-    if (!(await microphoneGranted()) || holders === 0) return;
+    if (!(await microphoneGranted())) return;
     const microphoneId = await chooseRecordingMicrophone();
     if (holders === 0) return;
     const stream = await requestMicrophone(microphoneId);
@@ -85,10 +85,7 @@ export function retainWarmMicrophone(): () => void {
   holders += 1;
   if (holders === 1) navigator.mediaDevices?.addEventListener("devicechange", onDeviceChange);
   warm();
-  let released = false;
   return () => {
-    if (released) return;
-    released = true;
     holders -= 1;
     if (holders > 0) return;
     navigator.mediaDevices?.removeEventListener("devicechange", onDeviceChange);
@@ -107,7 +104,7 @@ export async function acquireMicrophone(
     if (warming) await warming;
     signal.throwIfAborted();
     const current = parked;
-    if (current && current.microphoneId === microphoneId && isLive(current.stream)) {
+    if (current?.microphoneId === microphoneId) {
       current.unwatch.abort();
       parked = null;
       stream = current.stream;
@@ -120,12 +117,9 @@ export async function acquireMicrophone(
     throw error;
   }
   const at = generation;
-  let released = false;
   return {
     stream,
     release: () => {
-      if (released) return;
-      released = true;
       leased -= 1;
       if (!park(microphoneId, stream, at)) {
         stopStream(stream);
