@@ -784,12 +784,9 @@ const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "remove-filler-words",
-    title: msg("Remove “um” and “uh”"),
+    title: msg("Remove filler words"),
     to: "/settings/voice",
-    searchTerms: [
-      msg("Remove filler words"),
-      msg("voice speech transcription hesitation um uh cleanup"),
-    ],
+    searchTerms: [msg("voice speech transcription hesitation um uh cleanup")],
   },
   {
     id: "speech-post-processing",

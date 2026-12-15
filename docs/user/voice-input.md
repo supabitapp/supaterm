@@ -20,7 +20,7 @@ To turn off dictation on this device, open **Settings → Voice**. On web and de
 
 In **Settings → Voice → Transcription**, filter models by language, download one, and select **Use model**. Supaterm reuses matching files from Handy or the Hugging Face cache, or you can link an existing file with **Use existing** (Core ML, ONNX, and MLX builds aren't supported).
 
-- **Advanced**: Configure the hardware (**Auto** falls back to CPU once on a GPU error), the idle unload timeout, and **Transcribe while recording**, so the text is ready sooner. Turn it off if your machine falls behind.
+- **Advanced**: Configure the hardware (**Auto** falls back to CPU once on a GPU error), the idle unload timeout, and, where the model supports it, **Transcribe while recording**, so the text is ready sooner. Turn it off if your machine falls behind.
 - **Unload now** frees the loaded model from memory while the engine is idle. The model stays downloaded and selected. Hovering over or focusing the microphone, or returning to the mobile composer, can load it again before you record. Choose **Immediately** for the idle timeout to prevent automatic preloading.
 
 ## Dictate and send
@@ -38,7 +38,7 @@ In **Settings → Voice → Transcription**, filter models by language, download
 
 - **Language and translation**: Pick a language or **Auto**, plus **Translate to English** where supported.
 - **Personal and project dictionaries**: Add custom terms and common misspelling aliases in **Settings → Voice → Your dictionary** (per device), or in a project dictionary scoped to a project or environment (up to 100 combined entries; project entries take priority).
-- **Skip silence** (on by default) and **Remove “um” and “uh”**. For English dictation on an environment, filler removal downloads a 27 MB cleanup model on first use. It runs on that environment and falls back to a word list while loading or if unavailable.
+- **Skip silence** (on by default) and **Remove filler words**. For English dictation on an environment, filler removal downloads a 27 MB cleanup model on first use. It runs on that environment and falls back to a word list while loading or if unavailable.
 - **Transcript cleanup** (off by default): Sends the finished transcript and surrounding draft text (never audio) to your [text generation model](./text-generation.md) or a **Separate cleanup model** to fix punctuation, numbers, and spoken self-corrections, optionally using a **Correction phrase** like "scratch that". Press **Skip** during cleanup to insert the raw text.
 
 ## Microphones and testing

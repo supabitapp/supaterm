@@ -105,6 +105,15 @@ import { ProviderPackageIcon } from "../chat/ProviderPackageIcon";
 import { TraitsPicker } from "../chat/TraitsPicker";
 import { VoiceInputSetup } from "../chat/VoiceInputSetup";
 import { Badge } from "../ui/badge";
+import {
+  AlertDialog,
+  AlertDialogClose,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogPopup,
+  AlertDialogTitle,
+} from "../ui/alert-dialog";
 import { Button } from "../ui/button";
 import { Skeleton } from "../ui/skeleton";
 import { Input } from "../ui/input";
@@ -210,15 +219,6 @@ type ModelCardProps = {
   readonly children?: ReactNode;
 };
 
-function ModelBadge(props: { icon: ReactNode; label: string; tooltip: string }) {
-  return (
-    <SharedTooltipTrigger render={<Badge variant="outline" />} label={props.tooltip}>
-      {props.icon}
-      {props.label}
-    </SharedTooltipTrigger>
-  );
-}
-
 function ModelCard(props: ModelCardProps) {
   const gt = useGT();
   const locale = useLocale();
@@ -238,23 +238,23 @@ function ModelCard(props: ModelCardProps) {
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-sm font-medium leading-5">{model.name}</span>
             {props.recommendation ? (
-              <ModelBadge
-                icon={<StarIcon className="mr-1 size-3" />}
+              <SharedTooltipTrigger
+                render={<Badge variant="outline" />}
                 label={
-                  props.recommendation === "recommended"
-                    ? gt`Recommended`
-                    : props.recommendation === "faster"
-                      ? gt({ context: "speech model badge, quicker than Recommended" })`Faster`
-                      : gt`More accurate`
-                }
-                tooltip={
                   props.recommendation === "recommended"
                     ? gt`Balanced accuracy and speed for your selected languages on Handy’s reference benchmarks.`
                     : props.recommendation === "faster"
                       ? gt`Quicker than Recommended on this reference tier, with useful accuracy.`
                       : gt`Higher accuracy with a longer reference processing budget for your selected languages.`
                 }
-              />
+              >
+                <StarIcon className="mr-1 size-3" />
+                {props.recommendation === "recommended"
+                  ? gt`Recommended`
+                  : props.recommendation === "faster"
+                    ? gt({ context: "speech model badge, quicker than Recommended" })`Faster`
+                    : gt`More accurate`}
+              </SharedTooltipTrigger>
             ) : null}
           </div>
           {model.linkedFrom ? (
@@ -601,7 +601,6 @@ function CleanupModelRow() {
       serverScoped
       settingKeys={["speechPostProcessingModelSelection"]}
       {...setting("speech-post-processing-model")}
-      title={gt`Separate cleanup model`}
       control={
         connectedEnvironments.length === 0 ? (
           <span className="text-sm text-muted-foreground">
@@ -784,7 +783,7 @@ type VoiceModels = ReturnType<typeof useVoiceModels>;
 
 function SpeechModelMemoryRow({
   prepared,
-  catalog: { controlsDisabled, run },
+  catalog: { controlsDisabled, run, status },
 }: {
   prepared: PreparedConnection;
   catalog: VoiceModels;
@@ -813,12 +812,17 @@ function SpeechModelMemoryRow({
       window.clearTimeout(timer);
     };
   }, [controlsDisabled, prepared]);
+  const shownState = controlsDisabled
+    ? status?.supported
+      ? (status.modelLoadState ?? null)
+      : null
+    : loadState;
 
   return (
     <SettingsRow
       title={gt`Model memory`}
       control={
-        loadState === "loaded" ? (
+        shownState === "loaded" ? (
           <Button
             variant="outline"
             size="sm"
@@ -834,11 +838,11 @@ function SpeechModelMemoryRow({
           </Button>
         ) : (
           <span aria-live="polite" className="text-sm text-muted-foreground">
-            {loadState === "busy"
+            {shownState === "busy"
               ? gt({ context: "speech engine state" })`Busy`
-              : loadState === "unloaded"
+              : shownState === "unloaded"
                 ? gt({ context: "speech model memory state" })`Not loaded`
-                : loadState === null
+                : shownState === null
                   ? gt({ context: "speech model memory state" })`Unknown`
                   : gt({ context: "speech model memory state" })`Checking…`}
           </span>
@@ -867,7 +871,6 @@ function AdvancedSpeechSettings({
       {supported.supportsStreaming ? (
         <SettingsRow
           {...setting("speech-streaming")}
-          title={gt`Transcribe while recording`}
           control={
             <SettingsSwitch
               aria-label={gt`Transcribe while recording`}
@@ -1284,11 +1287,12 @@ function TranscriptionTest(props: {
     speech.state.phase === "recording" || speech.state.phase === "transcribing"
       ? activity.preview
       : null;
+  const transcriptVisible = showTranscript && (preview !== null || transcript !== null);
   return (
     <SettingsSearchTarget {...setting("transcription-test")} hidden={props.hidden}>
       <ModelCard
         {...props.card}
-        stacked={showTranscript}
+        stacked={transcriptVisible}
         testControls={
           <div className="order-last flex min-w-0 max-w-full basis-full items-center gap-1 @min-[28rem]/model:order-none @min-[28rem]/model:basis-auto">
             <ComposerSpeechRecordingPill
@@ -1326,7 +1330,7 @@ function TranscriptionTest(props: {
           </div>
         }
       >
-        {showTranscript && (preview || transcript !== null) ? (
+        {transcriptVisible ? (
           <div className="mt-3 flex items-start gap-3 rounded-lg border border-border/60 bg-muted/30 py-1 ps-3 pe-1">
             <div className="min-w-0 flex-1 py-1.5">
               <p
@@ -1340,7 +1344,7 @@ function TranscriptionTest(props: {
                     <span className="text-muted-foreground">{preview.tentative}</span>
                   </>
                 ) : (
-                  transcript || gt`No speech recognized. Try again.`
+                  transcript
                 )}
               </p>
             </div>
@@ -1477,17 +1481,33 @@ export function VoiceSettingsPanel() {
     chosenEnvironment?.serverConfig != null &&
     chosenEnvironment.serverConfig.environment.capabilities.voiceTranscription !== true;
   const model = prepared && modelStatus?.supported ? modelStatus : null;
+  const languageAvailable = Boolean(
+    destination.cloudProvider ||
+    destination.device ||
+    (model && (model.supportsLanguageDetection || (model.languages?.length ?? 0) > 1)),
+  );
+  const silenceFilteringAvailable = !destination.device && destination.cloudProvider !== "openai";
+  const fillerRemovalAvailable = !destination.device;
+  const [confirmingCleanup, setConfirmingCleanup] = useState(false);
 
   return (
     <SettingsPageContainer
       searchTargetFallbacks={{
-        "speech-language":
-          model || destination.cloudProvider || destination.device
-            ? undefined
-            : "voice-transcription-destination",
+        "speech-language": languageAvailable ? undefined : "voice-transcription-destination",
         "speech-models": prepared ? undefined : "voice-transcription-destination",
         "speech-hardware": prepared && model ? undefined : "voice-transcription-destination",
-        "speech-streaming": prepared && model ? undefined : "voice-transcription-destination",
+        "speech-streaming":
+          prepared && model
+            ? model.supportsStreaming
+              ? undefined
+              : "speech-hardware"
+            : "voice-transcription-destination",
+        "speech-silence-filtering": silenceFilteringAvailable
+          ? undefined
+          : "voice-transcription-destination",
+        "remove-filler-words": fillerRemovalAvailable
+          ? undefined
+          : "voice-transcription-destination",
         "transcription-test": !prepared
           ? "voice-transcription-destination"
           : !model || model.state === "missing-model"
@@ -1501,7 +1521,6 @@ export function VoiceSettingsPanel() {
       <SettingsSection id="voice-input" title={gt`Input`}>
         <SettingsRow
           {...setting("voice-microphone")}
-          title={gt`Microphone`}
           control={
             <SharedTooltipTrigger
               render={
@@ -1534,7 +1553,6 @@ export function VoiceSettingsPanel() {
         />
         <SettingsRow
           {...setting("voice-keep-microphone-warm")}
-          title={gt`Keep the microphone warm`}
           control={
             <SettingsSwitch
               aria-label={gt`Keep the microphone warm`}
@@ -1547,7 +1565,6 @@ export function VoiceSettingsPanel() {
         />
         <SettingsRow
           {...setting("dictation-shortcut-mode")}
-          title={gt`Dictation shortcut`}
           control={
             <Select
               value={settings.voiceShortcutMode}
@@ -1575,7 +1592,6 @@ export function VoiceSettingsPanel() {
         <SettingsRow
           {...setting("voice-transcription-destination")}
           devicePreference
-          title={gt`Transcribe with`}
           description={
             destination.environmentId && chosenUnsupported
               ? gt`${{ label: chosenEnvironment.label }} can’t transcribe audio locally. Choose another destination.`
@@ -1753,9 +1769,7 @@ export function VoiceSettingsPanel() {
             control={<Skeleton shape="card" className="h-8 w-40 sm:h-7" />}
           />
         ) : null}
-        {(destination.cloudProvider ||
-          destination.device ||
-          (model && (model.supportsLanguageDetection || (model.languages?.length ?? 0) > 1))) && (
+        {languageAvailable && (
           <SettingsRow
             {...setting("speech-language")}
             title={gt`Language`}
@@ -1791,10 +1805,9 @@ export function VoiceSettingsPanel() {
             }
           />
         ) : null}
-        {destination.device || destination.cloudProvider === "openai" ? null : (
+        {silenceFilteringAvailable && (
           <SettingsRow
             {...setting("speech-silence-filtering")}
-            title={gt`Skip silence`}
             control={
               <SettingsSwitch
                 aria-label={gt`Skip silence`}
@@ -1806,13 +1819,12 @@ export function VoiceSettingsPanel() {
             }
           />
         )}
-        {destination.device ? null : (
+        {fillerRemovalAvailable && (
           <SettingsRow
             {...setting("remove-filler-words")}
-            title={gt`Remove “um” and “uh”`}
             control={
               <SettingsSwitch
-                aria-label={gt`Remove “um” and “uh”`}
+                aria-label={gt`Remove filler words`}
                 checked={settings.speechRemoveFillerWords}
                 onCheckedChange={(checked) =>
                   void updateClientSettings({ speechRemoveFillerWords: checked })
@@ -1856,10 +1868,40 @@ export function VoiceSettingsPanel() {
             <SettingsSwitch
               aria-label={gt`Clean up transcripts`}
               checked={cleanupEnabled}
-              onCheckedChange={chooseTranscriptCleanup}
+              onCheckedChange={(checked) =>
+                checked ? setConfirmingCleanup(true) : chooseTranscriptCleanup(false)
+              }
             />
           }
         />
+        <AlertDialog open={confirmingCleanup} onOpenChange={setConfirmingCleanup}>
+          <AlertDialogPopup>
+            <AlertDialogHeader>
+              <AlertDialogTitle>
+                <T>Turn on transcript cleanup?</T>
+              </AlertDialogTitle>
+              <AlertDialogDescription>
+                <T>
+                  Each transcript and the nearby draft text are sent to the cleanup model. Audio
+                  never is.
+                </T>
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogClose render={<Button variant="outline" />}>
+                <T>Cancel</T>
+              </AlertDialogClose>
+              <Button
+                onClick={() => {
+                  chooseTranscriptCleanup(true);
+                  setConfirmingCleanup(false);
+                }}
+              >
+                <T>Turn on</T>
+              </Button>
+            </AlertDialogFooter>
+          </AlertDialogPopup>
+        </AlertDialog>
         {cleanupEnabled ? (
           <SettingsRow
             title={gt`Instructions`}
@@ -1922,7 +1964,6 @@ export function VoiceSettingsPanel() {
         {cleanupEnabled ? (
           <SettingsRow
             {...setting("speech-correction-word")}
-            title={gt`Correction phrase`}
             control={
               <Input
                 key={settings.speechCorrectionWord}
