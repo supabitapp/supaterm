@@ -822,31 +822,33 @@ function SpeechModelMemoryRow({
     <SettingsRow
       title={gt`Model memory`}
       control={
-        shownState === "loaded" ? (
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={controlsDisabled}
-            onClick={() => {
-              setLoadState(undefined);
-              void run(gt`Could not unload the model`, () =>
-                runEnvironmentSpeech(unloadEnvironmentSpeechModel(prepared)),
-              );
-            }}
-          >
-            <T>Unload now</T>
-          </Button>
-        ) : (
-          <span aria-live="polite" className="text-sm text-muted-foreground">
-            {shownState === "busy"
-              ? gt({ context: "speech engine state" })`Busy`
-              : shownState === "unloaded"
-                ? gt({ context: "speech model memory state" })`Not loaded`
-                : shownState === null
-                  ? gt({ context: "speech model memory state" })`Unknown`
-                  : gt({ context: "speech model memory state" })`Checking…`}
-          </span>
-        )
+        <div aria-live="polite">
+          {shownState === "loaded" ? (
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={controlsDisabled}
+              onClick={() => {
+                setLoadState(undefined);
+                void run(gt`Could not unload the model`, () =>
+                  runEnvironmentSpeech(unloadEnvironmentSpeechModel(prepared)),
+                );
+              }}
+            >
+              <T>Unload now</T>
+            </Button>
+          ) : (
+            <span className="text-sm text-muted-foreground">
+              {shownState === "busy"
+                ? gt({ context: "speech engine state" })`Busy`
+                : shownState === "unloaded"
+                  ? gt({ context: "speech model memory state" })`Not loaded`
+                  : shownState === null
+                    ? gt({ context: "speech model memory state" })`Unknown`
+                    : gt({ context: "speech model memory state" })`Checking…`}
+            </span>
+          )}
+        </div>
       }
     />
   );
@@ -1484,7 +1486,10 @@ export function VoiceSettingsPanel() {
   const languageAvailable = Boolean(
     destination.cloudProvider ||
     destination.device ||
-    (model && (model.supportsLanguageDetection || (model.languages?.length ?? 0) > 1)),
+    (model &&
+      (model.supportsLanguageDetection ||
+        (model.languages?.length ?? 0) > 1 ||
+        settings.speechLanguage !== "auto")),
   );
   const silenceFilteringAvailable = !destination.device && destination.cloudProvider !== "openai";
   const fillerRemovalAvailable = !destination.device;
