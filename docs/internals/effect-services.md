@@ -86,6 +86,8 @@ export const layer = Layer.effect(Foo, make);
   [`Sqlite.ts`](../../apps/server/src/persistence/Sqlite.ts).
 - **Moves.** Moving a service deletes the old files and updates every consumer, including
   orchestration, MCP, tests, and integration harnesses. No re-export shims.
+- State that loads lazily and should be released once unused is an `RcRef` with `idleTimeToLive` (or
+  `RcMap` when keyed).
 - **Tests** exercise behavior through the service, with test layers only for external dependencies.
   Don't mock the logic under test.
 
