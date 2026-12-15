@@ -241,7 +241,8 @@ describe("DesktopBackendConfiguration", () => {
         const second = yield* configuration.resolvePrimary;
 
         assert.equal(first.executablePath, process.execPath);
-        assert.deepEqual(first.args.slice(0, 3), [
+        assert.deepEqual(first.args.slice(0, 4), [
+          "--max-semi-space-size=8",
           "--require",
           environment.compileCachePath,
           environment.backendEntryPath,
