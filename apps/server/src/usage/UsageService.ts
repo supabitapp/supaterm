@@ -2353,7 +2353,7 @@ export const make = Effect.gen(function* () {
   // The parsed scan cache holds every record in the retention window, hundreds of MB for heavy
   // users, while reloading it from disk takes under a second. Drop it once reads go quiet.
   let lastScanFinishedAtMs = 0;
-  let idleEviction: Fiber.Fiber<void> | undefined;
+  let idleEvictionRunning = false;
   const isScanCacheIdle = (nowMs: number) =>
     inflightScans.size === 0 && nowMs - lastScanFinishedAtMs >= SCAN_CACHE_IDLE_MS;
   const evictScanCacheWhenIdle = Effect.gen(function* () {
@@ -2382,15 +2382,15 @@ export const make = Effect.gen(function* () {
   }).pipe(
     Effect.ensuring(
       Effect.sync(() => {
-        idleEviction = undefined;
+        idleEvictionRunning = false;
       }),
     ),
   );
   const noteScanFinished = Effect.gen(function* () {
     lastScanFinishedAtMs = yield* Clock.currentTimeMillis;
-    if (idleEviction === undefined) {
-      idleEviction = yield* evictScanCacheWhenIdle.pipe(Effect.forkIn(serviceScope));
-    }
+    if (idleEvictionRunning) return;
+    idleEvictionRunning = true;
+    yield* evictScanCacheWhenIdle.pipe(Effect.forkIn(serviceScope));
   });
 
   const scanKey = (
