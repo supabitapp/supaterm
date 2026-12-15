@@ -305,9 +305,8 @@ export default function BinaryViewer(props: {
                 archiveListRef.current?.focus({ preventScroll: true });
               }
             }}
-          >
-            <ChevronLeftIcon className="size-3.5" />
-          </FileSurfaceAction>
+            icon={ChevronLeftIcon}
+          />
           <span className="min-w-0 flex-1 truncate">
             {selectedPath ?? (folder || gt`Archive contents`)}
           </span>
@@ -351,9 +350,8 @@ export default function BinaryViewer(props: {
               disabled={busy || page === 0}
               focusableWhenDisabled
               onPress={() => selectPage(page - 1)}
-            >
-              <ChevronLeftIcon className="size-3.5" />
-            </FileSurfaceAction>
+              icon={ChevronLeftIcon}
+            />
             <span className="shrink-0 tabular-nums" aria-live="polite">
               {table.count === 0
                 ? gt`0 rows`
@@ -364,9 +362,8 @@ export default function BinaryViewer(props: {
               disabled={busy || (page + 1) * SQLITE_PAGE_SIZE >= table.count}
               focusableWhenDisabled
               onPress={() => selectPage(page + 1)}
-            >
-              <ChevronRightIcon className="size-3.5" />
-            </FileSurfaceAction>
+              icon={ChevronRightIcon}
+            />
           </div>
           <div
             className="border-b border-border/60 px-3 py-2 text-xs text-muted-foreground tabular-nums"

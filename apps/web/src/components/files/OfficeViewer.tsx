@@ -294,9 +294,8 @@ function ExtendedOfficeViewer(props: OfficeFileSource & { readonly kind: OfficeP
             label={previousLabel}
             disabled={page === 0}
             onPress={() => selectPage(page - 1)}
-          >
-            <ChevronLeftIcon className="size-3.5" />
-          </FileSurfaceAction>
+            icon={ChevronLeftIcon}
+          />
           {workbook ? (
             <div className="min-w-0 flex-1">
               <Select
@@ -331,9 +330,8 @@ function ExtendedOfficeViewer(props: OfficeFileSource & { readonly kind: OfficeP
             label={nextLabel}
             disabled={page + 1 === count}
             onPress={() => selectPage(page + 1)}
-          >
-            <ChevronRightIcon className="size-3.5" />
-          </FileSurfaceAction>
+            icon={ChevronRightIcon}
+          />
         </div>
       ) : null}
       {props.kind === "ods" && sheet ? (

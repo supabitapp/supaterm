@@ -116,9 +116,8 @@ export default function Presentation(props: {
           label={gt`Previous slide`}
           disabled={page === 0}
           onPress={() => select(page - 1)}
-        >
-          <ChevronLeftIcon className="size-3.5" />
-        </FileSurfaceAction>
+          icon={ChevronLeftIcon}
+        />
         <span className="flex-1 text-center text-xs tabular-nums" aria-live="polite">
           {gt`Slide ${{ page: String(page + 1) }} of ${{ count: String(opened.slides.length) }}`}
         </span>
@@ -126,9 +125,8 @@ export default function Presentation(props: {
           label={gt`Next slide`}
           disabled={page + 1 === opened.slides.length}
           onPress={() => select(page + 1)}
-        >
-          <ChevronRightIcon className="size-3.5" />
-        </FileSurfaceAction>
+          icon={ChevronRightIcon}
+        />
       </div>
       <div
         tabIndex={-1}

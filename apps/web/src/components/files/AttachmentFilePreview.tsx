@@ -22,7 +22,6 @@ import {
   WrapTextIcon,
   XIcon,
   CheckIcon,
-  CodeXmlIcon,
   CopyIcon,
   EyeIcon,
   TableIcon,
@@ -528,7 +527,6 @@ export function AttachmentFilePreview(props: {
     </div>
   );
 
-  const Icon = rendered ? CodeXmlIcon : renderedMode === "table" ? TableIcon : EyeIcon;
   const StateIcon = isCopied ? CheckIcon : CopyIcon;
   const breadcrumb = (
     <div className="flex min-w-0 flex-1 items-center text-xs">
@@ -553,18 +551,16 @@ export function AttachmentFilePreview(props: {
           label={wordWrap ? gt`Disable word wrap` : gt`Enable word wrap`}
           pressed={wordWrap}
           onPress={() => setWordWrapOverride(!wordWrap)}
-        >
-          <WrapTextIcon className="size-3.5" />
-        </FileSurfaceAction>
+          icon={WrapTextIcon}
+        />
       ) : null}
       {renderedMode ? (
         <FileSurfaceAction
           label={renderedToggleLabel(renderedMode, rendered, messages)}
           pressed={rendered}
           onPress={() => setRendered((value) => !value)}
-        >
-          <Icon className="size-3.5" />
-        </FileSurfaceAction>
+          icon={renderedMode === "table" ? TableIcon : EyeIcon}
+        />
       ) : null}
       {failure === null && (visibleContent || streamsText) ? (
         <FileSurfaceAction
@@ -595,18 +591,16 @@ export function AttachmentFilePreview(props: {
                 }),
               );
           }}
-        >
-          <StateIcon className="size-3.5" />
-        </FileSurfaceAction>
+          icon={StateIcon}
+        />
       ) : null}
       {url && kind !== "unsupported" ? (
         <FileSurfaceAction
           label={saving ? gt`Preparing file…` : gt`Save file`}
           disabled={saving}
           onPress={save}
-        >
-          <DownloadIcon className="size-3.5" />
-        </FileSurfaceAction>
+          icon={DownloadIcon}
+        />
       ) : null}
       {props.onAttachFile && url ? (
         <FileSurfaceAction
@@ -621,22 +615,22 @@ export function AttachmentFilePreview(props: {
               })
               .finally(() => setAttaching(false));
           }}
-        >
-          <MessageSquarePlusIcon className="size-3.5" />
-        </FileSurfaceAction>
+          icon={MessageSquarePlusIcon}
+        />
       ) : null}
       {props.onRemove ? (
-        <FileSurfaceAction label={gt`Remove from draft`} onPress={props.onRemove}>
-          <TrashIcon className="size-3.5" />
-        </FileSurfaceAction>
+        <FileSurfaceAction
+          label={gt`Remove from draft`}
+          onPress={props.onRemove}
+          icon={TrashIcon}
+        />
       ) : null}
       {props.onClose ? (
         <FileSurfaceAction
           label={gt({ context: "button, closes the file preview" })`Close`}
           onPress={props.onClose}
-        >
-          <XIcon className="size-3.5" />
-        </FileSurfaceAction>
+          icon={XIcon}
+        />
       ) : null}
     </>
   );
