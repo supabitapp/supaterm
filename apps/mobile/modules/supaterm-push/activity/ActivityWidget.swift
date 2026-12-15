@@ -134,12 +134,12 @@ private struct Summary {
         (Text((labels["as_of"] ?? "As of") + " ") + Text(asOf, style: .time))
           .font(.system(size: 12)).monospacedDigit().foregroundStyle(Color.secondary)
       }
-    }.lineLimit(1).contentShape(Rectangle())
+    }.lineLimit(1).padding(.vertical, 3).contentShape(Rectangle())
       .accessibilityElement(children: .combine).accessibilityValue(item.label)
   }
 
   func rows(_ limit: Int) -> some View {
-    VStack(alignment: .leading, spacing: 6) {
+    VStack(alignment: .leading, spacing: 0) {
       ForEach(items.prefix(limit)) { item in
         if let url = item.url {
           Link(destination: url) { row(item) }
@@ -147,7 +147,7 @@ private struct Summary {
           row(item)
         }
       }
-    }.privacySensitive()
+    }.padding(.vertical, -3).privacySensitive()
   }
 
   var header: some View {
