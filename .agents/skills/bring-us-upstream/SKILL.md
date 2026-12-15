@@ -37,6 +37,7 @@ Send one self-contained message the maintainer can act on from a phone. Do not l
 - Range, commit count, and a few lines of what users get.
 - Skips grouped by reason.
 - At most five decisions, numbered. Each says in plain words what the user would see, the options, and your recommendation. Explain any project name the maintainer may not know.
+- When screenshots would clarify a decision or headline change, attach upstream's result next to Supaterm's current UI so the maintainer can compare at a glance.
 
 Ask only about these:
 
