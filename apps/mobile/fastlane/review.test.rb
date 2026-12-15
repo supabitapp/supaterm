@@ -62,6 +62,7 @@ class ReviewDetail < OpenStruct
 end
 
 class StoreVersion < OpenStruct
+  def update(attributes:) = self.release_type = attributes.fetch("releaseType")
   def fetch_app_store_review_detail = review_detail
 end
 
@@ -93,7 +94,7 @@ $store_app = StoreApp.new(id: "app", versions: [])
 runner = LaneTest.new
 runner.run(:ios)
 check(runner.uploads.first[:build_number] == "10" && runner.uploads.first[:submit_for_review], "Exact iOS build was not submitted")
-check(runner.uploads.first[:automatic_release] == false, "iOS manual publishing changed")
+check(runner.uploads.first[:automatic_release] == true, "iOS must release automatically after approval")
 check(runner.uploads.first[:app_review_attachment_file] == "/tmp/review-qr.png", "iOS review QR was not attached")
 notes = runner.uploads.first[:app_review_information][:notes]
 check(notes.include?("review#invite=test") && notes.include?("Scan QR code") && !notes.include?("{{"), "iOS review notes were not filled in")
@@ -107,12 +108,15 @@ end
 $store_app.versions = [OpenStruct.new(app_version_state: "IN_REVIEW", get_build: OpenStruct.new(id: "other-build"))]
 rejects("different build") { LaneTest.new.run(:ios) }
 $ready_detail = ReviewDetail.new(app_store_review_attachments: [])
-$store_app.versions = [StoreVersion.new(id: "ready-version", app_version_state: "READY_FOR_REVIEW", get_build: $store_build, review_detail: $ready_detail)]
+ready_version = StoreVersion.new(id: "ready-version", app_version_state: "READY_FOR_REVIEW",
+  release_type: "MANUAL", get_build: $store_build, review_detail: $ready_detail)
+$store_app.versions = [ready_version]
 $store_app.ready_submission = StoreSubmission.new(id: "submission", submitted: false)
 $ready_items = [OpenStruct.new(app_store_version: OpenStruct.new(id: "ready-version"))]
 runner = LaneTest.new
 runner.run(:ios)
 check($store_app.ready_submission.submitted && runner.uploads.empty?, "Partial iOS submission was not resumed")
+check(ready_version.release_type == "AFTER_APPROVAL", "Resumed iOS submission kept manual release")
 check($ready_detail.attachment == "/tmp/review-qr.png" && $ready_detail.notes.include?("review#invite=test"), "Resumed iOS submission skipped the review notes")
 $ready_items = [OpenStruct.new(app_store_version: OpenStruct.new(id: "other-version"))]
 rejects("other review items") { LaneTest.new.run(:ios) }

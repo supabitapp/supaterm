@@ -83,10 +83,10 @@ published tag against the release commit, builds iOS and Android from that commi
 the version in each signed binary before uploading to TestFlight and Google Play internal testing.
 Each platform then runs [Mobile Store Review](../../.github/workflows/mobile-store-review.yml)
 independently. Check the Mobile Production run for the review results and exact build numbers.
-Apple waits for a manual release after approval. Google Play receives a full production rollout
-for review and publishes it under the Play account's publishing settings. Android builds and
-submissions require the latest stable tag. This prevents a fresh Play version code from rolling
-users back to an older release.
+Apple releases iOS updates automatically after approval. Google Play receives a full production
+rollout for review and publishes it under the Play account's publishing settings. Android builds
+and submissions require the latest stable tag. This prevents a fresh Play version code from
+rolling users back to an older release.
 
 Run these workflows on `main` for individual operations.
 
@@ -97,8 +97,10 @@ Run these workflows on `main` for individual operations.
 | [iOS Release Approved Build](../../.github/workflows/mobile-ios-release.yml) | Enter the version and iOS build number. Only a matching build in Pending Developer Release can be published.                                                |
 | [iOS Withdraw Submission](../../.github/workflows/mobile-ios-withdraw.yml)   | Enter the version and iOS build number to cancel a pending review or an unreleased approval. The live app stays available. Resubmission starts review over. |
 
-The iOS operations run one at a time. A new submission stops if another build is pending. Release
-or withdraw the blocking build, then retry **Mobile Store Review** with the new build's inputs.
+The iOS operations run one at a time. A new submission stops while another build is in review
+or waiting for release. Wait for Apple to finish or withdraw the blocking build. If its status is
+Pending Developer Release, use **iOS Release Approved Build** to publish it. Then retry
+**Mobile Store Review** with the new build's inputs.
 Rerunning a completed operation checks Apple's current state and skips the duplicate request.
 If Apple no longer returns a submission ID for an approved build, withdrawal stops. Use
 **Cancel This Release** on that version in App Store Connect.
