@@ -2410,7 +2410,8 @@ export const make = Effect.gen(function* () {
             persistLock.withPermit(
               Effect.gen(function* () {
                 // Unsaved usage stays resident until a write succeeds, as it would without release.
-                if (acquisition !== acquisitions || scan.dirty) return;
+                // Scans still in flight mean the service is closing under them; leave them the cache.
+                if (acquisition !== acquisitions || scan.dirty || inflightScans.size > 0) return;
                 // Return to the state a restarted server starts in; disk summaries are revalidated.
                 scan = makeScanCacheState();
                 persistedSummaries.clear();
