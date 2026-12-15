@@ -1100,15 +1100,19 @@ export const make = Effect.gen(function* () {
         ratesCacheSize: saved.ratesCacheSize,
         ratesCacheMtimeMs: saved.ratesCacheMtimeMs,
       };
-      // The metadata now describes the disk snapshot, so only its summaries may be served.
-      persistedSummaries.clear();
+      // Summaries held in memory describe our snapshot; under a peer's they must not be served.
+      if (loadedSnapshot === undefined || !sameFingerprint(loadedSnapshot, scanStat)) {
+        persistedSummaries.clear();
+      }
       for (const entry of saved.entries) {
-        persistedSummaries.set(entry.key, {
-          summary: entry.summary,
-          ratesVersion: -1,
-          fileCacheVersion: -1,
-          fromDisk: true,
-        });
+        if (!persistedSummaries.has(entry.key)) {
+          persistedSummaries.set(entry.key, {
+            summary: entry.summary,
+            ratesVersion: -1,
+            fileCacheVersion: -1,
+            fromDisk: true,
+          });
+        }
       }
     }).pipe(Effect.ignoreCause),
   );

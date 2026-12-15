@@ -1335,6 +1335,7 @@ describe("UsageService", () => {
         yield* service.awaitPersisted;
         assert.strictEqual(yield* savedRanges, 2);
         yield* TestClock.adjust(Duration.minutes(11));
+        yield* service.readSummary({ ...WINDOW, provisional: true });
         yield* service.readSummary(WINDOW);
         yield* service.awaitPersisted;
         assert.strictEqual(yield* savedRanges, 2);
