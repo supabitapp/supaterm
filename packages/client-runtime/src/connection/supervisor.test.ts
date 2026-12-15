@@ -2050,6 +2050,27 @@ describe("EnvironmentSupervisor", () => {
       }).pipe(Effect.provide(TestClock.layer())),
   );
 
+  it.effect("publishes no state while a healthy relay socket answers its probe", () =>
+    Effect.gen(function* () {
+      const harness = yield* makeHarness({ probe: () => Effect.sleep("100 millis") });
+      const supervisor = yield* EnvironmentSupervisor.make(RELAY_ENTRY, {
+        initiallyDesired: true,
+      }).pipe(Effect.provide(harness.dependencies));
+
+      yield* awaitState(supervisor.state, (state) => state.phase === "connected");
+      const published = yield* Ref.make(0);
+      yield* SubscriptionRef.changes(supervisor.state).pipe(
+        Stream.drop(1),
+        Stream.runForEach(() => Ref.update(published, (count) => count + 1)),
+        Effect.forkScoped,
+      );
+      yield* harness.wake("network-changed");
+      yield* TestClock.adjust("1 second");
+
+      expect(yield* Ref.get(published)).toBe(0);
+    }).pipe(Effect.provide(TestClock.layer())),
+  );
+
   it.effect("trusts a relay socket that answers while the device wrongly reports offline", () =>
     Effect.gen(function* () {
       const harness = yield* makeHarness({ probe: () => Effect.sleep("100 millis") });

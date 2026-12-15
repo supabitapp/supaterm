@@ -695,10 +695,10 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
   });
 
   const holdOffline = (held: boolean) =>
-    SubscriptionRef.update(state, (current) =>
+    SubscriptionRef.updateSome(state, (current) =>
       current.phase === "connected" && (current.heldOffline === true) !== held
-        ? { ...current, heldOffline: held }
-        : current,
+        ? Option.some({ ...current, heldOffline: held })
+        : Option.none(),
     );
   const signal = (next: SupervisorSignal) => Queue.offer(signals, next).pipe(Effect.asVoid);
 
@@ -1093,7 +1093,10 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
         racesReplacementOnResume(routeKind)
           ? yield* replacement.start(yield* Ref.get(currentEntry))
           : undefined;
-      let racesUntil = plan.racesUntil;
+      let raceEnd =
+        plan.racesUntil === undefined
+          ? undefined
+          : (yield* Clock.monotonicTimeNanos) + Duration.toNanosUnsafe(plan.racesUntil);
       const cancelLosingReplacement = Effect.gen(function* () {
         if (replacementFiber === undefined) return;
         replacementFiber = undefined;
@@ -1181,12 +1184,9 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
           return true;
         }
         if (probeEvent._tag === "TimedOut") {
-          if (racesUntil !== undefined) {
-            deadline =
-              (yield* Clock.monotonicTimeNanos) +
-              Duration.toNanosUnsafe(racesUntil) -
-              Duration.toNanosUnsafe(plan.timeout);
-            racesUntil = undefined;
+          if (raceEnd !== undefined) {
+            deadline = raceEnd;
+            raceEnd = undefined;
             replacementFiber = yield* replacement.start(yield* Ref.get(currentEntry));
             continue;
           }
@@ -1243,6 +1243,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
         if (probeEvent.signal._tag === "NetworkChanged" && probeEvent.signal.wasOffline) {
           const back = networkChangePlan(routeKind);
           deadline = (yield* Clock.monotonicTimeNanos) + Duration.toNanosUnsafe(back.timeout);
+          raceEnd = undefined;
           // A host check from before the outage has spent its silence allowance offline.
           yield* stopSilentSocketCheck;
           silentSocket = undefined;
@@ -1256,7 +1257,8 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
           if (isLongResume(probeEvent.signal) && !longResume) {
             longResume = true;
             longResumeStartedAt = yield* Clock.monotonicTimeNanos;
-            racesUntil = signalPlan.racesUntil;
+            if (signalPlan.racesUntil !== undefined)
+              raceEnd = longResumeStartedAt + Duration.toNanosUnsafe(signalPlan.racesUntil);
           }
           if (signalPlan.checksHost) {
             if (silentSocket === undefined) yield* startSilentSocketCheck();
