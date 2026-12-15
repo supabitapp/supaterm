@@ -2971,6 +2971,7 @@ function renderFeedEntry(
         entry={entry}
         environmentId={props.environmentId}
         onToggle={props.onToggleWorkGroup}
+        iconSubtleColor={iconSubtleColor}
       />
     );
   }

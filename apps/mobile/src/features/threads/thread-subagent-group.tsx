@@ -1,7 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import * as DateTime from "effect/DateTime";
 import { part, plural, useGT, useMessages } from "gt-react-native";
-import { Pressable } from "react-native";
+import { type ColorValue, Pressable } from "react-native";
 import { StackActions, useNavigation } from "@react-navigation/native";
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
 import { isActiveSubagentStatus } from "@supaterm/client-runtime/state/subagentRuntime";
@@ -21,8 +21,14 @@ import { useOpenThreadInspector } from "./thread-inspector-navigation";
 import { useOpenLinkedThreadRead } from "./useOpenLinkedThread";
 
 type SubagentItem = Extract<OrchestrationV2TurnItem, { type: "subagent" }>;
-function AgentMark({ environmentId, item }: { environmentId: EnvironmentId; item: SubagentItem }) {
-  return <SubagentProviderMark provider={useSubagentProvider(environmentId, item)} size={16} />;
+function AgentMark(props: { environmentId: EnvironmentId; item: SubagentItem; color: ColorValue }) {
+  return (
+    <SubagentProviderMark
+      provider={useSubagentProvider(props.environmentId, props.item)}
+      size={16}
+      color={props.color}
+    />
+  );
 }
 
 function AgentElapsed({ agent }: { agent: SubagentItem }) {
@@ -41,6 +47,7 @@ export function ThreadSubagentGroup(props: {
   readonly entry: Extract<ThreadFeedEntry, { type: "activity-group" }>;
   readonly onToggle: (groupId: string, anchorKey: string) => void;
   readonly environmentId: EnvironmentId;
+  readonly iconSubtleColor: ColorValue;
 }) {
   const gt = useGT();
   const messages = useMessages();
@@ -123,7 +130,11 @@ export function ThreadSubagentGroup(props: {
             }}
           >
             <WorkLogIconSlot>
-              <AgentMark item={agent} environmentId={props.environmentId} />
+              <AgentMark
+                item={agent}
+                environmentId={props.environmentId}
+                color={props.iconSubtleColor}
+              />
             </WorkLogIconSlot>
             <Text
               numberOfLines={1}

@@ -28,6 +28,7 @@ import { useAssetUrlState } from "../../assets/assetUrls";
 import { cn } from "~/lib/utils";
 
 export const failedToolIconClassName = "text-tool-error-icon/40";
+export const mutedTimelineIconClassName = "opacity-70 light:brightness-60";
 
 export function toolIconAcceptsTint(
   toolIcon: ToolActivityIcon | undefined,
@@ -88,7 +89,7 @@ export function ToolActivityIconView(props: {
   const fallback = (
     <WorkEntryIcon
       name={props.fallbackName}
-      className={cn(props.className, props.muted && "opacity-70 light:brightness-60")}
+      className={cn(props.className, props.muted && mutedTimelineIconClassName)}
     />
   );
   if (!props.icon) return fallback;

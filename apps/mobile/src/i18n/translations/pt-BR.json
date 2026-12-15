@@ -10341,8 +10341,6 @@
   "134dda79db45a126": "Copiar ID",
   "b447d6cc43e835b5": "Ativado",
   "30744965b7824336": "Desativado",
-  "2382ac9fe1f87f97": ["Configurações de modelo e raciocínio: ", ["details"]],
-  "c403ec0056afc614": "Escolha um modelo e um nível de raciocínio",
   "916d94493a523a44": "Cancelar a edição da mensagem na fila",
   "b2ec7dff2dde1179": "Editando mensagem da fila",
   "3cf5edff32d8b019": "Dispensar limites de uso",
@@ -11191,9 +11189,7 @@
   "de533f3b7a625f7b": "Modelo indisponível",
   "a7a253c5faa4cd0d": "Configure este provedor pela web ou pelo desktop, ou selecione outro modelo.",
   "3affeaee1763fbcb": "Favoritos",
-  "54bdc16bbea3485e": "Todas as opções",
   "9102cb0042528fe0": "Runtime",
-  "eb063890f20c2cbb": "Catálogo",
   "a146ee1d9ef69ff7": "Gerenciar modelos ocultos",
   "645c4ef157beeaf7": "Não foi possível atualizar os modelos",
   "7aad45683a1c4096": "Nenhum modelo favorito",
@@ -11204,11 +11200,8 @@
   "c5d0d5f1f2266b17": "Encontrar um modelo",
   "cd31d4062208981f": "Todos os provedores",
   "fd0e3dabf28f6c06": "Configurações da thread",
-  "686ff5c5493e3e5b": "Filtros de modelos",
   "056a7d2d40da10d3": "Somente favoritos",
   "3810eda57e4cf9bb": "Mostrar modelos legados",
-  "44e006e05711cd76": "Opção",
-  "7e1628e78b2e4870": "Opções",
   "45c215da3febd92d": "Excluir chat paralelo",
   "fb66d39aaa1fec32": ["Abrir chat paralelo ", ["title"], ", precisa de aprovação"],
   "3ed6c4abd72e6b31": ["Abrir chat paralelo ", ["title"], ", precisa de resposta"],
@@ -12362,7 +12355,6 @@
   "86542df2932ed704": "Deslizar até o fim aciona o primeiro botão. Adiar abre o seletor de horário.",
   "a244ed9424fae977": "Redefinir ações ao deslizar",
   "9fe5d463353fda2c": "Copiar raciocínio",
-  "172840d0f1bef435": "Fechar configurações da thread",
   "54346cbaeca965aa": "Copiar",
   "21b356f469c39669": "Não lida",
   "2e7e31ce49484ffa": [
@@ -12415,5 +12407,6 @@
   "280f5129804c69ed": [["label"], " (opcional)"],
   "025dcc42eb22e58a": "Abrir conversas na sua última mensagem",
   "3b2d9ef9d4799c03": "Abrir conversas",
-  "a4b4399b75cd2179": "Mostra sua última mensagem no topo com a resposta abaixo, em vez de pular para o fim."
+  "a4b4399b75cd2179": "Mostra sua última mensagem no topo com a resposta abaixo, em vez de pular para o fim.",
+  "7ea4418c69b344ce": "Opções"
 }

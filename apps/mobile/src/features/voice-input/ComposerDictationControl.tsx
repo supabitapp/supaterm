@@ -62,7 +62,7 @@ const TOOLBAR_FLIP_TIMING = {
   easing: Easing.inOut(Easing.cubic),
   reduceMotion: ReduceMotion.System,
 } as const;
-const TOOLBAR_HEIGHT = 44;
+const TOOLBAR_HEIGHT = Platform.OS === "android" ? 48 : 44;
 const TOOLBAR_HALF_HEIGHT = TOOLBAR_HEIGHT / 2;
 const SESSION_CONTROL_HEIGHT = 56;
 const SESSION_CAPSULE_STYLE = {
@@ -431,7 +431,7 @@ function VoiceActionButton({
       accessibilityRole="button"
       accessibilityState={{ busy: props.loading, disabled: props.disabled && !loading }}
       className={cn(
-        "size-[44px] shrink-0 items-center justify-center",
+        "size-[44px] shrink-0 items-center justify-center android:size-[48px]",
         !props.disabled && "active:opacity-70",
       )}
       accessibilityActions={

@@ -2,7 +2,6 @@ import {
   clampManagedRuntimeMode,
   type AuthMcpClientAccess,
   type ManagedPolicySummary,
-  type ProviderOptionDescriptor,
   type ProviderRuntimeModeLimit,
   type RuntimeMode,
 } from "@supaterm/contracts";
@@ -14,13 +13,6 @@ import { firstManagedDenial } from "@supaterm/client-runtime/managed-policy";
 import { msg, mSource } from "gt-react-native";
 
 import type { MessageResolver } from "../../i18n/messages";
-
-/**
- * The slider holds reasoning levels only. Prompt-injected values (ultrathink and
- * friends) are typed into the prompt, never picked, and ultracode is a real option
- * but a workflow trigger that stays reachable through the full choice list.
- */
-const NON_LEVEL_OPTION_IDS: ReadonlySet<string> = new Set(["ultracode"]);
 
 export const RUNTIME_MODE_CHOICES: ReadonlyArray<{
   readonly mode: RuntimeMode;
@@ -165,16 +157,3 @@ export function compatibleRuntimeModeForChoices(
 }
 
 export { selectableProviderOptionChoices as selectableChoices } from "@supaterm/client-runtime/model-traits";
-
-/** Maps the current effort to a stop without substituting a different level. */
-export function reasoningSliderOptions(
-  descriptor: Extract<ProviderOptionDescriptor, { type: "select" }>,
-  currentValue: string | boolean | undefined,
-) {
-  const injected = new Set(descriptor.promptInjectedValues ?? []);
-  const choices = descriptor.options.filter(
-    (option) => !injected.has(option.id) && !NON_LEVEL_OPTION_IDS.has(option.id),
-  );
-  const selectedIndex = choices.findIndex((choice) => choice.id === currentValue);
-  return selectedIndex < 0 ? null : { choices, selectedIndex };
-}

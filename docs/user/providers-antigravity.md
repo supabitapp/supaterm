@@ -61,5 +61,5 @@ Sending `/logout` needs a client allowed to manage providers.
 ## Usage and troubleshooting
 
 - With a Google sign-in, Antigravity 1.5.22+, and [usage access](./usage.md) allowed, **Usage → Limits** shows your Gemini and Claude/GPT allowances, read with `agy usage` from the instance's sign-in. **Usage** shows tokens and cost from Antigravity's local history.
-- Use **Refresh provider status** (web/desktop), or pull down the model list in thread settings (mobile), to reload models and access.
+- Use **Refresh provider status** (web/desktop), or pull down in the model picker (mobile), to reload models and access.
 - For `SUBSCRIPTION_REQUIRED` or account restriction errors, see [Google's account plans](https://antigravity.google/docs/plans).

@@ -11,7 +11,6 @@ import type {
   EnvironmentId,
   ModelSelection,
   ProjectId,
-  ProviderOptionDescriptor,
   ProviderOptionSelection,
   RuntimeMode,
   ServerSettings,
@@ -22,10 +21,7 @@ import { RegistryContext, useAtomMount, useAtomValue } from "@effect/atom-react"
 import { AnimatedLegendList } from "@legendapp/list/reanimated";
 import { DisclosureChevron } from "../../components/ui/DisclosureChevron";
 import { useThreadListMotion } from "./use-thread-list-motion";
-import {
-  getProviderOptionCurrentLabel,
-  getProviderOptionCurrentValue,
-} from "@supaterm/shared/model";
+import { getProviderOptionCurrentLabel } from "@supaterm/shared/model";
 import {
   useNavigation,
   useRoute,
@@ -42,24 +38,27 @@ import {
   useEffectEvent,
   useRef,
   useState,
+  type ComponentType,
   type ReactNode,
 } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { READABLE_WIDTH_STYLE, ROW_MIN_HEIGHT } from "../../components/ui/listMetrics";
 import { RefreshControl } from "../../components/ui/RefreshControl";
-import Animated, {
-  FadeIn,
-  FadeOut,
-  LinearTransition,
-  useReducedMotion,
-} from "react-native-reanimated";
+import Animated, { useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { AppBar } from "../../components/ui/AppBar";
+import { Chip } from "../../components/ui/Chip";
+import {
+  DescriptorChoices,
+  OptionList,
+  SwitchRow,
+  ThreadReasoningSheet,
+  type ThreadModelOptions,
+} from "./ThreadModelOptionChoices";
 import { ProviderIcon } from "../../components/ProviderIcon";
-import { ThemedSwitch } from "../../components/ui/ThemedSwitch";
 import { cn } from "../../lib/cn";
 import { useReducedMotionPreference } from "../../lib/useReducedMotionPreference";
 import {
@@ -73,9 +72,9 @@ import {
 import { groupModelsBySubProvider } from "@supaterm/client-runtime/providerSubProviders";
 import {
   applyProviderOptionSelection,
-  getReasoningOptionDescriptor,
+  resolveProviderOptionDescriptors,
+  ULTRATHINK_LABEL,
 } from "../../lib/providerOptions";
-import { resolveProviderOptionDescriptors } from "../../lib/providerOptions";
 import {
   rememberModelOptions,
   withRememberedModelOptions,
@@ -110,12 +109,9 @@ import {
 import { useSearchToolbarInset } from "../../components/ui/useBarInset";
 import type { AppBarSearch } from "../../components/ui/AppBar";
 import { ModelRow, ChoiceRow } from "./ThreadSettingsRows";
-import { ReasoningSliderRow } from "./ReasoningSliderRow";
 import {
   compatibleRuntimeModeForChoices,
-  reasoningSliderOptions,
   runtimeModeChoicesForSupportedModes,
-  selectableChoices,
   withManagedRuntimeModeLimits,
   withProviderRuntimeModeLimits,
   type RuntimeModeChoice,
@@ -129,7 +125,7 @@ import {
   visibleCatalogModels,
 } from "./thread-settings-sheet-state";
 import { formatProviderUpdateRequiredNotice } from "@supaterm/client-runtime/providerUpdateRequiredModels";
-import { T, useGT, useMessages, plural, part } from "gt-react-native";
+import { useGT, useMessages, plural, part } from "gt-react-native";
 import type { MessageResolver } from "../../i18n/messages";
 
 const PRIMARY_PROVIDER_DRIVERS: ReadonlySet<string> = new Set([
@@ -145,9 +141,6 @@ const THREAD_SETTINGS_MAINTAIN_VISIBLE_CONTENT_POSITION = {
   data: false,
   size: true,
 } as const;
-const THREAD_SETTINGS_OPTIONS_LAYOUT_TRANSITION = LinearTransition.duration(180);
-const THREAD_SETTINGS_OPTION_ENTER_TRANSITION = FadeIn.duration(140);
-const THREAD_SETTINGS_OPTION_EXIT_TRANSITION = FadeOut.duration(100);
 const EMPTY_MODEL_FAVORITES: ReadonlyArray<{
   readonly provider: ProviderInstanceId;
   readonly model: string;
@@ -221,8 +214,7 @@ function ProviderHeader(props: {
         )}`}
         accessibilityRole="button"
         accessibilityState={{ expanded: !props.collapsed }}
-        className="mx-4 mt-1 flex-row items-center gap-2 rounded-xl px-1 pt-2 active:opacity-60"
-        style={{ minHeight: ROW_MIN_HEIGHT.control }}
+        className="mx-4 mt-1 min-h-[48px] flex-row items-center gap-2 rounded-xl px-1 pt-2 active:opacity-60"
         onPress={props.onToggle}
       >
         {content}
@@ -281,31 +273,6 @@ function DisclosureRow(props: {
   );
 }
 
-function SwitchRow(props: {
-  readonly label: string;
-  readonly value: boolean;
-  readonly onValueChange: (value: boolean) => void;
-  readonly isLast?: boolean;
-}) {
-  return (
-    <View
-      className={cn(
-        "min-h-11 flex-row items-center justify-between gap-3 bg-grouped-card px-4 py-1",
-        !props.isLast && "border-b border-border-subtle",
-      )}
-    >
-      <Text className="min-w-0 flex-1 text-sm font-supaterm-medium text-foreground">
-        {props.label}
-      </Text>
-      <ThemedSwitch
-        accessibilityLabel={props.label}
-        onValueChange={props.onValueChange}
-        value={props.value}
-      />
-    </View>
-  );
-}
-
 type ThreadSettingsSubmenuPage =
   | { readonly kind: "descriptor"; readonly id: string }
   | { readonly kind: "runtime" };
@@ -351,17 +318,13 @@ type ThreadSettingsSessionValue = {
   readonly runtimeMode: RuntimeMode;
   readonly runtimeModeChoices: ReadonlyArray<RuntimeModeChoice>;
   readonly onUpdateRuntimeMode: (mode: RuntimeMode) => void;
-  readonly displayedDescriptors: ReadonlyArray<ProviderOptionDescriptor>;
-  readonly promptTraits: ReturnType<typeof getPromptControlledTraits>;
-  readonly displayedModelSelection: ModelSelection | null;
-  readonly reportedModelSelection: ModelSelection | null;
+  readonly options: ThreadModelOptions;
   readonly providerExpansionOverrides: ReadonlySet<string>;
   readonly hasLegacyModels: boolean;
   readonly favoritesOnly: boolean;
   readonly providerFilter: string | null;
   readonly searchQuery: string;
   readonly showLegacy: boolean;
-  readonly applyOptionChange: (id: string, value: string | boolean) => void;
   readonly isApplied: (option: ModelOption) => boolean;
   readonly pressModel: (option: ModelOption) => void;
   readonly setFavoritesOnly: (favoritesOnly: boolean) => void;
@@ -375,34 +338,21 @@ type ThreadSettingsSessionValue = {
 
 const ThreadSettingsSessionContext = createContext<ThreadSettingsSessionValue | null>(null);
 
-function ThreadSettingsSessionProvider(
-  props: ThreadSettingsSessionProps & { readonly children: ReactNode },
-) {
-  const gt = useGT();
-  const messages = useMessages();
-  const registry = use(RegistryContext);
+function useThreadSettingsModel(props: ThreadSettingsSessionProps, manageHidden: boolean) {
   const configs = useAtomValue(environmentServerConfigsAtom);
   const config = props.environmentId ? configs.get(props.environmentId) : undefined;
-  const settings = config?.settings;
-  const [manageHidden, setManageHidden] = useState(false);
-  const pendingHidden = useRef(new Set<string>());
-  const pendingFavorites = useRef(
-    new Map<string, { favorite: boolean; settings: ServerSettings; pending: boolean }>(),
-  );
-  const [pendingHiddenKeys, setPendingHiddenKeys] = useState<ReadonlySet<string>>(() => new Set());
   const isApplied = (option: ModelOption) =>
     option.selection.instanceId === props.selectedModel?.instanceId &&
     option.selection.model === props.selectedModel.model;
   const providerGroups = (() => {
-    const environmentConfig = props.environmentId ? configs.get(props.environmentId) : undefined;
     const needsHiddenSelection =
       props.selectedModel !== null &&
       !props.providerGroups.some((group) => group.models.some(isApplied));
-    if (!environmentConfig || (!manageHidden && !needsHiddenSelection)) {
+    if (!config || (!manageHidden && !needsHiddenSelection)) {
       return props.providerGroups;
     }
     const options = buildModelOptions(
-      serverConfigForCwd(environmentConfig, props.cwd),
+      serverConfigForCwd(config, props.cwd),
       props.selectedModel,
       props.lockedProviderInstanceId,
       props.projectId,
@@ -412,6 +362,61 @@ function ThreadSettingsSessionProvider(
       manageHidden ? options : options.filter((model) => !model.isHidden || isApplied(model)),
     );
   })();
+  const appliedModel =
+    providerGroups.flatMap((group) => group.models).find((option) => isApplied(option)) ?? null;
+  const displayedDescriptors = resolveProviderOptionDescriptors({
+    capabilities: appliedModel?.capabilities,
+    selections: props.selectedModel?.options,
+  });
+  const promptTraits = getPromptControlledTraits(displayedDescriptors, props.prompt);
+  const applyOptionChange = (id: string, value: string | boolean) => {
+    const descriptor = displayedDescriptors.find((entry) => entry.id === id);
+    const change =
+      descriptor?.type === "select" && typeof value === "string"
+        ? getTraitSelectChange(
+            { ...promptTraits, descriptors: displayedDescriptors },
+            descriptor,
+            props.prompt,
+            value,
+          )
+        : null;
+    if (descriptor?.type === "select") {
+      if (!change) return;
+      if (change.prompt !== props.prompt) props.onPromptChange(change.prompt);
+    }
+    const next = change
+      ? (change.modelOptions ?? [])
+      : applyProviderOptionSelection(displayedDescriptors, { id, value });
+    if (next) props.onUpdateOptionSelections(next);
+  };
+
+  const options = {
+    descriptors: displayedDescriptors,
+    promptTraits,
+    selectedModel: props.selectedModel,
+    reportedModelSelection: props.reportedModelSelection ?? null,
+    applyOptionChange,
+  };
+  return { config, providerGroups, isApplied, appliedModel, options };
+}
+
+function ThreadSettingsSessionProvider(
+  props: ThreadSettingsSessionProps & { readonly children: ReactNode },
+) {
+  const gt = useGT();
+  const messages = useMessages();
+  const registry = use(RegistryContext);
+  const [manageHidden, setManageHidden] = useState(false);
+  const { config, providerGroups, isApplied, appliedModel, options } = useThreadSettingsModel(
+    props,
+    manageHidden,
+  );
+  const settings = config?.settings;
+  const pendingHidden = useRef(new Set<string>());
+  const pendingFavorites = useRef(
+    new Map<string, { favorite: boolean; settings: ServerSettings; pending: boolean }>(),
+  );
+  const [pendingHiddenKeys, setPendingHiddenKeys] = useState<ReadonlySet<string>>(() => new Set());
   const favoritesLoaded = settings !== undefined;
   const modelFavorites = settings?.favorites ?? EMPTY_MODEL_FAVORITES;
   const saveSettings = useAtomCommand(serverEnvironment.updateSettings, "model favorites update");
@@ -509,13 +514,6 @@ function ThreadSettingsSessionProvider(
     () => new Set(),
   );
 
-  const appliedModel =
-    providerGroups.flatMap((group) => group.models).find((option) => isApplied(option)) ?? null;
-  const displayedDescriptors = resolveProviderOptionDescriptors({
-    capabilities: appliedModel?.capabilities,
-    selections: props.selectedModel?.options,
-  });
-  const promptTraits = getPromptControlledTraits(displayedDescriptors, props.prompt);
   // The sheet mounts when it opens, which asks again once the last answer is a few seconds old.
   const runtimeModeLimitsFor = (model: ModelOption | null) =>
     props.environmentId && props.cwd && model
@@ -543,27 +541,6 @@ function ThreadSettingsSessionProvider(
   const hasLegacyModels = props.providerGroups.some((group) =>
     group.models.some((model) => model.isLegacy),
   );
-  const applyOptionChange = (id: string, value: string | boolean) => {
-    const descriptor = displayedDescriptors.find((entry) => entry.id === id);
-    const change =
-      descriptor?.type === "select" && typeof value === "string"
-        ? getTraitSelectChange(
-            { ...promptTraits, descriptors: displayedDescriptors },
-            descriptor,
-            props.prompt,
-            value,
-          )
-        : null;
-    if (descriptor?.type === "select") {
-      if (!change) return;
-      if (change.prompt !== props.prompt) props.onPromptChange(change.prompt);
-    }
-    const next = change
-      ? (change.modelOptions ?? [])
-      : applyProviderOptionSelection(displayedDescriptors, { id, value });
-    if (next) props.onUpdateOptionSelections(next);
-  };
-
   const toggleProvider = (providerKey: string) => {
     setProviderExpansionOverrides((current) => {
       const next = new Set(current);
@@ -618,10 +595,7 @@ function ThreadSettingsSessionProvider(
     runtimeMode: compatibleRuntimeMode,
     runtimeModeChoices,
     onUpdateRuntimeMode: props.onUpdateRuntimeMode,
-    displayedDescriptors,
-    promptTraits,
-    displayedModelSelection: props.selectedModel,
-    reportedModelSelection: props.reportedModelSelection ?? null,
+    options,
     favoriteKeys,
     favoritesLoaded,
     providerExpansionOverrides,
@@ -630,7 +604,6 @@ function ThreadSettingsSessionProvider(
     providerFilter,
     searchQuery,
     showLegacy: showLegacyToggle,
-    applyOptionChange,
     isApplied,
     pressModel,
     setFavoritesOnly,
@@ -724,10 +697,6 @@ type ThreadSettingsCatalogItem =
   | {
       readonly kind: "empty";
       readonly key: "empty";
-    }
-  | {
-      readonly kind: "options";
-      readonly key: "options";
     };
 
 function ThreadSettingsModelListRow(props: {
@@ -864,6 +833,7 @@ function subProviderCatalogItems(
   return [
     ...modelItems(ungrouped),
     ...groups.flatMap(({ subProvider, models: backendModels }) => {
+      if (backendModels.length === 0 && subProvider.unavailableReason === undefined) return [];
       const expansionKey = `${group.providerKey}:sub-provider:${subProvider.name}`;
       const collapsed =
         subProvider.unavailableReason !== undefined ||
@@ -907,6 +877,7 @@ function buildThreadSettingsCatalogItems(
     hasExpansionOverride: session.providerExpansionOverrides.has(FAVORITES_SECTION_KEY),
     isNarrowed: false,
   });
+  const pinned = new Set(favoritesCollapsed ? [] : favoriteModels);
   const favoritesItems: ReadonlyArray<ThreadSettingsCatalogItem> =
     favoriteModels.length === 0
       ? []
@@ -931,7 +902,7 @@ function buildThreadSettingsCatalogItems(
       }
       const driver = group.models[0]?.providerDriver ?? group.providerKey;
       const visibleModels = visibleCatalogModels({
-        models: group.models,
+        models: pinned.size ? group.models.filter((model) => !pinned.has(model)) : group.models,
         providerLabel: group.providerLabel,
         query: session.searchQuery,
         favoriteKeys: session.favoriteKeys,
@@ -948,22 +919,17 @@ function buildThreadSettingsCatalogItems(
       }
       const isPrimary = driver !== undefined && PRIMARY_PROVIDER_DRIVERS.has(driver);
       const containsAppliedSelection = group.models.some(session.isApplied);
-      const isNarrowed =
-        session.favoritesOnly ||
-        session.providerFilter !== null ||
-        session.searchQuery.trim().length > 0;
-      const collapsible = !isNarrowed;
       const collapsed = providerSectionIsCollapsed({
         defaultExpanded: isPrimary || containsAppliedSelection,
         hasExpansionOverride: session.providerExpansionOverrides.has(group.providerKey),
-        isNarrowed,
+        isNarrowed: !isUnfiltered,
       });
       const provider: ThreadSettingsProviderCatalog = {
         key: group.providerKey,
         driver,
         iconUrl: group.models[0]?.providerIconUrl,
         label: group.providerLabel,
-        collapsible,
+        collapsible: isUnfiltered,
         collapsed,
         modelCount: visibleModels.length,
         models: collapsed ? [] : visibleModels,
@@ -990,148 +956,117 @@ function buildThreadSettingsCatalogItems(
   ];
 }
 
-function ThreadSettingsOptionsItem(props: {
-  readonly animationsReady: boolean;
-  readonly bottomInset: number;
-  readonly onOpenSubmenu: (submenu: ThreadSettingsSubmenuPage) => void;
-}) {
+function ThreadSettingsOptionsScreen() {
+  const navigation = useNavigation<NativeStackNavigationProp<ThreadSettingsPickerStackParams>>();
   const gt = useGT();
   const m = useMessages();
   const insets = useSafeAreaInsets();
   const session = useThreadSettingsSession();
   const configs = useAtomValue(environmentServerConfigsAtom);
-  const reasoningDescriptor = getReasoningOptionDescriptor(session.displayedDescriptors);
   const selectedProvider = session.environmentId
     ? (configs
         .get(session.environmentId)
         ?.providers.find((provider) => provider.instanceId === session.providerInstanceId) ?? null)
     : null;
 
-  return (
-    <View style={{ paddingBottom: insets.bottom + props.bottomInset + 12 }}>
-      <ChatGptSharingStatus provider={selectedProvider} />
-      <Text className="px-5 pb-2 pt-2 text-sm font-supaterm-medium text-foreground-muted">
-        <T>Options</T>
-      </Text>
-      <Animated.View
-        className="mx-4 overflow-hidden rounded-2xl bg-grouped-card"
-        layout={THREAD_SETTINGS_OPTIONS_LAYOUT_TRANSITION}
-      >
-        {session.displayedDescriptors.map((descriptor) => {
-          if (descriptor.type === "select") {
-            // The prompt's Ultrathink prefix overrides the saved level, which the slider cannot show.
-            const promptControlsDescriptor =
-              session.promptTraits.ultrathinkPromptControlled &&
-              descriptor.id === session.promptTraits.primarySelectDescriptor?.id;
-            const sliderOptions =
-              descriptor.id === reasoningDescriptor?.id && !promptControlsDescriptor
-                ? reasoningSliderOptions(
-                    descriptor,
-                    getProviderOptionCurrentValue(
-                      descriptor,
-                      session.displayedModelSelection,
-                      session.reportedModelSelection,
-                    ),
-                  )
-                : null;
-            return (
-              <Animated.View
-                key={descriptor.id}
-                entering={
-                  props.animationsReady ? THREAD_SETTINGS_OPTION_ENTER_TRANSITION : undefined
-                }
-                exiting={props.animationsReady ? THREAD_SETTINGS_OPTION_EXIT_TRANSITION : undefined}
-                layout={THREAD_SETTINGS_OPTIONS_LAYOUT_TRANSITION}
-              >
-                {sliderOptions ? (
-                  <>
-                    <ReasoningSliderRow
-                      key={`${session.displayedModelSelection?.instanceId}:${session.displayedModelSelection?.model}`}
-                      label={descriptor.label}
-                      {...sliderOptions}
-                      onChange={(value) => session.applyOptionChange(descriptor.id, value)}
-                    />
-                    {descriptor.options.length > sliderOptions.choices.length ? (
-                      <DisclosureRow
-                        label={gt`All choices`}
-                        value={undefined}
-                        onPress={() =>
-                          props.onOpenSubmenu({ kind: "descriptor", id: descriptor.id })
-                        }
-                      />
-                    ) : null}
-                  </>
-                ) : (
-                  <DisclosureRow
-                    label={descriptor.label}
-                    value={
-                      promptControlsDescriptor
-                        ? "Ultrathink"
-                        : getProviderOptionCurrentLabel(
-                            descriptor,
-                            session.displayedModelSelection,
-                            session.reportedModelSelection,
-                          )
-                    }
-                    onPress={() => props.onOpenSubmenu({ kind: "descriptor", id: descriptor.id })}
-                  />
-                )}
-              </Animated.View>
-            );
-          }
-          return (
-            <Animated.View
-              key={descriptor.id}
-              entering={props.animationsReady ? THREAD_SETTINGS_OPTION_ENTER_TRANSITION : undefined}
-              exiting={props.animationsReady ? THREAD_SETTINGS_OPTION_EXIT_TRANSITION : undefined}
-              layout={THREAD_SETTINGS_OPTIONS_LAYOUT_TRANSITION}
-            >
-              <SwitchRow
-                label={descriptor.label}
-                value={descriptor.currentValue ?? false}
-                onValueChange={(value) => session.applyOptionChange(descriptor.id, value)}
-              />
-            </Animated.View>
-          );
-        })}
-        <Animated.View layout={THREAD_SETTINGS_OPTIONS_LAYOUT_TRANSITION}>
-          <DisclosureRow
-            isLast
-            label={gt({ context: "agent permission mode setting" })`Runtime`}
-            value={(() => {
-              const label = session.runtimeModeChoices.find(
-                (choice) => choice.mode === session.runtimeMode,
-              )?.label;
-              return label === undefined ? undefined : m(label);
-            })()}
-            onPress={() => props.onOpenSubmenu({ kind: "runtime" })}
-          />
-        </Animated.View>
-      </Animated.View>
+  const runtimeLabel = gt({ context: "agent permission mode setting" })`Runtime`;
+  const mode = session.runtimeModeChoices.find((choice) => choice.mode === session.runtimeMode);
 
-      {session.canManageHidden ? (
-        <>
-          <Text className="px-5 pb-2 pt-7 text-sm font-supaterm-medium text-foreground-muted">
-            {gt({ context: "section heading for the model catalog" })`Catalog`}
-          </Text>
+  return (
+    <>
+      <AppBar title={gt`Thread settings`} onBack={() => navigation.goBack()} hideBottomBorder />
+      <ScreenContent>
+        <ScrollView
+          className="flex-1 bg-sheet"
+          style={READABLE_WIDTH_STYLE}
+          contentContainerStyle={{ paddingBottom: insets.bottom + 12, paddingTop: 16 }}
+          contentInsetAdjustmentBehavior="automatic"
+        >
+          <ChatGptSharingStatus provider={selectedProvider} />
           <View className="mx-4 overflow-hidden rounded-2xl bg-grouped-card">
-            <SwitchRow
-              label={gt`Manage hidden models`}
-              value={session.manageHidden}
-              onValueChange={session.setManageHidden}
+            {session.options.descriptors.map((descriptor) =>
+              descriptor.type === "select" ? (
+                <DisclosureRow
+                  key={descriptor.id}
+                  label={descriptor.label}
+                  value={
+                    session.options.promptTraits.ultrathinkPromptControlled &&
+                    descriptor.id === session.options.promptTraits.primarySelectDescriptor?.id
+                      ? ULTRATHINK_LABEL
+                      : getProviderOptionCurrentLabel(
+                          descriptor,
+                          session.options.selectedModel,
+                          session.options.reportedModelSelection,
+                        )
+                  }
+                  onPress={() =>
+                    navigation.navigate("ThreadSettingsChoice", {
+                      kind: "descriptor",
+                      id: descriptor.id,
+                      title: descriptor.label,
+                    })
+                  }
+                />
+              ) : (
+                <SwitchRow
+                  key={descriptor.id}
+                  label={descriptor.label}
+                  value={descriptor.currentValue ?? false}
+                  onValueChange={(value) => session.options.applyOptionChange(descriptor.id, value)}
+                />
+              ),
+            )}
+            <DisclosureRow
               isLast
+              label={runtimeLabel}
+              value={mode && m(mode.label)}
+              onPress={() =>
+                navigation.navigate("ThreadSettingsChoice", {
+                  kind: "runtime",
+                  title: runtimeLabel,
+                })
+              }
             />
           </View>
-        </>
-      ) : null}
-    </View>
+        </ScrollView>
+      </ScreenContent>
+    </>
   );
 }
 
-function ThreadSettingsMainContent(props: {
-  readonly bottomInset: number;
-  readonly onOpenSubmenu: (submenu: ThreadSettingsSubmenuPage) => void;
-}) {
+function ModelProviderFilters() {
+  const gt = useGT();
+  const session = useThreadSettingsSession();
+  if (session.providerGroups.length < 2 && !session.providerFilter) return null;
+
+  return (
+    <ScrollView
+      horizontal
+      keyboardShouldPersistTaps="handled"
+      showsHorizontalScrollIndicator={false}
+      contentContainerClassName="items-center gap-2 px-4"
+    >
+      <Chip
+        size="filter"
+        label={gt`All providers`}
+        selected={session.providerFilter === null}
+        onPress={() => session.setProviderFilter(null)}
+      />
+      {session.providerGroups.map((group) => (
+        <Chip
+          key={group.providerKey}
+          size="filter"
+          label={group.providerLabel}
+          selected={session.providerFilter === group.providerKey}
+          onPress={() => session.setProviderFilter(group.providerKey)}
+        />
+      ))}
+    </ScrollView>
+  );
+}
+
+function ThreadSettingsMainContent(props: { readonly bottomInset: number }) {
+  const insets = useSafeAreaInsets();
   const gt = useGT();
   const m = useMessages();
   const session = useThreadSettingsSession();
@@ -1181,19 +1116,15 @@ function ThreadSettingsMainContent(props: {
   const reducedMotion = useReducedMotion();
   const reduceMotionEnabled = useReducedMotionPreference();
   const animationsReady = listLoaded && !reducedMotion && !reduceMotionEnabled;
+  const searching = session.searchQuery.trim().length > 0;
+  const filtered = searching || session.providerFilter !== null;
   const catalogItems = buildThreadSettingsCatalogItems(session, m);
-  const hasActiveCatalogFilter =
-    session.favoritesOnly ||
-    session.providerFilter !== null ||
-    session.searchQuery.trim().length > 0;
-  const listItems = [
-    ...(catalogItems.length === 0 ? ([{ kind: "empty", key: "empty" }] as const) : catalogItems),
-    { kind: "options", key: "options" },
-  ] satisfies ReadonlyArray<ThreadSettingsCatalogItem>;
+  const listItems: ReadonlyArray<ThreadSettingsCatalogItem> =
+    catalogItems.length === 0 ? [{ kind: "empty", key: "empty" }] : catalogItems;
   const catalogMotion = useThreadListMotion({
     items: listItems,
     scope: `${session.environmentId}:${session.providerFilter ?? "all"}:${session.searchQuery}`,
-    searching: session.searchQuery.trim().length > 0,
+    searching,
     scrolling: false,
     ready: animationsReady,
   });
@@ -1218,27 +1149,17 @@ function ThreadSettingsMainContent(props: {
       );
     } else if (item.kind === "notice") {
       content = <Text className="mx-8 mt-2 text-xs text-foreground-muted">{item.text}</Text>;
-    } else if (item.kind === "empty") {
+    } else {
       content = (
         <View className="items-center px-8 py-14">
           <Text className="text-center text-sm text-foreground-muted">
-            {session.favoritesOnly &&
-            session.providerFilter === null &&
-            session.searchQuery.trim().length === 0
-              ? gt`No favorite models`
-              : hasActiveCatalogFilter
-                ? gt`No matching models`
+            {filtered
+              ? gt`No matching models`
+              : session.favoritesOnly
+                ? gt`No favorite models`
                 : gt`No available models`}
           </Text>
         </View>
-      );
-    } else {
-      content = (
-        <ThreadSettingsOptionsItem
-          animationsReady={animationsReady}
-          bottomInset={props.bottomInset}
-          onOpenSubmenu={props.onOpenSubmenu}
-        />
       );
     }
 
@@ -1260,11 +1181,14 @@ function ThreadSettingsMainContent(props: {
       automaticallyAdjustsScrollIndicatorInsets
       className="flex-1 bg-sheet"
       style={READABLE_WIDTH_STYLE}
-      contentContainerStyle={{ paddingTop: 4 }}
+      contentContainerStyle={{
+        paddingTop: 4,
+        paddingBottom: insets.bottom + props.bottomInset + 12,
+      }}
       contentInsetAdjustmentBehavior="automatic"
+      ListHeaderComponent={ModelProviderFilters}
       data={listItems}
       estimatedItemSize={ROW_MIN_HEIGHT.item}
-      extraData={animationsReady}
       getItemType={(item) =>
         item.kind === "model" && item.showProvider ? "favoriteModel" : item.kind
       }
@@ -1286,110 +1210,33 @@ function ThreadSettingsMainContent(props: {
   );
 }
 
-function ThreadSettingsChoiceContent(props: {
-  readonly submenu: ThreadSettingsSubmenuPage;
-  readonly onSelected: () => void;
-}) {
-  const gt = useGT();
-  const m = useMessages();
-  const insets = useSafeAreaInsets();
+function RuntimeModeChoices(props: { readonly onSelected: () => void }) {
   const session = useThreadSettingsSession();
-  const descriptorId = props.submenu.kind === "descriptor" ? props.submenu.id : null;
-
-  const activeDescriptor =
-    descriptorId !== null
-      ? session.displayedDescriptors.find(
-          (descriptor) => descriptor.type === "select" && descriptor.id === descriptorId,
-        )
-      : undefined;
-
-  const submenuContent =
-    props.submenu.kind === "runtime"
-      ? {
-          rows: session.runtimeModeChoices.map((choice) => ({
-            id: choice.mode,
-            label: m(choice.label),
-            description: choice.disabledReason ?? m(choice.description),
-            disabled: choice.disabledReason !== undefined,
-            selected: choice.mode === session.runtimeMode,
-            onPress: () => {
-              void Haptics.selectionAsync();
-              session.onUpdateRuntimeMode(choice.mode);
-              props.onSelected();
-            },
-          })),
-        }
-      : activeDescriptor?.type === "select"
-        ? {
-            rows: selectableChoices(activeDescriptor).map((choice) => ({
-              id: choice.id,
-              label: choice.label,
-              description: choice.description,
-              disabled: false,
-              selected:
-                choice.id ===
-                (session.promptTraits.ultrathinkPromptControlled &&
-                activeDescriptor.id === session.promptTraits.primarySelectDescriptor?.id
-                  ? "ultrathink"
-                  : getProviderOptionCurrentValue(
-                      activeDescriptor,
-                      session.displayedModelSelection,
-                      session.reportedModelSelection,
-                    )),
-              onPress: () => {
-                void Haptics.selectionAsync();
-                if (
-                  session.promptTraits.ultrathinkInBodyText &&
-                  activeDescriptor.id === session.promptTraits.primarySelectDescriptor?.id
-                ) {
-                  Dialog.alert(
-                    gt`Reasoning controlled by prompt`,
-                    gt`Your prompt contains "ultrathink" in the text. Remove it to change this option.`,
-                  );
-                  return;
-                }
-                session.applyOptionChange(activeDescriptor.id, choice.id);
-                props.onSelected();
-              },
-            })),
-          }
-        : null;
-
-  if (!submenuContent) {
-    return <View className="flex-1 bg-sheet" />;
-  }
-
+  const m = useMessages();
   return (
-    <ScrollView
-      className="flex-1 bg-sheet"
-      style={READABLE_WIDTH_STYLE}
-      contentContainerStyle={{
-        paddingBottom: insets.bottom + 12,
-        paddingHorizontal: 16,
-        paddingTop: 16,
-      }}
-      contentInsetAdjustmentBehavior="automatic"
-      showsVerticalScrollIndicator={false}
-    >
-      <View className="overflow-hidden rounded-2xl bg-grouped-card">
-        {submenuContent.rows.map((row, index) => (
-          <ChoiceRow
-            key={row.id}
-            description={row.description}
-            isLast={index === submenuContent.rows.length - 1}
-            label={row.label}
-            selected={row.selected}
-            disabled={row.disabled}
-            onPress={row.onPress}
-          />
-        ))}
-      </View>
-    </ScrollView>
+    <View className="overflow-hidden rounded-2xl bg-grouped-card">
+      {session.runtimeModeChoices.map((choice, index) => (
+        <ChoiceRow
+          key={choice.mode}
+          label={m(choice.label)}
+          description={choice.disabledReason ?? m(choice.description)}
+          disabled={choice.disabledReason !== undefined}
+          selected={choice.mode === session.runtimeMode}
+          isLast={index === session.runtimeModeChoices.length - 1}
+          onPress={() => {
+            void Haptics.selectionAsync();
+            session.onUpdateRuntimeMode(choice.mode);
+            props.onSelected();
+          }}
+        />
+      ))}
+    </View>
   );
 }
 
 type ThreadSettingsPickerStackParams = {
   ThreadSettingsModels: undefined;
+  ThreadSettingsOptions: undefined;
   ThreadSettingsChoice: ThreadSettingsSubmenuPage & { readonly title: string };
 };
 
@@ -1417,7 +1264,7 @@ function ThreadSettingsModelsScreen() {
   const presentation = useThreadSettingsPickerPresentation();
   const navigation = useNavigation<NativeStackNavigationProp<ThreadSettingsPickerStackParams>>();
   const hasCustomCatalogFilter =
-    session.favoritesOnly || session.providerFilter !== null || session.showLegacy;
+    session.favoritesOnly || session.showLegacy || session.manageHidden;
   const search: AppBarSearch = {
     value: session.searchQuery,
     onChangeText: session.setSearchQuery,
@@ -1427,44 +1274,30 @@ function ThreadSettingsModelsScreen() {
     compactToolbar: true,
   };
   const searchToolbarInset = useSearchToolbarInset(search);
-  const providerFilters = [
-    { id: "all-providers", title: gt`All providers`, value: null },
-    ...session.providerGroups.map((group) => ({
-      id: `provider:${group.providerKey}`,
-      title: group.providerLabel,
-      value: group.providerKey,
-    })),
-  ];
-
   return (
     <>
       <AppBar
-        title={gt`Thread settings`}
+        title={gt`Choose model`}
         onClose={presentation.onClose}
-        closeAccessibilityLabel={gt`Close thread settings`}
+        closeAccessibilityLabel={gt`Close`}
         search={search}
         menus={[
           {
-            title: gt`Model filters`,
+            title: gt`Options`,
             icon: hasCustomCatalogFilter
               ? "line.3.horizontal.decrease.circle.fill"
-              : "line.3.horizontal.decrease",
+              : "slider.horizontal.3",
             items: [
+              {
+                id: "thread-settings",
+                title: gt`Thread settings`,
+                onPress: () => navigation.navigate("ThreadSettingsOptions"),
+              },
               {
                 id: "favorites-only",
                 title: gt`Favorites only`,
                 selected: session.favoritesOnly,
                 onPress: () => session.setFavoritesOnly(!session.favoritesOnly),
-              },
-              {
-                id: "provider",
-                title: gt`Provider`,
-                items: providerFilters.map((filter) => ({
-                  id: filter.id,
-                  title: filter.title,
-                  selected: session.providerFilter === filter.value,
-                  onPress: () => session.setProviderFilter(filter.value),
-                })),
               },
               ...(session.hasLegacyModels
                 ? [
@@ -1476,31 +1309,30 @@ function ThreadSettingsModelsScreen() {
                     },
                   ]
                 : []),
+              ...(session.canManageHidden
+                ? [
+                    {
+                      id: "manage-hidden",
+                      title: gt`Manage hidden models`,
+                      selected: session.manageHidden,
+                      onPress: () => session.setManageHidden(!session.manageHidden),
+                    },
+                  ]
+                : []),
             ],
           },
         ]}
         optionsVersion={[
           session.favoritesOnly,
-          session.providerFilter,
-          session.providerGroups.map((group) => group.providerKey),
           session.showLegacy,
           session.hasLegacyModels,
+          session.manageHidden,
+          session.canManageHidden,
         ]}
         hideBottomBorder
       />
       <ScreenContent>
-        <ThreadSettingsMainContent
-          bottomInset={searchToolbarInset}
-          onOpenSubmenu={(submenu) => {
-            const title =
-              submenu.kind === "runtime"
-                ? gt({ context: "agent permission mode setting" })`Runtime`
-                : (session.displayedDescriptors.find(
-                    (descriptor) => descriptor.type === "select" && descriptor.id === submenu.id,
-                  )?.label ?? gt`Option`);
-            navigation.navigate("ThreadSettingsChoice", { ...submenu, title });
-          }}
-        />
+        <ThreadSettingsMainContent bottomInset={searchToolbarInset} />
       </ScreenContent>
     </>
   );
@@ -1508,16 +1340,25 @@ function ThreadSettingsModelsScreen() {
 
 function ThreadSettingsChoiceScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<ThreadSettingsPickerStackParams>>();
-  const route = useRoute<RouteProp<ThreadSettingsPickerStackParams, "ThreadSettingsChoice">>();
+  const { params } = useRoute<RouteProp<ThreadSettingsPickerStackParams, "ThreadSettingsChoice">>();
+  const { options } = useThreadSettingsSession();
+  const onSelected = () => navigation.goBack();
 
   return (
     <>
-      <AppBar title={route.params.title} onBack={() => navigation.goBack()} hideBottomBorder />
+      <AppBar title={params.title} onBack={onSelected} hideBottomBorder />
       <ScreenContent>
-        <ThreadSettingsChoiceContent
-          submenu={route.params}
-          onSelected={() => navigation.goBack()}
-        />
+        <OptionList>
+          {params.kind === "runtime" ? (
+            <RuntimeModeChoices onSelected={onSelected} />
+          ) : (
+            <DescriptorChoices
+              options={options}
+              descriptor={options.descriptors.find((entry) => entry.id === params.id)}
+              onSelected={onSelected}
+            />
+          )}
+        </OptionList>
       </ScreenContent>
     </>
   );
@@ -1539,7 +1380,12 @@ function ThreadSettingsPickerNavigator(props: ThreadSettingsPickerPresentation) 
         <ThreadSettingsPickerStack.Screen
           name="ThreadSettingsModels"
           component={ThreadSettingsModelsScreen}
-          options={{ headerBackVisible: false, title: gt`Thread settings` }}
+          options={{ headerBackVisible: false, title: gt`Choose model` }}
+        />
+        <ThreadSettingsPickerStack.Screen
+          name="ThreadSettingsOptions"
+          component={ThreadSettingsOptionsScreen}
+          options={{ title: gt`Thread settings` }}
         />
         <ThreadSettingsPickerStack.Screen
           name="ThreadSettingsChoice"
@@ -1559,9 +1405,31 @@ export function ThreadSettingsPickerScreen(props: ThreadSettingsSessionProps) {
   );
 }
 
+function ThreadReasoningScreen(props: ThreadSettingsSessionProps) {
+  const { options } = useThreadSettingsModel(props, false);
+  return <ThreadReasoningSheet options={options} onClose={props.onClose} />;
+}
+
+export function ThreadReasoningRouteScreen({
+  route,
+}: StaticScreenProps<ExistingThreadSettingsRouteParams | undefined>) {
+  return route.params ? (
+    <ExistingThreadSettings params={route.params} screen={ThreadReasoningScreen} />
+  ) : (
+    <NewTaskThreadSettings screen={ThreadReasoningScreen} />
+  );
+}
+
 export function ExistingThreadSettingsRouteScreen({
   route,
 }: StaticScreenProps<ExistingThreadSettingsRouteParams>) {
+  return <ExistingThreadSettings params={route.params} screen={ThreadSettingsPickerScreen} />;
+}
+
+function ExistingThreadSettings(props: {
+  readonly params: ExistingThreadSettingsRouteParams;
+  readonly screen: ComponentType<ThreadSettingsSessionProps>;
+}) {
   const m = useMessages();
   const navigation = useNavigation<NativeStackNavigationProp<Record<string, object | undefined>>>();
   // Reads the same environmentId/threadId params as the Thread route beneath it.
@@ -1570,10 +1438,10 @@ export function ExistingThreadSettingsRouteScreen({
   // Streamed text would otherwise re-render the whole model picker on every delta.
   const structure = useQuietThreadStructure(selectedThreadRef);
   const reportedModelSelection = useThreadReportedModelSelection(selectedThreadRef);
-  const threadKey = scopedThreadKey(route.params.environmentId, route.params.threadId);
+  const threadKey = scopedThreadKey(props.params.environmentId, props.params.threadId);
   const queuedRunEdit = useQueuedRunEdit(threadKey);
   // A queued edit can end while the sheet is open; the prompt then belongs to the thread's draft.
-  const draftKey = activeComposerDraftKey(threadKey, route.params.draftKey, queuedRunEdit);
+  const draftKey = activeComposerDraftKey(threadKey, props.params.draftKey, queuedRunEdit);
   const draftSettings = useComposerDraftSettings(draftKey);
   const threadDraftSettings = useComposerDraftSettings(threadKey);
   const prompt = useComposerDraft(draftKey).text;
@@ -1600,10 +1468,10 @@ export function ExistingThreadSettingsRouteScreen({
     selectedThread.projectId,
   );
   const updateModelSelection = (selection: ModelSelection) =>
-    selectThreadModel(route.params, selection, m);
+    selectThreadModel(props.params, selection, m);
 
   return (
-    <ThreadSettingsPickerScreen
+    <props.screen
       key={draftKey}
       environmentId={selectedThread.environmentId}
       projectId={selectedThread.projectId}
@@ -1632,16 +1500,17 @@ export function ExistingThreadSettingsRouteScreen({
   );
 }
 
-/**
- * Native stack hosted by the New Task navigator's form-sheet route. Keeping
- * the sheet presentation in RNS gives UIKit ownership of nested dismissal,
- * while choice submenus remain regular pushes inside this navigator.
- */
 export function NewTaskThreadSettingsRouteScreen() {
+  return <NewTaskThreadSettings screen={ThreadSettingsPickerScreen} />;
+}
+
+function NewTaskThreadSettings(props: {
+  readonly screen: ComponentType<ThreadSettingsSessionProps>;
+}) {
   const flow = useServedNewTaskFlow();
   const navigation = useNavigation<NativeStackNavigationProp<Record<string, object | undefined>>>();
   return (
-    <ThreadSettingsPickerScreen
+    <props.screen
       environmentId={flow.selectedEnvironmentId}
       projectId={flow.selectedProject?.id ?? null}
       cwd={flow.workspaceCwd}

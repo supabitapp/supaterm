@@ -97,6 +97,7 @@ import {
 import {
   ExistingThreadSettingsRouteScreen,
   NewTaskThreadSettingsRouteScreen,
+  ThreadReasoningRouteScreen,
 } from "./features/threads/ThreadSettingsSheet";
 import { ServedNewTaskRouteProvider } from "./features/threads/new-task-flow-provider";
 import { DraftProjectSheet, NewTaskRouteScreen } from "./features/threads/NewTaskRouteScreen";
@@ -225,7 +226,7 @@ const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
 // Thread settings keep the Duo's vertical bar so close, search and filter sit in the rail.
 // The picker stack spans the sheet so its header reaches the rail, and insets its content.
 const THREAD_SETTINGS_ROUTE = sheetRoute({
-  detent: "full",
+  detent: 0.78,
   header: "none",
   android: "card",
   spansRail: true,
@@ -794,6 +795,10 @@ const RootStackConfig = createWorkspaceStackNavigator({
     MermaidDiagram: createNativeStackScreen({
       screen: MermaidDiagramScreen,
       options: pageRoute({ header: "solid", title: "Mermaid" }),
+    }),
+    ThreadReasoningSheet: createNativeStackScreen({
+      screen: ThreadReasoningRouteScreen,
+      options: sheetRoute({ detent: 0.5, androidMaxDetent: 0.9 }),
     }),
     ThreadSettingsSheet: createNativeStackScreen({
       screen: ExistingThreadSettingsRouteScreen,
