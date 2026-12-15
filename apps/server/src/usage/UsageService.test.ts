@@ -1304,6 +1304,40 @@ describe("UsageService", () => {
     }),
   );
 
+  it.effect("keeps persisted summaries for other ranges across an idle reload", () =>
+    Effect.gen(function* () {
+      const { transcript, settings, home } = yield* setup;
+      yield* Effect.promise(() => NodeFSP.writeFile(transcript, claudeLine(1, 5)));
+      const other = { ...WINDOW, sinceDay: UsageDay.make("2026-07-01") };
+      const summaryPath = NodePath.join(
+        home,
+        "usage-idle-summaries",
+        "userdata",
+        "usage-summary-cache-v1.json",
+      );
+      const savedRanges = Effect.promise(async () => {
+        const saved = JSON.parse(await NodeFSP.readFile(summaryPath, "utf8")) as {
+          readonly entries: ReadonlyArray<unknown>;
+        };
+        return saved.entries.length;
+      });
+      yield* Effect.gen(function* () {
+        const service = yield* UsageService.make;
+        yield* service.readSummary(WINDOW);
+        yield* service.readSummary(other);
+        yield* service.awaitPersisted;
+        assert.strictEqual(yield* savedRanges, 2);
+        yield* TestClock.adjust(Duration.minutes(11));
+        yield* service.readSummary(WINDOW);
+        yield* service.awaitPersisted;
+        assert.strictEqual(yield* savedRanges, 2);
+      }).pipe(
+        Effect.scoped,
+        Effect.provide(layerService({ prefix: "usage-idle-summaries", home, settings })),
+      );
+    }),
+  );
+
   it.effect("returns other providers' usage while Muse home discovery is still pending", () =>
     Effect.gen(function* () {
       const { transcript, settings, home } = yield* setup;

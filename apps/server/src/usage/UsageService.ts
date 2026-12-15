@@ -845,6 +845,9 @@ export const make = Effect.gen(function* () {
 
   let scanCacheLoaded = false;
   let scanCacheGeneration = 0;
+  let evictedSnapshot:
+    | { readonly size: number; readonly mtimeMs: number; readonly fileCacheVersion: number }
+    | undefined;
   // The cache is the only record of deleted transcripts: a failed read must not pass for a missing
   // file, or the next persist overwrites it with an empty one. Unreadable JSON is rebuilt.
   const readDocument = (filePath: string) =>
@@ -871,6 +874,7 @@ export const make = Effect.gen(function* () {
     let generation: number;
     let document: unknown;
     let current: boolean;
+    let snapshot: { readonly size: number; readonly mtimeMs: number };
     // Reads that span an eviction may predate scans persisted since; read again. Everything after
     // this loop is synchronous, so publishing cannot interleave with an eviction.
     do {
@@ -881,7 +885,16 @@ export const make = Effect.gen(function* () {
         if (document !== null) break;
         document = yield* readDocument(path.join(config.stateDir, fileName));
       }
+      snapshot = yield* statFingerprint(scanCachePath);
     } while (generation !== scanCacheGeneration);
+    const evicted = evictedSnapshot;
+    evictedSnapshot = undefined;
+    const reloadedEvicted =
+      evicted !== undefined &&
+      evicted.size === snapshot.size &&
+      evicted.mtimeMs === snapshot.mtimeMs;
+    // Summaries loaded from disk describe the evicted snapshot, not one another server wrote since.
+    if (evicted !== undefined && !reloadedEvicted) scanCacheChangedSinceBoot = true;
     if (!current) cacheDirty = document !== null;
     if (document === null) {
       scanCacheLoaded = true;
@@ -889,6 +902,8 @@ export const make = Effect.gen(function* () {
     }
     const decoded = decodeScanCache(document, transcriptFormats);
     for (const [path, entry] of decoded) setFileCache(path, entry);
+    // The same snapshot keeps its version, so summaries recorded against it stay valid.
+    if (reloadedEvicted) fileCacheVersion = evicted.fileCacheVersion;
     if (current && !cacheDirty) persistedFileCacheVersion = fileCacheVersion;
     scanCacheLoaded = true;
     const saved = (document as { readonly files?: unknown }).files;
@@ -1107,7 +1122,8 @@ export const make = Effect.gen(function* () {
 
   // Clear dirty before encoding to retain concurrent changes; restore it on failure for retry.
   const persistCaches = Effect.gen(function* () {
-    // An evicted cache is empty in memory; writing it would erase the snapshot it came from.
+    // An evicted cache is empty in memory; writing it would erase the snapshot it came from, and
+    // summaries stamped while it is out could claim a snapshot they were not computed from.
     if (cacheDirty && scanCacheLoaded) {
       cacheDirty = false;
       const snapshotFileCacheVersion = fileCacheVersion;
@@ -1139,6 +1155,7 @@ export const make = Effect.gen(function* () {
     }
     if (
       summaryCacheDirty &&
+      scanCacheLoaded &&
       persistedSummaries.size > 0 &&
       !cacheDirty &&
       persistedFileCacheVersion === fileCacheVersion &&
@@ -2404,21 +2421,24 @@ export const make = Effect.gen(function* () {
     Effect.sleep(Duration.millis(SCAN_CACHE_IDLE_MS)).pipe(
       Effect.andThen(
         persistLock.withPermit(
-          Effect.sync(() => {
-            if (armedAt !== finishedScans || inflightScans.size > 0 || !scanCacheLoaded) {
+          Effect.flatMap(statFingerprint(scanCachePath), (snapshot) =>
+            Effect.sync(() => {
+              if (armedAt !== finishedScans || inflightScans.size > 0 || !scanCacheLoaded) {
+                return true;
+              }
+              if (cacheDirty || persistedFileCacheVersion !== fileCacheVersion) return false;
+              evictedSnapshot = { ...snapshot, fileCacheVersion };
+              scanCacheGeneration += 1;
+              scanCacheLoaded = false;
+              fileCache.clear();
+              dedupeKeyCounts.clear();
+              sourceCache.clear();
+              coveredSince.clear();
+              lastFullScans.clear();
+              summaryCache.clear();
               return true;
-            }
-            if (cacheDirty || persistedFileCacheVersion !== fileCacheVersion) return false;
-            scanCacheGeneration += 1;
-            scanCacheLoaded = false;
-            fileCache.clear();
-            dedupeKeyCounts.clear();
-            sourceCache.clear();
-            coveredSince.clear();
-            lastFullScans.clear();
-            summaryCache.clear();
-            return true;
-          }),
+            }),
+          ),
         ),
       ),
       Effect.flatMap((settled) =>
