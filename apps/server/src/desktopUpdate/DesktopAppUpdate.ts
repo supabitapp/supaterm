@@ -20,7 +20,6 @@ import * as ServerConfig from "../config.ts";
 import * as DesktopTelemetryReceiver from "../resourceTelemetry/DesktopTelemetryReceiver.ts";
 
 const DESKTOP_UPDATE_TIMEOUT = Duration.minutes(20);
-// Generous because paging under memory pressure can stall a healthy app for tens of seconds.
 const DESKTOP_ACKNOWLEDGE_TIMEOUT = Duration.minutes(1);
 const DESKTOP_INSTALL_TIMEOUT = Duration.minutes(2);
 

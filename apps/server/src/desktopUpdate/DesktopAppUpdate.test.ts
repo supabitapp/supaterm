@@ -213,7 +213,10 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("desktop app upda
 
   it.effect("fails within a minute when the desktop never acknowledges the request", () =>
     Effect.gen(function* () {
-      const { service } = yield* makeHarness({ reports: () => [], keepOpen: true });
+      const { service } = yield* makeHarness({
+        reports: () => [report("another-request", makeState({ status: "downloading" }))],
+        keepOpen: true,
+      });
       const run = yield* Effect.forkChild(service.run(() => Effect.void).pipe(Effect.flip), {
         startImmediately: true,
       });

@@ -422,14 +422,7 @@ export async function runUpdateEverything<Providers, Servers>(
   return { localReady, ...remote };
 }
 
-export type UpdateRunMachineStatus =
-  | "providers"
-  | "waiting"
-  | "starting"
-  | "downloading"
-  | "restarting"
-  | "done"
-  | "failed";
+export type UpdateRunMachineStatus = keyof typeof RUN_STATUS_LABELS;
 
 export interface UpdateRunMachine {
   readonly environmentId: EnvironmentId;
@@ -614,7 +607,7 @@ export function describeUpdateCapsule(
   };
 }
 
-export const RUN_STATUS_LABELS: Record<UpdateRunMachineStatus, string> = {
+export const RUN_STATUS_LABELS = {
   providers: msg("updating providers"),
   waiting: msg("waiting"),
   starting: msg("starting"),

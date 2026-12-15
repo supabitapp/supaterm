@@ -413,15 +413,14 @@ export const listen: Effect.Effect<
       ),
     );
 
-  // Acknowledge on arrival, not when the serial handler reaches it: the server reads silence as a frozen app.
-  const acceptedRequests = yield* Queue.unbounded<DesktopTelemetryRequestDesktopUpdate>();
-  yield* Stream.runForEach(publisher.updateRequests, (request) =>
-    updates.getState.pipe(
-      Effect.flatMap((state) => publishReport(state, undefined, request.requestId)),
-      Effect.andThen(Queue.offer(acceptedRequests, request)),
+  yield* publisher.updateRequests.pipe(
+    Stream.tap((request) =>
+      updates.getState.pipe(
+        Effect.flatMap((state) => publishReport(state, undefined, request.requestId)),
+      ),
     ),
-  ).pipe(Effect.forkScoped);
-  yield* Stream.runForEach(Stream.fromQueue(acceptedRequests), handleRequest).pipe(
+    Stream.buffer({ capacity: "unbounded" }),
+    Stream.runForEach(handleRequest),
     Effect.forkScoped,
   );
 
