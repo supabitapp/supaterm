@@ -71,7 +71,7 @@ export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
   iconClassName?: string;
   badgeClassName?: string;
   indicatorBackground?: string;
-  monochrome?: boolean | undefined;
+  monochrome?: boolean;
 }) {
   const tintFilterId = useId();
   const Icon = PROVIDER_ICON_BY_PROVIDER[props.driverKind] ?? null;
