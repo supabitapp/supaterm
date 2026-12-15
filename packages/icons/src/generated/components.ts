@@ -184,7 +184,7 @@ import { CodeIcon as CodeXmlSource } from "@phosphor-icons/react/dist/csr/Code";
 export const CodeXmlIcon = /* @__PURE__ */ withIconDefaults(CodeXmlSource);
 import { CoffeeIcon as CoffeeSource } from "@phosphor-icons/react/dist/csr/Coffee";
 export const CoffeeIcon = /* @__PURE__ */ withIconDefaults(CoffeeSource);
-import { ColumnsIcon as ColumnsSource } from "@phosphor-icons/react/dist/csr/Columns";
+import { SquareSplitHorizontalIcon as ColumnsSource } from "@phosphor-icons/react/dist/csr/SquareSplitHorizontal";
 export const ColumnsIcon = /* @__PURE__ */ withIconDefaults(ColumnsSource);
 import { CompassIcon as CompassSource } from "@phosphor-icons/react/dist/csr/Compass";
 export const CompassIcon = /* @__PURE__ */ withIconDefaults(CompassSource);
@@ -506,7 +506,7 @@ import { ArrowClockwiseIcon as RotateCwSource } from "@phosphor-icons/react/dist
 export const RotateCwIcon = /* @__PURE__ */ withIconDefaults(RotateCwSource);
 import { PathIcon as RouteSource } from "@phosphor-icons/react/dist/csr/Path";
 export const RouteIcon = /* @__PURE__ */ withIconDefaults(RouteSource);
-import { RowsIcon as RowsSource } from "@phosphor-icons/react/dist/csr/Rows";
+import { SquareSplitVerticalIcon as RowsSource } from "@phosphor-icons/react/dist/csr/SquareSplitVertical";
 export const RowsIcon = /* @__PURE__ */ withIconDefaults(RowsSource);
 import { SailboatIcon as SailboatSource } from "@phosphor-icons/react/dist/csr/Sailboat";
 export const SailboatIcon = /* @__PURE__ */ withIconDefaults(SailboatSource);
