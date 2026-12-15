@@ -405,7 +405,8 @@ export const layer = Layer.effect(
         last_run_at,
         last_run_status,
         last_run_error,
-        last_run_queued,
+        CASE WHEN pending_outcome_message_id IS NULL THEN 0 ELSE last_run_queued END
+          AS last_run_queued,
         run_count,
         gate_script
       FROM scheduled_tasks
@@ -443,7 +444,8 @@ export const layer = Layer.effect(
         last_run_at,
         last_run_status,
         last_run_error,
-        last_run_queued,
+        CASE WHEN pending_outcome_message_id IS NULL THEN 0 ELSE last_run_queued END
+          AS last_run_queued,
         pending_outcome_message_id,
         run_count,
         gate_script

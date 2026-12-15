@@ -275,17 +275,30 @@ export const ensureUnrecordedSchema = Effect.fn("ensureUnrecordedSchema")(functi
     ON orchestration_v2_effect_outbox(status, completed_at)
     WHERE status IN ('succeeded', 'cancelled')
   `;
-  const scheduledTaskColumns = new Set(
-    (yield* sql<{ readonly name: string }>`
-      SELECT name FROM pragma_table_info('scheduled_tasks')
-    `).map((row) => row.name),
+  const scheduledTaskColumns = sql<{ readonly name: string }>`
+    SELECT name FROM pragma_table_info('scheduled_tasks')
+  `.pipe(Effect.map((rows) => new Set(rows.map((row) => row.name))));
+  // Another process opening the same database can add the column between the check and the ALTER.
+  const addScheduledTaskColumn = Effect.fn("ensureUnrecordedSchema.addScheduledTaskColumn")(
+    function* (name: string, alter: Effect.Effect<unknown, SqlError.SqlError>) {
+      if ((yield* scheduledTaskColumns).has(name)) return;
+      yield* alter.pipe(
+        Effect.catch((error) =>
+          scheduledTaskColumns.pipe(
+            Effect.flatMap((columns) => (columns.has(name) ? Effect.void : Effect.fail(error))),
+          ),
+        ),
+      );
+    },
   );
-  if (!scheduledTaskColumns.has("send_mode")) {
-    yield* sql`ALTER TABLE scheduled_tasks ADD COLUMN send_mode TEXT NOT NULL DEFAULT 'queue'`;
-  }
-  if (!scheduledTaskColumns.has("last_run_queued")) {
-    yield* sql`ALTER TABLE scheduled_tasks ADD COLUMN last_run_queued INTEGER NOT NULL DEFAULT 0`;
-  }
+  yield* addScheduledTaskColumn(
+    "send_mode",
+    sql`ALTER TABLE scheduled_tasks ADD COLUMN send_mode TEXT NOT NULL DEFAULT 'queue'`,
+  );
+  yield* addScheduledTaskColumn(
+    "last_run_queued",
+    sql`ALTER TABLE scheduled_tasks ADD COLUMN last_run_queued INTEGER NOT NULL DEFAULT 0`,
+  );
   const indexes = new Set(
     (yield* sql<{ readonly name: string }>`
       SELECT name FROM sqlite_master WHERE type = 'index'

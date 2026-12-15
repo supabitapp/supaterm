@@ -3005,13 +3005,16 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       if (confirmThreadDelete) {
         const confirmed = await settlePromise(() =>
           api.dialogs.confirm(
-            threadDeleteConfirmation({
-              title: null,
-              threadRefs: threadKeys.flatMap((threadKey) => {
-                const thread = threadByKeyRef.current.get(threadKey);
-                return thread ? [scopeThreadRef(thread.environmentId, thread.id)] : [];
-              }),
-            }),
+            threadDeleteConfirmation(
+              {
+                title: null,
+                threadRefs: threadKeys.flatMap((threadKey) => {
+                  const thread = threadByKeyRef.current.get(threadKey);
+                  return thread ? [scopeThreadRef(thread.environmentId, thread.id)] : [];
+                }),
+              },
+              messages,
+            ),
             { variant: "destructive" },
           ),
         );
@@ -3391,7 +3394,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             if (confirmThreadDelete) {
               const confirmed = await settlePromise(() =>
                 api.dialogs.confirm(
-                  threadDeleteConfirmation({ title: thread.title, threadRefs: [threadRef] }),
+                  threadDeleteConfirmation(
+                    { title: thread.title, threadRefs: [threadRef] },
+                    messages,
+                  ),
                   { variant: "destructive" },
                 ),
               );

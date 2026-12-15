@@ -956,9 +956,19 @@ function UserTimelineRow({
       ) : null}
       <SharedTooltipTrigger
         render={<p className="text-muted-foreground text-xs tabular-nums" />}
-        label={formatChatTimestampTooltip(row.message.createdAt, ctx.timestampFormat)}
+        label={formatChatTimestampTooltip(
+          row.message.createdAt,
+          ctx.timestampFormat,
+          resolveMessage,
+        )}
       >
-        {formatDayAwareTimestamp(row.message.createdAt, ctx.timestampFormat)}
+        {formatDayAwareTimestamp(
+          row.message.createdAt,
+          ctx.timestampFormat,
+          undefined,
+          undefined,
+          resolveMessage,
+        )}
       </SharedTooltipTrigger>
       <div className={cn("flex items-center gap-0.5", floatActions && "flex-wrap justify-end")}>
         {typeof revertTurnCount === "number" && (

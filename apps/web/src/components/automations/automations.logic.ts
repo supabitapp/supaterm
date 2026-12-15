@@ -173,7 +173,7 @@ export function relativeLabel(
   resolve: MessageResolver = mSource,
 ): string {
   const diffMs = Date.parse(value) - now;
-  if (!(diffMs > 0)) return formatRelativeTimeLabel(value, now);
+  if (!(diffMs > 0)) return formatRelativeTimeLabel(value, now, resolve);
   const minutes = Math.ceil(diffMs / 60_000);
   if (minutes < 2) return resolve(msg("in under a minute"));
   if (minutes < 60) return resolve(msg`in ${{ minutes }}m`);
@@ -212,7 +212,7 @@ export function lastRunLabel(
     case "succeeded":
       // Past-only: a run that finished after the last clock tick reads "just now".
       return task.lastRunAt
-        ? resolve(msg`Sent ${{ time: formatRelativeTimeLabel(task.lastRunAt, now) }}`)
+        ? resolve(msg`Sent ${{ time: formatRelativeTimeLabel(task.lastRunAt, now, resolve) }}`)
         : resolve(msg({ context: "automation run status" })`Sent`);
   }
 }
