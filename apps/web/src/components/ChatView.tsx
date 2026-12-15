@@ -11,6 +11,7 @@ import * as Schema from "effect/Schema";
 import { useLocalStorage } from "../hooks/useLocalStorage";
 import { useNowMinute } from "../hooks/useNowMinute";
 import { ChildThreadApprovals } from "./chat/ChildThreadApprovals";
+import { ThreadSideChatsRow } from "./chat/ThreadSideChatsRow";
 import { workspaceAreaProps } from "../lib/workspaceFocus";
 import { canQueueComposerMessageAtom } from "../state/composerQueue";
 import {
@@ -4408,6 +4409,9 @@ export default function ChatView(props: ChatViewProps) {
                         }
                       >
                         <ChildThreadApprovals threadRef={activeThreadRef} />
+                        {isServerThread && !threadPanelOpen && !isSideChat && activeThreadRef ? (
+                          <ThreadSideChatsRow threadRef={activeThreadRef} />
+                        ) : null}
                         <ComposerSurface.Shell bottomStrip={showComposerModelStrip}>
                           <ComposerSurface.Host
                             inert={queuedRunEdit.isSaving}
