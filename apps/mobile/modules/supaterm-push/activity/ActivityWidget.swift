@@ -115,21 +115,35 @@ private struct Summary {
     }
   }
 
+  private func row(_ item: Item) -> some View {
+    let quiet = item.row.status == "working" && !item.outdated
+    return HStack(spacing: 8) {
+      Circle().fill(item.outdated ? Color.secondary : item.tint)
+        .frame(width: 6, height: 6).frame(width: 16)
+      Text(item.row.thread).font(.system(size: 13, weight: .medium)).foregroundStyle(Color.primary)
+      Spacer(minLength: 12)
+      Text(item.row.project).font(.system(size: 12)).foregroundStyle(Color.secondary)
+      if item.waits, let asOf = item.asOf {
+        (Text((labels["as_of"] ?? "As of") + " ") + Text(asOf, style: .time))
+          .font(.system(size: 12)).monospacedDigit().foregroundStyle(Color.secondary)
+      }
+      if !quiet {
+        Text(item.label).foregroundStyle(item.outdated ? Color.secondary : item.tint)
+          .font(.system(size: 12, weight: .semibold))
+          .minimumScaleFactor(0.8).layoutPriority(1)
+      }
+    }.lineLimit(1).contentShape(Rectangle())
+      .accessibilityElement(children: .combine).accessibilityValue(quiet ? item.label : "")
+  }
+
   func rows(_ limit: Int) -> some View {
     VStack(alignment: .leading, spacing: 6) {
       ForEach(items.prefix(limit)) { item in
-        HStack(spacing: 7) {
-          Text(item.row.thread).font(.system(size: 13, weight: .semibold))
-          Text(item.row.project).font(.system(size: 11)).foregroundStyle(.secondary)
-          Spacer(minLength: 8)
-          if item.waits, let asOf = item.asOf {
-            (Text((labels["as_of"] ?? "As of") + " ") + Text(asOf, style: .time))
-              .font(.system(size: 11)).foregroundStyle(.secondary)
-          }
-          Text(item.label).foregroundStyle(item.outdated ? .secondary : item.tint)
-            .font(.system(size: 11, weight: .semibold))
-            .minimumScaleFactor(0.8).layoutPriority(1)
-        }.font(.caption).lineLimit(1).accessibilityElement(children: .combine)
+        if let url = item.url {
+          Link(destination: url) { row(item) }
+        } else {
+          row(item)
+        }
       }
     }.privacySensitive()
   }
@@ -139,10 +153,11 @@ private struct Summary {
       mark
       Text(title).foregroundStyle(active == 0 ? tint : .primary)
       if waiting > 0 {
-        Text("·").foregroundStyle(.secondary)
+        Spacer(minLength: 12)
         Text(countLabel("attention", waiting)).foregroundStyle(tint)
       }
-    }.font(.system(size: 13, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.75).privacySensitive()
+    }.font(.system(size: 13, weight: .semibold)).monospacedDigit()
+      .lineLimit(1).minimumScaleFactor(0.75).privacySensitive()
   }
 }
 
@@ -160,8 +175,10 @@ private struct ActivityBanner: View {
         }.privacySensitive()
         summary.rows(1)
       } else {
-        summary.header
-        summary.rows(5)
+        VStack(alignment: .leading, spacing: 10) {
+          summary.header
+          summary.rows(5)
+        }
       }
     }.frame(maxWidth: .infinity, alignment: .leading)
       .padding(family == .small ? 10 : 14)
