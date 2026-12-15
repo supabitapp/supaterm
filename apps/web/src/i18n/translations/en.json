@@ -20895,7 +20895,7 @@
   "9ce2ee375ccbe40c": "Brought back",
   "3e055715618e55be": "The main thread gets this side chat with your next message there.",
   "158f7ab67a6e5a1c": "Could not bring back the side chat",
-  "0f0eb71526b5f8d7": "Hands this whole side chat to the main thread's next message.",
+  "cb4e848637715bf2": "Passes context from this side chat to the main thread's next message.",
   "b1f12d7165962520": "Bring back",
   "fb66d39aaa1fec32": ["Open side chat ", ["title"], ", needs approval"],
   "3ed6c4abd72e6b31": ["Open side chat ", ["title"], ", needs input"],

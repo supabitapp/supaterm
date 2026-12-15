@@ -14,7 +14,7 @@ import {
 import { AuthOrchestrationOperateScope, type ThreadId } from "@supaterm/contracts";
 import { T, useGT, Var, useMessages } from "gt-react-native";
 import { useState } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
@@ -165,31 +165,38 @@ export function SideChatActionsRow(props: {
           <T>Side chat of its main thread</T>
         )}
       </Text>
-      <ActionChip
-        tone="primary"
-        label={gt`Bring back`}
-        hint={gt`Hands this whole side chat to the main thread's next message.`}
-        disabled={!canOperate || busy}
-        onPress={bringBack}
-      />
-      <ActionChip
-        tone="neutral"
-        label={gt({ context: "verb, turns the side chat into a full thread" })`Promote`}
-        hint={gt`Makes this a full thread that shows in lists and can be forked.`}
-        disabled={!canOperate || busy}
-        onPress={() =>
-          void run(gt`Could not promote the side chat`, () =>
-            promote({ environmentId: thread.environmentId, input: { threadId: thread.id } }),
-          )
-        }
-      />
-      <View className="h-4 w-px bg-border" />
-      <ActionChip
-        tone="destructive"
-        label={gt({ context: "verb, deletes the side chat" })`Delete`}
-        disabled={!canOperate || busy}
-        onPress={confirmDelete}
-      />
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        className="shrink grow-0"
+        contentContainerClassName="flex-row items-center gap-2"
+      >
+        <ActionChip
+          tone="primary"
+          label={gt`Bring back`}
+          hint={gt`Passes context from this side chat to the main thread's next message.`}
+          disabled={!canOperate || busy}
+          onPress={bringBack}
+        />
+        <ActionChip
+          tone="neutral"
+          label={gt({ context: "verb, turns the side chat into a full thread" })`Promote`}
+          hint={gt`Makes this a full thread that shows in lists and can be forked.`}
+          disabled={!canOperate || busy}
+          onPress={() =>
+            void run(gt`Could not promote the side chat`, () =>
+              promote({ environmentId: thread.environmentId, input: { threadId: thread.id } }),
+            )
+          }
+        />
+        <View className="h-4 w-px bg-border" />
+        <ActionChip
+          tone="destructive"
+          label={gt({ context: "verb, deletes the side chat" })`Delete`}
+          disabled={!canOperate || busy}
+          onPress={confirmDelete}
+        />
+      </ScrollView>
     </View>
   );
 }

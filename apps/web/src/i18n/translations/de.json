@@ -21196,7 +21196,7 @@
   "9ce2ee375ccbe40c": "Zurückgeholt",
   "3e055715618e55be": "Der Haupt-Thread erhält diesen Nebenchat mit deiner nächsten Nachricht dort.",
   "158f7ab67a6e5a1c": "Der Nebenchat konnte nicht zurückgeholt werden",
-  "0f0eb71526b5f8d7": "Übergibt diesen ganzen Nebenchat an die nächste Nachricht des Haupt-Threads.",
+  "cb4e848637715bf2": "Gibt Kontext aus diesem Nebenchat an die nächste Nachricht des Haupt-Threads weiter.",
   "b1f12d7165962520": "Zurückholen",
   "fb66d39aaa1fec32": ["Nebenchat ", ["title"], " öffnen, Genehmigung erforderlich"],
   "3ed6c4abd72e6b31": ["Nebenchat ", ["title"], " öffnen, Eingabe erforderlich"],

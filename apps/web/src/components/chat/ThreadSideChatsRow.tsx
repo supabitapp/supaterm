@@ -6,6 +6,7 @@ import { T, useGT } from "gt-react";
 
 import { cn } from "~/lib/utils";
 import { useSideThreadTrigger } from "../../hooks/useSideThreadTrigger";
+import { useOwnerWindow } from "../../lib/ownerWindow";
 import { useOpenSideThread } from "../../lib/sideThreadNavigation";
 import { useSideChats } from "../../state/entities";
 import { textDirection } from "~/textDirection";
@@ -16,6 +17,7 @@ export function ThreadSideChatsRow(props: { readonly threadRef: ScopedThreadRef 
   const sideChats = useSideChats(props.threadRef);
   const openSideThread = useOpenSideThread();
   const trigger = useSideThreadTrigger();
+  const panelAvailable = useOwnerWindow() === window;
   if (sideChats.length === 0) return null;
   return (
     <div className="mb-2 flex min-w-0 items-center gap-2 px-1">
@@ -40,12 +42,14 @@ export function ThreadSideChatsRow(props: { readonly threadRef: ScopedThreadRef 
                     ? gt`Open side chat ${{ title: sideChat.title }}, needs input`
                     : gt`Open side chat ${{ title: sideChat.title }}`
               }
-              {...trigger((intent) =>
-                openSideThread({
-                  threadRef: childRef,
-                  intent,
-                  pair: { parentRef: props.threadRef, childRef },
-                }),
+              {...trigger(
+                (intent) =>
+                  openSideThread({
+                    threadRef: childRef,
+                    intent,
+                    pair: { parentRef: props.threadRef, childRef },
+                  }),
+                { panel: panelAvailable },
               )}
             >
               {needs === null ? null : (

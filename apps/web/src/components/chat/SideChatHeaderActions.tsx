@@ -142,7 +142,7 @@ export function SideChatHeaderActions(props: {
         />
         <TooltipPopup side="bottom">
           {bringBackBlockedReason ??
-            gt`Hands this whole side chat to the main thread's next message.`}
+            gt`Passes context from this side chat to the main thread's next message.`}
         </TooltipPopup>
       </Tooltip>
       <Tooltip>

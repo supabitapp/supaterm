@@ -21221,7 +21221,7 @@
   "9ce2ee375ccbe40c": "Rapatriée",
   "3e055715618e55be": "Le fil principal recevra cette discussion annexe avec votre prochain message dans ce fil.",
   "158f7ab67a6e5a1c": "Impossible de rapatrier la discussion annexe",
-  "0f0eb71526b5f8d7": "Transmet toute cette discussion annexe avec le prochain message du fil principal.",
+  "cb4e848637715bf2": "Transmet le contexte de cette discussion annexe au prochain message du fil principal.",
   "b1f12d7165962520": "Rapatrier",
   "fb66d39aaa1fec32": ["Ouvrir la discussion annexe ", ["title"], ", approbation requise"],
   "3ed6c4abd72e6b31": ["Ouvrir la discussion annexe ", ["title"], ", réponse requise"],

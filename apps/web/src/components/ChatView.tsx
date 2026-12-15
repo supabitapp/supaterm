@@ -4409,7 +4409,7 @@ export default function ChatView(props: ChatViewProps) {
                         }
                       >
                         <ChildThreadApprovals threadRef={activeThreadRef} />
-                        {isServerThread && !threadPanelOpen && !isSideChat && activeThreadRef ? (
+                        {isServerThread && !isSideChat && activeThreadRef ? (
                           <ThreadSideChatsRow threadRef={activeThreadRef} />
                         ) : null}
                         <ComposerSurface.Shell bottomStrip={showComposerModelStrip}>

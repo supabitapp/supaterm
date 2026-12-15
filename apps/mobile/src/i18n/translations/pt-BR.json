@@ -10641,7 +10641,7 @@
   "abf264ea6be9f2f9": "Excluir",
   "a35ead4a249eb413": "Não foi possível excluir o chat paralelo",
   "805922f84025a949": "Trazer de volta",
-  "0f0eb71526b5f8d7": "Entrega todo este chat paralelo com a próxima mensagem da thread principal.",
+  "cb4e848637715bf2": "Passa o contexto deste chat paralelo para a próxima mensagem da thread principal.",
   "008b43fbe2d2055d": "Promover",
   "c9d21f23999f77ab": "Transforma em uma thread completa que aparece nas listas e pode receber fork.",
   "a45eb2b93ef43033": "Não foi possível promover o chat paralelo",
