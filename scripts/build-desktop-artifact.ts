@@ -1338,8 +1338,11 @@ export const pruneOnnxBindings = Effect.fn("pruneOnnxBindings")(function* (
         yield* fs.remove(machineDir, { recursive: true });
         continue;
       }
-      // The npm tarball ships the macOS runtime twice; the binding links only @rpath/libonnxruntime.1.dylib.
-      for (const file of yield* fs.readDirectory(machineDir)) {
+      // npm flattens the macOS runtime's symlink into a second copy; the binding links only
+      // @rpath/libonnxruntime.1.dylib, so drop the copy only while that file is beside it.
+      const files = yield* fs.readDirectory(machineDir);
+      if (!files.includes("libonnxruntime.1.dylib")) continue;
+      for (const file of files) {
         if (/^libonnxruntime\.\d+\.\d+\.\d+\.dylib$/.test(file)) {
           yield* fs.remove(path.join(machineDir, file));
         }
