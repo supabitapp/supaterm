@@ -41,6 +41,7 @@ import {
   type Transaction,
 } from "@tiptap/pm/state";
 import { canJoin, findWrapping, ReplaceStep } from "@tiptap/pm/transform";
+import { Check, iconSvgElements, ICON_SVG_ROOT_ATTRIBUTES } from "@supaterm/icons/nodes";
 import { nextOrderedMarkerText } from "~/composer-list-continuation";
 import { MARKDOWN_SOURCE_MARK } from "~/composer-rich-text";
 import { buildTiptapContent, LIST_NODE_NAMES, parseListPrefix } from "~/composer-rich-text-doc";
@@ -356,6 +357,8 @@ export const ComposerTaskListExtension = TaskList.extend({
 
 const LIST_NESTING_KEYS = ["Tab", "Shift-Tab"];
 
+const TASK_CHECK_ICON_SVG = `<svg aria-hidden="true" viewBox="0 0 24 24" ${ICON_SVG_ROOT_ATTRIBUTES}>${iconSvgElements(Check)}</svg>`;
+
 /**
  * Task list items keep their exact source indent in an attribute so nesting
  * round-trips byte-identically. Checkbox case (`[X]`) normalizes to `[x]` —
@@ -373,6 +376,19 @@ export const ComposerTaskItemExtension = TaskItem.extend({
   },
   addKeyboardShortcuts() {
     return withoutBlockChords(this.parent?.(), LIST_NESTING_KEYS);
+  },
+  addNodeView() {
+    const render = this.parent?.();
+    if (!render) return null;
+    return (props) => {
+      const view = render(props);
+      const label = view.dom.querySelector("label");
+      // Tiptap copies config on every extend(), so the parent chain runs this once per level.
+      if (label && !label.querySelector("svg")) {
+        label.insertAdjacentHTML("beforeend", TASK_CHECK_ICON_SVG);
+      }
+      return view;
+    };
   },
 }).configure({ nested: true });
 
