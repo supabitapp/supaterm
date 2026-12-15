@@ -6,9 +6,9 @@ import {
 } from "@supaterm/contracts";
 import * as Schema from "effect/Schema";
 import * as Option from "effect/Option";
-import { msg, plural, part } from "gt-react";
+import { msg, plural, part, mSource } from "gt-react";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 
 const isSimlockDeviceHost = Schema.is(SimlockDeviceHostConfig);
 const decodeGateway = Schema.decodeUnknownOption(SimlockGatewayUrl);
@@ -34,7 +34,10 @@ function upsertHost(
     : [...hosts, host];
 }
 
-export function simlockLeaseLimits(host: SimlockDeviceHostConfig, resolve: MessageResolver = m) {
+export function simlockLeaseLimits(
+  host: SimlockDeviceHostConfig,
+  resolve: MessageResolver = mSource,
+) {
   return resolve(
     msg`${plural(
       { count: host.maxLeases },
@@ -77,7 +80,7 @@ export function planSimlockDeviceHostSave(
   environments: ReadonlyArray<SimlockHostEnvironment>,
   draft: SimlockDeviceHostConfig,
   tokens: ReadonlyMap<EnvironmentId, SimlockTokenEntry>,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): { readonly problem: string } | { readonly patches: ReadonlyArray<SimlockHostPatch> } {
   if (!draft.label.trim()) return { problem: resolve(msg("Give the host a label.")) };
   const origin = simlockGatewayOrigin(draft.gatewayUrl);

@@ -14,8 +14,7 @@ import { CircleAlertIcon, XIcon } from "@supaterm/icons";
 import { OpenAI } from "../Icons";
 import { ChatGptUsageButton } from "../settings/ChatGptUsageButton";
 import { ExpandableText } from "../settings/ExpandableText";
-import { msg, T, useGT } from "gt-react";
-import { m } from "../../i18n/messages";
+import { msg, T, useGT, getMessages } from "gt-react";
 
 export function copyAdminRequest() {
   void writeTextToClipboard(CHATGPT_WORKSPACE_ADMIN_REQUEST, {
@@ -23,13 +22,19 @@ export function copyAdminRequest() {
     unavailableMessage: msg("Clipboard API is unavailable while copying admin request."),
     failureMessage: msg("Failed to copy admin request to the clipboard."),
   }).then(
-    () =>
+    async () => {
+      const m = await getMessages();
       toastManager.add({
         type: "success",
         title: m(msg("Request copied")),
         description: m(msg("Send it to your workspace admin.")),
+      });
+    },
+    async () =>
+      toastManager.add({
+        type: "error",
+        title: (await getMessages())(msg("Could not copy the request")),
       }),
-    () => toastManager.add({ type: "error", title: m(msg("Could not copy the request")) }),
   );
 }
 

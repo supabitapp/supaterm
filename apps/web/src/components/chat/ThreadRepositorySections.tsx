@@ -46,8 +46,7 @@ import {
   THREAD_DETAILS_PANEL_CHEVRON_CLASS,
   THREAD_DETAILS_PANEL_ICON_CLASS,
 } from "./threadDetailsPanelStyles";
-import { T, useGT, msg } from "gt-react";
-import { m } from "~/i18n/messages";
+import { T, useGT, msg, useMessages } from "gt-react";
 import { cn } from "~/lib/utils";
 
 interface ThreadRepositorySectionsProps {
@@ -244,6 +243,7 @@ function OtherRepositoryItems(props: {
  */
 export function ThreadRepositorySections(props: ThreadRepositorySectionsProps) {
   const gt = useGT();
+  const m = useMessages();
   const threadRef: ScopedThreadRef = {
     environmentId: props.environmentId,
     threadId: props.threadId,

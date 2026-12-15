@@ -25,7 +25,7 @@ import { Collapsible, CollapsiblePanel } from "../ui/collapsible";
 import { WorkLogRow } from "./WorkLog";
 import { useTimelineDisclosure } from "./timelineDisclosure";
 import { T, useGT, useMessages, msg } from "gt-react";
-import { m, type MessageResolver } from "~/i18n/messages";
+import type { MessageResolver } from "~/i18n/messages";
 
 interface WorktreeSetupCardProps {
   snapshot: WorktreeSetupSnapshot;
@@ -101,7 +101,7 @@ function ShimmerOverlay({ children }: { children: ReactNode }) {
   );
 }
 
-function headerLabel(snapshot: WorktreeSetupSnapshot, resolve: MessageResolver = m): string {
+function headerLabel(snapshot: WorktreeSetupSnapshot, resolve: MessageResolver): string {
   switch (snapshot.phase) {
     case "running":
       return resolve(msg("Setting up worktree…"));

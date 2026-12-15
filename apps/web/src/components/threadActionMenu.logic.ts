@@ -1,8 +1,8 @@
 import type { ContextMenuItem, KeybindingCommand, ThreadGroup } from "@supaterm/contracts";
 import type { SnoozePreset } from "@supaterm/client-runtime/state/thread-snooze";
-import { msg } from "gt-react";
+import { msg, mSource } from "gt-react";
 
-import { m, type MessageResolver } from "../i18n/messages";
+import type { MessageResolver } from "../i18n/messages";
 
 export type ThreadActionMenuId =
   | "organize"
@@ -56,7 +56,7 @@ export function buildDraftActionMenuItems(
     readonly hasBranch: boolean;
     readonly hasProject: boolean;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ReadonlyArray<ContextMenuItem<DraftActionMenuId>> {
   return [
     {
@@ -193,7 +193,7 @@ export function buildGroupMenuItems(
     readonly groups: ReadonlyArray<ThreadGroup>;
     readonly disabled?: boolean;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ReadonlyArray<ContextMenuItem<GroupMenuId>> {
   const { grouped, groups } = state;
   const lock = state.disabled ? { disabled: true } : {};
@@ -364,7 +364,7 @@ function lockForReadOnly(
 
 export function buildSidebarThreadMenuItems(
   state: SidebarThreadMenuState,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ReadonlyArray<ContextMenuItem<ThreadActionMenuId>> {
   const status: ReadonlyArray<ContextMenuItem<ThreadActionMenuId>> = [
     state.isPinned
@@ -510,7 +510,7 @@ export function buildSidebarThreadMenuItems(
 
 export function buildThreadActionMenuItems(
   state: ThreadActionMenuState,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ReadonlyArray<ContextMenuItem<ThreadActionMenuId>> {
   const menuItems: ReadonlyArray<ContextMenuItem<ThreadActionMenuId>> = [
     ...(state.canPopout && state.isPoppedOut

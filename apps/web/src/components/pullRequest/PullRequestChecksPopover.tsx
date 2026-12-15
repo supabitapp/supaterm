@@ -1,4 +1,5 @@
 import type * as React from "react";
+import { useState } from "react";
 import type {
   EnvironmentId,
   PullRequestCheck,
@@ -26,7 +27,6 @@ import {
   summarizePullRequestChecks,
 } from "./pullRequestPresentation";
 import { T, useGT, msg, useMessages } from "gt-react";
-import { m } from "~/i18n/messages";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 // Fetch only on open to avoid per-row requests.
@@ -101,7 +101,7 @@ function ChecksBody({
                           console.error(error);
                           toastManager.add({
                             type: "error",
-                            title: m(msg("Unable to open check details")),
+                            title: messages(msg("Unable to open check details")),
                           });
                         });
                       }}

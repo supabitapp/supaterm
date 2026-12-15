@@ -1,7 +1,6 @@
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import { foldSearchText } from "@supaterm/shared/path";
-import { m } from "~/i18n/messages";
 import {
   cancelEnvironmentSpeechModelDownload,
   downloadEnvironmentSpeechModel,
@@ -665,6 +664,7 @@ function CleanupModelRow() {
 }
 
 function useVoiceModels(prepared: PreparedConnection | null) {
+  const m = useMessages();
   const gt = useGT();
   const canManage = useEnvironmentScope(prepared?.environmentId ?? null, AuthSettingsWriteScope);
   const [models, setModels] = useState<readonly EnvironmentSpeechModel[]>([]);

@@ -13,10 +13,10 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { pullRequestTarget, type PullRequestParams } from "./usePullRequestDiff";
 import { pullRequestReviewKey } from "./pullRequestReviewDrafts";
 import { viewedOverlay, type ViewedState } from "./pullRequestFilesViewed";
-import { m } from "../../i18n/messages";
-import { msg } from "gt-react-native";
+import { msg, useMessages } from "gt-react-native";
 
 export function usePullRequestFilesViewed(params: PullRequestParams, pr: PullRequestDetail | null) {
+  const m = useMessages();
   const registry = use(RegistryContext);
   const target = pullRequestTarget(params);
   const scopeKey = pullRequestReviewKey(params);

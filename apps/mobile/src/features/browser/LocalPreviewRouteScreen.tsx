@@ -14,8 +14,7 @@ import { useAppearancePreferences } from "../settings/appearance/AppearancePrefe
 import { BrowserChrome } from "./BrowserBar";
 import { localPreviewUrlForDevice } from "./browserTabs";
 import { TunnelWebView, type TunnelNavigation, type TunnelWebViewRef } from "./TunnelWebView";
-import { msg, useGT } from "gt-react-native";
-import { m } from "../../i18n/messages";
+import { msg, useGT, useMessages } from "gt-react-native";
 
 type LocalPreviewRouteScreenProps = StaticScreenProps<{
   readonly environmentId: string;
@@ -43,6 +42,7 @@ export function LocalPreviewScreen(props: {
   readonly onClose: () => void;
   readonly onMaximize?: (url: string) => void;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const { environmentId, onMaximize } = props;
   const initialUrl = forDevice(props.url);

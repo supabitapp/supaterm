@@ -633,7 +633,9 @@ function ThreadDetailBody(
     environmentId: props.environmentId,
     threadId: props.selectedThread.id,
   });
-  const composerError = useAtomValue(threadComposerErrorsAtom)[selectedThreadKey]?.message ?? null;
+  const composerError = messages(
+    useAtomValue(threadComposerErrorsAtom)[selectedThreadKey]?.message ?? null,
+  );
   const toolCallVisibility = useAtomValue(toolCallVisibilityAtom);
   const openAtLastUserMessage = useAtomValue(openThreadsAtLastUserMessageAtom);
   const hasSubagents = useThreadHasSubagents(selectedThreadDetailRef);
@@ -882,7 +884,10 @@ function ThreadDetailBody(
     );
     if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
       const error = squashAtomCommandFailure(result);
-      Dialog.alert(gt`Could not update thread`, errorDisplayMessage(error, m) ?? gt`Try again.`);
+      Dialog.alert(
+        gt`Could not update thread`,
+        errorDisplayMessage(error, messages) ?? gt`Try again.`,
+      );
     }
   };
   const showConnectionStatus = useConnectionStatusVisibility(
@@ -1664,7 +1669,7 @@ function ThreadDetailBody(
       const error = squashAtomCommandFailure(edited);
       Dialog.alert(
         gt`Could not edit message`,
-        errorDisplayMessage(error, m) ?? gt`Please try again.`,
+        errorDisplayMessage(error, messages) ?? gt`Please try again.`,
       );
       return;
     }

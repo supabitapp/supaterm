@@ -4,7 +4,6 @@ import { useState } from "react";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { toastManager } from "../ui/toast";
 import { usageLimitsBannerItem } from "./ComposerUsageLimits";
-import { m } from "~/i18n/messages";
 import { msg, useMessages } from "gt-react";
 
 /**
@@ -65,7 +64,7 @@ export function useUsageLimitsPanel(input: {
     setPanel(null);
     toastManager.add({
       type: "info",
-      title: m(msg("Usage limits are unavailable for this provider")),
+      title: messages(msg("Usage limits are unavailable for this provider")),
     });
     return false;
   });

@@ -7,8 +7,7 @@ import {
 } from "~/lib/assistantTextSelection";
 import { toastManager } from "../ui/toast";
 import { observeResize } from "~/lib/observeResize";
-import { msg } from "gt-react";
-import { m } from "~/i18n/messages";
+import { msg, type M, useMessages } from "gt-react";
 
 const CITATION_PULSE_DURATION_MS = 650;
 const CITATION_HIGHLIGHT_HOLD_MS = 1575;
@@ -109,19 +108,22 @@ export interface AssistantCitationTarget extends AssistantCitationRequest {
   onComplete: () => void;
 }
 
-function observeAssistantCitationSource({
-  root,
-  itemKey,
-  request,
-  list,
-  opaque,
-}: {
-  root: HTMLElement;
-  itemKey: string;
-  request: AssistantCitationTarget;
-  list: LegendListRef;
-  opaque: boolean;
-}) {
+function observeAssistantCitationSource(
+  {
+    root,
+    itemKey,
+    request,
+    list,
+    opaque,
+  }: {
+    root: HTMLElement;
+    itemKey: string;
+    request: AssistantCitationTarget;
+    list: LegendListRef;
+    opaque: boolean;
+  },
+  m: M,
+) {
   const activation = request.activationRef.current;
   if (activation.dismissed) return;
   const scrollNode = list.getScrollableNode();
@@ -372,14 +374,15 @@ export function AssistantCitationSource({
   opaque?: boolean;
   children: ReactNode;
 }) {
+  const m = useMessages();
   const rootRef = useRef<HTMLDivElement>(null);
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- observes this message's DOM for a citation reveal request and scrolls the LegendList to it
   useEffect(() => {
     const root = rootRef.current;
     const list = listRef.current;
     if (!root || !list || !request || request.citation.messageId !== messageId) return;
-    return observeAssistantCitationSource({ root, itemKey, request, list, opaque });
-  }, [itemKey, listRef, messageId, opaque, request]);
+    return observeAssistantCitationSource({ root, itemKey, request, list, opaque }, m);
+  }, [itemKey, listRef, messageId, opaque, request, m]);
 
   return (
     <div

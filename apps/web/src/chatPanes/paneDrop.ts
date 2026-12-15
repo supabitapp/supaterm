@@ -1,5 +1,5 @@
 import type { ScopedThreadRef } from "@supaterm/contracts";
-import { msg } from "gt-react";
+import { mSource, msg } from "gt-react";
 import { useSyncExternalStore } from "react";
 
 import {
@@ -11,7 +11,7 @@ import {
   type PaneEdge,
 } from "./layout";
 import { useChatPaneStore } from "./store";
-import { m } from "~/i18n/messages";
+import type { MessageResolver } from "~/i18n/messages";
 
 export type PaneDropZone = PaneEdge | "center";
 
@@ -57,10 +57,14 @@ const PANE_DROP_VERBS: Record<PaneDropZone, { readonly move: string; readonly op
   bottom: { move: msg("Move down"), open: msg("Split down") },
 };
 
-export function paneDropVerb(zone: PaneDropZone, payload: PaneDragPayload): string {
+export function paneDropVerb(
+  zone: PaneDropZone,
+  payload: PaneDragPayload,
+  resolve: MessageResolver = mSource,
+): string {
   const moving = payload.kind === "pane" || sourcePaneId(payload) !== null;
   const verbs = PANE_DROP_VERBS[zone];
-  return m(moving ? verbs.move : verbs.open);
+  return resolve(moving ? verbs.move : verbs.open);
 }
 
 /** The pane a dragged thread or pane already occupies, if any. */

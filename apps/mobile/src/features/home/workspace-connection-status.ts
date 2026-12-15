@@ -4,9 +4,9 @@ import type {
   WorkspaceShellStatus,
   WorkspaceState,
 } from "../../state/workspaceModel";
-import { msg, plural, part } from "gt-react-native";
+import { msg, plural, part, mSource } from "gt-react-native";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import { type MessageResolver } from "../../i18n/messages";
 
 export interface WorkspaceConnectionStatusPresentation {
   readonly label: string;
@@ -60,7 +60,7 @@ function workspaceConnectionStatusLabel(
  */
 export function workspaceConnectionStatusPresentation(
   state: WorkspaceState,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
   syncingRows = false,
 ): WorkspaceConnectionStatusPresentation | null {
   const label = workspaceConnectionStatusLabel(state.phase, resolve);

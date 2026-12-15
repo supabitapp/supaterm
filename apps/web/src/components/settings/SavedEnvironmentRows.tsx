@@ -64,6 +64,7 @@ import {
   ServerUpdateProgress,
 } from "../ServerUpdateAction";
 import { useGT, msg, T, useMessages, type Msg } from "gt-react";
+import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 
 type SavedBackendListRowProps = {
   environment: EnvironmentPresentation;
@@ -101,6 +102,7 @@ export function savedBackendStatus(environment: EnvironmentPresentation): {
 }
 
 function useCopyMcpUrl() {
+  const messages = useMessages();
   const gt = useGT();
   return useCopyToClipboard<{ url: string }>({
     target: {
@@ -120,7 +122,7 @@ function useCopyMcpUrl() {
         stackedThreadToast({
           type: "error",
           title: gt`Could not copy MCP URL`,
-          description: error.message,
+          description: thrownErrorMessage(error, messages),
         }),
       );
     },
@@ -182,7 +184,7 @@ export function SavedBackendListRow({
         stackedThreadToast({
           type: "error",
           title: gt`Could not copy trace ID`,
-          description: error.message,
+          description: thrownErrorMessage(error, messages),
         }),
       );
     },

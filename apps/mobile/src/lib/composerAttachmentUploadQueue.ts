@@ -3,8 +3,8 @@ import { clampFileAttachmentUploadBytes } from "@supaterm/client-runtime/state/a
 import type { AttachmentUploadStatus } from "@supaterm/client-runtime/state/attachment-uploads";
 
 import type { DraftComposerAttachment } from "./composerImages";
-import { msg } from "gt-react-native";
-import { m, type MessageResolver } from "../i18n/messages";
+import { msg, mSource } from "gt-react-native";
+import { type MessageResolver } from "../i18n/messages";
 
 export interface ComposerAttachmentUploadRequest {
   readonly environmentId: EnvironmentId;
@@ -83,7 +83,7 @@ export function composerAttachmentUploadBlockReason(
     readonly serverConfig: UploadServerConfig | null;
     readonly states: Readonly<Record<string, ComposerAttachmentUploadState>>;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string | null {
   if (!input.connected) return null;
   for (const attachment of input.attachments) {

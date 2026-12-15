@@ -1,6 +1,5 @@
 import type { PullRequestRef, PullRequestStack, ThreadPullRequestLink } from "@supaterm/contracts";
-import { msg } from "gt-react";
-import { m } from "~/i18n/messages";
+import { msg, mSource } from "gt-react";
 import { type MessageResolver } from "~/i18n/messages";
 
 /** Saved membership supports navigation, never action head SHAs. */
@@ -58,7 +57,7 @@ export function pullRequestStackView(
     error: string | null;
   },
   saved: PullRequestStack | null,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ) {
   const data = query.isSuccess ? query.data : (query.data ?? saved);
   return {

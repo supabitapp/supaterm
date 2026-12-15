@@ -21,7 +21,6 @@ import { type ReactNode, useRef, useState, useSyncExternalStore } from "react";
 import { settlePromise, squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
 
 import { RelativeTime } from "~/components/RelativeTime";
-import { m } from "~/i18n/messages";
 import { cn } from "~/lib/utils";
 import { markdownProseDirection } from "~/textDirection";
 import {
@@ -49,7 +48,7 @@ import {
   PullRequestMarkdownTextarea,
   type PullRequestCompletionScope,
 } from "./PullRequestMarkdownTextarea";
-import { msg, T, useGT, plural, part } from "gt-react";
+import { type M, msg, T, useGT, plural, part } from "gt-react";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 interface UnsentReply {
@@ -104,7 +103,7 @@ function submitKeys(
   }
 }
 
-export function explainUnanchoredReviewSelection() {
+export function explainUnanchoredReviewSelection(m: M) {
   toastManager.add({
     type: "info",
     title: m(msg("Comments must be anchored to a line within the diff.")),

@@ -2,9 +2,9 @@ import {
   isThreadRowConnectionStatus,
   type ThreadRowStatus,
 } from "@supaterm/client-runtime/state/thread-row-status";
-import { msg, type Msg } from "gt-react-native";
+import { msg, type Msg, mSource } from "gt-react-native";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 
 const STATUS_LABEL_BY_STATUS: Partial<
   Record<ThreadRowStatus, { label: string | Msg; className: string }>
@@ -50,7 +50,7 @@ export function resolveThreadListRowStatusLabel(
     readonly goalActive: boolean;
     readonly mutedClassName: string;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): { label: string; className: string } | undefined {
   if (isThreadRowConnectionStatus(input.status))
     return {

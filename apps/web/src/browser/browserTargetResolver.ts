@@ -8,8 +8,8 @@ import {
   type PreviewUrlResolution,
   type ServerSettings,
 } from "@supaterm/contracts";
+import { markedTextEnglish, type MarkedText } from "@supaterm/client-runtime/errors";
 import { msg } from "gt-react";
-import { m } from "~/i18n/messages";
 import * as Schema from "effect/Schema";
 import { isLoopbackHost, normalizePreviewUrl } from "@supaterm/shared/preview";
 import {
@@ -36,7 +36,11 @@ export class RelayHostBrowserUnavailableError extends Schema.TaggedError<RelayHo
   {},
 ) {
   override get message(): string {
-    return m(msg("Relay port previews require browser support on the host."));
+    return markedTextEnglish(this.i18nMessage);
+  }
+
+  get i18nMessage(): MarkedText {
+    return [msg("Relay port previews require browser support on the host.")];
   }
 }
 

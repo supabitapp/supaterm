@@ -1,5 +1,5 @@
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
-import { m as resolveMessage } from "~/i18n/messages";
+
 import { useAtomValue } from "@effect/atom-react";
 import { THREAD_GROUPING_OPTIONS } from "@supaterm/client-runtime/state/thread-grouping";
 import { SettingsSelectTrigger } from "./SettingsSelectTrigger";
@@ -197,6 +197,7 @@ function AboutVersionSection() {
             hostedByThisApp: isHostedByThisApp(environment),
           },
           selectedUpdateChannel,
+          messages,
         ),
     ).length;
 
@@ -231,7 +232,7 @@ function AboutVersionSection() {
             title: gt`Could not confirm update`,
             description:
               error instanceof Error
-                ? (thrownErrorMessage(error, resolveMessage) ?? error.message)
+                ? (thrownErrorMessage(error, messages) ?? error.message)
                 : gt`Update confirmation failed.`,
           }),
         );
@@ -250,7 +251,7 @@ function AboutVersionSection() {
               title: gt`Could not install update`,
               description:
                 error instanceof Error
-                  ? (thrownErrorMessage(error, resolveMessage) ?? error.message)
+                  ? (thrownErrorMessage(error, messages) ?? error.message)
                   : gt`Install failed.`,
             }),
           );
@@ -284,7 +285,7 @@ function AboutVersionSection() {
             title: gt`Could not check for updates`,
             description:
               error instanceof Error
-                ? (thrownErrorMessage(error, resolveMessage) ?? error.message)
+                ? (thrownErrorMessage(error, messages) ?? error.message)
                 : gt`Update check failed.`,
           }),
         );

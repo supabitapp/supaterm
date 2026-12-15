@@ -1,9 +1,8 @@
 import type { ChangeRequestTerminology } from "@supaterm/client-runtime/source-control-clients";
-import { m } from "~/i18n/messages";
-import { msg, select } from "gt-react";
+import { msg, select, type M } from "gt-react";
 import { changeRequestTermKind } from "./changeRequestTerm";
 
-export function offHeadPullRequestCheckoutToast(terminology: ChangeRequestTerminology) {
+export function offHeadPullRequestCheckoutToast(terminology: ChangeRequestTerminology, m: M) {
   return {
     type: "warning",
     title: m(msg("Checked out, but not confirmed on the latest commit")),

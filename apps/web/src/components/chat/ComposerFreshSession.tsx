@@ -1,13 +1,13 @@
 import { EraserIcon } from "@supaterm/icons";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import { type MessageResolver } from "../../i18n/messages";
 import type { ComposerBannerStackItem } from "./ComposerBannerStack";
-import { msg } from "gt-react";
+import { msg, mSource } from "gt-react";
 
 /** Shown while `/clear` is armed; dismissing it keeps the current conversation. */
 export function freshSessionBannerItem(
   onUndo: () => void,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ComposerBannerStackItem {
   return {
     id: "fresh-session",

@@ -11,8 +11,8 @@ import {
   resolveWorkspaceFilePath,
   resolveWorkspaceRelativeFilePath,
 } from "../files/filePath";
-import { msg } from "gt-react-native";
-import { m, type MessageResolver } from "../../i18n/messages";
+import { msg, mSource } from "gt-react-native";
+import { type MessageResolver } from "../../i18n/messages";
 
 export interface FileChipTarget {
   readonly fullPath?: string;
@@ -72,7 +72,7 @@ export function fileChipShareSource(target: FileChipTarget, threadId: ThreadId) 
 
 export function fileChipMenu(
   target: FileChipTarget,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
   resolveLibraryKind?: (mimeType: string) => "image" | "video" | null,
 ): MarkdownFileContextMenu {
   const metadata = fileChipMetadata(target);

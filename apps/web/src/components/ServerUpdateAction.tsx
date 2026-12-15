@@ -38,8 +38,8 @@ import { crossesReleaseTrack } from "@supaterm/shared/cliRelease";
 import { Button } from "./ui/button";
 import { toastManager } from "./ui/toast";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
-import { msg, T, useGT, useMessages } from "gt-react";
-import { m, type MessageResolver } from "../i18n/messages";
+import { msg, T, useGT, useMessages, type M, mSource } from "gt-react";
+import { type MessageResolver } from "../i18n/messages";
 
 const UPDATE_STAGE_LABELS: Record<ServerUpdateStage, string> = {
   downloading: msg("Downloading…"),
@@ -50,7 +50,7 @@ const pendingUpdateEnvironmentIds = new Set<EnvironmentId>();
 
 export function serverUpdateStageLabel(
   stage: ServerUpdateStage,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   return resolve(UPDATE_STAGE_LABELS[stage]);
 }
@@ -78,7 +78,7 @@ function CrossTrackNote() {
   return <span className="text-muted-foreground text-xs">{CROSS_TRACK_NOTE}</span>;
 }
 
-function updateFailureMessage(error: unknown): string {
+function updateFailureMessage(error: unknown, m: M): string {
   return error instanceof Error ? error.message : m(msg("Server update failed."));
 }
 
@@ -108,6 +108,7 @@ export type ServerUpdateOutcome =
 
 /** Toasts its success or failure unless `quiet`; never rejects. */
 export function useServerUpdate() {
+  const m = useMessages();
   const updateServer = useAtomCommand(serverEnvironment.updateServer, { reportFailure: false });
   return async (
     target: ServerUpdateTarget,
@@ -149,7 +150,7 @@ export function useServerUpdate() {
     pendingUpdateEnvironmentIds.delete(environmentId);
     if (result._tag === "Failure") {
       if (isAtomCommandInterrupted(result)) return { status: "skipped" };
-      const message = updateFailureMessage(squashAtomCommandFailure(result));
+      const message = updateFailureMessage(squashAtomCommandFailure(result), m);
       if (!quiet) {
         toastManager.add({
           type: "error",
@@ -448,6 +449,7 @@ export function OutdatedServerUpdateAction({
   readonly switchedOn: boolean;
   readonly label?: string;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const update = useAtomCommand(updateOutdatedServer, { reportFailure: false });
   const handleUpdate = async () => {
@@ -464,7 +466,7 @@ export function OutdatedServerUpdateAction({
       toastManager.add({
         type: "error",
         title: m(msg`${{ serverLabel }} update failed`),
-        description: updateFailureMessage(squashAtomCommandFailure(result)),
+        description: updateFailureMessage(squashAtomCommandFailure(result), m),
       });
       return;
     }

@@ -1,6 +1,5 @@
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import { contextMenuSourceOf } from "../../contextMenuSource";
-import { m } from "~/i18n/messages";
 import { ChevronsDownUpIcon, ChevronsUpDownIcon } from "@supaterm/icons";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import type {
@@ -299,7 +298,7 @@ export default function FileBrowserPanel({
             toastManager.add({
               type: "error",
               title: copyingPath ? gt`Failed to copy path` : gt`Failed to copy mention`,
-              description: thrownErrorMessage(error, m) ?? gt`An error occurred.`,
+              description: thrownErrorMessage(error, messages) ?? gt`An error occurred.`,
             });
           }
           return;

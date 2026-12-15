@@ -19,7 +19,7 @@ import {
   routeHttpBaseUrl,
 } from "./routes.ts";
 import { connectionRouteLatencyLabel, type ConnectionRouteLatency } from "./routeLatency.ts";
-import { mFallback, msg } from "gt-i18n";
+import { msg, mSource } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 export type EnvironmentConnectionPhase =
@@ -99,7 +99,7 @@ export function presentConnectionState(
 /** The connection's error in the active language, or null when it has none. */
 export function connectionErrorText(
   connection: Pick<EnvironmentConnectionPresentation, "error" | "i18nError">,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string | null {
   if (connection.error === null) return null;
   return connection.i18nError !== undefined
@@ -109,7 +109,7 @@ export function connectionErrorText(
 
 export function connectionStatusText(
   connection: EnvironmentConnectionPresentation,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string {
   const error = connectionErrorText(connection, resolve);
   switch (connection.phase) {
@@ -136,7 +136,7 @@ export function connectionStatusText(
 
 export function connectionStatusTitle(
   connection: EnvironmentConnectionPresentation,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string {
   if (connection.phase === "reconnecting" && connection.error) {
     return resolve(msg("Failed to connect. Reconnecting..."));
@@ -202,7 +202,7 @@ export function connectionCatalogDisplayUrl(entry: ConnectionCatalogEntry): stri
   }
 }
 
-export function connectionAddressLabel(url: string, resolve: M = mFallback): string {
+export function connectionAddressLabel(url: string, resolve: M = mSource): string {
   const name = relayName(url);
   return name === null ? url : resolve(msg`Relay · ${{ name }}`);
 }
@@ -234,7 +234,7 @@ export function relayPathLabel(
   route: ConnectionRoute,
   transport: RelayPath | undefined,
   latency: ConnectionRouteLatency | null,
-  resolve: M = mFallback,
+  resolve: M = mSource,
   tailscaleIps?: ReadonlyArray<string>,
 ): string {
   const via = transport?.via;
@@ -261,7 +261,7 @@ export function environmentConnectionDetails(
     readonly tailscaleIps?: ReadonlyArray<string> | undefined;
     readonly relayLatency?: (route: ConnectionRoute) => ConnectionRouteLatency | null;
   },
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): { address: string | null; relayPath?: RelayPath | undefined } {
   if (input.entry.enabled && input.connectionState === "connected" && input.connectedTarget) {
     const route = routeForTarget(connectionRoutes(input.entry), input.connectedTarget);

@@ -1,12 +1,12 @@
 import type { ChatFileAttachment, ChatImageAttachment } from "../../types";
 import type { KnownComposerContextRecord, ComposerContextRecord } from "@supaterm/contracts";
 import { asKnownContextRecord } from "~/lib/composerContextRecords";
-import { msg } from "gt-react";
-import { m, type MessageResolver } from "~/i18n/messages";
+import { msg, mSource } from "gt-react";
+import { type MessageResolver } from "~/i18n/messages";
 
 export function userMessageFileLabel(
   file: Pick<ChatFileAttachment, "name" | "source">,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ) {
   return file.source?._tag === "pasted-text" ? resolve(msg("Pasted text")) : file.name;
 }

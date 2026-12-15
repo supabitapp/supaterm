@@ -8,8 +8,7 @@ import type {
   FilePreviewViewerProps,
 } from "./FilePreviewModal.types";
 import { FilePreviewSession } from "./FilePreviewSession";
-import { msg, useGT } from "gt-react-native";
-import { m } from "../../i18n/messages";
+import { msg, useGT, useMessages } from "gt-react-native";
 
 export type {
   FilePreviewItem,
@@ -40,6 +39,8 @@ const NativeControls = requireNativeModule<{
 const nativeUri = (image: FilePreviewImage) => (image.failed ? null : image.uri);
 
 function NativeFilePreview(props: FilePreviewViewerProps) {
+  const m = useMessages();
+  const readMessages = useEffectEvent(() => m);
   const gt = useGT();
   const identifier = useId();
   // Later URLs reach the native presentation through updateFile instead of presenting again.
@@ -64,7 +65,8 @@ function NativeFilePreview(props: FilePreviewViewerProps) {
       presentation = NativeControls.presentFiles(
         images.map((image) => image.uri ?? null),
         images.map(
-          (image) => image.name ?? m(msg({ context: "noun, preview window title" })`Preview`),
+          (image) =>
+            image.name ?? readMessages()(msg({ context: "noun, preview window title" })`Preview`),
         ),
         selectedIndex,
         images.map((image) => image.sourceIdentifier ?? ""),
@@ -74,7 +76,7 @@ function NativeFilePreview(props: FilePreviewViewerProps) {
       const { uri, name, sourceIdentifier } = presented;
       presentation = NativeControls.presentFile(
         uri,
-        name ?? m(msg({ context: "noun, preview window title" })`Preview`),
+        name ?? readMessages()(msg({ context: "noun, preview window title" })`Preview`),
         sourceIdentifier ?? "",
         identifier,
       );

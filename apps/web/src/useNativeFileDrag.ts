@@ -7,13 +7,13 @@ import type { DragEvent } from "react";
 import { hostEnvironmentIdAtom } from "./state/primaryEnvironment";
 import { useEnvironmentScope } from "./state/session";
 import { toastManager } from "./components/ui/toast";
-import { msg } from "gt-react";
-import { m } from "./i18n/messages";
+import { msg, useMessages } from "gt-react";
 
 export function useNativeFileDrag(
   environmentId: EnvironmentId | null | undefined,
   resolvePath: () => string | Promise<string>,
 ) {
+  const m = useMessages();
   const hostEnvironmentId = useAtomValue(hostEnvironmentIdAtom);
   const canOperate = useEnvironmentScope(environmentId ?? null, AuthOrchestrationOperateScope);
   const enabled =

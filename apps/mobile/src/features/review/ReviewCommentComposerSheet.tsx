@@ -33,7 +33,7 @@ import { useAppearancePreferences } from "../settings/appearance/AppearancePrefe
 import { changeTone, DiffTokenText, ReviewChangeBar } from "./reviewDiffRendering";
 import { highlightReviewSelectedLines } from "./highlightReviewSelectedLines";
 import type { ReviewRenderableLineRow } from "./reviewModel";
-import { T, useGT, plural, part } from "gt-react-native";
+import { T, useGT, plural, part, useMessages } from "gt-react-native";
 
 const REVIEW_COMMENT_PREVIEW_MAX_LINES = 5;
 const NO_LINES: ReadonlyArray<ReviewRenderableLineRow> = [];
@@ -46,6 +46,7 @@ type ReviewCommentComposerSheetProps = StaticScreenProps<{
 
 export function ReviewCommentComposerSheet(props: ReviewCommentComposerSheetProps) {
   const gt = useGT();
+  const m = useMessages();
   const navigation = useNavigation();
   const { width } = useWindowDimensions();
   const { themeAppearance: selectedTheme } = useAppearancePreferences();
@@ -166,12 +167,15 @@ export function ReviewCommentComposerSheet(props: ReviewCommentComposerSheetProp
     }
 
     if (
-      !appendReviewCommentToDraft({
-        environmentId,
-        threadId,
-        draft: reviewCommentComposerDraft(target, text),
-        attachments: attachmentsRef.current,
-      })
+      !appendReviewCommentToDraft(
+        {
+          environmentId,
+          threadId,
+          draft: reviewCommentComposerDraft(target, text),
+          attachments: attachmentsRef.current,
+        },
+        m,
+      )
     ) {
       return;
     }

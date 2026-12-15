@@ -1,3 +1,4 @@
+import { mSource } from "gt-react";
 import type { AnyRouter } from "@tanstack/react-router";
 import {
   EnvironmentId,
@@ -51,7 +52,11 @@ function setup() {
         atom === guideAtom(`${environmentId}:${number}`) ? [String(number)] : [],
       ),
     );
-  const stop = startGuideRunNotifications(registry, { navigate: vi.fn() } as unknown as AnyRouter);
+  const stop = startGuideRunNotifications(
+    registry,
+    { navigate: vi.fn() } as unknown as AnyRouter,
+    mSource,
+  );
   const watch = (number: number, since = 0) =>
     useGuideRunStore.getState().watch({
       environmentId,

@@ -19,8 +19,7 @@ import { toastManager } from "../ui/toast";
 import { PullRequestCandidatePicker } from "./PullRequestCandidatePicker";
 import { readableFailure } from "./pullRequestDetail.logic";
 import { pullRequestLabelColor } from "./pullRequestList.logic";
-import { msg, useGT } from "gt-react";
-import { m } from "~/i18n/messages";
+import { msg, useGT, useMessages } from "gt-react";
 
 export function PullRequestLabelPicker({
   environmentId,
@@ -31,6 +30,7 @@ export function PullRequestLabelPicker({
   reference: PullRequestRef;
   allowed: boolean;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");

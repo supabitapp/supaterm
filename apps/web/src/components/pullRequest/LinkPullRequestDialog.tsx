@@ -36,7 +36,6 @@ import {
 import { InputGroup, InputGroupAddon, InputGroupInput } from "../ui/input-group";
 import { MiddleTruncate } from "../ui/middle-truncate";
 import { T, useGT, msg, useMessages, Var } from "gt-react";
-import { m } from "~/i18n/messages";
 import { resolvePullRequestState } from "./pullRequestPresentation";
 import { PullRequestGlyph } from "./pullRequestIcons";
 
@@ -193,7 +192,9 @@ function LinkPullRequestDialog({ open, threadRef, onOpenChange }: LinkPullReques
     setPending(false);
     if (result._tag === "Failure") {
       const error = squashAtomCommandFailure(result);
-      setSubmitError(thrownErrorMessage(error, m) ?? m(msg("Could not link the pull request.")));
+      setSubmitError(
+        thrownErrorMessage(error, messages) ?? messages(msg("Could not link the pull request.")),
+      );
       return;
     }
     onOpenChange(false);

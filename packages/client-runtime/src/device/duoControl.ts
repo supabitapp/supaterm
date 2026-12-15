@@ -1,6 +1,6 @@
 // oxlint-disable effecttsgo/global-timers -- The stream owns this browser control queue and its timeout.
 import type { DeviceScreenSize } from "./stream.ts";
-import { mFallback, msg } from "gt-i18n";
+import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 export type DuoPose = "closed" | "book" | "open" | "laptop" | "tent";
@@ -57,7 +57,7 @@ export function createDuoControl(options: {
   timeoutMs?: number;
   resolve?: M;
 }) {
-  const resolve = options.resolve ?? mFallback;
+  const resolve = options.resolve ?? mSource;
   let nextId = 1;
   let active: { requestId: number; command: DuoCommand } | null = null;
   let queued: DuoCommand | null = null;

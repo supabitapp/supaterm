@@ -75,8 +75,7 @@ import type { QueuedAttachmentContextBinding } from "./composerContextUndo";
 import { matchRestorableQueuedAttachment } from "./queuedMessageEdit";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { environmentThreadDetails } from "~/state/threads";
-import { msg } from "gt-react";
-import { m } from "~/i18n/messages";
+import { msg, useMessages } from "gt-react";
 
 const isUnreachable = Schema.is(
   Schema.Union([ConnectionTransientError, ConnectionBlockedError, EnvironmentRpcUnavailableError]),
@@ -117,6 +116,7 @@ export function useComposerContextImport(input: {
   readonly removedQueuedAttachments?: ReadonlyArray<QueuedAttachmentContextBinding> | undefined;
   readonly onRestoreQueuedAttachment?: ((attachment: ChatAttachment) => void) | undefined;
 }) {
+  const m = useStableCallback(useMessages());
   const {
     environmentId,
     linkedEnvironments,

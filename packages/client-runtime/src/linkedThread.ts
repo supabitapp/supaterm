@@ -29,7 +29,7 @@ import {
   prependThreadHistory,
   type ThreadStreamState,
 } from "./state/threadStream.ts";
-import { mFallback, msg } from "gt-i18n";
+import { msg, mSource } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 /** A thread on a linked environment, read through the environment that holds the link. */
@@ -157,7 +157,7 @@ export interface LinkedThreadFailure {
 export function linkedThreadFailure(
   error: unknown,
   names: { readonly via: string; readonly label: string },
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): LinkedThreadFailure {
   const via = names.via;
   const serverMessage = hasStringField(error, "message") ? error.message : "";

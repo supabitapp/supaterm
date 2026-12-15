@@ -54,8 +54,8 @@ import { isModelPickerOpen, subscribeToModelPickerVisibility } from "../modelPic
 import { shortcutModifierStore } from "../shortcutModifierState";
 import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../terminalUiStateStore";
 import { isRightPanelOpen, selectActiveRightPanel, useRightPanelStore } from "../rightPanelStore";
-import { msg } from "gt-react";
-import { m, type MessageResolver } from "../i18n/messages";
+import { msg, type M, mSource } from "gt-react";
+import { type MessageResolver } from "../i18n/messages";
 import {
   isRecentThreadSwitcherOpen,
   subscribeToRecentThreadSwitcherOpen,
@@ -952,10 +952,13 @@ export function filterSidebarV2VisibleThreads<
   );
 }
 
-export function buildBulkTitleRegenerationContextMenuItem(input: {
-  supportedCount: number;
-  actionableCount: number;
-}): ContextMenuItem<"regenerate-title"> | null {
+export function buildBulkTitleRegenerationContextMenuItem(
+  input: {
+    supportedCount: number;
+    actionableCount: number;
+  },
+  m: M,
+): ContextMenuItem<"regenerate-title"> | null {
   if (input.supportedCount === 0) return null;
   if (input.actionableCount === 0) {
     return {
@@ -970,9 +973,12 @@ export function buildBulkTitleRegenerationContextMenuItem(input: {
   };
 }
 
-export function buildBulkUnpinContextMenuItem(input: {
-  pinnedCount: number;
-}): ContextMenuItem<"unpin"> | null {
+export function buildBulkUnpinContextMenuItem(
+  input: {
+    pinnedCount: number;
+  },
+  m: M,
+): ContextMenuItem<"unpin"> | null {
   if (input.pinnedCount === 0) return null;
   return { id: "unpin", label: m(msg`Unpin (${{ count: input.pinnedCount }})`) };
 }
@@ -1301,7 +1307,7 @@ export function resolveSidebarRowStatus(
 /** What the window title says the open thread is doing, in the words its announcer uses. */
 export function resolveWindowTitleThreadStatus(
   thread: Parameters<typeof resolveThreadRowStatus>[0],
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string | null {
   switch (resolveSidebarThreadStatus(thread)) {
     case "approval":

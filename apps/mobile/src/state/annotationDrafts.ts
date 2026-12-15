@@ -1,8 +1,7 @@
 import { PROVIDER_SEND_TURN_MAX_INPUT_CHARS, type AssistantCitation } from "@supaterm/contracts";
 import { serializeAssistantCitation } from "@supaterm/shared/assistantCitations";
-import { msg } from "gt-react-native";
+import { msg, mSource, type M } from "gt-react-native";
 
-import { m } from "../i18n/messages";
 import { currentComposerDraftKey } from "./queued-run-edit";
 import {
   captureComposerDraftInsertion,
@@ -23,7 +22,7 @@ export interface AnnotationRejection {
  * A quote's link percent-encodes its text, up to nine characters for one, so a draft can outgrow
  * the limit the editor holds typing to.
  */
-function draftLengthRejection(length: number): AnnotationRejection | null {
+function draftLengthRejection(length: number, m: M): AnnotationRejection | null {
   return length <= PROVIDER_SEND_TURN_MAX_INPUT_CHARS
     ? null
     : {
@@ -40,6 +39,7 @@ function draftLengthRejection(length: number): AnnotationRejection | null {
 export function addDraftQuote(
   draftKey: string,
   citation: AssistantCitation,
+  m: M = mSource,
 ): AnnotationRejection | null {
   const key = currentComposerDraftKey(draftKey);
   const text = serializeAssistantCitation(citation);
@@ -47,6 +47,7 @@ export function addDraftQuote(
   // The quote replaces the composer's selection and can gain a space on each side.
   const rejection = draftLengthRejection(
     target.text.length - (target.end - target.start) + text.length + 2,
+    m,
   );
   if (rejection !== null) return rejection;
   insertComposerDraftContext(key, { text, context: { version: 1, records: [] } }, target);
@@ -57,6 +58,7 @@ export function replaceDraftQuote(
   draftKey: string,
   token: { readonly source: string; readonly start: number; readonly end: number },
   citation: AssistantCitation,
+  m: M = mSource,
 ): AnnotationRejection | null {
   const key = currentComposerDraftKey(draftKey);
   const draft = getComposerDraftSnapshot(key).text;
@@ -74,7 +76,7 @@ export function replaceDraftQuote(
   }
   const text = serializeAssistantCitation(citation);
   const next = draft.slice(0, start) + text + draft.slice(start + token.source.length);
-  const rejection = draftLengthRejection(next.length);
+  const rejection = draftLengthRejection(next.length, m);
   if (rejection !== null) return rejection;
   setComposerDraftText(key, next);
   const caret = start + text.length;

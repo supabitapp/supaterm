@@ -7,7 +7,7 @@ import {
 } from "@supaterm/contracts/settings";
 
 import type { EnvironmentThreadShell, PendingSubagentRequest } from "./models.ts";
-import { mFallback, mSource, msg, plural, select, part } from "gt-i18n";
+import { mSource, msg, plural, select, part } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 interface SnoozeRunLike {
@@ -338,7 +338,7 @@ export function resolveSnoozePresets(
   // minute tie, and the stable sort keeps whichever comes first in settings.
   const wakeMinute = (preset: SnoozePreset) => Math.floor(Date.parse(preset.snoozedUntil) / 60_000);
   const seen = new Set<number>();
-  const resolve = options.resolve ?? mFallback;
+  const resolve = options.resolve ?? mSource;
   return (
     (options.presets ?? DEFAULT_SNOOZE_PRESETS)
       .flatMap((setting) => resolveSnoozePreset(setting, now, options.formatTime, resolve) ?? [])

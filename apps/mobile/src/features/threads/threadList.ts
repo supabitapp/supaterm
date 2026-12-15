@@ -60,9 +60,9 @@ import {
 import type { SidebarThreadGrouping } from "@supaterm/contracts";
 import { isListedThreadLineage, type EnvironmentId, type ProjectId } from "@supaterm/contracts";
 import type { MenuAction } from "@react-native-menu/menu";
-import { msg, plural, part as gtPart } from "gt-react-native";
+import { msg, plural, part as gtPart, mSource, type M } from "gt-react-native";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 
 import type { ThreadListProvider } from "../../state/thread-list-environments";
 
@@ -128,12 +128,15 @@ function presetOptions(presets: ReadonlyArray<SnoozePresetSetting> | undefined) 
   return presets ? { presets } : {};
 }
 
-export function resolveThreadListSnoozeMenuSelection(input: {
-  readonly event: string;
-  readonly displayedPresets: ReadonlyArray<SnoozePreset>;
-  readonly now: Date;
-  readonly presets: ReadonlyArray<SnoozePresetSetting> | undefined;
-}):
+export function resolveThreadListSnoozeMenuSelection(
+  input: {
+    readonly event: string;
+    readonly displayedPresets: ReadonlyArray<SnoozePreset>;
+    readonly now: Date;
+    readonly presets: ReadonlyArray<SnoozePresetSetting> | undefined;
+  },
+  m: M = mSource,
+):
   | { readonly _tag: "selected"; readonly preset: SnoozePreset }
   | { readonly _tag: "expired" }
   | { readonly _tag: "not-snooze" } {
@@ -214,7 +217,7 @@ export function layoutThreadListRowMenuActions(
     readonly trailing?: readonly MenuAction[];
     readonly destructive?: readonly MenuAction[];
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): MenuAction[] {
   const moreSubactions: MenuAction[] = [
     ...(input.secondary ?? []),
@@ -320,7 +323,7 @@ export function resolveThreadListWokeAt(
 
 export function threadListShowMoreAccessibilityLabel(
   hiddenCount: number,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   return resolve(
     msg`${plural(
@@ -346,7 +349,7 @@ export function threadListRowAccessibilityLabel(
     readonly hasQueuedMessages: boolean;
     readonly regeneratingTitle: boolean;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   // Mirrors the row's meta line: a card shows Woke, else its status, else the time.
   const meta =
@@ -733,7 +736,7 @@ export function buildThreadListRowItems(
   input: ThreadListShelfListInput | (ThreadListListOptions & { readonly kind: "search" }),
 ): ThreadListRowItem[] {
   const queuedThreadKeys = input.queuedThreadKeys?.size ? input.queuedThreadKeys : undefined;
-  const resolve = input.resolve ?? m;
+  const resolve = input.resolve ?? mSource;
   const sharedWakeGroups = new Set(
     input.kind === "shelves"
       ? input.groupHeadings.flatMap(({ heading }) =>
@@ -828,7 +831,7 @@ function buildShelfListItems(
             ? snoozeWakeLabel(
                 heading.sharedWakeAt,
                 { now: input.snoozeLabelNow },
-                input.resolve ?? m,
+                input.resolve ?? mSource,
               )
             : undefined,
       });
@@ -993,6 +996,7 @@ interface ThreadListItemsInput {
       outbox. Such a thread has work the user is waiting on, so it stays in
       the active block even when the server has done it. */
   readonly queuedThreadKeys?: ReadonlySet<string>;
+  readonly resolve?: MessageResolver;
 }
 
 function resolveThreadListShelf(
@@ -1164,7 +1168,7 @@ function buildThreadListShelfLayout(
               threads: [...active, ...working],
               projects: input.groupingProjects ?? [],
             },
-            m,
+            input.resolve ?? mSource,
           ),
           new Set(input.collapsedGroups),
           isSelected,

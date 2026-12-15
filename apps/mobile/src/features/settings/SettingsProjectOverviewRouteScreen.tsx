@@ -51,7 +51,6 @@ import { workspaceHasColumns } from "../layout/workspace/workspace-selection-sto
 import { DEFAULT_SETTINGS_PAGE } from "../layout/workspace/workspace-tab-navigation";
 import { readUnloadedThreadCount } from "../../state/olderDoneShelf";
 import { T, useGT, useMessages, plural, part } from "gt-react-native";
-import { m } from "../../i18n/messages";
 
 export function SettingsProjectOverviewRouteScreen() {
   const gt = useGT();
@@ -254,7 +253,7 @@ function ProjectOverviewContent(props: {
             appAtomRegistry.get(environmentShell.stateValueAtom(environmentId)),
           ),
       },
-      m,
+      messages,
     );
     Dialog.confirm({
       title: plan.targetKind === "checkout" ? gt`Remove checkout` : gt`Remove project`,

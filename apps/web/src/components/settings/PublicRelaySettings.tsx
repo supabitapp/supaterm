@@ -13,10 +13,13 @@ import { serverEnvironment } from "~/state/server";
 import { SettingsSwitch } from "./SettingsSwitch";
 import { SettingsRow } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
-import { msg, useGT, useMessages } from "gt-react";
-import { m, type MessageResolver } from "~/i18n/messages";
+import { mSource, msg, useGT, useMessages } from "gt-react";
+import type { MessageResolver } from "~/i18n/messages";
 
-function statusDescription(status: RelayHostStatus, resolve: MessageResolver = m): string | null {
+function statusDescription(
+  status: RelayHostStatus,
+  resolve: MessageResolver = mSource,
+): string | null {
   switch (status.state) {
     case "off":
       return null;

@@ -27,8 +27,7 @@ import { Dialog, DialogPopup, DialogTitle } from "../ui/dialog";
 import { MenuItem } from "../ui/menu";
 import { toastManager } from "../ui/toast";
 import { PullRequestGlyph } from "./pullRequestIcons";
-import { msg, T, useGT, plural, select, part, Select } from "gt-react";
-import { m } from "~/i18n/messages";
+import { msg, T, useGT, plural, select, part, Select, useMessages } from "gt-react";
 import { changeRequestTermKind } from "./changeRequestTerm";
 
 interface PullRequestThreadLinksProps {
@@ -55,6 +54,7 @@ function EnabledPullRequestThreadLinks({
   onPickerOpenChange,
 }: PullRequestThreadLinksProps) {
   const gt = useGT();
+  const m = useMessages();
   const parsedUrl = sourceControlClients.parseChangeRequestUrl(url);
   const parsed = parsedUrl?.link ?? null;
   const term = changeRequestTermKind(

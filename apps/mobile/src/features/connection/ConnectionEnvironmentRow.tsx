@@ -27,8 +27,7 @@ import { ConnectionDiagnosisDetails } from "./ConnectionDiagnosisDetails";
 import { ConnectionFormField } from "./ConnectionFormField";
 import { ConnectionStatusDot } from "./ConnectionStatusDot";
 import { DisclosureChevron } from "../../components/ui/DisclosureChevron";
-import { T, useGT } from "gt-react-native";
-import { m as resolveMessage } from "../../i18n/messages";
+import { T, useGT, useMessages } from "gt-react-native";
 import { useEnvironmentConnection, useEnvironmentRename } from "./useEnvironmentConnection";
 
 export function ConnectionEnvironmentRow(props: {
@@ -48,6 +47,7 @@ export function ConnectionEnvironmentRow(props: {
   ) => Promise<AtomCommandResult<unknown, unknown>>;
 }) {
   const gt = useGT();
+  const m = useMessages();
   // Follows the live address until edited, so a route reorder is not saved back over here.
   const [urlDraft, setUrlDraft] = useState<string | null>(null);
   const editedUrl = props.draftUrl ?? urlDraft;
@@ -106,7 +106,7 @@ export function ConnectionEnvironmentRow(props: {
     Dialog.alert(
       gt`Could not update environment`,
       error instanceof Error
-        ? (errorDisplayMessage(error, resolveMessage) ?? error.message)
+        ? (errorDisplayMessage(error, m) ?? error.message)
         : gt`The environment could not be updated.`,
     );
   };

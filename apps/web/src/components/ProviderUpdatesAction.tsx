@@ -21,11 +21,11 @@ import { Button } from "./ui/button";
 import { stackedThreadToast, toastManager } from "./ui/toast";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 import { T, useGT, useMessages } from "gt-react";
-import { m } from "~/i18n/messages";
 
 // `refreshModels` always drops the server's hour-long latest-version cache. `modelCatalogOnly`
 // drops it only when the model manifest changed.
 export function useCheckProviderUpdates() {
+  const m = useMessages();
   const gt = useGT();
   const { environments } = useEnvironments();
   const manageableIds = useEnvironmentsWithScope(environments, AuthProvidersManageScope);
@@ -72,7 +72,7 @@ export function useCheckProviderUpdates() {
 }
 
 export function useProviderUpdates() {
-  const messages = useMessages();
+  const m = useMessages();
   const { environments } = useEnvironments();
   const manageableIds = useEnvironmentsWithScope(environments, AuthProvidersManageScope);
   const providersByEnvironment = useEnvironmentProviders();
@@ -110,7 +110,7 @@ export function useProviderUpdates() {
         })),
       ),
     );
-    const view = quiet ? null : getProviderUpdateRunToastView(runs, messages);
+    const view = quiet ? null : getProviderUpdateRunToastView(runs, m);
     if (view) {
       toastManager.add(stackedThreadToast(view));
     }

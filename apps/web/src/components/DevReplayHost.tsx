@@ -15,7 +15,7 @@ import { buildThreadRouteParams, resolveThreadRouteTarget } from "../threadRoute
 import { Button } from "./ui/button";
 import { Dialog, DialogHeader, DialogPanel, DialogPopup, DialogTitle } from "./ui/dialog";
 import { toastManager } from "./ui/toast";
-import { T, useGT, Var } from "gt-react";
+import { T, useGT, Var, useMessages } from "gt-react";
 
 // Dev servers register this free ACP agent; see ProviderInstanceRegistryHydration.ts.
 const DEV_REPLAY_INSTANCE_ID = ProviderInstanceId.make("devReplay");
@@ -25,6 +25,7 @@ const DEV_REPLAY_INSTANCE_ID = ProviderInstanceId.make("devReplay");
  * opens a picker, and `window.supatermDev.replay(scenario)` does the same from the console.
  */
 export function DevReplayHost() {
+  const m = useMessages();
   const gt = useGT();
   const [open, setOpen] = useState(false);
   const navigate = useNavigate();

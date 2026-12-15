@@ -18,8 +18,8 @@ import { isHeicImageFile } from "../../lib/imageCompression";
 import { isVideoAttachment, videoMimeType } from "../../types";
 import { imageMimeType, isSvgAttachment } from "@supaterm/shared/image";
 import { isWorkspaceImagePreviewPath } from "@supaterm/shared/mediaPreview";
-import { msg } from "gt-react";
-import { m, type MessageResolver } from "~/i18n/messages";
+import { msg, mSource } from "gt-react";
+import type { MessageResolver } from "~/i18n/messages";
 
 type ComposerAttachmentFileKind = "image" | "file" | "unsupported-image";
 
@@ -252,7 +252,7 @@ export function fileAttachmentCapabilityBlockReason(
     >;
     readonly environmentId: EnvironmentId;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string | null {
   if (input.files.length === 0) {
     return null;
@@ -270,7 +270,7 @@ export function fileAttachmentCapabilityBlockReason(
     (file) => !fileFitsUploadLimit(file, maxFileAttachmentBytes, input.environmentId),
   );
   if (oversizedFile) {
-    return fileAttachmentTooLargeMessage(oversizedFile.name, maxFileAttachmentBytes, m);
+    return fileAttachmentTooLargeMessage(oversizedFile.name, maxFileAttachmentBytes, resolve);
   }
   return null;
 }

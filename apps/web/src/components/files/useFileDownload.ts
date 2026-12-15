@@ -2,10 +2,10 @@ import { useAtomValue } from "@effect/atom-react";
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import { squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
 import { AuthFilesystemReadScope, type EnvironmentId } from "@supaterm/contracts";
-import { useGT } from "gt-react";
+import { useMessages, useGT } from "gt-react";
 
 import { resolveAssetUrl } from "~/assets/assetUrls";
-import { m } from "~/i18n/messages";
+
 import { assetEnvironment } from "~/state/assets";
 import { serverEnvironment } from "~/state/server";
 import { readPreparedConnection, useEnvironmentScope } from "~/state/session";
@@ -15,6 +15,7 @@ import { downloadMedia } from "../media/mediaContent";
 import { toastManager } from "../ui/toast";
 
 export function useFileDownload(environmentId: EnvironmentId | null) {
+  const m = useMessages();
   const gt = useGT();
   const canReadFiles = useEnvironmentScope(environmentId, AuthFilesystemReadScope);
   const serverDownloads = useAtomValue(

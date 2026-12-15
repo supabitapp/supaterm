@@ -16,7 +16,7 @@ import {
   type ThreadStructureRuntime,
   threadRuntimeIsUnsettled,
 } from "./models.ts";
-import { mFallback, msg } from "gt-i18n";
+import { msg, mSource } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 type Projection = ThreadStructure;
@@ -100,7 +100,7 @@ export function sideChatBringBackBlockedReason(
     readonly parentRuntime: ThreadStructureRuntime | null | undefined;
     readonly mergeRun: Run | null;
   },
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ) {
   if (!input.canOperate) return resolve(msg("This connection cannot change threads."));
   // A pending merge-back would fail the main thread's queued message, so the server refuses it.
@@ -225,7 +225,7 @@ export function deriveThreadQueueWorkflowState(
     /** The server advertises `deferredSteering`; older servers reject a steer during setup. */
     readonly deferredSteering?: boolean;
   },
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): ThreadQueueWorkflowState {
   const activeRun = resolveActiveThreadRun(projection);
   const session = resolveThreadProviderSession(projection);
@@ -284,7 +284,7 @@ export function deriveThreadQueueWorkflowState(
 export function queuedRunMoves(
   queued: ReadonlyArray<{ readonly run: Pick<Run, "id"> }>,
   index: number,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ) {
   if (queued.length < 2 || !queued[index]) return [];
   return [

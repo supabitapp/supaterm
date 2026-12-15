@@ -126,7 +126,6 @@ import {
   resolveRemoteOperateAccess,
 } from "./ProviderSettingsPanel.logic";
 import { T, useGT, plural, Var, useMessages } from "gt-react";
-import { m } from "~/i18n/messages";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 function modelListChanges(current: ReadonlyArray<string>, next: ReadonlyArray<string>) {
@@ -383,6 +382,7 @@ export function EnvironmentProviderSettings({
   readonly projectIds?: readonly ProjectId[];
   readonly readOnly?: boolean;
 }) {
+  const m = useMessages();
   const searchableSetting = useSearchableSetting();
   const gt = useGT();
   const registry = useContext(RegistryContext);

@@ -173,8 +173,8 @@ import {
   setProjectFileQueryData,
   useProjectFileQuery,
 } from "./projectFilesQueryState";
-import { T, useGT, msg, Var, useMessages, plural, part } from "gt-react";
-import { m, type MessageResolver } from "~/i18n/messages";
+import { mSource, T, useGT, msg, Var, useMessages, plural, part } from "gt-react";
+import { type MessageResolver } from "~/i18n/messages";
 
 const NO_FILE_REVISION_ATOM = Atom.make(null);
 
@@ -428,6 +428,7 @@ function WorkspacePdfSaveAction(props: {
   readonly name: string;
 }) {
   const view = useOwnerWindow();
+  const m = useMessages();
   const gt = useGT();
   const [saving, setSaving] = useState(false);
   const refreshAssetUrl = useAssetUrlRefresh(props.environmentId, props.resource);
@@ -1447,7 +1448,7 @@ function RenderedMarkdownSurface({
 function renderedToggleLabel(
   mode: "markdown" | "mermaid" | "html" | "table",
   rendered: boolean,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   if (mode === "mermaid")
     return rendered ? resolve(msg("Show Mermaid source")) : resolve(msg("Show rendered diagram"));
@@ -1561,7 +1562,7 @@ function FilePreviewPanelContent({
   const isHtml = relativePath !== null && !isPdf && isBrowserPreviewFile(relativePath);
   const isHostFile =
     attachment !== undefined || (relativePath !== null && isHostPath(relativePath));
-  const fileAccess = useFilesystemReadAccess(environmentId, m);
+  const fileAccess = useFilesystemReadAccess(environmentId, messages);
   const { canReadFiles } = fileAccess;
   const canWriteFiles = useEnvironmentScope(environmentId, AuthFilesystemWriteScope);
   const file = useProjectFileQuery(
@@ -1706,7 +1707,7 @@ function FilePreviewPanelContent({
       toastManager.add({
         type: "error",
         title: gt`Could not copy file`,
-        description: error.message,
+        description: thrownErrorMessage(error, messages) ?? error.message,
       }),
   });
   const isCopied = hasCopied && copiedPath === previewPath;
@@ -2319,6 +2320,7 @@ function LargeFileActions(props: {
   copyContents: RefObject<(() => Promise<string>) | null>;
 }) {
   const view = useOwnerWindow();
+  const m = useMessages();
   const gt = useGT();
   const [copiedPath, setCopiedPath] = useState<string | null>(null);
   const { copyToClipboard, isCopied: hasCopied } = useCopyToClipboard<string>({
@@ -2328,7 +2330,7 @@ function LargeFileActions(props: {
       toastManager.add({
         type: "error",
         title: gt`Could not copy file`,
-        description: error.message,
+        description: thrownErrorMessage(error, m) ?? error.message,
       }),
   });
   const isCopied = hasCopied && copiedPath === props.absolutePath;
@@ -2408,6 +2410,7 @@ export function WorkspaceLargeTextPreview(props: {
   wordWrap: boolean;
   onQuoteSelection?: (selection: ReadOnlySourceQuoteSelection) => void;
 }) {
+  const m = useMessages();
   const resource = largeFileResource(props.threadRef, props.absolutePath, props.draftCwd);
   const gt = useGT();
   const [revision, setRevision] = useState(0);

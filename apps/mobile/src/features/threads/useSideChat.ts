@@ -16,11 +16,10 @@ import {
   type ScopedThreadRef,
 } from "@supaterm/contracts";
 import { Atom } from "effect/reactivity";
-import { msg, useMessages } from "gt-react-native";
+import { getMessages, msg, useMessages } from "gt-react-native";
 import { useRef } from "react";
 
 import * as Dialog from "../../components/ui/Dialog";
-import { m } from "../../i18n/messages";
 import { makeQueuedMessageMetadata } from "../../lib/commandMetadata";
 import {
   describeUnavailableModelSelection,
@@ -97,6 +96,7 @@ export async function startSideChat(input: {
   readonly text: string;
   readonly content?: SideChatComposerContent;
 }): Promise<"opened" | "queued" | null> {
+  const m = await getMessages();
   const readThread = (ref: ScopedThreadRef) =>
     appAtomRegistry.get(environmentThreadShells.threadShellAtom(ref));
   const targetRef = scopeThreadRef(input.environmentId, input.targetThreadId);
@@ -116,6 +116,7 @@ export async function startSideChat(input: {
       serverConfig,
       modelSelection,
       parent.projectId,
+      m,
     );
     Dialog.alert(title, detail);
     return null;
@@ -156,9 +157,11 @@ export async function startSideChat(input: {
 
 /** The side chat's message is queued, but the side chat has not reached this device yet. */
 export function alertSideChatQueued() {
-  Dialog.alert(
-    m(msg("Side chat started")),
-    m(msg("It opens from its thread once it reaches this device.")),
+  void getMessages().then((m) =>
+    Dialog.alert(
+      m(msg("Side chat started")),
+      m(msg("It opens from its thread once it reaches this device.")),
+    ),
   );
 }
 

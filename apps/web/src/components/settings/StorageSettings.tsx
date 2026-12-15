@@ -50,8 +50,8 @@ import {
 } from "./useScopedSettings";
 import { settingsScopeEnvironmentLabel } from "./settingsScopeAxis";
 import { commitNumberFieldOnEnter } from "./commitNumberFieldOnEnter";
-import { msg, T, useGT, useMessages, plural, part } from "gt-react";
-import { m, type MessageResolver } from "../../i18n/messages";
+import { msg, T, useGT, useMessages, plural, part, mSource } from "gt-react";
+import { type MessageResolver } from "../../i18n/messages";
 
 export function WorktreesDirectoryRow() {
   const searchableSetting = useSearchableSetting();
@@ -310,7 +310,7 @@ const KEEP_WHEN_LABELS = {
 function lastRunSummary(
   entries: readonly { readonly label: string; readonly counts: string }[],
   machineCount: number,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ) {
   const first = entries[0];
   if (!first) return "";

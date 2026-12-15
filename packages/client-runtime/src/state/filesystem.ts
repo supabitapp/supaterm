@@ -30,7 +30,7 @@ import {
   createEnvironmentRpcCommand,
   createEnvironmentRpcQueryAtomFamily,
 } from "./runtime.ts";
-import { mFallback, msg } from "gt-i18n";
+import { msg, mSource } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 const BROWSE_IDLE_TTL_MS = 5_000;
@@ -45,7 +45,7 @@ export function resolveFilesystemReadAccess(
     readonly session: SessionGrantInput | null;
     readonly sessionError: string | null;
   },
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ) {
   if (input.sessionError !== null) {
     return { canReadFiles: false, isPending: false, error: input.sessionError };

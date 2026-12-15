@@ -11,8 +11,9 @@ import { announce, cancelAnnouncement } from "../lib/announce";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { primaryServerKeybindingsAtom } from "../state/server";
 import * as ThreadUndo from "@supaterm/client-runtime/state/thread-undo";
-import { m, type MessageResolver } from "../i18n/messages";
-import { msg, part, plural, type Msg } from "gt-react";
+import { type MessageResolver } from "../i18n/messages";
+import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
+import { msg, part, plural, type Msg, getMessages, mSource } from "gt-react";
 
 type UndoOptions = {
   action: "Done" | "Snoozed" | "Unpinned" | "Archived" | "Discarded";
@@ -56,14 +57,17 @@ const UNDONE = {
     msg`Undid discard of ${plural({ count }, { one: part`${{ count }} draft`, other: part`${{ count }} drafts` })}`,
 } satisfies Record<UndoOptions["action"], (values: { count: number }) => string | Msg>;
 
-export function threadUndoNoticeSummary(notice: Pick<UndoNotice, "action" | "count">): string {
+export function threadUndoNoticeSummary(
+  notice: Pick<UndoNotice, "action" | "count">,
+  m: MessageResolver = mSource,
+): string {
   return m(SUMMARY[notice.action]({ count: notice.count }));
 }
 
 /** Components pass `useMessages()` so the label follows a language switch. */
 export function threadUndoLabel(
   keybindings: Parameters<typeof shortcutLabelForCommand>[0],
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ) {
   const shortcut = shortcutLabelForCommand(keybindings, "thread.undo");
   return shortcut ? resolve(msg`${{ shortcut }} to undo`) : resolve(msg("Undo"));
@@ -76,15 +80,19 @@ let announcedSummary: string | null = null;
 // separately from the alert that shows it.
 function setNotice(notice: UndoNotice | null) {
   useThreadUndoNotice.setState({ notice });
-  const summary = notice ? threadUndoNoticeSummary(notice) : null;
-  if (summary === announcedSummary) return;
-  announcedSummary = summary;
-  if (summary) {
-    const label = threadUndoLabel(appAtomRegistry.get(primaryServerKeybindingsAtom));
-    announce(m(msg`${{ summary }}, ${{ label }}`), "thread-undo-notice");
-  } else {
+  if (!notice) {
+    announcedSummary = null;
     cancelAnnouncement("thread-undo-notice");
+    return;
   }
+  void getMessages().then((m) => {
+    if (useThreadUndoNotice.getState().notice !== notice) return;
+    const summary = threadUndoNoticeSummary(notice, m);
+    if (summary === announcedSummary) return;
+    announcedSummary = summary;
+    const label = threadUndoLabel(appAtomRegistry.get(primaryServerKeybindingsAtom), m);
+    announce(m(msg`${{ summary }}, ${{ label }}`), "thread-undo-notice");
+  });
 }
 
 let liveUndos: UndoOptions[] = [];
@@ -121,12 +129,13 @@ function refreshNotice() {
       let undone = 0;
       await Promise.all(
         current.map(async ({ undo, failureTitle }) => {
-          const reportFailure = (error: unknown) => {
+          const reportFailure = async (error: unknown) => {
+            const m = await getMessages();
             toastManager.add(
               stackedThreadToast({
                 type: "error",
-                title: failureTitle,
-                description: error instanceof Error ? error.message : m(msg("An error occurred.")),
+                title: m(failureTitle),
+                description: thrownErrorMessage(error, m) ?? m(msg("An error occurred.")),
               }),
             );
           };
@@ -134,16 +143,16 @@ function refreshNotice() {
             const result = await undo();
             if (result?._tag === "Success") undone++;
             else if (result !== undefined && !isAtomCommandInterrupted(result)) {
-              reportFailure(squashAtomCommandFailure(result));
+              await reportFailure(squashAtomCommandFailure(result));
             }
           } catch (error) {
-            reportFailure(error);
+            await reportFailure(error);
           }
         }),
       );
       // Failures already raise a toast, so only what was actually restored is spoken.
       if (undone > 0) {
-        announce(m(UNDONE[latest.action]({ count: undone })));
+        announce((await getMessages())(UNDONE[latest.action]({ count: undone })));
       }
     },
   });

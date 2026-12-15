@@ -109,9 +109,9 @@ import {
   mcpAppFromToolItem,
 } from "@supaterm/shared/toolOutput";
 import * as DateTime from "effect/DateTime";
-import { msg, plural, part, type Msg } from "gt-react-native";
+import { msg, plural, part, type Msg, mSource } from "gt-react-native";
 import { runStopReasonLabel } from "@supaterm/client-runtime/contract-labels";
-import { m, type MessageResolver } from "../i18n/messages";
+import type { MessageResolver } from "../i18n/messages";
 
 export type PendingApproval = ThreadPendingApproval;
 export type PendingUserInput = ThreadPendingUserInput;
@@ -332,7 +332,7 @@ function compactWorkEntryText(value: string): string {
 export function workEntryRowLabel(
   entry: WorkLogPresentationEntry,
   expanded = false,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   return workEntryRowDisplay(entry, expanded, resolve).text;
 }
@@ -341,7 +341,7 @@ export function workEntryRowLabel(
 export function workEntryRowDisplay(
   entry: WorkLogPresentationEntry,
   expanded = false,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): { readonly text: string; readonly path?: true } {
   if (entry.itemType === "fork") return { text: entry.label };
   if (entry.questionAnswer) {
@@ -933,7 +933,7 @@ function toWorkLogEntry(
 export function formatItemFullDetail(
   row: OrchestrationV2ProjectedTurnItem,
   item: OrchestrationV2TurnItem,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   if (item.type === "user_input_request" && item.questionAnswer) {
     return getQuestionAnswerHistory(item.questionAnswer, item.questions, resolve)
@@ -958,7 +958,7 @@ export function formatItemFullDetail(
 export function formatItemCopyText(
   row: OrchestrationV2ProjectedTurnItem,
   item: OrchestrationV2TurnItem,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
   options?: { readonly isRead?: boolean },
 ): string {
   if (item.type === "proposed_plan") {
@@ -998,7 +998,7 @@ export async function resolveWorkRowCopyText(input: {
   readonly signal?: AbortSignal;
   readonly timeoutMs?: number;
 }): Promise<string | null> {
-  const resolve = input.resolve ?? m;
+  const resolve = input.resolve ?? mSource;
   if (input.fetchedItem !== null) {
     return formatItemCopyText(input.row.projectedItem, input.fetchedItem, resolve, {
       isRead: input.isRead,
@@ -1079,7 +1079,7 @@ export function createWorkRowCopyCoordinator(
     activeController?.abort();
     activeController = null;
 
-    const resolve = input.resolve ?? m;
+    const resolve = input.resolve ?? mSource;
     if (input.fetchedItem !== null) {
       input.onCopy(
         input.row.id,
@@ -1192,13 +1192,13 @@ function toFeedActivity(
 function singleToolCallLabel(
   activity: ThreadFeedActivity,
   expanded: boolean,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   if (activity.workEntry.itemType === "reasoning")
     return expanded
       ? resolve(msg("Thought"))
       : compactWorkEntryText(activity.workEntry.detail ?? "") || resolve(msg("Thought"));
-  const presentation = resolveWorkEntryToolPresentation(activity.workEntry, "completed", m);
+  const presentation = resolveWorkEntryToolPresentation(activity.workEntry, "completed", resolve);
   if (presentation) return presentation.displayName;
   const command = activity.workEntry.command?.trim();
   return command ? truncate(command, WORK_LOG_LABEL_MAX_LENGTH) : activity.summary;
@@ -2244,7 +2244,7 @@ export function deriveThreadFeedPresentation(
   runlessWorkActive = false,
   cache?: ThreadFeedCache,
   display: ThreadFeedDisplay = DEFAULT_THREAD_FEED_DISPLAY,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
   locale?: string,
 ): ThreadFeedEntry[] {
   const previous = cache?.presentation ?? null;
@@ -2978,7 +2978,7 @@ function appendToolGroupRows(
   const singleActivity = activities.length === 1 ? latestActivity : null;
   const groupSummary = summarizeToolGroup(
     activities.map((activity) => activity.workEntry),
-    m,
+    resolve,
     locale,
   );
   const latestThought =
@@ -3038,7 +3038,7 @@ function appendToolGroupRows(
     activities.findLast((activity) => activity.workEntry.toolIcon !== undefined)?.workEntry
       .toolIcon;
   const summaryToolIcon = live
-    ? resolveWorkEntryToolPresentation(latestActivity.workEntry, undefined, m)?.icon
+    ? resolveWorkEntryToolPresentation(latestActivity.workEntry, undefined, resolve)?.icon
     : undefined;
   result.push({
     type: "work-toggle",
@@ -3103,7 +3103,7 @@ function liveToolActivitySummary(
       toolLifecycleStatus: status,
     },
     undefined,
-    m,
+    resolve,
   );
   if (presentation) return presentation.displayName;
   const command = activity.workEntry.command?.trim();
@@ -3209,7 +3209,7 @@ export function buildThreadFeed(
   },
 ): ReadonlyArray<ThreadFeedEntry> {
   const anchoredMessages = options?.anchoredMessages ?? [];
-  const resolve = options?.resolve ?? m;
+  const resolve = options?.resolve ?? mSource;
   const locale = options?.locale;
   const attemptByRootNodeId = new Map(
     (options?.attempts ?? []).map((attempt) => [attempt.rootNodeId, attempt] as const),

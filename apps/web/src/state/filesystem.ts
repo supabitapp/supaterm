@@ -8,15 +8,17 @@ import { connectionAtomRuntime } from "../connection/runtime";
 import { useEnvironmentPresentation } from "./presentation";
 import { useEnvironmentQuery } from "./query";
 import { environmentSession } from "./session";
-import { m } from "../i18n/messages";
 import { type MessageResolver } from "../i18n/messages";
+import { useMessages } from "gt-react";
 
 export const filesystemEnvironment = createFilesystemEnvironmentAtoms(connectionAtomRuntime);
 
 export function useFilesystemReadAccess(
   environmentId: EnvironmentId | null,
-  resolve: MessageResolver = m,
+  providedResolve?: MessageResolver,
 ) {
+  const currentMessages = useMessages();
+  const resolve = providedResolve ?? currentMessages;
   const session = useEnvironmentQuery(
     environmentId === null ? null : environmentSession.sessionStateAtom(environmentId),
     resolve,

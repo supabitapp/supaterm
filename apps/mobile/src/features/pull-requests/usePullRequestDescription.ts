@@ -14,7 +14,7 @@ import * as Dialog from "../../components/ui/Dialog";
 import { composerPullRequests } from "../../state/pull-requests";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { pullRequestTarget, type PullRequestParams } from "./usePullRequestDiff";
-import { useGT } from "gt-react-native";
+import { useGT, useMessages } from "gt-react-native";
 
 /** The description with checkbox ticks shown before the host confirms them. */
 export function usePullRequestDescription(
@@ -22,6 +22,7 @@ export function usePullRequestDescription(
   pr: PullRequestDetail | null,
   canEdit: boolean,
 ) {
+  const m = useMessages();
   const target = pullRequestTarget(params);
   const gt = useGT();
   const update = useAtomCommand(composerPullRequests.update, { reportFailure: false });

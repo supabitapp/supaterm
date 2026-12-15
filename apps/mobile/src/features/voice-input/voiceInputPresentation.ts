@@ -1,7 +1,7 @@
 import type { VoiceInputState } from "@supaterm/client-runtime/voice-input";
-import { msg } from "gt-react-native";
+import { msg, mSource } from "gt-react-native";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 
 export type VoiceComposerPresentation = {
   readonly leadingAction: "cancel" | "stop" | null;
@@ -14,7 +14,7 @@ export type VoiceComposerPresentation = {
 export function resolveVoiceComposerPresentation(
   state: VoiceInputState,
   elapsedSeconds: number,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): VoiceComposerPresentation {
   switch (state.phase) {
     case "idle":

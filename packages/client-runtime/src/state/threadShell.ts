@@ -37,7 +37,7 @@ import {
   threadKey,
   threadRefsEqual,
 } from "./entities.ts";
-import { mFallback, msg, select, part } from "gt-i18n";
+import { msg, select, part, mSource } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 const EMPTY_THREADS: ReadonlyArray<OrchestrationV2ThreadShell> = Object.freeze([]);
@@ -273,7 +273,7 @@ const sameRequests = (
 
 export function childThreadInputsTitle(
   children: ReadonlyArray<Pick<EnvironmentThreadShell, "hasPendingApprovals" | "lineage">>,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string {
   const approvals = children.filter((child) => child.hasPendingApprovals).length;
   const need = approvals === 0 ? "input" : approvals === children.length ? "approval" : "you";

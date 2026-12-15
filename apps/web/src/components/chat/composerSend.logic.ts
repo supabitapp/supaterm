@@ -2,8 +2,8 @@ import type { EnvironmentId, ThreadContextRecord } from "@supaterm/contracts";
 import { collectInlineContextIds } from "../../lib/composerContextReferences";
 import type { ReferenceContextRecord } from "../../lib/composerContextRecords";
 import type { ComposerThreadDraftState } from "../../composerDraftStore";
-import { msg } from "gt-react";
-import { m, type MessageResolver } from "~/i18n/messages";
+import { msg, mSource } from "gt-react";
+import type { MessageResolver } from "~/i18n/messages";
 
 /** Compare user content, including edited image bytes, without treating upload metadata as an edit. */
 export function composerDraftContentChanged(
@@ -71,7 +71,7 @@ export function environmentsReadingEveryThread(input: ThreadReaders): Environmen
 /** Why a send waits for the user to pick a machine when no machine was chosen automatically. */
 export function loadBalancingSendWarning(
   input: ThreadReaders & { readonly pending: boolean },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ) {
   if (input.pending) {
     return {
@@ -130,7 +130,7 @@ export function approvalRedirectNotice(
     readonly approvalResponding: boolean;
     readonly approvalArrived: boolean;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string | null {
   if (input.draftChanged) {
     return input.declined

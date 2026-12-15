@@ -13,8 +13,6 @@ import { useClosedViewStore } from "./closedViewStore";
 import { resolveStorage } from "./lib/storage";
 import { linkedThreadSurface, type LinkedThreadSurface } from "./linkedThreadSurface";
 import type { ChatFileAttachment, TerminalSplitLayout, ThreadTerminalGroup } from "./types";
-import { m } from "./i18n/messages";
-import { msg } from "gt-react";
 
 const RIGHT_PANEL_KINDS = [
   "diff",
@@ -187,7 +185,7 @@ interface RightPanelStoreState {
     ref: ScopedThreadRef,
     target: Pick<DeviceTabTarget, "hostId" | "deviceId">,
   ) => void;
-  renameDevice: (ref: ScopedThreadRef, surfaceId: string, title: string) => void;
+  renameDevice: (ref: ScopedThreadRef, surfaceId: string, title: string, fallback: string) => void;
   openLinkedThread: (
     ref: ScopedThreadRef,
     target: LinkedThreadTarget & { readonly autoConnect?: boolean },
@@ -837,7 +835,7 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
             );
           }),
         ),
-      renameDevice: (ref, surfaceId, title) =>
+      renameDevice: (ref, surfaceId, title, fallback) =>
         set((state) =>
           userAction(state, scopedThreadKey(ref), (current) => ({
             ...current,
@@ -845,10 +843,7 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
               surface.id === surfaceId && surface.kind === "device"
                 ? {
                     ...surface,
-                    title:
-                      title.trim() ||
-                      surface.target?.name ||
-                      m(msg({ context: "a simulator or emulator" })`Device`),
+                    title: title.trim() || surface.target?.name || fallback,
                   }
                 : surface,
             ),
@@ -1478,9 +1473,6 @@ useRightPanelStore.subscribe((next, previous) => {
     }
   }
 });
-
-const deviceSurfaceId = (target: Pick<DeviceTabTarget, "hostId" | "deviceId">) =>
-  `device:${encodeURIComponent(target.hostId)}:${encodeURIComponent(target.deviceId)}` as const;
 
 /** A device tab the user closed stays closed to agents until the user opens that device again. */
 export function selectDeviceDismissed(

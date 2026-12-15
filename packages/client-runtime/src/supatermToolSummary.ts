@@ -1,4 +1,4 @@
-import { mFallback, msg, plural, part } from "gt-i18n";
+import { mSource, msg, plural, part } from "gt-i18n";
 import type { M } from "gt-i18n";
 import type { SupatermMcpToolSummaryAction } from "@supaterm/shared/supatermMcpToolPresentation";
 
@@ -74,7 +74,7 @@ export function supatermToolResultIndicatesFailure(output: unknown): boolean {
 export function supatermToolOutcomeLabel(
   action: SupatermMcpToolSummaryAction,
   call: SupatermToolSummaryCall,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string | undefined {
   if (
     action !== "create-pr" &&
@@ -130,7 +130,7 @@ function pullRequestCount(
 export function summarizeSupatermToolCalls(
   action: SupatermMcpToolSummaryAction,
   calls: ReadonlyArray<SupatermToolSummaryCall>,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): { label: string; failedCount: number } {
   const results = calls.map((call) => {
     const result = readResult(call.output);

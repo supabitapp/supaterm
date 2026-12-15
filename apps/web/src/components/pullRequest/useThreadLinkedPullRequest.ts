@@ -11,14 +11,13 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useEffectEvent } from "react";
 import { selectActiveRightPanelSurface, useRightPanelStore } from "../../rightPanelStore";
 import { threadEnvironment } from "../../state/threads";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
 import { useLinkedThreadPullRequest } from "../ThreadStatusIndicators";
 import { stackedThreadToast, toastManager } from "../ui/toast";
-import { m } from "~/i18n/messages";
-import { msg } from "gt-react";
+import { msg, useMessages } from "gt-react";
 
 /** Relink replaced closed/merged requests to the newer open request on the same branch, moving its panel. */
 export function useThreadLinkedPullRequest(input: {
@@ -33,6 +32,8 @@ export function useThreadLinkedPullRequest(input: {
   readonly threadBranch: string | null;
   readonly gitStatus: Pick<VcsStatusResult, "refName" | "pr"> | null;
 }) {
+  const m = useMessages();
+  const readMessages = useEffectEvent(() => m);
   const { serverThreadRef, persisted, projectId, projectRepository, threadBranch, gitStatus } =
     input;
   const updateThreadMetadata = useOrchestrationCommand(threadEnvironment.updateMetadata, {
@@ -99,8 +100,9 @@ export function useThreadLinkedPullRequest(input: {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: m(msg("Unable to update the thread pull request")),
-          description: error instanceof Error ? error.message : m(msg("An error occurred.")),
+          title: readMessages()(msg("Unable to update the thread pull request")),
+          description:
+            error instanceof Error ? error.message : readMessages()(msg("An error occurred.")),
         }),
       );
     });

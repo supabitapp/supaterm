@@ -1,5 +1,5 @@
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
-import { m as resolveMessage } from "~/i18n/messages";
+
 import { useAtomValue } from "@effect/atom-react";
 import * as Option from "effect/Option";
 import { isLocalProviderAuthConnection } from "./CodexSetupSection.logic";
@@ -128,6 +128,7 @@ function ManagedCodexSetup({
   readonly onAutoStartConsumed: () => void;
   readonly allowExistingCli?: boolean;
 }) {
+  const resolveMessage = useMessages();
   const gt = useGT();
   const target = { environmentId, input: { instanceId } };
   const authQuery = useEnvironmentQuery(serverEnvironment.providerAuthState(target));

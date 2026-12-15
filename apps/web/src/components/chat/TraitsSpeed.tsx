@@ -4,12 +4,12 @@ import { ZapFilledIcon } from "@supaterm/icons";
 import { UltrafastIcon } from "../Icons";
 import { cn } from "~/lib/utils";
 import { ComposerControlIcon, type ComposerControlSize } from "./ComposerControl";
-import { msg, T } from "gt-react";
-import { m, type MessageResolver } from "~/i18n/messages";
+import { msg, T, mSource } from "gt-react";
+import { type MessageResolver } from "~/i18n/messages";
 
 export function getTraitsSpeedDisplay(
   descriptor: ProviderOptionDescriptor,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): { label: string; speedIcon: "fast" | "ultrafast" | null } | null {
   if (descriptor.id === "fastMode" && descriptor.type === "boolean") {
     return {

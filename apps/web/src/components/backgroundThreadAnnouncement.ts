@@ -9,8 +9,7 @@ import {
   runOutcomeText,
   THREAD_STATUS_TEXT,
 } from "@supaterm/client-runtime/state/thread-activity-announcement";
-import { msg } from "gt-react";
-import { m } from "../i18n/messages";
+import { msg, mSource } from "gt-react";
 import { type MessageResolver } from "../i18n/messages";
 
 export interface BackgroundThreadSnapshot {
@@ -87,7 +86,7 @@ export function nextBackgroundThreadAnnouncement(
   threads: ReadonlyArray<BackgroundThreadSnapshot>,
   /** Every thread a visible pane shows; each pane announces its own thread. */
   openThreadKeys: ReadonlySet<string>,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): { readonly memory: BackgroundThreadMemory; readonly announcement: string | null } {
   const memory = new Map<string, BackgroundThreadMemoryEntry>();
   const announcements: string[] = [];

@@ -46,13 +46,12 @@ import { useAppearancePreferences } from "../settings/appearance/AppearancePrefe
 import { mcpAppRelayDocument } from "./mcpAppRelayDocument";
 import { useOpenLinkedThread } from "./useOpenLinkedThread";
 import { MCP_APP_INLINE_MAX_HEIGHT, mcpAppInlineHeight } from "./mcpAppSizing";
-import { msg, T, useGT, Var } from "gt-react-native";
-import { m } from "../../i18n/messages";
+import { msg, T, useGT, Var, type M, useMessages } from "gt-react-native";
 
 const ROW_BOTTOM_MARGIN = 8;
 const PRODUCT_NAME = "Supaterm";
 
-const confirm = (title: string, message: string, action: string) =>
+const confirm = (title: string, message: string, action: string, m: M) =>
   new Promise<boolean>((resolve) => {
     Dialog.alert(
       title,
@@ -83,6 +82,7 @@ export function ThreadMcpApp(props: {
 
   readonly height?: number;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const [height, setHeight] = useState(MCP_APP_INLINE_MAX_HEIGHT);
   const [documentIdentity, setDocumentIdentity] = useState(() => ({
@@ -207,6 +207,7 @@ export function ThreadMcpApp(props: {
   const awaitingUser =
     conversation?.hasPendingApprovals === true || conversation?.hasPendingUserInput === true;
   const live = {
+    m,
     awaitingUser,
     theme,
     props,
@@ -297,18 +298,23 @@ export function ThreadMcpApp(props: {
       },
       confirmTool: ({ name, title, arguments: args }) => {
         requireCurrentDocument();
+        const { m } = latest.current;
         return confirm(
           m(msg`Allow ${{ server: app.server }} to run ${{ tool: title ?? name }}?`),
           JSON.stringify(args, null, 2),
           m(msg({ context: "verb, confirm button" })`Allow`),
+          m,
         );
       },
-      confirmDownload: (files) =>
-        confirm(
+      confirmDownload: (files) => {
+        const { m } = latest.current;
+        return confirm(
           m(msg`Save a file from ${{ server: app.server }}?`),
           files.map((file) => file.name).join(", "),
           m(msg({ context: "verb, confirm button" })`Save`),
-        ),
+          m,
+        );
+      },
       saveFile: async ({ name, mimeType, bytes }) => {
         requireCurrentDocument();
         const shared = await shareGeneratedAttachment({
@@ -330,11 +336,13 @@ export function ThreadMcpApp(props: {
       hostContext,
       ...requests,
       openLink: async (url) => {
+        const { m } = latest.current;
         if (
           !(await confirm(
             m(msg`Open a link from ${{ server: app.server }}?`),
             url,
             m(msg({ context: "verb, opens a link" })`Open`),
+            m,
           ))
         ) {
           throw new McpAppHostRefusal({ message: "Declined by the user." });
@@ -357,11 +365,13 @@ export function ThreadMcpApp(props: {
         }
       },
       sendMessage: async (text) => {
+        const { m } = latest.current;
         if (
           !(await confirm(
             m(msg`Send this message from ${{ server: app.server }}?`),
             text,
             m(msg({ context: "verb, sends the message" })`Send`),
+            m,
           ))
         ) {
           throw new McpAppHostRefusal({ message: "Declined by the user." });

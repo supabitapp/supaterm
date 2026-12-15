@@ -253,6 +253,7 @@ function SimlockTokenField(props: {
   onChange: (token: SimlockTokenEntry) => void;
   onValidityChange: (valid: boolean) => void;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const id = useId();
   const sources = useSecretSources(props.environmentId);
@@ -308,7 +309,7 @@ function SimlockTokenField(props: {
       <span
         className={props.token.kind === "cleared" ? "text-muted-foreground" : "text-destructive"}
       >
-        {formatEnvironmentQueryError(check.cause)}
+        {formatEnvironmentQueryError(check.cause, m)}
       </span>
     ) : null;
   return (

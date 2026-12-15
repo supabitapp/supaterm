@@ -7,10 +7,9 @@ import {
   threadGroupName,
 } from "@supaterm/client-runtime/state/thread-groups";
 import type { ThreadGroup } from "@supaterm/contracts";
-import { msg, part, plural } from "gt-react-native";
+import { msg, part, plural, getMessages, type M } from "gt-react-native";
 
 import * as Dialog from "../../components/ui/Dialog";
-import { m } from "../../i18n/messages";
 import { uuidv4 } from "../../lib/uuid";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { threadRowPermissionsAtom } from "../../state/thread-row-permissions-atom";
@@ -31,7 +30,7 @@ function liveThread(thread: Thread): Thread {
   );
 }
 
-function canChange(threads: ReadonlyArray<Thread>): boolean {
+function canChange(threads: ReadonlyArray<Thread>, m: M): boolean {
   const permissions = appAtomRegistry.get(threadRowPermissionsAtom);
   if (threads.every((thread) => permissions.get(thread.environmentId)?.canGroupThreads))
     return true;
@@ -40,7 +39,14 @@ function canChange(threads: ReadonlyArray<Thread>): boolean {
 }
 
 async function setThreadGroups(changes: ReadonlyArray<GroupChange>) {
-  if (!canChange(changes.map(({ thread }) => thread))) return;
+  const m = await getMessages();
+  if (
+    !canChange(
+      changes.map(({ thread }) => thread),
+      m,
+    )
+  )
+    return;
   const results = await Promise.all(
     changes.map(({ thread, group }) =>
       runAtomCommand(
@@ -86,9 +92,9 @@ export function removeThreadFromGroup(input: Thread) {
   void setThreadGroups([{ thread, group: null }]);
 }
 
-export function addThreadToNewGroup(input: Thread) {
+export function addThreadToNewGroup(input: Thread, m: M) {
   const thread = liveThread(input);
-  if (!canChange([thread])) return;
+  if (!canChange([thread], m)) return;
   Dialog.prompt({
     title: m(msg("New group")),
     message: m(msg("Threads in a group list together, also across projects and machines.")),
@@ -107,8 +113,8 @@ export function addThreadToNewGroup(input: Thread) {
   });
 }
 
-export function renameThreadGroup(group: ThreadGroup) {
-  if (!canChange(threadGroupEditTargets(liveThreads(), group.id))) return;
+export function renameThreadGroup(group: ThreadGroup, m: M) {
+  if (!canChange(threadGroupEditTargets(liveThreads(), group.id), m)) return;
   Dialog.prompt({
     title: m(msg("Rename group")),
     initialValue: group.name,
@@ -130,8 +136,8 @@ export function renameThreadGroup(group: ThreadGroup) {
   });
 }
 
-export function ungroupThreadGroup(group: ThreadGroup) {
-  if (!canChange(threadGroupEditTargets(liveThreads(), group.id))) return;
+export function ungroupThreadGroup(group: ThreadGroup, m: M) {
+  if (!canChange(threadGroupEditTargets(liveThreads(), group.id), m)) return;
   Dialog.confirm({
     title: m(msg`Ungroup ${{ name: group.name }}?`),
     message: m(msg("Threads stay in their current lists.")),

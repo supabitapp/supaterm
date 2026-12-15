@@ -12,8 +12,8 @@ import {
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import { msg } from "gt-react";
-import { m, type MessageResolver } from "../../i18n/messages";
+import { msg, mSource } from "gt-react";
+import { type MessageResolver } from "../../i18n/messages";
 
 export const DRAFT_SECRET_PROVIDER_KIND = SecretProviderKind.make("one_password");
 
@@ -88,7 +88,7 @@ export function secretProviderFromDraft(
   draft: SecretProviderDraft,
   existingIds: ReadonlySet<string>,
   target: SecretProviderTarget,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): Result.Result<
   { readonly id: SecretProviderId; readonly config: SecretProviderConfig },
   SecretProviderDraftIssues

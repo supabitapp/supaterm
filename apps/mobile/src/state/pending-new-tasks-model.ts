@@ -1,7 +1,8 @@
 import type { EnvironmentShellStatus } from "@supaterm/client-runtime/state/shell";
 import type { EnvironmentId, MessageId, ProjectId } from "@supaterm/contracts";
 
-import { m, type MessageResolver } from "../i18n/messages";
+import { mSource } from "gt-react-native";
+import type { MessageResolver } from "../i18n/messages";
 import { deriveUnsentThreadTitle } from "../lib/projectThreadStartTurn";
 import {
   isQueuedThreadCreationSendable,
@@ -150,7 +151,7 @@ export function isQueuedCreationSending(
 export function buildPendingQueuedTasks(
   queuedMessages: ReadonlyArray<QueuedThreadMessage>,
   sendGate: ThreadOutboxSendGate,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ReadonlyArray<PendingQueuedTask> {
   const tasks: PendingQueuedTask[] = [];
   for (const message of queuedMessages) {

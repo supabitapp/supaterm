@@ -1,7 +1,7 @@
 import { connectionErrorText } from "@supaterm/client-runtime/connection";
-import { msg } from "gt-react-native";
+import { msg, mSource } from "gt-react-native";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import { type MessageResolver } from "../../i18n/messages";
 import { workspaceHasShellSnapshot, type WorkspacePhase } from "../../state/workspaceModel";
 
 interface WorkspaceEmptyState {
@@ -109,7 +109,7 @@ function resolveHomeContent(
 
 export function resolveHomeEmptyState(
   input: HomeEmptyStateInput,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): HomeEmptyState {
   const content = resolveHomeContent(input, resolve);
   const state =
@@ -121,7 +121,7 @@ export function resolveHomeEmptyState(
 
 export function resolveNewTaskProjectEmptyState(
   phase: WorkspacePhase,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): WorkspaceEmptyState {
   return (
     resolveMissingShellEmptyState(

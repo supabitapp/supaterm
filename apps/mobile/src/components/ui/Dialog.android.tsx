@@ -19,8 +19,7 @@ import { useSyncExternalStore } from "react";
 import { themeColorWithContrast } from "../../lib/mobileTheme";
 import type { Alert, AlertButton } from "react-native";
 import type { ConfirmDialogRequest, TextInputDialogRequest } from "./Dialog.types";
-import { msg, useGT } from "gt-react-native";
-import { m } from "../../i18n/messages";
+import { msg, useGT, useMessages } from "gt-react-native";
 
 export type { ConfirmDialogRequest, TextInputDialogRequest } from "./Dialog.types";
 
@@ -82,14 +81,7 @@ function getPresented() {
 }
 
 export function alert(...[title, message, buttons, options]: Parameters<typeof Alert.alert>): void {
-  const actions = buttons?.length ? buttons.slice(0, 3) : [{ text: m(msg("OK")) }];
-  const normalized = actions.map((action, index) =>
-    index === actions.length - 1 ? { ...action, text: action.text || m(msg("OK")) } : action,
-  );
-  submitRequest({
-    kind: "alert",
-    request: { title, message, buttons: normalized, options },
-  });
+  submitRequest({ kind: "alert", request: { title, message, buttons, options } });
 }
 
 export function choose(title: string, choices: readonly AlertButton[]): void {
@@ -99,7 +91,7 @@ export function choose(title: string, choices: readonly AlertButton[]): void {
       title,
       message: undefined,
       choiceList: true,
-      buttons: [...choices, { text: m(msg("Cancel")), style: "cancel" }],
+      buttons: [...choices],
       options: { cancelable: true },
     },
   });
@@ -114,7 +106,7 @@ export function prompt(request: TextInputDialogRequest): void {
 }
 
 export function Host() {
-  const gt = useGT();
+  const m = useMessages();
   const presented = useSyncExternalStore(subscribe, getPresented, getPresented);
 
   const handleCancel = () => {
@@ -132,6 +124,12 @@ export function Host() {
   };
 
   if (presented?.kind === "alert") {
+    const buttons = presented.request.buttons;
+    const actions: AlertButton[] = presented.request.choiceList
+      ? [...(buttons ?? []), { text: m(msg("Cancel")), style: "cancel" }]
+      : buttons?.length
+        ? buttons.slice(0, 3)
+        : [{}];
     return (
       <DialogPresentation
         key={presented.id}
@@ -140,7 +138,9 @@ export function Host() {
           message: presented.request.message ?? undefined,
           confirmText: "",
         }}
-        alertActions={presented.request.buttons ?? [{ text: gt`OK` }]}
+        alertActions={actions.map((action, index) =>
+          index === actions.length - 1 ? { ...action, text: action.text || m(msg("OK")) } : action,
+        )}
         choiceList={presented.request.choiceList === true}
         dismissable={presented.request.options?.cancelable ?? false}
         onAlertAction={(action) => {

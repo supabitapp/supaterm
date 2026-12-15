@@ -86,8 +86,7 @@ import type { ComposerDispatchMode } from "@supaterm/client-runtime/state/compos
 import { useStableCallback } from "../../hooks/useStableCallback";
 import type { ReviewCommentContext } from "../../reviewCommentContext";
 import type { ChatComposerProps } from "./ChatComposer";
-import { msg, useGT, plural, part } from "gt-react";
-import { m } from "~/i18n/messages";
+import { msg, useGT, plural, part, useMessages } from "gt-react";
 
 export interface QueuedMessageStashMove {
   readonly unstash: () => void;
@@ -158,6 +157,7 @@ export function useComposerStash(input: {
   } | null;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const {
     environmentId,
     linkedEnvironments,

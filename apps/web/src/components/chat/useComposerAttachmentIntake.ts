@@ -64,8 +64,7 @@ import {
   movedPreparingImageThread,
   removePreparingComposerImages,
 } from "./preparingComposerImages";
-import { msg, useGT } from "gt-react";
-import { m } from "~/i18n/messages";
+import { msg, useGT, useMessages } from "gt-react";
 
 export interface LocalFilePathFallbackEntry {
   readonly path: string;
@@ -133,6 +132,7 @@ export function useComposerAttachmentIntake(input: {
   }>;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const {
     activeThreadId,
     activePendingProgress,

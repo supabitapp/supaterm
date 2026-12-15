@@ -36,14 +36,14 @@ import {
 import * as Schema from "effect/Schema";
 import { VoiceTranscriptionError } from "@supaterm/client-runtime/voice-input";
 import { normalizeQueuedCodexEffort } from "@supaterm/shared/model";
-import { msg } from "gt-react-native";
+import { msg, mSource, type M } from "gt-react-native";
+import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
 
 import { DraftComposerAttachmentSchema } from "../lib/composer-image-schema";
 import { withImplicitFastModeSelection } from "../lib/providerOptions";
 import type { ComposerDispatchMode } from "@supaterm/client-runtime/state/composer-dispatch";
 import type { DraftComposerAttachment } from "../lib/composerImages";
 import { resolveProviderInteractionMode } from "./provider-interaction-mode";
-import { m } from "../i18n/messages";
 
 const THREAD_OUTBOX_SCHEMA_VERSION = 5;
 
@@ -203,7 +203,7 @@ export function decodeQueuedThreadMessage(value: unknown): QueuedThreadMessage {
   const recording = { durationMs, language, extension: extension ?? ".wav" };
   if (destination === undefined) {
     return {
-      failure: m(msg("Recorded before an update, so it wasn't sent. Try again or discard it.")),
+      failure: msg("Recorded before an update, so it wasn't sent. Try again or discard it."),
       ...message,
       voice: recording,
     };
@@ -260,6 +260,7 @@ const isVoiceTranscriptionError = Schema.is(VoiceTranscriptionError);
 export function resolveQueuedVoiceTranscription(
   message: QueuedThreadMessage,
   outcome: { readonly transcript: string } | { readonly error: unknown },
+  m: M = mSource,
 ): QueuedVoiceTranscriptionStep {
   const hold = (failure: string): QueuedVoiceTranscriptionStep => ({
     step: "hold",
@@ -267,7 +268,8 @@ export function resolveQueuedVoiceTranscription(
   });
   if ("error" in outcome) {
     const { error } = outcome;
-    if (isVoiceTranscriptionError(error)) return hold(error.message);
+    if (isVoiceTranscriptionError(error))
+      return hold(errorDisplayMessage(error, m) ?? error.message);
     return shouldRetryVoiceTranscription(error)
       ? { step: "retry" }
       : hold(

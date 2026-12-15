@@ -13,7 +13,6 @@ import { AuthSettingsWriteScope } from "@supaterm/contracts";
 import { msg, useGT, useMessages } from "gt-react-native";
 
 import * as Dialog from "../../components/ui/Dialog";
-import { m as resolveMessage } from "../../i18n/messages";
 import type { MessageResolver } from "../../i18n/messages";
 import {
   environmentConnectionDetailsAtom,
@@ -88,6 +87,7 @@ export function useEnvironmentConnection(environment: ConnectedEnvironmentSummar
 /** Renames an environment on its server. `blocked` says why it cannot be renamed from here. */
 export function useEnvironmentRename(environment: ConnectedEnvironmentSummary) {
   const gt = useGT();
+  const m = useMessages();
   const serverConfig = useAtomValue(serverEnvironment.configValueAtom(environment.environmentId));
   const canWriteSettings = useEnvironmentScope(environment.environmentId, AuthSettingsWriteScope);
   const renameEnvironment = useAtomCommand(serverEnvironment.updateSettings, {
@@ -114,9 +114,7 @@ export function useEnvironmentRename(environment: ConnectedEnvironmentSummary) {
     const error = squashAtomCommandFailure(renamed);
     Dialog.alert(
       failedTitle,
-      error instanceof Error
-        ? (errorDisplayMessage(error, resolveMessage) ?? error.message)
-        : failedMessage,
+      error instanceof Error ? (errorDisplayMessage(error, m) ?? error.message) : failedMessage,
     );
     return false;
   };

@@ -8,8 +8,7 @@ import {
   timelineEntryStartsResponse,
 } from "./MessagesTimeline.logic";
 import { markdownPlainText } from "./timelineMinimapItems";
-import { msg } from "gt-react";
-import { m } from "../../i18n/messages";
+import { msg, type M, mSource } from "gt-react";
 
 export interface TurnMessage {
   readonly id: string;
@@ -49,7 +48,7 @@ function cutText(text: string, maxLength: number): string | null {
 }
 
 // On screen these labels are a path or a query beside an icon.
-function withVerb(work: WorkLogEntry, label: string) {
+function withVerb(work: WorkLogEntry, label: string, m: M) {
   if (work.itemType === "file_change") return m(msg`Editing ${{ label }}`);
   if (work.itemType !== "file_search" && work.itemType !== "web_search") return label;
   if (/^search(?:ed|ing)?\s/i.test(label)) return label;
@@ -78,6 +77,7 @@ function stepLabel(
   work: WorkLogEntry,
   workspaceRoot: string | undefined,
   windowsHost: boolean,
+  m: M,
 ): string | null {
   // Reasoning text is never read out.
   if (work.itemType === "reasoning") return m(msg("Thinking"));
@@ -87,7 +87,7 @@ function stepLabel(
     .replace(/\s+/g, " ")
     .trim();
   if (label === "") return null;
-  const spoken = withVerb(work, label);
+  const spoken = withVerb(work, label, m);
   const cut = cutText(spoken, ACTIVITY_MAX_LENGTH);
   return cut === null ? spoken : `${cut.trimEnd()}…`;
 }
@@ -102,6 +102,7 @@ export function turnDetail(
   workspaceRoot: string | undefined,
   knownTailId: string | null,
   windowsHost = false,
+  m: M = mSource,
 ): TurnDetail {
   const messages: TurnMessage[] = [];
   // Runs and attempts the agent kept working in after the entry being looked at.
@@ -130,7 +131,7 @@ export function turnDetail(
       markContinued(entry, work.runId ?? null);
       // A request is spoken as the thread's status; once answered, the step it was for goes on.
       if (work.itemType === "approval_request" || work.itemType === "user_input_request") continue;
-      if (activity === undefined) activity = stepLabel(work, workspaceRoot, windowsHost);
+      if (activity === undefined) activity = stepLabel(work, workspaceRoot, windowsHost, m);
       continue;
     }
     if (entry.kind === "message" && entry.message.role !== "assistant") continue;
@@ -189,6 +190,7 @@ const MESSAGE_AUTHOR = "Supaterm";
 export function nextTurnDetailAnnouncement(
   previous: TurnDetailMemory | null,
   next: TurnDetailSnapshot,
+  m: M = mSource,
 ): {
   readonly memory: TurnDetailMemory;
   readonly messages: ReadonlyArray<string>;

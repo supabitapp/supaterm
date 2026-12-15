@@ -19,7 +19,11 @@ import { downloadAndShareAttachment, shareLocalAttachment } from "./attachmentDo
 import { refreshAssetUrl, useFreshAssetUrl, useRefreshAssetUrl } from "../state/assets";
 import { attachmentDocumentPresentation } from "./attachmentDocumentPresentation";
 import { msg, useMessages } from "gt-react-native";
-import { m } from "../i18n/messages";
+import {
+  errorDisplayMessage,
+  MarkedText,
+  translatableError,
+} from "@supaterm/client-runtime/errors";
 
 const isLocalUri = (uri: string) => /^(file|content):/.test(uri);
 
@@ -47,7 +51,7 @@ async function readAttachmentText(key: AttachmentTextKey, signal: AbortSignal) {
       key.environmentId === null
         ? null
         : await refreshAssetUrl(key.environmentId, key.resource, signal).catch(() => null);
-    if (!refreshed) throw new Error(m(msg("Reconnect to this environment and try again.")));
+    if (!refreshed) throw translatableError(msg("Reconnect to this environment and try again."));
     target = refreshed;
   }
   const response = await fetch(target, {
@@ -64,6 +68,7 @@ class AttachmentTextReadError extends Schema.TaggedError<AttachmentTextReadError
   "AttachmentTextReadError",
   {
     message: Schema.String,
+    i18nMessage: Schema.optionalKey(MarkedText),
     cause: Schema.Defect(),
   },
 ) {}
@@ -140,7 +145,7 @@ export function useAttachmentDocument(input: {
   );
   const content = AsyncResult.isSuccess(text) ? text.value : null;
   const contentError = AsyncResult.isFailure(text)
-    ? (Option.getOrNull(AsyncResult.error(text))?.message ??
+    ? (errorDisplayMessage(Option.getOrNull(AsyncResult.error(text)), resolve) ??
       resolve(msg("Could not read this file.")))
     : null;
   const table =
@@ -155,9 +160,10 @@ export function useAttachmentDocument(input: {
   });
   const error = attachment
     ? localPreview.error &&
-      (localPreview.error.message || resolve(msg("The local file is unavailable.")))
+      (errorDisplayMessage(localPreview.error, resolve) ??
+        resolve(msg("The local file is unavailable.")))
     : AsyncResult.isFailure(remote)
-      ? (Option.getOrNull(AsyncResult.error(remote))?.message ??
+      ? (errorDisplayMessage(Option.getOrNull(AsyncResult.error(remote)), resolve) ??
         resolve(msg("The attachment is unavailable.")))
       : null;
   const share = async () => {
@@ -179,8 +185,8 @@ export function useAttachmentDocument(input: {
     if (AsyncResult.isFailure(result)) {
       const cause = squashAtomCommandFailure(result);
       Dialog.alert(
-        m(msg("Could not share file")),
-        cause instanceof Error ? cause.message : m(msg("Please try again.")),
+        resolve(msg("Could not share file")),
+        cause instanceof Error ? cause.message : resolve(msg("Please try again.")),
       );
     }
   };

@@ -13,8 +13,7 @@ import { AsyncResult } from "effect/reactivity";
 
 import { readEnvironmentScope, readEnvironmentScopeDenied } from "./session";
 import { useAtomCommand } from "./use-atom-command";
-import { msg } from "gt-react";
-import { m } from "../i18n/messages";
+import { msg, useMessages } from "gt-react";
 
 const ORCHESTRATION_OPERATE_DENIED_MESSAGE = msg(
   "This connection cannot change threads or projects.",
@@ -39,6 +38,7 @@ export function useOrchestrationCommand<W extends { readonly environmentId: Envi
   options?: string | AtomCommandOptions,
   permitted: (environmentId: EnvironmentId) => boolean = hasLiveOperateGrant,
 ): (value: W) => Promise<AtomCommandResult<A, E | EnvironmentAuthorizationError>> {
+  const m = useMessages();
   const run = useAtomCommand(command, options);
   return async (value: W): Promise<AtomCommandResult<A, E | EnvironmentAuthorizationError>> => {
     if (!permitted(value.environmentId)) {

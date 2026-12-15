@@ -3,12 +3,13 @@ import { isActiveSubagentStatus } from "@supaterm/client-runtime/state/subagentR
 import type { OrchestrationV2Subagent } from "@supaterm/contracts";
 import * as DateTime from "effect/DateTime";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import { mSource } from "gt-react-native";
+import type { MessageResolver } from "../../i18n/messages";
 
 export function subagentCardElapsed(
   agents: ReadonlyArray<Pick<OrchestrationV2Subagent, "status" | "startedAt" | "completedAt">>,
   nowMs: number,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string | null {
   const starts = agents.flatMap((agent) =>
     agent.startedAt ? [DateTime.toEpochMillis(agent.startedAt)] : [],

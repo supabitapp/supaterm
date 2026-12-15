@@ -19,8 +19,8 @@ import { getLocalStorageItem, setLocalStorageItem, useLocalStorage } from "./hoo
 import { shellEnvironment } from "./state/shell";
 import { useAtomCommand } from "./state/use-atom-command";
 import { readEnvironmentScope } from "./state/session";
-import { msg } from "gt-react";
-import { m } from "./i18n/messages";
+import { msg, useMessages } from "gt-react";
+import { markedTextEnglish, type MarkedText } from "@supaterm/client-runtime/errors";
 
 const LAST_EDITOR_KEY = "supaterm:last-editor";
 
@@ -31,7 +31,13 @@ export class PreferredEditorEnvironmentRequiredError extends Schema.TaggedError<
   },
 ) {
   override get message(): string {
-    return `Cannot open ${this.targetPath} because no environment is selected.`;
+    return markedTextEnglish(this.i18nMessage);
+  }
+
+  get i18nMessage(): MarkedText {
+    return [
+      msg`Cannot open ${{ targetPath: this.targetPath }} because no environment is selected.`,
+    ];
   }
 }
 
@@ -44,7 +50,13 @@ export class PreferredEditorUnavailableError extends Schema.TaggedError<Preferre
   },
 ) {
   override get message(): string {
-    return `No available editor can open ${this.targetPath} in environment ${this.environmentId}.`;
+    return markedTextEnglish(this.i18nMessage);
+  }
+
+  get i18nMessage(): MarkedText {
+    return [
+      msg`No available editor can open ${{ targetPath: this.targetPath }} in environment ${{ environmentId: this.environmentId }}.`,
+    ];
   }
 }
 
@@ -84,6 +96,7 @@ export function useOpenInPreferredEditor(
   availableEditors: readonly EditorId[],
   projectRoot?: string,
 ) {
+  const m = useMessages();
   const openInEditor = useAtomCommand(shellEnvironment.openInEditor, {
     reportFailure: false,
   });

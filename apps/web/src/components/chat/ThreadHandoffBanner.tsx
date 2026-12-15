@@ -10,11 +10,11 @@ import {
 } from "@supaterm/client-runtime/state/runtime";
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shell";
 import { useNavigate } from "@tanstack/react-router";
-import { msg, useGT } from "gt-react";
+import { msg, useGT, mSource } from "gt-react";
 import { ArrowUpRightIcon, MonitorIcon, TriangleAlertIcon } from "@supaterm/icons";
 import { useState } from "react";
 
-import { m, type MessageResolver } from "~/i18n/messages";
+import { type MessageResolver } from "~/i18n/messages";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import {
   canMoveThreadsAtom,
@@ -34,7 +34,7 @@ type HandoffShell = Pick<EnvironmentThreadShell, "environmentId" | "id" | "hando
 
 export function threadHandoffSendBlockReason(
   shell: Pick<EnvironmentThreadShell, "handoff"> | null | undefined,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string | null {
   const handoff = shell?.handoff;
   if (!threadHandoffClosesComposer(handoff)) return null;

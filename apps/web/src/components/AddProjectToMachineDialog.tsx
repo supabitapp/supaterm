@@ -1,5 +1,4 @@
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
-import { m } from "../i18n/messages";
 import { useParams } from "@tanstack/react-router";
 import { scopeProjectRef } from "@supaterm/client-runtime/environment";
 import {
@@ -61,7 +60,7 @@ import { Label } from "./ui/label";
 import { MiddleTruncate } from "./ui/middle-truncate";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "./ui/select";
 import { Toggle, ToggleGroup } from "./ui/toggle-group";
-import { T, useGT, Var, plural, part } from "gt-react";
+import { T, useGT, Var, plural, part, useMessages } from "gt-react";
 import { textDirection } from "~/textDirection";
 
 interface AddProjectToMachineRequest {
@@ -102,6 +101,7 @@ export function AddProjectToMachineDialogHost() {
 }
 
 function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRequest }) {
+  const m = useMessages();
   const gt = useGT();
   const id = useId();
   const project = useProject(request.projectRef);

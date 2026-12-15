@@ -36,7 +36,7 @@ import {
 } from "@supaterm/client-runtime/supatermToolSummary";
 
 import { supatermToolSentence } from "./supatermToolSentences.ts";
-import { mFallback, msg, plural, part, n } from "gt-i18n";
+import { msg, plural, part, n, mSource } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 export type WorkLogToolLifecycleStatus = RuntimeItemStatus | "stopped" | "idle";
@@ -84,7 +84,7 @@ export function contextCompactionTokenCounts(
 
 export function contextCompactionLabel(
   item: CompactionLabelItem,
-  resolve: M = mFallback,
+  resolve: M = mSource,
   locale?: string,
 ): string {
   if (item.status === "failed") return resolve(msg("Context compaction failed"));
@@ -272,7 +272,7 @@ export function liveActivityToolStatus(status: string | undefined, presentTense:
 
 export function genericCommandStatusLabel(
   status: ReturnType<typeof liveActivityToolStatus>,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ) {
   return resolve(
     status === "inProgress"
@@ -295,7 +295,7 @@ export function commandlessCommandLabel(
     "itemType" | "command" | "toolTitle" | "label" | "structuredPayload"
   >,
   status: ReturnType<typeof liveActivityToolStatus>,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string | null {
   if (entry.itemType !== "command_execution" || entry.command?.trim()) return null;
   // The provider's own title, before a client substitutes its fallback.
@@ -313,7 +313,7 @@ export function resolveWorkEntryToolPresentation(
     "label" | "toolTitle" | "toolData" | "toolLifecycleStatus" | "structuredPayload"
   >,
   fallbackStatus?: "inProgress" | "completed",
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ) {
   const definition = resolveSupatermMcpToolDefinition(
     workEntryToolName(entry),
@@ -760,7 +760,7 @@ function summarizedSteps(
 
 export function summarizeToolGroup(
   entries: ReadonlyArray<WorkLogPresentationEntry>,
-  resolve: M = mFallback,
+  resolve: M = mSource,
   locale?: string,
 ): {
   summary: string;

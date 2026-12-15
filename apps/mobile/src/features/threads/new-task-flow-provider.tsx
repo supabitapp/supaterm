@@ -144,8 +144,7 @@ import {
 import { useConnectionsReady, useWorkspaceEnvironments } from "../../state/workspace";
 import { resolveDefaultWorktreeBaseBranch } from "../../lib/worktree-base-branch";
 import { resolveProjectThreadCreationBranch } from "./projectThreadCreationValidation";
-import { m } from "../../i18n/messages";
-import { msg, useGT, useMessages } from "gt-react-native";
+import { msg, useGT, useMessages, type M } from "gt-react-native";
 
 type WorkspaceMode = "local" | "worktree";
 
@@ -169,6 +168,7 @@ function findQueuedPendingTask(messageId: string): QueuedThreadMessage | null {
 function canMoveEditedPendingTask(
   editing: QueuedThreadMessage | null,
   environmentId: EnvironmentId,
+  m: M,
 ): boolean {
   if (
     editing === null ||
@@ -742,7 +742,8 @@ function useNewTaskFlowValue(
   };
 
   const setProject = (project: EnvironmentProject) => {
-    if (!canMoveEditedPendingTask(readEditingPendingTask(), project.environmentId)) return;
+    if (!canMoveEditedPendingTask(readEditingPendingTask(), project.environmentId, messages))
+      return;
     setStickyNewTaskProject({ environmentId: project.environmentId, projectId: project.id });
     updateFlow({
       draftKey: carryDraftContentTo(project),
@@ -806,7 +807,7 @@ function useNewTaskFlowValue(
   const prepareTriage = usePrepareTriage();
   const switchEnvironment = async (environmentId: EnvironmentId): Promise<boolean> => {
     if (readFlow().submitting) return false;
-    if (!canMoveEditedPendingTask(readEditingPendingTask(), environmentId)) return false;
+    if (!canMoveEditedPendingTask(readEditingPendingTask(), environmentId, messages)) return false;
     if (environmentId === selectedEnvironmentId) {
       cancelEnvironmentSwitch();
       return true;
@@ -845,12 +846,12 @@ function useNewTaskFlowValue(
     if (!isAtomCommandInterrupted(result)) {
       const error = squashAtomCommandFailure(result);
       Dialog.alert(
-        m(msg("Could not switch machine")),
+        messages(msg("Could not switch machine")),
         error instanceof Error
           ? error.message
           : triage?._tag === "Failure"
-            ? m(msg("The server could not prepare triage."))
-            : m(msg("The folder for threads without a project could not be created.")),
+            ? messages(msg("The server could not prepare triage."))
+            : messages(msg("The folder for threads without a project could not be created.")),
       );
     }
     return false;

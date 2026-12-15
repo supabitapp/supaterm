@@ -11,9 +11,9 @@ import {
   providerRuntimeModeLimitMessage,
 } from "@supaterm/client-runtime/contract-labels";
 import { firstManagedDenial } from "@supaterm/client-runtime/managed-policy";
-import { msg } from "gt-react-native";
+import { msg, mSource } from "gt-react-native";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 
 /**
  * The slider holds reasoning levels only. Prompt-injected values (ultrathink and
@@ -91,7 +91,7 @@ export type RuntimeModeChoice = (typeof RUNTIME_MODE_CHOICES)[number] & {
 export function withManagedRuntimeModeLimits(
   choices: ReadonlyArray<RuntimeModeChoice>,
   policies: ReadonlyArray<ManagedPolicySummary | undefined>,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ReadonlyArray<RuntimeModeChoice> {
   return choices.map((choice) => {
     const reason = firstManagedDenial(policies, (policy) =>
@@ -108,7 +108,7 @@ export function withManagedRuntimeModeLimits(
 export function withProviderRuntimeModeLimits(
   choices: ReadonlyArray<RuntimeModeChoice>,
   limits: ReadonlyArray<ProviderRuntimeModeLimit> | undefined,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ReadonlyArray<RuntimeModeChoice> {
   if (limits === undefined || limits.length === 0) return choices;
   return choices.map((choice) => {

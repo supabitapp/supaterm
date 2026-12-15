@@ -19,7 +19,7 @@ import { AppText as Text } from "./ui/AppText";
 import { FilePreviewModal } from "./ui/FilePreviewModal";
 import { PresentationSource } from "./ui/NativePresentation";
 import { SheetOpenContext } from "./ui/SheetOpenContext";
-import { T, useGT } from "gt-react-native";
+import { T, useGT, useMessages } from "gt-react-native";
 
 export function ComposerContextAttachment(props: {
   record: Extract<
@@ -31,6 +31,7 @@ export function ComposerContextAttachment(props: {
   environmentId?: EnvironmentId;
   attachment?: DraftComposerAttachment;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const { record, attachment } = props;
   const shareSourceIdentifier = useId();

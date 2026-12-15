@@ -1,5 +1,5 @@
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
-import { m as resolveMessage } from "~/i18n/messages";
+
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentId } from "@supaterm/contracts";
 import { isWindowsAbsolutePath } from "@supaterm/shared/path";
@@ -126,7 +126,7 @@ export function ProjectFaviconPickerDialog(props: {
                           title: gt`Could not open image picker`,
                           description:
                             error instanceof Error
-                              ? (thrownErrorMessage(error, resolveMessage) ?? error.message)
+                              ? (thrownErrorMessage(error, m) ?? error.message)
                               : gt`An error occurred.`,
                         });
                       })

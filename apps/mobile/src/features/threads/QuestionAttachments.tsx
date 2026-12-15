@@ -47,8 +47,7 @@ import {
 } from "../voice-input/ComposerDictationControl";
 import { useVoiceInputController } from "../voice-input/useVoiceInputController";
 import { resolveVoiceComposerPresentation } from "../voice-input/voiceInputPresentation";
-import { msg, useGT, useMessages } from "gt-react-native";
-import { m } from "../../i18n/messages";
+import { msg, useGT, useMessages, type M } from "gt-react-native";
 export function QuestionAttachments(props: {
   requestId: string;
   question: UserInputQuestion;
@@ -168,7 +167,7 @@ export function QuestionAttachments(props: {
         }),
       )
       .then((result) => {
-        const problems = attachProblems(result);
+        const problems = attachProblems(result, messages);
         if (problems.length) Dialog.alert(gt`Could not paste image`, problems.join("\n\n"));
       })
       .catch((error) =>
@@ -207,7 +206,7 @@ export function QuestionAttachments(props: {
         isActive: () => scope.active,
         append: (attachments) => append(key, attachments),
       });
-      const problems = attachProblems(result);
+      const problems = attachProblems(result, messages);
       if (problems.length) Dialog.alert(gt`Could not attach file`, problems.join("\n\n"));
     });
     if (AsyncResult.isFailure(picked)) {
@@ -325,8 +324,9 @@ export function QuestionAttachments(props: {
 
 function attachProblems(
   result: { readonly error: string | null } & ComposerDraftAttachmentsAppend,
+  m: M,
 ): ReadonlyArray<string> {
-  const skipped = skippedDuplicateAttachmentsMessage(result.duplicates);
+  const skipped = skippedDuplicateAttachmentsMessage(result.duplicates, m);
   return [
     ...(result.error ? [result.error] : []),
     ...(result.rejected > 0 ? [m(msg("Too many attachments."))] : []),

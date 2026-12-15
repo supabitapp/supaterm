@@ -72,8 +72,8 @@ import {
   getDesktopUpdateDownloadedVersion,
   resolveDesktopUpdateButtonAction,
 } from "../desktopUpdate.logic";
-import { msg, plural, part as gtPart } from "gt-react";
-import { m, type MessageResolver } from "~/i18n/messages";
+import { msg, plural, part as gtPart, mSource } from "gt-react";
+import type { MessageResolver } from "~/i18n/messages";
 
 /**
  * Operating terminals without being able to list them leaves a client
@@ -125,7 +125,7 @@ export function resolveTailscaleHttpsRow(
     readonly serveEnabled: boolean;
     readonly error?: string | null;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ) {
   const { endpoint, serveEnabled, error } = input;
   return {
@@ -177,7 +177,7 @@ export function isWslSettingsRowVisible(input: {
  */
 export function resolveLocalVersionStatusLabel(
   state: DesktopUpdateState | null,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   if (!state) return resolve(msg("Up to date"));
   if (state.status === "downloading") {
@@ -312,7 +312,7 @@ export function parseManualDesktopSshTarget(input: {
 
 export function formatDesktopSshConnectionError(
   error: unknown,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   const fallback = resolve(msg("Failed to connect SSH host."));
   const rawMessage =
@@ -334,7 +334,7 @@ export function sortDesktopPairingLinks(links: ReadonlyArray<ServerPairingLinkRe
 export function summarizeAuthorizedClients(
   sessions: ReadonlyArray<ServerClientSessionRecord>,
   links: ReadonlyArray<ServerPairingLinkRecord>,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   const parts = [
     resolve(
@@ -471,7 +471,7 @@ export function resolveCurrentOriginPairingUrl(
 
 export function endpointShareHint(
   endpoint: AdvertisedEndpoint,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   switch (endpoint.reachability) {
     case "lan":

@@ -507,6 +507,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   onMessageJumpFailed = NOOP_MESSAGE_JUMP_FAILED,
   shortcutsRef,
 }: MessagesTimelineProps) {
+  const m = useMessages();
   const windowsHost =
     useAtomValue(serverEnvironment.configValueAtom(activeThreadEnvironmentId))?.environment.platform
       .os === "windows";
@@ -741,7 +742,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     runlessWorkActive,
     toolCallVisibility,
   };
-  const findFoldRunIds = findActive ? timelineTurnFoldRunIdsByEntryId(foldLookupInput) : null;
+  const findFoldRunIds = findActive ? timelineTurnFoldRunIdsByEntryId(foldLookupInput, m) : null;
   const activeFindRunId =
     findActive && activeFindMatch ? findFoldRunIds?.get(activeFindMatch.entryId) : undefined;
   const [expandedFindRunId, setExpandedFindRunId] = useState<RunId | undefined>();
@@ -777,7 +778,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
         )
       : undefined;
   if (citationRequest && citedEntry) {
-    const citedRunId = (findFoldRunIds ?? timelineTurnFoldRunIdsByEntryId(foldLookupInput)).get(
+    const citedRunId = (findFoldRunIds ?? timelineTurnFoldRunIdsByEntryId(foldLookupInput, m)).get(
       citedEntry.id,
     );
     setCitationExpandedFor(citationRequest.key);
@@ -1047,7 +1048,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     null,
   );
   const turnFoldRunIdOf = (entryId: string) =>
-    (findFoldRunIds ?? timelineTurnFoldRunIdsByEntryId(foldLookupInput)).get(entryId);
+    (findFoldRunIds ?? timelineTurnFoldRunIdsByEntryId(foldLookupInput, m)).get(entryId);
   const {
     target: readyCitationRequest,
     positioning: citationPositioning,

@@ -34,7 +34,7 @@ import { SettingsSection } from "./components/SettingsSection";
 import { AddClaudeAccount, ClaudeAccount } from "./ClaudeAccounts";
 import { CLAUDE_DRIVER } from "./claude-accounts";
 import { useSettingsEnvironmentFilter, type SettingsTarget } from "./settings-environment-filter";
-import { useGT, T, Var } from "gt-react-native";
+import { useGT, T, Var, useMessages } from "gt-react-native";
 const TERMINAL_CONTROL_SEQUENCE = new RegExp(
   `${String.fromCharCode(0x1b)}\\[[0-?]*[ -/]*[@-~]`,
   "g",
@@ -155,6 +155,7 @@ function ProviderAccount({
   readonly provider: ServerProvider;
   readonly isLast: boolean;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const environmentId = environment.environmentId;
   const instanceId = provider.instanceId;

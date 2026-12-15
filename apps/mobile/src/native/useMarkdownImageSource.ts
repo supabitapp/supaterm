@@ -12,7 +12,7 @@ import * as Option from "effect/Option";
 import { assetEnvironment } from "../state/assets";
 import { environmentSession, usePreparedConnection } from "../state/session";
 import { useAtomQueryRunner } from "../state/use-atom-query-runner";
-import { m } from "../i18n/messages";
+import { useMessages } from "gt-react-native";
 
 export function useMarkdownImageSource(props: {
   readonly environmentId: EnvironmentId;
@@ -22,6 +22,7 @@ export function useMarkdownImageSource(props: {
   readonly projectRoot?: string | null;
   readonly captured?: boolean;
 }): MarkdownImageSourceResolver {
+  const m = useMessages();
   const { environmentId, threadId, workspaceRoot, projectRoot, captured } = props;
   const connection = usePreparedConnection(environmentId);
   const environment = useEnvironmentPresentation(environmentId);

@@ -7,8 +7,8 @@ import {
 } from "@supaterm/client-runtime/state/peerLinks";
 import type { AuthMcpClientAccess, EnvironmentId, PeerLinkSummary } from "@supaterm/contracts";
 import type * as DateTime from "effect/DateTime";
-import { m } from "~/i18n/messages";
-import { msg } from "gt-react";
+import type { MessageResolver } from "~/i18n/messages";
+import { mSource, msg } from "gt-react";
 
 export const LINK_OFF = "off";
 export type LinkChoice = AuthMcpClientAccess | typeof LINK_OFF;
@@ -38,27 +38,30 @@ const UNKNOWN = {
   canRelink: false,
 } as const;
 
-export function linkPermissionRow(input: {
-  readonly links: ReadonlyArray<PeerLinkSummary> | null;
-  readonly listError: string | null;
-  readonly sourceId: EnvironmentId;
-  readonly targetId: EnvironmentId;
-  readonly now: DateTime.Utc;
-  readonly canLink: boolean;
-  readonly canUnlink: boolean;
-  readonly mayMint: boolean;
-  readonly connected: boolean;
-  readonly reachable: boolean;
-  readonly sourceLabel: string;
-  readonly targetLabel: string;
-  /** The machines that can get a pairing code from the target for this app. */
-  readonly intermediaries: ReadonlyArray<LinkIntermediary>;
-}): LinkPermissionRow {
+export function linkPermissionRow(
+  input: {
+    readonly links: ReadonlyArray<PeerLinkSummary> | null;
+    readonly listError: string | null;
+    readonly sourceId: EnvironmentId;
+    readonly targetId: EnvironmentId;
+    readonly now: DateTime.Utc;
+    readonly canLink: boolean;
+    readonly canUnlink: boolean;
+    readonly mayMint: boolean;
+    readonly connected: boolean;
+    readonly reachable: boolean;
+    readonly sourceLabel: string;
+    readonly targetLabel: string;
+    /** The machines that can get a pairing code from the target for this app. */
+    readonly intermediaries: ReadonlyArray<LinkIntermediary>;
+  },
+  resolve: MessageResolver = mSource,
+): LinkPermissionRow {
   // A stale list could hide a link, so nothing changes until the source answers.
   if (input.listError !== null) {
     return {
       ...UNKNOWN,
-      note: m(
+      note: resolve(
         msg`Could not read ${{ source: input.sourceLabel }}'s links: ${{ error: input.listError }}`,
       ),
     };
@@ -68,9 +71,9 @@ export function linkPermissionRow(input: {
   const health = current === null ? null : peerLinkHealth(current, input.now);
   const live = current !== null && health?.kind !== "expired";
   const mintBlocker = !input.connected
-    ? m(msg`Connect to ${{ target: input.targetLabel }} to change this.`)
+    ? resolve(msg`Connect to ${{ target: input.targetLabel }} to change this.`)
     : !input.mayMint
-      ? m(msg`This app may not grant access on ${{ target: input.targetLabel }}.`)
+      ? resolve(msg`This app may not grant access on ${{ target: input.targetLabel }}.`)
       : null;
   const intermediary = input.intermediaries.find(
     ({ environmentId }) => environmentId !== input.sourceId,
@@ -82,11 +85,11 @@ export function linkPermissionRow(input: {
         ? null
         : { _tag: "Through", intermediary };
   const blocker = !input.canLink
-    ? m(msg`This app may not change links on ${{ source: input.sourceLabel }}.`)
+    ? resolve(msg`This app may not change links on ${{ source: input.sourceLabel }}.`)
     : route === null
       ? mintBlocker
       : !input.reachable
-        ? m(
+        ? resolve(
             msg`No other machine can reach ${{ target: input.targetLabel }} at an address this app knows.`,
           )
         : null;
@@ -94,10 +97,10 @@ export function linkPermissionRow(input: {
   const healthNote =
     health === null || (health.kind === "reachable" && health.expiresInDays === null)
       ? null
-      : peerLinkHealthText(health, m);
+      : peerLinkHealthText(health, resolve);
   const routeNote =
     grant?._tag === "Through"
-      ? m(
+      ? resolve(
           msg`${{ intermediary: grant.intermediary.label }} links to ${{ target: input.targetLabel }} at full access, so it gets the pairing code.`,
         )
       : null;

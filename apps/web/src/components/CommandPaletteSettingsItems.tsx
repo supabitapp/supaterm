@@ -1,5 +1,5 @@
 import { useLocation, useNavigate } from "@tanstack/react-router";
-import { mFallback, useMessages } from "gt-react";
+import { useMessages, mSource } from "gt-react";
 import { SettingsIcon } from "@supaterm/icons";
 
 import { ITEM_ICON_CLASS, type CommandPaletteActionItem } from "./CommandPalette.logic";
@@ -29,7 +29,7 @@ export function useCommandPaletteSettingsItems(
       item.title,
       SETTINGS_SECTION_LABELS[item.to],
       ...(item.searchTerms ?? []),
-    ].flatMap((term) => [messages(term), mFallback(term)]),
+    ].flatMap((term) => [messages(term), mSource(term)]),
     title: messages(item.title),
     description: messages(SETTINGS_SECTION_LABELS[item.to]),
     ...(item.secondary ? { secondary: true } : {}),

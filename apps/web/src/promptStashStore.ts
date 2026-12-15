@@ -12,8 +12,7 @@ import {
 } from "./composerDraftStore";
 import { removeInlineContextReference } from "./lib/composerContextReferences";
 import { createMemoryStorage, type StateStorage } from "./lib/storage";
-import { msg } from "gt-react";
-import { m } from "~/i18n/messages";
+import { mSource, msg } from "gt-react";
 
 export const PROMPT_STASH_STORAGE_KEY = "supaterm:prompt-stash:v2";
 const PROMPT_STASH_STORAGE_VERSION = 2;
@@ -57,7 +56,7 @@ function clearOrphanedPendingImages(entry: PromptStashEntry): PromptStashEntry {
     unreadableImageNames: [
       ...(entry.unreadableImageNames ?? []),
       ...Array.from({ length: entry.pendingImageCount }, (_, index) =>
-        m(msg`image ${{ index: index + 1 }} (not saved before reload)`),
+        mSource(msg`image ${{ index: index + 1 }} (not saved before reload)`),
       ),
     ],
   };

@@ -5,7 +5,6 @@ import type { EnvironmentId, ThreadId } from "@supaterm/contracts";
 import * as Option from "effect/Option";
 import { AsyncResult } from "effect/reactivity";
 import * as Haptics from "expo-haptics";
-import { m } from "../../i18n/messages";
 import { useEffect, useRef } from "react";
 import { AccessibilityInfo, Platform, ToastAndroid } from "react-native";
 
@@ -18,7 +17,7 @@ import { assetEnvironment } from "../../state/assets";
 import { usePreparedConnection } from "../../state/session";
 import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
 import { fileChipShareSource, type FileChipTarget } from "./fileChipMenu";
-import { msg, useGT } from "gt-react-native";
+import { msg, useGT, useMessages } from "gt-react-native";
 
 export function useFileChipShare(
   environmentId: EnvironmentId,
@@ -26,6 +25,7 @@ export function useFileChipShare(
   sourceIdentifier: string,
   onSavedToPhotos?: () => void,
 ) {
+  const m = useMessages();
   const gt = useGT();
   const connection = usePreparedConnection(environmentId);
   const httpBaseUrl = Option.isSome(connection) ? connection.value.httpBaseUrl : null;

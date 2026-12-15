@@ -16,8 +16,8 @@ import type { EnvironmentPresentation } from "~/state/environments";
 import { usePreparedConnection } from "~/state/session";
 import { isDesktopLocalConnectionTarget } from "~/connection/desktopLocal";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
-import { msg, useMessages } from "gt-react";
-import { m, type MessageResolver } from "~/i18n/messages";
+import { msg, useMessages, mSource } from "gt-react";
+import type { MessageResolver } from "~/i18n/messages";
 
 export function formatDesktopSshTarget(target: DesktopSshEnvironmentTarget): string {
   const host =
@@ -28,7 +28,7 @@ export function formatDesktopSshTarget(target: DesktopSshEnvironmentTarget): str
 
 export function thisMachineLabel(
   environment: EnvironmentPresentation,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string | null {
   return environment.entry.target._tag === "PrimaryConnectionTarget"
     ? resolve(msg("This machine"))
@@ -39,7 +39,7 @@ export function thisMachineLabel(
 export function distinguishingAddress(
   environment: EnvironmentPresentation,
   environments: ReadonlyArray<EnvironmentPresentation>,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string | undefined {
   return thisMachineLabel(environment, resolve) === null &&
     environments.some((other) => other !== environment && other.label === environment.label)
@@ -54,7 +54,7 @@ export function distinguishingAddress(
 export function environmentTransportLabel(
   environment: EnvironmentPresentation,
   activeTarget: ConnectionTarget | null = null,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   const thisMachine = thisMachineLabel(environment, resolve);
   if (thisMachine !== null) return thisMachine;

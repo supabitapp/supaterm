@@ -28,7 +28,7 @@ import { useEnvironmentPresentation } from "./presentation";
 import { useEnvironmentQuery } from "./query";
 import { useAtomQueryRunner } from "./use-atom-query-runner";
 import { msg, useMessages } from "gt-react-native";
-import { m } from "../i18n/messages";
+import { MarkedText, translatableMessage } from "@supaterm/client-runtime/errors";
 
 export type { AssetUrlFailureReason, AssetUrlState } from "./asset-url-state";
 
@@ -202,6 +202,7 @@ class AssetUrlUnavailableError extends Schema.TaggedError<AssetUrlUnavailableErr
   "AssetUrlUnavailableError",
   {
     message: Schema.String,
+    i18nMessage: Schema.optionalKey(MarkedText),
     cause: Schema.optional(Schema.Defect()),
   },
 ) {}
@@ -228,7 +229,7 @@ const freshAssetUrlFamily = Atom.family((key: FreshAssetUrlKey) =>
             }))
           : Effect.fail(
               new AssetUrlUnavailableError({
-                message: m(msg("Reconnect to this environment and try again.")),
+                ...translatableMessage(msg("Reconnect to this environment and try again.")),
               }),
             ),
       ),

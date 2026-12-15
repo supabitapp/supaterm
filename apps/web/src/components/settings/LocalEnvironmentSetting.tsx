@@ -15,10 +15,11 @@ import { Spinner } from "../ui/spinner";
 import { SettingsSwitch } from "./SettingsSwitch";
 import { SettingsRow } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
-import { T, useGT } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 
 // Toggling relaunches desktop; the switch reflects startup state.
 export function LocalEnvironmentSetting() {
+  const m = useMessages();
   const searchableSetting = useSearchableSetting();
   const gt = useGT();
   const setEnabled = window.desktopBridge?.setLocalEnvironmentEnabled;

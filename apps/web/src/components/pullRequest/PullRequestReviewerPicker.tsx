@@ -29,7 +29,7 @@ import { PullRequestCandidatePicker } from "./PullRequestCandidatePicker";
 import { PullRequestActorLabel } from "./pullRequestPresentation";
 import { readableFailure } from "./pullRequestDetail.logic";
 import { msg, T, useGT, useMessages } from "gt-react";
-import { m, type MessageResolver } from "~/i18n/messages";
+import { type MessageResolver } from "~/i18n/messages";
 
 const TRUNCATED_LABELS: Record<
   ReviewerTruncation,
@@ -115,8 +115,8 @@ export function PullRequestReviewerPicker({
     toastManager.add({
       type: "error",
       title: requested
-        ? m(msg`Could not ask ${{ logins }} for a review`)
-        : m(msg`Could not take back the review request to ${{ logins }}`),
+        ? resolve(msg`Could not ask ${{ logins }} for a review`)
+        : resolve(msg`Could not take back the review request to ${{ logins }}`),
       description: readableFailure(
         squashAtomCommandFailure(result),
         "The host refused it. Check that you have write access on this repository, and that they still have access to it.",

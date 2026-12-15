@@ -56,7 +56,7 @@ import {
 } from "../connection/ConnectionDiagnosisDetails";
 import { environmentStatusText } from "../connection/environmentStatusText";
 import { msg, T, useGT, Var, useMessages } from "gt-react-native";
-import { m, type MessageResolver } from "../../i18n/messages";
+import { type MessageResolver } from "../../i18n/messages";
 
 const BRANCH_SEARCH_DEBOUNCE_MS = 150;
 
@@ -283,6 +283,7 @@ export function NewTaskEnvironmentPickerRouteScreen() {
 }
 
 export function NewTaskBranchPickerRouteScreen() {
+  const m = useMessages();
   const gt = useGT();
   const flow = useServedNewTaskFlow();
   const canWriteSourceControl = useEnvironmentScope(

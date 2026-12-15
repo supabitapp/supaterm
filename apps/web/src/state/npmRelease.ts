@@ -10,8 +10,7 @@ import { Atom } from "effect/reactivity";
 import { environmentSummaries } from "./presentation";
 import { primaryEnvironmentIdAtom } from "./primaryEnvironment";
 import { serverEnvironment } from "./server";
-import { msg } from "gt-react";
-import { m } from "../i18n/messages";
+import { msg, mSource } from "gt-react";
 import { type MessageResolver } from "~/i18n/messages";
 
 export interface NpmRelease {
@@ -27,11 +26,11 @@ const supportsLookup = (config: ServerConfig | null) =>
 
 export function npmReleaseFailureMessage(
   cause: Cause.Cause<unknown>,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   const error = Option.getOrUndefined(Cause.findErrorOption(cause));
   return isServerNpmReleaseError(error)
-    ? error.message
+    ? new ServerNpmReleaseError({ reason: resolve(error.reason) }).message
     : resolve(
         msg(
           "Could not check this environment's npm registry. Check the connection and registry settings.",
@@ -82,7 +81,7 @@ export const npmReleaseAtom = Atom.family((spec: string) =>
       candidates[0];
     if (environmentId === undefined) {
       return Effect.fail(
-        new ServerNpmReleaseError({ reason: m(msg("Connect to a server to check releases.")) }),
+        new ServerNpmReleaseError({ reason: msg("Connect to a server to check releases.") }),
       );
     }
     const config = get(serverEnvironment.configValueAtom(environmentId));

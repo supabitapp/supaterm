@@ -12,8 +12,7 @@ import { useAtomCommand } from "~/state/use-atom-command";
 
 import { Button } from "../ui/button";
 import { toastManager } from "../ui/toast";
-import { msg, useGT } from "gt-react";
-import { m } from "~/i18n/messages";
+import { msg, useGT, useMessages } from "gt-react";
 
 /**
  * Resolves or unresolves a thread from the conversation, so threads without a diff line (such as
@@ -32,6 +31,7 @@ export function PullRequestResolveThreadButton({
   thread: Pick<PullRequestConversationThread, "id" | "isResolved" | "canResolve">;
   onRefresh: () => void;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const [pending, setPending] = useState(false);
   const setThreadResolution = useAtomCommand(pullRequestEnvironment.setThreadResolution, {

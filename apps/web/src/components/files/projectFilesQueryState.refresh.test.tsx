@@ -14,6 +14,10 @@ const authorizationMocks = vi.hoisted(() => ({
   phase: "connected" as "connected" | "offline",
 }));
 
+vi.mock("gt-react", async (importOriginal) => {
+  const gt = await importOriginal<typeof import("gt-react")>();
+  return { ...gt, useMessages: () => gt.mSource };
+});
 vi.mock("~/state/session", () => ({
   environmentSession: { sessionStateAtom: () => authorizationMocks.sessionAtom },
 }));
@@ -83,10 +87,6 @@ vi.mock("react", async (importOriginal) => {
     useMemo: <A,>(factory: () => A) => factory(),
     useRef: reactHooks.useRef,
   };
-});
-vi.mock("gt-react", async (importOriginal) => {
-  const gt = await importOriginal<typeof import("gt-react")>();
-  return { ...gt, useMessages: () => gt.mFallback };
 });
 
 vi.mock("~/state/projects", () => ({

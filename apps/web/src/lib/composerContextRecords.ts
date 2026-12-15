@@ -70,7 +70,7 @@ import {
   type TerminalContextDraft,
 } from "./terminalContext";
 import type { ReviewCommentContext } from "~/reviewCommentContext";
-import { mFallback, msg, plural as gtPlural, part, select } from "gt-react";
+import { msg, plural as gtPlural, part, select, mSource } from "gt-react";
 import type { MessageResolver } from "~/i18n/messages";
 import { changeRequestTermKind } from "~/components/pullRequest/changeRequestTerm";
 
@@ -341,7 +341,7 @@ export function previewAnnotationContextLabel(
     return `${trimCutPrefix(characters.slice(0, end).join(""), characters[end] ?? "")}…`;
   }
   const fallback = msg("Preview annotation");
-  return annotation.pageTitle?.trim() || (resolve ?? mFallback)(fallback);
+  return annotation.pageTitle?.trim() || (resolve ?? mSource)(fallback);
 }
 
 export function terminalContextReference(context: TerminalContextDraft): ComposerContextReference {

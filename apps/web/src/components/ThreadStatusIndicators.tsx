@@ -83,8 +83,8 @@ import {
 } from "./pullRequest/pullRequestIcons";
 import { showPullRequestLinkContextMenu } from "./pullRequest/pullRequestLinkContextMenu";
 import { resolvePullRequestState } from "./pullRequest/pullRequestPresentation";
-import { useGT, msg, useMessages, plural, select, part, T, Var } from "gt-react";
-import { m, type MessageResolver } from "~/i18n/messages";
+import { useGT, msg, useMessages, plural, select, part, T, Var, mSource } from "gt-react";
+import type { MessageResolver } from "~/i18n/messages";
 import { changeRequestTermKind, type ChangeRequestTermKind } from "./pullRequest/changeRequestTerm";
 import { ThreadDetailsIssueRows } from "./chat/ThreadDetailsIssueRows";
 import { IssueGlyph, issueStatePresentation } from "./issue/issuePresentation";
@@ -168,6 +168,7 @@ export function useThreadDisplayedPullRequest(
   branchPr: ThreadPr = null,
   branchSourceControlProvider?: VcsStatusResult["sourceControlProvider"],
 ) {
+  const m = useMessages();
   const linkedStatus = useLinkedThreadPullRequest(
     environmentId,
     thread?.pullRequests,
@@ -459,7 +460,7 @@ function resolveThreadPullRequestBadgePresentation(
     readonly url?: string | undefined;
     readonly status: PrStatusIndicator | null;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ThreadPullRequestBadgePresentation | null {
   const terminology = changeRequestTerminologyForUrl(url);
   if (badge?.kind === "stack") {
@@ -936,7 +937,7 @@ function LinkedPullRequestMiniListItem({
   line: PullRequestListLine;
   onOpenPullRequest: ((event: MouseEvent<HTMLAnchorElement>, url: string) => void) | undefined;
 }) {
-  const messages = useMessages();
+  const m = useMessages();
   const pr = useLinkedPullRequestStatus(environmentId, projectId, line.link)?.pr ?? null;
   return (
     <ThreadPullRequestMiniListItem
@@ -946,7 +947,7 @@ function LinkedPullRequestMiniListItem({
       presentation={
         pr === null
           ? null
-          : resolvePullRequestState({ state: pr.state, isDraft: pr.isDraft ?? false }, messages)
+          : resolvePullRequestState({ state: pr.state, isDraft: pr.isDraft ?? false }, m)
       }
       onOpenPullRequest={onOpenPullRequest}
     />
@@ -1011,7 +1012,7 @@ function ThreadPullRequestMiniListItem({
 export function prStatusIndicator(
   pr: ThreadPr,
   provider: VcsStatusResult["sourceControlProvider"] | null | undefined,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): PrStatusIndicator | null {
   if (!pr) return null;
   const term = changeRequestTermKind(sourceControlClients.get(provider?.kind).changeRequest);
@@ -1041,8 +1042,8 @@ export function ChangeRequestStatusIcon({
   readonly isDraft?: boolean | undefined;
   readonly className?: string | undefined;
 }) {
-  const messages = useMessages();
-  const presentation = resolvePullRequestState({ state, isDraft }, messages);
+  const m = useMessages();
+  const presentation = resolvePullRequestState({ state, isDraft }, m);
   return <presentation.Icon className={className} />;
 }
 
@@ -1104,7 +1105,7 @@ export function resolveDisplayedThreadPrProvider(input: {
 
 export function terminalStatusFromRunningIds(
   runningTerminalIds: ReadonlyArray<string>,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): TerminalStatusIndicator | null {
   if (runningTerminalIds.length === 0) {
     return null;
@@ -1260,6 +1261,7 @@ function ThreadStatusLabel({
 }
 
 export function ThreadRowLeadingStatus({ thread }: { thread: SidebarThreadSummary }) {
+  const m = useMessages();
   const gt = useGT();
   const { leaseLiveStatus, rowRef } = useSidebarRowSubscriptionLease(false);
   // A new ref callback would detach and reattach the row, and each reattach sets lease state.
@@ -1357,6 +1359,7 @@ export function ThreadRowLeadingStatus({ thread }: { thread: SidebarThreadSummar
 }
 
 export function ThreadRowTrailingStatus({ thread }: { thread: SidebarThreadSummary }) {
+  const m = useMessages();
   const gt = useGT();
   const runningTerminalIds = useThreadRunningTerminalIds({
     environmentId: thread.environmentId,
@@ -1486,7 +1489,9 @@ export function ThreadSearchPullRequestNumber({
       url: matchesCurrent
         ? url
         : match?.references.find((reference) => /^https?:\/\//.test(reference)),
-      status: matchesCurrent ? prStatusIndicator(pr, linked?.sourceControlProvider, m) : null,
+      status: matchesCurrent
+        ? prStatusIndicator(pr, linked?.sourceControlProvider, messages)
+        : null,
     },
     messages,
   );

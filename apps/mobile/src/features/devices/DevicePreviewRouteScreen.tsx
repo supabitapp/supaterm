@@ -44,8 +44,7 @@ import {
   type ThreadDevicePreview,
 } from "./threadDevicePreviews";
 import { createShakeDetector } from "./shakeDetector";
-import { msg, T, useGT } from "gt-react-native";
-import { m } from "../../i18n/messages";
+import { msg, T, useGT, useMessages } from "gt-react-native";
 
 const OVERLAY_ENTERING = FadeIn.duration(160).reduceMotion(ReduceMotion.System);
 const OVERLAY_EXITING = FadeOut.duration(120).reduceMotion(ReduceMotion.System);
@@ -90,6 +89,7 @@ export function DevicePreviewScreen({
   readonly initialDeviceKey?: string;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const embedded = onMaximize !== undefined;
   const insets = useSafeAreaInsets();
   // In a pane the stream sits below the pane's bar, which content otherwise slides under.

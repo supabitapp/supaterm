@@ -9,8 +9,7 @@ import {
   type PaneDragPayload,
 } from "../../chatPanes/paneDrop";
 import type { ThreadContextDropRef } from "./threadContextDrop.logic";
-import { msg } from "gt-react";
-import { m } from "~/i18n/messages";
+import { msg, useMessages } from "gt-react";
 
 export const THREAD_CONTEXT_DROP_EVENT = "supaterm-thread-context-drop";
 
@@ -59,7 +58,8 @@ function setGhost(next: ThreadContextDragGhost | null) {
 }
 
 export function useThreadContextDragGhost(): ThreadContextDragGhost | null {
-  return useSyncExternalStore(
+  const m = useMessages();
+  const current = useSyncExternalStore(
     (listener) => {
       listeners.add(listener);
       return () => listeners.delete(listener);
@@ -67,6 +67,8 @@ export function useThreadContextDragGhost(): ThreadContextDragGhost | null {
     () => ghost,
     () => null,
   );
+  if (current === null || current.verb === null) return current;
+  return { ...current, verb: m(current.verb) };
 }
 
 let overTarget: HTMLElement | null = null;
@@ -98,7 +100,7 @@ export function moveThreadContextDrag(
   const paneTarget = target ? null : findPaneDropTarget(point, payload);
   setPaneDropHover(paneTarget);
   const verb = target
-    ? m(msg("Add as context"))
+    ? msg("Add as context")
     : paneTarget
       ? paneDropVerb(paneTarget.zone, payload)
       : null;

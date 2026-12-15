@@ -420,7 +420,7 @@ import {
 import { useMessageTimeFormatter } from "./useMessageTimeFormatter";
 import { T, useMessages, useGT, msg, part, plural, useLocale } from "gt-react-native";
 import { threadErrorText } from "@supaterm/client-runtime/state/threads";
-import { m, type MessageResolver } from "../../i18n/messages";
+import { type MessageResolver } from "../../i18n/messages";
 
 // iOS interactive dismissal starts only once the finger reaches the keyboard, below the floating
 // composer, so a drag toward older messages dismisses it explicitly.
@@ -1008,7 +1008,7 @@ function MessageAttachmentFile(props: {
       if (controller.signal.aborted) return finish(null);
       if (result._tag === "Failure") {
         const error = squashAtomCommandFailure(result);
-        return finish(errorDisplayMessage(error, m) ?? gt`The attachment is unavailable.`);
+        return finish(errorDisplayMessage(error, messages) ?? gt`The attachment is unavailable.`);
       }
       const url = resolveAssetUrl(httpBaseUrl, result.value.relativeUrl);
       if (url === null) return finish(gt`The attachment could not be opened.`);
@@ -1022,7 +1022,7 @@ function MessageAttachmentFile(props: {
       );
       if (shared._tag === "Failure") {
         const error = squashAtomCommandFailure(shared);
-        return finish(errorDisplayMessage(error, m) ?? gt`The attachment is unavailable.`);
+        return finish(errorDisplayMessage(error, messages) ?? gt`The attachment is unavailable.`);
       }
       finish(null);
     })();
@@ -2191,7 +2191,7 @@ function renderFeedEntry(
             numberOfLines={1}
             className="shrink font-supaterm-medium text-sm text-foreground-muted"
           >
-            {m(msg({ context: "message not yet sent" })`Pending`)}
+            {props.resolve(msg({ context: "message not yet sent" })`Pending`)}
           </Text>
         </View>
       </View>
@@ -2494,7 +2494,11 @@ function renderFeedEntry(
       const active = props.inProgressTurnId !== null && message.runId === props.inProgressTurnId;
       return (
         <ThreadContextDivider
-          label={active ? m(msg("Compacting context")) : m(msg("Context compaction"))}
+          label={
+            active
+              ? props.resolve(msg("Compacting context"))
+              : props.resolve(msg("Context compaction"))
+          }
           icon="arrow.down.right.and.arrow.up.left"
           iconColor={iconSubtleColor}
           active={active}
@@ -2581,7 +2585,7 @@ function renderFeedEntry(
         >
           {presentation.attribution === "supaterm" ? (
             <Text className="mb-1 pr-1 font-supaterm-medium text-2xs text-foreground-muted opacity-60">
-              {m(msg("Sent by Supaterm"))}
+              {props.resolve(msg("Sent by Supaterm"))}
             </Text>
           ) : null}
           {mediaAttachments.length + pendingMedia.length > 0 ? (
@@ -2680,7 +2684,7 @@ function renderFeedEntry(
                       <Pressable
                         key={attachment.id}
                         accessibilityRole="imagebutton"
-                        accessibilityLabel={m(msg`Open ${{ name: attachment.name }}`)}
+                        accessibilityLabel={props.resolve(msg`Open ${{ name: attachment.name }}`)}
                         onPress={() => {
                           const source = composerImageGallery([attachment])[0];
                           if (source)
@@ -2786,8 +2790,8 @@ function renderFeedEntry(
                 !entry.acknowledged &&
                 entry.id !== props.pendingFoldMessageId
                   ? entry.pendingMessage.failure !== undefined
-                    ? m(msg("Not sent"))
-                    : m(msg({ context: "message not yet sent" })`Pending`)
+                    ? props.resolve(msg("Not sent"))
+                    : props.resolve(msg({ context: "message not yet sent" })`Pending`)
                   : props.formatMessageTime(message.createdAt)}
               </Text>
               {entry.pendingMessage &&
@@ -2802,7 +2806,7 @@ function renderFeedEntry(
               entry.pendingMessage.messageId !== props.dispatchingMessageId ? (
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={m(msg("Edit pending message"))}
+                  accessibilityLabel={props.resolve(msg("Edit pending message"))}
                   hitSlop={8}
                   className="size-7 items-center justify-center"
                   onPress={() => {
@@ -2855,7 +2859,7 @@ function renderFeedEntry(
           entry.pendingMessage?.failure !== undefined &&
           !entry.acknowledged ? (
             <Text className="max-w-[85%] pr-0.5 text-right text-xs text-danger-foreground">
-              {entry.pendingMessage.failure}
+              {props.resolve(entry.pendingMessage.failure)}
             </Text>
           ) : null}
         </Animated.View>
@@ -2920,7 +2924,7 @@ function renderFeedEntry(
         {showAssistantMeta ? (
           <View className="mt-1 flex-row items-center gap-1">
             <CopyTextButton
-              accessibilityLabel={m(msg("Copy message"))}
+              accessibilityLabel={props.resolve(msg("Copy message"))}
               text={renderCodexDirectivesForCopy(renderedText)}
               onBeforeCopy={props.onCancelPendingWorkRowCopy}
               tintColor={iconSubtleColor}
@@ -3821,7 +3825,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
         };
       }
       const target = resolveFileChipTarget(href, props.workspaceRoot, readHomeDirectory());
-      return target ? fileChipMenu(target, m, mediaLibraryKind) : undefined;
+      return target ? fileChipMenu(target, messages, mediaLibraryKind) : undefined;
     },
     onFileContextMenuAction: (href, actionId, reply) => {
       const skill = enrichedSkillReference(href, props.skills);
@@ -4610,7 +4614,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     }
     void coordinator.copy({
       ...request,
-      resolve: m,
+      resolve: messages,
       onCopy: commitCopyWorkRow,
     });
   };

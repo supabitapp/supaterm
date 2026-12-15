@@ -10,12 +10,12 @@ import {
   type SidePulseSettings as SidePulseSettingsValue,
 } from "@supaterm/contracts";
 import { sidePulseEffectUsesColor, sidePulseLightColor } from "@supaterm/shared/sidePulsePrograms";
-import { msg, T, useGT, useMessages, type Msg } from "gt-react";
+import { mSource, msg, T, useGT, useMessages, type Msg } from "gt-react";
 import { useEffect, useState } from "react";
 
 import { useDesktopDeviceState } from "../../../hooks/useDesktopDeviceState";
 import { updateClientSettings, useClientSettings } from "../../../hooks/useSettings";
-import { m, type MessageResolver } from "../../../i18n/messages";
+import type { MessageResolver } from "../../../i18n/messages";
 import { cn, isMacPlatform } from "../../../lib/utils";
 import { Button } from "../../ui/button";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../../ui/select";
@@ -234,7 +234,7 @@ function SidePulseLightRow({
 function connectionSummary(
   enabled: boolean,
   state: SidePulseDeviceState | null,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): { readonly label: string | null; readonly description: string; readonly tone: Tone } {
   const defaultDescription = resolve(DEFAULT_DESCRIPTION);
   if (!enabled) {

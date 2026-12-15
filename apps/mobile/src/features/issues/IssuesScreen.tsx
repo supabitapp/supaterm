@@ -58,7 +58,7 @@ import type { WorkspaceFilterMenu } from "../layout/workspace/workspace-filter-m
 import { WorkspaceHeaderActions } from "../layout/workspace/WorkspaceHeaderActions";
 import { issueListFiltersAtom, issueSearchQuery } from "./issueListFilters";
 import { msg, useGT, useMessages, type Msg } from "gt-react-native";
-import { m, type MessageResolver } from "../../i18n/messages";
+import { type MessageResolver } from "../../i18n/messages";
 
 const DEFAULT_ISSUE_LIST_INPUT = { state: "open", involvement: "all", limit: 50 } as const;
 const STATES = {
@@ -190,7 +190,7 @@ export function IssuesScreen(
     if (!AsyncResult.isFailure(result)) return result.value;
     const failure = squashAtomCommandFailure(result);
     return {
-      failure: failure instanceof Error ? failure.message : m(msg("The next page failed.")),
+      failure: failure instanceof Error ? failure.message : messages(msg("The next page failed.")),
     };
   };
   const [rereadPages] = useState(createIssuePageRereader);

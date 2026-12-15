@@ -1,4 +1,4 @@
-import { useGT } from "gt-react";
+import { useGT, useMessages } from "gt-react";
 import { CheckIcon, CopyIcon } from "@supaterm/icons";
 import { memo, useRef } from "react";
 
@@ -28,11 +28,12 @@ export const MessageCopyButton = memo(function MessageCopyButton({
   variant?: "outline" | "ghost";
   className?: string;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const label = labelProp ?? gt`Copy message`;
   const ref = useRef<HTMLButtonElement>(null);
   const { copyToClipboard, isCopied } = useCopyToClipboard<void>({
-    onError: (error: Error) => showAnchoredCopyErrorToast(ref, error),
+    onError: (error: Error) => showAnchoredCopyErrorToast(ref, error, m),
     timeout: ANCHORED_COPY_TOAST_TIMEOUT_MS,
     ...(extraFlavors ? { extraFlavors } : {}),
   });

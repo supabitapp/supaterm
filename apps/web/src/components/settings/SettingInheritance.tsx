@@ -25,8 +25,8 @@ import {
   pickSettingField,
 } from "./scopedSettings";
 import { settingsScopeEnvironmentLabels } from "./settingsScopeAxis";
-import { msg, T, useGT, useMessages, plural, part, type Msg } from "gt-react";
-import { m, type MessageResolver } from "../../i18n/messages";
+import { msg, T, useGT, useMessages, plural, part, type Msg, mSource } from "gt-react";
+import { type MessageResolver } from "../../i18n/messages";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 interface InheritanceLayer {
@@ -66,7 +66,7 @@ const BACKGROUND_ACTIVITY_PROFILE_LABELS: Record<string, string | Msg> = {
 function formatValue(
   key: keyof ServerSettings,
   value: unknown,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   if (value === null || value === undefined) {
     return key === "pullRequestMergeMethod"
@@ -162,7 +162,7 @@ export function settingInheritanceLayers(
   target: ScopedSettingsTarget,
   environmentSettings: ServerSettings,
   key: keyof ServerSettings,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
   field?: SettingField,
 ): readonly InheritanceLayer[] {
   const pick = (value: unknown): unknown => pickSettingField(value, field);

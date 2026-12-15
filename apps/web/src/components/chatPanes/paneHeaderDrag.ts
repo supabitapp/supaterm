@@ -4,8 +4,8 @@ import {
   endThreadContextDrag,
   moveThreadContextDrag,
 } from "../chat/threadContextDrag";
-import { msg } from "gt-react";
-import { m } from "~/i18n/messages";
+import { msg, mSource } from "gt-react";
+import type { MessageResolver } from "~/i18n/messages";
 
 const PANE_DRAG_DISTANCE = 4;
 
@@ -13,10 +13,15 @@ const PANE_DRAG_DISTANCE = 4;
  * Drags a pane by its header grip onto another pane, through the same channel
  * as sidebar thread drags: an edge moves the pane there, the middle swaps.
  */
-export function startPaneDrag(event: PointerEvent, paneId: string, title: string) {
+export function startPaneDrag(
+  event: PointerEvent,
+  paneId: string,
+  title: string,
+  resolve: MessageResolver = mSource,
+) {
   if (!event.isPrimary || event.button !== 0) return null;
   const payload = { kind: "pane", paneId } as const;
-  const label = { title: title.trim() || m(msg("Thread")), count: 1 };
+  const label = { title: title.trim() || resolve(msg("Thread")), count: 1 };
   return new SidebarPointerSensor({
     active: paneId,
     event,

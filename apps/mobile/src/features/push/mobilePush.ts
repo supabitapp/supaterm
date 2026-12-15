@@ -26,10 +26,9 @@ import {
   type SubscriptionStore,
   type Subscription,
 } from "./subscriptions";
-import { msg, part, plural } from "gt-react-native";
+import { getMessages, msg, part, plural } from "gt-react-native";
 import { Platform } from "react-native";
 import { connectionAtomRuntime } from "../../connection/runtime";
-import { m } from "../../i18n/messages";
 import { logDiagnostic } from "../../lib/diagnosticLog";
 import { appAtomRegistry } from "../../state/atom-registry";
 
@@ -175,7 +174,8 @@ async function currentToken() {
 const maxTranslatedCount = 25;
 const renewalInterval = 24 * 60 * 60 * 1000;
 
-function pushMetadata(id: EnvironmentId) {
+async function pushMetadata(id: EnvironmentId) {
+  const m = await getMessages();
   const active = (count: number) =>
     m(
       msg`${plural({ count }, { one: part`${{ count }} active agent`, other: part`${{ count }} active agents` })}`,
@@ -235,8 +235,8 @@ async function enroll(store: SubscriptionStore, id: EnvironmentId, previous?: En
   const token = await currentToken();
   const tokenHash = pushTokenHash(token);
   const status = await configure(id, { action: "status" });
+  const metadata = await pushMetadata(id);
   store.ensureCurrent();
-  const metadata = pushMetadata(id);
   const labels = pushTokenHash(metadata);
   if (store.preferences.onlyWhenNeeded && status.onlyWhenNeeded === undefined) {
     if (previous) await revoke(store, id, previous);
@@ -516,7 +516,7 @@ export const refreshActivity = (
         newCard = Platform.OS === "ios";
         if (Platform.OS === "android") {
           const keys = pushKeys(decodeBase64(record.secret), record.publicKey, record.installation);
-          await native.saveKey(record.keyId, encodeBase64(keys.key), pushMetadata(id));
+          await native.saveKey(record.keyId, encodeBase64(keys.key), await pushMetadata(id));
           ensureLive();
         }
         await store.save(id, { ...record, activityChannel: channel });

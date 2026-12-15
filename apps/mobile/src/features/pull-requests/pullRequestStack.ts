@@ -1,14 +1,14 @@
 import type { ChangeRequestTerminology } from "@supaterm/client-runtime/source-control-clients";
 import type { PullRequestRef, PullRequestStack, ThreadPullRequestLink } from "@supaterm/contracts";
-import { msg, select, plural, part } from "gt-react-native";
-import { m, type MessageResolver } from "../../i18n/messages";
+import { msg, select, plural, part, mSource } from "gt-react-native";
+import { type MessageResolver } from "../../i18n/messages";
 import { changeRequestTermKind } from "../../lib/changeRequestTerm";
 
 export function pullRequestStackMerge(
   stack: PullRequestStack,
   number: number,
   terminology: ChangeRequestTerminology,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ) {
   const term = changeRequestTermKind(terminology);
   const position = stack.layers.findIndex((layer) => layer.number === number);
@@ -53,7 +53,7 @@ export function pullRequestStackMergeLabel(
   label: string,
   count: number,
   number: number,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ) {
   return resolve(
     msg`${plural(

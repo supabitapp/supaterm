@@ -10,7 +10,9 @@ import * as Effect from "effect/Effect";
 import { connectionAtomRuntime } from "../connection/runtime";
 import { readEnvironmentScope } from "./session";
 import { msg } from "gt-react-native";
-import { m } from "../i18n/messages";
+import { withI18nMessage } from "@supaterm/client-runtime/errors";
+
+const denial = msg("This connection cannot change attachments.");
 
 function requireAttachmentWriteAccess<W extends { readonly environmentId: EnvironmentId }, A, E>(
   command: AtomCommand<W, A, E>,
@@ -22,10 +24,13 @@ function requireAttachmentWriteAccess<W extends { readonly environmentId: Enviro
         readEnvironmentScope(input.environmentId, AuthOrchestrationOperateScope)
           ? command.run(registry, input)
           : Effect.fail(
-              new EnvironmentAuthorizationError({
-                message: m(msg("This connection cannot change attachments.")),
-                requiredScope: AuthOrchestrationOperateScope,
-              }),
+              withI18nMessage(
+                new EnvironmentAuthorizationError({
+                  message: denial,
+                  requiredScope: AuthOrchestrationOperateScope,
+                }),
+                denial,
+              ),
             ),
       ),
   };

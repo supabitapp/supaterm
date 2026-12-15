@@ -411,6 +411,7 @@ function LayoutChip(props: {
   readonly token: SidebarRowToken;
   readonly content: ThreadRowItemContent;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const { token, content } = props;
   if (token.id === "spacer") {
@@ -438,7 +439,7 @@ function LayoutChip(props: {
             {content.title}
           </Text>
         ) : (
-          threadRowItemNode(token, content)
+          threadRowItemNode(token, content, m)
         )}
         {token.form ? (
           <SymbolView name="chevron.down" size={10} tintColorClassName="accent-foreground-muted" />

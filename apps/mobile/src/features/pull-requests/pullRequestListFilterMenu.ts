@@ -1,7 +1,7 @@
-import { msg, type Msg } from "gt-react-native";
+import { msg, mSource, type Msg } from "gt-react-native";
 
 import type { MenuProps } from "../../components/ui/Menu.types";
-import { m, type MessageResolver } from "../../i18n/messages";
+import { type MessageResolver } from "../../i18n/messages";
 import {
   distinctIgnoringCase,
   includesIgnoringCase,
@@ -72,7 +72,7 @@ export function createPullRequestListFilterMenu(
     /** Opens a picker that searches the host, for a label or author no loaded row carries. */
     readonly onSearch: (kind: "labels" | "authors") => void;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ) {
   const { value } = props;
   const selectedLabels = distinctIgnoringCase(value.filters.labels?.flat() ?? []);

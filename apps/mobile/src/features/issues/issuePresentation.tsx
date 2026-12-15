@@ -15,8 +15,8 @@ import { ENVIRONMENT_REQUEST_INTERRUPTED } from "../../state/query";
 import { pullRequestLabelColor } from "../pull-requests/pullRequestList";
 import { usePullRequestConnected } from "../pull-requests/usePullRequestConnected";
 import { issueTarget, type IssueParams } from "./issueParams";
-import { msg, useMessages } from "gt-react-native";
-import { m, type MessageResolver } from "../../i18n/messages";
+import { msg, useMessages, mSource } from "gt-react-native";
+import { type MessageResolver } from "../../i18n/messages";
 
 // Open and completed wear the pull request colors for open and merged; closed any other way
 // than completed is grey, because work that stopped must not look like work that finished.
@@ -70,7 +70,7 @@ export function useIssueAccess(params: IssueParams, detail: IssueDetail | null |
 
 export function issueCommandError(
   result: AsyncResult.AsyncResult<unknown, unknown>,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ) {
   if (!AsyncResult.isFailure(result)) return null;
   if (isAtomCommandInterrupted(result)) return resolve(ENVIRONMENT_REQUEST_INTERRUPTED);

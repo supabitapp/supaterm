@@ -118,7 +118,7 @@ import {
 } from "./PullRequestSummaryTab.logic";
 import { msg, T, useGT, Var, useMessages, plural, select, part, type Msg } from "gt-react";
 import { changeRequestTermKind } from "./changeRequestTerm";
-import { m, type MessageResolver } from "~/i18n/messages";
+import { type MessageResolver } from "~/i18n/messages";
 
 function reviewerKey(login: string): string {
   return login.toLowerCase();
@@ -671,7 +671,7 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
   const openCheck = (url: string) => {
     void openLink(url).catch((error: unknown) => {
       console.error(error);
-      toastManager.add({ type: "error", title: m(msg("Unable to open check details")) });
+      toastManager.add({ type: "error", title: messages(msg("Unable to open check details")) });
     });
   };
 
@@ -790,7 +790,7 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
     const saved = result._tag === "Success";
     setDescriptionDraft((draft) => settleDescriptionSave(draft, key, saved));
     if (!saved)
-      toastManager.add({ type: "error", title: m(msg("Could not save the description")) });
+      toastManager.add({ type: "error", title: messages(msg("Could not save the description")) });
     if (descriptionSavesRunning.current === 0) onRefresh();
     return saved;
   };
@@ -825,7 +825,7 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
       });
       if (result._tag === "Failure") {
         dispatchCommentEdit({ kind: "failed", target });
-        toastManager.add({ type: "error", title: m(msg("Could not save the comment")) });
+        toastManager.add({ type: "error", title: messages(msg("Could not save the comment")) });
         return;
       }
       dispatchCommentEdit({ kind: "saved", target });

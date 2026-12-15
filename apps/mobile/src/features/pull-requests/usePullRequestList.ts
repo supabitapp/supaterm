@@ -35,8 +35,7 @@ import {
   type EnvironmentPullRequestListEntry,
   type PullRequestListPages,
 } from "./pullRequestList";
-import { msg, useMessages } from "gt-react-native";
-import { m } from "../../i18n/messages";
+import { msg, useMessages, type M, getMessages } from "gt-react-native";
 
 type ListTarget = { readonly environmentId: EnvironmentId; readonly input: PullRequestListInput };
 type Read = <A>(atom: Atom.Atom<A>) => A;
@@ -96,6 +95,7 @@ async function loadNextPages(
   retry: boolean,
   signal: AbortSignal,
 ) {
+  const m = await getMessages();
   const responses = await Promise.allSettled(
     continuations(registry, targets).map(async ({ target, pages, input }) => {
       const response = await executeAtomQuery(
@@ -125,10 +125,10 @@ async function loadNextPages(
       }
       registry.set(pagesAtom, next);
       if (input.cursors && Object.keys(next.nextCursors).length && sameAsSent)
-        throw new Error(m(msg("Couldn't advance the list. Try again.")));
+        throw new Error((await getMessages())(msg("Couldn't advance the list. Try again.")));
     }),
   );
-  return requestErrors(responses);
+  return requestErrors(responses, m);
 }
 
 async function refreshHeads(
@@ -136,6 +136,7 @@ async function refreshHeads(
   targets: readonly ListTarget[],
   signal: AbortSignal,
 ) {
+  const m = await getMessages();
   const responses = await Promise.allSettled(
     targets.map(async (target) => {
       await runAtomCommand(
@@ -162,7 +163,7 @@ async function refreshHeads(
       );
     }),
   );
-  return requestErrors(responses);
+  return requestErrors(responses, m);
 }
 
 // One load of each kind per list scope. The atoms are not kept alive, so leaving a scope (a
@@ -396,7 +397,7 @@ export function usePullRequestList(targets: readonly ListTarget[]) {
   };
 }
 
-function requestErrors(results: readonly PromiseSettledResult<unknown>[]) {
+function requestErrors(results: readonly PromiseSettledResult<unknown>[], m: M) {
   return (
     results
       .flatMap((result) =>

@@ -39,8 +39,8 @@ import {
   type PullRequestStatePresentation,
   type PullRequestGlyphIcon,
 } from "./pullRequestIcons";
-import { msg, T, useGT, useMessages, plural, part as gtPart, type Msg } from "gt-react";
-import { m, type MessageResolver } from "~/i18n/messages";
+import { mSource, msg, T, useGT, useMessages, plural, part as gtPart, type Msg } from "gt-react";
+import { type MessageResolver } from "~/i18n/messages";
 
 export function PullRequestLabelChip({
   label,
@@ -130,7 +130,7 @@ export function resolvePullRequestState(
     readonly state: PullRequestState;
     readonly isDraft: boolean;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): PullRequestStatePresentation {
   const key = input.state === "open" && input.isDraft ? "draft" : input.state;
   const presentation = PULL_REQUEST_STATE_PRESENTATION[key];
@@ -278,7 +278,7 @@ function isWorkflowApprovalCheck(check: Pick<PullRequestCheck, "status" | "url">
 
 export function pullRequestCheckStatusLabel(
   check: Pick<PullRequestCheck, "status" | "url">,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   return isWorkflowApprovalCheck(check)
     ? resolve(msg("Awaiting approval"))
@@ -378,7 +378,7 @@ const CHECKS_STATE_PRESENTATION = {
 
 export function pullRequestChecksStatePresentation(
   state: PullRequestChecksState,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ) {
   const presentation = CHECKS_STATE_PRESENTATION[state];
   return { ...presentation, label: resolve(presentation.label) };
@@ -464,7 +464,7 @@ export function pullRequestReviewOutcomeRingClassName(
 
 export function pullRequestReviewOutcomeStaleLabel(
   outcome: PullRequestReviewOutcome,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   return resolve(REVIEW_OUTCOME_PRESENTATION[outcome].staleLabel);
 }
@@ -509,7 +509,7 @@ export function PullRequestReviewOutcomeAvatarBadge({
 
 export function pullRequestReviewOutcomeLabel(
   outcome: PullRequestReviewOutcome,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   return resolve(REVIEW_OUTCOME_PRESENTATION[outcome].label);
 }
@@ -694,7 +694,7 @@ export function PullRequestMetaLine({
 
 export function summarizePullRequestChecks(
   checks: ReadonlyArray<PullRequestCheck>,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   if (checks.length === 0) return resolve(msg("No checks reported"));
   const actionRequired = checks.filter((check) => check.status === "action-required");

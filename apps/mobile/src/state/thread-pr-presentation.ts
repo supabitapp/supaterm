@@ -17,9 +17,9 @@ import {
   resolveThreadPullRequestBadge,
   threadPullRequestKeyOf,
 } from "@supaterm/client-runtime/thread-pull-requests";
-import { msg, select, part, plural } from "gt-react-native";
+import { mSource, msg, select, part, plural } from "gt-react-native";
 
-import { m, type MessageResolver } from "../i18n/messages";
+import type { MessageResolver } from "../i18n/messages";
 
 export type ThreadPr = NonNullable<VcsStatusResult["pr"]>;
 
@@ -51,7 +51,7 @@ function prStateKey(state: ThreadPr["state"] | "draft" | null) {
 export function presentThreadPr(
   pr: ThreadPr,
   provider: VcsStatusResult["sourceControlProvider"] | null | undefined,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ThreadPrPresentation {
   const { changeRequest } = sourceControlClients.get(provider?.kind);
   const isDraft = pr.state === "open" && pr.isDraft === true;
@@ -108,7 +108,7 @@ export function presentThreadPr(
 
 function presentThreadLinkedPullRequests(
   links: ReadonlyArray<ThreadPullRequestLink>,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ThreadPrPresentation | null {
   const link = resolveThreadCurrentPullRequestLink(links);
   const badge = resolveThreadPullRequestBadge(links);
@@ -352,14 +352,17 @@ function presentThreadLinkedPullRequests(
 
 export function resolveThreadPrSource(
   thread: Pick<EnvironmentThreadShell, "pullRequests" | "branchPullRequest">,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ) {
   const linkedPresentation = presentThreadLinkedPullRequests(thread.pullRequests, resolve);
   const pullRequestRef = linkedPresentation === null ? (thread.branchPullRequest ?? null) : null;
   return { linkedPresentation, pullRequestRef };
 }
 
-export function resolveThreadPrBadgeAction(pr: ThreadPrPresentation, resolve: MessageResolver = m) {
+export function resolveThreadPrBadgeAction(
+  pr: ThreadPrPresentation,
+  resolve: MessageResolver = mSource,
+) {
   return pr.kind === "stack" || pr.others > 0
     ? {
         kind: "list" as const,

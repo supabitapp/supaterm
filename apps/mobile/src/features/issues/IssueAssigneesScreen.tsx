@@ -11,7 +11,7 @@ import {
 } from "@supaterm/client-runtime/issue-selection";
 import { isSelected, toggleSelection } from "@supaterm/client-runtime/pull-request-selection";
 import type { IssueAssigneeCandidate } from "@supaterm/contracts";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useEffectEvent } from "react";
 
 import * as Dialog from "../../components/ui/Dialog";
 import { issueEnvironment, refreshIssueLists } from "../../state/issues";
@@ -23,10 +23,11 @@ import { IssueCandidatesSheet } from "./IssueCandidatesSheet";
 import { issueParamsKey, issueTarget, type IssueParams } from "./issueParams";
 import { issueAssigneePicksFamily } from "./issuePicks";
 import { issueCommandError, useIssueAccess } from "./issuePresentation";
-import { msg, useGT } from "gt-react-native";
-import { m } from "../../i18n/messages";
+import { msg, useGT, useMessages } from "gt-react-native";
 
 export function IssueAssigneesScreen({ route }: StaticScreenProps<IssueParams>) {
+  const m = useMessages();
+  const readMessages = useEffectEvent(() => m);
   const gt = useGT();
   const navigation = useNavigation();
   const target = issueTarget(route.params);
@@ -79,11 +80,11 @@ export function IssueAssigneesScreen({ route }: StaticScreenProps<IssueParams>) 
         const sent = { ...current, written: assignees };
         setStored(sent);
         void update({ ...target, input: { ...target.input, assignees } }).then((response) => {
-          const failure = issueCommandError(response, m);
+          const failure = issueCommandError(response, readMessages());
           if (failure === null) return refreshIssueLists(target.environmentId);
           // Picks made after this write was sent are kept.
           setStored((latest) => issuePicksAfterFailedWrite(latest, sent));
-          Dialog.alert(m(msg("Couldn't change assignees")), failure);
+          Dialog.alert(readMessages()(msg("Couldn't change assignees")), failure);
         });
       }),
     [navigation, detail, draft, current, setStored, update, target],

@@ -14,8 +14,7 @@ import {
   holdDeletingQueuedMessage,
   releaseDeletingQueuedMessage,
 } from "../../state/use-thread-outbox";
-import { msg } from "gt-react-native";
-import { m } from "../../i18n/messages";
+import { msg, useMessages } from "gt-react-native";
 
 export function usePendingTaskListActions(
   selectThreadRoute: (params: ReactNavigation.RootParamList["Thread"]) => void,
@@ -24,6 +23,7 @@ export function usePendingTaskListActions(
   readonly confirmDeletePendingTask: (pendingTask: PendingNewTask) => void;
 } {
   const navigation = useNavigation();
+  const m = useMessages();
 
   const openPendingTask = useCallback(
     (pendingTask: PendingNewTask) => {
@@ -130,7 +130,7 @@ export function usePendingTaskListActions(
         },
       });
     },
-    [navigation],
+    [navigation, m],
   );
 
   return { openPendingTask, confirmDeletePendingTask };

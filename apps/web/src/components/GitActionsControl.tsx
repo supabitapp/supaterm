@@ -136,7 +136,7 @@ import { formatDiffCount } from "@supaterm/client-runtime/diff-count";
 import { ChangeBreakdownGrid } from "./pullRequest/ChangeBreakdownGrid";
 import { useOpenLink } from "~/browser/useOpenLink";
 import { mSource, msg, T, useGT, useMessages, Var, select } from "gt-react";
-import { m, type MessageResolver } from "~/i18n/messages";
+import type { MessageResolver } from "~/i18n/messages";
 import { changeRequestTermKind } from "./pullRequest/changeRequestTerm";
 
 /** The folder a Git actions control acts on: a thread's own folder or a tracked repository. */
@@ -1247,7 +1247,7 @@ function CheckoutGitActionsControl({
         stackedThreadToast({
           type: "error",
           title: gt`Action failed`,
-          description: toBranchActionErrorMessage(error),
+          description: toBranchActionErrorMessage(error, messages),
           timeout: 0,
           ...(scopedToastData !== undefined ? { data: scopedToastData } : {}),
         }),
@@ -1338,7 +1338,7 @@ function CheckoutGitActionsControl({
             stackedThreadToast({
               type: "error",
               title: gt`Pull failed`,
-              description: toBranchActionErrorMessage(error),
+              description: toBranchActionErrorMessage(error, messages),
               timeout: 0,
               ...(threadToastData !== undefined ? { data: threadToastData } : {}),
             }),

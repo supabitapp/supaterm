@@ -8,15 +8,15 @@ import {
 import { gitCommandErrorDetail, thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import type { ThreadStructureRuntime } from "@supaterm/client-runtime/state/shell";
 import * as Schema from "effect/Schema";
-import { mSource, msg } from "gt-react";
+import { type M, mSource, msg } from "gt-react";
 import { refSearchMatches, sanitizeNewRefName } from "@supaterm/shared/git";
 import { workspaceRelativeFilePath } from "@supaterm/shared/path";
 import { toSortableTimestamp } from "@supaterm/client-runtime/state/thread-sort";
 import { deriveCanInterruptRunningThread } from "../session-logic";
-import { m, type MessageResolver } from "../i18n/messages";
+import type { MessageResolver } from "../i18n/messages";
 export { deriveLocalBranchNameFromRemoteRef, sanitizeNewRefName } from "@supaterm/shared/git";
 
-export function toBranchActionErrorMessage(error: unknown): string {
+export function toBranchActionErrorMessage(error: unknown, m: M): string {
   return (
     gitCommandErrorDetail(error) ?? thrownErrorMessage(error, m) ?? m(msg("An error occurred."))
   );

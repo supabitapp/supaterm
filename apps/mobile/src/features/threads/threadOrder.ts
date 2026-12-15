@@ -2,9 +2,9 @@ import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shel
 import { activeThreadSortKey, planPinnedReorder } from "@supaterm/client-runtime/state/thread-sort";
 import { effectiveSnoozed } from "@supaterm/client-runtime/state/thread-snooze";
 import type { EnvironmentId } from "@supaterm/contracts";
-import { msg } from "gt-react-native";
+import { msg, mSource } from "gt-react-native";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import { type MessageResolver } from "../../i18n/messages";
 
 export type ThreadMoveDestination =
   | "up"
@@ -242,7 +242,7 @@ export function canMoveThreadToActive(source: ThreadDragSection, loaded: boolean
 export function threadDragAction(
   source: ThreadDragSection,
   destination: ThreadDragSection,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ) {
   if (destination === "snoozed") return null;
   if (destination === "done") return source === "done" ? null : resolve(msg("Mark as Done"));

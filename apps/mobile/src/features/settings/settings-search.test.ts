@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import { mSource } from "gt-react-native";
+
+import type { MessageResolver } from "../../i18n/messages";
 import { filterSettingsSections } from "./settings-search";
 
 const SECTIONS = [
@@ -62,7 +64,8 @@ describe("filterSettingsSections", () => {
   });
 
   it("finds General by the word for Language in the language shown", () => {
-    const german = (message: string) => (m(message) === "Language" ? "Sprache" : m(message));
+    const german = (message: string) =>
+      mSource(message) === "Language" ? "Sprache" : mSource(message);
     expect(
       filterSettingsSections(SECTIONS, "sprache", german as MessageResolver).map((section) =>
         section.rows.map((row) => row.label),

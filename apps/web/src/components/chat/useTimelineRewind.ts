@@ -26,8 +26,7 @@ import { rewindToMessage } from "./chatViewSend";
 import { makeThreadErrorSetter } from "../ChatView.logic";
 import type { ChatShortcutCommands } from "./useChatShortcuts";
 import { resolveThreadForkSource } from "@supaterm/client-runtime/state/thread-workflows";
-import { m } from "~/i18n/messages";
-import { msg } from "gt-react";
+import { msg, useMessages } from "gt-react";
 
 interface TimelineRewindInput {
   readonly environmentId: EnvironmentId;
@@ -58,6 +57,7 @@ interface TimelineRewindInput {
  * the composer), and forking a new thread from a run.
  */
 export function useTimelineRewind(input: TimelineRewindInput) {
+  const m = useMessages();
   const {
     environmentId,
     routeThreadRef,

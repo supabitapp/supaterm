@@ -12,7 +12,7 @@ import {
   type ThreadActivityInput,
   type ThreadActivityMemory,
 } from "./threadStatusAnnouncement";
-import { m } from "../../i18n/messages";
+import { useMessages } from "gt-react-native";
 
 /** Tells VoiceOver and TalkBack when the open thread starts working, needs the user, or finishes. */
 export function useThreadStatusAnnouncements({
@@ -33,6 +33,7 @@ export function useThreadStatusAnnouncements({
   /** See isDetailBehindShell. */
   readonly detailBehind: boolean;
 }) {
+  const m = useMessages();
   // A retained route stays mounted under the screen above it; it speaks only while shown,
   // and starts from a silent baseline when it is shown again.
   const focused = useIsFocused();
@@ -72,6 +73,7 @@ export function useThreadStatusAnnouncements({
       );
     }
   }, [
+    m,
     activeKey,
     subject,
     detailBehind,

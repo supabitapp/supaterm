@@ -77,7 +77,6 @@ import {
 } from "./PullRequestMarkdownTextarea";
 import { LegendList, type LegendListRef } from "@legendapp/list/react";
 import { msg, T, useGT, useMessages, Var, plural, part, select } from "gt-react";
-import { m } from "~/i18n/messages";
 import { changeRequestTermKind, type ChangeRequestTermKind } from "./changeRequestTerm";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
@@ -264,6 +263,7 @@ function ConversationCard({
   reply?: boolean;
   resolveButton?: ReactNode;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const canReact = reactions.canReact(event);
   const [editing, setEditing] = useState(false);

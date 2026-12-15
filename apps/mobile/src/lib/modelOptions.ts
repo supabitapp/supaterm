@@ -21,8 +21,7 @@ import { normalizeSelectionOptions } from "@supaterm/shared/model";
 import { resolveModelShortName } from "@supaterm/client-runtime/provider-clients";
 import { resolveProvidersForCwd } from "@supaterm/client-runtime/providerSkills";
 import { resolveUnstartedThreadModelSelection } from "@supaterm/client-runtime/state/unstarted-thread-model";
-import { msg } from "gt-react-native";
-import { m } from "../i18n/messages";
+import { msg, type M, mSource } from "gt-react-native";
 
 export type ModelOption = {
   readonly key: string;
@@ -205,6 +204,7 @@ export function describeUnavailableModelSelection(
   config: SupatermServerConfig | null | undefined,
   selection: ModelSelection,
   projectId: ProjectId | null,
+  m: M = mSource,
 ): { readonly title: string; readonly detail: string } {
   const provider = config?.providers.find(
     (candidate) => candidate.instanceId === selection.instanceId,

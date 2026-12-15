@@ -50,7 +50,7 @@ import { SidebarInset } from "../ui/sidebar";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { placeLinkedPrompt, warnAboutHiddenCharacters } from "./linkedPrompt";
-import { T, useGT } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 
 type LinkState =
   | { readonly status: "opening" }
@@ -95,6 +95,7 @@ const pullRequestThreadLookupAtom = Atom.family((key: string) => {
 const NO_PULL_REQUEST_THREAD_LOOKUP = Atom.make(null);
 
 export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
+  const m = useMessages();
   const gt = useGT();
   const locationKey = useLocation({ select: (location) => location.state.__TSR_key ?? "" });
   const navigate = useNavigate();
@@ -172,6 +173,7 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
       opened.draftId,
       { text, hiddenCharacters: link.prompt?.hiddenCharacters ?? 0 },
       notes,
+      m,
     );
   };
 
@@ -301,7 +303,7 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
         openedLinkKeys.add(locationKey);
         setState({ status: "opened" });
         const threadRef = scopeThreadRef(thread.environmentId, thread.id);
-        if (link.prompt !== null) placeLinkedPrompt(threadRef, link.prompt);
+        if (link.prompt !== null) placeLinkedPrompt(threadRef, link.prompt, undefined, m);
         void navigate({
           to: "/$environmentId/$threadId",
           params: { environmentId: thread.environmentId, threadId: thread.id },
@@ -405,6 +407,7 @@ function PullRequestLinkCheckout({
   readonly project: EnvironmentProject;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const locationKey = useLocation({ select: (location) => location.state.__TSR_key ?? "" });
   const { handoff, startHandoff } = usePullRequestHandoffs({
     environmentId: project.environmentId,
@@ -419,8 +422,8 @@ function PullRequestLinkCheckout({
   useEffect(() => {
     if (warnedRef.current || link.prompt === null) return;
     warnedRef.current = true;
-    warnAboutHiddenCharacters(link.prompt);
-  }, [link.prompt]);
+    warnAboutHiddenCharacters(link.prompt, m);
+  }, [link.prompt, m]);
   const { repository, number } = link.pullRequest;
   return (
     <LinkPage

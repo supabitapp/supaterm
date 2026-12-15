@@ -122,8 +122,8 @@ import { commitNumberFieldOnEnter } from "./commitNumberFieldOnEnter";
 import { useSettingsScope } from "./SettingsScopeContext";
 import { BrowserImportWizard, type WizardTarget } from "./BrowserImportWizard";
 import type { ImportOutcome } from "./browserImportWizard.logic";
-import { msg, T, useGT, useMessages, Var, type Msg } from "gt-react";
-import { m, type MessageResolver } from "~/i18n/messages";
+import { msg, T, useGT, useMessages, Var, type Msg, getMessages, mSource } from "gt-react";
+import type { MessageResolver } from "~/i18n/messages";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 const FILL_VALUE = "fill";
@@ -148,7 +148,7 @@ export async function clearBrowserProfileData(
   const desktopEnvironmentIds = bridge === null ? [] : environmentIds;
   const serverEnvironmentIds = server?.environmentIds ?? [];
   if (desktopEnvironmentIds.length === 0 && serverEnvironmentIds.length === 0) {
-    throw new Error(m(msg("Browser profile data is not available to clear.")));
+    throw new Error((await getMessages())(msg("Browser profile data is not available to clear.")));
   }
   await Promise.all([
     ...desktopEnvironmentIds.flatMap((environmentId) => [
@@ -309,7 +309,7 @@ const viewportSelectValue = (viewport: PreviewViewportSetting): string => {
 /** Inline options lack an items map; bare SelectValue would display the stored fill token. */
 const viewportSelectLabel = (
   viewport: PreviewViewportSetting,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string => {
   const value = viewportSelectValue(viewport);
   if (value === FILL_VALUE) return resolve(msg("Fill panel"));
@@ -967,7 +967,10 @@ function DeviceIntegrationControls({
                 void list({ environmentId, input: { updateTool: tool } })
                   .then((result) => {
                     if (result._tag === "Failure")
-                      setUpdateError({ tool, message: formatEnvironmentQueryError(result.cause) });
+                      setUpdateError({
+                        tool,
+                        message: formatEnvironmentQueryError(result.cause, messages),
+                      });
                   })
                   .finally(() => setPending(null));
               }}

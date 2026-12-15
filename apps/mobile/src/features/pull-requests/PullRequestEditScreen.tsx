@@ -18,8 +18,7 @@ import { usePullRequestPermissions } from "./usePullRequestPermissions";
 import { playOutcomeHaptic } from "../../lib/outcomeHaptic";
 import { PullRequestCompletionSuggestions } from "./PullRequestCompletionSuggestions";
 import { usePullRequestCompletions } from "./usePullRequestCompletions";
-import { useGT, select } from "gt-react-native";
-import { m } from "../../i18n/messages";
+import { useGT, select, useMessages } from "gt-react-native";
 
 export type PullRequestEditParams = PullRequestParams &
   (
@@ -35,6 +34,7 @@ export type PullRequestEditParams = PullRequestParams &
 
 export function PullRequestEditScreen({ route }: StaticScreenProps<PullRequestEditParams>) {
   const gt = useGT();
+  const m = useMessages();
   const params = route.params;
   const navigation = useNavigation();
   const target = pullRequestTarget(params);

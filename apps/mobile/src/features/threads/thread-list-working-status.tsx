@@ -4,10 +4,10 @@ import {
   workingDurationShownMs,
 } from "@supaterm/client-runtime/state/thread-timing";
 import type { EnvironmentId } from "@supaterm/contracts";
+import { useMessages } from "gt-react-native";
 import { memo } from "react";
 import { Platform, Text as RNText } from "react-native";
 import { AppText } from "../../components/ui/AppText";
-import { m } from "../../i18n/messages";
 import { useVisibleSecondClock } from "./use-visible-second-clock";
 
 // DM Sans has no tabular figures, so a ticking timer in it reflows the row every second.
@@ -21,6 +21,7 @@ function WorkingDuration(props: {
   readonly environmentId: EnvironmentId;
   readonly startedMs: number;
 }) {
+  const m = useMessages();
   const shownMs = useVisibleSecondClock(true, (nowMs) =>
     workingDurationShownMs(toServerClock(props.environmentId, nowMs) - props.startedMs),
   );

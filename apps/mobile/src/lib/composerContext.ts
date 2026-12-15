@@ -26,14 +26,14 @@ import {
   collectComposerInlineTokens,
   type ComposerInlineToken,
 } from "@supaterm/shared/composerInlineTokens";
-import { msg } from "gt-react-native";
-import { m } from "../i18n/messages";
+import { msg, type M, mSource } from "gt-react-native";
 
 const isMessageContext = Schema.is(OrchestrationMessageContext);
 const decodeMessageContext = Schema.decodeUnknownOption(OrchestrationMessageContext);
 
 export function composerContextSendBlockReason(
   context?: OrchestrationMessageContext,
+  m: M = mSource,
 ): string | null {
   if (!context) return null;
   if (context.records.length > COMPOSER_CONTEXT_MAX_RECORDS) {

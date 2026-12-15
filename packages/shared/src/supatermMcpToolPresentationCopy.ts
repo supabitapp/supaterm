@@ -2,7 +2,7 @@ import {
   resolveSupatermMcpToolDefinition,
   type SupatermMcpToolPresentation,
 } from "./supatermMcpToolPresentation.ts";
-import { mFallback, msg } from "gt-i18n";
+import { msg, mSource } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 // Same English as each tool's displayName; a name missing here shows as authored.
@@ -129,7 +129,7 @@ const DISPLAY_NAMES: ReadonlyMap<string, string> = new Map([
 export function resolveSupatermMcpToolPresentation(
   toolName: string | null | undefined,
   input?: unknown,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): SupatermMcpToolPresentation | null {
   const definition = resolveSupatermMcpToolDefinition(toolName, input);
   if (definition === null) return null;

@@ -16,8 +16,7 @@ import { PullRequestEditButton } from "./PullRequestEditButton";
 import { readableFailure } from "./pullRequestDetail.logic";
 import { canEditPullRequestChangeRequest } from "@supaterm/client-runtime/pull-request-editing";
 import { isImeComposing } from "~/lib/imeComposition";
-import { msg, T, useGT, select } from "gt-react";
-import { m } from "~/i18n/messages";
+import { msg, T, useGT, select, useMessages } from "gt-react";
 import { changeRequestTermKind } from "./changeRequestTerm";
 
 /** The pull request title, which the reader can rename in place when the host allows it. */
@@ -35,6 +34,7 @@ export function PullRequestTitleEditor({
   canWriteSourceControl: boolean;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const update = useAtomCommand(pullRequestEnvironment.update, { reportFailure: false });
   const [titleScope, setTitleScope] = useState<{
     readonly pullRequestKey: string;

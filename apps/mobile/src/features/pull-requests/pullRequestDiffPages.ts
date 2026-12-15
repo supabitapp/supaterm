@@ -6,8 +6,8 @@ import {
   type ReviewParsedDiff,
   type ReviewRenderableFile,
 } from "../review/reviewModel";
-import { msg, select } from "gt-react-native";
-import { m, type MessageResolver } from "../../i18n/messages";
+import { msg, select, mSource } from "gt-react-native";
+import { type MessageResolver } from "../../i18n/messages";
 import { changeRequestTermKind } from "../../lib/changeRequestTerm";
 
 export interface PullRequestDiffPage {
@@ -31,7 +31,7 @@ export function getCachedPullRequestDiffPages(
   pages: readonly PullRequestDiffPage[],
   scope: string,
   terminology: ChangeRequestTerminology,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
   locale = "",
 ): ReviewParsedDiff {
   const first = pages[0];
@@ -84,7 +84,7 @@ export function combinePullRequestDiffPages(
   cache: WeakMap<PullRequestDiffResult, ReviewParsedDiff>,
   scope: string,
   terminology: ChangeRequestTerminology,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ReviewParsedDiff {
   const parsed = pages.map((page) => {
     const cached = cache.get(page.result);
@@ -160,7 +160,7 @@ function parseWithheldFile(result: PullRequestDiffResult, scope: string) {
 function withheldFileNotice(
   load: WithheldFileLoad | undefined,
   canLoad: boolean,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   if (load === undefined) {
     return canLoad
@@ -181,7 +181,7 @@ export function withWithheldFiles(
   loads: ReadonlyMap<string, WithheldFileLoad>,
   canLoad: boolean,
   scope: string,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ReviewParsedDiff {
   if (parsed.kind !== "files" || !parsed.files.some((file) => file.withheld)) return parsed;
   const files = parsed.files.map((file): ReviewRenderableFile => {

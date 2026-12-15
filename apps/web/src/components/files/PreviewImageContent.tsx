@@ -6,7 +6,7 @@ import { observeResize } from "~/lib/observeResize";
 import { AttachmentImage } from "../media/AttachmentImage";
 import { cancelDetachedImage } from "../media/cancelDetachedImage";
 import { FileSurfaceAction, FileSurfaceFailure } from "./fileSurfaceChrome";
-import { useGT } from "gt-react";
+import { useGT, useMessages } from "gt-react";
 import { previewDownloadFailure, type PreviewFailure } from "./previewFailure";
 import { previewErrorText } from "./previewFailureMessages";
 
@@ -18,6 +18,7 @@ export default function PreviewImageContent(props: {
   readonly mimeType?: string;
   readonly onError?: (message: string) => void;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const sizeFormat = new Intl.NumberFormat(useFormattingLocale());
   const [error, setError] = useState<string | null>(null);
@@ -193,7 +194,7 @@ export default function PreviewImageContent(props: {
               }}
               onDecodeError={(cause) => {
                 const tooLarge = previewDownloadFailure(cause);
-                const message = previewErrorText(cause, gt`Unable to load image.`);
+                const message = previewErrorText(cause, gt`Unable to load image.`, m);
                 setDownloadTooLarge(tooLarge);
                 setError(message);
                 if (!tooLarge) props.onError?.(message);

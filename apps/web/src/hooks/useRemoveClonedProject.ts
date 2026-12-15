@@ -9,10 +9,10 @@ import { waitForProjectRemoval } from "../state/entities";
 import { projectEnvironment } from "../state/projects";
 import { useAtomCommand } from "../state/use-atom-command";
 import { stackedThreadToast, toastManager } from "../components/ui/toast";
-import { m } from "../i18n/messages";
-import { msg } from "gt-react";
+import { msg, useMessages } from "gt-react";
 
 export function useRemoveClonedProject() {
+  const m = useMessages();
   const router = useRouter();
   const deleteProject = useAtomCommand(projectEnvironment.delete, { reportFailure: false });
 

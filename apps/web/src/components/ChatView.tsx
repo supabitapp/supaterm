@@ -435,7 +435,6 @@ import { ScrollToEndPill } from "./chat/ScrollToEndPill";
 import { ThreadNow, ThreadSyncStatus } from "./chat/ThreadNow";
 import { useDelayedStatus } from "../hooks/useDelayedStatus";
 import { WorkspaceDropOverlay } from "./WorkspaceDropOverlay";
-import { m } from "../i18n/messages";
 import {
   buildLocalDraftThread,
   deriveCommittedServerUserMessageIds,
@@ -491,7 +490,7 @@ const PANE_NAVIGATION_COMMANDS = {
 const EMPTY_PROVIDERS: ServerProvider[] = [];
 const EMPTY_PROVIDER_MODELS: ServerProvider["models"] = [];
 import type { CodexArtifactTemplate } from "@supaterm/shared/codexArtifactTemplates";
-import { useLocale, useMessages, useGT, plural, part as gtPart } from "gt-react";
+import { useLocale, useMessages, useGT, plural, part as gtPart, msg } from "gt-react";
 
 const EMPTY_FEEDBACK_SUBMISSIONS: ReadonlyArray<CodexFeedbackSubmission> = [];
 const EMPTY_PROVIDER_SKILLS: ServerProvider["skills"] = [];
@@ -1895,7 +1894,7 @@ export default function ChatView(props: ChatViewProps) {
       toastManager.add({
         type: "error",
         title: gt`Could not download ${{ name: attachment.name }}`,
-        description: thrownErrorMessage(error, m) ?? gt`The attachment is unavailable.`,
+        description: thrownErrorMessage(error, messages) ?? gt`The attachment is unavailable.`,
       });
     }
   };
@@ -2242,7 +2241,7 @@ export default function ChatView(props: ChatViewProps) {
       const error = squashAtomCommandFailure(result);
       setThreadError(
         activeThread.id,
-        thrownErrorMessage(error, m) ?? gt`Failed to interrupt the current turn.`,
+        thrownErrorMessage(error, messages) ?? gt`Failed to interrupt the current turn.`,
       );
     }
   };
@@ -3491,7 +3490,7 @@ export default function ChatView(props: ChatViewProps) {
         if (level === null) return false;
         toastManager.add({
           id: "fast-mode-toggle",
-          title: m(SPEED_TOGGLE_LABELS[level]),
+          title: messages(SPEED_TOGGLE_LABELS[level]),
           timeout: 1500,
         });
       },
@@ -3665,7 +3664,7 @@ export default function ChatView(props: ChatViewProps) {
         toastManager.add({
           type: "error",
           title: gt`Unable to add to chat`,
-          description: thrownErrorMessage(error, m) ?? gt`The attachment is unavailable.`,
+          description: thrownErrorMessage(error, messages) ?? gt`The attachment is unavailable.`,
         });
       })
       .finally(() => pendingDraftWork.end(draftKey));
@@ -4064,7 +4063,14 @@ export default function ChatView(props: ChatViewProps) {
     onCloseSelectedSurfaces: closeSelectedRightPanelSurfaces,
     onRenameDevice: (surfaceId: string, title: string) => {
       if (activeThreadRef)
-        useRightPanelStore.getState().renameDevice(activeThreadRef, surfaceId, title);
+        useRightPanelStore
+          .getState()
+          .renameDevice(
+            activeThreadRef,
+            surfaceId,
+            title,
+            messages(msg({ context: "a simulator or emulator" })`Device`),
+          );
     },
     onCloseOtherSurfaces: closeOtherRightPanelSurfacesStable,
     onCloseSurfacesToRight: closeRightPanelSurfacesToRightStable,

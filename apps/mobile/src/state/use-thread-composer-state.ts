@@ -132,20 +132,22 @@ import { hasComposerDraftOperations } from "./composerDraftOperations";
 import { dispatchingQueuedMessageIdsAtom, useThreadOutboxMessages } from "./use-thread-outbox";
 import { threadEnvironment } from "./threads";
 import { useAtomCommand } from "./use-atom-command";
-import { msg, useLocale, useMessages, plural, part } from "gt-react-native";
-import { m } from "../i18n/messages";
+import { msg, useLocale, useMessages, plural, part, type M } from "gt-react-native";
 
 const EMPTY_QUEUE_WORKFLOW_ATOM = Atom.make<null>(null).pipe(
   Atom.withLabel("mobile-thread-queue-workflow:empty"),
 );
 const EMPTY_THREAD_SEQUENCE_ATOM = Atom.make(0);
 
-export function appendReviewCommentToDraft(input: {
-  readonly environmentId: EnvironmentId;
-  readonly threadId: ThreadId;
-  readonly draft: UpgradedLegacyContext;
-  readonly attachments?: ReadonlyArray<DraftComposerImageAttachment>;
-}): boolean {
+export function appendReviewCommentToDraft(
+  input: {
+    readonly environmentId: EnvironmentId;
+    readonly threadId: ThreadId;
+    readonly draft: UpgradedLegacyContext;
+    readonly attachments?: ReadonlyArray<DraftComposerImageAttachment>;
+  },
+  m: M,
+): boolean {
   const threadKey = scopedThreadKey(input.environmentId, input.threadId);
   if (
     !insertComposerDraftContext(
@@ -273,7 +275,7 @@ export function useThreadComposerState(input: { readonly workspaceMissing?: bool
   // cannot be an either/or with the loaded messages.
   const pendingCreationMessage = selectedThreadCreation?.message ?? null;
   const [feedCache] = useState(createThreadFeedCache);
-  const resolveMessage = useMessages();
+  const resolve = useMessages();
   const locale = useLocale();
   const selectedThreadFeed = (() => {
     const pendingCreation =
@@ -287,7 +289,7 @@ export function useThreadComposerState(input: { readonly workspaceMissing?: bool
         attempts: selectedThreadAttempts,
         nodes: selectedThreadNodes,
         cache: feedCache,
-        resolve: resolveMessage,
+        resolve,
         locale,
       }),
       pendingCreation.length > 0 ? pendingCreationMessage : null,
@@ -465,8 +467,8 @@ export function useThreadComposerState(input: { readonly workspaceMissing?: bool
     const draftKey = queuedEditDraftKey(threadKey, edit.runId);
     if (hasComposerDraftOperations(draftKey)) {
       Dialog.alert(
-        m(msg("Could not save the queued message")),
-        m(msg("Wait for draft changes to finish before saving.")),
+        resolve(msg("Could not save the queued message")),
+        resolve(msg("Wait for draft changes to finish before saving.")),
       );
       return;
     }
@@ -474,13 +476,16 @@ export function useThreadComposerState(input: { readonly workspaceMissing?: bool
     const text = trimMessageText(draft.text);
     const keptAttachments = keptQueuedEditAttachments(edit, draft.context);
     if (text.length === 0 && keptAttachments.length === 0 && draft.attachments.length === 0) {
-      Dialog.alert(m(msg("Add a message")), m(msg("A queued message cannot be left empty.")));
+      Dialog.alert(
+        resolve(msg("Add a message")),
+        resolve(msg("A queued message cannot be left empty.")),
+      );
       return;
     }
     if (keptAttachments.length + draft.attachments.length > PROVIDER_SEND_TURN_MAX_ATTACHMENTS) {
       Dialog.alert(
-        m(msg("Too many attachments")),
-        m(
+        resolve(msg("Too many attachments")),
+        resolve(
           msg`Remove attachments until there are at most ${{ max: PROVIDER_SEND_TURN_MAX_ATTACHMENTS }}.`,
         ),
       );
@@ -489,8 +494,8 @@ export function useThreadComposerState(input: { readonly workspaceMissing?: bool
     // A queued message stays in its thread, so saving `/side` would send it to main.
     if (parseSideChatCommand(text)) {
       Dialog.alert(
-        m(msg("Queued message not updated")),
-        m(
+        resolve(msg("Queued message not updated")),
+        resolve(
           msg`A queued message can't move to a side chat. Remove ${{ side: "/side" }} or ${{ btw: "/btw" }} to save it.`,
         ),
       );
@@ -516,8 +521,10 @@ export function useThreadComposerState(input: { readonly workspaceMissing?: bool
       finishSave(false);
       const error = squashAtomCommandFailure(prepared);
       Dialog.alert(
-        m(msg("Could not save the queued message")),
-        error instanceof Error ? error.message : m(msg("Your edit is still in the composer.")),
+        resolve(msg("Could not save the queued message")),
+        error instanceof Error
+          ? error.message
+          : resolve(msg("Your edit is still in the composer.")),
       );
       return;
     }
@@ -557,10 +564,10 @@ export function useThreadComposerState(input: { readonly workspaceMissing?: bool
       const refusal =
         result._tag === "Failure" ? errorI18nMessage(squashAtomCommandFailure(result)) : undefined;
       Dialog.alert(
-        m(msg("Could not save the queued message")),
+        resolve(msg("Could not save the queued message")),
         refusal === undefined
-          ? m(msg("It may have already started. Your edit is still in the composer."))
-          : resolveMarkedText(refusal, m),
+          ? resolve(msg("It may have already started. Your edit is still in the composer."))
+          : resolveMarkedText(refusal, resolve),
       );
       return;
     }
@@ -606,7 +613,7 @@ export function useThreadComposerState(input: { readonly workspaceMissing?: bool
       selectedEnvironmentRuntime?.connectionState === "connected" &&
       !readEnvironmentScope(thread.environmentId, AuthOrchestrationOperateScope)
     ) {
-      setThreadComposerError(threadKey, m(msg("This connection cannot control this task.")));
+      setThreadComposerError(threadKey, resolve(msg("This connection cannot control this task.")));
       return null;
     }
     const draft = getComposerDraftSnapshot(threadKey);
@@ -645,7 +652,9 @@ export function useThreadComposerState(input: { readonly workspaceMissing?: bool
         if (freshContext) setFreshSessionPending(threadKey, true);
         setThreadComposerError(
           threadKey,
-          error instanceof Error ? error.message : m(msg("The recording couldn't be queued.")),
+          error instanceof Error
+            ? error.message
+            : resolve(msg("The recording couldn't be queued.")),
         );
         return null;
       },
@@ -689,13 +698,16 @@ export function useThreadComposerState(input: { readonly workspaceMissing?: bool
     const text = trimMessageText(draft.text);
     const attachments = draft.attachments;
     if (
-      composerAttachmentUploadBlockReason({
-        environmentId: selectedThreadShell.environmentId,
-        attachments,
-        connected: selectedEnvironmentRuntime?.connectionState === "connected",
-        serverConfig: selectedEnvironmentRuntime?.serverConfig ?? null,
-        states: appAtomRegistry.get(composerAttachmentUploadsAtom),
-      }) !== null
+      composerAttachmentUploadBlockReason(
+        {
+          environmentId: selectedThreadShell.environmentId,
+          attachments,
+          connected: selectedEnvironmentRuntime?.connectionState === "connected",
+          serverConfig: selectedEnvironmentRuntime?.serverConfig ?? null,
+          states: appAtomRegistry.get(composerAttachmentUploadsAtom),
+        },
+        resolve,
+      ) !== null
     )
       return null;
     if (text.length === 0 && attachments.length === 0) {
@@ -720,17 +732,17 @@ export function useThreadComposerState(input: { readonly workspaceMissing?: bool
     // here until the user removes attachments.
     if (attachments.length > PROVIDER_SEND_TURN_MAX_ATTACHMENTS) {
       Dialog.alert(
-        m(msg("Too many attachments")),
-        m(
+        resolve(msg("Too many attachments")),
+        resolve(
           msg`Remove attachments until there are at most ${{ max: PROVIDER_SEND_TURN_MAX_ATTACHMENTS }}.`,
         ),
       );
       return null;
     }
 
-    const contextBlockReason = composerContextSendBlockReason(draft.context);
+    const contextBlockReason = composerContextSendBlockReason(draft.context, resolve);
     if (contextBlockReason) {
-      Dialog.alert(m(msg("Too much context")), contextBlockReason);
+      Dialog.alert(resolve(msg("Too much context")), contextBlockReason);
       return null;
     }
 
@@ -745,6 +757,7 @@ export function useThreadComposerState(input: { readonly workspaceMissing?: bool
         serverConfig,
         modelSelection,
         thread.projectId,
+        resolve,
       );
       Dialog.alert(title, detail);
       return null;
@@ -761,8 +774,8 @@ export function useThreadComposerState(input: { readonly workspaceMissing?: bool
         return null;
       if (thread.activeProviderThreadId === null) {
         Dialog.alert(
-          m(msg`Start a ${{ provider: "Codex" }} thread first`),
-          m(msg("Send a message before you submit feedback.")),
+          resolve(msg`Start a ${{ provider: "Codex" }} thread first`),
+          resolve(msg("Send a message before you submit feedback.")),
         );
         return null;
       }
@@ -793,7 +806,7 @@ export function useThreadComposerState(input: { readonly workspaceMissing?: bool
               input: { threadId: thread.id, ...feedbackCommand },
             }),
         },
-        m,
+        resolve,
       );
       return null;
     }
@@ -868,7 +881,9 @@ export function useThreadComposerState(input: { readonly workspaceMissing?: bool
         if (freshContext) setFreshSessionPending(threadKey, true);
         setThreadComposerError(
           threadKey,
-          error instanceof Error ? error.message : m(msg("Failed to save the queued message.")),
+          error instanceof Error
+            ? error.message
+            : resolve(msg("Failed to save the queued message.")),
         );
       },
     );
@@ -898,6 +913,7 @@ export function useThreadComposerState(input: { readonly workspaceMissing?: bool
         serverConfig,
         modelSelection,
         thread.projectId,
+        resolve,
       );
       Dialog.alert(title, detail);
       return null;
@@ -957,6 +973,7 @@ export function useThreadComposerState(input: { readonly workspaceMissing?: bool
     selectThreadModel(
       { environmentId: selectedThreadShell.environmentId, threadId: selectedThreadShell.id },
       value,
+      resolve,
     );
   };
 
@@ -999,7 +1016,7 @@ export function useThreadComposerState(input: { readonly workspaceMissing?: bool
     onNativePasteImages,
     onAttachPreviewFile: async (loadFile: Parameters<typeof onAttachPreviewFile>[0]) => {
       if (selectedThreadKey !== null && isQueuedRunEditSaving(selectedThreadKey)) {
-        Dialog.alert(m(msg("Could not attach photo or video")), m(msg("Try again.")));
+        Dialog.alert(resolve(msg("Could not attach photo or video")), resolve(msg("Try again.")));
         return;
       }
       await onAttachPreviewFile(loadFile);

@@ -4,10 +4,12 @@ import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { Button } from "../ui/button";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
-import { msg, T, useGT } from "gt-react";
+import { msg, T, useGT, useMessages } from "gt-react";
+import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 
 export function AboutVersionTitle() {
   const gt = useGT();
+  const messages = useMessages();
   const { copyToClipboard, isCopied } = useCopyToClipboard<void>({
     target: {
       target: "version",
@@ -19,7 +21,7 @@ export function AboutVersionTitle() {
         stackedThreadToast({
           type: "error",
           title: gt`Could not copy version`,
-          description: error.message,
+          description: thrownErrorMessage(error, messages),
         }),
       );
     },

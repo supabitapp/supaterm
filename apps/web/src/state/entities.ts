@@ -47,7 +47,7 @@ import {
 import { environmentThreadDetails, environmentThreadShells, sidebarThreadShells } from "./threads";
 import { waitForAtomValue } from "./waitForAtomValue";
 import { msg } from "gt-react";
-import { m } from "../i18n/messages";
+import { translatableError } from "@supaterm/client-runtime/errors";
 
 const EMPTY_THREAD_REFS: ReadonlyArray<ScopedThreadRef> = Object.freeze([]);
 const EMPTY_VISIBLE_TURN_ITEMS: ReadonlyArray<OrchestrationV2ProjectedTurnItem> = Object.freeze([]);
@@ -429,7 +429,7 @@ export function waitForProject(
     let unsubscribe: (() => void) | null = null;
     const timeout = setTimeout(() => {
       unsubscribe?.();
-      reject(new Error(m(msg("The project did not appear in the desktop app."))));
+      reject(translatableError(msg("The project did not appear in the desktop app.")));
     }, timeoutMs);
     const finish = (project: EnvironmentProject | null) => {
       if (project === null) return;

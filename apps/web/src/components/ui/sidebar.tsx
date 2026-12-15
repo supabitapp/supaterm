@@ -27,7 +27,8 @@ import { getLocalStorageItem, writeLocalStorageValue } from "~/hooks/useLocalSto
 import { resolveSidebarState, type ResponsiveSidebarState } from "./sidebarState";
 import * as Schema from "effect/Schema";
 import { announceSidebarVisibility } from "~/lib/accessibilityAnnouncements";
-import { useGT, T } from "gt-react";
+import { useGT, T, type M, useMessages } from "gt-react";
+import { useStableCallback } from "~/hooks/useStableCallback";
 
 const SIDEBAR_WIDTH = 16 * 16;
 const SIDEBAR_WIDTH_MOBILE = "calc(100vw - var(--spacing) * 3)";
@@ -119,7 +120,7 @@ interface SidebarOpenState {
 }
 
 /** Per-provider open state, kept outside React so shortcuts can toggle it at event time. */
-function createSidebarOpenStore(defaultOpen: boolean, storageKey: string | undefined) {
+function createSidebarOpenStore(defaultOpen: boolean, storageKey: string | undefined, m: M) {
   let state: SidebarOpenState = {
     open: readStoredSidebarOpen(storageKey) ?? defaultOpen,
     openMobile: false,
@@ -132,7 +133,7 @@ function createSidebarOpenStore(defaultOpen: boolean, storageKey: string | undef
   const setOpen = (open: boolean) => {
     if (!open && state.open) moveFocusOutOfCollapsingSidebar();
     if (open !== state.open) {
-      if (!isMobileViewport()) announceSidebarVisibility(open);
+      if (!isMobileViewport()) announceSidebarVisibility(open, m);
       publish({ ...state, open });
     }
     if (storageKey) writeLocalStorageValue(storageKey, open, defaultOpen, Schema.Boolean);
@@ -166,7 +167,8 @@ function SidebarProvider({
   storageKey?: string;
 }) {
   const isMobile = useMediaQuery(SIDEBAR_MOBILE_QUERY);
-  const [store] = React.useState(() => createSidebarOpenStore(defaultOpen, storageKey));
+  const m = useStableCallback(useMessages());
+  const [store] = React.useState(() => createSidebarOpenStore(defaultOpen, storageKey, m));
   const { open, openMobile } = React.useSyncExternalStore(
     store.subscribe,
     store.getSnapshot,

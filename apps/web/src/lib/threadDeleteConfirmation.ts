@@ -1,14 +1,16 @@
 import type { ScopedThreadRef } from "@supaterm/contracts";
 
 import { readSideChats } from "../state/entities";
-import { msg, plural, part } from "gt-react";
-import { m } from "~/i18n/messages";
+import { mSource, msg, plural, part, type M } from "gt-react";
 
 /** Deleting a thread deletes its side chats too, so the confirmation counts them. */
-export function threadDeleteConfirmation(input: {
-  readonly title: string | null;
-  readonly threadRefs: ReadonlyArray<ScopedThreadRef>;
-}): string {
+export function threadDeleteConfirmation(
+  input: {
+    readonly title: string | null;
+    readonly threadRefs: ReadonlyArray<ScopedThreadRef>;
+  },
+  m: M = mSource,
+): string {
   const sideChats = input.threadRefs.reduce((total, ref) => total + readSideChats(ref).length, 0);
   const count = input.threadRefs.length;
   const question =

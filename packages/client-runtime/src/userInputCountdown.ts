@@ -1,10 +1,10 @@
-import { mFallback, msg } from "gt-i18n";
+import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 export function userInputCountdown(
   deadline: string | null | undefined,
   now: number,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ) {
   if (deadline == null) return null;
   const expiresAt = Date.parse(deadline);

@@ -24,13 +24,14 @@ import { getMobileThirdPartyLicenses } from "./mobileThirdPartyLicenses";
 import { T, useGT, useMessages } from "gt-react-native";
 
 function useMobileThirdPartyLicenses() {
+  const m = useMessages();
   return useMemo(() => {
     try {
-      return getMobileThirdPartyLicenses();
+      return getMobileThirdPartyLicenses(m);
     } catch {
       return null;
     }
-  }, []);
+  }, [m]);
 }
 
 function LicenseRow(props: {

@@ -20,12 +20,11 @@ import { resolveThreadRouteTarget } from "~/threadRoutes";
 import { writeTextToClipboard } from "./useCopyToClipboard";
 import { useNewThreadHandler } from "./useHandleNewThread";
 import { useScratchProject } from "./useScratchProject";
-import { msg } from "gt-react";
-import { m } from "~/i18n/messages";
+import { msg, type M, useMessages } from "gt-react";
 
 const TRIAGE_CLI_COMMAND = "npx supaterm triage";
 
-const copyTriageCliCommand = () =>
+const copyTriageCliCommand = (m: M) =>
   writeTextToClipboard(TRIAGE_CLI_COMMAND, {
     target: "command",
     unavailableMessage: msg("Clipboard API is unavailable while copying command."),
@@ -68,6 +67,7 @@ export function useTriageEnvironmentId(): EnvironmentId | null {
  * The user picks a provider and describes the problem after the link.
  */
 export function useStartTriage() {
+  const m = useMessages();
   const router = useRouter();
   const { scratchWorkspaceRootFor } = useScratchProject();
   const handleNewThread = useNewThreadHandler();
@@ -86,7 +86,7 @@ export function useStartTriage() {
         timeout: 0,
         actionProps: {
           children: m(msg("Copy command")),
-          onClick: () => void copyTriageCliCommand(),
+          onClick: () => void copyTriageCliCommand(m),
         },
         // "Copy command" is the copy that helps here, not the error text.
         data: { hideCopyButton: true },

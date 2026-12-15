@@ -3,8 +3,7 @@ import { createInlineConfirm } from "@supaterm/client-runtime/inline-confirm";
 import * as Haptics from "expo-haptics";
 import { useContext, useEffect, useRef, useState } from "react";
 import { AccessibilityInfo, AppState, type GestureResponderEvent } from "react-native";
-import { msg } from "gt-react-native";
-import { m } from "../i18n/messages";
+import { msg, useMessages } from "gt-react-native";
 
 type Touch = GestureResponderEvent["nativeEvent"];
 
@@ -21,6 +20,7 @@ export function disarmInlineConfirmsOnTouch(event: GestureResponderEvent) {
 }
 
 export function useInlineConfirm<Key extends string>() {
+  const m = useMessages();
   const [armed, setArmed] = useState<Key | null>(null);
   const [confirm] = useState(() => createInlineConfirm<Key>(setArmed, schedule));
   const touched = useRef<{ readonly key: Key; readonly touch: Touch } | null>(null);
@@ -48,7 +48,7 @@ export function useInlineConfirm<Key extends string>() {
       removeBlur?.();
       appState.remove();
     };
-  }, [armed, confirm, navigation]);
+  }, [armed, confirm, navigation, m]);
 
   return {
     armed,

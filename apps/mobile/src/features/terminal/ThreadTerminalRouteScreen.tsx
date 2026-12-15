@@ -92,8 +92,7 @@ import {
 import { createTerminalPasteSession } from "./terminalPaste";
 import { cacheTerminalGridSize, getCachedTerminalGridSize } from "./terminalUiState";
 import { getKeyboardShowEpoch, subscribeKeyboardShowing } from "./terminalKeyboardShowing";
-import { m } from "../../i18n/messages";
-import { msg, T, useMessages, useGT } from "gt-react-native";
+import { msg, T, useMessages, useGT, type M } from "gt-react-native";
 
 function TerminalHeader(props: {
   readonly subtitle: string;
@@ -400,6 +399,7 @@ export function ThreadTerminalRouteScreen(props: ThreadTerminalRouteScreenProps)
 function readLiveTerminalSessions(
   environmentId: EnvironmentId,
   threadId: ThreadId,
+  m: M,
 ): ReadonlyArray<TerminalMenuSession> {
   if (!readEnvironmentScope(environmentId, AuthTerminalReadScope)) return [];
   const result = appAtomRegistry.get(terminalEnvironment.metadata({ environmentId, input: null }));
@@ -501,7 +501,11 @@ function ThreadTerminal(props: {
     threadId: String(selectedThread.id),
     readFallbackTerminalId: () =>
       previousLiveTerminalId({
-        sessions: readLiveTerminalSessions(selectedThread.environmentId, selectedThread.id),
+        sessions: readLiveTerminalSessions(
+          selectedThread.environmentId,
+          selectedThread.id,
+          messages,
+        ),
         exitedTerminalId: terminalId,
       }),
   });
@@ -1027,8 +1031,8 @@ function ThreadTerminal(props: {
                     if (text.trim()) setCapturedOutput(text);
                     else
                       Dialog.alert(
-                        m(msg("No terminal output")),
-                        m(msg("There is no visible output to attach.")),
+                        messages(msg("No terminal output")),
+                        messages(msg("There is no visible output to attach.")),
                       );
                   }}
                   onInput={handleInput}

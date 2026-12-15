@@ -50,8 +50,7 @@ import { openDeviceSetupDialog } from "./ChatOverlayHosts";
 import { previewEnvironment } from "../../state/preview";
 import { useAtomCommand } from "../../state/use-atom-command";
 import type { ChatShortcutCommands } from "./useChatShortcuts";
-import { msg } from "gt-react";
-import { m } from "~/i18n/messages";
+import { msg, useMessages } from "gt-react";
 
 interface RightPanelActionsInput {
   readonly routeKind: "server" | "draft";
@@ -94,6 +93,7 @@ export function needsDeviceSetup(
  * requests and device tabs.
  */
 export function useRightPanelActions(input: RightPanelActionsInput) {
+  const m = useMessages();
   const {
     routeKind,
     activeThreadRef,

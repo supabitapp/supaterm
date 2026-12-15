@@ -21,15 +21,16 @@ import {
 import { useProjects } from "~/state/entities";
 import { projectEnvironment } from "~/state/projects";
 import { type NewThreadHandler, useNewThreadHandler } from "./useHandleNewThread";
-import { msg } from "gt-react";
-import { m } from "~/i18n/messages";
+import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
+import { msg, getMessages } from "gt-react";
 
-function reportScratchFailure(title: string, error: unknown) {
+async function reportScratchFailure(error: unknown, title?: string) {
+  const m = await getMessages();
   toastManager.add(
     stackedThreadToast({
       type: "error",
-      title,
-      description: error instanceof Error ? error.message : m(msg("An error occurred.")),
+      title: title ?? m(msg("Could not start without a project")),
+      description: thrownErrorMessage(error, m) ?? m(msg("An error occurred.")),
     }),
   );
 }
@@ -80,7 +81,7 @@ export function createScratchProjectActions(input: {
 
   const openScratchProject = async (
     environmentId: EnvironmentId,
-    failureTitle = m(msg("Could not start without a project")),
+    failureTitle?: string,
   ): Promise<EnvironmentProject | null> => {
     const command = projectEnvironment.openScratch;
     const result = await runAtomCommand(
@@ -91,7 +92,7 @@ export function createScratchProjectActions(input: {
     );
     if (result._tag === "Success") return result.value;
     if (!isAtomCommandInterrupted(result)) {
-      reportScratchFailure(failureTitle, squashAtomCommandFailure(result));
+      await reportScratchFailure(squashAtomCommandFailure(result), failureTitle);
     }
     return null;
   };
@@ -101,8 +102,8 @@ export function createScratchProjectActions(input: {
     if (!project) return;
     const opened = await input
       .handleNewThread(scopeProjectRef(project.environmentId, project.id))
-      .catch((error: unknown) => {
-        reportScratchFailure(m(msg("Could not start without a project")), error);
+      .catch(async (error: unknown) => {
+        await reportScratchFailure(error);
         return null;
       });
     if (opened && prompt !== undefined) {

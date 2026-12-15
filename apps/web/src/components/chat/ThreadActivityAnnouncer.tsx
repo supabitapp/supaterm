@@ -15,7 +15,7 @@ import {
   turnDetail,
   type TurnDetailMemory,
 } from "./turnDetailAnnouncement";
-import { m } from "../../i18n/messages";
+import { useMessages } from "gt-react";
 
 // Long enough for a screen reader to finish a short label before the next one.
 const ACTIVITY_GAP_MS = 2_000;
@@ -64,6 +64,7 @@ export const ThreadActivityAnnouncer = memo(function ThreadActivityAnnouncer({
   readonly workspaceRoot: string | undefined;
   readonly windowsHost?: boolean;
 }) {
+  const m = useMessages();
   const { regionRef, announce, clear } = useLiveRegion();
   const {
     regionRef: detailRegionRef,
@@ -120,13 +121,17 @@ export const ThreadActivityAnnouncer = memo(function ThreadActivityAnnouncer({
     );
     // A new level starts from what the turn already holds, so raising it mid-turn replays nothing.
     const previousDetail = previous?.level === level ? previous.detail : null;
-    const detail = nextTurnDetailAnnouncement(previousDetail, {
-      ...(level === "status"
-        ? NO_TURN_DETAIL
-        : turnDetail(entries, workspaceRoot, previousDetail?.tailId ?? null, windowsHost)),
-      level,
-      status,
-    });
+    const detail = nextTurnDetailAnnouncement(
+      previousDetail,
+      {
+        ...(level === "status"
+          ? NO_TURN_DETAIL
+          : turnDetail(entries, workspaceRoot, previousDetail?.tailId ?? null, windowsHost, m)),
+        level,
+        status,
+      },
+      m,
+    );
     memoryRef.current = { threadKey, level, memory: turn.memory, detail: detail.memory };
     if (previous === null) {
       step.quietUntil = 0;

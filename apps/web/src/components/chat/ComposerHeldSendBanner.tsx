@@ -3,9 +3,9 @@ import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
 import type { ComposerBannerStackItem } from "./ComposerBannerStack";
 import { usePreparingComposerImages } from "./preparingComposerImages";
-import { msg, useGT, plural, part } from "gt-react";
+import { msg, useGT, plural, part, mSource } from "gt-react";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import { type MessageResolver } from "../../i18n/messages";
 
 const HELD_COMPOSER_SEND_BANNER_ID = "held-composer-send";
 
@@ -31,7 +31,7 @@ export function heldComposerSendBannerItem(
     readonly draftTarget: ComposerThreadTarget;
     readonly onCancel: () => void;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ComposerBannerStackItem {
   return {
     id: HELD_COMPOSER_SEND_BANNER_ID,

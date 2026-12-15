@@ -8,15 +8,15 @@ import { writeTextToClipboard } from "~/hooks/useCopyToClipboard";
 import { readLocalApi } from "~/localApi";
 
 import { toastManager } from "../ui/toast";
-import { msg } from "gt-react";
-import { m, type MessageResolver } from "~/i18n/messages";
+import { msg, type M, mSource, getMessages } from "gt-react";
+import { type MessageResolver } from "~/i18n/messages";
 
 export type PullRequestLinkContextMenuAction = "copy-link" | "open-external" | "show-linked";
 
 export const openOnHostLabel = (
   host: SourceControlDefinition,
   number?: number,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string => {
   if (host === UNKNOWN_SOURCE_CONTROL_CLIENT) {
     return number === undefined
@@ -32,10 +32,12 @@ function pullRequestLinkContextMenuItems({
   host,
   number,
   showLinked,
+  m,
 }: {
   readonly host: SourceControlDefinition;
   readonly number: number | undefined;
   readonly showLinked: boolean;
+  readonly m: M;
 }): readonly ContextMenuItem<PullRequestLinkContextMenuAction>[] {
   const items: ContextMenuItem<PullRequestLinkContextMenuAction>[] = [
     {
@@ -43,7 +45,7 @@ function pullRequestLinkContextMenuItems({
       label: number === undefined ? m(msg("Copy link")) : m(msg`Copy link to #${{ number }}`),
       icon: "copy",
     },
-    { id: "open-external", label: openOnHostLabel(host, number) },
+    { id: "open-external", label: openOnHostLabel(host, number, m) },
   ];
   if (showLinked) {
     items.push({
@@ -71,12 +73,14 @@ export async function showPullRequestLinkContextMenu({
   readonly number?: number | undefined;
   readonly onShowLinked?: (() => void) | undefined;
 }): Promise<void> {
+  const m = await getMessages();
   const api = readLocalApi();
   if (!api) return;
   const items = pullRequestLinkContextMenuItems({
     host,
     number,
     showLinked: onShowLinked !== undefined,
+    m,
   });
   let action: PullRequestLinkContextMenuAction | null = null;
   try {

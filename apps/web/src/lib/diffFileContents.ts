@@ -14,8 +14,7 @@ import type {
 } from "@supaterm/contracts";
 
 import { resolveFileDiffPath } from "./diffRendering";
-import { msg } from "gt-react";
-import { m } from "../i18n/messages";
+import { msg, getMessages } from "gt-react";
 
 interface GitDiffFileContentsSource {
   readonly environmentId: EnvironmentId;
@@ -137,7 +136,9 @@ function createDiffFileContentsLoader(
     }
     if (!reproducesPatch(fileDiff, contents.oldContents, contents.newContents)) {
       throw new Error(
-        m(msg("This file changed since the diff was loaded. Refresh the diff to expand it.")),
+        (await getMessages())(
+          msg("This file changed since the diff was loaded. Refresh the diff to expand it."),
+        ),
       );
     }
     return {

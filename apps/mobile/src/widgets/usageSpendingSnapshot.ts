@@ -1,10 +1,10 @@
 import type { UsageProviderKind } from "@supaterm/contracts";
 import { buildUsageCalendar, formatDayShort, formatUsd } from "@supaterm/shared/usageFormat";
 import type { DailyTotals, MergedUsage } from "@supaterm/shared/usageMerge";
-import { msg } from "gt-react-native";
+import { msg, mSource } from "gt-react-native";
 
 import { PROVIDER_LABEL, providerColors } from "../features/usage/providerColors";
-import { m, type MessageResolver } from "../i18n/messages";
+import type { MessageResolver } from "../i18n/messages";
 import type { EnvironmentUsageStatus } from "../state/usage";
 import type { WidgetTheme } from "./widgetTheme";
 
@@ -199,7 +199,7 @@ export function buildUsageSpendingSnapshot({
   checkedAt,
   url,
   locale,
-  resolve = m,
+  resolve = mSource,
 }: {
   /** Every day in the window, oldest first, ending today. */
   readonly days: readonly string[];

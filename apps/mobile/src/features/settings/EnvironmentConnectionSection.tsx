@@ -4,7 +4,7 @@ import { ENVIRONMENT_NAME_MAX_LENGTH, type EnvironmentId } from "@supaterm/contr
 import { relayName } from "@supaterm/shared/relay/name";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
-import { useGT } from "gt-react-native";
+import { useGT, useMessages } from "gt-react-native";
 import { View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
@@ -12,7 +12,6 @@ import * as Dialog from "../../components/ui/Dialog";
 import { ListActionRow } from "../../components/ui/ListActionRow";
 import { ListRowLayout } from "../../components/ui/ListRowLayout";
 import { ThemedSwitch } from "../../components/ui/ThemedSwitch";
-import { m as resolveMessage } from "../../i18n/messages";
 import type { ConnectedEnvironmentSummary } from "../../state/remote-runtime-types";
 import { ConnectionDiagnosisDetails } from "../connection/ConnectionDiagnosisDetails";
 import { ConnectionStatusDot } from "../connection/ConnectionStatusDot";
@@ -36,6 +35,7 @@ export function EnvironmentConnectionSection(props: {
   ) => Promise<AtomCommandResult<unknown, unknown>>;
 }) {
   const gt = useGT();
+  const resolveMessage = useMessages();
   const { environment } = props;
   const environmentId = environment.environmentId;
   const connection = useEnvironmentConnection(environment);

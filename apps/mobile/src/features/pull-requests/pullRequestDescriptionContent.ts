@@ -1,8 +1,7 @@
 import { mediaReferenceFileName } from "@supaterm/client-runtime/media-reference";
 import type { PullRequestBodySegment } from "@supaterm/client-runtime/pull-request-markdown";
 import type { MarkdownNode } from "../../lib/markdownDocument";
-import { msg } from "gt-react-native";
-import { m } from "../../i18n/messages";
+import { msg, mSource } from "gt-react-native";
 import { type MessageResolver } from "../../i18n/messages";
 
 function isWebUrl(url: string): boolean {
@@ -17,7 +16,7 @@ function isWebUrl(url: string): boolean {
 export function pullRequestDescriptionContent(
   document: MarkdownNode,
   media: readonly PullRequestBodySegment[] = [],
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ) {
   const attachments = new Map<
     string,

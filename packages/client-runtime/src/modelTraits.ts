@@ -7,7 +7,7 @@ import {
 } from "@supaterm/shared/model";
 import type { SpeedToggle } from "./providerSpeedToggle.ts";
 import { REASONING_EFFORT_OPTION_IDS } from "./state/threadExecution.ts";
-import { mFallback, msg } from "gt-i18n";
+import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 const REASONING_DESCRIPTOR_IDS: ReadonlySet<string> = new Set([
@@ -121,7 +121,7 @@ export function buildTraitsTriggerLabel(input: {
   reportedModelSelection?: ModelSelection | null | undefined;
   resolve?: M;
 }): string {
-  const resolve = input.resolve ?? mFallback;
+  const resolve = input.resolve ?? mSource;
   let speedFallbackLabel: string | null = null;
   const labels: Array<string> = [];
   const singleOptionLabels: Array<string> = [];

@@ -14,8 +14,7 @@ import { Atom } from "effect/reactivity";
 import { environmentServerConfigsAtom } from "~/state/server";
 import { threadEnvironment } from "~/state/threads";
 import { useAtomCommand } from "~/state/use-atom-command";
-import { msg } from "gt-react";
-import { m } from "~/i18n/messages";
+import { msg, useMessages } from "gt-react";
 
 // A boolean, so provider status pushes and snapshots that keep the environment's
 // config present don't re-render every link renderer.
@@ -28,6 +27,7 @@ const linkSupportedAtom = Atom.family((environmentId: EnvironmentId | null) =>
 
 /** Links and unlinks pull requests on the threads of one connected environment. */
 export function usePullRequestLinking(environmentId: EnvironmentId | null | undefined) {
+  const m = useMessages();
   const supported = useAtomValue(linkSupportedAtom(environmentId ?? null));
   const link = useAtomCommand(threadEnvironment.linkPullRequest, { reportFailure: false });
   const unlink = useAtomCommand(threadEnvironment.unlinkPullRequest, { reportFailure: false });

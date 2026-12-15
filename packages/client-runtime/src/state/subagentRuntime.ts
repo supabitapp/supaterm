@@ -12,7 +12,7 @@ import type {
 } from "@supaterm/contracts";
 import { isOrchestrationV2WorkActive, isProviderNativeSubagentThread } from "@supaterm/contracts";
 import { graphemeCutIndex } from "@supaterm/shared/String";
-import { mFallback, msg, plural, part } from "gt-i18n";
+import { mSource, msg, plural, part } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 export type RuntimeSubagentStatus =
@@ -134,7 +134,7 @@ export function createSubagentWakeMatcher() {
   };
 }
 
-export function waitingOnSubagentsLabel(count: number, resolve: M = mFallback): string {
+export function waitingOnSubagentsLabel(count: number, resolve: M = mSource): string {
   return resolve(
     msg`${plural(
       { count },
@@ -172,7 +172,7 @@ function workflowUsage(source: {
 }
 
 /** Shown in place of a duration: a member whose answer a resumed run reused never ran in it. */
-export function workflowMemberCachedLabel(resolve: M = mFallback): string {
+export function workflowMemberCachedLabel(resolve: M = mSource): string {
   return resolve(
     msg({ context: "workflow agent whose answer was reused from an earlier run" })`Cached`,
   );
@@ -468,7 +468,7 @@ export function workflowOpeningParentThreadId(input: {
 /** The opening block's heading: the workflow, what it does, and how its agents stand. */
 export function workflowOpeningHeadline(
   opening: WorkflowOpening,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): {
   readonly title: string;
   readonly description: string | null;

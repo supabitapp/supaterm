@@ -20,15 +20,15 @@ import {
   MenuSubPopup,
   MenuSubTrigger,
 } from "../ui/menu";
-import { T, useGT, msg, useMessages } from "gt-react";
-import { m, type MessageResolver } from "~/i18n/messages";
+import { T, useGT, msg, useMessages, mSource } from "gt-react";
+import type { MessageResolver } from "~/i18n/messages";
 
 export function resolveEnvironmentIconPickerLock(
   input: {
     readonly serverConfig: Pick<ServerConfig, "environment" | "managedPolicy"> | null;
     readonly operateAccess: "granted" | "denied" | "pending";
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string | null {
   if (input.serverConfig === null) {
     return resolve(msg("Connect to this environment to change its icon."));

@@ -3,9 +3,8 @@ import {
   transcribeCloudPcm,
   transcribeEnvironmentPcm,
 } from "@supaterm/client-runtime/voice-input";
-import { msg } from "gt-react";
+import { getMessages, msg, type M } from "gt-react";
 
-import { m } from "../i18n/messages";
 import { readPreparedConnection } from "../state/session";
 import { VoiceMessageError, type QueuedVoiceTranscriber } from "../state/threadOutboxVoice";
 import type { OutboxVoice } from "../state/threadOutboxSchema";
@@ -13,7 +12,7 @@ import { readAppleSpeechLocales, resolveAppleSpeechLocale } from "./appleSpeech"
 import { runEnvironmentSpeech } from "./runEnvironmentSpeech";
 import { bindAudioGrant, readCleanupGrant } from "./voiceConsent";
 
-const consentWithdrawn = () =>
+const consentWithdrawn = (m: M) =>
   new VoiceMessageError({
     message: m(
       msg("Voice settings changed after this message was recorded, so it was not transcribed."),
@@ -25,6 +24,7 @@ async function transcribeWithAppleSpeech(
   voice: OutboxVoice,
   pcm: Uint8Array,
   hasAudioConsent: () => boolean,
+  m: M,
 ) {
   const appleSpeech = window.desktopBridge?.appleSpeech;
   const locale =
@@ -50,7 +50,7 @@ async function transcribeWithAppleSpeech(
       });
     throw unavailable();
   }
-  if (!hasAudioConsent()) throw consentWithdrawn();
+  if (!hasAudioConsent()) throw consentWithdrawn(m);
   const result = await appleSpeech.transcribe({ locale: prepared.value, pcm });
   if (!result.ok) throw new Error("Apple Speech could not transcribe.");
   return result.value;
@@ -58,12 +58,13 @@ async function transcribeWithAppleSpeech(
 
 export const queuedVoiceTranscriber: QueuedVoiceTranscriber = {
   transcribe: async (voice) => {
+    const m = await getMessages();
     const hasAudioConsent = bindAudioGrant(voice.grantId);
-    if (!hasAudioConsent()) throw consentWithdrawn();
+    if (!hasAudioConsent()) throw consentWithdrawn(m);
     const pcm = new Uint8Array(await voice.audio.arrayBuffer());
     const { destination } = voice;
     if (destination.kind === "device")
-      return transcribeWithAppleSpeech(voice, pcm, hasAudioConsent);
+      return transcribeWithAppleSpeech(voice, pcm, hasAudioConsent, m);
     const prepared = readPreparedConnection(destination.environmentId);
     if (!prepared)
       throw new VoiceMessageError({

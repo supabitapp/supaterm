@@ -20,7 +20,7 @@ import {
 } from "../ui/dialog";
 import { Input } from "../ui/input";
 import { toastManager } from "../ui/toast";
-import { T, useGT } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 
 type SignIn =
   | { readonly phase: "starting" }
@@ -49,6 +49,7 @@ export function McpSignInAction({
   readonly noticeAt: number;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const formId = useId();
   const allowed = useAtomValue(threadEnvironment.mcpSignInStart.permissionAtom(environmentId));
   const signedIn = useAtomValue(
@@ -79,7 +80,11 @@ export function McpSignInAction({
     const result = await start({ environmentId, input });
     if (current !== attempt.current) return;
     if (result._tag === "Failure") {
-      setSignIn({ phase: "failed", url: null, message: formatEnvironmentQueryError(result.cause) });
+      setSignIn({
+        phase: "failed",
+        url: null,
+        message: formatEnvironmentQueryError(result.cause, m),
+      });
     } else if (result.value.authorizationUrl === null) {
       done();
     } else {
@@ -96,7 +101,7 @@ export function McpSignInAction({
     });
     if (current !== attempt.current) return;
     if (result._tag === "Failure") {
-      setSignIn({ phase: "failed", url, message: formatEnvironmentQueryError(result.cause) });
+      setSignIn({ phase: "failed", url, message: formatEnvironmentQueryError(result.cause, m) });
     } else {
       done();
     }

@@ -1,6 +1,6 @@
 import type { EnvironmentConnectionPhase } from "@supaterm/client-runtime/connection";
-import { msg } from "gt-react-native";
-import { m, type MessageResolver } from "../../i18n/messages";
+import { msg, mSource } from "gt-react-native";
+import { type MessageResolver } from "../../i18n/messages";
 
 export interface FloatingStatusAction {
   readonly label: string;
@@ -45,7 +45,7 @@ export function connectionRetryLabel(
     readonly connectionError: string | null;
     readonly connectionState: EnvironmentConnectionPhase;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string | null {
   if (input.connectionState !== "connecting" && input.connectionState !== "reconnecting") {
     return null;
@@ -62,7 +62,7 @@ export function connectionFloatingStatus(
     readonly environmentLabel: string | null;
     readonly onReconnect: () => void;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): FloatingWorkingStatus | null {
   const environmentLabel = input.environmentLabel ?? resolve(msg("Environment"));
   const unavailable = (label: string): FloatingWorkingStatus => ({

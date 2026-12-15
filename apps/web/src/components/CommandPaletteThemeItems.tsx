@@ -19,7 +19,7 @@ import {
 } from "./settings/ThemePreviewCircles";
 import { stackedThreadToast, toastManager } from "./ui/toast";
 import { msg, useGT, T, useMessages } from "gt-react";
-import { m } from "../i18n/messages";
+import { type MessageResolver } from "../i18n/messages";
 
 const APPEARANCE_OPTIONS = [
   { mode: "system", label: msg("System"), icon: MonitorIcon },
@@ -27,7 +27,7 @@ const APPEARANCE_OPTIONS = [
   { mode: "dark", label: msg("Dark"), icon: MoonIcon },
 ] as const;
 
-export function notifyThemeSaveFailure(): void {
+export function notifyThemeSaveFailure(m: MessageResolver): void {
   toastManager.add(
     stackedThreadToast({
       type: "error",
@@ -115,7 +115,7 @@ export function useCommandPaletteThemeItems() {
               previews.length === 1 && id !== null
                 ? setThemeHalf(previews[0]!.mode, id)
                 : setTheme(id ?? appearanceMode);
-            if (!saved) notifyThemeSaveFailure();
+            if (!saved) notifyThemeSaveFailure(messages);
           },
         })),
       },
@@ -147,7 +147,7 @@ export function useCommandPaletteThemeItems() {
               </span>
             ) : undefined,
           run: async () => {
-            if (!setAppearanceMode(mode)) notifyThemeSaveFailure();
+            if (!setAppearanceMode(mode)) notifyThemeSaveFailure(messages);
           },
         })),
       },

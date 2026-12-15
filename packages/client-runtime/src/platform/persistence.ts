@@ -15,6 +15,7 @@ import type { ConnectionProfile, ConnectionRegistration } from "../connection/ca
 import type { DeferredShellSnapshot } from "../state/shellPullRequests.ts";
 import type { ConnectionTarget, PersistedConnectionTarget } from "../connection/model.ts";
 import type { ShellCacheOrigin } from "./orchestrationCache.ts";
+import { MarkedText } from "../errors/translatable.ts";
 
 export type { ShellCacheOrigin };
 
@@ -48,6 +49,7 @@ export class ConnectionPersistenceError extends Schema.TaggedError<ConnectionPer
       "clear-environment",
     ]),
     message: Schema.String,
+    i18nMessage: Schema.optionalKey(MarkedText),
   },
 ) {}
 

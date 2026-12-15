@@ -8,13 +8,13 @@ import { writeTextToClipboard } from "../../hooks/useCopyToClipboard";
 import { Button } from "../ui/button";
 import { toastManager } from "../ui/toast";
 import type { ComposerBannerStackItem } from "./ComposerBannerStack";
-import { m, type MessageResolver } from "../../i18n/messages";
-import { msg } from "gt-react";
+import { type MessageResolver } from "../../i18n/messages";
+import { msg, mSource } from "gt-react";
 
 export function feedbackBannerItem(
   submission: CodexFeedbackSubmission,
   onDismiss: () => void,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ComposerBannerStackItem | null {
   const notice = codexFeedbackNotice(submission, resolve);
   if (!notice) return null;
@@ -39,8 +39,9 @@ export function feedbackBannerItem(
             }).catch((error: unknown) => {
               toastManager.add({
                 type: "error",
-                title: m(msg("Could not copy thread ID")),
-                description: error instanceof Error ? error.message : m(msg("An error occurred.")),
+                title: resolve(msg("Could not copy thread ID")),
+                description:
+                  error instanceof Error ? error.message : resolve(msg("An error occurred.")),
               });
             });
           }}

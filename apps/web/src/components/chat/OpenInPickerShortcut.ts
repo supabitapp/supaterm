@@ -10,7 +10,6 @@ import { registerCommands } from "../../shortcuts/dispatcher";
 import { shellEnvironment } from "../../state/shell";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { usePaneInputOwner } from "../../chatPanes/paneScope";
-import { m } from "../../i18n/messages";
 import { msg, useMessages } from "gt-react";
 
 /** Marks an OpenInPicker's primary button as the target of `editor.openFavorite`. */
@@ -50,7 +49,7 @@ export function useOpenFavoriteEditorShortcut({
   availableEditors: ReadonlyArray<EditorId>;
   openInCwd: string | null;
 }) {
-  const messages = useMessages();
+  const m = useMessages();
   const openInEditorMutation = useAtomCommand(shellEnvironment.openInEditor, "open in editor");
   const remote = useRemoteOpenState(environmentId);
   const remoteCapableEditors = useRemoteCapableEditors();
@@ -66,7 +65,7 @@ export function useOpenFavoriteEditorShortcut({
   );
   const openFavorite = useEffectEvent((repeat: boolean) => {
     if (repeat || !openInCwd || !preferredEditor) return false;
-    const label = editorLabelForPlatform(preferredEditor, navigator.platform, messages);
+    const label = editorLabelForPlatform(preferredEditor, navigator.platform, m);
     if (remote.mode === "remote-links") {
       const url = buildRemoteOpenUrl({
         editor: preferredEditor,

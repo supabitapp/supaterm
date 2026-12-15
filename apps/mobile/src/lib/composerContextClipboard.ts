@@ -36,8 +36,8 @@ import {
   waitForComposerDraftsLoaded,
 } from "../state/use-composer-drafts";
 import { loadLocalAttachmentPreview } from "./localAttachmentPreview";
-import { msg } from "gt-react-native";
-import { m } from "../i18n/messages";
+import { msg, getMessages } from "gt-react-native";
+import { translatableError } from "@supaterm/client-runtime/errors";
 
 export interface NativeContextClipboard {
   readonly text: string;
@@ -67,7 +67,7 @@ export function writeComposerContextClipboard(
   const encoded = encodeComposerContextFragment(fragment);
   if (!encoded)
     return Promise.reject(
-      new Error(m(msg("This context selection is too large to copy. Select fewer items."))),
+      translatableError(msg("This context selection is too large to copy. Select fewer items.")),
     );
   return nativeClipboard().writeContextClipboard(text, encoded);
 }
@@ -82,7 +82,7 @@ export function attachComposerContextClipboard(
   const encoded = encodeComposerContextFragment(fragment);
   if (!encoded)
     return Promise.reject(
-      new Error(m(msg("This context selection is too large to copy. Select fewer items."))),
+      translatableError(msg("This context selection is too large to copy. Select fewer items.")),
     );
   const clipboard = nativeClipboard();
   if (clipboard.attachContextClipboard) {
@@ -102,6 +102,7 @@ export async function importComposerContextClipboard(
   /** Server attachments the destination already sends, such as a queued edit's own files. */
   sentAttachmentIds: ReadonlySet<string> = new Set(),
 ) {
+  const m = await getMessages();
   const fragment =
     decodeComposerContextFragment(input.fragment) ?? decodeComposerContextClipboardHtml(input.html);
   if (!fragment) return null;
@@ -171,6 +172,7 @@ async function importAttachment(
   environmentId: EnvironmentId,
   signal: AbortSignal,
 ): Promise<DraftComposerAttachment> {
+  const m = await getMessages();
   await waitForComposerDraftsLoaded();
   checkAborted(signal);
   const local = findLocalComposerClipboardAttachment(
