@@ -634,6 +634,11 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
   );
   const isLocked = lockedProvider !== null;
   const isSearching = searchQuery.trim().length > 0;
+  const listView = isSearching
+    ? "search"
+    : selectedInstanceId === "favorites"
+      ? "favorites"
+      : "provider";
   const lockedDisabledInstanceIds = (() => {
     if (!isLocked) {
       return undefined;
@@ -859,8 +864,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
   const modelListExtraData = {
     favoritesSet,
     modelJumpLabelByKey,
-    selectedInstanceId,
-    isSearching,
+    listView,
     selectedModelKeySet,
   };
 
@@ -1171,13 +1175,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
                     acpRegistryIconUrl={model.acpRegistryIconUrl}
                     isFavorite={favoritesSet.has(providerModelKey(model.instanceId, model.slug))}
                     isSelected={selectedModelKeySet.has(modelKey)}
-                    view={
-                      isSearching
-                        ? "search"
-                        : selectedInstanceId === "favorites"
-                          ? "favorites"
-                          : "provider"
-                    }
+                    view={listView}
                     showNewBadge={model.badge === "new"}
                     unavailable={model.isUnavailable === true}
                     jumpLabel={modelJumpLabelByKey.get(modelKey) ?? null}
@@ -1191,7 +1189,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
               setupEntries={providerSetupEntries}
               updateRequiredNotices={updateRequiredNotices}
               emptyLabel={
-                selectedInstanceId === "favorites" && !isSearching
+                listView === "favorites"
                   ? gt`No favorites yet`
                   : workspaceModelsScanning
                     ? gt`Searching project models...`
@@ -1204,7 +1202,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
         </Combobox>
         {showProviders && (
           <ModelPickerProviders
-            selectedInstanceId={isSearching ? null : selectedInstanceId}
+            selectedInstanceId={listView === "search" ? null : selectedInstanceId}
             onSelectInstance={handleSelectInstance}
             onFocusSearch={focusSearchInput}
             instanceEntries={providerEntries}

@@ -4,7 +4,7 @@ import type { ModelCapabilities } from "@supaterm/contracts";
 
 import {
   applyProviderOptionSelection,
-  getReasoningOptionDescriptor,
+  resolveReasoningControls,
   resolveProviderOptionDescriptors,
 } from "./providerOptions";
 
@@ -40,7 +40,7 @@ describe("mobile provider options", () => {
       const reasoning = { ...CODEX_CAPABILITIES.optionDescriptors[0], id };
       const descriptors = [CODEX_CAPABILITIES.optionDescriptors[1], reasoning];
 
-      expect(getReasoningOptionDescriptor(descriptors)).toBe(reasoning);
+      expect(resolveReasoningControls(descriptors)?.descriptor).toBe(reasoning);
       expect(applyProviderOptionSelection(descriptors, { id, value: "high" })).toEqual([
         { id: "serviceTier", value: "default" },
         { id, value: "high" },
@@ -60,7 +60,7 @@ describe("mobile provider options", () => {
       selections: [{ id: "serviceTier", value: "priority" }],
     });
 
-    expect(getReasoningOptionDescriptor(descriptors)?.id).toBe("thought_level");
+    expect(resolveReasoningControls(descriptors)?.descriptor.id).toBe("thought_level");
     expect(
       applyProviderOptionSelection(descriptors, { id: "thought_level", value: "high" }),
     ).toEqual([
@@ -72,8 +72,13 @@ describe("mobile provider options", () => {
 
   it("supports a thinking toggle and hides reasoning for models without it", () => {
     const thinking = { id: "thinking", label: "Thinking", type: "boolean" as const };
-    expect(getReasoningOptionDescriptor([thinking])).toBe(thinking);
-    expect(getReasoningOptionDescriptor([CODEX_CAPABILITIES.optionDescriptors[1]])).toBeUndefined();
-    expect(getReasoningOptionDescriptor([])).toBeUndefined();
+    const promptOnly = { ...CODEX_CAPABILITIES.optionDescriptors[0], options: [] };
+    expect(resolveReasoningControls([promptOnly, thinking])).toEqual({
+      descriptor: thinking,
+      switches: [thinking],
+    });
+    expect(resolveReasoningControls([promptOnly])).toBeNull();
+    expect(resolveReasoningControls([CODEX_CAPABILITIES.optionDescriptors[1]])).toBeNull();
+    expect(resolveReasoningControls([])).toBeNull();
   });
 });

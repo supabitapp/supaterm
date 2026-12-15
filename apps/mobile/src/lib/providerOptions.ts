@@ -1,4 +1,8 @@
-import { isReasoningControl, isReasoningSelect } from "@supaterm/client-runtime/model-traits";
+import {
+  isReasoningControl,
+  isReasoningSelect,
+  selectableProviderOptionChoices,
+} from "@supaterm/client-runtime/model-traits";
 import type {
   ModelCapabilities,
   ModelSelection,
@@ -28,8 +32,15 @@ export function resolveProviderOptionDescriptors(input: {
 
 export const ULTRATHINK_LABEL = "Ultrathink";
 
-export function getReasoningOptionDescriptor(descriptors: ReadonlyArray<ProviderOptionDescriptor>) {
-  return descriptors.find(isReasoningSelect) ?? descriptors.find(isReasoningControl);
+export function resolveReasoningControls(descriptors: ReadonlyArray<ProviderOptionDescriptor>) {
+  const select = descriptors.find(
+    (entry) => isReasoningSelect(entry) && selectableProviderOptionChoices(entry).length > 0,
+  );
+  const switches = descriptors.filter(
+    (entry) => entry.type === "boolean" && (isReasoningControl(entry) || entry.id === "ultracode"),
+  );
+  const descriptor = select ?? switches.find(isReasoningControl);
+  return descriptor ? { descriptor, switches } : null;
 }
 
 /** Spells out the Fast off the picker shows, or a provider such as Cursor applies its own default. */
