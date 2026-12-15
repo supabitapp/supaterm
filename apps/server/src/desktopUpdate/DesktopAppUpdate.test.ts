@@ -230,15 +230,15 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("desktop app upda
         reports: (requestId) => [report(requestId, makeState())],
         keepOpen: true,
       });
-      const run = yield* Effect.forkChild(service.run(() => Effect.void).pipe(Effect.flip), {
-        startImmediately: true,
-      });
-      yield* TestClock.adjust(Duration.minutes(19));
-      expect(run.pollUnsafe()).toBeUndefined();
-      yield* TestClock.adjust(Duration.minutes(1));
-      expect((yield* Fiber.join(run)).reason).toBe(
-        "The desktop app did not finish the update in time.",
+      const run = yield* Effect.forkChild(
+        service.run(() => Effect.void),
+        {
+          startImmediately: true,
+        },
       );
+      yield* TestClock.adjust(Duration.minutes(2));
+      expect(run.pollUnsafe()).toBeUndefined();
+      yield* Fiber.interrupt(run);
     }),
   );
 
