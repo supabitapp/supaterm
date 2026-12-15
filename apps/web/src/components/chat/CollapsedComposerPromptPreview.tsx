@@ -43,14 +43,6 @@ const CONTEXT_REFERENCE_ICONS: Record<
   environment: () => <MonitorIcon />,
 };
 
-function contextReferenceIcon(entry: ComposerDraftContextRecord, label: string, theme: Theme) {
-  return entry.kind === "model" ? (
-    <ModelProviderIcon record={entry.record} />
-  ) : (
-    CONTEXT_REFERENCE_ICONS[entry.kind](label, theme)
-  );
-}
-
 // Mirrors the editor's chip: only a draft record of the same kind resolves a reference.
 function resolvedContextRecord(
   records: ComposerDraftContextRecords,
@@ -104,7 +96,13 @@ export function CollapsedComposerPromptPreview(props: {
           <ContextChipShell
             key={key}
             kind={entry.kind}
-            icon={contextReferenceIcon(entry, segment.label, props.theme)}
+            icon={
+              entry.kind === "model" ? (
+                <ModelProviderIcon record={entry.record} />
+              ) : (
+                CONTEXT_REFERENCE_ICONS[entry.kind](segment.label, props.theme)
+              )
+            }
             label={segment.label}
           />
         ) : (
