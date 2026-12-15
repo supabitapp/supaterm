@@ -71,6 +71,7 @@ import { getTriggerDisplayModelName } from "./providerIconUtils";
 import { ProviderInstanceIcon, providerTextColor } from "./ProviderInstanceIcon";
 import { cn } from "~/lib/utils";
 import { TimelineSystemDivider } from "./TimelineSystemDivider";
+import { mutedTimelineIconClassName } from "./TimelineToolActivityIcon";
 import { subagentResumedSince } from "./V2LifecycleRow.logic";
 import { Button, InlineButton } from "../ui/button";
 import { SupatermIcon } from "../SupatermIcon";
@@ -262,7 +263,7 @@ function SubagentAvatar({
   showBadge,
   anyInstanceBadge,
   status,
-  plain,
+  plain = false,
 }: {
   driver?: ProviderDriverKind | undefined;
   displayName?: string | undefined;
@@ -289,8 +290,9 @@ function SubagentAvatar({
           acpRegistryIconUrl={iconUrl}
           showBadge={showBadge}
           size="compact"
-          className="z-auto"
+          className={cn("z-auto", plain && ["text-icon-muted", mutedTimelineIconClassName])}
           iconClassName={plain ? "size-4" : "size-3.5"}
+          monochrome={plain}
         />
       ) : (
         <BotIcon className={plain ? "size-4 text-icon-muted" : "size-3.5 text-muted-foreground"} />

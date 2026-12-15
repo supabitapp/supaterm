@@ -13,6 +13,7 @@ import {
   type WorkEntryIconName,
   toolIconAcceptsTint,
   failedToolIconClassName,
+  mutedTimelineIconClassName,
   ToolActivityIconView,
 } from "./TimelineToolActivityIcon";
 import {
@@ -654,7 +655,7 @@ function LiveActivityContent({
             aria-label={announceFailure ? gt`Tool call failed` : undefined}
           >
             {iconNode ? (
-              <span className={cn("flex", !highlighted && "opacity-70 light:brightness-60")}>
+              <span className={cn("flex", !highlighted && mutedTimelineIconClassName)}>
                 {iconNode}
               </span>
             ) : (
