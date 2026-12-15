@@ -27,13 +27,20 @@ import { environmentThreadDetails, threadEnvironment } from "../../state/threads
 import { useAtomCommand } from "../../state/use-atom-command";
 import { clearComposerDraft } from "../../state/use-composer-drafts";
 
+const CHIP_TONES = {
+  primary: { chip: "bg-primary", label: "text-primary-foreground" },
+  neutral: { chip: "bg-subtle", label: "text-foreground" },
+  destructive: { chip: "bg-subtle", label: "text-danger-foreground" },
+} as const;
+
 function ActionChip(props: {
   readonly label: string;
   readonly hint?: string;
-  readonly destructive?: boolean;
+  readonly tone: keyof typeof CHIP_TONES;
   readonly disabled?: boolean;
   readonly onPress: () => void;
 }) {
+  const tone = CHIP_TONES[props.tone];
   return (
     <Pressable
       accessibilityRole="button"
@@ -41,13 +48,15 @@ function ActionChip(props: {
       accessibilityHint={props.hint}
       accessibilityState={{ disabled: Boolean(props.disabled) }}
       disabled={props.disabled}
+      hitSlop={{ top: 10, bottom: 10, left: 4, right: 4 }}
       onPress={props.onPress}
-      className={cn("rounded-full bg-subtle px-2.5 py-1", props.disabled && "opacity-50")}
+      className={cn(
+        "rounded-full px-3 py-1 active:opacity-70",
+        tone.chip,
+        props.disabled && "opacity-50",
+      )}
     >
-      <Text
-        className={cn("text-xs", props.destructive ? "text-danger-foreground" : "text-foreground")}
-        numberOfLines={1}
-      >
+      <Text className={cn("text-xs font-supaterm-medium", tone.label)} numberOfLines={1}>
         {props.label}
       </Text>
     </Pressable>
@@ -157,12 +166,14 @@ export function SideChatActionsRow(props: {
         )}
       </Text>
       <ActionChip
+        tone="primary"
         label={gt`Bring back`}
-        hint={gt`Adds this side chat to the main thread's next message.`}
+        hint={gt`Hands this whole side chat to the main thread's next message.`}
         disabled={!canOperate || busy}
         onPress={bringBack}
       />
       <ActionChip
+        tone="neutral"
         label={gt({ context: "verb, turns the side chat into a full thread" })`Promote`}
         hint={gt`Makes this a full thread that shows in lists and can be forked.`}
         disabled={!canOperate || busy}
@@ -172,9 +183,10 @@ export function SideChatActionsRow(props: {
           )
         }
       />
+      <View className="h-4 w-px bg-border" />
       <ActionChip
+        tone="destructive"
         label={gt({ context: "verb, deletes the side chat" })`Delete`}
-        destructive
         disabled={!canOperate || busy}
         onPress={confirmDelete}
       />

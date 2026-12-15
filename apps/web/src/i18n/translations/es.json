@@ -21142,5 +21142,10 @@
   "33bc21c4c92a87c9": "Activar SidePulse",
   "3c58c176a397f977": "Ajusta el brillo de todas las animaciones de SidePulse",
   "bf5a60ebd7d8b29d": "Luces",
-  "796a410d89b46def": "Mostrando ahora"
+  "796a410d89b46def": "Mostrando ahora",
+  "9ce2ee375ccbe40c": "Traído de vuelta",
+  "3e055715618e55be": "El hilo principal recibe este chat lateral con tu próximo mensaje allí.",
+  "158f7ab67a6e5a1c": "No se pudo traer de vuelta el chat lateral",
+  "0f0eb71526b5f8d7": "Entrega todo este chat lateral con el próximo mensaje del hilo principal.",
+  "b1f12d7165962520": "Traer de vuelta"
 }

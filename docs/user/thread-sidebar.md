@@ -149,6 +149,6 @@ Ask a quick side question about a thread without adding to its history. A side c
 - **Start**: Send `/side <question>` or `/btw <question>`, or choose **Start side chat** in the command palette. On web and desktop it opens in its own pane beside the thread and follows the thread when you switch away and back.
 - **Ask about a passage** (web/desktop): Select text in an assistant message and choose **Ask in side chat**. A new side chat opens with the selection quoted in its composer; nothing is sent until you send it.
 - **Find later**: Listed under **Side chats** in thread details (web/desktop) or above the composer (mobile); hidden from the sidebar and search.
-- **Bring results back**: Choose **Add to chat** in the side chat, or `@`-mention its title in the thread's composer (not readable by external OpenCode servers). **Merge back** in the side chat's thread details (or **Bring back** on mobile) hands the whole side chat to the idle thread.
+- **Bring results back**: Choose **Bring back** in the side chat to hand the whole side chat to the thread's next message; it's available once the side chat has a finished reply and the thread is idle. To link it instead, choose **Add to chat** (web/desktop) or `@`-mention its title in the thread's composer (not readable by external OpenCode servers).
 - **Promote** makes a side chat a full thread that shows in the sidebar and can be forked.
 - **Lifecycle**: Side chats stay until you delete or promote them. Deleting or archiving the thread deletes or archives its side chats.

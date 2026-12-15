@@ -1,8 +1,12 @@
-import { T, useGT } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
+import {
+  resolveLatestMergeBackRun,
+  sideChatBringBackBlockedReason,
+} from "@supaterm/client-runtime/state/thread-workflows";
 import { scopedThreadKey } from "@supaterm/client-runtime/environment";
 import { AuthOrchestrationOperateScope, type ScopedThreadRef } from "@supaterm/contracts";
 import { TrashIcon } from "@supaterm/icons";
@@ -13,7 +17,7 @@ import { useChatPaneStore } from "../../chatPanes/store";
 import { useComposerDraftStore } from "../../composerDraftStore";
 import { useClientSettings } from "../../hooks/useSettings";
 import { releaseComposerDraftUploads } from "../../lib/composerDraftUploads";
-import { useQuietThreadShell } from "../../state/entities";
+import { useQuietThreadProjection, useQuietThreadShell } from "../../state/entities";
 import { useEnvironmentScope } from "../../state/session";
 import { threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -22,23 +26,32 @@ import { Button } from "../ui/button";
 import { toastManager } from "../ui/toast";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 
-/** Add to chat, Promote and Delete for a side chat, in its pane's header. */
+/** Bring back, Add to chat, Promote and Delete for a side chat, in its pane's header. */
 export function SideChatHeaderActions(props: {
   readonly threadRef: ScopedThreadRef;
   readonly parentRef: ScopedThreadRef;
 }) {
   const { threadRef, parentRef } = props;
   const gt = useGT();
+  const messages = useMessages();
   const shell = useQuietThreadShell(threadRef);
+  const parent = useQuietThreadShell(parentRef);
+  const projection = useQuietThreadProjection(threadRef)?.projection ?? null;
+  const mergeRun = projection === null ? null : resolveLatestMergeBackRun(projection);
   const canOperate = useEnvironmentScope(threadRef.environmentId, AuthOrchestrationOperateScope);
   const deleteThread = useAtomCommand(threadEnvironment.delete, { reportFailure: false });
   const promoteSideChat = useAtomCommand(threadEnvironment.promoteSideChat, {
     reportFailure: false,
   });
+  const mergeBack = useAtomCommand(threadEnvironment.mergeBack, { reportFailure: false });
   const confirmThreadDelete = useClientSettings((settings) => settings.confirmThreadDelete);
   const [busy, setBusy] = useState(false);
   // Closing an unused side chat deletes it, which would leave the link unreadable.
   const canAddToChat = shell !== null && shell.latestUserMessageAt !== null;
+  const bringBackBlockedReason = sideChatBringBackBlockedReason(
+    { canOperate, parentRuntime: parent?.runtime, mergeRun },
+    messages,
+  );
 
   const failureToast = (title: string, result: Parameters<typeof squashAtomCommandFailure>[0]) => {
     const error = squashAtomCommandFailure(result);
@@ -56,6 +69,29 @@ export function SideChatHeaderActions(props: {
       .addReferenceContexts(parentRef, [threadContextRecord(threadRef, shell.title)], {
         insertAtCaret: false,
       });
+  };
+
+  const bringBack = async () => {
+    if (bringBackBlockedReason !== null || mergeRun === null || busy) return;
+    setBusy(true);
+    const result = await mergeBack({
+      environmentId: threadRef.environmentId,
+      input: {
+        sourceThreadId: threadRef.threadId,
+        targetThreadId: parentRef.threadId,
+        runId: mergeRun.id,
+      },
+    });
+    setBusy(false);
+    if (result._tag === "Success") {
+      toastManager.add({
+        type: "success",
+        title: gt`Brought back`,
+        description: gt`The main thread gets this side chat with your next message there.`,
+      });
+    } else if (!isAtomCommandInterrupted(result)) {
+      failureToast(gt`Could not bring back the side chat`, result);
+    }
   };
 
   const promote = async () => {
@@ -91,6 +127,24 @@ export function SideChatHeaderActions(props: {
 
   return (
     <div className="flex shrink-0 items-center gap-0.5">
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <Button
+              variant="outline"
+              size="xs"
+              aria-disabled={bringBackBlockedReason !== null || busy || undefined}
+              onClick={() => void bringBack()}
+            >
+              <T context="verb, hands the side chat back to its main thread">Bring back</T>
+            </Button>
+          }
+        />
+        <TooltipPopup side="bottom">
+          {bringBackBlockedReason ??
+            gt`Hands this whole side chat to the main thread's next message.`}
+        </TooltipPopup>
+      </Tooltip>
       <Tooltip>
         <TooltipTrigger
           render={
