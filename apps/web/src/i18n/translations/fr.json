@@ -19479,7 +19479,7 @@
   "84f46bbfb6d142e3": "Entrée",
   "c24ee4d1a8a1787a": "La saisie vocale utilise le premier microphone connecté de cette liste.",
   "a77c4c8a42e8a115": "Garder le micro prêt",
-  "bc198d6acacb70b1": "Garde le micro ouvert entre les dictées pour que l’enregistrement démarre instantanément. Votre système indique que le micro est utilisé, et certains casques Bluetooth passent en qualité audio d’appel.",
+  "c4a22810091da9ef": "Garde le micro ouvert entre les dictées pour que l’enregistrement démarre plus vite. Supaterm n’enregistre ni n’envoie d’audio entre-temps. Votre système indique que le micro est utilisé, et certains casques Bluetooth passent en qualité audio d’appel.",
   "6b881c141776e1a9": "Raccourci de dictée",
   "e8cf331376ab432d": "Mode du raccourci de dictée",
   "f48607f0cd00eb41": "Transcription",

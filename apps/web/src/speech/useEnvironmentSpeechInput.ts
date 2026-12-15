@@ -607,10 +607,15 @@ export function useEnvironmentSpeechInput(input: HookInput) {
                 }
               : null;
   const available = destinationReady && !busyElsewhere && recordable;
+  const transcriberReady =
+    onDevice ||
+    (prepared !== null &&
+      (cloudProvider !== undefined ||
+        (currentStatus?.supported === true && currentStatus.state !== "missing-model")));
   const keepMicrophoneWarm =
     clientSettings.voiceKeepMicrophoneWarm &&
     grantId !== null &&
-    destinationReady &&
+    transcriberReady &&
     recordable &&
     !input.disabled;
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- holds the shared microphone stream open while this editor can dictate

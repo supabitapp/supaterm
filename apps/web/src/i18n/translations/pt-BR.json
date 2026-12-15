@@ -19404,7 +19404,7 @@
   "84f46bbfb6d142e3": "Entrada",
   "c24ee4d1a8a1787a": "A entrada de voz usa o primeiro microfone conectado desta lista.",
   "a77c4c8a42e8a115": "Manter o microfone pronto",
-  "bc198d6acacb70b1": "Mantém o microfone aberto entre ditados para que a gravação comece na hora. Seu sistema mostra o microfone como em uso, e alguns fones Bluetooth mudam para áudio com qualidade de chamada.",
+  "c4a22810091da9ef": "Mantém o microfone aberto entre ditados para que a gravação comece mais rápido. O Supaterm não grava nem envia áudio nesse intervalo. Seu sistema mostra o microfone como em uso, e alguns fones Bluetooth mudam para áudio com qualidade de chamada.",
   "6b881c141776e1a9": "Atalho de ditado",
   "e8cf331376ab432d": "Modo do atalho de ditado",
   "f48607f0cd00eb41": "Transcrição",

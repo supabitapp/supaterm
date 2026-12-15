@@ -1582,7 +1582,7 @@ export function VoiceSettingsPanel() {
         <SettingsRow
           {...setting("voice-keep-microphone-warm")}
           title={gt`Keep the microphone warm`}
-          description={gt`Keeps the microphone open between dictations so recording starts instantly. Your system shows the microphone as in use, and some Bluetooth headsets switch to call-quality audio.`}
+          description={gt`Keeps the microphone open between dictations so recording starts faster. Supaterm doesn’t record or send audio in between. Your system shows the microphone as in use, and some Bluetooth headsets switch to call-quality audio.`}
           control={
             <SettingsSwitch
               aria-label={gt`Keep the microphone warm`}

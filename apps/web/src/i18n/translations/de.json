@@ -19446,7 +19446,7 @@
   "84f46bbfb6d142e3": "Eingabe",
   "c24ee4d1a8a1787a": "Die Spracheingabe verwendet das erste verbundene Mikrofon in dieser Liste.",
   "a77c4c8a42e8a115": "Mikrofon warmhalten",
-  "bc198d6acacb70b1": "Hält das Mikrofon zwischen Diktaten offen, damit die Aufnahme sofort startet. Dein System zeigt das Mikrofon als aktiv an, und manche Bluetooth-Headsets wechseln zu Audio in Telefonqualität.",
+  "c4a22810091da9ef": "Hält das Mikrofon zwischen Diktaten offen, damit die Aufnahme schneller startet. Supaterm nimmt dazwischen kein Audio auf und sendet keines. Dein System zeigt das Mikrofon als aktiv an, und manche Bluetooth-Headsets wechseln zu Audio in Telefonqualität.",
   "6b881c141776e1a9": "Tastenkürzel zum Diktieren",
   "e8cf331376ab432d": "Modus des Tastenkürzels zum Diktieren",
   "f48607f0cd00eb41": "Transkription",

@@ -8,21 +8,18 @@ class FakeTrack extends EventTarget {
   }
 }
 
-function fakeStream() {
-  const track = new FakeTrack();
-  return {
-    track,
-    stream: { getTracks: () => [track], getAudioTracks: () => [track] } as unknown as MediaStream,
-  };
-}
-
 function setup(permission: PermissionState = "granted") {
   const opened: FakeTrack[] = [];
+  const held: Array<() => void> = [];
+  let hold = false;
+  const requested = Promise.withResolvers<void>();
   const devices = new EventTarget();
   const getUserMedia = vi.fn(async () => {
-    const { track, stream } = fakeStream();
+    const track = new FakeTrack();
     opened.push(track);
-    return stream;
+    requested.resolve();
+    if (hold) await new Promise<void>((resolve) => held.push(resolve));
+    return { getTracks: () => [track], getAudioTracks: () => [track] } as unknown as MediaStream;
   });
   const navigator = vi.spyOn(globalThis, "navigator", "get").mockReturnValue({
     permissions: { query: async () => ({ state: permission }) },
@@ -37,6 +34,14 @@ function setup(permission: PermissionState = "granted") {
   return {
     opened,
     getUserMedia,
+    requested: requested.promise,
+    holdRequests: () => {
+      hold = true;
+    },
+    releaseRequests: () => {
+      hold = false;
+      held.splice(0).forEach((resolve) => resolve());
+    },
     changeDevices: () => devices.dispatchEvent(new Event("devicechange")),
     [Symbol.dispose]() {
       navigator.mockRestore();
@@ -46,19 +51,30 @@ function setup(permission: PermissionState = "granted") {
 }
 
 const signal = new AbortController().signal;
+// Acquiring with an aborted signal waits for background warm-up, then opens nothing.
+const backgroundSettled = () => acquireMicrophone("", AbortSignal.abort()).catch(() => undefined);
 
-it("reuses one open microphone across recordings and closes it with the last holder", async () => {
+it("opens the microphone in the background and reuses it across recordings", async () => {
   using env = setup();
   const release = retainWarmMicrophone();
+  await backgroundSettled();
+  expect(env.opened.map((track) => track.readyState)).toEqual(["live"]);
   const first = await acquireMicrophone("", signal);
   first.release();
   const second = await acquireMicrophone("", signal);
   expect(second.stream).toBe(first.stream);
   second.release();
   expect(env.getUserMedia).toHaveBeenCalledOnce();
-  expect(env.opened[0]?.readyState).toBe("live");
   release();
   expect(env.opened[0]?.readyState).toBe("ended");
+});
+
+it("never opens the microphone in the background before access is granted", async () => {
+  using env = setup("prompt");
+  const release = retainWarmMicrophone();
+  await backgroundSettled();
+  expect(env.getUserMedia).not.toHaveBeenCalled();
+  release();
 });
 
 it("closes the microphone after each recording when nothing keeps it warm", async () => {
@@ -68,26 +84,18 @@ it("closes the microphone after each recording when nothing keeps it warm", asyn
   expect(env.opened.map((track) => track.readyState)).toEqual(["ended"]);
 });
 
-it("reopens the warm microphone when devices change", async () => {
+it("reopens the warm microphone when devices change, even while it is opening", async () => {
   using env = setup();
+  env.holdRequests();
   const release = retainWarmMicrophone();
-  (await acquireMicrophone("", signal)).release();
+  await env.requested;
   env.changeDevices();
-  const lease = await acquireMicrophone("", signal);
+  env.releaseRequests();
+  await backgroundSettled();
   expect(env.opened.map((track) => track.readyState)).toEqual(["ended", "live"]);
-  expect(lease.stream.getAudioTracks()[0]).toBe(env.opened[1]);
-  lease.release();
+  env.changeDevices();
+  await backgroundSettled();
+  expect(env.opened.map((track) => track.readyState)).toEqual(["ended", "ended", "live"]);
   release();
-  expect(env.opened[1]?.readyState).toBe("ended");
-});
-
-it("never opens the microphone unprompted before access is granted", async () => {
-  using env = setup("prompt");
-  const release = retainWarmMicrophone();
-  const lease = await acquireMicrophone("", signal);
-  expect(env.getUserMedia).toHaveBeenCalledOnce();
-  lease.release();
-  expect(env.opened[0]?.readyState).toBe("live");
-  release();
-  expect(env.opened[0]?.readyState).toBe("ended");
+  expect(env.opened[2]?.readyState).toBe("ended");
 });

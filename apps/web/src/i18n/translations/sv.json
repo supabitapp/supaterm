@@ -19312,7 +19312,7 @@
   "84f46bbfb6d142e3": "Inmatning",
   "c24ee4d1a8a1787a": "Röstinmatning använder den första anslutna mikrofonen i listan.",
   "a77c4c8a42e8a115": "Håll mikrofonen redo",
-  "bc198d6acacb70b1": "Håller mikrofonen öppen mellan dikteringar så att inspelningen startar direkt. Systemet visar att mikrofonen används, och vissa Bluetooth-headset byter till ljud i samtalskvalitet.",
+  "c4a22810091da9ef": "Håller mikrofonen öppen mellan dikteringar så att inspelningen startar snabbare. Supaterm spelar inte in eller skickar ljud däremellan. Systemet visar att mikrofonen används, och vissa Bluetooth-headset byter till ljud i samtalskvalitet.",
   "6b881c141776e1a9": "Kortkommando för diktering",
   "e8cf331376ab432d": "Läge för dikteringskortkommando",
   "f48607f0cd00eb41": "Transkribering",
