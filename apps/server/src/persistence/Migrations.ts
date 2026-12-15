@@ -248,6 +248,44 @@ export const ensureUnrecordedSchema = Effect.fn("ensureUnrecordedSchema")(functi
       AND (CASE WHEN json_valid(payload_json) THEN json_extract(payload_json, '$.handoff.state') END)
         IN ('pending', 'departing')
   `;
+  yield* sql`
+    CREATE INDEX IF NOT EXISTS orchestration_v2_projection_threads_worktree_lookup_idx
+    ON orchestration_v2_projection_threads(
+      CASE WHEN json_valid(payload_json) THEN json_extract(payload_json, '$.worktreePath') END,
+      project_id,
+      thread_id,
+      archived_at
+    )
+    WHERE deleted_at IS NULL
+      AND CASE WHEN json_valid(payload_json) THEN json_extract(payload_json, '$.worktreePath') END IS NOT NULL
+  `;
+  yield* sql`
+    CREATE INDEX IF NOT EXISTS orchestration_v2_projection_threads_issues_idx
+    ON orchestration_v2_projection_threads(updated_at DESC, thread_id ASC)
+    WHERE deleted_at IS NULL
+      AND (CASE WHEN json_valid(payload_json) THEN json_type(payload_json, '$.issues[0]') END) IS NOT NULL
+  `;
+  yield* sql`
+    CREATE INDEX IF NOT EXISTS orchestration_v2_projection_context_transfers_subagent_result_idx
+    ON orchestration_v2_projection_context_transfers(source_thread_id, target_thread_id)
+    WHERE type = 'subagent_result'
+  `;
+  yield* sql`
+    CREATE INDEX IF NOT EXISTS orchestration_v2_effect_outbox_prune_settled_idx
+    ON orchestration_v2_effect_outbox(status, completed_at)
+    WHERE status IN ('succeeded', 'cancelled')
+  `;
+  const scheduledTaskColumns = new Set(
+    (yield* sql<{ readonly name: string }>`
+      SELECT name FROM pragma_table_info('scheduled_tasks')
+    `).map((row) => row.name),
+  );
+  if (!scheduledTaskColumns.has("send_mode")) {
+    yield* sql`ALTER TABLE scheduled_tasks ADD COLUMN send_mode TEXT NOT NULL DEFAULT 'queue'`;
+  }
+  if (!scheduledTaskColumns.has("last_run_queued")) {
+    yield* sql`ALTER TABLE scheduled_tasks ADD COLUMN last_run_queued INTEGER NOT NULL DEFAULT 0`;
+  }
   const indexes = new Set(
     (yield* sql<{ readonly name: string }>`
       SELECT name FROM sqlite_master WHERE type = 'index'
