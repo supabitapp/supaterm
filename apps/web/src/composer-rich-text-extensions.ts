@@ -382,10 +382,10 @@ export const ComposerTaskItemExtension = TaskItem.extend({
     if (!render) return null;
     return (props) => {
       const view = render(props);
-      if (view.dom instanceof HTMLElement) {
-        view.dom
-          .querySelector(":scope > label")
-          ?.insertAdjacentHTML("beforeend", TASK_CHECK_ICON_SVG);
+      const label = view.dom.querySelector("label");
+      // Tiptap copies config on every extend(), so the parent chain runs this once per level.
+      if (label && !label.querySelector("svg")) {
+        label.insertAdjacentHTML("beforeend", TASK_CHECK_ICON_SVG);
       }
       return view;
     };

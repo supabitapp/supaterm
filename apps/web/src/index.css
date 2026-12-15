@@ -1770,7 +1770,7 @@ code,
      custom property, so without this a task-list under a multi-digit ordered
      list would inherit the outer gutter instead of its own default. */
   --list-gutter: 1.25rem;
-  padding-inline-start: 1.25rem;
+  padding-inline-start: var(--list-gutter);
   list-style-type: disc;
 }
 
@@ -1833,7 +1833,6 @@ code,
 
 .composer-tiptap ul {
   --list-gutter: max(1.25rem, 2ch);
-  padding-inline-start: var(--list-gutter);
 }
 
 .composer-tiptap li :is(ul, ol) {
@@ -1841,7 +1840,7 @@ code,
 }
 
 .composer-tiptap li::marker {
-  color: var(--muted-foreground);
+  color: var(--contrast-muted-foreground);
 }
 
 :is(.chat-markdown, .composer-tiptap) ul ul {
@@ -1979,7 +1978,11 @@ code,
 
 .composer-tiptap hr {
   margin: 0.65rem 0;
-  border-color: color-mix(in srgb, currentcolor 20%, transparent);
+  border-color: color-mix(
+    in srgb,
+    color-mix(in srgb, currentcolor 20%, transparent),
+    var(--foreground) var(--appearance-contrast-border-boost)
+  );
 }
 
 /* Block spacing separates blocks, not the draft from the composer edge. A
@@ -2455,7 +2458,7 @@ code,
 /* Rich-text task lists render as real checkboxes. Tiptap's TaskItem NodeView
    builds the <li> imperatively with only a data-checked attribute (no
    data-type), so items are targeted that way. Indentation comes from list
-   nesting (two spaces per level from Tab), matching the stored Markdown. */
+   nesting, matching the stored Markdown. */
 .composer-tiptap ul[data-type="taskList"] {
   list-style: none;
   padding: 0;
@@ -2475,67 +2478,56 @@ code,
   align-items: center;
   width: var(--list-gutter);
   height: 1lh;
-  cursor: pointer;
-}
 
-.composer-tiptap[contenteditable="false"] li[data-checked] > label {
-  cursor: default;
-}
-
-.composer-tiptap li[data-checked] > label > :is(input[type="checkbox"], svg) {
-  grid-area: 1 / 1;
-}
-
-.composer-tiptap li[data-checked] > label > input[type="checkbox"] {
-  appearance: none;
-  margin: 0;
-  width: var(--task-box);
-  height: var(--task-box);
-  border: 1px solid color-mix(in srgb, var(--foreground) 55%, transparent);
-  border-radius: 0.25rem;
-  cursor: inherit;
-  transition-property: background-color, border-color;
-  transition-duration: 150ms;
-  transition-timing-function: ease-out;
-}
-
-@media (hover: hover) {
-  .composer-tiptap[contenteditable="true"]
-    li[data-checked]
-    > label:hover
-    > input[type="checkbox"]:not(:checked) {
-    border-color: var(--foreground);
-  }
-}
-
-.composer-tiptap li[data-checked] > label > input[type="checkbox"]:checked {
-  border-color: var(--primary);
-  background-color: var(--primary);
-}
-
-.composer-tiptap li[data-checked] > label > svg {
-  display: none;
-  width: calc(var(--task-box) - 0.25rem);
-  height: calc(var(--task-box) - 0.25rem);
-  margin-inline-start: 0.125rem;
-  color: var(--primary-foreground);
-  stroke: currentcolor;
-  stroke-width: 2;
-  stroke-linejoin: round;
-  pointer-events: none;
-}
-
-.composer-tiptap li[data-checked] > label > input[type="checkbox"]:checked ~ svg {
-  display: block;
-}
-
-@media (forced-colors: active) {
-  .composer-tiptap li[data-checked] > label > input[type="checkbox"] {
-    appearance: auto;
+  & > input[type="checkbox"] {
+    grid-area: 1 / 1;
+    margin: 0;
+    width: var(--task-box);
+    height: var(--task-box);
+    cursor: inherit;
   }
 
-  .composer-tiptap li[data-checked] > label > input[type="checkbox"]:checked ~ svg {
+  & > svg {
     display: none;
+    grid-area: 1 / 1;
+    width: calc(var(--task-box) - 0.25rem);
+    height: calc(var(--task-box) - 0.25rem);
+    margin-inline-start: 0.125rem;
+    color: var(--primary-foreground);
+    stroke: currentcolor;
+    stroke-width: 2;
+    stroke-linejoin: round;
+    pointer-events: none;
+  }
+
+  @media (forced-colors: none) {
+    & > input[type="checkbox"] {
+      appearance: none;
+      border: 1px solid color-mix(in srgb, currentcolor 55%, transparent);
+      border-radius: 0.25rem;
+      transition-property: background-color, border-color;
+      transition-duration: 150ms;
+      transition-timing-function: ease-out;
+    }
+
+    & > input[type="checkbox"]:checked {
+      border-color: var(--primary);
+      background-color: var(--primary);
+    }
+
+    & > input[type="checkbox"]:checked ~ svg {
+      display: block;
+    }
+  }
+}
+
+.composer-tiptap[contenteditable="true"] li[data-checked] > label {
+  cursor: pointer;
+
+  @media (hover: hover) {
+    &:hover > input[type="checkbox"]:not(:checked) {
+      border-color: currentcolor;
+    }
   }
 }
 
