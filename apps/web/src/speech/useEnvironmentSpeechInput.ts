@@ -47,6 +47,7 @@ import {
 } from "../state/session";
 import type { OutboxVoice } from "../state/threadOutboxSchema";
 import { useAppleSpeechLocales } from "./appleSpeech";
+import { retainWarmMicrophone } from "./warmMicrophone";
 import { preferredSpeechLanguages } from "./preferredSpeechLanguages";
 import { runEnvironmentSpeech } from "./runEnvironmentSpeech";
 import { bindAudioGrant, chooseFirstLocalDestination, useAudioChoice } from "./voiceConsent";
@@ -606,6 +607,14 @@ export function useEnvironmentSpeechInput(input: HookInput) {
                 }
               : null;
   const available = destinationReady && !busyElsewhere && recordable;
+  const keepMicrophoneWarm =
+    clientSettings.voiceKeepMicrophoneWarm &&
+    grantId !== null &&
+    destinationReady &&
+    recordable &&
+    !input.disabled;
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- holds the shared microphone stream open while this editor can dictate
+  useEffect(() => (keepMicrophoneWarm ? retainWarmMicrophone() : undefined), [keepMicrophoneWarm]);
   return {
     available,
     unavailable: grantId === null && !destinationReady ? null : unavailable,

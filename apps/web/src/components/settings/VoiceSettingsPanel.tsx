@@ -1580,6 +1580,20 @@ export function VoiceSettingsPanel() {
           onMicrophoneAccess={() => void refreshMicrophones()}
         />
         <SettingsRow
+          {...setting("voice-keep-microphone-warm")}
+          title={gt`Keep the microphone warm`}
+          description={gt`Keeps the microphone open between dictations so recording starts instantly. Your system shows the microphone as in use, and some Bluetooth headsets switch to call-quality audio.`}
+          control={
+            <SettingsSwitch
+              aria-label={gt`Keep the microphone warm`}
+              checked={settings.voiceKeepMicrophoneWarm}
+              onCheckedChange={(checked) =>
+                void updateClientSettings({ voiceKeepMicrophoneWarm: checked })
+              }
+            />
+          }
+        />
+        <SettingsRow
           {...setting("dictation-shortcut-mode")}
           title={gt`Dictation shortcut`}
           description={`${messages(SHORTCUT_MODES[settings.voiceShortcutMode].hint)}.`}

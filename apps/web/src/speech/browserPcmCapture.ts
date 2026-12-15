@@ -7,7 +7,7 @@ import {
   type VoiceTranscriptionOptions,
 } from "@supaterm/client-runtime/voice-input";
 import * as Schema from "effect/Schema";
-import { requestMicrophone } from "./requestMicrophone";
+import { acquireMicrophone, type MicrophoneLease } from "./warmMicrophone";
 import workletUrl from "./pcmWorklet.ts?worker&url";
 import { msg } from "gt-react";
 import { m } from "../i18n/messages";
@@ -29,7 +29,8 @@ export function createBrowserPcmCapture(
     canStream: () => boolean,
   ) => Promise<PreparedBrowserTranscription>,
 ) {
-  let stream: MediaStream | undefined;
+  let microphone: MicrophoneLease | undefined;
+  let trackListeners: AbortController | undefined;
   let recordingUri: string | null = null;
   let chunks: Float32Array<ArrayBuffer>[] = [];
   let audioContext: AudioContext | undefined;
@@ -45,8 +46,10 @@ export function createBrowserPcmCapture(
     worklet?.disconnect();
     worklet?.port.close();
     worklet = undefined;
-    stream?.getTracks().forEach((track) => track.stop());
-    stream = undefined;
+    trackListeners?.abort();
+    trackListeners = undefined;
+    microphone?.release();
+    microphone = undefined;
     void audioContext?.close();
     audioContext = undefined;
     stopped?.resolve();
@@ -71,15 +74,15 @@ export function createBrowserPcmCapture(
       chunks = [];
       const microphoneId = await input.getMicrophoneId();
       captureSignal.throwIfAborted();
-      const captured = await new Promise<MediaStream>((resolve, reject) => {
+      const lease = await new Promise<MicrophoneLease>((resolve, reject) => {
         const onAbort = () => reject(captureSignal.reason);
-        const permission = requestMicrophone(microphoneId, captureSignal);
+        const permission = acquireMicrophone(microphoneId, captureSignal);
         captureSignal.addEventListener("abort", onAbort, { once: true });
         void permission.then(
-          (media) => {
+          (acquired) => {
             captureSignal.removeEventListener("abort", onAbort);
-            if (captureSignal.aborted) media.getTracks().forEach((track) => track.stop());
-            else resolve(media);
+            if (captureSignal.aborted) acquired.release();
+            else resolve(acquired);
           },
           (error: unknown) => {
             captureSignal.removeEventListener("abort", onAbort);
@@ -88,10 +91,11 @@ export function createBrowserPcmCapture(
         );
       });
       if (captureSignal.aborted) {
-        captured.getTracks().forEach((track) => track.stop());
+        lease.release();
         captureSignal.throwIfAborted();
       }
-      stream = captured;
+      microphone = lease;
+      const captured = lease.stream;
       try {
         const context = new AudioContext();
         audioContext = context;
@@ -118,13 +122,12 @@ export function createBrowserPcmCapture(
           stopped?.reject(new Error(m(msg("Microphone processing failed."))));
           input.onError(m(msg("Microphone processing failed.")), "microphone-failed");
         };
+        trackListeners = new AbortController();
         for (const track of captured.getTracks())
           track.addEventListener(
             "ended",
             () => input.onError(m(msg("The microphone disconnected.")), "microphone-disconnected"),
-            {
-              once: true,
-            },
+            { once: true, signal: trackListeners.signal },
           );
         context.createMediaStreamSource(captured).connect(node);
         // The processor emits silence, keeping the graph active without microphone playback.
