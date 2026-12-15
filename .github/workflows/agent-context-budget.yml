@@ -2,6 +2,7 @@ name: Agent Context Budget
 
 # Fails when a PR raises a value in agentContextBudget.json above main's. AgentContextBudget.test.ts
 # keeps that file equal to the measured context, so the context cannot grow by editing the file.
+# AGENTS.md loads into every agent session in this repository, so its size is compared the same way.
 # To accept growth on purpose, a maintainer adds the agent-context-increase label.
 on:
   pull_request:
@@ -23,7 +24,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          sparse-checkout: apps/server/src/provider/agentContextBudget.json
+          sparse-checkout: |
+            apps/server/src/provider/agentContextBudget.json
+            AGENTS.md
           sparse-checkout-cone-mode: false
           fetch-depth: 2
           persist-credentials: false
@@ -37,10 +40,14 @@ jobs:
             exit 0
           fi
           git show "HEAD^1:$BUDGET" > "$RUNNER_TEMP/main.json"
-          grown=$(jq -r --slurpfile main "$RUNNER_TEMP/main.json" '
-            to_entries[]
-            | select($main[0][.key] != null and .value > $main[0][.key])
-            | "\(.key): \($main[0][.key]) -> \(.value) (+\(.value - $main[0][.key]))"
+          grown=$(jq -r --slurpfile main "$RUNNER_TEMP/main.json" \
+            --argjson mainAgentsMd "$(git cat-file -s "HEAD^1:AGENTS.md")" \
+            --argjson agentsMd "$(git cat-file -s "HEAD:AGENTS.md")" '
+            ($main[0] + {agentsMdBytes: $mainAgentsMd}) as $base
+            | . + {agentsMdBytes: $agentsMd}
+            | to_entries[]
+            | select($base[.key] != null and .value > $base[.key])
+            | "\(.key): \($base[.key]) -> \(.value) (+\(.value - $base[.key]))"
           ' "$BUDGET")
           if [ -z "$grown" ]; then
             echo "Agent context is not larger than main."
