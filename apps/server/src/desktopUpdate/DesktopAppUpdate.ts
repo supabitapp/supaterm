@@ -6,6 +6,7 @@ import {
   type ServerSelfUpdateResult,
 } from "@supaterm/contracts";
 import * as Context from "effect/Context";
+import * as Deferred from "effect/Deferred";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -19,6 +20,8 @@ import * as ServerConfig from "../config.ts";
 import * as DesktopTelemetryReceiver from "../resourceTelemetry/DesktopTelemetryReceiver.ts";
 
 const DESKTOP_UPDATE_TIMEOUT = Duration.minutes(20);
+// Generous because paging under memory pressure can stall a healthy app for tens of seconds.
+const DESKTOP_ACKNOWLEDGE_TIMEOUT = Duration.minutes(1);
 const DESKTOP_INSTALL_TIMEOUT = Duration.minutes(2);
 
 function desktopUpdateProgressStage(
@@ -68,7 +71,7 @@ export const make = Effect.fn("desktopUpdate.desktopAppUpdate.make")(function* (
 
   const consumeReports = Effect.fn("DesktopAppUpdate.consumeReports")(function* (
     requestId: string,
-    changes: Stream.Stream<DesktopUpdateStatusReport>,
+    reports: Stream.Stream<DesktopUpdateStatusReport>,
     reportProgress: (
       stage: ServerSelfUpdateProgressStage,
     ) => Effect.Effect<void, ServerSelfUpdateError>,
@@ -87,8 +90,7 @@ export const make = Effect.fn("desktopUpdate.desktopAppUpdate.make")(function* (
             ),
           );
 
-    const terminal = yield* changes.pipe(
-      Stream.filter((report) => report.requestId === requestId),
+    const terminal = yield* reports.pipe(
       Stream.mapEffect(
         (report): Effect.Effect<Option.Option<DesktopUpdateStatusReport>, ServerSelfUpdateError> =>
           report.outcome === undefined
@@ -177,8 +179,26 @@ export const make = Effect.fn("desktopUpdate.desktopAppUpdate.make")(function* (
                 failWith("Could not reach the Supaterm desktop app on this machine.", error),
               ),
             );
-          return yield* consumeReports(requestId, changes, reportProgress).pipe(
-            Effect.onInterrupt(() => receiver.cancelDesktopUpdate(requestId).pipe(Effect.ignore)),
+          const acknowledged = yield* Deferred.make<void>();
+          const reports = changes.pipe(
+            Stream.filter((report) => report.requestId === requestId),
+            Stream.tap(() => Deferred.succeed(acknowledged, undefined)),
+          );
+          const unresponsive = Deferred.await(acknowledged).pipe(
+            Effect.timeout(DESKTOP_ACKNOWLEDGE_TIMEOUT),
+            Effect.catchTags({
+              TimeoutError: () =>
+                failWith(
+                  "The Supaterm desktop app on this machine is not responding. Restart it, then try again.",
+                ),
+            }),
+            Effect.andThen(Effect.never),
+          );
+          return yield* Effect.raceFirst(
+            consumeReports(requestId, reports, reportProgress).pipe(
+              Effect.onInterrupt(() => receiver.cancelDesktopUpdate(requestId).pipe(Effect.ignore)),
+            ),
+            unresponsive,
           );
         }),
       ).pipe(

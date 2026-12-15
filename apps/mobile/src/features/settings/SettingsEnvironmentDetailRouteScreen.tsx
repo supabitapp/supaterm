@@ -290,7 +290,9 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
                           <Text textRole="footnote" className="text-foreground-muted">
                             {updateState.stage === "resuming"
                               ? gt`Restarting and reconnecting…`
-                              : gt`Downloading update…`}
+                              : updateState.stage === "starting"
+                                ? gt`Starting update…`
+                                : gt`Downloading update…`}
                           </Text>
                         ) : updateState.status === "failed" ? (
                           <Text textRole="footnote" selectable className="text-danger-foreground">

@@ -425,6 +425,7 @@ export async function runUpdateEverything<Providers, Servers>(
 export type UpdateRunMachineStatus =
   | "providers"
   | "waiting"
+  | "starting"
   | "downloading"
   | "restarting"
   | "done"
@@ -460,6 +461,7 @@ export function resolveUpdateRunMachineStatus(
   if (machine.handedOffVersion !== null) return "restarting";
   if (phase === "providers" && machine.updatesProviders) return "providers";
   if (machine.server !== null && serverState.status === "running") {
+    if (serverState.stage === "starting") return "starting";
     return serverState.stage === "resuming" ? "restarting" : "downloading";
   }
   return "waiting";
@@ -615,6 +617,7 @@ export function describeUpdateCapsule(
 export const RUN_STATUS_LABELS: Record<UpdateRunMachineStatus, string> = {
   providers: msg("updating providers"),
   waiting: msg("waiting"),
+  starting: msg("starting"),
   downloading: msg("downloading"),
   restarting: msg("restarting"),
   done: msg("done"),

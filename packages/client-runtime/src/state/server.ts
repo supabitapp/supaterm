@@ -233,7 +233,7 @@ export function hydrateUsageSummary(reply: UsageSummary, base: UsageSummary | nu
   return hydrated;
 }
 
-export type ServerUpdateStage = "downloading" | "installing" | "resuming";
+export type ServerUpdateStage = "starting" | "downloading" | "installing" | "resuming";
 
 export type ServerUpdateState =
   | { readonly status: "idle" }
@@ -1366,7 +1366,7 @@ export function createServerEnvironmentAtoms<R, E>(
       let fromVersion =
         atomRegistry.get(configValueAtom(target.environmentId))?.environment.serverVersion ??
         targetVersion;
-      let currentStage: ServerUpdateStage = "downloading";
+      let currentStage: ServerUpdateStage = "starting";
       let desktopCommitLostTransport = false;
       atomRegistry.set(stateAtom, {
         status: "running",
