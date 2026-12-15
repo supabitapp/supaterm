@@ -19,6 +19,7 @@ import {
   ProviderInstanceId,
   SecretProviderId,
   UsageDay,
+  UsageReadError,
   type UsageSource,
   type UsageSummary,
   type UsageSummaryInput,
@@ -1279,6 +1280,38 @@ describe("UsageService", () => {
           ),
         );
       }),
+  );
+
+  it.effect("fails a read rather than overwrite an unreadable scan cache", () =>
+    Effect.gen(function* () {
+      const { transcript, settings, home } = yield* setup;
+      yield* Effect.promise(() => NodeFSP.writeFile(transcript, claudeLine(1, 5)));
+      const read = Effect.gen(function* () {
+        const service = yield* UsageService.make;
+        const summary = yield* service.readSummary(WINDOW);
+        yield* service.awaitPersisted;
+        return summary;
+      }).pipe(
+        Effect.scoped,
+        Effect.provide(layerService({ prefix: "usage-unreadable-cache", home, settings })),
+      );
+      assert.strictEqual(totalOutputTokens(yield* read), 5);
+      const cachePath = NodePath.join(
+        home,
+        "usage-unreadable-cache",
+        "userdata",
+        SCAN_CACHE_FILE_NAME,
+      );
+      yield* Effect.promise(async () => {
+        await NodeFSP.rm(transcript);
+        await NodeFSP.chmod(cachePath, 0o000);
+      });
+      const failed = yield* Effect.flip(read);
+      assert.instanceOf(failed, UsageReadError);
+      assert.strictEqual(failed.reason, "scanFailed");
+      yield* Effect.promise(() => NodeFSP.chmod(cachePath, 0o600));
+      assert.strictEqual(totalOutputTokens(yield* read), 5);
+    }),
   );
 
   it.effect("returns other providers' usage while Muse home discovery is still pending", () =>
