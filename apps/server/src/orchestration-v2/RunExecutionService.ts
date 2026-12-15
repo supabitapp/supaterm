@@ -1798,6 +1798,18 @@ export const layer: Layer.Layer<
         // Ends once the root turn and the children it drives settle. Background commands such
         // as a dev server keep this consumer alive afterwards and must not pin preview focus.
         const endPreviewActivity = yield* previewAgentActivity.begin(input.run.threadId);
+        const pendingAfterRead = new WeakMap<ProviderAdapter.ProviderAdapterEvent, () => void>();
+        const handOffRead = (event: ProviderAdapter.ProviderAdapterEvent) => {
+          pendingAfterRead.set(event, quiescence.enqueue());
+          return event;
+        };
+        const releaseReadHandoff = (event: ProviderAdapter.ProviderAdapterEvent) =>
+          Effect.sync(() => {
+            const release = pendingAfterRead.get(event);
+            if (release === undefined) return;
+            pendingAfterRead.delete(event);
+            release();
+          });
         // Per-event routing and lifecycle bookkeeping share the run's tracing boundary.
         // A finished reply records its images' sizes once, so clients reserve their space on
         // first render instead of resizing rows as each asset URL arrives.
@@ -1811,9 +1823,11 @@ export const layer: Layer.Layer<
             event.message.mediaSizes === undefined
           ) {
             const mediaSizes = yield* readMediaSizes(event.message.text, input.checkpointScope.cwd);
-            return mediaSizes === undefined
-              ? event
-              : { ...event, message: { ...event.message, mediaSizes } };
+            return handOffRead(
+              mediaSizes === undefined
+                ? event
+                : { ...event, message: { ...event.message, mediaSizes } },
+            );
           }
           if (
             event.type === "turn_item.updated" &&
@@ -1825,9 +1839,11 @@ export const layer: Layer.Layer<
               event.turnItem.text,
               input.checkpointScope.cwd,
             );
-            return mediaSizes === undefined
-              ? event
-              : { ...event, turnItem: { ...event.turnItem, mediaSizes } };
+            return handOffRead(
+              mediaSizes === undefined
+                ? event
+                : { ...event, turnItem: { ...event.turnItem, mediaSizes } },
+            );
           }
           return event;
         });
@@ -2170,13 +2186,18 @@ export const layer: Layer.Layer<
           .consumeProviderEvents(
             // Image reads happen here, before an event can join the shared provider commit.
             eventSubscription.events.pipe(
-              Stream.mapEffect(withMessageMediaSizes),
+              Stream.mapEffect((event) => quiescence.busy(withMessageMediaSizes(event))),
               Stream.merge(Stream.fromQueue(idleFlushTicks), { haltStrategy: "left" }),
             ),
             (event) =>
               event.type === "idle_flush"
                 ? flushIdleSnapshots(event.at)
-                : quiescence.busy(Effect.flatMap(routeEvent(event), ingestEvent)),
+                : quiescence.busy(
+                    releaseReadHandoff(event).pipe(
+                      Effect.andThen(routeEvent(event)),
+                      Effect.flatMap(ingestEvent),
+                    ),
+                  ),
             Effect.gen(function* () {
               if (yield* agentTurnsSettled) yield* endPreviewActivity;
               return yield* shouldStopProviderEventIngestion;

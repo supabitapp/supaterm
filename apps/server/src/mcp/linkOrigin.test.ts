@@ -50,7 +50,7 @@ import * as ThreadLaunch from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import * as PeerForwarding from "../peer/PeerForwarding.ts";
 import * as PeerLinks from "../peer/PeerLinks.ts";
-import { descriptorOf } from "../peer/PeerLinks.testkit.ts";
+import { descriptorOf, layerPeerLinkDependencies } from "../peer/PeerLinks.testkit.ts";
 import * as PeerMcpClient from "../peer/PeerMcpClient.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as DocumentText from "../provider/DocumentText.ts";
@@ -109,7 +109,7 @@ const makeTestLayer = () => {
   );
   const layerPeers = PeerMcpClient.layer.pipe(
     Layer.provideMerge(PeerLinks.layer),
-    Layer.provide(FetchHttpClient.layer),
+    Layer.provide(layerPeerLinkDependencies()),
   );
   const layerSupport = McpToolkitSupport.layerMcpToolkitSupport.pipe(
     Layer.provideMerge(layerPeers),
@@ -248,8 +248,8 @@ const makeTestLayer = () => {
     Layer.provide(DocumentText.layer.pipe(Layer.provideMerge(NodeServices.layer))),
     Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
     Layer.provide(layerSeed),
-    Layer.provide(layerLaunches),
-    Layer.provide(layerForwarding),
+    Layer.provideMerge(layerLaunches),
+    Layer.provideMerge(layerForwarding),
     Layer.provideMerge(layerSupport),
   );
 };

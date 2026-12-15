@@ -3274,7 +3274,7 @@ describe("ClaudeAdapter attachments, native fork & background compaction", () =>
           onOpen: (input, ctrl, processIndex) =>
             Effect.gen(function* () {
               const copyId = input.options.resume;
-              if (copyId === undefined) return;
+              if (processIndex === 0 || copyId === undefined) return;
               // Recorded from Claude Code 2.1.321: the copy first reports the inherited job,
               // settles that with its own result, and only then runs the queued /compact.
               yield* ctrl.emitAll(

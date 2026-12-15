@@ -191,7 +191,7 @@
   "apps/server/src/mcp/TaskCancelUsageLimit.integration.test.ts",
   "apps/server/src/mcp/toolkits/pullRequests/handlers.test.ts",
   "apps/server/src/milestones/MilestoneEvents.test.ts",
-  "apps/server/src/orchestration-v2/Adapters/GrokAdapterV2.test.ts",
+  "apps/server/src/orchestration-v2/Adapters/GrokAdapter.test.ts",
   "apps/server/src/orchestration-v2/BackgroundTaskOutput.test.ts",
   "apps/server/src/orchestration-v2/CheckpointRestoreSafety.test.ts",
   "apps/server/src/orchestration-v2/CheckpointRollbackService.taskFolder.test.ts",

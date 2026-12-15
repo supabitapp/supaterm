@@ -1359,13 +1359,15 @@ export function ChatSettingsPanel() {
 
       <SettingsSection id="opening-threads" title={gt`Opening threads`}>
         <SettingsRow
-          {...setting("open-threads-at-last-user-message")}
+          {...searchableSetting("open-threads-at-last-user-message")}
           description={gt`Show your last message at the top with the reply below it, instead of jumping to the end.`}
           resetAction={
             settings.openThreadsAtLastUserMessage !==
             DEFAULT_UNIFIED_SETTINGS.openThreadsAtLastUserMessage ? (
               <SettingResetButton
-                ariaLabel={gt`Reset open threads at your last message to default`}
+                label={gt({
+                  context: "setting name in a reset button label",
+                })`open threads at your last message`}
                 onClick={() =>
                   updateSettings({
                     openThreadsAtLastUserMessage:
@@ -1376,7 +1378,7 @@ export function ChatSettingsPanel() {
             ) : null
           }
           control={
-            <Switch
+            <SettingsSwitch
               checked={settings.openThreadsAtLastUserMessage}
               onCheckedChange={(checked) =>
                 updateSettings({ openThreadsAtLastUserMessage: Boolean(checked) })

@@ -57,6 +57,9 @@ export type SupatermMcpToolSummaryAction =
   | "environment-update"
   | "theme-read"
   | "theme-set"
+  | "mcp-server-list"
+  | "mcp-server-update"
+  | "mcp-server-remove"
   | "attachment-prepare"
   | "attachment-discard"
   | "attachment-send"
@@ -110,6 +113,12 @@ function tool(
 
 // Codex registers "supaterm-direct" for Supaterm tools kept out of Code Mode.
 const SUPATERM_MCP_SERVER_ALIASES = new Set(["supaterm", "supaterm-direct", "supaterm_direct"]);
+
+// `server: null` removes the server, so that call reads as a removal.
+const MCP_SERVER_REMOVE = tool(
+  ["Remove", "Removing", "Removed", "an MCP server"],
+  "mcp-server-remove",
+);
 
 const PULL_REQUEST_SEARCH = tool(
   ["Search", "Searching", "Searched", "pull requests"],
@@ -472,6 +481,11 @@ const SUPATERM_MCP_TOOL_DEFINITIONS = {
   ),
   supaterm_theme_read: tool(["Read", "Reading", "Read", "themes"], "theme-read"),
   supaterm_theme_set: tool(["Set", "Setting", "Set", "the theme"], "theme-set"),
+  supaterm_mcp_servers_read: tool(["List", "Listing", "Listed", "MCP servers"], "mcp-server-list"),
+  supaterm_mcp_server_update: tool(
+    ["Set up", "Setting up", "Set up", "an MCP server"],
+    "mcp-server-update",
+  ),
   supaterm_thread_launch: tool(
     ["Launch", "Launching", "Launched", "a project thread"],
     "thread-create",
@@ -622,6 +636,7 @@ export function resolveSupatermMcpToolDefinition(
     const query = fields?.query ?? asSummaryInput(fields?.args)?.query;
     if (typeof query === "string" && query.trim() !== "") return PULL_REQUEST_SEARCH;
   }
+  if (name === "supaterm_mcp_server_update" && fields?.server === null) return MCP_SERVER_REMOVE;
   const action = fields?.action;
   const counterpart =
     (typeof action === "string" ? ACTION_TOOLS[name]?.(action) : undefined) ??

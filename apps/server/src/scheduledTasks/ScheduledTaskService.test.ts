@@ -10,6 +10,7 @@ import {
   RunId,
   ScheduledTaskError,
   ScheduledTaskId,
+  type ScheduledTaskUpsertInput,
   ThreadId,
   TurnItemId,
 } from "@supaterm/contracts";

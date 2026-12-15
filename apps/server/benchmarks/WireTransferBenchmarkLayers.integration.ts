@@ -66,6 +66,7 @@ import * as CommandReceiptStore from "../src/orchestration-v2/CommandReceiptStor
 import * as EventSink from "../src/orchestration-v2/EventSink.ts";
 import * as ProjectStore from "../src/orchestration-v2/ProjectStore.ts";
 import * as ProviderAdapterRegistry from "../src/orchestration-v2/ProviderAdapterRegistry.ts";
+import * as ShellSyncGeneration from "../src/orchestration-v2/ShellSyncGeneration.ts";
 import * as ThreadLaunchService from "../src/orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagementService from "../src/orchestration-v2/ThreadManagementService.ts";
 import * as ThreadViewers from "../src/orchestration-v2/ThreadViewers.ts";
@@ -247,6 +248,7 @@ export function makeWireBenchmarkServicesLayer(input: WireBenchmarkServicesInput
     LayoutCommandApprovals.layer,
     AssetSigner.layer,
     WorkspacePreviewRevisions.layer,
+    Layer.succeed(ShellSyncGeneration.ShellSyncGeneration, { id: "generation:wire-bench" }),
     Layer.succeed(
       RelayAccess.RelayAccess,
       RelayAccess.RelayAccess.of({

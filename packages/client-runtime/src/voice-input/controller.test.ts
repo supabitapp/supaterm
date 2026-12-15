@@ -353,6 +353,7 @@ describe("VoiceInputController", () => {
       error: "Could not save this recording.",
       errorAction: "retry",
       errorCode: "save-failed",
+      i18nMessage: ["Could not save this recording."],
     });
     expect(failing.deleted).toEqual(["file:///voice.m4a"]);
 

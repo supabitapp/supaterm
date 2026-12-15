@@ -24,6 +24,7 @@ import * as ServerSecretStore from "../src/auth/ServerSecretStore.ts";
 import * as CheckpointStore from "../src/checkpointing/CheckpointStore.ts";
 import * as ServerConfig from "../src/config.ts";
 import * as ServerEnvironment from "../src/environment/ServerEnvironment.ts";
+import * as IrohHelper from "../src/iroh/IrohHelper.ts";
 import * as GitWorkflow from "../src/git/GitWorkflowService.ts";
 import * as CommandReceiptStore from "../src/orchestration-v2/CommandReceiptStore.ts";
 import * as EventSink from "../src/orchestration-v2/EventSink.ts";
@@ -44,6 +45,7 @@ import * as PeerLinks from "../src/peer/PeerLinks.ts";
 import * as PeerMcpClient from "../src/peer/PeerMcpClient.ts";
 import * as RemoteDelegation from "../src/peer/RemoteDelegation.ts";
 import * as SqlitePersistence from "../src/persistence/Sqlite.ts";
+import * as RelayCompanion from "../src/relay/RelayCompanion.ts";
 import * as ManagedPolicy from "../src/policy/ManagedPolicy.ts";
 import * as ProcessRunner from "../src/processRunner.ts";
 import * as ManagedProjectFolders from "../src/project/ManagedProjectFolders.ts";
@@ -238,6 +240,7 @@ export const makeMcpTestBaseLayer = (options?: {
   );
   const layerPeerLinks = PeerMcpClient.layer.pipe(
     Layer.provideMerge(PeerLinks.layer),
+    Layer.provide(RelayCompanion.layer().pipe(Layer.provide(IrohHelper.layer))),
     Layer.provide(FetchHttpClient.layer),
   );
   const layerBase = layerMcpToolkitSupport.pipe(

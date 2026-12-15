@@ -1,3 +1,4 @@
+import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import { scopedSettingsTargetMember } from "./scopedSettings";
 import { AuthSettingsWriteScope } from "@supaterm/contracts";
 import { EnvironmentId, type SupatermProjectFileScript } from "@supaterm/contracts";
@@ -113,7 +114,10 @@ export function ProjectActionsSettings() {
         scriptId: null,
         initial: payload,
         ...(createdScriptId ? { createdScriptId } : {}),
-        error: error instanceof Error ? error.message : gt`Failed to import action.`,
+        error:
+          error instanceof Error
+            ? (thrownErrorMessage(error, m) ?? error.message)
+            : gt`Failed to import action.`,
       });
     }
   };

@@ -65,7 +65,7 @@ export const LINK_ACCESS_CHOICES: ReadonlyArray<{
 
 export const linkAccessLabel = (
   access: AuthMcpClientAccess,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string => {
   const label = LINK_ACCESS_CHOICES.find((choice) => choice.access === access)?.label;
   return label === undefined ? access : resolve(label);
@@ -142,7 +142,7 @@ export function managedRuntimeModeSwitch(
   policy: ManagedPolicySummary | undefined,
   runtimeMode: RuntimeMode,
   supportedRuntimeModes: ReadonlyArray<RuntimeMode> | undefined,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): { readonly denial: string; readonly target: RuntimeModeChoice | undefined } | undefined {
   const denial = managedRuntimeModeDenial(policy, runtimeMode, resolve);
   if (denial === undefined) return undefined;

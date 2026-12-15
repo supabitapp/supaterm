@@ -162,6 +162,7 @@ describe("ThreadPullRequestServiceV2 reads", () => {
       snapshot: Effect.Success<
         ReturnType<Orchestrator.OrchestratorV2Shape["getPullRequestSnapshot"]>
       >,
+      snapshotOptions: Parameters<Orchestrator.OrchestratorV2Shape["getPullRequestSnapshot"]>[0],
     ) => Effect.Effect<void>;
     readonly forwardDispatch?: boolean;
     readonly onDispatch?: (command: OrchestrationV2ServerCommand) => void;
@@ -257,7 +258,7 @@ describe("ThreadPullRequestServiceV2 reads", () => {
               }
               const snapshot = yield* orchestrator.getPullRequestSnapshot(snapshotOptions);
               if (options.onPullRequestSnapshot !== undefined) {
-                yield* options.onPullRequestSnapshot(snapshot);
+                yield* options.onPullRequestSnapshot(snapshot, snapshotOptions);
               }
               return snapshot;
             }),
@@ -786,47 +787,23 @@ describe("ThreadPullRequestServiceV2 reads", () => {
 
   it.effect("periodic sweeps read only open threads once backfill is done", () =>
     Effect.gen(function* () {
-      const done = {
-        ...threadShell("done-thread"),
+      const done = makeThread("done-thread", {
         branch: "feature/done",
-        doneOverride: "done" as const,
+        doneOverride: "done",
         doneAt: NOW,
-      };
+      });
       const activation = yield* Deferred.make<void>();
       const reads =
         yield* Queue.unbounded<
-          Parameters<ProjectionStore.ProjectionStoreV2["Service"]["getPullRequestSnapshot"]>[0]
+          Parameters<Orchestrator.OrchestratorV2Shape["getPullRequestSnapshot"]>[0]
         >();
-      const layerDependencies = Layer.mergeAll(
-        Layer.mock(Orchestrator.OrchestratorV2)({
-          streamDomainEvents: Stream.never,
-          getPullRequestSnapshot: (options) =>
-            Queue.offer(reads, options).pipe(
-              Effect.as({
-                snapshotSequence: 1,
-                threads: options.done === "none" ? [] : [done],
-              }),
-            ),
-        }),
-        Layer.mock(ProjectStore.ProjectStoreV2)({
-          listShells: () => Effect.succeed([]),
-        }),
-        Layer.mock(GitManager.GitManager)({}),
-        Layer.mock(PullRequestService.PullRequestService)({}),
-        Layer.mock(RepositoryIdentityResolver.RepositoryIdentityResolver)({}),
-        // A foreground client keeps periodic discovery running.
-        Layer.mock(BackgroundPolicy.BackgroundPolicy)({
-          shouldRunScopeWork: () => Effect.succeed(true),
-          shouldRunOpportunisticWork: Effect.succeed(true),
-        }),
-        Layer.succeed(ServerActivation.ServerActivation, Deferred.await(activation)),
-        Layer.succeed(
-          SecureRandom.SecureRandom,
-          SecureRandom.make((size) => new Uint8Array(size).fill(1)),
-        ),
-        FileSystem.layerNoop({}),
-        Path.layer,
-      );
+      const dependencies = makeHarnessLayer({
+        projects: [defaultProject({ id: done.projectId })],
+        threads: [done],
+        onPullRequestSnapshot: (_snapshot, snapshotOptions) =>
+          Queue.offer(reads, snapshotOptions).pipe(Effect.asVoid),
+        activation: Deferred.await(activation),
+      });
 
       yield* Effect.gen(function* () {
         const service = yield* ThreadPullRequestService.make;
@@ -838,7 +815,7 @@ describe("ThreadPullRequestServiceV2 reads", () => {
         yield* TestClock.adjust("1 minute");
         expect(yield* Queue.take(reads)).toEqual({ listedOnly: true, done: "none" });
         yield* service.drain;
-      }).pipe(Effect.provide(layerDependencies));
+      }).pipe(Effect.provide(dependencies));
     }),
   );
 

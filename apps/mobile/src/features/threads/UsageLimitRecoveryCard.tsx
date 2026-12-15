@@ -1,3 +1,4 @@
+import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
 import { squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
 import { AsyncResult } from "effect/reactivity";
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shell";
@@ -118,7 +119,7 @@ export function UsageLimitRecoveryCard({
     setPending(false);
     if (AsyncResult.isFailure(result)) {
       const cause = squashAtomCommandFailure(result);
-      setError(cause instanceof Error ? cause.message : gt`Could not change limit recovery.`);
+      setError(errorDisplayMessage(cause, m) ?? gt`Could not change limit recovery.`);
     }
   }
   const action = workspaceLimit

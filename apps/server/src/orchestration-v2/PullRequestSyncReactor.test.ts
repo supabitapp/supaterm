@@ -835,8 +835,8 @@ describe("PullRequestSyncReactor", () => {
         assert.deepStrictEqual(
           syncCommands.map((command) => [command.threadId, command.stack] as const),
           [
-            [ThreadId.make("one"), { kind: "native", ...stack }],
             [ThreadId.make("done"), { kind: "native", ...stack }],
+            [ThreadId.make("one"), { kind: "native", ...stack }],
           ],
         );
         assert.deepStrictEqual(

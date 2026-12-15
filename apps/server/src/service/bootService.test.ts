@@ -991,6 +991,17 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
           yield* makeHarness(platform);
         const path = yield* Path.Path;
         const envPath = path.join(baseDir, SERVICE_ENV_FILE);
+        const expectRunsVersion = Effect.fnUntraced(function* (unitPath: string, version: string) {
+          if (platform === "darwin") {
+            expect(
+              yield* fs.readFileString(
+                path.join(baseDir, "runtime", "launcher", ".install-complete"),
+              ),
+            ).toBe(`${version}\n`);
+          } else {
+            expect(yield* fs.readFileString(unitPath)).toContain(`versions/${version}/supaterm`);
+          }
+        });
         const envBytes = new TextEncoder().encode(
           '# user configuration\r\nSUPATERM_TOKEN="literal $HOME # token"',
         );
@@ -1009,7 +1020,7 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
           protocol: SERVICE_LAUNCHER_PROTOCOL,
           activeVersion: "1.2.4",
         });
-        expect(yield* fs.readFileString(plan.unitPath)).toContain("versions/1.2.4/supaterm");
+        yield* expectRunsVersion(plan.unitPath, "1.2.4");
         expect(
           commands.filter(
             (command) =>
@@ -1031,7 +1042,7 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
           protocol: SERVICE_LAUNCHER_PROTOCOL,
           activeVersion: "1.2.5",
         });
-        expect(yield* fs.readFileString(plan.unitPath)).toContain("versions/1.2.5/supaterm");
+        yield* expectRunsVersion(plan.unitPath, "1.2.5");
         expect((yield* latest.status).current).toBe(true);
         expect(
           yield* fs.exists(path.join(path.dirname(statePath), SERVICE_RESTART_PENDING_FILE)),

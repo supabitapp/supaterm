@@ -63,6 +63,7 @@ export function PullRequestLabelPicker({
       description: readableFailure(
         squashAtomCommandFailure(result),
         m(msg("The host refused it. Check that you have triage access on this repository.")),
+        m,
       ),
     });
   };

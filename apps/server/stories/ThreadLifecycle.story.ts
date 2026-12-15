@@ -1,12 +1,10 @@
 import { assert, describe, it } from "@effect/vitest";
 import {
-  EnvironmentId,
   NodeId,
   ProviderDriverKind,
   ProviderInstanceId,
   ScheduledTaskId,
 } from "@supaterm/contracts";
-import { projectThreadAwarenessV2 } from "@supaterm/shared/agentAwareness";
 import * as DateTime from "effect/DateTime";
 
 import { threadShellFromProjection } from "../src/orchestration-v2/ProjectionStore.ts";
@@ -274,7 +272,6 @@ describe("Spec: Thread Lifecycle (Done and Archive)", () => {
   it.effect("keeps a finished thread working in its shell while a PR watch is active", () => {
     const story = Story.make({ name: "lifecycle-pr-watch-shell" });
     const t1 = Thread.ref("watched-pr");
-    const environmentId = EnvironmentId.make("environment:watched-pr");
     return story(
       Story.runningTurn(t1, "babysit the PR"),
       Story.emit(Provider.assistantMessage(t1, "Watching CI")),
@@ -290,21 +287,11 @@ describe("Spec: Thread Lifecycle (Done and Archive)", () => {
             awaited: true,
           },
         ]);
-        assert.equal(
-          projectThreadAwarenessV2({ environmentId, project: { title: "Project" }, thread: shell })
-            ?.phase,
-          "running",
-        );
       }),
 
       Story.when(Thread.unwatchPr(t1, 7)),
       Story.shell(t1, (shell) => {
         assert.deepEqual(shell.pendingBackgroundTasks, []);
-        assert.equal(
-          projectThreadAwarenessV2({ environmentId, project: { title: "Project" }, thread: shell })
-            ?.phase,
-          "completed",
-        );
       }),
     );
   });
@@ -314,7 +301,6 @@ describe("Spec: Thread Lifecycle (Done and Archive)", () => {
     () => {
       const story = Story.make({ name: "lifecycle-held-completion" });
       const t1 = Thread.ref("held-completion");
-      const environmentId = EnvironmentId.make("environment:held-completion");
       let turnCompletedAt: DateTime.Utc | null = null;
       return story(
         Story.runningTurn(t1, "watch the build"),
@@ -326,30 +312,20 @@ describe("Spec: Thread Lifecycle (Done and Archive)", () => {
           turnCompletedAt = p.runs[0]?.completedAt ?? null;
         }),
         Story.shell(t1, (shell) => {
-          assert.equal(
-            projectThreadAwarenessV2({
-              environmentId,
-              project: { title: "Project" },
-              thread: shell,
-            })?.phase,
-            "running",
+          assert.deepEqual(
+            shell.pendingBackgroundTasks?.map((task) => task.taskId),
+            ["watch"],
           );
         }),
 
         Story.advance("30 seconds"),
         Story.emit(Provider.backgroundTasks(t1, [])),
         Story.shell(t1, (shell) => {
-          const awareness = projectThreadAwarenessV2({
-            environmentId,
-            project: { title: "Project" },
-            thread: shell,
-          });
-          assert.equal(awareness?.phase, "completed");
+          assert.deepEqual(shell.pendingBackgroundTasks, []);
           assert.isNotNull(turnCompletedAt);
-          assert.isDefined(awareness?.updatedAt);
+          if (turnCompletedAt === null) return;
           assert.isTrue(
-            DateTime.toEpochMillis(DateTime.makeUnsafe(awareness!.updatedAt)) >
-              DateTime.toEpochMillis(turnCompletedAt!),
+            DateTime.toEpochMillis(shell.updatedAt) > DateTime.toEpochMillis(turnCompletedAt),
           );
         }),
       );

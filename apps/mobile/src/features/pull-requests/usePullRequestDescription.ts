@@ -1,3 +1,4 @@
+import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import {
   descriptionDraftInForce,
@@ -46,7 +47,7 @@ export function usePullRequestDescription(
       const cause = squashAtomCommandFailure(response);
       Dialog.alert(
         gt`Could not save the description`,
-        cause instanceof Error ? cause.message : gt`Try again.`,
+        cause instanceof Error ? (errorDisplayMessage(cause, m) ?? cause.message) : gt`Try again.`,
       );
     }
     if (savesRunning.current === 0) refreshDetail();

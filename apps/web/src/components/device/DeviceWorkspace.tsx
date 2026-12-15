@@ -1,3 +1,4 @@
+import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import { deviceHostTraits } from "@supaterm/client-runtime/device/hub-access";
 import * as Schema from "effect/Schema";
 import type { DeviceHostSummary, DeviceSummary, EnvironmentId } from "@supaterm/contracts";
@@ -68,7 +69,7 @@ export function DeviceWorkspace(props: {
         if (isDeviceScreenshotError(cause) && cause.status === 401)
           refreshDeviceHubAccess(props.environmentId);
         setScreenshotError(
-          cause instanceof Error ? cause.message : gt`Screenshot capture failed. Try again.`,
+          thrownErrorMessage(cause, m) ?? gt`Screenshot capture failed. Try again.`,
         );
       })
       .finally(() => {

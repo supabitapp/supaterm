@@ -28,18 +28,30 @@ describe("project removal confirmation", () => {
       hasOtherMembers: false,
       displayName: "Repo",
       threads: [
-        { environmentId: local.environmentId, projectId: local.id, lineage: listed },
         {
+          id: parentId,
+          environmentId: local.environmentId,
+          projectId: local.id,
+          lineage: listed,
+        },
+        {
+          id: ThreadId.make("subagent"),
           environmentId: local.environmentId,
           projectId: local.id,
           lineage: { ...child, relationshipToParent: "subagent" },
         },
         {
+          id: ThreadId.make("side-chat"),
           environmentId: local.environmentId,
           projectId: local.id,
           lineage: { ...child, relationshipToParent: "fork", sideChat: true },
         },
-        { environmentId: remote.environmentId, projectId: remote.id, lineage: listed },
+        {
+          id: ThreadId.make("remote"),
+          environmentId: remote.environmentId,
+          projectId: remote.id,
+          lineage: listed,
+        },
       ],
     });
     expect(plan.projectThreads).toHaveLength(3);

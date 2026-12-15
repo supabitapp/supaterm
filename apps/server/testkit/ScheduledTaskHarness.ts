@@ -304,6 +304,7 @@ function makeScheduledTaskDepsLayer(options: ScheduledTaskDepsOptions = {}) {
         layerCheckpointStore,
         layerTerminalManager,
         layerTaskFolders,
+        layerIdentityResolver,
         WorktreeSetupTracker.layer,
         ProviderRegistry.layerEmpty,
         Layer.succeed(ProjectCloneTracker.ProjectCloneTracker, {

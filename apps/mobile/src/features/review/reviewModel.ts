@@ -192,7 +192,7 @@ const readyCheckpointOrder = Order.make<ThreadCheckpointSummary>(
 
 function gitSubtitle(
   section: ReviewDiffPreviewSource,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string | null {
   if (section.kind === "working-tree") {
     return resolve(UNCOMMITTED_SUBTITLE);
@@ -601,7 +601,7 @@ export function buildReviewSectionItems(input: {
       const id = getReviewSectionIdForCheckpoint(checkpoint);
       const repositoryGroups = checkpointRepositoryGroups(
         checkpoint,
-        input.rootName ?? m(msg({ context: "fallback name of the project root" })`Project`),
+        input.rootName ?? resolve(msg({ context: "fallback name of the project root" })`Project`),
       );
       const unlistedRepositories = (checkpoint.repositories ?? []).flatMap((repository) =>
         repository.baselineMissing ? [repository.name] : [],

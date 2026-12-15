@@ -168,12 +168,12 @@ function createRecentThreadSwitcher(router: AnyRouter, registry: AtomRegistry.At
     return true;
   };
 
-  const open = (event: KeyboardEvent, backwards: boolean) => {
+  const open = (event: KeyboardEvent | null, backwards: boolean) => {
     if (isCommandPaletteOpen() || document.querySelector(MODAL_SELECTOR) !== null) return false;
-    takeEvent(event);
+    if (event !== null) takeEvent(event);
     const list = readList(backwards);
     // Only Ctrl is held for the list; any other binding switches at once.
-    if (!event.ctrlKey) {
+    if (event?.ctrlKey !== true) {
       const target = tapTarget(list.keys, list.options);
       if (target !== null) navigateTo(target);
       return;
@@ -207,8 +207,8 @@ function createRecentThreadSwitcher(router: AnyRouter, registry: AtomRegistry.At
       ),
       registerCommands(
         {
-          "thread.recent.next": (event) => open(event, false),
-          "thread.recent.previous": (event) => open(event, true),
+          "thread.recent.next": ({ event }) => open(event, false),
+          "thread.recent.previous": ({ event }) => open(event, true),
         },
         {
           capture: true,

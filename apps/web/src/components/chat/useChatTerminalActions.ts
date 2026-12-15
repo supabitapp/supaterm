@@ -56,6 +56,7 @@ import { readEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import type { ChatShortcutCommands } from "./useChatShortcuts";
 import { msg, useMessages } from "gt-react";
+import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 
 const SCRIPT_TERMINAL_COLS = 120;
 const SCRIPT_TERMINAL_ROWS = 30;
@@ -297,7 +298,7 @@ export function useChatTerminalActions(input: ChatTerminalActionsInput) {
       } catch (error) {
         setThreadError(
           activeThreadId,
-          error instanceof Error ? error.message : m(msg("Failed to prepare script paste.")),
+          thrownErrorMessage(error, m) ?? m(msg("Failed to prepare script paste.")),
         );
         return;
       }

@@ -481,8 +481,6 @@ function SubagentTurnItemLink({
   );
 }
 
-const SUBAGENT_DETAIL_PREVIEW_MAX_LENGTH = 2_048;
-
 function SubagentTimelineLink(props: {
   readonly background?:
     | {

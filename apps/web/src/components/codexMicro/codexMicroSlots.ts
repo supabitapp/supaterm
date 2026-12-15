@@ -121,6 +121,7 @@ function codexMicroSlotStatus(
     case "approval":
       return "awaiting-approval";
     case "input":
+    case "action":
     case "limited":
       return "awaiting-response";
     case "preparing":

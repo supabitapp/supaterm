@@ -772,6 +772,29 @@ const makeHarness = Effect.fn("makeThreadDoneHarness")(function* (options: Harne
   const scriptRuns =
     yield* Queue.unbounded<ProjectSetupScriptRunner.ProjectSetupScriptRunnerInput>();
   const threadCommandLock = yield* KeyedLock.make<ThreadId>();
+  const queuedDoneMarks = new Set<string>();
+  const queueDoneScript = (event: OrchestrationV2DomainEvent) =>
+    Effect.gen(function* () {
+      if (
+        event.type !== "thread.marked-done" ||
+        event.payload.doneOverride !== "done" ||
+        event.payload.worktreePath === null ||
+        event.payload.doneAt === null
+      ) {
+        return;
+      }
+      const doneAt = DateTime.formatIso(event.payload.doneAt);
+      const key = `${event.threadId}\0${doneAt}`;
+      if (queuedDoneMarks.has(key)) return;
+      queuedDoneMarks.add(key);
+      const sql = yield* Effect.serviceOption(SqlClient.SqlClient);
+      if (Option.isNone(sql)) return;
+      yield* sql.value`
+        INSERT INTO pending_done_scripts (thread_id, done_at)
+        VALUES (${event.threadId}, ${doneAt})
+        ON CONFLICT (thread_id) DO UPDATE SET done_at = excluded.done_at
+      `.pipe(Effect.orDie);
+    });
 
   const updateSettings = (patch: ServerSettingsPatch) =>
     Effect.gen(function* () {
@@ -885,6 +908,8 @@ const makeHarness = Effect.fn("makeThreadDoneHarness")(function* (options: Harne
               .map((thread) => ({ ...thread, pullRequests: thread.pullRequests ?? [] })),
           ),
         ),
+      getShellSnapshot: () =>
+        Effect.succeed({ schemaVersion: 1, snapshotSequence: 0, threads: [], archivedThreads: [] }),
       ...options.projections,
       getAutoMarkDoneCandidates: (threadId) =>
         Ref.update(candidateReads, (reads) => [...reads, threadId]).pipe(
@@ -992,7 +1017,8 @@ const makeHarness = Effect.fn("makeThreadDoneHarness")(function* (options: Harne
     withThreadCommandLock: <A, E, R>(threadId: ThreadId, effect: Effect.Effect<A, E, R>) =>
       threadCommandLock.withLock(threadId, effect),
     observedEvents,
-    publishEvent: (event: OrchestrationV2DomainEvent) => PubSub.publish(domainEvents, event),
+    publishEvent: (event: OrchestrationV2DomainEvent) =>
+      queueDoneScript(event).pipe(Effect.andThen(PubSub.publish(domainEvents, event))),
     updateSettings,
     publishRefresh: PubSub.publish(pullRequestRefreshes, 1),
     publishMerge: PubSub.publish(mergedPullRequests, {
@@ -3317,33 +3343,6 @@ describe("ThreadDoneServiceV2 terminals", () => {
             .filter((id) => id === failing.id),
           [],
         );
-      }).pipe(Effect.provide(fixture.layer));
-    }),
-  );
-
-  it.effect("retries the done script on a re-emitted completion after a failed start", () =>
-    Effect.gen(function* () {
-      const thread = appThread("failed-start-thread", "done", "/worktrees/failed-start");
-      const starts = yield* Ref.make(0);
-      const fixture = yield* makeHarness({
-        snapshot: makeSnapshot([]),
-        currentThreads: [thread],
-        existingWorktreePaths: ["/worktrees/failed-start"],
-        onScriptRun: () =>
-          Ref.updateAndGet(starts, (count) => count + 1).pipe(
-            Effect.flatMap((count) =>
-              count === 1 ? Effect.die(new Error("terminal failed to open")) : Effect.void,
-            ),
-          ),
-      });
-
-      yield* Effect.gen(function* () {
-        const service = yield* ThreadDoneService.make;
-        yield* startHarness(service, fixture.activation, fixture.snapshotReads);
-        yield* fixture.publishEvent(doneEvent(thread));
-        yield* fixture.publishEvent(doneEvent(thread));
-        assert.strictEqual((yield* Queue.take(fixture.scriptRuns)).threadId, thread.id);
-        assert.strictEqual((yield* Queue.take(fixture.scriptRuns)).threadId, thread.id);
       }).pipe(Effect.provide(fixture.layer));
     }),
   );

@@ -100,7 +100,7 @@ describe("file save sessions in React", () => {
   it("writes a draft that failed while disconnected once the environment reconnects", async () => {
     const session = {
       authenticated: true,
-      permissions: [AuthFilesystemWriteScope],
+      scopes: [AuthFilesystemWriteScope],
     } as unknown as AuthSessionState;
     const sessionAtom = sessionState.atom as Parameters<typeof appAtomRegistry.set>[0];
     appAtomRegistry.set(sessionAtom, AsyncResult.success(session));

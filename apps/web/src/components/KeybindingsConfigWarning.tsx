@@ -1,3 +1,4 @@
+import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import {
   AuthOrchestrationOperateScope,
   type EditorId,
@@ -44,8 +45,7 @@ export function KeybindingsConfigWarning({
               stackedThreadToast({
                 type: "error",
                 title: gt`Unable to open keybindings file`,
-                description:
-                  error instanceof Error ? error.message : gt`Unknown error opening file.`,
+                description: thrownErrorMessage(error, m) ?? gt`Unknown error opening file.`,
               }),
             );
           }}

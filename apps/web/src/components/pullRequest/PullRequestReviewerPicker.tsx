@@ -120,6 +120,7 @@ export function PullRequestReviewerPicker({
       description: readableFailure(
         squashAtomCommandFailure(result),
         "The host refused it. Check that you have write access on this repository, and that they still have access to it.",
+        resolve,
       ),
     });
   };

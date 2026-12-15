@@ -51,6 +51,7 @@ it("summarizes each machine's preference in the UI language", async () => {
     <I18nProvider>
       <LoadBalancingSettings environments={environments} />
     </I18nProvider>,
+    { locale: false },
   );
 
   await expect

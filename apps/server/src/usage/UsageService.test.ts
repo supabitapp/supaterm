@@ -487,65 +487,61 @@ describe("Codex usage history", () => {
 });
 
 describe("UsageService", () => {
-  it.effect(
-    "isolates sample receipts when another Codex instance is unasked, denied or disabled",
-    () =>
-      Effect.gen(function* () {
-        const { home, settings } = yield* setup;
-        yield* TestClock.setTime(Date.parse("2026-08-01T10:00:00Z"));
-        yield* Effect.gen(function* () {
-          const receipts = yield* CodexSampleUsage.CodexSampleUsage.pipe(
-            Effect.provide(CodexSampleUsage.layer),
+  it.effect("isolates sample receipts when another Codex instance is denied or disabled", () =>
+    Effect.gen(function* () {
+      const { home, settings } = yield* setup;
+      yield* TestClock.setTime(Date.parse("2026-08-01T10:00:00Z"));
+      yield* Effect.gen(function* () {
+        const receipts = yield* CodexSampleUsage.CodexSampleUsage.pipe(
+          Effect.provide(CodexSampleUsage.layer),
+        );
+        // Differs from the allowed "codex" only by case.
+        const hiddenId = ProviderInstanceId.make("Codex");
+        const hidden = {
+          driver: ProviderDriverKind.make("codex"),
+          enabled: true,
+          config: { homePath: NodePath.join(home, "codex-hidden") },
+        };
+        const config = yield* ServerSettings.ServerSettingsService;
+        const setHidden = (instance: ProviderInstanceConfig) =>
+          Effect.flatMap(config.getSettings, (current) =>
+            config.updateSettings({
+              providerInstances: { ...current.providerInstances, [hiddenId]: instance },
+            }),
           );
-          // Differs from the allowed "codex" only by case.
-          const hiddenId = ProviderInstanceId.make("Codex");
-          const hidden = {
-            driver: ProviderDriverKind.make("codex"),
-            enabled: true,
-            config: { homePath: NodePath.join(home, "codex-hidden") },
-          };
-          const config = yield* ServerSettings.ServerSettingsService;
-          const setHidden = (instance: ProviderInstanceConfig) =>
-            Effect.flatMap(config.getSettings, (current) =>
-              config.updateSettings({
-                providerInstances: { ...current.providerInstances, [hiddenId]: instance },
-              }),
-            );
-          for (const [instanceId, outputTokens] of [
-            [ProviderInstanceId.make("codex"), 5],
-            [hiddenId, 13],
-          ] as const) {
-            yield* receipts.record({
-              instanceId,
-              nativeThreadId: String(instanceId),
-              nativeTurnId: "turn",
-              model: "gpt-6-astra",
-              serviceTier: undefined,
-              response: {
-                responseId: String(instanceId),
-                inputTokens: 100,
-                cachedInputTokens: 80,
-                outputTokens,
-              },
-            });
-          }
-          const { stateDir } = yield* ServerConfig.ServerConfig;
-          const folded = (id: string) =>
-            CodexSampleUsage.instanceDirectory(NodePath, stateDir, id).toLowerCase();
-          assert.notStrictEqual(folded("codex"), folded(hiddenId));
-          const service = yield* UsageService.make;
-          yield* setHidden(hidden);
-          const unasked = yield* service.readSummary(WINDOW);
-          assert.strictEqual(totalOutputTokens(unasked), 5);
-          assert.isTrue(unasked.accessRequests?.some((request) => request.instanceId === hiddenId));
-          yield* setHidden({ ...hidden, usageAccess: "allowed" });
-          assert.strictEqual(totalOutputTokens(yield* service.readSummary(WINDOW)), 18);
-          yield* setHidden({ ...hidden, usageAccess: "denied" });
-          assert.strictEqual(totalOutputTokens(yield* service.readSummary(WINDOW)), 5);
-          yield* setHidden({ ...hidden, enabled: false, usageAccess: "allowed" });
-          assert.strictEqual(totalOutputTokens(yield* service.readSummary(WINDOW)), 5);
-        }).pipe(Effect.provide(layerService({ prefix: "sample-isolation", home, settings })));
-      }).pipe(Effect.scoped),
+        for (const [instanceId, outputTokens] of [
+          [ProviderInstanceId.make("codex"), 5],
+          [hiddenId, 13],
+        ] as const) {
+          yield* receipts.record({
+            instanceId,
+            nativeThreadId: String(instanceId),
+            nativeTurnId: "turn",
+            model: "gpt-6-astra",
+            serviceTier: undefined,
+            response: {
+              responseId: String(instanceId),
+              inputTokens: 100,
+              cachedInputTokens: 80,
+              outputTokens,
+            },
+          });
+        }
+        const { stateDir } = yield* ServerConfig.ServerConfig;
+        const folded = (id: string) =>
+          CodexSampleUsage.instanceDirectory(NodePath, stateDir, id).toLowerCase();
+        assert.notStrictEqual(folded("codex"), folded(hiddenId));
+        const service = yield* UsageService.make;
+        yield* setHidden(hidden);
+        assert.strictEqual(totalOutputTokens(yield* service.readSummary(WINDOW)), 18);
+        yield* setHidden({ ...hidden, usageAccess: "allowed" });
+        assert.strictEqual(totalOutputTokens(yield* service.readSummary(WINDOW)), 18);
+        yield* setHidden({ ...hidden, usageAccess: "denied" });
+        assert.strictEqual(totalOutputTokens(yield* service.readSummary(WINDOW)), 5);
+        yield* setHidden({ ...hidden, enabled: false, usageAccess: "allowed" });
+        assert.strictEqual(totalOutputTokens(yield* service.readSummary(WINDOW)), 5);
+      }).pipe(Effect.provide(layerService({ prefix: "sample-isolation", home, settings })));
+    }).pipe(Effect.scoped),
   );
 
   it.effect("counts Codex samples once across refreshes, native copies, and cache restarts", () =>

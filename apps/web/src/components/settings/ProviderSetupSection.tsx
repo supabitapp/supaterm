@@ -24,7 +24,7 @@ import { InlineConfirmIcon } from "../InlineConfirm";
 import { Button } from "../ui/button";
 import { SettingsRow } from "./settingsLayout";
 import { ProviderAuthenticationSection } from "./ProviderAuthenticationSection";
-import { T, useGT } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { textDirection } from "~/textDirection";
 

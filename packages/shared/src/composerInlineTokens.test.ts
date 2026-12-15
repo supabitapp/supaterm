@@ -80,9 +80,7 @@ describe("collectComposerInlineTokens", () => {
   it("ignores `$` in file links and context references wherever they sit", () => {
     const text =
       "$a$ [cost $a+b$](supaterm-context://v1/image/ctx_abc) [posts.$id.tsx](posts.$id.tsx) and $x$ ok";
-    expect(
-      composerMathRanges(text, markdownMathRanges).map(({ source, start }) => [source, start]),
-    ).toEqual([
+    expect(composerMathRanges(text).map(({ source, start }) => [source, start])).toEqual([
       ["$a$", 0],
       ["$x$", text.indexOf("$x$")],
     ]);

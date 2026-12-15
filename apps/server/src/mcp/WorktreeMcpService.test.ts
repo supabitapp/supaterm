@@ -41,7 +41,7 @@ import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as PeerLinks from "../peer/PeerLinks.ts";
-import { descriptorOf } from "../peer/PeerLinks.testkit.ts";
+import { descriptorOf, layerPeerLinkDependencies } from "../peer/PeerLinks.testkit.ts";
 import * as PeerMcpClient from "../peer/PeerMcpClient.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.ts";
@@ -212,7 +212,7 @@ const makeHarness = (options: HarnessOptions = {}) => {
   );
   const layerPeers = PeerMcpClient.layer.pipe(
     Layer.provideMerge(PeerLinks.layer),
-    Layer.provide(FetchHttpClient.layer),
+    Layer.provide(layerPeerLinkDependencies()),
   );
   const layerSupport = McpToolkitSupport.layerMcpToolkitSupport.pipe(
     Layer.provideMerge(layerPeers),

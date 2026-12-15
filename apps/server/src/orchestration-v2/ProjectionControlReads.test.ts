@@ -312,7 +312,6 @@ it.effect("controls and replies read only their exact durable targets", () =>
       ProviderSessionManager.ProviderSessionManagerV2,
       ProviderSessionManager.ProviderSessionManagerV2.of({
         shutdown: Effect.void,
-        checkCompatible: () => Effect.void,
         open: () => Effect.die("Unexpected open in ProjectionControlReads"),
         get: () => Effect.succeedSome(controlSession),
         isLive: () => Effect.succeed(true),
@@ -324,7 +323,6 @@ it.effect("controls and replies read only their exact durable targets", () =>
         releaseUnlessBusy: () => Effect.succeed(true),
         forgetLoadedProviderThread: () => Effect.void,
         holdForTurnStart: (_input, effect) => effect,
-        subscribePromptSuggestion: () => Stream.empty,
       }),
     );
     // Each pull is announced, so a second pull proves Stop evaluated the first event and kept waiting.

@@ -6,7 +6,7 @@ import {
 } from "@supaterm/contracts";
 import * as Schema from "effect/Schema";
 import { msg, getMessages } from "gt-react";
-import { translatableError } from "@supaterm/client-runtime/errors";
+import { translatableError, thrownErrorMessage } from "@supaterm/client-runtime/errors";
 
 export interface DeviceHostCheckTarget {
   environmentId: EnvironmentId;
@@ -63,7 +63,10 @@ export async function checkDeviceHostConnections(
         const m = await getMessages();
         report(target.environmentId, {
           status: "failed",
-          error: error instanceof Error ? error.message : String(error),
+          error:
+            error instanceof Error
+              ? (thrownErrorMessage(error, m) ?? error.message)
+              : String(error),
         });
       }
     }),

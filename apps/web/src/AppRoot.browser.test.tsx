@@ -41,7 +41,10 @@ it("shows the update restart screen in the UI language", async () => {
   }) as unknown as AppRouter;
 
   // AppRoot mounts its own router.
-  await using screen = await render(<AppRoot router={router} />, { router: false });
+  await using screen = await render(<AppRoot router={router} />, {
+    router: false,
+    locale: false,
+  });
 
   await expect.element(screen.getByText("Sprache")).toBeInTheDocument();
   await expect

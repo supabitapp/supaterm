@@ -1,3 +1,4 @@
+import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
 import * as Dialog from "../../components/ui/Dialog";
 import { loadExpoFileSystem } from "../../lib/expoFileSystem";
 import Constants from "expo-constants";

@@ -34,6 +34,7 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
+import type * as Scope from "effect/Scope";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import { rpcInitialItems } from "./rpcInitialItems.ts";
@@ -53,6 +54,7 @@ import {
   type DiscoveredLocalServerList,
   type EditorId,
   type ExecutionEnvironmentCapabilities,
+  type RpcScopeAuthorization,
   type FileManagerRevealKind,
   type GitActionProgressEvent,
   type GitManagerServiceError,
@@ -2072,7 +2074,6 @@ export const layerServerConfigWsRpc = (connection: {
       const managedFolders = yield* ManagedProjectFolders.ManagedProjectFolders;
       const eventLoopMonitor = yield* EventLoopMonitor.EventLoopMonitor;
       const secretResolver = yield* SecretResolver.SecretResolver;
-      const issues = yield* IssueService.IssueService;
       const deviceHostContext =
         yield* Effect.context<Effect.Services<ReturnType<typeof remoteSshDeviceHosts>>>();
       const shellSyncGeneration = yield* ShellSyncGeneration.ShellSyncGeneration;
@@ -2089,7 +2090,6 @@ export const layerServerConfigWsRpc = (connection: {
       const relayAccess = yield* RelayAccess.RelayAccess;
       const directTunnel = yield* DirectTunnel.DirectTunnel;
       const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
-      const mobilePush = yield* MobilePush.MobilePush;
       const hostResources = yield* HostResources.HostResources;
       const loadServerConfig = Effect.fn("ws.loadServerConfig")(function* (options: {
         readonly usageLimitsCommand: boolean;
@@ -3171,7 +3171,6 @@ export const layerWsRpc = (
           true,
         );
         const mobilePush = yield* MobilePush.MobilePush;
-        const sessions = yield* SessionStore.SessionStore;
         const processDiagnostics = yield* ProcessDiagnostics.ProcessDiagnostics;
         const triage = yield* TriageService.TriageService;
         const hostResources = yield* HostResources.HostResources;
@@ -4531,6 +4530,119 @@ export const WS_RPC_SERVER_OPTIONS = {
   disableFatalDefects: true,
 } as const;
 
+export interface WsConnectionContext {
+  readonly session: EnvironmentAuth.AuthenticatedSession;
+  readonly client: { readonly secretReferences: boolean; readonly gitRefNames: boolean };
+  readonly directFileAttachments?: ExecutionEnvironmentCapabilities["fileAttachments"] | undefined;
+  readonly middleware: Layer.Layer<RpcScopeAuthorization | RpcInstrumentation.RpcInstrumentation>;
+}
+
+export const makeWsRoute = <E, R>(
+  startRpcServer: (
+    connection: WsConnectionContext,
+  ) => Effect.Effect<
+    unknown,
+    E,
+    R | RpcServer.Protocol | RpcSerialization.RpcSerialization | Scope.Scope
+  >,
+) =>
+  HttpRouter.add(
+    "GET",
+    "/ws",
+    Effect.gen(function* () {
+      const request = yield* HttpServerRequest.HttpServerRequest;
+      const url = requestUrl(request);
+      if (Option.isNone(url) || !hasCompatibleOrchestrationProtocol(url.value)) {
+        return HttpServerResponse.jsonUnsafe(
+          {
+            code: "orchestration_protocol_incompatible",
+            message: `Update this client to one that supports orchestration protocol ${ORCHESTRATION_PROTOCOL_VERSION}.`,
+            orchestrationProtocolVersion: ORCHESTRATION_PROTOCOL_VERSION,
+          },
+          { status: 426 },
+        );
+      }
+      const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
+      const sessions = yield* SessionStore.SessionStore;
+      const serverSettings = yield* ServerSettings.ServerSettingsService;
+      const session = yield* serverAuth.authenticateWebSocketUpgrade(request, "rpc").pipe(
+        Effect.catchIf(EnvironmentAuth.isServerAuthCredentialError, (error) =>
+          failEnvironmentAuthInvalid(
+            EnvironmentAuth.serverAuthCredentialReason(error),
+            EnvironmentAuth.serverAuthCredentialFailureReason(error),
+          ),
+        ),
+        Effect.catchIf(EnvironmentAuth.isServerAuthInternalError, (error) =>
+          failEnvironmentInternal("internal_error", error),
+        ),
+      );
+      // Desktop bootstrap sessions connect to their own backend, including same-machine WSL.
+      if (session.subject === "desktop-bootstrap") {
+        delete NodeHttpServerRequest.toIncomingMessage(request).headers["sec-websocket-extensions"];
+      }
+      const ackWindow = parseSocketAckWindow(
+        url.value.searchParams.get(SOCKET_ACK_WINDOW_QUERY_PARAM),
+      );
+      const connection: WsConnectionContext = {
+        session,
+        client: readClientCapabilities(url.value),
+        directFileAttachments: isDirectRouteRequest(request)
+          ? {
+              maxUploadBytes: PROVIDER_SEND_TURN_MAX_DIRECT_FILE_BYTES,
+              ...(isTailscalePeerRequest(request) ? { tailscalePeer: true as const } : {}),
+            }
+          : undefined,
+        middleware: Layer.merge(
+          RpcAuthorization.layer(session.scopes, serverSettings.getSettings),
+          RpcInstrumentation.makeRpcInstrumentationLayer(request.headers["user-agent"]),
+        ),
+      };
+      const rpcWebSocketHttpEffect = yield* Effect.gen(function* () {
+        const { protocol, httpEffect } = yield* RpcServer.makeProtocolWithHttpEffectWebsocket;
+        yield* startRpcServer(connection).pipe(
+          Effect.provideService(RpcServer.Protocol, withOutputWindow(protocol, { ackWindow })),
+          Effect.forkScoped,
+        );
+        return httpEffect;
+      }).pipe(Effect.provide(RpcSerialization.layerJson));
+      const splitFrames = url.value.searchParams.has(SOCKET_FRAME_PARTS_QUERY_PARAM);
+      const framedRpcWebSocketHttpEffect = rpcWebSocketHttpEffect.pipe(
+        Effect.provideService(
+          HttpServerRequest.HttpServerRequest,
+          // The RPC server upgrades the request itself, so its socket is
+          // wrapped through the request it reads.
+          Object.create(request, {
+            upgrade: {
+              value: Effect.map(request.upgrade, (socket) =>
+                withSocketHeartbeat(splitFrames ? splitLargeSocketFrames(socket) : socket),
+              ),
+            },
+          }),
+        ),
+      );
+      return yield* Effect.acquireUseRelease(
+        sessions.markConnected(session.sessionId),
+        () =>
+          Effect.raceFirst(
+            framedRpcWebSocketHttpEffect,
+            sessions.awaitInvalidation(session.sessionId).pipe(
+              Effect.as(HttpServerResponse.empty()),
+              Effect.catchTags({
+                SessionCredentialVerificationError: (error) =>
+                  failEnvironmentInternal("internal_error", error),
+              }),
+            ),
+          ),
+        () => sessions.markDisconnected(session.sessionId),
+      );
+    }).pipe(
+      Effect.catchTags({
+        EnvironmentAuthInvalidError: HttpServerRespondable.toResponse,
+        EnvironmentInternalError: HttpServerRespondable.toResponse,
+      }),
+    ),
+  );
+
 export const layer = Layer.unwrap(
   Effect.gen(function* () {
     const serverBrowser = yield* ServerBrowser.ServerBrowser;
@@ -4547,75 +4659,23 @@ export const layer = Layer.unwrap(
     const peerThreadRelay = yield* PeerThreadRelay.PeerThreadRelay;
     const peerClientPairing = yield* PeerClientPairing.PeerClientPairing;
     const threadHandoff = yield* ThreadHandoff.ThreadHandoff;
-    const serverSettings = yield* ServerSettings.ServerSettingsService;
     const sql = yield* SqlClient.SqlClient;
-    return HttpRouter.add(
-      "GET",
-      "/ws",
-      Effect.gen(function* () {
-        const request = yield* HttpServerRequest.HttpServerRequest;
-        const url = requestUrl(request);
-        if (Option.isNone(url) || !hasCompatibleOrchestrationProtocol(url.value)) {
-          return HttpServerResponse.jsonUnsafe(
-            {
-              code: "orchestration_protocol_incompatible",
-              message: `Update this client to one that supports orchestration protocol ${ORCHESTRATION_PROTOCOL_VERSION}.`,
-              orchestrationProtocolVersion: ORCHESTRATION_PROTOCOL_VERSION,
-            },
-            { status: 426 },
-          );
-        }
-        const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
-        const sessions = yield* SessionStore.SessionStore;
-        const session = yield* serverAuth.authenticateWebSocketUpgrade(request, "rpc").pipe(
-          Effect.catchIf(EnvironmentAuth.isServerAuthCredentialError, (error) =>
-            failEnvironmentAuthInvalid(
-              EnvironmentAuth.serverAuthCredentialReason(error),
-              EnvironmentAuth.serverAuthCredentialFailureReason(error),
-            ),
-          ),
-          Effect.catchIf(EnvironmentAuth.isServerAuthInternalError, (error) =>
-            failEnvironmentInternal("internal_error", error),
-          ),
-        );
-        // Desktop bootstrap sessions connect to their own backend, including same-machine WSL.
-        if (session.subject === "desktop-bootstrap") {
-          delete NodeHttpServerRequest.toIncomingMessage(request).headers[
-            "sec-websocket-extensions"
-          ];
-        }
-        const reportProfiles = yield* serverBrowser.profileReporter;
-        const ackWindow = parseSocketAckWindow(
-          url.value.searchParams.get(SOCKET_ACK_WINDOW_QUERY_PARAM),
-        );
-        const rpcWebSocketHttpEffect = yield* Effect.gen(function* () {
-          const { protocol, httpEffect } = yield* RpcServer.makeProtocolWithHttpEffectWebsocket;
-          yield* RpcServer.make(ServerWsRpcGroup, WS_RPC_SERVER_OPTIONS).pipe(
-            Effect.provideService(RpcServer.Protocol, withOutputWindow(protocol, { ackWindow })),
-            Effect.provide(
-              Layer.merge(
-                RpcAuthorization.layer(session.scopes, serverSettings.getSettings),
-                RpcInstrumentation.makeRpcInstrumentationLayer(request.headers["user-agent"]),
+    return makeWsRoute((connection) =>
+      RpcServer.make(ServerWsRpcGroup, WS_RPC_SERVER_OPTIONS).pipe(
+        Effect.provide(
+          Layer.merge(
+            connection.middleware,
+            Layer.unwrap(
+              Effect.map(serverBrowser.profileReporter, (reportProfiles) =>
+                layerWsRpc(
+                  connection.session,
+                  serverBrowser,
+                  reportProfiles,
+                  connection.client,
+                  connection.directFileAttachments,
+                ),
               ),
-            ),
-            Effect.forkScoped,
-          );
-          return httpEffect;
-        }).pipe(
-          Effect.provide(
-            layerWsRpc(
-              session,
-              serverBrowser,
-              reportProfiles,
-              readClientCapabilities(url.value),
-              isDirectRouteRequest(request)
-                ? {
-                    maxUploadBytes: PROVIDER_SEND_TURN_MAX_DIRECT_FILE_BYTES,
-                    ...(isTailscalePeerRequest(request) ? { tailscalePeer: true as const } : {}),
-                  }
-                : undefined,
             ).pipe(
-              Layer.provideMerge(RpcSerialization.layerJson),
               // Request fibers run in the handlers' context, so this reporter sees
               // their defects, not the rest of the server's.
               Layer.provide(DefectReporter.layer),
@@ -4653,42 +4713,7 @@ export const layer = Layer.unwrap(
               Layer.provide(SourceControlDiscovery.layer),
             ),
           ),
-        );
-        const splitFrames = url.value.searchParams.has(SOCKET_FRAME_PARTS_QUERY_PARAM);
-        const framedRpcWebSocketHttpEffect = rpcWebSocketHttpEffect.pipe(
-          Effect.provideService(
-            HttpServerRequest.HttpServerRequest,
-            // The RPC server upgrades the request itself, so its socket is
-            // wrapped through the request it reads.
-            Object.create(request, {
-              upgrade: {
-                value: Effect.map(request.upgrade, (socket) =>
-                  withSocketHeartbeat(splitFrames ? splitLargeSocketFrames(socket) : socket),
-                ),
-              },
-            }),
-          ),
-        );
-        return yield* Effect.acquireUseRelease(
-          sessions.markConnected(session.sessionId),
-          () =>
-            Effect.raceFirst(
-              framedRpcWebSocketHttpEffect,
-              sessions.awaitInvalidation(session.sessionId).pipe(
-                Effect.as(HttpServerResponse.empty()),
-                Effect.catchTags({
-                  SessionCredentialVerificationError: (error) =>
-                    failEnvironmentInternal("internal_error", error),
-                }),
-              ),
-            ),
-          () => sessions.markDisconnected(session.sessionId),
-        );
-      }).pipe(
-        Effect.catchTags({
-          EnvironmentAuthInvalidError: HttpServerRespondable.toResponse,
-          EnvironmentInternalError: HttpServerRespondable.toResponse,
-        }),
+        ),
       ),
     );
   }),

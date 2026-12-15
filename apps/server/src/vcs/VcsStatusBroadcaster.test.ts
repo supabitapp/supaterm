@@ -105,9 +105,6 @@ function makeTestWorkflowService(
     createWorktree: () => unimplemented("createWorktree"),
     updateWorktreeSubmodules: () => unimplemented("updateWorktreeSubmodules"),
     listLocalBranchNames: () => unimplemented("listLocalBranchNames"),
-    fetchRemote: () => unimplemented("fetchRemote"),
-    remoteExists: () => unimplemented("remoteExists"),
-    remoteBranchExists: () => unimplemented("remoteBranchExists"),
     resolvePrimaryRemoteName: () => unimplemented("resolvePrimaryRemoteName"),
     resolvePublishedBranchRef: () => unimplemented("resolvePublishedBranchRef"),
     resolveRemoteTrackingCommit: () => unimplemented("resolveRemoteTrackingCommit"),
@@ -172,6 +169,7 @@ function layerTestFor(state: {
   branchRead?: () => Effect.Effect<string | null, GitCommandError>;
   fileSystem?: FileSystem.FileSystem;
   autoPullDefaultBranch?: GitWorkflowService.GitWorkflowService["Service"]["autoPullDefaultBranch"];
+  refsGeneration?: number;
   headPath?: string;
   headPathCalls?: number;
   beforeHeadPath?: Effect.Effect<void>;
@@ -235,7 +233,7 @@ function layerTestFor(state: {
                     inputStamp: state.refSnapshot ?? "refs",
                     inputStampAfterLookup:
                       state.recheckPollStamp ?? Effect.succeed(state.refSnapshot ?? "refs"),
-                    refsGeneration: 1,
+                    refsGeneration: state.refsGeneration ?? 1,
                     details: {
                       isRepo: state.currentLocalStatus.isRepo,
                       branch,

@@ -105,7 +105,7 @@
   "src/orchestration-v2/Adapters/ClaudeTaskOutputTail.test.ts": 0.9,
   "src/orchestration-v2/Adapters/CodexAdapter.test.ts": 4.6,
   "src/orchestration-v2/Adapters/FxAdapter.test.ts": 0.8,
-  "src/orchestration-v2/Adapters/GrokAdapterV2.test.ts": 0.7,
+  "src/orchestration-v2/Adapters/GrokAdapter.test.ts": 0.7,
   "src/orchestration-v2/Adapters/KiroAdapter.test.ts": 1.5,
   "src/orchestration-v2/Adapters/OpenCode2Adapter.test.ts": 2.8,
   "src/orchestration-v2/BackgroundCompaction.test.ts": 0.8,

@@ -92,7 +92,6 @@ function makeTestSessionManager(
   return ProviderSessionManager.ProviderSessionManagerV2.of({
     shutdown: Effect.void,
     open: unused,
-    checkCompatible: unused,
     get: unused,
     isLive: () => Effect.succeed(false),
     close: unused,
@@ -103,7 +102,6 @@ function makeTestSessionManager(
     releaseUnlessBusy: unused,
     otherWorkingThreads: () => Effect.succeed([]),
     forgetLoadedProviderThread: () => Effect.void,
-    subscribePromptSuggestion: () => Stream.empty,
   });
 }
 

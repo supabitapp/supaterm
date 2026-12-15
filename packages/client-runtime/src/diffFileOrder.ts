@@ -294,8 +294,11 @@ function orderByImportsAndTier<F extends OrderableDiffFile>(
     pathPositions.set(stripExtension(path), index);
   });
   const orderedTests = [...byPath.keys()]
-    .filter((path) => tiers.get(path) === "test")
-    .map((path) => ({ path, position: testedSourcePosition(path, sourcePositions, pathPositions) }))
+    .flatMap((path) =>
+      tiers.get(path) === "test"
+        ? [{ path, position: testedSourcePosition(path, sourcePositions, pathPositions) }]
+        : [],
+    )
     .sort((left, right) => left.position - right.position || left.path.localeCompare(right.path))
     .map(({ path }) => path);
 

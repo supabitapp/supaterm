@@ -21,9 +21,7 @@ import {
 import { IssueTrackerAccount } from "@supaterm/source-control-core/server/IssueTrackerHost";
 
 import * as IssueTrackerBindings from "../persistence/IssueTrackerBindings.ts";
-import IssueTrackerBindingsMigration from "../persistence/Migrations/097_IssueTrackerBindings.ts";
-import IssueTrackerAdditionalScopesMigration from "../persistence/Migrations/103_IssueTrackerAdditionalScopes.ts";
-import IssueTrackerAccountsMigration from "../persistence/Migrations/109_IssueTrackerAccounts.ts";
+import IssueTrackersMigration from "../persistence/Migrations/035_IssueTrackers.ts";
 import { normalizeGitRemoteUrl } from "@supaterm/shared/git";
 
 import * as ProjectService from "../project/ProjectService.ts";
@@ -193,9 +191,7 @@ function makeService(input: {
       IssueTrackerBindings.IssueTrackerBindingsRepository,
       Effect.gen(function* () {
         if (!input.unreadableBindings) {
-          yield* IssueTrackerBindingsMigration;
-          yield* IssueTrackerAdditionalScopesMigration;
-          yield* IssueTrackerAccountsMigration;
+          yield* IssueTrackersMigration;
         }
         const repo = yield* IssueTrackerBindings.IssueTrackerBindingsRepository;
         for (const [id, binding] of Object.entries(input.bindings ?? {})) {

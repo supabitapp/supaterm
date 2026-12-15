@@ -126,24 +126,6 @@ const EMPTY_THREAD_GROUPS_ATOM = Atom.make<ReadonlyArray<ThreadGroup>>(Object.fr
 const ZERO_MEMBER_COUNT_ATOM = Atom.make(0);
 
 const visibleThreadsAtom = Atom.make((get) =>
-  filterVisibleThreadListThreads(get(environmentThreadShells.threadShellsAtom), {
-    delegatedUnderParent: get(environmentThreadShells.delegatedUnderParentAtom),
-  }),
-);
-
-const readListedThreadGroups = createListedThreadGroupsCache();
-const listedThreadGroupsAtom = Atom.make((get) => readListedThreadGroups(get(visibleThreadsAtom)));
-
-const visibleGroupMemberCountAtom = Atom.family((groupId: string) =>
-  Atom.make(
-    (get) => get(visibleThreadsAtom).filter((thread) => thread.group?.id === groupId).length,
-  ),
-);
-
-const EMPTY_THREAD_GROUPS_ATOM = Atom.make<ReadonlyArray<ThreadGroup>>(Object.freeze([]));
-const ZERO_MEMBER_COUNT_ATOM = Atom.make(0);
-
-const visibleThreadsAtom = Atom.make((get) =>
   filterSidebarV2VisibleThreads(
     get(environmentThreadShells.visibleThreadShellsAtom),
     ALL_SIDEBAR_SCOPE,

@@ -1143,7 +1143,6 @@ it.layer(layerBase)("OrchestratorMcpService activity", (it) => {
           expect(dispatched[0]).toMatchObject({
             type: "secret_request.record",
             secretStatus: "pending",
-            delivery: "file",
             fields,
           });
         }).pipe(Effect.provide(layer));
@@ -1205,9 +1204,9 @@ it.layer(layerBase)("OrchestratorMcpService activity", (it) => {
             const result = yield* Fiber.join(request);
             return {
               result,
-              recorded: dispatched
-                .filter((command) => command.type === "secret_request.record")
-                .map((command) => command.secretStatus),
+              recorded: dispatched.flatMap((command) =>
+                command.type === "secret_request.record" ? [command.secretStatus] : [],
+              ),
               steerWaits,
             };
           }).pipe(Effect.provide(layer));

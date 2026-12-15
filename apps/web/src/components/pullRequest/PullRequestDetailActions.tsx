@@ -600,6 +600,7 @@ export function PullRequestApproveAction({
         description: readableFailure(
           squashAtomCommandFailure(result),
           m(msg("Something went wrong. Try again.")),
+          m,
         ),
       });
     } else {

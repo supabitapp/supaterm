@@ -21,6 +21,7 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
+import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
@@ -651,14 +652,16 @@ const ranHere = <P extends object>(params: P) =>
 const makeLinkedProbeServer = () => {
   const layerThreads = makeSeededThreadsLayer();
   // Stands in for the linked environment's MCP transport, answering with where the call went.
+  const answer: PeerMcpClient.PeerMcpClient["Service"]["answer"] = (input) =>
+    // oxlint-disable-next-line supaterm/no-inline-schema-compile -- each tool call carries its own response schema
+    Schema.decodeEffect(input.success)({
+      ran: `${input.tool} in ${input.environmentId}`,
+    }).pipe(Effect.orDie, Effect.map(Result.succeed));
   const layerPeerClient = Layer.succeed(
     PeerMcpClient.PeerMcpClient,
     PeerMcpClient.PeerMcpClient.of({
-      call: (input) =>
-        // oxlint-disable-next-line supaterm/no-inline-schema-compile -- each tool call carries its own response schema
-        Schema.decodeEffect(input.success)({
-          ran: `${input.tool} in ${input.environmentId}`,
-        }).pipe(Effect.orDie),
+      call: (input) => Effect.flatMap(answer(input), Effect.fromResult),
+      answer,
     }),
   );
   const layerPeerForwarding = PeerForwarding.layer.pipe(

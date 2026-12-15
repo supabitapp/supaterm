@@ -81,7 +81,13 @@ export function SidebarSnoozeButton({
             key={preset.id}
             onClick={(event) => {
               event.stopPropagation();
-              const picked = pickSnoozePreset(presets, preset.id, timestampFormat, environmentId);
+              const picked = pickSnoozePreset(
+                presets,
+                preset.id,
+                timestampFormat,
+                environmentId,
+                m,
+              );
               if (picked) onSnooze(picked);
             }}
           >

@@ -45,7 +45,10 @@ describe("KeybindingsSettings.logic", () => {
       groupKeybindingRows(
         filterKeybindingRows(buildKeybindingRows(DEFAULT_RESOLVED_KEYBINDINGS), "split"),
       ),
-    ).toEqual([expect.objectContaining({ id: "terminal" })]);
+    ).toEqual([
+      expect.objectContaining({ id: "panes" }),
+      expect.objectContaining({ id: "terminal" }),
+    ]);
   });
 
   it("finds a shortcut by the label its row shows", () => {
@@ -359,7 +362,11 @@ describe("KeybindingsSettings.logic", () => {
       },
     ] satisfies ResolvedKeybindingsConfig);
 
-    expect(rows.map((row) => row.source)).toEqual(["Default", "Default"]);
+    expect(
+      rows.flatMap((row) =>
+        row.command === "chat.new" || row.command === "chat.newLocal" ? [row.source] : [],
+      ),
+    ).toEqual(["Default", "Default"]);
   });
 
   it("reports conflicting shortcuts that share an active when context", () => {

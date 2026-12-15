@@ -41,16 +41,20 @@
     "'s policy does not allow project worktree layout commands."
   ],
   "8c98e3bc48894bde": [["organization"], "'s policy does not allow linked environments."],
-  "b24be965174bad03": [
+  "bba87ea73752fb03": [
     "Prepare context while the agent works with ",
     ["codex"],
     ", ",
     ["claude"],
-    " or ",
+    ", ",
     ["pi"],
+    " or ",
+    ["openCode"],
     ". ",
     ["codex"],
-    " requires remote compaction v2 and applies changes on the next turn."
+    " requires remote compaction v2 and applies changes on the next turn. ",
+    ["openCode"],
+    " requires 2.3.1 or later and applies changes the next time Supaterm starts its server."
   ],
   "d7bdf02787f3c1b2": ["Your organization policy does not allow the ", ["label"], " provider."],
   "d97bd583d69dc5a9": [["organization"], "'s policy does not allow the ", ["label"], " provider."],
@@ -302,10 +306,24 @@
   "15c880499b66f931": "rocket",
   "4bfa5e884d46125d": "eyes",
   "59601915851e1f9c": [
-    ["count", "plural", { "one": [["count"], " other"], "other": [["count"], " others"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " other"],
+        "other": [["count"], " others"]
+      }
+    ]
   ],
   "8627a289f40dea43": [
-    ["count", "plural", { "one": [["count"], " person"], "other": [["count"], " people"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " person"],
+        "other": [["count"], " people"]
+      }
+    ]
   ],
   "ff4b7df4c8768bb9": [["names"], " reacted with thumbs up emoji"],
   "08c7ad8e62cb1049": [["names"], " reacted with thumbs down emoji"],
@@ -319,7 +337,14 @@
   "fdd298e5952bda51": "Answer the question to edit queued messages",
   "84207cfdd492fd97": "Context, no code",
   "79ffc779b271fe0b": [
-    ["count", "plural", { "one": [["count"], " file"], "other": [["count"], " files"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " file"],
+        "other": [["count"], " files"]
+      }
+    ]
   ],
   "ea21c65daf87e2cb": "Enter a name for this view.",
   "e904762129dd1de6": ["Use ", ["max"], " characters or fewer."],
@@ -334,7 +359,10 @@
     [
       "count",
       "plural",
-      { "one": ["Delegated ", ["count"], " task"], "other": ["Delegated ", ["count"], " tasks"] }
+      {
+        "one": ["Delegated ", ["count"], " task"],
+        "other": ["Delegated ", ["count"], " tasks"]
+      }
     ]
   ],
   "a0ab6f156dfbd7cf": [
@@ -411,7 +439,10 @@
     [
       "count",
       "plural",
-      { "one": ["Scheduled ", ["count"], " task"], "other": ["Scheduled ", ["count"], " tasks"] }
+      {
+        "one": ["Scheduled ", ["count"], " task"],
+        "other": ["Scheduled ", ["count"], " tasks"]
+      }
     ]
   ],
   "b48fbed86f80db98": [
@@ -528,7 +559,10 @@
     [
       "count",
       "plural",
-      { "one": ["Updated ", ["count"], " thread"], "other": ["Updated ", ["count"], " threads"] }
+      {
+        "one": ["Updated ", ["count"], " thread"],
+        "other": ["Updated ", ["count"], " threads"]
+      }
     ]
   ],
   "b1215f744749a6a1": [
@@ -725,7 +759,10 @@
     [
       "count",
       "plural",
-      { "one": ["Read ", ["count"], " project"], "other": ["Read ", ["count"], " projects"] }
+      {
+        "one": ["Read ", ["count"], " project"],
+        "other": ["Read ", ["count"], " projects"]
+      }
     ]
   ],
   "951e70898eeb43b4": [
@@ -762,7 +799,10 @@
     [
       "count",
       "plural",
-      { "one": ["Updated ", ["count"], " project"], "other": ["Updated ", ["count"], " projects"] }
+      {
+        "one": ["Updated ", ["count"], " project"],
+        "other": ["Updated ", ["count"], " projects"]
+      }
     ]
   ],
   "003e9be486d493a5": [
@@ -779,7 +819,10 @@
     [
       "count",
       "plural",
-      { "one": ["Deleted ", ["count"], " project"], "other": ["Deleted ", ["count"], " projects"] }
+      {
+        "one": ["Deleted ", ["count"], " project"],
+        "other": ["Deleted ", ["count"], " projects"]
+      }
     ]
   ],
   "2b06b17fd9b66a11": [
@@ -976,7 +1019,10 @@
     [
       "count",
       "plural",
-      { "one": ["Read ", ["count"], " issue"], "other": ["Read ", ["count"], " issues"] }
+      {
+        "one": ["Read ", ["count"], " issue"],
+        "other": ["Read ", ["count"], " issues"]
+      }
     ]
   ],
   "fc262e20cab5e51e": [
@@ -993,7 +1039,10 @@
     [
       "count",
       "plural",
-      { "one": ["Filed ", ["count"], " issue"], "other": ["Filed ", ["count"], " issues"] }
+      {
+        "one": ["Filed ", ["count"], " issue"],
+        "other": ["Filed ", ["count"], " issues"]
+      }
     ]
   ],
   "f375d8211721b817": [
@@ -1050,7 +1099,10 @@
     [
       "count",
       "plural",
-      { "one": ["Linked ", ["count"], " issue"], "other": ["Linked ", ["count"], " issues"] }
+      {
+        "one": ["Linked ", ["count"], " issue"],
+        "other": ["Linked ", ["count"], " issues"]
+      }
     ]
   ],
   "24ad1bebc3d6d26c": [
@@ -1067,7 +1119,10 @@
     [
       "count",
       "plural",
-      { "one": ["Unlinked ", ["count"], " issue"], "other": ["Unlinked ", ["count"], " issues"] }
+      {
+        "one": ["Unlinked ", ["count"], " issue"],
+        "other": ["Unlinked ", ["count"], " issues"]
+      }
     ]
   ],
   "27a4488b496300ab": [
@@ -1146,7 +1201,10 @@
     [
       "count",
       "plural",
-      { "one": ["Sent ", ["count"], " message"], "other": ["Sent ", ["count"], " messages"] }
+      {
+        "one": ["Sent ", ["count"], " message"],
+        "other": ["Sent ", ["count"], " messages"]
+      }
     ]
   ],
   "d614e1263207ab30": [
@@ -1156,6 +1214,26 @@
       {
         "one": ["Tried to send ", ["count"], " message"],
         "other": ["Tried to send ", ["count"], " messages"]
+      }
+    ]
+  ],
+  "1734907a6ffda503": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Searched Supaterm tools ", ["count"], " time"],
+        "other": ["Searched Supaterm tools ", ["count"], " times"]
+      }
+    ]
+  ],
+  "db612cfe903088f7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to search Supaterm tools ", ["count"], " time"],
+        "other": ["Tried to search Supaterm tools ", ["count"], " times"]
       }
     ]
   ],
@@ -1519,6 +1597,66 @@
       }
     ]
   ],
+  "aef5df95b3f3c660": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Checked MCP servers ", ["count"], " time"],
+        "other": ["Checked MCP servers ", ["count"], " times"]
+      }
+    ]
+  ],
+  "888e374f90f72c5c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to check MCP servers ", ["count"], " time"],
+        "other": ["Tried to check MCP servers ", ["count"], " times"]
+      }
+    ]
+  ],
+  "e9b9f9db57cc859f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Set up ", ["count"], " MCP server"],
+        "other": ["Set up ", ["count"], " MCP servers"]
+      }
+    ]
+  ],
+  "f80b4b6d124f8863": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to set up ", ["count"], " MCP server"],
+        "other": ["Tried to set up ", ["count"], " MCP servers"]
+      }
+    ]
+  ],
+  "b4bd920198f2446f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Removed ", ["count"], " MCP server"],
+        "other": ["Removed ", ["count"], " MCP servers"]
+      }
+    ]
+  ],
+  "b9a1b086b2f18ed6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to remove ", ["count"], " MCP server"],
+        "other": ["Tried to remove ", ["count"], " MCP servers"]
+      }
+    ]
+  ],
   "615176df27d7c853": [
     [
       "count",
@@ -1603,7 +1741,10 @@
     [
       "count",
       "plural",
-      { "one": ["Read ", ["count"], " thread"], "other": ["Read ", ["count"], " threads"] }
+      {
+        "one": ["Read ", ["count"], " thread"],
+        "other": ["Read ", ["count"], " threads"]
+      }
     ]
   ],
   "ad6fe1d968fa5d25": [
@@ -1708,7 +1849,10 @@
           [
             "threads",
             "plural",
-            { "one": [["threads"], " thread"], "other": [["threads"], " threads"] }
+            {
+              "one": [["threads"], " thread"],
+              "other": [["threads"], " threads"]
+            }
           ]
         ],
         "other": [
@@ -1718,7 +1862,10 @@
           [
             "threads",
             "plural",
-            { "one": [["threads"], " thread"], "other": [["threads"], " threads"] }
+            {
+              "one": [["threads"], " thread"],
+              "other": [["threads"], " threads"]
+            }
           ]
         ]
       }
@@ -1736,7 +1883,10 @@
           [
             "threads",
             "plural",
-            { "one": [["threads"], " thread"], "other": [["threads"], " threads"] }
+            {
+              "one": [["threads"], " thread"],
+              "other": [["threads"], " threads"]
+            }
           ]
         ],
         "other": [
@@ -1746,7 +1896,10 @@
           [
             "threads",
             "plural",
-            { "one": [["threads"], " thread"], "other": [["threads"], " threads"] }
+            {
+              "one": [["threads"], " thread"],
+              "other": [["threads"], " threads"]
+            }
           ]
         ]
       }
@@ -1756,7 +1909,10 @@
     [
       "count",
       "plural",
-      { "one": ["Created ", ["count"], " thread"], "other": ["Created ", ["count"], " threads"] }
+      {
+        "one": ["Created ", ["count"], " thread"],
+        "other": ["Created ", ["count"], " threads"]
+      }
     ]
   ],
   "aee22143bb614c5a": [
@@ -1781,7 +1937,10 @@
           [
             "threads",
             "plural",
-            { "one": [["threads"], " thread"], "other": [["threads"], " threads"] }
+            {
+              "one": [["threads"], " thread"],
+              "other": [["threads"], " threads"]
+            }
           ]
         ],
         "other": [
@@ -1791,7 +1950,10 @@
           [
             "threads",
             "plural",
-            { "one": [["threads"], " thread"], "other": [["threads"], " threads"] }
+            {
+              "one": [["threads"], " thread"],
+              "other": [["threads"], " threads"]
+            }
           ]
         ]
       }
@@ -1809,7 +1971,10 @@
           [
             "threads",
             "plural",
-            { "one": [["threads"], " thread"], "other": [["threads"], " threads"] }
+            {
+              "one": [["threads"], " thread"],
+              "other": [["threads"], " threads"]
+            }
           ]
         ],
         "other": [
@@ -1819,7 +1984,10 @@
           [
             "threads",
             "plural",
-            { "one": [["threads"], " thread"], "other": [["threads"], " threads"] }
+            {
+              "one": [["threads"], " thread"],
+              "other": [["threads"], " threads"]
+            }
           ]
         ]
       }
@@ -1835,7 +2003,10 @@
           [
             "threads",
             "plural",
-            { "one": [["threads"], " thread"], "other": [["threads"], " threads"] }
+            {
+              "one": [["threads"], " thread"],
+              "other": [["threads"], " threads"]
+            }
           ],
           " ",
           ["count"],
@@ -1846,7 +2017,10 @@
           [
             "threads",
             "plural",
-            { "one": [["threads"], " thread"], "other": [["threads"], " threads"] }
+            {
+              "one": [["threads"], " thread"],
+              "other": [["threads"], " threads"]
+            }
           ],
           " ",
           ["count"],
@@ -1865,7 +2039,10 @@
           [
             "threads",
             "plural",
-            { "one": [["threads"], " thread"], "other": [["threads"], " threads"] }
+            {
+              "one": [["threads"], " thread"],
+              "other": [["threads"], " threads"]
+            }
           ],
           " ",
           ["count"],
@@ -1876,7 +2053,10 @@
           [
             "threads",
             "plural",
-            { "one": [["threads"], " thread"], "other": [["threads"], " threads"] }
+            {
+              "one": [["threads"], " thread"],
+              "other": [["threads"], " threads"]
+            }
           ],
           " ",
           ["count"],
@@ -2107,7 +2287,10 @@
     [
       "count",
       "plural",
-      { "=1": "Searched pull requests", "other": ["Searched pull requests ", ["count"], " times"] }
+      {
+        "=1": "Searched pull requests",
+        "other": ["Searched pull requests ", ["count"], " times"]
+      }
     ]
   ],
   "692428608f5bf02f": [
@@ -2275,7 +2458,10 @@
     [
       "count",
       "plural",
-      { "one": ["Re-ran CI ", ["count"], " time"], "other": ["Re-ran CI ", ["count"], " times"] }
+      {
+        "one": ["Re-ran CI ", ["count"], " time"],
+        "other": ["Re-ran CI ", ["count"], " times"]
+      }
     ]
   ],
   "54621b78c1154894": [
@@ -2292,7 +2478,10 @@
     [
       "count",
       "plural",
-      { "one": ["Re-ran ", ["count"], " check"], "other": ["Re-ran ", ["count"], " checks"] }
+      {
+        "one": ["Re-ran ", ["count"], " check"],
+        "other": ["Re-ran ", ["count"], " checks"]
+      }
     ]
   ],
   "4aff4e6968acdaf6": [
@@ -2440,7 +2629,14 @@
     "Its CPU is overloaded (load ",
     ["load"],
     " on ",
-    ["cpuCount", "plural", { "one": [["cpuCount"], " core"], "other": [["cpuCount"], " cores"] }],
+    [
+      "cpuCount",
+      "plural",
+      {
+        "one": [["cpuCount"], " core"],
+        "other": [["cpuCount"], " cores"]
+      }
+    ],
     ")."
   ],
   "41005e889e9ceb9b": ["Supaterm on ", ["host"], " was too busy to answer."],
@@ -2552,13 +2748,21 @@
   "0c2ec130fcde3ee4": [["host"], " sent an incompatible server configuration."],
   "e64a058cde21bcdc": "Update the client and server to compatible versions.",
   "b0869ddd3f0cf8c2": "This connection cannot read host files. Pair again with a new link to view it.",
+  "2682ac8c9cb59733": "Upload failed. Tap to retry.",
   "e8e07f50232cd188": "0 bytes",
   "355422b3b11276a5": [["size"], " KB"],
   "afdd4f7405c2b82b": [["size"], " MB"],
   "de748d475a22455f": [["count"], " MB"],
   "6cb5e268412dbce5": [["count"], " KB"],
   "8393d630bdc22274": [
-    ["count", "plural", { "one": [["count"], " byte"], "other": [["count"], " bytes"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " byte"],
+        "other": [["count"], " bytes"]
+      }
+    ]
   ],
   "5906e2d9c2a37c35": ["'", ["name"], "' exceeds the ", ["size"], " attachment limit."],
   "2cab5cc58b8bf952": "Device tool versions have not been checked.",
@@ -2845,13 +3049,41 @@
   "271334d88b8554f9": "Server update failed.",
   "65a0c52354e19a48": [
     "This ",
-    ["build", "select", { "nightly": "Nightly", "other": "Stable" }],
+    [
+      "build",
+      "select",
+      {
+        "nightly": "Nightly",
+        "other": "Stable"
+      }
+    ],
     " build can't update from the ",
-    ["saved", "select", { "nightly": "Nightly", "other": "Stable" }],
+    [
+      "saved",
+      "select",
+      {
+        "nightly": "Nightly",
+        "other": "Stable"
+      }
+    ],
     " track on its own. Switch the update track back to ",
-    ["build", "select", { "nightly": "Nightly", "other": "Stable" }],
+    [
+      "build",
+      "select",
+      {
+        "nightly": "Nightly",
+        "other": "Stable"
+      }
+    ],
     ", or use Review beside Update track to retry the switch to ",
-    ["saved", "select", { "nightly": "Nightly", "other": "Stable" }],
+    [
+      "saved",
+      "select",
+      {
+        "nightly": "Nightly",
+        "other": "Stable"
+      }
+    ],
     "."
   ],
   "bea831d808c58a30": "Server update failed:",
@@ -2881,7 +3113,10 @@
     [
       "count",
       "plural",
-      { "one": ["Ran ", ["count"], " subagent"], "other": ["Ran ", ["count"], " subagents"] }
+      {
+        "one": ["Ran ", ["count"], " subagent"],
+        "other": ["Ran ", ["count"], " subagents"]
+      }
     ]
   ],
   "a70213a92747bc79": [["count"], " working"],
@@ -2898,12 +3133,22 @@
     [
       "count",
       "plural",
-      { "=1": "Waiting on a subagent", "other": ["Waiting on ", ["count"], " subagents"] }
+      {
+        "=1": "Waiting on a subagent",
+        "other": ["Waiting on ", ["count"], " subagents"]
+      }
     ]
   ],
   "9549028c19657d3b": "Workflow",
   "8d8b53f61fcb4f53": [
-    ["count", "plural", { "one": [["count"], " agent"], "other": [["count"], " agents"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " agent"],
+        "other": [["count"], " agents"]
+      }
+    ]
   ],
   "fcfa7391b5c4f2c3": [["count"], " working"],
   "6a1440dff6a3fcc6": [["count"], " done"],
@@ -2933,22 +3178,46 @@
   "afb937fdab286709": [["label"], " in ", ["elapsed"]],
   "2e3539a242bc0579": "subagent",
   "31dc3f2217048e35": [
-    ["count", "plural", { "one": [["count"], " subagent"], "other": [["count"], " subagents"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " subagent"],
+        "other": [["count"], " subagents"]
+      }
+    ]
   ],
   "9f2be60c5c4088af": "command",
   "3edf35ec15da6fc2": [
-    ["count", "plural", { "one": [["count"], " command"], "other": [["count"], " commands"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " command"],
+        "other": [["count"], " commands"]
+      }
+    ]
   ],
   "4ef14ea53a1ee0ae": "monitor",
   "f333bc44746a3a7f": [
-    ["count", "plural", { "one": [["count"], " monitor"], "other": [["count"], " monitors"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " monitor"],
+        "other": [["count"], " monitors"]
+      }
+    ]
   ],
   "8961edb3139b2008": "background task",
   "6468f143714ade18": [
     [
       "count",
       "plural",
-      { "one": [["count"], " background task"], "other": [["count"], " background tasks"] }
+      {
+        "one": [["count"], " background task"],
+        "other": [["count"], " background tasks"]
+      }
     ]
   ],
   "e9f7bbee69f6ff6b": [["items"], " and ", ["last"]],
@@ -2974,7 +3243,14 @@
   "c2c6dc4b52093b02": [["used"], " tokens"],
   "7c23536b145592bd": [["used"], " / ", ["budget"], " tokens"],
   "74af4f04a85b01e1": [
-    ["count", "plural", { "one": [["count"], " check"], "other": [["count"], " checks"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " check"],
+        "other": [["count"], " checks"]
+      }
+    ]
   ],
   "5b5ed7a7a3fd3c62": "Goal set",
   "50a7302620702fd1": "Sending feedback to OpenAI...",
@@ -2995,7 +3271,10 @@
     [
       "count",
       "plural",
-      { "one": [["count"], " repository"], "other": [["count"], " repositories"] }
+      {
+        "one": [["count"], " repository"],
+        "other": [["count"], " repositories"]
+      }
     ]
   ],
   "a413c99814db28ad": "Push hooks approval",
@@ -3074,13 +3353,34 @@
     ]
   ],
   "999562c318a5feab": [
-    ["count", "plural", { "one": [["count"], " day"], "other": [["count"], " days"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " day"],
+        "other": [["count"], " days"]
+      }
+    ]
   ],
   "86df38dc79ddadb3": [
-    ["count", "plural", { "one": [["count"], " hour"], "other": [["count"], " hours"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " hour"],
+        "other": [["count"], " hours"]
+      }
+    ]
   ],
   "cf569fa5c17be3bc": [
-    ["count", "plural", { "one": [["count"], " minute"], "other": [["count"], " minutes"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " minute"],
+        "other": [["count"], " minutes"]
+      }
+    ]
   ],
   "ac6f2e080de06fc1": ["In ", ["duration"]],
   "8cd74f9ea1fb9909": "This morning",
@@ -3189,21 +3489,30 @@
     [
       "count",
       "plural",
-      { "one": ["Linked ", 0, " pull request"], "other": ["Linked ", 0, " pull requests"] }
+      {
+        "one": ["Linked ", 0, " pull request"],
+        "other": ["Linked ", 0, " pull requests"]
+      }
     ]
   ],
   "74f1a171e71aaa6c": [
     [
       "count",
       "plural",
-      { "one": ["Unlinked ", 0, " pull request"], "other": ["Unlinked ", 0, " pull requests"] }
+      {
+        "one": ["Unlinked ", 0, " pull request"],
+        "other": ["Unlinked ", 0, " pull requests"]
+      }
     ]
   ],
   "fb36229cfe214fc7": [
     [
       "count",
       "plural",
-      { "one": ["Watching ", 0, " pull request"], "other": ["Watching ", 0, " pull requests"] }
+      {
+        "one": ["Watching ", 0, " pull request"],
+        "other": ["Watching ", 0, " pull requests"]
+      }
     ]
   ],
   "42734130338e7b36": [
@@ -3227,16 +3536,44 @@
     ]
   ],
   "a095cc25c2a65491": [
-    ["count", "plural", { "one": ["Read ", 0, " file"], "other": ["Read ", 0, " files"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Read ", 0, " file"],
+        "other": ["Read ", 0, " files"]
+      }
+    ]
   ],
   "40c4bace49770ade": [
-    ["count", "plural", { "one": ["Changed ", 0, " file"], "other": ["Changed ", 0, " files"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Changed ", 0, " file"],
+        "other": ["Changed ", 0, " files"]
+      }
+    ]
   ],
   "a86e0679f69ee6d3": [
-    ["count", "plural", { "one": ["Ran ", 0, " command"], "other": ["Ran ", 0, " commands"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Ran ", 0, " command"],
+        "other": ["Ran ", 0, " commands"]
+      }
+    ]
   ],
   "43e688928d874713": [
-    ["count", "plural", { "one": ["Created ", 0, " thread"], "other": ["Created ", 0, " threads"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Created ", 0, " thread"],
+        "other": ["Created ", 0, " threads"]
+      }
+    ]
   ],
   "7baca5cf2ddf8cb6": [
     [
@@ -3252,14 +3589,20 @@
     [
       "count",
       "plural",
-      { "one": ["Used browser ", 0, " time"], "other": ["Used browser ", 0, " times"] }
+      {
+        "one": ["Used browser ", 0, " time"],
+        "other": ["Used browser ", 0, " times"]
+      }
     ]
   ],
   "71a64108f5b9a151": [
     [
       "count",
       "plural",
-      { "one": ["Searched the web ", 0, " time"], "other": ["Searched the web ", 0, " times"] }
+      {
+        "one": ["Searched the web ", 0, " time"],
+        "other": ["Searched the web ", 0, " times"]
+      }
     ]
   ],
   "87c10abe82b4aaef": "Searched files",
@@ -3267,17 +3610,30 @@
     [
       "count",
       "plural",
-      { "one": ["Searched code ", 0, " time"], "other": ["Searched code ", 0, " times"] }
+      {
+        "one": ["Searched code ", 0, " time"],
+        "other": ["Searched code ", 0, " times"]
+      }
     ]
   ],
   "12eb47c8a3086802": [
-    ["count", "plural", { "one": ["Used ", 0, " tool"], "other": ["Used ", 0, " tools"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Used ", 0, " tool"],
+        "other": ["Used ", 0, " tools"]
+      }
+    ]
   ],
   "37bbd2134091a996": [
     [
       "count",
       "plural",
-      { "one": ["Received ", 0, " update"], "other": ["Received ", 0, " updates"] }
+      {
+        "one": ["Received ", 0, " update"],
+        "other": ["Received ", 0, " updates"]
+      }
     ]
   ],
   "55be5bf2ac6ed38e": [["first"], " and ", ["second"]],
@@ -3288,7 +3644,10 @@
     [
       "count",
       "plural",
-      { "=1": ["Used ", ["names"], " integration"], "other": ["Used ", ["names"], " integrations"] }
+      {
+        "=1": ["Used ", ["names"], " integration"],
+        "other": ["Used ", ["names"], " integrations"]
+      }
     ]
   ],
   "46b0d70b1b7b9425": ["Used ", ["names"]],
@@ -3296,7 +3655,10 @@
     [
       "count",
       "plural",
-      { "one": ["Performed ", 0, " other action"], "other": ["Performed ", 0, " other actions"] }
+      {
+        "one": ["Performed ", 0, " other action"],
+        "other": ["Performed ", 0, " other actions"]
+      }
     ]
   ],
   "5ea0dddc41fe7f38": [
@@ -4853,6 +5215,20 @@
       }
     ]
   ],
+  "f54e05150600e1b3": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Searched Supaterm tools",
+        "declined": "Declined to search Supaterm tools",
+        "failed": "Failed to search Supaterm tools",
+        "inProgress": "Searching Supaterm tools",
+        "other": "Searching Supaterm tools",
+        "stopped": "Stopped searching Supaterm tools"
+      }
+    ]
+  ],
   "eaf3beb8101eccd9": "None selected",
   "49b406b255637447": "Preview limited to files under 50 MB.",
   "ad271893f311ae30": "This archive contains more than 2,048 entries.",
@@ -5140,7 +5516,10 @@
     [
       "count",
       "plural",
-      { "one": [["count"], " reset credit banked"], "other": [["count"], " reset credits banked"] }
+      {
+        "one": [["count"], " reset credit banked"],
+        "other": [["count"], " reset credits banked"]
+      }
     ]
   ],
   "c654435483563cc5": "Use reset",
@@ -5239,16 +5618,43 @@
   "d42a2b9261acefcf": "View instructions",
   "1fe759fef6c8ae18": [
     "Could not open ",
-    ["term", "select", { "cr": "change request", "mr": "merge request", "other": "pull request" }]
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ]
   ],
   "c9a2870e17c42878": "Try again when connected.",
   "98addeb0484faed6": [
     "Open ",
-    ["term", "select", { "cr": "change request", "mr": "merge request", "other": "pull request" }]
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ]
   ],
   "a6376c1c3cd384eb": "Open attachment",
   "67f96a9db7400aa3": "Remove from draft",
-  "0cd0953bc96d96f1": ["Lines ", { "i": 1, "v": "v" }, "–", { "i": 2, "v": "v" }],
+  "0cd0953bc96d96f1": [
+    "Lines ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "–",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
   "ec9cf2df4d5f01da": "Context unavailable. The reference was copied without its payload. Copy it again from the original message or remove it.",
   "e5033e74847fcc0b": "This context type is not supported by this version of the app. Its payload will be preserved when sent.",
   "a3ecf9b201227aaa": "Could not paste context",
@@ -5358,7 +5764,14 @@
   "26192bf14d0bf04d": ["Set up ", ["provider"], " on web or desktop, or choose another model."],
   "76dd7a460d949bda": "The server did not return a PDF. Check the connection and try again.",
   "aba2fe3ecdb4e1ed": [
-    ["count", "plural", { "one": [["count"], " attachment"], "other": [["count"], " attachments"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " attachment"],
+        "other": [["count"], " attachments"]
+      }
+    ]
   ],
   "946012c2d263ccd3": "Thinking",
   "e9425ec49c42b470": "Thought",
@@ -5368,7 +5781,10 @@
     [
       "count",
       "plural",
-      { "one": ["Changed ", ["count"], " file"], "other": ["Changed ", ["count"], " files"] }
+      {
+        "one": ["Changed ", ["count"], " file"],
+        "other": ["Changed ", ["count"], " files"]
+      }
     ]
   ],
   "2f7cc468e7ae06d8": ["Changed ", ["fileName"]],
@@ -5394,7 +5810,10 @@
     [
       "count",
       "plural",
-      { "one": [["count"], " changed file"], "other": [["count"], " changed files"] }
+      {
+        "one": [["count"], " changed file"],
+        "other": [["count"], " changed files"]
+      }
     ]
   ],
   "1b8bff3c6b607a41": [["completed"], "/", ["total"], " completed"],
@@ -5916,14 +6335,20 @@
     [
       "count",
       "plural",
-      { "one": [["count"], " active agent"], "other": [["count"], " active agents"] }
+      {
+        "one": [["count"], " active agent"],
+        "other": [["count"], " active agents"]
+      }
     ]
   ],
   "6d57d44e56da252c": [
     [
       "count",
       "plural",
-      { "one": [["count"], " needs attention"], "other": [["count"], " need attention"] }
+      {
+        "one": [["count"], " needs attention"],
+        "other": [["count"], " need attention"]
+      }
     ]
   ],
   "1d8d992f311ad550": "Agent activity",
@@ -5959,7 +6384,10 @@
     [
       "count",
       "plural",
-      { "one": [["count"], " more in ", ["app"]], "other": [["count"], " more in ", ["app"]] }
+      {
+        "one": [["count"], " more in ", ["app"]],
+        "other": [["count"], " more in ", ["app"]]
+      }
     ]
   ],
   "3625dcd6c3fe7c45": "No limits available",
@@ -5967,7 +6395,10 @@
     [
       "count",
       "plural",
-      { "one": [["count"], " account · pooled"], "other": [["count"], " accounts · pooled"] }
+      {
+        "one": [["count"], " account · pooled"],
+        "other": [["count"], " accounts · pooled"]
+      }
     ]
   ],
   "4254e3d054697333": ["Next reset ", ["time"]],
@@ -6140,14 +6571,30 @@
   "701803815df46b6e": "Opens the browser tab full screen",
   "bdfd50409fc94532": "Close floating preview",
   "1862a9ce101c12ef": [
-    ["count", "plural", { "=1": "View browser", "other": ["View ", ["count"], " browser tabs"] }]
+    [
+      "count",
+      "plural",
+      {
+        "=1": "View browser",
+        "other": ["View ", ["count"], " browser tabs"]
+      }
+    ]
   ],
   "50a3f1ad686cf15d": "Watch and control browser tabs open in this thread",
   "d600a23042aca16a": {
     "t": "Select",
     "i": 1,
     "d": {
-      "b": { "singular": "One tab open", "other": [{ "i": 2, "v": "v" }, " tabs open"] },
+      "b": {
+        "singular": "One tab open",
+        "other": [
+          {
+            "i": 2,
+            "v": "v"
+          },
+          " tabs open"
+        ]
+      },
       "t": "s"
     }
   },
@@ -6239,7 +6686,10 @@
     [
       "linked",
       "plural",
-      { "one": ["Linked ", 0, " machine."], "other": ["Linked ", 0, " machines."] }
+      {
+        "one": ["Linked ", 0, " machine."],
+        "other": ["Linked ", 0, " machines."]
+      }
     ]
   ],
   "63f700e941af192e": [
@@ -6250,7 +6700,14 @@
     ". The ones that failed stay selected, so you can try them again."
   ],
   "d0b7b6ce548dcd16": [
-    ["count", "plural", { "one": ["Link ", 0, " machine"], "other": ["Link ", 0, " machines"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Link ", 0, " machine"],
+        "other": ["Link ", 0, " machines"]
+      }
+    ]
   ],
   "b550d04490078bda": "Agents here can then launch, message and wait on threads on each machine you pick. Each appears under Authorized clients in that machine's Sharing & access, where it can be revoked.",
   "c2553b323479499a": "This app knows no other machines. Add them under Environments first.",
@@ -6280,7 +6737,15 @@
   ],
   "c22a5d130df5596a": "Forget",
   "4c6b2d924da2c94d": "No environments connected yet.",
-  "28494052dfb4647a": ["Tap ", { "t": "Text", "i": 1, "c": "+" }, " to add one."],
+  "28494052dfb4647a": [
+    "Tap ",
+    {
+      "t": "Text",
+      "i": 1,
+      "c": "+"
+    },
+    " to add one."
+  ],
   "b745d481a18e6108": "Off",
   "c0c0088eed04bdaa": "Keep source control requests on this environment.",
   "66767f7dc1521327": "Read PRs",
@@ -6331,14 +6796,30 @@
   "d38572763ff761a9": "Device viewer stopped unexpectedly.",
   "862a63c44633e278": "Connecting to device...",
   "3d82cd0e788330e4": [
-    ["count", "plural", { "=1": "View device", "other": ["View ", ["count"], " devices"] }]
+    [
+      "count",
+      "plural",
+      {
+        "=1": "View device",
+        "other": ["View ", ["count"], " devices"]
+      }
+    ]
   ],
   "67f0f24add51966c": "Watch and control devices open in this thread",
   "de3efe0728808a78": {
     "t": "Select",
     "i": 1,
     "d": {
-      "b": { "singular": "One device open", "other": [{ "i": 2, "v": "v" }, " devices open"] },
+      "b": {
+        "singular": "One device open",
+        "other": [
+          {
+            "i": 2,
+            "v": "v"
+          },
+          " devices open"
+        ]
+      },
       "t": "s"
     }
   },
@@ -6467,7 +6948,10 @@
     [
       "count",
       "plural",
-      { "one": ["Filter ", ["count"], " file"], "other": ["Filter ", ["count"], " files"] }
+      {
+        "one": ["Filter ", ["count"], " file"],
+        "other": ["Filter ", ["count"], " files"]
+      }
     ]
   ],
   "66f913e97eedb754": "Clear filter",
@@ -6479,7 +6963,10 @@
     [
       "count",
       "plural",
-      { "one": [["count"], " file · ", ["size"]], "other": [["count"], " files · ", ["size"]] }
+      {
+        "one": [["count"], " file · ", ["size"]],
+        "other": [["count"], " files · ", ["size"]]
+      }
     ]
   ],
   "da7046455e7d4ecb": "Opening ZIP...",
@@ -6491,8 +6978,22 @@
   "e484739922d1e141": ["Previews stop at ", ["size"], ". Save the file to open it in another app."],
   "1bc76534865951ed": "Open it in the file viewer, save it, or add it to chat.",
   "98bea7379e80dfb1": [
-    { "i": 1, "v": "v" },
-    { "t": "Text", "i": 2, "c": [" ", "of ", { "i": 3, "v": "v" }] }
+    {
+      "i": 1,
+      "v": "v"
+    },
+    {
+      "t": "Text",
+      "i": 2,
+      "c": [
+        " ",
+        "of ",
+        {
+          "i": 3,
+          "v": "v"
+        }
+      ]
+    }
   ],
   "e37a0d0f47315ac9": [
     [
@@ -6560,7 +7061,14 @@
   "79c1175191d93fb9": "Work waits for a free CPU most of the time, so agents and builds run slowly.",
   "a6932d527b6e3772": "Work waits on disk reads and writes most of the time, so agents run slowly.",
   "3bcac46e6636e88c": [
-    ["count", "plural", { "one": [["count"], " core"], "other": [["count"], " cores"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " core"],
+        "other": [["count"], " cores"]
+      }
+    ]
   ],
   "b83a9ffc0a675075": "Marked as Done",
   "0644229de0bdfe32": "Snoozed",
@@ -6579,14 +7087,20 @@
     [
       "count",
       "plural",
-      { "one": ["Snoozed ", ["count"], " thread"], "other": ["Snoozed ", ["count"], " threads"] }
+      {
+        "one": ["Snoozed ", ["count"], " thread"],
+        "other": ["Snoozed ", ["count"], " threads"]
+      }
     ]
   ],
   "30592e2c1fb19357": [
     [
       "count",
       "plural",
-      { "one": ["Unpinned ", ["count"], " thread"], "other": ["Unpinned ", ["count"], " threads"] }
+      {
+        "one": ["Unpinned ", ["count"], " thread"],
+        "other": ["Unpinned ", ["count"], " threads"]
+      }
     ]
   ],
   "c9d86f68f5e2e61f": "Undo",
@@ -6782,7 +7296,10 @@
     [
       "count",
       "plural",
-      { "one": ["Delete ", ["count"], " thread?"], "other": ["Delete ", ["count"], " threads?"] }
+      {
+        "one": ["Delete ", ["count"], " thread?"],
+        "other": ["Delete ", ["count"], " threads?"]
+      }
     ]
   ],
   "46d17a7af9b7dd41": [
@@ -6881,7 +7398,14 @@
   "1f98096d0fadb260": ["by ", ["author"]],
   "fcaa80e9ecc2d988": "unknown author",
   "0d98ad687ea383e8": [
-    ["count", "plural", { "one": [["count"], " comment"], "other": [["count"], " comments"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " comment"],
+        "other": [["count"], " comments"]
+      }
+    ]
   ],
   "49e9fd60a80f16b4": ["Issue state, ", ["state"]],
   "10970e64555d9978": "Issue state",
@@ -6917,8 +7441,26 @@
   ],
   "3a02a2fef4bc8115": "Activity",
   "ba3fa151a0d1cbad": "Load older comments",
-  "dd9fcfe87ea82d44": ["Closed", " ", { "i": 1, "v": "v" }, " ", "ago"],
-  "a2660cb34c30e67d": ["Opened", " ", { "i": 1, "v": "v" }, " ", "ago"],
+  "dd9fcfe87ea82d44": [
+    "Closed",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ",
+    "ago"
+  ],
+  "a2660cb34c30e67d": [
+    "Opened",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ",
+    "ago"
+  ],
   "115e0df4e8da2704": "Assignees",
   "7dd58ad67a6de5ba": "none",
   "325276a3fe4e9d12": "Linked pull requests",
@@ -7097,7 +7639,14 @@
     ]
   ],
   "3ce1cc488235b668": [
-    ["count", "plural", { "one": [["count"], " hidden"], "other": [["count"], " hidden"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " hidden"],
+        "other": [["count"], " hidden"]
+      }
+    ]
   ],
   "b8a8a3eef202d4c7": "Oldest",
   "3446540566683f55": "Mention a user",
@@ -7115,11 +7664,27 @@
   "42b633fa314d2bfd": "Continue thread",
   "d475e4e108c9d838": [
     "Work on ",
-    ["term", "select", { "cr": "change request", "mr": "MR", "other": "PR" }]
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "MR",
+        "other": "PR"
+      }
+    ]
   ],
   "3b536c36933ef841": ["Submit review · ", ["count"]],
   "846ad05aa40f57bc": [
-    ["term", "select", { "cr": "change request", "mr": "MR", "other": "PR" }],
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "MR",
+        "other": "PR"
+      }
+    ],
     " agent actions"
   ],
   "d771ac9f7be68c82": "AI helpers",
@@ -7146,14 +7711,20 @@
     [
       "count",
       "plural",
-      { "one": [["count"], " test hidden"], "other": [["count"], " tests hidden"] }
+      {
+        "one": [["count"], " test hidden"],
+        "other": [["count"], " tests hidden"]
+      }
     ]
   ],
   "8b2ce8900d073683": [
     [
       "count",
       "plural",
-      { "one": [["count"], " viewed hidden"], "other": [["count"], " viewed hidden"] }
+      {
+        "one": [["count"], " viewed hidden"],
+        "other": [["count"], " viewed hidden"]
+      }
     ]
   ],
   "97a2c67c2d848980": "Reload changes",
@@ -7166,7 +7737,15 @@
   "d880dd7789e809a9": "Diff unavailable",
   "011c9d839deef1b2": [
     "Open this ",
-    ["term", "select", { "cr": "change request", "mr": "merge request", "other": "pull request" }],
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ],
     " on its provider to view the changes."
   ],
   "14ef7f4326f2df8f": "Retry loading remaining files",
@@ -7192,17 +7771,41 @@
   "50951bedd6826c3c": "You can't edit this comment.",
   "80f92def206defa8": [
     "You can't edit this ",
-    ["term", "select", { "cr": "change request", "mr": "merge request", "other": "pull request" }],
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ],
     "."
   ],
   "c77dcd5536c20ccc": "The provider refused the change.",
   "5c9d185d1bf7a872": "Edit comment",
   "65532f45ab2a7a6f": [
-    ["term", "select", { "cr": "Change request", "mr": "Merge request", "other": "Pull request" }],
+    [
+      "term",
+      "select",
+      {
+        "cr": "Change request",
+        "mr": "Merge request",
+        "other": "Pull request"
+      }
+    ],
     " title"
   ],
   "cc01216ec16e1229": [
-    ["term", "select", { "cr": "Change request", "mr": "Merge request", "other": "Pull request" }],
+    [
+      "term",
+      "select",
+      {
+        "cr": "Change request",
+        "mr": "Merge request",
+        "other": "Pull request"
+      }
+    ],
     " description"
   ],
   "4b2a03ff6edb3323": "Comment",
@@ -7214,13 +7817,19 @@
     [
       "additions",
       "plural",
-      { "one": [["additions"], " addition"], "other": [["additions"], " additions"] }
+      {
+        "one": [["additions"], " addition"],
+        "other": [["additions"], " additions"]
+      }
     ],
     ", ",
     [
       "deletions",
       "plural",
-      { "one": [["deletions"], " deletion"], "other": [["deletions"], " deletions"] }
+      {
+        "one": [["deletions"], " deletion"],
+        "other": [["deletions"], " deletions"]
+      }
     ],
     ", viewed"
   ],
@@ -7231,13 +7840,19 @@
     [
       "additions",
       "plural",
-      { "one": [["additions"], " addition"], "other": [["additions"], " additions"] }
+      {
+        "one": [["additions"], " addition"],
+        "other": [["additions"], " additions"]
+      }
     ],
     ", ",
     [
       "deletions",
       "plural",
-      { "one": [["deletions"], " deletion"], "other": [["deletions"], " deletions"] }
+      {
+        "one": [["deletions"], " deletion"],
+        "other": [["deletions"], " deletions"]
+      }
     ]
   ],
   "c06689520944338f": "Review files",
@@ -7257,28 +7872,50 @@
     [
       "count",
       "plural",
-      { "one": [["count"], " visible file"], "other": [["count"], " visible files"] }
+      {
+        "one": [["count"], " visible file"],
+        "other": [["count"], " visible files"]
+      }
     ]
   ],
   "1fa5848811dcc79d": [
     [
       "count",
       "plural",
-      { "one": [["count"], " viewed file hidden"], "other": [["count"], " viewed files hidden"] }
+      {
+        "one": [["count"], " viewed file hidden"],
+        "other": [["count"], " viewed files hidden"]
+      }
     ]
   ],
   "a23040dd4c83ab42": [
-    ["count", "plural", { "one": [["count"], " viewed"], "other": [["count"], " viewed"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " viewed"],
+        "other": [["count"], " viewed"]
+      }
+    ]
   ],
   "3305c46717f8dac4": [
     [
       "count",
       "plural",
-      { "one": [["count"], " test file hidden"], "other": [["count"], " test files hidden"] }
+      {
+        "one": [["count"], " test file hidden"],
+        "other": [["count"], " test files hidden"]
+      }
     ]
   ],
   "31de93afb846448c": "Test files included",
-  "00326f5c7cd888bf": ["Renamed from ", { "i": 1, "v": "v" }],
+  "00326f5c7cd888bf": [
+    "Renamed from ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "bfa2f673593efc5c": "No text changes available.",
   "e2fb20ffcf133b45": "Changed files",
   "301b6a247f93d3b3": "Search authors",
@@ -7319,7 +7956,15 @@
   "157fff4c984665e4": "Checks failing",
   "0ebc3a7fd7185e43": "Checks pending",
   "26323b7aa6213dd0": [
-    ["term", "select", { "cr": "Change request", "mr": "Merge request", "other": "Pull request" }],
+    [
+      "term",
+      "select",
+      {
+        "cr": "Change request",
+        "mr": "Merge request",
+        "other": "Pull request"
+      }
+    ],
     " ",
     ["number"]
   ],
@@ -7386,7 +8031,15 @@
   "817b8840be530998": "Disable auto-merge",
   "1979bbf40d54e473": [
     "The ",
-    ["term", "select", { "cr": "change request", "mr": "merge request", "other": "pull request" }],
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ],
     " changed. Refresh before merging."
   ],
   "ae986f9761174092": "Couldn't complete the merge action",
@@ -7402,7 +8055,15 @@
   ],
   "4d9d14fdf6313400": [
     "Merge ",
-    ["term", "select", { "cr": "change request", "mr": "merge request", "other": "pull request" }],
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ],
     "?"
   ],
   "bea462493b01cdc4": "Enable auto-merge?",
@@ -7467,7 +8128,15 @@
   ],
   "b351998a51606c47": [
     "Stop the provider from automatically merging this ",
-    ["term", "select", { "cr": "change request", "mr": "merge request", "other": "pull request" }],
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ],
     "."
   ],
   "7737084b366844d3": [
@@ -7504,7 +8173,15 @@
   "7e836a88206ce352": "Branch",
   "be656bbfc4ac900d": [
     "Couldn't load this ",
-    ["term", "select", { "cr": "change request", "mr": "merge request", "other": "pull request" }]
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ]
   ],
   "4349281c5fbbf97e": "Couldn't save the reaction",
   "d87189f4efe88d9a": "Try again in a moment.",
@@ -7536,7 +8213,15 @@
   "80859620effebb80": "Tap to edit",
   "8548f1e331cf7d33": [
     "You can no longer submit line comments on this ",
-    ["term", "select", { "cr": "change request", "mr": "merge request", "other": "pull request" }],
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ],
     ". Your drafts are kept here."
   ],
   "ea4c5dfc0f3a3e2a": "The branch changed since you wrote a comment. Choose its current line before submitting.",
@@ -7555,7 +8240,15 @@
   "05753ca3b1acbbab": "Close request review",
   "6a3d338a50a81918": [
     "Requesting reviews requires write access and an open ",
-    ["term", "select", { "cr": "change request", "mr": "merge request", "other": "pull request" }],
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ],
     "."
   ],
   "c9fe2820f84e609f": ["Remove review request from ", ["login"], " team"],
@@ -7569,7 +8262,15 @@
   "b21176a27c782f61": "Search people and teams with access to this repository.",
   "8dd3f8630dfd203c": [
     "Couldn't load this ",
-    ["term", "select", { "cr": "change request", "mr": "merge request", "other": "pull request" }],
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ],
     "."
   ],
   "918b4496d1ae7122": "Reviewer ID",
@@ -7589,7 +8290,15 @@
     "? Local branches and worktrees are not changed."
   ],
   "5cd79b8d0ea64179": [
-    ["term", "select", { "cr": "Change request", "mr": "Merge request", "other": "Pull request" }],
+    [
+      "term",
+      "select",
+      {
+        "cr": "Change request",
+        "mr": "Merge request",
+        "other": "Pull request"
+      }
+    ],
     " actions"
   ],
   "9cafaac53d033b63": "Allow edits from maintainers",
@@ -7599,7 +8308,16 @@
   "d87f14c8d9a1e099": "Overview",
   "1fbb9b3b758e0d32": "Guide",
   "129a5cce3c991555": "No activity matches these filters.",
-  "eee7d2e73ea2c1eb": ["Updated", " ", { "i": 1, "v": "v" }, " ", "ago"],
+  "eee7d2e73ea2c1eb": [
+    "Updated",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ",
+    "ago"
+  ],
   "33bc2aeaf6694cf8": "Stack",
   "2d73953823ca7484": [["position"], " of ", ["total"]],
   "b53051b56dba06cd": ["Stack, ", ["position"], " of ", ["total"]],
@@ -7607,21 +8325,48 @@
   "2966a0d97a92dcbe": "Current",
   "10dd46df0a211c98": [
     "Base: ",
-    { "i": 1, "v": "v" },
+    {
+      "i": 1,
+      "v": "v"
+    },
     ". Open a layer to review it or merge the stack through that layer."
   ],
   "851c8209ec0023a3": [
-    ["term", "select", { "cr": "Change request", "mr": "Merge request", "other": "Pull request" }],
+    [
+      "term",
+      "select",
+      {
+        "cr": "Change request",
+        "mr": "Merge request",
+        "other": "Pull request"
+      }
+    ],
     " status, ",
     ["status"]
   ],
   "c1cd09e3403de64f": [
-    ["term", "select", { "cr": "Change request", "mr": "Merge request", "other": "Pull request" }],
+    [
+      "term",
+      "select",
+      {
+        "cr": "Change request",
+        "mr": "Merge request",
+        "other": "Pull request"
+      }
+    ],
     " status"
   ],
   "3fe3ed10f2e15d49": [
     "Open a new ",
-    ["term", "select", { "cr": "change request", "mr": "merge request", "other": "pull request" }],
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ],
     " that reverses these changes?"
   ],
   "e6b6d7c2d3ae4edf": ["Checks, ", ["summary"]],
@@ -7631,19 +8376,38 @@
     [
       "count",
       "plural",
-      { "one": [["count"], " waiting for approval"], "other": [["count"], " waiting for approval"] }
+      {
+        "one": [["count"], " waiting for approval"],
+        "other": [["count"], " waiting for approval"]
+      }
     ]
   ],
   "8b0e2886155800bd": [
     "Allow this ",
-    ["term", "select", { "cr": "change request", "mr": "merge request", "other": "pull request" }],
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ],
     "'s workflows to run? Review the workflow changes first."
   ],
   "45694dc925ebd69f": "Open checks on provider",
   "d1bc613329880d96": ["Branch, ", ["summary"]],
   "1b609c308e4c1f1d": [
     "Update with ",
-    ["method", "select", { "merge": "merge", "other": [["method"]], "rebase": "rebase" }]
+    [
+      "method",
+      "select",
+      {
+        "merge": "merge",
+        "other": [["method"]],
+        "rebase": "rebase"
+      }
+    ]
   ],
   "1181fa7e29e65192": "Unknown reviewer",
   "935cb589bd5676b6": "Approved before the latest commit",
@@ -7660,20 +8424,64 @@
   "2ea75752b27ee653": ["Open unresolved discussion in ", ["path"]],
   "61f42539358d6835": ["View commit ", ["sha"], ", ", ["headline"]],
   "928d3424675dfce4": [
-    { "t": "Text", "i": 1, "c": { "i": 2, "v": "v" } },
-    { "t": "Text", "i": 3, "c": " approved" }
+    {
+      "t": "Text",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    {
+      "t": "Text",
+      "i": 3,
+      "c": " approved"
+    }
   ],
   "e22ef57cbb035e7f": [
-    { "t": "Text", "i": 1, "c": { "i": 2, "v": "v" } },
-    { "t": "Text", "i": 3, "c": " requested changes" }
+    {
+      "t": "Text",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    {
+      "t": "Text",
+      "i": 3,
+      "c": " requested changes"
+    }
   ],
   "d8c589a7b99420a2": [
-    { "t": "Text", "i": 1, "c": { "i": 2, "v": "v" } },
-    { "t": "Text", "i": 3, "c": " commented" }
+    {
+      "t": "Text",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    {
+      "t": "Text",
+      "i": 3,
+      "c": " commented"
+    }
   ],
   "e8209ed8444d2a47": [
-    { "t": "Text", "i": 1, "c": { "i": 2, "v": "v" } },
-    { "t": "Text", "i": 3, "c": " started a discussion" }
+    {
+      "t": "Text",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    {
+      "t": "Text",
+      "i": 3,
+      "c": " started a discussion"
+    }
   ],
   "29f0824614831f53": "Overview",
   "62c3b9089374dccf": "More activity is available on the provider.",
@@ -7698,39 +8506,95 @@
   "f540512317e4ec1a": "Add the commits as they are. Needs the branch to contain the base.",
   "9819662b315e6504": [
     "Merge ",
-    ["term", "select", { "cr": "change request", "mr": "merge request", "other": "pull request" }]
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ]
   ],
   "46662d828180d1bc": "Mark ready for review",
   "5a5b5cef22274c05": "Convert to draft",
   "1b4dcafee2f07c18": [
     "Close ",
-    ["term", "select", { "cr": "change request", "mr": "merge request", "other": "pull request" }]
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ]
   ],
   "36077fe718aa5cf5": [
     "Reopen ",
-    ["term", "select", { "cr": "change request", "mr": "merge request", "other": "pull request" }]
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ]
   ],
   "1e849a5eb5bbdb8f": "Update branch",
   "b2e735d5d514823d": [
     "Create revert ",
-    ["term", "select", { "cr": "change request", "mr": "merge request", "other": "pull request" }]
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ]
   ],
   "24894c6827082fb9": "Delete branch",
   "9437e95c405d5f5b": [
     "This ",
-    ["term", "select", { "cr": "change request", "mr": "merge request", "other": "pull request" }],
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ],
     " has been merged."
   ],
   "030538df41d600c2": [
     "Reopen this ",
-    ["term", "select", { "cr": "change request", "mr": "merge request", "other": "pull request" }],
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ],
     " before merging."
   ],
   "f2ee07b8f2afa61f": "This environment connection is read-only.",
   "b96cead693434224": "This provider does not support merging here.",
   "1a8f0bc03dd8f2cc": [
     "Your account cannot merge this ",
-    ["term", "select", { "cr": "change request", "mr": "merge request", "other": "pull request" }],
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ],
     "."
   ],
   "7fc0162beda1b257": "Mark this draft ready for review before merging.",
@@ -7744,13 +8608,29 @@
   "353cf4b9aaab5043": "Ask a question",
   "fff08167428f5fd4": [
     "Explain this ",
-    ["term", "select", { "cr": "change request", "mr": "MR", "other": "PR" }]
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "MR",
+        "other": "PR"
+      }
+    ]
   ],
   "5bf0e73a149fca8c": "Address feedback",
   "ea920c951eb5d3d8": "Resolve conflicts",
   "219dc1b1762b8f07": [
     "Watch ",
-    ["term", "select", { "cr": "change request", "mr": "MR", "other": "PR" }]
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "MR",
+        "other": "PR"
+      }
+    ]
   ],
   "d640091c26cf252c": "Video",
   "a79c4de5be78c27b": ["Old line ", ["line"]],
@@ -7768,7 +8648,15 @@
   "293787b26fcef422": "Pending review · Tap to edit",
   "89225c450ff7f5a6": [
     "Some file contents are unavailable. Open the ",
-    ["term", "select", { "cr": "change request", "mr": "merge request", "other": "pull request" }],
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ],
     " on its provider to see the full changes."
   ],
   "7e7a4e7ffc8d6526": "Diff too large to display. Tap to load it.",
@@ -7787,13 +8675,19 @@
     [
       "additions",
       "plural",
-      { "one": [["additions"], " addition"], "other": [["additions"], " additions"] }
+      {
+        "one": [["additions"], " addition"],
+        "other": [["additions"], " additions"]
+      }
     ],
     ", ",
     [
       "deletions",
       "plural",
-      { "one": [["deletions"], " deletion"], "other": [["deletions"], " deletions"] }
+      {
+        "one": [["deletions"], " deletion"],
+        "other": [["deletions"], " deletions"]
+      }
     ]
   ],
   "a9db3324e786f4a0": "Open",
@@ -7831,12 +8725,28 @@
   "34bb3200495d37ad": "Filter pull requests",
   "936d9a0e60f04dcf": [
     "This ",
-    ["term", "select", { "cr": "change request", "mr": "merge request", "other": "pull request" }],
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ],
     " is no longer in the stack. Refresh it."
   ],
   "83152226298ed84d": [
     "There are no open layers to merge through this ",
-    ["term", "select", { "cr": "change request", "mr": "merge request", "other": "pull request" }],
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ],
     "."
   ],
   "e6c2068dcc559b96": "Reopen the closed layers before merging this stack.",
@@ -7866,7 +8776,10 @@
     [
       "count",
       "plural",
-      { "one": [["count"], " check failing"], "other": [["count"], " checks failing"] }
+      {
+        "one": [["count"], " check failing"],
+        "other": [["count"], " checks failing"]
+      }
     ]
   ],
   "574f50e3062ab501": "Checks need attention",
@@ -7874,32 +8787,77 @@
     [
       "count",
       "plural",
-      { "one": [["count"], " awaiting action"], "other": [["count"], " awaiting action"] }
+      {
+        "one": [["count"], " awaiting action"],
+        "other": [["count"], " awaiting action"]
+      }
     ]
   ],
   "8802e6b9ae8df7b9": [
-    ["count", "plural", { "one": [["count"], " pending"], "other": [["count"], " pending"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " pending"],
+        "other": [["count"], " pending"]
+      }
+    ]
   ],
   "653692a820450798": [["passed"], " of ", ["total"], " passed"],
   "6ec90227c1607200": "All checks passed",
   "31d72dc8c4834ab1": [
-    ["count", "plural", { "one": [["count"], " completed"], "other": [["count"], " completed"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " completed"],
+        "other": [["count"], " completed"]
+      }
+    ]
   ],
   "2e27dde274c005b2": "No checks reported",
   "473ee737e88958f1": [
-    ["count", "plural", { "one": [["count"], " reviewer"], "other": [["count"], " reviewers"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " reviewer"],
+        "other": [["count"], " reviewers"]
+      }
+    ]
   ],
   "592f0ea558125300": ["Approved by ", ["login"]],
   "02ecdb6724c5e839": [
-    ["count", "plural", { "one": [["count"], " approved"], "other": [["count"], " approved"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " approved"],
+        "other": [["count"], " approved"]
+      }
+    ]
   ],
   "0def1e03352c60d3": [
-    ["count", "plural", { "one": [["count"], " commented"], "other": [["count"], " commented"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " commented"],
+        "other": [["count"], " commented"]
+      }
+    ]
   ],
   "331f996f662b518c": "Awaiting review",
   "012ee99f555bf037": "Request a review",
   "f70dd18f2a580564": [
-    ["count", "plural", { "one": [["count"], " requested"], "other": [["count"], " requested"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " requested"],
+        "other": [["count"], " requested"]
+      }
+    ]
   ],
   "4bd5e84ea39b7c8b": "None assigned",
   "184c8e3ca6fa77ec": ["behind ", ["branch"]],
@@ -7907,14 +8865,25 @@
     [
       "count",
       "plural",
-      { "one": [["count"], " behind ", ["branch"]], "other": [["count"], " behind ", ["branch"]] }
+      {
+        "one": [["count"], " behind ", ["branch"]],
+        "other": [["count"], " behind ", ["branch"]]
+      }
     ]
   ],
   "da7dbb06eb0521bc": "Up to date",
   "ee1bae693dd07db6": "No conflicts",
   "06c05507ccb611cb": [
     "Couldn't update this ",
-    ["term", "select", { "cr": "change request", "mr": "merge request", "other": "pull request" }]
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ]
   ],
   "edd6820519bda7a3": ["Close this ", ["singular"], " without merging its changes?"],
   "779c52d2ea72c0ca": ["Done: ", ["title"]],
@@ -7933,7 +8902,10 @@
     [
       "count",
       "plural",
-      { "one": [["count"], " thread update"], "other": [["count"], " thread updates"] }
+      {
+        "one": [["count"], " thread update"],
+        "other": [["count"], " thread updates"]
+      }
     ]
   ],
   "492e983fffbd2d95": "Thread notifications",
@@ -7955,7 +8927,10 @@
     [
       "count",
       "plural",
-      { "one": [["count"], " lines selected"], "other": [["count"], " lines selected"] }
+      {
+        "one": [["count"], " lines selected"],
+        "other": [["count"], " lines selected"]
+      }
     ]
   ],
   "875071cd22e01c61": "Could not paste image",
@@ -7986,7 +8961,15 @@
   "3431477a42a1792e": "This diff is empty.",
   "ea27dee4af84c962": "Partial diff",
   "c3ceec490d628d41": "Review unavailable",
-  "e2688849f060f4c9": ["This turn's changes in ", { "i": 1, "v": "v" }, " ", "cannot be listed."],
+  "e2688849f060f4c9": [
+    "This turn's changes in ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ",
+    "cannot be listed."
+  ],
   "f9e124abc0696b12": "Native diff view unavailable. Showing the raw patch.",
   "eaddaf7b04ab7acf": "This diff is too large to show in full.",
   "1adacc19d5be9bbf": "Unsupported format. Diff contents are not available.",
@@ -8007,7 +8990,10 @@
     [
       "count",
       "plural",
-      { "one": [["count"], " file changed"], "other": [["count"], " files changed"] }
+      {
+        "one": [["count"], " file changed"],
+        "other": [["count"], " files changed"]
+      }
     ]
   ],
   "bd8ff8a574e0730c": "Base branch unavailable",
@@ -8025,7 +9011,14 @@
   "c935146ed628e321": "This preview exceeds the size limit. Changes shown are incomplete.",
   "2f88c222a37f8bb1": "Tap another line to select a range",
   "96d0a9d0e6ec43e4": [
-    ["count", "plural", { "one": [["count"], " line"], "other": [["count"], " lines"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " line"],
+        "other": [["count"], " lines"]
+      }
+    ]
   ],
   "1a81ba3d88b688b6": "Select range end",
   "c48d0a86cc82958b": "File preview exceeds the size limit. Counts include all changes.",
@@ -8083,7 +9076,10 @@
     [
       "count",
       "plural",
-      { "one": ["Show all ", ["count"], " models"], "other": ["Show all ", ["count"], " models"] }
+      {
+        "one": ["Show all ", ["count"], " models"],
+        "other": ["Show all ", ["count"], " models"]
+      }
     ]
   ],
   "d45c9b60b0f0ab3d": "Could not enable cloud dictation",
@@ -8263,7 +9259,13 @@
   "028bf979f151d2a6": ["Update ", ["provider"]],
   "765b349b61bb515d": "This environment is no longer saved on this device.",
   "7489306a36fff015": "Connect this environment to manage it.",
-  "8b48abfdcbafa969": ["Managed by ", { "i": 1, "v": "v" }],
+  "8b48abfdcbafa969": [
+    "Managed by ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "d3284a7eb4a66f1b": "Update this provider on the environment's machine.",
   "0dba4d3b48f689c8": "Queue",
   "956651298f452ba0": "Your message waits and runs after the current turn finishes.",
@@ -8279,7 +9281,10 @@
   "009cca2f3dd7fb4d": "Chat",
   "c44d11fba59128ae": [
     "Long-press the send button to use the other option for a single message. With a hardware keyboard, hold ",
-    { "i": 1, "v": "v" },
+    {
+      "i": 1,
+      "v": "v"
+    },
     " while sending."
   ],
   "50ae0e89d9005c59": [
@@ -8374,7 +9379,14 @@
   "006696ad3b4cd3fd": "Remove project",
   "ece74a6a5db59887": ["Failed to remove \"", ["project"], "\""],
   "6b790262919a7486": [
-    ["count", "plural", { "one": [["count"], " checkout"], "other": [["count"], " checkouts"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " checkout"],
+        "other": [["count"], " checkouts"]
+      }
+    ]
   ],
   "8ba15fd303692673": "Save project name",
   "5e8486b4fd70d886": "Organize",
@@ -8466,7 +9478,14 @@
   "229961ee1c32a532": "Limited permissions",
   "8f39cc482f66da12": "No accounts to connect",
   "91763d36f1754591": "Add a provider in web or desktop Settings → Providers.",
-  "4072ed310308636f": ["Enter code ", { "i": 1, "v": "v" }, " on the sign-in page."],
+  "4072ed310308636f": [
+    "Enter code ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " on the sign-in page."
+  ],
   "e7328c4b12b9be0e": "If the browser can’t open the final page, paste its full address below.",
   "776b57ff6b80a04d": "Search settings",
   "b35682794f0edef1": "Connections",
@@ -8562,7 +9581,13 @@
   "b751a2090c6d9411": "Runs before each scheduled run. The agent starts only if it exits 0.",
   "831c6136a8c83755": "Time uses the environment's time zone, which may differ from your phone's.",
   "adae883fd7189da7": "Loading tasks…",
-  "3c2bc9e956ca3e16": ["Last run failed: ", { "i": 1, "v": "v" }],
+  "3c2bc9e956ca3e16": [
+    "Last run failed: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "ad3fe30b154b130f": "Threads",
   "e6535d88f90039cc": "Inherit",
   "fcb18a83e2b5e855": "Use the repository's supaterm.json, or initialize recursively.",
@@ -8633,7 +9658,10 @@
   "3c65f5fcf5915911": "Mixed",
   "373a91e6afc23b7b": [
     "Some settings are managed by ",
-    { "i": 1, "v": "v" },
+    {
+      "i": 1,
+      "v": "v"
+    },
     " and cannot be changed here."
   ],
   "982f001ae8ae0e6c": "Add dynamic workflows to mobile",
@@ -8667,7 +9695,14 @@
   "855412abbed9880e": "No transcription models",
   "bdd86981622f76e5": "Try another name or language.",
   "53a5d4ef64195bf9": [["environment"], " has no models to list."],
-  "dc16fc958b82f0b8": ["This connection can’t change settings on ", { "i": 1, "v": "v" }, "."],
+  "dc16fc958b82f0b8": [
+    "This connection can’t change settings on ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
   "808b3a9d2407bcf3": "Wired",
   "d9c969ed5c516772": "Other wired",
   "dd198a3086d4d527": "Headsets and USB microphones not listed here",
@@ -8762,12 +9797,25 @@
   "267814be0b7b15ce": "No model installed · Choose one to download",
   "782933c101bfbfda": ["No model installed · Add one using ", ["product"], " on ", ["environment"]],
   "9a31254219130c6a": [
-    { "i": 1, "v": "v" },
+    {
+      "i": 1,
+      "v": "v"
+    },
     " ",
-    { "t": "Text", "i": 2, "c": { "i": 3, "v": "v" } },
+    {
+      "t": "Text",
+      "i": 2,
+      "c": {
+        "i": 3,
+        "v": "v"
+      }
+    },
     " ",
     "(",
-    { "i": 4, "v": "v" },
+    {
+      "i": 4,
+      "v": "v"
+    },
     "% error)"
   ],
   "1fb72ef67210fc7b": "Enter a name for this account.",
@@ -8781,20 +9829,37 @@
   "8ff45796457632f4": ["Thread ", ["id"]],
   "652b56316179c8ac": "Every week",
   "dfa48ee9d2d04b19": [
-    ["count", "plural", { "one": [["count"], " week"], "other": [["count"], " weeks"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " week"],
+        "other": [["count"], " weeks"]
+      }
+    ]
   ],
   "ea11cc4b2e5853c4": "Every hour",
   "21edb7ff285440e2": "Every minute",
   "4fbc8aa06f231e12": "Every second",
   "b08d76138a9ffcfe": [
-    ["count", "plural", { "one": [["count"], " second"], "other": [["count"], " seconds"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " second"],
+        "other": [["count"], " seconds"]
+      }
+    ]
   ],
   "a45ee8d7ba49d17f": "Every millisecond",
   "263da94148db8693": [
     [
       "count",
       "plural",
-      { "one": [["count"], " millisecond"], "other": [["count"], " milliseconds"] }
+      {
+        "one": [["count"], " millisecond"],
+        "other": [["count"], " milliseconds"]
+      }
     ]
   ],
   "d0711f8d3fc5ae83": ["Every ", ["duration"]],
@@ -9012,11 +10077,19 @@
     [
       "count",
       "plural",
-      { "other": ["Only the first ", ["count"], " shared images were attached."] }
+      {
+        "other": ["Only the first ", ["count"], " shared images were attached."]
+      }
     ]
   ],
   "0bcb2ff59a02b896": [
-    ["count", "plural", { "other": ["Only the first ", ["count"], " shared files were attached."] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["Only the first ", ["count"], " shared files were attached."]
+      }
+    ]
   ],
   "826b09a7a6670d64": "One shared file could not be read.",
   "349238065faa8a28": ["The size of '", ["name"], "' could not be determined."],
@@ -9088,7 +10161,13 @@
   "5c0eb4217bb673bd": "Using ChatGPT plan",
   "6df4c22a9ae17336": "Manage usage",
   "a78c8455ab1af621": "Failed to submit approval decision.",
-  "9230d94c079eb365": ["Approval from ", { "i": 1, "v": "v" }],
+  "9230d94c079eb365": [
+    "Approval from ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "43c5fbd02c6f330a": "Show less",
   "918cd5477d0c0e9b": "Show full message",
   "56ef974c72b05473": "Take Photo",
@@ -9132,7 +10211,13 @@
   "bfb9a8421ee70d25": ["Choose environment, ", ["label"], ", Connected"],
   "b2368118f0a108d8": ["Environment, ", ["label"], ", Offline"],
   "3ad6b7b92a31c247": ["Environment, ", ["label"], ", Connected"],
-  "df5fdc7a4d8c2be3": ["on ", { "i": 1, "v": "v" }],
+  "df5fdc7a4d8c2be3": [
+    "on ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "36dae310b3c1b364": "Available after the first message",
   "cd33167e7c49cac0": "This action needs a saved thread.",
   "bd011a70a5d3a000": "Could not pull",
@@ -9185,18 +10270,27 @@
   "03ce9bea5f88ddbd": "This app cannot confirm it is one of your machines. The pairing code you paste is sent there.",
   "890d9af4a3637219": [
     "This app has no address for ",
-    { "i": 1, "v": "v" },
+    {
+      "i": 1,
+      "v": "v"
+    },
     " that another machine can reach. Enter its https or Tailscale address."
   ],
   "191665acbbfd61d4": [
     "This environment is already linked to ",
-    { "i": 1, "v": "v" },
+    {
+      "i": 1,
+      "v": "v"
+    },
     ". The agent can use that link as it is. To change its access, forget it in Settings → Environments and link again."
   ],
   "e8235ebb43ad7228": "Create a link on a machine: Settings → Sharing & access → Authorized clients → Create link, then paste its code here.",
   "328711cef53afae8": [
     "Create a link on ",
-    { "i": 1, "v": "v" },
+    {
+      "i": 1,
+      "v": "v"
+    },
     ": Settings → Sharing & access → Authorized clients → Create link, then paste its code here."
   ],
   "f4df93b2da86737f": "An agent here never gets more there than its own mode here either. Threads it starts there cannot change that environment's own threads, projects or settings.",
@@ -9256,17 +10350,51 @@
   "da213f610a6cea88": "Send",
   "5ff767d17c6249dc": "Show app",
   "993cd6be4bbfd191": [["server"], " app"],
-  "e9c0acfbae2d8a4e": ["The ", { "i": 1, "v": "v" }, " app is open full screen"],
-  "dfc9e11501adf0a2": ["The ", { "i": 1, "v": "v" }, " app was closed"],
+  "e9c0acfbae2d8a4e": [
+    "The ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " app is open full screen"
+  ],
+  "dfc9e11501adf0a2": [
+    "The ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " app was closed"
+  ],
   "7989f0baf0758d24": [
     "The ",
-    { "i": 1, "v": "v" },
+    {
+      "i": 1,
+      "v": "v"
+    },
     " app needs a newer ",
-    { "i": 2, "v": "v" },
+    {
+      "i": 2,
+      "v": "v"
+    },
     " server on this environment. Update the server to use it."
   ],
-  "d71d9f0421ae5254": ["The ", { "i": 1, "v": "v" }, " app left its page and was stopped"],
-  "453dc3b2f0e25df0": ["Unable to load the ", { "i": 1, "v": "v" }, " app"],
+  "d71d9f0421ae5254": [
+    "The ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " app left its page and was stopped"
+  ],
+  "453dc3b2f0e25df0": [
+    "Unable to load the ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " app"
+  ],
   "247271111f0b1553": ["Sign in to ", ["server"]],
   "22061afc7cad5f74": "Address of the page your browser opened",
   "08ace06c89b1257e": "Finish sign-in",
@@ -9301,7 +10429,13 @@
   "e2735f656cbb57ce": "Loading branches…",
   "4e9df48fc457d476": "No matching branches",
   "cf7962a96a14d4ef": "No branches available",
-  "7428cee66ea1309a": ["Next reconnect at ", { "i": 1, "v": "v" }],
+  "7428cee66ea1309a": [
+    "Next reconnect at ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "bfa67bf6b0dd1bdf": "Switching branch...",
   "2bc2042ad0d9099f": "Attached thread unavailable",
   "e0739762afd0b0ff": [
@@ -9339,7 +10473,10 @@
   "94b99087ba8d4d56": "Each repository starts from its own default branch",
   "f684dce99bd1181e": [
     "Your draft is saved on this device. ",
-    { "i": 1, "v": "v" },
+    {
+      "i": 1,
+      "v": "v"
+    },
     " has no model available. Install or sign in to a provider there to choose one."
   ],
   "3a3930717d8d73b4": "Your draft is saved on this device. Connect to an environment to choose its first model.",
@@ -9348,10 +10485,22 @@
   "993aae06fd910ae5": "Choose a project for the image you shared",
   "220234895929e582": "Choose a project for the file you shared",
   "2be7f1602b4bb46c": [
-    ["count", "plural", { "other": ["Choose a project for the ", ["count"], " images you shared"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["Choose a project for the ", ["count"], " images you shared"]
+      }
+    ]
   ],
   "02fa63f2f6e7a6ab": [
-    ["count", "plural", { "other": ["Choose a project for the ", ["count"], " files you shared"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["Choose a project for the ", ["count"], " files you shared"]
+      }
+    ]
   ],
   "1543e498e4ea156e": "Start a task",
   "c8167d85aa7c6334": "Could not change project",
@@ -9360,7 +10509,15 @@
   "b9a1a613925b45ad": "Start a task without a project",
   "331454758e2521c6": "Add new project",
   "63c57b7d07576ea9": "Start without a project",
-  "57068f635a61dfa4": [["count", "plural", { "other": [["count"], " workspaces"] }]],
+  "57068f635a61dfa4": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " workspaces"]
+      }
+    ]
+  ],
   "7299e21472c048ce": "No matching projects",
   "d99c1065f27bc4be": "Try a different project name or workspace path.",
   "47e42d183b693f86": "Allow once",
@@ -9394,7 +10551,14 @@
     ]
   ],
   "a42873ec14e92426": [
-    ["count", "plural", { "one": [["count"], " question"], "other": [["count"], " questions"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " question"],
+        "other": [["count"], " questions"]
+      }
+    ]
   ],
   "3e6dabf84db3ba18": "Submit answers",
   "2e34de0062311a6e": "Submit answer",
@@ -9424,7 +10588,13 @@
   "870b48c4ace8376f": ["Cancelled cloning ", ["name"]],
   "0d56a11efaf66ce6": ["Failed to clone ", ["name"]],
   "088489ac757c123b": "Confirm removal",
-  "24072b0c95f5549b": ["Cloning ", { "i": 1, "v": "v" }],
+  "24072b0c95f5549b": [
+    "Cloning ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "6000c9d9d237a5f1": "Enter a workspace path",
   "0cd7bc65f49511c7": "Plan saved to workspace",
   "63dd1b5421a581ed": "Could not save plan",
@@ -9460,7 +10630,13 @@
   "008b43fbe2d2055d": "Promote",
   "c9d21f23999f77ab": "Makes this a full thread that shows in lists and can be forked.",
   "a45eb2b93ef43033": "Could not promote the side chat",
-  "b67cb7aec4254478": ["Side chat of ", { "i": 1, "v": "v" }],
+  "b67cb7aec4254478": [
+    "Side chat of ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "d031ef46332c4088": "Side chat of its main thread",
   "b617f56fd6f24c99": [
     "Ask about “",
@@ -9471,7 +10647,14 @@
   "d7dcf0b25c358a36": "Side chat message",
   "41eefa9664feb838": "Ask a side question",
   "7a101aceb8045610": [
-    ["count", "plural", { "one": [["count"], " running"], "other": [["count"], " running"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " running"],
+        "other": [["count"], " running"]
+      }
+    ]
   ],
   "721cb639ea5ceb9c": "Provider-managed agent. Its work appears in the transcript.",
   "c7994fc1a287a51f": ["Runs on ", ["label"], ". Connect to it to open its thread."],
@@ -9487,11 +10670,7 @@
   "72600840c33b912c": ["Show more (", ["count"], " Done hidden)"],
   "05e9d1a32c0c6477": "Drag to reorder, pin, or mark as Done. Changes save when you drop.",
   "c0ba1ec68e4e3faf": "Command",
-  "56a4f42d7088ad75": "Monitor",
-  "51501c6c2d5a471e": "Background task",
   "a3a757da09429992": "Background work",
-  "f5180693829ae420": ["Hide output of ", ["label"]],
-  "2a43c48cf359191c": ["Show output of ", ["label"]],
   "38369af24a10ca6c": "No output yet.",
   "c3ae82e703d6e80b": "Nothing running in the background.",
   "ea582287833b8fde": "Queue",
@@ -9627,7 +10806,11 @@
     [
       "term",
       "select",
-      { "cr": "No open change request", "mr": "No open MR", "other": "No open PR" }
+      {
+        "cr": "No open change request",
+        "mr": "No open MR",
+        "other": "No open PR"
+      }
     ]
   ],
   "e312df138d5ee316": [
@@ -9729,7 +10912,14 @@
   "fc5b2a4b55f5fcc0": ["Delete (", ["count"], ")"],
   "52bae2226f9ab016": "Delete",
   "8738fbeb3a1cf5db": [
-    ["count", "plural", { "one": [["count"], " selected"], "other": [["count"], " selected"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " selected"],
+        "other": [["count"], " selected"]
+      }
+    ]
   ],
   "80573729671bc914": "Cancel selection",
   "6f083128b9828423": "Deselect all",
@@ -9755,7 +10945,11 @@
     [
       "term",
       "select",
-      { "cr": "Link change request", "mr": "Link merge request", "other": "Link pull request" }
+      {
+        "cr": "Link change request",
+        "mr": "Link merge request",
+        "other": "Link pull request"
+      }
     ]
   ],
   "660cc8dae49b790d": "Could not send queued message",
@@ -9818,7 +11012,14 @@
   "fefa1d0b02f85541": [
     ["provider"],
     ", ",
-    ["count", "plural", { "one": [["count"], " model"], "other": [["count"], " models"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " model"],
+        "other": [["count"], " models"]
+      }
+    ]
   ],
   "de533f3b7a625f7b": "Model unavailable",
   "a7a253c5faa4cd0d": "Set up this provider on web or desktop, or select another model.",
@@ -9938,7 +11139,15 @@
   "fa35e73ba929cbdd": "View browser",
   "3d99040e64e890ed": "Shows the full Pi status",
   "ae8b77333f48483d": "Opens queued messages to send now, edit, or remove",
-  "a796b45c2e893fdf": [["count", "plural", { "other": [["count"], " queued"] }]],
+  "a796b45c2e893fdf": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " queued"]
+      }
+    ]
+  ],
   "17b875b68b15c9d7": "Scroll to end",
   "8a4854e7c82b6069": "Shows the goal objective and usage",
   "54749e4dbf685fcb": "Reconnecting…",
@@ -9999,7 +11208,10 @@
     [
       "count",
       "plural",
-      { "one": [["count"], " active thread"], "other": [["count"], " active threads"] }
+      {
+        "one": [["count"], " active thread"],
+        "other": [["count"], " active threads"]
+      }
     ]
   ],
   "0b1eb5be7c387328": "Collapses the active threads.",
@@ -10009,7 +11221,10 @@
     [
       "count",
       "plural",
-      { "one": [["count"], " pinned thread"], "other": [["count"], " pinned threads"] }
+      {
+        "one": [["count"], " pinned thread"],
+        "other": [["count"], " pinned threads"]
+      }
     ]
   ],
   "fba35dcd2aeebbfe": "Collapses the pinned threads.",
@@ -10019,7 +11234,10 @@
     [
       "count",
       "plural",
-      { "one": [["count"], " working thread"], "other": [["count"], " working threads"] }
+      {
+        "one": [["count"], " working thread"],
+        "other": [["count"], " working threads"]
+      }
     ]
   ],
   "ef26178bd63b5b75": "Collapses the working threads.",
@@ -10029,7 +11247,10 @@
     [
       "count",
       "plural",
-      { "one": [["count"], " snoozed thread"], "other": [["count"], " snoozed threads"] }
+      {
+        "one": [["count"], " snoozed thread"],
+        "other": [["count"], " snoozed threads"]
+      }
     ]
   ],
   "5ddd049321f44c54": "Collapses the snoozed threads.",
@@ -10039,7 +11260,10 @@
     [
       "count",
       "plural",
-      { "one": [["count"], " done thread"], "other": [["count"], " done threads"] }
+      {
+        "one": [["count"], " done thread"],
+        "other": [["count"], " done threads"]
+      }
     ]
   ],
   "f92635e5f66b4679": "Collapses the done threads.",
@@ -10050,14 +11274,28 @@
   "a4ab7c290e8de524": [
     ["label"],
     ", ",
-    ["count", "plural", { "one": [["count"], " thread"], "other": [["count"], " threads"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread"],
+        "other": [["count"], " threads"]
+      }
+    ]
   ],
   "87a30d28cd3e9ce7": ["Collapses the ", ["label"], " threads."],
   "fdad9c6ebdb6cafa": ["Expands the ", ["label"], " threads."],
   "e383e5fef833243b": "Rename group",
   "016a8894ec3445da": "Ungroup threads",
   "47cd1f3aafc890ef": [
-    ["count", "plural", { "one": [["shown"], " thread"], "other": [["shown"], " threads"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["shown"], " thread"],
+        "other": [["shown"], " threads"]
+      }
+    ]
   ],
   "3e9a8eef15d24479": "Shows the group's threads.",
   "5de57696f3ecc2e5": "Hides the group's threads.",
@@ -10132,7 +11370,10 @@
     [
       "count",
       "plural",
-      { "one": ["Show ", ["count"], " more"], "other": ["Show ", ["count"], " more"] }
+      {
+        "one": ["Show ", ["count"], " more"],
+        "other": ["Show ", ["count"], " more"]
+      }
     ]
   ],
   "3c857a9759c68dc6": "Regenerating…",
@@ -10342,7 +11583,13 @@
   "e821adbeb7085e2f": "Later",
   "f6b7dae49b652100": "Install Now",
   "6753deea17e91bf5": "ChatGPT shared usage",
-  "6548d89073d94bb4": [{ "i": 1, "v": "v" }, ". Open ChatGPT with the account you connected."],
+  "6548d89073d94bb4": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Open ChatGPT with the account you connected."
+  ],
   "00820760aab71c06": "Reset applied. Your windows have cleared.",
   "4a026afae5f2ff86": "Nothing to reset right now.",
   "31f9b9adac633168": "No reset credit left.",
@@ -10365,11 +11612,21 @@
     [
       "count",
       "plural",
-      { "one": [["formatted"], " session"], "other": [["formatted"], " sessions"] }
+      {
+        "one": [["formatted"], " session"],
+        "other": [["formatted"], " sessions"]
+      }
     ]
   ],
   "caba8b8c1ca63a47": [
-    ["count", "plural", { "one": [["tokens"], " token"], "other": [["tokens"], " tokens"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["tokens"], " token"],
+        "other": [["tokens"], " tokens"]
+      }
+    ]
   ],
   "3bc4cba8d7f38f0c": ["avg ", ["value"]],
   "586bdb35cc6d4e62": "No activity",
@@ -10389,12 +11646,27 @@
   "9028c87074e02483": "Reveal account email",
   "fb2fe827fc0ce688": "Signed in",
   "ef6f24ec951d5f6b": [
-    { "i": 1, "v": "v" },
+    {
+      "i": 1,
+      "v": "v"
+    },
     " could not refresh limits. Showing the last known values."
   ],
   "726ece0c7139ce8a": "This account is no longer reporting limits on the selected environments.",
-  "e888395725d21116": [{ "i": 1, "v": "v" }, "% used"],
-  "3ef5c308620f2dd2": [{ "i": 1, "v": "v" }, "% left"],
+  "e888395725d21116": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "% used"
+  ],
+  "3ef5c308620f2dd2": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "% left"
+  ],
   "427c46cf712e8cb6": "Reset credits",
   "79846f578813afa9": "Hide account label",
   "405bf172f0f71621": "Reveal account label",
@@ -10465,7 +11737,10 @@
   "6ae2efb2b48d3ff6": [
     "Counted once across environments sharing a transcript directory:",
     " ",
-    { "i": 1, "v": "v" }
+    {
+      "i": 1,
+      "v": "v"
+    }
   ],
   "d1c32e217a2344a5": "Scanning provider transcripts…",
   "e530f384a0d19632": "Cancel dictation",
@@ -10511,15 +11786,32 @@
   "3230b4dad06dff84": "Usage",
   "05b8028688fb47d5": "Reconnect or ask someone with write access to retry.",
   "3fecff5649026a6e": "Writing a guide requires a connection and write access.",
-  "d25bb6870d32fe56": ["Started", " ", { "i": 1, "v": "v" }],
+  "d25bb6870d32fe56": [
+    "Started",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "842ced6f4ffb6e4f": [
-    ["count", "plural", { "one": [["count"], " stop"], "other": [["count"], " stops"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " stop"],
+        "other": [["count"], " stops"]
+      }
+    ]
   ],
   "f75fe39cf2fda5b5": [
     [
       "count",
       "plural",
-      { "one": ["through ", ["count"], " file"], "other": ["through ", ["count"], " files"] }
+      {
+        "one": ["through ", ["count"], " file"],
+        "other": ["through ", ["count"], " files"]
+      }
     ]
   ],
   "4c968027a95196eb": "Guide options",
@@ -10616,7 +11908,10 @@
     [
       "count",
       "plural",
-      { "one": [["count"], " environment"], "other": [["count"], " environments"] }
+      {
+        "one": [["count"], " environment"],
+        "other": [["count"], " environments"]
+      }
     ]
   ],
   "02696cd6db3aca1f": "All connected environments",
@@ -10658,13 +11953,25 @@
   "2e463c1f880b8d56": "Commit message",
   "9370fdce25dca815": "Leave empty to generate a message automatically.",
   "1effc18e30eeb787": [
-    { "i": 1, "v": "v" },
+    {
+      "i": 1,
+      "v": "v"
+    },
     " of ",
-    { "i": 2, "v": "v" },
+    {
+      "i": 2,
+      "v": "v"
+    },
     " selected · +",
-    { "i": 3, "v": "v" },
+    {
+      "i": 3,
+      "v": "v"
+    },
     " −",
-    { "i": 4, "v": "v" }
+    {
+      "i": 4,
+      "v": "v"
+    }
   ],
   "3cfe94b56a7f1e0a": "No changed files to commit.",
   "32fc3d65c651252d": "Confirm action",
@@ -10676,14 +11983,20 @@
     [
       "count",
       "plural",
-      { "one": [["count"], " repository worktree"], "other": [["count"], " repository worktrees"] }
+      {
+        "one": [["count"], " repository worktree"],
+        "other": [["count"], " repository worktrees"]
+      }
     ]
   ],
   "6a502a32df5c6bd4": [
     [
       "count",
       "plural",
-      { "one": [["count"], " commit ahead"], "other": [["count"], " commits ahead"] }
+      {
+        "one": [["count"], " commit ahead"],
+        "other": [["count"], " commits ahead"]
+      }
     ]
   ],
   "8cf08120081a2455": [
@@ -10698,7 +12011,12 @@
           [
             "state",
             "select",
-            { "closed": "closed", "merged": "merged", "open": "open", "other": [["state"]] }
+            {
+              "closed": "closed",
+              "merged": "merged",
+              "open": "open",
+              "other": [["state"]]
+            }
           ]
         ],
         "mr": [
@@ -10708,7 +12026,12 @@
           [
             "state",
             "select",
-            { "closed": "closed", "merged": "merged", "open": "open", "other": [["state"]] }
+            {
+              "closed": "closed",
+              "merged": "merged",
+              "open": "open",
+              "other": [["state"]]
+            }
           ]
         ],
         "other": [
@@ -10718,7 +12041,12 @@
           [
             "state",
             "select",
-            { "closed": "closed", "merged": "merged", "open": "open", "other": [["state"]] }
+            {
+              "closed": "closed",
+              "merged": "merged",
+              "open": "open",
+              "other": [["state"]]
+            }
           ]
         ]
       }
@@ -10768,7 +12096,14 @@
   "208c7decf40ae86b": [
     ["branch"],
     " · ",
-    ["count", "plural", { "one": [["count"], " file"], "other": [["count"], " files"] }],
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " file"],
+        "other": [["count"], " files"]
+      }
+    ],
     " · +",
     ["insertions"],
     " −",
@@ -10889,15 +12224,13 @@
   "56391cb324474b10": "Other reading",
   "7bfe6d72241ff293": "Filters",
   "df402692553d8fd4": "Other output",
-  "b13dfb8a465528df": [
-    "Prepare context while the agent works with ",
-    ["providers"],
-    ". For ",
-    ["openCode"],
-    ", changes apply the next time Supaterm starts the server. In Codex tests, pauses fell from 7–8 seconds to about 20 ms. Codex requires remote compaction v2 and applies changes on the next turn."
+  "ece450a743ee54dc": [
+    "Waiting on you · ",
+    {
+      "i": 1,
+      "v": "v"
+    }
   ],
-  "5caab9cd43475707": ["Waiting on you · ", ["kind"]],
-  "ece450a743ee54dc": ["Waiting on you · ", { "i": 1, "v": "v" }],
   "3e1325a7c4923f84": "Needs you",
   "94d9357656f20c22": ["Waiting on you · ", ["tasks"]],
   "9a471246c0b75e69": "Subagents",
@@ -10913,73 +12246,5 @@
   "280f5129804c69ed": [["label"], " (optional)"],
   "025dcc42eb22e58a": "Open threads at your last message",
   "3b2d9ef9d4799c03": "Opening threads",
-  "a4b4399b75cd2179": "Show your last message at the top with the reply below it, instead of jumping to the end.",
-  "d181b3bad4079daa": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Wrote ", ["count"], " Supaterm feedback report"],
-        "other": ["Wrote ", ["count"], " Supaterm feedback reports"]
-      }
-    ]
-  ],
-  "e7c9da1231bedb7a": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tried to write ", ["count"], " Supaterm feedback report"],
-        "other": ["Tried to write ", ["count"], " Supaterm feedback reports"]
-      }
-    ]
-  ],
-  "99d5c1ebf7b55fa5": [
-    [
-      "status",
-      "select",
-      {
-        "completed": "Wrote Supaterm feedback",
-        "declined": "Declined to write Supaterm feedback",
-        "failed": "Failed to write Supaterm feedback",
-        "inProgress": "Writing Supaterm feedback",
-        "other": "Writing Supaterm feedback",
-        "stopped": "Stopped writing Supaterm feedback"
-      }
-    ]
-  ],
-  "7691b8f075264bbf": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Searched Supaterm tools ", ["count"], " time"],
-        "other": ["Searched Supaterm tools ", ["count"], " times"]
-      }
-    ]
-  ],
-  "8da6d26f2524bdc3": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tried to search Supaterm tools ", ["count"], " time"],
-        "other": ["Tried to search Supaterm tools ", ["count"], " times"]
-      }
-    ]
-  ],
-  "0bbbf11cb77ddc50": [
-    [
-      "status",
-      "select",
-      {
-        "completed": "Searched Supaterm tools",
-        "declined": "Declined to search Supaterm tools",
-        "failed": "Failed to search Supaterm tools",
-        "inProgress": "Searching Supaterm tools",
-        "other": "Searching Supaterm tools",
-        "stopped": "Stopped searching Supaterm tools"
-      }
-    ]
-  ]
+  "a4b4399b75cd2179": "Show your last message at the top with the reply below it, instead of jumping to the end."
 }

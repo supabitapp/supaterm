@@ -611,7 +611,12 @@ describe("DesktopUpdates", () => {
             yield* Deferred.succeed(stopped, undefined);
             yield* Fiber.join(installing);
             if (outcome !== "staged") {
-              assert.deepEqual(harness.installSteps, ["closeSshTunnels", "startBackend"]);
+              assert.deepEqual(harness.installSteps, [
+                "pauseCodexMicro",
+                "closeSshTunnels",
+                "startBackend",
+                "resumeCodexMicro",
+              ]);
               assert.equal((yield* updates.getState).errorContext, "install");
               assert.isUndefined(harness.updateInProgressMarker());
             } else {

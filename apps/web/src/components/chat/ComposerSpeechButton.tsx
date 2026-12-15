@@ -406,7 +406,7 @@ export function ComposerVoiceSession(props: {
 export function composerVoiceBannerItem(
   state: VoiceInputState,
   actions: { readonly onRetry: () => void; readonly onDismiss: () => void },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ComposerBannerStackItem | null {
   if (state.phase !== "error") return null;
   return {

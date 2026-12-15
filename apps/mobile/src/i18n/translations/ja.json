@@ -51,15 +51,20 @@
     " のポリシーでは、プロジェクトのワークツリーレイアウトコマンドは許可されていません。"
   ],
   "8c98e3bc48894bde": [["organization"], " のポリシーでは、リンクされた環境は許可されていません。"],
-  "b24be965174bad03": [
+  "bba87ea73752fb03": [
+    "エージェントが ",
     ["codex"],
     "、",
     ["claude"],
     "、",
     ["pi"],
-    " でエージェントが作業している間にコンテキストを準備します。",
+    " または ",
+    ["openCode"],
+    " で作業している間にコンテキストを準備します。",
     ["codex"],
-    " にはリモート圧縮 v2 が必要です。変更は次のターンから適用されます。"
+    " にはリモート圧縮 v2 が必要で、変更は次のターンで適用されます。",
+    ["openCode"],
+    " には 2.3.1 以降が必要で、変更は Supaterm が次にそのサーバーを起動したときに適用されます。"
   ],
   "d7bdf02787f3c1b2": ["組織のポリシーでは、", ["label"], " プロバイダーは許可されていません。"],
   "d97bd583d69dc5a9": [
@@ -338,8 +343,24 @@
   "36169bf1500b6eec": "ハート",
   "15c880499b66f931": "ロケット",
   "4bfa5e884d46125d": "目",
-  "59601915851e1f9c": [["count", "plural", { "other": ["他 ", ["count"], " 人"] }]],
-  "8627a289f40dea43": [["count", "plural", { "other": [["count"], " 人"] }]],
+  "59601915851e1f9c": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["他 ", ["count"], " 人"]
+      }
+    ]
+  ],
+  "8627a289f40dea43": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 人"]
+      }
+    ]
+  ],
   "ff4b7df4c8768bb9": [["names"], " がいいねでリアクションしました"],
   "08c7ad8e62cb1049": [["names"], " がよくないねでリアクションしました"],
   "c576ae38108ad78e": [["names"], " が笑いの絵文字でリアクションしました"],
@@ -351,7 +372,15 @@
   "282ea8ade30077e7": "あなた",
   "fdd298e5952bda51": "キューに入れたメッセージを編集するには質問に回答してください",
   "84207cfdd492fd97": "コンテキストのみ、コードなし",
-  "79ffc779b271fe0b": [["count", "plural", { "other": [["count"], " 個のファイル"] }]],
+  "79ffc779b271fe0b": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 個のファイル"]
+      }
+    ]
+  ],
   "ea21c65daf87e2cb": "このビューの名前を入力してください。",
   "e904762129dd1de6": [["max"], " 文字以内で入力してください。"],
   "171d2bd28d10fcc1": "この名前のビューはすでに存在します。",
@@ -361,538 +390,1338 @@
   "3bfdc6b8918cd7d6": "期限切れ",
   "720f5681cba2df59": "エージェントは回答の待機を終了しました。準備ができたら、もう一度質問するよう伝えてください。",
   "383ec0d25615ca90": [["example"], " のような 1Password の参照を使用してください。"],
-  "449bdf8b5897d197": [["count", "plural", { "other": [["count"], " 件のタスクを委任しました"] }]],
+  "449bdf8b5897d197": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件のタスクを委任しました"]
+      }
+    ]
+  ],
   "a0ab6f156dfbd7cf": [
-    ["count", "plural", { "other": [["count"], " 件のタスクを委任しようとしました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件のタスクを委任しようとしました"]
+      }
+    ]
   ],
   "0e1af1cb6d4044af": [
-    ["count", "plural", { "other": [["count"], " 件のスレッドの中断をリクエストしました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件のスレッドの中断をリクエストしました"]
+      }
+    ]
   ],
   "82731a1fab71995a": [
-    ["count", "plural", { "other": [["count"], " 件のスレッドを中断しようとしました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件のスレッドを中断しようとしました"]
+      }
+    ]
   ],
   "b86eb469cfb03009": [
-    ["count", "plural", { "other": [["count"], " 件のワークフローの停止をリクエストしました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件のワークフローの停止をリクエストしました"]
+      }
+    ]
   ],
   "6dd742567b09bc91": [
-    ["count", "plural", { "other": [["count"], " 件のワークフローを停止しようとしました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件のワークフローを停止しようとしました"]
+      }
+    ]
   ],
   "328b1e587f408f21": [
-    ["count", "plural", { "other": [["count"], " 件のタスクのキャンセルをリクエストしました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件のタスクのキャンセルをリクエストしました"]
+      }
+    ]
   ],
   "c50095df913abd54": [
-    ["count", "plural", { "other": [["count"], " 件のタスクをキャンセルしようとしました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件のタスクをキャンセルしようとしました"]
+      }
+    ]
   ],
   "ce32588b5e8d5eac": [
-    ["count", "plural", { "other": [["count"], " 件のタスクをスケジュールしました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件のタスクをスケジュールしました"]
+      }
+    ]
   ],
   "b48fbed86f80db98": [
-    ["count", "plural", { "other": [["count"], " 件のタスクをスケジュールしようとしました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件のタスクをスケジュールしようとしました"]
+      }
+    ]
   ],
   "309c0d506880df5e": [
-    ["count", "plural", { "other": [["count"], " 件のスケジュールタスクを更新しました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件のスケジュールタスクを更新しました"]
+      }
+    ]
   ],
   "70e0e9dd62d303d5": [
-    ["count", "plural", { "other": [["count"], " 件のスケジュールタスクを更新しようとしました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件のスケジュールタスクを更新しようとしました"]
+      }
+    ]
   ],
   "a531a056f7856d0d": [
     [
       "count",
       "plural",
-      { "other": [["count"], " 件のスケジュールタスクの削除をリクエストしました"] }
+      {
+        "other": [["count"], " 件のスケジュールタスクの削除をリクエストしました"]
+      }
     ]
   ],
   "980fae62f8d8473e": [
-    ["count", "plural", { "other": [["count"], " 件のスケジュールタスクを削除しようとしました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件のスケジュールタスクを削除しようとしました"]
+      }
+    ]
   ],
   "5e92ec81a54f1071": [
     [
       "count",
       "plural",
-      { "other": ["スケジュールタスクの実行を ", ["count"], " 件リクエストしました"] }
+      {
+        "other": ["スケジュールタスクの実行を ", ["count"], " 件リクエストしました"]
+      }
     ]
   ],
   "f901e7bef13c4a37": [
     [
       "count",
       "plural",
-      { "other": ["スケジュールタスクの実行を ", ["count"], " 件リクエストしようとしました"] }
+      {
+        "other": ["スケジュールタスクの実行を ", ["count"], " 件リクエストしようとしました"]
+      }
     ]
   ],
   "c500529ec3ebdd80": [
-    ["count", "plural", { "other": ["スレッドのフォークを ", ["count"], " 件リクエストしました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["スレッドのフォークを ", ["count"], " 件リクエストしました"]
+      }
+    ]
   ],
   "c259139710e485b5": [
     [
       "count",
       "plural",
-      { "other": ["スレッドのフォークを ", ["count"], " 件リクエストしようとしました"] }
+      {
+        "other": ["スレッドのフォークを ", ["count"], " 件リクエストしようとしました"]
+      }
     ]
   ],
   "dc6af53d84b061d9": [
     [
       "count",
       "plural",
-      { "other": ["コンテキストのマージを ", ["count"], " 件リクエストしました"] }
+      {
+        "other": ["コンテキストのマージを ", ["count"], " 件リクエストしました"]
+      }
     ]
   ],
   "397f3740c0212dad": [
     [
       "count",
       "plural",
-      { "other": ["コンテキストのマージを ", ["count"], " 件リクエストしようとしました"] }
+      {
+        "other": ["コンテキストのマージを ", ["count"], " 件リクエストしようとしました"]
+      }
     ]
   ],
   "46db66aa80b96c4f": [
-    ["count", "plural", { "other": [["count"], " 件のスレッドを更新しました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件のスレッドを更新しました"]
+      }
+    ]
   ],
   "b1215f744749a6a1": [
-    ["count", "plural", { "other": [["count"], " 件のスレッドを更新しようとしました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件のスレッドを更新しようとしました"]
+      }
+    ]
   ],
   "6e50bccd02e38b4f": [
-    ["count", "plural", { "other": ["キュー内のメッセージを ", ["count"], " 件読み取りました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["キュー内のメッセージを ", ["count"], " 件読み取りました"]
+      }
+    ]
   ],
   "7822e30c31cf37a2": [
     [
       "count",
       "plural",
-      { "other": ["キュー内のメッセージを ", ["count"], " 件読み取ろうとしました"] }
+      {
+        "other": ["キュー内のメッセージを ", ["count"], " 件読み取ろうとしました"]
+      }
     ]
   ],
   "76d0678dd81c7248": [
-    ["count", "plural", { "other": ["キュー内のメッセージを ", ["count"], " 件編集しました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["キュー内のメッセージを ", ["count"], " 件編集しました"]
+      }
+    ]
   ],
   "205c479a0a5fb8d6": [
     [
       "count",
       "plural",
-      { "other": ["キュー内のメッセージを ", ["count"], " 件編集しようとしました"] }
+      {
+        "other": ["キュー内のメッセージを ", ["count"], " 件編集しようとしました"]
+      }
     ]
   ],
   "e3230774d0710d81": [
     [
       "count",
       "plural",
-      { "other": ["キュー内の実行 ", ["count"], " 件のキャンセルをリクエストしました"] }
+      {
+        "other": ["キュー内の実行 ", ["count"], " 件のキャンセルをリクエストしました"]
+      }
     ]
   ],
   "ccd81a802354be9d": [
     [
       "count",
       "plural",
-      { "other": ["キュー内の実行を ", ["count"], " 件キャンセルしようとしました"] }
+      {
+        "other": ["キュー内の実行を ", ["count"], " 件キャンセルしようとしました"]
+      }
     ]
   ],
   "042a5d9dbed3bfac": [
-    ["count", "plural", { "other": ["キュー内の実行を ", ["count"], " 件並べ替えました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["キュー内の実行を ", ["count"], " 件並べ替えました"]
+      }
+    ]
   ],
   "3aad6cdcde3e8ddf": [
-    ["count", "plural", { "other": ["キュー内の実行を ", ["count"], " 件並べ替えようとしました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["キュー内の実行を ", ["count"], " 件並べ替えようとしました"]
+      }
+    ]
   ],
   "703ad72bfbc7072b": [
     [
       "count",
       "plural",
-      { "other": ["キュー内のメッセージ ", ["count"], " 件での軌道修正をリクエストしました"] }
+      {
+        "other": ["キュー内のメッセージ ", ["count"], " 件での軌道修正をリクエストしました"]
+      }
     ]
   ],
   "730a9f2829ff785e": [
     [
       "count",
       "plural",
-      { "other": ["キュー内のメッセージ ", ["count"], " 件で軌道修正しようとしました"] }
+      {
+        "other": ["キュー内のメッセージ ", ["count"], " 件で軌道修正しようとしました"]
+      }
     ]
   ],
   "84b2fe140aecc2ea": [
-    ["count", "plural", { "other": ["保留中の質問リクエストを ", ["count"], " 件読み取りました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["保留中の質問リクエストを ", ["count"], " 件読み取りました"]
+      }
+    ]
   ],
   "7efb4e8a964f7eb9": [
     [
       "count",
       "plural",
-      { "other": ["保留中の質問リクエストを ", ["count"], " 件読み取ろうとしました"] }
+      {
+        "other": ["保留中の質問リクエストを ", ["count"], " 件読み取ろうとしました"]
+      }
     ]
   ],
   "62d95a59cfbd7766": [
-    ["count", "plural", { "other": ["保留中の質問リクエストに ", ["count"], " 件回答しました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["保留中の質問リクエストに ", ["count"], " 件回答しました"]
+      }
+    ]
   ],
   "157f65eb61ba8724": [
     [
       "count",
       "plural",
-      { "other": ["保留中の質問リクエストに ", ["count"], " 件回答しようとしました"] }
+      {
+        "other": ["保留中の質問リクエストに ", ["count"], " 件回答しようとしました"]
+      }
     ]
   ],
   "f3b26c9b5a357a8a": [
-    ["count", "plural", { "other": ["シークレットを ", ["count"], " 件求めました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["シークレットを ", ["count"], " 件求めました"]
+      }
+    ]
   ],
   "adf26ff82af9d40a": [
-    ["count", "plural", { "other": ["シークレットを ", ["count"], " 件求めようとしました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["シークレットを ", ["count"], " 件求めようとしました"]
+      }
+    ]
   ],
   "f228a8b0988c3d29": [
-    ["count", "plural", { "other": [["count"], " 件のワークツリーに引き継ぎました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件のワークツリーに引き継ぎました"]
+      }
+    ]
   ],
   "c8b79ab24381d15e": [
-    ["count", "plural", { "other": [["count"], " 件のワークツリーに引き継ごうとしました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件のワークツリーに引き継ごうとしました"]
+      }
+    ]
   ],
   "2a9e02e3cc09dd32": [
-    ["count", "plural", { "other": [["count"], " 件のプロジェクトを読み取りました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件のプロジェクトを読み取りました"]
+      }
+    ]
   ],
   "951e70898eeb43b4": [
-    ["count", "plural", { "other": [["count"], " 件のプロジェクトを読み取ろうとしました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件のプロジェクトを読み取ろうとしました"]
+      }
+    ]
   ],
   "24d1642190d85f57": [
-    ["count", "plural", { "other": [["count"], " 件のプロジェクトを登録しました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件のプロジェクトを登録しました"]
+      }
+    ]
   ],
   "d18b054508621cf8": [
-    ["count", "plural", { "other": [["count"], " 件のプロジェクトを登録しようとしました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件のプロジェクトを登録しようとしました"]
+      }
+    ]
   ],
   "1f3a6f6c78a5fedc": [
-    ["count", "plural", { "other": [["count"], " 件のプロジェクトを更新しました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件のプロジェクトを更新しました"]
+      }
+    ]
   ],
   "003e9be486d493a5": [
-    ["count", "plural", { "other": [["count"], " 件のプロジェクトを更新しようとしました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件のプロジェクトを更新しようとしました"]
+      }
+    ]
   ],
   "ff8e2084d7537432": [
-    ["count", "plural", { "other": [["count"], " 件のプロジェクトを削除しました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件のプロジェクトを削除しました"]
+      }
+    ]
   ],
   "2b06b17fd9b66a11": [
-    ["count", "plural", { "other": [["count"], " 件のプロジェクトを削除しようとしました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件のプロジェクトを削除しようとしました"]
+      }
+    ]
   ],
   "c04f14e1b85eb47f": [
-    ["count", "plural", { "other": [["count"], " 件のリポジトリをクローンしました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件のリポジトリをクローンしました"]
+      }
+    ]
   ],
   "670a4947fb72afcb": [
-    ["count", "plural", { "other": [["count"], " 件のリポジトリをクローンしようとしました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件のリポジトリをクローンしようとしました"]
+      }
+    ]
   ],
   "1b6f7ac074eab833": [
-    ["count", "plural", { "other": [["count"], " 件の環境のリンクを求めました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件の環境のリンクを求めました"]
+      }
+    ]
   ],
   "b47f9ea4d37a84da": [
-    ["count", "plural", { "other": [["count"], " 件の環境のリンクを求めようとしました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件の環境のリンクを求めようとしました"]
+      }
+    ]
   ],
   "89170f30e5543893": [
-    ["count", "plural", { "other": ["リンク済みの環境を ", ["count"], " 件削除しました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["リンク済みの環境を ", ["count"], " 件削除しました"]
+      }
+    ]
   ],
   "cf51cb7aa9346a80": [
-    ["count", "plural", { "other": ["リンク済みの環境を ", ["count"], " 件削除しようとしました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["リンク済みの環境を ", ["count"], " 件削除しようとしました"]
+      }
+    ]
   ],
   "be312db081b4428f": [
     [
       "count",
       "plural",
-      { "other": ["添付ファイルのアップロードを ", ["count"], " 件準備しました"] }
+      {
+        "other": ["添付ファイルのアップロードを ", ["count"], " 件準備しました"]
+      }
     ]
   ],
   "643f82a656804ba7": [
     [
       "count",
       "plural",
-      { "other": ["添付ファイルのアップロードを ", ["count"], " 件準備しようとしました"] }
+      {
+        "other": ["添付ファイルのアップロードを ", ["count"], " 件準備しようとしました"]
+      }
     ]
   ],
   "c6287747d6866166": [
-    ["count", "plural", { "other": ["保留中の添付ファイルを ", ["count"], " 件破棄しました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["保留中の添付ファイルを ", ["count"], " 件破棄しました"]
+      }
+    ]
   ],
   "4d039d9988e03605": [
     [
       "count",
       "plural",
-      { "other": ["保留中の添付ファイルを ", ["count"], " 件破棄しようとしました"] }
+      {
+        "other": ["保留中の添付ファイルを ", ["count"], " 件破棄しようとしました"]
+      }
     ]
   ],
   "d5bd9f385954e282": [
-    ["count", "plural", { "other": [["count"], " 件のプルリクエストを監視中"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件のプルリクエストを監視中"]
+      }
+    ]
   ],
   "48a25443db00cfd3": [
-    ["count", "plural", { "other": [["count"], " 件のプルリクエストをウォッチしようとしました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件のプルリクエストをウォッチしようとしました"]
+      }
+    ]
   ],
   "ad84e1d9c7551773": [
-    ["count", "plural", { "other": [["count"], " 件のプルリクエストの監視を停止しました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件のプルリクエストの監視を停止しました"]
+      }
+    ]
   ],
   "b0207a2c1cec365b": [
     [
       "count",
       "plural",
-      { "other": [["count"], " 件のプルリクエストのウォッチを解除しようとしました"] }
+      {
+        "other": [["count"], " 件のプルリクエストのウォッチを解除しようとしました"]
+      }
     ]
   ],
   "d5a3e620a8c7c609": [
-    ["count", "plural", { "other": [["count"], " 件のレビューガイドを読み取りました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件のレビューガイドを読み取りました"]
+      }
+    ]
   ],
   "3afa63f7ab9be83c": [
-    ["count", "plural", { "other": [["count"], " 件のレビューガイドを読み取ろうとしました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件のレビューガイドを読み取ろうとしました"]
+      }
+    ]
   ],
   "6ae4859c99e1fee6": [
-    ["count", "plural", { "other": ["Issue を ", ["count"], " 回一覧表示しました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["Issue を ", ["count"], " 回一覧表示しました"]
+      }
+    ]
   ],
   "9e3d155e5b7ce987": [
-    ["count", "plural", { "other": ["Issue を ", ["count"], " 回一覧表示しようとしました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["Issue を ", ["count"], " 回一覧表示しようとしました"]
+      }
+    ]
   ],
   "684b8803fe7b6818": [
-    ["count", "plural", { "other": [["count"], " 件の Issue を読み取りました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件の Issue を読み取りました"]
+      }
+    ]
   ],
   "fc262e20cab5e51e": [
-    ["count", "plural", { "other": [["count"], " 件の Issue を読み取ろうとしました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件の Issue を読み取ろうとしました"]
+      }
+    ]
   ],
-  "f9955d07abaf893a": [["count", "plural", { "other": [["count"], " 件の Issue を作成しました"] }]],
+  "f9955d07abaf893a": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件の Issue を作成しました"]
+      }
+    ]
+  ],
   "f375d8211721b817": [
-    ["count", "plural", { "other": [["count"], " 件の Issue を作成しようとしました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件の Issue を作成しようとしました"]
+      }
+    ]
   ],
   "3f367090db4eda5f": [
-    ["count", "plural", { "other": [["count"], " 件の Issue にコメントしました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件の Issue にコメントしました"]
+      }
+    ]
   ],
   "166b6715f3b3c17d": [
-    ["count", "plural", { "other": [["count"], " 件の Issue にコメントしようとしました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件の Issue にコメントしようとしました"]
+      }
+    ]
   ],
   "fe624e918c303c7f": [
-    ["count", "plural", { "other": [["count"], " 件の Issue の状態を変更しました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件の Issue の状態を変更しました"]
+      }
+    ]
   ],
   "fe82450b252e9336": [
-    ["count", "plural", { "other": [["count"], " 件の Issue の状態を変更しようとしました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件の Issue の状態を変更しようとしました"]
+      }
+    ]
   ],
   "20f346f2c784002c": [
-    ["count", "plural", { "other": [["count"], " 件の Issue をリンクしました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件の Issue をリンクしました"]
+      }
+    ]
   ],
   "24ad1bebc3d6d26c": [
-    ["count", "plural", { "other": [["count"], " 件の Issue をリンクしようとしました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件の Issue をリンクしようとしました"]
+      }
+    ]
   ],
   "7422c8df2867398d": [
-    ["count", "plural", { "other": [["count"], " 件の Issue のリンクを解除しました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件の Issue のリンクを解除しました"]
+      }
+    ]
   ],
   "27a4488b496300ab": [
-    ["count", "plural", { "other": [["count"], " 件の Issue のリンクを解除しようとしました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件の Issue のリンクを解除しようとしました"]
+      }
+    ]
   ],
   "6ce488aca787e6c3": "リンクされた Issue を確認しました",
   "85bc02790a389d5b": "リンクされた Issue を確認しようとしました",
   "c5e8abebeb78e918": [
-    ["count", "plural", { "other": ["リンクされた Issue を ", ["count"], " 回確認しました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["リンクされた Issue を ", ["count"], " 回確認しました"]
+      }
+    ]
   ],
   "3ba884d2d1a3bf41": [
     [
       "count",
       "plural",
-      { "other": ["リンクされた Issue を ", ["count"], " 回確認しようとしました"] }
+      {
+        "other": ["リンクされた Issue を ", ["count"], " 回確認しようとしました"]
+      }
     ]
   ],
   "323f1084062c25e2": [
-    ["count", "plural", { "other": [["count"], " 件の HTML ページをプレビューしました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件の HTML ページをプレビューしました"]
+      }
+    ]
   ],
   "0d15945149507ad6": [
-    ["count", "plural", { "other": [["count"], " 件の HTML ページをプレビューしようとしました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件の HTML ページをプレビューしようとしました"]
+      }
+    ]
   ],
   "610a9e5faa8b697b": [
-    ["count", "plural", { "other": [["count"], " 件の HTML ページをレンダリングしました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件の HTML ページをレンダリングしました"]
+      }
+    ]
   ],
   "d3a26798256de86d": [
-    ["count", "plural", { "other": [["count"], " 件の HTML ページをレンダリングしようとしました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件の HTML ページをレンダリングしようとしました"]
+      }
+    ]
   ],
   "2fdb19ea67ff5c1b": [
-    ["count", "plural", { "other": [["count"], " 件のメッセージを送信しました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件のメッセージを送信しました"]
+      }
+    ]
   ],
   "d614e1263207ab30": [
-    ["count", "plural", { "other": [["count"], " 件のメッセージを送信しようとしました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件のメッセージを送信しようとしました"]
+      }
+    ]
+  ],
+  "1734907a6ffda503": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["Supaterm ツールを ", ["count"], " 回検索しました"]
+      }
+    ]
+  ],
+  "db612cfe903088f7": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["Supaterm ツールを ", ["count"], " 回検索しようとしました"]
+      }
+    ]
   ],
   "8c1d2bab52241228": [
-    ["count", "plural", { "other": ["スレッドを ", ["count"], " 回一覧表示しました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["スレッドを ", ["count"], " 回一覧表示しました"]
+      }
+    ]
   ],
   "5939640a1b139c05": [
-    ["count", "plural", { "other": ["スレッドを ", ["count"], " 回一覧表示しようとしました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["スレッドを ", ["count"], " 回一覧表示しようとしました"]
+      }
+    ]
   ],
   "231ec63090e5651e": [
-    ["count", "plural", { "other": ["タスクの状態を ", ["count"], " 回確認しました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["タスクの状態を ", ["count"], " 回確認しました"]
+      }
+    ]
   ],
   "89dca2d0c13ec76a": [
-    ["count", "plural", { "other": ["タスクの状態を ", ["count"], " 回確認しようとしました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["タスクの状態を ", ["count"], " 回確認しようとしました"]
+      }
+    ]
   ],
   "52e7d684c3a53745": [
-    ["count", "plural", { "other": ["バックグラウンドの待機を ", ["count"], " 回更新しました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["バックグラウンドの待機を ", ["count"], " 回更新しました"]
+      }
+    ]
   ],
   "2658f051a485969e": [
     [
       "count",
       "plural",
-      { "other": ["バックグラウンドの待機を ", ["count"], " 回更新しようとしました"] }
+      {
+        "other": ["バックグラウンドの待機を ", ["count"], " 回更新しようとしました"]
+      }
     ]
   ],
   "6f4cb98b3a822d5c": [
-    ["count", "plural", { "other": ["スケジュールタスクを ", ["count"], " 回一覧表示しました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["スケジュールタスクを ", ["count"], " 回一覧表示しました"]
+      }
+    ]
   ],
   "acd0b76e854c9b6a": [
     [
       "count",
       "plural",
-      { "other": ["スケジュールタスクを ", ["count"], " 回一覧表示しようとしました"] }
+      {
+        "other": ["スケジュールタスクを ", ["count"], " 回一覧表示しようとしました"]
+      }
     ]
   ],
   "da775c6c76a38780": [
-    ["count", "plural", { "other": ["スレッドの構成を ", ["count"], " 回確認しました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["スレッドの構成を ", ["count"], " 回確認しました"]
+      }
+    ]
   ],
   "3594cfa554c8f4b0": [
-    ["count", "plural", { "other": ["スレッドの構成を ", ["count"], " 回確認しようとしました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["スレッドの構成を ", ["count"], " 回確認しようとしました"]
+      }
+    ]
   ],
   "98dfe529fd9613c5": [
-    ["count", "plural", { "other": ["スレッドのモデルを ", ["count"], " 回設定しました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["スレッドのモデルを ", ["count"], " 回設定しました"]
+      }
+    ]
   ],
   "473d15fff51f041c": [
-    ["count", "plural", { "other": ["スレッドのモデルを ", ["count"], " 回設定しようとしました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["スレッドのモデルを ", ["count"], " 回設定しようとしました"]
+      }
+    ]
   ],
   "30547d1f4715abfa": [
-    ["count", "plural", { "other": ["スレッドを ", ["count"], " 回検索しました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["スレッドを ", ["count"], " 回検索しました"]
+      }
+    ]
   ],
   "5431f3353811fbc6": [
-    ["count", "plural", { "other": ["スレッドを ", ["count"], " 回検索しようとしました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["スレッドを ", ["count"], " 回検索しようとしました"]
+      }
+    ]
   ],
   "dabd13e188044e64": [
-    ["count", "plural", { "other": ["スレッドの移動を ", ["count"], " 回確認しました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["スレッドの移動を ", ["count"], " 回確認しました"]
+      }
+    ]
   ],
   "0b91b4754f5ddaf2": [
-    ["count", "plural", { "other": ["スレッドの移動を ", ["count"], " 回確認しようとしました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["スレッドの移動を ", ["count"], " 回確認しようとしました"]
+      }
+    ]
   ],
   "4b4e3f89847aaaef": [
-    ["count", "plural", { "other": ["スレッドを ", ["count"], " 回整理しました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["スレッドを ", ["count"], " 回整理しました"]
+      }
+    ]
   ],
   "7fecb313008b2173": [
-    ["count", "plural", { "other": ["スレッドを ", ["count"], " 回整理しようとしました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["スレッドを ", ["count"], " 回整理しようとしました"]
+      }
+    ]
   ],
   "901b600a8745a9c2": [
-    ["count", "plural", { "other": ["キュー内のメッセージを ", ["count"], " 回一覧表示しました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["キュー内のメッセージを ", ["count"], " 回一覧表示しました"]
+      }
+    ]
   ],
   "e2a5ea3bb6e884e5": [
     [
       "count",
       "plural",
-      { "other": ["キュー内のメッセージを ", ["count"], " 回一覧表示しようとしました"] }
+      {
+        "other": ["キュー内のメッセージを ", ["count"], " 回一覧表示しようとしました"]
+      }
     ]
   ],
   "d7b4952ef93ee5dd": [
-    ["count", "plural", { "other": ["保留中の質問を ", ["count"], " 回一覧表示しました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["保留中の質問を ", ["count"], " 回一覧表示しました"]
+      }
+    ]
   ],
   "a29774445a8e0403": [
-    ["count", "plural", { "other": ["保留中の質問を ", ["count"], " 回一覧表示しようとしました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["保留中の質問を ", ["count"], " 回一覧表示しようとしました"]
+      }
+    ]
   ],
   "f42bf953e876c4e4": [
     [
       "count",
       "plural",
-      { "other": ["ワークスペースのブランチを ", ["count"], " 回一覧表示しました"] }
+      {
+        "other": ["ワークスペースのブランチを ", ["count"], " 回一覧表示しました"]
+      }
     ]
   ],
   "48af782b161a950c": [
     [
       "count",
       "plural",
-      { "other": ["ワークスペースのブランチを ", ["count"], " 回一覧表示しようとしました"] }
+      {
+        "other": ["ワークスペースのブランチを ", ["count"], " 回一覧表示しようとしました"]
+      }
     ]
   ],
   "7190e762ca0ec658": [
-    ["count", "plural", { "other": ["ワークツリーの状態を ", ["count"], " 回確認しました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["ワークツリーの状態を ", ["count"], " 回確認しました"]
+      }
+    ]
   ],
   "375a956a303bff4e": [
     [
       "count",
       "plural",
-      { "other": ["ワークツリーの状態を ", ["count"], " 回確認しようとしました"] }
+      {
+        "other": ["ワークツリーの状態を ", ["count"], " 回確認しようとしました"]
+      }
     ]
   ],
   "7a33b77a76b6f518": [
-    ["count", "plural", { "other": ["プロジェクトを ", ["count"], " 回一覧表示しました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["プロジェクトを ", ["count"], " 回一覧表示しました"]
+      }
+    ]
   ],
   "70adb681adb3ebd4": [
-    ["count", "plural", { "other": ["プロジェクトを ", ["count"], " 回一覧表示しようとしました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["プロジェクトを ", ["count"], " 回一覧表示しようとしました"]
+      }
+    ]
   ],
   "728106cc0344e6fd": [
-    ["count", "plural", { "other": ["環境の設定を ", ["count"], " 回確認しました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["環境の設定を ", ["count"], " 回確認しました"]
+      }
+    ]
   ],
   "81c1f92a33fcdda4": [
-    ["count", "plural", { "other": ["環境の設定を ", ["count"], " 回確認しようとしました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["環境の設定を ", ["count"], " 回確認しようとしました"]
+      }
+    ]
   ],
   "a6d75673728ca8b7": [
-    ["count", "plural", { "other": ["環境の設定を ", ["count"], " 回更新しました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["環境の設定を ", ["count"], " 回更新しました"]
+      }
+    ]
   ],
   "4c021f76b1e2d51b": [
-    ["count", "plural", { "other": ["環境の設定を ", ["count"], " 回更新しようとしました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["環境の設定を ", ["count"], " 回更新しようとしました"]
+      }
+    ]
   ],
   "5c1b76d71d997bd9": [
-    ["count", "plural", { "other": ["テーマを ", ["count"], " 回確認しました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["テーマを ", ["count"], " 回確認しました"]
+      }
+    ]
   ],
   "1b154eba05367b3e": [
-    ["count", "plural", { "other": ["テーマを ", ["count"], " 回確認しようとしました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["テーマを ", ["count"], " 回確認しようとしました"]
+      }
+    ]
   ],
   "bc21d23c12125114": [
-    ["count", "plural", { "other": ["テーマを ", ["count"], " 回設定しました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["テーマを ", ["count"], " 回設定しました"]
+      }
+    ]
   ],
   "7a12d0cdae17179b": [
-    ["count", "plural", { "other": ["テーマを ", ["count"], " 回設定しようとしました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["テーマを ", ["count"], " 回設定しようとしました"]
+      }
+    ]
+  ],
+  "aef5df95b3f3c660": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["MCP サーバーを ", ["count"], " 回確認しました"]
+      }
+    ]
+  ],
+  "888e374f90f72c5c": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["MCP サーバーを ", ["count"], " 回確認しようとしました"]
+      }
+    ]
+  ],
+  "e9b9f9db57cc859f": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件の MCP サーバーをセットアップしました"]
+      }
+    ]
+  ],
+  "f80b4b6d124f8863": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件の MCP サーバーをセットアップしようとしました"]
+      }
+    ]
+  ],
+  "b4bd920198f2446f": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件の MCP サーバーを削除しました"]
+      }
+    ]
+  ],
+  "b9a1b086b2f18ed6": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件の MCP サーバーを削除しようとしました"]
+      }
+    ]
   ],
   "615176df27d7c853": [
-    ["count", "plural", { "other": ["リンク済みの環境を ", ["count"], " 回一覧表示しました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["リンク済みの環境を ", ["count"], " 回一覧表示しました"]
+      }
+    ]
   ],
   "995c7e349939f9f2": [
     [
       "count",
       "plural",
-      { "other": ["リンク済みの環境を ", ["count"], " 回一覧表示しようとしました"] }
+      {
+        "other": ["リンク済みの環境を ", ["count"], " 回一覧表示しようとしました"]
+      }
     ]
   ],
   "26cb6119cdefb0ca": [
-    ["count", "plural", { "other": ["ブラウザーを ", ["count"], " 回使用しました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["ブラウザーを ", ["count"], " 回使用しました"]
+      }
+    ]
   ],
   "b66ced4e55bae19f": [
-    ["count", "plural", { "other": ["ブラウザーを ", ["count"], " 回使用しようとしました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["ブラウザーを ", ["count"], " 回使用しようとしました"]
+      }
+    ]
   ],
   "d8865a052fc68f70": [
-    ["count", "plural", { "other": ["デバイス操作を ", ["count"], " 回使用しました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["デバイス操作を ", ["count"], " 回使用しました"]
+      }
+    ]
   ],
   "527bcefa90d24de5": [
-    ["count", "plural", { "other": ["デバイスの操作を ", ["count"], " 回使用しようとしました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["デバイスの操作を ", ["count"], " 回使用しようとしました"]
+      }
+    ]
   ],
   "44ffe89f0d8b4186": [
     [
       "count",
       "plural",
-      { "other": ["オーケストレーションの機能を ", ["count"], " 回確認しました"] }
+      {
+        "other": ["オーケストレーションの機能を ", ["count"], " 回確認しました"]
+      }
     ]
   ],
   "6bf6b4a1004d24fa": [
     [
       "count",
       "plural",
-      { "other": ["オーケストレーションの機能を ", ["count"], " 回確認しようとしました"] }
+      {
+        "other": ["オーケストレーションの機能を ", ["count"], " 回確認しようとしました"]
+      }
     ]
   ],
   "53f35f1717b3e5fa": [
-    ["count", "plural", { "other": [["count"], " 件のスレッドを読み取りました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件のスレッドを読み取りました"]
+      }
+    ]
   ],
   "ad6fe1d968fa5d25": [
-    ["count", "plural", { "other": [["count"], " 件のスレッドを読み取ろうとしました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件のスレッドを読み取ろうとしました"]
+      }
+    ]
   ],
   "5266106ddeaa19ff": [
-    ["count", "plural", { "other": ["スレッドを ", ["count"], " 回読み取りました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["スレッドを ", ["count"], " 回読み取りました"]
+      }
+    ]
   ],
   "77f45b0b20bc504c": [
-    ["count", "plural", { "other": ["スレッドを ", ["count"], " 回読み取ろうとしました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["スレッドを ", ["count"], " 回読み取ろうとしました"]
+      }
+    ]
   ],
   "e8f4e957f9f64340": [
-    ["count", "plural", { "other": [["count"], " 件のスレッドを待機しました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件のスレッドを待機しました"]
+      }
+    ]
   ],
   "5ae22d360954ed5e": [
-    ["count", "plural", { "other": [["count"], " 件のスレッドを待機しようとしました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件のスレッドを待機しようとしました"]
+      }
+    ]
   ],
   "8a7223f16f4cb7a3": [
-    ["count", "plural", { "other": ["スレッドを ", ["count"], " 回待機しました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["スレッドを ", ["count"], " 回待機しました"]
+      }
+    ]
   ],
   "051ac11e2729216e": [
-    ["count", "plural", { "other": ["スレッドを ", ["count"], " 回待機しようとしました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["スレッドを ", ["count"], " 回待機しようとしました"]
+      }
+    ]
   ],
   "a1c16be2b0604f00": [
-    ["threads", "plural", { "other": [["threads"], " 件のスレッドにメッセージを送信しました"] }]
+    [
+      "threads",
+      "plural",
+      {
+        "other": [["threads"], " 件のスレッドにメッセージを送信しました"]
+      }
+    ]
   ],
   "87b62d18b0d19c65": [
     [
       "threads",
       "plural",
-      { "other": [["threads"], " 件のスレッドにメッセージを送信しようとしました"] }
+      {
+        "other": [["threads"], " 件のスレッドにメッセージを送信しようとしました"]
+      }
     ]
   ],
   "be844013061314d2": [
@@ -901,7 +1730,13 @@
       "plural",
       {
         "other": [
-          ["threads", "plural", { "other": [["threads"], " 件のスレッド"] }],
+          [
+            "threads",
+            "plural",
+            {
+              "other": [["threads"], " 件のスレッド"]
+            }
+          ],
           "に ",
           ["messages"],
           " 件のメッセージを送信しました"
@@ -915,7 +1750,13 @@
       "plural",
       {
         "other": [
-          ["threads", "plural", { "other": [["threads"], " 件のスレッド"] }],
+          [
+            "threads",
+            "plural",
+            {
+              "other": [["threads"], " 件のスレッド"]
+            }
+          ],
           "に ",
           ["messages"],
           " 件のメッセージを送信しようとしました"
@@ -924,10 +1765,22 @@
     ]
   ],
   "3a1561ff3a5676df": [
-    ["count", "plural", { "other": [["count"], " 件のスレッドを作成しました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件のスレッドを作成しました"]
+      }
+    ]
   ],
   "aee22143bb614c5a": [
-    ["count", "plural", { "other": ["スレッドの作成を ", ["count"], " 回リクエストしました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["スレッドの作成を ", ["count"], " 回リクエストしました"]
+      }
+    ]
   ],
   "d0318fa3dbd215cf": [
     [
@@ -935,7 +1788,13 @@
       "plural",
       {
         "other": [
-          ["threads", "plural", { "other": [["threads"], " 件のスレッド"] }],
+          [
+            "threads",
+            "plural",
+            {
+              "other": [["threads"], " 件のスレッド"]
+            }
+          ],
           "に ",
           ["attachments"],
           " 件の添付ファイルを送信しました"
@@ -949,7 +1808,13 @@
       "plural",
       {
         "other": [
-          ["threads", "plural", { "other": [["threads"], " 件のスレッド"] }],
+          [
+            "threads",
+            "plural",
+            {
+              "other": [["threads"], " 件のスレッド"]
+            }
+          ],
           "に ",
           ["attachments"],
           " 件の添付ファイルを送信しようとしました"
@@ -963,7 +1828,13 @@
       "plural",
       {
         "other": [
-          ["threads", "plural", { "other": [["threads"], " 件のスレッド"] }],
+          [
+            "threads",
+            "plural",
+            {
+              "other": [["threads"], " 件のスレッド"]
+            }
+          ],
           "に添付ファイルを ",
           ["count"],
           " 回送信しました"
@@ -977,7 +1848,13 @@
       "plural",
       {
         "other": [
-          ["threads", "plural", { "other": [["threads"], " 件のスレッド"] }],
+          [
+            "threads",
+            "plural",
+            {
+              "other": [["threads"], " 件のスレッド"]
+            }
+          ],
           "に添付ファイルを ",
           ["count"],
           " 回送信しようとしました"
@@ -986,39 +1863,79 @@
     ]
   ],
   "47108fe98735eb17": [
-    ["attachments", "plural", { "other": [["attachments"], " 件の添付ファイルを送信しました"] }]
+    [
+      "attachments",
+      "plural",
+      {
+        "other": [["attachments"], " 件の添付ファイルを送信しました"]
+      }
+    ]
   ],
   "6da54246fead0e8f": [
     [
       "attachments",
       "plural",
-      { "other": [["attachments"], " 件の添付ファイルを送信しようとしました"] }
+      {
+        "other": [["attachments"], " 件の添付ファイルを送信しようとしました"]
+      }
     ]
   ],
   "798d9d14062b62a3": [
-    ["count", "plural", { "other": ["添付ファイルを ", ["count"], " 回送信しました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["添付ファイルを ", ["count"], " 回送信しました"]
+      }
+    ]
   ],
   "dbb01ccd9c779164": [
-    ["count", "plural", { "other": ["添付ファイルを ", ["count"], " 回送信しようとしました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["添付ファイルを ", ["count"], " 回送信しようとしました"]
+      }
+    ]
   ],
   "ee013911cb499b1e": "リンクされたプルリクエスト",
   "55b3d573e44ed675": "プルリクエストをリンクしようとしました",
   "a4929d2246c030dc": [
-    ["count", "plural", { "other": [["count"], " 件のプルリクエストをリンクしました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件のプルリクエストをリンクしました"]
+      }
+    ]
   ],
   "111753b9d199c017": [
-    ["count", "plural", { "other": [["count"], " 件のプルリクエストをリンクしようとしました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件のプルリクエストをリンクしようとしました"]
+      }
+    ]
   ],
   "bfb41b8d99a6f69d": "プルリクエストのリンクを解除しました",
   "3920d50c4926bb7f": "プルリクエストのリンクを解除しようとしました",
   "2616f2c36598d990": [
-    ["count", "plural", { "other": [["count"], " 件のプルリクエストのリンクを解除しました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件のプルリクエストのリンクを解除しました"]
+      }
+    ]
   ],
   "6aa38c9ff03e2b8f": [
     [
       "count",
       "plural",
-      { "other": [["count"], " 件のプルリクエストのリンクを解除しようとしました"] }
+      {
+        "other": [["count"], " 件のプルリクエストのリンクを解除しようとしました"]
+      }
     ]
   ],
   "9f42e4d4e7c6d292": "リンクされたプルリクエストを確認しました",
@@ -1027,30 +1944,48 @@
     [
       "count",
       "plural",
-      { "other": ["リンクされたプルリクエストを ", ["count"], " 回確認しました"] }
+      {
+        "other": ["リンクされたプルリクエストを ", ["count"], " 回確認しました"]
+      }
     ]
   ],
   "192eaedcd8d0b221": [
     [
       "count",
       "plural",
-      { "other": ["リンクされたプルリクエストを ", ["count"], " 回確認しようとしました"] }
+      {
+        "other": ["リンクされたプルリクエストを ", ["count"], " 回確認しようとしました"]
+      }
     ]
   ],
   "d8c2d73904ed6464": "レビューガイドの作成を開始しました",
   "acd1a8e32393a144": "レビューガイドの作成を開始しようとしました",
   "877b66695a4420cf": [
-    ["count", "plural", { "other": ["レビューガイドの作成を ", ["count"], " 回開始しました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["レビューガイドの作成を ", ["count"], " 回開始しました"]
+      }
+    ]
   ],
   "6aaebc8f7cf99094": [
     [
       "count",
       "plural",
-      { "other": ["レビューガイドの作成を ", ["count"], " 回開始しようとしました"] }
+      {
+        "other": ["レビューガイドの作成を ", ["count"], " 回開始しようとしました"]
+      }
     ]
   ],
   "618b3551410eea8b": [
-    ["failed", "plural", { "other": [["failed"], " 件のレビューガイドを開始できませんでした"] }]
+    [
+      "failed",
+      "plural",
+      {
+        "other": [["failed"], " 件のレビューガイドを開始できませんでした"]
+      }
+    ]
   ],
   "a8b4dd002a1ff797": [
     [
@@ -1076,22 +2011,58 @@
     ]
   ],
   "6c466123fc7afb1c": [
-    ["started", "plural", { "other": [["started"], " 件のレビューガイドを開始しました"] }]
+    [
+      "started",
+      "plural",
+      {
+        "other": [["started"], " 件のレビューガイドを開始しました"]
+      }
+    ]
   ],
   "8c1099e71b4c5938": [
-    ["started", "plural", { "other": [["started"], " 件のレビューガイドを開始しようとしました"] }]
+    [
+      "started",
+      "plural",
+      {
+        "other": [["started"], " 件のレビューガイドを開始しようとしました"]
+      }
+    ]
   ],
   "4c46497b3097aed7": [
-    ["count", "plural", { "other": [["count"], " 件のプルリクエストを読み取りました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件のプルリクエストを読み取りました"]
+      }
+    ]
   ],
   "a8968b7abd7a57e4": [
-    ["count", "plural", { "other": [["count"], " 件のプルリクエストの読み取りを試みました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件のプルリクエストの読み取りを試みました"]
+      }
+    ]
   ],
   "459a0c31f9863038": [
-    ["count", "plural", { "other": ["プルリクエストを ", ["count"], " 回一覧表示しました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["プルリクエストを ", ["count"], " 回一覧表示しました"]
+      }
+    ]
   ],
   "81ccdc101f05cf17": [
-    ["count", "plural", { "other": ["プルリクエストの一覧表示を ", ["count"], " 回試みました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["プルリクエストの一覧表示を ", ["count"], " 回試みました"]
+      }
+    ]
   ],
   "9ff3645f0472c778": [
     [
@@ -1114,17 +2085,31 @@
     ]
   ],
   "b3ac1bafdfdf800b": [
-    ["count", "plural", { "other": [["count"], " 件のプルリクエストの作成を試みました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件のプルリクエストの作成を試みました"]
+      }
+    ]
   ],
   "2d2774cfb87d6171": [
     [
       "count",
       "plural",
-      { "other": ["オープンなプルリクエストが ", ["count"], " 件見つかりました"] }
+      {
+        "other": ["オープンなプルリクエストが ", ["count"], " 件見つかりました"]
+      }
     ]
   ],
   "c8d38b96d239fd04": [
-    ["count", "plural", { "other": [["count"], " 件のプルリクエストを作成しました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件のプルリクエストを作成しました"]
+      }
+    ]
   ],
   "7aa6115c615934c6": [
     [
@@ -1141,25 +2126,67 @@
     ]
   ],
   "c8b06dca3b7a562b": [
-    ["count", "plural", { "other": [["count"], " 件のプルリクエストを更新しました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件のプルリクエストを更新しました"]
+      }
+    ]
   ],
   "81aa5ee351bbfbef": [
-    ["count", "plural", { "other": [["count"], " 件のプルリクエストの更新を試みました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件のプルリクエストの更新を試みました"]
+      }
+    ]
   ],
   "9b854f5e338441ec": [
-    ["count", "plural", { "other": ["プルリクエストに ", ["count"], " 回返信しました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["プルリクエストに ", ["count"], " 回返信しました"]
+      }
+    ]
   ],
   "1ded892230e8e671": [
-    ["count", "plural", { "other": ["プルリクエストへの返信を ", ["count"], " 回試みました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["プルリクエストへの返信を ", ["count"], " 回試みました"]
+      }
+    ]
   ],
   "8bd361a5eab11ad6": [
-    ["count", "plural", { "other": [["count"], " 件のプルリクエストのマージを試みました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件のプルリクエストのマージを試みました"]
+      }
+    ]
   ],
   "a1269ee753f73272": [
-    ["count", "plural", { "other": [["count"], " 件のプルリクエストをマージ待ちにしました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件のプルリクエストをマージ待ちにしました"]
+      }
+    ]
   ],
   "0288c52240119494": [
-    ["count", "plural", { "other": [["count"], " 件のプルリクエストをマージしました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件のプルリクエストをマージしました"]
+      }
+    ]
   ],
   "e43699e47fa07e86": [
     [
@@ -1176,36 +2203,86 @@
     ]
   ],
   "2356c8d5dd6540f1": [
-    ["count", "plural", { "other": ["CI ログを ", ["count"], " 回読み取りました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["CI ログを ", ["count"], " 回読み取りました"]
+      }
+    ]
   ],
   "c4c0a742fff35d79": [
-    ["count", "plural", { "other": ["CI ログの読み取りを ", ["count"], " 回試みました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["CI ログの読み取りを ", ["count"], " 回試みました"]
+      }
+    ]
   ],
   "9eda63067b2c880e": [
-    ["count", "plural", { "other": ["CI の再実行を ", ["count"], " 回試みました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["CI の再実行を ", ["count"], " 回試みました"]
+      }
+    ]
   ],
   "6c49a7f003b216bf": "再実行する失敗したチェックはありませんでした",
   "9455d93e2466d900": [
-    ["count", "plural", { "other": ["CI を ", ["count"], " 回再実行しました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["CI を ", ["count"], " 回再実行しました"]
+      }
+    ]
   ],
   "54621b78c1154894": [
-    ["count", "plural", { "other": [["count"], " 件のチェックを再実行できませんでした"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件のチェックを再実行できませんでした"]
+      }
+    ]
   ],
   "8adb8e8731b1e926": [
-    ["count", "plural", { "other": [["count"], " 件のチェックを再実行しました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件のチェックを再実行しました"]
+      }
+    ]
   ],
   "4aff4e6968acdaf6": [
     [
       "rerun",
       "plural",
-      { "other": [["rerun"], " 件のチェックを再実行し、", ["refused"], " 件は拒否されました"] }
+      {
+        "other": [["rerun"], " 件のチェックを再実行し、", ["refused"], " 件は拒否されました"]
+      }
     ]
   ],
   "7b7048dd26546035": [
-    ["count", "plural", { "other": [["count"], " 件のプルリクエストをレビューしました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件のプルリクエストをレビューしました"]
+      }
+    ]
   ],
   "9a2772060dcbd67b": [
-    ["count", "plural", { "other": [["count"], " 件のプルリクエストのレビューを試みました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件のプルリクエストのレビューを試みました"]
+      }
+    ]
   ],
   "e2255e49d1938b75": "このサーバーはファイルの添付をサポートしていません。",
   "5887433c45d03e78": "スレッドをコピーしました",
@@ -1445,12 +2522,21 @@
   "0c2ec130fcde3ee4": [["host"], " から互換性のないサーバー設定が送信されました。"],
   "e64a058cde21bcdc": "クライアントとサーバーを互換性のあるバージョンに更新してください。",
   "b0869ddd3f0cf8c2": "この接続ではホストのファイルを読み取れません。表示するには、新しいリンクでもう一度ペアリングしてください。",
+  "2682ac8c9cb59733": "アップロードに失敗しました。タップして再試行してください。",
   "e8e07f50232cd188": "0 バイト",
   "355422b3b11276a5": [["size"], " KB"],
   "afdd4f7405c2b82b": [["size"], " MB"],
   "de748d475a22455f": [["count"], " MB"],
   "6cb5e268412dbce5": [["count"], " KB"],
-  "8393d630bdc22274": [["count", "plural", { "other": [["count"], " バイト"] }]],
+  "8393d630bdc22274": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " バイト"]
+      }
+    ]
+  ],
   "5906e2d9c2a37c35": ["「", ["name"], "」は添付ファイルの上限 ", ["size"], " を超えています。"],
   "2cab5cc58b8bf952": "デバイスツールのバージョンはまだ確認されていません。",
   "faf9a54c3da0cfa0": "デバイスハブ",
@@ -1669,7 +2755,9 @@
     [
       "count",
       "plural",
-      { "other": [["account"], " として接続済み · ", ["count"], " 件のプロジェクトをリンク済み"] }
+      {
+        "other": [["account"], " として接続済み · ", ["count"], " 件のプロジェクトをリンク済み"]
+      }
     ]
   ],
   "16fdda75ed209332": "環境にセッションがありません。",
@@ -1753,13 +2841,41 @@
   "271334d88b8554f9": "サーバーの更新に失敗しました。",
   "65a0c52354e19a48": [
     "この ",
-    ["build", "select", { "nightly": "Nightly", "other": "安定版" }],
+    [
+      "build",
+      "select",
+      {
+        "nightly": "Nightly",
+        "other": "安定版"
+      }
+    ],
     " ビルドは ",
-    ["saved", "select", { "nightly": "Nightly", "other": "安定版" }],
+    [
+      "saved",
+      "select",
+      {
+        "nightly": "Nightly",
+        "other": "安定版"
+      }
+    ],
     " トラックから単独では更新できません。更新トラックを ",
-    ["build", "select", { "nightly": "Nightly", "other": "安定版" }],
+    [
+      "build",
+      "select",
+      {
+        "nightly": "Nightly",
+        "other": "安定版"
+      }
+    ],
     " に戻すか、更新トラックの横にある「レビュー」を使って ",
-    ["saved", "select", { "nightly": "Nightly", "other": "安定版" }],
+    [
+      "saved",
+      "select",
+      {
+        "nightly": "Nightly",
+        "other": "安定版"
+      }
+    ],
     " への切り替えを再試行してください。"
   ],
   "bea831d808c58a30": "サーバーの更新に失敗しました：",
@@ -1776,10 +2892,22 @@
   "d55b31cfbd775004": "サイドチャットを開始できませんでした。",
   "2e1ee8989c4cd350": "サイドチャットのメッセージを送信できませんでした。",
   "1f18ce565b54190e": [
-    ["count", "plural", { "other": [["count"], " 個のサブエージェントを開始しました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 個のサブエージェントを開始しました"]
+      }
+    ]
   ],
   "8dcc303435fdb484": [
-    ["count", "plural", { "other": [["count"], " 個のサブエージェントを実行しました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 個のサブエージェントを実行しました"]
+      }
+    ]
   ],
   "a70213a92747bc79": [["count"], " 件作業中"],
   "5cd31e4a180d5252": [["count"], " 件完了"],
@@ -1802,7 +2930,15 @@
     ]
   ],
   "9549028c19657d3b": "ワークフロー",
-  "8d8b53f61fcb4f53": [["count", "plural", { "other": [["count"], " 個のエージェント"] }]],
+  "8d8b53f61fcb4f53": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 個のエージェント"]
+      }
+    ]
+  ],
   "fcfa7391b5c4f2c3": [["count"], " 件作業中"],
   "6a1440dff6a3fcc6": [["count"], " 件完了"],
   "002b97b0c9b2c352": [["count"], " 件失敗"],
@@ -1830,14 +2966,44 @@
   "4124c529476df32b": [["label"], " ", ["elapsed"]],
   "afb937fdab286709": [["label"], " (", ["elapsed"], ")"],
   "2e3539a242bc0579": "サブエージェント",
-  "31dc3f2217048e35": [["count", "plural", { "other": [["count"], " 個のサブエージェント"] }]],
+  "31dc3f2217048e35": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 個のサブエージェント"]
+      }
+    ]
+  ],
   "9f2be60c5c4088af": "コマンド",
-  "3edf35ec15da6fc2": [["count", "plural", { "other": [["count"], " 個のコマンド"] }]],
+  "3edf35ec15da6fc2": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 個のコマンド"]
+      }
+    ]
+  ],
   "4ef14ea53a1ee0ae": "モニター",
-  "f333bc44746a3a7f": [["count", "plural", { "other": [["count"], " 個のモニター"] }]],
+  "f333bc44746a3a7f": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 個のモニター"]
+      }
+    ]
+  ],
   "8961edb3139b2008": "バックグラウンドタスク",
   "6468f143714ade18": [
-    ["count", "plural", { "other": [["count"], " 個のバックグラウンドタスク"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 個のバックグラウンドタスク"]
+      }
+    ]
   ],
   "e9f7bbee69f6ff6b": [["items"], "、", ["last"]],
   "9cbfb8fc9be6b579": ["プルリクエスト ", ["references"], " を監視中"],
@@ -1861,7 +3027,15 @@
   "caf3f25b645c4205": "ゴールを達成しました",
   "c2c6dc4b52093b02": [["used"], " トークン"],
   "7c23536b145592bd": [["used"], " / ", ["budget"], " トークン"],
-  "74af4f04a85b01e1": [["count", "plural", { "other": [["count"], " 件のチェック"] }]],
+  "74af4f04a85b01e1": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件のチェック"]
+      }
+    ]
+  ],
   "5b5ed7a7a3fd3c62": "ゴールを設定しました",
   "50a7302620702fd1": "OpenAI にフィードバックを送信しています...",
   "56b08973f1be2a25": "OpenAI にフィードバックを送信しました",
@@ -1881,7 +3055,15 @@
   "ffb70d35dc17a8fa": "リポジトリを選択",
   "3b547051bce84063": "リポジトリなし",
   "89a13c7190850571": "すべてのリポジトリ",
-  "ce2c6aa6b8e857c1": [["count", "plural", { "other": [["count"], " 件のリポジトリ"] }]],
+  "ce2c6aa6b8e857c1": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件のリポジトリ"]
+      }
+    ]
+  ],
   "a413c99814db28ad": "プッシュフックの承認",
   "a27e1df3756e7612": "このリポジトリのプッシュフックを実行しますか？",
   "cd0fd292769f4198": "フックファイル",
@@ -1957,9 +3139,33 @@
       }
     ]
   ],
-  "999562c318a5feab": [["count", "plural", { "other": [["count"], " 日"] }]],
-  "86df38dc79ddadb3": [["count", "plural", { "other": [["count"], " 時間"] }]],
-  "cf569fa5c17be3bc": [["count", "plural", { "other": [["count"], " 分"] }]],
+  "999562c318a5feab": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 日"]
+      }
+    ]
+  ],
+  "86df38dc79ddadb3": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 時間"]
+      }
+    ]
+  ],
+  "cf569fa5c17be3bc": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 分"]
+      }
+    ]
+  ],
   "ac6f2e080de06fc1": [["duration"], "後"],
   "8cd74f9ea1fb9909": "今朝",
   "07bd953b903252a7": "今日の午後",
@@ -2087,7 +3293,10 @@
     [
       "count",
       "plural",
-      { "one": [0, " 件のプルリクエストを監視中"], "other": [0, " 件のプルリクエストを監視中"] }
+      {
+        "one": [0, " 件のプルリクエストを監視中"],
+        "other": [0, " 件のプルリクエストを監視中"]
+      }
     ]
   ],
   "42734130338e7b36": [
@@ -2114,28 +3323,40 @@
     [
       "count",
       "plural",
-      { "one": [0, " 個のファイルを読み取りました"], "other": [0, " 個のファイルを読み取りました"] }
+      {
+        "one": [0, " 個のファイルを読み取りました"],
+        "other": [0, " 個のファイルを読み取りました"]
+      }
     ]
   ],
   "40c4bace49770ade": [
     [
       "count",
       "plural",
-      { "one": [0, " 個のファイルを変更しました"], "other": [0, " 個のファイルを変更しました"] }
+      {
+        "one": [0, " 個のファイルを変更しました"],
+        "other": [0, " 個のファイルを変更しました"]
+      }
     ]
   ],
   "a86e0679f69ee6d3": [
     [
       "count",
       "plural",
-      { "one": [0, " 個のコマンドを実行しました"], "other": [0, " 個のコマンドを実行しました"] }
+      {
+        "one": [0, " 個のコマンドを実行しました"],
+        "other": [0, " 個のコマンドを実行しました"]
+      }
     ]
   ],
   "43e688928d874713": [
     [
       "count",
       "plural",
-      { "one": [0, " 件のスレッドを作成しました"], "other": [0, " 件のスレッドを作成しました"] }
+      {
+        "one": [0, " 件のスレッドを作成しました"],
+        "other": [0, " 件のスレッドを作成しました"]
+      }
     ]
   ],
   "7baca5cf2ddf8cb6": [
@@ -2162,7 +3383,10 @@
     [
       "count",
       "plural",
-      { "one": ["Web を ", 0, " 回検索しました"], "other": ["Web を ", 0, " 回検索しました"] }
+      {
+        "one": ["Web を ", 0, " 回検索しました"],
+        "other": ["Web を ", 0, " 回検索しました"]
+      }
     ]
   ],
   "87c10abe82b4aaef": "ファイルを検索しました",
@@ -2170,21 +3394,30 @@
     [
       "count",
       "plural",
-      { "one": ["コードを ", 0, " 回検索しました"], "other": ["コードを ", 0, " 回検索しました"] }
+      {
+        "one": ["コードを ", 0, " 回検索しました"],
+        "other": ["コードを ", 0, " 回検索しました"]
+      }
     ]
   ],
   "12eb47c8a3086802": [
     [
       "count",
       "plural",
-      { "one": [0, " 個のツールを使用しました"], "other": [0, " 個のツールを使用しました"] }
+      {
+        "one": [0, " 個のツールを使用しました"],
+        "other": [0, " 個のツールを使用しました"]
+      }
     ]
   ],
   "37bbd2134091a996": [
     [
       "count",
       "plural",
-      { "one": [0, " 件の更新を受信しました"], "other": [0, " 件の更新を受信しました"] }
+      {
+        "one": [0, " 件の更新を受信しました"],
+        "other": [0, " 件の更新を受信しました"]
+      }
     ]
   ],
   "55be5bf2ac6ed38e": [["first"], "、", ["second"]],
@@ -2195,11 +3428,22 @@
     [
       "count",
       "plural",
-      { "=1": [["names"], " 連携を使用しました"], "other": [["names"], " 連携を使用しました"] }
+      {
+        "=1": [["names"], " 連携を使用しました"],
+        "other": [["names"], " 連携を使用しました"]
+      }
     ]
   ],
   "46b0d70b1b7b9425": [["names"], " を使用しました"],
-  "195afc0723099202": [["count", "plural", { "other": ["その他 ", 0, " 件の操作を実行しました"] }]],
+  "195afc0723099202": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["その他 ", 0, " 件の操作を実行しました"]
+      }
+    ]
+  ],
   "5ea0dddc41fe7f38": [
     [
       "status",
@@ -3754,6 +4998,20 @@
       }
     ]
   ],
+  "f54e05150600e1b3": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Supaterm ツールを検索しました",
+        "declined": "Supaterm ツールの検索を拒否しました",
+        "failed": "Supaterm ツールの検索に失敗しました",
+        "inProgress": "Supaterm ツールを検索中",
+        "other": "Supaterm ツールを検索中",
+        "stopped": "Supaterm ツールの検索を停止しました"
+      }
+    ]
+  ],
   "eaf3beb8101eccd9": "選択なし",
   "49b406b255637447": "プレビューは 50 MB 未満のファイルに限定されています。",
   "ad271893f311ae30": "このアーカイブには 2,048 個を超えるエントリが含まれています。",
@@ -4031,11 +5289,19 @@
     [
       "count",
       "plural",
-      { "other": ["リセットクレジット ", ["count"], " 件を保有 · 次の期限切れまで ", ["expires"]] }
+      {
+        "other": ["リセットクレジット ", ["count"], " 件を保有 · 次の期限切れまで ", ["expires"]]
+      }
     ]
   ],
   "6b8d559d76312da4": [
-    ["count", "plural", { "other": ["リセットクレジット ", ["count"], " 件を保有"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["リセットクレジット ", ["count"], " 件を保有"]
+      }
+    ]
   ],
   "c654435483563cc5": "リセットを使用",
   "6db8626a6ba79629": "アカウントのクレジットを 1 件使用し、現在のレート制限の期間をクリアします。この操作は元に戻せません。",
@@ -4156,13 +5422,32 @@
   ],
   "a6376c1c3cd384eb": "添付ファイルを開く",
   "67f96a9db7400aa3": "下書きから削除",
-  "0cd0953bc96d96f1": [{ "i": 1, "v": "v" }, "–", { "i": 2, "v": "v" }, " 行目"],
+  "0cd0953bc96d96f1": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "–",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " 行目"
+  ],
   "ec9cf2df4d5f01da": "コンテキストを利用できません。参照はペイロードなしでコピーされました。元のメッセージからもう一度コピーするか、削除してください。",
   "e5033e74847fcc0b": "このバージョンのアプリはこの種類のコンテキストに対応していません。送信時にペイロードは保持されます。",
   "a3ecf9b201227aaa": "コンテキストを貼り付けできませんでした",
   "6456979deb338e10": "下書きから添付ファイルやコンテキストの項目をいくつか削除してから、もう一度貼り付けてください。",
   "e801fd29a6a00ce7": "一部の添付ファイルをコピーできませんでした。コピー元の環境に再接続して、もう一度コピーしてください。",
-  "55480969afea52ac": [["count", "plural", { "other": [["titles"], " は別のマシンにあります。"] }]],
+  "55480969afea52ac": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["titles"], " は別のマシンにあります。"]
+      }
+    ]
+  ],
   "afbfe24dc5a37287": "一部のコンテキストを利用できません",
   "61b785d1b7ee5ad1": "それらの参照は利用不可として表示されます。",
   "3d544795d27b02ee": "もう一度コピーしてください。",
@@ -4259,13 +5544,27 @@
     " をセットアップするか、別のモデルを選んでください。"
   ],
   "76dd7a460d949bda": "サーバーが PDF を返しませんでした。接続を確認して、もう一度お試しください。",
-  "aba2fe3ecdb4e1ed": [["count", "plural", { "other": [["count"], " 個の添付ファイル"] }]],
+  "aba2fe3ecdb4e1ed": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 個の添付ファイル"]
+      }
+    ]
+  ],
   "946012c2d263ccd3": "思考中",
   "e9425ec49c42b470": "思考",
   "7e2c9d593ebbeb07": [["path"], " 他 ", ["count"], " 件"],
   "812f4df4864ba0f4": "コマンド",
   "edfda0363ba491fd": [
-    ["count", "plural", { "other": [["count"], " 個のファイルを変更しました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 個のファイルを変更しました"]
+      }
+    ]
   ],
   "2f7cc468e7ae06d8": [["fileName"], " を変更しました"],
   "d4471bc42477dbff": "Web を検索しました",
@@ -4286,7 +5585,15 @@
   "91fd96002f12aebc": "プランを更新しました",
   "dcd6d2153897f9d9": "ユーザーのメッセージ",
   "f43267cdde770d6a": "アシスタントのメッセージ",
-  "9e04b82c3fc2dbe5": [["count", "plural", { "other": [["count"], " 個の変更ファイル"] }]],
+  "9e04b82c3fc2dbe5": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 個の変更ファイル"]
+      }
+    ]
+  ],
   "1b8bff3c6b607a41": [["completed"], "/", ["total"], " 完了"],
   "765df8cc0e8f9ddd": "ファイルの変更",
   "91c3bfc16eff1f65": "ファイル検索",
@@ -4711,9 +6018,23 @@
   "84f46bbfb6d142e3": "入力待ち",
   "81637e5d81ca080e": "接続中",
   "63765670d612e2c0": [
-    ["count", "plural", { "other": ["アクティブなエージェント ", ["count"], " 個"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["アクティブなエージェント ", ["count"], " 個"]
+      }
+    ]
   ],
-  "6d57d44e56da252c": [["count", "plural", { "other": [["count"], " 件の確認が必要"] }]],
+  "6d57d44e56da252c": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件の確認が必要"]
+      }
+    ]
+  ],
   "1d8d992f311ad550": "エージェントのアクティビティ",
   "9a26c77caf8469e4": "アクティブなエージェントはありません",
   "018f9e5edf0f7b0a": ["更新するには ", ["app"], " を開いてください"],
@@ -4743,9 +6064,25 @@
     ["detail"],
     "。"
   ],
-  "8c94dde3db81a3ee": [["count", "plural", { "other": [["app"], " で他 ", ["count"], " 件"] }]],
+  "8c94dde3db81a3ee": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["app"], " で他 ", ["count"], " 件"]
+      }
+    ]
+  ],
   "3625dcd6c3fe7c45": "利用できる上限情報はありません",
-  "2d5547e5bb344a77": [["count", "plural", { "other": [["count"], " 個のアカウント · 合算"] }]],
+  "2d5547e5bb344a77": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 個のアカウント · 合算"]
+      }
+    ]
+  ],
   "4254e3d054697333": ["次回のリセット: ", ["time"]],
   "d476966d0432c477": ["リセット: ", ["time"]],
   "d4111b58decfa721": "リセット時刻は不明です",
@@ -4917,7 +6254,10 @@
     [
       "count",
       "plural",
-      { "=1": "ブラウザーを表示", "other": [["count"], " 個のブラウザータブを表示"] }
+      {
+        "=1": "ブラウザーを表示",
+        "other": [["count"], " 個のブラウザータブを表示"]
+      }
     ]
   ],
   "50a3f1ad686cf15d": "このスレッドで開いているブラウザータブを表示して操作します",
@@ -4927,7 +6267,13 @@
     "d": {
       "b": {
         "singular": "1 個のタブを開いています",
-        "other": [{ "i": 2, "v": "v" }, " 個のタブを開いています"]
+        "other": [
+          {
+            "i": 2,
+            "v": "v"
+          },
+          " 個のタブを開いています"
+        ]
       },
       "t": "s"
     }
@@ -5015,14 +6361,30 @@
   "7a06c344a44a1337": "選択を解除",
   "9dd213c5175c8eca": "すべて選択",
   "522b0a03d2b2eae6": "ここのエージェントがリンク先でできること",
-  "dbc792cc6573e39b": [["linked", "plural", { "other": [0, " 台のマシンをリンクしました。"] }]],
+  "dbc792cc6573e39b": [
+    [
+      "linked",
+      "plural",
+      {
+        "other": [0, " 台のマシンをリンクしました。"]
+      }
+    ]
+  ],
   "63f700e941af192e": [
     ["total"],
     " 台中 ",
     ["linked"],
     " 台をリンクしました。失敗したマシンは選択されたままなので、もう一度試せます。"
   ],
-  "d0b7b6ce548dcd16": [["count", "plural", { "other": [0, " 台のマシンをリンク"] }]],
+  "d0b7b6ce548dcd16": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [0, " 台のマシンをリンク"]
+      }
+    ]
+  ],
   "b550d04490078bda": "これで、ここのエージェントが選択した各マシンでスレッドを起動し、メッセージを送り、完了を待てるようになります。各リンクはそのマシンの「共有とアクセス」の「承認済みクライアント」に表示され、そこで取り消せます。",
   "c2553b323479499a": "このアプリは他のマシンを認識していません。先に「環境」で追加してください。",
   "03860d65c4052ab5": "リンク済みのマシンを確認しています…",
@@ -5050,7 +6412,14 @@
   ],
   "c22a5d130df5596a": "削除",
   "4c6b2d924da2c94d": "まだ接続されている環境はありません。",
-  "28494052dfb4647a": [{ "t": "Text", "i": 1, "c": "+" }, " をタップして追加してください。"],
+  "28494052dfb4647a": [
+    {
+      "t": "Text",
+      "i": 1,
+      "c": "+"
+    },
+    " をタップして追加してください。"
+  ],
   "b745d481a18e6108": "オフ",
   "c0c0088eed04bdaa": "ソース管理のリクエストをこの環境内にとどめます。",
   "66767f7dc1521327": "PR の読み取り",
@@ -5101,7 +6470,14 @@
   "d38572763ff761a9": "デバイスビューアーが予期せず停止しました。",
   "862a63c44633e278": "デバイスに接続しています...",
   "3d82cd0e788330e4": [
-    ["count", "plural", { "=1": "デバイスを表示", "other": [["count"], " 台のデバイスを表示"] }]
+    [
+      "count",
+      "plural",
+      {
+        "=1": "デバイスを表示",
+        "other": [["count"], " 台のデバイスを表示"]
+      }
+    ]
   ],
   "67f0f24add51966c": "このスレッドで開いているデバイスを表示して操作します",
   "de3efe0728808a78": {
@@ -5110,7 +6486,13 @@
     "d": {
       "b": {
         "singular": "1 台のデバイスを開いています",
-        "other": [{ "i": 2, "v": "v" }, " 台のデバイスを開いています"]
+        "other": [
+          {
+            "i": 2,
+            "v": "v"
+          },
+          " 台のデバイスを開いています"
+        ]
       },
       "t": "s"
     }
@@ -5236,13 +6618,29 @@
   "38c6c6f018794713": "ファイルを一覧表示するために ZIP をダウンロードしています。",
   "20bcb51b72f81d18": "そのまま読み込む",
   "d54c1e5dcbd19298": "ZIP 内のファイルを絞り込む",
-  "1b3dad9b33723237": [["count", "plural", { "other": [["count"], " 個のファイルを絞り込む"] }]],
+  "1b3dad9b33723237": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 個のファイルを絞り込む"]
+      }
+    ]
+  ],
   "66f913e97eedb754": "フィルターをクリア",
   "33d20d9ca15c2e17": ["「", ["query"], "」に一致するファイルはありません"],
   "c3ecfc7040383c5e": "フィルターはファイル名とフォルダーのパスを対象にします。",
   "3972e1cb9bc856a8": "この ZIP は空です",
   "a56ad1edaf7b6799": "ファイルがありません。",
-  "1d6570e528c6fab4": [["count", "plural", { "other": [["count"], " 個のファイル · ", ["size"]] }]],
+  "1d6570e528c6fab4": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 個のファイル · ", ["size"]]
+      }
+    ]
+  ],
   "da7046455e7d4ecb": "ZIP を開いています...",
   "2677b2dcc81ecb76": "ソースを表示",
   "c308e920ea5b5be3": "プレビューを表示",
@@ -5256,11 +6654,41 @@
   ],
   "1bc76534865951ed": "ファイルビューアーで開くか、保存するか、チャットに追加してください。",
   "98bea7379e80dfb1": [
-    { "i": 1, "v": "v" },
-    { "t": "Text", "i": 2, "c": [" ", "/ ", { "i": 3, "v": "v" }] }
+    {
+      "i": 1,
+      "v": "v"
+    },
+    {
+      "t": "Text",
+      "i": 2,
+      "c": [
+        " ",
+        "/ ",
+        {
+          "i": 3,
+          "v": "v"
+        }
+      ]
+    }
   ],
-  "e37a0d0f47315ac9": [["seconds", "plural", { "other": ["残り約 ", ["seconds"], " 秒"] }]],
-  "767a67990e9f80df": [["minutes", "plural", { "other": ["残り約 ", ["minutes"], " 分"] }]],
+  "e37a0d0f47315ac9": [
+    [
+      "seconds",
+      "plural",
+      {
+        "other": ["残り約 ", ["seconds"], " 秒"]
+      }
+    ]
+  ],
+  "767a67990e9f80df": [
+    [
+      "minutes",
+      "plural",
+      {
+        "other": ["残り約 ", ["minutes"], " 分"]
+      }
+    ]
+  ],
   "8b479a8cc85ec5d8": "スレッドを検索",
   "91dd9851247de1ac": "この環境",
   "265b5694c307f960": "スレッドのメッセージを検索しています…",
@@ -5316,13 +6744,31 @@
   "0644229de0bdfe32": "スヌーズしました",
   "bb92c9a3a1d69bb8": "ピン留めを解除しました",
   "cfa5f01a2eed3f3e": [
-    ["count", "plural", { "other": [["count"], " 件のスレッドを完了にしました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件のスレッドを完了にしました"]
+      }
+    ]
   ],
   "665b0fefb5dad10b": [
-    ["count", "plural", { "other": [["count"], "件のスレッドをスヌーズしました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], "件のスレッドをスヌーズしました"]
+      }
+    ]
   ],
   "30592e2c1fb19357": [
-    ["count", "plural", { "other": [["count"], "件のスレッドのピン留めを解除しました"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], "件のスレッドのピン留めを解除しました"]
+      }
+    ]
   ],
   "c9d86f68f5e2e61f": "元に戻す",
   "f046283284b14165": "環境の設定を開きます",
@@ -5411,36 +6857,96 @@
   "0035c2e07b3d465c": "スレッドを並べ替えるには、この環境に接続してください。",
   "a43197fc01c3931b": "スレッドを移動できませんでした。",
   "ff2be0a10ee97cdd": [
-    ["count", "plural", { "other": [["count"], " 件のスレッドを完了にできませんでした"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件のスレッドを完了にできませんでした"]
+      }
+    ]
   ],
   "391d9bdbbf456e1c": [
-    ["count", "plural", { "other": [["count"], " 件のスレッドを再オープンできませんでした"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件のスレッドを再オープンできませんでした"]
+      }
+    ]
   ],
   "0d201fedf15c35be": [
-    ["count", "plural", { "other": [["count"], "件のスレッドをスヌーズできませんでした"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], "件のスレッドをスヌーズできませんでした"]
+      }
+    ]
   ],
   "767a48d6d8f93ee5": [
-    ["count", "plural", { "other": [["count"], "件のスレッドを再開できませんでした"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], "件のスレッドを再開できませんでした"]
+      }
+    ]
   ],
   "589c51f650ba0b4d": [
-    ["count", "plural", { "other": [["count"], "件のスレッドをピン留めできませんでした"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], "件のスレッドをピン留めできませんでした"]
+      }
+    ]
   ],
   "0ed2ab439be022b6": [
-    ["count", "plural", { "other": [["count"], "件のスレッドのピン留めを解除できませんでした"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], "件のスレッドのピン留めを解除できませんでした"]
+      }
+    ]
   ],
   "a7d31a790bc73175": [
-    ["count", "plural", { "other": [["count"], "件のタイトルを再生成できませんでした"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], "件のタイトルを再生成できませんでした"]
+      }
+    ]
   ],
   "892bb98d33e1ccf2": "スレッドを未読にできませんでした。",
   "4c0c891c91aca1dd": "スレッドを未読にできませんでした",
   "a34a4a636f193311": [
-    ["count", "plural", { "other": [["count"], "件のスレッドを未読にできませんでした"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], "件のスレッドを未読にできませんでした"]
+      }
+    ]
   ],
   "34967004640915a5": [
-    ["count", "plural", { "other": [["count"], "件のスレッドをアーカイブできませんでした"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], "件のスレッドをアーカイブできませんでした"]
+      }
+    ]
   ],
   "67b15904fced4288": [
-    ["count", "plural", { "other": [["count"], "件のスレッドを削除しますか？"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], "件のスレッドを削除しますか？"]
+      }
+    ]
   ],
   "46d17a7af9b7dd41": [
     [
@@ -5452,7 +6958,13 @@
     ]
   ],
   "5fb8231d1d42c797": [
-    ["count", "plural", { "other": [["count"], "件のスレッドを削除できませんでした"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], "件のスレッドを削除できませんでした"]
+      }
+    ]
   ],
   "ec7b0cdfbad3781b": "最近の検索",
   "864ca44018ff0359": "検索履歴を消去",
@@ -5461,7 +6973,13 @@
   "db330a304b3c7a17": "未接続",
   "b657e8b493467eb8": [["environment"], " に再接続しています"],
   "d4efac8239be04b7": [
-    ["count", "plural", { "other": [["count"], " 個の環境に再接続しています"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 個の環境に再接続しています"]
+      }
+    ]
   ],
   "45309e4e87cd56db": "環境に接続しています",
   "552e6bb504844616": "保存されている環境からプロジェクトとスレッドを読み込んでいます。",
@@ -5514,7 +7032,15 @@
   "96206d46c7293cb4": ["Issue ", ["key"]],
   "1f98096d0fadb260": ["作成者: ", ["author"]],
   "fcaa80e9ecc2d988": "不明な作成者",
-  "0d98ad687ea383e8": [["count", "plural", { "other": [["count"], " 件のコメント"] }]],
+  "0d98ad687ea383e8": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件のコメント"]
+      }
+    ]
+  ],
   "49e9fd60a80f16b4": ["Issue の状態、", ["state"]],
   "10970e64555d9978": "Issue の状態",
   "dba9c00ab2c89e1a": "不明な作成者",
@@ -5538,12 +7064,30 @@
   "ca8e4f30a27fbf0a": "共有…",
   "b1be806dc7b23b2f": "この Issue を読み込めませんでした",
   "aebdcc0ed8a1d53c": [
-    ["count", "plural", { "other": ["アクティビティ · ", ["count"], " 件のコメント"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["アクティビティ · ", ["count"], " 件のコメント"]
+      }
+    ]
   ],
   "3a02a2fef4bc8115": "アクティビティ",
   "ba3fa151a0d1cbad": "以前のコメントを読み込む",
-  "dd9fcfe87ea82d44": [{ "i": 1, "v": "v" }, "前にクローズ"],
-  "a2660cb34c30e67d": [{ "i": 1, "v": "v" }, "前にオープン"],
+  "dd9fcfe87ea82d44": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "前にクローズ"
+  ],
+  "a2660cb34c30e67d": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "前にオープン"
+  ],
   "115e0df4e8da2704": "担当者",
   "7dd58ad67a6de5ba": "なし",
   "325276a3fe4e9d12": "リンクされたプルリクエスト",
@@ -5712,9 +7256,23 @@
   "8156695ea17955e1": "ボットのコメント",
   "11cbde252e47d425": "解決済みまたは却下済み",
   "eb481dd84d147c71": [
-    ["count", "plural", { "other": ["アクティビティを絞り込み、", ["count"], " 件を非表示"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["アクティビティを絞り込み、", ["count"], " 件を非表示"]
+      }
+    ]
   ],
-  "3ce1cc488235b668": [["count", "plural", { "other": [["count"], " 件を非表示"] }]],
+  "3ce1cc488235b668": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件を非表示"]
+      }
+    ]
+  ],
   "b8a8a3eef202d4c7": "古い順",
   "3446540566683f55": "ユーザーをメンション",
   "1e69f6a7c7aabdb9": "ユーザーを検索しています...",
@@ -5730,7 +7288,15 @@
   "26ba7633b90e5509": [["token"], " を挿入"],
   "42b633fa314d2bfd": "スレッドを続行",
   "d475e4e108c9d838": [
-    ["term", "select", { "cr": "変更リクエストで作業", "mr": "MR で作業", "other": "PR で作業" }]
+    [
+      "term",
+      "select",
+      {
+        "cr": "変更リクエストで作業",
+        "mr": "MR で作業",
+        "other": "PR で作業"
+      }
+    ]
   ],
   "3b536c36933ef841": ["レビューを送信 · ", ["count"]],
   "846ad05aa40f57bc": [
@@ -5764,8 +7330,24 @@
   "b3ba5706e76376b1": "下書きをこの行に移動",
   "eebba08e4433c901": "レビューコメントを追加",
   "b64f938e8214f6f9": "行をコピー",
-  "8fa4930dcd63cbe2": [["count", "plural", { "other": [["count"], " 個のテストを非表示"] }]],
-  "8b2ce8900d073683": [["count", "plural", { "other": [["count"], " 件の確認済みを非表示"] }]],
+  "8fa4930dcd63cbe2": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 個のテストを非表示"]
+      }
+    ]
+  ],
+  "8b2ce8900d073683": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件の確認済みを非表示"]
+      }
+    ]
+  ],
   "97a2c67c2d848980": "変更を再読み込み",
   "6aa91844c16ae98a": "すべてのファイルが非表示です",
   "6f0b0faf488b3b8f": "このレビューでは確認済みファイルは非表示です。",
@@ -5872,16 +7454,50 @@
   "5adf6b20efd9050f": "モック",
   "a797a614624e676b": "生成ファイル",
   "287c3a4af473530e": "ドキュメント",
-  "9813ea2974604fdf": [["count", "plural", { "other": ["表示中のファイル ", ["count"], " 個"] }]],
-  "1fa5848811dcc79d": [
-    ["count", "plural", { "other": [["count"], " 個の確認済みファイルを非表示"] }]
+  "9813ea2974604fdf": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["表示中のファイル ", ["count"], " 個"]
+      }
+    ]
   ],
-  "a23040dd4c83ab42": [["count", "plural", { "other": [["count"], " 件を確認済み"] }]],
+  "1fa5848811dcc79d": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 個の確認済みファイルを非表示"]
+      }
+    ]
+  ],
+  "a23040dd4c83ab42": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件を確認済み"]
+      }
+    ]
+  ],
   "3305c46717f8dac4": [
-    ["count", "plural", { "other": [["count"], " 個のテストファイルを非表示"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 個のテストファイルを非表示"]
+      }
+    ]
   ],
   "31de93afb846448c": "テストファイルを含む",
-  "00326f5c7cd888bf": [{ "i": 1, "v": "v" }, " から名前を変更"],
+  "00326f5c7cd888bf": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " から名前を変更"
+  ],
   "bfa2f673593efc5c": "テキストの変更はありません。",
   "e2fb20ffcf133b45": "変更されたファイル",
   "301b6a247f93d3b3": "作成者を検索",
@@ -6006,7 +7622,13 @@
   ],
   "ae986f9761174092": "マージ操作を完了できませんでした",
   "7ee6245234479da9": [
-    ["count", "plural", { "other": ["スタックの ", ["count"], " 層をマージしますか？"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["スタックの ", ["count"], " 層をマージしますか？"]
+      }
+    ]
   ],
   "4d9d14fdf6313400": [
     [
@@ -6148,7 +7770,15 @@
   "8a8c007a40e085a1": "変更をリクエストするには要約が必要です…",
   "06c06a503c83530f": "レビューの要約を書く…",
   "527e1f51d9197bb0": "コメントを書く…",
-  "58531a05c2977b9e": [["count", "plural", { "other": ["保留中の行コメント ", ["count"], " 件"] }]],
+  "58531a05c2977b9e": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["保留中の行コメント ", ["count"], " 件"]
+      }
+    ]
+  ],
   "ec7c2ee84df7b03b": "ブランチが変更されました · タップして新しい行を選択",
   "80859620effebb80": "タップして編集",
   "8548f1e331cf7d33": [
@@ -6240,7 +7870,14 @@
   "d87f14c8d9a1e099": "概要",
   "1fbb9b3b758e0d32": "ガイド",
   "129a5cce3c991555": "これらのフィルターに一致するアクティビティはありません。",
-  "eee7d2e73ea2c1eb": [{ "i": 1, "v": "v" }, " ", "前に更新"],
+  "eee7d2e73ea2c1eb": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ",
+    "前に更新"
+  ],
   "33bc2aeaf6694cf8": "スタック",
   "2d73953823ca7484": [["position"], " / ", ["total"]],
   "b53051b56dba06cd": ["スタック、", ["position"], " / ", ["total"]],
@@ -6254,7 +7891,10 @@
   "2966a0d97a92dcbe": "現在",
   "10dd46df0a211c98": [
     "ベース: ",
-    { "i": 1, "v": "v" },
+    {
+      "i": 1,
+      "v": "v"
+    },
     "。レイヤーを開いてレビューするか、そのレイヤーまでスタックをマージしてください。"
   ],
   "851c8209ec0023a3": [
@@ -6293,7 +7933,15 @@
   "e6b6d7c2d3ae4edf": ["チェック、", ["summary"]],
   "c61f219027f06384": "失敗したチェックを修正",
   "abe99a26b344810d": "ワークフローを承認",
-  "b0476c8482e006fa": [["count", "plural", { "other": [["count"], " 件が承認待ち"] }]],
+  "b0476c8482e006fa": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件が承認待ち"]
+      }
+    ]
+  ],
   "8b0e2886155800bd": [
     [
       "term",
@@ -6308,7 +7956,15 @@
   "45694dc925ebd69f": "プロバイダーでチェックを開く",
   "d1bc613329880d96": ["ブランチ、", ["summary"]],
   "1b609c308e4c1f1d": [
-    ["method", "select", { "merge": "マージ", "other": [["method"]], "rebase": "リベース" }],
+    [
+      "method",
+      "select",
+      {
+        "merge": "マージ",
+        "other": [["method"]],
+        "rebase": "リベース"
+      }
+    ],
     "で更新"
   ],
   "1181fa7e29e65192": "不明なレビュアー",
@@ -6326,20 +7982,64 @@
   "2ea75752b27ee653": [["path"], " の未解決のディスカッションを開く"],
   "61f42539358d6835": ["コミット ", ["sha"], " を表示、", ["headline"]],
   "928d3424675dfce4": [
-    { "t": "Text", "i": 1, "c": { "i": 2, "v": "v" } },
-    { "t": "Text", "i": 3, "c": " が承認しました" }
+    {
+      "t": "Text",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    {
+      "t": "Text",
+      "i": 3,
+      "c": " が承認しました"
+    }
   ],
   "e22ef57cbb035e7f": [
-    { "t": "Text", "i": 1, "c": { "i": 2, "v": "v" } },
-    { "t": "Text", "i": 3, "c": " が変更をリクエストしました" }
+    {
+      "t": "Text",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    {
+      "t": "Text",
+      "i": 3,
+      "c": " が変更をリクエストしました"
+    }
   ],
   "d8c589a7b99420a2": [
-    { "t": "Text", "i": 1, "c": { "i": 2, "v": "v" } },
-    { "t": "Text", "i": 3, "c": " がコメントしました" }
+    {
+      "t": "Text",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    {
+      "t": "Text",
+      "i": 3,
+      "c": " がコメントしました"
+    }
   ],
   "e8209ed8444d2a47": [
-    { "t": "Text", "i": 1, "c": { "i": 2, "v": "v" } },
-    { "t": "Text", "i": 3, "c": " がディスカッションを開始しました" }
+    {
+      "t": "Text",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    {
+      "t": "Text",
+      "i": 3,
+      "c": " がディスカッションを開始しました"
+    }
   ],
   "29f0824614831f53": "概要",
   "62c3b9089374dccf": "プロバイダーにさらにアクティビティがあります。",
@@ -6458,7 +8158,11 @@
     [
       "term",
       "select",
-      { "cr": "この変更リクエストを説明", "mr": "この MR を説明", "other": "この PR を説明" }
+      {
+        "cr": "この変更リクエストを説明",
+        "mr": "この MR を説明",
+        "other": "この PR を説明"
+      }
     ]
   ],
   "5bf0e73a149fca8c": "フィードバックに対応",
@@ -6467,14 +8171,24 @@
     [
       "term",
       "select",
-      { "cr": "変更リクエストをウォッチ", "mr": "MR をウォッチ", "other": "PR をウォッチ" }
+      {
+        "cr": "変更リクエストをウォッチ",
+        "mr": "MR をウォッチ",
+        "other": "PR をウォッチ"
+      }
     ]
   ],
   "d640091c26cf252c": "動画",
   "a79c4de5be78c27b": ["旧 ", ["line"], " 行目"],
   "85f11a02707e14fa": [["line"], " 行目"],
   "ba8ee110f0416097": [
-    ["count", "plural", { "other": [["count"], " 件のコメント · タップして開く"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件のコメント · タップして開く"]
+      }
+    ]
   ],
   "293787b26fcef422": "保留中のレビュー · タップして編集",
   "89225c450ff7f5a6": [
@@ -6563,7 +8277,9 @@
     [
       "count",
       "plural",
-      { "other": [["label"], "、#", ["number"], " までのスタック ", ["count"], " 層"] }
+      {
+        "other": [["label"], "、#", ["number"], " までのスタック ", ["count"], " 層"]
+      }
     ]
   ],
   "c25af012d8b60677": "オープン",
@@ -6576,25 +8292,95 @@
   "b460412f890fb935": "スキップ",
   "c07f8d5c177034ec": "中立",
   "a1a649d4ccc2fbc1": [["passed"], " / ", ["total"]],
-  "97129fcb236b92c2": [["count", "plural", { "other": [["count"], " 件のチェックが失敗"] }]],
+  "97129fcb236b92c2": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件のチェックが失敗"]
+      }
+    ]
+  ],
   "574f50e3062ab501": "チェックに対応が必要です",
-  "46c60b6d49263467": [["count", "plural", { "other": [["count"], " 件が操作待ち"] }]],
-  "8802e6b9ae8df7b9": [["count", "plural", { "other": [["count"], " 件が保留中"] }]],
+  "46c60b6d49263467": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件が操作待ち"]
+      }
+    ]
+  ],
+  "8802e6b9ae8df7b9": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件が保留中"]
+      }
+    ]
+  ],
   "653692a820450798": [["total"], " 件中 ", ["passed"], " 件が成功"],
   "6ec90227c1607200": "すべてのチェックに成功しました",
-  "31d72dc8c4834ab1": [["count", "plural", { "other": [["count"], " 件完了"] }]],
+  "31d72dc8c4834ab1": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件完了"]
+      }
+    ]
+  ],
   "2e27dde274c005b2": "報告されたチェックはありません",
-  "473ee737e88958f1": [["count", "plural", { "other": [["count"], " 人のレビュアー"] }]],
+  "473ee737e88958f1": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 人のレビュアー"]
+      }
+    ]
+  ],
   "592f0ea558125300": [["login"], " が承認"],
-  "02ecdb6724c5e839": [["count", "plural", { "other": [["count"], " 件承認済み"] }]],
-  "0def1e03352c60d3": [["count", "plural", { "other": [["count"], " 件コメント済み"] }]],
+  "02ecdb6724c5e839": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件承認済み"]
+      }
+    ]
+  ],
+  "0def1e03352c60d3": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件コメント済み"]
+      }
+    ]
+  ],
   "331f996f662b518c": "レビュー待ち",
   "012ee99f555bf037": "レビューを依頼",
-  "f70dd18f2a580564": [["count", "plural", { "other": [["count"], " 件リクエスト済み"] }]],
+  "f70dd18f2a580564": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件リクエスト済み"]
+      }
+    ]
+  ],
   "4bd5e84ea39b7c8b": "割り当てなし",
   "184c8e3ca6fa77ec": [["branch"], " より遅れています"],
   "3e54b96ccd99a3d1": [
-    ["count", "plural", { "other": [["branch"], " より ", ["count"], " 件遅れ"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["branch"], " より ", ["count"], " 件遅れ"]
+      }
+    ]
   ],
   "da7dbb06eb0521bc": "最新の状態です",
   "ee1bae693dd07db6": "競合なし",
@@ -6622,7 +8408,15 @@
   "479890264f91101c": "このスレッドの下書きからコンテキストをいくつか削除して、もう一度お試しください。",
   "c0b63ef11f7acaf9": ["#", ["number"], " について質問"],
   "dfc9f338565bb61e": "スレッドを開けませんでした",
-  "13d7d30a54f4665a": [["count", "plural", { "other": ["スレッドの更新 ", ["count"], " 件"] }]],
+  "13d7d30a54f4665a": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["スレッドの更新 ", ["count"], " 件"]
+      }
+    ]
+  ],
   "492e983fffbd2d95": "スレッドの通知",
   "628d91d89ebfa883": "ライブアクティビティ",
   "f0d9638cc469215d": "時点",
@@ -6638,7 +8432,15 @@
   "92fbdf7c56befe5a": "通知は正常に動作しています",
   "a1578428b5f6df44": "ファイルへのコメント",
   "63db6c03731f2fdf": [["first"], "-", ["last"], " 行目"],
-  "ec5cd28c3ec0c4fa": [["count", "plural", { "other": [["count"], " 行を選択"] }]],
+  "ec5cd28c3ec0c4fa": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 行を選択"]
+      }
+    ]
+  ],
   "875071cd22e01c61": "画像を貼り付けできませんでした",
   "3b7c21201052446a": "コメントを追加",
   "360ead52d7163dcc": "画像を追加",
@@ -6667,7 +8469,13 @@
   "3431477a42a1792e": "この差分は空です。",
   "ea27dee4af84c962": "差分の一部",
   "c3ceec490d628d41": "レビューを利用できません",
-  "e2688849f060f4c9": [{ "i": 1, "v": "v" }, " でのこのターンの変更は一覧表示できません。"],
+  "e2688849f060f4c9": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " でのこのターンの変更は一覧表示できません。"
+  ],
   "f9e124abc0696b12": "ネイティブの差分ビューを利用できません。生のパッチを表示しています。",
   "eaddaf7b04ab7acf": "この差分は大きすぎてすべてを表示できません。",
   "1adacc19d5be9bbf": "未対応の形式です。差分の内容を利用できません。",
@@ -6684,7 +8492,15 @@
   "9928b8d47dd6995d": "ステージ済み、未ステージ、追跡対象外のファイル",
   "47e42af053fd291e": ["ターン ", ["count"]],
   "f4dc0aa066615c13": ["差分 ", ["status"]],
-  "2c0675cc4a73fd46": [["count", "plural", { "other": [["count"], " 個のファイルを変更"] }]],
+  "2c0675cc4a73fd46": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 個のファイルを変更"]
+      }
+    ]
+  ],
   "bd8ff8a574e0730c": "ベースブランチを利用できません",
   "4eeb60a196822842": "テキスト以外のファイル",
   "d990a3001f66296a": "このファイル形式では差分のプレビューを利用できません。",
@@ -6699,7 +8515,15 @@
   "03964e427345c66f": "このプレビューはサイズの上限を超えています。表示されている変更は不完全です。数にはすべての変更が含まれます。",
   "c935146ed628e321": "このプレビューはサイズ上限を超えています。表示されている変更は不完全です。",
   "2f88c222a37f8bb1": "別の行をタップして範囲を選択",
-  "96d0a9d0e6ec43e4": [["count", "plural", { "other": [["count"], " 行"] }]],
+  "96d0a9d0e6ec43e4": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 行"]
+      }
+    ]
+  ],
   "1a81ba3d88b688b6": "範囲の終わりを選択",
   "c48d0a86cc82958b": "ファイルのプレビューがサイズの上限を超えています。数にはすべての変更が含まれます。",
   "71ad2e0105adec60": "ファイルのプレビューを表示できませんでした。",
@@ -6750,7 +8574,15 @@
   ],
   "2ba0f280f63fb82d": [["provider"], " のモデルを検索"],
   "3dd684fce2f7fd48": "文字起こしモデルを検索",
-  "7a656abfe379ae42": [["count", "plural", { "other": [["count"], " 個のモデルをすべて表示"] }]],
+  "7a656abfe379ae42": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 個のモデルをすべて表示"]
+      }
+    ]
+  ],
   "d45c9b60b0f0ab3d": "クラウドの音声入力を有効にできませんでした",
   "3ba3155361fa7f40": "デバイスのストレージを確認して、もう一度プロバイダーを選んでください。",
   "ac651a03d06afa23": "API キーを更新できませんでした",
@@ -6931,7 +8763,13 @@
   "028bf979f151d2a6": [["provider"], " を更新"],
   "765b349b61bb515d": "この環境はこのデバイスに保存されていません。",
   "7489306a36fff015": "管理するにはこの環境に接続してください。",
-  "8b48abfdcbafa969": ["管理元: ", { "i": 1, "v": "v" }],
+  "8b48abfdcbafa969": [
+    "管理元: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "d3284a7eb4a66f1b": "環境のマシンでこのプロバイダーを更新してください。",
   "0dba4d3b48f689c8": "キューに追加",
   "956651298f452ba0": "メッセージは待機し、現在のターンが終わった後に実行されます。",
@@ -6947,7 +8785,10 @@
   "009cca2f3dd7fb4d": "チャット",
   "c44d11fba59128ae": [
     "1 つのメッセージだけもう一方のオプションを使うには、送信ボタンを長押しします。ハードウェアキーボードでは、",
-    { "i": 1, "v": "v" },
+    {
+      "i": 1,
+      "v": "v"
+    },
     " を押しながら送信します。"
   ],
   "50ae0e89d9005c59": [
@@ -7041,7 +8882,15 @@
   "a7e28cc09bb85621": "チェックアウトを削除",
   "006696ad3b4cd3fd": "プロジェクトを削除",
   "ece74a6a5db59887": ["「", ["project"], "」を削除できませんでした"],
-  "6b790262919a7486": [["count", "plural", { "other": [["count"], " 個のチェックアウト"] }]],
+  "6b790262919a7486": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 個のチェックアウト"]
+      }
+    ]
+  ],
   "8ba15fd303692673": "プロジェクト名を保存",
   "5e8486b4fd70d886": "整理",
   "afe1ac560807e2bf": "ピン留め",
@@ -7131,7 +8980,14 @@
   "229961ee1c32a532": "制限された権限",
   "8f39cc482f66da12": "接続できるアカウントはありません",
   "91763d36f1754591": "Web またはデスクトップの 設定 → プロバイダー でプロバイダーを追加してください。",
-  "4072ed310308636f": ["サインインページでコード ", { "i": 1, "v": "v" }, " を入力してください。"],
+  "4072ed310308636f": [
+    "サインインページでコード ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " を入力してください。"
+  ],
   "e7328c4b12b9be0e": "ブラウザーで最後のページを開けない場合は、そのアドレス全体を以下に貼り付けてください。",
   "776b57ff6b80a04d": "設定を検索",
   "b35682794f0edef1": "接続",
@@ -7227,7 +9083,13 @@
   "b751a2090c6d9411": "スケジュールされた各実行の前に実行されます。終了コードが 0 の場合のみエージェントが開始します。",
   "831c6136a8c83755": "時刻は環境のタイムゾーンを使用します。スマートフォンのタイムゾーンとは異なる場合があります。",
   "adae883fd7189da7": "タスクを読み込んでいます…",
-  "3c2bc9e956ca3e16": ["前回の実行は失敗しました: ", { "i": 1, "v": "v" }],
+  "3c2bc9e956ca3e16": [
+    "前回の実行は失敗しました: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "ad3fe30b154b130f": "スレッド",
   "e6535d88f90039cc": "継承",
   "fcb18a83e2b5e855": "リポジトリの supaterm.json を使用するか、再帰的に初期化します。",
@@ -7297,7 +9159,10 @@
   "3c65f5fcf5915911": "混在",
   "373a91e6afc23b7b": [
     "一部の設定は ",
-    { "i": 1, "v": "v" },
+    {
+      "i": 1,
+      "v": "v"
+    },
     " によって管理されており、ここでは変更できません。"
   ],
   "982f001ae8ae0e6c": "モバイルに動的ワークフローを追加",
@@ -7331,7 +9196,14 @@
   "855412abbed9880e": "文字起こしモデルはありません",
   "bdd86981622f76e5": "別の名前または言語を試してください。",
   "53a5d4ef64195bf9": [["environment"], " には一覧表示できるモデルがありません。"],
-  "dc16fc958b82f0b8": ["この接続では ", { "i": 1, "v": "v" }, " の設定を変更できません。"],
+  "dc16fc958b82f0b8": [
+    "この接続では ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " の設定を変更できません。"
+  ],
   "808b3a9d2407bcf3": "有線",
   "d9c969ed5c516772": "その他の有線",
   "dd198a3086d4d527": "ここに表示されていないヘッドセットと USB マイク",
@@ -7432,12 +9304,25 @@
     " で追加してください"
   ],
   "9a31254219130c6a": [
-    { "i": 1, "v": "v" },
+    {
+      "i": 1,
+      "v": "v"
+    },
     " ",
-    { "t": "Text", "i": 2, "c": { "i": 3, "v": "v" } },
+    {
+      "t": "Text",
+      "i": 2,
+      "c": {
+        "i": 3,
+        "v": "v"
+      }
+    },
     " ",
     "(エラー率 ",
-    { "i": 4, "v": "v" },
+    {
+      "i": 4,
+      "v": "v"
+    },
     "%)"
   ],
   "1fb72ef67210fc7b": "このアカウントの名前を入力してください。",
@@ -7450,19 +9335,59 @@
   "9d1b5fc49478c312": "最初の実行で開始",
   "8ff45796457632f4": ["スレッド ", ["id"]],
   "652b56316179c8ac": "毎週",
-  "dfa48ee9d2d04b19": [["count", "plural", { "other": [["count"], " 週間"] }]],
+  "dfa48ee9d2d04b19": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 週間"]
+      }
+    ]
+  ],
   "ea11cc4b2e5853c4": "毎時",
   "21edb7ff285440e2": "毎分",
   "4fbc8aa06f231e12": "毎秒",
-  "b08d76138a9ffcfe": [["count", "plural", { "other": [["count"], " 秒"] }]],
+  "b08d76138a9ffcfe": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 秒"]
+      }
+    ]
+  ],
   "a45ee8d7ba49d17f": "毎ミリ秒",
-  "263da94148db8693": [["count", "plural", { "other": [["count"], " ミリ秒"] }]],
+  "263da94148db8693": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " ミリ秒"]
+      }
+    ]
+  ],
   "d0711f8d3fc5ae83": [["duration"], "ごと"],
   "7a2c2ccddcf38140": "次回の実行は不明",
   "26d505c29e2ee659": "まもなく次回の実行",
   "d9528e496229ba89": "次回の実行は 1 分以内",
-  "4a9208c4dc20e53b": [["count", "plural", { "other": ["次回の実行は ", ["count"], " 分後"] }]],
-  "327d32e45a014ab0": [["count", "plural", { "other": ["次回の実行は ", ["count"], " 時間後"] }]],
+  "4a9208c4dc20e53b": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["次回の実行は ", ["count"], " 分後"]
+      }
+    ]
+  ],
+  "327d32e45a014ab0": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["次回の実行は ", ["count"], " 時間後"]
+      }
+    ]
+  ],
   "40402884ad2608fd": ["次回の実行は明日の ", ["time"]],
   "d312196d36b0344c": [
     [
@@ -7658,14 +9583,18 @@
     [
       "count",
       "plural",
-      { "other": ["共有された画像のうち最初の ", ["count"], " 枚のみ添付しました。"] }
+      {
+        "other": ["共有された画像のうち最初の ", ["count"], " 枚のみ添付しました。"]
+      }
     ]
   ],
   "0bcb2ff59a02b896": [
     [
       "count",
       "plural",
-      { "other": ["共有されたファイルのうち最初の ", ["count"], " 個のみ添付しました。"] }
+      {
+        "other": ["共有されたファイルのうち最初の ", ["count"], " 個のみ添付しました。"]
+      }
     ]
   ],
   "826b09a7a6670d64": "共有されたファイルの 1 つを読み取れませんでした。",
@@ -7738,7 +9667,13 @@
   "5c0eb4217bb673bd": "ChatGPT プランを使用中",
   "6df4c22a9ae17336": "使用量を管理",
   "a78c8455ab1af621": "承認の判断を送信できませんでした。",
-  "9230d94c079eb365": [{ "i": 1, "v": "v" }, " からの承認"],
+  "9230d94c079eb365": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " からの承認"
+  ],
   "43c5fbd02c6f330a": "表示を減らす",
   "918cd5477d0c0e9b": "メッセージ全体を表示",
   "56ef974c72b05473": "写真を撮る",
@@ -7782,7 +9717,13 @@
   "bfb9a8421ee70d25": ["環境を選択、", ["label"], "、接続済み"],
   "b2368118f0a108d8": ["環境、", ["label"], "、オフライン"],
   "3ad6b7b92a31c247": ["環境、", ["label"], "、接続済み"],
-  "df5fdc7a4d8c2be3": [{ "i": 1, "v": "v" }, " 上"],
+  "df5fdc7a4d8c2be3": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " 上"
+  ],
   "36dae310b3c1b364": "最初のメッセージの後に利用できます",
   "cd33167e7c49cac0": "この操作には保存済みのスレッドが必要です。",
   "bd011a70a5d3a000": "プルできませんでした",
@@ -7835,17 +9776,26 @@
   "03ce9bea5f88ddbd": "このアプリでは、これがあなたのマシンかどうかを確認できません。貼り付けたペアリングコードはそのアドレスに送信されます。",
   "890d9af4a3637219": [
     "このアプリには、別のマシンから到達できる ",
-    { "i": 1, "v": "v" },
+    {
+      "i": 1,
+      "v": "v"
+    },
     " のアドレスがありません。https または Tailscale のアドレスを入力してください。"
   ],
   "191665acbbfd61d4": [
     "この環境はすでに ",
-    { "i": 1, "v": "v" },
+    {
+      "i": 1,
+      "v": "v"
+    },
     " にリンクされています。エージェントはそのリンクをそのまま使用できます。アクセス権を変更するには、設定 → 環境 で削除してから、もう一度リンクしてください。"
   ],
   "e8235ebb43ad7228": "マシンでリンクを作成してください (設定 → 共有とアクセス → 認可済みクライアント → リンクを作成)。その後、コードをここに貼り付けてください。",
   "328711cef53afae8": [
-    { "i": 1, "v": "v" },
+    {
+      "i": 1,
+      "v": "v"
+    },
     " でリンクを作成し ([設定] → [共有とアクセス] → [承認済みクライアント] → [リンクを作成])、そのコードをここに貼り付けてください。"
   ],
   "f4df93b2da86737f": "ここのエージェントがリンク先で得られる権限も、ここでのモードを超えることはありません。そこで開始したスレッドは、その環境自体のスレッド、プロジェクト、設定を変更できません。",
@@ -7855,7 +9805,11 @@
     [
       "term",
       "select",
-      { "cr": "変更リクエストを開けません", "mr": "MR を開けません", "other": "PR を開けません" }
+      {
+        "cr": "変更リクエストを開けません",
+        "mr": "MR を開けません",
+        "other": "PR を開けません"
+      }
     ]
   ],
   "308ad1255ec17a7e": [
@@ -7901,16 +9855,46 @@
   "da213f610a6cea88": "送信",
   "5ff767d17c6249dc": "アプリを表示",
   "993cd6be4bbfd191": [["server"], " アプリ"],
-  "e9c0acfbae2d8a4e": [{ "i": 1, "v": "v" }, " アプリを全画面で開いています"],
-  "dfc9e11501adf0a2": [{ "i": 1, "v": "v" }, " アプリが閉じられました"],
+  "e9c0acfbae2d8a4e": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " アプリを全画面で開いています"
+  ],
+  "dfc9e11501adf0a2": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " アプリが閉じられました"
+  ],
   "7989f0baf0758d24": [
-    { "i": 1, "v": "v" },
+    {
+      "i": 1,
+      "v": "v"
+    },
     " アプリには、この環境により新しい ",
-    { "i": 2, "v": "v" },
+    {
+      "i": 2,
+      "v": "v"
+    },
     " サーバーが必要です。使うにはサーバーを更新してください。"
   ],
-  "d71d9f0421ae5254": [{ "i": 1, "v": "v" }, " アプリがページを離れたため停止しました"],
-  "453dc3b2f0e25df0": [{ "i": 1, "v": "v" }, " アプリを読み込めません"],
+  "d71d9f0421ae5254": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " アプリがページを離れたため停止しました"
+  ],
+  "453dc3b2f0e25df0": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " アプリを読み込めません"
+  ],
   "247271111f0b1553": [["server"], " にサインイン"],
   "22061afc7cad5f74": "ブラウザーが開いたページのアドレス",
   "08ace06c89b1257e": "サインインを完了",
@@ -7945,7 +9929,13 @@
   "e2735f656cbb57ce": "ブランチを読み込んでいます…",
   "4e9df48fc457d476": "一致するブランチはありません",
   "cf7962a96a14d4ef": "利用できるブランチはありません",
-  "7428cee66ea1309a": ["次回の再接続: ", { "i": 1, "v": "v" }],
+  "7428cee66ea1309a": [
+    "次回の再接続: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "bfa67bf6b0dd1bdf": "ブランチを切り替えています...",
   "2bc2042ad0d9099f": "添付されたスレッドを利用できません",
   "e0739762afd0b0ff": [
@@ -7983,7 +9973,10 @@
   "94b99087ba8d4d56": "各リポジトリはそれぞれのデフォルトブランチから開始します",
   "f684dce99bd1181e": [
     "下書きはこのデバイスに保存されています。",
-    { "i": 1, "v": "v" },
+    {
+      "i": 1,
+      "v": "v"
+    },
     " には利用できるモデルがありません。モデルを選ぶには、そこでプロバイダーをインストールするかサインインしてください。"
   ],
   "3a3930717d8d73b4": "下書きはこのデバイスに保存されています。最初のモデルを選ぶには環境に接続してください。",
@@ -7992,10 +9985,22 @@
   "993aae06fd910ae5": "共有した画像のプロジェクトを選択",
   "220234895929e582": "共有したファイルのプロジェクトを選択",
   "2be7f1602b4bb46c": [
-    ["count", "plural", { "other": ["共有した ", ["count"], " 枚の画像のプロジェクトを選択"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["共有した ", ["count"], " 枚の画像のプロジェクトを選択"]
+      }
+    ]
   ],
   "02fa63f2f6e7a6ab": [
-    ["count", "plural", { "other": ["共有した ", ["count"], " 個のファイルのプロジェクトを選択"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["共有した ", ["count"], " 個のファイルのプロジェクトを選択"]
+      }
+    ]
   ],
   "1543e498e4ea156e": "タスクを開始",
   "c8167d85aa7c6334": "プロジェクトを変更できませんでした",
@@ -8004,14 +10009,28 @@
   "b9a1a613925b45ad": "プロジェクトなしでタスクを開始",
   "331454758e2521c6": "新しいプロジェクトを追加",
   "63c57b7d07576ea9": "プロジェクトなしで開始",
-  "57068f635a61dfa4": [["count", "plural", { "other": [["count"], " 個のワークスペース"] }]],
+  "57068f635a61dfa4": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 個のワークスペース"]
+      }
+    ]
+  ],
   "7299e21472c048ce": "一致するプロジェクトはありません",
   "d99c1065f27bc4be": "別のプロジェクト名またはワークスペースのパスを試してください。",
   "47e42d183b693f86": "1 回だけ許可",
   "24f078c46b1fd531": "セッション中は許可",
   "92c2bd8b839ab9ac": "拒否",
   "f1a84eb2e1519fa6": [
-    ["count", "plural", { "other": ["… 途中の ", ["hidden"], " 文字は表示されていません。"] }],
+    [
+      "count",
+      "plural",
+      {
+        "other": ["… 途中の ", ["hidden"], " 文字は表示されていません。"]
+      }
+    ],
     " テキストの末尾:"
   ],
   "3554fbab5a8480ce": "承認が必要です",
@@ -8021,9 +10040,23 @@
   "23352082e04f42cc": [["header"], "、質問 ", ["index"], "/", ["count"]],
   "87b0fa38f9b4a6f9": "停止",
   "6f4adb92c63e4dd7": [
-    ["count", "plural", { "other": ["ユーザー入力を展開、", ["count"], " 件の質問"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["ユーザー入力を展開、", ["count"], " 件の質問"]
+      }
+    ]
   ],
-  "a42873ec14e92426": [["count", "plural", { "other": [["count"], " 件の質問"] }]],
+  "a42873ec14e92426": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件の質問"]
+      }
+    ]
+  ],
   "3e6dabf84db3ba18": "回答を送信",
   "2e34de0062311a6e": "回答を送信",
   "5df4ae7aee07f400": "次の質問",
@@ -8036,14 +10069,28 @@
   "0b89d7a92fa4d815": "音声メッセージを破棄しますか?",
   "ddbf031866b1f558": "録音は削除されます。",
   "09499740d3b47159": "破棄",
-  "31e9bdf4cceaa137": [["count", "plural", { "other": ["音声メッセージ、", ["count"], "秒"] }]],
+  "31e9bdf4cceaa137": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["音声メッセージ、", ["count"], "秒"]
+      }
+    ]
+  ],
   "d682717e6913528e": "もう一度送信",
   "ae5be1c681a30278": "音声メッセージを破棄",
   "7f39645a27bede7d": "音声メッセージ",
   "870b48c4ace8376f": [["name"], " のクローンをキャンセルしました"],
   "0d56a11efaf66ce6": [["name"], " をクローンできませんでした"],
   "088489ac757c123b": "削除を確認",
-  "24072b0c95f5549b": [{ "i": 1, "v": "v" }, " をクローン中"],
+  "24072b0c95f5549b": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " をクローン中"
+  ],
   "6000c9d9d237a5f1": "ワークスペースのパスを入力してください",
   "0cd7bc65f49511c7": "プランをワークスペースに保存しました",
   "63dd1b5421a581ed": "プランを保存できませんでした",
@@ -8079,14 +10126,27 @@
   "008b43fbe2d2055d": "昇格",
   "c9d21f23999f77ab": "一覧に表示され、フォークできる通常のスレッドにします。",
   "a45eb2b93ef43033": "サイドチャットを昇格できませんでした",
-  "b67cb7aec4254478": [{ "i": 1, "v": "v" }, " のサイドチャット"],
+  "b67cb7aec4254478": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " のサイドチャット"
+  ],
   "d031ef46332c4088": "メインスレッドのサイドチャット",
   "b617f56fd6f24c99": ["「", ["title"], "」に追加せずに質問できます。質問中も作業は続きます。"],
   "ca39ab0f2a233cb4": "「このスレッド」に追加せずに質問できます。質問中も作業は続きます。",
   "d7dcf0b25c358a36": "サイドチャットのメッセージ",
   "41eefa9664feb838": "横から質問する",
   "7a101aceb8045610": [
-    ["count", "plural", { "one": [["count"], " 件実行中"], "other": [["count"], " 件実行中"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " 件実行中"],
+        "other": [["count"], " 件実行中"]
+      }
+    ]
   ],
   "721cb639ea5ceb9c": "プロバイダーが管理するエージェントです。作業内容はトランスクリプトに表示されます。",
   "c7994fc1a287a51f": [["label"], " で実行されています。スレッドを開くには接続してください。"],
@@ -8102,11 +10162,7 @@
   "72600840c33b912c": ["さらに表示 (完了 ", ["count"], " 件を非表示)"],
   "05e9d1a32c0c6477": "ドラッグして並べ替え、ピン留め、または完了にします。ドロップすると変更が保存されます。",
   "c0ba1ec68e4e3faf": "コマンド",
-  "56a4f42d7088ad75": "モニター",
-  "51501c6c2d5a471e": "バックグラウンドタスク",
   "a3a757da09429992": "バックグラウンドの作業",
-  "f5180693829ae420": [["label"], " の出力を非表示"],
-  "2a43c48cf359191c": [["label"], " の出力を表示"],
   "38369af24a10ca6c": "まだ出力はありません。",
   "c3ae82e703d6e80b": "バックグラウンドで実行中のものはありません。",
   "ea582287833b8fde": "キューに追加",
@@ -8349,7 +10405,15 @@
   "9d28d58651b90271": "未読にする",
   "fc5b2a4b55f5fcc0": ["削除 (", ["count"], ")"],
   "52bae2226f9ab016": "削除",
-  "8738fbeb3a1cf5db": [["count", "plural", { "other": [["count"], "件選択中"] }]],
+  "8738fbeb3a1cf5db": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], "件選択中"]
+      }
+    ]
+  ],
   "80573729671bc914": "選択をキャンセル",
   "6f083128b9828423": "すべて選択解除",
   "b3aaece85b792759": "Markdown の画像",
@@ -8441,7 +10505,13 @@
   "fefa1d0b02f85541": [
     ["provider"],
     "、",
-    ["count", "plural", { "other": [["count"], " 個のモデル"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 個のモデル"]
+      }
+    ]
   ],
   "de533f3b7a625f7b": "モデルを利用できません",
   "a7a253c5faa4cd0d": "Web またはデスクトップでこのプロバイダーをセットアップするか、別のモデルを選択してください。",
@@ -8548,13 +10618,27 @@
   "c09ec4b564598a2f": "やり直す",
   "1c536540feb64924": "キュー内のメッセージを更新",
   "f7868e6f4f77c279": [
-    ["count", "plural", { "other": ["キューを開く、", ["count"], " 件のメッセージ"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["キューを開く、", ["count"], " 件のメッセージ"]
+      }
+    ]
   ],
   "96dc28272eccf6df": "デバイスを表示",
   "fa35e73ba929cbdd": "ブラウザーを表示",
   "3d99040e64e890ed": "Pi のステータス全体を表示します",
   "ae8b77333f48483d": "キュー内のメッセージを開いて、今すぐ送信、編集、削除できます",
-  "a796b45c2e893fdf": [["count", "plural", { "other": [["count"], " 件をキューに追加済み"] }]],
+  "a796b45c2e893fdf": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件をキューに追加済み"]
+      }
+    ]
+  ],
   "17b875b68b15c9d7": "末尾までスクロール",
   "8a4854e7c82b6069": "ゴールの目的と使用量を表示します",
   "54749e4dbf685fcb": "再接続しています…",
@@ -8637,12 +10721,26 @@
   "fba35dcd2aeebbfe": "ピン留めしたスレッドを折りたたみます。",
   "6aee314692865189": "ピン留めしたスレッドを展開します。",
   "d5b0e09ba936e07b": "作業中",
-  "d6b473a058bd2034": [["count", "plural", { "other": ["作業中のスレッド ", ["count"], " 件"] }]],
+  "d6b473a058bd2034": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["作業中のスレッド ", ["count"], " 件"]
+      }
+    ]
+  ],
   "ef26178bd63b5b75": "作業中のスレッドを折りたたみます。",
   "59f956b4745a8a17": "作業中のスレッドを展開します。",
   "0cf13c0cce4c25bc": "スヌーズ中",
   "e590a7ed65dffcee": [
-    ["count", "plural", { "other": ["スヌーズ中のスレッド ", ["count"], " 件"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["スヌーズ中のスレッド ", ["count"], " 件"]
+      }
+    ]
   ],
   "5ddd049321f44c54": "スヌーズ中のスレッドを折りたたみます。",
   "bae3401c359f4e86": "スヌーズ中のスレッドを展開します。",
@@ -8651,7 +10749,10 @@
     [
       "count",
       "plural",
-      { "one": [["count"], " 件の完了したスレッド"], "other": [["count"], " 件の完了したスレッド"] }
+      {
+        "one": [["count"], " 件の完了したスレッド"],
+        "other": [["count"], " 件の完了したスレッド"]
+      }
     ]
   ],
   "f92635e5f66b4679": "完了したスレッドを折りたたみます。",
@@ -8665,19 +10766,36 @@
     [
       "count",
       "plural",
-      { "one": [["count"], " 件のスレッド"], "other": [["count"], " 件のスレッド"] }
+      {
+        "one": [["count"], " 件のスレッド"],
+        "other": [["count"], " 件のスレッド"]
+      }
     ]
   ],
   "87a30d28cd3e9ce7": [["label"], " のスレッドを折りたたみます。"],
   "fdad9c6ebdb6cafa": [["label"], " のスレッドを展開します。"],
   "e383e5fef833243b": "グループ名を変更",
   "016a8894ec3445da": "グループを解除",
-  "47cd1f3aafc890ef": [["count", "plural", { "other": ["スレッド ", ["shown"], " 件"] }]],
+  "47cd1f3aafc890ef": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["スレッド ", ["shown"], " 件"]
+      }
+    ]
+  ],
   "3e9a8eef15d24479": "グループのスレッドを表示します。",
   "5de57696f3ecc2e5": "グループのスレッドを隠します。",
   "0d3c18666db35887": [["name"], " のグループ操作"],
   "6ffd4ba94efb4817": [
-    ["count", "plural", { "other": ["さらに表示 (完了 ", ["count"], " 件を非表示)"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["さらに表示 (完了 ", ["count"], " 件を非表示)"]
+      }
+    ]
   ],
   "6ca37631ec036fbf": "新しいタスクの入力欄で下書きを開きます。左にスワイプすると破棄します。",
   "2e185af8a72e4ed3": "環境に再接続すると送信します。タスクを開いて編集します。左にスワイプすると削除します。",
@@ -8735,7 +10853,15 @@
   "9240bd2df689ab30": "プロジェクトとスレッドを読み取ります。開始、メッセージ送信、変更はできません。",
   "6c92dfb43edd8ab9": [["label"], " で実行"],
   "ae34c537dfc5679e": "プロバイダーが管理するエージェント",
-  "9d9449dceadb1b2c": [["count", "plural", { "other": ["さらに ", ["count"], " 件表示"] }]],
+  "9d9449dceadb1b2c": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["さらに ", ["count"], " 件表示"]
+      }
+    ]
+  ],
   "3c857a9759c68dc6": "再生成しています…",
   "a63790d180d14271": "タイトルを再生成",
   "1c1f27c7ce224de5": ["終了コード ", ["code"]],
@@ -8755,14 +10881,18 @@
     [
       "count",
       "plural",
-      { "other": ["ダブルタップで ", ["count"], " 件のツール呼び出しを非表示にします。"] }
+      {
+        "other": ["ダブルタップで ", ["count"], " 件のツール呼び出しを非表示にします。"]
+      }
     ]
   ],
   "fb555d221dba261b": [
     [
       "count",
       "plural",
-      { "other": ["ダブルタップで ", ["count"], " 件のツール呼び出しを表示します。"] }
+      {
+        "other": ["ダブルタップで ", ["count"], " 件のツール呼び出しを表示します。"]
+      }
     ]
   ],
   "e7588632064e0364": "コピーしました",
@@ -8787,7 +10917,13 @@
   "31bba4f1e8eedc76": "メッセージを同期しています…",
   "a65290b28738cfdc": "グループを更新できませんでした",
   "fd27cb192580730f": [
-    ["count", "plural", { "other": [["count"], " 件のスレッドを更新できませんでした"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件のスレッドを更新できませんでした"]
+      }
+    ]
   ],
   "c2cb29128044e0d2": "新しいグループ",
   "1055bdbfa8f7525f": "グループのスレッドは、プロジェクトやマシンをまたいでまとめて表示されます。",
@@ -8798,7 +10934,13 @@
   "41c31c6ea26aba37": "整理",
   "99176868269d7231": "その他",
   "620e0edb4cd47d2a": [
-    ["count", "plural", { "other": ["完了したスレッドをさらに ", ["count"], " 件表示"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["完了したスレッドをさらに ", ["count"], " 件表示"]
+      }
+    ]
   ],
   "8540dc6007e018c9": "未送信の下書き",
   "c28d4acb59f3bc45": "送信待ちのメッセージ",
@@ -8923,7 +11065,13 @@
   "e821adbeb7085e2f": "後で",
   "f6b7dae49b652100": "今すぐインストール",
   "6753deea17e91bf5": "ChatGPT の共有使用量",
-  "6548d89073d94bb4": [{ "i": 1, "v": "v" }, "。接続したアカウントで ChatGPT を開いてください。"],
+  "6548d89073d94bb4": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "。接続したアカウントで ChatGPT を開いてください。"
+  ],
   "00820760aab71c06": "リセットを適用しました。期間がクリアされました。",
   "4a026afae5f2ff86": "現在リセットするものはありません。",
   "31f9b9adac633168": "リセットクレジットが残っていません。",
@@ -8942,7 +11090,15 @@
   "b73f2be2d89baf73": ["最高 ", ["day"], "、", ["value"]],
   "1e0d899464ed8550": "少ない",
   "191733cdbbea0571": "その他",
-  "fb8d1b27c581abb5": [["count", "plural", { "other": [["formatted"], " セッション"] }]],
+  "fb8d1b27c581abb5": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["formatted"], " セッション"]
+      }
+    ]
+  ],
   "caba8b8c1ca63a47": [["tokens"], " トークン"],
   "3bc4cba8d7f38f0c": ["平均 ", ["value"]],
   "586bdb35cc6d4e62": "アクティビティなし",
@@ -8962,12 +11118,28 @@
   "9028c87074e02483": "アカウントのメールアドレスを表示",
   "fb2fe827fc0ce688": "サインイン済み",
   "ef6f24ec951d5f6b": [
-    { "i": 1, "v": "v" },
+    {
+      "i": 1,
+      "v": "v"
+    },
     " は上限を更新できませんでした。最後に取得した値を表示しています。"
   ],
   "726ece0c7139ce8a": "このアカウントは、選択した環境で上限を報告しなくなりました。",
-  "e888395725d21116": [{ "i": 1, "v": "v" }, "% 使用済み"],
-  "3ef5c308620f2dd2": ["残り ", { "i": 1, "v": "v" }, "%"],
+  "e888395725d21116": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "% 使用済み"
+  ],
+  "3ef5c308620f2dd2": [
+    "残り ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "%"
+  ],
   "427c46cf712e8cb6": "リセットクレジット",
   "79846f578813afa9": "アカウントのラベルを非表示",
   "405bf172f0f71621": "アカウントのラベルを表示",
@@ -9029,7 +11201,10 @@
   "6ae2efb2b48d3ff6": [
     "文字起こしディレクトリを共有する環境間では 1 回だけカウントされます:",
     " ",
-    { "i": 1, "v": "v" }
+    {
+      "i": 1,
+      "v": "v"
+    }
   ],
   "d1c32e217a2344a5": "プロバイダーのトランスクリプトをスキャンしています…",
   "e530f384a0d19632": "音声入力をキャンセル",
@@ -9075,9 +11250,32 @@
   "3230b4dad06dff84": "使用量",
   "05b8028688fb47d5": "再接続するか、書き込み権限を持つ人に再試行を依頼してください。",
   "3fecff5649026a6e": "ガイドを作成するには、接続と書き込み権限が必要です。",
-  "d25bb6870d32fe56": [{ "i": 1, "v": "v" }, " ", "に開始"],
-  "842ced6f4ffb6e4f": [["count", "plural", { "other": [["count"], " 件のストップ"] }]],
-  "f75fe39cf2fda5b5": [["count", "plural", { "other": [["count"], " 個のファイルを対象"] }]],
+  "d25bb6870d32fe56": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ",
+    "に開始"
+  ],
+  "842ced6f4ffb6e4f": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件のストップ"]
+      }
+    ]
+  ],
+  "f75fe39cf2fda5b5": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 個のファイルを対象"]
+      }
+    ]
+  ],
   "4c968027a95196eb": "ガイドのオプション",
   "809ad4bcb44ffae0": "ガイドを書き直す",
   "cfe4a7be59986805": ["ストップ ", ["position"], ": ", ["title"]],
@@ -9167,7 +11365,15 @@
   "3c6e7b02cb4c62de": "プロンプト",
   "640ef61ba6165793": [["item"], " を並べ替え"],
   "cad1b4daa85f3b10": "設定の環境とプロジェクトを絞り込む",
-  "2cc08647bf57a097": [["count", "plural", { "other": [["count"], " 個の環境"] }]],
+  "2cc08647bf57a097": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 個の環境"]
+      }
+    ]
+  ],
   "02696cd6db3aca1f": "接続済みのすべての環境",
   "a5e29a3587e3625c": [["project"], " · アーカイブ済み"],
   "5b447cf6a1f6c98e": "法的文書を閉じる",
@@ -9207,13 +11413,25 @@
   "2e463c1f880b8d56": "コミットメッセージ",
   "9370fdce25dca815": "空のままにすると、メッセージを自動生成します。",
   "1effc18e30eeb787": [
-    { "i": 2, "v": "v" },
+    {
+      "i": 2,
+      "v": "v"
+    },
     " 個中 ",
-    { "i": 1, "v": "v" },
+    {
+      "i": 1,
+      "v": "v"
+    },
     " 個を選択 · +",
-    { "i": 3, "v": "v" },
+    {
+      "i": 3,
+      "v": "v"
+    },
     " −",
-    { "i": 4, "v": "v" }
+    {
+      "i": 4,
+      "v": "v"
+    }
   ],
   "3cfe94b56a7f1e0a": "コミットする変更ファイルはありません。",
   "32fc3d65c651252d": "操作の確認",
@@ -9222,9 +11440,23 @@
   "8194c737edcbe310": "続行方法を選んでください。",
   "35c210355b70166d": "フィーチャーブランチを作成して続行",
   "615c79bda1e1db07": [
-    ["count", "plural", { "other": [["count"], " 個のリポジトリワークツリー"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 個のリポジトリワークツリー"]
+      }
+    ]
   ],
-  "6a502a32df5c6bd4": [["count", "plural", { "other": [["count"], " 件のコミットが先行"] }]],
+  "6a502a32df5c6bd4": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件のコミットが先行"]
+      }
+    ]
+  ],
   "8cf08120081a2455": [
     [
       "term",
@@ -9283,7 +11515,9 @@
     [
       "count",
       "plural",
-      { "other": ["アップストリームより ", ["count"], " 件のコミットが遅れています"] }
+      {
+        "other": ["アップストリームより ", ["count"], " 件のコミットが遅れています"]
+      }
     ]
   ],
   "7fc716a043339639": "ターンの差分を確認",
@@ -9319,7 +11553,13 @@
   "208c7decf40ae86b": [
     ["branch"],
     " · ",
-    ["count", "plural", { "other": [["count"], " 個のファイル"] }],
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 個のファイル"]
+      }
+    ],
     " · +",
     ["insertions"],
     " −",
@@ -9440,69 +11680,27 @@
   "56391cb324474b10": "別の測定値",
   "7bfe6d72241ff293": "フィルター",
   "df402692553d8fd4": "その他の出力",
-  "b13dfb8a465528df": [
-    "エージェントが ",
-    ["providers"],
-    " で作業中にコンテキストを準備します。",
-    ["openCode"],
-    " では、次に Supaterm がサーバーを起動したときに変更が反映されます。Codex のテストでは待ち時間が 7～8 秒から 約 20 ミリ秒に短縮されました。Codex にはリモート圧縮 v2 が必要で、変更は次のターンで反映されます。"
+  "ece450a743ee54dc": [
+    "あなたの操作待ち · ",
+    {
+      "i": 1,
+      "v": "v"
+    }
   ],
-  "5caab9cd43475707": ["あなたの操作待ち · ", ["kind"]],
-  "ece450a743ee54dc": ["あなたの操作待ち · ", { "i": 1, "v": "v" }],
   "3e1325a7c4923f84": "対応待ち",
   "94d9357656f20c22": ["あなたの操作待ち · ", ["tasks"]],
   "9a471246c0b75e69": "サブエージェント",
   "9aea90dd2673afd1": "コマンド出力の高さを変更",
   "a97a2bca7216d622": "承認を開く",
   "820ab9da43259b4a": "質問を開く",
-  "5ca008b1629ffacb": ["プルリクエスト：", ["count"]],
+  "5ca008b1629ffacb": ["プルリクエスト: ", ["count"]],
   "bbf04c5214fca9bb": "送信方法",
   "cb6e80b32c4159b4": "キューに追加",
   "a49146194dd37d55": "現在のターンが終わるのを待ってから、新しいターンを開始します。",
   "db00c929f2ff47c0": "軌道修正または開始",
   "8f978068b714399f": "現在のターンが新しい入力を受け付けられるときは軌道修正します。それ以外は「キューに追加」と同じように動作し、スレッドがアイドル状態なら新しいターンを開始します。",
-  "280f5129804c69ed": [["label"], "（任意）"],
+  "280f5129804c69ed": [["label"], " (省略可)"],
   "025dcc42eb22e58a": "スレッドを最後のメッセージから開く",
   "3b2d9ef9d4799c03": "スレッドを開くとき",
-  "a4b4399b75cd2179": "末尾に移動する代わりに、最後に送ったメッセージを上部に表示し、その下に返信を表示します。",
-  "d181b3bad4079daa": [
-    ["count", "plural", { "other": [["count"], " 件の Supaterm フィードバックを作成しました"] }]
-  ],
-  "e7c9da1231bedb7a": [
-    ["count", "plural", { "other": [["count"], " 件の Supaterm フィードバックの作成を試みました"] }]
-  ],
-  "99d5c1ebf7b55fa5": [
-    [
-      "status",
-      "select",
-      {
-        "completed": "Supaterm フィードバックを作成しました",
-        "declined": "Supaterm フィードバックの作成は拒否されました",
-        "failed": "Supaterm フィードバックを作成できませんでした",
-        "inProgress": "Supaterm フィードバックを作成しています",
-        "other": "Supaterm フィードバックを作成しています",
-        "stopped": "Supaterm フィードバックの作成を中止しました"
-      }
-    ]
-  ],
-  "7691b8f075264bbf": [
-    ["count", "plural", { "other": ["Supaterm ツールを ", ["count"], " 回検索しました"] }]
-  ],
-  "8da6d26f2524bdc3": [
-    ["count", "plural", { "other": ["Supaterm ツールの検索を ", ["count"], " 回試みました"] }]
-  ],
-  "0bbbf11cb77ddc50": [
-    [
-      "status",
-      "select",
-      {
-        "completed": "Supaterm ツールを検索しました",
-        "declined": "Supaterm ツールの検索は拒否されました",
-        "failed": "Supaterm ツールを検索できませんでした",
-        "inProgress": "Supaterm ツールを検索しています",
-        "other": "Supaterm ツールを検索しています",
-        "stopped": "Supaterm ツールの検索を中止しました"
-      }
-    ]
-  ]
+  "a4b4399b75cd2179": "末尾に移動する代わりに、最後に送ったメッセージを上部に表示し、その下に返信を表示します。"
 }

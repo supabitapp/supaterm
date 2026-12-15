@@ -57,7 +57,7 @@ orchestrator, adapter, and projections. See the [testing strategy](../orchestrat
   [`apps/server/scripts`](../../apps/server/scripts) (`record-*-replay-fixture.ts`). A new protocol
   usually needs its own recorder.
 - Cover the shared scenarios under
-  [`testkit/fixtures`](../../apps/server/src/orchestration-v2/testkit/fixtures) that the provider
+  [`testkit/fixtures`](../../apps/server/testkit/fixtures) that the provider
   supports: `simple`, `multi_turn`, `queued_turn`, `turn_interrupt`, `message_steering`,
   `provider_thread_resume`, and the `tool_call_*` approval cases. Add provider-specific fixtures
   for behavior the shared ones do not reach.

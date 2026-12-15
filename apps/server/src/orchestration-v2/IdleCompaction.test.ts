@@ -61,10 +61,6 @@ function scheduledTaskLookupLayer(tasks: ReadonlyMap<ScheduledTaskId, ScheduledT
       deleteForThread: unsupported,
       moveThreadTasks: unsupported,
       runNow: unsupported,
-      rotateWebhookToken: unsupported,
-      listWebhookDeliveries: unsupported,
-      getWebhookDelivery: unsupported,
-      triggerWebhook: unsupported,
     }),
   );
 }

@@ -1,3 +1,4 @@
+import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
 import { squashAtomCommandFailure } from "@supaterm/client-runtime/state/runtime";
@@ -117,7 +118,7 @@ export function DevReplayHost() {
       toastManager.add({
         type: "error",
         title: gt`Replay failed`,
-        description: error instanceof Error ? error.message : String(error),
+        description: thrownErrorMessage(error, m) ?? String(error),
       }),
     );
   };

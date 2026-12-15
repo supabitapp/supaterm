@@ -554,7 +554,7 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
   const entryIconName =
     showWarningIndicator || showDestructiveRowStyle
       ? "circle-alert"
-      : workEntryIconName(workEntry, m);
+      : workEntryIconName(workEntry, messages);
   const entryToolIcon =
     showWarningIndicator || showDestructiveRowStyle
       ? undefined

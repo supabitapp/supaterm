@@ -68,6 +68,7 @@ export function PullRequestTitleEditor({
         description: readableFailure(
           squashAtomCommandFailure(result),
           m(msg("The host refused the new title.")),
+          m,
         ),
       });
     }

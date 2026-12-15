@@ -27,7 +27,7 @@ import {
   UnlinkIcon,
 } from "@supaterm/icons";
 import * as Schema from "effect/Schema";
-import { part, plural, T, useGT, useMessages } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 import { useLayoutEffect, useState } from "react";
 import { cn } from "~/lib/utils";
 import { projectIconTintClassName } from "../../projectIconColors";

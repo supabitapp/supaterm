@@ -23,7 +23,6 @@ import * as Stream from "effect/Stream";
 import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
 import { CodexProviderCapabilities } from "../orchestration-v2/Adapters/CodexAdapter.ts";
 import * as CommandReceiptStore from "../orchestration-v2/CommandReceiptStore.ts";
-import * as LegacyV1ThreadImporter from "../orchestration-v2/legacy/LegacyV1ThreadImporter.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
 import * as ProviderSessionManager from "../orchestration-v2/ProviderSessionManager.ts";
@@ -147,7 +146,7 @@ const makeAdapter = (
       },
       events: Stream.never,
       ensureThread: unsupported,
-      resumeThread: unsupported,
+      resumeThread: ({ providerThread }) => Effect.succeed(providerThread),
       startTurn: unsupported,
       steerTurn: unsupported,
       interruptTurn: unsupported,
@@ -175,9 +174,6 @@ const makeLayer = (options?: { readonly mcpApps?: ProviderAdapter.ProviderAdapte
   );
   const layerThreads = ThreadManagementService.layer.pipe(
     Layer.provideMerge(layerCore),
-    Layer.provide(
-      LegacyV1ThreadImporter.layer.pipe(Layer.provide(layerCore), Layer.provide(layerDb)),
-    ),
     Layer.provide(CommandReceiptStore.layer.pipe(Layer.provide(layerDb))),
     Layer.provideMerge(layerSettings),
   );

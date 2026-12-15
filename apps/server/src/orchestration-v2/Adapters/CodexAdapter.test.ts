@@ -1890,7 +1890,7 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
     Effect.gen(function* () {
       const { harness, thread } = yield* openCodexHarness({
         scenario: "suggestion-usage-failure",
-        promptSuggestions: Effect.succeed(true),
+        promptSuggestionsEnabled: Effect.succeed(true),
         sampleUsage: {
           record: () =>
             Effect.fail(
@@ -1922,7 +1922,7 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
       };
       const { thread } = yield* openCodexHarness({
         scenario: "empty-suggestion",
-        promptSuggestions: Effect.succeed(true),
+        promptSuggestionsEnabled: Effect.succeed(true),
         sampleUsage: {
           record: (sample) => Deferred.succeed(recorded, sample.response).pipe(Effect.asVoid),
         },

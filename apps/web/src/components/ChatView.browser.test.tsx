@@ -379,6 +379,7 @@ it("returns focus to the pop-out composer when one of its menus closes", async (
   __setClientSettingsForTests({
     ...DEFAULT_CLIENT_SETTINGS,
     onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+    threadPopoutWindowsEnabled: true,
   });
   const router = getRouter(
     createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),

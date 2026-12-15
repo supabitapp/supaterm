@@ -6638,6 +6638,13 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                 );
                 return;
               }
+              if (item.type === "imageGeneration") {
+                const { savedPath, status, failure } = item;
+                if (status === "completed" && failure == null && savedPath?.trim()) {
+                  context.generatedImages.paths.add(savedPath);
+                }
+                if (settled) yield* projectGeneratedImages(context);
+              }
               yield* buildDynamicToolArtifacts(context, item).pipe(
                 Effect.onExit((exit) =>
                   clearRunningDynamicTool(
@@ -6647,13 +6654,6 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                   ),
                 ),
               );
-              if (item.type === "imageGeneration") {
-                const { savedPath, status, failure } = item;
-                if (status === "completed" && failure == null && savedPath?.trim()) {
-                  context.generatedImages.paths.add(savedPath);
-                }
-                if (settled) yield* projectGeneratedImages(context);
-              }
               if (settled) {
                 yield* releaseSettledTurnIfIdle(payload.turnId);
               }

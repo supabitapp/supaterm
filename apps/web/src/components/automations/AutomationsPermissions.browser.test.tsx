@@ -64,7 +64,7 @@ vi.mock(import("../../state/session"), async (original) => ({
 vi.mock(import("../../state/entities"), async (original) => ({
   ...(await original()),
   useProjects: (() => state.projects) as never,
-  useThreadShell: () => null,
+  useQuietThreadShell: () => null,
   useThreadShells: (() => [
     {
       id: ThreadId.make("another-thread"),

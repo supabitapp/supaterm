@@ -1560,7 +1560,7 @@ function ThreadRouteContent(
     });
     localResendBusy.current = false;
     if (launched._tag !== "Success") return;
-    noteActivitySend(selectedThread.environmentId, metadata.threadId);
+    noteActivitySend(selectedThread.environmentId, ThreadId.make(metadata.threadId));
     navigation.dispatch(
       StackActions.replace("Thread", {
         environmentId: String(selectedThread.environmentId),

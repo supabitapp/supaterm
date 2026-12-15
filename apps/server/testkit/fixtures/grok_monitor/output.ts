@@ -3,7 +3,7 @@ import type { ProviderReplayTranscript } from "@supaterm/contracts";
 import { derivePendingBackgroundWork } from "@supaterm/shared/orchestrationV2PendingBackgroundWork";
 
 import type { OrchestratorV2ScenarioResult } from "../../OrchestratorScenario.ts";
-import { cancelledTurnItemWork } from "../../../RestartBackgroundNote.ts";
+import { cancelledTurnItemWork } from "../../../src/orchestration-v2/RestartBackgroundNote.ts";
 import {
   assertBaseProjection,
   assertSemanticProjectionIntegrity,

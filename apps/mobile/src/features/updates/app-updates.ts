@@ -1,3 +1,4 @@
+import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
 import { logDiagnostic } from "../../lib/diagnosticLog";
 import * as Updates from "expo-updates";
 // Metro namespace imports evaluate unrelated React Native getters, including unavailable native modules.
@@ -484,7 +485,7 @@ function reportUpdateFailure(
 
   reportAtomCommandResult(result, { label: "app update check" });
   logDiagnostic("update.failed");
-  onFailure?.(error instanceof Error ? error.message : fallback);
+  onFailure?.(error instanceof Error ? (errorDisplayMessage(error, m) ?? error.message) : fallback);
 }
 
 function isAppUpdateUnavailableError(error: unknown): boolean {

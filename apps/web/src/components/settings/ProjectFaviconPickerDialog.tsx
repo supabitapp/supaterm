@@ -126,7 +126,7 @@ export function ProjectFaviconPickerDialog(props: {
                           title: gt`Could not open image picker`,
                           description:
                             error instanceof Error
-                              ? (thrownErrorMessage(error, m) ?? error.message)
+                              ? (thrownErrorMessage(error, messages) ?? error.message)
                               : gt`An error occurred.`,
                         });
                       })

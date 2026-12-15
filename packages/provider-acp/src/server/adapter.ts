@@ -6658,9 +6658,9 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
               sessionId: context.nativeThreadId,
               nativeTaskIds: [...candidates.keys()],
               childSessionIds: knownChildSessions(candidates),
-              parkedTaskIds: [...candidates]
-                .filter(([, { subagent }]) => subagent.task.parked)
-                .map(([id]) => id),
+              parkedTaskIds: [...candidates].flatMap(([id, { subagent }]) =>
+                subagent.task.parked ? [id] : [],
+              ),
             });
             yield* applyOutlivingSubagentsReport(context, candidates, reported, allowIdle);
             yield* watchParkedSubagents;

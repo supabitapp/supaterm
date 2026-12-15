@@ -55,8 +55,8 @@ describe("PendingDoneScripts", () => {
       );
       assert.isTrue(afterRestart.has(queued));
       assert.isFalse(afterRestart.has(started));
-      assert.isTrue(afterRestart.isQueued(resettled, newer));
-      assert.isFalse(afterRestart.isQueued(resettled, older));
+      assert.isTrue(afterRestart.isQueued(remarked, newer));
+      assert.isFalse(afterRestart.isQueued(remarked, older));
 
       // A run that ends without starting the script keeps the worktree until a run clears it.
       yield* afterRestart.track(queued)(Effect.void);

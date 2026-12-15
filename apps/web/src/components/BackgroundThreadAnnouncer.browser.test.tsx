@@ -8,6 +8,7 @@ import {
   RouterProvider,
 } from "@tanstack/react-router";
 import { AtomRegistry } from "effect/reactivity";
+import { mSource } from "gt-react";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
@@ -101,7 +102,7 @@ it("announces a split-pane thread finishing once the panes are no longer on scre
       { router: false },
     ),
   );
-  resources.defer(startBackgroundThreadAnnouncements(registry, router));
+  resources.defer(startBackgroundThreadAnnouncements(registry, router, mSource));
   const region = page.elementLocator(screen.container.querySelector("[aria-live]")!);
 
   // The thread route shows both panes, and each pane speaks for its own thread.

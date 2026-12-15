@@ -550,7 +550,7 @@ describe("BrowserDocumentFrame", () => {
     const shown = iframe().contentWindow;
     await vi.waitFor(() =>
       expect(
-        reports.filter((report) => report.source === shown).map((report) => report.y),
+        reports.flatMap((report) => (report.source === shown ? [report.y] : [])),
         "the reopened page started from the top",
       ).toContain(1200),
     );
