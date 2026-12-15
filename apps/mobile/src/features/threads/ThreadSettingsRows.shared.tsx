@@ -187,7 +187,8 @@ export function ModelRowContent(
 
 export function ChoiceRowContent(props: ChoiceRowProps & RowSelectionProps) {
   const gt = useGT();
-  const defaultLabel = props.isDefault ? gt`Default` : null;
+  const defaultText = gt`Default`;
+  const defaultLabel = props.isDefault && props.label !== defaultText ? defaultText : null;
   return (
     <Pressable
       accessibilityLabel={[props.label, defaultLabel, props.description].filter(Boolean).join(", ")}

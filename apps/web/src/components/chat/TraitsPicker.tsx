@@ -59,7 +59,7 @@ import {
 } from "./ComposerControl";
 import { useComposerMenuProps } from "./composerEventScope";
 import { useComposerMenuState } from "./useComposerMenuState";
-import { msg, T, useGT, useMessages, type Msg } from "gt-react";
+import { msg, useGT, useMessages, type Msg } from "gt-react";
 import { m, type MessageResolver } from "~/i18n/messages";
 
 type ProviderOptions = ReadonlyArray<ProviderOptionSelection>;
@@ -386,6 +386,7 @@ export const TraitsMenuContent = memo(function TraitsMenuContentImpl({
 }: TraitsMenuContentProps & TraitsPersistence & { omitToggleOnlyOptions?: boolean }) {
   const gt = useGT();
   const resolve = useMessages();
+  const defaultLabel = gt({ context: "the default option in a list" })`Default`;
   const modelSelection =
     instanceId && model ? { instanceId, model, options: modelOptions ?? [] } : null;
   const updateModelOptions = useUpdateModelOptions(provider, instanceId, model, persistence);
@@ -495,10 +496,8 @@ export const TraitsMenuContent = memo(function TraitsMenuContentImpl({
                     <span className="flex w-full min-w-0 flex-col">
                       <span className="flex min-w-0 items-center gap-2">
                         <span className="min-w-0 truncate">{option.label}</span>
-                        {option.isDefault ? (
-                          <span className="text-xs text-muted-foreground">
-                            <T context="the default option in a list">Default</T>
-                          </span>
+                        {option.isDefault && option.label !== defaultLabel ? (
+                          <span className="text-xs text-muted-foreground">{defaultLabel}</span>
                         ) : null}
                       </span>
                       {option.description ? (
