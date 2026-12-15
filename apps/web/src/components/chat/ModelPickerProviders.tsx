@@ -93,7 +93,7 @@ const ProviderButton = memo(function ProviderButton(props: {
       focusableWhenDisabled={!isDisabled}
       aria-pressed={props.selected}
       type="button"
-      aria-label={isUnavailable || isContextDisabled ? tooltip : props.entry.displayName}
+      aria-label={tooltip}
     >
       <ProviderInstanceIcon
         driverKind={props.entry.driverKind}

@@ -14,7 +14,7 @@ import {
   providerInstanceNameLabel,
 } from "../../components/ProviderIcon";
 import type { ModelOption } from "../../lib/modelOptions";
-import { getReasoningOptionDescriptor } from "../../lib/providerOptions";
+import { getReasoningOptionDescriptor, ULTRATHINK_LABEL } from "../../lib/providerOptions";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { selectableChoices } from "./thread-settings-options";
 import { useGT } from "gt-react-native";
@@ -34,27 +34,25 @@ export function ComposerModelControl(props: {
   const { themeVariables } = useAppearancePreferences();
   const descriptor = getReasoningOptionDescriptor(props.descriptors);
   const promptTraits = getPromptControlledTraits(props.descriptors, props.prompt);
-  const currentValue = getProviderOptionCurrentValue(
-    descriptor,
-    props.selectedModel,
-    props.reportedModelSelection,
-  );
-  const reasoningLabel =
-    promptTraits.ultrathinkPromptControlled &&
-    descriptor !== undefined &&
-    descriptor.id === promptTraits.primarySelectDescriptor?.id
-      ? "Ultrathink"
-      : descriptor && (descriptor.type === "boolean" || selectableChoices(descriptor).length > 0)
-        ? typeof currentValue === "boolean"
-          ? currentValue
-            ? gt`On`
-            : gt`Off`
-          : (getProviderOptionCurrentLabel(
-              descriptor,
-              props.selectedModel,
-              props.reportedModelSelection,
-            ) ?? gt`Default`)
+  const reasoningLabel = (() => {
+    if (!descriptor) return;
+    const { selectedModel, reportedModelSelection } = props;
+    if (descriptor.type === "boolean") {
+      const value = getProviderOptionCurrentValue(
+        descriptor,
+        selectedModel,
+        reportedModelSelection,
+      );
+      return value === undefined ? gt`Default` : value ? gt`On` : gt`Off`;
+    }
+    return promptTraits.ultrathinkPromptControlled &&
+      descriptor === promptTraits.primarySelectDescriptor
+      ? ULTRATHINK_LABEL
+      : selectableChoices(descriptor).length
+        ? (getProviderOptionCurrentLabel(descriptor, selectedModel, reportedModelSelection) ??
+          gt`Default`)
         : undefined;
+  })();
   const badge = props.modelOption?.providerBadge;
   const providerNameLabel = badge
     ? providerInstanceNameLabel({
@@ -109,7 +107,7 @@ export function ComposerModelControl(props: {
             compact
             disabled={props.disabled}
             label={reasoningLabel}
-            maxWidth="45%"
+            maxWidth="100%"
             onPress={props.onOpenReasoning}
           />
         </>

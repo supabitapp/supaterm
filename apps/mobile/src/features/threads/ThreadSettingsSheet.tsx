@@ -71,8 +71,9 @@ import { groupModelsBySubProvider } from "@supaterm/client-runtime/providerSubPr
 import {
   applyProviderOptionSelection,
   getReasoningOptionDescriptor,
+  resolveProviderOptionDescriptors,
+  ULTRATHINK_LABEL,
 } from "../../lib/providerOptions";
-import { resolveProviderOptionDescriptors } from "../../lib/providerOptions";
 import {
   rememberModelOptions,
   withRememberedModelOptions,
@@ -937,7 +938,6 @@ function buildThreadSettingsCatalogItems(
       }
       const isPrimary = driver !== undefined && PRIMARY_PROVIDER_DRIVERS.has(driver);
       const containsAppliedSelection = group.models.some(session.isApplied);
-      const collapsible = isUnfiltered;
       const collapsed = providerSectionIsCollapsed({
         defaultExpanded: isPrimary || containsAppliedSelection,
         hasExpansionOverride: session.providerExpansionOverrides.has(group.providerKey),
@@ -948,7 +948,7 @@ function buildThreadSettingsCatalogItems(
         driver,
         iconUrl: group.models[0]?.providerIconUrl,
         label: group.providerLabel,
-        collapsible,
+        collapsible: isUnfiltered,
         collapsed,
         modelCount: visibleModels.length,
         models: collapsed ? [] : visibleModels,
@@ -1011,7 +1011,7 @@ function ThreadSettingsOptionsScreen() {
                   value={
                     session.promptTraits.ultrathinkPromptControlled &&
                     descriptor.id === session.promptTraits.primarySelectDescriptor?.id
-                      ? "Ultrathink"
+                      ? ULTRATHINK_LABEL
                       : getProviderOptionCurrentLabel(
                           descriptor,
                           session.displayedModelSelection,
@@ -1135,17 +1135,15 @@ function ThreadSettingsMainContent(props: { readonly bottomInset: number }) {
   const reducedMotion = useReducedMotion();
   const reduceMotionEnabled = useReducedMotionPreference();
   const animationsReady = listLoaded && !reducedMotion && !reduceMotionEnabled;
+  const searching = session.searchQuery.trim().length > 0;
+  const filtered = searching || session.providerFilter !== null;
   const catalogItems = buildThreadSettingsCatalogItems(session, m);
-  const hasActiveCatalogFilter =
-    session.favoritesOnly ||
-    session.providerFilter !== null ||
-    session.searchQuery.trim().length > 0;
   const listItems: ReadonlyArray<ThreadSettingsCatalogItem> =
     catalogItems.length === 0 ? [{ kind: "empty", key: "empty" }] : catalogItems;
   const catalogMotion = useThreadListMotion({
     items: listItems,
     scope: `${session.environmentId}:${session.providerFilter ?? "all"}:${session.searchQuery}`,
-    searching: session.searchQuery.trim().length > 0,
+    searching,
     scrolling: false,
     ready: animationsReady,
   });
@@ -1174,12 +1172,10 @@ function ThreadSettingsMainContent(props: { readonly bottomInset: number }) {
       content = (
         <View className="items-center px-8 py-14">
           <Text className="text-center text-sm text-foreground-muted">
-            {session.favoritesOnly &&
-            session.providerFilter === null &&
-            session.searchQuery.trim().length === 0
-              ? gt`No favorite models`
-              : hasActiveCatalogFilter
-                ? gt`No matching models`
+            {filtered
+              ? gt`No matching models`
+              : session.favoritesOnly
+                ? gt`No favorite models`
                 : gt`No available models`}
           </Text>
         </View>

@@ -48,23 +48,24 @@ describe("mobile provider options", () => {
     },
   );
 
-  it("prefers effort over a thinking toggle and preserves the toggle when changing effort", () => {
+  it("uses the provider’s reasoning field and preserves the thinking toggle and tier", () => {
     const descriptors = resolveProviderOptionDescriptors({
       capabilities: {
         optionDescriptors: [
           { id: "thinking", label: "Thinking", type: "boolean", currentValue: true },
-          ...CODEX_CAPABILITIES.optionDescriptors,
+          { ...CODEX_CAPABILITIES.optionDescriptors[0], id: "thought_level", role: "reasoning" },
+          CODEX_CAPABILITIES.optionDescriptors[1],
         ],
       },
       selections: [{ id: "serviceTier", value: "priority" }],
     });
 
-    expect(getReasoningOptionDescriptor(descriptors)?.id).toBe("reasoningEffort");
+    expect(getReasoningOptionDescriptor(descriptors)?.id).toBe("thought_level");
     expect(
-      applyProviderOptionSelection(descriptors, { id: "reasoningEffort", value: "high" }),
+      applyProviderOptionSelection(descriptors, { id: "thought_level", value: "high" }),
     ).toEqual([
       { id: "thinking", value: true },
-      { id: "reasoningEffort", value: "high" },
+      { id: "thought_level", value: "high" },
       { id: "serviceTier", value: "priority" },
     ]);
   });

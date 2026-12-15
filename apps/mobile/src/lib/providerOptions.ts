@@ -26,6 +26,8 @@ export function resolveProviderOptionDescriptors(input: {
   });
 }
 
+export const ULTRATHINK_LABEL = "Ultrathink";
+
 export function getReasoningOptionDescriptor(descriptors: ReadonlyArray<ProviderOptionDescriptor>) {
   return descriptors.find(isReasoningSelect) ?? descriptors.find(isReasoningControl);
 }
