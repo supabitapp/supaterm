@@ -7,6 +7,7 @@ import type { MessageResolver } from "../i18n/messages";
 
 import type { CONTEXT_CHIP_ICON_SOURCES } from "./contextChipIcons.generated";
 import { resolveMarkdownFileIcon, type MarkdownFileIcon } from "./markdownLinks";
+import { PROVIDER_CHIP_ICONS } from "./providerChipIcons.generated";
 import {
   flattenThemeColor,
   isDarkThemeColor,
@@ -133,6 +134,7 @@ export function contextChipPresentation(
     readonly name?: string;
     readonly mimeType?: string;
     readonly sectionId?: string;
+    readonly driver?: string;
     readonly pullRequest?: {
       readonly state?: string;
       readonly isDraft?: boolean;
@@ -161,6 +163,13 @@ export function contextChipPresentation(
     if (Object.hasOwn(PULL_REQUEST_CHIP_PRESENTATIONS, state)) {
       return PULL_REQUEST_CHIP_PRESENTATIONS[state as keyof typeof PULL_REQUEST_CHIP_PRESENTATIONS];
     }
+  }
+  const driver = record?.driver;
+  if (presentationKind === "model" && driver && Object.hasOwn(PROVIDER_CHIP_ICONS, driver)) {
+    return {
+      ...CONTEXT_CHIP_PRESENTATIONS.model,
+      icon: PROVIDER_CHIP_ICONS[driver as keyof typeof PROVIDER_CHIP_ICONS],
+    };
   }
   return Object.hasOwn(CONTEXT_CHIP_PRESENTATIONS, presentationKind)
     ? CONTEXT_CHIP_PRESENTATIONS[presentationKind as keyof typeof CONTEXT_CHIP_PRESENTATIONS]

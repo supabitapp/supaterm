@@ -16,6 +16,8 @@ import { memo } from "react";
 import { Pressable, ScrollView, StyleSheet, View, type ViewStyle } from "react-native";
 import Animated, { useAnimatedStyle, type DerivedValue } from "react-native-reanimated";
 
+import { ProviderIcon } from "../../components/ProviderIcon";
+import { PROVIDER_CHIP_ICONS } from "../../lib/providerChipIcons.generated";
 import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { ENVIRONMENT_MACHINE_SYMBOLS } from "../../components/EnvironmentMachineSymbol";
@@ -173,6 +175,9 @@ const CommandRow = memo(function CommandRow(props: {
     >
       {props.item.type === "path" ? (
         <PierreEntryIcon path={props.item.path} kind={props.item.kind} size={16} />
+      ) : props.item.type === "model" &&
+        Object.hasOwn(PROVIDER_CHIP_ICONS, props.item.record.driver) ? (
+        <ProviderIcon provider={props.item.record.driver} size={16} />
       ) : iconName ? (
         <SymbolView
           name={iconName}

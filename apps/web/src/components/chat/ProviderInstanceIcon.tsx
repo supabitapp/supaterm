@@ -19,17 +19,17 @@ import {
   resolveOfficialAcpRegistryIconUrl,
 } from "../settings/AcpRegistryIcon";
 
-const PROVIDER_ICON_BY_PROVIDER: Partial<Record<ProviderDriverKind, Icon>> = {
-  [ProviderDriverKind.make("codex")]: OpenAI,
-  [ProviderDriverKind.make("claudeAgent")]: ClaudeAI,
-  [ProviderDriverKind.make("antigravity")]: AntigravityIcon,
-};
+const PROVIDER_ICON_BY_PROVIDER = new Map<ProviderDriverKind, Icon>([
+  [ProviderDriverKind.make("codex"), OpenAI],
+  [ProviderDriverKind.make("claudeAgent"), ClaudeAI],
+  [ProviderDriverKind.make("antigravity"), AntigravityIcon],
+]);
 
-const PROVIDER_TEXT_COLOR_BY_PROVIDER: Partial<Record<ProviderDriverKind, string>> = {
-  [ProviderDriverKind.make("codex")]: "text-black dark:text-white",
-  [ProviderDriverKind.make("claudeAgent")]: "text-[#d97757]",
-  [ProviderDriverKind.make("antigravity")]: "text-[#5b87bf]",
-};
+const PROVIDER_TEXT_COLOR_BY_PROVIDER = new Map<ProviderDriverKind, string>([
+  [ProviderDriverKind.make("codex"), "text-black dark:text-white"],
+  [ProviderDriverKind.make("claudeAgent"), "text-[#d97757]"],
+  [ProviderDriverKind.make("antigravity"), "text-[#5b87bf]"],
+]);
 
 export function providerTextColor(driverKind: ProviderDriverKind): {
   readonly className?: string;
@@ -42,7 +42,7 @@ export function providerTextColor(driverKind: ProviderDriverKind): {
       style: { "--icon-light": icon.fill.light, "--icon-dark": icon.fill.dark } as CSSProperties,
     };
   }
-  const className = PROVIDER_TEXT_COLOR_BY_PROVIDER[driverKind];
+  const className = PROVIDER_TEXT_COLOR_BY_PROVIDER.get(driverKind);
   return className ? { className } : {};
 }
 
@@ -74,7 +74,7 @@ export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
   monochrome?: boolean;
 }) {
   const tintFilterId = useId();
-  const Icon = PROVIDER_ICON_BY_PROVIDER[props.driverKind] ?? null;
+  const Icon = PROVIDER_ICON_BY_PROVIDER.get(props.driverKind) ?? null;
   const packageIcon = providerClients.get(props.driverKind)?.icon;
   const indicatorBackground = props.indicatorBackground ?? "var(--card)";
   const accentColor = normalizeProviderAccentColor(props.accentColor);
