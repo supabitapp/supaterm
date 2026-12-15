@@ -141,3 +141,16 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 - reason: Usage by account covers native provider accounts only.
 - decided: #993
 - revisit: Supaterm adds hosted usage sources.
+
+### background-work-panel
+
+- paths: `apps/web/src/components/chat/BackgroundWorkDetails*`
+- reason: Web keeps Supaterm's collapsible background work chips (#931) instead of upstream's background work details panel. Port upstream's fixes onto `apps/web/src/components/chat/BackgroundWork.tsx`. Mobile follows upstream's background work sheet.
+- decided: sweep through 663346de11
+- revisit: The maintainer asks for upstream's panel.
+
+### group-icons
+
+- reason: Thread group icons use Supaterm's Phosphor set (kind `icon`, `@supaterm/icons`), never Lucide. The thread group MCP tool text names that kind, so it differs from upstream there.
+- decided: sweep through 663346de11
+- revisit: never
