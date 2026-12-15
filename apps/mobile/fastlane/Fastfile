@@ -205,6 +205,7 @@ platform :ios do
       submission = app.get_ready_review_submission(platform: "IOS")
       UI.user_error!("The ready iOS review submission was not found") unless submission
       verify_submission_item(submission, existing)
+      existing.update(attributes: {"releaseType" => "AFTER_APPROVAL"}) unless existing.release_type == "AFTER_APPROVAL"
       attach_review_information(existing)
       submission.submit_for_review
       UI.success("Resumed review submission for #{version} (#{build_number})")
@@ -225,7 +226,7 @@ platform :ios do
       force: true,
       reject_if_possible: false,
       submit_for_review: true,
-      automatic_release: false,
+      automatic_release: true,
       precheck_include_in_app_purchases: false
     }
     begin
