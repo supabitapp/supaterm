@@ -1,9 +1,12 @@
 import {
+  createContext,
+  use,
   useEffect,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
 } from "react";
+import { EllipsisIcon, type IconComponent } from "@supaterm/icons";
 import { readFilePreviewSize } from "@supaterm/client-runtime/file-preview";
 import { formatAttachmentSize } from "@supaterm/client-runtime/state/attachments";
 
@@ -11,6 +14,7 @@ import { T, useGT, useMessages } from "gt-react";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { Spinner } from "~/components/ui/spinner";
 import { Button } from "~/components/ui/button";
+import { Menu, MenuItem, MenuItemLabel, MenuPopup, MenuTrigger } from "~/components/ui/menu";
 import { Toggle } from "~/components/ui/toggle";
 import { DIFF_SURFACE_THEME_UNSAFE_CSS } from "~/lib/diffRendering";
 import { isElementOfAnyWindow } from "~/lib/ownerWindow";
@@ -68,17 +72,29 @@ export const FILE_LINK_REVEAL_UNSAFE_CSS = `
   }
 `;
 
+/** Where a header action renders: an icon button in the header, or a row in its overflow menu. */
+export const FileSurfacePresentationContext = createContext<"toolbar" | "menu">("toolbar");
+
 export function FileSurfaceAction(props: {
   readonly label: string;
+  readonly icon: IconComponent;
   readonly pressed?: boolean;
   readonly disabled?: boolean;
   /** Keeps a disabled button focusable, so pressing it does not drop keyboard focus. */
   readonly focusableWhenDisabled?: boolean;
   readonly onPress: () => void;
-  readonly children: ReactNode;
 }) {
+  const presentation = use(FileSurfacePresentationContext);
   const pressed = props.pressed;
   const disabled = props.disabled ?? false;
+  if (presentation === "menu") {
+    return (
+      <MenuItem disabled={disabled} onClick={props.onPress}>
+        <props.icon />
+        <MenuItemLabel>{props.label}</MenuItemLabel>
+      </MenuItem>
+    );
+  }
   const focusable = disabled && props.focusableWhenDisabled === true;
   return (
     <SharedTooltipTrigger
@@ -93,25 +109,58 @@ export function FileSurfaceAction(props: {
             aria-label={props.label}
             variant="ghost"
             size="icon-sm"
-          >
-            {props.children}
-          </Button>
+          />
         ) : (
           <Toggle
             className="shrink-0"
             pressed={pressed}
-            disabled={props.disabled ?? false}
+            disabled={disabled}
             onPressedChange={props.onPress}
             aria-label={props.label}
             variant="ghost"
             size="sm"
-          >
-            {props.children}
-          </Toggle>
+          />
         )
       }
       label={props.label}
-    />
+    >
+      <props.icon className="size-3.5" />
+    </SharedTooltipTrigger>
+  );
+}
+
+/**
+ * Header actions that sit inline while the `file-surface` container has room and fold into one
+ * menu below it. A lone action stays inline: a menu of one item costs a click and saves no room.
+ */
+export function FileSurfaceFoldingActions(props: { readonly children: ReactNode }) {
+  const gt = useGT();
+  const label = gt`More file actions`;
+  return (
+    <>
+      <div className="peer flex items-center gap-1 @max-lg/file-surface:has-[>:nth-child(2)]:hidden">
+        {props.children}
+      </div>
+      <div className="hidden @max-lg/file-surface:peer-has-[>:nth-child(2)]:flex">
+        <Menu>
+          <SharedTooltipTrigger
+            render={
+              <MenuTrigger
+                render={<Button type="button" variant="ghost" size="icon-sm" aria-label={label} />}
+              />
+            }
+            label={label}
+          >
+            <EllipsisIcon className="size-3.5" />
+          </SharedTooltipTrigger>
+          <MenuPopup align="end">
+            <FileSurfacePresentationContext value="menu">
+              {props.children}
+            </FileSurfacePresentationContext>
+          </MenuPopup>
+        </Menu>
+      </div>
+    </>
   );
 }
 

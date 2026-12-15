@@ -232,13 +232,8 @@ export default function EpubViewer(props: {
             label={gt`Previous chapter`}
             disabled={previous < 0}
             onPress={() => stepChapter(previous)}
-          >
-            {props.book.rtl ? (
-              <ChevronRightIcon className="size-3.5" />
-            ) : (
-              <ChevronLeftIcon className="size-3.5" />
-            )}
-          </FileSurfaceAction>
+            icon={props.book.rtl ? ChevronRightIcon : ChevronLeftIcon}
+          />
           <div className="min-w-0 flex-1">
             <Select
               value={selected < 0 ? null : selected}
@@ -279,13 +274,8 @@ export default function EpubViewer(props: {
             label={gt`Next chapter`}
             disabled={next < 0}
             onPress={() => stepChapter(next)}
-          >
-            {props.book.rtl ? (
-              <ChevronLeftIcon className="size-3.5" />
-            ) : (
-              <ChevronRightIcon className="size-3.5" />
-            )}
-          </FileSurfaceAction>
+            icon={props.book.rtl ? ChevronLeftIcon : ChevronRightIcon}
+          />
         </div>
       ) : null}
       <div className="flex min-h-10 shrink-0 flex-wrap items-center gap-1 border-b border-border/60 px-3 py-1 text-xs text-muted-foreground max-sm:[&_button]:min-h-11 max-sm:[&_button]:min-w-11">
@@ -297,24 +287,21 @@ export default function EpubViewer(props: {
           label={gt`Decrease reading size`}
           disabled={zoom <= 0.5}
           onPress={() => changeZoom(zoom - 0.25, 0.5)}
-        >
-          <MinusIcon className="size-3.5" />
-        </FileSurfaceAction>
+          icon={MinusIcon}
+        />
         <span className="min-w-10 text-center tabular-nums">{Math.round(zoom * 100)}%</span>
         <FileSurfaceAction
           label={gt`Increase reading size`}
           disabled={zoom >= 2}
           onPress={() => changeZoom(zoom + 0.25, 2)}
-        >
-          <PlusIcon className="size-3.5" />
-        </FileSurfaceAction>
+          icon={PlusIcon}
+        />
         <FileSurfaceAction
           label={gt`Reset reading size`}
           disabled={zoom === 1}
           onPress={() => changeZoom(1, 1)}
-        >
-          <RotateCcwIcon className="size-3.5" />
-        </FileSurfaceAction>
+          icon={RotateCcwIcon}
+        />
       </div>
       <div
         ref={reader}

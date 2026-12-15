@@ -731,23 +731,20 @@ export default function PdfViewer(props: {
             label={gt`Previous page`}
             disabled={current === 0}
             onPress={() => stepPage(-1)}
-          >
-            <ChevronUpIcon className="size-3.5" />
-          </FileSurfaceAction>
+            icon={ChevronUpIcon}
+          />
           <FileSurfaceAction
             label={gt`Next page`}
             disabled={current + 1 >= pdf.numPages}
             onPress={() => stepPage(1)}
-          >
-            <ChevronDownIcon className="size-3.5" />
-          </FileSurfaceAction>
+            icon={ChevronDownIcon}
+          />
           <FileSurfaceAction
             label={gt`Zoom out`}
             disabled={scale <= PDF_MIN_ZOOM}
             onPress={() => stepZoom(-1)}
-          >
-            <MinusIcon className="size-3.5" />
-          </FileSurfaceAction>
+            icon={MinusIcon}
+          />
           <Button
             type="button"
             size="xs"
@@ -765,9 +762,8 @@ export default function PdfViewer(props: {
             label={gt`Zoom in`}
             disabled={scale >= PDF_MAX_ZOOM}
             onPress={() => stepZoom(1)}
-          >
-            <PlusIcon className="size-3.5" />
-          </FileSurfaceAction>
+            icon={PlusIcon}
+          />
           {props.actions}
         </div>
       ) : null}

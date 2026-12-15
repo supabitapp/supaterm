@@ -56,7 +56,6 @@ import {
   EarthIcon,
   FolderTreeIcon,
   WrapTextIcon,
-  CodeXmlIcon,
   EyeIcon,
   QuoteIcon,
   TableIcon,
@@ -66,6 +65,7 @@ import * as Schema from "effect/Schema";
 import {
   lazy,
   Suspense,
+  use,
   useContext,
   useEffect,
   useEffectEvent,
@@ -89,6 +89,7 @@ import { useStableCallback } from "~/hooks/useStableCallback";
 import { getLocalStorageItem, setLocalStorageItem, useLocalStorage } from "~/hooks/useLocalStorage";
 import { useDiffThemeName } from "~/lib/diffRendering";
 import { observeResize } from "~/lib/observeResize";
+import { cn } from "~/lib/utils";
 import { PREFERRED_HIGHLIGHTER } from "~/lib/syntaxHighlighting";
 import { requestWorkspaceFocus } from "~/lib/workspaceFocus";
 import type { ChatFileAttachment } from "~/types";
@@ -139,7 +140,9 @@ import {
   FILE_SURFACE_SUBHEADER_CLASS,
   FileSurfaceAction,
   FileSurfaceFailure,
+  FileSurfaceFoldingActions,
   FileSurfaceLoading,
+  FileSurfacePresentationContext,
 } from "./fileSurfaceChrome";
 import SourceFilePreview, { type ReadOnlySourceQuoteSelection } from "./ReadOnlySourcePreview";
 import {
@@ -422,6 +425,12 @@ export function WorkspaceBrowserPreview(props: {
   );
 }
 
+function FileOpenInAction(
+  props: Omit<ComponentProps<typeof OpenInPicker>, "compact" | "presentation">,
+) {
+  return <OpenInPicker {...props} compact presentation={use(FileSurfacePresentationContext)} />;
+}
+
 function WorkspacePdfSaveAction(props: {
   readonly environmentId: EnvironmentId;
   readonly resource: AssetResource;
@@ -460,9 +469,8 @@ function WorkspacePdfSaveAction(props: {
           )
           .finally(() => setSaving(false));
       }}
-    >
-      <DownloadIcon className="size-3.5" />
-    </FileSurfaceAction>
+      icon={DownloadIcon}
+    />
   );
 }
 
@@ -1896,11 +1904,13 @@ function FilePreviewPanelContent({
   }
 
   const showsHeader = breadcrumbPath !== null && breadcrumbTrail !== null;
-  const Icon = rendered ? CodeXmlIcon : renderedMode === "table" ? TableIcon : EyeIcon;
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background">
       {showsHeader ? (
-        <div className={FILE_SURFACE_SUBHEADER_CLASS} data-surface-subheader>
+        <div
+          className={cn(FILE_SURFACE_SUBHEADER_CLASS, "@container/file-surface")}
+          data-surface-subheader
+        >
           <ScrollArea
             radius="none"
             ref={breadcrumbRef}
@@ -1922,89 +1932,85 @@ function FilePreviewPanelContent({
               />
             </div>
           </ScrollArea>
-          {absolutePath &&
-          (environmentId === primaryEnvironmentId ||
-            environmentId === hostEnvironmentId ||
-            remoteOpenState.mode !== "local-exec") ? (
-            <OpenInPicker
-              environmentId={environmentId}
-              keybindings={keybindings}
-              availableEditors={availableEditors}
-              enableShortcut={openInShortcutEnabled}
-              openInCwd={absolutePath}
-              openInCwdIsFile={file.isFile}
-              compact
-              fileManagerAction={fileManagerAction}
-            />
-          ) : null}
-          {showsRawText ? (
-            <FileSurfaceAction
-              label={wordWrap ? gt`Disable word wrap` : gt`Enable word wrap`}
-              pressed={wordWrap}
-              onPress={() => setWordWrapOverride(!wordWrap)}
-            >
-              <WrapTextIcon className="size-3.5" />
-            </FileSurfaceAction>
-          ) : null}
-          {canToggleRendered && renderedMode ? (
-            <FileSurfaceAction
-              label={renderedToggleLabel(renderedMode, rendered, messages)}
-              pressed={rendered}
-              onPress={() => {
-                const pressed = !rendered;
-                setRenderedPreferred(pressed);
-                setHandledReveal(
-                  pressed && relativePath !== null
-                    ? { path: relativePath, requestId: revealRequestId }
-                    : null,
-                );
-              }}
-            >
-              <Icon className="size-3.5" />
-            </FileSurfaceAction>
-          ) : null}
-          {copyableContents !== null && previewPath !== null ? (
-            <FileSurfaceAction
-              label={isCopied ? gt`Copied` : gt`Copy contents`}
-              onPress={() => copyToClipboard(copyableContents, previewPath)}
-            >
-              {isCopied ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
-            </FileSurfaceAction>
-          ) : null}
-          {showsLargeText && absolutePath && relativePath ? (
-            <LargeFileActions
-              environmentId={environmentId}
-              threadRef={threadRef}
-              absolutePath={absolutePath}
-              draftCwd={draft ? cwd : null}
-              name={relativePath}
-              copyContents={copyLargeText}
-            />
-          ) : null}
-          {canOpenInBrowser ? (
-            <FileSurfaceAction
-              label={gt`Open file in preview browser`}
-              onPress={handleOpenInBrowser}
-            >
-              <EarthIcon className="size-3.5" />
-            </FileSurfaceAction>
-          ) : null}
-          {handleSave ? (
-            <FileSurfaceAction label={gt`Save file`} onPress={handleSave}>
-              <DownloadIcon className="size-3.5" />
-            </FileSurfaceAction>
-          ) : null}
-          {/* Document previews render their actions here instead of a second header row. */}
-          <div ref={setDocumentActionsSlot} className="contents" />
-          {!isHostFile && previewPath !== null ? (
-            <FileSurfaceAction
-              label={explorerOpen ? gt`Hide file explorer` : gt`Show file explorer`}
-              pressed={explorerOpen}
-              onPress={toggleExplorer}
-            >
-              <FolderTreeIcon className="size-3.5" />
-            </FileSurfaceAction>
-          ) : null}
+          <div className="flex shrink-0 items-center gap-1">
+            <FileSurfaceFoldingActions>
+              {absolutePath &&
+              (environmentId === primaryEnvironmentId ||
+                environmentId === hostEnvironmentId ||
+                remoteOpenState.mode !== "local-exec") ? (
+                <FileOpenInAction
+                  environmentId={environmentId}
+                  keybindings={keybindings}
+                  availableEditors={availableEditors}
+                  enableShortcut={openInShortcutEnabled}
+                  openInCwd={absolutePath}
+                  openInCwdIsFile={file.isFile}
+                  fileManagerAction={fileManagerAction}
+                />
+              ) : null}
+              {copyableContents !== null && previewPath !== null ? (
+                <FileSurfaceAction
+                  label={isCopied ? gt`Copied` : gt`Copy contents`}
+                  onPress={() => copyToClipboard(copyableContents, previewPath)}
+                  icon={isCopied ? CheckIcon : CopyIcon}
+                />
+              ) : null}
+              {showsLargeText && absolutePath && relativePath ? (
+                <LargeFileActions
+                  environmentId={environmentId}
+                  threadRef={threadRef}
+                  absolutePath={absolutePath}
+                  draftCwd={draft ? cwd : null}
+                  name={relativePath}
+                  copyContents={copyLargeText}
+                />
+              ) : null}
+              {canOpenInBrowser ? (
+                <FileSurfaceAction
+                  label={gt`Open file in preview browser`}
+                  onPress={handleOpenInBrowser}
+                  icon={EarthIcon}
+                />
+              ) : null}
+              {handleSave ? (
+                <FileSurfaceAction label={gt`Save file`} onPress={handleSave} icon={DownloadIcon} />
+              ) : null}
+              {showsRawText ? (
+                <FileSurfaceAction
+                  label={wordWrap ? gt`Disable word wrap` : gt`Enable word wrap`}
+                  pressed={wordWrap}
+                  onPress={() => setWordWrapOverride(!wordWrap)}
+                  icon={WrapTextIcon}
+                />
+              ) : null}
+            </FileSurfaceFoldingActions>
+            {canToggleRendered && renderedMode ? (
+              <FileSurfaceAction
+                label={renderedToggleLabel(renderedMode, rendered, messages)}
+                pressed={rendered}
+                onPress={() => {
+                  const pressed = !rendered;
+                  setRenderedPreferred(pressed);
+                  setHandledReveal(
+                    pressed && relativePath !== null
+                      ? { path: relativePath, requestId: revealRequestId }
+                      : null,
+                  );
+                }}
+                icon={renderedMode === "table" ? TableIcon : EyeIcon}
+              />
+            ) : null}
+            {/* Document previews render their actions here instead of a second header row. */}
+            <div ref={setDocumentActionsSlot} className="contents" />
+            {!isHostFile && previewPath !== null ? (
+              <FileSurfaceAction
+                label={explorerOpen ? gt`Hide file explorer` : gt`Show file explorer`}
+                pressed={explorerOpen}
+                onPress={toggleExplorer}
+                icon={FolderTreeIcon}
+              />
+            ) : null}
+          </div>
         </div>
       ) : null}
       {relativePath && !attachment && !isHostFile && !canWriteFiles && !fileAccess.isPending ? (
@@ -2358,9 +2364,8 @@ function LargeFileActions(props: {
             .then((text) => copyToClipboard(text, path))
             .catch(showError);
         }}
-      >
-        {isCopied ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
-      </FileSurfaceAction>
+        icon={isCopied ? CheckIcon : CopyIcon}
+      />
       <FileSurfaceAction
         label={saving ? gt`Preparing file…` : gt`Save file`}
         disabled={saving}
@@ -2381,9 +2386,8 @@ function LargeFileActions(props: {
             .catch(showError)
             .finally(() => setSaving(false));
         }}
-      >
-        <DownloadIcon className="size-3.5" />
-      </FileSurfaceAction>
+        icon={DownloadIcon}
+      />
     </>
   );
 }

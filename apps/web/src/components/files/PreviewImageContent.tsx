@@ -123,31 +123,27 @@ export default function PreviewImageContent(props: {
             label={gt`Zoom out`}
             disabled={!natural.width || scale <= MIN_ZOOM}
             onPress={() => changeZoom(1 / 1.25)}
-          >
-            <MinusIcon className="size-3.5" />
-          </FileSurfaceAction>
+            icon={MinusIcon}
+          />
           <span className="min-w-10 text-center tabular-nums">{Math.round(scale * 100)}%</span>
           <FileSurfaceAction
             label={gt`Zoom in`}
             disabled={!natural.width || scale >= 8}
             onPress={() => changeZoom(1.25)}
-          >
-            <PlusIcon className="size-3.5" />
-          </FileSurfaceAction>
+            icon={PlusIcon}
+          />
           <FileSurfaceAction
             label={gt`Fit image`}
             pressed={zoom === null}
             onPress={() => setZoom(null)}
-          >
-            <ShrinkIcon className="size-3.5" />
-          </FileSurfaceAction>
+            icon={ShrinkIcon}
+          />
           <FileSurfaceAction
             label={gt`Actual image size`}
             pressed={zoom === 1}
             onPress={() => setZoom(1)}
-          >
-            <MaximizeIcon className="size-3.5" />
-          </FileSurfaceAction>
+            icon={MaximizeIcon}
+          />
         </div>
       </div>
       <div ref={ref} className="min-h-0 flex-1 overflow-auto">
