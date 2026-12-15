@@ -470,7 +470,7 @@ async function clearActivity(store: SubscriptionStore, id: EnvironmentId, record
   }).catch(() => logDiagnostic("push.activity"));
 }
 
-export type ActivityIntent = "arm" | "follow" | "release";
+export type ActivityIntent = "arm" | "follow";
 
 export const refreshActivity = (
   id: EnvironmentId,
@@ -487,11 +487,6 @@ export const refreshActivity = (
       !store.preferences.live
     )
       return;
-    if (Platform.OS === "ios" && intent === "release") {
-      if (record.activityChannel) await clearActivity(store, id, record);
-      else await native.setActivity(record.keyId, null);
-      return;
-    }
     const ensureLive = () => {
       store.ensureCurrent();
       if (!appAtomRegistry.get(pushPreferences)?.live) throw new Error("Live activity disabled");

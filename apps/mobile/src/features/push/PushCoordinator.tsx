@@ -1,7 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { Atom } from "effect/reactivity";
 import type { EnvironmentId } from "@supaterm/contracts";
-import { activityResultRetentionMs } from "@supaterm/shared/mobilePush";
 import native from "@supaterm/mobile-push";
 import * as Notifications from "expo-notifications";
 import { useLocale } from "gt-react-native";
@@ -142,16 +141,7 @@ function LiveActivity({ id }: { id: EnvironmentId }) {
     const status = liveBinding(id);
     if (!wanted) {
       appAtomRegistry.set(status, "idle");
-      if (working === null) return;
-      const idle = setTimeout(() => {
-        void refreshActivity(id, "release", () => current).catch(() =>
-          logDiagnostic("push.activity"),
-        );
-      }, activityResultRetentionMs + 15_000);
-      return () => {
-        current = false;
-        clearTimeout(idle);
-      };
+      return;
     }
     let latest: Promise<unknown> | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -196,7 +186,7 @@ function LiveActivity({ id }: { id: EnvironmentId }) {
       listener?.remove();
       appAtomRegistry.set(status, "idle");
     };
-  }, [id, wanted, working, sent]);
+  }, [id, wanted, sent]);
   return null;
 }
 
