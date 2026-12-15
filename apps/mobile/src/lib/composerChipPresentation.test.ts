@@ -74,6 +74,16 @@ describe("contextChipIcon", () => {
     expect(contextRecordFileName({ name: "notes.txt" })).toBe("notes.txt");
     expect(contextRecordFileName(undefined)).toBe("");
   });
+
+  it("draws a model's provider logo, or a generic bot for a provider without one", async () => {
+    const { contextChipPresentation } = await import("./composerChipPresentation");
+    expect(contextChipPresentation("model", { kind: "model", driver: "claudeAgent" }).icon).toBe(
+      "provider-claudeAgent",
+    );
+    expect(contextChipPresentation("model", { kind: "model", driver: "someFork" }).icon).toBe(
+      "bot",
+    );
+  });
 });
 
 describe("composerChipSizeSuffix", () => {

@@ -4,7 +4,6 @@ import { assistantCitationLabel } from "@supaterm/shared/assistantCitations";
 import { formatProviderSkillDisplayName } from "@supaterm/shared/inlineSkills";
 import { fileDisplayName } from "@supaterm/shared/path";
 import {
-  BotIcon,
   CircleDashedIcon,
   ImageIcon,
   MessageCircleIcon,
@@ -24,6 +23,7 @@ import type {
 } from "../composerContextPresentation";
 import { ContextChip, ContextChipLabel } from "../ContextChip";
 import { ContextChipShell } from "../contextChipParts";
+import { ModelProviderIcon } from "../ModelContextChip";
 import { PierreEntryIcon } from "./PierreEntryIcon";
 import { SkillChipIcon } from "./SkillInlineText";
 
@@ -31,7 +31,7 @@ type Theme = "light" | "dark";
 
 // Upload progress and PR state stay with the editor, so the row shows each reference by kind.
 const CONTEXT_REFERENCE_ICONS: Record<
-  ComposerDraftContextRecord["kind"],
+  Exclude<ComposerDraftContextRecord["kind"], "model">,
   (label: string, theme: Theme) => ReactElement
 > = {
   image: () => <ImageIcon />,
@@ -40,9 +40,16 @@ const CONTEXT_REFERENCE_ICONS: Record<
   "preview-annotation": () => <MousePointerClickIcon />,
   "review-comment": () => <MessageCircleIcon />,
   thread: () => <MessagesSquareIcon />,
-  model: () => <BotIcon />,
   environment: () => <MonitorIcon />,
 };
+
+function contextReferenceIcon(entry: ComposerDraftContextRecord, label: string, theme: Theme) {
+  return entry.kind === "model" ? (
+    <ModelProviderIcon record={entry.record} />
+  ) : (
+    CONTEXT_REFERENCE_ICONS[entry.kind](label, theme)
+  );
+}
 
 // Mirrors the editor's chip: only a draft record of the same kind resolves a reference.
 function resolvedContextRecord(
@@ -97,7 +104,7 @@ export function CollapsedComposerPromptPreview(props: {
           <ContextChipShell
             key={key}
             kind={entry.kind}
-            icon={CONTEXT_REFERENCE_ICONS[entry.kind](segment.label, props.theme)}
+            icon={contextReferenceIcon(entry, segment.label, props.theme)}
             label={segment.label}
           />
         ) : (

@@ -8,6 +8,7 @@ const appDirectory = NodePath.resolve(scriptDirectory, "..");
 const repositoryRoot = NodePath.resolve(appDirectory, "../..");
 const outputDirectory = NodePath.join(appDirectory, "assets/context-chip-icons");
 const generatedModulePath = NodePath.join(appDirectory, "src/lib/contextChipIcons.generated.ts");
+const providerModulePath = NodePath.join(appDirectory, "src/lib/providerChipIcons.generated.ts");
 
 const requireFromScripts = NodeModule.createRequire(
   NodePath.join(repositoryRoot, "scripts/package.json"),
@@ -15,6 +16,11 @@ const requireFromScripts = NodeModule.createRequire(
 const sharp = requireFromScripts("sharp");
 const icons = await import(
   NodeURL.pathToFileURL(NodePath.join(repositoryRoot, "packages/icons/src/nodes.ts")).href
+);
+const { claudeIcon, openAIIcon, providerClients } = await import(
+  NodeURL.pathToFileURL(
+    NodePath.join(repositoryRoot, "packages/client-runtime/src/providerClients.ts"),
+  ).href
 );
 
 const chipIcons = [
@@ -68,7 +74,42 @@ for (const token of chipIcons) {
 }
 await renderIcon("skill", iconSvg(icons.Box));
 
-const tokens = [...chipIcons, "skill"].sort();
+const providerIcons = new Map([
+  ["codex", openAIIcon],
+  ["claudeAgent", claudeIcon],
+  ...providerClients.definitions.flatMap((client) =>
+    client.icon ? [[client.driverKind, client.icon]] : [],
+  ),
+]);
+const providerToken = (driver) => `provider-${driver}`;
+for (const [driver, icon] of providerIcons) {
+  const paths = icon.paths
+    .filter((path) => !path.fill)
+    .map((path) => `<path d="${path.d}"${path.fillRule ? ` fill-rule="${path.fillRule}"` : ""}/>`);
+  await renderIcon(
+    providerToken(driver),
+    `<svg viewBox="${icon.viewBox}" fill="currentColor">${paths.join("")}</svg>`,
+  );
+}
+const antigravity = await sharp(NodePath.join(appDirectory, "assets/antigravity.png"))
+  .resize(64, 64)
+  .ensureAlpha()
+  .extractChannel("alpha")
+  .toBuffer();
+await sharp({ create: { width: 64, height: 64, channels: 3, background: "#ffffff" } })
+  .joinChannel(antigravity)
+  .png()
+  .toFile(NodePath.join(outputDirectory, `${providerToken("antigravity")}.png`));
+
+const providerDrivers = [...providerIcons.keys(), "antigravity"].sort();
+NodeFS.writeFileSync(
+  providerModulePath,
+  `export const PROVIDER_CHIP_ICONS = {\n${providerDrivers
+    .map((driver) => `  ${driver}: "${providerToken(driver)}",`)
+    .join("\n")}\n} as const;\n`,
+);
+
+const tokens = [...chipIcons, "skill", ...providerDrivers.map(providerToken)].sort();
 const generatedSource = `import type { ImageSourcePropType } from "react-native";\n\nexport const CONTEXT_CHIP_ICON_SOURCES = {\n${tokens
   .map(
     (token) =>
