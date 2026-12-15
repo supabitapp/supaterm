@@ -721,6 +721,12 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("mic input audio device order priority preferred")],
   },
   {
+    id: "voice-keep-microphone-warm",
+    title: msg("Keep the microphone warm"),
+    to: "/settings/voice",
+    searchTerms: [msg("mic open ready instant fast start delay latency bluetooth airpods")],
+  },
+  {
     id: "dictation-shortcut-mode",
     title: msg("Dictation shortcut"),
     to: "/settings/voice",
