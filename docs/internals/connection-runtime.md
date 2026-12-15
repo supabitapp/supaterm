@@ -25,6 +25,14 @@ that sees no frame for about 2 seconds starts that probe. Any frame received
 since the stall was detected gives the probe its full deadline. A failed probe
 reconnects, and so does a replacement session that connects first after a long
 mobile resume (below).
+
+A probe cannot time out while the device reports offline, because a socket cannot
+answer then. The session reads as offline while it waits, keeps its socket
+through the outage, and gets the network-change deadline when the network comes
+back. On Android a 2-second drop reads as offline for 3.5 seconds (measured), so
+a shorter deadline replaced sessions that would have answered. The socket's own
+ping timeout still ends a long outage.
+
 Offline reports are often wrong, for example for a loopback server. Mobile resume
 preserves a healthy session so its subscriptions can resume without downloading
 another shell snapshot. On mobile, a passed probe also keeps shell and thread
@@ -32,8 +40,11 @@ subscriptions as they are: a socket that answers it has delivered every earlier
 update.
 
 On an Encrypted Relay route, unanswered requests, mobile resumes and network
-path changes wait for the WebSocket probe itself. A long resume still has a
-3-second deadline. Even on direct Wi-Fi, the tunnel can answer HTTP on a
+path changes wait for the WebSocket probe itself. A long resume that gets no
+answer in 3 seconds starts a replacement session alongside the old socket, and
+the first to answer wins, up to the 15-second deadline. On a slow mobile link a
+live socket answered after 3.2 seconds (measured), while the reconnect it would
+have forced took over 10. Even on direct Wi-Fi, the tunnel can answer HTTP on a
 separate stream while WebSocket replies are delayed. Web and desktop foreground
 probes also skip the HTTP check because a busy host can answer it before a
 queued probe.
@@ -77,7 +88,7 @@ the reconnect adopts the replacement, including its progress toward the first
 snapshot. A lease the replacement takes over closes in the background, because a
 dead socket takes a second to close. Relay sockets close when iOS suspends the
 native tunnel, and an SSH tunnel costs too much to open on speculation, so neither
-one races.
+one races at once; a relay session races only after its quick deadline passes.
 
 A replacement session to the same server process may resume the shell from the
 in-memory cursor instead of reloading the HTTP snapshot. Resume covers only rows

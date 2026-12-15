@@ -166,6 +166,8 @@ export interface SupervisorConnectionState {
    * probe, so it had delivered every earlier update. Missing until the first.
    */
   readonly confirmedResumes?: number;
+  /** While connected: the device reports offline and the socket has not answered since. */
+  readonly heldOffline?: boolean;
 }
 
 export const NO_REFUSED_ROUTES: ReadonlyArray<string> = Object.freeze([]);

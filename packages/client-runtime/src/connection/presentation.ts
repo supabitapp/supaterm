@@ -82,7 +82,9 @@ export function presentConnectionState(
         ...failureError(state.lastFailure),
       };
     case "connected":
-      return { phase: "connected", error: null, traceId: null };
+      return state.heldOffline === true
+        ? { phase: "offline", error: null, traceId: null }
+        : { phase: "connected", error: null, traceId: null };
     case "backoff":
       return {
         phase: "reconnecting",
