@@ -48,6 +48,15 @@ private struct Item: Identifiable {
       }
     })
   }
+  @ViewBuilder var glyph: some View {
+    if outdated {
+      Image(systemName: "clock").foregroundStyle(Color.secondary)
+    } else if row.status == "working" {
+      Circle().fill(tint).frame(width: 6, height: 6)
+    } else {
+      Image(systemName: icon).foregroundStyle(tint)
+    }
+  }
 }
 
 private struct Summary {
@@ -116,16 +125,8 @@ private struct Summary {
   }
 
   private func row(_ item: Item) -> some View {
-    let quiet = item.row.status == "working" && !item.outdated
-    return HStack(spacing: 8) {
-      Group {
-        if quiet {
-          Circle().fill(item.tint).frame(width: 6, height: 6)
-        } else {
-          Image(systemName: item.outdated ? "clock" : item.icon).font(.system(size: 11, weight: .semibold))
-            .foregroundStyle(item.outdated ? Color.secondary : item.tint)
-        }
-      }.frame(width: 16)
+    HStack(spacing: 8) {
+      item.glyph.font(.system(size: 11, weight: .semibold)).frame(width: 16)
       Text(item.row.thread).font(.system(size: 13, weight: .medium)).foregroundStyle(Color.primary)
       Spacer(minLength: 12)
       Text(item.row.project).font(.system(size: 12)).foregroundStyle(Color.secondary)
@@ -167,22 +168,20 @@ private struct ActivityBanner: View {
   let summary: Summary
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 6) {
-      if family == .small {
+    let small = family == .small
+    VStack(alignment: .leading, spacing: small ? 6 : 10) {
+      if small {
         HStack {
           summary.mark
           Text(summary.waiting > 0 ? summary.countLabel("attention", summary.waiting) : summary.title)
             .font(.caption.bold()).foregroundStyle(summary.tint).lineLimit(1).minimumScaleFactor(0.7)
         }.privacySensitive()
-        summary.rows(1)
       } else {
-        VStack(alignment: .leading, spacing: 10) {
-          summary.header
-          summary.rows(5)
-        }
+        summary.header
       }
+      summary.rows(small ? 1 : 5)
     }.frame(maxWidth: .infinity, alignment: .leading)
-      .padding(family == .small ? 10 : 14)
+      .padding(small ? 10 : 14)
       .widgetURL(summary.items.first?.url)
   }
 }
