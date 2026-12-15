@@ -70,5 +70,5 @@ export function useForkThread(
     setBusy(false);
     if (settled._tag === "Failure") throw squashAtomCommandFailure(settled);
   };
-  return { onForkFromRun, disabled: !available || busy };
+  return { onForkFromRun, available, disabled: !available || busy };
 }

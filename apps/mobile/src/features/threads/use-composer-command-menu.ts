@@ -127,6 +127,8 @@ export function buildComposerSlashCommandItems(
     readonly offersSideChat?: boolean;
     /** Supaterm's `/clear` replaces the provider's, which would clear a session Supaterm still treats as live. */
     readonly offersFreshSession?: boolean;
+    /** Supaterm's `/fork` replaces the provider's, which would fork a session Supaterm does not track. */
+    readonly offersFork?: boolean;
     readonly selectedProviderStatus: Pick<ServerProvider, "driver" | "slashCommands"> | null;
   },
   resolve: MessageResolver = mSource,
@@ -170,9 +172,19 @@ export function buildComposerSlashCommandItems(
       description: resolve(msg("Start a fresh session")),
     });
   }
+  if (input.offersFork && "fork".includes(query)) {
+    items.push({
+      id: "cmd:fork",
+      type: "slash-command",
+      command: "fork",
+      label: "/fork",
+      description: resolve(msg("Fork this thread into a new one")),
+    });
+  }
   for (const command of input.selectedProviderStatus?.slashCommands ?? []) {
     if (!command.name.toLowerCase().includes(query)) continue;
     if (command.name === "clear" && input.offersFreshSession) continue;
+    if (command.name === "fork" && input.offersFork) continue;
     if (command.name === "compact" && !input.hasCompactableConversation) continue;
     if (command.name === USAGE_LIMITS_COMMAND.name && input.offersUsageLimits && !input.hasThread) {
       continue;
@@ -271,6 +283,7 @@ export function useComposerCommandMenu({
   onUsageLimits,
   onOpenModelPicker,
   onFreshSession,
+  onForkThread,
 }: {
   readonly draftMessage: string;
   readonly ownerKey: string | null;
@@ -299,6 +312,8 @@ export function useComposerCommandMenu({
   readonly onOpenModelPicker: () => void;
   /** Arms a fresh session for the next message; absent where `/clear` is unavailable. */
   readonly onFreshSession?: () => void;
+  /** Forks the thread; absent where `/fork` is unavailable. */
+  readonly onForkThread?: () => void;
 }) {
   const messages = useMessages();
   const gt = useGT();
@@ -408,6 +423,7 @@ export function useComposerCommandMenu({
           offersUsageLimits,
           offersSideChat,
           offersFreshSession: onFreshSession !== undefined,
+          offersFork: onForkThread !== undefined,
           selectedProviderStatus: selectedProviderStatus
             ? {
                 ...selectedProviderStatus,
@@ -654,6 +670,10 @@ export function useComposerCommandMenu({
     }
     if (item.type === "slash-command" && item.command === "clear" && onFreshSession) {
       clearTriggerThen(onFreshSession);
+      return;
+    }
+    if (item.type === "slash-command" && item.command === "fork" && onForkThread) {
+      clearTriggerThen(onForkThread);
       return;
     }
     if (

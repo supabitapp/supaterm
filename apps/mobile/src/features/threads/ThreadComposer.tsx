@@ -27,6 +27,7 @@ import {
   hasProviderUsageLimits,
   isUsageLimitsCommand,
 } from "@supaterm/shared/usageLimits";
+import { isForkComposerCommand } from "@supaterm/shared/composerTrigger";
 import { StackActions, useFocusEffect, useNavigation } from "@react-navigation/native";
 import { useEffect, useEffectEvent, useRef, useState, type RefObject } from "react";
 import * as Haptics from "expo-haptics";
@@ -173,6 +174,8 @@ export interface ThreadComposerProps {
   readonly hasCompactableConversation: boolean;
   /** Arms a fresh session for the next message; absent where `/clear` is unavailable. */
   readonly onFreshSession?: () => void;
+  /** Forks the thread; absent where `/fork` is unavailable. */
+  readonly onForkThread?: () => void;
   readonly serverConfig: SupatermServerConfig | null;
   readonly queueCount: number;
   readonly activeThreadBusy: boolean;
@@ -451,6 +454,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     usageLimits: usageLimitsOffered,
     codexFeedback: selectedProviderStatus?.driver === "codex",
     freshSession: props.onFreshSession !== undefined && draftContext === undefined,
+    fork: props.onForkThread !== undefined && draftContext === undefined,
   });
   const sendPresentation = resolveComposerSendPresentation(
     {
@@ -510,6 +514,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
       usageLimitsOffered && draftAttachments.length === 0 ? openUsageLimits : undefined,
     onOpenModelPicker: settingsSheetPresentation.openModels,
     ...(props.onFreshSession === undefined ? {} : { onFreshSession: props.onFreshSession }),
+    ...(props.onForkThread === undefined ? {} : { onForkThread: props.onForkThread }),
   });
   const attachmentBlockReason = composerAttachmentUploadBlockReason(
     {
@@ -697,6 +702,17 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     inFlightThreadIdsRef.current.add(threadKey);
     await inputRef.current?.flushPendingInput();
     const draftAtSend = getComposerDraftSnapshot(composerDraftKey);
+    if (
+      props.onForkThread !== undefined &&
+      isForkComposerCommand(draftAtSend.text) &&
+      draftAtSend.attachments.length === 0 &&
+      draftAtSend.context === undefined
+    ) {
+      inFlightThreadIdsRef.current.delete(threadKey);
+      props.onForkThread();
+      clearComposerDraftContent(composerDraftKey);
+      return;
+    }
     const stillSendable = () => {
       const draft = getComposerDraftSnapshot(composerDraftKey);
       return (

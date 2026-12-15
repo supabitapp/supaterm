@@ -67,6 +67,7 @@ const MODEL_COMMAND_DESCRIPTION = msg("Switch response model for this thread");
 const SIDE_COMMAND_DESCRIPTION = msg("Ask a side question in a new side chat");
 const BTW_COMMAND_DESCRIPTION = msg("Same as /side");
 const CLEAR_COMMAND_DESCRIPTION = msg("Start a fresh session; earlier messages stay visible");
+const FORK_COMMAND_DESCRIPTION = msg("Fork this thread into a new one");
 const EMPTY_PULL_REQUEST_LIST_TARGETS: ReadonlyArray<EnvironmentQueryTarget<PullRequestListInput>> =
   [];
 
@@ -106,6 +107,7 @@ export function useComposerMenuItems({
   compactSlashCommandAvailable,
   sideChatAvailable,
   freshSessionAvailable,
+  forkAvailable,
   selectedProvider,
   selectedProviderSkills,
   selectedProviderSlashCommands,
@@ -125,6 +127,7 @@ export function useComposerMenuItems({
   readonly compactSlashCommandAvailable: boolean;
   readonly sideChatAvailable: boolean;
   readonly freshSessionAvailable: boolean;
+  readonly forkAvailable: boolean;
   readonly selectedProvider: ProviderDriverKind;
   readonly selectedProviderSkills: ServerProvider["skills"];
   readonly selectedProviderSlashCommands: ServerProvider["slashCommands"];
@@ -323,6 +326,17 @@ export function useComposerMenuItems({
               },
             ] as const)
           : []),
+        ...(forkAvailable
+          ? ([
+              {
+                id: "slash:fork",
+                type: "slash-command",
+                command: "fork",
+                label: "/fork",
+                description: messages(FORK_COMMAND_DESCRIPTION),
+              },
+            ] as const)
+          : []),
       ] satisfies ReadonlyArray<Extract<ComposerCommandItem, { type: "slash-command" }>>;
       const slashMenuSkills = getProviderSkillsForSlashMenu(
         selectedProviderSkills,
@@ -353,11 +367,12 @@ export function useComposerMenuItems({
           skill.description ??
           (skill.scope ? `${skill.scope} skill` : ""),
       }));
-      // Supaterm's `/clear` replaces the provider's, which would clear a session Supaterm still treats as live.
+      // Supaterm's `/clear` and `/fork` replace the provider's, which would act on a session Supaterm still treats as live.
       const visibleProviderSlashCommandItems = providerSlashCommandItems.filter(
         (item) =>
           (item.command.name !== "compact" || compactSlashCommandAvailable) &&
-          (item.command.name !== "clear" || !freshSessionAvailable),
+          (item.command.name !== "clear" || !freshSessionAvailable) &&
+          (item.command.name !== "fork" || !forkAvailable),
       );
       return dedupeSlashMenuItems(
         searchSlashCommandItems(

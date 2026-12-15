@@ -21,7 +21,10 @@ import { AsyncResult, Atom } from "effect/reactivity";
 import * as Dialog from "../../components/ui/Dialog";
 import { pendingThreadCreationLabel } from "@supaterm/client-runtime/pending-thread-creation";
 import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
-import { useSelectedThreadComposerMetadata } from "../../state/use-thread-detail";
+import {
+  useSelectedThreadComposerMetadata,
+  useThreadHasForkSource,
+} from "../../state/use-thread-detail";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import { openThreadsAtLastUserMessageAtom, toolCallVisibilityAtom } from "../../state/preferences";
 import { parseThreadKey, threadKey } from "@supaterm/client-runtime/state/entities";
@@ -194,6 +197,7 @@ import { PendingApprovalCard } from "./PendingApprovalCard";
 import { ComposerErrorNotice } from "./ComposerErrorNotice";
 import { ManagedRuntimeModeNotice } from "./ManagedRuntimeModeNotice";
 import { FreshSessionNotice } from "./FreshSessionNotice";
+import { useForkThread } from "./useForkThread";
 import { ComposerFeedback } from "./ComposerFeedback";
 import { ComposerUsageLimits } from "./ComposerUsageLimits";
 import { PendingUserInputCard } from "./PendingUserInputCard";
@@ -639,6 +643,8 @@ function ThreadDetailBody(
   const toolCallVisibility = useAtomValue(toolCallVisibilityAtom);
   const openAtLastUserMessage = useAtomValue(openThreadsAtLastUserMessageAtom);
   const hasSubagents = useThreadHasSubagents(selectedThreadDetailRef);
+  const threadHasForkSource = useThreadHasForkSource(selectedThreadDetailRef);
+  const forkThread = useForkThread();
   const defaultComposerEditorRef = useRef<ComposerEditorHandle>(null);
   const composerEditorRef = props.draftMode?.editorRef ?? defaultComposerEditorRef;
   const isProviderSubagent = isProviderNativeSubagentThread(props.selectedThread.source);
@@ -1158,14 +1164,18 @@ function ThreadDetailBody(
     browserTabCount > 0;
   const selectedThreadFeed = props.selectedThreadFeed;
   // A queued-run edit, question or approval owns the composer, and its send carries no fresh session.
-  const freshSessionAvailable =
-    !props.draftMode &&
+  const composerTakesCommands =
     props.canOperateThread &&
     props.queuedRunEdit === null &&
     props.activePendingApproval === null &&
-    props.activePendingUserInput === null &&
+    props.activePendingUserInput === null;
+  const freshSessionAvailable =
+    !props.draftMode &&
+    composerTakesCommands &&
     props.selectedThread.latestRun != null &&
     props.serverConfig?.environment.capabilities.freshContext === true;
+  const forkCommandRef =
+    composerTakesCommands && threadHasForkSource ? selectedThreadDetailRef : null;
   const hasCompactableConversation =
     selectedThreadFeed.some(
       (entry) =>
@@ -2279,6 +2289,12 @@ function ThreadDetailBody(
                               onFreshSession: () => setFreshSessionPending(selectedThreadKey, true),
                             }
                           : {})}
+                        {...(forkCommandRef === null
+                          ? {}
+                          : {
+                              onForkThread: () =>
+                                forkThread(forkCommandRef, props.selectedThread.title),
+                            })}
                         serverConfig={props.serverConfig}
                         queueCount={props.selectedThreadQueueCount}
                         activeThreadBusy={props.activeThreadBusy}

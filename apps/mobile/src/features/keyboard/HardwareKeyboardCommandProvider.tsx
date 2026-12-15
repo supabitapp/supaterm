@@ -1,10 +1,7 @@
-import * as Dialog from "../../components/ui/Dialog";
 import { StackActions, useNavigation } from "@react-navigation/native";
 import { Platform } from "react-native";
 import { resolveThreadReferenceCopyTarget } from "@supaterm/client-runtime/thread-reference";
-import { scopeThreadRef } from "@supaterm/client-runtime/environment";
-import { resolveThreadForkSource } from "@supaterm/client-runtime/state/thread-workflows";
-import { AuthOrchestrationOperateScope, ThreadId } from "@supaterm/contracts";
+import { AuthOrchestrationOperateScope } from "@supaterm/contracts";
 import {
   createContext,
   use,
@@ -26,16 +23,9 @@ import {
 } from "../layout/workspace/workspace-selection-store";
 import { SupatermKeyboardCommands } from "../../native/SupatermKeyboardCommands";
 import { useThreadShell } from "../../state/entities";
-import { appAtomRegistry } from "../../state/atom-registry";
-import {
-  environmentThreadDetails,
-  environmentThreadShells,
-  threadEnvironment,
-} from "../../state/threads";
-import { useAtomCommand } from "../../state/use-atom-command";
 import { useEnvironmentScope } from "../../state/session";
 import { uuidv4 } from "../../lib/uuid";
-import { waitForThreadShellReady, watchShownPage } from "../threads/threadForkNavigation";
+import { useForkThread } from "../threads/useForkThread";
 import type { GitActionProgress } from "../../state/use-vcs-action-state";
 import { GitActionProgressOverlay } from "../threads/GitActionProgressOverlay";
 import { startNewTaskAction } from "../threads/start-new-task-action";
@@ -49,7 +39,6 @@ import {
   subscribeToHardwareKeyboardCommandRegistrations,
   type HardwareKeyboardCommand,
 } from "./hardwareKeyboardCommands";
-import { selectWorkspaceDetail } from "../layout/workspace/workspace-detail-selection";
 import { msg, useMessages } from "gt-react-native";
 
 const EMPTY_COPY_FEEDBACK: GitActionProgress = {
@@ -89,12 +78,11 @@ export function HardwareKeyboardCommandProvider({
   const closePalette = useCallback(() => setPaletteOpen(false), []);
   const activeThreadRef = useMemo(() => parseActiveThreadPath(pathname), [pathname]);
   const activeThread = useThreadShell(activeThreadRef);
-  const forkFromRun = useAtomCommand(threadEnvironment.forkFromRun, "fork thread");
+  const forkThread = useForkThread();
   const canFork = useEnvironmentScope(
     activeThreadRef?.environmentId ?? null,
     AuthOrchestrationOperateScope,
   );
-  const forkInFlight = useRef(false);
   const copyTarget = useMemo(
     () =>
       activeThreadRef === null
@@ -176,56 +164,8 @@ export function HardwareKeyboardCommandProvider({
       if (dispatchHardwareKeyboardCommand(command)) return;
 
       if (command === "forkThread") {
-        if (activeThreadRef === null || activeThread === null || !canFork || forkInFlight.current)
-          return;
-        const projection = appAtomRegistry.get(
-          environmentThreadDetails.threadAtom(activeThreadRef),
-        );
-        const source = projection === null ? null : resolveThreadForkSource(projection.projection);
-        if (source === null) return;
-        const { environmentId } = activeThreadRef;
-        const targetThreadId = ThreadId.make(uuidv4());
-        const targetThreadRef = scopeThreadRef(environmentId, targetThreadId);
-        const stillOnSourcePage = watchShownPage();
-        forkInFlight.current = true;
-        void forkFromRun({
-          environmentId,
-          input: {
-            ...source,
-            targetThreadId,
-            title: messages(msg`${{ title: activeThread.title }} fork`),
-            creationSource: "mobile",
-          },
-        })
-          .then(async (result) => {
-            if (result._tag !== "Success") return;
-            const ready = await waitForThreadShellReady({
-              read: () =>
-                appAtomRegistry.get(environmentThreadShells.threadShellAtom(targetThreadRef)) !==
-                null,
-            });
-            if (!ready) {
-              Dialog.alert(
-                messages(msg("Fork created")),
-                messages(
-                  msg(
-                    "Its thread data did not reach this client. Reconnect and try opening it from the thread list.",
-                  ),
-                ),
-              );
-              return;
-            }
-            if (!stillOnSourcePage()) return;
-            navigation.dispatch(
-              selectWorkspaceDetail({
-                name: "Thread",
-                params: { environmentId, threadId: targetThreadId },
-              }),
-            );
-          })
-          .finally(() => {
-            forkInFlight.current = false;
-          });
+        if (activeThreadRef === null || activeThread === null || !canFork) return;
+        forkThread(activeThreadRef, activeThread.title);
         return;
       }
 
@@ -290,7 +230,7 @@ export function HardwareKeyboardCommandProvider({
       activeThreadRef,
       canFork,
       copyTarget,
-      forkFromRun,
+      forkThread,
       messages,
       navigation,
       pathname,
