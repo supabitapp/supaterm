@@ -23,10 +23,8 @@ actual ports and pairing URL from the dev-runner output. Pair the browser with t
 URL before testing the UI.
 
 The explicit home isolates a regular clone's state in `.supaterm/userdata`; linked worktrees
-already select that directory by default. Never run against `~/.supaterm/userdata`
-or set `VITE_HTTP_URL` or `VITE_WS_URL` for browser development; Vite proxies the backend
-through the browser's origin. Follow [Test data](../../AGENTS.md#test-data) for fixtures
-when working in a linked worktree.
+already select that directory by default. Never run against `~/.supaterm/userdata`.
+Follow [Test data](../../AGENTS.md#test-data) for fixtures when working in a linked worktree.
 
 Use the [Replay provider](../../docs/operations/development.md#replay-provider) to test
 agent turns without a paid provider account. Pair the browser automation available in

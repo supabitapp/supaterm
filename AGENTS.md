@@ -44,11 +44,10 @@ We need to be on the same page with terminology. When communicating, use this la
 - **turn** means one user-to-agent cycle, including follow-up work such as checkpointing.
 - **Supaterm home** means the base data directory. Runtime state normally lives below its userdata directory.
 
-## The three ways to hurt yourself
+## The two ways to hurt yourself
 
-1. **Killing by pattern.** Never `pkill -f`, `pgrep | kill`, or `kill` a PID you found by matching a name, path, or worktree string. Your own agent process has this worktree's path in its argv, and this machine runs several other dev servers at once. Kill only a PID you captured at spawn, or the owner of your port from `ss -H -ltnp` after confirming `/proc/<pid>/cwd` is your worktree.
+1. **Killing by pattern.** Never `pkill -f`, `pgrep | kill`, or `kill` a PID you found by matching a name, path, or worktree string. Your own agent process has this worktree's path in its argv, and this machine runs several other dev servers at once. Kill only a PID you captured at spawn, or the owner of your port after confirming its working directory is your worktree: `ss -H -ltnp` and `/proc/<pid>/cwd` on Linux, `lsof -nP -iTCP:<port> -sTCP:LISTEN` and `lsof -a -p <pid> -d cwd` on macOS.
 2. **Writing to the live install.** `~/.supaterm/userdata` is the developer's real Supaterm database, in use while you work. Reading it and copying from it are fine, and a good way to get real test data (see Test data). Never start a server against it, never open it read-write, never clean it up.
-3. **Baking in origins.** Never set `VITE_HTTP_URL` or `VITE_WS_URL` for dev. Dev is single-origin and Vite proxies `/api`, `/ws`, `/oauth`, and `/.well-known`. Setting them bakes localhost into the bundle and silently breaks every remote browser.
 
 ## Hit every surface
 
@@ -88,7 +87,7 @@ An empty database is a bad test. Seed your worktree's `.supaterm` with a copy of
 
 - Before you push, run `vp run check:changed`. It checks formatting on changed files, lints and typechecks affected packages and their dependents, runs Knip when relevant and runs tests beside changes. A changed manifest or unrecognized path can select every package. PR CI runs the affected suites. Pushes to `main` run every suite in the CI workflow.
 - **Do not run repo-wide checks.** Keep `vp run check` scoped to paths and leave `vp run -r test` to CI unless I ask.
-- Iterate with `vp test run <files>` (add `-t "<name>"` for large files) and `vp run check <paths>` (format, lint, type errors and the Effect rules in one pass). Plain `vp lint` and `vp check` fail with an unknown `effecttsgo` plugin: only this script loads the Effect build of Oxlint. Run `node -e` snippets from the owning package (`effect` does not resolve from repo root).
+- Iterate with `vp test run <files>` (add `-t "<name>"` for large files) and `vp run check <paths>` (format, lint, type errors and the Effect rules in one pass). Plain `vp lint` and `vp check` fail with an unknown `effecttsgo` plugin: only this script loads the Effect build of Oxlint. Run `node -e` snippets from the owning package.
 - Proof of a fix is not automatically a permanent test: commit a new test only when it clears the keep bar in [testing.md](docs/internals/testing.md) (zero new tests is valid, and almost never add a new standalone test file for a single bug fix). Follow [testing.md](docs/internals/testing.md) for draining async work (no sleeps/polling), web browser tests (`await using screen = await render(...)`), real-app [Scenarios](docs/internals/testing.md#scenarios) (`vp run scenarios:prove`), and [mobile device checks](docs/internals/testing.md#mobile-device-checks) (`vp run mobile:e2e` for layout, `vp run mobile:behavior` for behavior).
 - Give user-visible frontend changes one integrated pass in a real client: `test-supaterm-app` for web, `test-supaterm-mobile` for mobile (primary agent only; subagents do not launch dev servers). Inspect the rendered result and walk the flow as a user using the feature—checking layout, visual hierarchy, and ergonomics—and fix anything rough until you are satisfied before handing back. Use the free `Replay (dev)` provider unless the change depends on a real provider (then pick its cheapest model, e.g. Haiku or Luna). On mobile, run `vp run mobile:install <ios|android> [device-id]` before Metro rather than rebuilding from scratch.
 
@@ -144,20 +143,18 @@ Architecture and its constraints: `docs/internals/overview.md`. Glossary: `docs/
 
 Read the matching doc before changing code in that area.
 
-| Area                                       | Read first                                                                                                                                                                      |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Architecture & orchestration               | [glossary.md](docs/internals/glossary.md), [overview.md](docs/internals/overview.md)                                                                                            |
-| Server Effect services & errors            | [effect-services.md](docs/internals/effect-services.md)                                                                                                                         |
-| Providers & ACP                            | [providers.md](docs/internals/providers.md)                                                                                                                                     |
-| Auth, MCP, guest links, assets, security   | [environment-auth.md](docs/internals/environment-auth.md), [SECURITY.md](SECURITY.md)                                                                                           |
-| Remote routes, peer links, previews        | [remote.md](docs/internals/remote.md)                                                                                                                                           |
-| Server updates & crash recovery            | [server-updates.md](docs/internals/server-updates.md)                                                                                                                           |
-| Client connection & sync runtime           | [connection-runtime.md](docs/internals/connection-runtime.md)                                                                                                                   |
-| Web UI primitives, styles & React Compiler | [web-ui.md](docs/internals/web-ui.md)                                                                                                                                           |
-| Mobile layout, navigation & dev lifecycle  | [mobile-layout.md](docs/internals/mobile-layout.md), [mobile-navigation.md](docs/internals/mobile-navigation.md), [mobile-development.md](docs/internals/mobile-development.md) |
-| Translations & UI copy                     | [i18n.md](docs/internals/i18n.md)                                                                                                                                               |
-| Writing & reviewing tests                  | [testing.md](docs/internals/testing.md)                                                                                                                                         |
-| Wire budgets, server metrics & perf        | [performance-regressions.md](docs/internals/performance-regressions.md)                                                                                                         |
+- Architecture & orchestration: [glossary.md](docs/internals/glossary.md), [overview.md](docs/internals/overview.md)
+- Server Effect services & errors: [effect-services.md](docs/internals/effect-services.md)
+- Providers & ACP: [providers.md](docs/internals/providers.md)
+- Auth, MCP, guest links, assets, security: [environment-auth.md](docs/internals/environment-auth.md), [SECURITY.md](SECURITY.md)
+- Remote routes, peer links, previews: [remote.md](docs/internals/remote.md)
+- Server updates & crash recovery: [server-updates.md](docs/internals/server-updates.md)
+- Client connection & sync runtime: [connection-runtime.md](docs/internals/connection-runtime.md)
+- Web UI primitives, styles & React Compiler: [web-ui.md](docs/internals/web-ui.md)
+- Mobile layout, navigation & dev lifecycle: [mobile-layout.md](docs/internals/mobile-layout.md), [mobile-navigation.md](docs/internals/mobile-navigation.md), [mobile-development.md](docs/internals/mobile-development.md)
+- Translations & UI copy: [i18n.md](docs/internals/i18n.md)
+- Writing & reviewing tests: [testing.md](docs/internals/testing.md)
+- Wire budgets, server metrics & perf: [performance-regressions.md](docs/internals/performance-regressions.md)
 
 ## Taste
 
@@ -174,7 +171,7 @@ Read the matching doc before changing code in that area.
   options, and pass combinators as additional function-builder arguments.
 - Inferred types over annotations. `any` is the enemy.
 - Default to no comment. Write one only for a constraint, an external quirk, or an invariant the code can't show, in one line where you can and four at most. Don't restate names or signatures, narrate steps, record history, or explain the fix you just made; the PR carries that. `supaterm/no-low-value-comments` enforces the length cap and the mechanical cases.
-- React effects are for synchronizing with something outside React. Derive in render and act in handlers instead of syncing state, but don't hide real lifecycle work in refs or stores to dodge one. The `supaterm/no-unreasoned-state-sync` lint rule reports every effect; one that stays states its reason with `// oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- <why>`.
+- React effects are for synchronizing with something outside React. `supaterm/no-unreasoned-state-sync` reports every effect and walks the alternatives.
 - Our users drive agents all day and notice a dropped frame, a lying spinner, and a stale label. No continuously repainting animations; they peg the GPU on high-refresh displays unless explicitly approved for some animations.
 - If a rule here fights the task in front of you, say so loudly and get a human sign-off before breaking it.
 
