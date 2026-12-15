@@ -25,6 +25,7 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
+import * as FiberHandle from "effect/FiberHandle";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -879,7 +880,10 @@ export const make = Effect.gen(function* () {
     }
   });
   // Share first loads so concurrent readers cannot scan against a still-empty cache.
-  let ensureScanCacheLoaded = yield* Effect.cached(loadScanCache);
+  const [ensureScanCacheLoaded, invalidateScanCache] = yield* Effect.cachedInvalidateWithTTL(
+    loadScanCache,
+    Duration.infinity,
+  );
 
   interface PersistedSummaryEntry {
     readonly summary: UsageSummary;
@@ -2350,48 +2354,36 @@ export const make = Effect.gen(function* () {
 
   const inflightScans = new Map<string, Deferred.Deferred<UsageSummary, UsageReadError>>();
 
-  // The parsed scan cache holds every record in the retention window, hundreds of MB for heavy
-  // users, while reloading it from disk takes under a second. Drop it once reads go quiet.
-  let lastScanFinishedAtMs = 0;
-  let idleEvictionRunning = false;
-  const isScanCacheIdle = (nowMs: number) =>
-    inflightScans.size === 0 && nowMs - lastScanFinishedAtMs >= SCAN_CACHE_IDLE_MS;
-  const evictScanCacheWhenIdle = Effect.gen(function* () {
-    while (true) {
-      const nowMs = yield* Clock.currentTimeMillis;
-      if (!isScanCacheIdle(nowMs)) {
-        const remainingMs = SCAN_CACHE_IDLE_MS - (nowMs - lastScanFinishedAtMs);
-        yield* Effect.sleep(Duration.millis(Math.max(remainingMs, 1_000)));
-        continue;
-      }
-      yield* awaitPersisted;
-      if (!isScanCacheIdle(yield* Clock.currentTimeMillis) || cacheDirty) {
-        yield* Effect.sleep(Duration.millis(SCAN_CACHE_IDLE_MS));
-        continue;
-      }
-      fileCache.clear();
-      dedupeKeyCounts.clear();
-      sourceCache.clear();
-      coveredSince.clear();
-      lastFullScans.clear();
-      summaryCache.clear();
-      scanCacheLoaded = false;
-      ensureScanCacheLoaded = yield* Effect.cached(loadScanCache);
-      return;
-    }
-  }).pipe(
-    Effect.ensuring(
-      Effect.sync(() => {
-        idleEvictionRunning = false;
-      }),
-    ),
+  // The parsed scan cache holds every record in the retention window; reloading it from disk is
+  // cheap next to keeping it for the life of the server.
+  const scanCacheEviction = yield* FiberHandle.make();
+  const evictIdleScanCache = (): Effect.Effect<void> =>
+    Effect.sleep(Duration.millis(SCAN_CACHE_IDLE_MS)).pipe(
+      Effect.andThen(
+        Effect.uninterruptible(
+          Effect.gen(function* () {
+            yield* awaitPersisted;
+            if (inflightScans.size > 0 || cacheDirty) return;
+            fileCache.clear();
+            dedupeKeyCounts.clear();
+            sourceCache.clear();
+            coveredSince.clear();
+            lastFullScans.clear();
+            summaryCache.clear();
+            scanCacheLoaded = false;
+            yield* invalidateScanCache;
+          }),
+        ),
+      ),
+      Effect.andThen(
+        Effect.suspend(() =>
+          cacheDirty && inflightScans.size === 0 ? evictIdleScanCache() : Effect.void,
+        ),
+      ),
+    );
+  const noteScanFinished = FiberHandle.run(scanCacheEviction, evictIdleScanCache()).pipe(
+    Effect.asVoid,
   );
-  const noteScanFinished = Effect.gen(function* () {
-    lastScanFinishedAtMs = yield* Clock.currentTimeMillis;
-    if (idleEvictionRunning) return;
-    idleEvictionRunning = true;
-    yield* evictScanCacheWhenIdle.pipe(Effect.forkIn(serviceScope));
-  });
 
   const scanKey = (
     input: UsageSummaryInput,

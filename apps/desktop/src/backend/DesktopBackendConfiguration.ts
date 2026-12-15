@@ -561,7 +561,7 @@ const resolvePrimaryStartConfig = Effect.fn("desktop.backendConfiguration.resolv
       executablePath: process.execPath,
       // Packaged builds have a separate cache; --require prevents cache settings leaking to provider subprocesses.
       args: [
-        // V8 sizes the young generation for throughput; 8 MiB semi-spaces cut idle footprint by ~40 MB.
+        // V8 sizes the default young generation for throughput, not for a mostly idle server.
         "--max-semi-space-size=8",
         ...(environment.isPackaged ? ["--require", environment.compileCachePath] : []),
         environment.backendEntryPath,
