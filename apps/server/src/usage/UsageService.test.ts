@@ -1281,6 +1281,99 @@ describe("UsageService", () => {
       }),
   );
 
+  it.effect("reloads an idle scan cache from disk and keeps deleted transcripts", () =>
+    Effect.gen(function* () {
+      const { transcript, settings, home } = yield* setup;
+      yield* Effect.promise(() => NodeFSP.writeFile(transcript, claudeLine(1, 5)));
+      const cachePath = NodePath.join(home, "usage-idle-cache", "userdata", SCAN_CACHE_FILE_NAME);
+      yield* Effect.gen(function* () {
+        const service = yield* UsageService.make;
+        assert.strictEqual(totalOutputTokens(yield* service.readSummary(WINDOW)), 5);
+        yield* service.awaitPersisted;
+        yield* Effect.promise(() => NodeFSP.rm(transcript));
+        yield* TestClock.adjust(Duration.minutes(11));
+        // A directory in its place fails the read on every platform, unlike a permission change.
+        yield* Effect.promise(async () => {
+          await NodeFSP.rename(cachePath, `${cachePath}.saved`);
+          await NodeFSP.mkdir(cachePath);
+        });
+        const failed = yield* Effect.flip(service.readSummary(WINDOW));
+        assert.strictEqual(failed.reason, "scanFailed");
+        yield* Effect.promise(async () => {
+          await NodeFSP.rmdir(cachePath);
+          await NodeFSP.rename(`${cachePath}.saved`, cachePath);
+        });
+        assert.strictEqual(totalOutputTokens(yield* service.readSummary(WINDOW)), 5);
+      }).pipe(
+        Effect.scoped,
+        Effect.provide(layerService({ prefix: "usage-idle-cache", home, settings })),
+      );
+    }),
+  );
+
+  it.effect("keeps persisted summaries for other ranges across an idle reload", () =>
+    Effect.gen(function* () {
+      const { transcript, settings, home } = yield* setup;
+      yield* Effect.promise(() => NodeFSP.writeFile(transcript, claudeLine(1, 5)));
+      const other = { ...WINDOW, sinceDay: UsageDay.make("2026-07-01") };
+      const summaryPath = NodePath.join(
+        home,
+        "usage-idle-summaries",
+        "userdata",
+        "usage-summary-cache-v1.json",
+      );
+      const savedRanges = Effect.promise(async () => {
+        const saved = JSON.parse(await NodeFSP.readFile(summaryPath, "utf8")) as {
+          readonly entries: ReadonlyArray<unknown>;
+        };
+        return saved.entries.length;
+      });
+      yield* Effect.gen(function* () {
+        const service = yield* UsageService.make;
+        yield* service.readSummary(WINDOW);
+        yield* service.readSummary(other);
+        yield* service.awaitPersisted;
+        assert.strictEqual(yield* savedRanges, 2);
+        yield* TestClock.adjust(Duration.minutes(11));
+        yield* service.readSummary({ ...WINDOW, provisional: true });
+        yield* service.readSummary(WINDOW);
+        yield* service.awaitPersisted;
+        assert.strictEqual(yield* savedRanges, 2);
+      }).pipe(
+        Effect.scoped,
+        Effect.provide(layerService({ prefix: "usage-idle-summaries", home, settings })),
+      );
+    }),
+  );
+
+  it.effect("drops summaries of a snapshot another server replaced while idle", () =>
+    Effect.gen(function* () {
+      const { transcript, settings, home } = yield* setup;
+      yield* Effect.promise(() => NodeFSP.writeFile(transcript, claudeLine(1, 5)));
+      const other = { ...WINDOW, sinceDay: UsageDay.make("2026-07-01") };
+      const layer = layerService({ prefix: "usage-shared-dir", home, settings });
+      yield* Effect.gen(function* () {
+        const idle = yield* UsageService.make;
+        yield* idle.readSummary(WINDOW);
+        yield* idle.awaitPersisted;
+        yield* Effect.promise(() => NodeFSP.appendFile(transcript, claudeLine(2, 7)));
+        yield* Effect.gen(function* () {
+          const peer = yield* UsageService.make;
+          assert.strictEqual(totalOutputTokens(yield* peer.readSummary(WINDOW)), 12);
+          yield* peer.awaitPersisted;
+        }).pipe(Effect.scoped);
+        yield* TestClock.adjust(Duration.minutes(11));
+        yield* idle.readSummary(other);
+        yield* idle.awaitPersisted;
+      }).pipe(Effect.scoped, Effect.provide(layer));
+      const restarted = yield* Effect.gen(function* () {
+        const service = yield* UsageService.make;
+        return yield* service.readSummary({ ...WINDOW, provisional: true });
+      }).pipe(Effect.scoped, Effect.provide(layer));
+      assert.strictEqual(totalOutputTokens(restarted), 12);
+    }),
+  );
+
   it.effect("returns other providers' usage while Muse home discovery is still pending", () =>
     Effect.gen(function* () {
       const { transcript, settings, home } = yield* setup;
