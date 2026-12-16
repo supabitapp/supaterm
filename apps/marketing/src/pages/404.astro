@@ -1,7 +1,5 @@
 ---
 import Layout from "../layouts/Layout.astro";
-import engineUrl from "../lib/floatingB/engine.js?url";
-import floatingBUrl from "../lib/floatingB/floating-b.js?url";
 ---
 
 <Layout title="Page not found | Supaterm" description="This page doesn't exist on supaterm.com.">
@@ -9,12 +7,10 @@ import floatingBUrl from "../lib/floatingB/floating-b.js?url";
     <div class="not-found-grid" aria-hidden="true"></div>
 
     <div class="container not-found-inner">
-      <div class="floating-b" data-state="error" data-intro="off" data-loops="3" role="img" aria-label="Supaterm">
+      <div class="floating-b" data-state="error" data-loops="3" role="img" aria-label="Supaterm">
         <canvas class="fb-aura"></canvas>
         <canvas class="fb-b"></canvas>
       </div>
-      <script is:inline src={engineUrl}></script>
-      <script is:inline src={floatingBUrl}></script>
       <p class="eyebrow" data-rise>Error 404</p>
       <h1 class="not-found-title display" data-rise style="--d:90ms">This page has been severed.</h1>
       <p class="not-found-sub" data-rise style="--d:180ms">
@@ -29,6 +25,11 @@ import floatingBUrl from "../lib/floatingB/floating-b.js?url";
 </Layout>
 
 <script>
+  import { mountFloatingB } from "../lib/floatingB";
+
+  const floatingB = document.querySelector<HTMLElement>(".floating-b");
+  if (floatingB) mountFloatingB(floatingB);
+
   const path = document.querySelector<HTMLElement>(".not-found-path");
   const pathCode = path?.querySelector("code");
   if (path && pathCode) {

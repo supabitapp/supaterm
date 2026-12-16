@@ -500,6 +500,9 @@ importers:
 
   apps/marketing:
     dependencies:
+      '@supaterm/brand':
+        specifier: workspace:*
+        version: link:../../packages/brand
       '@supaterm/icons':
         specifier: workspace:*
         version: link:../../packages/icons
