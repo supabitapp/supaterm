@@ -7,7 +7,7 @@ import {
   placeInTile,
   tileScale,
   type LaunchIconLayers,
-} from "./LaunchIconFrames.ts";
+} from "./dock.ts";
 
 const SIZE = 256;
 // The icon's body in a 256px tile: 206px from 25px in, as macOS places it.
@@ -55,13 +55,13 @@ const iconOf = (layers: LaunchIconLayers) => {
   return icon;
 };
 
-const redAt = (bitmap: Buffer, x: number, at: number) =>
+const redAt = (bitmap: Uint8Array, x: number, at: number) =>
   bitmap[((TOP + Math.round(at * BODY)) * SIZE + x) * 4 + 2] ?? 0;
 // The loop is 1.9 s: B waits dim at its end, and the front is a little past halfway at 0.38 s.
 const WAITING = 1.85;
 const STRIKING = 0.38;
 
-describe("LaunchIconFrames", () => {
+describe("makeLaunchIconFrames", () => {
   it("is the icon exactly once the glow is back, so the Dock's handoff does not jump", () => {
     const layers = keycap();
     const icon = iconOf(layers);
@@ -69,7 +69,7 @@ describe("LaunchIconFrames", () => {
 
     frames.render(STRIKING, 0);
 
-    assert.isTrue(frames.render(STRIKING, 1).equals(icon));
+    assert.equal(Buffer.compare(frames.render(STRIKING, 1), icon), 0);
   });
 
   it("dims B while it waits for the strike and leaves the rest of the icon alone", () => {

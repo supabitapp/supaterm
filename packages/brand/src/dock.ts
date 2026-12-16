@@ -1,7 +1,6 @@
-import type { LaunchIconLayer } from "./DesktopAssets.ts";
+import type { IconLayer } from "./icon.ts";
+import { MARK_STATES, smooth, strikeProgress } from "./motions.ts";
 
-// The thinking state's loop: the strike's front crosses B from .06 to .34 of each period.
-const LOOP_SECONDS = 1.9;
 // How far B dims while it waits for the strike, so the strike shows at Dock size.
 const DIM = 0.28;
 // macOS draws an icon's canvas as an 824px body centred in its 1024px tile.
@@ -10,14 +9,9 @@ const BODY = 824 / 1024;
 const GOLD_CHROMA_FROM = 0.1;
 const GOLD_CHROMA_TO = 0.675;
 
-const smooth = (x: number) => {
-  const t = Math.min(1, Math.max(0, x));
-  return t * t * (3 - 2 * t);
-};
-
 /** Where the strike is `loop` of the way through its period, and how much each part shows. */
 function strike(loop: number) {
-  const progress = smooth((loop - 0.06) / 0.28);
+  const progress = strikeProgress(loop);
   const after = Math.max(0, loop - 0.34);
   const envelope = smooth(loop / 0.06);
   return {
@@ -53,8 +47,8 @@ function gradient(stops: ReadonlyArray<readonly [number, number]>) {
  * The key's gold edges alone, from a premultiplied BGRA bitmap of its layer: each pixel kept as
  * far as its colour is saturated, so the grey key face drops out.
  */
-export function keyGold(key: Buffer): Buffer {
-  const gold = Buffer.alloc(key.length);
+export function keyGold(key: Uint8Array): Uint8Array {
+  const gold = new Uint8Array(key.length);
   for (let o = 0; o < key.length; o += 4) {
     const alpha = key[o + 3] ?? 0;
     if (alpha === 0) continue;
@@ -85,9 +79,14 @@ export const bodySizeFor = (size: number, scale: number) => Math.round(size * sc
  * A layer drawn at the icon's body size, `bodySize` square, placed in the middle of a tile
  * `size * scale` square and shrunk to `size` by averaging, as macOS places the icon.
  */
-export function placeInTile(body: Buffer, bodySize: number, size: number, scale: number): Buffer {
+export function placeInTile(
+  body: Uint8Array,
+  bodySize: number,
+  size: number,
+  scale: number,
+): Uint8Array {
   const offset = Math.round((size * scale - bodySize) / 2);
-  const tile = Buffer.alloc(size * size * 4);
+  const tile = new Uint8Array(size * size * 4);
   const cells = scale * scale;
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
@@ -109,14 +108,14 @@ export function placeInTile(body: Buffer, bodySize: number, size: number, scale:
   return tile;
 }
 
-export type LaunchIconLayers = Readonly<Record<LaunchIconLayer | "gold", Buffer>>;
+export type LaunchIconLayers = Readonly<Record<IconLayer | "gold", Uint8Array>>;
 
 export interface LaunchIconFrames {
   /**
    * The tile `t` seconds into thinking, `glow` of the way back to the icon at rest. The buffer is
    * reused by the next call.
    */
-  readonly render: (t: number, glow: number) => Buffer;
+  readonly render: (t: number, glow: number) => Uint8Array;
 }
 
 /**
@@ -127,10 +126,10 @@ export interface LaunchIconFrames {
 export function makeLaunchIconFrames(
   layers: LaunchIconLayers,
   size: number,
-  icon: Buffer,
+  icon: Uint8Array,
 ): LaunchIconFrames {
   const { housing, backlight, key, gold, legend, edge } = layers;
-  const over = (layer: Buffer, o: number, under: number, ch: number) =>
+  const over = (layer: Uint8Array, o: number, under: number, ch: number) =>
     (layer[o + ch] ?? 0) + under * (1 - (layer[o + 3] ?? 0) / 255);
 
   // Only pixels the strike can touch change: the backlight, the gold edges and B.
@@ -150,13 +149,13 @@ export function makeLaunchIconFrames(
 
   const top = (size * (1 - BODY)) / 2;
   const bodySize = size * BODY;
-  const output = Buffer.from(icon);
+  const output = Uint8Array.from(icon);
   return {
     render: (t, glow) => {
       output.set(icon);
       const change = 1 - glow;
       if (change <= 0) return output;
-      const s = strike((t / LOOP_SECONDS) % 1);
+      const s = strike((t / MARK_STATES.thinking.seconds) % 1);
       const front = s.front;
       const above = DIM + (1 - DIM) * s.lit;
       const goldBand = gradient([

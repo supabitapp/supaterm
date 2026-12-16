@@ -1,3 +1,4 @@
+import { ICON_LAYERS, type IconLayer } from "@supaterm/brand/icon";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -13,10 +14,8 @@ export interface DesktopIconPaths {
   readonly png: Option.Option<string>;
 }
 
-/** The Icon Composer project's layers the Dock's launch animation draws its frames from. */
-export const LAUNCH_ICON_LAYERS = ["housing", "backlight", "key", "legend", "edge"] as const;
-export type LaunchIconLayer = (typeof LAUNCH_ICON_LAYERS)[number];
-export type LaunchIconLayerPaths = Readonly<Record<LaunchIconLayer, string>>;
+/** Where the Icon Composer project's layers are, which the Dock's launch animation draws from. */
+export type LaunchIconLayerPaths = Readonly<Record<IconLayer, string>>;
 
 export class DesktopAssetProbeError extends Schema.TaggedError<DesktopAssetProbeError>()(
   "DesktopAssetProbeError",
@@ -139,7 +138,7 @@ const resolveIconPath = Effect.fn("desktop.assets.resolveIconPath")(function* (
 const resolveLaunchIconLayers = Effect.fn("desktop.assets.resolveLaunchIconLayers")(function* () {
   const environment = yield* DesktopEnvironment.DesktopEnvironment;
   const brand = environment.isDevelopment ? "dev" : "prod";
-  const paths = yield* Effect.forEach(LAUNCH_ICON_LAYERS, (layer) =>
+  const paths = yield* Effect.forEach(ICON_LAYERS, (layer) =>
     resolveAssetPath(
       environment.isPackaged
         ? undefined
@@ -155,7 +154,7 @@ const resolveLaunchIconLayers = Effect.fn("desktop.assets.resolveLaunchIconLayer
     ),
   );
   return Option.map(Option.all(paths), (found) =>
-    Object.fromEntries(LAUNCH_ICON_LAYERS.map((layer, index) => [layer, found[index]])),
+    Object.fromEntries(ICON_LAYERS.map((layer, index) => [layer, found[index]])),
   ) as Option.Option<LaunchIconLayerPaths>;
 });
 

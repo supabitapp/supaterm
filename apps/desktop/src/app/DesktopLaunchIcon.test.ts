@@ -1,6 +1,7 @@
 import * as NodePath from "@effect/platform-node/NodePath";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
+import { ICON_LAYERS } from "@supaterm/brand/icon";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -73,10 +74,7 @@ const run = (input: {
           Layer.mock(DesktopAssets.DesktopAssets)({
             launchIconLayers: Effect.succeedSome(
               Object.fromEntries(
-                DesktopAssets.LAUNCH_ICON_LAYERS.map((layer) => [
-                  layer,
-                  `/resources/launch-icon/${layer}.png`,
-                ]),
+                ICON_LAYERS.map((layer) => [layer, `/resources/launch-icon/${layer}.png`]),
               ) as DesktopAssets.LaunchIconLayerPaths,
             ),
           }),

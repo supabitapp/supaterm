@@ -1,3 +1,12 @@
+import {
+  bodySizeFor,
+  keyGold,
+  makeLaunchIconFrames,
+  placeInTile,
+  tileScale,
+  type LaunchIconFrames,
+} from "@supaterm/brand/dock";
+import { ICON_LAYERS, type IconLayer } from "@supaterm/brand/icon";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
@@ -14,14 +23,6 @@ import * as ElectronTheme from "../electron/ElectronTheme.ts";
 import { loadMacApplicationIcon } from "../electron/MacApplicationIcon.ts";
 import * as DesktopAssets from "./DesktopAssets.ts";
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";
-import {
-  bodySizeFor,
-  keyGold,
-  makeLaunchIconFrames,
-  placeInTile,
-  tileScale,
-  type LaunchIconFrames,
-} from "./LaunchIconFrames.ts";
 
 class DockIconLoadError extends Schema.TaggedError<DockIconLoadError>()("DockIconLoadError", {
   cause: Schema.Defect(),
@@ -30,6 +31,9 @@ class DockIconLoadError extends Schema.TaggedError<DockIconLoadError>()("DockIco
     return "Could not load the native Dock icon.";
   }
 }
+
+const asBuffer = (bytes: Uint8Array) =>
+  Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 
 const FRAME_MILLIS = 66;
 // Into thinking from the icon the Dock bounced with, and back to it once the window shows.
@@ -94,7 +98,7 @@ export const make = Effect.gen(function* () {
           width: size,
           height: size,
           scaleFactor,
-          buffer: frames.render(t, glow),
+          buffer: asBuffer(frames.render(t, glow)),
         });
       }
       return electronApp.setDockIcon(image).pipe(Effect.andThen(Effect.sleep(FRAME_MILLIS)));
@@ -131,11 +135,8 @@ export const make = Effect.gen(function* () {
     const paths = yield* assets.launchIconLayers;
     if (Option.isNone(paths)) return;
     const images = Object.fromEntries(
-      DesktopAssets.LAUNCH_ICON_LAYERS.map((layer) => [
-        layer,
-        Electron.nativeImage.createFromPath(paths.value[layer]),
-      ]),
-    ) as Record<DesktopAssets.LaunchIconLayer, Electron.NativeImage>;
+      ICON_LAYERS.map((layer) => [layer, Electron.nativeImage.createFromPath(paths.value[layer])]),
+    ) as Record<IconLayer, Electron.NativeImage>;
     if (Object.values(images).some((image) => image.isEmpty())) return;
     const icon = yield* Effect.tryPromise({
       try: loadMacApplicationIcon,
@@ -148,7 +149,7 @@ export const make = Effect.gen(function* () {
     );
     if (Option.isNone(icon)) return;
     const gold = Electron.nativeImage.createFromBitmap(
-      keyGold(images.key.toBitmap()),
+      asBuffer(keyGold(images.key.toBitmap())),
       images.key.getSize(),
     );
     const renditions = icon.value.map(({ size, scaleFactor, bitmap }) => {
