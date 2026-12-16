@@ -417,6 +417,8 @@ const navBolt = boltGlyphSvg("#FFD700", 0);
   }
 
   .nav-brand {
+    --bolt-size: 18px;
+    --bolt-gap: 8px;
     display: inline-flex;
     align-items: center;
     color: var(--fg);
@@ -425,36 +427,39 @@ const navBolt = boltGlyphSvg("#FFD700", 0);
 
   .nav-brand-bolt {
     display: inline-flex;
-    justify-content: flex-end;
-    width: 0;
-    margin-right: 0;
+    margin-right: var(--bolt-gap);
     opacity: 0;
-    transform: scale(0.4);
-    transform-origin: right center;
+    transform: scale(0.85);
     transition:
-      width 0.4s cubic-bezier(0.2, 0.8, 0.2, 1),
-      margin-right 0.4s cubic-bezier(0.2, 0.8, 0.2, 1),
-      transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1),
-      opacity 0.25s ease;
+      transform 0.18s cubic-bezier(0.19, 1, 0.22, 1),
+      opacity 0.15s ease;
   }
 
   .nav-brand-bolt :global(svg) {
     display: block;
-    flex: none;
-    width: 18px;
-    height: 18px;
+    width: var(--bolt-size);
+    height: var(--bolt-size);
   }
 
   .nav.has-bolt .nav-brand-bolt {
-    width: 18px;
-    margin-right: 8px;
     opacity: 1;
     transform: none;
+    transition:
+      transform 0.3s cubic-bezier(0.19, 1, 0.22, 1),
+      opacity 0.2s ease;
+  }
+
+  .nav.has-bolt .nav-brand-name {
+    transform: none;
+    transition: transform 0.3s cubic-bezier(0.19, 1, 0.22, 1);
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .nav-brand-bolt {
-      transition: none;
+    .nav-brand-bolt,
+    .nav.has-bolt .nav-brand-bolt,
+    .nav-brand-name,
+    .nav.has-bolt .nav-brand-name {
+      transition-property: opacity;
     }
   }
 
@@ -463,6 +468,8 @@ const navBolt = boltGlyphSvg("#FFD700", 0);
   }
 
   .nav-brand-name {
+    transform: translateX(calc(-1 * (var(--bolt-size) + var(--bolt-gap))));
+    transition: transform 0.18s cubic-bezier(0.19, 1, 0.22, 1);
     font-size: 16px;
     font-weight: 650;
     letter-spacing: -0.025em;
