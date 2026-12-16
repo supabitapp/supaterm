@@ -1,4 +1,5 @@
 ---
+import { boltGlyphSvg } from "@supaterm/brand/svg";
 import { iconSvgElements, StarFilled } from "@supaterm/icons/nodes";
 import { getImage, Image } from "astro:assets";
 // The footer shows the app icon: Icon Composer's render on the macOS 824/1024 grid.
@@ -34,6 +35,7 @@ const socialImageUrl = new URL(socialImage.src, Astro.site);
 const socialImageAlt =
   "Supaterm: your Lumon Terminal Pro for coding agents. Lumon Terminal Pro is the fictional computer from Severance; Supaterm is not affiliated with or endorsed by Apple.";
 const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
+const navBolt = boltGlyphSvg("#FFD700", 0);
 ---
 
 <html lang="en" style={colors}>
@@ -74,6 +76,7 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
       <nav class="nav">
         <div class="nav-inner">
           <a href="/" class="nav-brand" aria-label="Supaterm home">
+            <span class="nav-brand-bolt" aria-hidden="true" set:html={navBolt} />
             <span class="nav-brand-name">Supaterm</span>
           </a>
           <div class="nav-right">
@@ -147,6 +150,14 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
       };
       window.addEventListener("scroll", onScroll, { passive: true });
       onScroll();
+
+      const heroBolt = document.querySelector(".floating-b");
+      if (nav instanceof HTMLElement && heroBolt && typeof IntersectionObserver !== "undefined") {
+        new IntersectionObserver(
+          ([entry]) => nav.classList.toggle("has-bolt", entry ? !entry.isIntersecting : false),
+          { rootMargin: `-${nav.offsetHeight}px 0px 0px 0px` },
+        ).observe(heroBolt);
+      } else nav?.classList.add("has-bolt");
     </script>
   </body>
 </html>
@@ -410,6 +421,41 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
     align-items: center;
     color: var(--fg);
     transition: color 0.2s ease;
+  }
+
+  .nav-brand-bolt {
+    display: inline-flex;
+    justify-content: flex-end;
+    width: 0;
+    margin-right: 0;
+    opacity: 0;
+    transform: scale(0.4);
+    transform-origin: right center;
+    transition:
+      width 0.4s cubic-bezier(0.2, 0.8, 0.2, 1),
+      margin-right 0.4s cubic-bezier(0.2, 0.8, 0.2, 1),
+      transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1),
+      opacity 0.25s ease;
+  }
+
+  .nav-brand-bolt :global(svg) {
+    display: block;
+    flex: none;
+    width: 18px;
+    height: 18px;
+  }
+
+  .nav.has-bolt .nav-brand-bolt {
+    width: 18px;
+    margin-right: 8px;
+    opacity: 1;
+    transform: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .nav-brand-bolt {
+      transition: none;
+    }
   }
 
   .nav-brand:hover {
