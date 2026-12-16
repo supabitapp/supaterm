@@ -189,7 +189,7 @@ struct InstallerView: View {
   private var content: some View {
     switch installer.phase {
     case let .downloading(progress):
-      ProgressView(value: Double(progress.received), total: Double(max(progress.total, 1)))
+      DownloadBar(fraction: Double(progress.received) / Double(max(progress.total, 1)))
       detail(downloadSummary(progress))
     case .waitingForQuit:
       detail("Supaterm is open. Quit it so the new version can replace it.")
@@ -268,4 +268,25 @@ struct InstallerView: View {
     formatter.maximumUnitCount = 2
     return formatter
   }()
+}
+
+// NSProgressIndicator eases each new value in over about half a second, so at
+// fast download speeds it trails the byte count by a quarter of its width.
+struct DownloadBar: View {
+  let fraction: Double
+  @Environment(\.controlActiveState) private var activeState
+
+  var body: some View {
+    GeometryReader { geometry in
+      Capsule()
+        .fill(Color.primary.opacity(0.05))
+        .overlay(alignment: .leading) {
+          Capsule()
+            .fill(activeState == .inactive ? Color(nsColor: .tertiaryLabelColor) : Color.accentColor)
+            .frame(width: geometry.size.width * min(max(fraction, 0), 1))
+        }
+    }
+    .frame(height: 8)
+    .accessibilityRepresentation { ProgressView(value: fraction) }
+  }
 }
