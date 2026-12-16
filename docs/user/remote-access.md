@@ -53,7 +53,7 @@ After pairing through the Encrypted Relay, you don't need to add a route for eac
 
 A machine can also have separate LAN, Tailscale, public URL, or SSH routes. Supaterm checks them in parallel and prefers the first available route in your list. The Encrypted Relay comes last by default. To let other devices discover a separate LAN route, enable **Network access** on the host.
 
-On web and desktop, open **Settings → Environments → … → Routes** on the machine to add, reorder, or remove routes. On mobile, open the machine under **Settings → Environments** and choose **Edit**. A route your client will not use is marked **Not used** with the reason. If you see **Sign-in refused**, pair that address again with **Add route**. **Permissions** (**Your permissions** on mobile) shows what the route in use can do.
+On web and desktop, open **Settings → Environments → Routes** on the machine to add, reorder, or remove routes. On mobile, open the machine under **Settings → Environments** and choose **Edit**. A route your client will not use is marked **Not used** with the reason. If you see **Sign-in refused**, pair that address again with **Add route**. **Permissions** (**Your permissions** on mobile) shows what the route in use can do.
 
 ### Tailscale HTTPS
 

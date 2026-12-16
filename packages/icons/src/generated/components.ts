@@ -488,8 +488,6 @@ import { ArrowCounterClockwiseIcon as RotateCcwSource } from "@phosphor-icons/re
 export const RotateCcwIcon = /* @__PURE__ */ withIconDefaults(RotateCcwSource);
 import { ArrowClockwiseIcon as RotateCwSource } from "@phosphor-icons/react/dist/csr/ArrowClockwise";
 export const RotateCwIcon = /* @__PURE__ */ withIconDefaults(RotateCwSource);
-import { PathIcon as RouteSource } from "@phosphor-icons/react/dist/csr/Path";
-export const RouteIcon = /* @__PURE__ */ withIconDefaults(RouteSource);
 import { SquareSplitVerticalIcon as RowsSource } from "@phosphor-icons/react/dist/csr/SquareSplitVertical";
 export const RowsIcon = /* @__PURE__ */ withIconDefaults(RowsSource);
 import { SailboatIcon as SailboatSource } from "@phosphor-icons/react/dist/csr/Sailboat";
