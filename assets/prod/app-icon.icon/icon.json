@@ -22,26 +22,6 @@
         },
         {
           "glass": false,
-          "hidden-specializations": [
-            {
-              "value": true
-            },
-            {
-              "appearance": "tinted",
-              "value": false
-            }
-          ],
-          "image-name": "glyph.png",
-          "name": "Glyph"
-        },
-        {
-          "glass": false,
-          "hidden-specializations": [
-            {
-              "appearance": "tinted",
-              "value": true
-            }
-          ],
           "image-name": "legend.png",
           "name": "Legend"
         }

@@ -1,7 +1,7 @@
 import { recolorHex, type Channel } from "./channels.ts";
 import { drawBolt, BOLT_GRID } from "./bolt.ts";
 import { ICON } from "./palette.ts";
-import { boltSilhouettePath, boltSvgParts } from "./svg.ts";
+import { boltSvgParts } from "./svg.ts";
 
 /** The app icon's Icon Composer layers, bottom to top. */
 export const ICON_LAYERS = ["housing", "backlight", "key", "legend", "edge"] as const;
@@ -34,8 +34,7 @@ function group(svg: string, id: string) {
 
 /**
  * `channel`'s Icon Composer layers as SVG documents the keycap SVG's size: the housing, backlight
- * and key from `keycap`, the legend, B in its glow, and the glyph, B's white silhouette that the
- * tinted and clear appearances show instead of the legend.
+ * and key from `keycap`, and the legend, B in its glow, from the bolt.
  */
 export function iconLayerSvgs(keycap: string, channel: Channel) {
   const open = keycap.slice(0, keycap.indexOf(">") + 1);
@@ -44,15 +43,13 @@ export function iconLayerSvgs(keycap: string, channel: Channel) {
     recolorSvg(`${open}\n${body}\n${ownDefs}\n</svg>\n`, channel);
   const bolt = boltSvgParts(drawBolt(), ICON);
   const scale = ICON_BOLT.height / BOLT_GRID.height;
-  const place = `translate(${ICON_BOLT.centerX} ${ICON_BOLT.centerY}) scale(${scale}) translate(-500 -500)`;
   return {
     housing: document(group(keycap, KEYCAP_GROUPS.housing)),
     backlight: document(group(keycap, KEYCAP_GROUPS.backlight)),
     key: document(group(keycap, KEYCAP_GROUPS.key)),
-    legend: document(`<g transform="${place}">\n${bolt.body}\n</g>`, `<defs>${bolt.defs}</defs>`),
-    glyph: document(
-      `<g transform="${place}"><path fill="#FFFFFF" d="${boltSilhouettePath()}"/></g>`,
-      "",
+    legend: document(
+      `<g transform="translate(${ICON_BOLT.centerX} ${ICON_BOLT.centerY}) scale(${scale}) translate(-500 -500)">\n${bolt.body}\n</g>`,
+      `<defs>${bolt.defs}</defs>`,
     ),
   };
 }

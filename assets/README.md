@@ -25,6 +25,4 @@ The Dock's launch animation draws its frames from the brand's own project: each 
 
 iOS uses the layered projects for native appearances. Other surfaces use static default renditions.
 
-The tinted and clear appearances turn B's dotted, glowing legend into a dim haze, so the projects carry a second B, the `Glyph` layer: its solid silhouette in white, shown only in those appearances while `Legend` is hidden. Icon Composer's renderer ignores `image-name-specializations`, which is why the swap is two layers toggled by `hidden-specializations` rather than one layer with a tinted image.
-
 Android's adaptive icon cannot draw the keycap's depth, so its art is B in its glow on `KEY_FACE` (`packages/brand/src/icon.ts`), drawn by `boltOnFaceSvg`. Without the shell around it, B is larger than in the keycap: 72% of the middle two thirds launchers show, inside the 66dp safe circle on the 108dp adaptive canvas and the central 192dp circle on the 288dp splash canvas. The app's splash and icon background use the same colour. Legacy launcher icons and Android in-app branding use that visible crop.

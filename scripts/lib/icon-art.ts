@@ -1,5 +1,5 @@
 import { CHANNELS, type Channel } from "@supaterm/brand/channels";
-import { iconLayerSvgs, type IconLayer } from "@supaterm/brand/icon";
+import { ICON_LAYERS, iconLayerSvgs, type IconLayer } from "@supaterm/brand/icon";
 import { ICON } from "@supaterm/brand/palette";
 import { boltGlyphSvg } from "@supaterm/brand/svg";
 import { recolorHex } from "@supaterm/brand/channels";
@@ -45,7 +45,7 @@ const SOCIAL_CARD_TEMPLATE = "apps/marketing/src/assets/social-card-template.web
 export const ICON_INPUTS_STAMP = "assets/icon-inputs.sha256";
 
 /** Each channel's Icon Composer layers, as PNGs. */
-export type IconArt = Readonly<Record<Channel, Readonly<Record<IconLayer | "glyph", Buffer>>>>;
+export type IconArt = Readonly<Record<Channel, Readonly<Record<IconLayer, Buffer>>>>;
 
 export class IconArtRenderError extends Schema.TaggedError<IconArtRenderError>()(
   "IconArtRenderError",
@@ -78,7 +78,6 @@ export const renderIconArt = Effect.fn("renderIconArt")(function* (repositoryRoo
         backlight: png("backlight"),
         key: png("key"),
         legend: png("legend"),
-        glyph: png("glyph"),
         edge: Effect.succeed(edge),
       },
       { concurrency: "unbounded" },
@@ -115,8 +114,8 @@ export const renderBoltGlyphs = Effect.fn("renderBoltGlyphs")(function* () {
 export function iconProjectFiles(art: IconArt, appearance: Buffer) {
   const files = new Map<string, Buffer>();
   for (const channel of CHANNELS) {
-    for (const [layer, png] of Object.entries(art[channel])) {
-      files.set(`${ICON_PROJECTS[channel]}/Assets/${layer}.png`, png);
+    for (const layer of ICON_LAYERS) {
+      files.set(`${ICON_PROJECTS[channel]}/Assets/${layer}.png`, art[channel][layer]);
     }
     files.set(`${ICON_PROJECTS[channel]}/icon.json`, appearance);
   }
