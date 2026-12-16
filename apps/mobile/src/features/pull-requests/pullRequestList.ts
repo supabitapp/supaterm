@@ -588,7 +588,8 @@ export function filterPullRequestList<
   const reachable = (entry: Entry) =>
     !connectedEnvironmentIds ||
     (entry.environmentId !== undefined && connectedEnvironmentIds.has(entry.environmentId));
-  const unique = new Map<string, Entry>();
+  const rows: Entry[] = [];
+  const rowAt = new Map<string, number>();
   for (const entry of filtered) {
     if (coveredRepositories && !reachable(entry)) {
       const coveredViewers = coveredRepositories.get(pullRequestListEntryRepositoryKey(entry));
@@ -599,11 +600,18 @@ export function filterPullRequestList<
         if (entryViewer && coveredViewers.has(entryViewer)) continue;
       }
     }
-    const key = `${pullRequestListEntryRepositoryKey(entry)}#${entry.number}`;
-    const held = unique.get(key);
-    if (!held || (!reachable(held) && reachable(entry))) unique.set(key, entry);
+    // A renamed repository lists under its old name on checkouts that kept it; only the URL agrees.
+    const keys = [
+      pullRequestListKey(entry),
+      `${pullRequestListEntryRepositoryKey(entry)}#${entry.number}`,
+    ];
+    const at = keys.map((key) => rowAt.get(key)).find((index) => index !== undefined);
+    const held = at === undefined ? undefined : rows[at];
+    for (const key of keys) rowAt.set(key, at ?? rows.length);
+    if (at === undefined) rows.push(entry);
+    else if (held && !reachable(held) && reachable(entry)) rows[at] = entry;
   }
-  return [...unique.values()].sort((a, b) =>
+  return rows.sort((a, b) =>
     controls.sort === "created"
       ? compareTimestamps(b.createdAt, a.createdAt)
       : controls.sort === "oldest"
