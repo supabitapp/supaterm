@@ -62,7 +62,18 @@ const synchronizationTimeout = Duration.millis(ConnectionDriver.ROUTE_SNAPSHOT_T
 const QUICK_PROBE = { timeout: "3 seconds", checksHost: true } as const;
 const STANDARD_PROBE = { timeout: "15 seconds", checksHost: true } as const;
 const SOCKET_ONLY_PROBE = { timeout: STANDARD_PROBE.timeout, checksHost: false } as const;
-const QUICK_SOCKET_ONLY_PROBE = { timeout: QUICK_PROBE.timeout, checksHost: false } as const;
+// A live socket on a slow relay link can answer past the quick deadline, so at that deadline a
+// replacement races it until the standard one instead of closing it.
+interface ProbePlan {
+  readonly timeout: Duration.Input;
+  readonly checksHost: boolean;
+  readonly racesUntil?: Duration.Input;
+}
+const RELAY_LONG_RESUME_PROBE = {
+  timeout: QUICK_PROBE.timeout,
+  checksHost: false,
+  racesUntil: STANDARD_PROBE.timeout,
+} as const;
 const SILENT_SOCKET_CHECK_AFTER = "500 millis";
 const SILENT_SOCKET_RECHECK_EVERY = "1 second";
 const FRAME_CHECK_EVERY = "100 millis";
@@ -104,7 +115,11 @@ type SupervisorSignal =
   | { readonly _tag: "ConnectRequested" }
   | { readonly _tag: "DisconnectRequested" }
   | { readonly _tag: "RetryRequested" }
-  | { readonly _tag: "NetworkChanged"; readonly network: NetworkStatus }
+  | {
+      readonly _tag: "NetworkChanged";
+      readonly network: NetworkStatus;
+      readonly wasOffline: boolean;
+    }
   | {
       readonly _tag: "Wakeup";
       readonly reason: ConnectionWakeups.ConnectionWakeup;
@@ -679,6 +694,12 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
     return SubscriptionRef.update(state, (current) => ({ ...current, confirmedResumes }));
   });
 
+  const holdOffline = (held: boolean) =>
+    SubscriptionRef.updateSome(state, (current) =>
+      current.phase === "connected" && (current.heldOffline === true) !== held
+        ? Option.some({ ...current, heldOffline: held })
+        : Option.none(),
+    );
   const signal = (next: SupervisorSignal) => Queue.offer(signals, next).pipe(Effect.asVoid);
 
   const logUnexpectedFailure = (
@@ -886,13 +907,22 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
     routeKind === "loopback" || routeKind === "lan";
 
   // Relay sockets close when iOS suspends the tunnel, and an SSH tunnel costs
-  // too much to open on speculation, so only direct routes race a replacement.
+  // too much to open on speculation, so only direct routes race a replacement at once.
   const racesReplacementOnResume = (routeKind: ConnectionRouteKind | undefined) =>
     routeKind === "lan" || routeKind === "tailnet" || routeKind === "vpn" || routeKind === "public";
 
-  const probePlanFor = (next: ConnectedLeaseSignal, routeKind: ConnectionRouteKind | undefined) => {
-    // Encrypted Relay carries HTTP and WebSocket replies on separate streams, even over direct Wi-Fi.
-    const sessionProbe = routeKind === "relay" ? SOCKET_ONLY_PROBE : STANDARD_PROBE;
+  // Encrypted Relay carries HTTP and WebSocket replies on separate streams, even over direct Wi-Fi.
+  const sessionProbeFor = (routeKind: ConnectionRouteKind | undefined) =>
+    routeKind === "relay" ? SOCKET_ONLY_PROBE : STANDARD_PROBE;
+  // Only loopback and LAN answer within 3 seconds reliably. A tailnet
+  // over DERP, a VPN, or the relay can spike past it on a live socket.
+  const networkChangePlan = (routeKind: ConnectionRouteKind | undefined) =>
+    answersQuickly(routeKind) ? QUICK_PROBE : sessionProbeFor(routeKind);
+  const probePlanFor = (
+    next: ConnectedLeaseSignal,
+    routeKind: ConnectionRouteKind | undefined,
+  ): ProbePlan | undefined => {
+    const sessionProbe = sessionProbeFor(routeKind);
     switch (next._tag) {
       case "RetryRequested":
         return QUICK_PROBE;
@@ -902,19 +932,16 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
         // A busy host can answer HTTP before a queued web or desktop foreground probe.
         if (next.reason === "application-active") return SOCKET_ONLY_PROBE;
         // After a long suspension the data on screen is stale, so a slow
-        // answer reconnects as quickly as a missing one, even on a remote
-        // route where a reconnect takes longer than the wait it replaces.
+        // answer starts a reconnect as quickly as a missing one.
         // A socket from before a sleep is suspect in the same way.
         if (next.afterLongBackground === true) {
-          return routeKind === "relay" ? QUICK_SOCKET_ONLY_PROBE : QUICK_PROBE;
+          return routeKind === "relay" ? RELAY_LONG_RESUME_PROBE : QUICK_PROBE;
         }
         if (next.reason === "system-resumed") return QUICK_PROBE;
         if (next.reason !== "application-resumed" && next.reason !== "network-changed") {
           return undefined;
         }
-        // Only loopback and LAN answer within 3 seconds reliably. A tailnet
-        // over DERP, a VPN, or the relay can spike past it on a live socket.
-        return answersQuickly(routeKind) ? QUICK_PROBE : sessionProbe;
+        return networkChangePlan(routeKind);
       case "RequestUnanswered":
         return sessionProbe;
       case "ConnectRequested":
@@ -1066,6 +1093,10 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
         racesReplacementOnResume(routeKind)
           ? yield* replacement.start(yield* Ref.get(currentEntry))
           : undefined;
+      let raceEnd =
+        plan.racesUntil === undefined
+          ? undefined
+          : (yield* Clock.monotonicTimeNanos) + Duration.toNanosUnsafe(plan.racesUntil);
       const cancelLosingReplacement = Effect.gen(function* () {
         if (replacementFiber === undefined) return;
         replacementFiber = undefined;
@@ -1096,14 +1127,18 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
       let deadline = longResumeStartedAt + Duration.toNanosUnsafe(plan.timeout);
       for (;;) {
         const remaining = deadline - (yield* Clock.monotonicTimeNanos);
+        // A socket cannot answer while the device reports offline, so the probe waits it out.
+        const parked = (yield* Ref.get(intent)).network === "offline";
+        yield* holdOffline(parked);
         const probeEvent = yield* Effect.raceAllFirst([
           Fiber.await(probe).pipe(
             Effect.map((exit) => ({ _tag: "ProbeCompleted" as const, exit })),
           ),
           takeSignal.pipe(Effect.map((signal) => ({ _tag: "Signal" as const, signal }))),
-          Effect.sleep(Duration.nanos(remaining > 0n ? remaining : 0n)).pipe(
-            Effect.as({ _tag: "TimedOut" as const }),
-          ),
+          (parked
+            ? Effect.never
+            : Effect.sleep(Duration.nanos(remaining > 0n ? remaining : 0n))
+          ).pipe(Effect.as({ _tag: "TimedOut" as const })),
           (silentSocket ? Fiber.join(silentSocket) : Effect.never).pipe(
             Effect.map((check) =>
               check === "silent"
@@ -1149,6 +1184,12 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
           return true;
         }
         if (probeEvent._tag === "TimedOut") {
+          if (raceEnd !== undefined) {
+            deadline = raceEnd;
+            raceEnd = undefined;
+            replacementFiber = yield* replacement.start(yield* Ref.get(currentEntry));
+            continue;
+          }
           diagnose?.({ type: "finished", outcome: "timeout" });
           if (toleratesMiss) {
             toleratesMiss = false;
@@ -1199,6 +1240,15 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
           probeEvent.signal.reason === "application-resumed"
         )
           yield* Ref.set(pendingProbe, "mobile-resume");
+        if (probeEvent.signal._tag === "NetworkChanged" && probeEvent.signal.wasOffline) {
+          const back = networkChangePlan(routeKind);
+          deadline = (yield* Clock.monotonicTimeNanos) + Duration.toNanosUnsafe(back.timeout);
+          raceEnd = undefined;
+          // A host check from before the outage has spent its silence allowance offline.
+          yield* stopSilentSocketCheck;
+          silentSocket = undefined;
+          if (back.checksHost) yield* startSilentSocketCheck();
+        }
         const signalPlan = probePlanFor(probeEvent.signal, routeKind);
         if (signalPlan !== undefined) {
           // A retry or network signal wants a definite answer, even when its
@@ -1207,6 +1257,8 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
           if (isLongResume(probeEvent.signal) && !longResume) {
             longResume = true;
             longResumeStartedAt = yield* Clock.monotonicTimeNanos;
+            if (signalPlan.racesUntil !== undefined)
+              raceEnd = longResumeStartedAt + Duration.toNanosUnsafe(signalPlan.racesUntil);
           }
           if (signalPlan.checksHost) {
             if (silentSocket === undefined) yield* startSilentSocketCheck();
@@ -1226,6 +1278,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
           });
         }
       }
+      yield* holdOffline(false);
     }
   });
 
@@ -1838,15 +1891,17 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
     Ref.modify(intent, (current) => {
       const next = targetNetwork(network);
       return current.network === next
-        ? [false, current]
-        : ([true, { ...current, network: next }] as const);
+        ? [undefined, current]
+        : ([current.network, { ...current, network: next }] as const);
     }).pipe(
-      Effect.flatMap((changed) =>
-        changed
-          ? (network === "offline" ? Effect.void : forgetSilentRoutes).pipe(
-              Effect.andThen(signal({ _tag: "NetworkChanged", network })),
-            )
-          : Effect.void,
+      Effect.flatMap((previous) =>
+        previous === undefined
+          ? Effect.void
+          : (network === "offline" ? Effect.void : forgetSilentRoutes).pipe(
+              Effect.andThen(
+                signal({ _tag: "NetworkChanged", network, wasOffline: previous === "offline" }),
+              ),
+            ),
       ),
     );
   // A restarted listener may have missed changes while it was down.

@@ -43,10 +43,21 @@ function workspaceConnectionStatusLabel(
       );
     case "connecting": {
       const [environment, ...others] = phase.environments;
-      return others.length === 0
-        ? resolve(msg`Reconnecting to ${{ environment: environment.environmentLabel }}`)
+      const count = phase.environments.length;
+      const firstAttempt = phase.environments.every(
+        (candidate) => candidate.connectionState === "connecting",
+      );
+      if (others.length === 0) {
+        return firstAttempt
+          ? resolve(msg`Connecting to ${{ environment: environment.environmentLabel }}`)
+          : resolve(msg`Reconnecting to ${{ environment: environment.environmentLabel }}`);
+      }
+      return firstAttempt
+        ? resolve(
+            msg`${plural({ count }, { one: part`Connecting ${{ count }} environment`, other: part`Connecting ${{ count }} environments` })}`,
+          )
         : resolve(
-            msg`${plural({ count: phase.environments.length }, { one: part`Reconnecting ${{ count: phase.environments.length }} environment`, other: part`Reconnecting ${{ count: phase.environments.length }} environments` })}`,
+            msg`${plural({ count }, { one: part`Reconnecting ${{ count }} environment`, other: part`Reconnecting ${{ count }} environments` })}`,
           );
     }
     case "connected":

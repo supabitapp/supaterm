@@ -7378,6 +7378,16 @@
   "73ae933280f91012": "Syncing threads...",
   "db330a304b3c7a17": "Not connected",
   "b657e8b493467eb8": ["Reconnecting to ", ["environment"]],
+  "fe10c4bf5c1d35d5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Connecting ", ["count"], " environment"],
+        "other": ["Connecting ", ["count"], " environments"]
+      }
+    ]
+  ],
   "d4efac8239be04b7": [
     [
       "count",

@@ -2050,6 +2050,134 @@ describe("EnvironmentSupervisor", () => {
       }).pipe(Effect.provide(TestClock.layer())),
   );
 
+  it.effect("publishes no state while a healthy relay socket answers its probe", () =>
+    Effect.gen(function* () {
+      const harness = yield* makeHarness({ probe: () => Effect.sleep("100 millis") });
+      const supervisor = yield* EnvironmentSupervisor.make(RELAY_ENTRY, {
+        initiallyDesired: true,
+      }).pipe(Effect.provide(harness.dependencies));
+
+      yield* awaitState(supervisor.state, (state) => state.phase === "connected");
+      const published = yield* Ref.make(0);
+      yield* SubscriptionRef.changes(supervisor.state).pipe(
+        Stream.drop(1),
+        Stream.runForEach(() => Ref.update(published, (count) => count + 1)),
+        Effect.forkScoped,
+      );
+      yield* harness.wake("network-changed");
+      yield* TestClock.adjust("1 second");
+
+      expect(yield* Ref.get(published)).toBe(0);
+    }).pipe(Effect.provide(TestClock.layer())),
+  );
+
+  it.effect("trusts a relay socket that answers while the device wrongly reports offline", () =>
+    Effect.gen(function* () {
+      const harness = yield* makeHarness({ probe: () => Effect.sleep("100 millis") });
+      const supervisor = yield* EnvironmentSupervisor.make(RELAY_ENTRY, {
+        initiallyDesired: true,
+      }).pipe(Effect.provide(harness.dependencies));
+
+      yield* awaitState(supervisor.state, (state) => state.phase === "connected");
+      yield* harness.setNetworkStatus("offline");
+      yield* TestClock.adjust("1 second");
+
+      const state = yield* SubscriptionRef.get(supervisor.state);
+      expect(state).toMatchObject({ phase: "connected", generation: 1 });
+      expect(presentConnectionState(state).phase).toBe("connected");
+    }).pipe(Effect.provide(TestClock.layer())),
+  );
+
+  it.effect(
+    "keeps a relay socket whose host answers HTTP the moment the network is back from an outage",
+    () =>
+      Effect.gen(function* () {
+        const online = yield* Ref.make(true);
+        const harness = yield* makeHarness({
+          probe: (attempt) => (attempt === 1 ? Effect.sleep("6 seconds") : Effect.void),
+          checkHost: () =>
+            Ref.get(online).pipe(Effect.map((up) => (up ? "answered" : "unchecked"))),
+        });
+        const supervisor = yield* EnvironmentSupervisor.make(RELAY_ENTRY, {
+          initiallyDesired: true,
+        }).pipe(Effect.provide(harness.dependencies));
+
+        yield* awaitState(supervisor.state, (state) => state.phase === "connected");
+        yield* Ref.set(online, false);
+        yield* harness.setNetworkStatus("offline");
+        yield* TestClock.adjust("5 seconds");
+        yield* Ref.set(online, true);
+        yield* harness.setNetworkStatus("online");
+        yield* TestClock.adjust("3 seconds");
+
+        expect(yield* Ref.get(harness.sessionCount)).toBe(1);
+        expect(yield* SubscriptionRef.get(supervisor.state)).toMatchObject({
+          phase: "connected",
+          generation: 1,
+        });
+      }).pipe(Effect.provide(TestClock.layer())),
+  );
+
+  it.effect.each([
+    { trigger: "an offline report", resume: false, answersAfter: "21 seconds", expected: 1 },
+    { trigger: "a resume while offline", resume: true, answersAfter: "31 seconds", expected: 1 },
+    { trigger: "an offline report", resume: false, answersAfter: "1 hour", expected: 2 },
+  ] as const)(
+    "a relay session rides out $trigger and keeps it once the network is back unless replaced",
+    ({ resume, answersAfter, expected }) =>
+      Effect.gen(function* () {
+        const harness = yield* makeHarness({
+          probe: (attempt) => (attempt === 1 ? Effect.sleep(answersAfter) : Effect.void),
+        });
+        const supervisor = yield* EnvironmentSupervisor.make(RELAY_ENTRY, {
+          initiallyDesired: true,
+        }).pipe(Effect.provide(harness.dependencies));
+
+        yield* awaitState(supervisor.state, (state) => state.phase === "connected");
+        yield* harness.setNetworkStatus("offline");
+        if (resume) {
+          yield* TestClock.adjust("1 second");
+          yield* harness.resumeAfterLongBackground();
+        }
+        yield* TestClock.adjust("20 seconds");
+        const offline = yield* SubscriptionRef.get(supervisor.state);
+        expect(offline).toMatchObject({ phase: "connected", generation: 1 });
+        expect(presentConnectionState(offline).phase).toBe("offline");
+
+        yield* harness.setNetworkStatus("online");
+        yield* TestClock.adjust("16 seconds");
+        const back = yield* SubscriptionRef.get(supervisor.state);
+        expect(back).toMatchObject({ phase: "connected", generation: expected });
+        expect(presentConnectionState(back).phase).toBe("connected");
+      }).pipe(Effect.provide(TestClock.layer())),
+  );
+
+  it.effect(
+    "keeps a slow relay socket that answers before the replacement raced after a long resume",
+    () =>
+      Effect.gen(function* () {
+        const harness = yield* makeHarness({
+          probe: (attempt) => (attempt === 1 ? Effect.sleep("4 seconds") : Effect.void),
+          prepare: (attempt) =>
+            Effect.sleep(attempt === 1 ? 0 : "10 seconds").pipe(Effect.as(PREPARED_CONNECTION)),
+        });
+        const supervisor = yield* EnvironmentSupervisor.make(RELAY_ENTRY, {
+          initiallyDesired: true,
+        }).pipe(Effect.provide(harness.dependencies));
+
+        yield* awaitState(supervisor.state, (state) => state.phase === "connected");
+        yield* harness.resumeAfterLongBackground();
+        yield* TestClock.adjust("15 seconds");
+
+        expect(yield* Ref.get(harness.prepareCount)).toBe(2);
+        expect(yield* Ref.get(harness.sessionCount)).toBe(1);
+        expect(yield* SubscriptionRef.get(supervisor.state)).toMatchObject({
+          phase: "connected",
+          generation: 1,
+        });
+      }).pipe(Effect.provide(TestClock.layer())),
+  );
+
   it.effect.each([
     { resume: "short", deadline: 15_000 },
     { resume: "long", deadline: 3_000 },

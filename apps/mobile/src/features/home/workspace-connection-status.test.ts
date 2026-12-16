@@ -46,6 +46,12 @@ describe("workspaceConnectionStatusPresentation", () => {
       { label: "Syncing threads...", syncing: true },
     ],
     [
+      "a first connect as connecting, not reconnecting",
+      workspace({ connectionState: "connecting" }),
+      false,
+      { label: "Connecting to Laptop", syncing: false },
+    ],
+    [
       "a reconnect over rows checking in",
       workspace({ connectionState: "reconnecting" }),
       true,
