@@ -1,7 +1,8 @@
 import { AppText as Text } from "../../components/ui/AppText";
 import { cn } from "../../lib/cn";
 import type { ComponentProps, ReactNode } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable, View, type ColorValue } from "react-native";
+import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
 import { THREAD_WORK_ROW_MIN_HEIGHT, type deriveThreadWorkLogSizing } from "../../lib/layout";
 
 export function WorkLogBlock({
@@ -29,11 +30,13 @@ export function WorkLogIconSlot({ children }: { children: ReactNode }) {
 }
 
 export function WorkLogStaticRow({
-  icon,
+  symbol,
+  iconColor,
   continues,
   children,
 }: {
-  icon: ReactNode;
+  symbol: AppSymbolName;
+  iconColor: ColorValue;
   continues?: boolean | undefined;
   children: ReactNode;
 }) {
@@ -43,7 +46,15 @@ export function WorkLogStaticRow({
         className="flex-row items-center gap-1.5 px-0.5"
         style={{ minHeight: THREAD_WORK_ROW_MIN_HEIGHT }}
       >
-        <WorkLogIconSlot>{icon}</WorkLogIconSlot>
+        <WorkLogIconSlot>
+          <SymbolView
+            name={symbol}
+            size={14}
+            weight="medium"
+            tintColor={iconColor}
+            type="monochrome"
+          />
+        </WorkLogIconSlot>
         <Text numberOfLines={2} className="min-w-0 flex-1 text-sm text-foreground-muted">
           {children}
         </Text>

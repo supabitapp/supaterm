@@ -67,16 +67,9 @@ export function SecretRequestCard(props: {
           : "minus";
     return (
       <WorkLogStaticRow
+        symbol={icon}
+        iconColor={props.iconColor}
         continues={props.continuesWorkLog}
-        icon={
-          <SymbolView
-            name={icon}
-            size={14}
-            weight="medium"
-            tintColor={props.iconColor}
-            type="monochrome"
-          />
-        }
       >
         {item.label} · {display.label}
       </WorkLogStaticRow>

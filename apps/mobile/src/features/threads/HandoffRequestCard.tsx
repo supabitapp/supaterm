@@ -29,7 +29,7 @@ import { T, msg, useGT, useMessages } from "gt-react-native";
 import { useRef, useState } from "react";
 import { View, type ColorValue } from "react-native";
 
-import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
+import { type AppSymbolName } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import { ListChoiceRow } from "../../components/ui/ListChoiceRow";
@@ -64,18 +64,7 @@ export function HandoffRequestCard(props: {
   const icon: AppSymbolName =
     display.kind === "pending-elsewhere" ? LOCK_SYMBOL : display.accepted ? "checkmark" : "minus";
   return (
-    <WorkLogStaticRow
-      continues={props.continuesWorkLog}
-      icon={
-        <SymbolView
-          name={icon}
-          size={14}
-          weight="medium"
-          tintColor={props.iconColor}
-          type="monochrome"
-        />
-      }
-    >
+    <WorkLogStaticRow symbol={icon} iconColor={props.iconColor} continues={props.continuesWorkLog}>
       {m(TITLE)} · {display.label}
     </WorkLogStaticRow>
   );

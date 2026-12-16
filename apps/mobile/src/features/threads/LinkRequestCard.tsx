@@ -86,18 +86,7 @@ export function LinkRequestCard(props: {
           ? "xmark"
           : "minus";
   return (
-    <WorkLogStaticRow
-      continues={props.continuesWorkLog}
-      icon={
-        <SymbolView
-          name={icon}
-          size={14}
-          weight="medium"
-          tintColor={props.iconColor}
-          type="monochrome"
-        />
-      }
-    >
+    <WorkLogStaticRow symbol={icon} iconColor={props.iconColor} continues={props.continuesWorkLog}>
       {display.label}
     </WorkLogStaticRow>
   );
