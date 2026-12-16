@@ -9,59 +9,46 @@ const { motion, seconds } = BOLT_STATES.thinking;
 const AMPLITUDE = 0.8;
 
 // The served bolt is drawn in the channel's gold, which tells the pulse's colour.
-async function channelPulse() {
-  const svg = await fetch("/bolt.svg").then((response) => response.text());
-  const fill = /fill="(#[0-9a-f]{6})"/i.exec(svg)?.[1]?.toLowerCase();
-  const channel = CHANNELS.find((each) => recolorHex(ICON.ink, each).toLowerCase() === fill);
-  return recolorHex(ICON.pulse, channel ?? "prod");
-}
+let pulse = recolorHex(ICON.pulse, "prod");
+void fetch("/bolt.svg")
+  .then((response) => response.text())
+  .then((svg) => {
+    const fill = /fill="(#[0-9a-f]{6})"/i.exec(svg)?.[1]?.toLowerCase();
+    const channel = CHANNELS.find((each) => recolorHex(ICON.ink, each).toLowerCase() === fill);
+    if (channel) pulse = recolorHex(ICON.pulse, channel);
+  })
+  .catch(() => {});
+
+let striking = false;
 
 /**
- * While the boot screen shows a database upgrade or cleanup, B in its icon strikes as the landing
- * page's does. It stops when the work ends or the app replaces the boot screen.
+ * B in the boot screen's icon strikes as the landing page's does while `working` holds, and
+ * stops when it no longer does or the app replaces the boot screen.
  */
-export function runBootBolt() {
+export function strikeBootBolt(working: () => boolean) {
   const canvas = document.getElementById("boot-bolt");
-  if (!(canvas instanceof HTMLCanvasElement)) return;
+  if (striking || !(canvas instanceof HTMLCanvasElement)) return;
   const context = canvas.getContext("2d");
   if (!context || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  const panels = ["boot-shell-progress", "boot-cleanup"].flatMap(
-    (id) => document.getElementById(id) ?? [],
-  );
-  const working = () => canvas.isConnected && panels.some((panel) => !panel.hidden);
-  let pulse = recolorHex(ICON.pulse, "prod");
-  void channelPulse().then(
-    (colour) => (pulse = colour),
-    () => {},
-  );
-
-  let frame = 0;
+  striking = true;
   const draw = (now: number) => {
-    frame = 0;
     const size = Math.round(canvas.clientWidth * Math.min(2, devicePixelRatio || 1));
     if (canvas.width !== size) canvas.width = canvas.height = size;
     context.clearRect(0, 0, size, size);
-    if (!working()) return;
-    const t = (now / 1000 / seconds) % 1;
+    if (!canvas.isConnected || !working()) {
+      striking = false;
+      return;
+    }
     context.save();
     const scale = placeInIcon(context, size);
-    paintBoltPulse(
-      context,
-      size,
-      drawBolt(BOLT_SHAPE, { name: motion, t, amplitude: AMPLITUDE }),
-      pulse,
-      scale,
-    );
+    const squares = drawBolt(BOLT_SHAPE, {
+      name: motion,
+      t: (now / 1000 / seconds) % 1,
+      amplitude: AMPLITUDE,
+    });
+    paintBoltPulse(context, size, squares, pulse, scale);
     context.restore();
-    frame = requestAnimationFrame(draw);
+    requestAnimationFrame(draw);
   };
-  const start = () => {
-    if (!frame && working()) frame = requestAnimationFrame(draw);
-  };
-  const observer = new MutationObserver(() => {
-    if (!canvas.isConnected) observer.disconnect();
-    else start();
-  });
-  for (const panel of panels) observer.observe(panel, { attributeFilter: ["hidden"] });
-  start();
+  requestAnimationFrame(draw);
 }

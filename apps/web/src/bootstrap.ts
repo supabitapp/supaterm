@@ -1,6 +1,6 @@
 import interfaceFontUrl from "allo-font/fonts/webfonts/AlloVariableFriendly.woff2?url";
 import { showBootError } from "./lib/bootError";
-import { chunkLoadState, handleChunkLoadErrors } from "./lib/chunkReloadGuard";
+import { chunkLoadState, handleChunkLoadErrors, preloadChunk } from "./lib/chunkReloadGuard";
 
 handleChunkLoadErrors();
 
@@ -21,9 +21,21 @@ for (const name of ["dispose", "asyncDispose"] as const) {
   }
 }
 
-// Only the desktop app shows its backend's database upgrades on the boot screen.
+// The desktop app's boot screen shows its backend's database work, and B strikes while it does.
 if (window.desktopBridge?.getDatabaseMigrationProgress) {
-  void import("./bootBolt").then(({ runBootBolt }) => runBootBolt());
+  const panels = ["boot-shell-progress", "boot-cleanup"].flatMap(
+    (id) => document.getElementById(id) ?? [],
+  );
+  const working = () => panels.some((panel) => !panel.hidden);
+  const strike = () => {
+    if (working())
+      preloadChunk(() =>
+        import("./bootBolt").then(({ strikeBootBolt }) => strikeBootBolt(working)),
+      );
+  };
+  const observer = new MutationObserver(strike);
+  for (const panel of panels) observer.observe(panel, { attributeFilter: ["hidden"] });
+  strike();
 }
 
 // Shared dev chunks need the React refresh preamble first. Catch failures before React mounts.
