@@ -1,12 +1,13 @@
-import { BOLT_GRID, strokePosition } from "./bolt.ts";
+import { BOLT_GRID, BOLT_SHAPE, drawBolt } from "./bolt.ts";
+import type { Channel } from "./channels.ts";
+import { glowBlurs } from "./draw.ts";
 import { ICON_BOLT, KEYCAP_VIEW, type IconLayer } from "./icon.ts";
-import { currentLight } from "./motions.ts";
+import { BOLT_STATES, strikeSwell } from "./motions.ts";
+import { ICON, inChannel } from "./palette.ts";
+import { makeBoltRaster } from "./raster.ts";
 
-/** One loop of the current: its pulse runs down B's stroke and comes round to the top again. */
-export const CURRENT_SECONDS = 2;
-// How far the pulse turns B's pixels toward white, and how much it brightens their glow.
-const PULSE = 0.8;
-const HALO = 0.6;
+// The landing page's B: its thinking strike, at the hero's amplitude.
+const AMPLITUDE = 0.8;
 // macOS draws an icon's canvas as an 824px body centred in its 1024px tile.
 const BODY = 824 / 1024;
 
@@ -56,71 +57,105 @@ export function placeInTile(
   return tile;
 }
 
-/** The icon's layers the launch frames are drawn from: B, and the edge drawn over it. */
-export const LAUNCH_ICON_LAYERS = ["legend", "edge"] as const satisfies ReadonlyArray<IconLayer>;
+/** The icon's layers the launch frames are drawn from: what B sits on, and the edge over it. */
+export const LAUNCH_ICON_LAYERS = [
+  "housing",
+  "backlight",
+  "key",
+  "edge",
+] as const satisfies ReadonlyArray<IconLayer>;
 export type LaunchIconLayers = Readonly<Record<(typeof LAUNCH_ICON_LAYERS)[number], Uint8Array>>;
 
 export interface LaunchIconFrames {
   /**
-   * The tile `t` seconds into the current, `glow` of the way back to the icon at rest. The buffer
+   * The tile `t` seconds into the strike, `glow` of the way back to the icon at rest. The buffer
    * is reused by the next call.
    */
   readonly render: (t: number, glow: number) => Uint8Array;
 }
 
 /**
- * Frames of the current: the icon as macOS draws it plus only what the pulse changes, since macOS
- * lights the layers itself. Every bitmap is a `size` square of premultiplied BGRA, the layers
- * placed in the tile as macOS places the icon.
+ * Frames of B striking as it does on the landing page, in `channel`'s colours: the icon as macOS
+ * draws it plus only what the strike changes (B drawn now minus B at rest, over what it sits on),
+ * since macOS lights the layers itself. Every bitmap is a `size` square of premultiplied BGRA,
+ * the layers placed in the tile as macOS places the icon.
  */
 export function makeLaunchIconFrames(
-  { legend, edge }: LaunchIconLayers,
+  { housing, backlight, key, edge }: LaunchIconLayers,
   size: number,
   icon: Uint8Array,
+  channel: Channel,
 ): LaunchIconFrames {
-  const top = (size * (1 - BODY)) / 2;
-  const bodySize = size * BODY;
-  const toFrame = (pixel: number, centre: number, viewStart: number) =>
-    500 +
-    ((viewStart + ((pixel + 0.5 - top) / bodySize) * KEYCAP_VIEW.size - centre) *
-      BOLT_GRID.height) /
-      ICON_BOLT.height;
+  const palette = inChannel(ICON, channel);
+  const over = (layer: Uint8Array, o: number, under: number, ch: number) =>
+    (layer[o + ch] ?? 0) + under * (1 - (layer[o + 3] ?? 0) / 255);
 
-  // Only B's pixels change: each by how far the pulse runs it toward white under the edge.
-  const pixels: number[] = [];
-  const strokes: number[] = [];
-  const gains: number[] = [];
-  for (let o = 0; o < icon.length; o += 4) {
-    const alpha = legend[o + 3] ?? 0;
-    if (!alpha) continue;
-    pixels.push(o);
-    strokes.push(
-      strokePosition(
-        toFrame((o / 4) % size, ICON_BOLT.centerX, KEYCAP_VIEW.x),
-        toFrame(Math.floor(o / 4 / size), ICON_BOLT.centerY, KEYCAP_VIEW.y),
-      ),
-    );
-    const shown = 1 - (edge[o + 3] ?? 0) / 255;
-    for (let ch = 0; ch < 3; ch++) {
-      const ink = legend[o + ch] ?? 0;
-      gains.push((PULSE * (alpha - ink) + HALO * ink) * shown);
+  // B's frame in the tile, with room for its pixels to swell and its far glow to fade out.
+  const unit = (size * BODY) / KEYCAP_VIEW.size;
+  const scale = (unit * ICON_BOLT.height) / BOLT_GRID.height;
+  const originX =
+    (size * (1 - BODY)) / 2 + (ICON_BOLT.centerX - KEYCAP_VIEW.x) * unit - 500 * scale;
+  const originY =
+    (size * (1 - BODY)) / 2 + (ICON_BOLT.centerY - KEYCAP_VIEW.y) * unit - 500 * scale;
+  const margin = 3 * BOLT_GRID.pitch + 3 * glowBlurs(BOLT_SHAPE).far;
+  const clampToTile = (value: number) => Math.min(size, Math.max(0, value));
+  const left = clampToTile(Math.floor(originX + (BOLT_GRID.left - margin) * scale));
+  const right = clampToTile(
+    Math.ceil(originX + (BOLT_GRID.left + BOLT_GRID.width + margin) * scale),
+  );
+  const top = clampToTile(Math.floor(originY + (BOLT_GRID.top - margin) * scale));
+  const bottom = clampToTile(
+    Math.ceil(originY + (BOLT_GRID.top + BOLT_GRID.height + margin) * scale),
+  );
+  const width = right - left;
+  const height = bottom - top;
+  const raster = makeBoltRaster(
+    width,
+    height,
+    { x: originX - left, y: originY - top, scale },
+    palette,
+  );
+
+  // What B sits on at each pixel, and how much of B the edge over it lets through.
+  const under = new Float32Array(width * height * 3);
+  const shown = new Float32Array(width * height);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const p = y * width + x;
+      const o = ((top + y) * size + left + x) * 4;
+      for (let ch = 0; ch < 3; ch++) {
+        under[p * 3 + ch] = over(key, o, over(backlight, o, housing[o + ch] ?? 0, ch), ch);
+      }
+      shown[p] = 1 - (edge[o + 3] ?? 0) / 255;
     }
   }
+  const rest = Float32Array.from(raster.draw(drawBolt()));
 
   const output = Uint8Array.from(icon);
   return {
     render: (t, glow) => {
       output.set(icon);
       if (glow >= 1) return output;
-      const loop = (t / CURRENT_SECONDS) % 1;
-      for (let k = 0; k < pixels.length; k++) {
-        const light = (1 - glow) * currentLight(strokes[k] ?? 0, loop);
-        if (light <= 0) continue;
-        const o = pixels[k] ?? 0;
-        const alpha = icon[o + 3] ?? 0;
-        for (let ch = 0; ch < 3; ch++) {
-          const value = (icon[o + ch] ?? 0) + light * (gains[k * 3 + ch] ?? 0);
-          output[o + ch] = Math.round(Math.min(alpha, value));
+      const loop = (t / BOLT_STATES.thinking.seconds) % 1;
+      const now = raster.draw(
+        drawBolt(BOLT_SHAPE, { name: "strike", t: loop, amplitude: AMPLITUDE }),
+        strikeSwell(loop),
+      );
+      const change = 1 - glow;
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+          const p = y * width + x;
+          const q = p * 4;
+          const lost = (rest[q + 3] ?? 0) - (now[q + 3] ?? 0);
+          const o = ((top + y) * size + left + x) * 4;
+          const alpha = icon[o + 3] ?? 0;
+          const weight = change * (shown[p] ?? 0);
+          // The raster is RGBA and the tile BGRA.
+          for (let ch = 0; ch < 3; ch++) {
+            const drawn = 255 * ((now[q + 2 - ch] ?? 0) - (rest[q + 2 - ch] ?? 0));
+            const value = (icon[o + ch] ?? 0) + weight * (drawn + (under[p * 3 + ch] ?? 0) * lost);
+            output[o + ch] = Math.round(Math.min(alpha, Math.max(0, value)));
+          }
         }
       }
       return output;

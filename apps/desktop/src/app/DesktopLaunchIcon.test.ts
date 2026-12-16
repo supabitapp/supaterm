@@ -72,11 +72,12 @@ const run = (input: {
             ),
           ),
           Layer.mock(DesktopAssets.DesktopAssets)({
-            launchIconLayers: Effect.succeedSome(
-              Object.fromEntries(
+            launchIconLayers: Effect.succeedSome({
+              channel: "prod",
+              layers: Object.fromEntries(
                 LAUNCH_ICON_LAYERS.map((layer) => [layer, `/resources/launch-icon/${layer}.png`]),
-              ) as DesktopAssets.LaunchIconLayerPaths,
-            ),
+              ) as DesktopAssets.LaunchIconAssets["layers"],
+            }),
           }),
           Layer.mock(ElectronApp.ElectronApp)({
             setDockIcon: (image) => Effect.sync(() => void dockIcons.push(image)),
@@ -114,7 +115,7 @@ describe("DesktopLaunchIcon", () => {
     }),
   );
 
-  it.effect("keeps animating through a quick launch so the pulse still comes round again", () =>
+  it.effect("keeps animating through a quick launch so B still strikes twice", () =>
     Effect.gen(function* () {
       const { stillAnimating, dockIcons } = yield* run({ windowShowsAfterSeconds: 0.5 });
 
@@ -152,36 +153,46 @@ describe("DesktopLaunchIcon", () => {
     }),
   );
 
-  it.effect("finds the layers of the brand's own icon in the source tree, for every brand", () =>
-    Effect.gen(function* () {
-      for (const VITE_DEV_SERVER_URL of ["http://localhost:5733", undefined]) {
-        const layerSourceTree = DesktopAssets.layer.pipe(
-          Layer.provideMerge(
-            DesktopEnvironment.layer({
-              dirname: `${import.meta.dirname}/../../dist-electron`,
-              homeDirectory: "/Users/alice",
-              platform: "darwin",
-              processArch: "arm64",
-              appVersion: "1.2.3",
-              appPath: "/repo",
-              isPackaged: false,
-              resourcesPath: "/nonexistent/resources",
-              runningUnderArm64Translation: false,
-            }).pipe(
-              Layer.provide(
-                Layer.mergeAll(
-                  NodePath.layerPosix,
-                  DesktopConfig.layerTest(VITE_DEV_SERVER_URL ? { VITE_DEV_SERVER_URL } : {}),
+  it.effect(
+    "finds the layers of the icon this build ships in the source tree, for every brand",
+    () =>
+      Effect.gen(function* () {
+        for (const [VITE_DEV_SERVER_URL, appVersion, channel] of [
+          ["http://localhost:5733", "1.2.3", "dev"],
+          [undefined, "1.2.3", "prod"],
+          [undefined, "1.2.3-nightly.20261216.1", "nightly"],
+          // Previews take Nightly's name but ship Latest's icon.
+          [undefined, "1.2.3-preview.20261216.1", "prod"],
+        ] as const) {
+          const layerSourceTree = DesktopAssets.layer.pipe(
+            Layer.provideMerge(
+              DesktopEnvironment.layer({
+                dirname: `${import.meta.dirname}/../../dist-electron`,
+                homeDirectory: "/Users/alice",
+                platform: "darwin",
+                processArch: "arm64",
+                appVersion,
+                appPath: "/repo",
+                isPackaged: false,
+                resourcesPath: "/nonexistent/resources",
+                runningUnderArm64Translation: false,
+              }).pipe(
+                Layer.provide(
+                  Layer.mergeAll(
+                    NodePath.layerPosix,
+                    DesktopConfig.layerTest(VITE_DEV_SERVER_URL ? { VITE_DEV_SERVER_URL } : {}),
+                  ),
                 ),
               ),
             ),
-          ),
-          Layer.provideMerge(NodeServices.layer),
-        );
-        const assets = yield* DesktopAssets.DesktopAssets.pipe(Effect.provide(layerSourceTree));
-        const paths = yield* assets.launchIconLayers;
-        assert.isTrue(Option.isSome(paths), `dev server ${VITE_DEV_SERVER_URL}`);
-      }
-    }),
+            Layer.provideMerge(NodeServices.layer),
+          );
+          const assets = yield* DesktopAssets.DesktopAssets.pipe(Effect.provide(layerSourceTree));
+          const found = yield* assets.launchIconLayers;
+          assert.isTrue(Option.isSome(found), appVersion);
+          assert.equal(Option.getOrThrow(found).channel, channel, appVersion);
+          assert.include(Option.getOrThrow(found).layers.key, `/assets/${channel}/`, appVersion);
+        }
+      }),
   );
 });

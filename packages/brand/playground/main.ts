@@ -3,7 +3,7 @@ import nightlyIcon from "../../../assets/nightly/nightly-macos-1024.png";
 import prodIcon from "../../../assets/prod/black-macos-1024.png";
 import edgeArt from "../art/edge.png";
 import keycap from "../art/keycap.svg?raw";
-import { paintBolt } from "../src/canvas.ts";
+import { paintBolt, placeInIcon } from "../src/canvas.ts";
 import { CHANNELS, type Channel } from "../src/channels.ts";
 import {
   bodySizeFor,
@@ -12,8 +12,8 @@ import {
   tileScale,
   type LaunchIconFrames,
 } from "../src/dock.ts";
-import { ICON_BOLT, iconLayerSvgs, KEYCAP_VIEW, type IconLayer } from "../src/icon.ts";
-import { drawBolt, BOLT_GRID, BOLT_SHAPE, type BoltShape } from "../src/bolt.ts";
+import { iconLayerSvgs, type IconLayer } from "../src/icon.ts";
+import { drawBolt, BOLT_SHAPE, type BoltShape } from "../src/bolt.ts";
 import { BOLT_STATES, MOTIONS, smooth, type MotionName } from "../src/motions.ts";
 import { ERROR, GOLD, ICON, inChannel, type BoltPalette } from "../src/palette.ts";
 import { boltSvg } from "../src/svg.ts";
@@ -110,7 +110,7 @@ const loadSvg = async (svg: string) => {
   }
 };
 
-/** Premultiplied RGBA of `image` drawn `size` square, as the Dock's frames take their layers. */
+/** Premultiplied BGRA of `image` drawn `size` square, as macOS hands the Dock's frames their layers. */
 function bitmapOf(image: CanvasImageSource, size: number) {
   const canvas = new OffscreenCanvas(size, size);
   const context = canvas.getContext("2d");
@@ -119,18 +119,22 @@ function bitmapOf(image: CanvasImageSource, size: number) {
   const pixels = context.getImageData(0, 0, size, size).data;
   for (let o = 0; o < pixels.length; o += 4) {
     const alpha = (pixels[o + 3] ?? 0) / 255;
-    for (let ch = 0; ch < 3; ch++) pixels[o + ch] = Math.round((pixels[o + ch] ?? 0) * alpha);
+    const red = pixels[o] ?? 0;
+    pixels[o] = Math.round((pixels[o + 2] ?? 0) * alpha);
+    pixels[o + 1] = Math.round((pixels[o + 1] ?? 0) * alpha);
+    pixels[o + 2] = Math.round(red * alpha);
   }
   return new Uint8Array(pixels.buffer);
 }
 
+/** `bitmap`, premultiplied BGRA, as straight RGBA for a canvas. */
 function unpremultiplied(bitmap: Uint8Array, size: number) {
   const image = new ImageData(size, size);
   for (let o = 0; o < bitmap.length; o += 4) {
     const alpha = bitmap[o + 3] ?? 0;
     for (let ch = 0; ch < 3; ch++) {
       image.data[o + ch] = alpha
-        ? Math.min(255, Math.round(((bitmap[o + ch] ?? 0) * 255) / alpha))
+        ? Math.min(255, Math.round(((bitmap[o + 2 - ch] ?? 0) * 255) / alpha))
         : 0;
     }
     image.data[o + 3] = alpha;
@@ -162,9 +166,15 @@ async function loadChannel(channel: Channel): Promise<ChannelArt> {
   const inTile = (image: HTMLImageElement) =>
     placeInTile(bitmapOf(image, body), body, DOCK_SIZE, scale);
   const dock = makeLaunchIconFrames(
-    { legend: inTile(legend), edge: inTile(edge) },
+    {
+      housing: inTile(housing),
+      backlight: inTile(backlight),
+      key: inTile(key),
+      edge: inTile(edge),
+    },
     DOCK_SIZE,
     bitmapOf(macIcon, DOCK_SIZE),
+    channel,
   );
   return { images: { housing, backlight, key, legend, edge }, dock };
 }
@@ -204,14 +214,9 @@ const paletteOf = (): BoltPalette =>
   state.palette === "error" ? ERROR : inChannel(PALETTES[state.palette], state.channel);
 
 function paintIconBolt(context: CanvasRenderingContext2D, size: number, phase: number) {
-  const unit = size / KEYCAP_VIEW.size;
   const shape = shapeOf();
   context.save();
-  context.translate(
-    (ICON_BOLT.centerX - KEYCAP_VIEW.x) * unit - size / 2,
-    (ICON_BOLT.centerY - KEYCAP_VIEW.y) * unit - size / 2,
-  );
-  const scale = ((ICON_BOLT.height * unit) / BOLT_GRID.height) * (1000 / size);
+  const scale = placeInIcon(context, size);
   const squares = drawBolt(shape, { name: state.motion, t: phase, amplitude: state.amplitude });
   paintBolt(context, size, squares, paletteOf(), scale, shape);
   context.restore();

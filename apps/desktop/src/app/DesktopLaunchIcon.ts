@@ -1,6 +1,5 @@
 import {
   bodySizeFor,
-  CURRENT_SECONDS,
   makeLaunchIconFrames,
   placeInTile,
   tileScale,
@@ -12,6 +11,7 @@ import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Record from "effect/Record";
 import * as Scope from "effect/Scope";
 import * as Schema from "effect/Schema";
 
@@ -35,18 +35,18 @@ const asBuffer = (bytes: Uint8Array) =>
   Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 
 const FRAME_MILLIS = 66;
-// Into the current from the icon the Dock bounced with, and back to it once the window shows.
+// Into the strike from the icon the Dock bounced with, and back to it once the window shows.
 const INTO_SECONDS = 0.25;
 const FADE_SECONDS = 0.6;
-// A quick launch still shows the pulse run down B and come round again.
-const MIN_ANIMATING_SECONDS = 1.5 * CURRENT_SECONDS;
+// A quick launch still sees B strike twice.
+const MIN_ANIMATING_SECONDS = 3;
 // A launch that never shows a window stops animating rather than repaint the Dock for good.
 const MAX_ANIMATING_SECONDS = 60;
 
 export class DesktopLaunchIcon extends Context.Service<
   DesktopLaunchIcon,
   {
-    /** Run the current down B in the Dock, from the end of the launch bounce until `settle`. */
+    /** Strike B in the Dock as the landing page does, from the end of the launch bounce until `settle`. */
     readonly start: Effect.Effect<void, never, Scope.Scope>;
     /** Bring B back to the icon at rest and hand the Dock the bundle's icon. */
     readonly settle: Effect.Effect<void>;
@@ -126,6 +126,8 @@ export const make = Effect.gen(function* () {
       yield* show(t, settledFrom + (1 - settledFrom) * ease((t - settledAt) / FADE_SECONDS));
       t = yield* elapsed;
     }
+    // The fade can end between frames: land on the icon exactly before the Dock takes it back.
+    yield* show(t, 1);
   });
 
   // Forked so decoding the icons overlaps the backend's boot instead of delaying it.
@@ -133,9 +135,10 @@ export const make = Effect.gen(function* () {
     if (!(yield* animates)) return;
     const paths = yield* assets.launchIconLayers;
     if (Option.isNone(paths)) return;
-    const legend = Electron.nativeImage.createFromPath(paths.value.legend);
-    const edge = Electron.nativeImage.createFromPath(paths.value.edge);
-    if (legend.isEmpty() || edge.isEmpty()) return;
+    const images = Record.map(paths.value.layers, (path) =>
+      Electron.nativeImage.createFromPath(path),
+    );
+    if (Object.values(images).some((image) => image.isEmpty())) return;
     const icon = yield* Effect.tryPromise({
       try: loadMacApplicationIcon,
       catch: (cause) => new DockIconLoadError({ cause }),
@@ -159,7 +162,7 @@ export const make = Effect.gen(function* () {
       return {
         size,
         scaleFactor,
-        frames: makeLaunchIconFrames({ legend: inTile(legend), edge: inTile(edge) }, size, bitmap),
+        frames: makeLaunchIconFrames(Record.map(images, inTile), size, bitmap, paths.value.channel),
       };
     });
     yield* animate(renditions).pipe(Effect.ensuring(electronApp.setDockIcon(null)));

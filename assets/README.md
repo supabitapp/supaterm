@@ -21,7 +21,7 @@ Exporting requires macOS with full Xcode 27 or newer and Icon Composer 2 or newe
 
 macOS release packaging and the local desktop launcher compile each channel's Icon Composer project into `Assets.car` and declare `CFBundleIconName`, so macOS can select native light, dark, and tinted appearances. The compiled `.icns` provides the fallback for older macOS versions. The export command also uses `actool` to render the static macOS PNGs with the native safe area and shadow.
 
-The Dock's launch animation draws its frames from the brand's own project: each frame is the icon macOS renders plus only the change of B's `current` motion, a pulse running down its stroke, worked out from the project's `legend` and `edge` layers (`packages/brand/src/dock.ts`). It runs until the window shows, and for at least a pass and a half. Packaged builds carry the layers in `launch-icon`. Renaming or dropping one of those layers stops the animation, so keep the names or update `LAUNCH_ICON_LAYERS`.
+The Dock's launch animation draws its frames from the brand's own project: B strikes as it does on the landing page (its `thinking` state), drawn from its squares each frame without a canvas, since the Electron main process has none (`packages/brand/src/raster.ts`). Each frame is the icon macOS renders plus only what the strike changes, over the project's `housing`, `backlight` and `key` layers and under its `edge` (`packages/brand/src/dock.ts`). It runs until the window shows, and for at least two strikes. Packaged builds carry the layers in `launch-icon`. Renaming or dropping one of those layers stops the animation, so keep the names or update `LAUNCH_ICON_LAYERS`.
 
 iOS uses the layered projects for native appearances. Other surfaces use static default renditions.
 

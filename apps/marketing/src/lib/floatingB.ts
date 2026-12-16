@@ -1,6 +1,6 @@
 import { BOLT_GRID, BOLT_SHAPE, drawBolt, type Square } from "@supaterm/brand/bolt";
 import { paintBolt } from "@supaterm/brand/canvas";
-import { BOLT_STATES, smooth, strikeEnvelope } from "@supaterm/brand/motions";
+import { BOLT_STATES, smooth, strikeSwell } from "@supaterm/brand/motions";
 import { ERROR, GOLD } from "@supaterm/brand/palette";
 
 type BoltState = keyof typeof BOLT_STATES;
@@ -84,8 +84,7 @@ export function mountFloatingB(el: HTMLElement, cover: HTMLCanvasElement | null 
   // How much the strike swells the bloom: it follows the strike's front, then the twinkles.
   function swell(t: number) {
     if (motion !== "strike" || reduce) return 1;
-    const { side, bottom } = strikeEnvelope(t);
-    return 1 + 0.7 * side + 0.35 * bottom;
+    return strikeSwell(t);
   }
 
   // A bloom from B's solid silhouette, blurred four times at doubling radii and summed so the light

@@ -1106,6 +1106,9 @@ importers:
       '@pierre/trees':
         specifier: 'catalog:'
         version: 1.0.0(@pierre/theme@2.0.0)(@shikijs/themes@4.2.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(shiki@4.2.0)
+      '@supaterm/brand':
+        specifier: workspace:*
+        version: link:../../packages/brand
       '@supaterm/client-runtime':
         specifier: workspace:*
         version: link:../../packages/client-runtime
