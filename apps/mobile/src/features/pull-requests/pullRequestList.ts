@@ -589,17 +589,11 @@ export function filterPullRequestList<
     !connectedEnvironmentIds ||
     (entry.environmentId !== undefined && connectedEnvironmentIds.has(entry.environmentId));
   // A renamed repository lists under its old name on checkouts that kept it; its URL names the new one.
-  const listed = new Set(
-    filtered.map((entry) => `${entry.host.toLowerCase()}:${entry.repository.toLowerCase()}`),
-  );
+  const listed = new Set(filtered.map(pullRequestListKey));
   const rowKey = (entry: Entry) => {
-    const host = entry.host.toLowerCase();
-    const named = sourceControlClients
-      .parseChangeRequestUrl(entry.url)
-      ?.link.repository.toLowerCase();
-    return named && listed.has(`${host}:${named}`)
-      ? `${host}:${named}:${entry.number}`
-      : pullRequestListKey(entry);
+    const named = sourceControlClients.parseChangeRequestUrl(entry.url)?.link.repository;
+    const renamed = named && pullRequestListKey({ ...entry, repository: named });
+    return renamed && listed.has(renamed) ? renamed : pullRequestListKey(entry);
   };
   const unique = new Map<string, Entry>();
   for (const entry of filtered) {
