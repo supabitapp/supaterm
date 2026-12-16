@@ -123,28 +123,27 @@ const stillSvg = `<svg viewBox="0 0 1000 1000" aria-hidden="true">${still.defs ?
   /* Each layer flies into the nav, not the box: a transform or z-index on the box would isolate
      the aura's screen blend from the page. */
   @media (prefers-reduced-motion: no-preference) {
-    @supports (animation-timeline: scroll()) {
-      .floating-b[data-dock] {
-        animation: fb-docked linear both;
-        animation-timeline: scroll(root);
-        animation-range: var(--dock-distance) calc(var(--dock-distance) + 1px);
+    @supports (animation-timeline: scroll()) and (scale: pow(0.5, 0.5)) {
+      .floating-b[data-docked] {
+        visibility: visible;
       }
       .floating-b[data-dock] > * {
         z-index: 51;
         animation:
           fb-float 5.2s ease-in-out infinite,
-          fb-dock linear both;
-        animation-timeline: auto, scroll(root);
-        animation-range: normal, 0 var(--dock-distance);
+          fb-dock linear both,
+          fb-docked linear both;
+        animation-timeline: auto, scroll(root), scroll(root);
+        animation-range:
+          normal,
+          0 var(--dock-distance),
+          var(--dock-distance) calc(var(--dock-distance) + 1px);
       }
     }
   }
   @keyframes fb-docked {
-    from {
-      visibility: visible;
-    }
     to {
-      visibility: hidden;
+      opacity: 0;
     }
   }
   /* Drifts on a smoothstep and shrinks geometrically, so B's size falls evenly as it rises. */

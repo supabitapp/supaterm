@@ -438,7 +438,7 @@ const navBolt = boltGlyphSvg("#FFD700", 0);
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    @supports (animation-timeline: scroll()) {
+    @supports (animation-timeline: scroll()) and (scale: pow(0.5, 0.5)) {
       :global(.page:has(.floating-b[data-dock])) .nav-brand-bolt {
         animation: nav-bolt-dock linear both;
         animation-timeline: scroll(root);
