@@ -6,9 +6,9 @@ import { secretRequestState } from "./secretRequest.ts";
 
 type LogRowKind = "answered" | "pending-elsewhere";
 
-export function agentRequestDisplayIsLogRow<Display extends { readonly kind: string }>(
-  display: Display,
-): display is Extract<Display, { readonly kind: LogRowKind }> {
+export function agentRequestDisplayIsLogRow(display: {
+  readonly kind: string;
+}): display is { readonly kind: LogRowKind } {
   return display.kind === "answered" || display.kind === "pending-elsewhere";
 }
 

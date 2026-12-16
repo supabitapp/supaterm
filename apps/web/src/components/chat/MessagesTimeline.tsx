@@ -2034,19 +2034,17 @@ function getItemType(item: MessagesTimelineRow) {
 }
 
 const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: TimelineRow }) {
-  const isWorkLogRow =
+  const usesWorkLogBlock =
     row.kind === "work" ||
     row.kind === "work-live" ||
     row.kind === "work-toggle" ||
-    row.kind === "thinking";
+    row.kind === "thinking" ||
+    row.kind === "event";
 
   return (
     <div
       className={cn(
-        isWorkLogRow ||
-          row.kind === "event" ||
-          row.kind === "working" ||
-          row.kind === "worktree-setup"
+        usesWorkLogBlock || row.kind === "working" || row.kind === "worktree-setup"
           ? undefined
           : row.kind === "turn-fold"
             ? "pb-1.5"
@@ -2083,7 +2081,7 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
             isExpandedToolGroup
           />
         </WorkLogGroupContent>
-      ) : isWorkLogRow ? (
+      ) : usesWorkLogBlock ? (
         <WorkLogBlock continues={row.continuesWorkLog}>
           {row.kind === "work" ? (
             <WorkGroupSection
@@ -2096,6 +2094,7 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
           {row.kind === "work-live" ? <LiveWorkEntryTimelineRow row={row} /> : null}
           {row.kind === "work-toggle" ? <WorkGroupToggleTimelineRow row={row} /> : null}
           {row.kind === "thinking" ? <ThinkingTimelineRow row={row} /> : null}
+          {row.kind === "event" ? <V2EventTimelineRow row={row} /> : null}
         </WorkLogBlock>
       ) : null}
       {row.kind === "turn-fold" ? <TurnFoldTimelineRow key={row.id} row={row} /> : null}
@@ -2113,11 +2112,6 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
       {row.kind === "mcp-app" ? <McpAppTimelineRow row={row} /> : null}
       {row.kind === "working" ? <WorkingTimelineRow row={row} /> : null}
       {row.kind === "worktree-setup" ? <WorktreeSetupTimelineRow row={row} /> : null}
-      {row.kind === "event" ? (
-        <WorkLogBlock continues={row.continuesWorkLog}>
-          <V2EventTimelineRow row={row} />
-        </WorkLogBlock>
-      ) : null}
     </div>
   );
 });
