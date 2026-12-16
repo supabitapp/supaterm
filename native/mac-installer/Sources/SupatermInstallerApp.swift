@@ -203,7 +203,7 @@ struct InstallerView: View {
   private var content: some View {
     switch installer.phase {
     case let .downloading(progress):
-      DownloadBar(fraction: Double(progress.received) / Double(max(progress.total, 1)))
+      DownloadBar(fraction: Double(progress.received) / Double(progress.total))
       detail(downloadSummary(progress))
     case .waitingForQuit:
       detail("Supaterm is open. Quit it so the new version can replace it.")

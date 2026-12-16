@@ -1,12 +1,11 @@
 import { BOLT_GRID, BOLT_SHAPE, drawBolt, type Square } from "@supaterm/brand/bolt";
 import { paintBolt } from "@supaterm/brand/canvas";
-import { AURA_BLOOM, ERROR_AURA, GOLD_AURA } from "@supaterm/brand/aura";
+import { AURA_BLOOM, ERROR_AURA, FLOATING_AMPLITUDE, GOLD_AURA } from "@supaterm/brand/aura";
 import { BOLT_STATES, smooth, strikeSwell } from "@supaterm/brand/motions";
 import { ERROR, GOLD } from "@supaterm/brand/palette";
 
 type BoltState = keyof typeof BOLT_STATES;
 
-const AMPLITUDE = 0.8;
 // B's size in its canvas, and in the aura's larger one, as a share of the frame it is drawn in.
 export const BOLT_SCALE = ((564 / 1024) * (1000 / BOLT_SHAPE.height) * 1.25) / 1.6;
 const AURA_SCALE = ((564 / 1024) * (1000 / BOLT_SHAPE.height) * 1.25) / 2.4;
@@ -66,7 +65,9 @@ export function mountFloatingB(el: HTMLElement, cover: HTMLCanvasElement | null 
   if (!introOn) skipIntro();
 
   const squaresAt = (t: number | null) =>
-    t === null ? drawBolt() : drawBolt(BOLT_SHAPE, { name: motion, t, amplitude: AMPLITUDE });
+    t === null
+      ? drawBolt()
+      : drawBolt(BOLT_SHAPE, { name: motion, t, amplitude: FLOATING_AMPLITUDE });
 
   function size() {
     const px = Math.round(canvas.clientWidth * Math.min(2, devicePixelRatio || 1));

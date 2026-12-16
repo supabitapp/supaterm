@@ -35,7 +35,7 @@ struct BoltArt: Decodable {
 
   struct Frame: Decodable {
     let gain: Double
-    let squares: [Double]
+    let steps: [[Double]]
   }
 
   struct Animation: Decodable {
@@ -48,7 +48,7 @@ struct BoltArt: Decodable {
 
   let height: Double
   let bloom: [Bloom]
-  let rest: [Double]
+  let rest: [[Double]]
   let thinking: Animation
   let error: Animation
 
@@ -73,7 +73,12 @@ struct BoltMark: View {
   @Environment(\.displayScale) private var displayScale
   @State private var moodStart = Date.now
   @State private var errorSettled = false
-  @State private var bloom: [CGImage] = []
+  @State private var bloom = Bloom()
+
+  private struct Bloom {
+    var scale: CGFloat = 1
+    var images: [CGImage] = []
+  }
 
   var body: some View {
     if let art = BoltArt.bundled {
@@ -97,17 +102,17 @@ struct BoltMark: View {
     let animation = mood == .error ? art.error : art.thinking
     let scale = height / art.height
     return TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !moving)) { context in
-      let elapsed = context.date.timeIntervalSince(moodStart)
+      let elapsed = max(0, context.date.timeIntervalSince(moodStart))
       let frame = moving ? animation.frames[frameIndex(elapsed, animation)] : nil
       let gain = frame?.gain ?? 1
       ZStack {
-        ForEach(Array(bloom.enumerated()), id: \.offset) { index, image in
-          Image(decorative: image, scale: displayScale)
+        ForEach(Array(bloom.images.enumerated()), id: \.offset) { index, image in
+          Image(decorative: image, scale: bloom.scale)
             .blendMode(.plusLighter)
             .opacity(min(1, art.bloom[index].strength * gain))
         }
         Canvas { context, size in
-          paint(frame?.squares ?? art.rest, animation, scale: scale, in: &context, size: size)
+          paint(frame?.steps ?? art.rest, animation, scale: scale, in: &context)
         }
         .frame(width: 1000 * scale, height: 1000 * scale)
       }
@@ -118,7 +123,7 @@ struct BoltMark: View {
     .task(id: mood) {
       moodStart = .now
       errorSettled = false
-      bloom = renderBloom(art, animation)
+      bloom = Bloom(scale: displayScale, images: renderBloom(art, animation))
       guard mood == .error else { return }
       try? await Task.sleep(for: .seconds(art.error.seconds * Self.errorLoops))
       errorSettled = !Task.isCancelled
@@ -134,20 +139,22 @@ struct BoltMark: View {
     -cos(elapsed / Self.floatSeconds * 2 * .pi) * height * 0.035
   }
 
-  private func paint(
-    _ squares: [Double],
-    _ animation: BoltArt.Animation,
-    scale: CGFloat,
-    in context: inout GraphicsContext,
-    size: CGSize
-  ) {
-    var steps = Array(repeating: Path(), count: animation.colours.count)
-    for start in stride(from: 0, to: squares.count, by: 4) {
-      let rect = CGRect(x: squares[start], y: squares[start + 1], width: squares[start + 2], height: squares[start + 2])
-      steps[Int(squares[start + 3])].addRect(rect)
+  private static func squares(_ coordinates: [Double], grownBy growth: Double = 0) -> Path {
+    var path = Path()
+    for start in stride(from: 0, to: coordinates.count, by: 3) {
+      let side = coordinates[start + 2]
+      path.addRect(
+        CGRect(x: coordinates[start], y: coordinates[start + 1], width: side, height: side)
+          .insetBy(dx: -growth, dy: -growth)
+      )
     }
+    return path
+  }
+
+  private func paint(_ steps: [[Double]], _ animation: BoltArt.Animation, scale: CGFloat, in context: inout GraphicsContext) {
     context.scaleBy(x: scale, y: scale)
-    for (step, path) in steps.enumerated() where !path.isEmpty {
+    for (step, coordinates) in steps.enumerated() where !coordinates.isEmpty {
+      let path = Self.squares(coordinates)
       if step == 0, let gradient = animation.gradient {
         context.fill(
           path,
@@ -175,14 +182,7 @@ struct BoltMark: View {
           context.translateBy(x: size.width / 2, y: size.height / 2)
           context.scaleBy(x: scale, y: scale)
           context.translateBy(x: -500, y: -500)
-          var path = Path()
-          for start in stride(from: 0, to: art.rest.count, by: 4) {
-            path.addRect(
-              CGRect(x: art.rest[start], y: art.rest[start + 1], width: art.rest[start + 2], height: art.rest[start + 2])
-                .insetBy(dx: -0.7, dy: -0.7)
-            )
-          }
-          context.fill(path, with: .color(colour))
+          context.fill(Self.squares(art.rest.flatMap { $0 }, grownBy: 0.7), with: .color(colour))
         }
         .frame(width: side, height: side)
         .blur(radius: layer.radius * height)

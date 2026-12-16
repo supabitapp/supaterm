@@ -24,8 +24,8 @@ final class ArchiveDownload: NSObject, URLSessionDataDelegate {
   private static let reportingInterval: Int64 = 1 << 20
   private static let minimumSpan: Int64 = 1 << 20
   private static let stallTimeout: TimeInterval = 15
-  private static let failureBudget = 16
-  private static let retryDelay: DispatchTimeInterval = .seconds(1)
+  private static let retryRounds = 6
+  private static let longestRetryAfter: TimeInterval = 60
 
   private let url: URL
   private let size: Int64
@@ -40,7 +40,10 @@ final class ArchiveDownload: NSObject, URLSessionDataDelegate {
   private var rangesSupported = false
   private var received: Int64 = 0
   private var lastReported: Int64 = 0
-  private var failuresSinceProgress = 0
+  private var furthest: Int64 = 0
+  private var waiting: [Connection] = []
+  private var failedRounds = 0
+  private var retryAfter: TimeInterval = 0
   private var state = State.idle
 
   private enum State {
@@ -143,25 +146,44 @@ final class ArchiveDownload: NSObject, URLSessionDataDelegate {
       guard let self else { return }
       tuner.sample(received: received)
       resize()
+      if tuner.isSettled {
+        sampler?.cancel()
+      }
     }
     timer.resume()
     sampler = timer
   }
 
   private func accepts(_ response: URLResponse, for connection: Connection) -> Bool {
-    guard let response = response as? HTTPURLResponse else { return false }
-    if response.statusCode == 200, !rangesSupported {
-      received -= connection.span.cursor
-      connection.span.cursor = 0
+    guard let status = (response as? HTTPURLResponse)?.statusCode else { return false }
+    if status == 200 {
+      streamWhole(on: connection)
       return true
     }
-    guard response.statusCode == 206 else { return false }
+    guard status == 206 else { return false }
     if !rangesSupported {
       rangesSupported = true
       resize()
       startSampling()
     }
     return true
+  }
+
+  // A server that ignores ranges sends the whole archive from its first byte,
+  // so this connection rewrites everything the others had written.
+  private func streamWhole(on connection: Connection) {
+    for other in connections where other !== connection {
+      other.task = nil
+      other.session.invalidateAndCancel()
+    }
+    connections = [connection]
+    orphans.removeAll()
+    waiting.removeAll()
+    sampler?.cancel()
+    rangesSupported = false
+    connection.span = Span(cursor: 0, end: size)
+    received = 0
+    lastReported = 0
   }
 
   func urlSession(
@@ -176,13 +198,15 @@ final class ArchiveDownload: NSObject, URLSessionDataDelegate {
     }
     guard accepts(response, for: connection) else {
       completionHandler(.cancel)
-      let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-      if status == 429 || status >= 500 {
-        tuner.backOff()
-        resize()
-      } else {
+      let response = response as? HTTPURLResponse
+      guard let status = response?.statusCode, status == 429 || status >= 500 else {
         finish(InstallerError.downloadFailed)
+        return
       }
+      let hint = response?.value(forHTTPHeaderField: "Retry-After").flatMap(TimeInterval.init) ?? 0
+      retryAfter = max(retryAfter, min(hint, Self.longestRetryAfter))
+      tuner.backOff()
+      resize()
       return
     }
     completionHandler(.allow)
@@ -200,7 +224,10 @@ final class ArchiveDownload: NSObject, URLSessionDataDelegate {
     }
     connection.span.cursor += Int64(count)
     received += Int64(count)
-    failuresSinceProgress = 0
+    if received > furthest {
+      furthest = received
+      failedRounds = 0
+    }
     if received - lastReported >= Self.reportingInterval {
       lastReported = received
       onProgress(received)
@@ -220,14 +247,28 @@ final class ArchiveDownload: NSObject, URLSessionDataDelegate {
       reassign(connection)
       return
     }
-    failuresSinceProgress += 1
-    guard failuresSinceProgress <= Self.failureBudget else {
+    retryLater(connection)
+  }
+
+  // Connections that fail together retry together, each round waiting twice as
+  // long, so an outage costs rounds rather than one failure per connection.
+  private func retryLater(_ connection: Connection) {
+    waiting.append(connection)
+    guard waiting.count == 1 else { return }
+    failedRounds += 1
+    guard failedRounds <= Self.retryRounds else {
       finish(InstallerError.downloadFailed)
       return
     }
-    dispatchQueue.asyncAfter(deadline: .now() + Self.retryDelay) { [weak self] in
-      guard let self, connection.task == nil, connections.contains(where: { $0 === connection }) else { return }
-      request(connection)
+    let delay = max(retryAfter, pow(2, Double(failedRounds - 1)))
+    retryAfter = 0
+    dispatchQueue.asyncAfter(deadline: .now() + delay) { [weak self] in
+      guard let self else { return }
+      let due = waiting
+      waiting.removeAll()
+      for connection in due where connections.contains(where: { $0 === connection }) {
+        request(connection)
+      }
     }
   }
 
@@ -261,9 +302,7 @@ final class ArchiveDownload: NSObject, URLSessionDataDelegate {
   }
 }
 
-// Adds connections while they pay off: after each doubling, one interval lets
-// the new connections ramp up and the next must beat the old rate by 15%, or
-// the count falls back and stays there.
+// New connections get one interval to ramp up before their throughput is judged.
 struct ConnectionTuner {
   static let interval: DispatchTimeInterval = .seconds(1)
   private static let maximum = 16
@@ -303,6 +342,11 @@ struct ConnectionTuner {
     case .settled:
       break
     }
+  }
+
+  var isSettled: Bool {
+    if case .settled = phase { return true }
+    return false
   }
 
   mutating func backOff() {

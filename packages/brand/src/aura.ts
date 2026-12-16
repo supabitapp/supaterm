@@ -17,3 +17,6 @@ export const AURA_BLOOM = [
   [0.18, 0.75, "warm"],
   [0.38, 0.85, "warm"],
 ] as const;
+
+/** How far B's motions reach when it floats with its aura, as on the website's hero. */
+export const FLOATING_AMPLITUDE = 0.8;
