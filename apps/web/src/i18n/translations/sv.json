@@ -7087,93 +7087,6 @@
   "7785c646ab28ec28": "Kunde inte söka efter leverantörsuppdateringar",
   "764dfb165791b02e": "Uppdaterar…",
   "d3ce1a00115898a6": "Uppdatera alla",
-  "57615e0335936983": [
-    "Kunde inte förbereda tråd för ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "ändringsbegäran",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    "."
-  ],
-  "f0402872f0348cc9": [
-    "Klistra in en ",
-    ["singular"],
-    "-URL eller ett checkout-kommando, eller ange 123 / #123."
-  ],
-  "10529aee34e7efa0": ["Använd en ", ["singular"], "-URL, ett checkout-kommando, 123 eller #123."],
-  "22ab13452c9af08b": [
-    "Hämta en ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "ändringsbegäran",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    " från ",
-    ["provider"],
-    " och skapa sedan utkasttråden i huvudrepot eller i en egen worktree."
-  ],
-  "ecbacbb523d589e4": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "ändringsbegäran",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ]
-  ],
-  "287e7058664a2a5b": [
-    "URL för ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "ändringsbegäran",
-        "mr": "MR",
-        "other": "PR"
-      }
-    ],
-    ", checkout-kommando eller #42"
-  ],
-  "67bc582c6ade2a55": [
-    [
-      "state",
-      "select",
-      {
-        "closed": "stängd",
-        "merged": "mergad",
-        "open": "öppen",
-        "other": [["state"]]
-      }
-    ]
-  ],
-  "bc305367f8565619": [
-    "Hämtar ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "ändringsbegäran",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    "..."
-  ],
-  "599453e38fabc528": "Förbereder lokalt...",
-  "409d4e3b30b7277b": "Lokalt",
-  "114edde9e2c5b90c": "Förbereder worktree...",
-  "c9f1f42e42062d68": "Worktree",
   "95edd468c7119d8f": "Kunde inte öppna vyn igen",
   "158a785cabe10dda": "Arbetsytepanel",
   "016bdd6350dcce3e": "Webbläsarförhandsvisningar finns bara i skrivbordsappen Supaterm.",
@@ -11443,7 +11356,6 @@
   "ba23dd67ab86b83e": ["Tog bort åtgärden ”", ["name"], "”"],
   "a2a2f8a1295648e2": "Okänd",
   "5fb57d41f6b19fc6": "Kunde inte ta bort åtgärden",
-  "05b14f6bb2f60a86": "Inget aktivt projekt är tillgängligt för den här pull requesten.",
   "cdb30c93e57d9abc": "Utkastet ändrades medan meddelandet förbereddes. Granska det och spara igen.",
   "dd96264098d16c6e": "Kunde inte spara det redigerade köade meddelandet.",
   "f26f56b87cc55f5d": "Meddelandet ligger inte längre i kön",

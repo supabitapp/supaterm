@@ -58,7 +58,6 @@ import { MissingWorkspaceWarning } from "./chat/ThreadWorkspaceDialog";
 import { ChatBannerLane } from "./chat/ChatBannerLane";
 import { useComposerFocus } from "./chat/useComposerFocus";
 import { useProjectCloneBanner } from "./chat/useProjectCloneBanner";
-import { usePullRequestDraftThread } from "./chat/usePullRequestDraftThread";
 import { useTimelineFollow } from "./chat/useTimelineFollow";
 import { useTimelineRewind } from "./chat/useTimelineRewind";
 import { useComposerSelection } from "./chat/useComposerSelection";
@@ -129,6 +128,7 @@ import {
   type ServerProvider,
   type OrchestrationV2ProjectedTurnItem,
   type ScopedThreadRef,
+  type SourceControlProviderKind,
   type ThreadId,
   type ThreadPinnedMessage,
   ProviderInteractionMode,
@@ -365,11 +365,7 @@ import {
 import { DraftProjectPicker } from "./chat/DraftProjectPicker";
 import { ExpandedImageDialogHost, openExpandedImagePreview } from "./chat/ExpandedImageDialog";
 import { pendingDraftWork } from "./chat/pendingDraftWork";
-import {
-  DeviceSetupDialogHost,
-  PullRequestThreadDialogHost,
-  RevertConfirmHost,
-} from "./chat/ChatOverlayHosts";
+import { DeviceSetupDialogHost, RevertConfirmHost } from "./chat/ChatOverlayHosts";
 import type { AssistantCitationRequest } from "./chat/AssistantCitationSource";
 import { useCitedHistory } from "./chat/citationProcedure";
 import type { MessagesTimelineHistoryControls, TimelineShortcuts } from "./chat/MessagesTimeline";
@@ -417,6 +413,7 @@ import {
 } from "./chat/ThreadErrorBanner";
 import { QueuedRunsControl, type QueuedRunsControlHandle } from "./chat/QueuedRunsControl";
 import { useThreadLinkedPullRequest } from "./pullRequest/useThreadLinkedPullRequest";
+import { usePullRequestHandoffs } from "./pullRequest/usePullRequestActions";
 import { useProactivePanels } from "../hooks/useProactivePanels";
 import { useRightPanelSurfaceClose } from "../hooks/useRightPanelSurfaceClose";
 import { ComposerBannerStack, type ComposerBannerStackItem } from "./chat/ComposerBannerStack";
@@ -1576,17 +1573,6 @@ export default function ChatView(props: ChatViewProps) {
     canPickEnvironment: hasMultipleEnvironments || canAddProjectToMachine,
   });
 
-  const { handlePreparedPullRequestThreadStable, openPullRequestDialogStable } =
-    usePullRequestDraftThread({
-      routeKind,
-      draftId: draftId ?? null,
-      settings,
-      projectGroupingSettings,
-      activeProject,
-      activeThreadKey,
-      isServerThread,
-      canCheckoutPullRequestIntoThread,
-    });
   const serverConfig = activeThread
     ? (activeEnvironment?.serverConfig ?? null)
     : (primaryEnvironment?.serverConfig ?? null);
@@ -2713,6 +2699,26 @@ export default function ChatView(props: ChatViewProps) {
   });
   const isSelectingWorktreeBase =
     !activeWorktreePath && (sendEnvMode === "worktree" || multipleModelSelections !== null);
+  const { checkoutIntoDraft, canPrepare: canPreparePullRequest } = usePullRequestHandoffs({
+    environmentId: activeProject?.environmentId ?? environmentId,
+    detail: activeProject
+      ? { projectId: activeProject.id, workspaceRoot: activeProject.workspaceRoot }
+      : null,
+  });
+  const checkoutPullRequestStable = useStableCallback(
+    (reference: string, provider: SourceControlProviderKind | undefined) => {
+      if (!draftId || !activeThread) return;
+      void checkoutIntoDraft({
+        reference,
+        provider,
+        draft: { draftId, threadId: activeThread.id },
+      });
+    },
+  );
+  const pullRequestCheckoutProps =
+    canCheckoutPullRequestIntoThread && canPreparePullRequest && canOperateThread
+      ? { onCheckoutPullRequestRequest: checkoutPullRequestStable }
+      : {};
   // Keep the default lookup unfiltered: searching the picker must not change
   // the base branch submitted by an otherwise untouched draft.
   const worktreeBaseRefs = usePaginatedBranches({
@@ -4003,9 +4009,7 @@ export default function ChatView(props: ChatViewProps) {
       activeThreadBranchOverride={activeThreadBranch}
       envLocked={envLocked}
       onComposerFocusRequest={scheduleComposerFocusStable}
-      {...(canCheckoutPullRequestIntoThread
-        ? { onCheckoutPullRequestRequest: openPullRequestDialogStable }
-        : {})}
+      {...pullRequestCheckoutProps}
       {...(hasMultipleEnvironments && !isSideChat
         ? { onEnvironmentChange: onEnvironmentChangeStable }
         : {})}
@@ -4764,9 +4768,7 @@ export default function ChatView(props: ChatViewProps) {
                     activeThreadBranchOverride={activeThreadBranch}
                     startFromOrigin={startFromOrigin}
                     onStartFromOriginChange={onStartFromOriginChange}
-                    {...(canCheckoutPullRequestIntoThread
-                      ? { onCheckoutPullRequestRequest: openPullRequestDialogStable }
-                      : {})}
+                    {...pullRequestCheckoutProps}
                     onComposerFocusRequest={scheduleComposerFocusStable}
                     {...(isGitRepo ? { onOpenChanges: openChangesFromThreadPanelStable } : {})}
                     onRunProjectScript={runProjectScriptStable}
@@ -4796,14 +4798,6 @@ export default function ChatView(props: ChatViewProps) {
                     }}
                   />
                 ) : null}
-
-                <PullRequestThreadDialogHost
-                  threadKey={activeThreadKey}
-                  environmentId={detailsEnvironmentId}
-                  threadId={detailsThreadId}
-                  cwd={activeProject?.workspaceRoot ?? null}
-                  onPrepared={handlePreparedPullRequestThreadStable}
-                />
               </ThreadFindCanvas>
             </div>
 

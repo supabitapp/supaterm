@@ -7023,88 +7023,6 @@
   "7785c646ab28ec28": "Could not check provider updates",
   "764dfb165791b02e": "Updating…",
   "d3ce1a00115898a6": "Update all",
-  "57615e0335936983": [
-    "Failed to prepare ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    " thread."
-  ],
-  "f0402872f0348cc9": ["Paste a ", ["singular"], " URL, checkout command, or enter 123 / #123."],
-  "10529aee34e7efa0": ["Use a ", ["singular"], " URL, checkout command, 123, or #123."],
-  "22ab13452c9af08b": [
-    "Resolve a ",
-    ["provider"],
-    " ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    ", then create the draft thread in the main repo or in a dedicated worktree."
-  ],
-  "ecbacbb523d589e4": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ]
-  ],
-  "287e7058664a2a5b": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "MR",
-        "other": "PR"
-      }
-    ],
-    " URL, checkout command, or #42"
-  ],
-  "67bc582c6ade2a55": [
-    [
-      "state",
-      "select",
-      {
-        "closed": "closed",
-        "merged": "merged",
-        "open": "open",
-        "other": [["state"]]
-      }
-    ]
-  ],
-  "bc305367f8565619": [
-    "Resolving ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    "..."
-  ],
-  "599453e38fabc528": "Preparing local...",
-  "409d4e3b30b7277b": "Local",
-  "114edde9e2c5b90c": "Preparing worktree...",
-  "c9f1f42e42062d68": "Worktree",
   "95edd468c7119d8f": "Could not reopen view",
   "158a785cabe10dda": "Workspace panel",
   "016bdd6350dcce3e": "Browser previews are only available in the Supaterm desktop app.",
@@ -11330,7 +11248,6 @@
   "ba23dd67ab86b83e": ["Deleted action \"", ["name"], "\""],
   "a2a2f8a1295648e2": "Unknown",
   "5fb57d41f6b19fc6": "Could not delete action",
-  "05b14f6bb2f60a86": "No active project is available for this pull request.",
   "cdb30c93e57d9abc": "Draft changed while preparing this message. Review it and save again.",
   "dd96264098d16c6e": "Could not save the edited queued message.",
   "f26f56b87cc55f5d": "Queued message is no longer queued",

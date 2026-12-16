@@ -4,6 +4,7 @@ import type {
   ProjectId,
   ProjectScript,
   ResolvedKeybindingsConfig,
+  SourceControlProviderKind,
   ThreadId,
 } from "@supaterm/contracts";
 
@@ -91,7 +92,10 @@ interface ThreadDetailsPanelProps extends Pick<
   activeThreadBranchOverride?: string | null;
   startFromOrigin: boolean;
   onStartFromOriginChange: (startFromOrigin: boolean) => void;
-  onCheckoutPullRequestRequest?: (reference: string) => void;
+  onCheckoutPullRequestRequest?: (
+    reference: string,
+    provider: SourceControlProviderKind | undefined,
+  ) => void;
   onComposerFocusRequest: () => void;
   onOpenChanges?: () => void;
   onRunProjectScript: (script: ProjectScript) => void;

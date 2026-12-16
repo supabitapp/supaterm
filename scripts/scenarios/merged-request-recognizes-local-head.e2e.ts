@@ -70,9 +70,6 @@ test(
     await browser.locator('[role="combobox"][aria-label^="Branch:"]:visible').first().click();
     await screen.getByPlaceholder("Search refs...").fill("#42");
     const checkout = /Checkout (?:merge|pull|change) request/i;
-    await screen.getByRole("option", checkout).tap();
-    const dialog = screen.getByRole("dialog", checkout);
-    await dialog.getByText("Changes for review", { exact: true }).waitFor();
     // The warning toast dismisses itself, so record whether it ever appears.
     await browser.evaluate(() => {
       const seen = () => document.body.textContent?.includes("not confirmed on the latest commit");
@@ -81,8 +78,11 @@ test(
       }).observe(document.body, { childList: true, characterData: true, subtree: true });
       return null;
     });
-    await dialog.getByRole("button", "Worktree", { exact: true }).tap();
-    await dialog.waitFor({ state: "hidden" });
+    await screen.getByRole("option", checkout).tap();
+    await screen
+      .getByText(/^Checked out/)
+      .first()
+      .waitFor();
 
     const checkedOut = (await git("worktree", "list", "--porcelain")).stdout;
     if (!checkedOut.includes(`HEAD ${mergeRequestHead}\nbranch refs/heads/review-source\n`)) {

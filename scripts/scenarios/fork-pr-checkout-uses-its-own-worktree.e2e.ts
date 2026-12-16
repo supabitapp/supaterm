@@ -83,10 +83,10 @@ test(
     await screen.getByPlaceholder("Search refs...").fill("#42");
     const checkout = /Checkout (?:merge|pull|change) request/i;
     await screen.getByRole("option", checkout).tap();
-    const dialog = screen.getByRole("dialog", checkout);
-    await dialog.getByText("The contributor's change", { exact: true }).waitFor();
-    await dialog.getByRole("button", "Worktree", { exact: true }).tap();
-    await dialog.waitFor({ state: "hidden" });
+    await screen
+      .getByText(/^Checked out/)
+      .first()
+      .waitFor();
 
     const worktrees = (await git("worktree", "list", "--porcelain")).stdout;
     await app.screenshot("fork-merge-request-checkout");

@@ -1,5 +1,11 @@
 import { scopeProjectRef, scopeThreadRef } from "@supaterm/client-runtime/environment";
-import type { EnvironmentId, ProjectId, ScopedThreadRef, ThreadId } from "@supaterm/contracts";
+import type {
+  EnvironmentId,
+  ProjectId,
+  ScopedThreadRef,
+  SourceControlProviderKind,
+  ThreadId,
+} from "@supaterm/contracts";
 import { type ReactNode, type Ref, memo, useImperativeHandle, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
@@ -60,7 +66,10 @@ interface BranchToolbarProps {
   autoEnvironmentLabel?: string | undefined;
   onAutoEnvironment?: (() => void) | undefined;
   envLocked: boolean;
-  onCheckoutPullRequestRequest?: (reference: string) => void;
+  onCheckoutPullRequestRequest?: (
+    reference: string,
+    provider: SourceControlProviderKind | undefined,
+  ) => void;
   onComposerFocusRequest?: () => void;
   availableEnvironments?: readonly EnvironmentOption[];
   onEnvironmentChange?: (environmentId: EnvironmentId) => void;
@@ -77,6 +86,8 @@ interface BranchToolbarProps {
 const COMPOSER_CONTEXT_MOTION_DURATION_MS = 180;
 const CONTEXT_STRIP_CLASS = "gap-1 text-xs font-normal text-muted-foreground/70";
 const COMPOSER_CONTEXT_LABEL_SELECTOR = "[data-composer-label]";
+// Labels truncate, so they collapse to icons only when each cannot keep this much.
+const COMPOSER_CONTEXT_LABEL_MIN_WIDTH_PX = 96;
 
 /**
  * Reading one element's scrollWidth drops the tail when the label is hidden or
@@ -195,7 +206,9 @@ function useLabelsOverflow(): readonly [
       needed += stripGap * Math.max(0, groups - 1);
       const range = document.createRange();
       for (const label of current.querySelectorAll<HTMLElement>("[data-composer-label]")) {
-        needed += Math.max(0, labelTextWidth(label, range) - label.getBoundingClientRect().width);
+        needed +=
+          Math.min(labelTextWidth(label, range), COMPOSER_CONTEXT_LABEL_MIN_WIDTH_PX) -
+          label.getBoundingClientRect().width;
       }
       const nextOverflows = resolveContextStripLabelsCompact({
         compact,

@@ -7124,93 +7124,6 @@
   "7785c646ab28ec28": "No se pudieron comprobar las actualizaciones de proveedores",
   "764dfb165791b02e": "Actualizando…",
   "d3ce1a00115898a6": "Actualizar todo",
-  "57615e0335936983": [
-    "No se pudo preparar el hilo de la ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "solicitud de cambios",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    "."
-  ],
-  "f0402872f0348cc9": [
-    "Pega una URL de ",
-    ["singular"],
-    " o un comando de checkout, o escribe 123 / #123."
-  ],
-  "10529aee34e7efa0": ["Usa una URL de ", ["singular"], ", un comando de checkout, 123 o #123."],
-  "22ab13452c9af08b": [
-    "Resuelve una ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "solicitud de cambios",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    " de ",
-    ["provider"],
-    " y crea el hilo borrador en el repositorio principal o en un worktree dedicado."
-  ],
-  "ecbacbb523d589e4": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "solicitud de cambios",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ]
-  ],
-  "287e7058664a2a5b": [
-    "URL de ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "solicitud de cambios",
-        "mr": "MR",
-        "other": "PR"
-      }
-    ],
-    ", comando de checkout o #42"
-  ],
-  "67bc582c6ade2a55": [
-    [
-      "state",
-      "select",
-      {
-        "closed": "cerrada",
-        "merged": "fusionada",
-        "open": "abierta",
-        "other": [["state"]]
-      }
-    ]
-  ],
-  "bc305367f8565619": [
-    "Resolviendo ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "solicitud de cambios",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    "..."
-  ],
-  "599453e38fabc528": "Preparando local...",
-  "409d4e3b30b7277b": "Local",
-  "114edde9e2c5b90c": "Preparando el worktree...",
-  "c9f1f42e42062d68": "Worktree",
   "95edd468c7119d8f": "No se pudo volver a abrir la vista",
   "158a785cabe10dda": "Panel de trabajo",
   "016bdd6350dcce3e": "Las vistas previas del navegador solo están disponibles en la app de escritorio de Supaterm.",
@@ -11465,7 +11378,6 @@
   "ba23dd67ab86b83e": ["Se eliminó la acción \"", ["name"], "\""],
   "a2a2f8a1295648e2": "Desconocida",
   "5fb57d41f6b19fc6": "No se pudo eliminar la acción",
-  "05b14f6bb2f60a86": "No hay ningún proyecto activo disponible para esta pull request.",
   "cdb30c93e57d9abc": "El borrador cambió mientras se preparaba este mensaje. Revísalo y vuelve a guardarlo.",
   "dd96264098d16c6e": "No se pudo guardar el mensaje en cola editado.",
   "f26f56b87cc55f5d": "El mensaje ya no está en cola",
