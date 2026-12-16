@@ -144,7 +144,7 @@ const navBolt = boltGlyphSvg("#FFD700", 0);
     <script>
       import { dockIntoNav } from "../lib/navDock";
 
-      const nav = document.querySelector(".nav");
+      const nav = document.querySelector<HTMLElement>(".nav");
       const onScroll = () => {
         if (!nav) return;
         if (window.scrollY > 12) nav.classList.add("is-scrolled");
@@ -154,7 +154,7 @@ const navBolt = boltGlyphSvg("#FFD700", 0);
       onScroll();
 
       const heroBolt = document.querySelector<HTMLElement>(".floating-b[data-dock]");
-      if (nav instanceof HTMLElement && heroBolt) dockIntoNav(nav, heroBolt);
+      if (nav && heroBolt) dockIntoNav(nav, heroBolt);
       else nav?.classList.add("has-bolt");
     </script>
   </body>

@@ -27,15 +27,6 @@ export function dockIntoNav(nav: HTMLElement, mark: HTMLElement) {
   let room = 0;
   let docked: boolean | null = null;
 
-  const measure = () => {
-    const from = mark.getBoundingClientRect();
-    const to = slot.getBoundingClientRect();
-    dx = to.left + to.width / 2 - (from.left + from.width / 2);
-    shrink = to.height / (from.height * BOLT_HEIGHT);
-    distance = Math.max(1, from.top + scrollY + from.height / 2 - (to.top + to.height / 2));
-    room = to.width + parseFloat(getComputedStyle(slot).marginRight);
-  };
-
   const update = () => {
     const p = clamp01(scrollY / distance);
     if (!reduce) {
@@ -49,8 +40,17 @@ export function dockIntoNav(nav: HTMLElement, mark: HTMLElement) {
     nav.classList.toggle("has-bolt", landed);
     mark.style.visibility = landed ? "hidden" : "";
     if (landed && docked === false && !reduce) nav.classList.add("is-struck");
-    if (!landed) nav.classList.remove("is-struck");
     docked = landed;
+  };
+
+  const remeasure = () => {
+    const from = mark.getBoundingClientRect();
+    const to = slot.getBoundingClientRect();
+    dx = to.left + to.width / 2 - (from.left + from.width / 2);
+    shrink = to.height / (from.height * BOLT_HEIGHT);
+    distance = Math.max(1, from.top + scrollY + from.height / 2 - (to.top + to.height / 2));
+    room = to.width + parseFloat(getComputedStyle(slot).marginRight);
+    update();
   };
 
   let frame: number | undefined;
@@ -59,10 +59,6 @@ export function dockIntoNav(nav: HTMLElement, mark: HTMLElement) {
       frame = undefined;
       update();
     });
-  };
-  const remeasure = () => {
-    measure();
-    update();
   };
   slot.addEventListener("animationend", () => nav.classList.remove("is-struck"));
   addEventListener("scroll", schedule, { passive: true });
