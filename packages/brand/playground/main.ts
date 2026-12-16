@@ -162,13 +162,7 @@ async function loadChannel(channel: Channel): Promise<ChannelArt> {
   const inTile = (image: HTMLImageElement) =>
     placeInTile(bitmapOf(image, body), body, DOCK_SIZE, scale);
   const dock = makeLaunchIconFrames(
-    {
-      housing: inTile(housing),
-      backlight: inTile(backlight),
-      key: inTile(key),
-      legend: inTile(legend),
-      edge: inTile(edge),
-    },
+    { legend: inTile(legend), edge: inTile(edge) },
     DOCK_SIZE,
     bitmapOf(macIcon, DOCK_SIZE),
   );

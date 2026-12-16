@@ -177,6 +177,15 @@ const AT_REST: Motion = { name: "still", t: 0, amplitude: 0 };
 // `current` reads the stroke position off a 5-unit grid, so its pulse steps as it was designed to.
 const onStrokeGrid = (value: number) => Math.round(Math.min(1000, Math.max(0, value)) / 5) * 5;
 
+/** How far down B's stroke, 0 to 1, the point (x, y) of the 1000-unit frame lies. */
+export function strokePosition(x: number, y: number, shape: BoltShape = BOLT_SHAPE) {
+  const k = shape.height / BOLT_GRID.height;
+  const angle = (shape.rotation * Math.PI) / 180;
+  const upright =
+    -(onStrokeGrid(x) - 500) * Math.sin(angle) + (onStrokeGrid(y) - 500) * Math.cos(angle);
+  return clamp01((BOLT_GRID.centerY + upright / k - 165) / 670);
+}
+
 /** B's pixels for `motion`, or at rest. */
 export function drawBolt(shape: BoltShape = BOLT_SHAPE, motion: Motion = AT_REST): Square[] {
   const active = motion.name === "still" ? AT_REST : motion;
@@ -194,14 +203,13 @@ export function drawBolt(shape: BoltShape = BOLT_SHAPE, motion: Motion = AT_REST
     const x0 = (frameX - BOLT_GRID.centerX) * kx - y0 * shape.lean;
     const x = 500 + x0 * cos - y0 * sin;
     const y = 500 + x0 * sin + y0 * cos;
-    const upright = -(onStrokeGrid(x) - 500) * sin + (onStrokeGrid(y) - 500) * cos;
     return {
       x,
       y,
       i,
       j,
       along: clamp01((y - 500) / shape.height + 0.5),
-      stroke: clamp01((BOLT_GRID.centerY + upright / k - 165) / 670),
+      stroke: strokePosition(x, y, shape),
       step: BOLT_GRID.pitch * k,
     };
   };

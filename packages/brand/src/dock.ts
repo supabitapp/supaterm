@@ -1,10 +1,10 @@
-import { BOLT_GRID } from "./bolt.ts";
+import { BOLT_GRID, strokePosition } from "./bolt.ts";
 import { ICON_BOLT, KEYCAP_VIEW, type IconLayer } from "./icon.ts";
-import { bandLight, bandPosition } from "./motions.ts";
+import { currentLight } from "./motions.ts";
 
-/** One loop of the scan: the band crosses B, then B rests before the next pass. */
-export const SCAN_SECONDS = 1.5;
-// How far the band turns B's pixels toward white, and how much it brightens their glow.
+/** One loop of the current: its pulse runs down B's stroke and comes round to the top again. */
+export const CURRENT_SECONDS = 2;
+// How far the pulse turns B's pixels toward white, and how much it brightens their glow.
 const PULSE = 0.8;
 const HALO = 0.6;
 // macOS draws an icon's canvas as an 824px body centred in its 1024px tile.
@@ -56,34 +56,28 @@ export function placeInTile(
   return tile;
 }
 
-export type LaunchIconLayers = Readonly<Record<IconLayer, Uint8Array>>;
+/** The icon's layers the launch frames are drawn from: B, and the edge drawn over it. */
+export const LAUNCH_ICON_LAYERS = ["legend", "edge"] as const satisfies ReadonlyArray<IconLayer>;
+export type LaunchIconLayers = Readonly<Record<(typeof LAUNCH_ICON_LAYERS)[number], Uint8Array>>;
 
 export interface LaunchIconFrames {
   /**
-   * The tile `t` seconds into the scan, `glow` of the way back to the icon at rest. The buffer is
-   * reused by the next call.
+   * The tile `t` seconds into the current, `glow` of the way back to the icon at rest. The buffer
+   * is reused by the next call.
    */
   readonly render: (t: number, glow: number) => Uint8Array;
 }
 
-/** How strongly the backlight swells behind B, `t` of the way through the scan's loop. */
-const backlightLift = (t: number) => 0.25 + 0.25 * Math.max(0, 1 - Math.abs(t - 0.6) / 0.3);
-
 /**
- * Frames of the scan: the icon as macOS draws it plus only what the scan changes (the layers
- * stacked now minus the same stack at rest), since macOS lights the layers itself. Every bitmap is
- * a `size` square of premultiplied BGRA, the layers placed in the tile as macOS places the icon.
+ * Frames of the current: the icon as macOS draws it plus only what the pulse changes, since macOS
+ * lights the layers itself. Every bitmap is a `size` square of premultiplied BGRA, the layers
+ * placed in the tile as macOS places the icon.
  */
 export function makeLaunchIconFrames(
-  layers: LaunchIconLayers,
+  { legend, edge }: LaunchIconLayers,
   size: number,
   icon: Uint8Array,
 ): LaunchIconFrames {
-  const { housing, backlight, key, legend, edge } = layers;
-  const over = (layer: Uint8Array, o: number, under: number, ch: number) =>
-    (layer[o + ch] ?? 0) + under * (1 - (layer[o + 3] ?? 0) / 255);
-
-  // Only pixels the scan can touch change: the backlight and B.
   const top = (size * (1 - BODY)) / 2;
   const bodySize = size * BODY;
   const toFrame = (pixel: number, centre: number, viewStart: number) =>
@@ -91,26 +85,25 @@ export function makeLaunchIconFrames(
     ((viewStart + ((pixel + 0.5 - top) / bodySize) * KEYCAP_VIEW.size - centre) *
       BOLT_GRID.height) /
       ICON_BOLT.height;
+
+  // Only B's pixels change: each by how far the pulse runs it toward white under the edge.
   const pixels: number[] = [];
-  const positions: number[] = [];
-  const rest: number[] = [];
+  const strokes: number[] = [];
+  const gains: number[] = [];
   for (let o = 0; o < icon.length; o += 4) {
-    if (!backlight[o + 3] && !legend[o + 3]) continue;
+    const alpha = legend[o + 3] ?? 0;
+    if (!alpha) continue;
     pixels.push(o);
-    const x = (o / 4) % size;
-    const y = Math.floor(o / 4 / size);
-    positions.push(
-      bandPosition(
-        toFrame(x, ICON_BOLT.centerX, KEYCAP_VIEW.x),
-        toFrame(y, ICON_BOLT.centerY, KEYCAP_VIEW.y),
+    strokes.push(
+      strokePosition(
+        toFrame((o / 4) % size, ICON_BOLT.centerX, KEYCAP_VIEW.x),
+        toFrame(Math.floor(o / 4 / size), ICON_BOLT.centerY, KEYCAP_VIEW.y),
       ),
     );
+    const shown = 1 - (edge[o + 3] ?? 0) / 255;
     for (let ch = 0; ch < 3; ch++) {
-      let value = housing[o + ch] ?? 0;
-      value = over(backlight, o, value, ch);
-      value = over(key, o, value, ch);
-      value = over(legend, o, value, ch);
-      rest.push(over(edge, o, value, ch));
+      const ink = legend[o + ch] ?? 0;
+      gains.push((PULSE * (alpha - ink) + HALO * ink) * shown);
     }
   }
 
@@ -118,26 +111,16 @@ export function makeLaunchIconFrames(
   return {
     render: (t, glow) => {
       output.set(icon);
-      const change = 1 - glow;
-      if (change <= 0) return output;
-      const loop = (t / SCAN_SECONDS) % 1;
-      const lift = backlightLift(loop);
+      if (glow >= 1) return output;
+      const loop = (t / CURRENT_SECONDS) % 1;
       for (let k = 0; k < pixels.length; k++) {
+        const light = (1 - glow) * currentLight(strokes[k] ?? 0, loop);
+        if (light <= 0) continue;
         const o = pixels[k] ?? 0;
-        const light = bandLight(positions[k] ?? 0, loop);
         const alpha = icon[o + 3] ?? 0;
-        const legendAlpha = legend[o + 3] ?? 0;
         for (let ch = 0; ch < 3; ch++) {
-          let x = housing[o + ch] ?? 0;
-          x = over(backlight, o, x, ch);
-          x = Math.min(255, x + lift * (backlight[o + ch] ?? 0));
-          x = over(key, o, x, ch);
-          const ink = legend[o + ch] ?? 0;
-          x = ink + light * PULSE * (legendAlpha - ink) + x * (1 - legendAlpha / 255);
-          x = Math.min(255, x + light * HALO * ink);
-          x = over(edge, o, x, ch);
-          const value = (icon[o + ch] ?? 0) + change * (x - (rest[k * 3 + ch] ?? 0));
-          output[o + ch] = Math.round(Math.min(alpha, Math.max(0, value)));
+          const value = (icon[o + ch] ?? 0) + light * (gains[k * 3 + ch] ?? 0);
+          output[o + ch] = Math.round(Math.min(alpha, value));
         }
       }
       return output;

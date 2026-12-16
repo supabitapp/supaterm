@@ -1,12 +1,11 @@
 import {
   bodySizeFor,
+  CURRENT_SECONDS,
   makeLaunchIconFrames,
   placeInTile,
-  SCAN_SECONDS,
   tileScale,
   type LaunchIconFrames,
 } from "@supaterm/brand/dock";
-import { ICON_LAYERS, type IconLayer } from "@supaterm/brand/icon";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
@@ -36,18 +35,18 @@ const asBuffer = (bytes: Uint8Array) =>
   Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 
 const FRAME_MILLIS = 66;
-// Into the scan from the icon the Dock bounced with, and back to it once the window shows.
+// Into the current from the icon the Dock bounced with, and back to it once the window shows.
 const INTO_SECONDS = 0.25;
 const FADE_SECONDS = 0.6;
-// A quick launch still shows the scan cross B twice.
-const MIN_SCANNING_SECONDS = 2 * SCAN_SECONDS;
+// A quick launch still shows the pulse run down B and come round again.
+const MIN_ANIMATING_SECONDS = 1.5 * CURRENT_SECONDS;
 // A launch that never shows a window stops animating rather than repaint the Dock for good.
-const MAX_SCANNING_SECONDS = 60;
+const MAX_ANIMATING_SECONDS = 60;
 
 export class DesktopLaunchIcon extends Context.Service<
   DesktopLaunchIcon,
   {
-    /** Scan B in the Dock, from the end of the launch bounce until `settle`. */
+    /** Run the current down B in the Dock, from the end of the launch bounce until `settle`. */
     readonly start: Effect.Effect<void, never, Scope.Scope>;
     /** Bring B back to the icon at rest and hand the Dock the bundle's icon. */
     readonly settle: Effect.Effect<void>;
@@ -104,18 +103,18 @@ export const make = Effect.gen(function* () {
       return electronApp.setDockIcon(image).pipe(Effect.andThen(Effect.sleep(FRAME_MILLIS)));
     };
 
-    const scanning = (seconds: number) =>
+    const animating = (seconds: number) =>
       Deferred.isDone(settleRequested).pipe(
         Effect.map(
           (settled) =>
-            seconds < MAX_SCANNING_SECONDS && (!settled || seconds < MIN_SCANNING_SECONDS),
+            seconds < MAX_ANIMATING_SECONDS && (!settled || seconds < MIN_ANIMATING_SECONDS),
         ),
       );
 
     // Ease out of the icon at rest the Dock bounced with...
     let t = 0;
     let glow = 1;
-    while (yield* scanning(t)) {
+    while (yield* animating(t)) {
       glow = 1 - ease(t / INTO_SECONDS);
       yield* show(t, glow);
       t = yield* elapsed;
@@ -134,10 +133,9 @@ export const make = Effect.gen(function* () {
     if (!(yield* animates)) return;
     const paths = yield* assets.launchIconLayers;
     if (Option.isNone(paths)) return;
-    const images = Object.fromEntries(
-      ICON_LAYERS.map((layer) => [layer, Electron.nativeImage.createFromPath(paths.value[layer])]),
-    ) as Record<IconLayer, Electron.NativeImage>;
-    if (Object.values(images).some((image) => image.isEmpty())) return;
+    const legend = Electron.nativeImage.createFromPath(paths.value.legend);
+    const edge = Electron.nativeImage.createFromPath(paths.value.edge);
+    if (legend.isEmpty() || edge.isEmpty()) return;
     const icon = yield* Effect.tryPromise({
       try: loadMacApplicationIcon,
       catch: (cause) => new DockIconLoadError({ cause }),
@@ -161,17 +159,7 @@ export const make = Effect.gen(function* () {
       return {
         size,
         scaleFactor,
-        frames: makeLaunchIconFrames(
-          {
-            housing: inTile(images.housing),
-            backlight: inTile(images.backlight),
-            key: inTile(images.key),
-            legend: inTile(images.legend),
-            edge: inTile(images.edge),
-          },
-          size,
-          bitmap,
-        ),
+        frames: makeLaunchIconFrames({ legend: inTile(legend), edge: inTile(edge) }, size, bitmap),
       };
     });
     yield* animate(renditions).pipe(Effect.ensuring(electronApp.setDockIcon(null)));

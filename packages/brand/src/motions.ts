@@ -121,17 +121,15 @@ export interface CellMove {
 }
 
 const REST: CellMove = { dx: 0, presence: 1, glow: 0, scale: 1 };
+const band = (cell: Cell) => (cell.x * 0.75 + cell.y * 0.25) / 1300;
 
-/** How far across the band of `scan` and `lens` the point (x, y) of the 1000-unit frame lies. */
-export const bandPosition = (x: number, y: number) => (x * 0.75 + y * 0.25) / 1300;
-
-/** How brightly the band lights a point at `position`, `t` of the way through its loop. */
-export const bandLight = (position: number, t: number) => bump(position - t + 0.1, 0.17);
+/** How brightly `current`'s pulse lights a point `stroke` of the way down B, `t` into its loop. */
+export const currentLight = (stroke: number, t: number) => bump(stroke - t, 0.2);
 
 const MOVES: Record<MotionName, (cell: Cell, t: number, a: number) => CellMove> = {
   still: () => REST,
-  current: (cell, t, a) => ({ ...REST, glow: bump(cell.stroke - t, 0.2) * a }),
-  scan: (cell, t, a) => ({ ...REST, glow: bandLight(bandPosition(cell.x, cell.y), t) * a }),
+  current: (cell, t, a) => ({ ...REST, glow: currentLight(cell.stroke, t) * a }),
+  scan: (cell, t, a) => ({ ...REST, glow: bump(band(cell) - t + 0.1, 0.17) * a }),
   errshake: (cell, t, a) => {
     const e = t / 0.32 - cell.along * 0.012;
     if (e <= 0 || e >= 1) return REST;
@@ -189,7 +187,7 @@ const MOVES: Record<MotionName, (cell: Cell, t: number, a: number) => CellMove> 
     };
   },
   lens: (cell, t, a) => {
-    const b = bandLight(bandPosition(cell.x, cell.y), t);
+    const b = bump(band(cell) - t + 0.1, 0.17);
     return {
       dx: b * a > bayer(cell.i, cell.j) * 0.5 + 0.2 ? -cell.step : 0,
       presence: 1,

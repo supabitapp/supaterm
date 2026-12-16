@@ -1,7 +1,7 @@
 import * as NodePath from "@effect/platform-node/NodePath";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
-import { ICON_LAYERS } from "@supaterm/brand/icon";
+import { LAUNCH_ICON_LAYERS } from "@supaterm/brand/dock";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -74,7 +74,7 @@ const run = (input: {
           Layer.mock(DesktopAssets.DesktopAssets)({
             launchIconLayers: Effect.succeedSome(
               Object.fromEntries(
-                ICON_LAYERS.map((layer) => [layer, `/resources/launch-icon/${layer}.png`]),
+                LAUNCH_ICON_LAYERS.map((layer) => [layer, `/resources/launch-icon/${layer}.png`]),
               ) as DesktopAssets.LaunchIconLayerPaths,
             ),
           }),
@@ -95,15 +95,15 @@ const run = (input: {
     yield* launchIcon.settle;
     const atWindow = dockIcons.length;
     yield* TestClock.adjust(Duration.seconds(1));
-    const stillScanning = dockIcons.length > atWindow && dockIcons.at(-1) !== null;
+    const stillAnimating = dockIcons.length > atWindow && dockIcons.at(-1) !== null;
     yield* TestClock.adjust(Duration.seconds(3));
     const settled = dockIcons.length;
     yield* TestClock.adjust(Duration.seconds(2));
-    return { atWindow, stillScanning, settled, dockIcons };
+    return { atWindow, stillAnimating, settled, dockIcons };
   }).pipe(Effect.scoped);
 
 describe("DesktopLaunchIcon", () => {
-  it.effect("scans until settled, then hands the Dock back the bundle's icon", () =>
+  it.effect("animates until settled, then hands the Dock back the bundle's icon", () =>
     Effect.gen(function* () {
       const { atWindow, settled, dockIcons } = yield* run({ windowShowsAfterSeconds: 3 });
 
@@ -114,11 +114,11 @@ describe("DesktopLaunchIcon", () => {
     }),
   );
 
-  it.effect("keeps scanning through a quick launch so the scan still crosses B twice", () =>
+  it.effect("keeps animating through a quick launch so the pulse still comes round again", () =>
     Effect.gen(function* () {
-      const { stillScanning, dockIcons } = yield* run({ windowShowsAfterSeconds: 0.5 });
+      const { stillAnimating, dockIcons } = yield* run({ windowShowsAfterSeconds: 0.5 });
 
-      assert.isTrue(stillScanning);
+      assert.isTrue(stillAnimating);
       assert.isNull(dockIcons.at(-1));
     }),
   );
