@@ -127,7 +127,7 @@ struct BoltMark: View {
 
   private func frameIndex(_ elapsed: TimeInterval, _ animation: BoltArt.Animation) -> Int {
     let phase = (elapsed / animation.seconds).truncatingRemainder(dividingBy: 1)
-    return min(animation.frames.count - 1, Int(phase * Double(animation.frames.count)))
+    return Int(phase * Double(animation.frames.count))
   }
 
   private func floatOffset(_ elapsed: TimeInterval) -> CGFloat {
@@ -142,9 +142,9 @@ struct BoltMark: View {
     size: CGSize
   ) {
     var steps = Array(repeating: Path(), count: animation.colours.count)
-    for start in stride(from: 0, to: squares.count - 3, by: 4) {
+    for start in stride(from: 0, to: squares.count, by: 4) {
       let rect = CGRect(x: squares[start], y: squares[start + 1], width: squares[start + 2], height: squares[start + 2])
-      steps[min(Int(squares[start + 3]), steps.count - 1)].addRect(rect)
+      steps[Int(squares[start + 3])].addRect(rect)
     }
     context.scaleBy(x: scale, y: scale)
     for (step, path) in steps.enumerated() where !path.isEmpty {
@@ -176,7 +176,7 @@ struct BoltMark: View {
           context.scaleBy(x: scale, y: scale)
           context.translateBy(x: -500, y: -500)
           var path = Path()
-          for start in stride(from: 0, to: art.rest.count - 3, by: 4) {
+          for start in stride(from: 0, to: art.rest.count, by: 4) {
             path.addRect(
               CGRect(x: art.rest[start], y: art.rest[start + 1], width: art.rest[start + 2], height: art.rest[start + 2])
                 .insetBy(dx: -0.7, dy: -0.7)

@@ -155,12 +155,7 @@ final class ArchiveDownload: NSObject, URLSessionDataDelegate {
       connection.span.cursor = 0
       return true
     }
-    guard
-      response.statusCode == 206,
-      let contentRange = response.value(forHTTPHeaderField: "Content-Range"),
-      contentRange.hasPrefix("bytes \(connection.span.cursor)-"),
-      contentRange.hasSuffix("/\(size)")
-    else { return false }
+    guard response.statusCode == 206 else { return false }
     if !rangesSupported {
       rangesSupported = true
       resize()
@@ -206,7 +201,7 @@ final class ArchiveDownload: NSObject, URLSessionDataDelegate {
     connection.span.cursor += Int64(count)
     received += Int64(count)
     failuresSinceProgress = 0
-    if received - lastReported >= Self.reportingInterval || received == size {
+    if received - lastReported >= Self.reportingInterval {
       lastReported = received
       onProgress(received)
     }
@@ -257,12 +252,7 @@ final class ArchiveDownload: NSObject, URLSessionDataDelegate {
       connection.session.invalidateAndCancel()
     }
     connections.removeAll()
-    do {
-      try file.close()
-    } catch {
-      continuation.resume(throwing: error)
-      return
-    }
+    try? file.close()
     if let error {
       continuation.resume(throwing: error)
     } else {

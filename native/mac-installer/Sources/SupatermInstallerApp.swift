@@ -297,7 +297,7 @@ struct DownloadBar: View {
         .overlay(alignment: .leading) {
           Capsule()
             .fill(activeState == .inactive ? Color(nsColor: .tertiaryLabelColor) : Color.accentColor)
-            .frame(width: geometry.size.width * min(max(fraction, 0), 1))
+            .frame(width: geometry.size.width * fraction)
         }
     }
     .frame(height: 8)
