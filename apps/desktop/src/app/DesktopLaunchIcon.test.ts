@@ -72,11 +72,12 @@ const run = (input: {
             ),
           ),
           Layer.mock(DesktopAssets.DesktopAssets)({
-            launchIconLayers: Effect.succeedSome(
-              Object.fromEntries(
+            launchIconLayers: Effect.succeedSome({
+              channel: "prod",
+              layers: Object.fromEntries(
                 LAUNCH_ICON_LAYERS.map((layer) => [layer, `/resources/launch-icon/${layer}.png`]),
-              ) as DesktopAssets.LaunchIconLayerPaths,
-            ),
+              ) as DesktopAssets.LaunchIconAssets["layers"],
+            }),
           }),
           Layer.mock(ElectronApp.ElectronApp)({
             setDockIcon: (image) => Effect.sync(() => void dockIcons.push(image)),
@@ -114,7 +115,7 @@ describe("DesktopLaunchIcon", () => {
     }),
   );
 
-  it.effect("keeps animating through a quick launch so the pulse still comes round again", () =>
+  it.effect("keeps animating through a quick launch so B still strikes twice", () =>
     Effect.gen(function* () {
       const { stillAnimating, dockIcons } = yield* run({ windowShowsAfterSeconds: 0.5 });
 

@@ -10,79 +10,61 @@ import {
 
 const SIZE = 256;
 // The icon's body in a 256px tile: 206px from 25px in, as macOS places it.
-const TOP = 25;
 const BODY = 206;
 // Premultiplied BGRA, as macOS bitmaps are.
 const CLEAR = [0, 0, 0, 0] as const;
 const KEY = [30, 28, 26, 255] as const;
-const LEGEND = [20, 180, 210, 255] as const;
 
 const fill = (colour: readonly number[]) => {
   const bitmap = Buffer.alloc(SIZE * SIZE * 4);
   for (let i = 0; i < SIZE * SIZE; i++) bitmap.set(colour, i * 4);
   return bitmap;
 };
-// A column of B down the middle of the body, from `from` to `to` of its height.
-const legendColumn = (from: number, to: number) => {
-  const bitmap = fill(CLEAR);
-  for (let y = TOP + Math.round(from * BODY); y < TOP + Math.round(to * BODY); y++) {
-    for (let x = 120; x < 136; x++) bitmap.set(LEGEND, (y * SIZE + x) * 4);
+const keycap = (): LaunchIconLayers => ({
+  housing: fill(KEY),
+  backlight: fill(CLEAR),
+  key: fill(KEY),
+  edge: fill(CLEAR),
+});
+
+// How much a frame brightens the icon over tile rows `from` to `to`.
+const brightening = (frame: Uint8Array, icon: Uint8Array, from: number, to: number) => {
+  let sum = 0;
+  for (let o = from * SIZE * 4; o < to * SIZE * 4; o++) {
+    if (o % 4 !== 3) sum += Math.max(0, (frame[o] ?? 0) - (icon[o] ?? 0));
   }
-  return bitmap;
+  return sum;
 };
-
-const keycap = (): LaunchIconLayers => ({ legend: legendColumn(0.1, 0.9), edge: fill(CLEAR) });
-
-// The icon as macOS renders it: here, B on the key, a little lighter than the layers.
-const iconOf = ({ legend }: LaunchIconLayers) => {
-  const icon = fill(KEY);
-  for (let o = 0; o < icon.length; o += 4) {
-    if (legend[o + 3]) icon.set(LEGEND, o);
-    for (let ch = 0; ch < 3; ch++) icon[o + ch] = Math.min(255, (icon[o + ch] ?? 0) + 6);
-  }
-  return icon;
-};
-
-const blueAt = (bitmap: Uint8Array, x: number, at: number) =>
-  bitmap[((TOP + Math.round(at * BODY)) * SIZE + x) * 4] ?? 0;
-// The pulse lights B's column 0.3 of the way down the body at 0.3 s, and halfway down at 1.2 s.
-const HIGH = 0.3;
-const LOW = 0.5;
-const AT_HIGH = 0.3;
-const AT_LOW = 1.2;
+// B spans rows 65 to 179 of the tile. 0.38 s into the 1.9 s loop, the strike's front is halfway
+// down it, about row 122.
+const STRIKING = 0.38;
 
 describe("makeLaunchIconFrames", () => {
   it("is the icon exactly once the glow is back, so the Dock's handoff does not jump", () => {
-    const layers = keycap();
-    const icon = iconOf(layers);
-    const frames = makeLaunchIconFrames(layers, SIZE, icon);
+    const icon = fill(KEY);
+    const frames = makeLaunchIconFrames(keycap(), SIZE, icon, "prod");
 
-    frames.render(AT_HIGH, 0);
+    frames.render(STRIKING, 0);
 
-    assert.equal(Buffer.compare(frames.render(AT_HIGH, 1), icon), 0);
+    assert.equal(Buffer.compare(frames.render(STRIKING, 1), icon), 0);
   });
 
-  it("runs the pulse down B, turning it toward white where it is", () => {
-    const layers = keycap();
-    const icon = iconOf(layers);
-    const frames = makeLaunchIconFrames(layers, SIZE, icon);
-    const early = Buffer.from(frames.render(AT_HIGH, 0));
-    const late = frames.render(AT_LOW, 0);
+  it("runs the strike down B: hot at its front, far brighter than B's lower half", () => {
+    const icon = fill(KEY);
+    const frame = makeLaunchIconFrames(keycap(), SIZE, icon, "prod").render(STRIKING, 0);
+    // Per row: the whole glow swells with the strike, so the lower half brightens a little too.
+    const front = brightening(frame, icon, 112, 126) / 14;
+    const below = brightening(frame, icon, 150, 180) / 30;
 
-    assert.isAbove(blueAt(early, 128, HIGH), blueAt(icon, 128, HIGH) + 150);
-    assert.equal(blueAt(early, 128, LOW), blueAt(icon, 128, LOW));
-    assert.isAbove(blueAt(late, 128, LOW), blueAt(icon, 128, LOW) + 150);
-    assert.equal(blueAt(late, 128, HIGH), blueAt(icon, 128, HIGH));
+    assert.isAbove(front, 5 * below);
+    assert.isAbove(front, 5_000);
   });
 
-  it("leaves everything but B alone, and B where the edge covers it", () => {
-    const layers = keycap();
-    const icon = iconOf(layers);
-    const frame = makeLaunchIconFrames(layers, SIZE, icon).render(AT_HIGH, 0);
-    const covered = makeLaunchIconFrames({ ...layers, edge: fill(KEY) }, SIZE, icon);
+  it("leaves B to the edge where the edge covers it", () => {
+    const icon = fill(KEY);
+    const frames = makeLaunchIconFrames({ ...keycap(), edge: fill(KEY) }, SIZE, icon, "prod");
 
-    assert.equal(blueAt(frame, 40, HIGH), blueAt(icon, 40, HIGH));
-    assert.equal(Buffer.compare(covered.render(AT_HIGH, 0), icon), 0);
+    assert.equal(Buffer.compare(frames.render(STRIKING, 0), icon), 0);
   });
 });
 

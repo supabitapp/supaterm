@@ -110,7 +110,7 @@ const loadSvg = async (svg: string) => {
   }
 };
 
-/** Premultiplied RGBA of `image` drawn `size` square, as the Dock's frames take their layers. */
+/** Premultiplied BGRA of `image` drawn `size` square, as macOS hands the Dock's frames their layers. */
 function bitmapOf(image: CanvasImageSource, size: number) {
   const canvas = new OffscreenCanvas(size, size);
   const context = canvas.getContext("2d");
@@ -119,18 +119,22 @@ function bitmapOf(image: CanvasImageSource, size: number) {
   const pixels = context.getImageData(0, 0, size, size).data;
   for (let o = 0; o < pixels.length; o += 4) {
     const alpha = (pixels[o + 3] ?? 0) / 255;
-    for (let ch = 0; ch < 3; ch++) pixels[o + ch] = Math.round((pixels[o + ch] ?? 0) * alpha);
+    const red = pixels[o] ?? 0;
+    pixels[o] = Math.round((pixels[o + 2] ?? 0) * alpha);
+    pixels[o + 1] = Math.round((pixels[o + 1] ?? 0) * alpha);
+    pixels[o + 2] = Math.round(red * alpha);
   }
   return new Uint8Array(pixels.buffer);
 }
 
+/** `bitmap`, premultiplied BGRA, as straight RGBA for a canvas. */
 function unpremultiplied(bitmap: Uint8Array, size: number) {
   const image = new ImageData(size, size);
   for (let o = 0; o < bitmap.length; o += 4) {
     const alpha = bitmap[o + 3] ?? 0;
     for (let ch = 0; ch < 3; ch++) {
       image.data[o + ch] = alpha
-        ? Math.min(255, Math.round(((bitmap[o + ch] ?? 0) * 255) / alpha))
+        ? Math.min(255, Math.round(((bitmap[o + 2 - ch] ?? 0) * 255) / alpha))
         : 0;
     }
     image.data[o + 3] = alpha;
@@ -162,9 +166,15 @@ async function loadChannel(channel: Channel): Promise<ChannelArt> {
   const inTile = (image: HTMLImageElement) =>
     placeInTile(bitmapOf(image, body), body, DOCK_SIZE, scale);
   const dock = makeLaunchIconFrames(
-    { legend: inTile(legend), edge: inTile(edge) },
+    {
+      housing: inTile(housing),
+      backlight: inTile(backlight),
+      key: inTile(key),
+      edge: inTile(edge),
+    },
     DOCK_SIZE,
     bitmapOf(macIcon, DOCK_SIZE),
+    channel,
   );
   return { images: { housing, backlight, key, legend, edge }, dock };
 }

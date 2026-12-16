@@ -1,3 +1,4 @@
+import type { Channel } from "@supaterm/brand/channels";
 import { LAUNCH_ICON_LAYERS, type LaunchIconLayers } from "@supaterm/brand/dock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -6,6 +7,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
+import { isNightlyDesktopVersion } from "../updates/updateChannels.ts";
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";
 
 export interface DesktopIconPaths {
@@ -14,8 +16,11 @@ export interface DesktopIconPaths {
   readonly png: Option.Option<string>;
 }
 
-/** Where the Icon Composer project's layers are, which the Dock's launch animation draws from. */
-export type LaunchIconLayerPaths = Readonly<Record<keyof LaunchIconLayers, string>>;
+/** The channel whose icon this app shows, and where the layers its Dock animation draws from are. */
+export interface LaunchIconAssets {
+  readonly channel: Channel;
+  readonly layers: Readonly<Record<keyof LaunchIconLayers, string>>;
+}
 
 export class DesktopAssetProbeError extends Schema.TaggedError<DesktopAssetProbeError>()(
   "DesktopAssetProbeError",
@@ -35,7 +40,7 @@ export class DesktopAssets extends Context.Service<
   {
     readonly iconPaths: Effect.Effect<DesktopIconPaths>;
     readonly launchIconLayers: Effect.Effect<
-      Option.Option<LaunchIconLayerPaths>,
+      Option.Option<LaunchIconAssets>,
       DesktopAssetProbeError
     >;
     readonly resolveResourcePath: (
@@ -133,11 +138,15 @@ const resolveIconPath = Effect.fn("desktop.assets.resolveIconPath")(function* (
   return yield* resolveAssetPath(resolveSourceTreeIconPath(environment, ext), `icon.${ext}`);
 });
 
-// From the source tree, the brand's own Icon Composer project; packaged, the copy of its layers
+// From the source tree, the channel's own Icon Composer project; packaged, the copy of its layers
 // the build stages under `launch-icon`.
 const resolveLaunchIconLayers = Effect.fn("desktop.assets.resolveLaunchIconLayers")(function* () {
   const environment = yield* DesktopEnvironment.DesktopEnvironment;
-  const brand = environment.isDevelopment ? "dev" : "prod";
+  const channel: Channel = environment.isDevelopment
+    ? "dev"
+    : isNightlyDesktopVersion(environment.appVersion)
+      ? "nightly"
+      : "prod";
   const paths = yield* Effect.forEach(LAUNCH_ICON_LAYERS, (layer) =>
     resolveAssetPath(
       environment.isPackaged
@@ -145,7 +154,7 @@ const resolveLaunchIconLayers = Effect.fn("desktop.assets.resolveLaunchIconLayer
         : environment.path.join(
             environment.rootDir,
             "assets",
-            brand,
+            channel,
             "app-icon.icon",
             "Assets",
             `${layer}.png`,
@@ -153,9 +162,10 @@ const resolveLaunchIconLayers = Effect.fn("desktop.assets.resolveLaunchIconLayer
       `launch-icon/${layer}.png`,
     ),
   );
-  return Option.map(Option.all(paths), (found) =>
-    Object.fromEntries(LAUNCH_ICON_LAYERS.map((layer, index) => [layer, found[index]])),
-  ) as Option.Option<LaunchIconLayerPaths>;
+  return Option.map(Option.all(paths), (found) => ({
+    channel,
+    layers: Object.fromEntries(LAUNCH_ICON_LAYERS.map((layer, index) => [layer, found[index]])),
+  })) as Option.Option<LaunchIconAssets>;
 });
 
 /** @public */

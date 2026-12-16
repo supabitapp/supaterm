@@ -1,6 +1,6 @@
 import {
   bodySizeFor,
-  CURRENT_SECONDS,
+  LAUNCH_ICON_LAYERS,
   makeLaunchIconFrames,
   placeInTile,
   tileScale,
@@ -35,18 +35,18 @@ const asBuffer = (bytes: Uint8Array) =>
   Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 
 const FRAME_MILLIS = 66;
-// Into the current from the icon the Dock bounced with, and back to it once the window shows.
+// Into the strike from the icon the Dock bounced with, and back to it once the window shows.
 const INTO_SECONDS = 0.25;
 const FADE_SECONDS = 0.6;
-// A quick launch still shows the pulse run down B and come round again.
-const MIN_ANIMATING_SECONDS = 1.5 * CURRENT_SECONDS;
+// A quick launch still sees B strike twice.
+const MIN_ANIMATING_SECONDS = 3;
 // A launch that never shows a window stops animating rather than repaint the Dock for good.
 const MAX_ANIMATING_SECONDS = 60;
 
 export class DesktopLaunchIcon extends Context.Service<
   DesktopLaunchIcon,
   {
-    /** Run the current down B in the Dock, from the end of the launch bounce until `settle`. */
+    /** Strike B in the Dock as the landing page does, from the end of the launch bounce until `settle`. */
     readonly start: Effect.Effect<void, never, Scope.Scope>;
     /** Bring B back to the icon at rest and hand the Dock the bundle's icon. */
     readonly settle: Effect.Effect<void>;
@@ -133,9 +133,13 @@ export const make = Effect.gen(function* () {
     if (!(yield* animates)) return;
     const paths = yield* assets.launchIconLayers;
     if (Option.isNone(paths)) return;
-    const legend = Electron.nativeImage.createFromPath(paths.value.legend);
-    const edge = Electron.nativeImage.createFromPath(paths.value.edge);
-    if (legend.isEmpty() || edge.isEmpty()) return;
+    const images = Object.fromEntries(
+      LAUNCH_ICON_LAYERS.map((layer) => [
+        layer,
+        Electron.nativeImage.createFromPath(paths.value.layers[layer]),
+      ]),
+    ) as Record<(typeof LAUNCH_ICON_LAYERS)[number], Electron.NativeImage>;
+    if (Object.values(images).some((image) => image.isEmpty())) return;
     const icon = yield* Effect.tryPromise({
       try: loadMacApplicationIcon,
       catch: (cause) => new DockIconLoadError({ cause }),
@@ -159,7 +163,17 @@ export const make = Effect.gen(function* () {
       return {
         size,
         scaleFactor,
-        frames: makeLaunchIconFrames({ legend: inTile(legend), edge: inTile(edge) }, size, bitmap),
+        frames: makeLaunchIconFrames(
+          {
+            housing: inTile(images.housing),
+            backlight: inTile(images.backlight),
+            key: inTile(images.key),
+            edge: inTile(images.edge),
+          },
+          size,
+          bitmap,
+          paths.value.channel,
+        ),
       };
     });
     yield* animate(renditions).pipe(Effect.ensuring(electronApp.setDockIcon(null)));

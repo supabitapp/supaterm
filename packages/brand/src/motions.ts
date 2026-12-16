@@ -84,7 +84,7 @@ const strikeProgress = (t: number) => smooth((t - 0.06) / 0.28);
  * How brightly the strike lights what B sits on, `t` of the way through the thinking loop: the
  * sides as the front passes, the bottom as it lands, the front's own heat, and B behind it.
  */
-export function strikeEnvelope(t: number) {
+function strikeEnvelope(t: number) {
   const progress = strikeProgress(t);
   const after = Math.max(0, t - 0.34);
   const envelope = smooth(t / 0.06);
@@ -96,6 +96,12 @@ export function strikeEnvelope(t: number) {
     // B lights behind the front, and dims again late in the loop for the next strike.
     lit: smooth((t - 0.04) / 0.04) * (1 - smooth((t - 0.78) / 0.22)),
   };
+}
+
+/** How much the strike swells B's glow, `t` of the way through the thinking loop. */
+export function strikeSwell(t: number) {
+  const { side, bottom } = strikeEnvelope(t);
+  return 1 + 0.7 * side + 0.35 * bottom;
 }
 
 /** One of B's grid cells where it lands in the 1000-unit frame. */
@@ -123,12 +129,9 @@ export interface CellMove {
 const REST: CellMove = { dx: 0, presence: 1, glow: 0, scale: 1 };
 const band = (cell: Cell) => (cell.x * 0.75 + cell.y * 0.25) / 1300;
 
-/** How brightly `current`'s pulse lights a point `stroke` of the way down B, `t` into its loop. */
-export const currentLight = (stroke: number, t: number) => bump(stroke - t, 0.2);
-
 const MOVES: Record<MotionName, (cell: Cell, t: number, a: number) => CellMove> = {
   still: () => REST,
-  current: (cell, t, a) => ({ ...REST, glow: currentLight(cell.stroke, t) * a }),
+  current: (cell, t, a) => ({ ...REST, glow: bump(cell.stroke - t, 0.2) * a }),
   scan: (cell, t, a) => ({ ...REST, glow: bump(band(cell) - t + 0.1, 0.17) * a }),
   errshake: (cell, t, a) => {
     const e = t / 0.32 - cell.along * 0.012;
