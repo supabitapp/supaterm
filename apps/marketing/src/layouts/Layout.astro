@@ -1,4 +1,5 @@
 ---
+import { boltGlyphSvg } from "@supaterm/brand/svg";
 import { iconSvgElements, StarFilled } from "@supaterm/icons/nodes";
 import { getImage, Image } from "astro:assets";
 // The footer shows the app icon: Icon Composer's render on the macOS 824/1024 grid.
@@ -34,6 +35,7 @@ const socialImageUrl = new URL(socialImage.src, Astro.site);
 const socialImageAlt =
   "Supaterm: your Lumon Terminal Pro for coding agents. Lumon Terminal Pro is the fictional computer from Severance; Supaterm is not affiliated with or endorsed by Apple.";
 const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
+const navBolt = boltGlyphSvg("#FFD700", 0);
 ---
 
 <html lang="en" style={colors}>
@@ -74,6 +76,7 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
       <nav class="nav">
         <div class="nav-inner">
           <a href="/" class="nav-brand" aria-label="Supaterm home">
+            <span class="nav-brand-bolt" aria-hidden="true" set:html={navBolt} />
             <span class="nav-brand-name">Supaterm</span>
           </a>
           <div class="nav-right">
@@ -406,10 +409,43 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
   }
 
   .nav-brand {
+    --bolt-size: 18px;
+    --bolt-gap: 8px;
     display: inline-flex;
     align-items: center;
     color: var(--fg);
     transition: color 0.2s ease;
+  }
+
+  .nav-brand-bolt {
+    display: inline-flex;
+    flex: none;
+    margin-right: var(--bolt-gap);
+  }
+
+  .nav-brand-bolt :global(svg) {
+    display: block;
+    width: var(--bolt-size);
+    height: var(--bolt-size);
+  }
+
+  :global(.page:has(.floating-b[data-dock])) .nav {
+    --dock-open: 0;
+  }
+
+  :global(.page:has(.floating-b[data-dock])) .nav:not(.has-bolt) .nav-brand-bolt {
+    opacity: 0;
+  }
+
+  .nav.is-struck .nav-brand-bolt :global(svg) {
+    animation: nav-bolt-strike 0.5s cubic-bezier(0.19, 1, 0.22, 1);
+  }
+
+  @keyframes nav-bolt-strike {
+    from {
+      filter: drop-shadow(0 0 3px #ffdd8c) drop-shadow(0 0 10px #ff9500);
+      transform: scale(1.18);
+    }
   }
 
   .nav-brand:hover {
@@ -417,6 +453,7 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
   }
 
   .nav-brand-name {
+    transform: translateX(calc((var(--dock-open, 1) - 1) * (var(--bolt-size) + var(--bolt-gap))));
     font-size: 16px;
     font-weight: 650;
     letter-spacing: -0.025em;
@@ -608,6 +645,14 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
   @media (max-width: 420px) {
     .nav-inner {
       gap: 12px;
+    }
+
+    .nav-right {
+      gap: 4px;
+    }
+
+    .nav-link {
+      padding: 0 6px;
     }
 
     .nav-stars {
