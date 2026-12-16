@@ -12,7 +12,7 @@ const REPO_URL = `https://github.com/${REPO.owner}/${REPO.repo}`;
 export default defineConfig({
   title: "Supaterm",
   description: OVERVIEW_DESCRIPTION,
-  logo: { text: "Supaterm", href: "https://supaterm.com/" },
+  logo: { image: "/logo.svg", text: "Supaterm", href: "https://supaterm.com/" },
   content: { sources: contentSources },
   deployment: { site: "https://supaterm.com", base: "/docs" },
   github: { ...REPO, branch: "main", dir: "apps/docs" },

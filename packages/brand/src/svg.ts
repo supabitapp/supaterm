@@ -1,5 +1,5 @@
 import { bySteps, glowBlurs, gradientLine, stepColour } from "./draw.ts";
-import { BOLT_SHAPE, type BoltShape, type Square } from "./bolt.ts";
+import { BOLT_SHAPE, drawBoltSilhouette, type BoltShape, type Square } from "./bolt.ts";
 import type { BoltPalette } from "./palette.ts";
 
 const n1 = (value: number) => +value.toFixed(1);
@@ -64,4 +64,20 @@ export function boltSvg(
 ): string {
   const { defs, body } = boltSvgParts(squares, palette, shape);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000">\n${defs ? `<defs>${defs}</defs>\n` : ""}${body}\n</svg>\n`;
+}
+
+/**
+ * B's silhouette in one `colour`, centred in a square SVG with `inset` of its side clear around
+ * the bolt's height: an icon for small sizes and single-colour surfaces.
+ */
+export function boltGlyphSvg(colour: string, inset: number): string {
+  const squares = drawBoltSilhouette();
+  const top = Math.min(...squares.map((s) => s.y));
+  const bottom = Math.max(...squares.map((s) => s.y + s.size));
+  const left = Math.min(...squares.map((s) => s.x));
+  const right = Math.max(...squares.map((s) => s.x + s.size));
+  const side = (bottom - top) / (1 - 2 * inset);
+  const x = (left + right) / 2 - side / 2;
+  const y = (top + bottom) / 2 - side / 2;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${n1(x)} ${n1(y)} ${n1(side)} ${n1(side)}"><path fill="${colour}" d="${squares.map((s) => `M${n1(s.x)} ${n1(s.y)}h${n1(s.size)}v${n1(s.size)}h${n1(-s.size)}z`).join("")}"/></svg>\n`;
 }

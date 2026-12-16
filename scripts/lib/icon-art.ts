@@ -1,5 +1,8 @@
 import { CHANNELS, type Channel } from "@supaterm/brand/channels";
 import { ICON_LAYERS, iconLayerSvgs, type IconLayer } from "@supaterm/brand/icon";
+import { ICON } from "@supaterm/brand/palette";
+import { boltGlyphSvg } from "@supaterm/brand/svg";
+import { recolorHex } from "@supaterm/brand/channels";
 import * as Digest from "effect/crypto/Digest";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -16,13 +19,27 @@ const ICON_PROJECTS: Readonly<Record<Channel, string>> = {
   dev: BRAND_ASSET_PATHS.developmentIconComposerProject,
 };
 
+/** Each channel's bolt on its own, for marks too small to show the keycap. */
+const BOLT_GLYPHS: Readonly<Record<Channel, { readonly svg: string; readonly png: string }>> = {
+  prod: { svg: BRAND_ASSET_PATHS.productionWebBoltSvg, png: BRAND_ASSET_PATHS.productionBoltPng },
+  nightly: { svg: BRAND_ASSET_PATHS.nightlyWebBoltSvg, png: BRAND_ASSET_PATHS.nightlyBoltPng },
+  dev: { svg: BRAND_ASSET_PATHS.developmentWebBoltSvg, png: BRAND_ASSET_PATHS.developmentBoltPng },
+};
+const BOLT_GLYPH_INSET = 0.04;
+const BOLT_GLYPH_PNG_SIZE = 96;
+
 /** The appearance settings, edited in Icon Composer: the export reads it and never writes it. */
 export const ICON_APPEARANCE = `${ICON_PROJECTS.prod}/icon.json`;
 
 const KEYCAP_ART = "packages/brand/art/keycap.svg";
 const EDGE_ART = "packages/brand/art/edge.png";
 const ICON_MODULE = "packages/brand/src/icon.ts";
-const ICON_SCRIPTS = ["scripts/lib/icon-art.ts", "scripts/lib/android-icons.ts"];
+const ICON_SCRIPTS = [
+  "scripts/lib/icon-art.ts",
+  "scripts/lib/android-icons.ts",
+  "scripts/lib/brand-icon-derivatives.ts",
+];
+const SOCIAL_CARD_TEMPLATE = "apps/marketing/src/assets/social-card-template.webp";
 
 /** Holds `iconInputsDigest` as of the last export, so a check can tell the icons are stale. */
 export const ICON_INPUTS_STAMP = "assets/icon-inputs.sha256";
@@ -70,6 +87,27 @@ export const renderIconArt = Effect.fn("renderIconArt")(function* (repositoryRoo
     { prod: layers("prod"), nightly: layers("nightly"), dev: layers("dev") },
     { concurrency: "unbounded" },
   );
+});
+
+/** Each channel's bolt on its own, in its gold: an SVG for the web, a PNG for the mobile app. */
+export const renderBoltGlyphs = Effect.fn("renderBoltGlyphs")(function* () {
+  const files = new Map<string, Buffer>();
+  for (const channel of CHANNELS) {
+    const svg = boltGlyphSvg(recolorHex(ICON.ink, channel), BOLT_GLYPH_INSET);
+    files.set(BOLT_GLYPHS[channel].svg, Buffer.from(svg));
+    files.set(
+      BOLT_GLYPHS[channel].png,
+      yield* Effect.tryPromise({
+        try: () =>
+          sharp(Buffer.from(svg), { density: 300 })
+            .resize(BOLT_GLYPH_PNG_SIZE, BOLT_GLYPH_PNG_SIZE)
+            .png({ compressionLevel: 9 })
+            .toBuffer(),
+        catch: (cause) => new IconArtRenderError({ layer: `${channel} bolt`, cause }),
+      }),
+    );
+  }
+  return files;
 });
 
 /** Every file of the three Icon Composer projects: each channel's layers and the appearance. */
@@ -127,7 +165,13 @@ export const iconInputsDigest = Effect.fn("iconInputsDigest")(function* (
     catch: (cause) => new IconArtRenderError({ layer: "inputs", cause }),
   });
   const contents = new Map(projects);
-  for (const file of [...Object.keys(metafile.inputs), KEYCAP_ART, EDGE_ART, ...ICON_SCRIPTS]) {
+  for (const file of [
+    ...Object.keys(metafile.inputs),
+    KEYCAP_ART,
+    EDGE_ART,
+    SOCIAL_CARD_TEMPLATE,
+    ...ICON_SCRIPTS,
+  ]) {
     contents.set(file, yield* fs.readFile(path.join(repositoryRoot, file)));
   }
   const parts: Array<Uint8Array> = [];

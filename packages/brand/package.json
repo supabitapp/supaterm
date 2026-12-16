@@ -7,35 +7,43 @@
   "exports": {
     "./bolt": {
       "types": "./src/bolt.ts",
-      "import": "./src/bolt.ts"
+      "import": "./src/bolt.ts",
+      "default": "./src/bolt.ts"
     },
     "./canvas": {
       "types": "./src/canvas.ts",
-      "import": "./src/canvas.ts"
+      "import": "./src/canvas.ts",
+      "default": "./src/canvas.ts"
     },
     "./channels": {
       "types": "./src/channels.ts",
-      "import": "./src/channels.ts"
+      "import": "./src/channels.ts",
+      "default": "./src/channels.ts"
     },
     "./dock": {
       "types": "./src/dock.ts",
-      "import": "./src/dock.ts"
+      "import": "./src/dock.ts",
+      "default": "./src/dock.ts"
     },
     "./icon": {
       "types": "./src/icon.ts",
-      "import": "./src/icon.ts"
+      "import": "./src/icon.ts",
+      "default": "./src/icon.ts"
     },
     "./motions": {
       "types": "./src/motions.ts",
-      "import": "./src/motions.ts"
+      "import": "./src/motions.ts",
+      "default": "./src/motions.ts"
     },
     "./palette": {
       "types": "./src/palette.ts",
-      "import": "./src/palette.ts"
+      "import": "./src/palette.ts",
+      "default": "./src/palette.ts"
     },
     "./svg": {
       "types": "./src/svg.ts",
-      "import": "./src/svg.ts"
+      "import": "./src/svg.ts",
+      "default": "./src/svg.ts"
     }
   },
   "scripts": {

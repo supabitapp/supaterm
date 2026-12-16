@@ -92,28 +92,34 @@ const LIT_CELLS: ReadonlyArray<GridCell> = BOLT_GRID.rows.flatMap((row, j) =>
   [...row].flatMap((pixel, i) => (pixel === "#" ? [{ i, j }] : [])),
 );
 
-/**
- * The unlit cells a passing pulse can switch on, row by row, each with how dense B is around it:
- * lit cells in the 5x5 around it inside B's outline, 0.15 just outside it. The outline is the lit
- * cells with the gaps between them closed (dilate, then erode, by a cell).
- */
-const GAP_CELLS = (() => {
-  const key = (i: number, j: number) => `${i},${j}`;
-  const anyAround = (test: (i: number, j: number) => boolean, i: number, j: number) => {
-    for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) if (test(i + a, j + b)) return true;
-    return false;
-  };
+const key = (i: number, j: number) => `${i},${j}`;
+const anyAround = (test: (i: number, j: number) => boolean, i: number, j: number) => {
+  for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) if (test(i + a, j + b)) return true;
+  return false;
+};
+
+/** B's outline, row by row: the lit cells with the gaps between them closed (dilate, then erode). */
+const OUTLINE_CELLS = (() => {
   const pad = 3;
   const dilated = new Set<string>();
-  const outline = new Set<string>();
   for (let j = -pad; j < ROWS + pad; j++) {
     for (let i = -pad; i < COLUMNS + pad; i++) if (anyAround(lit, i, j)) dilated.add(key(i, j));
   }
+  const outline: Array<GridCell> = [];
   for (let j = -pad; j < ROWS + pad; j++) {
     for (let i = -pad; i < COLUMNS + pad; i++) {
-      if (!anyAround((a, b) => !dilated.has(key(a, b)), i, j)) outline.add(key(i, j));
+      if (!anyAround((a, b) => !dilated.has(key(a, b)), i, j)) outline.push({ i, j });
     }
   }
+  return outline;
+})();
+
+/**
+ * The unlit cells a passing pulse can switch on, row by row, each with how dense B is around it:
+ * lit cells in the 5x5 around it inside B's outline, 0.15 just outside it.
+ */
+const GAP_CELLS = (() => {
+  const outline = new Set(OUTLINE_CELLS.map(({ i, j }) => key(i, j)));
   const inOutline = (i: number, j: number) => outline.has(key(i, j));
   const gaps: Array<GridCell & { readonly density: number; readonly inOutline: boolean }> = [];
   for (let j = -2; j < ROWS + 2; j++) {
@@ -228,4 +234,16 @@ export function drawBolt(shape: BoltShape = BOLT_SHAPE, motion: Motion = AT_REST
     add(cell, move, unit * move.presence * move.scale);
   }
   return squares;
+}
+
+/** B as one solid shape, its outline's cells drawn whole: legible where the dither is too fine. */
+export function drawBoltSilhouette(): Square[] {
+  const half = BOLT_GRID.pitch / 2;
+  return OUTLINE_CELLS.map(({ i, j }) => ({
+    x: BOLT_GRID.left + BOLT_GRID.pitch * i + BOLT_GRID.square / 2 - BOLT_GRID.centerX + 500 - half,
+    y: BOLT_GRID.top + BOLT_GRID.pitch * j + BOLT_GRID.square / 2 - BOLT_GRID.centerY + 500 - half,
+    size: BOLT_GRID.pitch,
+    radius: 0,
+    glow: 0,
+  }));
 }

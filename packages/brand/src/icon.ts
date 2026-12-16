@@ -10,6 +10,9 @@ export type IconLayer = (typeof ICON_LAYERS)[number];
 const recolorSvg = (svg: string, channel: Channel) =>
   svg.replaceAll(/#[0-9a-f]{6}\b/gi, (hex) => recolorHex(hex, channel));
 
+/** The key's face behind B, which art without the keycap around it (Android's) sits on. */
+export const KEY_FACE = "#1A1A1B";
+
 /** Where B sits in the keycap SVG's user space. */
 export const ICON_BOLT = { centerX: 503.942, centerY: 492.17, height: 400 } as const;
 

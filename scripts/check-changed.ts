@@ -393,7 +393,9 @@ const iconInputs = files.some(
     file.startsWith("packages/brand/") ||
     file.startsWith("assets/") ||
     file === "scripts/lib/icon-art.ts" ||
-    file === "scripts/lib/android-icons.ts",
+    file === "scripts/lib/android-icons.ts" ||
+    file === "scripts/lib/brand-icon-derivatives.ts" ||
+    file === "apps/marketing/src/assets/social-card-template.webp",
 );
 
 // CI's Lint job checks the GT catalogs, which gt generates from these apps and the

@@ -30,6 +30,7 @@ import {
   ICON_INPUTS_STAMP,
   iconInputsDigest,
   iconProjectFiles,
+  renderBoltGlyphs,
   renderIconArt,
 } from "./lib/icon-art.ts";
 
@@ -828,6 +829,9 @@ const exportBrandIcons = Effect.fn("exportBrandIcons")(function* (checkOnly: boo
   }
 
   for (const [relativePath, contents] of yield* generateAndroidIcons(iconArt)) {
+    generated.set(relativePath, contents);
+  }
+  for (const [relativePath, contents] of yield* renderBoltGlyphs()) {
     generated.set(relativePath, contents);
   }
   for (const [relativePath, contents] of yield* generateBrandIconDerivatives(

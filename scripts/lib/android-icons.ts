@@ -1,4 +1,6 @@
 import { CHANNELS, type Channel } from "@supaterm/brand/channels";
+import { KEY_FACE } from "@supaterm/brand/icon";
+import { boltGlyphSvg } from "@supaterm/brand/svg";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import sharp from "sharp";
@@ -37,28 +39,30 @@ const visible = (channel: Channel, artwork: Buffer) =>
 
 /**
  * Android's adaptive icon cannot draw the keycap's depth, so its art is B in its glow on the key's
- * face: the channel's legend over the key's colour at its middle.
+ * face: the channel's legend over the key's colour.
  */
 const art = (channel: Channel, layers: IconArt[Channel]) =>
-  render(`${channel}-art`, async () => {
-    const face = await sharp(layers.key)
-      .extract({ left: LEGEND_SIZE / 2, top: LEGEND_SIZE / 2, width: 1, height: 1 })
-      .removeAlpha()
-      .raw()
-      .toBuffer();
+  render(`${channel}-art`, () => {
     const inset = (ART_SIZE - LEGEND_SIZE) / 2;
     return sharp({
       create: {
         width: ART_SIZE,
         height: ART_SIZE,
         channels: 4,
-        background: { r: face[0] ?? 0, g: face[1] ?? 0, b: face[2] ?? 0, alpha: 1 },
+        background: KEY_FACE,
       },
     })
       .composite([{ input: layers.legend, left: inset, top: inset }])
       .png()
       .toBuffer();
   });
+
+// White on clear, as Android tints them: the status bar's 24dp notification icon with its 2dp
+// margin, and the themed launcher icon's 108dp layer with B about 48dp tall.
+const SILHOUETTES = [
+  ["android-notification-icon.png", 96, 2 / 24],
+  ["android-icon-monochrome.png", ADAPTIVE_CANVAS, 30 / 108],
+] as const;
 
 export const generateAndroidIcons = Effect.fn("generateAndroidIcons")(function* (iconArt: IconArt) {
   const generated = new Map<string, Buffer>();
@@ -79,6 +83,17 @@ export const generateAndroidIcons = Effect.fn("generateAndroidIcons")(function* 
         .toBuffer(),
     ),
   );
+  for (const [name, size, inset] of SILHOUETTES) {
+    add(
+      name,
+      yield* render(name, () =>
+        sharp(Buffer.from(boltGlyphSvg("#FFFFFF", inset)), { density: 300 })
+          .resize(size, size)
+          .png()
+          .toBuffer(),
+      ),
+    );
+  }
   for (const channel of CHANNELS) {
     const artwork = yield* art(channel, iconArt[channel]);
     add(`android-icon-${channel}.png`, yield* visible(channel, artwork));
