@@ -5,6 +5,10 @@
   "type": "module",
   "sideEffects": false,
   "exports": {
+    "./bolt": {
+      "types": "./src/bolt.ts",
+      "import": "./src/bolt.ts"
+    },
     "./canvas": {
       "types": "./src/canvas.ts",
       "import": "./src/canvas.ts"
@@ -20,10 +24,6 @@
     "./icon": {
       "types": "./src/icon.ts",
       "import": "./src/icon.ts"
-    },
-    "./mark": {
-      "types": "./src/mark.ts",
-      "import": "./src/mark.ts"
     },
     "./motions": {
       "types": "./src/motions.ts",

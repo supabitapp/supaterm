@@ -1,5 +1,5 @@
 import type { IconLayer } from "./icon.ts";
-import { MARK_STATES, smooth, strikeProgress } from "./motions.ts";
+import { BOLT_STATES, smooth, strikeProgress } from "./motions.ts";
 
 // How far B dims while it waits for the strike, so the strike shows at Dock size.
 const DIM = 0.28;
@@ -155,7 +155,7 @@ export function makeLaunchIconFrames(
       output.set(icon);
       const change = 1 - glow;
       if (change <= 0) return output;
-      const s = strike((t / MARK_STATES.thinking.seconds) % 1);
+      const s = strike((t / BOLT_STATES.thinking.seconds) % 1);
       const front = s.front;
       const above = DIM + (1 - DIM) * s.lit;
       const goldBand = gradient([

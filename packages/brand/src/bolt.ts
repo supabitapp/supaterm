@@ -12,7 +12,7 @@ import {
  * B as the Figma pixels it is drawn from (Deside, node 468:21387): `square` wide on a `pitch`
  * grid in a 1000-unit frame, `#` where a pixel is lit. The app icon's legend is these pixels.
  */
-export const MARK_GRID = {
+export const BOLT_GRID = {
   left: 290.498,
   top: 116.502,
   pitch: 14.5,
@@ -78,9 +78,9 @@ export const MARK_GRID = {
   ],
 } as const;
 
-const ROWS = MARK_GRID.rows.length;
-const COLUMNS = MARK_GRID.rows[0].length;
-const lit = (i: number, j: number) => MARK_GRID.rows[j]?.[i] === "#";
+const ROWS = BOLT_GRID.rows.length;
+const COLUMNS = BOLT_GRID.rows[0].length;
+const lit = (i: number, j: number) => BOLT_GRID.rows[j]?.[i] === "#";
 
 interface GridCell {
   readonly i: number;
@@ -88,7 +88,7 @@ interface GridCell {
 }
 
 /** The lit cells, row by row. */
-const LIT_CELLS: ReadonlyArray<GridCell> = MARK_GRID.rows.flatMap((row, j) =>
+const LIT_CELLS: ReadonlyArray<GridCell> = BOLT_GRID.rows.flatMap((row, j) =>
   [...row].flatMap((pixel, i) => (pixel === "#" ? [{ i, j }] : [])),
 );
 
@@ -132,7 +132,7 @@ const GAP_CELLS = (() => {
 })();
 
 /** B's proportions in the 1000-unit frame, and how its pixels are drawn. */
-export interface MarkShape {
+export interface BoltShape {
   readonly width: number;
   readonly height: number;
   /** Horizontal shear per unit of height. */
@@ -147,12 +147,12 @@ export interface MarkShape {
   readonly staysInside: boolean;
 }
 
-export const MARK_SHAPE: MarkShape = {
-  width: MARK_GRID.width,
-  height: MARK_GRID.height,
+export const BOLT_SHAPE: BoltShape = {
+  width: BOLT_GRID.width,
+  height: BOLT_GRID.height,
   lean: 0,
   rotation: 0,
-  fill: MARK_GRID.square / MARK_GRID.pitch,
+  fill: BOLT_GRID.square / BOLT_GRID.pitch,
   roundness: 0,
   staysInside: false,
 };
@@ -172,20 +172,20 @@ const AT_REST: Motion = { name: "still", t: 0, amplitude: 0 };
 const onStrokeGrid = (value: number) => Math.round(Math.min(1000, Math.max(0, value)) / 5) * 5;
 
 /** B's pixels for `motion`, or at rest. */
-export function drawMark(shape: MarkShape = MARK_SHAPE, motion: Motion = AT_REST): Square[] {
+export function drawBolt(shape: BoltShape = BOLT_SHAPE, motion: Motion = AT_REST): Square[] {
   const active = motion.name === "still" ? AT_REST : motion;
-  const k = shape.height / MARK_GRID.height;
-  const kx = (k * shape.width) / MARK_GRID.width;
+  const k = shape.height / BOLT_GRID.height;
+  const kx = (k * shape.width) / BOLT_GRID.width;
   const angle = (shape.rotation * Math.PI) / 180;
   const cos = Math.cos(angle);
   const sin = Math.sin(angle);
-  const unit = MARK_GRID.pitch * Math.min(k, kx) * shape.fill;
+  const unit = BOLT_GRID.pitch * Math.min(k, kx) * shape.fill;
 
   const cellAt = (i: number, j: number): Cell => {
-    const frameX = MARK_GRID.left + MARK_GRID.pitch * i + MARK_GRID.square / 2;
-    const frameY = MARK_GRID.top + MARK_GRID.pitch * j + MARK_GRID.square / 2;
-    const y0 = (frameY - MARK_GRID.centerY) * k;
-    const x0 = (frameX - MARK_GRID.centerX) * kx - y0 * shape.lean;
+    const frameX = BOLT_GRID.left + BOLT_GRID.pitch * i + BOLT_GRID.square / 2;
+    const frameY = BOLT_GRID.top + BOLT_GRID.pitch * j + BOLT_GRID.square / 2;
+    const y0 = (frameY - BOLT_GRID.centerY) * k;
+    const x0 = (frameX - BOLT_GRID.centerX) * kx - y0 * shape.lean;
     const x = 500 + x0 * cos - y0 * sin;
     const y = 500 + x0 * sin + y0 * cos;
     const upright = -(onStrokeGrid(x) - 500) * sin + (onStrokeGrid(y) - 500) * cos;
@@ -195,8 +195,8 @@ export function drawMark(shape: MarkShape = MARK_SHAPE, motion: Motion = AT_REST
       i,
       j,
       along: clamp01((y - 500) / shape.height + 0.5),
-      stroke: clamp01((MARK_GRID.centerY + upright / k - 165) / 670),
-      step: MARK_GRID.pitch * k,
+      stroke: clamp01((BOLT_GRID.centerY + upright / k - 165) / 670),
+      step: BOLT_GRID.pitch * k,
     };
   };
 

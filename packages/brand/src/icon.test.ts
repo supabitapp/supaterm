@@ -3,8 +3,8 @@ import { assert, describe, it } from "@effect/vitest";
 import keycap from "../art/keycap.svg?raw";
 
 import { recolorHex } from "./channels.ts";
-import { ICON_MARK } from "./icon.ts";
-import { drawMark, MARK_GRID } from "./mark.ts";
+import { ICON_BOLT } from "./icon.ts";
+import { drawBolt, BOLT_GRID } from "./bolt.ts";
 
 function artSquares() {
   const reference = /<g id="B">[\s\S]*?xlink:href="#([^"]+)"/.exec(keycap)?.[1];
@@ -21,11 +21,11 @@ const byPosition = (a: { x: number; y: number }, b: { x: number; y: number }) =>
 
 describe("the icon's B", () => {
   it("is the keycap art's B, pixel for pixel", () => {
-    const scale = ICON_MARK.height / MARK_GRID.height;
-    const drawn = drawMark()
+    const scale = ICON_BOLT.height / BOLT_GRID.height;
+    const drawn = drawBolt()
       .map((square) => ({
-        x: ICON_MARK.centerX + (square.x - 500) * scale,
-        y: ICON_MARK.centerY + (square.y - 500) * scale,
+        x: ICON_BOLT.centerX + (square.x - 500) * scale,
+        y: ICON_BOLT.centerY + (square.y - 500) * scale,
         size: square.size * scale,
       }))
       .toSorted(byPosition);

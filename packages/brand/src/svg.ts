@@ -1,6 +1,6 @@
 import { bySteps, glowBlurs, gradientLine, stepColour } from "./draw.ts";
-import { MARK_SHAPE, type MarkShape, type Square } from "./mark.ts";
-import type { MarkPalette } from "./palette.ts";
+import { BOLT_SHAPE, type BoltShape, type Square } from "./bolt.ts";
+import type { BoltPalette } from "./palette.ts";
 
 const n1 = (value: number) => +value.toFixed(1);
 
@@ -24,19 +24,19 @@ const groups = (
     .join("\n")}\n</g>`;
 
 /** B's pixels in the 1000-unit frame as SVG markup: its filters and gradient, and the drawing. */
-export function markSvgParts(
+export function boltSvgParts(
   squares: ReadonlyArray<Square>,
-  palette: MarkPalette,
-  shape: MarkShape = MARK_SHAPE,
+  palette: BoltPalette,
+  shape: BoltShape = BOLT_SHAPE,
 ): { readonly defs: string; readonly body: string } {
   const steps = bySteps(squares);
   const line = gradientLine(shape);
   const gradient = palette.gradient
-    ? `<linearGradient id="markFill" x1="${n1(line.x0)}" y1="${n1(line.y0)}" x2="${n1(line.x1)}" y2="${n1(line.y1)}" gradientUnits="userSpaceOnUse">${palette.gradient
+    ? `<linearGradient id="boltFill" x1="${n1(line.x0)}" y1="${n1(line.y0)}" x2="${n1(line.x1)}" y2="${n1(line.y1)}" gradientUnits="userSpaceOnUse">${palette.gradient
         .map(([at, colour]) => `<stop${at ? ` offset="${at}"` : ""} stop-color="${colour}"/>`)
         .join("")}</linearGradient>`
     : "";
-  const pixels = groups(steps, palette.ink, palette.pulse, gradient ? "url(#markFill)" : null);
+  const pixels = groups(steps, palette.ink, palette.pulse, gradient ? "url(#boltFill)" : null);
   const { glow } = palette;
   if (!glow) return { defs: gradient, body: pixels };
   const blurs = glowBlurs(shape);
@@ -57,11 +57,11 @@ export function markSvgParts(
 }
 
 /** B's pixels as an SVG of the 1000-unit frame, with `palette`'s glow as blur filters. */
-export function markSvg(
+export function boltSvg(
   squares: ReadonlyArray<Square>,
-  palette: MarkPalette,
-  shape: MarkShape = MARK_SHAPE,
+  palette: BoltPalette,
+  shape: BoltShape = BOLT_SHAPE,
 ): string {
-  const { defs, body } = markSvgParts(squares, palette, shape);
+  const { defs, body } = boltSvgParts(squares, palette, shape);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000">\n${defs ? `<defs>${defs}</defs>\n` : ""}${body}\n</svg>\n`;
 }

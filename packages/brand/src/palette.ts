@@ -1,7 +1,7 @@
 import { recolorHex, type Channel } from "./channels.ts";
 
 /** Two blurred copies of B under its pixels, so the glow follows the animation. */
-export interface MarkGlow {
+export interface BoltGlow {
   readonly far: string;
   readonly near: string;
   readonly farOpacity: number;
@@ -12,14 +12,14 @@ export interface MarkGlow {
  * How B is coloured: pixels at rest in `ink` (or along `gradient`, offsets 0 to 1 across B), and
  * toward `pulse` as a motion's glow passes through them.
  */
-export interface MarkPalette {
+export interface BoltPalette {
   readonly ink: string;
   readonly pulse: string;
   readonly gradient: ReadonlyArray<readonly [number, string]> | null;
-  readonly glow: MarkGlow | null;
+  readonly glow: BoltGlow | null;
 }
 
-export const GOLD: MarkPalette = {
+export const GOLD: BoltPalette = {
   ink: "#FFD700",
   pulse: "#FFF6D2",
   gradient: [
@@ -31,7 +31,7 @@ export const GOLD: MarkPalette = {
 };
 
 /** B as the app icon draws it: flat gold pixels in a softer glow. */
-export const ICON: MarkPalette = {
+export const ICON: BoltPalette = {
   ink: "#FFE254",
   pulse: "#FFF6D2",
   gradient: null,
@@ -39,10 +39,10 @@ export const ICON: MarkPalette = {
 };
 
 /** B in its error state, drawn flat. */
-export const ERROR: MarkPalette = { ink: "#FF4640", pulse: "#FFC9C2", gradient: null, glow: null };
+export const ERROR: BoltPalette = { ink: "#FF4640", pulse: "#FFC9C2", gradient: null, glow: null };
 
 /** `palette` with its gold turned to `channel`'s hue. */
-export const inChannel = (palette: MarkPalette, channel: Channel): MarkPalette => ({
+export const inChannel = (palette: BoltPalette, channel: Channel): BoltPalette => ({
   ink: recolorHex(palette.ink, channel),
   pulse: recolorHex(palette.pulse, channel),
   gradient:

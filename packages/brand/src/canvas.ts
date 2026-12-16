@@ -1,6 +1,6 @@
 import { bySteps, glowBlurs, gradientLine, stepColour } from "./draw.ts";
-import { MARK_SHAPE, type MarkShape, type Square } from "./mark.ts";
-import type { MarkPalette } from "./palette.ts";
+import { BOLT_SHAPE, type BoltShape, type Square } from "./bolt.ts";
+import type { BoltPalette } from "./palette.ts";
 
 type Context2d = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
@@ -38,13 +38,13 @@ let glowCanvas: OffscreenCanvas | undefined;
  * B's pixels in a `size` square canvas, the 1000-unit frame scaled by `scale` about its middle,
  * with `palette`'s glow under them.
  */
-export function paintMark(
+export function paintBolt(
   ctx: Context2d,
   size: number,
   squares: ReadonlyArray<Square>,
-  palette: MarkPalette,
+  palette: BoltPalette,
   scale = 1,
-  shape: MarkShape = MARK_SHAPE,
+  shape: BoltShape = BOLT_SHAPE,
 ) {
   const steps = bySteps(squares);
   const { glow } = palette;

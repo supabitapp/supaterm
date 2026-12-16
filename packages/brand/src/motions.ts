@@ -70,7 +70,7 @@ export interface Motion {
 }
 
 /** What B shows in each agent state, and how long one loop of it lasts. */
-export const MARK_STATES = {
+export const BOLT_STATES = {
   idle: { motion: "still", seconds: 2.4 },
   thinking: { motion: "strike", seconds: 1.9 },
   working: { motion: "lens", seconds: 1.5 },

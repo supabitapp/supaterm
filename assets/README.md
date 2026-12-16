@@ -3,7 +3,7 @@
 The app icon is the v3c keycap: a backlit key with a dithered B on it, yellow for Latest, purple for Nightly and cyan for Development. It is drawn by `packages/brand` from two sources:
 
 - `packages/brand/art/keycap.svg`, the keycap exported from Figma. Its `Housing`, `Backlight` and `Key` groups become the Icon Composer layers of the same names. Replace the file with a fresh export to change them.
-- B itself, which is code: the Figma pixel grid in `packages/brand/src/mark.ts`, drawn in the glow of the `ICON` palette (`packages/brand/src/palette.ts`). The SVG's own `bolt` group is not drawn; a test checks it still matches the grid, so a B redrawn in Figma fails until the grid follows.
+- B itself, which is code: the Figma pixel grid in `packages/brand/src/bolt.ts`, drawn in the glow of the `ICON` palette (`packages/brand/src/palette.ts`). The SVG's own `bolt` group is not drawn; a test checks it still matches the grid, so a B redrawn in Figma fails until the grid follows.
 
 `packages/brand/art/edge.png`, the dark rim around the housing and the key's well, is the one layer painted by hand. Each channel is Latest with every warm colour turned round the hue circle by the channel's `CHANNEL_HUE_SHIFT` (`packages/brand/src/channels.ts`).
 

@@ -3,7 +3,7 @@ import nightlyIcon from "../../../assets/nightly/nightly-macos-1024.png";
 import prodIcon from "../../../assets/prod/black-macos-1024.png";
 import edgeArt from "../art/edge.png";
 import keycap from "../art/keycap.svg?raw";
-import { paintMark } from "../src/canvas.ts";
+import { paintBolt } from "../src/canvas.ts";
 import { CHANNELS, type Channel } from "../src/channels.ts";
 import {
   bodySizeFor,
@@ -13,11 +13,11 @@ import {
   tileScale,
   type LaunchIconFrames,
 } from "../src/dock.ts";
-import { ICON_MARK, iconLayerSvgs, type IconLayer } from "../src/icon.ts";
-import { drawMark, MARK_GRID, MARK_SHAPE, type MarkShape } from "../src/mark.ts";
-import { MARK_STATES, MOTIONS, smooth, type MotionName } from "../src/motions.ts";
-import { ERROR, GOLD, ICON, inChannel, type MarkPalette } from "../src/palette.ts";
-import { markSvg } from "../src/svg.ts";
+import { ICON_BOLT, iconLayerSvgs, type IconLayer } from "../src/icon.ts";
+import { drawBolt, BOLT_GRID, BOLT_SHAPE, type BoltShape } from "../src/bolt.ts";
+import { BOLT_STATES, MOTIONS, smooth, type MotionName } from "../src/motions.ts";
+import { ERROR, GOLD, ICON, inChannel, type BoltPalette } from "../src/palette.ts";
+import { boltSvg } from "../src/svg.ts";
 
 const MAC_ICONS: Record<Channel, string> = { prod: prodIcon, nightly: nightlyIcon, dev: devIcon };
 const PALETTES = {
@@ -26,7 +26,7 @@ const PALETTES = {
   glow: { ...ICON, glow: { far: ICON.ink, near: ICON.ink, farOpacity: 0.55, nearOpacity: 0.7 } },
   flat: { ...ICON, glow: null },
   error: ERROR,
-} satisfies Record<string, MarkPalette>;
+} satisfies Record<string, BoltPalette>;
 type PaletteName = keyof typeof PALETTES;
 
 const ICON_SIZE = 420;
@@ -36,18 +36,18 @@ const KEYCAP_VIEW = { x: 150, y: 150, size: 724 };
 const state = {
   channel: "prod" as Channel,
   palette: "icon" as PaletteName,
-  agent: "thinking" as keyof typeof MARK_STATES,
+  agent: "thinking" as keyof typeof BOLT_STATES,
   motion: "strike" as MotionName,
   amplitude: 0.8,
   seconds: 1.9,
   bakedLegend: false,
-  width: MARK_SHAPE.width,
-  height: MARK_SHAPE.height,
-  lean: MARK_SHAPE.lean,
-  rotation: MARK_SHAPE.rotation,
-  fill: MARK_SHAPE.fill,
-  roundness: MARK_SHAPE.roundness,
-  staysInside: MARK_SHAPE.staysInside,
+  width: BOLT_SHAPE.width,
+  height: BOLT_SHAPE.height,
+  lean: BOLT_SHAPE.lean,
+  rotation: BOLT_SHAPE.rotation,
+  fill: BOLT_SHAPE.fill,
+  roundness: BOLT_SHAPE.roundness,
+  staysInside: BOLT_SHAPE.staysInside,
 };
 type State = typeof state;
 type Key = keyof State;
@@ -69,7 +69,7 @@ const CONTROLS: ReadonlyArray<readonly [string, ReadonlyArray<Control>]> = [
   [
     "Motion",
     [
-      { kind: "select", key: "agent", options: Object.keys(MARK_STATES) },
+      { kind: "select", key: "agent", options: Object.keys(BOLT_STATES) },
       { kind: "select", key: "motion", options: MOTIONS },
       { kind: "range", key: "amplitude", min: 0, max: 2 },
       { kind: "range", key: "seconds", min: 0.4, max: 6 },
@@ -141,7 +141,7 @@ function unpremultiplied(bitmap: Uint8Array, size: number) {
 }
 
 const iconView = byId<HTMLDivElement>("icon");
-const markCanvas = document.createElement("canvas");
+const boltCanvas = document.createElement("canvas");
 const dockCanvas = byId<HTMLCanvasElement>("dock");
 interface ChannelArt {
   readonly images: Readonly<Record<IconLayer, HTMLImageElement>>;
@@ -186,7 +186,7 @@ function showIcon() {
     images.housing,
     images.backlight,
     images.key,
-    state.bakedLegend ? images.legend : markCanvas,
+    state.bakedLegend ? images.legend : boltCanvas,
     images.edge,
   );
 }
@@ -200,7 +200,7 @@ async function showChannel(channel: Channel) {
   draw();
 }
 
-const shapeOf = (): MarkShape => ({
+const shapeOf = (): BoltShape => ({
   width: state.width,
   height: state.height,
   lean: state.lean,
@@ -209,20 +209,20 @@ const shapeOf = (): MarkShape => ({
   roundness: state.roundness,
   staysInside: state.staysInside,
 });
-const paletteOf = (): MarkPalette =>
+const paletteOf = (): BoltPalette =>
   state.palette === "error" ? ERROR : inChannel(PALETTES[state.palette], state.channel);
 
-function paintIconMark(context: CanvasRenderingContext2D, size: number, phase: number) {
+function paintIconBolt(context: CanvasRenderingContext2D, size: number, phase: number) {
   const unit = size / KEYCAP_VIEW.size;
   const shape = shapeOf();
   context.save();
   context.translate(
-    (ICON_MARK.centerX - KEYCAP_VIEW.x) * unit - size / 2,
-    (ICON_MARK.centerY - KEYCAP_VIEW.y) * unit - size / 2,
+    (ICON_BOLT.centerX - KEYCAP_VIEW.x) * unit - size / 2,
+    (ICON_BOLT.centerY - KEYCAP_VIEW.y) * unit - size / 2,
   );
-  const scale = ((ICON_MARK.height * unit) / MARK_GRID.height) * (1000 / size);
-  const squares = drawMark(shape, { name: state.motion, t: phase, amplitude: state.amplitude });
-  paintMark(context, size, squares, paletteOf(), scale, shape);
+  const scale = ((ICON_BOLT.height * unit) / BOLT_GRID.height) * (1000 / size);
+  const squares = drawBolt(shape, { name: state.motion, t: phase, amplitude: state.amplitude });
+  paintBolt(context, size, squares, paletteOf(), scale, shape);
   context.restore();
 }
 
@@ -237,11 +237,11 @@ function draw() {
   const phase = (elapsed / state.seconds) % 1;
   const ratio = Math.min(2, devicePixelRatio || 1);
   const size = Math.round(ICON_SIZE * ratio);
-  if (markCanvas.width !== size) markCanvas.width = markCanvas.height = size;
-  const context = markCanvas.getContext("2d");
+  if (boltCanvas.width !== size) boltCanvas.width = boltCanvas.height = size;
+  const context = boltCanvas.getContext("2d");
   if (context) {
     context.clearRect(0, 0, size, size);
-    paintIconMark(context, size, phase);
+    paintIconBolt(context, size, phase);
   }
   if (layers) {
     const glow = settledAt === undefined ? 0 : smooth((elapsed - settledAt) / 0.6);
@@ -280,7 +280,7 @@ function syncInputs() {
 function update(key: Key, value: string | number | boolean) {
   Object.assign(state, { [key]: value });
   if (key === "agent") {
-    const agent = MARK_STATES[state.agent];
+    const agent = BOLT_STATES[state.agent];
     Object.assign(state, {
       motion: agent.motion,
       seconds: agent.seconds,
@@ -344,8 +344,8 @@ svgButton.textContent = "Export B as SVG";
 svgButton.addEventListener("click", () => {
   const phase = (elapsed / state.seconds) % 1;
   const shape = shapeOf();
-  const squares = drawMark(shape, { name: state.motion, t: phase, amplitude: state.amplitude });
-  download(`b-${state.channel}-${state.motion}.svg`, svgUrl(markSvg(squares, paletteOf(), shape)));
+  const squares = drawBolt(shape, { name: state.motion, t: phase, amplitude: state.amplitude });
+  download(`b-${state.channel}-${state.motion}.svg`, svgUrl(boltSvg(squares, paletteOf(), shape)));
 });
 const pngButton = document.createElement("button");
 pngButton.textContent = "Export icon as PNG";
@@ -359,7 +359,7 @@ pngButton.addEventListener("click", () => {
   for (const image of [images.housing, images.backlight, images.key])
     context.drawImage(image, 0, 0, 1024, 1024);
   if (state.bakedLegend) context.drawImage(images.legend, 0, 0, 1024, 1024);
-  else paintIconMark(context, 1024, (elapsed / state.seconds) % 1);
+  else paintIconBolt(context, 1024, (elapsed / state.seconds) % 1);
   context.drawImage(images.edge, 0, 0, 1024, 1024);
   download(`icon-${state.channel}.png`, canvas.toDataURL());
 });
