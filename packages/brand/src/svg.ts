@@ -66,6 +66,13 @@ export function boltSvg(
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000">\n${defs ? `<defs>${defs}</defs>\n` : ""}${body}\n</svg>\n`;
 }
 
+/** B's silhouette in the 1000-unit frame as one path's data. */
+export function boltSilhouettePath(): string {
+  return drawBoltSilhouette()
+    .map((r) => `M${n1(r.x)} ${n1(r.y)}h${n1(r.width)}v${n1(r.height)}h${n1(-r.width)}z`)
+    .join("");
+}
+
 /**
  * B's silhouette in one `colour`, centred in a square SVG with `inset` of its side clear around
  * the bolt's height: an icon for small sizes and single-colour surfaces.
@@ -79,8 +86,5 @@ export function boltGlyphSvg(colour: string, inset: number): string {
   const side = (bottom - top) / (1 - 2 * inset);
   const x = (left + right) / 2 - side / 2;
   const y = (top + bottom) / 2 - side / 2;
-  const path = runs
-    .map((r) => `M${n1(r.x)} ${n1(r.y)}h${n1(r.width)}v${n1(r.height)}h${n1(-r.width)}z`)
-    .join("");
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${n1(x)} ${n1(y)} ${n1(side)} ${n1(side)}"><path fill="${colour}" d="${path}"/></svg>\n`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${n1(x)} ${n1(y)} ${n1(side)} ${n1(side)}"><path fill="${colour}" d="${boltSilhouettePath()}"/></svg>\n`;
 }
