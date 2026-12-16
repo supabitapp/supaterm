@@ -246,6 +246,6 @@ const MOVES: Record<MotionName, (cell: Cell, t: number, a: number) => CellMove> 
 export const moveCell = (motion: Motion, cell: Cell) =>
   MOVES[motion.name](cell, motion.t, motion.amplitude);
 
-/** Motions that set their own presence, so a passing pulse must not switch extra cells on. */
+/** Whether a passing pulse may switch B's gap cells on: not in motions that set their own presence. */
 export const fillsGaps = (name: MotionName) =>
   name !== "still" && name !== "resolve" && name !== "errshort";

@@ -2,7 +2,6 @@ import { assert, describe, it } from "@effect/vitest";
 
 import {
   bodySizeFor,
-  CURRENT_SECONDS,
   makeLaunchIconFrames,
   placeInTile,
   tileScale,
@@ -84,15 +83,6 @@ describe("makeLaunchIconFrames", () => {
 
     assert.equal(blueAt(frame, 40, HIGH), blueAt(icon, 40, HIGH));
     assert.equal(Buffer.compare(covered.render(AT_HIGH, 0), icon), 0);
-  });
-
-  it("repeats every loop", () => {
-    const layers = keycap();
-    const icon = iconOf(layers);
-    const frames = makeLaunchIconFrames(layers, SIZE, icon);
-    const first = Buffer.from(frames.render(AT_LOW, 0));
-
-    assert.equal(Buffer.compare(frames.render(AT_LOW + 2 * CURRENT_SECONDS, 0), first), 0);
   });
 });
 

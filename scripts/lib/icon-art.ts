@@ -7,6 +7,7 @@ import * as Digest from "effect/crypto/Digest";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import { build } from "esbuild";
 import sharp from "sharp";
@@ -62,27 +63,22 @@ export const renderIconArt = Effect.fn("renderIconArt")(function* (repositoryRoo
   const path = yield* Path.Path;
   const keycap = yield* fs.readFileString(path.join(repositoryRoot, KEYCAP_ART));
   const edge = Buffer.from(yield* fs.readFile(path.join(repositoryRoot, EDGE_ART)));
-  const layers = (channel: Channel) => {
-    const svgs = iconLayerSvgs(keycap, channel);
-    const png = (layer: keyof typeof svgs) =>
-      Effect.tryPromise({
-        try: () =>
-          sharp(Buffer.from(svgs[layer]))
-            .png({ compressionLevel: 9, adaptiveFiltering: true })
-            .toBuffer(),
-        catch: (cause) => new IconArtRenderError({ layer: `${channel} ${layer}`, cause }),
-      });
-    return Effect.all(
+  const layers = (channel: Channel) =>
+    Effect.all(
       {
-        housing: png("housing"),
-        backlight: png("backlight"),
-        key: png("key"),
-        legend: png("legend"),
+        ...Record.map(iconLayerSvgs(keycap, channel), (svg, layer) =>
+          Effect.tryPromise({
+            try: () =>
+              sharp(Buffer.from(svg))
+                .png({ compressionLevel: 9, adaptiveFiltering: true })
+                .toBuffer(),
+            catch: (cause) => new IconArtRenderError({ layer: `${channel} ${layer}`, cause }),
+          }),
+        ),
         edge: Effect.succeed(edge),
       },
       { concurrency: "unbounded" },
     );
-  };
   return yield* Effect.all(
     { prod: layers("prod"), nightly: layers("nightly"), dev: layers("dev") },
     { concurrency: "unbounded" },

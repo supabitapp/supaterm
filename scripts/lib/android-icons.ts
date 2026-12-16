@@ -26,25 +26,6 @@ const render = <A>(layer: string, run: () => Promise<A>) =>
 const resized = (channel: Channel, artwork: Buffer, size: number) =>
   render(`${channel}-${size}`, () => sharp(artwork).resize(size, size).png().toBuffer());
 
-// Legacy icons and in-app branding use the part launchers show.
-const visible = (channel: Channel, artwork: Buffer) =>
-  render(`${channel}-legacy`, () => {
-    const inset = (ART_SIZE - VISIBLE_SIZE) / 2;
-    return sharp(artwork)
-      .extract({ left: inset, top: inset, width: VISIBLE_SIZE, height: VISIBLE_SIZE })
-      .resize(LEGACY_CANVAS, LEGACY_CANVAS)
-      .png()
-      .toBuffer();
-  });
-
-// Android's adaptive icon cannot draw the keycap's depth, so its art is B in its glow on the key's face.
-const art = (channel: Channel) =>
-  render(`${channel}-art`, () =>
-    sharp(Buffer.from(boltOnFaceSvg(channel, ART_SIZE, BOLT_HEIGHT)))
-      .png()
-      .toBuffer(),
-  );
-
 // White on clear, as Android tints them: the status bar's 24dp notification icon with its 2dp
 // margin, and the themed launcher icon's 108dp layer with B about 48dp tall.
 const SILHOUETTES = [
@@ -82,9 +63,24 @@ export const generateAndroidIcons = Effect.fn("generateAndroidIcons")(function* 
       ),
     );
   }
+  const inset = (ART_SIZE - VISIBLE_SIZE) / 2;
   for (const channel of CHANNELS) {
-    const artwork = yield* art(channel);
-    add(`android-icon-${channel}.png`, yield* visible(channel, artwork));
+    // B in its glow on the key's face, and the part launchers show for legacy icons and branding.
+    const artwork = yield* render(`${channel}-art`, () =>
+      sharp(Buffer.from(boltOnFaceSvg(channel, ART_SIZE, BOLT_HEIGHT)))
+        .png()
+        .toBuffer(),
+    );
+    add(
+      `android-icon-${channel}.png`,
+      yield* render(`${channel}-legacy`, () =>
+        sharp(artwork)
+          .extract({ left: inset, top: inset, width: VISIBLE_SIZE, height: VISIBLE_SIZE })
+          .resize(LEGACY_CANVAS, LEGACY_CANVAS)
+          .png()
+          .toBuffer(),
+      ),
+    );
     add(
       `android-icon-background-${channel}.png`,
       yield* resized(channel, artwork, ADAPTIVE_CANVAS),
