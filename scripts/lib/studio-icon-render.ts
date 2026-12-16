@@ -12,7 +12,7 @@ import { build } from "esbuild";
 import { chromium } from "playwright-core";
 import sharp from "sharp";
 
-import { BRAND_ASSET_PATHS, ICON_DOCUMENT } from "./brand-assets.ts";
+import { BRAND_ASSET_PATHS } from "./brand-assets.ts";
 
 export const ICON_CHANNELS = ["prod", "nightly", "dev"] as const;
 export type IconChannel = (typeof ICON_CHANNELS)[number];
@@ -25,8 +25,8 @@ export const SCREEN_ART_SIZE = 1536;
  * bolt's glow, and the bolt's LEDs alone, drawn as glass.
  */
 const RenderedLayers = Schema.Struct({ matrix: Schema.String, bolt: Schema.String });
-export type IconLayer = keyof typeof RenderedLayers.fields;
-export type IconLayers = Readonly<Record<IconLayer, Buffer>>;
+type IconLayer = keyof typeof RenderedLayers.fields;
+type IconLayers = Readonly<Record<IconLayer, Buffer>>;
 
 export interface StudioIconRender {
   readonly layers: IconLayers;
@@ -39,24 +39,6 @@ const decodeRendered = Schema.decodeUnknownEffect(
   Schema.Record(Schema.Literals(ICON_CHANNELS), RenderedChannel),
 );
 
-const LedLayout = Schema.Struct({
-  x: Schema.Number,
-  y: Schema.Number,
-  pitchX: Schema.Number,
-  pitchY: Schema.Number,
-});
-const decodeLaunchArt = Schema.decodeUnknownEffect(
-  Schema.Struct({ layers: RenderedLayers, leds: LedLayout }),
-);
-
-/** What the desktop app's launch animation is made from, shared by every channel. */
-export interface LaunchIconArt {
-  /** The icon's layers with every LED off. */
-  readonly layers: IconLayers;
-  /** Where the bolt's first LED and the step to its neighbours fall, as fractions of a layer. */
-  readonly leds: typeof LedLayout.Type;
-}
-
 export class StudioIconRenderError extends Schema.TaggedError<StudioIconRenderError>()(
   "StudioIconRenderError",
   { cause: Schema.Defect() },
@@ -65,6 +47,12 @@ export class StudioIconRenderError extends Schema.TaggedError<StudioIconRenderEr
     return "Failed to render the app icon from the studio's bolt.";
   }
 }
+
+const ICON_PROJECTS = [
+  BRAND_ASSET_PATHS.productionIconComposerProject,
+  BRAND_ASSET_PATHS.nightlyIconComposerProject,
+  BRAND_ASSET_PATHS.developmentIconComposerProject,
+] as const;
 
 const ICON_MODULE = "apps/marketing/src/lib/boltComputer/icon.ts";
 
@@ -126,28 +114,18 @@ export const renderStudioIcons = Effect.fn("renderStudioIcons")(function* (repos
     Effect.flatMap(decodeRendered),
     Effect.mapError((cause) => new StudioIconRenderError({ cause })),
   );
-  const launch = yield* attempt(() =>
-    page.evaluate(`StudioIcon.renderLaunchIconArt(${ICON_LAYER_SIZE})`),
-  ).pipe(
-    Effect.flatMap(decodeLaunchArt),
-    Effect.mapError((cause) => new StudioIconRenderError({ cause })),
-  );
   return {
     channels: yield* Effect.all({
       prod: toBuffers(rendered.prod),
       nightly: toBuffers(rendered.nightly),
       dev: toBuffers(rendered.dev),
     }),
-    launch: {
-      layers: yield* toLayers(launch.layers),
-      leds: launch.leds,
-    } satisfies LaunchIconArt,
   };
 }, Effect.scoped);
 
 /**
- * A digest of everything the icons are rendered from: each source file the icon module bundles,
- * and the production appearance settings.
+ * A digest of everything the icons are rendered from: every file of each channel's Icon Composer
+ * project, and each source file the studio's icon module bundles for Android.
  */
 export const iconInputsDigest = Effect.fn("iconInputsDigest")(function* (repositoryRoot: string) {
   const fs = yield* FileSystem.FileSystem;
@@ -163,10 +141,17 @@ export const iconInputsDigest = Effect.fn("iconInputsDigest")(function* (reposit
       logLevel: "silent",
     }),
   );
-  const files = [
-    ...Object.keys(metafile.inputs),
-    path.join(BRAND_ASSET_PATHS.productionIconComposerProject, ICON_DOCUMENT),
-  ].toSorted();
+  const projectFiles: Array<string> = [];
+  for (const project of ICON_PROJECTS) {
+    for (const entry of yield* fs.readDirectory(path.join(repositoryRoot, project), {
+      recursive: true,
+    })) {
+      const file = path.join(project, entry);
+      const info = yield* fs.stat(path.join(repositoryRoot, file));
+      if (info.type === "File" && path.basename(file) !== ".DS_Store") projectFiles.push(file);
+    }
+  }
+  const files = [...Object.keys(metafile.inputs), ...projectFiles].toSorted();
   const parts: Array<Uint8Array> = [];
   for (const file of files) {
     parts.push(new TextEncoder().encode(`${file}\n`));

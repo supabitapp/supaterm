@@ -32,7 +32,8 @@ export const BRAND_ASSET_PATHS = {
   developmentDesktopIconPng: "assets/dev/blueprint-macos-1024.png",
   developmentDesktopDarkIconPng: "assets/dev/blueprint-macos-dark-512.png",
 
-  // Brands differ only in the bolt, which this render switches off.
+  // The old bolt with its LEDs off, for the Dock's launch animation. No longer exported: they
+  // stay as they are while that animation is paused, until it is rebuilt for the v3c icon.
   macUnlitIconPng: "assets/prod/black-macos-unlit-1024.png",
   macUnlitDarkIconPng: "assets/prod/black-macos-unlit-dark-512.png",
   developmentWindowsIconIco: "assets/dev/blueprint-windows.ico",
@@ -43,8 +44,6 @@ export const BRAND_ASSET_PATHS = {
   developmentWebIcon192Png: "assets/dev/blueprint-web-icon-192x192.png",
   developmentWebIcon512Png: "assets/dev/blueprint-web-icon-512x512.png",
 } as const;
-
-export const ICON_DOCUMENT = "icon.json";
 
 export type WebAssetBrand = "development" | "nightly" | "production";
 
