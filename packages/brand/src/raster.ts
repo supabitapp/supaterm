@@ -82,16 +82,40 @@ export function makeBoltRaster(
     radius: number,
   ) {
     const scale = 1 / (2 * radius + 1);
+    // The four channels' running sums in one walk along the line.
     for (let line = 0; line < lines; line++) {
       const base = line * lineStride;
-      for (let ch = 0; ch < 4; ch++) {
-        let sum = 0;
-        for (let i = 0; i < Math.min(radius, length); i++) sum += from[base + i * stride + ch] ?? 0;
-        for (let i = 0; i < length; i++) {
-          if (i + radius < length) sum += from[base + (i + radius) * stride + ch] ?? 0;
-          if (i > radius) sum -= from[base + (i - radius - 1) * stride + ch] ?? 0;
-          to[base + i * stride + ch] = sum * scale;
+      let r = 0;
+      let g = 0;
+      let b = 0;
+      let a = 0;
+      for (let i = 0; i < Math.min(radius, length); i++) {
+        const o = base + i * stride;
+        r += from[o] ?? 0;
+        g += from[o + 1] ?? 0;
+        b += from[o + 2] ?? 0;
+        a += from[o + 3] ?? 0;
+      }
+      for (let i = 0; i < length; i++) {
+        if (i + radius < length) {
+          const o = base + (i + radius) * stride;
+          r += from[o] ?? 0;
+          g += from[o + 1] ?? 0;
+          b += from[o + 2] ?? 0;
+          a += from[o + 3] ?? 0;
         }
+        if (i > radius) {
+          const o = base + (i - radius - 1) * stride;
+          r -= from[o] ?? 0;
+          g -= from[o + 1] ?? 0;
+          b -= from[o + 2] ?? 0;
+          a -= from[o + 3] ?? 0;
+        }
+        const o = base + i * stride;
+        to[o] = r * scale;
+        to[o + 1] = g * scale;
+        to[o + 2] = b * scale;
+        to[o + 3] = a * scale;
       }
     }
   }

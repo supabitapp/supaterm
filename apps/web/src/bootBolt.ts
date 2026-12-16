@@ -20,22 +20,27 @@ void fetch("/bolt.svg")
   .catch(() => {});
 
 let striking = false;
+let working = () => false;
+// Reduce Motion stops B mid-strike, as the boot screen's CSS animations stop, and lets it resume.
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+reducedMotion.addEventListener("change", () => strikeBootBolt(working));
 
 /**
  * B in the boot screen's icon strikes as the landing page's does while `working` holds, and
  * stops when it no longer does or the app replaces the boot screen.
  */
-export function strikeBootBolt(working: () => boolean) {
+export function strikeBootBolt(isWorking: () => boolean) {
+  working = isWorking;
   const canvas = document.getElementById("boot-bolt");
-  if (striking || !(canvas instanceof HTMLCanvasElement)) return;
+  if (striking || reducedMotion.matches || !(canvas instanceof HTMLCanvasElement)) return;
   const context = canvas.getContext("2d");
-  if (!context || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (!context) return;
   striking = true;
   const draw = (now: number) => {
     const size = Math.round(canvas.clientWidth * Math.min(2, devicePixelRatio || 1));
     if (canvas.width !== size) canvas.width = canvas.height = size;
     context.clearRect(0, 0, size, size);
-    if (!canvas.isConnected || !working()) {
+    if (!canvas.isConnected || !working() || reducedMotion.matches) {
       striking = false;
       return;
     }
