@@ -14,6 +14,7 @@ import {
   worktreeSetupSettledTurn,
 } from "@supaterm/client-runtime/worktree-setup";
 import { resolveUserMessagePresentation } from "@supaterm/client-runtime/user-message";
+import { agentRequestIsLogRow } from "@supaterm/client-runtime/agent-request";
 import {
   isLiveSubagentTurnItem,
   createSubagentWakeMatcher,
@@ -2916,30 +2917,11 @@ function timelineRowIsWorkLog(row: MessagesTimelineRow | undefined): boolean {
       row.kind === "work-toggle" ||
       row.kind === "work-live" ||
       row.kind === "thinking" ||
-      (row.kind === "event" && timelineEventIsWorkLog(row.projectedItem)))
+      (row.kind === "event" &&
+        (row.projectedItem.item.type === "run_interrupt_result" ||
+          row.projectedItem.item.type === "subagent" ||
+          agentRequestIsLogRow(row.projectedItem))))
   );
-}
-
-export function timelineEventIsWorkLog({
-  item,
-  visibility,
-}: OrchestrationV2ProjectedTurnItem): boolean {
-  const answerable = visibility === "local";
-  switch (item.type) {
-    case "subagent":
-    case "run_interrupt_result":
-      return true;
-    case "secret_request":
-      return item.secretStatus === "pending"
-        ? !answerable
-        : !(item.secretStatus === "cancelled" && item.timedOut === true);
-    case "link_request":
-      return item.linkStatus !== "pending" || !answerable;
-    case "handoff_request":
-      return item.handoffStatus !== "pending" || !answerable;
-    default:
-      return false;
-  }
 }
 
 function attachCreatedThreadSummaries(

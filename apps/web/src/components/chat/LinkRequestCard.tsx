@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { agentRequestDisplayIsLogRow } from "@supaterm/client-runtime/agent-request";
 import {
   ANOTHER_ADDRESS,
   type LinkableMachine,
@@ -76,7 +77,7 @@ export function LinkRequestCard(props: {
     (access: AuthMcpClientAccess) => messages(accessConfig[access].label),
     messages,
   );
-  if (display.kind === "answered" || display.kind === "pending-elsewhere") {
+  if (agentRequestDisplayIsLogRow(display)) {
     const Icon =
       display.kind === "pending-elsewhere"
         ? LinkIcon

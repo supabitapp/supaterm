@@ -155,7 +155,6 @@ import {
   TIMELINE_MINIMAP_TARGET_OFFSET,
   resolveWorktreeSetupLabel,
   timelineRowHistoryEndOrdinal,
-  timelineEventIsWorkLog,
 } from "./MessagesTimeline.logic";
 import { worktreeSetupAgentStarted } from "@supaterm/client-runtime/worktree-setup";
 import type { ThreadFindMatch } from "./threadFind";
@@ -2035,7 +2034,6 @@ function getItemType(item: MessagesTimelineRow) {
 }
 
 const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: TimelineRow }) {
-  const isWorkLogEvent = row.kind === "event" && timelineEventIsWorkLog(row.projectedItem);
   const isWorkLogRow =
     row.kind === "work" ||
     row.kind === "work-live" ||
@@ -2045,7 +2043,10 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
   return (
     <div
       className={cn(
-        isWorkLogRow || isWorkLogEvent || row.kind === "working" || row.kind === "worktree-setup"
+        isWorkLogRow ||
+          row.kind === "event" ||
+          row.kind === "working" ||
+          row.kind === "worktree-setup"
           ? undefined
           : row.kind === "turn-fold"
             ? "pb-1.5"
@@ -2055,7 +2056,6 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
                     row.message.role === "assistant" &&
                     !row.showAssistantMeta) ||
                   row.kind === "context-compaction" ||
-                  row.kind === "event" ||
                   row.kind === "attempt-fold" ||
                   row.kind === "html-render" ||
                   row.kind === "sent-message" ||
@@ -2113,7 +2113,11 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
       {row.kind === "mcp-app" ? <McpAppTimelineRow row={row} /> : null}
       {row.kind === "working" ? <WorkingTimelineRow row={row} /> : null}
       {row.kind === "worktree-setup" ? <WorktreeSetupTimelineRow row={row} /> : null}
-      {row.kind === "event" ? <V2EventTimelineRow row={row} /> : null}
+      {row.kind === "event" ? (
+        <WorkLogBlock continues={row.continuesWorkLog}>
+          <V2EventTimelineRow row={row} />
+        </WorkLogBlock>
+      ) : null}
     </div>
   );
 });

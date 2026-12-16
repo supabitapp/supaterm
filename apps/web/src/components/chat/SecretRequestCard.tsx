@@ -1,4 +1,5 @@
 import { pipe } from "effect/Function";
+import { agentRequestDisplayIsLogRow } from "@supaterm/client-runtime/agent-request";
 import {
   secretRequestAnswerInput,
   secretRequestDisplay,
@@ -75,7 +76,7 @@ export function SecretRequestCard(props: {
       </div>
     );
   }
-  if (display.kind === "answered" || display.kind === "pending-elsewhere") {
+  if (agentRequestDisplayIsLogRow(display)) {
     const Icon =
       display.kind === "pending-elsewhere"
         ? LockIcon

@@ -87,6 +87,10 @@
       "types": "./src/savedViews.ts",
       "default": "./src/savedViews.ts"
     },
+    "./agent-request": {
+      "types": "./src/agentRequest.ts",
+      "default": "./src/agentRequest.ts"
+    },
     "./handoff-request": {
       "types": "./src/handoffRequest.ts",
       "default": "./src/handoffRequest.ts"

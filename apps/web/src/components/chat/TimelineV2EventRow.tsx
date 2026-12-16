@@ -1,13 +1,11 @@
 import { useGT } from "gt-react";
 import { ChevronDownIcon, ChevronUpIcon } from "@supaterm/icons";
-import { WorkLogBlock } from "./WorkLog";
 import { use } from "react";
 import { V2LifecycleRow } from "./V2LifecycleRow";
 import { HandoffRequestCard } from "./HandoffRequestCard";
 import { LinkRequestCard } from "./LinkRequestCard";
 import { SecretRequestCard } from "./SecretRequestCard";
 import { TimelineRowCtx, type TimelineRow } from "./timelineRowContext";
-import { timelineEventIsWorkLog } from "./MessagesTimeline.logic";
 
 export function V2EventTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "event" }> }) {
   const ctx = use(TimelineRowCtx);
@@ -24,7 +22,7 @@ export function V2EventTimelineRow({ row }: { row: Extract<TimelineRow, { kind: 
     const disclosure = row.agentDisclosure;
     const Chevron = disclosure?.expanded ? ChevronUpIcon : ChevronDownIcon;
     return (
-      <WorkLogBlock continues={row.continuesWorkLog}>
+      <>
         {(row.subagents ?? [row.projectedItem]).map(({ item: child }) => (
           <V2LifecycleRow
             key={child.id}
@@ -45,43 +43,46 @@ export function V2EventTimelineRow({ row }: { row: Extract<TimelineRow, { kind: 
             <Chevron aria-hidden className="size-3.5 shrink-0" />
           </button>
         ) : null}
-      </WorkLogBlock>
+      </>
     );
   }
-  const content =
-    item.type === "secret_request" ? (
+  if (item.type === "secret_request") {
+    return (
       <SecretRequestCard
         environmentId={ctx.activeThreadEnvironmentId}
         item={item}
         visibility={visibility}
       />
-    ) : item.type === "handoff_request" ? (
+    );
+  }
+  if (item.type === "handoff_request") {
+    return (
       <HandoffRequestCard
         environmentId={ctx.activeThreadEnvironmentId}
         item={item}
         visibility={visibility}
       />
-    ) : item.type === "link_request" ? (
+    );
+  }
+  if (item.type === "link_request") {
+    return (
       <LinkRequestCard
         environmentId={ctx.activeThreadEnvironmentId}
         item={item}
         visibility={visibility}
       />
-    ) : (
-      <V2LifecycleRow
-        environmentId={ctx.activeThreadEnvironmentId}
-        item={item}
-        resourceSummary={row.resourceSummary}
-        runs={ctx.runs}
-        onOpenThread={ctx.onOpenThread}
-        onRetryWorkspacePreparation={
-          retryRunId === null ? undefined : () => ctx.onRetryWorkspacePreparation?.(retryRunId)
-        }
-      />
     );
-  return timelineEventIsWorkLog(row.projectedItem) ? (
-    <WorkLogBlock continues={row.continuesWorkLog}>{content}</WorkLogBlock>
-  ) : (
-    content
+  }
+  return (
+    <V2LifecycleRow
+      environmentId={ctx.activeThreadEnvironmentId}
+      item={item}
+      resourceSummary={row.resourceSummary}
+      runs={ctx.runs}
+      onOpenThread={ctx.onOpenThread}
+      onRetryWorkspacePreparation={
+        retryRunId === null ? undefined : () => ctx.onRetryWorkspacePreparation?.(retryRunId)
+      }
+    />
   );
 }
