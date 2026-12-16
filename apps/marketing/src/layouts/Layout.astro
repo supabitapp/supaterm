@@ -440,13 +440,17 @@ const navBolt = boltGlyphSvg("#FFD700", 0);
   @media (prefers-reduced-motion: no-preference) {
     @supports (animation-timeline: scroll()) and (scale: pow(0.5, 0.5)) {
       :global(.page:has(.floating-b[data-dock])) .nav-brand-bolt {
-        animation: nav-bolt-dock linear both;
+        animation-name: nav-bolt-dock;
+        animation-timing-function: linear;
+        animation-fill-mode: both;
         animation-timeline: scroll(root);
         animation-range: var(--dock-distance) calc(var(--dock-distance) + 1px);
       }
 
       :global(.page:has(.floating-b[data-dock])) .nav-brand-name {
-        animation: nav-name-dock ease-in-out both;
+        animation-name: nav-name-dock;
+        animation-timing-function: ease-in-out;
+        animation-fill-mode: both;
         animation-timeline: scroll(root);
         animation-range: calc(var(--dock-distance) * 0.7) var(--dock-distance);
       }
