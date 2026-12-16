@@ -103,7 +103,8 @@ const run = (input: {
   }).pipe(Effect.scoped);
 
 describe("DesktopLaunchIcon", () => {
-  it.effect("thinks until settled, then hands the Dock back the bundle's icon", () =>
+  // Skipped while the launch animation is paused for v3c (PAUSED_FOR_V3C).
+  it.effect.skip("thinks until settled, then hands the Dock back the bundle's icon", () =>
     Effect.gen(function* () {
       const { atWindow, settled, dockIcons } = yield* run({ windowShowsAfterSeconds: 3 });
 
@@ -114,7 +115,8 @@ describe("DesktopLaunchIcon", () => {
     }),
   );
 
-  it.effect("keeps thinking through a quick launch so the rainbow still shows", () =>
+  // Skipped while the launch animation is paused for v3c (PAUSED_FOR_V3C).
+  it.effect.skip("keeps thinking through a quick launch so the rainbow still shows", () =>
     Effect.gen(function* () {
       const { stillThinking, dockIcons } = yield* run({ windowShowsAfterSeconds: 0.5 });
 
@@ -123,7 +125,8 @@ describe("DesktopLaunchIcon", () => {
     }),
   );
 
-  it.effect("draws frames in the appearance the Dock is showing the icon in", () =>
+  // Skipped while the launch animation is paused for v3c (PAUSED_FOR_V3C).
+  it.effect.skip("draws frames in the appearance the Dock is showing the icon in", () =>
     Effect.gen(function* () {
       const cases = [
         [{ iconAppearance: "", systemDarkMode: false }, "light"],

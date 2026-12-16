@@ -30,6 +30,9 @@ const FADE_SECONDS = 0.6;
 const MIN_THINKING_SECONDS = 2.4;
 // A launch that never shows a window stops animating rather than repaint the Dock for good.
 const MAX_THINKING_SECONDS = 60;
+// Paused for the v3c keycap icon: the frames still light the old bolt's LEDs, which it no
+// longer has. Rebuild them from v3c's layers, then drop this.
+const PAUSED_FOR_V3C = true;
 
 export class DesktopLaunchIcon extends Context.Service<
   DesktopLaunchIcon,
@@ -78,7 +81,11 @@ export const make = Effect.gen(function* () {
   const settleRequested = yield* Deferred.make<void>();
 
   const dockAppearance = Effect.gen(function* () {
-    if (environment.platform !== "darwin" || (yield* electronTheme.prefersReducedMotion)) {
+    if (
+      PAUSED_FOR_V3C ||
+      environment.platform !== "darwin" ||
+      (yield* electronTheme.prefersReducedMotion)
+    ) {
       return Option.none<DesktopAssets.IconAppearance>();
     }
     return dockAppearanceFor(
