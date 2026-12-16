@@ -429,12 +429,46 @@ const navBolt = boltGlyphSvg("#FFD700", 0);
     height: var(--bolt-size);
   }
 
-  :global(.page:has(.floating-b[data-dock])) .nav {
-    --dock-open: 0;
-  }
-
   :global(.page:has(.floating-b[data-dock])) .nav:not(.has-bolt) .nav-brand-bolt {
     opacity: 0;
+  }
+
+  :global(.page:has(.floating-b[data-dock])) .nav:not(.has-bolt) .nav-brand-name {
+    transform: translateX(calc(-1 * (var(--bolt-size) + var(--bolt-gap))));
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: scroll()) {
+      :global(.page:has(.floating-b[data-dock])) .nav-brand-bolt {
+        animation: nav-bolt-dock linear both;
+        animation-timeline: scroll(root);
+        animation-range: var(--dock-distance) calc(var(--dock-distance) + 1px);
+      }
+
+      :global(.page:has(.floating-b[data-dock])) .nav-brand-name {
+        animation: nav-name-dock ease-in-out both;
+        animation-timeline: scroll(root);
+        animation-range: calc(var(--dock-distance) * 0.7) var(--dock-distance);
+      }
+    }
+  }
+
+  @keyframes nav-bolt-dock {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  @keyframes nav-name-dock {
+    from {
+      transform: translateX(calc(-1 * (var(--bolt-size) + var(--bolt-gap))));
+    }
+    to {
+      transform: none;
+    }
   }
 
   .nav.is-struck .nav-brand-bolt :global(svg) {
@@ -453,7 +487,6 @@ const navBolt = boltGlyphSvg("#FFD700", 0);
   }
 
   .nav-brand-name {
-    transform: translateX(calc((var(--dock-open, 1) - 1) * (var(--bolt-size) + var(--bolt-gap))));
     font-size: 16px;
     font-weight: 650;
     letter-spacing: -0.025em;
