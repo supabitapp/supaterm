@@ -81,7 +81,8 @@ After a plain stable release and its npm launcher are published, **Release** sta
 [Mobile Production](../../.github/workflows/mobile-eas-production.yml) on `main`. It checks the
 published tag against the release commit, builds iOS and Android from that commit, and verifies
 the version in each signed binary before uploading to TestFlight and Google Play internal testing.
-Each platform then runs [Mobile Store Review](../../.github/workflows/mobile-store-review.yml)
+Screenshot capture runs alongside the builds. An early iOS warning gives you time to resolve a
+blocking review while the build runs. Each platform then runs [Mobile Store Review](../../.github/workflows/mobile-store-review.yml)
 independently. Check the Mobile Production run for the review results and exact build numbers.
 Apple releases iOS updates automatically after approval. Google Play receives a full production
 rollout for review and publishes it under the Play account's publishing settings. Android builds
@@ -105,9 +106,9 @@ Rerunning a completed operation checks Apple's current state and skips the dupli
 If Apple no longer returns a submission ID for an approved build, withdrawal stops. Use
 **Cancel This Release** on that version in App Store Connect.
 
-Review checks the signed build manifest against the stable tag and captures the
-[native screenshot matrix](mobile-app-store-screenshots.md) at that commit. To reuse a capture,
-supply its run ID in `screenshots_run_id`. The Android assets include a 512-pixel icon cropped
+Review checks the signed build manifest against the stable tag. Manual retries capture the
+[native screenshot matrix](mobile-app-store-screenshots.md) again unless you supply the run ID
+of a successful capture from the same commit in `screenshots_run_id`. The Android assets include a 512-pixel icon cropped
 from the production launcher artwork and the checked-in feature graphic.
 
 Ordinary pushes to `main` retain fingerprint-based builds, beta distribution, and compatible OTA

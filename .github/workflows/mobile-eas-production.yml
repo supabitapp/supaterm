@@ -309,27 +309,80 @@ jobs:
           eas update --channel production --environment production --platform "$MOBILE_PLATFORM" \
             --message "$message" --non-interactive
 
-  review:
-    name: Store review
-    needs: [prepare, production]
-    if: ${{ !cancelled() && inputs.mode == 'build' && needs.prepare.result == 'success' && needs.prepare.outputs.enabled == 'true' }}
-    strategy:
-      fail-fast: false
-      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
-    permissions:
+  ios_review_status:
+    name: Check for an existing iOS review
+    needs: prepare
+    if: inputs.mode == 'build' && inputs.platform != 'android' && needs.prepare.outputs.enabled == 'true'
+    runs-on: depot-ubuntu-24.04
+    environment: release
+    continue-on-error: true
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-mise
+        with:
+          cache: false
+      - uses: ./.github/actions/setup-store-fastlane
+        with:
+          platform: ios
+          service-account-token: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
+      - name: Warn while the build runs if Apple is holding a review or release
+        working-directory: apps/mobile
+        env:
+          FASTLANE_SKIP_UPDATE_CHECK: "true"
+          FASTLANE_SKIP_DOCS: "true"
+        run: bundle exec fastlane ios review_status
+
+  capture_ios:
+    needs: prepare
+    if: inputs.mode == 'build' && inputs.platform != 'android' && needs.prepare.outputs.enabled == 'true'
+    uses: ./.github/workflows/mobile-showcase-screenshots.yml
+    with:
+      platform: ios
+      source_sha: ${{ needs.prepare.outputs.sha }}
+
+  review_ios:
+    name: Store review (ios)
+    needs: [prepare, production, capture_ios]
+    if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.capture_ios.result == 'success' }}
+    permissions: &review-permissions
       actions: read
       contents: read
       deployments: write
     uses: ./.github/workflows/mobile-store-review.yml
     with:
-      platform: ${{ matrix.platform }}
+      platform: ios
       version: ${{ needs.prepare.outputs.version }}
+      screenshots_run_id: ${{ format('{0}', github.run_id) }}
       build_run_id: ${{ format('{0}', github.run_id) }}
-    secrets:
+    secrets: &review-secrets
       EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
       OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
       MOBILE_REVIEW_PAIRING_URL: ${{ secrets.MOBILE_REVIEW_PAIRING_URL }}
       MOBILE_REVIEW_INVITE_URL: ${{ secrets.MOBILE_REVIEW_INVITE_URL }}
+
+  capture_android:
+    needs: prepare
+    if: inputs.mode == 'build' && inputs.platform != 'ios' && needs.prepare.outputs.enabled == 'true'
+    uses: ./.github/workflows/mobile-showcase-screenshots.yml
+    with:
+      platform: android
+      source_sha: ${{ needs.prepare.outputs.sha }}
+
+  review_android:
+    name: Store review (android)
+    needs: [prepare, production, capture_android]
+    if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.capture_android.result == 'success' }}
+    permissions: *review-permissions
+    uses: ./.github/workflows/mobile-store-review.yml
+    with:
+      platform: android
+      version: ${{ needs.prepare.outputs.version }}
+      screenshots_run_id: ${{ format('{0}', github.run_id) }}
+      build_run_id: ${{ format('{0}', github.run_id) }}
+    secrets: *review-secrets
 
   testflight:
     name: Submit iOS public beta

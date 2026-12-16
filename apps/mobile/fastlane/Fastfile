@@ -38,6 +38,18 @@ def verify_submission_item(submission, version)
   end
 end
 
+def ios_review_blocker(app)
+  review = app.get_in_progress_review_submission(platform: "IOS", includes: "appStoreVersionForReview")
+  if review
+    target = review.app_store_version_for_review
+    return "iOS review #{review.id} is #{review.state} without an app version. Resolve it in App Store Connect." unless target
+    return "iOS #{target.version_string} (#{target.get_build&.version}) is #{review.state}. Resolve or withdraw it before retrying."
+  end
+  pending = app.get_pending_release_app_store_version(platform: "IOS")
+  return unless pending
+  "iOS #{pending.version_string} (#{pending.get_build&.version}) is #{pending.app_version_state}. Release or withdraw it before retrying."
+end
+
 def manage_ios_version(allowed:, completed:)
   version = required_store_env("MOBILE_VERSION")
   number = required_store_env("MOBILE_BUILD_NUMBER")
@@ -156,6 +168,14 @@ platform :ios do
     )
   end
 
+  lane :review_status do
+    store_api_key
+    app = Spaceship::ConnectAPI::App.find("com.supaterm.mobile")
+    UI.user_error!("App Store Connect application was not found") unless app
+    blocker = ios_review_blocker(app)
+    STDOUT.puts "::warning::#{blocker}" if blocker
+  end
+
   desc "Upload screenshots and submit the exact processed build for App Store review"
   lane :review do
     version = required_store_env("MOBILE_VERSION")
@@ -168,16 +188,8 @@ platform :ios do
     submitted_states = active_review_states + pending_release_states + distributed_states + %w[ACCEPTED REPLACED_WITH_NEW_VERSION READY_FOR_SALE]
     submitted = existing && submitted_states.include?(existing.app_version_state)
     unless submitted
-      review = app.get_in_progress_review_submission(platform: "IOS", includes: "appStoreVersionForReview")
-      if review
-        target = review.app_store_version_for_review
-        UI.user_error!("iOS review #{review.id} is #{review.state} without an app version. Resolve it in App Store Connect.") unless target
-        UI.user_error!("iOS #{target.version_string} (#{target.get_build&.version}) is #{review.state}. Resolve or withdraw it before retrying.")
-      end
-      pending = app.get_pending_release_app_store_version(platform: "IOS")
-      if pending
-        UI.user_error!("iOS #{pending.version_string} (#{pending.get_build&.version}) is #{pending.app_version_state}. Release or withdraw it before retrying.")
-      end
+      blocker = ios_review_blocker(app)
+      UI.user_error!(blocker) if blocker
     end
     build = Timeout.timeout(2700) do
       loop do
