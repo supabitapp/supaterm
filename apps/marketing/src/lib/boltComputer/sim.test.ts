@@ -68,14 +68,9 @@ describe("BoltComputerSim", () => {
   });
 
   it("keeps animating while a state other than idle is shown", () => {
-    const sim = new BoltComputerSim(0.3);
-    advance(sim, 5);
-    sim.setState("working");
-    advance(sim, 10);
+    const sim = new BoltComputerSim(0.3, "working");
+    advance(sim, 15);
     expect(sim.settled).toBe(false);
-    sim.setState("idle");
-    advance(sim, 5);
-    expect(sim.settled).toBe(true);
   });
 
   it("shakes on in error unless told when it may rest", () => {

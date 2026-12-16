@@ -40,7 +40,7 @@ interface Jump {
 
 const CROUCH = 0.11;
 export const POWER_ON = 0.55;
-export const FADE = 0.3;
+const FADE = 0.3;
 const REACTION = 1.6;
 const GLITCH = 0.13;
 export const POINTER_REACH = 700;
@@ -76,14 +76,9 @@ export function restPose(state: BoltComputerState): Pose {
  * hops are scripted on top, and idle comes to rest so the frame loop can stop.
  */
 export class BoltComputerSim {
-  state: BoltComputerState;
-  /** The state before the last switch, null until there has been one. */
-  previous: BoltComputerState | null = null;
-  /** Seconds since it switched on, and since the state last changed. */
+  readonly state: BoltComputerState;
+  /** Seconds since it switched on. */
   age = 0;
-  since = 0;
-  /** How long the previous state had been showing when it changed. */
-  private previousSince = 0;
   pose: Pose = { yaw: 0, pitch: 0, roll: 0, lift: 0, sx: 1, sy: 1 };
   /** The pointer relative to the housing's centre in CSS px, or null when away. */
   pointer: { readonly x: number; readonly y: number } | null = null;
@@ -108,29 +103,10 @@ export class BoltComputerSim {
     this.restAt = restAt;
   }
 
-  setState(state: BoltComputerState) {
-    if (state === this.state) return;
-    this.previous = this.state;
-    this.previousSince = this.since;
-    this.state = state;
-    this.since = 0;
-    this.nextHop = this.age + 3 + this.random() * 4;
-  }
-
-  /** Drop the fade from the last state change, for one made while nothing was drawing. */
-  skipFade() {
-    this.previous = null;
-  }
-
   /** A click: a hop with a full turn, and sparkles round the bolt. */
   poke() {
     this.hop(0.1, this.random() < 0.5 ? 1 : -1);
     this.reactedAt = this.age;
-  }
-
-  /** The previous state's clock, still running while its face fades out. */
-  get previousTime() {
-    return this.previousSince + this.since;
   }
 
   /** Seconds since the last click. */
@@ -144,21 +120,19 @@ export class BoltComputerSim {
     return Math.max(0, Math.min(1, t / FADE, (REACTION + FADE - t) / FADE));
   }
 
-  /** The screen tears briefly as the state changes and as the sparkles start and end. */
+  /** The screen tears briefly as the sparkles start and end. */
   get glitching() {
     const t = this.reaction;
-    const switching = this.previous !== null && this.since < GLITCH;
-    return switching || t < GLITCH || (t >= REACTION && t < REACTION + GLITCH);
+    return t < GLITCH || (t >= REACTION && t < REACTION + GLITCH);
   }
 
   get settled(): boolean {
     return (
       (this.state === "idle" || this.age >= this.restAt) &&
-      faceStill(this.state, this.since) &&
+      faceStill(this.state, this.age) &&
       !this.shaking &&
       this.jump === null &&
       this.age > POWER_ON &&
-      this.since > FADE &&
       this.reaction > REACTION + FADE &&
       this.yaw.resting &&
       this.pitch.resting &&
@@ -190,7 +164,6 @@ export class BoltComputerSim {
 
   private step(dt: number) {
     this.age += dt;
-    this.since += dt;
     const t = this.age;
 
     let { yaw, pitch, roll } = restPose(this.state);
