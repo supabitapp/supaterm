@@ -55,7 +55,7 @@ export function SidebarSnoozeButton({
           }
         >
           {onDismissWoke ? (
-            <ClockSnoozeIcon aria-hidden weight="fill" className="size-3.5" />
+            <ClockSnoozeIcon aria-hidden className="size-3.5" />
           ) : (
             <ClockIcon aria-hidden className="size-3.5" />
           )}
