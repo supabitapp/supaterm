@@ -95,15 +95,15 @@ const run = (input: {
     yield* launchIcon.settle;
     const atWindow = dockIcons.length;
     yield* TestClock.adjust(Duration.seconds(1));
-    const stillThinking = dockIcons.length > atWindow && dockIcons.at(-1) !== null;
+    const stillScanning = dockIcons.length > atWindow && dockIcons.at(-1) !== null;
     yield* TestClock.adjust(Duration.seconds(3));
     const settled = dockIcons.length;
     yield* TestClock.adjust(Duration.seconds(2));
-    return { atWindow, stillThinking, settled, dockIcons };
+    return { atWindow, stillScanning, settled, dockIcons };
   }).pipe(Effect.scoped);
 
 describe("DesktopLaunchIcon", () => {
-  it.effect("thinks until settled, then hands the Dock back the bundle's icon", () =>
+  it.effect("scans until settled, then hands the Dock back the bundle's icon", () =>
     Effect.gen(function* () {
       const { atWindow, settled, dockIcons } = yield* run({ windowShowsAfterSeconds: 3 });
 
@@ -114,11 +114,11 @@ describe("DesktopLaunchIcon", () => {
     }),
   );
 
-  it.effect("keeps thinking through a quick launch so a whole strike still shows", () =>
+  it.effect("keeps scanning through a quick launch so the scan still crosses B twice", () =>
     Effect.gen(function* () {
-      const { stillThinking, dockIcons } = yield* run({ windowShowsAfterSeconds: 0.5 });
+      const { stillScanning, dockIcons } = yield* run({ windowShowsAfterSeconds: 0.5 });
 
-      assert.isTrue(stillThinking);
+      assert.isTrue(stillScanning);
       assert.isNull(dockIcons.at(-1));
     }),
   );

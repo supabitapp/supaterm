@@ -7,13 +7,12 @@ import { paintBolt } from "../src/canvas.ts";
 import { CHANNELS, type Channel } from "../src/channels.ts";
 import {
   bodySizeFor,
-  keyGold,
   makeLaunchIconFrames,
   placeInTile,
   tileScale,
   type LaunchIconFrames,
 } from "../src/dock.ts";
-import { ICON_BOLT, iconLayerSvgs, type IconLayer } from "../src/icon.ts";
+import { ICON_BOLT, iconLayerSvgs, KEYCAP_VIEW, type IconLayer } from "../src/icon.ts";
 import { drawBolt, BOLT_GRID, BOLT_SHAPE, type BoltShape } from "../src/bolt.ts";
 import { BOLT_STATES, MOTIONS, smooth, type MotionName } from "../src/motions.ts";
 import { ERROR, GOLD, ICON, inChannel, type BoltPalette } from "../src/palette.ts";
@@ -31,7 +30,6 @@ type PaletteName = keyof typeof PALETTES;
 
 const ICON_SIZE = 420;
 const DOCK_SIZE = 256;
-const KEYCAP_VIEW = { x: 150, y: 150, size: 724 };
 
 const state = {
   channel: "prod" as Channel,
@@ -168,7 +166,6 @@ async function loadChannel(channel: Channel): Promise<ChannelArt> {
       housing: inTile(housing),
       backlight: inTile(backlight),
       key: inTile(key),
-      gold: placeInTile(keyGold(bitmapOf(key, body)), body, DOCK_SIZE, scale),
       legend: inTile(legend),
       edge: inTile(edge),
     },

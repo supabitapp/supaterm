@@ -3,7 +3,7 @@ import { assert, describe, it } from "@effect/vitest";
 import keycap from "../art/keycap.svg?raw";
 
 import { recolorHex } from "./channels.ts";
-import { ICON_BOLT } from "./icon.ts";
+import { ICON_BOLT, KEYCAP_VIEW } from "./icon.ts";
 import { drawBolt, BOLT_GRID } from "./bolt.ts";
 
 function artSquares() {
@@ -20,6 +20,11 @@ const byPosition = (a: { x: number; y: number }, b: { x: number; y: number }) =>
   a.y - b.y || a.x - b.x;
 
 describe("the icon's B", () => {
+  it("is placed in the keycap art's own view", () => {
+    const { x, y, size } = KEYCAP_VIEW;
+    assert.include(keycap, `viewBox="${x} ${y} ${size} ${size}"`);
+  });
+
   it("is the keycap art's B, pixel for pixel", () => {
     const scale = ICON_BOLT.height / BOLT_GRID.height;
     const drawn = drawBolt()

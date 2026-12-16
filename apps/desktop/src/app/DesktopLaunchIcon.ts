@@ -1,8 +1,8 @@
 import {
   bodySizeFor,
-  keyGold,
   makeLaunchIconFrames,
   placeInTile,
+  SCAN_SECONDS,
   tileScale,
   type LaunchIconFrames,
 } from "@supaterm/brand/dock";
@@ -36,18 +36,18 @@ const asBuffer = (bytes: Uint8Array) =>
   Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 
 const FRAME_MILLIS = 66;
-// Into thinking from the icon the Dock bounced with, and back to it once the window shows.
+// Into the scan from the icon the Dock bounced with, and back to it once the window shows.
 const INTO_SECONDS = 0.25;
 const FADE_SECONDS = 0.6;
-// A quick launch still shows a whole strike down B.
-const MIN_THINKING_SECONDS = 2.4;
+// A quick launch still shows the scan cross B twice.
+const MIN_SCANNING_SECONDS = 2 * SCAN_SECONDS;
 // A launch that never shows a window stops animating rather than repaint the Dock for good.
-const MAX_THINKING_SECONDS = 60;
+const MAX_SCANNING_SECONDS = 60;
 
 export class DesktopLaunchIcon extends Context.Service<
   DesktopLaunchIcon,
   {
-    /** Show B thinking in the Dock, from the end of the launch bounce until `settle`. */
+    /** Scan B in the Dock, from the end of the launch bounce until `settle`. */
     readonly start: Effect.Effect<void, never, Scope.Scope>;
     /** Bring B back to the icon at rest and hand the Dock the bundle's icon. */
     readonly settle: Effect.Effect<void>;
@@ -104,18 +104,18 @@ export const make = Effect.gen(function* () {
       return electronApp.setDockIcon(image).pipe(Effect.andThen(Effect.sleep(FRAME_MILLIS)));
     };
 
-    const thinking = (seconds: number) =>
+    const scanning = (seconds: number) =>
       Deferred.isDone(settleRequested).pipe(
         Effect.map(
           (settled) =>
-            seconds < MAX_THINKING_SECONDS && (!settled || seconds < MIN_THINKING_SECONDS),
+            seconds < MAX_SCANNING_SECONDS && (!settled || seconds < MIN_SCANNING_SECONDS),
         ),
       );
 
     // Ease out of the icon at rest the Dock bounced with...
     let t = 0;
     let glow = 1;
-    while (yield* thinking(t)) {
+    while (yield* scanning(t)) {
       glow = 1 - ease(t / INTO_SECONDS);
       yield* show(t, glow);
       t = yield* elapsed;
@@ -148,10 +148,6 @@ export const make = Effect.gen(function* () {
       Effect.option,
     );
     if (Option.isNone(icon)) return;
-    const gold = Electron.nativeImage.createFromBitmap(
-      asBuffer(keyGold(images.key.toBitmap())),
-      images.key.getSize(),
-    );
     const renditions = icon.value.map(({ size, scaleFactor, bitmap }) => {
       const scale = tileScale(size);
       const body = bodySizeFor(size, scale);
@@ -170,7 +166,6 @@ export const make = Effect.gen(function* () {
             housing: inTile(images.housing),
             backlight: inTile(images.backlight),
             key: inTile(images.key),
-            gold: inTile(gold),
             legend: inTile(images.legend),
             edge: inTile(images.edge),
           },

@@ -2,9 +2,9 @@ import { assert, describe, it } from "@effect/vitest";
 
 import {
   bodySizeFor,
-  keyGold,
   makeLaunchIconFrames,
   placeInTile,
+  SCAN_SECONDS,
   tileScale,
   type LaunchIconLayers,
 } from "./dock.ts";
@@ -17,7 +17,7 @@ const BODY = 206;
 const CLEAR = [0, 0, 0, 0] as const;
 const HOUSING = [40, 36, 34, 255] as const;
 const KEY = [30, 28, 26, 255] as const;
-const GOLD = [20, 170, 205, 255] as const;
+const BACKLIGHT = [10, 60, 80, 255] as const;
 const LEGEND = [20, 180, 210, 255] as const;
 
 const fill = (colour: readonly number[]) => {
@@ -39,7 +39,6 @@ function keycap(): LaunchIconLayers {
     housing: fill(HOUSING),
     backlight: fill(CLEAR),
     key: fill(KEY),
-    gold: fill(CLEAR),
     legend: legendColumn(0.1, 0.9),
     edge: fill(CLEAR),
   };
@@ -55,11 +54,15 @@ const iconOf = (layers: LaunchIconLayers) => {
   return icon;
 };
 
-const redAt = (bitmap: Uint8Array, x: number, at: number) =>
-  bitmap[((TOP + Math.round(at * BODY)) * SIZE + x) * 4 + 2] ?? 0;
-// The loop is 1.9 s: B waits dim at its end, and the front is a little past halfway at 0.38 s.
-const WAITING = 1.85;
-const STRIKING = 0.38;
+const channelAt = (channel: number) => (bitmap: Uint8Array, x: number, at: number) =>
+  bitmap[((TOP + Math.round(at * BODY)) * SIZE + x) * 4 + channel] ?? 0;
+const blueAt = channelAt(0);
+const redAt = channelAt(2);
+// The band reaches B's left (x 60) at 0.36 s and its middle (x 128) at 0.75 s; B is clear of it
+// at the start of each 1.5 s loop.
+const BEFORE = 0.05;
+const ON_LEFT = 0.36;
+const ON_MIDDLE = 0.75;
 
 describe("makeLaunchIconFrames", () => {
   it("is the icon exactly once the glow is back, so the Dock's handoff does not jump", () => {
@@ -67,48 +70,55 @@ describe("makeLaunchIconFrames", () => {
     const icon = iconOf(layers);
     const frames = makeLaunchIconFrames(layers, SIZE, icon);
 
-    frames.render(STRIKING, 0);
+    frames.render(ON_MIDDLE, 0);
 
-    assert.equal(Buffer.compare(frames.render(STRIKING, 1), icon), 0);
+    assert.equal(Buffer.compare(frames.render(ON_MIDDLE, 1), icon), 0);
   });
 
-  it("dims B while it waits for the strike and leaves the rest of the icon alone", () => {
+  it("leaves B as it is until the band reaches it", () => {
     const layers = keycap();
     const icon = iconOf(layers);
-    const frame = makeLaunchIconFrames(layers, SIZE, icon).render(WAITING, 0);
+    const frame = makeLaunchIconFrames(layers, SIZE, icon).render(BEFORE, 0);
 
-    assert.isBelow(redAt(frame, 128, 0.5), 0.5 * redAt(icon, 128, 0.5));
-    assert.equal(redAt(frame, 40, 0.5), redAt(icon, 40, 0.5));
+    assert.equal(Buffer.compare(frame, icon), 0);
   });
 
-  it("runs the strike down B: hot at the front, still dim below it", () => {
+  it("turns B toward white where the band is, and leaves the key alone", () => {
     const layers = keycap();
     const icon = iconOf(layers);
-    const frame = makeLaunchIconFrames(layers, SIZE, icon).render(STRIKING, 0);
+    const frame = makeLaunchIconFrames(layers, SIZE, icon).render(ON_MIDDLE, 0);
 
-    assert.equal(redAt(frame, 128, 0.6), 255);
-    assert.isBelow(redAt(frame, 128, 0.85), 0.5 * redAt(icon, 128, 0.85));
+    assert.isAbove(blueAt(frame, 128, 0.5), blueAt(icon, 128, 0.5) + 150);
+    assert.equal(blueAt(frame, 40, 0.5), blueAt(icon, 40, 0.5));
   });
 
-  it("lights the key's gold edges as the front passes them", () => {
-    const layers = { ...keycap(), gold: fill(GOLD) };
+  it("sweeps the band across B from its left", () => {
+    const layers = { ...keycap(), legend: fill(LEGEND) };
     const icon = iconOf(layers);
-    const frame = makeLaunchIconFrames(layers, SIZE, icon).render(STRIKING, 0);
+    const frame = makeLaunchIconFrames(layers, SIZE, icon).render(ON_LEFT, 0);
 
-    assert.isAbove(redAt(frame, 40, 0.6), redAt(icon, 40, 0.6) + 100);
-    assert.equal(redAt(frame, 40, 0.99), redAt(icon, 40, 0.99));
+    assert.isAbove(blueAt(frame, 60, 0.5), blueAt(icon, 60, 0.5) + 150);
+    assert.equal(blueAt(frame, 200, 0.5), blueAt(icon, 200, 0.5));
   });
-});
 
-describe("keyGold", () => {
-  it("keeps the key's colourful pixels, in any hue, and drops its grey face", () => {
-    const key = Buffer.from([...KEY, ...GOLD, 205, 170, 20, 255, ...CLEAR]);
-    const gold = keyGold(key);
+  it("swells the backlight behind B, most as the band leaves it", () => {
+    const layers = { ...keycap(), backlight: fill(BACKLIGHT), key: fill(CLEAR) };
+    const icon = iconOf(keycap());
+    const frames = makeLaunchIconFrames(layers, SIZE, icon);
+    const early = redAt(frames.render(BEFORE, 0), 40, 0.5);
+    const late = redAt(frames.render(0.6 * SCAN_SECONDS, 0), 40, 0.5);
 
-    assert.deepEqual([...gold.subarray(0, 4)], [...CLEAR]);
-    assert.deepEqual([...gold.subarray(4, 8)], [...GOLD]);
-    assert.deepEqual([...gold.subarray(8, 12)], [205, 170, 20, 255]);
-    assert.deepEqual([...gold.subarray(12, 16)], [...CLEAR]);
+    assert.isAbove(early, redAt(icon, 40, 0.5));
+    assert.isAbove(late, early + 10);
+  });
+
+  it("repeats every loop", () => {
+    const layers = keycap();
+    const icon = iconOf(layers);
+    const frames = makeLaunchIconFrames(layers, SIZE, icon);
+    const first = Buffer.from(frames.render(ON_MIDDLE, 0));
+
+    assert.equal(Buffer.compare(frames.render(ON_MIDDLE + 2 * SCAN_SECONDS, 0), first), 0);
   });
 });
 

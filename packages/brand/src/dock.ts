@@ -1,51 +1,14 @@
-import type { IconLayer } from "./icon.ts";
-import { BOLT_STATES, smooth, strikeEnvelope } from "./motions.ts";
+import { BOLT_GRID } from "./bolt.ts";
+import { ICON_BOLT, KEYCAP_VIEW, type IconLayer } from "./icon.ts";
+import { bandLight, bandPosition } from "./motions.ts";
 
-// How far B dims while it waits for the strike, so the strike shows at Dock size.
-const DIM = 0.28;
+/** One loop of the scan: the band crosses B, then B rests before the next pass. */
+export const SCAN_SECONDS = 1.5;
+// How far the band turns B's pixels toward white, and how much it brightens their glow.
+const PULSE = 0.8;
+const HALO = 0.6;
 // macOS draws an icon's canvas as an 824px body centred in its 1024px tile.
 const BODY = 824 / 1024;
-// The key's gold edges are its colourful pixels: a chroma ramp, whatever the brand's hue.
-const GOLD_CHROMA_FROM = 0.1;
-const GOLD_CHROMA_TO = 0.675;
-
-/** A vertical gradient as a canvas draws one: stops clamped to the image, flat beyond the ends. */
-function gradient(stops: ReadonlyArray<readonly [number, number]>) {
-  const clamped = stops.map(([at, value]) => [Math.min(1, Math.max(0, at)), value] as const);
-  return (at: number) => {
-    const first = clamped[0];
-    if (!first || at <= first[0]) return first?.[1] ?? 0;
-    for (let i = 1; i < clamped.length; i++) {
-      const [to, toValue] = clamped[i] ?? [1, 0];
-      if (at < to) {
-        const [from, fromValue] = clamped[i - 1] ?? [0, 0];
-        return to === from
-          ? toValue
-          : fromValue + ((at - from) / (to - from)) * (toValue - fromValue);
-      }
-    }
-    return clamped.at(-1)?.[1] ?? 0;
-  };
-}
-
-/**
- * The key's gold edges alone, from a premultiplied BGRA bitmap of its layer: each pixel kept as
- * far as its colour is saturated, so the grey key face drops out.
- */
-export function keyGold(key: Uint8Array): Uint8Array {
-  const gold = new Uint8Array(key.length);
-  for (let o = 0; o < key.length; o += 4) {
-    const alpha = key[o + 3] ?? 0;
-    if (alpha === 0) continue;
-    const blue = key[o] ?? 0;
-    const green = key[o + 1] ?? 0;
-    const red = key[o + 2] ?? 0;
-    const chroma = (Math.max(red, green, blue) - Math.min(red, green, blue)) / alpha;
-    const weight = smooth((chroma - GOLD_CHROMA_FROM) / (GOLD_CHROMA_TO - GOLD_CHROMA_FROM));
-    for (let ch = 0; ch < 4; ch++) gold[o + ch] = Math.round((key[o + ch] ?? 0) * weight);
-  }
-  return gold;
-}
 
 /**
  * How many times larger than `size` a tile must be for the icon's body to land on whole pixels,
@@ -93,18 +56,21 @@ export function placeInTile(
   return tile;
 }
 
-export type LaunchIconLayers = Readonly<Record<IconLayer | "gold", Uint8Array>>;
+export type LaunchIconLayers = Readonly<Record<IconLayer, Uint8Array>>;
 
 export interface LaunchIconFrames {
   /**
-   * The tile `t` seconds into thinking, `glow` of the way back to the icon at rest. The buffer is
+   * The tile `t` seconds into the scan, `glow` of the way back to the icon at rest. The buffer is
    * reused by the next call.
    */
   readonly render: (t: number, glow: number) => Uint8Array;
 }
 
+/** How strongly the backlight swells behind B, `t` of the way through the scan's loop. */
+const backlightLift = (t: number) => 0.25 + 0.25 * Math.max(0, 1 - Math.abs(t - 0.6) / 0.3);
+
 /**
- * Frames of the strike: the icon as macOS draws it plus only what the strike changes (the layers
+ * Frames of the scan: the icon as macOS draws it plus only what the scan changes (the layers
  * stacked now minus the same stack at rest), since macOS lights the layers itself. Every bitmap is
  * a `size` square of premultiplied BGRA, the layers placed in the tile as macOS places the icon.
  */
@@ -113,72 +79,62 @@ export function makeLaunchIconFrames(
   size: number,
   icon: Uint8Array,
 ): LaunchIconFrames {
-  const { housing, backlight, key, gold, legend, edge } = layers;
+  const { housing, backlight, key, legend, edge } = layers;
   const over = (layer: Uint8Array, o: number, under: number, ch: number) =>
     (layer[o + ch] ?? 0) + under * (1 - (layer[o + 3] ?? 0) / 255);
 
-  // Only pixels the strike can touch change: the backlight, the gold edges and B.
+  // Only pixels the scan can touch change: the backlight and B.
+  const top = (size * (1 - BODY)) / 2;
+  const bodySize = size * BODY;
+  const toFrame = (pixel: number, centre: number, viewStart: number) =>
+    500 +
+    ((viewStart + ((pixel + 0.5 - top) / bodySize) * KEYCAP_VIEW.size - centre) *
+      BOLT_GRID.height) /
+      ICON_BOLT.height;
   const pixels: number[] = [];
+  const positions: number[] = [];
   const rest: number[] = [];
   for (let o = 0; o < icon.length; o += 4) {
-    if (!backlight[o + 3] && !gold[o + 3] && !legend[o + 3]) continue;
+    if (!backlight[o + 3] && !legend[o + 3]) continue;
     pixels.push(o);
+    const x = (o / 4) % size;
+    const y = Math.floor(o / 4 / size);
+    positions.push(
+      bandPosition(
+        toFrame(x, ICON_BOLT.centerX, KEYCAP_VIEW.x),
+        toFrame(y, ICON_BOLT.centerY, KEYCAP_VIEW.y),
+      ),
+    );
     for (let ch = 0; ch < 3; ch++) {
-      let x = housing[o + ch] ?? 0;
-      x = over(backlight, o, x, ch);
-      x = over(key, o, x, ch);
-      x = over(legend, o, x, ch);
-      rest.push(over(edge, o, x, ch));
+      let value = housing[o + ch] ?? 0;
+      value = over(backlight, o, value, ch);
+      value = over(key, o, value, ch);
+      value = over(legend, o, value, ch);
+      rest.push(over(edge, o, value, ch));
     }
   }
 
-  const top = (size * (1 - BODY)) / 2;
-  const bodySize = size * BODY;
   const output = Uint8Array.from(icon);
   return {
     render: (t, glow) => {
       output.set(icon);
       const change = 1 - glow;
       if (change <= 0) return output;
-      const s = strikeEnvelope((t / BOLT_STATES.thinking.seconds) % 1);
-      const front = 0.15 + 0.97 * s.progress;
-      const above = DIM + (1 - DIM) * s.lit;
-      const goldBand = gradient([
-        [front - 0.45, 0],
-        [front - 0.03, 1],
-        [front, 1],
-        [front + 0.12, 0],
-      ]);
-      const legendLight = gradient([
-        [0, above],
-        [front - 0.02, above],
-        [front + 0.02, DIM],
-        [1, DIM],
-      ]);
-      const hotBand = gradient([
-        [front - 0.3, 0],
-        [front - 0.04, 1],
-        [front, 1],
-        [front + 0.04, 0],
-      ]);
+      const loop = (t / SCAN_SECONDS) % 1;
+      const lift = backlightLift(loop);
       for (let k = 0; k < pixels.length; k++) {
         const o = pixels[k] ?? 0;
-        const at = (Math.floor(o / 4 / size) + 0.5 - top) / bodySize;
-        const goldAmount = s.side * goldBand(at);
-        const legendAmount = legendLight(at);
-        // Twice over, as the mockup draws it: once to light B, once to run it hot, near white.
-        const hotAmount = 2 * s.hot * hotBand(at);
+        const light = bandLight(positions[k] ?? 0, loop);
         const alpha = icon[o + 3] ?? 0;
+        const legendAlpha = legend[o + 3] ?? 0;
         for (let ch = 0; ch < 3; ch++) {
           let x = housing[o + ch] ?? 0;
           x = over(backlight, o, x, ch);
-          x = Math.min(255, x + s.bottom * (backlight[o + ch] ?? 0));
+          x = Math.min(255, x + lift * (backlight[o + ch] ?? 0));
           x = over(key, o, x, ch);
-          x = Math.min(255, x + goldAmount * (gold[o + ch] ?? 0));
-          x =
-            legendAmount * (legend[o + ch] ?? 0) +
-            x * (1 - (legendAmount * (legend[o + 3] ?? 0)) / 255);
-          x = Math.min(255, x + hotAmount * (legend[o + ch] ?? 0));
+          const ink = legend[o + ch] ?? 0;
+          x = ink + light * PULSE * (legendAlpha - ink) + x * (1 - legendAlpha / 255);
+          x = Math.min(255, x + light * HALO * ink);
           x = over(edge, o, x, ch);
           const value = (icon[o + ch] ?? 0) + change * (x - (rest[k * 3 + ch] ?? 0));
           output[o + ch] = Math.round(Math.min(alpha, Math.max(0, value)));

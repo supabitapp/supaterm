@@ -13,6 +13,9 @@ const recolorSvg = (svg: string, channel: Channel) =>
 /** The key's face behind B, which art without the keycap around it (Android's) sits on. */
 export const KEY_FACE = "#1A1A1B";
 
+/** The keycap SVG's viewBox, which each layer fills edge to edge. */
+export const KEYCAP_VIEW = { x: 150, y: 150, size: 724 } as const;
+
 /** Where B sits in the keycap SVG's user space. */
 export const ICON_BOLT = { centerX: 503.942, centerY: 492.17, height: 400 } as const;
 
