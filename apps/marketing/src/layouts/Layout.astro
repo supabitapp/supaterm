@@ -142,6 +142,8 @@ const navBolt = boltGlyphSvg("#FFD700", 0);
     </div>
 
     <script>
+      import { dockIntoNav } from "../lib/navDock";
+
       const nav = document.querySelector(".nav");
       const onScroll = () => {
         if (!nav) return;
@@ -151,13 +153,9 @@ const navBolt = boltGlyphSvg("#FFD700", 0);
       window.addEventListener("scroll", onScroll, { passive: true });
       onScroll();
 
-      const heroBolt = document.querySelector(".floating-b");
-      if (nav instanceof HTMLElement && heroBolt && typeof IntersectionObserver !== "undefined") {
-        new IntersectionObserver(
-          ([entry]) => nav.classList.toggle("has-bolt", entry ? !entry.isIntersecting : false),
-          { rootMargin: `-${nav.offsetHeight}px 0px 0px 0px` },
-        ).observe(heroBolt);
-      } else nav?.classList.add("has-bolt");
+      const heroBolt = document.querySelector<HTMLElement>(".floating-b[data-dock]");
+      if (nav instanceof HTMLElement && heroBolt) dockIntoNav(nav, heroBolt);
+      else nav?.classList.add("has-bolt");
     </script>
   </body>
 </html>
@@ -429,10 +427,6 @@ const navBolt = boltGlyphSvg("#FFD700", 0);
     display: inline-flex;
     margin-right: var(--bolt-gap);
     opacity: 0;
-    transform: scale(0.85);
-    transition:
-      transform 0.18s cubic-bezier(0.19, 1, 0.22, 1),
-      opacity 0.15s ease;
   }
 
   .nav-brand-bolt :global(svg) {
@@ -443,24 +437,21 @@ const navBolt = boltGlyphSvg("#FFD700", 0);
 
   .nav.has-bolt .nav-brand-bolt {
     opacity: 1;
-    transform: none;
-    transition:
-      transform 0.3s cubic-bezier(0.19, 1, 0.22, 1),
-      opacity 0.2s ease;
+  }
+
+  .nav.is-struck .nav-brand-bolt :global(svg) {
+    animation: nav-bolt-strike 0.5s cubic-bezier(0.19, 1, 0.22, 1);
+  }
+
+  @keyframes nav-bolt-strike {
+    from {
+      filter: drop-shadow(0 0 3px #ffdd8c) drop-shadow(0 0 10px #ff9500);
+      transform: scale(1.18);
+    }
   }
 
   .nav.has-bolt .nav-brand-name {
     transform: none;
-    transition: transform 0.3s cubic-bezier(0.19, 1, 0.22, 1);
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .nav-brand-bolt,
-    .nav.has-bolt .nav-brand-bolt,
-    .nav-brand-name,
-    .nav.has-bolt .nav-brand-name {
-      transition-property: opacity;
-    }
   }
 
   .nav-brand:hover {
@@ -469,7 +460,6 @@ const navBolt = boltGlyphSvg("#FFD700", 0);
 
   .nav-brand-name {
     transform: translateX(calc(-1 * (var(--bolt-size) + var(--bolt-gap))));
-    transition: transform 0.18s cubic-bezier(0.19, 1, 0.22, 1);
     font-size: 16px;
     font-weight: 650;
     letter-spacing: -0.025em;
