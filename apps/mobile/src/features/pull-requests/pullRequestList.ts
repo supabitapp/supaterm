@@ -599,7 +599,7 @@ export function filterPullRequestList<
         if (entryViewer && coveredViewers.has(entryViewer)) continue;
       }
     }
-    const key = pullRequestListKey(entry);
+    const key = `${pullRequestListEntryRepositoryKey(entry)}#${entry.number}`;
     const held = unique.get(key);
     if (!held || (!reachable(held) && reachable(entry))) unique.set(key, entry);
   }

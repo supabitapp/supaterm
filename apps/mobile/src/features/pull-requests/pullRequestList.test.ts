@@ -229,6 +229,21 @@ describe("mobile PR scan and filters", () => {
     expect(pick(new Set(["laptop", "server"]))).toEqual(["laptop"]);
     expect(pick(new Set())).toEqual(["laptop"]);
 
+    // A renamed repository answers for its old name, so a checkout whose remote kept it lists the
+    // same pull request under a repository name only its URL corrects.
+    const renamed = [
+      { ...entry(1, { repository: "new-org/repo" }), environmentId: "laptop" },
+      {
+        ...entry(1, { repository: "old-org/repo", url: "https://github.com/new-org/repo/pull/1" }),
+        environmentId: "server",
+      },
+    ];
+    expect(
+      filterPullRequestList(renamed, DEFAULT_PR_LIST_CONTROLS, {}, "", new Set()).map(
+        (row) => row.environmentId,
+      ),
+    ).toEqual(["laptop"]);
+
     // An offline environment's cached rows for a repository a connected environment listed are
     // stale (merged or closed PRs linger). Repositories that failed, live only offline, or sit in
     // another Azure DevOps organization under the same short name keep their offline rows.
