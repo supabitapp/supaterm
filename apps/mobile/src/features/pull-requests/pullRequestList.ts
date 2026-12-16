@@ -588,8 +588,20 @@ export function filterPullRequestList<
   const reachable = (entry: Entry) =>
     !connectedEnvironmentIds ||
     (entry.environmentId !== undefined && connectedEnvironmentIds.has(entry.environmentId));
-  const rows: Entry[] = [];
-  const rowAt = new Map<string, number>();
+  // A renamed repository lists under its old name on checkouts that kept it; its URL names the new one.
+  const listed = new Set(
+    filtered.map((entry) => `${entry.host.toLowerCase()}:${entry.repository.toLowerCase()}`),
+  );
+  const rowKey = (entry: Entry) => {
+    const host = entry.host.toLowerCase();
+    const named = sourceControlClients
+      .parseChangeRequestUrl(entry.url)
+      ?.link.repository.toLowerCase();
+    return named && listed.has(`${host}:${named}`)
+      ? `${host}:${named}:${entry.number}`
+      : pullRequestListKey(entry);
+  };
+  const unique = new Map<string, Entry>();
   for (const entry of filtered) {
     if (coveredRepositories && !reachable(entry)) {
       const coveredViewers = coveredRepositories.get(pullRequestListEntryRepositoryKey(entry));
@@ -600,18 +612,11 @@ export function filterPullRequestList<
         if (entryViewer && coveredViewers.has(entryViewer)) continue;
       }
     }
-    // A renamed repository lists under its old name on checkouts that kept it; only the URL agrees.
-    const keys = [
-      pullRequestListKey(entry),
-      `${pullRequestListEntryRepositoryKey(entry)}#${entry.number}`,
-    ];
-    const at = keys.map((key) => rowAt.get(key)).find((index) => index !== undefined);
-    const held = at === undefined ? undefined : rows[at];
-    for (const key of keys) rowAt.set(key, at ?? rows.length);
-    if (at === undefined) rows.push(entry);
-    else if (held && !reachable(held) && reachable(entry)) rows[at] = entry;
+    const key = rowKey(entry);
+    const held = unique.get(key);
+    if (!held || (!reachable(held) && reachable(entry))) unique.set(key, entry);
   }
-  return rows.sort((a, b) =>
+  return [...unique.values()].sort((a, b) =>
     controls.sort === "created"
       ? compareTimestamps(b.createdAt, a.createdAt)
       : controls.sort === "oldest"
