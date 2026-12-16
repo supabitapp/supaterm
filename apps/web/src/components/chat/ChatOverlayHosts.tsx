@@ -2,11 +2,8 @@ import type {
   EnvironmentId,
   MessageId,
   OrchestrationV2ThreadProjection,
-  ProjectId,
   ScopedThreadRef,
-  ThreadId,
 } from "@supaterm/contracts";
-import type { DraftId } from "~/composerDraftStore";
 import { rewindFileRestore } from "@supaterm/client-runtime/state/thread-repositories";
 import { useAtomValue } from "@effect/atom-react";
 import { Atom } from "effect/reactivity";
@@ -14,7 +11,6 @@ import { Atom } from "effect/reactivity";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { useRightPanelStore } from "~/rightPanelStore";
 import { DeviceSetup } from "../device/DeviceSetup";
-import { PullRequestThreadDialog } from "../PullRequestThreadDialog";
 import {
   AlertDialog,
   AlertDialogClose,
@@ -61,43 +57,6 @@ function closeThreadOverlay<T>(atom: ThreadOverlayAtom<T>): void {
 function useThreadOverlay<T>(atom: ThreadOverlayAtom<T>, threadKey: string | null): T | null {
   const entry = useAtomValue(atom);
   return threadKey !== null && entry?.threadKey === threadKey ? entry.value : null;
-}
-
-const pullRequestThreadDialogAtom = makeThreadOverlayAtom<{
-  readonly initialReference: string | null;
-  readonly key: number;
-}>("pull-request-thread-dialog");
-
-export function openPullRequestThreadDialog(threadKey: string, reference?: string): void {
-  appAtomRegistry.set(pullRequestThreadDialogAtom, {
-    threadKey,
-    value: { initialReference: reference ?? null, key: Date.now() },
-  });
-}
-
-export function PullRequestThreadDialogHost(props: {
-  readonly threadKey: string | null;
-  readonly environmentId: EnvironmentId;
-  readonly projectId: ProjectId;
-  readonly draft: { draftId: DraftId; threadId: ThreadId } | null;
-  readonly cwd: string | null;
-}) {
-  const state = useThreadOverlay(pullRequestThreadDialogAtom, props.threadKey);
-  if (state === null) return null;
-  return (
-    <PullRequestThreadDialog
-      key={state.key}
-      open
-      environmentId={props.environmentId}
-      projectId={props.projectId}
-      draft={props.draft}
-      cwd={props.cwd}
-      initialReference={state.initialReference}
-      onOpenChange={(open) => {
-        if (!open) closeThreadOverlay(pullRequestThreadDialogAtom);
-      }}
-    />
-  );
 }
 
 const deviceSetupDialogAtom = makeThreadOverlayAtom<true>("device-setup-dialog");

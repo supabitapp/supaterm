@@ -413,11 +413,8 @@ export function prepareDraftCheckout(
   return result;
 }
 
-export type PullRequestHandoffDetail = Pick<
-  PullRequestDetail,
-  "projectId" | "workspaceRoot" | "url"
-> &
-  Partial<Pick<PullRequestDetail, "provider">>;
+export type PullRequestHandoffDetail = Pick<PullRequestDetail, "projectId" | "workspaceRoot"> &
+  Partial<Pick<PullRequestDetail, "url" | "provider">>;
 
 export function usePullRequestHandoffs({
   environmentId,
@@ -435,10 +432,12 @@ export function usePullRequestHandoffs({
   // One at a time whatever the key: they all check the same pull request out.
   const [handoff, setHandoff] = useState<string | null>(null);
   // Prompt links hand over a URL alone, so the URL is what names the host.
-  const terminology = (
-    (detail && sourceControlClients.findByChangeRequestUrl(detail.url)) ||
-    sourceControlClients.get(detail?.provider)
-  ).changeRequest;
+  const terminologyFor = (reference: string | undefined) =>
+    (
+      (reference && sourceControlClients.findByChangeRequestUrl(reference)) ||
+      sourceControlClients.get(detail?.provider)
+    ).changeRequest;
+  const terminology = terminologyFor(detail?.url);
 
   /**
    * Nothing is checked out: asking a question is not a reason to move somebody's working tree
@@ -497,10 +496,12 @@ export function usePullRequestHandoffs({
     kind: string,
     task: PullRequestThreadTask | null,
     mode: "worktree" | "local" = "worktree",
-    draft: { draftId: DraftId; threadId: ThreadId } | null = null,
+    checkout: { reference: string; draft: { draftId: DraftId; threadId: ThreadId } } | null = null,
   ) => {
-    if (!detail || handoff !== null) return;
+    const reference = checkout?.reference ?? detail?.url;
+    if (!detail || reference === undefined || handoff !== null) return;
     setHandoff(kind);
+    const terminology = terminologyFor(reference);
     // Dismissing the loading toast cancels the handoff before it touches a draft.
     const cancel = new AbortController();
     // It carries no timeout of its own: a loading toast never expires, and an explicit one
@@ -526,7 +527,7 @@ export function usePullRequestHandoffs({
     // script only runs for a checkout that knows which thread it is for — and a worktree with no
     // dependencies installed is not something anyone can test.
     const opened =
-      draft ??
+      checkout?.draft ??
       (await newThread(projectRef).then(
         (session) => session,
         () => null,
@@ -544,8 +545,8 @@ export function usePullRequestHandoffs({
       });
       return "failed";
     }
-    const checkout = prepareThread.run({
-      reference: detail.url,
+    const prepare = prepareThread.run({
+      reference,
       mode,
       threadId: opened.threadId,
     });
@@ -553,13 +554,13 @@ export function usePullRequestHandoffs({
       opened.draftId,
       projectRef,
       mode,
-      checkout,
+      prepare,
       cancel.signal,
     );
     if (cancel.signal.aborted || prepared._tag === "Cancelled") {
       if (!cancel.signal.aborted) toastManager.close(toastId);
       // Dismissal frees the draft, but the server checkout runs on and a retry would race it.
-      void checkout.then(
+      void prepare.then(
         () => setHandoff(null),
         () => setHandoff(null),
       );
