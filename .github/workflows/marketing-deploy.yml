@@ -9,6 +9,7 @@ on:
       - docs/user/**
       - scripts/install.sh
       - scripts/install.ps1
+      - packages/brand/**
       - packages/contracts/**
       - packages/icons/**
       - packages/shared/**

@@ -95,7 +95,7 @@ const layerHandler = (
             ico: Option.none(),
             icns: Option.none(),
           }),
-          launchIconPaths: () => Effect.succeedNone,
+          launchIconLayers: Effect.succeedNone,
           resolveResourcePath: () => Effect.succeedNone,
         }),
         FileSystem.layerNoop({

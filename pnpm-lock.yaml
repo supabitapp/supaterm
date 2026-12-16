@@ -424,6 +424,9 @@ importers:
       '@particle/dbus-next':
         specifier: 0.11.4
         version: 0.11.4
+      '@supaterm/brand':
+        specifier: workspace:*
+        version: link:../../packages/brand
       '@supaterm/client-runtime':
         specifier: workspace:*
         version: link:../../packages/client-runtime
@@ -497,6 +500,9 @@ importers:
 
   apps/marketing:
     dependencies:
+      '@supaterm/brand':
+        specifier: workspace:*
+        version: link:../../packages/brand
       '@supaterm/icons':
         specifier: workspace:*
         version: link:../../packages/icons
@@ -573,6 +579,9 @@ importers:
       '@react-navigation/native-stack':
         specifier: 7.21.0
         version: 7.21.0(patch_hash=990d575444c4af2ce8218b3b7a8280fe244c03abbdb32b822a2e862f791dbf42)(a3684ac879e9ec0beec4849e47b71af0)
+      '@supaterm/brand':
+        specifier: workspace:*
+        version: link:../../packages/brand
       '@supaterm/client-runtime':
         specifier: workspace:*
         version: link:../../packages/client-runtime
@@ -1391,6 +1400,18 @@ importers:
       '@effect/vitest':
         specifier: 4.2.0
         version: 4.2.0(effect@4.2.0(patch_hash=15c9b2ba13f36064f7632ed935b162b6be2d9ac11b85ad81bcd5cef3b667e8ca))(vitest@5.1.2)
+      vite-plus:
+        specifier: 1.9.0
+        version: 1.9.0(@astrojs/compiler-rs@0.5.1)(@types/jsdom@30.0.0)(@types/node@24.12.4)(@vitest/browser-playwright@5.1.2)(@vitest/ui@5.1.2)(@volar/typescript@2.4.28(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(jsdom@30.1.0(@noble/hashes@1.8.0))(playwright@1.64.1)(terser@5.48.0)(typescript@6.0.3)(yaml@2.9.0)
+
+  packages/brand:
+    devDependencies:
+      '@effect/vitest':
+        specifier: 4.2.0
+        version: 4.2.0(effect@4.2.0(patch_hash=15c9b2ba13f36064f7632ed935b162b6be2d9ac11b85ad81bcd5cef3b667e8ca))(vitest@5.1.2)
+      '@types/node':
+        specifier: 24.12.4
+        version: 24.12.4
       vite-plus:
         specifier: 1.9.0
         version: 1.9.0(@astrojs/compiler-rs@0.5.1)(@types/jsdom@30.0.0)(@types/node@24.12.4)(@vitest/browser-playwright@5.1.2)(@vitest/ui@5.1.2)(@volar/typescript@2.4.28(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(jsdom@30.1.0(@noble/hashes@1.8.0))(playwright@1.64.1)(terser@5.48.0)(typescript@6.0.3)(yaml@2.9.0)
@@ -2574,6 +2595,9 @@ importers:
       '@electron/osx-sign':
         specifier: 2.7.1
         version: 2.7.1(supports-color@8.1.1)
+      '@supaterm/brand':
+        specifier: workspace:*
+        version: link:../packages/brand
       '@supaterm/contracts':
         specifier: workspace:*
         version: link:../packages/contracts
@@ -9830,9 +9854,6 @@ packages:
     resolution: {integrity: sha512-AC/7JofJvZGrrneWNaEnJeOLUx+JlGt7tNa0wZiRPT4MY1wmfKjt2+6O2p2uz2+skll8OZZmJMNqeke7kKbNgQ==}
     hasBin: true
 
-  jose@6.2.17:
-    resolution: {integrity: sha512-wOuK9V1yujQFH5S0ZWmLcDZN7+IKh9bUCC2ZPCf2HDlol3WWHy+PPyNjEI75FXRLMp3vDKQcupP59xhVU95hcg==}
-
   jose@6.3.1:
     resolution: {integrity: sha512-mk93iX+xGxYGLrE4ClUZQ7ejfBIr6BO8ZZJ0/sFHlMAA1lJJRkVTN1eOOf+OWHvX6d0yEAixxyPOE7P6oZhOEg==}
 
@@ -15261,7 +15282,7 @@ snapshots:
       express: 5.2.1(supports-color@8.1.1)
       express-rate-limit: 8.7.3(@types/express@5.0.6)(express@5.2.1(supports-color@8.1.1))(supports-color@8.1.1)
       hono: 4.13.17
-      jose: 6.2.17
+      jose: 6.3.1
       json-schema-typed: 8.0.2
       pkce-challenge: 5.0.1
       raw-body: 3.0.2
@@ -20241,8 +20262,6 @@ snapshots:
   jimp-compact@0.16.1: {}
 
   jiti@2.7.0: {}
-
-  jose@6.2.17: {}
 
   jose@6.3.1: {}
 

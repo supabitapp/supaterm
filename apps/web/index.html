@@ -536,31 +536,37 @@
         height: 64px;
       }
 
+      /* While it works, B strikes as in its thinking state: a bright front runs down the bolt
+         (masked by /bolt.svg over the icon's B) in the first third of each 1.9 s loop. */
       @media (prefers-reduced-motion: no-preference) {
         #boot-shell-card:has(#boot-shell-progress:not([hidden]), #boot-cleanup:not([hidden]))
           #boot-bolt {
           position: absolute;
           inset: 0;
-          mask-image: radial-gradient(ellipse 20px 28px, black 65%, transparent);
-          mix-blend-mode: multiply;
+          overflow: hidden;
+          mask: url("/bolt.svg") 12px 11px / 38px 38px no-repeat;
+          mix-blend-mode: screen;
 
           &::after {
             content: "";
             position: absolute;
-            inset: -50% 0;
-            background: linear-gradient(#83ffff, #c39aff, #ff89bd, #ffe685, #80ffbd, #83ffff) 0 0 /
-              100% 50%;
-            animation: boot-bolt 2.4s steps(36) infinite;
+            inset: 0;
+            background: linear-gradient(transparent, rgb(255 246 210 / 0.95) 80%, transparent);
+            transform: translateY(-100%);
+            animation: boot-bolt 1.9s infinite;
           }
         }
       }
 
       @keyframes boot-bolt {
-        from {
-          transform: rotate(-45deg) translateY(-25%);
+        0%,
+        6% {
+          transform: translateY(-100%);
+          animation-timing-function: steps(8);
         }
-        to {
-          transform: rotate(-45deg) translateY(25%);
+        34%,
+        100% {
+          transform: translateY(100%);
         }
       }
 

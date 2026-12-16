@@ -1,8 +1,6 @@
 ---
-import { Image } from "astro:assets";
-import appIcon from "../assets/icon.webp";
+import FloatingB from "../components/FloatingB.astro";
 import Layout from "../layouts/Layout.astro";
-import "../styles/boltComputer.css";
 ---
 
 <Layout title="Page not found | Supaterm" description="This page doesn't exist on supaterm.com.">
@@ -10,9 +8,7 @@ import "../styles/boltComputer.css";
     <div class="not-found-grid" aria-hidden="true"></div>
 
     <div class="container not-found-inner">
-      <div class="not-found-crt bolt-computer">
-        <Image src={appIcon} alt="" width={280} height={280} densities={[1, 2]} format="webp" quality={90} loading="eager" />
-      </div>
+      <div class="not-found-mark"><FloatingB state="error" loops={3} /></div>
       <p class="eyebrow" data-rise>Error 404</p>
       <h1 class="not-found-title display" data-rise style="--d:90ms">This page has been severed.</h1>
       <p class="not-found-sub" data-rise style="--d:180ms">
@@ -33,19 +29,11 @@ import "../styles/boltComputer.css";
     pathCode.textContent = location.pathname;
     path.hidden = false;
   }
-
-  const crt = document.querySelector<HTMLElement>(".not-found-crt");
-  if (crt) {
-    // Two shakes, then it rests so an open tab stops repainting; a click wakes it for a hop.
-    void import("../lib/boltComputer/mount").then(({ DEFAULT_SETTINGS, mountBoltComputer }) =>
-      mountBoltComputer(crt, { ...DEFAULT_SETTINGS, state: "error" }, 3),
-    );
-  }
 </script>
 
 <style>
   .not-found {
-    --crt-size: clamp(200px, 22vw, 280px);
+    --mark-size: clamp(200px, 22vw, 280px);
     flex: 1;
     display: flex;
     flex-direction: column;
@@ -72,13 +60,9 @@ import "../styles/boltComputer.css";
     text-align: center;
   }
 
-  .not-found-crt {
-    width: var(--crt-size);
+  .not-found-mark {
+    width: var(--mark-size);
     margin: 0 auto 32px;
-  }
-
-  @media (prefers-reduced-motion: no-preference) {
-    .not-found-crt:has(:global(canvas)) { cursor: pointer; }
   }
 
   .not-found-title {

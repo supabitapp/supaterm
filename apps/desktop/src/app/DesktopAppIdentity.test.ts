@@ -78,7 +78,7 @@ const layerAssets = (png: Option.Option<string>) =>
       icns: Option.none(),
       png,
     }),
-    launchIconPaths: () => Effect.succeedNone,
+    launchIconLayers: Effect.succeedNone,
     resolveResourcePath: () => Effect.succeedNone,
   } satisfies DesktopAssets.DesktopAssets["Service"]);
 

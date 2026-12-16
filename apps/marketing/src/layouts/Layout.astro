@@ -1,11 +1,12 @@
 ---
 import { iconSvgElements, StarFilled } from "@supaterm/icons/nodes";
 import { getImage, Image } from "astro:assets";
-import appIcon from "../assets/icon.webp";
+// The footer shows the app icon: Icon Composer's render on the macOS 824/1024 grid.
+import appIcon from "../assets/app-icon.webp";
 import socialCard from "../assets/social-card.webp";
 import dmSansLatinUrl from "../assets/fonts/dm-sans-latin.woff2?url";
 import "../styles/fonts.css";
-import { GITHUB_REPOSITORY_URL, ICON_DESIGNER_URL } from "../lib/site";
+import { GITHUB_REPOSITORY_URL, ICON_DESIGNER_URL, PREVIOUS_ICON_DESIGNER_URL } from "../lib/site";
 
 interface Props {
   title?: string;
@@ -118,7 +119,7 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
                 <path d="M0,0L60,30M60,0L0,30" clip-path="url(#footer-flag-clip)" stroke="#C8102E" stroke-width="4" />
                 <path d="M30,0v30M0,15h60" stroke="#fff" stroke-width="10" />
                 <path d="M30,0v30M0,15h60" stroke="#C8102E" stroke-width="6" />
-              </svg> · Icon&nbsp;by&nbsp;<a href={ICON_DESIGNER_URL} target="_blank" rel="noopener">Moby</a>
+              </svg> · Icon&nbsp;by&nbsp;<a class="footer-struck" href={PREVIOUS_ICON_DESIGNER_URL} target="_blank" rel="noopener"><s>Moby</s><svg class="footer-strike" viewBox="0 0 120 24" preserveAspectRatio="none" aria-hidden="true"><path d="M6 21C34 17 72 9 104 3.5c4-.7 8-1.1 10-.1" /></svg></a>&nbsp;<a href={ICON_DESIGNER_URL} target="_blank" rel="noopener">Chelsea</a>
             </span>
           </div>
           <div class="footer-links">
@@ -512,6 +513,32 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
     width: 20px;
     height: 20px;
     border-radius: 4px;
+  }
+
+  /* Struck through by hand in the bolt's yellow: one quick rising slash with a flick at the end. */
+  .footer-struck {
+    position: relative;
+    display: inline-block;
+  }
+  .footer-struck s {
+    text-decoration: none;
+  }
+  .footer-strike {
+    position: absolute;
+    left: -6%;
+    top: 50%;
+    width: 112%;
+    height: 1.3em;
+    transform: translateY(-50%);
+    overflow: visible;
+    fill: none;
+    stroke: #ffe254;
+    stroke-width: 2.1px;
+    stroke-linecap: round;
+    pointer-events: none;
+  }
+  .footer-strike path {
+    vector-effect: non-scaling-stroke;
   }
 
   .footer-flag {

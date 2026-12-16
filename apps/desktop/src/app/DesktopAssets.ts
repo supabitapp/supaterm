@@ -1,3 +1,4 @@
+import { LAUNCH_ICON_LAYERS, type LaunchIconLayers } from "@supaterm/brand/dock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -13,13 +14,8 @@ export interface DesktopIconPaths {
   readonly png: Option.Option<string>;
 }
 
-export type IconAppearance = "light" | "dark";
-
-/** The macOS icon with its bolt lit and with it switched off, for the Dock's launch animation. */
-export interface LaunchIconPaths {
-  readonly lit: string;
-  readonly unlit: string;
-}
+/** Where the Icon Composer project's layers are, which the Dock's launch animation draws from. */
+export type LaunchIconLayerPaths = Readonly<Record<keyof LaunchIconLayers, string>>;
 
 export class DesktopAssetProbeError extends Schema.TaggedError<DesktopAssetProbeError>()(
   "DesktopAssetProbeError",
@@ -38,9 +34,10 @@ export class DesktopAssets extends Context.Service<
   DesktopAssets,
   {
     readonly iconPaths: Effect.Effect<DesktopIconPaths>;
-    readonly launchIconPaths: (
-      appearance: IconAppearance,
-    ) => Effect.Effect<Option.Option<LaunchIconPaths>, DesktopAssetProbeError>;
+    readonly launchIconLayers: Effect.Effect<
+      Option.Option<LaunchIconLayerPaths>,
+      DesktopAssetProbeError
+    >;
     readonly resolveResourcePath: (
       fileName: string,
     ) => Effect.Effect<Option.Option<string>, DesktopAssetProbeError>;
@@ -136,39 +133,29 @@ const resolveIconPath = Effect.fn("desktop.assets.resolveIconPath")(function* (
   return yield* resolveAssetPath(resolveSourceTreeIconPath(environment, ext), `icon.${ext}`);
 });
 
-// Brands differ only in the bolt, so one unlit render per appearance serves all of them.
-const launchIconFileNames = {
-  light: {
-    resource: { lit: "icon.png", unlit: "icon-unlit.png" },
-    sourceTree: {
-      dev: "blueprint-macos-1024.png",
-      prod: "black-macos-1024.png",
-      unlit: "black-macos-unlit-1024.png",
-    },
-  },
-  dark: {
-    resource: { lit: "icon-dark.png", unlit: "icon-unlit-dark.png" },
-    sourceTree: {
-      dev: "blueprint-macos-dark-512.png",
-      prod: "black-macos-dark-512.png",
-      unlit: "black-macos-unlit-dark-512.png",
-    },
-  },
-} as const;
-
-const resolveLaunchIconPaths = Effect.fn("desktop.assets.resolveLaunchIconPaths")(function* (
-  appearance: IconAppearance,
-) {
+// From the source tree, the brand's own Icon Composer project; packaged, the copy of its layers
+// the build stages under `launch-icon`.
+const resolveLaunchIconLayers = Effect.fn("desktop.assets.resolveLaunchIconLayers")(function* () {
   const environment = yield* DesktopEnvironment.DesktopEnvironment;
-  const { resource, sourceTree } = launchIconFileNames[appearance];
   const brand = environment.isDevelopment ? "dev" : "prod";
-  const inSourceTree = (brandDirectory: string, fileName: string) =>
-    environment.isPackaged
-      ? undefined
-      : environment.path.join(environment.rootDir, "assets", brandDirectory, fileName);
-  const lit = yield* resolveAssetPath(inSourceTree(brand, sourceTree[brand]), resource.lit);
-  const unlit = yield* resolveAssetPath(inSourceTree("prod", sourceTree.unlit), resource.unlit);
-  return Option.zipWith(lit, unlit, (lit, unlit) => ({ lit, unlit }));
+  const paths = yield* Effect.forEach(LAUNCH_ICON_LAYERS, (layer) =>
+    resolveAssetPath(
+      environment.isPackaged
+        ? undefined
+        : environment.path.join(
+            environment.rootDir,
+            "assets",
+            brand,
+            "app-icon.icon",
+            "Assets",
+            `${layer}.png`,
+          ),
+      `launch-icon/${layer}.png`,
+    ),
+  );
+  return Option.map(Option.all(paths), (found) =>
+    Object.fromEntries(LAUNCH_ICON_LAYERS.map((layer, index) => [layer, found[index]])),
+  ) as Option.Option<LaunchIconLayerPaths>;
 });
 
 /** @public */
@@ -184,9 +171,7 @@ export const make = Effect.gen(function* () {
 
   return DesktopAssets.of({
     iconPaths: Effect.succeed(iconPaths),
-    launchIconPaths: Effect.fn("desktop.assets.launchIconPaths.scoped")(function* (appearance) {
-      return yield* resolveLaunchIconPaths(appearance).pipe(Effect.provide(context));
-    }),
+    launchIconLayers: resolveLaunchIconLayers().pipe(Effect.provide(context)),
     resolveResourcePath: Effect.fn("desktop.assets.resolveResourcePath.scoped")(
       function* (fileName) {
         return yield* resolveResourcePath(fileName).pipe(Effect.provide(context));

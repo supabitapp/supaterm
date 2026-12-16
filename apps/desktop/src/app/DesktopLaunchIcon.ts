@@ -1,3 +1,11 @@
+import {
+  bodySizeFor,
+  CURRENT_SECONDS,
+  makeLaunchIconFrames,
+  placeInTile,
+  tileScale,
+  type LaunchIconFrames,
+} from "@supaterm/brand/dock";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
@@ -14,7 +22,6 @@ import * as ElectronTheme from "../electron/ElectronTheme.ts";
 import { loadMacApplicationIcon } from "../electron/MacApplicationIcon.ts";
 import * as DesktopAssets from "./DesktopAssets.ts";
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";
-import { makeLaunchIconFrames, type LaunchIconFrames } from "./LaunchIconFrames.ts";
 
 class DockIconLoadError extends Schema.TaggedError<DockIconLoadError>()("DockIconLoadError", {
   cause: Schema.Defect(),
@@ -24,19 +31,24 @@ class DockIconLoadError extends Schema.TaggedError<DockIconLoadError>()("DockIco
   }
 }
 
+const asBuffer = (bytes: Uint8Array) =>
+  Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+
 const FRAME_MILLIS = 66;
+// Into the current from the icon the Dock bounced with, and back to it once the window shows.
+const INTO_SECONDS = 0.25;
 const FADE_SECONDS = 0.6;
-// A quick launch still shows the rainbow run its whole course down the bolt.
-const MIN_THINKING_SECONDS = 2.4;
+// A quick launch still shows the pulse run down B and come round again.
+const MIN_ANIMATING_SECONDS = 1.5 * CURRENT_SECONDS;
 // A launch that never shows a window stops animating rather than repaint the Dock for good.
-const MAX_THINKING_SECONDS = 60;
+const MAX_ANIMATING_SECONDS = 60;
 
 export class DesktopLaunchIcon extends Context.Service<
   DesktopLaunchIcon,
   {
-    /** Show the bolt thinking in the Dock, from the end of the launch bounce until `settle`. */
+    /** Run the current down B in the Dock, from the end of the launch bounce until `settle`. */
     readonly start: Effect.Effect<void, never, Scope.Scope>;
-    /** Light the bolt back up and hand the Dock the bundle's icon. */
+    /** Bring B back to the icon at rest and hand the Dock the bundle's icon. */
     readonly settle: Effect.Effect<void>;
   }
 >()("@supaterm/desktop/app/DesktopLaunchIcon") {}
@@ -47,27 +59,12 @@ const ease = (x: number) => {
 };
 
 /**
- * The appearance the Dock draws the bundle's icon in under this Icon & widget
- * style, when frames exist for it. Default icons stay light in dark mode; only
- * the automatic Dark style follows it. Clear and tinted icons have no frames:
- * the Dock would jump between looks when it takes the bundle's icon back.
+ * Whether the Dock draws the bundle's icon in a style the frames can match: the default light and
+ * dark styles, which share the icon's layers. Clear and tinted icons have no frames: the Dock would
+ * jump between looks when it takes the bundle's icon back.
  */
-const dockAppearanceFor = (
-  iconStyle: string,
-  systemDarkMode: boolean,
-): Option.Option<DesktopAssets.IconAppearance> => {
-  switch (iconStyle) {
-    case "":
-    case "RegularLight":
-      return Option.some("light");
-    case "RegularAutomatic":
-      return Option.some(systemDarkMode ? "dark" : "light");
-    case "RegularDark":
-      return Option.some("dark");
-    default:
-      return Option.none();
-  }
-};
+const animatesInStyle = (iconStyle: string) =>
+  ["", "RegularLight", "RegularAutomatic", "RegularDark"].includes(iconStyle);
 
 /** @public */
 export const make = Effect.gen(function* () {
@@ -77,14 +74,11 @@ export const make = Effect.gen(function* () {
   const electronTheme = yield* ElectronTheme.ElectronTheme;
   const settleRequested = yield* Deferred.make<void>();
 
-  const dockAppearance = Effect.gen(function* () {
+  const animates = Effect.gen(function* () {
     if (environment.platform !== "darwin" || (yield* electronTheme.prefersReducedMotion)) {
-      return Option.none<DesktopAssets.IconAppearance>();
+      return false;
     }
-    return dockAppearanceFor(
-      yield* electronTheme.iconAppearance,
-      yield* electronTheme.systemDarkMode,
-    );
+    return animatesInStyle(yield* electronTheme.iconAppearance);
   });
 
   const animate = Effect.fnUntraced(function* (
@@ -103,25 +97,25 @@ export const make = Effect.gen(function* () {
           width: size,
           height: size,
           scaleFactor,
-          buffer: frames.render(t, glow),
+          buffer: asBuffer(frames.render(t, glow)),
         });
       }
       return electronApp.setDockIcon(image).pipe(Effect.andThen(Effect.sleep(FRAME_MILLIS)));
     };
 
-    const thinking = (seconds: number) =>
+    const animating = (seconds: number) =>
       Deferred.isDone(settleRequested).pipe(
         Effect.map(
           (settled) =>
-            seconds < MAX_THINKING_SECONDS && (!settled || seconds < MIN_THINKING_SECONDS),
+            seconds < MAX_ANIMATING_SECONDS && (!settled || seconds < MIN_ANIMATING_SECONDS),
         ),
       );
 
-    // Ease out of the lit icon the Dock bounced with...
+    // Ease out of the icon at rest the Dock bounced with...
     let t = 0;
     let glow = 1;
-    while (yield* thinking(t)) {
-      glow = 1 - ease(t / FADE_SECONDS);
+    while (yield* animating(t)) {
+      glow = 1 - ease(t / INTO_SECONDS);
       yield* show(t, glow);
       t = yield* elapsed;
     }
@@ -136,13 +130,12 @@ export const make = Effect.gen(function* () {
 
   // Forked so decoding the icons overlaps the backend's boot instead of delaying it.
   const start = Effect.gen(function* () {
-    const appearance = yield* dockAppearance;
-    if (Option.isNone(appearance)) return;
-    const paths = yield* assets.launchIconPaths(appearance.value);
+    if (!(yield* animates)) return;
+    const paths = yield* assets.launchIconLayers;
     if (Option.isNone(paths)) return;
-    const lit = Electron.nativeImage.createFromPath(paths.value.lit);
-    const unlit = Electron.nativeImage.createFromPath(paths.value.unlit);
-    if (lit.isEmpty() || unlit.isEmpty()) return;
+    const legend = Electron.nativeImage.createFromPath(paths.value.legend);
+    const edge = Electron.nativeImage.createFromPath(paths.value.edge);
+    if (legend.isEmpty() || edge.isEmpty()) return;
     const icon = yield* Effect.tryPromise({
       try: loadMacApplicationIcon,
       catch: (cause) => new DockIconLoadError({ cause }),
@@ -153,16 +146,22 @@ export const make = Effect.gen(function* () {
       Effect.option,
     );
     if (Option.isNone(icon)) return;
-    const renditions = icon.value.map(({ size, scaleFactor, bitmap }) => ({
-      size,
-      scaleFactor,
-      frames: makeLaunchIconFrames(
-        lit.resize({ width: size, height: size, quality: "best" }).toBitmap(),
-        unlit.resize({ width: size, height: size, quality: "best" }).toBitmap(),
+    const renditions = icon.value.map(({ size, scaleFactor, bitmap }) => {
+      const scale = tileScale(size);
+      const body = bodySizeFor(size, scale);
+      const inTile = (image: Electron.NativeImage) =>
+        placeInTile(
+          image.resize({ width: body, height: body, quality: "best" }).toBitmap(),
+          body,
+          size,
+          scale,
+        );
+      return {
         size,
-        bitmap,
-      ),
-    }));
+        scaleFactor,
+        frames: makeLaunchIconFrames({ legend: inTile(legend), edge: inTile(edge) }, size, bitmap),
+      };
+    });
     yield* animate(renditions).pipe(Effect.ensuring(electronApp.setDockIcon(null)));
   }).pipe(
     Effect.catch((error) =>

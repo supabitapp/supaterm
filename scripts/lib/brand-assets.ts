@@ -6,7 +6,6 @@ export const BRAND_ASSET_PATHS = {
   productionIconComposerProject: "assets/prod/app-icon.icon",
   productionIosIconPng: "assets/prod/black-ios-1024.png",
   productionMacIconPng: "assets/prod/black-macos-1024.png",
-  productionMacDarkIconPng: "assets/prod/black-macos-dark-512.png",
   productionLinuxIconPng: "assets/prod/black-universal-1024.png",
   productionWindowsIconIco: "assets/prod/supaterm-black-windows.ico",
   productionWebFaviconIco: "assets/prod/supaterm-black-web-favicon.ico",
@@ -19,7 +18,6 @@ export const BRAND_ASSET_PATHS = {
   nightlyIconComposerProject: "assets/nightly/app-icon.icon",
   nightlyIosIconPng: "assets/nightly/nightly-ios-1024.png",
   nightlyMacIconPng: "assets/nightly/nightly-macos-1024.png",
-  nightlyMacDarkIconPng: "assets/nightly/nightly-macos-dark-512.png",
   nightlyLinuxIconPng: "assets/nightly/nightly-universal-1024.png",
   nightlyWindowsIconIco: "assets/nightly/nightly-windows.ico",
   nightlyWebFaviconIco: "assets/nightly/nightly-web-favicon.ico",
@@ -30,11 +28,6 @@ export const BRAND_ASSET_PATHS = {
   nightlyWebIcon512Png: "assets/nightly/nightly-web-icon-512x512.png",
 
   developmentDesktopIconPng: "assets/dev/blueprint-macos-1024.png",
-  developmentDesktopDarkIconPng: "assets/dev/blueprint-macos-dark-512.png",
-
-  // Brands differ only in the bolt, which this render switches off.
-  macUnlitIconPng: "assets/prod/black-macos-unlit-1024.png",
-  macUnlitDarkIconPng: "assets/prod/black-macos-unlit-dark-512.png",
   developmentWindowsIconIco: "assets/dev/blueprint-windows.ico",
   developmentWebFaviconIco: "assets/dev/blueprint-web-favicon.ico",
   developmentWebFavicon16Png: "assets/dev/blueprint-web-favicon-16x16.png",
@@ -42,9 +35,14 @@ export const BRAND_ASSET_PATHS = {
   developmentWebAppleTouchIconPng: "assets/dev/blueprint-web-apple-touch-180.png",
   developmentWebIcon192Png: "assets/dev/blueprint-web-icon-192x192.png",
   developmentWebIcon512Png: "assets/dev/blueprint-web-icon-512x512.png",
-} as const;
 
-export const ICON_DOCUMENT = "icon.json";
+  productionWebBoltSvg: "assets/prod/supaterm-black-web-bolt.svg",
+  nightlyWebBoltSvg: "assets/nightly/nightly-web-bolt.svg",
+  developmentWebBoltSvg: "assets/dev/blueprint-web-bolt.svg",
+  productionBoltPng: "assets/prod/supaterm-black-bolt-96.png",
+  nightlyBoltPng: "assets/nightly/nightly-bolt-96.png",
+  developmentBoltPng: "assets/dev/blueprint-bolt-96.png",
+} as const;
 
 export type WebAssetBrand = "development" | "nightly" | "production";
 
@@ -66,6 +64,7 @@ const WEB_ICON_TARGET_FILENAMES = {
   appleTouchIconPng: "apple-touch-icon.png",
   icon192Png: "icon-192x192.png",
   icon512Png: "icon-512x512.png",
+  boltSvg: "bolt.svg",
 } as const;
 
 const WEB_ICON_SOURCE_PATHS_BY_BRAND = {
@@ -76,6 +75,7 @@ const WEB_ICON_SOURCE_PATHS_BY_BRAND = {
     appleTouchIconPng: BRAND_ASSET_PATHS.developmentWebAppleTouchIconPng,
     icon192Png: BRAND_ASSET_PATHS.developmentWebIcon192Png,
     icon512Png: BRAND_ASSET_PATHS.developmentWebIcon512Png,
+    boltSvg: BRAND_ASSET_PATHS.developmentWebBoltSvg,
   },
   nightly: {
     faviconIco: BRAND_ASSET_PATHS.nightlyWebFaviconIco,
@@ -84,6 +84,7 @@ const WEB_ICON_SOURCE_PATHS_BY_BRAND = {
     appleTouchIconPng: BRAND_ASSET_PATHS.nightlyWebAppleTouchIconPng,
     icon192Png: BRAND_ASSET_PATHS.nightlyWebIcon192Png,
     icon512Png: BRAND_ASSET_PATHS.nightlyWebIcon512Png,
+    boltSvg: BRAND_ASSET_PATHS.nightlyWebBoltSvg,
   },
   production: {
     faviconIco: BRAND_ASSET_PATHS.productionWebFaviconIco,
@@ -92,6 +93,7 @@ const WEB_ICON_SOURCE_PATHS_BY_BRAND = {
     appleTouchIconPng: BRAND_ASSET_PATHS.productionWebAppleTouchIconPng,
     icon192Png: BRAND_ASSET_PATHS.productionWebIcon192Png,
     icon512Png: BRAND_ASSET_PATHS.productionWebIcon512Png,
+    boltSvg: BRAND_ASSET_PATHS.productionWebBoltSvg,
   },
 } as const satisfies Record<WebAssetBrand, Record<keyof typeof WEB_ICON_TARGET_FILENAMES, string>>;
 
@@ -100,32 +102,10 @@ export function resolveWebIconOverrides(
   targetDirectory: string,
 ): ReadonlyArray<IconOverride> {
   const sourcePaths = WEB_ICON_SOURCE_PATHS_BY_BRAND[brand];
-  return [
-    {
-      sourceRelativePath: sourcePaths.faviconIco,
-      targetRelativePath: `${targetDirectory}/${WEB_ICON_TARGET_FILENAMES.faviconIco}`,
-    },
-    {
-      sourceRelativePath: sourcePaths.favicon16Png,
-      targetRelativePath: `${targetDirectory}/${WEB_ICON_TARGET_FILENAMES.favicon16Png}`,
-    },
-    {
-      sourceRelativePath: sourcePaths.favicon32Png,
-      targetRelativePath: `${targetDirectory}/${WEB_ICON_TARGET_FILENAMES.favicon32Png}`,
-    },
-    {
-      sourceRelativePath: sourcePaths.appleTouchIconPng,
-      targetRelativePath: `${targetDirectory}/${WEB_ICON_TARGET_FILENAMES.appleTouchIconPng}`,
-    },
-    {
-      sourceRelativePath: sourcePaths.icon192Png,
-      targetRelativePath: `${targetDirectory}/${WEB_ICON_TARGET_FILENAMES.icon192Png}`,
-    },
-    {
-      sourceRelativePath: sourcePaths.icon512Png,
-      targetRelativePath: `${targetDirectory}/${WEB_ICON_TARGET_FILENAMES.icon512Png}`,
-    },
-  ];
+  return Object.entries(WEB_ICON_TARGET_FILENAMES).map(([icon, fileName]) => ({
+    sourceRelativePath: sourcePaths[icon as keyof typeof WEB_ICON_TARGET_FILENAMES],
+    targetRelativePath: `${targetDirectory}/${fileName}`,
+  }));
 }
 
 export const DEVELOPMENT_ICON_OVERRIDES = resolveWebIconOverrides("development", "dist/client");
