@@ -650,14 +650,13 @@ export function usePullRequestHandoffs({
 
   const checkoutIntoDraft = (input: {
     reference: string;
-    mode: "worktree" | "local";
     draft: { draftId: DraftId; threadId: ThreadId };
     provider: SourceControlProviderKind | undefined;
   }) =>
     runHandoff({
-      kind: `checkout-${input.mode}`,
+      kind: "checkout",
       task: null,
-      mode: input.mode,
+      mode: "worktree",
       reference: input.reference,
       terminology: terminologyFor(input.reference, input.provider),
       draft: input.draft,

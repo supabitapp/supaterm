@@ -82,8 +82,6 @@ test(
       `,
     });
     await supaterm.open("/");
-    await browser.locator('[data-composer-shortcut~="composer.workspace"]:visible').first().click();
-    await screen.getByRole("option", "New worktree", { exact: true }).tap();
     await browser.locator('[role="combobox"][aria-label^="Branch:"]:visible').first().click();
     await screen.getByPlaceholder("Search refs...").fill("#42");
     const checkout = /Checkout (?:merge|pull|change) request/i;
