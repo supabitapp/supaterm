@@ -110,6 +110,11 @@ field names. [fnox configuration](../../.github/fnox.toml)
 | `MACOS_SIGNING_TEAM_ID`         | macOS releases                          | `supaterm-macos-signing-48P5P2982K`, the Developer ID P12, password and notarization API key |
 | `MACOS_PREVIEW_SIGNING_TEAM_ID` | macOS PR previews                       | The macOS item for the selected preview team                                                 |
 
+Before switching teams, dispatch [Apple Credential Access](../../.github/workflows/apple-credential-access.yml)
+from `main` and confirm both jobs pass. This verifies that the `release` environment's service
+account can read the required SUPATERM LIMITED fields. Verify signing and Apple API authentication
+separately.
+
 The iOS variables set the expected signer. Update the applicable Expo signing pin and install the
 profiles for the app and each extension in EAS separately. Keep the existing Expo project and
 Store app ID. Configure the App Store Connect key used by EAS Submit separately from Fastlane,
