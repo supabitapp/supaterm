@@ -76,7 +76,7 @@ export function openPullRequestThreadDialog(threadKey: string, reference?: strin
 export function PullRequestThreadDialogHost(props: {
   readonly threadKey: string | null;
   readonly environmentId: EnvironmentId;
-  readonly projectId: ProjectId | null;
+  readonly projectId: ProjectId;
   readonly cwd: string | null;
 }) {
   const state = useThreadOverlay(pullRequestThreadDialogAtom, props.threadKey);

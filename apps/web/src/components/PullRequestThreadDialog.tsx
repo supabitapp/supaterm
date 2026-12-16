@@ -39,7 +39,7 @@ import { usePullRequestHandoffs } from "./pullRequest/usePullRequestActions";
 interface PullRequestThreadDialogProps {
   open: boolean;
   environmentId: EnvironmentId;
-  projectId: ProjectId | null;
+  projectId: ProjectId;
   cwd: string | null;
   initialReference: string | null;
   onOpenChange: (open: boolean) => void;
@@ -106,7 +106,7 @@ export function PullRequestThreadDialog({
   const { startHandoff } = usePullRequestHandoffs({
     environmentId,
     detail:
-      projectId === null || cwd === null || parsedReference === null
+      cwd === null || parsedReference === null
         ? null
         : {
             projectId,
@@ -133,7 +133,6 @@ export function PullRequestThreadDialog({
   const canCheckout = (mode: "local" | "worktree") =>
     preparePullRequestThreadAction.isAllowed &&
     (mode === "local" || canOperateThread) &&
-    projectId !== null &&
     cwd !== null;
 
   const handleConfirm = (mode: "local" | "worktree") => {
