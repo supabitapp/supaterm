@@ -12,6 +12,7 @@
     "@effect/platform-node": "catalog:",
     "@electron/asar": "^4.3.0",
     "@electron/osx-sign": "2.7.1",
+    "@supaterm/brand": "workspace:*",
     "@supaterm/contracts": "workspace:*",
     "@supaterm/provider-testing": "workspace:*",
     "@supaterm/shared": "workspace:*",

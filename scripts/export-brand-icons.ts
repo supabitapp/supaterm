@@ -26,10 +26,12 @@ import {
   macIconCompilerArguments,
 } from "./lib/mac-icon-assets.ts";
 import {
+  ICON_APPEARANCE,
   ICON_INPUTS_STAMP,
   iconInputsDigest,
-  renderStudioIcons,
-} from "./lib/studio-icon-render.ts";
+  iconProjectFiles,
+  renderIconArt,
+} from "./lib/icon-art.ts";
 
 const DESIGN_GENERATION = 26;
 const ICON_COMPOSER_EXECUTABLE_PARTS = [
@@ -802,13 +804,19 @@ const exportBrandIcons = Effect.fn("exportBrandIcons")(function* (checkOnly: boo
     `Exporting icons with Icon Composer ${tool.version}, design generation ${DESIGN_GENERATION}.`,
   );
 
-  // The Icon Composer projects are the source: every channel renders from its own, in a copy.
-  const generated = new Map<string, Buffer>();
+  // Each channel's Icon Composer project is drawn from the brand's art, then rendered from a copy.
+  const iconArt = yield* renderIconArt(repositoryRoot);
+  const appearance = Buffer.from(yield* fs.readFile(path.join(repositoryRoot, ICON_APPEARANCE)));
+  const projects = iconProjectFiles(iconArt, appearance);
+  const generated = new Map(
+    [...projects].filter(([relativePath]) => relativePath !== ICON_APPEARANCE),
+  );
+  for (const [relativePath, contents] of projects) {
+    const target = path.join(temporaryDirectory, relativePath);
+    yield* fs.makeDirectory(path.dirname(target), { recursive: true });
+    yield* fs.writeFile(target, contents);
+  }
   for (const variant of ICON_VARIANTS) {
-    yield* fs.copy(
-      path.join(repositoryRoot, variant.source),
-      path.join(temporaryDirectory, variant.source),
-    );
     yield* Console.log(`Rendering ${variant.label} from ${variant.source}...`);
     for (const [relativePath, contents] of yield* renderVariant(
       tool.path,
@@ -819,19 +827,17 @@ const exportBrandIcons = Effect.fn("exportBrandIcons")(function* (checkOnly: boo
     }
   }
 
-  // Android's adaptive icon cannot draw glass, so it still comes from the studio's bolt.
-  yield* Console.log("Rendering Android's icons from the studio's bolt...");
-  const renders = yield* renderStudioIcons(repositoryRoot);
-  for (const [relativePath, contents] of yield* generateAndroidIcons(renders.channels)) {
+  for (const [relativePath, contents] of yield* generateAndroidIcons(iconArt)) {
     generated.set(relativePath, contents);
   }
-  generated.set(ICON_INPUTS_STAMP, Buffer.from(yield* iconInputsDigest(repositoryRoot)));
   for (const [relativePath, contents] of yield* generateBrandIconDerivatives(
     repositoryRoot,
     generated,
   )) {
     generated.set(relativePath, contents);
   }
+  // Last, so an export that stops partway leaves the stamp stale.
+  generated.set(ICON_INPUTS_STAMP, Buffer.from(yield* iconInputsDigest(repositoryRoot, projects)));
 
   if (checkOnly) {
     const stale = yield* Effect.filter(

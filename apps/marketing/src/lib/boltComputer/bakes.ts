@@ -222,7 +222,7 @@ export function bakeScreenBase(w: number, h: number, pitch: number, x0: number, 
 }
 
 /** The glass over the LEDs: a vignette, a curved reflection, a cool sheen. */
-export function bakeGlass(w: number, h: number) {
+function bakeGlass(w: number, h: number) {
   const canvas = makeCanvas(w, h);
   const ctx = context2d(canvas);
   const vignette = ctx.createRadialGradient(

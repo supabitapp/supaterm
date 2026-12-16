@@ -387,9 +387,13 @@ const graphql = [
   "packages/source-control-github",
 ].filter((dir) => files.some((file) => file.startsWith(`${dir}/`)));
 
-// The committed icons are rendered from the bolt computer and its appearance settings.
+// The committed icons are rendered from the brand package, by the icon art scripts.
 const iconInputs = files.some(
-  (file) => file.startsWith("apps/marketing/src/lib/boltComputer/") || file.startsWith("assets/"),
+  (file) =>
+    file.startsWith("packages/brand/") ||
+    file.startsWith("assets/") ||
+    file === "scripts/lib/icon-art.ts" ||
+    file === "scripts/lib/android-icons.ts",
 );
 
 // CI's Lint job checks the GT catalogs, which gt generates from these apps and the

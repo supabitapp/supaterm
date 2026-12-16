@@ -199,7 +199,7 @@ function drawSheen(ctx: CanvasRenderingContext2D, pose: Pose) {
 }
 
 /** Lights an LED matrix over a screen: a soft bloom, then each LED on top of it. */
-export class LedPainter {
+class LedPainter {
   private readonly tiny: HTMLCanvasElement;
   private readonly tinyHalf: HTMLCanvasElement;
   private readonly image: ImageData;

@@ -35,7 +35,7 @@ export const DEFAULT_SETTINGS: BoltComputerSettings = {
   floorShadow: true,
 };
 
-export const hexToRgb = (hex: string): RGB => {
+const hexToRgb = (hex: string): RGB => {
   const n = Number.parseInt(hex.slice(1), 16);
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 };

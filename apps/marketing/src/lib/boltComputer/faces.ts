@@ -50,12 +50,6 @@ export function tear(g: Grid, seed: number, spread: number) {
 const BOLT_X = 7;
 const BOLT_Y = 1;
 
-/** The matrix cell lighting the bolt's LED at `column`, `row`. */
-export const boltCell = (g: Grid, column: number, row: number): readonly [number, number] => [
-  g.ox + BOLT_X + column,
-  g.oy + BOLT_Y + row,
-];
-
 const bolt = (g: Grid, level: (c: number, r: number) => number) => {
   for (const [c, r] of BOLT_CELLS) put(g, BOLT_X + c, BOLT_Y + r, level(c, r));
 };

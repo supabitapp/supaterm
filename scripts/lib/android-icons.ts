@@ -1,14 +1,13 @@
+import { CHANNELS, type Channel } from "@supaterm/brand/channels";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import sharp from "sharp";
 
-import {
-  ICON_CHANNELS,
-  SCREEN_ART_SIZE,
-  type IconChannel,
-  type StudioIconRender,
-} from "./studio-icon-render.ts";
+import type { IconArt } from "./icon-art.ts";
 
+// Launchers show the middle two thirds of the canvas: exactly the icon's 1024px legend.
+const ART_SIZE = 1536;
+const LEGEND_SIZE = 1024;
 const ADAPTIVE_CANVAS = 432;
 const SPLASH_CANVAS = 1152;
 const LEGACY_CANVAS = 1024;
@@ -22,25 +21,46 @@ export class AndroidIconRenderError extends Schema.TaggedError<AndroidIconRender
 const render = <A>(layer: string, run: () => Promise<A>) =>
   Effect.tryPromise({ try: run, catch: (cause) => new AndroidIconRenderError({ layer, cause }) });
 
-const resized = (channel: IconChannel, artwork: Buffer, size: number) =>
+const resized = (channel: Channel, artwork: Buffer, size: number) =>
   render(`${channel}-${size}`, () => sharp(artwork).resize(size, size).png().toBuffer());
 
-// Launchers show the middle two thirds of the adaptive canvas, so legacy icons and in-app
-// branding use that crop.
-const visible = (channel: IconChannel, artwork: Buffer) =>
+// Legacy icons and in-app branding use the part launchers show.
+const visible = (channel: Channel, artwork: Buffer) =>
   render(`${channel}-legacy`, () => {
-    const side = Math.floor((SCREEN_ART_SIZE * 2) / 3);
-    const inset = (SCREEN_ART_SIZE - side) / 2;
+    const inset = (ART_SIZE - LEGEND_SIZE) / 2;
     return sharp(artwork)
-      .extract({ left: inset, top: inset, width: side, height: side })
+      .extract({ left: inset, top: inset, width: LEGEND_SIZE, height: LEGEND_SIZE })
       .resize(LEGACY_CANVAS, LEGACY_CANVAS)
       .png()
       .toBuffer();
   });
 
-export const generateAndroidIcons = Effect.fn("generateAndroidIcons")(function* (
-  renders: Readonly<Record<IconChannel, StudioIconRender>>,
-) {
+/**
+ * Android's adaptive icon cannot draw the keycap's depth, so its art is B in its glow on the key's
+ * face: the channel's legend over the key's colour at its middle.
+ */
+const art = (channel: Channel, layers: IconArt[Channel]) =>
+  render(`${channel}-art`, async () => {
+    const face = await sharp(layers.key)
+      .extract({ left: LEGEND_SIZE / 2, top: LEGEND_SIZE / 2, width: 1, height: 1 })
+      .removeAlpha()
+      .raw()
+      .toBuffer();
+    const inset = (ART_SIZE - LEGEND_SIZE) / 2;
+    return sharp({
+      create: {
+        width: ART_SIZE,
+        height: ART_SIZE,
+        channels: 4,
+        background: { r: face[0] ?? 0, g: face[1] ?? 0, b: face[2] ?? 0, alpha: 1 },
+      },
+    })
+      .composite([{ input: layers.legend, left: inset, top: inset }])
+      .png()
+      .toBuffer();
+  });
+
+export const generateAndroidIcons = Effect.fn("generateAndroidIcons")(function* (iconArt: IconArt) {
   const generated = new Map<string, Buffer>();
   const add = (name: string, contents: Buffer) =>
     generated.set(`${OUTPUT_DIRECTORY}/${name}`, contents);
@@ -59,8 +79,8 @@ export const generateAndroidIcons = Effect.fn("generateAndroidIcons")(function* 
         .toBuffer(),
     ),
   );
-  for (const channel of ICON_CHANNELS) {
-    const artwork = renders[channel].screenArt;
+  for (const channel of CHANNELS) {
+    const artwork = yield* art(channel, iconArt[channel]);
     add(`android-icon-${channel}.png`, yield* visible(channel, artwork));
     add(
       `android-icon-background-${channel}.png`,
