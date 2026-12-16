@@ -126,10 +126,10 @@ export function PullRequestRoutingSettings({
             <SelectTrigger
               variant="ghost"
               size="comfortable"
-              className="-me-2 w-44 @max-sm/env-row:ms-3 @max-sm/env-row:flex-1"
+              className="-me-2 w-44 @max-xl/env-row:ms-3 @max-xl/env-row:flex-1"
               aria-label={gt`${{ environment: environment.label }} pull request routing`}
             >
-              <SelectValue className="ms-auto flex-initial @max-sm/env-row:ms-0" />
+              <SelectValue className="ms-auto flex-initial @max-xl/env-row:ms-0" />
             </SelectTrigger>
             <SelectPopup align="end" alignItemWithTrigger={false}>
               {items.map(({ value, label }) => (

@@ -354,7 +354,7 @@ export function SavedBackendListRow({
         </>
       }
     >
-      <div className="-me-2 flex min-w-0 flex-wrap items-center gap-1 @max-sm/env-row:-ms-2 @max-sm/env-row:flex-1">
+      <div className="-me-2 flex min-w-0 flex-wrap items-center gap-1 @max-xl/env-row:-ms-2 @max-xl/env-row:flex-1">
         {unsupported &&
         environment.entry.serverUpdateRequired === true &&
         serverUpdateState.status !== "running" ? (

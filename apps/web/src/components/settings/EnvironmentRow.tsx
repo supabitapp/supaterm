@@ -138,9 +138,9 @@ export function EnvironmentRow({
         kind={kind}
         className={cn("size-4 text-muted-foreground", dimmed && "opacity-60")}
       />
-      <div className={cn("min-w-0 @max-sm/env-row:col-span-2", dimmed && "opacity-60")}>
+      <div className={cn("min-w-0 @max-xl/env-row:col-span-2", dimmed && "opacity-60")}>
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5">
-          <p className="min-w-0 truncate text-sm font-medium text-foreground @max-sm/env-row:whitespace-normal @max-sm/env-row:wrap-anywhere">
+          <p className="min-w-0 truncate text-sm font-medium text-foreground @max-xl/env-row:whitespace-normal @max-xl/env-row:wrap-anywhere">
             {label}
           </p>
           {typeof status === "string" ? (
@@ -154,7 +154,7 @@ export function EnvironmentRow({
         )}
         {below}
       </div>
-      <div className="flex shrink-0 items-center gap-1 @max-sm/env-row:col-span-full @max-sm/env-row:mt-1 @max-sm/env-row:justify-end">
+      <div className="flex shrink-0 items-center gap-1 @max-xl/env-row:col-span-full @max-xl/env-row:mt-1 @max-xl/env-row:justify-end">
         {children}
       </div>
       {detail ? <div className="col-span-3 min-w-0">{detail}</div> : null}
