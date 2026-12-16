@@ -828,7 +828,7 @@ const exportBrandIcons = Effect.fn("exportBrandIcons")(function* (checkOnly: boo
     }
   }
 
-  for (const [relativePath, contents] of yield* generateAndroidIcons(iconArt)) {
+  for (const [relativePath, contents] of yield* generateAndroidIcons()) {
     generated.set(relativePath, contents);
   }
   for (const [relativePath, contents] of yield* renderBoltGlyphs()) {

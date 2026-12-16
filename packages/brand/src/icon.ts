@@ -53,3 +53,16 @@ export function iconLayerSvgs(keycap: string, channel: Channel) {
     ),
   };
 }
+
+/**
+ * B in its glow on the key's face, `boltHeight` of the square's side tall and centred: the icon's
+ * legend without the keycap around it, for surfaces that can't draw the keycap's depth.
+ */
+export function boltOnFaceSvg(channel: Channel, size: number, boltHeight: number) {
+  const bolt = boltSvgParts(drawBolt(), ICON);
+  const scale = (boltHeight * 1000) / BOLT_GRID.height;
+  return recolorSvg(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 1000 1000"><defs>${bolt.defs}</defs><rect width="1000" height="1000" fill="${KEY_FACE}"/><g transform="translate(500 500) scale(${scale}) translate(-500 -500)">\n${bolt.body}\n</g></svg>\n`,
+    channel,
+  );
+}
