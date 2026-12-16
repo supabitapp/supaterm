@@ -28,6 +28,30 @@ export function WorkLogIconSlot({ children }: { children: ReactNode }) {
   return <View className="relative h-6 w-6 shrink-0 items-center justify-center">{children}</View>;
 }
 
+export function WorkLogStaticRow({
+  icon,
+  continues,
+  children,
+}: {
+  icon: ReactNode;
+  continues?: boolean | undefined;
+  children: ReactNode;
+}) {
+  return (
+    <WorkLogBlock continues={continues}>
+      <View
+        className="flex-row items-center gap-1.5 px-0.5"
+        style={{ minHeight: THREAD_WORK_ROW_MIN_HEIGHT }}
+      >
+        <WorkLogIconSlot>{icon}</WorkLogIconSlot>
+        <Text numberOfLines={2} className="min-w-0 flex-1 text-sm text-foreground-muted">
+          {children}
+        </Text>
+      </View>
+    </WorkLogBlock>
+  );
+}
+
 export function WorkLogPressable({
   children,
   rowSizing,
