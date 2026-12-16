@@ -15454,7 +15454,6 @@
   ],
   "dd875ef79956ae6a": "Revocar los demás",
   "617d528b88e0b236": "Revocar el acceso de todos los clientes excepto este",
-  "4fd3808309a9d2a3": "No hay otros clientes que revocar",
   "5fd692a22b4f0eca": "Haz clic de nuevo para revocar todos los demás clientes. Cada uno necesitará un enlace de emparejamiento nuevo para volver a conectarse.",
   "d15bc134303f23f2": "Predeterminado",
   "814f90c6276141ed": "Configurar",
@@ -15901,30 +15900,12 @@
   "44493efcb69fb407": ["Actualización ", ["version"], " disponible"],
   "bc180ba81f137d59": "Actualización disponible",
   "52d8d9d6e2c07f51": "No se pudo conectar con el host SSH.",
-  "760cd2da38226a41": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " cliente"],
-        "other": [["count"], " clientes"]
-      }
-    ]
-  ],
-  "a90dd420b1880cc9": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " enlace de emparejamiento"],
-        "other": [["count"], " enlaces de emparejamiento"]
-      }
-    ]
-  ],
   "a5352b78d2b927b7": "Dispositivos de la misma red",
   "bcc6fe6a75afe4c6": "Dispositivos de tu red privada",
   "ceeec3aac269c31b": "Accesible desde cualquier lugar",
   "318e47cb88f2b022": "Clientes de esta máquina",
+  "ba9cbd30fc4766fc": "Accesible en tu red",
+  "1bd5b75b19d3de04": "Accesible solo desde esta máquina",
   "e81aabd26ab01cab": "Introduce un puerto del 1 al 65535.",
   "70073e1b9bcb346c": [
     "El puerto ",
@@ -16003,6 +15984,7 @@
   "8989a7161d9ee018": "Permite que otros dispositivos abran los servidores locales de esta máquina: pestañas del navegador cargadas en el dispositivo, Abrir en este dispositivo y reenvío de puertos. Desactivado: las pestañas del navegador se transmiten desde esta máquina.",
   "5eb790ca0f90e09a": "Permitir el túnel de vista previa",
   "a353886ba6693ab7": "Clientes autorizados",
+  "42186ca3a293b663": "dispositivos emparejados sesiones enlaces de emparejamiento revocar quitar cerrar sesión acceso apps externas mcp entornos vinculados",
   "320abbac2c297ca3": "¿Activar el acceso a la red?",
   "e3f8e8aa11137a18": "¿Desactivar el acceso a la red?",
   "c6997c6cdd6c6096": "Los dispositivos conectados por tu red local se desconectarán. Los túneles existentes, como HTTPS de Tailscale, siguen funcionando. Supaterm se reiniciará.",
@@ -16032,7 +16014,6 @@
   "26562aa6a47c090c": "Mostrar entornos como",
   "32ba54fde0d97929": "Mapa",
   "b11c890761d84354": "Lista",
-  "493685e264877b13": "Mostrando el acceso de",
   "5b2287f7b10cfa2f": "Sin conexión",
   "03f150efa96ec728": "Cambiar a Windows",
   "afc05571f465a89b": [
@@ -16076,6 +16057,8 @@
   "d82173b642e9bcbe": "Activando…",
   "3f48a92617b7e6ce": "Fijados",
   "f505b62311ba6476": "Otros entornos",
+  "f42e8754cdeb4ea2": "Permite que los dispositivos se conecten a esta máquina",
+  "1472192ac5b6dadf": "Conecta esta app a otras máquinas",
   "99d7d51e63091519": "Invitación de Supaterm",
   "e175cf83f903f71c": "Usa el comando Copiar en el campo seleccionado para copiar la invitación completa. Luego pégala en Supaterm.",
   "8ec4540ff21d26d0": "Ejecuta agentes, edita archivos y usa terminales.",
@@ -17897,7 +17880,7 @@
   "6151cc7a298e94ad": "Conectado. Los clientes emparejados pueden llegar a este host desde cualquier lugar.",
   "3ab018121968dcd9": "Otro host está usando esta identidad de relay. Desactiva y vuelve a activar el Relay cifrado para reconectarte aquí.",
   "68bbf18417755d14": "La URL del servidor relay no es válida.",
-  "00190f0fb2325882": "Conecta tus otros dispositivos desde cualquier lugar con cifrado de extremo a extremo. Actívalo y luego usa Añadir dispositivo abajo.",
+  "26b05facb1830210": "Conecta tus otros dispositivos desde cualquier lugar con cifrado de extremo a extremo. Actívalo y luego usa Añadir dispositivo.",
   "3912c6937c69cb32": "Activar el Relay cifrado",
   "b745d481a18e6108": "Desactivado",
   "66767f7dc1521327": "Leer PR",
@@ -18349,6 +18332,7 @@
   "ca14743711c0ef6a": "No se pudieron restaurar los ajustes del tema",
   "93e77eba1c480f8b": "Mostrar avisos de otros hilos mientras Supaterm tiene el foco.",
   "6274c9c302ffafc6": "Barra lateral",
+  "c0bad8e5622c2d3e": "panel izquierdo navegación proyectos hilos agrupación orden filas diseño",
   "3f4f453f6a8271a1": "agrupación de hilos",
   "7f5a98c21b0f8cdc": "agrupación de proyectos",
   "dc07aa37cbf0c321": "Agrupación de proyectos",
@@ -19879,6 +19863,8 @@
   "2188f8c4a49df39f": "pull request pr revisión guiada guía preferencias gusto prompt personalizado",
   "835edc414adc0191": "comandos scripts configuración ejecutar servidor de desarrollo checkout worktree supaterm.json importar",
   "fa837fdbe5649031": "carpetas seguidas multi repo espacio de trabajo code-workspace volver a escanear añadir carpeta",
+  "9d13d5e6e4b955c8": "Añadir dispositivo",
+  "cd18475099894e07": "emparejar emparejamiento teléfono móvil tableta ipad iphone android navegador otro ordenador invitación código qr cuatro palabras enlace conectar",
   "56530cce23d87a06": "Icono del entorno",
   "1101a5eddb2993e3": "máquina glifo barra lateral mac mini studio portátil escritorio servidor nube vm",
   "1c1929d5704758d3": "Entornos vinculados",

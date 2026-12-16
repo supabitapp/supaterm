@@ -90,6 +90,15 @@ describe("searchSettings", () => {
         .map((item) => item.id),
     ).toEqual(["network-access", "public-relay", "connections-environment"]);
     expect(searchSettings("encrypted tunnel")[0]?.id).toBe("public-relay");
+    expect(searchSettings("pair a phone")[0]).toMatchObject({
+      id: "add-device",
+      to: "/settings/access",
+    });
+    expect(searchSettings("revoke")[0]?.id).toBe("authorized-clients");
+    expect(searchSettings("connections").map((item) => item.to)).toEqual([
+      "/settings/access",
+      "/settings/connections",
+    ]);
   });
 
   it("hides settings whose controls are unavailable", () => {
@@ -143,6 +152,15 @@ describe("searchSettings", () => {
     expect(searchSettings("usage limits")).toContainEqual(
       expect.objectContaining({ id: "thread-details-items", to: "/settings/appearance" }),
     );
+    expect(searchSettings("sidebar")[0]).toMatchObject({
+      id: "sidebar",
+      to: "/settings/appearance",
+    });
+    expect(
+      searchSettings("sidebar")
+        .filter((item) => !item.secondary)
+        .map((item) => item.to),
+    ).not.toContain("/settings/general");
   });
 
   it("opens commit and pull request writing targets from project and checkout scopes", () => {

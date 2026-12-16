@@ -15487,7 +15487,6 @@
   ],
   "dd875ef79956ae6a": "Revogar os outros",
   "617d528b88e0b236": "Revogar o acesso de todos os clientes, exceto este",
-  "4fd3808309a9d2a3": "Nenhum outro cliente para revogar",
   "5fd692a22b4f0eca": "Clique novamente para revogar todos os outros clientes. Cada um precisará de um novo link de pareamento para se reconectar.",
   "d15bc134303f23f2": "Padrão",
   "814f90c6276141ed": "Configurar",
@@ -15934,30 +15933,12 @@
   "44493efcb69fb407": ["Atualização ", ["version"], " disponível"],
   "bc180ba81f137d59": "Atualização disponível",
   "52d8d9d6e2c07f51": "Falha ao conectar ao host SSH.",
-  "760cd2da38226a41": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " cliente"],
-        "other": [["count"], " clientes"]
-      }
-    ]
-  ],
-  "a90dd420b1880cc9": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " link de pareamento"],
-        "other": [["count"], " links de pareamento"]
-      }
-    ]
-  ],
   "a5352b78d2b927b7": "Dispositivos na mesma rede",
   "bcc6fe6a75afe4c6": "Dispositivos na sua rede privada",
   "ceeec3aac269c31b": "Acessível de qualquer lugar",
   "318e47cb88f2b022": "Clientes nesta máquina",
+  "ba9cbd30fc4766fc": "Acessível na sua rede",
+  "1bd5b75b19d3de04": "Acessível apenas desta máquina",
   "e81aabd26ab01cab": "Informe uma porta de 1 a 65535.",
   "70073e1b9bcb346c": [
     "A porta ",
@@ -16036,6 +16017,7 @@
   "8989a7161d9ee018": "Permite que outros dispositivos abram os servidores locais desta máquina: abas do navegador carregadas no dispositivo, Abrir neste dispositivo e encaminhamento de portas. Desativado: as abas do navegador são transmitidas desta máquina.",
   "5eb790ca0f90e09a": "Permitir o túnel de pré-visualização",
   "a353886ba6693ab7": "Clientes autorizados",
+  "42186ca3a293b663": "dispositivos pareados sessões links de pareamento revogar remover sair acesso apps externos mcp ambientes vinculados",
   "320abbac2c297ca3": "Ativar o acesso à rede?",
   "e3f8e8aa11137a18": "Desativar o acesso à rede?",
   "c6997c6cdd6c6096": "Os dispositivos conectados pela sua rede local serão desconectados. Túneis existentes, como o HTTPS do Tailscale, continuam funcionando. O Supaterm será reiniciado.",
@@ -16065,7 +16047,6 @@
   "26562aa6a47c090c": "Mostrar ambientes como",
   "32ba54fde0d97929": "Mapa",
   "b11c890761d84354": "Lista",
-  "493685e264877b13": "Mostrando o acesso de",
   "5b2287f7b10cfa2f": "Offline",
   "03f150efa96ec728": "Mudar para o Windows",
   "afc05571f465a89b": [
@@ -16109,6 +16090,8 @@
   "d82173b642e9bcbe": "Ativando…",
   "3f48a92617b7e6ce": "Fixados",
   "f505b62311ba6476": "Outros ambientes",
+  "f42e8754cdeb4ea2": "Permita que dispositivos se conectem a esta máquina",
+  "1472192ac5b6dadf": "Conecte este app a outras máquinas",
   "99d7d51e63091519": "Convite do Supaterm",
   "e175cf83f903f71c": "Use o comando Copiar no campo selecionado para copiar o convite completo. Depois, cole-o no Supaterm.",
   "8ec4540ff21d26d0": "Execute agentes, edite arquivos e use terminais.",
@@ -17916,7 +17899,7 @@
   "6151cc7a298e94ad": "Conectado. Clientes pareados podem acessar este host de qualquer lugar.",
   "3ab018121968dcd9": "Outro host está usando esta identidade de relay. Desative e ative o Encrypted Relay para reconectar aqui.",
   "68bbf18417755d14": "A URL do servidor relay é inválida.",
-  "00190f0fb2325882": "Conecte seus outros dispositivos de qualquer lugar com criptografia de ponta a ponta. Ative e use Adicionar dispositivo abaixo.",
+  "26b05facb1830210": "Conecte seus outros dispositivos de qualquer lugar com criptografia de ponta a ponta. Ative e use Adicionar dispositivo.",
   "3912c6937c69cb32": "Ativar o Encrypted Relay",
   "b745d481a18e6108": "Desativado",
   "66767f7dc1521327": "Ler PRs",
@@ -18368,6 +18351,7 @@
   "ca14743711c0ef6a": "Não foi possível restaurar as configurações de tema",
   "93e77eba1c480f8b": "Mostrar notificações de outras threads enquanto o Supaterm está em foco.",
   "6274c9c302ffafc6": "Barra lateral",
+  "c0bad8e5622c2d3e": "painel esquerdo navegação projetos threads agrupamento ordem linhas layout",
   "3f4f453f6a8271a1": "agrupamento de threads",
   "7f5a98c21b0f8cdc": "agrupamento de projetos",
   "dc07aa37cbf0c321": "Agrupamento de projetos",
@@ -19902,6 +19886,8 @@
   "2188f8c4a49df39f": "pull request pr revisão guiada guia preferências gosto prompt personalizado",
   "835edc414adc0191": "comandos scripts setup executar servidor dev checkout worktree supaterm.json importar",
   "fa837fdbe5649031": "pastas rastreadas multi repo workspace code-workspace reescanear adicionar pasta",
+  "9d13d5e6e4b955c8": "Adicionar dispositivo",
+  "cd18475099894e07": "parear pareamento telefone celular tablet ipad iphone android navegador outro computador convite código qr quatro palavras link conectar",
   "56530cce23d87a06": "Ícone do ambiente",
   "1101a5eddb2993e3": "máquina glifo barra lateral mac mini studio notebook desktop servidor nuvem vm",
   "1c1929d5704758d3": "Ambientes vinculados",

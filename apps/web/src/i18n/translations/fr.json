@@ -15515,7 +15515,6 @@
   ],
   "dd875ef79956ae6a": "Révoquer les autres",
   "617d528b88e0b236": "Révoquer l’accès de tous les clients sauf celui-ci",
-  "4fd3808309a9d2a3": "Aucun autre client à révoquer",
   "5fd692a22b4f0eca": "Cliquez à nouveau pour révoquer tous les autres clients. Chacun aura besoin d’un nouveau lien d’appairage pour se reconnecter.",
   "d15bc134303f23f2": "Par défaut",
   "814f90c6276141ed": "Configurer",
@@ -15971,30 +15970,12 @@
   "44493efcb69fb407": ["Mise à jour ", ["version"], " disponible"],
   "bc180ba81f137d59": "Mise à jour disponible",
   "52d8d9d6e2c07f51": "Échec de la connexion à l’hôte SSH.",
-  "760cd2da38226a41": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " client"],
-        "other": [["count"], " clients"]
-      }
-    ]
-  ],
-  "a90dd420b1880cc9": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " lien d’appairage"],
-        "other": [["count"], " liens d’appairage"]
-      }
-    ]
-  ],
   "a5352b78d2b927b7": "Appareils sur le même réseau",
   "bcc6fe6a75afe4c6": "Appareils sur votre réseau privé",
   "ceeec3aac269c31b": "Joignable de partout",
   "318e47cb88f2b022": "Clients sur cette machine",
+  "ba9cbd30fc4766fc": "Joignable sur votre réseau",
+  "1bd5b75b19d3de04": "Joignable uniquement depuis cette machine",
   "e81aabd26ab01cab": "Saisissez un port entre 1 et 65535.",
   "70073e1b9bcb346c": [
     "Le port ",
@@ -16073,6 +16054,7 @@
   "8989a7161d9ee018": "Permet à d’autres appareils d’ouvrir les serveurs locaux de cette machine : onglets de navigateur chargés sur l’appareil, Ouvrir sur cet appareil et redirection de ports. Désactivé : les onglets du navigateur sont diffusés depuis cette machine.",
   "5eb790ca0f90e09a": "Autoriser le tunnel d’aperçu",
   "a353886ba6693ab7": "Clients autorisés",
+  "42186ca3a293b663": "appareils appairés sessions liens d’appairage révoquer supprimer déconnecter accès apps externes mcp environnements liés",
   "320abbac2c297ca3": "Activer l’accès réseau ?",
   "e3f8e8aa11137a18": "Désactiver l’accès réseau ?",
   "c6997c6cdd6c6096": "Les appareils connectés via votre réseau local seront déconnectés. Les tunnels existants, comme Tailscale HTTPS, continuent de fonctionner. Supaterm va redémarrer.",
@@ -16102,7 +16084,6 @@
   "26562aa6a47c090c": "Afficher les environnements en",
   "32ba54fde0d97929": "Carte",
   "b11c890761d84354": "Liste",
-  "493685e264877b13": "Accès affichés pour",
   "5b2287f7b10cfa2f": "Hors ligne",
   "03f150efa96ec728": "Passer à Windows",
   "afc05571f465a89b": [
@@ -16146,6 +16127,8 @@
   "d82173b642e9bcbe": "Activation…",
   "3f48a92617b7e6ce": "Épinglés",
   "f505b62311ba6476": "Autres environnements",
+  "f42e8754cdeb4ea2": "Autorisez des appareils à se connecter à cette machine",
+  "1472192ac5b6dadf": "Connectez cette app à d’autres machines",
   "99d7d51e63091519": "Invitation Supaterm",
   "e175cf83f903f71c": "Utilisez la commande Copier sur le champ sélectionné pour copier toute l’invitation, puis collez-la dans Supaterm.",
   "8ec4540ff21d26d0": "Lancer des agents, modifier des fichiers et utiliser des terminaux.",
@@ -17972,7 +17955,7 @@
   "6151cc7a298e94ad": "Connecté. Les clients appairés peuvent joindre cet hôte de n’importe où.",
   "3ab018121968dcd9": "Un autre hôte utilise cette identité de relais. Désactivez puis réactivez le relais chiffré pour vous reconnecter ici.",
   "68bbf18417755d14": "L’URL du serveur relais n’est pas valide.",
-  "00190f0fb2325882": "Connectez vos autres appareils de n’importe où avec un chiffrement de bout en bout. Activez-le, puis utilisez Ajouter un appareil ci-dessous.",
+  "26b05facb1830210": "Connectez vos autres appareils de n’importe où avec un chiffrement de bout en bout. Activez-le, puis utilisez Ajouter un appareil.",
   "3912c6937c69cb32": "Activer le relais chiffré",
   "b745d481a18e6108": "Désactivé",
   "66767f7dc1521327": "Lire les PR",
@@ -18427,6 +18410,7 @@
   "ca14743711c0ef6a": "Impossible de restaurer les paramètres du thème",
   "93e77eba1c480f8b": "Afficher des notifications pour les autres fils quand Supaterm est au premier plan.",
   "6274c9c302ffafc6": "Barre latérale",
+  "c0bad8e5622c2d3e": "panneau gauche navigation projets fils regroupement ordre lignes disposition",
   "3f4f453f6a8271a1": "le regroupement des fils",
   "7f5a98c21b0f8cdc": "le regroupement des projets",
   "dc07aa37cbf0c321": "Regroupement des projets",
@@ -19971,6 +19955,8 @@
   "2188f8c4a49df39f": "pull request pr revue guidée guide préférences goût prompt personnalisé",
   "835edc414adc0191": "commandes scripts configuration exécuter serveur de dev extraction worktree supaterm.json importer",
   "fa837fdbe5649031": "dossiers suivis multi dépôt espace de travail code-workspace réanalyser ajouter dossier",
+  "9d13d5e6e4b955c8": "Ajouter un appareil",
+  "cd18475099894e07": "appairer appairage téléphone mobile tablette ipad iphone android navigateur autre ordinateur invitation code qr quatre mots lien connecter",
   "56530cce23d87a06": "Icône de l’environnement",
   "1101a5eddb2993e3": "machine glyphe barre latérale mac mini studio portable bureau serveur cloud vm",
   "1c1929d5704758d3": "Environnements associés",

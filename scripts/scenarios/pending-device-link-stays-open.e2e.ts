@@ -25,7 +25,7 @@ test(
     });
 
     try {
-      await browser.locator("#authorized-clients").getByRole("button", "Add device").tap();
+      await browser.locator("#connections-environment").getByRole("button", "Add device").tap();
       await name.fill("Living room tablet");
       await dialog.getByRole("button", "Create link and QR code").tap();
       await dialog.getByText("Creating link…").waitFor();

@@ -128,6 +128,7 @@ export const SETTINGS_NAV_GROUPS: ReadonlyArray<{
     paths: [
       "/settings/general",
       "/settings/appearance",
+      "/settings/access",
       "/settings/chat",
       "/settings/diffs",
       "/settings/keybindings",
@@ -139,6 +140,7 @@ export const SETTINGS_NAV_GROUPS: ReadonlyArray<{
     heading: msg("Agents"),
     paths: [
       "/settings/providers",
+      "/settings/secrets",
       "/settings/threads",
       "/settings/skills",
       "/settings/voice",
@@ -151,15 +153,34 @@ export const SETTINGS_NAV_GROUPS: ReadonlyArray<{
     paths: ["/settings/projects", "/settings/source-control", "/settings/worktrees"],
   },
   {
-    heading: msg("Connections"),
-    paths: ["/settings/connections", "/settings/access", "/settings/secrets"],
-  },
-  {
     heading: msg("More"),
     headingHidden: true,
     paths: ["/settings/maintenance", "/settings/labs", "/settings/about", "/settings/archived"],
   },
 ];
+
+/** The Connections sidebar entry holds two pages. It opens the first, and the page switches between them. */
+export const SETTINGS_CONNECTIONS = {
+  label: msg("Connections"),
+  pages: ["/settings/access", "/settings/connections"],
+} as const satisfies { readonly label: string; readonly pages: ReadonlyArray<SettingsPath> };
+
+/** Pages with no sidebar entry of their own, and the entry that stays highlighted for them. */
+const SETTINGS_NAV_PARENTS: Readonly<Record<string, SettingsPath>> = {
+  "/settings/connections": "/settings/access",
+  "/settings/diagnostics": "/settings/maintenance",
+  "/settings/open-source-licenses": "/settings/about",
+};
+
+export function settingsNavEntry(pathname: string): string {
+  return SETTINGS_NAV_PARENTS[pathname] ?? pathname;
+}
+
+export function settingsNavLabel(path: SettingsPath): string {
+  return path === SETTINGS_CONNECTIONS.pages[0]
+    ? SETTINGS_CONNECTIONS.label
+    : SETTINGS_SECTION_LABELS[path];
+}
 
 const SETTINGS_SECTION_AVAILABILITY: Partial<Record<SettingsPath, () => boolean>> = {
   "/settings/codex-micro": () => getCodexMicroBridge() !== null,
@@ -353,6 +374,12 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [
       msg("new thread default runtime mode supervised approvals auto accept edits full access"),
     ],
+  },
+  {
+    id: "sidebar",
+    title: msg("Sidebar"),
+    to: "/settings/appearance",
+    searchTerms: [msg("left panel navigation projects threads grouping order rows layout")],
   },
   {
     id: "sidebar-row-layout",
@@ -614,25 +641,25 @@ const SETTINGS_SEARCH_ITEMS = [
   {
     id: "thread-grouping",
     title: msg("Thread grouping"),
-    to: "/settings/general",
+    to: "/settings/appearance",
     searchTerms: [msg("sidebar default status project inbox")],
   },
   {
     id: "project-grouping",
     title: msg("Project grouping"),
-    to: "/settings/general",
+    to: "/settings/appearance",
     searchTerms: [msg("combine matching repositories environments sidebar")],
   },
   {
     id: "navigation-entries",
     title: msg("Navigation entries"),
-    to: "/settings/general",
+    to: "/settings/appearance",
     searchTerms: [msg("hide show sidebar tabs pull requests issues usage"), msg("Automations")],
   },
   {
     id: "project-order",
     title: msg("Project order"),
-    to: "/settings/general",
+    to: "/settings/appearance",
     searchTerms: [msg("sort projects sidebar manual created recent")],
   },
   {
@@ -1366,6 +1393,27 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("tracked folders multi repo workspace code-workspace rescan add folder")],
   },
   {
+    id: "add-device",
+    title: msg("Add device"),
+    to: "/settings/access",
+    targetId: "connections-environment",
+    searchTerms: [
+      msg(
+        "pair pairing phone mobile tablet ipad iphone android browser another computer invitation qr code four words link connect",
+      ),
+    ],
+  },
+  {
+    id: "authorized-clients",
+    title: msg("Authorized clients"),
+    to: "/settings/access",
+    searchTerms: [
+      msg(
+        "paired devices sessions pairing links revoke remove sign out access outside apps mcp linked environments",
+      ),
+    ],
+  },
+  {
     id: "environment-icon",
     title: msg("Environment icon"),
     to: "/settings/access",
@@ -1395,7 +1443,6 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "public-relay",
     title: msg("Encrypted Relay"),
     to: "/settings/access",
-    targetId: "connections-environment",
     searchTerms: [msg("remote end-to-end encrypted tunnel pairing companion")],
     localBackendManagementOnly: true,
   },
@@ -1403,7 +1450,6 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "network-access",
     title: msg("Network access"),
     to: "/settings/access",
-    targetId: "connections-environment",
     searchTerms: [msg("expose backend remote pairing local machine interfaces host restart")],
     localBackendManagementOnly: true,
   },
@@ -1411,7 +1457,6 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "tailscale-https",
     title: msg("Tailscale HTTPS"),
     to: "/settings/access",
-    targetId: "connections-environment",
     searchTerms: [msg("serve magicdns endpoint remote secure network")],
     desktopOnly: true,
     localBackendManagementOnly: true,
@@ -1435,14 +1480,12 @@ const SETTINGS_SEARCH_ITEMS = [
     primaryEnvironmentOnly: true,
     title: msg("MCP URL"),
     to: "/settings/access",
-    targetId: "connections-environment",
     searchTerms: [msg("outside agents chatgpt claude codex hosted bot oauth server address copy")],
   },
   {
     id: "preview-tunnel",
     title: msg("Preview tunnel"),
     to: "/settings/access",
-    targetId: "connections-environment",
     searchTerms: [
       msg("localhost loopback port forwarding open on this device browser tabs stream security"),
     ],
@@ -1462,7 +1505,10 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "remote-environments",
     title: msg("Environments"),
     to: "/settings/connections",
-    searchTerms: [msg("add pair backend host code ssh config agent tunnel saved")],
+    searchTerms: [
+      SETTINGS_CONNECTIONS.label,
+      msg("add pair backend host code ssh config agent tunnel saved"),
+    ],
   },
   {
     id: "load-balancing",
@@ -1551,7 +1597,6 @@ const SPLIT_SETTINGS_PATHS: ReadonlySet<string> = new Set([
 ]);
 // Section anchors that moved but are not search results themselves.
 const MOVED_SECTION_ANCHORS: ReadonlyMap<string, SettingsPath> = new Map([
-  ["authorized-clients", "/settings/access"],
   ["threads", "/settings/threads"],
   ["voice-input", "/settings/voice"],
   ["voice-language", "/settings/voice"],

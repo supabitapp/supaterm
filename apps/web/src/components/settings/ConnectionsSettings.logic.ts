@@ -23,6 +23,7 @@ import {
   type DesktopWslState,
   type EnvironmentId,
   type RelayConnectionInfo,
+  type RelayHostStatus,
   type ServerAuthPolicy,
   type ServerDirectEndpoint,
   type ServerSettings,
@@ -72,7 +73,7 @@ import {
   getDesktopUpdateDownloadedVersion,
   resolveDesktopUpdateButtonAction,
 } from "../desktopUpdate.logic";
-import { msg, plural, part as gtPart, mSource } from "gt-react";
+import { msg, mSource } from "gt-react";
 import type { MessageResolver } from "~/i18n/messages";
 
 /**
@@ -96,6 +97,28 @@ export function togglePairingScopeSelection(
   return scope === AuthTerminalOperateScope && !next.includes(AuthTerminalReadScope)
     ? [...next, AuthTerminalReadScope]
     : next;
+}
+
+export type AccessReachability = "offline" | "anywhere" | "network" | "this-machine" | "connected";
+
+/** How far away a device can be and still reach an environment, shown beside Add device. */
+export function resolveAccessReachability(input: {
+  readonly connected: boolean;
+  readonly relayActive: boolean;
+  /** Null until the relay reports. An idle relay registers when the next device pairs. */
+  readonly relayState: RelayHostStatus["state"] | null;
+  /** Null when this client cannot tell, as for a machine it reaches remotely. */
+  readonly networkAccessible: boolean | null;
+}): AccessReachability {
+  if (!input.connected) return "offline";
+  const relayServes =
+    input.relayActive &&
+    input.relayState !== "off" &&
+    input.relayState !== "superseded" &&
+    input.relayState !== "invalid-url";
+  if (relayServes) return "anywhere";
+  if (input.networkAccessible === null) return "connected";
+  return input.networkAccessible ? "network" : "this-machine";
 }
 
 export function canRevokeOtherClients(
@@ -329,36 +352,6 @@ export function sortDesktopPairingLinks(links: ReadonlyArray<ServerPairingLinkRe
   return [...links].toSorted(
     (left, right) => new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime(),
   );
-}
-
-export function summarizeAuthorizedClients(
-  sessions: ReadonlyArray<ServerClientSessionRecord>,
-  links: ReadonlyArray<ServerPairingLinkRecord>,
-  resolve: MessageResolver = mSource,
-): string {
-  const parts = [
-    resolve(
-      msg`${plural(
-        { count: sessions.length },
-        {
-          one: gtPart`${{ count: sessions.length }} client`,
-          other: gtPart`${{ count: sessions.length }} clients`,
-        },
-      )}`,
-    ),
-    links.length > 0
-      ? resolve(
-          msg`${plural(
-            { count: links.length },
-            {
-              one: gtPart`${{ count: links.length }} pairing link`,
-              other: gtPart`${{ count: links.length }} pairing links`,
-            },
-          )}`,
-        )
-      : null,
-  ];
-  return parts.filter((part): part is string => part !== null).join(" · ");
 }
 
 export function sortDesktopClientSessions(sessions: ReadonlyArray<ServerClientSessionRecord>) {

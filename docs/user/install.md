@@ -62,7 +62,7 @@ The desktop app bundles `supaterm` and sets it up on first launch, keeping any `
 
 ### Windows Subsystem for Linux
 
-Select a WSL distro in **Settings → Sharing & access** to run agents and projects inside WSL (install provider CLIs inside that distro). Supaterm manages its own server runtime inside WSL automatically; the first launch after an app update can take longer.
+Select a WSL distro in **Settings → Connections → Sharing & access** to run agents and projects inside WSL (install provider CLIs inside that distro). Supaterm manages its own server runtime inside WSL automatically; the first launch after an app update can take longer.
 
 ## Mobile app
 

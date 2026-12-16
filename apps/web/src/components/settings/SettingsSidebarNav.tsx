@@ -16,12 +16,11 @@ import {
   MessageSquareTextIcon,
   MessagesSquareIcon,
   MicIcon,
+  NetworkIcon,
   PaletteIcon,
   PanelsTopLeftIcon,
   PuzzleIcon,
   SearchIcon,
-  ServerIcon,
-  ShieldIcon,
   SlidersHorizontalIcon,
   SmartphoneIcon,
   WrenchIcon,
@@ -52,6 +51,8 @@ import {
   SETTINGS_NAV_GROUPS,
   revealSettingsSearchTarget,
   SETTINGS_SECTION_LABELS,
+  settingsNavEntry,
+  settingsNavLabel,
   type SettingsPath,
   type SettingsSearchItem,
 } from "./settingsSearch";
@@ -84,19 +85,13 @@ const SETTINGS_SECTION_ICONS: Readonly<
   "/settings/devices": SmartphoneIcon,
   "/settings/source-control": GitBranchIcon,
   "/settings/worktrees": FolderTreeIcon,
-  "/settings/connections": ServerIcon,
-  "/settings/access": ShieldIcon,
+  "/settings/connections": NetworkIcon,
+  "/settings/access": NetworkIcon,
   "/settings/secrets": KeyIcon,
   "/settings/maintenance": WrenchIcon,
   "/settings/labs": FlaskIcon,
   "/settings/about": InfoIcon,
   "/settings/archived": ArchiveIcon,
-};
-
-// Detail pages without a nav entry highlight the page that links to them.
-const SETTINGS_DETAIL_PAGE_PARENTS: Readonly<Record<string, SettingsPath>> = {
-  "/settings/diagnostics": "/settings/maintenance",
-  "/settings/open-source-licenses": "/settings/about",
 };
 
 const SETTINGS_NAV_SECTIONS = SETTINGS_NAV_GROUPS.map((group) => ({
@@ -127,7 +122,7 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
   const navRowSize = isMobile ? "default" : "compact";
   const preloadSection = useSettingsSectionPrefetch();
   const currentHash = useLocation({ select: (location) => location.hash });
-  const activePath = SETTINGS_DETAIL_PAGE_PARENTS[pathname] ?? pathname;
+  const activePath = settingsNavEntry(pathname);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const compactSearchButtonRef = useRef<HTMLButtonElement>(null);
   const [query, setQuery] = useState("");
@@ -474,7 +469,7 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
                               <span
                                 className={cn("truncate", !compactSearchOpen && "max-md:sr-only")}
                               >
-                                {messages(SETTINGS_SECTION_LABELS[to])}
+                                {messages(settingsNavLabel(to))}
                               </span>
                             </SidebarMenuButton>
                           </SidebarMenuItem>

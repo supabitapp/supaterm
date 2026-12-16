@@ -458,14 +458,16 @@ export function ThemeLibrary({
   return (
     <div className="space-y-6">
       <div className="space-y-2">
-        <h3 className="flex min-h-7 items-center text-base font-semibold">
+        <h3 className="flex min-h-7 items-center text-xs font-medium text-muted-foreground">
           {searchableSetting("color-scheme").title}
         </h3>
         {renderModeTiles()}
       </div>
       <div className="space-y-2">
         <div className="flex min-h-7 flex-wrap items-center justify-between gap-3">
-          <h3 className="text-base font-semibold">{searchableSetting("theme").title}</h3>
+          <h3 className="text-xs font-medium text-muted-foreground">
+            {searchableSetting("theme").title}
+          </h3>
           <div className="flex flex-wrap items-center justify-end gap-2">
             <Button
               size="xs"

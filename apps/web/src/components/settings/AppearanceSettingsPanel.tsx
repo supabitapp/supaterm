@@ -23,7 +23,7 @@ import {
 } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 import { TypographySection } from "./TypographySettings";
-import { SidebarRowLayoutRow } from "./SidebarRowLayoutRow";
+import { SidebarSettingsSection } from "./SidebarSettings";
 import { ThreadDetailsItemsRow } from "./ThreadDetailsItemsRow";
 import { msg, useGT, useMessages, type Msg } from "gt-react";
 
@@ -72,7 +72,7 @@ export function AppearanceSettingsPanel() {
   } as CSSProperties;
 
   return (
-    <SettingsPageContainer>
+    <SettingsPageContainer focused>
       <SettingsSection id="appearance" title={gt`Colors & themes`} variant="plain" hideTitle>
         <div id={searchableSetting("theme").id}>
           <ThemeLibrary
@@ -184,7 +184,11 @@ export function AppearanceSettingsPanel() {
             </div>
           }
         />
+      </SettingsSection>
 
+      <SidebarSettingsSection />
+
+      <SettingsSection id="appearance-chat" title={gt`Chat`}>
         <SettingsRow
           {...searchableSetting("chat-width")}
           resetAction={
@@ -256,7 +260,6 @@ export function AppearanceSettingsPanel() {
             </div>
           }
         />
-        <SidebarRowLayoutRow />
         <ThreadDetailsItemsRow />
         <SettingsRow
           {...searchableSetting("math-rendering")}

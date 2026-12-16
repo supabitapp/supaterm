@@ -259,7 +259,7 @@ export function SettingsSection({
           className="flex min-h-7 flex-wrap items-center justify-between gap-x-4 gap-y-1"
         >
           <div className="flex min-w-0 items-center gap-1">
-            <h2 className="flex min-h-7 items-center gap-2 text-base font-semibold text-foreground wrap-anywhere">
+            <h2 className="flex min-h-7 items-center gap-2 text-base font-semibold text-foreground wrap-anywhere in-data-settings-focused:text-xs in-data-settings-focused:font-medium in-data-settings-focused:text-muted-foreground">
               {icon}
               <span dir={typeof title === "string" ? textDirection(title) : undefined}>
                 {title}
@@ -733,13 +733,20 @@ export function SettingsPageContainer({
   children,
   className,
   width = "readable",
+  focused = false,
   searchTargetFallbacks,
 }: {
   children: ReactNode;
   className?: string;
-  width?: WorkspacePageWidth;
   searchTargetFallbacks?: Readonly<Record<string, string | undefined>>;
-}) {
+} & (
+  | {
+      /** A narrow column under quiet section labels, for pages made of grouped rows. */
+      focused: true;
+      width?: never;
+    }
+  | { focused?: false; width?: WorkspacePageWidth }
+)) {
   const navigate = useNavigate();
   const hash = useLocation({ select: (location) => location.hash });
   const highlightTarget = useLocation({
@@ -765,8 +772,9 @@ export function SettingsPageContainer({
       <div
         className="topbar-scroll-fade scrollbar-gutter-both flex-1 overflow-y-auto"
         data-settings-page-scroll
+        data-settings-focused={focused ? "" : undefined}
       >
-        <WorkspacePageContainer width={width} className={className}>
+        <WorkspacePageContainer width={focused ? "narrow" : width} className={className}>
           <SettingsScopeSentence />
           {children}
         </WorkspacePageContainer>

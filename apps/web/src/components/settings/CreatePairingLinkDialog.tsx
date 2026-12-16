@@ -36,7 +36,7 @@ import { authEnvironment } from "~/state/auth";
 import { serverEnvironment } from "~/state/server";
 import { readEnvironmentScope } from "~/state/session";
 import { useAtomCommand } from "~/state/use-atom-command";
-import { Button } from "../ui/button";
+import { Button, type ButtonSize } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import {
   Dialog,
@@ -94,12 +94,14 @@ const PERMISSION_PRESETS = [
 export function CreatePairingLinkDialog({
   environmentId,
   triggerRef,
+  triggerSize = "xs-multiline",
   mode,
   delegatableScopes,
   onCreated,
 }: {
   readonly environmentId: EnvironmentId;
   readonly triggerRef: RefObject<HTMLButtonElement | null>;
+  readonly triggerSize?: ButtonSize;
   readonly mode: PairingMode;
   readonly delegatableScopes: ReadonlyArray<AuthEnvironmentScope>;
   readonly onCreated: (invitation: DeviceInvitation) => void;
@@ -239,7 +241,7 @@ export function CreatePairingLinkDialog({
     >
       <DialogTrigger
         render={
-          <Button ref={triggerRef} size="xs-multiline" className="max-w-full">
+          <Button ref={triggerRef} size={triggerSize} className="max-w-full">
             <PlusIcon aria-hidden />
             <T>Add device</T>
           </Button>

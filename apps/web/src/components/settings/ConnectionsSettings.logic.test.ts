@@ -2,7 +2,9 @@ import type { AdvertisedEndpoint, DesktopWslState } from "@supaterm/contracts";
 import { describe, expect, it } from "vite-plus/test";
 import { buildPairingUrl, resolveRemotePairingTarget } from "@supaterm/shared/remote";
 import {
+  canRevokeOtherClients,
   isServerNetworkAccessible,
+  resolveAccessReachability,
   isWslSettingsRowVisible,
   resolveCurrentOriginPairingUrl,
   selectQrEndpointOption,
@@ -64,6 +66,54 @@ describe("togglePairingScopeSelection", () => {
     },
   ] as const)("$label", ({ current, scope, checked, expected }) => {
     expect(togglePairingScopeSelection(current, scope, checked)).toEqual(expected);
+  });
+});
+
+describe("canRevokeOtherClients", () => {
+  it.each([
+    {
+      label: "an unreadable list, which may still hold other clients",
+      sessions: null,
+      expected: true,
+    },
+    { label: "another client beside this one", sessions: [true, false], expected: true },
+    { label: "only this client", sessions: [true], expected: false },
+    { label: "no clients", sessions: [], expected: false },
+  ])("is $expected for $label", ({ sessions, expected }) => {
+    expect(canRevokeOtherClients(sessions?.map((current) => ({ current })) ?? null)).toBe(expected);
+  });
+});
+
+describe("resolveAccessReachability", () => {
+  const local = { connected: true, relayActive: false, relayState: null, networkAccessible: false };
+  it.each([
+    {
+      label: "a relay that has yet to report",
+      input: { ...local, relayActive: true },
+      expected: "anywhere",
+    },
+    {
+      label: "a relay another host took over",
+      input: { ...local, relayActive: true, relayState: "superseded" },
+      expected: "this-machine",
+    },
+    {
+      label: "an exposed server",
+      input: { ...local, networkAccessible: true },
+      expected: "network",
+    },
+    {
+      label: "a machine this client reaches remotely",
+      input: { ...local, networkAccessible: null },
+      expected: "connected",
+    },
+    {
+      label: "a disconnected machine with its relay on",
+      input: { ...local, connected: false, relayActive: true, relayState: "registered" },
+      expected: "offline",
+    },
+  ] as const)("reports $expected for $label", ({ input, expected }) => {
+    expect(resolveAccessReachability(input)).toBe(expected);
   });
 });
 
