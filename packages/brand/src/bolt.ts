@@ -209,7 +209,8 @@ export function drawBolt(shape: BoltShape = BOLT_SHAPE, motion: Motion = AT_REST
       i,
       j,
       along: clamp01((y - 500) / shape.height + 0.5),
-      stroke: strokePosition(x, y, shape),
+      // The original engine kept stroke positions in a Float32Array; `current`'s steps match it.
+      stroke: Math.fround(strokePosition(x, y, shape)),
       step: BOLT_GRID.pitch * k,
     };
   };

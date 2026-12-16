@@ -60,10 +60,13 @@ export function mountFloatingB(el: HTMLElement, cover: HTMLCanvasElement | null 
   let last = performance.now();
   let visible = true;
   let introOn = !reduce && cover !== null && document.documentElement.hasAttribute("data-intro");
-  if (!introOn) {
+  // Without the intro, or when it fails, the page shows at once and the live B runs.
+  function skipIntro() {
     cover?.remove();
+    introOn = false;
     document.documentElement.removeAttribute("data-intro");
   }
+  if (!introOn) skipIntro();
 
   const squaresAt = (t: number | null) =>
     t === null ? drawBolt() : drawBolt(BOLT_SHAPE, { name: motion, t, amplitude: AMPLITUDE });
@@ -169,7 +172,15 @@ export function mountFloatingB(el: HTMLElement, cover: HTMLCanvasElement | null 
     el.classList.add("is-live");
   }
 
+  // Offscreen, B neither draws nor schedules frames; it picks up again when it scrolls back in.
+  let scheduled = false;
+  function schedule() {
+    if (scheduled || !moving || !visible) return;
+    scheduled = true;
+    requestAnimationFrame(frame);
+  }
   function frame(now: number) {
+    scheduled = false;
     if (visible && moving && !introOn) {
       const step = Math.min(100, now - last) / (seconds * 1000);
       loopsLeft -= step;
@@ -181,13 +192,24 @@ export function mountFloatingB(el: HTMLElement, cover: HTMLCanvasElement | null 
       draw();
     }
     last = now;
-    if (moving) requestAnimationFrame(frame);
+    schedule();
   }
-  new IntersectionObserver(([entry]) => (visible = entry?.isIntersecting ?? true)).observe(el);
+  new IntersectionObserver(([entry]) => {
+    visible = entry?.isIntersecting ?? true;
+    last = performance.now();
+    schedule();
+  }).observe(el);
   addEventListener("resize", draw);
   draw();
-  if (moving) requestAnimationFrame(frame);
-  if (cover && introOn) intro(cover);
+  schedule();
+  if (cover && introOn) {
+    try {
+      intro(cover);
+    } catch (error) {
+      skipIntro();
+      throw error;
+    }
+  }
 
   // Opening zoom: from a few big pixels of B's head it pulls back on a log scale while the rest of
   // B's pixels pop in, landing exactly on the hero's B mid-strike; the live B takes over from that
@@ -242,6 +264,11 @@ export function mountFloatingB(el: HTMLElement, cover: HTMLCanvasElement | null 
     const glow = document.createElement("canvas");
     const hotZ = document.createElement("canvas");
     const warmZ = document.createElement("canvas");
+    const gc = context2d(glow);
+    const zoomLayers = [
+      [hotZ, context2d(hotZ), HOT],
+      [warmZ, context2d(warmZ), WARM],
+    ] as const;
     // The glow's radius grows slower than the zoom (as GROW power of it), so close up each giant pixel
     // gets its own halo with dark between, rather than B's whole glow washing the screen flat.
     const GROW = 0.3;
@@ -265,11 +292,7 @@ export function mountFloatingB(el: HTMLElement, cover: HTMLCanvasElement | null 
       const gw = Math.ceil(W / GQ);
       const gh = Math.ceil(H / GQ);
       for (const c of [glow, hotZ, warmZ]) fit(c, gw, gh);
-      for (const [c, colour] of [
-        [hotZ, HOT],
-        [warmZ, WARM],
-      ] as const) {
-        const g = context2d(c);
+      for (const [, g, colour] of zoomLayers) {
         g.setTransform(1, 0, 0, 1, 0, 0);
         g.clearRect(0, 0, gw, gh);
         g.setTransform(s / GQ, 0, 0, s / GQ, (px - ax * s) / GQ, (py - ay * s) / GQ);
@@ -279,7 +302,6 @@ export function mountFloatingB(el: HTMLElement, cover: HTMLCanvasElement | null 
           g.rect(q.x - grow, q.y - grow, q.size + 2 * grow, q.size + 2 * grow);
         g.fill();
       }
-      const gc = context2d(glow);
       gc.globalCompositeOperation = "source-over";
       gc.filter = "none";
       gc.globalAlpha = 1;
@@ -346,6 +368,14 @@ export function mountFloatingB(el: HTMLElement, cover: HTMLCanvasElement | null 
       draw();
     }
     function tick(now: number) {
+      try {
+        zoomFrame(now);
+      } catch (error) {
+        skipIntro();
+        throw error;
+      }
+    }
+    function zoomFrame(now: number) {
       const W = innerWidth;
       const H = innerHeight;
       const dpr = Math.min(2, devicePixelRatio || 1);

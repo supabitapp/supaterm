@@ -30,6 +30,7 @@ import {
   ICON_INPUTS_STAMP,
   iconInputsDigest,
   iconProjectFiles,
+  readIconProjects,
   renderBoltGlyphs,
   renderIconArt,
 } from "./lib/icon-art.ts";
@@ -809,6 +810,10 @@ const exportBrandIcons = Effect.fn("exportBrandIcons")(function* (checkOnly: boo
   const iconArt = yield* renderIconArt(repositoryRoot);
   const appearance = Buffer.from(yield* fs.readFile(path.join(repositoryRoot, ICON_APPEARANCE)));
   const projects = iconProjectFiles(iconArt, appearance);
+  // A layer the brand no longer draws, which the inputs digest would still count.
+  const obsolete = [...(yield* readIconProjects(repositoryRoot)).keys()].filter(
+    (relativePath) => !projects.has(relativePath),
+  );
   const generated = new Map(
     [...projects].filter(([relativePath]) => relativePath !== ICON_APPEARANCE),
   );
@@ -850,7 +855,7 @@ const exportBrandIcons = Effect.fn("exportBrandIcons")(function* (checkOnly: boo
         isCurrent(repositoryRoot, relativePath, contents).pipe(Effect.map((current) => !current)),
       { concurrency: "unbounded" },
     );
-    const stalePaths = stale.map(([relativePath]) => relativePath);
+    const stalePaths = [...stale.map(([relativePath]) => relativePath), ...obsolete];
     if (stalePaths.length > 0) {
       return yield* new IconExportAssetsStaleError({
         paths: stalePaths,
@@ -864,6 +869,14 @@ const exportBrandIcons = Effect.fn("exportBrandIcons")(function* (checkOnly: boo
     generated,
     ([relativePath, contents]) => writeAtomically(repositoryRoot, relativePath, contents),
     { concurrency: 1, discard: true },
+  );
+  yield* Effect.forEach(
+    obsolete,
+    (relativePath) => fs.remove(path.join(repositoryRoot, relativePath)),
+    {
+      concurrency: 1,
+      discard: true,
+    },
   );
   yield* Console.log(`Updated ${generated.size} generated icon assets.`);
 });

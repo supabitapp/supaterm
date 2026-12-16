@@ -127,7 +127,7 @@ export const readIconProjects = Effect.fn("readIconProjects")(function* (reposit
     for (const entry of yield* fs.readDirectory(path.join(repositoryRoot, project), {
       recursive: true,
     })) {
-      const file = path.join(project, entry);
+      const file = `${project}/${entry.split(path.sep).join("/")}`;
       const info = yield* fs.stat(path.join(repositoryRoot, file));
       if (info.type === "File" && path.basename(file) !== ".DS_Store") {
         files.set(file, yield* fs.readFile(path.join(repositoryRoot, file)));
