@@ -16,6 +16,7 @@ const NativeSidebarTabBar = requireNativeView<
     tabs: readonly string[];
     selectedTab: string;
     selectedColor: string;
+    composeForegroundColor: string;
     appearance: string;
     showsCompose: boolean;
     composeLabel: string;
@@ -82,6 +83,7 @@ export function WorkspaceTabDock(props: { readonly placement: "column" | "window
           hidden,
         )}
         selectedColor={colors["--color-primary"]}
+        composeForegroundColor={colors["--color-primary-foreground"]}
         appearance={colorScheme}
         showsCompose={onCompose !== undefined}
         composeLabel={gt`New chat`}

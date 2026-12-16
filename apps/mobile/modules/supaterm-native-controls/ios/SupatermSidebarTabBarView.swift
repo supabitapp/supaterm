@@ -44,7 +44,13 @@ final class SupatermSidebarTabBarView: ExpoView, UITabBarDelegate {
     didSet { if tabs != oldValue { updateItems() } }
   }
   var selectedTab = "threads" { didSet { updateSelection() } }
-  var selectedColor: UIColor = .systemBlue { didSet { tabBar.tintColor = selectedColor } }
+  var selectedColor: UIColor = .systemBlue {
+    didSet {
+      tabBar.tintColor = selectedColor
+      configureCompose()
+    }
+  }
+  var composeForegroundColor: UIColor = .white { didSet { configureCompose() } }
   var compact = false {
     didSet {
       tabBarTrailing.constant = showsCompose ? (compact ? -64 : -74) : 0
@@ -96,13 +102,16 @@ final class SupatermSidebarTabBarView: ExpoView, UITabBarDelegate {
   private func configureCompose() {
     var configuration: UIButton.Configuration
     if #available(iOS 26.0, *) {
-      configuration = .glass()
+      configuration = .prominentGlass()
     } else {
-      configuration = .gray()
+      configuration = .filled()
     }
+    composeButton.tintColor = selectedColor
+    configuration.baseBackgroundColor = selectedColor
     configuration.cornerStyle = .capsule
-    configuration.baseForegroundColor = .label
-    configuration.image = tabIcon(UIImage(systemName: "square.and.pencil"))
+    // Prominent glass draws template images white whatever the foreground color says.
+    configuration.image = tabIcon(UIImage(systemName: "square.and.pencil"))?
+      .withTintColor(composeForegroundColor, renderingMode: .alwaysOriginal)
     composeButton.configuration = configuration
   }
 
