@@ -4,7 +4,6 @@ import { SharedSlotTitle } from "./SharedSlotTitle";
 import { WORKSPACE_TAB_LABELS, useEnabledNavigationTabs } from "./navigation-tabs";
 import { WorkspaceExtraTab } from "./WorkspaceExtraTab";
 import { WorkspaceSettingsList } from "../../settings/SettingsRouteScreen";
-import { WorkspaceSectionToolbar } from "./WorkspaceSectionToolbar";
 import { useNavigation } from "@react-navigation/native";
 import { use } from "react";
 import { View, useWindowDimensions } from "react-native";
@@ -203,11 +202,10 @@ function WorkspaceRootContent() {
         {deviceType !== "pad" && deviceType !== "phone" && sidebarPicker ? (
           <WorkspaceTabDock placement="column" />
         ) : null}
-        {issueToolbar || (enabled.length === 0 && !settingsOpen) ? null : settingsOpen ||
-          workspaceUsesColumns(state.selectedTab) ? (
+        {issueToolbar ||
+        (enabled.length === 0 && !settingsOpen) ||
+        !workspaceUsesColumns(state.selectedTab, settingsOpen) ? null : (
           <WorkspaceToolbar sidebar={sidebarNavigation} onNewTask={startNewTask} />
-        ) : (
-          <WorkspaceSectionToolbar showCompose={state.selectedTab !== "usage"} />
         )}
       </View>
     </WorkspaceTabsContext>
