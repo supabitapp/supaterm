@@ -664,9 +664,6 @@ type AuthorizedClientsHeaderActionProps = {
   triggerRef: RefObject<HTMLButtonElement | null>;
   mode: PairingMode;
   onCreated: (invitation: DeviceInvitation) => void;
-  clientSessions: ReadonlyArray<ServerClientSessionRecord> | null;
-  isRevokingOtherClients: boolean;
-  onRevokeOtherClients: () => void;
   delegatableScopes: ReadonlyArray<AuthEnvironmentScope>;
   /** Set when the environment mints level-bound MCP approval codes. */
   mcpEnvironment: EnvironmentPresentation | null;
@@ -677,15 +674,10 @@ export const AuthorizedClientsHeaderAction = memo(function AuthorizedClientsHead
   triggerRef,
   mode,
   onCreated,
-  clientSessions,
-  isRevokingOtherClients,
-  onRevokeOtherClients,
   delegatableScopes,
   mcpEnvironment,
 }: AuthorizedClientsHeaderActionProps) {
-  const gt = useGT();
   const messages = useMessages();
-  const hasOtherClients = clientSessions?.some((clientSession) => !clientSession.current) ?? false;
   const pairingDenial = managedCapabilityDenial(
     useManagedPolicy(environmentId),
     "remoteClients",
@@ -694,18 +686,6 @@ export const AuthorizedClientsHeaderAction = memo(function AuthorizedClientsHead
   return (
     <div className="flex flex-wrap items-center justify-end gap-2 max-sm:*:grow">
       {mcpEnvironment ? <UseInAnotherAppDialog environment={mcpEnvironment} /> : null}
-      <RevokeButton
-        label={gt`Revoke others`}
-        pending={isRevokingOtherClients}
-        disabled={!canRevokeOtherClients(clientSessions)}
-        tooltip={
-          hasOtherClients
-            ? gt`Revoke access for every client except this one`
-            : gt`No other clients to revoke`
-        }
-        armedTooltip={gt`Click again to revoke every other client. Each will need a new pairing link to reconnect.`}
-        onRevoke={onRevokeOtherClients}
-      />
       {pairingDenial !== undefined ? (
         <ManagedControl reason={pairingDenial}>
           <Button size="xs-multiline" className="max-w-full" disabled>
@@ -725,6 +705,33 @@ export const AuthorizedClientsHeaderAction = memo(function AuthorizedClientsHead
     </div>
   );
 });
+
+export function RevokeOtherClientsButton({
+  clientSessions,
+  pending,
+  onRevoke,
+}: {
+  readonly clientSessions: ReadonlyArray<ServerClientSessionRecord> | null;
+  readonly pending: boolean;
+  readonly onRevoke: () => void;
+}) {
+  const gt = useGT();
+  const hasOtherClients = clientSessions?.some((clientSession) => !clientSession.current) ?? false;
+  return (
+    <RevokeButton
+      label={gt`Revoke`}
+      pending={pending}
+      disabled={!canRevokeOtherClients(clientSessions)}
+      tooltip={
+        hasOtherClients
+          ? gt`Revoke access for every client except this one`
+          : gt`No other clients to revoke`
+      }
+      armedTooltip={gt`Click again to revoke every other client. Each will need a new pairing link to reconnect.`}
+      onRevoke={onRevoke}
+    />
+  );
+}
 
 type PairingClientsListProps = {
   relaySettings: Pick<ServerSettings, "publicRelayEnabled" | "publicRelayUrl"> | undefined;

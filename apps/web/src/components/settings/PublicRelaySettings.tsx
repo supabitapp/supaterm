@@ -83,7 +83,7 @@ export function PublicRelaySettings({
       description={
         relayDenial ??
         (enabled && status ? m(statusDescription(status, m)) : null) ??
-        gt`Connect your other devices from anywhere with end-to-end encryption. Turn it on, then use Add device below.`
+        gt`Connect your other devices from anywhere with end-to-end encryption. Turn it on, then use Add device above.`
       }
       managed={relayDenial ?? managedSettingDenial([policy], ["publicRelayEnabled"], m)}
       control={

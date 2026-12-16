@@ -45,7 +45,7 @@ export function SidebarNavigationSettings() {
           <MenuTrigger
             render={
               <Button
-                variant="ghost"
+                variant="ghost-muted"
                 size="comfortable"
                 className="-mx-2 -my-1.5 w-[calc(100%+1rem)] justify-between @min-[32rem]/settings-row:w-56 @min-[32rem]/settings-row:justify-end"
                 aria-label={gt`Navigation entries: ${{ enabled: visibleCount }} of ${{ total: OPTIONAL_NAVIGATION_ENTRIES.length }} on`}

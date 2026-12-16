@@ -116,7 +116,34 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/archived": msg("Archive"),
 };
 
-/** Sidebar order. A group with a hidden heading is set apart on screen by space alone. */
+/** Pages one sidebar entry opens as tabs. The entry carries the section's label and opens the first tab. */
+const SETTINGS_TABBED_SECTIONS: ReadonlyArray<{
+  readonly label: string;
+  readonly tabs: ReadonlyArray<{ readonly to: SettingsPath; readonly summary: string }>;
+}> = [
+  {
+    label: msg("Connections"),
+    tabs: [
+      { to: "/settings/access", summary: msg("Who can connect to this machine") },
+      { to: "/settings/connections", summary: msg("Machines this app connects to") },
+    ],
+  },
+];
+
+export function settingsTabbedSection(path: string) {
+  return SETTINGS_TABBED_SECTIONS.find(({ tabs }) => tabs.some((tab) => tab.to === path)) ?? null;
+}
+
+/** Labels from the sidebar entry down to the page. */
+export function settingsPageTrail(path: SettingsPath): ReadonlyArray<string> {
+  const section = settingsTabbedSection(path);
+  return section ? [section.label, SETTINGS_SECTION_LABELS[path]] : [SETTINGS_SECTION_LABELS[path]];
+}
+
+/**
+ * Sidebar order. A group with a hidden heading is set apart on screen by space alone. A tabbed
+ * section appears once, as its first tab.
+ */
 export const SETTINGS_NAV_GROUPS: ReadonlyArray<{
   readonly heading: string;
   readonly headingHidden?: true;
@@ -136,6 +163,11 @@ export const SETTINGS_NAV_GROUPS: ReadonlyArray<{
     ],
   },
   {
+    heading: msg("Connections"),
+    headingHidden: true,
+    paths: ["/settings/access", "/settings/secrets"],
+  },
+  {
     heading: msg("Agents"),
     paths: [
       "/settings/providers",
@@ -149,10 +181,6 @@ export const SETTINGS_NAV_GROUPS: ReadonlyArray<{
   {
     heading: msg("Code"),
     paths: ["/settings/projects", "/settings/source-control", "/settings/worktrees"],
-  },
-  {
-    heading: msg("Connections"),
-    paths: ["/settings/connections", "/settings/access", "/settings/secrets"],
   },
   {
     heading: msg("More"),
@@ -612,27 +640,33 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("diff ignore spaces edits default")],
   },
   {
+    id: "sidebar",
+    title: msg("Sidebar"),
+    to: "/settings/appearance",
+    searchTerms: [msg("navigation entries thread grouping project order thread rows layout")],
+  },
+  {
     id: "thread-grouping",
     title: msg("Thread grouping"),
-    to: "/settings/general",
+    to: "/settings/appearance",
     searchTerms: [msg("sidebar default status project inbox")],
   },
   {
     id: "project-grouping",
     title: msg("Project grouping"),
-    to: "/settings/general",
+    to: "/settings/appearance",
     searchTerms: [msg("combine matching repositories environments sidebar")],
   },
   {
     id: "navigation-entries",
     title: msg("Navigation entries"),
-    to: "/settings/general",
+    to: "/settings/appearance",
     searchTerms: [msg("hide show sidebar tabs pull requests issues usage"), msg("Automations")],
   },
   {
     id: "project-order",
     title: msg("Project order"),
-    to: "/settings/general",
+    to: "/settings/appearance",
     searchTerms: [msg("sort projects sidebar manual created recent")],
   },
   {
@@ -682,7 +716,7 @@ const SETTINGS_SEARCH_ITEMS = [
   {
     id: "usage-limits-show-used",
     title: msg("Show usage consumed"),
-    to: "/settings/general",
+    to: "/settings/appearance",
     searchTerms: [msg("usage limits bars direction used remaining quota percent")],
   },
   {
@@ -1366,6 +1400,25 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("tracked folders multi repo workspace code-workspace rescan add folder")],
   },
   {
+    id: "add-device",
+    title: msg("Add device"),
+    to: "/settings/access",
+    targetId: "authorized-clients",
+    searchTerms: [
+      msg(
+        "pair pairing phone mobile tablet iphone ipad android laptop computer browser invite invitation qr code four words connect remote",
+      ),
+    ],
+  },
+  {
+    id: "authorized-clients",
+    title: msg("Authorized clients"),
+    to: "/settings/access",
+    searchTerms: [
+      msg("paired devices apps bots sessions signed in revoke remove access sign out others"),
+    ],
+  },
+  {
     id: "environment-icon",
     title: msg("Environment icon"),
     to: "/settings/access",
@@ -1395,7 +1448,7 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "public-relay",
     title: msg("Encrypted Relay"),
     to: "/settings/access",
-    targetId: "connections-environment",
+    targetId: "remote-access",
     searchTerms: [msg("remote end-to-end encrypted tunnel pairing companion")],
     localBackendManagementOnly: true,
   },
@@ -1403,7 +1456,7 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "network-access",
     title: msg("Network access"),
     to: "/settings/access",
-    targetId: "connections-environment",
+    targetId: "remote-access",
     searchTerms: [msg("expose backend remote pairing local machine interfaces host restart")],
     localBackendManagementOnly: true,
   },
@@ -1411,7 +1464,7 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "tailscale-https",
     title: msg("Tailscale HTTPS"),
     to: "/settings/access",
-    targetId: "connections-environment",
+    targetId: "remote-access",
     searchTerms: [msg("serve magicdns endpoint remote secure network")],
     desktopOnly: true,
     localBackendManagementOnly: true,
@@ -1435,14 +1488,14 @@ const SETTINGS_SEARCH_ITEMS = [
     primaryEnvironmentOnly: true,
     title: msg("MCP URL"),
     to: "/settings/access",
-    targetId: "connections-environment",
+    targetId: "remote-access",
     searchTerms: [msg("outside agents chatgpt claude codex hosted bot oauth server address copy")],
   },
   {
     id: "preview-tunnel",
     title: msg("Preview tunnel"),
     to: "/settings/access",
-    targetId: "connections-environment",
+    targetId: "remote-access",
     searchTerms: [
       msg("localhost loopback port forwarding open on this device browser tabs stream security"),
     ],
@@ -1551,7 +1604,6 @@ const SPLIT_SETTINGS_PATHS: ReadonlySet<string> = new Set([
 ]);
 // Section anchors that moved but are not search results themselves.
 const MOVED_SECTION_ANCHORS: ReadonlyMap<string, SettingsPath> = new Map([
-  ["authorized-clients", "/settings/access"],
   ["threads", "/settings/threads"],
   ["voice-input", "/settings/voice"],
   ["voice-language", "/settings/voice"],
@@ -1693,6 +1745,18 @@ function titleMatchRank(title: string, query: string, queryTokens: ReadonlyArray
   return queryTokens.every((token) => title.includes(token)) ? 2 : 0;
 }
 
+const FILLER_QUERY_WORDS: ReadonlySet<string> = new Set([
+  "a",
+  "an",
+  "the",
+  "my",
+  "to",
+  "for",
+  "how",
+  "setting",
+  "settings",
+]);
+
 export function searchSettings(
   query: string,
   items: ReadonlyArray<SettingsSearchItem> = SETTINGS_SEARCH_ITEMS,
@@ -1700,7 +1764,10 @@ export function searchSettings(
 ): ReadonlyArray<SettingsSearchItem> {
   const normalizedQuery = normalizeSearchText(query);
   if (normalizedQuery.length === 0) return [];
-  const queryTokens = normalizedQuery.split(" ");
+  const words = normalizedQuery.split(" ");
+  const namingWords = words.filter((word) => !FILLER_QUERY_WORDS.has(word));
+  const queryTokens = namingWords.length > 0 ? namingWords : words;
+  const queries = [normalizedQuery, queryTokens.join(" ")];
 
   return settingsForThisPlatform(items)
     .flatMap((item, index) => {
@@ -1709,18 +1776,22 @@ export function searchSettings(
       const displayedTitle = normalizeSearchText(translate(item.title));
       const fields = [
         title,
-        normalizeSearchText(SETTINGS_SECTION_LABELS[item.to]),
         displayedTitle,
-        normalizeSearchText(translate(SETTINGS_SECTION_LABELS[item.to])),
+        ...settingsPageTrail(item.to).flatMap((label) => [
+          normalizeSearchText(mSource(label)),
+          normalizeSearchText(translate(label)),
+        ]),
         ...(item.searchTerms ?? []).map((term) => normalizeSearchText(mSource(term))),
         ...(item.searchTerms ?? []).map((term) => normalizeSearchText(translate(term))),
       ];
       if (!queryTokens.every((token) => fields.some((field) => field.includes(token)))) return [];
 
       const rank = Math.max(
-        titleMatchRank(title, normalizedQuery, queryTokens),
-        titleMatchRank(displayedTitle, normalizedQuery, queryTokens),
-        fields.some((field) => field.includes(normalizedQuery)) ? 1 : 0,
+        ...queries.flatMap((rankedQuery) => [
+          titleMatchRank(title, rankedQuery, queryTokens),
+          titleMatchRank(displayedTitle, rankedQuery, queryTokens),
+          fields.some((field) => field.includes(rankedQuery)) ? 1 : 0,
+        ]),
       );
       return [{ item, index, rank }];
     })

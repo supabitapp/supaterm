@@ -43,7 +43,7 @@ If a turn fails because its workspace folder is missing, Supaterm pauses sending
 - **Pin and reorder**: Pin a thread from its menu or drag threads between **Pinned**, **Active**, and **Done** (or drag out of **Snoozed** to wake). On mobile, choose **Arrange threads** from a thread's menu. The pinned order syncs across devices. Pinned threads are never marked Done automatically.
 - **Undo** (web/desktop): Unpinning, marking Done, snoozing, archiving, or discarding a draft shows a 5-second **Undo** notice (`mod+z`; see [Keybindings](./keybindings.md)).
 - **Titles**: Choose **Regenerate title** from a thread's menu, or set **Thread title instructions** in **Settings → Threads → Text generation** (global or per project).
-- **Thread rows**: Choose what each row shows in **Settings → Appearance → Sidebar thread rows** (web/desktop) or **Settings → Thread rows** (mobile).
+- **Thread rows**: Choose what each row shows in **Settings → Appearance → Sidebar thread rows** (web/desktop) or **Settings → Thread rows** (mobile). On web and desktop, the same **Sidebar** section sets the default grouping, project order, and which navigation links appear.
 
 ### Group the thread list
 

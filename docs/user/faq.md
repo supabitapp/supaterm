@@ -25,7 +25,7 @@ Nothing. Supaterm is free and open source; you pay your own model and agent prov
 
 ## How do I use Supaterm remotely?
 
-Your agents run wherever the Supaterm server runs, such as your desktop, a server, or a VPS. Choose **Settings → Sharing & access → Add device** on that machine or run `supaterm pair`. Scan the QR code in the mobile app or enter the four words from the desktop invitation in **Add environment**. You can also connect over your local network, Tailscale, or SSH. See [Remote access](./remote-access.md).
+Your agents run wherever the Supaterm server runs, such as your desktop, a server, or a VPS. Choose **Settings → Connections → Add device** on that machine or run `supaterm pair`. Scan the QR code in the mobile app or enter the four words from the desktop invitation in **Add environment**. You can also connect over your local network, Tailscale, or SSH. See [Remote access](./remote-access.md).
 
 ## How do I use Supaterm on my phone?
 

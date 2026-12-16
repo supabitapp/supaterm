@@ -5,7 +5,7 @@ import {
   WorkspaceBreadcrumbItem,
   WorkspaceBreadcrumbSeparator,
 } from "../WorkspaceBreadcrumb";
-import { SETTINGS_SECTION_LABELS } from "./settingsSearch";
+import { SETTINGS_SECTION_LABELS, settingsTabbedSection } from "./settingsSearch";
 
 const SETTINGS_LABEL = msg("Settings");
 
@@ -17,7 +17,11 @@ const SETTINGS_BREADCRUMB_LABELS: Readonly<Record<string, string>> = {
 
 function settingsBreadcrumbLabel(pathname: string): string | null {
   const normalizedPathname = pathname.replace(/\/+$/, "") || "/";
-  return SETTINGS_BREADCRUMB_LABELS[normalizedPathname] ?? null;
+  return (
+    settingsTabbedSection(normalizedPathname)?.label ??
+    SETTINGS_BREADCRUMB_LABELS[normalizedPathname] ??
+    null
+  );
 }
 
 export function SettingsBreadcrumb({ pathname }: { pathname: string }) {

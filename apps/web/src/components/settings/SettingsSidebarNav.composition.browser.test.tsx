@@ -167,3 +167,22 @@ it("navigates from a section label in the compact search overlay and closes on b
   await userEvent.keyboard("{Escape}");
   expect(documentEscapes).toBe(1);
 });
+
+it("keeps one Connections entry current on both of its tabs", async () => {
+  setup();
+  await using screen = await render(
+    <SidebarProvider defaultOpen>
+      <SettingsSidebarNav pathname="/settings/connections" />
+    </SidebarProvider>,
+    { router: "/settings/connections" },
+  );
+  const connections = page.getByRole("button", { name: "Connections" });
+  await expect.element(connections).toHaveAttribute("aria-current", "page");
+  await expect.element(page.getByRole("button", { name: "Environments" })).not.toBeInTheDocument();
+  await expect
+    .element(page.getByRole("button", { name: "Sharing & access" }))
+    .not.toBeInTheDocument();
+
+  await connections.click();
+  await vi.waitFor(() => expect(screen.router?.state.location.pathname).toBe("/settings/access"));
+});

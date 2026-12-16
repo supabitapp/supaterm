@@ -5,6 +5,7 @@ import {
   getSettingsSearchTargetScope,
   isSettingsSearchScopeAvailable,
   isSettingsSectionAvailable,
+  movedSettingsPath,
   searchSettings,
   type SettingsSearchItem,
 } from "./settingsSearch";
@@ -88,8 +89,42 @@ describe("searchSettings", () => {
       searchSettings("remote pairing")
         .slice(0, 3)
         .map((item) => item.id),
-    ).toEqual(["network-access", "public-relay", "connections-environment"]);
+    ).toEqual(["network-access", "add-device", "public-relay"]);
     expect(searchSettings("encrypted tunnel")[0]?.id).toBe("public-relay");
+  });
+
+  it("answers phrased queries for pairing a phone and the sidebar", () => {
+    for (const query of ["pair a phone", "pair my phone", "add device"]) {
+      expect(searchSettings(query)[0], query).toMatchObject({
+        id: "add-device",
+        to: "/settings/access",
+        targetId: "authorized-clients",
+      });
+    }
+    expect(searchSettings("sidebar settings")[0]).toMatchObject({
+      id: "sidebar",
+      to: "/settings/appearance",
+    });
+    const sidebarResults = searchSettings("sidebar");
+    for (const id of [
+      "navigation-entries",
+      "thread-grouping",
+      "project-grouping",
+      "project-order",
+      "sidebar-row-layout",
+    ]) {
+      expect(sidebarResults).toContainEqual(
+        expect.objectContaining({ id, to: "/settings/appearance" }),
+      );
+      expect(movedSettingsPath("/settings/general", id)).toBe("/settings/appearance");
+    }
+    expect(movedSettingsPath("/settings/general", "sidebar")).toBe("/settings/appearance");
+    expect(movedSettingsPath("/settings/general", "language")).toBeNull();
+  });
+
+  it("finds both Connections tabs by the section name", () => {
+    const ids = searchSettings("connections").map((item) => item.id);
+    expect(ids).toEqual(expect.arrayContaining(["add-device", "remote-environments"]));
   });
 
   it("hides settings whose controls are unavailable", () => {

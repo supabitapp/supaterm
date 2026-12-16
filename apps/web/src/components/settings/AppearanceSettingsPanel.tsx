@@ -23,9 +23,9 @@ import {
 } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 import { TypographySection } from "./TypographySettings";
-import { SidebarRowLayoutRow } from "./SidebarRowLayoutRow";
+import { SidebarSettingsSection } from "./SidebarSettingsSection";
 import { ThreadDetailsItemsRow } from "./ThreadDetailsItemsRow";
-import { msg, useGT, useMessages, type Msg } from "gt-react";
+import { msg, T, useGT, useMessages, type Msg } from "gt-react";
 
 const CHAT_WIDTH_LABELS: Record<ChatWidth, string | Msg> = {
   comfortable: msg("Comfortable"),
@@ -184,7 +184,11 @@ export function AppearanceSettingsPanel() {
             </div>
           }
         />
+      </SettingsSection>
 
+      <SidebarSettingsSection />
+
+      <SettingsSection id="appearance-chat" title={gt`Chat`}>
         <SettingsRow
           {...searchableSetting("chat-width")}
           resetAction={
@@ -256,8 +260,39 @@ export function AppearanceSettingsPanel() {
             </div>
           }
         />
-        <SidebarRowLayoutRow />
         <ThreadDetailsItemsRow />
+        <SettingsRow
+          {...searchableSetting("usage-limits-show-used")}
+          description={
+            <T>
+              Fill usage limit bars from 0% to 100% used instead of draining the remaining
+              allowance.
+            </T>
+          }
+          resetAction={
+            settings.usageLimitsShowUsed !== DEFAULT_UNIFIED_SETTINGS.usageLimitsShowUsed ? (
+              <SettingResetButton
+                label={gt({
+                  context: "setting name in a reset button label",
+                })`usage limit bar direction`}
+                onClick={() =>
+                  updateSettings({
+                    usageLimitsShowUsed: DEFAULT_UNIFIED_SETTINGS.usageLimitsShowUsed,
+                  })
+                }
+              />
+            ) : null
+          }
+          control={
+            <SettingsSwitch
+              checked={settings.usageLimitsShowUsed}
+              onCheckedChange={(checked) =>
+                updateSettings({ usageLimitsShowUsed: Boolean(checked) })
+              }
+              aria-label={gt`Show usage consumed`}
+            />
+          }
+        />
         <SettingsRow
           {...searchableSetting("math-rendering")}
           description={gt`Typeset LaTeX math, such as $x^2$ or \\[x^2\\], in messages and Markdown previews. The composer keeps TeX source editable.`}

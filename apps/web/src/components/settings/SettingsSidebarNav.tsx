@@ -16,12 +16,11 @@ import {
   MessageSquareTextIcon,
   MessagesSquareIcon,
   MicIcon,
+  NetworkIcon,
   PaletteIcon,
   PanelsTopLeftIcon,
   PuzzleIcon,
   SearchIcon,
-  ServerIcon,
-  ShieldIcon,
   SlidersHorizontalIcon,
   SmartphoneIcon,
   WrenchIcon,
@@ -52,6 +51,8 @@ import {
   SETTINGS_NAV_GROUPS,
   revealSettingsSearchTarget,
   SETTINGS_SECTION_LABELS,
+  settingsPageTrail,
+  settingsTabbedSection,
   type SettingsPath,
   type SettingsSearchItem,
 } from "./settingsSearch";
@@ -84,8 +85,8 @@ const SETTINGS_SECTION_ICONS: Readonly<
   "/settings/devices": SmartphoneIcon,
   "/settings/source-control": GitBranchIcon,
   "/settings/worktrees": FolderTreeIcon,
-  "/settings/connections": ServerIcon,
-  "/settings/access": ShieldIcon,
+  "/settings/connections": NetworkIcon,
+  "/settings/access": NetworkIcon,
   "/settings/secrets": KeyIcon,
   "/settings/maintenance": WrenchIcon,
   "/settings/labs": FlaskIcon,
@@ -428,7 +429,9 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
                       }
                       description={
                         <span className="truncate text-xs text-sidebar-muted-foreground">
-                          {messages(SETTINGS_SECTION_LABELS[item.to])}
+                          {settingsPageTrail(item.to)
+                            .map((label) => messages(label))
+                            .join(" › ")}
                         </span>
                       }
                     />
@@ -457,7 +460,11 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
                     <SidebarMenu size={navRowSize}>
                       {group.paths.map((to) => {
                         const Icon = SETTINGS_SECTION_ICONS[to];
-                        const isActive = activePath === to || activePath.startsWith(`${to}/`);
+                        const tabbedSection = settingsTabbedSection(to);
+                        const isActive =
+                          activePath === to ||
+                          activePath.startsWith(`${to}/`) ||
+                          tabbedSection?.tabs.some((tab) => tab.to === activePath) === true;
                         return (
                           <SidebarMenuItem key={to}>
                             <SidebarMenuButton
@@ -474,7 +481,7 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
                               <span
                                 className={cn("truncate", !compactSearchOpen && "max-md:sr-only")}
                               >
-                                {messages(SETTINGS_SECTION_LABELS[to])}
+                                {messages(tabbedSection?.label ?? SETTINGS_SECTION_LABELS[to])}
                               </span>
                             </SidebarMenuButton>
                           </SidebarMenuItem>

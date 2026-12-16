@@ -4,7 +4,7 @@ The Welcome page opens on a new installation to help you set up an agent, import
 
 - Reopen it anytime from **Settings → About → Welcome page → Open**.
 - To import more projects later, open **Settings → Projects → Import projects and their threads**. It scans the environment shown there and opens the full project list; pick another environment in Settings to import from it.
-- When no computer is connected yet, as in a browser, the page first asks for an invitation. On the computer with your code, start Supaterm or run `supaterm serve`, then run `supaterm pair --tailscale` and paste the link. `--tailscale` sets up an HTTPS address through the Tailscale app on that computer; see [Tailscale HTTPS](./remote-access.md#tailscale-https). In the desktop app, you can type the host's four [pairing words](./remote-access.md#pair-through-the-encrypted-relay) there instead. Add more computers later in **Settings → Environments**.
+- When no computer is connected yet, as in a browser, the page first asks for an invitation. On the computer with your code, start Supaterm or run `supaterm serve`, then run `supaterm pair --tailscale` and paste the link. `--tailscale` sets up an HTTPS address through the Tailscale app on that computer; see [Tailscale HTTPS](./remote-access.md#tailscale-https). In the desktop app, you can type the host's four [pairing words](./remote-access.md#pair-through-the-encrypted-relay) there instead. Add more computers later in **Settings → Connections → Environments**.
 - If Supaterm cannot confirm the workspace during startup, it shows **Still connecting**; select **Reload** to try again. If it cannot read your saved settings, it shows **Could not read settings** and never replaces them with defaults.
 
 ## Agents
@@ -30,7 +30,7 @@ Projects open once one agent is ready. Click **Start** then, or **Start without 
 
 ## Phone
 
-**Connect your phone** appears with Projects on your primary computer when you can manage access and your organization allows remote devices. Click the download link or scan the first QR code with your phone camera to get Supaterm. Choose **Add device** to create a [one-time invitation](./remote-access.md#pair-through-the-encrypted-relay) to scan inside the app. If the Encrypted Relay is off or unavailable, use [direct pairing](./remote-access.md#pair-over-a-lan-or-private-network) in **Settings → Sharing & access**.
+**Connect your phone** appears with Projects on your primary computer when you can manage access and your organization allows remote devices. Click the download link or scan the first QR code with your phone camera to get Supaterm. Choose **Add device** to create a [one-time invitation](./remote-access.md#pair-through-the-encrypted-relay) to scan inside the app. If the Encrypted Relay is off or unavailable, use [direct pairing](./remote-access.md#pair-over-a-lan-or-private-network) in **Settings → Connections**.
 
 After pairing, open Supaterm on your phone and turn on **Device notifications** under **Settings → Notifications**. See [Mobile notifications](./mobile-notifications.md) to test alerts and follow work on the lock screen.
 
