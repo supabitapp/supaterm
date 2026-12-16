@@ -40,7 +40,9 @@ export function dockIntoNav(nav: HTMLElement, mark: HTMLElement) {
     update();
   };
 
-  slot.addEventListener("animationend", () => nav.classList.remove("is-struck"));
+  slot
+    .querySelector("svg")
+    ?.addEventListener("animationend", () => nav.classList.remove("is-struck"));
   addEventListener("scroll", update, { passive: true });
   addEventListener("resize", remeasure);
   addEventListener("load", remeasure);

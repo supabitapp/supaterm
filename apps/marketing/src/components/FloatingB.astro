@@ -120,9 +120,8 @@ const stillSvg = `<svg viewBox="0 0 1000 1000" aria-hidden="true">${still.defs ?
       animation: none;
     }
   }
-  /* The flight into the nav is scroll-driven so it moves with the scroll itself, not a frame
-     behind whenever the canvases keep the main thread busy. Each layer flies, not the box: a
-     transform or z-index on the box would isolate the aura's screen blend from the page. */
+  /* Each layer flies into the nav, not the box: a transform or z-index on the box would isolate
+     the aura's screen blend from the page. */
   @media (prefers-reduced-motion: no-preference) {
     @supports (animation-timeline: scroll()) {
       .floating-b[data-dock] {
