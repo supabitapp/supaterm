@@ -23,21 +23,22 @@ test(
         await route.continue();
       });
       const open = screen.getByRole("button", "Add environment", { exact: true });
-      const dialog = screen.getByRole("dialog", "Add Environment", { exact: true });
-      const hostInput = dialog.getByRole("textbox", "Host", { exact: true });
+      const dialog = screen.getByRole("dialog", "Add environment", { exact: true });
+      const invitation = dialog.getByRole("textbox", "Invitation", { exact: true });
       try {
         await open.tap();
-        await hostInput.fill(host);
+        await dialog.getByRole("button", "Address and code", { exact: true }).tap();
+        await dialog.getByRole("textbox", "Host", { exact: true }).fill(host);
         await dialog.getByPlaceholder("PAIRCODE").fill(token);
         await dialog.getByRole("button", "Add environment").tap();
         await requested.promise;
         await browser.keyboard.press("Escape");
         await dialog.waitFor({ state: "hidden" });
         await open.tap();
-        await expect(hostInput).toBeDisabled();
+        await expect(invitation).toBeDisabled();
         release.resolve();
-        await expect(hostInput).toBeEnabled();
-        await expect(hostInput).toHaveValue("");
+        await expect(invitation).toBeEnabled();
+        await expect(invitation).toHaveValue("");
         await app.screenshot("reopened-add-environment");
         await browser.keyboard.press("Escape");
         await screen.getByRole("button", "More actions for Scenario").waitFor();
