@@ -3,7 +3,7 @@ import { expect } from "e2e";
 import { test, WEB } from "./supaterm.ts";
 
 test(
-  "Escape cannot dismiss a pending device link and lose the one-time pairing result",
+  "Cancelling a pending invitation revokes the late result and allows another invitation",
   WEB,
   async ({ supaterm, app, browser, screen }) => {
     await supaterm.project("demo");
@@ -18,25 +18,40 @@ test(
 
     const pairingToken = "**/api/auth/pairing-token";
     const release = Promise.withResolvers<void>();
+    const revoked = Promise.withResolvers<void>();
+    const revokeLink = "**/api/auth/pairing-links/revoke";
+    await browser.route(revokeLink, async (route) => {
+      if (route.request.method !== "POST") return route.fallback();
+      await route.continue();
+      revoked.resolve();
+    });
     await browser.route(pairingToken, async (route) => {
       if (route.request.method !== "POST") return route.fallback();
       await release.promise;
       await route.continue();
     });
 
+    const addDevice = screen.getByRole("button", "Add device", { exact: true });
+    const create = dialog.getByRole("button", "Create invitation");
     try {
-      await browser.locator("#authorized-clients").getByRole("button", "Add device").tap();
+      await addDevice.tap();
       await name.fill("Living room tablet");
-      await dialog.getByRole("button", "Create link and QR code").tap();
-      await dialog.getByText("Creating link…").waitFor();
-      await browser.keyboard.press("Escape");
+      await create.tap();
+      await dialog.getByText("Creating invitation…").waitFor();
       await expect(name).toBeDisabled();
       await app.screenshot("pending-device-link");
+      await browser.keyboard.press("Escape");
+      await expect(dialog).toBeHidden();
       release.resolve();
-      await expect(screen.getByRole("heading", /Your pairing (link|code) is ready/)).toBeVisible();
+      await revoked.promise;
+
+      await addDevice.tap();
+      await create.tap();
+      await expect(screen.getByRole("heading", "Connect a device")).toBeVisible();
     } finally {
       release.resolve();
       await browser.unroute(pairingToken);
+      await browser.unroute(revokeLink);
       if (enabled) {
         await app.open("/settings/access");
         await relay.check();
