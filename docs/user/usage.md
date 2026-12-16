@@ -37,7 +37,7 @@ On web and desktop, **Usage → Limits** shows all connected environments togeth
 
 - **Several machines**: When several machines report the same account, Supaterm shows the latest reading once and names the machine that supplied it. Separate workspaces stay separate, even when they share an email.
 - **Locked and stale balances**: A **locked** balance becomes usable when the account's other limit clears, and its own refill can happen at a different time. **Last reported** means the reset time has passed; refresh to get the current balance.
-- **Show usage consumed**: Turn on **Settings → General → Display → Show usage consumed** to see how much quota you have used instead of what is left.
+- **Show usage consumed**: Turn on **Settings → Appearance → Interface → Show usage consumed** to see how much quota you have used instead of what is left.
 - **In chat**: Run `/usage-limits` in the composer to see the current model's limits without running the agent, or turn on **Usage limits** in **Settings → Appearance → Thread details** on web and desktop. Drag an item on the thread details card to move it.
 - **Reset credits**: Codex and Claude accounts with banked reset credits offer **Use reset**; confirm to spend one. Claude resets are not available when the server runs on macOS, where Claude keeps its login in the Keychain.
 - **Provider notes**:

@@ -234,9 +234,8 @@
     " a peut-être besoin d’une mise à jour pour lire les fils associés."
   ],
   "8c390d604223f58f": [["via"], " n’est plus associé à ", ["label"]],
-  "b40f80e593f9f00d": "Associez-le à nouveau dans Paramètres → Environnements pour lire ses fils depuis ici.",
+  "81fbf115954c7778": "Ouvrez Environnements associés dans les paramètres et associez à nouveau cet environnement.",
   "47719334d5ef34c0": ["L’association de ", ["via"], " à ", ["label"], " a expiré"],
-  "153d3d38a194fc3d": "Associez-le à nouveau dans Paramètres → Environnements.",
   "f77fafdba4d1a4d0": [["label"], " a refusé la lecture"],
   "0d6574bb41b3c877": ["Ce fil n’est plus sur ", ["label"]],
   "c60676440f8e2566": "Il a peut-être été supprimé là-bas.",
@@ -2614,7 +2613,7 @@
   "99764ff16fb386f2": ["Cet appareil n’a pas la permission d’accéder à ", ["host"]],
   "85b6d1480b0ddc60": ["Supaterm sur ", ["host"], " n’a pas accepté cet appareil"],
   "25e08b65af7e6c86": ["Supaterm sur ", ["host"], " n’a pas répondu"],
-  "540268e9734fff7b": ["Sur ", ["host"], ", vérifiez Paramètres > Partage et accès."],
+  "3fcde36d018aaa02": ["Sur ", ["host"], ", vérifiez Paramètres → Connexions."],
   "9db468d696b03417": "Connectez cet appareil à Internet. Supaterm se reconnecte tout seul.",
   "8b2be93e420d98bf": ["Mettez à jour Supaterm sur ", ["host"], "."],
   "99002d80c4fb8573": [
@@ -6803,12 +6802,12 @@
   "85a52700c61c0ced": "Adresse",
   "0c883e0c85fa0dc2": "Code",
   "1beaf4a85c14844b": "Code d’appairage",
-  "992762e796535e13": [
+  "872f54749403dfed": [
     "Créez un code d’appairage sur ",
     ["environment"],
-    ", dans ses Paramètres → Partage et accès ou avec `supaterm auth pairing create`, puis saisissez-le ici."
+    ", dans ses Paramètres → Connexions ou avec `supaterm auth pairing create`, puis saisissez-le ici."
   ],
-  "b2c08337cc79bfa1": "Sur l’autre ordinateur, ouvrez Réglages → Partage et accès → Ajouter un appareil.",
+  "aa963ce260218c4f": "Sur l’autre ordinateur, ouvrez Paramètres → Connexions → Ajouter un appareil.",
   "db241d2806290873": "Pour les machines de votre réseau local ou de votre tailnet. La machine garde ses propres identifiants de fournisseur.",
   "caba0d2991f8a230": "Options avancées",
   "7faad0b047fe4aa9": "Scanner un code QR",
@@ -10508,14 +10507,14 @@
     },
     ". L’agent peut utiliser cette association telle quelle. Pour modifier son accès, oubliez-le dans Paramètres → Environnements et associez-le à nouveau."
   ],
-  "e8235ebb43ad7228": "Créez un lien sur une machine : Paramètres → Partage et accès → Clients autorisés → Créer un lien, puis collez son code ici.",
-  "328711cef53afae8": [
-    "Créez un lien sur ",
+  "f4ff25e02e8b29da": "Sur l’autre ordinateur, ouvrez Paramètres → Connexions → Ajouter un appareil.",
+  "2e76bcac39a70f98": [
+    "Sur ",
     {
       "i": 1,
       "v": "v"
     },
-    " : Paramètres → Partage et accès → Clients autorisés → Créer un lien, puis collez son code ici."
+    ", ouvrez Paramètres → Connexions → Ajouter un appareil. Créez une invitation, puis copiez son code dans Clients autorisés."
   ],
   "f4df93b2da86737f": "Un agent d’ici n’obtient jamais non plus là-bas plus que son propre mode ici. Les fils qu’il y démarre ne peuvent pas modifier les fils, projets ou paramètres propres à cet environnement.",
   "ea7d559887bee188": "en attente de l’état de l’hôte",

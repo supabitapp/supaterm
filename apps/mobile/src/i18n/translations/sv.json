@@ -216,9 +216,8 @@
   "19f516bedbfd712b": ["Det gick inte att läsa den här tråden via ", ["via"]],
   "7f700cec3baf64a3": [["via"], " kan behöva uppdateras innan den kan läsa länkade trådar."],
   "8c390d604223f58f": [["via"], " är inte längre länkad till ", ["label"]],
-  "b40f80e593f9f00d": "Länka den igen i Inställningar → Miljöer för att läsa dess trådar härifrån.",
+  "81fbf115954c7778": "Öppna Länkade miljöer i Inställningar och länka miljön igen.",
   "47719334d5ef34c0": ["Länken från ", ["via"], " till ", ["label"], " har gått ut"],
-  "153d3d38a194fc3d": "Länka den igen i Inställningar → Miljöer.",
   "f77fafdba4d1a4d0": [["label"], " nekade läsningen"],
   "0d6574bb41b3c877": ["Den här tråden finns inte längre på ", ["label"]],
   "c60676440f8e2566": "Den kan ha raderats där.",
@@ -2598,7 +2597,7 @@
   "99764ff16fb386f2": ["Den här enheten har inte behörighet att komma åt ", ["host"]],
   "85b6d1480b0ddc60": ["Supaterm på ", ["host"], " godtog inte den här enheten"],
   "25e08b65af7e6c86": ["Supaterm på ", ["host"], " svarade inte"],
-  "540268e9734fff7b": ["Kontrollera Inställningar > Delning och åtkomst på ", ["host"], "."],
+  "3fcde36d018aaa02": ["Kontrollera Inställningar → Anslutningar på ", ["host"], "."],
   "9db468d696b03417": "Anslut den här enheten till internet. Supaterm återansluter av sig själv.",
   "8b2be93e420d98bf": ["Uppdatera Supaterm på ", ["host"], "."],
   "99002d80c4fb8573": ["Se till att ", ["host"], " är vaken, online och kör Supaterm."],
@@ -6748,12 +6747,12 @@
   "85a52700c61c0ced": "Adress",
   "0c883e0c85fa0dc2": "Kod",
   "1beaf4a85c14844b": "Parkopplingskod",
-  "992762e796535e13": [
+  "872f54749403dfed": [
     "Skapa en parkopplingskod på ",
     ["environment"],
-    ", i dess Inställningar → Delning och åtkomst eller med `supaterm auth pairing create`, och ange den här."
+    ", i dess Inställningar → Anslutningar eller med `supaterm auth pairing create`, och ange den här."
   ],
-  "b2c08337cc79bfa1": "Öppna Inställningar → Delning och åtkomst → Lägg till enhet på den andra datorn.",
+  "aa963ce260218c4f": "Öppna Inställningar → Anslutningar → Lägg till enhet på den andra datorn.",
   "db241d2806290873": "För datorer i ditt lokala nätverk eller tailnet. Datorn behåller sina egna leverantörsuppgifter.",
   "caba0d2991f8a230": "Avancerat",
   "7faad0b047fe4aa9": "Skanna QR-kod",
@@ -10405,14 +10404,14 @@
     },
     ". Agenten kan använda den länken som den är. För att ändra dess åtkomst glömmer du den i Inställningar → Miljöer och länkar igen."
   ],
-  "e8235ebb43ad7228": "Skapa en länk på en dator: Inställningar → Delning och åtkomst → Auktoriserade klienter → Skapa länk, och klistra sedan in koden här.",
-  "328711cef53afae8": [
-    "Skapa en länk på ",
+  "f4ff25e02e8b29da": "Öppna Inställningar → Anslutningar → Lägg till enhet på den andra datorn.",
+  "2e76bcac39a70f98": [
+    "Öppna Inställningar → Anslutningar → Lägg till enhet på ",
     {
       "i": 1,
       "v": "v"
     },
-    ": Inställningar → Delning och åtkomst → Auktoriserade klienter → Skapa länk och klistra sedan in dess kod här."
+    ". Skapa en inbjudan och kopiera koden från Auktoriserade klienter."
   ],
   "f4df93b2da86737f": "En agent här får aldrig mer där än sitt eget läge här heller. Trådar den startar där kan inte ändra den miljöns egna trådar, projekt eller inställningar.",
   "ea7d559887bee188": "väntar på värdens tillstånd",

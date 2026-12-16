@@ -249,7 +249,7 @@ const environmentLinkCommand = Command.make("link", {
   ),
 }).pipe(
   Command.withDescription(
-    "Link another Supaterm environment, so agents here can work there. It shows up there under Authorized clients in Settings → Sharing & access, where it can be revoked.",
+    "Link another Supaterm environment, so agents here can work there. It shows up there under Authorized clients in Settings → Connections, where it can be revoked.",
   ),
   Command.withHandler((flags) =>
     Effect.gen(function* () {

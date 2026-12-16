@@ -218,9 +218,8 @@
     " necesite actualizarse para poder leer hilos vinculados."
   ],
   "8c390d604223f58f": [["via"], " ya no está vinculado a ", ["label"]],
-  "b40f80e593f9f00d": "Vuelve a vincularlo en Ajustes → Entornos para leer sus hilos desde aquí.",
+  "81fbf115954c7778": "Abre Entornos vinculados en Ajustes y vuelve a vincularlo.",
   "47719334d5ef34c0": ["El vínculo de ", ["via"], " a ", ["label"], " ha caducado"],
-  "153d3d38a194fc3d": "Vuelve a vincularlo en Ajustes → Entornos.",
   "f77fafdba4d1a4d0": [["label"], " rechazó la lectura"],
   "0d6574bb41b3c877": ["Este hilo ya no está en ", ["label"]],
   "c60676440f8e2566": "Puede que se haya eliminado allí.",
@@ -2601,7 +2600,7 @@
   "99764ff16fb386f2": ["Este dispositivo no tiene permiso para acceder a ", ["host"]],
   "85b6d1480b0ddc60": ["Supaterm en ", ["host"], " no aceptó este dispositivo"],
   "25e08b65af7e6c86": ["Supaterm en ", ["host"], " no respondió"],
-  "540268e9734fff7b": ["En ", ["host"], ", revisa Ajustes > Compartir y acceso."],
+  "3fcde36d018aaa02": ["En ", ["host"], ", revisa Ajustes → Conexiones."],
   "9db468d696b03417": "Conecta este dispositivo a internet. Supaterm se vuelve a conectar solo.",
   "8b2be93e420d98bf": ["Actualiza Supaterm en ", ["host"], "."],
   "99002d80c4fb8573": [
@@ -6780,12 +6779,12 @@
   "85a52700c61c0ced": "Dirección",
   "0c883e0c85fa0dc2": "Código",
   "1beaf4a85c14844b": "Código de emparejamiento",
-  "992762e796535e13": [
+  "872f54749403dfed": [
     "Crea un código de emparejamiento en ",
     ["environment"],
-    ", en sus Ajustes → Compartir y acceso o con `supaterm auth pairing create`, e introdúcelo aquí."
+    ", en sus Ajustes → Conexiones o con `supaterm auth pairing create`, e introdúcelo aquí."
   ],
-  "b2c08337cc79bfa1": "En el otro equipo, abre Ajustes → Uso compartido y acceso → Añadir dispositivo.",
+  "aa963ce260218c4f": "En el otro equipo, abre Ajustes → Conexiones → Añadir dispositivo.",
   "db241d2806290873": "Para máquinas de tu red local o tailnet. La máquina conserva sus propias credenciales de proveedores.",
   "caba0d2991f8a230": "Opciones avanzadas",
   "7faad0b047fe4aa9": "Escanear código QR",
@@ -10478,14 +10477,14 @@
     },
     ". El agente puede usar ese vínculo tal cual. Para cambiar su acceso, olvídalo en Ajustes → Entornos y vuelve a vincularlo."
   ],
-  "e8235ebb43ad7228": "Crea un enlace en una máquina: Ajustes → Compartir y acceso → Clientes autorizados → Crear enlace, y pega aquí su código.",
-  "328711cef53afae8": [
-    "Crea un enlace en ",
+  "f4ff25e02e8b29da": "En el otro equipo, abre Ajustes → Conexiones → Añadir dispositivo.",
+  "2e76bcac39a70f98": [
+    "En ",
     {
       "i": 1,
       "v": "v"
     },
-    ": Ajustes → Compartir y acceso → Clientes autorizados → Crear enlace, y pega aquí su código."
+    ", abre Ajustes → Conexiones → Añadir dispositivo. Crea una invitación y copia su código desde Clientes autorizados."
   ],
   "f4df93b2da86737f": "Un agente de aquí tampoco tiene allí nunca más acceso que su propio modo aquí. Los hilos que inicia allí no pueden cambiar los hilos, proyectos ni ajustes propios de ese entorno.",
   "ea7d559887bee188": "esperando el estado del host",

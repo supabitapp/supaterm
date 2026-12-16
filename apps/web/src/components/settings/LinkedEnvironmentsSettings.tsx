@@ -144,10 +144,15 @@ export function LinkedEnvironmentsSections() {
       []
     );
   });
+  const empty = !pending && rows.length === 0 && notices.length === 0;
   return (
     <SettingsSection
       id={search.id}
       title={search.title}
+      variant={empty ? "plain" : "grouped"}
+      description={
+        empty ? gt`Link two machines so agents on one can work on the other.` : undefined
+      }
       headerAction={
         sources.length > 0 ? (
           <LinkActions sources={sources} showSeveral={presentationById.size > 2} />
@@ -156,14 +161,7 @@ export function LinkedEnvironmentsSections() {
     >
       {rows.length > 0 ? <LinkedEnvironmentsTable>{rows}</LinkedEnvironmentsTable> : null}
       {notices}
-      {pending ? (
-        <SettingsRow title={gt`Loading linked environments…`} role="status" />
-      ) : rows.length === 0 && notices.length === 0 ? (
-        <SettingsRow
-          title={gt`No linked environments`}
-          description={gt`Link two machines so agents on one can work on the other.`}
-        />
-      ) : null}
+      {pending ? <SettingsRow title={gt`Loading linked environments…`} role="status" /> : null}
     </SettingsSection>
   );
 }
@@ -280,7 +278,6 @@ function LinkActions({
       {showSeveral ? (
         <LinkFromButton
           sources={sources}
-          variant="outline"
           onPick={(environmentId) => setRequest({ kind: "several", environmentId, open: true })}
         >
           {gt`Link several…`}
@@ -288,7 +285,6 @@ function LinkActions({
       ) : null}
       <LinkFromButton
         sources={sources}
-        variant="default"
         onPick={(environmentId) => setRequest({ kind: "single", environmentId, open: true })}
       >
         <PlusIcon className="size-3" />
@@ -308,12 +304,10 @@ function LinkActions({
 
 function LinkFromButton({
   sources,
-  variant,
   onPick,
   children,
 }: {
   readonly sources: ReadonlyArray<EnvironmentPresentation>;
-  readonly variant: "default" | "outline";
   readonly onPick: (environmentId: EnvironmentId) => void;
   readonly children: ReactNode;
 }) {
@@ -322,7 +316,7 @@ function LinkFromButton({
   const button = (
     <Button
       size="xs"
-      variant={variant}
+      variant="outline"
       onClick={only ? () => onPick(only.environmentId) : undefined}
     >
       {children}

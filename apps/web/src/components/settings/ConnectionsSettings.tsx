@@ -1,4 +1,4 @@
-import { distinctRelayLabels } from "@supaterm/client-runtime/connection";
+import { connectionStatusTitle, distinctRelayLabels } from "@supaterm/client-runtime/connection";
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import { EnvironmentsMap } from "./EnvironmentsMap";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
@@ -69,6 +69,7 @@ import {
   SettingsPageContainer,
   SettingsRow,
   SettingsSection,
+  SettingsSearchTarget,
   useSettingsSearchTargetId,
 } from "./settingsLayout";
 import { ManagedByOrganization } from "../ManagedPolicy";
@@ -112,6 +113,7 @@ import { SettingsSwitch } from "./SettingsSwitch";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Button } from "../ui/button";
+import { connectionPhaseDotClassName } from "../ConnectionStatusDot";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { isLoopbackHostname, type ServerClientSessionRecord } from "~/environments/primary";
 import { isDesktopLocalConnectionTarget } from "~/connection/desktopLocal";
@@ -234,7 +236,7 @@ function AccessSettings() {
         <SelectTrigger
           variant="ghost"
           size="sm"
-          className="-ms-1.5 w-auto min-w-0 max-w-72"
+          className="-ms-1.5 w-auto min-w-0 max-w-full"
           aria-label={gt`Environment`}
         >
           <SelectValue>
@@ -286,6 +288,96 @@ function AccessSettings() {
   );
 }
 
+function AccessMachineHeader({
+  environment,
+  picker,
+  accessPending,
+  children,
+}: {
+  readonly environment: EnvironmentPresentation;
+  readonly picker: ReactNode;
+  readonly accessPending: boolean;
+  readonly children: ReactNode;
+}) {
+  const gt = useGT();
+  const m = useMessages();
+  const setPinned = useSetEnvironmentPinned();
+  const [renaming, setRenaming] = useState(false);
+  const { environmentId, label, connection, serverConfig, pinned } = environment;
+  const connected = connection.phase === "connected";
+  return (
+    <SettingsSearchTarget id="add-device" className="@container/machine px-3 py-3.5 sm:px-4">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 @min-[26rem]/machine:flex">
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-background shadow-xs/10 dark:bg-input/72">
+            <EnvironmentMachineIcon
+              aria-hidden
+              kind={resolveEnvironmentMachineKind(serverConfig)}
+              className="size-4.5"
+            />
+          </span>
+          <div className="min-w-0 flex-1">
+            {picker ?? (
+              <h3 className="text-sm font-semibold wrap-anywhere" dir={textDirection(label)}>
+                {label}
+              </h3>
+            )}
+            <p className="flex items-center gap-1.5 text-xs text-muted-foreground" role="status">
+              <span
+                aria-hidden
+                className={cn(
+                  "size-1.5 shrink-0 rounded-full",
+                  connectionPhaseDotClassName(connection.phase),
+                )}
+              />
+              {connectionStatusTitle(connection, m)}
+            </p>
+          </div>
+        </div>
+        <Menu>
+          <MenuTrigger
+            render={
+              <Button
+                variant="ghost-muted"
+                size="icon-sm"
+                aria-label={gt`More actions for this machine`}
+              />
+            }
+          >
+            <EllipsisIcon aria-hidden className="size-4" />
+          </MenuTrigger>
+          <MenuPopup align="end">
+            <MenuItem onClick={() => setRenaming(true)}>
+              <PencilIcon />
+              <T>Rename…</T>
+            </MenuItem>
+            <MenuItem onClick={() => setPinned(environmentId, !pinned)}>
+              {pinned ? <PinOffIcon /> : <PinIcon />}
+              {pinned
+                ? gt({ context: "verb, unpin an environment" })`Unpin`
+                : gt({ context: "verb, pin an environment" })`Pin`}
+            </MenuItem>
+            <EnvironmentIconMenu environmentId={environmentId} serverConfig={serverConfig} />
+          </MenuPopup>
+        </Menu>
+        {children ? (
+          <div className="col-span-full flex @max-[26rem]/machine:*:flex-1">{children}</div>
+        ) : null}
+      </div>
+      {connected && !children ? (
+        <p className="mt-2 text-xs text-muted-foreground">
+          {accessPending ? gt`Loading…` : gt`This connection cannot grant access to other devices.`}
+        </p>
+      ) : null}
+      <RenameEnvironmentDialog
+        open={renaming}
+        onOpenChange={setRenaming}
+        target={{ environmentId, label, serverConfig: connected ? serverConfig : null }}
+      />
+    </SettingsSearchTarget>
+  );
+}
+
 function AccessSettingsContent({
   accessEnvironmentId,
   accessEnvironmentPicker = null,
@@ -299,12 +391,8 @@ function AccessSettingsContent({
   const desktopBridge = window.desktopBridge;
   const { environments } = useEnvironments();
   const primaryEnvironment = usePrimaryEnvironment();
-  const handleSetEnvironmentPinned = useSetEnvironmentPinned();
   const primaryEnvironmentId = primaryEnvironment?.environmentId ?? null;
   const accessEnvironment = useEnvironment(accessEnvironmentId);
-  // Pinned when the dialog opens, so a change of selection never renames another server.
-  const [renameEnvironmentId, setRenameEnvironmentId] = useState<EnvironmentId | null>(null);
-  const renameEnvironment = useEnvironment(renameEnvironmentId);
   // Desktop network, Tailscale, and WSL controls change the backend this app spawned.
   const isPrimaryAccess =
     accessEnvironmentId !== null && accessEnvironmentId === primaryEnvironmentId;
@@ -1163,109 +1251,26 @@ function AccessSettingsContent({
     />
   );
 
-  const renameDialog = renameEnvironment ? (
-    <RenameEnvironmentDialog
-      open
-      onOpenChange={(open) => {
-        if (!open) setRenameEnvironmentId(null);
-      }}
-      target={{
-        environmentId: renameEnvironment.environmentId,
-        label: renameEnvironment.label,
-        serverConfig:
-          renameEnvironment.connection.phase === "connected"
-            ? renameEnvironment.serverConfig
-            : null,
-      }}
-    />
-  ) : null;
   return (
     <>
-      {renameDialog}
-      {accessEnvironmentId !== null ? (
+      {accessEnvironmentId !== null && accessEnvironment ? (
         <>
           <SettingsSection {...searchableSetting("connections-environment")}>
-            <SettingsRow
-              id="add-device"
-              title={
-                <span className="flex min-w-0 items-center gap-2">
-                  <EnvironmentMachineIcon
-                    aria-hidden
-                    kind={
-                      accessServerConfig
-                        ? resolveEnvironmentMachineKind(accessServerConfig)
-                        : "desktop"
-                    }
-                    className="size-4 shrink-0 text-muted-foreground"
-                  />
-                  {accessEnvironmentPicker ?? (
-                    <span className="wrap-anywhere">
-                      {accessEnvironment?.label ??
-                        (desktopBridge ? gt`This machine` : gt`Primary environment`)}
-                    </span>
-                  )}
-                  <Menu>
-                    <MenuTrigger
-                      render={
-                        <Button
-                          type="button"
-                          variant="ghost-muted"
-                          size="icon-xs"
-                          aria-label={gt`More actions for this machine`}
-                        />
-                      }
-                    >
-                      <EllipsisIcon className="size-3.5" />
-                    </MenuTrigger>
-                    <MenuPopup align="end">
-                      <MenuItem onClick={() => setRenameEnvironmentId(accessEnvironmentId)}>
-                        <PencilIcon />
-                        <T>Rename…</T>
-                      </MenuItem>
-                      {accessEnvironment ? (
-                        <MenuItem
-                          onClick={() =>
-                            handleSetEnvironmentPinned(
-                              accessEnvironment.environmentId,
-                              !accessEnvironment.pinned,
-                            )
-                          }
-                        >
-                          {accessEnvironment.pinned ? <PinOffIcon /> : <PinIcon />}
-                          {accessEnvironment.pinned
-                            ? gt({ context: "verb, unpin an environment" })`Unpin`
-                            : gt({ context: "verb, pin an environment" })`Pin`}
-                        </MenuItem>
-                      ) : null}
-                      <EnvironmentIconMenu
-                        environmentId={accessEnvironmentId}
-                        serverConfig={accessServerConfig}
-                      />
-                    </MenuPopup>
-                  </Menu>
-                </span>
-              }
-              description={
-                accessEnvironment?.connection.phase !== "connected"
-                  ? gt`Offline`
-                  : canWriteAccess
-                    ? gt`Give a phone, browser, or computer access to this machine.`
-                    : accessSessionState.isPending
-                      ? gt`Loading…`
-                      : gt`This connection cannot grant access to other devices.`
-              }
-              control={
-                canWriteAccess && accessEnvironment?.connection.phase === "connected" ? (
-                  <AddDeviceButton
-                    environmentId={accessEnvironmentId}
-                    triggerRef={pairingLinkTriggerRef}
-                    mode={pairingMode(relayActive, relayStatus)}
-                    delegatableScopes={currentSessionScopes ?? []}
-                    onCreated={handleCreated}
-                  />
-                ) : undefined
-              }
-            />
+            <AccessMachineHeader
+              environment={accessEnvironment}
+              picker={accessEnvironmentPicker}
+              accessPending={accessSessionState.isPending}
+            >
+              {canWriteAccess && accessEnvironment.connection.phase === "connected" ? (
+                <AddDeviceButton
+                  environmentId={accessEnvironmentId}
+                  triggerRef={pairingLinkTriggerRef}
+                  mode={pairingMode(relayActive, relayStatus)}
+                  delegatableScopes={currentSessionScopes ?? []}
+                  onCreated={handleCreated}
+                />
+              ) : null}
+            </AccessMachineHeader>
             {accessPolicy ? (
               <div className="px-3 py-2 sm:px-4">
                 <ManagedByOrganization policy={accessPolicy} />
@@ -1326,19 +1331,17 @@ function AccessSettingsContent({
                 update={updatePrimarySettings}
               />
             ) : null}
-            {accessEnvironment ? (
-              <SettingsDisclosure {...searchableSetting("connection-permissions")}>
-                <div className="px-3 sm:px-4">
-                  <SessionPermissions
-                    environmentId={accessEnvironment.environmentId}
-                    connected={accessEnvironment.connection.phase === "connected"}
-                  />
-                </div>
-              </SettingsDisclosure>
-            ) : null}
+            <SettingsDisclosure {...searchableSetting("connection-permissions")}>
+              <div className="px-3 sm:px-4">
+                <SessionPermissions
+                  environmentId={accessEnvironment.environmentId}
+                  connected={accessEnvironment.connection.phase === "connected"}
+                />
+              </div>
+            </SettingsDisclosure>
 
             {canManageLocalBackend ||
-            (isPrimaryAccess && accessEnvironment) ||
+            isPrimaryAccess ||
             accessServerConfig?.environment.capabilities.previewTunnelSetting ||
             canUseMcp ? (
               <SettingsDisclosure
@@ -1419,7 +1422,7 @@ function AccessSettingsContent({
                     }
                   />
                 ) : null}
-                {isPrimaryAccess && accessEnvironment ? (
+                {isPrimaryAccess ? (
                   <LocalEnvironmentMcpUrlRow entry={accessEnvironment.entry} />
                 ) : null}
                 {accessServerConfig?.environment.capabilities.previewTunnelSetting ? (
@@ -1440,7 +1443,7 @@ function AccessSettingsContent({
                   />
                 ) : null}
 
-                {canUseMcp && accessEnvironment ? (
+                {canUseMcp ? (
                   <SettingsRow
                     title={gt`MCP access`}
                     control={<UseInAnotherAppDialog environment={accessEnvironment} />}
@@ -1949,11 +1952,11 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
                 if (value === "map" || value === "list") setPickedEnvironmentsView(value);
               }}
             >
-              <Toggle value="map">
-                {gt({ context: "view switch: show machines as a diagram" })`Map`}
-              </Toggle>
               <Toggle value="list">
                 {gt({ context: "view switch: show items as a list" })`List`}
+              </Toggle>
+              <Toggle value="map">
+                {gt({ context: "view switch: show machines as a diagram" })`Map`}
               </Toggle>
             </ToggleGroup>
           ) : null

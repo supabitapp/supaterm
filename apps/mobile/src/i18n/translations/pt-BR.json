@@ -218,9 +218,8 @@
     " precise de uma atualização para ler threads vinculadas."
   ],
   "8c390d604223f58f": [["via"], " não está mais vinculado a ", ["label"]],
-  "b40f80e593f9f00d": "Vincule-o novamente em Configurações → Ambientes para ler as threads dele daqui.",
+  "81fbf115954c7778": "Abra Ambientes vinculados nas configurações e vincule o ambiente novamente.",
   "47719334d5ef34c0": ["O vínculo de ", ["via"], " com ", ["label"], " expirou"],
-  "153d3d38a194fc3d": "Vincule-o novamente em Configurações → Ambientes.",
   "f77fafdba4d1a4d0": [["label"], " recusou a leitura"],
   "0d6574bb41b3c877": ["Esta thread não está mais em ", ["label"]],
   "c60676440f8e2566": "Talvez tenha sido excluída lá.",
@@ -2591,7 +2590,7 @@
   "99764ff16fb386f2": ["Este dispositivo não tem permissão para acessar ", ["host"]],
   "85b6d1480b0ddc60": ["O Supaterm em ", ["host"], " não aceitou este dispositivo"],
   "25e08b65af7e6c86": ["O Supaterm em ", ["host"], " não respondeu"],
-  "540268e9734fff7b": ["Em ", ["host"], ", verifique Configurações > Compartilhamento e acesso."],
+  "3fcde36d018aaa02": ["Em ", ["host"], ", verifique Configurações → Conexões."],
   "9db468d696b03417": "Conecte este dispositivo à internet. O Supaterm se reconecta sozinho.",
   "8b2be93e420d98bf": ["Atualize o Supaterm em ", ["host"], "."],
   "99002d80c4fb8573": ["Verifique se ", ["host"], " está ativo, online e executando o Supaterm."],
@@ -6765,12 +6764,12 @@
   "85a52700c61c0ced": "Endereço",
   "0c883e0c85fa0dc2": "Código",
   "1beaf4a85c14844b": "Código de pareamento",
-  "992762e796535e13": [
+  "872f54749403dfed": [
     "Crie um código de pareamento em ",
     ["environment"],
-    ", em Configurações → Compartilhamento e acesso ou com `supaterm auth pairing create`, e insira-o aqui."
+    ", em Configurações → Conexões ou com `supaterm auth pairing create`, e insira-o aqui."
   ],
-  "b2c08337cc79bfa1": "No outro computador, abra Configurações → Compartilhamento e acesso → Adicionar dispositivo.",
+  "aa963ce260218c4f": "No outro computador, abra Configurações → Conexões → Adicionar dispositivo.",
   "db241d2806290873": "Para máquinas na sua rede local ou tailnet. A máquina mantém as próprias credenciais dos provedores.",
   "caba0d2991f8a230": "Opções avançadas",
   "7faad0b047fe4aa9": "Escanear QR code",
@@ -10466,14 +10465,14 @@
     },
     ". O agente pode usar esse vínculo como está. Para alterar o acesso dele, esqueça-o em Configurações → Ambientes e vincule novamente."
   ],
-  "e8235ebb43ad7228": "Crie um link em uma máquina: Configurações → Compartilhamento e acesso → Clientes autorizados → Criar link e cole o código aqui.",
-  "328711cef53afae8": [
-    "Crie um link em ",
+  "f4ff25e02e8b29da": "No outro computador, abra Configurações → Conexões → Adicionar dispositivo.",
+  "2e76bcac39a70f98": [
+    "Em ",
     {
       "i": 1,
       "v": "v"
     },
-    ": Configurações → Compartilhamento → Clientes autorizados → Criar link e cole o código aqui."
+    ", abra Configurações → Conexões → Adicionar dispositivo. Crie um convite e copie o código em Clientes autorizados."
   ],
   "f4df93b2da86737f": "Um agente daqui também nunca recebe lá mais do que o próprio modo dele aqui. As threads que ele inicia lá não podem alterar as threads, projetos ou configurações daquele ambiente.",
   "ea7d559887bee188": "aguardando o estado do host",

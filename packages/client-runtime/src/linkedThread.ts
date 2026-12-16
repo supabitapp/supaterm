@@ -184,15 +184,13 @@ export function linkedThreadFailure(
     case "unknown_link":
       return {
         title: resolve(msg`${{ via }} is no longer linked to ${{ label }}`),
-        detail: resolve(
-          msg("Link it again in Settings → Environments to read its threads from here."),
-        ),
+        detail: resolve(msg("Open Linked environments in Settings and link it again.")),
         retryable,
       };
     case "expired":
       return {
         title: resolve(msg`The link from ${{ via }} to ${{ label }} expired`),
-        detail: resolve(msg("Link it again in Settings → Environments.")),
+        detail: resolve(msg("Open Linked environments in Settings and link it again.")),
         retryable,
       };
     case "rejected":

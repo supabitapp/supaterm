@@ -93,7 +93,7 @@ export class DesktopAppConnectionUnavailableError extends Schema.TaggedError<Des
   { requestId: Schema.String, cause: Schema.Defect() },
 ) {
   override get message(): string {
-    return "Could not complete the connection request. Start or update the desktop app on this machine. If pairing already started, it may still finish; check Settings → Environments before retrying.";
+    return "Could not complete the connection request. Start or update the desktop app on this machine. If pairing already started, it may still finish; check Settings → Connections before retrying.";
   }
 }
 
@@ -110,13 +110,13 @@ export class DesktopAppConnectionFailedError extends Schema.TaggedError<DesktopA
       case "renderer-unavailable":
         return "The desktop window is unavailable. Wait for the app to finish starting and try again.";
       case "request-timeout":
-        return "The connection request timed out. It may still finish; check Settings → Environments before retrying.";
+        return "The connection request timed out. It may still finish; check Settings → Connections before retrying.";
       case "connection-save-failed":
         return "Supaterm could not save the connection. Check secure storage and try pairing again.";
       case "pairing-failed":
         return "Supaterm could not pair with the environment. Check the link or four words and try again. If the invitation expired or was used, create a new one.";
       default:
-        return "Supaterm could not complete the connection request. Check Settings → Environments before retrying.";
+        return "Supaterm could not complete the connection request. Check Settings → Connections before retrying.";
     }
   }
 }
@@ -126,7 +126,7 @@ export class DesktopAppInvitationInvalidError extends Schema.TaggedError<Desktop
   {},
 ) {
   override get message(): string {
-    return "Use the full pairing URL or four words in quotes from Settings → Sharing & access or `supaterm pair`.";
+    return "Use the full pairing URL or four words in quotes from Settings → Connections → Add device or `supaterm pair`.";
   }
 }
 
@@ -135,7 +135,7 @@ export class DesktopAppConnectionPlatformUnsupportedError extends Schema.TaggedE
   {},
 ) {
   override get message(): string {
-    return "Adding connections from the command line requires macOS or Linux. On Windows, paste the pairing link in Settings → Environments.";
+    return "Adding connections from the command line requires macOS or Linux. On Windows, paste the pairing link in Settings → Connections → Add environment.";
   }
 }
 
@@ -374,7 +374,7 @@ const addConnectionCommand = Command.make("add", {
   baseDir: baseDirFlag,
   invitation: Argument.String("invitation").pipe(
     Argument.withDescription(
-      "Full pairing URL or four words in quotes from Settings → Sharing & access or `supaterm pair`.",
+      "Full pairing URL or four words in quotes from Settings → Connections → Add device or `supaterm pair`.",
     ),
   ),
 }).pipe(

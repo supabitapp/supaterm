@@ -192,9 +192,8 @@
   "19f516bedbfd712b": ["Could not read this thread through ", ["via"]],
   "7f700cec3baf64a3": [["via"], " may need an update before it can read linked threads."],
   "8c390d604223f58f": [["via"], " is no longer linked to ", ["label"]],
-  "b40f80e593f9f00d": "Link it again in Settings → Environments to read its threads from here.",
+  "81fbf115954c7778": "Open Linked environments in Settings and link it again.",
   "47719334d5ef34c0": ["The link from ", ["via"], " to ", ["label"], " expired"],
-  "153d3d38a194fc3d": "Link it again in Settings → Environments.",
   "f77fafdba4d1a4d0": [["label"], " refused the read"],
   "0d6574bb41b3c877": ["This thread is no longer on ", ["label"]],
   "c60676440f8e2566": "It may have been deleted there.",
@@ -2559,7 +2558,7 @@
   "99764ff16fb386f2": ["This device does not have permission to access ", ["host"]],
   "85b6d1480b0ddc60": ["Supaterm on ", ["host"], " did not accept this device"],
   "25e08b65af7e6c86": ["Supaterm on ", ["host"], " did not answer"],
-  "540268e9734fff7b": ["On ", ["host"], ", check Settings > Sharing & access."],
+  "3fcde36d018aaa02": ["On ", ["host"], ", check Settings → Connections."],
   "9db468d696b03417": "Connect this device to the internet. Supaterm reconnects on its own.",
   "8b2be93e420d98bf": ["Update Supaterm on ", ["host"], "."],
   "99002d80c4fb8573": ["Make sure ", ["host"], " is awake, online, and running Supaterm."],
@@ -6683,12 +6682,12 @@
   "85a52700c61c0ced": "Address",
   "0c883e0c85fa0dc2": "Code",
   "1beaf4a85c14844b": "Pairing code",
-  "992762e796535e13": [
+  "872f54749403dfed": [
     "Create a pairing code on ",
     ["environment"],
-    ", in its Settings → Sharing & access or with `supaterm auth pairing create`, and enter it here."
+    ", in its Settings → Connections or with `supaterm auth pairing create`, and enter it here."
   ],
-  "b2c08337cc79bfa1": "On the other computer, open Settings → Sharing & access → Add device.",
+  "aa963ce260218c4f": "On the other computer, open Settings → Connections → Add device.",
   "db241d2806290873": "For machines on your local network or tailnet. The machine keeps its own provider credentials.",
   "caba0d2991f8a230": "Advanced",
   "7faad0b047fe4aa9": "Scan QR code",
@@ -10355,14 +10354,14 @@
     },
     ". The agent can use that link as it is. To change its access, forget it in Settings → Environments and link again."
   ],
-  "e8235ebb43ad7228": "Create a link on a machine: Settings → Sharing & access → Authorized clients → Create link, then paste its code here.",
-  "328711cef53afae8": [
-    "Create a link on ",
+  "f4ff25e02e8b29da": "On the other computer, open Settings → Connections → Add device.",
+  "2e76bcac39a70f98": [
+    "On ",
     {
       "i": 1,
       "v": "v"
     },
-    ": Settings → Sharing & access → Authorized clients → Create link, then paste its code here."
+    ", open Settings → Connections → Add device. Create an invitation, then copy its code from Authorized clients."
   ],
   "f4df93b2da86737f": "An agent here never gets more there than its own mode here either. Threads it starts there cannot change that environment's own threads, projects or settings.",
   "ea7d559887bee188": "waiting for host state",
