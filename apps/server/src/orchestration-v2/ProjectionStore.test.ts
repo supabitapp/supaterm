@@ -10462,7 +10462,10 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
         .pipe(Effect.withTracer(wakeTrace.tracer));
       assert.strictEqual(wakeAt, DateTime.toEpochMillis(reset));
       const wakePlan = yield* queryPlan(wakeTrace.statements[0]);
-      assert.include(wakePlan.join("\n"), "orchestration_v2_projection_threads_limit_recovery_idx");
+      assert.include(
+        wakePlan.join("\n"),
+        "orchestration_v2_projection_threads_limit_recovery_wake_idx",
+      );
       assert.isNull(yield* store.getLimitRecoveryWakeAt(reset));
       const due = (yield* store.getLimitRecoveryCandidates({
         ...recoveryOptions,

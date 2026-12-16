@@ -6636,8 +6636,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       Effect.mapError((cause) => new ProjectionStoreSetupError({ cause })),
     );
 
-    // SQLite matches expressions by syntax. Keep this in sync with migration 25's shell index
-    // and the limit-recovery index predicate in ensureUnrecordedSchema.
+    // SQLite matches expressions by syntax. Keep this in sync with migration 138's shell index.
     const indexedField = (path: string, read: "json_extract" | "json_type" = "json_extract") =>
       sql.literal(
         `CASE WHEN json_valid(t.payload_json) THEN ${read}(t.payload_json, '${path}') END`,
@@ -6656,11 +6655,12 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
             MIN(CASE WHEN julianday(snoozed_until) > julianday(${nowIso})
               THEN (julianday(snoozed_until) - 2440587.5) * 86400000 END) AS snooze_ms
           FROM (
-            SELECT json_extract(t.payload_json, '$.limitRecovery.resetAt') AS reset_at,
-              json_extract(t.payload_json, '$.snoozedUntil') AS snoozed_until
-            FROM orchestration_v2_projection_threads t
-            WHERE t.deleted_at IS NULL
-              AND ${indexedField("$.limitRecovery.autoResume")} = 1
+            SELECT
+              CASE WHEN json_valid(payload_json) THEN json_extract(payload_json, '$.limitRecovery.resetAt') END AS reset_at,
+              CASE WHEN json_valid(payload_json) THEN json_extract(payload_json, '$.snoozedUntil') END AS snoozed_until
+            FROM orchestration_v2_projection_threads
+            WHERE deleted_at IS NULL
+              AND CASE WHEN json_valid(payload_json) THEN json_extract(payload_json, '$.limitRecovery.autoResume') END = 1
           )
         `;
         const wakes = [rows[0]?.reset_ms, rows[0]?.snooze_ms].filter(
@@ -12606,9 +12606,9 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
           ${indexedField("$.lineage.parentThreadId")} AS parent_thread_id,
           ${indexedField("$.lineage.rootThreadId")} AS root_thread_id,
           ${indexedField("$.lineage.sideChat")} AS side_chat,
-          json_extract(delegated.payload_json, '$.delegatedFrom.environmentId') AS delegated_from_environment_id,
-          json_extract(delegated.payload_json, '$.delegatedFrom.threadId') AS delegated_from_thread_id,
-          json_extract(delegated.payload_json, '$.delegatedFrom.title') AS delegated_from_title,
+          ${indexedField("$.delegatedFrom.environmentId")} AS delegated_from_environment_id,
+          ${indexedField("$.delegatedFrom.threadId")} AS delegated_from_thread_id,
+          ${indexedField("$.delegatedFrom.title")} AS delegated_from_title,
           ${indexedField("$.doneOverride")} AS done_override,
           ${indexedField("$.doneAt")} AS done_at,
           ${indexedField("$.pinnedAt")} AS pinned_at,
@@ -12628,10 +12628,6 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
               AND json_type(subagent.payload_json, '$.remoteLaunch.abandoned') IS NOT 'true'
           ) AS has_remote_tasks
         FROM orchestration_v2_projection_threads t
-        LEFT JOIN orchestration_v2_projection_threads delegated
-          INDEXED BY orchestration_v2_projection_threads_delegated_from_idx
-          ON delegated.thread_id = t.thread_id
-          AND CASE WHEN json_valid(delegated.payload_json) THEN json_type(delegated.payload_json, '$.delegatedFrom') END = 'object'
         WHERE t.deleted_at IS NULL
           AND t.archived_at IS NULL
         ORDER BY t.updated_at ASC, t.thread_id ASC
@@ -12775,12 +12771,8 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       const older = sql`
         SELECT t.thread_id, t.project_id,
           ${field("$.doneAt")} AS done_at,
-          t.thread_id IN (
-            SELECT delegated.thread_id FROM orchestration_v2_projection_threads delegated
-              INDEXED BY orchestration_v2_projection_threads_delegated_from_idx
-            WHERE CASE WHEN json_valid(delegated.payload_json)
-              THEN json_type(delegated.payload_json, '$.delegatedFrom') END = 'object'
-          ) AS delegated
+          ${field("$.delegatedFrom.environmentId")} AS delegated_from_environment_id,
+          ${field("$.delegatedFrom.threadId")} AS delegated_from_thread_id
         FROM orchestration_v2_projection_threads t ${index}
         WHERE t.deleted_at IS NULL
           AND t.archived_at IS NULL
@@ -12794,7 +12786,8 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
           ? sql`older.done_at < ${before.doneAt}`
           : sql`(older.done_at < ${before.doneAt}
               OR (older.done_at = ${before.doneAt} AND older.thread_id > ${before.threadId}))`;
-      const listed = sql`${belowCursor} AND NOT older.delegated`;
+      const listed = sql`${belowCursor}
+        AND (older.delegated_from_environment_id IS NULL OR older.delegated_from_thread_id IS NULL)`;
       const pageRows =
         limit === 0
           ? []

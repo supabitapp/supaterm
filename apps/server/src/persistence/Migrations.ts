@@ -62,11 +62,23 @@ import Migration0047 from "./Migrations/047_StripStoredToolOutputImageBytes.ts";
 import Migration0048 from "./Migrations/048_RefreshLinkLabelSearchText.ts";
 import Migration0049 from "./Migrations/049_ScheduledTaskGateScript.ts";
 import Migration0050 from "./Migrations/050_DropUnusedNodeAndTurnItemIndexes.ts";
+import Migration0137 from "./Migrations/137_EffectClaimIndex.ts";
+import Migration0138 from "./Migrations/138_ActiveShellIndexDelegatedFrom.ts";
+import Migration0139 from "./Migrations/139_TurnItemFoldPlanningIndexes.ts";
+import Migration0140 from "./Migrations/140_LimitRecoveryWakeIndex.ts";
+import Migration0141 from "./Migrations/141_PendingHandoffIndex.ts";
+import Migration0142 from "./Migrations/142_ThreadWorktreeLookupIndex.ts";
+import Migration0143 from "./Migrations/143_IssueThreadIndex.ts";
+import Migration0144 from "./Migrations/144_ScheduledTaskSendMode.ts";
+import Migration0145 from "./Migrations/145_SubagentResultTransferIndex.ts";
+import Migration0146 from "./Migrations/146_EffectOutboxPruneIndex.ts";
+import Migration0147 from "./Migrations/147_WorkflowStepThreadIndex.ts";
 
 /**
- * Add a schema change as a new entry with the next id. Never edit, renumber, or
- * remove a shipped entry: the migrator skips every id up to the highest one a
- * database recorded.
+ * Entries from 137 on carry upstream's id and name, and upstream skips keep an
+ * empty entry. Fork-only schema goes in ensureUnrecordedSchema. Never
+ * edit, renumber, or remove a shipped entry: the migrator skips every id up to
+ * the highest one a database recorded.
  */
 const migrationEntries = [
   [1, "Baseline", Migration0001],
@@ -119,6 +131,17 @@ const migrationEntries = [
   [48, "RefreshLinkLabelSearchText", Migration0048],
   [49, "ScheduledTaskGateScript", Migration0049],
   [50, "DropUnusedNodeAndTurnItemIndexes", Migration0050],
+  [137, "EffectClaimIndex", Migration0137],
+  [138, "ActiveShellIndexDelegatedFrom", Migration0138],
+  [139, "TurnItemFoldPlanningIndexes", Migration0139],
+  [140, "LimitRecoveryWakeIndex", Migration0140],
+  [141, "PendingHandoffIndex", Migration0141],
+  [142, "ThreadWorktreeLookupIndex", Migration0142],
+  [143, "IssueThreadIndex", Migration0143],
+  [144, "ScheduledTaskSendMode", Migration0144],
+  [145, "SubagentResultTransferIndex", Migration0145],
+  [146, "EffectOutboxPruneIndex", Migration0146],
+  [147, "WorkflowStepThreadIndex", Migration0147],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);
@@ -126,7 +149,7 @@ export const migrationManifest = migrationEntries.map(([id, name]) => [id, name]
 // Each of these scans or rewrites every turn item, event, or message. Startup screens warn
 // before these, so tag new ones.
 const LONG_MIGRATION_IDS: ReadonlySet<number> = new Set([
-  2, 3, 10, 11, 14, 15, 17, 20, 21, 23, 26, 45, 47, 48,
+  2, 3, 10, 11, 14, 15, 17, 20, 21, 23, 26, 45, 47, 48, 139,
 ]);
 
 const loaderThrough = (lastId: number) =>
@@ -202,9 +225,8 @@ export const checkDatabaseFile = Effect.fn("checkDatabaseFile")(function* (
 });
 
 /**
- * Additive schema that older builds tolerate. It stays out of the migration
- * ledger because earlier releases refuse to open a database that recorded a
- * migration they do not know.
+ * Fork-only schema, kept out of the ledger so migration ids stay aligned with
+ * upstream. Every statement must be safe to rerun on each startup.
  */
 export const ensureUnrecordedSchema = Effect.fn("ensureUnrecordedSchema")(function* () {
   const sql = yield* SqlClient.SqlClient;
@@ -227,141 +249,25 @@ export const ensureUnrecordedSchema = Effect.fn("ensureUnrecordedSchema")(functi
     ON orchestration_v2_projection_turn_items(thread_id, run_id)
     WHERE type = 'run_interrupt_request'
   `;
-  yield* sql`
-    CREATE INDEX IF NOT EXISTS orchestration_v2_projection_threads_limit_recovery_idx
-    ON orchestration_v2_projection_threads(
-      json_extract(payload_json, '$.limitRecovery.resetAt'),
-      json_extract(payload_json, '$.snoozedUntil')
-    )
-    WHERE deleted_at IS NULL
-      AND CASE WHEN json_valid(payload_json)
-        THEN json_extract(payload_json, '$.limitRecovery.autoResume') END = 1
-  `;
-  yield* sql`
-    CREATE INDEX IF NOT EXISTS orchestration_v2_effect_outbox_claim_order_idx
-    ON orchestration_v2_effect_outbox(status, available_at, created_at, effect_id)
-  `;
-  yield* sql`
-    CREATE INDEX IF NOT EXISTS orchestration_v2_projection_threads_pending_handoff_idx
-    ON orchestration_v2_projection_threads(updated_at, thread_id)
-    WHERE deleted_at IS NULL AND archived_at IS NULL
-      AND (CASE WHEN json_valid(payload_json) THEN json_extract(payload_json, '$.handoff.state') END)
-        IN ('pending', 'departing')
-  `;
-  yield* sql`
-    CREATE INDEX IF NOT EXISTS orchestration_v2_projection_threads_worktree_lookup_idx
-    ON orchestration_v2_projection_threads(
-      CASE WHEN json_valid(payload_json) THEN json_extract(payload_json, '$.worktreePath') END,
-      project_id,
-      thread_id,
-      archived_at
-    )
-    WHERE deleted_at IS NULL
-      AND CASE WHEN json_valid(payload_json) THEN json_extract(payload_json, '$.worktreePath') END IS NOT NULL
-  `;
-  yield* sql`
-    CREATE INDEX IF NOT EXISTS orchestration_v2_projection_threads_issues_idx
-    ON orchestration_v2_projection_threads(updated_at DESC, thread_id ASC)
-    WHERE deleted_at IS NULL
-      AND (CASE WHEN json_valid(payload_json) THEN json_type(payload_json, '$.issues[0]') END) IS NOT NULL
-  `;
-  yield* sql`
-    CREATE INDEX IF NOT EXISTS orchestration_v2_projection_context_transfers_subagent_result_idx
-    ON orchestration_v2_projection_context_transfers(source_thread_id, target_thread_id)
-    WHERE type = 'subagent_result'
-  `;
-  yield* sql`
-    CREATE INDEX IF NOT EXISTS orchestration_v2_effect_outbox_prune_settled_idx
-    ON orchestration_v2_effect_outbox(status, completed_at)
-    WHERE status IN ('succeeded', 'cancelled')
-  `;
-  const scheduledTaskColumns = sql<{ readonly name: string }>`
-    SELECT name FROM pragma_table_info('scheduled_tasks')
-  `.pipe(Effect.map((rows) => new Set(rows.map((row) => row.name))));
-  // Another process opening the same database can add the column between the check and the ALTER.
-  const addScheduledTaskColumn = Effect.fn("ensureUnrecordedSchema.addScheduledTaskColumn")(
-    function* (name: string, alter: Effect.Effect<unknown, SqlError.SqlError>) {
-      if ((yield* scheduledTaskColumns).has(name)) return;
-      yield* alter.pipe(
-        Effect.catch((error) =>
-          scheduledTaskColumns.pipe(
-            Effect.flatMap((columns) => (columns.has(name) ? Effect.void : Effect.fail(error))),
-          ),
-        ),
-      );
-    },
-  );
-  yield* addScheduledTaskColumn(
-    "send_mode",
-    sql`ALTER TABLE scheduled_tasks ADD COLUMN send_mode TEXT NOT NULL DEFAULT 'queue'`,
-  );
-  yield* addScheduledTaskColumn(
-    "last_run_queued",
-    sql`ALTER TABLE scheduled_tasks ADD COLUMN last_run_queued INTEGER NOT NULL DEFAULT 0`,
-  );
-  const indexes = new Set(
-    (yield* sql<{ readonly name: string }>`
-      SELECT name FROM sqlite_master WHERE type = 'index'
-    `).map((row) => row.name),
-  );
-  const tracksInlineWorkOutput =
-    (yield* sql`
-      SELECT 1 FROM pragma_table_info('orchestration_v2_projection_turn_items')
-      WHERE name = 'inline_work_output'
-    `).length > 0;
-  const indexesTurnItems =
-    tracksInlineWorkOutput &&
-    (!indexes.has("orchestration_v2_projection_turn_items_window_ordinal_idx") ||
-      !indexes.has("orchestration_v2_projection_turn_items_fold_run_idx")) &&
-    (yield* sql`SELECT 1 FROM orchestration_v2_projection_turn_items LIMIT 1`).length > 0;
   const indexesEvents =
-    !indexes.has("idx_orchestration_events_sequence_aggregate") &&
-    (yield* sql`SELECT 1 FROM orchestration_events LIMIT 1`).length > 0;
-  // These builds read every row once. The desktop extends its readiness wait only between the
-  // migration start and finish lines, so a large history must not build silently.
-  const reportsIndexing = indexesTurnItems || indexesEvents;
-  if (reportsIndexing) yield* Effect.log(DATABASE_MIGRATIONS_STARTED_MESSAGE);
-  if (tracksInlineWorkOutput) {
-    if (indexesTurnItems) {
-      yield* Effect.log("Indexing thread history for faster thread opens; this runs once");
-    }
-    // A thread open scans its window by ordinal and plans folds from every item of its runs. The
-    // inline flag is never negative: the predicate keeps every row, and only a read that names it
-    // can use these indexes. ProjectionStore must spell the predicates and expressions the same way.
-    yield* sql`
-      CREATE INDEX IF NOT EXISTS orchestration_v2_projection_turn_items_window_ordinal_idx
-      ON orchestration_v2_projection_turn_items(
-        thread_id, ordinal, turn_item_id, run_id, type, status, node_id, inline_work_output
-      )
-      WHERE inline_work_output >= 0
-    `;
-    yield* sql`
-      CREATE INDEX IF NOT EXISTS orchestration_v2_projection_turn_items_fold_run_idx
-      ON orchestration_v2_projection_turn_items(
-        run_id, ordinal, turn_item_id, thread_id, type, status, node_id, parent_item_id,
-        inline_work_output,
-        CASE WHEN type = 'dynamic_tool' AND json_valid(payload_json) THEN json_extract(payload_json, '$.toolName') END,
-        CASE WHEN type = 'command_execution' AND json_valid(payload_json) THEN json_extract(payload_json, '$.input') = 'Preparing workspace' END
-      )
-      WHERE inline_work_output >= 0
-    `;
-  }
-  yield* sql`
-    CREATE INDEX IF NOT EXISTS orchestration_v2_projection_nodes_root_idx
-    ON orchestration_v2_projection_nodes(node_id, root_node_id)
-    WHERE root_node_id IS NOT NULL
-  `;
-  // Shell resume groups a sequence range by aggregate. Covering it, without a predicate on
-  // the columns stored after the payload, keeps both the query and the first build off
-  // payload overflow pages. The first build still reads every event once.
+    (yield* sql`
+      SELECT 1 FROM sqlite_master
+      WHERE type = 'index' AND name = 'idx_orchestration_events_sequence_aggregate'
+    `).length === 0 && (yield* sql`SELECT 1 FROM orchestration_events LIMIT 1`).length > 0;
+  // The first build reads every event once. The desktop extends its readiness wait only between
+  // the migration start and finish lines, so a large history must not build silently.
   if (indexesEvents) {
+    yield* Effect.log(DATABASE_MIGRATIONS_STARTED_MESSAGE);
     yield* Effect.log("Indexing orchestration events for shell resume; this runs once");
   }
+  // Shell resume groups a sequence range by aggregate. Covering it, without a predicate on
+  // the columns stored after the payload, keeps both the query and the first build off
+  // payload overflow pages.
   yield* sql`
     CREATE INDEX IF NOT EXISTS idx_orchestration_events_sequence_aggregate
     ON orchestration_events(sequence, aggregate_kind, stream_id)
   `;
-  if (reportsIndexing) yield* Effect.log(DATABASE_MIGRATIONS_FINISHED_MESSAGE);
+  if (indexesEvents) yield* Effect.log(DATABASE_MIGRATIONS_FINISHED_MESSAGE);
 });
 
 const run = Migrator.make({});
