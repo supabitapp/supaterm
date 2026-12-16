@@ -62,7 +62,7 @@ export function WorkspaceTabToolbarButtons() {
 }
 
 /** iPhone composes from its tab bar, so only larger screens put New chat in a page's header. */
-export function useSectionHeaderCompose() {
+function useSectionHeaderCompose() {
   const gt = useGT();
   const workspace = useWorkspaceTabControls();
   const { startNewTask } = useAdaptiveWorkspaceLayout();

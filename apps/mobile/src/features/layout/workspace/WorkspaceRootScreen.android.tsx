@@ -81,7 +81,7 @@ function WorkspaceRoot() {
       <HomeRouteScreen />
     ) : tab === "usage" ? (
       <WorkspacePageFrame width={workspacePageWidth ?? null}>
-        <WorkspaceExtraTab tab={tab} />
+        <WorkspaceExtraTab />
       </WorkspacePageFrame>
     ) : layout.usesSplitView ? (
       <>
