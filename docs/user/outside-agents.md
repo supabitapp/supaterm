@@ -4,9 +4,9 @@ Connect agents that Supaterm did not start, such as Claude Code or Codex in your
 
 ## Quick setup
 
-In **Settings → Sharing & access**, choose **Use in another app (MCP)** under **Authorized clients**, pick what the app may do, and choose **Get code**. Add the MCP URL to the app and enter the code on the sign-in page it opens.
+In **Settings → Connections → Network & server**, choose **Use in another app (MCP)**, pick what the app may do, and choose **Get code**. Add the MCP URL to the app and enter the code on the sign-in page it opens.
 
-- **MCP URL**: the environment's address followed by `/mcp`, such as `https://<environment-address>/mcp`. The **MCP URL** row in **Settings → Sharing & access** shows it for the machine you are on. For a saved environment, open its menu in **Settings → Environments** and choose **Copy MCP URL**.
+- **MCP URL**: the environment's address followed by `/mcp`, such as `https://<environment-address>/mcp`. The **MCP URL** row in **Settings → Connections → Network & server** shows it for the machine you are on. For a saved environment, open its menu in **Settings → Connections** and choose **Copy MCP URL**.
 - **Agents on your own computers** can use `localhost` on the host or any `https` address, such as [Tailscale HTTPS](./remote-access.md#tailscale-https). Sign-in only completes over `https` or `localhost`; a plain-`http` LAN or Tailscale address lets an agent find the environment but not sign in.
 - **Hosted agents** such as ChatGPT must reach the environment from the internet, through an HTTPS address exposed by your host or a reverse proxy.
 - To reach your other machines through the same connection, [link them](./remote-access.md#link-another-environment). A call forwarded over a link keeps the lower of the app's level and the link's.
@@ -27,11 +27,11 @@ In **Settings → Sharing & access**, choose **Use in another app (MCP)** under 
 
 ## Approve access and permissions
 
-The first time an outside agent connects, it opens a sign-in page on the environment that names the agent and where its access goes. Only approve a sign-in you just started. Approve with a code from **Use in another app (MCP)**, a pairing code from **Settings → Sharing & access** or `supaterm auth pairing create`, or a browser already signed in with permission to manage access.
+The first time an outside agent connects, it opens a sign-in page on the environment that names the agent and where its access goes. Only approve a sign-in you just started. Approve with a code from **Use in another app (MCP)**, a pairing code from **Settings → Connections** or `supaterm auth pairing create`, or a browser already signed in with permission to manage access.
 
 - **Read only** (default): read projects, threads, providers, and models.
 - **Supervised** through **Full access**: also start, message, and stop threads in every project, never with more permissions than the mode you chose. Provider modes that skip approvals need **Full access**.
-- Sign-ins last 30 days. Revoke one anytime in **Settings → Sharing & access**.
+- Sign-ins last 30 days. Revoke one anytime in **Settings → Connections → Authorized clients**.
 
 ## Available tools and limits
 

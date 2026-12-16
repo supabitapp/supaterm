@@ -239,7 +239,7 @@ export function CreatePairingLinkDialog({
     >
       <DialogTrigger
         render={
-          <Button ref={triggerRef} size="xs-multiline" className="max-w-full">
+          <Button ref={triggerRef} size="sm">
             <PlusIcon aria-hidden />
             <T>Add device</T>
           </Button>

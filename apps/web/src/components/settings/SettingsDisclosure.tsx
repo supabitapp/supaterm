@@ -1,23 +1,52 @@
 import { ChevronRightIcon } from "@supaterm/icons";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
+import { cn } from "../../lib/utils";
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
+import { useSettingsSearchTarget, useSettingsSearchTargetId } from "./settingsLayout";
 
 export function SettingsDisclosure({
+  id,
   title,
+  summary,
+  targetIds,
   children,
 }: {
+  readonly id: string;
   readonly title: ReactNode;
+  readonly summary?: ReactNode;
+  readonly targetIds?: readonly string[];
   readonly children: ReactNode;
 }) {
+  const targetRef = useSettingsSearchTarget<HTMLDivElement>(id);
+  const target = useSettingsSearchTargetId();
+  const [seenTarget, setSeenTarget] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
+  if (seenTarget !== target) {
+    setSeenTarget(target);
+    if (target !== null && (target === id || targetIds?.includes(target))) setOpen(true);
+  }
   return (
-    <details className="group">
-      <summary className="mx-1 flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-md px-2 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:mx-2 [&::-webkit-details-marker]:hidden">
-        {title}
-        <ChevronRightIcon
-          aria-hidden
-          className="size-3 text-muted-foreground transition-transform duration-150 group-open:rotate-90 motion-reduce:transition-none"
-        />
-      </summary>
-      {children}
-    </details>
+    <Collapsible id={id} ref={targetRef} tabIndex={-1} open={open} onOpenChange={setOpen}>
+      <div data-settings-scroll-target className="px-1 sm:px-2">
+        <CollapsibleTrigger className="flex min-h-11 w-full items-center gap-2 rounded-md px-2 text-start text-sm font-medium outline-none hover:bg-foreground/[0.035] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+          <span className="min-w-0 text-pretty wrap-anywhere">{title}</span>
+          <span className="ms-auto min-w-0 max-w-1/2 truncate text-xs font-normal text-muted-foreground">
+            {summary}
+          </span>
+          <ChevronRightIcon
+            aria-hidden
+            className={cn(
+              "size-3.5 shrink-0 text-muted-foreground transition-transform duration-150 motion-reduce:transition-none",
+              open && "rotate-90",
+            )}
+          />
+        </CollapsibleTrigger>
+      </div>
+      <CollapsiblePanel>
+        <div className="*:border-t *:border-border/50 [&>[data-slot=settings-row]]:rounded-none">
+          {children}
+        </div>
+      </CollapsiblePanel>
+    </Collapsible>
   );
 }

@@ -167,3 +167,28 @@ it("navigates from a section label in the compact search overlay and closes on b
   await userEvent.keyboard("{Escape}");
   expect(documentEscapes).toBe(1);
 });
+
+it("reveals the current page when navigating into a collapsed group", async () => {
+  setup();
+  const viewport = { width: window.innerWidth, height: window.innerHeight };
+  await using _viewport = {
+    [Symbol.asyncDispose]: () => page.viewport(viewport.width, viewport.height),
+  };
+  await page.viewport(1280, 800);
+  const nav = (pathname: string) => (
+    <SidebarProvider defaultOpen>
+      <SettingsSidebarNav pathname={pathname} />
+    </SidebarProvider>
+  );
+  await using screen = await render(nav("/settings/general"), { router: "/settings/general" });
+  const code = page.getByRole("button", { name: "Projects & code" });
+  await expect.element(code).toHaveAttribute("aria-expanded", "false");
+  await screen.rerender(nav("/settings/worktrees"));
+  await expect
+    .element(page.getByRole("button", { name: "Worktrees" }))
+    .toHaveAttribute("aria-current", "page");
+  await code.click();
+  await expect.element(code).toHaveAttribute("aria-expanded", "false");
+  await userEvent.keyboard("{ArrowDown}");
+  await expect.element(page.getByRole("button", { name: "App & updates" })).toHaveFocus();
+});

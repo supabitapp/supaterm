@@ -41,7 +41,6 @@ export type SettingsPath =
   | "/settings/source-control"
   | "/settings/worktrees"
   | "/settings/connections"
-  | "/settings/access"
   | "/settings/secrets"
   | "/settings/maintenance"
   | "/settings/labs"
@@ -110,8 +109,7 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/devices": msg("Devices"),
   "/settings/source-control": msg("Source control & issues"),
   "/settings/worktrees": msg("Worktrees"),
-  "/settings/connections": msg("Environments"),
-  "/settings/access": msg("Sharing & access"),
+  "/settings/connections": msg("Connections"),
   "/settings/secrets": msg("Secrets"),
   "/settings/maintenance": msg("Maintenance"),
   "/settings/labs": msg("Labs"),
@@ -122,24 +120,22 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
 /** Sidebar order. A group with a hidden heading is set apart on screen by space alone. */
 export const SETTINGS_NAV_GROUPS: ReadonlyArray<{
   readonly heading: string;
-  readonly headingHidden?: true;
+  readonly defaultExpanded?: boolean;
   readonly paths: ReadonlyArray<SettingsPath>;
 }> = [
   {
     heading: msg("Preferences"),
-    headingHidden: true,
     paths: [
       "/settings/general",
       "/settings/appearance",
+      "/settings/connections",
       "/settings/chat",
-      "/settings/diffs",
       "/settings/keybindings",
-      "/settings/codex-micro",
-      "/settings/sidepulse",
     ],
   },
   {
     heading: msg("Agents"),
+    defaultExpanded: true,
     paths: [
       "/settings/providers",
       "/settings/threads",
@@ -150,17 +146,27 @@ export const SETTINGS_NAV_GROUPS: ReadonlyArray<{
     ],
   },
   {
-    heading: msg("Code"),
-    paths: ["/settings/projects", "/settings/source-control", "/settings/worktrees"],
+    heading: msg("Projects & code"),
+    defaultExpanded: false,
+    paths: [
+      "/settings/projects",
+      "/settings/source-control",
+      "/settings/diffs",
+      "/settings/worktrees",
+      "/settings/secrets",
+    ],
   },
   {
-    heading: msg("Connections"),
-    paths: ["/settings/connections", "/settings/access", "/settings/secrets"],
-  },
-  {
-    heading: msg("More"),
-    headingHidden: true,
-    paths: ["/settings/maintenance", "/settings/labs", "/settings/about", "/settings/archived"],
+    heading: msg("App & updates"),
+    defaultExpanded: false,
+    paths: [
+      "/settings/codex-micro",
+      "/settings/sidepulse",
+      "/settings/maintenance",
+      "/settings/labs",
+      "/settings/archived",
+      "/settings/about",
+    ],
   },
 ];
 
@@ -355,6 +361,17 @@ const SETTINGS_SEARCH_ITEMS = [
     scope: "project-defaults",
     searchTerms: [
       msg("new thread default runtime mode supervised approvals auto accept edits full access"),
+    ],
+  },
+  {
+    id: "sidebar",
+    title: msg("Sidebar"),
+    to: "/settings/appearance",
+    searchTerms: [
+      msg("Sidebar settings"),
+      msg("Navigation entries"),
+      msg("Project order"),
+      msg("Thread grouping"),
     ],
   },
   {
@@ -617,25 +634,29 @@ const SETTINGS_SEARCH_ITEMS = [
   {
     id: "thread-grouping",
     title: msg("Thread grouping"),
-    to: "/settings/general",
+    to: "/settings/appearance",
     searchTerms: [msg("sidebar default status project inbox")],
   },
   {
     id: "project-grouping",
     title: msg("Project grouping"),
-    to: "/settings/general",
+    to: "/settings/appearance",
     searchTerms: [msg("combine matching repositories environments sidebar")],
   },
   {
     id: "navigation-entries",
     title: msg("Navigation entries"),
-    to: "/settings/general",
-    searchTerms: [msg("hide show sidebar tabs pull requests issues usage"), msg("Automations")],
+    to: "/settings/appearance",
+    searchTerms: [
+      msg("hide show sidebar tabs pull requests issues usage"),
+      msg("Automations"),
+      msg("Sidebar visibility"),
+    ],
   },
   {
     id: "project-order",
     title: msg("Project order"),
-    to: "/settings/general",
+    to: "/settings/appearance",
     searchTerms: [msg("sort projects sidebar manual created recent")],
   },
   {
@@ -692,7 +713,7 @@ const SETTINGS_SEARCH_ITEMS = [
   {
     id: "usage-limits-show-used",
     title: msg("Show usage consumed"),
-    to: "/settings/general",
+    to: "/settings/appearance",
     searchTerms: [msg("usage limits bars direction used remaining quota percent")],
   },
   {
@@ -1378,7 +1399,7 @@ const SETTINGS_SEARCH_ITEMS = [
   {
     id: "environment-icon",
     title: msg("Environment icon"),
-    to: "/settings/access",
+    to: "/settings/connections",
     targetId: "connections-environment",
     searchTerms: [msg("machine glyph sidebar mac mini studio laptop desktop server cloud vm")],
   },
@@ -1404,24 +1425,21 @@ const SETTINGS_SEARCH_ITEMS = [
   {
     id: "public-relay",
     title: msg("Encrypted Relay"),
-    to: "/settings/access",
-    targetId: "connections-environment",
+    to: "/settings/connections",
     searchTerms: [msg("remote end-to-end encrypted tunnel pairing companion")],
     localBackendManagementOnly: true,
   },
   {
     id: "network-access",
     title: msg("Network access"),
-    to: "/settings/access",
-    targetId: "connections-environment",
+    to: "/settings/connections",
     searchTerms: [msg("expose backend remote pairing local machine interfaces host restart")],
     localBackendManagementOnly: true,
   },
   {
     id: "tailscale-https",
     title: msg("Tailscale HTTPS"),
-    to: "/settings/access",
-    targetId: "connections-environment",
+    to: "/settings/connections",
     searchTerms: [msg("serve magicdns endpoint remote secure network")],
     desktopOnly: true,
     localBackendManagementOnly: true,
@@ -1429,7 +1447,7 @@ const SETTINGS_SEARCH_ITEMS = [
   {
     id: "wsl-backend",
     title: msg("WSL backend"),
-    to: "/settings/access",
+    to: "/settings/connections",
     searchTerms: [
       msg(
         "windows subsystem linux distro second server projects stop windows backend restart wsl only",
@@ -1444,35 +1462,68 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "mcp-url",
     primaryEnvironmentOnly: true,
     title: msg("MCP URL"),
-    to: "/settings/access",
-    targetId: "connections-environment",
+    to: "/settings/connections",
     searchTerms: [msg("outside agents chatgpt claude codex hosted bot oauth server address copy")],
   },
   {
     id: "preview-tunnel",
     title: msg("Preview tunnel"),
-    to: "/settings/access",
-    targetId: "connections-environment",
+    to: "/settings/connections",
     searchTerms: [
       msg("localhost loopback port forwarding open on this device browser tabs stream security"),
     ],
   },
   {
     id: "connections-environment",
-    title: msg("This machine"),
-    to: "/settings/access",
+    title: msg("Sharing & access"),
+    to: "/settings/connections",
     searchTerms: [
       msg(
         "connections server backend local remote access administrative permissions scope pairing links qr code authorized clients sessions revoke endpoint",
       ),
-      msg("pairing words add device"),
+      msg("This machine"),
     ],
   },
   {
-    id: "remote-environments",
-    title: msg("Environments"),
+    id: "add-device",
+    environmentOnly: true,
+    title: msg("Add device"),
     to: "/settings/connections",
-    searchTerms: [msg("add pair backend host code ssh config agent tunnel saved")],
+    searchTerms: [
+      msg("pairing words add device"),
+      msg("pair a phone mobile tablet browser invitation QR code"),
+      msg("pairing my phone iPhone Android"),
+    ],
+  },
+  {
+    id: "authorized-clients",
+    environmentOnly: true,
+    title: msg("Authorized clients"),
+    to: "/settings/connections",
+    searchTerms: [msg("Paired devices"), msg("Revoke others"), msg("Pairing links")],
+  },
+  {
+    id: "connection-permissions",
+    environmentOnly: true,
+    title: msg("Your permissions"),
+    to: "/settings/connections",
+    searchTerms: [msg("Sharing & access")],
+  },
+  {
+    id: "network-and-server",
+    environmentOnly: true,
+    title: msg("Network & server"),
+    to: "/settings/connections",
+    searchTerms: [msg("Sharing & access"), msg("Version"), msg("Use in another app (MCP)")],
+  },
+  {
+    id: "remote-environments",
+    title: msg("Add environment"),
+    to: "/settings/connections",
+    searchTerms: [
+      msg("Environments"),
+      msg("add pair backend host code ssh config agent tunnel saved"),
+    ],
   },
   {
     id: "load-balancing",
@@ -1538,7 +1589,6 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/source-control": "environment-defaults",
   "/settings/worktrees": "project-defaults",
   "/settings/connections": "connections",
-  "/settings/access": "connections",
   "/settings/secrets": null,
   "/settings/maintenance": null,
   "/settings/labs": null,
@@ -1547,6 +1597,7 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
 };
 
 const RENAMED_SETTINGS_PATHS: ReadonlyMap<string, SettingsPath> = new Map([
+  ["/settings/access", "/settings/connections"],
   ["/settings/integrations", "/settings/browser"],
   ["/settings/storage", "/settings/maintenance"],
 ]);
@@ -1561,7 +1612,6 @@ const SPLIT_SETTINGS_PATHS: ReadonlySet<string> = new Set([
 ]);
 // Section anchors that moved but are not search results themselves.
 const MOVED_SECTION_ANCHORS: ReadonlyMap<string, SettingsPath> = new Map([
-  ["authorized-clients", "/settings/access"],
   ["threads", "/settings/threads"],
   ["voice-input", "/settings/voice"],
   ["voice-language", "/settings/voice"],

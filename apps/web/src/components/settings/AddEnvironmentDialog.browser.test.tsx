@@ -80,12 +80,12 @@ function setup(bridge: Partial<DesktopBridge> = {}) {
   return stubGlobal("desktopBridge", bridge);
 }
 
-const advanced = () => page.getByRole("button", { name: "Advanced" });
+const manualOrSsh = () => page.getByRole("button", { name: "Address or SSH" });
 const sshCard = () => page.getByRole("button", { name: /^SSH/ });
 
 async function openDialogOnSsh() {
   await userEvent.click(page.getByRole("button", { name: "Add environment" }));
-  await userEvent.click(advanced());
+  await userEvent.click(manualOrSsh());
   await userEvent.click(sshCard());
   await expect.element(sshCard()).toHaveAttribute("aria-pressed", "true");
 }
@@ -206,11 +206,11 @@ describe("AddEnvironmentDialog", () => {
       if (target === "new") {
         await userEvent.click(page.getByRole("button", { name: "Clear invitation" }));
         await expect.element(input).toHaveValue("");
-        await userEvent.click(advanced());
+        await userEvent.click(manualOrSsh());
         await userEvent.fill(page.getByPlaceholder("PAIRCODE"), "OLD");
         await userEvent.fill(page.getByPlaceholder("http://192.168.1.100:7007"), value);
         await expect.element(input).toHaveValue("cello-owl-wind");
-        await expect.element(advanced()).not.toBeInTheDocument();
+        await expect.element(manualOrSsh()).not.toBeInTheDocument();
       } else {
         await userEvent.type(input, "x");
         await expect.element(input).toHaveValue("cello-owl-wind");

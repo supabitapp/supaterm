@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ComponentType, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type ComponentType, type KeyboardEvent } from "react";
 import { flushSync } from "react-dom";
 import {
   ArchiveIcon,
@@ -21,7 +21,7 @@ import {
   PuzzleIcon,
   SearchIcon,
   ServerIcon,
-  ShieldIcon,
+  ChevronRightIcon,
   SlidersHorizontalIcon,
   SmartphoneIcon,
   WrenchIcon,
@@ -85,7 +85,6 @@ const SETTINGS_SECTION_ICONS: Readonly<
   "/settings/source-control": GitBranchIcon,
   "/settings/worktrees": FolderTreeIcon,
   "/settings/connections": ServerIcon,
-  "/settings/access": ShieldIcon,
   "/settings/secrets": KeyIcon,
   "/settings/maintenance": WrenchIcon,
   "/settings/labs": FlaskIcon,
@@ -437,57 +436,104 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
               ))}
             </SidebarMenu>
           ) : (
-            <div onKeyDown={handleSettingsSectionKeyDown} className="flex flex-col gap-3">
-              {navSections.map((group, index) => (
-                <div
+            <div onKeyDown={handleSettingsSectionKeyDown} className="flex flex-col gap-2">
+              {navSections.map((group) => (
+                <SettingsNavGroup
                   key={group.heading}
-                  className="flex flex-col gap-1 max-md:border-t max-md:border-sidebar-border max-md:pt-3 max-md:first:border-t-0 max-md:first:pt-0"
-                >
-                  <h3
-                    id={`settings-nav-group-${index}`}
-                    className={cn(
-                      "px-2 text-xs font-medium text-sidebar-muted-foreground",
-                      group.headingHidden ? "sr-only" : !compactSearchOpen && "max-md:sr-only",
-                    )}
-                  >
-                    {messages(group.heading)}
-                  </h3>
-                  {/* The heading stays outside the group it names so NVDA does not read the name twice. */}
-                  <div role="group" aria-labelledby={`settings-nav-group-${index}`}>
-                    <SidebarMenu size={navRowSize}>
-                      {group.paths.map((to) => {
-                        const Icon = SETTINGS_SECTION_ICONS[to];
-                        const isActive = activePath === to || activePath.startsWith(`${to}/`);
-                        return (
-                          <SidebarMenuItem key={to}>
-                            <SidebarMenuButton
-                              data-settings-section={to}
-                              aria-current={isActive ? "page" : undefined}
-                              size={navRowSize}
-                              variant="navigation"
-                              isActive={isActive}
-                              onPointerEnter={() => preloadSection(to)}
-                              onFocus={() => preloadSection(to)}
-                              onClick={() => handleSectionClick(to)}
-                            >
-                              <Icon />
-                              <span
-                                className={cn("truncate", !compactSearchOpen && "max-md:sr-only")}
-                              >
-                                {messages(SETTINGS_SECTION_LABELS[to])}
-                              </span>
-                            </SidebarMenuButton>
-                          </SidebarMenuItem>
-                        );
-                      })}
-                    </SidebarMenu>
-                  </div>
-                </div>
+                  group={group}
+                  activePath={activePath}
+                  compact={isNarrow && !compactSearchOpen}
+                  rowSize={navRowSize}
+                  preloadSection={preloadSection}
+                  onNavigate={handleSectionClick}
+                />
               ))}
             </div>
           )}
         </SidebarGroup>
       </SidebarContent>
     </nav>
+  );
+}
+
+function SettingsNavGroup({
+  group,
+  activePath,
+  compact,
+  rowSize,
+  preloadSection,
+  onNavigate,
+}: {
+  group: (typeof SETTINGS_NAV_GROUPS)[number];
+  activePath: string;
+  compact: boolean;
+  rowSize: "default" | "compact";
+  preloadSection: (to: SettingsPath) => void;
+  onNavigate: (to: SettingsPath) => void;
+}) {
+  const messages = useMessages();
+  const headingId = useId();
+  const current = group.paths.find(
+    (path) => activePath === path || activePath.startsWith(`${path}/`),
+  );
+  const [expanded, setExpanded] = useState(group.defaultExpanded || current !== undefined);
+  const [lastSection, setLastSection] = useState(current);
+  if (lastSection !== current) {
+    setLastSection(current);
+    if (current !== undefined) setExpanded(true);
+  }
+  const foldable = group.defaultExpanded !== undefined && !compact;
+  const label = messages(group.heading);
+  return (
+    <div className="flex flex-col gap-1 max-md:border-t max-md:border-sidebar-border max-md:pt-2 max-md:first:border-t-0 max-md:first:pt-0">
+      <h3 id={headingId} className={cn(!foldable && "sr-only")}>
+        {foldable ? (
+          <button
+            type="button"
+            aria-expanded={expanded}
+            data-settings-section=""
+            className="flex min-h-7 w-full cursor-pointer items-center justify-between gap-2 rounded-md px-2 text-xs font-medium text-sidebar-muted-foreground outline-none hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring pointer-coarse:min-h-11"
+            onClick={() => setExpanded(!expanded)}
+          >
+            {label}
+            <ChevronRightIcon
+              aria-hidden
+              className={cn("size-3 shrink-0", expanded && "rotate-90")}
+            />
+          </button>
+        ) : (
+          label
+        )}
+      </h3>
+      {!foldable || expanded ? (
+        <div role="group" aria-labelledby={headingId}>
+          <SidebarMenu size={rowSize}>
+            {group.paths.map((to) => {
+              const Icon = SETTINGS_SECTION_ICONS[to];
+              const isActive = current === to;
+              return (
+                <SidebarMenuItem key={to}>
+                  <SidebarMenuButton
+                    data-settings-section={to}
+                    aria-current={isActive ? "page" : undefined}
+                    size={rowSize}
+                    variant="navigation"
+                    isActive={isActive}
+                    onPointerEnter={() => preloadSection(to)}
+                    onFocus={() => preloadSection(to)}
+                    onClick={() => onNavigate(to)}
+                  >
+                    <Icon />
+                    <span className={cn("truncate", compact && "sr-only")}>
+                      {messages(SETTINGS_SECTION_LABELS[to])}
+                    </span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              );
+            })}
+          </SidebarMenu>
+        </div>
+      ) : null}
+    </div>
   );
 }

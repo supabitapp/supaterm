@@ -104,7 +104,7 @@ export function WelcomePairing({
               </div>
               <CollapsiblePanel>
                 <p className="pt-3 text-sm text-muted-foreground">
-                  <T>On the other computer, open Settings → Sharing & access → Add device.</T>
+                  <T>On the other computer, open Settings → Connections → Add device.</T>
                 </p>
                 <p className="mt-3 text-sm font-medium">{gt`Terminal`}</p>
                 <InstallSupatermCommands command="supaterm pair --tailscale" className="mt-2" />

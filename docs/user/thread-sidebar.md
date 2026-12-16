@@ -47,6 +47,8 @@ If a turn fails because its workspace folder is missing, Supaterm pauses sending
 
 ### Group the thread list
 
+On web and desktop, **Settings → Appearance → Sidebar** brings together navigation visibility, thread and project grouping, project order, and row layout.
+
 Use **Thread list options → Grouping** to choose **Default** or **Project**. **Project** groups active and working threads into collapsible project folders, most recent activity first; Pinned, Snoozed, and Done stay shared. On web and desktop, drag a project's header to reorder projects. To move an idle thread, drop it on another project folder on the same machine and confirm **Move to project**. **Thread list options** also filters the list to one environment or project.
 
 ### Working threads
