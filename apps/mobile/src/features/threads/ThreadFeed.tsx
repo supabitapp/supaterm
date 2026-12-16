@@ -2391,6 +2391,7 @@ function renderFeedEntry(
         environmentId={props.environmentId}
         projectedItem={entry.activities[0]!.projectedItem}
         iconColor={iconSubtleColor}
+        continuesWorkLog={entry.continuesWorkLog}
       />
     );
   }
@@ -2401,6 +2402,7 @@ function renderFeedEntry(
         environmentId={props.environmentId}
         projectedItem={entry.activities[0]!.projectedItem}
         iconColor={iconSubtleColor}
+        continuesWorkLog={entry.continuesWorkLog}
       />
     );
   }
@@ -2411,6 +2413,7 @@ function renderFeedEntry(
         environmentId={props.environmentId}
         projectedItem={entry.activities[0]!.projectedItem}
         iconColor={iconSubtleColor}
+        continuesWorkLog={entry.continuesWorkLog}
       />
     );
   }

@@ -1,6 +1,5 @@
 import { useGT } from "gt-react";
 import { ChevronDownIcon, ChevronUpIcon } from "@supaterm/icons";
-import { WorkLogBlock } from "./WorkLog";
 import { use } from "react";
 import { V2LifecycleRow } from "./V2LifecycleRow";
 import { HandoffRequestCard } from "./HandoffRequestCard";
@@ -23,7 +22,7 @@ export function V2EventTimelineRow({ row }: { row: Extract<TimelineRow, { kind: 
     const disclosure = row.agentDisclosure;
     const Chevron = disclosure?.expanded ? ChevronUpIcon : ChevronDownIcon;
     return (
-      <WorkLogBlock continues={row.continuesWorkLog}>
+      <>
         {(row.subagents ?? [row.projectedItem]).map(({ item: child }) => (
           <V2LifecycleRow
             key={child.id}
@@ -44,7 +43,7 @@ export function V2EventTimelineRow({ row }: { row: Extract<TimelineRow, { kind: 
             <Chevron aria-hidden className="size-3.5 shrink-0" />
           </button>
         ) : null}
-      </WorkLogBlock>
+      </>
     );
   }
   if (item.type === "secret_request") {
@@ -74,7 +73,7 @@ export function V2EventTimelineRow({ row }: { row: Extract<TimelineRow, { kind: 
       />
     );
   }
-  const lifecycleRow = (
+  return (
     <V2LifecycleRow
       environmentId={ctx.activeThreadEnvironmentId}
       item={item}
@@ -85,10 +84,5 @@ export function V2EventTimelineRow({ row }: { row: Extract<TimelineRow, { kind: 
         retryRunId === null ? undefined : () => ctx.onRetryWorkspacePreparation?.(retryRunId)
       }
     />
-  );
-  return item.type === "run_interrupt_result" ? (
-    <WorkLogBlock continues={row.continuesWorkLog}>{lifecycleRow}</WorkLogBlock>
-  ) : (
-    lifecycleRow
   );
 }

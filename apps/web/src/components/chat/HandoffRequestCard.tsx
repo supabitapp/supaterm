@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { agentRequestDisplayIsLogRow } from "@supaterm/client-runtime/agent-request";
 import {
   HANDOFF_LINK_DEFAULT_ACCESS,
   handoffLinkCandidates,
@@ -44,7 +45,7 @@ export function HandoffRequestCard(props: {
 }) {
   const m = useMessages();
   const display = handoffRequestDisplay(props.item, props.visibility, m);
-  if (display.kind === "pending") {
+  if (!agentRequestDisplayIsLogRow(display)) {
     return <PendingHandoffRequest environmentId={props.environmentId} item={props.item} />;
   }
   const Icon =

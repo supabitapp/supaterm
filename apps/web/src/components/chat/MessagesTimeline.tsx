@@ -2034,20 +2034,17 @@ function getItemType(item: MessagesTimelineRow) {
 }
 
 const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: TimelineRow }) {
-  const isWorkLogEvent =
-    row.kind === "event" &&
-    (row.projectedItem.item.type === "subagent" ||
-      row.projectedItem.item.type === "run_interrupt_result");
-  const isWorkLogRow =
+  const usesWorkLogBlock =
     row.kind === "work" ||
     row.kind === "work-live" ||
     row.kind === "work-toggle" ||
-    row.kind === "thinking";
+    row.kind === "thinking" ||
+    row.kind === "event";
 
   return (
     <div
       className={cn(
-        isWorkLogRow || isWorkLogEvent || row.kind === "working" || row.kind === "worktree-setup"
+        usesWorkLogBlock || row.kind === "working" || row.kind === "worktree-setup"
           ? undefined
           : row.kind === "turn-fold"
             ? "pb-1.5"
@@ -2057,7 +2054,6 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
                     row.message.role === "assistant" &&
                     !row.showAssistantMeta) ||
                   row.kind === "context-compaction" ||
-                  row.kind === "event" ||
                   row.kind === "attempt-fold" ||
                   row.kind === "html-render" ||
                   row.kind === "sent-message" ||
@@ -2085,7 +2081,7 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
             isExpandedToolGroup
           />
         </WorkLogGroupContent>
-      ) : isWorkLogRow ? (
+      ) : usesWorkLogBlock ? (
         <WorkLogBlock continues={row.continuesWorkLog}>
           {row.kind === "work" ? (
             <WorkGroupSection
@@ -2098,6 +2094,7 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
           {row.kind === "work-live" ? <LiveWorkEntryTimelineRow row={row} /> : null}
           {row.kind === "work-toggle" ? <WorkGroupToggleTimelineRow row={row} /> : null}
           {row.kind === "thinking" ? <ThinkingTimelineRow row={row} /> : null}
+          {row.kind === "event" ? <V2EventTimelineRow row={row} /> : null}
         </WorkLogBlock>
       ) : null}
       {row.kind === "turn-fold" ? <TurnFoldTimelineRow key={row.id} row={row} /> : null}
@@ -2115,7 +2112,6 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
       {row.kind === "mcp-app" ? <McpAppTimelineRow row={row} /> : null}
       {row.kind === "working" ? <WorkingTimelineRow row={row} /> : null}
       {row.kind === "worktree-setup" ? <WorktreeSetupTimelineRow row={row} /> : null}
-      {row.kind === "event" ? <V2EventTimelineRow row={row} /> : null}
     </div>
   );
 });

@@ -1,4 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
+import { WorkLogStaticRow } from "./work-log-layout";
+import { agentRequestDisplayIsLogRow } from "@supaterm/client-runtime/agent-request";
 import {
   HANDOFF_LINK_DEFAULT_ACCESS,
   handoffLinkCandidates,
@@ -27,7 +29,7 @@ import { T, msg, useGT, useMessages } from "gt-react-native";
 import { useRef, useState } from "react";
 import { View, type ColorValue } from "react-native";
 
-import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
+import { type AppSymbolName } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import { ListChoiceRow } from "../../components/ui/ListChoiceRow";
@@ -50,23 +52,21 @@ export function HandoffRequestCard(props: {
   readonly environmentId: EnvironmentId;
   readonly projectedItem: OrchestrationV2ProjectedTurnItem;
   readonly iconColor: ColorValue;
+  readonly continuesWorkLog?: boolean | undefined;
 }) {
   const m = useMessages();
   const { item, visibility } = props.projectedItem;
   if (item.type !== "handoff_request") return null;
   const display = handoffRequestDisplay(item, visibility, m);
-  if (display.kind === "pending") {
+  if (!agentRequestDisplayIsLogRow(display)) {
     return <PendingHandoffRequest environmentId={props.environmentId} item={item} />;
   }
   const icon: AppSymbolName =
     display.kind === "pending-elsewhere" ? LOCK_SYMBOL : display.accepted ? "checkmark" : "minus";
   return (
-    <View className="mb-3 min-h-9 flex-row items-center gap-2 px-1">
-      <SymbolView name={icon} size={13} tintColor={props.iconColor} type="monochrome" />
-      <Text className="flex-1 font-sans text-sm text-foreground-muted" numberOfLines={2}>
-        {m(TITLE)} · {display.label}
-      </Text>
-    </View>
+    <WorkLogStaticRow symbol={icon} iconColor={props.iconColor} continues={props.continuesWorkLog}>
+      {m(TITLE)} · {display.label}
+    </WorkLogStaticRow>
   );
 }
 

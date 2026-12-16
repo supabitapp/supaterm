@@ -14,6 +14,7 @@ import {
   worktreeSetupSettledTurn,
 } from "@supaterm/client-runtime/worktree-setup";
 import { resolveUserMessagePresentation } from "@supaterm/client-runtime/user-message";
+import { agentRequestIsLogRow } from "@supaterm/client-runtime/agent-request";
 import {
   isLiveSubagentTurnItem,
   createSubagentWakeMatcher,
@@ -2918,7 +2919,8 @@ function timelineRowIsWorkLog(row: MessagesTimelineRow | undefined): boolean {
       row.kind === "thinking" ||
       (row.kind === "event" &&
         (row.projectedItem.item.type === "run_interrupt_result" ||
-          row.projectedItem.item.type === "subagent")))
+          row.projectedItem.item.type === "subagent" ||
+          agentRequestIsLogRow(row.projectedItem))))
   );
 }
 

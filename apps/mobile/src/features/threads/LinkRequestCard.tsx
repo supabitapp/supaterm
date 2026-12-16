@@ -1,4 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
+import { WorkLogStaticRow } from "./work-log-layout";
+import { agentRequestDisplayIsLogRow } from "@supaterm/client-runtime/agent-request";
 import {
   ANOTHER_ADDRESS,
   type LinkableMachine,
@@ -66,12 +68,13 @@ export function LinkRequestCard(props: {
   readonly environmentId: EnvironmentId;
   readonly projectedItem: OrchestrationV2ProjectedTurnItem;
   readonly iconColor: ColorValue;
+  readonly continuesWorkLog?: boolean | undefined;
 }) {
   const m = useMessages();
   const { item, visibility } = props.projectedItem;
   if (item.type !== "link_request") return null;
   const display = linkRequestDisplay(item, visibility, (access) => linkAccessLabel(access, m), m);
-  if (display.kind === "pending") {
+  if (!agentRequestDisplayIsLogRow(display)) {
     return <PendingLinkRequest environmentId={props.environmentId} item={item} />;
   }
   const icon: AppSymbolName =
@@ -83,12 +86,9 @@ export function LinkRequestCard(props: {
           ? "xmark"
           : "minus";
   return (
-    <View className="mb-3 min-h-9 flex-row items-center gap-2 px-1">
-      <SymbolView name={icon} size={13} tintColor={props.iconColor} type="monochrome" />
-      <Text className="flex-1 font-sans text-sm text-foreground-muted" numberOfLines={2}>
-        {display.label}
-      </Text>
-    </View>
+    <WorkLogStaticRow symbol={icon} iconColor={props.iconColor} continues={props.continuesWorkLog}>
+      {display.label}
+    </WorkLogStaticRow>
   );
 }
 

@@ -1,4 +1,5 @@
 import { formatDuration } from "@supaterm/shared/orchestrationTimingCopy";
+import { agentRequestIsLogRow } from "@supaterm/client-runtime/agent-request";
 import { resolveSupatermMcpToolPresentation } from "@supaterm/shared/supatermMcpToolPresentationCopy";
 import {
   dynamicToolTitle,
@@ -2720,7 +2721,7 @@ function isWorkLogFeedRow(row: ThreadFeedEntry | undefined): boolean {
         !isContextHandoffActivityGroup(row) &&
         row.activities.every(
           (activity) =>
-            !activity.prominent &&
+            (!activity.prominent || agentRequestIsLogRow(activity.projectedItem)) &&
             activity.projectedItem.item.type !== "notification" &&
             activity.projectedItem.item.type !== "subagent",
         )))
