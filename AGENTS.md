@@ -136,6 +136,7 @@ Architecture and its constraints: `docs/internals/overview.md`. Glossary: `docs/
 - `apps/web` - React/Vite UI. `apps/desktop` wraps it, `apps/mobile` is React Native, `apps/marketing` is the site, and `apps/docs` builds the user docs with Blume. `apps/docs` sits outside the pnpm workspace with its own lockfile; install it with `pnpm install --ignore-workspace` there.
 - `packages/contracts` - Effect/Schema contracts plus small derived helpers. No heavy runtime logic.
 - `packages/shared` - shared runtime utils, subpath exports, no barrel.
+- `packages/brand` - the bolt (Supaterm's logo) and the app icon as code: its pixels, motions, palettes, the Dock's launch frames, and the art `vp run icons:export` renders every icon from. See [assets/README.md](assets/README.md).
 - `packages/client-runtime` - client code shared by web and mobile.
 - `packages/icons` - Phosphor icons shared across clients. Import from `@supaterm/icons`; never add another icon library or hand-draw a glyph. See [Icons](docs/operations/development.md#icons) to add one.
 
