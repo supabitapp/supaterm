@@ -1,12 +1,6 @@
 import { BOLT, BOLT_CELLS, hash, thinkingLevel } from "@supaterm/shared/boltFace";
 
 export type BoltComputerState = "idle" | "thinking" | "working" | "error";
-export const BOLT_COMPUTER_STATES: readonly BoltComputerState[] = [
-  "idle",
-  "thinking",
-  "working",
-  "error",
-];
 
 const FACE_COLS = 28;
 const FACE_ROWS = 25;
