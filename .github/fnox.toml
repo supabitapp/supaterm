@@ -9,6 +9,13 @@ APPLE_API_KEY = { provider = "op", value = "dxvzgzlnmd4fen4c7ltqdre76m/APPLE_API
 APPLE_API_KEY_ID = { provider = "op", value = "dxvzgzlnmd4fen4c7ltqdre76m/APPLE_API_KEY_ID" }
 APPLE_API_ISSUER = { provider = "op", value = "dxvzgzlnmd4fen4c7ltqdre76m/APPLE_API_ISSUER" }
 
+[profiles.apple-48P5P2982K.secrets]
+CSC_LINK = { provider = "op", value = "supaterm-macos-signing-48P5P2982K/CSC_LINK" }
+CSC_KEY_PASSWORD = { provider = "op", value = "supaterm-macos-signing-48P5P2982K/CSC_KEY_PASSWORD" }
+APPLE_API_KEY = { provider = "op", value = "supaterm-macos-signing-48P5P2982K/APPLE_API_KEY" }
+APPLE_API_KEY_ID = { provider = "op", value = "supaterm-macos-signing-48P5P2982K/APPLE_API_KEY_ID" }
+APPLE_API_ISSUER = { provider = "op", value = "supaterm-macos-signing-48P5P2982K/APPLE_API_ISSUER" }
+
 [profiles.release-app.secrets]
 RELEASE_APP_ID = { provider = "op", value = "pd4gows6bleou7dovea5ngtyym/RELEASE_APP_ID" }
 RELEASE_APP_PRIVATE_KEY = { provider = "op", value = "pd4gows6bleou7dovea5ngtyym/RELEASE_APP_PRIVATE_KEY" }
@@ -17,6 +24,11 @@ RELEASE_APP_PRIVATE_KEY = { provider = "op", value = "pd4gows6bleou7dovea5ngtyym
 APPLE_API_KEY = { provider = "op", value = "dxvzgzlnmd4fen4c7ltqdre76m/APPLE_API_KEY" }
 APPLE_API_KEY_ID = { provider = "op", value = "dxvzgzlnmd4fen4c7ltqdre76m/APPLE_API_KEY_ID" }
 APPLE_API_ISSUER = { provider = "op", value = "dxvzgzlnmd4fen4c7ltqdre76m/APPLE_API_ISSUER" }
+
+[profiles.app-store-48P5P2982K.secrets]
+APPLE_API_KEY = { provider = "op", value = "supaterm-ios-app-store-48P5P2982K/APPLE_API_KEY" }
+APPLE_API_KEY_ID = { provider = "op", value = "supaterm-ios-app-store-48P5P2982K/APPLE_API_KEY_ID" }
+APPLE_API_ISSUER = { provider = "op", value = "supaterm-ios-app-store-48P5P2982K/APPLE_API_ISSUER" }
 
 [profiles.cloudflare.secrets]
 CLOUDFLARE_API_TOKEN = { provider = "op", value = "7p7xugt7rb7bwia3gucpeqb7di/CLOUDFLARE_API_TOKEN" }

@@ -14,6 +14,12 @@ outputs:
   fingerprint:
     description: Fingerprint embedded in the signed binary
     value: ${{ steps.build.outputs.fingerprint }}
+  ios-team-id:
+    description: Team ID verified against the IPA
+    value: ${{ steps.build.outputs.ios-team-id }}
+  ios-signing-report:
+    description: Path to the verified signing metadata for the IPA
+    value: ${{ steps.build.outputs.ios-signing-report }}
 runs:
   using: composite
   steps:
@@ -43,6 +49,7 @@ runs:
       env:
         MOBILE_PLATFORM: ${{ inputs.platform }}
         MOBILE_PROFILE: ${{ inputs.profile }}
+        IOS_BUNDLE_ID: ${{ inputs.profile == 'preview:dev' && 'com.supaterm.mobile.preview' || 'com.supaterm.mobile' }}
       run: |
         extension=ipa
         if [ "$MOBILE_PLATFORM" = android ]; then
@@ -51,9 +58,18 @@ runs:
             extension=apk
           fi
         fi
+        if [ "$MOBILE_PLATFORM" = ios ]; then
+          node -e 'require("../../.github/scripts/apple-team.cjs").resolveAppleTeamId(process.env.IOS_SIGNING_TEAM_ID)'
+        fi
         binary="$RUNNER_TEMP/supaterm-$MOBILE_PLATFORM.$extension"
         eas build --local --platform "$MOBILE_PLATFORM" --profile "$MOBILE_PROFILE" \
           --non-interactive --freeze-credentials --output "$binary"
         fingerprint=$(node ../../.github/scripts/mobile-build-fingerprint.cjs "$binary" "$MOBILE_PLATFORM")
+        if [ "$MOBILE_PLATFORM" = ios ]; then
+          report="$RUNNER_TEMP/ios-signing.json"
+          node ../../.github/scripts/verify-ios-signing.cjs "$binary" "$IOS_BUNDLE_ID" "$report"
+          echo "ios-team-id=$(jq -er '.iosTeamId' "$report")" >> "$GITHUB_OUTPUT"
+          echo "ios-signing-report=$report" >> "$GITHUB_OUTPUT"
+        fi
         echo "binary=$binary" >> "$GITHUB_OUTPUT"
         echo "fingerprint=$fingerprint" >> "$GITHUB_OUTPUT"

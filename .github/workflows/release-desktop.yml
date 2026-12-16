@@ -15,6 +15,8 @@ on:
         required: false
       MACOS_PROVISIONING_PROFILE:
         required: false
+      MACOS_PREVIEW_PROVISIONING_PROFILE:
+        required: false
       AZURE_TENANT_ID:
         required: false
       AZURE_CLIENT_ID:
@@ -92,10 +94,14 @@ on:
       release_channel:
         required: true
         type: string
+      macos_team_id:
+        required: false
+        type: string
 
 # electron-builder leaves the default arch (x64) out of the unpacked app's
 # directory name.
 env:
+  MACOS_SIGNING_TEAM_ID: ${{ inputs.macos_team_id }}
   UNPACKED_DIR: ${{ inputs.platform }}-${{ inputs.arch != 'x64' && format('{0}-', inputs.arch) || '' }}unpacked
 
 permissions:
@@ -325,6 +331,18 @@ jobs:
           chmod +x "$dir/jsign"
           echo "SUPATERM_JSIGN=$dir/jsign" >> "$GITHUB_ENV"
 
+      - &restore_apple_ci
+        name: Use the workflow revision's Apple release tools
+        if: inputs.platform == 'mac'
+        shell: bash
+        run: |
+          if [[ "$(git rev-parse HEAD)" != "$GITHUB_SHA" ]]; then
+            git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+            git restore --source FETCH_HEAD -- .github/fnox.toml .github/actions/load-release-secrets \
+              .github/scripts/apple-team.cjs .github/scripts/load-release-secrets.mjs \
+              .github/scripts/verify-macos-signing.sh
+          fi
+
       - &load_apple_credentials
         name: Load Apple signing credentials
         if: inputs.platform == 'mac'
@@ -343,7 +361,7 @@ jobs:
           set -euo pipefail
           if [[ -n "${APPLE_API_KEY:-}" ]]; then
             key_path="$RUNNER_TEMP/AuthKey_${APPLE_API_KEY_ID}.p8"
-            printf '%s' "$APPLE_API_KEY" > "$key_path"
+            (umask 077 && printf '%s' "$APPLE_API_KEY" > "$key_path")
             echo "APPLE_API_KEY=$key_path" >> "$GITHUB_ENV"
           fi
 
@@ -436,11 +454,23 @@ jobs:
         shell: bash
         env:
           MACOS_PROVISIONING_PROFILE: ${{ secrets.MACOS_PROVISIONING_PROFILE }}
+          MACOS_PREVIEW_PROVISIONING_PROFILE: ${{ secrets.MACOS_PREVIEW_PROVISIONING_PROFILE }}
+          MACOS_PR_PREVIEW: ${{ inputs.untrusted_bundle }}
+          RELEASE_MACOS_TEAM: ${{ vars.MACOS_SIGNING_TEAM_ID || '9ZLSJ2GN2B' }}
         run: |
+          team=$(node -p 'require("./.github/scripts/apple-team.cjs").resolveAppleTeamId(process.env.MACOS_SIGNING_TEAM_ID)')
+          if [[ "$MACOS_PR_PREVIEW" == true && ( -n "$MACOS_PREVIEW_PROVISIONING_PROFILE" || "$team" != "$RELEASE_MACOS_TEAM" ) ]]; then
+            MACOS_PROVISIONING_PROFILE="$MACOS_PREVIEW_PROVISIONING_PROFILE"
+          fi
           if [[ -n "$MACOS_PROVISIONING_PROFILE" ]]; then
             profile_path="$RUNNER_TEMP/supaterm.provisionprofile"
             printf '%s' "$MACOS_PROVISIONING_PROFILE" | base64 --decode > "$profile_path"
             chmod 600 "$profile_path"
+            profile_team=$(security cms -D -i "$profile_path" | plutil -extract TeamIdentifier.0 raw -o - -- -)
+            if [[ "$profile_team" != "$team" ]]; then
+              echo "::error::The macOS provisioning profile does not belong to $team."
+              exit 1
+            fi
             echo "SUPATERM_MACOS_PROVISIONING_PROFILE=$profile_path" >> "$GITHUB_ENV"
           fi
 
@@ -482,12 +512,7 @@ jobs:
           }
 
           if [[ "${INPUTS_PLATFORM}" == "mac" ]]; then
-            if has_all "$CSC_LINK" "$CSC_KEY_PASSWORD" "$APPLE_API_KEY" "$APPLE_API_KEY_ID" "$APPLE_API_ISSUER"; then
-              echo "macOS signing enabled."
-              args+=(--signed)
-            else
-              echo "macOS signing disabled (missing one or more Apple signing secrets)."
-            fi
+            args+=(--signed)
           elif [[ "${INPUTS_PLATFORM}" == "win" ]]; then
             args+=(--wsl-runtime "$GITHUB_WORKSPACE"/wsl-runtime/supaterm-*-linux-"${INPUTS_ARCH}".tar.gz)
             if has_all \
@@ -508,6 +533,14 @@ jobs:
           fi
 
           vp run dist:desktop:artifact "${args[@]}"
+
+      - name: Verify macOS desktop signatures
+        if: inputs.platform == 'mac'
+        shell: bash
+        run: |
+          for archive in release/*.dmg release/*.zip; do
+            bash .github/scripts/verify-macos-signing.sh "$archive"
+          done
 
       # A build can package fine and still not open (a missing module in the
       # backend or the bundle). This launches the app from the shipped
@@ -689,6 +722,7 @@ jobs:
           if [[ "${INPUTS_VERSION}" =~ -nightly\.[0-9]{8}\.[0-9]+$ ]]; then brand=nightly; fi
           node scripts/apply-web-brand-assets.ts "$brand" apps/server/dist/client
 
+      - *restore_apple_ci
       - *load_apple_credentials
       - *write_app_store_connect_key
 
@@ -748,10 +782,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if [[ -z "$CSC_LINK" || -z "$CSC_KEY_PASSWORD" ]]; then
-            echo "macOS CLI and installer signing disabled (missing CSC_LINK); they are signed ad hoc."
-            exit 0
-          fi
+          team=$(node -p 'require("./.github/scripts/apple-team.cjs").resolveAppleTeamId(process.env.MACOS_SIGNING_TEAM_ID)')
           keychain="$RUNNER_TEMP/supaterm-cli-signing.keychain-db"
           keychain_password="$(openssl rand -hex 16)"
           cert_path="$RUNNER_TEMP/supaterm-cli-signing.p12"
@@ -766,9 +797,9 @@ jobs:
             existing_keychains+=("$existing_keychain")
           done < <(security list-keychains -d user | sed -E 's/^[[:space:]]*"//; s/"[[:space:]]*$//')
           security list-keychains -d user -s "$keychain" "${existing_keychains[@]}"
-          identity="$(security find-identity -v -p codesigning "$keychain" | sed -n 's/.*"\(Developer ID Application: [^"]*\)".*/\1/p' | head -n 1)"
-          if [[ -z "$identity" ]]; then
-            echo "No Developer ID Application identity found in CSC_LINK." >&2
+          identity="$(security find-identity -v -p codesigning "$keychain" | sed -nE "s/.*\"(Developer ID Application: [^\"]* [(]${team}[)])\".*/\1/p")"
+          if [[ -z "$identity" || "$identity" == *$'\n'* ]]; then
+            echo "Expected one Developer ID Application identity for $team in CSC_LINK." >&2
             exit 1
           fi
           echo "::add-mask::$keychain_password"
@@ -826,6 +857,11 @@ jobs:
             --output-dir release-cli \
             ${extra_args[@]+"${extra_args[@]}"}
 
+      - name: Verify macOS CLI signatures
+        if: inputs.cli_archive && inputs.platform == 'mac'
+        shell: bash
+        run: bash .github/scripts/verify-macos-signing.sh release-cli/supaterm-*-darwin-*.tar.gz
+
       - name: Smoke-test CLI archive
         if: inputs.cli_archive && inputs.verify_runner == ''
         shell: bash
@@ -847,7 +883,9 @@ jobs:
       - name: Build macOS installer
         if: inputs.mac_installer
         shell: bash
-        run: node scripts/build-mac-installer.ts --version "${INPUTS_VERSION}" --output-dir release-installer
+        run: |
+          node scripts/build-mac-installer.ts --version "${INPUTS_VERSION}" --output-dir release-installer
+          bash .github/scripts/verify-macos-signing.sh release-installer/supaterm-installer.dmg
 
       # The CLI was submitted without waiting so Apple reviews it while the
       # installer builds. Notarization does not change the archive bytes, but
@@ -871,7 +909,7 @@ jobs:
           compression-level: 0
 
       - name: Upload macOS installer
-        if: inputs.mac_installer && inputs.release_channel == 'stable'
+        if: inputs.mac_installer && inputs.release_channel != 'nightly'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: desktop-${{ inputs.platform }}-${{ inputs.arch }}-installer

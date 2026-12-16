@@ -23,9 +23,11 @@ concurrency:
 
 jobs:
   release:
-    if: github.repository == 'supabitapp/supaterm'
+    if: github.repository == 'supabitapp/supaterm' && (vars.IOS_RELEASE_MODE == '' || vars.IOS_RELEASE_MODE == 'manual')
     runs-on: depot-ubuntu-24.04
     environment: release
+    env:
+      IOS_SIGNING_TEAM_ID: ${{ vars.IOS_SIGNING_TEAM_ID }}
     timeout-minutes: 15
     steps:
       - name: Require the main branch

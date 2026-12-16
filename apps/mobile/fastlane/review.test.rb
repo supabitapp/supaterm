@@ -51,6 +51,7 @@ end
 
 class StoreApp < OpenStruct
   def get_app_store_versions(**options) = versions
+  def get_edit_app_store_version(**options) = nil
   def get_ready_review_submission(**options) = ready_submission
   def get_in_progress_review_submission(**options) = active_submission
   def get_pending_release_app_store_version(**options) = pending_release
@@ -90,7 +91,7 @@ ENV.update({"MOBILE_VERSION" => "26.0.10", "MOBILE_BUILD_NUMBER" => "10", "MOBIL
   "GOOGLE_PLAY_JSON_KEY_PATH" => "/tmp/test-key.json",
   "MOBILE_REVIEW_INVITE_URL" => "https://review.example.test/review#invite=test", "MOBILE_REVIEW_QR_PATH" => "/tmp/review-qr.png"})
 $store_build = OpenStruct.new(id: "exact-build", processing_state: "VALID", expired: false)
-$store_app = StoreApp.new(id: "app", versions: [])
+$store_app = StoreApp.new(id: "6823077549", versions: [])
 runner = LaneTest.new
 runner.run(:ios)
 check(runner.uploads.first[:build_number] == "10" && runner.uploads.first[:submit_for_review], "Exact iOS build was not submitted")

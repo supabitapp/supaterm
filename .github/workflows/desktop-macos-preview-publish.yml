@@ -1,4 +1,5 @@
 name: Desktop macOS Preview Publish
+run-name: ${{ github.event_name == 'workflow_run' && vars.MACOS_PREVIEW_HOLD != '' && 'macOS preview skipped because MACOS_PREVIEW_HOLD is set' || '' }}
 
 # Trusted half of the macOS preview. Runs from main with secrets and a write
 # token, so it must never execute PR code: the PR's JS bundle is only data that
@@ -23,6 +24,7 @@ jobs:
   resolve:
     name: Verify preview eligibility
     if: >-
+      vars.MACOS_PREVIEW_HOLD == '' &&
       github.event_name == 'workflow_run' &&
       github.event.workflow_run.event == 'pull_request' &&
       github.event.workflow_run.conclusion == 'success'
@@ -119,7 +121,7 @@ jobs:
   build:
     name: Package and sign macOS arm64 preview
     needs: resolve
-    if: needs.resolve.outputs.eligible == 'true'
+    if: vars.MACOS_PREVIEW_HOLD == '' && needs.resolve.outputs.eligible == 'true'
     concurrency:
       group: desktop-macos-preview-${{ needs.resolve.outputs.pr_number }}-build
       cancel-in-progress: true
@@ -138,6 +140,7 @@ jobs:
       label: macOS arm64 preview
       runner: xcode-27
       platform: mac
+      macos_team_id: ${{ vars.MACOS_PREVIEW_SIGNING_TEAM_ID }}
       target: dmg
       arch: arm64
       rust_target: aarch64-apple-darwin
@@ -152,7 +155,7 @@ jobs:
   publish:
     name: Publish anonymous download
     needs: [resolve, build]
-    if: needs.resolve.outputs.eligible == 'true' && needs.build.result == 'success'
+    if: vars.MACOS_PREVIEW_HOLD == '' && needs.resolve.outputs.eligible == 'true' && needs.build.result == 'success'
     runs-on: depot-ubuntu-24.04-8
     timeout-minutes: 10
     # Its own group, so a publish never cancels a newer commit's signing job

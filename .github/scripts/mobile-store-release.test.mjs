@@ -11,6 +11,7 @@ const ios = {
   schema: 1,
   sha,
   platform: "ios",
+  iosTeamId: "9ZLSJ2GN2B",
   version: "26.0.10",
   buildNumber: "10",
   identifier: "com.supaterm.mobile",

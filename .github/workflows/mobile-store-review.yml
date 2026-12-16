@@ -36,6 +36,14 @@ on:
         description: Mobile Production run containing the signed builds
         required: true
         type: string
+      ios_build_number:
+        description: Exact iOS build number (required for manual release)
+        type: string
+        required: false
+      manual_release:
+        description: Keep the approved iOS version pending developer release
+        type: boolean
+        default: false
       screenshots_run_id:
         description: Optional Mobile Store Review run containing captured screenshots
         required: false
@@ -50,8 +58,16 @@ permissions:
   contents: read
   actions: read
 
+env:
+  IOS_SIGNING_TEAM_ID: ${{ vars.IOS_SIGNING_TEAM_ID }}
+  IOS_MANUAL_RELEASE: ${{ inputs.manual_release || vars.IOS_RELEASE_MODE == 'manual' }}
+
 jobs:
   prepare:
+    if: >-
+      github.repository == 'supabitapp/supaterm' && github.ref == 'refs/heads/main' &&
+      (inputs.platform == 'android' || vars.IOS_RELEASE_MODE == '' ||
+      (inputs.build_run_id != format('{0}', github.run_id) && vars.IOS_RELEASE_MODE == 'manual'))
     runs-on: depot-ubuntu-24.04
     timeout-minutes: 10
     outputs:
@@ -72,8 +88,14 @@ jobs:
           MOBILE_PLATFORM: ${{ inputs.platform }}
           VERSION: ${{ inputs.version }}
           BUILD_RUN_ID: ${{ inputs.build_run_id }}
+          IOS_BUILD_NUMBER: ${{ inputs.ios_build_number }}
         with:
           script: |
+            if (process.env.MOBILE_PLATFORM === 'ios' &&
+                (process.env.IOS_MANUAL_RELEASE === 'true' || process.env.IOS_BUILD_NUMBER) &&
+                !/^\d+(\.\d+){0,2}$/.test(process.env.IOS_BUILD_NUMBER)) {
+              throw new Error('Enter the exact iOS build number from Mobile Production.');
+            }
             const { resolveStoreSource } = require('./.github/scripts/mobile-store-source.cjs');
             const { sha } = await resolveStoreSource({ github, context, platform: process.env.MOBILE_PLATFORM, version: process.env.VERSION });
             core.setOutput('sha', sha);
@@ -100,6 +122,7 @@ jobs:
           MOBILE_SOURCE_SHA: ${{ steps.artifacts.outputs.sha }}
           MOBILE_VERSION: ${{ inputs.version }}
           MOBILE_BINARY_ARTIFACTS: ${{ steps.artifacts.outputs.names }}
+          IOS_BUILD_NUMBER: ${{ inputs.ios_build_number }}
         run: node .github/scripts/mobile-store-release.mjs matrix "$RUNNER_TEMP/store-builds"
 
   capture:
