@@ -2,8 +2,8 @@ import type {
   EnvironmentId,
   MessageId,
   OrchestrationV2ThreadProjection,
+  ProjectId,
   ScopedThreadRef,
-  ThreadId,
 } from "@supaterm/contracts";
 import { rewindFileRestore } from "@supaterm/client-runtime/state/thread-repositories";
 import { useAtomValue } from "@effect/atom-react";
@@ -76,30 +76,22 @@ export function openPullRequestThreadDialog(threadKey: string, reference?: strin
 export function PullRequestThreadDialogHost(props: {
   readonly threadKey: string | null;
   readonly environmentId: EnvironmentId;
-  readonly threadId: ThreadId;
+  readonly projectId: ProjectId | null;
   readonly cwd: string | null;
-  readonly onPrepared: (input: {
-    branch: string;
-    worktreePath: string | null;
-    pullRequestUrl: string;
-  }) => Promise<void> | void;
 }) {
   const state = useThreadOverlay(pullRequestThreadDialogAtom, props.threadKey);
   if (state === null) return null;
-  // A checkout can finish after its dialog was replaced or its route left; ignore it then.
-  const isCurrent = () => appAtomRegistry.get(pullRequestThreadDialogAtom)?.value === state;
   return (
     <PullRequestThreadDialog
       key={state.key}
       open
       environmentId={props.environmentId}
-      threadId={props.threadId}
+      projectId={props.projectId}
       cwd={props.cwd}
       initialReference={state.initialReference}
       onOpenChange={(open) => {
-        if (!open && isCurrent()) closeThreadOverlay(pullRequestThreadDialogAtom);
+        if (!open) closeThreadOverlay(pullRequestThreadDialogAtom);
       }}
-      onPrepared={(input) => (isCurrent() ? props.onPrepared(input) : undefined)}
     />
   );
 }

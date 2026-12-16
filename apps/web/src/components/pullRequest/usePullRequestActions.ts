@@ -415,7 +415,7 @@ export function prepareDraftCheckout(
 export type PullRequestHandoffDetail = Pick<
   PullRequestDetail,
   "projectId" | "workspaceRoot" | "url"
->;
+> & { readonly sourceControlKind?: string | undefined };
 
 export function usePullRequestHandoffs({
   environmentId,
@@ -435,7 +435,7 @@ export function usePullRequestHandoffs({
   // Prompt links hand over a URL alone, so the URL is what names the host.
   const terminology = (
     (detail && sourceControlClients.findByChangeRequestUrl(detail.url)) ||
-    sourceControlClients.get(undefined)
+    sourceControlClients.get(detail?.sourceControlKind)
   ).changeRequest;
 
   /**

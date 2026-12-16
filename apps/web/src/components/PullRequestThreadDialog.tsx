@@ -1,12 +1,8 @@
 import {
   AuthOrchestrationOperateScope,
   type EnvironmentId,
-  type ThreadId,
+  type ProjectId,
 } from "@supaterm/contracts";
-import {
-  isAtomCommandInterrupted,
-  squashAtomCommandFailure,
-} from "@supaterm/client-runtime/state/runtime";
 import { useDebouncedValue } from "@tanstack/react-pacer";
 import { useRef, useState } from "react";
 
@@ -20,9 +16,8 @@ import { textDirection } from "~/textDirection";
 import { parsePullRequestReference } from "@supaterm/client-runtime/pull-request-link-input";
 import { getSourceControlPresentation } from "~/sourceControlPresentation";
 import { useEnvironmentQuery } from "~/state/query";
-import { readEnvironmentScope, useEnvironmentScope } from "~/state/session";
+import { useEnvironmentScope } from "~/state/session";
 import { vcsEnvironment } from "~/state/vcs";
-import { offHeadPullRequestCheckoutToast } from "./pullRequest/pullRequestCheckoutToast";
 import { PullRequestRowBranches } from "./pullRequest/PullRequestListRow";
 import { Button } from "./ui/button";
 import {
@@ -36,23 +31,18 @@ import {
 } from "./ui/dialog";
 import { Input } from "./ui/input";
 import { Spinner } from "./ui/spinner";
-import { toastManager } from "./ui/toast";
 import { isImeComposing } from "~/lib/imeComposition";
-import { useGT, select, part, useMessages } from "gt-react";
+import { useGT, select, part } from "gt-react";
 import { changeRequestTermKind } from "./pullRequest/changeRequestTerm";
+import { usePullRequestHandoffs } from "./pullRequest/usePullRequestActions";
 
 interface PullRequestThreadDialogProps {
   open: boolean;
   environmentId: EnvironmentId;
-  threadId: ThreadId;
+  projectId: ProjectId | null;
   cwd: string | null;
   initialReference: string | null;
   onOpenChange: (open: boolean) => void;
-  onPrepared: (input: {
-    branch: string;
-    worktreePath: string | null;
-    pullRequestUrl: string;
-  }) => Promise<void> | void;
 }
 
 function pullRequestStatusTone(state: string | undefined): string {
@@ -71,21 +61,15 @@ function pullRequestStatusTone(state: string | undefined): string {
 export function PullRequestThreadDialog({
   open,
   environmentId,
-  threadId,
+  projectId,
   cwd,
   initialReference,
   onOpenChange,
-  onPrepared,
 }: PullRequestThreadDialogProps) {
-  const m = useMessages();
   const gt = useGT();
   const referenceInputRef = useRef<HTMLInputElement>(null);
   const [reference, setReference] = useState(initialReference ?? "");
   const [referenceDirty, setReferenceDirty] = useState(false);
-  const [preparingMode, setPreparingMode] = useState<"local" | "worktree" | null>(null);
-  const [checkoutError, setCheckoutError] = useState<{ target: string; message: string } | null>(
-    null,
-  );
   const [debouncedReference, referenceDebouncer] = useDebouncedValue(
     reference,
     { wait: 450 },
@@ -119,13 +103,24 @@ export function PullRequestThreadDialog({
     })?.pullRequest ?? null;
   const preparePullRequestThreadAction = usePreparePullRequestThreadAction({ environmentId, cwd });
   const canOperateThread = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
+  const { startHandoff } = usePullRequestHandoffs({
+    environmentId,
+    detail:
+      projectId === null || cwd === null || parsedReference === null
+        ? null
+        : {
+            projectId,
+            workspaceRoot: cwd,
+            url: parsedReference,
+            sourceControlKind: gitStatus?.sourceControlProvider?.kind,
+          },
+  });
 
   const liveResolvedPullRequest =
     parsedReference !== null && parsedReference === parsedDebouncedReference
       ? (pullRequestResolution.data?.pullRequest ?? null)
       : null;
   const resolvedPullRequest = liveResolvedPullRequest ?? cachedPullRequest;
-  const checkoutTarget = JSON.stringify([environmentId, cwd, threadId, parsedReference]);
   const isResolving =
     open &&
     parsedReference !== null &&
@@ -135,51 +130,19 @@ export function PullRequestThreadDialog({
       pullRequestResolution.isPending ||
       pullRequestResolution.isFetching);
   const statusTone = pullRequestStatusTone(resolvedPullRequest?.state);
+  const canCheckout = (mode: "local" | "worktree") =>
+    preparePullRequestThreadAction.isAllowed &&
+    (mode === "local" || canOperateThread) &&
+    projectId !== null &&
+    cwd !== null;
 
-  const handleConfirm = async (mode: "local" | "worktree") => {
-    if (!preparePullRequestThreadAction.isAllowed) return;
-    if (
-      mode === "worktree" &&
-      !readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)
-    ) {
-      return;
-    }
+  const handleConfirm = (mode: "local" | "worktree") => {
+    if (!canCheckout(mode)) return;
     if (!parsedReference) {
       setReferenceDirty(true);
       return;
     }
-    if (!parsedReference || !resolvedPullRequest || !cwd) {
-      return;
-    }
-    setCheckoutError(null);
-    setPreparingMode(mode);
-    const result = await preparePullRequestThreadAction.run({
-      reference: parsedReference,
-      mode,
-      ...(mode === "worktree" ? { threadId } : {}),
-    });
-    setPreparingMode(null);
-    if (result._tag === "Failure") {
-      if (!isAtomCommandInterrupted(result)) {
-        const error = squashAtomCommandFailure(result);
-        setCheckoutError({
-          target: checkoutTarget,
-          message:
-            error instanceof Error
-              ? error.message
-              : gt`Failed to prepare ${select({ term }, { mr: "merge request", cr: "change request", other: "pull request" })} thread.`,
-        });
-      }
-      return;
-    }
-    await onPrepared({
-      branch: result.value.branch,
-      worktreePath: result.value.worktreePath,
-      pullRequestUrl: result.value.pullRequest.url,
-    });
-    if (!result.value.isOnPullRequestHead) {
-      toastManager.add(offHeadPullRequestCheckoutToast(terminology, m));
-    }
+    void startHandoff(`checkout-${mode}`, null, mode);
     onOpenChange(false);
   };
 
@@ -192,18 +155,10 @@ export function PullRequestThreadDialog({
         : null;
   const errorMessage =
     validationMessage ??
-    (checkoutError?.target === checkoutTarget ? checkoutError.message : null) ??
     (!isResolving && resolvedPullRequest === null ? pullRequestResolution.error : null);
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(nextOpen) => {
-        if (!preparePullRequestThreadAction.isPending) {
-          onOpenChange(nextOpen);
-        }
-      }}
-    >
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogPopup
         className="max-w-xl"
         initialFocus={() => {
@@ -263,9 +218,7 @@ export function PullRequestThreadDialog({
                   return;
                 }
                 event.preventDefault();
-                if (!isResolving && !preparePullRequestThreadAction.isPending) {
-                  void handleConfirm("worktree");
-                }
+                handleConfirm("worktree");
               }}
             />
           </label>
@@ -320,13 +273,7 @@ export function PullRequestThreadDialog({
           {errorMessage ? <p className="text-destructive text-xs">{errorMessage}</p> : null}
         </DialogPanel>
         <DialogFooter>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => onOpenChange(false)}
-            disabled={preparePullRequestThreadAction.isPending}
-          >
+          <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)}>
             {gt`Cancel`}
           </Button>
           <Button
@@ -334,34 +281,17 @@ export function PullRequestThreadDialog({
             size="sm"
             variant="outline"
             onClick={() => handleConfirm("local")}
-            disabled={
-              !preparePullRequestThreadAction.isAllowed ||
-              !cwd ||
-              !resolvedPullRequest ||
-              isResolving ||
-              preparePullRequestThreadAction.isPending
-            }
+            disabled={!canCheckout("local")}
           >
-            {preparingMode === "local"
-              ? gt`Preparing local...`
-              : gt({ context: "checkout in the main repo" })`Local`}
+            {gt({ context: "checkout in the main repo" })`Local`}
           </Button>
           <Button
             type="button"
             size="sm"
             onClick={() => handleConfirm("worktree")}
-            disabled={
-              !preparePullRequestThreadAction.isAllowed ||
-              !canOperateThread ||
-              !cwd ||
-              !resolvedPullRequest ||
-              isResolving ||
-              preparePullRequestThreadAction.isPending
-            }
+            disabled={!canCheckout("worktree")}
           >
-            {preparingMode === "worktree"
-              ? gt`Preparing worktree...`
-              : gt({ context: "checkout in a new git worktree" })`Worktree`}
+            {gt({ context: "checkout in a new git worktree" })`Worktree`}
           </Button>
         </DialogFooter>
       </DialogPopup>

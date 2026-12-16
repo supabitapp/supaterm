@@ -7149,19 +7149,6 @@
   "7785c646ab28ec28": "Impossible de vérifier les mises à jour des fournisseurs",
   "764dfb165791b02e": "Mise à jour…",
   "d3ce1a00115898a6": "Tout mettre à jour",
-  "57615e0335936983": [
-    "Impossible de préparer le fil de la ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "demande de modification",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    "."
-  ],
   "f0402872f0348cc9": [
     "Collez une URL de ",
     ["singular"],
@@ -7236,9 +7223,7 @@
     ],
     "..."
   ],
-  "599453e38fabc528": "Préparation en local...",
   "409d4e3b30b7277b": "Local",
-  "114edde9e2c5b90c": "Préparation du worktree...",
   "c9f1f42e42062d68": "Worktree",
   "95edd468c7119d8f": "Impossible de rouvrir la vue",
   "158a785cabe10dda": "Panneau de l’espace de travail",
@@ -11529,7 +11514,6 @@
   "ba23dd67ab86b83e": ["Action « ", ["name"], " » supprimée"],
   "a2a2f8a1295648e2": "Inconnue",
   "5fb57d41f6b19fc6": "Impossible de supprimer l’action",
-  "05b14f6bb2f60a86": "Aucun projet actif n’est disponible pour cette pull request.",
   "cdb30c93e57d9abc": "Le brouillon a changé pendant la préparation de ce message. Relisez-le et enregistrez-le à nouveau.",
   "dd96264098d16c6e": "Impossible d’enregistrer le message en file d’attente modifié.",
   "f26f56b87cc55f5d": "Le message n’est plus en file d’attente",
