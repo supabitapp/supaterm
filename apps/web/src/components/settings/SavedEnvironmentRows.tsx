@@ -8,7 +8,6 @@ import {
   PencilIcon,
   PinIcon,
   PinOffIcon,
-  RouteIcon,
 } from "@supaterm/icons";
 import { useAtomValue } from "@effect/atom-react";
 import { useState } from "react";
@@ -332,10 +331,12 @@ export function SavedBackendListRow({
             />
           ) : null}
           {routesOpen && (
-            <EnvironmentRoutesList
-              environment={environment}
-              onAddRoute={() => onAddRoute(environment)}
-            />
+            <div id={`remote-routes-${environmentId}`}>
+              <EnvironmentRoutesList
+                environment={environment}
+                onAddRoute={() => onAddRoute(environment)}
+              />
+            </div>
           )}
           {permissionsOpen && (
             <div
@@ -378,6 +379,16 @@ export function SavedBackendListRow({
             appearance="icon"
           />
         ) : null}
+        <Button
+          size="compact"
+          variant="ghost-muted"
+          aria-expanded={routesOpen}
+          aria-controls={`remote-routes-${environmentId}`}
+          onClick={() => setRoutesOpen((open) => !open)}
+        >
+          {gt`Routes`}
+          <ChevronRightIcon aria-hidden className={cn("size-3", routesOpen && "rotate-90")} />
+        </Button>
         <Button
           size="compact"
           variant="ghost-muted"
@@ -466,10 +477,6 @@ export function SavedBackendListRow({
                 environmentId={environmentId}
                 serverConfig={environment.serverConfig}
               />
-              <MenuItem onClick={() => setRoutesOpen((open) => !open)}>
-                <RouteIcon />
-                {routesOpen ? gt`Hide routes` : gt`Routes`}
-              </MenuItem>
               {mcpUrl ? (
                 <MenuItem onClick={() => copyMcpUrl(mcpUrl, { url: mcpUrl })}>
                   <T>Copy MCP URL</T>
