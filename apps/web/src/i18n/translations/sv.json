@@ -2606,7 +2606,7 @@
   "99764ff16fb386f2": ["Den här enheten har inte behörighet att komma åt ", ["host"]],
   "85b6d1480b0ddc60": ["Supaterm på ", ["host"], " godtog inte den här enheten"],
   "25e08b65af7e6c86": ["Supaterm på ", ["host"], " svarade inte"],
-  "540268e9734fff7b": ["Kontrollera Inställningar > Delning och åtkomst på ", ["host"], "."],
+  "93c8e9ee0bf43bad": ["Kontrollera Inställningar > Miljöer på ", ["host"], "."],
   "9db468d696b03417": "Anslut den här enheten till internet. Supaterm återansluter av sig själv.",
   "8b2be93e420d98bf": ["Uppdatera Supaterm på ", ["host"], "."],
   "99002d80c4fb8573": ["Se till att ", ["host"], " är vaken, online och kör Supaterm."],
@@ -8887,8 +8887,8 @@
     ". Godkänn bara en inloggning du precis har startat där."
   ],
   "e9f4b93c4ec30453": "Inloggningskod",
-  "3b67c1782e0cb067": [
-    "Skapa en i Inställningar → Delning och åtkomst, eller kör",
+  "73c9a98da7389210": [
+    "Skapa en i Inställningar → Miljöer, eller kör",
     " ",
     {
       "t": "code",
@@ -9678,13 +9678,13 @@
     },
     " kan inte skapa parkopplingskoder."
   ],
-  "328711cef53afae8": [
+  "1ac798260779ee40": [
     "Skapa en länk på ",
     {
       "i": 1,
       "v": "v"
     },
-    ": Inställningar → Delning och åtkomst → Auktoriserade klienter → Skapa länk och klistra sedan in dess kod här."
+    ": Inställningar → Miljöer → Lägg till enhet och klistra sedan in dess kod här."
   ],
   "b45e9badadee2740": [
     "Den här miljön är redan länkad till ",
@@ -12810,7 +12810,7 @@
   "354737c4fb2ad54c": "Dator",
   "a840fd2c23913882": "Parkoppla",
   "98045d469f0a9baa": "Var får jag en inbjudan?",
-  "3ba2e728cc415e4f": "Öppna Inställningar → Delning och åtkomst → Lägg till enhet på den andra datorn.",
+  "04c3ed2c3ef09d3c": "Öppna Inställningar → Miljöer → Lägg till enhet på den andra datorn.",
   "4f5fd40a778ea875": [
     "Starta Supaterm eller kör ",
     {
@@ -15183,14 +15183,14 @@
   "c1870c996d00a8f9": ["Lägg till en rutt till ", ["environment"]],
   "5cfe84c84ebab779": ["Anslut till ", ["environment"]],
   "57523972fdd8efe5": "Parkoppla den här datorn igen via en annan adress, till exempel dess Tailscale-namn. Den ansluter till de befintliga rutterna i stället för att lägga till en andra dator.",
-  "992762e796535e13": [
+  "0e0ae841e4ffc7e8": [
     "Skapa en parkopplingskod på ",
     ["environment"],
-    ", i dess Inställningar → Delning och åtkomst eller med `supaterm auth pairing create`, och ange den här."
+    ", i dess Inställningar → Miljöer eller med `supaterm auth pairing create`, och ange den här."
   ],
   "b9ef8b708adba03c": "Använd lokal SSH-konfiguration, agent och tunnlar för backenden.",
   "6376c778fad07067": "Ange en backend-värd och en parkopplingskod.",
-  "b2c08337cc79bfa1": "Öppna Inställningar → Delning och åtkomst → Lägg till enhet på den andra datorn.",
+  "299a4eba951a94c6": "Öppna Inställningar → Miljöer → Lägg till enhet på den andra datorn.",
   "ac795452ef59bd82": "Klistra in en inbjudan från Supaterm eller välj Avancerat för att ange adress och kod.",
   "60adb9ac8a8e147c": "Anslutningsmetod",
   "26f1c8878ff5e122": "Lägger till…",
@@ -15944,7 +15944,6 @@
   "95fdc73f6ac30759": "Fjärråtkomst är redan konfigurerad. Ändra nätverksexponeringen där servern startas.",
   "a85d67300d52c648": "Bara den här datorn kan ansluta. Starta om med en värd som inte är loopback för fjärrparkoppling.",
   "4014c9f0505a6337": "Information om nätverksexponering är inte tillgänglig.",
-  "49811d498a77ce28": "Primär miljö",
   "7174ec78d27b54d4": "Fler åtgärder för den här datorn",
   "70cf445fcddd0a13": "Lossa",
   "a0264063c718257f": "Fäst",
@@ -15984,7 +15983,6 @@
   "26562aa6a47c090c": "Visa miljöer som",
   "32ba54fde0d97929": "Karta",
   "b11c890761d84354": "Lista",
-  "493685e264877b13": "Visar åtkomst för",
   "5b2287f7b10cfa2f": "Offline",
   "03f150efa96ec728": "Byt till Windows",
   "afc05571f465a89b": [
@@ -17140,8 +17138,8 @@
   "130e51beb6cf5aad": "Länka en miljö",
   "122c3e355699e69d": "Agenter här kan sedan starta, skicka meddelanden till och vänta på trådar där. Den visas under Auktoriserade klienter i miljöns Delning och åtkomst, där den kan återkallas.",
   "dc9a0b68d101e904": "Redan länkad. Om du länkar igen förnyas den med den åtkomst du väljer.",
-  "a86e14983b2d2297": [
-    "Öppna Inställningar → Delning och åtkomst → Lägg till enhet på ",
+  "80ac785ff2f95ec6": [
+    "Öppna Inställningar → Miljöer → Lägg till enhet på ",
     {
       "i": 1,
       "v": "v"
@@ -18395,6 +18393,7 @@
   "9576ed9e37ba8a78": "Rensa sökningen i inställningar",
   "df39fd80b3b9e7e7": "Sökresultat i inställningar",
   "be82bbfef472ab44": "Inga inställningar hittades",
+  "a08480bce8ddf645": "Visa delning och åtkomst för",
   "a32248116dc0aa48": "navigeringsposter",
   "4ffc7bec32e0b867": ["Navigeringsposter: ", ["enabled"], " av ", ["total"], " på"],
   "c3c07784c9250dec": "Välj länkar i sidofältet på den här enheten. Inställningar visas alltid.",

@@ -2567,7 +2567,7 @@
   "99764ff16fb386f2": ["This device does not have permission to access ", ["host"]],
   "85b6d1480b0ddc60": ["Supaterm on ", ["host"], " did not accept this device"],
   "25e08b65af7e6c86": ["Supaterm on ", ["host"], " did not answer"],
-  "540268e9734fff7b": ["On ", ["host"], ", check Settings > Sharing & access."],
+  "93c8e9ee0bf43bad": ["On ", ["host"], ", check Settings > Environments."],
   "9db468d696b03417": "Connect this device to the internet. Supaterm reconnects on its own.",
   "8b2be93e420d98bf": ["Update Supaterm on ", ["host"], "."],
   "99002d80c4fb8573": ["Make sure ", ["host"], " is awake, online, and running Supaterm."],
@@ -8797,8 +8797,8 @@
     ". Only approve a sign-in you just started there."
   ],
   "e9f4b93c4ec30453": "Sign-in code",
-  "3b67c1782e0cb067": [
-    "Create one in Settings → Sharing & access, or run",
+  "73c9a98da7389210": [
+    "Create one in Settings → Environments, or run",
     " ",
     {
       "t": "code",
@@ -9588,13 +9588,13 @@
     },
     " cannot create pairing codes."
   ],
-  "328711cef53afae8": [
+  "1ac798260779ee40": [
     "Create a link on ",
     {
       "i": 1,
       "v": "v"
     },
-    ": Settings → Sharing & access → Authorized clients → Create link, then paste its code here."
+    ": Settings → Environments → Add device, then paste its code here."
   ],
   "b45e9badadee2740": [
     "This environment is already linked to ",
@@ -12688,7 +12688,7 @@
   "354737c4fb2ad54c": "Computer",
   "a840fd2c23913882": "Pair",
   "98045d469f0a9baa": "Where do I get an invitation?",
-  "3ba2e728cc415e4f": "On the other computer, open Settings → Sharing & access → Add device.",
+  "04c3ed2c3ef09d3c": "On the other computer, open Settings → Environments → Add device.",
   "4f5fd40a778ea875": [
     "Start Supaterm or run ",
     {
@@ -15081,14 +15081,14 @@
   "c1870c996d00a8f9": ["Add a route to ", ["environment"]],
   "5cfe84c84ebab779": ["Connect to ", ["environment"]],
   "57523972fdd8efe5": "Pair this machine again over another address, such as its Tailscale name. It joins the existing routes instead of adding a second machine.",
-  "992762e796535e13": [
+  "0e0ae841e4ffc7e8": [
     "Create a pairing code on ",
     ["environment"],
-    ", in its Settings → Sharing & access or with `supaterm auth pairing create`, and enter it here."
+    ", in its Settings → Environments or with `supaterm auth pairing create`, and enter it here."
   ],
   "b9ef8b708adba03c": "Use local SSH config, agent, and tunnels for the backend.",
   "6376c778fad07067": "Enter a backend host and pairing code.",
-  "b2c08337cc79bfa1": "On the other computer, open Settings → Sharing & access → Add device.",
+  "299a4eba951a94c6": "On the other computer, open Settings → Environments → Add device.",
   "ac795452ef59bd82": "Paste an invitation from Supaterm or use Advanced to enter an address and code.",
   "60adb9ac8a8e147c": "Connection method",
   "26f1c8878ff5e122": "Adding…",
@@ -15838,7 +15838,6 @@
   "95fdc73f6ac30759": "Remote access is already configured. Change network exposure where the server starts.",
   "a85d67300d52c648": "Only this machine can connect. Restart with a non-loopback host for remote pairing.",
   "4014c9f0505a6337": "Network exposure information is unavailable.",
-  "49811d498a77ce28": "Primary environment",
   "7174ec78d27b54d4": "More actions for this machine",
   "70cf445fcddd0a13": "Unpin",
   "a0264063c718257f": "Pin",
@@ -15878,7 +15877,6 @@
   "26562aa6a47c090c": "Show environments as",
   "32ba54fde0d97929": "Map",
   "b11c890761d84354": "List",
-  "493685e264877b13": "Showing access for",
   "5b2287f7b10cfa2f": "Offline",
   "03f150efa96ec728": "Switch to Windows",
   "afc05571f465a89b": [
@@ -17043,13 +17041,13 @@
   "130e51beb6cf5aad": "Link an environment",
   "122c3e355699e69d": "Agents here can then launch, message and wait on threads there. It appears under Authorized clients in that environment's Sharing & access, where it can be revoked.",
   "dc9a0b68d101e904": "Already linked. Linking again renews it with the access you pick.",
-  "a86e14983b2d2297": [
+  "80ac785ff2f95ec6": [
     "On ",
     {
       "i": 1,
       "v": "v"
     },
-    ", open Settings → Sharing & access → Add device. Create an invitation, then copy its code from Authorized clients."
+    ", open Settings → Environments → Add device. Create an invitation, then copy its code from Authorized clients."
   ],
   "9920fdb274a59504": "Prefer",
   "ca272a649715dd4d": "Normal",
@@ -18298,6 +18296,7 @@
   "9576ed9e37ba8a78": "Clear settings search",
   "df39fd80b3b9e7e7": "Settings search results",
   "be82bbfef472ab44": "No settings found",
+  "a08480bce8ddf645": "Show sharing and access for",
   "a32248116dc0aa48": "navigation entries",
   "4ffc7bec32e0b867": ["Navigation entries: ", ["enabled"], " of ", ["total"], " on"],
   "c3c07784c9250dec": "Choose sidebar links for this device. Settings is always visible.",

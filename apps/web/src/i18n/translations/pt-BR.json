@@ -2599,7 +2599,7 @@
   "99764ff16fb386f2": ["Este dispositivo não tem permissão para acessar ", ["host"]],
   "85b6d1480b0ddc60": ["O Supaterm em ", ["host"], " não aceitou este dispositivo"],
   "25e08b65af7e6c86": ["O Supaterm em ", ["host"], " não respondeu"],
-  "540268e9734fff7b": ["Em ", ["host"], ", verifique Configurações > Compartilhamento e acesso."],
+  "93c8e9ee0bf43bad": ["Em ", ["host"], ", verifique Configurações > Ambientes."],
   "9db468d696b03417": "Conecte este dispositivo à internet. O Supaterm se reconecta sozinho.",
   "8b2be93e420d98bf": ["Atualize o Supaterm em ", ["host"], "."],
   "99002d80c4fb8573": ["Verifique se ", ["host"], " está ativo, online e executando o Supaterm."],
@@ -8951,8 +8951,8 @@
     ". Aprove apenas um login que você acabou de iniciar lá."
   ],
   "e9f4b93c4ec30453": "Código de login",
-  "3b67c1782e0cb067": [
-    "Crie um em Configurações → Compartilhamento e acesso, ou execute",
+  "73c9a98da7389210": [
+    "Crie um em Configurações → Ambientes, ou execute",
     " ",
     {
       "t": "code",
@@ -9746,13 +9746,13 @@
     },
     " não pode criar códigos de pareamento."
   ],
-  "328711cef53afae8": [
+  "1ac798260779ee40": [
     "Crie um link em ",
     {
       "i": 1,
       "v": "v"
     },
-    ": Configurações → Compartilhamento → Clientes autorizados → Criar link e cole o código aqui."
+    ": Configurações → Ambientes → Adicionar dispositivo e cole o código aqui."
   ],
   "b45e9badadee2740": [
     "Este ambiente já está vinculado a ",
@@ -12888,7 +12888,7 @@
   "354737c4fb2ad54c": "Computador",
   "a840fd2c23913882": "Parear",
   "98045d469f0a9baa": "Onde consigo um convite?",
-  "3ba2e728cc415e4f": "No outro computador, abra Configurações → Compartilhamento e acesso → Adicionar dispositivo.",
+  "04c3ed2c3ef09d3c": "No outro computador, abra Configurações → Ambientes → Adicionar dispositivo.",
   "4f5fd40a778ea875": [
     "Primeiro, inicie o Supaterm ou execute ",
     {
@@ -15260,14 +15260,14 @@
   "c1870c996d00a8f9": ["Adicionar uma rota para ", ["environment"]],
   "5cfe84c84ebab779": ["Conectar a ", ["environment"]],
   "57523972fdd8efe5": "Pareie esta máquina novamente por outro endereço, como o nome dela no Tailscale. Ele se junta às rotas existentes em vez de adicionar uma segunda máquina.",
-  "992762e796535e13": [
+  "0e0ae841e4ffc7e8": [
     "Crie um código de pareamento em ",
     ["environment"],
-    ", em Configurações → Compartilhamento e acesso ou com `supaterm auth pairing create`, e insira-o aqui."
+    ", em Configurações → Ambientes ou com `supaterm auth pairing create`, e insira-o aqui."
   ],
   "b9ef8b708adba03c": "Usa a configuração SSH local, o agent e túneis para o backend.",
   "6376c778fad07067": "Informe o host do backend e um código de pareamento.",
-  "b2c08337cc79bfa1": "No outro computador, abra Configurações → Compartilhamento e acesso → Adicionar dispositivo.",
+  "299a4eba951a94c6": "No outro computador, abra Configurações → Ambientes → Adicionar dispositivo.",
   "ac795452ef59bd82": "Cole um convite do Supaterm ou use as opções avançadas para digitar um endereço e um código.",
   "60adb9ac8a8e147c": "Método de conexão",
   "26f1c8878ff5e122": "Adicionando…",
@@ -16025,7 +16025,6 @@
   "95fdc73f6ac30759": "O acesso remoto já está configurado. Altere a exposição na rede onde o servidor é iniciado.",
   "a85d67300d52c648": "Só esta máquina pode se conectar. Reinicie com um host que não seja loopback para o pareamento remoto.",
   "4014c9f0505a6337": "As informações de exposição na rede não estão disponíveis.",
-  "49811d498a77ce28": "Ambiente principal",
   "7174ec78d27b54d4": "Mais ações para esta máquina",
   "70cf445fcddd0a13": "Desafixar",
   "a0264063c718257f": "Fixar",
@@ -16065,7 +16064,6 @@
   "26562aa6a47c090c": "Mostrar ambientes como",
   "32ba54fde0d97929": "Mapa",
   "b11c890761d84354": "Lista",
-  "493685e264877b13": "Mostrando o acesso de",
   "5b2287f7b10cfa2f": "Offline",
   "03f150efa96ec728": "Mudar para o Windows",
   "afc05571f465a89b": [
@@ -17239,13 +17237,13 @@
   "130e51beb6cf5aad": "Vincular um ambiente",
   "122c3e355699e69d": "Os agentes daqui poderão então iniciar threads lá, enviar mensagens e aguardá-las. Ele aparece em Clientes autorizados em Compartilhamento e acesso daquele ambiente, onde pode ser revogado.",
   "dc9a0b68d101e904": "Já vinculado. Vincular novamente renova o vínculo com o acesso escolhido.",
-  "a86e14983b2d2297": [
+  "80ac785ff2f95ec6": [
     "Em ",
     {
       "i": 1,
       "v": "v"
     },
-    ", abra Configurações → Compartilhamento e acesso → Adicionar dispositivo. Crie um convite e copie o código em Clientes autorizados."
+    ", abra Configurações → Ambientes → Adicionar dispositivo. Crie um convite e copie o código em Clientes autorizados."
   ],
   "9920fdb274a59504": "Preferir",
   "ca272a649715dd4d": "Normal",
@@ -18499,6 +18497,7 @@
   "9576ed9e37ba8a78": "Limpar pesquisa de configurações",
   "df39fd80b3b9e7e7": "Resultados da pesquisa de configurações",
   "be82bbfef472ab44": "Nenhuma configuração encontrada",
+  "a08480bce8ddf645": "Mostrar compartilhamento e acesso de",
   "a32248116dc0aa48": "itens de navegação",
   "4ffc7bec32e0b867": ["Itens de navegação: ", ["enabled"], " de ", ["total"], " ativados"],
   "c3c07784c9250dec": "Escolha os links da barra lateral neste dispositivo. Configurações fica sempre visível.",

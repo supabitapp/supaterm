@@ -126,7 +126,7 @@ export class DesktopAppInvitationInvalidError extends Schema.TaggedError<Desktop
   {},
 ) {
   override get message(): string {
-    return "Use the full pairing URL or four words in quotes from Settings → Sharing & access or `supaterm pair`.";
+    return "Use the full pairing URL or four words in quotes from Settings → Environments or `supaterm pair`.";
   }
 }
 
@@ -374,7 +374,7 @@ const addConnectionCommand = Command.make("add", {
   baseDir: baseDirFlag,
   invitation: Argument.String("invitation").pipe(
     Argument.withDescription(
-      "Full pairing URL or four words in quotes from Settings → Sharing & access or `supaterm pair`.",
+      "Full pairing URL or four words in quotes from Settings → Environments or `supaterm pair`.",
     ),
   ),
 }).pipe(

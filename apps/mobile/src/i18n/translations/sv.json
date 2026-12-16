@@ -2598,7 +2598,7 @@
   "99764ff16fb386f2": ["Den här enheten har inte behörighet att komma åt ", ["host"]],
   "85b6d1480b0ddc60": ["Supaterm på ", ["host"], " godtog inte den här enheten"],
   "25e08b65af7e6c86": ["Supaterm på ", ["host"], " svarade inte"],
-  "540268e9734fff7b": ["Kontrollera Inställningar > Delning och åtkomst på ", ["host"], "."],
+  "93c8e9ee0bf43bad": ["Kontrollera Inställningar > Miljöer på ", ["host"], "."],
   "9db468d696b03417": "Anslut den här enheten till internet. Supaterm återansluter av sig själv.",
   "8b2be93e420d98bf": ["Uppdatera Supaterm på ", ["host"], "."],
   "99002d80c4fb8573": ["Se till att ", ["host"], " är vaken, online och kör Supaterm."],
@@ -6745,12 +6745,12 @@
   "85a52700c61c0ced": "Adress",
   "0c883e0c85fa0dc2": "Kod",
   "1beaf4a85c14844b": "Parkopplingskod",
-  "992762e796535e13": [
+  "0e0ae841e4ffc7e8": [
     "Skapa en parkopplingskod på ",
     ["environment"],
-    ", i dess Inställningar → Delning och åtkomst eller med `supaterm auth pairing create`, och ange den här."
+    ", i dess Inställningar → Miljöer eller med `supaterm auth pairing create`, och ange den här."
   ],
-  "b2c08337cc79bfa1": "Öppna Inställningar → Delning och åtkomst → Lägg till enhet på den andra datorn.",
+  "299a4eba951a94c6": "Öppna Inställningar → Miljöer → Lägg till enhet på den andra datorn.",
   "db241d2806290873": "För datorer i ditt lokala nätverk eller tailnet. Datorn behåller sina egna leverantörsuppgifter.",
   "caba0d2991f8a230": "Avancerat",
   "7faad0b047fe4aa9": "Skanna QR-kod",
@@ -10385,14 +10385,14 @@
     },
     ". Agenten kan använda den länken som den är. För att ändra dess åtkomst glömmer du den i Inställningar → Miljöer och länkar igen."
   ],
-  "e8235ebb43ad7228": "Skapa en länk på en dator: Inställningar → Delning och åtkomst → Auktoriserade klienter → Skapa länk, och klistra sedan in koden här.",
-  "328711cef53afae8": [
+  "4675815e82825288": "Skapa en länk på en dator: Inställningar → Miljöer → Lägg till enhet, och klistra sedan in koden här.",
+  "1ac798260779ee40": [
     "Skapa en länk på ",
     {
       "i": 1,
       "v": "v"
     },
-    ": Inställningar → Delning och åtkomst → Auktoriserade klienter → Skapa länk och klistra sedan in dess kod här."
+    ": Inställningar → Miljöer → Lägg till enhet och klistra sedan in dess kod här."
   ],
   "f4df93b2da86737f": "En agent här får aldrig mer där än sitt eget läge här heller. Trådar den startar där kan inte ändra den miljöns egna trådar, projekt eller inställningar.",
   "ea7d559887bee188": "väntar på värdens tillstånd",

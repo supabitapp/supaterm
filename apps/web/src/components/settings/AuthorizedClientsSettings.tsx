@@ -659,38 +659,61 @@ const ConnectedClientListRow = memo(function ConnectedClientListRow({
   );
 });
 
-type AuthorizedClientsHeaderActionProps = {
+type AddDeviceActionProps = {
   environmentId: EnvironmentId;
   triggerRef: RefObject<HTMLButtonElement | null>;
   mode: PairingMode;
   onCreated: (invitation: DeviceInvitation) => void;
-  clientSessions: ReadonlyArray<ServerClientSessionRecord> | null;
-  isRevokingOtherClients: boolean;
-  onRevokeOtherClients: () => void;
   delegatableScopes: ReadonlyArray<AuthEnvironmentScope>;
-  /** Set when the environment mints level-bound MCP approval codes. */
-  mcpEnvironment: EnvironmentPresentation | null;
 };
 
-export const AuthorizedClientsHeaderAction = memo(function AuthorizedClientsHeaderAction({
+export const AddDeviceAction = memo(function AddDeviceAction({
   environmentId,
   triggerRef,
   mode,
   onCreated,
-  clientSessions,
-  isRevokingOtherClients,
-  onRevokeOtherClients,
   delegatableScopes,
-  mcpEnvironment,
-}: AuthorizedClientsHeaderActionProps) {
-  const gt = useGT();
+}: AddDeviceActionProps) {
   const messages = useMessages();
-  const hasOtherClients = clientSessions?.some((clientSession) => !clientSession.current) ?? false;
   const pairingDenial = managedCapabilityDenial(
     useManagedPolicy(environmentId),
     "remoteClients",
     messages,
   );
+  return pairingDenial !== undefined ? (
+    <ManagedControl reason={pairingDenial}>
+      <Button size="xs-multiline" className="max-w-full" disabled>
+        <PlusIcon aria-hidden />
+        <T>Add device</T>
+      </Button>
+    </ManagedControl>
+  ) : (
+    <CreatePairingLinkDialog
+      environmentId={environmentId}
+      triggerRef={triggerRef}
+      mode={mode}
+      delegatableScopes={delegatableScopes}
+      onCreated={onCreated}
+    />
+  );
+});
+
+type AuthorizedClientsHeaderActionProps = {
+  clientSessions: ReadonlyArray<ServerClientSessionRecord> | null;
+  isRevokingOtherClients: boolean;
+  onRevokeOtherClients: () => void;
+  /** Set when the environment mints level-bound MCP approval codes. */
+  mcpEnvironment: EnvironmentPresentation | null;
+};
+
+export const AuthorizedClientsHeaderAction = memo(function AuthorizedClientsHeaderAction({
+  clientSessions,
+  isRevokingOtherClients,
+  onRevokeOtherClients,
+  mcpEnvironment,
+}: AuthorizedClientsHeaderActionProps) {
+  const gt = useGT();
+  const hasOtherClients = clientSessions?.some((clientSession) => !clientSession.current) ?? false;
   return (
     <div className="flex flex-wrap items-center justify-end gap-2 max-sm:*:grow">
       {mcpEnvironment ? <UseInAnotherAppDialog environment={mcpEnvironment} /> : null}
@@ -706,22 +729,6 @@ export const AuthorizedClientsHeaderAction = memo(function AuthorizedClientsHead
         armedTooltip={gt`Click again to revoke every other client. Each will need a new pairing link to reconnect.`}
         onRevoke={onRevokeOtherClients}
       />
-      {pairingDenial !== undefined ? (
-        <ManagedControl reason={pairingDenial}>
-          <Button size="xs-multiline" className="max-w-full" disabled>
-            <PlusIcon aria-hidden />
-            <T>Add device</T>
-          </Button>
-        </ManagedControl>
-      ) : (
-        <CreatePairingLinkDialog
-          environmentId={environmentId}
-          triggerRef={triggerRef}
-          mode={mode}
-          delegatableScopes={delegatableScopes}
-          onCreated={onCreated}
-        />
-      )}
     </div>
   );
 });

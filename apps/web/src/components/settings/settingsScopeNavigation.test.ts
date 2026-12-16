@@ -69,6 +69,7 @@ describe("settings scope navigation", () => {
     ["/settings", "/settings/general"],
     ["/settings/", "/settings/general"],
     ["/settings/integrations/", "/settings/browser"],
+    ["/settings/access", "/settings/connections"],
   ])("redirects %s to %s", (pathname, to) => {
     const location = { pathname, hash: "" } as ParsedLocation;
     expect(() => redirectSettingsEntry({ location })).toThrow(

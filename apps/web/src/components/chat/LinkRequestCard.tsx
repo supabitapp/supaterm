@@ -446,8 +446,8 @@ function LinkRequestDialog(props: {
                         ) : null}
                         <span className="block text-xs text-muted-foreground">
                           <T>
-                            Create a link on <Var>{targetName}</Var>: Settings → Sharing & access →
-                            Authorized clients → Create link, then paste its code here.
+                            Create a link on <Var>{targetName}</Var>: Settings → Environments → Add
+                            device, then paste its code here.
                           </T>
                         </span>
                       </label>

@@ -2636,7 +2636,7 @@
   "99764ff16fb386f2": ["Dieses Gerät hat keine Berechtigung für den Zugriff auf ", ["host"]],
   "85b6d1480b0ddc60": ["Supaterm auf ", ["host"], " hat dieses Gerät nicht akzeptiert"],
   "25e08b65af7e6c86": ["Supaterm auf ", ["host"], " hat nicht geantwortet"],
-  "540268e9734fff7b": ["Prüfe auf ", ["host"], " Einstellungen > Freigabe & Zugriff."],
+  "93c8e9ee0bf43bad": ["Prüfe auf ", ["host"], " Einstellungen > Umgebungen."],
   "9db468d696b03417": "Verbinde dieses Gerät mit dem Internet. Supaterm verbindet sich von selbst neu.",
   "8b2be93e420d98bf": ["Aktualisiere Supaterm auf ", ["host"], "."],
   "99002d80c4fb8573": [
@@ -8975,8 +8975,8 @@
     " ausführen. Genehmige nur eine Anmeldung, die du dort gerade gestartet hast."
   ],
   "e9f4b93c4ec30453": "Anmeldecode",
-  "3b67c1782e0cb067": [
-    "Erstelle einen unter Einstellungen → Freigabe & Zugriff oder führe",
+  "73c9a98da7389210": [
+    "Erstelle einen unter Einstellungen → Umgebungen oder führe",
     " ",
     {
       "t": "code",
@@ -9776,13 +9776,13 @@
     },
     " kann keine Kopplungscodes erstellen."
   ],
-  "328711cef53afae8": [
+  "1ac798260779ee40": [
     "Erstelle einen Link auf ",
     {
       "i": 1,
       "v": "v"
     },
-    ": Einstellungen → Freigabe & Zugriff → Autorisierte Clients → Link erstellen, und füge den Code dann hier ein."
+    ": Einstellungen → Umgebungen → Gerät hinzufügen, und füge den Code dann hier ein."
   ],
   "b45e9badadee2740": [
     "Diese Umgebung ist bereits mit ",
@@ -12965,7 +12965,7 @@
   "354737c4fb2ad54c": "Computer",
   "a840fd2c23913882": "Koppeln",
   "98045d469f0a9baa": "Wo erhalte ich eine Einladung?",
-  "3ba2e728cc415e4f": "Öffne auf dem anderen Computer Einstellungen → Freigabe & Zugriff → Gerät hinzufügen.",
+  "04c3ed2c3ef09d3c": "Öffne auf dem anderen Computer Einstellungen → Umgebungen → Gerät hinzufügen.",
   "4f5fd40a778ea875": [
     "Starte dort zuerst Supaterm oder führe ",
     {
@@ -15270,14 +15270,14 @@
   "c1870c996d00a8f9": ["Route zu ", ["environment"], " hinzufügen"],
   "5cfe84c84ebab779": ["Mit ", ["environment"], " verbinden"],
   "57523972fdd8efe5": "Kopple diesen Rechner erneut über eine andere Adresse, etwa seinen Tailscale-Namen. Er wird den vorhandenen Routen hinzugefügt, statt einen zweiten Rechner anzulegen.",
-  "992762e796535e13": [
+  "0e0ae841e4ffc7e8": [
     "Erstelle auf ",
     ["environment"],
-    " einen Kopplungscode, in dessen Einstellungen → Freigabe & Zugriff oder mit `supaterm auth pairing create`, und gib ihn hier ein."
+    " einen Kopplungscode, in dessen Einstellungen → Umgebungen oder mit `supaterm auth pairing create`, und gib ihn hier ein."
   ],
   "b9ef8b708adba03c": "Lokale SSH-Konfiguration, Agent und Tunnel für das Backend verwenden.",
   "6376c778fad07067": "Gib einen Backend-Host und einen Kopplungscode ein.",
-  "b2c08337cc79bfa1": "Öffne auf dem anderen Computer Einstellungen → Freigabe & Zugriff → Gerät hinzufügen.",
+  "299a4eba951a94c6": "Öffne auf dem anderen Computer Einstellungen → Umgebungen → Gerät hinzufügen.",
   "ac795452ef59bd82": "Füge eine Einladung aus Supaterm ein oder gib unter „Erweitert“ eine Adresse und einen Code ein.",
   "60adb9ac8a8e147c": "Verbindungsmethode",
   "26f1c8878ff5e122": "Wird hinzugefügt…",
@@ -16043,7 +16043,6 @@
   "95fdc73f6ac30759": "Der Remote-Zugriff ist bereits konfiguriert. Ändere die Netzwerkfreigabe dort, wo der Server gestartet wird.",
   "a85d67300d52c648": "Nur dieser Rechner kann sich verbinden. Starte mit einem Nicht-Loopback-Host neu, um Remote-Kopplung zu ermöglichen.",
   "4014c9f0505a6337": "Informationen zur Netzwerkfreigabe sind nicht verfügbar.",
-  "49811d498a77ce28": "Primäre Umgebung",
   "7174ec78d27b54d4": "Weitere Aktionen für diesen Rechner",
   "70cf445fcddd0a13": "Loslösen",
   "a0264063c718257f": "Anheften",
@@ -16083,7 +16082,6 @@
   "26562aa6a47c090c": "Umgebungen anzeigen als",
   "32ba54fde0d97929": "Karte",
   "b11c890761d84354": "Liste",
-  "493685e264877b13": "Zugriff wird angezeigt für",
   "5b2287f7b10cfa2f": "Offline",
   "03f150efa96ec728": "Zu Windows wechseln",
   "afc05571f465a89b": [
@@ -17267,13 +17265,13 @@
   "130e51beb6cf5aad": "Umgebung verknüpfen",
   "122c3e355699e69d": "Agenten hier können dort dann Threads starten, ihnen Nachrichten senden und auf sie warten. Sie erscheint unter „Autorisierte Clients“ in „Freigabe & Zugriff“ dieser Umgebung und kann dort widerrufen werden.",
   "dc9a0b68d101e904": "Bereits verknüpft. Erneutes Verknüpfen verlängert sie mit dem gewählten Zugriff.",
-  "a86e14983b2d2297": [
+  "80ac785ff2f95ec6": [
     "Öffne auf ",
     {
       "i": 1,
       "v": "v"
     },
-    " Einstellungen → Freigabe & Zugriff → Gerät hinzufügen. Erstelle eine Einladung und kopiere den Code unter „Autorisierte Clients“."
+    " Einstellungen → Umgebungen → Gerät hinzufügen. Erstelle eine Einladung und kopiere den Code unter „Autorisierte Clients“."
   ],
   "9920fdb274a59504": "Bevorzugen",
   "ca272a649715dd4d": "Normal",
@@ -18517,6 +18515,7 @@
   "9576ed9e37ba8a78": "Einstellungssuche leeren",
   "df39fd80b3b9e7e7": "Suchergebnisse in den Einstellungen",
   "be82bbfef472ab44": "Keine Einstellungen gefunden",
+  "a08480bce8ddf645": "Freigabe & Zugriff anzeigen für",
   "a32248116dc0aa48": "Navigationseinträge",
   "4ffc7bec32e0b867": ["Navigationseinträge: ", ["enabled"], " von ", ["total"], " an"],
   "c3c07784c9250dec": "Wähle die Seitenleistenlinks für dieses Gerät. Einstellungen bleiben immer sichtbar.",

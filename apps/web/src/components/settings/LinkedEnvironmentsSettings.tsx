@@ -280,7 +280,6 @@ function LinkActions({
       {showSeveral ? (
         <LinkFromButton
           sources={sources}
-          variant="outline"
           onPick={(environmentId) => setRequest({ kind: "several", environmentId, open: true })}
         >
           {gt`Link several…`}
@@ -288,7 +287,6 @@ function LinkActions({
       ) : null}
       <LinkFromButton
         sources={sources}
-        variant="default"
         onPick={(environmentId) => setRequest({ kind: "single", environmentId, open: true })}
       >
         <PlusIcon className="size-3" />
@@ -308,12 +306,10 @@ function LinkActions({
 
 function LinkFromButton({
   sources,
-  variant,
   onPick,
   children,
 }: {
   readonly sources: ReadonlyArray<EnvironmentPresentation>;
-  readonly variant: "default" | "outline";
   readonly onPick: (environmentId: EnvironmentId) => void;
   readonly children: ReactNode;
 }) {
@@ -322,7 +318,7 @@ function LinkFromButton({
   const button = (
     <Button
       size="xs"
-      variant={variant}
+      variant="outline"
       onClick={only ? () => onPick(only.environmentId) : undefined}
     >
       {children}
@@ -749,7 +745,7 @@ export function LinkEnvironmentDialog({
                 {machine !== null ? (
                   <span className="block text-xs text-muted-foreground">
                     <T>
-                      On <Var>{machine.label}</Var>, open Settings → Sharing & access → Add device.
+                      On <Var>{machine.label}</Var>, open Settings → Environments → Add device.
                       Create an invitation, then copy its code from Authorized clients.
                     </T>
                   </span>

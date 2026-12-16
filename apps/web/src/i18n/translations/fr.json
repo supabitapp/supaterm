@@ -2622,7 +2622,7 @@
   "99764ff16fb386f2": ["Cet appareil n’a pas la permission d’accéder à ", ["host"]],
   "85b6d1480b0ddc60": ["Supaterm sur ", ["host"], " n’a pas accepté cet appareil"],
   "25e08b65af7e6c86": ["Supaterm sur ", ["host"], " n’a pas répondu"],
-  "540268e9734fff7b": ["Sur ", ["host"], ", vérifiez Paramètres > Partage et accès."],
+  "93c8e9ee0bf43bad": ["Sur ", ["host"], ", vérifiez Paramètres > Environnements."],
   "9db468d696b03417": "Connectez cet appareil à Internet. Supaterm se reconnecte tout seul.",
   "8b2be93e420d98bf": ["Mettez à jour Supaterm sur ", ["host"], "."],
   "99002d80c4fb8573": [
@@ -8964,8 +8964,8 @@
     ". N’approuvez qu’une connexion que vous venez d’y lancer."
   ],
   "e9f4b93c4ec30453": "Code de connexion",
-  "3b67c1782e0cb067": [
-    "Créez-en un dans Paramètres → Partage et accès, ou exécutez",
+  "73c9a98da7389210": [
+    "Créez-en un dans Paramètres → Environnements, ou exécutez",
     " ",
     {
       "t": "code",
@@ -9759,13 +9759,13 @@
     },
     " ne peut pas créer de codes d’appairage."
   ],
-  "328711cef53afae8": [
+  "1ac798260779ee40": [
     "Créez un lien sur ",
     {
       "i": 1,
       "v": "v"
     },
-    " : Paramètres → Partage et accès → Clients autorisés → Créer un lien, puis collez son code ici."
+    " : Paramètres → Environnements → Ajouter un appareil, puis collez son code ici."
   ],
   "b45e9badadee2740": [
     "Cet environnement est déjà associé à ",
@@ -12909,7 +12909,7 @@
   "354737c4fb2ad54c": "Ordinateur",
   "a840fd2c23913882": "Appairer",
   "98045d469f0a9baa": "Où obtenir une invitation ?",
-  "3ba2e728cc415e4f": "Sur l’autre ordinateur, ouvrez Réglages → Partage et accès → Ajouter un appareil.",
+  "04c3ed2c3ef09d3c": "Sur l’autre ordinateur, ouvrez Réglages → Environnements → Ajouter un appareil.",
   "4f5fd40a778ea875": [
     "Lancez d’abord Supaterm ou exécutez ",
     {
@@ -15288,14 +15288,14 @@
   "c1870c996d00a8f9": ["Ajouter une route vers ", ["environment"]],
   "5cfe84c84ebab779": ["Se connecter à ", ["environment"]],
   "57523972fdd8efe5": "Appairez à nouveau cette machine via une autre adresse, comme son nom Tailscale. Elle rejoint les routes existantes au lieu d’ajouter une deuxième machine.",
-  "992762e796535e13": [
+  "0e0ae841e4ffc7e8": [
     "Créez un code d’appairage sur ",
     ["environment"],
-    ", dans ses Paramètres → Partage et accès ou avec `supaterm auth pairing create`, puis saisissez-le ici."
+    ", dans ses Paramètres → Environnements ou avec `supaterm auth pairing create`, puis saisissez-le ici."
   ],
   "b9ef8b708adba03c": "Utiliser la configuration SSH locale, l’agent et les tunnels pour le backend.",
   "6376c778fad07067": "Saisissez un hôte de backend et un code d’appairage.",
-  "b2c08337cc79bfa1": "Sur l’autre ordinateur, ouvrez Réglages → Partage et accès → Ajouter un appareil.",
+  "299a4eba951a94c6": "Sur l’autre ordinateur, ouvrez Réglages → Environnements → Ajouter un appareil.",
   "ac795452ef59bd82": "Collez une invitation Supaterm ou utilisez les options avancées pour saisir une adresse et un code.",
   "60adb9ac8a8e147c": "Méthode de connexion",
   "26f1c8878ff5e122": "Ajout…",
@@ -16062,7 +16062,6 @@
   "95fdc73f6ac30759": "L’accès à distance est déjà configuré. Modifiez l’exposition réseau là où le serveur démarre.",
   "a85d67300d52c648": "Seule cette machine peut se connecter. Redémarrez avec un hôte autre que loopback pour l’appairage à distance.",
   "4014c9f0505a6337": "Les informations sur l’exposition réseau ne sont pas disponibles.",
-  "49811d498a77ce28": "Environnement principal",
   "7174ec78d27b54d4": "Plus d’actions pour cette machine",
   "70cf445fcddd0a13": "Désépingler",
   "a0264063c718257f": "Épingler",
@@ -16102,7 +16101,6 @@
   "26562aa6a47c090c": "Afficher les environnements en",
   "32ba54fde0d97929": "Carte",
   "b11c890761d84354": "Liste",
-  "493685e264877b13": "Accès affichés pour",
   "5b2287f7b10cfa2f": "Hors ligne",
   "03f150efa96ec728": "Passer à Windows",
   "afc05571f465a89b": [
@@ -17292,13 +17290,13 @@
   "130e51beb6cf5aad": "Associer un environnement",
   "122c3e355699e69d": "Les agents d’ici pourront alors lancer des fils là-bas, leur envoyer des messages et les attendre. L’association apparaît sous Clients autorisés dans Partage et accès de cet environnement, où elle peut être révoquée.",
   "dc9a0b68d101e904": "Déjà associé. Associer à nouveau renouvelle l’association avec l’accès que vous choisissez.",
-  "a86e14983b2d2297": [
+  "80ac785ff2f95ec6": [
     "Sur ",
     {
       "i": 1,
       "v": "v"
     },
-    ", ouvrez Réglages → Partage et accès → Ajouter un appareil. Créez une invitation, puis copiez son code dans Clients autorisés."
+    ", ouvrez Réglages → Environnements → Ajouter un appareil. Créez une invitation, puis copiez son code dans Clients autorisés."
   ],
   "9920fdb274a59504": "Privilégier",
   "ca272a649715dd4d": "Normal",
@@ -18562,6 +18560,7 @@
   "9576ed9e37ba8a78": "Effacer la recherche dans les paramètres",
   "df39fd80b3b9e7e7": "Résultats de la recherche dans les paramètres",
   "be82bbfef472ab44": "Aucun paramètre trouvé",
+  "a08480bce8ddf645": "Afficher le partage et l’accès pour",
   "a32248116dc0aa48": "éléments de navigation",
   "4ffc7bec32e0b867": ["Éléments de navigation : ", ["enabled"], " sur ", ["total"], " activés"],
   "c3c07784c9250dec": "Choisissez les liens de la barre latérale sur cet appareil. Les paramètres restent visibles.",

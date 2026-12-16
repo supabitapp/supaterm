@@ -2591,7 +2591,7 @@
   "99764ff16fb386f2": ["Este dispositivo não tem permissão para acessar ", ["host"]],
   "85b6d1480b0ddc60": ["O Supaterm em ", ["host"], " não aceitou este dispositivo"],
   "25e08b65af7e6c86": ["O Supaterm em ", ["host"], " não respondeu"],
-  "540268e9734fff7b": ["Em ", ["host"], ", verifique Configurações > Compartilhamento e acesso."],
+  "93c8e9ee0bf43bad": ["Em ", ["host"], ", verifique Configurações > Ambientes."],
   "9db468d696b03417": "Conecte este dispositivo à internet. O Supaterm se reconecta sozinho.",
   "8b2be93e420d98bf": ["Atualize o Supaterm em ", ["host"], "."],
   "99002d80c4fb8573": ["Verifique se ", ["host"], " está ativo, online e executando o Supaterm."],
@@ -6762,12 +6762,12 @@
   "85a52700c61c0ced": "Endereço",
   "0c883e0c85fa0dc2": "Código",
   "1beaf4a85c14844b": "Código de pareamento",
-  "992762e796535e13": [
+  "0e0ae841e4ffc7e8": [
     "Crie um código de pareamento em ",
     ["environment"],
-    ", em Configurações → Compartilhamento e acesso ou com `supaterm auth pairing create`, e insira-o aqui."
+    ", em Configurações → Ambientes ou com `supaterm auth pairing create`, e insira-o aqui."
   ],
-  "b2c08337cc79bfa1": "No outro computador, abra Configurações → Compartilhamento e acesso → Adicionar dispositivo.",
+  "299a4eba951a94c6": "No outro computador, abra Configurações → Ambientes → Adicionar dispositivo.",
   "db241d2806290873": "Para máquinas na sua rede local ou tailnet. A máquina mantém as próprias credenciais dos provedores.",
   "caba0d2991f8a230": "Opções avançadas",
   "7faad0b047fe4aa9": "Escanear QR code",
@@ -10446,14 +10446,14 @@
     },
     ". O agente pode usar esse vínculo como está. Para alterar o acesso dele, esqueça-o em Configurações → Ambientes e vincule novamente."
   ],
-  "e8235ebb43ad7228": "Crie um link em uma máquina: Configurações → Compartilhamento e acesso → Clientes autorizados → Criar link e cole o código aqui.",
-  "328711cef53afae8": [
+  "4675815e82825288": "Crie um link em uma máquina: Configurações → Ambientes → Adicionar dispositivo e cole o código aqui.",
+  "1ac798260779ee40": [
     "Crie um link em ",
     {
       "i": 1,
       "v": "v"
     },
-    ": Configurações → Compartilhamento → Clientes autorizados → Criar link e cole o código aqui."
+    ": Configurações → Ambientes → Adicionar dispositivo e cole o código aqui."
   ],
   "f4df93b2da86737f": "Um agente daqui também nunca recebe lá mais do que o próprio modo dele aqui. As threads que ele inicia lá não podem alterar as threads, projetos ou configurações daquele ambiente.",
   "ea7d559887bee188": "aguardando o estado do host",

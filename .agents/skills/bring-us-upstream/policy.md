@@ -149,6 +149,13 @@ Change an entry when the maintainer decides otherwise, and record the deciding P
 - decided: sweep through 663346de11
 - revisit: The maintainer asks for upstream's panel.
 
+### single-environments-tab
+
+- paths: `apps/web/src/routes/_chat.settings.access.tsx`
+- reason: Web has one Environments settings tab. Sharing & access is a section of it in `apps/web/src/components/settings/SharingAccessSettings.tsx`, not upstream's separate `/settings/access` page, which only redirects here. Port upstream changes to `ConnectionsSettings.tsx` onto whichever of the two files owns the code, and point new settings search items at `/settings/connections`.
+- decided: branch `khoi/simplify-remote-connection-settings`
+- revisit: The maintainer asks for upstream's two pages.
+
 ### group-icons
 
 - reason: Thread group icons use Supaterm's Phosphor set (kind `icon`, `@supaterm/icons`), never Lucide. The thread group MCP tool text names that kind, so it differs from upstream there.

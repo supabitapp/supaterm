@@ -571,7 +571,7 @@ export function AddEnvironmentDialog({
         render={
           <DialogTrigger
             render={
-              <Button size="xs" variant="ghost-muted" aria-label={gt`Add environment`}>
+              <Button size="xs" variant="outline" aria-label={gt`Add environment`}>
                 <PlusIcon className="size-3" />
                 <span>
                   <T>Add environment</T>
@@ -599,13 +599,13 @@ export function AddEnvironmentDialog({
             {routeTarget
               ? gt`Pair this machine again over another address, such as its Tailscale name. It joins the existing routes instead of adding a second machine.`
               : prefill && mode === "manual"
-                ? gt`Create a pairing code on ${{ environment: prefill.label }}, in its Settings → Sharing & access or with \`supaterm auth pairing create\`, and enter it here.`
+                ? gt`Create a pairing code on ${{ environment: prefill.label }}, in its Settings → Environments or with \`supaterm auth pairing create\`, and enter it here.`
                 : mode === "ssh"
                   ? gt`Use local SSH config, agent, and tunnels for the backend.`
                   : mode === "manual"
                     ? gt`Enter a backend host and pairing code.`
                     : desktopBridge
-                      ? gt`On the other computer, open Settings → Sharing & access → Add device.`
+                      ? gt`On the other computer, open Settings → Environments → Add device.`
                       : gt`Paste an invitation from Supaterm or use Advanced to enter an address and code.`}
           </DialogDescription>
         </DialogHeader>
