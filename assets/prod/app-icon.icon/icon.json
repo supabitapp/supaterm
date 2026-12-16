@@ -1,44 +1,97 @@
 {
-  "fill": {
-    "solid": "srgb:0.03529,0.04314,0.03137,1.00000"
-  },
+  "fill-specializations": [
+    {
+      "value": {
+        "solid": "srgb:0.13333,0.13725,0.14902,1.00000"
+      }
+    },
+    {
+      "appearance": "dark",
+      "value": {
+        "solid": "srgb:0.13333,0.13725,0.14902,1.00000"
+      }
+    }
+  ],
   "groups": [
     {
       "layers": [
         {
-          "glass": true,
-          "image-name": "02-Bolt.png",
-          "name": "02-Bolt"
+          "glass": false,
+          "image-name": "edge.png",
+          "name": "Edge"
+        },
+        {
+          "glass": false,
+          "image-name": "legend.png",
+          "name": "Legend"
         }
       ],
-      "name": "Bolt",
+      "name": "Legend",
       "shadow": {
-        "kind": "layer-color",
-        "opacity": 0.6
+        "kind": "none",
+        "opacity": 0
       },
-      "specular": true,
+      "specular": false,
       "translucency": {
-        "enabled": true,
-        "value": 0.2
+        "enabled": false,
+        "value": 0
       }
     },
     {
       "layers": [
         {
           "glass": false,
-          "image-name": "01-Matrix.png",
-          "name": "01-Matrix"
+          "image-name": "key.png",
+          "name": "Key"
         }
       ],
-      "name": "Matrix",
+      "name": "Key",
       "shadow": {
         "kind": "none",
-        "opacity": 0.5
+        "opacity": 0
       },
       "specular": false,
       "translucency": {
         "enabled": false,
-        "value": 0.5
+        "value": 0
+      }
+    },
+    {
+      "layers": [
+        {
+          "glass": false,
+          "image-name": "backlight.png",
+          "name": "Backlight"
+        }
+      ],
+      "name": "Backlight",
+      "shadow": {
+        "kind": "none",
+        "opacity": 0
+      },
+      "specular": false,
+      "translucency": {
+        "enabled": false,
+        "value": 0
+      }
+    },
+    {
+      "layers": [
+        {
+          "glass": false,
+          "image-name": "housing.png",
+          "name": "Housing"
+        }
+      ],
+      "name": "Housing",
+      "shadow": {
+        "kind": "none",
+        "opacity": 0
+      },
+      "specular": false,
+      "translucency": {
+        "enabled": false,
+        "value": 0
       }
     }
   ],
