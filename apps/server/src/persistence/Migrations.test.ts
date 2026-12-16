@@ -190,17 +190,51 @@ describe("runMigrations", () => {
       }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
   );
 
-  it.effect("restores a thread-history index that is missing beside its partner", () =>
+  it.effect("upgrades a database that built part of upstream 137 to 146 outside the ledger", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
-      yield* runMigrations();
-      yield* sql`DROP INDEX orchestration_v2_projection_turn_items_window_ordinal_idx`;
-      yield* runMigrations();
-      const rows = yield* sql<{ readonly name: string }>`
-        SELECT name FROM sqlite_master
-        WHERE type = 'index' AND name = 'orchestration_v2_projection_turn_items_window_ordinal_idx'
+      yield* runMigrations({ toMigrationInclusive: 50 });
+      yield* sql`ALTER TABLE scheduled_tasks ADD COLUMN send_mode TEXT NOT NULL DEFAULT 'queue'`;
+      yield* sql`
+        CREATE INDEX orchestration_v2_effect_outbox_claim_order_idx
+        ON orchestration_v2_effect_outbox(status, available_at, created_at, effect_id)
       `;
-      assert.strictEqual(rows.length, 1);
+      yield* sql`
+        CREATE INDEX orchestration_v2_projection_threads_limit_recovery_idx
+        ON orchestration_v2_projection_threads(json_extract(payload_json, '$.limitRecovery.resetAt'))
+      `;
+
+      yield* runMigrations();
+
+      assert.deepStrictEqual(yield* history, migrationManifest);
+      const columns = yield* sql<{ readonly name: string }>`
+        SELECT name FROM pragma_table_info('scheduled_tasks')
+        WHERE name IN ('send_mode', 'last_run_queued') ORDER BY name
+      `;
+      assert.deepStrictEqual(
+        columns.map((column) => column.name),
+        ["last_run_queued", "send_mode"],
+      );
+      const indexes = yield* sql<{ readonly name: string }>`
+        SELECT name FROM sqlite_master
+        WHERE type = 'index' AND name IN (
+          'orchestration_v2_effect_outbox_claim_order_idx',
+          'orchestration_v2_projection_threads_limit_recovery_idx',
+          'orchestration_v2_projection_threads_limit_recovery_wake_idx'
+        )
+      `;
+      assert.deepStrictEqual(
+        indexes.map((index) => index.name),
+        ["orchestration_v2_projection_threads_limit_recovery_wake_idx"],
+      );
+      const claimColumns = yield* sql<{ readonly name: string }>`
+        SELECT name FROM pragma_index_info('orchestration_v2_effect_outbox_claim_idx')
+        ORDER BY seqno
+      `;
+      assert.deepStrictEqual(
+        claimColumns.map((column) => column.name),
+        ["status", "available_at", "created_at", "effect_id"],
+      );
     }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
   );
 
