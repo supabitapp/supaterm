@@ -3,12 +3,6 @@
     "Activity": "Heartbeat",
     "AiBot": "Robot",
     "AlarmClock": "Alarm",
-    "AlarmClockFilled": {
-      "icon": "Alarm",
-      "props": {
-        "weight": "fill"
-      }
-    },
     "Alien": "Alien",
     "Anchor": "Anchor",
     "Api": "PlugsConnected",
@@ -29,12 +23,6 @@
     "Battery": "BatteryEmpty",
     "Bell": "Bell",
     "BellRing": "BellRinging",
-    "BellRingFilled": {
-      "icon": "BellRinging",
-      "props": {
-        "weight": "fill"
-      }
-    },
     "Bike": "Bicycle",
     "Blocks": "CubeTransparent",
     "Book": "Book",
@@ -67,12 +55,6 @@
     "ChevronsUpDown": "CaretUpDown",
     "Circle": "Circle",
     "CircleAlert": "WarningCircle",
-    "CircleAlertFilled": {
-      "icon": "WarningCircle",
-      "props": {
-        "weight": "fill"
-      }
-    },
     "CircleArrowDown": "ArrowCircleDown",
     "CircleArrowRight": "ArrowCircleRight",
     "CircleArrowUp": "ArrowCircleUp",
@@ -95,12 +77,6 @@
     },
     "CircleGauge": "Gauge",
     "CircleHelp": "Question",
-    "CircleHelpFilled": {
-      "icon": "Question",
-      "props": {
-        "weight": "fill"
-      }
-    },
     "CircleSlash": "Prohibit",
     "CircleStop": "StopCircle",
     "CircleX": "XCircle",
@@ -310,12 +286,6 @@
     "Share": "Share",
     "Shield": "Shield",
     "ShieldAlert": "ShieldWarning",
-    "ShieldAlertFilled": {
-      "icon": "ShieldWarning",
-      "props": {
-        "weight": "fill"
-      }
-    },
     "ShieldCheck": "ShieldCheck",
     "ShoppingBag": "ShoppingBag",
     "Shrink": "ArrowsInSimple",
@@ -375,12 +345,6 @@
     "Unlink": "LinkBreak",
     "Upload": "Upload",
     "User": "User",
-    "UserFilled": {
-      "icon": "User",
-      "props": {
-        "weight": "fill"
-      }
-    },
     "UserCheck": "UserCheck",
     "UserCircle": "UserCircle",
     "UserLock": "LockKey",
