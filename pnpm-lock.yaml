@@ -579,6 +579,9 @@ importers:
       '@react-navigation/native-stack':
         specifier: 7.21.0
         version: 7.21.0(patch_hash=990d575444c4af2ce8218b3b7a8280fe244c03abbdb32b822a2e862f791dbf42)(a3684ac879e9ec0beec4849e47b71af0)
+      '@supaterm/brand':
+        specifier: workspace:*
+        version: link:../../packages/brand
       '@supaterm/client-runtime':
         specifier: workspace:*
         version: link:../../packages/client-runtime

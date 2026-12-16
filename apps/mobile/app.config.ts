@@ -1,5 +1,9 @@
 import type { ExpoConfig } from "expo/config";
 
+import { recolorHex } from "@supaterm/brand/channels";
+import { KEY_FACE } from "@supaterm/brand/icon";
+import { ICON } from "@supaterm/brand/palette";
+
 import { BRAND_ASSET_PATHS } from "../../scripts/lib/brand-assets.ts";
 import { loadRepoEnv } from "../../scripts/lib/public-config.ts";
 
@@ -23,7 +27,8 @@ const IOS_BUNDLE_IDENTIFIER_PATTERN = /^[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/;
 
 const fromRepoRoot = (relativePath: string) => `../../${relativePath}`;
 const androidAdaptiveForeground = "./assets/android-icon-foreground.png";
-const androidAdaptiveBackgroundColor = "#151B17";
+const androidAdaptiveBackgroundColor = KEY_FACE;
+const androidMonochromeImage = "./assets/android-icon-monochrome.png";
 
 if (
   isIosPersonalTeamBuild &&
@@ -42,6 +47,8 @@ const DEVELOPMENT_ASSETS = {
   androidIcon: "./assets/android-icon-dev.png",
   androidAdaptiveForeground,
   androidAdaptiveBackgroundColor,
+  androidMonochromeImage,
+  notificationColor: recolorHex(ICON.ink, "dev"),
   androidAdaptiveBackgroundImage: "./assets/android-icon-background-dev.png",
   androidSplashIcon: "./assets/android-splash-icon-dev.png",
 } as const;
@@ -53,6 +60,8 @@ const PREVIEW_ASSETS = {
   androidIcon: "./assets/android-icon-nightly.png",
   androidAdaptiveForeground,
   androidAdaptiveBackgroundColor,
+  androidMonochromeImage,
+  notificationColor: recolorHex(ICON.ink, "nightly"),
   androidAdaptiveBackgroundImage: "./assets/android-icon-background-nightly.png",
   androidSplashIcon: "./assets/android-splash-icon-nightly.png",
 } as const;
@@ -64,6 +73,8 @@ const RELEASE_ASSETS = {
   androidIcon: "./assets/android-icon-prod.png",
   androidAdaptiveForeground,
   androidAdaptiveBackgroundColor,
+  androidMonochromeImage,
+  notificationColor: recolorHex(ICON.ink, "prod"),
   androidAdaptiveBackgroundImage: "./assets/android-icon-background-prod.png",
   androidSplashIcon: "./assets/android-splash-icon-prod.png",
 } as const;
@@ -382,6 +393,7 @@ const config: ExpoConfig = {
       backgroundColor: variant.assets.androidAdaptiveBackgroundColor,
       backgroundImage: variant.assets.androidAdaptiveBackgroundImage,
       foregroundImage: variant.assets.androidAdaptiveForeground,
+      monochromeImage: variant.assets.androidMonochromeImage,
     },
     // Opts into OnBackInvokedCallback-based back dispatch (Android 13+).
     // JS back handling survives it via react-native's Android 16 shim plus
@@ -450,6 +462,8 @@ const config: ExpoConfig = {
       "expo-notifications",
       {
         mode: "production",
+        icon: "./assets/android-notification-icon.png",
+        color: variant.assets.notificationColor,
         enableRemoteNotifications: iosPush,
         enableBackgroundRemoteNotifications: iosPush,
       },

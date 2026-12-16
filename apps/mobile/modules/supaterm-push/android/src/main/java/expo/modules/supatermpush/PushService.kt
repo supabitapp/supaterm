@@ -173,9 +173,7 @@ class PushService : ExpoFirebaseMessagingService() {
     }
     return builder
       .setStyle(Notification.BigTextStyle().bigText(body))
-      .setSmallIcon(
-        android.R.drawable.stat_notify_chat
-      ).setContentTitle(title)
+      .setSmallIcon(notificationIcon()).setContentTitle(title)
       .setContentText(body).setContentIntent(tap).setAutoCancel(true)
       .setVisibility(Notification.VISIBILITY_PRIVATE).build()
   }
@@ -207,11 +205,16 @@ class PushService : ExpoFirebaseMessagingService() {
       2,
       summary.setGroup(group).setGroupSummary(true).setOnlyAlertOnce(true)
         .setContentTitle(metadata.getString("channel"))
-        .setSmallIcon(android.R.drawable.stat_notify_chat)
+        .setSmallIcon(notificationIcon())
         .setVisibility(Notification.VISIBILITY_PRIVATE).build()
     )
   }
 }
+
+// The bolt the notifications config plugin adds to the app, which a module reaches only by name.
+internal fun Context.notificationIcon(): Int =
+  resources.getIdentifier("notification_icon", "drawable", packageName)
+    .takeIf { it != 0 } ?: android.R.drawable.stat_notify_chat
 
 internal fun Context.tapIntent(metadata: JSONObject, alert: JSONObject): PendingIntent {
   val intent = requireNotNull(packageManager.getLaunchIntentForPackage(packageName))
