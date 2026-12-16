@@ -14,6 +14,7 @@ import type {
   PullRequestSummary,
   ScopedProjectRef,
   ScopedThreadRef,
+  ThreadId,
 } from "@supaterm/contracts";
 import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -415,7 +416,8 @@ export function prepareDraftCheckout(
 export type PullRequestHandoffDetail = Pick<
   PullRequestDetail,
   "projectId" | "workspaceRoot" | "url"
-> & { readonly sourceControlKind?: string | undefined };
+> &
+  Partial<Pick<PullRequestDetail, "provider">>;
 
 export function usePullRequestHandoffs({
   environmentId,
@@ -435,7 +437,7 @@ export function usePullRequestHandoffs({
   // Prompt links hand over a URL alone, so the URL is what names the host.
   const terminology = (
     (detail && sourceControlClients.findByChangeRequestUrl(detail.url)) ||
-    sourceControlClients.get(detail?.sourceControlKind)
+    sourceControlClients.get(detail?.provider)
   ).changeRequest;
 
   /**
@@ -495,6 +497,7 @@ export function usePullRequestHandoffs({
     kind: string,
     task: PullRequestThreadTask | null,
     mode: "worktree" | "local" = "worktree",
+    draft: { draftId: DraftId; threadId: ThreadId } | null = null,
   ) => {
     if (!detail || handoff !== null) return;
     setHandoff(kind);
@@ -522,10 +525,12 @@ export function usePullRequestHandoffs({
     // The thread is opened before the checkout rather than after it, because the project's setup
     // script only runs for a checkout that knows which thread it is for — and a worktree with no
     // dependencies installed is not something anyone can test.
-    const opened = await newThread(projectRef).then(
-      (session) => session,
-      () => null,
-    );
+    const opened =
+      draft ??
+      (await newThread(projectRef).then(
+        (session) => session,
+        () => null,
+      ));
     if (cancel.signal.aborted) {
       setHandoff(null);
       return;
@@ -628,5 +633,10 @@ export function usePullRequestHandoffs({
     );
   };
 
-  return { handoff, startAsk, startHandoff };
+  return {
+    handoff,
+    startAsk,
+    startHandoff,
+    canPrepare: prepareThread.isAllowed && !prepareThread.isPending,
+  };
 }

@@ -2,15 +2,16 @@ import {
   AuthOrchestrationOperateScope,
   type EnvironmentId,
   type ProjectId,
+  type ThreadId,
 } from "@supaterm/contracts";
 import { useDebouncedValue } from "@tanstack/react-pacer";
 import { useRef, useState } from "react";
 
 import {
   readCachedPullRequestResolution,
-  usePreparePullRequestThreadAction,
   usePullRequestResolutionState,
 } from "~/state/sourceControlActions";
+import type { DraftId } from "~/composerDraftStore";
 import { cn } from "~/lib/utils";
 import { textDirection } from "~/textDirection";
 import { parsePullRequestReference } from "@supaterm/client-runtime/pull-request-link-input";
@@ -40,6 +41,7 @@ interface PullRequestThreadDialogProps {
   open: boolean;
   environmentId: EnvironmentId;
   projectId: ProjectId;
+  draft: { draftId: DraftId; threadId: ThreadId } | null;
   cwd: string | null;
   initialReference: string | null;
   onOpenChange: (open: boolean) => void;
@@ -62,6 +64,7 @@ export function PullRequestThreadDialog({
   open,
   environmentId,
   projectId,
+  draft,
   cwd,
   initialReference,
   onOpenChange,
@@ -101,9 +104,8 @@ export function PullRequestThreadDialog({
       cwd,
       reference: parsedReference,
     })?.pullRequest ?? null;
-  const preparePullRequestThreadAction = usePreparePullRequestThreadAction({ environmentId, cwd });
   const canOperateThread = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
-  const { startHandoff } = usePullRequestHandoffs({
+  const { startHandoff, canPrepare } = usePullRequestHandoffs({
     environmentId,
     detail:
       cwd === null || parsedReference === null
@@ -112,7 +114,9 @@ export function PullRequestThreadDialog({
             projectId,
             workspaceRoot: cwd,
             url: parsedReference,
-            sourceControlKind: gitStatus?.sourceControlProvider?.kind,
+            ...(gitStatus?.sourceControlProvider
+              ? { provider: gitStatus.sourceControlProvider.kind }
+              : {}),
           },
   });
 
@@ -131,9 +135,7 @@ export function PullRequestThreadDialog({
       pullRequestResolution.isFetching);
   const statusTone = pullRequestStatusTone(resolvedPullRequest?.state);
   const canCheckout = (mode: "local" | "worktree") =>
-    preparePullRequestThreadAction.isAllowed &&
-    (mode === "local" || canOperateThread) &&
-    cwd !== null;
+    canPrepare && (mode === "local" || canOperateThread) && cwd !== null;
 
   const handleConfirm = (mode: "local" | "worktree") => {
     if (!canCheckout(mode)) return;
@@ -141,7 +143,7 @@ export function PullRequestThreadDialog({
       setReferenceDirty(true);
       return;
     }
-    void startHandoff(`checkout-${mode}`, null, mode);
+    void startHandoff(`checkout-${mode}`, null, mode, draft);
     onOpenChange(false);
   };
 

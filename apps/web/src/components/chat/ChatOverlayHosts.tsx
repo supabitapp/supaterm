@@ -4,7 +4,9 @@ import type {
   OrchestrationV2ThreadProjection,
   ProjectId,
   ScopedThreadRef,
+  ThreadId,
 } from "@supaterm/contracts";
+import type { DraftId } from "~/composerDraftStore";
 import { rewindFileRestore } from "@supaterm/client-runtime/state/thread-repositories";
 import { useAtomValue } from "@effect/atom-react";
 import { Atom } from "effect/reactivity";
@@ -77,6 +79,7 @@ export function PullRequestThreadDialogHost(props: {
   readonly threadKey: string | null;
   readonly environmentId: EnvironmentId;
   readonly projectId: ProjectId;
+  readonly draft: { draftId: DraftId; threadId: ThreadId } | null;
   readonly cwd: string | null;
 }) {
   const state = useThreadOverlay(pullRequestThreadDialogAtom, props.threadKey);
@@ -87,6 +90,7 @@ export function PullRequestThreadDialogHost(props: {
       open
       environmentId={props.environmentId}
       projectId={props.projectId}
+      draft={props.draft}
       cwd={props.cwd}
       initialReference={state.initialReference}
       onOpenChange={(open) => {

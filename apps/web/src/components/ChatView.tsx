@@ -4795,6 +4795,7 @@ export default function ChatView(props: ChatViewProps) {
                   threadKey={activeThreadKey}
                   environmentId={detailsEnvironmentId}
                   projectId={detailsProjectId}
+                  draft={draftId ? { draftId, threadId: detailsThreadId } : null}
                   cwd={activeProject?.workspaceRoot ?? null}
                 />
               </ThreadFindCanvas>
