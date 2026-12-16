@@ -11,7 +11,7 @@ import { deriveSubagentElapsedMs } from "@supaterm/shared/orchestrationTiming";
 import { formatDuration, formatLiveDuration } from "@supaterm/shared/orchestrationTimingCopy";
 import { T, useGT, useMessages, select } from "gt-react-native";
 import { useState, type ReactNode } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { ScrollView, View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
@@ -143,13 +143,16 @@ export function ThreadWorkflowGroup(props: {
         </ScrollView>
       ) : null}
       {open === undefined ? null : open.members.length === 0 ? (
-        <Text
-          textRole="footnote"
-          className="border-border py-3 pr-4 text-foreground-muted"
-          style={{ borderTopWidth: StyleSheet.hairlineWidth, paddingLeft: TREE_TEXT_INSET }}
-        >
-          <T>No agents yet</T>
-        </Text>
+        <View>
+          <TreeRowSeparator />
+          <Text
+            textRole="footnote"
+            className="py-3 pr-4 text-foreground-muted"
+            style={{ paddingLeft: TREE_TEXT_INSET }}
+          >
+            <T>No agents yet</T>
+          </Text>
+        </View>
       ) : (
         open.members.map((member) => {
           const memberThreadId =
