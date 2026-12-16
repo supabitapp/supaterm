@@ -7,6 +7,7 @@ export default Effect.gen(function* () {
   // Rebuild 025's active shell index so ProjectionStore.listActiveShellIndex reads
   // $.delegatedFrom.* directly from the index instead of seeking and parsing every payload.
   yield* sql`DROP INDEX IF EXISTS orchestration_v2_projection_threads_active_shell_idx`;
+  yield* sql`DROP INDEX IF EXISTS orchestration_v2_projection_threads_delegated_from_idx`;
   yield* sql`
     CREATE INDEX orchestration_v2_projection_threads_active_shell_idx
     ON orchestration_v2_projection_threads(

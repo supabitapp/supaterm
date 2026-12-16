@@ -75,8 +75,8 @@ import Migration0146 from "./Migrations/146_EffectOutboxPruneIndex.ts";
 import Migration0147 from "./Migrations/147_WorkflowStepThreadIndex.ts";
 
 /**
- * Entries from 137 on carry upstream t3code's id and name, and upstream skips
- * keep an empty entry. Fork-only schema goes in ensureUnrecordedSchema. Never
+ * Entries from 137 on carry upstream's id and name, and upstream skips keep an
+ * empty entry. Fork-only schema goes in ensureUnrecordedSchema. Never
  * edit, renumber, or remove a shipped entry: the migrator skips every id up to
  * the highest one a database recorded.
  */
@@ -226,7 +226,7 @@ export const checkDatabaseFile = Effect.fn("checkDatabaseFile")(function* (
 
 /**
  * Fork-only schema, kept out of the ledger so migration ids stay aligned with
- * upstream t3code. Every statement must be safe to rerun on each startup.
+ * upstream. Every statement must be safe to rerun on each startup.
  */
 export const ensureUnrecordedSchema = Effect.fn("ensureUnrecordedSchema")(function* () {
   const sql = yield* SqlClient.SqlClient;

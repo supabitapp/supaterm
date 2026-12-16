@@ -190,11 +190,12 @@ describe("runMigrations", () => {
       }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
   );
 
-  it.effect("upgrades a database that built part of upstream 137 to 146 outside the ledger", () =>
+  it.effect("upgrades a database that built upstream 137 to 146 outside the ledger", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       yield* runMigrations({ toMigrationInclusive: 50 });
       yield* sql`ALTER TABLE scheduled_tasks ADD COLUMN send_mode TEXT NOT NULL DEFAULT 'queue'`;
+      yield* sql`ALTER TABLE scheduled_tasks ADD COLUMN last_run_queued INTEGER NOT NULL DEFAULT 0`;
       yield* sql`
         CREATE INDEX orchestration_v2_effect_outbox_claim_order_idx
         ON orchestration_v2_effect_outbox(status, available_at, created_at, effect_id)

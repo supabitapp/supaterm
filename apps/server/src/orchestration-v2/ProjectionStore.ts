@@ -12771,12 +12771,8 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       const older = sql`
         SELECT t.thread_id, t.project_id,
           ${field("$.doneAt")} AS done_at,
-          t.thread_id IN (
-            SELECT delegated.thread_id FROM orchestration_v2_projection_threads delegated
-              INDEXED BY orchestration_v2_projection_threads_delegated_from_idx
-            WHERE CASE WHEN json_valid(delegated.payload_json)
-              THEN json_type(delegated.payload_json, '$.delegatedFrom') END = 'object'
-          ) AS delegated
+          ${field("$.delegatedFrom.environmentId")} AS delegated_from_environment_id,
+          ${field("$.delegatedFrom.threadId")} AS delegated_from_thread_id
         FROM orchestration_v2_projection_threads t ${index}
         WHERE t.deleted_at IS NULL
           AND t.archived_at IS NULL
@@ -12790,7 +12786,8 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
           ? sql`older.done_at < ${before.doneAt}`
           : sql`(older.done_at < ${before.doneAt}
               OR (older.done_at = ${before.doneAt} AND older.thread_id > ${before.threadId}))`;
-      const listed = sql`${belowCursor} AND NOT older.delegated`;
+      const listed = sql`${belowCursor}
+        AND (older.delegated_from_environment_id IS NULL OR older.delegated_from_thread_id IS NULL)`;
       const pageRows =
         limit === 0
           ? []

@@ -8,10 +8,12 @@ from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from rename_rules import rename_content
 
+FROZEN_THROUGH = 50
 ALIGNED_FROM = 137
 DIR = "apps/server/src/persistence/Migrations"
 ROOT = Path(__file__).resolve().parents[4]
-ENTRY = re.compile(r'^\s*\[(\d+), "(\w+)", Migration\d+\],$', re.M)
+ENTRY = re.compile(r'^\s*\[(\d+), "(\w+)", Migration(\d+)\],$', re.M)
+IMPORT = re.compile(r'^import Migration(\d+) from "\./Migrations/(\d+_\w+)\.ts";$', re.M)
 FILE = re.compile(r"^(\d+)_(\w+)\.ts$")
 
 
@@ -22,9 +24,19 @@ def upstream_migrations(upstream: str, ref: str) -> dict[int, str]:
     return {int(m[1]): m[2] for m in map(FILE.match, names) if m and int(m[1]) >= ALIGNED_FROM}
 
 
-def fork_migrations() -> dict[int, str]:
+def fork_migrations(problems: list[str]) -> dict[int, str]:
     text = (ROOT / "apps/server/src/persistence/Migrations.ts").read_text()
-    return {int(i): name for i, name in ENTRY.findall(text) if int(i) >= ALIGNED_FROM}
+    files = {int(binding): file for binding, file in IMPORT.findall(text)}
+    entries = {}
+    for id_, name, binding in ENTRY.findall(text):
+        id_ = int(id_)
+        if FROZEN_THROUGH < id_ < ALIGNED_FROM:
+            problems.append(f"{id_}_{name}: ids {FROZEN_THROUGH + 1} to {ALIGNED_FROM - 1} stay empty")
+        if int(binding) != id_ or files.get(int(binding)) != f"{id_:03d}_{name}":
+            problems.append(f"{id_}_{name}: entry runs Migration{binding} from {files.get(int(binding))}")
+        if id_ >= ALIGNED_FROM:
+            entries[id_] = name
+    return entries
 
 
 def main() -> int:
@@ -35,9 +47,9 @@ def main() -> int:
     parser.add_argument("--ref", required=True, help="upstream commit the port sweeps through")
     args = parser.parse_args()
 
+    problems: list[str] = []
     upstream = upstream_migrations(args.upstream, args.ref)
-    fork = fork_migrations()
-    problems = []
+    fork = fork_migrations(problems)
     for id_ in sorted(upstream.keys() | fork.keys()):
         theirs, ours = upstream.get(id_), fork.get(id_)
         if ours is None:
