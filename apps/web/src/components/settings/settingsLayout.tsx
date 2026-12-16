@@ -259,7 +259,7 @@ export function SettingsSection({
           className="flex min-h-7 flex-wrap items-center justify-between gap-x-4 gap-y-1"
         >
           <div className="flex min-w-0 items-center gap-1">
-            <h2 className="flex min-h-7 items-center gap-2 text-base font-semibold text-foreground wrap-anywhere">
+            <h2 className="flex min-h-7 items-center gap-2 text-base font-semibold text-foreground wrap-anywhere in-data-settings-compact:text-sm in-data-settings-compact:font-medium in-data-settings-compact:text-muted-foreground">
               {icon}
               <span dir={typeof title === "string" ? textDirection(title) : undefined}>
                 {title}
@@ -601,7 +601,7 @@ export function useSettingsControlLock({
     context !== null && (context.scope.kind === "project" || context.scope.kind === "checkout");
   const scopedKeys = settingKeys.filter(isProjectScopedSettingKey);
   const environmentWide = isProjectScope && serverScoped && scopedKeys.length === 0;
-  const deviceReadOnly = isProjectScope && devicePreference;
+  const deviceReadOnly = isProjectScope && devicePreference && !context.deviceOnly;
   const unavailable =
     serverScoped &&
     (!canWriteSettings ||
@@ -733,11 +733,13 @@ export function SettingsPageContainer({
   children,
   className,
   width = "readable",
+  compact = false,
   searchTargetFallbacks,
 }: {
   children: ReactNode;
   className?: string;
   width?: WorkspacePageWidth;
+  compact?: boolean;
   searchTargetFallbacks?: Readonly<Record<string, string | undefined>>;
 }) {
   const navigate = useNavigate();
@@ -766,7 +768,11 @@ export function SettingsPageContainer({
         className="topbar-scroll-fade scrollbar-gutter-both flex-1 overflow-y-auto"
         data-settings-page-scroll
       >
-        <WorkspacePageContainer width={width} className={className}>
+        <WorkspacePageContainer
+          width={width}
+          data-settings-compact={compact || undefined}
+          className={cn(compact && "max-w-3xl gap-7", className)}
+        >
           <SettingsScopeSentence />
           {children}
         </WorkspacePageContainer>

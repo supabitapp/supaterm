@@ -8975,15 +8975,15 @@
     " ausführen. Genehmige nur eine Anmeldung, die du dort gerade gestartet hast."
   ],
   "e9f4b93c4ec30453": "Anmeldecode",
-  "3b67c1782e0cb067": [
-    "Erstelle einen unter Einstellungen → Freigabe & Zugriff oder führe",
-    " ",
+  "81374104d172a2c3": [
+    "Create one in Settings → Connections, or run ",
     {
       "t": "code",
       "i": 1,
       "c": "supaterm auth pairing create"
     },
-    " auf diesem Rechner aus."
+    " ",
+    "on this machine."
   ],
   "9699d255b374e215": "Was es tun darf",
   "7220c1d632f4fa9f": "Es kann Threads starten, ihnen Nachrichten senden und sie stoppen, und keiner davon kann mit mehr als diesem Modus laufen.",
@@ -9776,21 +9776,13 @@
     },
     " kann keine Kopplungscodes erstellen."
   ],
-  "328711cef53afae8": [
-    "Erstelle einen Link auf ",
+  "00a83051d77b8461": [
+    "This environment is already linked to ",
     {
       "i": 1,
       "v": "v"
     },
-    ": Einstellungen → Freigabe & Zugriff → Autorisierte Clients → Link erstellen, und füge den Code dann hier ein."
-  ],
-  "b45e9badadee2740": [
-    "Diese Umgebung ist bereits mit ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " verknüpft. Der Agent kann diese Verknüpfung so verwenden; ändere den Zugriff unter Einstellungen → Umgebungen."
+    ". The agent can use that link as it is; change its access in Settings → Connections."
   ],
   "000b0df227182d39": "Andere Adresse…",
   "02a9a9ff42e37247": "einer verknüpften Umgebung",
@@ -12965,7 +12957,7 @@
   "354737c4fb2ad54c": "Computer",
   "a840fd2c23913882": "Koppeln",
   "98045d469f0a9baa": "Wo erhalte ich eine Einladung?",
-  "3ba2e728cc415e4f": "Öffne auf dem anderen Computer Einstellungen → Freigabe & Zugriff → Gerät hinzufügen.",
+  "f4ff25e02e8b29da": "On the other computer, open Settings → Connections → Add device.",
   "4f5fd40a778ea875": [
     "Starte dort zuerst Supaterm oder führe ",
     {
@@ -12993,14 +12985,15 @@
   "ee5ea2a473b25b0c": "Telefon einrichten",
   "dec8a9bdf3bcd653": "Telefon verbinden",
   "cdcdc54a444a3636": "Mit der Kamera deines Smartphones scannen.",
-  "e7043f1f630e7b9c": [
-    "Füge zur direkten Kopplung unter ",
+  "3aa7f57db4627b55": [
+    "For direct pairing, add a device in",
+    " ",
     {
       "t": "Link",
       "i": 1,
-      "c": "Freigabe & Zugriff"
+      "c": "Connections"
     },
-    " ein Gerät hinzu."
+    "."
   ],
   "fc62301bc47fb926": "Wähle die Zugriffsrechte für dein Telefon und kopple es dann in der App.",
   "7f5a37821edc1814": "Erlaubt",
@@ -15270,16 +15263,18 @@
   "c1870c996d00a8f9": ["Route zu ", ["environment"], " hinzufügen"],
   "5cfe84c84ebab779": ["Mit ", ["environment"], " verbinden"],
   "57523972fdd8efe5": "Kopple diesen Rechner erneut über eine andere Adresse, etwa seinen Tailscale-Namen. Er wird den vorhandenen Routen hinzugefügt, statt einen zweiten Rechner anzulegen.",
-  "992762e796535e13": [
-    "Erstelle auf ",
+  "872f54749403dfed": [
+    "Create a pairing code on ",
     ["environment"],
-    " einen Kopplungscode, in dessen Einstellungen → Freigabe & Zugriff oder mit `supaterm auth pairing create`, und gib ihn hier ein."
+    ", in its Settings → Connections or with `supaterm auth pairing create`, and enter it here."
   ],
   "b9ef8b708adba03c": "Lokale SSH-Konfiguration, Agent und Tunnel für das Backend verwenden.",
   "6376c778fad07067": "Gib einen Backend-Host und einen Kopplungscode ein.",
-  "b2c08337cc79bfa1": "Öffne auf dem anderen Computer Einstellungen → Freigabe & Zugriff → Gerät hinzufügen.",
-  "ac795452ef59bd82": "Füge eine Einladung aus Supaterm ein oder gib unter „Erweitert“ eine Adresse und einen Code ein.",
+  "aa963ce260218c4f": "On the other computer, open Settings → Connections → Add device.",
+  "f99ae64efd13a6f4": "Paste an invitation from Supaterm or enter an address and code.",
   "60adb9ac8a8e147c": "Verbindungsmethode",
+  "b1e9f89276e44442": "Address or SSH",
+  "516af95b9d8c63b1": "Address and code",
   "26f1c8878ff5e122": "Wird hinzugefügt…",
   "b7839c9072cf0aa7": "Route hinzufügen",
   "e147ee6a5a38e6cd": "Host",
@@ -15497,7 +15492,6 @@
   ],
   "dd875ef79956ae6a": "Andere widerrufen",
   "617d528b88e0b236": "Zugriff für alle Clients außer diesem widerrufen",
-  "4fd3808309a9d2a3": "Keine anderen Clients zum Widerrufen",
   "5fd692a22b4f0eca": "Klicke erneut, um alle anderen Clients zu widerrufen. Jeder braucht dann einen neuen Kopplungslink zum erneuten Verbinden.",
   "d15bc134303f23f2": "Standard",
   "814f90c6276141ed": "Einrichten",
@@ -16047,13 +16041,23 @@
   "7174ec78d27b54d4": "Weitere Aktionen für diesen Rechner",
   "70cf445fcddd0a13": "Loslösen",
   "a0264063c718257f": "Anheften",
+  "c420eb5523783f60": "Give a phone, browser, or computer access to this machine.",
+  "41b4a941d274e7ce": "This connection cannot grant access to other devices.",
+  "71165a3964f9a6b1": "Network access on",
+  "c42f564d60933ad4": "Network access off",
   "32f50e2de26da758": "Version",
   "7bc4713b617218c1": "Server",
   "a6fb12d3c1a0859c": "Update wiederholen",
   "72dea87608e4858d": ["Auf ", ["version"], " aktualisieren"],
   "8989a7161d9ee018": "Erlaubt anderen Geräten, die lokalen Server dieses Rechners zu öffnen: auf dem Gerät geladene Browser-Tabs, Auf diesem Gerät öffnen und Portweiterleitung. Aus: Browser-Tabs werden von diesem Rechner gestreamt.",
   "5eb790ca0f90e09a": "Vorschau-Tunnel erlauben",
+  "b26c0e60fa55793f": "MCP access",
   "a353886ba6693ab7": "Autorisierte Clients",
+  "30bbb898c5cfde05": "Paired devices",
+  "d957c0b43a644b6a": "Pairing links",
+  "78901263cee625c0": "Your permissions",
+  "1b951aae7e7cf78b": "Network & server",
+  "13358be809b1ba8a": "Use in another app (MCP)",
   "320abbac2c297ca3": "Netzwerkzugriff aktivieren?",
   "e3f8e8aa11137a18": "Netzwerkzugriff deaktivieren?",
   "c6997c6cdd6c6096": "Geräte, die über dein lokales Netzwerk verbunden sind, werden getrennt. Bestehende Tunnel wie Tailscale HTTPS funktionieren weiter. Supaterm wird neu gestartet.",
@@ -16083,7 +16087,9 @@
   "26562aa6a47c090c": "Umgebungen anzeigen als",
   "32ba54fde0d97929": "Karte",
   "b11c890761d84354": "Liste",
-  "493685e264877b13": "Zugriff wird angezeigt für",
+  "fcc9ee8e6a7a65e7": "Connect to another environment",
+  "200babd6e7536152": "Use an invitation, a server address, or SSH.",
+  "a94086e5f9391fd9": "Use an invitation or a server address and pairing code.",
   "5b2287f7b10cfa2f": "Offline",
   "03f150efa96ec728": "Zu Windows wechseln",
   "afc05571f465a89b": [
@@ -17267,13 +17273,13 @@
   "130e51beb6cf5aad": "Umgebung verknüpfen",
   "122c3e355699e69d": "Agenten hier können dort dann Threads starten, ihnen Nachrichten senden und auf sie warten. Sie erscheint unter „Autorisierte Clients“ in „Freigabe & Zugriff“ dieser Umgebung und kann dort widerrufen werden.",
   "dc9a0b68d101e904": "Bereits verknüpft. Erneutes Verknüpfen verlängert sie mit dem gewählten Zugriff.",
-  "a86e14983b2d2297": [
-    "Öffne auf ",
+  "2e76bcac39a70f98": [
+    "On ",
     {
       "i": 1,
       "v": "v"
     },
-    " Einstellungen → Freigabe & Zugriff → Gerät hinzufügen. Erstelle eine Einladung und kopiere den Code unter „Autorisierte Clients“."
+    ", open Settings → Connections → Add device. Create an invitation, then copy its code from Authorized clients."
   ],
   "9920fdb274a59504": "Bevorzugen",
   "ca272a649715dd4d": "Normal",
@@ -17947,7 +17953,7 @@
   "6151cc7a298e94ad": "Verbunden. Gekoppelte Clients können diesen Host von überall erreichen.",
   "3ab018121968dcd9": "Ein anderer Host verwendet diese Relay-Identität. Schalte das verschlüsselte Relay aus und wieder ein, um dich hier erneut zu verbinden.",
   "68bbf18417755d14": "Die URL des Relay-Servers ist ungültig.",
-  "00190f0fb2325882": "Verbinde deine anderen Geräte von überall mit Ende-zu-Ende-Verschlüsselung. Schalte es ein und verwende dann unten „Gerät hinzufügen“.",
+  "7bb29cc3dda6b592": "Connect your other devices from anywhere with end-to-end encryption.",
   "3912c6937c69cb32": "Verschlüsseltes Relay aktivieren",
   "b745d481a18e6108": "Aus",
   "66767f7dc1521327": "PRs lesen",
@@ -18143,13 +18149,11 @@
   "ef20582ba8216c2d": "Von diesem Gerät entfernen…",
   "f43cde9caafdd870": ["Gib diese URL einem Agenten, der auf diesem Rechner läuft: ", ["url"]],
   "b1c1013f48732aec": ["Gib diese URL einem Agenten, der diese Umgebung erreichen kann: ", ["url"]],
-  "65bd4de1da736b95": "Klicke auf „Umgebung hinzufügen“, um eine weitere Umgebung zu koppeln.",
   "217b8df0fc8e3f8c": "Die Zwischenablage-API ist beim Kopieren der MCP-URL nicht verfügbar.",
   "1cd9f4b9279781b9": "Die MCP-URL konnte nicht in die Zwischenablage kopiert werden.",
   "579a261154e2db62": "MCP-URL kopieren",
   "4a1e6124e121d54f": "Trace-ID kopieren",
   "ffd3cdd328e21c9d": "Kopieren",
-  "903d91cbbe864b52": "Keine gespeicherten Remote-Umgebungen",
   "f46bd9deba952316": "am",
   "eb4bbb64200e9ec6": "in",
   "f8b3f2e302dc515d": "Umgebungsbereich",
@@ -18380,8 +18384,10 @@
   "3536e53c8aeccfaa": "Standardeinstellungen wiederherstellen?",
   "921adb918d97c345": ["Dadurch wird zurückgesetzt: ", ["settings"], "."],
   "ca14743711c0ef6a": "Design-Einstellungen konnten nicht wiederhergestellt werden",
+  "b5402fb21c2454c5": "Language & time",
   "93e77eba1c480f8b": "Toasts für andere Threads anzeigen, während Supaterm im Fokus ist.",
   "6274c9c302ffafc6": "Seitenleiste",
+  "326934822084f11b": "Sidebar settings",
   "3f4f453f6a8271a1": "Thread-Gruppierung",
   "7f5a98c21b0f8cdc": "Projektgruppierung",
   "dc07aa37cbf0c321": "Projektgruppierung",
@@ -18395,7 +18401,6 @@
   "70b4bb9938ab89c9": "Löschen von Threads bestätigen",
   "2b42a6f8702cb50c": "Bestätigung beim Schließen des Terminals",
   "b9f28d29b2d048d5": "Schließen von Terminals bestätigen",
-  "5800d26cbadde60a": "Anzeige",
   "adb4495ad10d3d7a": "Richtung der Nutzungslimit-Balken",
   "2a01e35f7bd517f9": "Sprache",
   "efd58f92664aa033": "Zeitformat",
@@ -19749,9 +19754,9 @@
   "65be55ab7a5695a0": "Labs",
   "b9048fe222bb7936": "Info",
   "aba29d437ae25c42": "Präferenzen",
-  "6eefc4a4a2fea182": "Code",
+  "3b58bb3ee11da63c": "Projects & code",
+  "a552075ceda419bc": "App & updates",
   "b35682794f0edef1": "Verbindungen",
-  "cbc8c349c33c0b8b": "Mehr",
   "b9ffed6cd6a28aed": [["label"], "-Konten und -Token"],
   "867dca6444e71536": [["label"], "-Anmeldedaten"],
   "a8d7d1d70106bab1": [
@@ -19814,6 +19819,7 @@
   "a181158563328a09": "seitenleiste standard status projekt posteingang",
   "c545435b9a68df44": "gleiche repositorys zusammenfassen umgebungen seitenleiste",
   "39194bef4bf64ce3": "ausblenden anzeigen Seitenleiste Tabs Pull Requests Issues Nutzung",
+  "385e2a8cb44620ed": "Sidebar visibility",
   "097214df6550b5b2": "projekte sortieren seitenleiste manuell erstellt zuletzt",
   "00c6864b8b2efc98": "„Projekt hinzufügen“ startet in",
   "c7b97f0636ba5228": "basisverzeichnis ordner browser pfad home",
@@ -19954,7 +19960,10 @@
   "918229b38ab2c831": "Vorschau-Tunnel",
   "f3ad6fb1c4a347e5": "localhost loopback portweiterleitung auf diesem gerät öffnen browser tabs streamen sicherheit port forwarding",
   "c9830652a255727f": "verbindungen server backend lokal remote zugriff administrativ berechtigungen bereich kopplungslinks qr-code autorisierte clients sitzungen widerrufen endpunkt",
+  "9d13d5e6e4b955c8": "Add device",
   "2bfd80524ac02619": "Kopplungswörter Wörter Gerät hinzufügen pairing words",
+  "921b6adacedf20a1": "pair a phone mobile tablet browser invitation QR code",
+  "f764cc5535170883": "pairing my phone iPhone Android",
   "51a915c9766bd28c": "hinzufügen koppeln backend host code ssh konfiguration agent tunnel gespeichert",
   "4bfcc5874edbfbc4": "Lastverteilung",
   "71d313d6073a3f20": "automatisch rechner umgebung ressourcen cpu speicher kapazität präferenz gewichtung gemeinsame projekte",

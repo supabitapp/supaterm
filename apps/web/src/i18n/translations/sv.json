@@ -8887,15 +8887,15 @@
     ". Godkänn bara en inloggning du precis har startat där."
   ],
   "e9f4b93c4ec30453": "Inloggningskod",
-  "3b67c1782e0cb067": [
-    "Skapa en i Inställningar → Delning och åtkomst, eller kör",
-    " ",
+  "81374104d172a2c3": [
+    "Create one in Settings → Connections, or run ",
     {
       "t": "code",
       "i": 1,
       "c": "supaterm auth pairing create"
     },
-    " på den här datorn."
+    " ",
+    "on this machine."
   ],
   "9699d255b374e215": "Vad den får göra",
   "7220c1d632f4fa9f": "Den kan starta, skicka meddelanden till och stoppa trådar, och ingen av dem kan köras med mer än det här läget.",
@@ -9678,21 +9678,13 @@
     },
     " kan inte skapa parkopplingskoder."
   ],
-  "328711cef53afae8": [
-    "Skapa en länk på ",
+  "00a83051d77b8461": [
+    "This environment is already linked to ",
     {
       "i": 1,
       "v": "v"
     },
-    ": Inställningar → Delning och åtkomst → Auktoriserade klienter → Skapa länk och klistra sedan in dess kod här."
-  ],
-  "b45e9badadee2740": [
-    "Den här miljön är redan länkad till ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ". Agenten kan använda den länken som den är; ändra dess åtkomst under Inställningar → Miljöer."
+    ". The agent can use that link as it is; change its access in Settings → Connections."
   ],
   "000b0df227182d39": "En annan adress…",
   "02a9a9ff42e37247": "en länkad miljö",
@@ -12810,7 +12802,7 @@
   "354737c4fb2ad54c": "Dator",
   "a840fd2c23913882": "Parkoppla",
   "98045d469f0a9baa": "Var får jag en inbjudan?",
-  "3ba2e728cc415e4f": "Öppna Inställningar → Delning och åtkomst → Lägg till enhet på den andra datorn.",
+  "f4ff25e02e8b29da": "On the other computer, open Settings → Connections → Add device.",
   "4f5fd40a778ea875": [
     "Starta Supaterm eller kör ",
     {
@@ -12838,12 +12830,13 @@
   "ee5ea2a473b25b0c": "Ställ in telefonen",
   "dec8a9bdf3bcd653": "Anslut din telefon",
   "cdcdc54a444a3636": "Skanna med telefonens kamera.",
-  "e7043f1f630e7b9c": [
-    "För direkt parkoppling lägger du till en enhet under ",
+  "3aa7f57db4627b55": [
+    "For direct pairing, add a device in",
+    " ",
     {
       "t": "Link",
       "i": 1,
-      "c": "Delning och åtkomst"
+      "c": "Connections"
     },
     "."
   ],
@@ -15183,16 +15176,18 @@
   "c1870c996d00a8f9": ["Lägg till en rutt till ", ["environment"]],
   "5cfe84c84ebab779": ["Anslut till ", ["environment"]],
   "57523972fdd8efe5": "Parkoppla den här datorn igen via en annan adress, till exempel dess Tailscale-namn. Den ansluter till de befintliga rutterna i stället för att lägga till en andra dator.",
-  "992762e796535e13": [
-    "Skapa en parkopplingskod på ",
+  "872f54749403dfed": [
+    "Create a pairing code on ",
     ["environment"],
-    ", i dess Inställningar → Delning och åtkomst eller med `supaterm auth pairing create`, och ange den här."
+    ", in its Settings → Connections or with `supaterm auth pairing create`, and enter it here."
   ],
   "b9ef8b708adba03c": "Använd lokal SSH-konfiguration, agent och tunnlar för backenden.",
   "6376c778fad07067": "Ange en backend-värd och en parkopplingskod.",
-  "b2c08337cc79bfa1": "Öppna Inställningar → Delning och åtkomst → Lägg till enhet på den andra datorn.",
-  "ac795452ef59bd82": "Klistra in en inbjudan från Supaterm eller välj Avancerat för att ange adress och kod.",
+  "aa963ce260218c4f": "On the other computer, open Settings → Connections → Add device.",
+  "f99ae64efd13a6f4": "Paste an invitation from Supaterm or enter an address and code.",
   "60adb9ac8a8e147c": "Anslutningsmetod",
+  "b1e9f89276e44442": "Address or SSH",
+  "516af95b9d8c63b1": "Address and code",
   "26f1c8878ff5e122": "Lägger till…",
   "b7839c9072cf0aa7": "Lägg till rutt",
   "e147ee6a5a38e6cd": "Värd",
@@ -15410,7 +15405,6 @@
   ],
   "dd875ef79956ae6a": "Återkalla andra",
   "617d528b88e0b236": "Återkalla åtkomsten för alla klienter utom den här",
-  "4fd3808309a9d2a3": "Inga andra klienter att återkalla",
   "5fd692a22b4f0eca": "Klicka igen för att återkalla alla andra klienter. Var och en behöver en ny parkopplingslänk för att återansluta.",
   "d15bc134303f23f2": "Standard",
   "814f90c6276141ed": "Konfigurera",
@@ -15948,13 +15942,23 @@
   "7174ec78d27b54d4": "Fler åtgärder för den här datorn",
   "70cf445fcddd0a13": "Lossa",
   "a0264063c718257f": "Fäst",
+  "c420eb5523783f60": "Give a phone, browser, or computer access to this machine.",
+  "41b4a941d274e7ce": "This connection cannot grant access to other devices.",
+  "71165a3964f9a6b1": "Network access on",
+  "c42f564d60933ad4": "Network access off",
   "32f50e2de26da758": "Version",
   "7bc4713b617218c1": "server",
   "a6fb12d3c1a0859c": "Försök uppdatera igen",
   "72dea87608e4858d": ["Uppdatera till ", ["version"]],
   "8989a7161d9ee018": "Låter andra enheter öppna den här datorns lokala servrar: webbläsarflikar som läses in på enheten, Öppna på den här enheten och portvidarebefordran. Av: webbläsarflikar strömmas från den här datorn.",
   "5eb790ca0f90e09a": "Tillåt förhandsgranskningstunneln",
+  "b26c0e60fa55793f": "MCP access",
   "a353886ba6693ab7": "Auktoriserade klienter",
+  "30bbb898c5cfde05": "Paired devices",
+  "d957c0b43a644b6a": "Pairing links",
+  "78901263cee625c0": "Your permissions",
+  "1b951aae7e7cf78b": "Network & server",
+  "13358be809b1ba8a": "Use in another app (MCP)",
   "320abbac2c297ca3": "Aktivera nätverksåtkomst?",
   "e3f8e8aa11137a18": "Inaktivera nätverksåtkomst?",
   "c6997c6cdd6c6096": "Enheter som är anslutna via ditt lokala nätverk kopplas från. Befintliga tunnlar, som Tailscale HTTPS, fortsätter att fungera. Supaterm startas om.",
@@ -15984,7 +15988,9 @@
   "26562aa6a47c090c": "Visa miljöer som",
   "32ba54fde0d97929": "Karta",
   "b11c890761d84354": "Lista",
-  "493685e264877b13": "Visar åtkomst för",
+  "fcc9ee8e6a7a65e7": "Connect to another environment",
+  "200babd6e7536152": "Use an invitation, a server address, or SSH.",
+  "a94086e5f9391fd9": "Use an invitation or a server address and pairing code.",
   "5b2287f7b10cfa2f": "Offline",
   "03f150efa96ec728": "Byt till Windows",
   "afc05571f465a89b": [
@@ -17140,13 +17146,13 @@
   "130e51beb6cf5aad": "Länka en miljö",
   "122c3e355699e69d": "Agenter här kan sedan starta, skicka meddelanden till och vänta på trådar där. Den visas under Auktoriserade klienter i miljöns Delning och åtkomst, där den kan återkallas.",
   "dc9a0b68d101e904": "Redan länkad. Om du länkar igen förnyas den med den åtkomst du väljer.",
-  "a86e14983b2d2297": [
-    "Öppna Inställningar → Delning och åtkomst → Lägg till enhet på ",
+  "2e76bcac39a70f98": [
+    "On ",
     {
       "i": 1,
       "v": "v"
     },
-    ". Skapa en inbjudan och kopiera koden från Auktoriserade klienter."
+    ", open Settings → Connections → Add device. Create an invitation, then copy its code from Authorized clients."
   ],
   "9920fdb274a59504": "Föredra",
   "ca272a649715dd4d": "Normal",
@@ -17816,7 +17822,7 @@
   "6151cc7a298e94ad": "Ansluten. Parkopplade klienter kan nå den här värden var som helst ifrån.",
   "3ab018121968dcd9": "En annan värd använder den här reläidentiteten. Stäng av och slå på Encrypted Relay för att återansluta här.",
   "68bbf18417755d14": "Reläserverns URL är ogiltig.",
-  "00190f0fb2325882": "Anslut dina andra enheter var som helst ifrån med end-to-end-kryptering. Slå på det och använd sedan Lägg till enhet nedan.",
+  "7bb29cc3dda6b592": "Connect your other devices from anywhere with end-to-end encryption.",
   "3912c6937c69cb32": "Aktivera Encrypted Relay",
   "b745d481a18e6108": "Av",
   "66767f7dc1521327": "Läs PR",
@@ -18024,13 +18030,11 @@
   "ef20582ba8216c2d": "Ta bort från den här enheten…",
   "f43cde9caafdd870": ["Ge denna URL till en agent som körs på den här datorn: ", ["url"]],
   "b1c1013f48732aec": ["Ge denna URL till en agent som kan nå den här miljön: ", ["url"]],
-  "65bd4de1da736b95": "Klicka på ”Lägg till miljö” för att parkoppla en annan miljö.",
   "217b8df0fc8e3f8c": "Urklipps-API:t är inte tillgängligt vid kopiering av MCP-URL:en.",
   "1cd9f4b9279781b9": "Kunde inte kopiera MCP-URL:en till urklipp.",
   "579a261154e2db62": "Kopiera MCP-URL",
   "4a1e6124e121d54f": "Kopiera spårnings-ID",
   "ffd3cdd328e21c9d": "Kopiera",
-  "903d91cbbe864b52": "Inga sparade fjärrmiljöer",
   "f46bd9deba952316": "på",
   "eb4bbb64200e9ec6": "i",
   "f8b3f2e302dc515d": "Miljöomfång",
@@ -18262,8 +18266,10 @@
   "3536e53c8aeccfaa": "Återställa standardinställningarna?",
   "921adb918d97c345": ["Följande återställs: ", ["settings"], "."],
   "ca14743711c0ef6a": "Kunde inte återställa temainställningarna",
+  "b5402fb21c2454c5": "Language & time",
   "93e77eba1c480f8b": "Visa notiser för andra trådar medan Supaterm har fokus.",
   "6274c9c302ffafc6": "Sidofält",
+  "326934822084f11b": "Sidebar settings",
   "3f4f453f6a8271a1": "trådgruppering",
   "7f5a98c21b0f8cdc": "projektgruppering",
   "dc07aa37cbf0c321": "Projektgruppering",
@@ -18277,7 +18283,6 @@
   "70b4bb9938ab89c9": "Bekräfta borttagning av trådar",
   "2b42a6f8702cb50c": "bekräftelse vid stängning av terminal",
   "b9f28d29b2d048d5": "Bekräfta stängning av terminaler",
-  "5800d26cbadde60a": "Visning",
   "adb4495ad10d3d7a": "riktning för användningsgränsstaplar",
   "2a01e35f7bd517f9": "språk",
   "efd58f92664aa033": "tidsformat",
@@ -19608,9 +19613,9 @@
   "65be55ab7a5695a0": "Labs",
   "b9048fe222bb7936": "Om",
   "aba29d437ae25c42": "Inställningar",
-  "6eefc4a4a2fea182": "Kod",
+  "3b58bb3ee11da63c": "Projects & code",
+  "a552075ceda419bc": "App & updates",
   "b35682794f0edef1": "Anslutningar",
-  "cbc8c349c33c0b8b": "Mer",
   "b9ffed6cd6a28aed": [["label"], "-konton och token"],
   "867dca6444e71536": ["Autentiseringsuppgifter för ", ["label"]],
   "a8d7d1d70106bab1": [
@@ -19673,6 +19678,7 @@
   "a181158563328a09": "sidofält standard status projekt inkorg",
   "c545435b9a68df44": "kombinera matchande repon miljöer sidofält",
   "39194bef4bf64ce3": "dölj visa sidofält flikar pull requests ärenden användning",
+  "385e2a8cb44620ed": "Sidebar visibility",
   "097214df6550b5b2": "sortera projekt sidofält manuellt skapade senaste",
   "00c6864b8b2efc98": "Lägg till projekt startar i",
   "c7b97f0636ba5228": "baskatalog mapp bläddra sökväg hem",
@@ -19813,7 +19819,10 @@
   "918229b38ab2c831": "Förhandsgranskningstunnel",
   "f3ad6fb1c4a347e5": "localhost loopback portvidarebefordran öppna på den här enheten webbläsarflikar strömma säkerhet port forwarding",
   "c9830652a255727f": "anslutningar server backend lokal fjärråtkomst administrativa behörigheter omfång parkopplingslänkar qr-kod auktoriserade klienter sessioner återkalla slutpunkt",
+  "9d13d5e6e4b955c8": "Add device",
   "2bfd80524ac02619": "parkopplingsord ord lägg till enhet pairing words",
+  "921b6adacedf20a1": "pair a phone mobile tablet browser invitation QR code",
+  "f764cc5535170883": "pairing my phone iPhone Android",
   "51a915c9766bd28c": "lägg till parkoppla backend värd kod ssh konfiguration agent tunnel sparad",
   "4bfcc5874edbfbc4": "Lastbalansering",
   "71d313d6073a3f20": "automatisk dator miljö resurser cpu minne kapacitet preferens vikt delade projekt",

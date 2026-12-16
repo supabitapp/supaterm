@@ -8797,15 +8797,15 @@
     ". Only approve a sign-in you just started there."
   ],
   "e9f4b93c4ec30453": "Sign-in code",
-  "3b67c1782e0cb067": [
-    "Create one in Settings → Sharing & access, or run",
-    " ",
+  "81374104d172a2c3": [
+    "Create one in Settings → Connections, or run ",
     {
       "t": "code",
       "i": 1,
       "c": "supaterm auth pairing create"
     },
-    " on this machine."
+    " ",
+    "on this machine."
   ],
   "9699d255b374e215": "What it may do",
   "7220c1d632f4fa9f": "It can start, message and stop threads, and none of them can run with more than this mode.",
@@ -9588,21 +9588,13 @@
     },
     " cannot create pairing codes."
   ],
-  "328711cef53afae8": [
-    "Create a link on ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ": Settings → Sharing & access → Authorized clients → Create link, then paste its code here."
-  ],
-  "b45e9badadee2740": [
+  "00a83051d77b8461": [
     "This environment is already linked to ",
     {
       "i": 1,
       "v": "v"
     },
-    ". The agent can use that link as it is; change its access in Settings → Environments."
+    ". The agent can use that link as it is; change its access in Settings → Connections."
   ],
   "000b0df227182d39": "Another address…",
   "02a9a9ff42e37247": "a linked environment",
@@ -12688,7 +12680,7 @@
   "354737c4fb2ad54c": "Computer",
   "a840fd2c23913882": "Pair",
   "98045d469f0a9baa": "Where do I get an invitation?",
-  "3ba2e728cc415e4f": "On the other computer, open Settings → Sharing & access → Add device.",
+  "f4ff25e02e8b29da": "On the other computer, open Settings → Connections → Add device.",
   "4f5fd40a778ea875": [
     "Start Supaterm or run ",
     {
@@ -12717,13 +12709,13 @@
   "ee5ea2a473b25b0c": "Set up phone",
   "dec8a9bdf3bcd653": "Connect your phone",
   "cdcdc54a444a3636": "Scan with your phone camera.",
-  "e7043f1f630e7b9c": [
+  "3aa7f57db4627b55": [
     "For direct pairing, add a device in",
     " ",
     {
       "t": "Link",
       "i": 1,
-      "c": "Sharing & access"
+      "c": "Connections"
     },
     "."
   ],
@@ -15081,16 +15073,18 @@
   "c1870c996d00a8f9": ["Add a route to ", ["environment"]],
   "5cfe84c84ebab779": ["Connect to ", ["environment"]],
   "57523972fdd8efe5": "Pair this machine again over another address, such as its Tailscale name. It joins the existing routes instead of adding a second machine.",
-  "992762e796535e13": [
+  "872f54749403dfed": [
     "Create a pairing code on ",
     ["environment"],
-    ", in its Settings → Sharing & access or with `supaterm auth pairing create`, and enter it here."
+    ", in its Settings → Connections or with `supaterm auth pairing create`, and enter it here."
   ],
   "b9ef8b708adba03c": "Use local SSH config, agent, and tunnels for the backend.",
   "6376c778fad07067": "Enter a backend host and pairing code.",
-  "b2c08337cc79bfa1": "On the other computer, open Settings → Sharing & access → Add device.",
-  "ac795452ef59bd82": "Paste an invitation from Supaterm or use Advanced to enter an address and code.",
+  "aa963ce260218c4f": "On the other computer, open Settings → Connections → Add device.",
+  "f99ae64efd13a6f4": "Paste an invitation from Supaterm or enter an address and code.",
   "60adb9ac8a8e147c": "Connection method",
+  "b1e9f89276e44442": "Address or SSH",
+  "516af95b9d8c63b1": "Address and code",
   "26f1c8878ff5e122": "Adding…",
   "b7839c9072cf0aa7": "Add route",
   "e147ee6a5a38e6cd": "Host",
@@ -15308,7 +15302,6 @@
   ],
   "dd875ef79956ae6a": "Revoke others",
   "617d528b88e0b236": "Revoke access for every client except this one",
-  "4fd3808309a9d2a3": "No other clients to revoke",
   "5fd692a22b4f0eca": "Click again to revoke every other client. Each will need a new pairing link to reconnect.",
   "d15bc134303f23f2": "Default",
   "814f90c6276141ed": "Setup",
@@ -15842,13 +15835,23 @@
   "7174ec78d27b54d4": "More actions for this machine",
   "70cf445fcddd0a13": "Unpin",
   "a0264063c718257f": "Pin",
+  "c420eb5523783f60": "Give a phone, browser, or computer access to this machine.",
+  "41b4a941d274e7ce": "This connection cannot grant access to other devices.",
+  "71165a3964f9a6b1": "Network access on",
+  "c42f564d60933ad4": "Network access off",
   "32f50e2de26da758": "Version",
   "7bc4713b617218c1": "server",
   "a6fb12d3c1a0859c": "Retry update",
   "72dea87608e4858d": ["Update to ", ["version"]],
   "8989a7161d9ee018": "Lets other devices open this machine's local servers: browser tabs loaded on the device, Open on this device, and port forwarding. Off: browser tabs stream from this machine.",
   "5eb790ca0f90e09a": "Allow the preview tunnel",
+  "b26c0e60fa55793f": "MCP access",
   "a353886ba6693ab7": "Authorized clients",
+  "30bbb898c5cfde05": "Paired devices",
+  "d957c0b43a644b6a": "Pairing links",
+  "78901263cee625c0": "Your permissions",
+  "1b951aae7e7cf78b": "Network & server",
+  "13358be809b1ba8a": "Use in another app (MCP)",
   "320abbac2c297ca3": "Enable network access?",
   "e3f8e8aa11137a18": "Disable network access?",
   "c6997c6cdd6c6096": "Devices connected over your local network will disconnect. Existing tunnels, such as Tailscale HTTPS, keep working. Supaterm will restart.",
@@ -15878,7 +15881,9 @@
   "26562aa6a47c090c": "Show environments as",
   "32ba54fde0d97929": "Map",
   "b11c890761d84354": "List",
-  "493685e264877b13": "Showing access for",
+  "fcc9ee8e6a7a65e7": "Connect to another environment",
+  "200babd6e7536152": "Use an invitation, a server address, or SSH.",
+  "a94086e5f9391fd9": "Use an invitation or a server address and pairing code.",
   "5b2287f7b10cfa2f": "Offline",
   "03f150efa96ec728": "Switch to Windows",
   "afc05571f465a89b": [
@@ -17043,13 +17048,13 @@
   "130e51beb6cf5aad": "Link an environment",
   "122c3e355699e69d": "Agents here can then launch, message and wait on threads there. It appears under Authorized clients in that environment's Sharing & access, where it can be revoked.",
   "dc9a0b68d101e904": "Already linked. Linking again renews it with the access you pick.",
-  "a86e14983b2d2297": [
+  "2e76bcac39a70f98": [
     "On ",
     {
       "i": 1,
       "v": "v"
     },
-    ", open Settings → Sharing & access → Add device. Create an invitation, then copy its code from Authorized clients."
+    ", open Settings → Connections → Add device. Create an invitation, then copy its code from Authorized clients."
   ],
   "9920fdb274a59504": "Prefer",
   "ca272a649715dd4d": "Normal",
@@ -17713,7 +17718,7 @@
   "6151cc7a298e94ad": "Connected. Paired clients can reach this host from anywhere.",
   "3ab018121968dcd9": "Another host is using this relay identity. Turn Encrypted Relay off and on to reconnect here.",
   "68bbf18417755d14": "The relay server URL is invalid.",
-  "00190f0fb2325882": "Connect your other devices from anywhere with end-to-end encryption. Turn it on, then use Add device below.",
+  "7bb29cc3dda6b592": "Connect your other devices from anywhere with end-to-end encryption.",
   "3912c6937c69cb32": "Enable Encrypted Relay",
   "b745d481a18e6108": "Off",
   "66767f7dc1521327": "Read PRs",
@@ -17927,13 +17932,11 @@
   "ef20582ba8216c2d": "Remove from this device…",
   "f43cde9caafdd870": ["Give this URL to an agent running on this machine: ", ["url"]],
   "b1c1013f48732aec": ["Give this URL to an agent that can reach this environment: ", ["url"]],
-  "65bd4de1da736b95": "Click “Add environment” to pair another environment.",
   "217b8df0fc8e3f8c": "Clipboard API is unavailable while copying MCP URL.",
   "1cd9f4b9279781b9": "Failed to copy MCP URL to the clipboard.",
   "579a261154e2db62": "Copy MCP URL",
   "4a1e6124e121d54f": "Copy trace ID",
   "ffd3cdd328e21c9d": "Copy",
-  "903d91cbbe864b52": "No saved remote environments",
   "f46bd9deba952316": "on",
   "eb4bbb64200e9ec6": "across",
   "f8b3f2e302dc515d": "Environment scope",
@@ -18165,8 +18168,10 @@
   "3536e53c8aeccfaa": "Restore default settings?",
   "921adb918d97c345": ["This will reset: ", ["settings"], "."],
   "ca14743711c0ef6a": "Couldn’t restore theme settings",
+  "b5402fb21c2454c5": "Language & time",
   "93e77eba1c480f8b": "Show toasts for other threads while Supaterm is focused.",
   "6274c9c302ffafc6": "Sidebar",
+  "326934822084f11b": "Sidebar settings",
   "3f4f453f6a8271a1": "thread grouping",
   "7f5a98c21b0f8cdc": "project grouping",
   "dc07aa37cbf0c321": "Project grouping",
@@ -18180,7 +18185,6 @@
   "70b4bb9938ab89c9": "Confirm thread deletion",
   "2b42a6f8702cb50c": "terminal close confirmation",
   "b9f28d29b2d048d5": "Confirm terminal closing",
-  "5800d26cbadde60a": "Display",
   "adb4495ad10d3d7a": "usage limit bar direction",
   "2a01e35f7bd517f9": "language",
   "efd58f92664aa033": "time format",
@@ -19480,9 +19484,9 @@
   "65be55ab7a5695a0": "Labs",
   "b9048fe222bb7936": "About",
   "aba29d437ae25c42": "Preferences",
-  "6eefc4a4a2fea182": "Code",
+  "3b58bb3ee11da63c": "Projects & code",
+  "a552075ceda419bc": "App & updates",
   "b35682794f0edef1": "Connections",
-  "cbc8c349c33c0b8b": "More",
   "b9ffed6cd6a28aed": [["label"], " accounts and token"],
   "867dca6444e71536": [["label"], " credentials"],
   "a8d7d1d70106bab1": [
@@ -19545,6 +19549,7 @@
   "a181158563328a09": "sidebar default status project inbox",
   "c545435b9a68df44": "combine matching repositories environments sidebar",
   "39194bef4bf64ce3": "hide show sidebar tabs pull requests issues usage",
+  "385e2a8cb44620ed": "Sidebar visibility",
   "097214df6550b5b2": "sort projects sidebar manual created recent",
   "00c6864b8b2efc98": "Add project starts in",
   "c7b97f0636ba5228": "base directory folder browser path home",
@@ -19685,7 +19690,10 @@
   "918229b38ab2c831": "Preview tunnel",
   "f3ad6fb1c4a347e5": "localhost loopback port forwarding open on this device browser tabs stream security",
   "c9830652a255727f": "connections server backend local remote access administrative permissions scope pairing links qr code authorized clients sessions revoke endpoint",
+  "9d13d5e6e4b955c8": "Add device",
   "2bfd80524ac02619": "pairing words add device",
+  "921b6adacedf20a1": "pair a phone mobile tablet browser invitation QR code",
+  "f764cc5535170883": "pairing my phone iPhone Android",
   "51a915c9766bd28c": "add pair backend host code ssh config agent tunnel saved",
   "4bfcc5874edbfbc4": "Load balancing",
   "71d313d6073a3f20": "automatic machine environment resources cpu memory capacity preference weight shared projects",
