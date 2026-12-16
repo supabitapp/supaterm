@@ -4,8 +4,6 @@ import { SharedSlotTitle } from "./SharedSlotTitle";
 import { WORKSPACE_TAB_LABELS, useEnabledNavigationTabs } from "./navigation-tabs";
 import { WorkspaceExtraTab } from "./WorkspaceExtraTab";
 import { WorkspaceSettingsList } from "../../settings/SettingsRouteScreen";
-import { WorkspaceSectionToolbar, useSectionHeaderCompose } from "./WorkspaceSectionToolbar";
-import { Toolbar } from "../../../components/ui/Toolbar";
 import { useNavigation } from "@react-navigation/native";
 import { use } from "react";
 import { View, useWindowDimensions } from "react-native";
@@ -133,17 +131,6 @@ function WorkspaceRootContent() {
                 ? 80
                 : 16
               : WORKSPACE_DOCK.height + WORKSPACE_DOCK.bottomGap + 16);
-  const sectionCompose = useSectionHeaderCompose();
-  const usageComposeButton =
-    sectionCompose !== null ? (
-      <Toolbar.Button
-        identifier="workspace-compose"
-        accessibilityLabel={sectionCompose.label}
-        icon="square.and.pencil"
-        onPress={sectionCompose.onPress}
-        separateBackground
-      />
-    ) : undefined;
   const context = { ...controls, bottomClearance };
   const issueToolbar =
     !settingsOpen && state.selectedTab === "issues" && !headerOnly && deviceType !== "phone";
@@ -210,16 +197,15 @@ function WorkspaceRootContent() {
             }
           />
         ) : (
-          <WorkspaceExtraTab tab={state.selectedTab} headerTrailing={usageComposeButton} />
+          <WorkspaceExtraTab />
         )}
         {deviceType !== "pad" && deviceType !== "phone" && sidebarPicker ? (
           <WorkspaceTabDock placement="column" />
         ) : null}
-        {issueToolbar || (enabled.length === 0 && !settingsOpen) ? null : settingsOpen ||
-          workspaceUsesColumns(state.selectedTab) ? (
+        {issueToolbar ||
+        (enabled.length === 0 && !settingsOpen) ||
+        !workspaceUsesColumns(state.selectedTab, settingsOpen) ? null : (
           <WorkspaceToolbar sidebar={sidebarNavigation} onNewTask={startNewTask} />
-        ) : (
-          <WorkspaceSectionToolbar showCompose={state.selectedTab !== "usage"} />
         )}
       </View>
     </WorkspaceTabsContext>
