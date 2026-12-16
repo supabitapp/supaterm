@@ -1,6 +1,5 @@
 import { bakeGlass, bakeScreenBase, context2d, makeCanvas } from "./bakes";
 import { FACES, boltCell, makeGrid } from "./faces";
-import { hexToRgb } from "./mount";
 import { LedPainter, type RGB } from "./render";
 
 /** The bolt's colour on each channel's app icon, keyed by its folder under `assets/`. */
@@ -9,6 +8,11 @@ export const ICON_PHOSPHORS = {
   nightly: "#da6aff",
   dev: "#6adaff",
 } as const;
+
+const hexToRgb = (hex: string): RGB => {
+  const n = Number.parseInt(hex.slice(1), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+};
 
 // At this pitch the bolt stays inside the 66dp safe circle of Android's 108dp adaptive canvas.
 const SCREEN_ART_LEDS = 54;

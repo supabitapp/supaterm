@@ -36,7 +36,7 @@ const put = (g: Grid, c: number, r: number, v: number) => {
 };
 
 /** Slide each row sideways by up to `spread` cells, like a CRT losing sync. */
-export function tear(g: Grid, seed: number, spread: number) {
+function tear(g: Grid, seed: number, spread: number) {
   for (let r = 0; r < g.rows; r++) {
     const shift = Math.floor(hash(r, seed) * (2 * spread + 1)) - spread;
     if (shift === 0) continue;
@@ -86,28 +86,3 @@ export const FACES: Record<BoltComputerState, (g: Grid, t: number) => void> = {
     if (tearing(t)) tear(g, Math.floor(t * 30), 2);
   },
 };
-
-/** Whether the screen holds still `t` seconds into the state, so drawing can stop there. */
-export const faceStill = (state: BoltComputerState, t: number) =>
-  state === "idle" || (state === "error" && !tearing(t));
-
-const SPARKLES = [
-  [2, 3, 0],
-  [24, 5, 0.35],
-  [3, 18, 0.6],
-  [23, 19, 0.15],
-] as const;
-
-/** Sparkles popping round the bolt, `t` seconds in, at `level` brightness. */
-export function drawSparkles(g: Grid, t: number, level: number) {
-  for (const [c, r, delay] of SPARKLES) {
-    const v = Math.sin(((t * 1.8 + delay) % 1) * Math.PI) * level;
-    put(g, c, r, v);
-    if (v > 0.5) {
-      put(g, c - 1, r, v * 0.5);
-      put(g, c + 1, r, v * 0.5);
-      put(g, c, r - 1, v * 0.5);
-      put(g, c, r + 1, v * 0.5);
-    }
-  }
-}
