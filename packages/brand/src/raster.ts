@@ -1,6 +1,6 @@
 import { BOLT_SHAPE, type Square } from "./bolt.ts";
 import { parseHex } from "./colour.ts";
-import { bySteps, glowBlurs, stepColour } from "./draw.ts";
+import { bySteps, GLOW_STEPS, glowBlurs, stepColour } from "./draw.ts";
 import type { BoltPalette } from "./palette.ts";
 
 /** Where B's 1000-unit frame lands in a bitmap: a frame point (f, g) is pixel (x + f·scale, y + g·scale). */
@@ -17,15 +17,40 @@ const rgbaOf = (hex: string): Rgba => {
 };
 
 /**
- * Draws B as `paintBolt` draws a palette without a gradient on a canvas, into a `width` by
- * `height` bitmap of premultiplied RGBA from 0 to 1: each glow blurred under the pixels, every
+ * Draws B in `palette` (without a gradient) as `paintBolt` draws it on a canvas, into a `width`
+ * by `height` bitmap of premultiplied RGBA from 0 to 1: each glow blurred under the pixels, every
  * colour by how far its pixel glows. `draw` returns a buffer the next call reuses.
  */
-export function makeBoltRaster(width: number, height: number, place: FramePlacement) {
+export function makeBoltRaster(
+  width: number,
+  height: number,
+  place: FramePlacement,
+  palette: BoltPalette,
+) {
   const out = new Float32Array(width * height * 4);
   const layer = new Float32Array(width * height * 4);
   const scratch = new Float32Array(width * height * 4);
+  // Each glow step's colour, from rest to the pulse, for B's pixels and each glow layer.
+  const stepColours = (ink: string) =>
+    Array.from({ length: GLOW_STEPS + 1 }, (_, step) =>
+      rgbaOf(stepColour(ink, palette.pulse, step)),
+    );
+  const pixels = stepColours(palette.ink);
   const blurs = glowBlurs(BOLT_SHAPE);
+  const glows = palette.glow
+    ? [
+        {
+          colours: stepColours(palette.glow.far),
+          sigma: blurs.far * place.scale,
+          opacity: palette.glow.farOpacity,
+        },
+        {
+          colours: stepColours(palette.glow.near),
+          sigma: blurs.near * place.scale,
+          opacity: palette.glow.nearOpacity,
+        },
+      ]
+    : [];
 
   // Each square composited over `target`, each pixel by how much of it the square covers.
   function fill(target: Float32Array, squares: ReadonlyArray<Square>, colour: Rgba) {
@@ -88,33 +113,31 @@ export function makeBoltRaster(width: number, height: number, place: FramePlacem
   const fillSteps = (
     target: Float32Array,
     steps: ReadonlyArray<ReadonlyArray<Square>>,
-    ink: string,
-    pulse: string,
-  ) => steps.forEach((step, index) => fill(target, step, rgbaOf(stepColour(ink, pulse, index))));
+    colours: ReadonlyArray<Rgba>,
+  ) =>
+    steps.forEach((step, index) => {
+      const colour = colours[index];
+      if (colour && step.length > 0) fill(target, step, colour);
+    });
 
   return {
-    /** B's `squares` in `palette`, its glow `gain` times as strong. */
-    draw(squares: ReadonlyArray<Square>, palette: BoltPalette, gain = 1) {
+    /** B's `squares`, its glow `gain` times as strong. */
+    draw(squares: ReadonlyArray<Square>, gain = 1) {
       out.fill(0);
       const steps = bySteps(squares);
-      if (palette.glow) {
-        for (const [colour, radius, opacity] of [
-          [palette.glow.far, blurs.far, palette.glow.farOpacity],
-          [palette.glow.near, blurs.near, palette.glow.nearOpacity],
-        ] as const) {
-          layer.fill(0);
-          fillSteps(layer, steps, colour, palette.pulse);
-          blur(radius * place.scale);
-          const alpha = Math.min(1, opacity * gain);
-          for (let o = 0; o < out.length; o += 4) {
-            const a = (layer[o + 3] ?? 0) * alpha;
-            if (a === 0) continue;
-            for (let ch = 0; ch < 4; ch++)
-              out[o + ch] = (layer[o + ch] ?? 0) * alpha + (out[o + ch] ?? 0) * (1 - a);
-          }
+      for (const { colours, sigma, opacity } of glows) {
+        layer.fill(0);
+        fillSteps(layer, steps, colours);
+        blur(sigma);
+        const alpha = Math.min(1, opacity * gain);
+        for (let o = 0; o < out.length; o += 4) {
+          const a = (layer[o + 3] ?? 0) * alpha;
+          if (a === 0) continue;
+          for (let ch = 0; ch < 4; ch++)
+            out[o + ch] = (layer[o + ch] ?? 0) * alpha + (out[o + ch] ?? 0) * (1 - a);
         }
       }
-      fillSteps(out, steps, palette.ink, palette.pulse);
+      fillSteps(out, steps, pixels);
       return out;
     },
   };

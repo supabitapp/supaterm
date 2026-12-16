@@ -2,7 +2,7 @@ import { mixHex } from "./colour.ts";
 import { BOLT_SHAPE, type BoltShape, type Square } from "./bolt.ts";
 import { clamp01 } from "./motions.ts";
 
-const GLOW_STEPS = 6;
+export const GLOW_STEPS = 6;
 
 /** B's pixels by how far each has glowed toward the pulse colour, each step in one fill. */
 export function bySteps(squares: ReadonlyArray<Square>): Array<Array<Square>> {

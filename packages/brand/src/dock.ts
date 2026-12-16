@@ -109,7 +109,12 @@ export function makeLaunchIconFrames(
   );
   const width = right - left;
   const height = bottom - top;
-  const raster = makeBoltRaster(width, height, { x: originX - left, y: originY - top, scale });
+  const raster = makeBoltRaster(
+    width,
+    height,
+    { x: originX - left, y: originY - top, scale },
+    palette,
+  );
 
   // What B sits on at each pixel, and how much of B the edge over it lets through.
   const under = new Float32Array(width * height * 3);
@@ -124,7 +129,7 @@ export function makeLaunchIconFrames(
       shown[p] = 1 - (edge[o + 3] ?? 0) / 255;
     }
   }
-  const rest = Float32Array.from(raster.draw(drawBolt(), palette));
+  const rest = Float32Array.from(raster.draw(drawBolt()));
 
   const output = Uint8Array.from(icon);
   return {
@@ -134,7 +139,6 @@ export function makeLaunchIconFrames(
       const loop = (t / BOLT_STATES.thinking.seconds) % 1;
       const now = raster.draw(
         drawBolt(BOLT_SHAPE, { name: "strike", t: loop, amplitude: AMPLITUDE }),
-        palette,
         strikeSwell(loop),
       );
       const change = 1 - glow;

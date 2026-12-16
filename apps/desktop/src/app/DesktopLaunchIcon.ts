@@ -1,6 +1,5 @@
 import {
   bodySizeFor,
-  LAUNCH_ICON_LAYERS,
   makeLaunchIconFrames,
   placeInTile,
   tileScale,
@@ -12,6 +11,7 @@ import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Record from "effect/Record";
 import * as Scope from "effect/Scope";
 import * as Schema from "effect/Schema";
 
@@ -126,6 +126,8 @@ export const make = Effect.gen(function* () {
       yield* show(t, settledFrom + (1 - settledFrom) * ease((t - settledAt) / FADE_SECONDS));
       t = yield* elapsed;
     }
+    // The fade can end between frames: land on the icon exactly before the Dock takes it back.
+    yield* show(t, 1);
   });
 
   // Forked so decoding the icons overlaps the backend's boot instead of delaying it.
@@ -133,12 +135,9 @@ export const make = Effect.gen(function* () {
     if (!(yield* animates)) return;
     const paths = yield* assets.launchIconLayers;
     if (Option.isNone(paths)) return;
-    const images = Object.fromEntries(
-      LAUNCH_ICON_LAYERS.map((layer) => [
-        layer,
-        Electron.nativeImage.createFromPath(paths.value.layers[layer]),
-      ]),
-    ) as Record<(typeof LAUNCH_ICON_LAYERS)[number], Electron.NativeImage>;
+    const images = Record.map(paths.value.layers, (path) =>
+      Electron.nativeImage.createFromPath(path),
+    );
     if (Object.values(images).some((image) => image.isEmpty())) return;
     const icon = yield* Effect.tryPromise({
       try: loadMacApplicationIcon,
@@ -163,17 +162,7 @@ export const make = Effect.gen(function* () {
       return {
         size,
         scaleFactor,
-        frames: makeLaunchIconFrames(
-          {
-            housing: inTile(images.housing),
-            backlight: inTile(images.backlight),
-            key: inTile(images.key),
-            edge: inTile(images.edge),
-          },
-          size,
-          bitmap,
-          paths.value.channel,
-        ),
+        frames: makeLaunchIconFrames(Record.map(images, inTile), size, bitmap, paths.value.channel),
       };
     });
     yield* animate(renditions).pipe(Effect.ensuring(electronApp.setDockIcon(null)));

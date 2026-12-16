@@ -5,9 +5,10 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 
-import { isNightlyDesktopVersion } from "../updates/updateChannels.ts";
+import { hasNightlyIcon } from "../updates/updateChannels.ts";
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";
 
 export interface DesktopIconPaths {
@@ -19,7 +20,7 @@ export interface DesktopIconPaths {
 /** The channel whose icon this app shows, and where the layers its Dock animation draws from are. */
 export interface LaunchIconAssets {
   readonly channel: Channel;
-  readonly layers: Readonly<Record<keyof LaunchIconLayers, string>>;
+  readonly layers: Record.ReadonlyRecord<keyof LaunchIconLayers, string>;
 }
 
 export class DesktopAssetProbeError extends Schema.TaggedError<DesktopAssetProbeError>()(
@@ -144,7 +145,7 @@ const resolveLaunchIconLayers = Effect.fn("desktop.assets.resolveLaunchIconLayer
   const environment = yield* DesktopEnvironment.DesktopEnvironment;
   const channel: Channel = environment.isDevelopment
     ? "dev"
-    : isNightlyDesktopVersion(environment.appVersion)
+    : hasNightlyIcon(environment.appVersion)
       ? "nightly"
       : "prod";
   const paths = yield* Effect.forEach(LAUNCH_ICON_LAYERS, (layer) =>
