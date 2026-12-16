@@ -17,7 +17,7 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
 import { Chip } from "../../components/ui/Chip";
 import { ListSection } from "../../components/ui/ListSection";
-import { TREE_TEXT_INSET, TreeRow } from "../../components/ui/TreeRow";
+import { TREE_TEXT_INSET, TreeRow, TreeRowSeparator } from "../../components/ui/TreeRow";
 import type { TreeRowProps } from "../../components/ui/TreeRow.types";
 import { cn } from "../../lib/cn";
 import { useThreadShell } from "../../state/entities";
@@ -78,10 +78,7 @@ export function ThreadWorkflowGroup(props: {
         title={label}
         meta={
           <>
-            <Text
-              textRole="label"
-              className={cn("shrink-0 font-supaterm-medium", SUBAGENT_TONE_TEXT_CLASS[tone])}
-            >
+            <Text textRole="label" className={cn("shrink-0", SUBAGENT_TONE_TEXT_CLASS[tone])}>
               {statusLabel}
             </Text>
             <WorkflowElapsed timing={group.workflow} />
@@ -161,11 +158,8 @@ export function ThreadWorkflowGroup(props: {
             memberThreadId === null ? undefined : props.memberDescendants?.get(memberThreadId);
           const hasDescendants = descendants !== undefined && descendants.length > 0;
           return (
-            <View
-              key={member.id}
-              className="border-border"
-              style={{ borderTopWidth: StyleSheet.hairlineWidth }}
-            >
+            <View key={member.id}>
+              <TreeRowSeparator />
               <WorkflowMemberRow
                 environmentId={props.environmentId}
                 member={member}
@@ -226,10 +220,7 @@ function WorkflowMemberRow(props: {
         <>
           <Text
             textRole="label"
-            className={cn(
-              "shrink-0 font-supaterm-medium",
-              SUBAGENT_TONE_TEXT_CLASS[presentation.tone],
-            )}
+            className={cn("shrink-0", SUBAGENT_TONE_TEXT_CLASS[presentation.tone])}
           >
             {presentation.statusLabel}
           </Text>

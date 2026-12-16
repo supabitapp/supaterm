@@ -7,7 +7,7 @@ import { RowPressable } from "./RowPressable";
 import { TreeRowBody, TreeRowControls, TreeRowDisclosure } from "./TreeRow.shared";
 import type { TreeRowProps, TreeRowStop } from "./TreeRow.types";
 
-export { TREE_TEXT_INSET, TreeBranch } from "./TreeRow.shared";
+export { TREE_TEXT_INSET, TreeBranch, TreeRowSeparator } from "./TreeRow.shared";
 
 /**
  * The whole row is one VoiceOver element, so Stop sits inside it and is offered as a custom
