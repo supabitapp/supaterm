@@ -45,7 +45,9 @@ export type SettingsPath =
   | "/settings/maintenance"
   | "/settings/labs"
   | "/settings/about"
-  | "/settings/archived";
+  | "/settings/archived"
+  | "/settings/agents"
+  | "/settings/advanced";
 
 export type SettingsSearchScope =
   | "environment"
@@ -114,31 +116,31 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/labs": msg("Labs"),
   "/settings/about": msg("About"),
   "/settings/archived": msg("Archive"),
+  "/settings/agents": msg("Agents"),
+  "/settings/advanced": msg("Advanced"),
 };
 
-/** Sidebar order. A group with a hidden heading is set apart on screen by space alone. */
-export const SETTINGS_NAV_GROUPS: ReadonlyArray<{
-  readonly heading: string;
-  readonly headingHidden?: true;
-  readonly paths: ReadonlyArray<SettingsPath>;
+/** Sidebar order. A page stacks its sections, and each section's own path redirects to it. */
+export const SETTINGS_PAGES: ReadonlyArray<{
+  readonly path: SettingsPath;
+  readonly label: string;
+  readonly sections: ReadonlyArray<SettingsPath>;
 }> = [
   {
-    heading: msg("Preferences"),
-    headingHidden: true,
-    paths: [
+    path: "/settings/general",
+    label: msg("General"),
+    sections: [
       "/settings/general",
       "/settings/appearance",
-      "/settings/chat",
-      "/settings/diffs",
-      "/settings/keybindings",
       "/settings/codex-micro",
       "/settings/sidepulse",
     ],
   },
+  { path: "/settings/chat", label: msg("Chat"), sections: ["/settings/chat", "/settings/diffs"] },
   {
-    heading: msg("Agents"),
-    paths: [
-      "/settings/providers",
+    path: "/settings/agents",
+    label: msg("Agents"),
+    sections: [
       "/settings/threads",
       "/settings/skills",
       "/settings/voice",
@@ -146,20 +148,43 @@ export const SETTINGS_NAV_GROUPS: ReadonlyArray<{
       "/settings/devices",
     ],
   },
+  { path: "/settings/providers", label: msg("Providers"), sections: ["/settings/providers"] },
+  { path: "/settings/projects", label: msg("Projects"), sections: ["/settings/projects"] },
   {
-    heading: msg("Code"),
-    paths: ["/settings/projects", "/settings/source-control", "/settings/worktrees"],
+    path: "/settings/source-control",
+    label: msg("Source control"),
+    sections: ["/settings/source-control", "/settings/worktrees"],
   },
   {
-    heading: msg("Connections"),
-    paths: ["/settings/connections", "/settings/access", "/settings/secrets"],
+    path: "/settings/connections",
+    label: msg("Connections"),
+    sections: ["/settings/connections", "/settings/access"],
   },
+  { path: "/settings/secrets", label: msg("Secrets"), sections: ["/settings/secrets"] },
   {
-    heading: msg("More"),
-    headingHidden: true,
-    paths: ["/settings/maintenance", "/settings/labs", "/settings/about", "/settings/archived"],
+    path: "/settings/advanced",
+    label: msg("Advanced"),
+    sections: ["/settings/maintenance", "/settings/labs", "/settings/about"],
   },
 ];
+
+export function settingsPageLabel(path: SettingsPath): string {
+  return SETTINGS_PAGES.find((page) => page.path === path)?.label ?? SETTINGS_SECTION_LABELS[path];
+}
+
+/** The page a section renders on. Sections outside every page are pages of their own. */
+export function settingsPageOf(section: SettingsPath): SettingsPath {
+  return SETTINGS_PAGES.find((page) => page.sections.includes(section))?.path ?? section;
+}
+
+export function settingsSectionAnchor(section: SettingsPath) {
+  return `settings-section-${section.slice("/settings/".length)}`;
+}
+
+export function isSettingsPageAvailable(path: SettingsPath): boolean {
+  const page = SETTINGS_PAGES.find((candidate) => candidate.path === path);
+  return page ? page.sections.some(isSettingsSectionAvailable) : true;
+}
 
 const SETTINGS_SECTION_AVAILABILITY: Partial<Record<SettingsPath, () => boolean>> = {
   "/settings/codex-micro": () => getCodexMicroBridge() !== null,
@@ -1534,6 +1559,8 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/labs": null,
   "/settings/about": null,
   "/settings/archived": "project-defaults",
+  "/settings/agents": null,
+  "/settings/advanced": null,
 };
 
 const RENAMED_SETTINGS_PATHS: ReadonlyMap<string, SettingsPath> = new Map([
@@ -1562,16 +1589,29 @@ const MOVED_SECTION_ANCHORS: ReadonlyMap<string, SettingsPath> = new Map([
   ["about", "/settings/about"],
 ]);
 
+const HOSTED_SECTION_PATHS: ReadonlySet<string> = new Set(
+  SETTINGS_PAGES.flatMap((page) => page.sections.filter((section) => section !== page.path)),
+);
+
 /** Where an old settings link now lives. Its anchor finds the page its row moved to. */
-export function movedSettingsPath(pathname: string, hash: string): SettingsPath | null {
-  if (!SPLIT_SETTINGS_PATHS.has(pathname)) return null;
+export function movedSettingsPath(
+  pathname: string,
+  hash: string,
+): { readonly to: SettingsPath; readonly hash: string } | null {
+  if (!SPLIT_SETTINGS_PATHS.has(pathname) && !HOSTED_SECTION_PATHS.has(pathname)) return null;
   const items: readonly SettingsSearchItem[] = SETTINGS_SEARCH_ITEMS;
   const anchored = hash
     ? (items.find((item) => item.id === hash) ?? items.find((item) => item.targetId === hash))
     : undefined;
-  const to =
-    anchored?.to ?? MOVED_SECTION_ANCHORS.get(hash) ?? RENAMED_SETTINGS_PATHS.get(pathname) ?? null;
-  return to === pathname ? null : to;
+  const section =
+    anchored?.to ??
+    MOVED_SECTION_ANCHORS.get(hash) ??
+    RENAMED_SETTINGS_PATHS.get(pathname) ??
+    SETTINGS_PAGES.flatMap((page) => page.sections).find((candidate) => candidate === pathname);
+  if (section === undefined) return null;
+  const to = settingsPageOf(section);
+  if (to === pathname) return null;
+  return { to, hash: hash || (section === to ? "" : settingsSectionAnchor(section)) };
 }
 
 export function getSettingsSearchTargetScope(targetId: string) {

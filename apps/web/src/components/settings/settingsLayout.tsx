@@ -729,17 +729,41 @@ export function SettingResetButton({
   );
 }
 
-export function SettingsPageContainer({
-  children,
-  className,
-  width = "readable",
-  searchTargetFallbacks,
-}: {
+interface SettingsPageContainerProps {
   children: ReactNode;
   className?: string;
   width?: WorkspacePageWidth;
   searchTargetFallbacks?: Readonly<Record<string, string | undefined>>;
-}) {
+}
+
+const SettingsPageNestingContext = createContext(false);
+
+/** A page that stacks several sections owns the scroll area; each section's container joins it. */
+export function SettingsPageContainer(props: SettingsPageContainerProps) {
+  return useContext(SettingsPageNestingContext) ? (
+    <NestedSettingsPage {...props} />
+  ) : (
+    <RootSettingsPage {...props} />
+  );
+}
+
+function NestedSettingsPage({ children, searchTargetFallbacks }: SettingsPageContainerProps) {
+  const parent = useContext(SettingsSearchTargetContext);
+  const fallback = parent.targetId === null ? undefined : searchTargetFallbacks?.[parent.targetId];
+  if (fallback === undefined) return children;
+  return (
+    <SettingsSearchTargetContext value={{ ...parent, targetId: fallback }}>
+      {children}
+    </SettingsSearchTargetContext>
+  );
+}
+
+function RootSettingsPage({
+  children,
+  className,
+  width = "readable",
+  searchTargetFallbacks,
+}: SettingsPageContainerProps) {
   const navigate = useNavigate();
   const hash = useLocation({ select: (location) => location.hash });
   const highlightTarget = useLocation({
@@ -768,7 +792,7 @@ export function SettingsPageContainer({
       >
         <WorkspacePageContainer width={width} className={className}>
           <SettingsScopeSentence />
-          {children}
+          <SettingsPageNestingContext value>{children}</SettingsPageNestingContext>
         </WorkspacePageContainer>
       </div>
     </SettingsSearchTargetProvider>

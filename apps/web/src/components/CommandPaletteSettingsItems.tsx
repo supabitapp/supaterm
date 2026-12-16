@@ -3,7 +3,11 @@ import { useMessages, mSource } from "gt-react";
 import { SettingsIcon } from "@supaterm/icons";
 
 import { ITEM_ICON_CLASS, type CommandPaletteActionItem } from "./CommandPalette.logic";
-import { settingsForThisPlatform, SETTINGS_SECTION_LABELS } from "./settings/settingsSearch";
+import {
+  settingsForThisPlatform,
+  settingsPageOf,
+  SETTINGS_SECTION_LABELS,
+} from "./settings/settingsSearch";
 import { useAvailableSettingsSearchItems } from "./settings/useAvailableSettingsSearchItems";
 
 const NO_SETTINGS_ITEMS: ReadonlyArray<CommandPaletteActionItem> = [];
@@ -35,10 +39,11 @@ export function useCommandPaletteSettingsItems(
     ...(item.secondary ? { secondary: true } : {}),
     icon: <SettingsIcon className={ITEM_ICON_CLASS} />,
     run: async () => {
+      const page = settingsPageOf(item.to);
       await navigate({
-        to: item.to,
+        to: page,
         hash: item.targetId ?? item.id,
-        replace: pathname === item.to,
+        replace: pathname === page,
         hashScrollIntoView: false,
       });
     },

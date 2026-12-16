@@ -1,17 +1,4 @@
-import { createFileRoute, redirect } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 
-import { CodexMicroSettings } from "../components/codexMicro/settings/CodexMicroSettings";
-import { isSettingsSectionAvailable } from "../components/settings/settingsSearch";
-
-function SettingsCodexMicroRoute() {
-  return <CodexMicroSettings />;
-}
-
-export const Route = createFileRoute("/_chat/settings/codex-micro")({
-  beforeLoad: () => {
-    if (!isSettingsSectionAvailable("/settings/codex-micro")) {
-      throw redirect({ to: "/settings/general", replace: true });
-    }
-  },
-  component: SettingsCodexMicroRoute,
-});
+// Shown on /settings/general; the settings route redirects old links.
+export const Route = createFileRoute("/_chat/settings/codex-micro")({});

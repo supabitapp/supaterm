@@ -1,4 +1,4 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { DiffsSettingsPanel } from "../components/settings/SettingsPanels";
 
-export const Route = createFileRoute("/_chat/settings/diffs")({ component: DiffsSettingsPanel });
+// Shown on /settings/chat; the settings route redirects old links.
+export const Route = createFileRoute("/_chat/settings/diffs")({});

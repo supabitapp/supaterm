@@ -18278,6 +18278,39 @@
   "2a01e35f7bd517f9": "idioma",
   "efd58f92664aa033": "formato de hora",
   "f2450e56e5c042ec": "Formato de marca de tiempo",
+  "ca238566fb4e2e4a": {
+    "de": "Tastenkürzel",
+    "es": "Atajos de teclado",
+    "fr": "Raccourcis clavier",
+    "ja": "キーボードショートカット",
+    "ko": "키보드 단축키",
+    "pt-BR": "Atalhos de teclado",
+    "ru": "Сочетания клавиш",
+    "sv": "Kortkommandon",
+    "zh": "键盘快捷键"
+  },
+  "03c35c74be21e8bd": {
+    "de": "Tasten für jeden Befehl ansehen und ändern.",
+    "es": "Consulta y cambia las teclas de cada comando.",
+    "fr": "Consultez et modifiez les touches de chaque commande.",
+    "ja": "すべてのコマンドのキーを確認・変更します。",
+    "ko": "모든 명령의 키를 확인하고 변경합니다.",
+    "pt-BR": "Veja e altere as teclas de cada comando.",
+    "ru": "Просмотр и изменение клавиш для каждой команды.",
+    "sv": "Visa och ändra tangenterna för varje kommando.",
+    "zh": "查看并更改每个命令的按键。"
+  },
+  "ffa9540357b7f355": {
+    "de": "Öffnen",
+    "es": "Abrir",
+    "fr": "Ouvrir",
+    "ja": "開く",
+    "ko": "열기",
+    "pt-BR": "Abrir",
+    "ru": "Открыть",
+    "sv": "Öppna",
+    "zh": "打开"
+  },
   "f044b47e7e46b5fc": [
     ["modifier"],
     " + Enter, o ",
@@ -18362,6 +18395,17 @@
   "648e1a87627b7bf8": "Evita que el equipo entre en reposo mientras los agentes trabajan y deja que lo haga cuando terminen. Cerrar la tapa de un portátil lo pone en reposo igualmente.",
   "a8a2f9a5347d366b": "mantener activo mientras trabajan los agentes",
   "f9fc4e986733133f": "Inspecciona procesos, uso de recursos y registros.",
+  "8d9590ffffc87ae3": {
+    "de": "Archivierte Threads durchsuchen, wiederherstellen oder löschen.",
+    "es": "Busca, restaura o elimina los hilos que archivaste.",
+    "fr": "Recherchez, restaurez ou supprimez les fils que vous avez archivés.",
+    "ja": "アーカイブしたスレッドを検索、復元、削除します。",
+    "ko": "보관한 스레드를 검색, 복원 또는 삭제합니다.",
+    "pt-BR": "Pesquise, restaure ou exclua as threads que você arquivou.",
+    "ru": "Поиск, восстановление и удаление архивных тредов.",
+    "sv": "Sök, återställ eller ta bort trådar du har arkiverat.",
+    "zh": "搜索、恢复或删除你已归档的会话。"
+  },
   "479399190a553894": "Organización",
   "515276a96c03e6f4": [
     "Este entorno lo gestiona ",
@@ -19600,10 +19644,7 @@
   "bc8eac5a8919c85d": "Mantenimiento",
   "65be55ab7a5695a0": "Experimentos",
   "b9048fe222bb7936": "Acerca de",
-  "aba29d437ae25c42": "Preferencias",
-  "6eefc4a4a2fea182": "Código",
   "b35682794f0edef1": "Conexiones",
-  "cbc8c349c33c0b8b": "Más",
   "b9ffed6cd6a28aed": ["Cuentas y token de ", ["label"]],
   "867dca6444e71536": ["Credenciales de ", ["label"]],
   "a8d7d1d70106bab1": [
