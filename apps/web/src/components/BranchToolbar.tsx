@@ -86,6 +86,8 @@ interface BranchToolbarProps {
 const COMPOSER_CONTEXT_MOTION_DURATION_MS = 180;
 const CONTEXT_STRIP_CLASS = "gap-1 text-xs font-normal text-muted-foreground/70";
 const COMPOSER_CONTEXT_LABEL_SELECTOR = "[data-composer-label]";
+// Labels truncate, so they collapse to icons only when each cannot keep this much.
+const COMPOSER_CONTEXT_LABEL_MIN_WIDTH_PX = 96;
 
 /**
  * Reading one element's scrollWidth drops the tail when the label is hidden or
@@ -204,7 +206,9 @@ function useLabelsOverflow(): readonly [
       needed += stripGap * Math.max(0, groups - 1);
       const range = document.createRange();
       for (const label of current.querySelectorAll<HTMLElement>("[data-composer-label]")) {
-        needed += Math.max(0, labelTextWidth(label, range) - label.getBoundingClientRect().width);
+        needed +=
+          Math.min(labelTextWidth(label, range), COMPOSER_CONTEXT_LABEL_MIN_WIDTH_PX) -
+          label.getBoundingClientRect().width;
       }
       const nextOverflows = resolveContextStripLabelsCompact({
         compact,
