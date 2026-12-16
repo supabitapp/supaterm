@@ -47,22 +47,20 @@ import {
   type ScopedMobileSettingsTarget,
 } from "./settings-scoped-server";
 import { msg, T, useGT, useMessages, Var, type Msg } from "gt-react-native";
-import {
-  SettingsSubpagesSection,
-  useSettingsSubpages,
-  type SettingsLinkRow,
-} from "./settings-subpages";
 
 type SettingsSectionName = "threads" | "source-control" | "worktrees" | "maintenance";
-type SettingsPage = "agents" | "source-control" | "advanced";
+type SettingsPage = "threads" | "source-control" | "maintenance";
 
 const PAGES: Record<
   SettingsPage,
   { readonly title: string | Msg; readonly sections: readonly SettingsSectionName[] }
 > = {
-  agents: { title: msg("Agents"), sections: ["threads"] },
-  "source-control": { title: msg("Source control"), sections: ["source-control", "worktrees"] },
-  advanced: { title: msg("Advanced"), sections: ["maintenance"] },
+  threads: { title: msg({ context: "settings page title" })`Threads`, sections: ["threads"] },
+  "source-control": {
+    title: msg("Source control & issues"),
+    sections: ["source-control", "worktrees"],
+  },
+  maintenance: { title: msg("Maintenance"), sections: ["maintenance"] },
 };
 
 const SECTION_PROJECT_KEYS: Record<SettingsSectionName, readonly ProjectScopedServerSettingKey[]> =
@@ -154,8 +152,7 @@ const STREAMING_CHOICES: ReadonlyArray<{
 ];
 
 export function SettingsThreadsRouteScreen() {
-  const subpages = useSettingsSubpages();
-  return <ServerSettingsDetail page="agents" subpages={subpages.agents} />;
+  return <ServerSettingsDetail page="threads" />;
 }
 
 export function SettingsEnvironmentSourceControlRouteScreen() {
@@ -167,14 +164,10 @@ export function SettingsWorktreesRouteScreen() {
 }
 
 export function SettingsEnvironmentMaintenanceRouteScreen() {
-  const subpages = useSettingsSubpages();
-  return <ServerSettingsDetail page="advanced" subpages={subpages.advanced} />;
+  return <ServerSettingsDetail page="maintenance" />;
 }
 
-function ServerSettingsDetail(props: {
-  readonly page: SettingsPage;
-  readonly subpages?: readonly SettingsLinkRow[];
-}) {
+function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
   const gt = useGT();
   const m = useMessages();
   const { sections } = PAGES[props.page];
@@ -299,7 +292,6 @@ function ServerSettingsDetail(props: {
         contentContainerClassName="gap-6 px-5 pt-4"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
-        {props.subpages ? <SettingsSubpagesSection rows={props.subpages} /> : null}
         {!hasConnectedSelection || reference === null ? (
           <Text className="px-2 text-base text-foreground-muted">
             {projectSelected

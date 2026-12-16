@@ -11,6 +11,7 @@ import {
   type ComponentPropsWithoutRef,
   isValidElement,
   type ReactNode,
+  use,
   useContext,
 } from "react";
 
@@ -219,6 +220,13 @@ export function PolicyTooltip({ children }: { readonly children: string }) {
   );
 }
 
+/** Sections stacked under a page section's own heading title themselves one level down. */
+export const SettingsHeadingLevelContext = createContext<"h2" | "h3">("h2");
+
+function SectionHeading(props: { readonly className: string; readonly children: ReactNode }) {
+  return use(SettingsHeadingLevelContext) === "h3" ? <h3 {...props} /> : <h2 {...props} />;
+}
+
 export function SettingsSection({
   title,
   hideTitle = false,
@@ -251,7 +259,7 @@ export function SettingsSection({
       className={cn(!hideTitle && "space-y-2", className)}
     >
       {hideTitle ? (
-        <h2 className="sr-only">{title}</h2>
+        <SectionHeading className="sr-only">{title}</SectionHeading>
       ) : (
         <div
           data-settings-scroll-target
@@ -259,12 +267,12 @@ export function SettingsSection({
           className="flex min-h-7 flex-wrap items-center justify-between gap-x-4 gap-y-1"
         >
           <div className="flex min-w-0 items-center gap-1">
-            <h2 className="flex min-h-7 items-center gap-2 text-base font-semibold text-foreground wrap-anywhere">
+            <SectionHeading className="flex min-h-7 items-center gap-2 text-base font-semibold text-foreground wrap-anywhere">
               {icon}
               <span dir={typeof title === "string" ? textDirection(title) : undefined}>
                 {title}
               </span>
-            </h2>
+            </SectionHeading>
             {titleAction}
           </div>
           {headerAction ? (

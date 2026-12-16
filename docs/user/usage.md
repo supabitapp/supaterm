@@ -3,7 +3,7 @@
 Track token usage, cache savings, estimated API-equivalent cost, and pooled subscription limits across your connected environments.
 
 - **Open Usage**: Click **Usage** in the sidebar or the command palette, press `mod+u` on web and desktop when the terminal is not focused, or choose **Usage** in the mobile workspace navigation.
-- **Shortcuts on Usage** (web and desktop): `C` (Cost), `T` (Tokens), `L` (Limits), `mod+shift+1/2/3/4` (24 hours, 7 days, 30 days, 90 days), and `Escape` to go back. Customize them in **Settings → Keybindings**.
+- **Shortcuts on Usage** (web and desktop): `C` (Cost), `T` (Tokens), `L` (Limits), `mod+shift+1/2/3/4` (24 hours, 7 days, 30 days, 90 days), and `Escape` to go back. Customize them in **Settings → Keyboard shortcuts**.
 
 ## Understand your usage
 

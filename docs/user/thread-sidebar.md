@@ -43,7 +43,7 @@ If a turn fails because its workspace folder is missing, Supaterm pauses sending
 - **Pin and reorder**: Pin a thread from its menu or drag threads between **Pinned**, **Active**, and **Done** (or drag out of **Snoozed** to wake). On mobile, choose **Arrange threads** from a thread's menu. The pinned order syncs across devices. Pinned threads are never marked Done automatically.
 - **Undo** (web/desktop): Unpinning, marking Done, snoozing, archiving, or discarding a draft shows a 5-second **Undo** notice (`mod+z`; see [Keybindings](./keybindings.md)).
 - **Titles**: Choose **Regenerate title** from a thread's menu, or set **Thread title instructions** in **Settings → Threads → Text generation** (global or per project).
-- **Thread rows**: Choose what each row shows in **Settings → Appearance → Sidebar thread rows** (web/desktop) or **Settings → Thread rows** (mobile).
+- **Thread rows**: Choose what each row shows in **Settings → Appearance → Sidebar thread rows** (web/desktop) or **Settings → Appearance → Thread rows** (mobile).
 
 ### Group the thread list
 
@@ -74,11 +74,11 @@ While the setting is off for a machine, its threads list as normal and its agent
 
 ## Done, snooze, and archive
 
-| Action      | When to use          | Effect                                                                                                                                     |
-| ----------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Done**    | Task is done for now | Moves to **Done**; stays searchable; any new message reactivates it. Closes idle terminals (and stops actions with `stopOnDone: true`).    |
-| **Snooze**  | Defer until later    | Hides until wake time (thread keeps working in the background). Wakes early on approvals, questions, errors, or new messages.              |
-| **Archive** | Out of the way       | Leaves sidebar and search; lives in **Settings → Archive**. Refuses new messages (including from agents and automations) until unarchived. |
+| Action      | When to use          | Effect                                                                                                                                              |
+| ----------- | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Done**    | Task is done for now | Moves to **Done**; stays searchable; any new message reactivates it. Closes idle terminals (and stops actions with `stopOnDone: true`).             |
+| **Snooze**  | Defer until later    | Hides until wake time (thread keeps working in the background). Wakes early on approvals, questions, errors, or new messages.                       |
+| **Archive** | Out of the way       | Leaves sidebar and search; lives in **Settings → Archived threads**. Refuses new messages (including from agents and automations) until unarchived. |
 
 On web and desktop, `Cmd/Ctrl+Shift+D` marks the open thread Done, or reopens it if it is already Done. **Reopen thread** returns it to active work.
 

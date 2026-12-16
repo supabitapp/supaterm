@@ -5,13 +5,13 @@ import {
   WorkspaceBreadcrumbItem,
   WorkspaceBreadcrumbSeparator,
 } from "../WorkspaceBreadcrumb";
-import { SETTINGS_PAGES, SETTINGS_SECTION_LABELS } from "./settingsSearch";
+import { SETTINGS_PAGES, SETTINGS_SECTION_LABELS, settingsPageLabel } from "./settingsSearch";
 
 const SETTINGS_LABEL = msg("Settings");
 
 const SETTINGS_BREADCRUMB_LABELS: Readonly<Record<string, string>> = {
   ...SETTINGS_SECTION_LABELS,
-  ...Object.fromEntries(SETTINGS_PAGES.map((page) => [page.path, page.label])),
+  ...Object.fromEntries(SETTINGS_PAGES.map((page) => [page.path, settingsPageLabel(page.path)])),
   "/settings/diagnostics": msg("Diagnostics"),
   "/settings/open-source-licenses": msg("Open source licenses"),
 };

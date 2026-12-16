@@ -18,6 +18,7 @@ import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { ComposerSettingsSection } from "./ThreadSettingsSections";
 import { msg, T, useGT, useMessages, Var, type Msg } from "gt-react-native";
+import { SettingsSubpagesSection, useSettingsSubpages } from "./settings-subpages";
 
 const FOLLOW_UP_OPTIONS: ReadonlyArray<{
   readonly behavior: FollowUpBehavior;
@@ -56,6 +57,7 @@ export function SettingsFollowUpRouteScreen() {
     ? resizeImageAttachmentsFromPreferences(preferencesResult.value)
     : true;
 
+  const subpages = useSettingsSubpages();
   const content = (
     <ScrollView
       contentInsetAdjustmentBehavior="automatic"
@@ -64,6 +66,7 @@ export function SettingsFollowUpRouteScreen() {
       contentContainerClassName="gap-6 px-5 pt-4"
       contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
     >
+      <SettingsSubpagesSection rows={subpages.chat} />
       <View className="gap-3">
         <SettingsSection title={gt`While the agent is running`}>
           {FOLLOW_UP_OPTIONS.map((option, index) => (

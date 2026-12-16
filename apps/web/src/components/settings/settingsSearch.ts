@@ -45,9 +45,7 @@ export type SettingsPath =
   | "/settings/maintenance"
   | "/settings/labs"
   | "/settings/about"
-  | "/settings/archived"
-  | "/settings/agents"
-  | "/settings/advanced";
+  | "/settings/archived";
 
 export type SettingsSearchScope =
   | "environment"
@@ -98,7 +96,7 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/appearance": msg("Appearance"),
   "/settings/chat": msg("Chat"),
   "/settings/diffs": msg("Diffs & pull requests"),
-  "/settings/keybindings": msg("Keybindings"),
+  "/settings/keybindings": msg("Keyboard shortcuts"),
   "/settings/codex-micro": "Codex Micro",
   "/settings/sidepulse": "SidePulse",
   "/settings/providers": msg("Providers"),
@@ -115,66 +113,83 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/maintenance": msg("Maintenance"),
   "/settings/labs": msg("Labs"),
   "/settings/about": msg("About"),
-  "/settings/archived": msg("Archive"),
-  "/settings/agents": msg("Agents"),
-  "/settings/advanced": msg("Advanced"),
+  "/settings/archived": msg("Archived threads"),
 };
 
-/** Sidebar order. A page stacks its sections, and each section's own path redirects to it. */
-export const SETTINGS_PAGES: ReadonlyArray<{
+interface SettingsPage {
   readonly path: SettingsPath;
-  readonly label: string;
+  /** Shown in the nav and breadcrumb when it differs from the first section's label. */
+  readonly label?: string;
   readonly sections: ReadonlyArray<SettingsPath>;
-}> = [
-  {
-    path: "/settings/general",
-    label: msg("General"),
-    sections: [
+}
+
+const settingsPage = (
+  path: SettingsPath,
+  sections: ReadonlyArray<SettingsPath> = [path],
+  label?: string,
+): SettingsPage => ({ path, sections, ...(label ? { label } : {}) });
+
+/**
+ * Sidebar order, in groups set apart by space alone. A page stacks sections that share its scope,
+ * and each stacked section's own path redirects to it.
+ */
+export const SETTINGS_PAGE_GROUPS: ReadonlyArray<ReadonlyArray<SettingsPage>> = [
+  [
+    settingsPage("/settings/general", [
       "/settings/general",
-      "/settings/appearance",
       "/settings/codex-micro",
       "/settings/sidepulse",
-    ],
-  },
-  { path: "/settings/chat", label: msg("Chat"), sections: ["/settings/chat", "/settings/diffs"] },
-  {
-    path: "/settings/agents",
-    label: msg("Agents"),
-    sections: [
-      "/settings/threads",
-      "/settings/skills",
-      "/settings/voice",
+    ]),
+    settingsPage("/settings/appearance"),
+    settingsPage("/settings/keybindings"),
+    settingsPage("/settings/chat", ["/settings/chat", "/settings/diffs"]),
+    settingsPage("/settings/voice"),
+  ],
+  [
+    settingsPage("/settings/threads", ["/settings/threads", "/settings/skills"]),
+    settingsPage("/settings/providers"),
+    settingsPage(
       "/settings/browser",
-      "/settings/devices",
-    ],
-  },
-  { path: "/settings/providers", label: msg("Providers"), sections: ["/settings/providers"] },
-  { path: "/settings/projects", label: msg("Projects"), sections: ["/settings/projects"] },
-  {
-    path: "/settings/source-control",
-    label: msg("Source control"),
-    sections: ["/settings/source-control", "/settings/worktrees"],
-  },
-  {
-    path: "/settings/connections",
-    label: msg("Connections"),
-    sections: ["/settings/connections", "/settings/access"],
-  },
-  { path: "/settings/secrets", label: msg("Secrets"), sections: ["/settings/secrets"] },
-  {
-    path: "/settings/advanced",
-    label: msg("Advanced"),
-    sections: ["/settings/maintenance", "/settings/labs", "/settings/about"],
-  },
+      ["/settings/browser", "/settings/devices"],
+      msg("Browser & devices"),
+    ),
+  ],
+  [
+    settingsPage("/settings/projects"),
+    settingsPage("/settings/source-control", ["/settings/source-control", "/settings/worktrees"]),
+  ],
+  [
+    settingsPage("/settings/connections"),
+    settingsPage("/settings/access"),
+    settingsPage("/settings/secrets"),
+  ],
+  [
+    settingsPage("/settings/archived"),
+    settingsPage("/settings/maintenance"),
+    settingsPage("/settings/labs"),
+    settingsPage("/settings/about"),
+  ],
 ];
 
+export const SETTINGS_PAGES: ReadonlyArray<SettingsPage> = SETTINGS_PAGE_GROUPS.flat();
+
 export function settingsPageLabel(path: SettingsPath): string {
-  return SETTINGS_PAGES.find((page) => page.path === path)?.label ?? SETTINGS_SECTION_LABELS[path];
+  return (
+    SETTINGS_PAGES.find((entry) => entry.path === path)?.label ?? SETTINGS_SECTION_LABELS[path]
+  );
+}
+
+/** Where a section lives: its page, then the section when it is not the page's first. */
+export function settingsSectionLocation(section: SettingsPath): ReadonlyArray<string> {
+  const host = settingsPageOf(section);
+  return host === section
+    ? [settingsPageLabel(host)]
+    : [settingsPageLabel(host), SETTINGS_SECTION_LABELS[section]];
 }
 
 /** The page a section renders on. Sections outside every page are pages of their own. */
 export function settingsPageOf(section: SettingsPath): SettingsPath {
-  return SETTINGS_PAGES.find((page) => page.sections.includes(section))?.path ?? section;
+  return SETTINGS_PAGES.find((entry) => entry.sections.includes(section))?.path ?? section;
 }
 
 export function settingsSectionAnchor(section: SettingsPath) {
@@ -182,8 +197,8 @@ export function settingsSectionAnchor(section: SettingsPath) {
 }
 
 export function isSettingsPageAvailable(path: SettingsPath): boolean {
-  const page = SETTINGS_PAGES.find((candidate) => candidate.path === path);
-  return page ? page.sections.some(isSettingsSectionAvailable) : true;
+  const entry = SETTINGS_PAGES.find((candidate) => candidate.path === path);
+  return entry ? entry.sections.some(isSettingsSectionAvailable) : true;
 }
 
 const SETTINGS_SECTION_AVAILABILITY: Partial<Record<SettingsPath, () => boolean>> = {
@@ -1559,8 +1574,6 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/labs": null,
   "/settings/about": null,
   "/settings/archived": "project-defaults",
-  "/settings/agents": null,
-  "/settings/advanced": null,
 };
 
 const RENAMED_SETTINGS_PATHS: ReadonlyMap<string, SettingsPath> = new Map([
@@ -1747,11 +1760,12 @@ export function searchSettings(
       const title = normalizeSearchText(mSource(item.title));
       // The title as displayed, so search also works in the active language.
       const displayedTitle = normalizeSearchText(translate(item.title));
+      const location = settingsSectionLocation(item.to);
       const fields = [
         title,
-        normalizeSearchText(SETTINGS_SECTION_LABELS[item.to]),
         displayedTitle,
-        normalizeSearchText(translate(SETTINGS_SECTION_LABELS[item.to])),
+        ...location.map((label) => normalizeSearchText(label)),
+        ...location.map((label) => normalizeSearchText(translate(label))),
         ...(item.searchTerms ?? []).map((term) => normalizeSearchText(mSource(term))),
         ...(item.searchTerms ?? []).map((term) => normalizeSearchText(translate(term))),
       ];

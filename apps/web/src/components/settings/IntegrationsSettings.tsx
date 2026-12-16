@@ -114,8 +114,10 @@ import {
   SettingResetButton,
   SettingsPageContainer,
   SettingsRow,
+  SettingsSearchTarget,
   SettingsSection,
 } from "./settingsLayout";
+import { SettingsGroup } from "./SettingsGroup";
 import { useSearchableSetting } from "./settingsSearch";
 import { AgentBrowserAccessRow } from "./ProjectDefaultsSettings";
 import { commitNumberFieldOnEnter } from "./commitNumberFieldOnEnter";
@@ -853,21 +855,22 @@ export function PullRequestLinksOpenInAppSetting() {
 }
 
 function DeviceIntegrationSettings() {
-  const gt = useGT();
   const { search, environment: selected } = useSettingsScope();
   const settings = useScopedSettings();
   const connected = selected?.connection.phase === "connected" && selected.serverConfig !== null;
   const environmentId = connected ? selected.environmentId : null;
 
   return (
-    <SettingsSection id="devices" title={gt`Devices`} hideTitle>
-      <DeviceIntegrationControls
-        key={`${environmentId}:${JSON.stringify(search)}`}
-        environmentId={environmentId}
-        enabled={settings.enableDeviceSupport}
-        agentAccessEnabled={settings.enableAgentDeviceAccess}
-      />
-    </SettingsSection>
+    <SettingsSearchTarget id="devices">
+      <SettingsGroup>
+        <DeviceIntegrationControls
+          key={`${environmentId}:${JSON.stringify(search)}`}
+          environmentId={environmentId}
+          enabled={settings.enableDeviceSupport}
+          agentAccessEnabled={settings.enableAgentDeviceAccess}
+        />
+      </SettingsGroup>
+    </SettingsSearchTarget>
   );
 }
 

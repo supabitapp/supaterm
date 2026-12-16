@@ -29,7 +29,7 @@ Each terminal retains up to **5,000 lines** and **8 MiB** of scrollback on the s
 
 Find starts at the newest match. Press `Enter` or `Shift+Enter` to move between matches and `Escape` to close Find.
 
-The terminal's context menu also offers **Select all** and **Jump to latest**. Terminal cycling wraps through tabs and split panes, and **Next terminal** and **Previous terminal** are in the command palette and **Settings → Keybindings**.
+The terminal's context menu also offers **Select all** and **Jump to latest**. Terminal cycling wraps through tabs and split panes, and **Next terminal** and **Previous terminal** are in the command palette and **Settings → Keyboard shortcuts**.
 
 On iPhone and iPad, long-press the terminal to paste or choose **Select Text**.
 

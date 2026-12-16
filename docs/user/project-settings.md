@@ -27,7 +27,7 @@ Use the **"Applying settings for …"** sentence at the top of Settings on web a
 
 ## Worktree settings
 
-Configure worktrees in **Settings → Worktrees**, as an environment default or a project override:
+Configure worktrees in **Settings → Source control & issues → Worktrees**, as an environment default or a project override:
 
 - **Branch naming**: Choose a static prefix (default `supaterm/`), the repository name as a prefix, a model-selected semantic prefix such as `feat/` or `fix/`, or custom instructions for the whole name. If generation fails, or the name is invalid or taken, the temporary branch name stays.
 - **Start from remote**: On by default; new worktrees are based on the remote branch instead of your local one.
@@ -39,7 +39,7 @@ Configure worktrees in **Settings → Worktrees**, as an environment default or 
 
 ### Storage cleanup
 
-Configure automatic worktree cleanup in **Settings → Worktrees → Cleanup**. Removing worktrees that are merged, unchanged, or left by deleted threads is on by default; inactive and Done cleanup stay off until you choose a number of days. Cleanup runs on the server at startup, when settings change, and hourly. Projects can set **Automatic worktree cleanup** to **Inherit**, **Off**, or **Custom**.
+Configure automatic worktree cleanup in **Settings → Source control & issues → Worktrees → Cleanup**. Removing worktrees that are merged, unchanged, or left by deleted threads is on by default; inactive and Done cleanup stay off until you choose a number of days. Cleanup runs on the server at startup, when settings change, and hourly. Projects can set **Automatic worktree cleanup** to **Inherit**, **Off**, or **Custom**.
 
 - **Triggers**: Days of inactivity, days after the thread is marked Done (`0` removes it at the next cleanup), merged pull requests (including GitHub squash and rebase merges into the default branch), or no commits beyond the default branch.
 - **Safety**: Only Supaterm-managed worktrees are eligible, and active sessions and other threads sharing a worktree prevent removal. **Keep worktrees with local changes** defaults to **Uncommitted changes**, which protects tracked edits and untracked files but deletes ignored files such as `.env` and build output. **Any local files** also protects ignored files except `node_modules`; **Edited tracked files** protects only tracked edits. Branches and thread history stay, and the next turn recreates the checkout.

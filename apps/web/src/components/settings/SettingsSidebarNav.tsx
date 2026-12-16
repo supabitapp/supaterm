@@ -49,11 +49,11 @@ import { useSettingsSectionPrefetch } from "./useSettingsSectionPrefetch";
 import {
   searchSettings,
   isSettingsPageAvailable,
-  SETTINGS_PAGES,
+  SETTINGS_PAGE_GROUPS,
   revealSettingsSearchTarget,
-  SETTINGS_SECTION_LABELS,
   settingsPageLabel,
   settingsPageOf,
+  settingsSectionLocation,
   type SettingsPath,
   type SettingsSearchItem,
 } from "./settingsSearch";
@@ -93,23 +93,21 @@ const SETTINGS_SECTION_ICONS: Readonly<
   "/settings/labs": FlaskIcon,
   "/settings/about": InfoIcon,
   "/settings/archived": ArchiveIcon,
-  "/settings/agents": MessagesSquareIcon,
-  "/settings/advanced": WrenchIcon,
 };
 
 // Detail pages without a nav entry highlight the page that links to them.
 const SETTINGS_DETAIL_PAGE_PARENTS: Readonly<Record<string, SettingsPath>> = {
-  "/settings/diagnostics": "/settings/advanced",
-  "/settings/open-source-licenses": "/settings/advanced",
-  "/settings/keybindings": "/settings/general",
-  "/settings/archived": "/settings/advanced",
+  "/settings/diagnostics": "/settings/maintenance",
+  "/settings/open-source-licenses": "/settings/about",
 };
 
-const SETTINGS_NAV_PAGES = SETTINGS_PAGES.map((page) => page.path).filter(isSettingsPageAvailable);
+const SETTINGS_NAV_GROUPS = SETTINGS_PAGE_GROUPS.map((group) =>
+  group.map((entry) => entry.path).filter(isSettingsPageAvailable),
+).filter((group) => group.length > 0);
 
-const SETTINGS_NAV_PAGES_WITHOUT_SECRETS = SETTINGS_NAV_PAGES.filter(
-  (path) => path !== "/settings/secrets",
-);
+const SETTINGS_NAV_GROUPS_WITHOUT_SECRETS = SETTINGS_NAV_GROUPS.map((group) =>
+  group.filter((path) => path !== "/settings/secrets"),
+).filter((group) => group.length > 0);
 
 function scrollResultIntoView(row: HTMLElement | null) {
   row?.scrollIntoView({ block: "nearest" });
@@ -139,9 +137,9 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
   const [activeResultIndex, setActiveResultIndex] = useState(0);
   const [scrollActiveResult, setScrollActiveResult] = useState(true);
   const searchableItems = useAvailableSettingsSearchItems();
-  const navPages = useHasSecretProvidersEnvironment()
-    ? SETTINGS_NAV_PAGES
-    : SETTINGS_NAV_PAGES_WITHOUT_SECRETS;
+  const navGroups = useHasSecretProvidersEnvironment()
+    ? SETTINGS_NAV_GROUPS
+    : SETTINGS_NAV_GROUPS_WITHOUT_SECRETS;
   const results = searchSettings(query, searchableItems, messages);
   const isSearching = query.trim().length > 0;
   const hasResults = results.length > 0;
@@ -431,7 +429,9 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
                       }
                       description={
                         <span className="truncate text-xs text-sidebar-muted-foreground">
-                          {messages(SETTINGS_SECTION_LABELS[item.to])}
+                          {settingsSectionLocation(item.to)
+                            .map((label) => messages(label))
+                            .join(" › ")}
                         </span>
                       }
                     />
@@ -440,32 +440,35 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
               ))}
             </SidebarMenu>
           ) : (
-            <div onKeyDown={handleSettingsSectionKeyDown}>
-              <SidebarMenu size={navRowSize}>
-                {navPages.map((to) => {
-                  const Icon = SETTINGS_SECTION_ICONS[to];
-                  const isActive = activePath === to || activePath.startsWith(`${to}/`);
-                  return (
-                    <SidebarMenuItem key={to}>
-                      <SidebarMenuButton
-                        data-settings-section={to}
-                        aria-current={isActive ? "page" : undefined}
-                        size={navRowSize}
-                        variant="navigation"
-                        isActive={isActive}
-                        onPointerEnter={() => preloadSection(to)}
-                        onFocus={() => preloadSection(to)}
-                        onClick={() => handleSectionClick(to)}
-                      >
-                        <Icon />
-                        <span className={cn("truncate", !compactSearchOpen && "max-md:sr-only")}>
-                          {messages(settingsPageLabel(to))}
-                        </span>
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
-                  );
-                })}
-              </SidebarMenu>
+            <div onKeyDown={handleSettingsSectionKeyDown} className="flex flex-col gap-3">
+              {navGroups.map((group) => (
+                <SidebarMenu key={group[0]} size={navRowSize}>
+                  {group.map((to) => {
+                    const Icon = SETTINGS_SECTION_ICONS[to];
+                    const isCurrent = pathname === to;
+                    const isActive = activePath === to || activePath.startsWith(`${to}/`);
+                    return (
+                      <SidebarMenuItem key={to}>
+                        <SidebarMenuButton
+                          data-settings-section={to}
+                          aria-current={isCurrent ? "page" : isActive ? "true" : undefined}
+                          size={navRowSize}
+                          variant="navigation"
+                          isActive={isActive}
+                          onPointerEnter={() => preloadSection(to)}
+                          onFocus={() => preloadSection(to)}
+                          onClick={() => handleSectionClick(to)}
+                        >
+                          <Icon />
+                          <span className={cn("truncate", !compactSearchOpen && "max-md:sr-only")}>
+                            {messages(settingsPageLabel(to))}
+                          </span>
+                        </SidebarMenuButton>
+                      </SidebarMenuItem>
+                    );
+                  })}
+                </SidebarMenu>
+              ))}
             </div>
           )}
         </SidebarGroup>

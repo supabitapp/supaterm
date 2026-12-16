@@ -21,25 +21,9 @@ export function useSettingsSubpages() {
     label: string,
   ): SettingsLinkRow => ({ id: target, target, icon, label });
   return {
-    general: [
-      link("SettingsAppearance", "paintbrush", gt`Appearance`),
-      link("SettingsNotifications", "bell.badge", gt`Notifications`),
-      link("SettingsThreadRows", "text.alignleft", gt`Thread rows`),
-      link("SettingsNavigation", "line.3.horizontal", gt`Navigation tabs`),
-      link("SettingsKeyboard", "keyboard", gt`Keyboard`),
-    ],
-    agents: [
-      link("SettingsVoice", "mic", gt`Voice`),
-      link("SettingsScheduledTasks", "clock", gt`Scheduled tasks`),
-    ],
-    advanced: [
-      link(
-        "SettingsArchive",
-        "archivebox",
-        gt({ context: "noun, settings page of archived threads" })`Archive`,
-      ),
-      link("SettingsAbout", "info.circle", gt`About`),
-    ],
+    general: [link("SettingsNavigation", "line.3.horizontal", gt`Navigation tabs`)],
+    appearance: [link("SettingsThreadRows", "text.alignleft", gt`Thread rows`)],
+    chat: [link("SettingsKeyboard", "keyboard", gt`Keyboard`)],
   };
 }
 

@@ -51,7 +51,7 @@ Supaterm does not collect product usage data. See [Telemetry](./telemetry.md).
 
 ## Worktrees are eating my disk. How do I clean them up?
 
-Configure automatic cleanup in **Settings → Worktrees → Cleanup**, or run **Delete now** in **Settings → Maintenance**. See [Storage cleanup](./project-settings.md#storage-cleanup).
+Configure automatic cleanup in **Settings → Source control & issues → Worktrees → Cleanup**, or run **Delete now** in **Settings → Maintenance**. See [Storage cleanup](./project-settings.md#storage-cleanup).
 
 ## Is there voice input?
 

@@ -1127,18 +1127,6 @@ export function GeneralSettingsPanel() {
           }
         />
       </SettingsSection>
-
-      <SettingsSection id="keybindings-section" title={gt`Keyboard shortcuts`} hideTitle>
-        <SettingsRow
-          title={gt`Keyboard shortcuts`}
-          description={gt`View and change the keys for every command.`}
-          control={
-            <Button render={<Link to="/settings/keybindings" />} size="sm" variant="outline">
-              {gt({ context: "button, opens a settings page" })`Open`}
-            </Button>
-          }
-        />
-      </SettingsSection>
     </SettingsPageContainer>
   );
 }
@@ -2316,18 +2304,6 @@ export function MaintenanceSettingsPanel() {
               variant="outline"
             >
               <T>View diagnostics</T>
-            </Button>
-          }
-        />
-      </SettingsSection>
-
-      <SettingsSection id="archive-section" title={gt`Archive`} hideTitle>
-        <SettingsRow
-          title={gt`Archived threads`}
-          description={gt`Search, restore, or delete threads you archived.`}
-          control={
-            <Button render={<Link to="/settings/archived" />} size="sm" variant="outline">
-              {gt({ context: "button, opens a settings page" })`Open`}
             </Button>
           }
         />

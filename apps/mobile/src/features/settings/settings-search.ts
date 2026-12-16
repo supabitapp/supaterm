@@ -118,7 +118,6 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`last project`,
   ],
   SettingsThreads: [
-    msg({ context: "settings page title" })`Threads`,
     msg("Compact idle Claude threads"),
     msg("Labs"),
     msg("Background compaction"),
@@ -193,7 +192,6 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`clone cache`,
   ],
   SettingsEnvironmentMaintenance: [
-    msg("Maintenance"),
     msg({ context: "settings search keyword" })`updates`,
     msg({ context: "settings search keyword" })`provider updates`,
     msg({ context: "settings search keyword" })`restart`,

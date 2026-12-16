@@ -1,4 +1,4 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { AboutSettingsPanel } from "../components/settings/SettingsPanels";
 
-// Shown on /settings/advanced; the settings route redirects old links.
-export const Route = createFileRoute("/_chat/settings/about")({});
+export const Route = createFileRoute("/_chat/settings/about")({ component: AboutSettingsPanel });

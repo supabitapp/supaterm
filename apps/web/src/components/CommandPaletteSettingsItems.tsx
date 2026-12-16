@@ -6,7 +6,7 @@ import { ITEM_ICON_CLASS, type CommandPaletteActionItem } from "./CommandPalette
 import {
   settingsForThisPlatform,
   settingsPageOf,
-  SETTINGS_SECTION_LABELS,
+  settingsSectionLocation,
 } from "./settings/settingsSearch";
 import { useAvailableSettingsSearchItems } from "./settings/useAvailableSettingsSearchItems";
 
@@ -31,11 +31,13 @@ export function useCommandPaletteSettingsItems(
     // Matches the English and the displayed language, like the settings search.
     searchTerms: [
       item.title,
-      SETTINGS_SECTION_LABELS[item.to],
+      ...settingsSectionLocation(item.to),
       ...(item.searchTerms ?? []),
     ].flatMap((term) => [messages(term), mSource(term)]),
     title: messages(item.title),
-    description: messages(SETTINGS_SECTION_LABELS[item.to]),
+    description: settingsSectionLocation(item.to)
+      .map((label) => messages(label))
+      .join(" › "),
     ...(item.secondary ? { secondary: true } : {}),
     icon: <SettingsIcon className={ITEM_ICON_CLASS} />,
     run: async () => {

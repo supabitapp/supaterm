@@ -132,7 +132,7 @@ function SettingsList() {
   const subpages = useSettingsSubpages();
   // Pages that open from inside another page are search results too, so a search reaches them.
   const searchOnly: SettingsListSection[] = query.trim()
-    ? [{ rows: [...subpages.general, ...subpages.agents, ...subpages.advanced] }]
+    ? [{ rows: [...subpages.general, ...subpages.appearance, ...subpages.chat] }]
     : [];
   const sections = filterSettingsSections(
     [{ rows: overflowRows }, ...indexSections, ...searchOnly],
@@ -208,21 +208,41 @@ function useSettingsIndexSections(): SettingsListSection[] {
   ): SettingsListRow => ({ id: target, icon, label, target, ...extra });
   const serverPage = (target: SettingsPageTarget, icon: SettingsListRow["icon"], label: string) =>
     page(target, icon, label, { disabled: noServerTargets });
-  // The same pages as Settings on web, minus what mobile has no setting for.
+  // The same pages and groups as Settings on web, minus what mobile has no setting for.
   return [
     {
       rows: [
         page("SettingsOrganization", "gearshape", gt`General`),
+        page("SettingsAppearance", "paintbrush", gt`Appearance`),
+        page("SettingsNotifications", "bell.badge", gt`Notifications`),
         page("SettingsFollowUp", "bubble.left.and.bubble.right", gt`Chat`),
-        page("SettingsThreads", "text.bubble", gt`Agents`),
+        page("SettingsVoice", "mic", gt`Voice`),
+      ],
+    },
+    {
+      rows: [
+        serverPage("SettingsThreads", "text.bubble", gt`Threads`),
         serverPage("SettingsProviderAccounts", "person.crop.circle", gt`Providers`),
+        page("SettingsScheduledTasks", "clock", gt`Scheduled tasks`),
+      ],
+    },
+    {
+      rows: [
         page(
           "SettingsProjectOverview",
           "folder",
           gt`Projects`,
           selectedProjectKey !== null ? { value: projectLabel } : undefined,
         ),
-        serverPage("SettingsEnvironmentSourceControl", "arrow.triangle.branch", gt`Source control`),
+        serverPage(
+          "SettingsEnvironmentSourceControl",
+          "arrow.triangle.branch",
+          gt`Source control & issues`,
+        ),
+      ],
+    },
+    {
+      rows: [
         {
           id: "SettingsEnvironments",
           icon: "desktopcomputer",
@@ -231,7 +251,13 @@ function useSettingsIndexSections(): SettingsListSection[] {
           valuePosition: "trailing",
           target: "SettingsEnvironments",
         },
-        page("SettingsEnvironmentMaintenance", "wrench.and.screwdriver", gt`Advanced`),
+      ],
+    },
+    {
+      rows: [
+        page("SettingsArchive", "archivebox", gt`Archived threads`),
+        serverPage("SettingsEnvironmentMaintenance", "arrow.clockwise", gt`Maintenance`),
+        page("SettingsAbout", "info.circle", gt`About`),
       ],
     },
   ];

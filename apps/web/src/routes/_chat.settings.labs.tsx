@@ -1,4 +1,4 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { LabsSettingsPanel } from "../components/settings/LabsSettingsPanel";
 
-// Shown on /settings/advanced; the settings route redirects old links.
-export const Route = createFileRoute("/_chat/settings/labs")({});
+export const Route = createFileRoute("/_chat/settings/labs")({ component: LabsSettingsPanel });

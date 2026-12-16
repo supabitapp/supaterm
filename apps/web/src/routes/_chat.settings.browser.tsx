@@ -1,4 +1,20 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-// Shown on /settings/agents; the settings route redirects old links.
-export const Route = createFileRoute("/_chat/settings/browser")({});
+import {
+  BrowserSettingsPanel,
+  DevicesSettingsPanel,
+} from "../components/settings/IntegrationsSettings";
+import { SettingsSectionsPage } from "../components/settings/SettingsSectionsPage";
+
+const PANELS = {
+  "/settings/browser": BrowserSettingsPanel,
+  "/settings/devices": DevicesSettingsPanel,
+};
+
+function SettingsBrowserRoute() {
+  return <SettingsSectionsPage page="/settings/browser" panels={PANELS} />;
+}
+
+export const Route = createFileRoute("/_chat/settings/browser")({
+  component: SettingsBrowserRoute,
+});

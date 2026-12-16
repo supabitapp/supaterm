@@ -1,6 +1,6 @@
 # Keybindings
 
-Customize keyboard shortcuts in **Settings → Keybindings** on web and desktop. That page lists every available command ID and default binding.
+Customize keyboard shortcuts in **Settings → Keyboard shortcuts** on web and desktop. That page lists every available command ID and default binding.
 
 To free a default shortcut, choose **Unassign** from its row menu (**Reset to default** restores it).
 
@@ -31,7 +31,7 @@ In the model picker, type to search across providers. Use `Up` and `Down` to hig
 - `mod+shift+c`: Copies the open PR's URL, or copies the thread itself (it pastes into a composer as a thread chip) when no PR is open.
 - `mod+shift+k`: Copies the open PR's `#number`.
 
-Remap under **Copy Link or Thread** and **Copy Number** in **Settings → Keybindings**.
+Remap under **Copy Link or Thread** and **Copy Number** in **Settings → Keyboard shortcuts**.
 
 ## Find
 
@@ -45,7 +45,7 @@ Click into a diff or a PR's Code tab and press `mod+f` to search every file in i
 
 ## Hardware keyboards on iPad and Android
 
-- **iPad**: `Cmd+1`–`Cmd+9` open the first nine visible threads; `Cmd+K` opens the command palette (prefix with `>` for actions only); `Cmd+Shift+H` moves a new thread to the next machine. `Return` sends (`Shift+Return` for newline; `Cmd+Return` for the opposite follow-up). Change Return behavior in **Settings → Keyboard**.
+- **iPad**: `Cmd+1`–`Cmd+9` open the first nine visible threads; `Cmd+K` opens the command palette (prefix with `>` for actions only); `Cmd+Shift+H` moves a new thread to the next machine. `Return` sends (`Shift+Return` for newline; `Cmd+Return` for the opposite follow-up). Change Return behavior in **Settings → Chat → Keyboard**.
 - **Android**: Same composer Return behavior using `Ctrl` instead of `Cmd`. The on-screen keyboard's Return always inserts a newline.
 
 ## Edit the configuration file
@@ -88,7 +88,7 @@ The last matching rule in `keybindings.json` wins, even across different command
 - `thread.stop` interrupts the running turn with `ctrl+c` (including on macOS) or `Escape`. Both skip terminals and previews. When text is selected, `ctrl+c` still copies. `Escape` dismisses open menus, dialogs and Find first, and leaves text inputs alone unless the composer is empty.
 - `thread.popout` opens a thread in its own desktop window or brings it back. Enable **Settings → Labs → Thread pop-out windows** and assign a shortcut to use it.
 - `thread.sideChat`: Opens an empty side chat beside the focused thread (unbound by default).
-- `chat.citeSelection` cites selected text in an assistant reply. Assign a shortcut in **Settings → Keybindings** to use it.
+- `chat.citeSelection` cites selected text in an assistant reply. Assign a shortcut in **Settings → Keyboard shortcuts** to use it.
 - `thread.regenerateTitle`: Regenerates the focused thread's title (unbound by default).
 - `thread.undo` (`mod+z`): Undoes recent sidebar actions (unpin, mark Done, snooze, archive, discard draft) within 5 seconds, including consecutive actions of the same kind.
 - `navigation.back` (`mod+[`) / `navigation.forward` (`mod+]`): Moves through visited pages.

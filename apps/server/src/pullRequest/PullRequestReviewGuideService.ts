@@ -169,7 +169,7 @@ const make = Effect.gen(function* () {
       return yield* new PullRequestOperationError({
         operation: "generateReviewGuide",
         detail:
-          "The worktree location must be an absolute folder on this machine, not a drive root. Change it in Settings → Worktrees.",
+          "The worktree location must be an absolute folder on this machine, not a drive root. Change it in Settings → Source control & issues → Worktrees.",
       });
     }
     const names = yield* git
@@ -333,7 +333,7 @@ const make = Effect.gen(function* () {
         (cause) =>
           new PullRequestOperationError({
             operation: "generateReviewGuide",
-            detail: `Could not use the worktree location ${checkoutParent}. Check that its drive is available and writable, or change it in Settings → Worktrees.`,
+            detail: `Could not use the worktree location ${checkoutParent}. Check that its drive is available and writable, or change it in Settings → Source control & issues → Worktrees.`,
             cause,
           }),
       ),

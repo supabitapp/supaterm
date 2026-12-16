@@ -42,7 +42,7 @@ Choose your default in **Settings → Chat → Follow-up behavior** (per client,
 Shortcuts while a turn is running:
 
 - **Opposite action**: `Cmd+Enter` (macOS) or `Ctrl+Enter` (Windows/Linux). If your **Send shortcut** already requires `Cmd/Ctrl+Enter`, add `Shift`. On mobile, long-press the send button, or use `Cmd+Return` (`Ctrl+Return` on Android) on a hardware keyboard.
-- **Send oldest queued message now**: `Ctrl+Enter` outside the terminal and other text inputs (in the composer, while typing on macOS or when empty on Windows/Linux), or `Cmd+Shift+Enter` (macOS) / `Ctrl+Shift+Enter` (Windows/Linux) from anywhere outside the terminal. Your draft stays intact. Remap `thread.steerQueuedMessage` in **Settings → Keybindings**.
+- **Send oldest queued message now**: `Ctrl+Enter` outside the terminal and other text inputs (in the composer, while typing on macOS or when empty on Windows/Linux), or `Cmd+Shift+Enter` (macOS) / `Ctrl+Shift+Enter` (Windows/Linux) from anywhere outside the terminal. Your draft stays intact. Remap `thread.steerQueuedMessage` in **Settings → Keyboard shortcuts**.
 - **Edit most recently queued message**: `ArrowUp` in an empty composer, or `Option+Up` (macOS) / `Alt+Up` (Windows/Linux) at the start of a non-empty one (`thread.editQueuedMessage`).
 
 Slash commands such as `/compact` or `/context` wait for the current turn to finish rather than steering into it. [Goal](#goals) commands are the exception.
@@ -143,7 +143,7 @@ Type `/` at the start of a message for commands, or `$` anywhere for skills from
 - `/clear` starts a fresh provider session in the same thread. Earlier messages and diffs stay visible above a **New session** divider.
 - `/fork` forks the thread from its latest finished turn and opens the fork, like **Fork thread** in the thread details or command palette.
 - After adding or changing skills, plugins, or MCP servers, run **Restart agent session** from the command palette so your next message picks up the new config.
-- Install Supaterm's optional `supaterm-advisor` and `supaterm-commitee` skills with **Install** in **Settings → Skills** (web and desktop) or **Settings → Threads** (mobile). They link into each provider's native skill folder on the selected environments; **Uninstall** removes them.
+- Install Supaterm's optional `supaterm-advisor` and `supaterm-commitee` skills with **Install** in **Settings → Threads → Skills** (web and desktop) or **Settings → Threads** (mobile). They link into each provider's native skill folder on the selected environments; **Uninstall** removes them.
 
 ## Goals
 

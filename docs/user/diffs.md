@@ -34,7 +34,7 @@ Select lines in a diff or a workspace file to leave a review comment. Each comme
 
 ## Diff settings
 
-Set defaults in **Settings → Diffs & pull requests**:
+Set defaults in **Settings → Chat → Diffs & pull requests**:
 
 - **Hide whitespace changes**: ignore whitespace-only edits.
 - **Collapse diff files**: start each file collapsed.

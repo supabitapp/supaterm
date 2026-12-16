@@ -1,4 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-// Shown on /settings/general; the settings route redirects old links.
-export const Route = createFileRoute("/_chat/settings/appearance")({});
+import { AppearanceSettingsPanel } from "../components/settings/AppearanceSettingsPanel";
+
+function SettingsAppearanceRoute() {
+  return <AppearanceSettingsPanel />;
+}
+
+export const Route = createFileRoute("/_chat/settings/appearance")({
+  component: SettingsAppearanceRoute,
+});
