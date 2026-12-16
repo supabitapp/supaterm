@@ -274,6 +274,7 @@ jobs:
             echo "- Platform — $MOBILE_PLATFORM"
             echo "- Version — $MOBILE_VERSION"
             echo "- Build run ID — $GITHUB_RUN_ID"
+            echo "- Screenshots run ID — $GITHUB_RUN_ID (only if $MOBILE_PLATFORM capture succeeded)"
             jq -r '"- Build number — " + ((.buildNumber // .versionCode) | tostring)' "$RUNNER_TEMP/mobile-store-build/manifest.json"
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Record completed store build
@@ -333,9 +334,11 @@ jobs:
         env:
           FASTLANE_SKIP_UPDATE_CHECK: "true"
           FASTLANE_SKIP_DOCS: "true"
+          MOBILE_VERSION: ${{ needs.prepare.outputs.version }}
         run: bundle exec fastlane ios review_status
 
   capture_ios:
+    name: Capture iOS store screenshots
     needs: prepare
     if: inputs.mode == 'build' && inputs.platform != 'android' && needs.prepare.outputs.enabled == 'true'
     uses: ./.github/workflows/mobile-showcase-screenshots.yml
@@ -364,6 +367,7 @@ jobs:
       MOBILE_REVIEW_INVITE_URL: ${{ secrets.MOBILE_REVIEW_INVITE_URL }}
 
   capture_android:
+    name: Capture Android store screenshots
     needs: prepare
     if: inputs.mode == 'build' && inputs.platform != 'ios' && needs.prepare.outputs.enabled == 'true'
     uses: ./.github/workflows/mobile-showcase-screenshots.yml

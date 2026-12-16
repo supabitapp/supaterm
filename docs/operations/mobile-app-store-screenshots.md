@@ -129,14 +129,14 @@ runs useful for diagnosis: iOS devices upload `app-store-connect-screenshots-<de
 jobs". Once every iOS device succeeds, a collect job merges them into
 `app-store-connect-screenshots` and `app-store-connect-captures`. Download those and
 `google-play-screenshots` and `google-play-captures` from the workflow run's Artifacts section.
-Artifacts are retained for 14 days.
+Failed Android captures use `google-play-screenshots-partial` for diagnosis. Artifacts are retained for 14 days.
 
 The workflow uses the same checked-in device and scene matrix as local capture. Android remains
 ARM64 by default for local Apple Silicon development; CI sets `SUPATERM_SHOWCASE_ANDROID_ABI=x86_64` so the
 debug APK matches its accelerated emulator.
 
-Manual store review submissions call this workflow at the signed binary's source commit with dark
-appearance and the Supaterm palette. [Mobile store review](release.md#mobile-store-review) owns
+Mobile Production captures the stable commit in dark appearance with the Supaterm palette.
+Manual store review retries use the same settings unless you reuse a successful capture. [Mobile store review](release.md#mobile-store-review) owns
 the upload and submission procedure. Standalone screenshot captures only create downloadable artifacts.
 
 ## Fast iteration

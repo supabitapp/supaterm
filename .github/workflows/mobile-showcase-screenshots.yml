@@ -405,13 +405,14 @@ jobs:
             pnpm screenshots:mobile --platform android --appearance "$SHOWCASE_APPEARANCE" --theme "$SHOWCASE_THEME" --skip-build
 
       - name: Validate Google Play assets
+        id: validate
         run: pnpm screenshots:mobile --platform android --appearance "$SHOWCASE_APPEARANCE" --theme "$SHOWCASE_THEME" --validate-only
 
       - name: Upload Android screenshots
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: google-play-screenshots
+          name: ${{ steps.validate.outcome == 'success' && 'google-play-screenshots' || 'google-play-screenshots-partial' }}
           path: artifacts/app-store/screenshots/google-play/
           if-no-files-found: warn
           retention-days: 14
