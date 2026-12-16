@@ -75,6 +75,9 @@ const stillSvg = `<svg viewBox="0 0 1000 1000" aria-hidden="true">${still.defs ?
   .floating-b[data-dock] {
     pointer-events: none;
   }
+  .floating-b[data-docked] {
+    visibility: hidden;
+  }
   .floating-b[data-dock] > * {
     z-index: 51;
     transform: translateX(var(--fly-x, 0px)) scale(var(--fly-k, 1));

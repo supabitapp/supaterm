@@ -419,6 +419,7 @@ const navBolt = boltGlyphSvg("#FFD700", 0);
 
   .nav-brand-bolt {
     display: inline-flex;
+    flex: none;
     margin-right: var(--bolt-gap);
   }
 
@@ -644,6 +645,14 @@ const navBolt = boltGlyphSvg("#FFD700", 0);
   @media (max-width: 420px) {
     .nav-inner {
       gap: 12px;
+    }
+
+    .nav-right {
+      gap: 4px;
+    }
+
+    .nav-link {
+      padding: 0 6px;
     }
 
     .nav-stars {

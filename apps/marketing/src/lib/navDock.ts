@@ -31,7 +31,7 @@ export function dockIntoNav(nav: HTMLElement, mark: HTMLElement) {
     const landed = p >= 1;
     if (landed === docked) return;
     nav.classList.toggle("has-bolt", landed);
-    mark.style.visibility = landed ? "hidden" : "";
+    mark.toggleAttribute("data-docked", landed);
     if (landed && docked === false && !reduce) nav.classList.add("is-struck");
     docked = landed;
   };

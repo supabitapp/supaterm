@@ -59,7 +59,11 @@ export function mountFloatingB(el: HTMLElement, cover: HTMLCanvasElement | null 
   let phase = 0;
   let last = performance.now();
   let visible = true;
-  let introOn = !reduce && cover !== null && document.documentElement.hasAttribute("data-intro");
+  let introOn =
+    !reduce &&
+    cover !== null &&
+    scrollY === 0 &&
+    document.documentElement.hasAttribute("data-intro");
   // Without the intro, or when it fails, the page shows at once and the live B runs.
   function skipIntro() {
     cover?.remove();
@@ -181,7 +185,7 @@ export function mountFloatingB(el: HTMLElement, cover: HTMLCanvasElement | null 
   }
   function frame(now: number) {
     scheduled = false;
-    if (visible && moving && !introOn) {
+    if (visible && moving && !introOn && !el.hasAttribute("data-docked")) {
       const step = Math.min(100, now - last) / (seconds * 1000);
       loopsLeft -= step;
       if (loopsLeft <= 0) {
