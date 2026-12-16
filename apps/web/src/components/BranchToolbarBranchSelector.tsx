@@ -16,6 +16,7 @@ import {
   type EnvironmentId,
   type VcsRef,
   type ScopedThreadRef,
+  type SourceControlProviderKind,
   type ThreadId,
 } from "@supaterm/contracts";
 import { GitBranchIcon } from "@supaterm/icons";
@@ -105,7 +106,10 @@ interface BranchToolbarBranchSelectorProps {
   activeThreadBranchOverride?: string | null;
   startFromOrigin: boolean;
   onStartFromOriginChange: (startFromOrigin: boolean) => void;
-  onCheckoutPullRequestRequest?: (reference: string) => void;
+  onCheckoutPullRequestRequest?: (
+    reference: string,
+    provider: SourceControlProviderKind | undefined,
+  ) => void;
   onComposerFocusRequest?: () => void;
 }
 
@@ -346,9 +350,11 @@ export function BranchToolbarBranchSelector({
     ? `__create_new_branch__:${trimmedBranchQuery}`
     : null;
   const pickerCreateBranchItemValue = hasExactBranchMatch ? null : createBranchItemValue;
+  const pullRequestItems = checkoutPullRequestItemValue ? [checkoutPullRequestItemValue] : [];
   const branchPickerItems = [
-    ...(checkoutPullRequestItemValue ? [checkoutPullRequestItemValue] : []),
+    ...(hasExactBranchMatch ? [] : pullRequestItems),
     ...refs.map((refName) => refName.name),
+    ...(hasExactBranchMatch ? pullRequestItems : []),
     ...(pickerCreateBranchItemValue ? [pickerCreateBranchItemValue] : []),
   ];
   const filteredBranchPickerItems =
@@ -805,7 +811,10 @@ export function BranchToolbarBranchSelector({
     if (itemValue === checkoutPullRequestItemValue && prReference && onCheckoutPullRequestRequest) {
       beginBranchPick();
       handleOpenChange(false);
-      onCheckoutPullRequestRequest(prReference);
+      onCheckoutPullRequestRequest(
+        prReference,
+        branchStatusQuery.data?.sourceControlProvider?.kind,
+      );
     } else if (itemValue === createBranchItemValue) {
       createRef(trimmedBranchQuery);
     } else {

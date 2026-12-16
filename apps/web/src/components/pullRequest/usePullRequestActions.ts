@@ -14,6 +14,7 @@ import type {
   PullRequestSummary,
   ScopedProjectRef,
   ScopedThreadRef,
+  SourceControlProviderKind,
   ThreadId,
 } from "@supaterm/contracts";
 import { useRef, useState } from "react";
@@ -432,12 +433,15 @@ export function usePullRequestHandoffs({
   // One at a time whatever the key: they all check the same pull request out.
   const [handoff, setHandoff] = useState<string | null>(null);
   // Prompt links hand over a URL alone, so the URL is what names the host.
-  const terminologyFor = (reference: string | undefined) =>
+  const terminologyFor = (
+    reference: string | undefined,
+    provider: SourceControlProviderKind | undefined,
+  ) =>
     (
       (reference && sourceControlClients.findByChangeRequestUrl(reference)) ||
-      sourceControlClients.get(detail?.provider)
+      sourceControlClients.get(provider)
     ).changeRequest;
-  const terminology = terminologyFor(detail?.url);
+  const terminology = terminologyFor(detail?.url, detail?.provider);
 
   /**
    * Nothing is checked out: asking a question is not a reason to move somebody's working tree
@@ -492,16 +496,17 @@ export function usePullRequestHandoffs({
     });
   };
 
-  const startHandoff = async (
-    kind: string,
-    task: PullRequestThreadTask | null,
-    mode: "worktree" | "local" = "worktree",
-    checkout: { reference: string; draft: { draftId: DraftId; threadId: ThreadId } } | null = null,
-  ) => {
-    const reference = checkout?.reference ?? detail?.url;
-    if (!detail || reference === undefined || handoff !== null) return;
+  const runHandoff = async (input: {
+    kind: string;
+    task: PullRequestThreadTask | null;
+    mode: "worktree" | "local";
+    reference: string;
+    terminology: ChangeRequestTerminology;
+    draft: { draftId: DraftId; threadId: ThreadId } | null;
+  }) => {
+    const { kind, task, mode, reference, terminology, draft } = input;
+    if (!detail || handoff !== null) return;
     setHandoff(kind);
-    const terminology = terminologyFor(reference);
     // Dismissing the loading toast cancels the handoff before it touches a draft.
     const cancel = new AbortController();
     // It carries no timeout of its own: a loading toast never expires, and an explicit one
@@ -527,7 +532,7 @@ export function usePullRequestHandoffs({
     // script only runs for a checkout that knows which thread it is for — and a worktree with no
     // dependencies installed is not something anyone can test.
     const opened =
-      checkout?.draft ??
+      draft ??
       (await newThread(projectRef).then(
         (session) => session,
         () => null,
@@ -634,10 +639,35 @@ export function usePullRequestHandoffs({
     );
   };
 
+  const startHandoff = (
+    kind: string,
+    task: PullRequestThreadTask | null,
+    mode: "worktree" | "local" = "worktree",
+  ) =>
+    detail?.url === undefined
+      ? Promise.resolve(undefined)
+      : runHandoff({ kind, task, mode, reference: detail.url, terminology, draft: null });
+
+  const checkoutIntoDraft = (input: {
+    reference: string;
+    mode: "worktree" | "local";
+    draft: { draftId: DraftId; threadId: ThreadId };
+    provider: SourceControlProviderKind | undefined;
+  }) =>
+    runHandoff({
+      kind: `checkout-${input.mode}`,
+      task: null,
+      mode: input.mode,
+      reference: input.reference,
+      terminology: terminologyFor(input.reference, input.provider),
+      draft: input.draft,
+    });
+
   return {
     handoff,
     startAsk,
     startHandoff,
-    canPrepare: prepareThread.isAllowed && !prepareThread.isPending,
+    checkoutIntoDraft,
+    canPrepare: prepareThread.isAllowed && !prepareThread.isPending && handoff === null,
   };
 }

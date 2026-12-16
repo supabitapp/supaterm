@@ -1,5 +1,11 @@
 import { scopeProjectRef, scopeThreadRef } from "@supaterm/client-runtime/environment";
-import type { EnvironmentId, ProjectId, ScopedThreadRef, ThreadId } from "@supaterm/contracts";
+import type {
+  EnvironmentId,
+  ProjectId,
+  ScopedThreadRef,
+  SourceControlProviderKind,
+  ThreadId,
+} from "@supaterm/contracts";
 import { type ReactNode, type Ref, memo, useImperativeHandle, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
@@ -60,7 +66,10 @@ interface BranchToolbarProps {
   autoEnvironmentLabel?: string | undefined;
   onAutoEnvironment?: (() => void) | undefined;
   envLocked: boolean;
-  onCheckoutPullRequestRequest?: (reference: string) => void;
+  onCheckoutPullRequestRequest?: (
+    reference: string,
+    provider: SourceControlProviderKind | undefined,
+  ) => void;
   onComposerFocusRequest?: () => void;
   availableEnvironments?: readonly EnvironmentOption[];
   onEnvironmentChange?: (environmentId: EnvironmentId) => void;

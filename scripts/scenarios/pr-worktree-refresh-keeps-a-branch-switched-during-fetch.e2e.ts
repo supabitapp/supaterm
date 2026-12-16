@@ -82,14 +82,16 @@ test(
       `,
     });
     await supaterm.open("/");
+    await browser.locator('[data-composer-shortcut~="composer.workspace"]:visible').first().click();
+    await screen.getByRole("option", "New worktree", { exact: true }).tap();
     await browser.locator('[role="combobox"][aria-label^="Branch:"]:visible').first().click();
     await screen.getByPlaceholder("Search refs...").fill("#42");
     const checkout = /Checkout (?:merge|pull|change) request/i;
     await screen.getByRole("option", checkout).tap();
-    const dialog = screen.getByRole("dialog", checkout);
-    await dialog.getByText("Changes for review", { exact: true }).waitFor();
-    await dialog.getByRole("button", "Worktree", { exact: true }).tap();
-    await dialog.waitFor({ state: "hidden" });
+    await screen
+      .getByText(/^Checked out/)
+      .first()
+      .waitFor();
 
     // The switch must have landed in the reused worktree, followed by successful fetches there.
     const fetches = (await runPromise(run("cat", [fetchLog]))).stdout.trim().split("\n");

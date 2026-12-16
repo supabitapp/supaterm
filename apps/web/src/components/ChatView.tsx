@@ -128,6 +128,7 @@ import {
   type ServerProvider,
   type OrchestrationV2ProjectedTurnItem,
   type ScopedThreadRef,
+  type SourceControlProviderKind,
   type ThreadId,
   type ThreadPinnedMessage,
   ProviderInteractionMode,
@@ -413,6 +414,7 @@ import {
 import { QueuedRunsControl, type QueuedRunsControlHandle } from "./chat/QueuedRunsControl";
 import { useThreadLinkedPullRequest } from "./pullRequest/useThreadLinkedPullRequest";
 import { usePullRequestHandoffs } from "./pullRequest/usePullRequestActions";
+import { readPendingWorkspaceDefault } from "../lib/newDraftWorkspace";
 import { useProactivePanels } from "../hooks/useProactivePanels";
 import { useRightPanelSurfaceClose } from "../hooks/useRightPanelSurfaceClose";
 import { ComposerBannerStack, type ComposerBannerStackItem } from "./chat/ComposerBannerStack";
@@ -2688,25 +2690,6 @@ export default function ChatView(props: ChatViewProps) {
     draftThreadEnvMode: isLocalDraftThread ? draftThread?.envMode : undefined,
     preparingWorktree: isPreparingWorktree,
   });
-  const { startHandoff: startPullRequestHandoff, canPrepare: canPreparePullRequest } =
-    usePullRequestHandoffs({
-      environmentId: activeProject?.environmentId ?? environmentId,
-      detail: activeProject
-        ? { projectId: activeProject.id, workspaceRoot: activeProject.workspaceRoot }
-        : null,
-    });
-  const checkoutPullRequestStable = useStableCallback((reference: string) => {
-    if (!draftId || !activeThread) return;
-    const mode = envMode === "worktree" || activeWorktreePath !== null ? "worktree" : "local";
-    void startPullRequestHandoff(`checkout-${mode}`, null, mode, {
-      reference,
-      draft: { draftId, threadId: activeThread.id },
-    });
-  });
-  const pullRequestCheckoutProps =
-    canCheckoutPullRequestIntoThread && canPreparePullRequest
-      ? { onCheckoutPullRequestRequest: checkoutPullRequestStable }
-      : {};
   const selectedThreadBranch = activeThread?.branch ?? null;
   const startFromOrigin = isLocalDraftThread && (draftThread?.startFromOrigin ?? false);
   const rememberedWorktreeRepositories = useRememberedWorktreeRepositories(activeProject ?? null);
@@ -2717,6 +2700,40 @@ export default function ChatView(props: ChatViewProps) {
   });
   const isSelectingWorktreeBase =
     !activeWorktreePath && (sendEnvMode === "worktree" || multipleModelSelections !== null);
+  const pullRequestCheckoutMode =
+    activeWorktreePath !== null || isSelectingWorktreeBase ? "worktree" : "local";
+  const { checkoutIntoDraft, canPrepare: canPreparePullRequest } = usePullRequestHandoffs({
+    environmentId: activeProject?.environmentId ?? environmentId,
+    detail: activeProject
+      ? { projectId: activeProject.id, workspaceRoot: activeProject.workspaceRoot }
+      : null,
+  });
+  const checkoutPullRequestIntoDraftStable = useStableCallback(
+    (reference: string, provider: SourceControlProviderKind | undefined) => {
+      if (!draftId || !activeThread) return;
+      void checkoutIntoDraft({
+        reference,
+        provider,
+        mode: pullRequestCheckoutMode,
+        draft: { draftId, threadId: activeThread.id },
+      });
+    },
+  );
+  const checkoutPullRequestStable = useStableCallback(
+    (reference: string, provider: SourceControlProviderKind | undefined) => {
+      // A new draft is provisionally local until supaterm.json says otherwise.
+      const pendingWorkspace = draftId ? readPendingWorkspaceDefault(draftId) : null;
+      void Promise.resolve(pendingWorkspace).then(() =>
+        checkoutPullRequestIntoDraftStable(reference, provider),
+      );
+    },
+  );
+  const pullRequestCheckoutProps =
+    canCheckoutPullRequestIntoThread &&
+    canPreparePullRequest &&
+    (pullRequestCheckoutMode === "local" || canOperateThread)
+      ? { onCheckoutPullRequestRequest: checkoutPullRequestStable }
+      : {};
   // Keep the default lookup unfiltered: searching the picker must not change
   // the base branch submitted by an otherwise untouched draft.
   const worktreeBaseRefs = usePaginatedBranches({

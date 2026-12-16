@@ -80,16 +80,18 @@ test(
     await projectPicker.tap();
     await screen.getByRole("option", "Nested package", { exact: true }).tap();
     await projectPicker.filter({ hasText: "Nested package" }).waitFor();
+    await browser.locator('[data-composer-shortcut~="composer.workspace"]:visible').first().click();
+    await screen.getByRole("option", "New worktree", { exact: true }).tap();
     await browser.locator('[role="combobox"][aria-label^="Branch:"]:visible').first().click();
     await screen.getByPlaceholder("Search refs...").fill("#42");
     const checkout = /Checkout (?:merge|pull|change) request/i;
     await screen.getByRole("option", checkout).tap();
-    const dialog = screen.getByRole("dialog", checkout);
-    await dialog.getByText("Changes in the package", { exact: true }).waitFor();
-    await dialog.getByRole("button", "Worktree", { exact: true }).tap();
-    const refusal = dialog.getByText(/already checked out in the main repo/);
+    const refusal = screen.getByText(/already checked out in the main repo/);
     await expect
-      .poll(async () => (await dialog.count()) === 0 || (await refusal.count()) > 0)
+      .poll(
+        async () =>
+          (await refusal.count()) > 0 || (await screen.getByText(/^Checked out/).count()) > 0,
+      )
       .toBe(true);
     const currentHead = (await git("rev-parse", "HEAD")).stdout.trim();
     await app.screenshot("nested-project-worktree-checkout");
