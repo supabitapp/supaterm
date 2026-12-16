@@ -1,13 +1,13 @@
 import { BOLT_GRID, BOLT_SHAPE, drawBolt, type Square } from "@supaterm/brand/bolt";
 import { paintBolt } from "@supaterm/brand/canvas";
-import { BOLT_STATES, smooth, strikeProgress } from "@supaterm/brand/motions";
+import { BOLT_STATES, smooth, strikeEnvelope } from "@supaterm/brand/motions";
 import { ERROR, GOLD } from "@supaterm/brand/palette";
 
 type BoltState = keyof typeof BOLT_STATES;
 
 const AMPLITUDE = 0.8;
 // B's size in its canvas, and in the aura's larger one, as a share of the frame it is drawn in.
-const SCALE = ((564 / 1024) * (1000 / BOLT_SHAPE.height) * 1.25) / 1.6;
+export const BOLT_SCALE = ((564 / 1024) * (1000 / BOLT_SHAPE.height) * 1.25) / 1.6;
 const AURA_SCALE = ((564 / 1024) * (1000 / BOLT_SHAPE.height) * 1.25) / 2.4;
 // [blur as a share of B's height, strength, colour]. Wider layers are kept strong: a blur spreads
 // the same light over more area, so it already reads fainter.
@@ -20,6 +20,14 @@ const BLOOM = [
 
 const isBoltState = (state: string | undefined): state is BoltState =>
   state !== undefined && state in BOLT_STATES;
+
+// A canvas starts 300x150, so a square one must be sized by both sides.
+const fit = (canvas: HTMLCanvasElement, width: number, height = width) => {
+  if (canvas.width !== width || canvas.height !== height) {
+    canvas.width = width;
+    canvas.height = height;
+  }
+};
 
 const context2d = (canvas: HTMLCanvasElement) => {
   const context = canvas.getContext("2d");
@@ -62,18 +70,14 @@ export function mountFloatingB(el: HTMLElement, cover: HTMLCanvasElement | null 
 
   function size() {
     const px = Math.round(canvas.clientWidth * Math.min(2, devicePixelRatio || 1));
-    if (canvas.width !== px) canvas.width = canvas.height = px;
+    fit(canvas, px);
     return px;
   }
 
   // How much the strike swells the bloom: it follows the strike's front, then the twinkles.
   function swell(t: number) {
     if (motion !== "strike" || reduce) return 1;
-    const progress = strikeProgress(t);
-    const after = Math.max(0, t - 0.34);
-    const envelope = smooth(t / 0.06);
-    const side = 0.95 * envelope * Math.exp(-after / 0.18);
-    const bottom = envelope * smooth((progress - 0.45) / 0.5) * Math.exp(-after / 0.3);
+    const { side, bottom } = strikeEnvelope(t);
     return 1 + 0.7 * side + 0.35 * bottom;
   }
 
@@ -123,7 +127,7 @@ export function mountFloatingB(el: HTMLElement, cover: HTMLCanvasElement | null 
   function aura(squares: ReadonlyArray<Square>, gain: number) {
     const px = Math.round(auraCanvas.clientWidth); // soft anyway: CSS resolution is plenty, and cheap
     if (!px) return;
-    if (auraCanvas.width !== px) auraCanvas.width = auraCanvas.height = px;
+    fit(auraCanvas, px);
     actx.globalCompositeOperation = "source-over";
     actx.filter = "none";
     actx.globalAlpha = 1;
@@ -134,7 +138,7 @@ export function mountFloatingB(el: HTMLElement, cover: HTMLCanvasElement | null 
       [hotCanvas, HOT],
       [warmCanvas, WARM],
     ] as const) {
-      if (layer.width !== half) layer.width = layer.height = half;
+      fit(layer, half);
       const g = context2d(layer);
       g.clearRect(0, 0, half, half);
       solid(g, half, squares, AURA_SCALE, colour);
@@ -161,7 +165,8 @@ export function mountFloatingB(el: HTMLElement, cover: HTMLCanvasElement | null 
     ctx.clearRect(0, 0, px, px);
     const squares = squaresAt(moving ? phase : null);
     aura(squares, swell(phase));
-    paintBolt(ctx, px, squares, palette, SCALE);
+    paintBolt(ctx, px, squares, palette, BOLT_SCALE);
+    el.classList.add("is-live");
   }
 
   function frame(now: number) {
@@ -198,6 +203,7 @@ export function mountFloatingB(el: HTMLElement, cover: HTMLCanvasElement | null 
     // until now, and from here the zoom draws the backdrop itself.
     document.body.append(coverCanvas);
     coverCanvas.style.background = "transparent";
+    coverCanvas.style.display = "block";
     const cx = context2d(coverCanvas);
     const bg = getComputedStyle(document.body).backgroundColor || "#16181d";
     // The hero's own glow (index.astro .hero: an ellipse min(90vw, 640px) x 360px at 50% 330px).
@@ -258,12 +264,7 @@ export function mountFloatingB(el: HTMLElement, cover: HTMLCanvasElement | null 
       const a = alpha * (0.3 + 0.7 * e);
       const gw = Math.ceil(W / GQ);
       const gh = Math.ceil(H / GQ);
-      for (const c of [glow, hotZ, warmZ]) {
-        if (c.width !== gw || c.height !== gh) {
-          c.width = gw;
-          c.height = gh;
-        }
-      }
+      for (const c of [glow, hotZ, warmZ]) fit(c, gw, gh);
       for (const [c, colour] of [
         [hotZ, HOT],
         [warmZ, WARM],
@@ -327,7 +328,7 @@ export function mountFloatingB(el: HTMLElement, cover: HTMLCanvasElement | null 
     function target() {
       // Where the hero draws B: its canvas's centre and px per frame unit (as paintBolt maps it).
       const r = canvas.getBoundingClientRect();
-      const k = (r.width / 1000) * SCALE;
+      const k = (r.width / 1000) * BOLT_SCALE;
       return {
         x: r.left + r.width / 2 + (ax - 500) * k,
         y: r.top + r.height / 2 + (ay - 500) * k,
@@ -342,15 +343,13 @@ export function mountFloatingB(el: HTMLElement, cover: HTMLCanvasElement | null 
       phase = ((loopT(t) % 1) + 1) % 1;
       last = performance.now();
       document.documentElement.removeAttribute("data-intro");
+      draw();
     }
     function tick(now: number) {
       const W = innerWidth;
       const H = innerHeight;
       const dpr = Math.min(2, devicePixelRatio || 1);
-      if (coverCanvas.width !== Math.round(W * dpr)) {
-        coverCanvas.width = Math.round(W * dpr);
-        coverCanvas.height = Math.round(H * dpr);
-      }
+      fit(coverCanvas, Math.round(W * dpr), Math.round(H * dpr));
       cx.setTransform(dpr, 0, 0, dpr, 0, 0);
       cx.clearRect(0, 0, W, H);
       const t = (now - t0) / 1000;

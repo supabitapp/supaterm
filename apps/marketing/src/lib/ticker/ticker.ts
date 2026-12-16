@@ -1,3 +1,4 @@
+/*! @license robot-heads | Copyright (c) 2026 Fayaz Ahmed | MIT License | github.com/fayazara/robot-heads */
 type Tick = (dt: number) => void;
 
 /** Where the pointer last was in client px, NaN while it is away. */

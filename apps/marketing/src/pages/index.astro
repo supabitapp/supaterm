@@ -7,6 +7,7 @@ import desktopScreenshot from "../assets/app-desktop.webp";
 import CommandLine from "../components/CommandLine.astro";
 import Hardware from "../components/Hardware.astro";
 import StoreBadges from "../components/StoreBadges.astro";
+import FloatingB from "../components/FloatingB.astro";
 import Layout from "../layouts/Layout.astro";
 import { GITHUB_REPOSITORY_URL, TELEMETRY_DOCS_URL } from "../lib/site";
 
@@ -69,19 +70,7 @@ const screenshot = await getImage({
     </div>
 
     <div class="container hero-inner">
-      <script is:inline>
-        // The opening zoom (lib/floatingB.ts) holds the page's own entrances until B lands. A
-        // fallback lets them go if the script never does.
-        if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
-          document.documentElement.dataset.intro = "";
-          setTimeout(() => document.documentElement.removeAttribute("data-intro"), 4000);
-        }
-      </script>
-      <div class="floating-b" data-state="thinking" role="img" aria-label="Supaterm">
-        <canvas class="fb-aura"></canvas>
-        <canvas class="fb-b"></canvas>
-      </div>
-      <canvas class="fb-cover" aria-hidden="true"></canvas>
+      <div class="hero-mark"><FloatingB state="thinking" intro /></div>
       <h1 class="hero-title display">
         <span data-rise>Your Lumon</span><br /><span class="hero-product" data-rise style="--d:90ms">Terminal Pro<sup class="hero-title-mark" aria-hidden="true">*</sup></span><br /><span data-rise style="--d:180ms">for coding agents.</span>
       </h1>
@@ -224,13 +213,6 @@ const screenshot = await getImage({
 </Layout>
 
 <script>
-  import { mountFloatingB } from "../lib/floatingB";
-
-  const floatingB = document.querySelector<HTMLElement>(".floating-b");
-  if (floatingB) mountFloatingB(floatingB, document.querySelector<HTMLCanvasElement>(".fb-cover"));
-</script>
-
-<script>
   import { fetchLatestRelease, RELEASES_URL, type ReleaseAsset } from "../lib/releases";
   import { startHomeMotion } from "../lib/homeMotion";
 
@@ -331,41 +313,10 @@ const screenshot = await getImage({
   /* While the opening zoom plays, the page's entrances wait (paused on their first frame). */
   :global(html[data-intro] [data-rise]), :global(html[data-intro] .hero-float-card) { animation-play-state: paused; }
 
-  /* The opening zoom's cover: the page's background until the zoom draws over it, so the page never
-     shows before it. */
-  .fb-cover { display: none; }
-  :global(html[data-intro]) .fb-cover {
-    display: block;
-    position: fixed;
-    inset: 0;
-    width: 100vw;
-    height: 100vh;
-    z-index: 2147483647;
-    pointer-events: none;
-    background: var(--bg);
-  }
-
-  /* The floating B (lib/floatingB.ts draws it): B and an aura cast by its own shape, each on a canvas
-     larger than the box so the glow has room, bobbing together. The aura is screened onto the page
-     so it lights the background and its grid rather than sitting on top as a disc. */
-  .floating-b {
-    position: relative;
+  .hero-mark {
     width: var(--mark-size);
-    aspect-ratio: 1;
     margin: 8px auto 28px;
-    user-select: none;
-    -webkit-user-select: none;
   }
-  .fb-aura, .fb-b {
-    position: absolute;
-    pointer-events: none;
-    animation: fb-float 5.2s ease-in-out infinite;
-  }
-  .fb-aura { inset: -70%; width: 240%; height: 240%; mix-blend-mode: screen; }
-  .fb-b { inset: -30%; width: 160%; height: 160%; }
-  /* In mark-size units, so B and its aura (different-sized canvases) move together. */
-  @keyframes fb-float { 0%, 100% { translate: 0 calc(var(--mark-size) * -0.035); } 50% { translate: 0 calc(var(--mark-size) * 0.035); } }
-  @media (prefers-reduced-motion: reduce) { .fb-aura, .fb-b { animation: none; } }
 
   .hero-title {
     font-size: clamp(38px, 5.6vw, 76px);

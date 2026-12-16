@@ -1,4 +1,5 @@
 ---
+import FloatingB from "../components/FloatingB.astro";
 import Layout from "../layouts/Layout.astro";
 ---
 
@@ -7,10 +8,7 @@ import Layout from "../layouts/Layout.astro";
     <div class="not-found-grid" aria-hidden="true"></div>
 
     <div class="container not-found-inner">
-      <div class="floating-b" data-state="error" data-loops="3" role="img" aria-label="Supaterm">
-        <canvas class="fb-aura"></canvas>
-        <canvas class="fb-b"></canvas>
-      </div>
+      <div class="not-found-mark"><FloatingB state="error" loops={3} /></div>
       <p class="eyebrow" data-rise>Error 404</p>
       <h1 class="not-found-title display" data-rise style="--d:90ms">This page has been severed.</h1>
       <p class="not-found-sub" data-rise style="--d:180ms">
@@ -25,11 +23,6 @@ import Layout from "../layouts/Layout.astro";
 </Layout>
 
 <script>
-  import { mountFloatingB } from "../lib/floatingB";
-
-  const floatingB = document.querySelector<HTMLElement>(".floating-b");
-  if (floatingB) mountFloatingB(floatingB);
-
   const path = document.querySelector<HTMLElement>(".not-found-path");
   const pathCode = path?.querySelector("code");
   if (path && pathCode) {
@@ -67,27 +60,10 @@ import Layout from "../layouts/Layout.astro";
     text-align: center;
   }
 
-  /* The hero's floating B (index.astro) in its error state: B and its aura on canvases larger
-     than the box, bobbing together; the aura is screened onto the page so it lights the grid. */
-  .floating-b {
-    position: relative;
+  .not-found-mark {
     width: var(--mark-size);
-    aspect-ratio: 1;
     margin: 0 auto 32px;
-    user-select: none;
-    -webkit-user-select: none;
   }
-  .fb-aura, .fb-b {
-    position: absolute;
-    pointer-events: none;
-    animation: fb-float 5.2s ease-in-out infinite;
-  }
-  .fb-aura { inset: -70%; width: 240%; height: 240%; mix-blend-mode: screen; }
-  .fb-b { inset: -30%; width: 160%; height: 160%; }
-  @keyframes fb-float { 0%, 100% { translate: 0 calc(var(--mark-size) * -0.035); } 50% { translate: 0 calc(var(--mark-size) * 0.035); } }
-  @media (prefers-reduced-motion: reduce) { .fb-aura, .fb-b { animation: none; } }
-  /* After its three glitches B rests, so an open tab stops repainting. */
-  .floating-b:global(.is-settled) :is(.fb-aura, .fb-b) { animation-play-state: paused; }
 
   .not-found-title {
     font-size: clamp(34px, 4.6vw, 60px);
