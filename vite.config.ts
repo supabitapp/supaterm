@@ -348,6 +348,8 @@ export default defineConfig({
       "apps/mobile/modules/supaterm-highlights/cpp/generated/**",
       "apps/mobile/modules/supaterm-highlights/nitrogen/generated/**",
       "*.icon/**",
+      // Round 08's mark engine, vendored as the icon design approved it.
+      "apps/marketing/src/lib/floatingB/engine.js",
     ],
     sortPackageJson: {},
     overrides: [
@@ -362,6 +364,8 @@ export default defineConfig({
   lint: {
     extends: [antiSlop],
     ignorePatterns: [
+      // Round 08's mark engine, vendored as the icon design approved it.
+      "apps/marketing/src/lib/floatingB/engine.js",
       ...(lintStandalone ? [] : ["apps/docs/**", "apps/infra/**"]),
       "dist",
       "dist-electron",
