@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { type LayoutChangeEvent, useWindowDimensions, View } from "react-native";
+import { type LayoutChangeEvent, StyleSheet, useWindowDimensions, View } from "react-native";
 
 import { cn } from "../../lib/cn";
 import { AppText } from "./AppText";
@@ -164,6 +164,15 @@ export function TreeRowBody(
         {props.footer ? <View className="mt-1">{props.footer}</View> : null}
       </View>
     </View>
+  );
+}
+
+export function TreeRowSeparator() {
+  return (
+    <View
+      className="bg-dot-separator"
+      style={{ height: StyleSheet.hairlineWidth, marginLeft: TREE_TEXT_INSET }}
+    />
   );
 }
 

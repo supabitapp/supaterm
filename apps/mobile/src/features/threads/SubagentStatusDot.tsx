@@ -12,7 +12,7 @@ const TONE_CLASS = {
 
 export const SUBAGENT_TONE_TEXT_CLASS = {
   working: "text-adaptive-sky-600-400",
-  completed: "text-adaptive-emerald-600-400",
+  completed: "text-foreground-muted",
   failed: "text-adaptive-rose-600-400",
   stopped: "text-foreground-muted",
 } as const satisfies Record<SubagentRowTone, string>;
