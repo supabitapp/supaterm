@@ -118,6 +118,7 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`last project`,
   ],
   SettingsThreads: [
+    msg({ context: "settings page title" })`Threads`,
     msg("Compact idle Claude threads"),
     msg("Labs"),
     msg("Background compaction"),
@@ -173,6 +174,8 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`auth`,
   ],
   SettingsEnvironmentSourceControl: [
+    msg("Source control & issues"),
+    msg("Worktrees"),
     msg({ context: "settings search keyword" })`git`,
     msg({ context: "settings search keyword" })`pull requests`,
     msg({ context: "settings search keyword" })`co-authors`,
@@ -181,8 +184,6 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`automatically pull`,
     msg({ context: "settings search keyword" })`clone into host folders`,
     msg({ context: "settings search keyword" })`ghq`,
-  ],
-  SettingsWorktrees: [
     msg({ context: "settings search keyword" })`worktree`,
     msg({ context: "settings search keyword" })`branch naming`,
     msg({ context: "settings search keyword" })`branch prefix`,
@@ -192,6 +193,7 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`clone cache`,
   ],
   SettingsEnvironmentMaintenance: [
+    msg("Maintenance"),
     msg({ context: "settings search keyword" })`updates`,
     msg({ context: "settings search keyword" })`provider updates`,
     msg({ context: "settings search keyword" })`restart`,

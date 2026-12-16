@@ -73,24 +73,14 @@ it("lists its pages in the language the shipped catalog translates them to", asy
   const root = createRoot(container);
   await act(async () => root.render(<WorkspaceSettingsList />));
   expect(Array.from(container.querySelectorAll("li"), (row) => row.textContent)).toEqual([
-    "Umgebungen",
-    "Mitteilungen",
     "Allgemein",
-    "Darstellung",
-    "Thread-Zeilen",
     "Chat",
-    "Tableiste",
-    "Tastatur",
-    "Spracheingabe",
+    "Agenten",
     "Anbieter",
-    "Threads",
-    "Geplante Aufgaben",
     "Projekte",
-    "Versionskontrolle & Issues",
-    "Worktrees",
-    "Wartung",
-    "Info",
-    "Archiv",
+    "Versionskontrolle",
+    "Umgebungen",
+    "Erweitert",
   ]);
   await act(async () => root.unmount());
 });

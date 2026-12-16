@@ -47,36 +47,45 @@ import {
   type ScopedMobileSettingsTarget,
 } from "./settings-scoped-server";
 import { msg, T, useGT, useMessages, Var, type Msg } from "gt-react-native";
+import {
+  SettingsSubpagesSection,
+  useSettingsSubpages,
+  type SettingsLinkRow,
+} from "./settings-subpages";
 
-type SettingsPage = "threads" | "source-control" | "worktrees" | "maintenance";
+type SettingsSectionName = "threads" | "source-control" | "worktrees" | "maintenance";
+type SettingsPage = "agents" | "source-control" | "advanced";
 
-const PAGE_TITLES: Record<SettingsPage, string | Msg> = {
-  threads: msg({ context: "settings page title" })`Threads`,
-  "source-control": msg("Source control & issues"),
-  worktrees: msg("Worktrees"),
-  maintenance: msg("Maintenance"),
+const PAGES: Record<
+  SettingsPage,
+  { readonly title: string | Msg; readonly sections: readonly SettingsSectionName[] }
+> = {
+  agents: { title: msg("Agents"), sections: ["threads"] },
+  "source-control": { title: msg("Source control"), sections: ["source-control", "worktrees"] },
+  advanced: { title: msg("Advanced"), sections: ["maintenance"] },
 };
 
-const PAGE_PROJECT_KEYS: Record<SettingsPage, readonly ProjectScopedServerSettingKey[]> = {
-  threads: [
-    "defaultThreadEnvMode",
-    "defaultRuntimeMode",
-    "responseStreamingMode",
-    "enableAgentBrowserAccess",
-    "threadTitleInstructions",
-    ...AUTO_MARK_DONE_KEYS,
-  ],
-  "source-control": ["defaultAutoPull", "removeAgentCreditsOnMerge"],
-  worktrees: [
-    "newWorktreesStartFromOrigin",
-    "worktreeSubmodules",
-    "branchNamingMode",
-    "branchNamePrefix",
-    "branchNamePrefixFromRepository",
-    "branchNameInstructions",
-  ],
-  maintenance: ["continueThreadsAfterServerUpdate"],
-};
+const SECTION_PROJECT_KEYS: Record<SettingsSectionName, readonly ProjectScopedServerSettingKey[]> =
+  {
+    threads: [
+      "defaultThreadEnvMode",
+      "defaultRuntimeMode",
+      "responseStreamingMode",
+      "enableAgentBrowserAccess",
+      "threadTitleInstructions",
+      ...AUTO_MARK_DONE_KEYS,
+    ],
+    "source-control": ["defaultAutoPull", "removeAgentCreditsOnMerge"],
+    worktrees: [
+      "newWorktreesStartFromOrigin",
+      "worktreeSubmodules",
+      "branchNamingMode",
+      "branchNamePrefix",
+      "branchNamePrefixFromRepository",
+      "branchNameInstructions",
+    ],
+    maintenance: ["continueThreadsAfterServerUpdate"],
+  };
 
 const SUBMODULE_CHOICES: ReadonlyArray<{
   readonly mode: WorktreeSubmodules | null;
@@ -145,7 +154,8 @@ const STREAMING_CHOICES: ReadonlyArray<{
 ];
 
 export function SettingsThreadsRouteScreen() {
-  return <ServerSettingsDetail page="threads" />;
+  const subpages = useSettingsSubpages();
+  return <ServerSettingsDetail page="agents" subpages={subpages.agents} />;
 }
 
 export function SettingsEnvironmentSourceControlRouteScreen() {
@@ -153,16 +163,22 @@ export function SettingsEnvironmentSourceControlRouteScreen() {
 }
 
 export function SettingsWorktreesRouteScreen() {
-  return <ServerSettingsDetail page="worktrees" />;
+  return <ServerSettingsDetail page="source-control" />;
 }
 
 export function SettingsEnvironmentMaintenanceRouteScreen() {
-  return <ServerSettingsDetail page="maintenance" />;
+  const subpages = useSettingsSubpages();
+  return <ServerSettingsDetail page="advanced" subpages={subpages.advanced} />;
 }
 
-function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
+function ServerSettingsDetail(props: {
+  readonly page: SettingsPage;
+  readonly subpages?: readonly SettingsLinkRow[];
+}) {
   const gt = useGT();
   const m = useMessages();
+  const { sections } = PAGES[props.page];
+  const pageProjectKeys = sections.flatMap((section) => SECTION_PROJECT_KEYS[section]);
   const environmentMenu = useSettingsEnvironmentMenu();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
@@ -236,7 +252,7 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
       )
     )
       return;
-    const writes = planMobileScopedSettingsClear(targets, PAGE_PROJECT_KEYS[props.page]);
+    const writes = planMobileScopedSettingsClear(targets, pageProjectKeys);
     if (writes.length === 0) return;
     writeInFlight.current = true;
     setPendingTargets(targets);
@@ -275,7 +291,7 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
       ));
 
   return (
-    <SettingsScreen title={m(PAGE_TITLES[props.page])} menus={[environmentMenu]}>
+    <SettingsScreen title={m(PAGES[props.page].title)} menus={[environmentMenu]}>
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         showsVerticalScrollIndicator={false}
@@ -283,6 +299,7 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
         contentContainerClassName="gap-6 px-5 pt-4"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
+        {props.subpages ? <SettingsSubpagesSection rows={props.subpages} /> : null}
         {!hasConnectedSelection || reference === null ? (
           <Text className="px-2 text-base text-foreground-muted">
             {projectSelected
@@ -296,14 +313,14 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
               <SettingsProjectOverridesSection
                 projectLabel={selectedProject?.label ?? gt`Unavailable project`}
                 hasOverrides={targets.some((target) =>
-                  PAGE_PROJECT_KEYS[props.page].some((key) => target.sources[key] === "project"),
+                  pageProjectKeys.some((key) => target.sources[key] === "project"),
                 )}
                 pending={pendingWrites > 0}
                 disabled={!canWriteSettings}
                 onClear={clearProjectOverrides}
               />
             ) : null}
-            {props.page === "threads" ? (
+            {sections.includes("threads") ? (
               <>
                 <SettingsSection
                   title={gt`Default workspace`}
@@ -462,7 +479,7 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
               </>
             ) : null}
 
-            {props.page === "source-control" ? (
+            {sections.includes("source-control") ? (
               <>
                 {projectSelected ? null : <IssueTrackerSection environments={selectedTargets} />}
                 <SettingsSection title={gt`Pull requests`}>
@@ -504,7 +521,7 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
               </>
             ) : null}
 
-            {props.page === "worktrees" ? (
+            {sections.includes("worktrees") ? (
               <>
                 <SettingsSection title={gt`New worktrees`}>
                   <SettingsSwitchRow
@@ -580,7 +597,7 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
               </>
             ) : null}
 
-            {props.page === "maintenance" ? (
+            {sections.includes("maintenance") ? (
               <>
                 {!projectSelected ? <DatabaseStorageNotice targets={selectedTargets} /> : null}
                 {!projectSelected ? (

@@ -31,6 +31,7 @@ import type { SettingsPageTarget } from "./components/settings-page-targets";
 import { useSettingsEnvironmentMenu } from "./components/SettingsEnvironmentFilterHeader";
 import { useSettingsEnvironmentFilter } from "./settings-environment-filter";
 import { filterSettingsSections } from "./settings-search";
+import { useSettingsSubpages } from "./settings-subpages";
 import { usePaneRole } from "../../components/ui/Pane";
 import { useGT, useMessages } from "gt-react-native";
 
@@ -110,35 +111,10 @@ interface SettingsListSection {
 }
 
 function LocalSettingsRouteScreen() {
-  const gt = useGT();
-  const { savedConnectionsById } = useSavedRemoteConnections();
-  return (
-    <SettingsList
-      connections={[
-        environmentsRow(gt`Environments`, Object.keys(savedConnectionsById).length),
-        {
-          id: "SettingsNotifications",
-          icon: "bell.badge",
-          label: gt`Notifications`,
-          target: "SettingsNotifications",
-        },
-      ]}
-    />
-  );
+  return <SettingsList />;
 }
 
-function environmentsRow(label: string, count: number): SettingsListRow {
-  return {
-    id: "SettingsEnvironments",
-    icon: "desktopcomputer",
-    label,
-    value: `${count}`,
-    valuePosition: "trailing",
-    target: "SettingsEnvironments",
-  };
-}
-
-function SettingsList(props: { readonly connections: readonly SettingsListRow[] }) {
+function SettingsList() {
   const gt = useGT();
   const m = useMessages();
   // UIKit's scroll-edge material takes the scroll view's own color; like the chat list, match
@@ -153,8 +129,13 @@ function SettingsList(props: { readonly connections: readonly SettingsListRow[] 
   const query = useWorkspaceTabsSelector((state) => state.tabs.settings.query) ?? "";
   const overflowRows = useOverflowRows();
   const indexSections = useSettingsIndexSections();
+  const subpages = useSettingsSubpages();
+  // Pages that open from inside another page are search results too, so a search reaches them.
+  const searchOnly: SettingsListSection[] = query.trim()
+    ? [{ rows: [...subpages.general, ...subpages.agents, ...subpages.advanced] }]
+    : [];
   const sections = filterSettingsSections(
-    [{ rows: overflowRows }, { title: gt`Connections`, rows: props.connections }, ...indexSections],
+    [{ rows: overflowRows }, ...indexSections, ...searchOnly],
     query,
     m,
   );
@@ -201,6 +182,7 @@ function SettingsList(props: { readonly connections: readonly SettingsListRow[] 
 
 function useSettingsIndexSections(): SettingsListSection[] {
   const gt = useGT();
+  const { savedConnectionsById } = useSavedRemoteConnections();
   const { selectedTargets, projectGroups, selectedProjectKey } = useSettingsEnvironmentFilter();
   const noServerTargets = selectedTargets.length === 0;
   const selectedProject = projectGroups.find((group) => group.key === selectedProjectKey);
@@ -226,53 +208,30 @@ function useSettingsIndexSections(): SettingsListSection[] {
   ): SettingsListRow => ({ id: target, icon, label, target, ...extra });
   const serverPage = (target: SettingsPageTarget, icon: SettingsListRow["icon"], label: string) =>
     page(target, icon, label, { disabled: noServerTargets });
-  // The same pages and groups as Settings on web, minus what mobile has no setting for.
+  // The same pages as Settings on web, minus what mobile has no setting for.
   return [
     {
       rows: [
         page("SettingsOrganization", "gearshape", gt`General`),
-        page("SettingsAppearance", "paintbrush", gt`Appearance`),
-        page("SettingsThreadRows", "text.alignleft", gt`Thread rows`),
         page("SettingsFollowUp", "bubble.left.and.bubble.right", gt`Chat`),
-        page("SettingsNavigation", "line.3.horizontal", gt`Navigation tabs`),
-        page("SettingsKeyboard", "keyboard", gt`Keyboard`),
-        page("SettingsVoice", "mic", gt`Voice`),
-      ],
-    },
-    {
-      title: gt`Agents`,
-      rows: [
+        page("SettingsThreads", "text.bubble", gt`Agents`),
         serverPage("SettingsProviderAccounts", "person.crop.circle", gt`Providers`),
-        serverPage("SettingsThreads", "text.bubble", gt`Threads`),
-        page("SettingsScheduledTasks", "clock", gt`Scheduled tasks`),
-      ],
-    },
-    {
-      title: gt`Code`,
-      rows: [
         page(
           "SettingsProjectOverview",
           "folder",
           gt`Projects`,
           selectedProjectKey !== null ? { value: projectLabel } : undefined,
         ),
-        serverPage(
-          "SettingsEnvironmentSourceControl",
-          "arrow.triangle.branch",
-          gt`Source control & issues`,
-        ),
-        serverPage("SettingsWorktrees", "square.on.square", gt`Worktrees`),
-      ],
-    },
-    {
-      rows: [
-        serverPage("SettingsEnvironmentMaintenance", "arrow.clockwise", gt`Maintenance`),
-        page("SettingsAbout", "info.circle", gt`About`),
-        page(
-          "SettingsArchive",
-          "archivebox",
-          gt({ context: "noun, settings page of archived threads" })`Archive`,
-        ),
+        serverPage("SettingsEnvironmentSourceControl", "arrow.triangle.branch", gt`Source control`),
+        {
+          id: "SettingsEnvironments",
+          icon: "desktopcomputer",
+          label: gt`Environments`,
+          value: `${Object.keys(savedConnectionsById).length}`,
+          valuePosition: "trailing",
+          target: "SettingsEnvironments",
+        },
+        page("SettingsEnvironmentMaintenance", "wrench.and.screwdriver", gt`Advanced`),
       ],
     },
   ];

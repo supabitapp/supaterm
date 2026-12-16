@@ -27,6 +27,7 @@ import { SettingsSection } from "./components/SettingsSection";
 import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
 import { NewThreadSettingsSection } from "./ThreadSettingsSections";
 import { LanguageSettingsSection } from "./SettingsLanguageRouteScreen";
+import { SettingsSubpagesSection, useSettingsSubpages } from "./settings-subpages";
 import { msg, useGT, useMessages } from "gt-react-native";
 
 const GROUPING_OPTIONS: ReadonlyArray<{
@@ -55,6 +56,7 @@ export function SettingsProjectGroupingRouteScreen() {
   const m = useMessages();
   const gt = useGT();
   const insets = useSafeAreaInsets();
+  const subpages = useSettingsSubpages();
   const { grouping, setGrouping, loaded } = useMobileThreadGrouping();
   const preferencesResult = useAtomValue(mobilePreferencesAtom);
   const savePreferences = useAtomCommand(saveMobilePreferences);
@@ -72,6 +74,7 @@ export function SettingsProjectGroupingRouteScreen() {
         contentContainerClassName="gap-6 px-5 pt-4"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
+        <SettingsSubpagesSection rows={subpages.general} />
         <LanguageSettingsSection />
         <SettingsSection title={gt`Thread grouping`}>
           {THREAD_GROUPING_OPTIONS.map((option, index) => (
