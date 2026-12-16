@@ -5,6 +5,11 @@
   "type": "module",
   "sideEffects": false,
   "exports": {
+    "./aura": {
+      "types": "./src/aura.ts",
+      "import": "./src/aura.ts",
+      "default": "./src/aura.ts"
+    },
     "./bolt": {
       "types": "./src/bolt.ts",
       "import": "./src/bolt.ts",
@@ -24,6 +29,11 @@
       "types": "./src/dock.ts",
       "import": "./src/dock.ts",
       "default": "./src/dock.ts"
+    },
+    "./draw": {
+      "types": "./src/draw.ts",
+      "import": "./src/draw.ts",
+      "default": "./src/draw.ts"
     },
     "./icon": {
       "types": "./src/icon.ts",

@@ -11,6 +11,7 @@ struct SupatermInstallerApp: App {
       InstallerView(installer: installer)
     }
     .windowResizability(.contentSize)
+    .windowStyle(.hiddenTitleBar)
   }
 }
 
@@ -160,9 +161,11 @@ struct InstallerView: View {
 
   var body: some View {
     HStack(alignment: .top, spacing: 20) {
-      Image(nsImage: NSApp.applicationIconImage)
-        .resizable()
-        .frame(width: 64, height: 64)
+      BoltMark(mood: mood, height: 64)
+        .background {
+          RadialGradient(colors: [Color(hex: "#202f4a"), .clear], center: .center, startRadius: 0, endRadius: 220)
+            .frame(width: 520, height: 320)
+        }
       VStack(alignment: .leading, spacing: 10) {
         Text(title)
           .font(.title3.weight(.semibold))
@@ -171,9 +174,20 @@ struct InstallerView: View {
       .frame(maxWidth: .infinity, alignment: .leading)
     }
     .padding(.horizontal, 24)
-    .padding(.vertical, 20)
+    .padding(.top, 36)
+    .padding(.bottom, 20)
     .frame(width: 480)
+    .background(Color(hex: "#1d1e22"))
+    .preferredColorScheme(.dark)
     .onAppear { installer.start() }
+  }
+
+  private var mood: BoltMark.Mood {
+    switch installer.phase {
+    case .failed: .error
+    case .installed, .waitingForQuit: .idle
+    case .preparing, .downloading, .verifying, .installing, .opening: .thinking
+    }
   }
 
   private var title: String {

@@ -1,5 +1,6 @@
 import { BOLT_GRID, BOLT_SHAPE, drawBolt, type Square } from "@supaterm/brand/bolt";
 import { paintBolt } from "@supaterm/brand/canvas";
+import { AURA_BLOOM, ERROR_AURA, GOLD_AURA } from "@supaterm/brand/aura";
 import { BOLT_STATES, smooth, strikeSwell } from "@supaterm/brand/motions";
 import { ERROR, GOLD } from "@supaterm/brand/palette";
 
@@ -9,14 +10,6 @@ const AMPLITUDE = 0.8;
 // B's size in its canvas, and in the aura's larger one, as a share of the frame it is drawn in.
 export const BOLT_SCALE = ((564 / 1024) * (1000 / BOLT_SHAPE.height) * 1.25) / 1.6;
 const AURA_SCALE = ((564 / 1024) * (1000 / BOLT_SHAPE.height) * 1.25) / 2.4;
-// [blur as a share of B's height, strength, colour]. Wider layers are kept strong: a blur spreads
-// the same light over more area, so it already reads fainter.
-const BLOOM = [
-  [0.03, 0.4, "hot"],
-  [0.08, 0.55, "hot"],
-  [0.18, 0.75, "warm"],
-  [0.38, 0.85, "warm"],
-] as const;
 
 const isBoltState = (state: string | undefined): state is BoltState =>
   state !== undefined && state in BOLT_STATES;
@@ -92,9 +85,7 @@ export function mountFloatingB(el: HTMLElement, cover: HTMLCanvasElement | null 
   // alpha banding; a faint fixed grain breaks up the 8-bit steps that remain.
   const hotCanvas = document.createElement("canvas");
   const warmCanvas = document.createElement("canvas");
-  // Error's reds stay deep: a pale salmon, stacked four times, read as orange.
-  const HOT = err ? "#FF4433" : "#FFDD8C";
-  const WARM = err ? "#C8140A" : "#FF9500";
+  const { hot: HOT, warm: WARM } = err ? ERROR_AURA : GOLD_AURA;
   let grain: CanvasPattern | null = null;
   function grainPattern() {
     if (grain) return grain;
@@ -151,7 +142,7 @@ export function mountFloatingB(el: HTMLElement, cover: HTMLCanvasElement | null 
     }
     const height = (BOLT_SHAPE.height * AURA_SCALE * px) / 1000; // B's height on this canvas, in px
     actx.globalCompositeOperation = "lighter";
-    for (const [radius, strength, which] of BLOOM) {
+    for (const [radius, strength, which] of AURA_BLOOM) {
       actx.filter = `blur(${(radius * height).toFixed(1)}px)`;
       actx.globalAlpha = Math.min(1, strength * gain);
       actx.drawImage(which === "hot" ? hotCanvas : warmCanvas, 0, 0, px, px);
@@ -310,7 +301,7 @@ export function mountFloatingB(el: HTMLElement, cover: HTMLCanvasElement | null 
       gc.globalAlpha = 1;
       gc.clearRect(0, 0, gw, gh);
       gc.globalCompositeOperation = "lighter";
-      for (const [radius, strength, which] of BLOOM) {
+      for (const [radius, strength, which] of AURA_BLOOM) {
         gc.filter = `blur(${((radius * rs) / GQ).toFixed(1)}px)`;
         gc.globalAlpha = Math.min(1, strength * gain);
         gc.drawImage(which === "hot" ? hotZ : warmZ, 0, 0);
