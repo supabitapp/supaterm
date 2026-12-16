@@ -129,10 +129,11 @@ const stillSvg = `<svg viewBox="0 0 1000 1000" aria-hidden="true">${still.defs ?
       }
       .floating-b[data-dock] > * {
         z-index: 51;
-        animation:
-          fb-float 5.2s ease-in-out infinite,
-          fb-dock linear both,
-          fb-docked linear both;
+        animation-name: fb-float, fb-dock, fb-docked;
+        animation-duration: 5.2s, auto, auto;
+        animation-timing-function: ease-in-out, linear, linear;
+        animation-iteration-count: infinite, 1, 1;
+        animation-fill-mode: none, both, both;
         animation-timeline: auto, scroll(root), scroll(root);
         animation-range:
           normal,
