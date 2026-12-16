@@ -588,18 +588,34 @@ export function filterPullRequestList<
   const reachable = (entry: Entry) =>
     !connectedEnvironmentIds ||
     (entry.environmentId !== undefined && connectedEnvironmentIds.has(entry.environmentId));
+  const covered = (entry: Entry) => {
+    if (!coveredRepositories || reachable(entry)) return false;
+    const coveredViewers = coveredRepositories.get(pullRequestListEntryRepositoryKey(entry));
+    if (coveredViewers === undefined) return false;
+    if (!viewerScoped) return true;
+    const viewerKey = entry.environmentId ? `${entry.environmentId} ${entry.host}` : entry.host;
+    const entryViewer = viewers[viewerKey]?.trim().toLowerCase();
+    return Boolean(entryViewer && coveredViewers.has(entryViewer));
+  };
+  const shown = filtered.filter((entry) => !covered(entry));
+  const urlKey = (entry: Entry) => {
+    const named = sourceControlClients.parseChangeRequestUrl(entry.url)?.link.repository;
+    return named === undefined ? undefined : pullRequestListKey({ ...entry, repository: named });
+  };
+  // A renamed repository lists under its old name on checkouts that kept it; its URL names the new one.
+  const listedUnderUrlName = new Set(
+    shown.flatMap((entry) => {
+      const key = pullRequestListKey(entry);
+      return urlKey(entry) === key ? [key] : [];
+    }),
+  );
   const unique = new Map<string, Entry>();
-  for (const entry of filtered) {
-    if (coveredRepositories && !reachable(entry)) {
-      const coveredViewers = coveredRepositories.get(pullRequestListEntryRepositoryKey(entry));
-      if (coveredViewers !== undefined) {
-        if (!viewerScoped) continue;
-        const viewerKey = entry.environmentId ? `${entry.environmentId} ${entry.host}` : entry.host;
-        const entryViewer = viewers[viewerKey]?.trim().toLowerCase();
-        if (entryViewer && coveredViewers.has(entryViewer)) continue;
-      }
-    }
-    const key = pullRequestListKey(entry);
+  for (const entry of shown) {
+    const renamed = urlKey(entry);
+    const key =
+      renamed !== undefined && listedUnderUrlName.has(renamed)
+        ? renamed
+        : pullRequestListKey(entry);
     const held = unique.get(key);
     if (!held || (!reachable(held) && reachable(entry))) unique.set(key, entry);
   }
