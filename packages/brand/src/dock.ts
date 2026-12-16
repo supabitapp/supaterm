@@ -1,5 +1,5 @@
 import type { IconLayer } from "./icon.ts";
-import { BOLT_STATES, smooth, strikeProgress } from "./motions.ts";
+import { BOLT_STATES, smooth, strikeEnvelope } from "./motions.ts";
 
 // How far B dims while it waits for the strike, so the strike shows at Dock size.
 const DIM = 0.28;
@@ -8,21 +8,6 @@ const BODY = 824 / 1024;
 // The key's gold edges are its colourful pixels: a chroma ramp, whatever the brand's hue.
 const GOLD_CHROMA_FROM = 0.1;
 const GOLD_CHROMA_TO = 0.675;
-
-/** Where the strike is `loop` of the way through its period, and how much each part shows. */
-function strike(loop: number) {
-  const progress = strikeProgress(loop);
-  const after = Math.max(0, loop - 0.34);
-  const envelope = smooth(loop / 0.06);
-  return {
-    front: 0.15 + 0.97 * progress,
-    side: 0.95 * envelope * Math.exp(-after / 0.18),
-    bottom: envelope * smooth((progress - 0.45) / 0.5) * Math.exp(-after / 0.3),
-    hot: envelope * (loop < 0.34 ? 1 : Math.exp(-after / 0.08)),
-    // B lights behind the front, and dims again late in the loop for the next strike.
-    lit: smooth((loop - 0.04) / 0.04) * (1 - smooth((loop - 0.78) / 0.22)),
-  };
-}
 
 /** A vertical gradient as a canvas draws one: stops clamped to the image, flat beyond the ends. */
 function gradient(stops: ReadonlyArray<readonly [number, number]>) {
@@ -155,8 +140,8 @@ export function makeLaunchIconFrames(
       output.set(icon);
       const change = 1 - glow;
       if (change <= 0) return output;
-      const s = strike((t / BOLT_STATES.thinking.seconds) % 1);
-      const front = s.front;
+      const s = strikeEnvelope((t / BOLT_STATES.thinking.seconds) % 1);
+      const front = 0.15 + 0.97 * s.progress;
       const above = DIM + (1 - DIM) * s.lit;
       const goldBand = gradient([
         [front - 0.45, 0],

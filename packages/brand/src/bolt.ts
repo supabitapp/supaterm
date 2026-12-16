@@ -236,14 +236,23 @@ export function drawBolt(shape: BoltShape = BOLT_SHAPE, motion: Motion = AT_REST
   return squares;
 }
 
-/** B as one solid shape, its outline's cells drawn whole: legible where the dither is too fine. */
-export function drawBoltSilhouette(): Square[] {
-  const half = BOLT_GRID.pitch / 2;
-  return OUTLINE_CELLS.map(({ i, j }) => ({
-    x: BOLT_GRID.left + BOLT_GRID.pitch * i + BOLT_GRID.square / 2 - BOLT_GRID.centerX + 500 - half,
-    y: BOLT_GRID.top + BOLT_GRID.pitch * j + BOLT_GRID.square / 2 - BOLT_GRID.centerY + 500 - half,
-    size: BOLT_GRID.pitch,
-    radius: 0,
-    glow: 0,
-  }));
+/** B as one solid shape: its outline's cells merged into one rectangle per run along a row. */
+export function drawBoltSilhouette() {
+  const runs: Array<{ x: number; y: number; width: number; height: number }> = [];
+  const { left, top, pitch, square, centerX, centerY } = BOLT_GRID;
+  let previous: GridCell | undefined;
+  for (const cell of OUTLINE_CELLS) {
+    const run = runs.at(-1);
+    if (run && previous && cell.j === previous.j && cell.i === previous.i + 1) run.width += pitch;
+    else {
+      runs.push({
+        x: left + pitch * cell.i + square / 2 - pitch / 2 - centerX + 500,
+        y: top + pitch * cell.j + square / 2 - pitch / 2 - centerY + 500,
+        width: pitch,
+        height: pitch,
+      });
+    }
+    previous = cell;
+  }
+  return runs;
 }

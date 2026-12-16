@@ -78,7 +78,25 @@ export const BOLT_STATES = {
 } as const satisfies Record<string, { readonly motion: MotionName; readonly seconds: number }>;
 
 /** How far the strike's front has crossed B, `t` of the way through the thinking loop. */
-export const strikeProgress = (t: number) => smooth((t - 0.06) / 0.28);
+const strikeProgress = (t: number) => smooth((t - 0.06) / 0.28);
+
+/**
+ * How brightly the strike lights what B sits on, `t` of the way through the thinking loop: the
+ * sides as the front passes, the bottom as it lands, the front's own heat, and B behind it.
+ */
+export function strikeEnvelope(t: number) {
+  const progress = strikeProgress(t);
+  const after = Math.max(0, t - 0.34);
+  const envelope = smooth(t / 0.06);
+  return {
+    progress,
+    side: 0.95 * envelope * Math.exp(-after / 0.18),
+    bottom: envelope * smooth((progress - 0.45) / 0.5) * Math.exp(-after / 0.3),
+    hot: envelope * (t < 0.34 ? 1 : Math.exp(-after / 0.08)),
+    // B lights behind the front, and dims again late in the loop for the next strike.
+    lit: smooth((t - 0.04) / 0.04) * (1 - smooth((t - 0.78) / 0.22)),
+  };
+}
 
 /** One of B's grid cells where it lands in the 1000-unit frame. */
 export interface Cell {
