@@ -40,6 +40,7 @@ import {
   withExitingWorktreeSetupRow,
   workEntryDisplayLabel,
   workEntryIsVisibleInGroup,
+  timelineEventIsWorkLog,
 } from "./MessagesTimeline.logic";
 import type { WorkGroupDisclosures } from "./workGroupDisclosure";
 
@@ -4089,6 +4090,37 @@ describe("linked timeline resources", () => {
       continuesWorkLog: true,
     });
     expect(rows.find((row) => row.id === "child")?.continuesWorkLog).toBeUndefined();
+  });
+
+  it.each([
+    { item: { type: "secret_request", secretStatus: "saved" }, visibility: "local", log: true },
+    { item: { type: "secret_request", secretStatus: "pending" }, visibility: "local", log: false },
+    {
+      item: { type: "secret_request", secretStatus: "pending" },
+      visibility: "inherited",
+      log: true,
+    },
+    {
+      item: { type: "secret_request", secretStatus: "cancelled", timedOut: true },
+      visibility: "local",
+      log: false,
+    },
+    { item: { type: "link_request", linkStatus: "linked" }, visibility: "local", log: true },
+    { item: { type: "link_request", linkStatus: "pending" }, visibility: "local", log: false },
+    {
+      item: { type: "handoff_request", handoffStatus: "declined" },
+      visibility: "local",
+      log: true,
+    },
+    {
+      item: { type: "handoff_request", handoffStatus: "pending" },
+      visibility: "local",
+      log: false,
+    },
+  ])("spaces a $item.type in $visibility as a work-log row: $log", ({ item, visibility, log }) => {
+    expect(
+      timelineEventIsWorkLog({ item, visibility } as unknown as OrchestrationV2ProjectedTurnItem),
+    ).toBe(log);
   });
 
   it.each([

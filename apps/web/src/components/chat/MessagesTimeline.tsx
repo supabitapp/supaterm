@@ -155,6 +155,7 @@ import {
   TIMELINE_MINIMAP_TARGET_OFFSET,
   resolveWorktreeSetupLabel,
   timelineRowHistoryEndOrdinal,
+  timelineEventIsWorkLog,
 } from "./MessagesTimeline.logic";
 import { worktreeSetupAgentStarted } from "@supaterm/client-runtime/worktree-setup";
 import type { ThreadFindMatch } from "./threadFind";
@@ -2034,10 +2035,7 @@ function getItemType(item: MessagesTimelineRow) {
 }
 
 const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: TimelineRow }) {
-  const isWorkLogEvent =
-    row.kind === "event" &&
-    (row.projectedItem.item.type === "subagent" ||
-      row.projectedItem.item.type === "run_interrupt_result");
+  const isWorkLogEvent = row.kind === "event" && timelineEventIsWorkLog(row.projectedItem);
   const isWorkLogRow =
     row.kind === "work" ||
     row.kind === "work-live" ||

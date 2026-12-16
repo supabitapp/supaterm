@@ -2916,10 +2916,30 @@ function timelineRowIsWorkLog(row: MessagesTimelineRow | undefined): boolean {
       row.kind === "work-toggle" ||
       row.kind === "work-live" ||
       row.kind === "thinking" ||
-      (row.kind === "event" &&
-        (row.projectedItem.item.type === "run_interrupt_result" ||
-          row.projectedItem.item.type === "subagent")))
+      (row.kind === "event" && timelineEventIsWorkLog(row.projectedItem)))
   );
+}
+
+export function timelineEventIsWorkLog({
+  item,
+  visibility,
+}: OrchestrationV2ProjectedTurnItem): boolean {
+  const answerable = visibility === "local";
+  switch (item.type) {
+    case "subagent":
+    case "run_interrupt_result":
+      return true;
+    case "secret_request":
+      return item.secretStatus === "pending"
+        ? !answerable
+        : !(item.secretStatus === "cancelled" && item.timedOut === true);
+    case "link_request":
+      return item.linkStatus !== "pending" || !answerable;
+    case "handoff_request":
+      return item.handoffStatus !== "pending" || !answerable;
+    default:
+      return false;
+  }
 }
 
 function attachCreatedThreadSummaries(

@@ -7,6 +7,7 @@ import { HandoffRequestCard } from "./HandoffRequestCard";
 import { LinkRequestCard } from "./LinkRequestCard";
 import { SecretRequestCard } from "./SecretRequestCard";
 import { TimelineRowCtx, type TimelineRow } from "./timelineRowContext";
+import { timelineEventIsWorkLog } from "./MessagesTimeline.logic";
 
 export function V2EventTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "event" }> }) {
   const ctx = use(TimelineRowCtx);
@@ -47,48 +48,40 @@ export function V2EventTimelineRow({ row }: { row: Extract<TimelineRow, { kind: 
       </WorkLogBlock>
     );
   }
-  if (item.type === "secret_request") {
-    return (
+  const content =
+    item.type === "secret_request" ? (
       <SecretRequestCard
         environmentId={ctx.activeThreadEnvironmentId}
         item={item}
         visibility={visibility}
       />
-    );
-  }
-  if (item.type === "handoff_request") {
-    return (
+    ) : item.type === "handoff_request" ? (
       <HandoffRequestCard
         environmentId={ctx.activeThreadEnvironmentId}
         item={item}
         visibility={visibility}
       />
-    );
-  }
-  if (item.type === "link_request") {
-    return (
+    ) : item.type === "link_request" ? (
       <LinkRequestCard
         environmentId={ctx.activeThreadEnvironmentId}
         item={item}
         visibility={visibility}
       />
+    ) : (
+      <V2LifecycleRow
+        environmentId={ctx.activeThreadEnvironmentId}
+        item={item}
+        resourceSummary={row.resourceSummary}
+        runs={ctx.runs}
+        onOpenThread={ctx.onOpenThread}
+        onRetryWorkspacePreparation={
+          retryRunId === null ? undefined : () => ctx.onRetryWorkspacePreparation?.(retryRunId)
+        }
+      />
     );
-  }
-  const lifecycleRow = (
-    <V2LifecycleRow
-      environmentId={ctx.activeThreadEnvironmentId}
-      item={item}
-      resourceSummary={row.resourceSummary}
-      runs={ctx.runs}
-      onOpenThread={ctx.onOpenThread}
-      onRetryWorkspacePreparation={
-        retryRunId === null ? undefined : () => ctx.onRetryWorkspacePreparation?.(retryRunId)
-      }
-    />
-  );
-  return item.type === "run_interrupt_result" ? (
-    <WorkLogBlock continues={row.continuesWorkLog}>{lifecycleRow}</WorkLogBlock>
+  return timelineEventIsWorkLog(row.projectedItem) ? (
+    <WorkLogBlock continues={row.continuesWorkLog}>{content}</WorkLogBlock>
   ) : (
-    lifecycleRow
+    content
   );
 }
