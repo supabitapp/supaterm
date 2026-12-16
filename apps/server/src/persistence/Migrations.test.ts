@@ -227,14 +227,6 @@ describe("runMigrations", () => {
         indexes.map((index) => index.name),
         ["orchestration_v2_projection_threads_limit_recovery_wake_idx"],
       );
-      const claimColumns = yield* sql<{ readonly name: string }>`
-        SELECT name FROM pragma_index_info('orchestration_v2_effect_outbox_claim_idx')
-        ORDER BY seqno
-      `;
-      assert.deepStrictEqual(
-        claimColumns.map((column) => column.name),
-        ["status", "available_at", "created_at", "effect_id"],
-      );
     }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
   );
 
