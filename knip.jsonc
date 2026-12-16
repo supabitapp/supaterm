@@ -151,6 +151,10 @@
       // These workspace packages are private to this monorepo.
       "includeEntryExports": true,
     },
+    "packages/brand": {
+      "includeEntryExports": true,
+      "entry": ["playground/main.ts"],
+    },
     "packages/client-runtime": {
       "includeEntryExports": true,
       // Upstream's marked-error helpers; the fork's errors do not carry i18nMessage yet.
