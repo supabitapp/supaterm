@@ -6,7 +6,6 @@ export const BRAND_ASSET_PATHS = {
   productionIconComposerProject: "assets/prod/app-icon.icon",
   productionIosIconPng: "assets/prod/black-ios-1024.png",
   productionMacIconPng: "assets/prod/black-macos-1024.png",
-  productionMacDarkIconPng: "assets/prod/black-macos-dark-512.png",
   productionLinuxIconPng: "assets/prod/black-universal-1024.png",
   productionWindowsIconIco: "assets/prod/supaterm-black-windows.ico",
   productionWebFaviconIco: "assets/prod/supaterm-black-web-favicon.ico",
@@ -19,7 +18,6 @@ export const BRAND_ASSET_PATHS = {
   nightlyIconComposerProject: "assets/nightly/app-icon.icon",
   nightlyIosIconPng: "assets/nightly/nightly-ios-1024.png",
   nightlyMacIconPng: "assets/nightly/nightly-macos-1024.png",
-  nightlyMacDarkIconPng: "assets/nightly/nightly-macos-dark-512.png",
   nightlyLinuxIconPng: "assets/nightly/nightly-universal-1024.png",
   nightlyWindowsIconIco: "assets/nightly/nightly-windows.ico",
   nightlyWebFaviconIco: "assets/nightly/nightly-web-favicon.ico",
@@ -30,12 +28,6 @@ export const BRAND_ASSET_PATHS = {
   nightlyWebIcon512Png: "assets/nightly/nightly-web-icon-512x512.png",
 
   developmentDesktopIconPng: "assets/dev/blueprint-macos-1024.png",
-  developmentDesktopDarkIconPng: "assets/dev/blueprint-macos-dark-512.png",
-
-  // The old bolt with its LEDs off, for the Dock's launch animation. No longer exported: they
-  // stay as they are while that animation is paused, until it is rebuilt for the v3c icon.
-  macUnlitIconPng: "assets/prod/black-macos-unlit-1024.png",
-  macUnlitDarkIconPng: "assets/prod/black-macos-unlit-dark-512.png",
   developmentWindowsIconIco: "assets/dev/blueprint-windows.ico",
   developmentWebFaviconIco: "assets/dev/blueprint-web-favicon.ico",
   developmentWebFavicon16Png: "assets/dev/blueprint-web-favicon-16x16.png",

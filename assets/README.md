@@ -12,9 +12,9 @@ Exporting requires macOS with full Xcode 27 or newer and Icon Composer 2 or newe
 
 ## Platform appearances
 
-macOS release packaging and the local desktop launcher compile each channel's Icon Composer project into `Assets.car` and declare `CFBundleIconName`, so macOS can select native light, dark, and tinted appearances. The compiled `.icns` provides the fallback for older macOS versions. The export command also uses `actool` to render the static macOS PNGs with the native safe area and shadow, and each brand's `*-macos-dark-512.png` with the project's dark specializations baked in, because `actool` only renders the default appearance into PNGs.
+macOS release packaging and the local desktop launcher compile each channel's Icon Composer project into `Assets.car` and declare `CFBundleIconName`, so macOS can select native light, dark, and tinted appearances. The compiled `.icns` provides the fallback for older macOS versions. The export command also uses `actool` to render the static macOS PNGs with the native safe area and shadow.
 
-The Dock's launch animation is paused while it is rebuilt for the v3c icon. Its old inputs, `prod/black-macos-unlit-1024.png`, `prod/black-macos-unlit-dark-512.png` and `apps/desktop/src/app/LaunchIconLeds.generated.ts`, are from the old bolt and are no longer exported.
+The Dock's launch animation draws its frames from the brand's own project: each frame is the icon macOS renders plus only the strike's change, worked out from the project's `housing`, `backlight`, `key`, `legend` and `edge` layers (`apps/desktop/src/app/LaunchIconFrames.ts`). Packaged builds carry the layers in `launch-icon`. Renaming or dropping one of those layers stops the animation, so keep the names or update `LAUNCH_ICON_LAYERS` in `apps/desktop/src/app/DesktopAssets.ts`.
 
 iOS uses the layered projects for native appearances. Other surfaces use static default renditions.
 

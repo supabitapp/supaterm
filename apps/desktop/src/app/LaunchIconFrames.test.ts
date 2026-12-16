@@ -1,77 +1,131 @@
-import { BOLT_CELLS, thinkingLevel } from "@supaterm/shared/boltFace";
 import { assert, describe, it } from "@effect/vitest";
 
-import { makeLaunchIconFrames } from "./LaunchIconFrames.ts";
-import { LAUNCH_ICON_LEDS } from "./LaunchIconLeds.generated.ts";
+import {
+  bodySizeFor,
+  keyGold,
+  makeLaunchIconFrames,
+  placeInTile,
+  tileScale,
+  type LaunchIconLayers,
+} from "./LaunchIconFrames.ts";
 
 const SIZE = 256;
-const ledCenter = (column: number, row: number): readonly [number, number] => [
-  LAUNCH_ICON_LEDS.x + column * LAUNCH_ICON_LEDS.pitchX,
-  LAUNCH_ICON_LEDS.y + row * LAUNCH_ICON_LEDS.pitchY,
-];
-const OFF = [14, 14, 14, 255] as const;
-// BGRA, as macOS bitmaps are.
-const YELLOW = [110, 240, 250, 255] as const;
-const GREY = [200, 200, 200, 255] as const;
+// The icon's body in a 256px tile: 206px from 25px in, as macOS places it.
+const TOP = 25;
+const BODY = 206;
+// Premultiplied BGRA, as macOS bitmaps are.
+const CLEAR = [0, 0, 0, 0] as const;
+const HOUSING = [40, 36, 34, 255] as const;
+const KEY = [30, 28, 26, 255] as const;
+const GOLD = [20, 170, 205, 255] as const;
+const LEGEND = [20, 180, 210, 255] as const;
 
-function iconPair(on: readonly number[]) {
-  const unlit = Buffer.alloc(SIZE * SIZE * 4);
-  for (let i = 0; i < SIZE * SIZE; i++) unlit.set(OFF, i * 4);
-  const lit = Buffer.from(unlit);
-  for (const [c, r] of BOLT_CELLS) {
-    const [u, v] = ledCenter(c, r);
-    const x = Math.floor(u * SIZE);
-    const y = Math.floor(v * SIZE);
-    for (let dy = -1; dy <= 1; dy++) {
-      for (let dx = -1; dx <= 1; dx++) lit.set(on, ((y + dy) * SIZE + x + dx) * 4);
-    }
+const fill = (colour: readonly number[]) => {
+  const bitmap = Buffer.alloc(SIZE * SIZE * 4);
+  for (let i = 0; i < SIZE * SIZE; i++) bitmap.set(colour, i * 4);
+  return bitmap;
+};
+// A column of B down the middle of the body, from `from` to `to` of its height.
+const legendColumn = (from: number, to: number) => {
+  const bitmap = fill(CLEAR);
+  for (let y = TOP + Math.round(from * BODY); y < TOP + Math.round(to * BODY); y++) {
+    for (let x = 120; x < 136; x++) bitmap.set(LEGEND, (y * SIZE + x) * 4);
   }
-  return { lit, unlit };
-}
-
-const pixelAt = (frame: Buffer, [u, v]: readonly [number, number]) => {
-  const o = (Math.floor(v * SIZE) * SIZE + Math.floor(u * SIZE)) * 4;
-  return { blue: frame[o] ?? 0, red: frame[o + 2] ?? 0 };
+  return bitmap;
 };
 
+function keycap(): LaunchIconLayers {
+  return {
+    housing: fill(HOUSING),
+    backlight: fill(CLEAR),
+    key: fill(KEY),
+    gold: fill(CLEAR),
+    legend: legendColumn(0.1, 0.9),
+    edge: fill(CLEAR),
+  };
+}
+
+// The icon as macOS renders it: here, the layers stacked, a little lighter than the stack.
+const iconOf = (layers: LaunchIconLayers) => {
+  const icon = Buffer.from(layers.key);
+  for (let o = 0; o < icon.length; o += 4) {
+    if (layers.legend[o + 3]) icon.set(LEGEND, o);
+    for (let ch = 0; ch < 3; ch++) icon[o + ch] = Math.min(255, (icon[o + ch] ?? 0) + 6);
+  }
+  return icon;
+};
+
+const redAt = (bitmap: Buffer, x: number, at: number) =>
+  bitmap[((TOP + Math.round(at * BODY)) * SIZE + x) * 4 + 2] ?? 0;
+// The loop is 1.9 s: B waits dim at its end, and the front is a little past halfway at 0.38 s.
+const WAITING = 1.85;
+const STRIKING = 0.38;
+
 describe("LaunchIconFrames", () => {
-  it("lands on the exact icon once the glow is back, so the Dock's handoff does not jump", () => {
-    const { lit, unlit } = iconPair(YELLOW);
-    const icon = Buffer.from(lit);
-    for (let i = 0; i < icon.length; i += 4) icon[i] = (icon[i] ?? 0) - 10;
-    const frames = makeLaunchIconFrames(lit, unlit, SIZE, icon);
+  it("is the icon exactly once the glow is back, so the Dock's handoff does not jump", () => {
+    const layers = keycap();
+    const icon = iconOf(layers);
+    const frames = makeLaunchIconFrames(layers, SIZE, icon);
 
-    frames.render(1.3, 0);
+    frames.render(STRIKING, 0);
 
-    assert.isTrue(frames.render(1.3, 1).equals(icon));
+    assert.isTrue(frames.render(STRIKING, 1).equals(icon));
   });
 
-  it("lights each LED at its own thinking level and leaves the rest of the icon alone", () => {
-    const { lit, unlit } = iconPair(GREY);
-    const frames = makeLaunchIconFrames(lit, unlit, SIZE, lit);
-    const t = 2.4;
-    const byLevel = [...BOLT_CELLS].sort(
-      ([ac, ar], [bc, br]) => thinkingLevel(bc, br, t) - thinkingLevel(ac, ar, t),
-    );
-    const [brightest = [0, 0], dimmest = [0, 0]] = [byLevel[0], byLevel.at(-1)];
+  it("dims B while it waits for the strike and leaves the rest of the icon alone", () => {
+    const layers = keycap();
+    const icon = iconOf(layers);
+    const frame = makeLaunchIconFrames(layers, SIZE, icon).render(WAITING, 0);
 
-    const frame = frames.render(t, 0);
-
-    assert.isAbove(thinkingLevel(...brightest, t), 0.9);
-    assert.isAbove(pixelAt(frame, ledCenter(...brightest)).red, OFF[0] + 0.9 * (GREY[0] - OFF[0]));
-    assert.isBelow(pixelAt(frame, ledCenter(...dimmest)).red, OFF[0] + 0.75 * (GREY[0] - OFF[0]));
-    assert.equal(pixelAt(frame, [0.1, 0.9]).red, OFF[0]);
+    assert.isBelow(redAt(frame, 128, 0.5), 0.5 * redAt(icon, 128, 0.5));
+    assert.equal(redAt(frame, 40, 0.5), redAt(icon, 40, 0.5));
   });
 
-  it("runs colour through the bolt while thinking and settles on the build's own", () => {
-    const { lit, unlit } = iconPair(YELLOW);
-    const frames = makeLaunchIconFrames(lit, unlit, SIZE, lit);
-    const colours = (glow: number) => {
-      const frame = frames.render(2.4, glow);
-      return BOLT_CELLS.map(([c, r]) => pixelAt(frame, ledCenter(c, r)));
-    };
+  it("runs the strike down B: hot at the front, still dim below it", () => {
+    const layers = keycap();
+    const icon = iconOf(layers);
+    const frame = makeLaunchIconFrames(layers, SIZE, icon).render(STRIKING, 0);
 
-    assert.isTrue(colours(0).some(({ blue, red }) => blue > red));
-    assert.isTrue(colours(1).every(({ blue, red }) => red - blue === YELLOW[2] - YELLOW[0]));
+    assert.equal(redAt(frame, 128, 0.6), 255);
+    assert.isBelow(redAt(frame, 128, 0.85), 0.5 * redAt(icon, 128, 0.85));
+  });
+
+  it("lights the key's gold edges as the front passes them", () => {
+    const layers = { ...keycap(), gold: fill(GOLD) };
+    const icon = iconOf(layers);
+    const frame = makeLaunchIconFrames(layers, SIZE, icon).render(STRIKING, 0);
+
+    assert.isAbove(redAt(frame, 40, 0.6), redAt(icon, 40, 0.6) + 100);
+    assert.equal(redAt(frame, 40, 0.99), redAt(icon, 40, 0.99));
+  });
+});
+
+describe("keyGold", () => {
+  it("keeps the key's colourful pixels, in any hue, and drops its grey face", () => {
+    const key = Buffer.from([...KEY, ...GOLD, 205, 170, 20, 255, ...CLEAR]);
+    const gold = keyGold(key);
+
+    assert.deepEqual([...gold.subarray(0, 4)], [...CLEAR]);
+    assert.deepEqual([...gold.subarray(4, 8)], [...GOLD]);
+    assert.deepEqual([...gold.subarray(8, 12)], [205, 170, 20, 255]);
+    assert.deepEqual([...gold.subarray(12, 16)], [...CLEAR]);
+  });
+});
+
+describe("placeInTile", () => {
+  it("puts the body on whole pixels of a larger tile and averages it down", () => {
+    assert.equal(tileScale(256), 1);
+    assert.equal(tileScale(128), 2);
+    assert.equal(bodySizeFor(128, 2), BODY);
+
+    const tile = placeInTile(Buffer.alloc(BODY * BODY * 4, 255), BODY, 128, 2);
+    const alphaAt = (y: number) => tile[(y * 128 + 64) * 4 + 3];
+
+    // The body starts 25px into the 256px tile: half of row 12 at 128px, all of row 13.
+    assert.equal(alphaAt(11), 0);
+    assert.equal(alphaAt(12), 128);
+    assert.equal(alphaAt(13), 255);
+    assert.equal(alphaAt(115), 128);
+    assert.equal(alphaAt(116), 0);
   });
 });

@@ -19,13 +19,16 @@ import * as DesktopLaunchIcon from "./DesktopLaunchIcon.ts";
 vi.mock("electron", () => {
   const image = (fill: number) => ({
     isEmpty: () => false,
+    getSize: () => ({ width: 64, height: 64 }),
+    toBitmap: () => Buffer.alloc(64 * 64 * 4, fill),
     resize: ({ width, height }: { width: number; height: number }) => ({
       toBitmap: () => Buffer.alloc(width * height * 4, fill),
     }),
   });
   return {
     nativeImage: {
-      createFromPath: (path: string) => image(path.includes("unlit") ? 0 : 255),
+      createFromPath: (path: string) => image(path.includes("legend") ? 200 : 0),
+      createFromBitmap: () => image(0),
       createEmpty: () => ({ addRepresentation: () => undefined }),
     },
   };
@@ -49,7 +52,6 @@ const run = (input: {
 }) =>
   Effect.gen(function* () {
     const dockIcons: Array<Electron.NativeImage | null> = [];
-    const appearances: Array<DesktopAssets.IconAppearance> = [];
     const layer = DesktopLaunchIcon.layer.pipe(
       Layer.provide(
         Layer.mergeAll(
@@ -69,14 +71,14 @@ const run = (input: {
             ),
           ),
           Layer.mock(DesktopAssets.DesktopAssets)({
-            launchIconPaths: (appearance) =>
-              Effect.sync(() => {
-                appearances.push(appearance);
-                return Option.some({
-                  lit: `/resources/icon-${appearance}.png`,
-                  unlit: `/resources/icon-unlit-${appearance}.png`,
-                });
-              }),
+            launchIconLayers: Effect.succeedSome(
+              Object.fromEntries(
+                DesktopAssets.LAUNCH_ICON_LAYERS.map((layer) => [
+                  layer,
+                  `/resources/launch-icon/${layer}.png`,
+                ]),
+              ) as DesktopAssets.LaunchIconLayerPaths,
+            ),
           }),
           Layer.mock(ElectronApp.ElectronApp)({
             setDockIcon: (image) => Effect.sync(() => void dockIcons.push(image)),
@@ -99,12 +101,11 @@ const run = (input: {
     yield* TestClock.adjust(Duration.seconds(3));
     const settled = dockIcons.length;
     yield* TestClock.adjust(Duration.seconds(2));
-    return { atWindow, stillThinking, settled, dockIcons, appearances };
+    return { atWindow, stillThinking, settled, dockIcons };
   }).pipe(Effect.scoped);
 
 describe("DesktopLaunchIcon", () => {
-  // Skipped while the launch animation is paused for v3c (PAUSED_FOR_V3C).
-  it.effect.skip("thinks until settled, then hands the Dock back the bundle's icon", () =>
+  it.effect("thinks until settled, then hands the Dock back the bundle's icon", () =>
     Effect.gen(function* () {
       const { atWindow, settled, dockIcons } = yield* run({ windowShowsAfterSeconds: 3 });
 
@@ -115,8 +116,7 @@ describe("DesktopLaunchIcon", () => {
     }),
   );
 
-  // Skipped while the launch animation is paused for v3c (PAUSED_FOR_V3C).
-  it.effect.skip("keeps thinking through a quick launch so the rainbow still shows", () =>
+  it.effect("keeps thinking through a quick launch so a whole strike still shows", () =>
     Effect.gen(function* () {
       const { stillThinking, dockIcons } = yield* run({ windowShowsAfterSeconds: 0.5 });
 
@@ -125,19 +125,17 @@ describe("DesktopLaunchIcon", () => {
     }),
   );
 
-  // Skipped while the launch animation is paused for v3c (PAUSED_FOR_V3C).
-  it.effect.skip("draws frames in the appearance the Dock is showing the icon in", () =>
+  it.effect("animates in the light and dark icon styles, which share the icon's layers", () =>
     Effect.gen(function* () {
-      const cases = [
-        [{ iconAppearance: "", systemDarkMode: false }, "light"],
-        [{ iconAppearance: "", systemDarkMode: true }, "light"],
-        [{ iconAppearance: "RegularAutomatic", systemDarkMode: false }, "light"],
-        [{ iconAppearance: "RegularAutomatic", systemDarkMode: true }, "dark"],
-        [{ iconAppearance: "RegularDark", systemDarkMode: false }, "dark"],
-      ] as const;
-      for (const [input, appearance] of cases) {
-        const { appearances } = yield* run(input);
-        assert.deepEqual(appearances, [appearance], JSON.stringify(input));
+      for (const input of [
+        { iconAppearance: "", systemDarkMode: false },
+        { iconAppearance: "", systemDarkMode: true },
+        { iconAppearance: "RegularLight" },
+        { iconAppearance: "RegularAutomatic", systemDarkMode: true },
+        { iconAppearance: "RegularDark" },
+      ]) {
+        const { dockIcons } = yield* run(input);
+        assert.isAbove(dockIcons.length, 30, JSON.stringify(input));
       }
     }),
   );
@@ -156,7 +154,7 @@ describe("DesktopLaunchIcon", () => {
     }),
   );
 
-  it.effect("finds the Dock launch icons the brand export writes, for every brand", () =>
+  it.effect("finds the layers of the brand's own icon in the source tree, for every brand", () =>
     Effect.gen(function* () {
       for (const VITE_DEV_SERVER_URL of ["http://localhost:5733", undefined]) {
         const layerSourceTree = DesktopAssets.layer.pipe(
@@ -183,10 +181,8 @@ describe("DesktopLaunchIcon", () => {
           Layer.provideMerge(NodeServices.layer),
         );
         const assets = yield* DesktopAssets.DesktopAssets.pipe(Effect.provide(layerSourceTree));
-        for (const appearance of ["light", "dark"] as const) {
-          const paths = yield* assets.launchIconPaths(appearance);
-          assert.isTrue(Option.isSome(paths), `${appearance}, dev server ${VITE_DEV_SERVER_URL}`);
-        }
+        const paths = yield* assets.launchIconLayers;
+        assert.isTrue(Option.isSome(paths), `dev server ${VITE_DEV_SERVER_URL}`);
       }
     }),
   );

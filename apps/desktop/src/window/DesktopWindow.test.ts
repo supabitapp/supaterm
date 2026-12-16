@@ -168,7 +168,7 @@ const layerDesktopAssets = Layer.succeed(DesktopAssets.DesktopAssets, {
     icns: Option.none<string>(),
     png: Option.none<string>(),
   }),
-  launchIconPaths: () => Effect.succeedNone,
+  launchIconLayers: Effect.succeedNone,
   resolveResourcePath: () => Effect.succeed(Option.none<string>()),
 } satisfies DesktopAssets.DesktopAssets["Service"]);
 

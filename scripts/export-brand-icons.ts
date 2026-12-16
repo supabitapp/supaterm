@@ -19,7 +19,6 @@ import { generateAndroidIcons } from "./lib/android-icons.ts";
 import { BRAND_ASSET_PATHS } from "./lib/brand-assets.ts";
 import { generateBrandIconDerivatives } from "./lib/brand-icon-derivatives.ts";
 import { encodePngIco, readPngDimensions, WINDOWS_ICON_SIZES } from "./lib/icon-export.ts";
-import { bakeIconAppearance } from "./lib/icon-appearance.ts";
 import {
   MAC_ICON_NAME,
   XCODE_REQUIREMENT,
@@ -62,7 +61,6 @@ type IconPlatform = "iOS";
 interface VariantOutputs {
   readonly ios: string;
   readonly macos: string;
-  readonly macosDark: string;
   readonly universal: string;
   readonly appleTouch: string;
   readonly webIcon192: string;
@@ -240,7 +238,6 @@ const ICON_VARIANTS = [
     outputs: {
       ios: BRAND_ASSET_PATHS.developmentIosIconPng,
       macos: BRAND_ASSET_PATHS.developmentDesktopIconPng,
-      macosDark: BRAND_ASSET_PATHS.developmentDesktopDarkIconPng,
       universal: BRAND_ASSET_PATHS.developmentUniversalIconPng,
       appleTouch: BRAND_ASSET_PATHS.developmentWebAppleTouchIconPng,
       webIcon192: BRAND_ASSET_PATHS.developmentWebIcon192Png,
@@ -257,7 +254,6 @@ const ICON_VARIANTS = [
     outputs: {
       ios: BRAND_ASSET_PATHS.nightlyIosIconPng,
       macos: BRAND_ASSET_PATHS.nightlyMacIconPng,
-      macosDark: BRAND_ASSET_PATHS.nightlyMacDarkIconPng,
       universal: BRAND_ASSET_PATHS.nightlyLinuxIconPng,
       appleTouch: BRAND_ASSET_PATHS.nightlyWebAppleTouchIconPng,
       webIcon192: BRAND_ASSET_PATHS.nightlyWebIcon192Png,
@@ -274,7 +270,6 @@ const ICON_VARIANTS = [
     outputs: {
       ios: BRAND_ASSET_PATHS.productionIosIconPng,
       macos: BRAND_ASSET_PATHS.productionMacIconPng,
-      macosDark: BRAND_ASSET_PATHS.productionMacDarkIconPng,
       universal: BRAND_ASSET_PATHS.productionLinuxIconPng,
       appleTouch: BRAND_ASSET_PATHS.productionWebAppleTouchIconPng,
       webIcon192: BRAND_ASSET_PATHS.productionWebIcon192Png,
@@ -617,23 +612,6 @@ const renderMacIcon = Effect.fn("iconExport.renderMacIcon")(function* (
   return Buffer.from(yield* fs.readFile(path.join(iconset, iconsetImage)));
 });
 
-// A render of the icon in the Dock's dark appearance, which actool only gives in the default one.
-const renderDarkMacIcon = Effect.fn("iconExport.renderDarkMacIcon")(function* (
-  sourcePath: string,
-  outputDirectory: string,
-) {
-  const fs = yield* FileSystem.FileSystem;
-  const path = yield* Path.Path;
-  // actool names the compiled icon after the project, so the copy keeps the original name.
-  const projectPath = path.join(outputDirectory, "project", `${MAC_ICON_NAME}.icon`);
-  yield* fs.makeDirectory(path.dirname(projectPath), { recursive: true });
-  yield* fs.copy(sourcePath, projectPath);
-  const documentPath = path.join(projectPath, "icon.json");
-  const document = yield* fs.readFileString(documentPath);
-  yield* fs.writeFileString(documentPath, bakeIconAppearance(document, "dark"));
-  return yield* renderMacIcon(projectPath, outputDirectory, "icon_256x256@2x.png");
-});
-
 const renderVariant = Effect.fn("iconExport.renderVariant")(function* (
   toolPath: string,
   temporaryDirectory: string,
@@ -690,13 +668,6 @@ const renderVariant = Effect.fn("iconExport.renderVariant")(function* (
         sourcePath,
         path.join(temporaryDirectory, `${variant.label}-macos`),
         "icon_512x512@2x.png",
-      ),
-    ],
-    [
-      variant.outputs.macosDark,
-      yield* renderDarkMacIcon(
-        sourcePath,
-        path.join(temporaryDirectory, `${variant.label}-macos-dark`),
       ),
     ],
     [variant.outputs.universal, ios],
