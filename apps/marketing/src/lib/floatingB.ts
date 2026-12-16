@@ -198,7 +198,7 @@ export function mountFloatingB(el: HTMLElement, cover: HTMLCanvasElement | null 
     visible = entry?.isIntersecting ?? true;
     last = performance.now();
     schedule();
-  }).observe(el);
+  }).observe(canvas);
   addEventListener("resize", draw);
   draw();
   schedule();

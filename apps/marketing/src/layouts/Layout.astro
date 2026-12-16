@@ -142,9 +142,7 @@ const navBolt = boltGlyphSvg("#FFD700", 0);
     </div>
 
     <script>
-      import { dockIntoNav } from "../lib/navDock";
-
-      const nav = document.querySelector<HTMLElement>(".nav");
+      const nav = document.querySelector(".nav");
       const onScroll = () => {
         if (!nav) return;
         if (window.scrollY > 12) nav.classList.add("is-scrolled");
@@ -152,10 +150,6 @@ const navBolt = boltGlyphSvg("#FFD700", 0);
       };
       window.addEventListener("scroll", onScroll, { passive: true });
       onScroll();
-
-      const heroBolt = document.querySelector<HTMLElement>(".floating-b[data-dock]");
-      if (nav && heroBolt) dockIntoNav(nav, heroBolt);
-      else nav?.classList.add("has-bolt");
     </script>
   </body>
 </html>
@@ -426,7 +420,6 @@ const navBolt = boltGlyphSvg("#FFD700", 0);
   .nav-brand-bolt {
     display: inline-flex;
     margin-right: var(--bolt-gap);
-    opacity: 0;
   }
 
   .nav-brand-bolt :global(svg) {
@@ -435,8 +428,12 @@ const navBolt = boltGlyphSvg("#FFD700", 0);
     height: var(--bolt-size);
   }
 
-  .nav.has-bolt .nav-brand-bolt {
-    opacity: 1;
+  :global(.page:has(.floating-b[data-dock])) .nav {
+    --dock-open: 0;
+  }
+
+  :global(.page:has(.floating-b[data-dock])) .nav:not(.has-bolt) .nav-brand-bolt {
+    opacity: 0;
   }
 
   .nav.is-struck .nav-brand-bolt :global(svg) {
@@ -450,16 +447,12 @@ const navBolt = boltGlyphSvg("#FFD700", 0);
     }
   }
 
-  .nav.has-bolt .nav-brand-name {
-    transform: none;
-  }
-
   .nav-brand:hover {
     color: #fff;
   }
 
   .nav-brand-name {
-    transform: translateX(calc(-1 * (var(--bolt-size) + var(--bolt-gap))));
+    transform: translateX(calc((var(--dock-open, 1) - 1) * (var(--bolt-size) + var(--bolt-gap))));
     font-size: 16px;
     font-weight: 650;
     letter-spacing: -0.025em;
