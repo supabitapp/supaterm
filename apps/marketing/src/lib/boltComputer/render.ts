@@ -30,7 +30,7 @@ import {
   type V3,
 } from "./geometry";
 import { css, linear, radiance, smooth, type Material } from "./light";
-import { FADE, POWER_ON, restPose, type BoltComputerSim, type Pose } from "./sim";
+import { POWER_ON, restPose, type BoltComputerSim, type Pose } from "./sim";
 
 export type RGB = readonly [number, number, number];
 
@@ -93,12 +93,9 @@ const mix = (a: RGB, b: RGB, t: number): RGB => [
 ];
 const rgb = (c: RGB) => `rgb(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])})`;
 
-/** The LED colour for this frame: the phosphor, or red in error, cross-fading as the state changes. */
+/** The LED colour for this frame: the phosphor, or red in error. */
 function ledColor(sim: BoltComputerSim | null, look: Look): RGB {
-  const of = (state: BoltComputerState) => (state === "error" ? ERROR_RED : look.phosphor);
-  if (!sim) return of(look.state);
-  if (sim.previous === null || sim.since >= FADE) return of(sim.state);
-  return mix(of(sim.previous), of(sim.state), sim.since / FADE);
+  return (sim?.state ?? look.state) === "error" ? ERROR_RED : look.phosphor;
 }
 
 const FRONT_Z = DEPTH / 2;
@@ -312,7 +309,6 @@ export class BoltComputerRenderer {
   private layer: HTMLCanvasElement | null = null;
   private grain: CanvasPattern | null = null;
   private readonly grid: Grid = newGrid();
-  private readonly previous: Grid = newGrid();
   private readonly leds = new LedPainter(this.grid.cols, this.grid.rows);
   private readonly projected = new Float32Array(bodyMesh().pos.length);
   private readonly shaded = new Float32Array(bodyMesh().pos.length);
@@ -377,14 +373,7 @@ export class BoltComputerRenderer {
       FACES[state](grid, 0.4);
       return grid;
     }
-    FACES[sim.state](grid, sim.since);
-    if (sim.previous !== null && sim.since < FADE) {
-      const p = this.previous;
-      p.v.fill(0);
-      FACES[sim.previous](p, sim.previousTime);
-      const k = sim.since / FADE;
-      for (let i = 0; i < g.length; i++) g[i] = (g[i] ?? 0) * k + (p.v[i] ?? 0) * (1 - k);
-    }
+    FACES[sim.state](grid, sim.age);
     if (sim.sparkle > 0) drawSparkles(grid, sim.reaction, sim.sparkle);
     if (sim.glitching) {
       const seed = Math.floor(sim.age * 30);

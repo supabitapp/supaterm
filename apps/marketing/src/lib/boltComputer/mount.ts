@@ -35,11 +35,6 @@ export const DEFAULT_SETTINGS: BoltComputerSettings = {
   floorShadow: true,
 };
 
-export interface BoltComputer {
-  readonly canvas: HTMLCanvasElement;
-  update(changes: Partial<BoltComputerSettings>): void;
-}
-
 export const hexToRgb = (hex: string): RGB => {
   const n = Number.parseInt(hex.slice(1), 16);
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
@@ -57,19 +52,18 @@ const lookOf = (settings: BoltComputerSettings): Look => ({
 /**
  * Frames are drawn only while the computer moves on screen. The canvas reaches past `container` so
  * hops and the floor's shadow take no layout space. The error state shakes forever unless
- * `restAfter` lets it rest. Returns null, adding nothing, if the browser refuses a 2D context.
+ * `restAfter` lets it rest. Adds nothing if the browser refuses a 2D context.
  */
 export function mountBoltComputer(
   container: HTMLElement,
-  initial: BoltComputerSettings = DEFAULT_SETTINGS,
+  settings: BoltComputerSettings = DEFAULT_SETTINGS,
   restAfter = Number.POSITIVE_INFINITY,
-): BoltComputer | null {
+): void {
   const canvas = document.createElement("canvas");
-  if (!canvas.getContext("2d")) return null;
+  if (!canvas.getContext("2d")) return;
   canvas.setAttribute("aria-hidden", "true");
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let settings = initial;
-  let look = lookOf(settings);
+  const look = lookOf(settings);
   // Off screen it holds the still pose, so the canvas stays current for anything that reads it.
   let onScreen = true;
   const still = () => reducedMotion || settings.paused || !onScreen;
@@ -130,15 +124,4 @@ export function mountBoltComputer(
     sim.poke();
     draw();
   });
-
-  return {
-    canvas,
-    update(changes) {
-      settings = { ...settings, ...changes };
-      look = lookOf(settings);
-      sim.setState(settings.state);
-      if (still()) sim.skipFade();
-      draw();
-    },
-  };
 }

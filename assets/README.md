@@ -1,6 +1,6 @@
 # Brand icons
 
-The app icon is the bolt from the marketing site's [studio](https://supaterm.com/studio) on its LED matrix, without the computer around it. The LEDs and their lighting live in `apps/marketing/src/lib/boltComputer`, and `icon.ts` lays out the icon and sets each channel's phosphor colour in `ICON_PHOSPHORS`: yellow for Latest, magenta for Nightly and cyan for Development. Change them there, then run `vp run icons:export` from the repository root.
+The app icon is the bolt from the [marketing site](https://supaterm.com)'s bolt computer on its LED matrix, without the computer around it. The LEDs and their lighting live in `apps/marketing/src/lib/boltComputer`, and `icon.ts` lays out the icon and sets each channel's phosphor colour in `ICON_PHOSPHORS`: yellow for Latest, magenta for Nightly and cyan for Development. Change them there, then run `vp run icons:export` from the repository root.
 
 The export draws the matrix in headless Chromium as two Icon Composer layers per channel, the unlit matrix with the bolt's glow and the bolt's LEDs as a glass layer above it, and writes the `app-icon.icon` projects under `prod`, `nightly` and `dev`. The appearance settings in `prod/app-icon.icon/icon.json` are the only hand-edited part of the projects; edit them in Icon Composer and the export copies them to the other channels. Do not edit the rendered layers or any other generated image directly.
 
