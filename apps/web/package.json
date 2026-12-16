@@ -30,6 +30,7 @@
     "@noble/hashes": "catalog:",
     "@pierre/diffs": "catalog:",
     "@pierre/trees": "catalog:",
+    "@supaterm/brand": "workspace:*",
     "@supaterm/client-runtime": "workspace:*",
     "@supaterm/contracts": "workspace:*",
     "@supaterm/icons": "workspace:*",

@@ -21,6 +21,11 @@ for (const name of ["dispose", "asyncDispose"] as const) {
   }
 }
 
+// Only the desktop app shows its backend's database upgrades on the boot screen.
+if (window.desktopBridge?.getDatabaseMigrationProgress) {
+  void import("./bootBolt").then(({ runBootBolt }) => runBootBolt());
+}
+
 // Shared dev chunks need the React refresh preamble first. Catch failures before React mounts.
 export const boot = import("./main")
   .then(({ startup }) => startup)

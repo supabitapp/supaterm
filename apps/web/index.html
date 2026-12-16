@@ -536,38 +536,13 @@
         height: 64px;
       }
 
-      /* While it works, B strikes as in its thinking state: a bright front runs down the bolt
-         (masked by /bolt.svg over the icon's B) in the first third of each 1.9 s loop. */
-      @media (prefers-reduced-motion: no-preference) {
-        #boot-shell-card:has(#boot-shell-progress:not([hidden]), #boot-cleanup:not([hidden]))
-          #boot-bolt {
-          position: absolute;
-          inset: 0;
-          overflow: hidden;
-          mask: url("/bolt.svg") 12px 11px / 38px 38px no-repeat;
-          mix-blend-mode: screen;
-
-          &::after {
-            content: "";
-            position: absolute;
-            inset: 0;
-            background: linear-gradient(transparent, rgb(255 246 210 / 0.95) 80%, transparent);
-            transform: translateY(-100%);
-            animation: boot-bolt 1.9s infinite;
-          }
-        }
-      }
-
-      @keyframes boot-bolt {
-        0%,
-        6% {
-          transform: translateY(-100%);
-          animation-timing-function: steps(8);
-        }
-        34%,
-        100% {
-          transform: translateY(100%);
-        }
+      /* While it works, B strikes as the landing page's does, drawn by src/bootBolt.ts. */
+      #boot-bolt {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
       }
 
       #boot-shell-progress {
@@ -925,7 +900,7 @@
         <div id="boot-shell-card" aria-label="Supaterm splash screen">
           <div id="boot-shell-logo">
             <img src="/apple-touch-icon.png" alt="Supaterm" width="64" height="64" />
-            <span id="boot-bolt"></span>
+            <canvas id="boot-bolt" aria-hidden="true"></canvas>
           </div>
           <div id="boot-shell-progress" hidden>
             <p id="boot-shell-progress-title">Finishing update</p>

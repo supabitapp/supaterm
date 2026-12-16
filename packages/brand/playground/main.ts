@@ -3,7 +3,7 @@ import nightlyIcon from "../../../assets/nightly/nightly-macos-1024.png";
 import prodIcon from "../../../assets/prod/black-macos-1024.png";
 import edgeArt from "../art/edge.png";
 import keycap from "../art/keycap.svg?raw";
-import { paintBolt } from "../src/canvas.ts";
+import { paintBolt, placeInIcon } from "../src/canvas.ts";
 import { CHANNELS, type Channel } from "../src/channels.ts";
 import {
   bodySizeFor,
@@ -12,8 +12,8 @@ import {
   tileScale,
   type LaunchIconFrames,
 } from "../src/dock.ts";
-import { ICON_BOLT, iconLayerSvgs, KEYCAP_VIEW, type IconLayer } from "../src/icon.ts";
-import { drawBolt, BOLT_GRID, BOLT_SHAPE, type BoltShape } from "../src/bolt.ts";
+import { iconLayerSvgs, type IconLayer } from "../src/icon.ts";
+import { drawBolt, BOLT_SHAPE, type BoltShape } from "../src/bolt.ts";
 import { BOLT_STATES, MOTIONS, smooth, type MotionName } from "../src/motions.ts";
 import { ERROR, GOLD, ICON, inChannel, type BoltPalette } from "../src/palette.ts";
 import { boltSvg } from "../src/svg.ts";
@@ -214,14 +214,9 @@ const paletteOf = (): BoltPalette =>
   state.palette === "error" ? ERROR : inChannel(PALETTES[state.palette], state.channel);
 
 function paintIconBolt(context: CanvasRenderingContext2D, size: number, phase: number) {
-  const unit = size / KEYCAP_VIEW.size;
   const shape = shapeOf();
   context.save();
-  context.translate(
-    (ICON_BOLT.centerX - KEYCAP_VIEW.x) * unit - size / 2,
-    (ICON_BOLT.centerY - KEYCAP_VIEW.y) * unit - size / 2,
-  );
-  const scale = ((ICON_BOLT.height * unit) / BOLT_GRID.height) * (1000 / size);
+  const scale = placeInIcon(context, size);
   const squares = drawBolt(shape, { name: state.motion, t: phase, amplitude: state.amplitude });
   paintBolt(context, size, squares, paletteOf(), scale, shape);
   context.restore();
