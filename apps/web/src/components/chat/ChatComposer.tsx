@@ -4414,8 +4414,14 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       selectedModelSelection,
       multipleModelSelections:
         routeKind === "draft" && multipleModelSelections !== null
-          ? multipleModelSelections.map(({ instanceId, model }) =>
-              createModelSelection(instanceId, model, composerModelOptions?.[instanceId]),
+          ? multipleModelSelections.map(({ instanceId, model, options }) =>
+              createModelSelection(
+                instanceId,
+                model,
+                instanceId === selectedInstanceId
+                  ? composerModelOptions?.[selectedInstanceId]
+                  : options,
+              ),
             )
           : null,
       providerAvailable:
