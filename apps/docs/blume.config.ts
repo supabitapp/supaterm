@@ -6,6 +6,11 @@ import {
 import { SIDEBAR } from "./sidebar.ts";
 import { contentSources, OVERVIEW_DESCRIPTION } from "./sources.ts";
 
+const ALLO = {
+  name: "Allo",
+  variants: [{ src: "../marketing/src/assets/fonts/allo-latin.woff2" }],
+};
+
 const REPO = { owner: "supabitapp", repo: "supaterm" };
 const REPO_URL = `https://github.com/${REPO.owner}/${REPO.repo}`;
 
@@ -32,7 +37,7 @@ export default defineConfig({
   theme: {
     accent: { light: light.updateForeground, dark: dark.updateForeground },
     background: { light: light.canvas, dark: dark.canvas },
-    fonts: { body: "dm-sans", display: "dm-sans", mono: "jetbrains-mono" },
+    fonts: { body: ALLO, display: ALLO, mono: "jetbrains-mono" },
   },
   feedback: false,
   poweredBy: false,
