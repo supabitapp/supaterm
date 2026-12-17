@@ -15,6 +15,7 @@ import { cn, isMacPlatform } from "~/lib/utils";
 import { composerSendShortcutLabels, type ComposerSendAction } from "../../composer-logic";
 import { shortcutLabelForCommand } from "../../keybindings";
 import { useShortcutModifierState } from "../../shortcutModifierState";
+import { Kbd } from "../ui/kbd";
 import { Spinner } from "../ui/spinner";
 import { Tooltip, TooltipPopup, TooltipShortcutLabel, TooltipTrigger } from "../ui/tooltip";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -173,23 +174,15 @@ const SEND_ACTION_ORDER: ReadonlyArray<ComposerSendAction> = [
 
 /** Every way to send from the composer with the key that does it. */
 function SendActionsTooltip(props: {
-  keybindings: ResolvedKeybindingsConfig;
+  shortcuts: ReturnType<typeof composerSendShortcutLabels>;
   isRunning: boolean;
-  sendShortcut: ClientSettings["sendShortcut"];
   followUpBehavior: ClientSettings["followUpBehavior"];
   canSteer: boolean;
   isDraftThread: boolean;
-  hasMultilinePrompt: boolean;
 }) {
-  const { isRunning, followUpBehavior, canSteer, isDraftThread } = props;
+  const { shortcuts, isRunning, followUpBehavior, canSteer, isDraftThread } = props;
   const gt = useGT();
   const m = useMessages();
-  const isSoftwareKeyboardOpen = useSoftwareKeyboardOpen();
-  const shortcuts = composerSendShortcutLabels({
-    ...props,
-    platform: navigator.platform,
-    isSoftwareKeyboardOpen,
-  });
   const labels: Record<ComposerSendAction, string> = {
     foreground: isRunning
       ? m(FOLLOW_UP_ACTION_LABELS[canSteer ? followUpBehavior : "queue"])
@@ -308,6 +301,7 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
     : undefined;
   const stop = useComposerStop({ runId, canInterrupt, canOperateThread });
   const shortcutModifiers = useShortcutModifierState();
+  const isSoftwareKeyboardOpen = useSoftwareKeyboardOpen();
   const action = resolveComposerPrimaryAction({
     ...facts,
     stopPhase: stop.phase,
@@ -378,6 +372,23 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
               : gt`Submitting message`
             : null));
 
+  const shortcuts = composerSendShortcutLabels({
+    keybindings,
+    platform: navigator.platform,
+    isDraftThread,
+    isRunning,
+    sendShortcut,
+    hasMultilinePrompt,
+    isSoftwareKeyboardOpen,
+  });
+  const alternateShortcut =
+    !compact &&
+    !disabled &&
+    !isSoftwareKeyboardOpen &&
+    canSteer &&
+    (action.kind === "queue" || action.kind === "steer")
+      ? shortcuts.alternate
+      : null;
   const sendButton = (
     <ComposerSendButton
       type={showResume ? "button" : "submit"}
@@ -400,6 +411,12 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
 
   return (
     <>
+      {alternateShortcut ? (
+        <span className="hidden items-center gap-1.5 whitespace-nowrap text-xs text-muted-foreground pointer-fine:inline-flex">
+          {m(FOLLOW_UP_ACTION_LABELS[alternateComposerDispatchAction(followUpBehavior)])}
+          <Kbd variant="raised">{alternateShortcut}</Kbd>
+        </span>
+      ) : null}
       {action.stop === "none" ? null : renderStopGenerationButton(false)}
       <Tooltip key="submit">
         <TooltipTrigger render={<span className="inline-flex" />}>{sendButton}</TooltipTrigger>
@@ -408,13 +425,11 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
             (submitStatus ?? m(submitLabel))
           ) : (
             <SendActionsTooltip
-              keybindings={keybindings}
+              shortcuts={shortcuts}
               isRunning={isRunning}
-              sendShortcut={sendShortcut}
               followUpBehavior={followUpBehavior}
               canSteer={canSteer}
               isDraftThread={isDraftThread}
-              hasMultilinePrompt={hasMultilinePrompt}
             />
           )}
         </TooltipPopup>

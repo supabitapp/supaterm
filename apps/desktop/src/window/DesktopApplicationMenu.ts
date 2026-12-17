@@ -429,6 +429,10 @@ export const make = Effect.gen(function* () {
         label: m(msg({ context: "menu bar title" })`Help`),
         submenu: [
           {
+            label: m(msg("Keyboard shortcuts")),
+            click: () => runMenuEffect("open-keybindings", dispatchMenuAction("open-keybindings")),
+          },
+          {
             label: m(msg("Check for Updates...")),
             click: checkForUpdatesClick,
           },

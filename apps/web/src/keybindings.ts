@@ -388,7 +388,16 @@ export function shortcutLabelForCommand(
       ? ({ platform: options } satisfies ResolvedShortcutLabelOptions)
       : options;
   const platform = resolvePlatform(resolvedOptions);
-  const shortcut = findEffectiveShortcutForCommand(keybindings, command, resolvedOptions);
+  const shortcuts = effectiveShortcutsForCommand(keybindings, command, resolvedOptions);
+  const mac = isMacPlatform(platform);
+  const browserClose = { metaKey: mac, ctrlKey: !mac, shiftKey: false, altKey: false };
+  const shortcut =
+    (resolvedOptions?.context?.isDesktop ?? isElectron)
+      ? shortcuts[0]
+      : shortcuts.find(
+          (key) =>
+            key.key !== "w" || !matchesKeybindingShortcutModifiers(browserClose, key, platform),
+        );
   return shortcut ? formatShortcutLabel(shortcut, platform) : null;
 }
 

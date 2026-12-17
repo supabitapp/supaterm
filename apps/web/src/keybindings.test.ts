@@ -272,6 +272,30 @@ describe("split/new/close terminal shortcuts", () => {
 });
 
 describe("thread navigation helpers", () => {
+  it("omits the browser close key on web and preserves a rebound shortcut", () => {
+    const options = { platform: "MacIntel", context: { isDesktop: false, isWeb: true } };
+    assert.isNull(
+      shortcutLabelForCommand(DEFAULT_RESOLVED_KEYBINDINGS, "rightPanel.close", options),
+    );
+    assert.equal(
+      shortcutLabelForCommand(DEFAULT_RESOLVED_KEYBINDINGS, "pane.close", {
+        platform: "MacIntel",
+        context: { isDesktop: true, paneClosable: true },
+      }),
+      "⌘W",
+    );
+    assert.isNull(
+      shortcutLabelForCommand(DEFAULT_RESOLVED_KEYBINDINGS, "terminal.close", {
+        platform: "Win32",
+        context: { isDesktop: false, terminalFocus: true },
+      }),
+    );
+    const remapped = compileResolvedKeybindingsConfig([
+      { command: "rightPanel.close", key: "alt+w" },
+      { command: "rightPanel.close", key: "mod+w" },
+    ]);
+    assert.equal(shortcutLabelForCommand(remapped, "rightPanel.close", options), "⌥W");
+  });
   it("keeps default thread jumps off the web so the browser can switch tabs", () => {
     const input = event({ key: "1", metaKey: true });
     assert.isNull(

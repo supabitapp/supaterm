@@ -3708,27 +3708,22 @@ export default function ChatView(props: ChatViewProps) {
       onCancelEdit={queuedRunEdit.outbox.cancelEdit}
     />
   );
-  const steerShortcuts = effectiveShortcutsForCommand(keybindings, "thread.steerQueuedMessage", {
-    context: { terminalFocus: false },
-  });
+  const queueRequiresModifier = useComposerDraftStore((store) =>
+    composerRequiresModifier(
+      settings.sendShortcut,
+      store.getComposerDraft(composerDraftTarget)?.prompt ?? "",
+    ),
+  );
   const steerShortcut =
-    (steerShortcuts[0]?.key === "enter" &&
-    steerShortcuts[0].modKey &&
-    steerShortcuts[0].shiftKey &&
-    !steerShortcuts[0].altKey &&
-    !steerShortcuts[0].ctrlKey &&
-    !steerShortcuts[0].metaKey
-      ? steerShortcuts.find(
-          (shortcut) =>
-            shortcut.key === "enter" &&
-            shortcut.ctrlKey &&
-            !shortcut.metaKey &&
-            !shortcut.shiftKey &&
-            !shortcut.altKey,
-        )
-      : undefined) ??
-    steerShortcuts[0] ??
-    null;
+    effectiveShortcutsForCommand(keybindings, "thread.steerQueuedMessage", {
+      context: {
+        composerFocus: true,
+        editableFocus: true,
+        composerEmpty: false,
+        composerRequiresModifier: queueRequiresModifier,
+        turnRunning: phase === "running" || (deferredSteering && phase === "connecting"),
+      },
+    })[0] ?? null;
   const [queueExits, setQueueExits] = useState(0);
   const trackQueueExit = (exit: Promise<boolean>) => {
     setQueueExits((count) => count + 1);

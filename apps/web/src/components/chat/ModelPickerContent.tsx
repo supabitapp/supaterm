@@ -65,6 +65,7 @@ import { cn } from "~/lib/utils";
 import { getVirtualizedScrollFadeClassName } from "../ui/scroll-area";
 import { TooltipProvider } from "../ui/tooltip";
 import { Button, InlineButton } from "../ui/button";
+import { Kbd } from "../ui/kbd";
 import { Badge } from "../ui/badge";
 import {
   isProviderInstancePickerReady,
@@ -1057,6 +1058,15 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
                 onTouchStart={(e) => e.stopPropagation()}
               />
 
+              {onToggleModel && !searchQuery && (
+                <span className="hidden max-w-[54%] shrink-0 items-center gap-1 text-xs text-muted-foreground pointer-fine:inline-flex">
+                  <Kbd>Shift</Kbd>
+                  <Kbd>Enter</Kbd>
+                  <span className="truncate">
+                    <T>Multi-select</T>
+                  </span>
+                </span>
+              )}
               {searchQuery && (
                 <Button
                   variant="ghost-muted"

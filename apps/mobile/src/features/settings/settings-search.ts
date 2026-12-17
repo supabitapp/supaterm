@@ -70,6 +70,7 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`hide tabs`,
   ],
   SettingsKeyboard: [
+    msg("Keyboard shortcuts"),
     msg({ context: "settings search keyword" })`return key`,
     msg({ context: "settings search keyword" })`send message`,
     msg({ context: "settings search keyword" })`new line`,

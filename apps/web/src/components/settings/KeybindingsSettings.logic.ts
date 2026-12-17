@@ -417,12 +417,26 @@ function matchesSearchQuery(text: string, query: string): boolean {
   return foldSearchText(text).includes(foldSearchText(query.trim()));
 }
 
+export function commandSearchTerms(command: KeybindingCommand) {
+  switch (command) {
+    case "chat.newLocal":
+      return [msg("Chat: New Local")];
+    case "commandPalette.toggle":
+      return [msg("Command Palette: Toggle")];
+    default:
+      return [];
+  }
+}
+
 export function commandMatchesQuery(
   command: KeybindingCommand,
   query: string,
   resolve: MessageResolver = mSource,
 ): boolean {
-  return matchesSearchQuery(`${command} ${commandLabel(command, resolve)}`, query);
+  return (
+    matchesSearchQuery(`${command} ${commandLabel(command, resolve)}`, query) ||
+    commandSearchTerms(command).some((term) => matchesSearchQuery(resolve(term), query))
+  );
 }
 
 const shortcutSearchAliases = new Map([
@@ -474,8 +488,8 @@ export function filterKeybindingRows(
   if (/^\+|\+\s*\+|[⌘⌃⌥⇧]\s*\+$/.test(textQuery)) shortcutTokens.push("+");
   return rows.filter((row) => {
     return (
-      matches(row.command) ||
-      matches(commandLabel(row.command, resolve)) ||
+      commandMatchesQuery(row.command, query, resolve) ||
+      row.previewLabels.some(matches) ||
       matches(row.key) ||
       (row.binding !== null &&
         (matches(formatShortcutLabel(row.binding.shortcut, platform)) ||
@@ -578,7 +592,7 @@ const COMMAND_LABELS: Partial<Record<KeybindingCommand, string>> = {
   "preview.zoomIn": msg("Preview: Zoom In"),
   "preview.zoomOut": msg("Preview: Zoom Out"),
   "preview.resetZoom": msg("Preview: Reset Zoom"),
-  "commandPalette.toggle": msg("Command Palette: Toggle"),
+  "commandPalette.toggle": msg("Search"),
   "filePicker.toggle": msg("File Picker: Toggle"),
   "projectSearch.toggle": msg("Project Search: Toggle"),
   "projectPicker.toggle": msg("Project Picker: Toggle"),
@@ -601,7 +615,7 @@ const COMMAND_LABELS: Partial<Record<KeybindingCommand, string>> = {
   "composer.previousWorktree": msg("Composer: Previous Worktree"),
   "composer.branch": msg("Composer: Branch"),
   "chat.new": msg("Chat: New"),
-  "chat.newLocal": msg("Chat: New Local"),
+  "chat.newLocal": msg("New thread"),
   "chat.newWithoutProject": msg("Chat: New Without Project"),
   "chat.find": msg("Chat: Find"),
   "chat.citeSelection": msg("Chat: Cite Selection"),

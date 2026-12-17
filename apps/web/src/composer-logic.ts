@@ -169,6 +169,7 @@ export function composerSendShortcutLabels(input: {
     platform,
     context: {
       composerFocus: true,
+      editableFocus: true,
       draftThreadRoute: isDraftThread,
       turnRunning: isRunning,
       composerRequiresModifier: composerRequiresModifier(
@@ -185,6 +186,10 @@ export function composerSendShortcutLabels(input: {
     isDraftThread ? "composer.sendBackground" : "composer.sendAndNewThread",
     options,
   );
+  if (!isDraftThread && !isRunning && labels.next === undefined) {
+    const next = shortcutLabelForCommand(keybindings, "composer.sendAndNextThread", options);
+    if (next) labels.next = next;
+  }
   if (alternate && labels.alternate === undefined) labels.alternate = alternate;
   if (background && labels.background === undefined) labels.background = background;
   return labels;

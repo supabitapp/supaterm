@@ -214,6 +214,7 @@ import {
 } from "../../lib/attachmentUploadQueue";
 import { attachmentUploadBlockReason } from "../../lib/attachmentUploadState";
 import type { AssistantCitationSourceAnchor } from "~/lib/assistantTextSelection";
+import { Kbd } from "../ui/kbd";
 import { shortcutLabelForCommand, type ShortcutMatchContext } from "../../keybindings";
 import {
   type TerminalContextDraft,
@@ -3010,6 +3011,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   };
 
   const {
+    stashDraft,
     stashQueue,
     isStashMenuOpen,
     closeStashMenu,
@@ -4468,6 +4470,15 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         onRemoveFile={removeComposerFileFromDraft}
       />
     ) : null;
+  const stashShortcut = shortcutLabelForCommand(keybindings, "composer.stash", {
+    context: {
+      terminalOpen,
+      composerFocus: true,
+      editableFocus: true,
+      turnRunning,
+      draftThreadRoute: _isLocalDraftThread,
+    },
+  });
   const composerAttachButton = showComposerAttachAction ? (
     <ComposerAttachButton
       onOpenPicker={() => composerAttachInputRef.current?.click()}
@@ -4835,13 +4846,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                   <ComposerStashMenu
                     composerFormRef={composerFormRef}
                     entries={stashQueue}
-                    stashShortcutLabel={shortcutLabelForCommand(keybindings, "composer.stash", {
-                      context: {
-                        terminalFocus: false,
-                        terminalOpen,
-                        modelPickerOpen: false,
-                      },
-                    })}
+                    stashShortcutLabel={stashShortcut}
                     sendAllBlockedReason={stashSendAllBlockedReason}
                     onRestore={restoreStashEntryStable}
                     onDelete={deleteStashEntryStable}
@@ -5079,6 +5084,26 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     />
                   ) : (
                     <>
+                      {!isComposerFooterCompact &&
+                      !isSoftwareKeyboardOpen &&
+                      !isComposerResting &&
+                      !turnRunning &&
+                      !isEditingQueuedMessage &&
+                      !composerMenuOpen &&
+                      stashQueue.length === 0 &&
+                      hasMessageToSend &&
+                      stashShortcut &&
+                      stashDraft ? (
+                        <button
+                          type="button"
+                          className="hidden h-7 items-center gap-1.5 rounded-md px-1.5 text-xs text-muted-foreground hover:bg-foreground/5 hover:text-foreground pointer-fine:inline-flex"
+                          onPointerDown={(event) => event.preventDefault()}
+                          onClick={() => void stashDraft()}
+                        >
+                          {gt({ context: "noun, saved prompts set aside for later" })`Stash`}
+                          <Kbd variant="raised">{stashShortcut}</Kbd>
+                        </button>
+                      ) : null}
                       {composerAttachButton}
                       {showComposerAttachAction &&
                       (speechInput.available || speechInput.unavailable) ? (

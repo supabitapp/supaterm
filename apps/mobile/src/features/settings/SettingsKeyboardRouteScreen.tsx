@@ -1,6 +1,9 @@
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { useAtomValue } from "@effect/atom-react";
 import { AsyncResult } from "effect/reactivity";
+import { Fragment } from "react";
+import { ListRowLayout } from "../../components/ui/ListRowLayout";
+import { ListRowSeparator } from "../../components/ui/ListSection";
 import { Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -39,6 +42,21 @@ export function SettingsKeyboardRouteScreen() {
   const gt = useGT();
   const m = useMessages();
   const insets = useSafeAreaInsets();
+  const shortcuts = [
+    ...(Platform.OS === "ios"
+      ? [
+          { label: gt`New thread`, keys: "⌘N" },
+          { label: Platform.isPad ? gt`Command palette` : gt`Search`, keys: "⌘K" },
+          ...(Platform.isPad ? [{ label: gt`Go to thread`, keys: "⌘1–9" }] : []),
+          { label: gt`Go to file`, keys: "⇧⌘F" },
+          { label: gt`Open terminal`, keys: "⇧⌘T" },
+          { label: gt`Review changes`, keys: "⇧⌘R" },
+        ]
+      : []),
+    { label: gt`Fork thread`, keys: Platform.OS === "ios" ? "⌥⌘F" : "Ctrl+Alt+F" },
+    { label: gt`Copy PR link or thread`, keys: Platform.OS === "ios" ? "⇧⌘C" : "Ctrl+Shift+C" },
+    { label: gt`Next machine`, keys: Platform.OS === "ios" ? "⇧⌘H" : "Ctrl+Shift+H" },
+  ];
   const preferencesResult = useAtomValue(mobilePreferencesAtom);
   const savePreferences = useAtomCommand(saveMobilePreferences);
   const preferencesReady = AsyncResult.isSuccess(preferencesResult) && !preferencesResult.waiting;
@@ -73,6 +91,14 @@ export function SettingsKeyboardRouteScreen() {
         <Text className="px-4 text-sm text-foreground-muted">
           <T>Applies to the composer when a hardware keyboard is connected.</T>
         </Text>
+        <SettingsSection title={gt`Keyboard shortcuts`}>
+          {shortcuts.map(({ label, keys }, index) => (
+            <Fragment key={keys}>
+              {index > 0 ? <ListRowSeparator /> : null}
+              <ListRowLayout label={label} detail={keys} />
+            </Fragment>
+          ))}
+        </SettingsSection>
       </ScrollView>
     </SettingsScreen>
   );

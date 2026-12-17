@@ -9,6 +9,10 @@ import {
   XIcon,
 } from "@supaterm/icons";
 
+import { PANE_FOCUS_KEYBINDING_COMMANDS } from "@supaterm/contracts";
+import { orderedPanes } from "../../chatPanes/layout";
+import { useShortcutHints } from "../../hooks/useShortcutHints";
+import { Kbd } from "../ui/kbd";
 import { openThreadPickerBeside } from "../../chatPanes/actions";
 import { usePaneScope } from "../../chatPanes/paneScope";
 import { useChatPaneStore } from "../../chatPanes/store";
@@ -49,6 +53,21 @@ export function ChatPaneCloseButton({
   );
 }
 
+function PaneFocusHint({ paneId }: { paneId: string }) {
+  const showHints = useShortcutHints(true);
+  const command = useChatPaneStore(({ layout }) => {
+    if (!showHints || !layout) return null;
+    const index = orderedPanes(layout).findIndex((pane) => pane.id === paneId);
+    return PANE_FOCUS_KEYBINDING_COMMANDS[index] ?? null;
+  });
+  const shortcut = useShortcutLabel(command);
+  return shortcut ? (
+    <Kbd aria-hidden className="absolute end-full me-1">
+      {shortcut}
+    </Kbd>
+  ) : null;
+}
+
 /** A split pane's header actions: the panel toggles fold into a menu so close stays one click. */
 export function ChatPaneActions({
   paneId,
@@ -80,9 +99,10 @@ export function ChatPaneActions({
   const attention = showThreadPanelControl && threadPanelHasAttention;
   return (
     <div
-      className="flex h-full shrink-0 items-center gap-0.5 [-webkit-app-region:no-drag]"
+      className="relative flex h-full shrink-0 items-center gap-0.5 [-webkit-app-region:no-drag]"
       data-panel-layout-controls
     >
+      <PaneFocusHint paneId={paneId} />
       <Menu>
         <Tooltip>
           <TooltipTrigger

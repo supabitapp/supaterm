@@ -69,6 +69,16 @@ describe("KeybindingsSettings.logic", () => {
     ).toEqual(["chat.new"]);
   });
 
+  it("finds commands by the names on their buttons", () => {
+    const rows = buildKeybindingRows(DEFAULT_RESOLVED_KEYBINDINGS);
+    expect(filterKeybindingRows(rows, "New thread").map((row) => row.command)).toContain(
+      "chat.newLocal",
+    );
+    expect(filterKeybindingRows(rows, "Search").map((row) => row.command)).toContain(
+      "commandPalette.toggle",
+    );
+  });
+
   it("finds an accented label from an unaccented or decomposed query", () => {
     const rows = buildKeybindingRows(
       compileResolvedKeybindingsConfig([{ command: "chat.new", key: "mod+shift+o" }]),
@@ -290,7 +300,7 @@ describe("KeybindingsSettings.logic", () => {
   });
 
   it("formats static and project script command labels", () => {
-    expect(commandLabel("commandPalette.toggle")).toBe("Command Palette: Toggle");
+    expect(commandLabel("commandPalette.toggle")).toBe("Search");
     expect(commandLabel("themeEditor.toggle")).toBe("Theme Editor: Toggle");
     expect(commandLabel("view.reopenClosed")).toBe("Reopen Closed Tab or Pane");
     expect(commandLabel("preview.focusUrl")).toBe("Preview: Focus URL");
@@ -405,7 +415,7 @@ describe("KeybindingsSettings.logic", () => {
     const rows = buildKeybindingRows(config);
     const chatNew = rows.find((row) => row.command === "chat.new");
 
-    expect(chatNew?.conflicts).toEqual(["Chat: New Local"]);
+    expect(chatNew?.conflicts).toEqual(["New thread"]);
     const disabledRows = buildKeybindingRows([
       config[0],
       { ...config[1], whenAst: { type: "identifier", name: "false" } },
@@ -419,6 +429,6 @@ describe("KeybindingsSettings.logic", () => {
         key: "mod+n",
         when: "",
       }),
-    ).toEqual(["Chat: New Local"]);
+    ).toEqual(["New thread"]);
   });
 });

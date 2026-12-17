@@ -303,7 +303,12 @@ import { Checkbox } from "./ui/checkbox";
 import { ProjectFilePicker } from "./files/ProjectFilePicker";
 import { openLinkPullRequestDialog } from "./pullRequest/LinkPullRequestDialog";
 import { ProjectContentSearchDialog } from "./search/ProjectContentSearchDialog";
-import { resolveShortcutCommand, threadJumpIndexFromCommand } from "../keybindings";
+import { CommandShortcut } from "./ui/command";
+import {
+  resolveShortcutCommand,
+  shortcutLabelForCommand,
+  threadJumpIndexFromCommand,
+} from "../keybindings";
 import { CommandDialog, CommandDialogPopup, CommandFooterAction } from "./ui/command";
 import { Button } from "./ui/button";
 import { stackedThreadToast, toastManager } from "./ui/toast";
@@ -997,8 +1002,8 @@ function OpenCommandPaletteDialog(props: {
     : activeDraftThread
       ? scopeThreadRef(activeDraftThread.environmentId, activeDraftThread.threadId)
       : null;
-  const activeThreadPreviewOpen = useRightPanelStore(
-    (state) => selectActiveRightPanel(state.byThreadKey, previewPanelThreadRef) === "preview",
+  const activePanel = useRightPanelStore((state) =>
+    selectActiveRightPanel(state.byThreadKey, previewPanelThreadRef),
   );
   const drawerCanCycle = useTerminalUiStateStore((state) => {
     const drawer = selectThreadTerminalUiState(state.terminalUiStateByThreadKey, activeThreadRef);
@@ -1776,6 +1781,7 @@ function OpenCommandPaletteDialog(props: {
         searchTerms: ["pane", "close", "split"],
         icon: <XIcon className={ITEM_ICON_CLASS} />,
         shortcutCommand: "pane.close",
+        shortcutContext: { paneClosable: !activePanel },
         run: async () => {
           const layout = panes().layout;
           if (layout) panes().close(layout.focusedPaneId);
@@ -1817,7 +1823,7 @@ function OpenCommandPaletteDialog(props: {
     );
   }
 
-  if (activeThreadPreviewOpen && previewBridge) {
+  if (activePanel === "preview" && previewBridge) {
     actionItems.push({
       kind: "action",
       value: "find-in-browser-page",
@@ -1825,6 +1831,7 @@ function OpenCommandPaletteDialog(props: {
       searchTerms: ["find", "search", "browser", "preview", "page"],
       icon: <TextSearchIcon className={ITEM_ICON_CLASS} />,
       shortcutCommand: "preview.find",
+      shortcutContext: { previewFocus: true, previewOpen: true },
       run: async () => {
         dispatchPreviewAction("find");
       },
@@ -1844,6 +1851,7 @@ function OpenCommandPaletteDialog(props: {
         searchTerms: ["cycle", "terminal", direction],
         icon: <TerminalIcon className={ITEM_ICON_CLASS} />,
         shortcutCommand: `terminal.${direction}`,
+        shortcutContext: { terminalFocus: true, terminalOpen: true },
         run: async () => {
           props.onReturnFocus(() => cycleThreadTerminal(activeThreadRef, owner, direction));
         },
@@ -3752,6 +3760,10 @@ function OpenCommandPaletteDialog(props: {
           ? gt`Select`
           : undefined;
 
+  const searchShortcut =
+    paletteMode === "root" && !pickingOpenBeside
+      ? shortcutLabelForCommand(keybindings, "commandPalette.toggle")
+      : null;
   const footerTrailing = canOpenProjectFromFileManager ? (
     <CommandFooterAction
       disabled={isPickingProjectFolder || workspaceFolderPending}
@@ -3766,6 +3778,11 @@ function OpenCommandPaletteDialog(props: {
     // still arrive below it.
     <span className="text-muted-foreground text-xs">
       <T>Searching messages…</T>
+    </span>
+  ) : searchShortcut ? (
+    <span className="hidden items-center gap-1 sm:flex">
+      <CommandShortcut>{searchShortcut}</CommandShortcut>
+      <T>Open search</T>
     </span>
   ) : null;
 

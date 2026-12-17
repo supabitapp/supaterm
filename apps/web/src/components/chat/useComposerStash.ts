@@ -1043,6 +1043,12 @@ export function useComposerStash(input: {
   const toggleStashMenuStable = useStableCallback(toggleStashMenu);
 
   const view = useOwnerWindow();
+  const canStash =
+    !isRevertingCheckpoint &&
+    !projectSelectionRequired &&
+    pendingUserInputs.length === 0 &&
+    activePendingProgress === null &&
+    (!editingQueuedMessage || editingQueuedMessage.canMoveToStash);
   const handleStashShortcut = useStableCallback(({ event, repeat }: CommandInvocation) => {
     // Always claim the shortcut so the browser save dialog never opens,
     // even when the composer is in a state that can't stash.
@@ -1060,9 +1066,7 @@ export function useComposerStash(input: {
       toggleOpen();
       return;
     }
-    if (projectSelectionRequired || activePendingProgress !== null) return;
-    if (editingQueuedMessage && !editingQueuedMessage.canMoveToStash) return;
-    void stashCurrentPromptStable();
+    if (canStash) void stashCurrentPromptStable();
   });
   const readShortcutContext = useStableCallback(() => ({
     terminalFocus: getTerminalFocusOwner(view.document.activeElement) !== null,
@@ -1096,6 +1100,7 @@ export function useComposerStash(input: {
   ]);
 
   return {
+    stashDraft: canStash ? stashCurrentPromptStable : null,
     stashQueue,
     isStashMenuOpen: openMenuAnchor !== null,
     closeStashMenu,

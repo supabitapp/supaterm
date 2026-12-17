@@ -44,22 +44,19 @@ import type { DraftId } from "../draftId";
 import { normalizeSearchText } from "../lib/utils";
 import { THREAD_STATUS_TEXT } from "@supaterm/client-runtime/state/thread-activity-announcement";
 import { observeIntersection } from "../lib/observeIntersection";
-import { deadlineAfter, deadlineStore, type ClockStore } from "@supaterm/client-runtime/clock";
+import { deadlineStore } from "@supaterm/client-runtime/clock";
 import { useDeadlinePassed } from "../hooks/useDeadline";
 import { isElectron } from "../env";
 import { shouldShowThreadJumpHintsForModifiers } from "../keybindings";
-import { isTerminalFocused, subscribeToTerminalFocusChanges } from "../lib/terminalFocus";
+import { isTerminalFocused } from "../lib/terminalFocus";
 import { isPreviewFocused } from "../lib/previewFocus";
-import { isModelPickerOpen, subscribeToModelPickerVisibility } from "../modelPickerVisibility";
+import { isModelPickerOpen } from "../modelPickerVisibility";
 import { shortcutModifierStore } from "../shortcutModifierState";
 import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../terminalUiStateStore";
 import { isRightPanelOpen, selectActiveRightPanel, useRightPanelStore } from "../rightPanelStore";
 import { msg, type M, mSource } from "gt-react";
 import { type MessageResolver } from "../i18n/messages";
-import {
-  isRecentThreadSwitcherOpen,
-  subscribeToRecentThreadSwitcherOpen,
-} from "./recentThreads/recentThreadVisitsStore";
+import { shortcutHintsAvailable, subscribeToHintInputs } from "../hooks/useShortcutHints";
 
 export {
   formatWorkingDurationLabel,
@@ -82,8 +79,6 @@ export function shouldNavigateAfterThreadPark(input: {
       : effectiveSnoozed(input.thread, { now: input.now }))
   );
 }
-
-const THREAD_JUMP_HINT_SHOW_DELAY_MS = 200;
 
 export function resolveSidebarRowAccessibility(input: {
   readonly title: string;
@@ -1037,66 +1032,14 @@ export function threadShortcutContext(routeThreadRef: ScopedThreadRef | null) {
   };
 }
 
-/** Whether the current modifier combination, including none, has been held unchanged for `delayMs`. */
-function createModifierHoldStore(delayMs: number): ClockStore<boolean> {
-  const listeners = new Set<() => void>();
-  let held = false;
-  let stopDeadline = () => {};
-  let stopModifiers: (() => void) | null = null;
-
-  const setHeld = (next: boolean) => {
-    if (held === next) return;
-    held = next;
-    for (const listener of listeners) listener();
-  };
-  const onModifiersChange = () => {
-    stopDeadline();
-    const deadline = deadlineStore(deadlineAfter(delayMs));
-    stopDeadline = deadline.subscribe(() => setHeld(true));
-    // A deadline another subscriber already passed never notifies a late joiner.
-    setHeld(deadline.getSnapshot());
-  };
-
-  return {
-    subscribe: (listener) => {
-      listeners.add(listener);
-      if (stopModifiers === null) {
-        stopModifiers = shortcutModifierStore.subscribe(onModifiersChange);
-        onModifiersChange();
-      }
-      return () => {
-        listeners.delete(listener);
-        if (listeners.size > 0) return;
-        stopModifiers?.();
-        stopModifiers = null;
-        stopDeadline();
-        stopDeadline = () => {};
-        held = false;
-      };
-    },
-    getSnapshot: () => held,
-  };
-}
-
-const threadJumpModifierHold = createModifierHoldStore(THREAD_JUMP_HINT_SHOW_DELAY_MS);
-
-function subscribeToThreadJumpHintInputs(listener: () => void): () => void {
-  const unsubscribeHold = threadJumpModifierHold.subscribe(listener);
-  // The snapshot reads the modifiers; the hold stays silent when it is true across a change.
-  const unsubscribeModifiers = shortcutModifierStore.subscribe(listener);
-  const unsubscribeFocus = subscribeToTerminalFocusChanges(listener);
+function subscribeToThreadJumpHintInputs(listener: () => void) {
+  const unsubscribeHints = subscribeToHintInputs(listener);
   const unsubscribeTerminals = useTerminalUiStateStore.subscribe(listener);
   const unsubscribeRightPanels = useRightPanelStore.subscribe(listener);
-  const unsubscribeModelPicker = subscribeToModelPickerVisibility(listener);
-  const unsubscribeSwitcher = subscribeToRecentThreadSwitcherOpen(listener);
   return () => {
-    unsubscribeHold();
-    unsubscribeModifiers();
-    unsubscribeFocus();
+    unsubscribeHints();
     unsubscribeTerminals();
     unsubscribeRightPanels();
-    unsubscribeModelPicker();
-    unsubscribeSwitcher();
   };
 }
 
@@ -1113,8 +1056,7 @@ export function useThreadJumpHintsVisible(
   return React.useSyncExternalStore(
     subscribeToThreadJumpHintInputs,
     () =>
-      threadJumpModifierHold.getSnapshot() &&
-      !isRecentThreadSwitcherOpen() &&
+      shortcutHintsAvailable() &&
       shouldShowThreadJumpHintsForModifiers(shortcutModifierStore.getSnapshot(), keybindings, {
         platform: navigator.platform,
         context: threadShortcutContext(routeThreadRef),

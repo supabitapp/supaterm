@@ -2,6 +2,8 @@ import { FolderPlusIcon, SquarePenIcon } from "@supaterm/icons";
 import { useGT } from "gt-react";
 import { type ComponentProps, type MouseEvent, type ReactNode } from "react";
 
+import { Kbd } from "../ui/kbd";
+import { useShortcutHints } from "../../hooks/useShortcutHints";
 import { useShortcutLabel } from "../../hooks/useShortcutLabel";
 import { TooltipShortcutLabel } from "../ui/tooltip";
 import { cn } from "~/lib/utils";
@@ -25,6 +27,7 @@ export function SidebarThreadHeader({
   newThreadActive,
 }: SidebarThreadHeaderProps) {
   const gt = useGT();
+  const showHints = useShortcutHints();
   const newThreadShortcut = useShortcutLabel("chat.newLocal");
   const newThreadLabel = gt`New thread`;
   return (
@@ -43,6 +46,7 @@ export function SidebarThreadHeader({
           <FolderPlusIcon />
         </SidebarHeaderIconButton>
         <SidebarHeaderIconButton
+          className="overflow-visible"
           label={newThreadLabel}
           tooltip={
             <TooltipShortcutLabel shortcut={newThreadShortcut}>
@@ -53,6 +57,11 @@ export function SidebarThreadHeader({
           onClick={onNewThread}
         >
           <SquarePenIcon />
+          {showHints && newThreadShortcut ? (
+            <Kbd aria-hidden className="absolute bottom-full end-0">
+              {newThreadShortcut}
+            </Kbd>
+          ) : null}
         </SidebarHeaderIconButton>
       </div>
     </div>
