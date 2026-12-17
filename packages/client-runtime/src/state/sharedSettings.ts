@@ -5,7 +5,7 @@ import type {
   ServerSettings,
 } from "@supaterm/contracts";
 import { msg } from "gt-i18n";
-import type { ProjectGroup } from "./projectGrouping.ts";
+
 export const SUPATERM_TOOLS_TITLE = msg("Supaterm tools");
 export const alwaysAllowedCount = (count: number) => msg`${{ count }} always allowed`;
 
@@ -15,7 +15,16 @@ export function projectToolApprovals(
     readonly projectId: ProjectId | null;
     readonly settings: ServerSettings;
   }[],
-  groups: readonly ProjectGroup[],
+  groups: readonly {
+    readonly label: string;
+    readonly members: readonly {
+      readonly project: {
+        readonly environmentId: EnvironmentId;
+        readonly id: ProjectId;
+        readonly workspaceRoot: string;
+      };
+    }[];
+  }[],
 ) {
   return targets.flatMap(({ environment, projectId, settings }) =>
     settings.codexMcpToolApprovals

@@ -18350,6 +18350,7 @@
   "91a1e640b9760cde": "recolher arquivos do diff",
   "5343a6d5a58c9fee": "Abre primeiro os subagentes ativos e os pull requests vinculados. Caso contrário, abre Alterações para edições em pelo menos 3 arquivos ou 50 linhas.",
   "5d5e445250f72be9": "painéis proativos",
+  "87fb3f6be3f8e816": ["Revogar a aprovação de ", ["tool"]],
   "e4ca6af30278cfd4": "Novos projetos",
   "53f0e24b4a6c4425": "diretório base para adicionar projetos",
   "bb45f1f3e73b1a88": "Misto",
@@ -19464,6 +19465,7 @@
   "668fb6a958fc31ba": "Remover palavras de preenchimento",
   "d1ea42d0cb13accf": "Dicionário",
   "855880dd1df18bb9": "Seu dicionário",
+  "6bfbb7478e35f0f6": "dicionário",
   "745975a3581da25c": "Limpar transcrições",
   "0e41d5b23fff4d46": "Instruções",
   "4ce02140c8e4c830": "Instruções de limpeza",
@@ -19493,6 +19495,23 @@
   "0b5ab0399461fdbd": "Usar existente",
   "790951b4fc82052f": "Testar modelo",
   "c613b9c5d54f3c91": "Atualizar microfones",
+  "08af79b31299d04c": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    {
+      "t": "span",
+      "i": 2,
+      "c": [
+        " via ",
+        {
+          "i": 3,
+          "v": "v"
+        }
+      ]
+    }
+  ],
   "1119a2b45988a069": "Neste Mac",
   "23196cabaa71f1da": "Em um ambiente",
   "0380a55af2abd035": [

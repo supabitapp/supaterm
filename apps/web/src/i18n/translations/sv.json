@@ -18246,6 +18246,7 @@
   "91a1e640b9760cde": "fäll ihop diff-filer",
   "5343a6d5a58c9fee": "Öppna aktiva subagenter och länkade pull requests först. Annars öppnas Ändringar för redigeringar av minst 3 filer eller 50 rader.",
   "5d5e445250f72be9": "proaktiva paneler",
+  "87fb3f6be3f8e816": ["Återkalla godkännandet för ", ["tool"]],
   "e4ca6af30278cfd4": "Nya projekt",
   "53f0e24b4a6c4425": "basmapp för att lägga till projekt",
   "bb45f1f3e73b1a88": "Blandat",
@@ -19365,6 +19366,7 @@
   "668fb6a958fc31ba": "Ta bort utfyllnadsord",
   "d1ea42d0cb13accf": "Ordlista",
   "855880dd1df18bb9": "Din ordlista",
+  "6bfbb7478e35f0f6": "ordlistan",
   "745975a3581da25c": "Rensa transkriptioner",
   "0e41d5b23fff4d46": "Instruktioner",
   "4ce02140c8e4c830": "Instruktioner för rensning",
@@ -19394,6 +19396,23 @@
   "0b5ab0399461fdbd": "Använd befintlig",
   "790951b4fc82052f": "Testa modell",
   "c613b9c5d54f3c91": "Uppdatera mikrofoner",
+  "08af79b31299d04c": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    {
+      "t": "span",
+      "i": 2,
+      "c": [
+        " via ",
+        {
+          "i": 3,
+          "v": "v"
+        }
+      ]
+    }
+  ],
   "1119a2b45988a069": "På den här Macen",
   "23196cabaa71f1da": "I en miljö",
   "0380a55af2abd035": [

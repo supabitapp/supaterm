@@ -1,3 +1,4 @@
+import { revokeToolApprovalWrites } from "@supaterm/client-runtime/state/shared-settings";
 import { AuthSettingsWriteScope } from "@supaterm/contracts";
 import { useEnvironmentsWithScope } from "../../state/session";
 import {
@@ -144,6 +145,34 @@ function useRunScopedPlan() {
       });
     });
   };
+}
+
+export function useRevokeToolApprovals() {
+  const { environments, connectedEnvironments } = useSettingsScope();
+  const writable = useEnvironmentsWithScope(connectedEnvironments, AuthSettingsWriteScope);
+  const run = useRunScopedPlan();
+  const revoke = (entries: Parameters<typeof revokeToolApprovalWrites>[0]) => {
+    const writes = revokeToolApprovalWrites(entries);
+    run(environments, (current) => ({
+      clientPatch: {},
+      hasClientWrite: false,
+      serverWrites: writes.flatMap(({ environmentId, patch }) => {
+        const environment = current.find((candidate) => candidate.environmentId === environmentId);
+        if (!environment?.serverConfig) return [];
+        return [
+          {
+            environmentId,
+            label: environment.label,
+            serverVersion: environment.serverConfig.environment?.serverVersion,
+            previous: environment.serverConfig.settings,
+            patch,
+          },
+        ];
+      }),
+      unavailableReason: null,
+    }));
+  };
+  return { writable, revoke };
 }
 
 export function useUpdateScopedSettings() {

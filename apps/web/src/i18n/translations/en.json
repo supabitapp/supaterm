@@ -18154,6 +18154,7 @@
   "91a1e640b9760cde": "collapse diff files",
   "5343a6d5a58c9fee": "Open active subagents and linked pull requests first. Otherwise, open Changes for edits to at least 3 files or 50 lines.",
   "5d5e445250f72be9": "proactive panels",
+  "87fb3f6be3f8e816": ["Revoke approval for ", ["tool"]],
   "e4ca6af30278cfd4": "New projects",
   "53f0e24b4a6c4425": "add project base directory",
   "bb45f1f3e73b1a88": "Mixed",
@@ -19248,6 +19249,7 @@
   "668fb6a958fc31ba": "Remove filler words",
   "d1ea42d0cb13accf": "Dictionary",
   "855880dd1df18bb9": "Your dictionary",
+  "6bfbb7478e35f0f6": "dictionary",
   "745975a3581da25c": "Clean up transcripts",
   "0e41d5b23fff4d46": "Instructions",
   "4ce02140c8e4c830": "Cleanup instructions",
@@ -19277,6 +19279,25 @@
   "0b5ab0399461fdbd": "Use existing",
   "790951b4fc82052f": "Test model",
   "c613b9c5d54f3c91": "Refresh microphones",
+  "08af79b31299d04c": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    {
+      "t": "span",
+      "i": 2,
+      "c": [
+        " ",
+        "via",
+        " ",
+        {
+          "i": 3,
+          "v": "v"
+        }
+      ]
+    }
+  ],
   "1119a2b45988a069": "On this Mac",
   "23196cabaa71f1da": "On an environment",
   "0380a55af2abd035": [

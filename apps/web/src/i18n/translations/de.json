@@ -18362,6 +18362,7 @@
   "91a1e640b9760cde": "Diff-Dateien einklappen",
   "5343a6d5a58c9fee": "Aktive Subagenten und verknüpfte Pull Requests zuerst öffnen. Andernfalls „Änderungen“ bei Bearbeitungen an mindestens 3 Dateien oder 50 Zeilen öffnen.",
   "5d5e445250f72be9": "Proaktive Panels",
+  "87fb3f6be3f8e816": ["Genehmigung für ", ["tool"], " widerrufen"],
   "e4ca6af30278cfd4": "Neue Projekte",
   "53f0e24b4a6c4425": "Basisverzeichnis für neue Projekte",
   "bb45f1f3e73b1a88": "Gemischt",
@@ -19499,6 +19500,7 @@
   "668fb6a958fc31ba": "Füllwörter entfernen",
   "d1ea42d0cb13accf": "Wörterbuch",
   "855880dd1df18bb9": "Dein Wörterbuch",
+  "6bfbb7478e35f0f6": "Wörterbuch",
   "745975a3581da25c": "Transkripte bereinigen",
   "0e41d5b23fff4d46": "Anweisungen",
   "4ce02140c8e4c830": "Bereinigungsanweisungen",
@@ -19529,6 +19531,23 @@
   "0b5ab0399461fdbd": "Vorhandenes verwenden",
   "790951b4fc82052f": "Modell testen",
   "c613b9c5d54f3c91": "Mikrofone aktualisieren",
+  "08af79b31299d04c": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    {
+      "t": "span",
+      "i": 2,
+      "c": [
+        " über ",
+        {
+          "i": 3,
+          "v": "v"
+        }
+      ]
+    }
+  ],
   "1119a2b45988a069": "Auf diesem Mac",
   "23196cabaa71f1da": "In einer Umgebung",
   "0380a55af2abd035": [

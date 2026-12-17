@@ -1,3 +1,4 @@
+import { composerAttachmentCancelGeneration } from "./preparingComposerImages";
 import { readCanQueueComposerMessage } from "../../state/composerQueue";
 import { useComposerTypingGuard } from "./useComposerTypingGuard";
 import { insertAttachmentReferencesForDraft } from "./composerAttachmentReferences";
@@ -2698,7 +2699,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         return null;
       }
       const queuedOwnerKey = attachmentTargetKey;
+      const cancelGeneration = composerAttachmentCancelGeneration(queuedOwnerKey);
       submitAfterDictation(() => {
+        if (composerAttachmentCancelGeneration(queuedOwnerKey) !== cancelGeneration) return;
         if (composerMountedRef.current && attachmentTargetKeyRef.current === queuedOwnerKey) {
           submitComposerRef.current(dispatchMode, submissionIntent, { afterDictation: true });
         }

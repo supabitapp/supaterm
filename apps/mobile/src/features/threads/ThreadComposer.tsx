@@ -60,6 +60,7 @@ import {
   sameComposerDraftContent,
   setComposerDraftText,
   composerContextImportsAtom,
+  waitForComposerContextImport,
   countComposerDraftAttachmentsAfterSelection,
   useComposerDraft,
   useComposerDraftResetGeneration,
@@ -121,7 +122,6 @@ import { supportsPeerLinks } from "@supaterm/client-runtime/link-request";
 import {
   ComposerDictationConfirmAction,
   ComposerDictationDiscardAction,
-  ComposerDictationDraftContent,
   ComposerDictationError,
   ComposerDictationLeadingAction,
   ComposerDictationButton,
@@ -203,7 +203,7 @@ export interface ThreadComposerProps {
   readonly onPickDraftMedia: (source: ComposerMediaSource) => Promise<void>;
   readonly onPickDraftFiles: () => Promise<void>;
   readonly onNativePasteImages: (uris: ReadonlyArray<string>) => Promise<boolean>;
-  readonly onNativePasteText: (paste: ComposerTextPaste) => Promise<void>;
+  readonly onNativePasteText: (paste: ComposerTextPaste) => Promise<boolean>;
   readonly onRemoveDraftImage: (imageId: string) => void;
   readonly onStopThread: () => void;
   readonly onResumeQueue: (() => Promise<void>) | null;
@@ -317,10 +317,6 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   const inputRef = props.editorRef ?? fallbackInputRef;
   const acceptedSuggestionRef = useRef<string | null>(null);
   const [isFocused, setIsFocused] = useState(false);
-  const pendingPastedTextAttachmentCountRef = useRef(0);
-  const pendingNativeImagePasteCountRef = useRef(0);
-  const [pendingNativeImageCount, setPendingNativeImageCount] = useState(0);
-  const [pendingPastedTextAttachmentCount, setPendingPastedTextAttachmentCount] = useState(0);
   const settingsRoutePresentedRef = useRef(false);
   const settingsSheetPresentation = useThreadSettingsSheetPresentation({
     editorRef: inputRef,
@@ -529,17 +525,11 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     messages,
   );
   const contextImports = useAtomValue(composerContextImportsAtom);
-  const sendBlockedReason =
-    (queuedEdit?.saving === true ? gt`Saving…` : null) ??
-    props.sendBlockedReason ??
-    (pendingPastedTextAttachmentCount > 0 ? gt`Attaching pasted text` : null) ??
-    attachmentBlockReason;
-  const canSubmitDraft =
-    (props.canOperateThread || props.connectionState !== "connected") &&
-    !contextImports[composerDraftKey] &&
-    sendBlockedReason === null &&
-    !modelUnavailable;
+  const composerLocked = props.interactionLocked === true || queuedEdit?.saving === true;
   const voiceInput = useVoiceInputController({
+    disabled: composerLocked,
+    readResetGeneration,
+    waitForDraft: (signal) => waitForComposerContextImport(composerDraftKey, signal),
     ownerKey: composerDraftKey,
     label: props.selectedThread.title || gt`Untitled thread`,
     readDraftMessage: () => getComposerDraftSnapshot(composerDraftKey).text,
@@ -569,8 +559,29 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         }
       : {}),
   });
-  const isSubmissionLocked =
-    props.interactionLocked === true || queuedEdit?.saving === true || voiceInput.blocksSubmission;
+  const readOnly = composerLocked || voiceInput.freezesEditor;
+  const isSubmissionLocked = composerLocked || voiceInput.blocksSubmission;
+  const nativePasteSubmit = useSubmitAfterNativeImages({
+    draftKey: composerDraftKey,
+    readResetGeneration,
+    blocked: isSubmissionLocked,
+    onPasteImages: props.onNativePasteImages,
+    onSubmit: (followUp) => {
+      if (canSend) void handleSend(followUp);
+    },
+  });
+  const { pendingImages: pendingNativeImageCount, pendingText: pendingPastedTextAttachmentCount } =
+    nativePasteSubmit;
+  const sendBlockedReason =
+    (queuedEdit?.saving === true ? gt`Saving…` : null) ??
+    props.sendBlockedReason ??
+    (pendingPastedTextAttachmentCount > 0 ? gt`Attaching pasted text` : null) ??
+    attachmentBlockReason;
+  const canSubmitDraft =
+    (props.canOperateThread || props.connectionState !== "connected") &&
+    !contextImports[composerDraftKey] &&
+    sendBlockedReason === null &&
+    !modelUnavailable;
   const voicePresentation = resolveVoiceComposerPresentation(
     voiceInput.state,
     voiceInput.elapsedSeconds,
@@ -578,12 +589,11 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   );
   const isVoiceInputPresented = voicePresentation.statusKind === "active";
   const isExpanded =
-    !voiceInput.isBusy && (isFocused || settingsSheetPresentation.keepsComposerExpanded);
+    isVoiceInputPresented || isFocused || settingsSheetPresentation.keepsComposerExpanded;
   const compactMetrics = useCompactComposerMetrics();
   const rowControlSize = compactMetrics.large && !isExpanded ? "large" : "regular";
   const compactSurfaceInset = compactMetrics.inset;
-  const showsCompactDictation = isVoiceInputPresented && !isExpanded;
-  const isToolbarVisible = isExpanded || isVoiceInputPresented;
+
   const {
     startRef: dictationStartRef,
     finishRef: dictationFinishRef,
@@ -672,8 +682,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   const handleSend = async (followUp?: ActiveTurnComposerAction) => {
     if (isSubmissionLocked || sendBlockedReason !== null) return;
     // Sending now would leave a still-converting pasted image out of the turn, so wait for it.
-    if (nativeImageSubmit.deferSend(followUp)) return;
-    if (pendingPastedTextAttachmentCountRef.current > 0) return;
+    if (nativePasteSubmit.deferSend(followUp)) return;
     if (usageLimitsOffered && isUsageLimitsCommand(draftMessage) && draftAttachments.length === 0) {
       if (openUsageLimits()) onChangeDraftMessage("");
       return;
@@ -718,8 +727,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     const stillSendable = () => {
       const draft = getComposerDraftSnapshot(composerDraftKey);
       return (
-        pendingPastedTextAttachmentCountRef.current === 0 &&
-        pendingNativeImagePasteCountRef.current === 0 &&
+        !nativePasteSubmit.isPending() &&
         draft.text === draftAtSend.text &&
         draft.attachments.length === draftAtSend.attachments.length &&
         draft.attachments.every(
@@ -742,14 +750,6 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
       },
     });
   };
-
-  const nativeImageSubmit = useSubmitAfterNativeImages({
-    draftKey: composerDraftKey,
-    readResetGeneration,
-    blocked: isSubmissionLocked || sendBlockedReason !== null,
-    onPasteImages: props.onNativePasteImages,
-    onSubmit: (followUp) => void handleSend(followUp),
-  });
 
   const lockedProviderInstanceId = props.canSwitchProvider
     ? undefined
@@ -795,7 +795,6 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   );
 
   const startDictation = () => {
-    inputRef.current?.blur();
     voiceInput.start();
   };
   const draftAction = (
@@ -930,7 +929,6 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         ) : null}
 
         <ComposerSurface
-          transparent={voiceInput.isBusy}
           style={
             isExpanded
               ? {
@@ -966,16 +964,14 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
               </Text>
             </View>
           ) : null}
-          <ComposerDictationDraftContent
-            className={isExpanded ? undefined : "flex-row items-center"}
-            compact={!isExpanded}
-            hidden={showsCompactDictation}
-          >
+          <View collapsable={false} className={isExpanded ? undefined : "flex-row items-center"}>
             {!isExpanded ? (
               <ComposerAttachmentButton
                 size={rowControlSize}
                 disabled={isSubmissionLocked}
-                supportsFiles={props.serverConfig !== null}
+                supportsFiles={
+                  props.serverConfig?.environment.capabilities.fileAttachments !== undefined
+                }
                 onPickMedia={props.onPickDraftMedia}
                 onPickFiles={props.onPickDraftFiles}
               />
@@ -1052,12 +1048,13 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                 multiline
                 value={draftMessage}
                 // The save uses a draft snapshot; further typing would be discarded on success.
-                readOnly={isSubmissionLocked}
+                readOnly={readOnly}
+                onContextPasteStart={nativePasteSubmit.beginContextPaste}
                 skills={composerMenu.skills}
                 selection={composerMenu.selection}
                 onChangeText={(text) => {
                   perfProbe?.key();
-                  if (isSubmissionLocked) return;
+                  if (readOnly) return;
                   if (offersSuggestedPrompt && text === " ") {
                     acceptedSuggestionRef.current = suggestedPrompt;
                     applySuggestedPrompt();
@@ -1077,19 +1074,12 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                   composerMenu.onSelectionChange(caret);
                 }}
                 onPasteImages={(uris) => {
-                  if (isSubmissionLocked) return;
-                  pendingNativeImagePasteCountRef.current += 1;
-                  setPendingNativeImageCount((count) => count + uris.length);
-                  void nativeImageSubmit.pasteImages(uris).finally(() => {
-                    pendingNativeImagePasteCountRef.current -= 1;
-                    setPendingNativeImageCount((count) => count - uris.length);
-                  });
+                  if (readOnly) return;
+                  void nativePasteSubmit.pasteImages(uris);
                 }}
-                onPasteImagesPending={(delta) =>
-                  setPendingNativeImageCount((count) => count + delta)
-                }
+                onPasteImagesPending={nativePasteSubmit.imagesPending}
                 onPasteText={(paste) => {
-                  if (isSubmissionLocked) return;
+                  if (readOnly) return;
                   const insertPaste = () => {
                     const insertion = replaceTextSelection({
                       value: paste.value,
@@ -1126,20 +1116,8 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                     }) === "attachment"
                   ) {
                     if (canAttach) {
-                      pendingPastedTextAttachmentCountRef.current += 1;
-                      setPendingPastedTextAttachmentCount(
-                        pendingPastedTextAttachmentCountRef.current,
-                      );
-                      const finishAttachment = () => {
-                        pendingPastedTextAttachmentCountRef.current = Math.max(
-                          0,
-                          pendingPastedTextAttachmentCountRef.current - 1,
-                        );
-                        setPendingPastedTextAttachmentCount(
-                          pendingPastedTextAttachmentCountRef.current,
-                        );
-                      };
-                      void props.onNativePasteText(paste).then(finishAttachment, finishAttachment);
+                      const finish = nativePasteSubmit.beginTextPaste();
+                      void props.onNativePasteText(paste).then(finish, () => finish(false));
                     } else if (!wouldExceedInputLimit) {
                       insertPaste();
                     } else {
@@ -1221,13 +1199,13 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
             ) : null}
             {!isExpanded ? draftAction : null}
             {isExpanded ? <View className="h-1" /> : null}
-          </ComposerDictationDraftContent>
+          </View>
           <Animated.View
-            accessibilityElementsHidden={!isToolbarVisible}
+            accessibilityElementsHidden={!isExpanded}
             collapsable={false}
-            importantForAccessibility={isToolbarVisible ? "auto" : "no-hide-descendants"}
+            importantForAccessibility={isExpanded ? "auto" : "no-hide-descendants"}
             layout={COMPOSER_LAYOUT_TRANSITION}
-            pointerEvents={isToolbarVisible ? "auto" : "none"}
+            pointerEvents={isExpanded ? "auto" : "none"}
             style={
               isExpanded
                 ? undefined
@@ -1243,7 +1221,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
               showsDictation={isVoiceInputPresented}
               onShown={focusFinish}
               onHidden={focusStart}
-              visible={isToolbarVisible}
+              visible={isExpanded}
             >
               <ComposerToolbarRow
                 paddingBottom={0}
@@ -1271,7 +1249,9 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                   <>
                     <ComposerAttachmentButton
                       disabled={isSubmissionLocked}
-                      supportsFiles={props.serverConfig !== null}
+                      supportsFiles={
+                        props.serverConfig?.environment.capabilities.fileAttachments !== undefined
+                      }
                       onPickMedia={props.onPickDraftMedia}
                       onPickFiles={props.onPickDraftFiles}
                     />

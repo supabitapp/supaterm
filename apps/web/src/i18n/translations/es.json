@@ -18335,6 +18335,7 @@
   "91a1e640b9760cde": "contraer archivos del diff",
   "5343a6d5a58c9fee": "Abre primero los subagentes activos y las pull requests vinculadas. Si no hay, abre Cambios cuando se editan al menos 3 archivos o 50 líneas.",
   "5d5e445250f72be9": "paneles proactivos",
+  "87fb3f6be3f8e816": ["Revocar la aprobación de ", ["tool"]],
   "e4ca6af30278cfd4": "Proyectos nuevos",
   "53f0e24b4a6c4425": "directorio base para añadir proyectos",
   "bb45f1f3e73b1a88": "Mixto",
@@ -19447,6 +19448,7 @@
   "668fb6a958fc31ba": "Quitar muletillas",
   "d1ea42d0cb13accf": "Diccionario",
   "855880dd1df18bb9": "Tu diccionario",
+  "6bfbb7478e35f0f6": "diccionario",
   "745975a3581da25c": "Limpiar transcripciones",
   "0e41d5b23fff4d46": "Instrucciones",
   "4ce02140c8e4c830": "Instrucciones de limpieza",
@@ -19476,6 +19478,23 @@
   "0b5ab0399461fdbd": "Usar existente",
   "790951b4fc82052f": "Probar modelo",
   "c613b9c5d54f3c91": "Actualizar micrófonos",
+  "08af79b31299d04c": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    {
+      "t": "span",
+      "i": 2,
+      "c": [
+        " a través de ",
+        {
+          "i": 3,
+          "v": "v"
+        }
+      ]
+    }
+  ],
   "1119a2b45988a069": "En este Mac",
   "23196cabaa71f1da": "En un entorno",
   "0380a55af2abd035": [

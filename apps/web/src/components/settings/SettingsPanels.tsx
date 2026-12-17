@@ -1,3 +1,9 @@
+import {
+  alwaysAllowedCount,
+  projectToolApprovals,
+} from "@supaterm/client-runtime/state/shared-settings";
+import { codexMcpToolApprovalKey } from "@supaterm/contracts";
+import { FoldedSettingsSection } from "./FoldedSettingsSection";
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 
 import { useAtomValue } from "@effect/atom-react";
@@ -61,6 +67,7 @@ import {
 import {
   useScopedSettings,
   useScopedSettingsMixed,
+  useRevokeToolApprovals,
   useUpdateScopedSettings,
 } from "./useScopedSettings";
 import { useScopedModelDisabledReason } from "./useScopedModelAvailability";
@@ -1657,6 +1664,60 @@ export function DiffsSettingsPanel() {
   );
 }
 
+function RememberedToolApprovals() {
+  const searchableSetting = useSearchableSetting();
+  const m = useMessages();
+  const gt = useGT();
+  const { targets, groups } = useSettingsScope();
+  const { writable, revoke } = useRevokeToolApprovals();
+  const entries = projectToolApprovals(
+    targets.map((target) => ({ ...target, environment: target })),
+    groups.map((group) => ({
+      label: group.displayName,
+      members: group.memberProjects.map((project) => ({ project })),
+    })),
+  );
+  if (!entries.length) return null;
+  return (
+    <FoldedSettingsSection
+      {...searchableSetting("remembered-tool-approvals")}
+      summary={m(alwaysAllowedCount(entries.length))}
+    >
+      {entries.map((entry) => {
+        const { approval, detail, environmentId } = entry;
+        return (
+          <SettingsRow
+            key={JSON.stringify([environmentId, codexMcpToolApprovalKey(approval)])}
+            title={approval.tool}
+            description={detail}
+            control={
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={!writable.has(environmentId)}
+                aria-label={`${gt`Revoke approval for ${{ tool: approval.tool }}`} · ${detail}`}
+                onClick={() => revoke([entry])}
+              >
+                <T>Revoke</T>
+              </Button>
+            }
+          />
+        );
+      })}
+      <div className="flex justify-end px-3 py-2 sm:px-4">
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={entries.some((entry) => !writable.has(entry.environmentId))}
+          onClick={() => revoke(entries)}
+        >
+          <T>Reset all</T>
+        </Button>
+      </div>
+    </FoldedSettingsSection>
+  );
+}
+
 export function ThreadsSettingsPanel() {
   const messages = useMessages();
   const searchableSetting = useSearchableSetting();
@@ -1788,6 +1849,7 @@ export function ThreadsSettingsPanel() {
         </SettingsSection>
       ) : null}
 
+      <RememberedToolApprovals />
       <SettingsSection id="limited-threads" title={gt`Usage limits`}>
         <SettingsRow
           serverScoped

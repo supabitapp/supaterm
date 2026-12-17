@@ -1,10 +1,11 @@
-import { WS_METHODS } from "@supaterm/contracts";
+import { browserThreadOutboxStorage } from "~/state/threadOutboxStorage";
 import * as Effect from "effect/Effect";
 import { createMemoryHistory } from "@tanstack/react-router";
 import { scopeProjectRef, scopeThreadRef } from "@supaterm/client-runtime/environment";
 import {
   NodeId,
   ORCHESTRATION_V2_WS_METHODS,
+  WS_METHODS,
   ProviderInstanceId,
   ProviderSessionId,
   RuntimeRequestId,
@@ -773,7 +774,7 @@ it("a delegated thread names its source by the environment's current name in bot
     .toHaveTextContent("From Render scenarios");
 });
 
-it("a sent message keeps its prompt in the saved draft until its file finishes uploading", async () => {
+it("a send saves the prompt and file in the outbox before clearing the draft", async () => {
   const thread = threadWithHistory("thread-56383", 1);
   const threadRef = scopeThreadRef(ENVIRONMENT_ID, thread.id);
   using _environment = installFakeEnvironment([thread], { acceptCommands: true });
@@ -809,14 +810,13 @@ it("a sent message keeps its prompt in the saved draft until its file finishes u
   await userEvent.click(editor);
   await insertText("Summarise the slowest steps");
   await userEvent.keyboard("{Enter}");
-  await expect.element(page.getByText("Sending…").first()).toBeVisible();
-
-  expect(dispatchedCommands().map((sent) => sent.type)).not.toContain("message.dispatch");
-  // The composer is empty again; a reload must still bring back the unsent prompt.
-  expect(useComposerDraftStore.getState().getComposerDraft(threadRef)?.prompt ?? "").toBe("");
-  window.dispatchEvent(new Event("beforeunload"));
-  await useComposerDraftStore.persist.rehydrate();
-  expect(useComposerDraftStore.getState().getComposerDraft(threadRef)?.prompt ?? "").toContain(
-    "Summarise the slowest steps",
+  await expect.element(editor).not.toHaveTextContent("Summarise the slowest steps");
+  const queued = (await browserThreadOutboxStorage.load()).find(
+    (entry) => entry.payload.input.threadId === thread.id,
   );
+  expect(queued?.payload.input.message.text).toContain("Summarise the slowest steps");
+  expect(await queued?.payload.localAttachments[0]?.bytes?.text()).toBe("step 1 took 9s\n");
+  expect(dispatchedCommands().map((sent) => sent.type)).not.toContain("message.dispatch");
+  expect(useComposerDraftStore.getState().getComposerDraft(threadRef)?.prompt ?? "").toBe("");
+  if (queued) await browserThreadOutboxStorage.remove(queued.id);
 });

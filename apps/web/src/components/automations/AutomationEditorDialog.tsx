@@ -38,7 +38,7 @@ import { useWorktreeRepositoryChoices } from "../../hooks/useWorktreeRepositoryC
 import { getCustomModelOptionsByInstance } from "../../modelSelection";
 import { providerInstanceEntriesFor } from "../../providerInstances";
 import { useEnvironment, type EnvironmentPresentation } from "../../state/environments";
-import { useProjects, useQuietThreadShell, useThreadShells } from "../../state/entities";
+import { useProjects, useQuietThreadShell, useDestinationThreadShells } from "../../state/entities";
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
 import { usePaginatedBranches, useThreadSearch } from "../../state/queries";
@@ -310,7 +310,7 @@ function ScheduledTaskDestination({
       : threadMode === "new_thread"
         ? gt`New thread each run`
         : gt`Started by the first run`;
-  const shells = useThreadShells(open);
+  const shells = useDestinationThreadShells(open);
   // Mounts older done threads matching the query, which shells may leave out.
   useThreadSearch(open && projectId ? [environmentId] : [], query, {
     titlesOnly: true,

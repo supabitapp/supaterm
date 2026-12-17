@@ -190,7 +190,7 @@ export function useComposerAttachmentActions(props: {
   };
   const onNativePasteText = async (paste: ComposerTextPaste) => {
     const key = props.draftKey;
-    if (!key || props.locked || maxUploadBytes === undefined) return;
+    if (!key || props.locked || maxUploadBytes === undefined) return false;
     const names = reservedNames.current.get(key) ?? new Set<string>();
     reservedNames.current.set(key, names);
     const name = nextPastedTextFileName([
@@ -199,7 +199,7 @@ export function useComposerAttachmentActions(props: {
       ...getComposerDraftSnapshot(key).attachments.map((attachment) => attachment.name),
     ]);
     names.add(name);
-    await withDraftOperation(key, async (signal) => {
+    return withDraftOperation(key, async (signal) => {
       try {
         const attachment = await createPastedTextComposerAttachment({
           text: paste.text,
@@ -212,11 +212,13 @@ export function useComposerAttachmentActions(props: {
         });
         if (appended.rejected) await removePersistedComposerAttachmentFile(attachment.fileUri);
         report(gt`Could not attach pasted text`, null, appended);
+        return !appended.rejected && !signal.aborted;
       } catch (error) {
         Dialog.alert(
           m(msg("Could not attach pasted text")),
           error instanceof Error ? error.message : m(msg("Try again.")),
         );
+        return false;
       }
     }).finally(() => names.delete(name));
   };

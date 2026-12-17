@@ -120,7 +120,10 @@ function stripGithubAlertMarker(blockquote: Blockquote): void {
   const opening = first.children[0];
   if (opening?.type !== "text") return;
   const alert = GITHUB_ALERT_MARKER.exec(opening.value);
-  if (alert && (/[\r\n]$/.test(alert[0]) || first.children.length === 1)) {
+  if (
+    alert &&
+    (/[\r\n]$/.test(alert[0]) || first.children.length === 1 || first.children[1]?.type === "break")
+  ) {
     opening.value = opening.value.slice(alert[0].length);
   }
 }

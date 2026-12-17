@@ -17,7 +17,7 @@ import {
   usageLimitDisplayPercent,
 } from "@supaterm/shared/usageLimits";
 import * as Schema from "effect/Schema";
-import { useId, useRef, useState, type RefObject } from "react";
+import { useRef, useState, type RefObject } from "react";
 import { Link } from "@tanstack/react-router";
 import { readUsagePagePreferences, saveUsagePagePreferences } from "../usage/usagePagePreferences";
 
@@ -249,7 +249,6 @@ function LimitRow({
   const gt = useGT();
   const m = useMessages();
   const timestampFormat = usePrimarySettings((settings) => settings.timestampFormat);
-  const descriptionId = useId();
   const { window, left, displayed, pace, timeLeft, ahead, tone } = reading;
   const tick = timeLeft === null ? null : usageLimitDisplayPercent(timeLeft, showUsed);
   const resetAt = window.resetsAt ? Date.parse(window.resetsAt) : Number.NaN;
@@ -272,8 +271,7 @@ function LimitRow({
           <Link
             to="/usage"
             onClick={openUsageLimits}
-            aria-label={title}
-            aria-describedby={details.length > 0 ? descriptionId : undefined}
+            aria-label={[title, ...details].join(". ")}
             className={cn(
               "relative isolate flex min-h-8 min-w-[min(7rem,100%)] grow items-center justify-between gap-1 rounded-md px-2 py-1 text-foreground/80 outline-none hover:text-foreground hover:bg-black/[0.035] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring active:bg-black/[0.06] data-popup-open:bg-black/[0.035] dark:hover:bg-white/[0.08] dark:active:bg-white/[0.12] dark:data-popup-open:bg-white/[0.08]",
               wide ? "basis-full" : "basis-[45%]",
@@ -314,11 +312,6 @@ function LimitRow({
           {ahead ? <TrendingUpIcon className="size-3" aria-hidden /> : null}
           {displayed}%
         </span>
-        {details.length > 0 ? (
-          <span id={descriptionId} hidden>
-            {details.join(". ")}
-          </span>
-        ) : null}
       </TooltipTrigger>
       <TooltipPopup anchor={anchor} side="left" sideOffset={16}>
         <div className="flex flex-col gap-0.5 text-muted-foreground">
@@ -392,7 +385,6 @@ function UsageStatusRow({
   readonly description: string;
 }) {
   const gt = useGT();
-  const descriptionId = useId();
   return (
     <Tooltip>
       <TooltipTrigger
@@ -400,8 +392,7 @@ function UsageStatusRow({
           <Link
             to="/usage"
             onClick={openUsageLimits}
-            aria-label={gt`${{ label }}: ${{ value }}`}
-            aria-describedby={descriptionId}
+            aria-label={[gt`${{ label }}: ${{ value }}`, description].join(". ")}
             className={cn(
               THREAD_DETAILS_PANEL_GRID_ROW_CLASS,
               "cursor-pointer rounded-lg outline-none hover:bg-black/[0.035] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-popup-open:bg-black/[0.035] dark:hover:bg-white/[0.08] dark:data-popup-open:bg-white/[0.08]",
@@ -411,9 +402,6 @@ function UsageStatusRow({
       >
         <span className="max-w-28 truncate text-muted-foreground">{label}</span>
         <span className="col-span-2 text-end text-muted-foreground tabular-nums">{value}</span>
-        <span id={descriptionId} hidden>
-          {description}
-        </span>
       </TooltipTrigger>
       {/* Rows sit 8px inside the card; clear its edge instead of overlapping it. */}
       <TooltipPopup side="left" sideOffset={16}>

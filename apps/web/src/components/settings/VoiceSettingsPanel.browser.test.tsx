@@ -1,3 +1,5 @@
+import { useState } from "react";
+import type { VoiceInputState } from "@supaterm/client-runtime/voice-input";
 import {
   BearerConnectionTarget,
   PrimaryConnectionTarget,
@@ -262,45 +264,61 @@ it("tests the selected model after download and preserves its transcript across 
     () => ({ environmentId: target.environmentId, label: target.label, grantId: "test", prepared }),
     async () => {
       await vi.mocked(useEnvironmentSpeechInput).withImplementation(
-        (input) => ({
-          available: true,
-          status,
-          transcriptionEnvironmentId: target.environmentId,
-          transcriptionEnvironmentLabel: target.label,
-          setup: {
-            open: false,
-            step: 0,
-            model: null,
-            language: null,
-            downloading: false,
-            catalogFailed: false,
-            retryCatalog: null,
+        (input) => {
+          const [state, setState] = useState<VoiceInputState>({
+            phase: "idle",
             error: null,
-            setOpen: () => {},
-            download: async () => {},
-            cancelDownload: async () => {},
-            startRecording: async () => {},
-          },
-          unavailable: null,
-          state: { phase: "idle", error: null, errorAction: null },
-          activity: { subscribeActivity: () => () => {}, getActivity: () => SILENT },
-          recordingStartedAt: null,
-          preparing: false,
-          busyElsewhere: false,
-          blocksSubmission: false,
-          freezesEditor: false,
-          start: async () => {
-            input.commitDraft(transcript, { start: transcript.length, end: transcript.length });
-          },
-          submitAfterDictation: () => {},
-          dismissShownError: () => {},
-          send: async () => {},
-          stop: async () => {},
-          prewarm: () => {},
-          bindRecording: () => ({ stop: async () => {}, cancel: () => {} }),
-          cancel: () => {},
-          skipPostProcessing: () => {},
-        }),
+            errorAction: null,
+          });
+          return {
+            available: true,
+            status,
+            transcriptionEnvironmentId: target.environmentId,
+            transcriptionEnvironmentLabel: target.label,
+            setup: {
+              open: false,
+              step: 0,
+              model: null,
+              language: null,
+              downloading: false,
+              catalogFailed: false,
+              retryCatalog: null,
+              error: null,
+              setOpen: () => {},
+              download: async () => {},
+              cancelDownload: async () => {},
+              startRecording: async () => {},
+            },
+            unavailable: null,
+            state,
+            activity: { subscribeActivity: () => () => {}, getActivity: () => SILENT },
+            recordingStartedAt: null,
+            preparing: false,
+            busyElsewhere: false,
+            blocksSubmission: false,
+            freezesEditor: false,
+            start: async () => {
+              if (input.readDraft().text === transcript) {
+                setState({
+                  phase: "error",
+                  error: "No speech was detected.",
+                  errorAction: "retry",
+                  errorCode: "no-speech",
+                });
+                return;
+              }
+              input.commitDraft(transcript, { start: transcript.length, end: transcript.length });
+            },
+            submitAfterDictation: () => {},
+            dismissShownError: () => {},
+            send: async () => {},
+            stop: async () => {},
+            prewarm: () => {},
+            bindRecording: () => ({ stop: async () => {}, cancel: () => {} }),
+            cancel: () => {},
+            skipPostProcessing: () => {},
+          };
+        },
         async () => {
           await using screen = await render(
             <SettingsScopeProvider search={{}} onChange={() => {}}>
@@ -318,6 +336,12 @@ it("tests the selected model after download and preserves its transcript across 
           await userEvent.click(testModel);
           const result = screen.getByRole("status", { name: "Test transcript" });
           await expect.element(result).toHaveTextContent(transcript);
+          await userEvent.click(testModel);
+          await expect.element(screen.getByText("No speech heard", { exact: true })).toBeVisible();
+          expect(screen.getByRole("button", { name: "Record again" }).query()).toBeNull();
+          expect(
+            screen.getByRole("button", { name: "Dismiss voice input error" }).query(),
+          ).toBeNull();
 
           const search = screen.getByRole("searchbox", { name: "Search transcription models" });
           await userEvent.fill(search, "no matching model");

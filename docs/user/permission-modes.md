@@ -21,7 +21,7 @@ Configure the default for new threads in **Settings → Threads → New threads 
 
 When Codex asks to run a built-in Supaterm tool, such as starting a delegate, choose **Always allow in this project** to remember your approval for that tool and Codex instance. New threads in the same project use the saved approval.
 
-Open **Settings → Tools → Supaterm tools** to revoke an approval. On mobile, open **Settings → Threads → Supaterm tools**. **Reset all** clears the approvals shown by your current filters.
+Open **Settings → Threads → Supaterm tools** to revoke an approval. **Reset all** clears the approvals shown by your current filters.
 
 ## Git push hooks below Full access
 

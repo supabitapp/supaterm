@@ -2,7 +2,7 @@ import type { MouseEvent as ReactMouseEvent } from "react";
 
 import { hastPlainTextDeep } from "./markdownHast.logic";
 
-export const SANITIZED_FRAGMENT_PREFIX = "user-content-";
+const SANITIZED_FRAGMENT_PREFIX = "user-content-";
 
 export function decodeMarkdownFragmentId(href: string): string {
   const encodedId = href.slice(1);
