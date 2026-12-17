@@ -1035,7 +1035,11 @@ export const runDevRunnerWithInput = Effect.fn("dev-runner.runDevRunnerWithInput
     ),
     Effect.raceFirst(enforceDevMemoryLimit(memoryLimitBytes)),
     Effect.raceFirst(
-      enforceDevIdleStop(child.pid, input.idleStopMinutes ?? DEFAULT_DEV_IDLE_STOP_MINUTES),
+      enforceDevIdleStop(
+        child.pid,
+        // Electron runs its own backend outside this process group, so its clients can't be seen.
+        input.mode === "dev:desktop" ? 0 : (input.idleStopMinutes ?? DEFAULT_DEV_IDLE_STOP_MINUTES),
+      ),
     ),
   );
   if (exitCode !== 0) {
@@ -1134,7 +1138,7 @@ const devRunnerCli = Command.make("dev-runner", {
   idleStopMinutes: Flag.Int("idle-stop-minutes").pipe(
     Flag.withSchema(NonNegativeInt),
     Flag.withDescription(
-      `Stop the dev server after this many minutes with no client (browser, desktop shell, tunnel or relay) connected (equivalent to SUPATERM_DEV_IDLE_STOP_MINUTES). Defaults to ${DEFAULT_DEV_IDLE_STOP_MINUTES}. 0 turns it off. Not on Windows.`,
+      `Stop the dev server after this many minutes with no client (browser, tunnel or iroh relay) connected (equivalent to SUPATERM_DEV_IDLE_STOP_MINUTES). Defaults to ${DEFAULT_DEV_IDLE_STOP_MINUTES}. 0 turns it off. Not in dev:desktop or on Windows.`,
     ),
     Flag.withFallbackConfig(
       Config.schema(NonNegativeInt, "SUPATERM_DEV_IDLE_STOP_MINUTES").pipe(

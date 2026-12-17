@@ -47,8 +47,8 @@ const clientConnected = Effect.fn("DevRunner.clientConnected")(function* (groupI
 }, Effect.scoped);
 
 /**
- * Checks every minute whether a browser, desktop shell, tunnel or relay holds a connection to the
- * dev server, and fails once none has for `idleMinutes`. A failed check counts as connected.
+ * Checks every minute whether a browser, tunnel or iroh relay client holds a connection to the
+ * dev server, and fails once none has for `idleMinutes`. An lsof error counts as connected.
  */
 export const enforceDevIdleStop = Effect.fn("DevRunner.enforceDevIdleStop")(function* (
   groupId: number,
@@ -58,7 +58,13 @@ export const enforceDevIdleStop = Effect.fn("DevRunner.enforceDevIdleStop")(func
   let idleSince = yield* Clock.currentTimeMillis;
   while (true) {
     yield* Effect.sleep("1 minute");
-    const connected = yield* clientConnected(groupId).pipe(Effect.orElseSucceed(() => true));
+    const connected = yield* clientConnected(groupId).pipe(
+      Effect.catch(() =>
+        Effect.logWarning("[dev-runner] lsof could not run, so the idle stop is off.").pipe(
+          Effect.andThen(Effect.never),
+        ),
+      ),
+    );
     const now = yield* Clock.currentTimeMillis;
     if (connected) idleSince = now;
     else if (now - idleSince >= idleMinutes * 60_000) {
