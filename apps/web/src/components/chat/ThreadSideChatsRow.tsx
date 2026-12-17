@@ -23,7 +23,7 @@ export function ThreadSideChatsRow(props: { readonly threadRef: ScopedThreadRef 
   return (
     <ComposerBanner.Surface
       placement="floating"
-      className="mb-2 flex w-fit max-w-full min-w-0 items-center gap-2 p-1 ps-2.5 before:rounded-xl"
+      className="mb-2 flex w-fit max-w-full min-w-0 items-center gap-2 p-0.5 ps-2.5 before:rounded-lg"
     >
       <span className="flex shrink-0 items-center gap-1.5 text-muted-foreground text-xs">
         <MessagesSquareIcon aria-hidden className="size-3.5" />
