@@ -379,7 +379,7 @@ function SidebarInput({ className, ...props }: Omit<InputProps, "unstyled" | "va
   return (
     <Input
       className={cn(
-        "[&_[data-slot=input]]:h-auto [&_[data-slot=input]]:p-0 [&_[data-slot=input]]:font-medium [&_[data-slot=input]]:text-sidebar-foreground [&_[data-slot=input]]:text-sm [&_[data-slot=input]]:leading-normal [&_[data-slot=input]]:placeholder:text-sidebar-muted-foreground",
+        "[&_[data-slot=input]]:h-auto [&_[data-slot=input]]:p-0 [&_[data-slot=input]]:font-medium [&_[data-slot=input]]:text-sidebar-foreground [&_[data-slot=input]]:text-sm max-md:[&_[data-slot=input]]:text-base pointer-coarse:[&_[data-slot=input]]:text-base [&_[data-slot=input]]:leading-normal [&_[data-slot=input]]:placeholder:text-sidebar-muted-foreground",
         className,
       )}
       unstyled
@@ -537,6 +537,8 @@ const sidebarMenuButtonVariants = cva(
     },
     variants: {
       size: {
+        comfortable:
+          "min-h-11 rounded-[var(--control-radius)] px-[var(--sidebar-row-content-inset)] py-2 text-sm",
         compact:
           "h-7 rounded-[var(--control-radius)] px-[calc(var(--sidebar-row-content-inset)-0.25rem)] py-1 text-sm",
         default:

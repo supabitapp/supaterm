@@ -1,3 +1,6 @@
+import { ChevronLeftIcon } from "@supaterm/icons";
+import type { Ref } from "react";
+import { Button } from "../ui/button";
 import { msg, useGT, useMessages } from "gt-react";
 
 import {
@@ -20,14 +23,34 @@ function settingsBreadcrumbLabel(pathname: string): string | null {
   return SETTINGS_BREADCRUMB_LABELS[normalizedPathname] ?? null;
 }
 
-export function SettingsBreadcrumb({ pathname }: { pathname: string }) {
+export function SettingsBreadcrumb({
+  pathname,
+  onBack,
+  backRef,
+}: {
+  pathname: string;
+  onBack: (() => void) | undefined;
+  backRef: Ref<HTMLButtonElement>;
+}) {
   const gt = useGT();
   const m = useMessages();
   const sectionLabel = settingsBreadcrumbLabel(pathname);
 
   return (
     <WorkspaceBreadcrumb ariaLabel={gt`Settings breadcrumb`}>
-      {sectionLabel ? (
+      {onBack ? (
+        <WorkspaceBreadcrumbItem className="-ms-4">
+          <Button
+            ref={backRef}
+            variant="ghost-muted"
+            size="icon-xl"
+            onClick={onBack}
+            aria-label={gt`Settings sections`}
+          >
+            <ChevronLeftIcon className="rtl:rotate-180" />
+          </Button>
+        </WorkspaceBreadcrumbItem>
+      ) : sectionLabel ? (
         <>
           <WorkspaceBreadcrumbItem>{m(SETTINGS_LABEL)}</WorkspaceBreadcrumbItem>
           <WorkspaceBreadcrumbSeparator />

@@ -2,7 +2,7 @@ import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { act, render } from "../../../test/render";
 import { SidebarProvider } from "../ui/sidebar";
-import { SettingsSidebarNav } from "./SettingsSidebarNav";
+import { SettingsNavigation } from "./SettingsNavigation";
 import { type SettingsSearchItem } from "./settingsSearch";
 
 const THEME_ITEM: SettingsSearchItem = { id: "theme", title: "Theme", to: "/settings/appearance" };
@@ -25,11 +25,12 @@ it("ignores composing keys in the search", async () => {
   setup();
   await using screen = await render(
     <SidebarProvider defaultOpen>
-      <SettingsSidebarNav pathname="/settings/general" />
+      <SettingsNavigation pathname="/settings/general" />
     </SidebarProvider>,
     { router: "/settings/general" },
   );
   const search = page.getByRole("combobox", { name: "Search settings" });
+  await userEvent.keyboard("/");
   await search.fill("theme");
   await expect.element(page.getByRole("option", { name: /Theme/ })).toBeVisible();
 
@@ -52,7 +53,7 @@ it("ignores composing keys in the search", async () => {
   await vi.waitFor(() =>
     expect(screen.router?.state.location.pathname).toBe("/settings/appearance"),
   );
-  await expect.element(search).toHaveValue("");
+  await expect.element(page.getByRole("option", { name: /Theme/ })).not.toBeInTheDocument();
 });
 
 it("keeps the query after opening a result on a wide layout and clears it when narrowed", async () => {
@@ -69,7 +70,7 @@ it("keeps the query after opening a result on a wide layout and clears it when n
   await page.viewport(1280, 800);
   await using screen = await render(
     <SidebarProvider defaultOpen>
-      <SettingsSidebarNav pathname="/settings/general" />
+      <SettingsNavigation pathname="/settings/general" />
     </SidebarProvider>,
     { router: "/settings/general" },
   );
@@ -110,15 +111,15 @@ it("keeps the query after opening a result on a wide layout and clears it when n
   await search.fill("theme");
   await page.getByRole("option", { name: /Theme accent/ }).click();
   await page.viewport(640, 800);
+  await expect.element(search).not.toBeInTheDocument();
+  await page.getByRole("button", { name: "Settings sections" }).click();
   await expect.element(search).toHaveValue("");
-  await expect.element(page.getByRole("option", { name: /Theme accent/ })).not.toBeInTheDocument();
-  await expect.element(page.getByRole("button", { name: "Appearance" })).toBeInTheDocument();
-  await page.getByRole("button", { name: "Search settings" }).click();
+  await expect.element(page.getByRole("button", { name: "Appearance" })).toBeVisible();
   await search.fill("theme");
   await expect.element(page.getByRole("option", { name: /Theme accent/ })).toBeVisible();
 });
 
-it("navigates from a section label in the compact search overlay and closes on blank space or Escape", async () => {
+it("switches between the narrow section list and page without focusing search on Back", async () => {
   setup();
   const viewport = { width: window.innerWidth, height: window.innerHeight };
   await using _viewport = {
@@ -127,22 +128,21 @@ it("navigates from a section label in the compact search overlay and closes on b
   await page.viewport(640, 800);
   await using screen = await render(
     <SidebarProvider defaultOpen>
-      <SettingsSidebarNav pathname="/settings/general" />
+      <SettingsNavigation pathname="/settings/general" />
     </SidebarProvider>,
     { router: "/settings/general" },
   );
-  await page.getByRole("button", { name: "Search settings" }).click();
-  await expect.element(page.getByRole("combobox", { name: "Search settings" })).toHaveFocus();
-
-  await page.getByText("Appearance").click();
+  const back = page.getByRole("button", { name: "Settings sections" });
+  const search = page.getByRole("combobox", { name: "Search settings" });
+  await back.click();
+  await expect.element(search).toBeVisible();
+  await expect.element(search).not.toHaveFocus();
+  await page.getByRole("button", { name: "Appearance", exact: true }).click();
   await vi.waitFor(() =>
     expect(screen.router?.state.location.pathname).toBe("/settings/appearance"),
   );
-  await expect.element(page.getByRole("button", { name: "Search settings" })).toBeVisible();
-
-  await page.getByRole("button", { name: "Search settings" }).click();
-  await page.getByRole("heading", { name: "Agents" }).click();
-  await expect.element(page.getByRole("button", { name: "Search settings" })).toBeVisible();
+  await expect.element(back).toBeVisible();
+  await expect.element(search).not.toBeInTheDocument();
 
   let documentEscapes = 0;
   const countEscape = (event: KeyboardEvent) => {
@@ -152,14 +152,13 @@ it("navigates from a section label in the compact search overlay and closes on b
   using _listener = {
     [Symbol.dispose]: () => document.removeEventListener("keydown", countEscape),
   };
-  const searchButton = page.getByRole("button", { name: "Search settings" });
-  const search = page.getByRole("combobox", { name: "Search settings" });
-  await searchButton.click();
+  await userEvent.keyboard("/");
+  await expect.element(search).toHaveFocus();
   await search.fill("theme");
   await userEvent.keyboard("{Escape}");
   await expect.element(search).toHaveValue("");
   await userEvent.keyboard("{Escape}");
-  await expect.element(searchButton).toHaveFocus();
+  await expect.element(back).toHaveFocus();
   expect(documentEscapes).toBe(0);
 
   await page.viewport(1280, 800);
@@ -175,15 +174,15 @@ it("reveals the current page when navigating into a collapsed group", async () =
     [Symbol.asyncDispose]: () => page.viewport(viewport.width, viewport.height),
   };
   await page.viewport(1280, 800);
-  const nav = (pathname: string) => (
+  await using screen = await render(
     <SidebarProvider defaultOpen>
-      <SettingsSidebarNav pathname={pathname} />
-    </SidebarProvider>
+      <SettingsNavigation pathname="/settings/general" />
+    </SidebarProvider>,
+    { router: "/settings/general" },
   );
-  await using screen = await render(nav("/settings/general"), { router: "/settings/general" });
   const code = page.getByRole("button", { name: "Projects & code" });
   await expect.element(code).toHaveAttribute("aria-expanded", "false");
-  await screen.rerender(nav("/settings/worktrees"));
+  await act(() => screen.router!.navigate({ to: "/settings/worktrees" }));
   await expect
     .element(page.getByRole("button", { name: "Worktrees" }))
     .toHaveAttribute("aria-current", "page");

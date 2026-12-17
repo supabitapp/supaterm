@@ -1,3 +1,5 @@
+import { useNavigate } from "@tanstack/react-router";
+import { useAccessEnvironment } from "./useAccessEnvironment";
 import { connectionStatusTitle, distinctRelayLabels } from "@supaterm/client-runtime/connection";
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import { EnvironmentsMap } from "./EnvironmentsMap";
@@ -8,7 +10,6 @@ import { CircleAlertIcon, EllipsisIcon, PencilIcon, PinIcon, PinOffIcon } from "
 import { useAtom, useAtomValue } from "@effect/atom-react";
 import { Fragment, type ReactNode, useRef, useState } from "react";
 import {
-  AuthAccessReadScope,
   AuthSettingsWriteScope,
   AuthAccessWriteScope,
   AuthEnvironmentMaintainScope,
@@ -48,7 +49,6 @@ import { PairingLinkCreatedDialog } from "./PairingLinkCreatedDialog";
 import {
   applyWslEnableSelection,
   isWslSettingsRowVisible,
-  resolveAccessEnvironmentId,
   resolveLocalVersionStatusLabel,
   createRelayPairingEndpoint,
   resolvePairingLinkRoutes,
@@ -70,7 +70,6 @@ import {
   SettingsRow,
   SettingsSection,
   SettingsSearchTarget,
-  useSettingsSearchTargetId,
 } from "./settingsLayout";
 import { ManagedByOrganization } from "../ManagedPolicy";
 import { managedSettingDenial } from "@supaterm/client-runtime/managed-policy";
@@ -188,49 +187,26 @@ function LocalVersionStatusLabel() {
 }
 
 export function ConnectionsSettings() {
-  return (
-    <SettingsPageContainer compact>
-      <AccessSettings />
-      <EnvironmentsSettings />
-    </SettingsPageContainer>
-  );
-}
-
-const PRIMARY_ACCESS_TARGETS = new Set([
-  "public-relay",
-  "network-access",
-  "tailscale-https",
-  "wsl-backend",
-  "mcp-url",
-]);
-
-function AccessSettings() {
   const gt = useGT();
+  const navigate = useNavigate();
   const { environments } = useEnvironments();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
-  const [selectedEnvironmentId, setSelectedEnvironmentId] = useState<EnvironmentId | null>(null);
-  const target = useSettingsSearchTargetId();
-  if (selectedEnvironmentId !== null && target && PRIMARY_ACCESS_TARGETS.has(target)) {
-    setSelectedEnvironmentId(null);
-  }
-  const candidates = environments.filter(
-    (environment) =>
-      environment.environmentId === primaryEnvironmentId || environment.entry.enabled,
-  );
-  const accessEnvironmentId = resolveAccessEnvironmentId({
-    primaryEnvironmentId,
-    environments: candidates.map((environment) => ({
-      environmentId: environment.environmentId,
-      connected: environment.connection.phase === "connected",
-    })),
-    selected: selectedEnvironmentId,
-  });
+  const access = useAccessEnvironment(environments, primaryEnvironmentId);
+  const { candidates, accessEnvironmentId } = access;
+  const accessSessionState = useEnvironmentSessionState(accessEnvironmentId);
+  const clientsUnavailable = accessSessionState.data !== null && !access.canAccessClients;
   const picker =
     candidates.length > 1 && accessEnvironmentId !== null ? (
       <Select
         value={accessEnvironmentId}
         onValueChange={(next) => {
-          if (next !== null) setSelectedEnvironmentId(next);
+          if (next === null) return;
+          void navigate({
+            replace: true,
+            resetScroll: false,
+            search: true,
+            state: { settingsAccessEnvironmentId: next },
+          });
         }}
       >
         <SelectTrigger
@@ -280,11 +256,20 @@ function AccessSettings() {
     ) : null;
   // Keyed so pairing credentials and pending work never carry over to another environment.
   return (
-    <AccessSettingsContent
-      key={accessEnvironmentId ?? "none"}
-      accessEnvironmentId={accessEnvironmentId}
-      accessEnvironmentPicker={picker}
-    />
+    <SettingsPageContainer
+      compact
+      searchTargetFallbacks={{
+        "authorized-clients": clientsUnavailable ? "add-device" : undefined,
+      }}
+    >
+      <AccessSettingsContent
+        key={accessEnvironmentId ?? "none"}
+        access={access}
+        accessEnvironmentPicker={picker}
+        accessSessionState={accessSessionState}
+      />
+      <EnvironmentsSettings />
+    </SettingsPageContainer>
   );
 }
 
@@ -379,12 +364,15 @@ function AccessMachineHeader({
 }
 
 function AccessSettingsContent({
-  accessEnvironmentId,
-  accessEnvironmentPicker = null,
+  access,
+  accessEnvironmentPicker,
+  accessSessionState,
 }: {
-  readonly accessEnvironmentId: EnvironmentId | null;
-  readonly accessEnvironmentPicker?: ReactNode;
+  readonly access: ReturnType<typeof useAccessEnvironment>;
+  readonly accessEnvironmentPicker: ReactNode;
+  readonly accessSessionState: ReturnType<typeof useEnvironmentSessionState>;
 }) {
+  const { accessEnvironmentId, canReadAccess, canWriteAccess, canAccessClients } = access;
   const m = useMessages();
   const searchableSetting = useSearchableSetting();
   const gt = useGT();
@@ -396,7 +384,6 @@ function AccessSettingsContent({
   // Desktop network, Tailscale, and WSL controls change the backend this app spawned.
   const isPrimaryAccess =
     accessEnvironmentId !== null && accessEnvironmentId === primaryEnvironmentId;
-  const accessSessionState = useEnvironmentSessionState(accessEnvironmentId);
   const currentSessionScopes = accessSessionState.data?.authenticated
     ? (accessSessionState.data.scopes ?? null)
     : null;
@@ -457,8 +444,6 @@ function AccessSettingsContent({
   const setDefaultAdvertisedEndpointKey = useUiStateStore(
     (state) => state.setDefaultAdvertisedEndpointKey,
   );
-  const canReadAccess = useEnvironmentScope(accessEnvironmentId, AuthAccessReadScope);
-  const canWriteAccess = useEnvironmentScope(accessEnvironmentId, AuthAccessWriteScope);
   const updateAccessSettings = useUpdateEnvironmentSettings(accessEnvironmentId);
   const canMaintain = useEnvironmentScope(accessEnvironmentId, AuthEnvironmentMaintainScope);
   const canManageLocalBackend = isPrimaryAccess && !isLocalEnvironmentDisabled() && canMaintain;
@@ -1277,7 +1262,7 @@ function AccessSettingsContent({
               </div>
             ) : null}
 
-            {canReadAccess || canWriteAccess ? (
+            {canAccessClients ? (
               <SettingsDisclosure
                 {...searchableSetting("authorized-clients")}
                 summary={

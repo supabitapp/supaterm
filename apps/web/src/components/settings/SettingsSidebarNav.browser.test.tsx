@@ -31,20 +31,9 @@ vi.mock(import("./useAvailableSettingsSearchItems"), async () => {
     useHasSecretProvidersEnvironment: () => false,
   };
 });
-vi.mock(import("@tanstack/react-router"), async (original) => ({
-  ...(await original()),
-  useLocation: ((options?: { select?: (location: unknown) => unknown }) =>
-    options?.select?.({ hash: "", search: {}, pathname: "/settings/general", state: {} }) ??
-    "") as never,
-  useNavigate: (() => vi.fn()) as never,
-}));
-vi.mock(import("../sidebar/SidebarChrome"), async (original) => ({
-  ...(await original()),
-  SidebarUtilityMenu: (() => null) as never,
-}));
 
 import { SidebarProvider } from "../ui/sidebar";
-import { SettingsSidebarNav } from "./SettingsSidebarNav";
+import { SettingsNavigation } from "./SettingsNavigation";
 
 const highlightedResult = () =>
   document.querySelector('[role="option"][aria-selected="true"]')?.textContent;
@@ -53,12 +42,14 @@ it("keeps the clamped highlight when results shrink and then return", async () =
   searchItems.set(WIDGET_ITEMS);
   await using screen = await render(
     <SidebarProvider>
-      <SettingsSidebarNav pathname="/settings/general" />
+      <SettingsNavigation pathname="/settings/general" />
     </SidebarProvider>,
+    { router: "/settings/general" },
   );
   const { container } = screen;
   const search = container.querySelector<HTMLInputElement>('input[aria-label="Search settings"]');
   expect(search).not.toBeNull();
+  await userEvent.keyboard("/");
   await userEvent.fill(search!, "widget");
   await userEvent.keyboard("{ArrowDown}{ArrowDown}{ArrowDown}");
   expect(highlightedResult()).toContain("Widget Four");

@@ -28,6 +28,7 @@ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { SettingsSwitch } from "./SettingsSwitch";
 import { ScopedSwitch } from "./ScopedSwitch";
 import { useOptionalSettingsScope } from "./SettingsScopeContext";
+import { retainAccessEnvironment } from "./settingsScopeNavigation";
 import { SettingsScopeSentence } from "./SettingsScopeSentence";
 import {
   isProjectScopedSettingKey,
@@ -768,7 +769,7 @@ export function SettingsPageContainer({
       replace: true,
       resetScroll: false,
       hashScrollIntoView: false,
-      state: { settingsTargetHighlight: true },
+      state: retainAccessEnvironment,
     });
   };
 

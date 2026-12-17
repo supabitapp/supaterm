@@ -8,6 +8,7 @@ import {
   sourceControlClients,
   type SourceControlDefinition,
 } from "@supaterm/client-runtime/source-control-clients";
+import { isMessageWordStartAt } from "@supaterm/shared/paletteSearch";
 import { DEFAULT_KEYBINDINGS } from "@supaterm/shared/keybindings";
 import { BUILT_IN_THEMES } from "@supaterm/shared/themePalettes";
 import { getCodexMicroBridge } from "../codexMicro/codexMicroBridge";
@@ -66,6 +67,7 @@ export interface SettingsSearchItem {
   readonly macOnly?: boolean;
   readonly windowsOnly?: boolean;
   readonly environmentOnly?: boolean;
+  readonly requiresClientAccess?: boolean;
   readonly providerSettingsOnly?: boolean;
   readonly localBackendManagementOnly?: boolean;
   readonly primaryEnvironmentOnly?: boolean;
@@ -80,6 +82,7 @@ export interface SettingsSearchItem {
 
 export interface SettingsSearchAvailability {
   readonly hasEnvironment: boolean;
+  readonly canAccessClients: boolean;
   readonly hasProviderSettingsEnvironment: boolean;
   readonly canManageLocalBackend: boolean;
   readonly isWslSettingsRowVisible: boolean;
@@ -242,6 +245,26 @@ const SOURCE_CONTROL_HOST_TERMS = sourceControlClients.definitions
   .join(" ");
 
 const SETTINGS_SEARCH_ITEMS = [
+  {
+    id: "add-device",
+    environmentOnly: true,
+    title: msg("Add device"),
+    to: "/settings/connections",
+    searchTerms: [
+      msg("Phone"),
+      msg("pairing words add device"),
+      msg("pair a phone mobile tablet browser invitation QR code"),
+      msg("pairing my phone iPhone Android"),
+    ],
+  },
+  {
+    id: "authorized-clients",
+    requiresClientAccess: true,
+    environmentOnly: true,
+    title: msg("Authorized clients"),
+    to: "/settings/connections",
+    searchTerms: [msg("Paired devices"), msg("Revoke others"), msg("Pairing links")],
+  },
   {
     id: "app-version",
     title: msg("Version"),
@@ -1484,24 +1507,6 @@ const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
-    id: "add-device",
-    environmentOnly: true,
-    title: msg("Add device"),
-    to: "/settings/connections",
-    searchTerms: [
-      msg("pairing words add device"),
-      msg("pair a phone mobile tablet browser invitation QR code"),
-      msg("pairing my phone iPhone Android"),
-    ],
-  },
-  {
-    id: "authorized-clients",
-    environmentOnly: true,
-    title: msg("Authorized clients"),
-    to: "/settings/connections",
-    searchTerms: [msg("Paired devices"), msg("Revoke others"), msg("Pairing links")],
-  },
-  {
     id: "connection-permissions",
     environmentOnly: true,
     title: msg("Your permissions"),
@@ -1719,6 +1724,7 @@ export function filterAvailableSettingsSearchItems(
   return items.filter(
     (item) =>
       (!item.environmentOnly || availability.hasEnvironment) &&
+      (!item.requiresClientAccess || availability.canAccessClients) &&
       (!item.providerSettingsOnly || availability.hasProviderSettingsEnvironment) &&
       (!item.localBackendManagementOnly || availability.canManageLocalBackend) &&
       (!item.primaryEnvironmentOnly || availability.hasPrimaryEnvironment === true) &&
@@ -1746,11 +1752,22 @@ export function settingsForThisPlatform(
   );
 }
 
-function titleMatchRank(title: string, query: string, queryTokens: ReadonlyArray<string>): number {
-  if (title === query) return 5;
-  if (title.startsWith(query)) return 4;
-  if (title.includes(query)) return 3;
-  return queryTokens.every((token) => title.includes(token)) ? 2 : 0;
+function startsWord(field: string, query: string) {
+  for (let start = field.indexOf(query); start !== -1; start = field.indexOf(query, start + 1)) {
+    if (isMessageWordStartAt(field, { start, end: start + query.length })) return true;
+  }
+  return false;
+}
+
+function settingsMatchRank(titles: string[], keywords: string[], query: string, tokens: string[]) {
+  if (titles.includes(query)) return 8;
+  if (titles.some((title) => title.startsWith(query))) return 7;
+  if (titles.some((title) => startsWord(title, query))) return 6;
+  if (keywords.includes(query)) return 5;
+  if (keywords.some((term) => term.startsWith(query))) return 4;
+  if (keywords.some((term) => startsWord(term, query))) return 3;
+  if (titles.some((title) => title.includes(query))) return 2;
+  return titles.some((title) => tokens.every((token) => title.includes(token))) ? 1 : 0;
 }
 
 export function searchSettings(
@@ -1764,24 +1781,23 @@ export function searchSettings(
 
   return settingsForThisPlatform(items)
     .flatMap((item, index) => {
-      const title = normalizeSearchText(mSource(item.title));
-      // The title as displayed, so search also works in the active language.
-      const displayedTitle = normalizeSearchText(translate(item.title));
+      const titles = [
+        normalizeSearchText(mSource(item.title)),
+        normalizeSearchText(translate(item.title)),
+      ];
+      const keywords = (item.searchTerms ?? []).flatMap((term) => [
+        normalizeSearchText(mSource(term)),
+        normalizeSearchText(translate(term)),
+      ]);
       const fields = [
-        title,
+        ...titles,
+        ...keywords,
         normalizeSearchText(SETTINGS_SECTION_LABELS[item.to]),
-        displayedTitle,
         normalizeSearchText(translate(SETTINGS_SECTION_LABELS[item.to])),
-        ...(item.searchTerms ?? []).map((term) => normalizeSearchText(mSource(term))),
-        ...(item.searchTerms ?? []).map((term) => normalizeSearchText(translate(term))),
       ];
       if (!queryTokens.every((token) => fields.some((field) => field.includes(token)))) return [];
 
-      const rank = Math.max(
-        titleMatchRank(title, normalizedQuery, queryTokens),
-        titleMatchRank(displayedTitle, normalizedQuery, queryTokens),
-        fields.some((field) => field.includes(normalizedQuery)) ? 1 : 0,
-      );
+      const rank = settingsMatchRank(titles, keywords, normalizedQuery, queryTokens);
       return [{ item, index, rank }];
     })
     .toSorted(

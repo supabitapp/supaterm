@@ -93,13 +93,21 @@ describe("searchSettings", () => {
   });
 
   it("hides settings whose controls are unavailable", () => {
-    const available = filterAvailableSettingsSearchItems({
+    const flags = {
       hasEnvironment: false,
+      canAccessClients: false,
       hasProviderSettingsEnvironment: false,
       canManageLocalBackend: false,
       isWslSettingsRowVisible: false,
       hasThreadAutoMarkDone: false,
-    });
+    };
+    const available = filterAvailableSettingsSearchItems(flags);
+    const clients = (canAccessClients: boolean) =>
+      filterAvailableSettingsSearchItems({ ...flags, hasEnvironment: true, canAccessClients }).some(
+        (item) => item.id === "authorized-clients",
+      );
+    expect(clients(false)).toBe(false);
+    expect(clients(true)).toBe(true);
 
     const gatedIds = new Set<string>([
       "follow-change-request-templates",
@@ -132,12 +140,20 @@ describe("searchSettings", () => {
   });
 
   it("distinguishes granting access from connecting to a different machine", () => {
-    for (const query of ["pair a phone", "pairing a phone", "pair my phone", "Add device"]) {
+    for (const query of [
+      "phone",
+      "pairing",
+      "pair a phone",
+      "pairing a phone",
+      "pair my phone",
+      "Add device",
+    ]) {
       expect(searchSettings(query)[0]).toMatchObject({
         id: "add-device",
         to: "/settings/connections",
       });
     }
+    expect(searchSettings("mic")[0]?.id).toBe("voice-microphone");
     expect(searchSettings("Add environment")[0]).toMatchObject({
       id: "remote-environments",
       to: "/settings/connections",

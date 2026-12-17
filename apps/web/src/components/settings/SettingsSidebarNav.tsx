@@ -1,5 +1,12 @@
-import { useEffect, useId, useRef, useState, type ComponentType, type KeyboardEvent } from "react";
-import { flushSync } from "react-dom";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type Ref,
+  type ComponentType,
+  type KeyboardEvent,
+} from "react";
 import {
   ArchiveIcon,
   BotIcon,
@@ -30,7 +37,7 @@ import {
 import { resolveEventKeys } from "@supaterm/shared/keybindings";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 
-import { useMediaQuery } from "../../hooks/useMediaQuery";
+import { retainAccessEnvironment, settingsSearchNavigation } from "./settingsScopeNavigation";
 import { cn } from "../../lib/utils";
 import { Button } from "../ui/button";
 import { Kbd } from "../ui/kbd";
@@ -42,7 +49,6 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarInput,
-  useSidebar,
 } from "../ui/sidebar";
 import { scrollToSettingsTarget } from "./settingsLayout";
 import { useSettingsSectionPrefetch } from "./useSettingsSectionPrefetch";
@@ -117,22 +123,29 @@ function SettingsSectionIcon({ to }: { to: SettingsPath }) {
   return <Icon className="size-3.5 shrink-0 text-sidebar-muted-foreground" />;
 }
 
-export function SettingsSidebarNav({ pathname }: { pathname: string }) {
+export function SettingsSidebarNav({
+  pathname,
+  view,
+  onOpenList,
+  onShowPage,
+  ref,
+}: {
+  pathname: string;
+  view: "list" | "page" | "wide";
+  onOpenList: () => void;
+  onShowPage: () => void;
+  ref: Ref<HTMLElement>;
+}) {
   const gt = useGT();
   const messages = useMessages();
   const navArea = workspaceAreaProps("settings-nav", 0, gt`Settings sections`);
   const navigate = useNavigate();
-  const { isMobile } = useSidebar();
-  const navRowSize = isMobile ? "default" : "compact";
+  const narrow = view !== "wide";
   const preloadSection = useSettingsSectionPrefetch();
   const currentHash = useLocation({ select: (location) => location.hash });
   const activePath = SETTINGS_DETAIL_PAGE_PARENTS[pathname] ?? pathname;
   const searchInputRef = useRef<HTMLInputElement>(null);
-  const compactSearchButtonRef = useRef<HTMLButtonElement>(null);
   const [query, setQuery] = useState("");
-  // Below md the nav is an icon rail; searching expands it over the page.
-  const [compactSearchOpen, setCompactSearchOpen] = useState(false);
-  const isNarrow = useMediaQuery("(width < 48rem)");
   const [activeResultIndex, setActiveResultIndex] = useState(0);
   const [scrollActiveResult, setScrollActiveResult] = useState(true);
   const searchableItems = useAvailableSettingsSearchItems();
@@ -181,23 +194,19 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
       }
 
       event.preventDefault();
-      setCompactSearchOpen(true);
+      if (view === "page") onOpenList();
       searchInputRef.current?.focus();
       searchInputRef.current?.select();
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, []);
-
-  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- focuses the search input DOM node after the compact search opens
-  useEffect(() => {
-    if (compactSearchOpen) searchInputRef.current?.focus();
-  }, [compactSearchOpen]);
+  }, [view, onOpenList]);
 
   const handleSectionClick = (to: SettingsPath) => {
-    setCompactSearchOpen(false);
+    if (narrow) onShowPage();
     void navigate({
       to,
+      state: to === pathname ? retainAccessEnvironment : {},
       hash: "",
       replace: true,
       hashScrollIntoView: false,
@@ -209,10 +218,9 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
     setScrollActiveResult(true);
     setActiveResultIndex(0);
   };
-  // The narrow nav collapses to an icon strip with no room for results.
-  if (isNarrow && isSearching && !compactSearchOpen) clearSearch();
+  if (view === "page" && query) clearSearch();
   const handleSearchResultClick = (item: SettingsSearchItem) => {
-    setCompactSearchOpen(false);
+    if (narrow) onShowPage();
     const targetId = item.targetId ?? item.id;
     revealSettingsSearchTarget(targetId);
     if (pathname === item.to && currentHash.replace(/^#/, "") === targetId) {
@@ -220,11 +228,8 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
       return;
     }
     void navigate({
-      to: item.to,
-      hash: targetId,
+      ...settingsSearchNavigation(item),
       replace: true,
-      hashScrollIntoView: false,
-      state: { settingsTargetHighlight: true },
     });
   };
 
@@ -271,52 +276,25 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
       searchInputRef.current?.focus();
       return;
     }
-    if (!compactSearchOpen || isSearching || !window.matchMedia("(width < 48rem)").matches) return;
+    if (view !== "list") return;
     event.preventDefault();
     event.stopPropagation();
-    flushSync(() => setCompactSearchOpen(false));
-    if (event.target === searchInputRef.current) compactSearchButtonRef.current?.focus();
+    onShowPage();
   };
 
   return (
     <nav
       {...navArea}
+      ref={ref}
+      hidden={view === "page"}
       role="navigation"
       onKeyDown={handleNavKeyDown}
-      onBlur={(event) => {
-        if (!isSearching && !event.currentTarget.contains(event.relatedTarget)) {
-          setCompactSearchOpen(false);
-        }
-      }}
-      // Safari and macOS Firefox do not focus clicked buttons, so a blur would collapse the
-      // overlay before the click lands; keep focus on the search input instead.
-      onMouseDown={(event) => {
-        if (compactSearchOpen && event.target !== searchInputRef.current) event.preventDefault();
-      }}
-      onClick={(event) => {
-        if (
-          !isSearching &&
-          event.target instanceof Element &&
-          !event.target.closest("button, input")
-        ) {
-          setCompactSearchOpen(false);
-        }
-      }}
-      className={cn(
-        "flex w-56 shrink-0 flex-col border-e bg-sidebar text-sidebar-foreground max-md:w-14",
-        compactSearchOpen &&
-          "max-md:absolute max-md:inset-y-0 max-md:start-0 max-md:z-10 max-md:w-full",
-      )}
+      className="flex min-h-0 min-w-0 flex-col bg-sidebar text-sidebar-foreground md:row-span-2 md:w-56 md:border-e"
     >
       <SidebarContent
         fixedHeader={
           <div className="p-2">
-            <div
-              className={cn(
-                "flex h-8 items-center gap-2 rounded-lg border border-sidebar-border bg-background/80 px-2 text-sm text-sidebar-muted-foreground focus-within:border-ring focus-within:ring-2 focus-within:ring-inset focus-within:ring-ring/20",
-                !compactSearchOpen && "max-md:hidden",
-              )}
-            >
+            <div className="flex h-11 items-center gap-2 rounded-lg border border-sidebar-border bg-background/80 px-2 text-sm text-sidebar-muted-foreground focus-within:border-ring focus-within:ring-2 focus-within:ring-inset focus-within:ring-ring/20 md:h-8 pointer-coarse:min-h-11">
               <SearchIcon className="size-4 shrink-0 text-sidebar-muted-foreground" />
               {/* Native search inputs clear on Escape even during IME composition. */}
               <SidebarInput
@@ -330,7 +308,6 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
                   setActiveResultIndex(0);
                 }}
                 onKeyDown={handleSearchKeyDown}
-                onFocus={() => setCompactSearchOpen(true)}
                 placeholder={gt`Search`}
                 aria-label={gt`Search settings`}
                 role="combobox"
@@ -347,7 +324,7 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
               {isSearching ? (
                 <Button
                   type="button"
-                  size="icon-micro"
+                  size={narrow ? "icon-xl" : "icon-micro"}
                   variant="ghost-muted"
                   className="shrink-0"
                   aria-label={gt`Clear settings search`}
@@ -362,19 +339,6 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
                 <Kbd>/</Kbd>
               )}
             </div>
-            {compactSearchOpen ? null : (
-              <SidebarMenu className="md:hidden">
-                <SidebarMenuItem>
-                  <SidebarMenuButton
-                    ref={compactSearchButtonRef}
-                    aria-label={gt`Search settings`}
-                    onClick={() => setCompactSearchOpen(true)}
-                  >
-                    <SearchIcon />
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              </SidebarMenu>
-            )}
           </div>
         }
       >
@@ -410,7 +374,7 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
                     tabIndex={-1}
                     size="sm"
                     isActive={index === activeResultIndex}
-                    className="h-auto min-h-10"
+                    className="h-auto min-h-10 max-md:min-h-11 pointer-coarse:min-h-11"
                     onMouseMove={() => {
                       setScrollActiveResult(false);
                       setActiveResultIndex(index);
@@ -442,8 +406,7 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
                   key={group.heading}
                   group={group}
                   activePath={activePath}
-                  compact={isNarrow && !compactSearchOpen}
-                  rowSize={navRowSize}
+                  narrow={narrow}
                   preloadSection={preloadSection}
                   onNavigate={handleSectionClick}
                 />
@@ -459,15 +422,13 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
 function SettingsNavGroup({
   group,
   activePath,
-  compact,
-  rowSize,
+  narrow,
   preloadSection,
   onNavigate,
 }: {
   group: (typeof SETTINGS_NAV_GROUPS)[number];
   activePath: string;
-  compact: boolean;
-  rowSize: "default" | "compact";
+  narrow: boolean;
   preloadSection: (to: SettingsPath) => void;
   onNavigate: (to: SettingsPath) => void;
 }) {
@@ -482,7 +443,7 @@ function SettingsNavGroup({
     setLastSection(current);
     if (current !== undefined) setExpanded(true);
   }
-  const foldable = group.defaultExpanded !== undefined && !compact;
+  const foldable = group.defaultExpanded !== undefined;
   const label = messages(group.heading);
   return (
     <div className="flex flex-col gap-1 max-md:border-t max-md:border-sidebar-border max-md:pt-2 max-md:first:border-t-0 max-md:first:pt-0">
@@ -492,13 +453,13 @@ function SettingsNavGroup({
             type="button"
             aria-expanded={expanded}
             data-settings-section=""
-            className="flex min-h-7 w-full cursor-pointer items-center justify-between gap-2 rounded-md px-2 text-xs font-medium text-sidebar-muted-foreground outline-none hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring pointer-coarse:min-h-11"
+            className="flex min-h-7 max-md:min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-md px-2 text-xs font-medium text-sidebar-muted-foreground outline-none hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring pointer-coarse:min-h-11"
             onClick={() => setExpanded(!expanded)}
           >
             {label}
             <ChevronRightIcon
               aria-hidden
-              className={cn("size-3 shrink-0", expanded && "rotate-90")}
+              className={cn("size-3 shrink-0", expanded ? "rotate-90" : "rtl:rotate-180")}
             />
           </button>
         ) : (
@@ -507,7 +468,7 @@ function SettingsNavGroup({
       </h3>
       {!foldable || expanded ? (
         <div role="group" aria-labelledby={headingId}>
-          <SidebarMenu size={rowSize}>
+          <SidebarMenu size={narrow ? "flush" : "compact"}>
             {group.paths.map((to) => {
               const Icon = SETTINGS_SECTION_ICONS[to];
               const isActive = current === to;
@@ -516,7 +477,7 @@ function SettingsNavGroup({
                   <SidebarMenuButton
                     data-settings-section={to}
                     aria-current={isActive ? "page" : undefined}
-                    size={rowSize}
+                    size={narrow ? "comfortable" : "compact"}
                     variant="navigation"
                     isActive={isActive}
                     onPointerEnter={() => preloadSection(to)}
@@ -524,9 +485,10 @@ function SettingsNavGroup({
                     onClick={() => onNavigate(to)}
                   >
                     <Icon />
-                    <span className={cn("truncate", compact && "sr-only")}>
-                      {messages(SETTINGS_SECTION_LABELS[to])}
-                    </span>
+                    <span className="truncate">{messages(SETTINGS_SECTION_LABELS[to])}</span>
+                    {narrow ? (
+                      <ChevronRightIcon aria-hidden className="ms-auto size-3.5 rtl:rotate-180" />
+                    ) : null}
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               );
