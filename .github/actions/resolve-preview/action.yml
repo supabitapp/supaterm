@@ -11,6 +11,9 @@ outputs:
   eligible:
     description: Whether the artifact may be published
     value: ${{ steps.gate.outputs.eligible }}
+  manual:
+    description: Whether the trusted workflow consumed a manual preview request
+    value: ${{ steps.consume.outputs.manual }}
   pr_number:
     description: Open pull request owning the build
     value: ${{ steps.pr.outputs.pr_number }}
@@ -149,6 +152,7 @@ runs:
               issue_number: Number(process.env.PR_NUMBER),
               name: process.env.PREVIEW_LABEL,
             });
+            core.setOutput("manual", "true");
           } catch (error) {
             if (error.status !== 404) throw error;
             core.info("No manual preview request to consume; automatic preview continues.");

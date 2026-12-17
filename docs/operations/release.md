@@ -132,8 +132,9 @@ and check which TestFlight groups receive uploads automatically. The push deploy
 code deployment. Configure APNs credentials separately for each gateway.
 [Expo config](../../apps/mobile/app.config.ts) · [EAS profiles](../../apps/mobile/eas.json) · [Push setup](push.md#deploy-a-gateway)
 
-Verify the update chain from installed Mac versions before switching macOS signing.
-Installers pinned to the previous team reject the new team's app.
+The Mac installer and existing updaters still trust SUPABIT. Release blocks other signing
+teams for stable and nightly builds. Use a verification preview to test new credentials.
+Remove the release restriction only after verifying upgrades from installed Mac versions.
 [Installer signature check](../../native/mac-installer/Sources/InstallSteps.swift)
 
 ## Mobile store review
@@ -201,7 +202,9 @@ restore the stable code. Run **Mobile Production** in `update` mode on `main` to
 compatible update. Once a version has been submitted to Apple, ship native
 changes in the next stable release. The external TestFlight beta goes to `Supaterm Public Beta`.
 Retry a failed beta job after any earlier beta review finishes. iOS build reuse requires the native
-fingerprint and the verified signing team. Older records without a signing team are ineligible.
+fingerprint and signing team. The original iOS build records and review manifests (schema 1)
+came from SUPABIT and are eligible only for that team. New records (schema 2) require the
+team verified from the signed IPA.
 If a team's build would share a runtime with an incompatible release, keep OTA paused until a
 fresh binary separates the runtimes.
 

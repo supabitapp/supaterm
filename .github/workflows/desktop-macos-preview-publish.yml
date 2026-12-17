@@ -38,6 +38,7 @@ jobs:
       pull-requests: write
     outputs:
       eligible: ${{ steps.preview.outputs.eligible }}
+      manual: ${{ steps.preview.outputs.manual }}
       pr_number: ${{ steps.preview.outputs.pr_number }}
       head_sha: ${{ steps.preview.outputs.head_sha }}
       version: ${{ steps.version.outputs.version }}
@@ -181,21 +182,19 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ needs.resolve.outputs.pr_number }}
           HEAD_SHA: ${{ needs.resolve.outputs.head_sha }}
+          MANUAL_PREVIEW: ${{ needs.resolve.outputs.manual }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           set -euo pipefail
 
           tag="desktop-preview"
 
-          # True while the PR is open and still points at the commit this
-          # build came from. Labels do not affect eligibility. A push does not
-          # cancel an already-running
-          # signing job, so this is what keeps a superseded commit's DMG off
-          # the release.
           preview_eligible() {
-            [[ "$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" \
-              --json state,headRefOid \
-              --jq '.state + " " + .headRefOid')" == "OPEN $HEAD_SHA" ]]
+            gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json state,headRefOid,title \
+              | jq -e --arg sha "$HEAD_SHA" --arg manual "$MANUAL_PREVIEW" '
+                .state == "OPEN" and .headRefOid == $sha and
+                ($manual == "true" or (.title | ascii_downcase | contains("[skip publish]") | not))
+              ' >/dev/null
           }
 
           # The build ran for many minutes. If the PR closed or moved on
@@ -203,7 +202,7 @@ jobs:
           # newer build owns the asset, so publishing now would resurrect a
           # deleted download or clobber a newer one.
           if ! preview_eligible; then
-            echo "PR closed or head moved while building. Skipping publish."
+            echo "PR no longer eligible while building. Skipping publish."
             exit 0
           fi
 
@@ -253,7 +252,7 @@ jobs:
           if ! preview_eligible; then
             gh release delete-asset "$tag" "$(basename "$dmg_path")" --repo "$GITHUB_REPOSITORY" --yes \
               || echo "Asset was already removed by a concurrent run."
-            echo "PR closed or head moved during upload. Removed the download."
+            echo "PR no longer eligible during upload. Removed the download."
             exit 0
           fi
 
