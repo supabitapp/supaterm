@@ -21,6 +21,7 @@ import * as Schema from "effect/Schema";
 import { Argument, Command, Flag } from "effect/cli";
 import { ChildProcess } from "effect/process";
 
+import { DEFAULT_DEV_IDLE_STOP_MINUTES, enforceDevIdleStop } from "./lib/dev-idle-stop.ts";
 import { defaultDevMemoryLimitBytes, enforceDevMemoryLimit } from "./lib/dev-memory-limit.ts";
 import { acquireDevRunnerLock } from "./lib/dev-runner-lock.ts";
 import { type DevShareError, shareDevServer, unshareDevServer } from "./lib/dev-share.ts";
@@ -798,6 +799,7 @@ interface DevRunnerCliInput {
   readonly seed?: boolean | undefined;
   readonly built: boolean;
   readonly memoryLimitGb?: number | undefined;
+  readonly idleStopMinutes?: number | undefined;
   readonly runArgs: ReadonlyArray<string>;
 }
 
@@ -1032,6 +1034,13 @@ export const runDevRunnerWithInput = Effect.fn("dev-runner.runDevRunnerWithInput
         }),
     ),
     Effect.raceFirst(enforceDevMemoryLimit(memoryLimitBytes)),
+    Effect.raceFirst(
+      enforceDevIdleStop(
+        child.pid,
+        // Electron runs its own backend outside this process group, so its clients can't be seen.
+        input.mode === "dev:desktop" ? 0 : (input.idleStopMinutes ?? DEFAULT_DEV_IDLE_STOP_MINUTES),
+      ),
+    ),
   );
   if (exitCode !== 0) {
     return yield* new DevRunnerProcessExitError({
@@ -1121,6 +1130,18 @@ const devRunnerCli = Command.make("dev-runner", {
     ),
     Flag.withFallbackConfig(
       Config.schema(NonNegativeInt, "SUPATERM_DEV_MEMORY_LIMIT_GB").pipe(
+        Config.option,
+        Config.map(Option.getOrUndefined),
+      ),
+    ),
+  ),
+  idleStopMinutes: Flag.Int("idle-stop-minutes").pipe(
+    Flag.withSchema(NonNegativeInt),
+    Flag.withDescription(
+      `Stop the dev server after this many minutes with no client (browser, tunnel or iroh relay) connected (equivalent to SUPATERM_DEV_IDLE_STOP_MINUTES). Defaults to ${DEFAULT_DEV_IDLE_STOP_MINUTES}. 0 turns it off. Not in dev:desktop or on Windows.`,
+    ),
+    Flag.withFallbackConfig(
+      Config.schema(NonNegativeInt, "SUPATERM_DEV_IDLE_STOP_MINUTES").pipe(
         Config.option,
         Config.map(Option.getOrUndefined),
       ),
