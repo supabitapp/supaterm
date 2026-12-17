@@ -22,6 +22,7 @@ swapfile=/swapfile
 swapfile_mib=1024
 packages=(nftables dnf-automatic)
 services=("$relay_unit" nftables.service dnf-automatic.timer)
+stats_user=relay-stats
 
 mapfile -t managed < <(cd "$files" && find . -type f | sed 's|^\./||' | sort)
 mapfile -t sysctl_files < <(printf '/%s\n' "${managed[@]}" | grep '^/etc/sysctl.d/')
@@ -59,6 +60,12 @@ ensure_packages() {
   [ "${#missing[@]}" = 0 ] && return
   differs "packages missing: ${missing[*]}" || return 0
   dnf install -y -q "${missing[@]}"
+}
+
+ensure_stats_user() {
+  id -u "$stats_user" >/dev/null 2>&1 && return
+  differs "user $stats_user missing" || return 0
+  useradd --system --home-dir "/var/lib/$stats_user" --shell /bin/bash "$stats_user"
 }
 
 converge_files() {
@@ -189,6 +196,7 @@ ensure_services() {
 mapfile -t previous < <(cat "$manifest" 2>/dev/null)
 ensure_swap
 ensure_packages
+ensure_stats_user
 record_manifest "${previous[@]}" "${managed[@]}"
 converge_files
 converge_binary
