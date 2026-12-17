@@ -1,4 +1,4 @@
-import { useLocation } from "@tanstack/react-router";
+import { useRouterState } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import { useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
@@ -20,7 +20,10 @@ export function SettingsNavigation({
 }) {
   const gt = useGT();
   const { isMobile } = useSidebar();
-  const location = useLocation();
+  const location = useRouterState({
+    select: ({ location, resolvedLocation, matches }) =>
+      matches.at(-1)?.pathname === location.pathname ? location : (resolvedLocation ?? location),
+  });
   const entry = location.state.__TSR_key ?? location.pathname;
   const [listEntry, setListEntry] = useState(
     isMobile && location.state.settingsIndex ? entry : null,

@@ -1,6 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useAccessEnvironment } from "./useAccessEnvironment";
-import { connectionStatusTitle } from "@supaterm/client-runtime/connection";
+import { connectionStatusTitle, localEnvironmentMcpUrl } from "@supaterm/client-runtime/connection";
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import { SessionPermissions } from "./SessionPermissions";
 import { CircleAlertIcon, EllipsisIcon, PencilIcon, PinIcon, PinOffIcon } from "@supaterm/icons";
@@ -169,6 +169,23 @@ function LocalVersionStatusLabel() {
   );
 }
 
+function accessNetworkSettings(
+  environment: EnvironmentPresentation | null,
+  { isPrimaryAccess, canWriteAccess }: ReturnType<typeof useAccessEnvironment>,
+) {
+  const config = environment?.serverConfig;
+  const capabilities = config?.environment.capabilities;
+  const canUseMcp = canWriteAccess && capabilities?.mcpApprovalCodes === true;
+  const previewTunnelEnabled =
+    config && capabilities?.previewTunnelSetting ? allowsPreviewTunnel(config) : null;
+  if (!isPrimaryAccess && previewTunnelEnabled === null && !canUseMcp) return null;
+  return {
+    mcpUrl: isPrimaryAccess && environment ? localEnvironmentMcpUrl(environment) : null,
+    canUseMcp,
+    previewTunnelEnabled,
+  };
+}
+
 export function ConnectionsSettings() {
   const gt = useGT();
   const navigate = useNavigate();
@@ -178,6 +195,8 @@ export function ConnectionsSettings() {
   const { candidates, accessEnvironmentId } = access;
   const accessSessionState = useEnvironmentSessionState(accessEnvironmentId);
   const clientsUnavailable = accessSessionState.data !== null && !access.canAccessClients;
+  const accessEnvironment = useEnvironment(accessEnvironmentId);
+  const network = accessNetworkSettings(accessEnvironment, access);
   const picker =
     candidates.length > 1 && accessEnvironmentId !== null ? (
       <Select
@@ -243,11 +262,22 @@ export function ConnectionsSettings() {
       width="narrow"
       searchTargetFallbacks={{
         "authorized-clients": clientsUnavailable ? "add-device" : undefined,
+        "mcp-url": accessEnvironment && !network?.mcpUrl ? "connections-environment" : undefined,
+        "preview-tunnel":
+          accessEnvironment?.serverConfig && network?.previewTunnelEnabled == null
+            ? "connections-environment"
+            : undefined,
+        "network-and-server":
+          accessEnvironment?.serverConfig && !accessSessionState.isPending && !network
+            ? "connections-environment"
+            : undefined,
       }}
     >
       <AccessSettingsContent
         key={accessEnvironmentId ?? "none"}
         access={access}
+        accessEnvironment={accessEnvironment}
+        network={network}
         accessEnvironmentPicker={picker}
         accessSessionState={accessSessionState}
       />
@@ -350,14 +380,19 @@ function AccessMachineHeader({
 
 function AccessSettingsContent({
   access,
+  accessEnvironment,
+  network,
   accessEnvironmentPicker,
   accessSessionState,
 }: {
   readonly access: ReturnType<typeof useAccessEnvironment>;
+  readonly accessEnvironment: EnvironmentPresentation | null;
+  readonly network: ReturnType<typeof accessNetworkSettings>;
   readonly accessEnvironmentPicker: ReactNode;
   readonly accessSessionState: ReturnType<typeof useEnvironmentSessionState>;
 }) {
-  const { accessEnvironmentId, canReadAccess, canWriteAccess, canAccessClients } = access;
+  const { accessEnvironmentId, isPrimaryAccess, canReadAccess, canWriteAccess, canAccessClients } =
+    access;
   const m = useMessages();
   const searchableSetting = useSearchableSetting();
   const gt = useGT();
@@ -365,10 +400,6 @@ function AccessSettingsContent({
   const { environments } = useEnvironments();
   const primaryEnvironment = usePrimaryEnvironment();
   const primaryEnvironmentId = primaryEnvironment?.environmentId ?? null;
-  const accessEnvironment = useEnvironment(accessEnvironmentId);
-  // Desktop network, Tailscale, and WSL controls change the backend this app spawned.
-  const isPrimaryAccess =
-    accessEnvironmentId !== null && accessEnvironmentId === primaryEnvironmentId;
   const currentSessionScopes = accessSessionState.data?.authenticated
     ? (accessSessionState.data.scopes ?? null)
     : null;
@@ -741,8 +772,6 @@ function AccessSettingsContent({
   const accessPolicy = accessServerConfig?.managedPolicy;
   // Turning remote access off stays possible; only the way in is managed.
   const remoteClientsDenial = managedCapabilityDenial(accessPolicy, "remoteClients", m);
-  const canUseMcp =
-    canWriteAccess && accessServerConfig?.environment.capabilities.mcpApprovalCodes === true;
   const relayActive = isPublicRelayActive(accessServerConfig?.settings, accessPolicy);
   const previewTunnelDenial =
     managedCapabilityDenial(accessPolicy, "previewTunnel", m) ??
@@ -1311,10 +1340,7 @@ function AccessSettingsContent({
               </div>
             </SettingsDisclosure>
 
-            {canManageLocalBackend ||
-            isPrimaryAccess ||
-            accessServerConfig?.environment.capabilities.previewTunnelSetting ||
-            canUseMcp ? (
+            {network ? (
               <SettingsDisclosure
                 {...searchableSetting("network-and-server")}
                 targetIds={[
@@ -1393,17 +1419,15 @@ function AccessSettingsContent({
                     }
                   />
                 ) : null}
-                {isPrimaryAccess ? (
-                  <LocalEnvironmentMcpUrlRow entry={accessEnvironment.entry} />
-                ) : null}
-                {accessServerConfig?.environment.capabilities.previewTunnelSetting ? (
+                {network.mcpUrl ? <LocalEnvironmentMcpUrlRow mcpUrl={network.mcpUrl} /> : null}
+                {network.previewTunnelEnabled !== null ? (
                   <SettingsRow
                     {...searchableSetting("preview-tunnel")}
                     description={gt`Lets other devices open this machine's local servers: browser tabs loaded on the device, Open on this device, and port forwarding. Off: browser tabs stream from this machine.`}
                     managed={previewTunnelDenial}
                     control={
                       <SettingsSwitch
-                        checked={allowsPreviewTunnel(accessServerConfig)}
+                        checked={network.previewTunnelEnabled}
                         disabled={!canWriteAccess}
                         aria-label={gt`Allow the preview tunnel`}
                         onCheckedChange={(enabled) =>
@@ -1414,7 +1438,7 @@ function AccessSettingsContent({
                   />
                 ) : null}
 
-                {canUseMcp ? (
+                {network.canUseMcp ? (
                   <SettingsRow
                     title={gt`MCP access`}
                     control={<UseInAnotherAppDialog environment={accessEnvironment} />}

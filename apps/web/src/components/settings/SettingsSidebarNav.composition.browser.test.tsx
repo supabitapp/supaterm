@@ -189,5 +189,13 @@ it("reveals the current page when navigating into a collapsed group", async () =
   await code.click();
   await expect.element(code).toHaveAttribute("aria-expanded", "false");
   await userEvent.keyboard("{ArrowDown}");
-  await expect.element(page.getByRole("button", { name: "App & updates" })).toHaveFocus();
+  const updates = page.getByRole("button", { name: "App & updates" });
+  await expect.element(updates).toHaveFocus();
+  await updates.click();
+  const search = page.getByRole("combobox", { name: "Search settings" });
+  await search.fill("theme");
+  await expect.element(page.getByRole("option", { name: /Theme/ })).toBeVisible();
+  await userEvent.keyboard("{Escape}");
+  await expect.element(updates).toHaveAttribute("aria-expanded", "true");
+  await expect.element(code).toHaveAttribute("aria-expanded", "false");
 });

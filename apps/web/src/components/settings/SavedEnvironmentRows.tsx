@@ -16,8 +16,6 @@ import {
   connectionErrorText,
   connectionStatusText,
   environmentMcpUrl,
-  localEnvironmentMcpUrl,
-  type ConnectionCatalogEntry,
 } from "@supaterm/client-runtime/connection";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { cn } from "../../lib/utils";
@@ -491,12 +489,10 @@ export function SavedBackendListRow({
   );
 }
 
-export function LocalEnvironmentMcpUrlRow({ entry }: { readonly entry: ConnectionCatalogEntry }) {
+export function LocalEnvironmentMcpUrlRow({ mcpUrl }: { readonly mcpUrl: string }) {
   const setting = useSearchableSetting();
   const gt = useGT();
   const { copyToClipboard: copyMcpUrl } = useCopyMcpUrl();
-  const mcpUrl = localEnvironmentMcpUrl({ entry });
-  if (mcpUrl === null) return null;
   const loopback = isLoopbackHostname(new URL(mcpUrl).hostname);
   return (
     <SettingsRow

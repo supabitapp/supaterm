@@ -202,15 +202,15 @@ export function SettingsSidebarNav({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [view, onOpenList]);
 
-  const handleSectionClick = (to: SettingsPath) => {
-    if (narrow) onShowPage();
-    void navigate({
+  const handleSectionClick = async (to: SettingsPath) => {
+    await navigate({
       to,
       state: to === pathname ? retainAccessEnvironment : {},
       hash: "",
       replace: true,
       hashScrollIntoView: false,
     });
+    if (narrow) onShowPage();
   };
 
   const clearSearch = () => {
@@ -220,7 +220,7 @@ export function SettingsSidebarNav({
   };
   if (view === "page" && query) clearSearch();
   const handleSearchResultClick = (item: SettingsSearchItem) => {
-    if (narrow) onShowPage();
+    if (narrow && pathname === item.to) onShowPage();
     const targetId = item.targetId ?? item.id;
     revealSettingsSearchTarget(targetId);
     if (pathname === item.to && currentHash.replace(/^#/, "") === targetId) {
@@ -399,20 +399,23 @@ export function SettingsSidebarNav({
                 </SidebarMenuItem>
               ))}
             </SidebarMenu>
-          ) : (
-            <div onKeyDown={handleSettingsSectionKeyDown} className="flex flex-col gap-2">
-              {navSections.map((group) => (
-                <SettingsNavGroup
-                  key={group.heading}
-                  group={group}
-                  activePath={activePath}
-                  narrow={narrow}
-                  preloadSection={preloadSection}
-                  onNavigate={handleSectionClick}
-                />
-              ))}
-            </div>
-          )}
+          ) : null}
+          <div
+            hidden={isSearching}
+            onKeyDown={handleSettingsSectionKeyDown}
+            className="flex flex-col gap-2"
+          >
+            {navSections.map((group) => (
+              <SettingsNavGroup
+                key={group.heading}
+                group={group}
+                activePath={activePath}
+                narrow={narrow}
+                preloadSection={preloadSection}
+                onNavigate={handleSectionClick}
+              />
+            ))}
+          </div>
         </SidebarGroup>
       </SidebarContent>
     </nav>

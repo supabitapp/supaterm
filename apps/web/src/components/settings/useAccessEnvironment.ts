@@ -28,6 +28,7 @@ export function useAccessEnvironment(
   return {
     candidates,
     accessEnvironmentId,
+    isPrimaryAccess: accessEnvironmentId !== null && accessEnvironmentId === primaryEnvironmentId,
     canReadAccess,
     canWriteAccess,
     canAccessClients: canReadAccess || canWriteAccess,

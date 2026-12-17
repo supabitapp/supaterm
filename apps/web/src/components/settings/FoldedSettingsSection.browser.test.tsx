@@ -1,51 +1,32 @@
-import { useSyncExternalStore } from "react";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 
 import "~/index.css";
 import { act, render } from "../../../test/render";
 import { FoldedSettingsSection } from "./FoldedSettingsSection";
-
-const state = vi.hoisted(() => ({
-  searchTargetId: null as string | null,
-  listeners: new Set<() => void>(),
-}));
-
-vi.mock(import("./settingsLayout"), async (original) => ({
-  ...(await original()),
-  useSettingsSearchTargetId: () =>
-    useSyncExternalStore(
-      (listener) => {
-        state.listeners.add(listener);
-        return () => state.listeners.delete(listener);
-      },
-      () => state.searchTargetId,
-    ),
-}));
-
-function setSearchTarget(id: string | null) {
-  state.searchTargetId = id;
-  for (const listener of state.listeners) listener();
-}
+import { SettingsPageContainer } from "./settingsLayout";
 
 describe("FoldedSettingsSection", () => {
   it("reopens on a repeat jump after the user folded it", async () => {
-    setSearchTarget(null);
     await using screen = await render(
-      <FoldedSettingsSection id="advanced" title="Advanced">
-        <div>Folded body</div>
-      </FoldedSettingsSection>,
+      <SettingsPageContainer>
+        <FoldedSettingsSection id="advanced" title="Advanced">
+          <div>Folded body</div>
+        </FoldedSettingsSection>
+      </SettingsPageContainer>,
+      { router: "/settings/general" },
     );
+    const jump = () => act(() => screen.router!.navigate({ hash: "advanced" }));
     const trigger = screen.getByRole("button", { name: "Advanced" });
     await expect.element(trigger).toHaveAttribute("aria-expanded", "false");
 
-    await act(() => setSearchTarget("advanced"));
+    await jump();
     await expect.element(trigger).toHaveAttribute("aria-expanded", "true");
-    await act(() => setSearchTarget(null));
+    expect(screen.router?.state.location.hash).toBe("");
 
     await trigger.click();
     await expect.element(trigger).toHaveAttribute("aria-expanded", "false");
 
-    await act(() => setSearchTarget("advanced"));
+    await jump();
     await expect.element(trigger).toHaveAttribute("aria-expanded", "true");
   });
 });
