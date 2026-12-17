@@ -36,7 +36,7 @@ export function ThreadSideChatsRow(props: { readonly threadRef: ScopedThreadRef 
           return (
             <Button
               key={sideChat.id}
-              variant="secondary"
+              variant="ghost"
               size="xs"
               className="max-w-56 shrink-0 pointer-coarse:min-w-11"
               aria-label={
