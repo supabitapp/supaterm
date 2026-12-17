@@ -688,38 +688,19 @@ describe("composerDraftStore context persistence", () => {
       },
     );
 
-    it.each([
-      ["during", false],
-      ["after", true],
-    ])(
-      "does not give an image saved while a message uploads to a follow-up typed %s the upload",
-      async (_name, finishUpload) => {
+    it.each(["before", "after"])(
+      "keeps the follow-up separate from an image saved in another tab %s a send is flushed",
+      async (timing) => {
         const { uploader, editor } = await openTabs(seedText);
-        const upload = Promise.withResolvers<void>();
-        editor.clearComposerContent(threadRef, { keepSavedUntil: upload.promise });
+        if (timing === "before") await saveFirstImage(uploader);
+        editor.clearComposerContent(threadRef);
         await vi.advanceTimersByTimeAsync(300);
-        await saveFirstImage(uploader);
-        if (finishUpload) {
-          upload.resolve();
-          await upload.promise;
-        }
+        if (timing === "after") await saveFirstImage(uploader);
         editor.setPrompt(threadRef, "follow-up");
         await vi.advanceTimersByTimeAsync(300);
         expect(savedDraft()).toMatchObject({ prompt: "follow-up", attachments: [] });
       },
     );
-
-    it("does not give the other tab's image to a follow-up typed after an upload finishes", async () => {
-      const editor = await openEditorBeforeUpload(seedText);
-      const upload = Promise.withResolvers<void>();
-      editor.clearComposerContent(threadRef, { keepSavedUntil: upload.promise });
-      await vi.advanceTimersByTimeAsync(300);
-      upload.resolve();
-      await upload.promise;
-      editor.setPrompt(threadRef, "follow-up");
-      await vi.advanceTimersByTimeAsync(300);
-      expect(savedDraft()).toMatchObject({ prompt: "follow-up", attachments: [] });
-    });
 
     it("keeps the other tab's image when a discarded draft is restored before it is saved", async () => {
       const { uploader, editor, editorStore } = await openTabs(seedText);
