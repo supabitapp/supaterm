@@ -25,7 +25,6 @@ import {
   percentOf,
   summarizeHostStorage,
 } from "./ThreadDetailsMachineLoad.logic";
-import type { ThreadDetailsMeterTone } from "./ThreadDetailsMeter";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
 import {
   THREAD_DETAILS_PANEL_GRID_ROW_CLASS,
@@ -81,8 +80,14 @@ function readDocumentVisible(): boolean {
 
 const readServerDocumentVisible = () => true;
 
-const toneOf = (level: HostPressureLevel | undefined): ThreadDetailsMeterTone =>
-  level === "severe" ? "error" : level === "elevated" ? "warning" : null;
+const toneClassOf = (level: HostPressureLevel | undefined) =>
+  level === "severe"
+    ? "text-error-foreground"
+    : level === "elevated"
+      ? "text-warning-foreground"
+      : null;
+
+type ToneClass = ReturnType<typeof toneClassOf>;
 
 function DiskTooltip({
   storage,
@@ -211,15 +216,16 @@ export function ThreadDetailsMachineLoad({
     environmentPresentations.presentationsAtom,
     (presentations) => presentations.get(environmentId)?.connection.phase === "connected",
   );
-  const [staleSample, setStaleSample] = useState<typeof sample>(null);
-  if (!connected && sample !== null && sample !== staleSample) setStaleSample(sample);
-  if (!connected || sample === null || sample === staleSample) return null;
+  const [staleSnapshot, setStaleSnapshot] = useState<HostResourcesSnapshot | null>(null);
+  if (!connected && sample !== null && sample.snapshot !== staleSnapshot) {
+    setStaleSnapshot(sample.snapshot);
+  }
+  if (!connected || sample === null || sample.snapshot === staleSnapshot) return null;
   const { snapshot, storage, history } = sample;
   const usedMemory = snapshot.totalMemoryBytes - snapshot.availableMemoryBytes;
-  const cpuTone =
-    pressure === undefined
-      ? null
-      : toneOf(worstHostPressureLevel({ ...pressure, memory: "none", disk: "none" }));
+  const cpuToneClass = toneClassOf(
+    pressure && worstHostPressureLevel({ ...pressure, memory: "none", disk: "none" }),
+  );
   return (
     <ThreadDetailsSection
       headingId="thread-details-machine-load-heading"
@@ -232,7 +238,7 @@ export function ThreadDetailsMachineLoad({
           icon={CpuIcon}
           label={gt({ context: "machine load row label" })`CPU`}
           history={snapshot.cpuUtilization === null ? null : historyOf(history, "cpu")}
-          tone={cpuTone}
+          toneClass={cpuToneClass}
           value={
             snapshot.cpuUtilization === null
               ? gt`Unavailable`
@@ -240,7 +246,7 @@ export function ThreadDetailsMachineLoad({
           }
           tooltip={
             <span className="text-foreground">
-              {cpuTone === null
+              {cpuToneClass === null
                 ? gt`${plural({ count: snapshot.cpuCount }, { one: part`${{ count: snapshot.cpuCount }} CPU`, other: part`${{ count: snapshot.cpuCount }} CPUs` })}`
                 : gt`Work waits for a free CPU or for the disk, so agents run slowly.`}
             </span>
@@ -250,7 +256,7 @@ export function ThreadDetailsMachineLoad({
           icon={MemoryStickIcon}
           label={gt({ context: "machine load row label" })`Memory`}
           history={snapshot.totalMemoryBytes > 0 ? historyOf(history, "memory") : null}
-          tone={toneOf(pressure?.memory)}
+          toneClass={toneClassOf(pressure?.memory)}
           value={`${formatBytes(usedMemory)} / ${formatBytes(snapshot.totalMemoryBytes)}`}
           tooltip={
             <span className="text-foreground">
@@ -265,7 +271,7 @@ export function ThreadDetailsMachineLoad({
             icon={HardDriveIcon}
             label={gt({ context: "machine load row label" })`Disk`}
             history={historyOf(history, "disk")}
-            tone={toneOf(pressure?.disk)}
+            toneClass={toneClassOf(pressure?.disk)}
             value={`${formatBytes(storage.primary.usedBytes)} / ${formatBytes(storage.primary.totalBytes)}`}
             ariaValue={gt`${{ used: formatBytes(storage.primary.usedBytes) }} of ${{ total: formatBytes(storage.primary.totalBytes) }} used, ${{ free: formatBytes(storage.primary.freeBytes) }} free`}
             tooltip={
@@ -287,10 +293,10 @@ const historyOf = (history: HostLoadHistory, metric: HostLoadMetric) =>
 
 function BrailleGraph({
   values,
-  tone,
+  toneClass,
 }: {
   readonly values: ReadonlyArray<number | null>;
-  readonly tone: ThreadDetailsMeterTone;
+  readonly toneClass: ToneClass;
 }) {
   const { width, height } = BRAILLE_GRAPH_SIZE;
   const { filled, empty } = brailleGraphPaths(values);
@@ -303,16 +309,7 @@ function BrailleGraph({
         className="shrink-0 fill-current"
       >
         <path d={empty} className="text-muted-foreground opacity-20" />
-        <path
-          d={filled}
-          className={
-            tone === "error"
-              ? "text-error-foreground"
-              : tone === "warning"
-                ? "text-warning-foreground"
-                : "text-muted-foreground"
-          }
-        />
+        <path d={filled} className={toneClass ?? "text-muted-foreground"} />
       </svg>
     </span>
   );
@@ -322,7 +319,7 @@ function UsageRow({
   icon: Icon,
   label,
   history,
-  tone,
+  toneClass,
   value,
   ariaValue = value,
   tooltip,
@@ -330,7 +327,7 @@ function UsageRow({
   readonly icon: IconComponent;
   readonly label: string;
   readonly history: ReadonlyArray<number | null> | null;
-  readonly tone: ThreadDetailsMeterTone;
+  readonly toneClass: ToneClass;
   readonly value: string;
   readonly ariaValue?: string;
   readonly tooltip: ReactNode;
@@ -353,13 +350,12 @@ function UsageRow({
       >
         <Icon aria-hidden className={THREAD_DETAILS_PANEL_ICON_CLASS} />
         <span className="truncate">{label}</span>
-        {history !== null ? <BrailleGraph values={history} tone={tone} /> : null}
+        {history !== null ? <BrailleGraph values={history} toneClass={toneClass} /> : null}
         <span
           className={cn(
-            "text-end font-normal whitespace-nowrap text-muted-foreground tabular-nums",
+            "text-end font-normal whitespace-nowrap tabular-nums",
             history === null && "col-span-2",
-            tone === "error" && "text-error-foreground",
-            tone === "warning" && "text-warning-foreground",
+            toneClass ?? "text-muted-foreground",
           )}
         >
           {value}

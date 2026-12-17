@@ -143,7 +143,8 @@ export function appendHostLoadSample(
   sample: HostLoadSample,
 ): HostLoadHistory {
   const last = history.at(-1) ?? null;
-  if (last !== null && sample.sampledAt <= last.sampledAt) return history;
+  if (last !== null && sample.sampledAt === last.sampledAt) return history;
+  if (last !== null && sample.sampledAt < last.sampledAt) return [sample];
   const paused = last !== null && sample.sampledAt - last.sampledAt > HOST_LOAD_GAP_MS;
   return [...history, ...(paused ? [null] : []), sample].slice(-HOST_LOAD_HISTORY_COLUMNS);
 }
