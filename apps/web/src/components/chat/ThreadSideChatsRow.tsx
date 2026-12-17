@@ -38,7 +38,7 @@ export function ThreadSideChatsRow(props: { readonly threadRef: ScopedThreadRef 
               key={sideChat.id}
               variant="secondary"
               size="xs"
-              className="max-w-56 shrink-0"
+              className="max-w-56 shrink-0 pointer-coarse:min-w-11"
               aria-label={
                 needs === "approval"
                   ? gt`Open side chat ${{ title: sideChat.title }}, needs approval`
