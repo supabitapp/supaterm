@@ -3351,6 +3351,13 @@ export default function ChatView(props: ChatViewProps) {
   });
 
   const turnRunning = phase === "running" || (deferredSteering && phase === "connecting");
+  const composerEmptyExceptPrompt = () =>
+    !queuedRunEdit.isEditing &&
+    !queuedRunEdit.outbox.isEditing &&
+    pendingUserInputs.length === 0 &&
+    !composerHasNonPromptContent &&
+    countPreparingComposerImages(composerDraftTargetKey) === 0 &&
+    !pendingDraftWork.has(composerDraftTargetKey);
   const getShortcutContext = (target?: EventTarget | null) => {
     // Each window has its own focus: a thread pop-out's terminal and panel are in its window.
     const activeElement = ownerDocument.activeElement;
@@ -3369,12 +3376,7 @@ export default function ChatView(props: ChatViewProps) {
       turnRunning,
       // A queued-message edit, question answer, active dictation, or resolving attachment owns the composer.
       composerEmpty:
-        !queuedRunEdit.isEditing &&
-        !queuedRunEdit.outbox.isEditing &&
-        pendingUserInputs.length === 0 &&
-        !composerHasNonPromptContent &&
-        countPreparingComposerImages(composerDraftTargetKey) === 0 &&
-        !pendingDraftWork.has(composerDraftTargetKey) &&
+        composerEmptyExceptPrompt() &&
         !(composerRef.current?.isVoiceInputActive() ?? false) &&
         promptRef.current.trim().length === 0,
       composerRequiresModifier: composerRequiresModifier(settings.sendShortcut, promptRef.current),
@@ -3713,20 +3715,26 @@ export default function ChatView(props: ChatViewProps) {
       onCancelEdit={queuedRunEdit.outbox.cancelEdit}
     />
   );
-  const queueRequiresModifier = useComposerDraftStore((store) =>
-    composerRequiresModifier(
-      settings.sendShortcut,
-      store.getComposerDraft(composerDraftTarget)?.prompt ?? "",
-    ),
+  const queuedRunCount = serverProjection ? getUserQueuedThreadRuns(serverProjection).length : 0;
+  const queueShortcutContext = useComposerDraftStore(
+    useShallow((store) => {
+      if (queuedRunCount === 0) return null;
+      const prompt = store.getComposerDraft(composerDraftTarget)?.prompt ?? "";
+      return {
+        ...composerShortcutContext({
+          isDraftThread: false,
+          isRunning: turnRunning,
+          requiresModifier: composerRequiresModifier(settings.sendShortcut, prompt),
+        }),
+        composerEmpty: prompt.trim().length === 0 && composerEmptyExceptPrompt(),
+      };
+    }),
   );
-  const steerShortcut =
-    effectiveShortcutsForCommand(keybindings, "thread.steerQueuedMessage", {
-      context: composerShortcutContext({
-        isDraftThread: routeKind === "draft",
-        isRunning: turnRunning,
-        requiresModifier: queueRequiresModifier,
-      }),
-    })[0] ?? null;
+  const steerShortcut = queueShortcutContext
+    ? (effectiveShortcutsForCommand(keybindings, "thread.steerQueuedMessage", {
+        context: queueShortcutContext,
+      })[0] ?? null)
+    : null;
   const [queueExits, setQueueExits] = useState(0);
   const trackQueueExit = (exit: Promise<boolean>) => {
     setQueueExits((count) => count + 1);
@@ -3761,7 +3769,6 @@ export default function ChatView(props: ChatViewProps) {
     ) : null;
   const shownThreadSyncPhase = activeEnvironmentUnavailable ? null : delayedThreadSyncPhase;
   const hasThreadNow = attentionNow !== null || workNow !== null || goalNow !== null;
-  const queuedRunCount = serverProjection ? getUserQueuedThreadRuns(serverProjection).length : 0;
   const scrollToEndSummary =
     [
       childInputNow?.waitingLabel ?? null,

@@ -5124,7 +5124,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     <ComposerPrimaryActions
                       // Stop state belongs to one thread; the composer stays mounted across threads.
                       key={`${environmentId}:${activeThreadId ?? "new"}`}
-                      compact={isComposerResting || isComposerPrimaryActionsCompact}
+                      compact={isComposerResting || isComposerFooterCompact}
                       keybindings={keybindings}
                       {...composerPrimaryActionFacts}
                       runId={activeThread?.runtime?.activeRunId ?? null}
