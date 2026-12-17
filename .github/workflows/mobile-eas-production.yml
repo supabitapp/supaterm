@@ -160,10 +160,45 @@ jobs:
             core.setOutput('sha', source.sha);
             core.setOutput('version', source.version || '');
 
+  verify_ios:
+    name: Verify iOS signing
+    needs: prepare
+    if: inputs.mode == 'verify' && needs.prepare.outputs.enabled == 'true'
+    runs-on: xcode-27
+    timeout-minutes: 120
+    env:
+      APP_VARIANT: production
+      NODE_OPTIONS: --max-old-space-size=8192
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ needs.prepare.outputs.sha }}
+      - uses: ./.github/actions/setup-mobile-release
+        with:
+          token: ${{ secrets.EXPO_TOKEN }}
+          environment: production
+          platform: ios
+          cache: false
+      - id: build
+        uses: ./.github/actions/build-mobile
+        with:
+          platform: ios
+          profile: production:verify
+      - name: Save verification build and signing report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mobile-verification-ios-${{ github.run_attempt }}
+          path: |
+            ${{ steps.build.outputs.binary }}
+            ${{ steps.build.outputs.ios-signing-report }}
+          if-no-files-found: error
+          retention-days: 14
+
   production:
     name: Mobile ${{ matrix.platform }} production
     needs: prepare
-    if: needs.prepare.outputs.enabled == 'true'
+    if: inputs.mode != 'verify' && needs.prepare.outputs.enabled == 'true'
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
@@ -263,11 +298,11 @@ jobs:
             core.setOutput('compatible', Boolean(compatibleBuild));
       - id: build
         name: Compile and sign
-        if: inputs.mode == 'build' || inputs.mode == 'verify' || inputs.mode == 'internal' || (github.event_name == 'push' && steps.history.outputs.build == 'true')
+        if: inputs.mode == 'build' || inputs.mode == 'internal' || (github.event_name == 'push' && steps.history.outputs.build == 'true')
         uses: ./.github/actions/build-mobile
         with:
           platform: ${{ matrix.platform }}
-          profile: ${{ inputs.mode == 'verify' && 'production:verify' || 'production' }}
+          profile: production
       - name: Record exact production binary identity
         if: steps.build.outcome == 'success'
         env:
@@ -296,18 +331,18 @@ jobs:
         if: steps.build.outcome == 'success'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: mobile-${{ inputs.mode == 'verify' && 'verification' || 'production' }}-${{ matrix.platform }}-${{ github.run_attempt }}
+          name: mobile-production-${{ matrix.platform }}-${{ github.run_attempt }}
           path: ${{ steps.build.outputs.binary }}
           if-no-files-found: error
           retention-days: 14
       - name: Upload signed binary to TestFlight or Play testing
-        if: steps.build.outcome == 'success' && inputs.mode != 'verify'
+        if: steps.build.outcome == 'success'
         working-directory: apps/mobile
         env:
           MOBILE_BINARY: ${{ steps.build.outputs.binary }}
         run: eas submit --platform "$MOBILE_PLATFORM" --profile production --path "$MOBILE_BINARY" --non-interactive --wait
       - name: Save production build identity
-        if: steps.build.outcome == 'success' && inputs.mode != 'verify'
+        if: steps.build.outcome == 'success'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mobile-store-build-${{ matrix.platform }}-${{ github.run_attempt }}
@@ -330,7 +365,7 @@ jobs:
             jq -r '"- Build number — " + ((.buildNumber // .versionCode) | tostring)' "$RUNNER_TEMP/mobile-store-build/manifest.json"
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Record completed store build
-        if: steps.build.outcome == 'success' && inputs.mode != 'verify'
+        if: steps.build.outcome == 'success'
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           MOBILE_VERSION: ${{ steps.config.outputs.version }}

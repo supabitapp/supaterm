@@ -8,4 +8,11 @@ function resolveAppleTeamId(value) {
   return teamId;
 }
 
-module.exports = { resolveAppleTeamId };
+function matchesIosSigningTeam(build, teamId) {
+  if (build.schema === 1) {
+    return build.iosTeamId === undefined && teamId === DEFAULT_APPLE_TEAM_ID;
+  }
+  return build.schema === 2 && build.iosTeamId === teamId;
+}
+
+module.exports = { resolveAppleTeamId, matchesIosSigningTeam };

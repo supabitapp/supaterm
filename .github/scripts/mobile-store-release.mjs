@@ -4,11 +4,11 @@ import * as NodeFS from "node:fs";
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
-import { resolveAppleTeamId } from "./apple-team.cjs";
+import { matchesIosSigningTeam, resolveAppleTeamId } from "./apple-team.cjs";
 
 export function validateStoreBuild(build) {
   if (
-    build.schema !== 1 ||
+    (build.schema !== 1 && !(build.platform === "ios" && build.schema === 2)) ||
     !["ios", "android"].includes(build.platform) ||
     !/^[a-f0-9]{40}$/.test(build.sha) ||
     !/^\d+\.\d+\.\d+$/.test(build.version) ||
@@ -75,7 +75,7 @@ export function selectReviewBuilds(candidates, sha, binaryArtifacts, version, io
     if (build.sha !== sha) continue;
     if (
       build.platform === "ios" &&
-      (build.iosTeamId !== resolveAppleTeamId(process.env.IOS_SIGNING_TEAM_ID) ||
+      (!matchesIosSigningTeam(build, resolveAppleTeamId(process.env.IOS_SIGNING_TEAM_ID)) ||
         (iosBuildNumber && build.buildNumber !== iosBuildNumber))
     )
       continue;
@@ -115,7 +115,7 @@ if (process.argv[1] && NodeURL.pathToFileURL(process.argv[1]).href === import.me
       digest.update(chunk);
     const build = validateStoreBuild({
       sha256: digest.digest("hex"),
-      schema: 1,
+      schema: process.env.MOBILE_PLATFORM === "ios" ? 2 : 1,
       platform: process.env.MOBILE_PLATFORM,
       sha: process.env.MOBILE_SOURCE_SHA,
       projectFullName: "@supabitapp/supaterm",

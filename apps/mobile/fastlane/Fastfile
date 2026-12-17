@@ -238,12 +238,12 @@ platform :ios do
       UI.success("Resumed review submission for #{version} (#{build_number})")
       next
     end
-    editable = app.get_edit_app_store_version(platform: "IOS")
+    editable = app.get_edit_app_store_version(platform: "IOS", includes: "appStoreReviewDetail")
     if editable
       unless editable.version_string == version
         UI.user_error!("iOS has a different editable version (#{editable.version_string}). Resolve it in App Store Connect before submitting #{version}.")
       end
-      review_detail_for_qr(editable, qr_path)
+      review_detail_for_qr(editable, qr_path) if editable.app_store_review_detail
     end
 
     submission_options = {

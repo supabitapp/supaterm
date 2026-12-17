@@ -1,4 +1,4 @@
-const { resolveAppleTeamId } = require("./apple-team.cjs");
+const { matchesIosSigningTeam, resolveAppleTeamId } = require("./apple-team.cjs");
 
 function environmentName(profile, platform) {
   if (!["production", "preview:dev"].includes(profile)) {
@@ -28,10 +28,9 @@ async function findBuilds({ github, context, profile, platform, version, fingerp
       const payload = deployment.payload;
       if (
         !payload ||
-        payload.schema !== 1 ||
         payload.profile !== profile ||
         payload.platform !== platform ||
-        (platform === "ios" && payload.iosTeamId !== iosTeamId)
+        (platform === "ios" ? !matchesIosSigningTeam(payload, iosTeamId) : payload.schema !== 1)
       ) {
         continue;
       }
@@ -82,7 +81,7 @@ async function recordBuild({
     transient_environment: profile === "preview:dev",
     production_environment: profile === "production",
     payload: {
-      schema: 1,
+      schema: platform === "ios" ? 2 : 1,
       profile,
       platform,
       version,
