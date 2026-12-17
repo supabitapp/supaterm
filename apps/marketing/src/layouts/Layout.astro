@@ -5,7 +5,7 @@ import { getImage, Image } from "astro:assets";
 // The footer shows the app icon: Icon Composer's render on the macOS 824/1024 grid.
 import appIcon from "../assets/app-icon.webp";
 import socialCard from "../assets/social-card.webp";
-import dmSansLatinUrl from "../assets/fonts/dm-sans-latin.woff2?url";
+import alloLatinUrl from "../assets/fonts/allo-latin.woff2?url";
 import "../styles/fonts.css";
 import { GITHUB_REPOSITORY_URL, ICON_DESIGNER_URL, PREVIOUS_ICON_DESIGNER_URL } from "../lib/site";
 
@@ -59,7 +59,7 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
     <meta name="twitter:image:alt" content={socialImageAlt} />
     <link
       rel="preload"
-      href={dmSansLatinUrl}
+      href={alloLatinUrl}
       as="font"
       type="font/woff2"
       crossorigin="anonymous"
@@ -167,7 +167,7 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
     --border-strong: rgba(255, 255, 255, 0.14);
     --accent: oklch(0.68 0.17 250);
     --warn: oklch(0.76 0.15 75);
-    --font-sans: "DM Sans", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    --font-sans: "Allo", "Allo fallback", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
     --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, monospace;
   }
 
@@ -186,7 +186,6 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
     background: var(--bg);
     color: var(--fg);
     font-family: var(--font-sans);
-    font-feature-settings: "ss01", "ss02";
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     min-height: 100vh;
