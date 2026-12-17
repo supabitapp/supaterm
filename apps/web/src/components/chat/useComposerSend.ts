@@ -1127,6 +1127,7 @@ export function useComposerSend(input: ComposerSendInput) {
           ? draftSendGroup(
               useComposerDraftStore.getState().getDraftSession(draftId)?.group,
               environmentId,
+              multipleTargets.length > 1 ? title : null,
             )
           : undefined;
       const targets =
