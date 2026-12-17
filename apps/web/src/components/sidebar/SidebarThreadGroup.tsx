@@ -16,7 +16,6 @@ import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import {
   AlarmClockIcon,
-  ChevronDownIcon,
   CircleCheckIcon,
   ClockIcon,
   EllipsisIcon,
@@ -52,6 +51,7 @@ import {
 } from "../Sidebar.snooze";
 import { requestCustomSnooze } from "../customSnoozeDialogStore";
 import { Button } from "../ui/button";
+import { DisclosureChevron } from "../ui/disclosure-chevron";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
 import {
@@ -84,7 +84,7 @@ export interface ThreadGroupOutline extends ThreadGroupHeading {
 const threadKeyOf = (thread: Thread) =>
   scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
 
-// Lower is more urgent. A status left out, like offline, leaves the heading its count.
+// Lower is more urgent. A status left out, like offline, shows no icon beside the count.
 const HEADING_STATUS_RANK: Partial<Record<SidebarTopStatusKind, number>> = {
   input: 0,
   action: 0,
@@ -280,7 +280,7 @@ export function SidebarThreadGroup(props: {
       data-testid={`sidebar-thread-group-${group.id}`}
       // The gap above is padding: the drag preview sums row heights and ignores margins.
       className={cn(
-        "group/thread-group relative flex h-9 shrink-0 list-none items-center pt-1",
+        "group/thread-group @container/thread-group relative flex h-9 shrink-0 list-none items-center pt-1",
         props.tint &&
           cn(
             "isolate before:absolute before:inset-x-0 before:top-1 before:bottom-0 before:-z-10 before:rounded-t-md",
@@ -327,9 +327,9 @@ export function SidebarThreadGroup(props: {
             : "text-sidebar-foreground/75 hover:text-sidebar-foreground",
         )}
       >
-        <ChevronDownIcon
-          className={cn("size-3 shrink-0 text-icon-muted", collapsed && "-rotate-90")}
-        />
+        <span className="flex shrink-0 text-icon-muted">
+          <DisclosureChevron open={!collapsed} />
+        </span>
         {group.icon ? <ThreadGroupIcon icon={group.icon} className="size-4 shrink-0" /> : null}
         <SharedTooltipTrigger
           render={
@@ -365,7 +365,7 @@ export function SidebarThreadGroup(props: {
         ) : null}
         <span
           className={cn(
-            "flex min-w-3 justify-center text-xs font-normal text-secondary-label tabular-nums not-any-pointer-coarse:group-has-[[data-sidebar-action-for]:focus-visible]/thread-group:opacity-0 not-any-pointer-coarse:group-any-hover/thread-group:opacity-0",
+            "flex min-w-3 items-center justify-center gap-1 text-xs font-normal text-secondary-label tabular-nums not-any-pointer-coarse:group-has-[[data-sidebar-action-for]:focus-visible]/thread-group:opacity-0 not-any-pointer-coarse:group-any-hover/thread-group:opacity-0",
             menuOpen && "not-any-pointer-coarse:opacity-0",
           )}
         >
@@ -373,19 +373,17 @@ export function SidebarThreadGroup(props: {
             <>
               <TopStatusIcon
                 icon={status.icon ?? "working"}
-                className={cn(
-                  "size-3",
-                  headingStatus.kind === "waiting" ? "text-info-foreground" : status.className,
-                )}
+                className={
+                  headingStatus.kind === "waiting" ? "text-info-foreground" : status.className
+                }
               />
               <span className="sr-only">{status.label}</span>
             </>
-          ) : (
-            <>
-              {props.outline.count}
-              {props.outline.partial ? "+" : null}
-            </>
-          )}
+          ) : null}
+          <span className={cn(status && "sr-only @min-[13rem]/thread-group:not-sr-only")}>
+            {props.outline.count}
+            {props.outline.partial ? "+" : null}
+          </span>
         </span>
       </button>
       <Menu

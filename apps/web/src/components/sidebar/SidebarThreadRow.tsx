@@ -673,10 +673,15 @@ const TOP_STATUS_ICONS = {
   woke: ClockSnoozeIcon,
 } as const;
 
-export function TopStatusIcon(props: { icon: keyof typeof TOP_STATUS_ICONS; className: string }) {
+export function TopStatusIcon(props: {
+  icon: keyof typeof TOP_STATUS_ICONS;
+  className?: string | undefined;
+}) {
   const Icon = TOP_STATUS_ICONS[props.icon];
   // Icons center on the line box; Inter's caps sit half a pixel above its middle.
-  return <Icon aria-hidden className={cn("shrink-0 -translate-y-[0.5px]", props.className)} />;
+  return (
+    <Icon aria-hidden className={cn("size-3.5 shrink-0 -translate-y-[0.5px]", props.className)} />
+  );
 }
 
 // Status hues follow the system-wide convention set by sidebar v1 and the
@@ -806,7 +811,7 @@ export function ThreadTopStatusLabel(props: {
   const { topStatus, status, thread } = props;
   return (
     <span className={cn("inline-flex items-center gap-1 font-medium", topStatus.className)}>
-      {topStatus.icon ? <TopStatusIcon icon={topStatus.icon} className="size-3.5" /> : null}
+      {topStatus.icon ? <TopStatusIcon icon={topStatus.icon} /> : null}
       {topStatus.label}
       {shouldShowSidebarV2Duration(status) ? (
         <span aria-hidden>
@@ -1767,7 +1772,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         ) : statusIconOnly ? (
           topStatus?.icon ? (
             <span className={cn("inline-flex shrink-0", topStatus.className)}>
-              <TopStatusIcon icon={topStatus.icon} className="size-3.5" />
+              <TopStatusIcon icon={topStatus.icon} />
               <span className="sr-only">{topStatus.label}</span>
             </span>
           ) : null
@@ -1775,7 +1780,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           <>
             {topStatus?.icon && !showDuration ? (
               <span className={cn("inline-flex shrink-0", topStatus.className)}>
-                <TopStatusIcon icon={topStatus.icon} className="size-3.5" />
+                <TopStatusIcon icon={topStatus.icon} />
                 <span className="sr-only">{topStatus.label}</span>
               </span>
             ) : null}
