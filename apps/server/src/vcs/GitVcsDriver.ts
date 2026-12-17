@@ -1213,6 +1213,45 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
   const excludedPathspecs = (excludePaths: ReadonlyArray<string> | undefined) =>
     (excludePaths ?? []).map((relativePath) => `:(exclude,literal)${relativePath}`);
 
+  const restoreDirectoryCase = Effect.fn("GitVcsDriver.restoreDirectoryCase")(function* (
+    cwd: string,
+    tracked: string,
+  ) {
+    if (!tracked.startsWith("M ") && !tracked.includes("\0M ")) return;
+    const restored = new Set<string>();
+    const previous = new Map<string, string>();
+    for (const entry of tracked.split("\0")) {
+      if (!entry.startsWith("M ") && !entry.startsWith("H ")) continue;
+      for (let end = entry.indexOf("/", 2); end !== -1; end = entry.indexOf("/", end + 1)) {
+        const directory = entry.slice(2, end);
+        if (entry.startsWith("M ")) restored.add(directory);
+        else previous.set(directory.toLowerCase(), directory);
+      }
+    }
+    for (const directory of restored) {
+      const old = previous.get(directory.toLowerCase());
+      if (old === undefined || old === directory || restored.has(old)) continue;
+      const from = path.join(cwd, old);
+      const to = path.join(cwd, directory);
+      const source = yield* fileSystem.stat(from).pipe(Effect.option);
+      if (
+        Option.isNone(source) ||
+        source.value.type !== "Directory" ||
+        Option.isNone(source.value.ino)
+      ) {
+        continue;
+      }
+      const target = yield* fileSystem.stat(to).pipe(Effect.option);
+      if (
+        Option.isSome(target) &&
+        source.value.dev === target.value.dev &&
+        Option.contains(target.value.ino, source.value.ino.value)
+      ) {
+        yield* fileSystem.rename(from, to);
+      }
+    }
+  });
+
   const checkpointIdentity: NodeJS.ProcessEnv = {
     GIT_AUTHOR_NAME: "Supaterm",
     GIT_AUTHOR_EMAIL: "supaterm@users.noreply.github.com",
@@ -2444,7 +2483,7 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
       const tracked = yield* execute({
         operation,
         cwd: input.cwd,
-        args: ["ls-files", "--cached", `--with-tree=${commitOid}`, "-z", "--", ...scope],
+        args: ["ls-files", "--cached", `--with-tree=${commitOid}`, "-t", "-z", "--", ...scope],
       });
       const config =
         tracked.stdout.length > 0
@@ -2651,6 +2690,20 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
         }
       }
       yield* resetIndex;
+      if (ignoreCase) {
+        yield* restoreDirectoryCase(input.cwd, tracked.stdout).pipe(
+          Effect.mapError(
+            (cause) =>
+              new VcsProcessExitError({
+                operation,
+                command: "git restore",
+                cwd: input.cwd,
+                exitCode: 0,
+                detail: `Could not restore the checkpoint directory spelling: ${cause.message}`,
+              }),
+          ),
+        );
+      }
 
       // A submodule without this ref was not captured, and restoring it to HEAD would lose edits.
       // The root is already restored, so a failing submodule must not hide that from the caller.
