@@ -119,7 +119,7 @@ export function HostPressurePill(props: {
         singleLine={!expanded}
         expanded={expanded}
         onExpandedChange={setExpanded}
-        onCollapsedHeightChange={props.onCollapsedHeightChange}
+        onCollapsedHeightChange={expanded ? undefined : props.onCollapsedHeightChange}
       >
         <Details
           strained={strained}
