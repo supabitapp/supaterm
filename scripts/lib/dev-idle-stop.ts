@@ -6,8 +6,6 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
-import { processTreePids } from "./dev-memory-limit.ts";
-
 export const DEFAULT_DEV_IDLE_STOP_MINUTES = 30;
 
 export class DevRunnerIdleStopError extends Schema.TaggedError<DevRunnerIdleStopError>()(
@@ -21,29 +19,28 @@ export class DevRunnerIdleStopError extends Schema.TaggedError<DevRunnerIdleStop
 
 const portOf = (address: string) => address.slice(address.lastIndexOf(":") + 1);
 
-/** `lsof -F n` prints each socket as `n<local>` or `n<local>-><remote>`. */
-const socketNames = (output: string) =>
-  output
-    .split("\n")
-    .filter((line) => line.startsWith("n"))
-    .map((line) => line.slice(1));
-
-/** Whether anything holds a connection to a port this process tree listens on. */
-const clientConnected = Effect.fn("DevRunner.clientConnected")(function* () {
+/** Whether anything holds a connection to a port the dev server's process group listens on. */
+const clientConnected = Effect.fn("DevRunner.clientConnected")(function* (groupId: number) {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-  const processes = (yield* spawner.lines(ChildProcess.make("ps", ["-axo", "pid=,ppid="]))).map(
-    (line) => {
-      const [pid, ppid] = line.trim().split(/\s+/u).map(Number);
-      return { pid: pid!, ppid: ppid! };
-    },
-  );
-  const pids = [...processTreePids(process.pid, processes)].join(",");
+  // `-F n` prints each socket as `n<local>` or `n<local>-><remote>`.
   const sockets = (state: string) =>
     spawner
-      .string(
-        ChildProcess.make("lsof", ["-nP", "-a", "-p", pids, "-iTCP", `-sTCP:${state}`, "-Fn"]),
+      .lines(
+        ChildProcess.make("lsof", [
+          "-nP",
+          "-a",
+          "-g",
+          String(groupId),
+          "-iTCP",
+          `-sTCP:${state}`,
+          "-Fn",
+        ]),
       )
-      .pipe(Effect.map(socketNames));
+      .pipe(
+        Effect.map((lines) =>
+          lines.filter((line) => line.startsWith("n")).map((line) => line.slice(1)),
+        ),
+      );
   const listening = new Set((yield* sockets("LISTEN")).map(portOf));
   return (yield* sockets("ESTABLISHED")).some((name) =>
     listening.has(portOf(name.split("->")[0]!)),
@@ -55,13 +52,14 @@ const clientConnected = Effect.fn("DevRunner.clientConnected")(function* () {
  * dev server, and fails once none has for `idleMinutes`. A failed check counts as connected.
  */
 export const enforceDevIdleStop = Effect.fn("DevRunner.enforceDevIdleStop")(function* (
+  groupId: number,
   idleMinutes: number,
 ) {
   if ((yield* HostProcess.Platform) === "win32" || idleMinutes <= 0) return yield* Effect.never;
   let idleSince = yield* Clock.currentTimeMillis;
   while (true) {
     yield* Effect.sleep("1 minute");
-    const connected = yield* clientConnected().pipe(Effect.orElseSucceed(() => true));
+    const connected = yield* clientConnected(groupId).pipe(Effect.orElseSucceed(() => true));
     const now = yield* Clock.currentTimeMillis;
     if (connected) idleSince = now;
     else if (now - idleSince >= idleMinutes * 60_000) {

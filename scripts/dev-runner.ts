@@ -1034,7 +1034,9 @@ export const runDevRunnerWithInput = Effect.fn("dev-runner.runDevRunnerWithInput
         }),
     ),
     Effect.raceFirst(enforceDevMemoryLimit(memoryLimitBytes)),
-    Effect.raceFirst(enforceDevIdleStop(input.idleStopMinutes ?? DEFAULT_DEV_IDLE_STOP_MINUTES)),
+    Effect.raceFirst(
+      enforceDevIdleStop(child.pid, input.idleStopMinutes ?? DEFAULT_DEV_IDLE_STOP_MINUTES),
+    ),
   );
   if (exitCode !== 0) {
     return yield* new DevRunnerProcessExitError({

@@ -40,7 +40,7 @@ function parseProcStatusBytes(status: string): number {
   return (kib("VmRSS") + kib("VmSwap")) * 1024;
 }
 
-export function processTreePids(rootPid: number, processes: ReadonlyArray<ProcessSample>) {
+function processTreePids(rootPid: number, processes: ReadonlyArray<ProcessSample>) {
   const tree = new Set([rootPid]);
   for (let grew = true; grew;) {
     grew = false;
