@@ -99,6 +99,8 @@ interface RuleHarnessOptions {
 
 interface BatchFixtureCase {
   readonly ruleName: string;
+  readonly pluginName: string;
+  readonly pluginPath: string;
   readonly filename: string;
   readonly ruleOptions: ReadonlyArray<unknown>;
   readonly source: string;
@@ -187,7 +189,6 @@ const executeFixtureBatch = Effect.fnUntraced(function* (cases: ReadonlyArray<Ba
   const configPath = path.join(fixtureDir, ".oxlintrc.json");
   const repoRoot = path.join(import.meta.dirname, "..", "..");
   const oxlintBin = path.join(path.dirname(oxlintPackageJsonPath), "bin", "oxlint");
-  const pluginPath = path.join(repoRoot, "oxlint-plugin-supaterm", "index.ts");
 
   const overrides: Array<{
     readonly files: ReadonlyArray<string>;
@@ -212,7 +213,14 @@ const executeFixtureBatch = Effect.fnUntraced(function* (cases: ReadonlyArray<Ba
   yield* fs.writeFileString(
     configPath,
     yield* encodeOxlintConfig({
-      jsPlugins: [{ name: "supaterm", specifier: pluginPath }],
+      jsPlugins: [
+        ...new Map(
+          cases.map((entry) => [
+            entry.pluginName,
+            { name: entry.pluginName, specifier: path.join(repoRoot, entry.pluginPath) },
+          ]),
+        ).values(),
+      ],
       rules: {},
       overrides,
     }),
@@ -356,6 +364,10 @@ export const createOxlintRuleHarness = (
     pluginName && shortRuleName ? `${pluginName}\\(${shortRuleName}\\)` : ruleName;
   const filename = options.filename ?? "fixture.ts";
   const ruleOptions = options.ruleOptions ?? [];
+  const plugin = {
+    pluginName: options.pluginName ?? "supaterm",
+    pluginPath: options.pluginPath ?? "oxlint-plugin-supaterm/index.ts",
+  };
 
   const expectFailure = <R>(
     effect: Effect.Effect<string, BatchError, R>,
@@ -380,7 +392,7 @@ export const createOxlintRuleHarness = (
     );
 
   const run: RuleHarness["run"] = (source) =>
-    executeFixtureBatch([{ ruleName, filename, ruleOptions, source }]).pipe(
+    executeFixtureBatch([{ ruleName, ...plugin, filename, ruleOptions, source }]).pipe(
       Effect.flatMap((results) => unwrapBatchCase({ _tag: "Success", results }, 0)),
     );
 
@@ -390,7 +402,7 @@ export const createOxlintRuleHarness = (
   const registerCase = (source: string) => {
     const batch = getOrCreatePendingBatch();
     const caseIndex = batch.cases.length;
-    batch.cases.push({ ruleName, filename, ruleOptions, source });
+    batch.cases.push({ ruleName, ...plugin, filename, ruleOptions, source });
     return { batch, caseIndex };
   };
 

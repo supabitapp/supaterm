@@ -1,6 +1,6 @@
 import { recolorHex, type Channel } from "./channels.ts";
 import { drawBolt, BOLT_GRID } from "./bolt.ts";
-import { ICON } from "./palette.ts";
+import { ICON, inChannel } from "./palette.ts";
 import { boltSvgParts } from "./svg.ts";
 
 /** The app icon's Icon Composer layers, bottom to top. */
@@ -39,12 +39,12 @@ function group(svg: string, id: string) {
  * `channel`'s Icon Composer layers as SVG documents the keycap SVG's size: the housing, backlight
  * and key from `keycap`, and the legend, B in its glow, from the bolt.
  */
-export function iconLayerSvgs(keycap: string, channel: Channel) {
+export function iconLayerSvgs(source: string, channel: Channel) {
+  const keycap = recolorSvg(source, channel);
   const open = keycap.slice(0, keycap.indexOf(">") + 1);
   const defs = keycap.slice(keycap.indexOf("<defs>"), keycap.indexOf("</defs>") + "</defs>".length);
-  const document = (body: string, ownDefs = defs) =>
-    recolorSvg(`${open}\n${body}\n${ownDefs}\n</svg>\n`, channel);
-  const bolt = boltSvgParts(drawBolt(), ICON);
+  const document = (body: string, ownDefs = defs) => `${open}\n${body}\n${ownDefs}\n</svg>\n`;
+  const bolt = boltSvgParts(drawBolt(), inChannel(ICON, channel));
   const scale = ICON_BOLT.height / BOLT_GRID.height;
   return {
     housing: document(group(keycap, KEYCAP_GROUPS.housing)),
@@ -62,10 +62,7 @@ export function iconLayerSvgs(keycap: string, channel: Channel) {
  * legend without the keycap around it, for surfaces that can't draw the keycap's depth.
  */
 export function boltOnFaceSvg(channel: Channel, size: number, boltHeight: number) {
-  const bolt = boltSvgParts(drawBolt(), ICON);
+  const bolt = boltSvgParts(drawBolt(), inChannel(ICON, channel));
   const scale = (boltHeight * 1000) / BOLT_GRID.height;
-  return recolorSvg(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 1000 1000"><defs>${bolt.defs}</defs><rect width="1000" height="1000" fill="${KEY_FACE}"/><g transform="translate(500 500) scale(${scale}) translate(-500 -500)">\n${bolt.body}\n</g></svg>\n`,
-    channel,
-  );
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 1000 1000"><defs>${bolt.defs}</defs><rect width="1000" height="1000" fill="${KEY_FACE}"/><g transform="translate(500 500) scale(${scale}) translate(-500 -500)">\n${bolt.body}\n</g></svg>\n`;
 }
