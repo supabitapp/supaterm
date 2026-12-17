@@ -23,7 +23,9 @@ permissions:
 # Keyed by ref so a skipped dispatch from another ref cannot replace a pending main deploy.
 # A re-run keeps its original commit, so redeploy by dispatching from main.
 concurrency:
-  group: push-deploy-${{ github.ref }}
+  group: >-
+    push-deploy-${{ github.ref }}${{
+      github.event_name == 'push' && contains(github.event.head_commit.message, '[skip publish]') && '-skip-publish' || '' }}
   cancel-in-progress: false
 
 jobs:
@@ -32,6 +34,7 @@ jobs:
     # The release environment also allows v*.*.* tags, which would deploy an old Worker.
     if: >-
       github.repository == 'supabitapp/supaterm' && github.ref == 'refs/heads/main' &&
+      !(github.event_name == 'push' && contains(github.event.head_commit.message, '[skip publish]')) &&
       (vars.PUSH_DEPLOY_HOLD == '' || (github.event_name == 'workflow_dispatch' &&
       (inputs.target == 'staging' || inputs.target == 'production')))
     runs-on: depot-ubuntu-24.04

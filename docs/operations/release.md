@@ -76,6 +76,16 @@ number. The public version and source commit are shared across platforms.
 - Stable releases redeploy the `app.supaterm.com` link forwarding Worker after the release is published.
 - Release macOS jobs require Apple credentials from 1Password. Windows signing is auto-detected from its Azure secrets.
 
+## Skip automatic publication for one change
+
+A PR title containing `[skip publish]` skips automatic macOS preview builds on open, reopen,
+and push. Apply `preview:mac` to request a preview explicitly.
+
+Include `[skip publish]` in the head commit message of a push to `main` to skip automatic
+Mobile Production and both push gateway deploys for that push. When squash-merging, keep the
+marker in the squash commit message. CI, manual dispatches, and scheduled workflows still run
+as usual.
+
 ## Apple release controls
 
 Set GitHub Actions **repository variables** to pause publication before changing credentials.
