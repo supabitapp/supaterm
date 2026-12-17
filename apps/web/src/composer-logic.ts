@@ -54,6 +54,20 @@ export function composerRequiresModifier(
   );
 }
 
+export function composerShortcutContext(input: {
+  isDraftThread: boolean;
+  isRunning: boolean;
+  requiresModifier: boolean;
+}) {
+  return {
+    composerFocus: true,
+    editableFocus: true,
+    draftThreadRoute: input.isDraftThread,
+    turnRunning: input.isRunning,
+    composerRequiresModifier: input.requiresModifier,
+  };
+}
+
 export function composerSubmissionIntentForKey(input: {
   event: ShortcutEventLike & { isComposing?: boolean; keyCode?: number; repeat?: boolean };
   keybindings: ResolvedKeybindingsConfig;
@@ -86,11 +100,11 @@ export function composerSubmissionIntentForKey(input: {
         }),
     readContext: () => ({
       ...(typeof input.context === "function" ? input.context() : input.context),
-      composerFocus: true,
-      editableFocus: true,
-      draftThreadRoute: input.isDraftThread,
-      turnRunning: input.isRunning === true,
-      composerRequiresModifier: composerRequiresModifier(input.sendShortcut, input.prompt ?? ""),
+      ...composerShortcutContext({
+        isDraftThread: input.isDraftThread,
+        isRunning: input.isRunning === true,
+        requiresModifier: composerRequiresModifier(input.sendShortcut, input.prompt ?? ""),
+      }),
     }),
   });
   if (command === "composer.sendAlternate" && input.isRunning) return "alternate";
@@ -167,15 +181,14 @@ export function composerSendShortcutLabels(input: {
   }
   const options = {
     platform,
-    context: {
-      composerFocus: true,
-      draftThreadRoute: isDraftThread,
-      turnRunning: isRunning,
-      composerRequiresModifier: composerRequiresModifier(
+    context: composerShortcutContext({
+      isDraftThread,
+      isRunning,
+      requiresModifier: composerRequiresModifier(
         input.sendShortcut,
         input.hasMultilinePrompt ? "\n" : "",
       ),
-    },
+    }),
   };
   const alternate = isRunning
     ? shortcutLabelForCommand(keybindings, "composer.sendAlternate", options)
@@ -185,6 +198,10 @@ export function composerSendShortcutLabels(input: {
     isDraftThread ? "composer.sendBackground" : "composer.sendAndNewThread",
     options,
   );
+  if (!isDraftThread && !isRunning && labels.next === undefined) {
+    const next = shortcutLabelForCommand(keybindings, "composer.sendAndNextThread", options);
+    if (next) labels.next = next;
+  }
   if (alternate && labels.alternate === undefined) labels.alternate = alternate;
   if (background && labels.background === undefined) labels.background = background;
   return labels;

@@ -17,6 +17,7 @@ import {
   filterSearchableThreads,
   threadSearchSubject,
 } from "@supaterm/client-runtime/state/thread-search";
+import type { ShortcutMatchContext } from "../keybindings";
 import type { PaneSplitEdge } from "../chatPanes/layout";
 import type { CommandPaletteLinkedThreads } from "../commandPaletteBus";
 import type { DraftId } from "../composerDraftStore";
@@ -245,6 +246,7 @@ export interface CommandPaletteItem {
   readonly titleLeadingContent?: ReactNode;
   readonly titleTrailingContent?: ReactNode;
   readonly shortcutCommand?: KeybindingCommand;
+  readonly shortcutContext?: Partial<ShortcutMatchContext>;
   readonly secondary?: boolean;
 }
 

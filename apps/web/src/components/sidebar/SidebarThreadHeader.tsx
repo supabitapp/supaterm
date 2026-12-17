@@ -2,7 +2,8 @@ import { FolderPlusIcon, SquarePenIcon } from "@supaterm/icons";
 import { useGT } from "gt-react";
 import { type ComponentProps, type MouseEvent, type ReactNode } from "react";
 
-import { useShortcutLabel } from "../../hooks/useShortcutLabel";
+import { Kbd } from "../ui/kbd";
+import { useShortcutHint, useShortcutLabel } from "../../hooks/useShortcutLabel";
 import { TooltipShortcutLabel } from "../ui/tooltip";
 import { cn } from "~/lib/utils";
 import { SidebarMenuButton } from "../ui/sidebar";
@@ -25,6 +26,7 @@ export function SidebarThreadHeader({
   newThreadActive,
 }: SidebarThreadHeaderProps) {
   const gt = useGT();
+  const hint = useShortcutHint("chat.newLocal");
   const newThreadShortcut = useShortcutLabel("chat.newLocal");
   const newThreadLabel = gt`New thread`;
   return (
@@ -42,6 +44,7 @@ export function SidebarThreadHeader({
         <SidebarHeaderIconButton label={gt`Add project`} onClick={onNewProject}>
           <FolderPlusIcon />
         </SidebarHeaderIconButton>
+        {hint ? <Kbd aria-hidden>{hint}</Kbd> : null}
         <SidebarHeaderIconButton
           label={newThreadLabel}
           tooltip={

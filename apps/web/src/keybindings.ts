@@ -130,6 +130,16 @@ export function shortcutForContext(
   return resolveShortcutForComposerModifier(binding, Boolean(context.composerRequiresModifier));
 }
 
+function isBrowserWindowShortcut(shortcut: KeybindingShortcut, platform: string) {
+  if (shortcut.key !== "w" && shortcut.key !== "n") return false;
+  const mac = isMacPlatform(platform);
+  return matchesKeybindingShortcutModifiers(
+    { metaKey: mac, ctrlKey: !mac, shiftKey: false, altKey: false },
+    shortcut,
+    platform,
+  );
+}
+
 export function effectiveShortcutsForCommand(
   keybindings: ResolvedKeybindingsConfig,
   command: KeybindingCommand,
@@ -166,6 +176,7 @@ export function effectiveShortcutsForCommand(
     if (!matchesWhenClause(binding.whenAst, context)) continue;
 
     const shortcut = shortcutForContext(binding, context);
+    if (!context.isDesktop && isBrowserWindowShortcut(shortcut, platform)) continue;
     const conflictKey = shortcutConflictKey(shortcut, platform);
     if (claimedShortcuts.has(conflictKey)) {
       continue;
@@ -419,6 +430,28 @@ export function isThreadNavigationShortcut(
     threadTraversalDirectionFromCommand(command) !== null ||
     threadJumpIndexFromCommand(command ?? "") !== null
   );
+}
+
+export function shortcutHintForModifiers(
+  modifiers: ShortcutModifierStateLike,
+  keybindings: ResolvedKeybindingsConfig,
+  command: KeybindingCommand,
+  platform: string,
+) {
+  const mac = isMacPlatform(platform);
+  if (!(mac ? modifiers.metaKey : modifiers.ctrlKey)) return null;
+  const shortcut = effectiveShortcutsForCommand(keybindings, command, { platform }).find((key) =>
+    matchesKeybindingShortcutModifiers(
+      {
+        ...modifiers,
+        altKey: modifiers.altKey || key.altKey,
+        shiftKey: modifiers.shiftKey || key.shiftKey,
+      },
+      key,
+      platform,
+    ),
+  );
+  return shortcut ? formatShortcutLabel(shortcut, platform) : null;
 }
 
 export function shouldShowThreadJumpHintsForModifiers(

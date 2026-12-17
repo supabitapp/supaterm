@@ -7,6 +7,7 @@ import {
 } from "@supaterm/contracts";
 import { useEffect, useEffectEvent } from "react";
 
+import { registerShortcutPicker } from "../shortcutHintState";
 import { isCommandPaletteOpen } from "~/commandPaletteBus";
 import { resolveShortcutCommand, shortcutLabelForCommand } from "~/keybindings";
 
@@ -80,8 +81,12 @@ export function usePickerShortcuts<T>({
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- subscribes a capture-phase window keydown listener for picker shortcuts while the picker is open
   useEffect(() => {
     if (!open) return;
+    const unregister = registerShortcutPicker();
     window.addEventListener("keydown", handleKeyDown, true);
-    return () => window.removeEventListener("keydown", handleKeyDown, true);
+    return () => {
+      unregister();
+      window.removeEventListener("keydown", handleKeyDown, true);
+    };
   }, [open]);
 
   return labels;

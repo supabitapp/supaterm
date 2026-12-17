@@ -6384,6 +6384,7 @@
     }
   ],
   "dbc0288da29ce1d4": "Söker i meddelanden…",
+  "bb8bfffcc79d4fc8": "Öppna sökning",
   "360702bf29668cf7": "Läser in mappar...",
   "4ed38c1a6fa4aa3a": "Värd för det nya repot",
   "7e94834409c08b43": "Skapar",
@@ -9850,6 +9851,7 @@
   "a6979d1580d6e58e": "Söker projektmodeller...",
   "1c0ea80db888744e": "Inga modeller hittades",
   "1b4fa45dbaca4b1d": "Leverantörsinställningar",
+  "440173d333cf55da": "Flerval",
   "e2e036127eaaceee": "Äldre modeller",
   "573648d51e8407c4": [["label"], ": Inaktiverad i inställningarna."],
   "4133fd562fbb0859": [["label"], ": Inte tillgänglig. ", ["message"]],
@@ -19839,6 +19841,7 @@
   "715dde6125c08bf5": "Hjälp",
   "d05f56d2129e990b": "Sök",
   "437cb4b5ea2420b8": "Hjälp",
+  "b0218088cb0cf61f": "Kortkommandon",
   "055ee2b070db4f97": "Skicka feedback",
   "eca431b6944ea91a": "Visa källkoden på GitHub",
   "8b0b990debc7e767": "Klicka igen för att stoppa tråden och markera den som klar",

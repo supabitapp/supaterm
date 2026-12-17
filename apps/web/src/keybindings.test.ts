@@ -20,6 +20,7 @@ import {
   resolveChatShortcutCommand,
   resolveShortcutCommand,
   shouldShowThreadJumpHintsForModifiers,
+  shortcutHintForModifiers,
   shortcutLabelForCommand,
   terminalNavigationShortcutData,
   type ShortcutEventLike,
@@ -272,6 +273,42 @@ describe("split/new/close terminal shortcuts", () => {
 });
 
 describe("thread navigation helpers", () => {
+  it("omits the browser close key on web and preserves a rebound shortcut", () => {
+    const options = { platform: "MacIntel", context: { isDesktop: false, isWeb: true } };
+    assert.isNull(
+      shortcutLabelForCommand(DEFAULT_RESOLVED_KEYBINDINGS, "rightPanel.close", options),
+    );
+    assert.equal(
+      shortcutLabelForCommand(DEFAULT_RESOLVED_KEYBINDINGS, "pane.close", {
+        platform: "MacIntel",
+        context: { isDesktop: true, paneClosable: true },
+      }),
+      "⌘W",
+    );
+    assert.isNull(
+      shortcutLabelForCommand(DEFAULT_RESOLVED_KEYBINDINGS, "terminal.close", {
+        platform: "Win32",
+        context: { isDesktop: false, terminalFocus: true },
+      }),
+    );
+    assert.isNull(shortcutLabelForCommand(DEFAULT_RESOLVED_KEYBINDINGS, "chat.newLocal", options));
+    const remapped = compileResolvedKeybindingsConfig([
+      { command: "rightPanel.close", key: "alt+w" },
+      { command: "rightPanel.close", key: "mod+w" },
+    ]);
+    assert.equal(shortcutLabelForCommand(remapped, "rightPanel.close", options), "⌥W");
+  });
+  it("reveals remapped pane shortcuts only while holding compatible modifiers", () => {
+    const command = "pane.focus.1";
+    const bindings = compileResolvedKeybindingsConfig([{ command, key: "mod+shift+1" }]);
+    const hint = (keys: Partial<ShortcutEventLike>) =>
+      shortcutHintForModifiers(event(keys), bindings, command, "MacIntel");
+    assert.equal(hint({ metaKey: true }), "⇧⌘1");
+    assert.equal(hint({ metaKey: true, shiftKey: true }), "⇧⌘1");
+    assert.isNull(hint({ metaKey: true, altKey: true }));
+    assert.isNull(hint({}));
+  });
+
   it("keeps default thread jumps off the web so the browser can switch tabs", () => {
     const input = event({ key: "1", metaKey: true });
     assert.isNull(

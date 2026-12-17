@@ -5,6 +5,7 @@ import {
   CircleHelpIcon,
   ClockIcon,
   GlobeIcon,
+  KeyboardIcon,
   MessageSquareTextIcon,
   SearchIcon,
   SettingsIcon,
@@ -20,7 +21,8 @@ import { openCommandPalette } from "../../commandPaletteBus";
 import { isElectron } from "../../env";
 import { useHiddenNavigationEntries } from "../../hooks/useHiddenNavigationEntries";
 import { useStartTriage, useTriageEnvironmentId } from "../../hooks/useStartTriage";
-import { useShortcutLabel } from "../../hooks/useShortcutLabel";
+import { Kbd } from "../ui/kbd";
+import { useShortcutHint, useShortcutLabel } from "../../hooks/useShortcutLabel";
 import { formatShortcutLabel } from "../../keybindings";
 import { cn } from "../../lib/utils";
 import { readLocalApi } from "../../localApi";
@@ -134,6 +136,7 @@ function SidebarSearchButton() {
   const gt = useGT();
   const { isMobile, setOpenMobile } = useSidebarMobile();
   const shortcut = useShortcutLabel("commandPalette.toggle");
+  const hint = useShortcutHint("commandPalette.toggle");
   return (
     <Tooltip>
       <TooltipTrigger
@@ -151,6 +154,11 @@ function SidebarSearchButton() {
         }
       >
         <SearchIcon />
+        {hint ? (
+          <Kbd aria-hidden className="absolute start-full ms-1">
+            {hint}
+          </Kbd>
+        ) : null}
       </TooltipTrigger>
       <TooltipPopup side="bottom" shortcut={shortcut}>
         <T>Search</T>
@@ -234,6 +242,7 @@ function openExternalLink(url: string) {
 
 function SidebarHelpItem({ closeMobileSidebar }: { closeMobileSidebar: () => void }) {
   const gt = useGT();
+  const navigate = useNavigate();
   const startTriage = useStartTriage();
   const triageEnvironmentId = useTriageEnvironmentId();
 
@@ -253,6 +262,15 @@ function SidebarHelpItem({ closeMobileSidebar }: { closeMobileSidebar: () => voi
           </TooltipPopup>
         </Tooltip>
         <MenuPopup side="top" align="end">
+          <MenuItem
+            onClick={() => {
+              closeMobileSidebar();
+              void navigate({ to: "/settings/keybindings" });
+            }}
+          >
+            <KeyboardIcon />
+            <T>Keyboard shortcuts</T>
+          </MenuItem>
           <MenuItem
             disabled={triageEnvironmentId === null}
             onClick={() => {

@@ -69,7 +69,12 @@ describe("composerSendShortcutLabels", () => {
   it("leaves Enter as a line break when sending needs the modifier", () => {
     expect(
       composerSendShortcutLabels({ ...input, platform: "Linux", sendShortcut: "mod-enter" }),
-    ).toEqual({ foreground: "Ctrl+Enter", newLine: "Enter", background: "Ctrl+Alt+Enter" });
+    ).toEqual({
+      foreground: "Ctrl+Enter",
+      newLine: "Enter",
+      next: "Ctrl+Shift+Enter",
+      background: "Ctrl+Alt+Enter",
+    });
   });
 
   it("keeps Enter as a line break while the software keyboard is open", () => {
