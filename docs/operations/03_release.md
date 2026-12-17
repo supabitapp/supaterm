@@ -54,7 +54,7 @@ Official desktop builds check `https://cdn.supaterm.com/updates/` for a platform
 ### Preserve iOS pairings across a team transfer
 
 1. Register `group.com.supaterm.mobile.credentials` for the production app alone and refresh its App Store profile in EAS. Keep `group.com.supaterm.mobile` for extension data. The [signing check](../../.github/scripts/verify-ios-signing.cjs) enforces the private group on the main app and its profile. The entitlement requires a native release.
-2. Before the transfer, ship the migration under SUPABIT. Install that build over a paired App Store installation and open it while unlocked. Verify saved connections and notification taps. Allow time for users to install and open the release. Users who skip it may need to pair again.
+2. Ship the migration under SUPABIT and install it over a paired App Store build with notifications enabled. Open it while unlocked. In Console, filter device logs by `credential-keychain` and confirm `Credential Keychain migration complete.` on a fresh launch. If migration is pending, unlock or foreground the app and repeat the fresh-launch check. Verify saved connections and notification taps in that launch. Allow time for users to install and open the release. Users who skip it may need to pair again.
 3. Once the app transfers, [transfer both App Groups](https://developer.apple.com/forums/thread/706128) before signing the recipient build. Install it through TestFlight over the migrated App Store version and verify saved connections and encrypted notification taps.
 
 ## Windows payload topology and update validation
