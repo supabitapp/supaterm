@@ -4155,6 +4155,36 @@ it("settles superseded reasoning before splitting a settled trailing activity gr
   ]);
 });
 
+it("shows a saved Home Screen widget after the work fold", () => {
+  const widget: OrchestrationV2TurnItem = {
+    ...base("item-widget", "2026-06-20T00:00:02.500Z", 2),
+    type: "dynamic_tool",
+    toolName: "execute",
+    input: {},
+    output: { widgetId: "home-widget:1", title: "Daily" },
+  };
+  const entries = buildThreadFeed([
+    projected(userMessage(), 0),
+    projected(command(), 1),
+    projected(widget, 2),
+    projected(assistantMessage("2026-06-20T00:00:04.000Z"), 3),
+  ]);
+  const rows = deriveThreadFeedPresentation(
+    entries,
+    {
+      runId,
+      status: "completed",
+      startedAt: "2026-06-20T00:00:01.000Z",
+      completedAt: "2026-06-20T00:00:04.000Z",
+    },
+    new Set(),
+  );
+  expect(rows.find((row) => row.type === "home-widget")).toMatchObject({
+    title: "Daily",
+    itemId: "item-widget",
+  });
+});
+
 describe("html renders", () => {
   const page = { attachmentId: "attachment-page", title: "Revenue", height: 320 };
   const renderCall = (

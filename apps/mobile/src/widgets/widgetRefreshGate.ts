@@ -197,3 +197,32 @@ export function installGatedWidgetRefresh<Id>(
     unsubscribePresence();
   };
 }
+
+export function withWidgetBindings<Id>(presence: WidgetPresenceTracker) {
+  let bindings = new Set<Id>();
+  const listeners = new Set<() => void>();
+  const getSnapshot = () => presence.getSnapshot() || bindings.size > 0;
+  return {
+    getSnapshot,
+    refresh: async () => {
+      await presence.refresh();
+      return getSnapshot();
+    },
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      const unsubscribe = presence.subscribe(listener);
+      return () => {
+        listeners.delete(listener);
+        unsubscribe();
+      };
+    },
+    needs(id: Id) {
+      return presence.getSnapshot() || bindings.has(id);
+    },
+    setBindings(next: readonly Id[]) {
+      if (next.length === bindings.size && next.every((id) => bindings.has(id))) return;
+      bindings = new Set(next);
+      for (const listener of listeners) listener();
+    },
+  };
+}

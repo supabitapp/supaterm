@@ -106,6 +106,7 @@ import type { McpAppReference } from "@supaterm/shared/mcpApp";
 import {
   compactDynamicToolOutput,
   htmlRenderFromToolItem,
+  homeWidgetFromToolItem,
   sentMessageFromToolItem,
   mcpAppFromToolItem,
 } from "@supaterm/shared/toolOutput";
@@ -215,6 +216,14 @@ type RawThreadFeedEntry = (
       readonly render: HtmlRenderReference;
     }
   | {
+      readonly type: "home-widget";
+      readonly id: string;
+      readonly createdAt: string;
+      readonly runId: RunId | null;
+      readonly itemId: TurnItemId;
+      readonly title: string;
+    }
+  | {
       readonly type: "sent-message";
       readonly id: string;
       readonly createdAt: string;
@@ -249,7 +258,10 @@ export function feedEntryHistoryEndOrdinal(entry: ThreadFeedEntry): number | und
 }
 
 type ThreadFeedEntryContent =
-  | Extract<RawThreadFeedEntry, { type: "message" | "html-render" | "sent-message" | "mcp-app" }>
+  | Extract<
+      RawThreadFeedEntry,
+      { type: "message" | "html-render" | "home-widget" | "sent-message" | "mcp-app" }
+    >
   | {
       readonly type: "activity-group";
       readonly agentToggle?: {
@@ -1465,6 +1477,7 @@ function feedEntryFoldRunId(entry: ThreadFeedEntry, runlessKey: RunId | null): R
   }
   return entry.type === "activity-group" ||
     entry.type === "html-render" ||
+    entry.type === "home-widget" ||
     entry.type === "sent-message" ||
     entry.type === "mcp-app"
     ? (entry.runId ?? runlessKey)
@@ -1901,6 +1914,7 @@ function latestRunsEqual(left: ThreadFeedLatestRun | null, right: ThreadFeedLate
 function staysOutOfFold(entry: ThreadFeedEntry): boolean {
   return (
     entry.type === "html-render" ||
+    entry.type === "home-widget" ||
     entry.type === "sent-message" ||
     entry.type === "mcp-app" ||
     (entry.type === "activity-group" &&
@@ -3334,6 +3348,25 @@ export function buildThreadFeed(
         runId: item.runId,
         itemId: item.id,
         render,
+      };
+      projectedEntriesCache.set(row, { attemptId, locale, entries: [entry] });
+      entries.push(entry);
+      entryRows.push(index);
+      continue;
+    }
+    const homeWidget =
+      item.type === "dynamic_tool" && item.status === "completed"
+        ? homeWidgetFromToolItem(item)
+        : undefined;
+    if (homeWidget !== undefined) {
+      const entry: RawThreadFeedEntry = {
+        type: "home-widget",
+        id: `home-widget:${row.visibility}:${row.sourceThreadId}:${row.sourceItemId}`,
+        historyEndOrdinal: item.ordinal,
+        createdAt,
+        runId: item.runId,
+        itemId: item.id,
+        title: homeWidget.title,
       };
       projectedEntriesCache.set(row, { attemptId, locale, entries: [entry] });
       entries.push(entry);

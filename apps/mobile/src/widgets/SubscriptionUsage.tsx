@@ -1,20 +1,17 @@
-import { HStack, ProgressView, Spacer, Text, VStack } from "@expo/ui/swift-ui";
+import { HStack, Spacer, Text, VStack } from "@expo/ui/swift-ui";
 import {
   accessibilityElement,
   accessibilityLabel,
-  containerBackground,
-  environment,
   fixedSize,
   font,
   foregroundStyle,
   frame,
   layoutPriority,
   lineLimit,
-  progressViewStyle,
-  tint,
-  widgetURL,
 } from "@expo/ui/swift-ui/modifiers";
-import { createWidget, type WidgetEnvironment } from "expo-widgets";
+import type { WidgetEnvironment } from "expo-widgets";
+import { registerWidget } from "./widgetLayout";
+import { appleLayout, type AppleLayout } from "./appleLayout";
 
 import type { SubscriptionUsageSnapshot as SubscriptionUsageProps } from "./subscriptionUsageSnapshot";
 
@@ -28,33 +25,17 @@ function SubscriptionUsage(
   widgetEnvironment: WidgetEnvironment<UsageConfiguration> & {
     showsContainerBackground?: boolean;
   },
+  layout: AppleLayout,
 ) {
   "widget";
-  // The extension evaluates this function without the app's module scope.
   const family = widgetEnvironment.widgetFamily;
   // Gallery snapshots can render an old timeline entry after it has expired.
-  const now = Math.max(widgetEnvironment.date?.getTime() ?? 0, Date.now());
+  const { primary, secondary, palette, monochrome, now } = layout;
   const accessory = family === "accessoryRectangular";
   const compact =
     family === "systemSmall" || accessory || widgetEnvironment.levelOfDetail === "simplified";
   const dense = family === "systemSmall" || family === "systemMedium";
   const limit = family === "systemExtraLarge" ? 6 : family === "systemLarge" ? 4 : 2;
-  const monochrome =
-    widgetEnvironment.widgetRenderingMode !== "fullColor" || widgetEnvironment.isLuminanceReduced;
-  const mode = props.theme?.mode;
-  const appearance =
-    mode === "light" || mode === "dark"
-      ? mode
-      : widgetEnvironment.colorScheme === "dark"
-        ? "dark"
-        : "light";
-  // StandBy can remove the card even in full color; text must then follow the host.
-  const palette =
-    !accessory && !monochrome && widgetEnvironment.showsContainerBackground !== false
-      ? props.theme?.[appearance]
-      : undefined;
-  const primary = palette?.foreground ?? "primary";
-  const secondary = palette?.secondary ?? "secondary";
   // English until the app publishes its first snapshot in the UI language.
   const text = props.text ?? {
     refresh: "Open Supaterm to refresh",
@@ -117,11 +98,7 @@ function SubscriptionUsage(
         : provider.detail;
     const hiddenCount =
       (period === "auto" ? (provider.totalWindows ?? windows.length) : windows.length) - limit;
-    const barModifiers = [
-      progressViewStyle("linear"),
-      frame({ height: 4 }),
-      ...(monochrome ? [] : [tint(provider.name === "Claude" ? "#d97757" : "#8e8e93")]),
-    ];
+    const color = provider.name === "Claude" ? "#d97757" : "#8e8e93";
     if (accessory) {
       return (
         <VStack
@@ -171,9 +148,7 @@ function SubscriptionUsage(
                   : text.openApp}
             </Text>
           </HStack>
-          {tightest ? (
-            <ProgressView value={tightest.remaining / 100} modifiers={barModifiers} />
-          ) : null}
+          {tightest ? layout.gauge(tightest.remaining / 100, color) : null}
         </VStack>
       );
     }
@@ -250,7 +225,7 @@ function SubscriptionUsage(
                 {text.percentLeft.replace("{remaining}", String(window.remaining))}
               </Text>
             </HStack>
-            <ProgressView value={window.remaining / 100} modifiers={barModifiers} />
+            {layout.gauge(window.remaining / 100, color)}
             {!compact ? (
               <Text modifiers={[font({ size: 10 }), foregroundStyle(secondary), lineLimit(1)]}>
                 {window.reset}
@@ -273,15 +248,7 @@ function SubscriptionUsage(
     <VStack
       alignment="leading"
       spacing={accessory || dense ? 2 : 6}
-      modifiers={[
-        ...(props.url ? [widgetURL(props.url)] : []),
-        ...(palette
-          ? [
-              containerBackground(palette.background, "widget"),
-              environment("colorScheme", appearance),
-            ]
-          : []),
-      ]}
+      modifiers={layout.container(props.url, "theme")}
     >
       {providers.length === 0 ? (
         <Text modifiers={[font({ textStyle: "caption" }), foregroundStyle(secondary)]}>
@@ -318,4 +285,4 @@ function SubscriptionUsage(
   );
 }
 
-export default createWidget("SubscriptionUsage", SubscriptionUsage);
+export default registerWidget("SubscriptionUsage", appleLayout, SubscriptionUsage);

@@ -1,12 +1,4 @@
-import {
-  Box,
-  Button,
-  Column,
-  getMaterialColors,
-  Row,
-  Spacer,
-  Text,
-} from "@expo/ui/jetpack-compose";
+import { Box, Column, Row, Spacer, Text } from "@expo/ui/jetpack-compose";
 import {
   background,
   cornerRadius,
@@ -17,28 +9,19 @@ import {
   size,
   width,
 } from "@expo/ui/jetpack-compose/modifiers";
-import { createWidget, type WidgetEnvironment } from "expo-widgets";
+import type { WidgetEnvironment } from "expo-widgets";
+import { registerWidget } from "./widgetLayout";
+import { androidLayout, type AndroidLayout } from "./androidLayout";
 
 import type { UsageSpendingSnapshot } from "./usageSpendingSnapshot";
 
-export function Spending(props: Partial<UsageSpendingSnapshot>, environment: WidgetEnvironment) {
+export function Spending(
+  props: Partial<UsageSpendingSnapshot>,
+  environment: WidgetEnvironment,
+  layout: AndroidLayout,
+) {
   "widget";
-  // The widget runtime evaluates this function without the app's module scope.
-  const mode = props.theme?.mode;
-  const appearance =
-    mode === "light" || mode === "dark"
-      ? mode
-      : environment.colorScheme === "dark"
-        ? "dark"
-        : "light";
-  const palette = props.theme?.[appearance];
-  const material = getMaterialColors({ scheme: appearance });
-  const colors = {
-    surface: palette?.background ?? material.surface,
-    onSurface: palette?.foreground ?? material.onSurface,
-    muted: palette?.secondary ?? material.onSurfaceVariant,
-    bar: palette?.heat?.[2] ?? material.surfaceVariant,
-  };
+  const { appearance, colors } = layout;
   const title = props.title ?? "Spending";
   const today = props.periods?.today;
   const stale = Date.now() >= (props.expiresAt ?? 0);
@@ -71,99 +54,93 @@ export function Spending(props: Partial<UsageSpendingSnapshot>, environment: Wid
   const pitch = bars.length > 0 ? contentWidth / bars.length : 0;
   const gap = pitch > 12 ? 4 : 2;
 
-  return (
-    // Android lacks widgetURL; one card Button routes taps to the app listener opening props.url.
-    <Button
-      colors={{ containerColor: colors.surface }}
-      modifiers={[fillMaxSize()]}
-      onClick={() => {}}
-    >
-      <Column modifiers={[fillMaxSize(), paddingAll(pad)]}>
-        <Text color={colors.muted} maxLines={1} style={{ fontSize: 11 }}>
-          {shown ? `${title} · ${shown.label}` : title}
+  return layout.card(
+    props.url,
+    <Column modifiers={[fillMaxSize(), paddingAll(pad)]}>
+      <Text color={colors.muted} maxLines={1} style={{ fontSize: 11 }}>
+        {shown ? `${title} · ${shown.label}` : title}
+      </Text>
+      {shown ? (
+        <Text color={colors.onSurface} maxLines={1} style={{ fontSize: 26, fontWeight: "bold" }}>
+          {shown.total}
         </Text>
-        {shown ? (
-          <Text color={colors.onSurface} maxLines={1} style={{ fontSize: 26, fontWeight: "bold" }}>
-            {shown.total}
-          </Text>
-        ) : (
-          <Text color={colors.onSurface} maxLines={2} style={{ fontSize: 13 }}>
-            {notice}
-          </Text>
-        )}
-        {shown?.comparison ? (
-          <Text color={colors.muted} maxLines={1} style={{ fontSize: 11 }}>
-            {shown.comparison}
-          </Text>
-        ) : null}
-        {summary ? (
-          <Text color={colors.muted} maxLines={1} style={{ fontSize: 11 }}>
-            {summary}
-          </Text>
-        ) : null}
-        <Spacer modifiers={[height(8)]} />
-        {barHeight >= 12 && bars.length > 0 ? (
-          <Row verticalAlignment="bottom" modifiers={[size(contentWidth, barHeight)]}>
-            {bars.map(({ day, value }, index) => (
-              <Box key={day} contentAlignment="bottomStart" modifiers={[size(pitch, barHeight)]}>
-                <Box
-                  modifiers={[
-                    size(Math.max(1, pitch - gap), Math.max(2, value * barHeight)),
-                    background(index === bars.length - 1 ? colors.onSurface : colors.bar),
-                    cornerRadius(2),
-                  ]}
-                />
-              </Box>
-            ))}
-          </Row>
-        ) : null}
-        {providerRows > 0 ? (
-          <Column modifiers={[fillMaxWidth()]}>
-            {(shown?.providers ?? []).slice(0, providerRows).map((provider) => (
-              <Row
-                key={provider.name}
-                verticalAlignment="center"
-                modifiers={[fillMaxWidth(), height(18)]}
+      ) : (
+        <Text color={colors.onSurface} maxLines={2} style={{ fontSize: 13 }}>
+          {notice}
+        </Text>
+      )}
+      {shown?.comparison ? (
+        <Text color={colors.muted} maxLines={1} style={{ fontSize: 11 }}>
+          {shown.comparison}
+        </Text>
+      ) : null}
+      {summary ? (
+        <Text color={colors.muted} maxLines={1} style={{ fontSize: 11 }}>
+          {summary}
+        </Text>
+      ) : null}
+      <Spacer modifiers={[height(8)]} />
+      {barHeight >= 12 && bars.length > 0 ? (
+        <Row verticalAlignment="bottom" modifiers={[size(contentWidth, barHeight)]}>
+          {bars.map(({ day, value }, index) => (
+            <Box key={day} contentAlignment="bottomStart" modifiers={[size(pitch, barHeight)]}>
+              <Box
+                modifiers={[
+                  size(Math.max(1, pitch - gap), Math.max(2, value * barHeight)),
+                  background(index === bars.length - 1 ? colors.onSurface : colors.bar),
+                  cornerRadius(2),
+                ]}
+              />
+            </Box>
+          ))}
+        </Row>
+      ) : null}
+      {providerRows > 0 ? (
+        <Column modifiers={[fillMaxWidth()]}>
+          {(shown?.providers ?? []).slice(0, providerRows).map((provider) => (
+            <Row
+              key={provider.name}
+              verticalAlignment="center"
+              modifiers={[fillMaxWidth(), height(18)]}
+            >
+              <Box
+                modifiers={[
+                  size(7, 7),
+                  background(provider.colors?.[appearance] ?? colors.onSurface),
+                  cornerRadius(4),
+                ]}
+              />
+              <Spacer modifiers={[width(6)]} />
+              <Text
+                color={colors.onSurface}
+                maxLines={1}
+                style={{ fontSize: 11 }}
+                modifiers={[width(Math.max(0, contentWidth - 13 - 72))]}
               >
-                <Box
-                  modifiers={[
-                    size(7, 7),
-                    background(provider.colors?.[appearance] ?? colors.onSurface),
-                    cornerRadius(4),
-                  ]}
-                />
-                <Spacer modifiers={[width(6)]} />
+                {provider.name}
+              </Text>
+              <Box contentAlignment="centerEnd" modifiers={[width(72)]}>
                 <Text
                   color={colors.onSurface}
                   maxLines={1}
-                  style={{ fontSize: 11 }}
-                  modifiers={[width(Math.max(0, contentWidth - 13 - 72))]}
+                  style={{ fontSize: 11, fontWeight: "bold" }}
                 >
-                  {provider.name}
+                  {provider.cost}
                 </Text>
-                <Box contentAlignment="centerEnd" modifiers={[width(72)]}>
-                  <Text
-                    color={colors.onSurface}
-                    maxLines={1}
-                    style={{ fontSize: 11, fontWeight: "bold" }}
-                  >
-                    {provider.cost}
-                  </Text>
-                </Box>
-              </Row>
-            ))}
-          </Column>
-        ) : null}
-        {footer > 0 ? (
-          <Box contentAlignment="bottomStart" modifiers={[fillMaxSize()]}>
-            <Text color={colors.muted} maxLines={1} style={{ fontSize: 10 }}>
-              {props.asOf}
-            </Text>
-          </Box>
-        ) : null}
-      </Column>
-    </Button>
+              </Box>
+            </Row>
+          ))}
+        </Column>
+      ) : null}
+      {footer > 0 ? (
+        <Box contentAlignment="bottomStart" modifiers={[fillMaxSize()]}>
+          <Text color={colors.muted} maxLines={1} style={{ fontSize: 10 }}>
+            {props.asOf}
+          </Text>
+        </Box>
+      ) : null}
+    </Column>,
   );
 }
 
-export default createWidget("Spending", Spending);
+export default registerWidget("Spending", androidLayout, Spending);

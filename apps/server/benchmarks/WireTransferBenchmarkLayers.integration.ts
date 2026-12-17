@@ -1,3 +1,4 @@
+import * as HomeWidgets from "../src/homeWidgets.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as McpProviderSessions from "@supaterm/provider-core/server/McpProviderSessions";
@@ -470,6 +471,7 @@ export function makeWireBenchmarkServicesLayer(input: WireBenchmarkServicesInput
     PullRequestProviderRegistry.layer,
     RepositoryIdentityResolver.layer,
     ProjectFaviconResolver.layer,
+    HomeWidgets.layer,
     Layer.effect(
       EnvironmentTheme.EnvironmentThemeService,
       Effect.map(EnvironmentTheme.EnvironmentThemeService, (base) =>

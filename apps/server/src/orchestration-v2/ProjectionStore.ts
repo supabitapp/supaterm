@@ -116,7 +116,11 @@ import * as SqlClient from "effect/sql/SqlClient";
 import type * as Statement from "effect/sql/Statement";
 
 import { MCP_APP_OUTPUT_KEY } from "@supaterm/shared/mcpApp";
-import { htmlRenderFromToolItem, sentMessageFromToolItem } from "@supaterm/shared/toolOutput";
+import {
+  homeWidgetFromToolItem,
+  htmlRenderFromToolItem,
+  sentMessageFromToolItem,
+} from "@supaterm/shared/toolOutput";
 import { normalizeProjectPathForComparison } from "@supaterm/shared/path";
 import { TURN_FOLD_CLASSIFICATION_TEXT_MAX_CHARS } from "@supaterm/shared/turnFoldReplies";
 import { threadHtmlRenderAttachmentIds } from "../attachmentStore.ts";
@@ -2466,7 +2470,11 @@ function isQuietRunForShell(
 
 /** A tool call that showed the user a message or page, which counts as the run's reply. */
 function isToolReply(item: { readonly toolName: string | null; readonly output?: unknown }) {
-  return sentMessageFromToolItem(item) !== undefined || htmlRenderFromToolItem(item) !== undefined;
+  return (
+    homeWidgetFromToolItem(item) !== undefined ||
+    sentMessageFromToolItem(item) !== undefined ||
+    htmlRenderFromToolItem(item) !== undefined
+  );
 }
 
 const decodeQuietRunTools = Schema.decodeEffect(
@@ -2697,7 +2705,7 @@ function shellFromState(input: {
 // in migration 021, where a tool name counts anywhere after the first toolName. Searching from
 // that first one once avoids rescanning the payload for every nested toolName.
 const INLINE_WORK_OUTPUT = new RegExp(
-  `htmlRender|${MCP_APP_OUTPUT_KEY}|"viewedImagePath"|sentMessage`,
+  `htmlRender|${MCP_APP_OUTPUT_KEY}|"viewedImagePath"|sentMessage|widgetId`,
   "i",
 );
 const TOOL_NAME_PREFIX = /"toolName":"/i;
@@ -11237,7 +11245,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
             AND shown.inline_work_output = 1
             AND shown.type = 'dynamic_tool'
             AND shown.status = 'completed'
-            AND (shown.payload_json LIKE '%sentMessage%' OR shown.payload_json LIKE '%htmlRender%')
+            AND (shown.payload_json LIKE '%sentMessage%' OR shown.payload_json LIKE '%htmlRender%' OR shown.payload_json LIKE '%widgetId%')
         )
       END`;
     };

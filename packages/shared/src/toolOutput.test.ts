@@ -6,6 +6,7 @@ import {
   compactSupatermMcpToolOutput,
   mcpToolResultOutput,
   SEND_TO_USER_MAX_LENGTH,
+  homeWidgetFromToolItem,
   sentMessageFromToolItem,
   toolOutputImages,
   toolOutputIndicatesFailure,
@@ -24,6 +25,27 @@ describe("compactDynamicToolOutput", () => {
     ]) {
       expect(compactDynamicToolOutput(value)).toEqual(metadata);
     }
+  });
+
+  it("retains the widget card through compaction and Code Mode, without accepting failures or unrelated tools", () => {
+    const reference = { widgetId: "home-widget:123", title: "Daily totals" };
+    const output = compactSupatermMcpToolOutput("supaterm.supaterm_widget_set", {
+      ...reference,
+      placement: "Instructions",
+    });
+    expect(output).toEqual(reference);
+    for (const toolName of ["execute", "supaterm_widget_set"]) {
+      expect(homeWidgetFromToolItem({ toolName, output })).toEqual({
+        id: reference.widgetId,
+        title: reference.title,
+      });
+      expect(
+        homeWidgetFromToolItem({ toolName, output: { ...reference, isError: true } }),
+      ).toBeUndefined();
+    }
+    expect(
+      homeWidgetFromToolItem({ toolName: "other.supaterm_widget_set", output }),
+    ).toBeUndefined();
   });
 
   it("keeps a send_to_user message up to its limit, even in 3-byte characters", () => {

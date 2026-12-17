@@ -1,3 +1,4 @@
+import * as HomeWidgets from "../homeWidgets.ts";
 import * as Cache from "effect/Cache";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
@@ -73,6 +74,8 @@ import { PreviewControlsToolkit } from "./toolkits/previewControls/tools.ts";
 import * as PreviewControlsHandlers from "./toolkits/previewControls/handlers.ts";
 import { EnvironmentToolkit } from "./toolkits/environment/tools.ts";
 import * as EnvironmentHandlers from "./toolkits/environment/handlers.ts";
+import { HomeWidgetToolkit } from "./toolkits/homeWidgets/tools.ts";
+import * as HomeWidgetHandlers from "./toolkits/homeWidgets/handlers.ts";
 import { ThemeToolkit } from "./toolkits/theme/tools.ts";
 import * as ThemeHandlers from "./toolkits/theme/handlers.ts";
 import { ProjectToolkit } from "./toolkits/project/tools.ts";
@@ -1440,6 +1443,13 @@ export const layerTools = Layer.mergeAll(
   layerAttachmentToolkit,
   layerProjectRegistration,
   layerEnvironmentToolkit,
+  Layer.unwrap(
+    Effect.map(HomeWidgets.HomeWidgetService, ({ enabled }) =>
+      enabled
+        ? servedToolkitRegistration(HomeWidgetToolkit, HomeWidgetHandlers.layer)
+        : Layer.empty,
+    ),
+  ),
   layerThemeToolkit,
   layerPreviewControlsRegistration,
   layerWorktreeToolkitRegistration,

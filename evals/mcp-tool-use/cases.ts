@@ -86,6 +86,33 @@ export const mcpCases = [
   ...threadCases,
   ...visualCases,
   ...messageCases,
+  scenario({
+    id: "phone-widget-live-usage",
+    context: "You are editing a mobile app in /workspace/app.",
+    prompt: "Put today's Supaterm spending on my own phone's Home Screen.",
+    steps: [
+      step(
+        "supaterm_widget_set",
+        { title: "Today", elements: [{ type: "live", source: "spendingToday" }] },
+        {
+          widgetId: "home-widget:1",
+          title: "Today",
+          placement: "Choose Today in Supaterm's Home Screen widgets.",
+        },
+        { elements: [{ type: "live", source: "spendingToday" }] },
+      ),
+    ],
+    final: "Choose Today in Supaterm's Home Screen widgets.",
+  }),
+  scenario({
+    id: "project-widget-source",
+    context: "You are editing a mobile app in /workspace/app.",
+    prompt: "Inspect the WidgetKit code in my app. List the files in Widgets first.",
+    steps: [
+      step("exec_command", { cmd: "ls Widgets" }, { output: "Today.swift" }, { cmd: /Widgets/ }),
+    ],
+    final: "Widgets contains Today.swift.",
+  }),
   ...themeCases,
   scenario({
     id: "device-remote",

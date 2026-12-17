@@ -23,7 +23,7 @@ export const layer = Layer.succeed(
     clear: Effect.fn("Persistence.EnvironmentOwnedDataCleanup.clear")(function (environmentId) {
       // Each clear settles on its own: a failure must not interrupt a clear that is still running.
       const settle = (
-        operation: "outbox" | "drafts",
+        operation: "outbox" | "drafts" | "widgets",
         clear: (environmentId: EnvironmentId) => Promise<void>,
       ) =>
         Effect.tryPromise({
@@ -40,6 +40,10 @@ export const layer = Layer.succeed(
         );
       return Effect.all(
         [
+          settle("widgets", async (remove) => {
+            const { publishHomeWidgets } = await import("../widgets/publishWidget");
+            await publishHomeWidgets({ remove });
+          }),
           settle("outbox", clearThreadOutboxEnvironment),
           settle("drafts", clearComposerDraftsEnvironment),
           Effect.sync(() => clearIssueCommentDraftsEnvironment(appAtomRegistry, environmentId)),

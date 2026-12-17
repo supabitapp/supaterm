@@ -1,13 +1,4 @@
-import {
-  Box,
-  Button,
-  Column,
-  getMaterialColors,
-  Image,
-  Row,
-  Spacer,
-  Text,
-} from "@expo/ui/jetpack-compose";
+import { Box, Column, Image, Row, Spacer, Text } from "@expo/ui/jetpack-compose";
 import {
   background,
   cornerRadius,
@@ -19,41 +10,23 @@ import {
   size,
   width,
 } from "@expo/ui/jetpack-compose/modifiers";
-import { createWidget, type WidgetEnvironment } from "expo-widgets";
+import type { WidgetEnvironment } from "expo-widgets";
+import { registerWidget } from "./widgetLayout";
+import { androidLayout, type AndroidLayout } from "./androidLayout";
 
 import type {
   SubscriptionUsageSnapshot as SubscriptionUsageProps,
   WidgetLimitAccount,
 } from "./subscriptionUsageSnapshot";
 
-export function SubscriptionUsage(props: SubscriptionUsageProps, environment: WidgetEnvironment) {
+export function SubscriptionUsage(
+  props: SubscriptionUsageProps,
+  environment: WidgetEnvironment,
+  layout: AndroidLayout,
+) {
   "widget";
-  // The widget runtime evaluates this function without the app's module scope.
   const now = Date.now();
-  const mode = props.theme?.mode;
-  const appearance =
-    mode === "light" || mode === "dark"
-      ? mode
-      : environment.colorScheme === "dark"
-        ? "dark"
-        : "light";
-  const palette = props.theme?.[appearance];
-  const material = getMaterialColors({ scheme: appearance });
-  const colors = palette
-    ? {
-        surface: palette.background,
-        onSurface: palette.foreground,
-        muted: palette.secondary,
-        track: palette.track,
-        error: palette.danger,
-      }
-    : {
-        surface: material.surface,
-        onSurface: material.onSurface,
-        muted: material.onSurfaceVariant,
-        track: material.surfaceVariant,
-        error: material.error,
-      };
+  const { appearance, colors } = layout;
   // English until the app publishes its first snapshot in the UI language.
   const text = props.text ?? {
     refresh: "Open Supaterm to refresh",
@@ -133,24 +106,24 @@ export function SubscriptionUsage(props: SubscriptionUsageProps, environment: Wi
   const stackedRow = 48;
   const wideRow = 34;
   const compactRow = 20;
-  const layout: "stacked" | "wide" | "compact" = narrow
+  const density: "stacked" | "wide" | "compact" = narrow
     ? slots * stackedRow <= contentHeight
       ? "stacked"
       : "compact"
     : slots * wideRow <= contentHeight
       ? "wide"
       : "compact";
-  const minRow = layout === "stacked" ? stackedRow : layout === "wide" ? wideRow : compactRow;
+  const minRow = density === "stacked" ? stackedRow : density === "wide" ? wideRow : compactRow;
   // Glance columns hold at most ten children, the overflow note included.
   const capacity = Math.max(1, Math.min(9, Math.floor(contentHeight / minRow)));
   const shown = slots > capacity ? lines.slice(0, capacity - 1) : lines;
   const hidden = lines.length - shown.length + dropped;
   const visibleSlots = Math.max(1, shown.length + (hidden > 0 ? 1 : 0));
   // Share spare height across rows and center short lists so tall widgets do not leave a bottom void.
-  const maxRowHeight = layout === "stacked" ? 88 : layout === "wide" ? 80 : 30;
+  const maxRowHeight = density === "stacked" ? 88 : density === "wide" ? 80 : 30;
   const rowHeight = Math.min(maxRowHeight, contentHeight / visibleSlots);
   const rowBarHeight =
-    layout === "stacked"
+    density === "stacked"
       ? rowHeight >= 68
         ? 24
         : rowHeight >= 52
@@ -225,15 +198,7 @@ export function SubscriptionUsage(props: SubscriptionUsageProps, environment: Wi
         key={account.name}
         modifiers={[...frameModifiers, background(colors.track), cornerRadius(6)]}
       >
-        {fullFill || fill > 0 ? (
-          <Box
-            modifiers={[
-              fullFill ? fillMaxSize() : size(fill, barHeight),
-              background(`${color}59`),
-              cornerRadius(6),
-            ]}
-          />
-        ) : null}
+        {layout.fill(fill, barHeight, `${color}59`, fullFill)}
         {refill > 0 ? (
           <Box contentAlignment="centerEnd" modifiers={[fillMaxSize()]}>
             <Image
@@ -371,7 +336,7 @@ export function SubscriptionUsage(props: SubscriptionUsageProps, environment: Wi
           </Text>
         </Row>
       );
-    if (layout === "compact") {
+    if (density === "compact") {
       const compactGap = 4;
       const percentWidth = 40;
       const compactLabelWidth = Math.min(labelWidth, Math.floor(contentWidth * 0.45));
@@ -393,7 +358,7 @@ export function SubscriptionUsage(props: SubscriptionUsageProps, environment: Wi
         </Row>
       );
     }
-    if (layout === "stacked") {
+    if (density === "stacked") {
       const arrow = paceArrow(line.window.accounts ?? []);
       const suffix = showStackedLeft ? `${text.left}${arrow}` : arrow.trim();
       const metricWidth = `${line.window.remaining}%`.length * 10 + 8 + estimateSuffixWidth(suffix);
@@ -459,44 +424,33 @@ export function SubscriptionUsage(props: SubscriptionUsageProps, environment: Wi
     );
   };
 
-  return (
-    // Android lacks widgetURL; one card Button routes taps to the app listener opening props.url.
-    <Button
-      colors={{ containerColor: colors.surface }}
-      modifiers={[fillMaxSize()]}
-      onClick={() => {}}
-    >
-      <Column modifiers={[fillMaxSize(), paddingAll(pad)]}>
-        <Column verticalAlignment="center" modifiers={[fillMaxWidth(), height(contentHeight)]}>
-          {shown.map(row)}
-          {hidden > 0 ? (
-            <Text color={colors.muted} maxLines={1} style={{ fontSize: 10 }}>
-              {/* oxlint-disable-next-line supaterm/no-untranslated-copy -- widget fallback until the app publishes translated text */}
-              {text.moreInApp[String(hidden)] ?? `${hidden} more in Supaterm`}
-            </Text>
-          ) : null}
-        </Column>
-        <Text
-          color={colors.muted}
-          maxLines={1}
-          style={{ fontSize: 10 }}
-          modifiers={[height(footer)]}
-        >
-          {props.checkedAt
-            ? text.asOf.replace(
-                "{time}",
-                new Date(props.checkedAt).toLocaleString(undefined, {
-                  hour: "numeric",
-                  minute: "2-digit",
-                  month: "short",
-                  day: "numeric",
-                }),
-              )
-            : text.tapToConnect}
-        </Text>
+  return layout.card(
+    props.url,
+    <Column modifiers={[fillMaxSize(), paddingAll(pad)]}>
+      <Column verticalAlignment="center" modifiers={[fillMaxWidth(), height(contentHeight)]}>
+        {shown.map(row)}
+        {hidden > 0 ? (
+          <Text color={colors.muted} maxLines={1} style={{ fontSize: 10 }}>
+            {/* oxlint-disable-next-line supaterm/no-untranslated-copy -- widget fallback until the app publishes translated text */}
+            {text.moreInApp[String(hidden)] ?? `${hidden} more in Supaterm`}
+          </Text>
+        ) : null}
       </Column>
-    </Button>
+      <Text color={colors.muted} maxLines={1} style={{ fontSize: 10 }} modifiers={[height(footer)]}>
+        {props.checkedAt
+          ? text.asOf.replace(
+              "{time}",
+              new Date(props.checkedAt).toLocaleString(undefined, {
+                hour: "numeric",
+                minute: "2-digit",
+                month: "short",
+                day: "numeric",
+              }),
+            )
+          : text.tapToConnect}
+      </Text>
+    </Column>,
   );
 }
 
-export default createWidget("SubscriptionUsage", SubscriptionUsage);
+export default registerWidget("SubscriptionUsage", androidLayout, SubscriptionUsage);

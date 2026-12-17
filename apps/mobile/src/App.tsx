@@ -73,6 +73,7 @@ import {
 } from "./features/prompt-links/threadPromptLink";
 import { useMobileNavigationTheme } from "./lib/useMobileNavigationTheme";
 import { installUiRuntimeMemoryWarningGc } from "./lib/useUiRuntimeMemoryWarningGc";
+import { HomeWidgetCoordinator } from "./widgets/HomeWidgetCoordinator";
 import { AgentActivityCoordinator } from "./widgets/AgentActivityCoordinator";
 import { SubscriptionUsageCoordinator } from "./widgets/SubscriptionUsageCoordinator";
 import { installSubscriptionUsageRefresh } from "./widgets/useSubscriptionUsage";
@@ -303,6 +304,7 @@ function AppContent() {
       <SubscriptionUsageCoordinator />
       <UsageSpendingCoordinator />
       <AgentActivityCoordinator />
+      <HomeWidgetCoordinator />
       <GestureHandlerRootView
         className="flex-1"
         onTouchStart={disarmInlineConfirmsOnTouch}

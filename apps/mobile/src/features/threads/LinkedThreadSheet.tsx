@@ -1,3 +1,4 @@
+import { HomeWidgetCard } from "./HomeWidgetCard";
 import {
   StackActions,
   useIsFocused,
@@ -164,6 +165,7 @@ function LinkedThreadEntry(props: {
     );
   }
   // A message the agent sent with a tool reads as its own words, as on the thread screen.
+  if (entry.type === "home-widget") return <HomeWidgetCard title={entry.title} />;
   if (entry.type === "sent-message") {
     return <SelectableMarkdownText markdown={entry.text} textStyle={styles.nativeTextStyle} />;
   }

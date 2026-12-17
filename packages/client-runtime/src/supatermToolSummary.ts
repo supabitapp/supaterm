@@ -1573,6 +1573,9 @@ export function summarizeSupatermToolCalls(
           );
       break;
     }
+    case "widget":
+      label = resolve(msg("Home Screen widgets"));
+      break;
     case "theme-set": {
       const count = selected.length;
       label = done

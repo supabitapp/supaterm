@@ -235,6 +235,16 @@ export const checkDatabaseFile = Effect.fn("checkDatabaseFile")(function* (
 export const ensureUnrecordedSchema = Effect.fn("ensureUnrecordedSchema")(function* () {
   const sql = yield* SqlClient.SqlClient;
   yield* sql`
+    CREATE TABLE IF NOT EXISTS home_widgets (
+      widget_id TEXT PRIMARY KEY,
+      title TEXT NOT NULL,
+      elements_json TEXT NOT NULL,
+      thread_id TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )
+  `;
+  yield* sql`
     CREATE INDEX IF NOT EXISTS orchestration_v2_provider_turns_codex_native_id_idx
     ON orchestration_v2_projection_provider_turns (
       json_extract(payload_json, '$.nativeTurnRef.nativeId')

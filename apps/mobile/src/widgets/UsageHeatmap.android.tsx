@@ -1,12 +1,4 @@
-import {
-  Box,
-  Button,
-  Column,
-  getMaterialColors,
-  Row,
-  Spacer,
-  Text,
-} from "@expo/ui/jetpack-compose";
+import { Box, Column, Row, Spacer, Text } from "@expo/ui/jetpack-compose";
 import {
   background,
   cornerRadius,
@@ -16,31 +8,19 @@ import {
   paddingAll,
   size,
 } from "@expo/ui/jetpack-compose/modifiers";
-import { createWidget, type WidgetEnvironment } from "expo-widgets";
+import type { WidgetEnvironment } from "expo-widgets";
+import { registerWidget } from "./widgetLayout";
+import { androidLayout, type AndroidLayout } from "./androidLayout";
 
 import type { UsageSpendingSnapshot } from "./usageSpendingSnapshot";
 
 export function UsageHeatmap(
   props: Partial<UsageSpendingSnapshot>,
   environment: WidgetEnvironment,
+  layout: AndroidLayout,
 ) {
   "widget";
-  // The widget runtime evaluates this function without the app's module scope.
-  const mode = props.theme?.mode;
-  const appearance =
-    mode === "light" || mode === "dark"
-      ? mode
-      : environment.colorScheme === "dark"
-        ? "dark"
-        : "light";
-  const palette = props.theme?.[appearance];
-  const material = getMaterialColors({ scheme: appearance });
-  const colors = {
-    surface: palette?.background ?? material.surface,
-    onSurface: palette?.foreground ?? material.onSurface,
-    muted: palette?.secondary ?? material.onSurfaceVariant,
-    heat: palette?.heat ?? [material.surfaceVariant],
-  };
+  const { colors } = layout;
   const title = props.title ?? "Spending";
   const heatmap = props.heatmap;
   const noUsage = props.noUsage ?? "Open Supaterm to see spending";
@@ -66,60 +46,54 @@ export function UsageHeatmap(
     weeks.slice(index * 7, index * 7 + 7),
   );
 
-  return (
-    // Android lacks widgetURL; one card Button routes taps to the app listener opening props.url.
-    <Button
-      colors={{ containerColor: colors.surface }}
-      modifiers={[fillMaxSize()]}
-      onClick={() => {}}
-    >
-      <Column modifiers={[fillMaxSize(), paddingAll(pad)]}>
-        <Text color={colors.muted} maxLines={1} style={{ fontSize: 11 }}>
-          {heatmap ? `${title} · ${heatmap.label}` : title}
-        </Text>
-        <Text
-          color={colors.onSurface}
-          maxLines={1}
-          style={heatmap ? { fontSize: 16, fontWeight: "bold" } : { fontSize: 13 }}
-        >
-          {heatmap ? `${heatmap.total}  ${heatmap.average}` : noUsage}
-        </Text>
-        <Spacer modifiers={[height(6)]} />
-        {heatmap ? (
-          <Row modifiers={[fillMaxWidth(), height(pitch * 7)]}>
-            {groups.map((group) => (
-              <Row key={group[0]?.[0]?.day}>
-                {group.map((week) => (
-                  <Column key={week[0]?.day}>
-                    {week.map(({ day, level }) => (
-                      <Box key={day} modifiers={[size(pitch, pitch)]}>
-                        {level >= 0 ? (
-                          <Box
-                            modifiers={[
-                              size(cell, cell),
-                              background(colors.heat[level] ?? colors.heat[0] ?? colors.muted),
-                              cornerRadius(pitch >= 14 ? 3 : 2),
-                            ]}
-                          />
-                        ) : null}
-                      </Box>
-                    ))}
-                  </Column>
-                ))}
-              </Row>
-            ))}
-          </Row>
-        ) : null}
-        {footer > 0 ? (
-          <Box contentAlignment="bottomStart" modifiers={[fillMaxSize()]}>
-            <Text color={colors.muted} maxLines={1} style={{ fontSize: 10 }}>
-              {props.asOf}
-            </Text>
-          </Box>
-        ) : null}
-      </Column>
-    </Button>
+  return layout.card(
+    props.url,
+    <Column modifiers={[fillMaxSize(), paddingAll(pad)]}>
+      <Text color={colors.muted} maxLines={1} style={{ fontSize: 11 }}>
+        {heatmap ? `${title} · ${heatmap.label}` : title}
+      </Text>
+      <Text
+        color={colors.onSurface}
+        maxLines={1}
+        style={heatmap ? { fontSize: 16, fontWeight: "bold" } : { fontSize: 13 }}
+      >
+        {heatmap ? `${heatmap.total}  ${heatmap.average}` : noUsage}
+      </Text>
+      <Spacer modifiers={[height(6)]} />
+      {heatmap ? (
+        <Row modifiers={[fillMaxWidth(), height(pitch * 7)]}>
+          {groups.map((group) => (
+            <Row key={group[0]?.[0]?.day}>
+              {group.map((week) => (
+                <Column key={week[0]?.day}>
+                  {week.map(({ day, level }) => (
+                    <Box key={day} modifiers={[size(pitch, pitch)]}>
+                      {level >= 0 ? (
+                        <Box
+                          modifiers={[
+                            size(cell, cell),
+                            background(colors.heat[level] ?? colors.heat[0] ?? colors.muted),
+                            cornerRadius(pitch >= 14 ? 3 : 2),
+                          ]}
+                        />
+                      ) : null}
+                    </Box>
+                  ))}
+                </Column>
+              ))}
+            </Row>
+          ))}
+        </Row>
+      ) : null}
+      {footer > 0 ? (
+        <Box contentAlignment="bottomStart" modifiers={[fillMaxSize()]}>
+          <Text color={colors.muted} maxLines={1} style={{ fontSize: 10 }}>
+            {props.asOf}
+          </Text>
+        </Box>
+      ) : null}
+    </Column>,
   );
 }
 
-export default createWidget("UsageHeatmap", UsageHeatmap);
+export default registerWidget("UsageHeatmap", androidLayout, UsageHeatmap);

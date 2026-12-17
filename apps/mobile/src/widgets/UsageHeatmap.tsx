@@ -2,8 +2,6 @@ import { HStack, RoundedRectangle, Spacer, Text, VStack } from "@expo/ui/swift-u
 import {
   accessibilityElement,
   accessibilityLabel,
-  containerBackground,
-  environment,
   font,
   foregroundStyle,
   frame,
@@ -11,35 +9,21 @@ import {
   minimumScaleFactor,
   monospacedDigit,
   opacity,
-  widgetURL,
 } from "@expo/ui/swift-ui/modifiers";
-import { createWidget, type WidgetEnvironment } from "expo-widgets";
+import type { WidgetEnvironment } from "expo-widgets";
+import { registerWidget } from "./widgetLayout";
+import { appleLayout, type AppleLayout } from "./appleLayout";
 
 import type { UsageSpendingSnapshot } from "./usageSpendingSnapshot";
 
 function UsageHeatmap(
   props: Partial<UsageSpendingSnapshot>,
   widgetEnvironment: WidgetEnvironment & { showsContainerBackground?: boolean },
+  layout: AppleLayout,
 ) {
   "widget";
-  // The extension evaluates this function without the app's module scope.
   const family = widgetEnvironment.widgetFamily ?? "systemMedium";
-  const monochrome =
-    widgetEnvironment.widgetRenderingMode !== "fullColor" || widgetEnvironment.isLuminanceReduced;
-  const mode = props.theme?.mode;
-  const appearance =
-    mode === "light" || mode === "dark"
-      ? mode
-      : widgetEnvironment.colorScheme === "dark"
-        ? "dark"
-        : "light";
-  // StandBy can remove the card even in full color; text must then follow the host.
-  const palette =
-    !monochrome && widgetEnvironment.showsContainerBackground !== false
-      ? props.theme?.[appearance]
-      : undefined;
-  const primary = palette?.foreground ?? "primary";
-  const secondary = palette?.secondary ?? "secondary";
+  const { primary, secondary, palette } = layout;
   const heatAlpha = [0.08, 0.25, 0.45, 0.7, 0.95];
   const title = props.title ?? "Spending";
   const heatmap = props.heatmap;
@@ -47,14 +31,7 @@ function UsageHeatmap(
   const large = family === "systemLarge" || family === "systemExtraLarge";
   const cell = large ? 18 : small ? 8 : 11;
   const gap = large ? 3 : small ? 1.5 : 2;
-  const container = [
-    ...(props.url ? [widgetURL(props.url)] : []),
-    ...(palette ? [environment("colorScheme", appearance)] : []),
-    containerBackground(
-      palette?.background ?? { type: "hierarchical", style: "quinary" },
-      "widget",
-    ),
-  ];
+  const container = layout.container(props.url);
   const text = (
     value: string,
     textStyle: "caption" | "caption2" | "headline" | "title",
@@ -195,4 +172,4 @@ function UsageHeatmap(
   );
 }
 
-export default createWidget("UsageHeatmap", UsageHeatmap);
+export default registerWidget("UsageHeatmap", appleLayout, UsageHeatmap);

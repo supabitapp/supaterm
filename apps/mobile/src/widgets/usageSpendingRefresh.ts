@@ -33,7 +33,11 @@ export function installUsageSpendingRefresh(): () => void {
     getRefreshableEnvironments: () =>
       appAtomRegistry
         .get(refreshableEnvironmentsAtom)
-        .filter((environmentId) => readEnvironmentScope(environmentId, AuthDiagnosticsReadScope)),
+        .filter(
+          (environmentId) =>
+            usageSpendingWidgetPresence.needs(environmentId) &&
+            readEnvironmentScope(environmentId, AuthDiagnosticsReadScope),
+        ),
     refreshEnvironment: (environmentId: EnvironmentId) => {
       const query = serverEnvironment.usageSummary({
         environmentId,

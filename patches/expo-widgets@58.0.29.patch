@@ -1,22 +1,21 @@
 diff --git a/android/src/main/java/expo/modules/widgets/ExpoWidgetsPeekWidget.kt b/android/src/main/java/expo/modules/widgets/ExpoWidgetsPeekWidget.kt
-index edabde8f51b3bd9162b634e46f2f09686c3a3b8a..1a17f3b12972bff9849d39dc257cf1b63a80c5a9 100644
 --- a/android/src/main/java/expo/modules/widgets/ExpoWidgetsPeekWidget.kt
 +++ b/android/src/main/java/expo/modules/widgets/ExpoWidgetsPeekWidget.kt
-@@ -25,7 +25,8 @@ internal class ExpoWidgetsPeekWidget(
+@@ -25,7 +25,9 @@
      val layout = WidgetsLayoutRegistry.layout(appContext, widgetName)
        ?: return createErrorRoot("No layout found for $widgetName")
      val props = WidgetsLayoutRegistry.props(appContext, widgetName)
 -    val environment = getWidgetEnvironment(appContext)
++    val selection = WidgetsStorage.getString(appContext, "__expo_widgets_${widgetName}_selection_${id.appWidgetId}")
 +    val environment = getWidgetEnvironment(appContext) +
-+      mapOf("width" to size.width.value.toDouble(), "height" to size.height.value.toDouble())
++      mapOf("configuration" to mapOf("selection" to selection), "width" to size.width.value.toDouble(), "height" to size.height.value.toDouble())
      val node = evaluateLayout(appContext, layout, props, environment)
  
      return node.toPeekRoot(appContext, InteractionSource.Widget(widgetName), size)
 diff --git a/build/Widgets.types.d.ts b/build/Widgets.types.d.ts
-index 4c474bb2730376c8e182159c096a6031da4864de..a1f723bfd1e3e1846fd9cb3360b8939f633b385f 100644
 --- a/build/Widgets.types.d.ts
 +++ b/build/Widgets.types.d.ts
-@@ -50,6 +50,12 @@ export type WidgetEnvironment<T extends object | undefined = undefined> = {
+@@ -50,6 +50,12 @@
       * The color scheme of the widget's environment.
       */
      colorScheme?: 'light' | 'dark';
@@ -30,10 +29,9 @@ index 4c474bb2730376c8e182159c096a6031da4864de..a1f723bfd1e3e1846fd9cb3360b8939f
       * A Boolean value that indicates whether the display or environment currently requires reduced luminance.
       *
 diff --git a/plugin/build/android/withAndroidWidgetFiles.js b/plugin/build/android/withAndroidWidgetFiles.js
-index 0fcc4a9ece4fa35c507984d0c3bf0bc2e4d4617b..b26dd415104d9ed110fd779072cfd91e6c579d90 100644
 --- a/plugin/build/android/withAndroidWidgetFiles.js
 +++ b/plugin/build/android/withAndroidWidgetFiles.js
-@@ -149,7 +149,9 @@ const createWidgetInfoXml = (widget)=>{
+@@ -149,14 +149,16 @@
      return `<?xml version="1.0" encoding="utf-8"?>
  <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
    android:minWidth="${android.minWidth}dp"
@@ -44,7 +42,15 @@ index 0fcc4a9ece4fa35c507984d0c3bf0bc2e4d4617b..b26dd415104d9ed110fd779072cfd91e
    android:targetCellWidth="${android.targetCellWidth}"
    android:targetCellHeight="${android.targetCellHeight}"
    android:updatePeriodMillis="0"
-@@ -177,6 +179,8 @@ const getAndroidWidgetConfig = (widget)=>{
+   android:initialLayout="@layout/expo_widgets_initial_layout"
+   android:description="@string/${(0, _resourceNames.getWidgetDescriptionResourceName)(widget)}"
+   android:resizeMode="${getWidgetResizeMode(widget)}"
+-  android:widgetCategory="home_screen" />
++  ${widget.android?.configure ? `android:configure="${widget.android.configure}" android:widgetFeatures="reconfigurable" ` : ''}android:widgetCategory="home_screen" />
+ `;
+ };
+ const getWidgetResizeMode = (widget)=>{
+@@ -177,6 +179,8 @@
      return {
          minWidth: widget.android?.minWidth ?? 180,
          minHeight: widget.android?.minHeight ?? 110,
@@ -54,11 +60,13 @@ index 0fcc4a9ece4fa35c507984d0c3bf0bc2e4d4617b..b26dd415104d9ed110fd779072cfd91e
          targetCellHeight: widget.android?.targetCellHeight ?? 2
      };
 diff --git a/plugin/build/types/WidgetConfig.type.d.ts b/plugin/build/types/WidgetConfig.type.d.ts
-index d617583a721ade4da8e235d9deb25aa6bc5590bf..e998182062f828155d87cf08c52b065d31114ae5 100644
 --- a/plugin/build/types/WidgetConfig.type.d.ts
 +++ b/plugin/build/types/WidgetConfig.type.d.ts
-@@ -23,6 +23,10 @@ export type WidgetConfig = {
+@@ -21,8 +21,13 @@
+         };
+     } | null;
      android?: {
++        configure?: string;
          minWidth?: number;
          minHeight?: number;
 +        /** Smallest width in dp the user can resize the widget to. Defaults to minWidth. */
@@ -69,10 +77,9 @@ index d617583a721ade4da8e235d9deb25aa6bc5590bf..e998182062f828155d87cf08c52b065d
          targetCellHeight?: number;
          resizeMode?: 'none' | 'horizontal' | 'vertical' | 'both';
 diff --git a/scripts/build-layout-registry.mjs b/scripts/build-layout-registry.mjs
-index d5fc1c8c396d652be23256129978cbd9cb7355a5..e118edf2f0f4c2443de08a1a351bf5f022a5ab32 100644
 --- a/scripts/build-layout-registry.mjs
 +++ b/scripts/build-layout-registry.mjs
-@@ -19,7 +19,7 @@ const registryEntryPath = path.join(__dirname, '../bundle/layout-registry-entry.
+@@ -19,7 +19,7 @@
  const registryMetroConfigPath = path.join(__dirname, '../layout-registry.metro.config.js');
  
  async function main() {
@@ -82,10 +89,9 @@ index d5fc1c8c396d652be23256129978cbd9cb7355a5..e118edf2f0f4c2443de08a1a351bf5f0
    const defaultConfigPath =
      platform === 'android'
 diff --git a/src/Widgets.types.ts b/src/Widgets.types.ts
-index 690d0695c726dd4f260ba3aeb4edb82b9a72cd39..8ff96cc4eaa77900df3b70ded858fc45952b46bb 100644
 --- a/src/Widgets.types.ts
 +++ b/src/Widgets.types.ts
-@@ -63,6 +63,12 @@ export type WidgetEnvironment<T extends object | undefined = undefined> = {
+@@ -63,6 +63,12 @@
     * The color scheme of the widget's environment.
     */
    colorScheme?: 'light' | 'dark';
@@ -98,3 +104,87 @@ index 690d0695c726dd4f260ba3aeb4edb82b9a72cd39..8ff96cc4eaa77900df3b70ded858fc45
    /**
     * A Boolean value that indicates whether the display or environment currently requires reduced luminance.
     *
+diff --git a/android/src/main/java/expo/modules/widgets/WidgetInteractionAction.kt b/android/src/main/java/expo/modules/widgets/WidgetInteractionAction.kt
+--- a/android/src/main/java/expo/modules/widgets/WidgetInteractionAction.kt
++++ b/android/src/main/java/expo/modules/widgets/WidgetInteractionAction.kt
+@@ -4,6 +4,7 @@
+ import android.content.Intent
+ import android.net.Uri
+ import androidx.glance.action.Action
++import androidx.glance.appwidget.action.actionStartActivity
+ import androidx.glance.appwidget.action.actionSendBroadcast
+ import expo.modules.widgets.notifications.ExpoWidgetsNotificationReceiver
+ 
+@@ -25,6 +26,13 @@
+   val source: InteractionSource,
+   val target: String
+ )
++
++internal fun widgetLaunchAction(context: Context, url: String): Action? {
++  val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).setPackage(context.packageName)
++  val launch = if (intent.resolveActivity(context.packageManager) != null) intent
++    else context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return null
++  return actionStartActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
++}
+ 
+ internal fun WidgetInteraction.toGlanceAction(context: Context): Action {
+   val intent = when (source) {
+diff --git a/android/src/main/java/expo/modules/widgets/ExpoWidgetsAppWidgetProvider.kt b/android/src/main/java/expo/modules/widgets/ExpoWidgetsAppWidgetProvider.kt
+--- a/android/src/main/java/expo/modules/widgets/ExpoWidgetsAppWidgetProvider.kt
++++ b/android/src/main/java/expo/modules/widgets/ExpoWidgetsAppWidgetProvider.kt
+@@ -6,11 +6,30 @@
+ import io.github.expo.peek.emittables.PeekEmittableAppWidget
+ 
+ open class ExpoWidgetsAppWidgetProvider(
+-  widgetName: String
++  private val widgetName: String
+ ) : GlanceAppWidgetReceiver() {
+   override val glanceAppWidget: PeekEmittableAppWidget = ExpoWidgetsPeekWidget(widgetName)
+ 
++  override fun onRestored(context: Context, oldWidgetIds: IntArray, newWidgetIds: IntArray) {
++    val prefix = "__expo_widgets_${widgetName}_selection_"
++    val selections = oldWidgetIds.map { WidgetsStorage.getString(context, prefix + it) }
++    oldWidgetIds.forEach { WidgetsStorage.remove(context, prefix + it) }
++    newWidgetIds.forEachIndexed { index, id ->
++      selections.getOrNull(index)?.let { WidgetsStorage.set(context, prefix + id, it) }
++    }
++    super.onRestored(context, oldWidgetIds, newWidgetIds)
++  }
++
++  override fun onDeleted(context: Context, appWidgetIds: IntArray) {
++    appWidgetIds.forEach { WidgetsStorage.remove(context, "__expo_widgets_${widgetName}_selection_$it") }
++    super.onDeleted(context, appWidgetIds)
++  }
++
+   override fun onReceive(context: Context, intent: Intent) {
++    if (intent.action == "expo.modules.widgets.RELOAD") {
++      WidgetsUpdater.reload(context, widgetName)
++      return
++    }
+     if (intent.action == WIDGET_INTERACTION_ACTION) {
+       val source = intent.getStringExtra(WIDGET_INTERACTION_SOURCE_EXTRA) ?: return
+       val target = intent.getStringExtra(WIDGET_INTERACTION_TARGET_EXTRA) ?: return
+diff --git a/android/src/main/java/expo/modules/widgets/ExpoWidgetEmittableTree.kt b/android/src/main/java/expo/modules/widgets/ExpoWidgetEmittableTree.kt
+--- a/android/src/main/java/expo/modules/widgets/ExpoWidgetEmittableTree.kt
++++ b/android/src/main/java/expo/modules/widgets/ExpoWidgetEmittableTree.kt
+@@ -295,8 +295,11 @@
+ private fun ReadableMap.toPeekButton(converterContext: WidgetConverterContext, source: InteractionSource): Emittable {
+   val props = props<WidgetButtonProps>(converterContext)
+   val children = children()
+-  val action =
++  val action = if (source is InteractionSource.Widget && props.url != null) {
++    widgetLaunchAction(converterContext.applicationContext, props.url)
++  } else {
+     props.target?.let { target -> WidgetInteraction(source, target).toGlanceAction(converterContext.applicationContext) }
++  }
+   val modifier = props.buttonModifier(converterContext)
+   val contentColor = props.contentColorProvider()
+   val textContent = children.textContent(converterContext) ?: props.label
+@@ -675,6 +678,7 @@
+ 
+ @OptimizedComposeProps
+ internal data class WidgetButtonProps(
++  val url: String? = null,
+   val colors: ButtonColors = ButtonColors(),
+   val contentPadding: ContentPaddingRecord? = null,
+   val enabled: Boolean = true,

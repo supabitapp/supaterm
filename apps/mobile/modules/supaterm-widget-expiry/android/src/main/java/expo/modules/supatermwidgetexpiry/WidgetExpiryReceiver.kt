@@ -35,7 +35,7 @@ class WidgetExpiryReceiver : BroadcastReceiver() {
     val ids = AppWidgetManager.getInstance(context).getAppWidgetIds(provider)
     if (ids.isNotEmpty()) {
       context.sendBroadcast(
-        Intent(AppWidgetManager.ACTION_APPWIDGET_UPDATE)
+        Intent("expo.modules.widgets.RELOAD")
           .setComponent(provider)
           .putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids)
       )

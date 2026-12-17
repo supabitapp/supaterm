@@ -56,6 +56,7 @@ export type SupatermMcpToolSummaryAction =
   | "environment-unlink"
   | "environment-update"
   | "theme-read"
+  | "widget"
   | "theme-set"
   | "mcp-server-list"
   | "mcp-server-update"
@@ -480,6 +481,9 @@ const SUPATERM_MCP_TOOL_DEFINITIONS = {
     "environment-update",
   ),
   supaterm_theme_read: tool(["Read", "Reading", "Read", "themes"], "theme-read"),
+  supaterm_widget_set: tool(["Save", "Saving", "Saved", "a Home Screen widget"], "widget"),
+  supaterm_widget_list: tool(["List", "Listing", "Listed", "Home Screen widgets"], "widget"),
+  supaterm_widget_delete: tool(["Delete", "Deleting", "Deleted", "a Home Screen widget"], "widget"),
   supaterm_theme_set: tool(["Set", "Setting", "Set", "the theme"], "theme-set"),
   supaterm_mcp_servers_read: tool(["List", "Listing", "Listed", "MCP servers"], "mcp-server-list"),
   supaterm_mcp_server_update: tool(

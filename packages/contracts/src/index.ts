@@ -80,3 +80,4 @@ export * from "./secretRequest.ts";
 export * from "./secretReference.ts";
 export * from "./settingsSecretValue.ts";
 export * from "./peerLink.ts";
+export * from "./homeWidget.ts";

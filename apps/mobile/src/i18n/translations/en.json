@@ -1577,6 +1577,7 @@
       }
     ]
   ],
+  "90edb9eecfedfd91": "Home Screen widgets",
   "bc21d23c12125114": [
     [
       "count",
@@ -6373,6 +6374,9 @@
   "b33b2d8dd1439703": "This connection does not have permission to manage provider skills.",
   "513da4c9528ceabe": "No providers support native skill installation.",
   "d5595e3fc72408ca": ["Not supported: ", ["providers"], "."],
+  "c2b9464a71145c2c": "Choose a widget",
+  "ec92c6f1b742b0c1": ["Open ", ["app"], " to sync your widgets."],
+  "f24f12dfa6f55f7c": "Widget unavailable. Choose another widget.",
   "a400c4040bb2a105": "Approval",
   "84f46bbfb6d142e3": "Input",
   "81637e5d81ca080e": "Connecting",
@@ -6399,6 +6403,7 @@
   "1d8d992f311ad550": "Agent activity",
   "9a26c77caf8469e4": "No active agents",
   "018f9e5edf0f7b0a": ["Open ", ["app"], " to refresh"],
+  "261a7ad9bdff4716": "Active agents",
   "222febaf80bd2401": "Out of date",
   "715f10c75e69c6df": "Account",
   "b41df0905d0e909e": "No session limit reported",
@@ -10307,6 +10312,8 @@
   "5876a5055aedbd50": "Link and move",
   "f857fb59247dda45": "Move this thread to another machine?",
   "6b2743e5e1d65c18": "Only someone who can run agents on this machine can move it or decline.",
+  "b51612736f495836": "Add a Supaterm Custom widget to your Home Screen. Hold it, tap Edit Widget and choose this title.",
+  "d47ae287a4c184d0": "Add a Supaterm Custom widget to your Home Screen and choose this title.",
   "9ab83a26891c29b2": "Annotate",
   "8ecb601325fea12b": ["Open ", ["title"]],
   "d9209e3f3cade31a": ["Reload ", ["title"]],

@@ -2048,6 +2048,7 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
                   row.kind === "context-compaction" ||
                   row.kind === "attempt-fold" ||
                   row.kind === "html-render" ||
+                  row.kind === "home-widget" ||
                   row.kind === "sent-message" ||
                   row.kind === "mcp-app" ||
                   row.kind === "viewed-images"
@@ -2099,6 +2100,17 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
       {row.kind === "assistant-meta" ? <AssistantMetaTimelineRow row={row} /> : null}
       {row.kind === "proposed-plan" ? <ProposedPlanTimelineRow row={row} /> : null}
       {row.kind === "html-render" ? <HtmlRenderTimelineRow row={row} /> : null}
+      {row.kind === "home-widget" ? (
+        <div className="rounded-xl border bg-card px-4 py-3 text-sm">
+          <div className="font-medium">{row.title}</div>
+          <div className="mt-1 text-muted-foreground">
+            <T>
+              Open Supaterm on your phone, then add a Custom widget to your Home Screen and choose
+              this title.
+            </T>
+          </div>
+        </div>
+      ) : null}
       {row.kind === "sent-message" ? <SentMessageTimelineRow row={row} /> : null}
       {row.kind === "viewed-images" ? <ViewedImagesTimelineRow row={row} /> : null}
       {row.kind === "mcp-app" ? <McpAppTimelineRow row={row} /> : null}

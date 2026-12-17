@@ -51,7 +51,10 @@ export function installSubscriptionUsageRefresh(): () => void {
   return installGatedWidgetRefresh({
     isAppActive,
     isCatalogReady: () => appAtomRegistry.get(environmentCatalog.catalogValueAtom).isReady,
-    getRefreshableEnvironments: () => appAtomRegistry.get(refreshableEnvironmentsAtom),
+    getRefreshableEnvironments: () =>
+      appAtomRegistry
+        .get(refreshableEnvironmentsAtom)
+        .filter((id) => subscriptionUsageWidgetPresence.needs(id)),
     refreshEnvironment: (environmentId: EnvironmentId) =>
       runAtomCommand(
         appAtomRegistry,

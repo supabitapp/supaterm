@@ -66,6 +66,8 @@ interface CompactToolOutput {
   guides?: Array<{ outcome: "started" | "running" | "failed" }>;
   checks?: Array<{ rerun: boolean }>;
   sentMessage?: string;
+  widgetId?: string;
+  title?: string;
 }
 
 function readResult(value: unknown, budget: ResultReadBudget, depth = 0): ResultEnvelope {
@@ -170,6 +172,16 @@ export function compactDynamicToolOutput(
     for (const key of ["threadId", "messageId", "taskId", "scheduledTaskId"] as const) {
       const id = boundedId(data[key]);
       if (id !== undefined) output[key] = id;
+    }
+    const widgetId = boundedId(data.widgetId);
+    if (
+      widgetId?.startsWith("home-widget:") &&
+      typeof data.title === "string" &&
+      data.title.trim() &&
+      data.title.length <= 60
+    ) {
+      output.widgetId = widgetId;
+      output.title = data.title;
     }
     if (data.status === "rolled_back") output.status = "rolled_back";
     for (const key of ["linkedCount", "unlinkedCount"] as const) {
@@ -299,6 +311,20 @@ export function htmlRenderFromToolItem(item: {
   }
   const output = compactDynamicToolOutput(item.output);
   return output?.isError ? undefined : output?.htmlRender;
+}
+
+export function homeWidgetFromToolItem(item: {
+  readonly toolName: string | null | undefined;
+  readonly output?: unknown;
+}) {
+  if (
+    item.toolName !== OPENCODE_CODE_MODE_TOOL_NAME &&
+    resolveSupatermMcpToolId(item.toolName) !== "supaterm_widget_set"
+  )
+    return undefined;
+  const output = compactDynamicToolOutput(item.output);
+  if (!output?.widgetId || !output.title || output.isError) return undefined;
+  return { id: output.widgetId, title: output.title };
 }
 
 /** The text `send_to_user` showed the user, which clients render as the agent's own words. */

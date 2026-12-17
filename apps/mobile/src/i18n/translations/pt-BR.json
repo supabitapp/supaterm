@@ -1609,6 +1609,7 @@
       }
     ]
   ],
+  "90edb9eecfedfd91": "Widgets da tela de início",
   "bc21d23c12125114": [
     [
       "count",
@@ -6454,6 +6455,9 @@
   "b33b2d8dd1439703": "Esta conexão não tem permissão para gerenciar as skills do provedor.",
   "513da4c9528ceabe": "Nenhum provedor oferece suporte à instalação nativa de skills.",
   "d5595e3fc72408ca": ["Não compatível: ", ["providers"], "."],
+  "c2b9464a71145c2c": "Escolher um widget",
+  "ec92c6f1b742b0c1": ["Abra o ", ["app"], " para sincronizar os widgets."],
+  "f24f12dfa6f55f7c": "Widget indisponível. Escolha outro.",
   "a400c4040bb2a105": "Aprovação",
   "84f46bbfb6d142e3": "Resposta",
   "81637e5d81ca080e": "Conectando",
@@ -6480,6 +6484,7 @@
   "1d8d992f311ad550": "Atividade do agente",
   "9a26c77caf8469e4": "Nenhum agente ativo",
   "018f9e5edf0f7b0a": ["Abra o ", ["app"], " para atualizar"],
+  "261a7ad9bdff4716": "Agentes ativos",
   "222febaf80bd2401": "Desatualizado",
   "715f10c75e69c6df": "Conta",
   "b41df0905d0e909e": "Nenhum limite de sessão informado",
@@ -10418,6 +10423,8 @@
   "5876a5055aedbd50": "Vincular e mover",
   "f857fb59247dda45": "Mover esta conversa para outra máquina?",
   "6b2743e5e1d65c18": "Somente quem pode executar agentes nesta máquina pode mover a conversa ou recusar.",
+  "b51612736f495836": "Adicione um widget personalizado do Supaterm à Tela de Início. Mantenha-o pressionado, toque em Editar Widget e escolha este título.",
+  "d47ae287a4c184d0": "Adicione um widget personalizado do Supaterm à tela inicial e escolha este título.",
   "9ab83a26891c29b2": "Anotar",
   "8ecb601325fea12b": ["Abrir ", ["title"]],
   "d9209e3f3cade31a": ["Recarregar ", ["title"]],

@@ -13,6 +13,7 @@ const fixture = vi.hoisted(() => ({
 
 vi.mock("./widgetPresence", () => ({
   subscriptionUsageWidgetPresence: {
+    needs: () => fixture.widgetInstalled,
     getSnapshot: () => fixture.widgetInstalled,
     subscribe: (listener: () => void) => {
       fixture.widgetListeners.add(listener);

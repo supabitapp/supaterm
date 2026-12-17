@@ -1,40 +1,25 @@
 import { HStack, Link, Spacer, Text, VStack } from "@expo/ui/swift-ui";
 import {
-  containerBackground,
-  environment,
   font,
   foregroundStyle,
   lineLimit,
   minimumScaleFactor,
   privacySensitive,
-  widgetURL,
 } from "@expo/ui/swift-ui/modifiers";
-import { createWidget, type WidgetEnvironment } from "expo-widgets";
+import type { WidgetEnvironment } from "expo-widgets";
+import { registerWidget } from "./widgetLayout";
+import { appleLayout, type AppleLayout } from "./appleLayout";
 
 import type { AgentActivitySnapshot } from "./agentActivitySnapshot";
 
 function AgentActivity(
   props: Partial<AgentActivitySnapshot>,
   widgetEnvironment: WidgetEnvironment & { showsContainerBackground?: boolean },
+  layout: AppleLayout,
 ) {
   "widget";
-  // The extension evaluates this function without the app's module scope.
   const family = widgetEnvironment.widgetFamily ?? "systemMedium";
-  const monochrome =
-    widgetEnvironment.widgetRenderingMode !== "fullColor" || widgetEnvironment.isLuminanceReduced;
-  const mode = props.theme?.mode;
-  const appearance =
-    mode === "light" || mode === "dark"
-      ? mode
-      : widgetEnvironment.colorScheme === "dark"
-        ? "dark"
-        : "light";
-  const palette =
-    !monochrome && widgetEnvironment.showsContainerBackground !== false
-      ? props.theme?.[appearance]
-      : undefined;
-  const primary = palette?.foreground ?? "primary";
-  const secondary = palette?.secondary ?? "secondary";
+  const { primary, secondary } = layout;
   const tints: Record<string, string> = {
     approval: "orange",
     user_input: "indigo",
@@ -45,14 +30,7 @@ function AgentActivity(
   const small = family === "systemSmall" || family === "accessoryRectangular";
   const limit = family === "systemLarge" || family === "systemExtraLarge" ? 5 : 3;
   const first = rows[0];
-  const container = [
-    widgetURL(first?.url ?? props.url ?? "supaterm://"),
-    ...(palette ? [environment("colorScheme", appearance)] : []),
-    containerBackground(
-      palette?.background ?? { type: "hierarchical", style: "quinary" },
-      "widget",
-    ),
-  ];
+  const container = layout.container(first?.url ?? props.url ?? "supaterm://", "always");
   const line = (value: string, size: number, color: string, weight?: "semibold" | "bold") => (
     <Text
       modifiers={[
@@ -104,4 +82,4 @@ function AgentActivity(
   );
 }
 
-export default createWidget("AgentActivity", AgentActivity);
+export default registerWidget("AgentActivity", appleLayout, AgentActivity);

@@ -1626,6 +1626,7 @@
       }
     ]
   ],
+  "90edb9eecfedfd91": "Widgets für den Home-Bildschirm",
   "bc21d23c12125114": [
     [
       "count",
@@ -6505,6 +6506,9 @@
   "b33b2d8dd1439703": "Diese Verbindung hat keine Berechtigung, Anbieter-Skills zu verwalten.",
   "513da4c9528ceabe": "Kein Anbieter unterstützt die native Installation von Skills.",
   "d5595e3fc72408ca": ["Nicht unterstützt: ", ["providers"], "."],
+  "c2b9464a71145c2c": "Widget auswählen",
+  "ec92c6f1b742b0c1": ["Öffne ", ["app"], ", um deine Widgets zu synchronisieren."],
+  "f24f12dfa6f55f7c": "Widget nicht verfügbar. Wähle ein anderes aus.",
   "a400c4040bb2a105": "Genehmigung",
   "84f46bbfb6d142e3": "Eingabe",
   "81637e5d81ca080e": "Verbindung wird hergestellt",
@@ -6531,6 +6535,7 @@
   "1d8d992f311ad550": "Agentenaktivität",
   "9a26c77caf8469e4": "Keine aktiven Agenten",
   "018f9e5edf0f7b0a": ["Öffne ", ["app"], " zum Aktualisieren"],
+  "261a7ad9bdff4716": "Aktive Agenten",
   "222febaf80bd2401": "Veraltet",
   "715f10c75e69c6df": "Konto",
   "b41df0905d0e909e": "Kein Sitzungslimit gemeldet",
@@ -10432,6 +10437,8 @@
   "5876a5055aedbd50": "Verknüpfen und verschieben",
   "f857fb59247dda45": "Diesen Thread auf einen anderen Rechner verschieben?",
   "6b2743e5e1d65c18": "Nur wer auf diesem Rechner Agenten ausführen kann, kann den Thread verschieben oder ablehnen.",
+  "b51612736f495836": "Füge dem Home-Bildschirm ein benutzerdefiniertes Supaterm-Widget hinzu. Halte es gedrückt, tippe auf „Widget bearbeiten“ und wähle diesen Titel aus.",
+  "d47ae287a4c184d0": "Füge dem Startbildschirm ein benutzerdefiniertes Supaterm-Widget hinzu und wähle diesen Titel aus.",
   "9ab83a26891c29b2": "Kommentieren",
   "8ecb601325fea12b": [["title"], " öffnen"],
   "d9209e3f3cade31a": [["title"], " neu laden"],

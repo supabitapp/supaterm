@@ -2073,6 +2073,10 @@ export function createServerEnvironmentAtoms<R, E>(
         );
       },
     }),
+    homeWidgetsLive: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
+      label: "environment-data:server:home-widgets:live",
+      tag: WS_METHODS.homeWidgetsSubscribe,
+    }),
     scheduledTasksLive: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
       label: "environment-data:server:scheduled-tasks:live",
       tag: WS_METHODS.scheduledTasksSubscribe,

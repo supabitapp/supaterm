@@ -1,3 +1,4 @@
+import { HomeWidgetCard } from "./HomeWidgetCard";
 import { useAtomValue } from "@effect/atom-react";
 import { perfProbe, type PerfProbe } from "../development/perf-probe-hooks";
 import { codexArtifactTemplatePresentationLabel } from "@supaterm/shared/codexArtifactTemplatesCopy";
@@ -2284,6 +2285,7 @@ function renderFeedEntry(
     );
   }
 
+  if (entry.type === "home-widget") return <HomeWidgetCard title={entry.title} />;
   if (entry.type === "sent-message") {
     return (
       <View className="mb-1 px-1">

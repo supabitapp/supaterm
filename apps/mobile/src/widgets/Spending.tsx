@@ -3,8 +3,6 @@ import {
   accessibilityElement,
   accessibilityHidden,
   accessibilityLabel,
-  containerBackground,
-  environment,
   fixedSize,
   font,
   foregroundStyle,
@@ -14,9 +12,10 @@ import {
   minimumScaleFactor,
   monospacedDigit,
   opacity,
-  widgetURL,
 } from "@expo/ui/swift-ui/modifiers";
-import { createWidget, type WidgetEnvironment } from "expo-widgets";
+import type { WidgetEnvironment } from "expo-widgets";
+import { registerWidget } from "./widgetLayout";
+import { appleLayout, type AppleLayout } from "./appleLayout";
 
 import type { UsageSpendingSnapshot } from "./usageSpendingSnapshot";
 
@@ -27,28 +26,11 @@ function Spending(
   widgetEnvironment: WidgetEnvironment<SpendingConfiguration> & {
     showsContainerBackground?: boolean;
   },
+  layout: AppleLayout,
 ) {
   "widget";
-  // The extension evaluates this function without the app's module scope.
   const family = widgetEnvironment.widgetFamily ?? "systemSmall";
-  const now = Math.max(widgetEnvironment.date?.getTime() ?? 0, Date.now());
-  const accessory = family.startsWith("accessory");
-  const monochrome =
-    widgetEnvironment.widgetRenderingMode !== "fullColor" || widgetEnvironment.isLuminanceReduced;
-  const mode = props.theme?.mode;
-  const appearance =
-    mode === "light" || mode === "dark"
-      ? mode
-      : widgetEnvironment.colorScheme === "dark"
-        ? "dark"
-        : "light";
-  // StandBy can remove the card even in full color; text must then follow the host.
-  const palette =
-    !accessory && !monochrome && widgetEnvironment.showsContainerBackground !== false
-      ? props.theme?.[appearance]
-      : undefined;
-  const primary = palette?.foreground ?? "primary";
-  const secondary = palette?.secondary ?? "secondary";
+  const { primary, secondary, palette, appearance, monochrome, now } = layout;
   const title = props.title ?? "Spending";
   const period = props.periods?.[widgetEnvironment.configuration?.period ?? "today"];
   const stale = now >= (props.expiresAt ?? 0);
@@ -56,18 +38,7 @@ function Spending(
     ? (props.refresh ?? "Open Supaterm to refresh")
     : (props.noUsage ?? "Open Supaterm to see spending");
   const shown = stale ? undefined : period;
-  const container = [
-    ...(props.url ? [widgetURL(props.url)] : []),
-    ...(palette ? [environment("colorScheme", appearance)] : []),
-    ...(accessory
-      ? []
-      : [
-          containerBackground(
-            palette?.background ?? { type: "hierarchical", style: "quinary" },
-            "widget",
-          ),
-        ]),
-  ];
+  const container = layout.container(props.url);
 
   if (family === "accessoryInline") {
     return <Text modifiers={container}>{shown ? shown.inline : notice}</Text>;
@@ -254,4 +225,4 @@ function Spending(
   );
 }
 
-export default createWidget("Spending", Spending);
+export default registerWidget("Spending", appleLayout, Spending);

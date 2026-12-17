@@ -53,3 +53,13 @@ On web and desktop, **Usage → Limits** shows all connected environments togeth
 - **Subscription usage**: Shows remaining Codex and Claude quotas on iOS or Android, and opens **Usage → Limits** when tapped. On iOS, **Edit Widget** chooses Session, Weekly, or both per provider.
 - **Spending**: Shows what your agents cost compared with the period before, split by provider. On iOS, **Edit Widget** totals today, 7 days, or 30 days; Android shows today.
 - **Usage heatmap**: Shows daily spending across the last 90 days.
+
+### Custom Home Screen widgets
+
+To try custom widgets, start your environment with `SUPATERM_HOME_WIDGETS=true`. In a thread, ask your agent to “Make a phone Home Screen widget showing today’s spending and how many agents need my attention.” Open Supaterm on your phone and connect to that environment.
+
+Add **Supaterm → Custom widget** to your Home Screen. On Android, choose the title during setup. On iOS, touch and hold the widget, choose **Edit Widget**, then select the title. Tap the widget to return to the thread that created it.
+
+Each custom widget uses one environment. Spending, remaining limits and agent counts refresh while the app is connected and active. Other content changes when an agent updates the widget. A scheduled task can update it while you’re away, and your phone picks up the changes the next time Supaterm connects. Check the timestamp before relying on a reading.
+
+Ask the agent to change or delete the widget by title. Removing it from your Home Screen leaves it available to add again. Avoid putting secrets on a widget because anyone who can see your Home Screen can read it.

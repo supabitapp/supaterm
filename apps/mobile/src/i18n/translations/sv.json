@@ -1604,6 +1604,7 @@
       }
     ]
   ],
+  "90edb9eecfedfd91": "Widgetar på hemskärmen",
   "bc21d23c12125114": [
     [
       "count",
@@ -6434,6 +6435,9 @@
   "b33b2d8dd1439703": "Den här anslutningen har inte behörighet att hantera leverantörens färdigheter.",
   "513da4c9528ceabe": "Ingen leverantör stöder inbyggd installation av färdigheter.",
   "d5595e3fc72408ca": ["Stöds inte: ", ["providers"], "."],
+  "c2b9464a71145c2c": "Välj en widget",
+  "ec92c6f1b742b0c1": ["Öppna ", ["app"], " för att synkronisera dina widgetar."],
+  "f24f12dfa6f55f7c": "Widgeten är inte tillgänglig. Välj en annan.",
   "a400c4040bb2a105": "Godkännande",
   "84f46bbfb6d142e3": "Indata",
   "81637e5d81ca080e": "Ansluter",
@@ -6460,6 +6464,7 @@
   "1d8d992f311ad550": "Agentaktivitet",
   "9a26c77caf8469e4": "Inga aktiva agenter",
   "018f9e5edf0f7b0a": ["Öppna ", ["app"], " för att uppdatera"],
+  "261a7ad9bdff4716": "Aktiva agenter",
   "222febaf80bd2401": "Inaktuell",
   "715f10c75e69c6df": "Konto",
   "b41df0905d0e909e": "Ingen sessionsgräns rapporterades",
@@ -10357,6 +10362,8 @@
   "5876a5055aedbd50": "Länka och flytta",
   "f857fb59247dda45": "Flytta den här tråden till en annan maskin?",
   "6b2743e5e1d65c18": "Bara den som kan köra agenter på den här datorn kan flytta tråden eller avböja.",
+  "b51612736f495836": "Lägg till en anpassad Supaterm-widget på hemskärmen. Håll ned den, tryck på Redigera widget och välj den här titeln.",
+  "d47ae287a4c184d0": "Lägg till en anpassad Supaterm-widget på startskärmen och välj den här titeln.",
   "9ab83a26891c29b2": "Kommentera",
   "8ecb601325fea12b": ["Öppna ", ["title"]],
   "d9209e3f3cade31a": ["Läs in ", ["title"], " igen"],

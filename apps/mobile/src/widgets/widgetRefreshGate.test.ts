@@ -2,10 +2,23 @@ import { describe, expect, it, vi } from "vite-plus/test";
 
 import { WIDGET_REFRESH_INTERVAL } from "./subscriptionUsageSnapshot";
 import {
+  withWidgetBindings,
   createWidgetPresenceTracker,
   installGatedWidgetRefresh,
   resolveWidgetInstalled,
 } from "./widgetRefreshGate";
+
+it("refreshes only bound environments until the corresponding built-in widget is installed", async () => {
+  const gate = withWidgetBindings<string>(createWidgetPresenceTracker(async () => true));
+  expect(gate.getSnapshot()).toBe(false);
+  gate.setBindings(["laptop"]);
+  expect(gate.needs("laptop")).toBe(true);
+  expect(gate.needs("office")).toBe(false);
+  gate.setBindings([]);
+  expect(gate.getSnapshot()).toBe(false);
+  await gate.refresh();
+  expect(gate.needs("office")).toBe(true);
+});
 
 describe("resolveWidgetInstalled", () => {
   it("falls back to true on older native binaries without hasInstalledWidget or on probe failure", async () => {

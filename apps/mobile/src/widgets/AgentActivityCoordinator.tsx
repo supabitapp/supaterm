@@ -5,17 +5,15 @@ import { Atom } from "effect/reactivity";
 import * as Linking from "expo-linking";
 import { useLocale, useMessages } from "gt-react-native";
 import { useEffect } from "react";
-import { AppState, Platform } from "react-native";
+import { AppState } from "react-native";
 
-import { environmentCatalog } from "../connection/catalog";
-import { useAppearancePreferences } from "../features/settings/appearance/AppearancePreferencesProvider";
 import type { MessageResolver } from "../i18n/messages";
 import { environmentShell } from "../state/shell";
 import { workspaceConnections } from "../state/workspace";
 import { buildAgentActivitySnapshot } from "./agentActivitySnapshot";
-import { publishAgentActivity } from "./publishAgentActivity";
+import { publishAgentActivity } from "./publishWidget";
 import { agentActivityWidgetPresence, useAgentActivityWidgetInstalled } from "./widgetPresence";
-import { createWidgetTheme } from "./widgetTheme";
+import { useWidgetPublisher } from "./useWidgetPublisher";
 
 const snapshotAtoms = new Map<string, ReturnType<typeof makeSnapshotAtom>>();
 
@@ -60,44 +58,8 @@ function AgentActivityPublisher({
   readonly locale: string;
   readonly resolve: MessageResolver;
 }) {
-  const {
-    themeMode,
-    themeAppearance,
-    themeVariablesByAppearance,
-    isReady: appearanceReady,
-  } = useAppearancePreferences();
-  const catalog = useAtomValue(environmentCatalog.catalogValueAtom);
   const snapshot = useAtomValue(snapshotAtom(locale, resolve));
-  const androidAppearance = Platform.OS === "android" ? themeAppearance : null;
-  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- publishes agent activity and theme to the native home screen widget
-  useEffect(() => {
-    if (!catalog.isReady || !appearanceReady) return;
-    const publish = (checkedAt: number) =>
-      void Promise.resolve()
-        .then(() =>
-          publishAgentActivity({
-            ...snapshot,
-            checkedAt,
-            theme: createWidgetTheme(themeMode, themeVariablesByAppearance),
-          }),
-        )
-        .catch((error: unknown) => {
-          console.warn("Could not update agent activity widget", error);
-        });
-    publish(Date.now());
-    const leaving = AppState.addEventListener("change", (state) => {
-      if (state === "background") publish(Date.now());
-    });
-    return () => leaving.remove();
-  }, [
-    catalog.isReady,
-    appearanceReady,
-    snapshot,
-    themeMode,
-    themeVariablesByAppearance,
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Android stores resolved colors; System appearance changes must republish them.
-    androidAppearance,
-  ]);
+  useWidgetPublisher(snapshot, publishAgentActivity, true);
   return null;
 }
 

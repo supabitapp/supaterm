@@ -63,7 +63,7 @@ vi.mock("../state/presentation", async () => {
   };
 });
 
-vi.mock("./publishSubscriptionUsage", () => ({
+vi.mock("./publishWidget", () => ({
   publishSubscriptionUsage: async (snapshot: unknown) => {
     harness.published.push(snapshot);
   },

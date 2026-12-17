@@ -1,7 +1,12 @@
-import { useSyncExternalStore } from "react";
-import { Platform } from "react-native";
+import type { EnvironmentId } from "@supaterm/contracts";
+import { useEffect, useSyncExternalStore } from "react";
+import { AppState, Platform } from "react-native";
 
-import { createWidgetPresenceTracker, resolveWidgetInstalled } from "./widgetRefreshGate";
+import {
+  withWidgetBindings,
+  createWidgetPresenceTracker,
+  resolveWidgetInstalled,
+} from "./widgetRefreshGate";
 
 interface AndroidWidgetExpiryNativeModule {
   readonly hasInstalledWidget?: (name: string) => boolean;
@@ -50,11 +55,11 @@ async function checkAnyWidgetInstalled(names: readonly string[]): Promise<boolea
   });
 }
 
-export const subscriptionUsageWidgetPresence = createWidgetPresenceTracker(() =>
+const subscriptionPresence = createWidgetPresenceTracker(() =>
   checkAnyWidgetInstalled(["SubscriptionUsage"]),
 );
 
-export const usageSpendingWidgetPresence = createWidgetPresenceTracker(() =>
+const spendingPresence = createWidgetPresenceTracker(() =>
   checkAnyWidgetInstalled(["Spending", "UsageHeatmap"]),
 );
 
@@ -70,15 +75,27 @@ export function useAgentActivityWidgetInstalled(): boolean {
 }
 
 export function useSubscriptionUsageWidgetInstalled(): boolean {
-  return useSyncExternalStore(
-    subscriptionUsageWidgetPresence.subscribe,
-    subscriptionUsageWidgetPresence.getSnapshot,
-  );
+  return useSyncExternalStore(subscriptionPresence.subscribe, subscriptionPresence.getSnapshot);
 }
 
 export function useUsageSpendingWidgetInstalled(): boolean {
-  return useSyncExternalStore(
-    usageSpendingWidgetPresence.subscribe,
-    usageSpendingWidgetPresence.getSnapshot,
-  );
+  return useSyncExternalStore(spendingPresence.subscribe, spendingPresence.getSnapshot);
 }
+
+const homePresence = createWidgetPresenceTracker(() => checkAnyWidgetInstalled(["HomeWidget"]));
+
+export function useHomeWidgetInstalled() {
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- widget placement happens outside the app
+  useEffect(() => {
+    void homePresence.refresh();
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") void homePresence.refresh();
+    });
+    return () => subscription.remove();
+  }, []);
+  return useSyncExternalStore(homePresence.subscribe, homePresence.getSnapshot);
+}
+
+export const subscriptionUsageWidgetPresence =
+  withWidgetBindings<EnvironmentId>(subscriptionPresence);
+export const usageSpendingWidgetPresence = withWidgetBindings<EnvironmentId>(spendingPresence);

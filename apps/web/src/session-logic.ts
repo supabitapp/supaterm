@@ -26,6 +26,7 @@ import type { McpAppReference } from "@supaterm/shared/mcpApp";
 import {
   htmlRenderFromToolItem,
   mcpAppFromToolItem,
+  homeWidgetFromToolItem,
   sentMessageFromToolItem,
 } from "@supaterm/shared/toolOutput";
 import {
@@ -127,6 +128,13 @@ export type TimelineEntry = (
       readonly createdAt: string;
       readonly runId: RunId | null;
       readonly htmlRender: HtmlRenderReference;
+    }
+  | {
+      readonly id: string;
+      readonly kind: "home-widget";
+      readonly createdAt: string;
+      readonly runId: RunId | null;
+      readonly title: string;
     }
   | {
       readonly id: string;
@@ -725,6 +733,23 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
         historyOrdinal: item.ordinal,
         runId: item.runId,
         htmlRender,
+        ...attemptMetadata,
+      });
+      continue;
+    }
+
+    const homeWidget =
+      item.type === "dynamic_tool" && item.status === "completed"
+        ? homeWidgetFromToolItem(item)
+        : undefined;
+    if (homeWidget !== undefined) {
+      entries.push({
+        id: item.id,
+        kind: "home-widget",
+        createdAt,
+        historyOrdinal: item.ordinal,
+        runId: item.runId,
+        title: homeWidget.title,
         ...attemptMetadata,
       });
       continue;

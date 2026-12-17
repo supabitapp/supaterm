@@ -154,6 +154,7 @@ const widgetsPlugin: NonNullable<ExpoConfig["plugins"]>[number] = [
         displayName: "Subscription usage",
         description: "Subscription quotas from your connected Supaterm environments.",
         ios: {
+          initialLayout: "./src/widgets/SubscriptionUsage.tsx",
           configuration: {
             title: "Subscription usage",
             description:
@@ -280,6 +281,38 @@ const widgetsPlugin: NonNullable<ExpoConfig["plugins"]>[number] = [
           targetCellHeight: 2,
           resizeMode: "both",
           initialLayout: "./src/widgets/UsageHeatmap.android.tsx",
+        },
+      },
+      {
+        name: "HomeWidget",
+        displayName: "Custom widget",
+        description: "Choose a widget made in a Supaterm thread.",
+        ios: {
+          supportedFamilies: ["systemSmall", "systemMedium", "systemLarge", "systemExtraLarge"],
+          initialLayout: "./src/widgets/HomeWidget.tsx",
+          configuration: {
+            title: "Custom widget",
+            parameters: {
+              selection: {
+                type: "enum",
+                dynamic: true,
+                title: "Widget",
+                default: "choose",
+                values: [{ name: "Choose a widget", value: "choose" }],
+              },
+            },
+          },
+        },
+        android: {
+          minWidth: 180,
+          minHeight: 130,
+          minResizeWidth: 140,
+          minResizeHeight: 110,
+          targetCellWidth: 3,
+          targetCellHeight: 2,
+          resizeMode: "both",
+          configure: "expo.modules.supatermwidgetexpiry.WidgetPickerActivity",
+          initialLayout: "./src/widgets/HomeWidget.android.tsx",
         },
       },
     ],

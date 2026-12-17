@@ -1230,6 +1230,22 @@ describe("HTML renders in the timeline", () => {
     ]);
   });
 
+  it("keeps the widget placement card outside the work fold", () => {
+    const entries = turn({
+      ...base("render", 2),
+      status: "completed",
+      type: "dynamic_tool",
+      toolName: "mcp__supaterm__supaterm_widget_set",
+      input: {},
+      output: { structuredContent: { widgetId: "home-widget:1", title: "Today" } },
+    });
+    expect(entries.find((entry) => entry.kind === "home-widget")).toMatchObject({
+      title: "Today",
+      runId,
+    });
+    expect(rowsFor(entries, false)).toEqual(["message", "turn-fold", "home-widget", "message"]);
+  });
+
   it("shows a sent message in place through the turn fold, and only once sent", () => {
     const sentMessage = "Draft reply:\n\n> Thanks, Thursday works.";
     const send = (
