@@ -21,14 +21,18 @@ permissions:
   contents: read
 
 concurrency:
-  group: desktop-macos-preview-${{ github.event.pull_request.number }}
+  group: >-
+    desktop-macos-preview-${{ github.event.pull_request.number }}${{
+      github.event.action != 'labeled' && contains(github.event.pull_request.title, '[skip publish]') && '-skip-publish' || '' }}
   # Adding an unrelated label skips the job and must not cancel a build.
   cancel-in-progress: ${{ github.event.action != 'labeled' || github.event.label.name == 'preview:mac' }}
 
 jobs:
   trust:
     name: Check PR author trust
-    if: github.event.action != 'labeled' || github.event.label.name == 'preview:mac'
+    if: >-
+      (github.event.action == 'labeled' && github.event.label.name == 'preview:mac') ||
+      (github.event.action != 'labeled' && !contains(github.event.pull_request.title, '[skip publish]'))
     runs-on: depot-ubuntu-24.04
     timeout-minutes: 5
     outputs:

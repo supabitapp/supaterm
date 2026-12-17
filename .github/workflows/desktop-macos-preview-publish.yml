@@ -1,4 +1,5 @@
 name: Desktop macOS Preview Publish
+run-name: ${{ github.event_name == 'workflow_run' && vars.MACOS_PREVIEW_HOLD != '' && 'macOS preview skipped because MACOS_PREVIEW_HOLD is set' || '' }}
 
 # Trusted half of the macOS preview. Runs from main with secrets and a write
 # token, so it must never execute PR code: the PR's JS bundle is only data that
@@ -23,6 +24,7 @@ jobs:
   resolve:
     name: Verify preview eligibility
     if: >-
+      vars.MACOS_PREVIEW_HOLD == '' &&
       github.event_name == 'workflow_run' &&
       github.event.workflow_run.event == 'pull_request' &&
       github.event.workflow_run.conclusion == 'success'
@@ -36,6 +38,7 @@ jobs:
       pull-requests: write
     outputs:
       eligible: ${{ steps.preview.outputs.eligible }}
+      manual: ${{ steps.preview.outputs.manual }}
       pr_number: ${{ steps.preview.outputs.pr_number }}
       head_sha: ${{ steps.preview.outputs.head_sha }}
       version: ${{ steps.version.outputs.version }}
@@ -119,7 +122,7 @@ jobs:
   build:
     name: Package and sign macOS arm64 preview
     needs: resolve
-    if: needs.resolve.outputs.eligible == 'true'
+    if: vars.MACOS_PREVIEW_HOLD == '' && needs.resolve.outputs.eligible == 'true'
     concurrency:
       group: desktop-macos-preview-${{ needs.resolve.outputs.pr_number }}-build
       cancel-in-progress: true
@@ -138,6 +141,7 @@ jobs:
       label: macOS arm64 preview
       runner: xcode-27
       platform: mac
+      macos_team_id: ${{ vars.MACOS_PREVIEW_SIGNING_TEAM_ID }}
       target: dmg
       arch: arm64
       rust_target: aarch64-apple-darwin
@@ -152,7 +156,7 @@ jobs:
   publish:
     name: Publish anonymous download
     needs: [resolve, build]
-    if: needs.resolve.outputs.eligible == 'true' && needs.build.result == 'success'
+    if: vars.MACOS_PREVIEW_HOLD == '' && needs.resolve.outputs.eligible == 'true' && needs.build.result == 'success'
     runs-on: depot-ubuntu-24.04-8
     timeout-minutes: 10
     # Its own group, so a publish never cancels a newer commit's signing job
@@ -178,21 +182,19 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ needs.resolve.outputs.pr_number }}
           HEAD_SHA: ${{ needs.resolve.outputs.head_sha }}
+          MANUAL_PREVIEW: ${{ needs.resolve.outputs.manual }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           set -euo pipefail
 
           tag="desktop-preview"
 
-          # True while the PR is open and still points at the commit this
-          # build came from. Labels do not affect eligibility. A push does not
-          # cancel an already-running
-          # signing job, so this is what keeps a superseded commit's DMG off
-          # the release.
           preview_eligible() {
-            [[ "$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" \
-              --json state,headRefOid \
-              --jq '.state + " " + .headRefOid')" == "OPEN $HEAD_SHA" ]]
+            gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json state,headRefOid,title \
+              | jq -e --arg sha "$HEAD_SHA" --arg manual "$MANUAL_PREVIEW" '
+                .state == "OPEN" and .headRefOid == $sha and
+                ($manual == "true" or (.title | ascii_downcase | contains("[skip publish]") | not))
+              ' >/dev/null
           }
 
           # The build ran for many minutes. If the PR closed or moved on
@@ -200,7 +202,7 @@ jobs:
           # newer build owns the asset, so publishing now would resurrect a
           # deleted download or clobber a newer one.
           if ! preview_eligible; then
-            echo "PR closed or head moved while building. Skipping publish."
+            echo "PR no longer eligible while building. Skipping publish."
             exit 0
           fi
 
@@ -250,7 +252,7 @@ jobs:
           if ! preview_eligible; then
             gh release delete-asset "$tag" "$(basename "$dmg_path")" --repo "$GITHUB_REPOSITORY" --yes \
               || echo "Asset was already removed by a concurrent run."
-            echo "PR closed or head moved during upload. Removed the download."
+            echo "PR no longer eligible during upload. Removed the download."
             exit 0
           fi
 

@@ -19,6 +19,10 @@ on:
           - preview
           - stable
           - nightly
+      verify_only:
+        description: "Preview only. Save signed artifacts without creating a release."
+        type: boolean
+        default: false
       version:
         description: "Stable version override (for example 1.2.3). Defaults to the version the latest nightly previewed."
         required: false
@@ -49,7 +53,7 @@ jobs:
   # have already run. Automatic runs also check for new commits here.
   resolve_commit:
     name: Resolve release commit
-    if: github.repository == 'supabitapp/supaterm'
+    if: github.repository == 'supabitapp/supaterm' && (vars.MACOS_RELEASE_HOLD == '' || (inputs.channel == 'preview' && inputs.verify_only))
     runs-on: depot-ubuntu-24.04-8
     timeout-minutes: 5
     outputs:
@@ -68,6 +72,8 @@ jobs:
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           DISPATCH_CHANNEL: ${{ inputs.channel }}
+          VERIFY_ONLY: ${{ inputs.verify_only }}
+          MACOS_SIGNING_TEAM_ID: ${{ vars.MACOS_SIGNING_TEAM_ID }}
         with:
           # Every call here is a read; retry GitHub's transient 5xx and dropped connections.
           retries: 3
@@ -80,12 +86,19 @@ jobs:
             } = require('./.github/scripts/check-nightly-release.cjs');
 
             const dispatchChannel = process.env.DISPATCH_CHANNEL || 'preview';
+            if (process.env.VERIFY_ONLY === 'true' && dispatchChannel !== 'preview') {
+              throw new Error('verify_only requires the preview channel.');
+            }
             const releaseChannel = context.eventName === 'schedule'
               ? 'nightly'
               : context.eventName === 'workflow_dispatch'
                 ? dispatchChannel
                 : 'stable';
 
+            const { resolveAppleTeamId } = require('./.github/scripts/apple-team.cjs');
+            if (releaseChannel !== 'preview' && resolveAppleTeamId(process.env.MACOS_SIGNING_TEAM_ID) !== resolveAppleTeamId()) {
+              throw new Error('The Mac installer and updater still require the original signing team. Use a preview for signing verification.');
+            }
             await assertReleaseSource({ github, context, releaseChannel });
 
             if (context.eventName === 'schedule') {
@@ -523,13 +536,14 @@ jobs:
       label: macOS arm64
       runner: xcode-27
       platform: mac
+      macos_team_id: ${{ vars.MACOS_SIGNING_TEAM_ID }}
       target: dmg
       arch: arm64
       rust_target: aarch64-apple-darwin
       resource_key: darwin-arm64
       cli_archive: true
       launch_check: true
-      mac_installer: ${{ needs.preflight.outputs.release_channel != 'preview' }}
+      mac_installer: ${{ needs.preflight.outputs.release_channel != 'preview' || inputs.verify_only }}
 
   desktop_mac_x64:
     name: Desktop macOS x64
@@ -544,6 +558,7 @@ jobs:
       label: macOS x64
       runner: xcode-27
       platform: mac
+      macos_team_id: ${{ vars.MACOS_SIGNING_TEAM_ID }}
       target: dmg
       arch: x64
       rust_target: x86_64-apple-darwin
@@ -691,7 +706,7 @@ jobs:
         desktop_win_x64,
         desktop_win_arm64,
       ]
-    if: ${{ !failure() && !cancelled() && needs.preflight.result == 'success' && needs.quality.result == 'success' && needs.test.result == 'success' && needs.test_web.result == 'success' && needs.test_mobile.result == 'success' && needs.test_server.result == 'success' && needs.check_cli_publish.result == 'success' && needs.desktop_mac_arm64.result == 'success' && needs.desktop_mac_x64.result == 'success' && needs.desktop_linux_x64.result == 'success' && needs.desktop_linux_arm64.result == 'success' && needs.desktop_win_x64.result == 'success' && needs.desktop_win_arm64.result == 'success' }}
+    if: ${{ !failure() && !cancelled() && !inputs.verify_only && vars.MACOS_RELEASE_HOLD == '' && needs.preflight.result == 'success' && needs.quality.result == 'success' && needs.test.result == 'success' && needs.test_web.result == 'success' && needs.test_mobile.result == 'success' && needs.test_server.result == 'success' && needs.check_cli_publish.result == 'success' && needs.desktop_mac_arm64.result == 'success' && needs.desktop_mac_x64.result == 'success' && needs.desktop_linux_x64.result == 'success' && needs.desktop_linux_arm64.result == 'success' && needs.desktop_win_x64.result == 'success' && needs.desktop_win_arm64.result == 'success' }}
     runs-on: depot-ubuntu-24.04-8
     timeout-minutes: 30
     permissions:
@@ -856,7 +871,7 @@ jobs:
   release_notes:
     name: Write release notes
     needs: [preflight, release]
-    if: ${{ !cancelled() && needs.release.result == 'success' && needs.preflight.outputs.release_channel != 'preview' && needs.preflight.outputs.previous_tag != '' }}
+    if: ${{ !cancelled() && vars.MACOS_RELEASE_HOLD == '' && needs.release.result == 'success' && needs.preflight.outputs.release_channel != 'preview' && needs.preflight.outputs.previous_tag != '' }}
     runs-on: depot-ubuntu-24.04
     timeout-minutes: 15
     environment: release
@@ -915,7 +930,7 @@ jobs:
   update_feed:
     name: Check the update feed
     needs: [preflight, release]
-    if: ${{ !cancelled() && github.repository == 'supabitapp/supaterm' && (github.event_name == 'schedule' || needs.preflight.outputs.release_channel == 'nightly') }}
+    if: ${{ !cancelled() && vars.MACOS_RELEASE_HOLD == '' && github.repository == 'supabitapp/supaterm' && (github.event_name == 'schedule' || needs.preflight.outputs.release_channel == 'nightly') }}
     runs-on: depot-ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -985,7 +1000,7 @@ jobs:
   publish_cli:
     name: Publish CLI to npm
     needs: [preflight, build_bundle, release]
-    if: ${{ !failure() && !cancelled() && needs.preflight.result == 'success' && needs.release.result == 'success' && needs.preflight.outputs.release_channel != 'preview' }}
+    if: ${{ !failure() && !cancelled() && vars.MACOS_RELEASE_HOLD == '' && needs.preflight.result == 'success' && needs.release.result == 'success' && needs.preflight.outputs.release_channel != 'preview' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     # The npm trusted publisher names this environment, so only this job's token can publish.
@@ -1054,27 +1069,31 @@ jobs:
   mobile:
     name: Start mobile production and store review
     needs: [preflight, release, publish_cli]
-    if: ${{ !failure() && !cancelled() && needs.release.result == 'success' && needs.publish_cli.result == 'success' && needs.preflight.outputs.make_latest == 'true' }}
+    if: ${{ !failure() && !cancelled() && vars.MACOS_RELEASE_HOLD == '' && needs.release.result == 'success' && needs.publish_cli.result == 'success' && needs.preflight.outputs.make_latest == 'true' }}
     runs-on: depot-ubuntu-24.04
     timeout-minutes: 5
     permissions:
       actions: write
       contents: read
     steps:
-      - name: Build the published stable commit on both mobile platforms
+      - name: Build the published stable commit
         env:
+          MOBILE_PLATFORM: ${{ vars.IOS_RELEASE_MODE == '' && 'all' || 'android' }}
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           RELEASE_VERSION: ${{ needs.preflight.outputs.version }}
           RELEASE_SHA: ${{ needs.preflight.outputs.ref }}
         run: |
+          if [[ "$MOBILE_PLATFORM" == android ]]; then
+            echo "::notice::IOS_RELEASE_MODE is set. Starting Android only and skipping automatic iOS release."
+          fi
           gh workflow run mobile-eas-production.yml --ref main \
-            -f mode=build -f platform=all -f version="$RELEASE_VERSION" -f source_sha="$RELEASE_SHA"
+            -f mode=build -f platform="$MOBILE_PLATFORM" -f version="$RELEASE_VERSION" -f source_sha="$RELEASE_SHA"
 
   publish_aur:
     name: Publish AUR package
     needs: [preflight, release]
-    if: ${{ !failure() && !cancelled() && needs.preflight.result == 'success' && needs.release.result == 'success' && needs.preflight.outputs.release_channel != 'preview' }}
+    if: ${{ !failure() && !cancelled() && vars.MACOS_RELEASE_HOLD == '' && needs.preflight.result == 'success' && needs.release.result == 'success' && needs.preflight.outputs.release_channel != 'preview' }}
     uses: ./.github/workflows/publish-aur.yml
     with:
       release_tag: ${{ needs.preflight.outputs.tag }}
@@ -1084,7 +1103,7 @@ jobs:
   deploy_web:
     name: Deploy app.supaterm.com link forwarding
     needs: [preflight, release]
-    if: ${{ !failure() && !cancelled() && needs.preflight.result == 'success' && needs.release.result == 'success' && needs.preflight.outputs.release_channel == 'stable' }}
+    if: ${{ !failure() && !cancelled() && vars.MACOS_RELEASE_HOLD == '' && needs.preflight.result == 'success' && needs.release.result == 'success' && needs.preflight.outputs.release_channel == 'stable' }}
     runs-on: depot-ubuntu-24.04
     timeout-minutes: 10
     environment: release
@@ -1110,7 +1129,7 @@ jobs:
   # dependency code, so that token never shares a runner with any.
   finalize:
     name: Finalize release
-    if: ${{ !failure() && !cancelled() && needs.preflight.result == 'success' && needs.release.result == 'success' && needs.preflight.outputs.release_channel == 'stable' }}
+    if: ${{ !failure() && !cancelled() && vars.MACOS_RELEASE_HOLD == '' && needs.preflight.result == 'success' && needs.release.result == 'success' && needs.preflight.outputs.release_channel == 'stable' }}
     needs: [preflight, release]
     runs-on: depot-ubuntu-24.04-8
     timeout-minutes: 10

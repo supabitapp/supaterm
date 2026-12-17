@@ -38,6 +38,7 @@ jobs:
       NODE_OPTIONS: --max-old-space-size=8192
       MOBILE_VERSION_POLICY: fingerprint
       MOBILE_PLATFORM: ${{ matrix.platform }}
+      IOS_SIGNING_TEAM_ID: ${{ vars.IOS_PREVIEW_SIGNING_TEAM_ID }}
       PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
     # EXPO_TOKEN stays off the job env so installing the PR's dependencies cannot read it;
     # setup-mobile-release logs in to Expo after the install, for the steps that follow.
@@ -46,8 +47,11 @@ jobs:
         name: Check for EXPO_TOKEN
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          IOS_PREVIEW_HOLD: ${{ vars.IOS_PREVIEW_HOLD }}
         run: |
-          if [ -n "$EXPO_TOKEN" ]; then
+          if [ "$MOBILE_PLATFORM" = ios ] && [ -n "$IOS_PREVIEW_HOLD" ]; then
+            echo "::notice::iOS preview is held by IOS_PREVIEW_HOLD."
+          elif [ -n "$EXPO_TOKEN" ]; then
             echo "present=true" >> "$GITHUB_OUTPUT"
           else
             echo "EXPO_TOKEN is not available; skipping mobile preview."
@@ -58,6 +62,13 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
           persist-credentials: false
+      - name: Use the workflow revision's signing and publication checks
+        if: steps.expo-token.outputs.present == 'true'
+        run: |
+          git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git restore --source FETCH_HEAD -- .github/actions/build-mobile \
+            .github/scripts/apple-team.cjs .github/scripts/mobile-build-history.cjs \
+            .github/scripts/mobile-build-fingerprint.cjs .github/scripts/verify-ios-signing.cjs
       - uses: ./.github/actions/setup-mobile-release
         if: steps.expo-token.outputs.present == 'true'
         with:
@@ -122,6 +133,7 @@ jobs:
           MOBILE_VERSION: ${{ steps.config.outputs.version }}
           MOBILE_FINGERPRINT: ${{ steps.build.outputs.fingerprint }}
           MOBILE_BUILD_URL: ${{ steps.upload.outputs.url }}
+          VERIFIED_IOS_TEAM_ID: ${{ steps.build.outputs.ios-team-id }}
         with:
           script: |
             const { recordBuild } = require('./.github/scripts/mobile-build-history.cjs');
@@ -129,6 +141,7 @@ jobs:
               github, context, profile: 'preview:dev', platform: process.env.MOBILE_PLATFORM,
               version: process.env.MOBILE_VERSION, fingerprint: process.env.MOBILE_FINGERPRINT,
               sha: process.env.PR_HEAD_SHA, url: process.env.MOBILE_BUILD_URL,
+              iosTeamId: process.env.VERIFIED_IOS_TEAM_ID,
             });
       - id: update
         name: Publish PR update

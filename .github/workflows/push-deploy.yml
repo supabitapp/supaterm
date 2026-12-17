@@ -7,6 +7,15 @@ on:
       - apps/web/cloudflare/push/**
       - .github/workflows/push-deploy.yml
   workflow_dispatch:
+    inputs:
+      target:
+        description: Push gateways to deploy
+        type: choice
+        default: both
+        options:
+          - both
+          - staging
+          - production
 
 permissions:
   contents: read
@@ -14,14 +23,20 @@ permissions:
 # Keyed by ref so a skipped dispatch from another ref cannot replace a pending main deploy.
 # A re-run keeps its original commit, so redeploy by dispatching from main.
 concurrency:
-  group: push-deploy-${{ github.ref }}
+  group: >-
+    push-deploy-${{ github.ref }}${{
+      github.event_name == 'push' && contains(github.event.head_commit.message, '[skip publish]') && '-skip-publish' || '' }}
   cancel-in-progress: false
 
 jobs:
   deploy:
     name: Deploy push gateways
     # The release environment also allows v*.*.* tags, which would deploy an old Worker.
-    if: github.repository == 'supabitapp/supaterm' && github.ref == 'refs/heads/main'
+    if: >-
+      github.repository == 'supabitapp/supaterm' && github.ref == 'refs/heads/main' &&
+      !(github.event_name == 'push' && contains(github.event.head_commit.message, '[skip publish]')) &&
+      (vars.PUSH_DEPLOY_HOLD == '' || (github.event_name == 'workflow_dispatch' &&
+      (inputs.target == 'staging' || inputs.target == 'production')))
     runs-on: depot-ubuntu-24.04
     timeout-minutes: 10
     environment: release
@@ -40,6 +55,8 @@ jobs:
           profile: cloudflare
           service-account-token: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
       - name: Deploy push-staging.supaterm.com
+        if: github.event_name == 'push' || inputs.target == 'both' || inputs.target == 'staging'
         run: vp dlx wrangler@4.147.0 deploy --config apps/web/cloudflare/push/wrangler.json --env ""
       - name: Deploy push.supaterm.com
+        if: github.event_name == 'push' || inputs.target == 'both' || inputs.target == 'production'
         run: vp dlx wrangler@4.147.0 deploy --config apps/web/cloudflare/push/wrangler.json --env production

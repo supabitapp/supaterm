@@ -15,6 +15,12 @@ def store_api_key
   )
 end
 
+def find_ios_store_app(identifier = "com.supaterm.mobile")
+  app = Spaceship::ConnectAPI::App.find(identifier)
+  UI.user_error!("Supaterm was not found in App Store Connect") unless app&.id == "6823077549"
+  app
+end
+
 def review_notes(qr_attached:)
   qr_instructions = qr_attached ? File.read(File.expand_path("review-notes-qr.txt", __dir__)) : ""
   File.read(File.expand_path("review-notes.txt", __dir__))
@@ -22,11 +28,13 @@ def review_notes(qr_attached:)
     .sub("{{REVIEW_INVITE_URL}}", required_store_env("MOBILE_REVIEW_INVITE_URL"))
 end
 
-def attach_review_information(version)
+def review_detail_for_qr(version, qr_path)
   detail = version.fetch_app_store_review_detail
-  detail.update(attributes: {"notes" => review_notes(qr_attached: true)})
-  Array(detail.app_store_review_attachments).each(&:delete!)
-  detail.upload_attachment(path: required_store_env("MOBILE_REVIEW_QR_PATH"))
+  attachments = Array(detail&.app_store_review_attachments)
+  unless attachments.all? { |attachment| attachment.file_name == File.basename(qr_path) }
+    UI.user_error!("The iOS review has another attachment. Resolve it in App Store Connect before replacing the review QR.")
+  end
+  detail
 end
 
 def verify_submission_item(submission, version)
@@ -57,8 +65,7 @@ def manage_ios_version(allowed:, completed:)
   UI.user_error!("Invalid iOS version or build number") unless
     version.match?(/\A\d+\.\d+\.\d+\z/) && number.match?(/\A\d+(\.\d+){0,2}\z/)
   store_api_key
-  app = Spaceship::ConnectAPI::App.find("com.supaterm.mobile")
-  UI.user_error!("Supaterm was not found in App Store Connect") unless app&.id == "6823077549"
+  app = find_ios_store_app
   label = "Supaterm iOS #{version} (#{number})"
   fetch_version = lambda do
     versions = app.get_app_store_versions(filter: {versionString: version, platform: "IOS"})
@@ -136,8 +143,7 @@ platform :ios do
     build_number = required_store_env("MOBILE_BUILD_NUMBER")
     identifier = required_store_env("MOBILE_APPLICATION_ID")
     api_key = store_api_key
-    app = Spaceship::ConnectAPI::App.find(identifier)
-    UI.user_error!("App Store Connect application was not found") unless app
+    app = find_ios_store_app(identifier)
     group = app.get_beta_groups.find { |candidate| candidate.name == "Supaterm Public Beta" && !candidate.is_internal_group }
     UI.user_error!("The Supaterm Public Beta external group was not found") unless group
     require "fastlane_core/build_watcher"
@@ -172,9 +178,7 @@ platform :ios do
   desc "Warn if another iOS version is in review or waiting for release"
   lane :review_status do
     store_api_key
-    app = Spaceship::ConnectAPI::App.find("com.supaterm.mobile")
-    UI.user_error!("App Store Connect application was not found") unless app
-    blocker = ios_review_blocker(app, except_version: required_store_env("MOBILE_VERSION"))
+    blocker = ios_review_blocker(find_ios_store_app, except_version: required_store_env("MOBILE_VERSION"))
     STDOUT.puts "::warning::#{blocker}" if blocker
   end
 
@@ -184,8 +188,9 @@ platform :ios do
     build_number = required_store_env("MOBILE_BUILD_NUMBER")
     identifier = required_store_env("MOBILE_APPLICATION_ID")
     api_key = store_api_key
-    app = Spaceship::ConnectAPI::App.find(identifier)
-    UI.user_error!("App Store Connect application was not found") unless app
+    app = find_ios_store_app(identifier)
+    automatic_release = ENV["IOS_MANUAL_RELEASE"] != "true"
+    release_type = automatic_release ? "AFTER_APPROVAL" : "MANUAL"
     existing = app.get_app_store_versions(filter: {versionString: version, platform: "IOS"}).first
     submitted_states = active_review_states + pending_release_states + distributed_states + %w[ACCEPTED REPLACED_WITH_NEW_VERSION READY_FOR_SALE]
     submitted = existing && submitted_states.include?(existing.app_version_state)
@@ -209,22 +214,38 @@ platform :ios do
     if submitted
       existing_build = existing.get_build
       if existing_build&.id == build.id
+        if !automatic_release && (existing.release_type != "MANUAL" || distributed_states.include?(existing.app_version_state))
+          UI.user_error!("#{version} (#{build_number}) was already submitted without a pending manual release. Check its release settings in App Store Connect.")
+        end
         UI.success("#{version} (#{build_number}) has already been submitted")
         next
       end
       UI.user_error!("This App Store version already uses a different build (state=#{existing.app_version_state}, build=#{existing_build&.version})")
     end
+    qr_path = required_store_env("MOBILE_REVIEW_QR_PATH")
     if existing&.app_version_state == "READY_FOR_REVIEW"
       UI.user_error!("The ready submission uses a different iOS build") unless existing.get_build&.id == build.id
       submission = app.get_ready_review_submission(platform: "IOS")
       UI.user_error!("The ready iOS review submission was not found") unless submission
       verify_submission_item(submission, existing)
-      existing.update(attributes: {"releaseType" => "AFTER_APPROVAL"}) unless existing.release_type == "AFTER_APPROVAL"
-      attach_review_information(existing)
+      detail = review_detail_for_qr(existing, qr_path)
+      UI.user_error!("The ready iOS submission is missing its review information") unless detail
+      existing.update(attributes: {"releaseType" => release_type}) unless existing.release_type == release_type
+      detail.update(attributes: {"notes" => review_notes(qr_attached: true)})
+      Array(detail.app_store_review_attachments).each(&:delete!)
+      detail.upload_attachment(path: qr_path)
       submission.submit_for_review
       UI.success("Resumed review submission for #{version} (#{build_number})")
       next
     end
+    editable = app.get_edit_app_store_version(platform: "IOS", includes: "appStoreReviewDetail")
+    if editable
+      unless editable.version_string == version
+        UI.user_error!("iOS has a different editable version (#{editable.version_string}). Resolve it in App Store Connect before submitting #{version}.")
+      end
+      review_detail_for_qr(editable, qr_path) if editable.app_store_review_detail
+    end
+
     submission_options = {
       api_key: api_key,
       app_identifier: identifier,
@@ -235,12 +256,12 @@ platform :ios do
       metadata_path: File.expand_path("metadata", __dir__),
       release_notes: {"en-US" => ENV.fetch("MOBILE_RELEASE_NOTES", "This update includes the latest Supaterm app changes.")},
       app_review_information: {notes: review_notes(qr_attached: true)},
-      app_review_attachment_file: required_store_env("MOBILE_REVIEW_QR_PATH"),
+      app_review_attachment_file: qr_path,
       overwrite_screenshots: true,
       force: true,
       reject_if_possible: false,
       submit_for_review: true,
-      automatic_release: true,
+      automatic_release: automatic_release,
       precheck_include_in_app_purchases: false
     }
     begin

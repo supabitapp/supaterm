@@ -4,13 +4,15 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "build (submit a stable release for store review) or update (OTA)"
+        description: "build and submit for review, update OTA, verify signing, or upload to internal TestFlight"
         required: true
         type: choice
         default: build
         options:
           - build
           - update
+          - verify
+          - internal
       platform:
         description: "Target platform"
         required: true
@@ -21,11 +23,11 @@ on:
           - android
           - all
       version:
-        description: "Stable version (blank uses latest, Android requires latest)"
+        description: "Stable version (required for internal, Android requires latest)"
         required: false
         type: string
       source_sha:
-        description: Optional expected stable tag commit (build only)
+        description: Expected source commit (required for internal, optional for build and verify)
         required: false
         type: string
       message:
@@ -50,15 +52,23 @@ on:
       - .github/workflows/mobile-eas-production.yml
       - .github/actions/setup-mobile-release/**
       - .github/actions/build-mobile/**
+      - .github/scripts/apple-team.cjs
+      - .github/scripts/verify-ios-signing.cjs
       - .github/scripts/mobile-build-*.cjs
       - .github/scripts/mobile-store-*.mjs
 
 concurrency:
-  group: mobile-eas-production-${{ inputs.mode == 'build' && github.run_id || 'updates' }}
+  group: >-
+    mobile-eas-production-${{
+      (inputs.mode == 'build' || inputs.mode == 'verify' || inputs.mode == 'internal') && github.run_id || 'updates' }}${{
+      github.event_name == 'push' && contains(github.event.head_commit.message, '[skip publish]') && '-skip-publish' || '' }}
   cancel-in-progress: false
 
 permissions:
   contents: read
+
+env:
+  IOS_SIGNING_TEAM_ID: ${{ vars.IOS_SIGNING_TEAM_ID }}
 
 jobs:
   prepare:
@@ -67,15 +77,23 @@ jobs:
     timeout-minutes: 10
     if: |
       github.repository == 'supabitapp/supaterm' &&
-      !(github.event_name == 'push' && startsWith(github.event.head_commit.message, 'chore(release): prepare v'))
+      !(github.event_name == 'push' &&
+        (startsWith(github.event.head_commit.message, 'chore(release): prepare v') ||
+         contains(github.event.head_commit.message, '[skip publish]')))
     outputs:
-      enabled: ${{ steps.expo-token.outputs.present }}
+      enabled: ${{ steps.source.outputs.enabled }}
+      ios: ${{ steps.source.outputs.ios }}
       sha: ${{ steps.source.outputs.sha }}
       version: ${{ steps.source.outputs.version }}
       matrix: ${{ steps.source.outputs.matrix }}
     permissions:
       contents: read
     steps:
+      - name: Require main for production publication
+        if: inputs.mode != 'verify' && github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Run production publication from main."
+          exit 1
       - id: expo-token
         name: Check for EXPO_TOKEN
         env:
@@ -84,8 +102,8 @@ jobs:
         run: |
           if [ -n "$EXPO_TOKEN" ]; then
             echo "present=true" >> "$GITHUB_OUTPUT"
-          elif [ "$MODE" = build ]; then
-            echo "::error::Store builds require EXPO_TOKEN."
+          elif [ -n "$MODE" ]; then
+            echo "::error::Manual production runs require EXPO_TOKEN."
             exit 1
           else
             echo "present=false" >> "$GITHUB_OUTPUT"
@@ -108,25 +126,79 @@ jobs:
           MODE: ${{ inputs.mode }}
           VERSION: ${{ inputs.version }}
           EXPECTED_SHA: ${{ inputs.source_sha }}
+          IOS_RELEASE_MODE: ${{ vars.IOS_RELEASE_MODE }}
         with:
           script: |
             const { resolveStoreSource } = require('./.github/scripts/mobile-store-source.cjs');
-            const source = process.env.MODE === 'build'
-              ? await resolveStoreSource({ github, context, platform: process.env.MOBILE_PLATFORM, version: process.env.VERSION, expectedSha: process.env.EXPECTED_SHA })
-              : { sha: context.sha };
-            core.setOutput('sha', source.sha);
-            core.setOutput('version', source.version || '');
+            const { MOBILE_PLATFORM: platform, MODE: mode, VERSION: version, EXPECTED_SHA: expectedSha } = process.env;
+            const iosReleaseMode = process.env.IOS_RELEASE_MODE.toLowerCase();
+            if (['verify', 'internal'].includes(mode) && platform !== 'ios') {
+              throw new Error(`Mode ${mode} requires platform=ios.`);
+            }
+            if (mode === 'internal' && (!version || !expectedSha)) {
+              throw new Error('Internal TestFlight upload requires the exact stable version and source SHA.');
+            }
+            const allowIos = !iosReleaseMode || mode === 'verify' || (mode === 'internal' && iosReleaseMode === 'manual');
             const include = [
               { platform: "ios", runner: "xcode-27" },
               { platform: "android", runner: "depot-ubuntu-24.04-8" },
-            ].filter(({ platform }) =>
-              process.env.MOBILE_PLATFORM === "all" || platform === process.env.MOBILE_PLATFORM);
+            ].filter(entry => (platform === "all" || entry.platform === platform) && (entry.platform !== "ios" || allowIos));
+            core.setOutput('enabled', include.length > 0);
+            core.setOutput('ios', include.some(entry => entry.platform === 'ios'));
             core.setOutput('matrix', { include });
+            if (!include.length) {
+              core.notice('iOS production is held by IOS_RELEASE_MODE.');
+              return;
+            }
+
+            const source = ['build', 'internal'].includes(mode)
+              ? await resolveStoreSource({ github, context, platform: include.length === 2 ? 'all' : include[0].platform, version, expectedSha })
+              : { sha: context.sha };
+            if (mode === 'verify' && (version || (expectedSha && expectedSha !== source.sha))) {
+              throw new Error('Verify uses the selected ref and its checked-in version.');
+            }
+            core.setOutput('sha', source.sha);
+            core.setOutput('version', source.version || '');
+
+  verify_ios:
+    name: Verify iOS signing
+    needs: prepare
+    if: inputs.mode == 'verify' && needs.prepare.outputs.enabled == 'true'
+    runs-on: xcode-27
+    timeout-minutes: 120
+    env:
+      APP_VARIANT: production
+      NODE_OPTIONS: --max-old-space-size=8192
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ needs.prepare.outputs.sha }}
+      - uses: ./.github/actions/setup-mobile-release
+        with:
+          token: ${{ secrets.EXPO_TOKEN }}
+          environment: production
+          platform: ios
+          cache: false
+      - id: build
+        uses: ./.github/actions/build-mobile
+        with:
+          platform: ios
+          profile: production:verify
+      - name: Save verification build and signing report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mobile-verification-ios-${{ github.run_attempt }}
+          path: |
+            ${{ steps.build.outputs.binary }}
+            ${{ steps.build.outputs.ios-signing-report }}
+          if-no-files-found: error
+          retention-days: 14
 
   production:
     name: Mobile ${{ matrix.platform }} production
     needs: prepare
-    if: needs.prepare.outputs.enabled == 'true'
+    if: inputs.mode != 'verify' && needs.prepare.outputs.enabled == 'true'
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
@@ -149,6 +221,12 @@ jobs:
           persist-credentials: false
           ref: ${{ needs.prepare.outputs.sha }}
           fetch-depth: 0
+      - name: Use the workflow revision's signing and publication checks
+        run: |
+          git restore --source "$GITHUB_SHA" -- \
+            .github/actions/build-mobile .github/scripts/apple-team.cjs \
+            .github/scripts/mobile-build-history.cjs .github/scripts/mobile-store-release.mjs \
+            .github/scripts/mobile-build-fingerprint.cjs .github/scripts/verify-ios-signing.cjs
       - uses: ./.github/actions/setup-mobile-release
         with:
           token: ${{ secrets.EXPO_TOKEN }}
@@ -156,7 +234,7 @@ jobs:
           platform: ${{ matrix.platform }}
           cache: false
       - name: Apply the stable version with the current script so older tags can stamp Expo
-        if: inputs.mode == 'build'
+        if: inputs.mode == 'build' || inputs.mode == 'internal'
         env:
           RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
         run: |
@@ -198,6 +276,7 @@ jobs:
           fi
       - id: history
         name: Find completed builds
+        if: github.event_name == 'push' || inputs.mode == 'update'
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           MOBILE_VERSION: ${{ steps.config.outputs.version }}
@@ -209,29 +288,21 @@ jobs:
             const { versionBuild, compatibleBuild } = await findBuilds({
               github, context, profile: 'production', platform, version, fingerprint,
             });
-            const versionClosed = Boolean(versionBuild) && !compatibleBuild && platform === 'ios' &&
+            const needsBuild = !versionBuild || !compatibleBuild;
+            const versionClosed = needsBuild && platform === 'ios' &&
               await findAppStoreReview({ github, context, version });
             if (versionClosed) {
               core.warning(`iOS ${version} was sent for App Store review, and Apple rejects new builds of a live version. Use the next stable release to ship native fingerprint ${fingerprint}.`);
             }
-            core.setOutput('build', !versionBuild || (!compatibleBuild && !versionClosed));
+            core.setOutput('build', needsBuild && !versionClosed);
             core.setOutput('compatible', Boolean(compatibleBuild));
       - id: build
         name: Compile and sign
-        if: inputs.mode == 'build' || (github.event_name == 'push' && steps.history.outputs.build == 'true')
+        if: inputs.mode == 'build' || inputs.mode == 'internal' || (github.event_name == 'push' && steps.history.outputs.build == 'true')
         uses: ./.github/actions/build-mobile
         with:
           platform: ${{ matrix.platform }}
           profile: production
-      - id: artifact
-        name: Save signed binary
-        if: steps.build.outcome == 'success'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: mobile-production-${{ matrix.platform }}-${{ github.run_attempt }}
-          path: ${{ steps.build.outputs.binary }}
-          if-no-files-found: error
-          retention-days: 14
       - name: Record exact production binary identity
         if: steps.build.outcome == 'success'
         env:
@@ -239,6 +310,7 @@ jobs:
           MOBILE_VERSION: ${{ steps.config.outputs.version }}
           MOBILE_SOURCE_SHA: ${{ needs.prepare.outputs.sha }}
           MOBILE_BUILD_MANIFEST: ${{ runner.temp }}/mobile-store-build/manifest.json
+          IOS_SIGNING_REPORT: ${{ steps.build.outputs.ios-signing-report }}
           BUNDLETOOL_PATH: ${{ runner.temp }}/bundletool.jar
         run: |
           mkdir -p "$(dirname "$MOBILE_BUILD_MANIFEST")"
@@ -248,6 +320,21 @@ jobs:
               --output "$BUNDLETOOL_PATH"
           fi
           node .github/scripts/mobile-store-release.mjs create
+          {
+            echo "### Verified $MOBILE_PLATFORM binary"
+            echo '```json'
+            jq . "$MOBILE_BUILD_MANIFEST"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - id: artifact
+        name: Save signed binary
+        if: steps.build.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mobile-production-${{ matrix.platform }}-${{ github.run_attempt }}
+          path: ${{ steps.build.outputs.binary }}
+          if-no-files-found: error
+          retention-days: 14
       - name: Upload signed binary to TestFlight or Play testing
         if: steps.build.outcome == 'success'
         working-directory: apps/mobile
@@ -263,7 +350,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
       - name: Show store review inputs
-        if: steps.build.outcome == 'success' && inputs.mode == 'build'
+        if: steps.build.outcome == 'success' && (inputs.mode == 'build' || inputs.mode == 'internal')
         env:
           MOBILE_SOURCE_SHA: ${{ needs.prepare.outputs.sha }}
           MOBILE_VERSION: ${{ needs.prepare.outputs.version }}
@@ -285,6 +372,7 @@ jobs:
           MOBILE_FINGERPRINT: ${{ steps.build.outputs.fingerprint }}
           MOBILE_SOURCE_SHA: ${{ needs.prepare.outputs.sha }}
           MOBILE_ARTIFACT_URL: ${{ steps.artifact.outputs.artifact-url }}
+          VERIFIED_IOS_TEAM_ID: ${{ steps.build.outputs.ios-team-id }}
         with:
           script: |
             const { recordBuild } = require('./.github/scripts/mobile-build-history.cjs');
@@ -292,6 +380,7 @@ jobs:
               github, context, profile: 'production', platform: process.env.MOBILE_PLATFORM,
               version: process.env.MOBILE_VERSION, fingerprint: process.env.MOBILE_FINGERPRINT,
               sha: process.env.MOBILE_SOURCE_SHA, url: process.env.MOBILE_ARTIFACT_URL,
+              iosTeamId: process.env.VERIFIED_IOS_TEAM_ID,
             });
       - name: Publish compatible OTA update
         if: github.event_name == 'push' || inputs.mode == 'update'
@@ -313,7 +402,7 @@ jobs:
   ios_review_status:
     name: Check for an existing iOS review
     needs: prepare
-    if: inputs.mode == 'build' && inputs.platform != 'android' && needs.prepare.outputs.enabled == 'true'
+    if: inputs.mode == 'build' && needs.prepare.outputs.ios == 'true'
     runs-on: depot-ubuntu-24.04
     environment: release
     continue-on-error: true
@@ -340,7 +429,7 @@ jobs:
   capture_ios:
     name: Capture iOS store screenshots
     needs: prepare
-    if: inputs.mode == 'build' && inputs.platform != 'android' && needs.prepare.outputs.enabled == 'true'
+    if: inputs.mode == 'build' && needs.prepare.outputs.ios == 'true'
     uses: ./.github/workflows/mobile-showcase-screenshots.yml
     with:
       platform: ios
@@ -391,7 +480,10 @@ jobs:
   testflight:
     name: Submit iOS public beta
     needs: [prepare, production]
-    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.prepare.result == 'success' && needs.prepare.outputs.enabled == 'true' }}
+    if: >-
+      !cancelled() && vars.IOS_RELEASE_MODE == '' &&
+      (github.event_name == 'push' || inputs.mode == 'build') &&
+      needs.prepare.result == 'success' && needs.prepare.outputs.ios == 'true'
     runs-on: depot-ubuntu-24.04
     environment: release
     timeout-minutes: 60

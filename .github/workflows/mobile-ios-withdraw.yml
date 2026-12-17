@@ -26,6 +26,8 @@ jobs:
     if: github.repository == 'supabitapp/supaterm'
     runs-on: depot-ubuntu-24.04
     environment: release
+    env:
+      IOS_SIGNING_TEAM_ID: ${{ vars.IOS_SIGNING_TEAM_ID }}
     timeout-minutes: 15
     steps:
       - name: Require the main branch

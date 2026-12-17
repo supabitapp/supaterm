@@ -9,8 +9,9 @@ This document covers stable releases across desktop, server, web, and mobile, pl
 Signed macOS builds enable the in-app browser's device-bound Touch ID passkeys only when a
 Developer ID provisioning profile grants `<TEAM_ID>.com.supaterm.desktop.webauthn` in
 `keychain-access-groups`. Set the optional `MACOS_PROVISIONING_PROFILE` release secret to the
-base64-encoded profile. The release and macOS preview workflows share this setting. Local
-packaging accepts the profile path through `SUPATERM_MACOS_PROVISIONING_PROFILE`.
+base64-encoded profile. PR previews use `MACOS_PREVIEW_PROVISIONING_PROFILE` when set. They
+can reuse the release profile when both workflows select the same signing team. Local packaging
+accepts a profile path through `SUPATERM_MACOS_PROVISIONING_PROFILE`.
 
 The packager logs whether Touch ID is enabled and records the authorized group in the signed
 package. Verify the installed app with `codesign -d --entitlements :- <app-path>` and create,
@@ -75,26 +76,107 @@ number. The public version and source commit are shared across platforms.
 - Stable releases redeploy the `app.supaterm.com` link forwarding Worker after the release is published.
 - Release macOS jobs require Apple credentials from 1Password. Windows signing is auto-detected from its Azure secrets.
 
+## Skip automatic publication for one change
+
+A PR title containing `[skip publish]` skips automatic macOS preview builds on open, reopen,
+and push. Apply `preview:mac` to request a preview explicitly.
+
+Include `[skip publish]` in the head commit message of a push to `main` to skip automatic
+Mobile Production and both push gateway deploys for that push. When squash-merging, keep the
+marker in the squash commit message. CI, manual dispatches, and scheduled workflows still run
+as usual.
+
+## Apple release controls
+
+Set GitHub Actions **repository variables** to pause publication before changing credentials.
+Cancel queued publisher jobs. Wait for active jobs to finish or cancel them before switching credentials.
+Start fresh runs using a workflow revision that contains the controls. Older branches, tags and
+reruns can bypass a hold.
+
+| Variable             | Value              | Effect                                                                                                                                                         |
+| -------------------- | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `IOS_RELEASE_MODE`   | `hold`             | Pauses production iOS uploads, external TestFlight, store submissions, approved releases and OTA. Verification and withdrawal remain available.                |
+| `IOS_RELEASE_MODE`   | `manual`           | Pauses automatic production iOS publication. Allows explicit internal uploads, store review with manual release, and release of the approved build.            |
+| `IOS_PREVIEW_HOLD`   | Any nonempty value | Pauses iOS PR build sharing and PR updates.                                                                                                                    |
+| `MACOS_RELEASE_HOLD` | Any nonempty value | Pauses scheduled, tag and manual Release publishing. The shared release also carries Linux, Windows, npm and mobile fan-out.                                   |
+| `MACOS_PREVIEW_HOLD` | Any nonempty value | Pauses signing and publication of new macOS PR previews.                                                                                                       |
+| `PUSH_DEPLOY_HOLD`   | Any nonempty value | Pauses automatic push gateway deploys. Dispatch **Push Gateway Deploy** from `main` with an explicit `staging` or `production` target for a controlled deploy. |
+
+Clear a variable to resume its automation. Other nonempty values for `IOS_RELEASE_MODE` also
+pause production iOS publication. Android continues in Mobile Production and Mobile Preview
+while the iOS controls are active. For a Mac verification run during a hold, dispatch **Release**
+with `channel=preview` and `verify_only=true`. This stores signed builds, including the installer,
+as Actions artifacts without creating a GitHub release.
+
+Each signing variable defaults to SUPABIT (`9ZLSJ2GN2B`). Set the relevant variable to
+SUPATERM LIMITED (`48P5P2982K`) only when that path is ready. Grant the GitHub `release`
+environment's 1Password service account read access to the corresponding item. Use the configured
+field names. [fnox configuration](../../.github/fnox.toml)
+
+| Repository variable             | Scope                                   | SUPATERM LIMITED credential                                                                  |
+| ------------------------------- | --------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `IOS_SIGNING_TEAM_ID`           | Production iOS and App Store automation | `supaterm-ios-app-store-48P5P2982K`, the App Store Connect team API key                      |
+| `IOS_PREVIEW_SIGNING_TEAM_ID`   | iOS PR previews                         | Expo preview signing profiles                                                                |
+| `MACOS_SIGNING_TEAM_ID`         | macOS releases                          | `supaterm-macos-signing-48P5P2982K`, the Developer ID P12, password and notarization API key |
+| `MACOS_PREVIEW_SIGNING_TEAM_ID` | macOS PR previews                       | The macOS item for the selected preview team                                                 |
+
+Before switching teams, dispatch [Apple Credential Access](../../.github/workflows/apple-credential-access.yml)
+from `main` and confirm both jobs pass. This verifies that the `release` environment's service
+account can read the required SUPATERM LIMITED fields. Verify signing and Apple API authentication
+separately.
+
+The iOS variables set the expected signer. Update the applicable Expo signing pin and install the
+profiles for the app and each extension in EAS separately. Keep the existing Expo project and
+Store app ID. Configure the App Store Connect key used by EAS Submit separately from Fastlane,
+and check which TestFlight groups receive uploads automatically. The push deploy hold controls
+code deployment. Configure APNs credentials separately for each gateway.
+[Expo config](../../apps/mobile/app.config.ts) · [EAS profiles](../../apps/mobile/eas.json) · [Push setup](push.md#deploy-a-gateway)
+
+The Mac installer and existing updaters still trust SUPABIT. Release blocks other signing
+teams for stable and nightly builds. Use a verification preview to test new credentials.
+Remove the release restriction only after verifying upgrades from installed Mac versions.
+[Installer signature check](../../native/mac-installer/Sources/InstallSteps.swift)
+
 ## Mobile store review
 
-After a plain stable release and its npm launcher are published, **Release** starts
+By default, **Release** publishes a plain stable release and its npm launcher, then starts
 [Mobile Production](../../.github/workflows/mobile-eas-production.yml) on `main`. It checks the
 published tag against the release commit, builds iOS and Android from that commit, and verifies
 the version in each signed binary before uploading to TestFlight and Google Play internal testing.
-Screenshot capture runs alongside the builds. A workflow annotation warns if another iOS version is
-in review or waiting for release. Each platform then runs
-[Mobile Store Review](../../.github/workflows/mobile-store-review.yml) independently. Check the Mobile Production run for the review results and exact build numbers.
+Screenshot capture runs alongside each platform's build. When iOS is included, a workflow
+annotation warns if another iOS version is in review or waiting for release. Each platform
+runs [Mobile Store Review](../../.github/workflows/mobile-store-review.yml) after its capture
+succeeds. Check the Mobile Production run for the review results and exact build numbers.
 Apple releases iOS updates automatically after approval. Google Play receives a full production
 rollout for review and publishes it under the Play account's publishing settings. Android builds
 and submissions require the latest stable tag. This prevents a fresh Play version code from
 rolling users back to an older release.
+
+Use **Mobile Production** with `mode=verify` and `platform=ios` to check the selected ref.
+Set `source_sha` to pin the expected commit. The workflow uses that ref's version, keeps the
+remote build number, and saves an Actions artifact and signing report without uploading to Apple
+or writing build history. Verification runs remain available during a hold.
+
+With `IOS_RELEASE_MODE=manual`, a stable Release starts Android only. Ship iOS separately from
+`main` using the published stable version.
+
+1. Check TestFlight's automatic distribution settings before uploading.
+2. Run **Mobile Production** with `mode=internal`, `platform=ios`, the stable version and its exact
+   `source_sha`. It uploads the freshly verified IPA without triggering external beta or store
+   review. The upload uses EAS Submit and increments the production build number.
+3. Test the build on internal TestFlight. Run **Mobile Store Review** with the run ID and version
+   from the build summary and set `ios_build_number` to the build you tested. Manual mode applies
+   to both fresh and resumed reviews. Use `manual_release=true` for the same result with
+   `IOS_RELEASE_MODE` unset.
+4. When Apple approves that exact build, dispatch **iOS Release Approved Build** with its version
+   and build number. Check App Store Connect separately for any earlier automatic submission.
 
 Run these workflows on `main` for individual operations.
 
 | Workflow                                                                     | Inputs and effect                                                                                                                                           |
 | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [Mobile Production](../../.github/workflows/mobile-eas-production.yml)       | Choose `build`, a platform, and a published stable version (defaults to latest). Builds a new binary and submits it for review.                             |
-| [Mobile Store Review](../../.github/workflows/mobile-store-review.yml)       | Enter the platform, version and build run ID. Reuse that ID for `screenshots_run_id` if capture succeeded. Artifacts expire after 14 days.                  |
+| [Mobile Store Review](../../.github/workflows/mobile-store-review.yml)       | Enter the platform, version and build run ID. Reuse that ID for `screenshots_run_id` if capture succeeded. Signed artifacts expire after 14 days.           |
 | [iOS Release Approved Build](../../.github/workflows/mobile-ios-release.yml) | Enter the version and iOS build number. Only a matching build in Pending Developer Release can be published.                                                |
 | [iOS Withdraw Submission](../../.github/workflows/mobile-ios-withdraw.yml)   | Enter the version and iOS build number to cancel a pending review or an unreleased approval. The live app stays available. Resubmission starts review over. |
 
@@ -107,19 +189,26 @@ If Apple no longer returns a submission ID for an approved build, withdrawal sto
 **Cancel This Release** on that version in App Store Connect.
 
 Review checks the signed build manifest against the stable tag. Manual retries capture the
-[native screenshot matrix](mobile-app-store-screenshots.md) again unless you supply the run ID
-of a successful capture from the same commit in `screenshots_run_id`. The Android assets
-include a 512-pixel icon cropped from the production launcher artwork and the checked-in feature graphic.
+[native screenshot matrix](mobile-app-store-screenshots.md) again unless `screenshots_run_id`
+identifies a successful capture from the same commit. The Android assets include a 512-pixel
+icon cropped from the production launcher artwork and the checked-in feature graphic. If the
+iOS draft version differs or has an attachment besides the workflow's QR file, resolve it in
+App Store Connect before retrying.
 
-Ordinary pushes to `main` retain fingerprint-based builds, beta distribution, and compatible OTA
+By default, ordinary pushes to `main` trigger fingerprint-based builds, beta distribution, and compatible OTA
 updates. They never start store review. The store binary embeds the stable commit. If a newer
 change reached users through an OTA before the binary was built, installing it can temporarily
 restore the stable code. Run **Mobile Production** in `update` mode on `main` to republish a
 compatible update. Once a version has been submitted to Apple, ship native
 changes in the next stable release. The external TestFlight beta goes to `Supaterm Public Beta`.
-Retry a failed beta job after any earlier beta review finishes.
+Retry a failed beta job after any earlier beta review finishes. iOS build reuse requires the native
+fingerprint and signing team. The original iOS build records and review manifests (schema 1)
+came from SUPABIT and are eligible only for that team. New records (schema 2) require the
+team verified from the signed IPA.
+If a team's build would share a runtime with an incompatible release, keep OTA paused until a
+fresh binary separates the runtimes.
 
-The GitHub `release` environment's `app-store` fnox profile reads the existing App Store Connect
+The GitHub `release` environment's [selected iOS profile](#apple-release-controls) reads the App Store Connect
 team API key using `OP_SERVICE_ACCOUNT_TOKEN`. The key needs permission to manage releases.
 Android uses `EXPO_TOKEN` to download the existing Google Play submission service account from
 EAS into a temporary file, which the job removes afterward. Store agreements, privacy declarations,
@@ -151,8 +240,9 @@ state, and admin token. The VM does not pull these scripts itself: after changin
 Store `OP_SERVICE_ACCOUNT_TOKEN` in the GitHub `release` environment. Its read-only 1Password service
 account needs access to the `Supaterm` vault. The environment must allow `main` for manual and
 scheduled releases, plus release tags for tag-triggered runs. Preview branches need explicit access
-before dispatch. The fnox profiles in [`.github/fnox.toml`](../../.github/fnox.toml) resolve the Apple
-signing fields from `Supacode Next Apple Desktop Signing` and these fields from `Supacode Next GitHub Release App`:
+before dispatch. The [Apple signing team](#apple-release-controls) determines which vault item fnox
+reads. Both default profiles use `Supacode Next Apple Desktop Signing`. The `Supacode Next GitHub Release App`
+item supplies these fields.
 
 - `RELEASE_APP_ID`
 - `RELEASE_APP_PRIVATE_KEY`
@@ -359,18 +449,18 @@ There is no dry-run tag path. Pushing any accepted non-nightly tag, including
 `latest`, creates a real GitHub Release, redeploys the `app.supaterm.com` link forwarding, and can commit a version bump to `main` in the finalize job. Do not push a test tag
 to validate the workflow.
 
-The workflow has no non-publishing `workflow_dispatch` mode. Use normal CI or local quality gates to
-validate checks and builds without shipping. To exercise the complete release graph at lower stable
-risk, manually dispatch `channel=nightly`; this still publishes a real nightly npm package, GitHub
-prerelease, and desktop updater release, but it does not redeploy `app.supaterm.com` or
-commit a version bump to `main`. Only run it when a real nightly release is acceptable.
+Use normal CI or local checks to validate builds without release credentials. Dispatch
+**Release** with `channel=preview` and `verify_only=true` to check signed macOS artifacts without
+creating a GitHub release. The ordinary preview path creates a draft prerelease. Leave it in
+draft. Use `channel=nightly` only when a public prerelease, npm package and desktop update are
+acceptable.
 
 Manual `channel=stable` is also a real stable-channel release. Missing Apple credentials stop macOS release jobs. Missing Windows signing secrets produce unsigned
 Windows artifacts; they do not prevent publication.
 
 ## 2) Apple signing + notarization setup (macOS)
 
-Required fields in the `Supacode Next Apple Desktop Signing` item in the `Supaterm` vault:
+The [selected macOS signing item](#apple-release-controls) requires these fields.
 
 - `CSC_LINK`
 - `CSC_KEY_PASSWORD`
@@ -391,7 +481,7 @@ Checklist:
    - `APPLE_API_KEY`: contents of the downloaded `.p8`
    - `APPLE_API_KEY_ID`: Key ID
    - `APPLE_API_ISSUER`: Issuer ID
-8. Re-run a tag release and confirm macOS artifacts are signed/notarized.
+8. Dispatch **Release** with `channel=preview` and `verify_only=true`. Verify the macOS signatures and notarization.
 
 Notes:
 
@@ -438,7 +528,7 @@ Checklist:
    - `build_bundle` and all platform builds pass
    - release job uploads expected files
    - `publish_cli` publishes the exact release version after the release job
-   - Mobile Production submits the matching stable builds for [store review](#mobile-store-review)
+   - Mobile Production submits the expected platforms for [store review](#mobile-store-review) under the current `IOS_RELEASE_MODE`
 5. Smoke test downloaded artifacts.
 
 ## 5) Troubleshooting
@@ -448,5 +538,5 @@ Checklist:
 - Windows build unsigned when expected signed:
   - Check all Azure ATS and auth secrets are populated and non-empty.
 - Build fails with signing error:
-  - Release macOS jobs require their fnox profile to resolve; use the unsigned PR preview workflow for an unsigned build.
+  - Check that fnox can read the [selected signing item](#apple-release-controls). macOS PR previews also require signing credentials.
   - Re-check certificate/profile names and tenant/client credentials.

@@ -1,3 +1,5 @@
+const { matchesIosSigningTeam, resolveAppleTeamId } = require("./apple-team.cjs");
+
 function environmentName(profile, platform) {
   if (!["production", "preview:dev"].includes(profile)) {
     throw new Error(`Unsupported mobile profile: ${profile}`);
@@ -9,6 +11,8 @@ function environmentName(profile, platform) {
 }
 
 async function findBuilds({ github, context, profile, platform, version, fingerprint }) {
+  const iosTeamId =
+    platform === "ios" ? resolveAppleTeamId(process.env.IOS_SIGNING_TEAM_ID) : undefined;
   let versionBuild;
   let compatibleBuild;
   for await (const { data: deployments } of github.paginate.iterator(
@@ -24,9 +28,9 @@ async function findBuilds({ github, context, profile, platform, version, fingerp
       const payload = deployment.payload;
       if (
         !payload ||
-        payload.schema !== 1 ||
         payload.profile !== profile ||
-        payload.platform !== platform
+        payload.platform !== platform ||
+        (platform === "ios" ? !matchesIosSigningTeam(payload, iosTeamId) : payload.schema !== 1)
       ) {
         continue;
       }
@@ -49,9 +53,22 @@ async function findBuilds({ github, context, profile, platform, version, fingerp
   return { versionBuild, compatibleBuild };
 }
 
-async function recordBuild({ github, context, profile, platform, version, fingerprint, sha, url }) {
+async function recordBuild({
+  github,
+  context,
+  profile,
+  platform,
+  version,
+  fingerprint,
+  sha,
+  url,
+  iosTeamId,
+}) {
   if (!/^[a-f0-9]{40,64}$/.test(fingerprint) || !version) {
     throw new Error("A completed mobile build requires its version and embedded fingerprint");
+  }
+  if (platform === "ios" && iosTeamId !== resolveAppleTeamId(process.env.IOS_SIGNING_TEAM_ID)) {
+    throw new Error("A completed iOS build requires its verified signing team.");
   }
   const environment = environmentName(profile, platform);
   const { data: deployment } = await github.rest.repos.createDeployment({
@@ -63,7 +80,15 @@ async function recordBuild({ github, context, profile, platform, version, finger
     required_contexts: [],
     transient_environment: profile === "preview:dev",
     production_environment: profile === "production",
-    payload: { schema: 1, profile, platform, version, fingerprint, url },
+    payload: {
+      schema: platform === "ios" ? 2 : 1,
+      profile,
+      platform,
+      version,
+      fingerprint,
+      url,
+      ...(platform === "ios" && { iosTeamId }),
+    },
     description: `Signed ${platform} build ${version}`,
   });
   if (!deployment.id) throw new Error("GitHub did not create a mobile build deployment");

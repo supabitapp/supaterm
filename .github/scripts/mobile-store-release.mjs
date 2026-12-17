@@ -1,11 +1,14 @@
 import * as NodeChildProcess from "node:child_process";
+import * as NodeCrypto from "node:crypto";
+import * as NodeFS from "node:fs";
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
+import { matchesIosSigningTeam, resolveAppleTeamId } from "./apple-team.cjs";
 
 export function validateStoreBuild(build) {
   if (
-    build.schema !== 1 ||
+    (build.schema !== 1 && !(build.platform === "ios" && build.schema === 2)) ||
     !["ios", "android"].includes(build.platform) ||
     !/^[a-f0-9]{40}$/.test(build.sha) ||
     !/^\d+\.\d+\.\d+$/.test(build.version) ||
@@ -65,11 +68,17 @@ export function readBuildIdentity(binary, platform, bundletoolPath) {
   };
 }
 
-export function selectReviewBuilds(candidates, sha, binaryArtifacts, version) {
+export function selectReviewBuilds(candidates, sha, binaryArtifacts, version, iosBuildNumber) {
   const selected = new Map();
   for (const candidate of candidates) {
     const build = validateStoreBuild(candidate.build);
     if (build.sha !== sha) continue;
+    if (
+      build.platform === "ios" &&
+      (!matchesIosSigningTeam(build, resolveAppleTeamId(process.env.IOS_SIGNING_TEAM_ID)) ||
+        (iosBuildNumber && build.buildNumber !== iosBuildNumber))
+    )
+      continue;
     const previous = selected.get(build.platform);
     if (!previous || candidate.attempt > previous.attempt) selected.set(build.platform, candidate);
   }
@@ -80,7 +89,9 @@ export function selectReviewBuilds(candidates, sha, binaryArtifacts, version) {
   }
   const builds = [...selected.values()].map((candidate) => candidate.build);
   if (candidates.length > 0 && builds.length === 0)
-    throw new Error("No signed store builds match the requested source commit.");
+    throw new Error(
+      "No signed store builds match the requested source commit, signing team and build number.",
+    );
   if (new Set(builds.map((build) => build.version)).size > 1)
     throw new Error("Mobile store builds have different app versions.");
   if (version && (builds.length === 0 || builds.some((build) => build.version !== version))) {
@@ -99,11 +110,18 @@ if (process.argv[1] && NodeURL.pathToFileURL(process.argv[1]).href === import.me
     );
     if (identity.version !== process.env.MOBILE_VERSION)
       throw new Error("Signed binary version does not match the release version.");
+    const digest = NodeCrypto.createHash("sha256");
+    for await (const chunk of NodeFS.createReadStream(process.env.MOBILE_BINARY))
+      digest.update(chunk);
     const build = validateStoreBuild({
-      schema: 1,
+      sha256: digest.digest("hex"),
+      schema: process.env.MOBILE_PLATFORM === "ios" ? 2 : 1,
       platform: process.env.MOBILE_PLATFORM,
       sha: process.env.MOBILE_SOURCE_SHA,
       projectFullName: "@supabitapp/supaterm",
+      ...(process.env.MOBILE_PLATFORM === "ios" && {
+        ...JSON.parse(await NodeFSP.readFile(process.env.IOS_SIGNING_REPORT, "utf8")),
+      }),
       ...identity,
     });
     await NodeFSP.writeFile(process.env.MOBILE_BUILD_MANIFEST, JSON.stringify(build, null, 2));
@@ -146,6 +164,7 @@ if (process.argv[1] && NodeURL.pathToFileURL(process.argv[1]).href === import.me
       process.env.MOBILE_SOURCE_SHA,
       JSON.parse(process.env.MOBILE_BINARY_ARTIFACTS),
       process.env.MOBILE_VERSION,
+      process.env.IOS_BUILD_NUMBER,
     );
     const platform = builds.length === 2 ? "all" : (builds[0]?.platform ?? "all");
     await NodeFSP.appendFile(
