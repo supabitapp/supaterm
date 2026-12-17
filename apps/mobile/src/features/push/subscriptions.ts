@@ -121,8 +121,17 @@ function publish(doc: Document) {
 
 let storage = Promise.resolve();
 let generation = 0;
+export function withPushStorage<T>(operation: () => Promise<T>) {
+  const result = storage.then(operation);
+  storage = result.then(
+    () => {},
+    () => {},
+  );
+  return result;
+}
+
 function transact<T>(operation: (doc: Document) => Promise<T>, onMissing?: () => T) {
-  const result = storage.then(async () => {
+  return withPushStorage(async () => {
     await whenProtectedDataAvailable();
     const raw = await SecureStore.getItemAsync(name, options);
     if (!raw && onMissing) return onMissing();
@@ -133,11 +142,15 @@ function transact<T>(operation: (doc: Document) => Promise<T>, onMissing?: () =>
     else await persist(doc);
     return operation(doc);
   });
-  storage = result.then(
-    () => {},
-    () => {},
+}
+
+export function withExistingSubscriptions<T>(
+  work: (entries: Document["subscriptions"]) => Promise<T>,
+) {
+  return transact<T | null>(
+    (doc) => work(resolvePreferences(doc).enabled ? doc.subscriptions : []),
+    () => null,
   );
-  return result;
 }
 
 async function persist(doc: Document) {
@@ -178,22 +191,9 @@ export interface SubscriptionStore {
 }
 
 let reconciliation: Promise<unknown> = Promise.resolve();
-export function withSubscriptions<T>(work: (store: SubscriptionStore) => Promise<T>): Promise<T>;
-export function withSubscriptions(
-  work: (store: SubscriptionStore) => Promise<void>,
-  options: { existingOnly: true },
-): Promise<void>;
-export function withSubscriptions<T>(
-  work: (store: SubscriptionStore) => Promise<T>,
-  options?: { existingOnly: true },
-) {
+export function withSubscriptions<T>(work: (store: SubscriptionStore) => Promise<T>) {
   const result = reconciliation.then(async () => {
-    const snapshot = await transact<{ doc: Document; revision: number } | undefined>(
-      async (doc) => ({ doc, revision: generation }),
-      options?.existingOnly ? () => undefined : undefined,
-    );
-    if (!snapshot) return;
-    const { doc, revision } = snapshot;
+    const { doc, revision } = await transact(async (doc) => ({ doc, revision: generation }));
     const entries = new Map(doc.subscriptions.map(({ id, value }) => [id, value]));
     const ensureCurrent = () => {
       if (generation !== revision) throw new Error("Notification preferences changed");

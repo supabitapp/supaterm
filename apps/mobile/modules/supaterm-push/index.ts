@@ -4,6 +4,8 @@ type PushEvents = {
   onActivityToken: () => void;
   onChallenge: (data: { challenge: string }) => void;
 };
+type AlertRoute = { environmentId: string; threadId: string; visible: boolean };
+
 interface MobilePush extends NativeModule<PushEvents> {
   addListener<K extends keyof PushEvents>(event: K, listener: PushEvents[K]): { remove(): void };
   setActivityPreview?(id: string, preview: string | null): Promise<void>;
@@ -13,9 +15,11 @@ interface MobilePush extends NativeModule<PushEvents> {
   ): Promise<{ channel: string; token: string | null } | null>;
   setActivity(id: string, channel: string | null): Promise<void>;
   activityBound?(channel: string): Promise<void>;
+  alertRoute(payload: Record<string, unknown>): Promise<AlertRoute | { keyId: string } | null>;
   alertRoute(
     payload: Record<string, unknown>,
-  ): Promise<{ environmentId: string; threadId: string; visible: boolean } | null>;
+    recipient: { key: string; environmentId: string },
+  ): Promise<AlertRoute | null>;
   activitiesAllowed(): Promise<boolean>;
   openLiveUpdateSettings(): Promise<void>;
   setThreadVisible(environmentId: string, threadId: string, visible: boolean): void;
