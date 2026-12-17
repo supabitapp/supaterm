@@ -1,4 +1,4 @@
-import type { EnvironmentId, ServerConfig } from "@supaterm/contracts";
+import type { EnvironmentId, ServerConfig, ServerDirectEndpoint } from "@supaterm/contracts";
 import type { RelayPath } from "@supaterm/shared/relay/loopbackPool";
 import { relayName } from "@supaterm/shared/relay/name";
 import { isLocalLoopbackHost } from "@supaterm/shared/hostClassification";
@@ -146,37 +146,56 @@ export function connectionStatusTitle(
   return connectionStatusText({ ...connection, error: null }, resolve);
 }
 
+export interface EnvironmentMcpAddress {
+  readonly url: string;
+  /** Agents finish sign-in only at `loopback` or `https` addresses. */
+  readonly kind: "loopback" | "https" | "http";
+}
+
+/**
+ * MCP addresses for an environment, the connected route first. The server's own direct
+ * endpoints add names such as Tailscale HTTPS that this device does not dial. Relay routes are
+ * left out: their names resolve only inside Supaterm's tunnel.
+ */
+export function environmentMcpAddresses(input: {
+  readonly entry: ConnectionCatalogEntry;
+  readonly connectedTarget?: ConnectionTarget | null | undefined;
+  readonly directEndpoints?: ReadonlyArray<ServerDirectEndpoint> | undefined;
+}): ReadonlyArray<EnvironmentMcpAddress> {
+  const routes = connectionRoutes(input.entry).filter(
+    (route) => connectionRouteKind(route) !== "relay",
+  );
+  const connectedRoute = routeForTarget(routes, input.connectedTarget);
+  const baseUrls = [
+    ...(connectedRoute ? [connectedRoute, ...routes] : routes).map(routeHttpBaseUrl),
+    ...(input.directEndpoints ?? []).map((endpoint) => endpoint.httpBaseUrl),
+  ];
+  const urls = new Set(baseUrls.flatMap((baseUrl) => mcpUrlFromBase(baseUrl) ?? []));
+  return [...urls].map((url) => {
+    const { protocol, hostname } = new URL(url);
+    return {
+      url,
+      kind: protocol === "https:" ? "https" : isLocalLoopbackHost(hostname) ? "loopback" : "http",
+    };
+  });
+}
+
 export function environmentMcpUrl(input: {
   readonly entry: ConnectionCatalogEntry;
   readonly connectedTarget?: ConnectionTarget | null | undefined;
 }): string | null {
-  const routes = connectionRoutes(input.entry);
-  const connectedRoute = routeForTarget(routes, input.connectedTarget);
-  for (const route of connectedRoute ? [connectedRoute, ...routes] : routes) {
-    const httpBaseUrl = routeHttpBaseUrl(route);
-    const mcpUrl = httpBaseUrl === null ? null : mcpUrlFromBase(httpBaseUrl);
-    if (mcpUrl !== null) return mcpUrl;
-  }
-  return null;
+  return environmentMcpAddresses(input)[0]?.url ?? null;
 }
 
-/**
- * The MCP address for the environment this app runs. Agents only sign in over https or
- * loopback, so a plain-http LAN address is not offered.
- */
+/** The first MCP address on this app's own environment that an agent can sign in at. */
 export function localEnvironmentMcpUrl(input: {
   readonly entry: ConnectionCatalogEntry;
 }): string | null {
-  const mcpUrl = environmentMcpUrl({ entry: input.entry });
-  return mcpUrl !== null && isAgentSignInMcpUrl(mcpUrl) ? mcpUrl : null;
+  return environmentMcpAddresses(input).find((address) => address.kind !== "http")?.url ?? null;
 }
 
-function isAgentSignInMcpUrl(mcpUrl: string): boolean {
-  const url = new URL(mcpUrl);
-  return url.protocol === "https:" || isLocalLoopbackHost(url.hostname);
-}
-
-function mcpUrlFromBase(httpBaseUrl: string): string | null {
+function mcpUrlFromBase(httpBaseUrl: string | null): string | null {
+  if (httpBaseUrl === null) return null;
   let url: URL;
   try {
     url = new URL(httpBaseUrl);

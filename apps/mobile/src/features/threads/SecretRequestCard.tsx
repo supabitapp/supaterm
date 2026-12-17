@@ -1,4 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
+import { WorkLogStaticRow } from "./work-log-layout";
+import { agentRequestDisplayIsLogRow } from "@supaterm/client-runtime/agent-request";
 import { pipe } from "effect/Function";
 import {
   secretRequestAnswerInput,
@@ -50,11 +52,29 @@ export function SecretRequestCard(props: {
   readonly projectedItem: OrchestrationV2ProjectedTurnItem;
   readonly iconColor: ColorValue;
   readonly holdPosition: () => (() => void) | undefined;
+  readonly continuesWorkLog?: boolean | undefined;
 }) {
   const messages = useMessages();
   const { item, visibility } = props.projectedItem;
   if (item.type !== "secret_request") return null;
   const display = secretRequestDisplay(item, visibility, messages);
+  if (agentRequestDisplayIsLogRow(display)) {
+    const icon: AppSymbolName =
+      display.kind === "pending-elsewhere"
+        ? LOCK_SYMBOL
+        : display.outcome === "saved"
+          ? "checkmark"
+          : "minus";
+    return (
+      <WorkLogStaticRow
+        symbol={icon}
+        iconColor={props.iconColor}
+        continues={props.continuesWorkLog}
+      >
+        {item.label} · {display.label}
+      </WorkLogStaticRow>
+    );
+  }
   if (display.kind === "pending") {
     return (
       <PendingSecretRequestForm
@@ -65,38 +85,17 @@ export function SecretRequestCard(props: {
       />
     );
   }
-  if (display.kind === "expired") {
-    return (
-      <View className="mb-3 flex-row items-start gap-2.5 rounded-[20px] border border-border bg-card-alt p-4">
-        <View className="pt-0.5">
-          <SymbolView
-            name={EXPIRED_SYMBOL}
-            size={15}
-            tintColor={props.iconColor}
-            type="monochrome"
-          />
-        </View>
-        <View className="flex-1 gap-1">
-          <Text className="font-supaterm-bold text-base text-foreground">
-            {item.label} · {display.label}
-          </Text>
-          <Text className="font-sans text-sm leading-5 text-foreground-muted">{display.hint}</Text>
-        </View>
-      </View>
-    );
-  }
-  const icon: AppSymbolName =
-    display.kind === "pending-elsewhere"
-      ? LOCK_SYMBOL
-      : display.outcome === "saved"
-        ? "checkmark"
-        : "minus";
   return (
-    <View className="mb-3 min-h-9 flex-row items-center gap-2 px-1">
-      <SymbolView name={icon} size={13} tintColor={props.iconColor} type="monochrome" />
-      <Text className="flex-1 font-sans text-sm text-foreground-muted" numberOfLines={2}>
-        {item.label} · {display.label}
-      </Text>
+    <View className="mb-3 flex-row items-start gap-2.5 rounded-[20px] border border-border bg-card-alt p-4">
+      <View className="pt-0.5">
+        <SymbolView name={EXPIRED_SYMBOL} size={15} tintColor={props.iconColor} type="monochrome" />
+      </View>
+      <View className="flex-1 gap-1">
+        <Text className="font-supaterm-bold text-base text-foreground">
+          {item.label} · {display.label}
+        </Text>
+        <Text className="font-sans text-sm leading-5 text-foreground-muted">{display.hint}</Text>
+      </View>
     </View>
   );
 }

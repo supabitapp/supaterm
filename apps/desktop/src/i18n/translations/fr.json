@@ -25,18 +25,8 @@
     " est disponible. Elle peut contenir un correctif."
   ],
   "72dea87608e4858d": ["Mettre à jour vers ", ["version"]],
-  "7925e1fe265cf5aa": [
-    "Téléchargement de ",
-    ["version"],
-    ". Supaterm redémarrera une fois le téléchargement terminé."
-  ],
-  "836d4c4ec2dbeaaa": [
-    "Téléchargement de ",
-    ["version"],
-    " (",
-    ["percent"],
-    " %). Supaterm redémarrera une fois le téléchargement terminé."
-  ],
+  "6c20f0e321c37953": ["Téléchargement de ", ["version"], "."],
+  "c94fd55a1205c79a": ["Téléchargement de ", ["version"], " (", ["percent"], " %)."],
   "542df728e6d87def": "Consultez la page des versions pour trouver une mise à jour.",
   "c53bda742e62e95f": "Ouvrir les versions",
   "3a33d313a15ab1ed": "La politique gérée de votre organisation a empêché Supaterm de démarrer. Envoyez les détails ci-dessous à votre administrateur informatique.",

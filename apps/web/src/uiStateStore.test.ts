@@ -86,6 +86,21 @@ describe("uiStateStore persistence", () => {
     vi.unstubAllGlobals();
   });
 
+  it("keeps another tab's preferences when flushing local changes", async () => {
+    const tab = Object.assign(new EventTarget(), { localStorage: localStorageStub });
+    vi.stubGlobal("window", tab);
+    vi.resetModules();
+    const { useUiStateStore } = await import("./uiStateStore");
+    const local = useUiStateStore.getState();
+    local.setDefaultAdvertisedEndpointKey("desktop-core:lan:http");
+    persistState(makeUiState({ pullRequestMergeMethod: "squash" }));
+    tab.dispatchEvent(new Event("beforeunload"));
+    expect(JSON.parse(localStorageStub.getItem(PERSISTED_STATE_KEY)!)).toMatchObject({
+      pullRequestMergeMethod: "squash",
+      defaultAdvertisedEndpointKey: "desktop-core:lan:http",
+    });
+  });
+
   it("persists UI-owned preferences", () => {
     const state = makeUiState({
       projectOrder: ["physical-b", "physical-a"],

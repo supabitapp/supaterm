@@ -6,11 +6,13 @@ import {
   use,
   useEffect,
   useEffectEvent,
+  useId,
   useRef,
   useState,
   useSyncExternalStore,
   type SyntheticEvent,
 } from "react";
+import { flushSync } from "react-dom";
 import { BackgroundThreadContext } from "./backgroundThread";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { type PendingUserInput } from "../../session-logic";
@@ -118,6 +120,8 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
   const responseDisabled = disabled || isResponding || !canRespond;
   const autoAdvanceTimerRef = useRef<number | null>(null);
   // The auto-advance timer fires after the render that armed it.
+  const optionsRef = useRef<HTMLDivElement>(null);
+  const questionTextId = useId();
   const advance = useStableCallback(onAdvance);
   const [optimisticSingleSelect, setOptimisticSingleSelect] = useState<{
     questionId: string;
@@ -160,6 +164,9 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
     return clearAutoAdvance;
   }, [activeQuestion?.id, disabled]);
 
+  // The panel's own window: a thread pop-out has its own keys and focus.
+  const ownerDocument = useOwnerWindow().document;
+
   const handleOptionSelection = (questionId: string, optionValue: string) => {
     if (disabled || isResponding) return;
     if (activeQuestion?.multiSelect) {
@@ -173,14 +180,21 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
     }
     autoAdvanceTimerRef.current = window.setTimeout(() => {
       autoAdvanceTimerRef.current = null;
-      advance();
+      const hadFocus = optionsRef.current?.contains(ownerDocument.activeElement) ?? false;
+      flushSync(advance);
+      // The next question's options replace the focused one, so focus would fall to <body>.
+      const options = optionsRef.current;
+      if (!hadFocus || !options || options.contains(ownerDocument.activeElement)) return;
+      (
+        options.querySelector<HTMLElement>('[aria-pressed="true"]') ??
+        options.querySelector<HTMLElement>("button")
+      )?.focus();
     }, 200);
   };
 
   const selectOptionFromShortcut = useEffectEvent(handleOptionSelection);
   const isPaneInputOwner = usePaneInputOwner();
   const ownsPaneInput = useIsPaneInputOwner();
-  const ownerDocument = useOwnerWindow().document;
   const backgroundThread = use(BackgroundThreadContext);
   const shortcutOptionCount =
     activeQuestion && !responseDisabled && !isCollapsed && !backgroundThread && ownsPaneInput
@@ -351,14 +365,22 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
       <CollapsiblePanel>
         <ComposerBanner.Scroll>
           <ComposerBanner.Body className="ps-6 pe-4 pb-1 wrap-anywhere sm:ps-5.5">
-            <ChatMarkdown
-              text={activeQuestion.question}
-              cwd={cwd}
-              threadRef={threadRef}
-              lineBreaks
-              className={cn("font-medium text-foreground", questionTextAlign)}
-            />
-            <div className="-ms-2 mt-2 sm:-ms-1.5">
+            <div id={questionTextId}>
+              <ChatMarkdown
+                text={activeQuestion.question}
+                cwd={cwd}
+                threadRef={threadRef}
+                lineBreaks
+                className={cn("font-medium text-foreground", questionTextAlign)}
+              />
+            </div>
+            <div
+              key={activeQuestion.id}
+              ref={optionsRef}
+              role="group"
+              aria-labelledby={questionTextId}
+              className="-ms-2 mt-2 sm:-ms-1.5"
+            >
               {activeQuestion.options.map((option, index) => {
                 const optionValue = option.value ?? option.label;
                 const isOptimisticallySelected =

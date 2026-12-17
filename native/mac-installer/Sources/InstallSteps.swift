@@ -60,7 +60,7 @@ enum InstallSteps {
     onProgress: @escaping @Sendable (Int64) -> Void
   ) async throws -> URL {
     let archive = directory.appending(path: artifact.url.lastPathComponent)
-    try await ArchiveDownload(destination: archive, onProgress: onProgress).run(artifact.url)
+    try await ArchiveDownload(url: artifact.url, size: artifact.size, destination: archive, onProgress: onProgress).run()
     return archive
   }
 
@@ -177,69 +177,6 @@ enum InstallSteps {
         continuation.resume(throwing: error)
       }
     }
-  }
-}
-
-// A session-level download delegate, because the async download API neither
-// reports written bytes to a task delegate nor scales task progress in bytes.
-private final class ArchiveDownload: NSObject, URLSessionDownloadDelegate {
-  private static let reportingInterval: Int64 = 1 << 20
-  private let destination: URL
-  private let onProgress: @Sendable (Int64) -> Void
-  private var continuation: CheckedContinuation<Void, Error>?
-  private var finishError: Error?
-  private var lastReported: Int64 = 0
-
-  init(destination: URL, onProgress: @escaping @Sendable (Int64) -> Void) {
-    self.destination = destination
-    self.onProgress = onProgress
-  }
-
-  func run(_ url: URL) async throws {
-    let session = URLSession(configuration: .ephemeral, delegate: self, delegateQueue: nil)
-    defer { session.finishTasksAndInvalidate() }
-    let task = session.downloadTask(with: url)
-    try await withTaskCancellationHandler {
-      try await withCheckedThrowingContinuation { continuation in
-        self.continuation = continuation
-        task.resume()
-      }
-    } onCancel: {
-      task.cancel()
-    }
-  }
-
-  func urlSession(
-    _: URLSession,
-    downloadTask _: URLSessionDownloadTask,
-    didWriteData _: Int64,
-    totalBytesWritten: Int64,
-    totalBytesExpectedToWrite _: Int64
-  ) {
-    guard totalBytesWritten - lastReported >= Self.reportingInterval else { return }
-    lastReported = totalBytesWritten
-    onProgress(totalBytesWritten)
-  }
-
-  func urlSession(_: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
-    guard (downloadTask.response as? HTTPURLResponse)?.statusCode == 200 else {
-      finishError = InstallerError.downloadFailed
-      return
-    }
-    do {
-      try FileManager.default.moveItem(at: location, to: destination)
-    } catch {
-      finishError = error
-    }
-  }
-
-  func urlSession(_: URLSession, task _: URLSessionTask, didCompleteWithError error: Error?) {
-    if let failure = error ?? finishError {
-      continuation?.resume(throwing: failure)
-    } else {
-      continuation?.resume()
-    }
-    continuation = nil
   }
 }
 

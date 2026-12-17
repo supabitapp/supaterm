@@ -132,8 +132,10 @@ By default, **Release** publishes a plain stable release and its npm launcher, t
 [Mobile Production](../../.github/workflows/mobile-eas-production.yml) on `main`. It checks the
 published tag against the release commit, builds iOS and Android from that commit, and verifies
 the version in each signed binary before uploading to TestFlight and Google Play internal testing.
-Each platform then runs [Mobile Store Review](../../.github/workflows/mobile-store-review.yml)
-independently. Check the Mobile Production run for the review results and exact build numbers.
+Screenshot capture runs alongside each platform's build. When iOS is included, a workflow
+annotation warns if another iOS version is in review or waiting for release. Each platform
+runs [Mobile Store Review](../../.github/workflows/mobile-store-review.yml) after its capture
+succeeds. Check the Mobile Production run for the review results and exact build numbers.
 Apple releases iOS updates automatically after approval. Google Play receives a full production
 rollout for review and publishes it under the Play account's publishing settings. Android builds
 and submissions require the latest stable tag. This prevents a fresh Play version code from
@@ -163,7 +165,7 @@ Run these workflows on `main` for individual operations.
 | Workflow                                                                     | Inputs and effect                                                                                                                                           |
 | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [Mobile Production](../../.github/workflows/mobile-eas-production.yml)       | Choose `build`, a platform, and a published stable version (defaults to latest). Builds a new binary and submits it for review.                             |
-| [Mobile Store Review](../../.github/workflows/mobile-store-review.yml)       | Use the platform, version, and Mobile Production run ID from the build summary to submit without rebuilding. Signed artifacts expire after 14 days.         |
+| [Mobile Store Review](../../.github/workflows/mobile-store-review.yml)       | Enter the platform, version and build run ID. Reuse that ID for `screenshots_run_id` if capture succeeded. Signed artifacts expire after 14 days.           |
 | [iOS Release Approved Build](../../.github/workflows/mobile-ios-release.yml) | Enter the version and iOS build number. Only a matching build in Pending Developer Release can be published.                                                |
 | [iOS Withdraw Submission](../../.github/workflows/mobile-ios-withdraw.yml)   | Enter the version and iOS build number to cancel a pending review or an unreleased approval. The live app stays available. Resubmission starts review over. |
 
@@ -175,12 +177,12 @@ Rerunning a completed operation checks Apple's current state and skips the dupli
 If Apple no longer returns a submission ID for an approved build, withdrawal stops. Use
 **Cancel This Release** on that version in App Store Connect.
 
-Review checks the signed build manifest against the stable tag and captures the
-[native screenshot matrix](mobile-app-store-screenshots.md) at that commit. To reuse a capture,
-supply its run ID in `screenshots_run_id`. The Android assets include a 512-pixel icon cropped
-from the production launcher artwork and the checked-in feature graphic. If a review uses
-a different draft version or contains an attachment other than the workflow's QR file, resolve
-it in App Store Connect before retrying.
+Review checks the signed build manifest against the stable tag. Manual retries capture the
+[native screenshot matrix](mobile-app-store-screenshots.md) again unless `screenshots_run_id`
+identifies a successful capture from the same commit. The Android assets include a 512-pixel
+icon cropped from the production launcher artwork and the checked-in feature graphic. If the
+iOS draft version differs or has an attachment besides the workflow's QR file, resolve it in
+App Store Connect before retrying.
 
 By default, ordinary pushes to `main` trigger fingerprint-based builds, beta distribution, and compatible OTA
 updates. They never start store review. The store binary embeds the stable commit. If a newer

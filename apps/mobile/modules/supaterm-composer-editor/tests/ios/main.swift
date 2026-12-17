@@ -16,8 +16,8 @@ extension SupatermComposerEditorView {
   }
 }
 
-func document(_ value: String, revision: Int, resetGeneration: Int = 0, isNativeEcho: Bool = false, tokensJson: String = "[]") -> String {
-  let payload: [String: Any] = [
+func document(_ value: String, revision: Int, resetGeneration: Int = 0, isNativeEcho: Bool = false, tokensJson: String = "[]", dictationId: Int? = nil) -> String {
+  var payload: [String: Any] = [
     "value": value,
     "selection": NSNull(),
     "tokensJson": tokensJson,
@@ -25,6 +25,7 @@ func document(_ value: String, revision: Int, resetGeneration: Int = 0, isNative
     "isNativeEcho": isNativeEcho,
     "resetGeneration": resetGeneration,
   ]
+  payload["dictationId"] = dictationId
   return String(data: try! JSONSerialization.data(withJSONObject: payload), encoding: .utf8)!
 }
 
@@ -132,6 +133,21 @@ do {
   )
 }
 
+// Only the transcript based on the latest marked text can commit the composition.
+do {
+  let view = makeEditor("hello ")
+  view.editor.selectedRange = NSRange(location: 6, length: 0)
+  view.editor.setMarkedText("wor", selectedRange: NSRange(location: 3, length: 0))
+  let revision = view.readState()["eventCount"] as! Int
+  view.setControlledDocumentJson(document("hello spoken", revision: revision - 1, dictationId: 1))
+  check(view.editor.markedTextRange != nil, "Stale dictation ended composition")
+  view.setControlledDocumentJson(document("hello wor spoken", revision: revision, dictationId: 1))
+  check(view.editor.markedTextRange == nil, "Dictation did not finish the composition")
+  view.editor.insertText("!")
+  check(view.text.contains("wor") && view.text.contains("spoken"), "Typing lost the composed text or transcript")
+  check(view.onComposerChange.payloads.last?["dictationId"] as? Int == 1, "Typing did not acknowledge dictation")
+}
+
 // An echo that only shifts a chip keeps the rendered text; moving or relabeling the chip redraws it.
 do {
   let draft = "hi! @README.md @README.md"
@@ -219,6 +235,7 @@ check(dropEditor.canPaste([imageProvider]), "An unlocked composer must accept im
 print("Composer image-drop eligibility checks passed")
 
 private final class ImmediateImageProvider: NSItemProvider {
+  override var registeredTypeIdentifiers: [String] { [UTType.image.identifier] }
   let image: UIImage
   private(set) var loadCount = 0
 

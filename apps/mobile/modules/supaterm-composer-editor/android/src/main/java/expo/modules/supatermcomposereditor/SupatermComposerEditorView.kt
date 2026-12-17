@@ -94,6 +94,8 @@ class SupatermComposerEditorView(context: Context, appContext: AppContext) : Exp
   private var autoCorrect = true
   private var spellCheck = true
   private var nativeEventCount = 0
+  private var dictationId = 0
+  private var lastPasteEventCount = 0
 
   init {
     editor.setBackgroundColor(Color.TRANSPARENT)
@@ -123,9 +125,11 @@ class SupatermComposerEditorView(context: Context, appContext: AppContext) : Exp
     }
     editor.pasteContextListener = { payload ->
       nativeEventCount += 1
+      lastPasteEventCount = nativeEventCount
       onComposerPasteContext(
         payload + mapOf(
           "value" to editor.text.toString(),
+          "dictationId" to dictationId,
           "eventCount" to nativeEventCount,
           "selection" to currentSelectionPayload(),
         )
@@ -168,9 +172,11 @@ class SupatermComposerEditorView(context: Context, appContext: AppContext) : Exp
     }
     editor.pasteTextListener = { text, start, end ->
       nativeEventCount += 1
+      lastPasteEventCount = nativeEventCount
       onComposerPasteText(
         mapOf(
           "value" to editor.text.toString(),
+          "dictationId" to dictationId,
           "eventCount" to nativeEventCount,
           "text" to text,
           "selection" to currentSelectionPayload(start, end),
@@ -206,6 +212,7 @@ class SupatermComposerEditorView(context: Context, appContext: AppContext) : Exp
           onComposerChange(
             mapOf(
               "value" to nextValue,
+              "dictationId" to dictationId,
               "selection" to selection,
               "eventCount" to nativeEventCount,
             ),
@@ -237,6 +244,7 @@ class SupatermComposerEditorView(context: Context, appContext: AppContext) : Exp
     val value = document.optString("value")
     if (document.optBoolean("isNativeEcho") && editor.text.toString() != value) return
 
+    dictationId = document.optInt("dictationId", 0)
     val nextTokensJson = document.optString("tokensJson", "[]")
     val nextTokens = if (nextTokensJson == tokensJson) tokens else parseTokens(nextTokensJson)
     val requestedSelection = document.optJSONObject("selection")
@@ -397,6 +405,15 @@ class SupatermComposerEditorView(context: Context, appContext: AppContext) : Exp
     imm?.hideSoftInputFromWindow(editor.windowToken, 0)
   }
 
+  fun readState(): Map<String, Any> =
+    mapOf(
+      "value" to editor.text.toString(),
+      "dictationId" to dictationId,
+      "selection" to currentSelectionPayload(),
+      "eventCount" to nativeEventCount,
+      "pasteEventCount" to lastPasteEventCount,
+    )
+
   fun setSelection(start: Int, end: Int) {
     applySelection(start, end)
   }
@@ -462,6 +479,7 @@ class SupatermComposerEditorView(context: Context, appContext: AppContext) : Exp
     onComposerSelectionChange(
       mapOf(
         "value" to editor.text.toString(),
+        "dictationId" to dictationId,
         "selection" to currentSelectionPayload(start, end),
         "eventCount" to nativeEventCount,
       ),

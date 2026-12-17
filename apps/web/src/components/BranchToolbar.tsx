@@ -1,15 +1,25 @@
+import { useAtomValue } from "@effect/atom-react";
+import { Atom } from "effect/reactivity";
 import { scopeProjectRef, scopeThreadRef } from "@supaterm/client-runtime/environment";
-import type { EnvironmentId, ProjectId, ScopedThreadRef, ThreadId } from "@supaterm/contracts";
+import type {
+  EnvironmentId,
+  ProjectId,
+  ScopedThreadRef,
+  SourceControlProviderKind,
+  ThreadId,
+} from "@supaterm/contracts";
 import { type ReactNode, type Ref, memo, useImperativeHandle, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
 import { useComposerDraftStore, type DraftId } from "../composerDraftStore";
-import { useProject, useThreadShellsForProjectRefs } from "../state/entities";
+import { useProject } from "../state/entities";
 import { useEnvironmentQuery } from "../state/query";
 import { vcsEnvironment } from "../state/vcs";
+import { environmentThreadShells } from "../state/threads";
 import {
   type EnvMode,
   type EnvironmentOption,
+  type PreviousWorktreeSeed,
   resolveContextStripLabelsCompact,
   resolveBranchToolbarValue,
   resolvePreviousWorktreeLabel,
@@ -30,6 +40,33 @@ import { resolveRestingComposerControlsNaturalWidth } from "./composerFooterLayo
 import { EASE_DRAWER } from "~/lib/motion";
 import { observeResize } from "~/lib/observeResize";
 import { useMessages, msg } from "gt-react";
+
+const EMPTY_PREVIOUS_WORKTREE_SEED_ATOM = Atom.make<PreviousWorktreeSeed | null>(null);
+
+const previousWorktreeSeedAtomFamily = Atom.family((key: string) => {
+  const [environmentId, projectId, currentWorktreePath] = JSON.parse(key) as [
+    EnvironmentId,
+    ProjectId,
+    string | null,
+  ];
+  const projectRefs = [scopeProjectRef(environmentId, projectId)];
+  return Atom.make((get) =>
+    resolvePreviousWorktreeSeed({
+      threads: get(environmentThreadShells.threadShellsForProjectRefsAtom(projectRefs)),
+      currentWorktreePath,
+    }),
+  ).pipe(
+    Atom.withEquality(
+      (previous: PreviousWorktreeSeed | null, next: PreviousWorktreeSeed | null) =>
+        previous === next ||
+        (previous !== null &&
+          next !== null &&
+          previous.branch === next.branch &&
+          previous.worktreePath === next.worktreePath),
+    ),
+    Atom.setIdleTTL(5 * 60_000),
+  );
+});
 
 export interface BranchToolbarHandle {
   openBranchPicker: () => void;
@@ -60,7 +97,10 @@ interface BranchToolbarProps {
   autoEnvironmentLabel?: string | undefined;
   onAutoEnvironment?: (() => void) | undefined;
   envLocked: boolean;
-  onCheckoutPullRequestRequest?: (reference: string) => void;
+  onCheckoutPullRequestRequest?: (
+    reference: string,
+    provider: SourceControlProviderKind | undefined,
+  ) => void;
   onComposerFocusRequest?: () => void;
   availableEnvironments?: readonly EnvironmentOption[];
   onEnvironmentChange?: (environmentId: EnvironmentId) => void;
@@ -77,6 +117,8 @@ interface BranchToolbarProps {
 const COMPOSER_CONTEXT_MOTION_DURATION_MS = 180;
 const CONTEXT_STRIP_CLASS = "gap-1 text-xs font-normal text-muted-foreground/70";
 const COMPOSER_CONTEXT_LABEL_SELECTOR = "[data-composer-label]";
+// Labels truncate, so they collapse to icons only when each cannot keep this much.
+const COMPOSER_CONTEXT_LABEL_MIN_WIDTH_PX = 96;
 
 /**
  * Reading one element's scrollWidth drops the tail when the label is hidden or
@@ -195,7 +237,9 @@ function useLabelsOverflow(): readonly [
       needed += stripGap * Math.max(0, groups - 1);
       const range = document.createRange();
       for (const label of current.querySelectorAll<HTMLElement>("[data-composer-label]")) {
-        needed += Math.max(0, labelTextWidth(label, range) - label.getBoundingClientRect().width);
+        needed +=
+          Math.min(labelTextWidth(label, range), COMPOSER_CONTEXT_LABEL_MIN_WIDTH_PX) -
+          label.getBoundingClientRect().width;
       }
       const nextOverflows = resolveContextStripLabelsCompact({
         compact,
@@ -311,14 +355,13 @@ export const BranchToolbar = memo(function BranchToolbar({
   });
 
   const canUsePreviousWorktree = !isServerThread && !envModeLocked && !forceNewWorktree;
-  const projectRefsForWorktreeLookup = canUsePreviousWorktree ? [activeProjectRef] : [];
-  const projectThreads = useThreadShellsForProjectRefs(projectRefsForWorktreeLookup);
-  const previousWorktreeSeed = canUsePreviousWorktree
-    ? resolvePreviousWorktreeSeed({
-        threads: projectThreads,
-        currentWorktreePath: activeWorktreePath,
-      })
-    : null;
+  const previousWorktreeSeed = useAtomValue(
+    canUsePreviousWorktree
+      ? previousWorktreeSeedAtomFamily(
+          JSON.stringify([environmentId, projectId, activeWorktreePath]),
+        )
+      : EMPTY_PREVIOUS_WORKTREE_SEED_ATOM,
+  );
   const previousWorktreeLabel = previousWorktreeSeed
     ? resolvePreviousWorktreeLabel(previousWorktreeSeed, m)
     : null;

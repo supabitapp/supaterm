@@ -38,7 +38,7 @@ export function SidebarThreadUndoNotice() {
   const [shownSummary, setShownSummary] = useState(summary);
   if (summary && summary !== shownSummary) setShownSummary(summary);
   const text = summary ?? shownSummary;
-  if (!text) return null;
+  if (!text) return <SidebarMenuItem className="me-auto" aria-hidden inert />;
 
   return (
     <SidebarMenuItem className="flex min-w-4 flex-1" aria-hidden={!summary} inert={!summary}>

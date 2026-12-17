@@ -1,3 +1,4 @@
+import { isWindowsDrivePath } from "@supaterm/shared/path";
 import type { Nodes, Root } from "hast";
 import remarkParse from "remark-parse";
 import remarkRehype from "remark-rehype";
@@ -21,7 +22,8 @@ import { THREAD_FIND_BLOCK_TAGS } from "@supaterm/shared/threadFindText";
 
 import {
   githubHeadingSlug,
-  normalizeMarkdownFragmentId,
+  renderedMarkdownFragmentId,
+  legacyMarkdownFragmentId,
   rehypeHeadingIds,
 } from "~/components/chat/markdownFragments";
 import { hastPlainTextDeep } from "~/components/chat/markdownHast.logic";
@@ -140,6 +142,7 @@ const isMath = (node: Nodes) =>
   node.properties.className.includes("language-math");
 
 export interface MarkdownLinkBase {
+  readonly windowsDrivePaths?: boolean | undefined;
   readonly cwd: string;
   readonly dir: string;
   readonly homeDirectory?: string | undefined;
@@ -158,7 +161,15 @@ function fileChipMeta(node: Nodes, base: MarkdownLinkBase): MarkdownFileLinkMeta
     return href ? resolveMarkdownFileLinkMeta(href, base.cwd, base.dir, base.homeDirectory) : null;
   }
   if (node.tagName === "code" && node.properties.dataInlineCode != null) {
-    return resolveInlineCodeFileLinkMeta(plainText(node), base.cwd, base.dir, base.homeDirectory);
+    const meta = resolveInlineCodeFileLinkMeta(
+      plainText(node),
+      base.cwd,
+      base.dir,
+      base.homeDirectory,
+    );
+    return meta && base.windowsDrivePaths === false && isWindowsDrivePath(meta.filePath)
+      ? null
+      : meta;
   }
   if (node.tagName === "img") {
     const source = chatMarkdownImageSource(node.properties);
@@ -277,7 +288,7 @@ export function fileMarkdownFragments(
     if (node.type !== "element" && node.type !== "root") return;
     const rawId = node.type === "element" ? node.properties.id : undefined;
     if (typeof rawId === "string") {
-      const id = normalizeMarkdownFragmentId(`#${rawId}`);
+      const id = renderedMarkdownFragmentId(rawId);
       const slug =
         node.type === "element" && HEADING_TAG.test(node.tagName)
           ? githubHeadingSlug(hastPlainTextDeep(node))
@@ -302,6 +313,8 @@ export function findMarkdownFragment(
   pieceFragments: (index: number) => readonly MarkdownFragment[],
   id: string,
 ): { readonly index: number; readonly id: string } | null {
+  const fallbackId = legacyMarkdownFragmentId(id);
+  let fallback = null;
   const taken = new Set<string>();
   const nextSuffix = new Map<string, number>();
   for (let index = 0; index < pieceCount; index++) {
@@ -309,7 +322,9 @@ export function findMarkdownFragment(
     for (const fragment of fragments) {
       if (fragment.slug === null) taken.add(fragment.id);
     }
-    for (const fragment of fragments) {
+  }
+  for (let index = 0; index < pieceCount; index++) {
+    for (const fragment of pieceFragments(index)) {
       let documentId = fragment.id;
       if (fragment.slug !== null) {
         let count = nextSuffix.get(fragment.slug) ?? 0;
@@ -322,7 +337,9 @@ export function findMarkdownFragment(
         taken.add(documentId);
       }
       if (documentId === id) return { index, id: fragment.id };
+      if (!fallback && fallbackId && legacyMarkdownFragmentId(documentId) === fallbackId)
+        fallback = { index, id: fragment.id };
     }
   }
-  return null;
+  return fallback;
 }

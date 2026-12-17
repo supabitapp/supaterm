@@ -19,7 +19,7 @@ import { useAdaptiveWorkspaceLayout, useWorkspacePaneState } from "../AdaptiveWo
 import { useWorkspaceTabs } from "./WorkspaceTabsContext";
 import { shouldRestoreNativeSearch } from "./workspace-tabs-state";
 import { useFloatingWorkspaceTabs, useSidebarWorkspaceTabs } from "./useSystemWorkspaceTabBar";
-import { WorkspaceTabToolbarButtons } from "./WorkspaceSectionToolbar";
+import { WorkspaceTabToolbarButtons } from "./WorkspaceTabToolbarButtons";
 import { useThreadListFilter } from "../../home/useThreadListFilter";
 import type { WorkspaceFilterMenu } from "./workspace-filter-menu";
 import { workspaceFilterToolbarMenu } from "./WorkspaceFilterToolbarMenu.ios";

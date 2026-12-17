@@ -6,10 +6,12 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.util.Base64
 import com.google.firebase.messaging.RemoteMessage
+import expo.modules.notifications.notifications.presentation.builders.ExpoNotificationBuilder
 import expo.modules.notifications.service.ExpoFirebaseMessagingService
 import org.json.JSONObject
 import java.security.Key
@@ -173,9 +175,8 @@ class PushService : ExpoFirebaseMessagingService() {
     }
     return builder
       .setStyle(Notification.BigTextStyle().bigText(body))
-      .setSmallIcon(
-        android.R.drawable.stat_notify_chat
-      ).setContentTitle(title)
+      .setSmallIcon(notificationIcon()).apply { notificationColor()?.let { setColor(it) } }
+      .setContentTitle(title)
       .setContentText(body).setContentIntent(tap).setAutoCancel(true)
       .setVisibility(Notification.VISIBILITY_PRIVATE).build()
   }
@@ -207,11 +208,24 @@ class PushService : ExpoFirebaseMessagingService() {
       2,
       summary.setGroup(group).setGroupSummary(true).setOnlyAlertOnce(true)
         .setContentTitle(metadata.getString("channel"))
-        .setSmallIcon(android.R.drawable.stat_notify_chat)
+        .setSmallIcon(notificationIcon()).apply { notificationColor()?.let { setColor(it) } }
         .setVisibility(Notification.VISIBILITY_PRIVATE).build()
     )
   }
 }
+
+// The bolt and its channel's colour, which the notifications config plugin records in the manifest.
+private fun Context.notificationResource(key: String): Int =
+  packageManager.getApplicationInfo(packageName, PackageManager.GET_META_DATA)
+    .metaData?.getInt(key, 0) ?: 0
+
+internal fun Context.notificationIcon(): Int =
+  notificationResource(ExpoNotificationBuilder.META_DATA_DEFAULT_ICON_KEY).takeIf { it != 0 }
+    ?: android.R.drawable.stat_notify_chat
+
+internal fun Context.notificationColor(): Int? =
+  notificationResource(ExpoNotificationBuilder.META_DATA_DEFAULT_COLOR_KEY).takeIf { it != 0 }
+    ?.let { getColor(it) }
 
 internal fun Context.tapIntent(metadata: JSONObject, alert: JSONObject): PendingIntent {
   val intent = requireNotNull(packageManager.getLaunchIntentForPackage(packageName))

@@ -18,6 +18,7 @@ import {
   ThreadId,
   type ThreadGroup,
   TurnItemId,
+  withMessageSenderNote,
 } from "@supaterm/contracts";
 import type * as ProviderAdapter from "@supaterm/provider-core/server/ProviderAdapter";
 import { makeSubagentChildThread } from "@supaterm/provider-core/server/subagentProjection";
@@ -160,6 +161,9 @@ const makeTestLayer = () => {
                     threadId,
                     messageId: initial.messageId,
                     text: initial.text,
+                    ...(initial.linkedSender === undefined
+                      ? {}
+                      : { linkedSender: initial.linkedSender }),
                     attachments: [],
                     dispatchMode: { type: "start_immediately" },
                     createdBy: input.createdBy,
@@ -411,6 +415,28 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
       assert.deepEqual((yield* projections.getThreadShell(task))?.delegatedFrom, delegatedFrom);
       const claimed = yield* launch(claudeCode, "Claims a parent", { delegatedFrom });
       assert.equal((yield* projections.getThreadShell(claimed))?.delegatedFrom, undefined);
+    }),
+  );
+
+  it.effect("names the linked thread that delegated a task in its first message", () =>
+    Effect.gen(function* () {
+      const sender = {
+        environmentId: EnvironmentId.make("environment-laptop"),
+        threadId: ThreadId.make("thread:laptop-parent"),
+        title: "Laptop parent",
+      };
+      const delegating = { ...laptop, client: { ...laptop.client!, senderThread: sender } };
+      const task = yield* launch(delegating, "Delegated with a brief", {
+        delegatedFrom: sender,
+        message: "Do the work.",
+      });
+      const threads = yield* ThreadManagement.ThreadManagementService;
+      const [first] = (yield* threads.getThreadProjection(task)).messages;
+      assert.isDefined(first);
+      assert.equal(
+        withMessageSenderNote(first!, first!.text),
+        '[Supaterm: the agent in Supaterm thread "thread:laptop-parent" on linked environment "environment-laptop" sent this message, not the user.]\n\nDo the work.',
+      );
     }),
   );
 

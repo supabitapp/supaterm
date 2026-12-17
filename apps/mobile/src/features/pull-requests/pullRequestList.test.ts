@@ -219,7 +219,7 @@ describe("mobile PR scan and filters", () => {
   it("lists a shared repository's row from a connected environment over an offline one", () => {
     const rows = [
       { ...entry(1), environmentId: "laptop" },
-      { ...entry(1), environmentId: "server" },
+      { ...entry(1), repository: "old-org/repo", environmentId: "server" },
     ];
     const pick = (connected: ReadonlySet<string>) =>
       filterPullRequestList(rows, DEFAULT_PR_LIST_CONTROLS, {}, "", new Set(), connected).map(

@@ -23,8 +23,13 @@ import {
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
 import * as Haptics from "expo-haptics";
-import { useNavigation } from "@react-navigation/native";
-import { useRef, useState, type ReactNode } from "react";
+import {
+  useNavigation,
+  usePreventRemove,
+  usePreventRemoveContext,
+  useRoute,
+} from "@react-navigation/native";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { sanitizeNewRefName } from "@supaterm/shared/git";
 import { fileBasename } from "@supaterm/shared/path";
 import { Platform, Pressable, ScrollView, View } from "react-native";
@@ -245,9 +250,10 @@ export function NewTaskEnvironmentPickerRouteScreen() {
   );
   return (
     <View className="flex-1 bg-sheet" collapsable={false}>
-      <AppBar title={gt`Environment`} hideBottomBorder onBack={() => navigation.goBack()} />
+      <AppBar title={gt`Environment`} hideBottomBorder onClose={() => navigation.goBack()} />
       <ScreenContent>
         <ScrollView
+          nestedScrollEnabled
           contentInsetAdjustmentBehavior="automatic"
           contentContainerStyle={{
             paddingBottom: Math.max(insets.bottom, 16) + 16,
@@ -292,9 +298,19 @@ export function NewTaskBranchPickerRouteScreen() {
     AuthSourceControlWriteScope,
   );
   const navigation = useNavigation();
+  const route = useRoute();
   const readRefs = useAtomCommand(vcsEnvironment.readRefs, { reportFailure: false });
   const switchRef = useAtomCommand(vcsEnvironment.switchRef, { reportFailure: false });
   const [switchingBranchName, setSwitchingBranchName] = useState<string | null>(null);
+  const [checkedOut, setCheckedOut] = useState(false);
+  // The native-stack guard covers sheet swipe dismissal as well as back actions.
+  usePreventRemove(switchingBranchName !== null, () => undefined);
+  const removalBlocked =
+    usePreventRemoveContext().preventedRoutes[route.key]?.preventRemove === true;
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- native-stack refuses goBack until it commits the lifted prevent-remove state
+  useEffect(() => {
+    if (checkedOut && !removalBlocked && navigation.isFocused()) navigation.goBack();
+  }, [checkedOut, removalBlocked, navigation]);
   const selectingBranchNameRef = useRef<string | null>(null);
   const { selectBranch: selectFlowBranch, selectedProject, workspaceMode } = flow;
   const [branchQuery, setBranchQuery] = useState("");
@@ -329,18 +345,13 @@ export function NewTaskBranchPickerRouteScreen() {
     const checkoutAndSelect = async () => {
       if (!selectedProject) return;
       setSwitchingBranchName(branch.name);
-      // The guard belongs to this checkout: back actions are refused while it is
-      // in flight, and our own goBack runs after it is lifted.
-      const releaseRemovalGuard = navigation.addListener("beforeRemove", (event) => {
-        event.preventDefault();
-      });
       const result = await checkoutNewTaskBranch({
         branch,
         project: selectedProject,
         workspaceMode,
         readRefs,
         switchRef,
-      }).finally(releaseRemovalGuard);
+      });
       if (result._tag === "Failure") {
         if (navigation.isFocused() && !isAtomCommandInterrupted(result)) {
           const error = squashAtomCommandFailure(result);
@@ -352,12 +363,8 @@ export function NewTaskBranchPickerRouteScreen() {
         return;
       }
 
-      // The checkout has already changed the repository. Persist the matching
-      // draft selection even if the native sheet was dismissed while the
-      // command was in flight; only visible-screen work is focus-gated below.
       selectFlowBranch(result.value);
-      if (!navigation.isFocused()) return;
-      navigation.goBack();
+      setCheckedOut(true);
     };
 
     await checkoutAndSelect().finally(() => {
@@ -368,6 +375,7 @@ export function NewTaskBranchPickerRouteScreen() {
 
   return (
     <BranchPickerScreen
+      sheet
       title={flow.workspaceMode === "worktree" ? gt`Base branch` : gt`Branch`}
       project={flow.selectedProject}
       branches={filterNewTaskBranches(branchState.refs, branchQuery)}
@@ -427,6 +435,7 @@ export function NewTaskRepositoriesPickerRouteScreen() {
   const selection = flow.worktreeRepositorySelection;
   return (
     <RepositoriesPickerScreen
+      sheet
       choices={flow.worktreeRepositoryChoices}
       selection={selection}
       hint={
@@ -444,6 +453,7 @@ export function RepositoriesPickerScreen({
   selection,
   hint,
   listsUnavailable = false,
+  sheet = false,
   onChange,
 }: {
   readonly choices: ReadonlyArray<WorktreeRepositoryChoice> | null;
@@ -451,10 +461,12 @@ export function RepositoriesPickerScreen({
   readonly hint: string;
   /** Also lists chosen repositories the project no longer offers, so they can be unchecked. */
   readonly listsUnavailable?: boolean;
+  readonly sheet?: boolean;
   readonly onChange: (repositories: ReadonlyArray<string>) => void;
 }) {
   const gt = useGT();
   const navigation = useNavigation();
+  const dismiss = () => navigation.goBack();
   const insets = useSafeAreaInsets();
   const unavailable = listsUnavailable ? selection.unavailable : [];
   const selected = new Set([...selection.selected, ...unavailable]);
@@ -511,7 +523,11 @@ export function RepositoriesPickerScreen({
     );
   return (
     <View className="flex-1 bg-sheet" collapsable={false}>
-      <AppBar title={gt`Repositories`} hideBottomBorder onBack={() => navigation.goBack()} />
+      <AppBar
+        title={gt`Repositories`}
+        hideBottomBorder
+        {...(sheet ? { onClose: dismiss } : { onBack: dismiss })}
+      />
       <ScreenContent>
         {rows === null || rows.length === 0 ? (
           <View className="flex-1 items-center justify-center gap-3 px-4">
@@ -526,6 +542,7 @@ export function RepositoriesPickerScreen({
           <LegendList
             recycleItems={false}
             renderScrollComponent={NativeScrollView}
+            nestedScrollEnabled
             alwaysBounceVertical={false}
             automaticallyAdjustsScrollIndicatorInsets
             className="flex-1 bg-sheet android:bg-sheet-solid"
@@ -560,6 +577,7 @@ export function RepositoriesPickerScreen({
 }
 
 export function BranchPickerScreen(props: {
+  readonly sheet?: boolean;
   readonly title: string;
   readonly project: EnvironmentProject | null;
   readonly branches: readonly VcsRef[];
@@ -582,6 +600,7 @@ export function BranchPickerScreen(props: {
   const gt = useGT();
   const messages = useMessages();
   const navigation = useNavigation();
+  const dismiss = () => navigation.goBack();
   const insets = useSafeAreaInsets();
   useRefreshBranchesOnFocus(props.project?.environmentId, props.project?.workspaceRoot);
   const search: AppBarSearch = {
@@ -705,7 +724,7 @@ export function BranchPickerScreen(props: {
       <AppBar
         title={props.title}
         hideBottomBorder
-        onBack={() => navigation.goBack()}
+        {...(props.sheet ? { onClose: dismiss } : { onBack: dismiss })}
         search={search}
       />
       <ScreenContent>{branchContent}</ScreenContent>

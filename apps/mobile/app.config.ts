@@ -1,5 +1,8 @@
 import type { ExpoConfig } from "expo/config";
 
+import { KEY_FACE } from "@supaterm/brand/icon";
+import { ICON, inChannel } from "@supaterm/brand/palette";
+
 import { BRAND_ASSET_PATHS } from "../../scripts/lib/brand-assets.ts";
 import { loadRepoEnv } from "../../scripts/lib/public-config.ts";
 
@@ -23,7 +26,8 @@ const IOS_BUNDLE_IDENTIFIER_PATTERN = /^[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/;
 
 const fromRepoRoot = (relativePath: string) => `../../${relativePath}`;
 const androidAdaptiveForeground = "./assets/android-icon-foreground.png";
-const androidAdaptiveBackgroundColor = "#151B17";
+const androidAdaptiveBackgroundColor = KEY_FACE;
+const androidMonochromeImage = "./assets/android-icon-monochrome.png";
 
 if (
   isIosPersonalTeamBuild &&
@@ -42,6 +46,8 @@ const DEVELOPMENT_ASSETS = {
   androidIcon: "./assets/android-icon-dev.png",
   androidAdaptiveForeground,
   androidAdaptiveBackgroundColor,
+  androidMonochromeImage,
+  notificationColor: inChannel(ICON, "dev").ink,
   androidAdaptiveBackgroundImage: "./assets/android-icon-background-dev.png",
   androidSplashIcon: "./assets/android-splash-icon-dev.png",
 } as const;
@@ -53,6 +59,8 @@ const PREVIEW_ASSETS = {
   androidIcon: "./assets/android-icon-nightly.png",
   androidAdaptiveForeground,
   androidAdaptiveBackgroundColor,
+  androidMonochromeImage,
+  notificationColor: inChannel(ICON, "nightly").ink,
   androidAdaptiveBackgroundImage: "./assets/android-icon-background-nightly.png",
   androidSplashIcon: "./assets/android-splash-icon-nightly.png",
 } as const;
@@ -64,6 +72,8 @@ const RELEASE_ASSETS = {
   androidIcon: "./assets/android-icon-prod.png",
   androidAdaptiveForeground,
   androidAdaptiveBackgroundColor,
+  androidMonochromeImage,
+  notificationColor: inChannel(ICON, "prod").ink,
   androidAdaptiveBackgroundImage: "./assets/android-icon-background-prod.png",
   androidSplashIcon: "./assets/android-splash-icon-prod.png",
 } as const;
@@ -301,14 +311,15 @@ const sharingPlugin: NonNullable<ExpoConfig["plugins"]>[number] = [
   },
 ];
 
-const MICROPHONE_PERMISSION = "Allow Supaterm to use your microphone for voice input.";
+const microphonePermission =
+  "Allow Supaterm to use your microphone for voice input and video recording.";
 
 const config: ExpoConfig = {
   name: variant.appName,
   slug: "supaterm",
   platforms: ["ios", "android"],
   scheme: variant.scheme,
-  version: "26.10.23",
+  version: "26.10.24",
   runtimeVersion: {
     // Development manifests resolve on every launch, so avoid fingerprint's
     // expensive native-project calculation there. Preview and production stay
@@ -382,6 +393,7 @@ const config: ExpoConfig = {
       backgroundColor: variant.assets.androidAdaptiveBackgroundColor,
       backgroundImage: variant.assets.androidAdaptiveBackgroundImage,
       foregroundImage: variant.assets.androidAdaptiveForeground,
+      monochromeImage: variant.assets.androidMonochromeImage,
     },
     // Opts into OnBackInvokedCallback-based back dispatch (Android 13+).
     // JS back handling survives it via react-native's Android 16 shim plus
@@ -450,6 +462,8 @@ const config: ExpoConfig = {
       "expo-notifications",
       {
         mode: "production",
+        icon: "./assets/android-notification-icon.png",
+        color: variant.assets.notificationColor,
         enableRemoteNotifications: iosPush,
         enableBackgroundRemoteNotifications: iosPush,
       },
@@ -476,7 +490,7 @@ const config: ExpoConfig = {
     [
       "expo-audio",
       {
-        microphonePermission: MICROPHONE_PERMISSION,
+        microphonePermission,
         recordAudioAndroid: true,
         enableBackgroundPlayback: false,
         enableBackgroundRecording: false,
@@ -486,14 +500,14 @@ const config: ExpoConfig = {
       "expo-camera",
       {
         cameraPermission:
-          "Allow Supaterm to use your camera to scan pairing QR codes and take photos to attach.",
-        microphonePermission: false,
+          "Allow Supaterm to use your camera to scan pairing QR codes and capture photos and videos to attach.",
+        microphonePermission,
         barcodeScannerEnabled: true,
-        recordAudioAndroid: false,
+        recordAudioAndroid: true,
       },
     ],
     // `false` here would block RECORD_AUDIO on Android, which voice input needs.
-    ["expo-image-picker", { photosPermission: false, microphonePermission: MICROPHONE_PERMISSION }],
+    ["expo-image-picker", { photosPermission: false, microphonePermission }],
     [
       "expo-splash-screen",
       {

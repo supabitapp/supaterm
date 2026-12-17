@@ -9,14 +9,14 @@ import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
-import { ICON_INPUTS_STAMP, iconInputsDigest } from "./lib/studio-icon-render.ts";
+import { ICON_INPUTS_STAMP, iconInputsDigest, readIconProjects } from "./lib/icon-art.ts";
 
 class IconInputsStaleError extends Schema.TaggedError<IconInputsStaleError>()(
   "IconInputsStaleError",
   {},
 ) {
   override get message(): string {
-    return `The icon's artwork or appearance changed since the icons were last rendered. Run \`vp run icons:export\` on macOS and commit the result (${ICON_INPUTS_STAMP}).`;
+    return `The icon's projects, art, or the code that draws them changed since the icons were last rendered. Run \`vp run icons:export\` on macOS and commit the result (${ICON_INPUTS_STAMP}).`;
   }
 }
 
@@ -28,7 +28,8 @@ const checkIconInputs = Effect.gen(function* () {
   const recorded = yield* fs
     .readFileString(path.join(repositoryRoot, ICON_INPUTS_STAMP))
     .pipe(Effect.orElseSucceed(() => ""));
-  if (recorded !== (yield* iconInputsDigest(repositoryRoot))) {
+  const projects = yield* readIconProjects(repositoryRoot);
+  if (recorded !== (yield* iconInputsDigest(repositoryRoot, projects))) {
     return yield* new IconInputsStaleError();
   }
   yield* Console.log("The rendered icons match their sources.");

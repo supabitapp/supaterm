@@ -478,55 +478,83 @@ export type LinkRequestDisplay =
       readonly label: string;
     };
 
+export type LinkRequestState =
+  | { readonly kind: "pending" }
+  | { readonly kind: "pending-elsewhere" }
+  | { readonly kind: "answered"; readonly outcome: "linked" | "declined" | "ended" | "failed" };
+
 /**
  * `visibility` is the projected row's: a request inherited from another
- * thread (a fork) can only be answered where it was asked. `accessLabel`
- * names an access level the way the client's access picker does.
+ * thread (a fork) can only be answered where it was asked.
  */
+export function linkRequestState(
+  item: Pick<LinkRequestItem, "linkStatus">,
+  visibility: "local" | "inherited" | "synthetic",
+): LinkRequestState {
+  switch (item.linkStatus) {
+    case "pending":
+      return visibility === "local" ? { kind: "pending" } : { kind: "pending-elsewhere" };
+    case "linked":
+      return { kind: "answered", outcome: "linked" };
+    case "declined":
+      return { kind: "answered", outcome: "declined" };
+    case "failed":
+      return { kind: "answered", outcome: "failed" };
+    case "cancelled":
+      return { kind: "answered", outcome: "ended" };
+  }
+}
+
+/** `accessLabel` names an access level the way the client's access picker does. */
 export function linkRequestDisplay(
   item: Pick<LinkRequestItem, "linkStatus" | "url" | "linkedLabel" | "linkedAccess" | "failure">,
   visibility: "local" | "inherited" | "synthetic",
   accessLabel: (access: AuthMcpClientAccess) => string,
   resolve: M = mSource,
 ): LinkRequestDisplay {
-  switch (item.linkStatus) {
+  const state = linkRequestState(item, visibility);
+  switch (state.kind) {
     case "pending":
-      return visibility === "local"
-        ? { kind: "pending" }
-        : {
-            kind: "pending-elsewhere",
-            label: resolve(msg("Waiting for an answer in the original thread")),
+      return state;
+    case "pending-elsewhere":
+      return {
+        kind: "pending-elsewhere",
+        label: resolve(msg("Waiting for an answer in the original thread")),
+      };
+    case "answered":
+      switch (state.outcome) {
+        case "linked": {
+          const target =
+            item.linkedLabel ?? (item.url === undefined ? undefined : linkDestination(item.url));
+          const access =
+            item.linkedAccess === undefined ? undefined : accessLabel(item.linkedAccess);
+          return {
+            kind: "answered",
+            outcome: "linked",
+            label:
+              access === undefined
+                ? target === undefined
+                  ? resolve(msg("Linked a machine"))
+                  : resolve(msg`Linked ${{ target }}`)
+                : target === undefined
+                  ? resolve(msg`Linked a machine · ${{ access }}`)
+                  : resolve(msg`Linked ${{ target }} · ${{ access }}`),
           };
-    case "linked": {
-      const target =
-        item.linkedLabel ?? (item.url === undefined ? undefined : linkDestination(item.url));
-      const access = item.linkedAccess === undefined ? undefined : accessLabel(item.linkedAccess);
-      return {
-        kind: "answered",
-        outcome: "linked",
-        label:
-          access === undefined
-            ? target === undefined
-              ? resolve(msg("Linked a machine"))
-              : resolve(msg`Linked ${{ target }}`)
-            : target === undefined
-              ? resolve(msg`Linked a machine · ${{ access }}`)
-              : resolve(msg`Linked ${{ target }} · ${{ access }}`),
-      };
-    }
-    case "declined":
-      return { kind: "answered", outcome: "declined", label: resolve(msg("Declined")) };
-    case "failed":
-      return {
-        kind: "answered",
-        outcome: "failed",
-        label:
-          item.failure === undefined
-            ? resolve(msg("Could not link: the other environment refused"))
-            : resolve(msg`Could not link: ${{ failure: item.failure }}`),
-      };
-    case "cancelled":
-      return { kind: "answered", outcome: "ended", label: resolve(msg("Request ended")) };
+        }
+        case "declined":
+          return { kind: "answered", outcome: "declined", label: resolve(msg("Declined")) };
+        case "failed":
+          return {
+            kind: "answered",
+            outcome: "failed",
+            label:
+              item.failure === undefined
+                ? resolve(msg("Could not link: the other environment refused"))
+                : resolve(msg`Could not link: ${{ failure: item.failure }}`),
+          };
+        case "ended":
+          return { kind: "answered", outcome: "ended", label: resolve(msg("Request ended")) };
+      }
   }
 }
 

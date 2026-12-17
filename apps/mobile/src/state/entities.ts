@@ -16,6 +16,7 @@ import {
   type ServerConfig,
 } from "@supaterm/contracts";
 import { scopeThreadRef } from "@supaterm/client-runtime/environment";
+import { quietThreadShellList } from "@supaterm/client-runtime/state/threads";
 import {
   guessThreadLinkRef,
   hasThreadLinks,
@@ -201,6 +202,14 @@ export function useThreadShells(): ReadonlyArray<EnvironmentThreadShell> {
 /** Thread shells minus those the tag filter hides, for lists that show threads to the user. */
 export function useVisibleThreadShells(): ReadonlyArray<EnvironmentThreadShell> {
   return useAtomValue(environmentThreadShells.visibleThreadShellsAtom);
+}
+
+// Only the scheduled task destination screen reads this, so it reseeds from live rows on each open.
+const destinationThreadShellsAtom = quietThreadShellList(environmentThreadShells.threadShellsAtom);
+
+/** Visible thread shells held through streaming ticks and recorded opens. */
+export function useDestinationThreadShells(): ReadonlyArray<EnvironmentThreadShell> {
+  return useAtomValue(destinationThreadShellsAtom);
 }
 
 export function useNavigationThreadShells(): ReadonlyArray<EnvironmentThreadShell> {

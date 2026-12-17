@@ -158,7 +158,7 @@ internal fun Context.renderActivity(
   val promoted = Build.VERSION.SDK_INT >= 36 && manager.canPostPromotedNotifications()
   val ongoing = card.active > 0 || promoted
   val builder = Notification.Builder(this, name)
-    .setSmallIcon(android.R.drawable.stat_notify_chat)
+    .setSmallIcon(notificationIcon())
     .setColor(hero.tint(dark)).setColorized(false)
     .setContentTitle(card.title)
     .setSubText(card.subText)

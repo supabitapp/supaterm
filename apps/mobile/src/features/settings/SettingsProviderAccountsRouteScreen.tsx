@@ -303,7 +303,9 @@ function ProviderAccount({
       }),
     );
   }
+  const callbackIsCode = interaction?.type === "browser" && interaction.callbackKind === "code";
   function field(name: string, label: string, secret: boolean) {
+    const oneTimeCode = name === "callback" && callbackIsCode;
     return (
       <View className="gap-1.5">
         <Text className="text-sm font-supaterm-medium text-foreground">{label}</Text>
@@ -312,6 +314,9 @@ function ProviderAccount({
           className="min-h-11 rounded-lg border border-border-subtle px-3 py-2 text-base text-foreground"
           placeholderTextColorClassName="accent-foreground-muted"
           secureTextEntry={secret}
+          autoComplete={oneTimeCode ? "off" : undefined}
+          textContentType={oneTimeCode ? "none" : undefined}
+          importantForAutofill={oneTimeCode ? "no" : undefined}
           autoCapitalize="none"
           autoCorrect={false}
           keyboardType={name === "callback" ? "url" : "default"}
@@ -454,7 +459,9 @@ function ProviderAccount({
             <Text className="text-sm text-foreground-muted">
               <T>If the browser can’t open the final page, paste its full address below.</T>
             </Text>
-            {field("callback", gt`Return URL`, false)}
+            {callbackIsCode
+              ? field("callback", gt`Paste the code`, true)
+              : field("callback", gt`Return URL`, false)}
             <SettingsActionRow
               icon="arrow.right"
               label={gt`Continue`}

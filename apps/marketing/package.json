@@ -11,6 +11,7 @@
     "test": "vp test run"
   },
   "dependencies": {
+    "@supaterm/brand": "workspace:*",
     "@supaterm/icons": "workspace:*",
     "@supaterm/shared": "workspace:*",
     "astro": "^7.3.5",

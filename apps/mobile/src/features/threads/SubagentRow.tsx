@@ -96,12 +96,7 @@ function SubagentMetadata(props: {
   const { presentation } = props;
   return (
     <View className="min-w-0 flex-row items-center gap-1.5">
-      <Text
-        className={cn(
-          "shrink-0 font-supaterm-medium text-xs",
-          SUBAGENT_TONE_TEXT_CLASS[presentation.tone],
-        )}
-      >
+      <Text className={cn("shrink-0 text-xs", SUBAGENT_TONE_TEXT_CLASS[presentation.tone])}>
         {presentation.statusLabel}
       </Text>
       {presentation.runsOn !== null ? (

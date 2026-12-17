@@ -6,13 +6,18 @@ import {
 import { SIDEBAR } from "./sidebar.ts";
 import { contentSources, OVERVIEW_DESCRIPTION } from "./sources.ts";
 
+const ALLO = {
+  name: "Allo",
+  variants: [{ src: "../marketing/src/assets/fonts/allo-latin.woff2" }],
+};
+
 const REPO = { owner: "supabitapp", repo: "supaterm" };
 const REPO_URL = `https://github.com/${REPO.owner}/${REPO.repo}`;
 
 export default defineConfig({
   title: "Supaterm",
   description: OVERVIEW_DESCRIPTION,
-  logo: { text: "Supaterm", href: "https://supaterm.com/" },
+  logo: { image: "/logo.svg", text: "Supaterm", href: "https://supaterm.com/" },
   content: { sources: contentSources },
   deployment: { site: "https://supaterm.com", base: "/docs" },
   github: { ...REPO, branch: "main", dir: "apps/docs" },
@@ -32,7 +37,7 @@ export default defineConfig({
   theme: {
     accent: { light: light.updateForeground, dark: dark.updateForeground },
     background: { light: light.canvas, dark: dark.canvas },
-    fonts: { body: "dm-sans", display: "dm-sans", mono: "jetbrains-mono" },
+    fonts: { body: ALLO, display: ALLO, mono: "jetbrains-mono" },
   },
   feedback: false,
   poweredBy: false,

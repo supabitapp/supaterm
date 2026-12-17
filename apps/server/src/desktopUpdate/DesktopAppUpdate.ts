@@ -47,7 +47,7 @@ export class DesktopAppUpdate extends Context.Service<
       reportProgress: (
         stage: ServerSelfUpdateProgressStage,
       ) => Effect.Effect<void, ServerSelfUpdateError>,
-      trackSwitch?: DesktopTelemetryReceiver.DesktopTrackSwitch,
+      target?: DesktopTelemetryReceiver.DesktopUpdateTarget,
     ) => Effect.Effect<ServerSelfUpdateResult, ServerSelfUpdateError>;
     /** Success stops the server; returns only on installation failure or timeout. */
     readonly commit: (
@@ -151,7 +151,7 @@ export const make = Effect.fn("desktopUpdate.desktopAppUpdate.make")(function* (
   });
 
   const run: DesktopAppUpdate["Service"]["run"] = Effect.fn("desktopUpdate.desktopAppUpdate.run")(
-    function* (reportProgress, trackSwitch) {
+    function* (reportProgress, target) {
       if (!available) {
         return yield* failWith(
           "This server was not started by the Supaterm desktop app, so it cannot drive a desktop update.",
@@ -188,7 +188,7 @@ export const make = Effect.fn("desktopUpdate.desktopAppUpdate.make")(function* (
             Effect.andThen(Effect.never),
           );
           return yield* Effect.raceFirst(
-            receiver.requestDesktopUpdate(requestId, trackSwitch).pipe(
+            receiver.requestDesktopUpdate(requestId, target).pipe(
               Effect.mapError((error) =>
                 failWith("Could not reach the Supaterm desktop app on this machine.", error),
               ),

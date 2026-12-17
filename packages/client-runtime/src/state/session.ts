@@ -346,7 +346,7 @@ function makeEnvironmentSessionAtoms<R, E>(
   const latencyValue = Atom.family((resultAtom: ReturnType<typeof makeLatencyResult>) =>
     Atom.make((get): ConnectionRouteLatency | null => {
       const result = get(resultAtom);
-      return result.waiting || result._tag === "Initial"
+      return result._tag === "Initial"
         ? null
         : AsyncResult.getOrElse(result, (): ConnectionRouteLatency => ({ status: "unreachable" }));
     }),

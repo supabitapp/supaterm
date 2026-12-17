@@ -12,6 +12,7 @@ import {
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { Label } from "./ui/label";
+import { textDirection } from "~/textDirection";
 
 /** The Edit group fields. `onIconChange` gets null while the draft is not a valid icon. */
 export default function ThreadGroupIconEditor(props: {
@@ -24,6 +25,7 @@ export default function ThreadGroupIconEditor(props: {
 }) {
   const automatic = useProjectIdentity(props.fallbackName);
   const [draft, setDraft] = useState(() => initialProjectIconDraft(props.icon, automatic));
+  const previewName = props.name.trim() || props.fallbackName;
   return (
     <div className="space-y-4">
       <div className="space-y-1.5">
@@ -71,8 +73,8 @@ export default function ThreadGroupIconEditor(props: {
               {props.icon ? (
                 <ThreadGroupIcon icon={props.icon} className="size-4 shrink-0" />
               ) : null}
-              <span className="min-w-0 flex-1 truncate">
-                {props.name.trim() || props.fallbackName}
+              <span className="min-w-0 flex-1 truncate" dir={textDirection(previewName)}>
+                {previewName}
               </span>
               <span className="text-xs font-normal text-secondary-label tabular-nums">
                 {props.count}

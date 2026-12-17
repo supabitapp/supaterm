@@ -170,45 +170,67 @@ export type SecretRequestDisplay =
   /** Shown as a card, not a work-log row: the user has to ask the agent again. */
   | { readonly kind: "expired"; readonly label: string; readonly hint: string };
 
-const PENDING_DISPLAY: SecretRequestDisplay = { kind: "pending" };
+export type SecretRequestState =
+  | { readonly kind: "pending" }
+  | { readonly kind: "pending-elsewhere" }
+  | { readonly kind: "answered"; readonly outcome: "saved" | "declined" | "ended" }
+  | { readonly kind: "expired" };
 
 /**
  * `visibility` is the projected row's: a request inherited from another
  * thread (a fork) can only be answered where it was asked.
  */
+export function secretRequestState(
+  item: Pick<SecretRequestItem, "secretStatus" | "timedOut">,
+  visibility: "local" | "inherited" | "synthetic",
+): SecretRequestState {
+  switch (item.secretStatus) {
+    case "pending":
+      return visibility === "local" ? { kind: "pending" } : { kind: "pending-elsewhere" };
+    case "saved":
+      return { kind: "answered", outcome: "saved" };
+    case "declined":
+      return { kind: "answered", outcome: "declined" };
+    case "cancelled":
+      return item.timedOut === true ? { kind: "expired" } : { kind: "answered", outcome: "ended" };
+  }
+}
+
 export function secretRequestDisplay(
   item: Pick<SecretRequestItem, "secretStatus" | "timedOut">,
   visibility: "local" | "inherited" | "synthetic",
   resolve: M = mSource,
 ): SecretRequestDisplay {
-  switch (item.secretStatus) {
+  const state = secretRequestState(item, visibility);
+  switch (state.kind) {
     case "pending":
-      return visibility === "local"
-        ? PENDING_DISPLAY
-        : {
-            kind: "pending-elsewhere",
-            label: resolve(msg("Waiting for an answer in the original thread")),
-          };
-    case "saved":
+      return state;
+    case "pending-elsewhere":
       return {
-        kind: "answered",
-        outcome: "saved",
-        label: resolve(msg({ context: "secret request status" })`Sent`),
+        kind: "pending-elsewhere",
+        label: resolve(msg("Waiting for an answer in the original thread")),
       };
-    case "declined":
-      return { kind: "answered", outcome: "declined", label: resolve(msg("Declined")) };
-    case "cancelled":
-      return item.timedOut === true
-        ? {
-            kind: "expired",
-            label: resolve(msg({ context: "secret request status" })`Expired`),
-            hint: resolve(
-              msg(
-                "The agent stopped waiting for an answer. Tell it to ask again when you are ready.",
-              ),
-            ),
-          }
-        : { kind: "answered", outcome: "ended", label: resolve(msg("Request ended")) };
+    case "expired":
+      return {
+        kind: "expired",
+        label: resolve(msg({ context: "secret request status" })`Expired`),
+        hint: resolve(
+          msg("The agent stopped waiting for an answer. Tell it to ask again when you are ready."),
+        ),
+      };
+    case "answered":
+      switch (state.outcome) {
+        case "saved":
+          return {
+            kind: "answered",
+            outcome: "saved",
+            label: resolve(msg({ context: "secret request status" })`Sent`),
+          };
+        case "declined":
+          return { kind: "answered", outcome: "declined", label: resolve(msg("Declined")) };
+        case "ended":
+          return { kind: "answered", outcome: "ended", label: resolve(msg("Request ended")) };
+      }
   }
 }
 

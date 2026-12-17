@@ -3095,6 +3095,8 @@
     "."
   ],
   "bea831d808c58a30": "Server update failed:",
+  "9b790ce8dd1d7938": "Supaterm tools",
+  "4794fd5ae2302a97": [["count"], " always allowed"],
   "7d58eea9b7b3617b": "Could not synchronize environment data.",
   "a3bf0c85c10be78d": "Side chats cannot start side chats.",
   "809d0e3585ae77f9": "Subagent threads cannot start side chats.",
@@ -3287,6 +3289,7 @@
     ]
   ],
   "a413c99814db28ad": "Push hooks approval",
+  "c28f422543af48ca": "Always allow in this project",
   "a27e1df3756e7612": "Run this repository's push hooks?",
   "cd0fd292769f4198": "Hook file",
   "86fd5e56fce46f08": "Configured hook",
@@ -7023,88 +7026,6 @@
   "7785c646ab28ec28": "Could not check provider updates",
   "764dfb165791b02e": "Updating…",
   "d3ce1a00115898a6": "Update all",
-  "57615e0335936983": [
-    "Failed to prepare ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    " thread."
-  ],
-  "f0402872f0348cc9": ["Paste a ", ["singular"], " URL, checkout command, or enter 123 / #123."],
-  "10529aee34e7efa0": ["Use a ", ["singular"], " URL, checkout command, 123, or #123."],
-  "22ab13452c9af08b": [
-    "Resolve a ",
-    ["provider"],
-    " ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    ", then create the draft thread in the main repo or in a dedicated worktree."
-  ],
-  "ecbacbb523d589e4": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ]
-  ],
-  "287e7058664a2a5b": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "MR",
-        "other": "PR"
-      }
-    ],
-    " URL, checkout command, or #42"
-  ],
-  "67bc582c6ade2a55": [
-    [
-      "state",
-      "select",
-      {
-        "closed": "closed",
-        "merged": "merged",
-        "open": "open",
-        "other": [["state"]]
-      }
-    ]
-  ],
-  "bc305367f8565619": [
-    "Resolving ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "change request",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    "..."
-  ],
-  "599453e38fabc528": "Preparing local...",
-  "409d4e3b30b7277b": "Local",
-  "114edde9e2c5b90c": "Preparing worktree...",
-  "c9f1f42e42062d68": "Worktree",
   "95edd468c7119d8f": "Could not reopen view",
   "158a785cabe10dda": "Workspace panel",
   "016bdd6350dcce3e": "Browser previews are only available in the Supaterm desktop app.",
@@ -11330,7 +11251,6 @@
   "ba23dd67ab86b83e": ["Deleted action \"", ["name"], "\""],
   "a2a2f8a1295648e2": "Unknown",
   "5fb57d41f6b19fc6": "Could not delete action",
-  "05b14f6bb2f60a86": "No active project is available for this pull request.",
   "cdb30c93e57d9abc": "Draft changed while preparing this message. Review it and save again.",
   "dd96264098d16c6e": "Could not save the edited queued message.",
   "f26f56b87cc55f5d": "Queued message is no longer queued",
@@ -12332,6 +12252,8 @@
   "5e187b57c02408b8": "Issues Assigned to Me",
   "2f522304f16766f8": ["Could not get a code from ", ["environment"], ". Try again."],
   "75a10ea9750b850c": "Use Supaterm in another app (MCP)",
+  "b33170f529f000d0": "This computer",
+  "cc457355cf6b28e8": "Other devices",
   "3086b6040d9dca6a": "What can the app do?",
   "f4cc620c74b7b47e": "Getting code…",
   "376ea36e2bc8b32e": "New code",
@@ -12349,6 +12271,7 @@
   "a25aa3b0fd78e5ae": ["Copy ", ["label"]],
   "ee9249732796c1e0": "Use in another app (MCP)",
   "79f852299a146c40": "Add the URL to the app, then enter the code on the sign-in page it opens. The code approves one sign-in at the level you pick.",
+  "7f74ea016f154140": "Apps can sign in only over HTTPS or on the computer running Supaterm. Turn on Tailscale HTTPS to sign in from another device.",
   "fb4516dffeebe159": "Done",
   "bf753d700be48474": "The code expired.",
   "8d312dd412580772": "Reconnect to this environment and try again.",
@@ -14670,6 +14593,7 @@
   "8f6d43742110dd63": "Linked by the agent",
   "3b86a20ad2f01d95": "Found in the stack",
   "edd5611a96a67013": "Dismissed",
+  "414c9ade40857df8": "Number",
   "3d6039f3e56f6448": "Waiting for host state",
   "ec8cd2e1f02440f1": [
     ["host"],
@@ -16817,6 +16741,7 @@
   "b5f4d375b3069e2e": "Thread: Fork",
   "9f03dc19434de293": "Thread: Side Chat",
   "e00cbf1841f27ac5": "Thread: Mark Done",
+  "30d79ff11cedf981": "Thread: Toggle Read/Unread",
   "81af34b9e2bb4ed7": "Thread: Pin",
   "33f48a29f21532b7": "Thread: Pop Out into Window",
   "8298dd9ebe225f36": "Thread: Regenerate Title",
@@ -18093,7 +18018,6 @@
   "2fcaef7c15ea7ab2": "Could not confirm update",
   "a03f1edc7c67a30c": "Update confirmation failed.",
   "d37284be709c98cf": "Could not install update",
-  "922783a6b2755f58": "Install failed.",
   "3ef224a6d1edb064": "Could not check for updates",
   "3bd99f4244a51051": "Update check failed.",
   "a2574f8f3909bcee": "Download",
@@ -18233,6 +18157,7 @@
   "91a1e640b9760cde": "collapse diff files",
   "5343a6d5a58c9fee": "Open active subagents and linked pull requests first. Otherwise, open Changes for edits to at least 3 files or 50 lines.",
   "5d5e445250f72be9": "proactive panels",
+  "87fb3f6be3f8e816": ["Revoke approval for ", ["tool"]],
   "e4ca6af30278cfd4": "New projects",
   "53f0e24b4a6c4425": "add project base directory",
   "bb45f1f3e73b1a88": "Mixed",
@@ -19261,6 +19186,7 @@
   "d810ec7c6078968a": ["Delete ", ["name"]],
   "cb40a72a1fc14145": "e.g. Ada, Lin",
   "79bd76f73cb78738": ["Add a word or phrase to the ", ["label"]],
+  "a0a40e4f3b7652dd": [["label"], " entries"],
   "77c7740b0f77268b": ["Alias for ", ["term"]],
   "17cac761b50ad02a": "Misspelling",
   "3ea184a9c11fcf12": ["Add an alias for ", ["term"]],
@@ -19326,6 +19252,7 @@
   "668fb6a958fc31ba": "Remove filler words",
   "d1ea42d0cb13accf": "Dictionary",
   "855880dd1df18bb9": "Your dictionary",
+  "6bfbb7478e35f0f6": "dictionary",
   "745975a3581da25c": "Clean up transcripts",
   "0e41d5b23fff4d46": "Instructions",
   "4ce02140c8e4c830": "Cleanup instructions",
@@ -19355,6 +19282,25 @@
   "0b5ab0399461fdbd": "Use existing",
   "790951b4fc82052f": "Test model",
   "c613b9c5d54f3c91": "Refresh microphones",
+  "08af79b31299d04c": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    {
+      "t": "span",
+      "i": 2,
+      "c": [
+        " ",
+        "via",
+        " ",
+        {
+          "i": 3,
+          "v": "v"
+        }
+      ]
+    }
+  ],
   "1119a2b45988a069": "On this Mac",
   "23196cabaa71f1da": "On an environment",
   "0380a55af2abd035": [

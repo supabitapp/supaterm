@@ -3,6 +3,21 @@ import { collectComposerMentionTokens, FILE_LINK_TRAILING_CHARS } from "./compos
 import { SCRIPT_PUNCTUATION } from "./markdownLinks.ts";
 import { markdownMathRanges } from "./markdownMath.ts";
 
+// A transcript can shift an open chip. Only follow it if exactly one side still anchors it.
+export function resolveComposerChipRange(
+  original: string,
+  current: string,
+  { source, start, end }: { readonly source: string; readonly start: number; readonly end: number },
+) {
+  if (original.slice(start, end) !== source) return null;
+  if (current === original) return { current, start, end };
+  const before = current.startsWith(original.slice(0, end));
+  const after = current.endsWith(original.slice(start));
+  if (before === after) return null;
+  const offset = after ? current.length - original.length : 0;
+  return { current, start: start + offset, end: end + offset };
+}
+
 export type ComposerInlineToken =
   | {
       readonly type: "mention";
@@ -95,22 +110,24 @@ export function collectComposerInlineTokens(
 ): ReadonlyArray<ComposerInlineToken> {
   const matches = collectComposerMentionTokens(text);
 
-  for (const match of text.matchAll(SKILL_TOKEN_REGEX)) {
-    const fullMatch = match[0];
-    const prefix = match[1] ?? "";
-    const value = match[2] ?? "";
-    if (!value) {
-      continue;
+  if (/\p{Sc}/u.test(text)) {
+    for (const match of text.matchAll(SKILL_TOKEN_REGEX)) {
+      const fullMatch = match[0];
+      const prefix = match[1] ?? "";
+      const value = match[2] ?? "";
+      if (!value) {
+        continue;
+      }
+      const start = (match.index ?? 0) + prefix.length;
+      const end = start + fullMatch.length - prefix.length;
+      matches.push({
+        type: "skill",
+        value,
+        source: text.slice(start, end),
+        start,
+        end,
+      });
     }
-    const start = (match.index ?? 0) + prefix.length;
-    const end = start + fullMatch.length - prefix.length;
-    matches.push({
-      type: "skill",
-      value,
-      source: text.slice(start, end),
-      start,
-      end,
-    });
   }
 
   for (const token of options.preserveTrailingFrom ?? []) {

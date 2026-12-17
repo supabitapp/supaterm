@@ -3,7 +3,11 @@ import type { ScopedThreadRef } from "@supaterm/contracts";
 import { LegendList, type LegendListRef } from "@legendapp/list/react";
 import { useRef, type MouseEvent as ReactMouseEvent } from "react";
 
-import { normalizeMarkdownFragmentId } from "~/components/chat/markdownFragments";
+import {
+  decodeMarkdownFragmentId,
+  renderedMarkdownFragmentId,
+  legacyMarkdownFragmentId,
+} from "~/components/chat/markdownFragments";
 import { Spinner } from "~/components/ui/spinner";
 import { useClientSettings } from "~/hooks/useSettings";
 import { serverEnvironment } from "~/state/server";
@@ -82,7 +86,7 @@ function findScopedFragmentTarget(
   normalizedId: string,
 ): HTMLElement | null {
   for (const element of container.querySelectorAll<HTMLElement>("[id]")) {
-    if (normalizeMarkdownFragmentId(`#${element.id}`) === normalizedId) return element;
+    if (renderedMarkdownFragmentId(element.id) === normalizedId) return element;
   }
   return null;
 }
@@ -121,9 +125,8 @@ export function ChunkedMarkdown(props: {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const math = useClientSettings((settings) => settings.mathRenderingEnabled);
   const listRef = useRef<LegendListRef | null>(null);
-  const homeDirectory = useAtomValue(
-    serverEnvironment.configValueAtom(props.threadRef.environmentId),
-  )?.homeDirectory;
+  const config = useAtomValue(serverEnvironment.configValueAtom(props.threadRef.environmentId));
+  const homeDirectory = config?.homeDirectory;
   const positionKey = previewPositionKey(
     props.threadRef.environmentId,
     props.threadRef.threadId,
@@ -145,6 +148,7 @@ export function ChunkedMarkdown(props: {
     cwd: props.cwd,
     dir: fileMarkdownBaseDir(props.cwd, props.relativePath),
     homeDirectory,
+    windowsDrivePaths: config?.environment.capabilities.windowsDrivePaths,
   };
   const findText = (row: number) => {
     const item = items[row];
@@ -215,7 +219,7 @@ export function ChunkedMarkdown(props: {
     const container = containerRef.current;
     if (!container) return;
 
-    const normalizedId = normalizeMarkdownFragmentId(href);
+    const normalizedId = decodeMarkdownFragmentId(href);
     if (!normalizedId) return;
 
     // The clicked piece first: without shared footnotes each piece keeps its own section.
@@ -232,7 +236,11 @@ export function ChunkedMarkdown(props: {
     }
 
     const footnoteIndex = props.footnotes
-      ? footnoteTargetIndex(props.footnotes, footnotesItemIndex, normalizedId)
+      ? footnoteTargetIndex(
+          props.footnotes,
+          footnotesItemIndex,
+          legacyMarkdownFragmentId(normalizedId),
+        )
       : null;
     const destination =
       footnoteIndex !== null
@@ -275,9 +283,7 @@ export function ChunkedMarkdown(props: {
   const list = (
     <div
       ref={containerRef}
-      // Clicking the text focuses the preview, so Select All stays inside it.
-      tabIndex={-1}
-      className="flex min-h-0 flex-1 flex-col outline-none"
+      className="flex min-h-0 flex-1 flex-col"
       onClickCapture={handleFragmentClickCapture}
       onKeyDown={selectRenderedContentOnSelectAll}
       onCopy={(event) => {
@@ -326,7 +332,10 @@ export function ChunkedMarkdown(props: {
         estimatedItemSize={(lines / Math.max(items.length, 1)) * ESTIMATED_LINE_PX}
         drawDistance={800}
         recycleItems={false}
-        className="h-full scrollbar-gutter-both"
+        tabIndex={-1}
+        data-workspace-focus-default
+        data-file-content-focus
+        className="h-full scrollbar-gutter-both outline-none"
         contentContainerClassName="py-5"
         ListFooterComponent={props.loading ? spinner : null}
         renderItem={({ item }) => {

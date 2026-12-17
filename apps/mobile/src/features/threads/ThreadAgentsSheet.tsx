@@ -22,7 +22,7 @@ import { Atom } from "effect/reactivity";
 import * as Haptics from "expo-haptics";
 import { part, plural, T, useGT, useMessages, Var } from "gt-react-native";
 import { use } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppBar } from "../../components/ui/AppBar";
@@ -30,7 +30,7 @@ import { ListSection } from "../../components/ui/ListSection";
 import { SheetHeader } from "../../components/ui/SheetHeader";
 import { SheetPane } from "../../components/ui/SheetPane";
 import { AppText as Text } from "../../components/ui/AppText";
-import { TreeBranch, TreeRow } from "../../components/ui/TreeRow";
+import { TreeBranch, TreeRow, TreeRowSeparator } from "../../components/ui/TreeRow";
 import type { TreeRowProps } from "../../components/ui/TreeRow.types";
 import { cn } from "../../lib/cn";
 import {
@@ -281,11 +281,8 @@ export function ThreadAgentsSheet(props: ThreadAgentsSheetProps) {
           return (
             <ListSection key={section.nodes[0]!.row.key}>
               {section.nodes.map((node, index) => (
-                <View
-                  key={node.row.key}
-                  className="border-border"
-                  style={index === 0 ? undefined : { borderTopWidth: StyleSheet.hairlineWidth }}
-                >
+                <View key={node.row.key}>
+                  {index === 0 ? null : <TreeRowSeparator />}
                   <AgentSubtree node={node} level={0} branch={null} tree={tree} />
                 </View>
               ))}
@@ -436,10 +433,7 @@ function AgentRow(props: {
         <>
           <Text
             textRole="label"
-            className={cn(
-              "shrink-0 font-supaterm-medium",
-              SUBAGENT_TONE_TEXT_CLASS[presentation.tone],
-            )}
+            className={cn("shrink-0", SUBAGENT_TONE_TEXT_CLASS[presentation.tone])}
           >
             {presentation.statusLabel}
           </Text>
@@ -465,7 +459,7 @@ function AgentRow(props: {
         presentation.detail ? (
           <Text
             textRole="label"
-            numberOfLines={3}
+            numberOfLines={2}
             className={cn(
               "text-foreground-muted",
               presentation.tone === "failed" && SUBAGENT_TONE_TEXT_CLASS.failed,

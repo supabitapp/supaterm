@@ -148,6 +148,7 @@ const RELEASED_KEYBINDING_COMMANDS: ReadonlyArray<string> = [
   "thread.jump.7",
   "thread.jump.8",
   "thread.jump.9",
+  "thread.toggleRead",
   "thread.mark-done",
   "thread.next",
   "thread.pin",

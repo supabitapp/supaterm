@@ -150,8 +150,6 @@ import {
   isTimelineMinimapTurnVisible,
   resolveTimelineMinimapCurrentIndex,
   resolveTimelineTurnStep,
-  resolveTimelineMinimapHasPersistentGutter,
-  resolveTimelineMinimapHitStripWidth,
   TIMELINE_MINIMAP_TARGET_OFFSET,
   resolveWorktreeSetupLabel,
   timelineRowHistoryEndOrdinal,
@@ -1089,7 +1087,6 @@ const ConversationTimeline = memo(function ConversationTimeline({
     onCitationListLoad();
     setFindListReady(true);
   };
-  const [minimapHasPersistentGutter, setMinimapHasPersistentGutter] = useState(false);
   const onAppFullscreenChange = (rowId: string, fullscreen: boolean) => {
     setFullscreenAppRowId((current) => (fullscreen ? rowId : current === rowId ? null : current));
   };
@@ -1123,7 +1120,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
           ...(alwaysRenderIndices.length === 0 ? {} : { indices: alwaysRenderIndices }),
           ...(alwaysRenderKeys.length === 0 ? {} : { keys: alwaysRenderKeys }),
         };
-  const [minimapHitStripWidth, setMinimapHitStripWidth] = useState(0);
+  const [minimapGutter, setMinimapGutter] = useState(0);
   const handleAnchorReady = (info: { anchorIndex: number | undefined }) => {
     if (anchorMessageId !== null && info.anchorIndex !== undefined) {
       onAnchorReady(anchorMessageId, info.anchorIndex);
@@ -1273,11 +1270,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     const sideGutter = lane
       ? lane.getBoundingClientRect().left - viewportElement.getBoundingClientRect().left
       : 0;
-    const nextHasPersistentGutter = resolveTimelineMinimapHasPersistentGutter(sideGutter);
-    setMinimapHasPersistentGutter((current) =>
-      current === nextHasPersistentGutter ? current : nextHasPersistentGutter,
-    );
-    setMinimapHitStripWidth(resolveTimelineMinimapHitStripWidth(sideGutter));
+    setMinimapGutter(sideGutter);
   };
   // Rows added, removed or rewrapped change the content size, which moves the
   // scroll position and the overflow.
@@ -1863,8 +1856,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
               ) : null}
               <TimelineMinimap
                 items={minimapItems}
-                hasPersistentGutter={minimapHasPersistentGutter}
-                hitStripWidth={minimapHitStripWidth}
+                gutter={minimapGutter}
                 position={minimapPosition}
                 stripMap={minimapStripMap}
                 onWheel={forwardMinimapWheel}
@@ -2034,20 +2026,17 @@ function getItemType(item: MessagesTimelineRow) {
 }
 
 const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: TimelineRow }) {
-  const isWorkLogEvent =
-    row.kind === "event" &&
-    (row.projectedItem.item.type === "subagent" ||
-      row.projectedItem.item.type === "run_interrupt_result");
-  const isWorkLogRow =
+  const usesWorkLogBlock =
     row.kind === "work" ||
     row.kind === "work-live" ||
     row.kind === "work-toggle" ||
-    row.kind === "thinking";
+    row.kind === "thinking" ||
+    row.kind === "event";
 
   return (
     <div
       className={cn(
-        isWorkLogRow || isWorkLogEvent || row.kind === "working" || row.kind === "worktree-setup"
+        usesWorkLogBlock || row.kind === "working" || row.kind === "worktree-setup"
           ? undefined
           : row.kind === "turn-fold"
             ? "pb-1.5"
@@ -2057,7 +2046,6 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
                     row.message.role === "assistant" &&
                     !row.showAssistantMeta) ||
                   row.kind === "context-compaction" ||
-                  row.kind === "event" ||
                   row.kind === "attempt-fold" ||
                   row.kind === "html-render" ||
                   row.kind === "sent-message" ||
@@ -2085,7 +2073,7 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
             isExpandedToolGroup
           />
         </WorkLogGroupContent>
-      ) : isWorkLogRow ? (
+      ) : usesWorkLogBlock ? (
         <WorkLogBlock continues={row.continuesWorkLog}>
           {row.kind === "work" ? (
             <WorkGroupSection
@@ -2098,6 +2086,7 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
           {row.kind === "work-live" ? <LiveWorkEntryTimelineRow row={row} /> : null}
           {row.kind === "work-toggle" ? <WorkGroupToggleTimelineRow row={row} /> : null}
           {row.kind === "thinking" ? <ThinkingTimelineRow row={row} /> : null}
+          {row.kind === "event" ? <V2EventTimelineRow row={row} /> : null}
         </WorkLogBlock>
       ) : null}
       {row.kind === "turn-fold" ? <TurnFoldTimelineRow key={row.id} row={row} /> : null}
@@ -2115,7 +2104,6 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
       {row.kind === "mcp-app" ? <McpAppTimelineRow row={row} /> : null}
       {row.kind === "working" ? <WorkingTimelineRow row={row} /> : null}
       {row.kind === "worktree-setup" ? <WorktreeSetupTimelineRow row={row} /> : null}
-      {row.kind === "event" ? <V2EventTimelineRow row={row} /> : null}
     </div>
   );
 });

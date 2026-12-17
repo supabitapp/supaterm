@@ -5,6 +5,7 @@ import { CircleAlertIcon, MicIcon, SquareIcon, XIcon } from "@supaterm/icons";
 import { useNavigate } from "@tanstack/react-router";
 import {
   useEffect,
+  useEffectEvent,
   useRef,
   useState,
   type MouseEvent,
@@ -317,6 +318,18 @@ function VoicePill(props: {
   );
 }
 
+function useQuietNoSpeech(state: VoiceInputState, onDismiss: () => void): boolean {
+  const heardNothing = state.phase === "error" && state.errorCode === "no-speech";
+  const dismiss = useEffectEvent(onDismiss);
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- a timer clears the "no speech" note
+  useEffect(() => {
+    if (!heardNothing) return;
+    const timer = window.setTimeout(dismiss, 2_500);
+    return () => window.clearTimeout(timer);
+  }, [heardNothing]);
+  return heardNothing;
+}
+
 export function ComposerSpeechRecordingPill(props: {
   state: VoiceInputState;
   activity: SpeechActivity;
@@ -330,7 +343,15 @@ export function ComposerSpeechRecordingPill(props: {
 }) {
   const gt = useGT();
   const { phase } = props.state;
+  const heardNothing = useQuietNoSpeech(props.state, props.onCancel);
   if (phase === "idle") return null;
+  if (heardNothing)
+    return (
+      <span
+        role="status"
+        className="px-3 text-sm text-muted-foreground"
+      >{gt`No speech heard`}</span>
+    );
   if (phase === "error") {
     return (
       <VoiceInputErrorPill

@@ -72,21 +72,29 @@ export function parsePersistedState(parsed: PersistedUiState): UiState {
   };
 }
 
-function readPersistedState(): UiState {
-  if (typeof window === "undefined") {
-    return initialState;
-  }
+function decodePersistedState(raw: string): UiState {
   try {
-    const raw = window.localStorage.getItem(PERSISTED_STATE_KEY);
-    return raw ? parsePersistedState(JSON.parse(raw) as PersistedUiState) : initialState;
+    return parsePersistedState(JSON.parse(raw) as PersistedUiState);
   } catch {
     return initialState;
   }
 }
 
-export function persistState(state: UiState): void {
+function readPersistedState(): UiState | null {
   if (typeof window === "undefined") {
-    return;
+    return initialState;
+  }
+  try {
+    const raw = window.localStorage.getItem(PERSISTED_STATE_KEY);
+    return raw ? decodePersistedState(raw) : initialState;
+  } catch {
+    return null;
+  }
+}
+
+export function persistState(state: UiState): boolean {
+  if (typeof window === "undefined") {
+    return false;
   }
   try {
     window.localStorage.setItem(
@@ -104,10 +112,11 @@ export function persistState(state: UiState): void {
         pullRequestMergeMethod: state.pullRequestMergeMethod,
       } satisfies PersistedUiState),
     );
-  } catch {}
+  } catch {
+    return false;
+  }
+  return true;
 }
-
-const debouncedPersistState = new Debouncer(persistState, { wait: 500 });
 
 function setDefaultAdvertisedEndpointKey(state: UiState, key: string | null): UiState {
   const nextKey = key && key.length > 0 ? key : null;
@@ -205,8 +214,24 @@ interface UiStateStore extends UiState {
   ) => void;
 }
 
+// Keep only the latest local edit per key until a successful write. Other tabs
+// can change the stored snapshot at any point during the debounce.
+let pendingPreferences: Partial<UiState> = {};
+
+const debouncedPersistState = new Debouncer(
+  (_state: UiState) => {
+    const latest = readPersistedState();
+    if (!latest) return;
+    const merged = { ...latest, ...pendingPreferences };
+    if (persistState(merged)) {
+      pendingPreferences = {};
+    }
+  },
+  { wait: 500 },
+);
+
 export const useUiStateStore = create<UiStateStore>((set) => ({
-  ...readPersistedState(),
+  ...(readPersistedState() ?? initialState),
   setDefaultAdvertisedEndpointKey: (key) =>
     set((state) => setDefaultAdvertisedEndpointKey(state, key)),
   setSidebarProjectScopeKeys: (projectKeys) =>
@@ -220,7 +245,24 @@ export const useUiStateStore = create<UiStateStore>((set) => ({
     ),
 }));
 
-useUiStateStore.subscribe((state) => debouncedPersistState.maybeExecute(state));
+useUiStateStore.subscribe((state, previous) => {
+  if (state.sidebarEnvironmentScopeId !== previous.sidebarEnvironmentScopeId) {
+    pendingPreferences.sidebarEnvironmentScopeId = state.sidebarEnvironmentScopeId;
+  }
+  if (state.projectOrder !== previous.projectOrder) {
+    pendingPreferences.projectOrder = state.projectOrder;
+  }
+  if (state.sidebarProjectScopeKeys !== previous.sidebarProjectScopeKeys) {
+    pendingPreferences.sidebarProjectScopeKeys = state.sidebarProjectScopeKeys;
+  }
+  if (state.defaultAdvertisedEndpointKey !== previous.defaultAdvertisedEndpointKey) {
+    pendingPreferences.defaultAdvertisedEndpointKey = state.defaultAdvertisedEndpointKey;
+  }
+  if (state.pullRequestMergeMethod !== previous.pullRequestMergeMethod) {
+    pendingPreferences.pullRequestMergeMethod = state.pullRequestMergeMethod;
+  }
+  debouncedPersistState.maybeExecute(state);
+});
 
 if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
   window.addEventListener("beforeunload", () => {

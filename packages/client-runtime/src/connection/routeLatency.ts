@@ -15,6 +15,30 @@ export type ConnectionRouteLatency =
   | { readonly status: "unreachable" }
   | { readonly status: "unmeasured" };
 
+const LATENCY_SAMPLES = 3;
+
+/** Reports the fastest of a few samples so one cold socket or tunnel does not set the reading. */
+const sampleRouteLatency = Effect.fn("connection.sampleRouteLatency")(function* <E, R>(
+  probe: Effect.Effect<boolean, E, R>,
+) {
+  let fastestMs = Number.POSITIVE_INFINITY;
+  for (let sample = 0; sample < LATENCY_SAMPLES; sample++) {
+    const [duration, answered] = yield* probe.pipe(
+      Effect.orElseSucceed(() => false),
+      Effect.timeoutOrElse({
+        duration: ROUTE_CHECK_TIMEOUT_MS,
+        orElse: () => Effect.succeed(false),
+      }),
+      Effect.timed,
+    );
+    if (!answered) break;
+    fastestMs = Math.min(fastestMs, Duration.toMillis(duration));
+  }
+  return fastestMs === Number.POSITIVE_INFINITY
+    ? ({ status: "unreachable" } as const)
+    : ({ status: "reachable", latencyMs: Math.round(fastestMs) } as const);
+});
+
 /** Checks direct addresses without credentials; SSH uses only an already active session. */
 export const measureConnectionRouteLatency = Effect.fn("connection.measureRouteLatency")(
   function* (input: {
@@ -23,46 +47,32 @@ export const measureConnectionRouteLatency = Effect.fn("connection.measureRouteL
     readonly sshProbe?: Effect.Effect<void, ConnectionAttemptError>;
   }) {
     const httpBaseUrl = routeHttpBaseUrl(input.route);
-    if (httpBaseUrl === null && input.sshProbe === undefined) {
-      return { status: "unmeasured" } as const;
+    if (httpBaseUrl === null) {
+      return input.sshProbe === undefined
+        ? ({ status: "unmeasured" } as const)
+        : yield* sampleRouteLatency(input.sshProbe.pipe(Effect.as(true)));
     }
-    const probe =
-      httpBaseUrl === null
-        ? input.sshProbe!.pipe(
-            Effect.as(true),
-            Effect.orElseSucceed(() => false),
-          )
-        : (input.preparedOrigin === undefined
-            ? leaseRouteOrigin(input.route, httpBaseUrl)
-            : Effect.succeed(input.preparedOrigin)
-          ).pipe(
-            Effect.flatMap((origin) =>
-              fetchRemoteEnvironmentDescriptor({
-                httpBaseUrl: origin,
-                timeoutMs: ROUTE_CHECK_TIMEOUT_MS,
-              }),
-            ),
-            Effect.map(
-              (descriptor) => descriptor.environmentId === input.route.target.environmentId,
-            ),
-            Effect.provideService(FetchHttpClient.RequestInit, {
-              cache: "no-store",
-              credentials: "omit",
-            }),
-            Effect.orElseSucceed(() => false),
-            Effect.scoped,
-          );
-    const [duration, answered] = yield* probe.pipe(
-      Effect.timeoutOrElse({
-        duration: ROUTE_CHECK_TIMEOUT_MS,
-        orElse: () => Effect.succeed(false),
-      }),
-      Effect.timed,
+    const origin =
+      input.preparedOrigin ??
+      (yield* leaseRouteOrigin(input.route, httpBaseUrl).pipe(
+        Effect.timeout(ROUTE_CHECK_TIMEOUT_MS),
+      ));
+    const environmentId = input.route.target.environmentId;
+    return yield* sampleRouteLatency(
+      fetchRemoteEnvironmentDescriptor({
+        httpBaseUrl: origin,
+        timeoutMs: ROUTE_CHECK_TIMEOUT_MS,
+      }).pipe(
+        Effect.map((descriptor) => descriptor.environmentId === environmentId),
+        Effect.provideService(FetchHttpClient.RequestInit, {
+          cache: "no-store",
+          credentials: "omit",
+        }),
+      ),
     );
-    return answered
-      ? ({ status: "reachable", latencyMs: Math.round(Duration.toMillis(duration)) } as const)
-      : ({ status: "unreachable" } as const);
   },
+  Effect.scoped,
+  Effect.orElseSucceed((): ConnectionRouteLatency => ({ status: "unreachable" })),
 );
 
 export function connectionRouteLatencyLabel(

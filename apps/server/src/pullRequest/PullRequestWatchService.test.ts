@@ -223,9 +223,15 @@ describe("PullRequestWatchService", () => {
   it.effect("starts and stops a watch by number in the thread's repository", () =>
     Effect.gen(function* () {
       const harness = yield* makeHarness();
-      yield* harness.setWatching(true, { number: 9 });
-      yield* harness.setWatching(false, { number: 9 });
       const target = { host: "github.com", repository: "supatermtools/supaterm", number: 9 };
+      expect(yield* harness.setWatching(true, { number: 9 })).toMatchObject({
+        ...target,
+        watching: true,
+      });
+      expect(yield* harness.setWatching(false, { number: 9 })).toMatchObject({
+        ...target,
+        wasWatching: true,
+      });
       expect(yield* Ref.get(harness.commands)).toMatchObject([
         {
           ...target,

@@ -546,6 +546,9 @@ export function filterPullRequestList<
   const parsed = parsePullRequestQuery(query);
   const words = foldPullRequestCompletionSearch(parsed.text).split(/\s+/).filter(Boolean);
   const filters = combinePullRequestFilters(controls.filters, parsed.filters);
+  const hasLabelFilter =
+    (filters.labels !== undefined && filters.labels.length > 0) ||
+    (filters.excludedLabels !== undefined && filters.excludedLabels.length > 0);
   const filtered = entries.filter((entry) => {
     if (controls.state !== "all" && entry.state !== controls.state) return false;
     if (controls.projectId && entry.projectId !== controls.projectId) return false;
@@ -569,10 +572,12 @@ export function filterPullRequestList<
       return false;
     if (filters.review === "none" && entry.reviewDecision) return false;
     if (filters.checks && entry.checksState && entry.checksState !== filters.checks) return false;
-    const labels = new Set(entry.labels.map((label) => normalize(label.name)));
-    if (filters.labels?.some((group) => !group.some((label) => labels.has(normalize(label)))))
-      return false;
-    if (filters.excludedLabels?.some((label) => labels.has(normalize(label)))) return false;
+    if (hasLabelFilter) {
+      const labels = new Set(entry.labels.map((label) => normalize(label.name)));
+      if (filters.labels?.some((group) => !group.some((label) => labels.has(normalize(label)))))
+        return false;
+      if (filters.excludedLabels?.some((label) => labels.has(normalize(label)))) return false;
+    }
     if (words.length && localSearchHosts.has(viewerKey)) {
       const text = foldPullRequestCompletionSearch(
         `${entry.repository} #${entry.number} ${entry.title} ${entry.author?.login ?? ""} ${entry.headBranch} ${entry.baseBranch} ${entry.labels.map((label) => label.name).join(" ")}`,
@@ -588,28 +593,46 @@ export function filterPullRequestList<
   const reachable = (entry: Entry) =>
     !connectedEnvironmentIds ||
     (entry.environmentId !== undefined && connectedEnvironmentIds.has(entry.environmentId));
+  const covered = (entry: Entry) => {
+    if (!coveredRepositories || reachable(entry)) return false;
+    const coveredViewers = coveredRepositories.get(pullRequestListEntryRepositoryKey(entry));
+    if (coveredViewers === undefined) return false;
+    if (!viewerScoped) return true;
+    const viewerKey = entry.environmentId ? `${entry.environmentId} ${entry.host}` : entry.host;
+    const entryViewer = viewers[viewerKey]?.trim().toLowerCase();
+    return Boolean(entryViewer && coveredViewers.has(entryViewer));
+  };
+  const shown = filtered.filter((entry) => !covered(entry));
+  const urlKey = (entry: Entry) => {
+    const named = sourceControlClients.parseChangeRequestUrl(entry.url)?.link.repository;
+    return named === undefined ? undefined : pullRequestListKey({ ...entry, repository: named });
+  };
+  // A renamed repository lists under its old name on checkouts that kept it; its URL names the new one.
+  const listedUnderUrlName = new Set(
+    shown.flatMap((entry) => {
+      const key = pullRequestListKey(entry);
+      return urlKey(entry) === key ? [key] : [];
+    }),
+  );
   const unique = new Map<string, Entry>();
-  for (const entry of filtered) {
-    if (coveredRepositories && !reachable(entry)) {
-      const coveredViewers = coveredRepositories.get(pullRequestListEntryRepositoryKey(entry));
-      if (coveredViewers !== undefined) {
-        if (!viewerScoped) continue;
-        const viewerKey = entry.environmentId ? `${entry.environmentId} ${entry.host}` : entry.host;
-        const entryViewer = viewers[viewerKey]?.trim().toLowerCase();
-        if (entryViewer && coveredViewers.has(entryViewer)) continue;
-      }
-    }
-    const key = pullRequestListKey(entry);
+  for (const entry of shown) {
+    const renamed = urlKey(entry);
+    const key =
+      renamed !== undefined && listedUnderUrlName.has(renamed)
+        ? renamed
+        : pullRequestListKey(entry);
     const held = unique.get(key);
     if (!held || (!reachable(held) && reachable(entry))) unique.set(key, entry);
   }
-  return [...unique.values()].sort((a, b) =>
-    controls.sort === "created"
-      ? compareTimestamps(b.createdAt, a.createdAt)
-      : controls.sort === "oldest"
-        ? compareTimestamps(a.updatedAt, b.updatedAt)
-        : compareTimestamps(b.updatedAt, a.updatedAt),
-  );
+  if (unique.size < 2) return [...unique.values()];
+  const sortByCreated = controls.sort === "created";
+  const direction = controls.sort === "oldest" ? 1 : -1;
+  return Array.from(unique.values(), (entry) => ({
+    entry,
+    timestamp: Date.parse(sortByCreated ? entry.createdAt : entry.updatedAt) || 0,
+  }))
+    .sort((a, b) => direction * (a.timestamp - b.timestamp))
+    .map(({ entry }) => entry);
 }
 
 export function pullRequestListReviewStatus(

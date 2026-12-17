@@ -18,29 +18,54 @@ export type HandoffRequestDisplay =
   | { readonly kind: "pending-elsewhere"; readonly label: string }
   | { readonly kind: "answered"; readonly accepted: boolean; readonly label: string };
 
+export type HandoffRequestState =
+  | { readonly kind: "pending" }
+  | { readonly kind: "pending-elsewhere" }
+  | { readonly kind: "answered"; readonly outcome: "accepted" | "declined" | "closed" };
+
+export function handoffRequestState(
+  item: Pick<HandoffRequestItem, "handoffStatus">,
+  visibility: "local" | "inherited" | "synthetic",
+): HandoffRequestState {
+  switch (item.handoffStatus) {
+    case "pending":
+      return visibility === "local" ? { kind: "pending" } : { kind: "pending-elsewhere" };
+    case "accepted":
+      return { kind: "answered", outcome: "accepted" };
+    case "declined":
+      return { kind: "answered", outcome: "declined" };
+    case "cancelled":
+      return { kind: "answered", outcome: "closed" };
+  }
+}
+
 export function handoffRequestDisplay(
   item: Pick<HandoffRequestItem, "handoffStatus" | "acceptedLabel">,
   visibility: "local" | "inherited" | "synthetic",
   resolve: M = mSource,
 ): HandoffRequestDisplay {
-  switch (item.handoffStatus) {
+  const state = handoffRequestState(item, visibility);
+  switch (state.kind) {
     case "pending":
-      return visibility === "local"
-        ? { kind: "pending" }
-        : { kind: "pending-elsewhere", label: resolve(msg("Waiting in the original thread")) };
-    case "accepted":
-      return {
-        kind: "answered",
-        accepted: true,
-        label:
-          item.acceptedLabel === undefined
-            ? resolve(msg("Accepted"))
-            : resolve(msg`Accepted for ${{ machine: item.acceptedLabel }}`),
-      };
-    case "declined":
-      return { kind: "answered", accepted: false, label: resolve(msg("Declined")) };
-    case "cancelled":
-      return { kind: "answered", accepted: false, label: resolve(msg("Closed")) };
+      return state;
+    case "pending-elsewhere":
+      return { kind: "pending-elsewhere", label: resolve(msg("Waiting in the original thread")) };
+    case "answered":
+      switch (state.outcome) {
+        case "accepted":
+          return {
+            kind: "answered",
+            accepted: true,
+            label:
+              item.acceptedLabel === undefined
+                ? resolve(msg("Accepted"))
+                : resolve(msg`Accepted for ${{ machine: item.acceptedLabel }}`),
+          };
+        case "declined":
+          return { kind: "answered", accepted: false, label: resolve(msg("Declined")) };
+        case "closed":
+          return { kind: "answered", accepted: false, label: resolve(msg("Closed")) };
+      }
   }
 }
 

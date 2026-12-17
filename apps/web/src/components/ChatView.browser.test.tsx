@@ -1,8 +1,11 @@
+import { browserThreadOutboxStorage } from "~/state/threadOutboxStorage";
+import * as Effect from "effect/Effect";
 import { createMemoryHistory } from "@tanstack/react-router";
 import { scopeProjectRef, scopeThreadRef } from "@supaterm/client-runtime/environment";
 import {
   NodeId,
   ORCHESTRATION_V2_WS_METHODS,
+  WS_METHODS,
   ProviderInstanceId,
   ProviderSessionId,
   RuntimeRequestId,
@@ -769,4 +772,51 @@ it("a delegated thread names its source by the environment's current name in bot
   await expect
     .element(page.getByText(/^From /), { timeout: 5_000 })
     .toHaveTextContent("From Render scenarios");
+});
+
+it("a send saves the prompt and file in the outbox before clearing the draft", async () => {
+  const thread = threadWithHistory("thread-56383", 1);
+  const threadRef = scopeThreadRef(ENVIRONMENT_ID, thread.id);
+  using _environment = installFakeEnvironment([thread], { acceptCommands: true });
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  const router = getRouter(
+    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
+  );
+  await router.load();
+  await using _app = await render(<AppRoot router={router} />, {
+    // AppRoot brings its own router.
+    router: false,
+  });
+  using _mint = answerRpc(WS_METHODS.attachmentsCreateUploadUrl, () =>
+    Effect.succeed({ attachmentId: "upload-1", relativeUrl: "/upload", expiresAt: 0 }),
+  );
+  // The upload never finishes, as on a slow link when the page reloads.
+  using _send = vi.spyOn(XMLHttpRequest.prototype, "send").mockImplementation(() => {});
+  const editor = page.getByTestId("composer-editor");
+  await expect.element(page.getByText(`Answer 0 for ${thread.id}.`)).toBeVisible();
+  await userEvent.click(editor);
+  const input = document.querySelector<HTMLInputElement>(
+    'form[data-chat-composer-form] input[type="file"]',
+  );
+  const files = new DataTransfer();
+  files.items.add(new File(["step 1 took 9s\n"], "build.log", { type: "text/plain" }));
+  input!.files = files.files;
+  input!.dispatchEvent(new Event("change", { bubbles: true }));
+  await expect.element(page.getByText("build.log").first()).toBeVisible();
+
+  await userEvent.click(editor);
+  await insertText("Summarise the slowest steps");
+  await userEvent.keyboard("{Enter}");
+  await expect.element(editor).not.toHaveTextContent("Summarise the slowest steps");
+  const queued = (await browserThreadOutboxStorage.load()).find(
+    (entry) => entry.payload.input.threadId === thread.id,
+  );
+  expect(queued?.payload.input.message.text).toContain("Summarise the slowest steps");
+  expect(await queued?.payload.localAttachments[0]?.bytes?.text()).toBe("step 1 took 9s\n");
+  expect(dispatchedCommands().map((sent) => sent.type)).not.toContain("message.dispatch");
+  expect(useComposerDraftStore.getState().getComposerDraft(threadRef)?.prompt ?? "").toBe("");
+  if (queued) await browserThreadOutboxStorage.remove(queued.id);
 });

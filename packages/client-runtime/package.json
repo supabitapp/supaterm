@@ -87,6 +87,10 @@
       "types": "./src/savedViews.ts",
       "default": "./src/savedViews.ts"
     },
+    "./agent-request": {
+      "types": "./src/agentRequest.ts",
+      "default": "./src/agentRequest.ts"
+    },
     "./handoff-request": {
       "types": "./src/handoffRequest.ts",
       "default": "./src/handoffRequest.ts"
@@ -510,6 +514,10 @@
     "./state/pending-user-input": {
       "types": "./src/state/pendingUserInput.ts",
       "default": "./src/state/pendingUserInput.ts"
+    },
+    "./state/shared-settings": {
+      "types": "./src/state/sharedSettings.ts",
+      "default": "./src/state/sharedSettings.ts"
     },
     "./state/thread-requests": {
       "types": "./src/state/threadRequests.ts",

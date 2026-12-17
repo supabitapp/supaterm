@@ -3149,6 +3149,8 @@
     " igen."
   ],
   "bea831d808c58a30": "Serveruppdateringen misslyckades:",
+  "9b790ce8dd1d7938": "Supaterm-verktyg",
+  "4794fd5ae2302a97": ["Alltid tillåtna: ", ["count"]],
   "7d58eea9b7b3617b": "Kunde inte synkronisera miljöns data.",
   "a3bf0c85c10be78d": "Sidochattar kan inte starta sidochattar.",
   "809d0e3585ae77f9": "Subagenttrådar kan inte starta sidochattar.",
@@ -3341,6 +3343,7 @@
     ]
   ],
   "a413c99814db28ad": "Godkännande av push-hooks",
+  "c28f422543af48ca": "Tillåt alltid i det här projektet",
   "a27e1df3756e7612": "Köra det här repositoryts push-hooks?",
   "cd0fd292769f4198": "Hook-fil",
   "86fd5e56fce46f08": "Konfigurerad hook",
@@ -7087,93 +7090,6 @@
   "7785c646ab28ec28": "Kunde inte söka efter leverantörsuppdateringar",
   "764dfb165791b02e": "Uppdaterar…",
   "d3ce1a00115898a6": "Uppdatera alla",
-  "57615e0335936983": [
-    "Kunde inte förbereda tråd för ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "ändringsbegäran",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    "."
-  ],
-  "f0402872f0348cc9": [
-    "Klistra in en ",
-    ["singular"],
-    "-URL eller ett checkout-kommando, eller ange 123 / #123."
-  ],
-  "10529aee34e7efa0": ["Använd en ", ["singular"], "-URL, ett checkout-kommando, 123 eller #123."],
-  "22ab13452c9af08b": [
-    "Hämta en ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "ändringsbegäran",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    " från ",
-    ["provider"],
-    " och skapa sedan utkasttråden i huvudrepot eller i en egen worktree."
-  ],
-  "ecbacbb523d589e4": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "ändringsbegäran",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ]
-  ],
-  "287e7058664a2a5b": [
-    "URL för ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "ändringsbegäran",
-        "mr": "MR",
-        "other": "PR"
-      }
-    ],
-    ", checkout-kommando eller #42"
-  ],
-  "67bc582c6ade2a55": [
-    [
-      "state",
-      "select",
-      {
-        "closed": "stängd",
-        "merged": "mergad",
-        "open": "öppen",
-        "other": [["state"]]
-      }
-    ]
-  ],
-  "bc305367f8565619": [
-    "Hämtar ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "ändringsbegäran",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    "..."
-  ],
-  "599453e38fabc528": "Förbereder lokalt...",
-  "409d4e3b30b7277b": "Lokalt",
-  "114edde9e2c5b90c": "Förbereder worktree...",
-  "c9f1f42e42062d68": "Worktree",
   "95edd468c7119d8f": "Kunde inte öppna vyn igen",
   "158a785cabe10dda": "Arbetsytepanel",
   "016bdd6350dcce3e": "Webbläsarförhandsvisningar finns bara i skrivbordsappen Supaterm.",
@@ -11443,7 +11359,6 @@
   "ba23dd67ab86b83e": ["Tog bort åtgärden ”", ["name"], "”"],
   "a2a2f8a1295648e2": "Okänd",
   "5fb57d41f6b19fc6": "Kunde inte ta bort åtgärden",
-  "05b14f6bb2f60a86": "Inget aktivt projekt är tillgängligt för den här pull requesten.",
   "cdb30c93e57d9abc": "Utkastet ändrades medan meddelandet förbereddes. Granska det och spara igen.",
   "dd96264098d16c6e": "Kunde inte spara det redigerade köade meddelandet.",
   "f26f56b87cc55f5d": "Meddelandet ligger inte längre i kön",
@@ -12454,6 +12369,8 @@
   "5e187b57c02408b8": "Ärenden tilldelade till mig",
   "2f522304f16766f8": ["Kunde inte hämta en kod från ", ["environment"], ". Försök igen."],
   "75a10ea9750b850c": "Använd Supaterm i en annan app (MCP)",
+  "b33170f529f000d0": "Den här datorn",
+  "cc457355cf6b28e8": "Andra enheter",
   "3086b6040d9dca6a": "Vad får appen göra?",
   "f4cc620c74b7b47e": "Hämtar kod…",
   "376ea36e2bc8b32e": "Ny kod",
@@ -12471,6 +12388,7 @@
   "a25aa3b0fd78e5ae": ["Kopiera ", ["label"]],
   "ee9249732796c1e0": "Använd i en annan app (MCP)",
   "79f852299a146c40": "Lägg till URL:en i appen och ange sedan koden på inloggningssidan som öppnas. Koden godkänner en inloggning på den nivå du väljer.",
+  "7f74ea016f154140": "Appar kan bara logga in via HTTPS eller på datorn som kör Supaterm. Aktivera Tailscale HTTPS för att logga in från en annan enhet.",
   "fb4516dffeebe159": "Klar",
   "bf753d700be48474": "Koden har gått ut.",
   "8d312dd412580772": "Återanslut till den här miljön och försök igen.",
@@ -14772,6 +14690,7 @@
   "8f6d43742110dd63": "Länkad av agenten",
   "3b86a20ad2f01d95": "Hittad i stacken",
   "edd5611a96a67013": "Avfärdad",
+  "414c9ade40857df8": "Nummer",
   "3d6039f3e56f6448": "Väntar på värdens status",
   "ec8cd2e1f02440f1": [
     ["host"],
@@ -16918,6 +16837,7 @@
   "b5f4d375b3069e2e": "Tråd: forka",
   "9f03dc19434de293": "Tråd: sidochatt",
   "e00cbf1841f27ac5": "Tråd: markera som klar",
+  "30d79ff11cedf981": "Tråd: Växla mellan läst och oläst",
   "81af34b9e2bb4ed7": "Tråd: fäst",
   "33f48a29f21532b7": "Tråd: öppna i eget fönster",
   "8298dd9ebe225f36": "Tråd: generera om titel",
@@ -18190,7 +18110,6 @@
   "2fcaef7c15ea7ab2": "Kunde inte bekräfta uppdateringen",
   "a03f1edc7c67a30c": "Bekräftelsen av uppdateringen misslyckades.",
   "d37284be709c98cf": "Kunde inte installera uppdateringen",
-  "922783a6b2755f58": "Installationen misslyckades.",
   "3ef224a6d1edb064": "Kunde inte söka efter uppdateringar",
   "3bd99f4244a51051": "Sökningen efter uppdateringar misslyckades.",
   "a2574f8f3909bcee": "Ladda ned",
@@ -18330,6 +18249,7 @@
   "91a1e640b9760cde": "fäll ihop diff-filer",
   "5343a6d5a58c9fee": "Öppna aktiva subagenter och länkade pull requests först. Annars öppnas Ändringar för redigeringar av minst 3 filer eller 50 rader.",
   "5d5e445250f72be9": "proaktiva paneler",
+  "87fb3f6be3f8e816": ["Återkalla godkännandet för ", ["tool"]],
   "e4ca6af30278cfd4": "Nya projekt",
   "53f0e24b4a6c4425": "basmapp för att lägga till projekt",
   "bb45f1f3e73b1a88": "Blandat",
@@ -19383,6 +19303,7 @@
   "d810ec7c6078968a": ["Ta bort ", ["name"]],
   "cb40a72a1fc14145": "t.ex. Ada, Lin",
   "79bd76f73cb78738": ["Lägg till ett ord eller en fras i ", ["label"]],
+  "a0a40e4f3b7652dd": ["Poster i ", ["label"]],
   "77c7740b0f77268b": ["Alias för ", ["term"]],
   "17cac761b50ad02a": "Felstavning",
   "3ea184a9c11fcf12": ["Lägg till ett alias för ", ["term"]],
@@ -19448,6 +19369,7 @@
   "668fb6a958fc31ba": "Ta bort utfyllnadsord",
   "d1ea42d0cb13accf": "Ordlista",
   "855880dd1df18bb9": "Din ordlista",
+  "6bfbb7478e35f0f6": "ordlistan",
   "745975a3581da25c": "Rensa transkriptioner",
   "0e41d5b23fff4d46": "Instruktioner",
   "4ce02140c8e4c830": "Instruktioner för rensning",
@@ -19477,6 +19399,23 @@
   "0b5ab0399461fdbd": "Använd befintlig",
   "790951b4fc82052f": "Testa modell",
   "c613b9c5d54f3c91": "Uppdatera mikrofoner",
+  "08af79b31299d04c": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    {
+      "t": "span",
+      "i": 2,
+      "c": [
+        " via ",
+        {
+          "i": 3,
+          "v": "v"
+        }
+      ]
+    }
+  ],
   "1119a2b45988a069": "På den här Macen",
   "23196cabaa71f1da": "I en miljö",
   "0380a55af2abd035": [

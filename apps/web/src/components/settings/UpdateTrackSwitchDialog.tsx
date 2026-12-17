@@ -158,8 +158,8 @@ function SwitchPlan({
                       downloadLocalUpdate(bridge, { notifyDownloaded: false, reportError }),
                   }
                 : {}),
-              // Install only a build the database check covers, pinned so nothing replaces it.
-              installLocal: async (reportError) => {
+              // A newer build can finish downloading while the other machines switch tracks.
+              resolveInstallVersion: async (reportError) => {
                 const { downloadedVersion } = await bridge.getUpdateState();
                 if (
                   downloadedVersion === null ||
@@ -169,10 +169,12 @@ function SwitchPlan({
                     gt`Could not install update`,
                     gt`This app downloaded ${{ downloaded: downloadedVersion ?? "nothing" }}, not ${{ version: release.version }} or newer.`,
                   );
-                  return false;
+                  return null;
                 }
-                return installLocalUpdate(bridge, reportError, downloadedVersion);
+                return downloadedVersion;
               },
+              installLocal: (reportError, version) =>
+                installLocalUpdate(bridge, version, reportError),
             },
       ),
     );

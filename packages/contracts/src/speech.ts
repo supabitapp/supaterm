@@ -1,3 +1,4 @@
+import * as Option from "effect/Option";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as SchemaTransformation from "effect/SchemaTransformation";
@@ -40,10 +41,21 @@ export type CloudSpeechModel = typeof CloudSpeechModel.Type;
 export const CloudSpeechModels = Schema.Struct({ models: Schema.Array(CloudSpeechModel) });
 export type CloudSpeechModels = typeof CloudSpeechModels.Type;
 
+const SpeechErrorCause = Schema.optionalKey(Schema.Never).pipe(
+  Schema.decodeTo(
+    Schema.optionalKey(Schema.Unknown),
+    SchemaTransformation.transformOptional<unknown, never>({
+      decode: Option.none,
+      encode: Option.none,
+    }),
+  ),
+);
+
 export class CloudSpeechError extends Schema.TaggedError<CloudSpeechError>()(
   "CloudSpeechError",
   {
     provider: CloudSpeechProvider,
+    cause: SpeechErrorCause,
     reason: Schema.Literals([
       "missing-key",
       "key-changed",

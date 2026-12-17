@@ -240,6 +240,66 @@ describe("ChatComposer handle", () => {
     await act(async () => store.setReferenceContexts(THREAD_REF, [renamed]));
     expect(composerRef.current!.getSendContext().referenceContexts).toEqual([renamed]);
   });
+
+  it("sends the shown provider's settings to its selected models and no other provider's", async () => {
+    const composerRef = createRef<ChatComposerHandle | null>();
+    const threadRef = scopeThreadRef(ENVIRONMENT_ID, ThreadId.make("multiple-models-thread"));
+    const claude = ProviderInstanceId.make("claudeAgent");
+    const codex = ProviderInstanceId.make("codex");
+    const capabilities = {
+      optionDescriptors: [
+        {
+          id: "effort",
+          label: "Effort",
+          type: "select" as const,
+          options: [
+            { id: "medium", label: "Medium", isDefault: true },
+            { id: "high", label: "High" },
+          ],
+        },
+      ],
+    };
+    const opus = {
+      slug: "claude-opus-5-5",
+      name: "Claude Opus 5.5",
+      isCustom: false,
+      capabilities,
+    };
+    const fable = { ...opus, slug: "claude-fable-5-2", name: "Claude Fable 5.2" };
+    const high = [{ id: "effort", value: "high" }];
+    const store = useComposerDraftStore.getState();
+    store.setModelSelection(threadRef, {
+      instanceId: codex,
+      model: "gpt-6.3-astra",
+      options: [{ id: "reasoningEffort", value: "xhigh" }],
+    });
+    store.setModelSelection(threadRef, { instanceId: claude, model: opus.slug, options: high });
+    await using _screen = await render(
+      <ChatComposer
+        {...composerProps(composerRef)}
+        composerDraftTarget={threadRef}
+        routeThreadRef={threadRef}
+        activeThreadId={threadRef.threadId}
+        routeKind="draft"
+        supportsMultipleModels
+        providerStatuses={[
+          readyProvider("claudeAgent", "claudeAgent", opus, { models: [opus, fable] }),
+          readyProvider("codex", "codex", { slug: "gpt-6.3-astra", name: "GPT-6.3-Astra" }),
+        ]}
+        multipleModelSelections={[
+          { instanceId: claude, model: opus.slug },
+          { instanceId: claude, model: fable.slug },
+          { instanceId: codex, model: "gpt-6.3-astra" },
+        ]}
+      />,
+    );
+
+    expect(composerRef.current!.getSendContext().multipleModelSelections).toEqual([
+      { instanceId: claude, model: opus.slug, options: high },
+      { instanceId: claude, model: fable.slug, options: high },
+      { instanceId: codex, model: "gpt-6.3-astra" },
+    ]);
+  });
 });
 
 describe("ChatComposer prompt history", () => {

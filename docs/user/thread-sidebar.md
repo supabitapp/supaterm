@@ -20,7 +20,7 @@ Threads don't require a project. Pick **No project** (or press `mod+alt+n` on we
 
 - **Background start** (web/desktop): Press `Cmd+Enter` (macOS) or `Ctrl+Enter` (Windows/Linux) in a new thread to submit it and immediately open another draft with the same workspace mode and base branch.
 - **Send and go to next** (web/desktop): Press the same shortcut in an existing idle thread to send and open the next thread in the list that is not Done. After the last thread, it opens a new thread. If your send shortcut already requires `Cmd/Ctrl+Enter`, add `Shift`.
-- **Same prompt, multiple models** (web/desktop, Git projects): `Shift`-click models in a new thread's model picker to select several. Sending starts a separate thread and worktree for each model.
+- **Same prompt, multiple models** (web/desktop, Git projects): `Shift`-click models in a new thread's model picker to select several. Sending starts a separate thread and worktree for each model. With [thread groups](#thread-groups-beta) on, those threads join one new group named after the prompt, or the draft's group when you started it from one.
 
 ### Send feedback
 
@@ -60,7 +60,7 @@ Thread groups are off by default. Turn on **Settings → Labs → Thread groups*
 - **Add threads** (web/desktop): Choose **Add to group…** in the thread menu or its **Organize** submenu. Pick a group or enter a name to create one. Select several threads first to add them together. **Move to group** and **Remove from group** change a grouped thread.
 - **Add threads on mobile** by long pressing a thread and opening **More** on iOS or **More → Organize** on Android. Pick a group or create one. Use the same menu to move the thread or remove it from the group.
 - **Add to group** and **Move to group** hide groups whose threads are all Done. Reopen a thread to list its group again. Typing a hidden group's name creates a separate group.
-- **Collapse a group** by tapping or clicking its heading. Groups in **Snoozed** and **Done** start collapsed. On web and desktop, a collapsed group shows its most urgent thread status in place of the count; mobile shows a status dot. Working and waiting threads take priority over unread results. The open thread stays visible. Each device remembers which groups you opened or closed.
+- **Collapse a group** by tapping or clicking its heading. Groups in **Snoozed** and **Done** start collapsed. On web and desktop, a collapsed group shows its most urgent thread status beside the count; mobile shows a status dot. Working and waiting threads take priority over unread results. The open thread stays visible. Each device remembers which groups you opened or closed.
 - **Rename or ungroup on mobile** by long pressing the heading or tapping **⋯**. These actions reach the group's loaded, unarchived threads, including those hidden by filters.
 - **Start a thread in a group** (web/desktop): Choose **New thread in group** in the group's **⋯** menu. It opens a draft that joins the group when you send it. When the group spans projects or machines, pick where the thread starts.
 - **Drag** (web/desktop): In **Pinned** and **Active**, drop a thread on a group's heading or between its threads to add it, or drag it out to remove it. Drag the heading to move the whole group. Groups appear above ungrouped threads in **Active**.

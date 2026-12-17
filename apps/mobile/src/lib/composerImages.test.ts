@@ -131,7 +131,7 @@ it("keeps the draft's copy of a camera photo after removing the capture", async 
   const result = await pickComposerMedia({
     existingCount: 0,
     source: {
-      takePhoto: async () => ({
+      captureMedia: async () => ({
         canceled: false,
         assets: [
           {

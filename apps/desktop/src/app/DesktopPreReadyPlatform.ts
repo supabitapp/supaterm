@@ -61,6 +61,7 @@ export class DesktopPreReadyElectronOptions extends Context.Service<
 
 const LinuxDesktopEntryConfig = Config.all({
   xdgDataHome: trimmedString("XDG_DATA_HOME"),
+  supatermHome: trimmedString("SUPATERM_HOME"),
   launcherPath: trimmedString("SUPATERM_DESKTOP_LAUNCHER_PATH"),
   appImagePath: trimmedString("APPIMAGE"),
   appImageSilentInstall: trimmedString("APPIMAGE_SILENT_INSTALL"),
@@ -160,6 +161,10 @@ export const make = Effect.gen(function* () {
                 appImagePath,
                 executablePath: process.execPath,
                 pid: process.pid,
+                supatermHome: Option.map(
+                  linuxDesktopEntryConfig.supatermHome,
+                  NodePath.posix.resolve,
+                ),
               }),
               { encoding: "utf8", mode: 0o755 },
             );

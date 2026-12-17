@@ -3195,6 +3195,8 @@
     " erneut zu versuchen."
   ],
   "bea831d808c58a30": "Server-Update fehlgeschlagen:",
+  "9b790ce8dd1d7938": "Supaterm-Tools",
+  "4794fd5ae2302a97": [["count"], " immer erlaubt"],
   "7d58eea9b7b3617b": "Die Umgebungsdaten konnten nicht synchronisiert werden.",
   "a3bf0c85c10be78d": "Nebenchats können keine Nebenchats starten.",
   "809d0e3585ae77f9": "Subagenten-Threads können keine Nebenchats starten.",
@@ -3387,6 +3389,7 @@
     ]
   ],
   "a413c99814db28ad": "Genehmigung für Push-Hooks",
+  "c28f422543af48ca": "In diesem Projekt immer erlauben",
   "a27e1df3756e7612": "Push-Hooks dieses Repositorys ausführen?",
   "cd0fd292769f4198": "Hook-Datei",
   "86fd5e56fce46f08": "Konfigurierter Hook",
@@ -7167,99 +7170,6 @@
   "7785c646ab28ec28": "Anbieter-Updates konnten nicht geprüft werden",
   "764dfb165791b02e": "Wird aktualisiert…",
   "d3ce1a00115898a6": "Alle aktualisieren",
-  "57615e0335936983": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "Thread für die Änderungsanfrage konnte nicht vorbereitet werden.",
-        "mr": "Thread für den Merge Request konnte nicht vorbereitet werden.",
-        "other": "Thread für den Pull Request konnte nicht vorbereitet werden."
-      }
-    ]
-  ],
-  "f0402872f0348cc9": [
-    "Füge eine ",
-    ["singular"],
-    "-URL oder einen Checkout-Befehl ein oder gib 123 / #123 ein."
-  ],
-  "10529aee34e7efa0": [
-    "Verwende eine ",
-    ["singular"],
-    "-URL, einen Checkout-Befehl, 123 oder #123."
-  ],
-  "22ab13452c9af08b": [
-    [
-      "term",
-      "select",
-      {
-        "cr": [
-          "Löse eine Änderungsanfrage von ",
-          ["provider"],
-          " auf und erstelle dann den Entwurfs-Thread im Haupt-Repository oder in einem eigenen Worktree."
-        ],
-        "mr": [
-          "Löse einen Merge Request von ",
-          ["provider"],
-          " auf und erstelle dann den Entwurfs-Thread im Haupt-Repository oder in einem eigenen Worktree."
-        ],
-        "other": [
-          "Löse einen Pull Request von ",
-          ["provider"],
-          " auf und erstelle dann den Entwurfs-Thread im Haupt-Repository oder in einem eigenen Worktree."
-        ]
-      }
-    ]
-  ],
-  "ecbacbb523d589e4": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "Änderungsanfrage",
-        "mr": "Merge Request",
-        "other": "Pull Request"
-      }
-    ]
-  ],
-  "287e7058664a2a5b": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "Änderungsanfrage-URL, Checkout-Befehl oder #42",
-        "mr": "MR-URL, Checkout-Befehl oder #42",
-        "other": "PR-URL, Checkout-Befehl oder #42"
-      }
-    ]
-  ],
-  "67bc582c6ade2a55": [
-    [
-      "state",
-      "select",
-      {
-        "closed": "geschlossen",
-        "merged": "gemergt",
-        "open": "offen",
-        "other": [["state"]]
-      }
-    ]
-  ],
-  "bc305367f8565619": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "Änderungsanfrage wird aufgelöst...",
-        "mr": "Merge Request wird aufgelöst...",
-        "other": "Pull Request wird aufgelöst..."
-      }
-    ]
-  ],
-  "599453e38fabc528": "Lokal wird vorbereitet...",
-  "409d4e3b30b7277b": "Lokal",
-  "114edde9e2c5b90c": "Worktree wird vorbereitet...",
-  "c9f1f42e42062d68": "Worktree",
   "95edd468c7119d8f": "Ansicht konnte nicht wieder geöffnet werden",
   "158a785cabe10dda": "Arbeitsbereichspanel",
   "016bdd6350dcce3e": "Browservorschauen sind nur in der Supaterm-Desktop-App verfügbar.",
@@ -11573,7 +11483,6 @@
   "ba23dd67ab86b83e": ["Aktion „", ["name"], "“ gelöscht"],
   "a2a2f8a1295648e2": "Unbekannt",
   "5fb57d41f6b19fc6": "Aktion konnte nicht gelöscht werden",
-  "05b14f6bb2f60a86": "Für diesen Pull Request ist kein aktives Projekt verfügbar.",
   "cdb30c93e57d9abc": "Der Entwurf hat sich während der Vorbereitung dieser Nachricht geändert. Prüfe ihn und speichere erneut.",
   "dd96264098d16c6e": "Die bearbeitete Nachricht in der Warteschlange konnte nicht gespeichert werden.",
   "f26f56b87cc55f5d": "Die Nachricht ist nicht mehr in der Warteschlange",
@@ -12596,6 +12505,8 @@
     " konnte kein Code abgerufen werden. Versuche es erneut."
   ],
   "75a10ea9750b850c": "Supaterm in einer anderen App verwenden (MCP)",
+  "b33170f529f000d0": "Dieser Computer",
+  "cc457355cf6b28e8": "Andere Geräte",
   "3086b6040d9dca6a": "Was kann die App?",
   "f4cc620c74b7b47e": "Code wird abgerufen…",
   "376ea36e2bc8b32e": "Neuer Code",
@@ -12613,6 +12524,7 @@
   "a25aa3b0fd78e5ae": [["label"], " kopieren"],
   "ee9249732796c1e0": "In einer anderen App verwenden (MCP)",
   "79f852299a146c40": "Füge die URL der App hinzu und gib dann den Code auf der Anmeldeseite ein, die sich öffnet. Der Code genehmigt eine Anmeldung mit der gewählten Stufe.",
+  "7f74ea016f154140": "Apps können sich nur über HTTPS oder auf dem Computer anmelden, auf dem Supaterm läuft. Schalte Tailscale HTTPS ein, um dich von einem anderen Gerät aus anzumelden.",
   "fb4516dffeebe159": "Fertig",
   "bf753d700be48474": "Der Code ist abgelaufen.",
   "8d312dd412580772": "Verbinde dich erneut mit dieser Umgebung und versuche es noch einmal.",
@@ -14857,6 +14769,7 @@
   "8f6d43742110dd63": "Vom Agenten verknüpft",
   "3b86a20ad2f01d95": "Im Stack gefunden",
   "edd5611a96a67013": "Verworfen",
+  "414c9ade40857df8": "Nummer",
   "3d6039f3e56f6448": "Warte auf Status des Hosts",
   "ec8cd2e1f02440f1": [
     ["host"],
@@ -17040,6 +16953,7 @@
   "b5f4d375b3069e2e": "Thread: Forken",
   "9f03dc19434de293": "Thread: Nebenchat",
   "e00cbf1841f27ac5": "Thread: Als erledigt markieren",
+  "30d79ff11cedf981": "Thread: Zwischen gelesen und ungelesen wechseln",
   "81af34b9e2bb4ed7": "Thread: Anheften",
   "33f48a29f21532b7": "Thread: In eigenem Fenster öffnen",
   "8298dd9ebe225f36": "Thread: Titel neu erzeugen",
@@ -18308,7 +18222,6 @@
   "2fcaef7c15ea7ab2": "Update konnte nicht bestätigt werden",
   "a03f1edc7c67a30c": "Bestätigung des Updates fehlgeschlagen.",
   "d37284be709c98cf": "Update konnte nicht installiert werden",
-  "922783a6b2755f58": "Installation fehlgeschlagen.",
   "3ef224a6d1edb064": "Es konnte nicht nach Updates gesucht werden",
   "3bd99f4244a51051": "Suche nach Updates fehlgeschlagen.",
   "a2574f8f3909bcee": "Herunterladen",
@@ -18452,6 +18365,7 @@
   "91a1e640b9760cde": "Diff-Dateien einklappen",
   "5343a6d5a58c9fee": "Aktive Subagenten und verknüpfte Pull Requests zuerst öffnen. Andernfalls „Änderungen“ bei Bearbeitungen an mindestens 3 Dateien oder 50 Zeilen öffnen.",
   "5d5e445250f72be9": "Proaktive Panels",
+  "87fb3f6be3f8e816": ["Genehmigung für ", ["tool"], " widerrufen"],
   "e4ca6af30278cfd4": "Neue Projekte",
   "53f0e24b4a6c4425": "Basisverzeichnis für neue Projekte",
   "bb45f1f3e73b1a88": "Gemischt",
@@ -19520,6 +19434,7 @@
   "d810ec7c6078968a": [["name"], " löschen"],
   "cb40a72a1fc14145": "z. B. Ada, Lin",
   "79bd76f73cb78738": ["Ein Wort oder eine Phrase zu ", ["label"], " hinzufügen"],
+  "a0a40e4f3b7652dd": [["label"], ": Einträge"],
   "77c7740b0f77268b": ["Alias für ", ["term"]],
   "17cac761b50ad02a": "Falschschreibung",
   "3ea184a9c11fcf12": ["Alias für ", ["term"], " hinzufügen"],
@@ -19588,6 +19503,7 @@
   "668fb6a958fc31ba": "Füllwörter entfernen",
   "d1ea42d0cb13accf": "Wörterbuch",
   "855880dd1df18bb9": "Dein Wörterbuch",
+  "6bfbb7478e35f0f6": "Wörterbuch",
   "745975a3581da25c": "Transkripte bereinigen",
   "0e41d5b23fff4d46": "Anweisungen",
   "4ce02140c8e4c830": "Bereinigungsanweisungen",
@@ -19618,6 +19534,23 @@
   "0b5ab0399461fdbd": "Vorhandenes verwenden",
   "790951b4fc82052f": "Modell testen",
   "c613b9c5d54f3c91": "Mikrofone aktualisieren",
+  "08af79b31299d04c": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    {
+      "t": "span",
+      "i": 2,
+      "c": [
+        " über ",
+        {
+          "i": 3,
+          "v": "v"
+        }
+      ]
+    }
+  ],
   "1119a2b45988a069": "Auf diesem Mac",
   "23196cabaa71f1da": "In einer Umgebung",
   "0380a55af2abd035": [

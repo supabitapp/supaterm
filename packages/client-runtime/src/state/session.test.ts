@@ -188,10 +188,10 @@ describe("route latency state", () => {
       expect(baseline).toBeGreaterThan(0);
       reports[0]!({ via: "iroh-direct", peerIp: "192.168.1.8" });
       yield* AtomRegistry.getResult(registry, latency.resultAtom, { suspendOnWaiting: true });
-      expect(requests).toHaveLength(baseline + 1);
+      expect(requests).toHaveLength(baseline * 2);
       reports[0]!({ via: "iroh-direct", peerIp: "100.88.14.7" });
       yield* AtomRegistry.getResult(registry, latency.resultAtom, { suspendOnWaiting: true });
-      expect(requests).toHaveLength(baseline + 2);
+      expect(requests).toHaveLength(baseline * 3);
       yield* Effect.promise(() => gateway.release(address));
       yield* AtomRegistry.getResult(registry, latency.resultAtom, { suspendOnWaiting: true });
       expect(reports).toHaveLength(1);
@@ -202,14 +202,15 @@ describe("route latency state", () => {
   it.effect("shows each result without waiting on a slower route", () =>
     Effect.gen(function* () {
       const slowStarted = yield* Deferred.make<void>();
-      const slowResponse = yield* Deferred.make<Response>();
+      const slowResponse = yield* Deferred.make<void>();
       const { atoms, registry } = yield* makeHarness({
         reply: (url) =>
           url.includes("slow.example.test")
             ? Deferred.succeed(slowStarted, undefined).pipe(
                 Effect.andThen(Deferred.await(slowResponse)),
+                Effect.map(() => Response.json(descriptor)),
               )
-            : Effect.succeed(Response.json(descriptor)),
+            : Effect.sync(() => Response.json(descriptor)),
       });
       const slow = atoms.routeLatencyAtoms(directRoute("slow"));
       const fast = atoms.routeLatencyAtoms(directRoute("fast"));
@@ -222,33 +223,41 @@ describe("route latency state", () => {
       ).toMatchObject({ status: "reachable" });
       expect(connectionRouteLatencyLabel(registry.get(fast.latencyAtom))).toMatch(/^\d+ ms$/);
       expect(connectionRouteLatencyLabel(registry.get(slow.latencyAtom))).toBe("Checking…");
-      yield* Deferred.succeed(slowResponse, Response.json(descriptor));
+      yield* Deferred.succeed(slowResponse, undefined);
       yield* AtomRegistry.getResult(registry, slow.resultAtom, { suspendOnWaiting: true });
       expect(connectionRouteLatencyLabel(registry.get(slow.latencyAtom))).toMatch(/^\d+ ms$/);
     }),
   );
 
-  it.effect("keeps a result across route reallocations and rechecks on refresh", () =>
+  it.effect("keeps a result across route reallocations and while a refresh rechecks it", () =>
     Effect.gen(function* () {
       let requests = 0;
+      const outage = yield* Deferred.make<void>();
+      let failing = false;
       const { atoms, registry } = yield* makeHarness({
         reply: () =>
-          Effect.sync(() => {
+          Effect.suspend(() => {
             requests += 1;
-            return requests === 1 ? Response.json(descriptor) : new Response(null, { status: 503 });
+            return failing
+              ? Deferred.await(outage).pipe(Effect.as(new Response(null, { status: 503 })))
+              : Effect.succeed(Response.json(descriptor));
           }),
       });
       const latency = atoms.routeLatencyAtoms(directRoute("lan"));
       registry.mount(latency.latencyAtom);
       yield* AtomRegistry.getResult(registry, latency.resultAtom, { suspendOnWaiting: true });
-      expect(connectionRouteLatencyLabel(registry.get(latency.latencyAtom))).toMatch(/^\d+ ms$/);
+      const measured = connectionRouteLatencyLabel(registry.get(latency.latencyAtom));
+      expect(measured).toMatch(/^\d+ ms$/);
       const reordered = atoms.routeLatencyAtoms(directRoute("lan"));
       yield* AtomRegistry.getResult(registry, reordered.resultAtom, { suspendOnWaiting: true });
-      expect(requests).toBe(1);
+      expect(requests).toBe(3);
+      failing = true;
       registry.refresh(reordered.resultAtom);
+      expect(connectionRouteLatencyLabel(registry.get(latency.latencyAtom))).toBe(measured);
+      yield* Deferred.succeed(outage, undefined);
       yield* AtomRegistry.getResult(registry, latency.resultAtom, { suspendOnWaiting: true });
       expect(connectionRouteLatencyLabel(registry.get(latency.latencyAtom))).toBe("Unreachable");
-      expect(requests).toBe(2);
+      expect(requests).toBe(4);
     }),
   );
 
@@ -279,20 +288,20 @@ describe("route latency state", () => {
         Stream.runHead,
       );
       expect(connectionRouteLatencyLabel(registry.get(inactive.latencyAtom))).toBe("Not measured");
-      expect(probes()).toBe(1);
+      expect(probes()).toBe(3);
       yield* SubscriptionRef.set(supervisor.prepared, Option.some(prepared(alternate)));
       yield* AtomRegistry.toStream(registry, inactive.latencyAtom).pipe(
         Stream.filter((latency) => latency?.status === "reachable"),
         Stream.runHead,
       );
       expect(connectionRouteLatencyLabel(registry.get(active.latencyAtom))).toBe("Not measured");
-      expect(probes()).toBe(2);
+      expect(probes()).toBe(6);
       yield* SubscriptionRef.set(supervisor.session, Option.none());
       yield* AtomRegistry.toStream(registry, inactive.latencyAtom).pipe(
         Stream.filter((latency) => latency?.status === "unmeasured"),
         Stream.runHead,
       );
-      expect(probes()).toBe(2);
+      expect(probes()).toBe(6);
     }),
   );
 });

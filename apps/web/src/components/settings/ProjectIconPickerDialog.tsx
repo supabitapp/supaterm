@@ -99,12 +99,20 @@ export function ProjectIconPicker({
   automatic,
   onDraftChange,
   preview,
+  onSave,
 }: {
   readonly draft: ProjectIconDraft;
   readonly automatic: ProjectIdentity;
   readonly onDraftChange: (draft: ProjectIconDraft) => void;
   readonly preview?: ReactNode;
+  readonly onSave?: () => void;
 }) {
+  const enterKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (!onSave || event.key !== "Enter" || event.nativeEvent.isComposing || event.keyCode === 229)
+      return;
+    event.preventDefault();
+    onSave();
+  };
   const gt = useGT();
   const m = useMessages();
   const [query, setQuery] = useState("");
@@ -231,6 +239,7 @@ export function ProjectIconPicker({
             </label>
             <Input
               id="project-monogram"
+              onKeyDown={enterKeyDown}
               value={draft.letters}
               onChange={(event) => onDraftChange({ ...draft, letters: event.currentTarget.value })}
               aria-describedby="project-monogram-hint"
@@ -273,6 +282,7 @@ export function ProjectIconPicker({
             </div>
             <Input
               value={customEmoji}
+              onKeyDown={enterKeyDown}
               aria-label={gt`Custom emoji`}
               placeholder={gt`Paste an emoji`}
               aria-invalid={invalidCustomEmoji}
@@ -350,7 +360,12 @@ function ProjectIconPickerBody({
         </DialogDescription>
       </DialogHeader>
       <DialogPanel className="flex min-h-0 flex-col">
-        <ProjectIconPicker draft={draft} automatic={automatic} onDraftChange={setDraft} />
+        <ProjectIconPicker
+          draft={draft}
+          automatic={automatic}
+          onDraftChange={setDraft}
+          onSave={save}
+        />
       </DialogPanel>
       <DialogFooter>
         <Button variant="outline" onClick={onClose}>

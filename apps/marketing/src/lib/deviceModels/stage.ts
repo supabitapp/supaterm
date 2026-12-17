@@ -1,4 +1,4 @@
-import { onPointerMove, pointer, subscribe } from "../boltComputer/ticker";
+import { onPointerMove, pointer, subscribe } from "../ticker/ticker";
 import {
   add,
   cross,

@@ -1,3 +1,4 @@
+import { SUPATERM_TOOLS_TITLE } from "@supaterm/client-runtime/state/shared-settings";
 import { isElectron } from "~/env";
 import { isMacPlatform, isWindowsPlatform, normalizeSearchText } from "~/lib/utils";
 import { STATIC_KEYBINDING_COMMANDS, type KeybindingCommand } from "@supaterm/contracts";
@@ -72,6 +73,7 @@ export interface SettingsSearchItem {
   readonly wslAvailableOnly?: boolean;
   readonly fastWorktreeCheckoutOnly?: boolean;
   readonly peerLinksOnly?: boolean;
+  readonly requiresToolApprovals?: boolean;
   readonly secretProvidersOnly?: boolean;
   readonly secondary?: boolean;
   readonly requiresThreadAutoMarkDone?: boolean;
@@ -85,6 +87,7 @@ export interface SettingsSearchAvailability {
   readonly hasThreadAutoMarkDone: boolean;
   readonly hasFastWorktreeCheckoutEnvironment?: boolean;
   readonly hasPeerLinkHost?: boolean;
+  readonly hasToolApprovals?: boolean;
   readonly hasPrimaryEnvironment?: boolean;
   readonly hasSecretProvidersEnvironment?: boolean;
 }
@@ -634,6 +637,13 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Project order"),
     to: "/settings/general",
     searchTerms: [msg("sort projects sidebar manual created recent")],
+  },
+  {
+    id: "remembered-tool-approvals",
+    title: SUPATERM_TOOLS_TITLE,
+    to: "/settings/threads",
+    requiresToolApprovals: true,
+    searchTerms: [msg("Revoke"), msg("Always allow in this project"), "Codex", "MCP"],
   },
   {
     id: "add-project-starts-in",
@@ -1667,6 +1677,7 @@ export function filterAvailableSettingsSearchItems(
       (!item.requiresThreadAutoMarkDone || availability.hasThreadAutoMarkDone) &&
       (!item.fastWorktreeCheckoutOnly ||
         availability.hasFastWorktreeCheckoutEnvironment === true) &&
+      (!item.requiresToolApprovals || availability.hasToolApprovals === true) &&
       (!item.peerLinksOnly || availability.hasPeerLinkHost === true) &&
       (!item.secretProvidersOnly || availability.hasSecretProvidersEnvironment === true),
   );

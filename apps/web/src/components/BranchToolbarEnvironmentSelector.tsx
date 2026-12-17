@@ -175,7 +175,7 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
         render={
           <ThreadDetailsComboboxControl
             panel={displayMode === "panel"}
-            className="min-w-0 max-w-full"
+            className="min-w-0 max-w-full shrink"
             aria-label={gt`Run on`}
             data-composer-shortcut="composer.host"
             data-composer-context-control

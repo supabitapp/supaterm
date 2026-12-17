@@ -3189,6 +3189,8 @@
     "."
   ],
   "bea831d808c58a30": "Échec de la mise à jour du serveur :",
+  "9b790ce8dd1d7938": "Outils Supaterm",
+  "4794fd5ae2302a97": ["Toujours autorisés : ", ["count"]],
   "7d58eea9b7b3617b": "Impossible de synchroniser les données de l’environnement.",
   "a3bf0c85c10be78d": "Les discussions annexes ne peuvent pas lancer de discussions annexes.",
   "809d0e3585ae77f9": "Les fils de sous-agents ne peuvent pas lancer de discussions annexes.",
@@ -3381,6 +3383,7 @@
     ]
   ],
   "a413c99814db28ad": "Approbation des hooks de push",
+  "c28f422543af48ca": "Toujours autoriser dans ce projet",
   "a27e1df3756e7612": "Exécuter les hooks de push de ce dépôt ?",
   "cd0fd292769f4198": "Fichier de hook",
   "86fd5e56fce46f08": "Hook configuré",
@@ -7149,97 +7152,6 @@
   "7785c646ab28ec28": "Impossible de vérifier les mises à jour des fournisseurs",
   "764dfb165791b02e": "Mise à jour…",
   "d3ce1a00115898a6": "Tout mettre à jour",
-  "57615e0335936983": [
-    "Impossible de préparer le fil de la ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "demande de modification",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    "."
-  ],
-  "f0402872f0348cc9": [
-    "Collez une URL de ",
-    ["singular"],
-    " ou une commande de checkout, ou saisissez 123 / #123."
-  ],
-  "10529aee34e7efa0": [
-    "Utilisez une URL de ",
-    ["singular"],
-    ", une commande de checkout, 123 ou #123."
-  ],
-  "22ab13452c9af08b": [
-    "Résolvez une ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "demande de modification",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    " ",
-    ["provider"],
-    ", puis créez le fil brouillon dans le dépôt principal ou dans un worktree dédié."
-  ],
-  "ecbacbb523d589e4": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "demande de modification",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ]
-  ],
-  "287e7058664a2a5b": [
-    "URL de la ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "demande de modification",
-        "mr": "MR",
-        "other": "PR"
-      }
-    ],
-    ", commande d’extraction ou #42"
-  ],
-  "67bc582c6ade2a55": [
-    [
-      "state",
-      "select",
-      {
-        "closed": "fermée",
-        "merged": "fusionnée",
-        "open": "ouverte",
-        "other": [["state"]]
-      }
-    ]
-  ],
-  "bc305367f8565619": [
-    "Résolution de la ",
-    [
-      "term",
-      "select",
-      {
-        "cr": "demande de modification",
-        "mr": "merge request",
-        "other": "pull request"
-      }
-    ],
-    "..."
-  ],
-  "599453e38fabc528": "Préparation en local...",
-  "409d4e3b30b7277b": "Local",
-  "114edde9e2c5b90c": "Préparation du worktree...",
-  "c9f1f42e42062d68": "Worktree",
   "95edd468c7119d8f": "Impossible de rouvrir la vue",
   "158a785cabe10dda": "Panneau de l’espace de travail",
   "016bdd6350dcce3e": "Les aperçus du navigateur ne sont disponibles que dans l’app desktop Supaterm.",
@@ -11529,7 +11441,6 @@
   "ba23dd67ab86b83e": ["Action « ", ["name"], " » supprimée"],
   "a2a2f8a1295648e2": "Inconnue",
   "5fb57d41f6b19fc6": "Impossible de supprimer l’action",
-  "05b14f6bb2f60a86": "Aucun projet actif n’est disponible pour cette pull request.",
   "cdb30c93e57d9abc": "Le brouillon a changé pendant la préparation de ce message. Relisez-le et enregistrez-le à nouveau.",
   "dd96264098d16c6e": "Impossible d’enregistrer le message en file d’attente modifié.",
   "f26f56b87cc55f5d": "Le message n’est plus en file d’attente",
@@ -12550,6 +12461,8 @@
   "5e187b57c02408b8": "Tickets qui me sont assignés",
   "2f522304f16766f8": ["Impossible d’obtenir un code de ", ["environment"], ". Réessayez."],
   "75a10ea9750b850c": "Utiliser Supaterm dans une autre app (MCP)",
+  "b33170f529f000d0": "Cet ordinateur",
+  "cc457355cf6b28e8": "Autres appareils",
   "3086b6040d9dca6a": "Que peut faire l’app ?",
   "f4cc620c74b7b47e": "Obtention du code…",
   "376ea36e2bc8b32e": "Nouveau code",
@@ -12567,6 +12480,7 @@
   "a25aa3b0fd78e5ae": ["Copier ", ["label"]],
   "ee9249732796c1e0": "Utiliser dans une autre app (MCP)",
   "79f852299a146c40": "Ajoutez l’URL à l’app, puis saisissez le code sur la page de connexion qui s’ouvre. Le code approuve une seule connexion au niveau choisi.",
+  "7f74ea016f154140": "Les apps ne peuvent se connecter qu’en HTTPS ou sur l’ordinateur qui exécute Supaterm. Activez Tailscale HTTPS pour vous connecter depuis un autre appareil.",
   "fb4516dffeebe159": "Terminé",
   "bf753d700be48474": "Le code a expiré.",
   "8d312dd412580772": "Reconnectez-vous à cet environnement et réessayez.",
@@ -14876,6 +14790,7 @@
   "8f6d43742110dd63": "Associée par l’agent",
   "3b86a20ad2f01d95": "Trouvée dans la pile",
   "edd5611a96a67013": "Écartée",
+  "414c9ade40857df8": "Numéro",
   "3d6039f3e56f6448": "En attente de l’état de l’hôte",
   "ec8cd2e1f02440f1": [
     "Pile ",
@@ -17061,6 +16976,7 @@
   "b5f4d375b3069e2e": "Fil : forker",
   "9f03dc19434de293": "Fil : discussion annexe",
   "e00cbf1841f27ac5": "Fil : marquer comme terminé",
+  "30d79ff11cedf981": "Fil : Basculer entre lu et non lu",
   "81af34b9e2bb4ed7": "Fil : épingler",
   "33f48a29f21532b7": "Fil : détacher dans une fenêtre",
   "8298dd9ebe225f36": "Fil : régénérer le titre",
@@ -18353,7 +18269,6 @@
   "2fcaef7c15ea7ab2": "Impossible de confirmer la mise à jour",
   "a03f1edc7c67a30c": "La confirmation de la mise à jour a échoué.",
   "d37284be709c98cf": "Impossible d’installer la mise à jour",
-  "922783a6b2755f58": "L’installation a échoué.",
   "3ef224a6d1edb064": "Impossible de rechercher des mises à jour",
   "3bd99f4244a51051": "La recherche de mises à jour a échoué.",
   "a2574f8f3909bcee": "Télécharger",
@@ -18497,6 +18412,7 @@
   "91a1e640b9760cde": "le repli des fichiers du diff",
   "5343a6d5a58c9fee": "Ouvre d’abord les sous-agents actifs et les pull requests associées. Sinon, ouvre Modifications pour des changements touchant au moins 3 fichiers ou 50 lignes.",
   "5d5e445250f72be9": "les panneaux proactifs",
+  "87fb3f6be3f8e816": ["Révoquer l’autorisation de ", ["tool"]],
   "e4ca6af30278cfd4": "Nouveaux projets",
   "53f0e24b4a6c4425": "le répertoire de base pour l’ajout de projets",
   "bb45f1f3e73b1a88": "Mixte",
@@ -19554,6 +19470,7 @@
   "d810ec7c6078968a": ["Supprimer ", ["name"]],
   "cb40a72a1fc14145": "p. ex. Ada, Lin",
   "79bd76f73cb78738": ["Ajouter un mot ou une expression au ", ["label"]],
+  "a0a40e4f3b7652dd": ["Entrées du ", ["label"]],
   "77c7740b0f77268b": ["Alias de ", ["term"]],
   "17cac761b50ad02a": "Faute d’orthographe",
   "3ea184a9c11fcf12": ["Ajouter un alias pour ", ["term"]],
@@ -19622,6 +19539,7 @@
   "668fb6a958fc31ba": "Supprimer les mots de remplissage",
   "d1ea42d0cb13accf": "Dictionnaire",
   "855880dd1df18bb9": "Votre dictionnaire",
+  "6bfbb7478e35f0f6": "dictionnaire",
   "745975a3581da25c": "Nettoyer les transcriptions",
   "0e41d5b23fff4d46": "Instructions",
   "4ce02140c8e4c830": "Instructions de nettoyage",
@@ -19651,6 +19569,23 @@
   "0b5ab0399461fdbd": "Utiliser l’existant",
   "790951b4fc82052f": "Tester le modèle",
   "c613b9c5d54f3c91": "Actualiser les microphones",
+  "08af79b31299d04c": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    {
+      "t": "span",
+      "i": 2,
+      "c": [
+        " via ",
+        {
+          "i": 3,
+          "v": "v"
+        }
+      ]
+    }
+  ],
   "1119a2b45988a069": "Sur ce Mac",
   "23196cabaa71f1da": "Dans un environnement",
   "0380a55af2abd035": [

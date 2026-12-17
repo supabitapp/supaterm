@@ -1,4 +1,4 @@
-import { environmentMcpUrl } from "@supaterm/client-runtime/connection";
+import { environmentMcpAddresses } from "@supaterm/client-runtime/connection";
 import { supportsPeerLinks } from "@supaterm/client-runtime/link-request";
 import {
   isAtomCommandInterrupted,
@@ -54,10 +54,13 @@ export function UseInAnotherAppDialog({
     reportFailure: false,
   });
   const prepared = usePreparedConnection(environmentId);
-  const mcpUrl = environmentMcpUrl({
+  const mcpAddresses = environmentMcpAddresses({
     entry: environment.entry,
     connectedTarget: prepared._tag === "Some" ? prepared.value.target : null,
+    directEndpoints: environment.serverConfig?.directEndpoints,
   });
+  const signInAddresses = mcpAddresses.filter((address) => address.kind !== "http");
+  const unsignableUrl = signInAddresses.length === 0 ? (mcpAddresses[0]?.url ?? null) : null;
   const [open, setOpen] = useState(false);
   const [access, setAccess] = useState<AuthMcpClientAccess>("read-only");
   const [code, setCode] = useState<MintedCode | null>(null);
@@ -125,7 +128,30 @@ export function UseInAnotherAppDialog({
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>
-          {mcpUrl ? <CopyRow label="URL" value={mcpUrl} /> : null}
+          {signInAddresses.map(({ url, kind }) => (
+            <CopyRow
+              key={url}
+              label={
+                signInAddresses.length === 1
+                  ? "URL"
+                  : kind === "loopback"
+                    ? gt`This computer`
+                    : gt`Other devices`
+              }
+              value={url}
+            />
+          ))}
+          {unsignableUrl ? (
+            <div className="space-y-1.5">
+              <CopyRow label="URL" value={unsignableUrl} />
+              <p className="text-xs text-muted-foreground">
+                <T>
+                  Apps can sign in only over HTTPS or on the computer running Supaterm. Turn on
+                  Tailscale HTTPS to sign in from another device.
+                </T>
+              </p>
+            </div>
+          ) : null}
           <div className="space-y-2">
             <span id="mcp-approval-access-label" className="block text-sm font-medium">
               {gt`What can the app do?`}

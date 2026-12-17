@@ -123,6 +123,7 @@ describe("DesktopPreReadyPlatform", () => {
               DesktopConfig.layerTest({
                 XDG_DATA_HOME: "/xdg",
                 APPIMAGE: "/Applications/current.AppImage",
+                SUPATERM_HOME: " /home/alice/.supaterm-desktop ",
               }),
             ),
           ),
@@ -131,6 +132,7 @@ describe("DesktopPreReadyPlatform", () => {
         assert.equal(identity.desktopName, "com.supaterm.desktop.desktop");
         assert.include(identity.desktopEntry ?? "", "Exec=/xdg/com.supaterm.desktop/open-url %U");
         assert.include(identity.handler ?? "", "app='/Applications/current.AppImage'");
+        assert.include(identity.handler ?? "", "SUPATERM_HOME='/home/alice/.supaterm-desktop'");
         assert.include(identity.desktopEntry ?? "", "Name=Supaterm\n");
         assert.include(identity.desktopEntry ?? "", "MimeType=x-scheme-handler/supaterm;");
         assert.include(

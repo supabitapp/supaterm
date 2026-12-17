@@ -1,6 +1,7 @@
 import * as NodePath from "@effect/platform-node/NodePath";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
+import { LAUNCH_ICON_LAYERS } from "@supaterm/brand/dock";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -19,13 +20,16 @@ import * as DesktopLaunchIcon from "./DesktopLaunchIcon.ts";
 vi.mock("electron", () => {
   const image = (fill: number) => ({
     isEmpty: () => false,
+    getSize: () => ({ width: 64, height: 64 }),
+    toBitmap: () => Buffer.alloc(64 * 64 * 4, fill),
     resize: ({ width, height }: { width: number; height: number }) => ({
       toBitmap: () => Buffer.alloc(width * height * 4, fill),
     }),
   });
   return {
     nativeImage: {
-      createFromPath: (path: string) => image(path.includes("unlit") ? 0 : 255),
+      createFromPath: (path: string) => image(path.includes("legend") ? 200 : 0),
+      createFromBitmap: () => image(0),
       createEmpty: () => ({ addRepresentation: () => undefined }),
     },
   };
@@ -49,7 +53,6 @@ const run = (input: {
 }) =>
   Effect.gen(function* () {
     const dockIcons: Array<Electron.NativeImage | null> = [];
-    const appearances: Array<DesktopAssets.IconAppearance> = [];
     const layer = DesktopLaunchIcon.layer.pipe(
       Layer.provide(
         Layer.mergeAll(
@@ -69,14 +72,12 @@ const run = (input: {
             ),
           ),
           Layer.mock(DesktopAssets.DesktopAssets)({
-            launchIconPaths: (appearance) =>
-              Effect.sync(() => {
-                appearances.push(appearance);
-                return Option.some({
-                  lit: `/resources/icon-${appearance}.png`,
-                  unlit: `/resources/icon-unlit-${appearance}.png`,
-                });
-              }),
+            launchIconLayers: Effect.succeedSome({
+              channel: "prod",
+              layers: Object.fromEntries(
+                LAUNCH_ICON_LAYERS.map((layer) => [layer, `/resources/launch-icon/${layer}.png`]),
+              ) as DesktopAssets.LaunchIconAssets["layers"],
+            }),
           }),
           Layer.mock(ElectronApp.ElectronApp)({
             setDockIcon: (image) => Effect.sync(() => void dockIcons.push(image)),
@@ -95,15 +96,15 @@ const run = (input: {
     yield* launchIcon.settle;
     const atWindow = dockIcons.length;
     yield* TestClock.adjust(Duration.seconds(1));
-    const stillThinking = dockIcons.length > atWindow && dockIcons.at(-1) !== null;
+    const stillAnimating = dockIcons.length > atWindow && dockIcons.at(-1) !== null;
     yield* TestClock.adjust(Duration.seconds(3));
     const settled = dockIcons.length;
     yield* TestClock.adjust(Duration.seconds(2));
-    return { atWindow, stillThinking, settled, dockIcons, appearances };
+    return { atWindow, stillAnimating, settled, dockIcons };
   }).pipe(Effect.scoped);
 
 describe("DesktopLaunchIcon", () => {
-  it.effect("thinks until settled, then hands the Dock back the bundle's icon", () =>
+  it.effect("animates until settled, then hands the Dock back the bundle's icon", () =>
     Effect.gen(function* () {
       const { atWindow, settled, dockIcons } = yield* run({ windowShowsAfterSeconds: 3 });
 
@@ -114,27 +115,26 @@ describe("DesktopLaunchIcon", () => {
     }),
   );
 
-  it.effect("keeps thinking through a quick launch so the rainbow still shows", () =>
+  it.effect("keeps animating through a quick launch so B still strikes twice", () =>
     Effect.gen(function* () {
-      const { stillThinking, dockIcons } = yield* run({ windowShowsAfterSeconds: 0.5 });
+      const { stillAnimating, dockIcons } = yield* run({ windowShowsAfterSeconds: 0.5 });
 
-      assert.isTrue(stillThinking);
+      assert.isTrue(stillAnimating);
       assert.isNull(dockIcons.at(-1));
     }),
   );
 
-  it.effect("draws frames in the appearance the Dock is showing the icon in", () =>
+  it.effect("animates in the light and dark icon styles, which share the icon's layers", () =>
     Effect.gen(function* () {
-      const cases = [
-        [{ iconAppearance: "", systemDarkMode: false }, "light"],
-        [{ iconAppearance: "", systemDarkMode: true }, "light"],
-        [{ iconAppearance: "RegularAutomatic", systemDarkMode: false }, "light"],
-        [{ iconAppearance: "RegularAutomatic", systemDarkMode: true }, "dark"],
-        [{ iconAppearance: "RegularDark", systemDarkMode: false }, "dark"],
-      ] as const;
-      for (const [input, appearance] of cases) {
-        const { appearances } = yield* run(input);
-        assert.deepEqual(appearances, [appearance], JSON.stringify(input));
+      for (const input of [
+        { iconAppearance: "", systemDarkMode: false },
+        { iconAppearance: "", systemDarkMode: true },
+        { iconAppearance: "RegularLight" },
+        { iconAppearance: "RegularAutomatic", systemDarkMode: true },
+        { iconAppearance: "RegularDark" },
+      ]) {
+        const { dockIcons } = yield* run(input);
+        assert.isAbove(dockIcons.length, 30, JSON.stringify(input));
       }
     }),
   );
@@ -153,38 +153,46 @@ describe("DesktopLaunchIcon", () => {
     }),
   );
 
-  it.effect("finds the Dock launch icons the brand export writes, for every brand", () =>
-    Effect.gen(function* () {
-      for (const VITE_DEV_SERVER_URL of ["http://localhost:5733", undefined]) {
-        const layerSourceTree = DesktopAssets.layer.pipe(
-          Layer.provideMerge(
-            DesktopEnvironment.layer({
-              dirname: `${import.meta.dirname}/../../dist-electron`,
-              homeDirectory: "/Users/alice",
-              platform: "darwin",
-              processArch: "arm64",
-              appVersion: "1.2.3",
-              appPath: "/repo",
-              isPackaged: false,
-              resourcesPath: "/nonexistent/resources",
-              runningUnderArm64Translation: false,
-            }).pipe(
-              Layer.provide(
-                Layer.mergeAll(
-                  NodePath.layerPosix,
-                  DesktopConfig.layerTest(VITE_DEV_SERVER_URL ? { VITE_DEV_SERVER_URL } : {}),
+  it.effect(
+    "finds the layers of the icon this build ships in the source tree, for every brand",
+    () =>
+      Effect.gen(function* () {
+        for (const [VITE_DEV_SERVER_URL, appVersion, channel] of [
+          ["http://localhost:5733", "1.2.3", "dev"],
+          [undefined, "1.2.3", "prod"],
+          [undefined, "1.2.3-nightly.20261216.1", "nightly"],
+          // Previews take Nightly's name but ship Latest's icon.
+          [undefined, "1.2.3-preview.20261216.1", "prod"],
+        ] as const) {
+          const layerSourceTree = DesktopAssets.layer.pipe(
+            Layer.provideMerge(
+              DesktopEnvironment.layer({
+                dirname: `${import.meta.dirname}/../../dist-electron`,
+                homeDirectory: "/Users/alice",
+                platform: "darwin",
+                processArch: "arm64",
+                appVersion,
+                appPath: "/repo",
+                isPackaged: false,
+                resourcesPath: "/nonexistent/resources",
+                runningUnderArm64Translation: false,
+              }).pipe(
+                Layer.provide(
+                  Layer.mergeAll(
+                    NodePath.layerPosix,
+                    DesktopConfig.layerTest(VITE_DEV_SERVER_URL ? { VITE_DEV_SERVER_URL } : {}),
+                  ),
                 ),
               ),
             ),
-          ),
-          Layer.provideMerge(NodeServices.layer),
-        );
-        const assets = yield* DesktopAssets.DesktopAssets.pipe(Effect.provide(layerSourceTree));
-        for (const appearance of ["light", "dark"] as const) {
-          const paths = yield* assets.launchIconPaths(appearance);
-          assert.isTrue(Option.isSome(paths), `${appearance}, dev server ${VITE_DEV_SERVER_URL}`);
+            Layer.provideMerge(NodeServices.layer),
+          );
+          const assets = yield* DesktopAssets.DesktopAssets.pipe(Effect.provide(layerSourceTree));
+          const found = yield* assets.launchIconLayers;
+          assert.isTrue(Option.isSome(found), appVersion);
+          assert.equal(Option.getOrThrow(found).channel, channel, appVersion);
+          assert.include(Option.getOrThrow(found).layers.key, `/assets/${channel}/`, appVersion);
         }
-      }
-    }),
+      }),
   );
 });

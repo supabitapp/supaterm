@@ -109,9 +109,6 @@
       },
     },
     "apps/marketing": {
-      // scripts/lib/studio-icon-render.ts bundles this module and calls its exports by name
-      // inside a browser page.
-      "entry": ["src/lib/boltComputer/icon.ts"],
       // `astro check` runs from the typecheck task in vite.config.ts, which knip does not read.
       "ignoreDependencies": ["@astrojs/check"],
     },
@@ -150,6 +147,10 @@
     "packages/*": {
       // These workspace packages are private to this monorepo.
       "includeEntryExports": true,
+    },
+    "packages/brand": {
+      "includeEntryExports": true,
+      "entry": ["playground/main.ts"],
     },
     "packages/client-runtime": {
       "includeEntryExports": true,
