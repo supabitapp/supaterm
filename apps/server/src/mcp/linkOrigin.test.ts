@@ -161,6 +161,9 @@ const makeTestLayer = () => {
                     threadId,
                     messageId: initial.messageId,
                     text: initial.text,
+                    ...(initial.linkedSender === undefined
+                      ? {}
+                      : { linkedSender: initial.linkedSender }),
                     attachments: [],
                     dispatchMode: { type: "start_immediately" },
                     createdBy: input.createdBy,

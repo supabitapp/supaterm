@@ -212,7 +212,8 @@ export function useComposerAttachmentActions(props: {
         });
         if (appended.rejected) await removePersistedComposerAttachmentFile(attachment.fileUri);
         report(gt`Could not attach pasted text`, null, appended);
-        return !appended.rejected && !signal.aborted;
+        if (appended.rejected) return false;
+        return !signal.aborted;
       } catch (error) {
         Dialog.alert(
           m(msg("Could not attach pasted text")),

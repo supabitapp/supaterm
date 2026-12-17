@@ -36,15 +36,15 @@ const NOW = DateTime.makeUnsafe("2026-08-20T00:00:00.000Z");
 
 function makeProject(
   repositoryIdentity: OrchestrationProjectShell["repositoryIdentity"] = {
-    canonicalKey: "github.com/supatermtools/supaterm",
+    canonicalKey: "github.com/supabitapp/supaterm",
     locator: {
       source: "git-remote",
       remoteName: "origin",
-      remoteUrl: "git@github.com:SupatermTools/Supaterm.git",
+      remoteUrl: "git@github.com:SupabitApp/Supaterm.git",
     },
     provider: SourceControlProviderKind.make("github"),
-    displayName: "SupatermTools/Supaterm",
-    owner: "SupatermTools",
+    displayName: "SupabitApp/Supaterm",
+    owner: "SupabitApp",
     name: "Supaterm",
   },
 ): OrchestrationProjectShell {
@@ -225,12 +225,12 @@ describe("PullRequestWatchService", () => {
       const harness = yield* makeHarness();
       yield* harness.setWatching(true, { number: 9 });
       yield* harness.setWatching(false, { number: 9 });
-      const target = { host: "github.com", repository: "supatermtools/supaterm", number: 9 };
+      const target = { host: "github.com", repository: "supabitapp/supaterm", number: 9 };
       expect(yield* Ref.get(harness.commands)).toMatchObject([
         {
           ...target,
           watching: true,
-          link: { url: "https://github.com/supatermtools/supaterm/pull/9" },
+          link: { url: "https://github.com/supabitapp/supaterm/pull/9" },
         },
         { ...target, watching: false },
       ]);

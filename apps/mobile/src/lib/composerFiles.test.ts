@@ -293,7 +293,7 @@ describe("composer file attachments", () => {
         maxVideoBytes: 25 * 1024 * 1024,
       });
 
-      expect(mocks.pickMedia).toHaveBeenCalledWith(25 * 1024 * 1024);
+      expect(mocks.pickMedia).toHaveBeenCalledWith(25 * 1024 * 1024, true);
       expect(result.attachments).toMatchObject([
         { type: "file", fileUri: `${STORED}-clip.mov`, sizeBytes: video.fileSize },
       ]);

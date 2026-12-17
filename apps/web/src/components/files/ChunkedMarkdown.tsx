@@ -283,9 +283,7 @@ export function ChunkedMarkdown(props: {
   const list = (
     <div
       ref={containerRef}
-      // Clicking the text focuses the preview, so Select All stays inside it.
-      tabIndex={-1}
-      className="flex min-h-0 flex-1 flex-col outline-none"
+      className="flex min-h-0 flex-1 flex-col"
       onClickCapture={handleFragmentClickCapture}
       onKeyDown={selectRenderedContentOnSelectAll}
       onCopy={(event) => {
@@ -334,7 +332,10 @@ export function ChunkedMarkdown(props: {
         estimatedItemSize={(lines / Math.max(items.length, 1)) * ESTIMATED_LINE_PX}
         drawDistance={800}
         recycleItems={false}
-        className="h-full scrollbar-gutter-both"
+        tabIndex={-1}
+        data-workspace-focus-default
+        data-file-content-focus
+        className="h-full scrollbar-gutter-both outline-none"
         contentContainerClassName="py-5"
         ListFooterComponent={props.loading ? spinner : null}
         renderItem={({ item }) => {

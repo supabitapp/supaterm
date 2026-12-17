@@ -1443,6 +1443,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
       windowsDrivePaths,
     } = use(ChatMarkdownRendererContext);
     const text = use(ChatMarkdownTextContext);
+    if (windowsDrivePaths === false && "data-bare-drive-path" in props) return children;
     const citation = href ? parseAssistantCitationHref(href) : null;
     if (citation) return <AssistantCitationChip citation={citation} />;
 

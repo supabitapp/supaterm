@@ -1698,10 +1698,9 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
       const maxOutputBytes = input.maxOutputBytes ?? DEFAULT_MAX_OUTPUT_BYTES;
       const appendTruncationMarker = input.appendTruncationMarker ?? false;
 
+      const prePush =
+        input.pushes && !input.allowNonZeroExit ? watchPrePushHook(input.progress) : null;
       const runGitCommand = Effect.fn("runGitCommand")(function* () {
-        // With allowNonZeroExit the caller classifies the failure, so it watches the hook itself.
-        const prePush =
-          input.pushes && !input.allowNonZeroExit ? watchPrePushHook(input.progress) : null;
         const trace2Monitor = yield* createTrace2Monitor(
           commandInput,
           prePush?.progress ?? input.progress,
@@ -1875,12 +1874,13 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
       ).pipe(
         Effect.flatMap((result) => {
           if (input.allowNonZeroExit || result.exitCode === 0) return Effect.succeed(result);
-          const reason = classifyGitFailure(result.stderr);
+          const detail = prePush?.failedDetail() ?? null;
+          const reason = detail === null ? classifyGitFailure(result.stderr) : "push_hook_failed";
           return Effect.fail(
             new GitCommandError({
               ...gitCommandContext(commandInput),
               ...(reason === null ? {} : { reason }),
-              detail: gitFailureDetail(reason),
+              detail: detail ?? gitFailureDetail(reason),
               exitCode: result.exitCode,
               stdoutLength: result.stdout.length,
               stderrLength: result.stderr.length,

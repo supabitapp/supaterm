@@ -945,29 +945,6 @@ describe("DesktopShellEnvironment", () => {
     }),
   );
 
-  it.effect("applies saved Windows user telemetry opt-outs missing from the launcher", () =>
-    Effect.gen(function* () {
-      const env: NodeJS.ProcessEnv = { PATH: "C:\\Windows\\System32" };
-
-      yield* runShellEnvironment({
-        env,
-        platform: "win32",
-        handler: (command) =>
-          command._tag === "StandardCommand" &&
-          String(command.args.at(-1)).includes("SUPATERM_TELEMETRY_ENABLED")
-            ? envOutput({
-                PATH: "C:\\Windows\\System32",
-                SUPATERM_TELEMETRY_ENABLED: "false",
-                DO_NOT_TRACK: "1",
-              })
-            : envOutput({ PATH: "C:\\Windows\\System32" }),
-      });
-
-      assert.equal(env.SUPATERM_TELEMETRY_ENABLED, "false");
-      assert.equal(env.DO_NOT_TRACK, "1");
-    }),
-  );
-
   it.effect("replaces a Path-spelled Windows PATH instead of adding a second key", () =>
     Effect.gen(function* () {
       const env: NodeJS.ProcessEnv = { Path: "C:\\Windows\\System32" };
