@@ -1,6 +1,6 @@
-curl -fsS --max-time 5 http://127.0.0.1:9090/metrics
-echo
-echo "#@up $(($(date +%s) - $(date -d "$(systemctl show iroh-relay.service -p ActiveEnterTimestamp --value)" +%s)))"
-echo "#@version $(/usr/local/bin/iroh-relay --version | cut -d' ' -f2)"
-echo "#@load $(cut -d' ' -f1 /proc/loadavg)"
-echo "#@memory $(awk '/^MemTotal/ {t=$2} /^MemAvailable/ {a=$2} END {printf "%d %d", (t-a)/1024, t/1024}' /proc/meminfo)"
+#!/usr/bin/env bash
+ps -o etimes= -p "$(systemctl show -p MainPID --value iroh-relay.service)" 2>/dev/null | awk '{print "box_relay_uptime_seconds", $1}'
+echo "box_relay_version_info{version=\"$(/usr/local/bin/iroh-relay --version | cut -d' ' -f2)\"} 1"
+echo "box_load1 $(cut -d' ' -f1 /proc/loadavg)"
+awk '/^MemTotal/ {t=$2} /^MemAvailable/ {a=$2} END {printf "box_memory_used_bytes %d\nbox_memory_total_bytes %d\n", (t-a)*1024, t*1024}' /proc/meminfo
+exec curl -fsS --max-time 5 http://127.0.0.1:9090/metrics
