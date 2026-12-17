@@ -214,8 +214,7 @@ import {
 } from "../../lib/attachmentUploadQueue";
 import { attachmentUploadBlockReason } from "../../lib/attachmentUploadState";
 import type { AssistantCitationSourceAnchor } from "~/lib/assistantTextSelection";
-import { Kbd } from "../ui/kbd";
-import { shortcutLabelForCommand, type ShortcutMatchContext } from "../../keybindings";
+import type { ShortcutMatchContext } from "../../keybindings";
 import {
   type TerminalContextDraft,
   type TerminalContextSelection,
@@ -290,6 +289,7 @@ import {
 } from "./ComposerAttachmentStrip";
 import {
   ComposerPrimaryActions,
+  ComposerShortcutCue,
   ComposerStopButton,
   useComposerStop,
 } from "./ComposerPrimaryActions";
@@ -3011,6 +3011,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   };
 
   const {
+    stashShortcut,
     stashDraft,
     stashQueue,
     isStashMenuOpen,
@@ -4470,15 +4471,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         onRemoveFile={removeComposerFileFromDraft}
       />
     ) : null;
-  const stashShortcut = shortcutLabelForCommand(keybindings, "composer.stash", {
-    context: {
-      terminalOpen,
-      composerFocus: true,
-      editableFocus: true,
-      turnRunning,
-      draftThreadRoute: _isLocalDraftThread,
-    },
-  });
+  const showStashCue =
+    hasMessageToSend &&
+    !turnRunning &&
+    !isComposerResting &&
+    !isComposerFooterCompact &&
+    !isSoftwareKeyboardOpen;
   const composerAttachButton = showComposerAttachAction ? (
     <ComposerAttachButton
       onOpenPicker={() => composerAttachInputRef.current?.click()}
@@ -5084,25 +5082,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     />
                   ) : (
                     <>
-                      {!isComposerFooterCompact &&
-                      !isSoftwareKeyboardOpen &&
-                      !isComposerResting &&
-                      !turnRunning &&
-                      !isEditingQueuedMessage &&
-                      !composerMenuOpen &&
-                      stashQueue.length === 0 &&
-                      hasMessageToSend &&
-                      stashShortcut &&
-                      stashDraft ? (
-                        <button
-                          type="button"
-                          className="hidden h-7 items-center gap-1.5 rounded-md px-1.5 text-xs text-muted-foreground hover:bg-foreground/5 hover:text-foreground pointer-fine:inline-flex"
-                          onPointerDown={(event) => event.preventDefault()}
+                      {showStashCue && stashShortcut && stashDraft ? (
+                        <ComposerShortcutCue
+                          label={gt({ context: "noun, saved prompts set aside for later" })`Stash`}
+                          shortcut={stashShortcut}
                           onClick={() => void stashDraft()}
-                        >
-                          {gt({ context: "noun, saved prompts set aside for later" })`Stash`}
-                          <Kbd variant="raised">{stashShortcut}</Kbd>
-                        </button>
+                        />
                       ) : null}
                       {composerAttachButton}
                       {showComposerAttachAction &&
@@ -5145,7 +5130,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                       runId={activeThread?.runtime?.activeRunId ?? null}
                       sendShortcut={settings.sendShortcut}
                       isDraftThread={_isLocalDraftThread}
-                      hasMultilinePrompt={hasMultilinePrompt}
+                      hasMultilinePrompt={prompt.includes("\n")}
                       preserveComposerFocusOnPointerDown={isMobileViewport || isComposerResting}
                       onSubmitMessage={handleSubmitMessageStable}
                       onResume={onResume}

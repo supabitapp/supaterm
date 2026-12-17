@@ -11,12 +11,11 @@ import {
 
 import { PANE_FOCUS_KEYBINDING_COMMANDS } from "@supaterm/contracts";
 import { orderedPanes } from "../../chatPanes/layout";
-import { useShortcutHints } from "../../hooks/useShortcutHints";
 import { Kbd } from "../ui/kbd";
 import { openThreadPickerBeside } from "../../chatPanes/actions";
 import { usePaneScope } from "../../chatPanes/paneScope";
 import { useChatPaneStore } from "../../chatPanes/store";
-import { useShortcutLabel } from "../../hooks/useShortcutLabel";
+import { useShortcutHint, useShortcutLabel } from "../../hooks/useShortcutLabel";
 import type { PanelLayoutControlsProps } from "../chat/PanelLayoutControls";
 import { Button } from "../ui/button";
 import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuShortcut, MenuTrigger } from "../ui/menu";
@@ -54,13 +53,12 @@ export function ChatPaneCloseButton({
 }
 
 function PaneFocusHint({ paneId }: { paneId: string }) {
-  const showHints = useShortcutHints(true);
   const command = useChatPaneStore(({ layout }) => {
-    if (!showHints || !layout) return null;
+    if (!layout) return null;
     const index = orderedPanes(layout).findIndex((pane) => pane.id === paneId);
     return PANE_FOCUS_KEYBINDING_COMMANDS[index] ?? null;
   });
-  const shortcut = useShortcutLabel(command);
+  const shortcut = useShortcutHint(command);
   return shortcut ? (
     <Kbd aria-hidden className="absolute end-full me-1">
       {shortcut}

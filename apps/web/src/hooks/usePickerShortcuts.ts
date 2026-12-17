@@ -7,7 +7,7 @@ import {
 } from "@supaterm/contracts";
 import { useEffect, useEffectEvent } from "react";
 
-import { registerShortcutPicker } from "./useShortcutHints";
+import { registerShortcutPicker } from "../shortcutHintState";
 import { isCommandPaletteOpen } from "~/commandPaletteBus";
 import { resolveShortcutCommand, shortcutLabelForCommand } from "~/keybindings";
 

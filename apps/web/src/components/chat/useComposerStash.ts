@@ -14,6 +14,7 @@ import {
 import { flushSync } from "react-dom";
 import { useOwnerWindow } from "../../lib/ownerWindow";
 import { BackgroundThreadContext } from "./backgroundThread";
+import { shortcutLabelForCommand } from "../../keybindings";
 import { collapseExpandedComposerCursor } from "../../composer-logic";
 import { canReferenceThread } from "@supaterm/shared/composerContextReferences";
 import { restoreTrailingTokenSpace } from "@supaterm/shared/composerInlineTokens";
@@ -1068,10 +1069,10 @@ export function useComposerStash(input: {
     }
     if (canStash) void stashCurrentPromptStable();
   });
+  const stashContext = { terminalOpen, modelPickerOpen: isComposerModelPickerOpen };
   const readShortcutContext = useStableCallback(() => ({
+    ...stashContext,
     terminalFocus: getTerminalFocusOwner(view.document.activeElement) !== null,
-    terminalOpen,
-    modelPickerOpen: isComposerModelPickerOpen,
   }));
   const readKeybindings = useStableCallback(() => keybindings);
   const ownsPaneInput = useStableCallback(() => isPaneInputOwner());
@@ -1100,7 +1101,13 @@ export function useComposerStash(input: {
   ]);
 
   return {
-    stashDraft: canStash ? stashCurrentPromptStable : null,
+    stashShortcut: shortcutLabelForCommand(keybindings, "composer.stash", {
+      context: stashContext,
+    }),
+    stashDraft:
+      canStash && !isEditingQueuedMessage && !composerMenuOpen && stashQueue.length === 0
+        ? stashCurrentPromptStable
+        : null,
     stashQueue,
     isStashMenuOpen: openMenuAnchor !== null,
     closeStashMenu,

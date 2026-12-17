@@ -280,6 +280,37 @@ export function ComposerStopButton(props: {
   );
 }
 
+export function ComposerShortcutCue({
+  label,
+  shortcut,
+  onClick,
+}: {
+  label: string;
+  shortcut: string;
+  onClick?: () => void;
+}) {
+  const cue = (
+    <>
+      {label}
+      <Kbd variant="raised">{shortcut}</Kbd>
+    </>
+  );
+  const className =
+    "hidden items-center gap-1.5 whitespace-nowrap text-xs text-muted-foreground pointer-fine:inline-flex";
+  return onClick ? (
+    <button
+      type="button"
+      className={cn(className, "h-7 rounded-md px-1.5 hover:bg-foreground/5 hover:text-foreground")}
+      onPointerDown={(event) => event.preventDefault()}
+      onClick={onClick}
+    >
+      {cue}
+    </button>
+  ) : (
+    <span className={className}>{cue}</span>
+  );
+}
+
 export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
   compact,
   keybindings,
@@ -412,10 +443,10 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
   return (
     <>
       {alternateShortcut ? (
-        <span className="hidden items-center gap-1.5 whitespace-nowrap text-xs text-muted-foreground pointer-fine:inline-flex">
-          {m(FOLLOW_UP_ACTION_LABELS[alternateComposerDispatchAction(followUpBehavior)])}
-          <Kbd variant="raised">{alternateShortcut}</Kbd>
-        </span>
+        <ComposerShortcutCue
+          label={m(FOLLOW_UP_ACTION_LABELS[alternateComposerDispatchAction(followUpBehavior)])}
+          shortcut={alternateShortcut}
+        />
       ) : null}
       {action.stop === "none" ? null : renderStopGenerationButton(false)}
       <Tooltip key="submit">

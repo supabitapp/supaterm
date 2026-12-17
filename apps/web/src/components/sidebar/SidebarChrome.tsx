@@ -22,8 +22,7 @@ import { isElectron } from "../../env";
 import { useHiddenNavigationEntries } from "../../hooks/useHiddenNavigationEntries";
 import { useStartTriage, useTriageEnvironmentId } from "../../hooks/useStartTriage";
 import { Kbd } from "../ui/kbd";
-import { useShortcutHints } from "../../hooks/useShortcutHints";
-import { useShortcutLabel } from "../../hooks/useShortcutLabel";
+import { useShortcutHint, useShortcutLabel } from "../../hooks/useShortcutLabel";
 import { formatShortcutLabel } from "../../keybindings";
 import { cn } from "../../lib/utils";
 import { readLocalApi } from "../../localApi";
@@ -137,7 +136,7 @@ function SidebarSearchButton() {
   const gt = useGT();
   const { isMobile, setOpenMobile } = useSidebarMobile();
   const shortcut = useShortcutLabel("commandPalette.toggle");
-  const showHints = useShortcutHints();
+  const hint = useShortcutHint("commandPalette.toggle");
   return (
     <Tooltip>
       <TooltipTrigger
@@ -155,9 +154,9 @@ function SidebarSearchButton() {
         }
       >
         <SearchIcon />
-        {showHints && shortcut ? (
+        {hint ? (
           <Kbd aria-hidden className="absolute start-full ms-1">
-            {shortcut}
+            {hint}
           </Kbd>
         ) : null}
       </TooltipTrigger>

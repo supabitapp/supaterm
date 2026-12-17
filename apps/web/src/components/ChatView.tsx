@@ -212,7 +212,11 @@ import {
 import { AsyncResult } from "effect/reactivity";
 import { isElectron } from "../env";
 import { useActiveThreadRef } from "../hooks/useActiveThreadRef";
-import { composerRequiresModifier, formatAssistantCitationForComposer } from "../composer-logic";
+import {
+  composerRequiresModifier,
+  composerShortcutContext,
+  formatAssistantCitationForComposer,
+} from "../composer-logic";
 import {
   derivePhase,
   createTimelineEntriesProjector,
@@ -3346,6 +3350,7 @@ export default function ChatView(props: ChatViewProps) {
     if (forkSource !== null) void onForkFromRunStable(forkSource);
   });
 
+  const turnRunning = phase === "running" || (deferredSteering && phase === "connecting");
   const getShortcutContext = (target?: EventTarget | null) => {
     // Each window has its own focus: a thread pop-out's terminal and panel are in its window.
     const activeElement = ownerDocument.activeElement;
@@ -3361,7 +3366,7 @@ export default function ChatView(props: ChatViewProps) {
       modelPickerOpen: composerRef.current?.isModelPickerOpen() ?? false,
       composerFocus: activeElement?.getAttribute("data-testid") === "composer-editor",
       draftThreadRoute: routeKind === "draft",
-      turnRunning: phase === "running" || (deferredSteering && phase === "connecting"),
+      turnRunning,
       // A queued-message edit, question answer, active dictation, or resolving attachment owns the composer.
       composerEmpty:
         !queuedRunEdit.isEditing &&
@@ -3716,13 +3721,11 @@ export default function ChatView(props: ChatViewProps) {
   );
   const steerShortcut =
     effectiveShortcutsForCommand(keybindings, "thread.steerQueuedMessage", {
-      context: {
-        composerFocus: true,
-        editableFocus: true,
-        composerEmpty: false,
-        composerRequiresModifier: queueRequiresModifier,
-        turnRunning: phase === "running" || (deferredSteering && phase === "connecting"),
-      },
+      context: composerShortcutContext({
+        isDraftThread: routeKind === "draft",
+        isRunning: turnRunning,
+        requiresModifier: queueRequiresModifier,
+      }),
     })[0] ?? null;
   const [queueExits, setQueueExits] = useState(0);
   const trackQueueExit = (exit: Promise<boolean>) => {

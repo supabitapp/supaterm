@@ -17,6 +17,7 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { ListChoiceRow as SettingsChoiceRow } from "../../components/ui/ListChoiceRow";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
+import type { HardwareKeyboardCommand } from "../keyboard/hardwareKeyboardCommands";
 import { T, useGT, msg, useMessages, type Msg } from "gt-react-native";
 
 const SEND_MODIFIER = Platform.OS === "android" ? "Ctrl" : "Command";
@@ -38,25 +39,44 @@ const ENTER_BEHAVIOR_OPTIONS: ReadonlyArray<{
   },
 ];
 
+const KEYBOARD_SHORTCUTS: ReadonlyArray<{
+  command: HardwareKeyboardCommand;
+  label: string | Msg;
+  keys: string;
+}> =
+  Platform.OS === "ios"
+    ? [
+        { command: "newTask", label: msg("New thread"), keys: "⌘N" },
+        ...(Platform.isPad
+          ? ([
+              { command: "commandPalette", label: msg("Command palette"), keys: "⌘K" },
+              { command: "thread.jump.1", label: msg("Go to thread"), keys: "⌘1–9" },
+              { command: "toggleSidebar", label: msg("Toggle sidebar"), keys: "⌘\\" },
+            ] as const)
+          : []),
+        { command: "focusSearch", label: msg("Search"), keys: Platform.isPad ? "⌘F" : "⌘F, ⌘K" },
+        { command: "back", label: msg("Back"), keys: "⌘[" },
+        { command: "files", label: msg("Open files"), keys: "⇧⌘F" },
+        { command: "terminal", label: msg("Open terminal"), keys: "⇧⌘T" },
+        { command: "review", label: msg("Review changes"), keys: "⇧⌘R" },
+        { command: "forkThread", label: msg("Fork thread"), keys: "⌥⌘F" },
+        { command: "copyThreadReference", label: msg("Copy PR link or thread"), keys: "⇧⌘C" },
+        { command: "cycleHost", label: msg("Next machine"), keys: "⇧⌘H" },
+      ]
+    : [
+        { command: "forkThread", label: msg("Fork thread"), keys: "Ctrl+Alt+F" },
+        {
+          command: "copyThreadReference",
+          label: msg("Copy PR link or thread"),
+          keys: "Ctrl+Shift+C",
+        },
+        { command: "cycleHost", label: msg("Next machine"), keys: "Ctrl+Shift+H" },
+      ];
+
 export function SettingsKeyboardRouteScreen() {
   const gt = useGT();
   const m = useMessages();
   const insets = useSafeAreaInsets();
-  const shortcuts = [
-    ...(Platform.OS === "ios"
-      ? [
-          { label: gt`New thread`, keys: "⌘N" },
-          { label: Platform.isPad ? gt`Command palette` : gt`Search`, keys: "⌘K" },
-          ...(Platform.isPad ? [{ label: gt`Go to thread`, keys: "⌘1–9" }] : []),
-          { label: gt`Go to file`, keys: "⇧⌘F" },
-          { label: gt`Open terminal`, keys: "⇧⌘T" },
-          { label: gt`Review changes`, keys: "⇧⌘R" },
-        ]
-      : []),
-    { label: gt`Fork thread`, keys: Platform.OS === "ios" ? "⌥⌘F" : "Ctrl+Alt+F" },
-    { label: gt`Copy PR link or thread`, keys: Platform.OS === "ios" ? "⇧⌘C" : "Ctrl+Shift+C" },
-    { label: gt`Next machine`, keys: Platform.OS === "ios" ? "⇧⌘H" : "Ctrl+Shift+H" },
-  ];
   const preferencesResult = useAtomValue(mobilePreferencesAtom);
   const savePreferences = useAtomCommand(saveMobilePreferences);
   const preferencesReady = AsyncResult.isSuccess(preferencesResult) && !preferencesResult.waiting;
@@ -92,10 +112,10 @@ export function SettingsKeyboardRouteScreen() {
           <T>Applies to the composer when a hardware keyboard is connected.</T>
         </Text>
         <SettingsSection title={gt`Keyboard shortcuts`}>
-          {shortcuts.map(({ label, keys }, index) => (
-            <Fragment key={keys}>
+          {KEYBOARD_SHORTCUTS.map(({ command, label, keys }, index) => (
+            <Fragment key={command}>
               {index > 0 ? <ListRowSeparator /> : null}
-              <ListRowLayout label={label} detail={keys} />
+              <ListRowLayout label={m(label)} detail={keys} />
             </Fragment>
           ))}
         </SettingsSection>

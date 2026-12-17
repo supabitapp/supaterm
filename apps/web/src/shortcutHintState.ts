@@ -1,15 +1,13 @@
-import { useSyncExternalStore } from "react";
 import { createStore } from "zustand/vanilla";
 import { deadlineAfter, deadlineStore, type ClockStore } from "@supaterm/client-runtime/clock";
-import { isMacPlatform } from "@supaterm/shared/keybindings";
-import { shortcutModifierStore } from "../shortcutModifierState";
-import { useCommandPaletteStore } from "../commandPaletteStore";
-import { isTerminalFocused, subscribeToTerminalFocusChanges } from "../lib/terminalFocus";
-import { isModelPickerOpen, subscribeToModelPickerVisibility } from "../modelPickerVisibility";
+import { shortcutModifierStore } from "./shortcutModifierState";
+import { useCommandPaletteStore } from "./commandPaletteStore";
+import { isTerminalFocused, subscribeToTerminalFocusChanges } from "./lib/terminalFocus";
+import { isModelPickerOpen, subscribeToModelPickerVisibility } from "./modelPickerVisibility";
 import {
   isRecentThreadSwitcherOpen,
   subscribeToRecentThreadSwitcherOpen,
-} from "../components/recentThreads/recentThreadVisitsStore";
+} from "./components/recentThreads/recentThreadVisitsStore";
 
 const openShortcutPickers = createStore(() => 0);
 
@@ -59,7 +57,8 @@ function createModifierHoldStore(delayMs: number): ClockStore<boolean> {
   };
 }
 
-const modifierHold = createModifierHoldStore(200);
+const SHORTCUT_HINT_DELAY_MS = 200;
+const modifierHold = createModifierHoldStore(SHORTCUT_HINT_DELAY_MS);
 
 export function subscribeToHintInputs(listener: () => void): () => void {
   const unsubscribeHold = modifierHold.subscribe(listener);
@@ -90,16 +89,4 @@ export function shortcutHintsAvailable() {
     openShortcutPickers.getState() === 0 &&
     !isTerminalFocused()
   );
-}
-
-export function useShortcutHints(allowAlt = false) {
-  return useSyncExternalStore(subscribeToHintInputs, () => {
-    if (!shortcutHintsAvailable()) return false;
-    const { metaKey, ctrlKey, shiftKey, altKey } = shortcutModifierStore.getSnapshot();
-    return (
-      !shiftKey &&
-      (allowAlt || !altKey) &&
-      (isMacPlatform(navigator.platform) ? metaKey && !ctrlKey : ctrlKey && !metaKey)
-    );
-  });
 }

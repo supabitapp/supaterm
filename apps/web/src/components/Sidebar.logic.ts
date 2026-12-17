@@ -56,7 +56,7 @@ import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../termina
 import { isRightPanelOpen, selectActiveRightPanel, useRightPanelStore } from "../rightPanelStore";
 import { msg, type M, mSource } from "gt-react";
 import { type MessageResolver } from "../i18n/messages";
-import { shortcutHintsAvailable, subscribeToHintInputs } from "../hooks/useShortcutHints";
+import { shortcutHintsAvailable, subscribeToHintInputs } from "../shortcutHintState";
 
 export {
   formatWorkingDurationLabel,
