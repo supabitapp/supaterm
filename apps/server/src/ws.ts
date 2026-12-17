@@ -15,6 +15,7 @@ import * as NodeHttpServerRequest from "@effect/platform-node/NodeHttpServerRequ
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as AgentTools from "./mcp/AgentTools.ts";
 import * as Orchestrator from "./orchestration-v2/Orchestrator.ts";
+import { CanRememberProjectApproval } from "./orchestration-v2/CommandPolicy.ts";
 import * as PeerClientPairing from "./peer/PeerClientPairing.ts";
 import * as PeerLinkRequests from "./peer/PeerLinkRequests.ts";
 import * as PeerLinks from "./peer/PeerLinks.ts";
@@ -48,6 +49,7 @@ import {
   AuthOrchestrationOperateScope,
   AuthTerminalOperateScope,
   AuthProvidersManageScope,
+  AuthSettingsWriteScope,
   type AuthEnvironmentScope,
   AuthSessionId,
   ProviderDriverKind,
@@ -2943,7 +2945,13 @@ export const layerOrchestrationDispatchWsRpc = (
                             currentSession.scopes.includes(AuthProvidersManageScope),
                         },
                       )
-                  ).pipe(Effect.provide(intakeContext)),
+                  ).pipe(
+                    Effect.provide(intakeContext),
+                    Effect.provideService(
+                      CanRememberProjectApproval,
+                      currentSession.scopes.includes(AuthSettingsWriteScope),
+                    ),
+                  ),
                 )
                 .pipe(
                   Effect.map((result) => ({ sequence: result.sequence })),
@@ -4039,6 +4047,8 @@ export const layerWsRpc = (
             sourceControlRepositories.lookupRepository(input),
           [WS_METHODS.sourceControlCloneRepository]: (input) =>
             sourceControlRepositories.cloneRepository(input),
+          [WS_METHODS.sourceControlPublishHost]: (input) =>
+            sourceControlRepositories.publishHost(input),
           [WS_METHODS.projectCloneStart]: (input) =>
             projectCloneTracker.start(input, {
               createProject: (project) =>

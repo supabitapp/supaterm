@@ -99,6 +99,7 @@ const THREAD_KEYBINDING_COMMANDS = [
   "thread.recent.next",
   "thread.recent.previous",
   "thread.copyReference",
+  "thread.toggleRead",
   "thread.fork",
   "thread.sideChat",
   "thread.mark-done",

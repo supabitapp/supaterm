@@ -2782,8 +2782,7 @@ it("restores timeline minimap interactivity after mouse release in a thread pop-
         <PortalContainerContext value={popoutWindow.document.body}>
           <div style={{ position: "relative", height: "240px", width: "200px" }}>
             <TimelineMinimap
-              hasPersistentGutter
-              hitStripWidth={24}
+              gutter={56}
               position={createTimelineMinimapPosition()}
               items={items}
               stripMap={new Map()}
@@ -2804,10 +2803,12 @@ it("restores timeline minimap interactivity after mouse release in a thread pop-
     '[data-testid="timeline-minimap"] > div > div',
   );
   if (rail === null) throw new Error("expected pop-out minimap rail");
+  const next = rail.querySelector('button[aria-label="Next turn"]')?.parentElement;
   const PopoutMouseEvent = (popoutWindow as typeof window).MouseEvent;
 
   await vi.waitFor(() => {
     expect(rail.className).toContain("pointer-events-auto");
+    expect(next?.className).toContain("pointer-events-auto");
   });
 
   // Dragging across the minimap enters pass-through; releasing in the pop-out restores interactivity.
@@ -2823,6 +2824,7 @@ it("restores timeline minimap interactivity after mouse release in a thread pop-
   });
   await vi.waitFor(() => {
     expect(rail.className).toContain("pointer-events-auto");
+    expect(next?.className).toContain("pointer-events-auto");
   });
 
   // Pressing on the strip and releasing in the pop-out clears the pressed guard for later drags.

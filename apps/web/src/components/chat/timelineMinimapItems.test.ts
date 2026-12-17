@@ -112,7 +112,7 @@ describe("resolveTimelineMinimapPreview", () => {
     const preview = resolveTimelineMinimapPreview({
       id: "turn-1",
       rowIndex: 0,
-      userText: "> [!NOTE]\n> Run the tests first.",
+      userText: "> [!NOTE]  \n> Run the tests first.",
       assistantText: "Done.\n\n> [!warning]\n> The cache is cold.\n\n> [!TIP] Keep this.",
       pin: null,
     });

@@ -1,5 +1,6 @@
 import {
   ClientSettingsSchema,
+  codexMcpToolApprovalKey,
   type ClientSettingsPatch,
   type EnvironmentId,
   isNullableProjectSettingsOverride,
@@ -615,6 +616,16 @@ function droppedSettingKeys(write: ScopedServerWrite, saved: ServerSettings | un
   if (saved === undefined) return [];
   return Object.entries(write.patch).flatMap(([key, value]) => {
     if (key === "projectSettingsOverrideRemovals") return [];
+    if (key === "revokeCodexMcpToolApprovals") {
+      const requested = new Set(
+        write.patch.revokeCodexMcpToolApprovals?.map(codexMcpToolApprovalKey),
+      );
+      return saved.codexMcpToolApprovals.some((approval) =>
+        requested.has(codexMcpToolApprovalKey(approval)),
+      )
+        ? [key]
+        : [];
+    }
     if (key === "backgroundActivity" && write.patch.backgroundActivity !== undefined) {
       // Servers normalize this object, so compare effective values rather than the raw patch.
       const before = resolveServerBackgroundActivitySettings(write.previous);

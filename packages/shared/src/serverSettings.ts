@@ -1,5 +1,6 @@
 import type { ModelPreferences } from "@supaterm/contracts/settings";
 import {
+  codexMcpToolApprovalKey,
   DEFAULT_MODEL_BY_PROVIDER,
   DEFAULT_TEXT_GENERATION_MODEL,
   DEFAULT_TEXT_GENERATION_MODEL_BY_PROVIDER,
@@ -358,12 +359,27 @@ export function applyServerSettingsPatch(
     usageModelAliases: usageModelAliasesPatch,
     secretProviders: secretProvidersPatch,
     mcpServers: mcpServersPatch,
+    rememberCodexMcpToolApproval,
+    revokeCodexMcpToolApprovals,
     // Entry replacement: deepMerge would keep keys the client meant to clear.
     projectSettingsOverrides: projectSettingsOverridesPatch,
     projectSettingsOverrideRemovals,
     nextPromptSuggestionsEnabled,
     ...patchForMerge
   } = patch;
+  let codexMcpToolApprovals = current.codexMcpToolApprovals;
+  if (rememberCodexMcpToolApproval !== undefined) {
+    const key = codexMcpToolApprovalKey(rememberCodexMcpToolApproval);
+    if (!codexMcpToolApprovals.some((approval) => codexMcpToolApprovalKey(approval) === key)) {
+      codexMcpToolApprovals = [...codexMcpToolApprovals, rememberCodexMcpToolApproval];
+    }
+  }
+  if (revokeCodexMcpToolApprovals !== undefined) {
+    const revoked = new Set(revokeCodexMcpToolApprovals.map(codexMcpToolApprovalKey));
+    codexMcpToolApprovals = codexMcpToolApprovals.filter(
+      (approval) => !revoked.has(codexMcpToolApprovalKey(approval)),
+    );
+  }
   const currentBackgroundActivity = normalizeServerBackgroundActivitySettings(current);
   const backgroundActivityPatch =
     backgroundActivityProfile !== undefined
@@ -598,6 +614,7 @@ export function applyServerSettingsPatch(
   );
   const nextWithReplacements = {
     ...nextWithReplacementsBase,
+    codexMcpToolApprovals,
     backgroundActivity: normalizedBackgroundActivity,
   };
   if (!selectionPatch) {

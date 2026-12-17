@@ -3195,6 +3195,8 @@
     " erneut zu versuchen."
   ],
   "bea831d808c58a30": "Server-Update fehlgeschlagen:",
+  "9b790ce8dd1d7938": "Supaterm-Tools",
+  "4794fd5ae2302a97": [["count"], " immer erlaubt"],
   "7d58eea9b7b3617b": "Die Umgebungsdaten konnten nicht synchronisiert werden.",
   "a3bf0c85c10be78d": "Nebenchats können keine Nebenchats starten.",
   "809d0e3585ae77f9": "Subagenten-Threads können keine Nebenchats starten.",
@@ -3387,6 +3389,7 @@
     ]
   ],
   "a413c99814db28ad": "Genehmigung für Push-Hooks",
+  "c28f422543af48ca": "In diesem Projekt immer erlauben",
   "a27e1df3756e7612": "Push-Hooks dieses Repositorys ausführen?",
   "cd0fd292769f4198": "Hook-Datei",
   "86fd5e56fce46f08": "Konfigurierter Hook",
@@ -14763,6 +14766,7 @@
   "8f6d43742110dd63": "Vom Agenten verknüpft",
   "3b86a20ad2f01d95": "Im Stack gefunden",
   "edd5611a96a67013": "Verworfen",
+  "414c9ade40857df8": "Nummer",
   "3d6039f3e56f6448": "Warte auf Status des Hosts",
   "ec8cd2e1f02440f1": [
     ["host"],
@@ -16946,6 +16950,7 @@
   "b5f4d375b3069e2e": "Thread: Forken",
   "9f03dc19434de293": "Thread: Nebenchat",
   "e00cbf1841f27ac5": "Thread: Als erledigt markieren",
+  "30d79ff11cedf981": "Thread: Zwischen gelesen und ungelesen wechseln",
   "81af34b9e2bb4ed7": "Thread: Anheften",
   "33f48a29f21532b7": "Thread: In eigenem Fenster öffnen",
   "8298dd9ebe225f36": "Thread: Titel neu erzeugen",
@@ -18214,7 +18219,6 @@
   "2fcaef7c15ea7ab2": "Update konnte nicht bestätigt werden",
   "a03f1edc7c67a30c": "Bestätigung des Updates fehlgeschlagen.",
   "d37284be709c98cf": "Update konnte nicht installiert werden",
-  "922783a6b2755f58": "Installation fehlgeschlagen.",
   "3ef224a6d1edb064": "Es konnte nicht nach Updates gesucht werden",
   "3bd99f4244a51051": "Suche nach Updates fehlgeschlagen.",
   "a2574f8f3909bcee": "Herunterladen",
@@ -18358,6 +18362,7 @@
   "91a1e640b9760cde": "Diff-Dateien einklappen",
   "5343a6d5a58c9fee": "Aktive Subagenten und verknüpfte Pull Requests zuerst öffnen. Andernfalls „Änderungen“ bei Bearbeitungen an mindestens 3 Dateien oder 50 Zeilen öffnen.",
   "5d5e445250f72be9": "Proaktive Panels",
+  "87fb3f6be3f8e816": ["Genehmigung für ", ["tool"], " widerrufen"],
   "e4ca6af30278cfd4": "Neue Projekte",
   "53f0e24b4a6c4425": "Basisverzeichnis für neue Projekte",
   "bb45f1f3e73b1a88": "Gemischt",
@@ -19426,6 +19431,7 @@
   "d810ec7c6078968a": [["name"], " löschen"],
   "cb40a72a1fc14145": "z. B. Ada, Lin",
   "79bd76f73cb78738": ["Ein Wort oder eine Phrase zu ", ["label"], " hinzufügen"],
+  "a0a40e4f3b7652dd": [["label"], ": Einträge"],
   "77c7740b0f77268b": ["Alias für ", ["term"]],
   "17cac761b50ad02a": "Falschschreibung",
   "3ea184a9c11fcf12": ["Alias für ", ["term"], " hinzufügen"],
@@ -19494,6 +19500,7 @@
   "668fb6a958fc31ba": "Füllwörter entfernen",
   "d1ea42d0cb13accf": "Wörterbuch",
   "855880dd1df18bb9": "Dein Wörterbuch",
+  "6bfbb7478e35f0f6": "Wörterbuch",
   "745975a3581da25c": "Transkripte bereinigen",
   "0e41d5b23fff4d46": "Anweisungen",
   "4ce02140c8e4c830": "Bereinigungsanweisungen",
@@ -19524,6 +19531,23 @@
   "0b5ab0399461fdbd": "Vorhandenes verwenden",
   "790951b4fc82052f": "Modell testen",
   "c613b9c5d54f3c91": "Mikrofone aktualisieren",
+  "08af79b31299d04c": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    {
+      "t": "span",
+      "i": 2,
+      "c": [
+        " über ",
+        {
+          "i": 3,
+          "v": "v"
+        }
+      ]
+    }
+  ],
   "1119a2b45988a069": "Auf diesem Mac",
   "23196cabaa71f1da": "In einer Umgebung",
   "0380a55af2abd035": [

@@ -8,6 +8,7 @@ import { ChatPaneHeaderControls } from "../chatPanes/ChatPaneHeaderControls";
 import { useGT } from "gt-react";
 
 import { isElectron } from "~/env";
+import { textDirection } from "~/textDirection";
 import { linkedThreadSurface } from "../../linkedThreadSurface";
 import { useEnvironment } from "../../state/environments";
 import { useLinkedEnvironments } from "../../state/peerLinks";
@@ -63,7 +64,9 @@ export function LinkedThreadPage(props: {
           <ChatPaneHeaderControls title={title} />
           <WorkspaceBreadcrumb ariaLabel={gt`Thread breadcrumb`}>
             <WorkspaceBreadcrumbItem current>
-              <h1 className="truncate">{title}</h1>
+              <h1 className="truncate" dir={textDirection(title)}>
+                {title}
+              </h1>
             </WorkspaceBreadcrumbItem>
           </WorkspaceBreadcrumb>
           {split && pane ? (

@@ -1,3 +1,7 @@
+import { hasUnseenCompletion } from "../Sidebar.logic";
+import { threadRuntimeCanArchive } from "@supaterm/client-runtime/state/models";
+import { canMarkLatestRunUnread } from "../threadActionMenu.logic";
+import { TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR } from "./composerFocusRedirect";
 import type { EnvironmentThreadShell } from "@supaterm/client-runtime/state/shell";
 import type { ComposerThreadTarget } from "../../composerDraftStore";
 import type { ComposerHandleRef } from "../../composerHandleContext";
@@ -33,7 +37,7 @@ import {
   isBackgroundWorkStopPending,
   type RunStopPresentation,
 } from "@supaterm/client-runtime/state/thread-execution";
-import { useAcknowledgeThreadWoke, useThreadActions } from "../../hooks/useThreadActions";
+import { useMarkThreadVisited, useThreadActions } from "../../hooks/useThreadActions";
 import { markDoneAndAdvance } from "../../markDoneAndAdvance";
 import type { ChatShortcutCommands } from "./useChatShortcuts";
 import { useNowMinute } from "../../hooks/useNowMinute";
@@ -220,10 +224,10 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
     activeThreadShell !== null && serverConfigLoaded
       ? threadWokeAt(activeThreadShell, { now: snoozeClock })
       : null;
-  const acknowledgeThreadWoke = useAcknowledgeThreadWoke();
+  const markThreadVisited = useMarkThreadVisited();
   const acknowledgeActiveThreadWoke = () => {
     if (activeThreadRef === null || activeThreadWokeAt === null) return;
-    acknowledgeThreadWoke(activeThreadRef, activeThreadWokeAt);
+    markThreadVisited(activeThreadRef, activeThreadWokeAt);
   };
   const acknowledgeActiveThreadWokeStable = useStableCallback(acknowledgeActiveThreadWoke);
   const activeThreadLastVisitedAt = activeThreadShell?.lastVisitedAt;
@@ -696,7 +700,7 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
       />
     ) : null;
   })();
-  const { markThreadDone, pinThread, confirmAndUnpinThread } = useThreadActions();
+  const { markThreadDone, markThreadUnread, pinThread, confirmAndUnpinThread } = useThreadActions();
   const toastThreadActionFailure =
     (title: string) => (result: AtomCommandResult<unknown, unknown>) => {
       if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
@@ -710,6 +714,32 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
       );
     };
   const shortcuts = {
+    "thread.toggleRead": ({ repeat }) => {
+      if (
+        !activeThreadRef ||
+        view.document.querySelector(TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR) ||
+        !readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)
+      )
+        return false;
+      const thread = readThreadShell(activeThreadRef);
+      if (
+        !thread ||
+        !canMarkLatestRunUnread(thread.latestRun) ||
+        !threadRuntimeCanArchive(thread.runtime) ||
+        thread.source.latestRunQuiet === true
+      )
+        return false;
+      if (repeat) return;
+      if (hasUnseenCompletion(thread)) {
+        const completedAt = thread.latestRun?.completedAt ?? thread.updatedAt;
+        markThreadVisited(
+          activeThreadRef,
+          Date.parse(thread.updatedAt) > Date.parse(completedAt) ? thread.updatedAt : completedAt,
+        );
+      } else {
+        markThreadUnread(activeThreadRef);
+      }
+    },
     "thread.mark-done": ({ repeat }) => {
       if (!threadTriagePermitted(environmentId)) return false;
       // A held key would toggle back on every repeat; act on the first press only.

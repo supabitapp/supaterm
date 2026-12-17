@@ -3,6 +3,7 @@ import { CommandId, EnvironmentId, MessageId, ProjectId, ThreadId } from "@supat
 import { deriveThreadFeedPresentation } from "../../lib/threadActivity";
 import type { QueuedThreadMessage } from "../../state/thread-outbox-model";
 import {
+  appendAcceptedThreadMessages,
   appendPendingThreadMessages,
   createPendingTurnAppender,
   createThreadFeedGrouping,
@@ -69,6 +70,12 @@ describe("pending timeline messages", () => {
     expect(result).toHaveLength(1);
     expect(result[0]?.pendingMessage).toEqual(queued);
     expect(result[0]?.acknowledged).toBe(false);
+
+    // An audio-only prompt has no text to anchor before the server lists its recording.
+    const accepted = appendAcceptedThreadMessages([], [queued], queued);
+    expect(accepted.map((entry) => entry.id)).toEqual([queued.messageId]);
+    expect(accepted[0]?.pendingMessage).toBe(queued);
+    expect(accepted[0]?.acknowledged).toBe(true);
   });
 
   it("retains local preview sources through presentation until creation is delivered", () => {

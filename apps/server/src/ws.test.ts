@@ -1115,8 +1115,8 @@ it.effect("shares each live event item across subscribers and dedupes bodies per
         },
       },
     ] as ReadonlyArray<OrchestrationV2StoredEvent>);
-    const stringify = yield* Effect.acquireRelease(
-      Effect.sync(() => vi.spyOn(JSON, "stringify")),
+    const byteLength = yield* Effect.acquireRelease(
+      Effect.sync(() => vi.spyOn(Buffer, "byteLength")),
       (spy) => Effect.sync(() => spy.mockRestore()),
     );
     // The EventSink hands every subscriber the same projected objects.
@@ -1143,10 +1143,12 @@ it.effect("shares each live event item across subscribers and dedupes bodies per
       textOmitted: true,
     });
     // The live buffer sizes each shared item once, not once per subscriber.
-    assert.lengthOf(
-      stringify.mock.calls.filter(([value]) => value?.kind === "event"),
-      live.length,
-    );
+    for (const { event } of live) {
+      assert.lengthOf(
+        byteLength.mock.calls.filter(([value]) => value === event.id),
+        1,
+      );
+    }
   }).pipe(Effect.scoped, Effect.provide(ReplayTestLayer)),
 );
 

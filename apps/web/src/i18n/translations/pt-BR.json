@@ -3166,6 +3166,8 @@
     "."
   ],
   "bea831d808c58a30": "Falha ao atualizar o servidor:",
+  "9b790ce8dd1d7938": "Ferramentas do Supaterm",
+  "4794fd5ae2302a97": ["Sempre permitidas: ", ["count"]],
   "7d58eea9b7b3617b": "Não foi possível sincronizar os dados do ambiente.",
   "a3bf0c85c10be78d": "Chats paralelos não podem iniciar chats paralelos.",
   "809d0e3585ae77f9": "Threads de subagentes não podem iniciar chats paralelos.",
@@ -3358,6 +3360,7 @@
     ]
   ],
   "a413c99814db28ad": "Aprovação de hooks de push",
+  "c28f422543af48ca": "Sempre permitir neste projeto",
   "a27e1df3756e7612": "Executar os hooks de push deste repositório?",
   "cd0fd292769f4198": "Arquivo de hook",
   "86fd5e56fce46f08": "Hook configurado",
@@ -14759,6 +14762,7 @@
   "8f6d43742110dd63": "Vinculado pelo agente",
   "3b86a20ad2f01d95": "Encontrado na pilha",
   "edd5611a96a67013": "Dispensado",
+  "414c9ade40857df8": "Número",
   "3d6039f3e56f6448": "Aguardando o estado do host",
   "ec8cd2e1f02440f1": [
     "Pilha de ",
@@ -16924,6 +16928,7 @@
   "b5f4d375b3069e2e": "Thread: fazer fork",
   "9f03dc19434de293": "Thread: chat paralelo",
   "e00cbf1841f27ac5": "Thread: marcar como Concluída",
+  "30d79ff11cedf981": "Thread: alternar entre lida e não lida",
   "81af34b9e2bb4ed7": "Thread: fixar",
   "33f48a29f21532b7": "Thread: abrir em janela separada",
   "8298dd9ebe225f36": "Thread: gerar título novamente",
@@ -18206,7 +18211,6 @@
   "2fcaef7c15ea7ab2": "Não foi possível confirmar a atualização",
   "a03f1edc7c67a30c": "A confirmação da atualização falhou.",
   "d37284be709c98cf": "Não foi possível instalar a atualização",
-  "922783a6b2755f58": "A instalação falhou.",
   "3ef224a6d1edb064": "Não foi possível verificar atualizações",
   "3bd99f4244a51051": "A verificação de atualizações falhou.",
   "a2574f8f3909bcee": "Baixar",
@@ -18346,6 +18350,7 @@
   "91a1e640b9760cde": "recolher arquivos do diff",
   "5343a6d5a58c9fee": "Abre primeiro os subagentes ativos e os pull requests vinculados. Caso contrário, abre Alterações para edições em pelo menos 3 arquivos ou 50 linhas.",
   "5d5e445250f72be9": "painéis proativos",
+  "87fb3f6be3f8e816": ["Revogar a aprovação de ", ["tool"]],
   "e4ca6af30278cfd4": "Novos projetos",
   "53f0e24b4a6c4425": "diretório base para adicionar projetos",
   "bb45f1f3e73b1a88": "Misto",
@@ -19391,6 +19396,7 @@
   "d810ec7c6078968a": ["Excluir ", ["name"]],
   "cb40a72a1fc14145": "Ex.: Ada, Lin",
   "79bd76f73cb78738": ["Adicionar uma palavra ou frase ao ", ["label"]],
+  "a0a40e4f3b7652dd": ["Entradas do ", ["label"]],
   "77c7740b0f77268b": ["Alias de ", ["term"]],
   "17cac761b50ad02a": "Erro de grafia",
   "3ea184a9c11fcf12": ["Adicionar um alias para ", ["term"]],
@@ -19459,6 +19465,7 @@
   "668fb6a958fc31ba": "Remover palavras de preenchimento",
   "d1ea42d0cb13accf": "Dicionário",
   "855880dd1df18bb9": "Seu dicionário",
+  "6bfbb7478e35f0f6": "dicionário",
   "745975a3581da25c": "Limpar transcrições",
   "0e41d5b23fff4d46": "Instruções",
   "4ce02140c8e4c830": "Instruções de limpeza",
@@ -19488,6 +19495,23 @@
   "0b5ab0399461fdbd": "Usar existente",
   "790951b4fc82052f": "Testar modelo",
   "c613b9c5d54f3c91": "Atualizar microfones",
+  "08af79b31299d04c": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    {
+      "t": "span",
+      "i": 2,
+      "c": [
+        " via ",
+        {
+          "i": 3,
+          "v": "v"
+        }
+      ]
+    }
+  ],
   "1119a2b45988a069": "Neste Mac",
   "23196cabaa71f1da": "Em um ambiente",
   "0380a55af2abd035": [

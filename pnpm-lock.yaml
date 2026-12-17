@@ -357,6 +357,7 @@ patchedDependencies:
   effect@4.2.0: 15c9b2ba13f36064f7632ed935b162b6be2d9ac11b85ad81bcd5cef3b667e8ca
   electron-updater@6.8.9: 1155dbd933faab74ff909296e2f5c7fcddd1aa1d150c42683260e7502a3e9293
   expo-audio@58.0.12: f9c6e9cfc9eeedfd82501b4aaf06a670aa8406bf91e19b897f1ae727b856e068
+  expo-camera@58.0.14: 1764985677bc2215652889506d6505cfed4b3d83b706ce69456cf9865c261c1b
   expo-modules-core@58.1.0: 664c5922b030643a22ce05bb70f7b24565a100a9fdb3881f8693affbe0ba3d99
   expo-network@58.0.5: 159c2d760d1cd5102e95df51c20600111e7a72096ef0daea8215d50cae48bd98
   expo-sharing@58.0.23: 427607117ca5b2f01f157ddd9b37fa63951f70bb8d12115da395b64cc696d103
@@ -370,7 +371,7 @@ patchedDependencies:
   micromark-extension-gfm-table@2.1.2: 402d3326edb13ea048fd36fa0cdd74638d4ee53836ee3ae775f85f152ce1a379
   micromark-extension-llm-math@3.1.1-20250610: d03b5888370f4935836f1b7e90242c26acaced5245e73f724b00a6e2bd9b376a
   micromark@4.0.2: cb79edde7eca83bbcaaafb6ceb7b044b81b987314cde4910823b15257ecada67
-  node-pty@1.2.0-beta.15: ff8117509663fe1d5a07ef2648c324e80a9349b7d90401a00a591702615b8b30
+  node-pty@1.2.0-beta.15: baeeeb71bb6889010408bed607ca71f8699497fc26ca4cc7e0eefd006a806eff
   react-native-enriched-markdown@1.2.0-supacode.23: 08695fb827aa6cbf67b5765dfcaa0a1f8c02aeff76cf9ecf88b5bce3c39339de
   react-native-gesture-handler@3.5.0: 171379dd378f8f11e9187876dec2116e5cbf5f21cef6576cdde6956518324f98
   react-native-image-viewing@0.2.2: 33fa15c27a8814179b75b49b54004c7d2575e1a76db3988815d5c1253e04905a
@@ -463,6 +464,9 @@ importers:
       gt-i18n:
         specifier: 12.0.0-samsara.21
         version: 12.0.0-samsara.21(typescript@6.0.3)
+      koffi:
+        specifier: 3.3.6
+        version: 3.3.6
       node-hid:
         specifier: 3.4.0
         version: 3.4.0
@@ -649,8 +653,8 @@ importers:
         specifier: ~58.0.12
         version: 58.0.12(expo@58.0.26)
       expo-camera:
-        specifier: ~58.0.14
-        version: 58.0.14(@types/emscripten@1.41.5)(@types/react@19.3.0)(expo@58.0.26)(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
+        specifier: 58.0.14
+        version: 58.0.14(patch_hash=1764985677bc2215652889506d6505cfed4b3d83b706ce69456cf9865c261c1b)(@types/emscripten@1.41.5)(@types/react@19.3.0)(expo@58.0.26)(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
       expo-clipboard:
         specifier: ~58.0.4
         version: 58.0.4(@types/react@19.3.0)(expo@58.0.26)(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
@@ -963,7 +967,7 @@ importers:
         version: 3.3.6
       node-pty:
         specifier: 1.2.0-beta.15
-        version: 1.2.0-beta.15(patch_hash=ff8117509663fe1d5a07ef2648c324e80a9349b7d90401a00a591702615b8b30)
+        version: 1.2.0-beta.15(patch_hash=baeeeb71bb6889010408bed607ca71f8699497fc26ca4cc7e0eefd006a806eff)
       onnxruntime-node:
         specifier: 1.31.1
         version: 1.31.1
@@ -2221,6 +2225,9 @@ importers:
       hast-util-to-html:
         specifier: ^9.0.5
         version: 9.0.5
+      koffi:
+        specifier: 3.3.6
+        version: 3.3.6
       micromark-util-types:
         specifier: 'catalog:'
         version: 2.0.2
@@ -19024,7 +19031,7 @@ snapshots:
       resolve-from: 5.0.0
       semver: 7.8.5
 
-  expo-camera@58.0.14(@types/emscripten@1.41.5)(@types/react@19.3.0)(expo@58.0.26)(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0):
+  expo-camera@58.0.14(patch_hash=1764985677bc2215652889506d6505cfed4b3d83b706ce69456cf9865c261c1b)(@types/emscripten@1.41.5)(@types/react@19.3.0)(expo@58.0.26)(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0):
     dependencies:
       '@types/react': 19.3.0
       barcode-detector: 3.2.0(@types/emscripten@1.41.5)
@@ -21528,7 +21535,7 @@ snapshots:
 
   node-mock-http@1.0.5: {}
 
-  node-pty@1.2.0-beta.15(patch_hash=ff8117509663fe1d5a07ef2648c324e80a9349b7d90401a00a591702615b8b30):
+  node-pty@1.2.0-beta.15(patch_hash=baeeeb71bb6889010408bed607ca71f8699497fc26ca4cc7e0eefd006a806eff):
     dependencies:
       node-addon-api: 7.1.1
 

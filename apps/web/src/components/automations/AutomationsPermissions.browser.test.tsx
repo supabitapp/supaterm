@@ -65,7 +65,7 @@ vi.mock(import("../../state/entities"), async (original) => ({
   ...(await original()),
   useProjects: (() => state.projects) as never,
   useQuietThreadShell: () => null,
-  useThreadShells: (() => [
+  useDestinationThreadShells: (() => [
     {
       id: ThreadId.make("another-thread"),
       title: "Release notes",

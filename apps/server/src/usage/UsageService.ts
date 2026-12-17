@@ -34,7 +34,7 @@ import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import { HttpClient, HttpClientResponse } from "effect/http";
 
-import { writeFileStringAtomically } from "@supaterm/shared/atomicWrite";
+import { ATOMIC_WRITE_TEMP_PREFIX, writeFileStringAtomically } from "@supaterm/shared/atomicWrite";
 import { formatMalformedUsageWarning } from "@supaterm/shared/usageFormat";
 import * as ServerConfig from "../config.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -75,6 +75,7 @@ import {
   dedupeWithinFile,
   LEGACY_SCAN_CACHE_FILE_NAMES,
   makeScanCacheWriter,
+  scanCacheBase,
   SCAN_CACHE_FILE_NAME,
   type CachedFile,
   type ScanCache,
@@ -142,10 +143,7 @@ const encodeRatesCache = Schema.encodeEffect(Schema.fromJsonString(RatesCacheFil
 const PersistedSummaryCacheFile = Schema.Struct({
   version: Schema.Literal(1),
   contractVersion: Schema.Number,
-  scanCacheSize: Schema.Number,
-  scanCacheMtimeMs: Schema.Number,
-  ratesCacheSize: Schema.Number,
-  ratesCacheMtimeMs: Schema.Number,
+  fingerprint: Schema.String,
   entries: Schema.Array(
     Schema.Struct({
       key: Schema.String,
@@ -162,6 +160,19 @@ const encodePersistedSummaryCache = Schema.encodeEffect(
 
 const ScanCacheJson = Schema.fromJsonString(Schema.Unknown);
 const decodeScanCacheFile = Schema.decodeUnknownEffect(ScanCacheJson);
+function decodeSnapshot(document: unknown) {
+  const files = decodeScanCache(document, transcriptFormats);
+  const saved = document as { readonly baseId?: unknown; readonly files?: unknown } | null;
+  return {
+    files,
+    id: typeof saved?.baseId === "string" ? saved.baseId : undefined,
+    complete:
+      typeof saved?.files === "object" &&
+      saved.files !== null &&
+      Object.keys(saved.files).length === files.size,
+  };
+}
+
 const encodeUsageRecordKey = Schema.encodeSync(ScanCacheJson);
 const CachedSource = Schema.Struct({
   dir: Schema.String,
@@ -877,6 +888,8 @@ export const make = Effect.gen(function* () {
           : decodeScanCacheFile(raw).pipe(Effect.orElseSucceed(() => null)),
       ),
     );
+  let base: ReturnType<typeof scanCacheBase> | undefined;
+  const changesPath = `${scanCachePath}.changes`;
   const loadScanCache = Effect.gen(function* () {
     let document = yield* readDocument(scanCachePath);
     const current = document !== null;
@@ -886,11 +899,9 @@ export const make = Effect.gen(function* () {
       scan.dirty = document !== null;
     }
     // Disk summaries were validated against one snapshot; a peer may have written another since.
-    const loaded = yield* statFingerprint(scanCachePath);
     if (
-      persistedSummaryMeta !== null &&
-      (loaded.size !== persistedSummaryMeta.scanCacheSize ||
-        loaded.mtimeMs !== persistedSummaryMeta.scanCacheMtimeMs)
+      persistedFingerprint !== undefined &&
+      persistedFingerprint !== (yield* summaryFingerprint)
     ) {
       scanCacheChangedSinceBoot = true;
     }
@@ -898,13 +909,24 @@ export const make = Effect.gen(function* () {
       scan.loaded = true;
       return;
     }
-    const decoded = decodeScanCache(document, transcriptFormats);
+    const snapshot = decodeSnapshot(document);
+    const decoded = snapshot.files;
+    let complete = snapshot.complete;
+    if (current && snapshot.id !== undefined) {
+      if (complete) base = scanCacheBase(snapshot.id, decoded);
+      const changes = yield* readDocument(changesPath);
+      if (changes !== null) {
+        const patch = decodeSnapshot(changes);
+        if (patch.id === snapshot.id) {
+          complete = complete && patch.complete;
+          for (const [path, entry] of patch.files) decoded.set(path, entry);
+          document = changes;
+        }
+      }
+    }
     for (const [path, entry] of decoded) setFileCache(path, entry);
     if (current && !scan.dirty) persistedFileCacheVersion = fileCacheVersion;
     scan.loaded = true;
-    const saved = (document as { readonly files?: unknown }).files;
-    const complete =
-      typeof saved === "object" && saved !== null && Object.keys(saved).length === decoded.size;
     const sources = decodeCachedSources(document);
     if (Option.isSome(sources)) {
       for (const [key, source] of Object.entries(sources.value.sources))
@@ -927,12 +949,17 @@ export const make = Effect.gen(function* () {
   const persistedSummaries = new Map<string, PersistedSummaryEntry>();
   let summaryCacheDirty = false;
   let scanCacheChangedSinceBoot = false;
-  let persistedSummaryMeta: {
-    readonly scanCacheSize: number;
-    readonly scanCacheMtimeMs: number;
-    readonly ratesCacheSize: number;
-    readonly ratesCacheMtimeMs: number;
-  } | null = null;
+  let persistedFingerprint: string | undefined;
+  const summaryFingerprint = Effect.gen(function* () {
+    const [scan, changes, rates] = yield* Effect.all([
+      statFingerprint(scanCachePath),
+      statFingerprint(changesPath),
+      statFingerprint(ratesCachePath),
+    ]);
+    return scan.size > 0
+      ? [scan, changes, rates].map(({ size, mtimeMs }) => `${size}:${mtimeMs}`).join("/")
+      : undefined;
+  });
 
   const SAFE_USAGE_ENV_KEYS = new Set([
     "CLAUDE_CONFIG_DIR",
@@ -1045,26 +1072,8 @@ export const make = Effect.gen(function* () {
         const raw = yield* fileSystem.readFileString(summaryCachePath);
         const saved = yield* decodePersistedSummaryCache(raw);
         if (saved.contractVersion !== USAGE_CONTRACT_VERSION) return;
-        const [scanStat, ratesStat] = yield* Effect.all([
-          statFingerprint(scanCachePath),
-          statFingerprint(ratesCachePath),
-        ]);
-        // Drop stale disk snapshots on load so a later flush can never re-stamp them as valid.
-        if (
-          scanStat.size === 0 ||
-          scanStat.size !== saved.scanCacheSize ||
-          scanStat.mtimeMs !== saved.scanCacheMtimeMs ||
-          ratesStat.size !== saved.ratesCacheSize ||
-          ratesStat.mtimeMs !== saved.ratesCacheMtimeMs
-        ) {
-          return;
-        }
-        persistedSummaryMeta = {
-          scanCacheSize: saved.scanCacheSize,
-          scanCacheMtimeMs: saved.scanCacheMtimeMs,
-          ratesCacheSize: saved.ratesCacheSize,
-          ratesCacheMtimeMs: saved.ratesCacheMtimeMs,
-        };
+        if (saved.fingerprint !== (yield* summaryFingerprint)) return;
+        persistedFingerprint = saved.fingerprint;
         for (const entry of saved.entries) {
           if (!persistedSummaries.has(entry.key)) {
             persistedSummaries.set(entry.key, {
@@ -1079,7 +1088,6 @@ export const make = Effect.gen(function* () {
       Duration.infinity,
     );
 
-  const writeScanCache = makeScanCacheWriter();
   // Serialize writes so concurrently finished window scans cannot overwrite newer snapshots.
   const persistLock = yield* Semaphore.make(1);
 
@@ -1090,9 +1098,10 @@ export const make = Effect.gen(function* () {
     for (const fileName of LEGACY_SCAN_CACHE_FILE_NAMES) {
       yield* fileSystem.remove(path.join(config.stateDir, fileName)).pipe(Effect.ignore);
     }
-    const tempPrefixes = [SCAN_CACHE_FILE_NAME, ...LEGACY_SCAN_CACHE_FILE_NAMES].map(
-      (fileName) => `${fileName}.`,
-    );
+    const tempPrefixes = [
+      ATOMIC_WRITE_TEMP_PREFIX,
+      ...[SCAN_CACHE_FILE_NAME, ...LEGACY_SCAN_CACHE_FILE_NAMES].map((fileName) => `${fileName}.`),
+    ];
     const staleBeforeMs = (yield* Clock.currentTimeMillis) - STALE_TEMP_DIRECTORY_MS;
     for (const name of yield* fileSystem.readDirectory(config.stateDir)) {
       if (!tempPrefixes.some((prefix) => name.startsWith(prefix))) continue;
@@ -1114,18 +1123,20 @@ export const make = Effect.gen(function* () {
     if (scan.loaded && scan.dirty) {
       scan.dirty = false;
       const snapshotFileCacheVersion = fileCacheVersion;
-      yield* Effect.sync(() =>
-        writeScanCache(scan.files, {
+      yield* Effect.gen(function* () {
+        const changes = base?.changes(scan.files);
+        const snapshot =
+          changes === undefined ? scanCacheBase(NodeCrypto.randomUUID(), scan.files) : base!;
+        const contents = makeScanCacheWriter()(changes ?? scan.files, {
+          baseId: snapshot.id,
           sources: Object.fromEntries(scan.sources),
           coveredSince: Object.fromEntries(scan.coveredSince),
-        }),
-      ).pipe(
-        Effect.flatMap((contents) => writeCacheFile(scanCachePath, contents)),
-        Effect.tap(() =>
-          Effect.sync(() => {
-            persistedFileCacheVersion = snapshotFileCacheVersion;
-          }),
-        ),
+        });
+        yield* writeCacheFile(changes === undefined ? scanCachePath : changesPath, contents);
+        base = snapshot;
+        persistedFileCacheVersion = snapshotFileCacheVersion;
+        if (changes === undefined) yield* fileSystem.remove(changesPath).pipe(Effect.ignore);
+      }).pipe(
         Effect.andThen(
           Effect.suspend(() => {
             if (supersededFilesRemoved) return Effect.void;
@@ -1148,17 +1159,14 @@ export const make = Effect.gen(function* () {
       persistedFileCacheVersion === fileCacheVersion &&
       persistedRatesVersion === ratesVersion
     ) {
-      const [scanStat, ratesStat] = yield* Effect.all([
-        statFingerprint(scanCachePath),
-        statFingerprint(ratesCachePath),
-      ]);
+      const fingerprint = yield* summaryFingerprint;
       // Keep summaryCacheDirty set if the scan cache snapshot is not on disk yet or drifted from
       // in-memory state, so the next flush writes both together.
       if (
         !scan.dirty &&
         persistedFileCacheVersion === fileCacheVersion &&
         persistedRatesVersion === ratesVersion &&
-        scanStat.size > 0
+        fingerprint !== undefined
       ) {
         summaryCacheDirty = false;
         const matchingEntries: Array<{ readonly key: string; readonly summary: UsageSummary }> = [];
@@ -1176,10 +1184,7 @@ export const make = Effect.gen(function* () {
           const payload = {
             version: 1 as const,
             contractVersion: USAGE_CONTRACT_VERSION,
-            scanCacheSize: scanStat.size,
-            scanCacheMtimeMs: scanStat.mtimeMs,
-            ratesCacheSize: ratesStat.size,
-            ratesCacheMtimeMs: ratesStat.mtimeMs,
+            fingerprint,
             entries: matchingEntries,
           };
           yield* encodePersistedSummaryCache(payload).pipe(
@@ -1711,18 +1716,8 @@ export const make = Effect.gen(function* () {
     if (provisional && input.resolution !== "hour" && !scan.loaded) {
       yield* ensurePersistedSummariesLoaded;
       const saved = persistedSummaries.get(persistedSummaryKey(input, settings))?.summary;
-      if (saved !== undefined && persistedSummaryMeta !== null) {
-        const [scanStat, ratesStat] = yield* Effect.all([
-          statFingerprint(scanCachePath),
-          statFingerprint(ratesCachePath),
-        ]);
-        if (
-          scanStat.size > 0 &&
-          scanStat.size === persistedSummaryMeta.scanCacheSize &&
-          scanStat.mtimeMs === persistedSummaryMeta.scanCacheMtimeMs &&
-          ratesStat.size === persistedSummaryMeta.ratesCacheSize &&
-          ratesStat.mtimeMs === persistedSummaryMeta.ratesCacheMtimeMs
-        ) {
+      if (saved !== undefined && persistedFingerprint !== undefined) {
+        if (persistedFingerprint === (yield* summaryFingerprint)) {
           const countedSources = new Set<string>();
           for (const bucket of saved.buckets) {
             countedSources.add(`${bucket.provider}\0${bucket.sourcePath ?? ""}`);
@@ -2415,7 +2410,8 @@ export const make = Effect.gen(function* () {
                 // Return to the state a restarted server starts in; disk summaries are revalidated.
                 scan = makeScanCacheState();
                 persistedSummaries.clear();
-                persistedSummaryMeta = null;
+                persistedFingerprint = undefined;
+                base = undefined;
                 summaryCacheDirty = false;
                 summaryCache.clear();
                 scanCacheChangedSinceBoot = false;

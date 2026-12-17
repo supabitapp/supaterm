@@ -1,7 +1,7 @@
 import {
+  resolveTimelineMinimapHasPersistentGutter,
   resolveTimelineMinimapMarkCount,
   resolveTimelineMinimapMarkIndex,
-  resolveTimelineMinimapNavigationInteractive,
   resolveTimelineMinimapTopPercent,
   resolveTimelineMinimapIndexFromPointer,
   TIMELINE_MINIMAP_MIN_ITEMS,
@@ -17,6 +17,7 @@ import { cn } from "~/lib/utils";
 import { usePresence } from "~/hooks/usePresence";
 import { T, useGT } from "gt-react";
 import { observeResize } from "~/lib/observeResize";
+import { COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS } from "~/workspaceTitlebar";
 
 // A release outside the window can skip `mouseup`, so the next button-free
 // `mousemove` also counts.
@@ -46,8 +47,7 @@ export const createTimelineMinimapPosition = () =>
   createStore<TimelineMinimapPosition>(() => ({ currentIndex: null, atEnd: false }));
 
 export function TimelineMinimap({
-  hasPersistentGutter,
-  hitStripWidth,
+  gutter,
   position,
   items,
   stripMap,
@@ -55,8 +55,7 @@ export function TimelineMinimap({
   onSelect,
   onStep,
 }: {
-  hasPersistentGutter: boolean;
-  hitStripWidth: number;
+  gutter: number;
   position: StoreApi<TimelineMinimapPosition>;
   items: ReadonlyArray<TimelineMinimapItem>;
   stripMap: Map<string, HTMLSpanElement>;
@@ -88,8 +87,9 @@ export function TimelineMinimap({
 
   const resolvedActiveIndex =
     activeIndex !== null && activeIndex < items.length ? activeIndex : null;
-  const navigationInteractive =
-    resolveTimelineMinimapNavigationInteractive(hitStripWidth) && !passThrough;
+  const hasPersistentGutter = resolveTimelineMinimapHasPersistentGutter(gutter);
+  const hasNavigationRoom = gutter >= 46;
+  const navigationInteractive = hasNavigationRoom && !passThrough;
   const preview = usePresence(resolvedActiveIndex);
   const previewItem =
     preview.value === null ? null : resolveTimelineMinimapPreview(items[preview.value] ?? null);
@@ -142,20 +142,36 @@ export function TimelineMinimap({
   return (
     <div
       className={cn(
-        "group/minimap pointer-events-none absolute inset-y-0 left-0 z-40 w-18",
+        "pointer-events-none absolute inset-y-0 left-0 z-40",
         hasPersistentGutter
           ? "opacity-100"
           : "hidden opacity-0 transition-opacity duration-150 hover:opacity-100 focus-within:opacity-100 [@media(pointer:fine)]:block",
       )}
       data-testid="timeline-minimap"
+      style={{ width: gutter }}
       data-persistent-gutter={hasPersistentGutter ? "true" : "false"}
       ref={wheelTargetRef}
     >
-      <div className="relative h-full w-full select-none">
+      <div
+        className={cn(
+          "grid h-full w-full items-center select-none",
+          // Keep the arrows clear of the collapsed sidebar handle, which ends at x=24px.
+          hasNavigationRoom && "grid-cols-[minmax(0,max-content)_minmax(1rem,1fr)]",
+        )}
+      >
+        {hasNavigationRoom ? (
+          <span
+            className={cn(
+              "pl-(--workspace-gutter-start) [[data-panel-animations=true]_&]:motion-safe:transition-[padding-left] [[data-panel-animations=true]_&]:motion-safe:duration-(--panel-animation-duration) [[data-panel-animations=true]_&]:motion-safe:ease-out",
+              COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS,
+            )}
+          />
+        ) : null}
         <div
           className={cn(
-            "absolute top-1/2 left-3 -translate-y-1/2",
-            hitStripWidth > 0 && !passThrough ? "pointer-events-auto" : "pointer-events-none",
+            "relative w-full",
+            hasNavigationRoom ? "max-w-10" : "max-w-2",
+            gutter > 0 && !passThrough ? "pointer-events-auto" : "pointer-events-none",
           )}
           ref={railRef}
           onMouseDown={(event) => {
@@ -170,10 +186,7 @@ export function TimelineMinimap({
             setPassThrough(true);
             onMouseButtonsReleased(event.currentTarget, () => setPassThrough(false));
           }}
-          style={{
-            height: resolveTimelineMinimapHeightStyle(items.length),
-            width: hitStripWidth,
-          }}
+          style={{ height: resolveTimelineMinimapHeightStyle(items.length) }}
         >
           <TimelineMinimapNavigationButton
             direction="previous"

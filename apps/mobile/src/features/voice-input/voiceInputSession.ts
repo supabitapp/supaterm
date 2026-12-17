@@ -21,6 +21,8 @@ export type VoiceInputTarget = {
   readonly label?: string;
   readonly open?: () => void;
   readonly readDraft: () => VoiceDraftSnapshot | null;
+  readonly waitForDraft?: VoiceInputControllerDependencies["waitForDraft"];
+  readonly readResetGeneration?: (() => number) | undefined;
   readonly commitDraft: VoiceInputControllerDependencies["commitDraft"];
 };
 
@@ -61,13 +63,15 @@ export function createVoiceInputTarget(
   ownerKey: string,
   readText: () => string | null,
   commitDraft: VoiceInputTarget["commitDraft"],
-  selection: VoiceDraftSnapshot["selection"],
+  selection: VoiceDraftSnapshot["selection"] | (() => VoiceDraftSnapshot["selection"]),
 ): VoiceInputTarget {
   return {
     ownerKey,
     readDraft: () => {
       const text = readText();
-      return text === null ? null : { ownerKey, text, selection };
+      return text === null
+        ? null
+        : { ownerKey, text, selection: typeof selection === "function" ? selection() : selection };
     },
     commitDraft,
   };
@@ -82,6 +86,7 @@ export class VoiceInputSession {
   private readonly dependencies: VoiceInputSessionDependencies;
   private target: VoiceInputTarget | null = null;
   private startText: string | null = null;
+  private startRevision: string | number | null = null;
   private onCommit: VoiceInputTarget["commitDraft"] | undefined;
   private recordedMillis = 0;
   private snapshot: VoiceInputSnapshot = {
@@ -103,10 +108,11 @@ export class VoiceInputSession {
     this.controller = new VoiceInputController({
       ...dependencies,
       onStateChange: (state) => this.handleStateChange(state),
-      // The target's selection is fixed at start, so a draft changed since refuses the transcript.
+      waitForDraft: (signal) => this.target?.waitForDraft?.(signal),
       readDraft: () => {
         const draft = this.target?.readDraft() ?? null;
-        return draft?.text === this.startText ? draft : null;
+        const revision = this.target?.readResetGeneration?.() ?? draft?.text;
+        return revision === this.startRevision ? draft : null;
       },
       commitDraft: (text, selection) => {
         this.target?.commitDraft(text, selection);
@@ -184,6 +190,7 @@ export class VoiceInputSession {
     if (voiceInputBlocksSubmission(this.controller.currentState)) return Promise.resolve();
     this.target = target;
     this.startText = target.readDraft()?.text ?? null;
+    this.startRevision = target.readResetGeneration?.() ?? this.startText;
     return this.controller.start();
   }
 

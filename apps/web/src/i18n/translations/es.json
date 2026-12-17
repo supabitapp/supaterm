@@ -3168,6 +3168,8 @@
     "."
   ],
   "bea831d808c58a30": "Falló la actualización del servidor:",
+  "9b790ce8dd1d7938": "Herramientas de Supaterm",
+  "4794fd5ae2302a97": ["Siempre permitidas: ", ["count"]],
   "7d58eea9b7b3617b": "No se pudieron sincronizar los datos del entorno.",
   "a3bf0c85c10be78d": "Los chats laterales no pueden iniciar chats laterales.",
   "809d0e3585ae77f9": "Los hilos de subagentes no pueden iniciar chats laterales.",
@@ -3360,6 +3362,7 @@
     ]
   ],
   "a413c99814db28ad": "Aprobación de hooks de push",
+  "c28f422543af48ca": "Permitir siempre en este proyecto",
   "a27e1df3756e7612": "¿Ejecutar los hooks de push de este repositorio?",
   "cd0fd292769f4198": "Archivo de hook",
   "86fd5e56fce46f08": "Hook configurado",
@@ -14727,6 +14730,7 @@
   "8f6d43742110dd63": "Vinculada por el agente",
   "3b86a20ad2f01d95": "Encontrada en la pila",
   "edd5611a96a67013": "Descartada",
+  "414c9ade40857df8": "Número",
   "3d6039f3e56f6448": "Esperando el estado del host",
   "ec8cd2e1f02440f1": [
     "Pila de ",
@@ -16899,6 +16903,7 @@
   "b5f4d375b3069e2e": "Hilo: bifurcar",
   "9f03dc19434de293": "Hilo: chat lateral",
   "e00cbf1841f27ac5": "Hilo: marcar como terminado",
+  "30d79ff11cedf981": "Hilo: Alternar entre leído y no leído",
   "81af34b9e2bb4ed7": "Hilo: fijar",
   "33f48a29f21532b7": "Hilo: abrir en ventana independiente",
   "8298dd9ebe225f36": "Hilo: regenerar título",
@@ -18187,7 +18192,6 @@
   "2fcaef7c15ea7ab2": "No se pudo confirmar la actualización",
   "a03f1edc7c67a30c": "Falló la confirmación de la actualización.",
   "d37284be709c98cf": "No se pudo instalar la actualización",
-  "922783a6b2755f58": "Falló la instalación.",
   "3ef224a6d1edb064": "No se pudo buscar actualizaciones",
   "3bd99f4244a51051": "Falló la búsqueda de actualizaciones.",
   "a2574f8f3909bcee": "Descargar",
@@ -18331,6 +18335,7 @@
   "91a1e640b9760cde": "contraer archivos del diff",
   "5343a6d5a58c9fee": "Abre primero los subagentes activos y las pull requests vinculadas. Si no hay, abre Cambios cuando se editan al menos 3 archivos o 50 líneas.",
   "5d5e445250f72be9": "paneles proactivos",
+  "87fb3f6be3f8e816": ["Revocar la aprobación de ", ["tool"]],
   "e4ca6af30278cfd4": "Proyectos nuevos",
   "53f0e24b4a6c4425": "directorio base para añadir proyectos",
   "bb45f1f3e73b1a88": "Mixto",
@@ -19377,6 +19382,7 @@
   "d810ec7c6078968a": ["Eliminar ", ["name"]],
   "cb40a72a1fc14145": "p. ej., Ada, Lin",
   "79bd76f73cb78738": ["Añadir una palabra o frase a ", ["label"]],
+  "a0a40e4f3b7652dd": ["Entradas del ", ["label"]],
   "77c7740b0f77268b": ["Alias de ", ["term"]],
   "17cac761b50ad02a": "Error ortográfico",
   "3ea184a9c11fcf12": ["Añadir un alias para ", ["term"]],
@@ -19442,6 +19448,7 @@
   "668fb6a958fc31ba": "Quitar muletillas",
   "d1ea42d0cb13accf": "Diccionario",
   "855880dd1df18bb9": "Tu diccionario",
+  "6bfbb7478e35f0f6": "diccionario",
   "745975a3581da25c": "Limpiar transcripciones",
   "0e41d5b23fff4d46": "Instrucciones",
   "4ce02140c8e4c830": "Instrucciones de limpieza",
@@ -19471,6 +19478,23 @@
   "0b5ab0399461fdbd": "Usar existente",
   "790951b4fc82052f": "Probar modelo",
   "c613b9c5d54f3c91": "Actualizar micrófonos",
+  "08af79b31299d04c": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    {
+      "t": "span",
+      "i": 2,
+      "c": [
+        " a través de ",
+        {
+          "i": 3,
+          "v": "v"
+        }
+      ]
+    }
+  ],
   "1119a2b45988a069": "En este Mac",
   "23196cabaa71f1da": "En un entorno",
   "0380a55af2abd035": [

@@ -1,22 +1,12 @@
-import { useEffect, useRef, type RefObject } from "react";
+import { useEffect, useRef } from "react";
 
 import { usePaneInputOwner } from "../chatPanes/paneScope";
 import { isCommandPaletteOpen } from "../commandPaletteBus";
 import { shouldRedirectInputToComposer } from "../components/chat/composerFocusRedirect";
 import { isElementOfAnyWindow, useOwnerWindow } from "../lib/ownerWindow";
 
-function isFrozenComposerTarget(target: Element, form: HTMLFormElement | null) {
-  return (
-    !!form?.contains(target) &&
-    !!target.closest('[data-testid="composer-editor"]') &&
-    !target.closest("textarea, input, button")
-  );
-}
-
-/** Keep submission shortcuts reachable when the frozen composer loses focus to the page. */
 export function useDictationSubmissionShortcut(input: {
   enabled: boolean;
-  formRef: RefObject<HTMLFormElement | null>;
   onKeyDown(event: KeyboardEvent): void;
 }) {
   const view = useOwnerWindow();
@@ -36,7 +26,6 @@ export function useDictationSubmissionShortcut(input: {
       if (
         target !== view.document.body &&
         target !== view.document.documentElement &&
-        !isFrozenComposerTarget(target, latest.current.formRef.current) &&
         // Focus parked on the chat itself, such as the timeline, belongs to the composer.
         !shouldRedirectInputToComposer(event)
       )

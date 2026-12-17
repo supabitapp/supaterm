@@ -180,17 +180,12 @@ function useMarkThreadUnread() {
   };
 }
 
-/**
- * Clears a thread's Woke marker by recording a visit at the wake time.
- * thread.visit keeps the later of the stored and supplied values, so this
- * syncs to every device.
- */
-export function useAcknowledgeThreadWoke() {
+export function useMarkThreadVisited() {
   const visitThreadMutation = useAtomCommand(threadEnvironment.visit, { reportFailure: false });
-  return (target: ScopedThreadRef, wokeAt: string) => {
+  return (target: ScopedThreadRef, visitedAt: string) => {
     void visitThreadMutation({
       environmentId: target.environmentId,
-      input: { threadId: target.threadId, visitedAt: wokeAt },
+      input: { threadId: target.threadId, visitedAt },
     });
   };
 }
@@ -323,7 +318,7 @@ export function useThreadActions() {
     (store) => store.clearProjectDraftThreadById,
   );
   const clearTerminalUiState = useTerminalUiStateStore((state) => state.clearTerminalUiState);
-  const acknowledgeThreadWoke = useAcknowledgeThreadWoke();
+  const markThreadVisited = useMarkThreadVisited();
   const router = useRouter();
   const handleNewThread = useNewThreadHandler();
 
@@ -418,7 +413,7 @@ export function useThreadActions() {
     expireThreadUndos(threadRef, LIST_PLACEMENT_UNDO_KINDS);
     const wokeAt = threadWokeAt(thread, { now: new Date().toISOString() });
     if (wokeAt !== null) {
-      acknowledgeThreadWoke(threadRef, wokeAt);
+      markThreadVisited(threadRef, wokeAt);
     }
     refreshArchivedThreadsForEnvironment(threadRef.environmentId);
     opts.onArchived?.();
@@ -963,7 +958,7 @@ export function useThreadActions() {
       return result;
     }
     if (wokeAt !== null) {
-      acknowledgeThreadWoke(target, wokeAt);
+      markThreadVisited(target, wokeAt);
     }
     showThreadUndoNotice({
       action: "Done",

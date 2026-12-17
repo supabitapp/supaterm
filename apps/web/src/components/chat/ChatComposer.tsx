@@ -1,3 +1,4 @@
+import { composerAttachmentCancelGeneration } from "./preparingComposerImages";
 import { readCanQueueComposerMessage } from "../../state/composerQueue";
 import { useComposerTypingGuard } from "./useComposerTypingGuard";
 import { insertAttachmentReferencesForDraft } from "./composerAttachmentReferences";
@@ -397,6 +398,7 @@ export interface ChatComposerHandle {
   focusAt: (cursor: number) => void;
   restoreAfterTimelineReachedEnd: () => void;
   collapseForTimelineScrollKey: (key: string) => void;
+  readonly acceptsNewAttachments: boolean;
   addDroppedFiles: (files: File[]) => void;
   /**
    * Stages files only when this composer belongs to `threadRef`: null for another thread, else
@@ -405,7 +407,7 @@ export interface ChatComposerHandle {
   attachFilesToThread: (
     threadRef: ScopedThreadRef,
     files: File[],
-    options?: { readonly focus?: boolean },
+    options?: { readonly focus?: boolean; readonly reservedDraftKey?: string },
   ) => Promise<boolean> | null;
   getAttachmentTargetKey: () => string;
   /** The largest such file `threadRef`'s composer stages, or why it can't; null for another thread. */
@@ -1187,7 +1189,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     ],
     lockedProvider,
     lockedInstanceId:
-      activeThread?.runtime?.providerInstanceId ?? activeThreadModelSelection?.instanceId,
+      activeThreadModelSelection?.instanceId ?? activeThread?.runtime?.providerInstanceId,
   });
   const noProviderAvailable =
     selectedProviderEntry === undefined && multipleModelSelections === null;
@@ -2335,6 +2337,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         })
       : undefined;
   const speechInput = useEnvironmentSpeechInput({
+    allowDraftEdits: true,
+    waitForDraft: (signal) => composerEditorRef.current?.waitForComposition(signal),
+    waitForSubmission: (signal) => pendingDraftWork.wait(attachmentTargetKey, signal),
     environmentId,
     projectId: activeProjectId,
     ownerKey: questionAttachmentTarget ?? composerDraftTargetKey,
@@ -2694,7 +2699,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         return null;
       }
       const queuedOwnerKey = attachmentTargetKey;
+      const cancelGeneration = composerAttachmentCancelGeneration(queuedOwnerKey);
       submitAfterDictation(() => {
+        if (composerAttachmentCancelGeneration(queuedOwnerKey) !== cancelGeneration) return;
         if (composerMountedRef.current && attachmentTargetKeyRef.current === queuedOwnerKey) {
           submitComposerRef.current(dispatchMode, submissionIntent, { afterDictation: true });
         }
@@ -2797,7 +2804,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   }, [submitComposerStable]);
   useDictationSubmissionShortcut({
     enabled: voiceInputActive && !speechInput.preparing,
-    formRef: composerFormRef,
     onKeyDown: (event) => {
       const intent = composerSubmissionIntentForKey({
         event,
@@ -4154,10 +4160,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         setIsComposerScrollCollapsed(true);
       }
     },
+    acceptsNewAttachments: !speechInput.freezesEditor,
     addDroppedFiles: addComposerAttachmentsAndFocus,
     attachFilesToThread: (threadRef, files, options) => {
       if (!composerBelongsToThread(threadRef)) return null;
       const draftKey = attachmentTargetKeyRef.current;
+      if (speechInput.freezesEditor && options?.reservedDraftKey !== draftKey) return null;
       return stageComposerAttachments(files, options).then(({ inserted, staged }) => {
         // Intake can finish after a switch to another chat; leave that chat's caret alone.
         const sameDraft = composerMountedRef.current && attachmentTargetKeyRef.current === draftKey;

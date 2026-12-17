@@ -1,3 +1,4 @@
+import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
 import {
   type DesktopBridge,
   type DesktopUpdateState,
@@ -28,7 +29,6 @@ import {
   manualUpdateGuidance,
   resolveDesktopUpdateButtonAction,
   shouldShowArm64IntelBuildWarning,
-  shouldToastDesktopUpdateActionResult,
 } from "../desktopUpdate.logic";
 import { showDesktopUpdateDownloadedToast } from "../desktopUpdate.toast";
 import { useCheckProviderUpdates } from "../ProviderUpdatesAction";
@@ -142,35 +142,33 @@ export async function downloadLocalUpdate(
     notifyDownloaded,
     reportError = toastUpdateError,
   }: { readonly notifyDownloaded: boolean; readonly reportError?: ReportLocalUpdateError },
-): Promise<boolean> {
+): Promise<string | null> {
   try {
     const result = await bridge.downloadUpdate();
     if (result.completed && notifyDownloaded) {
       showDesktopUpdateDownloadedToast(bridge, result.state, await getMessages());
     }
-    const actionError = shouldToastDesktopUpdateActionResult(result)
-      ? getDesktopUpdateActionError(result)
-      : null;
+    const actionError = getDesktopUpdateActionError(result);
     if (actionError)
       reportError((await getMessages())(msg("Could not download update")), actionError);
-    return result.completed;
+    return result.completed ? getDesktopUpdateDownloadedVersion(result.state) : null;
   } catch (error) {
     const m = await getMessages();
     reportError(
       m(msg("Could not start update download")),
       error instanceof Error ? error.message : m(msg("An unexpected error occurred.")),
     );
-    return false;
+    return null;
   }
 }
 
 export async function installLocalUpdate(
   bridge: DesktopBridge,
+  expectedVersion: string,
   reportError: ReportLocalUpdateError = toastUpdateError,
-  expectedVersion: string | null = null,
 ): Promise<boolean> {
   try {
-    await desktopUpdateRestart.install(bridge, expectedVersion ?? undefined);
+    await desktopUpdateRestart.install(bridge, expectedVersion);
     return true;
   } catch (error) {
     const m = await getMessages();
@@ -180,6 +178,29 @@ export async function installLocalUpdate(
     );
     return false;
   }
+}
+
+export async function confirmAndInstallLocalUpdate(
+  bridge: DesktopBridge,
+  state: DesktopUpdateState,
+) {
+  const version = state.downloadedVersion;
+  if (!version) return;
+  const m = await getMessages();
+  try {
+    const confirmed = await ensureLocalApi().dialogs.confirm(
+      getDesktopUpdateInstallConfirmationMessage(state, m),
+      { initialFocus: "confirm" },
+    );
+    if (!confirmed) return;
+  } catch (error) {
+    toastUpdateError(
+      m(msg("Could not confirm update")),
+      thrownErrorMessage(error, m) ?? m(msg("Update confirmation failed.")),
+    );
+    return;
+  }
+  await installLocalUpdate(bridge, version);
 }
 
 function ManualUpdateNotice({
@@ -258,7 +279,12 @@ function SidebarUpdateControl() {
   const isDownloading = state?.status === "downloading";
   const localUpdateVersion =
     state && action !== "none" ? getDesktopUpdateDownloadedVersion(state) : null;
-  const everything = useUpdateEverything(localUpdateVersion, undefined, isConfirmingEverything);
+  // A ready installer stays on the version the user confirmed. Only a download refreshes the feed.
+  const everything = useUpdateEverything(
+    localUpdateVersion,
+    undefined,
+    isConfirmingEverything && action === "download",
+  );
   const checkProviderUpdates = useCheckProviderUpdates();
   const runsEverything = everything.hasUpdates && !isDownloading;
   // A local update alone still confirms through the dialog when it would leave servers behind.
@@ -327,30 +353,10 @@ function SidebarUpdateControl() {
       return;
     }
 
-    let confirmed = false;
-    try {
-      confirmed = await ensureLocalApi().dialogs.confirm(
-        getDesktopUpdateInstallConfirmationMessage(state, messages),
-        { initialFocus: "confirm" },
-      );
-    } catch (error) {
-      setIsActionPending(false);
-      toastManager.add(
-        stackedThreadToast({
-          type: "error",
-          title: gt`Could not confirm update`,
-          description: error instanceof Error ? error.message : gt`Update confirmation failed.`,
-        }),
-      );
+    if (action === "install") {
+      void confirmAndInstallLocalUpdate(bridge, state).finally(() => setIsActionPending(false));
       return;
     }
-    if (!confirmed) {
-      setIsActionPending(false);
-      return;
-    }
-    void installLocalUpdate(bridge, toastUpdateError, localUpdateVersion).finally(() =>
-      setIsActionPending(false),
-    );
   };
 
   const runEverything = async () => {
@@ -368,8 +374,8 @@ function SidebarUpdateControl() {
           : {}),
         ...(bridge && action !== "none"
           ? {
-              installLocal: (reportError) =>
-                installLocalUpdate(bridge, reportError, localUpdateVersion),
+              installLocal: (reportError, version) =>
+                installLocalUpdate(bridge, version, reportError),
             }
           : {}),
       }),
@@ -435,7 +441,10 @@ function SidebarUpdateControl() {
             current={everything.machines}
             local={local}
             icon={statusIcon}
-            {...(run.localVersion === null && action === "install" && window.desktopBridge
+            {...(run.localVersion === null &&
+            action === "install" &&
+            localUpdateVersion !== null &&
+            window.desktopBridge
               ? {
                   onRestart: async () => {
                     saveUpdateEverythingResult({
@@ -445,13 +454,7 @@ function SidebarUpdateControl() {
                       failures: [],
                       restarting: [],
                     });
-                    if (
-                      !(await installLocalUpdate(
-                        window.desktopBridge!,
-                        toastUpdateError,
-                        localUpdateVersion,
-                      ))
-                    ) {
+                    if (!(await installLocalUpdate(window.desktopBridge!, localUpdateVersion))) {
                       clearSavedUpdateEverythingResult();
                     }
                   },

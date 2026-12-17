@@ -1,3 +1,4 @@
+import { resolveComposerChipRange } from "@supaterm/shared/composerInlineTokens";
 import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
 import * as Dialog from "./ui/Dialog";
 import { ComposerContextId } from "@supaterm/contracts";
@@ -44,6 +45,7 @@ import {
 import { T, useGT, plural, part, useMessages } from "gt-react-native";
 
 export type ComposerEditorProps = NativeComposerEditorProps & {
+  readonly onContextPasteStart?: () => (success: boolean) => void;
   readonly draftKey?: string | null;
   readonly hidden?: boolean;
   readonly environmentId?: EnvironmentId;
@@ -54,6 +56,7 @@ export type ComposerEditorProps = NativeComposerEditorProps & {
 };
 
 export function ComposerEditor({
+  onContextPasteStart,
   draftKey,
   hidden,
   environmentId,
@@ -95,9 +98,13 @@ export function ComposerEditor({
       appendComposerDraftAttachments(draftKey, restored.attachments, { restore: true });
     }
   };
-  const [selected, setSelected] = useState<{ source: string; start: number; end: number } | null>(
-    null,
-  );
+  const [selected, setSelected] = useState<{
+    source: string;
+    start: number;
+    end: number;
+    generation: number;
+    original: string;
+  } | null>(null);
   const linkedEnvironments = useLinkedEnvironments(environmentId ?? null);
   const contextImports = useAtomValue(composerContextImportsAtom);
   const importing = draftKey ? contextImports[draftKey] === true : false;
@@ -115,6 +122,7 @@ export function ComposerEditor({
     const operation = startComposerDraftOperation(draftKey);
     const { signal } = operation;
     setComposerContextImporting(draftKey, true);
+    const finishPaste = onContextPasteStart?.();
     const settled = await settlePromise(async () => {
       const retained = getComposerDraftAfterSelection(draftKey, insertion);
       const cutImageIds = cutComposerDraftImageIds(retained, environmentId);
@@ -127,10 +135,10 @@ export function ComposerEditor({
         linkedEnvironments,
         new Set([...queuedEditAttachmentIds(draftKey), ...cutImageIds.keys()]),
       );
-      if (signal.aborted) return;
+      if (signal.aborted) return false;
       if (!result) {
         insertComposerDraftText(draftKey, clipboard.text, insertion);
-        return;
+        return true;
       }
       const records = result.context.records.map((record) => {
         const reused = "attachmentId" in record ? cutImageIds.get(record.attachmentId) : undefined;
@@ -147,7 +155,7 @@ export function ComposerEditor({
           gt`Could not paste context`,
           gt`Remove some attachments or context items from the draft, then paste again.`,
         );
-        return;
+        return false;
       }
       const warnings: string[] = [];
       if (result.failures.length > 0)
@@ -169,7 +177,9 @@ export function ComposerEditor({
           gt`Some context is unavailable`,
           [...warnings, gt`Those references are marked unavailable.`].join("\n\n"),
         );
+      return warnings.length === 0;
     });
+    finishPaste?.(!signal.aborted && AsyncResult.isSuccess(settled) && settled.value);
     operation.finish();
     setComposerContextImporting(draftKey, false);
     if (AsyncResult.isFailure(settled) && !signal.aborted) {
@@ -251,7 +261,7 @@ export function ComposerEditor({
             });
             return;
           }
-          setSelected(selection);
+          setSelected({ ...selection, generation: readResetGeneration(), original: props.value });
         }}
         onSelectionChange={(selection) => {
           if (draftKey)
@@ -310,11 +320,19 @@ export function ComposerEditor({
             props.readOnly || props.editable === false
               ? undefined
               : () => {
-                  if (props.value.slice(selected.start, selected.end) === selected.source) {
+                  const range =
+                    selected.generation === readResetGeneration()
+                      ? resolveComposerChipRange(
+                          selected.original,
+                          draftKey ? getComposerDraftSnapshot(draftKey).text : props.value,
+                          selected,
+                        )
+                      : null;
+                  if (range) {
                     changeText(
-                      props.value.slice(0, selected.start) + props.value.slice(selected.end),
+                      range.current.slice(0, range.start) + range.current.slice(range.end),
                     );
-                    props.onSelectionChange?.({ start: selected.start, end: selected.start });
+                    props.onSelectionChange?.({ start: range.start, end: range.start });
                   }
                   setSelected(null);
                 }

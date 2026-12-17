@@ -6,6 +6,7 @@ import {
   RunAttemptId,
   MessageId,
   EventId,
+  IssueTrackerKind,
   TurnItemId,
   type OrchestrationV2Run,
   type OrchestrationV2AppThread,
@@ -20,9 +21,9 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as Layer from "effect/Layer";
 
 import {
-  makeSubagentChildThread,
   delegatedTaskProgress,
   subagentResultForRun,
+  makeSubagentChildThread,
   makeSubagentConversationArtifacts,
   subagentThreadTitle,
 } from "@supaterm/provider-core/server/subagentProjection";
@@ -200,6 +201,39 @@ function taskFixture() {
   };
   return { projection: { ...projection, runs: [run] }, run };
 }
+
+it("starts a subagent child with none of the parent's issue links", () => {
+  const parent: OrchestrationV2AppThread = {
+    ...makeParentThread(),
+    issues: [
+      {
+        tracker: IssueTrackerKind.make("github"),
+        host: "github.com",
+        scope: "acme/widgets",
+        key: "42",
+        projectId: ProjectId.make("project:subagent-snooze"),
+        url: "https://github.com/acme/widgets/issues/42",
+        source: "agent",
+        linkedAt: "2026-07-24T09:01:00.000Z",
+        displayKey: "#42",
+        title: "Parent's issue",
+      },
+    ],
+  };
+  const child = makeSubagentChildThread({
+    parentThread: parent,
+    childThreadId: ThreadId.make("thread:subagent-child"),
+    parentNodeId: NodeId.make("node:delegated-task"),
+    activeProviderThreadId: null,
+    providerInstanceId: parentProviderInstanceId,
+    modelSelection: parentModelSelection,
+    title: "Child",
+    now: childCreatedAt,
+    createdBy: "agent",
+    creationSource: "mcp",
+  });
+  assert.deepStrictEqual(child.issues ?? [], []);
+});
 
 it("truncates long subagent titles at a grapheme boundary", () => {
   const title = subagentThreadTitle({

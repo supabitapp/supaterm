@@ -66,6 +66,8 @@ export type VoiceInputTarget = {
   /** A target that can outlive its editor (a thread draft) keeps recording when the owner changes. */
   readonly persistent: boolean;
   readonly open: (() => void) | null;
+  readonly waitForDraft?: VoiceInputControllerDependencies["waitForDraft"];
+  readonly waitForSubmission?: VoiceInputControllerDependencies["waitForDraft"];
   readonly readDraft: () => DraftInput | null;
   readonly commitDraft: (text: string, selection: DraftInput["selection"]) => void;
   readonly readContext: () => VoiceRecordingContext;
@@ -76,6 +78,7 @@ export type VoiceInputSessionSnapshot = {
   readonly target: VoiceInputTarget | null;
   /** Wall-clock start of the current recording, so every view shows the same elapsed time. */
   readonly recordingStartedAt: number | null;
+  readonly sendPending: boolean;
 };
 
 export type VoiceInputSessionActivity = {
@@ -126,6 +129,7 @@ export class VoiceInputSession {
     state: IDLE_VOICE_STATE,
     target: null,
     recordingStartedAt: null,
+    sendPending: false,
   };
   private activity = SILENT_ACTIVITY;
   private readonly listeners = new Set<() => void>();
@@ -253,6 +257,14 @@ export class VoiceInputSession {
           description: detail ? `${detail} ${added}` : added,
         });
       },
+      waitForDraft: (signal) => {
+        const target = this.target;
+        const waiting = this.pendingSubmission && target?.waitForSubmission?.(signal);
+        if (!waiting) return target?.waitForDraft?.(signal);
+        return waiting.then(() =>
+          signal.aborted ? undefined : this.target?.waitForDraft?.(signal),
+        );
+      },
       readDraft: (): VoiceDraftSnapshot | null => {
         const target = this.target;
         const draft = target?.readDraft();
@@ -271,7 +283,12 @@ export class VoiceInputSession {
         if (cue) playVoiceInputCue(cue);
         const recordingStartedAt =
           state.phase !== "recording" ? null : (this.snapshot.recordingStartedAt ?? Date.now());
-        this.publish({ ...this.snapshot, state, recordingStartedAt });
+        this.publish({
+          ...this.snapshot,
+          state,
+          recordingStartedAt,
+          sendPending: voiceInputBlocksSubmission(state) && this.pendingSubmission !== null,
+        });
         if (state.phase !== "recording" && state.phase !== "transcribing")
           this.publishActivity(SILENT_ACTIVITY);
         if (state.phase === "error") {
@@ -324,7 +341,7 @@ export class VoiceInputSession {
     this.target = target;
     this.onSpeechStatus = onSpeechStatus;
     this.publishActivity(SILENT_ACTIVITY);
-    this.publish({ ...this.snapshot, target });
+    this.publish({ ...this.snapshot, target, sendPending: false });
     return this.controller.start();
   }
 
@@ -345,6 +362,7 @@ export class VoiceInputSession {
       return false;
     }
     this.pendingSubmission = { ownerKey, submit };
+    this.publish({ ...this.snapshot, sendPending: true });
     if (this.controller.currentState.phase === "recording") {
       void this.controller.stop();
     }
@@ -511,6 +529,7 @@ const IDLE_SNAPSHOT: VoiceInputSessionSnapshot = {
   state: IDLE_VOICE_STATE,
   target: null,
   recordingStartedAt: null,
+  sendPending: false,
 };
 const noSubscription = () => () => {};
 

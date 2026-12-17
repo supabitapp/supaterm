@@ -28,9 +28,13 @@ import * as ServiceLauncherClient from "./serviceLauncherClient.ts";
 import { SERVICE_LAUNCHER_PROTOCOL } from "./serviceProtocol.ts";
 import * as ServerSelfUpdate from "./selfUpdate.ts";
 
+const nextMajor = Number(packageJson.version.split(".")[0]) + 1;
+const nextRelease = `${nextMajor}.1.0`;
+
 interface HarnessOptions {
   readonly mode?: "web" | "desktop";
   readonly managed?: boolean;
+  readonly version?: string;
   readonly launcherProtocol?: 3 | typeof SERVICE_LAUNCHER_PROTOCOL;
   readonly preflight?: "ready" | "blocked";
   readonly preflightDuration?: Duration.Input;
@@ -50,6 +54,7 @@ const releaseHttpClient = (
   order: string[],
   beforeDownload?: Effect.Effect<void>,
   urls: string[] = [],
+  version = "1.1.0",
 ) =>
   HttpClient.make((request) =>
     Effect.gen(function* () {
@@ -61,7 +66,7 @@ const releaseHttpClient = (
         ).join("");
         return HttpClientResponse.fromWeb(
           request,
-          new Response(`${hex}  supaterm-1.1.0-linux-x64.tar.gz\n`),
+          new Response(`${hex}  supaterm-${version}-linux-x64.tar.gz\n`),
         );
       }
       if (beforeDownload) yield* beforeDownload;
@@ -132,10 +137,11 @@ const makeHarness = Effect.fn("test.make_self_update_harness")(function* (
         // Like a release, report back the launcher protocol the server named.
         const named = input.args[input.args.indexOf("--launcher-protocol") + 1];
         preflightProtocols.push(named);
+        const version = options.version ?? "1.1.0";
         const result =
           options.preflight === "blocked"
-            ? { status: "blocked", version: "1.1.0", reason: "local update required" }
-            : { status: "ready", version: "1.1.0", launcherProtocol: Number(named) };
+            ? { status: "blocked", version, reason: "local update required" }
+            : { status: "ready", version, launcherProtocol: Number(named) };
         return {
           stdout: JSON.stringify(result),
           stderr: "",
@@ -291,6 +297,8 @@ it.layer(NodeServices.layer)("server self update", (it) => {
           (yield* harness.selfUpdate.update({ targetVersion: "1.1.0" }).pipe(Effect.flip)).reason,
         ).toBe("Example Corp manages Supaterm updates.");
       }
+      yield* TestClock.adjust("1 hour");
+      expect([...service.urls, ...desktop.urls]).toEqual([]);
       expect([...service.order, ...desktop.order]).toEqual([]);
     }),
   );
@@ -334,11 +342,13 @@ it.layer(NodeServices.layer)("server self update", (it) => {
         mode: "desktop",
         desktopAppUpdate: {
           available: true,
-          run: (reportProgress) =>
-            reportProgress("downloading").pipe(
+          run: (reportProgress, target) => {
+            expect(target).toEqual({ targetVersion: "1.1.0" });
+            return reportProgress("downloading").pipe(
               Effect.andThen(reportProgress("installing")),
               Effect.as({ targetVersion: "1.2.0", method: "desktop-app" as const }),
-            ),
+            );
+          },
           commit: () => Effect.never,
         },
       });
@@ -403,6 +413,49 @@ it.layer(NodeServices.layer)("server self update", (it) => {
       );
       expect(order).toEqual(["download", "extract", "preflight", "accept"]);
     }),
+  );
+
+  it.effect(
+    "an update during a background mirror download shares the archive and restarts once",
+    () =>
+      Effect.gen(function* () {
+        const downloading = yield* Deferred.make<void>();
+        const release = yield* Deferred.make<void>();
+        const transfers: string[] = [];
+        const version = nextRelease;
+        const { selfUpdate, order } = yield* makeHarness({
+          version,
+          policy: {
+            schemaVersion: 1,
+            organization: "Example Corp",
+            limits: { updates: { mode: "auto", feedUrl: "https://updates.example.com/" } },
+          },
+          httpClient: releaseHttpClient(
+            transfers,
+            Deferred.succeed(downloading, undefined).pipe(Effect.andThen(Deferred.await(release))),
+            [],
+            version,
+          ).pipe(
+            HttpClient.transform((response, request) =>
+              request.url.startsWith("https://updates.example.com/latest")
+                ? Effect.succeed(
+                    HttpClientResponse.fromWeb(request, new Response(`version: ${version}`)),
+                  )
+                : response,
+            ),
+          ),
+        });
+        yield* TestClock.adjust("1 minute");
+        yield* Deferred.await(downloading);
+        expect(order).toEqual([]);
+        const install = yield* Effect.forkChild(selfUpdate.update({ targetVersion: version }), {
+          startImmediately: true,
+        });
+        yield* Deferred.succeed(release, undefined);
+        expect((yield* Fiber.join(install)).updateId).toBe("launcher-id");
+        expect(transfers).toEqual(["download"]);
+        expect(order).toEqual(["extract", "preflight", "preflight", "accept"]);
+      }),
   );
 
   it.effect("keeps preparing after the progress stream closes", () =>
@@ -481,7 +534,11 @@ it.layer(NodeServices.layer)("pruning runtimes on start", (it) => {
     const baseDir = input.symlinkedHome ? path.join(tempDir, "linked-home") : realHome;
     const versionsDir = path.join(baseDir, "runtime", "versions");
     yield* TestClock.setTime(24 * 60 * 60 * 1000);
-    for (const version of [staleVersion, packageJson.version]) {
+    for (const version of [
+      staleVersion,
+      packageJson.version,
+      ...(input.managed ? [`${nextMajor}.0.0`, nextRelease] : []),
+    ]) {
       const directory = path.join(realHome, "runtime", "versions", version);
       yield* fs.makeDirectory(directory, { recursive: true });
       yield* fs.writeFileString(path.join(directory, "supaterm"), "");
@@ -515,7 +572,7 @@ it.layer(NodeServices.layer)("pruning runtimes on start", (it) => {
       input.executable === "own runtime"
         ? yield* fs.realPath(path.join(versionsDir, packageJson.version, "supaterm"))
         : "/usr/local/bin/node";
-    const removed = yield* ServerSelfUpdate.pruneRuntimesOnStart({
+    const removed = yield* ServerSelfUpdate.pruneRuntimes({
       baseDir,
       managed: input.managed ?? false,
     }).pipe(
@@ -546,8 +603,8 @@ it.layer(NodeServices.layer)("pruning runtimes on start", (it) => {
 
   it.effect("prunes for a boot-service server wherever it runs from", () =>
     Effect.gen(function* () {
-      const { removed } = yield* pruneOnStart({ executable: "elsewhere", managed: true });
-      expect(removed).toEqual([staleVersion]);
+      const { remaining } = yield* pruneOnStart({ executable: "elsewhere", managed: true });
+      expect(remaining).toEqual([packageJson.version, nextRelease].toSorted());
     }),
   );
 

@@ -1,7 +1,7 @@
 import { StackActions, useRoute, useFocusEffect } from "@react-navigation/native";
 import * as Haptics from "expo-haptics";
 import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
-import { Keyboard } from "react-native";
+
 import {
   voiceInputBlocksSubmission,
   voiceLevelDisplay,
@@ -16,6 +16,7 @@ import { useVoicePrewarm, useGlobalVoiceInput } from "./VoiceInputProvider";
 import { currentVoiceDestination } from "./voiceDestination";
 import {
   createVoiceInputTarget,
+  type VoiceInputTarget,
   type VoiceInputSession,
   type VoiceMessageRecording,
 } from "./voiceInputSession";
@@ -40,6 +41,8 @@ export function useVoiceInputController(input: {
   readonly ownerKey: string | null;
   readonly label: string;
   readonly readDraftMessage: () => string | null;
+  readonly readResetGeneration?: VoiceInputTarget["readResetGeneration"];
+  readonly waitForDraft?: VoiceInputTarget["waitForDraft"];
   readonly selection: ComposerEditorSelection;
   readonly disabled?: boolean;
   readonly hidden?: boolean;
@@ -94,7 +97,7 @@ export function useVoiceInputController(input: {
     if (!ownerKey || captured.disabled) return;
     const ownsDraft = () => mounted.current && latestInput.current.ownerKey === ownerKey;
     stopIntent.current = null;
-    Keyboard.dismiss();
+
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     void session.start({
       ...createVoiceInputTarget(
@@ -106,8 +109,10 @@ export function useVoiceInputController(input: {
             latestInput.current.onChangeSelection(selection);
           }
         },
-        captured.selection,
+        () => (ownsDraft() ? latestInput.current : captured).selection,
       ),
+      readResetGeneration: captured.readResetGeneration,
+      waitForDraft: captured.waitForDraft,
       label: captured.label,
       open: () => {
         const root = rootNavigationRef.getRootState();
@@ -200,7 +205,7 @@ export function useVoiceInputController(input: {
     audioLevels: global.audioLevels,
     elapsedSeconds: global.elapsedSeconds,
     isBusy,
-    freezesEditor: isBusy,
+    freezesEditor: isBusy && (!input.readResetGeneration || state.phase !== "recording"),
     blocksSubmission: isBusy,
     sendsVoiceMessage,
     start,

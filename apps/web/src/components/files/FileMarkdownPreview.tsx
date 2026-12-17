@@ -2,12 +2,16 @@ import type { ScopedThreadRef } from "@supaterm/contracts";
 
 import ChatMarkdown from "~/components/ChatMarkdown";
 import { resolvePathLinkTarget } from "@supaterm/shared/fileLinks";
+import { isWindowsAbsolutePath } from "@supaterm/shared/path";
 import { maskMarkdownFrontmatter } from "@supaterm/shared/markdownFrontmatter";
 import { FOOTNOTE_REHYPE_PLUGINS, type FootnotesMode } from "./FileMarkdownPreview.logic";
 
 /** The folder a Markdown file's relative links and images resolve from. */
 export function fileMarkdownBaseDir(cwd: string, relativePath: string): string {
-  const lastSeparator = Math.max(relativePath.lastIndexOf("/"), relativePath.lastIndexOf("\\"));
+  const slash = relativePath.lastIndexOf("/");
+  const lastSeparator = isWindowsAbsolutePath(cwd)
+    ? Math.max(slash, relativePath.lastIndexOf("\\"))
+    : slash;
   return lastSeparator >= 0
     ? resolvePathLinkTarget(relativePath.slice(0, lastSeparator + 1), cwd)
     : cwd;

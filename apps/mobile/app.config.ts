@@ -312,7 +312,8 @@ const sharingPlugin: NonNullable<ExpoConfig["plugins"]>[number] = [
   },
 ];
 
-const MICROPHONE_PERMISSION = "Allow Supaterm to use your microphone for voice input.";
+const microphonePermission =
+  "Allow Supaterm to use your microphone for voice input and video recording.";
 
 const config: ExpoConfig = {
   name: variant.appName,
@@ -490,7 +491,7 @@ const config: ExpoConfig = {
     [
       "expo-audio",
       {
-        microphonePermission: MICROPHONE_PERMISSION,
+        microphonePermission,
         recordAudioAndroid: true,
         enableBackgroundPlayback: false,
         enableBackgroundRecording: false,
@@ -500,14 +501,14 @@ const config: ExpoConfig = {
       "expo-camera",
       {
         cameraPermission:
-          "Allow Supaterm to use your camera to scan pairing QR codes and take photos to attach.",
-        microphonePermission: false,
+          "Allow Supaterm to use your camera to scan pairing QR codes and capture photos and videos to attach.",
+        microphonePermission,
         barcodeScannerEnabled: true,
-        recordAudioAndroid: false,
+        recordAudioAndroid: true,
       },
     ],
     // `false` here would block RECORD_AUDIO on Android, which voice input needs.
-    ["expo-image-picker", { photosPermission: false, microphonePermission: MICROPHONE_PERMISSION }],
+    ["expo-image-picker", { photosPermission: false, microphonePermission }],
     [
       "expo-splash-screen",
       {

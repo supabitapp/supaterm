@@ -17,6 +17,12 @@ Configure the default for new threads in **Settings → Threads → New threads 
 - **Questions**: Permission modes never stop an agent from asking clarifying questions. Unanswered Codex and Claude questions close after two minutes, with a warning in the final 20 seconds. Typing or selecting an option pauses the countdown. A closed question gets no answer; permission approvals keep waiting.
 - **Subagents**: Approval requests from [subagents](./subagents.md) appear in the parent conversation with the subagent's name, so you can approve without switching threads.
 
+## Remembering Supaterm tool approvals
+
+When Codex asks to run a built-in Supaterm tool, such as starting a delegate, choose **Always allow in this project** to remember your approval for that tool and Codex instance. New threads in the same project use the saved approval.
+
+Open **Settings → Threads → Supaterm tools** to revoke an approval. **Reset all** clears the approvals shown by your current filters.
+
 ## Git push hooks below Full access
 
 When an agent below **Full access** opens a PR using Supaterm's built-in pull request tool and the push would execute local Git hooks (`pre-push`, `reference-transaction`, or `hook.<name>.command`), Supaterm prompts you every time, naming the branch and hook files or commands, before pushing.

@@ -124,6 +124,7 @@ const BLOCKED_BY_OPEN_LAYER: ReadonlySet<KeybindingCommand> = new Set([
   "rightPanel.toggleMaximized",
   "terminal.toggle",
   "thread.mark-done",
+  "thread.toggleRead",
   "thread.pin",
   "thread.popout",
   "thread.regenerateTitle",

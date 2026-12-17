@@ -63,6 +63,9 @@ export function useAvailableSettingsSearchItems() {
     hasThreadAutoMarkDone,
     hasFastWorktreeCheckoutEnvironment,
     hasPeerLinkHost,
+    hasToolApprovals: environments.some(
+      (environment) => environment.serverConfig?.settings.codexMcpToolApprovals.length,
+    ),
     hasPrimaryEnvironment: primaryEnvironmentId !== null,
     hasSecretProvidersEnvironment,
   });
