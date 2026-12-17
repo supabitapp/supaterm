@@ -219,7 +219,6 @@ export function AppearancePreferencesProvider(props: { readonly children: ReactN
   const androidNavigationStyle = resolveAndroidNavigationStyle(
     storedPreferences?.androidNavigationStyle,
     manufacturer,
-    process.env.EXPO_PUBLIC_SUPATERM_FLOATING_TABS === "1",
   );
   const themeMode = normalizeMobileThemeMode(storedPreferences?.themeMode);
   const themeAppearance = themeMode === "system" ? systemColorScheme : themeMode;
