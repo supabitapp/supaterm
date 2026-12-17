@@ -240,6 +240,52 @@ describe("ChatComposer handle", () => {
     await act(async () => store.setReferenceContexts(THREAD_REF, [renamed]));
     expect(composerRef.current!.getSendContext().referenceContexts).toEqual([renamed]);
   });
+
+  it("sends every selected model with the settings the composer shows for its provider", async () => {
+    const composerRef = createRef<ChatComposerHandle | null>();
+    const claude = ProviderInstanceId.make("claudeAgent");
+    const capabilities = {
+      optionDescriptors: [
+        {
+          id: "effort",
+          label: "Effort",
+          type: "select" as const,
+          options: [
+            { id: "medium", label: "Medium", isDefault: true },
+            { id: "high", label: "High" },
+          ],
+        },
+      ],
+    };
+    const opus = {
+      slug: "claude-opus-5-5",
+      name: "Claude Opus 5.5",
+      isCustom: false,
+      capabilities,
+    };
+    const fable = { ...opus, slug: "claude-fable-5-2", name: "Claude Fable 5.2" };
+    const high = [{ id: "effort", value: "high" }];
+    await using _screen = await render(
+      <ChatComposer
+        {...composerProps(composerRef)}
+        routeKind="draft"
+        supportsMultipleModels
+        providerStatuses={[
+          readyProvider("claudeAgent", "claudeAgent", opus, { models: [opus, fable] }),
+        ]}
+        activeProjectDefaultModelSelection={{ instanceId: claude, model: opus.slug, options: high }}
+        multipleModelSelections={[
+          { instanceId: claude, model: opus.slug },
+          { instanceId: claude, model: fable.slug },
+        ]}
+      />,
+    );
+
+    expect(composerRef.current!.getSendContext().multipleModelSelections).toEqual([
+      { instanceId: claude, model: opus.slug, options: high },
+      { instanceId: claude, model: fable.slug, options: high },
+    ]);
+  });
 });
 
 describe("ChatComposer prompt history", () => {

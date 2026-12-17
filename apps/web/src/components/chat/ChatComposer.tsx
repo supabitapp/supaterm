@@ -4418,7 +4418,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
               selection.instanceId === selectedModelSelection.instanceId &&
               selection.model === selectedModelSelection.model
                 ? selectedModelSelection
-                : selection,
+                : createModelSelection(
+                    selection.instanceId,
+                    selection.model,
+                    composerModelOptions?.[selection.instanceId],
+                  ),
             )
           : null,
       providerAvailable:
