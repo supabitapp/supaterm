@@ -51,7 +51,7 @@ export function SegmentedControl<Value extends string | number>(
           if (option.value !== props.selected) void Haptics.selectionAsync();
           props.onSelect(option.value);
         }}
-        style={{ height: props.size === "compact" ? 32 : 36 }}
+        style={{ height: props.size === "comfortable" ? 48 : props.size === "compact" ? 32 : 36 }}
       />
     </View>
   );

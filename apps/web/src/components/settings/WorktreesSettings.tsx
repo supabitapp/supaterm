@@ -20,9 +20,9 @@ export function WorktreesSettingsPanel() {
         title={gt({ context: "settings section about creating worktrees" })`Creation`}
       >
         {!isProjectScope && <WorktreesDirectoryRow />}
-        {!isProjectScope && <FastWorktreeCheckoutRow />}
         <StartFromRemoteRow />
         <WorktreeSubmodulesRow />
+        {!isProjectScope && <FastWorktreeCheckoutRow />}
       </SettingsSection>
       <SettingsSection id="worktree-branches" title={gt`Branches`}>
         <BranchNamingSettings />

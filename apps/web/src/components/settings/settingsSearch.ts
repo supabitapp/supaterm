@@ -1202,7 +1202,6 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "browser-profiles",
     title: msg("Browser profiles"),
     to: "/settings/browser",
-    targetId: "browser",
     searchTerms: [msg("Browsing")],
   },
   {

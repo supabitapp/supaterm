@@ -1,3 +1,4 @@
+import { View } from "react-native";
 import { errorDisplayMessage } from "@supaterm/client-runtime/errors";
 import * as Dialog from "../../components/ui/Dialog";
 import { useAtom, useAtomValue } from "@effect/atom-react";
@@ -269,55 +270,58 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
             {config && !outdated ? (
               <>
                 <SettingsSection title="Supaterm">
-                  <ListRowLayout
-                    icon="info.circle"
-                    label={gt`Version ${{ version: version ?? "" }}`}
-                    meta={
-                      <>
-                        {managedPolicy ? (
-                          <Text textRole="footnote" className="text-foreground-muted">
-                            <T>
-                              Managed by <Var>{managedPolicy.organization}</Var>
-                            </T>
-                          </Text>
-                        ) : null}
-                        {updatesDenial ? (
-                          <Text textRole="footnote" className="text-foreground-muted">
-                            {updatesDenial}
-                          </Text>
-                        ) : null}
-                        {running ? (
-                          <Text textRole="footnote" className="text-foreground-muted">
-                            {updateState.stage === "resuming"
-                              ? gt`Restarting and reconnecting…`
-                              : updateState.stage === "starting"
-                                ? gt`Starting update…`
-                                : gt`Downloading update…`}
-                          </Text>
-                        ) : updateState.status === "failed" ? (
-                          <Text textRole="footnote" selectable className="text-danger-foreground">
-                            {messages(updateState.message)}
-                          </Text>
-                        ) : null}
-                        {checkedRelease && !updatesDenial ? (
-                          <Text textRole="footnote" className="text-foreground-muted">
-                            {checkedRelease.targetVersion
-                              ? gt`Version ${{ version: checkedRelease.targetVersion }} is available.`
-                              : gt`You are up to date.`}
-                          </Text>
-                        ) : null}
-                        {checkedRelease?.targetVersion &&
-                        !updatesDenial &&
-                        !supportsEnvironmentUpdate(config.environment.capabilities) ? (
-                          <Text textRole="footnote" className="text-foreground-muted">
-                            {capabilities?.serverSelfUpdate === "desktop-managed"
-                              ? gt`Update the desktop app on this machine.`
-                              : gt`Update and restart ${{ product: "Supaterm" }} on this machine.`}
-                          </Text>
-                        ) : null}
-                      </>
-                    }
-                  />
+                  <View accessible>
+                    <ListRowLayout
+                      icon="info.circle"
+                      label={<T>Version</T>}
+                      detail={version}
+                      meta={
+                        <>
+                          {managedPolicy ? (
+                            <Text textRole="footnote" className="text-foreground-muted">
+                              <T>
+                                Managed by <Var>{managedPolicy.organization}</Var>
+                              </T>
+                            </Text>
+                          ) : null}
+                          {updatesDenial ? (
+                            <Text textRole="footnote" className="text-foreground-muted">
+                              {updatesDenial}
+                            </Text>
+                          ) : null}
+                          {running ? (
+                            <Text textRole="footnote" className="text-foreground-muted">
+                              {updateState.stage === "resuming"
+                                ? gt`Restarting and reconnecting…`
+                                : updateState.stage === "starting"
+                                  ? gt`Starting update…`
+                                  : gt`Downloading update…`}
+                            </Text>
+                          ) : updateState.status === "failed" ? (
+                            <Text textRole="footnote" selectable className="text-danger-foreground">
+                              {messages(updateState.message)}
+                            </Text>
+                          ) : null}
+                          {checkedRelease && !updatesDenial ? (
+                            <Text textRole="footnote" className="text-foreground-muted">
+                              {checkedRelease.targetVersion
+                                ? gt`Version ${{ version: checkedRelease.targetVersion }} is available.`
+                                : gt`You are up to date.`}
+                            </Text>
+                          ) : null}
+                          {checkedRelease?.targetVersion &&
+                          !updatesDenial &&
+                          !supportsEnvironmentUpdate(config.environment.capabilities) ? (
+                            <Text textRole="footnote" className="text-foreground-muted">
+                              {capabilities?.serverSelfUpdate === "desktop-managed"
+                                ? gt`Update the desktop app on this machine.`
+                                : gt`Update and restart ${{ product: "Supaterm" }} on this machine.`}
+                            </Text>
+                          ) : null}
+                        </>
+                      }
+                    />
+                  </View>
                   {supportUrl ? (
                     <SettingsActionRow
                       icon="questionmark.bubble"

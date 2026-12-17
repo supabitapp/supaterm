@@ -95,18 +95,20 @@ function LicenseNoticeRow({
           <CollapsibleTrigger className="group flex min-h-10 min-w-0 flex-1 items-center gap-2.5 rounded-md py-2 ps-3 pe-2 text-start outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:min-h-9 sm:ps-4">
             <ChevronRightIcon
               aria-hidden
-              className="size-3.5 shrink-0 text-muted-foreground transition-transform duration-200 group-data-panel-open:rotate-90"
+              className="size-3.5 shrink-0 text-muted-foreground transition-transform duration-200 group-data-panel-open:rotate-90 motion-reduce:transition-none"
             />
-            <span className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 wrap-anywhere">
-              <span className="@max-lg:basis-full">
-                <span className="font-medium text-foreground">{entry.name}</span>{" "}
+            <span className="min-w-0 flex-1 text-xs text-muted-foreground wrap-anywhere @lg:flex @lg:flex-wrap @lg:items-baseline @lg:justify-between @lg:gap-x-4">
+              <span className="@max-lg:contents">
+                <span className="text-sm font-medium text-foreground @max-lg:block">
+                  {entry.name}
+                </span>{" "}
                 {entry.version ? (
-                  <code className="inline-block max-w-full text-xs text-muted-foreground sm:ms-1">
+                  <code className="inline-block max-w-full @max-lg:me-1 @lg:ms-1">
                     {entry.version}
                   </code>
                 ) : null}
-              </span>
-              <span className="text-xs text-muted-foreground">
+              </span>{" "}
+              <span>
                 {entry.license} · {formatLicenseBundles(entry.bundles, messages)}
               </span>
             </span>
@@ -294,7 +296,7 @@ export function OpenSourceLicensesPanel() {
         }
       >
         {manifest ? (
-          <div className="@container text-sm">
+          <div className="@container divide-y divide-border/50 text-sm">
             {filteredEntries.length > 0 ? (
               filteredEntries.map((entry) => {
                 const entryKey = thirdPartyLicenseEntryKey(entry);
@@ -308,7 +310,10 @@ export function OpenSourceLicensesPanel() {
                 );
               })
             ) : (
-              <p className="px-3 py-8 text-center text-sm/6 text-muted-foreground sm:px-4">
+              <p
+                role="status"
+                className="px-3 py-8 text-center text-sm/6 text-muted-foreground sm:px-4"
+              >
                 <T>No licenses match that search.</T>
               </p>
             )}
@@ -316,7 +321,7 @@ export function OpenSourceLicensesPanel() {
         ) : errorMessage !== null ? (
           <LicenseManifestError message={errorMessage} onRetry={retry} />
         ) : (
-          <p className="px-3 py-5 text-sm/6 text-muted-foreground sm:px-4">
+          <p role="status" className="px-3 py-5 text-sm/6 text-muted-foreground sm:px-4">
             <T>Loading open-source notices…</T>
           </p>
         )}

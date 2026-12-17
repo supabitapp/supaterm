@@ -1,8 +1,4 @@
-import type {
-  ClientSettings,
-  CodexMicroDeviceState,
-  CodexMicroPermissionStatus,
-} from "@supaterm/contracts";
+import type { ClientSettings, CodexMicroDeviceState } from "@supaterm/contracts";
 import { T, useGT, useMessages } from "gt-react";
 
 import { useClientSettings } from "../../../hooks/useSettings";
@@ -40,30 +36,24 @@ const selectConnectionSettings = (settings: ClientSettings) => ({
 
 const isMacHost = isMacPlatform(navigator.platform);
 
-function InputMonitoringStatus({
-  permission,
-  onOpenSettings,
+function ConnectionTitle({
+  title,
+  label,
+  tone,
 }: {
-  permission: CodexMicroPermissionStatus;
-  onOpenSettings: () => void;
+  title: string;
+  label: string | null;
+  tone: CodexMicroTone;
 }) {
-  const m = useMessages();
   return (
-    <>
-      <span
-        className={cn(
-          "text-xs",
-          permission === "granted" ? "text-success-foreground" : "text-muted-foreground",
-        )}
-      >
-        {m(CODEX_MICRO_PERMISSION_LABELS[permission])}
-      </span>
-      {permission === "denied" ? (
-        <Button size="sm" variant="outline" onClick={onOpenSettings}>
-          <T>Open System Settings</T>
-        </Button>
+    <span className="flex flex-wrap items-baseline gap-x-2">
+      {title}
+      {label ? (
+        <span role="status" className={cn("text-xs font-normal", TONE_TEXT_CLASS_NAMES[tone])}>
+          {label}
+        </span>
       ) : null}
-    </>
+    </span>
   );
 }
 
@@ -73,6 +63,7 @@ export function CodexMicroConnectionSection({ state }: { state: CodexMicroDevice
   const m = useMessages();
   const settings = useClientSettings(selectConnectionSettings);
   const device = searchableSetting("codex-micro-enabled");
+  const monitoring = searchableSetting("codex-micro-input-monitoring");
   const summary = codexMicroConnectionSummary(settings.enabled, state, m);
   const details = settings.enabled ? codexMicroDeviceDetails(state, m) : null;
   const permission = state?.inputMonitoring ?? null;
@@ -97,19 +88,7 @@ export function CodexMicroConnectionSection({ state }: { state: CodexMicroDevice
     >
       <SettingsRow
         {...device}
-        title={
-          <span className="flex flex-wrap items-baseline gap-x-2">
-            {device.title}
-            {summary.label ? (
-              <span
-                role="status"
-                className={cn("text-xs font-normal", TONE_TEXT_CLASS_NAMES[summary.tone])}
-              >
-                {summary.label}
-              </span>
-            ) : null}
-          </span>
-        }
+        title={<ConnectionTitle title={device.title} label={summary.label} tone={summary.tone} />}
         description={
           summary.description ??
           details ??
@@ -126,14 +105,24 @@ export function CodexMicroConnectionSection({ state }: { state: CodexMicroDevice
       />
       {isMacHost ? (
         <SettingsRow
-          {...searchableSetting("codex-micro-input-monitoring")}
+          {...monitoring}
+          title={
+            <ConnectionTitle
+              title={monitoring.title}
+              label={permission ? m(CODEX_MICRO_PERMISSION_LABELS[permission]) : null}
+              tone={permission === "granted" ? "success" : "muted"}
+            />
+          }
           description={gt`Required for Codex Micro key presses on macOS`}
           control={
-            permission ? (
-              <InputMonitoringStatus
-                permission={permission}
-                onOpenSettings={() => void openInputMonitoringSettings()}
-              />
+            permission === "denied" ? (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => void openInputMonitoringSettings()}
+              >
+                <T>Open System Settings</T>
+              </Button>
             ) : null
           }
         />

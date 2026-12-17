@@ -505,16 +505,16 @@ export function RepositoriesPickerScreen({
         <Text textRole="footnote" className="px-1 text-foreground-muted">
           {hint}
         </Text>
-        <View className="flex-row gap-2">
+        <View className="flex-row flex-wrap gap-2">
           <Button
             label={gt`Select all`}
-            size="compact"
+            tone="text"
             disabled={selected.size === choices.length}
             onPress={() => onChange(choices.map((choice) => choice.repositoryPath))}
           />
           <Button
             label={gt`Select none`}
-            size="compact"
+            tone="text"
             disabled={!selection.needsChoice && selected.size === 0}
             onPress={() => onChange([])}
           />
@@ -635,7 +635,7 @@ export function BranchPickerScreen(props: {
       isLast={index === props.branches.length - 1}
       onPress={() => props.onSelect(item)}
       selected={selectedBranchName === item.name}
-      subtitle={branchBadgeLabel({ branch: item, project: props.project }, messages)?.toUpperCase()}
+      subtitle={branchBadgeLabel({ branch: item, project: props.project }, messages) ?? undefined}
       title={item.name}
     />
   );

@@ -8,7 +8,6 @@ import {
   findThirdPartyLicenseEntry,
   formatLicenseBundles,
   thirdPartyLicenseEntryKey,
-  type ThirdPartyLicenseEntry,
 } from "@supaterm/shared/thirdPartyLicenses";
 import { useMemo, useState } from "react";
 import { Platform, Pressable, View } from "react-native";
@@ -18,6 +17,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { ListRow } from "../../components/ui/ListRow";
+import { CompactListContext, ListRowSeparator } from "../../components/ui/ListSection";
+import { cn } from "../../lib/cn";
 import { SettingsScreen } from "./components/SettingsScreen";
 
 import { getMobileThirdPartyLicenses } from "./mobileThirdPartyLicenses";
@@ -32,21 +33,6 @@ function useMobileThirdPartyLicenses() {
       return null;
     }
   }, [m]);
-}
-
-function LicenseRow(props: {
-  readonly entry: ThirdPartyLicenseEntry;
-  readonly onPress: () => void;
-}) {
-  return (
-    <View className="border-b border-border">
-      <ListRow
-        label={props.entry.name}
-        description={[props.entry.version, props.entry.license].filter(Boolean).join(" · ")}
-        onPress={props.onPress}
-      />
-    </View>
-  );
 }
 
 export function SettingsOpenSourceLicensesRouteScreen() {
@@ -66,16 +52,6 @@ export function SettingsOpenSourceLicensesRouteScreen() {
   const manifest = useMobileThirdPartyLicenses();
   const entries = manifest?.entries ?? [];
   const filteredEntries = filterThirdPartyLicenseEntries(entries, query, messages);
-  const renderItem = ({ item }: { readonly item: ThirdPartyLicenseEntry }) => (
-    <LicenseRow
-      entry={item}
-      onPress={() =>
-        navigation.navigate("SettingsOpenSourceLicense", {
-          entryKey: thirdPartyLicenseEntryKey(item),
-        })
-      }
-    />
-  );
 
   if (!manifest) {
     return (
@@ -96,12 +72,15 @@ export function SettingsOpenSourceLicensesRouteScreen() {
         renderScrollComponent={NativeScrollView}
         className="flex-1"
         contentContainerStyle={{
+          paddingHorizontal: 16,
+          paddingTop: 16,
           paddingBottom:
             searchInset + (Platform.OS === "ios" ? 18 : Math.max(insets.bottom, 18) + 18),
         }}
         contentInsetAdjustmentBehavior="automatic"
         data={filteredEntries}
-        estimatedItemSize={78}
+        extraData={filteredEntries.length}
+        estimatedItemSize={64}
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
         keyExtractor={thirdPartyLicenseEntryKey}
@@ -112,7 +91,28 @@ export function SettingsOpenSourceLicensesRouteScreen() {
             </Text>
           </View>
         }
-        renderItem={renderItem}
+        renderItem={({ item, index }) => (
+          <View
+            className={cn(
+              "overflow-hidden border-continuous bg-grouped-card",
+              index === 0 && "rounded-t-2xl",
+              index === filteredEntries.length - 1 && "rounded-b-2xl",
+            )}
+          >
+            {index > 0 ? <ListRowSeparator /> : null}
+            <CompactListContext value>
+              <ListRow
+                label={item.name}
+                description={[item.version, item.license].filter(Boolean).join(" · ")}
+                onPress={() =>
+                  navigation.navigate("SettingsOpenSourceLicense", {
+                    entryKey: thirdPartyLicenseEntryKey(item),
+                  })
+                }
+              />
+            </CompactListContext>
+          </View>
+        )}
         showsVerticalScrollIndicator={false}
       />
     </SettingsScreen>
@@ -148,13 +148,15 @@ export function SettingsOpenSourceLicenseRouteScreen({ route }: LicenseDetailPro
       <ScrollView
         className="flex-1"
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerClassName="gap-5 px-5 pt-4"
+        contentContainerClassName="gap-4 px-5 pt-4"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
         showsVerticalScrollIndicator={false}
       >
-        <View className="gap-2 px-1">
-          <Text className="text-2xl font-supaterm-bold text-foreground">{entry.name}</Text>
-          <Text className="text-base leading-normal text-foreground-muted">
+        <View className="gap-1 border-b border-separator pb-3">
+          <Text accessibilityRole="header" textRole="title" className="font-supaterm-semibold">
+            {entry.name}
+          </Text>
+          <Text textRole="footnote" className="text-foreground-muted">
             {[entry.version, entry.license, formatLicenseBundles(entry.bundles, messages)]
               .filter((value): value is string => Boolean(value))
               .join(" · ")}
@@ -164,9 +166,9 @@ export function SettingsOpenSourceLicenseRouteScreen({ route }: LicenseDetailPro
               accessibilityHint={gt`Opens the project website`}
               accessibilityRole="link"
               onPress={() => void tryOpenExternalUrl(sourceUrl)}
-              className="min-h-12 flex-row items-center gap-2 self-start py-2 active:opacity-60"
+              className="min-h-[48px] max-w-full flex-row items-center gap-2 self-start py-2 active:opacity-60"
             >
-              <Text className="font-supaterm-medium text-primary-text">
+              <Text textRole="footnote" className="shrink font-supaterm-medium text-primary-text">
                 <T>Project source</T>
               </Text>
               <SymbolView
@@ -180,11 +182,9 @@ export function SettingsOpenSourceLicenseRouteScreen({ route }: LicenseDetailPro
           ) : null}
         </View>
 
-        <View className="overflow-hidden rounded-[24px] border-continuous bg-grouped-card p-4">
-          <Text selectable className="font-mono text-base leading-normal text-foreground">
-            {entry.noticeText}
-          </Text>
-        </View>
+        <Text selectable textRole="body">
+          {entry.noticeText}
+        </Text>
       </ScrollView>
     </SettingsScreen>
   );

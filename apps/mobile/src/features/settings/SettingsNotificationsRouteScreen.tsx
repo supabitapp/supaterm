@@ -122,15 +122,14 @@ export function SettingsNotificationsRouteScreen() {
         contentContainerClassName="gap-6 px-5 pt-4"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
-        <SettingsSection title={gt`Agent activity`}>
+        <SettingsSection
+          title={gt`Agent activity`}
+          footer={gateway ? undefined : gt`Available in preview and production builds`}
+        >
           <SettingsSwitchRow
             icon="bell.badge"
             label={gt`Device notifications`}
-            subtitle={
-              gateway
-                ? gt`Show thread names, projects and models from all paired environments.`
-                : gt`Available in preview and production builds`
-            }
+            subtitle={gt`Show thread names, projects and models from all paired environments.`}
             disabled={disabled}
             value={values.alerts === true}
             onValueChange={(value) => void save({ alerts: value })}
@@ -143,6 +142,7 @@ export function SettingsNotificationsRouteScreen() {
               onPress={() => void run(() => Linking.openSettings())}
             />
           ) : null}
+          <ListRowSeparator hasLeading />
           <SettingsSwitchRow
             icon="person.badge.clock"
             label={gt`Only when a thread needs you`}
@@ -152,18 +152,21 @@ export function SettingsNotificationsRouteScreen() {
             onValueChange={(value) => void save({ onlyWhenNeeded: value })}
           />
           {supportsLiveActivity ? (
-            <SettingsSwitchRow
-              icon="terminal"
-              label={liveLabel}
-              subtitle={
-                ios
-                  ? gt`Show thread details on the Lock Screen and Dynamic Island. Start a run here or open the app while it’s running.`
-                  : gt`Follow active threads in a silent notification on your lock screen.`
-              }
-              disabled={disabled || (!preferences?.live && ((!ios && blocked) || liveBlocked))}
-              value={values.live === true}
-              onValueChange={(live) => void save({ live })}
-            />
+            <>
+              <ListRowSeparator hasLeading />
+              <SettingsSwitchRow
+                icon="terminal"
+                label={liveLabel}
+                subtitle={
+                  ios
+                    ? gt`Show thread details on the Lock Screen and Dynamic Island. Start a run here or open the app while it’s running.`
+                    : gt`Follow active threads in a silent notification on your lock screen.`
+                }
+                disabled={disabled || (!preferences?.live && ((!ios && blocked) || liveBlocked))}
+                value={values.live === true}
+                onValueChange={(live) => void save({ live })}
+              />
+            </>
           ) : null}
           {(enabled || ios) && liveBlocked ? (
             <ListActionRow

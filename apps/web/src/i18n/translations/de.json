@@ -15998,7 +15998,6 @@
   "26562aa6a47c090c": "Umgebungen anzeigen als",
   "32ba54fde0d97929": "Karte",
   "b11c890761d84354": "Liste",
-  "fcc9ee8e6a7a65e7": "Mit einer anderen Umgebung verbinden",
   "200babd6e7536152": "Verwende eine Einladung, eine Serveradresse oder SSH.",
   "a94086e5f9391fd9": "Verwende eine Einladung oder eine Serveradresse mit Kopplungscode.",
   "5b2287f7b10cfa2f": "Offline",
@@ -18337,7 +18336,6 @@
   "e35b42884f946075": "Verhalten bei Folgenachrichten",
   "a30cf22729b62ba6": "Einreihen",
   "e8b66ff2206124b3": "Umlenken",
-  "1559fec0d1a30de3": "Subagenten und Nebenchats",
   "0b70e2dcdd9de738": [
     "Wo ein Klick einen Subagenten, einen Nebenchat oder einen Thread in einer verknüpften Umgebung öffnet. ",
     ["modifier"],

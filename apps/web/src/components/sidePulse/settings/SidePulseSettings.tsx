@@ -396,22 +396,27 @@ function SidePulseSettingsPage({ bridge }: { readonly bridge: DesktopSidePulseBr
         <SettingsRow
           id={connection.id}
           title={
-            devices.length > 0 ? devices.map((device) => device.name).join(", ") : connection.title
-          }
-          description={summary.description}
-          control={
-            <>
+            <span className="flex flex-wrap items-baseline gap-x-2">
+              {devices.length > 0
+                ? devices.map((device) => device.name).join(", ")
+                : connection.title}
               {summary.label ? (
-                <span role="status" className={cn("text-xs", TONE_TEXT_CLASS_NAMES[summary.tone])}>
+                <span
+                  role="status"
+                  className={cn("text-xs font-normal", TONE_TEXT_CLASS_NAMES[summary.tone])}
+                >
                   {summary.label}
                 </span>
               ) : null}
-              <SettingsSwitch
-                checked={settings.enabled}
-                aria-label={gt`Enable SidePulse`}
-                onCheckedChange={(checked) => void updateSidePulseSettings({ enabled: checked })}
-              />
-            </>
+            </span>
+          }
+          description={summary.description}
+          control={
+            <SettingsSwitch
+              checked={settings.enabled}
+              aria-label={gt`Enable SidePulse`}
+              onCheckedChange={(checked) => void updateSidePulseSettings({ enabled: checked })}
+            />
           }
         />
         <SettingsRow

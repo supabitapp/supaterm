@@ -8,7 +8,7 @@ import * as Application from "expo-application";
 import Constants from "expo-constants";
 import { settlePromise } from "@supaterm/client-runtime/state/runtime";
 import { useRef, useState } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppText as Text } from "../../components/ui/AppText";
@@ -21,6 +21,7 @@ import {
   runAppUpdateCheck,
 } from "../updates/app-updates";
 import { SettingsRow } from "./components/SettingsRow";
+import { ListRowSeparator } from "../../components/ui/ListSection";
 import { SettingsSection } from "./components/SettingsSection";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { ListActionRow as SettingsActionRow } from "../../components/ui/ListActionRow";
@@ -46,6 +47,15 @@ export function SettingsAboutRouteScreen() {
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
         <AppSettingsSection />
+        <SettingsSection>
+          <SettingsRow
+            icon="doc.on.doc"
+            label={gt`Open source licenses`}
+            target="SettingsOpenSourceLicenses"
+          />
+          <ListRowSeparator hasLeading />
+          <SettingsRow icon="doc.text" label={gt`Legal`} fullScreenTarget="SettingsLegal" />
+        </SettingsSection>
       </ScrollView>
     </SettingsScreen>
   );
@@ -121,30 +131,19 @@ function AppSettingsSection() {
     <ListRowLayout
       icon="info.circle"
       label={<T>Version</T>}
-      accessory={
-        <View className="max-w-[65%] shrink items-end">
-          <Text textRole="footnote" className="text-right text-foreground-muted">
-            {versionLabel}
+      description={versionLabel}
+      meta={
+        statusLabel ? (
+          <Text textRole="footnote" className="text-foreground-muted">
+            {statusLabel}
           </Text>
-          {statusLabel ? (
-            <Text className="text-xs text-foreground-muted">{statusLabel}</Text>
-          ) : null}
-        </View>
+        ) : null
       }
     />
   );
 
   return (
     <SettingsSection title={gt({ context: "settings section about this mobile app" })`App`}>
-      <FeedbackSettingsAction />
-      <SettingsRow icon="internaldrive" label={gt`Client Storage`} target="SettingsClientStorage" />
-      <SettingsRow icon="stethoscope" label={gt`Diagnostics`} target="SettingsDiagnostics" />
-      <SettingsRow
-        icon="doc.on.doc"
-        label={gt`Open source licenses`}
-        target="SettingsOpenSourceLicenses"
-      />
-      <SettingsRow icon="doc.text" label={gt`Legal`} fullScreenTarget="SettingsLegal" />
       {updateCheckAvailable ? (
         <Pressable
           accessibilityLabel={gt`Version ${{ version: versionLabel }}`}
@@ -157,6 +156,12 @@ function AppSettingsSection() {
       ) : (
         versionRow
       )}
+      <ListRowSeparator hasLeading />
+      <FeedbackSettingsAction />
+      <ListRowSeparator hasLeading />
+      <SettingsRow icon="internaldrive" label={gt`Client Storage`} target="SettingsClientStorage" />
+      <ListRowSeparator hasLeading />
+      <SettingsRow icon="stethoscope" label={gt`Diagnostics`} target="SettingsDiagnostics" />
     </SettingsSection>
   );
 }

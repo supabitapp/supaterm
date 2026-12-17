@@ -9,7 +9,6 @@ import { useLocation, useNavigate } from "@tanstack/react-router";
 import {
   createContext,
   type ComponentPropsWithoutRef,
-  isValidElement,
   type ReactNode,
   useContext,
   useId,
@@ -26,8 +25,6 @@ import { WorkspacePageContainer, type WorkspacePageWidth } from "../WorkspacePag
 import { Button } from "../ui/button";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
-import { SettingsSwitch } from "./SettingsSwitch";
-import { ScopedSwitch } from "./ScopedSwitch";
 import { useOptionalSettingsScope } from "./SettingsScopeContext";
 import { SettingsScopeSentence } from "./SettingsScopeSentence";
 import {
@@ -222,8 +219,7 @@ export function PolicyTooltip({ children }: { readonly children: string }) {
   );
 }
 
-export const SETTINGS_HEADING_CLASS =
-  "text-base font-semibold text-foreground in-data-settings-compact:text-sm in-data-settings-compact:font-medium in-data-settings-compact:text-muted-foreground";
+export const SETTINGS_HEADING_CLASS = "text-sm font-medium text-muted-foreground";
 
 export function SettingsSection({
   title,
@@ -461,15 +457,9 @@ export function SettingsRow({
     ) : (
       resetAction
     );
-  const isStandaloneSwitch =
-    isValidElement(control) && (control.type === SettingsSwitch || control.type === ScopedSwitch);
   const renderedControl =
     reason !== undefined && control ? (
-      <SettingsInertControl
-        reason={reason}
-        labelledBy={titleId}
-        className="w-full @min-[32rem]/settings-row:w-auto"
-      >
+      <SettingsInertControl reason={reason} labelledBy={titleId} className="max-w-full">
         {control}
       </SettingsInertControl>
     ) : (
@@ -521,7 +511,6 @@ export function SettingsRow({
           : {})}
       />
     ) : null;
-  const renderedStatus = status;
 
   return (
     <div
@@ -535,9 +524,9 @@ export function SettingsRow({
         className,
       )}
     >
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-2.5 @min-[32rem]/settings-row:grid @min-[32rem]/settings-row:grid-cols-[minmax(0,1fr)_auto]">
-        <div className="min-w-0 flex-1 space-y-0.5">
-          <div className="flex min-h-5 items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 @min-[32rem]/settings-row:grid @min-[32rem]/settings-row:grid-cols-[minmax(0,1fr)_auto] @min-[32rem]/settings-row:gap-x-6">
+        <div className="contents @min-[32rem]/settings-row:block @min-[32rem]/settings-row:min-w-0 @min-[32rem]/settings-row:space-y-0.5">
+          <div className="flex min-h-5 min-w-0 flex-[1_1_8rem] items-center gap-1.5">
             <h3 id={titleId} className="min-w-0 text-sm font-medium text-foreground wrap-anywhere">
               {title}
             </h3>
@@ -553,23 +542,18 @@ export function SettingsRow({
             ) : null}
           </div>
           {description ? (
-            <p className="max-w-prose text-pretty text-xs leading-normal text-muted-foreground wrap-break-word">
+            <p className="order-last max-w-prose basis-full text-pretty text-xs leading-normal text-muted-foreground wrap-break-word">
               {description}
             </p>
           ) : null}
-          {renderedStatus ? (
-            <div className="pt-0.5 text-xs text-muted-foreground wrap-anywhere">
-              {renderedStatus}
+          {status ? (
+            <div className="order-last basis-full pt-0.5 text-xs text-muted-foreground wrap-anywhere">
+              {status}
             </div>
           ) : null}
         </div>
         {renderedControl ? (
-          <div
-            className={cn(
-              "flex min-w-0 shrink-0 items-center gap-2 @min-[32rem]/settings-row:justify-end @min-[32rem]/settings-row:[&_[data-slot=select-trigger]]:min-w-40",
-              !isStandaloneSwitch && "w-full @min-[32rem]/settings-row:w-auto",
-            )}
-          >
+          <div className="ms-auto flex min-w-0 max-w-full items-center justify-end gap-2 @max-[32rem]/settings-row:has-[input:not([type=hidden],[type=checkbox],[type=radio])]:basis-full @min-[32rem]/settings-row:[&_[data-slot=select-trigger]]:min-w-40">
             {renderedControl}
           </div>
         ) : null}
@@ -756,7 +740,7 @@ export function SettingResetButton({
 export function SettingsPageContainer({
   children,
   className,
-  width = "readable",
+  width = "narrow",
   searchTargetFallbacks,
 }: {
   children: ReactNode;
@@ -788,8 +772,7 @@ export function SettingsPageContainer({
       >
         <WorkspacePageContainer
           width={width}
-          data-settings-compact={width === "narrow" || undefined}
-          className={cn(width === "narrow" && "gap-7", className)}
+          className={cn("gap-6 pt-5 sm:gap-7 sm:pt-6", className)}
         >
           <SettingsScopeSentence />
           {children}

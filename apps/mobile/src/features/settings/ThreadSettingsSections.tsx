@@ -1,4 +1,5 @@
 import { ListRowLayout } from "../../components/ui/ListRowLayout";
+import { ListRowSeparator } from "../../components/ui/ListSection";
 import { Button } from "../../components/ui/Button";
 import { AutoMarkDoneDaysField } from "./components/AutoMarkDoneDaysField";
 import { useAtomValue } from "@effect/atom-react";
@@ -74,7 +75,7 @@ export function ThreadBehaviorSettingsRows(props: {
   const afterDays = referenceSettings.sidebarAutoMarkDoneAfterDays;
 
   return (
-    <View className="gap-6">
+    <>
       {!projectSelected ? (
         <SettingsSection title={gt`Usage limits`}>
           <SettingsSwitchRow
@@ -83,6 +84,7 @@ export function ThreadBehaviorSettingsRows(props: {
             disabled={disabledFor("autoResumeLimitedThreads")}
             onValueChange={(value) => writeToAll({ autoResumeLimitedThreads: value })}
           />
+          <ListRowSeparator />
           <SettingsSwitchRow
             label={gt`Snooze until limits reset`}
             value={uniformMobileSetting(displayTargets, "snoozeLimitedThreads")}
@@ -98,6 +100,7 @@ export function ThreadBehaviorSettingsRows(props: {
           disabled={disabledFor("sidebarAutoMarkDoneOnMerge")}
           onValueChange={(value) => writeToAll({ sidebarAutoMarkDoneOnMerge: value })}
         />
+        <ListRowSeparator />
         <SettingsSwitchRow
           label={gt`Automatically mark inactive threads as Done`}
           value={afterDays !== null}
@@ -107,25 +110,27 @@ export function ThreadBehaviorSettingsRows(props: {
           }
         />
         {afterDays !== null ? (
-          <ListRowLayout
-            label={<T>Inactive days</T>}
-            accessory={
-              <AutoMarkDoneDaysField
-                value={afterDays}
-                disabled={disabledFor("sidebarAutoMarkDoneAfterDays")}
-                onValueChange={(value) => writeToAll({ sidebarAutoMarkDoneAfterDays: value })}
-              />
-            }
-          />
-        ) : null}
-        {afterDays !== null ? (
-          <SettingsSwitchRow
-            label={gt`Keep threads with an open PR`}
-            subtitle={gt`Inactivity does not mark threads with an open pull request as Done.`}
-            value={referenceSettings.sidebarAutoMarkDoneKeepPullRequests}
-            disabled={disabledFor("sidebarAutoMarkDoneKeepPullRequests")}
-            onValueChange={(value) => writeToAll({ sidebarAutoMarkDoneKeepPullRequests: value })}
-          />
+          <>
+            <ListRowSeparator />
+            <ListRowLayout
+              label={<T>Inactive days</T>}
+              accessory={
+                <AutoMarkDoneDaysField
+                  value={afterDays}
+                  disabled={disabledFor("sidebarAutoMarkDoneAfterDays")}
+                  onValueChange={(value) => writeToAll({ sidebarAutoMarkDoneAfterDays: value })}
+                />
+              }
+            />
+            <ListRowSeparator />
+            <SettingsSwitchRow
+              label={gt`Keep threads with an open PR`}
+              subtitle={gt`Inactivity does not mark threads with an open pull request as Done.`}
+              value={referenceSettings.sidebarAutoMarkDoneKeepPullRequests}
+              disabled={disabledFor("sidebarAutoMarkDoneKeepPullRequests")}
+              onValueChange={(value) => writeToAll({ sidebarAutoMarkDoneKeepPullRequests: value })}
+            />
+          </>
         ) : null}
       </SettingsSection>
       {!disabled && mismatches.length > 0 ? (
@@ -146,7 +151,7 @@ export function ThreadBehaviorSettingsRows(props: {
           </View>
         </SettingsSection>
       ) : null}
-    </View>
+    </>
   );
 }
 

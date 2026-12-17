@@ -567,7 +567,29 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
 
             {props.page === "source-control" ? (
               <>
-                {projectSelected ? null : <IssueTrackerSection environments={selectedTargets} />}
+                <SettingsSection title={gt`Repositories`}>
+                  <SettingsSwitchRow
+                    label={gt`Automatically pull`}
+                    subtitle={managedSubtitle(
+                      "defaultAutoPull",
+                      gt`Keep the default branch current when there are no local changes.`,
+                    )}
+                    value={uniform("defaultAutoPull")}
+                    disabled={disabledFor("defaultAutoPull")}
+                    onValueChange={(value) => write({ defaultAutoPull: value })}
+                  />
+                  <ListRowSeparator />
+                  <SettingsSwitchRow
+                    label={gt`Clone into host folders`}
+                    subtitle={managedSubtitle(
+                      "ghqCloneLayout",
+                      gt`Clones go to ${{ path: "github.com/owner/repo" }} under the Add project folder, like ${{ tool: "ghq" }}.`,
+                    )}
+                    value={uniform("ghqCloneLayout")}
+                    disabled={disabledFor("ghqCloneLayout")}
+                    onValueChange={(value) => write({ ghqCloneLayout: value })}
+                  />
+                </SettingsSection>
                 <SettingsSection title={gt`Pull requests`}>
                   <SettingsSwitchRow
                     label={gt`Remove agent credits when merging`}
@@ -580,30 +602,7 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                     onValueChange={(value) => write({ removeAgentCreditsOnMerge: value })}
                   />
                 </SettingsSection>
-                <SettingsSection title={gt`Default branch`}>
-                  <SettingsSwitchRow
-                    label={gt`Automatically pull`}
-                    subtitle={managedSubtitle(
-                      "defaultAutoPull",
-                      gt`Keep the default branch current when there are no local changes.`,
-                    )}
-                    value={uniform("defaultAutoPull")}
-                    disabled={disabledFor("defaultAutoPull")}
-                    onValueChange={(value) => write({ defaultAutoPull: value })}
-                  />
-                </SettingsSection>
-                <SettingsSection title={gt`Clones`}>
-                  <SettingsSwitchRow
-                    label={gt`Clone into host folders`}
-                    subtitle={managedSubtitle(
-                      "ghqCloneLayout",
-                      gt`Clones go to ${{ path: "github.com/owner/repo" }} under the Add project folder, like ${{ tool: "ghq" }}.`,
-                    )}
-                    value={uniform("ghqCloneLayout")}
-                    disabled={disabledFor("ghqCloneLayout")}
-                    onValueChange={(value) => write({ ghqCloneLayout: value })}
-                  />
-                </SettingsSection>
+                {projectSelected ? null : <IssueTrackerSection environments={selectedTargets} />}
               </>
             ) : null}
 
@@ -625,20 +624,38 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                       target.environment.serverConfig.environment.capabilities
                         .fastWorktreeCheckout === true,
                   ) ? (
-                    <SettingsSwitchRow
-                      label={gt`Fast worktree checkout`}
-                      subtitle={managedSubtitle(
-                        "fastWorktreeCheckout",
-                        projectSelected
-                          ? gt`Environment-wide setting. Select All projects to change it.`
-                          : gt`On a Mac, clone new worktrees from a checkout cached in the Supaterm home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.`,
-                      )}
-                      value={uniform("fastWorktreeCheckout")}
-                      disabled={disabledFor("fastWorktreeCheckout")}
-                      onValueChange={(value) => write({ fastWorktreeCheckout: value })}
-                    />
+                    <>
+                      <ListRowSeparator />
+                      <SettingsSwitchRow
+                        label={gt`Fast worktree checkout`}
+                        subtitle={managedSubtitle(
+                          "fastWorktreeCheckout",
+                          projectSelected
+                            ? gt`Environment-wide setting. Select All projects to change it.`
+                            : gt`On a Mac, clone new worktrees from a checkout cached in the Supaterm home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.`,
+                        )}
+                        value={uniform("fastWorktreeCheckout")}
+                        disabled={disabledFor("fastWorktreeCheckout")}
+                        onValueChange={(value) => write({ fastWorktreeCheckout: value })}
+                      />
+                    </>
                   ) : null}
                 </SettingsSection>
+                <BranchNamingSettings
+                  key={targetsKey}
+                  mode={uniform("branchNamingMode")}
+                  prefixFromRepository={uniform("branchNamePrefixFromRepository")}
+                  prefix={uniform("branchNamePrefix")}
+                  instructions={uniform("branchNameInstructions")}
+                  disabled={{
+                    mode:
+                      disabledFor("branchNamingMode") ||
+                      disabledFor("branchNamePrefixFromRepository"),
+                    prefix: disabledFor("branchNamePrefix"),
+                    instructions: disabledFor("branchNameInstructions"),
+                  }}
+                  onChange={write}
+                />
                 <SettingsSection
                   title={gt`Worktree submodules`}
                   footer={managed("worktreeSubmodules")}
@@ -665,21 +682,6 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                     />
                   ))}
                 </SettingsSection>
-                <BranchNamingSettings
-                  key={targetsKey}
-                  mode={uniform("branchNamingMode")}
-                  prefixFromRepository={uniform("branchNamePrefixFromRepository")}
-                  prefix={uniform("branchNamePrefix")}
-                  instructions={uniform("branchNameInstructions")}
-                  disabled={{
-                    mode:
-                      disabledFor("branchNamingMode") ||
-                      disabledFor("branchNamePrefixFromRepository"),
-                    prefix: disabledFor("branchNamePrefix"),
-                    instructions: disabledFor("branchNameInstructions"),
-                  }}
-                  onChange={write}
-                />
               </>
             ) : null}
 
@@ -688,19 +690,21 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                 {!projectSelected ? <DatabaseStorageNotice targets={selectedTargets} /> : null}
                 {!projectSelected ? (
                   <SettingsSection title={gt`Manage environments`}>
-                    {selectedTargets.map((target) => (
-                      <SettingsRow
-                        key={target.environmentId}
-                        icon="server.rack"
-                        label={target.label}
-                        value={gt`Server and provider updates`}
-                        valuePosition="below"
-                        onPress={() =>
-                          navigation.navigate("SettingsEnvironmentDetail", {
-                            environmentId: target.environmentId,
-                          })
-                        }
-                      />
+                    {selectedTargets.map((target, index) => (
+                      <View key={target.environmentId}>
+                        {index > 0 ? <ListRowSeparator hasLeading /> : null}
+                        <SettingsRow
+                          icon="server.rack"
+                          label={target.label}
+                          value={gt`Server and provider updates`}
+                          valuePosition="below"
+                          onPress={() =>
+                            navigation.navigate("SettingsEnvironmentDetail", {
+                              environmentId: target.environmentId,
+                            })
+                          }
+                        />
+                      </View>
                     ))}
                   </SettingsSection>
                 ) : null}
@@ -728,7 +732,8 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                     disabled={disabledFor("continueThreadsAfterServerUpdate")}
                     onValueChange={(value) => write({ continueThreadsAfterServerUpdate: value })}
                   />
-                  <ListRowSeparator />
+                </SettingsSection>
+                <SettingsSection>
                   <SettingsSwitchRow
                     label={gt`Keep awake while agents work`}
                     subtitle={managedSubtitle(

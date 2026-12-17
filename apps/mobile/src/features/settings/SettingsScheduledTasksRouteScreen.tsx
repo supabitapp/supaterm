@@ -50,6 +50,9 @@ import {
 import { Menu } from "../../components/ui/Menu";
 import type { ComposerEditorSelection } from "../../components/ComposerEditor";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
+import { ListRow } from "../../components/ui/ListRow";
+import { ListRowLayout } from "../../components/ui/ListRowLayout";
+import { ListRowSeparator } from "../../components/ui/ListSection";
 import { SegmentedControl } from "../../components/ui/SegmentedControl";
 import { ThemedSwitch } from "../../components/ui/ThemedSwitch";
 import {
@@ -206,11 +209,7 @@ function FormField(props: {
   readonly verbatim?: boolean;
 }) {
   return (
-    <View
-      className={
-        props.borderTop ? "gap-2 border-t border-border-subtle px-4 py-3" : "gap-2 px-4 py-3"
-      }
-    >
+    <View className={props.borderTop ? "border-t border-border-subtle px-4 pt-3" : "px-4 pt-3"}>
       <Text className="text-sm text-foreground-muted">{props.label}</Text>
       <RNTextInput
         accessibilityLabel={props.label}
@@ -223,7 +222,7 @@ function FormField(props: {
         autoCapitalize={props.verbatim ? "none" : undefined}
         autoCorrect={props.verbatim ? false : undefined}
         placeholderTextColorClassName="accent-foreground-muted"
-        className="min-h-8 font-sans text-base text-foreground"
+        className="min-h-[44px] font-sans text-base text-foreground android:min-h-[48px]"
       />
     </View>
   );
@@ -238,60 +237,48 @@ function SelectRow(props: {
   readonly borderTop?: boolean;
 }) {
   const gt = useGT();
-  const value = (
-    <View className="min-w-0 flex-1 flex-row items-center justify-end gap-2">
-      {props.valueIcon}
-      <Text
-        textRole="footnote"
-        className="shrink text-right text-foreground-muted"
-        numberOfLines={1}
-      >
-        {props.value}
-      </Text>
-    </View>
+  const interactive = props.actions.length > 0;
+  const row = (
+    <ListRowLayout
+      label={props.label}
+      accessory={
+        <View className="max-w-[60%] flex-row items-center gap-2">
+          {props.valueIcon}
+          <Text textRole="footnote" className="shrink text-right text-foreground-muted">
+            {props.value}
+          </Text>
+          {interactive ? (
+            <SymbolView
+              name="chevron.down"
+              size={14}
+              tintColorClassName="accent-chevron"
+              type="monochrome"
+            />
+          ) : null}
+        </View>
+      }
+    />
   );
-  if (props.actions.length === 0) {
-    return (
-      <View
-        className={
-          props.borderTop
-            ? "min-h-14 flex-row items-center gap-3 border-t border-border-subtle px-4 py-3"
-            : "min-h-14 flex-row items-center gap-3 px-4 py-3"
-        }
-      >
-        <Text textRole="body" className="text-foreground">
-          {props.label}
-        </Text>
-        {value}
-      </View>
-    );
-  }
   return (
-    <Menu
-      actions={props.actions}
-      onPressAction={({ nativeEvent }) => props.onSelect(nativeEvent.event)}
-    >
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={gt`${{ label: props.label }}, ${{ value: props.value }}`}
-        className={
-          props.borderTop
-            ? "min-h-14 flex-row items-center gap-3 border-t border-border-subtle px-4 py-3 active:opacity-70"
-            : "min-h-14 flex-row items-center gap-3 px-4 py-3 active:opacity-70"
-        }
-      >
-        <Text textRole="body" className="text-foreground">
-          {props.label}
-        </Text>
-        {value}
-        <SymbolView
-          name="chevron.down"
-          size={14}
-          tintColorClassName="accent-chevron"
-          type="monochrome"
-        />
-      </Pressable>
-    </Menu>
+    <>
+      {props.borderTop ? <ListRowSeparator /> : null}
+      {interactive ? (
+        <Menu
+          actions={props.actions}
+          onPressAction={({ nativeEvent }) => props.onSelect(nativeEvent.event)}
+        >
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={gt`${{ label: props.label }}, ${{ value: props.value }}`}
+            className="active:opacity-70"
+          >
+            {row}
+          </Pressable>
+        </Menu>
+      ) : (
+        row
+      )}
+    </>
   );
 }
 
@@ -302,37 +289,16 @@ function PickerRow(props: {
   readonly disabled?: boolean;
   readonly borderTop?: boolean;
 }) {
-  const gt = useGT();
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={gt`${{ label: props.label }}, ${{ value: props.value }}`}
-      accessibilityState={{ disabled: props.disabled }}
-      disabled={props.disabled}
-      onPress={props.onPress}
-      className={
-        props.borderTop
-          ? "min-h-14 flex-row items-center gap-3 border-t border-border-subtle px-4 py-3 active:opacity-70 disabled:opacity-50"
-          : "min-h-14 flex-row items-center gap-3 px-4 py-3 active:opacity-70 disabled:opacity-50"
-      }
-    >
-      <Text textRole="body" className="text-foreground">
-        {props.label}
-      </Text>
-      <Text
-        textRole="footnote"
-        className="min-w-0 flex-1 text-right text-foreground-muted"
-        numberOfLines={1}
-      >
-        {props.value}
-      </Text>
-      <SymbolView
-        name="chevron.right"
-        size={14}
-        tintColorClassName="accent-chevron"
-        type="monochrome"
+    <>
+      {props.borderTop ? <ListRowSeparator /> : null}
+      <ListRow
+        label={props.label}
+        detail={props.value}
+        onPress={props.onPress}
+        disabled={props.disabled}
       />
-    </Pressable>
+    </>
   );
 }
 
@@ -358,7 +324,7 @@ export function SettingsScheduledTasksRouteScreen() {
     selectedTargets,
     selectedProjectKey === null ? null : selectedGroup,
   );
-  const { startEditor, resetEditor } = useScheduledTaskEditor();
+  const { startEditor, resetEditor, draftForEnvironment } = useScheduledTaskEditor();
   const navigation = useNavigation<NativeStackNavigationProp<ScheduledTaskRoutes>>();
   const insets = useSafeAreaInsets();
   const environmentMenu = useSettingsEnvironmentMenu();
@@ -405,13 +371,14 @@ export function SettingsScheduledTasksRouteScreen() {
                       )
                       .map((member) => member.project.id) ?? [])
               }
-              onEdit={(task) => {
+              onOpen={(task) => {
                 startEditor({
                   environmentId: environment.environmentId,
                   environmentLabel: environment.label,
-                  draft: editDraft(task),
+                  draft: task ? editDraft(task) : draftForEnvironment(environment.environmentId),
                 });
-                navigation.navigate("SettingsScheduledTaskEdit");
+                if (task) navigation.navigate("SettingsScheduledTaskEdit");
+                else navigation.navigate("SettingsScheduledTaskNew");
               }}
             />
           ))
@@ -427,8 +394,6 @@ export function SettingsScheduledTasksRouteScreen() {
   );
 }
 
-// The "New task" action and takeScheduledTaskNewLink clear the editor before
-// this screen opens, so it starts from the default target.
 export function SettingsScheduledTaskNewRouteScreen() {
   const gt = useGT();
   return <SettingsScheduledTaskEditorScreen title={gt`New scheduled task`} />;
@@ -801,7 +766,7 @@ function TaskForm({
         importantForAccessibility={saving ? "no-hide-descendants" : "auto"}
       >
         {taskMissing ? (
-          <Text className="px-1 text-base text-danger-foreground">
+          <Text accessibilityRole="alert" textRole="body" className="px-4 text-danger-foreground">
             <T>This task no longer exists.</T>
           </Text>
         ) : null}
@@ -812,6 +777,17 @@ function TaskForm({
           </Text>
         ) : null}
         <SettingsSection>
+          <FormField
+            label={gt`Name`}
+            disabled={saving}
+            value={draft.title}
+            placeholder={gt`Check for issues`}
+            onChange={(title) => setDraft((current) => ({ ...current, title }))}
+          />
+          {promptField}
+        </SettingsSection>
+
+        <SettingsSection title={gt({ context: "section heading: project and model" })`Context`}>
           <SelectRow
             label={gt`Runs on`}
             value={environmentLabel}
@@ -840,21 +816,9 @@ function TaskForm({
               if (target) onChangeEnvironment(target);
             }}
           />
-        </SettingsSection>
-        <SettingsSection title={gt({ context: "section heading for a scheduled task" })`Task`}>
-          <FormField
-            label={gt`Name`}
-            disabled={saving}
-            value={draft.title}
-            placeholder={gt`Check for issues`}
-            onChange={(title) => setDraft((current) => ({ ...current, title }))}
-          />
-          {promptField}
-        </SettingsSection>
-
-        <SettingsSection title={gt({ context: "section heading: project and model" })`Context`}>
           <SelectRow
             label={gt`Project`}
+            borderTop
             value={
               projects.find((project) => project.id === draft.projectId)?.title ??
               (projects.length ? gt`Choose project` : gt`No projects available`)
@@ -911,7 +875,7 @@ function TaskForm({
           title={gt`Destination`}
           footer={
             threadMode === "new_thread"
-              ? gt`Each run starts a new thread.`
+              ? undefined
               : threadMode === "continue"
                 ? draft.threadId === null
                   ? gt`Runs continue one conversation. The first run starts the thread. Deleting it also deletes this task.`
@@ -1061,6 +1025,7 @@ function TaskForm({
         <SettingsSection title={gt({ context: "noun, section heading" })`Schedule`}>
           <View className="px-4 py-3">
             <SegmentedControl
+              size="comfortable"
               variant="card"
               options={[
                 { value: "fixed_time", label: gt`At a time` },
@@ -1103,7 +1068,7 @@ function TaskForm({
                     : gt`Time, ${{ time: formatTime(draft.schedule.timeOfDay) }}`
                 }
                 onPress={() => setTimePickerOpen((open) => !open)}
-                className="min-h-14 flex-row items-center gap-3 border-t border-border-subtle px-4 py-3 active:opacity-70"
+                className="min-h-[44px] flex-row items-center gap-3 border-t border-border-subtle px-4 py-2.5 active:opacity-70 android:min-h-[48px]"
               >
                 <Text textRole="body" className="text-foreground">
                   {gt({ context: "time of day" })`Time`}
@@ -1193,7 +1158,7 @@ function TaskForm({
                       field === "date" ? gt`Date, ${{ date: label }}` : gt`Time, ${{ time: label }}`
                     }
                     onPress={() => setRunAtPicker((open) => (open === field ? null : field))}
-                    className="min-h-14 flex-row items-center gap-3 border-t border-border-subtle px-4 py-3 active:opacity-70"
+                    className="min-h-[44px] flex-row items-center gap-3 border-t border-border-subtle px-4 py-2.5 active:opacity-70 android:min-h-[48px]"
                   >
                     <Text textRole="body">
                       {field === "date" ? gt`Date` : gt({ context: "time of day" })`Time`}
@@ -1277,7 +1242,7 @@ function TaskForm({
               </Text>
             </>
           ) : null}
-          <View className="min-h-14 flex-row items-center gap-3 border-t border-border-subtle px-4 py-3">
+          <View className="min-h-[44px] flex-row items-center gap-3 border-t border-border-subtle px-4 py-2.5 android:min-h-[48px]">
             <Text textRole="body" className="min-w-0 flex-1 text-foreground">
               {gt({ context: "switch label, whether the task runs" })`Enabled`}
             </Text>
@@ -1289,7 +1254,7 @@ function TaskForm({
           </View>
         </SettingsSection>
         {draft.schedule.mode === "fixed_time" ? (
-          <Text className="px-2 text-sm text-foreground-muted">
+          <Text textRole="footnote" className="px-4 text-foreground-muted">
             <T>Time uses the environment's time zone, which may differ from your phone's.</T>
           </Text>
         ) : null}
@@ -1316,17 +1281,18 @@ function EnvironmentTasks({
   environment,
   now,
   projectIds,
-  onEdit,
+  onOpen,
 }: {
   readonly environment: SettingsTarget;
   readonly now: number;
   readonly projectIds: readonly ProjectId[] | null;
-  readonly onEdit: (task: ScheduledTask) => void;
+  readonly onOpen: (task: ScheduledTask | null) => void;
 }) {
   const gt = useGT();
   const m = useMessages();
   const locale = useLocale();
   const environmentId = environment.environmentId;
+  const newTaskLabel = gt`New task`;
   const tasks = useEnvironmentQuery(
     serverEnvironment.scheduledTasksLive({ environmentId, input: {} }),
   );
@@ -1410,15 +1376,13 @@ function EnvironmentTasks({
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={gt`Edit ${{ title: task.title }}`}
-                  onPress={() => {
-                    onEdit(task);
-                  }}
-                  className="min-w-0 flex-1 gap-1 active:opacity-70"
+                  onPress={() => onOpen(task)}
+                  className="min-h-[44px] min-w-0 flex-1 gap-1 active:opacity-70 android:min-h-[48px]"
                 >
-                  <Text textRole="body" className="text-foreground" numberOfLines={1}>
+                  <Text textRole="body" className="text-foreground" numberOfLines={2}>
                     {task.title}
                   </Text>
-                  <Text className="text-sm text-foreground-muted" numberOfLines={2}>
+                  <Text textRole="footnote" className="text-foreground-muted">
                     {!task.enabled
                       ? gt`${{ schedule: describeSchedule(task, tasks.data?.timeZone, m, locale) }} · Paused`
                       : task.nextRunAt
@@ -1462,7 +1426,7 @@ function EnvironmentTasks({
                     const action = nativeEvent.event;
                     if (action !== "edit" && action !== "thread" && !canOperate) return;
                     if (action === "edit") {
-                      onEdit(task);
+                      onOpen(task);
                     } else if (action === "thread" && task.threadId !== null) {
                       selectDetail({
                         name: "Thread",
@@ -1488,7 +1452,7 @@ function EnvironmentTasks({
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={gt`Actions for ${{ title: task.title }}`}
-                    className="h-11 w-11 items-center justify-center"
+                    className="size-[44px] items-center justify-center android:size-[48px]"
                   >
                     <SymbolView
                       name="ellipsis"
@@ -1502,9 +1466,26 @@ function EnvironmentTasks({
             ))}
           </View>
           {visibleTasks?.length === 0 ? (
-            <Text className="p-4 text-base text-foreground-muted">
-              {projectIds === null ? gt`No scheduled tasks yet.` : gt`No tasks in this project.`}
-            </Text>
+            <View className="flex-row items-center gap-3 px-4">
+              <Text textRole="footnote" className="min-w-0 flex-1 py-3 text-foreground-muted">
+                {projectIds === null ? gt`No scheduled tasks yet.` : gt`No tasks in this project.`}
+              </Text>
+              {canOperate ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={gt`${{ label: newTaskLabel }}, ${{ value: environment.label }}`}
+                  onPress={() => onOpen(null)}
+                  className="min-h-[44px] max-w-[50%] min-w-[44px] justify-center py-2 active:opacity-70 android:min-h-[48px]"
+                >
+                  <Text
+                    textRole="body"
+                    className="text-right font-supaterm-medium text-primary-text"
+                  >
+                    {newTaskLabel}
+                  </Text>
+                </Pressable>
+              ) : null}
+            </View>
           ) : null}
         </>
       )}

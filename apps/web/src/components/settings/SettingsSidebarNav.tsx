@@ -385,7 +385,7 @@ export function SettingsSidebarNav({
                     <PickerRowContent
                       icon={<SettingsSectionIcon to={item.to} />}
                       title={
-                        <span className="truncate text-sm font-medium text-sidebar-foreground">
+                        <span className="text-sm font-medium text-sidebar-foreground max-md:line-clamp-2 max-md:whitespace-normal md:truncate">
                           {messages(item.title)}
                         </span>
                       }
@@ -456,13 +456,16 @@ function SettingsNavGroup({
             type="button"
             aria-expanded={expanded}
             data-settings-section=""
-            className="flex min-h-7 max-md:min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-md px-2 text-xs font-medium text-sidebar-muted-foreground outline-none hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring pointer-coarse:min-h-11"
+            className="flex min-h-7 max-md:min-h-11 w-full cursor-pointer items-center justify-between max-md:justify-start gap-2 rounded-md px-2 text-xs font-medium text-sidebar-muted-foreground outline-none hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring pointer-coarse:min-h-11"
             onClick={() => setExpanded(!expanded)}
           >
             {label}
             <ChevronRightIcon
               aria-hidden
-              className={cn("size-3 shrink-0", expanded ? "rotate-90" : "rtl:rotate-180")}
+              className={cn(
+                "size-3 shrink-0 max-md:order-first max-md:size-4",
+                expanded ? "rotate-90" : "rtl:rotate-180",
+              )}
             />
           </button>
         ) : (

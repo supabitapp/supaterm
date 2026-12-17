@@ -131,7 +131,7 @@ function KeybindingsSearchInput({
 }) {
   const gt = useGT();
   return (
-    <InputGroup className="min-w-0 basis-full sm:basis-0 sm:flex-1">
+    <InputGroup className="min-w-0 flex-1">
       <InputGroupAddon>
         <SearchIcon aria-hidden className="size-3.5" />
       </InputGroupAddon>
@@ -953,10 +953,10 @@ function WhenClauseControl({
   return (
     <Popover onOpenChange={handleOpenChange}>
       <PopoverTrigger
-        render={<Button variant="ghost-muted" size="xs" className="min-w-0 shrink" />}
+        render={<Button variant="ghost-muted" size="xs-multiline" className="min-w-0 shrink" />}
         aria-label={editLabel}
       >
-        <span className={cn("truncate", expression && "font-mono")}>
+        <span className={cn("text-start wrap-anywhere", expression && "font-mono")}>
           {expression || gt`Always`}
         </span>
         <ChevronDownIcon className="size-3.5 shrink-0 opacity-60" />
@@ -1008,7 +1008,7 @@ function KeybindingRowMenu({
           />
         }
       >
-        <EllipsisIcon className="size-3.5" />
+        <EllipsisIcon aria-hidden />
       </MenuTrigger>
       <MenuPopup align="end">
         {canReset ? (
@@ -1665,7 +1665,7 @@ export function KeybindingsSettingsPanel() {
   return (
     <SettingsPageContainer>
       <SettingsSection {...searchableSetting("keybindings")} variant="plain" hideTitle>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="@container/keybindings-toolbar flex items-center gap-2">
           <KeybindingsSearchInput query={query} onChange={setQuery} inputRef={searchInputRef} />
           <Button
             type="button"
@@ -1674,13 +1674,15 @@ export function KeybindingsSettingsPanel() {
             onClick={() => setIsAddingBinding(true)}
           >
             <PlusIcon aria-hidden className="size-4" />
-            <T>Add keybinding</T>
+            <span className="@max-[30rem]/keybindings-toolbar:sr-only">
+              <T>Add keybinding</T>
+            </span>
           </Button>
           <SharedTooltipTrigger
             render={
               <Button
                 type="button"
-                variant="outline"
+                variant="ghost-muted"
                 size="icon"
                 disabled={!keybindingsConfigPath || !canOpenKeybindingsFile}
                 onClick={openKeybindingsFile}

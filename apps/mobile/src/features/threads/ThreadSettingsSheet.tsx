@@ -214,7 +214,7 @@ function ProviderHeader(props: {
         )}`}
         accessibilityRole="button"
         accessibilityState={{ expanded: !props.collapsed }}
-        className="mx-4 mt-1 min-h-[48px] flex-row items-center gap-2 rounded-xl px-1 pt-2 active:opacity-60"
+        className="mx-4 min-h-[48px] flex-row items-center gap-2 rounded-xl px-1 active:opacity-60"
         onPress={props.onToggle}
       >
         {content}

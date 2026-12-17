@@ -1,7 +1,13 @@
 import { EnvironmentId } from "@supaterm/contracts";
 import { Link } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
-import { FolderOpenIcon, FolderPlusIcon, LayersIcon } from "@supaterm/icons";
+import {
+  ChevronRightIcon,
+  DownloadIcon,
+  FolderOpenIcon,
+  FolderPlusIcon,
+  LayersIcon,
+} from "@supaterm/icons";
 
 import { openCommandPalette } from "../../commandPaletteBus";
 import { PageEmptyState } from "../PageEmptyState";
@@ -10,7 +16,7 @@ import { ProjectActionsSettings } from "./ProjectActionsSettings";
 import { ProjectSettingsPanel } from "./ProjectSettingsPanel";
 import { useSettingsScope } from "./SettingsScopeContext";
 import { SettingsScopeNotice } from "./SettingsScopeNotice";
-import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
+import { SettingsPageContainer, SettingsSection } from "./settingsLayout";
 import {
   ALL_ENVIRONMENTS_VALUE,
   projectScopeMenuGroups,
@@ -37,7 +43,7 @@ export function ProjectsSettings() {
             </Button>
           ) : null}
         </div>
-        <ImportProjectsSection />
+        <ImportProjectsLink />
       </SettingsPageContainer>
     ) : null;
   // Keep the panel mounted so it can follow members when regrouping changes the project key.
@@ -74,6 +80,7 @@ export function ProjectsSettings() {
               variant="plain"
             >
               <SettingsScopeNotice inline target="project" />
+              <ImportProjectsLink />
             </SettingsSection>
           ) : (
             <PageEmptyState
@@ -81,10 +88,12 @@ export function ProjectsSettings() {
               title={gt`Choose a project`}
               description={description}
             >
-              {addProject}
+              <div className="flex flex-col items-center gap-2">
+                {addProject}
+                <ImportProjectsLink />
+              </div>
             </PageEmptyState>
           )}
-          <ImportProjectsSection />
           <ProjectActionsSettings />
         </SettingsPageContainer>
       )}
@@ -92,26 +101,27 @@ export function ProjectsSettings() {
   );
 }
 
-function ImportProjectsSection() {
+function ImportProjectsLink() {
   const gt = useGT();
   const { environment } = useSettingsScope();
   if (!environment) return null;
-  const title = gt`Import projects and their threads`;
   return (
-    <SettingsSection title={title} hideTitle>
-      <SettingsRow
-        title={title}
-        description={<span dir={textDirection(environment.label)}>{environment.label}</span>}
-        control={
-          <Button
-            size="sm"
-            variant="outline"
-            render={<Link to="/welcome" hash={`projects:${environment.environmentId}`} />}
-          >
-            <T context="verb, opens a page">Open</T>
-          </Button>
-        }
+    <Link
+      to="/welcome"
+      hash={`projects:${environment.environmentId}`}
+      className="flex min-h-11 items-center gap-3 rounded-xl px-3 py-2 text-start hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-4"
+    >
+      <DownloadIcon aria-hidden className="size-5 shrink-0 text-muted-foreground" />
+      <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 wrap-anywhere">
+        <span className="text-sm font-medium">{gt`Import projects and their threads`}</span>
+        <span className="text-xs text-muted-foreground" dir={textDirection(environment.label)}>
+          {environment.label}
+        </span>
+      </span>
+      <ChevronRightIcon
+        aria-hidden
+        className="size-4 shrink-0 text-muted-foreground rtl:rotate-180"
       />
-    </SettingsSection>
+    </Link>
   );
 }

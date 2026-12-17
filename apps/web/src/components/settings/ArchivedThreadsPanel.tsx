@@ -38,7 +38,7 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
-import { PageEmptyState, PageEmptyTile, PageEmptyTiles } from "../PageEmptyState";
+import { PageEmptyState } from "../PageEmptyState";
 import { ProjectFavicon } from "../ProjectFavicon";
 import {
   EMPTY_ROW_SELECTION,
@@ -481,13 +481,10 @@ export function ArchivedThreadsPanel() {
             title={gt`No archived threads`}
             description={gt`Threads you archive stay here and can be restored at any time.`}
           >
-            <PageEmptyTiles>
-              <PageEmptyTile
-                icon={<ArchiveIcon />}
-                title={gt`Archive a thread`}
-                description={gt`From its menu in the sidebar.`}
-              />
-            </PageEmptyTiles>
+            <dl className="flex flex-col gap-1 text-balance text-xs text-muted-foreground">
+              <dt className="font-medium text-foreground">{gt`Archive a thread`}</dt>
+              <dd>{gt`From its menu in the sidebar.`}</dd>
+            </dl>
           </PageEmptyState>
         </SettingsSection>
       </SettingsPageContainer>

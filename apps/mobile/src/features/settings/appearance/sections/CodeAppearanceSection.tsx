@@ -1,3 +1,4 @@
+import { ListRowSeparator } from "../../../../components/ui/ListSection";
 import {
   CODE_FONT_SIZE_STEP,
   MAX_CODE_FONT_SIZE,
@@ -49,6 +50,7 @@ export function CodeAppearanceSection() {
           valueLabel={`${appearance.codeFontSize} pt`}
         />
       ) : null}
+      <ListRowSeparator hasLeading />
       <SettingsSwitchRow
         disabled={!isReady}
         icon="text.word.spacing"

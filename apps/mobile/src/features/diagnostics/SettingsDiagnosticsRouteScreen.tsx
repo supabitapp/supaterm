@@ -12,10 +12,11 @@ import { useState } from "react";
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { tryCopyTextWithHaptic } from "../../lib/copyTextWithHaptic";
 import { ListActionRow as SettingsActionRow } from "../../components/ui/ListActionRow";
+import { ListRowLayout } from "../../components/ui/ListRowLayout";
+import { ListRowSeparator } from "../../components/ui/ListSection";
 import { SettingsScreen } from "../settings/components/SettingsScreen";
 import { SettingsSection } from "../settings/components/SettingsSection";
 import {
@@ -99,72 +100,39 @@ export function SettingsDiagnosticsRouteScreen() {
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
         <DiagnosticLogSection />
-        <SettingsSection title={gt`Startup crashes`}>
+        <SettingsSection
+          title={gt`Startup crashes`}
+          footer={gt`Paste the report into a GitHub issue. It contains the app version, the JavaScript error message, and the component stack. Error messages can quote values from the app, so read it over before sharing.`}
+        >
           {state.status === "loading" ? (
-            <View className="items-center gap-3 px-6 py-8">
-              <AppActivityIndicator />
-              <Text className="text-center text-sm text-foreground-muted">
-                <T>Reading crash log…</T>
-              </Text>
-            </View>
+            <ListRowLayout leading={<AppActivityIndicator />} label={<T>Reading crash log…</T>} />
           ) : state.status === "unavailable" ? (
-            <EmptyState
+            <ListRowLayout
               icon="exclamationmark.triangle"
-              title={gt`Crash log unavailable`}
-              detail={gt`Startup crash records are only kept in store and TestFlight builds.`}
+              label={gt`Crash log unavailable`}
+              description={gt`Startup crash records are only kept in store and TestFlight builds.`}
             />
           ) : records.length === 0 ? (
-            <EmptyState
+            <ListRowLayout
               icon="checkmark.circle"
-              title={gt`No startup crashes`}
-              detail={gt`Nothing has taken the app down during launch in the last 7 days.`}
+              label={gt`No startup crashes`}
+              description={gt`Nothing has taken the app down during launch in the last 7 days.`}
             />
           ) : (
             records.map((record, index) => (
               <CrashRow key={record.timestamp} record={record} first={index === 0} />
             ))
           )}
+          <ListRowSeparator hasLeading={records.length === 0} />
+          <SettingsActionRow
+            icon={copied ? "checkmark" : "doc.on.doc"}
+            label={copied ? gt`Copied` : gt`Copy crash report`}
+            disabled={state.status !== "ready"}
+            onPress={() => void copyReport()}
+          />
         </SettingsSection>
-
-        <View className="gap-3">
-          <SettingsSection title={gt`Actions`}>
-            <SettingsActionRow
-              icon={copied ? "checkmark" : "doc.on.doc"}
-              label={copied ? gt`Copied` : gt`Copy crash report`}
-              disabled={state.status !== "ready"}
-              onPress={() => void copyReport()}
-            />
-          </SettingsSection>
-          <Text className="px-2 text-sm leading-normal text-foreground-muted">
-            <T>
-              Paste the report into a GitHub issue. It contains the app version, the JavaScript
-              error message, and the component stack. Error messages can quote values from the app,
-              so read it over before sharing.
-            </T>
-          </Text>
-        </View>
       </ScrollView>
     </SettingsScreen>
-  );
-}
-
-function EmptyState(props: {
-  readonly icon: "exclamationmark.triangle" | "checkmark.circle";
-  readonly title: string;
-  readonly detail: string;
-}) {
-  return (
-    <View className="items-center gap-2 px-6 py-8">
-      <SymbolView
-        name={props.icon}
-        size={28}
-        tintColorClassName="accent-icon"
-        type="monochrome"
-        weight="regular"
-      />
-      <Text className="text-center text-base text-foreground">{props.title}</Text>
-      <Text className="text-center text-sm text-foreground-muted">{props.detail}</Text>
-    </View>
   );
 }
 

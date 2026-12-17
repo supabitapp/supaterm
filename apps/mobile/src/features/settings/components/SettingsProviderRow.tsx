@@ -32,19 +32,15 @@ export function SettingsProviderRow(props: {
   const summary = (
     <View className="min-w-0 flex-1 gap-0.5">
       <View className="flex-row items-center gap-2 overflow-hidden">
-        <View className="size-5 items-center justify-center">
-          {props.icon}
-          <View className="absolute -top-1 -left-1">
-            <ConnectionStatusDot
-              state={props.ready ? "connected" : "available"}
-              pulse={false}
-              size={7}
-            />
-          </View>
-        </View>
-        <Text className="shrink-0 text-base font-supaterm-bold leading-snug text-foreground">
+        <View className="size-5 items-center justify-center">{props.icon}</View>
+        <Text className="shrink text-base font-supaterm-medium leading-snug text-foreground">
           {props.label}
         </Text>
+        <ConnectionStatusDot
+          state={props.ready ? "connected" : "available"}
+          pulse={false}
+          size={7}
+        />
         {props.detail ? (
           <Text
             className="min-w-0 shrink font-mono text-xs text-foreground-muted"
@@ -54,7 +50,7 @@ export function SettingsProviderRow(props: {
           </Text>
         ) : null}
       </View>
-      <Text className="text-xs text-foreground-muted" numberOfLines={2}>
+      <Text textRole="footnote" className="text-foreground-muted">
         {props.description}
       </Text>
     </View>
@@ -68,7 +64,7 @@ export function SettingsProviderRow(props: {
     >
       {props.onPress ? (
         <Pressable
-          className="min-w-0 flex-1 active:opacity-70"
+          className="min-h-[44px] min-w-0 flex-1 justify-center active:opacity-70 android:min-h-[48px]"
           accessibilityRole="button"
           accessibilityLabel={gt`Manage ${{ provider: props.label }}`}
           accessibilityHint={props.description}

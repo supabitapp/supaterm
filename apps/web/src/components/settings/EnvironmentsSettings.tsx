@@ -12,7 +12,7 @@ import {
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
 import { isPinnedSectionBoundary, useSetEnvironmentPinned } from "../../hooks/useEnvironmentPin";
-import { SettingsRow, SettingsSection } from "./settingsLayout";
+import { SettingsSection } from "./settingsLayout";
 import { LocalEnvironmentSetting } from "./LocalEnvironmentSetting";
 import { useSearchableSetting } from "./settingsSearch";
 import { LinkedEnvironmentsSections } from "./LinkedEnvironmentsSettings";
@@ -203,39 +203,36 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
       <SettingsSection
         {...searchableSetting("remote-environments")}
         title={gt`Environments`}
-        titleAction={
-          roomForMap ? (
-            <ToggleGroup
-              aria-label={gt`Show environments as`}
-              value={[environmentsView]}
-              onValueChange={(next) => {
-                const value = next[0];
-                if (value === "map" || value === "list") setPickedEnvironmentsView(value);
-              }}
-            >
-              <Toggle value="list">
-                {gt({ context: "view switch: show items as a list" })`List`}
-              </Toggle>
-              <Toggle value="map">
-                {gt({ context: "view switch: show machines as a diagram" })`Map`}
-              </Toggle>
-            </ToggleGroup>
-          ) : null
+        variant={
+          environmentsView === "list" && listedEnvironments.length === 0 ? "plain" : "grouped"
+        }
+        description={
+          window.desktopBridge
+            ? gt`Use an invitation, a server address, or SSH.`
+            : gt`Use an invitation or a server address and pairing code.`
         }
         headerAction={
-          savedServerUpdateTargets.length > 0 ? (
-            <ServerUpdatesAction targets={savedServerUpdateTargets} variant="ghost-muted" />
-          ) : null
-        }
-      >
-        <SettingsRow
-          title={gt`Connect to another environment`}
-          description={
-            window.desktopBridge
-              ? gt`Use an invitation, a server address, or SSH.`
-              : gt`Use an invitation or a server address and pairing code.`
-          }
-          control={
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {roomForMap ? (
+              <ToggleGroup
+                aria-label={gt`Show environments as`}
+                value={[environmentsView]}
+                onValueChange={(next) => {
+                  const value = next[0];
+                  if (value === "map" || value === "list") setPickedEnvironmentsView(value);
+                }}
+              >
+                <Toggle value="list">
+                  {gt({ context: "view switch: show items as a list" })`List`}
+                </Toggle>
+                <Toggle value="map">
+                  {gt({ context: "view switch: show machines as a diagram" })`Map`}
+                </Toggle>
+              </ToggleGroup>
+            ) : null}
+            {savedServerUpdateTargets.length > 0 ? (
+              <ServerUpdatesAction targets={savedServerUpdateTargets} variant="ghost-muted" />
+            ) : null}
             <AddEnvironmentDialog
               key={addPrefill?.environmentId ?? routeTarget?.environmentId ?? "any"}
               open={addBackendDialogOpen || addPrefill !== null}
@@ -246,8 +243,9 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
               onOpenChange={handleAddBackendDialogOpenChange}
               onErrorChange={setSavedBackendError}
             />
-          }
-        />
+          </div>
+        }
+      >
         {environmentsView === "map" ? (
           <EnvironmentsMap
             footerId={searchableSetting("linked-environments").id}

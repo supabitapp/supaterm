@@ -15986,7 +15986,6 @@
   "26562aa6a47c090c": "Mostrar ambientes como",
   "32ba54fde0d97929": "Mapa",
   "b11c890761d84354": "Lista",
-  "fcc9ee8e6a7a65e7": "Conectar a outro ambiente",
   "200babd6e7536152": "Use um convite, um endereço de servidor ou SSH.",
   "a94086e5f9391fd9": "Use um convite ou um endereço de servidor e um código de pareamento.",
   "5b2287f7b10cfa2f": "Offline",
@@ -18325,7 +18324,6 @@
   "e35b42884f946075": "comportamento de acompanhamento",
   "a30cf22729b62ba6": "Enfileirar",
   "e8b66ff2206124b3": "Direcionar",
-  "1559fec0d1a30de3": "Subagentes e chats paralelos",
   "0b70e2dcdd9de738": [
     "Onde um clique abre um subagente, um chat paralelo ou uma thread de um ambiente vinculado. ",
     ["modifier"],

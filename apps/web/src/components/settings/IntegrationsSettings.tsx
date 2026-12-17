@@ -398,7 +398,7 @@ function BrowserViewportSetting({ disabled }: { readonly disabled: boolean }) {
         ) : null
       }
       control={
-        <div className="flex w-full flex-col items-end gap-2 @min-[32rem]/settings-row:w-auto @min-[44rem]/settings-row:flex-row @min-[44rem]/settings-row:items-center @min-[44rem]/settings-row:gap-3">
+        <div className="flex w-full flex-col items-end gap-2 @min-[32rem]/settings-row:w-auto @min-[40rem]/settings-row:flex-row @min-[40rem]/settings-row:items-center @min-[40rem]/settings-row:gap-3">
           <Select
             value={viewportSelectValue(viewport)}
             onValueChange={selectViewport}
@@ -860,7 +860,7 @@ function DeviceIntegrationSettings() {
   const environmentId = connected ? selected.environmentId : null;
 
   return (
-    <SettingsSection id="devices" title={gt`Devices`}>
+    <SettingsSection id="devices" title={gt`Devices`} hideTitle>
       <DeviceIntegrationControls
         key={`${environmentId}:${JSON.stringify(search)}`}
         environmentId={environmentId}
@@ -1006,47 +1006,44 @@ function DeviceIntegrationControls({
 
   return (
     <>
-      <SettingsRow
-        {...searchableSetting("device-hub")}
-        serverScoped
-        settingKeys={["enableDeviceSupport"]}
-        description={m(deviceHubDescription)}
-        control={
-          <>
-            <span className="text-xs">
-              <DeviceToolVersions
-                action={versionActions("hub")}
-                kind="hub"
-                tools={state.hosts.find((host) => host.kind === "local")?.tools}
+      <AnimatedHeight animateKey={platformsRevealed}>
+        <SettingsRow
+          {...searchableSetting("device-hub")}
+          serverScoped
+          settingKeys={["enableDeviceSupport"]}
+          description={m(deviceHubDescription)}
+          status={pending === "hub" ? <DeviceHubSetupStatus state={state} pending compact /> : null}
+          control={
+            <>
+              <span className="text-xs tabular-nums">
+                <DeviceToolVersions action={versionActions("hub")} kind="hub" tools={localTools} />
+              </span>
+              <ScopedSwitch
+                settingKeys={["enableDeviceSupport"]}
+                checked={enabled}
+                disabled={
+                  !canConfigure ||
+                  projectScope ||
+                  !loaded ||
+                  !environmentId ||
+                  busy ||
+                  pending !== null
+                }
+                aria-label={gt`Device hub`}
+                onCheckedChange={(checked) =>
+                  void update("hub", {
+                    enabled: Boolean(checked),
+                    ...(checked ? {} : { agentAccessEnabled: false }),
+                  })
+                }
               />
-            </span>
-            {pending === "hub" ? <DeviceHubSetupStatus state={state} pending compact /> : null}
-            <ScopedSwitch
-              settingKeys={["enableDeviceSupport"]}
-              checked={enabled}
-              disabled={
-                !canConfigure ||
-                projectScope ||
-                !loaded ||
-                !environmentId ||
-                busy ||
-                pending !== null
-              }
-              aria-label={gt`Device hub`}
-              onCheckedChange={(checked) =>
-                void update("hub", {
-                  enabled: Boolean(checked),
-                  ...(checked ? {} : { agentAccessEnabled: false }),
-                })
-              }
-            />
-          </>
-        }
-      />
-      <AnimatedHeight>
+            </>
+          }
+        />
         {platformsRevealed ? (
           <SettingsRow
             {...searchableSetting("device-platform-support")}
+            className="rounded-none border-t border-border/50"
             description={
               connectedEnvironments.length > 1
                 ? gt`Status for ${{
@@ -1099,16 +1096,18 @@ function DeviceIntegrationControls({
         serverScoped
         settingKeys={["enableAgentDeviceAccess"]}
         description={m(agentDeviceDescription)}
+        status={
+          pending === "agent" ? <AgentDeviceSetupStatus state={state} pending compact /> : null
+        }
         control={
           <>
-            <span className="text-xs">
+            <span className="text-xs tabular-nums">
               <DeviceToolVersions
                 action={versionActions("agent")}
                 kind="agent"
-                tools={state.hosts.find((host) => host.kind === "local")?.tools}
+                tools={localTools}
               />
             </span>
-            {pending === "agent" ? <AgentDeviceSetupStatus state={state} pending compact /> : null}
             <ScopedSwitch
               settingKeys={["enableAgentDeviceAccess"]}
               checked={agentAccessEnabled}
@@ -1512,17 +1511,14 @@ function BrowserProfilesSetting({ disabled }: { readonly disabled: boolean }) {
         </Menu>
       }
     >
-      <div className="mt-2 mb-2 overflow-hidden rounded-lg border border-border/60">
-        {listedProfiles.map((profile, index) => {
+      <div className="mt-2">
+        {listedProfiles.map((profile) => {
           const builtIn = isBuiltInBrowserProfileId(profile.id);
           const isDefault = profile.id === resolvedDefaultId;
           return (
             <div
               key={profile.id}
-              className={cn(
-                "flex items-center gap-3 px-3 py-2",
-                index > 0 && "border-t border-border/60",
-              )}
+              className="flex items-center gap-3 border-t border-border/50 py-2"
             >
               <span className="flex min-w-0 flex-1 items-center gap-2">
                 {builtIn ? (
@@ -1538,7 +1534,7 @@ function BrowserProfilesSetting({ disabled }: { readonly disabled: boolean }) {
                   <DraftInput
                     nativeInput
                     size="sm"
-                    className="w-full max-w-56"
+                    className="w-full min-w-0 max-w-56"
                     aria-label={gt`Rename ${{ name: profile.name }}`}
                     dir="auto"
                     disabled={profileWritesDisabled || importInFlight}
@@ -1746,17 +1742,17 @@ export function BrowserSettingsPanel() {
     <SettingsPageContainer>
       <SettingsSection id="browser-agent-access" title={gt`Agent access`}>
         <AgentBrowserAccessRow />
+        <BrowserAgentOpenTargetSetting />
       </SettingsSection>
       <SettingsSection id="browser" title={gt`Browsing`}>
+        <BrowserSearchEngineSetting />
         <SettingsUnavailableGroup message={desktopOnlyMessage}>
-          <BrowserProfilesSetting disabled={desktopOnly} />
           <BrowserLinkTargetSetting disabled={desktopOnly} />
           <BrowserViewportSetting disabled={desktopOnly} />
           <BrowserZoomSetting disabled={desktopOnly} />
           <BrowserAppearanceSetting disabled={desktopOnly} />
+          <BrowserProfilesSetting disabled={desktopOnly} />
         </SettingsUnavailableGroup>
-        <BrowserAgentOpenTargetSetting />
-        <BrowserSearchEngineSetting />
       </SettingsSection>
       <SettingsSection id="browser-recordings" title={gt`Recordings`}>
         <SettingsUnavailableGroup message={desktopOnlyMessage}>

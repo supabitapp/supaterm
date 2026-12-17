@@ -11,6 +11,7 @@ import { Platform, View } from "react-native";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { AppText as Text } from "../../components/ui/AppText";
 import { EmptyState } from "../../components/ui/EmptyState";
+import { CompactListContext, ListRowSeparator } from "../../components/ui/ListSection";
 import { cn } from "../../lib/cn";
 import { useEnvironments } from "../../state/environments";
 import { voiceSpeechBenchmarksAtom } from "../voice-input/voiceDestination";
@@ -80,7 +81,7 @@ export function SettingsVoiceModelsRouteScreen({
           contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom }}
           ListHeaderComponent={
             voice.canManage ? undefined : (
-              <Text className="pb-3 text-xs text-foreground-muted">
+              <Text textRole="footnote" className="px-4 pb-3 text-foreground-muted">
                 <T>
                   This connection can’t change settings on <Var>{label}</Var>.
                 </T>
@@ -90,12 +91,15 @@ export function SettingsVoiceModelsRouteScreen({
           renderItem={({ item, index }) => (
             <View
               className={cn(
-                "overflow-hidden",
+                "overflow-hidden border-continuous bg-grouped-card",
                 index === 0 && "rounded-t-2xl",
                 index === models.length - 1 && "rounded-b-2xl",
               )}
             >
-              <VoiceModelRow model={item} voice={voice} separated={index > 0} language={language} />
+              {index > 0 ? <ListRowSeparator hasLeading /> : null}
+              <CompactListContext value>
+                <VoiceModelRow model={item} voice={voice} separated={false} language={language} />
+              </CompactListContext>
             </View>
           )}
           ListEmptyComponent={

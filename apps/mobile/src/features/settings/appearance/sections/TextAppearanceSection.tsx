@@ -1,6 +1,7 @@
 import { msg, useGT, useMessages, type Msg } from "gt-react-native";
 import { Platform } from "react-native";
 
+import { ListRowSeparator } from "../../../../components/ui/ListSection";
 import { Menu } from "../../../../components/ui/Menu";
 import type { MobileFontId, MobileMonoFontId } from "../../../../lib/fontFamilies";
 import {
@@ -114,6 +115,7 @@ export function TextAppearanceSection() {
         value={appearance.baseFontSize}
         valueLabel={`${appearance.baseFontSize} pt`}
       />
+      <ListRowSeparator hasLeading />
       <FontMenuRow
         disabled={!isReady}
         icon="textformat"
@@ -122,6 +124,7 @@ export function TextAppearanceSection() {
         selected={fontId}
         onSelect={setFontId}
       />
+      <ListRowSeparator hasLeading />
       <FontMenuRow
         disabled={!isReady}
         icon="chevron.left.forwardslash.chevron.right"
@@ -132,6 +135,7 @@ export function TextAppearanceSection() {
         selected={monoFontId}
         onSelect={setMonoFontId}
       />
+      <ListRowSeparator hasLeading />
       <SettingsSwitchRow
         disabled={!isReady}
         icon="plusminus"

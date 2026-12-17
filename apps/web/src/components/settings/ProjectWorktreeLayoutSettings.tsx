@@ -110,7 +110,12 @@ function CheckoutWorktreeLayout({
 
   return (
     <SettingsSection id="project-worktree-layout" title={gt`Worktree layout`}>
-      <p className="px-3 py-2.5 text-xs text-muted-foreground sm:px-4">
+      <p className="px-3 py-2.5 text-pretty text-xs leading-normal text-muted-foreground sm:px-4">
+        {showCheckout ? (
+          <span className="mb-1 block font-medium text-foreground wrap-anywhere">
+            {member.environmentLabel ?? gt`Environment`} · <code>{member.workspaceRoot}</code>
+          </span>
+        ) : null}
         {policyDenial ?? (
           <T>
             This project's <code>supaterm.json</code> sets up worktree threads with its own
@@ -118,18 +123,13 @@ function CheckoutWorktreeLayout({
             approved here: a command whose text changes needs approval again.
           </T>
         )}
-        {showCheckout ? (
-          <span className="mt-1 block truncate">
-            {member.environmentLabel ?? gt`Environment`} · {member.workspaceRoot}
-          </span>
-        ) : null}
       </p>
       {commands.map((command) => (
         <SettingsRow
           key={command.kind}
           title={
-            <span className="flex min-w-0 items-center gap-2">
-              <span className="min-w-0 truncate">{m(COMMAND_TITLES[command.kind])}</span>
+            <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span>{m(COMMAND_TITLES[command.kind])}</span>
               {policyDenial !== undefined ? (
                 <Badge size="sm" variant="outline">
                   <T>Off</T>
@@ -168,7 +168,7 @@ function CheckoutWorktreeLayout({
             </Button>
           }
         >
-          <pre className="mb-2 max-h-48 overflow-auto whitespace-pre-wrap wrap-anywhere rounded-md border bg-muted/40 px-3 py-2 font-mono text-xs">
+          <pre className="my-2 max-h-48 overflow-auto whitespace-pre-wrap wrap-anywhere rounded-md border bg-muted/40 px-3 py-2 font-mono text-xs">
             {command.command}
           </pre>
         </SettingsRow>

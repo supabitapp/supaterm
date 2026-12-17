@@ -154,8 +154,10 @@ function ProjectGroupLabel(props: {
         workspaceRoot={props.project.workspaceRoot}
       />
       <Text
-        className="flex-1 text-xs font-supaterm-medium tracking-[0.5px] uppercase text-foreground-muted"
-        numberOfLines={1}
+        accessibilityRole="header"
+        textRole="footnote"
+        className="flex-1 font-supaterm-medium text-foreground-secondary"
+        numberOfLines={2}
       >
         {props.project.title}
       </Text>
@@ -209,7 +211,7 @@ function ArchivedThreadRow(props: {
         <View className="flex-row items-center gap-2">
           <Text
             className="min-w-0 flex-1 text-base font-supaterm-bold leading-snug text-foreground"
-            numberOfLines={1}
+            numberOfLines={2}
           >
             {props.thread.title}
           </Text>
@@ -393,6 +395,7 @@ export function ArchivedThreadsScreen(props: {
 
     return (
       <EmptyState
+        variant="plain"
         detail={
           isFiltered
             ? gt`Try another search or environment.`

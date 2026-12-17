@@ -8,7 +8,7 @@ import {
   type SidebarProjectGroupingMode,
 } from "@supaterm/contracts";
 import { AsyncResult } from "effect/reactivity";
-import { Platform, View } from "react-native";
+import { Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { SettingsScreen } from "./components/SettingsScreen";
@@ -22,7 +22,6 @@ import { serverEnvironment } from "../../state/server";
 import { useEnvironmentsWithScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { ListChoiceRow as SettingsChoiceRow } from "../../components/ui/ListChoiceRow";
-import { AppText as Text } from "../../components/ui/AppText";
 import { SettingsSection } from "./components/SettingsSection";
 import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
 import { NewThreadSettingsSection } from "./ThreadSettingsSections";
@@ -73,6 +72,7 @@ export function SettingsProjectGroupingRouteScreen() {
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
         <LanguageSettingsSection />
+        <NewThreadSettingsSection />
         <SettingsSection title={gt`Thread grouping`}>
           {THREAD_GROUPING_OPTIONS.map((option, index) => (
             <SettingsChoiceRow
@@ -100,7 +100,6 @@ export function SettingsProjectGroupingRouteScreen() {
             />
           ))}
         </SettingsSection>
-        <NewThreadSettingsSection />
         <ThreadGroupsBetaSection />
       </ScrollView>
     </SettingsScreen>
@@ -123,38 +122,37 @@ function ThreadGroupsBetaSection() {
   });
   if (supported.length === 0) return null;
   return (
-    <View className="gap-3">
-      <SettingsSection title={gt`Beta: ${{ feature: gt`Thread groups` }}`}>
-        {supported.map((environment) => {
-          const policy = environment.serverConfig?.managedPolicy;
-          const managed = isManagedSettingPath(policy, "threadGroupsEnabled");
-          return (
-            <SettingsSwitchRow
-              key={environment.environmentId}
-              icon="square.grid.2x2"
-              label={environment.label}
-              {...(managed
-                ? {
-                    subtitle: gt`Managed by ${{ organization: policy?.organization }}.`,
-                  }
-                : {})}
-              value={environment.serverConfig?.settings.threadGroupsEnabled === true}
-              disabled={managed || !writable.has(environment.environmentId)}
-              onValueChange={(value) =>
-                void updateSettings({
-                  environmentId: environment.environmentId,
-                  input: { patch: { threadGroupsEnabled: value } },
-                })
-              }
-            />
-          );
-        })}
-      </SettingsSection>
-      <Text className="px-4 text-sm text-foreground-muted">
-        {Platform.OS === "ios"
+    <SettingsSection
+      title={gt`Beta: ${{ feature: gt`Thread groups` }}`}
+      footer={
+        Platform.OS === "ios"
           ? gt`Keep a machine's related threads together in the thread list, with threads from other projects and machines. Its agents can read and change groups. Turn it on for each machine. Long-press a thread and choose More → Add to group, or More → Group if already grouped. Forks and agent-started threads join automatically. Subagents stay separate.`
-          : gt`Keep a machine's related threads together in the thread list, with threads from other projects and machines. Its agents can read and change groups. Turn it on for each machine. Long-press a thread and, under More (then Organize if shown), choose Add to group or Move to group. Forks and agent-started threads join automatically. Subagents stay separate.`}
-      </Text>
-    </View>
+          : gt`Keep a machine's related threads together in the thread list, with threads from other projects and machines. Its agents can read and change groups. Turn it on for each machine. Long-press a thread and, under More (then Organize if shown), choose Add to group or Move to group. Forks and agent-started threads join automatically. Subagents stay separate.`
+      }
+    >
+      {supported.map((environment) => {
+        const policy = environment.serverConfig?.managedPolicy;
+        const managed = isManagedSettingPath(policy, "threadGroupsEnabled");
+        return (
+          <SettingsSwitchRow
+            key={environment.environmentId}
+            label={environment.label}
+            {...(managed
+              ? {
+                  subtitle: gt`Managed by ${{ organization: policy?.organization }}.`,
+                }
+              : {})}
+            value={environment.serverConfig?.settings.threadGroupsEnabled === true}
+            disabled={managed || !writable.has(environment.environmentId)}
+            onValueChange={(value) =>
+              void updateSettings({
+                environmentId: environment.environmentId,
+                input: { patch: { threadGroupsEnabled: value } },
+              })
+            }
+          />
+        );
+      })}
+    </SettingsSection>
   );
 }

@@ -355,20 +355,16 @@ function AboutVersionSection() {
           control={
             <Select
               value={selectedUpdateChannel}
+              disabled={switchChannel !== null || updateRun !== null}
               onValueChange={(value) => {
                 if (value !== selectedUpdateChannel) {
                   setSwitchChannel(value as DesktopUpdateChannel);
                 }
               }}
             >
-              <SelectTrigger
-                size="sm"
-                className="w-full sm:w-40"
-                aria-label={gt`Update track`}
-                disabled={switchChannel !== null || updateRun !== null}
-              >
-                <SelectValue>{channelSwitchLabel(selectedUpdateChannel, messages)}</SelectValue>
-              </SelectTrigger>
+              <SettingsSelectTrigger label={gt`Update track`}>
+                {channelSwitchLabel(selectedUpdateChannel, messages)}
+              </SettingsSelectTrigger>
               <SelectPopup align="end" alignItemWithTrigger={false}>
                 <SelectItem hideIndicator value="latest">
                   <T>Stable</T>
@@ -724,7 +720,7 @@ export function GeneralSettingsPanel() {
     : SYSTEM_LANGUAGE;
 
   return (
-    <SettingsPageContainer width="narrow">
+    <SettingsPageContainer>
       <SettingsSection id="display" title={gt`Language & time`}>
         <SettingsRow
           {...searchableSetting("language")}
@@ -957,31 +953,6 @@ export function ChatSettingsPanel() {
     <SettingsPageContainer>
       <SettingsSection id="composer" title={gt`Composer`}>
         <SettingsRow
-          {...searchableSetting("composer-rich-text")}
-          resetAction={
-            settings.composerRichTextEnabled !==
-            DEFAULT_UNIFIED_SETTINGS.composerRichTextEnabled ? (
-              <SettingResetButton
-                label={gt({ context: "setting name in a reset button label" })`rich text composer`}
-                onClick={() =>
-                  updateSettings({
-                    composerRichTextEnabled: DEFAULT_UNIFIED_SETTINGS.composerRichTextEnabled,
-                  })
-                }
-              />
-            ) : null
-          }
-          control={
-            <SettingsSwitch
-              checked={settings.composerRichTextEnabled}
-              onCheckedChange={(checked) =>
-                updateSettings({ composerRichTextEnabled: Boolean(checked) })
-              }
-              aria-label={gt`Rich text composer`}
-            />
-          }
-        />
-        <SettingsRow
           {...searchableSetting("send-shortcut")}
           resetAction={
             settings.sendShortcut !== DEFAULT_UNIFIED_SETTINGS.sendShortcut ? (
@@ -1021,57 +992,6 @@ export function ChatSettingsPanel() {
           }
         />
         <SettingsRow
-          {...searchableSetting("resize-image-attachments")}
-          description={gt`Scale attached images to at most 2000px on the longest edge. Turn off to keep original dimensions up to 10 MB. Some providers reject oversized images in long threads. Saved on this device.`}
-          resetAction={
-            resizeImageAttachments !== DEFAULT_RESIZE_IMAGE_ATTACHMENTS ? (
-              <SettingResetButton
-                label={gt({
-                  context: "setting name in a reset button label",
-                })`image attachment resizing`}
-                onClick={() => setResizeImageAttachments(DEFAULT_RESIZE_IMAGE_ATTACHMENTS)}
-              />
-            ) : null
-          }
-          control={
-            <SettingsSwitch
-              checked={resizeImageAttachments}
-              onCheckedChange={(checked) => setResizeImageAttachments(Boolean(checked))}
-              aria-label={gt`Resize image attachments`}
-            />
-          }
-        />
-        <SettingsRow
-          {...searchableSetting("skills-in-slash-menu")}
-          description={gt`Skills always appear when you type $.`}
-          resetAction={
-            settings.showSkillsInSlashMenu !== DEFAULT_UNIFIED_SETTINGS.showSkillsInSlashMenu ? (
-              <SettingResetButton
-                label={gt({
-                  context: "setting name in a reset button label",
-                })`skills in slash menu`}
-                onClick={() =>
-                  updateSettings({
-                    showSkillsInSlashMenu: DEFAULT_UNIFIED_SETTINGS.showSkillsInSlashMenu,
-                  })
-                }
-              />
-            ) : null
-          }
-          control={
-            <SettingsSwitch
-              checked={settings.showSkillsInSlashMenu}
-              onCheckedChange={(checked) =>
-                updateSettings({ showSkillsInSlashMenu: Boolean(checked) })
-              }
-              aria-label={gt`Show skills in slash menu`}
-            />
-          }
-        />
-      </SettingsSection>
-
-      <SettingsSection id="follow-ups" title={gt`Follow-ups`}>
-        <SettingsRow
           {...searchableSetting("follow-up-behavior")}
           description={gt`While the agent runs. ${{ shortcut: followUpOverrideShortcut[settings.sendShortcut] }} does the opposite once.`}
           resetAction={
@@ -1109,9 +1029,111 @@ export function ChatSettingsPanel() {
             </Select>
           }
         />
+        <SettingsRow
+          {...searchableSetting("composer-rich-text")}
+          resetAction={
+            settings.composerRichTextEnabled !==
+            DEFAULT_UNIFIED_SETTINGS.composerRichTextEnabled ? (
+              <SettingResetButton
+                label={gt({ context: "setting name in a reset button label" })`rich text composer`}
+                onClick={() =>
+                  updateSettings({
+                    composerRichTextEnabled: DEFAULT_UNIFIED_SETTINGS.composerRichTextEnabled,
+                  })
+                }
+              />
+            ) : null
+          }
+          control={
+            <SettingsSwitch
+              checked={settings.composerRichTextEnabled}
+              onCheckedChange={(checked) =>
+                updateSettings({ composerRichTextEnabled: Boolean(checked) })
+              }
+              aria-label={gt`Rich text composer`}
+            />
+          }
+        />
+        <SettingsRow
+          {...searchableSetting("skills-in-slash-menu")}
+          description={gt`Skills always appear when you type $.`}
+          resetAction={
+            settings.showSkillsInSlashMenu !== DEFAULT_UNIFIED_SETTINGS.showSkillsInSlashMenu ? (
+              <SettingResetButton
+                label={gt({
+                  context: "setting name in a reset button label",
+                })`skills in slash menu`}
+                onClick={() =>
+                  updateSettings({
+                    showSkillsInSlashMenu: DEFAULT_UNIFIED_SETTINGS.showSkillsInSlashMenu,
+                  })
+                }
+              />
+            ) : null
+          }
+          control={
+            <SettingsSwitch
+              checked={settings.showSkillsInSlashMenu}
+              onCheckedChange={(checked) =>
+                updateSettings({ showSkillsInSlashMenu: Boolean(checked) })
+              }
+              aria-label={gt`Show skills in slash menu`}
+            />
+          }
+        />
+        <SettingsRow
+          {...searchableSetting("resize-image-attachments")}
+          description={gt`Scale attached images to at most 2000px on the longest edge. Turn off to keep original dimensions up to 10 MB. Some providers reject oversized images in long threads. Saved on this device.`}
+          resetAction={
+            resizeImageAttachments !== DEFAULT_RESIZE_IMAGE_ATTACHMENTS ? (
+              <SettingResetButton
+                label={gt({
+                  context: "setting name in a reset button label",
+                })`image attachment resizing`}
+                onClick={() => setResizeImageAttachments(DEFAULT_RESIZE_IMAGE_ATTACHMENTS)}
+              />
+            ) : null
+          }
+          control={
+            <SettingsSwitch
+              checked={resizeImageAttachments}
+              onCheckedChange={(checked) => setResizeImageAttachments(Boolean(checked))}
+              aria-label={gt`Resize image attachments`}
+            />
+          }
+        />
       </SettingsSection>
 
-      <SettingsSection id="side-threads" title={gt`Subagents and side chats`}>
+      <SettingsSection id="opening-threads" title={gt`Opening threads`}>
+        <SettingsRow
+          {...searchableSetting("open-threads-at-last-user-message")}
+          description={gt`Show your last message at the top with the reply below it, instead of jumping to the end.`}
+          resetAction={
+            settings.openThreadsAtLastUserMessage !==
+            DEFAULT_UNIFIED_SETTINGS.openThreadsAtLastUserMessage ? (
+              <SettingResetButton
+                label={gt({
+                  context: "setting name in a reset button label",
+                })`open threads at your last message`}
+                onClick={() =>
+                  updateSettings({
+                    openThreadsAtLastUserMessage:
+                      DEFAULT_UNIFIED_SETTINGS.openThreadsAtLastUserMessage,
+                  })
+                }
+              />
+            ) : null
+          }
+          control={
+            <SettingsSwitch
+              checked={settings.openThreadsAtLastUserMessage}
+              onCheckedChange={(checked) =>
+                updateSettings({ openThreadsAtLastUserMessage: Boolean(checked) })
+              }
+              aria-label={gt`Open threads at your last message`}
+            />
+          }
+        />
         <SettingsRow
           {...searchableSetting("side-thread-open-target")}
           description={
@@ -1154,38 +1176,6 @@ export function ChatSettingsPanel() {
                 </SelectItem>
               </SelectPopup>
             </Select>
-          }
-        />
-      </SettingsSection>
-
-      <SettingsSection id="opening-threads" title={gt`Opening threads`}>
-        <SettingsRow
-          {...searchableSetting("open-threads-at-last-user-message")}
-          description={gt`Show your last message at the top with the reply below it, instead of jumping to the end.`}
-          resetAction={
-            settings.openThreadsAtLastUserMessage !==
-            DEFAULT_UNIFIED_SETTINGS.openThreadsAtLastUserMessage ? (
-              <SettingResetButton
-                label={gt({
-                  context: "setting name in a reset button label",
-                })`open threads at your last message`}
-                onClick={() =>
-                  updateSettings({
-                    openThreadsAtLastUserMessage:
-                      DEFAULT_UNIFIED_SETTINGS.openThreadsAtLastUserMessage,
-                  })
-                }
-              />
-            ) : null
-          }
-          control={
-            <SettingsSwitch
-              checked={settings.openThreadsAtLastUserMessage}
-              onCheckedChange={(checked) =>
-                updateSettings({ openThreadsAtLastUserMessage: Boolean(checked) })
-              }
-              aria-label={gt`Open threads at your last message`}
-            />
           }
         />
       </SettingsSection>
@@ -1374,7 +1364,7 @@ function DiffColorsSettingsRow() {
           }}
         >
           <SettingsSelectTrigger label={gt`Diff colors`}>
-            <span className="inline-flex items-center gap-2">
+            <span className="inline-flex max-w-full items-center gap-2 align-middle">
               <span
                 aria-hidden="true"
                 className={
@@ -1383,8 +1373,8 @@ function DiffColorsSettingsRow() {
                     : "flex shrink-0 gap-1"
                 }
               >
-                <span className="size-2 rounded-full bg-diff-deletion" />
-                <span className="size-2 rounded-full bg-diff-addition" />
+                <span className="size-2.5 rounded-full bg-diff-deletion" />
+                <span className="size-2.5 rounded-full bg-diff-addition" />
               </span>
               <span>
                 {settings.diffColorScheme === "blue-orange" ? gt`Blue & orange` : gt`Red & green`}
@@ -1468,6 +1458,7 @@ export function DiffsSettingsPanel() {
       </SettingsSection>
 
       <SettingsSection id="pull-requests" title={gt`Pull requests`}>
+        <PullRequestLinksOpenInAppSetting />
         <SettingsRow
           {...searchableSetting("proactive-panels")}
           description={gt`Open active subagents and linked pull requests first. Otherwise, open Changes for edits to at least 3 files or 50 lines.`}
@@ -1493,7 +1484,6 @@ export function DiffsSettingsPanel() {
             />
           }
         />
-        <PullRequestLinksOpenInAppSetting />
       </SettingsSection>
     </SettingsPageContainer>
   );
@@ -1615,6 +1605,9 @@ export function ThreadsSettingsPanel() {
 
   return (
     <SettingsPageContainer>
+      <ProjectDefaultsSettings category="general" />
+      <RememberedToolApprovals />
+
       <SettingsSection id="new-projects" title={gt`New projects`}>
         <SettingsRow
           serverScoped
@@ -1638,7 +1631,7 @@ export function ThreadsSettingsPanel() {
           control={
             <DraftInput
               size="sm"
-              className="w-full sm:w-72"
+              className="w-full @min-[32rem]/settings-row:w-72"
               value={mixedAddProjectBaseDirectory ? "" : settings.addProjectBaseDirectory}
               onCommit={(next) => updateSettings({ addProjectBaseDirectory: next })}
               normalizeDraft={resolvePastedPath}
@@ -1676,15 +1669,6 @@ export function ThreadsSettingsPanel() {
         />
       </SettingsSection>
 
-      <ProjectDefaultsSettings category="general" />
-
-      {!isProjectScope ? (
-        <SettingsSection id="snooze" title={gt`Snooze`}>
-          <SnoozePresetsRow />
-        </SettingsSection>
-      ) : null}
-
-      <RememberedToolApprovals />
       <SettingsSection id="limited-threads" title={gt`Usage limits`}>
         <SettingsRow
           serverScoped
@@ -1867,7 +1851,7 @@ export function ThreadsSettingsPanel() {
                 <T>No text generation providers available.</T>
               </span>
             ) : (
-              <div className="flex flex-wrap items-center justify-end gap-1.5">
+              <div className="flex min-w-0 flex-wrap items-center gap-1.5 @min-[32rem]/settings-row:justify-end">
                 <ProviderModelPicker
                   environmentId={environmentId}
                   activeInstanceId={textGenInstanceId}
@@ -1944,6 +1928,7 @@ export function ThreadsSettingsPanel() {
             )
           }
         />
+        <ThreadTitleInstructionsSettings />
         <SettingsRow
           serverScoped
           settingKeys={["promptSuggestionsEnabled"]}
@@ -1974,7 +1959,6 @@ export function ThreadsSettingsPanel() {
             />
           }
         />
-        <ThreadTitleInstructionsSettings />
         <SettingsRow
           serverScoped
           settingKeys={["responseStreamingMode"]}
@@ -2002,7 +1986,7 @@ export function ThreadsSettingsPanel() {
             >
               <SelectTrigger
                 size="sm"
-                className="w-full sm:w-56"
+                className="w-full @min-[32rem]/settings-row:w-56"
                 aria-label={gt`Response streaming`}
               >
                 <SelectValue>
@@ -2023,6 +2007,12 @@ export function ThreadsSettingsPanel() {
           }
         />
       </SettingsSection>
+
+      {!isProjectScope ? (
+        <SettingsSection id="snooze" title={gt`Snooze`} hideTitle>
+          <SnoozePresetsRow />
+        </SettingsSection>
+      ) : null}
     </SettingsPageContainer>
   );
 }
@@ -2111,7 +2101,6 @@ export function MaintenanceSettingsPanel() {
       </SettingsSection>
 
       <SettingsSection id="background" title={gt`Background activity`}>
-        <BackgroundActivitySettingsRow />
         <SettingsRow
           serverScoped
           settingKeys={["keepAwakeWhileAgentsWork"]}
@@ -2143,6 +2132,7 @@ export function MaintenanceSettingsPanel() {
             />
           }
         />
+        <BackgroundActivitySettingsRow />
       </SettingsSection>
 
       <StorageCleanupSections />
@@ -2168,21 +2158,31 @@ export function MaintenanceSettingsPanel() {
   );
 }
 
-const LEGAL_LINK_CLASS_NAME =
+const ABOUT_LINK_CLASS_NAME =
   "flex min-h-11 items-center justify-between gap-3 px-3 py-3 text-sm font-medium wrap-anywhere first:rounded-t-xl last:rounded-b-xl hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-4";
 
 export function AboutSettingsPanel() {
+  return (
+    <SettingsPageContainer>
+      <AboutSettingsSections />
+    </SettingsPageContainer>
+  );
+}
+
+function AboutSettingsSections() {
   const searchableSetting = useSearchableSetting();
   const gt = useGT();
+  const welcome = searchableSetting("welcome-page");
   const privacy = searchableSetting("privacy-policy");
   const licenses = searchableSetting("open-source-licenses");
+  const welcomeRef = useSettingsSearchTarget<HTMLAnchorElement>(welcome.id);
   const privacyRef = useSettingsSearchTarget<HTMLAnchorElement>(privacy.id);
   const licensesRef = useSettingsSearchTarget<HTMLAnchorElement>(licenses.id);
   // The Welcome page sets up this computer, so it needs one.
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const primaryPolicy = usePrimaryManagedPolicy();
   return (
-    <SettingsPageContainer>
+    <>
       <SettingsSection id="about" title={gt`App`}>
         {primaryPolicy ? (
           <SettingsRow
@@ -2210,15 +2210,18 @@ export function AboutSettingsPanel() {
         )}
         <MobileAppSettingsRow />
         {primaryEnvironmentId === null ? null : (
-          <SettingsRow
-            {...searchableSetting("welcome-page")}
-            description={gt`See your agents and import projects.`}
-            control={
-              <Button size="sm" variant="outline" render={<Link to="/welcome" />}>
-                <T context="verb, opens a page">Open</T>
-              </Button>
-            }
-          />
+          <Link ref={welcomeRef} id={welcome.id} to="/welcome" className={ABOUT_LINK_CLASS_NAME}>
+            <div className="min-w-0 space-y-0.5">
+              <h3>{welcome.title}</h3>
+              <p className="text-xs leading-normal font-normal text-pretty text-muted-foreground">
+                {gt`See your agents and import projects.`}
+              </p>
+            </div>
+            <span className="flex items-center gap-1 text-muted-foreground">
+              <T context="verb, opens a page">Open</T>
+              <ChevronRightIcon aria-hidden className="size-4 shrink-0 rtl:rotate-180" />
+            </span>
+          </Link>
         )}
       </SettingsSection>
 
@@ -2229,7 +2232,7 @@ export function AboutSettingsPanel() {
           href={PRIVACY_POLICY_URL}
           target="_blank"
           rel="noreferrer noopener"
-          className={LEGAL_LINK_CLASS_NAME}
+          className={ABOUT_LINK_CLASS_NAME}
         >
           {privacy.title}
           <ExternalLinkIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
@@ -2238,12 +2241,15 @@ export function AboutSettingsPanel() {
           ref={licensesRef}
           id={licenses.id}
           to="/settings/open-source-licenses"
-          className={LEGAL_LINK_CLASS_NAME}
+          className={ABOUT_LINK_CLASS_NAME}
         >
           {licenses.title}
-          <ChevronRightIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+          <ChevronRightIcon
+            aria-hidden
+            className="size-4 shrink-0 text-muted-foreground rtl:rotate-180"
+          />
         </Link>
       </SettingsSection>
-    </SettingsPageContainer>
+    </>
   );
 }

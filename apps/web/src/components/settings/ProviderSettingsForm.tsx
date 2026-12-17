@@ -491,7 +491,7 @@ function ProviderCommandArguments({
         <div className="mt-3 min-w-0 space-y-2 pb-2">
           {rows.map((argument, index) =>
             managedReason !== undefined ? (
-              <code key={argument.id} className="block min-w-0 truncate text-xs">
+              <code key={argument.id} className="block text-xs wrap-anywhere whitespace-pre-wrap">
                 {argument.value}
               </code>
             ) : (
@@ -499,6 +499,7 @@ function ProviderCommandArguments({
                 <DraftInput
                   size="sm"
                   font="mono"
+                  className="min-w-0 flex-1"
                   value={argument.value}
                   onCommit={(next) =>
                     updateArguments(
@@ -512,7 +513,7 @@ function ProviderCommandArguments({
                 />
                 <Button
                   type="button"
-                  size="icon-micro"
+                  size="icon-sm"
                   variant="ghost-destructive"
                   onClick={() =>
                     updateArguments(rows.filter((current) => current.id !== argument.id))

@@ -12,10 +12,9 @@ export function SecretRevealButton(props: {
   return (
     <Pressable
       onPress={props.onPress}
-      hitSlop={6}
       accessibilityRole="button"
       accessibilityLabel={props.revealed ? gt`Hide secret` : gt`Show secret`}
-      className="size-10 items-center justify-center"
+      className="size-[44px] items-center justify-center android:size-[48px]"
     >
       <SymbolView
         name={props.revealed ? "eye.slash" : "eye"}

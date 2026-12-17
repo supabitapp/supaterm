@@ -18,17 +18,18 @@ import { Pressable, ScrollView, TextInput, useWindowDimensions, View } from "rea
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
+import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import { ProviderIcon } from "../../components/ProviderIcon";
 import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
-import { cn } from "../../lib/cn";
 import { environmentPresentations } from "../../state/presentation";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { useEnvironmentsWithScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { ListActionRow as SettingsActionRow } from "../../components/ui/ListActionRow";
+import { ListRowSeparator } from "../../components/ui/ListSection";
 import { useSettingsEnvironmentMenu } from "./components/SettingsEnvironmentFilterHeader";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
@@ -367,26 +368,25 @@ function ProviderAccount({
     name === providerName || provider.driver === "acpRegistry"
       ? accountDescription()
       : [providerName, accountDescription()].filter(Boolean).join(" · ");
+  const statusLabel = (
+    <Text accessibilityLiveRegion="polite" textRole="footnote" className="text-foreground-muted">
+      {status}
+    </Text>
+  );
   return (
     <View className={isLast ? undefined : "border-b border-border-subtle"}>
-      <View className="gap-2 p-4">
-        <View
-          className={cn(
-            "flex-row items-center gap-3",
-            (unavailable && !active) || stacked ? "min-h-6" : "min-h-12",
-          )}
-        >
+      <View className="gap-1 px-4 py-3">
+        <View className="flex-row items-center gap-3">
           <View accessible={false} importantForAccessibility="no-hide-descendants">
             <ProviderIcon provider={provider.driver} iconUrl={provider.iconUrl} size={24} />
           </View>
-          <Text className="min-w-0 flex-1 text-base font-supaterm-medium text-foreground">
-            {name}
-          </Text>
-          {stacked ? null : trailing}
+          <View className="min-w-0 flex-1 gap-0.5">
+            <Text className="text-base font-supaterm-medium text-foreground">{name}</Text>
+            {showSignIn ? statusLabel : null}
+          </View>
+          {stacked || !trailing ? null : <View className="max-w-[55%]">{trailing}</View>}
         </View>
-        <Text accessibilityLiveRegion="polite" className="text-sm text-foreground-muted">
-          {status}
-        </Text>
+        {showSignIn ? null : <View className="pl-9">{statusLabel}</View>}
         {signedIn && !active && provider.auth.email?.trim() ? (
           <ProviderAccountEmail
             key={provider.auth.email}
@@ -517,6 +517,7 @@ function ProviderAccount({
               }}
             />
           ))}
+          {removableMethods.length > 0 ? <ListRowSeparator /> : null}
           {removableMethods.map((method) => (
             <SettingsActionRow
               key={`remove:${method.id}`}
@@ -648,9 +649,16 @@ function ProviderAccountEmail({
       accessibilityLabel={[name, status, revealed ? email : null].filter(Boolean).join(", ")}
       accessibilityHint={revealed ? gt`Hides the account email` : gt`Reveals the account email`}
       onPress={() => setRevealed((value) => !value)}
-      className="min-h-[44px] justify-center"
+      className="min-h-[44px] flex-row items-center gap-2 pl-9 active:opacity-70 android:min-h-[48px]"
     >
-      <Text className="text-sm text-foreground-muted">{revealed ? email : "••••••@••••••"}</Text>
+      <Text textRole="footnote" className="shrink text-foreground-muted">
+        {revealed ? email : "••••••@••••••"}
+      </Text>
+      <SymbolView
+        name={revealed ? "eye.slash" : "eye"}
+        size={16}
+        tintColorClassName="accent-icon-muted"
+      />
     </Pressable>
   );
 }

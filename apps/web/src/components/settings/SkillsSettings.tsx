@@ -1,5 +1,5 @@
 import type { OrchestrationSkillsEnvironment } from "@supaterm/client-runtime/orchestrationSkills";
-import { CheckIcon } from "@supaterm/icons";
+import { CheckIcon, InfoIcon } from "@supaterm/icons";
 import { useOrchestrationSkills } from "../../state/useOrchestrationSkills";
 import { serverEnvironment } from "../../state/server";
 import { Button } from "../ui/button";
@@ -34,10 +34,13 @@ function SelectedEnvironmentSkills({
       description={gt`Skills that let your agents ask other agents for a second opinion or a plan.`}
       status={
         skills.notices.length > 0 ? (
-          <div className="space-y-1 leading-normal" role="status">
-            {skills.notices.map((notice) => (
-              <p key={notice}>{notice}</p>
-            ))}
+          <div className="flex items-start gap-1.5 leading-normal" role="status">
+            <InfoIcon aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+            <div className="max-w-prose space-y-1 text-pretty">
+              {skills.notices.map((notice) => (
+                <p key={notice}>{notice}</p>
+              ))}
+            </div>
           </div>
         ) : undefined
       }
@@ -55,12 +58,7 @@ function SelectedEnvironmentSkills({
               </Button>
             ) : null}
             {skills.canInstall ? (
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={busy}
-                onClick={() => void skills.request("Install")}
-              >
+              <Button size="sm" disabled={busy} onClick={() => void skills.request("Install")}>
                 {skills.pending === "Install" ? gt`Installing…` : gt`Install`}
               </Button>
             ) : null}

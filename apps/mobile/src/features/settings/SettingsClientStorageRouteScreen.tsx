@@ -18,9 +18,11 @@ import {
   clientCacheSummaryAtom,
   type EnvironmentClientCacheSummary,
 } from "../../state/client-cache-state";
+import { environmentActionLabelsAtom } from "../../state/presentation";
 import { useServerConfigs } from "../../state/entities";
 import { useSavedRemoteConnections } from "../../state/use-remote-environment-registry";
 import { ListActionRow as SettingsActionRow } from "../../components/ui/ListActionRow";
+import { ListRowSeparator } from "../../components/ui/ListSection";
 import { SettingsSection } from "./components/SettingsSection";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { T, useGT } from "gt-react-native";
@@ -33,6 +35,7 @@ export function SettingsClientStorageRouteScreen() {
   const clearCache = useAtomSet(clearClientCacheAtom);
   const { savedConnectionsById } = useSavedRemoteConnections();
   const serverConfigs = useServerConfigs();
+  const labels = useAtomValue(environmentActionLabelsAtom);
   const isClearing = clearResult.waiting;
   const confirm = useInlineConfirm<"all">();
   const summary = AsyncResult.isSuccess(summaryResult) ? summaryResult.value : null;
@@ -92,9 +95,11 @@ export function SettingsClientStorageRouteScreen() {
                     exiting={FadeOut.duration(120)}
                     layout={LinearTransition.duration(180)}
                   >
+                    {index > 0 ? <ListRowSeparator hasLeading /> : null}
                     <CacheEnvironmentRow
                       environment={environment}
                       environmentLabel={
+                        labels.get(environment.environmentId) ??
                         savedConnectionsById[environment.environmentId]?.environmentLabel ??
                         environment.environmentId
                       }
@@ -102,7 +107,6 @@ export function SettingsClientStorageRouteScreen() {
                         serverConfigs.get(environment.environmentId) ?? null,
                       )}
                       disabled={isClearing}
-                      first={index === 0}
                       onClear={() =>
                         clearCache({
                           type: "environment",
@@ -134,8 +138,8 @@ export function SettingsClientStorageRouteScreen() {
           )}
         </SettingsSection>
 
-        <View className="gap-3">
-          <SettingsSection title={gt`Actions`}>
+        <View className="gap-2">
+          <SettingsSection title={gt`All environments`}>
             <SettingsActionRow
               icon="trash"
               label={confirm.armed === "all" ? gt`Confirm clearing all caches` : clearAllLabel}
@@ -145,14 +149,14 @@ export function SettingsClientStorageRouteScreen() {
               {...confirm.bind("all", () => clearCache({ type: "all" }))}
             />
           </SettingsSection>
-          <Text className="px-2 text-sm leading-normal text-foreground-muted">
+          <Text textRole="footnote" className="px-4 text-foreground-muted">
             <T>
               Clearing caches never removes environment connections, credentials, account data, or
               appearance preferences.
             </T>
           </Text>
           {AsyncResult.isFailure(summaryResult) || AsyncResult.isFailure(clearResult) ? (
-            <Text selectable className="px-2 text-sm text-danger-foreground">
+            <Text selectable textRole="footnote" className="px-4 text-danger-foreground">
               <T>Client storage is temporarily unavailable. Try again after restarting the app.</T>
             </Text>
           ) : null}
@@ -167,26 +171,28 @@ function CacheEnvironmentRow(props: {
   readonly environmentLabel: string;
   readonly machine: EnvironmentMachineKind;
   readonly disabled: boolean;
-  readonly first: boolean;
   readonly onClear: () => void;
 }) {
   const gt = useGT();
   const confirm = useInlineConfirm<"clear">();
   const armed = confirm.armed === "clear";
+  const binding = confirm.bind("clear", props.onClear);
+  const size = formatBytes(props.environment.payloadBytes);
   return (
-    <View className={props.first ? undefined : "border-t border-border"}>
-      <SettingsActionRow
-        icon={ENVIRONMENT_MACHINE_SYMBOLS[props.machine]}
-        label={props.environmentLabel}
-        description={
-          armed
-            ? gt`Confirm clearing cache for ${{ environment: props.environmentLabel }}`
-            : gt`Clear ${{ size: formatBytes(props.environment.payloadBytes) }} of cached data`
-        }
-        tone="danger"
-        disabled={props.disabled}
-        {...confirm.bind("clear", props.onClear)}
-      />
-    </View>
+    <SettingsActionRow
+      {...binding}
+      icon={ENVIRONMENT_MACHINE_SYMBOLS[props.machine]}
+      label={props.environmentLabel}
+      description={size}
+      actionLabel={armed ? gt`Confirm` : gt`Clear`}
+      tone={armed ? "danger" : "default"}
+      disabled={props.disabled}
+      accessibilityLabel={
+        armed
+          ? gt`Confirm clearing cache for ${{ environment: props.environmentLabel }}`
+          : props.environmentLabel
+      }
+      accessibilityHint={binding.accessibilityHint ?? gt`Clear ${{ size }} of cached data`}
+    />
   );
 }

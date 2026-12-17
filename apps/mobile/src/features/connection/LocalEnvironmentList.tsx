@@ -6,6 +6,7 @@ import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
+import { ListRowSeparator, ListSection } from "../../components/ui/ListSection";
 import { ConnectionEnvironmentRow } from "./ConnectionEnvironmentRow";
 
 type EnvironmentRowProps = ComponentProps<typeof ConnectionEnvironmentRow>;
@@ -32,27 +33,26 @@ export function LocalEnvironmentList({
   readonly draftUrls?: Readonly<Partial<Record<EnvironmentId, string>>>;
 }) {
   return (
-    <View collapsable={false}>
-      <View className="overflow-hidden rounded-[24px] bg-grouped-card">
-        {environments.map((environment) => (
-          <Animated.View
-            key={environment.environmentId}
-            collapsable={false}
-            entering={FadeIn.duration(140)}
-            exiting={FadeOut.duration(120)}
-          >
-            <ConnectionEnvironmentRow
-              environment={environment}
-              expanded={expandedId === environment.environmentId}
-              draftUrl={draftUrls?.[environment.environmentId]}
-              onToggle={() => onToggle(environment.environmentId)}
-              {...rowActions}
-            />
-          </Animated.View>
-        ))}
-      </View>
+    <ListSection variant="compact">
+      {environments.map((environment, index) => (
+        <Animated.View
+          key={environment.environmentId}
+          collapsable={false}
+          entering={FadeIn.duration(140)}
+          exiting={FadeOut.duration(120)}
+        >
+          {index > 0 ? <ListRowSeparator /> : null}
+          <ConnectionEnvironmentRow
+            environment={environment}
+            expanded={expandedId === environment.environmentId}
+            draftUrl={draftUrls?.[environment.environmentId]}
+            onToggle={() => onToggle(environment.environmentId)}
+            {...rowActions}
+          />
+        </Animated.View>
+      ))}
       {environments.length === 0 ? (
-        <View className="items-center gap-3 rounded-[24px] bg-grouped-card px-6 py-8">
+        <View className="items-center gap-3 px-6 py-8">
           <View className="h-12 w-12 items-center justify-center rounded-[16px] bg-subtle">
             <SymbolView
               name="point.3.connected.trianglepath.dotted"
@@ -70,6 +70,6 @@ export function LocalEnvironmentList({
           </Text>
         </View>
       ) : null}
-    </View>
+    </ListSection>
   );
 }

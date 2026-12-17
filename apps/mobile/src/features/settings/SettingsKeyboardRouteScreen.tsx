@@ -7,7 +7,6 @@ import { ListRowSeparator } from "../../components/ui/ListSection";
 import { Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { AppText as Text } from "../../components/ui/AppText";
 import {
   DEFAULT_COMPOSER_ENTER_BEHAVIOR,
   type ComposerEnterBehavior,
@@ -18,7 +17,7 @@ import { ListChoiceRow as SettingsChoiceRow } from "../../components/ui/ListChoi
 import { SettingsScreen } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
 import type { HardwareKeyboardCommand } from "../keyboard/hardwareKeyboardCommands";
-import { T, useGT, msg, useMessages, type Msg } from "gt-react-native";
+import { useGT, msg, useMessages, type Msg } from "gt-react-native";
 
 const SEND_MODIFIER = Platform.OS === "android" ? "Ctrl" : "Command";
 
@@ -90,10 +89,13 @@ export function SettingsKeyboardRouteScreen() {
         contentInsetAdjustmentBehavior="automatic"
         showsVerticalScrollIndicator={false}
         className="flex-1"
-        contentContainerClassName="gap-3 px-5 pt-4"
+        contentContainerClassName="gap-6 px-5 pt-4"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
-        <SettingsSection title={gt`Return key`}>
+        <SettingsSection
+          title={gt`Return key`}
+          footer={gt`Applies to the composer when a hardware keyboard is connected.`}
+        >
           {ENTER_BEHAVIOR_OPTIONS.map((option, index) => (
             <SettingsChoiceRow
               key={option.behavior}
@@ -108,9 +110,6 @@ export function SettingsKeyboardRouteScreen() {
             />
           ))}
         </SettingsSection>
-        <Text className="px-4 text-sm text-foreground-muted">
-          <T>Applies to the composer when a hardware keyboard is connected.</T>
-        </Text>
         <SettingsSection title={gt`Keyboard shortcuts`}>
           {KEYBOARD_SHORTCUTS.map(({ command, label, keys }, index) => (
             <Fragment key={command}>

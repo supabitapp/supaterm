@@ -16019,7 +16019,6 @@
   "26562aa6a47c090c": "Afficher les environnements en",
   "32ba54fde0d97929": "Carte",
   "b11c890761d84354": "Liste",
-  "fcc9ee8e6a7a65e7": "Se connecter à un autre environnement",
   "200babd6e7536152": "Utilisez une invitation, une adresse de serveur ou SSH.",
   "a94086e5f9391fd9": "Utilisez une invitation ou une adresse de serveur et un code de jumelage.",
   "5b2287f7b10cfa2f": "Hors ligne",
@@ -18384,7 +18383,6 @@
   "e35b42884f946075": "le comportement des relances",
   "a30cf22729b62ba6": "File d’attente",
   "e8b66ff2206124b3": "Réorienter",
-  "1559fec0d1a30de3": "Sous-agents et discussions annexes",
   "0b70e2dcdd9de738": [
     "Où un clic ouvre un sous-agent, une discussion annexe ou un fil d’un environnement associé. ",
     ["modifier"],

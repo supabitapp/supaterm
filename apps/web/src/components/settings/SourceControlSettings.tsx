@@ -84,7 +84,6 @@ const VCS_ICONS: Partial<Record<VcsDriverKind, Icon>> = {
   jj: JujutsuIcon,
 };
 
-const SOURCE_CONTROL_SKELETON_ROWS = ["primary", "secondary"] as const;
 const GIT_FETCH_INTERVAL_STEP_SECONDS = 5;
 type BackgroundActivityOverridePatch = Partial<{
   [K in keyof BackgroundActivitySettings["overrides"]]:
@@ -424,38 +423,15 @@ function GitFetchIntervalSettings() {
   );
 }
 
-function SourceControlSectionSkeleton({
-  title,
-  headerAction,
-}: {
-  readonly title: ReactNode;
-  readonly headerAction?: ReactNode;
-}) {
+function DiscoveryItemSkeleton() {
   return (
-    <SettingsSection title={title} headerAction={headerAction}>
-      {SOURCE_CONTROL_SKELETON_ROWS.map((row) => (
-        <div key={row} className="first:rounded-t-xl last:rounded-b-xl px-3 py-3 sm:px-4">
-          <div className="flex items-center gap-3">
-            <div className="min-w-0 flex-1 space-y-2">
-              <div className="flex items-center gap-2">
-                <span className="relative inline-flex size-5 shrink-0 items-center justify-center">
-                  <Skeleton className="size-4.5" />
-                  <Skeleton
-                    shape="pill"
-                    className="pointer-events-none absolute -left-0.5 -top-0.5 size-2"
-                    aria-hidden
-                  />
-                </span>
-                <Skeleton shape="pill" className="h-4 w-28" />
-                <Skeleton shape="pill" className="h-5 w-14" />
-              </div>
-              <Skeleton shape="pill" className="ms-7 h-3 w-2/3 max-w-xs" />
-            </div>
-            <Skeleton className="size-10" />
-          </div>
-        </div>
-      ))}
-    </SettingsSection>
+    <div aria-hidden className="flex items-start gap-2 px-3 py-2.5 sm:px-4">
+      <Skeleton className="size-5 shrink-0" />
+      <div className="flex h-11 min-w-0 flex-1 flex-col justify-center gap-2 sm:h-10">
+        <Skeleton shape="pill" className="h-3.5 w-28 max-w-full" />
+        <Skeleton shape="pill" className="h-3 w-2/3 max-w-xs" />
+      </div>
+    </div>
   );
 }
 
@@ -605,6 +581,7 @@ export function SourceControlSettingsPanel() {
   return (
     <SettingsPageContainer>
       <ProjectDefaultsSettings category="source-control" />
+      <SourceControlWritingSettingsSection />
       {environmentId === null ? (
         <SettingsSection id={searchableSetting("source-control").id} title={gt`Server environment`}>
           <p className="px-4 py-3 text-sm text-muted-foreground">
@@ -615,7 +592,7 @@ export function SourceControlSettingsPanel() {
         </SettingsSection>
       ) : isInitialScanPending ? (
         <>
-          <SourceControlSectionSkeleton
+          <SettingsSection
             title={
               <>
                 {gt`Version Control`}
@@ -623,8 +600,14 @@ export function SourceControlSettingsPanel() {
               </>
             }
             headerAction={scanButton}
-          />
-          <SourceControlSectionSkeleton title={gt`Source control providers`} />
+          >
+            <DiscoveryItemSkeleton />
+          </SettingsSection>
+          <SettingsSection title={gt`Source control providers`}>
+            {sourceControlClients.definitions.map(({ kind }) => (
+              <DiscoveryItemSkeleton key={kind} />
+            ))}
+          </SettingsSection>
         </>
       ) : hasDiscoveryItems ? (
         <>
@@ -680,8 +663,6 @@ export function SourceControlSettingsPanel() {
       {environmentId === null ? null : (
         <IssueTrackerSettings key={environmentId} environmentId={environmentId} />
       )}
-
-      <SourceControlWritingSettingsSection />
     </SettingsPageContainer>
   );
 }

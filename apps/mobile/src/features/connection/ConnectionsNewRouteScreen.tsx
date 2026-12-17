@@ -19,9 +19,9 @@ import { looksLikePairingWords } from "@supaterm/shared/iroh/protocol";
 import { useAtomValue } from "@effect/atom-react";
 import { useEffect, useRef, useState } from "react";
 import { Linking, Pressable, StyleSheet, View } from "react-native";
-import Svg, { Defs, RadialGradient, Rect, Stop } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { cn } from "../../lib/cn";
+import { MOBILE_SHAPE } from "../../lib/designTokens";
 import { useUniwindTheme } from "../../lib/useUniwindTheme";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { SettingsScreen } from "../settings/components/SettingsScreen";
@@ -317,28 +317,19 @@ function PairingForm({
         className="flex-1"
         contentContainerStyle={{
           paddingHorizontal: 16,
-          paddingTop: 4,
+          paddingTop: 16,
           paddingBottom: Math.max(insets.bottom, 18) + 18,
         }}
       >
         <View collapsable={false} className="gap-4">
-          <PairingScanCard
-            cameraActive={
-              cameraPermission?.granted === true && screenFocused && !scanComplete && !connecting
-            }
-            onScan={handleQrScan}
-            onScanPress={() => {
-              void handleScanPress();
-            }}
-          />
-
           <View collapsable={false} className="gap-2">
             <View
               collapsable={false}
               className={cn(
-                "overflow-hidden rounded-[26px] border-continuous border bg-grouped-card",
+                "overflow-hidden border-continuous border bg-grouped-card",
                 pairingConnectionError ? "border-danger-foreground" : "border-transparent",
               )}
+              style={{ borderRadius: MOBILE_SHAPE.group.compact }}
             >
               {address.kind === "relay" ? (
                 <View className="flex-row items-center gap-3 px-4">
@@ -347,7 +338,7 @@ function PairingForm({
                     accessibilityRole="button"
                     accessibilityLabel={gt`Clear`}
                     disabled={connecting}
-                    className="min-h-[52px] min-w-[48px] items-center justify-center"
+                    className="min-h-[52px] min-w-[48px] items-center justify-center active:opacity-60"
                     onPress={() => {
                       onChangeConnectionPairingUrl("");
                       setAddress(emptyAddress);
@@ -398,8 +389,9 @@ function PairingForm({
             (address.kind === "manual" && (usingWords || !wordsOffered)) ? (
               <Text
                 accessibilityLiveRegion="polite"
+                textRole="footnote"
                 className={cn(
-                  "px-4 text-sm leading-normal",
+                  "px-4",
                   pairingConnectionError ? "text-danger-foreground" : "text-foreground-muted",
                 )}
               >
@@ -411,20 +403,36 @@ function PairingForm({
                       : gt`For machines on your local network or tailnet. The machine keeps its own provider credentials.`)}
               </Text>
             ) : null}
+          </View>
+
+          <View className="gap-2">
+            <PairingScanCard
+              cameraActive={
+                cameraPermission?.granted === true && screenFocused && !scanComplete && !connecting
+              }
+              onScan={handleQrScan}
+              onScanPress={() => {
+                void handleScanPress();
+              }}
+            />
             {wordsOffered && address.kind === "manual" ? (
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={gt`Advanced`}
                 accessibilityState={{ expanded: !usingWords }}
-                className="min-h-[52px] flex-row items-center justify-center gap-1.5"
+                className="min-h-[48px] flex-row items-center justify-center gap-1.5 active:opacity-60"
                 onPress={() => changeEntry(usingWords ? "address" : "words")}
               >
-                <Text className="text-base font-supaterm-medium">
+                <Text
+                  textRole="footnote"
+                  className="shrink font-supaterm-medium text-foreground-secondary"
+                >
                   <T>Advanced</T>
                 </Text>
                 <SymbolView
                   name={usingWords ? "chevron.down" : "chevron.up"}
                   size={13}
+                  tintColorClassName="accent-foreground-secondary"
                   weight="medium"
                 />
               </Pressable>
@@ -448,84 +456,54 @@ function PairingScanCard(props: {
 }) {
   const gt = useGT();
   const light = useAppearancePreferences().themeAppearance === "light";
+  if (!props.cameraActive) {
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={gt`Scan QR code`}
+        onPress={props.onScanPress}
+        className="min-h-[52px] flex-row items-center justify-center gap-2 border-continuous bg-grouped-card px-4 py-3 active:opacity-70"
+        style={{ borderRadius: MOBILE_SHAPE.group.compact }}
+      >
+        <SymbolView name="qrcode.viewfinder" size={22} tintColorClassName="accent-icon" />
+        <Text textRole="body" className="shrink text-center font-supaterm-medium">
+          <T>Scan QR code</T>
+        </Text>
+      </Pressable>
+    );
+  }
+
   return (
-    <Pressable
-      accessibilityRole={props.cameraActive ? undefined : "button"}
-      accessibilityLabel={props.cameraActive ? undefined : gt`Scan QR code`}
-      disabled={props.cameraActive}
-      onPress={props.onScanPress}
-      className={cn(
-        "overflow-hidden rounded-[26px] border-continuous",
-        light ? "bg-white" : "bg-black",
-      )}
-      style={{ height: SCAN_CARD_HEIGHT }}
+    <View
+      className="items-center justify-center overflow-hidden border-continuous bg-grouped-card"
+      style={{ height: SCAN_CARD_HEIGHT, borderRadius: MOBILE_SHAPE.group.compact }}
     >
-      <Svg accessibilityElementsHidden height="100%" style={StyleSheet.absoluteFill} width="100%">
-        <Defs>
-          <RadialGradient id="pairing-scan-backdrop" cx="50%" cy="50%" r="50%">
-            <Stop offset="0%" stopColor={light ? "#f4f4f5" : "#2e2e2e"} />
-            <Stop offset="100%" stopColor={light ? "#d9d9dc" : "#0e0e0e"} />
-          </RadialGradient>
-        </Defs>
-        <Rect fill="url(#pairing-scan-backdrop)" height="100%" width="100%" />
-      </Svg>
-
-      {props.cameraActive ? (
-        <>
-          <CameraView
-            active
-            barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
-            onBarcodeScanned={props.onScan}
-            style={StyleSheet.absoluteFill}
-          />
-          <FrostedCutout
-            cutoutTop={SCAN_RETICLE_TOP}
-            cutoutWidth={SCAN_RETICLE_SIZE}
-            cutoutHeight={SCAN_RETICLE_SIZE}
-            cutoutRadius={SCAN_RETICLE_RADIUS}
-            appearance={light ? "light" : "dark"}
-          />
-        </>
-      ) : null}
-
+      <CameraView
+        active
+        barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
+        onBarcodeScanned={props.onScan}
+        style={StyleSheet.absoluteFill}
+      />
+      <FrostedCutout
+        cutoutTop={SCAN_RETICLE_TOP}
+        cutoutWidth={SCAN_RETICLE_SIZE}
+        cutoutHeight={SCAN_RETICLE_SIZE}
+        cutoutRadius={SCAN_RETICLE_RADIUS}
+        appearance={light ? "light" : "dark"}
+      />
       <View
         pointerEvents="none"
-        className="absolute inset-x-0 items-center gap-3.5"
-        style={{ top: SCAN_RETICLE_TOP }}
-      >
-        <View
-          className={cn(
-            "items-center justify-center gap-2 border-continuous border-[3px]",
-            light ? "border-black/70" : "border-white/80",
-          )}
-          style={{
-            borderRadius: SCAN_RETICLE_RADIUS,
-            height: SCAN_RETICLE_SIZE,
-            width: SCAN_RETICLE_SIZE,
-          }}
-        >
-          {props.cameraActive ? null : (
-            <>
-              <SymbolView
-                name="qrcode.viewfinder"
-                size={44}
-                tintColorClassName={light ? "accent-black/60" : "accent-white/70"}
-                type="monochrome"
-                weight="light"
-              />
-              <Text
-                className={cn(
-                  "font-supaterm-medium text-sm",
-                  light ? "text-black/70" : "text-white/80",
-                )}
-              >
-                <T>Scan QR code</T>
-              </Text>
-            </>
-          )}
-        </View>
-      </View>
-    </Pressable>
+        className={cn(
+          "border-continuous border-[3px]",
+          light ? "border-black/70" : "border-white/80",
+        )}
+        style={{
+          borderRadius: SCAN_RETICLE_RADIUS,
+          height: SCAN_RETICLE_SIZE,
+          width: SCAN_RETICLE_SIZE,
+        }}
+      />
+    </View>
   );
 }
 

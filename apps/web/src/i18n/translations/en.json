@@ -15804,7 +15804,6 @@
   "26562aa6a47c090c": "Show environments as",
   "32ba54fde0d97929": "Map",
   "b11c890761d84354": "List",
-  "fcc9ee8e6a7a65e7": "Connect to another environment",
   "200babd6e7536152": "Use an invitation, a server address, or SSH.",
   "a94086e5f9391fd9": "Use an invitation or a server address and pairing code.",
   "5b2287f7b10cfa2f": "Offline",
@@ -18129,7 +18128,6 @@
   "e35b42884f946075": "follow-up behavior",
   "a30cf22729b62ba6": "Queue",
   "e8b66ff2206124b3": "Steer",
-  "1559fec0d1a30de3": "Subagents and side chats",
   "0b70e2dcdd9de738": [
     "Where a click opens a subagent, a side chat, or a thread on a linked environment. ",
     ["modifier"],

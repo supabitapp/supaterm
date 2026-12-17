@@ -259,7 +259,6 @@ export function ConnectionsSettings() {
   // Keyed so pairing credentials and pending work never carry over to another environment.
   return (
     <SettingsPageContainer
-      width="narrow"
       searchTargetFallbacks={{
         "authorized-clients": clientsUnavailable ? "add-device" : undefined,
         "mcp-url": accessEnvironment && !network?.mcpUrl ? "connections-environment" : undefined,

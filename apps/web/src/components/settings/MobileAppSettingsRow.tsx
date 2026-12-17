@@ -17,16 +17,20 @@ export function MobileAppSettingsRow() {
       description={gt`Connect to your server from your phone or tablet.`}
       control={
         <Popover>
-          <PopoverTrigger render={<Button size="sm" variant="outline" />}>
+          <PopoverTrigger
+            render={<Button size="sm-multiline" className="max-w-full" variant="outline" />}
+          >
             <AppleIcon />
             <T>iPhone and iPad</T>
           </PopoverTrigger>
-          <PopoverPopup align="end">
-            <div className="flex flex-col items-center gap-3">
-              <PopoverTitle>TestFlight</PopoverTitle>
-              <p className="text-xs text-muted-foreground">
-                <T>Scan with your phone camera.</T>
-              </p>
+          <PopoverPopup align="end" width="sm">
+            <div className="flex flex-col items-center gap-3 text-center">
+              <div className="space-y-1.5">
+                <PopoverTitle>TestFlight</PopoverTitle>
+                <p className="text-xs text-pretty text-muted-foreground">
+                  <T>Scan with your phone camera.</T>
+                </p>
+              </div>
               <div className="rounded-lg bg-white p-1.5">
                 <QRCodeSvg
                   value={IOS_TESTFLIGHT_URL}
@@ -37,7 +41,8 @@ export function MobileAppSettingsRow() {
                 />
               </div>
               <Button
-                size="sm"
+                size="sm-multiline"
+                className="max-w-full"
                 variant="outline"
                 render={<a href={IOS_TESTFLIGHT_URL} target="_blank" rel="noreferrer noopener" />}
               >
