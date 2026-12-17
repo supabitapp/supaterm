@@ -145,9 +145,12 @@ profile in EAS. Keep `group.com.supaterm.mobile` for extension data. The
 [signing check](../../.github/scripts/verify-ios-signing.cjs) requires the credentials group on
 the main app and its profile and rejects it on extensions. An OTA update cannot add this entitlement.
 
-Install the SUPABIT build over a paired App Store installation and open it while unlocked.
-Check saved connections and notification taps. Allow time for users to install and open this
-release. Anyone who skips it may need to pair again.
+Install the SUPABIT build over a paired App Store installation with notifications enabled and
+open it while unlocked. In Console, filter the device logs by the `credential-keychain` category.
+Before transferring, require `Credential Keychain migration complete.` in the logs of a fresh
+launch and verify saved connections and notification taps during that launch. If migration is
+pending, unlock or foreground the app to retry, then repeat the fresh-launch check.
+Allow time for users to install and open this release. Anyone who skips it may need to pair again.
 
 After the app transfer completes, [transfer both App Groups](https://developer.apple.com/forums/thread/706128)
 before signing the recipient build. Install that build through TestFlight over the migrated

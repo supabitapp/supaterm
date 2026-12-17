@@ -13,6 +13,7 @@ public final class SupatermNativeControlsModule: Module {
   #endif
   private let presentationSources = SupatermPresentationSources()
   private let credentialKeychain = SupatermCredentialKeychain.shared
+  private var protectedDataObserver: NSObjectProtocol?
   private var videoPresentation: SupatermNativeVideoPresentation?
   private var filePresentation: SupatermNativeFilePresentation?
   private var imageViewer: SupatermNativeImageViewer?
@@ -42,7 +43,17 @@ public final class SupatermNativeControlsModule: Module {
       self.feedMotion.takeFrames()
     }.runOnQueue(.main)
     #endif
-    Events("videoPlaybackChange")
+    Events("videoPlaybackChange", "protectedDataAvailable")
+    OnStartObserving("protectedDataAvailable") {
+      self.protectedDataObserver = NotificationCenter.default.addObserver(
+        forName: UIApplication.protectedDataDidBecomeAvailableNotification, object: nil, queue: .main
+      ) { [weak self] _ in
+        self?.emit(event: "protectedDataAvailable")
+      }
+    }
+    OnStopObserving("protectedDataAvailable") {
+      self.stopObservingProtectedData()
+    }
     Constants {
       if #available(iOS 26.0, *) {
         return [
@@ -135,6 +146,7 @@ public final class SupatermNativeControlsModule: Module {
     }.runOnQueue(.main)
 
     OnDestroy {
+      self.stopObservingProtectedData()
       #if targetEnvironment(simulator)
       let motion = self.feedMotion
       DispatchQueue.main.async { motion.stop() }
@@ -192,6 +204,11 @@ public final class SupatermNativeControlsModule: Module {
         }
       }
     }
+  }
+
+  private func stopObservingProtectedData() {
+    if let protectedDataObserver { NotificationCenter.default.removeObserver(protectedDataObserver) }
+    protectedDataObserver = nil
   }
 
   // UIKit presenters are main-actor isolated rather than run on the JS thread
