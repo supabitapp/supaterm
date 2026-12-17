@@ -36,15 +36,15 @@ const NOW = DateTime.makeUnsafe("2026-08-20T00:00:00.000Z");
 
 function makeProject(
   repositoryIdentity: OrchestrationProjectShell["repositoryIdentity"] = {
-    canonicalKey: "github.com/supabitapp/supaterm",
+    canonicalKey: "github.com/supatermtools/supaterm",
     locator: {
       source: "git-remote",
       remoteName: "origin",
-      remoteUrl: "git@github.com:SupabitApp/Supaterm.git",
+      remoteUrl: "git@github.com:SupatermTools/Supaterm.git",
     },
     provider: SourceControlProviderKind.make("github"),
-    displayName: "SupabitApp/Supaterm",
-    owner: "SupabitApp",
+    displayName: "SupatermTools/Supaterm",
+    owner: "SupatermTools",
     name: "Supaterm",
   },
 ): OrchestrationProjectShell {
@@ -223,14 +223,20 @@ describe("PullRequestWatchService", () => {
   it.effect("starts and stops a watch by number in the thread's repository", () =>
     Effect.gen(function* () {
       const harness = yield* makeHarness();
-      yield* harness.setWatching(true, { number: 9 });
-      yield* harness.setWatching(false, { number: 9 });
-      const target = { host: "github.com", repository: "supabitapp/supaterm", number: 9 };
+      const target = { host: "github.com", repository: "supatermtools/supaterm", number: 9 };
+      expect(yield* harness.setWatching(true, { number: 9 })).toMatchObject({
+        ...target,
+        watching: true,
+      });
+      expect(yield* harness.setWatching(false, { number: 9 })).toMatchObject({
+        ...target,
+        wasWatching: true,
+      });
       expect(yield* Ref.get(harness.commands)).toMatchObject([
         {
           ...target,
           watching: true,
-          link: { url: "https://github.com/supabitapp/supaterm/pull/9" },
+          link: { url: "https://github.com/supatermtools/supaterm/pull/9" },
         },
         { ...target, watching: false },
       ]);
@@ -309,25 +315,6 @@ describe("PullRequestWatchService", () => {
           url: "https://github.com/supabitapp/supaterm/pull/9",
         });
         expect(result).toMatchObject({ wasWatching: false, checksState: "passing" });
-      }),
-    ),
-  );
-
-  it.effect("watches and unwatches a PR named by number alone in the project's repository", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const harness = yield* makeHarness();
-        expect(yield* harness.setWatching(true, { number: 9 })).toMatchObject({
-          host: "github.com",
-          repository: "supabitapp/supaterm",
-          number: 9,
-          watching: true,
-        });
-        expect(yield* harness.setWatching(false, { number: 9 })).toMatchObject({
-          repository: "supabitapp/supaterm",
-          number: 9,
-          wasWatching: true,
-        });
       }),
     ),
   );
