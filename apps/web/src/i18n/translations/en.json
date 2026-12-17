@@ -3095,6 +3095,8 @@
     "."
   ],
   "bea831d808c58a30": "Server update failed:",
+  "9b790ce8dd1d7938": "Supaterm tools",
+  "4794fd5ae2302a97": [["count"], " always allowed"],
   "7d58eea9b7b3617b": "Could not synchronize environment data.",
   "a3bf0c85c10be78d": "Side chats cannot start side chats.",
   "809d0e3585ae77f9": "Subagent threads cannot start side chats.",
@@ -3287,6 +3289,7 @@
     ]
   ],
   "a413c99814db28ad": "Push hooks approval",
+  "c28f422543af48ca": "Always allow in this project",
   "a27e1df3756e7612": "Run this repository's push hooks?",
   "cd0fd292769f4198": "Hook file",
   "86fd5e56fce46f08": "Configured hook",
@@ -14587,6 +14590,7 @@
   "8f6d43742110dd63": "Linked by the agent",
   "3b86a20ad2f01d95": "Found in the stack",
   "edd5611a96a67013": "Dismissed",
+  "414c9ade40857df8": "Number",
   "3d6039f3e56f6448": "Waiting for host state",
   "ec8cd2e1f02440f1": [
     ["host"],
@@ -16734,6 +16738,7 @@
   "b5f4d375b3069e2e": "Thread: Fork",
   "9f03dc19434de293": "Thread: Side Chat",
   "e00cbf1841f27ac5": "Thread: Mark Done",
+  "30d79ff11cedf981": "Thread: Toggle Read/Unread",
   "81af34b9e2bb4ed7": "Thread: Pin",
   "33f48a29f21532b7": "Thread: Pop Out into Window",
   "8298dd9ebe225f36": "Thread: Regenerate Title",
@@ -18010,7 +18015,6 @@
   "2fcaef7c15ea7ab2": "Could not confirm update",
   "a03f1edc7c67a30c": "Update confirmation failed.",
   "d37284be709c98cf": "Could not install update",
-  "922783a6b2755f58": "Install failed.",
   "3ef224a6d1edb064": "Could not check for updates",
   "3bd99f4244a51051": "Update check failed.",
   "a2574f8f3909bcee": "Download",
@@ -19178,6 +19182,7 @@
   "d810ec7c6078968a": ["Delete ", ["name"]],
   "cb40a72a1fc14145": "e.g. Ada, Lin",
   "79bd76f73cb78738": ["Add a word or phrase to the ", ["label"]],
+  "a0a40e4f3b7652dd": [["label"], " entries"],
   "77c7740b0f77268b": ["Alias for ", ["term"]],
   "17cac761b50ad02a": "Misspelling",
   "3ea184a9c11fcf12": ["Add an alias for ", ["term"]],

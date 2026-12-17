@@ -18,6 +18,7 @@ import StarterKit from "@tiptap/starter-kit";
 import { newlineInCode, splitBlockKeepMarks } from "@tiptap/pm/commands";
 import { closeHistory, isHistoryTransaction } from "@tiptap/pm/history";
 import {
+  AllSelection,
   EditorState,
   NodeSelection,
   Plugin,
@@ -190,6 +191,8 @@ export interface ComposerPromptEditorHandle {
   pasteAtCodeBlockEnd: (clipboardData: DataTransfer) => boolean;
   readSelectionRange: () => { start: number; end: number };
   captureAttachmentInsertion: () => ComposerAttachmentInsertion | undefined;
+  waitForComposition: (signal: AbortSignal) => Promise<void> | undefined;
+  requestSelectionRange: (value: string, range: { start: number; end: number }) => void;
   requestCitationComment: (request: ComposerCitationCommentRequest) => void;
   readSnapshot: () => {
     value: string;
@@ -890,6 +893,78 @@ function isInCode(view: EditorView): boolean {
   return Boolean(units[at - 1]?.includes("code") || units[at]?.includes("code"));
 }
 
+function isComposingSelectAll(view: EditorView, event: KeyboardEvent) {
+  if (!view.editable || !view.composing || event.defaultPrevented || event.repeat) return false;
+  if (!event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return false;
+  const key = event.key.toLowerCase();
+  if (key === "a") return true;
+  if (event.code !== "KeyA") return false;
+  return event.key === "Process" || (event.key.length === 1 && !/^[a-z]$/.test(key));
+}
+
+// macOS can consume Cmd+A to commit marked text while ProseMirror skips its keymap.
+const ComposerImeSelectAll = Extension.create({
+  name: "composer-ime-select-all",
+  addProseMirrorPlugins() {
+    if (!isMacPlatform(navigator.platform)) return [];
+    let preserveAllSelection = false;
+    return [
+      new Plugin({
+        appendTransaction(transactions, { selection: before }, state) {
+          if (!preserveAllSelection) return null;
+          if (
+            !(before instanceof AllSelection) ||
+            transactions.some((tr) => tr.docChanged || tr.getMeta("pointer"))
+          ) {
+            preserveAllSelection = false;
+            return null;
+          }
+          const { selection: next } = state;
+          if (!(next instanceof TextSelection)) return null;
+          preserveAllSelection = false;
+          // Delayed IME cleanup reads back only text, omitting leading rules included by atStart.
+          const range = TextSelection.between(before.$from, before.$to);
+          if (next.empty || next.from !== range.from || next.to !== range.to) return null;
+          return state.tr.setSelection(new AllSelection(state.doc));
+        },
+        view(view) {
+          const controller = new AbortController();
+          const { signal } = controller;
+          let generation = 0;
+          let pending = false;
+          const cancel = ({ type }: Event) => {
+            generation++;
+            pending = false;
+            if (type !== "keyup") preserveAllSelection = false;
+          };
+          const onKeyDown = (event: KeyboardEvent) => {
+            cancel(event);
+            pending = isComposingSelectAll(view, event);
+          };
+          const onCompositionEnd = () => {
+            if (!pending) return;
+            pending = false;
+            const current = generation;
+            // ProseMirror queues the final DOM flush in its own compositionend listener.
+            queueMicrotask(() => {
+              if (current !== generation || signal.aborted || view.isDestroyed) return;
+              if (!view.editable || view.composing || !view.hasFocus()) return;
+              view.dispatch(view.state.tr.setSelection(new AllSelection(view.state.doc)));
+              preserveAllSelection = view.state.selection instanceof AllSelection;
+            });
+          };
+          for (const type of ["keyup", "blur", "pointerdown", "mousedown", "compositionstart"]) {
+            view.dom.addEventListener(type, cancel, { signal });
+          }
+          view.dom.addEventListener("keydown", onKeyDown, { signal });
+          view.dom.addEventListener("compositionend", onCompositionEnd, { signal });
+          return { destroy: () => controller.abort() };
+        },
+      }),
+    ];
+  },
+});
+
 const ChipSelectionPluginKey = new PluginKey<DecorationSet>("composer-chip-range-selection");
 
 /** Highlights chips inside a text selection; their node views draw no native highlight. */
@@ -1110,6 +1185,7 @@ function createComposerExtensions(richText: boolean) {
     ComposerCitationExtension,
     ComposerContextReferenceExtension,
     ComposerChipSelectionExtension,
+    ComposerImeSelectAll,
     ...(richText
       ? [
           ComposerMarkdownSourceExtension,
@@ -1238,7 +1314,7 @@ function ComposerPromptEditorTiptapInner(
 
   const latestValueRef = useRef(value);
   // The editor config is built once, so its handlers reach the current callbacks through here.
-  const lastKeydownCodeRef = useRef("");
+  const lastKeydownRef = useRef({ code: "", shiftKey: false });
   const readCallbacks = useStableCallback(() => ({
     onChange,
     onVisibleSelectionChange,
@@ -1262,6 +1338,8 @@ function ComposerPromptEditorTiptapInner(
   const selectionRangeRef = useRef({ start: initialExpandedCursor, end: initialExpandedCursor });
   const isApplyingControlledUpdateRef = useRef(false);
   const hasAppliedControlledSelectionRef = useRef(false);
+  const requestedRangeRef = useRef<{ value: string; start: number; end: number } | null>(null);
+  const finishCompositionWait = useRef<(() => void) | null>(null);
   const citationRequestRef = useRef<ComposerCitationCommentRequest | null>(null);
   const [openCitation, setOpenCitation] = useState<OpenCitationComment | null>(null);
   const citationDraftRef = useRef<{ key: string; comment: string } | null>(null);
@@ -1556,16 +1634,25 @@ function ComposerPromptEditorTiptapInner(
           },
           // Composer commands keep precedence; otherwise true skips the editor's keymaps without
           // preventDefault, so a bound app command still runs.
-          keydown: (_view, event) => {
-            lastKeydownCodeRef.current = event.code;
-            const escape = event.key === "Escape" && !event.isComposing && event.keyCode !== 229;
-            if (!escape && !isRichTextFormattingShortcut(event)) return false;
+          keydown: (view, event) => {
+            lastKeydownRef.current = {
+              code: event.code,
+              shiftKey: event.key === "Enter" && event.shiftKey,
+            };
+            // ProseMirror claims every Escape, which hid it from app commands such as stopping a turn.
+            if (event.key === "Escape" && !event.isComposing && event.keyCode !== 229) {
+              if (view.someProp("handleKeyDown", (handler) => handler(view, event))) {
+                event.preventDefault();
+              }
+              return true;
+            }
+            if (!isRichTextFormattingShortcut(event)) return false;
             if (readCallbacks().onCommandKeyDown?.(event.key, event)) {
               event.preventDefault();
               event.stopPropagation();
               return true;
             }
-            return escape || hasCommandForKeyDown(event);
+            return hasCommandForKeyDown(event);
           },
         },
         handleKeyDown: (view, event) => {
@@ -1780,12 +1867,13 @@ function ComposerPromptEditorTiptapInner(
           }
           const handler = readCallbacks().onCommandKeyDown;
           if (event.key === "Enter") {
-            // On Android and iOS ProseMirror replays Enter as a made-up event whose `code` is
-            // always "Enter". Restore the real keydown's code: empty for a software keyboard.
+            // On Android and iOS (iPadOS Safari included) ProseMirror replays Enter as a made-up
+            // event whose `code` is always "Enter" and that has no modifiers. Restore the real
+            // keydown's code (empty for a software keyboard) and Shift, so Shift+Enter stays a newline.
             // A thread pop-out's keys are `KeyboardEvent`s of its own window.
             const editorWindow = view.dom.ownerDocument.defaultView ?? window;
             if (!(event instanceof editorWindow.KeyboardEvent)) {
-              Object.assign(event, { code: lastKeydownCodeRef.current });
+              Object.assign(event, lastKeydownRef.current);
             }
             const instance = (view.dom as TiptapEditorHTMLElement).editor;
             const isTaskItem = richText && (instance?.isActive("taskItem") ?? false);
@@ -2071,6 +2159,7 @@ function ComposerPromptEditorTiptapInner(
     if (!editor || editor.isDestroyed) return;
     const previousDraftKey = appliedDraftKeyRef.current;
     const draftChanged = previousDraftKey !== draftKey;
+    if (draftChanged) finishCompositionWait.current?.();
     appliedDraftKeyRef.current = draftKey;
     const initialSelection = !hasAppliedControlledSelectionRef.current || draftChanged;
     hasAppliedControlledSelectionRef.current = true;
@@ -2082,19 +2171,20 @@ function ComposerPromptEditorTiptapInner(
     ) {
       return;
     }
-    const normalizedExpandedCursor = initialSelection
-      ? initialExpandedCursor
-      : expandEditorCursor(value, cursor);
+    const requested = requestedRangeRef.current;
+    requestedRangeRef.current = null;
+    const range = !draftChanged && requested?.value === value ? requested : null;
+    const start =
+      range?.start ??
+      (initialSelection ? initialExpandedCursor : expandEditorCursor(value, cursor));
+    const end = range?.end ?? start;
     snapshotRef.current = {
       value,
       cursor,
-      expandedCursor: normalizedExpandedCursor,
+      expandedCursor: start,
       contextIds: collectInlineContextIds(value),
     };
-    selectionRangeRef.current = {
-      start: normalizedExpandedCursor,
-      end: normalizedExpandedCursor,
-    };
+    selectionRangeRef.current = { start, end };
     setIsEmpty(value.length === 0);
     const rootElement = editor.view.dom;
     const isFocused = rootElement.ownerDocument.activeElement === rootElement;
@@ -2174,7 +2264,7 @@ function ComposerPromptEditorTiptapInner(
         },
       );
     }
-    selectMarkdownOffset(editor, value, normalizedExpandedCursor);
+    selectMarkdownOffset(editor, value, start, end);
     const map = serializeEditorDoc(editor.state.doc);
     if (isFocused) scrollTiptapCaretIntoView(editor);
     // A redraw later in this commit drops the editor's scroll offset, so reveal on the next frame.
@@ -2284,6 +2374,7 @@ function ComposerPromptEditorTiptapInner(
     return () => {
       // Capture focus before the keyed editor's DOM is removed.
       restoreFocusRef.current = editor.view.hasFocus();
+      finishCompositionWait.current?.();
     };
   }, [editor, restoreFocusRef]);
 
@@ -2364,6 +2455,25 @@ function ComposerPromptEditorTiptapInner(
         editor
           ? captureComposerAttachmentInsertion(editor, () => appliedDraftKeyRef.current)
           : undefined,
+      waitForComposition: (signal) => {
+        if (!editor || editor.isDestroyed || !editor.view.composing || signal.aborted) return;
+        const { dom } = editor.view;
+        return new Promise<void>((resolve) => {
+          const finish = () => {
+            dom.removeEventListener("compositionend", finish);
+            signal.removeEventListener("abort", finish);
+            finishCompositionWait.current = null;
+            resolve();
+          };
+          finishCompositionWait.current = finish;
+          // ProseMirror queues its final DOM flush before this listener resumes the draft read.
+          dom.addEventListener("compositionend", finish);
+          signal.addEventListener("abort", finish);
+        });
+      },
+      requestSelectionRange: (value, range) => {
+        requestedRangeRef.current = { value, ...range };
+      },
       requestCitationComment: (request) => {
         citationRequestRef.current = request;
         if (!editor) return;
@@ -2589,16 +2699,21 @@ function indentListItems(node: JSONContent, indent: string): JSONContent {
 }
 
 /** Placing the caret can show Markdown markers, so place it again in the shown source. */
-function selectMarkdownOffset(editor: TiptapEditor, source: string, offset: number): void {
+function selectMarkdownOffset(
+  editor: TiptapEditor,
+  source: string,
+  offset: number,
+  end = offset,
+): void {
   for (let pass = 0; pass < 2; pass += 1) {
     const map = serializeEditorDoc(editor.state.doc);
-    const pos = flatToPm(
-      map,
-      markdownToFlat(map, serializedMarkdownOffset(source, map.value, offset)),
-    );
+    const position = (at: number) =>
+      flatToPm(map, markdownToFlat(map, serializedMarkdownOffset(source, map.value, at)));
+    const from = position(offset);
+    const to = offset === end ? from : position(end);
     const { selection } = editor.state;
-    if (pass > 0 && selection.empty && selection.from === pos) return;
-    editor.commands.setTextSelection(pos);
+    if (pass > 0 && selection.from === from && selection.to === to) return;
+    editor.commands.setTextSelection({ from, to });
   }
 }
 

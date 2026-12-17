@@ -48,6 +48,7 @@ import { environmentThreadDetails, environmentThreadShells, sidebarThreadShells 
 import { waitForAtomValue } from "./waitForAtomValue";
 import { msg } from "gt-react";
 import { translatableError } from "@supaterm/client-runtime/errors";
+import { quietThreadShellList } from "@supaterm/client-runtime/state/threads";
 
 const EMPTY_THREAD_REFS: ReadonlyArray<ScopedThreadRef> = Object.freeze([]);
 const EMPTY_VISIBLE_TURN_ITEMS: ReadonlyArray<OrchestrationV2ProjectedTurnItem> = Object.freeze([]);
@@ -63,6 +64,9 @@ const EMPTY_THREAD_SHELLS_ATOM = Atom.make<ReadonlyArray<EnvironmentThreadShell>
 ).pipe(Atom.withLabel("web-thread-shells:empty"));
 const EMPTY_THREAD_SHELL_ATOM = Atom.make<EnvironmentThreadShell | null>(null).pipe(
   Atom.withLabel("web-thread-shell:empty"),
+);
+const EMPTY_THREAD_WORKSPACE_ATOM = Atom.make(null).pipe(
+  Atom.withLabel("web-thread-workspace:empty"),
 );
 const EMPTY_THREAD_PROJECTION_ATOM = Atom.make<EnvironmentThread | null>(null).pipe(
   Atom.withLabel("web-thread-projection:empty"),
@@ -171,6 +175,16 @@ export function useQuietThreadShells(): ReadonlyArray<EnvironmentThreadShell> {
   return useAtomValue(environmentThreadShells.quietThreadShellsAtom);
 }
 
+// Only the scheduled task destination picker reads this, so it reseeds from live rows on each open.
+const destinationThreadShellsAtom = quietThreadShellList(environmentThreadShells.threadShellsAtom);
+
+/** Visible thread shells held through streaming ticks and recorded opens while `enabled`. */
+export function useDestinationThreadShells(
+  enabled: boolean,
+): ReadonlyArray<EnvironmentThreadShell> {
+  return useAtomValue(enabled ? destinationThreadShellsAtom : EMPTY_THREAD_SHELLS_ATOM);
+}
+
 export function useAllEnvironmentShellsBootstrapped(): boolean {
   return useAtomValue(allEnvironmentShellsBootstrappedAtom);
 }
@@ -182,12 +196,6 @@ export function useAllEnvironmentProjectSnapshotsReady(): boolean {
 /** Tasks linked environments run for a listed thread, by thread key; lists show them under it. */
 export function useDelegatedUnderParent(): ReadonlySet<string> {
   return useAtomValue(environmentThreadShells.delegatedUnderParentAtom);
-}
-
-export function useThreadShellsForProjectRefs(
-  refs: ReadonlyArray<ScopedProjectRef>,
-): ReadonlyArray<EnvironmentThreadShell> {
-  return useAtomValue(environmentThreadShells.threadShellsForProjectRefsAtom(refs));
 }
 
 export function useProject(ref: ScopedProjectRef | null): EnvironmentProject | null {
@@ -259,6 +267,13 @@ export function useSidebarThreadShell(ref: ScopedThreadRef): EnvironmentThreadSh
 export function useQuietThreadShell(ref: ScopedThreadRef | null): EnvironmentThreadShell | null {
   return useAtomValue(
     ref === null ? EMPTY_THREAD_SHELL_ATOM : environmentThreadShells.quietThreadShellAtom(ref),
+  );
+}
+
+/** The thread's `{ projectId, worktreePath }`, holding through non-workspace shell changes. */
+export function useThreadWorkspace(ref: ScopedThreadRef | null) {
+  return useAtomValue(
+    ref === null ? EMPTY_THREAD_WORKSPACE_ATOM : environmentThreadShells.threadWorkspaceAtom(ref),
   );
 }
 

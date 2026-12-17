@@ -117,15 +117,13 @@ process.env.SUPATERM_CURSOR_ENABLED = "1";
 
 const encoder = new TextEncoder();
 
-const layerUnusedMutator = Layer.succeed(
+const layerUnusedMutator = Layer.effect(
   ProviderInstanceRegistryMutator.ProviderInstanceRegistryMutator,
-  ProviderInstanceRegistryMutator.ProviderInstanceRegistryMutator.of({
-    reconcile: () => Effect.void,
-    reloadSecrets: () => Effect.void,
-    rebuild: () => Effect.void,
-    applySecret: () => Effect.succeed([]),
-  }),
-);
+  ProviderInstanceRegistry.makeProviderInstanceRegistry<never>({
+    drivers: [],
+    configMap: {},
+  }).pipe(Effect.map(({ mutator }) => mutator)),
+).pipe(Layer.provide(SecretResolver.layer({ drivers: [], secretProviders: Effect.succeed({}) })));
 const TEST_EPOCH = DateTime.makeUnsafe("1970-01-01T00:00:00.000Z");
 const withBundledCompatibility = (snapshot: ServerProvider) =>
   applyProviderCompatibility(

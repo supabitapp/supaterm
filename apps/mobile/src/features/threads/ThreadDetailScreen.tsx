@@ -8,11 +8,6 @@ import { useSidebarWorkspaceTabs } from "../layout/workspace/useSystemWorkspaceT
 import { useWorkspaceTabs } from "../layout/workspace/WorkspaceTabsContext";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import {
-  leaveWorkspaceThreadPosition,
-  workspaceThreadKeepsPosition,
-  workspaceThreadReturnPosition,
-} from "../layout/workspace/workspace-selection-store";
-import {
   isAtomCommandInterrupted,
   settlePromise,
   squashAtomCommandFailure,
@@ -104,7 +99,7 @@ import type { QueuedRunEdit } from "../../state/queued-run-edit";
 import type { FollowUpBehavior } from "../../lib/followUpBehavior";
 import type { ActiveTurnComposerAction } from "@supaterm/client-runtime/state/composer-dispatch";
 import * as Haptics from "expo-haptics";
-import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AppState,
   Keyboard,
@@ -668,29 +663,6 @@ function ThreadDetailBody(
     return () => cancelAnimationFrame(frame);
   }, [composerEditorRef, editingRunId]);
   const listRef = useRef<LegendListRef>(null);
-  // The workspace's own return to this chat, from another tab, opens it where it was read.
-  const [resumePosition] = useState(() =>
-    workspaceThreadReturnPosition(props.environmentId, props.selectedThread.id),
-  );
-  const leaveReadingPosition = useEffectEvent(() => {
-    const { environmentId, selectedThread } = props;
-    if (!workspaceThreadKeepsPosition(environmentId, selectedThread.id)) return;
-    const list = listRef.current;
-    const state = list?.getState();
-    const first =
-      !list || !state || state.isFollowingEnd || state.isAtEnd
-        ? undefined
-        : list.anchorVisibleContent({ hold: false });
-    leaveWorkspaceThreadPosition(
-      environmentId,
-      selectedThread.id,
-      first && state
-        ? { rowId: first.key, offsetWithinRow: first.offset, scrollOffset: state.scroll }
-        : undefined,
-    );
-  });
-  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- reads the native list's scroll position when the screen closes; a layout cleanup runs while the list is still attached
-  useLayoutEffect(() => () => leaveReadingPosition(), []);
   const feedTouchStartRef = useRef<{ pageX: number; pageY: number; timestamp: number } | null>(
     null,
   );
@@ -1894,7 +1866,6 @@ function ThreadDetailBody(
                   listRef={listRef}
                   freeze={freeze}
                   anchorMessageId={anchorMessageId}
-                  resumePosition={resumePosition}
                   openAtLastUserMessage={openAtLastUserMessage}
                   contentInsetEndAdjustment={combinedContentInsetEndAdjustment}
                   keyboardOffset={composerKeyboardOffset}
@@ -2174,6 +2145,7 @@ function ThreadDetailBody(
                             nestedScrollEnabled
                           >
                             <PendingApprovalCard
+                              environmentId={props.environmentId}
                               canOperateThread={props.canOperateThread}
                               approval={props.activePendingApproval}
                               respondingApprovalId={props.respondingApprovalId}

@@ -224,6 +224,9 @@ class SupatermComposerEditorModule : Module() {
       AsyncFunction("blur") { view: SupatermComposerEditorView ->
         view.blurEditor()
       }
+      AsyncFunction("readState") { view: SupatermComposerEditorView ->
+        view.readState()
+      }
       AsyncFunction("setSelection") { view: SupatermComposerEditorView, start: Int, end: Int ->
         view.setSelection(start, end)
       }

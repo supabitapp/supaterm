@@ -880,7 +880,14 @@ function markdownExcerpt(
       const first = paragraph?.children[0];
       if (first?.type === "text") {
         const marker = GITHUB_ALERT_MARKER.exec(first.value);
-        if (marker && (/[\r\n]$/.test(marker[0]) || paragraph?.children.length === 1)) {
+        if (
+          marker &&
+          (/[\r\n]$/.test(marker[0]) ||
+            paragraph?.children.length === 1 ||
+            paragraph?.children[1]?.type === "break" ||
+            (paragraph?.children[1]?.type === "html" &&
+              /^<br\b/i.test(paragraph.children[1].value)))
+        ) {
           first.value = first.value.slice(marker[0].length);
         }
       }
@@ -895,13 +902,18 @@ function markdownExcerpt(
   if (text.length <= LINK_EXCERPT_LENGTH) {
     return { excerpt: text, direction: markdownProseDirection(shown) };
   }
-  let end = LINK_EXCERPT_LENGTH - 1;
-  // Never end on a lone high surrogate.
-  const last = text.charCodeAt(end - 1);
-  if (last >= 0xd800 && last <= 0xdbff) end -= 1;
+  // Cut on a whole grapheme, so a flag or joined emoji at the cut is not left in half.
+  const characters = Array.from(text);
+  let end = 0;
+  for (let units = 0; end < characters.length; end++) {
+    units += characters[end]!.length;
+    if (units > LINK_EXCERPT_LENGTH - 1) break;
+  }
+  end = graphemeCutIndex(characters, end);
+  const kept = trimCutPrefix(characters.slice(0, end).join(""), characters[end] ?? "");
   return {
-    excerpt: `${text.slice(0, end).trimEnd()}…`,
-    direction: markdownProseDirection(shown.slice(0, end)),
+    excerpt: `${kept}…`,
+    direction: markdownProseDirection(shown.slice(0, kept.length)),
   };
 }
 

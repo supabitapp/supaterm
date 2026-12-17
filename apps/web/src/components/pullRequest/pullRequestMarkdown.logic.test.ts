@@ -219,6 +219,7 @@ describe("splitPullRequestBody", () => {
 describe("pullRequestCommentPreview", () => {
   it.each([
     ["<!-- hidden -->\n> [!WARNING]\n**Guard** [this](https://example.com).", "Guard this."],
+    ["> [!WARNING]\\\n> **Guard** [this](https://example.com).", "Guard this."],
     [
       '<a href="https://example.com"><img src="badge.svg" /></a>\n<strong>Tasks keep the wrong computer</strong>',
       "Tasks keep the wrong computer",

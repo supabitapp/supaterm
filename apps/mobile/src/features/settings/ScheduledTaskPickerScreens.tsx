@@ -14,7 +14,11 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { SelectionRow } from "../../components/ui/SelectionRow";
 import { useSearchToolbarInset } from "../../components/ui/useBarInset";
 import { buildModelOptions, groupByProvider } from "../../lib/modelOptions";
-import { useEnvironmentServerConfig, useProjects, useThreadShells } from "../../state/entities";
+import {
+  useDestinationThreadShells,
+  useEnvironmentServerConfig,
+  useProjects,
+} from "../../state/entities";
 import { useDebouncedValue, usePaginatedBranches, useThreadSearch } from "../../state/queries";
 import { resolveWorktreeRepositorySelection } from "@supaterm/client-runtime/state/thread-repositories";
 import {
@@ -232,7 +236,7 @@ export function ScheduledTaskThreadPickerRouteScreen() {
   const currentLabel = useScheduledTaskDestinationLabel(environmentId, threadId);
   const config = useEnvironmentServerConfig(environmentId);
   const offersThreadModes = config?.environment.capabilities.scheduledTaskThreadModes === true;
-  const shells = useThreadShells();
+  const shells = useDestinationThreadShells();
   const [query, setQuery] = useState("");
   const search = {
     value: query,

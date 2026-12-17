@@ -188,7 +188,11 @@ const STATUSES: ReadonlyArray<PreviewStatus> = [
 function randomSpecs(random: () => number): ReadonlyArray<PreviewSpec> {
   const pick = <T>(values: ReadonlyArray<T>) => values[Math.floor(random() * values.length)]!;
   // Each title once, in a random order.
-  const titles = TITLES.map((_, index) => index).toSorted(() => random() - 0.5);
+  const titles = TITLES.map((_, index) => index);
+  for (let index = titles.length - 1; index > 0; index -= 1) {
+    const swap = Math.floor(random() * (index + 1));
+    [titles[index], titles[swap]] = [titles[swap]!, titles[index]!];
+  }
   return titles.map((title) => {
     const status = pick(STATUSES);
     const running =

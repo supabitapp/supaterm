@@ -3,6 +3,7 @@ import { AuthFilesystemReadScope, type ProjectContentMatch } from "@supaterm/con
 
 import { useState, type ReactNode } from "react";
 
+import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { useActiveProjectTarget, type ActiveProjectTarget } from "~/hooks/useActiveProjectTarget";
 import { useRenderedAppearance, useTheme } from "~/hooks/useTheme";
 import { cn } from "~/lib/utils";
@@ -110,6 +111,7 @@ function OpenContentSearchDialog(props: {
   readonly onOpenChange: (open: boolean) => void;
   readonly target: ActiveProjectTarget;
 }) {
+  const formatCount = new Intl.NumberFormat(useFormattingLocale()).format;
   const messages = useMessages();
   const gt = useGT();
   const { target } = props;
@@ -173,7 +175,7 @@ function OpenContentSearchDialog(props: {
     useRightPanelStore.getState().openFile(target.threadRef, match.path, match.lineNumber);
   };
   const fileCount = matchCounts.size;
-  const resultCount = `${matches.length.toLocaleString()}${search.truncated ? "+" : ""}`;
+  const resultCount = `${formatCount(matches.length)}${search.truncated ? "+" : ""}`;
   const showSearchStatus =
     search.canReadFiles &&
     (search.hasQuery || search.isPending || search.error !== null || search.invalidRegex);
@@ -258,7 +260,7 @@ function OpenContentSearchDialog(props: {
               <T>Invalid regular expression</T>
             </span>
           ) : (
-            gt`${plural({ count: search.truncated ? Math.max(matches.length, 2) : matches.length }, { one: part`${{ results: resultCount }} result`, other: part`${{ results: resultCount }} results` })} in ${plural({ fileCount }, { one: part`${{ files: fileCount.toLocaleString() }} file`, other: part`${{ files: fileCount.toLocaleString() }} files` })}`
+            gt`${plural({ count: search.truncated ? Math.max(matches.length, 2) : matches.length }, { one: part`${{ results: resultCount }} result`, other: part`${{ results: resultCount }} results` })} in ${plural({ fileCount }, { one: part`${{ files: formatCount(fileCount) }} file`, other: part`${{ files: formatCount(fileCount) }} files` })}`
           )}
         </div>
       ) : null}

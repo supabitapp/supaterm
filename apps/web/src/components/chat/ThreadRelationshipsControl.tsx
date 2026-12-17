@@ -352,7 +352,9 @@ function RemoteSubagentRow(props: {
             status={status}
           />
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-left">{title}</span>
+            <span dir={textDirection(title)} className="block truncate text-left">
+              {title}
+            </span>
           </span>
           <span
             className={`flex max-w-1/2 shrink-0 gap-1 text-2xs ${failed ? "text-destructive" : "text-muted-foreground"}`}
@@ -459,7 +461,9 @@ function DelegatedFromRow(props: {
         >
           <ThreadRelationshipIcon fallbackIcon={CornerLeftUpIcon} status={null} />
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-left">{title}</span>
+            <span dir={textDirection(title)} className="block truncate text-left">
+              {title}
+            </span>
           </span>
           {label ? (
             <span className="max-w-1/2 shrink-0 truncate text-2xs text-muted-foreground">

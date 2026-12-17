@@ -1,3 +1,4 @@
+import { textDirection } from "~/textDirection";
 import { useGT } from "gt-react";
 import { PREVIEW_ZOOM, stepPreviewZoom } from "@supaterm/client-runtime/preview-zoom";
 import { MinusIcon, PlusIcon, XIcon } from "@supaterm/icons";
@@ -87,7 +88,9 @@ export function ExpandedPreviewDialog(props: {
             </div>
           </div>
           <div className="mt-2 flex min-w-0 items-center justify-center gap-3 text-xs text-white/80">
-            <span className="truncate">{props.title}</span>
+            <span className="truncate" dir={textDirection(props.title)}>
+              {props.title}
+            </span>
             <div className="flex shrink-0 items-center gap-1">
               <Button
                 aria-label={gt`Zoom out`}

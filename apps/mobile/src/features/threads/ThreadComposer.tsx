@@ -1,3 +1,4 @@
+import { rememberComposerDraftSelection } from "../../state/use-composer-drafts";
 import { perfProbe } from "../development/perf-probe-hooks";
 import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
@@ -314,6 +315,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   const bodyText = useComposerTextRole();
   const fallbackInputRef = useRef<ComposerEditorHandle>(null);
   const inputRef = props.editorRef ?? fallbackInputRef;
+  const acceptedSuggestionRef = useRef<string | null>(null);
   const [isFocused, setIsFocused] = useState(false);
   const pendingPastedTextAttachmentCountRef = useRef(0);
   const pendingNativeImagePasteCountRef = useRef(0);
@@ -1057,12 +1059,23 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                   perfProbe?.key();
                   if (isSubmissionLocked) return;
                   if (offersSuggestedPrompt && text === " ") {
+                    acceptedSuggestionRef.current = suggestedPrompt;
                     applySuggestedPrompt();
                     return;
                   }
                   props.onChangeDraftMessage(text);
                 }}
-                onSelectionChange={composerMenu.onSelectionChange}
+                onSelectionChange={(selection) => {
+                  const accepted = acceptedSuggestionRef.current;
+                  acceptedSuggestionRef.current = null;
+                  if (accepted === null) {
+                    composerMenu.onSelectionChange(selection);
+                    return;
+                  }
+                  const caret = { start: accepted.length, end: accepted.length };
+                  rememberComposerDraftSelection(composerDraftKey, accepted, caret);
+                  composerMenu.onSelectionChange(caret);
+                }}
                 onPasteImages={(uris) => {
                   if (isSubmissionLocked) return;
                   pendingNativeImagePasteCountRef.current += 1;

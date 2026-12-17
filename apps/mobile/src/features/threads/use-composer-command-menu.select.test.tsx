@@ -30,10 +30,11 @@ vi.mock("../../state/preferences", async () => {
 
 import { useComposerCommandMenu } from "./use-composer-command-menu";
 
-it("/model clears only its trigger and opens the model picker", async () => {
+it("follows the selected command across edits only while it remains eligible", async () => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   const onChangeDraftMessage = vi.fn();
   const onOpenModelPicker = vi.fn();
+  const onFreshSession = vi.fn();
   let menu: ReturnType<typeof useComposerCommandMenu> | undefined;
   function Probe() {
     const current = useComposerCommandMenu({
@@ -46,6 +47,7 @@ it("/model clears only its trigger and opens the model picker", async () => {
       hasCompactableConversation: false,
       onChangeDraftMessage,
       onOpenModelPicker,
+      onFreshSession,
     });
     useLayoutEffect(() => {
       menu = current;
@@ -56,8 +58,9 @@ it("/model clears only its trigger and opens the model picker", async () => {
   const root = createRoot(document.createElement("div"));
   await act(async () => root.render(<Probe />));
   const model = menu?.items.find((item) => item.id === "cmd:model");
-  if (!model) throw new Error("Expected /model in the slash menu");
-  await act(async () => menu?.onSelect(model));
+  if (!menu || !model) throw new Error("Expected /model in the slash menu");
+  const { onSelect } = menu;
+  await act(async () => onSelect(model));
 
   expect(onOpenModelPicker).toHaveBeenCalledOnce();
   expect(onChangeDraftMessage).toHaveBeenCalledWith(" fix this");

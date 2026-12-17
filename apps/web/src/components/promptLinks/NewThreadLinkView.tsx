@@ -16,7 +16,10 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@supaterm/client-runtime/state/runtime";
-import type { EnvironmentProject } from "@supaterm/client-runtime/state/shell";
+import type {
+  EnvironmentProject,
+  EnvironmentThreadShell,
+} from "@supaterm/client-runtime/state/shell";
 import type { EnvironmentId, ProjectId } from "@supaterm/contracts";
 import {
   type NewThreadLink,
@@ -33,7 +36,7 @@ import { isElectron } from "~/env";
 import { useNewThreadHandler } from "~/hooks/useHandleNewThread";
 import { useScratchProject } from "~/hooks/useScratchProject";
 import { newProjectId } from "~/lib/utils";
-import { useProjects, useThreadShells, waitForProject } from "~/state/entities";
+import { readThreadShells, useProjects, waitForProject } from "~/state/entities";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { useEnvironments, usePrimaryEnvironmentId } from "~/state/environments";
 import { environmentPresentations } from "~/state/presentation";
@@ -101,7 +104,6 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
   const navigate = useNavigate();
   const ready = useAtomValue(allReachableShellsLiveAtom);
   const projects = useProjects();
-  const threads = useThreadShells();
   const { environments } = useEnvironments();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const handleNewThread = useNewThreadHandler();
@@ -114,7 +116,7 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
   );
   const startedRef = useRef(false);
 
-  const recentProjects = () =>
+  const recentProjects = (threads: ReadonlyArray<EnvironmentThreadShell>) =>
     sortScopedProjectsForSidebar(
       projects.filter((project) => project.isScratch !== true),
       threads,
@@ -122,8 +124,8 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
     );
 
   const lastActiveEnvironmentId = () => {
-    let latest: (typeof threads)[number] | undefined;
-    for (const thread of threads) {
+    let latest: EnvironmentThreadShell | undefined;
+    for (const thread of readThreadShells()) {
       if (latest === undefined || thread.updatedAt > latest.updatedAt) latest = thread;
     }
     return latest?.environmentId ?? primaryEnvironmentId;
@@ -270,9 +272,11 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
     await openDraft(project);
   };
 
+  const deciding = ready && state.status === "opening";
+  const decisionThreads = deciding ? readThreadShells() : [];
   const localPullRequestThread =
-    ready && link.kind === "pull-request"
-      ? findPromptLinkPullRequestThread(threads, link.pullRequest)
+    deciding && link.kind === "pull-request"
+      ? findPromptLinkPullRequestThread(decisionThreads, link.pullRequest)
       : undefined;
   // Mounted only while deciding, so "Open it again" asks the server again.
   const lookupProjects =
@@ -280,7 +284,7 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
     state.status === "opening" &&
     link.kind === "pull-request" &&
     localPullRequestThread === undefined
-      ? findPromptLinkProjects(recentProjects(), link.pullRequest.repository)
+      ? findPromptLinkProjects(recentProjects(decisionThreads), link.pullRequest.repository)
       : [];
   const serverPullRequestThread = useAtomValue(
     link.kind === "pull-request" && lookupProjects.length > 0
@@ -318,7 +322,7 @@ export function NewThreadLinkView({ link }: { readonly link: NewThreadLink }) {
       void openWithoutProject();
       return;
     }
-    const project = findPromptLinkProjects(recentProjects(), repository)[0];
+    const project = findPromptLinkProjects(recentProjects(decisionThreads), repository)[0];
     if (project === undefined) {
       setState({ status: "missing-repository", repository });
       return;

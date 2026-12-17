@@ -43,6 +43,7 @@ type AgentStartHook = (
 export async function loadMcpBridge(
   options: {
     readonly modern?: boolean;
+    readonly activatesOnRegistration?: boolean;
     readonly browserToolsAvailable?: boolean;
     readonly result?: unknown;
     readonly toolSearchAvailable?: boolean;
@@ -137,6 +138,8 @@ export async function loadMcpBridge(
         const index = tools.findIndex((current) => current.name === tool.name);
         if (index === -1) tools.push(tool);
         else tools[index] = tool;
+        if (options.activatesOnRegistration && !activeTools.includes(tool.name))
+          activeTools.push(tool.name);
       },
       getActiveTools: () => activeTools,
       setActiveTools: (names: string[]) => {

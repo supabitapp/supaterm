@@ -3189,6 +3189,8 @@
     "."
   ],
   "bea831d808c58a30": "Échec de la mise à jour du serveur :",
+  "9b790ce8dd1d7938": "Outils Supaterm",
+  "4794fd5ae2302a97": ["Toujours autorisés : ", ["count"]],
   "7d58eea9b7b3617b": "Impossible de synchroniser les données de l’environnement.",
   "a3bf0c85c10be78d": "Les discussions annexes ne peuvent pas lancer de discussions annexes.",
   "809d0e3585ae77f9": "Les fils de sous-agents ne peuvent pas lancer de discussions annexes.",
@@ -3381,6 +3383,7 @@
     ]
   ],
   "a413c99814db28ad": "Approbation des hooks de push",
+  "c28f422543af48ca": "Toujours autoriser dans ce projet",
   "a27e1df3756e7612": "Exécuter les hooks de push de ce dépôt ?",
   "cd0fd292769f4198": "Fichier de hook",
   "86fd5e56fce46f08": "Hook configuré",
@@ -14784,6 +14787,7 @@
   "8f6d43742110dd63": "Associée par l’agent",
   "3b86a20ad2f01d95": "Trouvée dans la pile",
   "edd5611a96a67013": "Écartée",
+  "414c9ade40857df8": "Numéro",
   "3d6039f3e56f6448": "En attente de l’état de l’hôte",
   "ec8cd2e1f02440f1": [
     "Pile ",
@@ -16969,6 +16973,7 @@
   "b5f4d375b3069e2e": "Fil : forker",
   "9f03dc19434de293": "Fil : discussion annexe",
   "e00cbf1841f27ac5": "Fil : marquer comme terminé",
+  "30d79ff11cedf981": "Fil : Basculer entre lu et non lu",
   "81af34b9e2bb4ed7": "Fil : épingler",
   "33f48a29f21532b7": "Fil : détacher dans une fenêtre",
   "8298dd9ebe225f36": "Fil : régénérer le titre",
@@ -18261,7 +18266,6 @@
   "2fcaef7c15ea7ab2": "Impossible de confirmer la mise à jour",
   "a03f1edc7c67a30c": "La confirmation de la mise à jour a échoué.",
   "d37284be709c98cf": "Impossible d’installer la mise à jour",
-  "922783a6b2755f58": "L’installation a échoué.",
   "3ef224a6d1edb064": "Impossible de rechercher des mises à jour",
   "3bd99f4244a51051": "La recherche de mises à jour a échoué.",
   "a2574f8f3909bcee": "Télécharger",
@@ -19462,6 +19466,7 @@
   "d810ec7c6078968a": ["Supprimer ", ["name"]],
   "cb40a72a1fc14145": "p. ex. Ada, Lin",
   "79bd76f73cb78738": ["Ajouter un mot ou une expression au ", ["label"]],
+  "a0a40e4f3b7652dd": ["Entrées du ", ["label"]],
   "77c7740b0f77268b": ["Alias de ", ["term"]],
   "17cac761b50ad02a": "Faute d’orthographe",
   "3ea184a9c11fcf12": ["Ajouter un alias pour ", ["term"]],

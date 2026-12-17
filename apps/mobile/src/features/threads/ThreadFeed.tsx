@@ -315,7 +315,6 @@ import {
 import type { ThreadContentPresentation } from "./threadContentPresentation";
 import {
   resolveThreadFeedReflowAnchor,
-  resolveThreadWorkGroupInitialScroll,
   type ThreadFeedReflowAnchor,
   type ThreadWorkGroupScrollPosition,
 } from "./thread-feed-scroll-position";
@@ -506,7 +505,6 @@ export interface ThreadFeedProps {
   /** Open at the last user message instead of the end, unless the feed resumes a position. */
   readonly openAtLastUserMessage?: boolean;
   /** Opens the feed at this row instead of its end, when the first render holds the row. */
-  readonly resumePosition?: ThreadWorkGroupScrollPosition;
   readonly contentInsetEndAdjustment: SharedValue<number>;
   readonly keyboardOffset: number;
   readonly sendingWithKeyboard?: boolean;
@@ -4170,24 +4168,20 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     workflowOpeningMessageId: workflowOpening?.messageId,
     setupAnchorIndex: worktreeSetup || props.preparingWorktree ? setupAnchorIndex : undefined,
   });
-  // The list reads its initial scroll once, so later rows cannot move a feed that opened at its end.
-  const [resumeScroll] = useState(() =>
-    resolveThreadWorkGroupInitialScroll(groupedFeed, props.resumePosition),
-  );
   // Opening at the last user message is decided once, from the first rows the feed shows.
   const [openAnchorScroll, setOpenAnchorScroll] = useState<
     { readonly index: number; readonly viewOffset: number } | null | undefined
   >();
   if (openAnchorScroll === undefined && groupedFeed.some((row) => row.type !== "thinking")) {
     const index =
-      props.openAtLastUserMessage && !props.resumePosition && !props.messageJump
+      props.openAtLastUserMessage && !props.messageJump
         ? groupedFeed.findLastIndex((row) => row.type === "message" && row.message.role === "user")
         : -1;
     setOpenAnchorScroll(
       index === -1 ? null : { index, viewOffset: anchorTopInset + CHAT_LIST_ANCHOR_OFFSET },
     );
   }
-  const initialScroll = resumeScroll ?? openAnchorScroll ?? undefined;
+  const initialScroll = openAnchorScroll ?? undefined;
   // The position was read from the viewport's top, which the content inset covers.
   const contentTopInsetOffset = usesNativeAutomaticInsets ? anchorTopInset : 0;
   // The empty↔filled key below remounts the list and resets its imperative
@@ -5041,7 +5035,9 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             keyboardOffset={props.keyboardOffset}
             {...(usesNativeAutomaticInsets ? { contentInset: { top: anchorTopInset } } : {})}
             freeze={props.freeze}
-            maintainScrollAtEnd={THREAD_FEED_MAINTAIN_SCROLL_AT_END}
+            maintainScrollAtEnd={
+              props.sendingWithKeyboard ? false : THREAD_FEED_MAINTAIN_SCROLL_AT_END
+            }
             maintainScrollAtEndThreshold={THREAD_FEED_MAINTAIN_SCROLL_AT_END_THRESHOLD}
             maintainVisibleContentPosition
             data={groupedFeed}

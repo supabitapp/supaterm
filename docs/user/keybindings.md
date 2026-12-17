@@ -90,6 +90,7 @@ The last matching rule in `keybindings.json` wins, even across different command
 - `thread.sideChat`: Opens an empty side chat beside the focused thread (unbound by default).
 - `chat.citeSelection` cites selected text in an assistant reply. Assign a shortcut in **Settings → Keybindings** to use it.
 - `thread.regenerateTitle`: Regenerates the focused thread's title (unbound by default).
+- `thread.toggleRead` (unbound by default): Marks the focused thread's latest result read or unread.
 - `thread.undo` (`mod+z`): Undoes recent sidebar actions (unpin, mark Done, snooze, archive, discard draft) within 5 seconds, including consecutive actions of the same kind.
 - `navigation.back` (`mod+[`) / `navigation.forward` (`mod+]`): Moves through visited pages.
 - `conversation.previousTurn` (`alt+arrowup`) / `conversation.nextTurn` (`alt+arrowdown`): Jump between your messages when focus is outside a text field.

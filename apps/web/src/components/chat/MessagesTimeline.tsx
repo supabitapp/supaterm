@@ -150,8 +150,6 @@ import {
   isTimelineMinimapTurnVisible,
   resolveTimelineMinimapCurrentIndex,
   resolveTimelineTurnStep,
-  resolveTimelineMinimapHasPersistentGutter,
-  resolveTimelineMinimapHitStripWidth,
   TIMELINE_MINIMAP_TARGET_OFFSET,
   resolveWorktreeSetupLabel,
   timelineRowHistoryEndOrdinal,
@@ -1089,7 +1087,6 @@ const ConversationTimeline = memo(function ConversationTimeline({
     onCitationListLoad();
     setFindListReady(true);
   };
-  const [minimapHasPersistentGutter, setMinimapHasPersistentGutter] = useState(false);
   const onAppFullscreenChange = (rowId: string, fullscreen: boolean) => {
     setFullscreenAppRowId((current) => (fullscreen ? rowId : current === rowId ? null : current));
   };
@@ -1123,7 +1120,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
           ...(alwaysRenderIndices.length === 0 ? {} : { indices: alwaysRenderIndices }),
           ...(alwaysRenderKeys.length === 0 ? {} : { keys: alwaysRenderKeys }),
         };
-  const [minimapHitStripWidth, setMinimapHitStripWidth] = useState(0);
+  const [minimapGutter, setMinimapGutter] = useState(0);
   const handleAnchorReady = (info: { anchorIndex: number | undefined }) => {
     if (anchorMessageId !== null && info.anchorIndex !== undefined) {
       onAnchorReady(anchorMessageId, info.anchorIndex);
@@ -1273,11 +1270,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     const sideGutter = lane
       ? lane.getBoundingClientRect().left - viewportElement.getBoundingClientRect().left
       : 0;
-    const nextHasPersistentGutter = resolveTimelineMinimapHasPersistentGutter(sideGutter);
-    setMinimapHasPersistentGutter((current) =>
-      current === nextHasPersistentGutter ? current : nextHasPersistentGutter,
-    );
-    setMinimapHitStripWidth(resolveTimelineMinimapHitStripWidth(sideGutter));
+    setMinimapGutter(sideGutter);
   };
   // Rows added, removed or rewrapped change the content size, which moves the
   // scroll position and the overflow.
@@ -1863,8 +1856,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
               ) : null}
               <TimelineMinimap
                 items={minimapItems}
-                hasPersistentGutter={minimapHasPersistentGutter}
-                hitStripWidth={minimapHitStripWidth}
+                gutter={minimapGutter}
                 position={minimapPosition}
                 stripMap={minimapStripMap}
                 onWheel={forwardMinimapWheel}

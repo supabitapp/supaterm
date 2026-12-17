@@ -90,7 +90,7 @@
     "expo-audio": "58.0.12",
     "expo-blur": "58.0.6",
     "expo-build-properties": "~58.0.12",
-    "expo-camera": "~58.0.14",
+    "expo-camera": "58.0.14",
     "expo-clipboard": "~58.0.4",
     "expo-constants": "~58.0.16",
     "expo-crypto": "~58.0.8",
@@ -184,6 +184,7 @@
         "react-native-reanimated",
         "@react-native-menu/menu",
         "expo-audio",
+        "expo-camera",
         "expo-video",
         "expo-network",
         "expo-sharing"

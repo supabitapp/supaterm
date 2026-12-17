@@ -12,6 +12,7 @@ import {
   isValidElement,
   type ReactNode,
   useContext,
+  useId,
 } from "react";
 
 import {
@@ -372,6 +373,7 @@ export function SettingsRow({
 }) {
   const gt = useGT();
   const targetRef = useSettingsSearchTarget<HTMLDivElement>(rowProps.id);
+  const titleId = useId();
   const {
     reason,
     managedReason,
@@ -453,7 +455,11 @@ export function SettingsRow({
     isValidElement(control) && (control.type === SettingsSwitch || control.type === ScopedSwitch);
   const renderedControl =
     reason !== undefined && control ? (
-      <SettingsInertControl reason={reason} className="w-full @min-[32rem]/settings-row:w-auto">
+      <SettingsInertControl
+        reason={reason}
+        labelledBy={titleId}
+        className="w-full @min-[32rem]/settings-row:w-auto"
+      >
         {control}
       </SettingsInertControl>
     ) : (
@@ -522,7 +528,9 @@ export function SettingsRow({
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2.5 @min-[32rem]/settings-row:grid @min-[32rem]/settings-row:grid-cols-[minmax(0,1fr)_auto]">
         <div className="min-w-0 flex-1 space-y-0.5">
           <div className="flex min-h-5 items-center gap-1.5">
-            <h3 className="min-w-0 text-sm font-medium text-foreground wrap-anywhere">{title}</h3>
+            <h3 id={titleId} className="min-w-0 text-sm font-medium text-foreground wrap-anywhere">
+              {title}
+            </h3>
             {renderedReset ? (
               <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center">
                 {renderedReset}
@@ -645,10 +653,12 @@ export function useSettingsControlLock({
 
 export function SettingsInertControl({
   reason,
+  labelledBy,
   className,
   children,
 }: {
   reason: string;
+  labelledBy?: string;
   className?: string;
   children: ReactNode;
 }) {
@@ -657,8 +667,12 @@ export function SettingsInertControl({
       render={
         <span
           tabIndex={0}
+          role="group"
+          aria-disabled="true"
+          aria-labelledby={labelledBy}
+          aria-description={reason}
           className={cn(
-            "flex items-center rounded-md outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+            "flex cursor-not-allowed items-center rounded-md outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
             className,
           )}
         />

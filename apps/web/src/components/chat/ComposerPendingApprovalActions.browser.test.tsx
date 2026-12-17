@@ -1,4 +1,4 @@
-import { RuntimeRequestId, type ProviderApprovalOption } from "@supaterm/contracts";
+import { EnvironmentId, RuntimeRequestId, type ProviderApprovalOption } from "@supaterm/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { act, render } from "../../../test/render";
@@ -11,6 +11,7 @@ function renderActions(
 ) {
   return render(
     <ComposerPendingApprovalActions
+      environmentId={EnvironmentId.make("test")}
       requestId={RuntimeRequestId.make("approval-1")}
       canRespond={canRespond}
       isResponding={false}
