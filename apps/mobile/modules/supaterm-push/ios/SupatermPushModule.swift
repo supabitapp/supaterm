@@ -35,8 +35,18 @@ public final class SupatermPushModule: Module {
     AsyncFunction("activityBound") { (channel: String) async in
       await PushActivities.shared.markBound(channel)
     }
-    AsyncFunction("alertRoute") { (payload: [String: Any]) async -> [String: Any]? in
-      guard let push = PushEnvelope(payload, purpose: .tap),
+    AsyncFunction("alertRoute") { (info: [String: Any], recovered: [String: String]?) async -> [String: Any]? in
+      guard let payload = PushEnvelope.Payload(info, purpose: .tap) else { return nil }
+      let recipient: PushRecipient
+      if let recovered {
+        guard let encoded = recovered["key"], let key = Data(pushEncoded: encoded), key.count == 32,
+              let environment = recovered["environmentId"] else { return nil }
+        recipient = PushRecipient(key: key, metadata: ["environmentId": environment])
+      } else {
+        guard let saved = try? PushRecipient.lookup(payload.keyId) else { return ["keyId": payload.keyId] }
+        recipient = saved
+      }
+      guard let push = PushEnvelope(payload, purpose: .tap, recipient: recipient),
             let environment = push.metadata["environmentId"], let thread = push.alert.threadId else { return nil }
       let shown = await MainActor.run { SupatermPushSubscriber.visibleThreads[[environment, thread]] != nil }
       let visible = push.alert.kind != "batch" && shown
