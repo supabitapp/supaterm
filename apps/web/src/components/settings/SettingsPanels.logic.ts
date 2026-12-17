@@ -16,7 +16,7 @@ import {
 import {
   getBackgroundActivityBaseProfile,
   normalizeBackgroundActivitySettings,
-  resolveServerBackgroundActivitySettings,
+  type ResolvedBackgroundActivitySettings,
 } from "@supaterm/shared/backgroundActivitySettings";
 import * as Duration from "effect/Duration";
 import * as Equal from "effect/Equal";
@@ -225,7 +225,7 @@ export function normalizeIntervalSeconds(value: number | null, minimum = 0): num
 
 export function backgroundActivityOverrideSettings(
   current: BackgroundActivitySettings,
-  resolved: ReturnType<typeof resolveServerBackgroundActivitySettings>,
+  resolved: ResolvedBackgroundActivitySettings,
   overrides: BackgroundActivityOverridePatch,
 ) {
   const nextOverrides: BackgroundActivityOverridePatch = {
