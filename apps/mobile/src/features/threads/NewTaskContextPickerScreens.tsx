@@ -245,7 +245,7 @@ export function NewTaskEnvironmentPickerRouteScreen() {
   );
   return (
     <View className="flex-1 bg-sheet" collapsable={false}>
-      <AppBar title={gt`Environment`} hideBottomBorder onBack={() => navigation.goBack()} />
+      <AppBar title={gt`Environment`} hideBottomBorder onClose={() => navigation.goBack()} />
       <ScreenContent>
         <ScrollView
           contentInsetAdjustmentBehavior="automatic"
@@ -368,6 +368,7 @@ export function NewTaskBranchPickerRouteScreen() {
 
   return (
     <BranchPickerScreen
+      sheet
       title={flow.workspaceMode === "worktree" ? gt`Base branch` : gt`Branch`}
       project={flow.selectedProject}
       branches={filterNewTaskBranches(branchState.refs, branchQuery)}
@@ -427,6 +428,7 @@ export function NewTaskRepositoriesPickerRouteScreen() {
   const selection = flow.worktreeRepositorySelection;
   return (
     <RepositoriesPickerScreen
+      sheet
       choices={flow.worktreeRepositoryChoices}
       selection={selection}
       hint={
@@ -444,6 +446,7 @@ export function RepositoriesPickerScreen({
   selection,
   hint,
   listsUnavailable = false,
+  sheet = false,
   onChange,
 }: {
   readonly choices: ReadonlyArray<WorktreeRepositoryChoice> | null;
@@ -451,10 +454,12 @@ export function RepositoriesPickerScreen({
   readonly hint: string;
   /** Also lists chosen repositories the project no longer offers, so they can be unchecked. */
   readonly listsUnavailable?: boolean;
+  readonly sheet?: boolean;
   readonly onChange: (repositories: ReadonlyArray<string>) => void;
 }) {
   const gt = useGT();
   const navigation = useNavigation();
+  const dismiss = () => navigation.goBack();
   const insets = useSafeAreaInsets();
   const unavailable = listsUnavailable ? selection.unavailable : [];
   const selected = new Set([...selection.selected, ...unavailable]);
@@ -511,7 +516,11 @@ export function RepositoriesPickerScreen({
     );
   return (
     <View className="flex-1 bg-sheet" collapsable={false}>
-      <AppBar title={gt`Repositories`} hideBottomBorder onBack={() => navigation.goBack()} />
+      <AppBar
+        title={gt`Repositories`}
+        hideBottomBorder
+        {...(sheet ? { onClose: dismiss } : { onBack: dismiss })}
+      />
       <ScreenContent>
         {rows === null || rows.length === 0 ? (
           <View className="flex-1 items-center justify-center gap-3 px-4">
@@ -560,6 +569,7 @@ export function RepositoriesPickerScreen({
 }
 
 export function BranchPickerScreen(props: {
+  readonly sheet?: boolean;
   readonly title: string;
   readonly project: EnvironmentProject | null;
   readonly branches: readonly VcsRef[];
@@ -582,6 +592,7 @@ export function BranchPickerScreen(props: {
   const gt = useGT();
   const messages = useMessages();
   const navigation = useNavigation();
+  const dismiss = () => navigation.goBack();
   const insets = useSafeAreaInsets();
   useRefreshBranchesOnFocus(props.project?.environmentId, props.project?.workspaceRoot);
   const search: AppBarSearch = {
@@ -705,7 +716,7 @@ export function BranchPickerScreen(props: {
       <AppBar
         title={props.title}
         hideBottomBorder
-        onBack={() => navigation.goBack()}
+        {...(props.sheet ? { onClose: dismiss } : { onBack: dismiss })}
         search={search}
       />
       <ScreenContent>{branchContent}</ScreenContent>

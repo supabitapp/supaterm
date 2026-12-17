@@ -38,7 +38,6 @@ export function ComposerInlineControl(props: {
   readonly onPress?: () => void;
   readonly selected?: boolean;
   readonly static?: boolean;
-  readonly chevronDirection?: "down" | "right";
   readonly showChevron?: boolean;
 }) {
   const { scale, smallIconSize } = useAndroidControlSizing();
@@ -97,7 +96,7 @@ export function ComposerInlineControl(props: {
       </Text>
       {props.showChevron === false ? null : (
         <SymbolView
-          name={props.chevronDirection === "right" ? "chevron.right" : "chevron.down"}
+          name="chevron.down"
           size={Math.round(10 * scale)}
           tintColorClassName={
             props.emphasized || props.selected ? "accent-icon" : "accent-icon-muted"
