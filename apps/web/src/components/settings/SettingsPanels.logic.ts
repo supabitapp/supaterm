@@ -16,7 +16,6 @@ import {
 import {
   getBackgroundActivityBaseProfile,
   normalizeBackgroundActivitySettings,
-  normalizeServerBackgroundActivitySettings,
   resolveServerBackgroundActivitySettings,
 } from "@supaterm/shared/backgroundActivitySettings";
 import * as Duration from "effect/Duration";
@@ -169,22 +168,7 @@ export function getChangedBrowserSettingLabels(
 export function resolveBackgroundActivityProfileOption(
   settings: ServerSettings,
 ): BackgroundActivityProfile | "advanced" {
-  const resolved = resolveServerBackgroundActivitySettings(settings);
-  const normalized = normalizeBackgroundActivitySettings({
-    schemaVersion: 1,
-    profile: "custom",
-    baseProfile: resolved.profile,
-    overrides: {
-      automaticGitFetchInterval: resolved.automaticGitFetchInterval,
-      providerHealthRefreshInterval: resolved.providerHealthRefreshInterval,
-      hostPowerMonitorActiveInterval: resolved.hostPowerMonitorActiveInterval,
-      hostPowerMonitorIdleInterval: resolved.hostPowerMonitorIdleInterval,
-      pauseWhenHostLocked: resolved.pauseWhenHostLocked,
-      pauseWhenHostLowPower: resolved.pauseWhenHostLowPower,
-      pauseWhenClientLowPower: resolved.pauseWhenClientLowPower,
-      pauseWhenOnBattery: resolved.pauseWhenOnBattery,
-    },
-  });
+  const normalized = normalizeBackgroundActivitySettings(settings.backgroundActivity);
   return normalized.profile === "custom" ? "advanced" : normalized.profile;
 }
 
@@ -192,7 +176,7 @@ export function backgroundActivitySharedPolicySettings(
   settings: ServerSettings,
   profile: BackgroundActivityProfile,
 ): BackgroundActivitySettings {
-  const normalized = normalizeServerBackgroundActivitySettings(settings);
+  const normalized = normalizeBackgroundActivitySettings(settings.backgroundActivity);
   return {
     schemaVersion: 1,
     profile: "custom",
