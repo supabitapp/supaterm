@@ -1,8 +1,7 @@
 import type { ExpoConfig } from "expo/config";
 
-import { recolorCoreHex } from "@supaterm/brand/channels";
 import { KEY_FACE } from "@supaterm/brand/icon";
-import { ICON } from "@supaterm/brand/palette";
+import { ICON, inChannel } from "@supaterm/brand/palette";
 
 import { BRAND_ASSET_PATHS } from "../../scripts/lib/brand-assets.ts";
 import { loadRepoEnv } from "../../scripts/lib/public-config.ts";
@@ -48,7 +47,7 @@ const DEVELOPMENT_ASSETS = {
   androidAdaptiveForeground,
   androidAdaptiveBackgroundColor,
   androidMonochromeImage,
-  notificationColor: recolorCoreHex(ICON.ink, "dev"),
+  notificationColor: inChannel(ICON, "dev").ink,
   androidAdaptiveBackgroundImage: "./assets/android-icon-background-dev.png",
   androidSplashIcon: "./assets/android-splash-icon-dev.png",
 } as const;
@@ -61,7 +60,7 @@ const PREVIEW_ASSETS = {
   androidAdaptiveForeground,
   androidAdaptiveBackgroundColor,
   androidMonochromeImage,
-  notificationColor: recolorCoreHex(ICON.ink, "nightly"),
+  notificationColor: inChannel(ICON, "nightly").ink,
   androidAdaptiveBackgroundImage: "./assets/android-icon-background-nightly.png",
   androidSplashIcon: "./assets/android-splash-icon-nightly.png",
 } as const;
@@ -74,7 +73,7 @@ const RELEASE_ASSETS = {
   androidAdaptiveForeground,
   androidAdaptiveBackgroundColor,
   androidMonochromeImage,
-  notificationColor: recolorCoreHex(ICON.ink, "prod"),
+  notificationColor: inChannel(ICON, "prod").ink,
   androidAdaptiveBackgroundImage: "./assets/android-icon-background-prod.png",
   androidSplashIcon: "./assets/android-splash-icon-prod.png",
 } as const;

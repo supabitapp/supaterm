@@ -1,8 +1,7 @@
 import { CHANNELS, type Channel } from "@supaterm/brand/channels";
 import { ICON_LAYERS, iconLayerSvgs, type IconLayer } from "@supaterm/brand/icon";
-import { ICON } from "@supaterm/brand/palette";
+import { ICON, inChannel } from "@supaterm/brand/palette";
 import { boltGlyphSvg } from "@supaterm/brand/svg";
-import { recolorCoreHex } from "@supaterm/brand/channels";
 import * as Digest from "effect/crypto/Digest";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -89,7 +88,7 @@ export const renderIconArt = Effect.fn("renderIconArt")(function* (repositoryRoo
 export const renderBoltGlyphs = Effect.fn("renderBoltGlyphs")(function* () {
   const files = new Map<string, Buffer>();
   for (const channel of CHANNELS) {
-    const svg = boltGlyphSvg(recolorCoreHex(ICON.ink, channel), BOLT_GLYPH_INSET);
+    const svg = boltGlyphSvg(inChannel(ICON, channel).ink, BOLT_GLYPH_INSET);
     files.set(BOLT_GLYPHS[channel].svg, Buffer.from(svg));
     files.set(
       BOLT_GLYPHS[channel].png,

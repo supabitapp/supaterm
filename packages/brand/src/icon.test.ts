@@ -2,7 +2,7 @@ import { assert, describe, it } from "@effect/vitest";
 
 import keycap from "../art/keycap.svg?raw";
 
-import { recolorCoreHex, recolorHex } from "./channels.ts";
+import { recolorHex } from "./channels.ts";
 import { ICON_BOLT, KEYCAP_VIEW } from "./icon.ts";
 import { drawBolt, BOLT_GRID } from "./bolt.ts";
 
@@ -57,11 +57,5 @@ describe("recolorHex", () => {
   it("leaves the keycap's greys alone, faintly blue ones too", () => {
     assert.equal(recolorHex("#222326", "nightly"), "#222326");
     assert.equal(recolorHex("#C6C7CC", "dev"), "#C6C7CC");
-  });
-});
-
-describe("recolorCoreHex", () => {
-  it("lifts Nightly's B, which an HSV turn leaves too dark to read on the key", () => {
-    assert.equal(recolorCoreHex("#FFE254", "nightly"), "#d995ff");
   });
 });

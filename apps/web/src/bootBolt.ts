@@ -1,21 +1,21 @@
 import { BOLT_SHAPE, drawBolt } from "@supaterm/brand/bolt";
 import { paintBoltPulse, placeInIcon } from "@supaterm/brand/canvas";
-import { CHANNELS, recolorCoreHex } from "@supaterm/brand/channels";
+import { CHANNELS } from "@supaterm/brand/channels";
 import { BOLT_STATES } from "@supaterm/brand/motions";
-import { ICON } from "@supaterm/brand/palette";
+import { ICON, inChannel } from "@supaterm/brand/palette";
 
 // The landing page's B: its thinking state, at the hero's amplitude.
 const { motion, seconds } = BOLT_STATES.thinking;
 const AMPLITUDE = 0.8;
 
 // The served bolt is drawn in the channel's gold, which tells the pulse's colour.
-let pulse = recolorCoreHex(ICON.pulse, "prod");
+let pulse = ICON.pulse;
 void fetch("/bolt.svg")
   .then((response) => response.text())
   .then((svg) => {
     const fill = /fill="(#[0-9a-f]{6})"/i.exec(svg)?.[1]?.toLowerCase();
-    const channel = CHANNELS.find((each) => recolorCoreHex(ICON.ink, each).toLowerCase() === fill);
-    if (channel) pulse = recolorCoreHex(ICON.pulse, channel);
+    const channel = CHANNELS.find((each) => inChannel(ICON, each).ink.toLowerCase() === fill);
+    if (channel) pulse = inChannel(ICON, channel).pulse;
   })
   .catch(() => {});
 

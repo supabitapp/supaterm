@@ -6,7 +6,7 @@ import { hueOf, parseHex, rotateHue, toHex, turnOklch } from "./colour.ts";
  */
 const CHANNEL_GOLD = {
   prod: { hueShift: 0, core: null },
-  nightly: { hueShift: 231, core: { oklchHueShift: 215, lightness: 0.85 } },
+  nightly: { hueShift: 231, core: { oklchHueShift: 215, lightnessScale: 0.85 } },
   dev: { hueShift: 141, core: null },
 } as const;
 export type Channel = keyof typeof CHANNEL_GOLD;
@@ -26,6 +26,6 @@ export const recolorCoreHex = (hex: string, channel: Channel) => {
   const { core } = CHANNEL_GOLD[channel];
   const rgb = parseHex(hex);
   return core && isGold(hueOf(rgb))
-    ? toHex(turnOklch(rgb, core.oklchHueShift, core.lightness))
+    ? toHex(turnOklch(rgb, core.oklchHueShift, core.lightnessScale))
     : recolorHex(hex, channel);
 };

@@ -39,11 +39,11 @@ function group(svg: string, id: string) {
  * `channel`'s Icon Composer layers as SVG documents the keycap SVG's size: the housing, backlight
  * and key from `keycap`, and the legend, B in its glow, from the bolt.
  */
-export function iconLayerSvgs(keycap: string, channel: Channel) {
+export function iconLayerSvgs(source: string, channel: Channel) {
+  const keycap = recolorSvg(source, channel);
   const open = keycap.slice(0, keycap.indexOf(">") + 1);
   const defs = keycap.slice(keycap.indexOf("<defs>"), keycap.indexOf("</defs>") + "</defs>".length);
-  const document = (body: string, ownDefs = defs) =>
-    recolorSvg(`${open}\n${body}\n${ownDefs}\n</svg>\n`, channel);
+  const document = (body: string, ownDefs = defs) => `${open}\n${body}\n${ownDefs}\n</svg>\n`;
   const bolt = boltSvgParts(drawBolt(), inChannel(ICON, channel));
   const scale = ICON_BOLT.height / BOLT_GRID.height;
   return {

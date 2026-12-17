@@ -92,14 +92,14 @@ const chromaCeiling = (lightness: number, hue: number) => {
 };
 
 /**
- * `rgb` turned `degrees` round the OKLCH hue circle with its lightness scaled by `lightness`,
+ * `rgb` turned `degrees` round the OKLCH hue circle with its lightness scaled by `lightnessScale`,
  * keeping how close its chroma sits to sRGB's ceiling, so it stays as vivid as it was.
  */
-export const turnOklch = (rgb: Rgb, degrees: number, lightness: number): Rgb => {
+export const turnOklch = (rgb: Rgb, degrees: number, lightnessScale: number): Rgb => {
   const from = toOklch(rgb);
-  const target = from.lightness * lightness;
+  const target = from.lightness * lightnessScale;
   const hue = from.hue + degrees;
-  const vividness = from.chroma / chromaCeiling(from.lightness, from.hue);
+  const vividness = Math.min(1, from.chroma / chromaCeiling(from.lightness, from.hue));
   const linear = linearFromOklch(target, vividness * chromaCeiling(target, hue), hue);
   return [
     Math.round(fromLinear(Math.min(1, Math.max(0, linear[0])))),
