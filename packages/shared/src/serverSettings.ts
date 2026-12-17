@@ -30,7 +30,6 @@ import { createModelSelection, readCustomModelEntries } from "./model.ts";
 import {
   getBackgroundActivityBaseProfile,
   normalizeBackgroundActivitySettings,
-  normalizeServerBackgroundActivitySettings,
 } from "./backgroundActivitySettings.ts";
 
 // Only observability: a value the server migrates on load elsewhere in the file must not drop it.
@@ -380,7 +379,7 @@ export function applyServerSettingsPatch(
       (approval) => !revoked.has(codexMcpToolApprovalKey(approval)),
     );
   }
-  const currentBackgroundActivity = normalizeServerBackgroundActivitySettings(current);
+  const currentBackgroundActivity = normalizeBackgroundActivitySettings(current.backgroundActivity);
   const backgroundActivityPatch =
     backgroundActivityProfile !== undefined
       ? {

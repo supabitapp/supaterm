@@ -32,7 +32,6 @@ import {
 import type * as ProviderAdapter from "@supaterm/provider-core/server/ProviderAdapter";
 import * as Arr from "effect/Array";
 import * as Cause from "effect/Cause";
-import * as ConfigProvider from "effect/ConfigProvider";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -1088,10 +1087,6 @@ describe("EventSinkV2 batching and isolation", () => {
         Effect.provide(Layer.fresh(layerTest)),
         Effect.withTracer(tracer),
         Effect.withTracerEnabled(true),
-        Effect.provideService(
-          ConfigProvider.ConfigProvider,
-          ConfigProvider.fromUnknown({ SUPATERM_PROVIDER_COMMIT_BATCHING: true }),
-        ),
       );
     },
   );

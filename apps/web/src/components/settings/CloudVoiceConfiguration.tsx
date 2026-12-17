@@ -1,7 +1,6 @@
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { cloudSpeechDisclosure } from "@supaterm/shared/speechCopy";
 import type { PreparedConnection } from "@supaterm/client-runtime/connection";
-import { hasFeatureFlag } from "@supaterm/client-runtime/state/server";
 import {
   configuredSecretSources,
   secretRequestReference,
@@ -198,8 +197,8 @@ export function CloudVoiceConfiguration({
   const existing = environment.serverConfig?.settings?.cloudSpeechCredentials?.[provider];
   const sources =
     canUseReferences &&
-    hasFeatureFlag(environment.serverConfig, "secretProviders") &&
-    environment.serverConfig?.secretReferences
+    environment.serverConfig?.secretProviderSettings === true &&
+    environment.serverConfig.secretReferences === true
       ? configuredSecretSources(environment.serverConfig.settings?.secretProviders ?? {}, messages)
       : [];
   const reference =

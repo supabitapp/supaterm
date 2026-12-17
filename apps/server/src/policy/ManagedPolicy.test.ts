@@ -50,6 +50,7 @@ it.layer(NodeServices.layer)("ManagedPolicy.load", (it) => {
             // Written for built-in Tailscale, which is gone; the rest of the policy still applies.
             "tailnet.enabled": { value: false, locked: true },
             "tailnet.hostname": { value: "studio", locked: false },
+            "backgroundActivity.overrides.idleClientTtl": { value: 120_000, locked: true },
           },
         }),
       );
@@ -59,6 +60,27 @@ it.layer(NodeServices.layer)("ManagedPolicy.load", (it) => {
         lockedSettings: ["promptSuggestionsEnabled", "storageCleanup.logsAfterDays"],
         limits: { linkedEnvironments: false },
       });
+    }),
+  );
+
+  it.effect("keeps sibling locks when a policy includes the retired idle timeout", () =>
+    Effect.gen(function* () {
+      const overrides = { idleClientTtl: 120_000, pauseWhenOnBattery: true };
+      for (const [path, value] of [
+        ["backgroundActivity.overrides", overrides],
+        ["backgroundActivity", { schemaVersion: 1, profile: "custom", overrides }],
+      ] as const) {
+        const policy = yield* loadFrom(
+          JSON.stringify({
+            schemaVersion: 1,
+            organization: "Example Corp",
+            settings: { [path]: { value, locked: true } },
+          }),
+        );
+        assert.deepEqual(policy.summary?.lockedSettings, [path]);
+        const locked = policy.settings.applyLocks(DEFAULT_SERVER_SETTINGS);
+        assert.deepEqual(locked.backgroundActivity.overrides, { pauseWhenOnBattery: true });
+      }
     }),
   );
 

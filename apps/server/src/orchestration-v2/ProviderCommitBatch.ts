@@ -1,6 +1,5 @@
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
-import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
@@ -21,11 +20,6 @@ const MAX_HOLD_NANOS = 100_000_000n;
 const STARVATION_MILLIS = 30_000;
 // Bounds snapshots held across stream queues; a full backlog makes streams wait to read more.
 const MAX_QUEUED = 4 * MAX_EVENTS;
-
-export const enabled = Config.Boolean("SUPATERM_PROVIDER_COMMIT_BATCHING").pipe(
-  Config.withDefault(true),
-  Effect.orDie,
-);
 
 type Snapshot =
   | {
@@ -153,7 +147,6 @@ const CurrentWorker = Context.Reference<number | undefined>(
 
 export const make = Effect.fn("ProviderCommitBatch.make")(function* (
   commit: (work: Effect.Effect<void, CommitBatchError>) => Effect.Effect<void, CommitBatchError>,
-  enabled: boolean,
   isolate: (
     work: Effect.Effect<void, CommitBatchError>,
   ) => Effect.Effect<void, CommitBatchError> = (work) => work,
@@ -390,31 +383,29 @@ export const make = Effect.fn("ProviderCommitBatch.make")(function* (
         return committed.length;
       }),
     ).pipe(Effect.withSpan("orchestrationV2.ProviderCommitBatch.flush"));
-  if (enabled) {
-    yield* Effect.forever(
-      Effect.gen(function* () {
-        const batch = nextBatch(yield* Clock.currentTimeMillis);
-        if (batch === undefined) return yield* Queue.take(wake);
-        const taken = yield* commitPrefix(batch.units, batch.reason);
-        let released = batch.dequeued;
-        if (taken < batch.units.length) {
-          // A command may now need a different stream. Restore the unfinished jobs
-          // in enqueue order, including snapshots coalesced into a deferred unit.
-          for (const job of Array.from(pending).reverse()) {
-            if (job.queued) continue;
-            if (!job.stream.owner.active) {
-              yield* job.cancel;
-              continue;
-            }
-            job.queued = true;
-            job.stream.jobs.unshift(job);
-            released--;
+  yield* Effect.forever(
+    Effect.gen(function* () {
+      const batch = nextBatch(yield* Clock.currentTimeMillis);
+      if (batch === undefined) return yield* Queue.take(wake);
+      const taken = yield* commitPrefix(batch.units, batch.reason);
+      let released = batch.dequeued;
+      if (taken < batch.units.length) {
+        // A command may now need a different stream. Restore the unfinished jobs
+        // in enqueue order, including snapshots coalesced into a deferred unit.
+        for (const job of Array.from(pending).reverse()) {
+          if (job.queued) continue;
+          if (!job.stream.owner.active) {
+            yield* job.cancel;
+            continue;
           }
+          job.queued = true;
+          job.stream.jobs.unshift(job);
+          released--;
         }
-        yield* backlog.release(released);
-      }),
-    ).pipe(Effect.ensuring(shutdown), withoutParentSpan, Effect.forkScoped);
-  }
+      }
+      yield* backlog.release(released);
+    }),
+  ).pipe(Effect.ensuring(shutdown), withoutParentSpan, Effect.forkScoped);
   /**
    * Runs `effect` after queued snapshots for `threadIds` commit; omitted, after every queued
    * snapshot. Other threads' snapshots never delay it.
@@ -425,7 +416,7 @@ export const make = Effect.fn("ProviderCommitBatch.make")(function* (
     priority: "command" | "background" = "background",
   ) {
     if (closed) return yield* Effect.interrupt;
-    if (!enabled || pending.size === 0 || (yield* CurrentWorker) === (yield* Effect.fiberId))
+    if (pending.size === 0 || (yield* CurrentWorker) === (yield* Effect.fiberId))
       return yield* effect;
     const jobs: ReadonlySet<Job> = new Set(
       Array.from(pending).filter(
@@ -460,12 +451,6 @@ export const make = Effect.fn("ProviderCommitBatch.make")(function* (
     priority?: StreamPriority,
   ) {
     const batches = Effect.isEffect(canBatch) ? () => canBatch : canBatch;
-    if (!enabled)
-      return yield* source.pipe(
-        Stream.mapEffect((event) => process(event).pipe(Effect.andThen(after))),
-        Stream.takeUntil(Boolean),
-        Stream.runDrain,
-      );
     const stream: StreamState = {
       owner: { active: true },
       priority,

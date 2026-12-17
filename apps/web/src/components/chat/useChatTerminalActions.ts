@@ -214,7 +214,6 @@ export function useChatTerminalActions(input: ChatTerminalActionsInput) {
       cwd?: string;
       env?: Record<string, string>;
       worktreePath?: string | null;
-      preferNewTerminal?: boolean;
       rememberAsLastInvoked?: boolean;
       /** Chat code blocks enter the shell as the user would; project scripts stay out of history. */
       shellInput?: "typed" | "pasted";
@@ -230,7 +229,6 @@ export function useChatTerminalActions(input: ChatTerminalActionsInput) {
     const targetCwd = options?.cwd ?? gitCwd ?? activeProject.workspaceRoot;
     const reusableTerminalId =
       script.stopOnDone ||
-      options?.preferNewTerminal ||
       !canReuseTerminal ||
       !readEnvironmentScope(environmentId, AuthTerminalReadScope)
         ? null

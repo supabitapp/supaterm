@@ -470,7 +470,6 @@ const PersistedComposerDraftStoreStorage = Schema.Struct({
 
 export interface ComposerContextAddOptions {
   appendReference?: boolean;
-  allowDuplicateReference?: boolean;
   /** `false` to append synchronously instead of asking a mounted editor for its current caret. */
   insertAtCaret?: boolean;
 }
@@ -3717,9 +3716,7 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
           const current = get().draftsByThreadKey[threadKey];
           const alreadyPresent =
             current?.reviewComments.some((entry) => entry.id === comment.id) ?? false;
-          const shouldPlaceReference =
-            options?.appendReference !== false &&
-            (!alreadyPresent || options?.allowDuplicateReference === true);
+          const shouldPlaceReference = options?.appendReference !== false && !alreadyPresent;
           // See addPreviewAnnotation: editor insertion writes the prompt through this store and
           // must complete before the record update reads the draft it is extending.
           const placedAtCaret =

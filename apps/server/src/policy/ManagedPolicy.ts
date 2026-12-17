@@ -12,8 +12,10 @@ import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
 import * as Effect from "effect/Effect";
 import * as Hex from "effect/encoding/Hex";
+import { pipe } from "effect/Function";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 
 import * as HostProcess from "@supaterm/shared/HostProcess";
@@ -100,14 +102,31 @@ const withRenamedPromptSuggestions = (document: ManagedPolicyDocument): ManagedP
   };
 };
 
+const withoutRetiredIdleTimeout = (document: ManagedPolicyDocument): ManagedPolicyDocument => {
+  if (document.settings === undefined) return document;
+  const settings = { ...document.settings };
+  delete settings["backgroundActivity.overrides.idleClientTtl"];
+  for (const path of ["backgroundActivity", "backgroundActivity.overrides"]) {
+    const setting = settings[path];
+    if (setting === undefined || !Predicate.isObject(setting.value)) continue;
+    const wholeProfile = path === "backgroundActivity";
+    const overrides = wholeProfile ? setting.value.overrides : setting.value;
+    if (!Predicate.isObject(overrides) || !("idleClientTtl" in overrides)) continue;
+    const { idleClientTtl: _timeout, ...remaining } = overrides;
+    settings[path] = {
+      ...setting,
+      value: wholeProfile ? { ...setting.value, overrides: remaining } : remaining,
+    };
+  }
+  return { ...document, settings };
+};
+
 /** Build the service from a decoded document; fails when the document cannot be enforced. */
 export const fromDocument = Effect.fn("ManagedPolicy.fromDocument")(function* (
   path: string,
   input: ManagedPolicyDocument | undefined,
 ) {
-  const document =
-    input === undefined ? undefined : withRenamedPromptSuggestions(withRetiredLinksSetting(input));
-  if (document === undefined) {
+  if (input === undefined) {
     return ManagedPolicy.of({
       path,
       document: undefined,
@@ -116,6 +135,12 @@ export const fromDocument = Effect.fn("ManagedPolicy.fromDocument")(function* (
       summary: undefined,
     });
   }
+  const document = pipe(
+    input,
+    withRetiredLinksSetting,
+    withRenamedPromptSuggestions,
+    withoutRetiredIdleTimeout,
+  );
   const maxRuntimeMode = document.limits?.maxRuntimeMode;
   const settings = ManagedSettings.makeManagedSettings(document.settings ?? {}, maxRuntimeMode);
   if (settings._tag === "Invalid") {

@@ -1460,7 +1460,6 @@ const layerBase: Layer.Layer<
               : new ProviderCommitBatch.CommitBatchError({ cause }),
           ),
         ),
-      yield* ProviderCommitBatch.enabled,
       // Each snapshot owns a savepoint and its deferred publications within the shared commit.
       Effect.fnUntraced(function* (
         work: Effect.Effect<void, ProviderCommitBatch.CommitBatchError>,
