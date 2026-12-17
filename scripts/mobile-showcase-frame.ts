@@ -129,11 +129,11 @@ function slideHtml(input: ShowcaseSlideInput, fonts: { sans: string; mono: strin
   const px = (value: number) => `${value.toFixed(2)}px`;
   const capture = `data:image/png;base64,${input.capture.png.toString("base64")}`;
   return `<!doctype html><html><head><meta charset="utf-8"><style>
-@font-face{font-family:"DM Sans";src:url(data:font/woff2;base64,${fonts.sans}) format("woff2");font-weight:100 1000}
+@font-face{font-family:"Allo";src:url(data:font/woff2;base64,${fonts.sans}) format("woff2");font-weight:400 700}
 @font-face{font-family:"JetBrains Mono";src:url(data:font/woff2;base64,${fonts.mono}) format("woff2");font-weight:100 800}
 *{margin:0;padding:0;box-sizing:border-box}
 html,body{width:${width}px;height:${height}px;overflow:hidden;background:${colors.background}}
-body{position:relative;color:${colors.text};font-family:"DM Sans",sans-serif;-webkit-font-smoothing:antialiased;font-feature-settings:"ss01","ss02"}
+body{position:relative;color:${colors.text};font-family:"Allo",sans-serif;-webkit-font-smoothing:antialiased}
 .grid{position:absolute;inset:0;background-image:linear-gradient(to right,${colors.grid} 1px,transparent 1px),linear-gradient(to bottom,${colors.grid} 1px,transparent 1px);background-size:${px(unit * 5)} ${px(unit * 5)};background-position:center top;-webkit-mask-image:radial-gradient(ellipse 85% 50% at 50% 22%,#000 35%,transparent 100%)}
 .glow{position:absolute;left:${px(glowLeft)};top:${px(glowTop)};width:${px(glowSize)};height:${px(glowSize)};background:radial-gradient(closest-side,${colors.glow},transparent)}
 .head{position:absolute;left:0;right:0;top:${px(layout.headTop)};padding:0 ${px(unit * 6)};text-align:center}
@@ -171,7 +171,7 @@ export async function renderShowcaseSlide(
   input: ShowcaseSlideInput,
 ): Promise<Buffer> {
   fontsPromise ??= Promise.all([
-    NodeFSP.readFile(NodePath.join(FONT_DIRECTORY, "dm-sans-latin.woff2")),
+    NodeFSP.readFile(NodePath.join(FONT_DIRECTORY, "allo-latin.woff2")),
     NodeFSP.readFile(NodePath.join(FONT_DIRECTORY, "jetbrains-mono-latin.woff2")),
   ]).then(([sans, mono]) => ({ sans: sans.toString("base64"), mono: mono.toString("base64") }));
   const page = await browser.newPage({
@@ -184,7 +184,7 @@ export async function renderShowcaseSlide(
       await Promise.all([...document.images].map((image) => image.decode()));
       await document.fonts.ready;
       const title = document.querySelector("h1");
-      return document.fonts.check('560 10px "DM Sans"') && document.fonts.check('500 10px "JetBrains Mono"')
+      return document.fonts.check('560 10px "Allo"') && document.fonts.check('500 10px "JetBrains Mono"')
         && title.scrollWidth <= title.clientWidth;
     })()`);
     if (ready !== true) {
