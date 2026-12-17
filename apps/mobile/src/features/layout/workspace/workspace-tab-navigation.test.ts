@@ -43,8 +43,8 @@ describe("workspace tab selections", () => {
 describe("opening a workspace tab", () => {
   const columns = { columns: true, check: available };
 
-  it("treats an iOS picker as a page when expanding and leaves it behind on a tab switch", () => {
-    const picker = { key: "branch", name: "NewTaskBranch" };
+  it("treats a listed iOS page as a page when expanding and leaves it behind on a tab switch", () => {
+    const picker = { key: "files", name: "NewTaskFiles" };
     const sheet = { key: "sheet", name: "ThreadQueue" };
     registerPresentedRoutes([sheet.name]);
     onTestFinished(() => registerPresentedRoutes([]));

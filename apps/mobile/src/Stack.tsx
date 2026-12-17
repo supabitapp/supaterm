@@ -232,8 +232,8 @@ const THREAD_SETTINGS_ROUTE = sheetRoute({
   spansRail: true,
 });
 
-// Search sheets push on Android like the branch picker; a formSheet there leaves the list's
-// header peeking above it once the keyboard opens.
+// Search sheets push on Android, where a formSheet leaves the list's header peeking above it
+// once the keyboard opens.
 const SEARCH_SHEET_ROUTE = sheetRoute({ detent: 0.75, android: "card", itemStyle: "editor" });
 
 const SETTINGS_SCREENS = {
@@ -673,17 +673,17 @@ const RootStackConfig = createWorkspaceStackNavigator({
     NewTaskEnvironment: createNativeStackScreen({
       linking: "new/draft/environment",
       screen: NewTaskEnvironmentPickerRouteScreen,
-      options: pageRoute(),
+      options: sheetRoute({ detent: 0.55, androidMaxDetent: 0.9 }),
     }),
     NewTaskBranch: createNativeStackScreen({
       linking: "new/draft/branch",
       screen: NewTaskBranchPickerRouteScreen,
-      options: pageRoute(),
+      options: SEARCH_SHEET_ROUTE,
     }),
     NewTaskRepositories: createNativeStackScreen({
       linking: "new/draft/repositories",
       screen: NewTaskRepositoriesPickerRouteScreen,
-      options: pageRoute(),
+      options: sheetRoute({ detent: 0.55, androidMaxDetent: 0.9 }),
     }),
     AddProject: createNativeStackScreen({
       linking: "new/add-project",

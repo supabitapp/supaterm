@@ -929,7 +929,6 @@ export function NewTaskDraftScreen(props: {
         <ComposerInlineControl
           accessibilityHint={gt`Chooses the repositories the new worktree holds`}
           accessibilityLabel={gt`Repositories in the new worktree: ${{ selection: flow.worktreeRepositorySelection.label }}`}
-          chevronDirection="right"
           disabled={isComposerInteractionLocked}
           icon="folder.badge.plus"
           label={flow.worktreeRepositorySelection.label}
@@ -954,7 +953,6 @@ export function NewTaskDraftScreen(props: {
               ? gt`Base branch: ${{ branch: selectedBranchLabel }}`
               : gt`Branch: ${{ branch: selectedBranchLabel }}`
           }
-          chevronDirection="right"
           disabled={isComposerInteractionLocked || !flow.isGitRepo}
           icon="arrow.triangle.branch"
           label={showBranchLoading ? gt`Loading branches…` : selectedBranchLabel}
