@@ -81,6 +81,7 @@ import { McpAppFullscreenScreen } from "./features/threads/McpAppFullscreenScree
 import { MermaidDiagramScreen } from "./features/diagrams/MermaidDiagramScreen";
 import { ConnectionsRouteScreen } from "./features/connection/ConnectionsRouteScreen";
 import { ConnectionsNewRouteScreen } from "./features/connection/ConnectionsNewRouteScreen";
+import { WelcomeRouteScreen } from "./features/welcome/WelcomeRouteScreen";
 import { AddProjectDestinationRoute } from "./features/projects/AddProjectDestinationRoute";
 import {
   AddProjectLocalRoute,
@@ -867,6 +868,10 @@ const RootStackConfig = createWorkspaceStackNavigator({
       screen: SettingsLegalRouteScreen,
       linking: "settings/legal",
       options: modalRoute({ header: "solid" }),
+    }),
+    Welcome: createNativeStackScreen({
+      screen: WelcomeRouteScreen,
+      options: { ...immersiveRoute({ spansRail: true }), animation: "none" },
     }),
     Connections: createNativeStackScreen({
       screen: ConnectionsRouteScreen,

@@ -20,3 +20,6 @@ export const AURA_BLOOM = [
 
 /** How far B's motions reach when it floats with its aura, as on the website's hero. */
 export const FLOATING_AMPLITUDE = 0.8;
+
+/** The aura's side as a multiple of B's height: room for its widest bloom to fade out. */
+export const AURA_SPAN = 3.4;

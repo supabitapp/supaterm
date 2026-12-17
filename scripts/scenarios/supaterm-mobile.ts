@@ -64,16 +64,18 @@ export const test = base.extend<{ supaterm: MobileSupaterm }>({
         // The first load bundles the app; the pairing link only works once it is on screen.
         // Setup waits with waitFor, not expect: a proof reads only a failed expectation as the bug.
         if (paired.has(platform)) return;
-        const addEnvironment = screen.getByRole("button", "Add environment");
-        await addEnvironment.waitFor({ timeout: 240_000 });
+        // Welcome's action, or Home's on a base from before Welcome. The pairing sheet's own
+        // action is also named Add environment, so both are gone only once pairing has closed it.
+        const firstRun = screen.getByRole("button", /^(Pair a computer|Add environment)$/).first();
+        await firstRun.waitFor({ timeout: 240_000 });
         const query = new URLSearchParams({
           pairingUrl: await runPromise(pairingUrl),
           autoConnect: "1",
         });
         await openLink(`${SCHEME}://connections/new?${query.toString()}`);
-        // Paired once the empty state goes, connected once no placeholder or row says Connecting:
-        // the app ignores taps on a thread whose environment is still connecting.
-        await addEnvironment.waitFor({ state: "hidden", timeout: 60_000 });
+        // Paired once the first-run action goes, connected once no placeholder or row says
+        // Connecting: the app ignores taps on a thread whose environment is still connecting.
+        await firstRun.waitFor({ state: "hidden", timeout: 60_000 });
         await screen
           .getByText("Connecting to environment")
           .waitFor({ state: "hidden", timeout: 60_000 });
