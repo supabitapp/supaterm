@@ -155,6 +155,9 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
 
 <style is:global>
   :root {
+    --dock-distance: 100000px;
+    --dock-x: 0px;
+    --dock-k: 1;
     --bg: #09090b;
     --fg: #fafafa;
     --fg-muted: #a1a1aa;
@@ -424,9 +427,8 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
     margin-right: var(--bolt-gap);
   }
 
-  /* B fills 0.6885 of its FloatingB box's height. */
   .nav-brand-bolt :global(.floating-b) {
-    --mark-size: calc(var(--bolt-size) / 0.6885);
+    --mark-size: calc(var(--bolt-size) / var(--bolt-fill));
     position: absolute;
     left: calc((var(--bolt-size) - var(--mark-size)) / 2);
     top: calc((var(--bolt-size) - var(--mark-size)) / 2);
@@ -442,22 +444,23 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
     filter: drop-shadow(0 0 2px #ffb000) drop-shadow(0 0 6px rgb(255 149 0 / 0.55));
   }
 
-  .nav:has(:global(.floating-b[data-idle])) .nav-brand-name {
+  :global(.page:has(.floating-b[data-dock]:not([data-idle]))) .nav-brand-bolt {
+    visibility: hidden;
+  }
+
+  :global(.page:has(.floating-b[data-dock]:not([data-idle]))) .nav-brand-name {
     transform: translateX(calc(-1 * (var(--bolt-size) + var(--bolt-gap))));
   }
 
   @media (prefers-reduced-motion: no-preference) {
     @supports (animation-timeline: scroll()) and (scale: pow(0.5, 0.5)) {
-      :global(.page:has(.floating-b[data-dock])) .nav-brand-bolt :global(.floating-b > *) {
-        animation-name: fb-float, nav-bolt-dock;
-        animation-duration: 5.2s, auto;
-        animation-timing-function: ease-in-out, linear;
-        animation-iteration-count: infinite, 1;
-        animation-fill-mode: none, both;
-        animation-timeline: auto, scroll(root);
-        animation-range:
-          normal,
-          var(--dock-distance) calc(var(--dock-distance) + 1px);
+      :global(.page:has(.floating-b[data-dock])) .nav .nav-brand-bolt {
+        visibility: visible;
+        animation-name: nav-bolt-dock;
+        animation-timing-function: step-start;
+        animation-fill-mode: both;
+        animation-timeline: scroll(root);
+        animation-range: var(--dock-distance) calc(var(--dock-distance) + 1px);
       }
 
       :global(.page:has(.floating-b[data-dock])) .nav-brand-name {

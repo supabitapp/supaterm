@@ -8,9 +8,9 @@ type BoltState = keyof typeof BOLT_STATES;
 
 // B's size in its canvas, and in the aura's larger one, as a share of the frame it is drawn in.
 export const BOLT_SCALE = ((564 / 1024) * (1000 / BOLT_SHAPE.height) * 1.25) / 1.6;
+export const BOLT_FILL = (1.6 * BOLT_SCALE * BOLT_SHAPE.height) / 1000;
 const AURA_SCALE = ((564 / 1024) * (1000 / BOLT_SHAPE.height) * 1.25) / 2.4;
 
-// Every B runs its loop off one clock, so the nav's B picks up exactly where the hero's left off.
 let clockOffset = 0;
 
 const isBoltState = (state: string | undefined): state is BoltState =>
@@ -51,8 +51,9 @@ export function mountFloatingB(el: HTMLElement, cover: HTMLCanvasElement | null 
   let moving = !reduce && motion !== "still";
   // Loops left before B settles and the page stops repainting (the 404 glitches three times).
   let loopsLeft = Number(el.dataset.loops) || Infinity;
+  const endless = loopsLeft === Infinity;
   const clockAt = (now: number) => (((now / (seconds * 1000) + clockOffset) % 1) + 1) % 1;
-  let phase = clockAt(performance.now());
+  let phase = endless ? clockAt(performance.now()) : 0;
   let last = performance.now();
   let visible = true;
   let introOn =
@@ -187,7 +188,7 @@ export function mountFloatingB(el: HTMLElement, cover: HTMLCanvasElement | null 
         // Settled: B at rest, and its float stops too.
         moving = false;
         el.classList.add("is-settled");
-      } else phase = clockAt(now);
+      } else phase = endless ? clockAt(now) : (phase + step) % 1;
       draw();
     }
     last = now;

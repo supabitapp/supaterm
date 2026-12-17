@@ -4,7 +4,7 @@ import type { BOLT_STATES } from "@supaterm/brand/motions";
 import { ERROR, GOLD } from "@supaterm/brand/palette";
 import { boltSvgParts } from "@supaterm/brand/svg";
 
-import { BOLT_SCALE } from "../lib/floatingB";
+import { BOLT_FILL, BOLT_SCALE } from "../lib/floatingB";
 
 interface Props {
   readonly state: keyof typeof BOLT_STATES;
@@ -34,7 +34,7 @@ const stillSvg = `<svg viewBox="0 0 1000 1000" aria-hidden="true">${still.defs ?
     </script>
   )
 }
-<div class="floating-b" data-state={state} data-loops={loops} data-dock={dock || undefined} data-intro={intro || undefined} role="img" aria-label="Supaterm">
+<div class="floating-b" data-state={state} data-loops={loops} data-dock={dock || undefined} data-intro={intro || undefined} style={`--bolt-fill: ${BOLT_FILL}`} role="img" aria-label="Supaterm">
   <div class="fb-still" set:html={stillSvg} />
   <canvas class="fb-aura"></canvas>
   <canvas class="fb-b"></canvas>
@@ -47,7 +47,9 @@ const stillSvg = `<svg viewBox="0 0 1000 1000" aria-hidden="true">${still.defs ?
 
   const cover = document.querySelector<HTMLCanvasElement>(".fb-cover");
   const navMark = document.querySelector<HTMLElement>(".nav .floating-b");
+  const docking = document.querySelector(".floating-b[data-dock]") !== null;
   for (const el of document.querySelectorAll<HTMLElement>(".floating-b")) {
+    if (el === navMark && !docking) continue;
     try {
       mountFloatingB(el, el.dataset.intro === undefined ? null : cover);
       if (el.dataset.dock !== undefined && navMark) dockIntoNav(el, navMark);
@@ -131,7 +133,7 @@ const stillSvg = `<svg viewBox="0 0 1000 1000" aria-hidden="true">${still.defs ?
         z-index: 51;
         animation-name: fb-float, fb-dock, fb-docked;
         animation-duration: 5.2s, auto, auto;
-        animation-timing-function: ease-in-out, linear, linear;
+        animation-timing-function: ease-in-out, linear, step-start;
         animation-iteration-count: infinite, 1, 1;
         animation-fill-mode: none, both, both;
         animation-timeline: auto, scroll(root), scroll(root);
