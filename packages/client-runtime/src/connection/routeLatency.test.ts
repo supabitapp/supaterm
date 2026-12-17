@@ -161,7 +161,7 @@ describe("route latency", () => {
 
   it.effect("measures the fastest probe through an active SSH session", () =>
     Effect.gen(function* () {
-      const delays = [60, 24, 31];
+      const delays = [60, 31, 24];
       const fiber = yield* measureConnectionRouteLatency({
         route: sshRoute,
         sshProbe: Effect.suspend(() => Effect.sleep(delays.shift()!)),
