@@ -11,6 +11,7 @@ import { useOpenSideThread } from "../../lib/sideThreadNavigation";
 import { useSideChats } from "../../state/entities";
 import { textDirection } from "~/textDirection";
 import { Button } from "../ui/button";
+import { ComposerBanner } from "./ComposerBanner";
 
 export function ThreadSideChatsRow(props: { readonly threadRef: ScopedThreadRef }) {
   const gt = useGT();
@@ -20,7 +21,10 @@ export function ThreadSideChatsRow(props: { readonly threadRef: ScopedThreadRef 
   const panelAvailable = useOwnerWindow() === window;
   if (sideChats.length === 0) return null;
   return (
-    <div className="mb-2 flex min-w-0 items-center gap-2 px-1">
+    <ComposerBanner.Surface
+      placement="floating"
+      className="mb-2 flex w-fit max-w-full min-w-0 items-center gap-2 p-0.5 ps-2.5 before:rounded-lg"
+    >
       <span className="flex shrink-0 items-center gap-1.5 text-muted-foreground text-xs">
         <MessagesSquareIcon aria-hidden className="size-3.5" />
         <T>Side chats</T>
@@ -32,9 +36,9 @@ export function ThreadSideChatsRow(props: { readonly threadRef: ScopedThreadRef 
           return (
             <Button
               key={sideChat.id}
-              variant="secondary"
+              variant="ghost"
               size="xs"
-              className="max-w-56 shrink-0"
+              className="max-w-56 shrink-0 pointer-coarse:min-w-11"
               aria-label={
                 needs === "approval"
                   ? gt`Open side chat ${{ title: sideChat.title }}, needs approval`
@@ -68,6 +72,6 @@ export function ThreadSideChatsRow(props: { readonly threadRef: ScopedThreadRef 
           );
         })}
       </div>
-    </div>
+    </ComposerBanner.Surface>
   );
 }
