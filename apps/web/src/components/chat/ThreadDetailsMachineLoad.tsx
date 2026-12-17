@@ -233,7 +233,7 @@ export function ThreadDetailsMachineLoad({
       showHeading={false}
       data-thread-details-compact-rows
     >
-      <div className="grid grid-cols-[auto_auto_minmax(0,1fr)_auto] gap-x-2">
+      <div className="grid grid-cols-[auto_auto_minmax(2rem,1fr)_auto] gap-x-2">
         <UsageRow
           icon={CpuIcon}
           label={gt({ context: "machine load row label" })`CPU`}
