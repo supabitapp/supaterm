@@ -148,7 +148,7 @@ export function appendHostLoadSample(
   return [...history, ...(paused ? [null] : []), sample].slice(-HOST_LOAD_HISTORY_COLUMNS);
 }
 
-export const BRAILLE_GRAPH_ROWS = 4;
+const BRAILLE_GRAPH_ROWS = 4;
 const BRAILLE_DOT_PITCH = 3;
 const BRAILLE_CELL_PITCH = 7;
 const BRAILLE_DOT_RADIUS = 1;
@@ -156,10 +156,10 @@ const BRAILLE_DOT_RADIUS = 1;
 const brailleDotX = (column: number) =>
   Math.floor(column / 2) * BRAILLE_CELL_PITCH + (column % 2) * BRAILLE_DOT_PITCH + 1;
 
-export const brailleGraphSize = (columns: number) => ({
-  width: brailleDotX(columns - 1) + 1,
+export const BRAILLE_GRAPH_SIZE = {
+  width: brailleDotX(HOST_LOAD_HISTORY_COLUMNS - 1) + 1,
   height: BRAILLE_GRAPH_ROWS * BRAILLE_DOT_PITCH - 1,
-});
+};
 
 const brailleDot = (column: number, row: number) => {
   const r = BRAILLE_DOT_RADIUS;
@@ -168,20 +168,18 @@ const brailleDot = (column: number, row: number) => {
   return `M${x} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`;
 };
 
-const litRows = (value: number) =>
-  value <= 0 ? 0 : Math.max(1, Math.round(Math.min(1, value) * BRAILLE_GRAPH_ROWS));
-
 /** The newest value fills the rightmost column from the bottom. */
-export function brailleGraphPaths(
-  values: ReadonlyArray<number | null>,
-  columns: number,
-): { readonly filled: string; readonly empty: string } {
+export function brailleGraphPaths(values: ReadonlyArray<number | null>): {
+  readonly filled: string;
+  readonly empty: string;
+} {
   let filled = "";
   let empty = "";
-  const offset = columns - values.length;
-  for (let column = 0; column < columns; column++) {
+  const offset = HOST_LOAD_HISTORY_COLUMNS - values.length;
+  for (let column = 0; column < HOST_LOAD_HISTORY_COLUMNS; column++) {
     const value = column < offset ? null : (values[column - offset] ?? null);
-    const lit = value === null ? 0 : litRows(value);
+    const lit =
+      value === null || value <= 0 ? 0 : Math.max(1, Math.round(value * BRAILLE_GRAPH_ROWS));
     for (let row = 0; row < BRAILLE_GRAPH_ROWS; row++) {
       if (row < lit) filled += brailleDot(column, row);
       else empty += brailleDot(column, row);

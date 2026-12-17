@@ -16,9 +16,8 @@ import { serverEnvironment } from "../../state/server";
 import { BackgroundThreadContext } from "./backgroundThread";
 import {
   appendHostLoadSample,
+  BRAILLE_GRAPH_SIZE,
   brailleGraphPaths,
-  brailleGraphSize,
-  HOST_LOAD_HISTORY_COLUMNS,
   type HostLoadHistory,
   type HostLoadMetric,
   hostLoadSampleOf,
@@ -293,8 +292,8 @@ function BrailleGraph({
   readonly values: ReadonlyArray<number | null>;
   readonly tone: ThreadDetailsMeterTone;
 }) {
-  const { width, height } = brailleGraphSize(HOST_LOAD_HISTORY_COLUMNS);
-  const { filled, empty } = brailleGraphPaths(values, HOST_LOAD_HISTORY_COLUMNS);
+  const { width, height } = BRAILLE_GRAPH_SIZE;
+  const { filled, empty } = brailleGraphPaths(values);
   return (
     <span aria-hidden className="flex min-w-0 justify-end overflow-hidden mask-l-from-80%">
       <svg
