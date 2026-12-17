@@ -97,10 +97,8 @@ interface RuleHarnessOptions {
   readonly ruleOptions?: ReadonlyArray<unknown>;
 }
 
-interface BatchFixtureCase {
+interface BatchFixtureCase extends Required<RuleHarnessOptions> {
   readonly ruleName: string;
-  readonly filename: string;
-  readonly ruleOptions: ReadonlyArray<unknown>;
   readonly source: string;
 }
 
@@ -187,7 +185,7 @@ const executeFixtureBatch = Effect.fnUntraced(function* (cases: ReadonlyArray<Ba
   const configPath = path.join(fixtureDir, ".oxlintrc.json");
   const repoRoot = path.join(import.meta.dirname, "..", "..");
   const oxlintBin = path.join(path.dirname(oxlintPackageJsonPath), "bin", "oxlint");
-  const pluginPath = path.join(repoRoot, "oxlint-plugin-supaterm", "index.ts");
+  const plugins = new Map<string, string>();
 
   const overrides: Array<{
     readonly files: ReadonlyArray<string>;
@@ -197,6 +195,7 @@ const executeFixtureBatch = Effect.fnUntraced(function* (cases: ReadonlyArray<Ba
 
   for (let index = 0; index < cases.length; index += 1) {
     const entry = cases[index]!;
+    plugins.set(entry.pluginName, entry.pluginPath);
     const sourcePath = path.join(fixtureDir, `case-${index}`, entry.filename);
 
     yield* fs.makeDirectory(path.dirname(sourcePath), { recursive: true });
@@ -212,7 +211,10 @@ const executeFixtureBatch = Effect.fnUntraced(function* (cases: ReadonlyArray<Ba
   yield* fs.writeFileString(
     configPath,
     yield* encodeOxlintConfig({
-      jsPlugins: [{ name: "supaterm", specifier: pluginPath }],
+      jsPlugins: Array.from(plugins, ([name, pluginPath]) => ({
+        name,
+        specifier: path.join(repoRoot, pluginPath),
+      })),
       rules: {},
       overrides,
     }),
@@ -354,8 +356,13 @@ export const createOxlintRuleHarness = (
   const [pluginName, shortRuleName] = ruleName.split("/");
   const diagnosticRuleName =
     pluginName && shortRuleName ? `${pluginName}\\(${shortRuleName}\\)` : ruleName;
-  const filename = options.filename ?? "fixture.ts";
-  const ruleOptions = options.ruleOptions ?? [];
+  const fixture = {
+    ruleName,
+    filename: options.filename ?? "fixture.ts",
+    ruleOptions: options.ruleOptions ?? [],
+    pluginName: options.pluginName ?? "supaterm",
+    pluginPath: options.pluginPath ?? "oxlint-plugin-supaterm/index.ts",
+  };
 
   const expectFailure = <R>(
     effect: Effect.Effect<string, BatchError, R>,
@@ -380,7 +387,7 @@ export const createOxlintRuleHarness = (
     );
 
   const run: RuleHarness["run"] = (source) =>
-    executeFixtureBatch([{ ruleName, filename, ruleOptions, source }]).pipe(
+    executeFixtureBatch([{ ...fixture, source }]).pipe(
       Effect.flatMap((results) => unwrapBatchCase({ _tag: "Success", results }, 0)),
     );
 
@@ -390,7 +397,7 @@ export const createOxlintRuleHarness = (
   const registerCase = (source: string) => {
     const batch = getOrCreatePendingBatch();
     const caseIndex = batch.cases.length;
-    batch.cases.push({ ruleName, filename, ruleOptions, source });
+    batch.cases.push({ ...fixture, source });
     return { batch, caseIndex };
   };
 
