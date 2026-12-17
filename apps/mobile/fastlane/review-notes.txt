@@ -2,7 +2,7 @@ Hi! Supaterm is a free, open-source app for keeping an eye on coding agents that
 
 So you don't have to set up a computer, we run a demo server with three small projects (Tidepool, Pantry and Ledger) that already have some agent conversations in them.
 
-{{QR_INSTRUCTIONS}}To connect with a link, open {{REVIEW_INVITE_URL}} in a browser. It shows a connection link and a QR code. In Supaterm, tap Add environment, then scan the code or paste the link into the Address field. Each link works once and expires after five minutes, so tap "Get a new connection link" if you need another.
+{{QR_INSTRUCTIONS}}To connect with a link, open {{REVIEW_INVITE_URL}} in a browser. It shows a connection link and a QR code. In Supaterm, tap Pair a computer, then scan the code or paste the link. Each link works once and expires after five minutes, so tap "Get a new connection link" if you need another.
 
 Some things to try:
 - In Tidepool, open "Add a °C / °F toggle" to see a finished change with its diff and test run.

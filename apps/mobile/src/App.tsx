@@ -10,7 +10,7 @@ import * as Linking from "expo-linking";
 import * as SplashScreen from "expo-splash-screen";
 import { requireNativeModule } from "expo";
 import { installPushTaps, PushCoordinator } from "./features/push/PushCoordinator";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AppState, Platform, StatusBar } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
@@ -103,7 +103,17 @@ import {
   flushRootNavigationQueue,
   linkToRootPath,
   rootNavigationRef,
+  whenRootNavigationReady,
 } from "./lib/rootNavigation";
+import {
+  holdLaunchSplashForWelcome,
+  launchSplashPhase,
+  markLaunchSplashHidden,
+  releaseLaunchSplashForWelcome,
+  useLaunchSplashPhase,
+} from "./lib/launch-splash";
+import { preloadWelcomeArt } from "./features/welcome/WelcomeIntro";
+import { environmentCatalog } from "./connection/catalog";
 import { pruneNewTaskFlowStates } from "./features/threads/new-task-flow-state";
 import { pruneNewTaskBranchCheckouts } from "./features/threads/NewTaskDraftRouteScreen";
 import { installAppUpdateChecks } from "./features/updates/app-updates";
@@ -239,19 +249,58 @@ disposeOnFoundationReplace(typeof module === "undefined" ? undefined : module.ho
 // Cached shells are local reads that end in a fraction of this time; the limit keeps a failed
 // read, or a list that does not lay out, from holding the splash screen.
 const SPLASH_WAIT_MS = 1_500;
+// The bundled art decodes in a few frames; Welcome must open before the splash hold ends.
+const WELCOME_PRELOAD_MS = 1_500;
 
+const noSavedEnvironments = () =>
+  appAtomRegistry.get(environmentCatalog.catalogValueAtom).entries.size === 0;
+
+/**
+ * Hides the native splash once the first screen can draw. A launch with no saved environment
+ * opens Welcome over Home first, under the splash.
+ */
 function SplashScreenCoordinator() {
   const { isReady } = useAppearancePreferences();
   const shellCachesRead = useAtomValue(shellCachesReadAtom);
   const homeRowsPending = useLaunchSplashHomeRowsPending();
   const [waitEnded, setWaitEnded] = useState(false);
-  const hidden = useRef(false);
+  const catalogReady = useAtomValue(
+    environmentCatalog.catalogValueAtom,
+    (catalog) => catalog.isReady,
+  );
+  const splashPhase = useLaunchSplashPhase();
+  const welcomeDecided = useRef(false);
 
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- starts the limit on how long the native splash screen waits for cached shells and their rows
   useEffect(() => {
     const timer = setTimeout(() => setWaitEnded(true), SPLASH_WAIT_MS);
     return () => clearTimeout(timer);
   }, []);
+
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- chooses the first route once, when the saved environments are read
+  useLayoutEffect(() => {
+    if (welcomeDecided.current || !catalogReady) return;
+    welcomeDecided.current = true;
+    if (!noSavedEnvironments()) return;
+    // Held from this commit: the splash would otherwise hide before navigation is ready.
+    holdLaunchSplashForWelcome();
+    // Welcome opens over the splash, so its first frame must already hold the decoded art.
+    const preloaded = Promise.race([
+      preloadWelcomeArt().catch(() => {}),
+      new Promise((resolve) => setTimeout(resolve, WELCOME_PRELOAD_MS)),
+    ]);
+    whenRootNavigationReady(() => {
+      void preloaded.then(() => {
+        // A link may have chosen its own destination, or paired, while the art decoded.
+        const routes = rootNavigationRef.getRootState()?.routes;
+        if (noSavedEnvironments() && routes?.length === 1 && routes[0]?.name === "Home") {
+          rootNavigationRef.navigate("Welcome");
+        } else {
+          releaseLaunchSplashForWelcome();
+        }
+      });
+    });
+  }, [catalogReady]);
 
   // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- hides the native splash screen once preferences have loaded and the cached rows are laid out
   useEffect(() => {
@@ -263,11 +312,12 @@ function SplashScreenCoordinator() {
       homeRowsPending: homeRowsPending || launchSplashHomeRowsPending(),
       waitEnded,
     });
-    if (!canHide || hidden.current) return;
-    hidden.current = true;
+    // Welcome's hold can also start in a layout effect of this commit.
+    if (!canHide || splashPhase !== "showing" || launchSplashPhase() !== "showing") return;
     settleLaunchSplashHomeRows();
     void SplashScreen.hide();
-  }, [isReady, shellCachesRead, homeRowsPending, waitEnded]);
+    markLaunchSplashHidden();
+  }, [isReady, shellCachesRead, homeRowsPending, waitEnded, splashPhase]);
 
   return null;
 }

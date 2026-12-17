@@ -26,3 +26,5 @@ The Dock's launch animation draws its frames from the brand's own project: B str
 iOS uses the layered projects for native appearances. Other surfaces use static default renditions.
 
 Android's adaptive icon cannot draw the keycap's depth, so its art is B in its glow on `KEY_FACE` (`packages/brand/src/icon.ts`), drawn by `boltOnFaceSvg`. Without the shell around it, B is larger than in the keycap: 72% of the middle two thirds launchers show, inside the 66dp safe circle on the 108dp adaptive canvas and the central 192dp circle on the 288dp splash canvas. The app's splash and icon background use the same colour. Legacy launcher icons and Android in-app branding use that visible crop.
+
+The mobile app's Welcome screen shows B floating in its aura, as the website's hero does. React Native cannot blur on Android, so the aura is a PNG per channel under `apps/mobile/assets/welcome-aura`, drawn from `AURA_BLOOM` by `apps/mobile/scripts/sync-welcome-aura.ts`. Nothing checks those files against their sources: rerun the script after changing the aura or B's shape.

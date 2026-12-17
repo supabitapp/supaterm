@@ -66,7 +66,7 @@ Select a WSL distro in **Settings → Sharing & access** to run agents and proje
 
 ## Mobile app
 
-Install from the [App Store](https://apps.apple.com/app/supaterm/id6823077549) or [Google Play](https://play.google.com/store/apps/details?id=com.supaterm.mobile). To try iOS builds before they reach the store, [join the TestFlight beta](https://testflight.apple.com/join/VUJkRPwq); its link and QR code are also in **Settings → About → Mobile app**. The mobile app connects to a server on another machine via [remote access](./remote-access.md).
+Install from the [App Store](https://apps.apple.com/app/supaterm/id6823077549) or [Google Play](https://play.google.com/store/apps/details?id=com.supaterm.mobile). To try iOS builds before they reach the store, [join the TestFlight beta](https://testflight.apple.com/join/VUJkRPwq); its link and QR code are also in **Settings → About → Mobile app**. The mobile app connects to a server on another machine via [remote access](./remote-access.md). On first launch, tap **Pair a computer** to scan a pairing QR code or enter its four words.
 
 If the mobile app crashes on launch, open **Settings → Diagnostics** on the next successful launch to copy recent startup crash reports.
 
