@@ -1,6 +1,6 @@
 ---
-import { boltGlyphSvg } from "@supaterm/brand/svg";
 import { iconSvgElements, StarFilled } from "@supaterm/icons/nodes";
+import FloatingB from "../components/FloatingB.astro";
 import { getImage, Image } from "astro:assets";
 // The footer shows the app icon: Icon Composer's render on the macOS 824/1024 grid.
 import appIcon from "../assets/app-icon.webp";
@@ -35,7 +35,6 @@ const socialImageUrl = new URL(socialImage.src, Astro.site);
 const socialImageAlt =
   "Supaterm: your Lumon Terminal Pro for coding agents. Lumon Terminal Pro is the fictional computer from Severance; Supaterm is not affiliated with or endorsed by Apple.";
 const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
-const navBolt = boltGlyphSvg("#FFD700", 0);
 ---
 
 <html lang="en" style={colors}>
@@ -76,7 +75,7 @@ const navBolt = boltGlyphSvg("#FFD700", 0);
       <nav class="nav">
         <div class="nav-inner">
           <a href="/" class="nav-brand" aria-label="Supaterm home">
-            <span class="nav-brand-bolt" aria-hidden="true" set:html={navBolt} />
+            <span class="nav-brand-bolt" aria-hidden="true"><FloatingB state="thinking" /></span>
             <span class="nav-brand-name">Supaterm</span>
           </a>
           <div class="nav-right">
@@ -156,6 +155,9 @@ const navBolt = boltGlyphSvg("#FFD700", 0);
 
 <style is:global>
   :root {
+    --dock-distance: 100000px;
+    --dock-x: 0px;
+    --dock-k: 1;
     --bg: #09090b;
     --fg: #fafafa;
     --fg-muted: #a1a1aa;
@@ -418,30 +420,44 @@ const navBolt = boltGlyphSvg("#FFD700", 0);
   }
 
   .nav-brand-bolt {
-    display: inline-flex;
+    position: relative;
     flex: none;
+    width: var(--bolt-size);
+    height: var(--bolt-size);
     margin-right: var(--bolt-gap);
   }
 
-  .nav-brand-bolt :global(svg) {
-    display: block;
-    width: var(--bolt-size);
-    height: var(--bolt-size);
+  .nav-brand-bolt :global(.floating-b) {
+    --mark-size: calc(var(--bolt-size) / var(--bolt-fill));
+    position: absolute;
+    left: calc((var(--bolt-size) - var(--mark-size)) / 2);
+    top: calc((var(--bolt-size) - var(--mark-size)) / 2);
   }
 
-  :global(.page:has(.floating-b[data-dock])) .nav:not(.has-bolt) .nav-brand-bolt {
-    opacity: 0;
+  /* The aura screens onto what is behind it, and the nav's translucent backdrop turns that into a
+     dark square, so the nav's B glows by drop shadow instead. */
+  .nav-brand-bolt :global(.fb-aura) {
+    display: none;
   }
 
-  :global(.page:has(.floating-b[data-dock])) .nav:not(.has-bolt) .nav-brand-name {
+  .nav-brand-bolt :global(.fb-b) {
+    filter: drop-shadow(0 0 2px #ffb000) drop-shadow(0 0 6px rgb(255 149 0 / 0.55));
+  }
+
+  :global(.page:has(.floating-b[data-dock]:not([data-idle]))) .nav-brand-bolt {
+    visibility: hidden;
+  }
+
+  :global(.page:has(.floating-b[data-dock]:not([data-idle]))) .nav-brand-name {
     transform: translateX(calc(-1 * (var(--bolt-size) + var(--bolt-gap))));
   }
 
   @media (prefers-reduced-motion: no-preference) {
     @supports (animation-timeline: scroll()) and (scale: pow(0.5, 0.5)) {
-      :global(.page:has(.floating-b[data-dock])) .nav-brand-bolt {
+      :global(.page:has(.floating-b[data-dock])) .nav .nav-brand-bolt {
+        visibility: visible;
         animation-name: nav-bolt-dock;
-        animation-timing-function: linear;
+        animation-timing-function: step-start;
         animation-fill-mode: both;
         animation-timeline: scroll(root);
         animation-range: var(--dock-distance) calc(var(--dock-distance) + 1px);
@@ -472,17 +488,6 @@ const navBolt = boltGlyphSvg("#FFD700", 0);
     }
     to {
       transform: none;
-    }
-  }
-
-  .nav.is-struck .nav-brand-bolt :global(svg) {
-    animation: nav-bolt-strike 0.5s cubic-bezier(0.19, 1, 0.22, 1);
-  }
-
-  @keyframes nav-bolt-strike {
-    from {
-      filter: drop-shadow(0 0 3px #ffdd8c) drop-shadow(0 0 10px #ff9500);
-      transform: scale(1.18);
     }
   }
 

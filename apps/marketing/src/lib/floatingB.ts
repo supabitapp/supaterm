@@ -8,7 +8,10 @@ type BoltState = keyof typeof BOLT_STATES;
 
 // B's size in its canvas, and in the aura's larger one, as a share of the frame it is drawn in.
 export const BOLT_SCALE = ((564 / 1024) * (1000 / BOLT_SHAPE.height) * 1.25) / 1.6;
+export const BOLT_FILL = (1.6 * BOLT_SCALE * BOLT_SHAPE.height) / 1000;
 const AURA_SCALE = ((564 / 1024) * (1000 / BOLT_SHAPE.height) * 1.25) / 2.4;
+
+let clockOffset = 0;
 
 const isBoltState = (state: string | undefined): state is BoltState =>
   state !== undefined && state in BOLT_STATES;
@@ -48,7 +51,9 @@ export function mountFloatingB(el: HTMLElement, cover: HTMLCanvasElement | null 
   let moving = !reduce && motion !== "still";
   // Loops left before B settles and the page stops repainting (the 404 glitches three times).
   let loopsLeft = Number(el.dataset.loops) || Infinity;
-  let phase = 0;
+  const endless = loopsLeft === Infinity;
+  const clockAt = (now: number) => (((now / (seconds * 1000) + clockOffset) % 1) + 1) % 1;
+  let phase = endless ? clockAt(performance.now()) : 0;
   let last = performance.now();
   let visible = true;
   let introOn =
@@ -62,7 +67,7 @@ export function mountFloatingB(el: HTMLElement, cover: HTMLCanvasElement | null 
     introOn = false;
     document.documentElement.removeAttribute("data-intro");
   }
-  if (!introOn) skipIntro();
+  if (cover && !introOn) skipIntro();
 
   const squaresAt = (t: number | null) =>
     t === null
@@ -176,14 +181,14 @@ export function mountFloatingB(el: HTMLElement, cover: HTMLCanvasElement | null 
   }
   function frame(now: number) {
     scheduled = false;
-    if (visible && moving && !introOn && !el.hasAttribute("data-docked")) {
+    if (visible && moving && !introOn && !el.hasAttribute("data-idle")) {
       const step = Math.min(100, now - last) / (seconds * 1000);
       loopsLeft -= step;
       if (loopsLeft <= 0) {
         // Settled: B at rest, and its float stops too.
         moving = false;
         el.classList.add("is-settled");
-      } else phase = (phase + step) % 1;
+      } else phase = endless ? clockAt(now) : (phase + step) % 1;
       draw();
     }
     last = now;
@@ -357,8 +362,9 @@ export function mountFloatingB(el: HTMLElement, cover: HTMLCanvasElement | null 
       // The live B runs on from the strike's phase right now; the page plays its entrances.
       landed = true;
       introOn = false;
-      phase = ((loopT(t) % 1) + 1) % 1;
       last = performance.now();
+      clockOffset = loopT(t) - last / (seconds * 1000);
+      phase = clockAt(last);
       document.documentElement.removeAttribute("data-intro");
       draw();
     }
