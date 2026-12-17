@@ -5,7 +5,7 @@ import {
   type HostResourcesSnapshot,
   worstHostPressureLevel,
 } from "@supaterm/contracts";
-import { AsyncResult, Atom } from "effect/reactivity";
+import { Atom } from "effect/reactivity";
 import { useGT, plural, part } from "gt-react";
 import { CpuIcon, HardDriveIcon, type IconComponent, MemoryStickIcon } from "@supaterm/icons";
 import { use, useState, useSyncExternalStore } from "react";
@@ -15,11 +15,18 @@ import { environmentHostPressureAtom, environmentPresentations } from "../../sta
 import { serverEnvironment } from "../../state/server";
 import { BackgroundThreadContext } from "./backgroundThread";
 import {
+  appendHostLoadSample,
+  brailleGraphPaths,
+  brailleGraphSize,
+  HOST_LOAD_HISTORY_COLUMNS,
+  type HostLoadHistory,
+  type HostLoadMetric,
+  hostLoadSampleOf,
   type HostStorageSummary,
   percentOf,
   summarizeHostStorage,
 } from "./ThreadDetailsMachineLoad.logic";
-import { ThreadDetailsMeter, type ThreadDetailsMeterTone } from "./ThreadDetailsMeter";
+import type { ThreadDetailsMeterTone } from "./ThreadDetailsMeter";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
 import {
   THREAD_DETAILS_PANEL_GRID_ROW_CLASS,
@@ -30,9 +37,38 @@ import type { ReactNode } from "react";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { cn } from "../../lib/utils";
 
-const IDLE_HOST_RESOURCES_ATOM = Atom.make(
-  AsyncResult.initial<HostResourcesSnapshot, never>(),
-).pipe(Atom.withLabel("thread-details:machine-load:idle"));
+interface MachineLoad {
+  readonly snapshot: HostResourcesSnapshot;
+  readonly storage: HostStorageSummary | null;
+  readonly history: HostLoadHistory;
+}
+
+const IDLE_MACHINE_LOAD_ATOM = Atom.make<MachineLoad | null>(null).pipe(
+  Atom.withLabel("thread-details:machine-load:idle"),
+);
+
+const machineLoadHistoryAtom = Atom.family((environmentId: EnvironmentId) =>
+  Atom.make<HostLoadHistory>([]).pipe(
+    Atom.keepAlive,
+    Atom.withLabel(`thread-details:machine-load:history:${environmentId}`),
+  ),
+);
+
+const liveMachineLoadAtom = Atom.family((environmentId: EnvironmentId) =>
+  Atom.make((get): MachineLoad | null => {
+    const result = get(serverEnvironment.liveHostResources({ environmentId, input: {} }));
+    if (result._tag !== "Success") return null;
+    const snapshot = result.value;
+    const storage = summarizeHostStorage(snapshot);
+    const historyAtom = machineLoadHistoryAtom(environmentId);
+    const history = appendHostLoadSample(
+      get.once(historyAtom),
+      hostLoadSampleOf(snapshot, storage),
+    );
+    get.set(historyAtom, history);
+    return { snapshot, storage, history };
+  }).pipe(Atom.withLabel(`thread-details:machine-load:live:${environmentId}`)),
+);
 
 function subscribeDocumentVisibility(onStoreChange: () => void): () => void {
   if (typeof document === "undefined") return () => {};
@@ -166,10 +202,8 @@ export function ThreadDetailsMachineLoad({
     readServerDocumentVisible,
   );
   const pollingActive = !hiddenThread && documentVisible;
-  const result = useAtomValue(
-    pollingActive
-      ? serverEnvironment.liveHostResources({ environmentId, input: {} })
-      : IDLE_HOST_RESOURCES_ATOM,
+  const sample = useAtomValue(
+    pollingActive ? liveMachineLoadAtom(environmentId) : IDLE_MACHINE_LOAD_ATOM,
   );
   const pressure = useAtomValue(environmentHostPressureAtom, (pressures) =>
     pressures.get(environmentId),
@@ -178,13 +212,11 @@ export function ThreadDetailsMachineLoad({
     environmentPresentations.presentationsAtom,
     (presentations) => presentations.get(environmentId)?.connection.phase === "connected",
   );
-  const sample = result._tag === "Success" ? result.value : null;
   const [staleSample, setStaleSample] = useState<typeof sample>(null);
   if (!connected && sample !== null && sample !== staleSample) setStaleSample(sample);
   if (!connected || sample === null || sample === staleSample) return null;
-  const snapshot = sample;
+  const { snapshot, storage, history } = sample;
   const usedMemory = snapshot.totalMemoryBytes - snapshot.availableMemoryBytes;
-  const storage = summarizeHostStorage(snapshot);
   const cpuTone =
     pressure === undefined
       ? null
@@ -196,11 +228,11 @@ export function ThreadDetailsMachineLoad({
       showHeading={false}
       data-thread-details-compact-rows
     >
-      <div className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto] gap-x-2">
+      <div className="grid grid-cols-[auto_auto_minmax(0,1fr)_auto] gap-x-2">
         <UsageRow
           icon={CpuIcon}
           label={gt({ context: "machine load row label" })`CPU`}
-          fill={snapshot.cpuUtilization === null ? null : percentOf(snapshot.cpuUtilization)}
+          history={snapshot.cpuUtilization === null ? null : historyOf(history, "cpu")}
           tone={cpuTone}
           value={
             snapshot.cpuUtilization === null
@@ -218,9 +250,7 @@ export function ThreadDetailsMachineLoad({
         <UsageRow
           icon={MemoryStickIcon}
           label={gt({ context: "machine load row label" })`Memory`}
-          fill={
-            snapshot.totalMemoryBytes > 0 ? percentOf(usedMemory / snapshot.totalMemoryBytes) : null
-          }
+          history={snapshot.totalMemoryBytes > 0 ? historyOf(history, "memory") : null}
           tone={toneOf(pressure?.memory)}
           value={`${formatBytes(usedMemory)} / ${formatBytes(snapshot.totalMemoryBytes)}`}
           tooltip={
@@ -235,7 +265,7 @@ export function ThreadDetailsMachineLoad({
           <UsageRow
             icon={HardDriveIcon}
             label={gt({ context: "machine load row label" })`Disk`}
-            fill={storage.primary.usedPercent}
+            history={historyOf(history, "disk")}
             tone={toneOf(pressure?.disk)}
             value={`${formatBytes(storage.primary.usedBytes)} / ${formatBytes(storage.primary.totalBytes)}`}
             ariaValue={gt`${{ used: formatBytes(storage.primary.usedBytes) }} of ${{ total: formatBytes(storage.primary.totalBytes) }} used, ${{ free: formatBytes(storage.primary.freeBytes) }} free`}
@@ -253,10 +283,46 @@ export function ThreadDetailsMachineLoad({
   );
 }
 
+const historyOf = (history: HostLoadHistory, metric: HostLoadMetric) =>
+  history.map((sample) => sample?.[metric] ?? null);
+
+function BrailleGraph({
+  values,
+  tone,
+}: {
+  readonly values: ReadonlyArray<number | null>;
+  readonly tone: ThreadDetailsMeterTone;
+}) {
+  const { width, height } = brailleGraphSize(HOST_LOAD_HISTORY_COLUMNS);
+  const { filled, empty } = brailleGraphPaths(values, HOST_LOAD_HISTORY_COLUMNS);
+  return (
+    <span aria-hidden className="flex min-w-0 justify-end overflow-hidden mask-l-from-80%">
+      <svg
+        width={width}
+        height={height}
+        viewBox={`0 0 ${width} ${height}`}
+        className="shrink-0 fill-current"
+      >
+        <path d={empty} className="text-muted-foreground opacity-20" />
+        <path
+          d={filled}
+          className={
+            tone === "error"
+              ? "text-error-foreground"
+              : tone === "warning"
+                ? "text-warning-foreground"
+                : "text-muted-foreground"
+          }
+        />
+      </svg>
+    </span>
+  );
+}
+
 function UsageRow({
   icon: Icon,
   label,
-  fill,
+  history,
   tone,
   value,
   ariaValue = value,
@@ -264,7 +330,7 @@ function UsageRow({
 }: {
   readonly icon: IconComponent;
   readonly label: string;
-  readonly fill: number | null;
+  readonly history: ReadonlyArray<number | null> | null;
   readonly tone: ThreadDetailsMeterTone;
   readonly value: string;
   readonly ariaValue?: string;
@@ -288,11 +354,11 @@ function UsageRow({
       >
         <Icon aria-hidden className={THREAD_DETAILS_PANEL_ICON_CLASS} />
         <span className="truncate">{label}</span>
-        {fill !== null ? <ThreadDetailsMeter percent={fill} tone={tone} /> : null}
+        {history !== null ? <BrailleGraph values={history} tone={tone} /> : null}
         <span
           className={cn(
             "text-end font-normal whitespace-nowrap text-muted-foreground tabular-nums",
-            fill === null && "col-span-2",
+            history === null && "col-span-2",
             tone === "error" && "text-error-foreground",
             tone === "warning" && "text-warning-foreground",
           )}
