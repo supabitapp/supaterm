@@ -16,14 +16,6 @@ declare module "@tanstack/react-router" {
   }
 }
 
-const PRIMARY_ACCESS_TARGETS = new Set([
-  "public-relay",
-  "network-access",
-  "tailscale-https",
-  "wsl-backend",
-  "mcp-url",
-]);
-
 export function retainAccessEnvironment({
   settingsAccessEnvironmentId,
 }: HistoryState): HistoryState {
@@ -31,15 +23,15 @@ export function retainAccessEnvironment({
 }
 
 export function settingsSearchNavigation(item: SettingsSearchItem) {
-  const hash = item.targetId ?? item.id;
+  const keepMachine =
+    item.to === "/settings/connections" &&
+    !item.localBackendManagementOnly &&
+    !item.primaryEnvironmentOnly;
   return {
     to: item.to,
-    hash,
+    hash: item.targetId ?? item.id,
     hashScrollIntoView: false,
-    state:
-      item.to === "/settings/connections" && !PRIMARY_ACCESS_TARGETS.has(hash)
-        ? retainAccessEnvironment
-        : {},
+    state: keepMachine ? retainAccessEnvironment : {},
   };
 }
 
