@@ -1,3 +1,4 @@
+import { threadGroupName } from "@supaterm/client-runtime/state/thread-groups";
 import type { EnvironmentId, ThreadGroup } from "@supaterm/contracts";
 
 import { readEnvironmentThreadGroupsEnabled, readThreadShells } from "../state/entities";
@@ -15,7 +16,8 @@ export function draftSendGroup(
 ): ThreadGroup | undefined {
   if (!readEnvironmentThreadGroupsEnabled(environmentId)) return undefined;
   if (!group) {
-    return newGroupTitle === null ? undefined : { id: randomUUID(), name: newGroupTitle };
+    const name = newGroupTitle === null ? null : threadGroupName(newGroupTitle);
+    return name === null ? undefined : { id: randomUUID(), name };
   }
   const copies = readThreadShells().flatMap((thread) =>
     thread.group?.id === group.id ? [thread.group] : [],
