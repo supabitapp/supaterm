@@ -1,10 +1,10 @@
 import { SettingsGroup } from "./SettingsGroup";
 import { ChevronRightIcon } from "@supaterm/icons";
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
 
 import { cn } from "~/lib/utils";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
-import { useSettingsSearchTarget, useSettingsSearchTargetId } from "./settingsLayout";
+import { useOpenOnSearchTarget, useSettingsSearchTarget } from "./settingsLayout";
 
 export function FoldedSettingsSection({
   id,
@@ -23,15 +23,8 @@ export function FoldedSettingsSection({
   readonly headerPlacement?: "inside" | "outside";
   readonly children: ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
-  const searchTargetId = useSettingsSearchTargetId();
+  const [open, setOpen] = useOpenOnSearchTarget(id);
   const targetRef = useSettingsSearchTarget<HTMLElement>(id);
-  // A search jump lands inside the fold, so open it before the scroll runs.
-  const [seenSearchTargetId, setSeenSearchTargetId] = useState<string | null>(null);
-  if (seenSearchTargetId !== searchTargetId) {
-    setSeenSearchTargetId(searchTargetId);
-    if (searchTargetId === id && !open) setOpen(true);
-  }
 
   if (headerPlacement === "outside") {
     return (

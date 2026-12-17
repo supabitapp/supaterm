@@ -13,6 +13,7 @@ import { BUILT_IN_THEMES } from "@supaterm/shared/themePalettes";
 import { useEnvironmentThemeDefinitions } from "../../hooks/useEnvironmentTheme";
 import { readThemeHalvesRaw } from "../../hooks/useTheme";
 import { cn } from "../../lib/utils";
+import { SETTINGS_HEADING_CLASS } from "./settingsLayout";
 import { textDirection } from "../../textDirection";
 import {
   getThemeDefinition,
@@ -458,16 +459,14 @@ export function ThemeLibrary({
   return (
     <div className="space-y-6">
       <div className="space-y-2">
-        <h3 className="flex min-h-7 items-center text-sm font-medium text-muted-foreground">
+        <h3 className={cn("flex min-h-7 items-center", SETTINGS_HEADING_CLASS)}>
           {searchableSetting("color-scheme").title}
         </h3>
         {renderModeTiles()}
       </div>
       <div className="space-y-2">
         <div className="flex min-h-7 flex-wrap items-center justify-between gap-3">
-          <h3 className="text-sm font-medium text-muted-foreground">
-            {searchableSetting("theme").title}
-          </h3>
+          <h3 className={SETTINGS_HEADING_CLASS}>{searchableSetting("theme").title}</h3>
           <div className="flex flex-wrap items-center justify-end gap-2">
             <Button
               size="xs"

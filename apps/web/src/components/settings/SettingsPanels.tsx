@@ -724,7 +724,7 @@ export function GeneralSettingsPanel() {
     : SYSTEM_LANGUAGE;
 
   return (
-    <SettingsPageContainer compact>
+    <SettingsPageContainer width="narrow">
       <SettingsSection id="display" title={gt`Language & time`}>
         <SettingsRow
           {...searchableSetting("language")}

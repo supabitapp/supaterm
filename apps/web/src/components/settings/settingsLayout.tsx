@@ -13,6 +13,7 @@ import {
   type ReactNode,
   useContext,
   useId,
+  useState,
 } from "react";
 
 import {
@@ -28,7 +29,6 @@ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { SettingsSwitch } from "./SettingsSwitch";
 import { ScopedSwitch } from "./ScopedSwitch";
 import { useOptionalSettingsScope } from "./SettingsScopeContext";
-import { retainAccessEnvironment } from "./settingsScopeNavigation";
 import { SettingsScopeSentence } from "./SettingsScopeSentence";
 import {
   isProjectScopedSettingKey,
@@ -56,43 +56,33 @@ import { useGT, useMessages } from "gt-react";
 const EMPTY_SETTING_KEYS: readonly (keyof ServerSettings)[] = [];
 const EMPTY_MANAGED_PATHS: readonly string[] = [];
 
-declare module "@tanstack/react-router" {
-  interface HistoryState {
-    settingsTargetHighlight?: boolean;
-  }
-}
-
 interface SettingsSearchTargetContextValue {
   readonly targetId: string | null;
-  readonly highlightTarget: boolean;
   readonly onTargetHandled: () => void;
 }
 
 const noop = () => undefined;
 const SettingsSearchTargetContext = createContext<SettingsSearchTargetContextValue>({
   targetId: null,
-  highlightTarget: true,
   onTargetHandled: noop,
 });
 
 function SettingsSearchTargetProvider({
   targetId,
-  highlightTarget = true,
   onTargetHandled = noop,
   children,
 }: {
   targetId: string | null;
-  highlightTarget?: boolean;
   onTargetHandled?: () => void;
   children: ReactNode;
 }) {
-  const value = { targetId, highlightTarget, onTargetHandled };
+  const value = { targetId, onTargetHandled };
   return <SettingsSearchTargetContext value={value}>{children}</SettingsSearchTargetContext>;
 }
 
 let pendingTargetScroll: AbortController | undefined;
 
-function scrollAndFocusSettingsTarget(target: HTMLElement, highlight = true): void {
+function scrollAndFocusSettingsTarget(target: HTMLElement): void {
   pendingTargetScroll?.abort();
   const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const markedScrollTarget =
@@ -161,7 +151,7 @@ function scrollAndFocusSettingsTarget(target: HTMLElement, highlight = true): vo
   }
   target.focus({ preventScroll: true });
   target.classList.remove("settings-search-target-pulse");
-  if (!highlight || prefersReducedMotion) return;
+  if (prefersReducedMotion) return;
   void target.offsetWidth;
   target.classList.add("settings-search-target-pulse");
   target.addEventListener("blur", () => target.classList.remove("settings-search-target-pulse"), {
@@ -173,12 +163,23 @@ export function useSettingsSearchTargetId(): string | null {
   return useContext(SettingsSearchTargetContext).targetId;
 }
 
+export function useOpenOnSearchTarget(id: string, targetIds?: readonly string[]) {
+  const target = useSettingsSearchTargetId();
+  const [seenTarget, setSeenTarget] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
+  if (seenTarget !== target) {
+    setSeenTarget(target);
+    if (target !== null && (target === id || targetIds?.includes(target))) setOpen(true);
+  }
+  return [open, setOpen] as const;
+}
+
 export function useSettingsSearchTarget<T extends HTMLElement>(id: string | undefined) {
-  const { targetId, highlightTarget, onTargetHandled } = useContext(SettingsSearchTargetContext);
+  const { targetId, onTargetHandled } = useContext(SettingsSearchTargetContext);
   const isSearchTarget = id !== undefined && id === targetId;
   const targetRef = (target: T | null) => {
     if (target && isSearchTarget) {
-      scrollAndFocusSettingsTarget(target, highlightTarget);
+      scrollAndFocusSettingsTarget(target);
       onTargetHandled();
     }
   };
@@ -221,6 +222,9 @@ export function PolicyTooltip({ children }: { readonly children: string }) {
   );
 }
 
+export const SETTINGS_HEADING_CLASS =
+  "text-base font-semibold text-foreground in-data-settings-compact:text-sm in-data-settings-compact:font-medium in-data-settings-compact:text-muted-foreground";
+
 export function SettingsSection({
   title,
   hideTitle = false,
@@ -261,7 +265,12 @@ export function SettingsSection({
           className="flex min-h-7 flex-wrap items-center justify-between gap-x-4 gap-y-1"
         >
           <div className="flex min-w-0 items-center gap-1">
-            <h2 className="flex min-h-7 items-center gap-2 text-base font-semibold text-foreground wrap-anywhere in-data-settings-compact:text-sm in-data-settings-compact:font-medium in-data-settings-compact:text-muted-foreground">
+            <h2
+              className={cn(
+                "flex min-h-7 items-center gap-2 wrap-anywhere",
+                SETTINGS_HEADING_CLASS,
+              )}
+            >
               {icon}
               <span dir={typeof title === "string" ? textDirection(title) : undefined}>
                 {title}
@@ -748,20 +757,15 @@ export function SettingsPageContainer({
   children,
   className,
   width = "readable",
-  compact = false,
   searchTargetFallbacks,
 }: {
   children: ReactNode;
   className?: string;
   width?: WorkspacePageWidth;
-  compact?: boolean;
   searchTargetFallbacks?: Readonly<Record<string, string | undefined>>;
 }) {
   const navigate = useNavigate();
   const hash = useLocation({ select: (location) => location.hash });
-  const highlightTarget = useLocation({
-    select: (location) => location.state.settingsTargetHighlight !== false,
-  });
   const targetId = hash.replace(/^#/, "") || null;
   const clearTargetHash = () => {
     void navigate({
@@ -769,14 +773,13 @@ export function SettingsPageContainer({
       replace: true,
       resetScroll: false,
       hashScrollIntoView: false,
-      state: retainAccessEnvironment,
+      state: true,
     });
   };
 
   return (
     <SettingsSearchTargetProvider
       targetId={targetId === null ? null : (searchTargetFallbacks?.[targetId] ?? targetId)}
-      highlightTarget={highlightTarget}
       onTargetHandled={clearTargetHash}
     >
       <div
@@ -785,8 +788,8 @@ export function SettingsPageContainer({
       >
         <WorkspacePageContainer
           width={width}
-          data-settings-compact={compact || undefined}
-          className={cn(compact && "max-w-3xl gap-7", className)}
+          data-settings-compact={width === "narrow" || undefined}
+          className={cn(width === "narrow" && "gap-7", className)}
         >
           <SettingsScopeSentence />
           {children}
@@ -796,12 +799,9 @@ export function SettingsPageContainer({
   );
 }
 
-export function scrollToSettingsTarget(
-  targetId: string,
-  { highlight = true }: { readonly highlight?: boolean } = {},
-): boolean {
+export function scrollToSettingsTarget(targetId: string): boolean {
   const target = document.getElementById(targetId);
   if (!target) return false;
-  scrollAndFocusSettingsTarget(target, highlight);
+  scrollAndFocusSettingsTarget(target);
   return true;
 }

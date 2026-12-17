@@ -1,8 +1,8 @@
 import { ChevronRightIcon } from "@supaterm/icons";
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
 import { cn } from "../../lib/utils";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
-import { useSettingsSearchTarget, useSettingsSearchTargetId } from "./settingsLayout";
+import { useOpenOnSearchTarget, useSettingsSearchTarget } from "./settingsLayout";
 
 export function SettingsDisclosure({
   id,
@@ -18,13 +18,7 @@ export function SettingsDisclosure({
   readonly children: ReactNode;
 }) {
   const targetRef = useSettingsSearchTarget<HTMLDivElement>(id);
-  const target = useSettingsSearchTargetId();
-  const [seenTarget, setSeenTarget] = useState<string | null>(null);
-  const [open, setOpen] = useState(false);
-  if (seenTarget !== target) {
-    setSeenTarget(target);
-    if (target !== null && (target === id || targetIds?.includes(target))) setOpen(true);
-  }
+  const [open, setOpen] = useOpenOnSearchTarget(id, targetIds);
   return (
     <Collapsible id={id} ref={targetRef} tabIndex={-1} open={open} onOpenChange={setOpen}>
       <div data-settings-scroll-target className="px-1 sm:px-2">

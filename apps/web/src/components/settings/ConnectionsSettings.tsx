@@ -1,14 +1,11 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useAccessEnvironment } from "./useAccessEnvironment";
-import { connectionStatusTitle, distinctRelayLabels } from "@supaterm/client-runtime/connection";
+import { connectionStatusTitle } from "@supaterm/client-runtime/connection";
 import { thrownErrorMessage } from "@supaterm/client-runtime/errors";
-import { EnvironmentsMap } from "./EnvironmentsMap";
-import { Toggle, ToggleGroup } from "../ui/toggle-group";
-import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { SessionPermissions } from "./SessionPermissions";
 import { CircleAlertIcon, EllipsisIcon, PencilIcon, PinIcon, PinOffIcon } from "@supaterm/icons";
-import { useAtom, useAtomValue } from "@effect/atom-react";
-import { Fragment, type ReactNode, useRef, useState } from "react";
+import { useAtomValue } from "@effect/atom-react";
+import { type ReactNode, useRef, useState } from "react";
 import {
   AuthSettingsWriteScope,
   AuthAccessWriteScope,
@@ -23,7 +20,6 @@ import {
   resolveEnvironmentMachineKind,
 } from "@supaterm/contracts";
 import { managedCapabilityDenial } from "@supaterm/client-runtime/contract-labels";
-import { orderPinnedEnvironmentsFirst } from "@supaterm/client-runtime/state/presentation";
 import {
   isAtomCommandInterrupted,
   settlePromise,
@@ -37,7 +33,7 @@ import {
   usePublicRelayStatus,
 } from "./PublicRelaySettings";
 import { SettingsDisclosure } from "./SettingsDisclosure";
-import { isPinnedSectionBoundary, useSetEnvironmentPinned } from "../../hooks/useEnvironmentPin";
+import { useSetEnvironmentPinned } from "../../hooks/useEnvironmentPin";
 import { isLocalEnvironmentDisabled } from "../../localEnvironment";
 import {
   invitationDetails,
@@ -73,15 +69,11 @@ import {
 } from "./settingsLayout";
 import { ManagedByOrganization } from "../ManagedPolicy";
 import { managedSettingDenial } from "@supaterm/client-runtime/managed-policy";
-import { LocalEnvironmentSetting } from "./LocalEnvironmentSetting";
 import { useSearchableSetting } from "./settingsSearch";
 import { EnvironmentIconMenu } from "./EnvironmentIconPicker";
 import { RenameEnvironmentDialog } from "./RenameEnvironmentDialog";
 import { UseInAnotherAppDialog } from "../mcp/UseInAnotherAppDialog";
-import { LinkedEnvironmentsSections } from "./LinkedEnvironmentsSettings";
 import { textDirection } from "~/textDirection";
-import { LoadBalancingSettings } from "./LoadBalancingSettings";
-import { PullRequestRoutingSettings } from "./PullRequestRoutingSettings";
 import { cn } from "../../lib/utils";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
@@ -123,14 +115,12 @@ import {
   supportsDesktopAppUpdate,
 } from "~/versionSkew";
 import { authEnvironment } from "~/state/auth";
-import { environmentCatalog } from "~/connection/catalog";
 import {
   readEnvironmentScope,
   useEnvironmentScope,
   useEnvironmentSessionState,
 } from "~/state/session";
 import { useEnvironmentQuery } from "~/state/query";
-import { type AddEnvironmentPrefill, addEnvironmentPrefillAtom } from "~/state/linkedThreadView";
 import {
   desktopNetworkAccessStateAtom,
   refreshDesktopNetworkAccessState,
@@ -144,16 +134,9 @@ import {
   usePrimaryEnvironment,
   usePrimaryEnvironmentId,
 } from "~/state/environments";
-import { requestConfirmDialog } from "~/confirmDialog";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { environmentIdsKey } from "~/state/environmentAtomList";
-import { environmentUpdateStatesAtom, serverEnvironment } from "~/state/server";
-import {
-  ServerUpdateAction,
-  ServerUpdateProgress,
-  ServerUpdatesAction,
-  type ServerUpdateTarget,
-} from "../ServerUpdateAction";
+import { serverEnvironment } from "~/state/server";
+import { ServerUpdateAction, ServerUpdateProgress } from "../ServerUpdateAction";
 import {
   AdvertisedEndpointListRow,
   AddDeviceButton,
@@ -162,9 +145,9 @@ import {
   PairingClientsList,
 } from "./AuthorizedClientsSettings";
 import { ITEM_ROW_CLASSNAME } from "./itemRows";
-import { LocalEnvironmentMcpUrlRow, SavedBackendListRow } from "./SavedEnvironmentRows";
-import { AddEnvironmentDialog } from "./AddEnvironmentDialog";
+import { LocalEnvironmentMcpUrlRow } from "./SavedEnvironmentRows";
 import { T, useGT, useMessages, Var, plural, part } from "gt-react";
+import { EnvironmentsSettings } from "./EnvironmentsSettings";
 
 const DEFAULT_TAILSCALE_SERVE_PORT = 443;
 const EMPTY_ADVERTISED_ENDPOINTS: ReadonlyArray<AdvertisedEndpoint> = [];
@@ -257,7 +240,7 @@ export function ConnectionsSettings() {
   // Keyed so pairing credentials and pending work never carry over to another environment.
   return (
     <SettingsPageContainer
-      compact
+      width="narrow"
       searchTargetFallbacks={{
         "authorized-clients": clientsUnavailable ? "add-device" : undefined,
       }}
@@ -277,11 +260,13 @@ function AccessMachineHeader({
   environment,
   picker,
   accessPending,
+  canWriteAccess,
   children,
 }: {
   readonly environment: EnvironmentPresentation;
   readonly picker: ReactNode;
   readonly accessPending: boolean;
+  readonly canWriteAccess: boolean;
   readonly children: ReactNode;
 }) {
   const gt = useGT();
@@ -349,7 +334,7 @@ function AccessMachineHeader({
           <div className="col-span-full flex @max-[26rem]/machine:*:flex-1">{children}</div>
         ) : null}
       </div>
-      {connected && !children ? (
+      {connected && !canWriteAccess ? (
         <p className="mt-2 text-xs text-muted-foreground">
           {accessPending ? gt`Loading…` : gt`This connection cannot grant access to other devices.`}
         </p>
@@ -1245,6 +1230,7 @@ function AccessSettingsContent({
               environment={accessEnvironment}
               picker={accessEnvironmentPicker}
               accessPending={accessSessionState.isPending}
+              canWriteAccess={canWriteAccess}
             >
               {canWriteAccess && accessEnvironment.connection.phase === "connected" ? (
                 <AddDeviceButton
@@ -1761,263 +1747,6 @@ function AccessSettingsContent({
           />
         </SettingsSection>
       )}
-    </>
-  );
-}
-
-function EnvironmentsSettings() {
-  const gt = useGT();
-  const m = useMessages();
-  const searchableSetting = useSearchableSetting();
-  const { environments } = useEnvironments();
-  const primaryEnvironment = usePrimaryEnvironment();
-  const handleSetEnvironmentPinned = useSetEnvironmentPinned();
-  const removeEnvironment = useAtomCommand(environmentCatalog.remove, { reportFailure: false });
-  const setEnvironmentEnabled = useAtomCommand(environmentCatalog.setEnabled, {
-    reportFailure: false,
-  });
-  const savedEnvironments = environments.filter(
-    (environment) => environment.entry.target._tag !== "PrimaryConnectionTarget",
-  );
-  const relayLabels = distinctRelayLabels(savedEnvironments.map((item) => item.entry));
-  const listedEnvironments = savedEnvironments.filter(
-    (environment) => !isDesktopLocalConnectionTarget(environment.entry.target),
-  );
-  const hasPinnedListedEnvironments = listedEnvironments.some((environment) => environment.pinned);
-  const savedUpdateStates = useAtomValue(
-    environmentUpdateStatesAtom(
-      environmentIdsKey(savedEnvironments.map(({ environmentId }) => environmentId)),
-    ),
-  );
-  const savedServerUpdateStates = savedEnvironments.map((environment, index) => ({
-    environment,
-    updateStatus: savedUpdateStates[index]!.status,
-  }));
-  const savedServerUpdateTargets = savedServerUpdateStates.flatMap(
-    ({ environment, updateStatus }): ServerUpdateTarget[] => {
-      const mismatch = resolveServerConfigVersionMismatch(environment.serverConfig);
-      const selfUpdate = resolveServerSelfUpdateCapability(environment.serverConfig);
-      const desktopAppUpdate = supportsDesktopAppUpdate(environment.serverConfig);
-      if (
-        !mismatch ||
-        updateStatus === "running" ||
-        !environment.entry.enabled ||
-        environment.connection.phase !== "connected" ||
-        isDesktopLocalConnectionTarget(environment.entry.target) ||
-        selfUpdate === null ||
-        (selfUpdate === "desktop-managed" && !desktopAppUpdate)
-      ) {
-        return [];
-      }
-      return [
-        {
-          environmentId: environment.environmentId,
-          serverLabel: environment.label,
-          selfUpdate,
-          installation: environment.serverConfig?.environment.capabilities.serverInstallation,
-          desktopAppUpdate,
-          targetVersion: mismatch.clientVersion,
-        },
-      ];
-    },
-  );
-  const loadBalancingEnvironments = orderPinnedEnvironmentsFirst(
-    [
-      ...(primaryEnvironment ? [primaryEnvironment] : []),
-      ...savedEnvironments.filter((environment) => environment.entry.enabled),
-    ].filter((environment) => environment.connection.phase !== "unsupported"),
-    (environment) => environment.pinned,
-  );
-  const [addBackendDialogOpen, setAddBackendDialogOpen] = useState(false);
-  const [routeTarget, setRouteTarget] = useState<EnvironmentPresentation | null>(null);
-  const [savedBackendError, setSavedBackendError] = useState<string | null>(null);
-  // Set by a read-only linked thread whose machine this client is about to pair with.
-  const [addPrefill, setAddPrefill] = useAtom(addEnvironmentPrefillAtom);
-  const handleAddBackendDialogOpenChange = (open: boolean) => {
-    setAddBackendDialogOpen(open);
-    if (!open) {
-      setSavedBackendError(null);
-      setRouteTarget(null);
-      setAddPrefill(null);
-    }
-  };
-  const roomForMap = useMediaQuery("md");
-  const [pickedEnvironmentsView, setPickedEnvironmentsView] = useState<"map" | "list">("list");
-  const environmentsView = roomForMap ? pickedEnvironmentsView : "list";
-  // A machine the map knows only through a link is paired as that machine, at its address.
-  const openAddEnvironment = (target: AddEnvironmentPrefill) => {
-    setRouteTarget(null);
-    setSavedBackendError(null);
-    setAddPrefill(target);
-  };
-  const [removingSavedEnvironmentId, setRemovingSavedEnvironmentId] =
-    useState<EnvironmentId | null>(null);
-  const handleSetSavedBackendEnabled = async (environmentId: EnvironmentId, enabled: boolean) => {
-    setSavedBackendError(null);
-    const result = await setEnvironmentEnabled({ environmentId, enabled });
-    if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
-      const error = squashAtomCommandFailure(result);
-      const message =
-        error instanceof Error
-          ? (thrownErrorMessage(error, m) ?? error.message)
-          : enabled
-            ? gt`Failed to switch the backend on.`
-            : gt`Failed to switch the backend off.`;
-      setSavedBackendError(message);
-      toastManager.add(
-        stackedThreadToast({
-          type: "error",
-          title: enabled ? gt`Could not switch backend on` : gt`Could not switch backend off`,
-          description: message,
-        }),
-      );
-    }
-  };
-
-  const removeSavedBackend = async (environment: EnvironmentPresentation) => {
-    const environmentId = environment.environmentId;
-    setRemovingSavedEnvironmentId(environmentId);
-    setSavedBackendError(null);
-    const result = await removeEnvironment(environmentId);
-    setRemovingSavedEnvironmentId(null);
-    if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
-      const error = squashAtomCommandFailure(result);
-      const message =
-        error instanceof Error
-          ? (thrownErrorMessage(error, m) ?? error.message)
-          : gt`Failed to remove backend.`;
-      setSavedBackendError(message);
-      toastManager.add(
-        stackedThreadToast({
-          type: "error",
-          title: gt`Could not remove backend`,
-          description: message,
-        }),
-      );
-    }
-  };
-
-  const handleRemoveSavedBackend = async (environment: EnvironmentPresentation) => {
-    const confirmed = await requestConfirmDialog(
-      gt`Remove ${{ environment: relayLabels.get(environment.environmentId) ?? environment.label }} from this device?
-This forgets its pairing, credentials, and cached threads here. Switch it off instead to keep it saved.`,
-      { variant: "destructive" },
-    );
-    if (confirmed === true) await removeSavedBackend(environment);
-  };
-
-  const renderSavedEnvironment = (environment: EnvironmentPresentation) => (
-    <SavedBackendListRow
-      key={environment.environmentId}
-      environment={environment}
-      displayLabel={relayLabels.get(environment.environmentId) ?? environment.label}
-      removingEnvironmentId={removingSavedEnvironmentId}
-      onSetEnabled={handleSetSavedBackendEnabled}
-      onSetPinned={handleSetEnvironmentPinned}
-      onRemove={handleRemoveSavedBackend}
-      onAddRoute={(target) => {
-        setRouteTarget(target);
-        setSavedBackendError(null);
-        setAddBackendDialogOpen(true);
-      }}
-    />
-  );
-  return (
-    <>
-      <SettingsSection
-        {...searchableSetting("remote-environments")}
-        title={gt`Environments`}
-        titleAction={
-          roomForMap ? (
-            <ToggleGroup
-              aria-label={gt`Show environments as`}
-              value={[environmentsView]}
-              onValueChange={(next) => {
-                const value = next[0];
-                if (value === "map" || value === "list") setPickedEnvironmentsView(value);
-              }}
-            >
-              <Toggle value="list">
-                {gt({ context: "view switch: show items as a list" })`List`}
-              </Toggle>
-              <Toggle value="map">
-                {gt({ context: "view switch: show machines as a diagram" })`Map`}
-              </Toggle>
-            </ToggleGroup>
-          ) : null
-        }
-        headerAction={
-          savedServerUpdateTargets.length > 0 ? (
-            <ServerUpdatesAction targets={savedServerUpdateTargets} variant="ghost-muted" />
-          ) : null
-        }
-      >
-        <SettingsRow
-          title={gt`Connect to another environment`}
-          description={
-            window.desktopBridge
-              ? gt`Use an invitation, a server address, or SSH.`
-              : gt`Use an invitation or a server address and pairing code.`
-          }
-          control={
-            <AddEnvironmentDialog
-              key={addPrefill?.environmentId ?? routeTarget?.environmentId ?? "any"}
-              open={addBackendDialogOpen || addPrefill !== null}
-              prefill={addPrefill}
-              routeTarget={routeTarget}
-              error={savedBackendError}
-              savedEnvironments={savedEnvironments}
-              onOpenChange={handleAddBackendDialogOpenChange}
-              onErrorChange={setSavedBackendError}
-            />
-          }
-        />
-        {environmentsView === "map" ? (
-          <EnvironmentsMap
-            footerId={searchableSetting("linked-environments").id}
-            onAddEnvironment={openAddEnvironment}
-            renderSavedEnvironment={(environment) =>
-              listedEnvironments.some(
-                (listed) => listed.environmentId === environment.environmentId,
-              )
-                ? renderSavedEnvironment(environment)
-                : null
-            }
-          />
-        ) : (
-          <>
-            {listedEnvironments.map((environment, index) => {
-              const showPinnedHeading = hasPinnedListedEnvironments && index === 0;
-              const showOtherHeading =
-                hasPinnedListedEnvironments &&
-                isPinnedSectionBoundary(listedEnvironments, index, (candidate) => candidate.pinned);
-              return (
-                <Fragment key={environment.environmentId}>
-                  {showPinnedHeading ? (
-                    <div className="bg-muted/20 px-3 py-1.5 text-xs font-medium text-muted-foreground sm:px-4">
-                      <T context="section heading for pinned environments">Pinned</T>
-                    </div>
-                  ) : null}
-                  {showOtherHeading ? (
-                    <div className="bg-muted/20 px-3 py-1.5 text-xs font-medium text-muted-foreground sm:px-4">
-                      <T context="section heading for unpinned environments">Other environments</T>
-                    </div>
-                  ) : null}
-                  {renderSavedEnvironment(environment)}
-                </Fragment>
-              );
-            })}
-          </>
-        )}
-      </SettingsSection>
-      {environmentsView === "list" ? <LinkedEnvironmentsSections /> : null}
-      <LoadBalancingSettings environments={loadBalancingEnvironments} />
-      <PullRequestRoutingSettings environments={loadBalancingEnvironments} />
-      {window.desktopBridge ? (
-        <SettingsSection id="this-app" title={gt`This app`}>
-          <LocalEnvironmentSetting />
-        </SettingsSection>
-      ) : null}
     </>
   );
 }

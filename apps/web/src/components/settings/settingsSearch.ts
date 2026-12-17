@@ -122,7 +122,7 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
 
 export const SETTINGS_NAV_GROUPS: ReadonlyArray<{
   readonly heading: string;
-  readonly defaultExpanded?: boolean;
+  readonly fold?: "open" | "closed";
   readonly paths: ReadonlyArray<SettingsPath>;
 }> = [
   {
@@ -137,7 +137,7 @@ export const SETTINGS_NAV_GROUPS: ReadonlyArray<{
   },
   {
     heading: msg("Agents"),
-    defaultExpanded: true,
+    fold: "open",
     paths: [
       "/settings/providers",
       "/settings/threads",
@@ -149,7 +149,7 @@ export const SETTINGS_NAV_GROUPS: ReadonlyArray<{
   },
   {
     heading: msg("Projects & code"),
-    defaultExpanded: false,
+    fold: "closed",
     paths: [
       "/settings/projects",
       "/settings/source-control",
@@ -160,7 +160,7 @@ export const SETTINGS_NAV_GROUPS: ReadonlyArray<{
   },
   {
     heading: msg("App & updates"),
-    defaultExpanded: false,
+    fold: "closed",
     paths: [
       "/settings/codex-micro",
       "/settings/sidepulse",
