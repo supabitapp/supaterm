@@ -17,6 +17,7 @@ import {
   distinctRelayLabels,
   environmentConnectionDetails,
   environmentMcpUrl,
+  environmentSignInMcpUrls,
   presentConnectionState,
 } from "./presentation.ts";
 
@@ -244,6 +245,38 @@ describe("connection presentation", () => {
     );
 
     expect(environmentMcpUrl({ entry })).toBe("http://192.168.4.53:3773/mcp");
+  });
+
+  it("offers only MCP addresses an agent can sign in at, including the server's Tailscale HTTPS", () => {
+    const at = (httpBaseUrl: string): ConnectionCatalogEntry => ({
+      ...ENTRY,
+      profile: Option.some(
+        new BearerConnectionProfile({
+          connectionId: TARGET.connectionId,
+          environmentId: TARGET.environmentId,
+          label: TARGET.label,
+          httpBaseUrl,
+          wsBaseUrl: httpBaseUrl.replace(/^http/, "ws"),
+        }),
+      ),
+    });
+    const local = at("http://127.0.0.1:7007/");
+    const directEndpoints = [
+      { kind: "lan" as const, httpBaseUrl: "http://192.168.4.53:7007/" },
+      { kind: "tailnet" as const, httpBaseUrl: "https://machine.tailnet.ts.net/" },
+    ];
+
+    expect(environmentSignInMcpUrls({ entry: local, directEndpoints })).toEqual([
+      "http://127.0.0.1:7007/mcp",
+      "https://machine.tailnet.ts.net/mcp",
+    ]);
+    expect(environmentSignInMcpUrls({ entry: local })).toEqual(["http://127.0.0.1:7007/mcp"]);
+    expect(
+      environmentSignInMcpUrls({
+        entry: at("http://100.115.1.44:7007/"),
+        directEndpoints: directEndpoints.slice(0, 1),
+      }),
+    ).toEqual([]);
   });
 
   it("distinguishes initial connection, reconnect, and retry errors", () => {

@@ -12444,6 +12444,8 @@
     ". Tente novamente."
   ],
   "75a10ea9750b850c": "Usar o Supaterm em outro app (MCP)",
+  "b33170f529f000d0": "Este computador",
+  "cc457355cf6b28e8": "Outros dispositivos",
   "3086b6040d9dca6a": "O que o app pode fazer?",
   "f4cc620c74b7b47e": "Obtendo o código…",
   "376ea36e2bc8b32e": "Novo código",
@@ -12461,6 +12463,7 @@
   "a25aa3b0fd78e5ae": ["Copiar ", ["label"]],
   "ee9249732796c1e0": "Usar em outro app (MCP)",
   "79f852299a146c40": "Adicione a URL ao app e digite o código na página de login que ele abrir. O código aprova um login no nível que você escolher.",
+  "7f74ea016f154140": "Os apps só conseguem entrar por HTTPS ou no computador que executa o Supaterm. Ative o Tailscale HTTPS para entrar de outro dispositivo.",
   "fb4516dffeebe159": "Concluído",
   "bf753d700be48474": "O código expirou.",
   "8d312dd412580772": "Reconecte-se a este ambiente e tente novamente.",

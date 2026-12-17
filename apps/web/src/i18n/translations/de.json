@@ -12505,6 +12505,8 @@
     " konnte kein Code abgerufen werden. Versuche es erneut."
   ],
   "75a10ea9750b850c": "Supaterm in einer anderen App verwenden (MCP)",
+  "b33170f529f000d0": "Dieser Computer",
+  "cc457355cf6b28e8": "Andere Geräte",
   "3086b6040d9dca6a": "Was kann die App?",
   "f4cc620c74b7b47e": "Code wird abgerufen…",
   "376ea36e2bc8b32e": "Neuer Code",
@@ -12522,6 +12524,7 @@
   "a25aa3b0fd78e5ae": [["label"], " kopieren"],
   "ee9249732796c1e0": "In einer anderen App verwenden (MCP)",
   "79f852299a146c40": "Füge die URL der App hinzu und gib dann den Code auf der Anmeldeseite ein, die sich öffnet. Der Code genehmigt eine Anmeldung mit der gewählten Stufe.",
+  "7f74ea016f154140": "Apps können sich nur über HTTPS oder auf dem Computer anmelden, auf dem Supaterm läuft. Schalte Tailscale HTTPS ein, um dich von einem anderen Gerät aus anzumelden.",
   "fb4516dffeebe159": "Fertig",
   "bf753d700be48474": "Der Code ist abgelaufen.",
   "8d312dd412580772": "Verbinde dich erneut mit dieser Umgebung und versuche es noch einmal.",

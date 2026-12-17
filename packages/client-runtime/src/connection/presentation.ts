@@ -1,4 +1,4 @@
-import type { EnvironmentId, ServerConfig } from "@supaterm/contracts";
+import type { EnvironmentId, ServerConfig, ServerDirectEndpoint } from "@supaterm/contracts";
 import type { RelayPath } from "@supaterm/shared/relay/loopbackPool";
 import { relayName } from "@supaterm/shared/relay/name";
 import { isLocalLoopbackHost } from "@supaterm/shared/hostClassification";
@@ -146,18 +146,43 @@ export function connectionStatusTitle(
   return connectionStatusText({ ...connection, error: null }, resolve);
 }
 
+function routeMcpUrls(input: {
+  readonly entry: ConnectionCatalogEntry;
+  readonly connectedTarget?: ConnectionTarget | null | undefined;
+}): ReadonlyArray<string> {
+  const routes = connectionRoutes(input.entry);
+  const connectedRoute = routeForTarget(routes, input.connectedTarget);
+  return (connectedRoute ? [connectedRoute, ...routes] : routes).flatMap((route) => {
+    const httpBaseUrl = routeHttpBaseUrl(route);
+    const mcpUrl = httpBaseUrl === null ? null : mcpUrlFromBase(httpBaseUrl);
+    return mcpUrl === null ? [] : [mcpUrl];
+  });
+}
+
 export function environmentMcpUrl(input: {
   readonly entry: ConnectionCatalogEntry;
   readonly connectedTarget?: ConnectionTarget | null | undefined;
 }): string | null {
-  const routes = connectionRoutes(input.entry);
-  const connectedRoute = routeForTarget(routes, input.connectedTarget);
-  for (const route of connectedRoute ? [connectedRoute, ...routes] : routes) {
-    const httpBaseUrl = routeHttpBaseUrl(route);
-    const mcpUrl = httpBaseUrl === null ? null : mcpUrlFromBase(httpBaseUrl);
-    if (mcpUrl !== null) return mcpUrl;
-  }
-  return null;
+  return routeMcpUrls(input)[0] ?? null;
+}
+
+/**
+ * Every MCP address an agent can finish signing in at, the connected route first. The server's
+ * own direct endpoints add names such as Tailscale HTTPS that this device does not dial.
+ */
+export function environmentSignInMcpUrls(input: {
+  readonly entry: ConnectionCatalogEntry;
+  readonly connectedTarget?: ConnectionTarget | null | undefined;
+  readonly directEndpoints?: ReadonlyArray<ServerDirectEndpoint> | undefined;
+}): ReadonlyArray<string> {
+  const urls = [
+    ...routeMcpUrls(input),
+    ...(input.directEndpoints ?? []).flatMap((endpoint) => {
+      const mcpUrl = mcpUrlFromBase(endpoint.httpBaseUrl);
+      return mcpUrl === null ? [] : [mcpUrl];
+    }),
+  ];
+  return [...new Set(urls.filter(isAgentSignInMcpUrl))];
 }
 
 /**

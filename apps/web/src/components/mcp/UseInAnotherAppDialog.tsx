@@ -1,4 +1,4 @@
-import { environmentMcpUrl } from "@supaterm/client-runtime/connection";
+import { environmentMcpUrl, environmentSignInMcpUrls } from "@supaterm/client-runtime/connection";
 import { supportsPeerLinks } from "@supaterm/client-runtime/link-request";
 import {
   isAtomCommandInterrupted,
@@ -9,6 +9,7 @@ import {
   managedCapabilityDenial,
   managedRuntimeModeDenial,
 } from "@supaterm/client-runtime/contract-labels";
+import { isLocalLoopbackHost } from "@supaterm/shared/hostClassification";
 import { CheckIcon, CopyIcon, PlugIcon } from "@supaterm/icons";
 import { useState } from "react";
 
@@ -54,10 +55,16 @@ export function UseInAnotherAppDialog({
     reportFailure: false,
   });
   const prepared = usePreparedConnection(environmentId);
-  const mcpUrl = environmentMcpUrl({
+  const connectedTarget = prepared._tag === "Some" ? prepared.value.target : null;
+  const signInUrls = environmentSignInMcpUrls({
     entry: environment.entry,
-    connectedTarget: prepared._tag === "Some" ? prepared.value.target : null,
+    connectedTarget,
+    directEndpoints: environment.serverConfig?.directEndpoints,
   });
+  const unsignableUrl =
+    signInUrls.length === 0
+      ? environmentMcpUrl({ entry: environment.entry, connectedTarget })
+      : null;
   const [open, setOpen] = useState(false);
   const [access, setAccess] = useState<AuthMcpClientAccess>("read-only");
   const [code, setCode] = useState<MintedCode | null>(null);
@@ -125,7 +132,30 @@ export function UseInAnotherAppDialog({
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>
-          {mcpUrl ? <CopyRow label="URL" value={mcpUrl} /> : null}
+          {signInUrls.map((url) => (
+            <CopyRow
+              key={url}
+              label={
+                signInUrls.length === 1
+                  ? "URL"
+                  : isLocalLoopbackHost(new URL(url).hostname)
+                    ? gt`This computer`
+                    : gt`Other devices`
+              }
+              value={url}
+            />
+          ))}
+          {unsignableUrl ? (
+            <div className="space-y-1.5">
+              <CopyRow label="URL" value={unsignableUrl} />
+              <p className="text-xs text-muted-foreground">
+                <T>
+                  Apps can sign in only over HTTPS or on the computer running Supaterm. Turn on
+                  Tailscale HTTPS to sign in from another device.
+                </T>
+              </p>
+            </div>
+          ) : null}
           <div className="space-y-2">
             <span id="mcp-approval-access-label" className="block text-sm font-medium">
               {gt`What can the app do?`}

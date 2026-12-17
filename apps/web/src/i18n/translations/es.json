@@ -12405,6 +12405,8 @@
     ". Vuelve a intentarlo."
   ],
   "75a10ea9750b850c": "Usar Supaterm en otra app (MCP)",
+  "b33170f529f000d0": "Este equipo",
+  "cc457355cf6b28e8": "Otros dispositivos",
   "3086b6040d9dca6a": "¿Qué puede hacer la app?",
   "f4cc620c74b7b47e": "Obteniendo el código…",
   "376ea36e2bc8b32e": "Código nuevo",
@@ -12422,6 +12424,7 @@
   "a25aa3b0fd78e5ae": ["Copiar ", ["label"]],
   "ee9249732796c1e0": "Usar en otra app (MCP)",
   "79f852299a146c40": "Añade la URL a la app y luego introduce el código en la página de inicio de sesión que abre. El código aprueba un inicio de sesión con el nivel que elijas.",
+  "7f74ea016f154140": "Las apps solo pueden iniciar sesión por HTTPS o en el equipo donde se ejecuta Supaterm. Activa Tailscale HTTPS para iniciar sesión desde otro dispositivo.",
   "fb4516dffeebe159": "Terminado",
   "bf753d700be48474": "El código caducó.",
   "8d312dd412580772": "Vuelve a conectarte a este entorno e inténtalo de nuevo.",
