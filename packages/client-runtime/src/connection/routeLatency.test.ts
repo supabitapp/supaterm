@@ -54,24 +54,21 @@ const descriptor = {
 };
 
 describe("route latency", () => {
-  it.effect("measures a response from the expected environment", () =>
+  it.effect("reports the fastest response from the expected environment", () =>
     Effect.gen(function* () {
-      const started = yield* Deferred.make<void>();
-      const response = yield* Deferred.make<Response>();
+      const delays = [140, 37, 52];
       const client = HttpClient.make((request) =>
-        Deferred.succeed(started, undefined).pipe(
-          Effect.andThen(Deferred.await(response)),
-          Effect.map((reply) => HttpClientResponse.fromWeb(request, reply)),
+        Effect.sleep(delays.shift()!).pipe(
+          Effect.as(HttpClientResponse.fromWeb(request, Response.json(descriptor))),
         ),
       );
       const fiber = yield* measureConnectionRouteLatency({ route: directRoute }).pipe(
         Effect.provideService(HttpClient.HttpClient, client),
         Effect.forkChild,
       );
-      yield* Deferred.await(started);
-      yield* TestClock.adjust(37);
-      yield* Deferred.succeed(response, Response.json(descriptor));
+      yield* TestClock.adjust(1_000);
       expect(yield* Fiber.join(fiber)).toEqual({ status: "reachable", latencyMs: 37 });
+      expect(delays).toEqual([]);
     }),
   );
 
@@ -86,10 +83,12 @@ describe("route latency", () => {
         Effect.provide(layerRemoteHttpClient(fetchFn)),
       );
       expect(result.status).toBe("reachable");
-      expect(calls).toHaveLength(1);
-      expect(calls[0]?.cache).toBe("no-store");
-      expect(calls[0]?.credentials).toBe("omit");
-      expect(new Headers(calls[0]?.headers).has("authorization")).toBe(false);
+      expect(calls).toHaveLength(3);
+      for (const call of calls) {
+        expect(call.cache).toBe("no-store");
+        expect(call.credentials).toBe("omit");
+        expect(new Headers(call.headers).has("authorization")).toBe(false);
+      }
     }),
   );
 
@@ -160,15 +159,12 @@ describe("route latency", () => {
     ),
   );
 
-  it.effect("measures a probe through an active SSH session", () =>
+  it.effect("measures the fastest probe through an active SSH session", () =>
     Effect.gen(function* () {
-      const started = yield* Deferred.make<void>();
-      const answered = yield* Deferred.make<void>();
+      const delays = [60, 24, 31];
       const fiber = yield* measureConnectionRouteLatency({
         route: sshRoute,
-        sshProbe: Deferred.succeed(started, undefined).pipe(
-          Effect.andThen(Deferred.await(answered)),
-        ),
+        sshProbe: Effect.suspend(() => Effect.sleep(delays.shift()!)),
       }).pipe(
         Effect.provideService(
           HttpClient.HttpClient,
@@ -176,9 +172,7 @@ describe("route latency", () => {
         ),
         Effect.forkChild,
       );
-      yield* Deferred.await(started);
-      yield* TestClock.adjust(24);
-      yield* Deferred.succeed(answered, undefined);
+      yield* TestClock.adjust(1_000);
       expect(yield* Fiber.join(fiber)).toEqual({ status: "reachable", latencyMs: 24 });
     }),
   );
@@ -279,7 +273,7 @@ it.effect.each([undefined, "wss://custom.example.test/relay"])(
         relayUrl ?? DEFAULT_PUBLIC_RELAY_URL,
       ]);
       expect(origins).toEqual(
-        Array(2).fill("http://127.0.0.1:49000/.well-known/supaterm/environment"),
+        Array(4).fill("http://127.0.0.1:49000/.well-known/supaterm/environment"),
       );
       expect(closedLeases).toBe(2);
     }),

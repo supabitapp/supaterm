@@ -1,5 +1,6 @@
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import { FetchHttpClient } from "effect/http";
 
 import type { ConnectionRoute } from "./catalog.ts";
@@ -15,7 +16,12 @@ export type ConnectionRouteLatency =
   | { readonly status: "unreachable" }
   | { readonly status: "unmeasured" };
 
-/** Checks direct addresses without credentials; SSH uses only an already active session. */
+const LATENCY_SAMPLES = 3;
+
+/**
+ * Checks direct addresses without credentials; SSH uses only an already active session.
+ * Reports the fastest of a few samples so socket and tunnel setup do not count as latency.
+ */
 export const measureConnectionRouteLatency = Effect.fn("connection.measureRouteLatency")(
   function* (input: {
     readonly route: ConnectionRoute;
@@ -26,43 +32,59 @@ export const measureConnectionRouteLatency = Effect.fn("connection.measureRouteL
     if (httpBaseUrl === null && input.sshProbe === undefined) {
       return { status: "unmeasured" } as const;
     }
-    const probe =
+    const environmentId = input.route.target.environmentId;
+    const check =
       httpBaseUrl === null
-        ? input.sshProbe!.pipe(
-            Effect.as(true),
-            Effect.orElseSucceed(() => false),
+        ? Option.some(
+            input.sshProbe!.pipe(
+              Effect.as(true),
+              Effect.orElseSucceed(() => false),
+            ),
           )
-        : (input.preparedOrigin === undefined
-            ? leaseRouteOrigin(input.route, httpBaseUrl)
-            : Effect.succeed(input.preparedOrigin)
+        : yield* (
+            input.preparedOrigin === undefined
+              ? leaseRouteOrigin(input.route, httpBaseUrl)
+              : Effect.succeed(input.preparedOrigin)
           ).pipe(
-            Effect.flatMap((origin) =>
-              fetchRemoteEnvironmentDescriptor({
-                httpBaseUrl: origin,
-                timeoutMs: ROUTE_CHECK_TIMEOUT_MS,
-              }),
+            Effect.map((origin) =>
+              Option.some(
+                fetchRemoteEnvironmentDescriptor({
+                  httpBaseUrl: origin,
+                  timeoutMs: ROUTE_CHECK_TIMEOUT_MS,
+                }).pipe(
+                  Effect.map((descriptor) => descriptor.environmentId === environmentId),
+                  Effect.orElseSucceed(() => false),
+                  Effect.provideService(FetchHttpClient.RequestInit, {
+                    cache: "no-store",
+                    credentials: "omit",
+                  }),
+                ),
+              ),
             ),
-            Effect.map(
-              (descriptor) => descriptor.environmentId === input.route.target.environmentId,
-            ),
-            Effect.provideService(FetchHttpClient.RequestInit, {
-              cache: "no-store",
-              credentials: "omit",
+            Effect.timeoutOrElse({
+              duration: ROUTE_CHECK_TIMEOUT_MS,
+              orElse: () => Effect.succeedNone,
             }),
-            Effect.orElseSucceed(() => false),
-            Effect.scoped,
+            Effect.orElseSucceed(Option.none),
           );
-    const [duration, answered] = yield* probe.pipe(
-      Effect.timeoutOrElse({
-        duration: ROUTE_CHECK_TIMEOUT_MS,
-        orElse: () => Effect.succeed(false),
-      }),
-      Effect.timed,
-    );
-    return answered
-      ? ({ status: "reachable", latencyMs: Math.round(Duration.toMillis(duration)) } as const)
-      : ({ status: "unreachable" } as const);
+    if (Option.isNone(check)) return { status: "unreachable" } as const;
+    let fastestMs = Number.POSITIVE_INFINITY;
+    for (let sample = 0; sample < LATENCY_SAMPLES; sample++) {
+      const [duration, answered] = yield* check.value.pipe(
+        Effect.timeoutOrElse({
+          duration: ROUTE_CHECK_TIMEOUT_MS,
+          orElse: () => Effect.succeed(false),
+        }),
+        Effect.timed,
+      );
+      if (!answered) break;
+      fastestMs = Math.min(fastestMs, Duration.toMillis(duration));
+    }
+    return fastestMs === Number.POSITIVE_INFINITY
+      ? ({ status: "unreachable" } as const)
+      : ({ status: "reachable", latencyMs: Math.round(fastestMs) } as const);
   },
+  Effect.scoped,
 );
 
 export function connectionRouteLatencyLabel(
