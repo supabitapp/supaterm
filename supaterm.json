@@ -25,12 +25,14 @@
     {
       "name": "Start Desktop Development",
       "command": "vp run dev:desktop",
-      "icon": "play"
+      "icon": "play",
+      "stopOnDone": true
     },
     {
       "name": "Start Mobile Development",
       "command": "vp run --filter @supaterm/mobile dev:client",
-      "icon": "play"
+      "icon": "play",
+      "stopOnDone": true
     },
     {
       "name": "Run Test Suite",
