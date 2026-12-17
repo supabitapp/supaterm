@@ -9,6 +9,7 @@ import { activityResultRetentionMs } from "@supaterm/shared/mobilePush";
 import { msg, part, plural } from "gt-react-native";
 
 import type { MessageResolver } from "../i18n/messages";
+import { threadURL } from "../lib/appLinking";
 import type { WidgetTheme } from "./widgetTheme";
 
 const shownRows = 5;
@@ -63,7 +64,6 @@ export function buildAgentActivitySnapshot(input: {
   sources: ReadonlyArray<AgentActivitySource>;
   now: number;
   home: string;
-  threadUrl: (environmentId: EnvironmentId, threadId: string) => string;
   resolve: MessageResolver;
 }): Omit<AgentActivitySnapshot, "checkedAt"> {
   const { sources, now, resolve } = input;
@@ -87,7 +87,7 @@ export function buildAgentActivitySnapshot(input: {
         project: titles.get(row.thread.projectId) ?? "",
         status: row.status,
         label: statusLabel(row.status, resolve),
-        url: input.threadUrl(environmentId, row.thread.id),
+        url: threadURL(input.home, environmentId, row.thread.id),
         at: row.at,
       });
     }

@@ -71,18 +71,12 @@ function catalogAtom(locale: string, resolve: MessageResolver, installed: boolea
       if (!list.widgets.length) continue;
       const sources = widgetSources(list.widgets);
       const environment = presentation.entry.target.label;
-      const url = (id?: string) =>
-        id
-          ? Linking.createURL(
-              `threads/${encodeURIComponent(environmentId)}/${encodeURIComponent(id)}`,
-            )
-          : home;
       const data: Parameters<typeof buildHomeWidgetEntries>[0] = {
         environmentId,
         environment,
         locale,
         resolve,
-        url,
+        home,
         widgets: list.widgets,
       };
       if (sources.has("activeAgents") || sources.has("needsAttention")) {
@@ -95,7 +89,6 @@ function catalogAtom(locale: string, resolve: MessageResolver, installed: boolea
               resolve,
               now,
               home,
-              threadUrl: (_, id) => url(id),
             }),
             checkedAt: now,
           };

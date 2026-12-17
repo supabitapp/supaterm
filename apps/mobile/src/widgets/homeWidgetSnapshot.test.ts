@@ -13,7 +13,7 @@ const first = EnvironmentId.make("a");
 const second = EnvironmentId.make("b");
 const widget: HomeWidget = {
   id: HomeWidgetId.make("home-widget:1"),
-  threadId: ThreadId.make("original"),
+  threadId: ThreadId.make("mcp:original"),
   title: "Daily",
   createdAt: "2026-01-01T00:00:00Z",
   updatedAt: "2026-01-01T00:00:00Z",
@@ -34,7 +34,7 @@ function entries(environmentId: EnvironmentId) {
     environment: environmentId,
     locale: "en",
     resolve: mSource,
-    url: (thread) => `${environmentId}/${thread}`,
+    home: "supaterm://",
     widgets: [widget],
     limits: {
       checkedAt: 1000,
@@ -51,7 +51,7 @@ function entries(environmentId: EnvironmentId) {
 it("renders the tightest live window inside a row, retaining expiry and the original thread", () => {
   expect([...widgetSources([widget])]).toEqual(["sessionRemaining"]);
   const entry = Object.values(entries(first))[0];
-  expect(entry?.url).toBe("a/original");
+  expect(entry?.url).toBe("supaterm://threads/a/mcp%3Aoriginal");
   expect(entry?.rows).toMatchObject([
     [{ fill: 0.25, detail: "25% left", expiresAt: 9000 }, { text: "OK" }],
     [{ text: "☑ Build" }],

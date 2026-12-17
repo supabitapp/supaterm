@@ -1,6 +1,7 @@
 import type { EnvironmentId, HomeWidget, HomeWidgetElement } from "@supaterm/contracts";
 import { msg } from "gt-react-native";
 import type { MessageResolver } from "../i18n/messages";
+import { threadURL } from "../lib/appLinking";
 import type { WidgetTheme } from "./widgetTheme";
 import { agentActivityStaleMs, type AgentActivitySnapshot } from "./agentActivitySnapshot";
 import type { SubscriptionUsageSnapshot } from "./subscriptionUsageSnapshot";
@@ -109,7 +110,7 @@ export function buildHomeWidgetEntries(input: {
   environment: string;
   locale: string;
   resolve: MessageResolver;
-  url: (id?: string) => string;
+  home: string;
   activity?: AgentActivitySnapshot;
   limits?: SubscriptionUsageSnapshot;
   spending?: UsageSpendingSnapshot;
@@ -216,7 +217,7 @@ export function buildHomeWidgetEntries(input: {
       title: widget.title,
       environmentId,
       environment,
-      url: input.url(widget.threadId),
+      url: widget.threadId ? threadURL(input.home, environmentId, widget.threadId) : input.home,
       rows,
       updated,
     };

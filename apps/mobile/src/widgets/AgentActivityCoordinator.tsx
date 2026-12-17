@@ -1,5 +1,4 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId } from "@supaterm/contracts";
 import * as Option from "effect/Option";
 import { Atom } from "effect/reactivity";
 import * as Linking from "expo-linking";
@@ -33,10 +32,6 @@ function makeSnapshotAtom(resolve: MessageResolver) {
       sources,
       now: Date.now(),
       home: Linking.createURL("/"),
-      threadUrl: (environmentId: EnvironmentId, threadId: string) =>
-        Linking.createURL(
-          `threads/${encodeURIComponent(environmentId)}/${encodeURIComponent(threadId)}`,
-        ),
       resolve,
     });
   }).pipe(Atom.withEquality((a, b) => JSON.stringify(a) === JSON.stringify(b)));

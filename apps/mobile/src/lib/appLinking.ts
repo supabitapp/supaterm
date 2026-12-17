@@ -1,5 +1,9 @@
 import type { NavigationState, PartialState } from "@react-navigation/native";
 
+export function threadURL(home: string, environmentId: string, threadId: string) {
+  return `${home}threads/${encodeURIComponent(environmentId)}/${encodeURIComponent(threadId)}`;
+}
+
 /**
  * The Expo dev client launches the app via
  * <scheme>://expo-development-client/?url=<packager> — that URL addresses

@@ -69,7 +69,6 @@ const build = (sources: Parameters<typeof buildAgentActivitySnapshot>[0]["source
     sources,
     now,
     home: "supaterm://",
-    threadUrl: (environment, thread) => `supaterm://threads/${environment}/${thread}`,
     resolve: mSource,
   });
 

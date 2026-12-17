@@ -4,6 +4,7 @@ import * as Linking from "expo-linking";
 import { AppState, Dimensions, Platform } from "react-native";
 
 import { environmentCatalog } from "../../../connection/catalog";
+import { threadURL } from "../../../lib/appLinking";
 import { deriveLayout } from "../../../lib/layout";
 import {
   NATIVE_METRICS_TIMEOUT_MS,
@@ -205,8 +206,7 @@ export async function launchWorkspaceURL(): Promise<string | null> {
   await metrics;
   if (!workspaceHasColumns() || !workspaceSelectionCheck.thread(thread)) return null;
   markWorkspaceThreadReopened(thread);
-  // createURL runs encodeURI over its path, which would encode each segment a second time.
-  return `${Linking.createURL("/")}threads/${encodeURIComponent(thread.environmentId)}/${encodeURIComponent(thread.threadId)}`;
+  return threadURL(Linking.createURL("/"), thread.environmentId, thread.threadId);
 }
 
 /** Whether the workspace shows its first detail page, directly above its list. */
