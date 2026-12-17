@@ -141,10 +141,7 @@ export const SidebarHostPressureWarning = memo(function SidebarHostPressureWarni
 });
 
 const titleGroup = (kind: HostPressureKind) => (kind === "io" ? "cpu" : kind);
-const hasSeveralTitles = (kinds: ReadonlyArray<HostPressureKind>) =>
-  new Set(kinds.map(titleGroup)).size > 1;
-const startsTitleGroup = (kinds: ReadonlyArray<HostPressureKind>, index: number) =>
-  index === 0 || titleGroup(kinds[index]!) !== titleGroup(kinds[index - 1]!);
+const titleGroups = (kinds: ReadonlyArray<HostPressureKind>) => [...new Set(kinds.map(titleGroup))];
 
 function machinesTitle(gt: GT, strained: ReadonlyArray<Strained>): string {
   const count = strained.length;
@@ -199,20 +196,16 @@ function KindExplanations(props: {
 }) {
   const gt = useGT();
   const m = useMessages();
-  return props.kinds.map((kind, index) => {
-    const showTitle = startsTitleGroup(props.kinds, index);
+  return titleGroups(props.kinds).map((kind, index) => {
     const explanation =
       kind === "memory" && props.pressure?.macOSMemory
         ? m(macOSMemoryMessage(props.pressure.macOSMemory, formatBytes))
         : kindExplanation(gt, kind, props.pressure);
-    if (!showTitle && explanation === null) return null;
     return (
       <div key={kind} className={index === 0 ? undefined : "mt-3"}>
-        {showTitle ? (
-          <PopoverTitle>
-            <span className="wrap-anywhere">{kindTitle(gt, kind, props.machineName)}</span>
-          </PopoverTitle>
-        ) : null}
+        <PopoverTitle>
+          <span className="wrap-anywhere">{kindTitle(gt, kind, props.machineName)}</span>
+        </PopoverTitle>
         {explanation === null ? null : (
           <p className="mt-1 max-w-64 text-2xs text-muted-foreground">{explanation}</p>
         )}
@@ -233,7 +226,7 @@ function MachinesDetails(props: { readonly strained: ReadonlyArray<Strained> }) 
       {props.strained.map((entry) => (
         <section key={entry.environmentId} className="mt-3 border-t border-border/60 pt-2">
           <p className="truncate text-xs font-medium">{entry.label}</p>
-          {hasSeveralTitles(kinds) ? (
+          {titleGroups(kinds).length > 1 ? (
             <p className="mt-0.5 text-2xs text-muted-foreground">
               {[...new Set(entry.kinds.map((kind) => kindTitle(gt, kind, null)))].join(" · ")}
             </p>

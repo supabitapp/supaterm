@@ -144,12 +144,12 @@ function Details(props: {
   readonly onOpenThread: OpenThread;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const { height } = useWindowDimensions();
   const only = props.strained.length === 1 ? props.strained[0]! : null;
-  const hasBody =
-    only === null ||
-    only.pressure.heaviestAgents.length > 0 ||
-    only.kinds.some((kind) => kindExplanation(gt, kind, only.pressure) !== null);
+  const sections =
+    only === null ? [] : kindSections(gt, m, only.kinds, only.pressure, props.machineName);
+  const hasBody = only === null || only.pressure.heaviestAgents.length > 0 || sections.length > 0;
   return (
     <View className="gap-3">
       {hasBody ? (
@@ -159,7 +159,7 @@ function Details(props: {
           ) : (
             <SingleMachineDetails
               entry={only}
-              machineName={props.machineName}
+              sections={sections}
               onOpenThread={props.onOpenThread}
             />
           )}
@@ -195,10 +195,7 @@ function HideOption(props: { readonly label: string; readonly onPress: () => voi
 }
 
 const titleGroup = (kind: HostPressureKind) => (kind === "io" ? "cpu" : kind);
-const hasSeveralTitles = (kinds: ReadonlyArray<HostPressureKind>) =>
-  new Set(kinds.map(titleGroup)).size > 1;
-const startsTitleGroup = (kinds: ReadonlyArray<HostPressureKind>, index: number) =>
-  index === 0 || titleGroup(kinds[index]!) !== titleGroup(kinds[index - 1]!);
+const titleGroups = (kinds: ReadonlyArray<HostPressureKind>) => [...new Set(kinds.map(titleGroup))];
 
 function machinesTitle(gt: GT, strained: ReadonlyArray<Strained>): string {
   const count = strained.length;
@@ -246,39 +243,61 @@ function kindExplanation(
   }
 }
 
+type KindSection = {
+  readonly kind: HostPressureKind;
+  readonly title: string | null;
+  readonly explanation: string | null;
+};
+
+function kindSections(
+  gt: GT,
+  m: ReturnType<typeof useMessages>,
+  kinds: ReadonlyArray<HostPressureKind>,
+  pressure: HostPressure | null,
+  machineName: string | null,
+): ReadonlyArray<KindSection> {
+  const groups = titleGroups(kinds);
+  return groups.flatMap((kind) => {
+    const title = groups.length > 1 ? kindTitle(gt, kind, machineName) : null;
+    const explanation =
+      kind === "memory" && pressure?.macOSMemory
+        ? m(macOSMemoryMessage(pressure.macOSMemory, formatBytes))
+        : kindExplanation(gt, kind, pressure);
+    return title === null && explanation === null ? [] : [{ kind, title, explanation }];
+  });
+}
+
+function KindSections(props: {
+  readonly sections: ReadonlyArray<KindSection>;
+  readonly titleClassName: string;
+}) {
+  return props.sections.map((section) => (
+    <View key={section.kind} className="gap-1">
+      {section.title === null ? null : (
+        <AppText textRole="footnote" className={props.titleClassName}>
+          {section.title}
+        </AppText>
+      )}
+      {section.explanation === null ? null : (
+        <AppText textRole="footnote" className="text-foreground-muted">
+          {section.explanation}
+        </AppText>
+      )}
+    </View>
+  ));
+}
+
 function SingleMachineDetails(props: {
   readonly entry: Strained;
-  readonly machineName: string | null;
+  readonly sections: ReadonlyArray<KindSection>;
   readonly onOpenThread: OpenThread;
 }) {
-  const gt = useGT();
-  const m = useMessages();
-  const { pressure } = props.entry;
   return (
     <>
-      {props.entry.kinds.map((kind, index) => {
-        const showTitle =
-          hasSeveralTitles(props.entry.kinds) && startsTitleGroup(props.entry.kinds, index);
-        const explanation =
-          kind === "memory" && pressure?.macOSMemory
-            ? m(macOSMemoryMessage(pressure.macOSMemory, formatBytes))
-            : kindExplanation(gt, kind, pressure);
-        if (!showTitle && explanation === null) return null;
-        return (
-          <View key={kind} className="gap-1">
-            {showTitle ? (
-              <AppText textRole="footnote" className="font-supaterm-medium text-foreground">
-                {kindTitle(gt, kind, props.machineName)}
-              </AppText>
-            ) : null}
-            {explanation === null ? null : (
-              <AppText textRole="footnote" className="text-foreground-muted">
-                {explanation}
-              </AppText>
-            )}
-          </View>
-        );
-      })}
+      <KindSections
+        sections={props.sections}
+        titleClassName="font-supaterm-medium text-foreground"
+      />
       <AgentRows entry={props.entry} onOpenThread={props.onOpenThread} />
     </>
   );
@@ -295,32 +314,17 @@ function MachinesDetails(props: {
   );
   return (
     <>
-      {kinds.map((kind, index) => {
-        const showTitle = hasSeveralTitles(kinds) && startsTitleGroup(kinds, index);
-        const explanation = kindExplanation(gt, kind, null);
-        if (!showTitle && explanation === null) return null;
-        return (
-          <View key={kind} className="gap-1">
-            {showTitle ? (
-              <AppText textRole="footnote" className="text-foreground">
-                {kindTitle(gt, kind, null)}
-              </AppText>
-            ) : null}
-            {explanation === null ? null : (
-              <AppText textRole="footnote" className="text-foreground-muted">
-                {explanation}
-              </AppText>
-            )}
-          </View>
-        );
-      })}
+      <KindSections
+        sections={kindSections(gt, m, kinds, null, null)}
+        titleClassName="text-foreground"
+      />
       {props.strained.map((entry) => (
         <View key={entry.environmentId} className="gap-2 border-t border-border pt-2">
           <View className="gap-0.5">
             <AppText textRole="footnote" className="font-supaterm-medium text-foreground">
               {entry.label}
             </AppText>
-            {hasSeveralTitles(kinds) ? (
+            {titleGroups(kinds).length > 1 ? (
               <AppText textRole="caption" className="text-foreground-muted">
                 {[...new Set(entry.kinds.map((kind) => kindTitle(gt, kind, null)))].join(" · ")}
               </AppText>
