@@ -116,7 +116,7 @@ export function HostPressurePill(props: {
       <Toast
         message={title}
         tone="warning"
-        singleLine
+        singleLine={!expanded}
         expanded={expanded}
         onExpandedChange={setExpanded}
         onCollapsedHeightChange={props.onCollapsedHeightChange}
