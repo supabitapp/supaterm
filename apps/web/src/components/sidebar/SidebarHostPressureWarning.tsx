@@ -69,7 +69,7 @@ export const SidebarHostPressureWarning = memo(function SidebarHostPressureWarni
     setDismissals((current) => hideHostPressure(current, strained, choice, Date.now()));
   const canHideUntilClear = canHideHostPressureUntilClear(strained);
   return (
-    <SidebarMenuItem className="shrink-0 @max-[14.5rem]:[[data-sidebar-update]+&]:-ms-0.5">
+    <SidebarMenuItem className="shrink-0 @max-[14.5rem]:[&:has(+[data-sidebar-update])]:-me-0.5">
       <Popover>
         <SharedTooltipTrigger
           render={

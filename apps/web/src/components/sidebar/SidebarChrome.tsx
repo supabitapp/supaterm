@@ -238,7 +238,7 @@ function SidebarHelpItem({ closeMobileSidebar }: { closeMobileSidebar: () => voi
   const triageEnvironmentId = useTriageEnvironmentId();
 
   return (
-    <SidebarMenuItem className="ml-auto flex min-w-0">
+    <SidebarMenuItem className="flex min-w-0">
       <Menu>
         <Tooltip>
           <TooltipTrigger
@@ -385,9 +385,9 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
         />
       ) : null}
       <SidebarThreadUndoNotice />
-      <SidebarHelpItem closeMobileSidebar={closeMobileSidebar} />
-      <SidebarUpdatePill />
       <SidebarHostPressureWarning />
+      <SidebarUpdatePill />
+      <SidebarHelpItem closeMobileSidebar={closeMobileSidebar} />
     </SidebarMenu>
   );
 });
