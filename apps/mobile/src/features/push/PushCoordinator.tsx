@@ -32,6 +32,7 @@ import {
   refreshPush,
   supportsLiveUpdates,
   refreshActivity,
+  recoverPushKeys,
   repairPush,
   retireSubscriptions,
   listenForTokenRotation,
@@ -40,6 +41,17 @@ import {
 export function installPushTaps(navigate: (href: string) => void) {
   if (Platform.OS !== "ios" || !native || !gateway) return () => {};
   const module = native;
+  const catalogReady = Promise.withResolvers<void>();
+  const unsubscribe = appAtomRegistry.subscribe(
+    environmentCatalog.catalogValueAtom,
+    (catalog) => {
+      if (catalog.isReady) catalogReady.resolve();
+    },
+    { immediate: true },
+  );
+  const recover = () =>
+    catalogReady.promise.then(recoverPushKeys).catch(() => logDiagnostic("push.enrollment"));
+  let recovery = recover();
   async function route({ request: { trigger } }: Notifications.Notification) {
     if (!trigger || !("payload" in trigger) || !trigger.payload) return null;
     return module.alertRoute(trigger.payload);
@@ -65,7 +77,13 @@ export function installPushTaps(navigate: (href: string) => void) {
     const { identifier } = response.notification.request;
     if (handled.includes(identifier)) return;
     if (response.actionIdentifier === Notifications.DEFAULT_ACTION_IDENTIFIER) {
-      const tap = await route(response.notification);
+      let tap = await route(response.notification);
+      if (!tap) {
+        const attempt = recovery;
+        await attempt;
+        if (attempt !== recovery) await recovery;
+        tap = await route(response.notification);
+      }
       if (tap)
         navigate(
           `/threads/${encodeURIComponent(tap.environmentId)}/${encodeURIComponent(tap.threadId)}`,
@@ -85,9 +103,14 @@ export function installPushTaps(navigate: (href: string) => void) {
     if (last) handle(last);
   };
   const subscription = Notifications.addNotificationResponseReceivedListener(handle);
-  const app = AppState.addEventListener("change", (state) => state === "active" && replay());
+  const app = AppState.addEventListener("change", (state) => {
+    if (state !== "active") return;
+    recovery = recover();
+    replay();
+  });
   replay();
   return () => {
+    unsubscribe();
     subscription.remove();
     app.remove();
     Notifications.setNotificationHandler(null);

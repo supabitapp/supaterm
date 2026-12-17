@@ -122,6 +122,15 @@ const googleServicesFile =
 const iosBundleIdentifier = isIosPersonalTeamBuild
   ? personalTeamBundleIdentifier!
   : variant.iosBundleIdentifier;
+const iosAppGroup = `group.${iosBundleIdentifier}`;
+const iosAppKeychainGroup = `$(AppIdentifierPrefix)${iosBundleIdentifier}`;
+const iosCredentialGroup =
+  APP_VARIANT === "production" &&
+  !isIosPersonalTeamBuild &&
+  repoEnv.EXPO_PUBLIC_SUPATERM_BEHAVIOR_PROBE !== "1" &&
+  repoEnv.SUPATERM_SHOWCASE_CAPTURE_BUILD !== "1"
+    ? `${iosAppGroup}.credentials`
+    : null;
 
 const codeFonts = {
   regular: "@expo-google-fonts/jetbrains-mono/400Regular/JetBrainsMono_400Regular.ttf",
@@ -144,7 +153,7 @@ const widgetsPlugin: NonNullable<ExpoConfig["plugins"]>[number] = [
   "expo-widgets",
   {
     bundleIdentifier: `${iosBundleIdentifier}.widgets`,
-    groupIdentifier: `group.${iosBundleIdentifier}`,
+    groupIdentifier: iosAppGroup,
     frequentUpdates: iosPush,
     enableAndroid: true,
     widgets: [
@@ -294,7 +303,7 @@ const sharingPlugin: NonNullable<ExpoConfig["plugins"]>[number] = [
       // real system share target.
       enabled: !isIosPersonalTeamBuild,
       extensionBundleIdentifier: `${iosBundleIdentifier}.sharing`,
-      appGroupId: `group.${iosBundleIdentifier}`,
+      appGroupId: iosAppGroup,
       activationRule: {
         supportsText: true,
         supportsWebUrlWithMaxCount: 1,
@@ -344,9 +353,18 @@ const config: ExpoConfig = {
     // does not fall back to a personal team (which cannot sign app groups).
     appleTeamId: "9ZLSJ2GN2B",
     entitlements: {
-      "keychain-access-groups": [`$(AppIdentifierPrefix)${iosBundleIdentifier}`],
+      "keychain-access-groups": [iosAppKeychainGroup],
+      ...(iosCredentialGroup
+        ? { "com.apple.security.application-groups": [iosAppGroup, iosCredentialGroup] }
+        : {}),
     },
     infoPlist: {
+      ...(iosCredentialGroup
+        ? {
+            SupatermCredentialKeychainGroup: iosCredentialGroup,
+            SupatermLegacyCredentialKeychainGroup: iosAppKeychainGroup,
+          }
+        : {}),
       // Native navigation owns visibility across full-screen preview transitions.
       UIViewControllerBasedStatusBarAppearance: true,
       UISupportedInterfaceOrientations: [

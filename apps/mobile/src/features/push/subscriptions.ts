@@ -4,9 +4,9 @@ import { encodeBase64 } from "@supaterm/shared/relay/protocol";
 import { Atom } from "effect/reactivity";
 import * as Schema from "effect/Schema";
 import { getRandomBytesAsync } from "expo-crypto";
-import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
 import { whenProtectedDataAvailable } from "../../lib/protectedData";
+import * as SecureStore from "../../persistence/secureStore";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { environmentShell } from "../../state/shell";
 
@@ -121,10 +121,11 @@ function publish(doc: Document) {
 
 let storage = Promise.resolve();
 let generation = 0;
-function transact<T>(operation: (doc: Document) => Promise<T>) {
+function transact<T>(operation: (doc: Document) => Promise<T>, onMissing?: () => T) {
   const result = storage.then(async () => {
     await whenProtectedDataAvailable();
     const raw = await SecureStore.getItemAsync(name, options);
+    if (!raw && onMissing) return onMissing();
     const doc: Document = raw
       ? decode(raw)
       : { owner: encodeBase64(await getRandomBytesAsync(32)), subscriptions: [] };
@@ -177,9 +178,22 @@ export interface SubscriptionStore {
 }
 
 let reconciliation: Promise<unknown> = Promise.resolve();
-export function withSubscriptions<T>(work: (store: SubscriptionStore) => Promise<T>) {
+export function withSubscriptions<T>(work: (store: SubscriptionStore) => Promise<T>): Promise<T>;
+export function withSubscriptions(
+  work: (store: SubscriptionStore) => Promise<void>,
+  options: { existingOnly: true },
+): Promise<void>;
+export function withSubscriptions<T>(
+  work: (store: SubscriptionStore) => Promise<T>,
+  options?: { existingOnly: true },
+) {
   const result = reconciliation.then(async () => {
-    const { doc, revision } = await transact(async (doc) => ({ doc, revision: generation }));
+    const snapshot = await transact<{ doc: Document; revision: number } | undefined>(
+      async (doc) => ({ doc, revision: generation }),
+      options?.existingOnly ? () => undefined : undefined,
+    );
+    if (!snapshot) return;
+    const { doc, revision } = snapshot;
     const entries = new Map(doc.subscriptions.map(({ id, value }) => [id, value]));
     const ensureCurrent = () => {
       if (generation !== revision) throw new Error("Notification preferences changed");

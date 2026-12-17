@@ -12,6 +12,7 @@ public final class SupatermNativeControlsModule: Module {
   private let feedMotion = SupatermFeedMotion()
   #endif
   private let presentationSources = SupatermPresentationSources()
+  private let credentialKeychain = SupatermCredentialKeychain.shared
   private var videoPresentation: SupatermNativeVideoPresentation?
   private var filePresentation: SupatermNativeFilePresentation?
   private var imageViewer: SupatermNativeImageViewer?
@@ -20,6 +21,16 @@ public final class SupatermNativeControlsModule: Module {
   private var finishedFilePreview: String?
 
   public func definition() -> ModuleDefinition {
+    Constant("usesCredentialKeychain") { self.credentialKeychain.isConfigured }
+
+    AsyncFunction("prepareCredentialKeychain") {
+      self.credentialKeychain.prepare()
+    }.runOnQueue(credentialKeychain.queue)
+
+    Function("credentialGroupsForSyncWrite") { (key: String) in
+      self.credentialKeychain.groupsForSyncWrite(key)
+    }
+
     #if targetEnvironment(simulator)
     AsyncFunction("startFeedMotion") { (threadId: String) in
       guard let window = self.appContext?.utilities?.currentViewController()?.view.window else { return false }

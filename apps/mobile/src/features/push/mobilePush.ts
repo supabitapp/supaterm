@@ -28,6 +28,7 @@ import {
 } from "./subscriptions";
 import { getMessages, msg, part, plural } from "gt-react-native";
 import { Platform } from "react-native";
+import { environmentCatalog } from "../../connection/catalog";
 import { connectionAtomRuntime } from "../../connection/runtime";
 import { activeAgents, agentsReady, needAttention } from "../../lib/agentCountCopy";
 import { logDiagnostic } from "../../lib/diagnosticLog";
@@ -121,6 +122,32 @@ async function register(store: SubscriptionStore, token: string) {
 }
 
 type Enrolled = Exclude<Subscription, { phase: "revoking" }>;
+type Active = Extract<Subscription, { phase: "active" }>;
+
+const iosPushKeyWrites = new Map<string, Promise<void>>();
+
+function savePushKey(
+  module: NonNullable<typeof native>,
+  id: string,
+  key: Uint8Array,
+  metadata: string,
+) {
+  const write = module.saveKey(id, encodeBase64(key), metadata);
+  if (Platform.OS === "ios") {
+    iosPushKeyWrites.set(id, write);
+    void write.catch(() => {
+      if (iosPushKeyWrites.get(id) === write) iosPushKeyWrites.delete(id);
+    });
+  }
+  return write;
+}
+
+async function forgetPushKey(id: string) {
+  const write = iosPushKeyWrites.get(id);
+  if (write) await write.catch(() => {});
+  await native?.forgetKey(id);
+  iosPushKeyWrites.delete(id);
+}
 
 async function grantAlerts(
   owner: string,
@@ -137,7 +164,7 @@ async function grantAlerts(
 }
 
 async function retireGrant(owner: string, { installation, grant, keyId }: Grant) {
-  await Promise.all([native?.forgetKey(keyId), request(owner, "revoke", { installation, grant })]);
+  await Promise.all([forgetPushKey(keyId), request(owner, "revoke", { installation, grant })]);
 }
 
 async function revoke(store: SubscriptionStore, id: EnvironmentId, record: Subscription) {
@@ -218,6 +245,32 @@ async function pushMetadata(id: EnvironmentId) {
   });
 }
 
+async function recoverPushKey(store: SubscriptionStore, id: EnvironmentId, record: Enrolled) {
+  if (Platform.OS !== "ios" || !native || !gateway || iosPushKeyWrites.has(record.keyId)) return;
+  try {
+    const metadata = await pushMetadata(id);
+    const catalog = appAtomRegistry.get(environmentCatalog.catalogValueAtom);
+    if (!catalog.isReady || !catalog.entries.has(id)) return;
+    const { key } = pushKeys(decodeBase64(record.secret), record.publicKey, record.installation);
+    store.ensureCurrent();
+    await savePushKey(native, record.keyId, key, metadata);
+  } catch {
+    logDiagnostic("push.enrollment");
+  }
+}
+
+export async function recoverPushKeys() {
+  if (Platform.OS !== "ios" || !gateway) return;
+  await withSubscriptions(
+    async (store) => {
+      if (!store.preferences.enabled) return;
+      for (const [id, record] of store.entries)
+        if (record.phase !== "revoking") await recoverPushKey(store, id, record);
+    },
+    { existingOnly: true },
+  );
+}
+
 async function enroll(store: SubscriptionStore, id: EnvironmentId, previous?: Enrolled) {
   if (!native || !gateway) throw new Error("Push unavailable");
   const { alerts } = store.preferences;
@@ -250,7 +303,7 @@ async function enroll(store: SubscriptionStore, id: EnvironmentId, previous?: En
     let record = previous;
     if (previous.labels !== labels) {
       const keys = pushKeys(secret, previous.publicKey, previous.installation);
-      await native.saveKey(previous.keyId, encodeBase64(keys.key), metadata);
+      await savePushKey(native, previous.keyId, keys.key, metadata);
       record = { ...record, labels };
     }
     if (previous.alerts !== alerts) {
@@ -312,7 +365,7 @@ async function enroll(store: SubscriptionStore, id: EnvironmentId, previous?: En
   const enrolling = { phase: "enrolling", ...record, retiring } as const;
   await store.save(id, enrolling);
   try {
-    await native.saveKey(keyId, encodeBase64(keys.key), metadata);
+    await savePushKey(native, keyId, keys.key, metadata);
     store.ensureCurrent();
     const muted = await grantAlerts(store.owner, { installation, grant: keys.grant }, alerts);
     store.ensureCurrent();
@@ -357,6 +410,7 @@ export const refreshPush = (id: EnvironmentId) =>
     if (!store.preferences.enabled) return;
     const previous = store.entries.get(id);
     if (previous?.phase === "revoking") await revoke(store, id, previous);
+    else if (previous) await recoverPushKey(store, id, previous);
     await enroll(store, id, previous?.phase === "revoking" ? undefined : previous);
   });
 
@@ -408,7 +462,7 @@ export async function setPushPreferences(changes: PreferenceChanges) {
   const forget = subscriptions.flatMap(({ id, value }) => {
     void configure(id, { action: "disable" }).catch(() => logDiagnostic("push.revocation"));
     void native?.clearAlerts(id);
-    return [value, ...revoking(value).retiring].map((entry) => native?.forgetKey(entry.keyId));
+    return [value, ...revoking(value).retiring].map((entry) => forgetPushKey(entry.keyId));
   });
   void retireSubscriptions(() => null).catch(() => logDiagnostic("push.revocation"));
   await Promise.all(forget);
@@ -429,7 +483,7 @@ export const retireSubscriptions = (saved: () => ReadonlyMap<EnvironmentId, unkn
         ...Array.from(installations, (installation) =>
           request(store.owner, "remove", { installation }),
         ),
-        ...grants.map((entry) => native?.forgetKey(entry.keyId)),
+        ...grants.map((entry) => forgetPushKey(entry.keyId)),
       ]);
       if (results.some((result) => result.status === "rejected"))
         throw new Error("Push revocation pending");
@@ -446,7 +500,6 @@ export const retireSubscriptions = (saved: () => ReadonlyMap<EnvironmentId, unkn
     }
   });
 
-type Active = Extract<Subscription, { phase: "active" }>;
 async function clearActivity(store: SubscriptionStore, id: EnvironmentId, record: Active) {
   const { activityChannel: _activityChannel, ...rest } = record;
   await native?.setActivity(record.keyId, null);

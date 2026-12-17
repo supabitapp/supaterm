@@ -9,6 +9,7 @@ import {
   disposeOnFoundationReplace,
   type FoundationHotModule,
 } from "./lib/foundation-fast-refresh";
+import { prepareCredentialKeychain } from "./persistence/secureStore";
 import { appAtomRegistry } from "./state/atom-registry";
 import { mobilePreferencesAtom } from "./state/preferences";
 import { shellCachesReadAtom } from "./state/shell";
@@ -23,6 +24,7 @@ const EARLY_STARTUP_CAP_MS = 25;
 const CONNECTION_KICKOFF_YIELD_MS = 4;
 
 void SplashScreen.preventAutoHideAsync().catch(() => {});
+prepareCredentialKeychain();
 
 /**
  * On wide iOS layouts (iPad / unfolded columns), starts reading the remembered thread's cached
