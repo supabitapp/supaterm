@@ -18,20 +18,26 @@ runs:
     - if: inputs.platform == 'android'
       shell: bash
       run: echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.1.12297006" >> "$GITHUB_ENV"
-    - if: inputs.cache == 'true'
+    - id: inputs
+      if: inputs.cache == 'true'
       shell: bash
       env:
         PLATFORM: ${{ inputs.platform }}
       run: |
         key=$(node apps/mobile/modules/supaterm-iroh/scripts/native.cjs "$PLATFORM" --key)
-        [[ "$key" =~ ^[0-9a-f]{64}$ ]] || exit 1
-        echo "SUPATERM_IROH_CACHE_KEY=$key" >> "$GITHUB_ENV"
+        [[ "$PLATFORM" =~ ^(ios|android)$ ]] || exit 1
+        [[ "$key" =~ ^[0-9a-f]{64}$ ]] || {
+          echo "::error::Invalid Iroh cache path"
+          exit 1
+        }
+        echo "key=$key" >> "$GITHUB_OUTPUT"
+        echo "SUPATERM_IROH_CACHE_PATH=$PLATFORM/$key" >> "$GITHUB_ENV"
     - id: libraries
       if: inputs.cache == 'true'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
-        path: ~/.cache/supaterm/iroh/${{ inputs.platform }}/${{ env.SUPATERM_IROH_CACHE_KEY }}
-        key: mobile-iroh-${{ inputs.platform }}-${{ env.SUPATERM_IROH_CACHE_KEY }}
+        path: ~/.cache/supaterm/iroh/${{ env.SUPATERM_IROH_CACHE_PATH }}
+        key: mobile-iroh-${{ inputs.platform }}-${{ steps.inputs.outputs.key }}
     - if: inputs.cache == 'true' && steps.libraries.outputs.cache-hit != 'true'
       uses: jdx/mr-boxington-action@3f106fb3da31d787c9c05b5b3fdb3f9b4ffca0b6 # v1.10.0
       with:
