@@ -11,7 +11,15 @@ import { optimizeDeps, resolveConfig } from "vite";
 const webRoot = NodePath.dirname(NodePath.dirname(NodeURL.fileURLToPath(import.meta.url)));
 
 const configStart = performance.now();
-const config = await resolveConfig({ root: webRoot, logLevel: "error" }, "serve");
+const config = await resolveConfig(
+  {
+    root: webRoot,
+    logLevel: "error",
+    // The cache key includes the client's plugin names, and `vp dev` adds this one privately.
+    plugins: [{ name: "vite:command-lock", apply: "serve" }],
+  },
+  "serve",
+);
 if (process.env.SUPATERM_STARTUP_PROFILE_DIR) {
   performance.measure("web.warmDepCache.resolveConfig", { start: configStart });
 }
