@@ -87,7 +87,7 @@ const inGamut = (linear: ReadonlyArray<number>) => linear.every((c) => c >= -1e-
 
 const chromaCeiling = (lightness: number, hue: number) => {
   let chroma = 0;
-  while (chroma < 0.4 && inGamut(linearFromOklch(lightness, chroma + 0.001, hue))) chroma += 0.001;
+  while (inGamut(linearFromOklch(lightness, chroma + 0.001, hue))) chroma += 0.001;
   return chroma;
 };
 
@@ -97,9 +97,9 @@ const chromaCeiling = (lightness: number, hue: number) => {
  */
 export const turnOklch = (rgb: Rgb, degrees: number, lightness: number): Rgb => {
   const from = toOklch(rgb);
-  const target = Math.min(1, from.lightness * lightness);
+  const target = from.lightness * lightness;
   const hue = from.hue + degrees;
-  const vividness = Math.min(1, from.chroma / chromaCeiling(from.lightness, from.hue));
+  const vividness = from.chroma / chromaCeiling(from.lightness, from.hue);
   const linear = linearFromOklch(target, vividness * chromaCeiling(target, hue), hue);
   return [
     Math.round(fromLinear(Math.min(1, Math.max(0, linear[0])))),

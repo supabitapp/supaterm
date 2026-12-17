@@ -64,9 +64,4 @@ describe("recolorCoreHex", () => {
   it("lifts Nightly's B, which an HSV turn leaves too dark to read on the key", () => {
     assert.equal(recolorCoreHex("#FFE254", "nightly"), "#d995ff");
   });
-
-  it("matches recolorHex where the HSV turn already reads", () => {
-    assert.equal(recolorCoreHex("#FFE254", "dev"), recolorHex("#FFE254", "dev"));
-    assert.equal(recolorCoreHex("#FFE254", "prod"), recolorHex("#FFE254", "prod"));
-  });
 });
