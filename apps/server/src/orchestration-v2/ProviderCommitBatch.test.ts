@@ -66,7 +66,6 @@ const recordBatches = Effect.fn("test.recordProviderBatches")(function* (
         yield* work;
         if (current.length > 0) yield* Queue.offer(output, current);
       }),
-    true,
     undefined,
     isViewed,
   );
@@ -99,20 +98,18 @@ it.effect("publishes preceding snapshots before a control", () =>
 const recordCommits = Effect.fn("test.recordProviderCommits")(function* () {
   const log: Array<string> = [];
   let committing = false;
-  const coordinator = yield* ProviderCommitBatch.make(
-    (work) =>
-      Effect.suspend(() => {
-        committing = true;
-        log.push("commit");
-        return work;
-      }).pipe(
-        Effect.ensuring(
-          Effect.sync(() => {
-            committing = false;
-          }),
-        ),
+  const coordinator = yield* ProviderCommitBatch.make((work) =>
+    Effect.suspend(() => {
+      committing = true;
+      log.push("commit");
+      return work;
+    }).pipe(
+      Effect.ensuring(
+        Effect.sync(() => {
+          committing = false;
+        }),
       ),
-    true,
+    ),
   );
   const process = (raw: ProviderAdapter.ProviderAdapterEvent) =>
     Effect.sync(() => {
@@ -268,7 +265,7 @@ it.effect("does not hold the shared worker while one consumer checks background 
   Effect.gen(function* () {
     const checking = yield* Deferred.make<void>();
     const release = yield* Deferred.make<void>();
-    const coordinator = yield* ProviderCommitBatch.make((work) => work, true);
+    const coordinator = yield* ProviderCommitBatch.make((work) => work);
     const consumer = yield* coordinator
       .consume(
         Stream.make(control),
@@ -293,16 +290,14 @@ it.effect.each(["job", "commit"] as const)(
   "isolates a %s failure at its transaction boundary",
   (mode) =>
     Effect.gen(function* () {
-      const coordinator = yield* ProviderCommitBatch.make(
-        (work) =>
-          mode === "commit"
-            ? work.pipe(
-                Effect.andThen(
-                  Effect.fail(new ProviderCommitBatch.CommitBatchError({ cause: "COMMIT failed" })),
-                ),
-              )
-            : work,
-        true,
+      const coordinator = yield* ProviderCommitBatch.make((work) =>
+        mode === "commit"
+          ? work.pipe(
+              Effect.andThen(
+                Effect.fail(new ProviderCommitBatch.CommitBatchError({ cause: "COMMIT failed" })),
+              ),
+            )
+          : work,
       );
       const inputs = yield* Effect.forEach([0, 1], () =>
         Queue.unbounded<ProviderAdapter.ProviderAdapterEvent>(),
@@ -338,7 +333,7 @@ it.effect(
   "allows a command holding the thread lock to commit while a provider control waits for it",
   () =>
     Effect.gen(function* () {
-      const coordinator = yield* ProviderCommitBatch.make((work) => work, true);
+      const coordinator = yield* ProviderCommitBatch.make((work) => work);
       const locks = yield* KeyedLock.make<ThreadId>();
       const threadId = ThreadId.make("locked-thread");
       const held = yield* Deferred.make<void>();
@@ -680,7 +675,7 @@ it.effect.each(["failure", "stop"] as const)(
   (mode) =>
     Effect.gen(function* () {
       const seen: ProviderAdapter.ProviderAdapterEvent[] = [];
-      const coordinator = yield* ProviderCommitBatch.make((work) => work, true);
+      const coordinator = yield* ProviderCommitBatch.make((work) => work);
       const source =
         mode === "failure"
           ? Stream.concat(Stream.make(event(1), event(2)), Stream.fail("provider failed"))
