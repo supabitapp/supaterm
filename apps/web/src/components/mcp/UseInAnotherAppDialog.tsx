@@ -1,4 +1,4 @@
-import { environmentMcpUrl, environmentSignInMcpUrls } from "@supaterm/client-runtime/connection";
+import { environmentMcpAddresses } from "@supaterm/client-runtime/connection";
 import { supportsPeerLinks } from "@supaterm/client-runtime/link-request";
 import {
   isAtomCommandInterrupted,
@@ -9,7 +9,6 @@ import {
   managedCapabilityDenial,
   managedRuntimeModeDenial,
 } from "@supaterm/client-runtime/contract-labels";
-import { isLocalLoopbackHost } from "@supaterm/shared/hostClassification";
 import { CheckIcon, CopyIcon, PlugIcon } from "@supaterm/icons";
 import { useState } from "react";
 
@@ -55,16 +54,13 @@ export function UseInAnotherAppDialog({
     reportFailure: false,
   });
   const prepared = usePreparedConnection(environmentId);
-  const connectedTarget = prepared._tag === "Some" ? prepared.value.target : null;
-  const signInUrls = environmentSignInMcpUrls({
+  const mcpAddresses = environmentMcpAddresses({
     entry: environment.entry,
-    connectedTarget,
+    connectedTarget: prepared._tag === "Some" ? prepared.value.target : null,
     directEndpoints: environment.serverConfig?.directEndpoints,
   });
-  const unsignableUrl =
-    signInUrls.length === 0
-      ? environmentMcpUrl({ entry: environment.entry, connectedTarget })
-      : null;
+  const signInAddresses = mcpAddresses.filter((address) => address.kind !== "http");
+  const unsignableUrl = signInAddresses.length === 0 ? (mcpAddresses[0]?.url ?? null) : null;
   const [open, setOpen] = useState(false);
   const [access, setAccess] = useState<AuthMcpClientAccess>("read-only");
   const [code, setCode] = useState<MintedCode | null>(null);
@@ -132,13 +128,13 @@ export function UseInAnotherAppDialog({
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>
-          {signInUrls.map((url) => (
+          {signInAddresses.map(({ url, kind }) => (
             <CopyRow
               key={url}
               label={
-                signInUrls.length === 1
+                signInAddresses.length === 1
                   ? "URL"
-                  : isLocalLoopbackHost(new URL(url).hostname)
+                  : kind === "loopback"
                     ? gt`This computer`
                     : gt`Other devices`
               }
