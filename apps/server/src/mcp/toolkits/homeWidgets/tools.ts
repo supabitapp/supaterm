@@ -1,6 +1,6 @@
 import { HomeWidgetContent, HomeWidgetId, OrchestratorMcpFailure } from "@supaterm/contracts";
 import * as Schema from "effect/Schema";
-import { Tool, Toolkit } from "effect/ai";
+import { McpSchema, Tool, Toolkit } from "effect/ai";
 import * as HomeWidgets from "../../../homeWidgets.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
@@ -30,6 +30,7 @@ const WidgetSetTool = Tool.make("supaterm_widget_set", {
   }),
 })
   .annotate(Tool.Title, "Set Home Screen widget")
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenWhileHomeWidgetsOff)
   .annotate(Tool.Destructive, false);
 
 const WidgetListTool = Tool.make("supaterm_widget_list", {
@@ -48,6 +49,7 @@ const WidgetListTool = Tool.make("supaterm_widget_list", {
   }),
 })
   .annotate(Tool.Title, "List Home Screen widgets")
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenWhileHomeWidgetsOff)
   .annotate(Tool.Readonly, true)
   .annotate(Tool.Destructive, false)
   .annotate(Tool.Idempotent, true);
@@ -59,6 +61,7 @@ const WidgetDeleteTool = Tool.make("supaterm_widget_delete", {
   success: Schema.Struct({ id: HomeWidgetId }),
 })
   .annotate(Tool.Title, "Delete Home Screen widget")
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenWhileHomeWidgetsOff)
   .annotate(Tool.Destructive, true);
 
 export const HomeWidgetToolkit = Toolkit.make(WidgetSetTool, WidgetListTool, WidgetDeleteTool);

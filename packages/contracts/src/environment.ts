@@ -165,6 +165,7 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   peerLinks: Schema.optionalKey(Schema.Boolean),
   /** Server has the Thread groups beta and its `threadGroupsEnabled` setting. */
   threadGroups: Schema.optionalKey(Schema.Boolean),
+  homeWidgets: Schema.optionalKey(Schema.Boolean),
   backgroundCompaction: Schema.optionalKey(Schema.Boolean),
   simlockDeviceHosts: Schema.optionalKey(Schema.Boolean),
   /** Server's `/mcp` narrows an OAuth client's modes from `Supaterm-Mode-Limit`, so

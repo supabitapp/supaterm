@@ -52,6 +52,7 @@
     " não permite comandos de layout de worktree de projetos."
   ],
   "8c98e3bc48894bde": ["A política de ", ["organization"], " não permite ambientes vinculados."],
+  "d284e48bbf49a58e": "Permita que os agentes criem e atualizem widgets para a tela de início do celular. Ao desativar esta opção, os widgets salvos são mantidos.",
   "bba87ea73752fb03": [
     "Prepara o contexto enquanto o agente trabalha com ",
     ["codex"],
@@ -17012,6 +17013,7 @@
   "4d8fc9313e363b2d": "Abra uma thread em sua própria janela pelo menu do título ou pelo menu do botão direito.",
   "d5955ff43dc976f4": "Janelas destacadas de thread",
   "a11364b9bfeff82d": "Alfa",
+  "201cb771d610cdad": "Widgets personalizados para a tela de início",
   "8a9138b7038c4bf7": [
     "Adicione seu próprio pool do ",
     {
@@ -19702,6 +19704,7 @@
   "299583213d216715": "redimensionar reduzir 2000px original resolução total foto captura envio compositor",
   "eb25c2618dd8a4f0": "beta compactar compactação contexto janela de contexto resumir pausa codex claude pi",
   "29bff69eea67fa90": "beta grupo threads relacionadas barra lateral máquinas adicionar ao grupo mover para o grupo organizar projetos forks group",
+  "dde37125cf2ee049": "alfa celular móvel iOS Android",
   "a9a30551ce8c448f": "Hosts de dispositivos Simlock",
   "f64cfb78d6194173": "beta alpha simlock callstack simulador emulador ios android pool lease gateway",
   "0419a86dcbff1088": "beta popout destacar flutuante independente thread janela",

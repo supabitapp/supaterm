@@ -1,4 +1,7 @@
-import { backgroundCompactionDescription } from "@supaterm/client-runtime/contract-labels";
+import {
+  backgroundCompactionDescription,
+  homeWidgetsDescription,
+} from "@supaterm/client-runtime/contract-labels";
 import { Link } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
 
@@ -18,7 +21,9 @@ export function LabsSettingsPanel() {
   const { connectedEnvironments } = useSettingsScope();
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
-  const supported = (feature: "threadGroups" | "backgroundCompaction" | "simlockDeviceHosts") =>
+  const supported = (
+    feature: "threadGroups" | "backgroundCompaction" | "simlockDeviceHosts" | "homeWidgets",
+  ) =>
     connectedEnvironments.length > 0 &&
     connectedEnvironments.every(
       (environment) => environment.serverConfig?.environment.capabilities[feature] === true,
@@ -26,7 +31,9 @@ export function LabsSettingsPanel() {
   const showThreadGroups = supported("threadGroups");
   const showBackgroundCompaction = supported("backgroundCompaction");
   const showBeta = showThreadGroups || showBackgroundCompaction || threadPopoutsSupported;
-  const showAlpha = supported("simlockDeviceHosts");
+  const showSimlockHosts = supported("simlockDeviceHosts");
+  const showHomeWidgets = supported("homeWidgets");
+  const showAlpha = showSimlockHosts || showHomeWidgets;
   return (
     <SettingsPageContainer>
       {!showBeta && !showAlpha ? (
@@ -106,7 +113,25 @@ export function LabsSettingsPanel() {
       ) : null}
       {showAlpha ? (
         <SettingsSection id="alpha" title={gt`Alpha`}>
-          <SimlockHostsRow />
+          {showSimlockHosts ? <SimlockHostsRow /> : null}
+          {showHomeWidgets ? (
+            <SettingsRow
+              serverScoped
+              {...searchableSetting("home-widgets")}
+              settingKeys={["homeWidgetsEnabled"]}
+              description={m(homeWidgetsDescription)}
+              control={
+                <ScopedSwitch
+                  settingKeys={["homeWidgetsEnabled"]}
+                  checked={settings.homeWidgetsEnabled}
+                  onCheckedChange={(checked) =>
+                    updateSettings({ homeWidgetsEnabled: Boolean(checked) })
+                  }
+                  aria-label={gt`Custom Home Screen widgets`}
+                />
+              }
+            />
+          ) : null}
         </SettingsSection>
       ) : null}
     </SettingsPageContainer>

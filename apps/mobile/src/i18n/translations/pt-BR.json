@@ -51,6 +51,7 @@
     " não permite comandos de layout de worktree de projetos."
   ],
   "8c98e3bc48894bde": ["A política de ", ["organization"], " não permite ambientes vinculados."],
+  "d284e48bbf49a58e": "Permita que os agentes criem e atualizem widgets para a tela de início do celular. Ao desativar esta opção, os widgets salvos são mantidos.",
   "bba87ea73752fb03": [
     "Prepara o contexto enquanto o agente trabalha com ",
     ["codex"],
@@ -9788,6 +9789,7 @@
   "f10b70ce3d236ea6": "Permite que os agentes usem o navegador de pré-visualização do app.",
   "65be55ab7a5695a0": "Labs",
   "bfe8496c33b2169d": "Compactação em segundo plano",
+  "e2a0aaacfc454e01": "Widgets personalizados para a tela de início (Alfa)",
   "55c6bf61eb9b363f": "Compactar conversas inativas do Claude",
   "7382b12e2779e9fb": "Escolha quando o Claude compacta uma conversa inativa com pelo menos 200.000 tokens.",
   "87fb3f6be3f8e816": ["Revogar a aprovação de ", ["tool"]],

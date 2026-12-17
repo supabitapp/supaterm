@@ -120,6 +120,7 @@ const SETTINGS_SEARCH_TERMS = {
   SettingsThreads: [
     msg("Compact idle Claude threads"),
     msg("Labs"),
+    msg("Custom Home Screen widgets (Alpha)"),
     msg("Background compaction"),
     msg({ context: "settings search keyword" })`new threads`,
     msg({ context: "settings search keyword" })`default workspace`,

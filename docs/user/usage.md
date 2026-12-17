@@ -56,10 +56,14 @@ On web and desktop, **Usage → Limits** shows all connected environments togeth
 
 ### Custom Home Screen widgets
 
-To try custom widgets, start your environment with `SUPATERM_HOME_WIDGETS=true`. In a thread, ask your agent to “Make a phone Home Screen widget showing today’s spending and how many agents need my attention.” Open Supaterm on your phone and connect to that environment.
+For the environment you want to use, turn on **Custom Home Screen widgets** under **Settings → Labs → Alpha** on desktop or web, or **Settings → Threads → Labs** on mobile. The setting is off by default.
+
+In a thread, ask your agent to “Make a phone Home Screen widget showing today’s spending and how many agents need my attention.” Open Supaterm on your phone and connect to that environment.
 
 Add **Supaterm → Custom widget** to your Home Screen. On Android, choose the title during setup. On iOS, touch and hold the widget, choose **Edit Widget**, then select the title. Tap the widget to return to the thread that created it.
 
 Each custom widget uses one environment. Spending, remaining limits and agent counts refresh while the app is connected and active. Other content changes when an agent updates the widget. A scheduled task can update it while you’re away, and your phone picks up the changes the next time Supaterm connects. Check the timestamp before relying on a reading.
+
+Turning off custom widgets in Labs stops agent access and hides the widgets the next time your phone connects. Your saved widgets return when you turn it back on.
 
 Ask the agent to change or delete the widget by title. Removing it from your Home Screen leaves it available to add again. Avoid putting secrets on a widget because anyone who can see your Home Screen can read it.

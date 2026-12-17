@@ -51,6 +51,7 @@
     " no permite comandos de diseño de worktrees de proyectos."
   ],
   "8c98e3bc48894bde": ["La política de ", ["organization"], " no permite entornos vinculados."],
+  "d284e48bbf49a58e": "Permite que los agentes creen y actualicen widgets para la pantalla de inicio de tu teléfono. Si desactivas esta opción, conservarás los widgets guardados.",
   "bba87ea73752fb03": [
     "Prepara el contexto mientras el agente trabaja con ",
     ["codex"],
@@ -9796,6 +9797,7 @@
   "f10b70ce3d236ea6": "Permite que los agentes usen el navegador de vista previa de la app.",
   "65be55ab7a5695a0": "Experimentos",
   "bfe8496c33b2169d": "Compactación en segundo plano",
+  "e2a0aaacfc454e01": "Widgets personalizados para la pantalla de inicio (Alfa)",
   "55c6bf61eb9b363f": "Compactar hilos inactivos de Claude",
   "7382b12e2779e9fb": "Elige cuándo Claude compacta un hilo inactivo con al menos 200.000 tokens.",
   "87fb3f6be3f8e816": ["Revocar la aprobación de ", ["tool"]],

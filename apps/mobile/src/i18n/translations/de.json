@@ -62,6 +62,7 @@
     ["organization"],
     " erlaubt keine verknüpften Umgebungen."
   ],
+  "d284e48bbf49a58e": "Agenten dürfen Widgets für den Home-Bildschirm deines Smartphones erstellen und aktualisieren. Wenn du diese Option deaktivierst, bleiben deine Widgets gespeichert.",
   "bba87ea73752fb03": [
     "Bereitet den Kontext vor, während der Agent mit ",
     ["codex"],
@@ -9797,6 +9798,7 @@
   "f10b70ce3d236ea6": "Agenten den In-App-Vorschau-Browser nutzen lassen.",
   "65be55ab7a5695a0": "Labs",
   "bfe8496c33b2169d": "Komprimierung im Hintergrund",
+  "e2a0aaacfc454e01": "Eigene Widgets für den Home-Bildschirm (Alpha)",
   "55c6bf61eb9b363f": "Inaktive Claude-Threads komprimieren",
   "7382b12e2779e9fb": "Wähle, wann Claude einen inaktiven Thread mit mindestens 200.000 Tokens komprimiert.",
   "87fb3f6be3f8e816": ["Genehmigung für ", ["tool"], " widerrufen"],

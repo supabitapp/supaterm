@@ -1,4 +1,3 @@
-import * as HomeWidgets from "../homeWidgets.ts";
 import * as Cache from "effect/Cache";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
@@ -330,13 +329,6 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
     { error: "linked_environments_off", message: linksDisabled },
     { status: 403, headers: { "cache-control": "no-store" } },
   );
-  const threadGroupsEnabled =
-    serverSettings === undefined
-      ? Effect.succeed(false)
-      : serverSettings.getSettings.pipe(
-          Effect.map((settings) => settings.threadGroupsEnabled),
-          Effect.orElseSucceed(() => false),
-        );
   const pullRequests = yield* Effect.serviceOption(PullRequestService.PullRequestService);
   const projections = yield* Effect.serviceOption(ProjectionStore.ProjectionStoreV2);
   const sessions = yield* Effect.serviceOption(SessionStore.SessionStore);
@@ -410,7 +402,9 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
     );
     if (asked === undefined) return invalidModeLimit;
     const limited = McpInvocationContext.withRuntimeModeCeiling(asked, runtimeModeCeiling);
-    const threadGroups = yield* threadGroupsEnabled;
+    const settings = serverSettings
+      ? yield* serverSettings.getSettings.pipe(Effect.orElseSucceed(() => undefined))
+      : undefined;
     if (limited.client?.linked === true && linksDisabled !== undefined) {
       return linkedEnvironmentsOff;
     }
@@ -429,7 +423,8 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
     const toolExposure = parseMcpToolExposureMode(request.headers[MCP_TOOL_EXPOSURE_HEADER]);
     return {
       ...limited,
-      threadGroups,
+      threadGroups: settings?.threadGroupsEnabled === true,
+      homeWidgets: settings?.homeWidgetsEnabled === true,
       origin,
       ...(forge === undefined ? {} : { forge }),
       ...(toolExposure === undefined ? {} : { toolExposure }),
@@ -1443,13 +1438,7 @@ export const layerTools = Layer.mergeAll(
   layerAttachmentToolkit,
   layerProjectRegistration,
   layerEnvironmentToolkit,
-  Layer.unwrap(
-    Effect.map(HomeWidgets.HomeWidgetService, ({ enabled }) =>
-      enabled
-        ? servedToolkitRegistration(HomeWidgetToolkit, HomeWidgetHandlers.layer)
-        : Layer.empty,
-    ),
-  ),
+  servedToolkitRegistration(HomeWidgetToolkit, HomeWidgetHandlers.layer),
   layerThemeToolkit,
   layerPreviewControlsRegistration,
   layerWorktreeToolkitRegistration,

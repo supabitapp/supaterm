@@ -270,6 +270,7 @@ export const make = Effect.gen(function* () {
       ...(desktopAppUpdate ? { desktopAppUpdate: true, desktopAppChannelSwitch: true } : {}),
       peerLinks: true,
       threadGroups: true,
+      homeWidgets: true,
       backgroundCompaction: true,
       simlockDeviceHosts: true,
       mcpModeLimitHeader: true,

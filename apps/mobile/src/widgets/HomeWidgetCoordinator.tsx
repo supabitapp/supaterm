@@ -51,7 +51,8 @@ function catalogAtom(locale: string, resolve: MessageResolver, installed: boolea
       const session = get(environmentSession.sessionStateAtom(environmentId));
       if (
         sessionDeniesScope(session, AuthOrchestrationReadScope) ||
-        (config && config.homeWidgets !== true)
+        (config &&
+          (!config.environment.capabilities.homeWidgets || !config.settings.homeWidgetsEnabled))
       )
         continue;
       if (

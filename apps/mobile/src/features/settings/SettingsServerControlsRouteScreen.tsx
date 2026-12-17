@@ -1,4 +1,7 @@
-import { backgroundCompactionDescription } from "@supaterm/client-runtime/contract-labels";
+import {
+  backgroundCompactionDescription,
+  homeWidgetsDescription,
+} from "@supaterm/client-runtime/contract-labels";
 import { OrchestrationSkillsSection } from "./components/OrchestrationSkillsSection";
 import { ThreadBehaviorSettingsRows } from "./ThreadSettingsSections";
 import { AUTO_MARK_DONE_KEYS } from "./autoMarkDoneSettingsSync";
@@ -197,6 +200,13 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
     targets.every((target) => writableEnvironments.has(target.environment.environmentId));
   const displayTargets = pendingWrites > 0 && pendingTargets !== null ? pendingTargets : targets;
   const hasConnectedSelection = targets.length > 0;
+  const supportsLab = (feature: "backgroundCompaction" | "homeWidgets") =>
+    !projectSelected &&
+    displayTargets.every(
+      (target) => target.environment.serverConfig.environment.capabilities[feature] === true,
+    );
+  const showBackgroundCompaction = supportsLab("backgroundCompaction");
+  const showHomeWidgets = supportsLab("homeWidgets");
   const reference = displayTargets[0] ?? null;
   const uniform = <K extends keyof ServerSettings>(key: K) =>
     uniformMobileSetting(displayTargets, key);
@@ -425,13 +435,9 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                     onValueChange={(value) => write({ enableAgentBrowserAccess: value })}
                   />
                 </SettingsSection>
-                {!projectSelected &&
-                  displayTargets.every(
-                    (target) =>
-                      target.environment.serverConfig.environment.capabilities
-                        .backgroundCompaction === true,
-                  ) && (
-                    <SettingsSection title={gt`Labs`}>
+                {(showBackgroundCompaction || showHomeWidgets) && (
+                  <SettingsSection title={gt`Labs`}>
+                    {showBackgroundCompaction && (
                       <SettingsSwitchRow
                         label={gt`Background compaction`}
                         subtitle={managedSubtitle(
@@ -442,8 +448,18 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                         disabled={disabledFor("backgroundCompactionEnabled")}
                         onValueChange={(value) => write({ backgroundCompactionEnabled: value })}
                       />
-                    </SettingsSection>
-                  )}
+                    )}
+                    {showHomeWidgets && (
+                      <SettingsSwitchRow
+                        label={gt`Custom Home Screen widgets (Alpha)`}
+                        subtitle={managedSubtitle("homeWidgetsEnabled", m(homeWidgetsDescription))}
+                        value={uniform("homeWidgetsEnabled")}
+                        disabled={disabledFor("homeWidgetsEnabled")}
+                        onValueChange={(value) => write({ homeWidgetsEnabled: value })}
+                      />
+                    )}
+                  </SettingsSection>
+                )}
                 {!projectSelected && (
                   <SettingsSection
                     title={gt`Compact idle Claude threads`}

@@ -50,6 +50,7 @@
     " tillåter inte projekts layoutkommandon för worktrees."
   ],
   "8c98e3bc48894bde": ["Policyn för ", ["organization"], " tillåter inte länkade miljöer."],
+  "d284e48bbf49a58e": "Låt agenter skapa och uppdatera widgetar för telefonens hemskärm. Dina sparade widgetar finns kvar om du stänger av funktionen.",
   "bba87ea73752fb03": [
     "Förbereder kontext medan agenten arbetar med ",
     ["codex"],
@@ -9731,6 +9732,7 @@
   "f10b70ce3d236ea6": "Låt agenter använda förhandsvisningswebbläsaren i appen.",
   "65be55ab7a5695a0": "Labs",
   "bfe8496c33b2169d": "Komprimering i bakgrunden",
+  "e2a0aaacfc454e01": "Egna widgetar för hemskärmen (alfa)",
   "55c6bf61eb9b363f": "Komprimera inaktiva Claude-trådar",
   "7382b12e2779e9fb": "Välj när Claude ska komprimera en inaktiv tråd med minst 200 000 token.",
   "87fb3f6be3f8e816": ["Återkalla godkännandet för ", ["tool"]],

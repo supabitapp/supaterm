@@ -41,6 +41,7 @@
     "'s policy does not allow project worktree layout commands."
   ],
   "8c98e3bc48894bde": [["organization"], "'s policy does not allow linked environments."],
+  "d284e48bbf49a58e": "Let agents create and update widgets for your phone’s Home Screen. Turning this off keeps your saved widgets.",
   "bba87ea73752fb03": [
     "Prepare context while the agent works with ",
     ["codex"],
@@ -9684,6 +9685,7 @@
   "f10b70ce3d236ea6": "Allow agents to use the in-app preview browser.",
   "65be55ab7a5695a0": "Labs",
   "bfe8496c33b2169d": "Background compaction",
+  "e2a0aaacfc454e01": "Custom Home Screen widgets (Alpha)",
   "55c6bf61eb9b363f": "Compact idle Claude threads",
   "7382b12e2779e9fb": "Choose when Claude compacts an idle thread with at least 200,000 tokens.",
   "87fb3f6be3f8e816": ["Revoke approval for ", ["tool"]],

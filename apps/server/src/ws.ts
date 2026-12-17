@@ -2081,7 +2081,6 @@ export const layerServerConfigWsRpc = (connection: {
         yield* Effect.context<Effect.Services<ReturnType<typeof remoteSshDeviceHosts>>>();
       const shellSyncGeneration = yield* ShellSyncGeneration.ShellSyncGeneration;
       const keybindings = yield* Keybindings.Keybindings;
-      const homeWidgets = yield* HomeWidgets.HomeWidgetService;
       const environmentTheme = yield* EnvironmentTheme.EnvironmentThemeService;
       const externalLauncher = yield* ExternalLauncher.ExternalLauncher;
       const remoteOpenTargets = yield* RemoteOpenTargets.RemoteOpenTargets;
@@ -2164,7 +2163,6 @@ export const layerServerConfigWsRpc = (connection: {
                 }
               : environment,
           auth,
-          ...(homeWidgets.enabled ? { homeWidgets: true } : {}),
           cwd: config.cwd,
           hostname: yield* HostProcess.Hostname,
           homeDirectory: yield* HostProcess.HomeDirectory,
@@ -3622,8 +3620,7 @@ export const layerWsRpc = (
                 Effect.as(backgroundTaskOutput.subscribe(input)),
               ),
             ),
-          [WS_METHODS.homeWidgetsSubscribe]: () =>
-            homeWidgets.enabled ? homeWidgets.subscribeList() : Stream.succeed({ widgets: [] }),
+          [WS_METHODS.homeWidgetsSubscribe]: () => homeWidgets.subscribeList(),
           [WS_METHODS.scheduledTasksSubscribe]: (_input) => scheduledTasks.subscribeList(),
           [WS_METHODS.scheduledTasksUpsert]: (input) => scheduledTasks.upsert(input),
           [WS_METHODS.scheduledTasksSetEnabled]: (input) =>

@@ -187,6 +187,10 @@ export function managedCapabilityDenial(
     : undefined;
 }
 
+export const homeWidgetsDescription = msg(
+  "Let agents create and update widgets for your phone’s Home Screen. Turning this off keeps your saved widgets.",
+);
+
 export const backgroundCompactionDescription = msg`Prepare context while the agent works with ${{ codex: "Codex" }}, ${{ claude: "Claude" }}, ${{ pi: "Pi" }} or ${{ openCode: "OpenCode" }}. ${{ codex: "Codex" }} requires remote compaction v2 and applies changes on the next turn. ${{ openCode: "OpenCode" }} requires 2.3.1 or later and applies changes the next time Supaterm starts its server.`;
 
 /** The contracts `disallowedProviderMessage` English, as translatable sentences. */

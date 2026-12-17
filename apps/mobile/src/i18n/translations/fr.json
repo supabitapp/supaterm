@@ -58,6 +58,7 @@
     ["organization"],
     " n’autorise pas les environnements liés."
   ],
+  "d284e48bbf49a58e": "Autorisez les agents à créer et à mettre à jour des widgets sur l’écran d’accueil de votre téléphone. Si vous désactivez cette option, vos widgets restent enregistrés.",
   "bba87ea73752fb03": [
     "Prépare le contexte pendant que l’agent travaille avec ",
     ["codex"],
@@ -9822,6 +9823,7 @@
   "f10b70ce3d236ea6": "Autorise les agents à utiliser le navigateur d’aperçu intégré.",
   "65be55ab7a5695a0": "Labs",
   "bfe8496c33b2169d": "Compactage en arrière-plan",
+  "e2a0aaacfc454e01": "Widgets personnalisés pour l’écran d’accueil (Alpha)",
   "55c6bf61eb9b363f": "Compacter les fils Claude inactifs",
   "7382b12e2779e9fb": "Choisissez quand Claude compacte un fil inactif contenant au moins 200 000 jetons.",
   "87fb3f6be3f8e816": ["Révoquer l’autorisation de ", ["tool"]],

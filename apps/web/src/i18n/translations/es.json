@@ -52,6 +52,7 @@
     " no permite comandos de diseño de worktrees de proyectos."
   ],
   "8c98e3bc48894bde": ["La política de ", ["organization"], " no permite entornos vinculados."],
+  "d284e48bbf49a58e": "Permite que los agentes creen y actualicen widgets para la pantalla de inicio de tu teléfono. Si desactivas esta opción, conservarás los widgets guardados.",
   "bba87ea73752fb03": [
     "Prepara el contexto mientras el agente trabaja con ",
     ["codex"],
@@ -16987,6 +16988,7 @@
   "4d8fc9313e363b2d": "Abre un hilo en su propia ventana desde el menú de su título o con clic derecho.",
   "d5955ff43dc976f4": "Ventanas emergentes de hilos",
   "a11364b9bfeff82d": "Alfa",
+  "201cb771d610cdad": "Widgets personalizados para la pantalla de inicio",
   "8a9138b7038c4bf7": [
     "Añade tu propio pool de ",
     {
@@ -19679,6 +19681,7 @@
   "299583213d216715": "redimensionar escalar reducir 2000px original resolución completa foto captura subir editor",
   "eb25c2618dd8a4f0": "beta compactar compactación contexto ventana de contexto resumir pausa codex claude pi",
   "29bff69eea67fa90": "beta grupo hilos relacionados barra lateral máquinas añadir a un grupo mover a un grupo organizar proyectos bifurcaciones group",
+  "dde37125cf2ee049": "alfa teléfono móvil iOS Android",
   "a9a30551ce8c448f": "Hosts de dispositivos Simlock",
   "f64cfb78d6194173": "beta alfa simlock callstack simulador emulador ios android grupo préstamo gateway",
   "0419a86dcbff1088": "beta popout emergente separar flotante independiente hilo ventana",

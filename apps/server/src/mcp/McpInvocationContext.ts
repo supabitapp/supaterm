@@ -160,6 +160,7 @@ export interface McpInvocationScope {
   readonly client: McpClientCaller | undefined;
   /** True while Labs → Thread groups is on here; `/mcp` reads it per request. Unset is off. */
   readonly threadGroups?: boolean;
+  readonly homeWidgets?: boolean;
   /**
    * The origin this `/mcp` request reached. Hosted clients cannot see the URL they were
    * configured with, so links they must fetch carry it. Unset in-process.
@@ -236,6 +237,12 @@ export const hiddenWhileThreadGroupsOff = (): boolean => {
   const fiber = Fiber.getCurrent();
   const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
   return scope?.threadGroups === true;
+};
+
+export const hiddenWhileHomeWidgetsOff = (): boolean => {
+  const fiber = Fiber.getCurrent();
+  const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
+  return scope?.homeWidgets === true;
 };
 
 /** `McpSchema.EnabledWhen` for tools that act on the thread's forge, hidden where it has none. */

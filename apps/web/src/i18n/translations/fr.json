@@ -59,6 +59,7 @@
     ["organization"],
     " n’autorise pas les environnements liés."
   ],
+  "d284e48bbf49a58e": "Autorisez les agents à créer et à mettre à jour des widgets sur l’écran d’accueil de votre téléphone. Si vous désactivez cette option, vos widgets restent enregistrés.",
   "bba87ea73752fb03": [
     "Prépare le contexte pendant que l’agent travaille avec ",
     ["codex"],
@@ -17057,6 +17058,7 @@
   "4d8fc9313e363b2d": "Ouvrez un fil dans sa propre fenêtre, depuis le menu de son titre ou par un clic droit.",
   "d5955ff43dc976f4": "Fenêtres de fil détachées",
   "a11364b9bfeff82d": "Alpha",
+  "201cb771d610cdad": "Widgets personnalisés pour l’écran d’accueil",
   "8a9138b7038c4bf7": [
     "Ajoutez votre propre pool ",
     {
@@ -19767,6 +19769,7 @@
   "299583213d216715": "redimensionner réduire 2000px original pleine résolution photo capture envoi éditeur",
   "eb25c2618dd8a4f0": "bêta compacter compactage contexte fenêtre de contexte résumer pause codex claude pi",
   "29bff69eea67fa90": "beta groupe fils liés barre latérale machines ajouter à un groupe déplacer vers un groupe organiser projets forks group",
+  "dde37125cf2ee049": "alpha téléphone mobile iOS Android",
   "a9a30551ce8c448f": "Hôtes d’appareils Simlock",
   "f64cfb78d6194173": "bêta alpha simlock callstack simulateur émulateur ios android pool bail passerelle",
   "0419a86dcbff1088": "beta popout détacher flottante indépendante fil fenêtre",

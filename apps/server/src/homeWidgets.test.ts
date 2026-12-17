@@ -9,12 +9,47 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 
 import * as HomeWidgets from "./homeWidgets.ts";
 import * as Sqlite from "./persistence/Sqlite.ts";
+import * as ServerSettings from "./serverSettings.ts";
 
-const layer = HomeWidgets.layer.pipe(
-  Layer.provideMerge(Layer.merge(Sqlite.layerMemory, NodeCrypto.layerSecureRandom)),
+const layer = (homeWidgetsEnabled = false) =>
+  HomeWidgets.layer.pipe(
+    Layer.provideMerge(
+      Layer.mergeAll(
+        Sqlite.layerMemory,
+        NodeCrypto.layerSecureRandom,
+        ServerSettings.layerTest({ homeWidgetsEnabled }),
+      ),
+    ),
+  );
+
+it.effect(
+  "Labs controls existing subscriptions and direct calls without losing saved widgets",
+  () =>
+    Effect.gen(function* () {
+      const settings = yield* ServerSettings.ServerSettingsService;
+      const widgets = yield* HomeWidgets.HomeWidgetService;
+      const content = {
+        title: "Budget",
+        elements: [{ type: "live", source: "spendingToday" }],
+      } as const;
+      const pull = yield* Stream.toPull(widgets.subscribeList());
+      assert.deepStrictEqual(yield* pull, [{ widgets: [] }]);
+      yield* Effect.flip(widgets.set({ content }));
+      yield* settings.updateSettings({ homeWidgetsEnabled: true });
+      assert.deepStrictEqual(yield* pull, [{ widgets: [] }]);
+      const saved = yield* widgets.set({ content });
+      assert.deepStrictEqual(yield* pull, [{ widgets: [saved] }]);
+      yield* settings.updateSettings({ homeWidgetsEnabled: false });
+      assert.deepStrictEqual(yield* pull, [{ widgets: [] }]);
+      yield* Effect.flip(widgets.list());
+      yield* Effect.flip(widgets.set({ id: saved.id, content }));
+      yield* Effect.flip(widgets.delete(saved.id));
+      yield* settings.updateSettings({ homeWidgetsEnabled: true });
+      assert.deepStrictEqual(yield* pull, [{ widgets: [saved] }]);
+    }).pipe(Effect.provide(layer())),
 );
 
-it.layer(layer)("HomeWidgetService", (it) => {
+it.layer(layer(true))("HomeWidgetService", (it) => {
   it.effect("creates, updates, streams and deletes widgets", () =>
     Effect.gen(function* () {
       const widgets = yield* HomeWidgets.HomeWidgetService;

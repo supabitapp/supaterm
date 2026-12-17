@@ -63,6 +63,7 @@
     ["organization"],
     " erlaubt keine verknüpften Umgebungen."
   ],
+  "d284e48bbf49a58e": "Agenten dürfen Widgets für den Home-Bildschirm deines Smartphones erstellen und aktualisieren. Wenn du diese Option deaktivierst, bleiben deine Widgets gespeichert.",
   "bba87ea73752fb03": [
     "Bereitet den Kontext vor, während der Agent mit ",
     ["codex"],
@@ -17034,6 +17035,7 @@
   "4d8fc9313e363b2d": "Öffne einen Thread in einem eigenen Fenster, über sein Titel- oder Rechtsklickmenü.",
   "d5955ff43dc976f4": "Thread-Pop-out-Fenster",
   "a11364b9bfeff82d": "Alpha",
+  "201cb771d610cdad": "Eigene Widgets für den Home-Bildschirm",
   "8a9138b7038c4bf7": [
     "Füge unter ",
     {
@@ -19732,6 +19734,7 @@
   "299583213d216715": "skalieren verkleinern 2000px original volle auflösung foto screenshot upload eingabefeld",
   "eb25c2618dd8a4f0": "beta komprimieren komprimierung kontext kontextfenster zusammenfassen pause compact codex claude pi",
   "29bff69eea67fa90": "beta gruppe zusammengehörige threads seitenleiste rechner zur gruppe hinzufügen in gruppe verschieben organisieren projekte forks group",
+  "dde37125cf2ee049": "Alpha Smartphone Mobilgerät iOS Android",
   "a9a30551ce8c448f": "Simlock-Geräte-Hosts",
   "f64cfb78d6194173": "beta alpha simlock callstack simulator emulator ios android pool lease gateway",
   "0419a86dcbff1088": "beta popout ablösen schwebend eigenständig thread fenster",

@@ -42,6 +42,7 @@
     "'s policy does not allow project worktree layout commands."
   ],
   "8c98e3bc48894bde": [["organization"], "'s policy does not allow linked environments."],
+  "d284e48bbf49a58e": "Let agents create and update widgets for your phone’s Home Screen. Turning this off keeps your saved widgets.",
   "bba87ea73752fb03": [
     "Prepare context while the agent works with ",
     ["codex"],
@@ -16822,6 +16823,7 @@
   "4d8fc9313e363b2d": "Open a thread in its own window, from its title or right-click menu.",
   "d5955ff43dc976f4": "Thread pop-out windows",
   "a11364b9bfeff82d": "Alpha",
+  "201cb771d610cdad": "Custom Home Screen widgets",
   "8a9138b7038c4bf7": [
     "Add your own",
     " ",
@@ -19476,6 +19478,7 @@
   "299583213d216715": "downscale scale 2000px original full resolution photo screenshot upload composer",
   "eb25c2618dd8a4f0": "beta compact compaction context window summarize pause codex claude pi",
   "29bff69eea67fa90": "beta group related threads sidebar machines add to group move to group organize projects forks",
+  "dde37125cf2ee049": "alpha phone mobile iOS Android",
   "a9a30551ce8c448f": "Simlock device hosts",
   "f64cfb78d6194173": "beta alpha simlock callstack simulator emulator ios android pool lease gateway",
   "0419a86dcbff1088": "beta popout pop out detach floating standalone thread window",

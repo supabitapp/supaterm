@@ -532,6 +532,13 @@ const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
+    id: "home-widgets",
+    title: msg("Custom Home Screen widgets"),
+    to: "/settings/labs",
+    scope: "environment-defaults",
+    searchTerms: [msg("alpha phone mobile iOS Android")],
+  },
+  {
     id: "simlock-hosts",
     title: msg("Simlock device hosts"),
     to: "/settings/labs",

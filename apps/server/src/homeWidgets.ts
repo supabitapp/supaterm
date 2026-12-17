@@ -1,10 +1,10 @@
-import * as Config from "effect/Config";
 import {
   HomeWidget,
   HomeWidgetContent,
   HomeWidgetError,
   HomeWidgetId,
   type HomeWidgetListResult,
+  type ServerSettingsError,
   ThreadId,
 } from "@supaterm/contracts";
 import * as NodeSqliteClient from "@supaterm/shared/nodeSqliteClient";
@@ -17,13 +17,13 @@ import * as PubSub from "effect/PubSub";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Stream from "effect/Stream";
+import * as ServerSettings from "./serverSettings.ts";
 
 const MAX_HOME_WIDGETS = 24;
 
 export class HomeWidgetService extends Context.Service<
   HomeWidgetService,
   {
-    readonly enabled: boolean;
     readonly list: () => Effect.Effect<HomeWidgetListResult, HomeWidgetError>;
     readonly subscribeList: () => Stream.Stream<HomeWidgetListResult, HomeWidgetError>;
     readonly set: (input: {
@@ -67,15 +67,29 @@ const nextUpdatedAt = (previous: string, now: string): string => {
 };
 
 const make = Effect.gen(function* () {
-  const enabled = yield* Config.Boolean("SUPATERM_HOME_WIDGETS").pipe(
-    Effect.orElseSucceed(() => false),
-  );
+  const settings = yield* ServerSettings.ServerSettingsService;
+  const settingsError = (cause: ServerSettingsError) =>
+    new HomeWidgetError({ message: "Could not read Home Screen widget settings.", cause });
+  const whenEnabled = <A>(operation: Effect.Effect<A, HomeWidgetError>) =>
+    settings
+      .withSettingsSnapshot(({ homeWidgetsEnabled }) =>
+        homeWidgetsEnabled
+          ? operation
+          : Effect.fail(
+              new HomeWidgetError({ message: "Custom Home Screen widgets are off in Labs." }),
+            ),
+      )
+      .pipe(
+        Effect.mapError((error) =>
+          error._tag === "HomeWidgetError" ? error : settingsError(error),
+        ),
+      );
   const sql = yield* SqlClient.SqlClient;
   const random = yield* SecureRandom.SecureRandom;
   const changes = yield* PubSub.sliding<void>(1);
   const notifyChanged = PubSub.publish(changes, undefined).pipe(Effect.asVoid);
 
-  const list = Effect.fn("HomeWidgetService.list")(function* () {
+  const readWidgets = Effect.gen(function* () {
     const rows = yield* sql`
       SELECT widget_id AS "id", title, elements_json AS "elements", thread_id AS "threadId",
         created_at AS "createdAt", updated_at AS "updatedAt"
@@ -96,13 +110,27 @@ const make = Effect.gen(function* () {
     return { widgets: widgets.map(toWidget) };
   });
 
+  const savedWidgets = Stream.unwrap(
+    Effect.gen(function* () {
+      const subscription = yield* PubSub.subscribe(changes);
+      return Stream.concat(
+        Stream.fromEffect(readWidgets),
+        Stream.fromSubscription(subscription).pipe(Stream.mapEffect(() => readWidgets)),
+      );
+    }),
+  );
+
   const subscribeList: HomeWidgetService["Service"]["subscribeList"] = () =>
     Stream.unwrap(
       Effect.gen(function* () {
-        const subscription = yield* PubSub.subscribe(changes);
+        const updates = yield* settings.subscribeChanges;
         return Stream.concat(
-          Stream.fromEffect(list()),
-          Stream.fromSubscription(subscription).pipe(Stream.mapEffect(() => list())),
+          Stream.fromEffect(settings.getSettings.pipe(Effect.mapError(settingsError))),
+          updates,
+        ).pipe(
+          Stream.map((current) => current.homeWidgetsEnabled),
+          Stream.changes,
+          Stream.switchMap((enabled) => (enabled ? savedWidgets : Stream.succeed({ widgets: [] }))),
         );
       }),
     );
@@ -186,7 +214,7 @@ const make = Effect.gen(function* () {
       Effect.tap(() => notifyChanged),
       Effect.uninterruptible,
     );
-  });
+  }, whenEnabled);
 
   const remove: HomeWidgetService["Service"]["delete"] = Effect.fn("HomeWidgetService.delete")(
     function* (id) {
@@ -212,9 +240,15 @@ const make = Effect.gen(function* () {
       }
       return { id };
     },
+    whenEnabled,
   );
 
-  return HomeWidgetService.of({ enabled, list, subscribeList, set, delete: remove });
+  return HomeWidgetService.of({
+    list: Effect.fn("HomeWidgetService.list")(() => whenEnabled(readWidgets)),
+    subscribeList,
+    set,
+    delete: remove,
+  });
 });
 
 export const layer = Layer.effect(HomeWidgetService, make);

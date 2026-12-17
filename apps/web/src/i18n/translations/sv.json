@@ -51,6 +51,7 @@
     " tillåter inte projekts layoutkommandon för worktrees."
   ],
   "8c98e3bc48894bde": ["Policyn för ", ["organization"], " tillåter inte länkade miljöer."],
+  "d284e48bbf49a58e": "Låt agenter skapa och uppdatera widgetar för telefonens hemskärm. Dina sparade widgetar finns kvar om du stänger av funktionen.",
   "bba87ea73752fb03": [
     "Förbereder kontext medan agenten arbetar med ",
     ["codex"],
@@ -16918,6 +16919,7 @@
   "4d8fc9313e363b2d": "Öppna en tråd i ett eget fönster från titelmenyn eller högerklicksmenyn.",
   "d5955ff43dc976f4": "Fristående trådfönster",
   "a11364b9bfeff82d": "Alfa",
+  "201cb771d610cdad": "Egna widgetar för hemskärmen",
   "8a9138b7038c4bf7": [
     "Lägg till din egen ",
     {
@@ -19597,6 +19599,7 @@
   "299583213d216715": "skala förminska 2000px original full upplösning foto skärmdump uppladdning redigerare",
   "eb25c2618dd8a4f0": "beta komprimera komprimering kontext kontextfönster sammanfatta paus codex claude pi",
   "29bff69eea67fa90": "beta grupp relaterade trådar sidofält datorer lägg till i grupp flytta till grupp organisera projekt förgreningar group",
+  "dde37125cf2ee049": "alfa telefon mobil iOS Android",
   "a9a30551ce8c448f": "Simlock-enhetsvärdar",
   "f64cfb78d6194173": "beta alpha simlock callstack simulator emulator ios android pool lån gateway",
   "0419a86dcbff1088": "beta popout lossa flytande fristående tråd fönster",
