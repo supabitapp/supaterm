@@ -1,4 +1,5 @@
 import { EnvironmentId, HomeWidgetId, ThreadId, type HomeWidget } from "@supaterm/contracts";
+import { agentActivityStaleMs } from "./agentActivitySnapshot";
 import { mSource } from "gt-react-native";
 import { expect, it } from "vite-plus/test";
 import {
@@ -29,24 +30,27 @@ const widget: HomeWidget = {
   ],
 };
 function entries(environmentId: EnvironmentId) {
-  return buildHomeWidgetEntries({
-    environmentId,
-    environment: environmentId,
-    locale: "en",
-    resolve: mSource,
-    home: "supaterm://",
-    widgets: [widget],
-    limits: {
-      checkedAt: 1000,
-      providers: [75, 25].map((remaining) => ({
-        name: "Account",
-        detail: "",
-        windows: [{ kind: "session", label: "Session", remaining, reset: "" }],
-        expiresAt: 9000,
-        totalWindows: 1,
-      })),
+  return buildHomeWidgetEntries(
+    {
+      environmentId,
+      environment: environmentId,
+      locale: "en",
+      resolve: mSource,
+      home: "supaterm://",
+      widgets: [widget],
+      limits: {
+        checkedAt: 1000,
+        providers: [75, 25, 5].map((remaining) => ({
+          name: "Account",
+          detail: "",
+          windows: [{ kind: "session", label: "Session", remaining, reset: "" }],
+          expiresAt: remaining === 5 ? 1500 : 9000,
+          totalWindows: 1,
+        })),
+      },
     },
-  });
+    2000,
+  );
 }
 it("renders the tightest live window inside a row, retaining expiry and the original thread", () => {
   expect([...widgetSources([widget])]).toEqual(["sessionRemaining"]);
@@ -67,13 +71,37 @@ it("keeps identical widget ids isolated, preserves offline hosts and purges revo
     widgets: { ...entries(first), ...entries(second) },
   };
   expect(Object.keys(previous.widgets)).toHaveLength(2);
-  for (const change of [
-    { remove: first },
-    { ...previous, widgets: {}, enabled: [first, second], offline: [second] },
-    { ...previous, widgets: {}, enabled: [second], offline: [first, second] },
-  ]) {
+  for (const change of [{ remove: first }, { ...previous, widgets: {}, retain: [second] }]) {
     expect(mergeWidgetCatalog(previous, change)?.widgets).toEqual(entries(second));
   }
+});
+
+it("dates live activity at publication without extending an offline copy", () => {
+  const input = {
+    environmentId: first,
+    environment: "Laptop",
+    locale: "en",
+    resolve: mSource,
+    home: "supaterm://",
+    widgets: [
+      { ...widget, elements: [{ type: "live", source: "activeAgents" }] },
+    ] satisfies HomeWidget[],
+    activity: { working: 2, waiting: 0 },
+  };
+  const published = 30 * 60_000;
+  const widgets = buildHomeWidgetEntries(input, published);
+  const expiry = published + agentActivityStaleMs;
+  expect(Object.values(widgets)[0]?.rows[0]?.[0]).toMatchObject({ detail: "2", expiresAt: expiry });
+  const update = {
+    url: "/",
+    empty: "",
+    choose: "",
+    missing: "",
+    refresh: "",
+    widgets: {},
+    retain: [first],
+  };
+  expect(mergeWidgetCatalog({ widgets }, update)?.widgets).toEqual(widgets);
 });
 
 it("expires every live reading and bounds the number of full WidgetKit catalogs", () => {

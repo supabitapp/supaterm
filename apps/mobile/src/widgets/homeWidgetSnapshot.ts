@@ -5,7 +5,7 @@ import { threadURL } from "../lib/appLinking";
 import type { WidgetTheme } from "./widgetTheme";
 import { agentActivityStaleMs, type AgentActivitySnapshot } from "./agentActivitySnapshot";
 import type { SubscriptionUsageSnapshot } from "./subscriptionUsageSnapshot";
-import type { UsageSpendingSnapshot } from "./usageSpendingSnapshot";
+import type { spendingTotals } from "./usageSpendingSnapshot";
 
 export type WidgetSelection = { selection?: string };
 export type WidgetCell = {
@@ -35,7 +35,7 @@ export interface WidgetCatalog {
   url: string;
 }
 export type WidgetUpdate =
-  | ({ enabled: EnvironmentId[]; offline: EnvironmentId[] } & WidgetCatalog)
+  | ({ retain: EnvironmentId[] } & WidgetCatalog)
   | { remove: EnvironmentId };
 export function mergeWidgetCatalog(
   previous: Partial<WidgetCatalog>,
@@ -44,14 +44,13 @@ export function mergeWidgetCatalog(
   const kept = Object.entries(previous.widgets ?? {}).filter(([, widget]) =>
     "remove" in update
       ? widget.environmentId !== update.remove
-      : update.enabled.includes(widget.environmentId) &&
-        update.offline.includes(widget.environmentId),
+      : update.retain.includes(widget.environmentId),
   );
   if ("remove" in update) {
     if (kept.length === Object.keys(previous.widgets ?? {}).length) return;
     return { ...previous, widgets: Object.fromEntries(kept) } as WidgetCatalog;
   }
-  const { offline: _, enabled: __, ...current } = update;
+  const { retain: _, ...current } = update;
   return { ...current, widgets: { ...Object.fromEntries(kept), ...current.widgets } };
 }
 
@@ -104,18 +103,23 @@ export function widgetSources(widgets: readonly HomeWidget[]) {
   return sources;
 }
 
-export function buildHomeWidgetEntries(input: {
+export interface HomeWidgetSource {
   widgets: readonly HomeWidget[];
   environmentId: EnvironmentId;
   environment: string;
-  locale: string;
-  resolve: MessageResolver;
-  home: string;
-  activity?: AgentActivitySnapshot;
+  activity?: Pick<AgentActivitySnapshot, "working" | "waiting">;
   limits?: SubscriptionUsageSnapshot;
-  spending?: UsageSpendingSnapshot;
-  spentAt?: number;
-}) {
+  spending?: ReturnType<typeof spendingTotals> & { checkedAt: number };
+}
+
+export function buildHomeWidgetEntries(
+  input: HomeWidgetSource & {
+    locale: string;
+    resolve: MessageResolver;
+    home: string;
+  },
+  now: number,
+) {
   const { widgets, environmentId, environment, resolve, limits, activity, spending } = input;
   const entries: WidgetCatalog["widgets"] = {};
   for (const widget of widgets) {
@@ -128,31 +132,31 @@ export function buildHomeWidgetEntries(input: {
             source === "activeAgents"
               ? resolve(msg("Active agents"))
               : resolve(msg("Needs attention"));
-          if (!activity || activity.state === "unavailable")
-            return { text, detail: resolve(msg("Unavailable")) };
-          readings.push(activity.checkedAt);
+          if (!activity) return { text, detail: resolve(msg("Unavailable")) };
+          readings.push(now);
           return {
             text,
             detail: String(source === "activeAgents" ? activity.working : activity.waiting),
-            expiresAt: activity.checkedAt + agentActivityStaleMs,
+            expiresAt: now + agentActivityStaleMs,
           };
         }
         case "spendingToday":
         case "spendingWeek": {
           const period = source === "spendingToday" ? "today" : "week";
-          const data = spending?.periods?.[period];
-          if (!data || !spending || !input.spentAt)
+          if (!spending)
             return {
               text: resolve(msg({ context: "widget title, money spent on agents" })`Spending`),
               detail: resolve(msg("Unavailable")),
             };
-          readings.push(input.spentAt);
+          const data = spending[period];
+          readings.push(spending.checkedAt);
           return { text: data.label, detail: data.total, expiresAt: spending.expiresAt };
         }
         case "sessionRemaining":
         case "weeklyRemaining": {
           const kind = source === "sessionRemaining" ? "session" : "weekly";
           const tightest = limits?.providers
+            .filter((provider) => provider.expiresAt > now)
             .flatMap((provider) =>
               provider.windows.filter((w) => w.kind === kind).map((w) => ({ provider, window: w })),
             )

@@ -1,6 +1,7 @@
 import type { EnvironmentId } from "@supaterm/contracts";
 import { useEffect, useSyncExternalStore } from "react";
-import { AppState, Platform } from "react-native";
+import { Platform } from "react-native";
+import { subscribeAppActive } from "../lib/appState";
 
 import {
   withWidgetBindings,
@@ -63,15 +64,21 @@ const spendingPresence = createWidgetPresenceTracker(() =>
   checkAnyWidgetInstalled(["Spending", "UsageHeatmap"]),
 );
 
-export const agentActivityWidgetPresence = createWidgetPresenceTracker(() =>
+const activityPresence = createWidgetPresenceTracker(() =>
   checkAnyWidgetInstalled(["AgentActivity"]),
 );
 
-export function useAgentActivityWidgetInstalled(): boolean {
-  return useSyncExternalStore(
-    agentActivityWidgetPresence.subscribe,
-    agentActivityWidgetPresence.getSnapshot,
-  );
+function usePlacement(presence: typeof activityPresence) {
+  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- widget placement happens outside the app
+  useEffect(() => {
+    void presence.refresh();
+    return subscribeAppActive(() => void presence.refresh());
+  }, [presence]);
+  return useSyncExternalStore(presence.subscribe, presence.getSnapshot);
+}
+
+export function useAgentActivityWidgetInstalled() {
+  return usePlacement(activityPresence);
 }
 
 export function useSubscriptionUsageWidgetInstalled(): boolean {
@@ -85,15 +92,7 @@ export function useUsageSpendingWidgetInstalled(): boolean {
 const homePresence = createWidgetPresenceTracker(() => checkAnyWidgetInstalled(["HomeWidget"]));
 
 export function useHomeWidgetInstalled() {
-  // oxlint-disable-next-line supaterm/no-unreasoned-state-sync -- widget placement happens outside the app
-  useEffect(() => {
-    void homePresence.refresh();
-    const subscription = AppState.addEventListener("change", (state) => {
-      if (state === "active") void homePresence.refresh();
-    });
-    return () => subscription.remove();
-  }, []);
-  return useSyncExternalStore(homePresence.subscribe, homePresence.getSnapshot);
+  return usePlacement(homePresence);
 }
 
 export const subscriptionUsageWidgetPresence =

@@ -212,14 +212,26 @@ function subscriptionUsageText(
   };
 }
 
-function subscriptionUsageProps(
-  accounts: readonly LimitAccount[],
-  now: number,
-  configuredDrivers: ReadonlySet<string>,
-  maxWindowsPerProvider: number,
+export function subscriptionUsageReadings(
+  presentations: LimitPresentations,
   resolve: MessageResolver,
+  maxWindowsPerProvider = 6,
 ): SubscriptionUsageSnapshot {
-  const pools = collectLimitPools(accounts, now);
+  const configuredDrivers = new Set<string>(
+    [...presentations.values()].flatMap((presentation) =>
+      (presentation.serverConfig?.providers ?? [])
+        // Servers report default-enabled drivers even when their CLI is missing.
+        .filter(
+          (provider) =>
+            provider.enabled &&
+            provider.installed &&
+            provider.usageLimits?.unavailable?.reason !== "unsupported",
+        )
+        .map((provider) => provider.driver),
+    ),
+  );
+  const accounts = collectLimitAccounts(presentations);
+  const pools = collectLimitPools(accounts, 0);
   const checked = accounts.flatMap((account) =>
     account.driver === "codex" || account.driver === "claudeAgent"
       ? [Date.parse(account.limits.checkedAt)]
@@ -256,7 +268,7 @@ function subscriptionUsageProps(
           window.resets.filter(isUpcoming).map((reset) => reset.at),
         ),
       );
-      const fresh = Number.isFinite(expiresAt) && expiresAt > now;
+      const fresh = Number.isFinite(expiresAt) && expiresAt > 0;
       const sortedWindows = [...pool.windows].sort(
         (a, b) => a.remainingPercent - b.remainingPercent,
       );
@@ -314,26 +326,7 @@ export function buildSubscriptionUsageSnapshot(
   maxWindowsPerProvider = 6,
   resolve: MessageResolver = mSource,
 ): SubscriptionUsageSnapshot {
-  const configuredDrivers = new Set(
-    [...presentations.values()].flatMap((presentation) =>
-      (presentation.serverConfig?.providers ?? [])
-        // Servers report default-enabled drivers even when their CLI is missing.
-        .filter(
-          (provider) =>
-            provider.enabled &&
-            provider.installed &&
-            provider.usageLimits?.unavailable?.reason !== "unsupported",
-        )
-        .map((provider) => provider.driver),
-    ),
-  );
-  const props = subscriptionUsageProps(
-    collectLimitAccounts(presentations),
-    0,
-    configuredDrivers,
-    maxWindowsPerProvider,
-    resolve,
-  );
+  const props = subscriptionUsageReadings(presentations, resolve, maxWindowsPerProvider);
   return {
     ...props,
     url,

@@ -37,8 +37,11 @@ function publish<Props extends object>(
   }
 }
 
-export async function publishAgentActivity(props: Omit<AgentActivitySnapshot, "checkedAt">) {
-  const snapshot = { ...props, checkedAt: Date.now() };
+export async function publishAgentActivity(
+  props: Omit<AgentActivitySnapshot, "checkedAt">,
+  now: number,
+) {
+  const snapshot = { ...props, checkedAt: now };
   if (!requireOptionalNativeModule("ExpoWidgets")) return;
   const { default: widget } = await import("./AgentActivity");
   publish("AgentActivity", widget, snapshot, agentActivityTimeline(snapshot, snapshot.checkedAt));

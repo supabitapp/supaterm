@@ -7,7 +7,7 @@ import { createWidgetTheme, type WidgetTheme } from "./widgetTheme";
 
 export function useWidgetPublisher<Props extends object>(
   snapshot: Props | null,
-  publish: (props: Props & { theme: WidgetTheme }) => Promise<void>,
+  publish: (props: Props & { theme: WidgetTheme }, now: number) => Promise<void>,
   republishOnBackground = false,
 ) {
   const { themeMode, themeAppearance, themeVariablesByAppearance, isReady } =
@@ -21,7 +21,7 @@ export function useWidgetPublisher<Props extends object>(
     const props = JSON.parse(serialized) as Props;
     const theme = createWidgetTheme(themeMode, themeVariablesByAppearance);
     const send = () =>
-      void publish({ ...props, theme }).catch((error: unknown) =>
+      void publish({ ...props, theme }, Date.now()).catch((error: unknown) =>
         console.warn("Could not update Home Screen widget", error),
       );
     send();

@@ -1,12 +1,14 @@
 import { EnvironmentId, type UsageProviderKind, type UsageSummary } from "@supaterm/contracts";
 import { enumerateDays } from "@supaterm/shared/usageFormat";
 import type { DailyTotals } from "@supaterm/shared/usageMerge";
+import { mSource } from "gt-react-native";
 import { describe, expect, it } from "vite-plus/test";
 
-import type { EnvironmentUsageStatus } from "../state/usage";
 import {
   buildUsageSpendingSnapshot,
+  spendingTotals,
   usageReadAt,
+  type WidgetUsage,
   usageSpendingTimeline,
 } from "./usageSpendingSnapshot";
 
@@ -39,12 +41,17 @@ const build = (daily: readonly DailyTotals[] | null) =>
 
 describe("buildUsageSpendingSnapshot", () => {
   it("totals each period against the one before it, split by provider", () => {
-    const { periods } = build([
+    const daily = [
       day("2026-12-06", { claude: 6, codex: 2 }),
       day("2026-12-05", { codex: 10 }),
       day("2026-11-30", { claude: 4 }),
       day("2026-11-29", { claude: 1 }),
-    ]);
+    ];
+    const { periods, expiresAt } = build(daily);
+    const totals = spendingTotals(days, daily, "en-US", mSource);
+    expect(periods?.today).toMatchObject(totals.today);
+    expect(periods?.week).toMatchObject(totals.week);
+    expect(totals.expiresAt).toBe(expiresAt);
 
     expect(periods?.today).toMatchObject({
       label: "Today",
@@ -118,21 +125,10 @@ describe("buildUsageSpendingSnapshot", () => {
 });
 
 describe("usageReadAt", () => {
-  const environment = (
-    id: string,
-    state: { connected: boolean; readAt?: string; spent?: boolean },
-  ): EnvironmentUsageStatus => ({
+  const environment = (id: string, readAt: string, spent = false): WidgetUsage => ({
     environmentId: EnvironmentId.make(id),
     label: id,
-    isPending: false,
-    isConnected: state.connected,
-    canReadDiagnostics: true,
-    accessRequests: [],
-    error: null,
-    summary:
-      state.readAt === undefined
-        ? null
-        : ({ readAt: state.readAt, buckets: state.spent ? [{}] : [] } as unknown as UsageSummary),
+    summary: { readAt, buckets: spent ? [{}] : [] } as unknown as UsageSummary,
   });
   const merged = (contributing: string[] = [], incompatible: string[] = []) => ({
     contributingEnvironments: contributing.map((id) => EnvironmentId.make(id)),
@@ -147,54 +143,41 @@ describe("usageReadAt", () => {
 
   it("waits while a connected environment has not reported", () => {
     expect(
-      usageReadAt(
-        [
-          environment("fast", { connected: true, readAt, spent: true }),
-          environment("slow", { connected: true }),
-        ],
-        merged(["fast"]),
-      ),
+      usageReadAt([environment("fast", readAt, true), "pending"], merged(["fast"])),
     ).toBeNull();
   });
 
   it("publishes reporting environments while offline ones stay unanswered", () => {
-    expect(
-      usageReadAt(
-        [
-          environment("fast", { connected: true, readAt, spent: true }),
-          environment("asleep", { connected: false }),
-        ],
-        merged(["fast"]),
-      ),
-    ).toEqual([Date.parse(readAt)]);
+    expect(usageReadAt([environment("fast", readAt, true), "offline"], merged(["fast"]))).toEqual([
+      Date.parse(readAt),
+    ]);
+  });
+
+  it("clears saved totals on denial even while other hosts are offline or loading", () => {
+    expect(usageReadAt(["denied"], merged())).toEqual([]);
+    expect(usageReadAt(["denied", "offline", "pending"], merged())).toEqual([]);
+    expect(usageReadAt(["denied", environment("allowed", readAt)], merged())).toEqual([
+      Date.parse(readAt),
+    ]);
   });
 
   it("publishes a host that spent nothing", () => {
-    expect(usageReadAt([environment("idle", { connected: true, readAt })], merged())).toEqual([
-      Date.parse(readAt),
-    ]);
+    expect(usageReadAt([environment("idle", readAt)], merged())).toEqual([Date.parse(readAt)]);
   });
 
   it("does not date the totals by a scan the merge dropped as a duplicate", () => {
     expect(
       usageReadAt(
-        [
-          environment("fresh", { connected: true, readAt, spent: true }),
-          environment("duplicate", { connected: true, readAt: earlier, spent: true }),
-        ],
+        [environment("fresh", readAt, true), environment("duplicate", earlier, true)],
         merged(["fresh"]),
       ),
     ).toEqual([Date.parse(readAt)]);
   });
 
   it("keeps the last totals when nothing compatible reported", () => {
-    expect(
-      usageReadAt([environment("old", { connected: true, readAt })], merged([], ["old"])),
-    ).toBeNull();
-    expect(usageReadAt([environment("asleep", { connected: false })], merged())).toBeNull();
-    expect(
-      usageReadAt([environment("dropped", { connected: true, readAt, spent: true })], merged()),
-    ).toBeNull();
+    expect(usageReadAt([environment("old", readAt)], merged([], ["old"]))).toBeNull();
+    expect(usageReadAt(["offline"], merged())).toBeNull();
+    expect(usageReadAt([environment("dropped", readAt, true)], merged())).toBeNull();
     expect(usageReadAt([], merged())).toEqual([]);
   });
 });

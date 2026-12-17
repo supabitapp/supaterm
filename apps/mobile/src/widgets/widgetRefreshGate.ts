@@ -1,4 +1,27 @@
+import type { SupervisorConnectionState } from "@supaterm/client-runtime/connection";
+import { sessionDeniesScope } from "@supaterm/client-runtime/state/session";
+import type { AuthEnvironmentScope, AuthSessionState } from "@supaterm/contracts";
+import type { AsyncResult } from "effect/reactivity";
 import { createWidgetRefresher, WIDGET_REFRESH_INTERVAL } from "./subscriptionUsageSnapshot";
+
+export function widgetScopeAccess(
+  connection: SupervisorConnectionState | null,
+  session: AsyncResult.AsyncResult<AuthSessionState, unknown>,
+  scope: AuthEnvironmentScope,
+) {
+  const failure = connection?.lastFailure;
+  if (
+    (connection?.phase === "blocked" &&
+      failure?.hop === "server" &&
+      failure.reason === "authentication" &&
+      failure.failureCause === "session_revoked") ||
+    sessionDeniesScope(session, scope)
+  )
+    return "denied";
+  if (connection?.phase !== "connected" || connection.heldOffline || session._tag === "Failure")
+    return "offline";
+  return session._tag === "Success" ? "granted" : "pending";
+}
 
 export interface WidgetPresenceTracker {
   readonly getSnapshot: () => boolean;

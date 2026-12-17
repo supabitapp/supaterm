@@ -1,12 +1,59 @@
+import {
+  AVAILABLE_CONNECTION_STATE,
+  ConnectionBlockedError,
+} from "@supaterm/client-runtime/connection";
+import {
+  AuthDiagnosticsReadScope,
+  AuthOrchestrationReadScope,
+  type AuthSessionState,
+} from "@supaterm/contracts";
+import { AsyncResult } from "effect/reactivity";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { WIDGET_REFRESH_INTERVAL } from "./subscriptionUsageSnapshot";
 import {
+  widgetScopeAccess,
   withWidgetBindings,
   createWidgetPresenceTracker,
   installGatedWidgetRefresh,
   resolveWidgetInstalled,
 } from "./widgetRefreshGate";
+
+it("drops a revoked pairing before a session loads but keeps offline and working alternate routes", () => {
+  const scope = AuthOrchestrationReadScope;
+  const granted = AsyncResult.success<AuthSessionState>({
+    authenticated: true,
+    auth: {
+      policy: "remote-reachable",
+      bootstrapMethods: [],
+      sessionMethods: [],
+      sessionCookieName: "session",
+    },
+    scopes: [scope],
+  });
+  const revoked = {
+    ...AVAILABLE_CONNECTION_STATE,
+    phase: "blocked" as const,
+    lastFailure: new ConnectionBlockedError({
+      reason: "authentication",
+      hop: "server",
+      failureCause: "session_revoked",
+      detail: "Session revoked",
+    }),
+  };
+  expect(widgetScopeAccess(revoked, AsyncResult.initial(), scope)).toBe("denied");
+  expect(widgetScopeAccess(revoked, granted, scope)).toBe("denied");
+  expect(widgetScopeAccess({ ...revoked, phase: "backoff" }, granted, scope)).toBe("offline");
+  const connected = {
+    ...AVAILABLE_CONNECTION_STATE,
+    phase: "connected" as const,
+    refusedRouteIds: ["lan"],
+  };
+  expect(widgetScopeAccess(connected, granted, scope)).toBe("granted");
+  expect(widgetScopeAccess(connected, granted, AuthDiagnosticsReadScope)).toBe("denied");
+  expect(widgetScopeAccess(connected, AsyncResult.initial(), scope)).toBe("pending");
+  expect(widgetScopeAccess(connected, AsyncResult.fail("Network error"), scope)).toBe("offline");
+});
 
 it("refreshes only bound environments until the corresponding built-in widget is installed", async () => {
   const gate = withWidgetBindings<string>(createWidgetPresenceTracker(async () => true));

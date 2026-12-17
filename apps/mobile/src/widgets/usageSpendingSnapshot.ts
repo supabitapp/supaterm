@@ -1,11 +1,10 @@
 import type { UsageProviderKind } from "@supaterm/contracts";
 import { buildUsageCalendar, formatDayShort, formatUsd } from "@supaterm/shared/usageFormat";
-import type { DailyTotals, MergedUsage } from "@supaterm/shared/usageMerge";
+import type { DailyTotals, EnvironmentUsage, MergedUsage } from "@supaterm/shared/usageMerge";
 import { msg, mSource } from "gt-react-native";
 
 import { PROVIDER_LABEL, providerColors } from "../features/usage/providerColors";
 import type { MessageResolver } from "../i18n/messages";
-import type { EnvironmentUsageStatus } from "../state/usage";
 import type { WidgetTheme } from "./widgetTheme";
 
 export const USAGE_WIDGET_DAYS = 90;
@@ -117,6 +116,36 @@ function comparisonText(
   }
 }
 
+function periodTotal(
+  period: SpendingPeriod,
+  costs: readonly number[],
+  locale: string,
+  resolve: MessageResolver,
+) {
+  const amount = sum(costs.slice(-PERIOD_DAYS[period]));
+  const total = formatUsd(amount, locale);
+  return { amount, text: { ...periodText(period, total, resolve), total } };
+}
+
+export function spendingTotals(
+  days: readonly string[],
+  daily: readonly DailyTotals[],
+  locale: string,
+  resolve: MessageResolver,
+) {
+  const { costs } = dailyCosts(days, daily);
+  return {
+    today: periodTotal("today", costs, locale, resolve).text,
+    week: periodTotal("week", costs, locale, resolve).text,
+    expiresAt: midnightAfter(days.at(-1) ?? ""),
+  };
+}
+
+function dailyCosts(days: readonly string[], daily: readonly DailyTotals[]) {
+  const byDay = new Map(daily.map((totals) => [totals.day, totals]));
+  return { byDay, costs: days.map((day) => byDay.get(day)?.costUsd ?? 0) };
+}
+
 function periodSummary(
   period: SpendingPeriod,
   days: readonly string[],
@@ -126,9 +155,8 @@ function periodSummary(
   resolve: MessageResolver,
 ): SpendingPeriodSummary {
   const length = PERIOD_DAYS[period];
-  const current = costs.slice(-length);
   const previous = costs.slice(-2 * length, -length);
-  const total = sum(current);
+  const { amount: total, text } = periodTotal(period, costs, locale, resolve);
   const providerCosts = new Map<UsageProviderKind, number>();
   for (const day of days.slice(-length)) {
     for (const [provider, totals] of byDay.get(day)?.byProvider ?? []) {
@@ -139,10 +167,8 @@ function periodSummary(
   const bars = costs.slice(-barCount);
   const barDays = days.slice(-barCount);
   const busiest = Math.max(...bars);
-  const formattedTotal = formatUsd(total, locale);
   return {
-    ...periodText(period, formattedTotal, resolve),
-    total: formattedTotal,
+    ...text,
     comparison: comparisonText(period, total - sum(previous), locale, resolve),
     bars: bars.map((cost, index) => ({
       day: barDays[index] ?? "",
@@ -218,8 +244,7 @@ export function buildUsageSpendingSnapshot({
     expiresAt: midnightAfter(days.at(-1) ?? ""),
   };
   if (daily === null) return { ...text, asOf: "" };
-  const byDay = new Map(daily.map((totals) => [totals.day, totals]));
-  const costs = days.map((day) => byDay.get(day)?.costUsd ?? 0);
+  const { byDay, costs } = dailyCosts(days, daily);
   const summary = (period: SpendingPeriod) =>
     periodSummary(period, days, costs, byDay, locale, resolve);
   return {
@@ -239,34 +264,23 @@ export function buildUsageSpendingSnapshot({
   };
 }
 
-/**
- * When each reporting environment last read usage, or null while a connected one is still loading
- * or none reported a compatible summary. Offline hosts never block; the widgets keep their last totals.
- */
+export type WidgetUsage = EnvironmentUsage | "pending" | "offline" | "denied";
+
 export function usageReadAt(
-  environments: readonly EnvironmentUsageStatus[],
+  environments: readonly WidgetUsage[],
   merged: Pick<MergedUsage, "contractMismatches" | "contributingEnvironments">,
 ): number[] | null {
-  if (
-    environments.some(
-      (environment) =>
-        environment.isConnected && environment.summary === null && environment.error === null,
-    )
-  ) {
-    return null;
-  }
+  const clear = environments.includes("denied") || environments.length === 0;
+  if (!clear && environments.includes("pending")) return null;
   const incompatible = new Set(merged.contractMismatches.map((mismatch) => mismatch.environmentId));
   const contributing = new Set(merged.contributingEnvironments);
-  const reported = environments.flatMap((environment) =>
-    environment.summary !== null && !incompatible.has(environment.environmentId)
-      ? [{ id: environment.environmentId, summary: environment.summary }]
-      : [],
-  );
-  // A scan the merge dropped as a duplicate does not date the totals; one that found no spend does.
-  const readAt = reported.flatMap(({ id, summary }) =>
-    contributing.has(id) || summary.buckets.length === 0 ? [Date.parse(summary.readAt)] : [],
-  );
-  return readAt.length > 0 || environments.length === 0 ? readAt : null;
+  const readAt = environments.flatMap((source) => {
+    if (typeof source === "string" || incompatible.has(source.environmentId)) return [];
+    return contributing.has(source.environmentId) || source.summary.buckets.length === 0
+      ? [Date.parse(source.summary.readAt)]
+      : [];
+  });
+  return readAt.length || clear ? readAt : null;
 }
 
 export function usageSpendingTimeline(snapshot: UsageSpendingSnapshot, now: number) {
