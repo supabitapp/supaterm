@@ -1,4 +1,4 @@
-import { recolorHex, type Channel } from "./channels.ts";
+import { recolorCoreHex, recolorHex, type Channel } from "./channels.ts";
 
 /** Two blurred copies of B under its pixels, so the glow follows the animation. */
 export interface BoltGlow {
@@ -43,10 +43,10 @@ export const ERROR: BoltPalette = { ink: "#FF4640", pulse: "#FFC9C2", gradient: 
 
 /** `palette` with its gold turned to `channel`'s hue. */
 export const inChannel = (palette: BoltPalette, channel: Channel): BoltPalette => ({
-  ink: recolorHex(palette.ink, channel),
-  pulse: recolorHex(palette.pulse, channel),
+  ink: recolorCoreHex(palette.ink, channel),
+  pulse: recolorCoreHex(palette.pulse, channel),
   gradient:
-    palette.gradient?.map(([at, colour]) => [at, recolorHex(colour, channel)] as const) ?? null,
+    palette.gradient?.map(([at, colour]) => [at, recolorCoreHex(colour, channel)] as const) ?? null,
   glow: palette.glow && {
     ...palette.glow,
     far: recolorHex(palette.glow.far, channel),
