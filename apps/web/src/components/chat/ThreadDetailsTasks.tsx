@@ -91,7 +91,13 @@ export function ThreadDetailsTasks({
         </Button>
       }
     >
-      <ScrollArea data-thread-details-task-list scrollFade className="h-auto max-h-48">
+      <ScrollArea
+        data-thread-details-task-list
+        scrollFade
+        chainVerticalScroll
+        observeContent
+        className="h-auto max-h-48"
+      >
         <ul className={cn("flex flex-col text-xs", THREAD_DETAILS_PANEL_BORDERLESS_INSET_CLASS)}>
           {!expanded && !current ? (
             <li className="py-1 text-muted-foreground/60">{gt`All done`}</li>
