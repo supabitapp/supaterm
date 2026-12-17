@@ -385,8 +385,8 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
         />
       ) : null}
       <SidebarThreadUndoNotice />
-      <SidebarUpdatePill />
       <SidebarHostPressureWarning />
+      <SidebarUpdatePill />
       <SidebarHelpItem closeMobileSidebar={closeMobileSidebar} />
     </SidebarMenu>
   );
