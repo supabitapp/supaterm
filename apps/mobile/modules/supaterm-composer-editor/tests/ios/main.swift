@@ -235,6 +235,7 @@ check(dropEditor.canPaste([imageProvider]), "An unlocked composer must accept im
 print("Composer image-drop eligibility checks passed")
 
 private final class ImmediateImageProvider: NSItemProvider {
+  override var registeredTypeIdentifiers: [String] { [UTType.image.identifier] }
   let image: UIImage
   private(set) var loadCount = 0
 
