@@ -120,7 +120,7 @@ export type HostLoadMetric = Exclude<keyof HostLoadSample, "sampledAt">;
 /** A `null` column marks a pause in sampling, so the graph never joins samples across it. */
 export type HostLoadHistory = ReadonlyArray<HostLoadSample | null>;
 
-export const HOST_LOAD_HISTORY_COLUMNS = 32;
+const HOST_LOAD_HISTORY_COLUMNS = 32;
 const HOST_LOAD_GAP_MS = 30_000;
 
 export function hostLoadSampleOf(
