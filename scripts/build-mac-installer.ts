@@ -17,6 +17,7 @@ import { Command, Flag } from "effect/cli";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import { BRAND_ASSET_PATHS } from "./lib/brand-assets.ts";
+import { MAC_INSTALLER_BOLT_FILE_NAME, macInstallerBolt } from "./lib/mac-installer-bolt.ts";
 import { MAC_ICON_NAME, macIconCompilerArguments } from "./lib/mac-icon-assets.ts";
 import { codesignArgs, MacSigningConfig, notarytoolSubmitArgs } from "./lib/mac-signing.ts";
 
@@ -37,6 +38,8 @@ export class MacInstallerCommandFailedError extends Schema.TaggedError<MacInstal
     return `${this.command} exited with code ${this.exitCode}.`;
   }
 }
+
+const encodeJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 
 // hdiutil intermittently fails with "Resource busy" on CI runners.
 const retryHdiutil = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
@@ -119,6 +122,10 @@ const buildMacInstaller = Effect.fn("buildMacInstaller")(function* (input: {
   yield* fs.copyFile(
     path.join(iconDir, `${MAC_ICON_NAME}.icns`),
     path.join(imageRoot, ".VolumeIcon.icns"),
+  );
+  yield* fs.writeFileString(
+    path.join(resources, MAC_INSTALLER_BOLT_FILE_NAME),
+    yield* encodeJson(macInstallerBolt()),
   );
 
   yield* run("codesign", codesignArgs(identity, appDir));

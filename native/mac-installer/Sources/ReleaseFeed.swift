@@ -54,7 +54,7 @@ enum ReleaseFeed {
       let file = files.first(where: { $0["url"]?.hasSuffix(suffix) == true }),
       let name = file["url"],
       let sha512 = file["sha512"],
-      let size = file["size"].flatMap(Int64.init)
+      let size = file["size"].flatMap(Int64.init), size > 0
     else { throw InstallerError.noBuildForThisMac }
 
     let url = releasesURL.appending(path: "download/v\(version)/\(name)")
