@@ -12,6 +12,9 @@ on:
       build_run_id:
         required: true
         type: string
+      screenshots_run_id:
+        required: true
+        type: string
     secrets:
       EXPO_TOKEN:
         required: true
@@ -37,7 +40,7 @@ on:
         required: true
         type: string
       screenshots_run_id:
-        description: Optional Mobile Store Review run containing captured screenshots
+        description: Optional Mobile Production or Mobile Store Review run with validated screenshots
         required: false
         type: string
 
