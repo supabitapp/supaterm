@@ -2,16 +2,27 @@
 set -euo pipefail
 
 team=$(node -p 'require("./.github/scripts/apple-team.cjs").resolveAppleTeamId(process.env.MACOS_SIGNING_TEAM_ID)')
-requirement="=anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] exists and certificate leaf[field.1.2.840.113635.100.6.1.13] exists and certificate leaf[subject.OU] = \"$team\""
+developer_id="=anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] exists and certificate leaf[field.1.2.840.113635.100.6.1.13] exists"
+release_signer="certificate leaf[subject.OU] = \"$team\""
 
 verify_code() {
-  codesign --verify --strict -R "$requirement" "$@"
+  local signers=$1
+  shift
+  codesign --verify --strict -R "$developer_id and ($signers)" "$@"
 }
 
 verify_native_files() {
+  local cli_root=${2-} signers
+  local cli_dependency_bin='^node_modules/@[^/]+/sdk-darwin-(arm64|x64)/bin/(rg|[^/]+sandbox)$'
   find "$1" -type f -exec file -0 -0 -N {} + |
     while IFS= read -r -d '' path && IFS= read -r -d '' type; do
-      if [[ "$type" == Mach-O* ]]; then verify_code "$path"; fi
+      [[ "$type" == Mach-O* ]] || continue
+      signers=$release_signer
+      if [[ -n "$cli_root" && "$type" == 'Mach-O 64-bit executable '* &&
+            "${path#"$cli_root"/}" =~ $cli_dependency_bin ]]; then
+        signers+=' or certificate leaf[subject.OU] = "DCNK4UB866"'
+      fi
+      verify_code "$signers" "$path"
     done
 }
 
@@ -22,7 +33,7 @@ verify_app() {
     echo "Expected one macOS app in $root." >&2
     return 1
   }
-  verify_code --deep "${apps[0]}"
+  verify_code "$release_signer" --deep "${apps[0]}"
   verify_native_files "${apps[0]}"
 }
 
@@ -42,7 +53,7 @@ case "$archive" in
   *.dmg)
     # The desktop DMG can be an unsigned container for a signed app.
     if [[ "$archive" == */supaterm-installer.dmg ]] || codesign -d "$archive" 2>/dev/null; then
-      verify_code "$archive"
+      verify_code "$release_signer" "$archive"
     fi
     hdiutil attach -nobrowse -readonly -mountpoint "$mount" "$archive" >/dev/null
     mounted=true
@@ -54,8 +65,9 @@ case "$archive" in
     ;;
   *.tar.gz)
     tar -xzf "$archive" -C "$work"
-    verify_code "$work"/*/supaterm
-    verify_native_files "$work"
+    cli_executable=("$work"/*/supaterm)
+    verify_code "$release_signer" "${cli_executable[@]}"
+    verify_native_files "$work" "${cli_executable[0]%/*}"
     ;;
   *)
     echo "Unsupported macOS release archive: $archive" >&2
