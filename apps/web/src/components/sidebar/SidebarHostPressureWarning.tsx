@@ -141,6 +141,8 @@ export const SidebarHostPressureWarning = memo(function SidebarHostPressureWarni
 });
 
 const titleGroup = (kind: HostPressureKind) => (kind === "io" ? "cpu" : kind);
+const hasSeveralTitles = (kinds: ReadonlyArray<HostPressureKind>) =>
+  new Set(kinds.map(titleGroup)).size > 1;
 const startsTitleGroup = (kinds: ReadonlyArray<HostPressureKind>, index: number) =>
   index === 0 || titleGroup(kinds[index]!) !== titleGroup(kinds[index - 1]!);
 
@@ -172,7 +174,11 @@ function kindTitle(gt: GT, kind: HostPressureKind, name: string | null): string 
   }
 }
 
-function kindExplanation(gt: GT, kind: HostPressureKind, pressure: HostPressure | null): string {
+function kindExplanation(
+  gt: GT,
+  kind: HostPressureKind,
+  pressure: HostPressure | null,
+): string | null {
   switch (kind) {
     case "memory":
       return gt`Agents keep waiting while the system frees up memory, so they may stop responding. Stopping the largest agent helps the rest.`;
@@ -181,9 +187,8 @@ function kindExplanation(gt: GT, kind: HostPressureKind, pressure: HostPressure 
         ? gt`Agents fail once the disk is full. Remove worktrees you no longer need.`
         : gt`${{ free: formatBytes(pressure.diskFreeBytes) }} left where Supaterm keeps its data and worktrees. Agents fail once it is full. Remove worktrees you no longer need.`;
     case "cpu":
-      return gt`Work waits for a free CPU most of the time, so agents and builds run slowly.`;
     case "io":
-      return gt`Work waits on disk reads and writes most of the time, so agents run slowly.`;
+      return null;
   }
 }
 
@@ -194,20 +199,26 @@ function KindExplanations(props: {
 }) {
   const gt = useGT();
   const m = useMessages();
-  return props.kinds.map((kind, index) => (
-    <div key={kind} className={index === 0 ? undefined : "mt-3"}>
-      {startsTitleGroup(props.kinds, index) ? (
-        <PopoverTitle>
-          <span className="wrap-anywhere">{kindTitle(gt, kind, props.machineName)}</span>
-        </PopoverTitle>
-      ) : null}
-      <p className="mt-1 max-w-64 text-2xs text-muted-foreground">
-        {kind === "memory" && props.pressure?.macOSMemory
-          ? m(macOSMemoryMessage(props.pressure.macOSMemory, formatBytes))
-          : kindExplanation(gt, kind, props.pressure)}
-      </p>
-    </div>
-  ));
+  return props.kinds.map((kind, index) => {
+    const showTitle = startsTitleGroup(props.kinds, index);
+    const explanation =
+      kind === "memory" && props.pressure?.macOSMemory
+        ? m(macOSMemoryMessage(props.pressure.macOSMemory, formatBytes))
+        : kindExplanation(gt, kind, props.pressure);
+    if (!showTitle && explanation === null) return null;
+    return (
+      <div key={kind} className={index === 0 ? undefined : "mt-3"}>
+        {showTitle ? (
+          <PopoverTitle>
+            <span className="wrap-anywhere">{kindTitle(gt, kind, props.machineName)}</span>
+          </PopoverTitle>
+        ) : null}
+        {explanation === null ? null : (
+          <p className="mt-1 max-w-64 text-2xs text-muted-foreground">{explanation}</p>
+        )}
+      </div>
+    );
+  });
 }
 
 function MachinesDetails(props: { readonly strained: ReadonlyArray<Strained> }) {
@@ -222,7 +233,7 @@ function MachinesDetails(props: { readonly strained: ReadonlyArray<Strained> }) 
       {props.strained.map((entry) => (
         <section key={entry.environmentId} className="mt-3 border-t border-border/60 pt-2">
           <p className="truncate text-xs font-medium">{entry.label}</p>
-          {kinds.length > 1 ? (
+          {hasSeveralTitles(kinds) ? (
             <p className="mt-0.5 text-2xs text-muted-foreground">
               {[...new Set(entry.kinds.map((kind) => kindTitle(gt, kind, null)))].join(" · ")}
             </p>
