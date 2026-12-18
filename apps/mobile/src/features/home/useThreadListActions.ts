@@ -58,8 +58,6 @@ function environmentSupportsAutoMarkDoneOptOut(
   return appAtomRegistry.get(environmentServerConfigsAtom).has(environmentId);
 }
 
-const STOP_BEFORE_DONE_TIMEOUT_MS = 20_000;
-
 type ThreadListAction = "archive" | "unarchive" | "delete" | "mark-done" | "reopen";
 
 const ACTION_FAILURES: Record<ThreadListAction, string> = {
@@ -537,7 +535,7 @@ export function useThreadListActions(): {
         scopeThreadRef(thread.environmentId, thread.id),
       ),
       predicate: (shell) => shell === null || !threadRuntimeBlocksDone(shell.runtime),
-      timeoutMs: STOP_BEFORE_DONE_TIMEOUT_MS,
+      timeoutMs: 20_000,
     });
     return commitMarkThreadDone(liveThread(thread));
   };
