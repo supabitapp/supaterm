@@ -73,7 +73,7 @@ All of these hold before you report the port ready:
 
 1. `upstream.py advance --ledger <ledger> --through <target>`, then commit `sync.json` with the port.
 2. `upstream.py attribution --ledger <ledger> --check origin/main..HEAD` must credit every upstream author and find no AI trailers.
-3. Report the range, decisions, grouped skips, the checklist and unverified lines, and file follow-ups as issues.
+3. Report the range, decisions, grouped skips, the checklist and unverified lines, and a numbered list of follow-ups. Each follow-up says what is left, why, and what you recommend. Never file GitHub issues for follow-ups; the maintainer decides what to track.
 
 Open a PR only when the maintainer asks. If the port lands through a PR, merge it with a merge commit, not a squash, so the import commit keeps its trailers. Reverting the port reverts `sync.json` with it.
 
