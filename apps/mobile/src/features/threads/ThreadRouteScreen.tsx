@@ -1581,6 +1581,8 @@ function ThreadRouteContent(
         onEditTask: handleEditFailedCreation,
       };
     }
+    // Its message shows why it stopped and how to retry; nothing is starting.
+    if (selectedThreadCreation.message.failure !== undefined) return { kind: "held" };
     return {
       kind: "preparing",
       preparingWorktree: selectedThreadCreation.message.creation?.workspaceMode === "worktree",

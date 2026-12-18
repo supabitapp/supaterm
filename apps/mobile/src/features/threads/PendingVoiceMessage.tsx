@@ -15,7 +15,14 @@ import {
   removePendingThreadCreation,
   removeThreadOutboxMessage,
 } from "../../state/thread-outbox-removal";
-import { transcribingQueuedMessageIdsAtom } from "../../state/use-thread-outbox";
+import { appAtomRegistry } from "../../state/atom-registry";
+import {
+  dispatchingQueuedMessageIdsAtom,
+  holdDeletingQueuedMessage,
+  releaseDeletingQueuedMessage,
+  transcribingQueuedMessageIdsAtom,
+} from "../../state/use-thread-outbox";
+import { forgetWorkspaceThread } from "../layout/workspace/workspace-selection-store";
 
 export function PendingVoiceMessageBody(props: {
   readonly messageId: MessageId;
@@ -50,34 +57,51 @@ export function PendingVoiceMessageBody(props: {
 }
 
 function discard(message: QueuedThreadMessage, m: M, leaveThread: () => void) {
-  const revision = threadOutboxRevision(message.messageId);
   const failed = (error?: unknown) =>
     Dialog.alert(
       m(msg("Could not discard the message")),
       error instanceof Error ? error.message : m(msg("Try again.")),
     );
-  // A recording that starts its thread takes the thread and its queued follow-ups with it.
-  const remove = message.creation
-    ? () =>
-        removePendingThreadCreation(
-          message,
-          () => threadOutboxRevision(message.messageId) === revision,
-        ).then((removed) => {
-          if (removed) leaveThread();
-          return removed;
-        })
-    : () => removeThreadOutboxMessage(message, revision);
-  Dialog.confirm({
-    title: m(msg("Discard voice message?")),
-    message: message.creation
-      ? m(msg("The recording and this unsent thread will be deleted."))
-      : m(msg("The recording will be deleted.")),
-    confirmText: m(msg({ context: "verb, deletes the voice recording" })`Discard`),
-    destructive: true,
-    onConfirm: () => {
-      void remove().then((removed) => removed || failed(), failed);
+  const confirm = (onConfirm: () => Promise<boolean>, onCancel?: () => void) =>
+    Dialog.confirm({
+      title: m(msg("Discard voice message?")),
+      message: message.creation
+        ? m(msg("The recording and this unsent thread will be deleted."))
+        : m(msg("The recording will be deleted.")),
+      confirmText: m(msg({ context: "verb, deletes the voice recording" })`Discard`),
+      destructive: true,
+      ...(onCancel ? { onCancel } : {}),
+      onConfirm: () => {
+        void onConfirm().then((removed) => removed || failed(), failed);
+      },
+    });
+  const messageId = message.messageId;
+  if (!message.creation) {
+    const revision = threadOutboxRevision(messageId);
+    confirm(() => removeThreadOutboxMessage(message, revision));
+    return;
+  }
+  // A recording that starts its thread takes the thread and its queued follow-ups with it,
+  // and holds delivery so the thread cannot launch while the confirmation is open.
+  if (!holdDeletingQueuedMessage(messageId)) return;
+  confirm(
+    async () => {
+      const removed = await removePendingThreadCreation(
+        message,
+        () => !appAtomRegistry.get(dispatchingQueuedMessageIdsAtom)[messageId],
+      ).catch((error: unknown) => {
+        releaseDeletingQueuedMessage(messageId, false);
+        throw error;
+      });
+      releaseDeletingQueuedMessage(messageId, removed);
+      if (removed) {
+        forgetWorkspaceThread(message.environmentId, message.threadId);
+        leaveThread();
+      }
+      return removed;
     },
-  });
+    () => releaseDeletingQueuedMessage(messageId, false),
+  );
 }
 
 export function PendingMessageActions(props: {
@@ -108,9 +132,20 @@ export function PendingMessageActions(props: {
           hitSlop={8}
           className="size-7 items-center justify-center"
           onPress={() =>
-            discard(message, m, () =>
-              navigation.canGoBack() ? navigation.goBack() : navigation.navigate("Home"),
-            )
+            discard(message, m, () => {
+              const route = navigation.getState()?.routes.at(-1);
+              if (
+                route?.name !== "Thread" ||
+                !route.params ||
+                !("environmentId" in route.params) ||
+                !("threadId" in route.params) ||
+                route.params.environmentId !== message.environmentId ||
+                route.params.threadId !== message.threadId
+              )
+                return;
+              if (navigation.canGoBack()) navigation.goBack();
+              else navigation.navigate("Home");
+            })
           }
         >
           <SymbolView name="trash" size={14} tintColor={props.iconColor} />

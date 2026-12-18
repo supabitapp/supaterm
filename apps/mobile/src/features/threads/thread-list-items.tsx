@@ -863,8 +863,8 @@ const DRAFT_TASK_MENU_ACTIONS: UnresolvedMenuAction[] = [
 
 /**
  * Unsent work reads like the thread card it will become. "Sends on reconnect" stays uncolored
- * because nothing is asked of the user; "Draft" uses the web sidebar's amber pen for work waiting
- * on the user.
+ * because nothing is asked of the user; red "Not sent" and the web sidebar's amber "Draft" pen
+ * both mark work waiting on the user.
  */
 export const ThreadListPendingRow = memo(function ThreadListPendingRow(props: {
   readonly pendingTask: PendingNewTask;
@@ -990,7 +990,16 @@ export const ThreadListPendingRow = memo(function ThreadListPendingRow(props: {
       layout={rowLayout}
       status={draftStatus}
       belowTitle={
-        !isDraft ? (
+        isDraft ? null : pendingTask.message.failure !== undefined ? (
+          <Text
+            className={cn(
+              "text-xs",
+              selected ? selectedThreadRowColors.foregroundClassName : "text-danger-foreground",
+            )}
+          >
+            {m(msg("Not sent"))}
+          </Text>
+        ) : (
           <Text
             className={cn(
               "text-xs",
@@ -1001,7 +1010,7 @@ export const ThreadListPendingRow = memo(function ThreadListPendingRow(props: {
           >
             <T>Sends on reconnect</T>
           </Text>
-        ) : null
+        )
       }
     />
   );

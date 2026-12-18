@@ -282,6 +282,7 @@ export interface ThreadDetailScreenProps {
         readonly serverOwned: boolean;
       }
     | { readonly kind: "failed"; readonly reason: string; readonly onEditTask: () => void }
+    | { readonly kind: "held" }
     | null;
   readonly activePendingApproval: PendingApproval | null;
   readonly activePendingApprovals: ReadonlyArray<PendingApproval>;
