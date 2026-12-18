@@ -88,7 +88,10 @@ function discard(message: QueuedThreadMessage, m: M, leaveThread: () => void) {
     async () => {
       const removed = await removePendingThreadCreation(
         message,
-        () => !appAtomRegistry.get(dispatchingQueuedMessageIdsAtom)[messageId],
+        // Transcription only rewrites the queued message, which fails once it is removed.
+        () =>
+          !appAtomRegistry.get(dispatchingQueuedMessageIdsAtom)[messageId] ||
+          appAtomRegistry.get(transcribingQueuedMessageIdsAtom)[messageId] === true,
       ).catch((error: unknown) => {
         releaseDeletingQueuedMessage(messageId, false);
         throw error;

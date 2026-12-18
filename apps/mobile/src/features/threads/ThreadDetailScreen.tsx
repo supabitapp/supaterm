@@ -716,7 +716,8 @@ function ThreadDetailBody(
   const composerKeyboardOffset = composerBottomInset;
   const contentPresentationKind = props.contentPresentation.kind;
   const clientCreation =
-    props.creationState?.kind === "preparing" && !props.creationState.serverOwned
+    props.creationState?.kind === "held" ||
+    (props.creationState?.kind === "preparing" && !props.creationState.serverOwned)
       ? props.creationState
       : null;
   const preparingWorktreeInFeed =
