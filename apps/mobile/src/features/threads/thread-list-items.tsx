@@ -115,13 +115,13 @@ import {
   renameThreadGroup,
   ungroupThreadGroup,
 } from "./threadGroupActions";
+import { resolveThreadPreviousProviders } from "@supaterm/client-runtime/state/models";
 import { threadCanArchive } from "../home/threadArchive";
 import {
   type ThreadListGroupHeading,
   threadListShowMoreAccessibilityLabel,
   resolveThreadListSnoozeGateExpiryMs,
   resolveThreadListSnoozeMenuSelection,
-  resolveThreadListProviderStack,
   resolveThreadListSwipeActions,
   resolveThreadSwipeButtons,
   layoutThreadListRowMenuActions,
@@ -1210,17 +1210,15 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   const multiSelected = selectionMode && props.multiSelected === true;
   const dormant = useSwipeRowDormant(props.activationKey);
 
-  const { providerStack, providerIconUrl } = useMemo(() => {
-    const provider = props.providers?.find(
-      (candidate) =>
-        candidate.instanceId ===
-        (thread.runtime?.providerInstanceId ?? thread.modelSelection.instanceId),
-    );
-    return {
-      providerStack: resolveThreadListProviderStack(thread, props.providers),
-      providerIconUrl: provider?.iconUrl,
-    };
-  }, [thread, props.providers]);
+  const providerIconUrl = useMemo(
+    () =>
+      props.providers?.find(
+        (candidate) =>
+          candidate.instanceId ===
+          (thread.runtime?.providerInstanceId ?? thread.modelSelection.instanceId),
+      )?.iconUrl,
+    [thread, props.providers],
+  );
 
   const providerInstance = props.providerInstance;
   const providerNameLabel = providerInstance
@@ -1966,7 +1964,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
           instance: providerInstance,
           iconUrl: providerIconUrl,
           nameLabel: providerNameLabel,
-          earlierCount: props.outline ? 0 : Math.max(providerStack.length - 1, 0),
+          handoffCount: props.outline ? 0 : resolveThreadPreviousProviders(thread).length,
         }
       : null,
     subagents: thread.runningSubagentCount ?? 0,
@@ -2418,8 +2416,7 @@ export interface ThreadRowItemContent {
     readonly instance: ThreadRowProviderInstance;
     readonly iconUrl: string | null | undefined;
     readonly nameLabel: string | null;
-    /** How many providers the thread was handed off from. */
-    readonly earlierCount?: number;
+    readonly handoffCount?: number;
   } | null;
   /** Subagents the thread is running. */
   readonly subagents: number;
@@ -2571,44 +2568,16 @@ export function threadRowItemNode(
     case "agents":
       return agents ? (
         <View className="flex-row items-center">
-          <View style={{ position: "relative" }}>
-            <ProviderInstanceIcon
-              iconUrl={agents.iconUrl}
-              provider={agents.instance.driverKind}
-              size={14}
-              displayName={agents.instance.displayName}
-              accentColor={agents.instance.accentColor}
-              showBadge={agents.instance.showBadge}
-              surfaceColor={tone.providerSurfaceColor}
-            />
-            {agents.earlierCount ? (
-              <View
-                pointerEvents="none"
-                className={cn("bg-card", !tone.providerSurfaceColor && "border-screen")}
-                style={{
-                  position: "absolute",
-                  top: -4,
-                  right: -5,
-                  height: 10,
-                  minWidth: 10,
-                  paddingHorizontal: 2,
-                  borderRadius: 999,
-                  borderWidth: 1,
-                  ...(tone.providerSurfaceColor ? { borderColor: tone.providerSurfaceColor } : {}),
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <Text
-                  allowFontScaling={false}
-                  className="text-foreground-muted"
-                  style={{ fontSize: 7, fontWeight: "600", lineHeight: 8 }}
-                >
-                  +{agents.earlierCount}
-                </Text>
-              </View>
-            ) : null}
-          </View>
+          <ProviderInstanceIcon
+            iconUrl={agents.iconUrl}
+            provider={agents.instance.driverKind}
+            size={14}
+            displayName={agents.instance.displayName}
+            accentColor={agents.instance.accentColor}
+            showBadge={agents.instance.showBadge}
+            surfaceColor={tone.providerSurfaceColor}
+            handoffCount={agents.handoffCount}
+          />
           {agents.nameLabel ? (
             <Text
               className={cn("ml-1.5 text-xs", tone.text)}

@@ -35,7 +35,7 @@ import {
   resolveThreadActivityTimestamp,
 } from "@supaterm/client-runtime/state/thread-sort";
 import {
-  resolveThreadProviderStack,
+  resolveThreadPreviousProviders,
   threadRuntimeBlocksDone,
 } from "@supaterm/client-runtime/state/models";
 import { workingDurationShownMs } from "@supaterm/client-runtime/state/thread-timing";
@@ -293,42 +293,27 @@ function terminalProcessLabel(count: number, resolve: MessageResolver): string {
   );
 }
 
-export function SidebarProviderStack(props: {
+export function SidebarThreadProviderIcon(props: {
   thread: SidebarThreadSummary;
   providerEntryByInstanceId: ReadonlyMap<string, SidebarProviderEntry>;
 }) {
-  const stack = resolveThreadProviderStack(props.thread);
-  const currentInstanceId = stack[stack.length - 1]!;
-  const currentEntry = props.providerEntryByInstanceId.get(currentInstanceId) ?? null;
+  const currentEntry =
+    props.providerEntryByInstanceId.get(
+      props.thread.runtime?.providerInstanceId ?? props.thread.modelSelection.instanceId,
+    ) ?? null;
   if (currentEntry === null) return null;
-  const showInstanceBadge = shouldShowInstanceBadge(
-    currentEntry,
-    props.providerEntryByInstanceId.values(),
-  );
-  const earlierCount = stack
-    .slice(0, -1)
-    .filter((instanceId) => props.providerEntryByInstanceId.has(instanceId)).length;
   return (
-    <span className="relative inline-flex shrink-0 items-center">
-      <ProviderInstanceIcon
-        driverKind={currentEntry.driverKind}
-        displayName={currentEntry.displayName}
-        accentColor={currentEntry.accentColor}
-        acpRegistryAgentId={currentEntry.acpRegistryAgentId}
-        acpRegistryIconUrl={currentEntry.acpRegistryIconUrl}
-        showBadge={showInstanceBadge}
-        size="compact"
-        iconClassName="opacity-60"
-      />
-      {earlierCount > 0 && (
-        <span
-          aria-hidden
-          className="pointer-events-none absolute -top-1 -right-1.25 z-40 flex h-2.5 min-w-2.5 items-center justify-center rounded-full border border-card bg-card px-0.5 text-5xs font-semibold leading-none text-muted-foreground tabular-nums shadow-sm"
-        >
-          +{earlierCount}
-        </span>
-      )}
-    </span>
+    <ProviderInstanceIcon
+      driverKind={currentEntry.driverKind}
+      displayName={currentEntry.displayName}
+      accentColor={currentEntry.accentColor}
+      acpRegistryAgentId={currentEntry.acpRegistryAgentId}
+      acpRegistryIconUrl={currentEntry.acpRegistryIconUrl}
+      showBadge={shouldShowInstanceBadge(currentEntry, props.providerEntryByInstanceId.values())}
+      handoffCount={resolveThreadPreviousProviders(props.thread).length}
+      size="compact"
+      iconClassName="opacity-60"
+    />
   );
 }
 
@@ -379,9 +364,9 @@ function SidebarThreadTooltip({
       })
     : [];
   const speedToggle = getSpeedToggle(descriptors);
-  const previousProviderNames = thread.providerInstanceHistory
-    .filter((instanceId) => instanceId !== modelInstanceId)
-    .map((instanceId) => providerEntryByInstanceId.get(instanceId)?.displayName ?? instanceId);
+  const previousProviderNames = resolveThreadPreviousProviders(thread).map(
+    (instanceId) => providerEntryByInstanceId.get(instanceId)?.displayName ?? instanceId,
+  );
   return (
     <ThreadHoverCard
       title={thread.title}
@@ -1888,7 +1873,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         return issueBadge;
       case "agents":
         return (
-          <SidebarProviderStack
+          <SidebarThreadProviderIcon
             thread={thread}
             providerEntryByInstanceId={props.providerEntryByInstanceId}
           />
