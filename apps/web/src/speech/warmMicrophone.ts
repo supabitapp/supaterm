@@ -6,7 +6,7 @@ import { requestMicrophone } from "./requestMicrophone";
 
 export const AFTER_DICTATION_WARM_MS = 90_000;
 
-export type ActiveMicrophoneWarmth = Exclude<VoiceMicrophoneWarmth, "off">;
+type ActiveMicrophoneWarmth = Exclude<VoiceMicrophoneWarmth, "off">;
 
 export const microphoneWarmth = (
   settings: Pick<ClientSettings, "voiceMicrophoneWarmth" | "voiceKeepMicrophoneWarm">,
