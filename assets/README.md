@@ -17,6 +17,12 @@ Exporting requires macOS with full Xcode 27 or newer and Icon Composer 2 or newe
 
 `vp run playground` in `packages/brand` opens a page for trying B's motions, palettes and proportions on the icon, with the Dock's launch frames beside it as macOS gets them.
 
+## App Store header
+
+[Wake](../packages/brand/art/app-store-header.png) is the 3840 × 1646 PNG for the App Store product page. Import it as `@supaterm/brand/app-store-header.png`. The full bolt and its background share an 18 px grid.
+
+Run `vp run app-store-header:export` from the repository root to regenerate the PNG. The [renderer](../scripts/export-app-store-header.ts) uses the brand package's bolt and icon palette and requires Playwright's Chromium headless shell. The icon export leaves this header alone.
+
 ## Platform appearances
 
 macOS release packaging and the local desktop launcher compile each channel's Icon Composer project into `Assets.car` and declare `CFBundleIconName`, so macOS can select native light, dark, and tinted appearances. The compiled `.icns` provides the fallback for older macOS versions. The export command also uses `actool` to render the static macOS PNGs with the native safe area and shadow.
