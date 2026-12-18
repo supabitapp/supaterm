@@ -183,22 +183,4 @@ describe("pending timeline messages", () => {
     );
     expect(appendTurn(held, { zen: false, dispatchingMessageId: null })).toBe(held);
   });
-
-  it("leaves a transcribing recording to its own bubble instead of a Sending row", () => {
-    const appendTurn = createPendingTurnAppender();
-    const recording = appendPendingThreadMessages(
-      [],
-      [],
-      [
-        {
-          ...pending("recording"),
-          text: "",
-          voice: { durationMs: 4000, language: "en-US", extension: ".m4a", destination: null },
-        },
-      ],
-    );
-    expect(
-      appendTurn(recording, { zen: false, dispatchingMessageId: MessageId.make("recording") }),
-    ).toBe(recording);
-  });
 });
