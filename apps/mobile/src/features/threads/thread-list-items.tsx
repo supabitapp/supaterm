@@ -2576,9 +2576,7 @@ export function threadRowItemNode(
       return agents ? (
         <View className="flex-row items-center">
           {agents.earlier?.map((provider) => (
-            // Clipped, not covered: the next logo starts 6px in, and a clip holds on any row
-            // background, including the hover one.
-            <View key={provider.instanceId} className="mr-px w-[5px] overflow-hidden opacity-30">
+            <View key={provider.instanceId} className="mr-0.5 opacity-40">
               <ProviderIcon provider={provider.driver} iconUrl={provider.iconUrl} size={12} />
             </View>
           ))}
