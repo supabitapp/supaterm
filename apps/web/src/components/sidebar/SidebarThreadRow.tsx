@@ -317,9 +317,6 @@ export function SidebarProviderStack(props: {
       iconClassName="opacity-60"
     />
   );
-  if (stack.length === 1) {
-    return <span className="inline-flex shrink-0 items-center">{current}</span>;
-  }
   return (
     <span className="inline-flex shrink-0 items-center gap-0.5">
       {stack.slice(0, -1).map((instanceId) => {
